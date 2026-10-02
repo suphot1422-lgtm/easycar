@@ -132,6 +132,96 @@ class FinanceCalcRequest(BaseModel):
     terms_months: int     # e.g. 48, 60, 72, 84
 
 
+class CarCustomerSaveRequest(BaseModel):
+    customer_no: Optional[int] = None
+    entity_type: str = "1"  # 1: บุคคลทั่วไป, 2: นิติบุคคล
+    prefix: str = "1"  # 1: นาย, 2: นาง, 3: น.ส., 4: บจก./หจก.
+    first_name: str
+    last_name: str = ""
+    company_code: str = "99"
+    branch_code: str = "00"
+    status: str = "A"
+    gender: Optional[str] = "M"
+    marital_status: Optional[str] = "S"
+    birth_date: Optional[str] = None
+    nationality: Optional[str] = "THA"
+    religion: Optional[str] = "001"
+    id_card: Optional[str] = None
+    phone: Optional[str] = None
+
+    # Registered Address
+    reg_address1: Optional[str] = None
+    reg_address2: Optional[str] = None
+    reg_zipcode: Optional[str] = None
+
+    # Current Address
+    cur_address1: Optional[str] = None
+    cur_address2: Optional[str] = None
+    cur_zipcode: Optional[str] = None
+    cur_phone: Optional[str] = None
+
+    # Document Delivery Address
+    doc_address1: Optional[str] = None
+    doc_address2: Optional[str] = None
+    doc_zipcode: Optional[str] = None
+    doc_phone: Optional[str] = None
+
+    # Career & Financial Profile
+    occupation: Optional[str] = None
+    position: Optional[str] = None
+    salary: float = 0.0
+    other_income: float = 0.0
+    expenses: float = 0.0
+    workplace_name: Optional[str] = None
+    workplace_address1: Optional[str] = None
+    workplace_address2: Optional[str] = None
+    workplace_zipcode: Optional[str] = None
+    workplace_phone: Optional[str] = None
+
+    # Spouse
+    spouse_name: Optional[str] = None
+    spouse_workplace: Optional[str] = None
+    spouse_phone: Optional[str] = None
+
+
+def parse_birth_date_to_as400(b_str: Optional[str]) -> int:
+    if not b_str:
+        return 0
+    s = str(b_str).strip().replace("-", "/").replace(".", "/")
+    parts = s.split("/")
+    if len(parts) == 3:
+        dd = parts[0].zfill(2)
+        mm = parts[1].zfill(2)
+        yy = parts[2]
+        if len(yy) == 2:
+            val = int(yy)
+            yyyy = 2500 + val
+            return int(f"{yyyy}{mm}{dd}")
+        elif len(yy) == 4:
+            val = int(yy)
+            if val < 2400:
+                val += 543
+            return int(f"{val}{mm}{dd}")
+    try:
+        return int(b_str)
+    except Exception:
+        return 0
+
+
+def format_birth_date_as400(num: Optional[Any]) -> str:
+    if not num or num == 0:
+        return ""
+    try:
+        s = str(int(num)).zfill(8)
+        if len(s) == 8:
+            yyyy, mm, dd = s[0:4], s[4:6], s[6:8]
+            yy = yyyy[-2:]
+            return f"{dd}/{mm}/{yy}"
+    except Exception:
+        pass
+    return ""
+
+
 # ─── Helper: BIKNB1 Running Number ──────────────────────────────────────────
 
 def get_next_car_order_no(db: Session, company: str = "99", branch: str = "00") -> int:
@@ -1117,37 +1207,62 @@ def get_customers_quick_lookups(
     db: Session = Depends(get_db),
 ):
     """
-    Search Customers for Car Sales (CRM210S SFLCNO)
+    Search Customers for Car Sales (CRM210S SFLCNO - BIKMAS + BIKCM1)
     """
-    conditions = ['c."CNOCM1" IS NOT NULL']
+    conditions = ["1=1"]
     params: Dict[str, Any] = {"limit": limit}
 
     if search:
         s = f"%{search.strip()}%"
-        conditions.append('(c."CNOCM1" ILIKE :s OR c."TNMCM1" ILIKE :s OR c."TELCM1" ILIKE :s OR c."IDCCM1" ILIKE :s)')
+        conditions.append("""
+            (sub.code ILIKE :s OR sub.name ILIKE :s OR sub.tel ILIKE :s OR sub.tax_id ILIKE :s)
+        """)
         params["s"] = s
 
     where_cond = " AND ".join(conditions)
 
     sql = text(f"""
-        SELECT 
-            TRIM(c."CNOCM1") AS code,
-            TRIM(c."TNMCM1") AS name,
-            TRIM(COALESCE(c."TA1CM1", '')) AS address1,
-            TRIM(COALESCE(c."TA2CM1", '')) AS address2,
-            TRIM(COALESCE(c."TELCM1", '')) AS tel,
-            TRIM(COALESCE(c."IDCCM1", '')) AS tax_id,
-            SUBSTRING(c."CNOCM1", 1, 1) AS customer_type
-        FROM iszdta."BIKCM1" c
+        WITH all_cust AS (
+            SELECT 
+                m."EPNMAS"::text AS code,
+                CONCAT(
+                    CASE WHEN m."PREMAS" = '1' THEN 'นาย' 
+                         WHEN m."PREMAS" = '2' THEN 'นาง' 
+                         WHEN m."PREMAS" = '3' THEN 'น.ส.' 
+                         ELSE '' END,
+                    TRIM(COALESCE(m."FNMMAS", '')), ' ', TRIM(COALESCE(m."LNMMAS", ''))
+                ) AS name,
+                TRIM(COALESCE(m."AD1MAS", '')) AS address1,
+                TRIM(COALESCE(m."AD2MAS", '')) AS address2,
+                TRIM(COALESCE(m."PHNMAS", '')) AS tel,
+                TRIM(COALESCE(e."CDNECI", '')) AS tax_id,
+                COALESCE(TRIM(m."ETYMAS"), '1') AS customer_type
+            FROM iszdta."BIKMAS" m
+            LEFT JOIN iszdta."BIKECI" e ON e."EPNECI" = m."EPNMAS" AND (e."CDCECI" = '001' OR e."CDCECI" IS NULL)
+
+            UNION ALL
+
+            SELECT 
+                TRIM(c."CNOCM1") AS code,
+                TRIM(c."TNMCM1") AS name,
+                TRIM(COALESCE(c."TA1CM1", '')) AS address1,
+                TRIM(COALESCE(c."TA2CM1", '')) AS address2,
+                '' AS tel,
+                '' AS tax_id,
+                SUBSTRING(c."CNOCM1", 1, 1) AS customer_type
+            FROM iszdta."BIKCM1" c
+            WHERE c."CNOCM1" IS NOT NULL
+        )
+        SELECT * FROM all_cust sub
         WHERE {where_cond}
-        ORDER BY c."CNOCM1" ASC
+        ORDER BY sub.code ASC
         LIMIT :limit
     """)
     rows = db.execute(sql, params).mappings().fetchall()
     return [
         {
             "code": r["code"],
-            "name": r["name"],
+            "name": r["name"].strip(),
             "address1": r["address1"],
             "address2": r["address2"],
             "tel": r["tel"],
@@ -1313,58 +1428,94 @@ def list_car_deposits(
 def list_car_customers(
     search: Optional[str] = Query(None, description="Search Customer Code, Name, Tax ID, Phone"),
     customer_type: Optional[str] = Query(None, description="Customer type prefix (1=Individual, 2=Corporate)"),
+    status: Optional[str] = Query("ALL", description="Status filter (ALL, A, I)"),
     limit: int = Query(200, ge=1, le=1000),
     offset: int = Query(0, ge=0),
     db: Session = Depends(get_db),
 ):
-    """List Customers for Car Sales (CRM110, CRR110, CRR130 - BIKCM1)"""
+    """List Customers for Car Sales (CRM110, CRR110, CRR130 - BIKMAS + BIKECI)"""
     conditions = ["1=1"]
     params: Dict[str, Any] = {"limit": limit, "offset": offset}
 
     if search:
         s = f"%{search.strip()}%"
         conditions.append("""
-            (c."CNOCM1" ILIKE :s 
-             OR c."TNMCM1" ILIKE :s 
-             OR c."ENMCM1" ILIKE :s 
-             OR c."TA1CM1" ILIKE :s 
-             OR c."TA2CM1" ILIKE :s)
+            (m."EPNMAS"::text ILIKE :s
+             OR m."FNMMAS" ILIKE :s
+             OR m."LNMMAS" ILIKE :s
+             OR m."PHNMAS" ILIKE :s
+             OR m."AD1MAS" ILIKE :s
+             OR m."BUSMAS" ILIKE :s
+             OR e."CDNECI" ILIKE :s)
         """)
         params["s"] = s
 
-    if customer_type:
-        conditions.append('SUBSTRING(c."CNOCM1", 1, 1) = :ctype')
+    if customer_type and customer_type != "ALL":
+        conditions.append('m."ETYMAS" = :ctype')
         params["ctype"] = customer_type
+
+    if status and status != "ALL":
+        if status == "A":
+            conditions.append("(m.\"STSMAS\" = 'A' OR m.\"STSMAS\" IS NULL OR m.\"STSMAS\" = ' ')")
+        else:
+            conditions.append("m.\"STSMAS\" = :st")
+            params["st"] = status
 
     where_clause = " AND ".join(conditions)
 
-    sql_count = text(f'SELECT COUNT(*) FROM iszdta."BIKCM1" c WHERE {where_clause}')
+    sql_count = text(f"""
+        SELECT COUNT(*) 
+        FROM iszdta."BIKMAS" m
+        LEFT JOIN iszdta."BIKECI" e ON e."EPNECI" = m."EPNMAS" AND (e."CDCECI" = '001' OR e."CDCECI" IS NULL)
+        WHERE {where_clause}
+    """)
     total = db.execute(sql_count, params).scalar() or 0
 
     sql = text(f"""
         SELECT 
-            c."STSCM1" AS status,
-            TRIM(c."CNOCM1") AS customer_code,
-            TRIM(c."TNMCM1") AS customer_name_thai,
-            TRIM(c."ENMCM1") AS customer_name_eng,
-            TRIM(c."TA1CM1") AS address_line1,
-            TRIM(c."TA2CM1") AS address_line2,
-            TRIM(c."REGCM1") AS region,
-            TRIM(c."ARECM1") AS area,
-            TRIM(c."SPRCM1") AS delivery_mode,
-            TRIM(c."SHPCM1") AS shipping_address
-        FROM iszdta."BIKCM1" c
+            COALESCE(NULLIF(TRIM(m."STSMAS"), ''), 'A') AS status,
+            COALESCE(TRIM(m."ETYMAS"), '1') AS entity_type,
+            m."EPNMAS"::integer AS customer_no,
+            COALESCE(TRIM(m."PREMAS"), '1') AS prefix,
+            TRIM(COALESCE(m."FNMMAS", '')) AS first_name,
+            TRIM(COALESCE(m."LNMMAS", '')) AS last_name,
+            TRIM(COALESCE(m."CMPMAS", '99')) AS company_code,
+            TRIM(COALESCE(m."DIVMAS", '00')) AS branch_code,
+            TRIM(COALESCE(m."SEXMAS", 'M')) AS gender,
+            TRIM(COALESCE(m."SSMMAS", 'S')) AS marital_status,
+            m."BRNMAS" AS birth_date_raw,
+            TRIM(COALESCE(m."NTNMAS", 'THA')) AS nationality,
+            TRIM(COALESCE(m."RELMAS", '001')) AS religion,
+            TRIM(COALESCE(m."AD1MAS", '')) AS reg_address1,
+            TRIM(COALESCE(m."AD2MAS", '')) AS reg_address2,
+            TRIM(COALESCE(m."ZIPMAS", '')) AS reg_zipcode,
+            TRIM(COALESCE(m."PHNMAS", '')) AS phone,
+            TRIM(COALESCE(m."BUSMAS", '')) AS occupation,
+            TRIM(COALESCE(m."PSTMAS", '')) AS position,
+            COALESCE(m."SALMAS", 0) AS salary,
+            TRIM(COALESCE(e."CDNECI", '')) AS id_card
+        FROM iszdta."BIKMAS" m
+        LEFT JOIN iszdta."BIKECI" e ON e."EPNECI" = m."EPNMAS" AND (e."CDCECI" = '001' OR e."CDCECI" IS NULL)
         WHERE {where_clause}
-        ORDER BY c."CNOCM1" ASC
+        ORDER BY m."EPNMAS" ASC
         LIMIT :limit OFFSET :offset
     """)
 
     rows = db.execute(sql, params).mappings().fetchall()
     items = []
+    prefix_map = {"1": "นาย", "2": "นาง", "3": "น.ส.", "4": "บจก./หจก."}
     for r in rows:
         item = dict(r)
-        code = item["customer_code"]
-        item["customer_type"] = "บุคคลทั่วไป" if code.startswith("1") else "นิติบุคคล" if code.startswith("2") else "ทั่วไป"
+        p_label = prefix_map.get(item["prefix"], "")
+        full_name = f"{p_label}{item['first_name']} {item['last_name']}".strip()
+        item["customer_code"] = str(item["customer_no"])
+        item["customer_name_thai"] = full_name
+        item["customer_name_eng"] = ""
+        item["customer_type"] = "บุคคลทั่วไป" if item["entity_type"] == "1" else "นิติบุคคล"
+        item["tax_id"] = item["id_card"]
+        item["telephone"] = item["phone"]
+        item["address_line1"] = item["reg_address1"]
+        item["birth_date"] = format_birth_date_as400(item["birth_date_raw"])
         items.append(item)
 
     return {
@@ -1373,6 +1524,356 @@ def list_car_customers(
         "limit": limit,
         "offset": offset,
     }
+
+
+@router.get("/customers/{customer_no}")
+def get_car_customer_detail(
+    customer_no: int,
+    db: Session = Depends(get_db),
+):
+    """Retrieve Complete Customer Profile for Car Sales (CRM110 - BIKMAS + BIKECI)"""
+    sql = text("""
+        SELECT 
+            COALESCE(NULLIF(TRIM(m."STSMAS"), ''), 'A') AS status,
+            COALESCE(TRIM(m."ETYMAS"), '1') AS entity_type,
+            m."EPNMAS"::integer AS customer_no,
+            COALESCE(TRIM(m."PREMAS"), '1') AS prefix,
+            TRIM(COALESCE(m."FNMMAS", '')) AS first_name,
+            TRIM(COALESCE(m."LNMMAS", '')) AS last_name,
+            TRIM(COALESCE(m."CMPMAS", '99')) AS company_code,
+            TRIM(COALESCE(m."DIVMAS", '00')) AS branch_code,
+            TRIM(COALESCE(m."SEXMAS", 'M')) AS gender,
+            TRIM(COALESCE(m."SSMMAS", 'S')) AS marital_status,
+            m."BRNMAS" AS birth_date_raw,
+            TRIM(COALESCE(m."NTNMAS", 'THA')) AS nationality,
+            TRIM(COALESCE(m."RELMAS", '001')) AS religion,
+            TRIM(COALESCE(m."AD1MAS", '')) AS reg_address1,
+            TRIM(COALESCE(m."AD2MAS", '')) AS reg_address2,
+            TRIM(COALESCE(m."ZIPMAS", '')) AS reg_zipcode,
+            TRIM(COALESCE(m."PHNMAS", '')) AS phone,
+            TRIM(COALESCE(m."RA1MAS", '')) AS cur_address1,
+            TRIM(COALESCE(m."RA2MAS", '')) AS cur_address2,
+            TRIM(COALESCE(m."RZPMAS", '')) AS cur_zipcode,
+            TRIM(COALESCE(m."RTLMAS", '')) AS cur_phone,
+            TRIM(COALESCE(m."DA1MAS", '')) AS doc_address1,
+            TRIM(COALESCE(m."DA2MAS", '')) AS doc_address2,
+            TRIM(COALESCE(m."DZPMAS", '')) AS doc_zipcode,
+            TRIM(COALESCE(m."DTLMAS", '')) AS doc_phone,
+            TRIM(COALESCE(m."BUSMAS", '')) AS occupation,
+            TRIM(COALESCE(m."PSTMAS", '')) AS position,
+            COALESCE(m."SALMAS", 0) AS salary,
+            COALESCE(m."BONMAS", 0) AS other_income,
+            COALESCE(m."EXPMAS", 0) AS expenses,
+            TRIM(COALESCE(m."PCMMAS", '')) AS workplace_name,
+            TRIM(COALESCE(m."PA1MAS", '')) AS workplace_address1,
+            TRIM(COALESCE(m."PA2MAS", '')) AS workplace_address2,
+            TRIM(COALESCE(m."PZPMAS", '')) AS workplace_zipcode,
+            TRIM(COALESCE(m."PTLMAS", '')) AS workplace_phone,
+            TRIM(COALESCE(m."FSTMAS", '')) AS spouse_name,
+            TRIM(COALESCE(m."FCMMAS", '')) AS spouse_workplace,
+            m."FNOMAS" AS spouse_phone_raw,
+            TRIM(COALESCE(e."CDNECI", '')) AS id_card
+        FROM iszdta."BIKMAS" m
+        LEFT JOIN iszdta."BIKECI" e ON e."EPNECI" = m."EPNMAS" AND (e."CDCECI" = '001' OR e."CDCECI" IS NULL)
+        WHERE m."EPNMAS" = :cno
+    """)
+    row = db.execute(sql, {"cno": customer_no}).mappings().first()
+    if not row:
+        raise HTTPException(status_code=404, detail=f"ไม่พบข้อมูลลูกค้ารหัส {customer_no}")
+
+    data = dict(row)
+    prefix_map = {"1": "นาย", "2": "นาง", "3": "น.ส.", "4": "บจก./หจก."}
+    p_label = prefix_map.get(data["prefix"], "")
+    data["customer_name_thai"] = f"{p_label}{data['first_name']} {data['last_name']}".strip()
+    data["birth_date"] = format_birth_date_as400(data["birth_date_raw"])
+    data["spouse_phone"] = str(int(data["spouse_phone_raw"])) if data["spouse_phone_raw"] else ""
+
+    # Booking orders history from BIKOT5
+    order_sql = text("""
+        SELECT 
+            o."ORDOT5" AS order_no,
+            o."ODTOT5" AS order_date_num,
+            TRIM(COALESCE(o."SEROT5", '')) AS chassis_no,
+            TRIM(COALESCE(o."PRDOT5", '')) AS model_code,
+            COALESCE(o."NETOT5", 0) AS net_price,
+            COALESCE(NULLIF(TRIM(o."STSOT5"), ''), 'O') AS status
+        FROM iszdta."BIKOT5" o
+        WHERE (o."CNOOT5" = :cno_str OR o."CNOOT5" = :cno_raw) AND o."SEQOT5" = 0
+        ORDER BY o."ODTOT5" DESC
+        LIMIT 10
+    """)
+    orders = db.execute(order_sql, {"cno_str": str(customer_no), "cno_raw": str(customer_no).zfill(7)}).mappings().fetchall()
+    data["orders_history"] = [
+        {
+            "order_no": o["order_no"],
+            "order_date": format_as400_date(o["order_date_num"]),
+            "chassis_no": o["chassis_no"],
+            "model_code": o["model_code"],
+            "net_price": float(o["net_price"]),
+            "status": o["status"],
+        }
+        for o in orders
+    ]
+    return data
+
+
+@router.post("/customers")
+def create_car_customer(
+    req: CarCustomerSaveRequest,
+    db: Session = Depends(get_db),
+):
+    """Create Customer Profile for Car Sales (CRM110 - BIKMAS + BIKECI)"""
+    if req.customer_no and req.customer_no > 0:
+        cno = req.customer_no
+        chk = db.execute(text('SELECT 1 FROM iszdta."BIKMAS" WHERE "EPNMAS" = :cno'), {"cno": cno}).scalar()
+        if chk:
+            raise HTTPException(status_code=400, detail=f"รหัสลูกค้า {cno} มีอยู่แล้วในระบบ")
+    else:
+        max_cno = db.execute(text('SELECT COALESCE(MAX("EPNMAS"), 35000) FROM iszdta."BIKMAS"')).scalar()
+        cno = int(max_cno) + 1
+
+    b_num = parse_birth_date_to_as400(req.birth_date)
+    now = datetime.datetime.now()
+    upd_date = int(now.strftime("%y%m%d"))
+    upd_time = int(now.strftime("%H%M%S"))
+
+    insert_mas_sql = text("""
+        INSERT INTO iszdta."BIKMAS" (
+            "STSMAS", "ETYMAS", "EPNMAS", "PREMAS", "FNMMAS", "LNMMAS",
+            "CMPMAS", "DIVMAS", "SEXMAS", "SSMMAS", "BRNMAS", "NTNMAS", "NTVMAS", "RELMAS",
+            "AD1MAS", "AD2MAS", "ZIPMAS", "PHNMAS",
+            "RA1MAS", "RA2MAS", "RTLMAS",
+            "DA1MAS", "DA2MAS", "DTLMAS",
+            "BUSMAS", "PSTMAS", "SALMAS", "BONMAS", "EXPMAS",
+            "PCMMAS", "PA1MAS", "PA2MAS", "PTLMAS",
+            "FSTMAS", "FCMMAS",
+            "UPDMAS", "UPTMAS", "USRMAS"
+        ) VALUES (
+            :status, :entity_type, :cno, :prefix, :first_name, :last_name,
+            :company_code, :branch_code, :gender, :marital_status, :birth_date, :nationality, :nationality, :religion,
+            :reg_address1, :reg_address2, :reg_zipcode, :phone,
+            :cur_address1, :cur_address2, :cur_phone,
+            :doc_address1, :doc_address2, :doc_phone,
+            :occupation, :position, :salary, :other_income, :expenses,
+            :workplace_name, :workplace_address1, :workplace_address2, :workplace_phone,
+            :spouse_name, :spouse_workplace,
+            :upd_date, :upd_time, 'WEBUSER'
+        )
+    """)
+    db.execute(insert_mas_sql, {
+        "status": req.status,
+        "entity_type": req.entity_type,
+        "cno": cno,
+        "prefix": req.prefix,
+        "first_name": req.first_name,
+        "last_name": req.last_name,
+        "company_code": req.company_code or "99",
+        "branch_code": req.branch_code or "00",
+        "gender": req.gender or "M",
+        "marital_status": req.marital_status or "S",
+        "birth_date": b_num,
+        "nationality": req.nationality or "THA",
+        "religion": req.religion or "001",
+        "reg_address1": req.reg_address1 or "",
+        "reg_address2": req.reg_address2 or "",
+        "reg_zipcode": req.reg_zipcode or "",
+        "phone": req.phone or "",
+        "cur_address1": req.cur_address1 or "",
+        "cur_address2": req.cur_address2 or "",
+        "cur_phone": req.cur_phone or "",
+        "doc_address1": req.doc_address1 or "",
+        "doc_address2": req.doc_address2 or "",
+        "doc_phone": req.doc_phone or "",
+        "occupation": req.occupation or "",
+        "position": req.position or "",
+        "salary": req.salary or 0.0,
+        "other_income": req.other_income or 0.0,
+        "expenses": req.expenses or 0.0,
+        "workplace_name": req.workplace_name or "",
+        "workplace_address1": req.workplace_address1 or "",
+        "workplace_address2": req.workplace_address2 or "",
+        "workplace_phone": req.workplace_phone or "",
+        "spouse_name": req.spouse_name or "",
+        "spouse_workplace": req.spouse_workplace or "",
+        "upd_date": upd_date,
+        "upd_time": upd_time,
+    })
+
+    if req.id_card and req.id_card.strip():
+        id_c = req.id_card.strip()
+        insert_eci_sql = text("""
+            INSERT INTO iszdta."BIKECI" (
+                "STSECI", "ETYECI", "EPNECI", "CDCECI", "CDNECI",
+                "CMPECI", "DIVECI", "UPDECI", "UPTECI", "USRECI"
+            ) VALUES (
+                'A', :entity_type, :cno, '001', :id_card,
+                :company_code, :branch_code, :upd_date, :upd_time, 'WEBUSER'
+            )
+        """)
+        db.execute(insert_eci_sql, {
+            "entity_type": req.entity_type,
+            "cno": cno,
+            "id_card": id_c,
+            "company_code": req.company_code or "99",
+            "branch_code": req.branch_code or "00",
+            "upd_date": upd_date,
+            "upd_time": upd_time,
+        })
+
+    db.commit()
+    return {
+        "success": True,
+        "message": f"บันทึกประวัติลูกค้า {cno} เรียบร้อยแล้ว",
+        "customer_no": cno,
+    }
+
+
+@router.put("/customers/{customer_no}")
+def update_car_customer(
+    customer_no: int,
+    req: CarCustomerSaveRequest,
+    db: Session = Depends(get_db),
+):
+    """Update Customer Profile for Car Sales (CRM110 - BIKMAS + BIKECI)"""
+    chk = db.execute(text('SELECT 1 FROM iszdta."BIKMAS" WHERE "EPNMAS" = :cno'), {"cno": customer_no}).scalar()
+    if not chk:
+        raise HTTPException(status_code=404, detail=f"ไม่พบข้อมูลลูกค้ารหัส {customer_no}")
+
+    b_num = parse_birth_date_to_as400(req.birth_date)
+    now = datetime.datetime.now()
+    upd_date = int(now.strftime("%y%m%d"))
+    upd_time = int(now.strftime("%H%M%S"))
+
+    update_mas_sql = text("""
+        UPDATE iszdta."BIKMAS" SET
+            "STSMAS" = :status,
+            "ETYMAS" = :entity_type,
+            "PREMAS" = :prefix,
+            "FNMMAS" = :first_name,
+            "LNMMAS" = :last_name,
+            "SEXMAS" = :gender,
+            "SSMMAS" = :marital_status,
+            "BRNMAS" = :birth_date,
+            "NTNMAS" = :nationality,
+            "RELMAS" = :religion,
+            "AD1MAS" = :reg_address1,
+            "AD2MAS" = :reg_address2,
+            "ZIPMAS" = :reg_zipcode,
+            "PHNMAS" = :phone,
+            "RA1MAS" = :cur_address1,
+            "RA2MAS" = :cur_address2,
+            "RTLMAS" = :cur_phone,
+            "DA1MAS" = :doc_address1,
+            "DA2MAS" = :doc_address2,
+            "DTLMAS" = :doc_phone,
+            "BUSMAS" = :occupation,
+            "PSTMAS" = :position,
+            "SALMAS" = :salary,
+            "BONMAS" = :other_income,
+            "EXPMAS" = :expenses,
+            "PCMMAS" = :workplace_name,
+            "PA1MAS" = :workplace_address1,
+            "PA2MAS" = :workplace_address2,
+            "PTLMAS" = :workplace_phone,
+            "FSTMAS" = :spouse_name,
+            "FCMMAS" = :spouse_workplace,
+            "UPDMAS" = :upd_date,
+            "UPTMAS" = :upd_time,
+            "USRMAS" = 'WEBUSER'
+        WHERE "EPNMAS" = :cno
+    """)
+    db.execute(update_mas_sql, {
+        "status": req.status,
+        "entity_type": req.entity_type,
+        "prefix": req.prefix,
+        "first_name": req.first_name,
+        "last_name": req.last_name,
+        "gender": req.gender or "M",
+        "marital_status": req.marital_status or "S",
+        "birth_date": b_num,
+        "nationality": req.nationality or "THA",
+        "religion": req.religion or "001",
+        "reg_address1": req.reg_address1 or "",
+        "reg_address2": req.reg_address2 or "",
+        "reg_zipcode": req.reg_zipcode or "",
+        "phone": req.phone or "",
+        "cur_address1": req.cur_address1 or "",
+        "cur_address2": req.cur_address2 or "",
+        "cur_phone": req.cur_phone or "",
+        "doc_address1": req.doc_address1 or "",
+        "doc_address2": req.doc_address2 or "",
+        "doc_phone": req.doc_phone or "",
+        "occupation": req.occupation or "",
+        "position": req.position or "",
+        "salary": req.salary or 0.0,
+        "other_income": req.other_income or 0.0,
+        "expenses": req.expenses or 0.0,
+        "workplace_name": req.workplace_name or "",
+        "workplace_address1": req.workplace_address1 or "",
+        "workplace_address2": req.workplace_address2 or "",
+        "workplace_phone": req.workplace_phone or "",
+        "spouse_name": req.spouse_name or "",
+        "spouse_workplace": req.spouse_workplace or "",
+        "upd_date": upd_date,
+        "upd_time": upd_time,
+        "cno": customer_no,
+    })
+
+    if req.id_card is not None:
+        id_c = req.id_card.strip()
+        chk_eci = db.execute(text('SELECT 1 FROM iszdta."BIKECI" WHERE "EPNECI" = :cno AND "CDCECI" = \'001\''), {"cno": customer_no}).scalar()
+        if chk_eci:
+            db.execute(text("""
+                UPDATE iszdta."BIKECI" SET
+                    "CDNECI" = :id_card,
+                    "UPDECI" = :upd_date,
+                    "UPTECI" = :upd_time,
+                    "USRECI" = 'WEBUSER'
+                WHERE "EPNECI" = :cno AND "CDCECI" = '001'
+            """), {"cno": customer_no, "id_card": id_c, "upd_date": upd_date, "upd_time": upd_time})
+        elif id_c:
+            db.execute(text("""
+                INSERT INTO iszdta."BIKECI" (
+                    "STSECI", "ETYECI", "EPNECI", "CDCECI", "CDNECI",
+                    "CMPECI", "DIVECI", "UPDECI", "UPTECI", "USRECI"
+                ) VALUES (
+                    'A', :entity_type, :cno, '001', :id_card,
+                    :company_code, :branch_code, :upd_date, :upd_time, 'WEBUSER'
+                )
+            """), {
+                "entity_type": req.entity_type,
+                "cno": customer_no,
+                "id_card": id_c,
+                "company_code": req.company_code or "99",
+                "branch_code": req.branch_code or "00",
+                "upd_date": upd_date,
+                "upd_time": upd_time,
+            })
+
+    db.commit()
+    return {
+        "success": True,
+        "message": f"แก้ไขข้อมูลลูกค้า {customer_no} เรียบร้อยแล้ว",
+        "customer_no": customer_no,
+    }
+
+
+@router.delete("/customers/{customer_no}")
+def delete_car_customer(
+    customer_no: int,
+    db: Session = Depends(get_db),
+):
+    """Toggle status or soft-delete Customer (CRM110 - BIKMAS)"""
+    chk = db.execute(text('SELECT "STSMAS" FROM iszdta."BIKMAS" WHERE "EPNMAS" = :cno'), {"cno": customer_no}).scalar()
+    if not chk:
+        raise HTTPException(status_code=404, detail=f"ไม่พบข้อมูลลูกค้ารหัส {customer_no}")
+
+    new_st = "I" if chk == "A" else "A"
+    db.execute(text('UPDATE iszdta."BIKMAS" SET "STSMAS" = :st WHERE "EPNMAS" = :cno'), {"st": new_st, "cno": customer_no})
+    db.commit()
+    msg = "ยกเลิกการใช้งานลูกค้าแล้ว" if new_st == "I" else "เปิดใช้งานลูกค้าแล้ว"
+    return {"success": True, "message": msg, "new_status": new_st}
+
 
 
 @router.get("/guarantors")
