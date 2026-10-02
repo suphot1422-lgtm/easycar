@@ -96,9 +96,13 @@ class RedPlateRefundCreateRequest(BaseModel):
     company_code: str = "88"
     branch_code: str = "00"
     customer_code: str
+    customer_name: Optional[str] = None
     refund_date: Optional[str] = None
     amount: float = 3000.0
     chassis_no: Optional[str] = ""
+    engine_no: Optional[str] = ""
+    red_plate_no: Optional[str] = ""
+    adv_pay_no: Optional[str] = ""
     payment_type: str = "L"
     bank_code: Optional[str] = "SSR"
     cheque_no: Optional[str] = None
@@ -640,7 +644,7 @@ def list_red_plate_refunds(
 ):
     """
     RPM230C: บันทึก/แก้ไข คืนเงินทดรองจ่าย เงินมัดจำป้ายแดง
-    Source: BIKYM5 where ATPYM5 = 'C'
+    Source: BIKYM5 where ATPYM5 = 'C' & BIKAM7 (DCD='424')
     """
     conditions = ["TRIM(m.\"ATPYM5\") = 'C'"]
     params: Dict[str, Any] = {"limit": limit, "offset": offset}
@@ -661,14 +665,15 @@ def list_red_plate_refunds(
 
     if search:
         s = f"%{search.strip()}%"
-        conditions.append('(m."DNOYM5"::text ILIKE :s OR m."CNOYM5" ILIKE :s OR c."TNMCM1" ILIKE :s OR m."SERYM5" ILIKE :s)')
+        conditions.append('(m."DNOYM5"::text ILIKE :s OR m."CNOYM5" ILIKE :s OR c."TNMCM1" ILIKE :s OR m."SERYM5" ILIKE :s OR a."STYAM7" ILIKE :s OR a."RNOAM7"::text ILIKE :s)')
         params["s"] = s
 
     where_clause = " AND ".join(conditions)
 
     sql_count = text(f"""
-        SELECT COUNT(*) as total_count, COALESCE(SUM(m."AMTYM5"), 0) as total_amount
+        SELECT COUNT(DISTINCT m."DNOYM5") as total_count, COALESCE(SUM(m."AMTYM5"), 0) as total_amount
         FROM iszdta."BIKYM5" m
+        LEFT JOIN iszdta."BIKAM7" a ON m."DNOYM5" = a."DNOAM7" AND a."DCDAM7" = '424'
         LEFT JOIN iszdta."BIKCM1" c ON TRIM(m."CNOYM5") = TRIM(c."CNOCM1")
         WHERE {where_clause}
     """)
@@ -677,19 +682,32 @@ def list_red_plate_refunds(
     total_amount = float(totals["total_amount"]) if totals else 0.0
 
     sql = text(f"""
-        SELECT 
+        SELECT DISTINCT ON (m."DNOYM5")
             m."DNOYM5" as doc_no,
             TRIM(COALESCE(m."DCDYM5", '173')) as doc_code,
             TRIM(m."CNOYM5") as customer_code,
-            COALESCE(TRIM(c."TNMCM1"), 'ลูกค้าทั่วไป (' || TRIM(m."CNOYM5") || ')') as customer_name,
+            COALESCE(
+                NULLIF(TRIM(c."TNMCM1"), ''),
+                (SELECT TRIM(REGEXP_REPLACE(rt."NARRT4", '^รับเงินค่า[^\\s]+\\s+', '')) FROM iszdta."BIKRT4" rt WHERE TRIM(rt."CNORT4") = TRIM(m."CNOYM5") AND rt."NARRT4" IS NOT NULL LIMIT 1),
+                (SELECT TRIM(mas."FNMMAS") || ' ' || TRIM(mas."LNMMAS") FROM iszdta."BIKMAS" mas WHERE mas."EPNMAS"::text = TRIM(m."CNOYM5") LIMIT 1),
+                'ลูกค้าทั่วไป (' || TRIM(m."CNOYM5") || ')'
+            ) as customer_name,
             m."IDTYM5" as refund_date_num,
             COALESCE(m."AMTYM5", 0) as amount,
             COALESCE(m."BALYM5", 0) as balance_amount,
             TRIM(COALESCE(m."PAYYM5", 'L')) as payment_type,
             TRIM(COALESCE(m."BNKYM5", '')) as bank_code,
             TRIM(COALESCE(m."NTEYM5", '')) as cheque_no,
-            TRIM(COALESCE(m."SERYM5", '')) as chassis_no
+            TRIM(COALESCE(m."SERYM5", '')) as chassis_no,
+            TRIM(COALESCE(a."STYAM7", '')) as engine_no,
+            CASE 
+                WHEN a."RCNAM7" IS NOT NULL AND a."RNOAM7" IS NOT NULL AND TRIM(a."RNOAM7") != '' 
+                THEN TRIM(a."RCNAM7") || '-' || TRIM(a."RNOAM7")
+                ELSE ''
+            END as red_plate_no,
+            a."RDNAM7" as adv_pay_no
         FROM iszdta."BIKYM5" m
+        LEFT JOIN iszdta."BIKAM7" a ON m."DNOYM5" = a."DNOAM7" AND a."DCDAM7" = '424'
         LEFT JOIN iszdta."BIKCM1" c ON TRIM(m."CNOYM5") = TRIM(c."CNOCM1")
         WHERE {where_clause}
         ORDER BY m."DNOYM5" DESC
@@ -711,6 +729,9 @@ def list_red_plate_refunds(
             "bank_code": r["bank_code"],
             "cheque_no": r["cheque_no"],
             "chassis_no": r["chassis_no"] or "-",
+            "engine_no": r["engine_no"] or "-",
+            "red_plate_no": r["red_plate_no"] or "-",
+            "adv_pay_no": str(int(r["adv_pay_no"])) if r["adv_pay_no"] else "-",
             "status": "คืนเงินทดรองแล้ว",
         })
 
@@ -721,6 +742,66 @@ def list_red_plate_refunds(
         "limit": limit,
         "offset": offset,
     }
+
+
+@router.get("/pending-advances")
+def list_pending_advances(
+    search: Optional[str] = Query(None),
+    limit: int = Query(50, ge=1, le=200),
+    db: Session = Depends(get_db),
+):
+    """
+    RPM230C: ดึงรายการใบเบิกเงินทดรองจ่ายค้างคืน (BIKAM6 DCD='423') เพื่อนำมาออกใบคืนเงิน
+    """
+    conditions = ["a.\"DCDAM6\" = '423'"]
+    params: Dict[str, Any] = {"limit": limit}
+
+    if search:
+        s = f"%{search.strip()}%"
+        conditions.append('(a."DNOAM6"::text ILIKE :s OR a."CNOAM6" ILIKE :s OR a."SERAM6" ILIKE :s OR a."STYAM6" ILIKE :s)')
+        params["s"] = s
+
+    where_clause = " AND ".join(conditions)
+
+    sql = text(f"""
+        SELECT 
+            a."DNOAM6" as adv_no,
+            a."IDTAM6" as adv_date_num,
+            a."CNOAM6" as customer_code,
+            COALESCE(
+                NULLIF(TRIM(c."TNMCM1"), ''),
+                (SELECT TRIM(REGEXP_REPLACE(rt."NARRT4", '^รับเงินค่า[^\\s]+\\s+', '')) FROM iszdta."BIKRT4" rt WHERE TRIM(rt."CNORT4") = TRIM(a."CNOAM6") AND rt."NARRT4" IS NOT NULL LIMIT 1),
+                (SELECT TRIM(mas."FNMMAS") || ' ' || TRIM(mas."LNMMAS") FROM iszdta."BIKMAS" mas WHERE mas."EPNMAS"::text = TRIM(a."CNOAM6") LIMIT 1),
+                'ลูกค้าทั่วไป (' || TRIM(a."CNOAM6") || ')'
+            ) as customer_name,
+            TRIM(COALESCE(a."SERAM6", '')) as chassis_no,
+            TRIM(COALESCE(a."STYAM6", '')) as engine_no,
+            COALESCE(a."ARSAM6", 3000) as amount,
+            a."ORDAM6" as order_no,
+            a."RDNAM6" as deposit_ref_no
+        FROM iszdta."BIKAM6" a
+        LEFT JOIN iszdta."BIKCM1" c ON TRIM(a."CNOAM6") = TRIM(c."CNOCM1")
+        WHERE {where_clause}
+        ORDER BY a."DNOAM6" DESC
+        LIMIT :limit
+    """)
+    rows = db.execute(sql, params).mappings().fetchall()
+
+    items = []
+    for r in rows:
+        items.append({
+            "adv_no": str(int(r["adv_no"])) if r["adv_no"] is not None else "",
+            "adv_date": format_as400_date(r["adv_date_num"]),
+            "customer_code": r["customer_code"],
+            "customer_name": r["customer_name"],
+            "chassis_no": r["chassis_no"],
+            "engine_no": r["engine_no"],
+            "amount": float(r["amount"]),
+            "order_no": str(int(r["order_no"])) if r["order_no"] else "",
+            "deposit_ref_no": str(int(r["deposit_ref_no"])) if r["deposit_ref_no"] else "",
+        })
+
+    return {"items": items}
 
 
 @router.post("/refunds")
@@ -764,6 +845,52 @@ def create_red_plate_refund(
         "nte": (req.cheque_no or "")[:20],
         "ser": (req.chassis_no or "")[:20],
     })
+
+    # Also insert into BIKAM7 (Doc 424 - คืนเงินทดรองจ่าย ป้ายแดง)
+    try:
+        plate_rcn = ""
+        plate_rno = ""
+        if req.red_plate_no and "-" in req.red_plate_no:
+            parts = req.red_plate_no.split("-", 1)
+            plate_rcn = parts[0].strip()
+            plate_rno = parts[1].strip()
+        elif req.red_plate_no:
+            plate_rno = req.red_plate_no.strip()
+
+        adv_no_num = int(req.adv_pay_no) if (req.adv_pay_no and req.adv_pay_no.isdigit()) else new_doc_no
+
+        sql_am7 = text("""
+            INSERT INTO iszdta."BIKAM7" (
+                "CMPAM7", "BRNAM7", "YARAM7", "CNOAM7", "DCDAM7",
+                "DNOAM7", "SEQAM7", "RCDAM7", "RDNAM7", "RSQAM7",
+                "RDTAM7", "DEPAM7", "PRTAM7", "PRCAM7", "ATPAM7",
+                "CYTAM7", "CYRAM7", "ARSAM7", "ABLAM7", "SERAM7",
+                "STYAM7", "RCNAM7", "RNOAM7", "IDTAM7"
+            ) VALUES (
+                :cmp, :brn, :yar, :cno, '424',
+                :dno, 1, '423', :adv_no, 1,
+                :dt, '01', 'Y', 'U', 'C',
+                'BHT', 1.0, :amt, :amt, :ser,
+                :sty, :rcn, :rno, :dt
+            )
+        """)
+        db.execute(sql_am7, {
+            "cmp": req.company_code[:2],
+            "brn": req.branch_code[:2],
+            "yar": int(str(d_date)[:2]),
+            "cno": req.customer_code.strip()[:7],
+            "dno": new_doc_no,
+            "adv_no": adv_no_num,
+            "dt": d_date,
+            "amt": amt,
+            "ser": (req.chassis_no or "")[:20],
+            "sty": (req.engine_no or "")[:20],
+            "rcn": plate_rcn[:2],
+            "rno": plate_rno[:4],
+        })
+    except Exception as e:
+        print("Optional BIKAM7 insert skipped:", e)
+
     db.commit()
 
     return {

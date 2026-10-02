@@ -408,17 +408,17 @@ export function RedPlatesReportView({
       </div>
 
       {/* Sticky Bottom Summary Footer (Gold Standard) */}
-      <div className="shrink-0 border-t border-border bg-card/95 px-3 py-1 flex items-center justify-between text-xs gap-3">
+      <div className="shrink-0 border-t border-slate-200 bg-white shadow-[0_-2px_10px_rgba(0,0,0,0.06)] px-4 py-2 flex items-center justify-between text-xs gap-3">
         {/* Left: Summary Metrics */}
         <div className="flex items-center gap-4">
-          <span className="text-muted-foreground">
-            จำนวน: <strong className="text-foreground font-mono">{items.length}</strong> รายการ
+          <span className="text-slate-600">
+            จำนวน: <strong className="text-slate-900 font-mono">{items.length}</strong> รายการ
           </span>
           {amountKey && totalAmountSum > 0 && (
-            <span className="text-muted-foreground">
+            <span className="text-slate-600">
               ยอดรวม:{" "}
-              <strong className="text-emerald-700 font-mono font-bold">
-                {formatCurrency(totalAmountSum)}
+              <strong className="text-red-700 font-mono font-bold">
+                ฿{formatCurrency(totalAmountSum)}
               </strong>{" "}
               บาท
             </span>
@@ -429,55 +429,55 @@ export function RedPlatesReportView({
         {/* Center: Pagination */}
         <div className="flex items-center gap-1.5">
           <Button
-            variant="ghost"
+            variant="outline"
             size="sm"
             onClick={() => setPage((p) => Math.max(1, p - 1))}
             disabled={page === 1}
-            className="h-6 w-6 p-0"
+            className="h-7 w-7 p-0 border-slate-200"
           >
             <ChevronLeft className="h-3.5 w-3.5" />
           </Button>
-          <span className="text-muted-foreground text-[11px] font-mono px-1">
+          <span className="text-slate-600 text-[11px] font-mono px-1">
             {page} / {totalPages}
           </span>
           <Button
-            variant="ghost"
+            variant="outline"
             size="sm"
             onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
             disabled={page === totalPages}
-            className="h-6 w-6 p-0"
+            className="h-7 w-7 p-0 border-slate-200"
           >
             <ChevronRight className="h-3.5 w-3.5" />
           </Button>
         </div>
 
         {/* Right: Export & Exit Action Buttons */}
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-2">
           <Button
             variant="outline"
             size="sm"
             onClick={handlePrint}
-            className="h-6 text-[11px] px-2 border-border"
+            className="h-8 text-xs px-2.5 border-slate-300 hover:bg-slate-50 text-slate-700"
           >
-            <Printer className="h-3 w-3 mr-1" />
+            <Printer className="h-3.5 w-3.5 mr-1 text-slate-600" />
             พิมพ์รายงาน
           </Button>
           <Button
             variant="outline"
             size="sm"
             onClick={handleExportExcel}
-            className="h-6 text-[11px] px-2 border-border"
+            className="h-8 text-xs px-2.5 border-slate-300 hover:bg-slate-50 text-slate-700"
           >
-            <FileSpreadsheet className="h-3 w-3 mr-1 text-emerald-600" />
-            ส่งออก Excel (.xlsx)
+            <FileSpreadsheet className="h-3.5 w-3.5 mr-1 text-emerald-600" />
+            ส่งออก Excel
           </Button>
           <Button
-            variant="default"
+            variant="outline"
             size="sm"
             onClick={() => router.push("/red-plates")}
-            className="h-6 text-[11px] px-2 bg-slate-900 hover:bg-slate-800 text-white font-medium"
+            className="h-8 text-xs px-3 border-slate-300 hover:bg-slate-100 text-slate-700 font-medium"
           >
-            <LogOut className="h-3 w-3 mr-1" />
+            <LogOut className="h-3.5 w-3.5 mr-1 text-slate-600" />
             ออก (F3)
           </Button>
         </div>
