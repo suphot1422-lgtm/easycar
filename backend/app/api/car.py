@@ -57,6 +57,28 @@ def parse_date_to_as400_yymmdd(d_str: Optional[Any]) -> int:
     return int(now.strftime("%y%m%d"))
 
 
+def parse_date_to_as400(d_str: Optional[Any]) -> Optional[int]:
+    """Parse date string (DD/MM/YY, DD/MM/YYYY, or YYYY-MM-DD) into AS/400 numeric YYMMDD or None."""
+    if not d_str or str(d_str).strip() == "":
+        return None
+    if isinstance(d_str, (int, float, Decimal)):
+        return int(d_str)
+    s = str(d_str).strip().replace("-", "/").replace(".", "/")
+    parts = s.split("/")
+    if len(parts) == 3:
+        if len(parts[0]) == 4:  # YYYY/MM/DD
+            yy = parts[0][2:4]
+            mm = parts[1].zfill(2)
+            dd = parts[2].zfill(2)
+            return int(f"{yy}{mm}{dd}")
+        else:  # DD/MM/YY or DD/MM/YYYY
+            dd = parts[0].zfill(2)
+            mm = parts[1].zfill(2)
+            yy = parts[2][-2:]
+            return int(f"{yy}{mm}{dd}")
+    return None
+
+
 # ─── Pydantic Models ─────────────────────────────────────────────────────────
 
 class AccessoryItem(BaseModel):
