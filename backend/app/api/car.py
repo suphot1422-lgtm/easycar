@@ -301,6 +301,24 @@ class AccessoryOrderCreateRequest(BaseModel):
     items: List[AccessoryLineItem] = []
 
 
+class AccessoryApprovalAction(BaseModel):
+    approve_code: str = "Y"  # Y = Approve, N = Reject/Hold
+    reject_reason: Optional[str] = None
+    note1: Optional[str] = None
+    note2: Optional[str] = None
+    note3: Optional[str] = None
+
+
+class AccessoryCancelAction(BaseModel):
+    reason: Optional[str] = None
+
+
+class AccessoryBatchActionRequest(BaseModel):
+    order_nos: List[int]
+    action: str = "APPROVE"  # APPROVE or CANCEL
+    reason: Optional[str] = None
+
+
 
 # ─── Helper: BIKNB1 Running Number ──────────────────────────────────────────
 
@@ -2224,6 +2242,7 @@ def delete_car_guarantor(
 def list_car_accessories(
     search: Optional[str] = Query(None, description="Search Order No, Customer, Chassis"),
     doc_type: Optional[str] = Query(None, description="Filter by Document Type: ALL, 503, 502, 504"),
+    status: Optional[str] = Query(None, description="Filter by Status: ALL, A (Pending), P (Approved), C (Cancelled)"),
     from_date: Optional[str] = Query(None, description="Filter from date (DD/MM/YY or YYYY-MM-DD)"),
     to_date: Optional[str] = Query(None, description="Filter to date (DD/MM/YY or YYYY-MM-DD)"),
     limit: int = Query(200, ge=1, le=1000),
@@ -2237,6 +2256,15 @@ def list_car_accessories(
     if doc_type and doc_type != "ALL":
         conditions.append('TRIM(a."DCDAM4") = :doc_type')
         params["doc_type"] = doc_type.strip()
+
+    if status and status != "ALL":
+        st = status.strip().upper()
+        if st == "A":
+            conditions.append('(a."STSAM4" = \'A\' OR a."STSAM4" IS NULL OR a."STSAM4" = \'\')')
+        elif st == "P":
+            conditions.append('a."STSAM4" = \'P\'')
+        elif st == "C":
+            conditions.append('a."STSAM4" = \'C\'')
 
     f_date = parse_date_to_as400(from_date)
     if f_date:
@@ -2432,7 +2460,13 @@ def get_car_accessory_order_detail(order_no: int, db: Session = Depends(get_db))
             (COALESCE(m."QO1OM3", 1) * COALESCE(m."UC1OM3", 0)) AS line_amount,
             TRIM(m."VNOOM3") AS vendor_code,
             COALESCE(TRIM(v."TNMVM1"), '') AS vendor_name,
-            COALESCE(TRIM(v."TA1VM1"), '') AS vendor_address
+            COALESCE(TRIM(v."TA1VM1"), '') AS vendor_address,
+            COALESCE(m."STSOM3", 'A') AS item_status,
+            COALESCE(m."APPOM3", '') AS app_code,
+            COALESCE(m."REJOM3", '') AS rej_code,
+            COALESCE(m."DS1OM3", '') AS note1,
+            COALESCE(m."DS2OM3", '') AS note2,
+            COALESCE(m."DS3OM3", '') AS note3
         FROM iszdta."BIKOM3" m
         LEFT JOIN iszdta."BIKPM1" p ON TRIM(m."PRDOM3") = TRIM(p."ITNPM1")
         LEFT JOIN iszdta."BIKVM1" v ON TRIM(m."VNOOM3") = TRIM(v."VNOVM1")
@@ -2469,7 +2503,13 @@ def get_car_accessory_order_detail(order_no: int, db: Session = Depends(get_db))
                 (COALESCE(o."QO1OT5", 1) * COALESCE(o."UP1OT5", 0)) AS line_amount,
                 '' AS vendor_code,
                 '' AS vendor_name,
-                '' AS vendor_address
+                '' AS vendor_address,
+                'A' AS item_status,
+                '' AS app_code,
+                '' AS rej_code,
+                '' AS note1,
+                '' AS note2,
+                '' AS note3
             FROM iszdta."BIKOT5" o
             LEFT JOIN iszdta."BIKPM1" p ON TRIM(o."PRDOT5") = TRIM(p."ITNPM1")
             WHERE o."ORDOT5" = :ord AND o."SEQOT5" > 0
@@ -2495,12 +2535,25 @@ def get_car_accessory_order_detail(order_no: int, db: Session = Depends(get_db))
             "vendor_code": vendor_code,
             "vendor_name": vendor_name,
             "vendor_address": vendor_address,
+            "item_status": "A",
+            "app_code": "",
+            "rej_code": "",
+            "note1": "",
+            "note2": "",
+            "note3": "",
         })
 
     data["items"] = items
     data["vendor_code"] = vendor_code or "70001"
     data["vendor_name"] = vendor_name or "ไทยรุ่งยูเนี่ยนคาร์ บมจ."
     data["vendor_address"] = vendor_address or "28/6 ถ.เพชรเกษม 81 แขวงหนองค้างพลู กทม."
+
+    # Approval and rejection info from items
+    data["app_code"] = (items[0].get("app_code") or "").strip() if items else ""
+    data["rej_code"] = (items[0].get("rej_code") or "").strip() if items else ""
+    data["note1"] = (items[0].get("note1") or "").strip() if items else ""
+    data["note2"] = (items[0].get("note2") or "").strip() if items else ""
+    data["note3"] = (items[0].get("note3") or "").strip() if items else ""
 
     # Subtotal and VAT calculations
     subtotal = sum(i["line_amount"] for i in items) if items else data["amount"]
@@ -2723,6 +2776,150 @@ def update_car_accessory_order(order_no: int, req: AccessoryOrderCreateRequest, 
         "doc_no": order_no,
         "amount": total_amt,
         "message": f"แก้ไข{type_label} เลขที่ {order_no} เรียบร้อยแล้ว",
+    }
+
+
+@router.get("/lookups/reject-reasons")
+def list_reject_reasons(db: Session = Depends(get_db)):
+    """Lookup rejection reasons from BIKCDE where CIDCDE = 'RS' (AS/400 CRM260 SCRN04)"""
+    sql = text("""
+        SELECT 
+            TRIM(c."CNOCDE") AS code,
+            TRIM(c."TNMCDE") AS name
+        FROM iszdta."BIKCDE" c
+        WHERE c."CIDCDE" = 'RS'
+        ORDER BY c."CNOCDE" ASC
+    """)
+    rows = db.execute(sql).mappings().fetchall()
+    return [{"code": r["code"], "name": r["name"]} for r in rows if r["code"]]
+
+
+@router.post("/accessories/{order_no}/approve")
+def approve_accessory_order(
+    order_no: int,
+    req: AccessoryApprovalAction,
+    db: Session = Depends(get_db)
+):
+    """
+    Approve / Process Car Accessory Order (AS/400 CRM260 RTN004 / SCRN04)
+    Updates BIKAM4 and BIKOM3
+    """
+    sql_check = text('SELECT "DNOAM4" FROM iszdta."BIKAM4" WHERE "DNOAM4" = :dno LIMIT 1')
+    existing = db.execute(sql_check, {"dno": order_no}).fetchone()
+    if not existing:
+        raise HTTPException(status_code=404, detail=f"ไม่พบเอกสารเลขที่ {order_no}")
+
+    status_char = "P" if req.approve_code.upper() == "Y" else "A"
+    app_flag = "Y" if req.approve_code.upper() == "Y" else "N"
+
+    # Update BIKAM4
+    sql_upd_am4 = text("""
+        UPDATE iszdta."BIKAM4"
+        SET "STSAM4" = :sts
+        WHERE "DNOAM4" = :dno
+    """)
+    db.execute(sql_upd_am4, {"sts": status_char, "dno": order_no})
+
+    # Update BIKOM3
+    sql_upd_om3 = text("""
+        UPDATE iszdta."BIKOM3"
+        SET "APPOM3" = :app,
+            "STSOM3" = :sts,
+            "REJOM3" = :rej,
+            "DS1OM3" = :ds1,
+            "DS2OM3" = :ds2,
+            "DS3OM3" = :ds3,
+            "USROM3" = 'WEBSYS'
+        WHERE "ORDOM3" = :dno
+    """)
+    db.execute(sql_upd_om3, {
+        "app": app_flag,
+        "sts": status_char,
+        "rej": (req.reject_reason or "")[:5] if req.reject_reason else None,
+        "ds1": (req.note1 or "")[:30] if req.note1 else None,
+        "ds2": (req.note2 or "")[:30] if req.note2 else None,
+        "ds3": (req.note3 or "")[:30] if req.note3 else None,
+        "dno": order_no,
+    })
+
+    db.commit()
+    msg = f"อนุมัติใบสั่งเลขที่ {order_no} เรียบร้อยแล้ว" if app_flag == "Y" else f"บันทึกสถานะรอตรวจสอบเลขที่ {order_no}"
+    return {"success": True, "order_no": order_no, "status": status_char, "message": msg}
+
+
+@router.post("/accessories/{order_no}/cancel")
+def cancel_accessory_order(
+    order_no: int,
+    req: AccessoryCancelAction,
+    db: Session = Depends(get_db)
+):
+    """
+    Cancel Installation / Purchase Order (AS/400 CRM260 RTN006 / SCRN06)
+    Updates BIKAM4 and BIKOM3
+    """
+    sql_check = text('SELECT "DNOAM4" FROM iszdta."BIKAM4" WHERE "DNOAM4" = :dno LIMIT 1')
+    existing = db.execute(sql_check, {"dno": order_no}).fetchone()
+    if not existing:
+        raise HTTPException(status_code=404, detail=f"ไม่พบเอกสารเลขที่ {order_no}")
+
+    # Update BIKAM4
+    sql_upd_am4 = text("""
+        UPDATE iszdta."BIKAM4"
+        SET "STSAM4" = 'C'
+        WHERE "DNOAM4" = :dno
+    """)
+    db.execute(sql_upd_am4, {"dno": order_no})
+
+    # Update BIKOM3
+    sql_upd_om3 = text("""
+        UPDATE iszdta."BIKOM3"
+        SET "APPOM3" = 'N',
+            "STSOM3" = 'C',
+            "REJOM3" = :rej,
+            "USROM3" = 'WEBSYS'
+        WHERE "ORDOM3" = :dno
+    """)
+    db.execute(sql_upd_om3, {
+        "rej": (req.reason or "")[:5] if req.reason else None,
+        "dno": order_no,
+    })
+
+    db.commit()
+    return {"success": True, "order_no": order_no, "status": "C", "message": f"ยกเลิกใบสั่งเลขที่ {order_no} เรียบร้อยแล้ว"}
+
+
+@router.post("/accessories/batch-action")
+def batch_action_accessory_orders(
+    req: AccessoryBatchActionRequest,
+    db: Session = Depends(get_db)
+):
+    """
+    Batch Approve or Cancel Accessory Orders
+    """
+    if not req.order_nos:
+        raise HTTPException(status_code=400, detail="กรุณาเลือกรายการที่ต้องการดำเนินการ")
+
+    action = req.action.upper()
+    if action not in ["APPROVE", "CANCEL"]:
+        raise HTTPException(status_code=400, detail="การดำเนินการไม่ถูกต้อง (ต้องเป็น APPROVE หรือ CANCEL)")
+
+    new_status = "P" if action == "APPROVE" else "C"
+    app_flag = "Y" if action == "APPROVE" else "N"
+
+    for ord_no in req.order_nos:
+        db.execute(text('UPDATE iszdta."BIKAM4" SET "STSAM4" = :sts WHERE "DNOAM4" = :dno'), {"sts": new_status, "dno": ord_no})
+        db.execute(text("""
+            UPDATE iszdta."BIKOM3" 
+            SET "APPOM3" = :app, "STSOM3" = :sts, "USROM3" = 'WEBSYS'
+            WHERE "ORDOM3" = :dno
+        """), {"app": app_flag, "sts": new_status, "dno": ord_no})
+
+    db.commit()
+    verb = "อนุมัติ" if action == "APPROVE" else "ยกเลิก"
+    return {
+        "success": True,
+        "count": len(req.order_nos),
+        "message": f"{verb}รายการที่เลือกจำนวน {len(req.order_nos)} รายการเรียบร้อยแล้ว"
     }
 
 
