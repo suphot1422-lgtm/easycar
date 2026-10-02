@@ -296,19 +296,20 @@ def list_car_orders(
             COALESCE(o."PMMOT5", 0) AS monthly_payment,
             COALESCE(o."CM1OT5", 0) AS other_expenses,
             COALESCE(o."CM2OT5", 0) AS red_plate_deposit,
-            COALESCE(o."CM3OT5", 0) AS reg_fee,
-            COALESCE(o."CM4OT5", 0) AS booking_deposit,
-            COALESCE(o."CM5OT5", 0) AS insurance_fee,
+            COALESCE(om."CM3OM5", 0) AS reg_fee,
+            COALESCE(om."CM4OM5", 0) AS booking_deposit,
+            COALESCE(om."CM5OM5", 0) AS insurance_fee,
             o."SMNOT5" AS salesman_code,
             COALESCE(TRIM(sm."MASFNM") || ' ' || TRIM(sm."MASLNM"), '') AS salesman_name,
             o."RDTOT5" AS delivery_date,
             TRIM(o."APPOT5") AS is_approved,
-            o."APDOM5" AS approved_date,
+            o."APDOT5" AS approved_date,
             TRIM(o."PRTOT5") AS print_status,
             TRIM(o."NT1OT5") AS note1,
             TRIM(o."NT2OT5") AS note2,
             (SELECT COUNT(*) FROM iszdta."BIKOT5" acc WHERE acc."ORDOT5" = o."ORDOT5" AND acc."SEQOT5" > 0) AS accessories_count
         FROM iszdta."BIKOT5" o
+        LEFT JOIN iszdta."BIKOM5" om ON om."ORDOM5" = o."ORDOT5" AND om."SEQOM5" = 0
         LEFT JOIN iszdta."BIKCM1" c ON TRIM(o."CNOOT5") = TRIM(c."CNOCM1")
         LEFT JOIN iszdta."BIKPM1" p ON TRIM(o."PRDOT5") = TRIM(p."ITNPM1")
         LEFT JOIN iszdta."BIKCDE" col ON col."CIDCDE" = 'IC' AND TRIM(col."CNOCDE") = TRIM(o."COLOT5")
@@ -443,15 +444,15 @@ def get_car_order_details(order_no: int, db: Session = Depends(get_db)):
             COALESCE(o."PMMOT5", 0) AS monthly_payment,
             COALESCE(o."CM1OT5", 0) AS other_expenses,
             COALESCE(o."CM2OT5", 0) AS red_plate_deposit,
-            COALESCE(o."CM3OT5", 0) AS reg_fee,
-            COALESCE(o."CM4OT5", 0) AS booking_deposit,
-            COALESCE(o."CM5OT5", 0) AS insurance_fee,
+            COALESCE(om."CM3OM5", 0) AS reg_fee,
+            COALESCE(om."CM4OM5", 0) AS booking_deposit,
+            COALESCE(om."CM5OM5", 0) AS insurance_fee,
             o."SMNOT5" AS salesman_code,
             COALESCE(TRIM(sm."MASFNM") || ' ' || TRIM(sm."MASLNM"), '') AS salesman_name,
             TRIM(o."BRKOT5") AS broker_code,
             o."RDTOT5" AS delivery_date,
             TRIM(o."APPOT5") AS is_approved,
-            o."APDOM5" AS approved_date,
+            o."APDOT5" AS approved_date,
             TRIM(o."PRTOT5") AS print_status,
             TRIM(o."NT1OT5") AS note1,
             TRIM(o."NT2OT5") AS note2,
@@ -459,6 +460,7 @@ def get_car_order_details(order_no: int, db: Session = Depends(get_db)):
             TRIM(o."NT4OT5") AS note4,
             TRIM(o."USROT5") AS user_code
         FROM iszdta."BIKOT5" o
+        LEFT JOIN iszdta."BIKOM5" om ON om."ORDOM5" = o."ORDOT5" AND om."SEQOM5" = 0
         LEFT JOIN iszdta."BIKCM1" c ON TRIM(o."CNOOT5") = TRIM(c."CNOCM1")
         LEFT JOIN iszdta."BIKPM1" p ON TRIM(o."PRDOT5") = TRIM(p."ITNPM1")
         LEFT JOIN iszdta."BIKCDE" col ON col."CIDCDE" = 'IC' AND TRIM(col."CNOCDE") = TRIM(o."COLOT5")
@@ -594,7 +596,7 @@ def create_car_booking_order(req: CarBookingCreateRequest, db: Session = Depends
             "SEROT5", "STYOT5", "WHSOT5", "PRCOT5", "PTYOT5", "PRDOT5", "COLOT5",
             "QO1OT5", "UP1OT5", "PDCOT5", "PDAOT5", "NETOT5", "TAXOT5", "STPOT5",
             "FCDOT5", "DWTOT5", "PPYOT5", "NLEOT5", "RATOT5", "PMMOT5",
-            "CM1OT5", "CM2OT5", "CM3OT5", "CM4OT5", "CM5OT5",
+            "CM1OT5", "CM2OT5",
             "APPOT5", "RDTOT5", "NT1OT5", "PRTOT5", "USROT5"
         ) VALUES (
             'A', :yar, :cmp, :brn, '102', :ord, 0,
@@ -602,7 +604,7 @@ def create_car_booking_order(req: CarBookingCreateRequest, db: Session = Depends
             :ser, :eng, :whs, 'U', :pty, :prd, :col,
             1, :price, :dpct, :damt, :net, :tax, :styp,
             :fcd, :dwat, :famt, :nle, :rat, :pmm,
-            :cm1, :cm2, :cm3, :cm4, :cm5,
+            :cm1, :cm2,
             'N', :rdte, :note, 'N', 'WEB'
         )
     """)
@@ -616,7 +618,6 @@ def create_car_booking_order(req: CarBookingCreateRequest, db: Session = Depends
         "styp": req.sale_type, "fcd": req.finance_code or "", "dwat": req.down_payment,
         "famt": req.finance_amount, "nle": req.terms_months, "rat": req.interest_rate,
         "pmm": req.monthly_payment, "cm1": req.other_expenses, "cm2": req.red_plate_deposit,
-        "cm3": req.reg_fee, "cm4": req.booking_deposit, "cm5": req.insurance_fee,
         "rdte": delivery_date_num, "note": (req.notes or "")[:30],
     })
 
@@ -626,12 +627,16 @@ def create_car_booking_order(req: CarBookingCreateRequest, db: Session = Depends
             "STSOM5", "YAROM5", "CMPOM5", "BRNOM5", "DCDOM5", "ORDOM5", "SEQOM5",
             "ODTOM5", "DEPOM5", "CNOOM5", "SMNOM5", "SEROM5", "PRDOM5", "COLOM5",
             "QO1OM5", "UP1OM5", "NETOM5", "TAXOM5", "STPOM5", "FCDOM5", "DWTOM5",
-            "NLEOM5", "RATOM5", "PMMOM5", "APPOM5", "USROM5"
+            "NLEOM5", "RATOM5", "PMMOM5",
+            "CM1OM5", "CM2OM5", "CM3OM5", "CM4OM5", "CM5OM5",
+            "APPOM5", "USROM5"
         ) VALUES (
             'A', :yar, :cmp, :brn, '102', :ord, 0,
             :odte, :dep, :cno, :smn, :ser, :prd, :col,
             1, :price, :net, :tax, :styp, :fcd, :dwat,
-            :nle, :rat, :pmm, 'N', 'WEB'
+            :nle, :rat, :pmm,
+            :cm1, :cm2, :cm3, :cm4, :cm5,
+            'N', 'WEB'
         )
     """)
     db.execute(sql_om5_hdr, {
@@ -641,6 +646,8 @@ def create_car_booking_order(req: CarBookingCreateRequest, db: Session = Depends
         "price": req.car_price, "net": req.net_price, "tax": req.tax_amount,
         "styp": req.sale_type, "fcd": req.finance_code or "", "dwat": req.down_payment,
         "nle": req.terms_months, "rat": req.interest_rate, "pmm": req.monthly_payment,
+        "cm1": req.other_expenses, "cm2": req.red_plate_deposit,
+        "cm3": req.reg_fee, "cm4": req.booking_deposit, "cm5": req.insurance_fee,
     })
 
     # 2. Insert Accessories into BIKOT5 & BIKOM5 (SEQ > 0)
@@ -759,9 +766,6 @@ def update_car_booking_order(order_no: int, req: CarBookingCreateRequest, db: Se
             "PMMOT5" = :pmm,
             "CM1OT5" = :cm1,
             "CM2OT5" = :cm2,
-            "CM3OT5" = :cm3,
-            "CM4OT5" = :cm4,
-            "CM5OT5" = :cm5,
             "RDTOT5" = :rdte,
             "NT1OT5" = :note,
             "USROT5" = 'WEB'
@@ -776,7 +780,6 @@ def update_car_booking_order(order_no: int, req: CarBookingCreateRequest, db: Se
         "styp": req.sale_type, "fcd": req.finance_code or "", "dwat": req.down_payment,
         "famt": req.finance_amount, "nle": req.terms_months, "rat": req.interest_rate,
         "pmm": req.monthly_payment, "cm1": req.other_expenses, "cm2": req.red_plate_deposit,
-        "cm3": req.reg_fee, "cm4": req.booking_deposit, "cm5": req.insurance_fee,
         "rdte": delivery_date_num, "note": (req.notes or "")[:30],
     })
 
@@ -797,7 +800,12 @@ def update_car_booking_order(order_no: int, req: CarBookingCreateRequest, db: Se
             "DWTOM5" = :dwat,
             "NLEOM5" = :nle,
             "RATOM5" = :rat,
-            "PMMOM5" = :pmm
+            "PMMOM5" = :pmm,
+            "CM1OM5" = :cm1,
+            "CM2OM5" = :cm2,
+            "CM3OM5" = :cm3,
+            "CM4OM5" = :cm4,
+            "CM5OM5" = :cm5
         WHERE "ORDOM5" = :ord AND "SEQOM5" = 0
     """)
     db.execute(sql_om5_update, {
@@ -806,6 +814,8 @@ def update_car_booking_order(order_no: int, req: CarBookingCreateRequest, db: Se
         "price": req.car_price, "net": req.net_price, "tax": req.tax_amount,
         "styp": req.sale_type, "fcd": req.finance_code or "", "dwat": req.down_payment,
         "nle": req.terms_months, "rat": req.interest_rate, "pmm": req.monthly_payment,
+        "cm1": req.other_expenses, "cm2": req.red_plate_deposit,
+        "cm3": req.reg_fee, "cm4": req.booking_deposit, "cm5": req.insurance_fee,
     })
 
     # Delete existing accessory lines
