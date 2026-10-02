@@ -145,6 +145,16 @@ class ApprovalRequest(BaseModel):
     approved_by: str = "Admin"
     is_override: bool = False
     notes: Optional[str] = None
+    note1: Optional[str] = None
+    note2: Optional[str] = None
+    approval_no: Optional[int] = None
+    approval_date: Optional[str] = None
+
+
+class BatchApprovalRequest(BaseModel):
+    order_nos: List[int]
+    approved_by: str = "Admin"
+    notes: Optional[str] = None
 
 
 class FinanceCalcRequest(BaseModel):
@@ -397,6 +407,7 @@ def get_next_car_order_no(db: Session, company: str = "99", branch: str = "00") 
 def list_car_orders(
     search: Optional[str] = Query(None, description="Search Order No, Customer, Model, Chassis, Salesman"),
     status: Optional[str] = Query(None, description="Status filter (ALL, A=Active, C=Cancelled)"),
+    approval_status: Optional[str] = Query(None, description="Approval filter: ALL, Y (Approved), N (Pending)"),
     salesman: Optional[str] = Query(None, description="Salesman code"),
     company_code: str = Query("99", description="Company code"),
     branch_code: str = Query("00", description="Branch code"),
@@ -407,7 +418,7 @@ def list_car_orders(
     db: Session = Depends(get_db),
 ):
     """
-    List Car Booking Orders (CRM210 / BIKOT5 where SEQOT5 = 0) with comprehensive joins
+    List Car Booking Orders (CRM210 / CRM230 / BIKOT5 where SEQOT5 = 0) with comprehensive joins
     """
     offset = (page - 1) * limit
     conditions = ['o."SEQOT5" = 0']
@@ -421,11 +432,23 @@ def list_car_orders(
         conditions.append('TRIM(o."BRNOT5") = :brn')
         params["brn"] = branch_code.strip()
 
-    if status and status.upper() != "ALL":
+    if status and status.upper() not in ["ALL", "Y", "N"]:
         if status.upper() == "A":
             conditions.append('(o."STSOT5" IS NULL OR o."STSOT5" = \'A\' OR o."STSOT5" = \' \')')
         elif status.upper() == "C":
             conditions.append('o."STSOT5" = \'C\'')
+
+    # Approval Status Filter (AS/400 CRM230)
+    if approval_status and approval_status.upper() != "ALL":
+        if approval_status.upper() == "Y":
+            conditions.append('TRIM(o."APPOT5") = \'Y\'')
+        elif approval_status.upper() == "N":
+            conditions.append('(o."APPOT5" IS NULL OR TRIM(o."APPOT5") != \'Y\')')
+    elif status and status.upper() in ["Y", "N"]:
+        if status.upper() == "Y":
+            conditions.append('TRIM(o."APPOT5") = \'Y\'')
+        elif status.upper() == "N":
+            conditions.append('(o."APPOT5" IS NULL OR TRIM(o."APPOT5") != \'Y\')')
 
     if salesman:
         conditions.append('CAST(o."SMNOT5" AS TEXT) = :salesman')
@@ -458,25 +481,24 @@ def list_car_orders(
 
     where_clause = " AND ".join(conditions)
 
-    sql_count = text(f"""
-        SELECT COUNT(*)
+    sql_stats = text(f"""
+        SELECT 
+            COUNT(*) AS total_count,
+            COALESCE(SUM(CASE WHEN TRIM(o."APPOT5") = 'Y' THEN 1 ELSE 0 END), 0) AS approved_count,
+            COALESCE(SUM(CASE WHEN o."APPOT5" IS NULL OR TRIM(o."APPOT5") != 'Y' THEN 1 ELSE 0 END), 0) AS pending_count,
+            COALESCE(SUM(o."NETOT5"), 0) AS total_net
         FROM iszdta."BIKOT5" o
         LEFT JOIN iszdta."BIKCM1" c ON TRIM(o."CNOOT5") = TRIM(c."CNOCM1")
+        LEFT JOIN iszdta."BIKMAS" m ON m."EPNMAS" = CAST(NULLIF(REGEXP_REPLACE(SUBSTRING(TRIM(o."CNOOT5"), 2), '[^0-9]', '', 'g'), '') AS NUMERIC)
         LEFT JOIN iszdta."BIKPM1" p ON TRIM(o."PRDOT5") = TRIM(p."ITNPM1")
         LEFT JOIN iszdta."PAYMAS" sm ON o."SMNOT5" = sm."MASEPN"
         WHERE {where_clause}
     """)
-    total = db.execute(sql_count, params).scalar() or 0
-
-    sql_sum = text(f"""
-        SELECT COALESCE(SUM(o."NETOT5"), 0)
-        FROM iszdta."BIKOT5" o
-        LEFT JOIN iszdta."BIKCM1" c ON TRIM(o."CNOOT5") = TRIM(c."CNOCM1")
-        LEFT JOIN iszdta."BIKPM1" p ON TRIM(o."PRDOT5") = TRIM(p."ITNPM1")
-        LEFT JOIN iszdta."PAYMAS" sm ON o."SMNOT5" = sm."MASEPN"
-        WHERE {where_clause}
-    """)
-    total_net = float(db.execute(sql_sum, params).scalar() or 0)
+    stats_row = db.execute(sql_stats, params).mappings().fetchone()
+    total = stats_row["total_count"] if stats_row else 0
+    approved_count = stats_row["approved_count"] if stats_row else 0
+    pending_count = stats_row["pending_count"] if stats_row else 0
+    total_net = float(stats_row["total_net"] or 0) if stats_row else 0.0
 
     sql = text(f"""
         SELECT 
@@ -487,7 +509,17 @@ def list_car_orders(
             TRIM(o."BRNOT5") AS branch_code,
             TRIM(o."DEPOT5") AS department_code,
             TRIM(o."CNOOT5") AS customer_code,
-            COALESCE(TRIM(c."TNMCM1"), TRIM(o."CNOOT5")) AS customer_name,
+            COALESCE(
+                NULLIF(TRIM(c."TNMCM1"), ''),
+                NULLIF(TRIM(CONCAT(
+                    CASE WHEN m."PREMAS" = '1' THEN 'นาย' 
+                         WHEN m."PREMAS" = '2' THEN 'นาง' 
+                         WHEN m."PREMAS" = '3' THEN 'น.ส.' 
+                         ELSE '' END,
+                    m."FNMMAS", ' ', m."LNMMAS"
+                )), ''),
+                TRIM(o."CNOOT5")
+            ) AS customer_name,
             TRIM(o."PRDOT5") AS model_code,
             COALESCE(TRIM(p."TN1PM1"), TRIM(o."PRDOT5")) AS model_name,
             TRIM(o."COLOT5") AS color_code,
@@ -512,10 +544,12 @@ def list_car_orders(
             COALESCE(om."CM4OM5", 0) AS booking_deposit,
             COALESCE(om."CM5OM5", 0) AS insurance_fee,
             o."SMNOT5" AS salesman_code,
-            COALESCE(TRIM(sm."MASFNM") || ' ' || TRIM(sm."MASLNM"), '') AS salesman_name,
+            COALESCE(NULLIF(TRIM(sm."MASFNM") || ' ' || TRIM(sm."MASLNM"), ' '), '') AS salesman_name,
             o."RDTOT5" AS delivery_date,
             TRIM(o."APPOT5") AS is_approved,
             o."APDOT5" AS approved_date,
+            TRIM(o."USROT5") AS approved_by,
+            COALESCE(om."APNOM5", 0) AS approval_no,
             TRIM(o."PRTOT5") AS print_status,
             TRIM(o."NT1OT5") AS note1,
             TRIM(o."NT2OT5") AS note2,
@@ -523,6 +557,7 @@ def list_car_orders(
         FROM iszdta."BIKOT5" o
         LEFT JOIN iszdta."BIKOM5" om ON om."ORDOM5" = o."ORDOT5" AND om."SEQOM5" = 0
         LEFT JOIN iszdta."BIKCM1" c ON TRIM(o."CNOOT5") = TRIM(c."CNOCM1")
+        LEFT JOIN iszdta."BIKMAS" m ON m."EPNMAS" = CAST(NULLIF(REGEXP_REPLACE(SUBSTRING(TRIM(o."CNOOT5"), 2), '[^0-9]', '', 'g'), '') AS NUMERIC)
         LEFT JOIN iszdta."BIKPM1" p ON TRIM(o."PRDOT5") = TRIM(p."ITNPM1")
         LEFT JOIN iszdta."BIKCDE" col ON col."CIDCDE" = 'IC' AND TRIM(col."CNOCDE") = TRIM(o."COLOT5")
         LEFT JOIN iszdta."BIKCM1" fc ON TRIM(o."FCDOT5") = TRIM(fc."CNOCM1")
@@ -556,12 +591,16 @@ def list_car_orders(
         item["booking_deposit"] = float(item["booking_deposit"])
         item["insurance_fee"] = float(item["insurance_fee"])
         item["is_approved"] = item["is_approved"] == "Y"
+        item["approved_by"] = item["approved_by"] or ""
+        item["approval_no"] = int(item["approval_no"] or 0)
         item["is_printed"] = item["print_status"] == "Y"
         item["accessories_count"] = int(item["accessories_count"] or 0)
         items.append(item)
 
     return {
         "total": total,
+        "approved_count": approved_count,
+        "pending_count": pending_count,
         "total_net_amount": round(total_net, 2),
         "items": items,
         "page": page,
@@ -628,11 +667,21 @@ def get_car_order_details(order_no: int, db: Session = Depends(get_db)):
             TRIM(o."BRNOT5") AS branch_code,
             TRIM(o."DEPOT5") AS department_code,
             TRIM(o."CNOOT5") AS customer_code,
-            COALESCE(TRIM(c."TNMCM1"), TRIM(o."CNOOT5")) AS customer_name,
-            COALESCE(TRIM(c."TA1CM1"), '') AS customer_address1,
-            COALESCE(TRIM(c."TA2CM1"), '') AS customer_address2,
-            '' AS customer_phone,
-            '' AS customer_tax_id,
+            COALESCE(
+                NULLIF(TRIM(c."TNMCM1"), ''),
+                NULLIF(TRIM(CONCAT(
+                    CASE WHEN m."PREMAS" = '1' THEN 'นาย' 
+                         WHEN m."PREMAS" = '2' THEN 'นาง' 
+                         WHEN m."PREMAS" = '3' THEN 'น.ส.' 
+                         ELSE '' END,
+                    m."FNMMAS", ' ', m."LNMMAS"
+                )), ''),
+                TRIM(o."CNOOT5")
+            ) AS customer_name,
+            COALESCE(TRIM(c."TA1CM1"), TRIM(m."AD1MAS"), '') AS customer_address1,
+            COALESCE(TRIM(c."TA2CM1"), TRIM(m."AD2MAS"), '') AS customer_address2,
+            COALESCE(TRIM(m."PHNMAS"), '') AS customer_phone,
+            COALESCE(TRIM(e."CDNECI"), '') AS customer_tax_id,
             TRIM(o."PRDOT5") AS model_code,
             COALESCE(TRIM(p."TN1PM1"), TRIM(o."PRDOT5")) AS model_name,
             TRIM(o."COLOT5") AS color_code,
@@ -640,6 +689,7 @@ def get_car_order_details(order_no: int, db: Session = Depends(get_db)):
             TRIM(o."SEROT5") AS chassis_no,
             TRIM(o."STYOT5") AS engine_no,
             TRIM(o."WHSOT5") AS warehouse,
+            COALESCE(TRIM(wh."TNMCDE"), '') AS warehouse_name,
             TRIM(o."PTYOT5") AS product_type,
             COALESCE(o."UP1OT5", 0) AS unit_price,
             COALESCE(o."PDCOT5", 0) AS discount_pct,
@@ -660,11 +710,13 @@ def get_car_order_details(order_no: int, db: Session = Depends(get_db)):
             COALESCE(om."CM4OM5", 0) AS booking_deposit,
             COALESCE(om."CM5OM5", 0) AS insurance_fee,
             o."SMNOT5" AS salesman_code,
-            COALESCE(TRIM(sm."MASFNM") || ' ' || TRIM(sm."MASLNM"), '') AS salesman_name,
+            COALESCE(NULLIF(TRIM(sm."MASFNM") || ' ' || TRIM(sm."MASLNM"), ' '), '') AS salesman_name,
             TRIM(o."BRKOT5") AS broker_code,
             o."RDTOT5" AS delivery_date,
             TRIM(o."APPOT5") AS is_approved,
             o."APDOT5" AS approved_date,
+            TRIM(o."USROT5") AS approved_by,
+            COALESCE(om."APNOM5", 0) AS approval_no,
             TRIM(o."PRTOT5") AS print_status,
             TRIM(o."NT1OT5") AS note1,
             TRIM(o."NT2OT5") AS note2,
@@ -674,8 +726,11 @@ def get_car_order_details(order_no: int, db: Session = Depends(get_db)):
         FROM iszdta."BIKOT5" o
         LEFT JOIN iszdta."BIKOM5" om ON om."ORDOM5" = o."ORDOT5" AND om."SEQOM5" = 0
         LEFT JOIN iszdta."BIKCM1" c ON TRIM(o."CNOOT5") = TRIM(c."CNOCM1")
+        LEFT JOIN iszdta."BIKMAS" m ON m."EPNMAS" = CAST(NULLIF(REGEXP_REPLACE(SUBSTRING(TRIM(o."CNOOT5"), 2), '[^0-9]', '', 'g'), '') AS NUMERIC)
+        LEFT JOIN iszdta."BIKECI" e ON e."EPNECI" = m."EPNMAS" AND (e."CDCECI" = '001' OR e."CDCECI" IS NULL)
         LEFT JOIN iszdta."BIKPM1" p ON TRIM(o."PRDOT5") = TRIM(p."ITNPM1")
         LEFT JOIN iszdta."BIKCDE" col ON col."CIDCDE" = 'IC' AND TRIM(col."CNOCDE") = TRIM(o."COLOT5")
+        LEFT JOIN iszdta."BIKCDE" wh ON wh."CIDCDE" = 'WH' AND TRIM(wh."CNOCDE") = TRIM(o."WHSOT5")
         LEFT JOIN iszdta."BIKCM1" fc ON TRIM(o."FCDOT5") = TRIM(fc."CNOCM1")
         LEFT JOIN iszdta."PAYMAS" sm ON o."SMNOT5" = sm."MASEPN"
         WHERE o."ORDOT5" = :ord AND o."SEQOT5" = 0
@@ -706,7 +761,18 @@ def get_car_order_details(order_no: int, db: Session = Depends(get_db)):
     data["booking_deposit"] = float(data.get("booking_deposit") or 0)
     data["insurance_fee"] = float(data.get("insurance_fee") or 0)
     data["is_approved"] = (data.get("is_approved") or "").strip() == "Y"
+    data["approved_by"] = data.get("approved_by") or ""
+    data["approval_no"] = int(data.get("approval_no") or 0)
     data["is_printed"] = (data.get("print_status") or "").strip() == "Y"
+
+    expenses = [
+        {"code": "EXP1", "name": "ค่าใช้จ่ายอื่นๆ (Other Expenses)", "amount": data["other_expenses"]},
+        {"code": "EXP2", "name": "เงินมัดจำป้ายแดง (Red Plate Deposit)", "amount": data["red_plate_deposit"]},
+        {"code": "EXP3", "name": "ค่าจดทะเบียน (Registration Fee)", "amount": data["reg_fee"]},
+        {"code": "EXP4", "name": "เงินมัดจำ / ค่าจอง (Booking Deposit)", "amount": data["booking_deposit"]},
+        {"code": "EXP5", "name": "ค่าประกันภัย / พ.ร.บ. (Insurance Fee)", "amount": data["insurance_fee"]},
+    ]
+    data["expenses"] = expenses
 
     # Query accessories & free goods from BIKOT5 where SEQOT5 > 0
     acc_sql = text("""
@@ -1436,28 +1502,35 @@ def get_customers_quick_lookups(
 
 @router.post("/orders/{order_no}/approve")
 def approve_car_order(order_no: int, req: ApprovalRequest, db: Session = Depends(get_db)):
-    """Approve Car Sales Order (CRM230)"""
+    """Approve Car Sales Order (AS/400 CRM230 SCRN04)"""
     sql_check = text('SELECT COUNT(*) FROM iszdta."BIKOT5" WHERE "ORDOT5" = :ord AND "SEQOT5" = 0')
     cnt = db.execute(sql_check, {"ord": order_no}).scalar() or 0
     if cnt == 0:
         raise HTTPException(status_code=404, detail=f"Car Order {order_no} not found")
 
-    today_int = int(datetime.datetime.now().strftime("%y%m%d"))
+    today_int = parse_date_to_as400_yymmdd(req.approval_date) if req.approval_date else int(datetime.datetime.now().strftime("%y%m%d"))
+    app_no = req.approval_no or int(datetime.datetime.now().strftime("%y%m%d"))
+
     db.execute(text("""
         UPDATE iszdta."BIKOT5"
         SET "APPOT5" = 'Y',
             "APDOT5" = :today,
-            "USROT5" = :user
+            "USROT5" = :user,
+            "NT1OT5" = COALESCE(:nt1, "NT1OT5"),
+            "NT2OT5" = COALESCE(:nt2, "NT2OT5")
         WHERE "ORDOT5" = :ord
-    """), {"ord": order_no, "today": today_int, "user": req.approved_by})
+    """), {"ord": order_no, "today": today_int, "user": req.approved_by, "nt1": req.note1, "nt2": req.note2})
 
     db.execute(text("""
         UPDATE iszdta."BIKOM5"
         SET "APPOM5" = 'Y',
             "APDOM5" = :today,
-            "USROM5" = :user
+            "USROM5" = :user,
+            "APNOM5" = :app_no,
+            "NT1OM5" = COALESCE(:nt1, "NT1OM5"),
+            "NT2OM5" = COALESCE(:nt2, "NT2OM5")
         WHERE "ORDOM5" = :ord
-    """), {"ord": order_no, "today": today_int, "user": req.approved_by})
+    """), {"ord": order_no, "today": today_int, "user": req.approved_by, "app_no": app_no, "nt1": req.note1, "nt2": req.note2})
 
     db.commit()
 
@@ -1465,6 +1538,78 @@ def approve_car_order(order_no: int, req: ApprovalRequest, db: Session = Depends
         "success": True,
         "message": f"อนุมัติใบสั่งจองรถยนต์เลขที่ {order_no} เรียบร้อยแล้ว",
         "order_no": order_no,
+        "approved_by": req.approved_by,
+        "approval_date": format_as400_date(today_int),
+        "approval_no": app_no,
+    }
+
+
+@router.post("/orders/{order_no}/cancel-approval")
+def cancel_car_order_approval(order_no: int, db: Session = Depends(get_db)):
+    """Cancel Approval of Car Sales Order (AS/400 CRM230 F4)"""
+    sql_check = text('SELECT COUNT(*) FROM iszdta."BIKOT5" WHERE "ORDOT5" = :ord AND "SEQOT5" = 0')
+    cnt = db.execute(sql_check, {"ord": order_no}).scalar() or 0
+    if cnt == 0:
+        raise HTTPException(status_code=404, detail=f"Car Order {order_no} not found")
+
+    db.execute(text("""
+        UPDATE iszdta."BIKOT5"
+        SET "APPOT5" = 'N',
+            "APDOT5" = 0,
+            "USROT5" = ''
+        WHERE "ORDOT5" = :ord
+    """), {"ord": order_no})
+
+    db.execute(text("""
+        UPDATE iszdta."BIKOM5"
+        SET "APPOM5" = 'N',
+            "APDOM5" = 0,
+            "USROM5" = ''
+        WHERE "ORDOM5" = :ord
+    """), {"ord": order_no})
+
+    db.commit()
+
+    return {
+        "success": True,
+        "message": f"ยกเลิกการอนุมัติใบสั่งจองรถยนต์เลขที่ {order_no} เรียบร้อยแล้ว",
+        "order_no": order_no,
+    }
+
+
+@router.post("/orders/batch-approve")
+def batch_approve_car_orders(req: BatchApprovalRequest, db: Session = Depends(get_db)):
+    """Batch Approve Car Sales Orders (AS/400 CRM230)"""
+    if not req.order_nos:
+        raise HTTPException(status_code=400, detail="กรุณาระบุเลขที่ใบขอซื้อที่ต้องการอนุมัติ")
+
+    today_int = int(datetime.datetime.now().strftime("%y%m%d"))
+    app_no = int(datetime.datetime.now().strftime("%y%m%d"))
+
+    for ord_no in req.order_nos:
+        db.execute(text("""
+            UPDATE iszdta."BIKOT5"
+            SET "APPOT5" = 'Y',
+                "APDOT5" = :today,
+                "USROT5" = :user
+            WHERE "ORDOT5" = :ord
+        """), {"ord": ord_no, "today": today_int, "user": req.approved_by})
+
+        db.execute(text("""
+            UPDATE iszdta."BIKOM5"
+            SET "APPOM5" = 'Y',
+                "APDOM5" = :today,
+                "USROM5" = :user,
+                "APNOM5" = :app_no
+            WHERE "ORDOM5" = :ord
+        """), {"ord": ord_no, "today": today_int, "user": req.approved_by, "app_no": app_no})
+
+    db.commit()
+
+    return {
+        "success": True,
+        "message": f"อนุมัติใบสั่งจองรถยนต์จำนวน {len(req.order_nos)} รายการ เรียบร้อยแล้ว",
+        "count": len(req.order_nos),
         "approved_by": req.approved_by,
         "approval_date": format_as400_date(today_int),
     }
