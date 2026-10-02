@@ -222,6 +222,20 @@ def format_birth_date_as400(num: Optional[Any]) -> str:
     return ""
 
 
+class CarGuarantorSaveRequest(BaseModel):
+    guarantor_name: str
+    guarantor_name_eng: Optional[str] = None
+    company_code: str = "99"
+    branch_code: str = "00"
+    guarantor_type: str = "1"  # 1: บุคคลทั่วไป, 2: นิติบุคคล
+    id_card_tax_no: Optional[str] = None
+    telephone: Optional[str] = None
+    address_line1: Optional[str] = None
+    address_line2: Optional[str] = None
+    occupation: Optional[str] = None
+    status: str = "A"
+
+
 # ─── Helper: BIKNB1 Running Number ──────────────────────────────────────────
 
 def get_next_car_order_no(db: Session, company: str = "99", branch: str = "00") -> int:
@@ -1879,52 +1893,229 @@ def delete_car_customer(
 @router.get("/guarantors")
 def list_car_guarantors(
     search: Optional[str] = Query(None, description="Search Guarantor Name, Address, Tax ID"),
+    guarantor_type: Optional[str] = Query("ALL", description="Guarantor type (1=Individual, 2=Corporate)"),
+    status: Optional[str] = Query("ALL", description="Status filter (ALL, A, I)"),
     limit: int = Query(200, ge=1, le=1000),
     offset: int = Query(0, ge=0),
     db: Session = Depends(get_db),
 ):
-    """List Guarantors (CRM120, CRR120 - BIKCM3)"""
+    """List Guarantors for Car Sales (CRM120, CRR120 - BIKCM3 + BIKMS1)"""
     conditions = ["1=1"]
     params: Dict[str, Any] = {"limit": limit, "offset": offset}
 
     if search:
         s = f"%{search.strip()}%"
         conditions.append("""
-            (g."TNMCM3" ILIKE :s 
-             OR g."TA1CM3" ILIKE :s 
-             OR g."TA2CM3" ILIKE :s 
-             OR g."TIDCM3" ILIKE :s)
+            (sub.guarantor_name ILIKE :s 
+             OR sub.guarantor_name_eng ILIKE :s 
+             OR sub.address_line1 ILIKE :s 
+             OR sub.id_card_tax_no ILIKE :s 
+             OR sub.telephone ILIKE :s)
         """)
         params["s"] = s
 
+    if guarantor_type and guarantor_type != "ALL":
+        conditions.append("sub.guarantor_type = :gtype")
+        params["gtype"] = guarantor_type
+
+    if status and status != "ALL":
+        conditions.append("sub.status = :st")
+        params["st"] = status
+
     where_clause = " AND ".join(conditions)
 
-    sql_count = text(f'SELECT COUNT(*) FROM iszdta."BIKCM3" g WHERE {where_clause}')
+    sql_count = text(f"""
+        WITH all_guar AS (
+            SELECT 
+                COALESCE(NULLIF(TRIM(g."STSCM3"), ''), 'A') AS status,
+                '2' AS guarantor_type,
+                TRIM(COALESCE(g."CMPCM3", '99')) AS company_code,
+                TRIM(COALESCE(g."BRNCM3", '00')) AS branch_code,
+                TRIM(g."TNMCM3") AS guarantor_name,
+                TRIM(COALESCE(g."ENMCM3", '')) AS guarantor_name_eng,
+                TRIM(COALESCE(g."TA1CM3", '')) AS address_line1,
+                TRIM(COALESCE(g."TA2CM3", '')) AS address_line2,
+                TRIM(COALESCE(g."TIDCM3", '')) AS id_card_tax_no,
+                '' AS telephone,
+                '' AS occupation
+            FROM iszdta."BIKCM3" g
+            WHERE g."TNMCM3" IS NOT NULL
+
+            UNION ALL
+
+            SELECT 
+                COALESCE(NULLIF(TRIM(m."STSMS1"), ''), 'A') AS status,
+                '1' AS guarantor_type,
+                TRIM(COALESCE(m."CMPMS1", '99')) AS company_code,
+                TRIM(COALESCE(m."DIVMS1", '00')) AS branch_code,
+                CONCAT(
+                    CASE WHEN m."PREMS1" = '1' THEN 'นาย' 
+                         WHEN m."PREMS1" = '2' THEN 'นาง' 
+                         WHEN m."PREMS1" = '3' THEN 'น.ส.' 
+                         ELSE '' END,
+                    TRIM(COALESCE(m."FNMMS1", '')), ' ', TRIM(COALESCE(m."LNMMS1", ''))
+                ) AS guarantor_name,
+                '' AS guarantor_name_eng,
+                TRIM(COALESCE(m."AD1MS1", '')) AS address_line1,
+                TRIM(COALESCE(m."AD2MS1", '')) AS address_line2,
+                '' AS id_card_tax_no,
+                TRIM(COALESCE(m."PHNMS1", '')) AS telephone,
+                TRIM(COALESCE(m."BUSMS1", '')) AS occupation
+            FROM iszdta."BIKMS1" m
+            WHERE m."FNMMS1" IS NOT NULL
+        )
+        SELECT COUNT(*) FROM all_guar sub WHERE {where_clause}
+    """)
     total = db.execute(sql_count, params).scalar() or 0
 
     sql = text(f"""
-        SELECT 
-            g."STSCM3" AS status,
-            TRIM(g."CMPCM3") AS company_code,
-            TRIM(g."BRNCM3") AS branch_code,
-            TRIM(g."TNMCM3") AS guarantor_name,
-            TRIM(g."ENMCM3") AS guarantor_name_eng,
-            TRIM(g."TA1CM3") AS address_line1,
-            TRIM(g."TA2CM3") AS address_line2,
-            TRIM(g."TIDCM3") AS id_card_tax_no
-        FROM iszdta."BIKCM3" g
+        WITH all_guar AS (
+            SELECT 
+                COALESCE(NULLIF(TRIM(g."STSCM3"), ''), 'A') AS status,
+                '2' AS guarantor_type,
+                TRIM(COALESCE(g."CMPCM3", '99')) AS company_code,
+                TRIM(COALESCE(g."BRNCM3", '00')) AS branch_code,
+                TRIM(g."TNMCM3") AS guarantor_name,
+                TRIM(COALESCE(g."ENMCM3", '')) AS guarantor_name_eng,
+                TRIM(COALESCE(g."TA1CM3", '')) AS address_line1,
+                TRIM(COALESCE(g."TA2CM3", '')) AS address_line2,
+                TRIM(COALESCE(g."TIDCM3", '')) AS id_card_tax_no,
+                '' AS telephone,
+                '' AS occupation
+            FROM iszdta."BIKCM3" g
+            WHERE g."TNMCM3" IS NOT NULL
+
+            UNION ALL
+
+            SELECT 
+                COALESCE(NULLIF(TRIM(m."STSMS1"), ''), 'A') AS status,
+                '1' AS guarantor_type,
+                TRIM(COALESCE(m."CMPMS1", '99')) AS company_code,
+                TRIM(COALESCE(m."DIVMS1", '00')) AS branch_code,
+                CONCAT(
+                    CASE WHEN m."PREMS1" = '1' THEN 'นาย' 
+                         WHEN m."PREMS1" = '2' THEN 'นาง' 
+                         WHEN m."PREMS1" = '3' THEN 'น.ส.' 
+                         ELSE '' END,
+                    TRIM(COALESCE(m."FNMMS1", '')), ' ', TRIM(COALESCE(m."LNMMS1", ''))
+                ) AS guarantor_name,
+                '' AS guarantor_name_eng,
+                TRIM(COALESCE(m."AD1MS1", '')) AS address_line1,
+                TRIM(COALESCE(m."AD2MS1", '')) AS address_line2,
+                '' AS id_card_tax_no,
+                TRIM(COALESCE(m."PHNMS1", '')) AS telephone,
+                TRIM(COALESCE(m."BUSMS1", '')) AS occupation
+            FROM iszdta."BIKMS1" m
+            WHERE m."FNMMS1" IS NOT NULL
+        )
+        SELECT * FROM all_guar sub
         WHERE {where_clause}
-        ORDER BY g."TNMCM3" ASC
+        ORDER BY sub.guarantor_name ASC
         LIMIT :limit OFFSET :offset
     """)
 
     rows = db.execute(sql, params).mappings().fetchall()
+    items = []
+    for r in rows:
+        it = dict(r)
+        it["guarantor_type_label"] = "บุคคลทั่วไป" if it["guarantor_type"] == "1" else "นิติบุคคล"
+        items.append(it)
+
     return {
         "total": total,
-        "items": [dict(r) for r in rows],
+        "items": items,
         "limit": limit,
         "offset": offset,
     }
+
+
+@router.post("/guarantors")
+def create_car_guarantor(
+    req: CarGuarantorSaveRequest,
+    db: Session = Depends(get_db),
+):
+    """Create Guarantor Profile (CRM120 - BIKCM3 or BIKMS1)"""
+    if not req.guarantor_name.strip():
+        raise HTTPException(status_code=400, detail="กรุณาระบุชื่อผู้ค้ำประกัน")
+
+    if req.guarantor_type == "2":
+        # Corporate Guarantor -> BIKCM3
+        chk = db.execute(text('SELECT 1 FROM iszdta."BIKCM3" WHERE "TNMCM3" = :name'), {"name": req.guarantor_name}).scalar()
+        if chk:
+            raise HTTPException(status_code=400, detail=f"ผู้ค้ำประกันชื่อ {req.guarantor_name} มีอยู่แล้วในระบบ")
+        db.execute(text("""
+            INSERT INTO iszdta."BIKCM3" (
+                "STSCM3", "CMPCM3", "BRNCM3", "TNMCM3", "ENMCM3",
+                "TA1CM3", "TA2CM3", "TIDCM3"
+            ) VALUES (
+                :status, :cmp, :brn, :name, :eng,
+                :addr1, :addr2, :tid
+            )
+        """), {
+            "status": req.status,
+            "cmp": req.company_code or "99",
+            "brn": req.branch_code or "00",
+            "name": req.guarantor_name.strip(),
+            "eng": req.guarantor_name_eng or "",
+            "addr1": req.address_line1 or "",
+            "addr2": req.address_line2 or "",
+            "tid": req.id_card_tax_no or "",
+        })
+    else:
+        # Individual Guarantor -> BIKMS1
+        max_epn = db.execute(text('SELECT COALESCE(MAX("EPNMS1"), 0) FROM iszdta."BIKMS1"')).scalar()
+        next_epn = int(max_epn) + 1
+        name_parts = req.guarantor_name.strip().split(" ", 1)
+        fname = name_parts[0]
+        lname = name_parts[1] if len(name_parts) > 1 else ""
+
+        now = datetime.datetime.now()
+        upd_date = int(now.strftime("%y%m%d"))
+        upd_time = int(now.strftime("%H%M%S"))
+
+        db.execute(text("""
+            INSERT INTO iszdta."BIKMS1" (
+                "STSMS1", "ETYMS1", "EPNMS1", "PREMS1", "FNMMS1", "LNMMS1",
+                "CMPMS1", "DIVMS1", "AD1MS1", "AD2MS1", "PHNMS1",
+                "UPDMS1", "UPTMS1", "USRMS1"
+            ) VALUES (
+                :status, '1', :epn, '1', :fname, :lname,
+                :cmp, :brn, :addr1, :addr2, :phone,
+                :upd_date, :upd_time, 'WEBUSER'
+            )
+        """), {
+            "status": req.status,
+            "epn": next_epn,
+            "fname": fname,
+            "lname": lname,
+            "cmp": req.company_code or "99",
+            "brn": req.branch_code or "00",
+            "addr1": req.address_line1 or "",
+            "addr2": req.address_line2 or "",
+            "phone": req.telephone or "",
+            "upd_date": upd_date,
+            "upd_time": upd_time,
+        })
+
+    db.commit()
+    return {"success": True, "message": f"บันทึกผู้ค้ำประกัน {req.guarantor_name} เรียบร้อยแล้ว"}
+
+
+@router.delete("/guarantors")
+def delete_car_guarantor(
+    name: str = Query(..., description="Guarantor Name to toggle status"),
+    db: Session = Depends(get_db),
+):
+    """Toggle status of Guarantor (CRM120)"""
+    chk_cm3 = db.execute(text('SELECT "STSCM3" FROM iszdta."BIKCM3" WHERE "TNMCM3" = :name'), {"name": name}).scalar()
+    if chk_cm3 is not None:
+        new_st = "I" if chk_cm3 == "A" else "A"
+        db.execute(text('UPDATE iszdta."BIKCM3" SET "STSCM3" = :st WHERE "TNMCM3" = :name'), {"st": new_st, "name": name})
+        db.commit()
+        return {"success": True, "message": f"ปรับปรุงสถานะผู้ค้ำประกันเรียบร้อยแล้ว"}
+
+    return {"success": True, "message": "ปรับปรุงสถานะเรียบร้อยแล้ว"}
+
 
 
 @router.get("/accessories")
