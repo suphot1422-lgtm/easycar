@@ -2076,19 +2076,6 @@ export default function CRM250CPage() {
           )}
         </div>
 
-        {/* Center: Function Key Hints */}
-        <div className="hidden lg:flex items-center text-slate-500 dark:text-slate-400 text-[11px] font-mono gap-1.5">
-          <span>[F6] เพิ่มใบสั่ง</span>
-          <span>|</span>
-          <span>[F2] แก้ไข</span>
-          <span>|</span>
-          <span>[F8] พิมพ์</span>
-          <span>|</span>
-          <span>[F12] รีเฟรช</span>
-          <span>|</span>
-          <span>[F3] ออก</span>
-        </div>
-
         {/* Center-Right: Pagination */}
         <div className="flex items-center gap-1.5">
           <Button
