@@ -187,7 +187,7 @@ body {
     padding: 0 !important;
   }
 
-  [role="dialog"] > *:not(#printable-area):not(:has(#printable-area)) {
+  [role="dialog"]:has(#printable-area) > *:not(#printable-area):not(:has(#printable-area)) {
     display: none !important;
   }
 

@@ -154,9 +154,122 @@ export function RedPlatesReportView({
     })
   }
 
-  // Print
+  // Print via Isolated Iframe Engine (Guarantees no blank pages)
   const handlePrint = () => {
-    window.print()
+    const title = `${programCode} - ${programTitle}`
+    const rowsHtml = sortedItems
+      .map(
+        (item, idx) => `
+      <tr>
+        <td style="text-align: center; font-family: monospace;">${idx + 1}</td>
+        ${columns
+          .map((col) => {
+            const val = item[col.key]
+            let displayVal = val !== null && val !== undefined ? String(val) : "-"
+            if (col.format === "currency") displayVal = formatCurrency(Number(val) || 0)
+            const align = col.align === "right" ? "right" : col.align === "center" ? "center" : "left"
+            const isMono =
+              col.format === "currency" ||
+              col.key.includes("code") ||
+              col.key.includes("no") ||
+              col.key.includes("date")
+            return `<td style="text-align: ${align}; ${isMono ? "font-family: monospace;" : ""}">${displayVal}</td>`
+          })
+          .join("")}
+      </tr>
+    `
+      )
+      .join("")
+
+    const html = `
+      <div style="text-align: center; margin-bottom: 12px;">
+        <h2 style="font-size: 16px; font-weight: bold; margin: 0; color: #000;">บริษัท ระยองอีซูซุเซลส์ จำกัด (สำนักงานใหญ่)</h2>
+        <h3 style="font-size: 13px; font-weight: 600; margin: 3px 0; color: #1e293b;">${programTitle} (${programCode})</h3>
+        <div style="font-size: 11px; color: #64748b;">
+          <span>วันที่พิมพ์: ${new Date().toLocaleDateString("th-TH")}</span>
+          <span style="margin-left: 20px;">จำนวนรวม: ${sortedItems.length} รายการ</span>
+          ${totalAmountSum > 0 ? `<span style="margin-left: 20px; font-weight: bold; color: #b91c1c;">ยอดรวม: ฿${formatCurrency(totalAmountSum)}</span>` : ""}
+        </div>
+      </div>
+      <table style="width: 100%; border-collapse: collapse; font-size: 11px;">
+        <thead>
+          <tr style="background-color: #f1f5f9;">
+            <th style="border: 1px solid #475569; padding: 5px 6px; text-align: center; width: 35px;">#</th>
+            ${columns
+              .map(
+                (col) =>
+                  `<th style="border: 1px solid #475569; padding: 5px 6px; text-align: ${col.align || "left"}; font-weight: bold;">${col.header}</th>`
+              )
+              .join("")}
+          </tr>
+        </thead>
+        <tbody>
+          ${rowsHtml}
+        </tbody>
+        ${
+          totalAmountSum > 0
+            ? `
+          <tfoot>
+            <tr style="background-color: #f8fafc; font-weight: bold;">
+              <td colspan="${columns.length}" style="border: 1px solid #475569; padding: 6px; text-align: right;">ยอดรวมสุทธิทั้งสิ้น:</td>
+              <td style="border: 1px solid #475569; padding: 6px; text-align: right; font-family: monospace; color: #b91c1c;">฿${formatCurrency(totalAmountSum)}</td>
+            </tr>
+          </tfoot>
+        `
+            : ""
+        }
+      </table>
+      <div style="margin-top: 35px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px; text-align: center; font-size: 11px; page-break-inside: avoid;">
+        <div><div style="border-bottom: 1px solid #475569; height: 35px; margin-bottom: 5px;"></div><p>ผู้จัดทำรายงาน</p></div>
+        <div><div style="border-bottom: 1px solid #475569; height: 35px; margin-bottom: 5px;"></div><p>ผู้ตรวจสอบ</p></div>
+        <div><div style="border-bottom: 1px solid #475569; height: 35px; margin-bottom: 5px;"></div><p>สมุห์บัญชี</p></div>
+        <div><div style="border-bottom: 1px solid #475569; height: 35px; margin-bottom: 5px;"></div><p>ผู้จัดการฝ่ายการเงิน</p></div>
+      </div>
+    `
+
+    const iframe = document.createElement("iframe")
+    iframe.style.position = "fixed"
+    iframe.style.left = "-9999px"
+    iframe.style.top = "-9999px"
+    iframe.style.width = "1123px"
+    iframe.style.height = "794px"
+    iframe.style.border = "0"
+    document.body.appendChild(iframe)
+
+    const doc = iframe.contentWindow?.document
+    if (!doc) return
+    doc.open()
+    doc.write(`
+      <!DOCTYPE html>
+      <html>
+        <head>
+          <title>${title}</title>
+          <meta charset="utf-8" />
+          <style>
+            @page { size: A4 landscape; margin: 8mm 10mm; }
+            * { box-sizing: border-box; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+            body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; margin: 0; padding: 10px; font-size: 11px; color: #0f172a; }
+            table { width: 100%; border-collapse: collapse; }
+            th, td { border: 1px solid #475569; padding: 4px 6px; }
+            th { background-color: #f1f5f9 !important; font-weight: bold; }
+          </style>
+        </head>
+        <body>
+          ${html}
+        </body>
+      </html>
+    `)
+    doc.close()
+
+    setTimeout(() => {
+      iframe.contentWindow?.focus()
+      iframe.contentWindow?.print()
+      setTimeout(() => {
+        try {
+          if (document.body.contains(iframe)) document.body.removeChild(iframe)
+        } catch (e) {}
+      }, 60000)
+    }, 500)
   }
 
   const renderCellContent = (item: any, col: RedPlateReportColumn) => {

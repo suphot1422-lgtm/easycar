@@ -77,13 +77,17 @@ interface PendingAdvanceItem {
 const PAGE_SIZE = 10
 
 // Isolated iframe print helper that guarantees NO blank pages and NO clipped content
-const printHtmlContent = (htmlContent: string, title: string = "พิมพ์รายงาน") => {
+const printHtmlContent = (
+  htmlContent: string,
+  title: string = "พิมพ์รายงาน",
+  orientation: "portrait" | "landscape" = "landscape"
+) => {
   const iframe = document.createElement("iframe")
   iframe.style.position = "fixed"
-  iframe.style.right = "0"
-  iframe.style.bottom = "0"
-  iframe.style.width = "0"
-  iframe.style.height = "0"
+  iframe.style.left = "-9999px"
+  iframe.style.top = "-9999px"
+  iframe.style.width = orientation === "landscape" ? "1123px" : "794px"
+  iframe.style.height = orientation === "landscape" ? "794px" : "1123px"
   iframe.style.border = "0"
   document.body.appendChild(iframe)
 
@@ -99,15 +103,17 @@ const printHtmlContent = (htmlContent: string, title: string = "พิมพ์�
         <meta charset="utf-8" />
         <style>
           @page {
-            size: A4 landscape;
-            margin: 10mm;
+            size: A4 ${orientation};
+            margin: 8mm 10mm;
           }
           * {
             box-sizing: border-box;
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
           }
           body {
             font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-            color: #1e293b;
+            color: #0f172a;
             margin: 0;
             padding: 10px;
             font-size: 11px;
@@ -119,23 +125,24 @@ const printHtmlContent = (htmlContent: string, title: string = "พิมพ์�
             margin-top: 10px;
           }
           th, td {
-            border: 1px solid #cbd5e1;
+            border: 1px solid #475569;
             padding: 5px 8px;
           }
           th {
-            background-color: #f1f5f9;
-            font-weight: 600;
+            background-color: #f1f5f9 !important;
+            font-weight: bold;
+            color: #0f172a;
           }
           .text-center { text-align: center; }
           .text-right { text-align: right; }
           .font-mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
           .font-bold { font-weight: bold; }
           .header-box { text-align: center; margin-bottom: 12px; }
-          .header-title { font-size: 16px; font-weight: bold; margin: 0; }
-          .header-sub { font-size: 13px; font-weight: 600; margin: 3px 0; color: #334155; }
-          .header-meta { font-size: 11px; color: #64748b; }
-          .signatures { margin-top: 35px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px; text-align: center; }
-          .sig-line { border-bottom: 1px solid #94a3b8; height: 35px; margin-bottom: 5px; }
+          .header-title { font-size: 16px; font-weight: bold; margin: 0; color: #000; }
+          .header-sub { font-size: 13px; font-weight: 600; margin: 3px 0; color: #1e293b; }
+          .header-meta { font-size: 11px; color: #475569; }
+          .signatures { margin-top: 35px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px; text-align: center; page-break-inside: avoid; }
+          .sig-line { border-bottom: 1px solid #475569; height: 35px; margin-bottom: 5px; }
         </style>
       </head>
       <body>
@@ -149,9 +156,15 @@ const printHtmlContent = (htmlContent: string, title: string = "พิมพ์�
     iframe.contentWindow?.focus()
     iframe.contentWindow?.print()
     setTimeout(() => {
-      document.body.removeChild(iframe)
-    }, 1500)
-  }, 350)
+      try {
+        if (document.body.contains(iframe)) {
+          document.body.removeChild(iframe)
+        }
+      } catch (e) {
+        // ignore
+      }
+    }, 60000)
+  }, 500)
 }
 
 export default function RPM230CPage() {
@@ -428,7 +441,7 @@ export default function RPM230CPage() {
 
   // Trigger Print Report Directly via isolated iframe
   const handlePrintReport = () => {
-    printHtmlContent(generateReportHtml(), "รายงานการคืนเงินทดรองจ่าย_เงินมัดจำป้ายแดง")
+    printHtmlContent(generateReportHtml(), "รายงานการคืนเงินทดรองจ่าย_เงินมัดจำป้ายแดง", "landscape")
   }
 
   // Generate Voucher HTML for Clean Printing
@@ -512,7 +525,7 @@ export default function RPM230CPage() {
 
   // Trigger Print Voucher Directly via isolated iframe
   const handlePrintVoucher = (voucher: RefundItem) => {
-    printHtmlContent(generateVoucherHtml(voucher), `ใบสำคัญจ่าย_${voucher.doc_no}`)
+    printHtmlContent(generateVoucherHtml(voucher), `ใบสำคัญจ่าย_${voucher.doc_no}`, "portrait")
   }
 
   // Export Excel
@@ -1167,7 +1180,7 @@ export default function RPM230CPage() {
           </DialogHeader>
 
           {voucherData && (
-            <div className="p-6 space-y-5 bg-white text-xs text-slate-800 font-sans">
+            <div id="printable-area" className="p-6 space-y-5 bg-white text-xs text-slate-800 font-sans print:p-0">
               {/* Official Header */}
               <div className="text-center border-b pb-4 border-slate-300 space-y-1">
                 <h2 className="text-base font-bold text-slate-900">บริษัท ระยองอีซูซุเซลส์ จำกัด (สำนักงานใหญ่)</h2>
@@ -1326,7 +1339,7 @@ export default function RPM230CPage() {
             </Badge>
           </DialogHeader>
 
-          <div className="p-6 space-y-4 max-h-[75vh] overflow-y-auto bg-white text-xs">
+          <div id="printable-area" className="p-6 space-y-4 max-h-[75vh] overflow-y-auto bg-white text-xs print:p-0 print:max-h-none print:overflow-visible">
             {/* Header info */}
             <div className="text-center border-b pb-3 border-slate-300">
               <h2 className="text-base font-bold text-slate-900">บริษัท ระยองอีซูซุเซลส์ จำกัด (สำนักงานใหญ่)</h2>
