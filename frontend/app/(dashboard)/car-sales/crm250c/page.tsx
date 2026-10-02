@@ -40,6 +40,7 @@ import {
   Layers,
   X,
   Eye,
+  Edit3,
   SlidersHorizontal,
 } from "lucide-react"
 import { formatCurrency, cn, thaiBahtText } from "@/lib/utils"
@@ -239,6 +240,9 @@ export default function CRM250CPage() {
     }
   }
 
+  const [isEditMode, setIsEditMode] = useState(false)
+  const [editingDocNo, setEditingDocNo] = useState<number | null>(null)
+
   const handleToggleSelect = (docNo: number) => {
     const next = new Set(selectedIds)
     if (next.has(docNo)) next.delete(docNo)
@@ -252,6 +256,10 @@ export default function CRM250CPage() {
       if (e.key === "F3") {
         e.preventDefault()
         router.push("/car-sales")
+      } else if (e.key === "F2") {
+        e.preventDefault()
+        if (activeRow) handleOpenEdit(activeRow.doc_no)
+        else if (items.length > 0) handleOpenEdit(items[0].doc_no)
       } else if (e.key === "F6") {
         e.preventDefault()
         handleOpenCreate()
@@ -270,6 +278,8 @@ export default function CRM250CPage() {
 
   // Open Create Modal
   const handleOpenCreate = () => {
+    setIsEditMode(false)
+    setEditingDocNo(null)
     const today = new Date()
     const dd = String(today.getDate()).padStart(2, "0")
     const mm = String(today.getMonth() + 1).padStart(2, "0")
@@ -313,6 +323,69 @@ export default function CRM250CPage() {
     ])
 
     setOpenEntryModal(true)
+  }
+
+  // Open Edit Modal (View & Edit existing order)
+  const handleOpenEdit = async (docNo: number) => {
+    try {
+      const res = await fetch(`/api/v1/car/accessories/${docNo}`)
+      if (!res.ok) throw new Error("HTTP " + res.status)
+      const data = await res.json()
+
+      setIsEditMode(true)
+      setEditingDocNo(docNo)
+
+      let it = "1"
+      if (data.doc_code === "502") it = "2"
+      else if (data.doc_code === "504") it = "3"
+
+      setEntryForm({
+        company_code: data.company_code || "99",
+        branch_code: data.branch_code || "00",
+        issue_type: it,
+        booking_order_no: data.booking_order_no ? String(data.booking_order_no) : "",
+        customer_code: data.customer_code || "",
+        customer_name: data.customer_name || "",
+        model_name: data.model_name || "",
+        color_name: data.color_name || "",
+        chassis_no: data.chassis_no || "",
+        engine_no: data.engine_no || "",
+        install_date: data.install_date_formatted || "",
+        vendor_code: data.vendor_code || "70001",
+        vendor_name: data.vendor_name || "ไทยรุ่งยูเนี่ยนคาร์ บมจ.",
+        vendor_address: data.vendor_address || "",
+        has_vat: Number(data.vat_amount) > 0 ? "Y" : "N",
+        remarks: data.detail || "",
+      })
+
+      if (data.items && data.items.length > 0) {
+        setEntryItems(
+          data.items.map((item: any) => ({
+            item_code: item.item_code || "",
+            item_name: item.item_name || "",
+            qty: Number(item.qty) || 1,
+            unit_cost: Number(item.unit_cost) || 0,
+            amount: Number(item.line_amount) || 0,
+            vendor_code: item.vendor_code || data.vendor_code || "",
+          }))
+        )
+      } else {
+        setEntryItems([
+          {
+            item_code: "ACC-01",
+            item_name: data.detail || "อุปกรณ์ตกแต่ง",
+            qty: 1,
+            unit_cost: Number(data.amount) || 0,
+            amount: Number(data.amount) || 0,
+            vendor_code: data.vendor_code || "70001",
+          },
+        ])
+      }
+
+      setOpenEntryModal(true)
+    } catch (err: any) {
+      alert("ไม่สามารถดึงข้อมูลเอกสารสำหรับแก้ไขได้: " + err.message)
+    }
   }
 
   // Lookup Booking Orders (F4)
@@ -479,8 +552,14 @@ export default function CRM250CPage() {
         items: entryItems,
       }
 
-      const res = await fetch("/api/v1/car/accessories", {
-        method: "POST",
+      const endpoint =
+        isEditMode && editingDocNo
+          ? `/api/v1/car/accessories/${editingDocNo}`
+          : "/api/v1/car/accessories"
+      const method = isEditMode && editingDocNo ? "PUT" : "POST"
+
+      const res = await fetch(endpoint, {
+        method,
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       })
@@ -491,13 +570,17 @@ export default function CRM250CPage() {
       }
 
       const resData = await res.json()
-      alert(resData.message || "บันทึกใบสั่งซื้อ/ติดตั้งเรียบร้อยแล้ว")
+      alert(
+        resData.message ||
+          (isEditMode ? "แก้ไขใบสั่งซื้อ/ติดตั้งเรียบร้อยแล้ว" : "บันทึกใบสั่งซื้อ/ติดตั้งเรียบร้อยแล้ว")
+      )
       setOpenEntryModal(false)
       fetchData()
 
-      // Automatically open print preview for newly created voucher
-      if (resData.doc_no) {
-        handleOpenPrintPreview(resData.doc_no)
+      // Automatically open print preview for newly created/edited voucher
+      const targetDocNo = resData.doc_no || editingDocNo
+      if (targetDocNo) {
+        handleOpenPrintPreview(targetDocNo)
       }
     } catch (err: any) {
       alert(err.message || "เกิดข้อผิดพลาดในการบันทึกข้อมูล")
@@ -1020,7 +1103,7 @@ export default function CRM250CPage() {
                     <TableRow
                       key={item.doc_no}
                       onClick={() => setActiveRow(item)}
-                      onDoubleClick={() => handleOpenPrintPreview(item.doc_no)}
+                      onDoubleClick={() => handleOpenEdit(item.doc_no)}
                       className={cn(
                         "h-8 border-b border-slate-100 dark:border-slate-800 text-xs transition-colors cursor-pointer",
                         isChecked && "bg-blue-50/70 dark:bg-blue-950/30",
@@ -1028,7 +1111,7 @@ export default function CRM250CPage() {
                         !isChecked && !isSelected && idx % 2 === 1 && "bg-slate-50/50 dark:bg-slate-900/40",
                         "hover:bg-blue-50/50 dark:hover:bg-blue-950/40"
                       )}
-                      title="ดับเบิลคลิกเพื่อเปิดดูและพิมพ์ใบสั่งซื้อ/ติดตั้งอุปกรณ์ตกแต่ง (CRM251P)"
+                      title="ดับเบิลคลิกเพื่อดูและแก้ไขใบสั่งซื้อ/ติดตั้งอุปกรณ์ตกแต่ง (Enter / F2)"
                     >
                       <TableCell
                         className="py-1 px-2 text-center"
@@ -1125,11 +1208,22 @@ export default function CRM250CPage() {
                   <Wrench className="h-4 w-4" />
                 </div>
                 <div>
-                  <DialogTitle className="text-base font-bold text-slate-900 dark:text-slate-100">
-                    บันทึกสร้างใบสั่งซื้อ/ใบสั่งติดตั้ง อุปกรณ์ตกแต่ง (CRM250)
-                  </DialogTitle>
+                  <div className="flex items-center gap-2">
+                    <DialogTitle className="text-base font-bold text-slate-900 dark:text-slate-100">
+                      {isEditMode
+                        ? `ดูและแก้ไข ใบติดตั้ง/ใบสั่งซื้อ อุปกรณ์ตกแต่ง (CRM250)`
+                        : `บันทึกสร้าง ใบสั่งซื้อ/ใบสั่งติดตั้ง อุปกรณ์ตกแต่ง (CRM250)`}
+                    </DialogTitle>
+                    {isEditMode && editingDocNo && (
+                      <Badge className="bg-red-100 text-red-800 dark:bg-red-900/60 dark:text-red-300 font-mono font-bold">
+                        เลขที่เอกสาร #{editingDocNo}
+                      </Badge>
+                    )}
+                  </div>
                   <p className="text-xs text-slate-500">
-                    ระบบบันทึกอุปกรณ์ตกแต่งและของแถมตามใบขอซื้อรถยนต์ — Physical File: BIKAM4 + BIKOM3
+                    {isEditMode
+                      ? `แก้ไขรายการอุปกรณ์ตกแต่งและเงื่อนไขเอกสาร — Physical File: BIKAM4 + BIKOM3`
+                      : `ระบบบันทึกอุปกรณ์ตกแต่งและของแถมตามใบขอซื้อรถยนต์ — Physical File: BIKAM4 + BIKOM3`}
                   </p>
                 </div>
               </div>
@@ -1193,17 +1287,20 @@ export default function CRM250CPage() {
                 <div>
                   <label className="block text-slate-700 dark:text-slate-300 font-bold mb-1 flex items-center justify-between">
                     <span>เลขที่ใบขอซื้อรถยนต์ (Driver Key) *</span>
-                    <button
-                      type="button"
-                      onClick={handleOpenBookingLookup}
-                      className="text-[11px] text-blue-600 hover:underline flex items-center gap-0.5"
-                    >
-                      <Search className="h-3 w-3" /> F4 ค้นหาใบจอง
-                    </button>
+                    {!isEditMode && (
+                      <button
+                        type="button"
+                        onClick={handleOpenBookingLookup}
+                        className="text-[11px] text-blue-600 hover:underline flex items-center gap-0.5"
+                      >
+                        <Search className="h-3 w-3" /> F4 ค้นหาใบจอง
+                      </button>
+                    )}
                   </label>
                   <div className="flex gap-1.5">
                     <Input
                       value={entryForm.booking_order_no}
+                      disabled={isEditMode}
                       onChange={(e) =>
                         setEntryForm((prev) => ({
                           ...prev,
@@ -1218,17 +1315,23 @@ export default function CRM250CPage() {
                         }
                       }}
                       maxLength={6}
-                      className="h-8 text-xs font-mono font-bold"
+                      className={cn(
+                        "h-8 text-xs font-mono font-bold",
+                        isEditMode &&
+                          "text-red-700 dark:text-red-400 bg-slate-100 dark:bg-slate-800 border-slate-200 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                      )}
                     />
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={handleOpenBookingLookup}
-                      className="h-8 px-2 text-xs border-slate-300"
-                    >
-                      <Search className="h-3.5 w-3.5" />
-                    </Button>
+                    {!isEditMode && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={handleOpenBookingLookup}
+                        className="h-8 px-2 text-xs border-slate-300"
+                      >
+                        <Search className="h-3.5 w-3.5" />
+                      </Button>
+                    )}
                   </div>
                 </div>
 
@@ -1547,7 +1650,7 @@ export default function CRM250CPage() {
                 ) : (
                   <CheckCircle2 className="h-3.5 w-3.5" />
                 )}
-                บันทึกสร้างใบสั่งซื้อ/ติดตั้ง (F6)
+                {isEditMode ? "บันทึกแก้ไขเอกสาร (Enter)" : "บันทึกสร้างใบสั่งซื้อ/ติดตั้ง (F6)"}
               </Button>
             </div>
           </DialogFooter>
@@ -1921,10 +2024,11 @@ export default function CRM250CPage() {
               <Button
                 variant="outline"
                 size="sm"
-                onClick={() => setOpenPrintModal(false)}
-                className="h-8 text-xs border-slate-300"
+                onClick={handlePrintReport}
+                className="h-8 text-xs border-slate-300 text-slate-700"
               >
-                ปิดหน้าต่าง
+                <Printer className="h-3.5 w-3.5 mr-1 text-slate-600" />
+                พิมพ์รายงานสรุปทั้งหมด
               </Button>
               <Button
                 size="sm"
@@ -1932,7 +2036,15 @@ export default function CRM250CPage() {
                 className="h-8 text-xs px-4 bg-blue-600 hover:bg-blue-700 text-white font-medium gap-1.5 shadow-sm"
               >
                 <Printer className="h-3.5 w-3.5" />
-                พิมพ์เอกสาร (Print)
+                พิมพ์ใบสั่งนี้ (Print CRM251P)
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setOpenPrintModal(false)}
+                className="h-8 text-xs border-slate-300"
+              >
+                ปิดหน้าต่าง (ESC)
               </Button>
             </div>
           </DialogFooter>
@@ -1968,7 +2080,9 @@ export default function CRM250CPage() {
         <div className="hidden lg:flex items-center text-slate-500 dark:text-slate-400 text-[11px] font-mono gap-1.5">
           <span>[F6] เพิ่มใบสั่ง</span>
           <span>|</span>
-          <span>[F8] พิมพ์ใบสั่ง</span>
+          <span>[F2] แก้ไข</span>
+          <span>|</span>
+          <span>[F8] พิมพ์</span>
           <span>|</span>
           <span>[F12] รีเฟรช</span>
           <span>|</span>
@@ -2005,11 +2119,26 @@ export default function CRM250CPage() {
           <Button
             size="sm"
             onClick={handleOpenCreate}
-            className="h-8 text-xs px-3 bg-blue-600 hover:bg-blue-700 text-white font-medium gap-1 shadow-sm"
+            className="h-8 text-xs px-3 bg-blue-600 hover:bg-blue-700 text-white font-medium gap-1.5 shadow-sm"
           >
             <Plus className="h-3.5 w-3.5" />
-            + สร้างใบสั่งซื้อ/ติดตั้ง (F6)
+            <span>สร้างใบสั่ง (F6)</span>
           </Button>
+
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              if (activeRow) handleOpenEdit(activeRow.doc_no)
+              else if (items.length > 0) handleOpenEdit(items[0].doc_no)
+              else alert("กรุณาเลือกรายการที่ต้องการแก้ไข")
+            }}
+            className="h-8 text-xs px-3 border-slate-300 hover:bg-slate-50 text-slate-700 font-medium gap-1.5"
+          >
+            <Edit3 className="h-3.5 w-3.5 text-blue-600" />
+            <span>แก้ไข (F2)</span>
+          </Button>
+
           <Button
             variant="outline"
             size="sm"
@@ -2018,37 +2147,30 @@ export default function CRM250CPage() {
               else if (items.length > 0) handleOpenPrintPreview(items[0].doc_no)
               else alert("ไม่มีรายการสำหรับพิมพ์")
             }}
-            className="h-8 text-xs px-2.5 border-slate-300 hover:bg-slate-50 text-slate-700"
+            className="h-8 text-xs px-2.5 border-slate-300 hover:bg-slate-50 text-slate-700 gap-1.5"
           >
-            <Printer className="h-3.5 w-3.5 mr-1 text-slate-600" />
-            พิมพ์ใบสั่ง (F8)
+            <Printer className="h-3.5 w-3.5 text-slate-600" />
+            <span>พิมพ์ (F8)</span>
           </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={handlePrintReport}
-            className="h-8 text-xs px-2.5 border-slate-300 hover:bg-slate-50 text-slate-700"
-          >
-            <Printer className="h-3.5 w-3.5 mr-1 text-slate-600" />
-            พิมพ์รายงาน
-          </Button>
+
           <Button
             variant="outline"
             size="sm"
             onClick={handleExportExcel}
-            className="h-8 text-xs px-2.5 border-slate-300 hover:bg-slate-50 text-slate-700"
+            className="h-8 text-xs px-2.5 border-slate-300 hover:bg-slate-50 text-slate-700 gap-1.5"
           >
-            <FileSpreadsheet className="h-3.5 w-3.5 mr-1 text-emerald-600" />
-            ส่งออก Excel
+            <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-600" />
+            <span>ส่งออก Excel</span>
           </Button>
+
           <Button
             variant="outline"
             size="sm"
             onClick={() => router.push("/car-sales")}
-            className="h-8 text-xs px-3 border-slate-300 hover:bg-slate-100 text-slate-700 font-medium"
+            className="h-8 text-xs px-3 border-slate-300 hover:bg-slate-100 text-slate-700 font-medium gap-1"
           >
-            <LogOut className="h-3.5 w-3.5 mr-1 text-slate-600" />
-            ออก (F3)
+            <LogOut className="h-3.5 w-3.5 text-slate-600" />
+            <span>ออก (F3)</span>
           </Button>
         </div>
       </div>

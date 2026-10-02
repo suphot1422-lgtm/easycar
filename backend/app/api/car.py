@@ -2631,6 +2631,101 @@ def create_car_accessory_order(req: AccessoryOrderCreateRequest, db: Session = D
     }
 
 
+@router.put("/accessories/{order_no}")
+def update_car_accessory_order(order_no: int, req: AccessoryOrderCreateRequest, db: Session = Depends(get_db)):
+    """
+    Update an existing Car Accessory Installation / Purchase Order (CRM250)
+    Updates BIKAM4 and BIKOM3
+    """
+    # 1. Check if record exists in BIKAM4
+    sql_check = text('SELECT "DNOAM4", "ORDAM4", "CNOAM4", "SERAM4", "YARAM4", "DCDAM4" FROM iszdta."BIKAM4" WHERE "DNOAM4" = :dno LIMIT 1')
+    existing = db.execute(sql_check, {"dno": order_no}).mappings().fetchone()
+    if not existing:
+        raise HTTPException(status_code=404, detail=f"ไม่พบเอกสารใบสั่งซื้อ/ติดตั้งเลขที่ {order_no}")
+
+    # 2. Document code from issue_type
+    doc_code = "503"
+    if req.issue_type == "2":
+        doc_code = "502"
+    elif req.issue_type == "3":
+        doc_code = "504"
+
+    # 3. Parse install date
+    id_date = parse_date_to_as400(req.install_date)
+    if not id_date:
+        id_date = int(datetime.datetime.now().strftime("%y%m%d"))
+
+    total_amt = req.total_amount
+    if total_amt <= 0 and req.items:
+        total_amt = sum(it.amount for it in req.items)
+
+    detail_str = req.remarks or (req.items[0].item_name if req.items else "อุปกรณ์ตกแต่ง")
+
+    # 4. Update BIKAM4 header
+    sql_upd_am4 = text("""
+        UPDATE iszdta."BIKAM4"
+        SET "DCDAM4" = :dcd,
+            "IDTAM4" = :idt,
+            "SDTAM4" = :idt,
+            "AMTAM4" = :amt,
+            "ACYAM4" = :amt,
+            "DTLAM4" = :dtl
+        WHERE "DNOAM4" = :dno
+    """)
+    db.execute(sql_upd_am4, {
+        "dcd": doc_code,
+        "idt": id_date,
+        "amt": total_amt,
+        "dtl": detail_str[:30],
+        "dno": order_no,
+    })
+
+    # 5. Replace items in BIKOM3
+    db.execute(text('DELETE FROM iszdta."BIKOM3" WHERE "ORDOM3" = :dno'), {"dno": order_no})
+
+    year_2d = existing["YARAM4"] or int(str(id_date)[:2])
+    chassis_no = existing["SERAM4"] or ""
+    seq = 1
+    for it in req.items:
+        sql_ins_om3 = text("""
+            INSERT INTO iszdta."BIKOM3" (
+                "CMPOM3", "BRNOM3", "YAROM3", "DCDOM3", "ORDOM3",
+                "SEQOM3", "PRDOM3", "SEROM3", "QO1OM3", "UC1OM3",
+                "ODTOM3", "VNOOM3", "STSOM3", "PRTOM3", "NTEOM3"
+            ) VALUES (
+                :cmp, :brn, :yar, :dcd, :dno,
+                :seq, :prd, :ser, :qty, :cost,
+                :idt, :vno, 'A', 'N', :nte
+            )
+        """)
+        db.execute(sql_ins_om3, {
+            "cmp": req.company_code[:2],
+            "brn": req.branch_code[:2],
+            "yar": year_2d,
+            "dcd": doc_code,
+            "dno": order_no,
+            "seq": seq,
+            "prd": it.item_code[:20],
+            "ser": chassis_no[:20],
+            "qty": it.qty,
+            "cost": it.unit_cost,
+            "idt": id_date,
+            "vno": (it.vendor_code or req.vendor_code or "")[:5],
+            "nte": (it.item_name or "")[:30],
+        })
+        seq += 1
+
+    db.commit()
+
+    type_label = "ใบสั่งซื้ออุปกรณ์ตกแต่ง" if doc_code == "503" else "ใบสั่งติดตั้งอุปกรณ์ตกแต่ง"
+    return {
+        "success": True,
+        "doc_no": order_no,
+        "amount": total_amt,
+        "message": f"แก้ไข{type_label} เลขที่ {order_no} เรียบร้อยแล้ว",
+    }
+
+
 @router.get("/lookups/vendors")
 def list_vendors(
     search: Optional[str] = Query(None, description="Search Vendor code or name"),
