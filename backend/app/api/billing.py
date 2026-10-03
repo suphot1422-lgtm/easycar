@@ -1572,7 +1572,7 @@ def create_credit_note(
         ) VALUES (
             :cmp, :brn, 26, :cno, :dcd, :dno,
             1, :amt, :bal, :idate, :ddate, 'THB',
-            'A', :dep, :crt, :ref_doc, :note
+            'A', :dep, :crt, 0, :ref_doc
         )
     """)
     db.execute(sql_am1, {
@@ -1587,8 +1587,7 @@ def create_credit_note(
         "ddate": due_date_num,
         "dep": req.department_code[:2],
         "crt": req.credit_days,
-        "ref_doc": (req.ref_doc_no or "")[:15],
-        "note": full_notes[:20],
+        "ref_doc": (req.ref_doc_no or full_notes or "")[:20],
     })
 
     # Numeric doc no for BIKOM2 and BIKST3
@@ -1666,14 +1665,43 @@ def create_credit_note(
             "rno": int("".join(filter(str.isdigit, req.ref_doc_no or "0")) or 0),
         })
 
-    # 3. If referenced sales invoice provided, offset its balance in BIKAM1
-    if req.ref_doc_no and is_credit_note:
-        sql_offset = text("""
-            UPDATE iszdta."BIKAM1"
-            SET "BALAM1" = GREATEST(0, "BALAM1" - :adj)
-            WHERE TRIM("DNOAM1") = :ref_doc
-        """)
-        db.execute(sql_offset, {"adj": total_net, "ref_doc": req.ref_doc_no.strip()})
+    # 3. If referenced sales invoice provided, insert into BIKAM2 and offset balance
+    if req.ref_doc_no:
+        try:
+            sql_am2 = text("""
+                INSERT INTO iszdta."BIKAM2" (
+                    "CMPAM2", "BRNAM2", "YARAM2", "RDCAM2", "RDNAM2", "RSQAM2",
+                    "CNOAM2", "RDTAM2", "IDTAM2", "DCDAM2", "DNOAM2", "SEQAM2",
+                    "AMTAM2", "ACYAM2", "STSAM2", "ATPAM2", "DEPAM2", "SERAM2"
+                ) VALUES (
+                    :cmp, :brn, 26, '101', :rdn, 1,
+                    :cno, :idate, :idate, :dcd, :dno_num, 1,
+                    :amt, :amt, 'A', :atp, :dep, :note
+                )
+            """)
+            db.execute(sql_am2, {
+                "cmp": req.company_code[:2],
+                "brn": req.branch_code[:2],
+                "rdn": req.ref_doc_no[:15],
+                "cno": req.customer_code[:10],
+                "idate": date_num,
+                "dcd": doc_code,
+                "dno_num": doc_no_numeric,
+                "amt": abs(total_net),
+                "atp": 'C' if is_credit_note else 'D',
+                "dep": req.department_code[:2],
+                "note": full_notes[:20],
+            })
+        except Exception as e_am2:
+            print("Note: BIKAM2 insertion skipped:", e_am2)
+
+        if is_credit_note:
+            sql_offset = text("""
+                UPDATE iszdta."BIKAM1"
+                SET "BALAM1" = GREATEST(0, "BALAM1" - :adj)
+                WHERE TRIM("DNOAM1") = :ref_doc
+            """)
+            db.execute(sql_offset, {"adj": total_net, "ref_doc": req.ref_doc_no.strip()})
 
     db.commit()
 
