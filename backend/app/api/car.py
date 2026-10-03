@@ -5662,13 +5662,13 @@ def list_service_invoices(
     db: Session = Depends(get_db),
 ):
     """Daily Service Center Invoices (CRR310)"""
-    conditions = ['a."INVAM4" IS NOT NULL AND a."INVAM4" > 0']
+    conditions = ['(COALESCE(NULLIF(a."INVAM4", 0), a."DNOAM4", 0) > 0)']
     params: Dict[str, Any] = {"limit": limit, "offset": offset}
 
     if search:
         s = f"%{search.strip()}%"
         conditions.append("""
-            (CAST(a."INVAM4" AS TEXT) ILIKE :s 
+            (CAST(COALESCE(NULLIF(a."INVAM4", 0), a."DNOAM4") AS TEXT) ILIKE :s 
              OR a."CNOAM4" ILIKE :s 
              OR a."SERAM4" ILIKE :s)
         """)
@@ -5678,17 +5678,18 @@ def list_service_invoices(
 
     sql = text(f"""
         SELECT 
-            a."INVAM4" AS invoice_no,
+            COALESCE(NULLIF(a."INVAM4", 0), a."DNOAM4") AS invoice_no,
             a."IDTAM4" AS invoice_date,
             TRIM(a."CNOAM4") AS customer_code,
-            COALESCE(TRIM(c."TNMCM1"), TRIM(a."CNOAM4")) AS customer_name,
+            COALESCE(NULLIF(TRIM(c."TNMCM1"), ''), NULLIF(TRIM(m."FNMMAS") || ' ' || TRIM(m."LNMMAS"), ''), TRIM(a."CNOAM4")) AS customer_name,
             TRIM(a."SERAM4") AS chassis_no,
             COALESCE(a."AMTAM4", 0) AS total_amount,
             COALESCE(a."BALAM4", 0) AS balance_amount
         FROM iszdta."BIKAM4" a
         LEFT JOIN iszdta."BIKCM1" c ON TRIM(a."CNOAM4") = TRIM(c."CNOCM1")
+        LEFT JOIN iszdta."BIKMAS" m ON m."EPNMAS" = CAST(NULLIF(REGEXP_REPLACE(SUBSTRING(TRIM(a."CNOAM4"), 2), '[^0-9]', '', 'g'), '') AS NUMERIC)
         WHERE {where_clause}
-        ORDER BY a."INVAM4" DESC
+        ORDER BY COALESCE(NULLIF(a."INVAM4", 0), a."DNOAM4") DESC
         LIMIT :limit OFFSET :offset
     """)
 
@@ -5698,7 +5699,7 @@ def list_service_invoices(
 
     for r in rows:
         item = dict(r)
-        item["invoice_no"] = int(item["invoice_no"])
+        item["invoice_no"] = int(item["invoice_no"] or 0)
         item["invoice_date_formatted"] = format_as400_date(item["invoice_date"])
         item["total_amount"] = float(item["total_amount"])
         item["balance_amount"] = float(item["balance_amount"])

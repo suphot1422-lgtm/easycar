@@ -694,42 +694,32 @@ export default function CRR240CPage() {
   }
 
   return (
-    <div className="flex flex-col min-h-[calc(100vh-4rem)] bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100">
-      {/* ─── Header Banner ──────────────────────────────────────────────── */}
-      <div className="flex items-center justify-between px-6 py-3 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm shrink-0">
-        <div className="flex items-center gap-3">
-          <Badge className="font-mono text-xs font-bold px-2 py-0.5 rounded bg-blue-100 text-blue-800 dark:bg-blue-900/60 dark:text-blue-300">
+    <div className="flex flex-col min-h-[calc(100vh-4rem)] bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 pb-16">
+      {/* ─── Ultra-Compact Header Banner ─────────────────────────────────── */}
+      <div className="flex items-center justify-between px-4 py-1.5 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm shrink-0">
+        <div className="flex items-center gap-2">
+          <Badge className="font-mono text-[10px] font-bold px-1.5 py-0.5 rounded bg-blue-100 text-blue-800 dark:bg-blue-900/60 dark:text-blue-300">
             CRR240C
           </Badge>
           <div>
-            <h1 className="font-bold text-base text-slate-900 dark:text-slate-100 leading-tight">
+            <h1 className="font-bold text-xs md:text-sm text-slate-900 dark:text-slate-100 leading-tight">
               รายงานสรุปผลการขายและการส่งมอบรถยนต์ประจำวัน (Daily Vehicle Sales Summary & Delivery)
             </h1>
-            <p className="text-[11px] text-slate-500 font-mono">
+            <p className="text-[10px] text-slate-500 font-mono leading-none">
               ISZLIB / CARSRC / CRR240 — BIKOM5
             </p>
           </div>
           <Badge
             variant="secondary"
-            className="text-[11px] font-mono bg-purple-100 text-purple-700 dark:bg-purple-950/60 dark:text-purple-300 ml-2"
+            className="text-[10px] font-mono bg-purple-100 text-purple-700 dark:bg-purple-950/60 dark:text-purple-300 ml-1 py-0 px-1.5"
           >
             {totalUnits} คัน
           </Badge>
         </div>
-        <Button
-          size="sm"
-          variant="outline"
-          className="h-8 text-xs px-2.5 border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200"
-          onClick={fetchData}
-          title="รีเฟรชข้อมูล (F10)"
-        >
-          <RefreshCw className={cn("w-3.5 h-3.5 mr-1.5", loading && "animate-spin")} />
-          รีเฟรช (F10)
-        </Button>
       </div>
 
-      {/* ─── Filter Bar matching AS/400 CRR24001 DSPF ────────────────────── */}
-      <div className="bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-6 py-3 shrink-0 shadow-xs">
+      {/* ─── Ultra-Compact Filter Bar matching AS/400 CRR24001 DSPF ──────── */}
+      <div className="bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-4 py-2 shrink-0 shadow-xs">
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 xl:grid-cols-6 gap-3 items-end">
           {/* Company */}
           <div>

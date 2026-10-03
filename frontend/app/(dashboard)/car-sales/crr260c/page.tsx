@@ -26,6 +26,7 @@ import {
   FileCheck,
   CreditCard,
   Layers,
+  LogOut,
 } from "lucide-react"
 
 import { AS400DatePicker } from "@/components/ui/as400-date-picker"
@@ -738,247 +739,215 @@ export default function CRR260CPage() {
   }
 
   return (
-    <div className="flex flex-col min-h-screen bg-slate-50 dark:bg-slate-950 p-4 md:p-6 space-y-4">
+    <div className="flex flex-col min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 font-sans pb-16">
       {/* Hidden print iframe */}
       <iframe ref={printFrameRef} className="hidden" title="print_frame" />
 
-      {/* Header Bar */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 shadow-sm">
-        <div>
-          <div className="flex items-center gap-2 text-xs text-slate-500 font-mono">
-            <span>หน้าหลัก</span>
-            <span>/</span>
-            <span>ระบบขายรถยนต์</span>
-            <span>/</span>
-            <span className="text-blue-600 dark:text-blue-400 font-bold">CRR260C</span>
+      {/* Top Ultra-Compact Breadcrumb & Header */}
+      <div className="bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-4 py-1.5 shadow-sm">
+        <div className="max-w-7xl mx-auto flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <div className="p-1 bg-blue-100 dark:bg-blue-950 text-blue-600 dark:text-blue-400 rounded-md">
+              <Layers className="w-4 h-4" />
+            </div>
+            <div>
+              <div className="flex items-center gap-1.5 text-[10px] font-mono text-slate-500 dark:text-slate-400 leading-none mb-0.5">
+                <span>ระบบขายรถยนต์ (Car Sales)</span>
+                <span>/</span>
+                <span className="text-blue-600 dark:text-blue-400 font-bold">CRR260C</span>
+                <span>/</span>
+                <span className="inline-flex items-center px-1 py-0 rounded text-[9px] font-medium bg-blue-100 dark:bg-blue-950 text-blue-700 dark:text-blue-300">
+                  AS/400: CRR260 / BIKAM4 + BIKAM5
+                </span>
+              </div>
+              <h1 className="text-sm md:text-base font-bold tracking-tight text-slate-900 dark:text-white flex items-center gap-2 leading-tight">
+                รายงานใบแจ้งยอด/สเตทเม้นท์สิ้นเดือนใบสั่งซื้อรถยนต์
+                <span className="text-[11px] font-normal text-slate-500 dark:text-slate-400 hidden lg:inline">
+                  (Listing Month End C/O Statement By Customer)
+                </span>
+              </h1>
+            </div>
           </div>
-          <h1 className="text-xl md:text-2xl font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2 mt-1">
-            <Layers className="w-6 h-6 text-blue-600" />
-            CRR260C: รายงานใบแจ้งยอด/สเตทเม้นท์สิ้นเดือนใบสั่งซื้อรถยนต์
-          </h1>
-          <p className="text-xs md:text-sm text-slate-500 mt-0.5">
-            Listing Month End C/O Statement By Customer — AS/400 Blueprint ISZLIB/CARSRC (CRR260 / BIKAM4 + BIKAM5)
-          </p>
-        </div>
-
-        <div className="flex items-center gap-2 flex-wrap">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={fetchData}
-            disabled={loading}
-            className="text-xs h-9"
-          >
-            <RotateCcw className={cn("w-3.5 h-3.5 mr-1.5", loading && "animate-spin")} />
-            รีเฟรช (F5)
-          </Button>
-
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={handleExportExcel}
-            className="text-xs h-9 text-emerald-700 dark:text-emerald-400 border-emerald-300 dark:border-emerald-800 hover:bg-emerald-50 dark:hover:bg-emerald-950/50"
-          >
-            <FileSpreadsheet className="w-3.5 h-3.5 mr-1.5" />
-            ส่งออก Excel
-          </Button>
-
-          <Button
-            size="sm"
-            onClick={handlePrintReport}
-            className="text-xs h-9 bg-blue-600 hover:bg-blue-700 text-white shadow-sm"
-          >
-            <Printer className="w-3.5 h-3.5 mr-1.5" />
-            พิมพ์รายงานสรุป (F8)
-          </Button>
         </div>
       </div>
 
-      {/* Filter Card (AS/400 CRR26001 Standard) */}
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 shadow-sm space-y-3">
-        <div className="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-slate-800">
-          <div className="flex items-center gap-2 text-sm font-semibold text-slate-800 dark:text-slate-200">
-            <Filter className="w-4 h-4 text-blue-600" />
-            เงื่อนไขการออกสเตทเม้นท์ (AS/400 CRR26001 Formats)
-          </div>
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={handleResetFilters}
-            className="text-xs text-slate-500 hover:text-slate-800 h-7"
-          >
-            ล้างตัวกรอง
-          </Button>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 text-xs">
-          {/* Company */}
-          <div>
-            <label className="block text-slate-600 dark:text-slate-400 font-medium mb-1">
-              บริษัท
-            </label>
-            <Select value={companyCode} onValueChange={setCompanyCode}>
-              <SelectTrigger className="h-8 text-xs font-medium">
-                <SelectValue placeholder="เลือกบริษัท" />
-              </SelectTrigger>
-              <SelectContent>
-                {COMPANY_OPTIONS.map((c) => (
-                  <SelectItem key={c.code} value={c.code} className="text-xs">
-                    {c.code} — {c.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+      <div className="max-w-7xl mx-auto w-full px-4 pt-2 flex-1 flex flex-col gap-2 pb-16">
+        {/* Ultra-Compact Filter Card (AS/400 CRR26001 Standard) */}
+        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-2.5 shadow-sm space-y-1.5">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-800 dark:text-slate-200">
+              <Filter className="w-3.5 h-3.5 text-blue-600" />
+              <span>เงื่อนไขการออกสเตทเม้นท์ (AS/400 CRR26001 Formats)</span>
+            </div>
+            <button
+              onClick={handleResetFilters}
+              className="text-[10px] text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 flex items-center gap-1 transition"
+            >
+              <RotateCcw className="w-3 h-3" />
+              <span>ล้างตัวกรอง</span>
+            </button>
           </div>
 
-          {/* Branch */}
-          <div>
-            <label className="block text-slate-600 dark:text-slate-400 font-medium mb-1">
-              สาขา
-            </label>
-            <Select value={branchCode} onValueChange={setBranchCode}>
-              <SelectTrigger className="h-8 text-xs font-medium">
-                <SelectValue placeholder="ทุกสาขา" />
-              </SelectTrigger>
-              <SelectContent>
-                {BRANCH_OPTIONS.map((b) => (
-                  <SelectItem key={b.code} value={b.code} className="text-xs">
-                    {b.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-
-          {/* Department */}
-          <div>
-            <label className="block text-slate-600 dark:text-slate-400 font-medium mb-1">
-              แผนก
-            </label>
-            <Select value={departmentCode} onValueChange={setDepartmentCode}>
-              <SelectTrigger className="h-8 text-xs font-medium">
-                <SelectValue placeholder="ทุกแผนก" />
-              </SelectTrigger>
-              <SelectContent>
-                {DEPARTMENT_OPTIONS.map((d) => (
-                  <SelectItem key={d.code} value={d.code} className="text-xs">
-                    {d.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-
-          {/* Report Language */}
-          <div>
-            <label className="block text-slate-600 dark:text-slate-400 font-medium mb-1">
-              ภาษาของรายงาน
-            </label>
-            <Select value={reportType} onValueChange={setReportType}>
-              <SelectTrigger className="h-8 text-xs font-medium">
-                <SelectValue placeholder="เลือกภาษา" />
-              </SelectTrigger>
-              <SelectContent>
-                {REPORT_TYPE_OPTIONS.map((r) => (
-                  <SelectItem key={r.code} value={r.code} className="text-xs">
-                    {r.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-
-          {/* Date From - To */}
-          <div className="space-y-1">
-            <label className="block text-slate-600 dark:text-slate-400 font-medium">
-              วันที่เอกสาร จาก
-            </label>
-            <AS400DatePicker
-              value={dateFrom}
-              onChange={setDateFrom}
-              className="h-8 text-xs"
-            />
-          </div>
-
-          <div className="space-y-1">
-            <label className="block text-slate-600 dark:text-slate-400 font-medium">
-              วันที่เอกสาร ถึง
-            </label>
-            <AS400DatePicker
-              value={dateTo}
-              onChange={setDateTo}
-              className="h-8 text-xs"
-            />
-          </div>
-
-          {/* Customer Code Range */}
-          <div>
-            <label className="block text-slate-600 dark:text-slate-400 font-medium mb-1">
-              รหัสลูกค้า จาก (7 หลัก)
-            </label>
-            <Input
-              value={customerFrom}
-              onChange={(e) => setCustomerFrom(e.target.value)}
-              maxLength={7}
-              className="h-8 text-xs font-mono"
-            />
-          </div>
-
-          <div>
-            <label className="block text-slate-600 dark:text-slate-400 font-medium mb-1">
-              รหัสลูกค้า ถึง (7 หลัก)
-            </label>
-            <Input
-              value={customerTo}
-              onChange={(e) => setCustomerTo(e.target.value)}
-              maxLength={7}
-              className="h-8 text-xs font-mono"
-            />
-          </div>
-        </div>
-
-        {/* Search & Outstanding Checkbox Row */}
-        <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-2 border-t border-slate-100 dark:border-slate-800">
-          <div className="flex items-center gap-3 w-full sm:w-auto">
-            <div className="relative w-full sm:w-72">
-              <Search className="w-3.5 h-3.5 absolute left-2.5 top-2.5 text-slate-400" />
-              <Input
-                placeholder="ค้นหารหัสลูกค้า, ชื่อลูกค้า..."
-                value={search}
-                onChange={(e) => {
-                  setSearch(e.target.value)
-                  setCurrentPage(1)
-                }}
-                className="h-8 pl-8 text-xs"
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-2 text-xs">
+            {/* Company */}
+            <div>
+              <label className="block text-[10px] text-slate-600 dark:text-slate-400 font-medium mb-0.5">
+                บริษัท
+              </label>
+              <input
+                type="text"
+                disabled
+                value="99 — บ.ระยองอีซูซุเซลส์ จก."
+                className="w-full px-2 py-1 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded text-red-700 dark:text-red-400 font-bold text-xs h-7 [&:disabled]:[-webkit-text-fill-color:currentColor]"
               />
             </div>
 
-            <label className="flex items-center gap-2 cursor-pointer select-none text-xs font-medium text-slate-700 dark:text-slate-300">
-              <input
-                type="checkbox"
-                checked={balanceOnly}
-                onChange={(e) => {
-                  setBalanceOnly(e.target.checked)
-                  setCurrentPage(1)
-                }}
-                className="rounded border-slate-300 text-blue-600 focus:ring-blue-500 w-4 h-4 cursor-pointer"
+            {/* Branch */}
+            <div>
+              <label className="block text-[10px] text-slate-600 dark:text-slate-400 font-medium mb-0.5">
+                สาขา
+              </label>
+              <select
+                value={branchCode}
+                onChange={(e) => setBranchCode(e.target.value)}
+                className="w-full px-2 py-1 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded text-slate-800 dark:text-slate-200 text-xs h-7 focus:outline-none focus:ring-1 focus:ring-blue-500"
+              >
+                {BRANCH_OPTIONS.map((b) => (
+                  <option key={b.code} value={b.code}>
+                    {b.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {/* Department */}
+            <div>
+              <label className="block text-[10px] text-slate-600 dark:text-slate-400 font-medium mb-0.5">
+                แผนก
+              </label>
+              <select
+                value={departmentCode}
+                onChange={(e) => setDepartmentCode(e.target.value)}
+                className="w-full px-2 py-1 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded text-slate-800 dark:text-slate-200 text-xs h-7 focus:outline-none focus:ring-1 focus:ring-blue-500"
+              >
+                {DEPARTMENT_OPTIONS.map((d) => (
+                  <option key={d.code} value={d.code}>
+                    {d.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {/* Report Language */}
+            <div>
+              <label className="block text-[10px] text-slate-600 dark:text-slate-400 font-medium mb-0.5">
+                ภาษาของรายงาน
+              </label>
+              <select
+                value={reportType}
+                onChange={(e) => setReportType(e.target.value)}
+                className="w-full px-2 py-1 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded text-slate-800 dark:text-slate-200 text-xs h-7 focus:outline-none focus:ring-1 focus:ring-blue-500"
+              >
+                {REPORT_TYPE_OPTIONS.map((r) => (
+                  <option key={r.code} value={r.code}>
+                    {r.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {/* Date From - To */}
+            <div>
+              <label className="block text-[10px] text-slate-600 dark:text-slate-400 font-medium mb-0.5">
+                วันที่เอกสาร จาก
+              </label>
+              <AS400DatePicker
+                value={dateFrom}
+                onChange={setDateFrom}
               />
-              เฉพาะลูกค้าที่มียอดคงค้าง &gt; 0 บาท (Outstanding Only)
-            </label>
+            </div>
+
+            <div>
+              <label className="block text-[10px] text-slate-600 dark:text-slate-400 font-medium mb-0.5">
+                วันที่เอกสาร ถึง
+              </label>
+              <AS400DatePicker
+                value={dateTo}
+                onChange={setDateTo}
+              />
+            </div>
+
+            {/* Customer Code Range */}
+            <div>
+              <label className="block text-[10px] text-slate-600 dark:text-slate-400 font-medium mb-0.5">
+                รหัสลูกค้า จาก (7 หลัก)
+              </label>
+              <input
+                type="text"
+                value={customerFrom}
+                onChange={(e) => setCustomerFrom(e.target.value)}
+                maxLength={7}
+                className="w-full px-2 py-1 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded text-xs font-mono h-7 text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-blue-500"
+              />
+            </div>
+
+            <div>
+              <label className="block text-[10px] text-slate-600 dark:text-slate-400 font-medium mb-0.5">
+                ถึงรหัสลูกค้า (7 หลัก)
+              </label>
+              <input
+                type="text"
+                value={customerTo}
+                onChange={(e) => setCustomerTo(e.target.value)}
+                maxLength={7}
+                className="w-full px-2 py-1 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded text-xs font-mono h-7 text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-blue-500"
+              />
+            </div>
           </div>
 
-          <Button
-            size="sm"
-            onClick={() => {
-              setCurrentPage(1)
-              fetchData()
-            }}
-            className="h-8 text-xs bg-slate-900 hover:bg-slate-800 dark:bg-slate-100 dark:hover:bg-slate-200 dark:text-slate-900 w-full sm:w-auto"
-          >
-            ค้นหาข้อมูล
-          </Button>
+          {/* Search & Outstanding Checkbox Row */}
+          <div className="flex flex-col sm:flex-row items-center justify-between gap-2 pt-1 border-t border-slate-100 dark:border-slate-800">
+            <div className="flex items-center gap-2 w-full sm:w-auto flex-1">
+              <div className="relative flex-1 sm:w-64">
+                <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
+                <input
+                  placeholder="ค้นหารหัสลูกค้า, ชื่อลูกค้า..."
+                  value={search}
+                  onChange={(e) => {
+                    setSearch(e.target.value)
+                    setCurrentPage(1)
+                  }}
+                  onKeyDown={(e) => e.key === "Enter" && fetchData()}
+                  className="w-full pl-8 pr-3 py-1 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded text-xs text-slate-800 dark:text-slate-200 h-7 focus:outline-none focus:ring-1 focus:ring-blue-500"
+                />
+              </div>
+
+              <label className="flex items-center gap-1.5 cursor-pointer select-none text-[11px] font-medium text-slate-700 dark:text-slate-300">
+                <input
+                  type="checkbox"
+                  checked={balanceOnly}
+                  onChange={(e) => {
+                    setBalanceOnly(e.target.checked)
+                    setCurrentPage(1)
+                  }}
+                  className="rounded border-slate-300 text-blue-600 focus:ring-blue-500 w-3.5 h-3.5 cursor-pointer"
+                />
+                เฉพาะยอดคงค้าง &gt; 0 บาท (Outstanding Only)
+              </label>
+            </div>
+
+            <button
+              onClick={() => {
+                setCurrentPage(1)
+                fetchData()
+              }}
+              className="inline-flex items-center justify-center gap-1.5 px-3 py-1 bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium rounded shadow-sm h-7 transition-colors shrink-0"
+            >
+              <Search className="w-3.5 h-3.5" />
+              <span>ค้นหาข้อมูล (Enter)</span>
+            </button>
+          </div>
         </div>
-      </div>
 
       {/* Interactive Data Table — Strict 10-Row Standard */}
       <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-sm overflow-hidden flex flex-col">
@@ -1091,79 +1060,96 @@ export default function CRR260CPage() {
           </table>
         </div>
       </div>
+    </div>
 
-      {/* Sticky Summary Footer (Strict 10-Row Pagination + Totals) */}
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-3 shadow-sm flex flex-col md:flex-row items-center justify-between gap-3 text-xs">
-        {/* Aggregates Breakdown */}
-        <div className="flex items-center gap-4 flex-wrap text-slate-700 dark:text-slate-300">
-          <div className="flex items-center gap-1.5">
-            <span className="text-slate-500">จำนวนลูกค้า:</span>
-            <strong className="font-mono text-slate-900 dark:text-slate-100">
-              {summary.total_customers.toLocaleString()}
-            </strong>
-            <span className="text-slate-500">ราย</span>
+      {/* Sticky Bottom Summary Bar & Pagination */}
+      <div className="fixed bottom-0 left-0 right-0 z-30 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 px-6 py-2 shadow-lg">
+        <div className="max-w-7xl mx-auto flex flex-col md:flex-row items-center justify-between gap-3 text-xs">
+          {/* Summary Totals */}
+          <div className="flex items-center gap-3 text-slate-600 dark:text-slate-400">
+            <div>
+              <span>ลูกค้า: </span>
+              <strong className="font-mono text-slate-900 dark:text-white">
+                {summary.total_customers.toLocaleString()}
+              </strong>{" "}
+              ราย
+            </div>
+            <span className="text-slate-300 dark:text-slate-700">|</span>
+            <div>
+              <span>เดบิต: </span>
+              <strong className="font-mono text-slate-900 dark:text-white">
+                {formatCurrency(summary.total_debit)}
+              </strong>{" "}
+              บาท
+            </div>
+            <span className="text-slate-300 dark:text-slate-700">|</span>
+            <div>
+              <span>เครดิต: </span>
+              <strong className="font-mono text-emerald-600 dark:text-emerald-400">
+                {formatCurrency(summary.total_credit)}
+              </strong>{" "}
+              บาท
+            </div>
+            <span className="text-slate-300 dark:text-slate-700">|</span>
+            <div>
+              <span>คงค้างสุทธิ: </span>
+              <strong className="font-mono text-red-600 dark:text-red-400 font-bold">
+                {formatCurrency(summary.net_balance)}
+              </strong>{" "}
+              บาท
+            </div>
           </div>
 
-          <div className="h-3 w-px bg-slate-300 dark:bg-slate-700 hidden sm:block" />
-
-          <div className="flex items-center gap-1.5">
-            <span className="text-slate-500">เดบิตรวม:</span>
-            <strong className="font-mono text-slate-900 dark:text-slate-100">
-              {formatCurrency(summary.total_debit)}
-            </strong>
-            <span className="text-slate-500">บาท</span>
-          </div>
-
-          <div className="h-3 w-px bg-slate-300 dark:bg-slate-700 hidden sm:block" />
-
-          <div className="flex items-center gap-1.5">
-            <span className="text-slate-500">เครดิตรวม:</span>
-            <strong className="font-mono text-emerald-600 dark:text-emerald-400">
-              {formatCurrency(summary.total_credit)}
-            </strong>
-            <span className="text-slate-500">บาท</span>
-          </div>
-
-          <div className="h-3 w-px bg-slate-300 dark:bg-slate-700 hidden sm:block" />
-
-          <div className="flex items-center gap-1.5">
-            <span className="text-slate-500">ยอดคงค้างสุทธิรวม:</span>
-            <strong className="font-mono text-red-600 dark:text-red-400 text-sm">
-              {formatCurrency(summary.net_balance)}
-            </strong>
-            <span className="text-slate-500">บาท</span>
-          </div>
-        </div>
-
-        {/* 10-Row Standard Pagination */}
-        <div className="flex items-center gap-2">
-          <span className="text-slate-500">
-            แสดงแถว {items.length > 0 ? (currentPage - 1) * PAGE_SIZE + 1 : 0} ถึง{" "}
-            {Math.min(currentPage * PAGE_SIZE, totalRecords)} จากทั้งหมด {totalRecords.toLocaleString()} ราย
-          </span>
-
-          <div className="flex items-center gap-1 ml-2">
-            <Button
-              variant="outline"
-              size="sm"
+          {/* Pagination Controls */}
+          <div className="flex items-center gap-2">
+            <span className="text-slate-500">
+              หน้า <strong className="font-mono text-slate-700 dark:text-slate-300">{currentPage}</strong> จาก{" "}
+              <strong className="font-mono text-slate-700 dark:text-slate-300">{totalPages || 1}</strong>
+            </span>
+            <button
               disabled={currentPage <= 1 || loading}
               onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-              className="h-7 w-7 p-0"
+              className="p-1 rounded border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
             >
               <ChevronLeft className="w-3.5 h-3.5" />
-            </Button>
-            <span className="font-mono font-medium px-2 text-slate-700 dark:text-slate-300">
-              {currentPage} / {totalPages || 1}
-            </span>
-            <Button
-              variant="outline"
-              size="sm"
+            </button>
+            <button
               disabled={currentPage >= totalPages || loading}
               onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
-              className="h-7 w-7 p-0"
+              className="p-1 rounded border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
             >
               <ChevronRight className="w-3.5 h-3.5" />
-            </Button>
+            </button>
+          </div>
+
+          {/* Action Function Key Buttons Group (AS/400 Bottom Standard) */}
+          <div className="flex items-center gap-2">
+            <button
+              onClick={handlePrintReport}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-blue-600 hover:bg-blue-700 text-white shadow-sm transition-colors"
+              title="พิมพ์รายงานสรุป A4 Landscape (F8)"
+            >
+              <Printer className="w-3.5 h-3.5" />
+              <span>พิมพ์รายงาน (F8)</span>
+            </button>
+
+            <button
+              onClick={handleExportExcel}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm transition-colors"
+              title="ส่งออกรายงานเป็นไฟล์ Excel"
+            >
+              <FileSpreadsheet className="w-3.5 h-3.5" />
+              <span>ส่งออก Excel</span>
+            </button>
+
+            <button
+              onClick={() => router.push("/car-sales")}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-red-600 hover:bg-red-700 text-white shadow-sm transition-colors"
+              title="ออกจากโปรแกรม (F3)"
+            >
+              <LogOut className="w-3.5 h-3.5" />
+              <span>ออก (F3)</span>
+            </button>
           </div>
         </div>
       </div>

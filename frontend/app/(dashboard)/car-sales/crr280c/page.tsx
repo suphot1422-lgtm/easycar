@@ -808,172 +808,132 @@ export default function CRR280CPage() {
       {/* Hidden Print Iframe */}
       <iframe ref={printIframeRef} className="hidden" title="Print Frame" />
 
-      {/* Top Breadcrumb & Header */}
-      <div className="bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-6 py-4 shadow-sm">
-        <div className="max-w-7xl mx-auto flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div>
-            <div className="flex items-center gap-2 text-xs font-mono text-slate-500 dark:text-slate-400 mb-1">
-              <span>ระบบขายรถยนต์ (Car Sales)</span>
-              <span>/</span>
-              <span className="text-blue-600 dark:text-blue-400 font-bold">CRR280C</span>
-              <span>/</span>
-              <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium bg-blue-100 dark:bg-blue-950 text-blue-700 dark:text-blue-300">
-                AS/400: CRR280S / CRR280PT
-              </span>
+      {/* Top Ultra-Compact Breadcrumb & Header */}
+      <div className="bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-4 py-1.5 shadow-sm">
+        <div className="max-w-7xl mx-auto flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <div className="p-1 bg-blue-100 dark:bg-blue-950 text-blue-600 dark:text-blue-400 rounded-md">
+              <Receipt className="w-4 h-4" />
             </div>
-            <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white flex items-center gap-2.5">
-              <Receipt className="w-6 h-6 text-blue-600 dark:text-blue-400" />
-              รายงานเงินรับล่วงหน้าค้างก่อนอนุมัติขาย
-              <span className="text-sm font-normal text-slate-500 dark:text-slate-400 hidden lg:inline">
-                (Listing Outstanding Advance Received Before Approved Sales)
-              </span>
-            </h1>
-          </div>
-
-          <div className="flex items-center gap-2.5">
-            <button
-              onClick={handlePrintAuditReport}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-700/80 shadow-sm transition-colors"
-              title="พิมพ์รายงานสรุป A4 Landscape (F8)"
-            >
-              <Printer className="w-4 h-4 text-blue-600 dark:text-blue-400" />
-              <span>พิมพ์รายงาน (F8)</span>
-            </button>
-
-            <button
-              onClick={handleExportExcel}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-700/80 shadow-sm transition-colors"
-              title="ส่งออกรายงานเป็นไฟล์ Excel"
-            >
-              <Download className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-              <span>ส่งออก Excel</span>
-            </button>
-
-            <button
-              onClick={() => router.push("/car-sales")}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-red-700 dark:text-red-300 bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900/60 rounded-lg hover:bg-red-100 dark:hover:bg-red-900/40 shadow-sm transition-colors"
-              title="ออกจากระบบ (F3)"
-            >
-              <LogOut className="w-4 h-4 text-red-600" />
-              <span>ออก (F3)</span>
-            </button>
+            <div>
+              <div className="flex items-center gap-1.5 text-[10px] font-mono text-slate-500 dark:text-slate-400 leading-none mb-0.5">
+                <span>ระบบขายรถยนต์ (Car Sales)</span>
+                <span>/</span>
+                <span className="text-blue-600 dark:text-blue-400 font-bold">CRR280C</span>
+                <span>/</span>
+                <span className="inline-flex items-center px-1 py-0 rounded text-[9px] font-medium bg-blue-100 dark:bg-blue-950 text-blue-700 dark:text-blue-300">
+                  AS/400: CRR280S / CRR280PT
+                </span>
+              </div>
+              <h1 className="text-sm md:text-base font-bold tracking-tight text-slate-900 dark:text-white flex items-center gap-2 leading-tight">
+                รายงานเงินรับล่วงหน้าค้างก่อนอนุมัติขาย
+                <span className="text-[11px] font-normal text-slate-500 dark:text-slate-400 hidden lg:inline">
+                  (Listing Outstanding Advance Received Before Approved Sales)
+                </span>
+              </h1>
+            </div>
           </div>
         </div>
       </div>
 
-      <div className="max-w-7xl mx-auto w-full px-6 pt-6 flex-1 flex flex-col gap-6">
-        {/* KPI Summary Cards */}
-        <div className="grid grid-cols-2 md:grid-cols-5 gap-3.5">
+      <div className="max-w-7xl mx-auto w-full px-4 pt-2 flex-1 flex flex-col gap-2 pb-16">
+        {/* Ultra-Compact Micro KPI Summary Cards */}
+        <div className="grid grid-cols-2 sm:grid-cols-5 gap-1.5">
           {/* Total Outstanding Records */}
-          <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-xl p-4 shadow-sm">
-            <div className="flex items-center justify-between text-slate-500 dark:text-slate-400 text-xs mb-1.5">
-              <span>รายการรับเงินค้าง</span>
-              <Receipt className="w-4 h-4 text-blue-600" />
+          <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-md px-2.5 py-1 shadow-sm flex items-center justify-between">
+            <div>
+              <div className="text-[10px] text-slate-500 dark:text-slate-400 leading-none mb-0.5">รายการรับเงินค้าง</div>
+              <div className="text-xs md:text-sm font-bold font-mono text-slate-900 dark:text-white leading-tight">
+                {summary.total_records.toLocaleString()}{" "}
+                <span className="text-[9px] font-normal text-slate-500">รายการ ({summary.total_orders} ใบสั่งจอง)</span>
+              </div>
             </div>
-            <div className="text-xl font-bold font-mono text-slate-900 dark:text-white">
-              {summary.total_records.toLocaleString()}
-              <span className="text-xs font-normal text-slate-500 ml-1.5">รายการ</span>
-            </div>
-            <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
-              จาก <strong className="font-mono text-slate-700 dark:text-slate-300">{summary.total_orders}</strong> ใบสั่งจอง
-            </div>
+            <Receipt className="w-3.5 h-3.5 text-blue-600 shrink-0" />
           </div>
 
           {/* Grand Total Amount */}
-          <div className="bg-white dark:bg-slate-900 border border-emerald-200/70 dark:border-emerald-900/40 rounded-xl p-4 shadow-sm bg-gradient-to-br from-white to-emerald-50/30 dark:from-slate-900 dark:to-emerald-950/10">
-            <div className="flex items-center justify-between text-emerald-700 dark:text-emerald-400 text-xs font-medium mb-1.5">
-              <span>ยอดเงินรับรวม</span>
-              <DollarSign className="w-4 h-4 text-emerald-600" />
+          <div className="bg-emerald-50/70 dark:bg-emerald-950/20 border border-emerald-200/80 dark:border-emerald-900/50 rounded-md px-2.5 py-1 shadow-sm flex items-center justify-between">
+            <div>
+              <div className="text-[10px] font-medium text-emerald-800 dark:text-emerald-400 leading-none mb-0.5">ยอดเงินรับรวม</div>
+              <div className="text-xs md:text-sm font-bold font-mono text-emerald-700 dark:text-emerald-400 leading-tight">
+                {summary.total_amount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+              </div>
             </div>
-            <div className="text-xl font-bold font-mono text-emerald-700 dark:text-emerald-400">
-              {summary.total_amount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-            </div>
-            <div className="text-[11px] text-emerald-600/80 dark:text-emerald-400/80 mt-1">
-              บาท (ยอดสะสมก่อนอนุมัติ)
-            </div>
+            <DollarSign className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
           </div>
 
           {/* Booking Amount */}
-          <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-xl p-4 shadow-sm">
-            <div className="flex items-center justify-between text-slate-500 dark:text-slate-400 text-xs mb-1.5">
-              <span>เงินจอง (01)</span>
-              <Tag className="w-4 h-4 text-blue-500" />
+          <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-md px-2.5 py-1 shadow-sm flex items-center justify-between">
+            <div>
+              <div className="text-[10px] text-slate-500 dark:text-slate-400 leading-none mb-0.5">เงินจอง (01)</div>
+              <div className="text-xs md:text-sm font-bold font-mono text-blue-700 dark:text-blue-400 leading-tight">
+                {summary.booking_amount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+              </div>
             </div>
-            <div className="text-xl font-bold font-mono text-blue-700 dark:text-blue-400">
-              {summary.booking_amount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-            </div>
-            <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
-              บาท (Booking Deposit)
-            </div>
+            <Tag className="w-3.5 h-3.5 text-blue-500 shrink-0" />
           </div>
 
           {/* Down Payment Amount */}
-          <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-xl p-4 shadow-sm">
-            <div className="flex items-center justify-between text-slate-500 dark:text-slate-400 text-xs mb-1.5">
-              <span>เงินดาวน์ (02)</span>
-              <CreditCard className="w-4 h-4 text-indigo-500" />
+          <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-md px-2.5 py-1 shadow-sm flex items-center justify-between">
+            <div>
+              <div className="text-[10px] text-slate-500 dark:text-slate-400 leading-none mb-0.5">เงินดาวน์ (02)</div>
+              <div className="text-xs md:text-sm font-bold font-mono text-indigo-700 dark:text-indigo-400 leading-tight">
+                {summary.down_payment_amount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+              </div>
             </div>
-            <div className="text-xl font-bold font-mono text-indigo-700 dark:text-indigo-400">
-              {summary.down_payment_amount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-            </div>
-            <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
-              บาท (Down Payment)
-            </div>
+            <CreditCard className="w-3.5 h-3.5 text-indigo-500 shrink-0" />
           </div>
 
           {/* Other Categories */}
-          <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-xl p-4 shadow-sm">
-            <div className="flex items-center justify-between text-slate-500 dark:text-slate-400 text-xs mb-1.5">
-              <span>อุปกรณ์ / ประกัน / อื่นๆ</span>
-              <ShieldCheck className="w-4 h-4 text-amber-500" />
+          <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-md px-2.5 py-1 shadow-sm flex items-center justify-between">
+            <div>
+              <div className="text-[10px] text-slate-500 dark:text-slate-400 leading-none mb-0.5">อุปกรณ์/ประกัน/อื่นๆ</div>
+              <div className="text-xs md:text-sm font-bold font-mono text-amber-700 dark:text-amber-400 leading-tight">
+                {(summary.accessories_amount + summary.insurance_amount + summary.red_plate_amount + summary.other_amount).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+              </div>
             </div>
-            <div className="text-xl font-bold font-mono text-amber-700 dark:text-amber-400">
-              {(summary.accessories_amount + summary.insurance_amount + summary.red_plate_amount + summary.other_amount).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-            </div>
-            <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
-              บาท (Accessories & Ins.)
-            </div>
+            <ShieldCheck className="w-3.5 h-3.5 text-amber-500 shrink-0" />
           </div>
         </div>
 
-        {/* Filter Controls Bar (AS/400 CRR28001 Specifications) */}
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 shadow-sm space-y-4">
-          <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
-            <div className="flex items-center gap-2 text-sm font-semibold text-slate-800 dark:text-slate-200">
-              <SlidersHorizontal className="w-4 h-4 text-blue-600" />
+        {/* Ultra-Compact Filter Controls Bar (AS/400 CRR28001 Specifications) */}
+        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-2.5 shadow-sm space-y-1.5">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-800 dark:text-slate-200">
+              <SlidersHorizontal className="w-3.5 h-3.5 text-blue-600" />
               <span>เงื่อนไขการค้นหาและตัวกรอง (AS/400 Screen Format CRR28001)</span>
             </div>
             <button
               onClick={handleResetFilters}
-              className="inline-flex items-center gap-1 text-xs text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 transition-colors"
+              className="inline-flex items-center gap-1 text-[10px] text-slate-500 hover:text-slate-800 dark:hover:text-slate-200 transition-colors"
             >
-              <RotateCcw className="w-3.5 h-3.5" />
+              <RotateCcw className="w-3 h-3" />
               <span>ล้างเงื่อนไข</span>
             </button>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 text-xs">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 text-xs">
             {/* Company & Branch */}
             <div>
-              <label className="block text-slate-600 dark:text-slate-400 font-medium mb-1">
+              <label className="block text-[10px] text-slate-600 dark:text-slate-400 font-medium mb-0.5">
                 บริษัท (Company)
               </label>
               <input
                 type="text"
                 disabled
                 value="99 — บ.ระยองอีซูซุเซลส์ จก."
-                className="w-full px-3 py-2 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-red-700 dark:text-red-400 font-bold [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                className="w-full px-2 py-1 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded text-red-700 dark:text-red-400 font-bold text-xs h-7 [&:disabled]:[-webkit-text-fill-color:currentColor]"
               />
             </div>
 
             <div>
-              <label className="block text-slate-600 dark:text-slate-400 font-medium mb-1">
+              <label className="block text-[10px] text-slate-600 dark:text-slate-400 font-medium mb-0.5">
                 สาขา (Branch Code)
               </label>
               <select
                 value={branchCode}
                 onChange={(e) => setBranchCode(e.target.value)}
-                className="w-full px-3 py-2 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                className="w-full px-2 py-1 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded text-slate-800 dark:text-slate-200 text-xs h-7 focus:outline-none focus:ring-1 focus:ring-blue-500"
               >
                 <option value="">ทุกสาขา (All Branches)</option>
                 <option value="00">00 — สำนักงานใหญ่</option>
@@ -985,7 +945,7 @@ export default function CRR280CPage() {
 
             {/* Received Date From - To */}
             <div>
-              <label className="block text-slate-600 dark:text-slate-400 font-medium mb-1">
+              <label className="block text-[10px] text-slate-600 dark:text-slate-400 font-medium mb-0.5">
                 วันที่รับเงินล่วงหน้า เริ่มต้น (From)
               </label>
               <AS400DatePicker
@@ -996,7 +956,7 @@ export default function CRR280CPage() {
             </div>
 
             <div>
-              <label className="block text-slate-600 dark:text-slate-400 font-medium mb-1">
+              <label className="block text-[10px] text-slate-600 dark:text-slate-400 font-medium mb-0.5">
                 ถึงวันที่ (To)
               </label>
               <AS400DatePicker
@@ -1008,7 +968,7 @@ export default function CRR280CPage() {
 
             {/* Approved Date Cut-off (DOD#) */}
             <div>
-              <label className="block text-slate-600 dark:text-slate-400 font-medium mb-1">
+              <label className="block text-[10px] text-slate-600 dark:text-slate-400 font-medium mb-0.5">
                 ตัดยอดการอนุมัติถึงวันที่ (Cut-off Date)
               </label>
               <AS400DatePicker
@@ -1020,13 +980,13 @@ export default function CRR280CPage() {
 
             {/* Receipt Type (TYPRT4) */}
             <div>
-              <label className="block text-slate-600 dark:text-slate-400 font-medium mb-1">
+              <label className="block text-[10px] text-slate-600 dark:text-slate-400 font-medium mb-0.5">
                 ประเภทเงินรับ (Receipt Type)
               </label>
               <select
                 value={receiptType}
                 onChange={(e) => setReceiptType(e.target.value)}
-                className="w-full px-3 py-2 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                className="w-full px-2 py-1 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded text-slate-800 dark:text-slate-200 text-xs h-7 focus:outline-none focus:ring-1 focus:ring-blue-500"
               >
                 <option value="">ทุกประเภท (Blank for All)</option>
                 <option value="01">01 — เงินจอง (Booking)</option>
@@ -1039,13 +999,13 @@ export default function CRR280CPage() {
 
             {/* Select Status (SEL#) */}
             <div>
-              <label className="block text-slate-600 dark:text-slate-400 font-medium mb-1">
+              <label className="block text-[10px] text-slate-600 dark:text-slate-400 font-medium mb-0.5">
                 สถานะการอนุมัติขาย (Select Type)
               </label>
               <select
                 value={approvalStatus}
                 onChange={(e) => setApprovalStatus(e.target.value as any)}
-                className="w-full px-3 py-2 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500 font-medium"
+                className="w-full px-2 py-1 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded text-slate-800 dark:text-slate-200 text-xs h-7 focus:outline-none focus:ring-1 focus:ring-blue-500 font-medium"
               >
                 <option value="unapproved">1 — ยังไม่อนุมัติการขาย (Outstanding)</option>
                 <option value="approved">2 — อนุมัติการขายแล้ว (Approved Sales)</option>
@@ -1055,13 +1015,13 @@ export default function CRR280CPage() {
 
             {/* Sort Order */}
             <div>
-              <label className="block text-slate-600 dark:text-slate-400 font-medium mb-1">
+              <label className="block text-[10px] text-slate-600 dark:text-slate-400 font-medium mb-0.5">
                 เรียงลำดับตาม (Sort By)
               </label>
               <select
                 value={sortBy}
                 onChange={(e) => setSortBy(e.target.value as any)}
-                className="w-full px-3 py-2 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                className="w-full px-2 py-1 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded text-slate-800 dark:text-slate-200 text-xs h-7 focus:outline-none focus:ring-1 focus:ring-blue-500"
               >
                 <option value="receipt_no">เลขที่ใบรับเงิน (Receipt No)</option>
                 <option value="date">วันที่รับเงิน (Date)</option>
@@ -1072,24 +1032,24 @@ export default function CRR280CPage() {
           </div>
 
           {/* Quick Search & Filter Action */}
-          <div className="flex flex-col sm:flex-row items-center gap-3 pt-2">
+          <div className="flex flex-col sm:flex-row items-center gap-2 pt-0.5">
             <div className="relative flex-1 w-full">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
                 onKeyDown={(e) => e.key === "Enter" && loadReceipts(1)}
                 placeholder="ค้นหาด่วน: เลขที่ใบรับ, เลขที่ใบจอง, รหัส/ชื่อลูกค้า, เลขคัสซี, หมายเหตุ..."
-                className="w-full pl-9 pr-4 py-2 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                className="w-full pl-8 pr-3 py-1 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded text-xs text-slate-800 dark:text-slate-200 h-7 focus:outline-none focus:ring-1 focus:ring-blue-500"
               />
             </div>
             <button
               onClick={() => loadReceipts(1)}
-              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium rounded-lg shadow-sm transition-colors"
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-3 py-1 bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium rounded shadow-sm h-7 transition-colors shrink-0"
             >
-              <Search className="w-4 h-4" />
-              <span>ค้นหา / ดึงข้อมูล (Enter)</span>
+              <Search className="w-3.5 h-3.5" />
+              <span>ค้นหา (Enter)</span>
             </button>
           </div>
         </div>
@@ -1288,6 +1248,36 @@ export default function CRR280CPage() {
               className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
             >
               <ChevronRight className="w-4 h-4" />
+            </button>
+          </div>
+
+          {/* Action Function Key Buttons Group (AS/400 Bottom Standard) */}
+          <div className="flex items-center gap-2">
+            <button
+              onClick={handlePrintAuditReport}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-blue-600 hover:bg-blue-700 text-white shadow-sm transition-colors"
+              title="พิมพ์รายงานสรุป A4 Landscape (F8)"
+            >
+              <Printer className="w-3.5 h-3.5" />
+              <span>พิมพ์รายงาน (F8)</span>
+            </button>
+
+            <button
+              onClick={handleExportExcel}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm transition-colors"
+              title="ส่งออกรายงานเป็นไฟล์ Excel"
+            >
+              <Download className="w-3.5 h-3.5" />
+              <span>ส่งออก Excel</span>
+            </button>
+
+            <button
+              onClick={() => router.push("/car-sales")}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-red-600 hover:bg-red-700 text-white shadow-sm transition-colors"
+              title="ออกจากโปรแกรม (F3)"
+            >
+              <LogOut className="w-3.5 h-3.5" />
+              <span>ออก (F3)</span>
             </button>
           </div>
         </div>

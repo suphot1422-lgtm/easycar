@@ -115,9 +115,12 @@ export function CarSalesReportView({
       if (e.key === "F3") {
         e.preventDefault()
         router.push("/car-sales")
-      } else if (e.key === "F10") {
+      } else if (e.key === "F5" || e.key === "F12") {
         e.preventDefault()
         fetchData()
+      } else if (e.key === "F8") {
+        e.preventDefault()
+        handlePrint()
       }
     }
     window.addEventListener("keydown", handleKeyDown)
@@ -294,41 +297,31 @@ export function CarSalesReportView({
 
   return (
     <div className="flex flex-col min-h-[calc(100vh-4rem)] bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100">
-      {/* Header Banner - Pure White */}
-      <div className="flex items-center justify-between px-6 py-3.5 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm shrink-0">
-        <div className="flex items-center gap-3">
-          <Badge className="font-mono text-xs font-bold px-2 py-0.5 rounded bg-blue-100 text-blue-800 dark:bg-blue-900/60 dark:text-blue-300">
+      {/* Header Banner - Pure White Ultra-compact */}
+      <div className="flex items-center justify-between px-4 py-1.5 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm shrink-0">
+        <div className="flex items-center gap-2">
+          <Badge className="font-mono text-[11px] font-bold px-1.5 py-0.5 rounded bg-blue-100 text-blue-800 dark:bg-blue-900/60 dark:text-blue-300">
             {reportCode}
           </Badge>
-          <h1 className="font-bold text-base text-slate-900 dark:text-slate-100">{reportTitle}</h1>
+          <h1 className="font-bold text-sm text-slate-900 dark:text-slate-100">{reportTitle}</h1>
           <Badge
             variant="outline"
-            className="text-[11px] font-mono border-slate-300 text-emerald-700 bg-emerald-50 dark:bg-emerald-950/40 dark:text-emerald-400"
+            className="text-[10px] font-mono border-slate-300 text-emerald-700 bg-emerald-50 dark:bg-emerald-950/40 dark:text-emerald-400 py-0"
           >
             {as400Source}
           </Badge>
           <Badge
             variant="secondary"
-            className="text-[11px] font-mono bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300"
+            className="text-[10px] font-mono bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300 py-0"
           >
             {items.length} rows
           </Badge>
         </div>
-        <Button
-          size="sm"
-          variant="outline"
-          className="h-8 text-xs px-2.5 border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200"
-          onClick={fetchData}
-          title="รีเฟรช (F12)"
-        >
-          <RefreshCw className={cn("h-3.5 w-3.5 mr-1.5", loading && "animate-spin")} />
-          รีเฟรช (F12)
-        </Button>
       </div>
 
-      {/* Filter Row */}
-      <div className="flex items-center gap-2 px-6 py-2.5 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shrink-0 text-xs">
-        <div className="relative flex-1 max-w-sm">
+      {/* Filter Row - Ultra-compact */}
+      <div className="flex items-center gap-2 px-4 py-1.5 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shrink-0 text-xs">
+        <div className="relative flex-1 max-w-xs">
           <Search className="absolute left-2.5 top-2 h-3.5 w-3.5 text-muted-foreground" />
           <Input
             value={searchQuery}
@@ -336,7 +329,8 @@ export function CarSalesReportView({
             onKeyDown={(e) => {
               if (e.key === "Enter") fetchData()
             }}
-            className="h-8 pl-8 text-xs bg-slate-50 dark:bg-slate-950 border-slate-200 dark:border-slate-700"
+            placeholder="ค้นหา..."
+            className="h-7 pl-8 text-xs bg-slate-50 dark:bg-slate-950 border-slate-200 dark:border-slate-700"
           />
         </div>
 
@@ -475,8 +469,8 @@ export function CarSalesReportView({
         </div>
       </div>
 
-      {/* Sticky Bottom Summary Footer (Gold Standard Image 1 ICM210C) */}
-      <div className="shrink-0 border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-[0_-2px_10px_rgba(0,0,0,0.05)] px-6 py-2.5 flex items-center justify-between text-xs gap-4 z-20">
+      {/* Sticky Bottom Summary Footer */}
+      <div className="shrink-0 border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-[0_-2px_10px_rgba(0,0,0,0.05)] px-4 py-2 flex items-center justify-between text-xs gap-3 z-20">
         {/* Left: Summary */}
         <div className="flex items-center gap-4 text-xs font-mono">
           <span className="text-slate-600 dark:text-slate-400">
@@ -501,7 +495,7 @@ export function CarSalesReportView({
             <ChevronLeft className="h-3.5 w-3.5" />
           </Button>
           <span className="text-xs font-mono text-slate-600 dark:text-slate-400 px-2">
-            {page} / {totalPages}
+            หน้า {page} จาก {totalPages}
           </span>
           <Button
             variant="outline"
@@ -519,8 +513,18 @@ export function CarSalesReportView({
           <Button
             variant="outline"
             size="sm"
+            onClick={fetchData}
+            className="h-7 text-xs px-2.5 border-slate-300 hover:bg-slate-50 text-slate-700"
+            title="รีเฟรช (F5)"
+          >
+            <RefreshCw className={cn("h-3.5 w-3.5 mr-1 text-slate-600", loading && "animate-spin")} />
+            รีเฟรช (F5)
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
             onClick={handlePrint}
-            className="h-8 text-xs px-2.5 border-slate-300 hover:bg-slate-50 text-slate-700"
+            className="h-7 text-xs px-2.5 border-slate-300 hover:bg-slate-50 text-slate-700"
           >
             <Printer className="h-3.5 w-3.5 mr-1 text-slate-600" />
             พิมพ์รายงาน (F8)
@@ -529,7 +533,7 @@ export function CarSalesReportView({
             variant="outline"
             size="sm"
             onClick={handleExportExcel}
-            className="h-8 text-xs px-2.5 border-slate-300 hover:bg-slate-50 text-slate-700"
+            className="h-7 text-xs px-2.5 border-slate-300 hover:bg-slate-50 text-slate-700"
           >
             <FileSpreadsheet className="h-3.5 w-3.5 mr-1 text-emerald-600" />
             ส่งออก Excel
@@ -538,7 +542,7 @@ export function CarSalesReportView({
             variant="outline"
             size="sm"
             onClick={() => router.push("/car-sales")}
-            className="h-8 text-xs px-3 border-slate-300 hover:bg-slate-100 text-slate-700 font-medium"
+            className="h-7 text-xs px-3 border-slate-300 hover:bg-slate-100 text-slate-700 font-medium"
           >
             <LogOut className="h-3.5 w-3.5 mr-1 text-slate-600" />
             ออก (F3)
