@@ -996,7 +996,33 @@ def get_invoice_details(doc_no: str, db: Session = Depends(get_db)):
         it["total_amount"] = float(it["total_amount"])
         items.append(it)
 
-    # Fallback if no items in BIKOM2 yet
+    # 1. Fallback: Query direct stock issue items from BIKST3 (ARM140C Direct Sales)
+    if not items:
+        clean_dno = "".join(filter(str.isdigit, doc_no)) or "0"
+        sql_st3_items = text("""
+            SELECT 
+                st3."SEQST3" AS seq_no,
+                TRIM(st3."PRDST3") AS product_code,
+                COALESCE(NULLIF(TRIM(p."TN1PM1"), ''), NULLIF(TRIM(p."EN1PM1"), ''), TRIM(st3."PRDST3")) AS product_name,
+                COALESCE(st3."SQ1ST3", 1) AS shipped_qty,
+                COALESCE(st3."UP1ST3", 0) AS unit_price,
+                COALESCE(st3."SQ1ST3" * st3."UP1ST3", 0) AS total_amount,
+                TRIM(st3."FWHST3") AS warehouse,
+                st3."RNOST3" AS ref_order_no
+            FROM iszdta."BIKST3" st3
+            LEFT JOIN iszdta."BIKPM1" p ON TRIM(st3."PRDST3") = TRIM(p."ITNPM1")
+            WHERE CAST(st3."DNOST3" AS TEXT) = :dno_clean OR LPAD(CAST(st3."DNOST3" AS TEXT), 6, '0') = LPAD(:dno, 6, '0')
+            ORDER BY st3."SEQST3" ASC
+        """)
+        st3_rows = db.execute(sql_st3_items, {"dno_clean": clean_dno, "dno": doc_no.strip()}).mappings().fetchall()
+        for r in st3_rows:
+            it = dict(r)
+            it["shipped_qty"] = float(it["shipped_qty"])
+            it["unit_price"] = float(it["unit_price"])
+            it["total_amount"] = float(it["total_amount"])
+            items.append(it)
+
+    # 2. Fallback if no items in BIKOM2 or BIKST3 yet, but referenced SO exists
     if not items and header.get("ORDAM1"):
         ord_no = int(header["ORDAM1"])
         sql_so_items = text("""
@@ -1022,7 +1048,7 @@ def get_invoice_details(doc_no: str, db: Session = Depends(get_db)):
             it["total_amount"] = float(it["total_amount"])
             items.append(it)
 
-    # Fallback to single row matching total amount if still empty
+    # 3. Fallback to single row matching total amount if still empty
     if not items:
         items.append({
             "seq_no": 1,
@@ -1037,8 +1063,9 @@ def get_invoice_details(doc_no: str, db: Session = Depends(get_db)):
 
     # Calculations
     subtotal = sum(i["total_amount"] for i in items)
-    vat_amt = round(subtotal * 0.07, 2) if doc_code == "175" else 0.0
-    net_total = subtotal + vat_amt if doc_code == "175" else subtotal
+    is_tax_doc = doc_code in ["175", "125"]
+    vat_amt = round(subtotal * 0.07, 2) if is_tax_doc else 0.0
+    net_total = subtotal + vat_amt if is_tax_doc else subtotal
 
     return {
         "header": header,
@@ -1049,14 +1076,14 @@ def get_invoice_details(doc_no: str, db: Session = Depends(get_db)):
     }
 
 
-# ─── 5.3 ARM130C: Create New Sales Invoice / Delivery Note (Referencing SO) ───
+# ─── 5.3 ARM130C & ARM140C: Create New Sales Invoice / Delivery Note ──────────
 @router.post("/invoices")
 def create_sales_invoice(req: CreateInvoiceRequest, db: Session = Depends(get_db)):
     """
-    Create General Sales Tax Invoice or Delivery Note referencing Customer Sales Order (ARM130C)
+    Create General Sales Tax Invoice or Delivery Note (ARM130C - referencing SO, ARM140C - direct sales)
     """
     doc_type = req.doc_type.strip()
-    if doc_type not in ["115", "175"]:
+    if doc_type not in ["115", "125", "175"]:
         doc_type = "175"
 
     # Generate document number if not provided
@@ -1085,8 +1112,9 @@ def create_sales_invoice(req: CreateInvoiceRequest, db: Session = Depends(get_db
     for it in req.items:
         subtotal += float(it.shipped_qty) * float(it.unit_price)
 
-    vat_amount = round(subtotal * (req.vat_pct / 100.0), 2) if doc_type == "175" else 0.0
-    total_amount = subtotal + vat_amount if doc_type == "175" else subtotal
+    has_vat = doc_type in ["175", "125"]
+    vat_amount = round(subtotal * (req.vat_pct / 100.0), 2) if has_vat else 0.0
+    total_amount = subtotal + vat_amount if has_vat else subtotal
 
     # 1. Insert Header BIKAM1
     sql_am1 = text("""
@@ -1114,14 +1142,15 @@ def create_sales_invoice(req: CreateInvoiceRequest, db: Session = Depends(get_db
         "ord": req.order_no,
     })
 
-    # Numeric doc no for BIKOM2
+    # Numeric doc no for BIKOM2 and BIKST3
     try:
         doc_no_numeric = int("".join(filter(str.isdigit, doc_no)))
     except Exception:
         doc_no_numeric = 1
 
-    # 2. Insert Items BIKOM2 & update BIKOT1
+    # 2. Insert Items into BIKOM2 and BIKST3
     for idx, item in enumerate(req.items, start=1):
+        # Insert BIKOM2 (Delivery ledger)
         sql_om2 = text("""
             INSERT INTO iszdta."BIKOM2" (
                 "STSOM2", "YAROM2", "CMPOM2", "BRNOM2", "DCDOM2", "DNOOM2", 
@@ -1151,8 +1180,41 @@ def create_sales_invoice(req: CreateInvoiceRequest, db: Session = Depends(get_db
             "upr": item.unit_price,
             "whs": (item.warehouse or "MKS")[:5],
             "sp": req.delivery_method[:1],
-            "vat": "Y" if doc_type == "175" else "N",
-            "vp": req.vat_pct if doc_type == "175" else 0.0,
+            "vat": "Y" if has_vat else "N",
+            "vp": req.vat_pct if has_vat else 0.0,
+        })
+
+        # Insert BIKST3 (Direct sales / Stock movement ledger)
+        sql_st3 = text("""
+            INSERT INTO iszdta."BIKST3" (
+                "STSST3", "YARST3", "CMPST3", "BRNST3", "DCDST3", "DNOST3", 
+                "SEQST3", "IDTST3", "DEPST3", "CNOST3", "PRDST3", "SQ1ST3", 
+                "UP1ST3", "FWHST3", "VATST3", "VPCST3", "VAMST3", "RNOST3"
+            ) VALUES (
+                'A', 26, :cmp, :brn, :dcd, :dno,
+                :seq, :idate, :dep, :cno, :prd, :sqty,
+                :upr, :whs, :vat, :vp, :vam, :rno
+            )
+        """)
+        item_amt = float(item.shipped_qty) * float(item.unit_price)
+        item_vat = round(item_amt * (req.vat_pct / 100.0), 2) if has_vat else 0.0
+        db.execute(sql_st3, {
+            "cmp": req.company_code[:2],
+            "brn": req.branch_code[:2],
+            "dcd": doc_type,
+            "dno": doc_no_numeric,
+            "seq": idx,
+            "idate": date_num,
+            "dep": req.department_code[:2],
+            "cno": req.customer_code[:10],
+            "prd": item.product_code[:20],
+            "sqty": item.shipped_qty,
+            "upr": item.unit_price,
+            "whs": (item.warehouse or "MKS")[:5],
+            "vat": "Y" if has_vat else "N",
+            "vp": req.vat_pct if has_vat else 0.0,
+            "vam": item_vat,
+            "rno": item.order_no or req.order_no,
         })
 
         # Update remaining balance on BIKOT1 if order_no is present
@@ -1170,8 +1232,15 @@ def create_sales_invoice(req: CreateInvoiceRequest, db: Session = Depends(get_db
 
     db.commit()
 
+    doc_titles = {
+        "115": "ใบส่งสินค้า",
+        "125": "ใบกำกับภาษีขายสด",
+        "175": "ใบกำกับภาษี/ส่งของ"
+    }
+    doc_label = doc_titles.get(doc_type, "ใบกำกับภาษี")
+
     return {
-        "message": f"เปิดเอกสาร {'ใบส่งสินค้า' if doc_type == '115' else 'ใบกำกับภาษี/ส่งของ'} เลขที่ {doc_no} สำเร็จเรียบร้อย",
+        "message": f"เปิดเอกสาร {doc_label} เลขที่ {doc_no} สำเร็จเรียบร้อย",
         "doc_no": doc_no,
         "doc_type": doc_type,
         "total_amount": total_amount,
