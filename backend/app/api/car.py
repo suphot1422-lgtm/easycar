@@ -4528,6 +4528,334 @@ def get_car_ar_outstanding_detail(
     item["receipts"] = receipts
     return item
 
+@router.get("/statements")
+def list_car_customer_statements(
+    search: Optional[str] = Query(None, description="Search Customer Code, Name, Doc No"),
+    company_code: str = Query("99", description="Company code (CMPAM4)"),
+    branch_code: Optional[str] = Query(None, description="Branch code (BRNAM4), blank for all"),
+    department_code: Optional[str] = Query(None, description="Department code (DEPAM4)"),
+    date_from: Optional[str] = Query(None, description="Date from (DD/MM/YY or YYYY-MM-DD)"),
+    date_to: Optional[str] = Query(None, description="Date to (DD/MM/YY or YYYY-MM-DD)"),
+    customer_from: Optional[str] = Query(None, description="Customer code from (FVEND)"),
+    customer_to: Optional[str] = Query(None, description="Customer code to (TVEND)"),
+    balance_only: bool = Query(True, description="Filter only customers with net balance > 0"),
+    report_type: str = Query("1", description="1=Thai, 2=English, 3=Both"),
+    page: int = Query(1, ge=1),
+    page_size: int = Query(10, ge=1, le=100),
+    limit: Optional[int] = Query(None),
+    offset: Optional[int] = Query(None),
+    db: Session = Depends(get_db),
+):
+    """
+    Month End Customer C/O Statements Summary (CRR260 / CRR260C - Listing Month End C/O Statement By Customer)
+    AS/400 Sources: CRR260S (CRR26001), CRR260 (RPG), CRR260PT (PRTF)
+    Aggregates debit transactions (BIKAM4) and credit receipts (BIKAM5) grouped by customer.
+    Enforces strict 10-row standard pagination, branch/dept labels, and aggregates.
+    """
+    search = search if isinstance(search, str) else None
+    company_code = company_code if isinstance(company_code, str) and company_code.strip() else "99"
+    branch_code = branch_code if isinstance(branch_code, str) and branch_code.strip() else None
+    department_code = department_code if isinstance(department_code, str) and department_code.strip() else None
+    date_from = date_from if isinstance(date_from, str) and date_from.strip() else None
+    date_to = date_to if isinstance(date_to, str) and date_to.strip() else None
+    customer_from = customer_from if isinstance(customer_from, str) and customer_from.strip() else None
+    customer_to = customer_to if isinstance(customer_to, str) and customer_to.strip() else None
+
+    calc_limit = limit if isinstance(limit, int) and limit > 0 else (page_size if isinstance(page_size, int) else 10)
+    calc_offset = offset if isinstance(offset, int) and offset >= 0 else ((page - 1) * calc_limit if isinstance(page, int) and page > 0 else 0)
+
+    where_clauses = []
+    params: Dict[str, Any] = {}
+
+    if company_code:
+        where_clauses.append('TRIM(am4."CMPAM4") = :cmp')
+        params["cmp"] = company_code.strip()
+
+    if branch_code:
+        where_clauses.append('TRIM(am4."BRNAM4") = :brn')
+        params["brn"] = branch_code.strip()
+
+    if department_code:
+        where_clauses.append('TRIM(am4."DEPAM4") = :dep')
+        params["dep"] = department_code.strip()
+
+    df_num = parse_date_to_as400(date_from)
+    dt_num = parse_date_to_as400(date_to)
+    if df_num is not None:
+        where_clauses.append('am4."IDTAM4" >= :date_from')
+        params["date_from"] = df_num
+    if dt_num is not None:
+        where_clauses.append('am4."IDTAM4" <= :date_to')
+        params["date_to"] = dt_num
+
+    if customer_from:
+        where_clauses.append('TRIM(am4."CNOAM4") >= :cust_from')
+        params["cust_from"] = customer_from.strip()
+    if customer_to:
+        where_clauses.append('TRIM(am4."CNOAM4") <= :cust_to')
+        params["cust_to"] = customer_to.strip()
+
+    if search:
+        s_term = f"%{search.strip()}%"
+        where_clauses.append("""(
+            TRIM(am4."CNOAM4") ILIKE :s
+            OR CAST(am4."DNOAM4" AS TEXT) ILIKE :s
+            OR TRIM(cm1."TNMCM1") ILIKE :s
+            OR TRIM(mas."FNMMAS") ILIKE :s
+            OR TRIM(mas."LNMMAS") ILIKE :s
+        )""")
+        params["s"] = s_term
+
+    where_sql = f"WHERE {' AND '.join(where_clauses)}" if where_clauses else ""
+    having_sql = "HAVING SUM(am4.\"BALAM4\") > 0" if balance_only else ""
+
+    # Count distinct customers and grand totals
+    sum_sql = f"""
+        SELECT 
+            COUNT(*) as total_customers,
+            COALESCE(SUM(t.total_debit), 0) as total_debit,
+            COALESCE(SUM(t.total_credit), 0) as total_credit,
+            COALESCE(SUM(t.net_balance), 0) as net_balance
+        FROM (
+            SELECT 
+                TRIM(am4."CNOAM4") as customer_code,
+                SUM(am4."AMTAM4") as total_debit,
+                SUM(am4."AMTAM4" - am4."BALAM4") as total_credit,
+                SUM(am4."BALAM4") as net_balance
+            FROM iszdta."BIKAM4" am4
+            LEFT JOIN iszdta."BIKCM1" cm1 ON TRIM(am4."CNOAM4") = TRIM(cm1."CNOCM1")
+            LEFT JOIN iszdta."BIKMAS" mas ON mas."EPNMAS" = CAST(NULLIF(REGEXP_REPLACE(SUBSTRING(TRIM(am4."CNOAM4"), 2), '[^0-9]', '', 'g'), '') AS NUMERIC)
+            {where_sql}
+            GROUP BY am4."CNOAM4"
+            {having_sql}
+        ) t
+    """
+    sum_res = db.execute(text(sum_sql), params).mappings().first()
+    total_customers = int(sum_res["total_customers"] if sum_res else 0)
+    total_debit = float(sum_res["total_debit"] if sum_res else 0.0)
+    total_credit = float(sum_res["total_credit"] if sum_res else 0.0)
+    net_balance = float(sum_res["net_balance"] if sum_res else 0.0)
+
+    # Customer statement list query
+    data_sql = f"""
+        SELECT 
+            TRIM(am4."CNOAM4") as customer_code,
+            COALESCE(
+                NULLIF(TRIM(cm1."TNMCM1"), ''),
+                NULLIF(TRIM(mas."FNMMAS") || ' ' || TRIM(mas."LNMMAS"), ' '),
+                (SELECT NULLIF(TRIM(r."NARRT4"), '') FROM iszdta."BIKRT4" r WHERE TRIM(r."CNORT4") = TRIM(am4."CNOAM4") LIMIT 1),
+                TRIM(am4."CNOAM4")
+            ) as customer_name,
+            TRIM(am4."CMPAM4") as company_code,
+            TRIM(am4."BRNAM4") as branch_code,
+            COALESCE(
+                (SELECT NULLIF(TRIM(b."TNMCDE"), '') FROM iszdta."BIKCDE" b WHERE b."CIDCDE" = 'BN' AND TRIM(b."CNOCDE") = TRIM(am4."CMPAM4") || TRIM(am4."BRNAM4") LIMIT 1),
+                'สำนักงานใหญ่'
+            ) as branch_name,
+            TRIM(am4."DEPAM4") as department_code,
+            COALESCE(
+                (SELECT NULLIF(TRIM(d."TNMCDE"), '') FROM iszdta."BIKCDE" d WHERE d."CIDCDE" = 'DP' AND TRIM(d."CNOCDE") = TRIM(am4."DEPAM4") LIMIT 1),
+                TRIM(am4."DEPAM4")
+            ) as department_name,
+            COUNT(DISTINCT am4."DNOAM4") as doc_count,
+            COALESCE(SUM(am4."AMTAM4"), 0) as total_debit,
+            COALESCE(SUM(am4."AMTAM4" - am4."BALAM4"), 0) as total_credit,
+            COALESCE(SUM(am4."BALAM4"), 0) as net_balance
+        FROM iszdta."BIKAM4" am4
+        LEFT JOIN iszdta."BIKCM1" cm1 ON TRIM(am4."CNOAM4") = TRIM(cm1."CNOCM1")
+        LEFT JOIN iszdta."BIKMAS" mas ON mas."EPNMAS" = CAST(NULLIF(REGEXP_REPLACE(SUBSTRING(TRIM(am4."CNOAM4"), 2), '[^0-9]', '', 'g'), '') AS NUMERIC)
+        {where_sql}
+        GROUP BY am4."CNOAM4", am4."CMPAM4", am4."BRNAM4", am4."DEPAM4", cm1."TNMCM1", mas."FNMMAS", mas."LNMMAS"
+        {having_sql}
+        ORDER BY am4."CNOAM4" ASC
+        LIMIT :limit OFFSET :offset
+    """
+    params["limit"] = calc_limit
+    params["offset"] = calc_offset
+
+    rows = db.execute(text(data_sql), params).mappings().fetchall()
+    items = []
+    for r in rows:
+        row = dict(r)
+        row["doc_count"] = int(row.get("doc_count") or 0)
+        row["total_debit"] = float(row.get("total_debit") or 0.0)
+        row["total_credit"] = float(row.get("total_credit") or 0.0)
+        row["net_balance"] = float(row.get("net_balance") or 0.0)
+
+        if row["net_balance"] <= 0:
+            row["status_badge"] = "PAID"
+            row["status_text"] = "ชำระครบถ้วน"
+        elif row["total_credit"] > 0:
+            row["status_badge"] = "PARTIAL"
+            row["status_text"] = "ชำระบางส่วน"
+        else:
+            row["status_badge"] = "UNPAID"
+            row["status_text"] = "มีหนี้คงค้าง"
+
+        items.append(row)
+
+    total_pages = (total_customers + calc_limit - 1) // calc_limit if calc_limit > 0 else 1
+
+    return {
+        "items": items,
+        "total": total_customers,
+        "page": (calc_offset // calc_limit) + 1 if calc_limit > 0 else 1,
+        "page_size": calc_limit,
+        "total_pages": total_pages,
+        "summary": {
+            "total_customers": total_customers,
+            "total_debit": total_debit,
+            "total_credit": total_credit,
+            "net_balance": net_balance,
+        }
+    }
+
+
+@router.get("/statements/{customer_code}")
+def get_car_customer_statement_detail(
+    customer_code: str,
+    company_code: str = Query("99"),
+    branch_code: Optional[str] = Query(None),
+    db: Session = Depends(get_db)
+):
+    """
+    Get full Month End Statement of Account for a single customer (CRR260 / BIKAM4 + BIKAM5).
+    Merges all debit invoices and credit clearing receipts into a unified chronological ledger.
+    """
+    cust_code = customer_code.strip()
+
+    # Customer header info
+    sql_cust = """
+        SELECT 
+            TRIM(c."CNOAM4") as customer_code,
+            COALESCE(
+                NULLIF(TRIM(cm1."TNMCM1"), ''),
+                NULLIF(TRIM(mas."FNMMAS") || ' ' || TRIM(mas."LNMMAS"), ' '),
+                (SELECT NULLIF(TRIM(r."NARRT4"), '') FROM iszdta."BIKRT4" r WHERE TRIM(r."CNORT4") = TRIM(c."CNOAM4") LIMIT 1),
+                TRIM(c."CNOAM4")
+            ) as customer_name,
+            COALESCE(TRIM(cm1."TA1CM1"), '') as customer_address1,
+            COALESCE(TRIM(cm1."TA2CM1"), '') as customer_address2,
+            COALESCE(TRIM(mas."PHNMAS"), '') as customer_phone,
+            COALESCE(TRIM(eci."CDNECI"), '') as customer_tax_id,
+            TRIM(c."CMPAM4") as company_code,
+            TRIM(c."BRNAM4") as branch_code,
+            COALESCE(
+                (SELECT NULLIF(TRIM(b."TNMCDE"), '') FROM iszdta."BIKCDE" b WHERE b."CIDCDE" = 'BN' AND TRIM(b."CNOCDE") = TRIM(c."CMPAM4") || TRIM(c."BRNAM4") LIMIT 1),
+                'สำนักงานใหญ่'
+            ) as branch_name,
+            TRIM(c."DEPAM4") as department_code,
+            COALESCE(
+                (SELECT NULLIF(TRIM(d."TNMCDE"), '') FROM iszdta."BIKCDE" d WHERE d."CIDCDE" = 'DP' AND TRIM(d."CNOCDE") = TRIM(c."DEPAM4") LIMIT 1),
+                TRIM(c."DEPAM4")
+            ) as department_name
+        FROM iszdta."BIKAM4" c
+        LEFT JOIN iszdta."BIKCM1" cm1 ON TRIM(c."CNOAM4") = TRIM(cm1."CNOCM1")
+        LEFT JOIN iszdta."BIKMAS" mas ON mas."EPNMAS" = CAST(NULLIF(REGEXP_REPLACE(SUBSTRING(TRIM(c."CNOAM4"), 2), '[^0-9]', '', 'g'), '') AS NUMERIC)
+        LEFT JOIN iszdta."BIKECI" eci ON eci."EPNECI" = mas."EPNMAS" AND (eci."CDCECI" = '001' OR eci."CDCECI" IS NULL)
+        WHERE TRIM(c."CNOAM4") = :cust
+        LIMIT 1
+    """
+    cust_row = db.execute(text(sql_cust), {"cust": cust_code}).mappings().first()
+    if not cust_row:
+        raise HTTPException(status_code=404, detail="Customer statement not found")
+
+    customer_info = dict(cust_row)
+
+    # 1. Fetch Debits from BIKAM4
+    sql_debits = """
+        SELECT 
+            'DEBIT' as entry_type,
+            am4."IDTAM4" as doc_date_raw,
+            am4."DDTAM4" as due_date_raw,
+            TRIM(am4."DCDAM4") as doc_code,
+            COALESCE((SELECT NULLIF(TRIM(dc."TNMCDE"), '') FROM iszdta."BIKCDE" dc WHERE dc."CIDCDE" = 'DC' AND TRIM(dc."CNOCDE") = TRIM(am4."DCDAM4") LIMIT 1), 'คำขอซื้อรถยนต์') as doc_name,
+            am4."DNOAM4" as doc_no,
+            COALESCE(om5."ORDOM5", am4."DNOAM4") as order_no,
+            TRIM(COALESCE(om5."SEROM5", '')) as chassis_no,
+            COALESCE(am4."AMTAM4", 0) as debit_amount,
+            0.0 as credit_amount,
+            COALESCE(om5."DWTOM5", 0) as down_payment,
+            '' as receipt_type_name,
+            '' as bank_code,
+            '' as cheque_no
+        FROM iszdta."BIKAM4" am4
+        LEFT JOIN iszdta."BIKOM5" om5 ON am4."DNOAM4" = om5."ORDOM5" AND om5."SEQOM5" = 0
+        WHERE TRIM(am4."CNOAM4") = :cust
+    """
+    deb_rows = db.execute(text(sql_debits), {"cust": cust_code}).mappings().fetchall()
+
+    # Collect all doc numbers of this customer to fetch associated credit receipts
+    doc_nos = [str(int(r["doc_no"])) for r in deb_rows if r.get("doc_no") is not None]
+
+    # 2. Fetch Credits from BIKAM5
+    cred_rows = []
+    if doc_nos:
+        sql_credits = """
+            SELECT 
+                'CREDIT' as entry_type,
+                am5."IDTAM5" as doc_date_raw,
+                am5."CDTAM5" as due_date_raw,
+                TRIM(am5."DCDAM5") as doc_code,
+                COALESCE((SELECT NULLIF(TRIM(dc."TNMCDE"), '') FROM iszdta."BIKCDE" dc WHERE dc."CIDCDE" = 'DC' AND TRIM(dc."CNOCDE") = TRIM(am5."DCDAM5") LIMIT 1), 'ใบเสร็จรับเงิน') as doc_name,
+                am5."DNOAM5" as doc_no,
+                CAST(NULLIF(REGEXP_REPLACE(am5."RDNAM5", '[^0-9]', '', 'g'), '') AS NUMERIC) as order_no,
+                '' as chassis_no,
+                0.0 as debit_amount,
+                COALESCE(am5."AMTAM5", 0) as credit_amount,
+                0.0 as down_payment,
+                COALESCE((SELECT NULLIF(TRIM(tr."TNMCDE"), '') FROM iszdta."BIKCDE" tr WHERE tr."CIDCDE" = 'TR' AND TRIM(tr."CNOCDE") = TRIM(am5."TYPAM5") LIMIT 1), 'รับชำระ') as receipt_type_name,
+                TRIM(COALESCE(am5."BNKAM5", '')) as bank_code,
+                TRIM(COALESCE(am5."NTEAM5", '')) as cheque_no
+            FROM iszdta."BIKAM5" am5
+            WHERE am5."ATPAM5" = 'C'
+              AND (
+                  TRIM(am5."CNOAM5") = :cust
+                  OR EXISTS (
+                      SELECT 1 FROM unnest(:doc_nos::text[]) d 
+                      WHERE am5."RDNAM5" LIKE '%' || d
+                  )
+              )
+        """
+        cred_rows = db.execute(text(sql_credits), {"cust": cust_code, "doc_nos": doc_nos}).mappings().fetchall()
+
+    # Combine into chronological entries
+    all_raw = list(deb_rows) + list(cred_rows)
+    all_raw.sort(key=lambda x: (
+        x.get("doc_date_raw") or 0,
+        0 if x.get("entry_type") == "DEBIT" else 1,
+        x.get("doc_no") or 0
+    ))
+
+    running_bal = 0.0
+    total_deb = 0.0
+    total_cred = 0.0
+    entries = []
+
+    for r in all_raw:
+        item = dict(r)
+        d_amt = float(item.get("debit_amount") or 0.0)
+        c_amt = float(item.get("credit_amount") or 0.0)
+        total_deb += d_amt
+        total_cred += c_amt
+        running_bal += (d_amt - c_amt)
+
+        item["doc_no"] = int(item["doc_no"] or 0)
+        item["order_no"] = int(item["order_no"] or 0) if item.get("order_no") else None
+        item["doc_date"] = format_as400_date(item.get("doc_date_raw"))
+        item["due_date"] = format_as400_date(item.get("due_date_raw"))
+        item["debit_amount"] = d_amt
+        item["credit_amount"] = c_amt
+        item["running_balance"] = running_bal
+        item["down_payment"] = float(item.get("down_payment") or 0.0)
+        entries.append(item)
+
+    customer_info["total_debit"] = total_deb
+    customer_info["total_credit"] = total_cred
+    customer_info["net_balance"] = running_bal
+    customer_info["entries"] = entries
+    return customer_info
+
 
 @router.get("/service-invoices")
 def list_service_invoices(

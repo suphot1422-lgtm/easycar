@@ -1878,6 +1878,112 @@ export async function getCarArOutstandingDetail(
   return fetchAPI(`/car/ar-outstanding/${docNo}${qs}`)
 }
 
+// ─── CRR260C: รายงานใบแจ้งยอด/สเตทเม้นท์สิ้นเดือนใบสั่งซื้อ/ขอซื้อรถยนต์จำแนกตามลูกค้า (Month End C/O Statement By Customer) ────
+
+export interface CarStatementLedgerEntry {
+  entry_type: "DEBIT" | "CREDIT"
+  doc_date: string
+  due_date: string
+  doc_code: string
+  doc_name: string
+  doc_no: number
+  order_no?: number | null
+  chassis_no?: string
+  debit_amount: number
+  credit_amount: number
+  running_balance: number
+  down_payment: number
+  receipt_type_name?: string
+  bank_code?: string
+  cheque_no?: string
+}
+
+export interface CarCustomerStatementItem {
+  customer_code: string
+  customer_name: string
+  customer_address1?: string
+  customer_address2?: string
+  customer_phone?: string
+  customer_tax_id?: string
+  company_code: string
+  branch_code: string
+  branch_name: string
+  department_code: string
+  department_name: string
+  doc_count: number
+  total_debit: number
+  total_credit: number
+  net_balance: number
+  down_payment_total?: number
+  status_badge: "UNPAID" | "PARTIAL" | "PAID"
+  status_text: string
+  entries?: CarStatementLedgerEntry[]
+}
+
+export interface CarCustomerStatementFilterParams {
+  search?: string
+  company_code?: string
+  branch_code?: string
+  department_code?: string
+  date_from?: string
+  date_to?: string
+  customer_from?: string
+  customer_to?: string
+  balance_only?: boolean
+  report_type?: string
+  page?: number
+  page_size?: number
+  limit?: number
+  offset?: number
+}
+
+export interface CarCustomerStatementResponse {
+  items: CarCustomerStatementItem[]
+  total: number
+  page: number
+  page_size: number
+  total_pages: number
+  summary: {
+    total_customers: number
+    total_debit: number
+    total_credit: number
+    net_balance: number
+  }
+}
+
+export async function getCarCustomerStatements(
+  params: CarCustomerStatementFilterParams = {}
+): Promise<CarCustomerStatementResponse> {
+  const q = new URLSearchParams()
+  if (params.search) q.set("search", params.search)
+  if (params.company_code) q.set("company_code", params.company_code)
+  if (params.branch_code) q.set("branch_code", params.branch_code)
+  if (params.department_code) q.set("department_code", params.department_code)
+  if (params.date_from) q.set("date_from", params.date_from)
+  if (params.date_to) q.set("date_to", params.date_to)
+  if (params.customer_from) q.set("customer_from", params.customer_from)
+  if (params.customer_to) q.set("customer_to", params.customer_to)
+  if (params.balance_only !== undefined) q.set("balance_only", params.balance_only ? "true" : "false")
+  if (params.report_type) q.set("report_type", params.report_type)
+  if (params.page !== undefined) q.set("page", params.page.toString())
+  if (params.page_size !== undefined) q.set("page_size", params.page_size.toString())
+  if (params.limit !== undefined) q.set("limit", params.limit.toString())
+  if (params.offset !== undefined) q.set("offset", params.offset.toString())
+  return fetchAPI(`/car/statements?${q.toString()}`)
+}
+
+export async function getCarCustomerStatementDetail(
+  customerCode: string,
+  companyCode: string = "99",
+  branchCode?: string
+): Promise<CarCustomerStatementItem> {
+  const q = new URLSearchParams()
+  if (companyCode) q.set("company_code", companyCode)
+  if (branchCode) q.set("branch_code", branchCode)
+  const qs = q.toString() ? `?${q.toString()}` : ""
+  return fetchAPI(`/car/statements/${encodeURIComponent(customerCode)}${qs}`)
+}
+
 export async function getVehicleInventory(search?: string, limit: number = 100, offset: number = 0): Promise<VehicleInventoryResponse> {
   const params = new URLSearchParams()
   if (search) params.set("search", search)
