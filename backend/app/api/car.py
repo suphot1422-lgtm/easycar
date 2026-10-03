@@ -2456,7 +2456,7 @@ def list_advance_receipts(
             COALESCE(TRIM(cm3."TIDCM3"), NULLIF(CAST(bm."CINMAS" AS TEXT), '0.00'), '') as id_card_no,
             COALESCE(TRIM(bm."PHNMAS"), '') as telephone,
             om."SMNOM5" as salesman_code,
-            COALESCE(NULLIF(TRIM(pm."MASFNM") || ' ' || TRIM(pm."MASLNM"), ''), NULLIF(TRIM(sbm."FNMMAS") || ' ' || TRIM(sbm."LNMMAS"), ''), 'พนักงานขายรหัส ' || CAST(om."SMNOM5" AS TEXT)) as salesman_name,
+            COALESCE(NULLIF(TRIM(pm."MASFNM") || ' ' || TRIM(pm."MASLNM"), ''), NULLIF(TRIM(sbm."FNMMAS") || ' ' || TRIM(sbm."LNMMAS"), ''), CASE WHEN om."SMNOM5" IS NOT NULL AND om."SMNOM5" > 0 THEN 'พนักงานขายรหัส ' || CAST(om."SMNOM5" AS TEXT) ELSE '-' END) as salesman_name,
             rt."TYPRT4" as receipt_type_code,
             COALESCE((SELECT NULLIF(TRIM(tr."TNMCDE"), '') FROM iszdta."BIKCDE" tr WHERE tr."CIDCDE" = 'TR' AND TRIM(tr."CNOCDE") = TRIM(rt."TYPRT4") LIMIT 1), 'เงินรับล่วงหน้า') as receipt_type_name,
             COALESCE(rt."AMTRT4", 0) as amount,
@@ -2497,6 +2497,7 @@ def list_advance_receipts(
         item["approval_no"] = int(item["approval_no"]) if item.get("approval_no") else None
         item["approval_date"] = format_as400_date(item.get("approval_date_raw"))
         item["salesman_code"] = int(item["salesman_code"]) if item.get("salesman_code") else None
+        item["salesman_name"] = item.get("salesman_name") or "-"
         item["amount"] = float(item["amount"] or 0)
         item["is_approved"] = item["is_approved"] == "Y"
         items.append(item)
@@ -2548,7 +2549,7 @@ def get_advance_receipt_detail(
             COALESCE(TRIM(cm3."TIDCM3"), NULLIF(CAST(bm."CINMAS" AS TEXT), '0.00'), '') as id_card_no,
             COALESCE(TRIM(bm."PHNMAS"), '') as telephone,
             om."SMNOM5" as salesman_code,
-            COALESCE(NULLIF(TRIM(pm."MASFNM") || ' ' || TRIM(pm."MASLNM"), ''), NULLIF(TRIM(sbm."FNMMAS") || ' ' || TRIM(sbm."LNMMAS"), ''), 'พนักงานขายรหัส ' || CAST(om."SMNOM5" AS TEXT)) as salesman_name,
+            COALESCE(NULLIF(TRIM(pm."MASFNM") || ' ' || TRIM(pm."MASLNM"), ''), NULLIF(TRIM(sbm."FNMMAS") || ' ' || TRIM(sbm."LNMMAS"), ''), CASE WHEN om."SMNOM5" IS NOT NULL AND om."SMNOM5" > 0 THEN 'พนักงานขายรหัส ' || CAST(om."SMNOM5" AS TEXT) ELSE '-' END) as salesman_name,
             rt."TYPRT4" as receipt_type_code,
             COALESCE((SELECT NULLIF(TRIM(tr."TNMCDE"), '') FROM iszdta."BIKCDE" tr WHERE tr."CIDCDE" = 'TR' AND TRIM(tr."CNOCDE") = TRIM(rt."TYPRT4") LIMIT 1), 'เงินรับล่วงหน้า') as receipt_type_name,
             COALESCE(rt."AMTRT4", 0) as amount,
