@@ -452,12 +452,17 @@ def list_car_orders(
     branch_code: str = Query("00", description="Branch code"),
     date_from: Optional[str] = Query(None, description="Date from (DD/MM/YY or YYYY-MM-DD)"),
     date_to: Optional[str] = Query(None, description="Date to (DD/MM/YY or YYYY-MM-DD)"),
+    model_from: Optional[str] = Query(None, description="Model Code From (AS/400 FPRD#)"),
+    model_to: Optional[str] = Query(None, description="Model Code To (AS/400 TPRD#)"),
+    chassis_from: Optional[str] = Query(None, description="Chassis No From (AS/400 FSER#)"),
+    chassis_to: Optional[str] = Query(None, description="Chassis No To (AS/400 TSER#)"),
+    include_accessories: bool = Query(False, description="Include accessories sub-records (AS/400 SELECT=2)"),
     page: int = Query(1, ge=1),
     limit: int = Query(10, ge=1, le=500),
     db: Session = Depends(get_db),
 ):
     """
-    List Car Booking Orders (CRM210 / CRM230 / BIKOT5 where SEQOT5 = 0) with comprehensive joins
+    List Car Booking Orders (CRM210 / CRM230 / CRR210 / BIKOT5 where SEQOT5 = 0) with comprehensive joins
     """
     offset = (page - 1) * limit
     conditions = ['o."SEQOT5" = 0']
@@ -477,7 +482,7 @@ def list_car_orders(
         elif status.upper() == "C":
             conditions.append('o."STSOT5" = \'C\'')
 
-    # Approval Status Filter (AS/400 CRM230)
+    # Approval Status Filter (AS/400 CRM230 / CRR210 OPTION)
     if approval_status and approval_status.upper() != "ALL":
         if approval_status.upper() == "Y":
             conditions.append('TRIM(o."APPOT5") = \'Y\'')
@@ -494,14 +499,32 @@ def list_car_orders(
         params["salesman"] = salesman.strip()
 
     if date_from:
-        num_from = parse_date_to_as400_yymmdd(date_from)
-        conditions.append('o."ODTOT5" >= :date_from')
-        params["date_from"] = num_from
+        num_from = parse_date_to_as400(date_from)
+        if num_from is not None:
+            conditions.append('o."ODTOT5" >= :date_from')
+            params["date_from"] = num_from
 
     if date_to:
-        num_to = parse_date_to_as400_yymmdd(date_to)
-        conditions.append('o."ODTOT5" <= :date_to')
-        params["date_to"] = num_to
+        num_to = parse_date_to_as400(date_to)
+        if num_to is not None:
+            conditions.append('o."ODTOT5" <= :date_to')
+            params["date_to"] = num_to
+
+    if model_from and model_from.strip():
+        conditions.append('TRIM(o."PRDOT5") >= :model_from')
+        params["model_from"] = model_from.strip()
+
+    if model_to and model_to.strip():
+        conditions.append('TRIM(o."PRDOT5") <= :model_to')
+        params["model_to"] = model_to.strip()
+
+    if chassis_from and chassis_from.strip():
+        conditions.append('TRIM(o."SEROT5") >= :chassis_from')
+        params["chassis_from"] = chassis_from.strip()
+
+    if chassis_to and chassis_to.strip():
+        conditions.append('TRIM(o."SEROT5") <= :chassis_to')
+        params["chassis_to"] = chassis_to.strip()
 
     if search:
         s = f"%{search.strip()}%"
@@ -635,6 +658,40 @@ def list_car_orders(
         item["is_printed"] = item["print_status"] == "Y"
         item["accessories_count"] = int(item["accessories_count"] or 0)
         items.append(item)
+
+    if include_accessories and items:
+        order_nos = [it["order_no"] for it in items]
+        acc_sql = text("""
+            SELECT 
+                "ORDOT5" AS order_no,
+                "SEQOT5" AS seq_no,
+                TRIM("FPDOT5") AS item_name,
+                COALESCE("FQ1OT5", 1) AS quantity,
+                COALESCE("FU1OT5", 0) AS unit_price,
+                COALESCE("FPAOT5", 0) AS total_amount,
+                TRIM("FGDOT5") AS is_free_raw,
+                TRIM("FWHOT5") AS warehouse
+            FROM iszdta."BIKOT5"
+            WHERE "ORDOT5" = ANY(:order_nos) AND "SEQOT5" > 0
+            ORDER BY "ORDOT5", "SEQOT5" ASC
+        """)
+        acc_rows = db.execute(acc_sql, {"order_nos": order_nos}).mappings().fetchall()
+        acc_by_order: Dict[int, list] = {}
+        for a in acc_rows:
+            ono = int(a["order_no"])
+            if ono not in acc_by_order:
+                acc_by_order[ono] = []
+            acc_by_order[ono].append({
+                "seq_no": int(a["seq_no"]),
+                "item_name": a["item_name"] or "",
+                "quantity": int(a["quantity"]),
+                "unit_price": float(a["unit_price"]),
+                "total_amount": float(a["total_amount"]),
+                "is_free": a["is_free_raw"] in ("1", "Y", "0", None),
+                "warehouse": a["warehouse"] or "GD1",
+            })
+        for it in items:
+            it["accessories"] = acc_by_order.get(it["order_no"], [])
 
     return {
         "total": total,

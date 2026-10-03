@@ -1466,6 +1466,49 @@ export interface FinanceCalcResponse {
   monthly_payment: number
 }
 
+export interface CRR210AccessoryItem {
+  seq_no: number
+  item_name: string
+  quantity: number
+  unit_price: number
+  total_amount: number
+  is_free: boolean
+  warehouse: string
+}
+
+export interface CRR210OrderItem extends CarOrderItem {
+  engine_no?: string
+  model_name?: string
+  color_name?: string
+  discount_pct?: number
+  discount_amount?: number
+  sale_type?: string
+  finance_name?: string
+  other_expenses?: number
+  red_plate_deposit?: number
+  reg_fee?: number
+  booking_deposit?: number
+  insurance_fee?: number
+  salesman_name?: string
+  delivery_date_formatted?: string
+  approved_by?: string
+  approval_no?: number
+  note1?: string
+  note2?: string
+  accessories_count?: number
+  accessories?: CRR210AccessoryItem[]
+}
+
+export interface CRR210OrderListResponse {
+  total: number
+  approved_count: number
+  pending_count: number
+  total_net_amount: number
+  items: CRR210OrderItem[]
+  page: number
+  limit: number
+}
+
 export async function getCarOrders(search?: string, status?: string, limit: number = 100, offset: number = 0): Promise<CarOrderListResponse> {
   const params = new URLSearchParams()
   if (search) params.set("search", search)
@@ -1473,6 +1516,38 @@ export async function getCarOrders(search?: string, status?: string, limit: numb
   params.set("limit", limit.toString())
   params.set("offset", offset.toString())
   return fetchAPI(`/car/orders?${params.toString()}`)
+}
+
+export async function getCRR210ReportOrders(params: {
+  company_code?: string
+  branch_code?: string
+  date_from?: string
+  date_to?: string
+  model_from?: string
+  model_to?: string
+  chassis_from?: string
+  chassis_to?: string
+  approval_status?: string
+  include_accessories?: boolean
+  search?: string
+  limit?: number
+  page?: number
+}): Promise<CRR210OrderListResponse> {
+  const q = new URLSearchParams()
+  if (params.company_code && params.company_code !== "ALL") q.set("company_code", params.company_code)
+  if (params.branch_code && params.branch_code !== "ALL") q.set("branch_code", params.branch_code)
+  if (params.date_from) q.set("date_from", params.date_from)
+  if (params.date_to) q.set("date_to", params.date_to)
+  if (params.model_from) q.set("model_from", params.model_from)
+  if (params.model_to) q.set("model_to", params.model_to)
+  if (params.chassis_from) q.set("chassis_from", params.chassis_from)
+  if (params.chassis_to) q.set("chassis_to", params.chassis_to)
+  if (params.approval_status && params.approval_status !== "ALL") q.set("approval_status", params.approval_status)
+  if (params.include_accessories) q.set("include_accessories", "true")
+  if (params.search) q.set("search", params.search)
+  if (params.limit) q.set("limit", params.limit.toString())
+  if (params.page) q.set("page", params.page.toString())
+  return fetchAPI(`/car/orders?${q.toString()}`)
 }
 
 export async function getCarOrderDetails(orderNo: number): Promise<any> {
