@@ -200,14 +200,12 @@ export default function ARM140CPage() {
   const [customerSearch, setCustomerSearch] = useState("")
   const [customers, setCustomers] = useState<CustomerLookup[]>([])
   const [customersLoading, setCustomersLoading] = useState(false)
-  const [lookupTarget, setLookupTarget] = useState<"wizard" | "edit">("wizard")
 
   const [productModalOpen, setProductModalOpen] = useState(false)
   const [productSearch, setProductSearch] = useState("")
   const [products, setProducts] = useState<ProductLookup[]>([])
   const [productsLoading, setProductsLoading] = useState(false)
   const [activeLineIndexForProduct, setActiveLineIndexForProduct] = useState<number | null>(null)
-  const [productLookupTarget, setProductLookupTarget] = useState<"wizard" | "edit">("wizard")
 
   // 1. Fetch Invoices List
   const fetchInvoices = useCallback(async () => {
@@ -261,17 +259,15 @@ export default function ARM140CPage() {
     }
   }, [])
 
-  // 4. Double-Click Row to Edit (or Click Pencil)
-  const handleEditInvoice = async (row: MasterInvoiceRow) => {
+  // 4. Open Invoice Detail / Print Preview (F1 / F2)
+  const handleOpenPrintPreview = async (row: MasterInvoiceRow) => {
     setDetailLoading(true)
     setDetailModalOpen(true)
-    setModalMode("edit")
-    fetchCustomers()
-    fetchProducts()
+    setModalMode("voucher")
 
     try {
       const res = await fetch(`/api/v1/general-sales/invoices/${encodeURIComponent(row.doc_no)}`)
-      if (!res.ok) throw new Error("ไม่สามารถดึงข้อมูลเอกสารเพื่อแก้ไขได้")
+      if (!res.ok) throw new Error("ไม่สามารถดึงข้อมูลเอกสารได้")
       const data = await res.json()
       const header: InvoiceHeader = data.header
       const items: InvoiceItem[] = data.items || []
@@ -338,67 +334,7 @@ export default function ARM140CPage() {
     }
   }
 
-  // 5. Open Voucher Print Directly
-  const handleOpenPrintPreview = async (row: MasterInvoiceRow) => {
-    await handleEditInvoice(row)
-    setModalMode("voucher")
-  }
-
-  // 6. Save Existing Invoice Changes (PUT)
-  const handleSaveEditInvoice = async () => {
-    if (!selectedInvoice) return
-
-    if (!editCustomerCode.trim()) {
-      alert("กรุณาระบุรหัสลูกค้า")
-      return
-    }
-
-    const validItems = editItems.filter((i) => i.product_code.trim() && i.qty > 0)
-    if (validItems.length === 0) {
-      alert("กรุณาระบุรายการสินค้าอย่างน้อย 1 รายการ")
-      return
-    }
-
-    setSavingEdit(true)
-    try {
-      const payload = {
-        customer_code: editCustomerCode.trim(),
-        invoice_date: editInvoiceDate,
-        credit_days: editPaymentType === "C" ? 0 : editCreditDays,
-        department_code: editDepartment,
-        delivery_method: editDeliveryMethod,
-        status: editStatus,
-        items: validItems.map((it, idx) => ({
-          seq_no: idx + 1,
-          product_code: it.product_code.trim(),
-          shipped_qty: Number(it.qty),
-          unit_price: Number(it.unit_price),
-          warehouse: it.warehouse || "MKS",
-        })),
-      }
-
-      const res = await fetch(`/api/v1/general-sales/invoices/${encodeURIComponent(selectedInvoice.doc_no)}`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      })
-
-      if (!res.ok) {
-        const errJson = await res.json()
-        throw new Error(errJson.detail || "บันทึกการแก้ไขไม่สำเร็จ")
-      }
-
-      alert(`แก้ไขเอกสารเลขที่ ${selectedInvoice.doc_no} เรียบร้อยแล้ว`)
-      setDetailModalOpen(false)
-      fetchInvoices()
-    } catch (err: unknown) {
-      alert(err instanceof Error ? err.message : "เกิดข้อผิดพลาดในการบันทึก")
-    } finally {
-      setSavingEdit(false)
-    }
-  }
-
-  // 7. Open Create Wizard (F6)
+  // 5. Open Create Wizard (F6)
   const handleOpenWizard = () => {
     setWDocType("175")
     setWDocNo("")
@@ -428,45 +364,6 @@ export default function ARM140CPage() {
     setWizardOpen(true)
     fetchCustomers()
     fetchProducts()
-  }
-
-  // Edit Mode Line Items Handler
-  const handleEditLineItemChange = (index: number, field: keyof DirectLineItem, value: any) => {
-    setEditItems((prev) => {
-      const next = [...prev]
-      const row = { ...next[index], [field]: value }
-
-      if (field === "qty" || field === "unit_price" || field === "discount") {
-        const qty = field === "qty" ? Number(value) || 0 : row.qty
-        const upr = field === "unit_price" ? Number(value) || 0 : row.unit_price
-        const dis = field === "discount" ? Number(value) || 0 : row.discount
-        row.amount = Math.max(0, qty * upr - dis)
-      }
-
-      next[index] = row
-      return next
-    })
-  }
-
-  const handleAddEditLineItem = () => {
-    setEditItems((prev) => [
-      ...prev,
-      {
-        id: `edit-line-${Date.now()}-${prev.length + 1}`,
-        product_code: "",
-        product_name: "",
-        warehouse: "MKS",
-        qty: 1,
-        unit_price: 0,
-        discount: 0,
-        amount: 0,
-      },
-    ])
-  }
-
-  const handleRemoveEditLineItem = (index: number) => {
-    if (editItems.length <= 1) return
-    setEditItems((prev) => prev.filter((_, i) => i !== index))
   }
 
   // Wizard Line Item Handler
@@ -508,57 +405,34 @@ export default function ARM140CPage() {
     setWLineItems((prev) => prev.filter((_, i) => i !== index))
   }
 
-  // Product Selection
+  // Product Selection (Wizard F6)
   const handleSelectProduct = (p: ProductLookup) => {
     if (activeLineIndexForProduct === null) return
     const idx = activeLineIndexForProduct
 
-    if (productLookupTarget === "edit") {
-      setEditItems((prev) => {
-        const next = [...prev]
-        next[idx] = {
-          ...next[idx],
-          product_code: p.item_code,
-          product_name: p.item_name,
-          unit_price: p.unit_price || 0,
-          amount: Math.max(0, next[idx].qty * (p.unit_price || 0) - next[idx].discount),
-        }
-        return next
-      })
-    } else {
-      setWLineItems((prev) => {
-        const next = [...prev]
-        next[idx] = {
-          ...next[idx],
-          product_code: p.item_code,
-          product_name: p.item_name,
-          unit_price: p.unit_price || 0,
-          amount: Math.max(0, next[idx].qty * (p.unit_price || 0) - next[idx].discount),
-        }
-        return next
-      })
-    }
+    setWLineItems((prev) => {
+      const next = [...prev]
+      next[idx] = {
+        ...next[idx],
+        product_code: p.item_code,
+        product_name: p.item_name,
+        unit_price: p.unit_price || 0,
+        amount: Math.max(0, next[idx].qty * (p.unit_price || 0) - next[idx].discount),
+      }
+      return next
+    })
 
     setProductModalOpen(false)
     setActiveLineIndexForProduct(null)
   }
 
-  // Customer Selection
+  // Customer Selection (Wizard F6)
   const handleSelectCustomer = (c: CustomerLookup) => {
-    if (lookupTarget === "edit") {
-      setEditCustomerCode(c.customer_code)
-      setEditCustomerName(c.customer_name)
-      setEditCustomerAddress(`${c.address1 || ""} ${c.address2 || ""}`.trim())
-      if (c.credit_days && editPaymentType === "R") {
-        setEditCreditDays(c.credit_days)
-      }
-    } else {
-      setWCustomerCode(c.customer_code)
-      setWCustomerName(c.customer_name)
-      setWCustomerAddress(`${c.address1 || ""} ${c.address2 || ""}`.trim())
-      if (c.credit_days && wPaymentType === "R") {
-        setWCreditDays(c.credit_days)
-      }
+    setWCustomerCode(c.customer_code)
+    setWCustomerName(c.customer_name)
+    setWCustomerAddress(`${c.address1 || ""} ${c.address2 || ""}`.trim())
+    if (c.credit_days && wPaymentType === "R") {
+      setWCreditDays(c.credit_days)
     }
     setCustomerModalOpen(false)
   }
@@ -730,9 +604,7 @@ export default function ARM140CPage() {
   }
 
   const handleF10Save = () => {
-    if (detailModalOpen && modalMode === "edit") {
-      handleSaveEditInvoice()
-    } else if (wizardOpen && wizardStep === 3) {
+    if (wizardOpen && wizardStep === 3) {
       handleSaveNewInvoice()
     }
   }
@@ -769,7 +641,6 @@ export default function ARM140CPage() {
     wizardOpen,
     wizardStep,
     paginatedInvoices,
-    handleSaveEditInvoice,
     handleSaveNewInvoice,
     handlePrintVoucher,
     fetchInvoices,
@@ -965,7 +836,7 @@ export default function ARM140CPage() {
                   <TableHead className="w-[80px] text-center font-bold text-slate-700 dark:text-slate-200 text-xs">
                     สถานะ
                   </TableHead>
-                  <TableHead className="w-[140px] text-center font-bold text-slate-700 dark:text-slate-200 text-xs">
+                  <TableHead className="w-[100px] text-center font-bold text-slate-700 dark:text-slate-200 text-xs">
                     การดำเนินการ
                   </TableHead>
                 </TableRow>
@@ -1003,8 +874,8 @@ export default function ARM140CPage() {
                   paginatedInvoices.map((row, idx) => (
                     <TableRow
                       key={`${row.doc_code}-${row.doc_no}-${idx}`}
-                      onDoubleClick={() => handleEditInvoice(row)}
-                      title="ดับเบิลคลิกเพื่อเปิดโหมดแก้ไขข้อมูลเอกสาร"
+                      onDoubleClick={() => handleOpenPrintPreview(row)}
+                      title="ดับเบิลคลิกเพื่อดูรายละเอียดและแบบพิมพ์เอกสาร (F1)"
                       className="cursor-pointer hover:bg-blue-50/60 dark:hover:bg-blue-950/20 transition-colors border-b border-slate-100 dark:border-slate-800"
                     >
                       <TableCell className="font-mono font-bold text-blue-700 dark:text-blue-400 text-sm">
@@ -1067,27 +938,14 @@ export default function ARM140CPage() {
                       <TableCell className="text-center">
                         <div className="flex items-center justify-center gap-1">
                           <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={(e) => {
-                              e.stopPropagation()
-                              handleEditInvoice(row)
-                            }}
-                            className="h-6 text-[10px] px-1.5 border-blue-300 text-blue-700 hover:bg-blue-50 cursor-pointer gap-0.5"
-                            title="แก้ไขข้อมูลเอกสาร (F5)"
-                          >
-                            <Edit className="w-3 h-3 text-blue-600" />
-                            แก้ไข
-                          </Button>
-                          <Button
                             variant="ghost"
                             size="sm"
                             onClick={(e) => {
                               e.stopPropagation()
-                              handleEditInvoice(row)
+                              handleOpenPrintPreview(row)
                             }}
                             className="h-6 w-6 p-0 text-slate-600 hover:text-blue-600 cursor-pointer"
-                            title="ดูรายละเอียดเอกสาร"
+                            title="ดูรายละเอียด (F1)"
                           >
                             <Eye className="w-3.5 h-3.5" />
                           </Button>
@@ -1099,7 +957,7 @@ export default function ARM140CPage() {
                               handleOpenPrintPreview(row)
                             }}
                             className="h-6 text-[10px] px-1.5 text-slate-600 hover:text-slate-900 gap-0.5 cursor-pointer"
-                            title="พิมพ์เอกสาร (F2)"
+                            title="พิมพ์ซ้ำ (F2)"
                           >
                             <Printer className="w-3 h-3 text-slate-500" />
                             พิมพ์
@@ -1122,9 +980,9 @@ export default function ARM140CPage() {
             <div className="flex items-center justify-between">
               <div>
                 <DialogTitle className="text-lg font-bold flex items-center gap-2">
-                  <Edit className="w-5 h-5 text-blue-600" />
+                  <Printer className="w-5 h-5 text-blue-600" />
                   <span>
-                    {modalMode === "edit" ? "แก้ไขเอกสาร" : "แบบพิมพ์เอกสาร"} {selectedInvoice?.doc_no}
+                    แบบพิมพ์เอกสาร {selectedInvoice?.doc_no}
                   </span>
                   <Badge variant="outline" className="border-blue-400 text-blue-700 font-mono">
                     {selectedInvoice?.DCDAM1 || selectedInvoice?.doc_code}
@@ -1135,33 +993,16 @@ export default function ARM140CPage() {
                 </p>
               </div>
 
-              {/* Mode Switcher Tabs */}
               <div className="flex items-center gap-2">
                 <Button
                   type="button"
-                  variant={modalMode === "edit" ? "default" : "outline"}
+                  variant="outline"
                   size="sm"
-                  onClick={() => setModalMode("edit")}
-                  className={cn(
-                    "text-xs h-8 cursor-pointer",
-                    modalMode === "edit" ? "bg-blue-700 text-white font-medium" : ""
-                  )}
-                >
-                  <Edit className="w-3.5 h-3.5 mr-1" />
-                  แก้ไขข้อมูล (Edit)
-                </Button>
-                <Button
-                  type="button"
-                  variant={modalMode === "voucher" ? "default" : "outline"}
-                  size="sm"
-                  onClick={() => setModalMode("voucher")}
-                  className={cn(
-                    "text-xs h-8 cursor-pointer",
-                    modalMode === "voucher" ? "bg-blue-700 text-white font-medium" : ""
-                  )}
+                  onClick={handlePrintVoucher}
+                  className="text-xs h-8 border-slate-300 cursor-pointer"
                 >
                   <Printer className="w-3.5 h-3.5 mr-1" />
-                  แบบพิมพ์ (Voucher)
+                  พิมพ์เอกสาร (F2)
                 </Button>
               </div>
             </div>
@@ -1173,342 +1014,8 @@ export default function ARM140CPage() {
                 <RefreshCw className="w-8 h-8 animate-spin text-blue-600" />
                 <span className="text-sm">กำลังโหลดรายละเอียดเอกสาร...</span>
               </div>
-            ) : modalMode === "edit" ? (
-              /* ─── EDIT FORM (SCRN03 & SCRN04) ────────────────────────── */
-              <div className="space-y-6">
-                {/* Header Locked & Editable Details */}
-                <div className="p-4 bg-slate-50 dark:bg-slate-800/40 rounded-lg border border-slate-200 space-y-4">
-                  <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-                    <div>
-                      <span className="text-xs text-slate-500 block mb-0.5">เลขที่เอกสาร (Locked)</span>
-                      <Input
-                        value={selectedInvoice?.doc_no || ""}
-                        disabled
-                        className="font-mono font-bold text-red-700 dark:text-red-400 bg-slate-100 border-slate-200 [&:disabled]:[-webkit-text-fill-color:currentColor]"
-                      />
-                    </div>
-                    <div>
-                      <span className="text-xs text-slate-500 block mb-0.5">ประเภทเอกสาร</span>
-                      <Input
-                        value={`${selectedInvoice?.DCDAM1 || "175"}: ${selectedInvoice?.doc_name || ""}`}
-                        disabled
-                        className="text-xs font-bold text-red-700 dark:text-red-400 bg-slate-100 border-slate-200 [&:disabled]:[-webkit-text-fill-color:currentColor]"
-                      />
-                    </div>
-                    <div>
-                      <span className="text-xs font-bold text-slate-700 block mb-0.5">วันที่เอกสาร *</span>
-                      <AS400DatePicker value={editInvoiceDate} onChange={setEditInvoiceDate} />
-                    </div>
-                    <div>
-                      <span className="text-xs font-bold text-slate-700 block mb-0.5">สถานะเอกสาร</span>
-                      <div className="flex gap-2">
-                        <Button
-                          type="button"
-                          variant={editStatus === "A" ? "default" : "outline"}
-                          size="sm"
-                          onClick={() => setEditStatus("A")}
-                          className={cn(
-                            "flex-1 text-xs h-9 cursor-pointer",
-                            editStatus === "A" ? "bg-emerald-600 text-white" : ""
-                          )}
-                        >
-                          Active
-                        </Button>
-                        <Button
-                          type="button"
-                          variant={editStatus === "C" ? "default" : "outline"}
-                          size="sm"
-                          onClick={() => setEditStatus("C")}
-                          className={cn(
-                            "flex-1 text-xs h-9 cursor-pointer",
-                            editStatus === "C" ? "bg-rose-600 text-white" : ""
-                          )}
-                        >
-                          Inactive
-                        </Button>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Customer Information */}
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-3 border-t border-slate-200">
-                    <div>
-                      <label className="text-xs font-bold text-slate-700 block mb-1">
-                        รหัสลูกค้า (Customer) *
-                      </label>
-                      <div className="flex gap-1.5">
-                        <Input
-                          value={editCustomerCode}
-                          onChange={(e) => setEditCustomerCode(e.target.value)}
-                          maxLength={10}
-                          className="font-mono text-sm bg-white"
-                        />
-                        <Button
-                          type="button"
-                          variant="outline"
-                          onClick={() => {
-                            setLookupTarget("edit")
-                            fetchCustomers()
-                            setCustomerModalOpen(true)
-                          }}
-                          className="border-slate-300 text-xs px-2.5 cursor-pointer"
-                        >
-                          <Search className="w-3.5 h-3.5" />
-                        </Button>
-                      </div>
-                    </div>
-
-                    <div>
-                      <label className="text-xs font-bold text-slate-700 block mb-1">ชื่อลูกค้า</label>
-                      <Input
-                        value={editCustomerName}
-                        onChange={(e) => setEditCustomerName(e.target.value)}
-                        className="text-sm bg-white"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="text-xs font-bold text-slate-700 block mb-1">ที่อยู่ลูกค้า</label>
-                      <Input
-                        value={editCustomerAddress}
-                        onChange={(e) => setEditCustomerAddress(e.target.value)}
-                        className="text-sm bg-white"
-                      />
-                    </div>
-                  </div>
-
-                  {/* Terms & Department */}
-                  <div className="grid grid-cols-1 md:grid-cols-4 gap-4 pt-3 border-t border-slate-200">
-                    <div>
-                      <label className="text-xs font-bold text-slate-700 block mb-1">ประเภทการชำระ</label>
-                      <div className="flex gap-2">
-                        <Button
-                          type="button"
-                          variant={editPaymentType === "C" ? "default" : "outline"}
-                          size="sm"
-                          onClick={() => {
-                            setEditPaymentType("C")
-                            setEditCreditDays(0)
-                          }}
-                          className={cn(
-                            "flex-1 text-xs h-9 cursor-pointer",
-                            editPaymentType === "C" ? "bg-blue-700 text-white" : ""
-                          )}
-                        >
-                          เงินสด (C)
-                        </Button>
-                        <Button
-                          type="button"
-                          variant={editPaymentType === "R" ? "default" : "outline"}
-                          size="sm"
-                          onClick={() => {
-                            setEditPaymentType("R")
-                            if (editCreditDays === 0) setEditCreditDays(30)
-                          }}
-                          className={cn(
-                            "flex-1 text-xs h-9 cursor-pointer",
-                            editPaymentType === "R" ? "bg-blue-700 text-white" : ""
-                          )}
-                        >
-                          เงินเชื่อ (R)
-                        </Button>
-                      </div>
-                    </div>
-
-                    <div>
-                      <label className="text-xs font-bold text-slate-700 block mb-1">เครดิต (วัน)</label>
-                      <Input
-                        type="number"
-                        value={editCreditDays}
-                        disabled={editPaymentType === "C"}
-                        onChange={(e) => setEditCreditDays(Number(e.target.value) || 0)}
-                        onFocus={(e) => e.target.select()}
-                        className="font-mono text-sm bg-white"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="text-xs font-bold text-slate-700 block mb-1">แผนก</label>
-                      <Input
-                        value={editDepartment}
-                        onChange={(e) => setEditDepartment(e.target.value)}
-                        maxLength={2}
-                        className="font-mono text-sm bg-white"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="text-xs font-bold text-slate-700 block mb-1">วิธีจัดส่ง</label>
-                      <select
-                        value={editDeliveryMethod}
-                        onChange={(e) => setEditDeliveryMethod(e.target.value)}
-                        className="w-full h-9 rounded-md border border-slate-200 dark:border-slate-700 bg-white px-3 text-xs"
-                      >
-                        <option value="L">L — บริษัทจัดส่ง (Delivery)</option>
-                        <option value="R">R — ลูกค้ารับเอง (Pick up)</option>
-                      </select>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Editable Line Items */}
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between">
-                    <h4 className="text-sm font-bold text-slate-900 dark:text-white">
-                      รายการสินค้าในเอกสาร ({editItems.length} รายการ)
-                    </h4>
-                    <Button
-                      type="button"
-                      onClick={handleAddEditLineItem}
-                      size="sm"
-                      className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs flex items-center gap-1 cursor-pointer"
-                    >
-                      <Plus className="w-3.5 h-3.5" />
-                      <span>เพิ่มรายการสินค้า</span>
-                    </Button>
-                  </div>
-
-                  <div className="border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden">
-                    <Table>
-                      <TableHeader className="bg-slate-100 dark:bg-slate-800 text-xs">
-                        <TableRow>
-                          <TableHead className="w-10 text-center">#</TableHead>
-                          <TableHead className="w-48">รหัสสินค้า / ค้นหา (F4)</TableHead>
-                          <TableHead className="min-w-[180px]">รายละเอียดสินค้า</TableHead>
-                          <TableHead className="w-20">คลัง</TableHead>
-                          <TableHead className="w-24 text-right">จำนวน</TableHead>
-                          <TableHead className="w-28 text-right">ราคาต่อหน่วย</TableHead>
-                          <TableHead className="w-28 text-right">จำนวนเงิน</TableHead>
-                          <TableHead className="w-12 text-center">ลบ</TableHead>
-                        </TableRow>
-                      </TableHeader>
-                      <TableBody>
-                        {editItems.map((item, idx) => (
-                          <TableRow key={item.id} className="hover:bg-transparent">
-                            <TableCell className="text-center font-mono text-xs">{idx + 1}</TableCell>
-                            <TableCell>
-                              <div className="flex gap-1 items-center">
-                                <Input
-                                  value={item.product_code}
-                                  onChange={(e) =>
-                                    handleEditLineItemChange(idx, "product_code", e.target.value.toUpperCase())
-                                  }
-                                  maxLength={20}
-                                  className="font-mono text-xs h-8 bg-white uppercase"
-                                />
-                                <Button
-                                  type="button"
-                                  variant="outline"
-                                  size="sm"
-                                  onClick={() => {
-                                    setProductLookupTarget("edit")
-                                    setActiveLineIndexForProduct(idx)
-                                    fetchProducts()
-                                    setProductModalOpen(true)
-                                  }}
-                                  className="h-8 w-8 p-0 text-slate-500 cursor-pointer"
-                                  title="ค้นหาสินค้า"
-                                >
-                                  <Search className="w-3.5 h-3.5" />
-                                </Button>
-                              </div>
-                            </TableCell>
-                            <TableCell>
-                              <Input
-                                value={item.product_name}
-                                onChange={(e) =>
-                                  handleEditLineItemChange(idx, "product_name", e.target.value)
-                                }
-                                className="text-xs h-8 bg-white"
-                              />
-                            </TableCell>
-                            <TableCell>
-                              <Input
-                                value={item.warehouse}
-                                onChange={(e) =>
-                                  handleEditLineItemChange(idx, "warehouse", e.target.value.toUpperCase())
-                                }
-                                maxLength={5}
-                                className="font-mono text-xs h-8 text-center bg-white uppercase"
-                              />
-                            </TableCell>
-                            <TableCell>
-                              <Input
-                                type="number"
-                                value={item.qty}
-                                onChange={(e) => handleEditLineItemChange(idx, "qty", e.target.value)}
-                                onFocus={(e) => e.target.select()}
-                                min={1}
-                                className="font-mono text-xs h-8 text-right bg-white"
-                              />
-                            </TableCell>
-                            <TableCell>
-                              <Input
-                                type="number"
-                                step="0.01"
-                                value={item.unit_price}
-                                onChange={(e) =>
-                                  handleEditLineItemChange(idx, "unit_price", e.target.value)
-                                }
-                                onFocus={(e) => e.target.select()}
-                                className="font-mono text-xs h-8 text-right bg-white"
-                              />
-                            </TableCell>
-                            <TableCell className="text-right font-mono text-xs font-bold text-slate-800">
-                              {formatCurrency(item.amount)}
-                            </TableCell>
-                            <TableCell className="text-center">
-                              <Button
-                                type="button"
-                                variant="ghost"
-                                size="sm"
-                                onClick={() => handleRemoveEditLineItem(idx)}
-                                disabled={editItems.length <= 1}
-                                className="h-7 w-7 p-0 text-rose-500 hover:text-rose-700 hover:bg-rose-50 cursor-pointer disabled:opacity-30"
-                              >
-                                <Trash2 className="w-3.5 h-3.5" />
-                              </Button>
-                            </TableCell>
-                          </TableRow>
-                        ))}
-                      </TableBody>
-                    </Table>
-                  </div>
-
-                  {/* Edit Amount Summary */}
-                  <div className="flex justify-between items-center p-4 bg-blue-50/50 dark:bg-blue-950/30 rounded-lg border border-blue-200">
-                    <div className="text-xs text-blue-900 dark:text-blue-200">
-                      <span className="font-bold">ตัวอักษร: </span>
-                      <span>( {thaiBahtText(editTotalAmount)} )</span>
-                    </div>
-
-                    <div className="flex items-center gap-6 text-xs">
-                      <div>
-                        <span className="text-slate-500 block">มูลค่าก่อนภาษี:</span>
-                        <span className="font-mono font-bold text-sm text-slate-800">
-                          {formatCurrency(editSubtotal)}
-                        </span>
-                      </div>
-                      {editHasVat && (
-                        <div>
-                          <span className="text-slate-500 block">ภาษี 7%:</span>
-                          <span className="font-mono font-bold text-sm text-slate-800">
-                            {formatCurrency(editVat)}
-                          </span>
-                        </div>
-                      )}
-                      <div>
-                        <span className="text-slate-500 block">ยอดสุทธิรวมทั้งสิ้น:</span>
-                        <span className="font-mono font-bold text-base text-blue-700">
-                          {formatCurrency(editTotalAmount)}
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
             ) : (
-              /* ─── VOUCHER PRINT VIEW ─────────────────────────────────── */
+              /* ─── VOUCHER PRINT VIEW (F1 รายละเอียด / F2 พิมพ์ซ้ำ) ───────────────── */
               <div
                 id="printable-area"
                 className="bg-white text-slate-900 border border-slate-300 p-8 rounded shadow-sm max-w-3xl mx-auto font-sans text-xs leading-relaxed"
@@ -1675,24 +1182,13 @@ export default function ARM140CPage() {
               >
                 ปิด (F3)
               </Button>
-              {modalMode === "edit" ? (
-                <Button
-                  onClick={handleSaveEditInvoice}
-                  disabled={savingEdit}
-                  className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold px-4 cursor-pointer flex items-center gap-1.5"
-                >
-                  <Save className="w-3.5 h-3.5" />
-                  <span>{savingEdit ? "กำลังบันทึก..." : "บันทึกการแก้ไข (F10)"}</span>
-                </Button>
-              ) : (
-                <Button
-                  onClick={handlePrintVoucher}
-                  className="bg-blue-700 hover:bg-blue-800 text-white text-xs font-semibold px-4 cursor-pointer flex items-center gap-1.5"
-                >
-                  <Printer className="w-3.5 h-3.5" />
-                  <span>สั่งพิมพ์เอกสาร (F2)</span>
-                </Button>
-              )}
+              <Button
+                onClick={handlePrintVoucher}
+                className="bg-blue-700 hover:bg-blue-800 text-white text-xs font-semibold px-4 cursor-pointer flex items-center gap-1.5"
+              >
+                <Printer className="w-3.5 h-3.5" />
+                <span>สั่งพิมพ์เอกสาร (F2)</span>
+              </Button>
             </div>
           </DialogFooter>
         </DialogContent>
@@ -1840,7 +1336,6 @@ export default function ARM140CPage() {
                         type="button"
                         variant="outline"
                         onClick={() => {
-                          setLookupTarget("wizard")
                           fetchCustomers()
                           setCustomerModalOpen(true)
                         }}
@@ -2030,7 +1525,6 @@ export default function ARM140CPage() {
                                 variant="outline"
                                 size="sm"
                                 onClick={() => {
-                                  setProductLookupTarget("wizard")
                                   setActiveLineIndexForProduct(idx)
                                   fetchProducts()
                                   setProductModalOpen(true)
@@ -2505,12 +1999,12 @@ export default function ARM140CPage() {
             className="h-7 text-xs px-2.5 gap-1.5 border-blue-400 text-blue-800 hover:bg-blue-50 cursor-pointer"
             onClick={() => {
               if (paginatedInvoices.length > 0) {
-                handleEditInvoice(paginatedInvoices[0])
+                handleOpenPrintPreview(paginatedInvoices[0])
               }
             }}
           >
-            <Edit className="h-3.5 w-3.5 text-blue-600" />
-            แก้ไขเอกสาร (F5)
+            <Eye className="h-3.5 w-3.5 text-blue-600" />
+            รายละเอียด (F1)
           </Button>
           <Button
             size="sm"
@@ -2523,7 +2017,7 @@ export default function ARM140CPage() {
             }}
           >
             <Printer className="h-3.5 w-3.5 text-slate-600" />
-            พิมพ์เอกสาร (F2)
+            พิมพ์ซ้ำ (F2)
           </Button>
           <Button
             size="sm"
