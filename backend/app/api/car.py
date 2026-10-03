@@ -3776,6 +3776,388 @@ def list_sales_commissions(
     }
 
 
+
+@router.get("/sales-summary")
+def list_car_sales_summary(
+    search: Optional[str] = Query(None, description="Search Invoice No, Order No, Customer, Chassis, Salesman, Finance"),
+    company_code: str = Query("99", description="Company code (CMPOM5)"),
+    branch_code: str = Query("00", description="Branch code (BRNOM5)"),
+    department_code: Optional[str] = Query(None, description="Department code (DEPOM5)"),
+    date_from: Optional[str] = Query(None, description="Filter from Sales / Invoice date (DD/MM/YY or YYYY-MM-DD)"),
+    date_to: Optional[str] = Query(None, description="Filter to Sales / Invoice date (DD/MM/YY or YYYY-MM-DD)"),
+    model_from: Optional[str] = Query(None, description="Product / Model code from"),
+    model_to: Optional[str] = Query(None, description="Product / Model code to"),
+    chassis_from: Optional[str] = Query(None, description="Chassis no from"),
+    chassis_to: Optional[str] = Query(None, description="Chassis no to"),
+    order_no_from: Optional[int] = Query(None, description="Order no from (FREE#)"),
+    order_no_to: Optional[int] = Query(None, description="Order no to (FREE#1)"),
+    sort_by: str = Query("1", description="Sort by: 1=Invoice No, 2=Order No, 3=Finance Code, 4=Customer, 5=Net Sales"),
+    status: Optional[str] = Query("ALL", description="Filter Status: ALL, A=Active, C=Cancelled"),
+    is_approved: Optional[str] = Query("ALL", description="Filter Approved: ALL, Y=Approved, N=Pending"),
+    limit: int = Query(200, ge=1, le=1000),
+    offset: int = Query(0, ge=0),
+    page: Optional[int] = Query(None, ge=1),
+    db: Session = Depends(get_db),
+):
+    """
+    Vehicle Sales Summary & Delivery Report (CRR240 / CRR240C - Listing Daily Issue Car Sales / BIKOM5)
+    """
+    # Normalize parameters for direct function invocation / FastAPI compatibility
+    search = search if isinstance(search, str) else None
+    company_code = company_code if isinstance(company_code, str) else "99"
+    branch_code = branch_code if isinstance(branch_code, str) else "00"
+    department_code = department_code if isinstance(department_code, str) else None
+    date_from = date_from if isinstance(date_from, str) else None
+    date_to = date_to if isinstance(date_to, str) else None
+    model_from = model_from if isinstance(model_from, str) else None
+    model_to = model_to if isinstance(model_to, str) else None
+    chassis_from = chassis_from if isinstance(chassis_from, str) else None
+    chassis_to = chassis_to if isinstance(chassis_to, str) else None
+    order_no_from = order_no_from if isinstance(order_no_from, int) else None
+    order_no_to = order_no_to if isinstance(order_no_to, int) else None
+    sort_by = sort_by if isinstance(sort_by, str) else "1"
+    status = status if isinstance(status, str) else "ALL"
+    is_approved = is_approved if isinstance(is_approved, str) else "ALL"
+    limit = limit if isinstance(limit, int) else 200
+    offset = offset if isinstance(offset, int) else 0
+
+    if isinstance(page, int) and page > 0:
+        offset = (page - 1) * limit
+
+    conditions = ['o."SEQOM5" = 0']
+    params: Dict[str, Any] = {"limit": limit, "offset": offset}
+
+    if company_code and company_code != "ALL":
+        conditions.append('TRIM(o."CMPOM5") = :cmp')
+        params["cmp"] = company_code.strip()
+
+    if branch_code and branch_code != "ALL":
+        conditions.append('TRIM(o."BRNOM5") = :brn')
+        params["brn"] = branch_code.strip()
+
+    if department_code and department_code != "ALL":
+        conditions.append('TRIM(o."DEPOM5") = :dep')
+        params["dep"] = department_code.strip()
+
+    if status and status != "ALL":
+        if status in ["A", "1"]:
+            conditions.append('(o."STSOM5" IS NULL OR o."STSOM5" = \'A\' OR o."STSOM5" = \' \')')
+        elif status in ["C", "2"]:
+            conditions.append('o."STSOM5" = \'C\'')
+
+    if is_approved and is_approved != "ALL":
+        if is_approved.upper() == "Y":
+            conditions.append('o."APPOM5" = \'Y\'')
+        elif is_approved.upper() == "N":
+            conditions.append('(o."APPOM5" IS NULL OR o."APPOM5" != \'Y\')')
+
+    f_date = parse_date_to_as400(date_from)
+    if f_date:
+        conditions.append('(o."APDOM5" >= :f_date OR o."ODTOM5" >= :f_date)')
+        params["f_date"] = f_date
+
+    t_date = parse_date_to_as400(date_to)
+    if t_date:
+        conditions.append('(o."APDOM5" <= :t_date OR o."ODTOM5" <= :t_date)')
+        params["t_date"] = t_date
+
+    if model_from and model_from.strip():
+        conditions.append('TRIM(o."PRDOM5") >= :m_from')
+        params["m_from"] = model_from.strip()
+
+    if model_to and model_to.strip():
+        conditions.append('TRIM(o."PRDOM5") <= :m_to')
+        params["m_to"] = model_to.strip()
+
+    if chassis_from and chassis_from.strip():
+        conditions.append('TRIM(o."SEROM5") >= :c_from')
+        params["c_from"] = chassis_from.strip()
+
+    if chassis_to and chassis_to.strip():
+        conditions.append('TRIM(o."SEROM5") <= :c_to')
+        params["c_to"] = chassis_to.strip()
+
+    if order_no_from:
+        conditions.append('o."ORDOM5" >= :ord_from')
+        params["ord_from"] = order_no_from
+
+    if order_no_to:
+        conditions.append('o."ORDOM5" <= :ord_to')
+        params["ord_to"] = order_no_to
+
+    if search:
+        s = f"%{search.strip()}%"
+        conditions.append("""
+            (CAST(o."APNOM5" AS TEXT) ILIKE :s
+             OR CAST(o."ORDOM5" AS TEXT) ILIKE :s
+             OR o."CNOOM5" ILIKE :s
+             OR c."TNMCM1" ILIKE :s
+             OR o."SEROM5" ILIKE :s
+             OR o."STYOM5" ILIKE :s
+             OR o."PRDOM5" ILIKE :s
+             OR p."TN1PM1" ILIKE :s
+             OR fc."TNMCM1" ILIKE :s
+             OR fn."TNMCDE" ILIKE :s)
+        """)
+        params["s"] = s
+
+    where_clause = " AND ".join(conditions)
+
+    # Sorting
+    if sort_by == "2":
+        order_by = 'o."ORDOM5" DESC'
+    elif sort_by == "3":
+        order_by = 'o."FCDOM5" ASC, o."APNOM5" DESC'
+    elif sort_by == "4":
+        order_by = 'c."TNMCM1" ASC, o."APNOM5" DESC'
+    elif sort_by == "5":
+        order_by = 'o."NETOM5" DESC'
+    else:
+        order_by = 'o."APDOM5" DESC, o."APNOM5" DESC'
+
+    sql_count = text(f"""
+        SELECT 
+            COUNT(*) as total_count,
+            COALESCE(SUM(o."UP1OM5"), 0) as total_sales_amount,
+            COALESCE(SUM(o."DWTOM5"), 0) as total_down_payment,
+            COALESCE(SUM(o."NETOM5"), 0) as total_net_amount,
+            COALESCE(SUM(o."TAXOM5"), 0) as total_tax_amount
+        FROM iszdta."BIKOM5" o
+        LEFT JOIN iszdta."BIKCM1" c ON TRIM(o."CNOOM5") = TRIM(c."CNOCM1")
+        LEFT JOIN iszdta."BIKPM1" p ON TRIM(o."PRDOM5") = TRIM(p."ITNPM1")
+        LEFT JOIN iszdta."BIKCM1" fc ON TRIM(o."FCDOM5") = TRIM(fc."CNOCM1")
+        LEFT JOIN iszdta."BIKCDE" fn ON fn."CIDCDE" = 'FN' AND TRIM(fn."CNOCDE") = TRIM(o."FCDOM5")
+        WHERE {where_clause}
+    """)
+    totals = db.execute(sql_count, params).mappings().first()
+    total = totals["total_count"] if totals else 0
+
+    sql = text(f"""
+        SELECT 
+            o."ORDOM5" as order_no,
+            o."APNOM5" as invoice_no,
+            o."APDOM5" as invoice_date,
+            o."ODTOM5" as order_date,
+            TRIM(o."CMPOM5") as company_code,
+            TRIM(o."BRNOM5") as branch_code,
+            TRIM(o."DEPOM5") as department_code,
+            TRIM(o."CNOOM5") as customer_code,
+            COALESCE(
+                NULLIF(TRIM(c."TNMCM1"), ''),
+                NULLIF(TRIM(m."FNMMAS") || ' ' || TRIM(m."LNMMAS"), ' '),
+                (SELECT NULLIF(TRIM(r."NARRT4"), '') FROM iszdta."BIKRT4" r WHERE TRIM(r."CNORT4") = TRIM(o."CNOOM5") LIMIT 1),
+                TRIM(o."CNOOM5")
+            ) AS customer_name,
+            COALESCE(TRIM(c."TA1CM1"), '') as customer_address1,
+            COALESCE(TRIM(c."TA2CM1"), '') as customer_address2,
+            COALESCE(TRIM(m."PHNMAS"), '') as customer_phone,
+            COALESCE(TRIM(e."CDNECI"), '') as customer_tax_id,
+            TRIM(o."PRDOM5") as model_code,
+            COALESCE(TRIM(p."TN1PM1"), '') as model_name,
+            TRIM(o."COLOM5") as color_code,
+            COALESCE(TRIM(col."TNMCDE"), '') as color_name,
+            TRIM(o."STYOM5") as engine_no,
+            TRIM(o."SEROM5") as chassis_no,
+            o."SMNOM5" as salesman_code,
+            COALESCE(NULLIF(TRIM(sm."MASFNM") || ' ' || TRIM(sm."MASLNM"), ' '), '') as salesman_name,
+            TRIM(COALESCE(o."FCDOM5", '')) as finance_code,
+            COALESCE(TRIM(fc."TNMCM1"), TRIM(fn."TNMCDE"), '') as finance_name,
+            COALESCE(o."UP1OM5", 0) as unit_price,
+            COALESCE(o."DWTOM5", 0) as down_payment,
+            COALESCE(o."NETOM5", 0) as net_amount,
+            COALESCE(o."TAXOM5", 0) as tax_amount,
+            COALESCE(o."NLEOM5", 0) as terms_months,
+            COALESCE(o."RATOM5", 0) as interest_rate,
+            COALESCE(o."PMMOM5", 0) as monthly_payment,
+            COALESCE(o."PDAOM5", 0) as discount_amount,
+            COALESCE(o."CM1OM5", 0) as red_plate_deposit,
+            COALESCE(o."CM2OM5", 0) as insurance_fee,
+            COALESCE(o."CM3OM5", 0) as registration_fee,
+            COALESCE(o."CM4OM5", 0) as compulsory_insurance_fee,
+            COALESCE(o."CM5OM5", 0) as tax_fee,
+            COALESCE(o."APPOM5", 'N') as is_approved,
+            COALESCE(o."STSOM5", 'A') as status,
+            TRIM(COALESCE(o."USROM5", '')) as user_code
+        FROM iszdta."BIKOM5" o
+        LEFT JOIN iszdta."BIKCM1" c ON TRIM(o."CNOOM5") = TRIM(c."CNOCM1")
+        LEFT JOIN iszdta."BIKMAS" m ON m."EPNMAS" = CAST(NULLIF(REGEXP_REPLACE(SUBSTRING(TRIM(o."CNOOM5"), 2), '[^0-9]', '', 'g'), '') AS NUMERIC)
+        LEFT JOIN iszdta."BIKECI" e ON e."EPNECI" = m."EPNMAS" AND (e."CDCECI" = '001' OR e."CDCECI" IS NULL)
+        LEFT JOIN iszdta."BIKPM1" p ON TRIM(o."PRDOM5") = TRIM(p."ITNPM1")
+        LEFT JOIN iszdta."BIKCDE" col ON col."CIDCDE" = 'IC' AND TRIM(col."CNOCDE") = TRIM(o."COLOM5")
+        LEFT JOIN iszdta."PAYMAS" sm ON o."SMNOM5" = sm."MASEPN"
+        LEFT JOIN iszdta."BIKCM1" fc ON TRIM(o."FCDOM5") = TRIM(fc."CNOCM1")
+        LEFT JOIN iszdta."BIKCDE" fn ON fn."CIDCDE" = 'FN' AND TRIM(fn."CNOCDE") = TRIM(o."FCDOM5")
+        WHERE {where_clause}
+        ORDER BY {order_by}
+        LIMIT :limit OFFSET :offset
+    """)
+
+    rows = db.execute(sql, params).mappings().fetchall()
+    items = []
+
+    for r in rows:
+        item = dict(r)
+        item["order_no"] = int(item["order_no"] or 0)
+        item["invoice_no"] = int(item["invoice_no"] or 0)
+        item["salesman_code"] = int(item["salesman_code"] or 0)
+        item["invoice_date_formatted"] = format_as400_date(item["invoice_date"])
+        item["order_date_formatted"] = format_as400_date(item["order_date"])
+        item["unit_price"] = float(item["unit_price"])
+        item["down_payment"] = float(item["down_payment"])
+        item["net_amount"] = float(item["net_amount"])
+        item["tax_amount"] = float(item["tax_amount"])
+        item["terms_months"] = int(item["terms_months"])
+        item["interest_rate"] = float(item["interest_rate"])
+        item["monthly_payment"] = float(item["monthly_payment"])
+        item["discount_amount"] = float(item["discount_amount"])
+        item["red_plate_deposit"] = float(item["red_plate_deposit"])
+        item["insurance_fee"] = float(item["insurance_fee"])
+        item["registration_fee"] = float(item["registration_fee"])
+        item["compulsory_insurance_fee"] = float(item["compulsory_insurance_fee"])
+        item["tax_fee"] = float(item["tax_fee"])
+        item["finance_amount"] = max(0.0, item["net_amount"] - item["down_payment"])
+
+        # Status Name
+        if item["status"] == "C":
+            item["status_name"] = "ยกเลิก"
+        else:
+            item["status_name"] = "ปกติ"
+
+        items.append(item)
+
+    return {
+        "total": total,
+        "total_units": total,
+        "total_sales_amount": float(totals["total_sales_amount"]) if totals else 0.0,
+        "total_down_payment": float(totals["total_down_payment"]) if totals else 0.0,
+        "total_net_amount": float(totals["total_net_amount"]) if totals else 0.0,
+        "total_tax_amount": float(totals["total_tax_amount"]) if totals else 0.0,
+        "items": items,
+        "limit": limit,
+        "offset": offset,
+        "page": page or 1,
+    }
+
+
+@router.get("/sales-summary/{order_no}")
+def get_car_sales_summary_detail(order_no: int, db: Session = Depends(get_db)):
+    """
+    Get vehicle delivery & invoice details with accessory line items (CRR240 / BIKOM5)
+    """
+    sql_head = text("""
+        SELECT 
+            o."ORDOM5" as order_no,
+            o."APNOM5" as invoice_no,
+            o."APDOM5" as invoice_date,
+            o."ODTOM5" as order_date,
+            TRIM(o."CMPOM5") as company_code,
+            TRIM(o."BRNOM5") as branch_code,
+            TRIM(o."DEPOM5") as department_code,
+            TRIM(o."CNOOM5") as customer_code,
+            COALESCE(
+                NULLIF(TRIM(c."TNMCM1"), ''),
+                NULLIF(TRIM(m."FNMMAS") || ' ' || TRIM(m."LNMMAS"), ' '),
+                (SELECT NULLIF(TRIM(r."NARRT4"), '') FROM iszdta."BIKRT4" r WHERE TRIM(r."CNORT4") = TRIM(o."CNOOM5") LIMIT 1),
+                TRIM(o."CNOOM5")
+            ) AS customer_name,
+            COALESCE(TRIM(c."TA1CM1"), '') as customer_address1,
+            COALESCE(TRIM(c."TA2CM1"), '') as customer_address2,
+            COALESCE(TRIM(m."PHNMAS"), '') as customer_phone,
+            COALESCE(TRIM(e."CDNECI"), '') as customer_tax_id,
+            TRIM(o."PRDOM5") as model_code,
+            COALESCE(TRIM(p."TN1PM1"), '') as model_name,
+            TRIM(o."COLOM5") as color_code,
+            COALESCE(TRIM(col."TNMCDE"), '') as color_name,
+            TRIM(o."STYOM5") as engine_no,
+            TRIM(o."SEROM5") as chassis_no,
+            o."SMNOM5" as salesman_code,
+            COALESCE(NULLIF(TRIM(sm."MASFNM") || ' ' || TRIM(sm."MASLNM"), ' '), '') as salesman_name,
+            TRIM(COALESCE(o."FCDOM5", '')) as finance_code,
+            COALESCE(TRIM(fc."TNMCM1"), TRIM(fn."TNMCDE"), '') as finance_name,
+            COALESCE(o."UP1OM5", 0) as unit_price,
+            COALESCE(o."DWTOM5", 0) as down_payment,
+            COALESCE(o."NETOM5", 0) as net_amount,
+            COALESCE(o."TAXOM5", 0) as tax_amount,
+            COALESCE(o."NLEOM5", 0) as terms_months,
+            COALESCE(o."RATOM5", 0) as interest_rate,
+            COALESCE(o."PMMOM5", 0) as monthly_payment,
+            COALESCE(o."PDAOM5", 0) as discount_amount,
+            COALESCE(o."CM1OM5", 0) as red_plate_deposit,
+            COALESCE(o."CM2OM5", 0) as insurance_fee,
+            COALESCE(o."CM3OM5", 0) as registration_fee,
+            COALESCE(o."CM4OM5", 0) as compulsory_insurance_fee,
+            COALESCE(o."CM5OM5", 0) as tax_fee,
+            COALESCE(o."APPOM5", 'N') as is_approved,
+            COALESCE(o."STSOM5", 'A') as status,
+            TRIM(COALESCE(o."USROM5", '')) as user_code
+        FROM iszdta."BIKOM5" o
+        LEFT JOIN iszdta."BIKCM1" c ON TRIM(o."CNOOM5") = TRIM(c."CNOCM1")
+        LEFT JOIN iszdta."BIKMAS" m ON m."EPNMAS" = CAST(NULLIF(REGEXP_REPLACE(SUBSTRING(TRIM(o."CNOOM5"), 2), '[^0-9]', '', 'g'), '') AS NUMERIC)
+        LEFT JOIN iszdta."BIKECI" e ON e."EPNECI" = m."EPNMAS" AND (e."CDCECI" = '001' OR e."CDCECI" IS NULL)
+        LEFT JOIN iszdta."BIKPM1" p ON TRIM(o."PRDOM5") = TRIM(p."ITNPM1")
+        LEFT JOIN iszdta."BIKCDE" col ON col."CIDCDE" = 'IC' AND TRIM(col."CNOCDE") = TRIM(o."COLOM5")
+        LEFT JOIN iszdta."PAYMAS" sm ON o."SMNOM5" = sm."MASEPN"
+        LEFT JOIN iszdta."BIKCM1" fc ON TRIM(o."FCDOM5") = TRIM(fc."CNOCM1")
+        LEFT JOIN iszdta."BIKCDE" fn ON fn."CIDCDE" = 'FN' AND TRIM(fn."CNOCDE") = TRIM(o."FCDOM5")
+        WHERE o."ORDOM5" = :ord AND o."SEQOM5" = 0
+    """)
+    head = db.execute(sql_head, {"ord": order_no}).mappings().first()
+    if not head:
+        raise HTTPException(status_code=404, detail="Order not found")
+
+    order = dict(head)
+    order["order_no"] = int(order["order_no"] or 0)
+    order["invoice_no"] = int(order["invoice_no"] or 0)
+    order["salesman_code"] = int(order["salesman_code"] or 0)
+    order["invoice_date_formatted"] = format_as400_date(order["invoice_date"])
+    order["order_date_formatted"] = format_as400_date(order["order_date"])
+    order["unit_price"] = float(order["unit_price"])
+    order["down_payment"] = float(order["down_payment"])
+    order["net_amount"] = float(order["net_amount"])
+    order["tax_amount"] = float(order["tax_amount"])
+    order["terms_months"] = int(order["terms_months"])
+    order["interest_rate"] = float(order["interest_rate"])
+    order["monthly_payment"] = float(order["monthly_payment"])
+    order["discount_amount"] = float(order["discount_amount"])
+    order["red_plate_deposit"] = float(order["red_plate_deposit"])
+    order["insurance_fee"] = float(order["insurance_fee"])
+    order["registration_fee"] = float(order["registration_fee"])
+    order["compulsory_insurance_fee"] = float(order["compulsory_insurance_fee"])
+    order["tax_fee"] = float(order["tax_fee"])
+    order["finance_amount"] = max(0.0, order["net_amount"] - order["down_payment"])
+
+    # Line items / Accessories (SEQ > 0)
+    sql_lines = text("""
+        SELECT 
+            o."SEQOM5" as line_seq,
+            TRIM(o."FPDOM5") as accessory_code,
+            COALESCE(TRIM(p."TN1PM1"), TRIM(o."FPDOM5")) as accessory_name,
+            COALESCE(o."FQ1OM5", 1) as quantity,
+            COALESCE(o."FU1OM5", 0) as unit_price,
+            COALESCE(o."FDSOM5", 0) as discount_amount,
+            COALESCE(o."FU1OM5", 0) * COALESCE(o."FQ1OM5", 1) - COALESCE(o."FDSOM5", 0) as net_amount,
+            TRIM(COALESCE(o."FGDOM5", '0')) as is_free
+        FROM iszdta."BIKOM5" o
+        LEFT JOIN iszdta."BIKPM1" p ON TRIM(o."FPDOM5") = TRIM(p."ITNPM1")
+        WHERE o."ORDOM5" = :ord AND o."SEQOM5" > 0
+        ORDER BY o."SEQOM5"
+    """)
+    line_rows = db.execute(sql_lines, {"ord": order_no}).mappings().fetchall()
+    accessories = []
+    for lr in line_rows:
+        acc = dict(lr)
+        acc["line_seq"] = int(acc["line_seq"])
+        acc["quantity"] = int(acc["quantity"])
+        acc["unit_price"] = float(acc["unit_price"])
+        acc["discount_amount"] = float(acc["discount_amount"])
+        acc["net_amount"] = float(acc["net_amount"])
+        acc["is_free_bool"] = acc["is_free"] in ["1", "Y"]
+        accessories.append(acc)
+
+    order["accessories"] = accessories
+    return order
+
+
 @router.get("/service-invoices")
 def list_service_invoices(
     search: Optional[str] = Query(None, description="Search Invoice, Customer, Chassis"),

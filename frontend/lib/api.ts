@@ -1478,6 +1478,99 @@ export interface CarDepositListResponse {
   page?: number
 }
 
+export interface CarSalesSummaryAccessory {
+  line_seq: number
+  accessory_code: string
+  accessory_name: string
+  quantity: number
+  unit_price: number
+  discount_amount: number
+  net_amount: number
+  is_free: string
+  is_free_bool: boolean
+}
+
+export interface CarSalesSummaryItem {
+  order_no: number
+  invoice_no: number
+  invoice_date: number | null
+  invoice_date_formatted: string
+  order_date: number | null
+  order_date_formatted: string
+  company_code: string
+  branch_code: string
+  department_code: string
+  customer_code: string
+  customer_name: string
+  customer_address1: string
+  customer_address2: string
+  customer_phone: string
+  customer_tax_id: string
+  model_code: string
+  model_name: string
+  color_code: string
+  color_name: string
+  engine_no: string
+  chassis_no: string
+  salesman_code: number
+  salesman_name: string
+  finance_code: string
+  finance_name: string
+  unit_price: number
+  down_payment: number
+  net_amount: number
+  tax_amount: number
+  terms_months: number
+  interest_rate: number
+  monthly_payment: number
+  discount_amount: number
+  red_plate_deposit: number
+  insurance_fee: number
+  registration_fee: number
+  compulsory_insurance_fee: number
+  tax_fee: number
+  finance_amount: number
+  is_approved: string
+  status: string
+  status_name: string
+  user_code: string
+  accessories?: CarSalesSummaryAccessory[]
+}
+
+export interface CarSalesSummaryFilterParams {
+  search?: string
+  company_code?: string
+  branch_code?: string
+  department_code?: string
+  date_from?: string
+  date_to?: string
+  model_from?: string
+  model_to?: string
+  chassis_from?: string
+  chassis_to?: string
+  order_no_from?: number
+  order_no_to?: number
+  sort_by?: string
+  status?: string
+  is_approved?: string
+  limit?: number
+  offset?: number
+  page?: number
+}
+
+export interface CarSalesSummaryResponse {
+  total: number
+  total_units: number
+  total_sales_amount: number
+  total_down_payment: number
+  total_net_amount: number
+  total_tax_amount: number
+  items: CarSalesSummaryItem[]
+  limit: number
+  offset: number
+  page?: number
+}
+
 export interface VehicleInventoryItem {
   status: string
   model_code: string
@@ -1632,6 +1725,35 @@ export async function getCarDeposits(
     q.set("offset", offset.toString())
   }
   return fetchAPI(`/car/deposits?${q.toString()}`)
+}
+
+export async function getCarSalesSummary(
+  params: CarSalesSummaryFilterParams = {}
+): Promise<CarSalesSummaryResponse> {
+  const q = new URLSearchParams()
+  if (params.search) q.set("search", params.search)
+  if (params.company_code) q.set("company_code", params.company_code)
+  if (params.branch_code) q.set("branch_code", params.branch_code)
+  if (params.department_code) q.set("department_code", params.department_code)
+  if (params.date_from) q.set("date_from", params.date_from)
+  if (params.date_to) q.set("date_to", params.date_to)
+  if (params.model_from) q.set("model_from", params.model_from)
+  if (params.model_to) q.set("model_to", params.model_to)
+  if (params.chassis_from) q.set("chassis_from", params.chassis_from)
+  if (params.chassis_to) q.set("chassis_to", params.chassis_to)
+  if (params.order_no_from !== undefined) q.set("order_no_from", params.order_no_from.toString())
+  if (params.order_no_to !== undefined) q.set("order_no_to", params.order_no_to.toString())
+  if (params.sort_by) q.set("sort_by", params.sort_by)
+  if (params.status) q.set("status", params.status)
+  if (params.is_approved) q.set("is_approved", params.is_approved)
+  if (params.limit !== undefined) q.set("limit", params.limit.toString())
+  if (params.offset !== undefined) q.set("offset", params.offset.toString())
+  if (params.page !== undefined) q.set("page", params.page.toString())
+  return fetchAPI(`/car/sales-summary?${q.toString()}`)
+}
+
+export async function getCarSalesSummaryDetail(orderNo: number): Promise<CarSalesSummaryItem> {
+  return fetchAPI(`/car/sales-summary/${orderNo}`)
 }
 
 export async function getVehicleInventory(search?: string, limit: number = 100, offset: number = 0): Promise<VehicleInventoryResponse> {
