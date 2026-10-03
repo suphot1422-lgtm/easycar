@@ -4157,6 +4157,377 @@ def get_car_sales_summary_detail(order_no: int, db: Session = Depends(get_db)):
     order["accessories"] = accessories
     return order
 
+@router.get("/ar-outstanding")
+def list_car_ar_outstanding(
+    search: Optional[str] = Query(None, description="Search Customer, Doc No, Chassis, Salesman"),
+    company_code: str = Query("99", description="Company code (CMPAM4)"),
+    branch_code: Optional[str] = Query(None, description="Branch code (BRNAM4), blank for all"),
+    department_code: Optional[str] = Query(None, description="Department code (DEPAM4)"),
+    date_from: Optional[str] = Query(None, description="Date from (DD/MM/YY or YYYY-MM-DD)"),
+    date_to: Optional[str] = Query(None, description="Date to (DD/MM/YY or YYYY-MM-DD)"),
+    customer_from: Optional[str] = Query(None, description="Customer code from (FCUST)"),
+    customer_to: Optional[str] = Query(None, description="Customer code to (TCUST)"),
+    doc_no_from: Optional[int] = Query(None, description="Doc / Order No from"),
+    doc_no_to: Optional[int] = Query(None, description="Doc / Order No to"),
+    doc_code: Optional[str] = Query(None, description="Document code (DCDAM4, e.g. 102, 115, 123)"),
+    outstanding_only: bool = Query(True, description="Filter outstanding balance > 0"),
+    select_by: str = Query("1", description="1=Customer Code, 2=Doc No, 3=Date, 4=Balance desc"),
+    report_type: str = Query("1", description="1=Thai, 2=English, 3=Both"),
+    page: int = Query(1, ge=1),
+    page_size: int = Query(10, ge=1, le=100),
+    limit: Optional[int] = Query(None),
+    offset: Optional[int] = Query(None),
+    db: Session = Depends(get_db),
+):
+    """
+    Outstanding Car Booking Orders & AR by Customer (CRR250 / CRR250C - Listing C/O Outstanding By Customer)
+    AS/400 Sources: CRR250S (CRR25001), CRR250 (RPG), CRR250PT (PRTF)
+    Data: BIKAM4 + BIKOM5 + BIKCM1 + BIKMAS + BIKCDE
+    Enforces strict 10-row standard pagination, aggregates, customer names, branch names, vehicle specs.
+    """
+    # Normalize parameters
+    search = search if isinstance(search, str) else None
+    company_code = company_code if isinstance(company_code, str) and company_code.strip() else "99"
+    branch_code = branch_code if isinstance(branch_code, str) and branch_code.strip() else None
+    department_code = department_code if isinstance(department_code, str) and department_code.strip() else None
+    date_from = date_from if isinstance(date_from, str) and date_from.strip() else None
+    date_to = date_to if isinstance(date_to, str) and date_to.strip() else None
+    customer_from = customer_from if isinstance(customer_from, str) and customer_from.strip() else None
+    customer_to = customer_to if isinstance(customer_to, str) and customer_to.strip() else None
+    doc_no_from = doc_no_from if isinstance(doc_no_from, int) else None
+    doc_no_to = doc_no_to if isinstance(doc_no_to, int) else None
+    doc_code = doc_code if isinstance(doc_code, str) and doc_code.strip() else None
+    select_by = select_by if isinstance(select_by, str) else "1"
+
+    # Calculate offset & limit for strict 10 rows
+    calc_limit = limit if isinstance(limit, int) and limit > 0 else (page_size if isinstance(page_size, int) else 10)
+    calc_offset = offset if isinstance(offset, int) and offset >= 0 else ((page - 1) * calc_limit if isinstance(page, int) and page > 0 else 0)
+
+    where_clauses = []
+    params: Dict[str, Any] = {}
+
+    if company_code:
+        where_clauses.append('TRIM(am4."CMPAM4") = :cmp')
+        params["cmp"] = company_code.strip()
+
+    if branch_code:
+        where_clauses.append('TRIM(am4."BRNAM4") = :brn')
+        params["brn"] = branch_code.strip()
+
+    if department_code:
+        where_clauses.append('TRIM(am4."DEPAM4") = :dep')
+        params["dep"] = department_code.strip()
+
+    if doc_code:
+        where_clauses.append('TRIM(am4."DCDAM4") = :dcd')
+        params["dcd"] = doc_code.strip()
+
+    if outstanding_only:
+        where_clauses.append('am4."BALAM4" > 0')
+
+    # Date filters
+    df_num = parse_date_to_as400(date_from)
+    dt_num = parse_date_to_as400(date_to)
+    if df_num is not None:
+        where_clauses.append('am4."IDTAM4" >= :date_from')
+        params["date_from"] = df_num
+    if dt_num is not None:
+        where_clauses.append('am4."IDTAM4" <= :date_to')
+        params["date_to"] = dt_num
+
+    # Customer range (FCUST - TCUST in AS/400)
+    if customer_from:
+        where_clauses.append('TRIM(am4."CNOAM4") >= :cust_from')
+        params["cust_from"] = customer_from.strip()
+    if customer_to:
+        where_clauses.append('TRIM(am4."CNOAM4") <= :cust_to')
+        params["cust_to"] = customer_to.strip()
+
+    # Doc No range
+    if doc_no_from is not None:
+        where_clauses.append('am4."DNOAM4" >= :doc_from')
+        params["doc_from"] = doc_no_from
+    if doc_no_to is not None:
+        where_clauses.append('am4."DNOAM4" <= :doc_to')
+        params["doc_to"] = doc_no_to
+
+    # Search keyword
+    if search:
+        s_term = f"%{search.strip()}%"
+        where_clauses.append("""(
+            TRIM(am4."CNOAM4") ILIKE :s
+            OR CAST(am4."DNOAM4" AS TEXT) ILIKE :s
+            OR TRIM(cm1."TNMCM1") ILIKE :s
+            OR TRIM(mas."FNMMAS") ILIKE :s
+            OR TRIM(mas."LNMMAS") ILIKE :s
+            OR TRIM(om5."SEROM5") ILIKE :s
+            OR TRIM(am4."DCDAM4") ILIKE :s
+        )""")
+        params["s"] = s_term
+
+    where_sql = f"WHERE {' AND '.join(where_clauses)}" if where_clauses else ""
+
+    # Sort order per AS/400 CRR250C (1 = Customer Code, 2 = Doc No, 3 = Date, 4 = Balance desc)
+    if select_by == "2":
+        order_clause = 'ORDER BY am4."DNOAM4" ASC, am4."IDTAM4" DESC'
+    elif select_by == "3":
+        order_clause = 'ORDER BY am4."IDTAM4" DESC, am4."DNOAM4" ASC'
+    elif select_by == "4":
+        order_clause = 'ORDER BY am4."BALAM4" DESC, am4."CNOAM4" ASC'
+    else:  # "1" or default: Customer Code
+        order_clause = 'ORDER BY am4."CNOAM4" ASC, am4."DNOAM4" ASC'
+
+    # Summary query
+    sum_sql = f"""
+        SELECT 
+            COUNT(*) as total_records,
+            COALESCE(SUM(am4."AMTAM4"), 0) as total_amount,
+            COALESCE(SUM(am4."BALAM4"), 0) as total_balance,
+            COALESCE(SUM(am4."AMTAM4" - am4."BALAM4"), 0) as total_paid
+        FROM iszdta."BIKAM4" am4
+        LEFT JOIN iszdta."BIKCM1" cm1 ON TRIM(am4."CNOAM4") = TRIM(cm1."CNOCM1")
+        LEFT JOIN iszdta."BIKMAS" mas ON mas."EPNMAS" = CAST(NULLIF(REGEXP_REPLACE(SUBSTRING(TRIM(am4."CNOAM4"), 2), '[^0-9]', '', 'g'), '') AS NUMERIC)
+        LEFT JOIN iszdta."BIKOM5" om5 ON am4."DNOAM4" = om5."ORDOM5" AND om5."SEQOM5" = 0
+        {where_sql}
+    """
+    sum_res = db.execute(text(sum_sql), params).mappings().first()
+    total_records = int(sum_res["total_records"] if sum_res else 0)
+    total_amount = float(sum_res["total_amount"] if sum_res else 0.0)
+    total_balance = float(sum_res["total_balance"] if sum_res else 0.0)
+    total_paid = float(sum_res["total_paid"] if sum_res else 0.0)
+
+    # Main data query
+    data_sql = f"""
+        SELECT 
+            TRIM(am4."CMPAM4") as company_code,
+            TRIM(am4."BRNAM4") as branch_code,
+            COALESCE(
+                (SELECT NULLIF(TRIM(b."TNMCDE"), '') FROM iszdta."BIKCDE" b WHERE b."CIDCDE" = 'BN' AND TRIM(b."CNOCDE") = TRIM(am4."CMPAM4") || TRIM(am4."BRNAM4") LIMIT 1),
+                'สำนักงานใหญ่'
+            ) as branch_name,
+            TRIM(am4."CNOAM4") as customer_code,
+            COALESCE(
+                NULLIF(TRIM(cm1."TNMCM1"), ''),
+                NULLIF(TRIM(mas."FNMMAS") || ' ' || TRIM(mas."LNMMAS"), ' '),
+                (SELECT NULLIF(TRIM(r."NARRT4"), '') FROM iszdta."BIKRT4" r WHERE TRIM(r."CNORT4") = TRIM(am4."CNOAM4") LIMIT 1),
+                TRIM(am4."CNOAM4")
+            ) as customer_name,
+            TRIM(am4."DEPAM4") as department_code,
+            COALESCE(
+                (SELECT NULLIF(TRIM(d."TNMCDE"), '') FROM iszdta."BIKCDE" d WHERE d."CIDCDE" = 'DP' AND TRIM(d."CNOCDE") = TRIM(am4."DEPAM4") LIMIT 1),
+                TRIM(am4."DEPAM4")
+            ) as department_name,
+            TRIM(am4."DCDAM4") as doc_code,
+            COALESCE(
+                (SELECT NULLIF(TRIM(dc."TNMCDE"), '') FROM iszdta."BIKCDE" dc WHERE dc."CIDCDE" = 'DC' AND TRIM(dc."CNOCDE") = TRIM(am4."DCDAM4") LIMIT 1),
+                CASE 
+                    WHEN TRIM(am4."DCDAM4") = '102' THEN 'เอกสารคำขอซื้อรถยนต์'
+                    WHEN TRIM(am4."DCDAM4") = '115' THEN 'เอกสารอนุมัติขายรถยนต์'
+                    WHEN TRIM(am4."DCDAM4") = '123' THEN 'เอกสารต่อประกันภัยปีถัดไป'
+                    WHEN TRIM(am4."DCDAM4") = '124' THEN 'เอกสารต่อทะเบียนปีถัดไป'
+                    WHEN TRIM(am4."DCDAM4") = '503' THEN 'การติดตั้งของแถม'
+                    ELSE TRIM(am4."DCDAM4")
+                END
+            ) as doc_name,
+            am4."DNOAM4" as doc_no,
+            am4."SEQAM4" as seq_no,
+            am4."IDTAM4" as doc_date_raw,
+            am4."DDTAM4" as due_date_raw,
+            COALESCE(am4."AMTAM4", 0) as amount,
+            COALESCE(am4."BALAM4", 0) as balance,
+            COALESCE(am4."AMTAM4" - am4."BALAM4", 0) as paid_amount,
+            COALESCE(TRIM(am4."STSAM4"), 'A') as status,
+            TRIM(COALESCE(om5."SEROM5", '')) as chassis_no,
+            TRIM(COALESCE(om5."PRDOM5", '')) as model_code,
+            COALESCE(TRIM(pm."TN1PM1"), '') as model_name,
+            TRIM(COALESCE(om5."COLOM5", '')) as color_code,
+            COALESCE(TRIM(ic."TNMCDE"), '') as color_name,
+            om5."ORDOM5" as order_no
+        FROM iszdta."BIKAM4" am4
+        LEFT JOIN iszdta."BIKCM1" cm1 ON TRIM(am4."CNOAM4") = TRIM(cm1."CNOCM1")
+        LEFT JOIN iszdta."BIKMAS" mas ON mas."EPNMAS" = CAST(NULLIF(REGEXP_REPLACE(SUBSTRING(TRIM(am4."CNOAM4"), 2), '[^0-9]', '', 'g'), '') AS NUMERIC)
+        LEFT JOIN iszdta."BIKOM5" om5 ON am4."DNOAM4" = om5."ORDOM5" AND om5."SEQOM5" = 0
+        LEFT JOIN iszdta."BIKPM1" pm ON TRIM(om5."PRDOM5") = TRIM(pm."ITNPM1")
+        LEFT JOIN iszdta."BIKCDE" ic ON ic."CIDCDE" = 'IC' AND TRIM(ic."CNOCDE") = TRIM(om5."COLOM5")
+        {where_sql}
+        {order_clause}
+        LIMIT :limit OFFSET :offset
+    """
+    params["limit"] = calc_limit
+    params["offset"] = calc_offset
+
+    rows = db.execute(text(data_sql), params).mappings().fetchall()
+    items = []
+    for r in rows:
+        row = dict(r)
+        row["doc_no"] = int(row["doc_no"] or 0)
+        row["seq_no"] = int(row["seq_no"] or 0)
+        row["doc_date"] = format_as400_date(row.get("doc_date_raw"))
+        row["due_date"] = format_as400_date(row.get("due_date_raw"))
+        row["amount"] = float(row.get("amount") or 0.0)
+        row["balance"] = float(row.get("balance") or 0.0)
+        row["paid_amount"] = float(row.get("paid_amount") or 0.0)
+        if row.get("order_no") is not None:
+            row["order_no"] = int(row["order_no"])
+        
+        # Payment progress badge determination
+        if row["balance"] <= 0:
+            row["payment_status"] = "PAID"
+            row["payment_status_text"] = "ชำระครบแล้ว"
+        elif row["paid_amount"] > 0:
+            row["payment_status"] = "PARTIAL"
+            row["payment_status_text"] = "ชำระบางส่วน"
+        else:
+            row["payment_status"] = "UNPAID"
+            row["payment_status_text"] = "ค้างชำระเต็มจำนวน"
+            
+        items.append(row)
+
+    total_pages = (total_records + calc_limit - 1) // calc_limit if calc_limit > 0 else 1
+
+    return {
+        "items": items,
+        "total": total_records,
+        "page": (calc_offset // calc_limit) + 1 if calc_limit > 0 else 1,
+        "page_size": calc_limit,
+        "total_pages": total_pages,
+        "summary": {
+            "total_records": total_records,
+            "total_amount": total_amount,
+            "total_balance": total_balance,
+            "total_paid": total_paid
+        }
+    }
+
+
+@router.get("/ar-outstanding/{doc_no}")
+def get_car_ar_outstanding_detail(
+    doc_no: int,
+    doc_code: Optional[str] = Query(None),
+    company_code: str = Query("99"),
+    branch_code: Optional[str] = Query(None),
+    db: Session = Depends(get_db)
+):
+    """
+    Get single AR Outstanding document details with customer, vehicle specs, and clearing receipts (BIKAM4 + BIKAM5).
+    Used for single voucher / statement of account preview & print (CRM250P / CRM240P).
+    """
+    where_clauses = ['am4."DNOAM4" = :doc_no', 'TRIM(am4."CMPAM4") = :cmp']
+    params: Dict[str, Any] = {"doc_no": doc_no, "cmp": company_code.strip()}
+    if doc_code:
+        where_clauses.append('TRIM(am4."DCDAM4") = :dcd')
+        params["dcd"] = doc_code.strip()
+    if branch_code:
+        where_clauses.append('TRIM(am4."BRNAM4") = :brn')
+        params["brn"] = branch_code.strip()
+
+    sql_head = f"""
+        SELECT 
+            TRIM(am4."CMPAM4") as company_code,
+            TRIM(am4."BRNAM4") as branch_code,
+            COALESCE(
+                (SELECT NULLIF(TRIM(b."TNMCDE"), '') FROM iszdta."BIKCDE" b WHERE b."CIDCDE" = 'BN' AND TRIM(b."CNOCDE") = TRIM(am4."CMPAM4") || TRIM(am4."BRNAM4") LIMIT 1),
+                'สำนักงานใหญ่'
+            ) as branch_name,
+            TRIM(am4."CNOAM4") as customer_code,
+            COALESCE(
+                NULLIF(TRIM(cm1."TNMCM1"), ''),
+                NULLIF(TRIM(mas."FNMMAS") || ' ' || TRIM(mas."LNMMAS"), ' '),
+                (SELECT NULLIF(TRIM(r."NARRT4"), '') FROM iszdta."BIKRT4" r WHERE TRIM(r."CNORT4") = TRIM(am4."CNOAM4") LIMIT 1),
+                TRIM(am4."CNOAM4")
+            ) as customer_name,
+            COALESCE(TRIM(cm1."TA1CM1"), '') as customer_address1,
+            COALESCE(TRIM(cm1."TA2CM1"), '') as customer_address2,
+            COALESCE(TRIM(mas."PHNMAS"), '') as customer_phone,
+            COALESCE(TRIM(eci."CDNECI"), '') as customer_tax_id,
+            TRIM(am4."DEPAM4") as department_code,
+            COALESCE(
+                (SELECT NULLIF(TRIM(d."TNMCDE"), '') FROM iszdta."BIKCDE" d WHERE d."CIDCDE" = 'DP' AND TRIM(d."CNOCDE") = TRIM(am4."DEPAM4") LIMIT 1),
+                TRIM(am4."DEPAM4")
+            ) as department_name,
+            TRIM(am4."DCDAM4") as doc_code,
+            COALESCE(
+                (SELECT NULLIF(TRIM(dc."TNMCDE"), '') FROM iszdta."BIKCDE" dc WHERE dc."CIDCDE" = 'DC' AND TRIM(dc."CNOCDE") = TRIM(am4."DCDAM4") LIMIT 1),
+                CASE 
+                    WHEN TRIM(am4."DCDAM4") = '102' THEN 'เอกสารคำขอซื้อรถยนต์'
+                    WHEN TRIM(am4."DCDAM4") = '115' THEN 'เอกสารอนุมัติขายรถยนต์'
+                    WHEN TRIM(am4."DCDAM4") = '123' THEN 'เอกสารต่อประกันภัยปีถัดไป'
+                    WHEN TRIM(am4."DCDAM4") = '124' THEN 'เอกสารต่อทะเบียนปีถัดไป'
+                    WHEN TRIM(am4."DCDAM4") = '503' THEN 'การติดตั้งของแถม'
+                    ELSE TRIM(am4."DCDAM4")
+                END
+            ) as doc_name,
+            am4."DNOAM4" as doc_no,
+            am4."SEQAM4" as seq_no,
+            am4."IDTAM4" as doc_date_raw,
+            am4."DDTAM4" as due_date_raw,
+            COALESCE(am4."AMTAM4", 0) as amount,
+            COALESCE(am4."BALAM4", 0) as balance,
+            COALESCE(am4."AMTAM4" - am4."BALAM4", 0) as paid_amount,
+            COALESCE(TRIM(am4."STSAM4"), 'A') as status,
+            TRIM(COALESCE(om5."SEROM5", '')) as chassis_no,
+            TRIM(COALESCE(om5."STYOM5", '')) as engine_no,
+            TRIM(COALESCE(om5."PRDOM5", '')) as model_code,
+            COALESCE(TRIM(pm."TN1PM1"), '') as model_name,
+            TRIM(COALESCE(om5."COLOM5", '')) as color_code,
+            COALESCE(TRIM(ic."TNMCDE"), '') as color_name,
+            om5."ORDOM5" as order_no,
+            COALESCE(om5."UP1OM5", 0) as vehicle_price,
+            COALESCE(om5."DWTOM5", 0) as vehicle_down_payment,
+            COALESCE(om5."NETOM5", 0) as vehicle_net_amount
+        FROM iszdta."BIKAM4" am4
+        LEFT JOIN iszdta."BIKCM1" cm1 ON TRIM(am4."CNOAM4") = TRIM(cm1."CNOCM1")
+        LEFT JOIN iszdta."BIKMAS" mas ON mas."EPNMAS" = CAST(NULLIF(REGEXP_REPLACE(SUBSTRING(TRIM(am4."CNOAM4"), 2), '[^0-9]', '', 'g'), '') AS NUMERIC)
+        LEFT JOIN iszdta."BIKECI" eci ON eci."EPNECI" = mas."EPNMAS" AND (eci."CDCECI" = '001' OR eci."CDCECI" IS NULL)
+        LEFT JOIN iszdta."BIKOM5" om5 ON am4."DNOAM4" = om5."ORDOM5" AND om5."SEQOM5" = 0
+        LEFT JOIN iszdta."BIKPM1" pm ON TRIM(om5."PRDOM5") = TRIM(pm."ITNPM1")
+        LEFT JOIN iszdta."BIKCDE" ic ON ic."CIDCDE" = 'IC' AND TRIM(ic."CNOCDE") = TRIM(om5."COLOM5")
+        WHERE {' AND '.join(where_clauses)}
+        LIMIT 1
+    """
+    row = db.execute(text(sql_head), params).mappings().first()
+    if not row:
+        raise HTTPException(status_code=404, detail="Document not found")
+
+    item = dict(row)
+    item["doc_no"] = int(item["doc_no"] or 0)
+    item["seq_no"] = int(item["seq_no"] or 0)
+    item["doc_date"] = format_as400_date(item.get("doc_date_raw"))
+    item["due_date"] = format_as400_date(item.get("due_date_raw"))
+    item["amount"] = float(item.get("amount") or 0.0)
+    item["balance"] = float(item.get("balance") or 0.0)
+    item["paid_amount"] = float(item.get("paid_amount") or 0.0)
+    item["vehicle_price"] = float(item.get("vehicle_price") or 0.0)
+    item["vehicle_down_payment"] = float(item.get("vehicle_down_payment") or 0.0)
+    item["vehicle_net_amount"] = float(item.get("vehicle_net_amount") or 0.0)
+
+    # Fetch clearing receipts from BIKAM5 (matching RDNAM5)
+    doc_str = str(doc_no)
+    sql_receipts = """
+        SELECT 
+            TRIM(am5."DCDAM5") as receipt_doc_code,
+            COALESCE((SELECT NULLIF(TRIM(dc."TNMCDE"), '') FROM iszdta."BIKCDE" dc WHERE dc."CIDCDE" = 'DC' AND TRIM(dc."CNOCDE") = TRIM(am5."DCDAM5") LIMIT 1), 'ใบเสร็จรับเงิน') as receipt_doc_name,
+            am5."DNOAM5" as receipt_no,
+            am5."IDTAM5" as receipt_date_raw,
+            COALESCE(am5."AMTAM5", 0) as receipt_amount,
+            TRIM(am5."ATPAM5") as receipt_type
+        FROM iszdta."BIKAM5" am5
+        WHERE am5."RDNAM5" LIKE :doc_pat
+          AND am5."ATPAM5" = 'C'
+        ORDER BY am5."IDTAM5" ASC, am5."DNOAM5" ASC
+    """
+    rc_rows = db.execute(text(sql_receipts), {"doc_pat": f"%{doc_str}"}).mappings().fetchall()
+    receipts = []
+    for rc in rc_rows:
+        r_item = dict(rc)
+        r_item["receipt_no"] = int(r_item["receipt_no"] or 0)
+        r_item["receipt_date"] = format_as400_date(r_item.get("receipt_date_raw"))
+        r_item["receipt_amount"] = float(r_item.get("receipt_amount") or 0.0)
+        receipts.append(r_item)
+
+    item["receipts"] = receipts
+    return item
+
 
 @router.get("/service-invoices")
 def list_service_invoices(

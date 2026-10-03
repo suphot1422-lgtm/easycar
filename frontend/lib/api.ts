@@ -1756,6 +1756,128 @@ export async function getCarSalesSummaryDetail(orderNo: number): Promise<CarSale
   return fetchAPI(`/car/sales-summary/${orderNo}`)
 }
 
+// ─── CRR250C: รายงานใบสั่งซื้อ/ขอซื้อรถยนต์และลูกหนี้คงค้าง (Outstanding Car Booking Orders & AR by Customer - BIKAM4 + BIKOM5) ────
+
+export interface CarArReceiptItem {
+  receipt_doc_code: string
+  receipt_doc_name: string
+  receipt_no: number
+  receipt_date: string
+  receipt_amount: number
+  receipt_type: string
+}
+
+export interface CarArOutstandingItem {
+  company_code: string
+  branch_code: string
+  branch_name: string
+  customer_code: string
+  customer_name: string
+  customer_address1?: string
+  customer_address2?: string
+  customer_phone?: string
+  customer_tax_id?: string
+  department_code: string
+  department_name: string
+  doc_code: string
+  doc_name: string
+  doc_no: number
+  seq_no: number
+  doc_date: string
+  due_date: string
+  amount: number
+  balance: number
+  paid_amount: number
+  payment_status: "PAID" | "PARTIAL" | "UNPAID"
+  payment_status_text: string
+  status: string
+  chassis_no?: string
+  engine_no?: string
+  model_code?: string
+  model_name?: string
+  color_code?: string
+  color_name?: string
+  order_no?: number
+  vehicle_price?: number
+  vehicle_down_payment?: number
+  vehicle_net_amount?: number
+  receipts?: CarArReceiptItem[]
+}
+
+export interface CarArOutstandingFilterParams {
+  search?: string
+  company_code?: string
+  branch_code?: string
+  department_code?: string
+  date_from?: string
+  date_to?: string
+  customer_from?: string
+  customer_to?: string
+  doc_no_from?: number
+  doc_no_to?: number
+  doc_code?: string
+  outstanding_only?: boolean
+  select_by?: string
+  report_type?: string
+  page?: number
+  page_size?: number
+  limit?: number
+  offset?: number
+}
+
+export interface CarArOutstandingResponse {
+  items: CarArOutstandingItem[]
+  total: number
+  page: number
+  page_size: number
+  total_pages: number
+  summary: {
+    total_records: number
+    total_amount: number
+    total_balance: number
+    total_paid: number
+  }
+}
+
+export async function getCarArOutstanding(
+  params: CarArOutstandingFilterParams = {}
+): Promise<CarArOutstandingResponse> {
+  const q = new URLSearchParams()
+  if (params.search) q.set("search", params.search)
+  if (params.company_code) q.set("company_code", params.company_code)
+  if (params.branch_code) q.set("branch_code", params.branch_code)
+  if (params.department_code) q.set("department_code", params.department_code)
+  if (params.date_from) q.set("date_from", params.date_from)
+  if (params.date_to) q.set("date_to", params.date_to)
+  if (params.customer_from) q.set("customer_from", params.customer_from)
+  if (params.customer_to) q.set("customer_to", params.customer_to)
+  if (params.doc_no_from !== undefined) q.set("doc_no_from", params.doc_no_from.toString())
+  if (params.doc_no_to !== undefined) q.set("doc_no_to", params.doc_no_to.toString())
+  if (params.doc_code) q.set("doc_code", params.doc_code)
+  if (params.outstanding_only !== undefined) q.set("outstanding_only", params.outstanding_only ? "true" : "false")
+  if (params.select_by) q.set("select_by", params.select_by)
+  if (params.report_type) q.set("report_type", params.report_type)
+  if (params.page !== undefined) q.set("page", params.page.toString())
+  if (params.page_size !== undefined) q.set("page_size", params.page_size.toString())
+  if (params.limit !== undefined) q.set("limit", params.limit.toString())
+  if (params.offset !== undefined) q.set("offset", params.offset.toString())
+  return fetchAPI(`/car/ar-outstanding?${q.toString()}`)
+}
+
+export async function getCarArOutstandingDetail(
+  docNo: number,
+  docCode?: string,
+  companyCode: string = "99",
+  branchCode?: string
+): Promise<CarArOutstandingItem> {
+  const q = new URLSearchParams()
+  if (docCode) q.set("doc_code", docCode)
+  if (companyCode) q.set("company_code", companyCode)
+  if (branchCode) q.set("branch_code", branchCode)
+  const qs = q.toString() ? `?${q.toString()}` : ""
+  return fetchAPI(`/car/ar-outstanding/${docNo}${qs}`)
+}
+
 export async function getVehicleInventory(search?: string, limit: number = 100, offset: number = 0): Promise<VehicleInventoryResponse> {
   const params = new URLSearchParams()
   if (search) params.set("search", search)
