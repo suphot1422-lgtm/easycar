@@ -147,6 +147,43 @@ class UpdateInvoiceRequest(BaseModel):
     items: Optional[List[CreateInvoiceItemRequest]] = None
 
 
+class CreateCreditNoteItemRequest(BaseModel):
+    seq_no: Optional[int] = 1
+    product_code: str
+    warehouse: Optional[str] = "MKS"
+    original_qty: Optional[float] = 1.0
+    return_qty: Optional[float] = 1.0
+    original_price: Optional[float] = 0.0
+    unit_price: Optional[float] = 0.0
+    adjust_amount: Optional[float] = 0.0
+    note: Optional[str] = None
+
+
+class CreateCreditNoteRequest(BaseModel):
+    doc_type: str = "15"  # 15 = Credit Note (ใบลดหนี้), 13 = Debit Note (ใบเพิ่มหนี้)
+    action: str = "3"  # 1 = ปรับปรุงราคา/ต้นทุน, 3 = รับคืนสินค้า, 4 = ยกเลิกใบกำกับภาษี
+    doc_no: Optional[str] = None
+    ref_doc_no: Optional[str] = None  # Reference Sales Invoice No.
+    company_code: str = "99"
+    branch_code: str = "00"
+    customer_code: str
+    process_date: Optional[str] = None
+    period_gl: Optional[str] = None
+    credit_days: int = 30
+    department_code: str = "62"
+    warehouse: str = "MKS"
+    vat_status: str = "Y"
+    vat_pct: float = 7.0
+    vat_type: str = "E"  # I = รวมใน, E = แยกนอก
+    reason_code: Optional[str] = None
+    note1: Optional[str] = None
+    note2: Optional[str] = None
+    note3: Optional[str] = None
+    items: List[CreateCreditNoteItemRequest]
+    user_id: str = "OPUSER"
+
+
+
 
 # ─── 1. ARM110C / BIL120C / BIL130C: List Customer Sales Orders ─────────────
 @router.get("/orders")
@@ -856,8 +893,12 @@ def list_deliveries_and_invoices(
         params["s"] = s
 
     if doc_type and doc_type.upper() != "ALL":
-        if doc_type.upper() == "RETURN":
-            conditions.append('(a."AMTAM1" < 0 OR a."DCDAM1" IN (\'171\', \'172\'))')
+        if doc_type.upper() in ["RETURN", "CREDIT_NOTE"]:
+            conditions.append('(a."AMTAM1" < 0 OR a."DCDAM1" IN (\'171\', \'172\', \'151\', \'153\', \'154\', \'131\', \'133\') OR a."DNOAM1" ILIKE \'%CN%\' OR a."DNOAM1" ILIKE \'%DN%\')')
+        elif doc_type.upper() == "CREDIT_ONLY":
+            conditions.append('(a."AMTAM1" < 0 OR a."DCDAM1" IN (\'171\', \'172\', \'151\', \'153\', \'154\') OR a."DNOAM1" ILIKE \'%CN%\')')
+        elif doc_type.upper() == "DEBIT_ONLY":
+            conditions.append('(a."DCDAM1" IN (\'131\', \'133\') OR a."DNOAM1" ILIKE \'%DN%\')')
         else:
             conditions.append('TRIM(a."DCDAM1") = :dtype')
             params["dtype"] = doc_type.strip()
@@ -919,14 +960,25 @@ def list_deliveries_and_invoices(
         item["balance_amount"] = float(item["balance_amount"])
         # Human readable doc description
         code = item.get("doc_code")
+        amt = item.get("total_amount", 0.0)
+        dno = str(item.get("doc_no", "")).upper()
         if code == "115":
             item["doc_name"] = "ใบส่งสินค้า"
-        elif code == "125":
-            item["doc_name"] = "ใบกำกับภาษีศูนย์บริการ"
         elif code == "175":
             item["doc_name"] = "ใบกำกับภาษี/ส่งของ"
-        elif code in ["171", "172"]:
-            item["doc_name"] = "ใบลดหนี้/รับคืน"
+        elif code in ["151", "153", "154", "171", "172"] or amt < 0 or "CN" in dno:
+            if code == "151" or "PASCN" in dno:
+                item["doc_name"] = "ใบลดหนี้ปรับปรุงราคา (Credit Note)"
+            elif code == "153" or "SVCRN" in dno:
+                item["doc_name"] = "ใบลดหนี้รับคืนสินค้า/บริการ (Credit Note)"
+            elif code == "154":
+                item["doc_name"] = "ใบลดหนี้ยกเลิกใบกำกับภาษี (Credit Note - Cancel)"
+            else:
+                item["doc_name"] = "ใบลดหนี้/รับคืน (Credit Note)"
+        elif code in ["131", "133"] or "DN" in dno:
+            item["doc_name"] = "ใบเพิ่มหนี้ (Debit Note)"
+        elif code == "125":
+            item["doc_name"] = "ใบกำกับภาษีศูนย์บริการ"
         else:
             item["doc_name"] = f"เอกสารรหัส {code}"
         items.append(item)
@@ -976,10 +1028,25 @@ def get_invoice_details(doc_no: str, db: Session = Depends(get_db)):
     header["total_amount"] = float(header.get("AMTAM1") or 0.0)
     header["balance_amount"] = float(header.get("BALAM1") or 0.0)
     doc_code = str(header.get("DCDAM1") or "").strip()
+    amt = float(header.get("AMTAM1") or 0.0)
+    dno = str(header.get("DNOAM1") or "").upper()
     if doc_code == "115":
         header["doc_name"] = "ใบส่งสินค้า"
     elif doc_code == "175":
         header["doc_name"] = "ใบกำกับภาษี/ส่งของ"
+    elif doc_code in ["151", "153", "154", "171", "172"] or amt < 0 or "CN" in dno:
+        if doc_code == "151" or "PASCN" in dno:
+            header["doc_name"] = "ใบลดหนี้ปรับปรุงราคา (Credit Note)"
+        elif doc_code == "153" or "SVCRN" in dno:
+            header["doc_name"] = "ใบลดหนี้รับคืนสินค้า/บริการ (Credit Note)"
+        elif doc_code == "154":
+            header["doc_name"] = "ใบลดหนี้ยกเลิกใบกำกับภาษี (Credit Note - Cancel)"
+        else:
+            header["doc_name"] = "ใบลดหนี้ (Credit Note)"
+    elif doc_code in ["131", "133"] or "DN" in dno:
+        header["doc_name"] = "ใบเพิ่มหนี้ (Debit Note)"
+    elif doc_code == "125":
+        header["doc_name"] = "ใบกำกับภาษีศูนย์บริการ"
     else:
         header["doc_name"] = f"เอกสารรหัส {doc_code}"
 
@@ -1425,6 +1492,199 @@ def update_sales_invoice(doc_no: str, req: UpdateInvoiceRequest, db: Session = D
         "message": f"แก้ไขเอกสารเลขที่ {doc_no} สำเร็จเรียบร้อย",
         "doc_no": doc_no,
     }
+
+
+# ─── 5.4 ARM150C: Create Debit / Credit Note ─────────────────────────────────
+@router.post("/credit-notes")
+def create_credit_note(
+    req: CreateCreditNoteRequest,
+    db: Session = Depends(get_db),
+):
+    """
+    Create Debit / Credit Note by Sales Invoice (ARM150C / AS400 ARM150 - BIKAM1 & BIKAM2)
+    """
+    if not req.customer_code:
+        raise HTTPException(status_code=400, detail="กรุณาระบุรหัสลูกค้า")
+
+    if not req.items or len(req.items) == 0:
+        raise HTTPException(status_code=400, detail="กรุณาระบุรายการสินค้าอย่างน้อย 1 รายการ")
+
+    # Combine doc_type and action to 3-digit AS/400 code (e.g. 153, 151, 154, 131, 133)
+    dtype = (req.doc_type or "15").strip()
+    action = (req.action or "3").strip()
+    doc_code = f"{dtype}{action}"
+
+    # Auto generate doc_no if not provided
+    doc_no = req.doc_no.strip() if req.doc_no else None
+    if not doc_no:
+        prefix = "CN26" if dtype == "15" else "DN26"
+        sql_max = text("""
+            SELECT MAX(CAST(NULLIF(REGEXP_REPLACE("DNOAM1", '[^0-9]', '', 'g'), '') AS INTEGER))
+            FROM iszdta."BIKAM1"
+            WHERE TRIM("DCDAM1") = :dcd OR "DNOAM1" LIKE :pfx
+        """)
+        max_num = db.execute(sql_max, {"dcd": doc_code, "pfx": f"{prefix}%"}).scalar() or 26000000
+        doc_no = f"{prefix}{str(max_num + 1)[-4:]}"
+
+    date_num = parse_date_to_as400_yymmdd(req.process_date)
+
+    # Calculate due date
+    try:
+        inv_dt = datetime.datetime.strptime(str(date_num).zfill(6), "%y%m%d")
+        due_dt = inv_dt + datetime.timedelta(days=req.credit_days)
+        due_date_num = int(due_dt.strftime("%y%m%d"))
+    except Exception:
+        due_date_num = date_num
+
+    # Calculate line items and totals
+    subtotal = 0.0
+    for it in req.items:
+        amt = float(it.adjust_amount) if it.adjust_amount and float(it.adjust_amount) > 0 else (float(it.return_qty or 1.0) * float(it.unit_price or 0.0))
+        subtotal += amt
+
+    has_vat = req.vat_status == "Y"
+    if has_vat:
+        if req.vat_type == "I":
+            vat_amount = round(subtotal * (req.vat_pct / (100.0 + req.vat_pct)), 2)
+            pre_vat = subtotal - vat_amount
+            total_net = subtotal
+        else:
+            vat_amount = round(subtotal * (req.vat_pct / 100.0), 2)
+            pre_vat = subtotal
+            total_net = subtotal + vat_amount
+    else:
+        vat_amount = 0.0
+        pre_vat = subtotal
+        total_net = subtotal
+
+    # For Credit Note (15), amount in BIKAM1 is negative AS/400 standard (Z-SUB)
+    is_credit_note = dtype == "15"
+    signed_amt = -abs(total_net) if is_credit_note else abs(total_net)
+
+    full_notes = " ".join(filter(None, [req.note1, req.note2, req.note3])).strip()
+
+    # 1. Insert Header BIKAM1
+    sql_am1 = text("""
+        INSERT INTO iszdta."BIKAM1" (
+            "CMPAM1", "BRNAM1", "YARAM1", "CNOAM1", "DCDAM1", "DNOAM1", 
+            "SEQAM1", "AMTAM1", "BALAM1", "IDTAM1", "DDTAM1", "CYTAM1", 
+            "STSAM1", "DEPAM1", "CRTAM1", "ORDAM1", "SERAM1"
+        ) VALUES (
+            :cmp, :brn, 26, :cno, :dcd, :dno,
+            1, :amt, :bal, :idate, :ddate, 'THB',
+            'A', :dep, :crt, :ref_doc, :note
+        )
+    """)
+    db.execute(sql_am1, {
+        "cmp": req.company_code[:2],
+        "brn": req.branch_code[:2],
+        "cno": req.customer_code[:10],
+        "dcd": doc_code,
+        "dno": doc_no,
+        "amt": signed_amt,
+        "bal": signed_amt,
+        "idate": date_num,
+        "ddate": due_date_num,
+        "dep": req.department_code[:2],
+        "crt": req.credit_days,
+        "ref_doc": (req.ref_doc_no or "")[:15],
+        "note": full_notes[:20],
+    })
+
+    # Numeric doc no for BIKOM2 and BIKST3
+    try:
+        doc_no_numeric = int("".join(filter(str.isdigit, doc_no)))
+    except Exception:
+        doc_no_numeric = 1
+
+    # 2. Insert Items into BIKOM2 and BIKST3
+    for idx, item in enumerate(req.items, start=1):
+        item_qty = float(item.return_qty or 1.0)
+        item_upr = float(item.unit_price or 0.0)
+        item_amt = float(item.adjust_amount) if item.adjust_amount and float(item.adjust_amount) > 0 else (item_qty * item_upr)
+        item_vat = round(item_amt * (req.vat_pct / 100.0), 2) if has_vat else 0.0
+
+        sql_om2 = text("""
+            INSERT INTO iszdta."BIKOM2" (
+                "STSOM2", "YAROM2", "CMPOM2", "BRNOM2", "DCDOM2", "DNOOM2", 
+                "SEQOM2", "IDTOM2", "RCDOM2", "RNOOM2", "RSQOM2", "RDTOM2", 
+                "DEPOM2", "CNOOM2", "PRDOM2", "SQ1OM2", "UP1OM2", "FWHOM2", 
+                "SPROM2", "VATOM2", "VPCOM2"
+            ) VALUES (
+                'A', 26, :cmp, :brn, :dcd, :dno,
+                :seq, :idate, '101', :rno, :rsq, :idate,
+                :dep, :cno, :prd, :sqty, :upr, :whs,
+                'L', :vat, :vp
+            )
+        """)
+        db.execute(sql_om2, {
+            "cmp": req.company_code[:2],
+            "brn": req.branch_code[:2],
+            "dcd": doc_code,
+            "dno": doc_no_numeric,
+            "seq": idx,
+            "idate": date_num,
+            "rno": int("".join(filter(str.isdigit, req.ref_doc_no or "0")) or 0),
+            "rsq": item.seq_no or idx,
+            "dep": req.department_code[:2],
+            "cno": req.customer_code[:10],
+            "prd": item.product_code[:20],
+            "sqty": item_qty,
+            "upr": item_upr,
+            "whs": (item.warehouse or req.warehouse or "MKS")[:5],
+            "vat": "Y" if has_vat else "N",
+            "vp": req.vat_pct if has_vat else 0.0,
+        })
+
+        sql_st3 = text("""
+            INSERT INTO iszdta."BIKST3" (
+                "STSST3", "YARST3", "CMPST3", "BRNST3", "DCDST3", "DNOST3", 
+                "SEQST3", "IDTST3", "DEPST3", "CNOST3", "PRDST3", "SQ1ST3", 
+                "UP1ST3", "FWHST3", "VATST3", "VPCST3", "VAMST3", "RNOST3"
+            ) VALUES (
+                'A', 26, :cmp, :brn, :dcd, :dno,
+                :seq, :idate, :dep, :cno, :prd, :sqty,
+                :upr, :whs, :vat, :vp, :vam, :rno
+            )
+        """)
+        db.execute(sql_st3, {
+            "cmp": req.company_code[:2],
+            "brn": req.branch_code[:2],
+            "dcd": doc_code,
+            "dno": doc_no_numeric,
+            "seq": idx,
+            "idate": date_num,
+            "dep": req.department_code[:2],
+            "cno": req.customer_code[:10],
+            "prd": item.product_code[:20],
+            "sqty": item_qty,
+            "upr": item_upr,
+            "whs": (item.warehouse or req.warehouse or "MKS")[:5],
+            "vat": "Y" if has_vat else "N",
+            "vp": req.vat_pct if has_vat else 0.0,
+            "vam": item_vat,
+            "rno": int("".join(filter(str.isdigit, req.ref_doc_no or "0")) or 0),
+        })
+
+    # 3. If referenced sales invoice provided, offset its balance in BIKAM1
+    if req.ref_doc_no and is_credit_note:
+        sql_offset = text("""
+            UPDATE iszdta."BIKAM1"
+            SET "BALAM1" = GREATEST(0, "BALAM1" - :adj)
+            WHERE TRIM("DNOAM1") = :ref_doc
+        """)
+        db.execute(sql_offset, {"adj": total_net, "ref_doc": req.ref_doc_no.strip()})
+
+    db.commit()
+
+    return {
+        "message": f"บันทึก{'ใบลดหนี้' if is_credit_note else 'ใบเพิ่มหนี้'}เลขที่ {doc_no} สำเร็จเรียบร้อย",
+        "doc_no": doc_no,
+        "doc_code": doc_code,
+        "total_amount": round(total_net, 2),
+        "signed_amount": round(signed_amt, 2),
+    }
+
 
 
 
