@@ -212,7 +212,9 @@ export default function ARM140CPage() {
     setLoading(true)
     setError(null)
     try {
-      const res = await fetch("/api/v1/general-sales/invoices?limit=500&branch_code=00&company_code=99&exclude_credit_notes=true")
+      const res = await fetch(
+        "/api/v1/general-sales/invoices?limit=500&branch_code=00&company_code=99&exclude_credit_notes=true&exclude_service_parts=true"
+      )
       if (!res.ok) throw new Error("ไม่สามารถโหลดข้อมูลใบส่งสินค้า/ใบกำกับภาษีได้")
       const data = await res.json()
       setInvoices(data.items || [])
@@ -558,7 +560,13 @@ export default function ARM140CPage() {
       )
     }
 
-    return result.sort((a, b) => as400SortCompare(a.doc_no, b.doc_no))
+    return result.sort((a, b) => {
+      // Sort newest date first, then newest doc_no first (AS/400 standard)
+      const dateA = a.doc_date || 0
+      const dateB = b.doc_date || 0
+      if (dateA !== dateB) return dateB - dateA
+      return as400SortCompare(b.doc_no, a.doc_no)
+    })
   }, [invoices, docTypeFilter, searchTerm])
 
   // Pagination Calculations
@@ -647,9 +655,9 @@ export default function ARM140CPage() {
   ])
 
   return (
-    <div className="flex flex-col min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 font-sans pb-16">
+    <div className="flex flex-col flex-1 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 font-sans min-h-0">
       {/* ─── 1. Header Banner (AS/400 Standard) ─────────────────────────── */}
-      <header className="bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-6 py-4 sticky top-0 z-20 shadow-sm">
+      <header className="bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-6 py-3.5 shadow-xs shrink-0">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
             <div className="flex items-center gap-2">
@@ -767,7 +775,6 @@ export default function ARM140CPage() {
             {[
               { id: "ALL", label: "ทั้งหมด" },
               { id: "175", label: "175: ใบกำกับภาษี/ส่งของ" },
-              { id: "125", label: "125: ใบกำกับภาษีขายสด" },
               { id: "115", label: "115: ใบส่งสินค้า" },
             ].map((f) => (
               <Button
@@ -793,21 +800,22 @@ export default function ARM140CPage() {
       </header>
 
       {/* ─── 2. Master Table ────────────────────────────────────────────── */}
-      <main className="flex-1 p-6 pb-28">
-        <div className="flex items-center justify-between mb-2">
-          <span className="text-xs text-blue-700 dark:text-blue-400 font-medium">
-            💡 ดับเบิลคลิกที่แถวเพื่อดูรายละเอียดและแบบพิมพ์เอกสาร (F1) หรือคลิกเปิดเอกสาร (F6) เพื่อเปิดใบส่งสินค้า/ใบกำกับภาษีใหม่
+      <main className="flex-1 px-6 py-3.5 space-y-3 flex flex-col min-h-0">
+        <div className="flex items-center justify-between shrink-0">
+          <span className="text-xs text-blue-700 dark:text-blue-400 font-medium flex items-center gap-1.5">
+            <FileText className="w-3.5 h-3.5 text-blue-600" />
+            ดับเบิลคลิกที่แถวเพื่อดูรายละเอียดและแบบพิมพ์เอกสาร (F1) หรือคลิกเปิดเอกสาร (F6) เพื่อเปิดใบส่งสินค้า/ใบกำกับภาษีใหม่
           </span>
           <span className="text-xs text-slate-500 font-mono">
             แสดง {paginatedInvoices.length} จาก {filteredInvoices.length} รายการ
           </span>
         </div>
 
-        <div className="bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
-          <div className="overflow-x-auto">
+        <div className="bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 shadow-xs overflow-hidden flex flex-col flex-1 min-h-0">
+          <div className="overflow-x-auto flex-1">
             <Table>
-              <TableHeader className="bg-slate-100 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-700">
-                <TableRow>
+              <TableHeader className="bg-slate-100 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-700 sticky top-0 z-10 shadow-xs">
+                <TableRow className="border-b border-slate-200 dark:border-slate-700">
                   <TableHead className="w-[150px] font-bold text-slate-700 dark:text-slate-200 text-xs">
                     เลขที่เอกสาร
                   </TableHead>
@@ -1934,10 +1942,10 @@ export default function ARM140CPage() {
         </DialogContent>
       </Dialog>
 
-      {/* ─── 7. Sticky Bottom Action Bar with Approved ARM130C Style ───── */}
-      <footer className="sticky bottom-0 z-40 flex items-center justify-between px-3 py-1.5 border-t border-border/80 bg-muted/40 shrink-0 text-xs select-none">
+      {/* ─── 7. Bottom Action Bar ────────────────────────────────────────── */}
+      <footer className="flex items-center justify-between px-4 py-2 border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shrink-0 text-xs select-none shadow-sm mt-auto">
         {/* Counters & Amount Summary */}
-        <div className="flex items-center gap-3 text-muted-foreground flex-wrap">
+        <div className="flex items-center gap-3 text-slate-600 dark:text-slate-400 flex-wrap">
           <span>
             รวมทั้งหมด: <strong className="text-foreground font-mono">{filteredInvoices.length}</strong> ฉบับ
           </span>

@@ -876,6 +876,7 @@ def list_deliveries_and_invoices(
     branch_code: Optional[str] = Query(None, description="Branch code e.g. 00"),
     department_code: Optional[str] = Query(None, description="Department code e.g. 62"),
     exclude_credit_notes: bool = Query(False, description="Exclude Credit Notes / negative amounts"),
+    exclude_service_parts: bool = Query(True, description="Exclude Parts & Service invoices (PATIN, SVTAX, ARADT, and doc code 125)"),
     sort_by: Optional[str] = Query("DATE", description="DATE, DUE_DATE, CUSTOMER"),
     limit: int = Query(100, ge=1, le=500),
     offset: int = Query(0, ge=0),
@@ -902,12 +903,17 @@ def list_deliveries_and_invoices(
     if exclude_credit_notes:
         conditions.append('(a."AMTAM1" >= 0 AND a."DCDAM1" NOT IN (\'151\', \'153\', \'154\', \'171\', \'172\') AND a."DNOAM1" NOT ILIKE \'%CN%\')')
 
+    if exclude_service_parts:
+        conditions.append('(a."DCDAM1" != \'125\' AND a."DNOAM1" NOT ILIKE \'PATIN%\' AND a."DNOAM1" NOT ILIKE \'SVTAX%\' AND a."DNOAM1" NOT ILIKE \'ARADT%\')')
+
     if search:
         s = f"%{search.strip()}%"
         conditions.append("""
             (TRIM(a."DNOAM1") ILIKE :s 
              OR a."CNOAM1" ILIKE :s 
-             OR c."TNMCM1" ILIKE :s)
+             OR c."TNMCM1" ILIKE :s
+             OR r4."NARRT4" ILIKE :s
+             OR s1."TNMSV1" ILIKE :s)
         """)
         params["s"] = s
 
@@ -931,10 +937,24 @@ def list_deliveries_and_invoices(
     elif sort_by == "CUSTOMER":
         order_clause = 'a."CNOAM1" ASC, a."IDTAM1" DESC'
 
+    join_clause = """
+        LEFT JOIN iszdta."BIKCM1" c ON TRIM(a."CNOAM1") = TRIM(c."CNOCM1")
+        LEFT JOIN LATERAL (
+            SELECT "NARRT4" FROM iszdta."BIKRT4" 
+            WHERE TRIM("CNORT4") = TRIM(a."CNOAM1") AND "NARRT4" IS NOT NULL AND TRIM("NARRT4") != ''
+            ORDER BY "IDTRT4" DESC LIMIT 1
+        ) r4 ON true
+        LEFT JOIN LATERAL (
+            SELECT "TNMSV1" FROM iszdta."BIKSV1" 
+            WHERE TRIM("CNOSV1") = TRIM(a."CNOAM1") AND "TNMSV1" IS NOT NULL AND TRIM("TNMSV1") != ''
+            ORDER BY "SDTSV1" DESC LIMIT 1
+        ) s1 ON true
+    """
+
     sql_count = text(f"""
         SELECT COUNT(*) 
         FROM iszdta."BIKAM1" a
-        LEFT JOIN iszdta."BIKCM1" c ON TRIM(a."CNOAM1") = TRIM(c."CNOCM1")
+        {join_clause}
         WHERE {where_clause}
     """)
     total = db.execute(sql_count, params).scalar() or 0
@@ -942,7 +962,7 @@ def list_deliveries_and_invoices(
     sql_sum = text(f"""
         SELECT COALESCE(SUM(a."AMTAM1"), 0), COALESCE(SUM(a."BALAM1"), 0)
         FROM iszdta."BIKAM1" a
-        LEFT JOIN iszdta."BIKCM1" c ON TRIM(a."CNOAM1") = TRIM(c."CNOCM1")
+        {join_clause}
         WHERE {where_clause}
     """)
     sum_res = db.execute(sql_sum, params).fetchone()
@@ -957,13 +977,18 @@ def list_deliveries_and_invoices(
             a."IDTAM1" AS doc_date,
             a."DDTAM1" AS due_date,
             TRIM(a."CNOAM1") AS customer_code,
-            TRIM(c."TNMCM1") AS customer_name,
+            COALESCE(
+                NULLIF(TRIM(c."TNMCM1"), ''),
+                NULLIF(TRIM(REGEXP_REPLACE(REGEXP_REPLACE(r4."NARRT4", '^.*?(นาย|นางสาว|น\\\\.ส\\\\.|นาง|บจก\\\\.|บริษัท|หจก\\\\.|หสน\\\\.)', '\\\\1'), '\\\\s+', ' ')), ''),
+                NULLIF(TRIM(r4."NARRT4"), ''),
+                NULLIF(TRIM(s1."TNMSV1"), '')
+            ) AS customer_name,
             COALESCE(a."AMTAM1", 0) AS total_amount,
             COALESCE(a."BALAM1", 0) AS balance_amount,
             TRIM(a."DEPAM1") AS department_code,
             TRIM(a."CYTAM1") AS currency_code
         FROM iszdta."BIKAM1" a
-        LEFT JOIN iszdta."BIKCM1" c ON TRIM(a."CNOAM1") = TRIM(c."CNOCM1")
+        {join_clause}
         WHERE {where_clause}
         ORDER BY {order_clause}
         LIMIT :limit OFFSET :offset
@@ -1025,16 +1050,27 @@ def get_invoice_details(doc_no: str, db: Session = Depends(get_db)):
     sql_header = text("""
         SELECT 
             a.*,
-            COALESCE(NULLIF(TRIM(c."TNMCM1"), ''), s.tnm, TRIM(a."CNOAM1")) AS customer_name,
+            COALESCE(
+                NULLIF(TRIM(c."TNMCM1"), ''),
+                NULLIF(TRIM(REGEXP_REPLACE(REGEXP_REPLACE(r4."NARRT4", '^.*?(นาย|นางสาว|น\\.ส\\.|นาง|บจก\\.|บริษัท|หจก\\.|หสน\\.)', '\\1'), '\\s+', ' ')), ''),
+                NULLIF(TRIM(r4."NARRT4"), ''),
+                NULLIF(TRIM(s1."TNMSV1"), ''),
+                TRIM(a."CNOAM1")
+            ) AS customer_name,
             TRIM(c."TA1CM1") AS customer_address1,
             TRIM(c."TA2CM1") AS customer_address2
         FROM iszdta."BIKAM1" a
         LEFT JOIN iszdta."BIKCM1" c ON TRIM(a."CNOAM1") = TRIM(c."CNOCM1")
-        LEFT JOIN (
-            SELECT DISTINCT ON (TRIM("CNOSV1")) TRIM("CNOSV1") AS cno, TRIM("TNMSV1") AS tnm
-            FROM iszdta."BIKSV1"
-            WHERE "TNMSV1" IS NOT NULL AND TRIM("TNMSV1") != ''
-        ) s ON TRIM(a."CNOAM1") = s.cno
+        LEFT JOIN LATERAL (
+            SELECT "NARRT4" FROM iszdta."BIKRT4" 
+            WHERE TRIM("CNORT4") = TRIM(a."CNOAM1") AND "NARRT4" IS NOT NULL AND TRIM("NARRT4") != ''
+            ORDER BY "IDTRT4" DESC LIMIT 1
+        ) r4 ON true
+        LEFT JOIN LATERAL (
+            SELECT "TNMSV1" FROM iszdta."BIKSV1" 
+            WHERE TRIM("CNOSV1") = TRIM(a."CNOAM1") AND "TNMSV1" IS NOT NULL AND TRIM("TNMSV1") != ''
+            ORDER BY "SDTSV1" DESC LIMIT 1
+        ) s1 ON true
         WHERE TRIM(a."DNOAM1") = :dno
         LIMIT 1
     """)
