@@ -254,6 +254,89 @@ def list_sales_orders(
     }
 
 
+# ─── 1.1 ARM130C: List Approved / Pending Sales Orders for Delivery (OM1SFL) ──
+@router.get("/orders/pending-delivery")
+def list_pending_delivery_orders(
+    customer_code: Optional[str] = Query(None, description="Filter by customer code"),
+    limit: int = Query(100, ge=1, le=500),
+    db: Session = Depends(get_db),
+):
+    """
+    List Customer Sales Orders with outstanding balances available for delivery billing (ARM130C - OM1SFL)
+    """
+    conditions = ["ot.\"BO1OT1\" > 0", "o.\"STSOM1\" != 'C'"]
+    params: Dict[str, Any] = {"limit": limit}
+
+    if customer_code:
+        conditions.append("TRIM(o.\"CNOOM1\") = :cno")
+        params["cno"] = customer_code.strip()
+
+    where_clause = " AND ".join(conditions)
+
+    sql = text(f"""
+        SELECT 
+            o."ORDOM1" AS order_no,
+            o."ODTOM1" AS order_date,
+            TRIM(o."CNOOM1") AS customer_code,
+            COALESCE(NULLIF(TRIM(c."TNMCM1"), ''), s.tnm, TRIM(o."CNOOM1")) AS customer_name,
+            o."APPOM1" AS is_approved,
+            o."CRTOM1" AS credit_days,
+            o."DEPOM1" AS department_code,
+            o."SPROM1" AS delivery_method,
+            ot."SEQOT1" AS seq_no,
+            TRIM(ot."PRDOT1") AS product_code,
+            COALESCE(NULLIF(TRIM(p."TN1PM1"), ''), NULLIF(TRIM(p."EN1PM1"), ''), TRIM(ot."PRDOT1")) AS product_name,
+            COALESCE(ot."QO1OT1", 0) AS order_qty,
+            COALESCE(ot."BO1OT1", 0) AS balance_qty,
+            COALESCE(ot."UP1OT1", 0) AS unit_price,
+            COALESCE(TRIM(ot."WHSOT1"), 'MKS') AS warehouse
+        FROM iszdta."BIKOM1" o
+        JOIN iszdta."BIKOT1" ot ON o."ORDOM1" = ot."ORDOT1"
+        LEFT JOIN iszdta."BIKCM1" c ON TRIM(o."CNOOM1") = TRIM(c."CNOCM1")
+        LEFT JOIN (
+            SELECT DISTINCT ON (TRIM("CNOSV1")) TRIM("CNOSV1") AS cno, TRIM("TNMSV1") AS tnm
+            FROM iszdta."BIKSV1"
+            WHERE "TNMSV1" IS NOT NULL AND TRIM("TNMSV1") != ''
+        ) s ON TRIM(o."CNOOM1") = s.cno
+        LEFT JOIN iszdta."BIKPM1" p ON TRIM(ot."PRDOT1") = TRIM(p."ITNPM1")
+        WHERE {where_clause}
+        ORDER BY o."ODTOM1" DESC, o."ORDOM1" DESC, ot."SEQOT1" ASC
+        LIMIT :limit
+    """)
+
+    rows = db.execute(sql, params).mappings().fetchall()
+    orders_map: Dict[int, Any] = {}
+
+    for r in rows:
+        ord_no = int(r["order_no"])
+        if ord_no not in orders_map:
+            orders_map[ord_no] = {
+                "order_no": ord_no,
+                "order_date": r["order_date"],
+                "order_date_formatted": format_as400_date(r["order_date"]),
+                "customer_code": r["customer_code"],
+                "customer_name": r["customer_name"],
+                "credit_days": r["credit_days"] or 30,
+                "department_code": r["department_code"] or "62",
+                "delivery_method": r["delivery_method"] or "L",
+                "is_approved": r["is_approved"] == "Y",
+                "items": [],
+            }
+        orders_map[ord_no]["items"].append({
+            "order_no": ord_no,
+            "seq_no": int(r["seq_no"]),
+            "product_code": r["product_code"],
+            "product_name": r["product_name"],
+            "order_qty": float(r["order_qty"]),
+            "balance_qty": float(r["balance_qty"]),
+            "unit_price": float(r["unit_price"]),
+            "warehouse": r["warehouse"],
+            "amount": float(r["balance_qty"]) * float(r["unit_price"]),
+        })
+
+    return list(orders_map.values())
+
+
 # ─── 2. ARM110C: Single Sales Order Details with Items & Deliveries ──────────
 @router.get("/orders/{order_no}")
 def get_sales_order_details(order_no: int, db: Session = Depends(get_db)):
@@ -846,87 +929,7 @@ def list_deliveries_and_invoices(
     }
 
 
-# ─── 5.1 ARM130C: List Approved / Pending Sales Orders for Delivery (OM1SFL) ──
-@router.get("/orders/pending-delivery")
-def list_pending_delivery_orders(
-    customer_code: Optional[str] = Query(None, description="Filter by customer code"),
-    limit: int = Query(100, ge=1, le=500),
-    db: Session = Depends(get_db),
-):
-    """
-    List Customer Sales Orders with outstanding balances available for delivery billing (ARM130C - OM1SFL)
-    """
-    conditions = ["ot.\"BO1OT1\" > 0", "o.\"STSOM1\" != 'C'"]
-    params: Dict[str, Any] = {"limit": limit}
 
-    if customer_code:
-        conditions.append("TRIM(o.\"CNOOM1\") = :cno")
-        params["cno"] = customer_code.strip()
-
-    where_clause = " AND ".join(conditions)
-
-    sql = text(f"""
-        SELECT 
-            o."ORDOM1" AS order_no,
-            o."ODTOM1" AS order_date,
-            TRIM(o."CNOOM1") AS customer_code,
-            COALESCE(NULLIF(TRIM(c."TNMCM1"), ''), s.tnm, TRIM(o."CNOOM1")) AS customer_name,
-            o."APPOM1" AS is_approved,
-            o."CRTOM1" AS credit_days,
-            o."DEPOM1" AS department_code,
-            o."SPROM1" AS delivery_method,
-            ot."SEQOT1" AS seq_no,
-            TRIM(ot."PRDOT1") AS product_code,
-            COALESCE(TRIM(p."NMPPM1"), TRIM(ot."PRDOT1")) AS product_name,
-            COALESCE(ot."QO1OT1", 0) AS order_qty,
-            COALESCE(ot."BO1OT1", 0) AS balance_qty,
-            COALESCE(ot."UP1OT1", 0) AS unit_price,
-            COALESCE(TRIM(ot."WHSOT1"), 'MKS') AS warehouse
-        FROM iszdta."BIKOM1" o
-        JOIN iszdta."BIKOT1" ot ON o."ORDOM1" = ot."ORDOT1"
-        LEFT JOIN iszdta."BIKCM1" c ON TRIM(o."CNOOM1") = TRIM(c."CNOCM1")
-        LEFT JOIN (
-            SELECT DISTINCT ON (TRIM("CNOSV1")) TRIM("CNOSV1") AS cno, TRIM("TNMSV1") AS tnm
-            FROM iszdta."BIKSV1"
-            WHERE "TNMSV1" IS NOT NULL AND TRIM("TNMSV1") != ''
-        ) s ON TRIM(o."CNOOM1") = s.cno
-        LEFT JOIN iszdta."BIKPM1" p ON TRIM(ot."PRDOT1") = TRIM(p."ITNPM1")
-        WHERE {where_clause}
-        ORDER BY o."ODTOM1" DESC, o."ORDOM1" DESC, ot."SEQOT1" ASC
-        LIMIT :limit
-    """)
-
-    rows = db.execute(sql, params).mappings().fetchall()
-    orders_map: Dict[int, Any] = {}
-
-    for r in rows:
-        ord_no = int(r["order_no"])
-        if ord_no not in orders_map:
-            orders_map[ord_no] = {
-                "order_no": ord_no,
-                "order_date": r["order_date"],
-                "order_date_formatted": format_as400_date(r["order_date"]),
-                "customer_code": r["customer_code"],
-                "customer_name": r["customer_name"],
-                "credit_days": r["credit_days"] or 30,
-                "department_code": r["department_code"] or "62",
-                "delivery_method": r["delivery_method"] or "L",
-                "is_approved": r["is_approved"] == "Y",
-                "items": [],
-            }
-        orders_map[ord_no]["items"].append({
-            "order_no": ord_no,
-            "seq_no": int(r["seq_no"]),
-            "product_code": r["product_code"],
-            "product_name": r["product_name"],
-            "order_qty": float(r["order_qty"]),
-            "balance_qty": float(r["balance_qty"]),
-            "unit_price": float(r["unit_price"]),
-            "warehouse": r["warehouse"],
-            "amount": float(r["balance_qty"]) * float(r["unit_price"]),
-        })
-
-    return list(orders_map.values())
 
 
 # ─── 5.2 ARM130C: Single Invoice / Delivery Note Details (with Items) ─────────
@@ -973,7 +976,7 @@ def get_invoice_details(doc_no: str, db: Session = Depends(get_db)):
         SELECT 
             m2."SEQOM2" AS seq_no,
             TRIM(m2."PRDOM2") AS product_code,
-            COALESCE(TRIM(p."NMPPM1"), TRIM(m2."PRDOM2")) AS product_name,
+            COALESCE(NULLIF(TRIM(p."TN1PM1"), ''), NULLIF(TRIM(p."EN1PM1"), ''), TRIM(m2."PRDOM2")) AS product_name,
             COALESCE(m2."SQ1OM2", 0) AS shipped_qty,
             COALESCE(m2."UP1OM2", 0) AS unit_price,
             COALESCE(m2."SQ1OM2" * m2."UP1OM2", 0) AS total_amount,
@@ -1000,7 +1003,7 @@ def get_invoice_details(doc_no: str, db: Session = Depends(get_db)):
             SELECT 
                 ot."SEQOT1" AS seq_no,
                 TRIM(ot."PRDOT1") AS product_code,
-                COALESCE(TRIM(p."NMPPM1"), TRIM(ot."PRDOT1")) AS product_name,
+                COALESCE(NULLIF(TRIM(p."TN1PM1"), ''), NULLIF(TRIM(p."EN1PM1"), ''), TRIM(ot."PRDOT1")) AS product_name,
                 COALESCE(ot."QO1OT1", 1) AS shipped_qty,
                 COALESCE(ot."UP1OT1", 0) AS unit_price,
                 COALESCE(ot."QO1OT1" * ot."UP1OT1", 0) AS total_amount,
