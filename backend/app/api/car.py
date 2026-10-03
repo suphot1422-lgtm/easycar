@@ -6672,6 +6672,19 @@ def list_coupons(
             c."DATCPN" as cut_date_num,
             COALESCE(
                 NULLIF(TRIM(cm."TNMCM1"), ''),
+                (
+                    SELECT TRIM(REGEXP_REPLACE(r."NARRT4", '^.*?(นาย|นางสาว|น\\.ส\\.|นาง|บริษัท|หจก\\.|บจก\\.)', '\\1'))
+                    FROM iszdta."BIKRT4" r
+                    WHERE TRIM(r."CNORT4") = TRIM(m."CNOOM5") AND r."NARRT4" IS NOT NULL AND TRIM(r."NARRT4") != ''
+                    LIMIT 1
+                ),
+                (
+                    SELECT TRIM(REGEXP_REPLACE(r7."NARRT7", '^.*?(นาย|นางสาว|น\\.ส\\.|นาง|บริษัท|หจก\\.|บจก\\.)', '\\1'))
+                    FROM iszdta."BIKRT7" r7
+                    WHERE (TRIM(r7."CNORT7") = TRIM(m."CNOOM5") OR r7."RORRT7" = m."ORDOM5") 
+                      AND r7."NARRT7" IS NOT NULL AND TRIM(r7."NARRT7") != ''
+                    LIMIT 1
+                ),
                 NULLIF(TRIM(CONCAT(
                     CASE WHEN mas."PREMAS" = '1' THEN 'นาย' 
                          WHEN mas."PREMAS" = '2' THEN 'นาง' 
@@ -6686,7 +6699,9 @@ def list_coupons(
             CASE 
                 WHEN TRIM(m."FRDOM5") = 'Y' OR (c."DNOCPN" IS NOT NULL AND TRIM(c."DNOCPN") != '') THEN true
                 ELSE false
-            END as is_cut
+            END as is_cut,
+            inv."APNOM5" as invoice_no,
+            inv."APDOM5" as invoice_date_num
         FROM iszdta."BIKOM5" m
         LEFT JOIN iszdta."BIKCPN" c 
           ON TRIM(m."CMPOM5") = TRIM(c."CMPCPN") 
@@ -6696,6 +6711,12 @@ def list_coupons(
         LEFT JOIN iszdta."BIKCM1" cm ON TRIM(cm."CNOCM1") = TRIM(m."CNOOM5")
         LEFT JOIN iszdta."BIKMAS" mas ON mas."EPNMAS" = CAST(NULLIF(REGEXP_REPLACE(SUBSTRING(TRIM(m."CNOOM5"), 2), '[^0-9]', '', 'g'), '') AS NUMERIC)
         LEFT JOIN iszdta."BIKPM1" pm ON TRIM(pm."ITNPM1") = TRIM(m."PRDOM5")
+        LEFT JOIN LATERAL (
+            SELECT inv_sub."APNOM5", inv_sub."APDOM5"
+            FROM iszdta."BIKOM5" inv_sub 
+            WHERE inv_sub."CMPOM5" = m."CMPOM5" AND inv_sub."BRNOM5" = m."BRNOM5" AND inv_sub."ORDOM5" = m."ORDOM5" AND inv_sub."APNOM5" IS NOT NULL AND inv_sub."APNOM5" > 0
+            LIMIT 1
+        ) inv ON true
         WHERE m."FPDOM5" LIKE 'CP%'
     ),
     cpn_only AS (
@@ -6711,7 +6732,7 @@ def list_coupons(
             TRIM(COALESCE(c."CNOCPN", '')) as customer_code,
             TRIM(COALESCE(c."SERCPN", '')) as chassis_no,
             TRIM(COALESCE(c."STYCPN", '')) as engine_no,
-            '' as model_code,
+            TRIM(COALESCE(m."PRDOM5", '')) as model_code,
             TRIM(COALESCE(c."FPDCPN", '')) as coupon_code,
             COALESCE(c."FQ1CPN", 1) as qty,
             COALESCE(c."FU1CPN", 0) as unit_price,
@@ -6720,6 +6741,19 @@ def list_coupons(
             c."DATCPN" as cut_date_num,
             COALESCE(
                 NULLIF(TRIM(cm."TNMCM1"), ''),
+                (
+                    SELECT TRIM(REGEXP_REPLACE(r."NARRT4", '^.*?(นาย|นางสาว|น\\.ส\\.|นาง|บริษัท|หจก\\.|บจก\\.)', '\\1'))
+                    FROM iszdta."BIKRT4" r
+                    WHERE TRIM(r."CNORT4") = TRIM(c."CNOCPN") AND r."NARRT4" IS NOT NULL AND TRIM(r."NARRT4") != ''
+                    LIMIT 1
+                ),
+                (
+                    SELECT TRIM(REGEXP_REPLACE(r7."NARRT7", '^.*?(นาย|นางสาว|น\\.ส\\.|นาง|บริษัท|หจก\\.|บจก\\.)', '\\1'))
+                    FROM iszdta."BIKRT7" r7
+                    WHERE (TRIM(r7."CNORT7") = TRIM(c."CNOCPN") OR r7."RORRT7" = c."ORDCPN") 
+                      AND r7."NARRT7" IS NOT NULL AND TRIM(r7."NARRT7") != ''
+                    LIMIT 1
+                ),
                 NULLIF(TRIM(CONCAT(
                     CASE WHEN mas."PREMAS" = '1' THEN 'นาย' 
                          WHEN mas."PREMAS" = '2' THEN 'นาง' 
@@ -6730,18 +6764,33 @@ def list_coupons(
                 )), ''),
                 TRIM(c."CNOCPN")
             ) as customer_name,
-            '' as model_name,
-            true as is_cut
+            TRIM(COALESCE(pm."TN1PM1", pm."EN1PM1", m."PRDOM5", '')) as model_name,
+            true as is_cut,
+            inv."APNOM5" as invoice_no,
+            inv."APDOM5" as invoice_date_num
         FROM iszdta."BIKCPN" c
         LEFT JOIN iszdta."BIKCM1" cm ON TRIM(cm."CNOCM1") = TRIM(c."CNOCPN")
         LEFT JOIN iszdta."BIKMAS" mas ON mas."EPNMAS" = CAST(NULLIF(REGEXP_REPLACE(SUBSTRING(TRIM(c."CNOCPN"), 2), '[^0-9]', '', 'g'), '') AS NUMERIC)
+        LEFT JOIN LATERAL (
+            SELECT m_sub."PRDOM5"
+            FROM iszdta."BIKOM5" m_sub 
+            WHERE m_sub."ORDOM5" = c."ORDCPN" AND m_sub."PRDOM5" IS NOT NULL AND TRIM(m_sub."PRDOM5") != ''
+            LIMIT 1
+        ) m ON true
+        LEFT JOIN iszdta."BIKPM1" pm ON TRIM(pm."ITNPM1") = TRIM(m."PRDOM5")
+        LEFT JOIN LATERAL (
+            SELECT inv_sub."APNOM5", inv_sub."APDOM5"
+            FROM iszdta."BIKOM5" inv_sub 
+            WHERE inv_sub."CMPOM5" = c."CMPCPN" AND inv_sub."BRNOM5" = c."BRNCPN" AND inv_sub."ORDOM5" = c."ORDCPN" AND inv_sub."APNOM5" IS NOT NULL AND inv_sub."APNOM5" > 0
+            LIMIT 1
+        ) inv ON true
         WHERE NOT EXISTS (
-            SELECT 1 FROM iszdta."BIKOM5" m 
-            WHERE TRIM(m."CMPOM5") = TRIM(c."CMPCPN") 
-              AND TRIM(m."BRNOM5") = TRIM(c."BRNCPN") 
-              AND m."ORDOM5" = c."ORDCPN" 
-              AND TRIM(m."DCDOM5") = TRIM(c."DCDCPN")
-              AND m."FPDOM5" LIKE 'CP%'
+            SELECT 1 FROM iszdta."BIKOM5" om 
+            WHERE TRIM(om."CMPOM5") = TRIM(c."CMPCPN") 
+              AND TRIM(om."BRNOM5") = TRIM(c."BRNCPN") 
+              AND om."ORDOM5" = c."ORDCPN" 
+              AND TRIM(om."DCDOM5") = TRIM(c."DCDCPN")
+              AND om."FPDOM5" LIKE 'CP%'
         )
     ),
     all_coupons AS (
@@ -6815,6 +6864,32 @@ def list_coupons(
     """)
     rows = db.execute(sql_items, params).mappings().fetchall()
 
+    def get_coupon_title(code: str) -> str:
+        c = (code or "").strip().upper()
+        if c == "CP101175":
+            return "คูปองน้ำมัน (200.-)"
+        elif c == "CP101176":
+            return "คูปองน้ำมัน (400.-)"
+        elif c == "CP105001":
+            return "คูปองน้ำมันส่งมอบ (1,100.-)"
+        elif c == "CP109223":
+            return "คูปองแคมเปญพิเศษ (5,000.-)"
+        elif c == "CP109233":
+            return "คูปองแคมเปญส่วนลด"
+        elif c == "CP120002":
+            return "คูปองของแถมศูนย์บริการ"
+        elif c == "CP120038NA":
+            return "คูปองของแถมศูนย์บริการพิเศษ"
+        elif "วิริยะ" in c:
+            return f"คูปองประกันภัยวิริยะ ({c})"
+        elif "ธนชาต" in c:
+            return f"คูปองประกันภัยธนชาต ({c})"
+        elif c.startswith("CP-INS"):
+            return f"คูปองประกันภัย ({c})"
+        elif c.startswith("CP"):
+            return f"คูปองของแถม ({c})"
+        return c or "ของแถมศูนย์บริการ"
+
     items = []
     for r in rows:
         items.append({
@@ -6834,6 +6909,7 @@ def list_coupons(
             "chassis_no": r["chassis_no"] or "",
             "engine_no": r["engine_no"] or "",
             "coupon_code": r["coupon_code"] or "",
+            "coupon_name": get_coupon_title(r["coupon_code"]),
             "qty": float(r["qty"] or 1),
             "unit_price": float(r["unit_price"] or 0),
             "amount": float(r["amount"] or 0),
@@ -6843,6 +6919,8 @@ def list_coupons(
             "cut_date_raw": int(r["cut_date_num"]) if r["cut_date_num"] else None,
             "seq_no": int(r["seq_no"] or 0),
             "doc_code": r["doc_code"] or "102",
+            "invoice_no": str(int(r["invoice_no"])) if r.get("invoice_no") else "",
+            "invoice_date": format_as400_date(r.get("invoice_date_num")) if r.get("invoice_date_num") else "",
         })
 
     return {
@@ -6858,12 +6936,15 @@ def list_coupons(
 
 @router.get("/coupons/{order_no}")
 def get_coupon_detail(order_no: int, db: Session = Depends(get_db)):
-    """Get single order coupon details for CRM200."""
-    res = list_coupons(search=str(order_no), page=1, limit=10, db=db)
+    """Get coupon details for an order (CRM200 / CRR330)."""
+    res = list_coupons(search=str(order_no), page=1, limit=50, db=db)
     items = [it for it in res["items"] if it["order_no"] == order_no]
     if not items:
         raise HTTPException(status_code=404, detail=f"ไม่พบข้อมูลคูปองของใบขอซื้อเลขที่ {order_no}")
-    return items[0]
+    first = dict(items[0])
+    first["coupons"] = items
+    first["total_coupon_amount"] = sum(c["amount"] for c in items)
+    return first
 
 
 @router.post("/coupons/cut")
