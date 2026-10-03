@@ -38,6 +38,7 @@ import {
   ShoppingBag,
   Edit,
   Save,
+  Eye,
   X,
 } from "lucide-react"
 import { formatCurrency, cn, as400SortCompare, thaiBahtText } from "@/lib/utils"
@@ -964,8 +965,8 @@ export default function ARM140CPage() {
                   <TableHead className="w-[80px] text-center font-bold text-slate-700 dark:text-slate-200 text-xs">
                     สถานะ
                   </TableHead>
-                  <TableHead className="w-[100px] text-center font-bold text-slate-700 dark:text-slate-200 text-xs">
-                    จัดการ
+                  <TableHead className="w-[140px] text-center font-bold text-slate-700 dark:text-slate-200 text-xs">
+                    การดำเนินการ
                   </TableHead>
                 </TableRow>
               </TableHeader>
@@ -1066,16 +1067,29 @@ export default function ARM140CPage() {
                       <TableCell className="text-center">
                         <div className="flex items-center justify-center gap-1">
                           <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              handleEditInvoice(row)
+                            }}
+                            className="h-6 text-[10px] px-1.5 border-blue-300 text-blue-700 hover:bg-blue-50 cursor-pointer gap-0.5"
+                            title="แก้ไขข้อมูลเอกสาร (F5)"
+                          >
+                            <Edit className="w-3 h-3 text-blue-600" />
+                            แก้ไข
+                          </Button>
+                          <Button
                             variant="ghost"
                             size="sm"
                             onClick={(e) => {
                               e.stopPropagation()
                               handleEditInvoice(row)
                             }}
-                            className="h-7 w-7 p-0 text-blue-600 hover:text-blue-800 hover:bg-blue-50 cursor-pointer"
-                            title="แก้ไขเอกสาร"
+                            className="h-6 w-6 p-0 text-slate-600 hover:text-blue-600 cursor-pointer"
+                            title="ดูรายละเอียดเอกสาร"
                           >
-                            <Edit className="w-3.5 h-3.5" />
+                            <Eye className="w-3.5 h-3.5" />
                           </Button>
                           <Button
                             variant="ghost"
@@ -1084,10 +1098,11 @@ export default function ARM140CPage() {
                               e.stopPropagation()
                               handleOpenPrintPreview(row)
                             }}
-                            className="h-7 w-7 p-0 text-slate-600 hover:text-blue-700 hover:bg-slate-100 cursor-pointer"
-                            title="ดูแบบพิมพ์ / พิมพ์เอกสาร"
+                            className="h-6 text-[10px] px-1.5 text-slate-600 hover:text-slate-900 gap-0.5 cursor-pointer"
+                            title="พิมพ์เอกสาร (F2)"
                           >
-                            <Printer className="w-3.5 h-3.5" />
+                            <Printer className="w-3 h-3 text-slate-500" />
+                            พิมพ์
                           </Button>
                         </div>
                       </TableCell>
@@ -2424,113 +2439,141 @@ export default function ARM140CPage() {
         </DialogContent>
       </Dialog>
 
-      {/* ─── 7. Sticky Bottom Action Bar with Real Clickable Buttons ───── */}
-      <footer className="sticky bottom-0 z-40 bg-slate-900 text-white border-t border-slate-800 px-6 py-2.5 shadow-2xl pointer-events-auto">
-        <div className="flex flex-col sm:flex-row items-center justify-between gap-3 text-xs">
-          {/* Counters & Amount Summary */}
-          <div className="flex items-center gap-3 text-slate-300">
-            <span>
-              จำนวน: <strong className="text-white font-mono">{filteredInvoices.length}</strong> ฉบับ
-            </span>
-            <span>•</span>
-            <span>
-              ยอดรวม:{" "}
-              <strong className="text-emerald-400 font-mono">
-                {formatCurrency(totalAmountSum)}
-              </strong>{" "}
-              บาท
-            </span>
-            <span>•</span>
-            <span>
-              ยอดคงค้าง:{" "}
-              <strong className="text-amber-400 font-mono">
-                {formatCurrency(totalBalanceSum)}
-              </strong>{" "}
-              บาท
-            </span>
-          </div>
+      {/* ─── 7. Sticky Bottom Action Bar with Approved ARM130C Style ───── */}
+      <footer className="sticky bottom-0 z-40 flex items-center justify-between px-3 py-1.5 border-t border-border/80 bg-muted/40 shrink-0 text-xs select-none">
+        {/* Counters & Amount Summary */}
+        <div className="flex items-center gap-3 text-muted-foreground flex-wrap">
+          <span>
+            รวมทั้งหมด: <strong className="text-foreground font-mono">{filteredInvoices.length}</strong> ฉบับ
+          </span>
+          <span>•</span>
+          <span>
+            ยอดเงินรวม:{" "}
+            <strong className="text-emerald-800 font-mono font-semibold">
+              {formatCurrency(totalAmountSum)}
+            </strong>{" "}
+            บาท
+          </span>
+          <span>•</span>
+          <span>
+            ยอดคงค้าง:{" "}
+            <strong className="text-amber-800 font-mono font-semibold">
+              {formatCurrency(totalBalanceSum)}
+            </strong>{" "}
+            บาท
+          </span>
+        </div>
 
-          {/* Pagination Controls */}
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              disabled={currentPage <= 1}
-              onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-              className="h-7 px-3 bg-slate-800 hover:bg-slate-700 active:bg-slate-600 disabled:opacity-30 disabled:cursor-not-allowed text-slate-200 hover:text-white rounded border border-slate-700 text-xs font-medium cursor-pointer transition-colors flex items-center gap-1 shadow-sm"
-            >
-              <ChevronLeft className="w-3.5 h-3.5" />
-              <span>ก่อนหน้า</span>
-            </button>
-            <span className="font-mono text-xs px-2 text-slate-300">
-              หน้า <strong className="text-white">{currentPage}</strong> / {totalPages}
-            </span>
-            <button
-              type="button"
-              disabled={currentPage >= totalPages}
-              onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
-              className="h-7 px-3 bg-slate-800 hover:bg-slate-700 active:bg-slate-600 disabled:opacity-30 disabled:cursor-not-allowed text-slate-200 hover:text-white rounded border border-slate-700 text-xs font-medium cursor-pointer transition-colors flex items-center gap-1 shadow-sm"
-            >
-              <span>ถัดไป</span>
-              <ChevronRight className="w-3.5 h-3.5" />
-            </button>
-          </div>
+        {/* Pagination Controls */}
+        <div className="flex items-center gap-1.5">
+          <Button
+            size="sm"
+            variant="ghost"
+            className="h-6 w-6 p-0 text-muted-foreground cursor-pointer"
+            onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+            disabled={currentPage <= 1}
+          >
+            <ChevronLeft className="h-3.5 w-3.5" />
+          </Button>
+          <span className="text-[11px] font-mono text-muted-foreground px-1">
+            {currentPage} / {totalPages}
+          </span>
+          <Button
+            size="sm"
+            variant="ghost"
+            className="h-6 w-6 p-0 text-muted-foreground cursor-pointer"
+            onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+            disabled={currentPage >= totalPages}
+          >
+            <ChevronRight className="h-3.5 w-3.5" />
+          </Button>
+        </div>
 
-          {/* REAL CLICKABLE Function Keys Buttons */}
-          <div className="hidden lg:flex items-center gap-2 border-l border-slate-700 pl-4">
-            <button
-              type="button"
-              onClick={handleF1Details}
-              className="h-7 px-2.5 bg-slate-800 hover:bg-slate-700 active:bg-slate-600 text-slate-200 hover:text-white rounded border border-slate-700 font-mono text-[11px] cursor-pointer transition-colors flex items-center gap-1.5 shadow-sm"
-            >
-              <strong className="text-white">F1</strong>
-              <span>รายละเอียด</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={handleF2Reprint}
-              className="h-7 px-2.5 bg-slate-800 hover:bg-slate-700 active:bg-slate-600 text-slate-200 hover:text-white rounded border border-slate-700 font-mono text-[11px] cursor-pointer transition-colors flex items-center gap-1.5 shadow-sm"
-            >
-              <strong className="text-white">F2</strong>
-              <span>พิมพ์ซ้ำ</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={fetchInvoices}
-              className="h-7 px-2.5 bg-slate-800 hover:bg-slate-700 active:bg-slate-600 text-slate-200 hover:text-white rounded border border-slate-700 font-mono text-[11px] cursor-pointer transition-colors flex items-center gap-1.5 shadow-sm"
-            >
-              <strong className="text-white">F5</strong>
-              <span>รีเฟรช</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={handleOpenWizard}
-              className="h-7 px-2.5 bg-emerald-700 hover:bg-emerald-600 active:bg-emerald-800 text-white rounded border border-emerald-600 font-mono text-[11px] font-semibold cursor-pointer transition-colors flex items-center gap-1.5 shadow-sm"
-            >
-              <strong className="text-white">F6</strong>
-              <span>เปิดบิลใหม่</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={handleF10Save}
-              className="h-7 px-2.5 bg-blue-700 hover:bg-blue-600 active:bg-blue-800 text-white rounded border border-blue-600 font-mono text-[11px] font-semibold cursor-pointer transition-colors flex items-center gap-1.5 shadow-sm"
-            >
-              <strong className="text-white">F10</strong>
-              <span>บันทึก</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={handleF3Exit}
-              className="h-7 px-2.5 bg-slate-800 hover:bg-rose-900/60 active:bg-rose-900 text-slate-200 hover:text-rose-200 rounded border border-slate-700 hover:border-rose-700 font-mono text-[11px] cursor-pointer transition-colors flex items-center gap-1.5 shadow-sm"
-            >
-              <LogOut className="w-3.5 h-3.5" />
-              <span>ออก (F3)</span>
-            </button>
-          </div>
+        {/* Real Clickable Action Buttons */}
+        <div className="flex items-center gap-2">
+          <Button
+            size="sm"
+            className="h-7 text-xs px-2.5 gap-1 bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer"
+            onClick={handleOpenWizard}
+          >
+            <Plus className="h-3.5 w-3.5" />
+            เปิดเอกสาร (F6)
+          </Button>
+          <Button
+            size="sm"
+            variant="outline"
+            className="h-7 text-xs px-2.5 gap-1.5 border-blue-400 text-blue-800 hover:bg-blue-50 cursor-pointer"
+            onClick={() => {
+              if (paginatedInvoices.length > 0) {
+                handleEditInvoice(paginatedInvoices[0])
+              }
+            }}
+          >
+            <Edit className="h-3.5 w-3.5 text-blue-600" />
+            แก้ไขเอกสาร (F5)
+          </Button>
+          <Button
+            size="sm"
+            variant="outline"
+            className="h-7 text-xs px-2.5 gap-1.5 border-slate-300 cursor-pointer"
+            onClick={() => {
+              if (paginatedInvoices.length > 0) {
+                handleOpenPrintPreview(paginatedInvoices[0])
+              }
+            }}
+          >
+            <Printer className="h-3.5 w-3.5 text-slate-600" />
+            พิมพ์เอกสาร (F2)
+          </Button>
+          <Button
+            size="sm"
+            variant="outline"
+            className="h-7 text-xs px-2.5 gap-1.5 border-emerald-300 text-emerald-800 hover:bg-emerald-50 cursor-pointer"
+            onClick={() => {
+              exportReportToExcel({
+                reportCode: "ARM140C",
+                reportTitle: "เปิดใบส่งสินค้า/ใบกำกับภาษี (ไม่อ้างถึงใบคำสั่งซื้อ)",
+                params: {
+                  "ประเภทเอกสาร": docTypeFilter,
+                  "ค้นหา": searchTerm || "-",
+                },
+                headers: [
+                  "เลขที่เอกสาร",
+                  "วันที่",
+                  "ครบกำหนด",
+                  "รหัสลูกค้า",
+                  "ชื่อลูกค้า",
+                  "ประเภทเอกสาร",
+                  "ยอดรวม",
+                  "ยอดคงค้าง",
+                  "สถานะ",
+                ],
+                rows: filteredInvoices.map((inv) => [
+                  inv.doc_no,
+                  inv.doc_date_formatted,
+                  inv.due_date_formatted,
+                  inv.customer_code,
+                  inv.customer_name,
+                  inv.doc_name,
+                  inv.total_amount,
+                  inv.balance_amount,
+                  inv.status,
+                ]),
+              })
+            }}
+          >
+            <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-600" />
+            ส่งออก Excel (.xlsx)
+          </Button>
+          <Button
+            size="sm"
+            variant="default"
+            className="h-7 text-xs px-3 gap-1 bg-slate-900 hover:bg-slate-800 text-white cursor-pointer"
+            onClick={handleF3Exit}
+          >
+            <LogOut className="h-3.5 w-3.5" />
+            ออก (F3)
+          </Button>
         </div>
       </footer>
     </div>

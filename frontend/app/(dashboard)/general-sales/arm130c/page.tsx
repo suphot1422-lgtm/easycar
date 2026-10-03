@@ -38,6 +38,9 @@ import {
   Truck,
   ArrowRight,
   CreditCard,
+  Edit,
+  Save,
+  Trash2,
 } from "lucide-react"
 import { formatCurrency, cn, as400SortCompare, thaiBahtText } from "@/lib/utils"
 import { exportReportToExcel } from "@/lib/report-exporter"
@@ -280,6 +283,98 @@ export default function ARM130CPage() {
     }
   }
 
+  // Edit Mode State (SCRN03 / SCRN04 - AS/400 F5 Correct Sales Invoice)
+  const [editCustomerCode, setEditCustomerCode] = useState("")
+  const [editCustomerName, setEditCustomerName] = useState("")
+  const [editCustomerAddress, setEditCustomerAddress] = useState("")
+  const [editInvoiceDate, setEditInvoiceDate] = useState("03/10/26")
+  const [editCreditDays, setEditCreditDays] = useState(30)
+  const [editDepartment, setEditDepartment] = useState("62")
+  const [editStatus, setEditStatus] = useState("A")
+  const [editItems, setEditItems] = useState<any[]>([])
+  const [savingEdit, setSavingEdit] = useState(false)
+
+  // Open Edit Mode (F5 / Double click)
+  const handleOpenEdit = async (docNo: string) => {
+    setDetailLoading(true)
+    setDetailModalOpen(true)
+    setDetailTab("edit")
+    try {
+      const res = await fetch(`/api/v1/general-sales/invoices/${encodeURIComponent(docNo)}`)
+      if (!res.ok) throw new Error("Failed to load invoice details")
+      const data = await res.json()
+      setSelectedInvoice(data)
+      setEditCustomerCode(data.header?.CNOAM1 || "")
+      setEditCustomerName(data.header?.customer_name || "")
+      setEditCustomerAddress(`${data.header?.customer_address1 || ""} ${data.header?.customer_address2 || ""}`.trim())
+      setEditInvoiceDate(data.header?.doc_date_formatted || "03/10/26")
+      setEditCreditDays(data.header?.CRTAM1 || 30)
+      setEditDepartment(data.header?.DEPAM1 || "62")
+      setEditStatus(data.header?.STSAM1 || "A")
+      setEditItems(data.items || [])
+    } catch (err: any) {
+      console.error(err)
+      alert(`ไม่สามารถดึงข้อมูลเอกสารได้: ${err.message}`)
+      setDetailModalOpen(false)
+    } finally {
+      setDetailLoading(false)
+    }
+  }
+
+  // Save Edit Invoice (PUT /invoices/{doc_no})
+  const handleSaveEditInvoice = async () => {
+    if (!selectedInvoice?.header?.DNOAM1) return
+    const docNo = selectedInvoice.header.DNOAM1
+    setSavingEdit(true)
+    try {
+      const payload = {
+        customer_code: editCustomerCode,
+        invoice_date: editInvoiceDate,
+        credit_days: editCreditDays,
+        department_code: editDepartment,
+        status: editStatus,
+        items: editItems.map((it, idx) => ({
+          seq_no: idx + 1,
+          product_code: it.product_code,
+          shipped_qty: Number(it.shipped_qty),
+          unit_price: Number(it.unit_price),
+          warehouse: it.warehouse || "MKS",
+        })),
+      }
+      const res = await fetch(`/api/v1/general-sales/invoices/${encodeURIComponent(docNo)}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      })
+      if (!res.ok) {
+        const errJson = await res.json()
+        throw new Error(errJson.detail || "บันทึกการแก้ไขไม่สำเร็จ")
+      }
+      alert(`แก้ไขเอกสารเลขที่ ${docNo} สำเร็จเรียบร้อย`)
+      fetchInvoices()
+      await handleOpenDetail(docNo)
+    } catch (err: any) {
+      alert(`เกิดข้อผิดพลาด: ${err.message}`)
+    } finally {
+      setSavingEdit(false)
+    }
+  }
+
+  // Edit Line Item Change
+  const handleEditItemChange = (index: number, field: string, value: any) => {
+    setEditItems((prev) => {
+      const next = [...prev]
+      const row = { ...next[index], [field]: value }
+      if (field === "shipped_qty" || field === "unit_price") {
+        const qty = field === "shipped_qty" ? Number(value) || 0 : row.shipped_qty
+        const upr = field === "unit_price" ? Number(value) || 0 : row.unit_price
+        row.total_amount = qty * upr
+      }
+      next[index] = row
+      return next
+    })
+  }
+
   // Reprint / Print Voucher using printElement (AGENTS.md Section 23)
   const handlePrintVoucher = () => {
     const docNo = selectedInvoice?.header?.DNOAM1 || "ARM130P"
@@ -478,11 +573,17 @@ export default function ARM130CPage() {
       } else if (e.key === "F5") {
         e.preventDefault()
         if (selectedRowIndex !== null && paginatedInvoices[selectedRowIndex]) {
-          handleOpenDetail(paginatedInvoices[selectedRowIndex].doc_no)
+          handleOpenEdit(paginatedInvoices[selectedRowIndex].doc_no)
+        } else if (paginatedInvoices.length > 0) {
+          handleOpenEdit(paginatedInvoices[0].doc_no)
         }
       } else if (e.key === "F10") {
         e.preventDefault()
-        fetchInvoices()
+        if (detailModalOpen && detailTab === "edit") {
+          handleSaveEditInvoice()
+        } else {
+          fetchInvoices()
+        }
       } else if (e.key === "ArrowDown") {
         if (!detailModalOpen && !createModalOpen && !customerLookupOpen) {
           e.preventDefault()
@@ -503,7 +604,7 @@ export default function ARM130CPage() {
         if (!detailModalOpen && !createModalOpen && !customerLookupOpen) {
           if (selectedRowIndex !== null && paginatedInvoices[selectedRowIndex]) {
             e.preventDefault()
-            handleOpenDetail(paginatedInvoices[selectedRowIndex].doc_no)
+            handleOpenEdit(paginatedInvoices[selectedRowIndex].doc_no)
           }
         }
       } else if (e.key === "Escape") {
@@ -709,7 +810,7 @@ export default function ARM130CPage() {
                 <TableHead className="h-7 py-1 px-2.5 text-[11px] font-semibold text-slate-700 w-20 text-center">
                   สถานะ
                 </TableHead>
-                <TableHead className="h-7 py-1 px-2.5 text-[11px] font-semibold text-slate-700 w-28 text-center">
+                <TableHead className="h-7 py-1 px-2.5 text-[11px] font-semibold text-slate-700 w-36 text-center">
                   การดำเนินการ
                 </TableHead>
               </TableRow>
@@ -740,8 +841,8 @@ export default function ARM130CPage() {
                         isSelected && "bg-blue-50/90 dark:bg-blue-950/40 font-medium ring-1 ring-inset ring-blue-300"
                       )}
                       onClick={() => setSelectedRowIndex(globalIdx)}
-                      onDoubleClick={() => handleOpenDetail(inv.doc_no)}
-                      title="ดับเบิลคลิกเพื่อดูรายละเอียดและสั่งพิมพ์เอกสาร (Enter)"
+                      onDoubleClick={() => handleOpenEdit(inv.doc_no)}
+                      title="ดับเบิลคลิกเพื่อแก้ไขข้อมูลเอกสาร (F5)"
                     >
                       <TableCell className="h-8 py-1 px-2.5 text-center text-muted-foreground font-mono text-[11px]">
                         {globalIdx + 1}
@@ -794,20 +895,33 @@ export default function ARM130CPage() {
                         <div className="flex items-center justify-center gap-1">
                           <Button
                             size="sm"
+                            variant="outline"
+                            className="h-6 text-[10px] px-1.5 border-blue-300 text-blue-700 hover:bg-blue-50 gap-0.5 cursor-pointer"
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              handleOpenEdit(inv.doc_no)
+                            }}
+                            title="แก้ไขข้อมูลเอกสาร (F5)"
+                          >
+                            <Edit className="h-3 w-3 text-blue-600" />
+                            แก้ไข
+                          </Button>
+                          <Button
+                            size="sm"
                             variant="ghost"
-                            className="h-6 w-6 p-0 text-slate-600 hover:text-blue-600"
+                            className="h-6 w-6 p-0 text-slate-600 hover:text-blue-600 cursor-pointer"
                             onClick={(e) => {
                               e.stopPropagation()
                               handleOpenDetail(inv.doc_no)
                             }}
-                            title="ดูรายละเอียด (F5)"
+                            title="ดูรายละเอียดเอกสาร"
                           >
                             <Eye className="h-3.5 w-3.5" />
                           </Button>
                           <Button
                             size="sm"
                             variant="ghost"
-                            className="h-6 text-[10px] px-1.5 text-slate-600 hover:text-slate-900 gap-0.5"
+                            className="h-6 text-[10px] px-1.5 text-slate-600 hover:text-slate-900 gap-0.5 cursor-pointer"
                             onClick={(e) => {
                               e.stopPropagation()
                               handleOpenDetail(inv.doc_no)
@@ -896,6 +1010,21 @@ export default function ARM130CPage() {
           <Button
             size="sm"
             variant="outline"
+            className="h-7 text-xs px-2.5 gap-1.5 border-blue-400 text-blue-800 hover:bg-blue-50"
+            onClick={() => {
+              if (selectedRowIndex !== null && paginatedInvoices[selectedRowIndex]) {
+                handleOpenEdit(paginatedInvoices[selectedRowIndex].doc_no)
+              } else if (paginatedInvoices.length > 0) {
+                handleOpenEdit(paginatedInvoices[0].doc_no)
+              }
+            }}
+          >
+            <Edit className="h-3.5 w-3.5 text-blue-600" />
+            แก้ไขเอกสาร (F5)
+          </Button>
+          <Button
+            size="sm"
+            variant="outline"
             className="h-7 text-xs px-2.5 gap-1.5 border-slate-300"
             onClick={() => {
               if (selectedRowIndex !== null && paginatedInvoices[selectedRowIndex]) {
@@ -971,7 +1100,11 @@ export default function ARM130CPage() {
             </div>
           ) : selectedInvoice ? (
             <Tabs value={detailTab} onValueChange={setDetailTab} className="w-full mt-2">
-              <TabsList className="grid grid-cols-3 h-8 bg-muted/60 p-0.5">
+              <TabsList className="grid grid-cols-4 h-8 bg-muted/60 p-0.5">
+                <TabsTrigger value="edit" className="text-xs h-7 gap-1">
+                  <Edit className="h-3.5 w-3.5 text-blue-600" />
+                  แก้ไขเอกสาร (F5)
+                </TabsTrigger>
                 <TabsTrigger value="voucher" className="text-xs h-7 gap-1">
                   <Printer className="h-3.5 w-3.5" />
                   แบบพิมพ์ ({selectedInvoice.header.DCDAM1 === "115" ? "ARM115P" : "ARM130P"})
@@ -985,6 +1118,175 @@ export default function ARM130CPage() {
                   2. รายการสินค้าที่ส่งมอบ ({selectedInvoice.items?.length || 0})
                 </TabsTrigger>
               </TabsList>
+
+              {/* ───────────────────────────────────────────────────────────── */}
+              {/* TAB 0: EDIT MODE (SCRN03 & SCRN04 - F5 Correct Invoice)      */}
+              {/* ───────────────────────────────────────────────────────────── */}
+              <TabsContent value="edit" className="pt-3 space-y-4">
+                <div className="p-4 bg-slate-50 dark:bg-slate-800/40 rounded border space-y-3">
+                  <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-xs">
+                    <div>
+                      <span className="text-slate-500 block mb-0.5">เลขที่เอกสาร (Locked)</span>
+                      <Input
+                        value={selectedInvoice?.header?.DNOAM1 || ""}
+                        disabled
+                        className="font-mono font-bold text-red-700 bg-slate-100 h-8"
+                      />
+                    </div>
+                    <div>
+                      <span className="text-slate-500 block mb-0.5">ประเภทเอกสาร</span>
+                      <Input
+                        value={`${selectedInvoice?.header?.DCDAM1 || "175"}: ${selectedInvoice?.header?.doc_name || ""}`}
+                        disabled
+                        className="font-bold text-red-700 bg-slate-100 h-8 text-[11px]"
+                      />
+                    </div>
+                    <div>
+                      <span className="text-slate-700 font-bold block mb-0.5">วันที่เอกสาร</span>
+                      <AS400DatePicker value={editInvoiceDate} onChange={setEditInvoiceDate} />
+                    </div>
+                    <div>
+                      <span className="text-slate-700 font-bold block mb-0.5">สถานะ</span>
+                      <div className="flex gap-1">
+                        <Button
+                          type="button"
+                          variant={editStatus === "A" ? "default" : "outline"}
+                          size="sm"
+                          onClick={() => setEditStatus("A")}
+                          className={cn("flex-1 text-xs h-8", editStatus === "A" && "bg-emerald-600 text-white")}
+                        >
+                          ปกติ
+                        </Button>
+                        <Button
+                          type="button"
+                          variant={editStatus === "C" ? "default" : "outline"}
+                          size="sm"
+                          onClick={() => setEditStatus("C")}
+                          className={cn("flex-1 text-xs h-8", editStatus === "C" && "bg-rose-600 text-white")}
+                        >
+                          ยกเลิก
+                        </Button>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-3 pt-2 border-t border-slate-200 text-xs">
+                    <div>
+                      <label className="font-bold text-slate-700 block mb-1">รหัสลูกค้า</label>
+                      <Input
+                        value={editCustomerCode}
+                        onChange={(e) => setEditCustomerCode(e.target.value)}
+                        className="font-mono h-8 bg-white"
+                      />
+                    </div>
+                    <div>
+                      <label className="font-bold text-slate-700 block mb-1">ชื่อลูกค้า</label>
+                      <Input
+                        value={editCustomerName}
+                        onChange={(e) => setEditCustomerName(e.target.value)}
+                        className="h-8 bg-white"
+                      />
+                    </div>
+                    <div>
+                      <label className="font-bold text-slate-700 block mb-1">เครดิต (วัน) / แผนก</label>
+                      <div className="flex gap-2">
+                        <Input
+                          type="number"
+                          value={editCreditDays}
+                          onChange={(e) => setEditCreditDays(Number(e.target.value) || 0)}
+                          className="font-mono h-8 bg-white w-20 text-center"
+                        />
+                        <Input
+                          value={editDepartment}
+                          onChange={(e) => setEditDepartment(e.target.value)}
+                          maxLength={2}
+                          className="font-mono h-8 bg-white w-16 text-center"
+                        />
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Editable Items */}
+                <div className="border rounded overflow-hidden">
+                  <Table>
+                    <TableHeader className="bg-slate-100 text-[11px]">
+                      <TableRow className="h-7">
+                        <TableHead className="w-10 text-center">#</TableHead>
+                        <TableHead className="w-32">รหัสสินค้า</TableHead>
+                        <TableHead>รายละเอียดสินค้า</TableHead>
+                        <TableHead className="w-20 text-center">คลัง</TableHead>
+                        <TableHead className="w-24 text-right">จำนวนส่งมอบ</TableHead>
+                        <TableHead className="w-28 text-right">ราคา/หน่วย</TableHead>
+                        <TableHead className="w-28 text-right">จำนวนเงิน</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {editItems.map((item, idx) => (
+                        <TableRow key={idx} className="h-8 text-xs">
+                          <TableCell className="text-center font-mono">{idx + 1}</TableCell>
+                          <TableCell className="font-mono font-medium text-blue-700">{item.product_code}</TableCell>
+                          <TableCell className="font-medium">{item.product_name}</TableCell>
+                          <TableCell>
+                            <Input
+                              value={item.warehouse || "MKS"}
+                              onChange={(e) => handleEditItemChange(idx, "warehouse", e.target.value)}
+                              className="font-mono text-xs h-7 text-center uppercase"
+                            />
+                          </TableCell>
+                          <TableCell>
+                            <Input
+                              type="number"
+                              value={item.shipped_qty}
+                              onChange={(e) => handleEditItemChange(idx, "shipped_qty", e.target.value)}
+                              onFocus={(e) => e.target.select()}
+                              min={1}
+                              className="font-mono text-xs h-7 text-right"
+                            />
+                          </TableCell>
+                          <TableCell>
+                            <Input
+                              type="number"
+                              step="0.01"
+                              value={item.unit_price}
+                              onChange={(e) => handleEditItemChange(idx, "unit_price", e.target.value)}
+                              onFocus={(e) => e.target.select()}
+                              className="font-mono text-xs h-7 text-right"
+                            />
+                          </TableCell>
+                          <TableCell className="text-right font-mono font-bold">
+                            {formatCurrency(item.total_amount)}
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </div>
+
+                <div className="flex justify-between items-center p-3 bg-blue-50/60 rounded border border-blue-200">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setDetailTab("voucher")}
+                    className="text-xs h-8 border-blue-300 text-blue-700"
+                  >
+                    <Printer className="w-3.5 h-3.5 mr-1" />
+                    ดูแบบพิมพ์เอกสาร
+                  </Button>
+
+                  <Button
+                    type="button"
+                    size="sm"
+                    disabled={savingEdit}
+                    onClick={handleSaveEditInvoice}
+                    className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs h-8 px-4 font-semibold flex items-center gap-1.5"
+                  >
+                    <Save className="w-3.5 h-3.5" />
+                    <span>{savingEdit ? "กำลังบันทึก..." : "บันทึกการแก้ไข (F10)"}</span>
+                  </Button>
+                </div>
+              </TabsContent>
 
               {/* ───────────────────────────────────────────────────────────── */}
               {/* TAB 1: Voucher Preview (A4 Printable Area - Section 23)       */}
