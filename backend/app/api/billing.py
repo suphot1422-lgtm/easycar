@@ -979,7 +979,7 @@ def list_deliveries_and_invoices(
             TRIM(a."CNOAM1") AS customer_code,
             COALESCE(
                 NULLIF(TRIM(c."TNMCM1"), ''),
-                NULLIF(TRIM(REGEXP_REPLACE(REGEXP_REPLACE(r4."NARRT4", '^.*?(นาย|นางสาว|น\\\\.ส\\\\.|นาง|บจก\\\\.|บริษัท|หจก\\\\.|หสน\\\\.)', '\\\\1'), '\\\\s+', ' ')), ''),
+                NULLIF(TRIM(SUBSTRING(r4."NARRT4" FROM '(นาย.*|นางสาว.*|น\\.ส\\..*|นาง.*|บจก\\..*|บริษัท.*|หจก\\..*|MR\\..*|MS\\..*)')), ''),
                 NULLIF(TRIM(r4."NARRT4"), ''),
                 NULLIF(TRIM(s1."TNMSV1"), '')
             ) AS customer_name,
@@ -1052,7 +1052,7 @@ def get_invoice_details(doc_no: str, db: Session = Depends(get_db)):
             a.*,
             COALESCE(
                 NULLIF(TRIM(c."TNMCM1"), ''),
-                NULLIF(TRIM(REGEXP_REPLACE(REGEXP_REPLACE(r4."NARRT4", '^.*?(นาย|นางสาว|น\\.ส\\.|นาง|บจก\\.|บริษัท|หจก\\.|หสน\\.)', '\\1'), '\\s+', ' ')), ''),
+                NULLIF(TRIM(SUBSTRING(r4."NARRT4" FROM '(นาย.*|นางสาว.*|น\\.ส\\..*|นาง.*|บจก\\..*|บริษัท.*|หจก\\..*|MR\\..*|MS\\..*)')), ''),
                 NULLIF(TRIM(r4."NARRT4"), ''),
                 NULLIF(TRIM(s1."TNMSV1"), ''),
                 TRIM(a."CNOAM1")
