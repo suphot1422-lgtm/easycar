@@ -145,6 +145,10 @@ export function CarSalesReportView({
   }, [sortedItems, page])
 
   // Calculations
+  const pageAmount = useMemo(() => {
+    return paginatedItems.reduce((acc, it) => acc + (Number(it[amountKey]) || 0), 0)
+  }, [paginatedItems, amountKey])
+
   const totalAmount = useMemo(() => {
     return sortedItems.reduce((acc, it) => acc + (Number(it[amountKey]) || 0), 0)
   }, [sortedItems, amountKey])
@@ -472,13 +476,22 @@ export function CarSalesReportView({
       {/* Sticky Bottom Summary Footer */}
       <div className="shrink-0 border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-[0_-2px_10px_rgba(0,0,0,0.05)] px-4 py-2 flex items-center justify-between text-xs gap-3 z-20">
         {/* Left: Summary */}
-        <div className="flex items-center gap-4 text-xs font-mono">
+        <div className="flex items-center gap-3 text-xs font-mono">
           <span className="text-slate-600 dark:text-slate-400">
-            จำนวน: <strong className="text-slate-900 dark:text-slate-100">{sortedItems.length}</strong> รายการ
+            รวมหน้านี้: <strong className="text-slate-900 dark:text-slate-100">{paginatedItems.length}</strong> รายการ
+          </span>
+          {pageAmount > 0 && (
+            <span className="text-slate-600 dark:text-slate-400">
+              มูลค่าหน้านี้: <strong className="text-emerald-700 dark:text-emerald-400 font-bold">฿{formatCurrency(pageAmount)}</strong> บาท
+            </span>
+          )}
+          <span className="text-slate-300 dark:text-slate-700">|</span>
+          <span className="text-slate-500 dark:text-slate-400">
+            รวมทั้งสิ้น: <strong className="text-slate-800 dark:text-slate-200 font-bold">{sortedItems.length}</strong> รายการ
           </span>
           {totalAmount > 0 && (
-            <span className="text-slate-600 dark:text-slate-400">
-              มูลค่ารวม: <strong className="text-red-700 dark:text-red-400 font-bold">฿{formatCurrency(totalAmount)}</strong> บาท
+            <span className="text-slate-500 dark:text-slate-400">
+              มูลค่ารวมทั้งสิ้น: <strong className="text-red-700 dark:text-red-400 font-bold">฿{formatCurrency(totalAmount)}</strong> บาท
             </span>
           )}
         </div>

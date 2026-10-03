@@ -804,12 +804,12 @@ export default function CRR280CPage() {
   }
 
   return (
-    <div className="flex flex-col min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 font-sans pb-16">
+    <div className="flex flex-col h-[calc(100vh-4rem)] bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 font-sans overflow-hidden">
       {/* Hidden Print Iframe */}
       <iframe ref={printIframeRef} className="hidden" title="Print Frame" />
 
       {/* Top Ultra-Compact Breadcrumb & Header */}
-      <div className="bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-4 py-1.5 shadow-sm">
+      <div className="bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-4 py-1.5 shadow-sm shrink-0">
         <div className="max-w-7xl mx-auto flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <div className="p-1 bg-blue-100 dark:bg-blue-950 text-blue-600 dark:text-blue-400 rounded-md">
@@ -836,7 +836,7 @@ export default function CRR280CPage() {
         </div>
       </div>
 
-      <div className="max-w-7xl mx-auto w-full px-4 pt-2 flex-1 flex flex-col gap-2 pb-16">
+      <div className="max-w-7xl mx-auto w-full px-4 pt-2 flex-1 min-h-0 flex flex-col gap-2 overflow-auto">
         {/* Ultra-Compact Micro KPI Summary Cards */}
         <div className="grid grid-cols-2 sm:grid-cols-5 gap-1.5">
           {/* Total Outstanding Records */}
@@ -1208,8 +1208,8 @@ export default function CRR280CPage() {
       </div>
 
       {/* Sticky Bottom Summary Bar & Pagination */}
-      <div className="fixed bottom-0 left-0 right-0 z-30 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 px-6 py-2.5 shadow-lg">
-        <div className="max-w-7xl mx-auto flex flex-col md:flex-row items-center justify-between gap-3 text-xs">
+      <div className="shrink-0 border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-[0_-2px_10px_rgba(0,0,0,0.05)] px-4 py-2 flex items-center justify-between text-xs gap-3 z-20">
+        <div className="w-full flex flex-col md:flex-row items-center justify-between gap-3 text-xs">
           {/* Summary Totals */}
           <div className="flex items-center gap-4 text-slate-600 dark:text-slate-400">
             <div>

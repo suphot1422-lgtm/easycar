@@ -201,6 +201,15 @@ export default function CRR240CPage() {
     return items.slice(start, start + PAGE_SIZE)
   }, [items, page])
 
+  const pageSalesAmount = useMemo(
+    () => paginatedItems.reduce((acc, it) => acc + (it.unit_price || 0), 0),
+    [paginatedItems]
+  )
+  const pageNetAmount = useMemo(
+    () => paginatedItems.reduce((acc, it) => acc + (it.net_amount || 0), 0),
+    [paginatedItems]
+  )
+
   // ─── Open Detail Modal ─────────────────────────────────────────────────
   const handleOpenDetail = async (order: CarSalesSummaryItem) => {
     setSelectedOrder(order)
@@ -694,7 +703,7 @@ export default function CRR240CPage() {
   }
 
   return (
-    <div className="flex flex-col min-h-[calc(100vh-4rem)] bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 pb-16">
+    <div className="flex flex-col h-[calc(100vh-4rem)] bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 overflow-hidden">
       {/* ─── Ultra-Compact Header Banner ─────────────────────────────────── */}
       <div className="flex items-center justify-between px-4 py-1.5 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm shrink-0">
         <div className="flex items-center gap-2">
@@ -899,7 +908,7 @@ export default function CRR240CPage() {
       </div>
 
       {/* ─── Main Content Table (Strictly 10 Rows Standard) ─────────────── */}
-      <div className="flex-1 overflow-auto p-6">
+      <div className="flex-1 min-h-0 overflow-auto px-4 py-2">
         <div className="bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 shadow-xs overflow-hidden">
           <Table>
             <TableHeader>
@@ -1400,72 +1409,51 @@ export default function CRR240CPage() {
       </Dialog>
 
       {/* ─── Sticky Bottom Summary Footer (Image 1 Gold Standard) ────────── */}
-      <div className="sticky bottom-0 bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 px-6 py-2.5 flex items-center justify-between shadow-lg shrink-0">
+      <div className="shrink-0 border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-[0_-2px_10px_rgba(0,0,0,0.05)] px-4 py-2 flex items-center justify-between text-xs gap-3 z-20">
         {/* Left: Summary totals */}
-        <div className="flex items-center gap-4 text-xs">
-          <div className="text-slate-600 dark:text-slate-400">
-            จำนวนขายรวม:{" "}
-            <span className="font-bold text-slate-900 dark:text-slate-100 font-mono">
-              {totalUnits.toLocaleString()}
-            </span>{" "}
-            คัน
-          </div>
-          <div className="h-4 w-px bg-slate-200 dark:bg-slate-700" />
-          <div className="text-slate-600 dark:text-slate-400">
-            ยอดขายรวม:{" "}
-            <span className="font-bold font-mono text-slate-800 dark:text-slate-200 text-sm">
-              {formatCurrency(totalSalesAmount)}
-            </span>{" "}
-            บาท
-          </div>
-          <div className="h-4 w-px bg-slate-200 dark:bg-slate-700" />
-          <div className="text-slate-600 dark:text-slate-400">
-            ยอดขายสุทธิรวม:{" "}
-            <span className="font-bold font-mono text-emerald-700 dark:text-emerald-400 text-sm">
-              {formatCurrency(totalNetAmount)}
-            </span>{" "}
-            บาท
-          </div>
+        <div className="flex items-center gap-3 text-xs font-mono">
+          <span className="text-slate-600 dark:text-slate-400">
+            รวมหน้านี้: <strong className="text-slate-900 dark:text-slate-100">{paginatedItems.length}</strong> คัน
+          </span>
+          {pageNetAmount > 0 && (
+            <span className="text-slate-600 dark:text-slate-400">
+              ยอดสุทธิหน้านี้: <strong className="text-emerald-700 dark:text-emerald-400 font-bold">฿{formatCurrency(pageNetAmount)}</strong> บาท
+            </span>
+          )}
+          <span className="text-slate-300 dark:text-slate-700">|</span>
+          <span className="text-slate-500 dark:text-slate-400">
+            รวมทั้งสิ้น: <strong className="text-slate-800 dark:text-slate-200 font-bold">{totalUnits}</strong> คัน
+          </span>
+          {totalNetAmount > 0 && (
+            <span className="text-slate-500 dark:text-slate-400">
+              ยอดสุทธิทั้งสิ้น: <strong className="text-red-700 dark:text-red-400 font-bold">฿{formatCurrency(totalNetAmount)}</strong> บาท
+            </span>
+          )}
         </div>
 
         {/* Center: Pagination Controls (Strictly 10 Rows Standard) */}
-        <div className="flex items-center gap-3 text-xs">
-          <span className="text-slate-500 font-mono">
-            แสดงแถว{" "}
-            <b className="text-slate-700 dark:text-slate-200">
-              {totalRecords === 0 ? 0 : (page - 1) * PAGE_SIZE + 1}
-            </b>{" "}
-            -{" "}
-            <b className="text-slate-700 dark:text-slate-200">
-              {Math.min(page * PAGE_SIZE, totalRecords)}
-            </b>{" "}
-            จาก <b className="text-slate-700 dark:text-slate-200">{totalRecords}</b>
+        <div className="flex items-center gap-1.5">
+          <Button
+            size="sm"
+            variant="outline"
+            className="h-7 w-7 p-0 border-slate-200 dark:border-slate-700"
+            onClick={() => setPage((p) => Math.max(1, p - 1))}
+            disabled={page <= 1}
+          >
+            <ChevronLeft className="h-3.5 w-3.5" />
+          </Button>
+          <span className="text-xs font-mono text-slate-600 dark:text-slate-400 px-2">
+            หน้า {page} จาก {totalPages}
           </span>
-          <div className="flex items-center gap-1">
-            <Button
-              size="sm"
-              variant="outline"
-              className="h-7 px-2 text-xs"
-              onClick={() => setPage((p) => Math.max(1, p - 1))}
-              disabled={page <= 1}
-            >
-              <ChevronLeft className="w-3.5 h-3.5 mr-0.5" />
-              ก่อนหน้า
-            </Button>
-            <span className="px-2 text-xs font-mono font-medium">
-              หน้า {page} / {totalPages}
-            </span>
-            <Button
-              size="sm"
-              variant="outline"
-              className="h-7 px-2 text-xs"
-              onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-              disabled={page >= totalPages}
-            >
-              ถัดไป
-              <ChevronRight className="w-3.5 h-3.5 ml-0.5" />
-            </Button>
-          </div>
+          <Button
+            size="sm"
+            variant="outline"
+            className="h-7 w-7 p-0 border-slate-200 dark:border-slate-700"
+            onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+            disabled={page >= totalPages}
+          >
+            <ChevronRight className="h-3.5 w-3.5" />
+          </Button>
         </div>
 
         {/* Right: Action Buttons (NO redundant text below buttons) */}

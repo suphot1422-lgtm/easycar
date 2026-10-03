@@ -129,6 +129,15 @@ export default function CRR250CPage() {
   const [modalLoading, setModalLoading] = useState<boolean>(false)
   const [showDetailModal, setShowDetailModal] = useState<boolean>(false)
 
+  const pageBalance = useMemo(
+    () => items.reduce((acc, it) => acc + (it.balance || 0), 0),
+    [items]
+  )
+  const pageAmount = useMemo(
+    () => items.reduce((acc, it) => acc + (it.amount || 0), 0),
+    [items]
+  )
+
   // Fetch Data Function
   const fetchData = useCallback(async () => {
     try {
@@ -790,12 +799,12 @@ export default function CRR250CPage() {
   }
 
   return (
-    <div className="flex flex-col min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 font-sans pb-16">
+    <div className="flex flex-col h-[calc(100vh-4rem)] bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 font-sans overflow-hidden">
       {/* Hidden print iframe */}
       <iframe ref={printFrameRef} className="hidden" title="print_frame" />
 
       {/* Top Ultra-Compact Breadcrumb & Header */}
-      <div className="bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-4 py-1.5 shadow-sm">
+      <div className="bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-4 py-1.5 shadow-sm shrink-0">
         <div className="max-w-7xl mx-auto flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <div className="p-1 bg-blue-100 dark:bg-blue-950 text-blue-600 dark:text-blue-400 rounded-md">
@@ -822,7 +831,7 @@ export default function CRR250CPage() {
         </div>
       </div>
 
-      <div className="max-w-7xl mx-auto w-full px-4 pt-2 flex-1 flex flex-col gap-2 pb-16">
+      <div className="max-w-7xl mx-auto w-full px-4 pt-2 flex-1 min-h-0 flex flex-col gap-2 overflow-auto">
         {/* Ultra-Compact Filter Card (AS/400 CRR25001 Standard) */}
         <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-2.5 shadow-sm space-y-1.5">
           <div className="flex items-center justify-between">
@@ -1193,38 +1202,42 @@ export default function CRR250CPage() {
       </div>
 
       {/* Sticky Bottom Summary Bar & Pagination */}
-      <div className="fixed bottom-0 left-0 right-0 z-30 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 px-6 py-2 shadow-lg">
-        <div className="max-w-7xl mx-auto flex flex-col md:flex-row items-center justify-between gap-3 text-xs">
+      <div className="shrink-0 border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-[0_-2px_10px_rgba(0,0,0,0.05)] px-4 py-2 flex items-center justify-between text-xs gap-3 z-20">
+        <div className="w-full flex flex-col md:flex-row items-center justify-between gap-3 text-xs">
           {/* Summary Totals */}
-          <div className="flex items-center gap-3 text-slate-600 dark:text-slate-400">
+          <div className="flex items-center gap-3 text-slate-600 dark:text-slate-400 font-mono">
             <div>
-              <span>จำนวน: </span>
-              <strong className="font-mono text-slate-900 dark:text-white">
+              <span>รวมหน้านี้: </span>
+              <strong className="text-slate-900 dark:text-white">
+                {items.length}
+              </strong>{" "}
+              รายการ
+            </div>
+            {pageBalance > 0 && (
+              <>
+                <span className="text-slate-300 dark:text-slate-700">|</span>
+                <div>
+                  <span>คงค้างหน้านี้: </span>
+                  <strong className="text-emerald-700 dark:text-emerald-400 font-bold">
+                    ฿{formatCurrency(pageBalance)}
+                  </strong>{" "}
+                  บาท
+                </div>
+              </>
+            )}
+            <span className="text-slate-300 dark:text-slate-700">|</span>
+            <div>
+              <span>รวมทั้งสิ้น: </span>
+              <strong className="text-slate-800 dark:text-slate-200 font-bold">
                 {summary.total_records.toLocaleString()}
               </strong>{" "}
               รายการ
             </div>
             <span className="text-slate-300 dark:text-slate-700">|</span>
             <div>
-              <span>ยอดตามเอกสาร: </span>
-              <strong className="font-mono text-slate-900 dark:text-white">
-                {formatCurrency(summary.total_amount)}
-              </strong>{" "}
-              บาท
-            </div>
-            <span className="text-slate-300 dark:text-slate-700">|</span>
-            <div>
-              <span>ชำระแล้ว: </span>
-              <strong className="font-mono text-emerald-600 dark:text-emerald-400">
-                {formatCurrency(summary.total_paid)}
-              </strong>{" "}
-              บาท
-            </div>
-            <span className="text-slate-300 dark:text-slate-700">|</span>
-            <div>
-              <span>ยอดคงค้างรวม: </span>
-              <strong className="font-mono text-red-600 dark:text-red-400 font-bold">
-                {formatCurrency(summary.total_balance)}
+              <span>ยอดคงค้างรวมทั้งสิ้น: </span>
+              <strong className="text-red-700 dark:text-red-400 font-bold">
+                ฿{formatCurrency(summary.total_balance)}
               </strong>{" "}
               บาท
             </div>

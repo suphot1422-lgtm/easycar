@@ -5657,7 +5657,9 @@ def get_car_customer_statement_detail(
 @router.get("/service-invoices")
 def list_service_invoices(
     search: Optional[str] = Query(None, description="Search Invoice, Customer, Chassis"),
-    limit: int = Query(200, ge=1, le=1000),
+    company: Optional[str] = Query("99"),
+    branch: Optional[str] = Query("ALL"),
+    limit: int = Query(500, ge=1, le=2000),
     offset: int = Query(0, ge=0),
     db: Session = Depends(get_db),
 ):
@@ -5665,8 +5667,16 @@ def list_service_invoices(
     conditions = ['(COALESCE(NULLIF(a."INVAM4", 0), a."DNOAM4", 0) > 0)']
     params: Dict[str, Any] = {"limit": limit, "offset": offset}
 
-    if search:
-        s = f"%{search.strip()}%"
+    if company and str(company) != "ALL":
+        conditions.append('a."CMPAM4" = :company')
+        params["company"] = str(company).strip()
+
+    if branch and str(branch) != "ALL":
+        conditions.append('a."BRNAM4" = :branch')
+        params["branch"] = str(branch).strip()
+
+    if search and str(search).strip():
+        s = f"%{str(search).strip()}%"
         conditions.append("""
             (CAST(COALESCE(NULLIF(a."INVAM4", 0), a."DNOAM4") AS TEXT) ILIKE :s 
              OR a."CNOAM4" ILIKE :s 
@@ -5681,15 +5691,30 @@ def list_service_invoices(
             COALESCE(NULLIF(a."INVAM4", 0), a."DNOAM4") AS invoice_no,
             a."IDTAM4" AS invoice_date,
             TRIM(a."CNOAM4") AS customer_code,
-            COALESCE(NULLIF(TRIM(c."TNMCM1"), ''), NULLIF(TRIM(m."FNMMAS") || ' ' || TRIM(m."LNMMAS"), ''), TRIM(a."CNOAM4")) AS customer_name,
+            COALESCE(
+                NULLIF(TRIM(s."TCUSTY"), ''),
+                NULLIF(TRIM(c."TNMCM1"), ''),
+                NULLIF(TRIM(m."FNMMAS") || ' ' || TRIM(m."LNMMAS"), ''),
+                (SELECT TRIM(REGEXP_REPLACE(r."NARRT4", '^.*รับเงิน.*?\\s+(นาย|นาง|น\\.ส\\.|บจก\\.|บมจ\\.|หจก\\.|MR\\.|MS\\.)', '\\1')) FROM iszdta."BIKRT4" r WHERE r."CNORT4" = a."CNOAM4" AND r."NARRT4" IS NOT NULL LIMIT 1),
+                (SELECT TRIM(REGEXP_REPLACE(g."NARGMM", '^.*รับเงิน.*?\\s+(นาย|นาง|น\\.ส\\.|บจก\\.|บมจ\\.|หจก\\.|MR\\.|MS\\.)', '\\1')) FROM iszdta."GSKGMM" g WHERE g."RVCGMM" = a."CNOAM4" AND g."NARGMM" IS NOT NULL LIMIT 1),
+                TRIM(a."CNOAM4")
+            ) AS customer_name,
             TRIM(a."SERAM4") AS chassis_no,
             COALESCE(a."AMTAM4", 0) AS total_amount,
-            COALESCE(a."BALAM4", 0) AS balance_amount
+            COALESCE(a."BALAM4", 0) AS balance_amount,
+            TRIM(a."CMPAM4") AS company_code,
+            TRIM(a."BRNAM4") AS branch_code,
+            CASE 
+                WHEN TRIM(a."BRNAM4") = '00' THEN '00 — สำนักงานใหญ่'
+                WHEN TRIM(a."BRNAM4") = '01' THEN '01 — สาขาปลวกแดง'
+                ELSE TRIM(a."BRNAM4")
+            END AS branch_name
         FROM iszdta."BIKAM4" a
+        LEFT JOIN iszdta."BIKSTY" s ON (TRIM(a."SERAM4") = TRIM(s."SERSTY") OR TRIM(a."CNOAM4") = TRIM(s."CNOSTY"))
         LEFT JOIN iszdta."BIKCM1" c ON TRIM(a."CNOAM4") = TRIM(c."CNOCM1")
         LEFT JOIN iszdta."BIKMAS" m ON m."EPNMAS" = CAST(NULLIF(REGEXP_REPLACE(SUBSTRING(TRIM(a."CNOAM4"), 2), '[^0-9]', '', 'g'), '') AS NUMERIC)
         WHERE {where_clause}
-        ORDER BY COALESCE(NULLIF(a."INVAM4", 0), a."DNOAM4") DESC
+        ORDER BY COALESCE(NULLIF(a."INVAM4", 0), a."DNOAM4") ASC, a."BRNAM4" ASC, a."SEQAM4" ASC
         LIMIT :limit OFFSET :offset
     """)
 
