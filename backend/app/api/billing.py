@@ -1076,6 +1076,50 @@ def get_invoice_details(doc_no: str, db: Session = Depends(get_db)):
     """)
     header_row = db.execute(sql_header, {"dno": doc_no.strip()}).mappings().first()
     if not header_row:
+        # Fallback: Check BIKAM2 (Voucher / Credit Note)
+        sql_header_m2 = text("""
+            SELECT 
+                CAST(m2."DNOAM2" AS TEXT) AS "DNOAM1",
+                TRIM(m2."DCDAM2") AS "DCDAM1",
+                TRIM(m2."CMPAM2") AS "CMPAM1",
+                TRIM(m2."BRNAM2") AS "BRNAM1",
+                m2."YARAM2" AS "YARAM1",
+                TRIM(m2."CNOAM2") AS "CNOAM1",
+                m2."IDTAM2" AS "IDTAM1",
+                COALESCE(m2."DDTAM2", m2."IDTAM2") AS "DDTAM1",
+                TRIM(COALESCE(m2."DEPAM2", '62')) AS "DEPAM1",
+                ABS(COALESCE(m2."AMTAM2", 0)) AS "AMTAM1",
+                0.0 AS "BALAM1",
+                COALESCE(m2."STSAM2", 'A') AS "STSAM1",
+                TRIM(COALESCE(m2."RDNAM2", '')) AS "ORDAM1",
+                TRIM(COALESCE(m2."SERAM2", '')) AS "SERAM1",
+                COALESCE(
+                    NULLIF(TRIM(c."TNMCM1"), ''),
+                    NULLIF(TRIM(SUBSTRING(r4."NARRT4" FROM '(นาย.*|นางสาว.*|น\\.ส\\..*|นาง.*|บจก\\..*|บริษัท.*|หจก\\..*|MR\\..*|MS\\..*)')), ''),
+                    NULLIF(TRIM(r4."NARRT4"), ''),
+                    NULLIF(TRIM(s1."TNMSV1"), ''),
+                    TRIM(m2."CNOAM2")
+                ) AS customer_name,
+                TRIM(c."TA1CM1") AS customer_address1,
+                TRIM(c."TA2CM1") AS customer_address2
+            FROM iszdta."BIKAM2" m2
+            LEFT JOIN iszdta."BIKCM1" c ON TRIM(m2."CNOAM2") = TRIM(c."CNOCM1")
+            LEFT JOIN LATERAL (
+                SELECT "NARRT4" FROM iszdta."BIKRT4" 
+                WHERE TRIM("CNORT4") = TRIM(m2."CNOAM2") AND "NARRT4" IS NOT NULL AND TRIM("NARRT4") != ''
+                ORDER BY "IDTRT4" DESC LIMIT 1
+            ) r4 ON true
+            LEFT JOIN LATERAL (
+                SELECT "TNMSV1" FROM iszdta."BIKSV1" 
+                WHERE TRIM("CNOSV1") = TRIM(m2."CNOAM2") AND "TNMSV1" IS NOT NULL AND TRIM("TNMSV1") != ''
+                ORDER BY "SDTSV1" DESC LIMIT 1
+            ) s1 ON true
+            WHERE CAST(m2."DNOAM2" AS TEXT) = :dno OR LPAD(CAST(m2."DNOAM2" AS TEXT), 6, '0') = LPAD(:dno, 6, '0')
+            LIMIT 1
+        """)
+        header_row = db.execute(sql_header_m2, {"dno": doc_no.strip()}).mappings().first()
+
+    if not header_row:
         raise HTTPException(status_code=404, detail=f"Invoice / Delivery Note {doc_no} not found")
 
     header = dict(header_row)
@@ -1157,31 +1201,58 @@ def get_invoice_details(doc_no: str, db: Session = Depends(get_db)):
             it["total_amount"] = float(it["total_amount"])
             items.append(it)
 
-    # 2. Fallback if no items in BIKOM2 or BIKST3 yet, but referenced SO exists
+    # 2. Fallback if no items in BIKOM2 or BIKST3 yet, check referenced SO (if numeric) or referenced invoice items
     if not items and header.get("ORDAM1"):
-        ord_no = int(header["ORDAM1"])
-        sql_so_items = text("""
-            SELECT 
-                ot."SEQOT1" AS seq_no,
-                TRIM(ot."PRDOT1") AS product_code,
-                COALESCE(NULLIF(TRIM(p."TN1PM1"), ''), NULLIF(TRIM(p."EN1PM1"), ''), TRIM(ot."PRDOT1")) AS product_name,
-                COALESCE(ot."QO1OT1", 1) AS shipped_qty,
-                COALESCE(ot."UP1OT1", 0) AS unit_price,
-                COALESCE(ot."QO1OT1" * ot."UP1OT1", 0) AS total_amount,
-                TRIM(ot."WHSOT1") AS warehouse,
-                ot."ORDOT1" AS ref_order_no
-            FROM iszdta."BIKOT1" ot
-            LEFT JOIN iszdta."BIKPM1" p ON TRIM(ot."PRDOT1") = TRIM(p."ITNPM1")
-            WHERE ot."ORDOT1" = :ord
-            ORDER BY ot."SEQOT1" ASC
-        """)
-        fallback_rows = db.execute(sql_so_items, {"ord": ord_no}).mappings().fetchall()
-        for r in fallback_rows:
-            it = dict(r)
-            it["shipped_qty"] = float(it["shipped_qty"])
-            it["unit_price"] = float(it["unit_price"])
-            it["total_amount"] = float(it["total_amount"])
-            items.append(it)
+        ref_str = str(header["ORDAM1"]).strip()
+        if ref_str.isdigit():
+            ord_no = int(ref_str)
+            sql_so_items = text("""
+                SELECT 
+                    ot."SEQOT1" AS seq_no,
+                    TRIM(ot."PRDOT1") AS product_code,
+                    COALESCE(NULLIF(TRIM(p."TN1PM1"), ''), NULLIF(TRIM(p."EN1PM1"), ''), TRIM(ot."PRDOT1")) AS product_name,
+                    COALESCE(ot."QO1OT1", 1) AS shipped_qty,
+                    COALESCE(ot."UP1OT1", 0) AS unit_price,
+                    COALESCE(ot."QO1OT1" * ot."UP1OT1", 0) AS total_amount,
+                    TRIM(ot."WHSOT1") AS warehouse,
+                    ot."ORDOT1" AS ref_order_no
+                FROM iszdta."BIKOT1" ot
+                LEFT JOIN iszdta."BIKPM1" p ON TRIM(ot."PRDOT1") = TRIM(p."ITNPM1")
+                WHERE ot."ORDOT1" = :ord
+                ORDER BY ot."SEQOT1" ASC
+            """)
+            fallback_rows = db.execute(sql_so_items, {"ord": ord_no}).mappings().fetchall()
+            for r in fallback_rows:
+                it = dict(r)
+                it["shipped_qty"] = float(it["shipped_qty"])
+                it["unit_price"] = float(it["unit_price"])
+                it["total_amount"] = float(it["total_amount"])
+                items.append(it)
+        else:
+            # Referenced tax invoice or delivery note
+            clean_ref_num = "".join(filter(str.isdigit, ref_str)) or "0"
+            sql_ref_items = text("""
+                SELECT 
+                    m2."SEQOM2" AS seq_no,
+                    TRIM(m2."PRDOM2") AS product_code,
+                    COALESCE(NULLIF(TRIM(p."TN1PM1"), ''), NULLIF(TRIM(p."EN1PM1"), ''), TRIM(m2."PRDOM2")) AS product_name,
+                    COALESCE(m2."SQ1OM2", 1) AS shipped_qty,
+                    COALESCE(m2."UP1OM2", 0) AS unit_price,
+                    COALESCE(m2."SQ1OM2" * m2."UP1OM2", 0) AS total_amount,
+                    TRIM(m2."FWHOM2") AS warehouse,
+                    m2."RNOOM2" AS ref_order_no
+                FROM iszdta."BIKOM2" m2
+                LEFT JOIN iszdta."BIKPM1" p ON TRIM(m2."PRDOM2") = TRIM(p."ITNPM1")
+                WHERE CAST(m2."DNOOM2" AS TEXT) = :ref_clean
+                ORDER BY m2."SEQOM2" ASC
+            """)
+            ref_rows = db.execute(sql_ref_items, {"ref_clean": clean_ref_num}).mappings().fetchall()
+            for r in ref_rows:
+                it = dict(r)
+                it["shipped_qty"] = float(it["shipped_qty"])
+                it["unit_price"] = float(it["unit_price"])
+                it["total_amount"] = float(it["total_amount"])
+                items.append(it)
 
     # 3. Fallback to single row matching total amount if still empty
     if not items:
@@ -1550,7 +1621,202 @@ def update_sales_invoice(doc_no: str, req: UpdateInvoiceRequest, db: Session = D
     }
 
 
-# ─── 5.4 ARM150C: Create Debit / Credit Note ─────────────────────────────────
+# ─── 5.4 ARM150C: List Debit / Credit Notes ─────────────────────────────────
+@router.get("/credit-notes")
+def list_credit_notes(
+    search: Optional[str] = Query(None, description="Search by Doc No, Customer, or Ref Invoice"),
+    doc_type: Optional[str] = Query("ALL", description="ALL, CREDIT_ONLY, DEBIT_ONLY, RETURN"),
+    company_code: Optional[str] = Query("99", description="Company code"),
+    branch_code: Optional[str] = Query("00", description="Branch code"),
+    department_code: Optional[str] = Query(None, description="Department code"),
+    limit: int = Query(200, ge=1, le=1000),
+    offset: int = Query(0, ge=0),
+    db: Session = Depends(get_db),
+):
+    """
+    List Credit Notes & Debit Notes from BIKAM2 & BIKAM1 (ARM150C / AS400 ARM150)
+    """
+    params: Dict[str, Any] = {
+        "limit": limit,
+        "offset": offset,
+    }
+
+    cond_m2 = []
+    cond_m1 = []
+
+    if company_code:
+        params["cmp"] = company_code.strip()
+        cond_m2.append('TRIM(m2."CMPAM2") = :cmp')
+        cond_m1.append('TRIM(m1."CMPAM1") = :cmp')
+
+    if branch_code:
+        params["brn"] = branch_code.strip()
+        cond_m2.append('TRIM(m2."BRNAM2") = :brn')
+        cond_m1.append('TRIM(m1."BRNAM1") = :brn')
+
+    if department_code:
+        params["dep"] = department_code.strip()
+        cond_m2.append('TRIM(m2."DEPAM2") = :dep')
+        cond_m1.append('TRIM(m1."DEPAM1") = :dep')
+
+    where_m2 = ("WHERE " + " AND ".join(cond_m2)) if cond_m2 else ""
+    where_m1_base = ("WHERE " + " AND ".join(cond_m1) + " AND ") if cond_m1 else "WHERE "
+    where_m1 = (
+        where_m1_base
+        + "(m1.\"AMTAM1\" < 0 OR m1.\"DCDAM1\" IN ('151', '153', '154', '131', '133', '171', '172') OR m1.\"DNOAM1\" ILIKE '%CN%' OR m1.\"DNOAM1\" ILIKE '%DN%') "
+        + 'AND NOT EXISTS (SELECT 1 FROM iszdta."BIKAM2" m2 WHERE CAST(m2."DNOAM2" AS TEXT) = TRIM(m1."DNOAM1") AND m2."CMPAM2" = m1."CMPAM1")'
+    )
+
+    where_clauses = []
+    if doc_type and doc_type.upper() in ["CREDIT_ONLY", "RETURN"]:
+        where_clauses.append("(u.action_type = 'C' OR u.doc_type_group = 'CREDIT_NOTE')")
+    elif doc_type and doc_type.upper() == "DEBIT_ONLY":
+        where_clauses.append("(u.action_type = 'D' OR u.doc_type_group = 'DEBIT_NOTE')")
+
+    if search:
+        s = f"%{search.strip()}%"
+        params["s"] = s
+        where_clauses.append("""
+            (u.doc_no ILIKE :s 
+             OR u.customer_code ILIKE :s 
+             OR u.ref_doc_no ILIKE :s 
+             OR c."TNMCM1" ILIKE :s 
+             OR r4."NARRT4" ILIKE :s 
+             OR s1."TNMSV1" ILIKE :s)
+        """)
+
+    filter_sql = (" AND " + " AND ".join(where_clauses)) if where_clauses else ""
+
+    sql = f"""
+    WITH unified_cn AS (
+        -- 1. BIKAM2 (Voucher / Credit Note references to sales invoices)
+        SELECT 
+            CAST(m2."DNOAM2" AS TEXT) AS doc_no,
+            TRIM(m2."DCDAM2") AS doc_code,
+            CASE 
+                WHEN m2."ATPAM2" = 'D' OR m2."DCDAM2" IN ('131', '133') THEN 'DEBIT_NOTE'
+                ELSE 'CREDIT_NOTE'
+            END AS doc_type_group,
+            CASE 
+                WHEN m2."DCDAM2" = '151' THEN 'ใบลดหนี้ปรับปรุงราคา (Credit Note)'
+                WHEN m2."DCDAM2" = '153' THEN 'ใบลดหนี้รับคืนสินค้า/บริการ (Credit Note)'
+                WHEN m2."DCDAM2" = '154' THEN 'ใบลดหนี้ยกเลิกใบกำกับภาษี'
+                WHEN m2."DCDAM2" IN ('131', '133') THEN 'ใบเพิ่มหนี้ (Debit Note)'
+                WHEN m2."DCDAM2" = '171' THEN 'ใบลดหนี้/รับคืนอ้างอิงใบส่งของ (Credit Note)'
+                ELSE 'ใบลดหนี้ (Credit Note)'
+            END AS doc_name,
+            m2."IDTAM2" AS doc_date_num,
+            COALESCE(m2."DDTAM2", m2."IDTAM2") AS due_date_num,
+            TRIM(m2."CNOAM2") AS customer_code,
+            TRIM(COALESCE(m2."RDNAM2", '')) AS ref_doc_no,
+            TRIM(COALESCE(m2."RDCAM2", '')) AS ref_doc_code,
+            TRIM(COALESCE(m2."DEPAM2", '62')) AS department_code,
+            TRIM(m2."CMPAM2") AS company_code,
+            TRIM(m2."BRNAM2") AS branch_code,
+            ABS(COALESCE(m2."AMTAM2", 0)) AS total_amount,
+            0.0 AS balance_amount,
+            COALESCE(m2."ATPAM2", 'C') AS action_type,
+            'A' AS status,
+            TRIM(COALESCE(m2."SERAM2", '')) AS notes
+        FROM iszdta."BIKAM2" m2
+        {where_m2}
+
+        UNION ALL
+
+        -- 2. BIKAM1 (Credit Notes / Debit Notes directly recorded in AR Master)
+        SELECT 
+            TRIM(m1."DNOAM1") AS doc_no,
+            TRIM(m1."DCDAM1") AS doc_code,
+            CASE 
+                WHEN m1."DCDAM1" IN ('131', '133') OR m1."DNOAM1" ILIKE '%DN%' THEN 'DEBIT_NOTE'
+                ELSE 'CREDIT_NOTE'
+            END AS doc_type_group,
+            CASE 
+                WHEN m1."DCDAM1" = '151' OR m1."DNOAM1" ILIKE '%PASCN%' THEN 'ใบลดหนี้ปรับปรุงราคา (Credit Note)'
+                WHEN m1."DCDAM1" = '153' OR m1."DNOAM1" ILIKE '%SVCRN%' THEN 'ใบลดหนี้รับคืนสินค้า/บริการ (Credit Note)'
+                WHEN m1."DCDAM1" = '154' THEN 'ใบลดหนี้ยกเลิกใบกำกับภาษี'
+                WHEN m1."DCDAM1" IN ('131', '133') OR m1."DNOAM1" ILIKE '%DN%' THEN 'ใบเพิ่มหนี้ (Debit Note)'
+                ELSE 'ใบลดหนี้ (Credit Note)'
+            END AS doc_name,
+            m1."IDTAM1" AS doc_date_num,
+            COALESCE(m1."DDTAM1", m1."IDTAM1") AS due_date_num,
+            TRIM(m1."CNOAM1") AS customer_code,
+            TRIM(COALESCE(m1."SERAM1", '')) AS ref_doc_no,
+            '' AS ref_doc_code,
+            TRIM(COALESCE(m1."DEPAM1", '62')) AS department_code,
+            TRIM(m1."CMPAM1") AS company_code,
+            TRIM(m1."BRNAM1") AS branch_code,
+            ABS(COALESCE(m1."AMTAM1", 0)) AS total_amount,
+            ABS(COALESCE(m1."BALAM1", 0)) AS balance_amount,
+            CASE 
+                WHEN m1."DCDAM1" IN ('131', '133') OR m1."DNOAM1" ILIKE '%DN%' THEN 'D'
+                ELSE 'C'
+            END AS action_type,
+            COALESCE(m1."STSAM1", 'A') AS status,
+            TRIM(COALESCE(m1."SERAM1", '')) AS notes
+        FROM iszdta."BIKAM1" m1
+        {where_m1}
+    )
+    SELECT 
+        u.*,
+        COALESCE(
+            NULLIF(TRIM(c."TNMCM1"), ''),
+            NULLIF(TRIM(SUBSTRING(r4."NARRT4" FROM '(นาย.*|นางสาว.*|น\\.ส\\..*|นาง.*|บจก\\..*|บริษัท.*|หจก\\..*|MR\\..*|MS\\..*)')), ''),
+            NULLIF(TRIM(r4."NARRT4"), ''),
+            NULLIF(TRIM(s1."TNMSV1"), ''),
+            u.customer_code
+        ) AS customer_name
+    FROM unified_cn u
+    LEFT JOIN iszdta."BIKCM1" c ON u.customer_code = TRIM(c."CNOCM1")
+    LEFT JOIN LATERAL (
+        SELECT "NARRT4" FROM iszdta."BIKRT4" 
+        WHERE TRIM("CNORT4") = u.customer_code AND "NARRT4" IS NOT NULL AND TRIM("NARRT4") != ''
+        ORDER BY "IDTRT4" DESC LIMIT 1
+    ) r4 ON true
+    LEFT JOIN LATERAL (
+        SELECT "TNMSV1" FROM iszdta."BIKSV1" 
+        WHERE TRIM("CNOSV1") = u.customer_code AND "TNMSV1" IS NOT NULL AND TRIM("TNMSV1") != ''
+        ORDER BY "SDTSV1" DESC LIMIT 1
+    ) s1 ON true
+    WHERE 1=1 {filter_sql}
+    ORDER BY u.doc_date_num DESC, u.doc_no DESC
+    LIMIT :limit OFFSET :offset
+    """
+
+    rows = db.execute(text(sql), params).mappings().fetchall()
+
+    items = []
+    for r in rows:
+        items.append({
+            "status": r["status"] or "A",
+            "doc_code": r["doc_code"],
+            "doc_no": r["doc_no"],
+            "doc_date": int(r["doc_date_num"] or 0),
+            "due_date": int(r["due_date_num"] or 0),
+            "customer_code": r["customer_code"],
+            "customer_name": r["customer_name"] or r["customer_code"],
+            "total_amount": float(r["total_amount"] or 0.0),
+            "balance_amount": float(r["balance_amount"] or 0.0),
+            "department_code": r["department_code"],
+            "currency_code": "THB",
+            "doc_date_formatted": format_as400_date(r["doc_date_num"]),
+            "due_date_formatted": format_as400_date(r["due_date_num"]),
+            "doc_name": r["doc_name"],
+            "ref_doc_no": r["ref_doc_no"],
+            "ref_doc_code": r["ref_doc_code"],
+            "action_type": r["action_type"],
+            "notes": r["notes"],
+        })
+
+    return {
+        "items": items,
+        "total": len(items),
+        "limit": limit,
+        "offset": offset,
+    }
+
+
+# ─── 5.5 ARM150C: Create Debit / Credit Note ─────────────────────────────────
 @router.post("/credit-notes")
 def create_credit_note(
     req: CreateCreditNoteRequest,

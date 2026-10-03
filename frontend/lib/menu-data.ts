@@ -1136,7 +1136,7 @@ export const MENU_SYSTEMS: SystemSection[] = [
           },
           {
             "id": "general_sales-cat-1-item-5",
-            "label": "ARM150C ใบลดหนี้/รับคืนสินค้า",
+            "label": "ARM150C ใบลดหนี้/เพิ่มหนี้",
             "fullLabel": "เปิดใบรับคืน/ส่งคืนสินค้า อ้างถึงเลขที่ใบกำกับภาษี (ARM150C)",
             "code": "ARM150C",
             "href": "/general-sales/arm150c"
