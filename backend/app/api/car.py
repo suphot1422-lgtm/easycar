@@ -4324,3 +4324,452 @@ def cancel_other_receipt(doc_no: int, db: Session = Depends(get_db)):
     db.commit()
     return {"success": True, "message": f"ยกเลิกใบเสร็จรับเงินอื่นๆ เลขที่ {doc_no} เรียบร้อยแล้ว"}
 
+
+# ─── CRM200: Fuel Coupon Deduction Models & Endpoints ─────────────────────────
+
+class CouponCutRequest(BaseModel):
+    order_no: int
+    order_year: Optional[int] = 26
+    doc_code: Optional[str] = "102"
+    seq_no: Optional[int] = None
+    company_code: Optional[str] = "99"
+    branch_code: Optional[str] = "00"
+    department_code: Optional[str] = None
+    coupon_code: Optional[str] = None
+    coupon_no: str
+    cut_date: str  # DD/MM/YY or DD/MM/YYYY or YYYY-MM-DD
+
+
+class CouponCancelRequest(BaseModel):
+    order_no: int
+    order_year: Optional[int] = None
+    company_code: Optional[str] = "99"
+    branch_code: Optional[str] = "00"
+    doc_code: Optional[str] = "102"
+    seq_no: Optional[int] = None
+
+
+@router.get("/coupons")
+def list_coupons(
+    search: Optional[str] = None,
+    status: Optional[str] = "ALL",  # ALL, PENDING, CUT
+    company_code: Optional[str] = None,
+    branch_code: Optional[str] = None,
+    from_date: Optional[str] = None,
+    to_date: Optional[str] = None,
+    page: int = Query(1, ge=1),
+    limit: int = Query(50, ge=1, le=500),
+    db: Session = Depends(get_db)
+):
+    """
+    List fuel & campaign coupons for Car Sales (CRM200S SFL03 / SFL04).
+    Joins BIKOM5 (pending/deducted campaign lines) and BIKCPN (already cut coupons).
+    """
+    page_val = int(page.default if hasattr(page, 'default') else page)
+    limit_val = int(limit.default if hasattr(limit, 'default') else limit)
+    cmp_code = company_code or "99"
+    brn_code = branch_code or "00"
+
+    from_date_num = parse_date_to_as400(from_date) if from_date else None
+    to_date_num = parse_date_to_as400(to_date) if to_date else None
+
+    # Base CTE combining BIKOM5 coupon lines and standalone BIKCPN records
+    cte_query = """
+    WITH om5_coupons AS (
+        SELECT 
+            TRIM(m."CMPOM5") as company_code,
+            TRIM(m."BRNOM5") as branch_code,
+            TRIM(COALESCE(m."DEPOM5", '')) as dept_code,
+            m."YAROM5" as order_year,
+            TRIM(COALESCE(m."DCDOM5", '102')) as doc_code,
+            m."ORDOM5" as order_no,
+            m."SEQOM5" as seq_no,
+            m."ODTOM5" as order_date_num,
+            TRIM(COALESCE(m."CNOOM5", '')) as customer_code,
+            TRIM(COALESCE(m."SEROM5", '')) as chassis_no,
+            TRIM(COALESCE(m."STYOM5", '')) as engine_no,
+            TRIM(COALESCE(m."PRDOM5", '')) as model_code,
+            TRIM(COALESCE(m."FPDOM5", '')) as coupon_code,
+            COALESCE(m."FQ1OM5", 1) as qty,
+            COALESCE(m."FU1OM5", 0) as unit_price,
+            (COALESCE(m."FQ1OM5", 1) * COALESCE(m."FU1OM5", 0)) as amount,
+            TRIM(COALESCE(c."DNOCPN", '')) as coupon_no,
+            c."DATCPN" as cut_date_num,
+            COALESCE(
+                NULLIF(TRIM(cm."TNMCM1"), ''),
+                NULLIF(TRIM(CONCAT(
+                    CASE WHEN mas."PREMAS" = '1' THEN 'นาย' 
+                         WHEN mas."PREMAS" = '2' THEN 'นาง' 
+                         WHEN mas."PREMAS" = '3' THEN 'น.ส.' 
+                         ELSE '' END,
+                    TRIM(COALESCE(mas."FNMMAS", '')), ' ',
+                    TRIM(COALESCE(mas."LNMMAS", ''))
+                )), ''),
+                TRIM(m."CNOOM5")
+            ) as customer_name,
+            TRIM(COALESCE(pm."TN1PM1", pm."EN1PM1", m."PRDOM5", '')) as model_name,
+            CASE 
+                WHEN TRIM(m."FRDOM5") = 'Y' OR (c."DNOCPN" IS NOT NULL AND TRIM(c."DNOCPN") != '') THEN true
+                ELSE false
+            END as is_cut
+        FROM iszdta."BIKOM5" m
+        LEFT JOIN iszdta."BIKCPN" c 
+          ON TRIM(m."CMPOM5") = TRIM(c."CMPCPN") 
+         AND TRIM(m."BRNOM5") = TRIM(c."BRNCPN") 
+         AND m."ORDOM5" = c."ORDCPN" 
+         AND TRIM(m."DCDOM5") = TRIM(c."DCDCPN")
+        LEFT JOIN iszdta."BIKCM1" cm ON TRIM(cm."CNOCM1") = TRIM(m."CNOOM5")
+        LEFT JOIN iszdta."BIKMAS" mas ON mas."EPNMAS" = CAST(NULLIF(REGEXP_REPLACE(SUBSTRING(TRIM(m."CNOOM5"), 2), '[^0-9]', '', 'g'), '') AS NUMERIC)
+        LEFT JOIN iszdta."BIKPM1" pm ON TRIM(pm."ITNPM1") = TRIM(m."PRDOM5")
+        WHERE m."FPDOM5" LIKE 'CP%'
+    ),
+    cpn_only AS (
+        SELECT 
+            TRIM(c."CMPCPN") as company_code,
+            TRIM(c."BRNCPN") as branch_code,
+            TRIM(COALESCE(c."DEPCPN", '')) as dept_code,
+            c."YARCPN" as order_year,
+            TRIM(COALESCE(c."DCDCPN", '102')) as doc_code,
+            c."ORDCPN" as order_no,
+            0 as seq_no,
+            c."ODTCPN" as order_date_num,
+            TRIM(COALESCE(c."CNOCPN", '')) as customer_code,
+            TRIM(COALESCE(c."SERCPN", '')) as chassis_no,
+            TRIM(COALESCE(c."STYCPN", '')) as engine_no,
+            '' as model_code,
+            TRIM(COALESCE(c."FPDCPN", '')) as coupon_code,
+            COALESCE(c."FQ1CPN", 1) as qty,
+            COALESCE(c."FU1CPN", 0) as unit_price,
+            (COALESCE(c."FQ1CPN", 1) * COALESCE(c."FU1CPN", 0)) as amount,
+            TRIM(COALESCE(c."DNOCPN", '')) as coupon_no,
+            c."DATCPN" as cut_date_num,
+            COALESCE(
+                NULLIF(TRIM(cm."TNMCM1"), ''),
+                NULLIF(TRIM(CONCAT(
+                    CASE WHEN mas."PREMAS" = '1' THEN 'นาย' 
+                         WHEN mas."PREMAS" = '2' THEN 'นาง' 
+                         WHEN mas."PREMAS" = '3' THEN 'น.ส.' 
+                         ELSE '' END,
+                    TRIM(COALESCE(mas."FNMMAS", '')), ' ',
+                    TRIM(COALESCE(mas."LNMMAS", ''))
+                )), ''),
+                TRIM(c."CNOCPN")
+            ) as customer_name,
+            '' as model_name,
+            true as is_cut
+        FROM iszdta."BIKCPN" c
+        LEFT JOIN iszdta."BIKCM1" cm ON TRIM(cm."CNOCM1") = TRIM(c."CNOCPN")
+        LEFT JOIN iszdta."BIKMAS" mas ON mas."EPNMAS" = CAST(NULLIF(REGEXP_REPLACE(SUBSTRING(TRIM(c."CNOCPN"), 2), '[^0-9]', '', 'g'), '') AS NUMERIC)
+        WHERE NOT EXISTS (
+            SELECT 1 FROM iszdta."BIKOM5" m 
+            WHERE TRIM(m."CMPOM5") = TRIM(c."CMPCPN") 
+              AND TRIM(m."BRNOM5") = TRIM(c."BRNCPN") 
+              AND m."ORDOM5" = c."ORDCPN" 
+              AND TRIM(m."DCDOM5") = TRIM(c."DCDCPN")
+              AND m."FPDOM5" LIKE 'CP%'
+        )
+    ),
+    all_coupons AS (
+        SELECT * FROM om5_coupons
+        UNION ALL
+        SELECT * FROM cpn_only
+    )
+    """
+
+    where_clauses = ["1=1"]
+    params: Dict[str, Any] = {}
+
+    if status and status.upper() == "PENDING":
+        where_clauses.append("is_cut = false")
+    elif status and status.upper() == "CUT":
+        where_clauses.append("is_cut = true")
+
+    if search and search.strip():
+        s = f"%{search.strip()}%"
+        where_clauses.append("""(
+            CAST(order_no AS text) ILIKE :s
+            OR customer_code ILIKE :s
+            OR customer_name ILIKE :s
+            OR chassis_no ILIKE :s
+            OR engine_no ILIKE :s
+            OR coupon_code ILIKE :s
+            OR coupon_no ILIKE :s
+            OR model_code ILIKE :s
+            OR model_name ILIKE :s
+        )""")
+        params["s"] = s
+
+    if from_date_num:
+        where_clauses.append("order_date_num >= :from_date_num")
+        params["from_date_num"] = from_date_num
+    if to_date_num:
+        where_clauses.append("order_date_num <= :to_date_num")
+        params["to_date_num"] = to_date_num
+
+    where_str = " AND ".join(where_clauses)
+
+    # 1. Summary statistics
+    sql_stats = text(f"""
+        {cte_query}
+        SELECT 
+            COUNT(*) AS total_count,
+            COALESCE(SUM(CASE WHEN is_cut THEN 1 ELSE 0 END), 0) AS cut_count,
+            COALESCE(SUM(CASE WHEN NOT is_cut THEN 1 ELSE 0 END), 0) AS pending_count,
+            COALESCE(SUM(amount), 0) AS total_amount
+        FROM all_coupons
+        WHERE {where_str}
+    """)
+    stats_row = db.execute(sql_stats, params).mappings().fetchone()
+    total_count = stats_row["total_count"] if stats_row else 0
+    cut_count = stats_row["cut_count"] if stats_row else 0
+    pending_count = stats_row["pending_count"] if stats_row else 0
+    total_amount = float(stats_row["total_amount"] or 0) if stats_row else 0.0
+
+    # 2. Paginated rows
+    offset = (page_val - 1) * limit_val
+    params["limit"] = limit_val
+    params["offset"] = offset
+
+    sql_items = text(f"""
+        {cte_query}
+        SELECT *
+        FROM all_coupons
+        WHERE {where_str}
+        ORDER BY is_cut ASC, order_no DESC, seq_no ASC
+        LIMIT :limit OFFSET :offset
+    """)
+    rows = db.execute(sql_items, params).mappings().fetchall()
+
+    items = []
+    for r in rows:
+        items.append({
+            "order_no": int(r["order_no"]),
+            "order_date": format_as400_date(r["order_date_num"]),
+            "order_date_raw": int(r["order_date_num"]) if r["order_date_num"] else None,
+            "order_year": int(r["order_year"]) if r["order_year"] else 26,
+            "company_code": r["company_code"] or "99",
+            "company_name": "บ.ระยองอีซูซุเซลส์ จก." if (r["company_code"] or "99") == "99" else r["company_code"],
+            "branch_code": r["branch_code"] or "00",
+            "branch_name": "สำนักงานใหญ่" if (r["branch_code"] or "00") == "00" else r["branch_code"],
+            "department_code": r["dept_code"] or "",
+            "customer_code": r["customer_code"] or "",
+            "customer_name": r["customer_name"] or "",
+            "model_code": r["model_code"] or "",
+            "model_name": r["model_name"] or "",
+            "chassis_no": r["chassis_no"] or "",
+            "engine_no": r["engine_no"] or "",
+            "coupon_code": r["coupon_code"] or "",
+            "qty": float(r["qty"] or 1),
+            "unit_price": float(r["unit_price"] or 0),
+            "amount": float(r["amount"] or 0),
+            "is_cut": bool(r["is_cut"]),
+            "coupon_no": r["coupon_no"] or "",
+            "cut_date": format_as400_date(r["cut_date_num"]) if r["cut_date_num"] else "",
+            "cut_date_raw": int(r["cut_date_num"]) if r["cut_date_num"] else None,
+            "seq_no": int(r["seq_no"] or 0),
+            "doc_code": r["doc_code"] or "102",
+        })
+
+    return {
+        "items": items,
+        "total_count": total_count,
+        "cut_count": cut_count,
+        "pending_count": pending_count,
+        "total_amount": total_amount,
+        "page": page_val,
+        "limit": limit_val,
+    }
+
+
+@router.get("/coupons/{order_no}")
+def get_coupon_detail(order_no: int, db: Session = Depends(get_db)):
+    """Get single order coupon details for CRM200."""
+    res = list_coupons(search=str(order_no), page=1, limit=10, db=db)
+    items = [it for it in res["items"] if it["order_no"] == order_no]
+    if not items:
+        raise HTTPException(status_code=404, detail=f"ไม่พบข้อมูลคูปองของใบขอซื้อเลขที่ {order_no}")
+    return items[0]
+
+
+@router.post("/coupons/cut")
+def cut_coupon(req: CouponCutRequest, db: Session = Depends(get_db)):
+    """
+    Cut/deduct coupon for car sales order (CRM200 UPDOM5 / UPDCPN).
+    Updates or inserts BIKCPN with DNOCPN (coupon number) and DATCPN (cut date).
+    Sets FRDOM5 = 'Y' in BIKOM5.
+    """
+    coupon_no = (req.coupon_no or "").strip()
+    if not coupon_no:
+        raise HTTPException(status_code=400, detail="กรุณาระบุเลขที่คูปอง")
+
+    cut_date_num = parse_date_to_as400_yymmdd(req.cut_date)
+    cmp_code = (req.company_code or "99").strip()
+    brn_code = (req.branch_code or "00").strip()
+    dcd_code = (req.doc_code or "102").strip()
+
+    # Find order details from BIKOM5 or BIKCPN
+    om5_rows = db.execute(text("""
+        SELECT * FROM iszdta."BIKOM5"
+        WHERE TRIM("CMPOM5") = :cmp 
+          AND TRIM("BRNOM5") = :brn 
+          AND TRIM("DCDOM5") = :dcd 
+          AND "ORDOM5" = :ord
+          AND "FPDOM5" LIKE 'CP%'
+    """), {"cmp": cmp_code, "brn": brn_code, "dcd": dcd_code, "ord": req.order_no}).mappings().fetchall()
+
+    first_om5 = om5_rows[0] if om5_rows else None
+
+    # Check if BIKCPN already has this order
+    existing_cpn = db.execute(text("""
+        SELECT 1 FROM iszdta."BIKCPN"
+        WHERE TRIM("CMPCPN") = :cmp 
+          AND TRIM("BRNCPN") = :brn 
+          AND TRIM("DCDCPN") = :dcd 
+          AND "ORDCPN" = :ord
+    """), {"cmp": cmp_code, "brn": brn_code, "dcd": dcd_code, "ord": req.order_no}).fetchone()
+
+    if existing_cpn:
+        # Update existing record
+        db.execute(text("""
+            UPDATE iszdta."BIKCPN" SET
+                "DNOCPN" = :coupon_no,
+                "DATCPN" = :cut_date,
+                "STSCPN" = 'A'
+            WHERE TRIM("CMPCPN") = :cmp 
+              AND TRIM("BRNCPN") = :brn 
+              AND TRIM("DCDCPN") = :dcd 
+              AND "ORDCPN" = :ord
+        """), {
+            "coupon_no": coupon_no[:13],
+            "cut_date": cut_date_num,
+            "cmp": cmp_code,
+            "brn": brn_code,
+            "dcd": dcd_code,
+            "ord": req.order_no
+        })
+    else:
+        # Insert new record into BIKCPN
+        if first_om5:
+            db.execute(text("""
+                INSERT INTO iszdta."BIKCPN" (
+                    "STSCPN", "YARCPN", "CMPCPN", "BRNCPN", "DCDCPN", "ORDCPN",
+                    "ODTCPN", "DEPCPN", "CNOCPN", "SERCPN", "STYCPN", "FPDCPN",
+                    "FQ1CPN", "FU1CPN", "DNOCPN", "DATCPN"
+                ) VALUES (
+                    'A', :yar, :cmp, :brn, :dcd, :ord,
+                    :odt, :dep, :cno, :ser, :sty, :fpd,
+                    :fq1, :fu1, :coupon_no, :cut_date
+                )
+            """), {
+                "yar": first_om5["YAROM5"] or req.order_year or 26,
+                "cmp": cmp_code,
+                "brn": brn_code,
+                "dcd": dcd_code,
+                "ord": req.order_no,
+                "odt": first_om5["ODTOM5"] or 0,
+                "dep": first_om5["DEPOM5"] or "",
+                "cno": first_om5["CNOOM5"] or "",
+                "ser": first_om5["SEROM5"] or "",
+                "sty": first_om5["STYOM5"] or "",
+                "fpd": first_om5["FPDOM5"] or req.coupon_code or "",
+                "fq1": first_om5["FQ1OM5"] or 1,
+                "fu1": first_om5["FU1OM5"] or 0,
+                "coupon_no": coupon_no[:13],
+                "cut_date": cut_date_num,
+            })
+        else:
+            db.execute(text("""
+                INSERT INTO iszdta."BIKCPN" (
+                    "STSCPN", "YARCPN", "CMPCPN", "BRNCPN", "DCDCPN", "ORDCPN",
+                    "ODTCPN", "DEPCPN", "CNOCPN", "SERCPN", "STYCPN", "FPDCPN",
+                    "FQ1CPN", "FU1CPN", "DNOCPN", "DATCPN"
+                ) VALUES (
+                    'A', :yar, :cmp, :brn, :dcd, :ord,
+                    0, :dep, '', '', '', :fpd,
+                    1, 0, :coupon_no, :cut_date
+                )
+            """), {
+                "yar": req.order_year or 26,
+                "cmp": cmp_code,
+                "brn": brn_code,
+                "dcd": dcd_code,
+                "ord": req.order_no,
+                "dep": req.department_code or "",
+                "fpd": req.coupon_code or "",
+                "coupon_no": coupon_no[:13],
+                "cut_date": cut_date_num,
+            })
+
+    # Set FRDOM5 = 'Y' in BIKOM5
+    db.execute(text("""
+        UPDATE iszdta."BIKOM5" SET
+            "FRDOM5" = 'Y'
+        WHERE TRIM("CMPOM5") = :cmp 
+          AND TRIM("BRNOM5") = :brn 
+          AND TRIM("DCDOM5") = :dcd 
+          AND "ORDOM5" = :ord
+          AND "FPDOM5" LIKE 'CP%'
+    """), {
+        "cmp": cmp_code,
+        "brn": brn_code,
+        "dcd": dcd_code,
+        "ord": req.order_no,
+    })
+
+    db.commit()
+    return {
+        "success": True,
+        "message": f"บันทึกตัดคูปองเลขที่ {coupon_no} สำหรับใบขอซื้อเลขที่ {req.order_no} เรียบร้อยแล้ว",
+        "coupon_no": coupon_no,
+        "order_no": req.order_no
+    }
+
+
+@router.post("/coupons/cancel")
+def cancel_coupon(req: CouponCancelRequest, db: Session = Depends(get_db)):
+    """
+    Cancel/revert coupon deduction for car sales order (CRM200 UP@CPN).
+    Deletes record from BIKCPN and resets FRDOM5 = 'N' in BIKOM5.
+    """
+    cmp_code = (req.company_code or "99").strip()
+    brn_code = (req.branch_code or "00").strip()
+    dcd_code = (req.doc_code or "102").strip()
+
+    # Delete from BIKCPN
+    db.execute(text("""
+        DELETE FROM iszdta."BIKCPN"
+        WHERE TRIM("CMPCPN") = :cmp 
+          AND TRIM("BRNCPN") = :brn 
+          AND TRIM("DCDCPN") = :dcd 
+          AND "ORDCPN" = :ord
+    """), {
+        "cmp": cmp_code,
+        "brn": brn_code,
+        "dcd": dcd_code,
+        "ord": req.order_no
+    })
+
+    # Reset FRDOM5 = 'N' in BIKOM5
+    db.execute(text("""
+        UPDATE iszdta."BIKOM5" SET
+            "FRDOM5" = 'N'
+        WHERE TRIM("CMPOM5") = :cmp 
+          AND TRIM("BRNOM5") = :brn 
+          AND TRIM("DCDOM5") = :dcd 
+          AND "ORDOM5" = :ord
+          AND "FPDOM5" LIKE 'CP%'
+    """), {
+        "cmp": cmp_code,
+        "brn": brn_code,
+        "dcd": dcd_code,
+        "ord": req.order_no,
+    })
+
+    db.commit()
+    return {
+        "success": True,
+        "message": f"ยกเลิกการตัดคูปองของใบขอซื้อเลขที่ {req.order_no} เรียบร้อยแล้ว",
+        "order_no": req.order_no
+    }
+
+
