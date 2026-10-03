@@ -52,7 +52,7 @@ interface CarSalesReportViewProps {
   sortKey?: string
 }
 
-const PAGE_SIZE = 12
+const PAGE_SIZE = 10
 
 export function CarSalesReportView({
   reportCode,

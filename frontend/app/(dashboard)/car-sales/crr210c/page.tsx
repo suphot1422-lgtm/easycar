@@ -45,11 +45,12 @@ import { exportReportToExcel } from "@/lib/report-exporter"
 import { AS400DatePicker } from "@/components/ui/as400-date-picker"
 import {
   getCRR210ReportOrders,
+  getCarOrderDetails,
   type CRR210OrderItem,
   type CRR210AccessoryItem,
 } from "@/lib/api"
 
-const PAGE_SIZE = 12
+const PAGE_SIZE = 10
 
 export default function CRR210CPage() {
   const router = useRouter()
@@ -204,9 +205,218 @@ export default function CRR210CPage() {
   }
 
   // Double click handler to view single order
-  const handleRowDoubleClick = (order: CRR210OrderItem) => {
+  const handleRowDoubleClick = async (order: CRR210OrderItem) => {
     setSelectedOrder(order)
     setDetailModalOpen(true)
+    try {
+      const full = await getCarOrderDetails(order.order_no)
+      if (full) {
+        setSelectedOrder((prev) => (prev ? { ...prev, ...full } : full))
+      }
+    } catch (err) {
+      console.error("Error fetching full order details:", err)
+    }
+  }
+
+  // ─── Print Single Order Booking Agreement (CRM211P Layout) ───────────
+  const handlePrintSingleVoucher = (orderToPrint?: CRR210OrderItem | null) => {
+    const d = orderToPrint || selectedOrder
+    if (!d) return
+
+    const iframe = document.createElement("iframe")
+    iframe.style.position = "fixed"
+    iframe.style.left = "-9999px"
+    iframe.style.top = "-9999px"
+    iframe.style.width = "210mm"
+    iframe.style.height = "297mm"
+    iframe.style.border = "0"
+    document.body.appendChild(iframe)
+
+    const doc = iframe.contentWindow?.document
+    if (!doc) return
+
+    const downVal = Number(d.down_payment) || 0
+    const netVal = Number(d.net_amount) || 0
+    const finAmt = Math.max(0, netVal - downVal)
+    const bookingVal = Number((d as any).booking_deposit) || 0
+    const otherExp = Number((d as any).other_expenses) || 0
+    const redPlate = Number((d as any).red_plate_deposit) || 0
+    const regFee = Number((d as any).reg_fee) || 0
+    const insurance = Number((d as any).insurance_fee) || 0
+    const balanceOnDelivery = Math.max(0, downVal + otherExp - bookingVal)
+
+    const itemsHtml = ((d.accessories as any[]) || [])
+      .map(
+        (a: any, i: number) => `
+        <tr style="border-bottom: 1px dashed #cbd5e1;">
+          <td style="padding: 4px 6px; text-align: center; font-family: monospace;">${i + 1}</td>
+          <td style="padding: 4px 6px; font-weight: 500;">${a.item_name}</td>
+          <td style="padding: 4px 6px; text-align: center; font-family: monospace;">${a.quantity}</td>
+          <td style="padding: 4px 6px; text-align: right; font-family: monospace;">${a.is_free ? "แถมฟรี" : formatCurrency(a.unit_price)}</td>
+          <td style="padding: 4px 6px; text-align: right; font-family: monospace; font-weight: 500;">${a.is_free ? "-" : formatCurrency(a.total_amount)}</td>
+        </tr>
+      `
+      )
+      .join("")
+
+    const htmlContent = `
+      <!DOCTYPE html>
+      <html>
+      <head>
+        <meta charset="utf-8">
+        <title>CRM211P_ใบสั่งจองรถยนต์_${d.order_no}</title>
+        <style>
+          @page { size: A4 portrait; margin: 10mm; }
+          * { box-sizing: border-box; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+          body { font-family: 'Sarabun', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; font-size: 12px; color: #0f172a; margin: 0; padding: 0; line-height: 1.35; }
+          .header-box { border-bottom: 2px solid #0f172a; padding-bottom: 8px; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: flex-start; }
+          .title-th { font-size: 17px; font-weight: bold; color: #b91c1c; margin-top: 3px; }
+          .title-en { font-size: 10px; color: #475569; letter-spacing: 0.5px; }
+          .grid-2 { display: flex; gap: 12px; margin-bottom: 8px; }
+          .box { border: 1px solid #94a3b8; border-radius: 4px; padding: 8px; flex: 1; }
+          .box-title { font-weight: bold; font-size: 12px; border-bottom: 1px solid #cbd5e1; padding-bottom: 3px; margin-bottom: 5px; color: #1e293b; background: #f8fafc; padding: 3px 6px; }
+          table { width: 100%; border-collapse: collapse; font-size: 11px; }
+          th { background: #f1f5f9; border-top: 1px solid #94a3b8; border-bottom: 1px solid #94a3b8; padding: 4px; font-weight: bold; }
+          .num-col { text-align: right; }
+          .sig-row { display: flex; justify-content: space-between; margin-top: 25px; padding-top: 12px; border-top: 1px solid #cbd5e1; page-break-inside: avoid; }
+          .sig-col { text-align: center; width: 23%; font-size: 10.5px; }
+          .sig-line { margin-top: 35px; border-top: 1px dotted #64748b; padding-top: 4px; }
+        </style>
+      </head>
+      <body>
+        <!-- Header -->
+        <div class="header-box">
+          <div>
+            <div style="font-size: 15px; font-weight: bold;">บริษัท ระยองอีซูซุเซลส์ จำกัด (RAYONG ISUZU SALES CO., LTD.)</div>
+            <div style="font-size: 10.5px; color: #475569;">สำนักงานใหญ่: 99 หมู่ 1 ต.เชิงเนิน อ.เมืองระยอง จ.ระยอง 21000 โทร. 038-611111</div>
+            <div class="title-th">ใบสั่งจองรถยนต์ / สัญญาจองรถยนต์</div>
+            <div class="title-en">VEHICLE BOOKING AGREEMENT (CRM211P / AS-400 STANDARD)</div>
+          </div>
+          <div style="text-align: right;">
+            <div style="font-size: 16px; font-weight: bold; color: #b91c1c; font-family: monospace;">เลขที่ใบจอง: ${d.order_no}</div>
+            <div style="font-size: 11px;">วันที่จอง: <strong>${d.order_date_formatted || "-"}</strong></div>
+            <div style="font-size: 11px;">แผนก: 01 (ฝ่ายขายรถใหม่)</div>
+            <div style="font-size: 11px;">ที่ปรึกษาการขาย: <strong>${d.salesman_name || "-"}</strong></div>
+          </div>
+        </div>
+
+        <!-- Section 1 & 2: Customer & Vehicle -->
+        <div class="grid-2">
+          <div class="box">
+            <div class="box-title">1. ข้อมูลผู้สั่งจอง (Customer Information)</div>
+            <div>ชื่อผู้สั่งจอง: <strong>${d.customer_name || "-"}</strong> (รหัส: <span style="font-family: monospace;">${d.customer_code}</span>)</div>
+            <div>เลขประจำตัวประชาชน/ผู้เสียภาษี: <span style="font-family: monospace;">${(d as any).customer_tax_id || "-"}</span></div>
+            <div>ที่อยู่: ${(d as any).customer_address1 || "-"} ${(d as any).customer_address2 || ""}</div>
+            <div>เบอร์โทรศัพท์: <strong>${(d as any).customer_phone || "-"}</strong></div>
+          </div>
+          <div class="box">
+            <div class="box-title">2. รายละเอียดรถยนต์ที่สั่งจอง (Vehicle Specification)</div>
+            <div>ยี่ห้อ: <strong>ISUZU</strong> | รุ่น: <strong>${d.model_name || d.model_code || "-"}</strong> (รหัส: <span style="font-family: monospace;">${d.model_code}</span>)</div>
+            <div>สี: <strong>${d.color_name || d.color_code || "-"}</strong> | สภาพ: <strong>${(d as any).product_type === "O" ? "รถใช้แล้ว" : "รถใหม่"}</strong></div>
+            <div>เลขคัสซี (Chassis): <strong style="color: #b91c1c; font-family: monospace;">${d.chassis_no || "-"}</strong></div>
+            <div>เลขเครื่องยนต์ (Engine): <span style="font-family: monospace;">${d.engine_no || "-"}</span> | คลัง: <strong>${(d as any).warehouse || "GD1"}</strong></div>
+            <div>กำหนดส่งมอบโดยประมาณ: <strong>${d.delivery_date_formatted || "ตามตกลง"}</strong></div>
+          </div>
+        </div>
+
+        <!-- Section 3: Financial & Payment Terms -->
+        <div class="box" style="margin-bottom: 8px;">
+          <div class="box-title">3. เงื่อนไขทางการเงินและการชำระเงิน (Financial & Payment Terms)</div>
+          <table style="margin-top: 4px;">
+            <tr>
+              <td style="width: 50%; vertical-align: top; padding-right: 10px;">
+                <div>ราคารถยนต์มาตรฐาน: <strong style="font-family: monospace;">฿${formatCurrency(d.unit_price)} บาท</strong></div>
+                <div>ส่วนลดเงินสดพิเศษ: <span style="color: #15803d; font-family: monospace;">-฿${formatCurrency(d.discount_amount || 0)} บาท</span> (${d.discount_pct || 0}%)</div>
+                <div>ราคาสุทธิ: <strong style="font-size: 13px; color: #b91c1c; font-family: monospace;">฿${formatCurrency(d.net_amount)} บาท</strong> (รวม VAT 7%)</div>
+                <div style="margin-top: 4px;">ประเภทการขาย: <strong>${d.sale_type === "F" ? "เช่าซื้อ / สถาบันการเงิน" : "เงินสด"}</strong></div>
+                ${
+                  d.sale_type === "F"
+                    ? `<div>สถาบันการเงิน (ไฟแนนซ์): <strong>${d.finance_name || d.finance_code || "-"}</strong></div>
+                       <div>เงินดาวน์: <strong style="font-family: monospace;">฿${formatCurrency(downVal)} บาท</strong> | ยอดจัด: <strong style="font-family: monospace;">฿${formatCurrency(finAmt)} บาท</strong></div>
+                       <div>ผ่อนจำนวน: <strong>${d.terms_months || 0} งวด</strong> | ดอกเบี้ย: <strong>${(d.interest_rate || 0).toFixed(2)}%</strong> | ค่างวด: <strong style="color: #1e3a8a; font-family: monospace;">฿${formatCurrency(d.monthly_payment || 0)} บ./ด.</strong></div>`
+                    : ""
+                }
+              </td>
+              <td style="width: 50%; vertical-align: top; border-left: 1px dashed #cbd5e1; padding-left: 10px;">
+                <div>ค่ามัดจำป้ายแดง: <span style="font-family: monospace;">฿${formatCurrency(redPlate)} บาท</span></div>
+                <div>ค่าจดทะเบียน: <span style="font-family: monospace;">฿${formatCurrency(regFee)} บาท</span></div>
+                <div>ค่า พ.ร.บ. / ประกันภัย: <span style="font-family: monospace;">฿${formatCurrency(insurance)} บาท</span></div>
+                <div>รวมค่าใช้จ่ายอื่นๆ: <strong style="font-family: monospace;">฿${formatCurrency(otherExp)} บาท</strong></div>
+                <div style="margin-top: 4px; border-top: 1px solid #cbd5e1; padding-top: 4px;">
+                  <div>หัก เงินมัดจำการจองชำระแล้ว: <strong style="color: #15803d; font-family: monospace;">฿${formatCurrency(bookingVal)} บาท</strong></div>
+                  <div style="font-size: 13px; font-weight: bold; color: #b91c1c; margin-top: 2px;">
+                    คงเหลือยอดเงินชำระวันรับรถ: ฿${formatCurrency(balanceOnDelivery)} บาท
+                  </div>
+                </div>
+              </td>
+            </tr>
+          </table>
+        </div>
+
+        <!-- Section 4: Free Goods & Accessories -->
+        <div class="box" style="margin-bottom: 8px;">
+          <div class="box-title">4. รายการของแถมและอุปกรณ์ตกแต่ง (Free Goods & Accessories)</div>
+          <table>
+            <thead>
+              <tr>
+                <th style="width: 8%;">ลำดับ</th>
+                <th style="text-align: left;">รายการอุปกรณ์ตกแต่ง / ของแถม</th>
+                <th style="width: 12%;">จำนวน</th>
+                <th style="width: 20%;" class="num-col">ราคาต่อหน่วย</th>
+                <th style="width: 20%;" class="num-col">รวมเงิน</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${itemsHtml || '<tr><td colspan="5" style="text-align: center; padding: 6px; color: #64748b;">ไม่มีรายการของแถมเพิ่มเติม</td></tr>'}
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Section 5: Terms -->
+        <div style="font-size: 10px; color: #475569; margin-top: 4px;">
+          <strong>เงื่อนไขข้อตกลงการจอง:</strong> 1. เงินมัดจำการจองถือเป็นส่วนหนึ่งของราคารถยนต์ 2. ในกรณีจัดเช่าซื้อ หากสถาบันการเงินไม่อนุมัติสินเชื่อ บริษัทฯ ยินดีคืนเงินมัดจำเต็มจำนวน 3. ผู้สั่งจองตกลงรับรถตามกำหนดและสถานที่ที่ระบุไว้ข้างต้น
+        </div>
+
+        <!-- Section 6: 4-Column Signatures -->
+        <div class="sig-row">
+          <div class="sig-col">
+            <div class="sig-line">ลงชื่อ ..........................................</div>
+            <div style="font-weight: 500;">( ${d.customer_name || "ผู้สั่งจอง"} )</div>
+            <div style="color: #64748b;">ผู้สั่งจอง / ลูกค้า</div>
+          </div>
+          <div class="sig-col">
+            <div class="sig-line">ลงชื่อ ..........................................</div>
+            <div style="font-weight: 500;">( ${d.salesman_name || "ที่ปรึกษาการขาย"} )</div>
+            <div style="color: #64748b;">ที่ปรึกษาการขาย</div>
+          </div>
+          <div class="sig-col">
+            <div class="sig-line">ลงชื่อ ..........................................</div>
+            <div style="font-weight: 500;">( .......................................... )</div>
+            <div style="color: #64748b;">ผู้จัดการฝ่ายขาย</div>
+          </div>
+          <div class="sig-col">
+            <div class="sig-line">ลงชื่อ ..........................................</div>
+            <div style="font-weight: 500;">( .......................................... )</div>
+            <div style="color: #64748b;">ผู้จัดการทั่วไป / กก.ผจก.</div>
+          </div>
+        </div>
+      </body>
+      </html>
+    `
+
+    doc.open()
+    doc.write(htmlContent)
+    doc.close()
+
+    setTimeout(() => {
+      iframe.contentWindow?.focus()
+      iframe.contentWindow?.print()
+      setTimeout(() => {
+        if (document.body.contains(iframe)) {
+          document.body.removeChild(iframe)
+        }
+      }, 2000)
+    }, 400)
   }
 
   // ─── Export to Excel ───────────────────────────────────────────────────
@@ -1113,17 +1323,30 @@ export default function CRR210CPage() {
                 <Car className="h-4 w-4 text-blue-600" />
                 <span>รายละเอียดใบขอซื้อรถยนต์ — เลขที่ {selectedOrder?.order_no}</span>
               </div>
-              <Badge
-                variant="outline"
-                className={cn(
-                  "text-xs px-2 py-0.5",
-                  selectedOrder?.is_approved
-                    ? "bg-emerald-50 text-emerald-700 border-emerald-300"
-                    : "bg-amber-50 text-amber-700 border-amber-300"
-                )}
-              >
-                {selectedOrder?.is_approved ? "อนุมัติแล้ว" : "รออนุมัติ"}
-              </Badge>
+              <div className="flex items-center gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => handlePrintSingleVoucher(selectedOrder)}
+                  className="h-7 text-xs border-blue-300 text-blue-700 hover:bg-blue-50 dark:border-blue-700 dark:text-blue-300"
+                  title="พิมพ์ใบสั่งจองรถยนต์ฉบับนี้ (CRM211P)"
+                >
+                  <Printer className="h-3.5 w-3.5 mr-1 text-blue-600" />
+                  พิมพ์เอกสาร
+                </Button>
+                <Badge
+                  variant="outline"
+                  className={cn(
+                    "text-xs px-2 py-0.5",
+                    selectedOrder?.is_approved
+                      ? "bg-emerald-50 text-emerald-700 border-emerald-300"
+                      : "bg-amber-50 text-amber-700 border-amber-300"
+                  )}
+                >
+                  {selectedOrder?.is_approved ? "อนุมัติแล้ว" : "รออนุมัติ"}
+                </Badge>
+              </div>
             </DialogTitle>
           </DialogHeader>
 
@@ -1137,6 +1360,15 @@ export default function CRR210CPage() {
                   </h4>
                   <p><span className="text-slate-500">รหัสลูกค้า:</span> <strong className="font-mono">{selectedOrder.customer_code}</strong></p>
                   <p><span className="text-slate-500">ชื่อลูกค้า:</span> <strong>{selectedOrder.customer_name}</strong></p>
+                  {(selectedOrder as any).customer_tax_id && (
+                    <p><span className="text-slate-500">เลขประจำตัวผู้เสียภาษี/ปชช.:</span> <span className="font-mono">{(selectedOrder as any).customer_tax_id}</span></p>
+                  )}
+                  {(selectedOrder as any).customer_address1 && (
+                    <p><span className="text-slate-500">ที่อยู่:</span> {(selectedOrder as any).customer_address1} {(selectedOrder as any).customer_address2 || ""}</p>
+                  )}
+                  {(selectedOrder as any).customer_phone && (
+                    <p><span className="text-slate-500">เบอร์โทรศัพท์:</span> <strong>{(selectedOrder as any).customer_phone}</strong></p>
+                  )}
                   <p><span className="text-slate-500">วันที่ขอซื้อ:</span> <span className="font-mono">{selectedOrder.order_date_formatted || "-"}</span></p>
                 </div>
                 <div>
@@ -1264,10 +1496,21 @@ export default function CRR210CPage() {
             </div>
           )}
 
-          <DialogFooter className="mt-4">
+          <DialogFooter className="mt-4 flex items-center justify-between sm:justify-between w-full border-t border-slate-200 dark:border-slate-800 pt-3">
+            <Button
+              type="button"
+              variant="default"
+              size="sm"
+              onClick={() => handlePrintSingleVoucher(selectedOrder)}
+              className="bg-blue-600 hover:bg-blue-700 text-white font-medium text-xs shadow-sm h-8"
+            >
+              <Printer className="h-3.5 w-3.5 mr-1.5" />
+              พิมพ์ใบขอซื้อรถยนต์ (CRM211P)
+            </Button>
             <Button
               variant="outline"
               size="sm"
+              className="h-8 text-xs"
               onClick={() => setDetailModalOpen(false)}
             >
               ปิด
