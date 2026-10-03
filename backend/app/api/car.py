@@ -4791,7 +4791,16 @@ def get_car_customer_statement_detail(
     # 2. Fetch Credits from BIKAM5
     cred_rows = []
     if doc_nos:
-        sql_credits = """
+        params_credits = {"cust": cust_code}
+        rdn_conditions = []
+        for idx, dno in enumerate(doc_nos):
+            p_key = f"rdn_{idx}"
+            params_credits[p_key] = f"%{dno}"
+            rdn_conditions.append(f'am5."RDNAM5" LIKE :{p_key}')
+
+        rdn_where = " OR " + " OR ".join(rdn_conditions) if rdn_conditions else ""
+
+        sql_credits = f"""
             SELECT 
                 'CREDIT' as entry_type,
                 am5."IDTAM5" as doc_date_raw,
@@ -4811,13 +4820,10 @@ def get_car_customer_statement_detail(
             WHERE am5."ATPAM5" = 'C'
               AND (
                   TRIM(am5."CNOAM5") = :cust
-                  OR EXISTS (
-                      SELECT 1 FROM unnest(:doc_nos::text[]) d 
-                      WHERE am5."RDNAM5" LIKE '%' || d
-                  )
+                  {rdn_where}
               )
         """
-        cred_rows = db.execute(text(sql_credits), {"cust": cust_code, "doc_nos": doc_nos}).mappings().fetchall()
+        cred_rows = db.execute(text(sql_credits), params_credits).mappings().fetchall()
 
     # Combine into chronological entries
     all_raw = list(deb_rows) + list(cred_rows)
