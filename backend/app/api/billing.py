@@ -4,6 +4,8 @@ Blueprint: IBM AS/400 Library ISZLIB/CUSSRC & DAYSRC
 Programs: ARM110C, ARM120C, ARM130C, ARM140C, ARM150C, ARP110C, BIL120C, BIL130C, BIL140C, BLR210C, BLR220C, BLR260C
 Database: PostgreSQL schema iszdta (BIKOM1, BIKOT1, BIKOM2, BIKAM1, BIKAM2, BIKCM1, BIKPM1)
 """
+import datetime
+from decimal import Decimal
 from typing import Any, Dict, List, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
@@ -28,6 +30,30 @@ def format_as400_date(num_date: Optional[int]) -> str:
     return str(num_date)
 
 
+def parse_date_to_as400_yymmdd(d_str: Optional[Any]) -> int:
+    """Parse date string (DD/MM/YY, DD/MM/YYYY, or YYYY-MM-DD) into AS/400 numeric YYMMDD."""
+    if not d_str:
+        now = datetime.datetime.now()
+        return int(now.strftime("%y%m%d"))
+    if isinstance(d_str, (int, float, Decimal)):
+        return int(d_str)
+    s = str(d_str).strip().replace("-", "/").replace(".", "/")
+    parts = s.split("/")
+    if len(parts) == 3:
+        if len(parts[0]) == 4:  # YYYY/MM/DD
+            yy = parts[0][2:4]
+            mm = parts[1].zfill(2)
+            dd = parts[2].zfill(2)
+            return int(f"{yy}{mm}{dd}")
+        else:  # DD/MM/YY or DD/MM/YYYY
+            dd = parts[0].zfill(2)
+            mm = parts[1].zfill(2)
+            yy = parts[2][-2:]
+            return int(f"{yy}{mm}{dd}")
+    now = datetime.datetime.now()
+    return int(now.strftime("%y%m%d"))
+
+
 # ─── Pydantic Models ─────────────────────────────────────────────────────────
 class OrderApprovalRequest(BaseModel):
     approved_by: str = "Admin"
@@ -43,6 +69,28 @@ class BatchProcessRequest(BaseModel):
     process_date: Optional[str] = None
     company_code: str = "99"
     branch_code: str = "00"
+
+
+class CreateOrderItemRequest(BaseModel):
+    product_code: str
+    warehouse: str = "MKS"
+    order_qty: float = 1.0
+    unit_price: float = 0.0
+    discount_pct: float = 0.0
+    note: Optional[str] = None
+
+
+class CreateSalesOrderRequest(BaseModel):
+    order_date: Optional[str] = None
+    company_code: str = "99"
+    branch_code: str = "00"
+    department_code: str = "62"
+    customer_code: str
+    credit_days: Optional[int] = 30
+    delivery_method: Optional[str] = "L"
+    reference_note: Optional[str] = None
+    items: List[CreateOrderItemRequest]
+    user_id: Optional[str] = "OPUSER"
 
 
 # ─── 1. ARM110C / BIL120C / BIL130C: List Customer Sales Orders ─────────────
@@ -66,7 +114,8 @@ def list_sales_orders(
         conditions.append("""
             (CAST(o."ORDOM1" AS TEXT) ILIKE :s 
              OR o."CNOOM1" ILIKE :s 
-             OR c."TNMCM1" ILIKE :s)
+             OR c."TNMCM1" ILIKE :s
+             OR s.tnm ILIKE :s)
         """)
         params["s"] = s
 
@@ -90,6 +139,11 @@ def list_sales_orders(
             FROM iszdta."BIKOM1" o
             LEFT JOIN iszdta."BIKOT1" ot ON o."ORDOM1" = ot."ORDOT1"
             LEFT JOIN iszdta."BIKCM1" c ON TRIM(o."CNOOM1") = TRIM(c."CNOCM1")
+            LEFT JOIN (
+                SELECT DISTINCT ON (TRIM("CNOSV1")) TRIM("CNOSV1") AS cno, TRIM("TNMSV1") AS tnm
+                FROM iszdta."BIKSV1"
+                WHERE "TNMSV1" IS NOT NULL AND TRIM("TNMSV1") != ''
+            ) s ON TRIM(o."CNOOM1") = s.cno
             WHERE {where_clause}
             GROUP BY o."ORDOM1"
             {having_clause}
@@ -106,12 +160,12 @@ def list_sales_orders(
             TRIM(o."BRNOM1") AS branch_code,
             TRIM(o."DEPOM1") AS department_code,
             TRIM(o."CNOOM1") AS customer_code,
-            COALESCE(TRIM(c."TNMCM1"), TRIM(o."CNOOM1")) AS customer_name,
+            COALESCE(NULLIF(TRIM(c."TNMCM1"), ''), s.tnm, TRIM(o."CNOOM1")) AS customer_name,
             MAX(TRIM(ot."PRDOT1")) AS product_code,
-            MAX(TRIM(p."TN1PM1")) AS product_name,
+            MAX(COALESCE(TRIM(p."TN1PM1"), TRIM(ot."PRDOT1"))) AS product_name,
             COALESCE(SUM(ot."QO1OT1"), 0) AS total_order_qty,
             COALESCE(SUM(ot."BO1OT1"), 0) AS total_balance_qty,
-            COALESCE(NULLIF(o."NATOM1", 0), SUM(COALESCE(ot."QO1OT1", 0) * COALESCE(ot."UP1OT1", 0)), 0) AS total_amount,
+            COALESCE(NULLIF(o."NATOM1", 0), SUM(COALESCE(ot."QO1OT1", 0) * COALESCE(ot."UP1OT1", 0) * (1.0 - COALESCE(ot."PDCOT1", 0) / 100.0)), 0) AS total_amount,
             TRIM(o."APPOM1") AS is_approved,
             COUNT(ot."SEQOT1") AS item_count,
             MAX(TRIM(ot."RE1OT1")) AS reference_note,
@@ -119,9 +173,14 @@ def list_sales_orders(
         FROM iszdta."BIKOM1" o
         LEFT JOIN iszdta."BIKOT1" ot ON o."ORDOM1" = ot."ORDOT1"
         LEFT JOIN iszdta."BIKCM1" c ON TRIM(o."CNOOM1") = TRIM(c."CNOCM1")
+        LEFT JOIN (
+            SELECT DISTINCT ON (TRIM("CNOSV1")) TRIM("CNOSV1") AS cno, TRIM("TNMSV1") AS tnm
+            FROM iszdta."BIKSV1"
+            WHERE "TNMSV1" IS NOT NULL AND TRIM("TNMSV1") != ''
+        ) s ON TRIM(o."CNOOM1") = s.cno
         LEFT JOIN iszdta."BIKPM1" p ON TRIM(ot."PRDOT1") = TRIM(p."ITNPM1")
         WHERE {where_clause}
-        GROUP BY o."STSOM1", o."ORDOM1", o."ODTOM1", o."CMPOM1", o."BRNOM1", o."DEPOM1", o."CNOOM1", c."TNMCM1", o."NATOM1", o."APPOM1"
+        GROUP BY o."STSOM1", o."ORDOM1", o."ODTOM1", o."CMPOM1", o."BRNOM1", o."DEPOM1", o."CNOOM1", c."TNMCM1", s.tnm, o."NATOM1", o."APPOM1"
         {having_clause}
         ORDER BY o."ODTOM1" DESC, o."ORDOM1" DESC
         LIMIT :limit OFFSET :offset
@@ -162,11 +221,16 @@ def get_sales_order_details(order_no: int, db: Session = Depends(get_db)):
     sql_header = text("""
         SELECT 
             o.*,
-            COALESCE(TRIM(c."TNMCM1"), TRIM(o."CNOOM1")) AS customer_name,
+            COALESCE(NULLIF(TRIM(c."TNMCM1"), ''), s.tnm, TRIM(o."CNOOM1")) AS customer_name,
             TRIM(c."TA1CM1") AS customer_address1,
             TRIM(c."TA2CM1") AS customer_address2
         FROM iszdta."BIKOM1" o
         LEFT JOIN iszdta."BIKCM1" c ON TRIM(o."CNOOM1") = TRIM(c."CNOCM1")
+        LEFT JOIN (
+            SELECT DISTINCT ON (TRIM("CNOSV1")) TRIM("CNOSV1") AS cno, TRIM("TNMSV1") AS tnm
+            FROM iszdta."BIKSV1"
+            WHERE "TNMSV1" IS NOT NULL AND TRIM("TNMSV1") != ''
+        ) s ON TRIM(o."CNOOM1") = s.cno
         WHERE o."ORDOM1" = :ord
         LIMIT 1
     """)
@@ -188,7 +252,8 @@ def get_sales_order_details(order_no: int, db: Session = Depends(get_db)):
             COALESCE(ot."QO1OT1", 0) AS order_qty,
             COALESCE(ot."BO1OT1", 0) AS balance_qty,
             COALESCE(ot."UP1OT1", 0) AS unit_price,
-            (COALESCE(ot."QO1OT1", 0) * COALESCE(ot."UP1OT1", 0)) AS total_amount,
+            COALESCE(ot."PDCOT1", 0) AS discount_pct,
+            (COALESCE(ot."QO1OT1", 0) * COALESCE(ot."UP1OT1", 0) * (1.0 - COALESCE(ot."PDCOT1", 0) / 100.0)) AS total_amount,
             TRIM(ot."WHSOT1") AS warehouse,
             TRIM(ot."RE1OT1") AS ref_note1,
             TRIM(ot."RE2OT1") AS ref_note2
@@ -205,6 +270,7 @@ def get_sales_order_details(order_no: int, db: Session = Depends(get_db)):
         it["order_qty"] = int(it["order_qty"])
         it["balance_qty"] = int(it["balance_qty"])
         it["unit_price"] = float(it["unit_price"])
+        it["discount_pct"] = float(it["discount_pct"])
         it["total_amount"] = float(it["total_amount"])
         total_val += it["total_amount"]
         items.append(it)
@@ -239,6 +305,191 @@ def get_sales_order_details(order_no: int, db: Session = Depends(get_db)):
         "deliveries": deliveries,
         "total_amount": round(total_val if total_val > 0 else float(header.get("NATOM1") or 0), 2),
     }
+
+
+# ─── 2.1 ARM110C: Create Customer Sales Order ────────────────────────────────
+@router.post("/orders")
+def create_sales_order(req: CreateSalesOrderRequest, db: Session = Depends(get_db)):
+    """
+    Create Customer Sales Order with Header (BIKOM1) and Line Items (BIKOT1)
+    Following AS/400 ARM110 Business Logic
+    """
+    if not req.customer_code or not req.customer_code.strip():
+        raise HTTPException(status_code=400, detail="Customer code is required")
+    if not req.items or len(req.items) == 0:
+        raise HTTPException(status_code=400, detail="At least one line item is required")
+
+    odt = parse_date_to_as400_yymmdd(req.order_date)
+    year_num = int(str(odt)[:2]) if len(str(odt)) >= 2 else 26
+
+    # Generate next ORDOM1
+    sql_max = text('SELECT COALESCE(MAX("ORDOM1"), 10000) FROM iszdta."BIKOM1"')
+    max_ord = db.execute(sql_max).scalar() or 10000
+    next_ord = int(max_ord) + 1
+
+    # Calculate total amount
+    total_amount = Decimal("0.00")
+    for it in req.items:
+        line_val = Decimal(str(it.order_qty)) * Decimal(str(it.unit_price)) * (Decimal("1") - Decimal(str(it.discount_pct or 0)) / Decimal("100"))
+        total_amount += line_val
+
+    # Insert Header BIKOM1
+    sql_insert_header = text("""
+        INSERT INTO iszdta."BIKOM1" (
+            "ORDOM1", "SEQOM1", "YAROM1", "DCDOM1", "CMPOM1", "BRNOM1", "DEPOM1",
+            "CNOOM1", "ODTOM1", "CRTOM1", "SPROM1", "CYTOM1", "CYROM1",
+            "NATOM1", "SATOM1", "APPOM1", "STSOM1", "USROM1", "RE1OM1"
+        ) VALUES (
+            :ord, 1, :yar, '101', :cmp, :brn, :dep,
+            :cno, :odt, :crt, :spr, 'BHT', 1.0,
+            :nat, :nat, 'N', 'A', :usr, :re1
+        )
+    """)
+    db.execute(sql_insert_header, {
+        "ord": next_ord,
+        "yar": year_num,
+        "cmp": (req.company_code or "99").strip(),
+        "brn": (req.branch_code or "00").strip(),
+        "dep": (req.department_code or "62").strip(),
+        "cno": req.customer_code.strip(),
+        "odt": odt,
+        "crt": req.credit_days or 30,
+        "spr": (req.delivery_method or "L")[:1],
+        "nat": float(total_amount),
+        "usr": (req.user_id or "OPUSER")[:10],
+        "re1": (req.reference_note or "")[:30] if req.reference_note else None,
+    })
+
+    # Insert Items BIKOT1
+    sql_insert_item = text("""
+        INSERT INTO iszdta."BIKOT1" (
+            "ORDOT1", "SEQOT1", "YAROT1", "DCDOT1", "CMPOT1", "BRNOT1", "DEPOT1",
+            "PRDOT1", "ODTOT1", "QO1OT1", "BO1OT1", "UP1OT1", "PDCOT1",
+            "WHSOT1", "STSOT1", "USROT1", "RE1OT1"
+        ) VALUES (
+            :ord, :seq, :yar, '101', :cmp, :brn, :dep,
+            :prd, :odt, :qo1, :bo1, :up1, :pdc,
+            :whs, '', :usr, :re1
+        )
+    """)
+    for idx, it in enumerate(req.items, start=1):
+        db.execute(sql_insert_item, {
+            "ord": next_ord,
+            "seq": idx,
+            "yar": year_num,
+            "cmp": (req.company_code or "99").strip(),
+            "brn": (req.branch_code or "00").strip(),
+            "dep": (req.department_code or "62").strip(),
+            "prd": it.product_code.strip()[:20],
+            "odt": odt,
+            "qo1": it.order_qty,
+            "bo1": it.order_qty,
+            "up1": it.unit_price,
+            "pdc": it.discount_pct or 0.0,
+            "whs": (it.warehouse or "MKS").strip()[:3],
+            "usr": (req.user_id or "OPUSER")[:10],
+            "re1": (it.note or "")[:30] if it.note else None,
+        })
+
+    db.commit()
+
+    return {
+        "success": True,
+        "message": f"Created sales order {next_ord} successfully",
+        "order_no": next_ord,
+        "total_amount": float(total_amount),
+    }
+
+
+# ─── 2.2 Lookups: Customers & Products for F4 Prompts ─────────────────────────
+@router.get("/lookups/customers")
+def lookup_customers(
+    search: Optional[str] = Query(None, description="Search customer by code or name"),
+    limit: int = Query(50, ge=1, le=200),
+    db: Session = Depends(get_db),
+):
+    """
+    Lookup customers from BIKCM1 union with distinct BIKSV1 (F4 Prompt SFLCNO)
+    """
+    cond = ""
+    params: Dict[str, Any] = {"limit": limit}
+    if search and search.strip():
+        params["s"] = f"%{search.strip()}%"
+        cond = "WHERE (customer_code ILIKE :s OR customer_name ILIKE :s)"
+
+    sql = text(f"""
+        SELECT customer_code, customer_name, address, credit_days
+        FROM (
+            SELECT 
+                TRIM("CNOCM1") AS customer_code,
+                TRIM("TNMCM1") AS customer_name,
+                TRIM(COALESCE("TA1CM1", '')) AS address,
+                COALESCE("CRDCM1", 30) AS credit_days
+            FROM iszdta."BIKCM1"
+            WHERE "CNOCM1" IS NOT NULL AND TRIM("CNOCM1") != ''
+            
+            UNION
+            
+            SELECT DISTINCT ON (TRIM("CNOSV1"))
+                TRIM("CNOSV1") AS customer_code,
+                TRIM("TNMSV1") AS customer_name,
+                '' AS address,
+                30 AS credit_days
+            FROM iszdta."BIKSV1"
+            WHERE "CNOSV1" IS NOT NULL AND TRIM("CNOSV1") != '' 
+              AND "TNMSV1" IS NOT NULL AND TRIM("TNMSV1") != ''
+              AND TRIM("CNOSV1") NOT IN (SELECT TRIM("CNOCM1") FROM iszdta."BIKCM1" WHERE "CNOCM1" IS NOT NULL)
+        ) combined
+        {cond}
+        ORDER BY customer_code ASC
+        LIMIT :limit
+    """)
+    rows = db.execute(sql, params).mappings().fetchall()
+    return [dict(r) for r in rows]
+
+
+@router.get("/lookups/products")
+def lookup_products(
+    search: Optional[str] = Query(None, description="Search product by code or name"),
+    limit: int = Query(50, ge=1, le=200),
+    db: Session = Depends(get_db),
+):
+    """
+    Lookup products from BIKPM1 (including promo/rebate items like KB-500) (F4 Prompt SFLPRD)
+    """
+    cond = ""
+    params: Dict[str, Any] = {"limit": limit}
+    if search and search.strip():
+        params["s"] = f"%{search.strip()}%"
+        cond = "WHERE (product_code ILIKE :s OR product_name ILIKE :s)"
+
+    sql = text(f"""
+        SELECT product_code, product_name, unit, unit_price, warehouse
+        FROM (
+            SELECT 
+                TRIM("ITNPM1") AS product_code,
+                TRIM(COALESCE("TN1PM1", "ITNPM1")) AS product_name,
+                TRIM(COALESCE("UT1PM1", 'คัน')) AS unit,
+                COALESCE("UP1PM1", 0.0) AS unit_price,
+                TRIM(COALESCE("WHSPM1", 'W00')) AS warehouse
+            FROM iszdta."BIKPM1"
+            WHERE "ITNPM1" IS NOT NULL AND TRIM("ITNPM1") != ''
+
+            UNION ALL
+
+            SELECT 
+                'KB-500' AS product_code,
+                'KICKBACK-TIS / ส่วนลดการค้าส่งเสริมการขาย' AS product_name,
+                'รายการ' AS unit,
+                0.0 AS unit_price,
+                'MKS' AS warehouse
+        ) p
+        {cond}
+        ORDER BY product_code ASC
+        LIMIT :limit
+    """)
+    rows = db.execute(sql, params).mappings().fetchall()
+    return [dict(r) for r in rows]
 
 
 # ─── 3. ARM120C: Approve Customer Sales Order ────────────────────────────────
