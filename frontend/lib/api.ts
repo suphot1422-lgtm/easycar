@@ -1984,6 +1984,137 @@ export async function getCarCustomerStatementDetail(
   return fetchAPI(`/car/statements/${encodeURIComponent(customerCode)}${qs}`)
 }
 
+// ─── Car Sales Daily Commissions (AS/400 CRR270 / CRR270C) ────────
+
+export interface CarDailyCommissionItem {
+  order_no: number
+  order_date: string
+  approval_no: number
+  approval_date: string
+  salesman_code: number
+  salesman_name: string
+  customer_code: string
+  customer_name: string
+  product_code: string
+  product_name: string
+  engine_no: string
+  chassis_no: string
+  company_code: string
+  company_name: string
+  branch_code: string
+  branch_name: string
+  department_code: string
+  department_name: string
+  net_amount: number
+  down_payment: number
+  out_amount: number
+  sale_amount: number
+  line_amount: number
+  campaign_amount: number
+  dump_amount: number
+  finance_amount: number
+  tis_amount: number
+  special_amount: number
+  ssi_amount: number
+  team_amount: number
+  total_commission: number
+}
+
+export interface CarDailyCommissionFilterParams {
+  search?: string
+  company_code?: string
+  branch_code?: string
+  department_code?: string
+  date_from?: string
+  date_to?: string
+  salesman_from?: number
+  salesman_to?: number
+  sort_by?: "salesman" | "approval_no"
+  page?: number
+  limit?: number
+}
+
+export interface CarDailyCommissionResponse {
+  items: CarDailyCommissionItem[]
+  total: number
+  page: number
+  page_size: number
+  total_pages: number
+  summary: {
+    total_cars: number
+    total_sales_amount: number
+    total_down_payment: number
+    grand_total_commission: number
+    total_out_amount: number
+    total_sale_amount: number
+    total_line_amount: number
+    total_campaign_amount: number
+    total_dump_amount: number
+    total_finance_amount: number
+    total_tis_amount: number
+    total_special_amount: number
+    total_ssi_amount: number
+    total_team_amount: number
+  }
+}
+
+export interface CarCommissionItemized {
+  seq_no: number
+  code: string
+  amount: number
+  description: string
+  note1?: string
+  note2?: string
+}
+
+export interface CarDailyCommissionDetailResponse {
+  order: CarDailyCommissionItem
+  commission_items: CarCommissionItemized[]
+  category_totals: {
+    out_amount: number
+    sale_amount: number
+    line_amount: number
+    campaign_amount: number
+    dump_amount: number
+    finance_amount: number
+    tis_amount: number
+    special_amount: number
+    ssi_amount: number
+    team_amount: number
+  }
+  total_commission: number
+}
+
+export async function getCarDailyCommissions(
+  params: CarDailyCommissionFilterParams = {}
+): Promise<CarDailyCommissionResponse> {
+  const q = new URLSearchParams()
+  if (params.search) q.set("search", params.search)
+  if (params.company_code) q.set("company_code", params.company_code)
+  if (params.branch_code) q.set("branch_code", params.branch_code)
+  if (params.department_code) q.set("department_code", params.department_code)
+  if (params.date_from) q.set("date_from", params.date_from)
+  if (params.date_to) q.set("date_to", params.date_to)
+  if (params.salesman_from !== undefined && params.salesman_from !== null) q.set("salesman_from", params.salesman_from.toString())
+  if (params.salesman_to !== undefined && params.salesman_to !== null) q.set("salesman_to", params.salesman_to.toString())
+  if (params.sort_by) q.set("sort_by", params.sort_by)
+  if (params.page !== undefined) q.set("page", params.page.toString())
+  if (params.limit !== undefined) q.set("limit", params.limit.toString())
+  return fetchAPI(`/car/daily-commissions?${q.toString()}`)
+}
+
+export async function getCarDailyCommissionDetail(
+  orderNo: number,
+  companyCode: string = "99",
+  branchCode?: string
+): Promise<CarDailyCommissionDetailResponse> {
+  const q = new URLSearchParams()
+  if (companyCode) q.set("company_code", companyCode)
+  if (branchCode) q.set("branch_code", branchCode)
+  const qs = q.toString() ? `?${q.toString()}` : ""
+  return fetchAPI(`/car/daily-commissions/${orderNo}${qs}`)
+}
+
 export async function getVehicleInventory(search?: string, limit: number = 100, offset: number = 0): Promise<VehicleInventoryResponse> {
   const params = new URLSearchParams()
   if (search) params.set("search", search)

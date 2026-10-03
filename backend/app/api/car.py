@@ -6,6 +6,7 @@ Adheres strictly to AGENTS.md Gold Standards (Rules 2, 5, 12, 13, 14, 15, 23, 25
 """
 from typing import Any, Dict, List, Optional
 import datetime
+import math
 from decimal import Decimal
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
@@ -3741,38 +3742,364 @@ def list_vendors(
 
 
 @router.get("/commissions")
-def list_sales_commissions(
-    salesman: Optional[str] = Query(None, description="Salesman code"),
-    limit: int = Query(200, ge=1, le=1000),
-    offset: int = Query(0, ge=0),
+@router.get("/daily-commissions")
+def list_daily_car_commissions(
+    search: Optional[str] = Query(None, description="Search salesman, customer, order, approval, chassis, model"),
+    company_code: str = Query("99", description="Company code (CMPOM5)"),
+    branch_code: Optional[str] = Query(None, description="Branch code (BRNOM5)"),
+    department_code: Optional[str] = Query(None, description="Department code (DEPOM5)"),
+    date_from: Optional[str] = Query(None, description="Filter from date (DD/MM/YY)"),
+    date_to: Optional[str] = Query(None, description="Filter to date (DD/MM/YY)"),
+    salesman_from: Optional[int] = Query(None, description="Salesman code from (FSAL#)"),
+    salesman_to: Optional[int] = Query(None, description="Salesman code to (TSAL#)"),
+    sort_by: str = Query("salesman", description="Sort by: 'salesman' (1) or 'approval_no' (2)"),
+    page: int = Query(1, ge=1),
+    limit: int = Query(10, ge=1, le=1000),
+    offset: Optional[int] = Query(None, ge=0),
     db: Session = Depends(get_db),
 ):
-    """Sales Commission Report (CRR270 - BIKOM5 grouped by Salesman)"""
-    sql = text("""
+    """
+    Listing Daily Commission Sales As Request By Salesman / Approved No. (AS/400 CRR270 / CRR270C)
+    Reads approved vehicle orders from BIKOM5 and breakdown commission items from BIKOT5.
+    """
+    where_clauses = [
+        'om."SEQOM5" = 0',
+        'ot."FPDOT5" LIKE \'COM%\'',
+    ]
+    params: Dict[str, Any] = {}
+
+    if company_code and company_code.strip():
+        where_clauses.append('om."CMPOM5" = :cmp')
+        params["cmp"] = company_code.strip()
+
+    if branch_code and branch_code.strip():
+        where_clauses.append('om."BRNOM5" = :brn')
+        params["brn"] = branch_code.strip()
+
+    if department_code and department_code.strip():
+        where_clauses.append('om."DEPOM5" = :dep')
+        params["dep"] = department_code.strip()
+
+    if salesman_from is not None:
+        where_clauses.append('om."SMNOM5" >= :s_from')
+        params["s_from"] = salesman_from
+
+    if salesman_to is not None:
+        where_clauses.append('om."SMNOM5" <= :s_to')
+        params["s_to"] = salesman_to
+
+    df_num = parse_date_to_as400(date_from)
+    dt_num = parse_date_to_as400(date_to)
+
+    if df_num is not None:
+        where_clauses.append('COALESCE(NULLIF(om."APDOM5", 0), om."ODTOM5") >= :df')
+        params["df"] = df_num
+
+    if dt_num is not None:
+        where_clauses.append('COALESCE(NULLIF(om."APDOM5", 0), om."ODTOM5") <= :dt')
+        params["dt"] = dt_num
+
+    if search and search.strip():
+        s = f"%{search.strip().lower()}%"
+        params["s"] = s
+        search_filter = """(
+            CAST(om."ORDOM5" AS TEXT) LIKE :s
+            OR CAST(om."APNOM5" AS TEXT) LIKE :s
+            OR CAST(om."SMNOM5" AS TEXT) LIKE :s
+            OR LOWER(om."SEROM5") LIKE :s
+            OR LOWER(om."STYOM5") LIKE :s
+            OR LOWER(om."PRDOM5") LIKE :s
+            OR LOWER(om."CNOOM5") LIKE :s
+            OR LOWER(COALESCE(cm1."TNMCM1", '')) LIKE :s
+            OR LOWER(COALESCE(p."TN1PM1", '')) LIKE :s
+            OR LOWER(COALESCE(pm."MASFNM", '')) LIKE :s
+            OR LOWER(COALESCE(bm."FNMMAS", '')) LIKE :s
+        )"""
+        where_clauses.append(search_filter)
+
+    where_sql = " AND ".join(where_clauses)
+
+    if sort_by == "approval_no":
+        order_sql = 'om."APNOM5" ASC, om."ORDOM5" ASC'
+    else:
+        order_sql = 'om."SMNOM5" ASC, om."APNOM5" ASC, om."ORDOM5" ASC'
+
+    # Summary query
+    summary_sql = f"""
         SELECT 
-            o."SMNOM5" AS salesman_code,
-            COUNT(DISTINCT o."ORDOM5") AS total_orders,
-            SUM(COALESCE(o."NETOM5", 0)) AS total_sales_amount,
-            SUM(COALESCE(o."NETOM5", 0) * 0.01) AS estimated_commission
-        FROM iszdta."BIKOM5" o
-        WHERE o."SMNOM5" IS NOT NULL AND o."SMNOM5" > 0
-        GROUP BY o."SMNOM5"
-        ORDER BY total_sales_amount DESC
+            COUNT(DISTINCT om."ORDOM5") AS total_cars,
+            SUM(DISTINCT_OM.net_amount) AS total_sales_amount,
+            SUM(DISTINCT_OM.down_payment) AS total_down_payment,
+            SUM(ot."FU1OT5") AS grand_total_commission,
+            SUM(CASE WHEN ot."FPDOT5" LIKE 'COM-OUT%' THEN ot."FU1OT5" ELSE 0 END) AS total_out_amount,
+            SUM(CASE WHEN ot."FPDOT5" LIKE 'COM-SALE%' THEN ot."FU1OT5" ELSE 0 END) AS total_sale_amount,
+            SUM(CASE WHEN ot."FPDOT5" LIKE 'COM-LINE%' THEN ot."FU1OT5" ELSE 0 END) AS total_line_amount,
+            SUM(CASE WHEN ot."FPDOT5" LIKE 'COM-CAMP%' THEN ot."FU1OT5" ELSE 0 END) AS total_campaign_amount,
+            SUM(CASE WHEN ot."FPDOT5" LIKE 'COM-DUMP%' THEN ot."FU1OT5" ELSE 0 END) AS total_dump_amount,
+            SUM(CASE WHEN ot."FPDOT5" LIKE 'COM-FIN%' THEN ot."FU1OT5" ELSE 0 END) AS total_finance_amount,
+            SUM(CASE WHEN ot."FPDOT5" LIKE 'COM-TIS%' THEN ot."FU1OT5" ELSE 0 END) AS total_tis_amount,
+            SUM(CASE WHEN ot."FPDOT5" LIKE 'COM-SPEC%' THEN ot."FU1OT5" ELSE 0 END) AS total_special_amount,
+            SUM(CASE WHEN ot."FPDOT5" LIKE 'COM-SSI%' THEN ot."FU1OT5" ELSE 0 END) AS total_ssi_amount,
+            SUM(CASE WHEN ot."FPDOT5" LIKE 'COM-TEAM%' THEN ot."FU1OT5" ELSE 0 END) AS total_team_amount
+        FROM iszdta."BIKOM5" om
+        JOIN iszdta."BIKOT5" ot ON om."ORDOM5" = ot."ORDOT5" AND om."CMPOM5" = ot."CMPOT5" AND om."BRNOM5" = ot."BRNOT5"
+        LEFT JOIN iszdta."PAYMAS" pm ON om."SMNOM5" = pm."MASEPN"
+        LEFT JOIN iszdta."BIKMAS" bm ON om."SMNOM5" = bm."EPNMAS"
+        LEFT JOIN iszdta."BIKCM1" cm1 ON TRIM(om."CNOOM5") = TRIM(cm1."CNOCM1")
+        LEFT JOIN iszdta."BIKPM1" p ON TRIM(om."PRDOM5") = TRIM(p."ITNPM1")
+        JOIN (
+            SELECT 
+                "ORDOM5", 
+                COALESCE("NETOM5", 0) as net_amount, 
+                COALESCE("DWTOM5", 0) as down_payment
+            FROM iszdta."BIKOM5"
+            WHERE "SEQOM5" = 0
+        ) DISTINCT_OM ON DISTINCT_OM."ORDOM5" = om."ORDOM5"
+        WHERE {where_sql}
+    """
+    sum_row = db.execute(text(summary_sql), params).mappings().first()
+    total_cars = int((sum_row and sum_row["total_cars"]) or 0)
+
+    actual_offset = offset if offset is not None else (page - 1) * limit
+    total_pages = max(1, math.ceil(total_cars / limit))
+
+    # Items query
+    items_sql = f"""
+        SELECT 
+            om."ORDOM5" as order_no,
+            om."ODTOM5" as order_date_raw,
+            om."APNOM5" as approval_no,
+            om."APDOM5" as approval_date_raw,
+            om."SMNOM5" as salesman_code,
+            COALESCE(NULLIF(TRIM(pm."MASFNM") || ' ' || TRIM(pm."MASLNM"), ' '), NULLIF(TRIM(bm."FNMMAS") || ' ' || TRIM(bm."LNMMAS"), ' '), 'พนักงานขายรหัส ' || CAST(om."SMNOM5" AS TEXT)) as salesman_name,
+            TRIM(om."CNOOM5") as customer_code,
+            COALESCE(NULLIF(TRIM(cm1."TNMCM1"), ''), NULLIF(TRIM(cmas."FNMMAS") || ' ' || TRIM(cmas."LNMMAS"), ''), TRIM(om."CNOOM5")) as customer_name,
+            TRIM(om."PRDOM5") as product_code,
+            COALESCE(TRIM(p."TN1PM1"), TRIM(om."PRDOM5")) as product_name,
+            TRIM(om."STYOM5") as engine_no,
+            TRIM(om."SEROM5") as chassis_no,
+            om."CMPOM5" as company_code,
+            COALESCE((SELECT NULLIF(TRIM(cmp."TNMCDE"), '') FROM iszdta."BIKCDE" cmp WHERE cmp."CIDCDE" = 'CM' AND TRIM(cmp."CNOCDE") = TRIM(om."CMPOM5") LIMIT 1), 'บ.ระยองอีซูซุเซลส์ จก.') as company_name,
+            om."BRNOM5" as branch_code,
+            COALESCE((SELECT NULLIF(TRIM(brn."TNMCDE"), '') FROM iszdta."BIKCDE" brn WHERE brn."CIDCDE" = 'BN' AND TRIM(brn."CNOCDE") = TRIM(om."BRNOM5") LIMIT 1), 'สำนักงานใหญ่') as branch_name,
+            om."DEPOM5" as department_code,
+            COALESCE((SELECT NULLIF(TRIM(dep."TNMCDE"), '') FROM iszdta."BIKCDE" dep WHERE dep."CIDCDE" = 'DP' AND TRIM(dep."CNOCDE") = TRIM(om."DEPOM5") LIMIT 1), 'ฝ่ายขาย') as department_name,
+            COALESCE(om."NETOM5", 0) as net_amount,
+            COALESCE(om."DWTOM5", 0) as down_payment,
+            SUM(CASE WHEN ot."FPDOT5" LIKE 'COM-OUT%' THEN ot."FU1OT5" ELSE 0 END) AS out_amount,
+            SUM(CASE WHEN ot."FPDOT5" LIKE 'COM-SALE%' THEN ot."FU1OT5" ELSE 0 END) AS sale_amount,
+            SUM(CASE WHEN ot."FPDOT5" LIKE 'COM-LINE%' THEN ot."FU1OT5" ELSE 0 END) AS line_amount,
+            SUM(CASE WHEN ot."FPDOT5" LIKE 'COM-CAMP%' THEN ot."FU1OT5" ELSE 0 END) AS campaign_amount,
+            SUM(CASE WHEN ot."FPDOT5" LIKE 'COM-DUMP%' THEN ot."FU1OT5" ELSE 0 END) AS dump_amount,
+            SUM(CASE WHEN ot."FPDOT5" LIKE 'COM-FIN%' THEN ot."FU1OT5" ELSE 0 END) AS finance_amount,
+            SUM(CASE WHEN ot."FPDOT5" LIKE 'COM-TIS%' THEN ot."FU1OT5" ELSE 0 END) AS tis_amount,
+            SUM(CASE WHEN ot."FPDOT5" LIKE 'COM-SPEC%' THEN ot."FU1OT5" ELSE 0 END) AS special_amount,
+            SUM(CASE WHEN ot."FPDOT5" LIKE 'COM-SSI%' THEN ot."FU1OT5" ELSE 0 END) AS ssi_amount,
+            SUM(CASE WHEN ot."FPDOT5" LIKE 'COM-TEAM%' THEN ot."FU1OT5" ELSE 0 END) AS team_amount,
+            SUM(ot."FU1OT5") AS total_commission
+        FROM iszdta."BIKOM5" om
+        JOIN iszdta."BIKOT5" ot ON om."ORDOM5" = ot."ORDOT5" AND om."CMPOM5" = ot."CMPOT5" AND om."BRNOM5" = ot."BRNOT5"
+        LEFT JOIN iszdta."PAYMAS" pm ON om."SMNOM5" = pm."MASEPN"
+        LEFT JOIN iszdta."BIKMAS" bm ON om."SMNOM5" = bm."EPNMAS"
+        LEFT JOIN iszdta."BIKCM1" cm1 ON TRIM(om."CNOOM5") = TRIM(cm1."CNOCM1")
+        LEFT JOIN iszdta."BIKMAS" cmas ON cmas."EPNMAS" = CAST(NULLIF(REGEXP_REPLACE(SUBSTRING(TRIM(om."CNOOM5"), 2), '[^0-9]', '', 'g'), '') AS NUMERIC)
+        LEFT JOIN iszdta."BIKPM1" p ON TRIM(om."PRDOM5") = TRIM(p."ITNPM1")
+        WHERE {where_sql}
+        GROUP BY 
+            om."ORDOM5", om."ODTOM5", om."APNOM5", om."APDOM5", om."SMNOM5", 
+            pm."MASFNM", pm."MASLNM", bm."FNMMAS", bm."LNMMAS", 
+            om."CNOOM5", cm1."TNMCM1", cmas."FNMMAS", cmas."LNMMAS", 
+            om."PRDOM5", p."TN1PM1", om."STYOM5", om."SEROM5", 
+            om."CMPOM5", om."BRNOM5", om."DEPOM5",
+            om."NETOM5", om."DWTOM5"
+        ORDER BY {order_sql}
         LIMIT :limit OFFSET :offset
-    """)
-    rows = db.execute(sql, {"limit": limit, "offset": offset}).mappings().fetchall()
+    """
+    params["limit"] = limit
+    params["offset"] = actual_offset
+
+    item_rows = db.execute(text(items_sql), params).mappings().fetchall()
     items = []
-    for r in rows:
+    for r in item_rows:
         item = dict(r)
-        item["salesman_code"] = int(item["salesman_code"])
-        item["total_orders"] = int(item["total_orders"])
-        item["total_sales_amount"] = float(item["total_sales_amount"] or 0)
-        item["estimated_commission"] = float(item["estimated_commission"] or 0)
+        item["order_no"] = int(item["order_no"] or 0)
+        item["order_date"] = format_as400_date(item.get("order_date_raw"))
+        item["approval_no"] = int(item["approval_no"] or 0)
+        item["approval_date"] = format_as400_date(item.get("approval_date_raw"))
+        item["salesman_code"] = int(item["salesman_code"] or 0)
+        item["net_amount"] = float(item["net_amount"] or 0)
+        item["down_payment"] = float(item["down_payment"] or 0)
+        item["out_amount"] = float(item["out_amount"] or 0)
+        item["sale_amount"] = float(item["sale_amount"] or 0)
+        item["line_amount"] = float(item["line_amount"] or 0)
+        item["campaign_amount"] = float(item["campaign_amount"] or 0)
+        item["dump_amount"] = float(item["dump_amount"] or 0)
+        item["finance_amount"] = float(item["finance_amount"] or 0)
+        item["tis_amount"] = float(item["tis_amount"] or 0)
+        item["special_amount"] = float(item["special_amount"] or 0)
+        item["ssi_amount"] = float(item["ssi_amount"] or 0)
+        item["team_amount"] = float(item["team_amount"] or 0)
+        item["total_commission"] = float(item["total_commission"] or 0)
         items.append(item)
 
+    summary = {
+        "total_cars": total_cars,
+        "total_sales_amount": float((sum_row and sum_row["total_sales_amount"]) or 0),
+        "total_down_payment": float((sum_row and sum_row["total_down_payment"]) or 0),
+        "grand_total_commission": float((sum_row and sum_row["grand_total_commission"]) or 0),
+        "total_out_amount": float((sum_row and sum_row["total_out_amount"]) or 0),
+        "total_sale_amount": float((sum_row and sum_row["total_sale_amount"]) or 0),
+        "total_line_amount": float((sum_row and sum_row["total_line_amount"]) or 0),
+        "total_campaign_amount": float((sum_row and sum_row["total_campaign_amount"]) or 0),
+        "total_dump_amount": float((sum_row and sum_row["total_dump_amount"]) or 0),
+        "total_finance_amount": float((sum_row and sum_row["total_finance_amount"]) or 0),
+        "total_tis_amount": float((sum_row and sum_row["total_tis_amount"]) or 0),
+        "total_special_amount": float((sum_row and sum_row["total_special_amount"]) or 0),
+        "total_ssi_amount": float((sum_row and sum_row["total_ssi_amount"]) or 0),
+        "total_team_amount": float((sum_row and sum_row["total_team_amount"]) or 0),
+    }
+
     return {
-        "total": len(items),
         "items": items,
+        "total": total_cars,
+        "page": page,
+        "page_size": limit,
+        "total_pages": total_pages,
+        "summary": summary,
+    }
+
+
+@router.get("/daily-commissions/{order_no}")
+def get_daily_car_commission_detail(
+    order_no: int,
+    company_code: str = Query("99"),
+    branch_code: Optional[str] = Query(None),
+    db: Session = Depends(get_db),
+):
+    """
+    Commission Claim Slip (CRM270P Voucher) & Detailed Itemized Records for a Single Vehicle Order.
+    """
+    sql_header = """
+        SELECT 
+            om."ORDOM5" as order_no,
+            om."ODTOM5" as order_date_raw,
+            om."APNOM5" as approval_no,
+            om."APDOM5" as approval_date_raw,
+            om."SMNOM5" as salesman_code,
+            COALESCE(NULLIF(TRIM(pm."MASFNM") || ' ' || TRIM(pm."MASLNM"), ' '), NULLIF(TRIM(bm."FNMMAS") || ' ' || TRIM(bm."LNMMAS"), ' '), 'พนักงานขายรหัส ' || CAST(om."SMNOM5" AS TEXT)) as salesman_name,
+            TRIM(om."CNOOM5") as customer_code,
+            COALESCE(NULLIF(TRIM(cm1."TNMCM1"), ''), NULLIF(TRIM(cmas."FNMMAS") || ' ' || TRIM(cmas."LNMMAS"), ''), TRIM(om."CNOOM5")) as customer_name,
+            TRIM(om."PRDOM5") as product_code,
+            COALESCE(TRIM(p."TN1PM1"), TRIM(om."PRDOM5")) as product_name,
+            TRIM(om."STYOM5") as engine_no,
+            TRIM(om."SEROM5") as chassis_no,
+            om."CMPOM5" as company_code,
+            COALESCE((SELECT NULLIF(TRIM(cmp."TNMCDE"), '') FROM iszdta."BIKCDE" cmp WHERE cmp."CIDCDE" = 'CM' AND TRIM(cmp."CNOCDE") = TRIM(om."CMPOM5") LIMIT 1), 'บ.ระยองอีซูซุเซลส์ จก.') as company_name,
+            om."BRNOM5" as branch_code,
+            COALESCE((SELECT NULLIF(TRIM(brn."TNMCDE"), '') FROM iszdta."BIKCDE" brn WHERE brn."CIDCDE" = 'BN' AND TRIM(brn."CNOCDE") = TRIM(om."BRNOM5") LIMIT 1), 'สำนักงานใหญ่') as branch_name,
+            om."DEPOM5" as department_code,
+            COALESCE((SELECT NULLIF(TRIM(dep."TNMCDE"), '') FROM iszdta."BIKCDE" dep WHERE dep."CIDCDE" = 'DP' AND TRIM(dep."CNOCDE") = TRIM(om."DEPOM5") LIMIT 1), 'ฝ่ายขาย') as department_name,
+            COALESCE(om."NETOM5", 0) as net_amount,
+            COALESCE(om."DWTOM5", 0) as down_payment
+        FROM iszdta."BIKOM5" om
+        LEFT JOIN iszdta."PAYMAS" pm ON om."SMNOM5" = pm."MASEPN"
+        LEFT JOIN iszdta."BIKMAS" bm ON om."SMNOM5" = bm."EPNMAS"
+        LEFT JOIN iszdta."BIKCM1" cm1 ON TRIM(om."CNOOM5") = TRIM(cm1."CNOCM1")
+        LEFT JOIN iszdta."BIKMAS" cmas ON cmas."EPNMAS" = CAST(NULLIF(REGEXP_REPLACE(SUBSTRING(TRIM(om."CNOOM5"), 2), '[^0-9]', '', 'g'), '') AS NUMERIC)
+        LEFT JOIN iszdta."BIKPM1" p ON TRIM(om."PRDOM5") = TRIM(p."ITNPM1")
+        WHERE om."ORDOM5" = :ord AND om."SEQOM5" = 0
+        LIMIT 1
+    """
+    row_hdr = db.execute(text(sql_header), {"ord": order_no}).mappings().first()
+    if not row_hdr:
+        raise HTTPException(status_code=404, detail="Car order commission record not found")
+
+    hdr = dict(row_hdr)
+    hdr["order_no"] = int(hdr["order_no"] or 0)
+    hdr["order_date"] = format_as400_date(hdr.get("order_date_raw"))
+    hdr["approval_no"] = int(hdr["approval_no"] or 0)
+    hdr["approval_date"] = format_as400_date(hdr.get("approval_date_raw"))
+    hdr["salesman_code"] = int(hdr["salesman_code"] or 0)
+    hdr["net_amount"] = float(hdr["net_amount"] or 0)
+    hdr["down_payment"] = float(hdr["down_payment"] or 0)
+
+    # Fetch individual BIKOT5 records
+    sql_items = """
+        SELECT 
+            ot."SEQOT5" as seq_no,
+            TRIM(ot."FPDOT5") as code,
+            ot."FU1OT5" as amount,
+            TRIM(COALESCE(ot."NT1OT5", '')) as note1,
+            TRIM(COALESCE(ot."NT2OT5", '')) as note2,
+            CASE 
+                WHEN ot."FPDOT5" LIKE 'COM-OUT%' THEN 'เบี้ยเลี้ยง / นอกสถานที่'
+                WHEN ot."FPDOT5" LIKE 'COM-SALE%' THEN 'ค่าคอมมิชชั่นการขาย'
+                WHEN ot."FPDOT5" LIKE 'COM-LINE%' THEN 'ค่าไลน์'
+                WHEN ot."FPDOT5" LIKE 'COM-CAMP%' THEN 'ค่าแคมเปญ'
+                WHEN ot."FPDOT5" LIKE 'COM-DUMP%' THEN 'ค่าดัมพ์ / ส่วนเกิน'
+                WHEN ot."FPDOT5" LIKE 'COM-FIN%' THEN 'คอมไฟแนนซ์'
+                WHEN ot."FPDOT5" LIKE 'COM-TIS%' THEN 'คอม TIS'
+                WHEN ot."FPDOT5" LIKE 'COM-SPEC%' THEN 'Special คอมพิเศษ'
+                WHEN ot."FPDOT5" LIKE 'COM-SSI%' THEN 'คอม SSI'
+                WHEN ot."FPDOT5" LIKE 'COM-TEAM%' THEN 'คอมทีม Team'
+                ELSE TRIM(ot."FPDOT5")
+            END as description
+        FROM iszdta."BIKOT5" ot
+        WHERE ot."ORDOT5" = :ord AND ot."FPDOT5" LIKE 'COM%'
+        ORDER BY ot."SEQOT5" ASC
+    """
+    ot_rows = db.execute(text(sql_items), {"ord": order_no}).mappings().fetchall()
+
+    commission_items = []
+    total_commission = 0.0
+    category_totals = {
+        "out_amount": 0.0,
+        "sale_amount": 0.0,
+        "line_amount": 0.0,
+        "campaign_amount": 0.0,
+        "dump_amount": 0.0,
+        "finance_amount": 0.0,
+        "tis_amount": 0.0,
+        "special_amount": 0.0,
+        "ssi_amount": 0.0,
+        "team_amount": 0.0,
+    }
+
+    for item_r in ot_rows:
+        it = dict(item_r)
+        code = it["code"]
+        amt = float(it["amount"] or 0)
+        total_commission += amt
+
+        if "COM-OUT" in code:
+            category_totals["out_amount"] += amt
+        elif "COM-SALE" in code:
+            category_totals["sale_amount"] += amt
+        elif "COM-LINE" in code:
+            category_totals["line_amount"] += amt
+        elif "COM-CAMP" in code:
+            category_totals["campaign_amount"] += amt
+        elif "COM-DUMP" in code:
+            category_totals["dump_amount"] += amt
+        elif "COM-FIN" in code:
+            category_totals["finance_amount"] += amt
+        elif "COM-TIS" in code:
+            category_totals["tis_amount"] += amt
+        elif "COM-SPEC" in code:
+            category_totals["special_amount"] += amt
+        elif "COM-SSI" in code:
+            category_totals["ssi_amount"] += amt
+        elif "COM-TEAM" in code:
+            category_totals["team_amount"] += amt
+
+        it["amount"] = amt
+        commission_items.append(it)
+
+    return {
+        "order": hdr,
+        "commission_items": commission_items,
+        "category_totals": category_totals,
+        "total_commission": total_commission,
     }
 
 
