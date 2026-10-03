@@ -574,6 +574,29 @@ def list_car_orders(
             TRIM(o."CNOOT5") AS customer_code,
             COALESCE(
                 NULLIF(TRIM(c."TNMCM1"), ''),
+                (
+                    SELECT 
+                        TRIM(REGEXP_REPLACE(
+                            r."NARRT4",
+                            '^.*?(นาย|นางสาว|น\\.ส\\.|นาง|บริษัท|หจก\\.|บจก\\.)',
+                            '\\1'
+                        ))
+                    FROM iszdta."BIKRT4" r
+                    WHERE TRIM(r."CNORT4") = TRIM(o."CNOOT5") AND r."NARRT4" IS NOT NULL AND TRIM(r."NARRT4") != ''
+                    LIMIT 1
+                ),
+                (
+                    SELECT 
+                        TRIM(REGEXP_REPLACE(
+                            r7."NARRT7",
+                            '^.*?(นาย|นางสาว|น\\.ส\\.|นาง|บริษัท|หจก\\.|บจก\\.)',
+                            '\\1'
+                        ))
+                    FROM iszdta."BIKRT7" r7
+                    WHERE (TRIM(r7."CNORT7") = TRIM(o."CNOOT5") OR r7."RORRT7" = o."ORDOT5") 
+                      AND r7."NARRT7" IS NOT NULL AND TRIM(r7."NARRT7") != ''
+                    LIMIT 1
+                ),
                 NULLIF(TRIM(CONCAT(
                     CASE WHEN m."PREMAS" = '1' THEN 'นาย' 
                          WHEN m."PREMAS" = '2' THEN 'นาง' 
@@ -766,6 +789,29 @@ def get_car_order_details(order_no: int, db: Session = Depends(get_db)):
             TRIM(o."CNOOT5") AS customer_code,
             COALESCE(
                 NULLIF(TRIM(c."TNMCM1"), ''),
+                (
+                    SELECT 
+                        TRIM(REGEXP_REPLACE(
+                            r."NARRT4",
+                            '^.*?(นาย|นางสาว|น\\.ส\\.|นาง|บริษัท|หจก\\.|บจก\\.)',
+                            '\\1'
+                        ))
+                    FROM iszdta."BIKRT4" r
+                    WHERE TRIM(r."CNORT4") = TRIM(o."CNOOT5") AND r."NARRT4" IS NOT NULL AND TRIM(r."NARRT4") != ''
+                    LIMIT 1
+                ),
+                (
+                    SELECT 
+                        TRIM(REGEXP_REPLACE(
+                            r7."NARRT7",
+                            '^.*?(นาย|นางสาว|น\\.ส\\.|นาง|บริษัท|หจก\\.|บจก\\.)',
+                            '\\1'
+                        ))
+                    FROM iszdta."BIKRT7" r7
+                    WHERE (TRIM(r7."CNORT7") = TRIM(o."CNOOT5") OR r7."RORRT7" = o."ORDOT5") 
+                      AND r7."NARRT7" IS NOT NULL AND TRIM(r7."NARRT7") != ''
+                    LIMIT 1
+                ),
                 NULLIF(TRIM(CONCAT(
                     CASE WHEN m."PREMAS" = '1' THEN 'นาย' 
                          WHEN m."PREMAS" = '2' THEN 'นาง' 
@@ -4337,7 +4383,34 @@ def list_daily_car_commissions(
             om."SMNOM5" as salesman_code,
             COALESCE(NULLIF(TRIM(pm."MASFNM") || ' ' || TRIM(pm."MASLNM"), ' '), NULLIF(TRIM(bm."FNMMAS") || ' ' || TRIM(bm."LNMMAS"), ' '), 'พนักงานขายรหัส ' || CAST(om."SMNOM5" AS TEXT)) as salesman_name,
             TRIM(om."CNOOM5") as customer_code,
-            COALESCE(NULLIF(TRIM(cm1."TNMCM1"), ''), NULLIF(TRIM(cmas."FNMMAS") || ' ' || TRIM(cmas."LNMMAS"), ''), TRIM(om."CNOOM5")) as customer_name,
+            COALESCE(
+                NULLIF(TRIM(cm1."TNMCM1"), ''),
+                (
+                    SELECT 
+                        TRIM(REGEXP_REPLACE(
+                            r."NARRT4",
+                            '^.*?(นาย|นางสาว|น\\.ส\\.|นาง|บริษัท|หจก\\.|บจก\\.)',
+                            '\\1'
+                        ))
+                    FROM iszdta."BIKRT4" r
+                    WHERE TRIM(r."CNORT4") = TRIM(om."CNOOM5") AND r."NARRT4" IS NOT NULL AND TRIM(r."NARRT4") != ''
+                    LIMIT 1
+                ),
+                (
+                    SELECT 
+                        TRIM(REGEXP_REPLACE(
+                            r7."NARRT7",
+                            '^.*?(นาย|นางสาว|น\\.ส\\.|นาง|บริษัท|หจก\\.|บจก\\.)',
+                            '\\1'
+                        ))
+                    FROM iszdta."BIKRT7" r7
+                    WHERE (TRIM(r7."CNORT7") = TRIM(om."CNOOM5") OR r7."RORRT7" = om."ORDOM5") 
+                      AND r7."NARRT7" IS NOT NULL AND TRIM(r7."NARRT7") != ''
+                    LIMIT 1
+                ),
+                NULLIF(TRIM(cmas."FNMMAS") || ' ' || TRIM(cmas."LNMMAS"), ''),
+                TRIM(om."CNOOM5")
+            ) as customer_name,
             TRIM(om."PRDOM5") as product_code,
             COALESCE(TRIM(p."TN1PM1"), TRIM(om."PRDOM5")) as product_name,
             TRIM(om."STYOM5") as engine_no,
@@ -4452,7 +4525,34 @@ def get_daily_car_commission_detail(
             om."SMNOM5" as salesman_code,
             COALESCE(NULLIF(TRIM(pm."MASFNM") || ' ' || TRIM(pm."MASLNM"), ' '), NULLIF(TRIM(bm."FNMMAS") || ' ' || TRIM(bm."LNMMAS"), ' '), 'พนักงานขายรหัส ' || CAST(om."SMNOM5" AS TEXT)) as salesman_name,
             TRIM(om."CNOOM5") as customer_code,
-            COALESCE(NULLIF(TRIM(cm1."TNMCM1"), ''), NULLIF(TRIM(cmas."FNMMAS") || ' ' || TRIM(cmas."LNMMAS"), ''), TRIM(om."CNOOM5")) as customer_name,
+            COALESCE(
+                NULLIF(TRIM(cm1."TNMCM1"), ''),
+                (
+                    SELECT 
+                        TRIM(REGEXP_REPLACE(
+                            r."NARRT4",
+                            '^.*?(นาย|นางสาว|น\\.ส\\.|นาง|บริษัท|หจก\\.|บจก\\.)',
+                            '\\1'
+                        ))
+                    FROM iszdta."BIKRT4" r
+                    WHERE TRIM(r."CNORT4") = TRIM(om."CNOOM5") AND r."NARRT4" IS NOT NULL AND TRIM(r."NARRT4") != ''
+                    LIMIT 1
+                ),
+                (
+                    SELECT 
+                        TRIM(REGEXP_REPLACE(
+                            r7."NARRT7",
+                            '^.*?(นาย|นางสาว|น\\.ส\\.|นาง|บริษัท|หจก\\.|บจก\\.)',
+                            '\\1'
+                        ))
+                    FROM iszdta."BIKRT7" r7
+                    WHERE (TRIM(r7."CNORT7") = TRIM(om."CNOOM5") OR r7."RORRT7" = om."ORDOM5") 
+                      AND r7."NARRT7" IS NOT NULL AND TRIM(r7."NARRT7") != ''
+                    LIMIT 1
+                ),
+                NULLIF(TRIM(cmas."FNMMAS") || ' ' || TRIM(cmas."LNMMAS"), ''),
+                TRIM(om."CNOOM5")
+            ) as customer_name,
             TRIM(om."PRDOM5") as product_code,
             COALESCE(TRIM(p."TN1PM1"), TRIM(om."PRDOM5")) as product_name,
             TRIM(om."STYOM5") as engine_no,
@@ -4735,8 +4835,30 @@ def list_car_sales_summary(
             TRIM(o."CNOOM5") as customer_code,
             COALESCE(
                 NULLIF(TRIM(c."TNMCM1"), ''),
+                (
+                    SELECT 
+                        TRIM(REGEXP_REPLACE(
+                            r."NARRT4",
+                            '^.*?(นาย|นางสาว|น\\.ส\\.|นาง|บริษัท|หจก\\.|บจก\\.)',
+                            '\\1'
+                        ))
+                    FROM iszdta."BIKRT4" r
+                    WHERE TRIM(r."CNORT4") = TRIM(o."CNOOM5") AND r."NARRT4" IS NOT NULL AND TRIM(r."NARRT4") != ''
+                    LIMIT 1
+                ),
+                (
+                    SELECT 
+                        TRIM(REGEXP_REPLACE(
+                            r7."NARRT7",
+                            '^.*?(นาย|นางสาว|น\\.ส\\.|นาง|บริษัท|หจก\\.|บจก\\.)',
+                            '\\1'
+                        ))
+                    FROM iszdta."BIKRT7" r7
+                    WHERE (TRIM(r7."CNORT7") = TRIM(o."CNOOM5") OR r7."RORRT7" = o."ORDOM5") 
+                      AND r7."NARRT7" IS NOT NULL AND TRIM(r7."NARRT7") != ''
+                    LIMIT 1
+                ),
                 NULLIF(TRIM(m."FNMMAS") || ' ' || TRIM(m."LNMMAS"), ' '),
-                (SELECT NULLIF(TRIM(r."NARRT4"), '') FROM iszdta."BIKRT4" r WHERE TRIM(r."CNORT4") = TRIM(o."CNOOM5") LIMIT 1),
                 TRIM(o."CNOOM5")
             ) AS customer_name,
             COALESCE(TRIM(c."TA1CM1"), '') as customer_address1,
@@ -4847,8 +4969,30 @@ def get_car_sales_summary_detail(order_no: int, db: Session = Depends(get_db)):
             TRIM(o."CNOOM5") as customer_code,
             COALESCE(
                 NULLIF(TRIM(c."TNMCM1"), ''),
+                (
+                    SELECT 
+                        TRIM(REGEXP_REPLACE(
+                            r."NARRT4",
+                            '^.*?(นาย|นางสาว|น\\.ส\\.|นาง|บริษัท|หจก\\.|บจก\\.)',
+                            '\\1'
+                        ))
+                    FROM iszdta."BIKRT4" r
+                    WHERE TRIM(r."CNORT4") = TRIM(o."CNOOM5") AND r."NARRT4" IS NOT NULL AND TRIM(r."NARRT4") != ''
+                    LIMIT 1
+                ),
+                (
+                    SELECT 
+                        TRIM(REGEXP_REPLACE(
+                            r7."NARRT7",
+                            '^.*?(นาย|นางสาว|น\\.ส\\.|นาง|บริษัท|หจก\\.|บจก\\.)',
+                            '\\1'
+                        ))
+                    FROM iszdta."BIKRT7" r7
+                    WHERE (TRIM(r7."CNORT7") = TRIM(o."CNOOM5") OR r7."RORRT7" = o."ORDOM5") 
+                      AND r7."NARRT7" IS NOT NULL AND TRIM(r7."NARRT7") != ''
+                    LIMIT 1
+                ),
                 NULLIF(TRIM(m."FNMMAS") || ' ' || TRIM(m."LNMMAS"), ' '),
-                (SELECT NULLIF(TRIM(r."NARRT4"), '') FROM iszdta."BIKRT4" r WHERE TRIM(r."CNORT4") = TRIM(o."CNOOM5") LIMIT 1),
                 TRIM(o."CNOOM5")
             ) AS customer_name,
             COALESCE(TRIM(c."TA1CM1"), '') as customer_address1,
