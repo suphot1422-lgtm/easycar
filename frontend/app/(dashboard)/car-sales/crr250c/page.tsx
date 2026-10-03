@@ -799,7 +799,7 @@ export default function CRR250CPage() {
   }
 
   return (
-    <div className="flex flex-col h-[calc(100vh-4rem)] bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 font-sans overflow-hidden">
+    <div className="-m-3 sm:-m-4 flex-1 min-h-0 flex flex-col h-[calc(100vh-52px)] max-h-[calc(100vh-52px)] bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 font-sans overflow-hidden">
       {/* Hidden print iframe */}
       <iframe ref={printFrameRef} className="hidden" title="print_frame" />
 

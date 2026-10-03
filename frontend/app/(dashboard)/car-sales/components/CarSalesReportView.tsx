@@ -50,6 +50,8 @@ interface CarSalesReportViewProps {
   defaultFilters?: Record<string, string>
   amountKey?: string
   sortKey?: string
+  onRowDoubleClick?: (row: any) => void
+  rowTooltip?: string | ((row: any) => string)
 }
 
 const PAGE_SIZE = 10
@@ -64,6 +66,8 @@ export function CarSalesReportView({
   defaultFilters = {},
   amountKey = "net_amount",
   sortKey,
+  onRowDoubleClick,
+  rowTooltip,
 }: CarSalesReportViewProps) {
   const router = useRouter()
   const [items, setItems] = useState<any[]>([])
@@ -300,7 +304,7 @@ export function CarSalesReportView({
   }
 
   return (
-    <div className="flex flex-col min-h-[calc(100vh-4rem)] bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100">
+    <div className="-m-3 sm:-m-4 flex-1 min-h-0 flex flex-col h-[calc(100vh-52px)] max-h-[calc(100vh-52px)] bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 overflow-hidden">
       {/* Header Banner - Pure White Ultra-compact */}
       <div className="flex items-center justify-between px-4 py-1.5 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm shrink-0">
         <div className="flex items-center gap-2">
@@ -419,9 +423,20 @@ export function CarSalesReportView({
                     <TableRow
                       key={idx}
                       onClick={() => setSelectedRowIndex(absoluteIdx)}
+                      onDoubleClick={() => onRowDoubleClick && onRowDoubleClick(r)}
+                      title={
+                        rowTooltip
+                          ? typeof rowTooltip === "function"
+                            ? rowTooltip(r)
+                            : rowTooltip
+                          : onRowDoubleClick
+                          ? "ดับเบิลคลิกเพื่อดูรายละเอียดและสั่งพิมพ์เอกสาร"
+                          : undefined
+                      }
                       className={cn(
-                        "h-8 py-1 px-2.5 text-xs cursor-pointer border-b border-border/40 hover:bg-muted/40",
-                        isSelected && "bg-blue-50/80 dark:bg-blue-950/30 font-medium"
+                        "h-8 py-1 px-2.5 text-xs border-b border-border/40 transition-colors",
+                        onRowDoubleClick ? "cursor-pointer hover:bg-blue-50/70 dark:hover:bg-blue-950/40" : "hover:bg-muted/40",
+                        isSelected && "bg-blue-100/70 dark:bg-blue-900/40 font-medium"
                       )}
                     >
                       <TableCell className="h-8 py-1 px-2.5 text-center text-muted-foreground font-mono text-[11px]">
