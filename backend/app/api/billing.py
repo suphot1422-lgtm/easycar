@@ -424,7 +424,7 @@ def lookup_customers(
                 TRIM("CNOCM1") AS customer_code,
                 TRIM("TNMCM1") AS customer_name,
                 TRIM(COALESCE("TA1CM1", '')) AS address,
-                COALESCE("CRDCM1", 30) AS credit_days
+                30 AS credit_days
             FROM iszdta."BIKCM1"
             WHERE "CNOCM1" IS NOT NULL AND TRIM("CNOCM1") != ''
             
