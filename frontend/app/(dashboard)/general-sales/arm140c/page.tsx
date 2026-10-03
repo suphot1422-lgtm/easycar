@@ -212,7 +212,7 @@ export default function ARM140CPage() {
     setLoading(true)
     setError(null)
     try {
-      const res = await fetch("/api/v1/general-sales/invoices?limit=500")
+      const res = await fetch("/api/v1/general-sales/invoices?limit=500&branch_code=00&company_code=99&exclude_credit_notes=true")
       if (!res.ok) throw new Error("ไม่สามารถโหลดข้อมูลใบส่งสินค้า/ใบกำกับภาษีได้")
       const data = await res.json()
       setInvoices(data.items || [])
@@ -769,7 +769,6 @@ export default function ARM140CPage() {
               { id: "175", label: "175: ใบกำกับภาษี/ส่งของ" },
               { id: "125", label: "125: ใบกำกับภาษีขายสด" },
               { id: "115", label: "115: ใบส่งสินค้า" },
-              { id: "135", label: "135/185: รับคืน/ลดหนี้" },
             ].map((f) => (
               <Button
                 key={f.id}
@@ -794,10 +793,10 @@ export default function ARM140CPage() {
       </header>
 
       {/* ─── 2. Master Table ────────────────────────────────────────────── */}
-      <main className="flex-1 p-6">
+      <main className="flex-1 p-6 pb-28">
         <div className="flex items-center justify-between mb-2">
           <span className="text-xs text-blue-700 dark:text-blue-400 font-medium">
-            💡 ดับเบิลคลิกที่แถวเพื่อแก้ไขข้อมูลเอกสาร หรือคลิกไอคอนขวาสุดเพื่อดูแบบพิมพ์
+            💡 ดับเบิลคลิกที่แถวเพื่อดูรายละเอียดและแบบพิมพ์เอกสาร (F1) หรือคลิกเปิดเอกสาร (F6) เพื่อเปิดใบส่งสินค้า/ใบกำกับภาษีใหม่
           </span>
           <span className="text-xs text-slate-500 font-mono">
             แสดง {paginatedInvoices.length} จาก {filteredInvoices.length} รายการ
@@ -891,7 +890,9 @@ export default function ARM140CPage() {
                         {row.customer_code}
                       </TableCell>
                       <TableCell className="text-sm font-medium text-slate-800 dark:text-slate-200 truncate max-w-[240px]">
-                        {row.customer_name || "-"}
+                        {row.customer_name && row.customer_name.trim() !== row.customer_code.trim()
+                          ? row.customer_name
+                          : "-"}
                       </TableCell>
                       <TableCell className="text-xs">
                         <span

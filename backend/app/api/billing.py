@@ -872,6 +872,10 @@ def cancel_sales_order(order_no: int, req: OrderCancelRequest, db: Session = Dep
 def list_deliveries_and_invoices(
     search: Optional[str] = Query(None, description="Search by Doc No, Customer"),
     doc_type: Optional[str] = Query(None, description="ALL, 115 (Delivery), 125 (Service), 175 (Sales Tax Inv), RETURN"),
+    company_code: Optional[str] = Query(None, description="Company code e.g. 99"),
+    branch_code: Optional[str] = Query(None, description="Branch code e.g. 00"),
+    department_code: Optional[str] = Query(None, description="Department code e.g. 62"),
+    exclude_credit_notes: bool = Query(False, description="Exclude Credit Notes / negative amounts"),
     sort_by: Optional[str] = Query("DATE", description="DATE, DUE_DATE, CUSTOMER"),
     limit: int = Query(100, ge=1, le=500),
     offset: int = Query(0, ge=0),
@@ -880,8 +884,23 @@ def list_deliveries_and_invoices(
     """
     List General Sales Tax Invoices & Delivery Notes (ARM130C / ARM140C / ARM150C / BIL140C - BIKAM1)
     """
-    conditions = ["1=1"]
+    conditions = ["TRIM(a.\"DNOAM1\") != ''", "a.\"DNOAM1\" IS NOT NULL"]
     params: Dict[str, Any] = {"limit": limit, "offset": offset}
+
+    if company_code:
+        conditions.append('(TRIM(a."CMPAM1") = :cmp OR a."CMPAM1" IS NULL)')
+        params["cmp"] = company_code.strip()
+
+    if branch_code:
+        conditions.append('(TRIM(a."BRNAM1") = :brn OR a."BRNAM1" IS NULL)')
+        params["brn"] = branch_code.strip()
+
+    if department_code:
+        conditions.append('(TRIM(a."DEPAM1") = :dep OR a."DEPAM1" IS NULL)')
+        params["dep"] = department_code.strip()
+
+    if exclude_credit_notes:
+        conditions.append('(a."AMTAM1" >= 0 AND a."DCDAM1" NOT IN (\'151\', \'153\', \'154\', \'171\', \'172\') AND a."DNOAM1" NOT ILIKE \'%CN%\')')
 
     if search:
         s = f"%{search.strip()}%"
@@ -938,7 +957,7 @@ def list_deliveries_and_invoices(
             a."IDTAM1" AS doc_date,
             a."DDTAM1" AS due_date,
             TRIM(a."CNOAM1") AS customer_code,
-            COALESCE(TRIM(c."TNMCM1"), TRIM(a."CNOAM1")) AS customer_name,
+            TRIM(c."TNMCM1") AS customer_name,
             COALESCE(a."AMTAM1", 0) AS total_amount,
             COALESCE(a."BALAM1", 0) AS balance_amount,
             TRIM(a."DEPAM1") AS department_code,
@@ -967,7 +986,9 @@ def list_deliveries_and_invoices(
             item["doc_name"] = "ใบส่งสินค้า"
         elif code == "175":
             item["doc_name"] = "ใบกำกับภาษี/ส่งของ"
-        elif code in ["151", "153", "154", "171", "172"] or amt < 0 or "CN" in dno:
+        elif code == "125":
+            item["doc_name"] = "ใบกำกับภาษีขายสด"
+        elif code in ["151", "153", "154", "171", "172"] or (amt < 0 and "CN" in dno):
             if code == "151" or "PASCN" in dno:
                 item["doc_name"] = "ใบลดหนี้ปรับปรุงราคา (Credit Note)"
             elif code == "153" or "SVCRN" in dno:
@@ -976,10 +997,8 @@ def list_deliveries_and_invoices(
                 item["doc_name"] = "ใบลดหนี้ยกเลิกใบกำกับภาษี (Credit Note - Cancel)"
             else:
                 item["doc_name"] = "ใบลดหนี้/รับคืน (Credit Note)"
-        elif code in ["131", "133"] or "DN" in dno:
+        elif code in ["131", "133"] or (amt > 0 and "DN" in dno):
             item["doc_name"] = "ใบเพิ่มหนี้ (Debit Note)"
-        elif code == "125":
-            item["doc_name"] = "ใบกำกับภาษีศูนย์บริการ"
         else:
             item["doc_name"] = f"เอกสารรหัส {code}"
         items.append(item)
