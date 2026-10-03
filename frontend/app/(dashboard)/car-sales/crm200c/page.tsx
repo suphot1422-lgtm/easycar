@@ -99,11 +99,14 @@ export default function CRM200CPage() {
   const [fromDate, setFromDate] = useState("")
   const [toDate, setToDate] = useState("")
 
-  // Row Selection
-  const [selectedOrderNo, setSelectedOrderNo] = useState<number | null>(null)
+  // Unique Row Key Helper (Order No + Seq No + Coupon Code)
+  const getRowKey = (item: CouponItem) => `${item.order_no}-${item.seq_no}-${item.coupon_code}`
+
+  // Row Selection (Individual row selection, completely unselected on load)
+  const [selectedKey, setSelectedKey] = useState<string | null>(null)
   const selectedCoupon = useMemo(
-    () => coupons.find((c) => c.order_no === selectedOrderNo) || null,
-    [coupons, selectedOrderNo]
+    () => coupons.find((c) => getRowKey(c) === selectedKey) || null,
+    [coupons, selectedKey]
   )
 
   // Cut / Edit Modal State (SCRN03)
@@ -172,13 +175,9 @@ export default function CRM200CPage() {
       setCutCount(data.cut_count || 0)
       setTotalAmount(data.total_amount || 0)
 
-      // Auto-select first item if current selection is invalid
-      if (data.items && data.items.length > 0) {
-        if (!selectedOrderNo || !data.items.some((it: CouponItem) => it.order_no === selectedOrderNo)) {
-          setSelectedOrderNo(data.items[0].order_no)
-        }
-      } else {
-        setSelectedOrderNo(null)
+      // Retain selected key only if still valid; DO NOT auto-select on load
+      if (selectedKey && !data.items?.some((it: CouponItem) => getRowKey(it) === selectedKey)) {
+        setSelectedKey(null)
       }
     } catch (err: any) {
       console.error(err)
@@ -186,7 +185,7 @@ export default function CRM200CPage() {
     } finally {
       setLoading(false)
     }
-  }, [debouncedSearch, statusFilter, fromDate, toDate, page, limit, selectedOrderNo])
+  }, [debouncedSearch, statusFilter, fromDate, toDate, page, limit, selectedKey])
 
   useEffect(() => {
     fetchCoupons()
@@ -196,9 +195,9 @@ export default function CRM200CPage() {
 
   // Open Cut / Edit Modal (SCRN03)
   const handleOpenCutModal = (item?: CouponItem | null) => {
-    const target = item || selectedCoupon || (coupons.length > 0 ? coupons[0] : null)
+    const target = item || selectedCoupon
     if (!target) {
-      showToast("กรุณาเลือกรายการที่ต้องการตัดคูปอง", "error")
+      showToast("กรุณาคลิกเลือกรายการคูปองที่ต้องการตัดก่อน (หรือดับเบิลคลิกที่แถว)", "error")
       return
     }
     setModalItem(target)
@@ -459,22 +458,24 @@ export default function CRM200CPage() {
         }
       } else if (e.key === "ArrowDown" && !isInput && !isModalOpen) {
         e.preventDefault()
-        const idx = coupons.findIndex((c) => c.order_no === selectedOrderNo)
-        if (idx >= 0 && idx < coupons.length - 1) {
-          setSelectedOrderNo(coupons[idx + 1].order_no)
+        const idx = coupons.findIndex((c) => getRowKey(c) === selectedKey)
+        if (idx < 0 && coupons.length > 0) {
+          setSelectedKey(getRowKey(coupons[0]))
+        } else if (idx >= 0 && idx < coupons.length - 1) {
+          setSelectedKey(getRowKey(coupons[idx + 1]))
         }
       } else if (e.key === "ArrowUp" && !isInput && !isModalOpen) {
         e.preventDefault()
-        const idx = coupons.findIndex((c) => c.order_no === selectedOrderNo)
+        const idx = coupons.findIndex((c) => getRowKey(c) === selectedKey)
         if (idx > 0) {
-          setSelectedOrderNo(coupons[idx - 1].order_no)
+          setSelectedKey(getRowKey(coupons[idx - 1]))
         }
       }
     }
 
     window.addEventListener("keydown", handleKeyDown)
     return () => window.removeEventListener("keydown", handleKeyDown)
-  }, [coupons, selectedOrderNo, selectedCoupon, isModalOpen, isCancelDialogOpen, isPrintModalOpen, router])
+  }, [coupons, selectedKey, selectedCoupon, isModalOpen, isCancelDialogOpen, isPrintModalOpen, router])
 
   return (
     <div className="flex flex-col min-h-screen pb-20 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100">
@@ -711,24 +712,25 @@ export default function CRM200CPage() {
                   </TableRow>
                 ) : (
                   coupons.map((item) => {
-                    const isSelected = item.order_no === selectedOrderNo
+                    const rowKey = getRowKey(item)
+                    const isSelected = rowKey === selectedKey
                     return (
                       <TableRow
-                        key={`${item.order_no}-${item.seq_no}`}
-                        onClick={() => setSelectedOrderNo(item.order_no)}
+                        key={rowKey}
+                        onClick={() => setSelectedKey((prev) => (prev === rowKey ? null : rowKey))}
                         onDoubleClick={() => handleOpenCutModal(item)}
                         className={cn(
                           "cursor-pointer text-xs transition-colors border-b border-slate-100 dark:border-slate-800/60 hover:bg-blue-50/50 dark:hover:bg-blue-950/20",
                           isSelected && "bg-blue-50/80 dark:bg-blue-950/40 ring-1 ring-blue-500/30"
                         )}
-                        title="ดับเบิลคลิกเพื่อตัดหรือแก้ไขข้อมูลคูปอง (Enter)"
+                        title="คลิกเพื่อเลือก หรือดับเบิลคลิกเพื่อตัด/แก้ไขข้อมูลคูปอง (Enter)"
                       >
-                        <TableCell className="text-center py-2.5">
+                        <TableCell className="text-center py-2.5" onClick={(e) => e.stopPropagation()}>
                           <input
                             type="checkbox"
                             checked={isSelected}
-                            onChange={() => setSelectedOrderNo(item.order_no)}
-                            className="rounded border-slate-300 text-blue-600 focus:ring-blue-500 h-3.5 w-3.5"
+                            onChange={() => setSelectedKey((prev) => (prev === rowKey ? null : rowKey))}
+                            className="rounded border-slate-300 text-blue-600 focus:ring-blue-500 h-3.5 w-3.5 cursor-pointer"
                           />
                         </TableCell>
 

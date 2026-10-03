@@ -4607,30 +4607,46 @@ def cut_coupon(req: CouponCutRequest, db: Session = Depends(get_db)):
     brn_code = (req.branch_code or "00").strip()
     dcd_code = (req.doc_code or "102").strip()
 
-    # Find order details from BIKOM5 or BIKCPN
-    om5_rows = db.execute(text("""
+    coupon_code_trim = (req.coupon_code or "").strip()
+
+    # Find order details from BIKOM5
+    where_om5 = ['TRIM("CMPOM5") = :cmp', 'TRIM("BRNOM5") = :brn', 'TRIM("DCDOM5") = :dcd', '"ORDOM5" = :ord']
+    params_om5: Dict[str, Any] = {"cmp": cmp_code, "brn": brn_code, "dcd": dcd_code, "ord": req.order_no}
+    if req.seq_no and req.seq_no > 0:
+        where_om5.append('"SEQOM5" = :seq')
+        params_om5["seq"] = req.seq_no
+    elif coupon_code_trim:
+        where_om5.append('TRIM("FPDOM5") = :fpd')
+        params_om5["fpd"] = coupon_code_trim
+    else:
+        where_om5.append('"FPDOM5" LIKE \'CP%\'')
+
+    om5_rows = db.execute(text(f"""
         SELECT * FROM iszdta."BIKOM5"
-        WHERE TRIM("CMPOM5") = :cmp 
-          AND TRIM("BRNOM5") = :brn 
-          AND TRIM("DCDOM5") = :dcd 
-          AND "ORDOM5" = :ord
-          AND "FPDOM5" LIKE 'CP%'
-    """), {"cmp": cmp_code, "brn": brn_code, "dcd": dcd_code, "ord": req.order_no}).mappings().fetchall()
+        WHERE {' AND '.join(where_om5)}
+    """), params_om5).mappings().fetchall()
 
     first_om5 = om5_rows[0] if om5_rows else None
+    actual_coupon_code = coupon_code_trim or (first_om5["FPDOM5"].strip() if first_om5 and first_om5["FPDOM5"] else "")
 
-    # Check if BIKCPN already has this order
-    existing_cpn = db.execute(text("""
+    # Check if BIKCPN already has this order and coupon
+    check_cpn_sql = """
         SELECT 1 FROM iszdta."BIKCPN"
         WHERE TRIM("CMPCPN") = :cmp 
           AND TRIM("BRNCPN") = :brn 
           AND TRIM("DCDCPN") = :dcd 
           AND "ORDCPN" = :ord
-    """), {"cmp": cmp_code, "brn": brn_code, "dcd": dcd_code, "ord": req.order_no}).fetchone()
+    """
+    check_cpn_params: Dict[str, Any] = {"cmp": cmp_code, "brn": brn_code, "dcd": dcd_code, "ord": req.order_no}
+    if actual_coupon_code:
+        check_cpn_sql += ' AND TRIM("FPDCPN") = :fpd'
+        check_cpn_params["fpd"] = actual_coupon_code
+
+    existing_cpn = db.execute(text(check_cpn_sql), check_cpn_params).fetchone()
 
     if existing_cpn:
         # Update existing record
-        db.execute(text("""
+        upd_sql = """
             UPDATE iszdta."BIKCPN" SET
                 "DNOCPN" = :coupon_no,
                 "DATCPN" = :cut_date,
@@ -4639,13 +4655,17 @@ def cut_coupon(req: CouponCutRequest, db: Session = Depends(get_db)):
               AND TRIM("BRNCPN") = :brn 
               AND TRIM("DCDCPN") = :dcd 
               AND "ORDCPN" = :ord
-        """), {
+        """
+        if actual_coupon_code:
+            upd_sql += ' AND TRIM("FPDCPN") = :fpd'
+        db.execute(text(upd_sql), {
             "coupon_no": coupon_no[:13],
             "cut_date": cut_date_num,
             "cmp": cmp_code,
             "brn": brn_code,
             "dcd": dcd_code,
-            "ord": req.order_no
+            "ord": req.order_no,
+            "fpd": actual_coupon_code
         })
     else:
         # Insert new record into BIKCPN
@@ -4671,7 +4691,7 @@ def cut_coupon(req: CouponCutRequest, db: Session = Depends(get_db)):
                 "cno": first_om5["CNOOM5"] or "",
                 "ser": first_om5["SEROM5"] or "",
                 "sty": first_om5["STYOM5"] or "",
-                "fpd": first_om5["FPDOM5"] or req.coupon_code or "",
+                "fpd": actual_coupon_code,
                 "fq1": first_om5["FQ1OM5"] or 1,
                 "fu1": first_om5["FU1OM5"] or 0,
                 "coupon_no": coupon_no[:13],
@@ -4695,27 +4715,31 @@ def cut_coupon(req: CouponCutRequest, db: Session = Depends(get_db)):
                 "dcd": dcd_code,
                 "ord": req.order_no,
                 "dep": req.department_code or "",
-                "fpd": req.coupon_code or "",
+                "fpd": actual_coupon_code,
                 "coupon_no": coupon_no[:13],
                 "cut_date": cut_date_num,
             })
 
-    # Set FRDOM5 = 'Y' in BIKOM5
-    db.execute(text("""
+    # Set FRDOM5 = 'Y' in BIKOM5 for this specific line item
+    upd_om5_sql = """
         UPDATE iszdta."BIKOM5" SET
             "FRDOM5" = 'Y'
         WHERE TRIM("CMPOM5") = :cmp 
           AND TRIM("BRNOM5") = :brn 
           AND TRIM("DCDOM5") = :dcd 
           AND "ORDOM5" = :ord
-          AND "FPDOM5" LIKE 'CP%'
-    """), {
-        "cmp": cmp_code,
-        "brn": brn_code,
-        "dcd": dcd_code,
-        "ord": req.order_no,
-    })
+    """
+    upd_om5_params: Dict[str, Any] = {"cmp": cmp_code, "brn": brn_code, "dcd": dcd_code, "ord": req.order_no}
+    if req.seq_no and req.seq_no > 0:
+        upd_om5_sql += ' AND "SEQOM5" = :seq'
+        upd_om5_params["seq"] = req.seq_no
+    elif actual_coupon_code:
+        upd_om5_sql += ' AND TRIM("FPDOM5") = :fpd'
+        upd_om5_params["fpd"] = actual_coupon_code
+    else:
+        upd_om5_sql += ' AND "FPDOM5" LIKE \'CP%\''
 
+    db.execute(text(upd_om5_sql), upd_om5_params)
     db.commit()
     return {
         "success": True,
@@ -4736,13 +4760,14 @@ def cancel_coupon(req: CouponCancelRequest, db: Session = Depends(get_db)):
     dcd_code = (req.doc_code or "102").strip()
 
     # Delete from BIKCPN
-    db.execute(text("""
+    del_sql = """
         DELETE FROM iszdta."BIKCPN"
         WHERE TRIM("CMPCPN") = :cmp 
           AND TRIM("BRNCPN") = :brn 
           AND TRIM("DCDCPN") = :dcd 
           AND "ORDCPN" = :ord
-    """), {
+    """
+    db.execute(text(del_sql), {
         "cmp": cmp_code,
         "brn": brn_code,
         "dcd": dcd_code,
@@ -4750,26 +4775,28 @@ def cancel_coupon(req: CouponCancelRequest, db: Session = Depends(get_db)):
     })
 
     # Reset FRDOM5 = 'N' in BIKOM5
-    db.execute(text("""
+    upd_sql = """
         UPDATE iszdta."BIKOM5" SET
             "FRDOM5" = 'N'
         WHERE TRIM("CMPOM5") = :cmp 
           AND TRIM("BRNOM5") = :brn 
           AND TRIM("DCDOM5") = :dcd 
           AND "ORDOM5" = :ord
-          AND "FPDOM5" LIKE 'CP%'
-    """), {
-        "cmp": cmp_code,
-        "brn": brn_code,
-        "dcd": dcd_code,
-        "ord": req.order_no,
-    })
+    """
+    upd_params: Dict[str, Any] = {"cmp": cmp_code, "brn": brn_code, "dcd": dcd_code, "ord": req.order_no}
+    if req.seq_no and req.seq_no > 0:
+        upd_sql += ' AND "SEQOM5" = :seq'
+        upd_params["seq"] = req.seq_no
+    else:
+        upd_sql += ' AND "FPDOM5" LIKE \'CP%\''
 
+    db.execute(text(upd_sql), upd_params)
     db.commit()
     return {
         "success": True,
         "message": f"ยกเลิกการตัดคูปองของใบขอซื้อเลขที่ {req.order_no} เรียบร้อยแล้ว",
         "order_no": req.order_no
     }
+
 
 
