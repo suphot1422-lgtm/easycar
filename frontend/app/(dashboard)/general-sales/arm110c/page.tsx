@@ -33,20 +33,19 @@ import {
   LogOut,
   ChevronLeft,
   ChevronRight,
-  CheckCircle2,
   FileText,
   Package,
   Truck,
   Plus,
   Trash2,
-  X,
-  Building2,
   Tag,
   Check,
+  Pencil,
 } from "lucide-react"
 import { formatCurrency, cn, as400SortCompare, thaiBahtText } from "@/lib/utils"
 import { exportReportToExcel } from "@/lib/report-exporter"
 import { AS400DatePicker } from "@/components/ui/as400-date-picker"
+import { printElement } from "@/lib/print-utils"
 
 // AGENTS.md Rule 7 & 12: Strictly PAGE_SIZE = 10
 const PAGE_SIZE = 10
@@ -115,8 +114,9 @@ export default function ARM110CPage() {
   const [modalLoading, setModalLoading] = useState(false)
   const [approving, setApproving] = useState(false)
 
-  // Order Creation Modal state (F6)
+  // Order Create/Edit Modal state (F6 / F2)
   const [createModalOpen, setCreateModalOpen] = useState(false)
+  const [editingOrderNo, setEditingOrderNo] = useState<number | null>(null)
   const [submittingOrder, setSubmittingOrder] = useState(false)
   const [formDate, setFormDate] = useState(() => {
     const now = new Date()
@@ -207,6 +207,65 @@ export default function ARM110CPage() {
       setSelectedOrder(null)
     } finally {
       setModalLoading(false)
+    }
+  }
+
+  // Open Edit Mode for Order
+  const handleStartEditOrder = (orderData: any) => {
+    if (!orderData || !orderData.header) return
+    const h = orderData.header
+    setEditingOrderNo(h.ORDOM1)
+    setFormDate(h.order_date_formatted || "")
+    setFormCustomerCode(h.CNOOM1 || "")
+    setFormCustomerName(h.customer_name || "")
+    setFormCustomerAddress(
+      [h.customer_address1, h.customer_address2].filter(Boolean).join(" ")
+    )
+    setFormCreditDays(h.CRTOM1 || 30)
+    setFormDeliveryMethod(h.SPROM1 || "L")
+    setFormRefNote(h.RE1OM1?.trim() || "")
+
+    if (orderData.items && orderData.items.length > 0) {
+      setFormItems(
+        orderData.items.map((it: any, idx: number) => ({
+          id: `line-${idx + 1}-${Date.now()}`,
+          product_code: it.product_code || "",
+          product_name: it.product_name || "",
+          warehouse: it.warehouse || "MKS",
+          order_qty: Number(it.order_qty) || 1,
+          unit_price: Number(it.unit_price) || 0,
+          discount_pct: Number(it.discount_pct) || 0,
+          note: it.ref_note1 || "",
+        }))
+      )
+    } else {
+      setFormItems([
+        {
+          id: "line-1",
+          product_code: "",
+          product_name: "",
+          warehouse: "MKS",
+          order_qty: 1,
+          unit_price: 0,
+          discount_pct: 0,
+          note: "",
+        },
+      ])
+    }
+    setModalOpen(false)
+    setCreateModalOpen(true)
+  }
+
+  // Edit from selected row
+  const handleStartEditFromRow = async (orderNo: number) => {
+    try {
+      const res = await fetch(`/api/v1/general-sales/orders/${orderNo}`)
+      if (!res.ok) throw new Error("Failed to fetch order")
+      const data = await res.json()
+      handleStartEditOrder(data)
+    } catch (e) {
+      console.error(e)
+      alert("ไม่สามารถเปิดโหมดแก้ไขเอกสารได้")
     }
   }
 
@@ -392,6 +451,7 @@ export default function ARM110CPage() {
     const dd = String(now.getDate()).padStart(2, "0")
     const mm = String(now.getMonth() + 1).padStart(2, "0")
     const yy = String(now.getFullYear()).slice(-2)
+    setEditingOrderNo(null)
     setFormDate(`${dd}/${mm}/${yy}`)
     setFormCustomerCode("")
     setFormCustomerName("")
@@ -413,7 +473,7 @@ export default function ARM110CPage() {
     ])
   }
 
-  // Save new Sales Order
+  // Save Sales Order (Create or Update)
   const handleSaveSalesOrder = async () => {
     if (!formCustomerCode.trim()) {
       alert("กรุณาระบุรหัสลูกค้า")
@@ -447,27 +507,45 @@ export default function ARM110CPage() {
         user_id: "OPUSER",
       }
 
-      const res = await fetch("/api/v1/general-sales/orders", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      })
+      let res: Response
+      if (editingOrderNo) {
+        // Edit existing order (PUT)
+        res = await fetch(`/api/v1/general-sales/orders/${editingOrderNo}`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        })
+      } else {
+        // Create new order (POST)
+        res = await fetch("/api/v1/general-sales/orders", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        })
+      }
 
       if (!res.ok) {
         const errData = await res.json()
-        throw new Error(errData.detail || "Failed to create order")
+        throw new Error(errData.detail || "Failed to save order")
       }
 
       const resData = await res.json()
+      const targetOrderNo = editingOrderNo || resData.order_no
+
       setCreateModalOpen(false)
+      setEditingOrderNo(null)
       resetCreateForm()
       await fetchOrders()
 
       // Automatically open detail & voucher preview
-      if (resData.order_no) {
-        handleOpenDetail(resData.order_no)
+      if (targetOrderNo) {
+        handleOpenDetail(targetOrderNo)
       }
-      alert(`บันทึกใบคำสั่งซื้อเลขที่ ${resData.order_no} สำเร็จแล้ว`)
+      alert(
+        editingOrderNo
+          ? `บันทึกการแก้ไขใบคำสั่งซื้อเลขที่ ${targetOrderNo} เรียบร้อยแล้ว`
+          : `บันทึกใบคำสั่งซื้อใหม่เลขที่ ${targetOrderNo} สำเร็จแล้ว`
+      )
     } catch (err: any) {
       console.error(err)
       alert(`เกิดข้อผิดพลาด: ${err.message}`)
@@ -475,38 +553,6 @@ export default function ARM110CPage() {
       setSubmittingOrder(false)
     }
   }
-
-  // Keyboard shortcut listener
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "F3") {
-        e.preventDefault()
-        if (createModalOpen) {
-          setCreateModalOpen(false)
-        } else if (modalOpen) {
-          setModalOpen(false)
-        } else {
-          router.push("/general-sales")
-        }
-      } else if (e.key === "F6") {
-        e.preventDefault()
-        if (!createModalOpen && !modalOpen) {
-          resetCreateForm()
-          setCreateModalOpen(true)
-        }
-      } else if (e.key === "F10") {
-        e.preventDefault()
-        fetchOrders()
-      } else if (e.key === "Escape") {
-        if (customerLookupOpen) setCustomerLookupOpen(false)
-        else if (productLookupOpen) setProductLookupOpen(false)
-        else if (createModalOpen) setCreateModalOpen(false)
-        else if (modalOpen) setModalOpen(false)
-      }
-    }
-    window.addEventListener("keydown", handleKeyDown)
-    return () => window.removeEventListener("keydown", handleKeyDown)
-  }, [router, modalOpen, createModalOpen, customerLookupOpen, productLookupOpen, fetchOrders])
 
   // Sorting
   const sortedOrders = useMemo(() => {
@@ -526,7 +572,51 @@ export default function ARM110CPage() {
     return orders.reduce((sum, o) => sum + (o.total_amount || 0), 0)
   }, [orders])
 
-  // Calculations for Create Modal
+  // Keyboard shortcut listener
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "F3") {
+        e.preventDefault()
+        if (createModalOpen) {
+          setCreateModalOpen(false)
+        } else if (modalOpen) {
+          setModalOpen(false)
+        } else {
+          router.push("/general-sales")
+        }
+      } else if (e.key === "F2") {
+        e.preventDefault()
+        if (modalOpen && selectedOrder) {
+          handleStartEditOrder(selectedOrder)
+        } else if (selectedRowIndex !== null && paginatedOrders[selectedRowIndex]) {
+          handleStartEditFromRow(paginatedOrders[selectedRowIndex].order_no)
+        }
+      } else if (e.key === "F6") {
+        e.preventDefault()
+        if (!createModalOpen && !modalOpen) {
+          resetCreateForm()
+          setCreateModalOpen(true)
+        }
+      } else if (e.key === "F7") {
+        e.preventDefault()
+        if (modalOpen && selectedOrder?.header?.ORDOM1 && !selectedOrder.header.is_approved) {
+          handleApproveOrder(selectedOrder.header.ORDOM1)
+        }
+      } else if (e.key === "F10") {
+        e.preventDefault()
+        fetchOrders()
+      } else if (e.key === "Escape") {
+        if (customerLookupOpen) setCustomerLookupOpen(false)
+        else if (productLookupOpen) setProductLookupOpen(false)
+        else if (createModalOpen) setCreateModalOpen(false)
+        else if (modalOpen) setModalOpen(false)
+      }
+    }
+    window.addEventListener("keydown", handleKeyDown)
+    return () => window.removeEventListener("keydown", handleKeyDown)
+  }, [router, modalOpen, createModalOpen, customerLookupOpen, productLookupOpen, selectedOrder, selectedRowIndex, paginatedOrders, fetchOrders])
+
+  // Calculations for Create/Edit Modal
   const calculatedCreateTotals = useMemo(() => {
     let subtotal = 0
     let discountTotal = 0
@@ -750,7 +840,7 @@ export default function ARM110CPage() {
                       )}
                       onClick={() => setSelectedRowIndex(globalIdx)}
                       onDoubleClick={() => handleOpenDetail(o.order_no)}
-                      title="ดับเบิลคลิกเพื่อดูรายละเอียดและพิมพ์เอกสาร (ARM110P)"
+                      title="ดับเบิลคลิกเพื่อดูรายละเอียดและพิมพ์เอกสาร (หรือกด F2 เพื่อแก้ไข)"
                     >
                       <TableCell className="h-8 py-1 px-2.5 text-center text-muted-foreground font-mono text-[11px]">
                         {globalIdx + 1}
@@ -866,7 +956,7 @@ export default function ARM110CPage() {
 
       {/* ── Detail & Voucher Print Modal (ARM110P) ─────────────────────────────── */}
       <Dialog open={modalOpen} onOpenChange={setModalOpen}>
-        <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto p-4 bg-background border shadow-2xl">
+        <DialogContent showClose={false} className="max-w-4xl max-h-[90vh] overflow-y-auto p-4 bg-background border shadow-2xl">
           <DialogHeader className="pb-2 border-b">
             <DialogTitle className="text-sm font-semibold flex items-center justify-between">
               <span className="flex items-center gap-2">
@@ -875,6 +965,19 @@ export default function ARM110CPage() {
                 <strong className="font-mono text-blue-700">{selectedOrder?.header?.ORDOM1}</strong>
               </span>
               <div className="flex items-center gap-2">
+                {/* Edit Button (F2) */}
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="h-6 text-xs px-2.5 gap-1 border-blue-400 text-blue-700 hover:bg-blue-50 font-medium"
+                  onClick={() => handleStartEditOrder(selectedOrder)}
+                  title="แก้ไขข้อมูลคำสั่งซื้อ (F2)"
+                >
+                  <Pencil className="h-3 w-3" />
+                  แก้ไขคำสั่งซื้อ (F2)
+                </Button>
+
+                {/* Approve Button (F7) */}
                 {selectedOrder?.header?.is_approved ? (
                   <Badge className="bg-emerald-600 text-white font-normal text-xs">
                     อนุมัติแล้ว
@@ -894,11 +997,19 @@ export default function ARM110CPage() {
                     {approving ? "กำลังอนุมัติ..." : "อนุมัติคำสั่งซื้อ (F7)"}
                   </Button>
                 )}
+
+                {/* Print Button (ARM110P) - Bulletproof Isolated Iframe */}
                 <Button
                   size="sm"
                   variant="outline"
-                  className="h-6 text-xs px-2 gap-1 border-slate-300"
-                  onClick={() => window.print()}
+                  className="h-6 text-xs px-2.5 gap-1 border-slate-300 hover:bg-slate-50 font-medium text-slate-800"
+                  onClick={() =>
+                    printElement(
+                      "printable-area",
+                      `ใบคำสั่งซื้อจากลูกค้า - เลขที่ ${selectedOrder?.header?.ORDOM1}`
+                    )
+                  }
+                  title="พิมพ์เอกสาร (ARM110P)"
                 >
                   <Printer className="h-3 w-3 text-slate-600" />
                   พิมพ์ (ARM110P)
@@ -933,9 +1044,12 @@ export default function ARM110CPage() {
                 </TabsTrigger>
               </TabsList>
 
-              {/* Tab: ARM110P Official Voucher Print */}
+              {/* Tab: ARM110P Official Voucher Print (strictly id="printable-area") */}
               <TabsContent value="voucher" className="space-y-4">
-                <div id="print-voucher-area" className="p-6 bg-white text-slate-900 border border-slate-300 rounded shadow-sm text-xs font-sans">
+                <div
+                  id="printable-area"
+                  className="p-6 bg-white text-slate-900 border border-slate-300 rounded shadow-sm text-xs font-sans"
+                >
                   {/* Company Header */}
                   <div className="text-center border-b border-slate-400 pb-3 mb-3">
                     <div className="text-base font-bold tracking-wide">บริษัท ระยองอีซูซุเซลส์ จำกัด (สำนักงานใหญ่)</div>
@@ -1031,7 +1145,7 @@ export default function ARM110CPage() {
                   </div>
 
                   {/* Summary & Thai Baht Text */}
-                  <div className="grid grid-cols-2 gap-4 border border-slate-300 p-3 rounded mb-4 bg-slate-50/50">
+                  <div className="grid grid-cols-2 gap-4 border border-slate-300 p-3 rounded mb-4 bg-slate-50/50 summary-container">
                     <div className="flex flex-col justify-center">
                       <span className="text-slate-500 text-[11px] mb-1">จำนวนเงินตัวอักษร:</span>
                       <strong className="text-slate-800 text-xs">
@@ -1049,7 +1163,7 @@ export default function ARM110CPage() {
                   </div>
 
                   {/* 4 Signature Blocks (AGENTS.md Rule 15) */}
-                  <div className="grid grid-cols-4 gap-2 pt-6 border-t border-slate-300 text-center text-[11px]">
+                  <div className="grid grid-cols-4 gap-2 pt-6 border-t border-slate-300 text-center text-[11px] signature-container">
                     <div className="space-y-8">
                       <div>ผู้จัดทำ (Prepared By)</div>
                       <div className="border-b border-dotted border-slate-400 mx-4"></div>
@@ -1188,7 +1302,12 @@ export default function ARM110CPage() {
             </Tabs>
           ) : null}
 
-          <div className="flex justify-end pt-2 border-t">
+          <div className="flex justify-between pt-2 border-t">
+            <div className="text-[11px] text-muted-foreground flex items-center gap-1">
+              <span>คีย์ลัด:</span>
+              <kbd className="px-1.5 py-0.5 border rounded bg-muted font-mono text-[10px]">F2 แก้ไข</kbd>
+              <kbd className="px-1.5 py-0.5 border rounded bg-muted font-mono text-[10px]">Esc ปิด</kbd>
+            </div>
             <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => setModalOpen(false)}>
               ปิดหน้าต่าง (Esc)
             </Button>
@@ -1196,17 +1315,34 @@ export default function ARM110CPage() {
         </DialogContent>
       </Dialog>
 
-      {/* ── Order Creation Wizard Modal (F6) ─────────────────────────────────── */}
+      {/* ── Order Creation / Edit Wizard Modal (F6 / F2) ───────────────────────── */}
       <Dialog open={createModalOpen} onOpenChange={setCreateModalOpen}>
-        <DialogContent className="max-w-4xl max-h-[92vh] overflow-y-auto p-4 bg-background border shadow-2xl">
+        <DialogContent showClose={false} className="max-w-4xl max-h-[92vh] overflow-y-auto p-4 bg-background border shadow-2xl">
           <DialogHeader className="pb-2 border-b">
             <DialogTitle className="text-sm font-semibold flex items-center justify-between">
               <span className="flex items-center gap-2">
-                <Plus className="h-4 w-4 text-blue-600" />
-                เปิดใบคำสั่งซื้อจากลูกค้าใหม่ (New Sales Order Entry)
+                {editingOrderNo ? (
+                  <>
+                    <Pencil className="h-4 w-4 text-amber-600" />
+                    แก้ไขใบคำสั่งซื้อจากลูกค้าเลขที่:{" "}
+                    <strong className="font-mono text-blue-700">{editingOrderNo}</strong>
+                  </>
+                ) : (
+                  <>
+                    <Plus className="h-4 w-4 text-blue-600" />
+                    เปิดใบคำสั่งซื้อจากลูกค้าใหม่ (New Sales Order Entry)
+                  </>
+                )}
               </span>
-              <Badge className="font-mono text-xs bg-blue-100 text-blue-800 border-blue-200">
-                ARM110 (SCRN01-02)
+              <Badge
+                className={cn(
+                  "font-mono text-xs",
+                  editingOrderNo
+                    ? "bg-amber-100 text-amber-800 border-amber-300"
+                    : "bg-blue-100 text-blue-800 border-blue-200"
+                )}
+              >
+                {editingOrderNo ? "ARM110 (โหมดแก้ไข / Edit Mode)" : "ARM110 (SCRN01-02)"}
               </Badge>
             </DialogTitle>
           </DialogHeader>
@@ -1529,7 +1665,10 @@ export default function ARM110CPage() {
               size="sm"
               variant="outline"
               className="h-7 text-xs"
-              onClick={() => setCreateModalOpen(false)}
+              onClick={() => {
+                setCreateModalOpen(false)
+                setEditingOrderNo(null)
+              }}
             >
               ยกเลิก (Esc / F12)
             </Button>
@@ -1539,10 +1678,19 @@ export default function ARM110CPage() {
               variant="default"
               disabled={submittingOrder}
               onClick={handleSaveSalesOrder}
-              className="h-7 text-xs px-3 bg-blue-600 hover:bg-blue-700 text-white gap-1"
+              className={cn(
+                "h-7 text-xs px-3 text-white gap-1",
+                editingOrderNo
+                  ? "bg-amber-600 hover:bg-amber-700"
+                  : "bg-blue-600 hover:bg-blue-700"
+              )}
             >
               <Check className="h-3.5 w-3.5" />
-              {submittingOrder ? "กำลังบันทึก..." : "บันทึกและเปิดใบคำสั่งซื้อ (F6)"}
+              {submittingOrder
+                ? "กำลังบันทึก..."
+                : editingOrderNo
+                ? "บันทึกการแก้ไข (F6 / Save)"
+                : "บันทึกและเปิดใบคำสั่งซื้อ (F6)"}
             </Button>
           </div>
         </DialogContent>
@@ -1550,7 +1698,7 @@ export default function ARM110CPage() {
 
       {/* ── Customer F4 Search Dialog (SFLCNO) ─────────────────────────────────── */}
       <Dialog open={customerLookupOpen} onOpenChange={setCustomerLookupOpen}>
-        <DialogContent className="max-w-2xl max-h-[80vh] overflow-y-auto p-4 bg-background border shadow-2xl">
+        <DialogContent showClose={false} className="max-w-2xl max-h-[80vh] overflow-y-auto p-4 bg-background border shadow-2xl">
           <DialogHeader className="pb-2 border-b">
             <DialogTitle className="text-sm font-semibold flex items-center justify-between">
               <span>ค้นหาและเลือกลูกค้า (Customer Lookup - F4)</span>
@@ -1627,7 +1775,7 @@ export default function ARM110CPage() {
 
       {/* ── Product F4 Search Dialog (SFLPRD) ─────────────────────────────────── */}
       <Dialog open={productLookupOpen} onOpenChange={setProductLookupOpen}>
-        <DialogContent className="max-w-2xl max-h-[80vh] overflow-y-auto p-4 bg-background border shadow-2xl">
+        <DialogContent showClose={false} className="max-w-2xl max-h-[80vh] overflow-y-auto p-4 bg-background border shadow-2xl">
           <DialogHeader className="pb-2 border-b">
             <DialogTitle className="text-sm font-semibold flex items-center justify-between">
               <span>ค้นหาและเลือกสินค้า (Product Item Lookup - F4)</span>

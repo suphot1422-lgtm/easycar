@@ -93,6 +93,17 @@ class CreateSalesOrderRequest(BaseModel):
     user_id: Optional[str] = "OPUSER"
 
 
+class UpdateSalesOrderRequest(BaseModel):
+    order_date: Optional[str] = None
+    customer_code: Optional[str] = None
+    credit_days: Optional[int] = 30
+    delivery_method: Optional[str] = "L"
+    department_code: Optional[str] = "62"
+    reference_note: Optional[str] = None
+    items: List[CreateOrderItemRequest]
+    user_id: Optional[str] = "OPUSER"
+
+
 # ─── 1. ARM110C / BIL120C / BIL130C: List Customer Sales Orders ─────────────
 @router.get("/orders")
 def list_sales_orders(
@@ -397,6 +408,106 @@ def create_sales_order(req: CreateSalesOrderRequest, db: Session = Depends(get_d
         "success": True,
         "message": f"Created sales order {next_ord} successfully",
         "order_no": next_ord,
+        "total_amount": float(total_amount),
+    }
+
+
+# ─── 2.1.1 ARM110C: Update Customer Sales Order ─────────────────────────────
+@router.put("/orders/{order_no}")
+def update_sales_order(order_no: int, req: UpdateSalesOrderRequest, db: Session = Depends(get_db)):
+    """
+    Update existing Customer Sales Order (Header BIKOM1 and Line Items BIKOT1)
+    Following AS/400 ARM110 Change Routine
+    """
+    sql_check = text('SELECT "ORDOM1", "YAROM1", "CMPOM1", "BRNOM1", "STSOM1", "APPOM1" FROM iszdta."BIKOM1" WHERE "ORDOM1" = :ord')
+    existing = db.execute(sql_check, {"ord": order_no}).mappings().first()
+    if not existing:
+        raise HTTPException(status_code=404, detail=f"Sales Order {order_no} not found")
+
+    if not req.items or len(req.items) == 0:
+        raise HTTPException(status_code=400, detail="At least one line item is required")
+
+    odt = parse_date_to_as400_yymmdd(req.order_date)
+    year_num = existing["YAROM1"] or int(str(odt)[:2])
+    cmp = existing["CMPOM1"] or "99"
+    brn = existing["BRNOM1"] or "00"
+    cno = (req.customer_code or "").strip()
+    if not cno:
+        raise HTTPException(status_code=400, detail="Customer code is required")
+
+    # Calculate total amount
+    total_amount = Decimal("0.00")
+    for it in req.items:
+        line_val = Decimal(str(it.order_qty)) * Decimal(str(it.unit_price)) * (Decimal("1") - Decimal(str(it.discount_pct or 0)) / Decimal("100"))
+        total_amount += line_val
+
+    # Update Header BIKOM1
+    sql_update_header = text("""
+        UPDATE iszdta."BIKOM1"
+        SET "CNOOM1" = :cno,
+            "ODTOM1" = :odt,
+            "CRTOM1" = :crt,
+            "SPROM1" = :spr,
+            "DEPOM1" = :dep,
+            "RE1OM1" = :re1,
+            "NATOM1" = :nat,
+            "SATOM1" = :nat,
+            "USROM1" = :usr
+        WHERE "ORDOM1" = :ord
+    """)
+    db.execute(sql_update_header, {
+        "ord": order_no,
+        "cno": cno,
+        "odt": odt,
+        "crt": req.credit_days or 30,
+        "spr": (req.delivery_method or "L")[:1],
+        "dep": (req.department_code or "62").strip(),
+        "re1": (req.reference_note or "")[:30] if req.reference_note else None,
+        "nat": float(total_amount),
+        "usr": (req.user_id or "OPUSER")[:10],
+    })
+
+    # Delete old line items
+    sql_delete_items = text('DELETE FROM iszdta."BIKOT1" WHERE "ORDOT1" = :ord')
+    db.execute(sql_delete_items, {"ord": order_no})
+
+    # Insert updated items
+    sql_insert_item = text("""
+        INSERT INTO iszdta."BIKOT1" (
+            "ORDOT1", "SEQOT1", "YAROT1", "DCDOT1", "CMPOT1", "BRNOT1", "DEPOT1",
+            "PRDOT1", "ODTOT1", "QO1OT1", "BO1OT1", "UP1OT1", "PDCOT1",
+            "WHSOT1", "STSOT1", "USROT1", "RE1OT1"
+        ) VALUES (
+            :ord, :seq, :yar, '101', :cmp, :brn, :dep,
+            :prd, :odt, :qo1, :bo1, :up1, :pdc,
+            :whs, '', :usr, :re1
+        )
+    """)
+    for idx, it in enumerate(req.items, start=1):
+        db.execute(sql_insert_item, {
+            "ord": order_no,
+            "seq": idx,
+            "yar": year_num,
+            "cmp": cmp,
+            "brn": brn,
+            "dep": (req.department_code or "62").strip(),
+            "prd": it.product_code.strip()[:20],
+            "odt": odt,
+            "qo1": it.order_qty,
+            "bo1": it.order_qty,
+            "up1": it.unit_price,
+            "pdc": it.discount_pct or 0.0,
+            "whs": (it.warehouse or "MKS").strip()[:3],
+            "usr": (req.user_id or "OPUSER")[:10],
+            "re1": (it.note or "")[:30] if it.note else None,
+        })
+
+    db.commit()
+
+    return {
+        "success": True,
+        "message": f"Updated sales order {order_no} successfully",
+        "order_no": order_no,
         "total_amount": float(total_amount),
     }
 

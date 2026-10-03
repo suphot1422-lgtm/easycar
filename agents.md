@@ -331,10 +331,13 @@
 ### 23. มาตรฐานการพิมพ์เอกสารแบบแยกส่วนอิสระ (Direct Print Isolation Standard)
 - 🖨️ **แก้ปัญหาพิมพ์เอกสารจาก Modal แล้วได้หน้ากระดาษว่างเปล่า (Blank Page Elimination):**
   - ในเว็บแอปพลิเคชัน Single Page Application (Next.js / Radix UI Dialog) การสั่ง `window.print()` จากปุ่มใน Modal โดยตรง มักทำให้ Browser Print Driver ตัดทอน (clip) หรือซ่อน Modal จากหน้าจอ ทำให้หน้าตัวอย่างการพิมพ์ของเบราว์เซอร์กลายเป็นหน้ากระดาษขาวล้วนไม่มีข้อมูลใดๆ
+  - 🚨 **กฎเหล็กห้ามเรียก `window.print()` จาก Modal เด็ดขาด (Strict Prohibition of Direct window.print in Modals)**:
+    - ให้เรียกใช้คอมโพเนนต์/ฟังก์ชันมาตรฐานกลาง `printElement('printable-area', title)` จาก `@/lib/print-utils` เสมอ
+    - **ห้ามตั้งชื่อ id อื่นเด็ดขาด**: ต้องใช้ `id="printable-area"` เท่านั้น (ห้ามใช้ `print-voucher-area` หรือชื่ออื่น) เพื่อให้สอดคล้องกับ CSS `@media print` ใน `globals.css`
   - **แนวทางแก้ไขและมาตรฐานบังคับใช้:**
     1. **กำหนด `id="printable-area"` ให้กับเอกสารแผ่นกระดาษ:** ตัวกล่องเอกสาร A4 ต้องมี `id="printable-area"` เสมอ เพื่อให้ CSS `@media print` รับรู้และไม่ถูกซ่อนด้วย selector ป้องกันของระบบ
-    2. **ใช้เทคนิค Isolated Hidden Iframe Printing เป็นมาตรฐานหลัก:**
-       - เมื่อผู้ใช้กดปุ่ม "พิมพ์เอกสาร" ฟังก์ชัน `handlePrint` จะสร้าง hidden `iframe` ชั่วคราว และดึงเฉพาะ HTML ภายในกระดาษเอกสารพร้อมสไตล์ชีตที่จำเป็นเขียนลงใน iframe
+    2. **ใช้เทคนิค Isolated Hidden Iframe Printing ผ่าน `printElement` เป็นมาตรฐานหลัก:**
+       - เมื่อผู้ใช้กดปุ่ม "พิมพ์เอกสาร" ฟังก์ชัน `printElement('printable-area', title)` จะสร้าง hidden `iframe` ชั่วคราว และดึงเฉพาะ HTML ภายในกระดาษเอกสารพร้อมสไตล์ชีตที่จำเป็นเขียนลงใน iframe
        - 🚫 **ห้ามใส่ `width: 0; height: 0;` บน hidden iframe เด็ดขาด:** เพราะเอนจินการพิมพ์ของเบราว์เซอร์ (Chromium / WebKit) จะถือว่า Layout Geometry ยุบตัวเป็นศูนย์ ส่งผลให้กฎการขึ้นหน้าใหม่ (`break-after: page`, `page-break-before: always`) ถูกเพิกเฉยหรือคำนวณหน้าเพี้ยน
        - ✅ **มาตรฐานที่ถูกต้อง:** ให้กำหนดมิติกระดาษ A4 เสมือนจริงแล้ววางตำแหน่งนอกหน้าจอ:
          ```javascript
