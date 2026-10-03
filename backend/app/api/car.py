@@ -2524,6 +2524,189 @@ def list_advance_receipts(
     }
 
 
+@router.get("/advance-receipts-approved")
+def list_approved_advance_receipts(
+    search: Optional[str] = Query(None, description="Search customer, invoice/approval no, order no, receipt no, chassis"),
+    company_code: str = Query("99", description="Company code (CMPOM5)"),
+    branch_code: Optional[str] = Query(None, description="Branch code (BRNOM5)"),
+    approved_date_from: Optional[str] = Query(None, description="Approved Date From (FDD# DD/MM/YY)"),
+    approved_date_to: Optional[str] = Query(None, description="Approved Date To (TDD# DD/MM/YY)"),
+    receipt_type: Optional[str] = Query(None, description="Receipt Type (TYP# 01, 02, 03, 04, 05, etc.)"),
+    sort_by: str = Query("invoice_no", description="Sort by: 'invoice_no', 'approved_date', 'receipt_date', 'customer', 'amount'"),
+    page: int = Query(1, ge=1),
+    limit: int = Query(10, ge=1, le=1000),
+    db: Session = Depends(get_db),
+):
+    """
+    Listing Advance Received Voucher - After Approved (AS/400 CRR281 / CRR281C)
+    Primary driver is BIKOM5 (approved sales orders where APNOM5 > 0 and APPOM5 = 'Y')
+    joined with BIKRT4 (advance receipts).
+    """
+    where_clauses = [
+        "om.\"SEQOM5\" = 0",
+        "om.\"APNOM5\" IS NOT NULL",
+        "om.\"APNOM5\" > 0",
+        "COALESCE(TRIM(om.\"APPOM5\"), '') = 'Y'",
+        "COALESCE(TRIM(rt.\"STSRT4\"), '') != 'S'",
+        "rt.\"DCDRT4\" NOT IN ('175', '176', '177')",
+    ]
+    params: Dict[str, Any] = {}
+
+    if company_code and company_code.strip():
+        where_clauses.append('om."CMPOM5" = :cmp')
+        params["cmp"] = company_code.strip()
+
+    if branch_code and branch_code.strip():
+        where_clauses.append('om."BRNOM5" = :brn')
+        params["brn"] = branch_code.strip()
+
+    if receipt_type and receipt_type.strip():
+        where_clauses.append('rt."TYPRT4" = :typ')
+        params["typ"] = receipt_type.strip()
+
+    adf_num = parse_date_to_as400(approved_date_from)
+    adt_num = parse_date_to_as400(approved_date_to)
+    if adf_num is not None:
+        where_clauses.append('om."APDOM5" >= :adf')
+        params["adf"] = adf_num
+    if adt_num is not None:
+        where_clauses.append('om."APDOM5" <= :adt')
+        params["adt"] = adt_num
+
+    if search and search.strip():
+        s = f"%{search.strip().lower()}%"
+        params["s"] = s
+        where_clauses.append("""(
+            CAST(om."APNOM5" AS TEXT) LIKE :s
+            OR CAST(om."ORDOM5" AS TEXT) LIKE :s
+            OR CAST(rt."DNORT4" AS TEXT) LIKE :s
+            OR LOWER(rt."CNORT4") LIKE :s
+            OR LOWER(COALESCE(cm1."TNMCM1", '')) LIKE :s
+            OR LOWER(COALESCE(rt."NARRT4", '')) LIKE :s
+            OR LOWER(COALESCE(om."SEROM5", '')) LIKE :s
+            OR LOWER(COALESCE(p."TN1PM1", '')) LIKE :s
+        )""")
+
+    where_sql = " AND ".join(where_clauses)
+
+    if sort_by == "approved_date":
+        order_sql = 'om."APDOM5" DESC, om."APNOM5" DESC, rt."DNORT4" DESC'
+    elif sort_by == "receipt_date":
+        order_sql = 'rt."IDTRT4" DESC, rt."DNORT4" DESC'
+    elif sort_by == "customer":
+        order_sql = 'customer_name ASC, om."APNOM5" DESC'
+    elif sort_by == "amount":
+        order_sql = 'rt."AMTRT4" DESC, om."APNOM5" DESC'
+    else:
+        order_sql = 'om."APNOM5" DESC, rt."DNORT4" DESC'
+
+    # Summary query
+    summary_sql = f"""
+        SELECT 
+            COUNT(*) AS total_records,
+            COUNT(DISTINCT om."ORDOM5") AS total_orders,
+            COUNT(DISTINCT om."APNOM5") AS total_invoices,
+            COALESCE(SUM(rt."AMTRT4"), 0) AS total_amount,
+            COALESCE(SUM(CASE WHEN rt."TYPRT4" = '01' THEN rt."AMTRT4" ELSE 0 END), 0) AS booking_amount,
+            COALESCE(SUM(CASE WHEN rt."TYPRT4" = '02' THEN rt."AMTRT4" ELSE 0 END), 0) AS down_payment_amount,
+            COALESCE(SUM(CASE WHEN rt."TYPRT4" IN ('03', '25') THEN rt."AMTRT4" ELSE 0 END), 0) AS accessories_amount,
+            COALESCE(SUM(CASE WHEN rt."TYPRT4" IN ('04', '14', '23') THEN rt."AMTRT4" ELSE 0 END), 0) AS insurance_amount,
+            COALESCE(SUM(CASE WHEN rt."TYPRT4" = '05' THEN rt."AMTRT4" ELSE 0 END), 0) AS red_plate_amount,
+            COALESCE(SUM(CASE WHEN rt."TYPRT4" NOT IN ('01', '02', '03', '04', '05', '14', '23', '25') THEN rt."AMTRT4" ELSE 0 END), 0) AS other_amount
+        FROM iszdta."BIKOM5" om
+        JOIN iszdta."BIKRT4" rt ON rt."CMPRT4" = om."CMPOM5" AND rt."BRNRT4" = om."BRNOM5" AND rt."RDNRT4" = om."ORDOM5"
+        LEFT JOIN iszdta."BIKCM1" cm1 ON TRIM(rt."CNORT4") = TRIM(cm1."CNOCM1")
+        LEFT JOIN iszdta."BIKMAS" bm ON bm."EPNMAS" = CAST(NULLIF(REGEXP_REPLACE(SUBSTRING(TRIM(rt."CNORT4"), 2), '[^0-9]', '', 'g'), '') AS NUMERIC)
+        LEFT JOIN iszdta."BIKPM1" p ON TRIM(om."PRDOM5") = TRIM(p."ITNPM1")
+        WHERE {where_sql}
+    """
+    sum_row = db.execute(text(summary_sql), params).mappings().first()
+    total_records = int((sum_row and sum_row["total_records"]) or 0)
+    total_pages = max(1, math.ceil(total_records / limit))
+    offset = (page - 1) * limit
+
+    # Items query
+    items_sql = f"""
+        SELECT 
+            om."APNOM5" as invoice_no,
+            om."APDOM5" as invoice_date_raw,
+            om."ORDOM5" as order_no,
+            om."ODTOM5" as order_date_raw,
+            rt."DNORT4" as receipt_no,
+            rt."IDTRT4" as receipt_date_raw,
+            rt."CNORT4" as customer_code,
+            COALESCE(NULLIF(TRIM(cm1."TNMCM1"), ''), NULLIF(TRIM(bm."FNMMAS") || ' ' || TRIM(bm."LNMMAS"), ''), TRIM(rt."CNORT4")) as customer_name,
+            COALESCE(TRIM(cm3."TIDCM3"), NULLIF(CAST(bm."CINMAS" AS TEXT), '0.00'), '') as id_card_no,
+            COALESCE(TRIM(bm."PHNMAS"), '') as telephone,
+            om."SMNOM5" as salesman_code,
+            COALESCE(NULLIF(TRIM(pm."MASFNM") || ' ' || TRIM(pm."MASLNM"), ''), NULLIF(TRIM(sbm."FNMMAS") || ' ' || TRIM(sbm."LNMMAS"), ''), CASE WHEN om."SMNOM5" IS NOT NULL AND om."SMNOM5" > 0 THEN 'พนักงานขายรหัส ' || CAST(om."SMNOM5" AS TEXT) ELSE '-' END) as salesman_name,
+            rt."TYPRT4" as receipt_type_code,
+            COALESCE((SELECT NULLIF(TRIM(tr."TNMCDE"), '') FROM iszdta."BIKCDE" tr WHERE tr."CIDCDE" = 'TR' AND TRIM(tr."CNOCDE") = TRIM(rt."TYPRT4") LIMIT 1), 'เงินรับล่วงหน้า') as receipt_type_name,
+            COALESCE(rt."AMTRT4", 0) as amount,
+            TRIM(COALESCE(rt."NARRT4", '')) as remarks,
+            om."CMPOM5" as company_code,
+            COALESCE((SELECT NULLIF(TRIM(cmp."TNMCDE"), '') FROM iszdta."BIKCDE" cmp WHERE cmp."CIDCDE" = 'CM' AND TRIM(cmp."CNOCDE") = TRIM(om."CMPOM5") LIMIT 1), 'บ.ระยองอีซูซุเซลส์ จก.') as company_name,
+            om."BRNOM5" as branch_code,
+            COALESCE((SELECT NULLIF(TRIM(brn."TNMCDE"), '') FROM iszdta."BIKCDE" brn WHERE brn."CIDCDE" = 'BN' AND TRIM(brn."CNOCDE") = TRIM(om."BRNOM5") LIMIT 1), 'สำนักงานใหญ่') as branch_name,
+            om."PRDOM5" as product_code,
+            COALESCE(TRIM(p."TN1PM1"), TRIM(om."PRDOM5")) as product_name,
+            om."SEROM5" as chassis_no,
+            om."STYOM5" as engine_no,
+            TRIM(COALESCE(rt."BAKRT4", '')) as bank_code,
+            TRIM(COALESCE(rt."NOTRT4", '')) as cheque_no
+        FROM iszdta."BIKOM5" om
+        JOIN iszdta."BIKRT4" rt ON rt."CMPRT4" = om."CMPOM5" AND rt."BRNRT4" = om."BRNOM5" AND rt."RDNRT4" = om."ORDOM5"
+        LEFT JOIN iszdta."BIKCM1" cm1 ON TRIM(rt."CNORT4") = TRIM(cm1."CNOCM1")
+        LEFT JOIN iszdta."BIKMAS" bm ON bm."EPNMAS" = CAST(NULLIF(REGEXP_REPLACE(SUBSTRING(TRIM(rt."CNORT4"), 2), '[^0-9]', '', 'g'), '') AS NUMERIC)
+        LEFT JOIN iszdta."BIKCM3" cm3 ON TRIM(om."CMPOM5") = TRIM(cm3."CMPCM3") AND TRIM(om."BRNOM5") = TRIM(cm3."BRNCM3")
+        LEFT JOIN iszdta."PAYMAS" pm ON om."SMNOM5" = pm."MASEPN"
+        LEFT JOIN iszdta."BIKMAS" sbm ON om."SMNOM5" = sbm."EPNMAS"
+        LEFT JOIN iszdta."BIKPM1" p ON TRIM(om."PRDOM5") = TRIM(p."ITNPM1")
+        WHERE {where_sql}
+        ORDER BY {order_sql}
+        LIMIT :limit OFFSET :offset
+    """
+    params["limit"] = limit
+    params["offset"] = offset
+
+    item_rows = db.execute(text(items_sql), params).mappings().fetchall()
+    items = []
+    for r in item_rows:
+        item = dict(r)
+        item["invoice_no"] = int(item["invoice_no"] or 0)
+        item["invoice_date"] = format_as400_date(item.get("invoice_date_raw"))
+        item["order_no"] = int(item["order_no"] or 0)
+        item["order_date"] = format_as400_date(item.get("order_date_raw"))
+        item["receipt_no"] = int(item["receipt_no"] or 0)
+        item["receipt_date"] = format_as400_date(item.get("receipt_date_raw"))
+        item["salesman_code"] = int(item["salesman_code"]) if item.get("salesman_code") else None
+        item["salesman_name"] = item.get("salesman_name") or "-"
+        item["amount"] = float(item["amount"] or 0)
+        items.append(item)
+
+    summary = {
+        "total_records": total_records,
+        "total_orders": int((sum_row and sum_row["total_orders"]) or 0),
+        "total_invoices": int((sum_row and sum_row["total_invoices"]) or 0),
+        "total_amount": float((sum_row and sum_row["total_amount"]) or 0),
+        "booking_amount": float((sum_row and sum_row["booking_amount"]) or 0),
+        "down_payment_amount": float((sum_row and sum_row["down_payment_amount"]) or 0),
+        "accessories_amount": float((sum_row and sum_row["accessories_amount"]) or 0),
+        "insurance_amount": float((sum_row and sum_row["insurance_amount"]) or 0),
+        "red_plate_amount": float((sum_row and sum_row["red_plate_amount"]) or 0),
+        "other_amount": float((sum_row and sum_row["other_amount"]) or 0),
+    }
+
+    return {
+        "items": items,
+        "total": total_records,
+        "page": page,
+        "page_size": limit,
+        "total_pages": total_pages,
+        "summary": summary,
+    }
+
+
 @router.get("/advance-receipts/{receipt_no}")
 def get_advance_receipt_detail(
     receipt_no: int,

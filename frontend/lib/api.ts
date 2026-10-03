@@ -2219,6 +2219,91 @@ export async function getCarAdvanceReceiptDetail(
   return fetchAPI(`/car/advance-receipts/${receiptNo}${qs}`)
 }
 
+// ─── Car Advance Receipts After Approval (AS/400 CRR281 / CRR281C) ──────────
+
+export interface CarApprovedAdvanceReceiptItem {
+  invoice_no: number
+  invoice_date: string
+  invoice_date_raw?: number
+  order_no: number
+  order_date: string
+  order_date_raw?: number
+  receipt_no: number
+  receipt_date: string
+  receipt_date_raw?: number
+  customer_code: string
+  customer_name: string
+  id_card_no?: string
+  telephone?: string
+  salesman_code?: number | null
+  salesman_name: string
+  receipt_type_code: string
+  receipt_type_name: string
+  amount: number
+  remarks?: string
+  company_code: string
+  company_name: string
+  branch_code: string
+  branch_name: string
+  product_code?: string
+  product_name?: string
+  chassis_no?: string
+  engine_no?: string
+  bank_code?: string
+  cheque_no?: string
+}
+
+export interface CarApprovedAdvanceReceiptSummary {
+  total_records: number
+  total_orders: number
+  total_invoices: number
+  total_amount: number
+  booking_amount: number
+  down_payment_amount: number
+  accessories_amount: number
+  insurance_amount: number
+  red_plate_amount: number
+  other_amount: number
+}
+
+export interface CarApprovedAdvanceReceiptFilterParams {
+  search?: string
+  company_code?: string
+  branch_code?: string
+  approved_date_from?: string
+  approved_date_to?: string
+  receipt_type?: string
+  sort_by?: "invoice_no" | "approved_date" | "receipt_date" | "customer" | "amount"
+  page?: number
+  limit?: number
+}
+
+export interface CarApprovedAdvanceReceiptResponse {
+  items: CarApprovedAdvanceReceiptItem[]
+  total: number
+  page: number
+  page_size: number
+  total_pages: number
+  summary: CarApprovedAdvanceReceiptSummary
+}
+
+export async function getCarApprovedAdvanceReceipts(
+  params: CarApprovedAdvanceReceiptFilterParams = {}
+): Promise<CarApprovedAdvanceReceiptResponse> {
+  const q = new URLSearchParams()
+  if (params.search) q.set("search", params.search)
+  if (params.company_code) q.set("company_code", params.company_code)
+  if (params.branch_code) q.set("branch_code", params.branch_code)
+  if (params.approved_date_from) q.set("approved_date_from", params.approved_date_from)
+  if (params.approved_date_to) q.set("approved_date_to", params.approved_date_to)
+  if (params.receipt_type) q.set("receipt_type", params.receipt_type)
+  if (params.sort_by) q.set("sort_by", params.sort_by)
+  if (params.page !== undefined) q.set("page", params.page.toString())
+  if (params.limit !== undefined) q.set("limit", params.limit.toString())
+  return fetchAPI(`/car/advance-receipts-approved?${q.toString()}`)
+}
+
+
 
 export async function getVehicleInventory(search?: string, limit: number = 100, offset: number = 0): Promise<VehicleInventoryResponse> {
   const params = new URLSearchParams()
