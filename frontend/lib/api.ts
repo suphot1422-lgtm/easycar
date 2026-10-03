@@ -1415,18 +1415,58 @@ export interface CarOrderListResponse {
 
 export interface CarDepositItem {
   status: string
+  status_name?: string
+  receipt_no: number
+  order_no: number
   deposit_doc_no: number
   deposit_date: number | null
   deposit_date_formatted: string
+  receipt_date: number | null
+  receipt_date_formatted: string
+  company_code: string
+  branch_code: string
+  department_code: string
   customer_code: string
   customer_name: string
+  customer_address1?: string
+  customer_address2?: string
+  customer_phone?: string
+  customer_tax_id?: string
   payment_type: string
+  payment_type_name?: string
   bank_code: string
+  bank_name: string
   cheque_no: string
   due_date: number | null
   due_date_formatted: string
   deposit_amount: number
+  receipt_type: string
+  receipt_type_name: string
   narration: string
+  user_code: string
+  model_code: string
+  model_name: string
+  color_code: string
+  color_name: string
+  engine_no: string
+  chassis_no: string
+  salesman_name: string
+}
+
+export interface CarDepositFilterParams {
+  search?: string
+  payment_type?: string
+  receipt_type?: string
+  status?: string
+  company_code?: string
+  branch_code?: string
+  customer_from?: string
+  customer_to?: string
+  from_date?: string
+  to_date?: string
+  limit?: number
+  offset?: number
+  page?: number
 }
 
 export interface CarDepositListResponse {
@@ -1435,6 +1475,7 @@ export interface CarDepositListResponse {
   items: CarDepositItem[]
   limit: number
   offset: number
+  page?: number
 }
 
 export interface VehicleInventoryItem {
@@ -1561,12 +1602,36 @@ export async function approveCarOrder(orderNo: number, approvedBy: string, isOve
   })
 }
 
-export async function getCarDeposits(search?: string, limit: number = 100, offset: number = 0): Promise<CarDepositListResponse> {
-  const params = new URLSearchParams()
-  if (search) params.set("search", search)
-  params.set("limit", limit.toString())
-  params.set("offset", offset.toString())
-  return fetchAPI(`/car/deposits?${params.toString()}`)
+export async function getCarDeposits(
+  paramsOrSearch?: string | CarDepositFilterParams,
+  limit: number = 100,
+  offset: number = 0
+): Promise<CarDepositListResponse> {
+  const q = new URLSearchParams()
+  if (typeof paramsOrSearch === "string") {
+    if (paramsOrSearch) q.set("search", paramsOrSearch)
+    q.set("limit", limit.toString())
+    q.set("offset", offset.toString())
+  } else if (paramsOrSearch && typeof paramsOrSearch === "object") {
+    const p = paramsOrSearch
+    if (p.search) q.set("search", p.search)
+    if (p.payment_type) q.set("payment_type", p.payment_type)
+    if (p.receipt_type) q.set("receipt_type", p.receipt_type)
+    if (p.status) q.set("status", p.status)
+    if (p.company_code) q.set("company_code", p.company_code)
+    if (p.branch_code) q.set("branch_code", p.branch_code)
+    if (p.customer_from) q.set("customer_from", p.customer_from)
+    if (p.customer_to) q.set("customer_to", p.customer_to)
+    if (p.from_date) q.set("from_date", p.from_date)
+    if (p.to_date) q.set("to_date", p.to_date)
+    if (p.limit !== undefined) q.set("limit", p.limit.toString())
+    if (p.offset !== undefined) q.set("offset", p.offset.toString())
+    if (p.page !== undefined) q.set("page", p.page.toString())
+  } else {
+    q.set("limit", limit.toString())
+    q.set("offset", offset.toString())
+  }
+  return fetchAPI(`/car/deposits?${q.toString()}`)
 }
 
 export async function getVehicleInventory(search?: string, limit: number = 100, offset: number = 0): Promise<VehicleInventoryResponse> {

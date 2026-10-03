@@ -1817,15 +1817,64 @@ def override_car_order(order_no: int, req: ApprovalRequest, db: Session = Depend
 def list_car_deposits(
     search: Optional[str] = Query(None, description="Search Doc No, Customer, Bank, Cheque"),
     payment_type: Optional[str] = Query(None, description="Filter Payment Type: ALL, C, Q, T"),
+    receipt_type: Optional[str] = Query(None, description="Filter Received Type (AS/400 TYP#): 01, 02, 03, 04, 05, etc."),
+    status: Optional[str] = Query(None, description="Filter Status: ALL, 1/A=Deposit, 2/C=Cancel"),
+    company_code: str = Query("99", description="Company code"),
+    branch_code: str = Query("00", description="Branch code"),
+    customer_from: Optional[str] = Query(None, description="Customer Code From"),
+    customer_to: Optional[str] = Query(None, description="Customer Code To"),
     from_date: Optional[str] = Query(None, description="Filter from date (DD/MM/YY or YYYY-MM-DD)"),
     to_date: Optional[str] = Query(None, description="Filter to date (DD/MM/YY or YYYY-MM-DD)"),
     limit: int = Query(200, ge=1, le=1000),
     offset: int = Query(0, ge=0),
+    page: Optional[int] = Query(None, ge=1),
     db: Session = Depends(get_db),
 ):
-    """List Car Deposits & Advance Payments (CRM220, CRM280, CRR220, CRR280, CRR281 - BIKRT4)"""
+    # Normalize parameters for direct function invocation / FastAPI compatibility
+    search = search if isinstance(search, str) else None
+    payment_type = payment_type if isinstance(payment_type, str) else None
+    receipt_type = receipt_type if isinstance(receipt_type, str) else None
+    status = status if isinstance(status, str) else None
+    company_code = company_code if isinstance(company_code, str) else "99"
+    branch_code = branch_code if isinstance(branch_code, str) else "00"
+    customer_from = customer_from if isinstance(customer_from, str) else None
+    customer_to = customer_to if isinstance(customer_to, str) else None
+    from_date = from_date if isinstance(from_date, str) else None
+    to_date = to_date if isinstance(to_date, str) else None
+    limit = limit if isinstance(limit, int) else 200
+    offset = offset if isinstance(offset, int) else 0
+
+    if isinstance(page, int) and page > 0:
+        offset = (page - 1) * limit
+
     conditions = ["1=1"]
     params: Dict[str, Any] = {"limit": limit, "offset": offset}
+
+    if company_code and company_code != "ALL":
+        conditions.append('TRIM(r."CMPRT4") = :cmp')
+        params["cmp"] = company_code.strip()
+
+    if branch_code and branch_code != "ALL":
+        conditions.append('TRIM(r."BRNRT4") = :brn')
+        params["brn"] = branch_code.strip()
+
+    if status and status != "ALL":
+        if status in ["1", "A"]:
+            conditions.append('(r."STSRT4" IS NULL OR r."STSRT4" = \'A\' OR r."STSRT4" = \' \')')
+        elif status in ["2", "C"]:
+            conditions.append('r."STSRT4" = \'C\'')
+
+    if receipt_type and receipt_type != "ALL":
+        conditions.append('TRIM(r."TYPRT4") = :rtyp')
+        params["rtyp"] = receipt_type.strip()
+
+    if customer_from and customer_from.strip():
+        conditions.append('TRIM(r."CNORT4") >= :cus_from')
+        params["cus_from"] = customer_from.strip()
+
+    if customer_to and customer_to.strip():
+        conditions.append('TRIM(r."CNORT4") <= :cus_to')
+        params["cus_to"] = customer_to.strip()
 
     if payment_type and payment_type != "ALL":
         pt = payment_type.strip().upper()
@@ -1838,22 +1887,25 @@ def list_car_deposits(
 
     f_date = parse_date_to_as400(from_date)
     if f_date:
-        conditions.append('r."RDTRT4" >= :f_date')
+        conditions.append('(r."RDTRT4" >= :f_date OR r."IDTRT4" >= :f_date)')
         params["f_date"] = f_date
 
     t_date = parse_date_to_as400(to_date)
     if t_date:
-        conditions.append('r."RDTRT4" <= :t_date')
+        conditions.append('(r."RDTRT4" <= :t_date OR r."IDTRT4" <= :t_date)')
         params["t_date"] = t_date
 
     if search:
         s = f"%{search.strip()}%"
         conditions.append("""
-            (CAST(r."RDNRT4" AS TEXT) ILIKE :s 
+            (CAST(r."DNORT4" AS TEXT) ILIKE :s
+             OR CAST(r."RDNRT4" AS TEXT) ILIKE :s 
              OR r."CNORT4" ILIKE :s 
              OR r."NOTRT4" ILIKE :s 
              OR r."BAKRT4" ILIKE :s 
              OR c."TNMCM1" ILIKE :s
+             OR o."SEROT5" ILIKE :s
+             OR o."STYOT5" ILIKE :s
              OR r."NARRT4" ILIKE :s)
         """)
         params["s"] = s
@@ -1864,6 +1916,7 @@ def list_car_deposits(
         SELECT COUNT(*) as total_count, COALESCE(SUM(r."AMTRT4"), 0) as total_amount
         FROM iszdta."BIKRT4" r
         LEFT JOIN iszdta."BIKCM1" c ON TRIM(r."CNORT4") = TRIM(c."CNOCM1")
+        LEFT JOIN iszdta."BIKOT5" o ON o."ORDOT5" = r."RDNRT4" AND o."SEQOT5" = 0
         WHERE {where_clause}
     """)
     totals = db.execute(sql_count, params).mappings().first()
@@ -1873,22 +1926,54 @@ def list_car_deposits(
     sql = text(f"""
         SELECT 
             COALESCE(r."STSRT4", 'A') AS status,
+            r."DNORT4" AS receipt_no,
+            r."RDNRT4" AS order_no,
             r."RDNRT4" AS deposit_doc_no,
             r."RDTRT4" AS deposit_date,
+            r."IDTRT4" AS receipt_date,
+            TRIM(r."CMPRT4") AS company_code,
+            TRIM(r."BRNRT4") AS branch_code,
+            TRIM(r."DEPRT4") AS department_code,
             TRIM(r."CNORT4") AS customer_code,
-            COALESCE(TRIM(c."TNMCM1"), TRIM(r."CNORT4")) AS customer_name,
+            COALESCE(
+                NULLIF(TRIM(c."TNMCM1"), ''),
+                NULLIF(TRIM(m."FNMMAS") || ' ' || TRIM(m."LNMMAS"), ' '),
+                NULLIF(TRIM(r."NARRT4"), ''),
+                TRIM(r."CNORT4")
+            ) AS customer_name,
+            COALESCE(TRIM(c."TA1CM1"), '') AS customer_address1,
+            COALESCE(TRIM(c."TA2CM1"), '') AS customer_address2,
+            COALESCE(TRIM(m."PHNMAS"), '') AS customer_phone,
+            COALESCE(TRIM(e."CDNECI"), '') AS customer_tax_id,
             TRIM(COALESCE(r."PTPRT4", 'C')) AS payment_type,
             TRIM(COALESCE(r."BAKRT4", '')) AS bank_code,
             COALESCE(TRIM(b."TNMCDE"), '') AS bank_name,
             TRIM(COALESCE(r."NOTRT4", '')) AS cheque_no,
             r."DDTRT4" AS due_date,
             COALESCE(r."AMTRT4", 0) AS deposit_amount,
-            TRIM(COALESCE(r."NARRT4", '')) AS narration
+            TRIM(COALESCE(r."TYPRT4", '')) AS receipt_type,
+            COALESCE(TRIM(t."TNMCDE"), '') AS receipt_type_name,
+            TRIM(COALESCE(r."NARRT4", '')) AS narration,
+            COALESCE(TRIM(r."REFRT4"), 'SYSTEM') AS user_code,
+            TRIM(COALESCE(o."PRDOT5", '')) AS model_code,
+            COALESCE(TRIM(p."TN1PM1"), '') AS model_name,
+            TRIM(COALESCE(o."COLOT5", '')) AS color_code,
+            COALESCE(TRIM(col."TNMCDE"), '') AS color_name,
+            TRIM(COALESCE(o."STYOT5", '')) AS engine_no,
+            TRIM(COALESCE(o."SEROT5", '')) AS chassis_no,
+            COALESCE(NULLIF(TRIM(sm."MASFNM") || ' ' || TRIM(sm."MASLNM"), ' '), '') AS salesman_name
         FROM iszdta."BIKRT4" r
         LEFT JOIN iszdta."BIKCM1" c ON TRIM(r."CNORT4") = TRIM(c."CNOCM1")
+        LEFT JOIN iszdta."BIKMAS" m ON m."EPNMAS" = CAST(NULLIF(REGEXP_REPLACE(SUBSTRING(TRIM(r."CNORT4"), 2), '[^0-9]', '', 'g'), '') AS NUMERIC)
+        LEFT JOIN iszdta."BIKECI" e ON e."EPNECI" = m."EPNMAS" AND (e."CDCECI" = '001' OR e."CDCECI" IS NULL)
         LEFT JOIN iszdta."BIKCDE" b ON b."CIDCDE" = 'BK' AND TRIM(b."CNOCDE") = TRIM(r."BAKRT4")
+        LEFT JOIN iszdta."BIKCDE" t ON t."CIDCDE" = 'TR' AND TRIM(t."CNOCDE") = TRIM(r."TYPRT4")
+        LEFT JOIN iszdta."BIKOT5" o ON o."ORDOT5" = r."RDNRT4" AND o."SEQOT5" = 0
+        LEFT JOIN iszdta."BIKPM1" p ON TRIM(o."PRDOT5") = TRIM(p."ITNPM1")
+        LEFT JOIN iszdta."BIKCDE" col ON col."CIDCDE" = 'IC' AND TRIM(col."CNOCDE") = TRIM(o."COLOT5")
+        LEFT JOIN iszdta."PAYMAS" sm ON o."SMNOT5" = sm."MASEPN"
         WHERE {where_clause}
-        ORDER BY r."RDTRT4" DESC, r."RDNRT4" DESC
+        ORDER BY r."RDTRT4" DESC, r."DNORT4" DESC
         LIMIT :limit OFFSET :offset
     """)
 
@@ -1897,8 +1982,11 @@ def list_car_deposits(
 
     for r in rows:
         item = dict(r)
+        item["receipt_no"] = int(item["receipt_no"] or 0)
         item["deposit_doc_no"] = int(item["deposit_doc_no"] or 0)
+        item["order_no"] = int(item["order_no"] or 0)
         item["deposit_date_formatted"] = format_as400_date(item["deposit_date"])
+        item["receipt_date_formatted"] = format_as400_date(item["receipt_date"])
         item["due_date_formatted"] = format_as400_date(item["due_date"])
         item["deposit_amount"] = float(item["deposit_amount"])
 
@@ -1928,6 +2016,7 @@ def list_car_deposits(
         "items": items,
         "limit": limit,
         "offset": offset,
+        "page": page or 1,
     }
 
 
