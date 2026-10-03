@@ -157,6 +157,23 @@ class BatchApprovalRequest(BaseModel):
     notes: Optional[str] = None
 
 
+class CancelApprovalRequest(BaseModel):
+    cancelled_by: str = "Admin"
+    note1: Optional[str] = None
+    note2: Optional[str] = None
+    note3: Optional[str] = None
+    notes: Optional[str] = None
+
+
+class BatchCancelApprovalRequest(BaseModel):
+    order_nos: List[int]
+    cancelled_by: str = "Admin"
+    note1: Optional[str] = None
+    note2: Optional[str] = None
+    note3: Optional[str] = None
+    notes: Optional[str] = None
+
+
 class FinanceCalcRequest(BaseModel):
     car_price: float
     down_payment: float
@@ -1567,35 +1584,99 @@ def approve_car_order(order_no: int, req: ApprovalRequest, db: Session = Depends
 
 
 @router.post("/orders/{order_no}/cancel-approval")
-def cancel_car_order_approval(order_no: int, db: Session = Depends(get_db)):
-    """Cancel Approval of Car Sales Order (AS/400 CRM230 F4)"""
+def cancel_car_order_approval(
+    order_no: int, 
+    req: Optional[CancelApprovalRequest] = None, 
+    db: Session = Depends(get_db)
+):
+    """Cancel / Release Approval of Car Sales Order (AS/400 CRM290 / CRM230 F4)"""
     sql_check = text('SELECT COUNT(*) FROM iszdta."BIKOT5" WHERE "ORDOT5" = :ord AND "SEQOT5" = 0')
     cnt = db.execute(sql_check, {"ord": order_no}).scalar() or 0
     if cnt == 0:
         raise HTTPException(status_code=404, detail=f"Car Order {order_no} not found")
 
+    user_val = req.cancelled_by if req and req.cancelled_by else "Admin"
+    n1 = (req.note1 or req.notes or "")[:30] if req else ""
+    n2 = (req.note2 or "")[:30] if req else ""
+    n3 = (req.note3 or "")[:30] if req else ""
+
     db.execute(text("""
         UPDATE iszdta."BIKOT5"
         SET "APPOT5" = 'N',
             "APDOT5" = 0,
-            "USROT5" = ''
+            "APNOT5" = 0,
+            "USROT5" = :user,
+            "NT1OT5" = :n1,
+            "NT2OT5" = :n2,
+            "NT3OT5" = :n3
         WHERE "ORDOT5" = :ord
-    """), {"ord": order_no})
+    """), {"ord": order_no, "user": user_val, "n1": n1, "n2": n2, "n3": n3})
 
     db.execute(text("""
         UPDATE iszdta."BIKOM5"
         SET "APPOM5" = 'N',
             "APDOM5" = 0,
-            "USROM5" = ''
+            "APNOM5" = 0,
+            "USROM5" = :user,
+            "NT1OM5" = :n1,
+            "NT2OM5" = :n2,
+            "NT3OM5" = :n3
         WHERE "ORDOM5" = :ord
-    """), {"ord": order_no})
+    """), {"ord": order_no, "user": user_val, "n1": n1, "n2": n2, "n3": n3})
 
     db.commit()
 
     return {
         "success": True,
-        "message": f"ยกเลิกการอนุมัติใบสั่งจองรถยนต์เลขที่ {order_no} เรียบร้อยแล้ว",
+        "message": f"ปล่อยการอนุมัติใบสั่งจองรถยนต์เลขที่ {order_no} เรียบร้อยแล้ว (สามารถนำกลับไปแก้ไขข้อมูลได้)",
         "order_no": order_no,
+        "cancelled_by": user_val,
+    }
+
+
+@router.post("/orders/batch-cancel-approval")
+def batch_cancel_car_order_approval(req: BatchCancelApprovalRequest, db: Session = Depends(get_db)):
+    """Batch Cancel / Release Approval of Car Sales Orders (AS/400 CRM290)"""
+    if not req.order_nos:
+        raise HTTPException(status_code=400, detail="กรุณาระบุเลขที่ใบขอซื้อที่ต้องการปล่อยอนุมัติ")
+
+    user_val = req.cancelled_by or "Admin"
+    n1 = (req.note1 or req.notes or "")[:30]
+    n2 = (req.note2 or "")[:30]
+    n3 = (req.note3 or "")[:30]
+
+    for ord_no in req.order_nos:
+        db.execute(text("""
+            UPDATE iszdta."BIKOT5"
+            SET "APPOT5" = 'N',
+                "APDOT5" = 0,
+                "APNOT5" = 0,
+                "USROT5" = :user,
+                "NT1OT5" = :n1,
+                "NT2OT5" = :n2,
+                "NT3OT5" = :n3
+            WHERE "ORDOT5" = :ord
+        """), {"ord": ord_no, "user": user_val, "n1": n1, "n2": n2, "n3": n3})
+
+        db.execute(text("""
+            UPDATE iszdta."BIKOM5"
+            SET "APPOM5" = 'N',
+                "APDOM5" = 0,
+                "APNOM5" = 0,
+                "USROM5" = :user,
+                "NT1OM5" = :n1,
+                "NT2OM5" = :n2,
+                "NT3OM5" = :n3
+            WHERE "ORDOM5" = :ord
+        """), {"ord": ord_no, "user": user_val, "n1": n1, "n2": n2, "n3": n3})
+
+    db.commit()
+
+    return {
+        "success": True,
+        "message": f"ปล่อยการอนุมัติใบสั่งจองรถยนต์จำนวน {len(req.order_nos)} รายการ เรียบร้อยแล้ว",
+        "count": len(req.order_nos),
+        "cancelled_by": user_val,
     }
 
 
