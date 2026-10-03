@@ -923,6 +923,7 @@ def list_deliveries_and_invoices(
     sql_sum = text(f"""
         SELECT COALESCE(SUM(a."AMTAM1"), 0), COALESCE(SUM(a."BALAM1"), 0)
         FROM iszdta."BIKAM1" a
+        LEFT JOIN iszdta."BIKCM1" c ON TRIM(a."CNOAM1") = TRIM(c."CNOCM1")
         WHERE {where_clause}
     """)
     sum_res = db.execute(sql_sum, params).fetchone()
