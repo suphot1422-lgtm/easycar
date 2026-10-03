@@ -109,6 +109,33 @@ class UpdateSalesOrderRequest(BaseModel):
     user_id: Optional[str] = "OPUSER"
 
 
+class CreateInvoiceItemRequest(BaseModel):
+    order_no: Optional[int] = None
+    seq_no: Optional[int] = 1
+    product_code: str
+    warehouse: str = "MKS"
+    shipped_qty: float = 1.0
+    unit_price: float = 0.0
+    note: Optional[str] = None
+
+
+class CreateInvoiceRequest(BaseModel):
+    doc_type: str = "175"  # 115 = ใบส่งสินค้า, 175 = ใบกำกับภาษี/ส่งของ
+    doc_no: Optional[str] = None
+    company_code: str = "99"
+    branch_code: str = "00"
+    customer_code: str
+    invoice_date: Optional[str] = None
+    credit_days: int = 30
+    department_code: str = "62"
+    delivery_method: str = "L"
+    order_no: Optional[int] = None
+    items: List[CreateInvoiceItemRequest]
+    vat_pct: float = 7.0
+    remarks: Optional[str] = None
+    user_id: str = "OPUSER"
+
+
 # ─── 1. ARM110C / BIL120C / BIL130C: List Customer Sales Orders ─────────────
 @router.get("/orders")
 def list_sales_orders(
@@ -817,6 +844,336 @@ def list_deliveries_and_invoices(
         "limit": limit,
         "offset": offset,
     }
+
+
+# ─── 5.1 ARM130C: List Approved / Pending Sales Orders for Delivery (OM1SFL) ──
+@router.get("/orders/pending-delivery")
+def list_pending_delivery_orders(
+    customer_code: Optional[str] = Query(None, description="Filter by customer code"),
+    limit: int = Query(100, ge=1, le=500),
+    db: Session = Depends(get_db),
+):
+    """
+    List Customer Sales Orders with outstanding balances available for delivery billing (ARM130C - OM1SFL)
+    """
+    conditions = ["ot.\"BO1OT1\" > 0", "o.\"STSOM1\" != 'C'"]
+    params: Dict[str, Any] = {"limit": limit}
+
+    if customer_code:
+        conditions.append("TRIM(o.\"CNOOM1\") = :cno")
+        params["cno"] = customer_code.strip()
+
+    where_clause = " AND ".join(conditions)
+
+    sql = text(f"""
+        SELECT 
+            o."ORDOM1" AS order_no,
+            o."ODTOM1" AS order_date,
+            TRIM(o."CNOOM1") AS customer_code,
+            COALESCE(NULLIF(TRIM(c."TNMCM1"), ''), s.tnm, TRIM(o."CNOOM1")) AS customer_name,
+            o."APPOM1" AS is_approved,
+            o."CRTOM1" AS credit_days,
+            o."DEPOM1" AS department_code,
+            o."SPROM1" AS delivery_method,
+            ot."SEQOT1" AS seq_no,
+            TRIM(ot."PRDOT1") AS product_code,
+            COALESCE(TRIM(p."NMPPM1"), TRIM(ot."PRDOT1")) AS product_name,
+            COALESCE(ot."QO1OT1", 0) AS order_qty,
+            COALESCE(ot."BO1OT1", 0) AS balance_qty,
+            COALESCE(ot."UP1OT1", 0) AS unit_price,
+            COALESCE(TRIM(ot."WHSOT1"), 'MKS') AS warehouse
+        FROM iszdta."BIKOM1" o
+        JOIN iszdta."BIKOT1" ot ON o."ORDOM1" = ot."ORDOT1"
+        LEFT JOIN iszdta."BIKCM1" c ON TRIM(o."CNOOM1") = TRIM(c."CNOCM1")
+        LEFT JOIN (
+            SELECT DISTINCT ON (TRIM("CNOSV1")) TRIM("CNOSV1") AS cno, TRIM("TNMSV1") AS tnm
+            FROM iszdta."BIKSV1"
+            WHERE "TNMSV1" IS NOT NULL AND TRIM("TNMSV1") != ''
+        ) s ON TRIM(o."CNOOM1") = s.cno
+        LEFT JOIN iszdta."BIKPM1" p ON TRIM(ot."PRDOT1") = TRIM(p."ITNPM1")
+        WHERE {where_clause}
+        ORDER BY o."ODTOM1" DESC, o."ORDOM1" DESC, ot."SEQOT1" ASC
+        LIMIT :limit
+    """)
+
+    rows = db.execute(sql, params).mappings().fetchall()
+    orders_map: Dict[int, Any] = {}
+
+    for r in rows:
+        ord_no = int(r["order_no"])
+        if ord_no not in orders_map:
+            orders_map[ord_no] = {
+                "order_no": ord_no,
+                "order_date": r["order_date"],
+                "order_date_formatted": format_as400_date(r["order_date"]),
+                "customer_code": r["customer_code"],
+                "customer_name": r["customer_name"],
+                "credit_days": r["credit_days"] or 30,
+                "department_code": r["department_code"] or "62",
+                "delivery_method": r["delivery_method"] or "L",
+                "is_approved": r["is_approved"] == "Y",
+                "items": [],
+            }
+        orders_map[ord_no]["items"].append({
+            "order_no": ord_no,
+            "seq_no": int(r["seq_no"]),
+            "product_code": r["product_code"],
+            "product_name": r["product_name"],
+            "order_qty": float(r["order_qty"]),
+            "balance_qty": float(r["balance_qty"]),
+            "unit_price": float(r["unit_price"]),
+            "warehouse": r["warehouse"],
+            "amount": float(r["balance_qty"]) * float(r["unit_price"]),
+        })
+
+    return list(orders_map.values())
+
+
+# ─── 5.2 ARM130C: Single Invoice / Delivery Note Details (with Items) ─────────
+@router.get("/invoices/{doc_no}")
+def get_invoice_details(doc_no: str, db: Session = Depends(get_db)):
+    """
+    Get General Sales Tax Invoice or Delivery Slip details with line items (ARM130C / ARM140C)
+    """
+    sql_header = text("""
+        SELECT 
+            a.*,
+            COALESCE(NULLIF(TRIM(c."TNMCM1"), ''), s.tnm, TRIM(a."CNOAM1")) AS customer_name,
+            TRIM(c."TA1CM1") AS customer_address1,
+            TRIM(c."TA2CM1") AS customer_address2
+        FROM iszdta."BIKAM1" a
+        LEFT JOIN iszdta."BIKCM1" c ON TRIM(a."CNOAM1") = TRIM(c."CNOCM1")
+        LEFT JOIN (
+            SELECT DISTINCT ON (TRIM("CNOSV1")) TRIM("CNOSV1") AS cno, TRIM("TNMSV1") AS tnm
+            FROM iszdta."BIKSV1"
+            WHERE "TNMSV1" IS NOT NULL AND TRIM("TNMSV1") != ''
+        ) s ON TRIM(a."CNOAM1") = s.cno
+        WHERE TRIM(a."DNOAM1") = :dno
+        LIMIT 1
+    """)
+    header_row = db.execute(sql_header, {"dno": doc_no.strip()}).mappings().first()
+    if not header_row:
+        raise HTTPException(status_code=404, detail=f"Invoice / Delivery Note {doc_no} not found")
+
+    header = dict(header_row)
+    header["doc_date_formatted"] = format_as400_date(header.get("IDTAM1"))
+    header["due_date_formatted"] = format_as400_date(header.get("DDTAM1"))
+    header["total_amount"] = float(header.get("AMTAM1") or 0.0)
+    header["balance_amount"] = float(header.get("BALAM1") or 0.0)
+    doc_code = str(header.get("DCDAM1") or "").strip()
+    if doc_code == "115":
+        header["doc_name"] = "ใบส่งสินค้า"
+    elif doc_code == "175":
+        header["doc_name"] = "ใบกำกับภาษี/ส่งของ"
+    else:
+        header["doc_name"] = f"เอกสารรหัส {doc_code}"
+
+    # Query line items from BIKOM2
+    sql_items = text("""
+        SELECT 
+            m2."SEQOM2" AS seq_no,
+            TRIM(m2."PRDOM2") AS product_code,
+            COALESCE(TRIM(p."NMPPM1"), TRIM(m2."PRDOM2")) AS product_name,
+            COALESCE(m2."SQ1OM2", 0) AS shipped_qty,
+            COALESCE(m2."UP1OM2", 0) AS unit_price,
+            COALESCE(m2."SQ1OM2" * m2."UP1OM2", 0) AS total_amount,
+            TRIM(m2."FWHOM2") AS warehouse,
+            m2."RNOOM2" AS ref_order_no
+        FROM iszdta."BIKOM2" m2
+        LEFT JOIN iszdta."BIKPM1" p ON TRIM(m2."PRDOM2") = TRIM(p."ITNPM1")
+        WHERE CAST(m2."DNOOM2" AS TEXT) = :dno
+        ORDER BY m2."SEQOM2" ASC
+    """)
+    items_rows = db.execute(sql_items, {"dno": doc_no.strip()}).mappings().fetchall()
+    items = []
+    for r in items_rows:
+        it = dict(r)
+        it["shipped_qty"] = float(it["shipped_qty"])
+        it["unit_price"] = float(it["unit_price"])
+        it["total_amount"] = float(it["total_amount"])
+        items.append(it)
+
+    # Fallback if no items in BIKOM2 yet
+    if not items and header.get("ORDAM1"):
+        ord_no = int(header["ORDAM1"])
+        sql_so_items = text("""
+            SELECT 
+                ot."SEQOT1" AS seq_no,
+                TRIM(ot."PRDOT1") AS product_code,
+                COALESCE(TRIM(p."NMPPM1"), TRIM(ot."PRDOT1")) AS product_name,
+                COALESCE(ot."QO1OT1", 1) AS shipped_qty,
+                COALESCE(ot."UP1OT1", 0) AS unit_price,
+                COALESCE(ot."QO1OT1" * ot."UP1OT1", 0) AS total_amount,
+                TRIM(ot."WHSOT1") AS warehouse,
+                ot."ORDOT1" AS ref_order_no
+            FROM iszdta."BIKOT1" ot
+            LEFT JOIN iszdta."BIKPM1" p ON TRIM(ot."PRDOT1") = TRIM(p."ITNPM1")
+            WHERE ot."ORDOT1" = :ord
+            ORDER BY ot."SEQOT1" ASC
+        """)
+        fallback_rows = db.execute(sql_so_items, {"ord": ord_no}).mappings().fetchall()
+        for r in fallback_rows:
+            it = dict(r)
+            it["shipped_qty"] = float(it["shipped_qty"])
+            it["unit_price"] = float(it["unit_price"])
+            it["total_amount"] = float(it["total_amount"])
+            items.append(it)
+
+    # Fallback to single row matching total amount if still empty
+    if not items:
+        items.append({
+            "seq_no": 1,
+            "product_code": "GEN-SALES",
+            "product_name": header.get("doc_name") or "สินค้าและบริการทั่วไป",
+            "shipped_qty": 1.0,
+            "unit_price": header["total_amount"],
+            "total_amount": header["total_amount"],
+            "warehouse": "MKS",
+            "ref_order_no": header.get("ORDAM1"),
+        })
+
+    # Calculations
+    subtotal = sum(i["total_amount"] for i in items)
+    vat_amt = round(subtotal * 0.07, 2) if doc_code == "175" else 0.0
+    net_total = subtotal + vat_amt if doc_code == "175" else subtotal
+
+    return {
+        "header": header,
+        "items": items,
+        "subtotal": subtotal,
+        "vat_amount": vat_amt,
+        "net_total": net_total,
+    }
+
+
+# ─── 5.3 ARM130C: Create New Sales Invoice / Delivery Note (Referencing SO) ───
+@router.post("/invoices")
+def create_sales_invoice(req: CreateInvoiceRequest, db: Session = Depends(get_db)):
+    """
+    Create General Sales Tax Invoice or Delivery Note referencing Customer Sales Order (ARM130C)
+    """
+    doc_type = req.doc_type.strip()
+    if doc_type not in ["115", "175"]:
+        doc_type = "175"
+
+    # Generate document number if not provided
+    doc_no = req.doc_no.strip() if req.doc_no else None
+    if not doc_no:
+        sql_max = text("""
+            SELECT MAX(CAST(NULLIF(REGEXP_REPLACE("DNOAM1", '[^0-9]', '', 'g'), '') AS INTEGER))
+            FROM iszdta."BIKAM1"
+            WHERE TRIM("DCDAM1") = :dtype
+        """)
+        max_no = db.execute(sql_max, {"dtype": doc_type}).scalar() or 10020
+        doc_no = str(max_no + 1).zfill(6)
+
+    date_num = parse_date_to_as400_yymmdd(req.invoice_date)
+
+    # Calculate due date
+    try:
+        inv_dt = datetime.datetime.strptime(str(date_num).zfill(6), "%y%m%d")
+        due_dt = inv_dt + datetime.timedelta(days=req.credit_days)
+        due_date_num = int(due_dt.strftime("%y%m%d"))
+    except Exception:
+        due_date_num = date_num
+
+    # Calculate amounts
+    subtotal = 0.0
+    for it in req.items:
+        subtotal += float(it.shipped_qty) * float(it.unit_price)
+
+    vat_amount = round(subtotal * (req.vat_pct / 100.0), 2) if doc_type == "175" else 0.0
+    total_amount = subtotal + vat_amount if doc_type == "175" else subtotal
+
+    # 1. Insert Header BIKAM1
+    sql_am1 = text("""
+        INSERT INTO iszdta."BIKAM1" (
+            "CMPAM1", "BRNAM1", "YARAM1", "CNOAM1", "DCDAM1", "DNOAM1", 
+            "SEQAM1", "AMTAM1", "BALAM1", "IDTAM1", "DDTAM1", "CYTAM1", 
+            "STSAM1", "DEPAM1", "CRTAM1", "ORDAM1"
+        ) VALUES (
+            :cmp, :brn, 26, :cno, :dcd, :dno,
+            1, :amt, :amt, :idate, :ddate, 'THB',
+            'A', :dep, :crt, :ord
+        )
+    """)
+    db.execute(sql_am1, {
+        "cmp": req.company_code[:2],
+        "brn": req.branch_code[:2],
+        "cno": req.customer_code[:10],
+        "dcd": doc_type,
+        "dno": doc_no,
+        "amt": total_amount,
+        "idate": date_num,
+        "ddate": due_date_num,
+        "dep": req.department_code[:2],
+        "crt": req.credit_days,
+        "ord": req.order_no,
+    })
+
+    # Numeric doc no for BIKOM2
+    try:
+        doc_no_numeric = int("".join(filter(str.isdigit, doc_no)))
+    except Exception:
+        doc_no_numeric = 1
+
+    # 2. Insert Items BIKOM2 & update BIKOT1
+    for idx, item in enumerate(req.items, start=1):
+        sql_om2 = text("""
+            INSERT INTO iszdta."BIKOM2" (
+                "STSOM2", "YAROM2", "CMPOM2", "BRNOM2", "DCDOM2", "DNOOM2", 
+                "SEQOM2", "IDTOM2", "RCDOM2", "RNOOM2", "RSQOM2", "RDTOM2", 
+                "DEPOM2", "CNOOM2", "PRDOM2", "SQ1OM2", "UP1OM2", "FWHOM2", 
+                "SPROM2", "VATOM2", "VPCOM2"
+            ) VALUES (
+                'A', 26, :cmp, :brn, :dcd, :dno,
+                :seq, :idate, '101', :rno, :rsq, :idate,
+                :dep, :cno, :prd, :sqty, :upr, :whs,
+                :sp, :vat, :vp
+            )
+        """)
+        db.execute(sql_om2, {
+            "cmp": req.company_code[:2],
+            "brn": req.branch_code[:2],
+            "dcd": doc_type,
+            "dno": doc_no_numeric,
+            "seq": idx,
+            "idate": date_num,
+            "rno": item.order_no or req.order_no,
+            "rsq": item.seq_no or idx,
+            "dep": req.department_code[:2],
+            "cno": req.customer_code[:10],
+            "prd": item.product_code[:20],
+            "sqty": item.shipped_qty,
+            "upr": item.unit_price,
+            "whs": (item.warehouse or "MKS")[:5],
+            "sp": req.delivery_method[:1],
+            "vat": "Y" if doc_type == "175" else "N",
+            "vp": req.vat_pct if doc_type == "175" else 0.0,
+        })
+
+        # Update remaining balance on BIKOT1 if order_no is present
+        if item.order_no:
+            sql_update_ot1 = text("""
+                UPDATE iszdta."BIKOT1"
+                SET "BO1OT1" = GREATEST(0, COALESCE("BO1OT1", 0) - :sqty)
+                WHERE "ORDOT1" = :ord AND "SEQOT1" = :seq
+            """)
+            db.execute(sql_update_ot1, {
+                "ord": item.order_no,
+                "seq": item.seq_no or idx,
+                "sqty": item.shipped_qty,
+            })
+
+    db.commit()
+
+    return {
+        "message": f"เปิดเอกสาร {'ใบส่งสินค้า' if doc_type == '115' else 'ใบกำกับภาษี/ส่งของ'} เลขที่ {doc_no} สำเร็จเรียบร้อย",
+        "doc_no": doc_no,
+        "doc_type": doc_type,
+        "total_amount": total_amount,
+    }
+
 
 
 # ─── 6. BLR210C: Outstanding Sales Orders Report ─────────────────────────────
