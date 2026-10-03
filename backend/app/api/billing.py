@@ -136,6 +136,18 @@ class CreateInvoiceRequest(BaseModel):
     user_id: str = "OPUSER"
 
 
+class UpdateInvoiceRequest(BaseModel):
+    customer_code: Optional[str] = None
+    invoice_date: Optional[str] = None
+    credit_days: Optional[int] = None
+    department_code: Optional[str] = None
+    delivery_method: Optional[str] = None
+    status: Optional[str] = None
+    remarks: Optional[str] = None
+    items: Optional[List[CreateInvoiceItemRequest]] = None
+
+
+
 # ─── 1. ARM110C / BIL120C / BIL130C: List Customer Sales Orders ─────────────
 @router.get("/orders")
 def list_sales_orders(
@@ -1244,6 +1256,174 @@ def create_sales_invoice(req: CreateInvoiceRequest, db: Session = Depends(get_db
         "doc_no": doc_no,
         "doc_type": doc_type,
         "total_amount": total_amount,
+    }
+
+
+# ─── 5.4 ARM130C & ARM140C: Update Existing Sales Invoice / Delivery Note ─────
+@router.put("/invoices/{doc_no}")
+def update_sales_invoice(doc_no: str, req: UpdateInvoiceRequest, db: Session = Depends(get_db)):
+    """
+    Update General Sales Tax Invoice or Delivery Note (ARM130C / ARM140C)
+    """
+    sql_check = text("""
+        SELECT * FROM iszdta."BIKAM1"
+        WHERE TRIM("DNOAM1") = :dno
+    """)
+    existing = db.execute(sql_check, {"dno": doc_no.strip()}).mappings().first()
+    if not existing:
+        raise HTTPException(status_code=404, detail=f"Invoice {doc_no} not found")
+
+    updates = []
+    params: Dict[str, Any] = {"dno": doc_no.strip()}
+
+    if req.customer_code is not None:
+        updates.append('"CNOAM1" = :cno')
+        params["cno"] = req.customer_code.strip()[:10]
+
+    if req.department_code is not None:
+        updates.append('"DEPAM1" = :dep')
+        params["dep"] = req.department_code.strip()[:2]
+
+    if req.credit_days is not None:
+        updates.append('"CRTAM1" = :crt')
+        params["crt"] = req.credit_days
+
+    if req.status is not None:
+        updates.append('"STSAM1" = :sts')
+        params["sts"] = req.status.strip()[:1]
+
+    if req.invoice_date is not None:
+        date_num = parse_date_to_as400_yymmdd(req.invoice_date)
+        updates.append('"IDTAM1" = :idate')
+        params["idate"] = date_num
+
+        crt = req.credit_days if req.credit_days is not None else (existing.get("CRTAM1") or 30)
+        try:
+            inv_dt = datetime.datetime.strptime(str(date_num).zfill(6), "%y%m%d")
+            due_dt = inv_dt + datetime.timedelta(days=crt)
+            params["ddate"] = int(due_dt.strftime("%y%m%d"))
+            updates.append('"DDTAM1" = :ddate')
+        except Exception:
+            pass
+
+    # If items are provided, recalculate total and update BIKOM2 & BIKST3
+    if req.items is not None and len(req.items) > 0:
+        doc_type = (existing.get("DCDAM1") or "175").strip()
+        has_vat = doc_type in ["175", "125"]
+        subtotal = sum(float(it.shipped_qty) * float(it.unit_price) for it in req.items)
+        vat_amt = round(subtotal * 0.07, 2) if has_vat else 0.0
+        total_amount = subtotal + vat_amt if has_vat else subtotal
+
+        updates.append('"AMTAM1" = :amt')
+        updates.append('"BALAM1" = :amt')
+        params["amt"] = total_amount
+
+        # Numeric doc no for BIKOM2 and BIKST3
+        try:
+            doc_no_numeric = int("".join(filter(str.isdigit, doc_no)))
+        except Exception:
+            doc_no_numeric = 1
+
+        # Delete existing items for this invoice in BIKOM2 and BIKST3
+        sql_del_om2 = text("""
+            DELETE FROM iszdta."BIKOM2"
+            WHERE "DNOOM2" = :dno_num
+        """)
+        db.execute(sql_del_om2, {"dno_num": doc_no_numeric})
+
+        sql_del_st3 = text("""
+            DELETE FROM iszdta."BIKST3"
+            WHERE "DNOST3" = :dno_num
+        """)
+        db.execute(sql_del_st3, {"dno_num": doc_no_numeric})
+
+        # Insert updated items
+        idate = params.get("idate", existing.get("IDTAM1") or 260101)
+        cno = params.get("cno", existing.get("CNOAM1") or "")
+        dep = params.get("dep", existing.get("DEPAM1") or "62")
+        cmp = existing.get("CMPAM1") or "99"
+        brn = existing.get("BRNAM1") or "00"
+        deliv_method = req.delivery_method or "L"
+
+        for idx, item in enumerate(req.items, start=1):
+            sql_om2 = text("""
+                INSERT INTO iszdta."BIKOM2" (
+                    "STSOM2", "YAROM2", "CMPOM2", "BRNOM2", "DCDOM2", "DNOOM2", 
+                    "SEQOM2", "IDTOM2", "RCDOM2", "RNOOM2", "RSQOM2", "RDTOM2", 
+                    "DEPOM2", "CNOOM2", "PRDOM2", "SQ1OM2", "UP1OM2", "FWHOM2", 
+                    "SPROM2", "VATOM2", "VPCOM2"
+                ) VALUES (
+                    'A', 26, :cmp, :brn, :dcd, :dno,
+                    :seq, :idate, '101', :rno, :rsq, :idate,
+                    :dep, :cno, :prd, :sqty, :upr, :whs,
+                    :sp, :vat, :vp
+                )
+            """)
+            db.execute(sql_om2, {
+                "cmp": cmp[:2],
+                "brn": brn[:2],
+                "dcd": doc_type,
+                "dno": doc_no_numeric,
+                "seq": idx,
+                "idate": idate,
+                "rno": item.order_no or 0,
+                "rsq": item.seq_no or idx,
+                "dep": dep[:2],
+                "cno": cno[:10],
+                "prd": item.product_code[:20],
+                "sqty": item.shipped_qty,
+                "upr": item.unit_price,
+                "whs": (item.warehouse or "MKS")[:5],
+                "sp": deliv_method[:1],
+                "vat": "Y" if has_vat else "N",
+                "vp": 7.0 if has_vat else 0.0,
+            })
+
+            sql_st3 = text("""
+                INSERT INTO iszdta."BIKST3" (
+                    "STSST3", "YARST3", "CMPST3", "BRNST3", "DCDST3", "DNOST3", 
+                    "SEQST3", "IDTST3", "DEPST3", "CNOST3", "PRDST3", "SQ1ST3", 
+                    "UP1ST3", "FWHST3", "VATST3", "VPCST3", "VAMST3", "RNOST3"
+                ) VALUES (
+                    'A', 26, :cmp, :brn, :dcd, :dno,
+                    :seq, :idate, :dep, :cno, :prd, :sqty,
+                    :upr, :whs, :vat, :vp, :vam, :rno
+                )
+            """)
+            item_amt = float(item.shipped_qty) * float(item.unit_price)
+            item_vat = round(item_amt * 0.07, 2) if has_vat else 0.0
+            db.execute(sql_st3, {
+                "cmp": cmp[:2],
+                "brn": brn[:2],
+                "dcd": doc_type,
+                "dno": doc_no_numeric,
+                "seq": idx,
+                "idate": idate,
+                "dep": dep[:2],
+                "cno": cno[:10],
+                "prd": item.product_code[:20],
+                "sqty": item.shipped_qty,
+                "upr": item.unit_price,
+                "whs": (item.warehouse or "MKS")[:5],
+                "vat": "Y" if has_vat else "N",
+                "vp": 7.0 if has_vat else 0.0,
+                "vam": item_vat,
+                "rno": item.order_no or 0,
+            })
+
+    if updates:
+        sql_update_am1 = text(f"""
+            UPDATE iszdta."BIKAM1"
+            SET {', '.join(updates)}
+            WHERE TRIM("DNOAM1") = :dno
+        """)
+        db.execute(sql_update_am1, params)
+
+    db.commit()
+
+    return {
+        "message": f"แก้ไขเอกสารเลขที่ {doc_no} สำเร็จเรียบร้อย",
+        "doc_no": doc_no,
     }
 
 
