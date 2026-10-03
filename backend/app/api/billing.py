@@ -57,6 +57,11 @@ def parse_date_to_as400_yymmdd(d_str: Optional[Any]) -> int:
 # ─── Pydantic Models ─────────────────────────────────────────────────────────
 class OrderApprovalRequest(BaseModel):
     approved_by: str = "Admin"
+    approve_code: Optional[str] = "Y"  # AS400 APP#4: 'Y' or 'N'
+    reject_reason: Optional[str] = None  # AS400 REJ#4 (BIKCDE 'RS' code)
+    note1: Optional[str] = None  # AS400 NT1#4 (max 30)
+    note2: Optional[str] = None  # AS400 NT2#4 (max 30)
+    note3: Optional[str] = None  # AS400 NT3#4 (max 30)
     notes: Optional[str] = None
 
 
@@ -603,34 +608,81 @@ def lookup_products(
     return [dict(r) for r in rows]
 
 
-# ─── 3. ARM120C: Approve Customer Sales Order ────────────────────────────────
+# ─── 3. ARM120C: Approval Options & Approver / Reject Reason Codes ───────────
+@router.get("/approval-options")
+def get_approval_options(db: Session = Depends(get_db)):
+    """
+    Get approver users (BIKCDE 'AP') and reject reasons (BIKCDE 'RS') for ARM120C
+    """
+    sql_app = text("""
+        SELECT TRIM("CNOCDE") AS code, TRIM("TNMCDE") AS name
+        FROM iszdta."BIKCDE"
+        WHERE "CIDCDE" = 'AP' AND "CNOCDE" IS NOT NULL AND TRIM("CNOCDE") != ''
+        ORDER BY "CNOCDE"
+    """)
+    approvers = [dict(r) for r in db.execute(sql_app).mappings().fetchall()]
+
+    sql_rej = text("""
+        SELECT TRIM("CNOCDE") AS code, TRIM("TNMCDE") AS name
+        FROM iszdta."BIKCDE"
+        WHERE "CIDCDE" = 'RS' AND "CNOCDE" IS NOT NULL AND TRIM("CNOCDE") != ''
+        ORDER BY "CNOCDE"
+    """)
+    reject_reasons = [dict(r) for r in db.execute(sql_rej).mappings().fetchall()]
+
+    return {
+        "approvers": approvers,
+        "reject_reasons": reject_reasons
+    }
+
+
+# ─── 3.1 ARM120C: Approve Customer Sales Order ──────────────────────────────
 @router.post("/orders/{order_no}/approve")
 def approve_sales_order(order_no: int, req: OrderApprovalRequest, db: Session = Depends(get_db)):
     """
-    Approve Customer Sales Order (ARM120C)
+    Approve / Reject Customer Sales Order (ARM120C - SCRN04)
     """
     sql_check = text('SELECT COUNT(*) FROM iszdta."BIKOM1" WHERE "ORDOM1" = :ord')
     cnt = db.execute(sql_check, {"ord": order_no}).scalar() or 0
     if cnt == 0:
         raise HTTPException(status_code=404, detail=f"Sales Order {order_no} not found")
 
+    is_approved = req.approve_code and req.approve_code.upper() == "Y"
+    app_val = "Y" if is_approved else "N"
+
     sql_update = text("""
         UPDATE iszdta."BIKOM1"
-        SET "APPOM1" = 'Y',
+        SET "APPOM1" = :app_val,
+            "REJOM1" = :reject_reason,
+            "NT1OM1" = :note1,
+            "NT2OM1" = :note2,
+            "NT3OM1" = :note3,
             "USROM1" = :user
         WHERE "ORDOM1" = :ord
     """)
-    db.execute(sql_update, {"ord": order_no, "user": req.approved_by[:10]})
+    db.execute(sql_update, {
+        "ord": order_no,
+        "app_val": app_val,
+        "reject_reason": (req.reject_reason[:2] if req.reject_reason else None) if not is_approved else None,
+        "note1": req.note1[:30] if req.note1 else (req.notes[:30] if req.notes else None),
+        "note2": req.note2[:30] if req.note2 else None,
+        "note3": req.note3[:30] if req.note3 else None,
+        "user": req.approved_by[:10]
+    })
     db.commit()
 
-    return {"message": f"Sales Order {order_no} approved successfully", "order_no": order_no, "status": "APPROVED"}
+    return {
+        "message": f"Sales Order {order_no} {'approved' if is_approved else 'rejected'} successfully",
+        "order_no": order_no,
+        "status": "APPROVED" if is_approved else "REJECTED"
+    }
 
 
 # ─── 4. ARM120C: Cancel Customer Sales Order ─────────────────────────────────
 @router.post("/orders/{order_no}/cancel")
 def cancel_sales_order(order_no: int, req: OrderCancelRequest, db: Session = Depends(get_db)):
     """
-    Cancel Customer Sales Order (ARM120C)
+    Cancel Customer Sales Order (ARM120C - SCRN06)
     """
     sql_check = text('SELECT COUNT(*) FROM iszdta."BIKOM1" WHERE "ORDOM1" = :ord')
     cnt = db.execute(sql_check, {"ord": order_no}).scalar() or 0
@@ -641,13 +693,19 @@ def cancel_sales_order(order_no: int, req: OrderCancelRequest, db: Session = Dep
         UPDATE iszdta."BIKOM1"
         SET "STSOM1" = 'C',
             "APPOM1" = 'N',
+            "REJOM1" = :reason,
             "USROM1" = :user
         WHERE "ORDOM1" = :ord
     """)
-    db.execute(sql_update, {"ord": order_no, "user": req.cancelled_by[:10]})
+    db.execute(sql_update, {
+        "ord": order_no,
+        "reason": req.reason[:2] if req.reason else None,
+        "user": req.cancelled_by[:10]
+    })
     db.commit()
 
     return {"message": f"Sales Order {order_no} cancelled successfully", "order_no": order_no, "status": "CANCELLED"}
+
 
 
 # ─── 5. ARM130C / ARM140C / ARM150C / BIL140C: List Invoices & Deliveries ───
