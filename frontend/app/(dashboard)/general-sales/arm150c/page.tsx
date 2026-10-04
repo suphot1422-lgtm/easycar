@@ -693,6 +693,70 @@ export default function ARM150CPage() {
     return filteredInvoices.reduce((acc, row) => acc + Math.abs(Number(row.balance_amount) || 0), 0)
   }, [filteredInvoices])
 
+  // Summary Counts (Credit vs Debit)
+  const summaryCounts = useMemo(() => {
+    let creditCount = 0
+    let debitCount = 0
+    filteredInvoices.forEach((inv) => {
+      const isCredit =
+        inv.action_type === "C" ||
+        inv.doc_code.startsWith("15") ||
+        inv.total_amount < 0 ||
+        inv.doc_no.includes("CN")
+      if (isCredit) creditCount++
+      else debitCount++
+    })
+    return { creditCount, debitCount }
+  }, [filteredInvoices])
+
+  // Export to Excel (Standard format)
+  const handleExportExcel = () => {
+    exportReportToExcel({
+      reportCode: "ARM150C",
+      reportTitle: "ระบบบันทึกเพิ่มหนี้ / ลดหนี้ จากใบกำกับภาษี",
+      params: {
+        "บริษัท": "99 — บ.ระยองอีซูซุเซลส์ จก.",
+        "สาขา": "00 — สนญ.",
+        "ประเภทเอกสาร": docTypeFilter,
+        "ค้นหา": searchTerm || "-",
+      },
+      headers: [
+        "ลำดับ",
+        "เลขที่เอกสาร",
+        "วันที่",
+        "กำหนดชำระ",
+        "ประเภทเอกสาร",
+        "รหัสลูกค้า",
+        "ชื่อลูกค้า",
+        "เอกสารอ้างอิง",
+        "แผนก",
+        "ยอดเงินสุทธิ",
+        "ยอดคงค้าง",
+        "สถานะ",
+      ],
+      rows: filteredInvoices.map((i, idx) => [
+        idx + 1,
+        i.doc_no,
+        i.doc_date_formatted || "-",
+        i.due_date_formatted || "-",
+        i.doc_name,
+        i.customer_code,
+        i.customer_name || "-",
+        i.ref_doc_no || "-",
+        i.department_code || "62",
+        Math.abs(i.total_amount),
+        Math.abs(i.balance_amount),
+        i.status === "A" ? "Active" : "Cancel",
+      ]),
+      summary: {
+        "จำนวนเอกสารทั้งหมด": `${filteredInvoices.length} รายการ`,
+        "ใบลดหนี้": `${summaryCounts.creditCount} รายการ`,
+        "ใบเพิ่มหนี้": `${summaryCounts.debitCount} รายการ`,
+        "ยอดเงินสุทธิรวม": totalAmountSum,
+      },
+    })
+  }
+
   // Keyboard Shortcuts (F1, F2, F3, F5, F6, F10, Enter, Arrows)
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -770,405 +834,386 @@ export default function ARM150CPage() {
   ])
 
   return (
-    <div className="flex flex-col h-[calc(100vh-4rem)] bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 font-sans overflow-hidden">
-      {/* ─── 1. Header Banner (AS/400 Standard) ─────────────────────────── */}
-      <header className="shrink-0 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-6 py-3 shadow-sm">
-        <div className="max-w-7xl mx-auto flex flex-col md:flex-row md:items-center justify-between gap-3">
-          <div>
-            <div className="flex items-center gap-2">
-              <Badge
-                variant="outline"
-                className="font-mono text-[11px] bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300 border-amber-300"
-              >
-                ARM150C
-              </Badge>
-              <h1 className="text-lg font-bold tracking-tight text-slate-900 dark:text-white">
-                บันทึกใบลดหนี้และใบเพิ่มหนี้ จากใบกำกับภาษีขาย (Process Debit/Credit Note)
-              </h1>
-            </div>
-            <p className="text-xs text-slate-500 mt-0.5">
-              ระบบขายสินค้าทั่วไป — บันทึกใบลดหนี้และใบเพิ่มหนี้อ้างอิงใบกำกับภาษีขาย (AS/400 ARM150)
-            </p>
-          </div>
-
-          <div className="flex items-center gap-3">
-            <div className="hidden lg:flex items-center gap-2 text-xs font-mono bg-slate-100 dark:bg-slate-800 px-3 py-1.5 rounded-md border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300">
-              <Building2 className="w-3.5 h-3.5 text-blue-600" />
-              <span>99 บ.ระยองอีซูซุเซลส์ จก. (00 สนง.ใหญ่)</span>
-              <span className="text-slate-400">|</span>
-              <span>งวด G/L: 01/26 (ปี 2569)</span>
-            </div>
-
-            <Button
-              type="button"
-              onClick={handleOpenWizard}
-              className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs h-9 px-4 flex items-center gap-1.5 shadow-sm cursor-pointer"
-            >
-              <Plus className="w-4 h-4" />
-              <span>เปิดใบลดหนี้/เพิ่มหนี้ (F6)</span>
-            </Button>
-          </div>
-        </div>
-      </header>
-
-      {/* ─── 2. Filter Bar & Master Table View ─────────────────────────────── */}
-      <main className="flex-1 min-h-0 flex flex-col max-w-7xl w-full mx-auto p-4 space-y-3 overflow-hidden">
-        {/* Filter Bar */}
-        <div className="shrink-0 bg-white dark:bg-slate-900 p-3 rounded-lg border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-3">
-          <div className="flex flex-1 items-center gap-3">
-            <div className="relative flex-1 max-w-md">
-              <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-              <Input
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                placeholder="ค้นหาเลขที่ใบลดหนี้, เลขที่อ้างอิง, หรือรหัสลูกค้า..."
-                className="pl-9 text-xs bg-slate-50 dark:bg-slate-800/50 border-slate-200 dark:border-slate-700 h-9"
-              />
-            </div>
-
-            <select
-              value={docTypeFilter}
-              onChange={(e) => setDocTypeFilter(e.target.value)}
-              className="h-9 text-xs rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-1 font-sans text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-blue-500"
-            >
-              <option value="ALL">แสดงเอกสารทั้งหมด (ใบลดหนี้/ใบเพิ่มหนี้/ใบตัดจ่าย)</option>
-              <option value="CREDIT_ONLY">แสดงเฉพาะ: ใบลดหนี้ (Credit Notes)</option>
-              <option value="DEBIT_ONLY">แสดงเฉพาะ: ใบเพิ่มหนี้ (Debit Notes)</option>
-            </select>
-          </div>
-
-          <div className="flex items-center gap-3">
-            <div className="hidden sm:flex items-center gap-2 text-xs font-mono bg-slate-50 dark:bg-slate-800 px-3 py-1.5 rounded border border-slate-200 dark:border-slate-700">
-              <span className="text-slate-500">รวม:</span>
-              <span className="font-bold text-slate-900 dark:text-white">{filteredInvoices.length} ฉบับ</span>
-              <span className="text-slate-300">|</span>
-              <span className="text-slate-500">ยอดรวม:</span>
-              <span className="font-bold text-rose-600 dark:text-rose-400">{formatCurrency(totalAmountSum)} ฿</span>
-            </div>
-
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={fetchInvoices}
-              className="text-xs h-9 border-slate-200 dark:border-slate-700 cursor-pointer"
-            >
-              <RefreshCw className={cn("w-3.5 h-3.5 mr-1.5", loading && "animate-spin")} />
-              รีเฟรช (F5)
-            </Button>
-          </div>
+    <div className="flex flex-col min-h-[calc(100vh-4rem)] bg-background text-foreground">
+      {/* Top Header Banner (AS/400 Standard - ARM120C / ARM130C Blueprint) */}
+      <div className="flex items-center justify-between px-3 py-1.5 border-b border-border/60 bg-muted/20 shrink-0">
+        <div className="flex items-center gap-2">
+          <Badge className="font-mono text-xs bg-slate-900 text-white hover:bg-slate-800 shadow-sm">
+            ARM150C
+          </Badge>
+          <span className="font-bold text-sm text-slate-800 dark:text-slate-200">
+            บันทึกใบลดหนี้และใบเพิ่มหนี้ จากใบกำกับภาษีขาย (Process Debit/Credit Note)
+          </span>
+          <span className="text-xs text-muted-foreground hidden md:inline">
+            [AS/400: ARM150 / BIKAM2]
+          </span>
         </div>
 
-        {/* Master Table View (AS/400 Subfile standard) */}
-        <div className="flex-1 min-h-0 flex flex-col bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
-          <div className="flex-1 overflow-auto">
-            <Table>
-              <TableHeader className="sticky top-0 z-10 bg-slate-100 dark:bg-slate-800 shadow-sm">
-                <TableRow className="border-b border-slate-200 dark:border-slate-800 text-xs text-slate-600 dark:text-slate-300">
-                  <TableHead className="w-12 text-center">#</TableHead>
-                  <TableHead className="w-32 font-bold">เลขที่เอกสาร</TableHead>
-                  <TableHead className="w-24 text-center">วันที่</TableHead>
-                  <TableHead className="w-24 text-center">กำหนดชำระ</TableHead>
-                  <TableHead className="w-48">ประเภทเอกสาร</TableHead>
-                  <TableHead className="w-24">รหัสลูกค้า</TableHead>
-                  <TableHead className="min-w-[180px]">ชื่อลูกค้า</TableHead>
-                  <TableHead className="w-32">เอกสารอ้างอิง</TableHead>
-                  <TableHead className="w-16 text-center">แผนก</TableHead>
-                  <TableHead className="w-28 text-right">ยอดเงินสุทธิ</TableHead>
-                  <TableHead className="w-28 text-right">ยอดคงค้าง</TableHead>
-                  <TableHead className="w-20 text-center">สถานะ</TableHead>
-                  <TableHead className="w-24 text-center">จัดการ</TableHead>
+        {/* Company & Branch Standard */}
+        <div className="flex items-center gap-3 text-xs">
+          <div className="hidden sm:flex items-center gap-1.5 px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 border border-slate-200 text-slate-700 dark:text-slate-300">
+            <Building2 className="h-3 w-3 text-slate-500" />
+            <span>99 — บ.ระยองอีซูซุเซลส์ จก. (00 — สำนักงานใหญ่)</span>
+            <span className="font-mono text-[10px] text-slate-400">งวด 01/26 (ปี 2569)</span>
+          </div>
+
+          <Button
+            size="sm"
+            variant="outline"
+            className="h-7 text-xs px-2.5 text-slate-600 gap-1 border-slate-300 cursor-pointer"
+            onClick={fetchInvoices}
+            title="รีเฟรชข้อมูล (F5)"
+          >
+            <RefreshCw className={cn("h-3.5 w-3.5", loading && "animate-spin")} />
+            <span className="hidden sm:inline">รีเฟรช (F5)</span>
+          </Button>
+        </div>
+      </div>
+
+      {/* Filter Row (AS/400 Standard) */}
+      <div className="flex items-center gap-2 px-3 py-1.5 border-b border-border/40 bg-muted/10 shrink-0 text-xs flex-wrap">
+        <div className="relative flex-1 min-w-[200px] max-w-sm">
+          <Search className="absolute left-2.5 top-2 h-3.5 w-3.5 text-muted-foreground" />
+          <Input
+            placeholder="ค้นหาเลขที่ใบลดหนี้, เลขที่อ้างอิง, รหัสลูกค้า..."
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+            className="h-7 pl-8 text-xs bg-background"
+          />
+        </div>
+
+        <select
+          value={docTypeFilter}
+          onChange={(e) => setDocTypeFilter(e.target.value)}
+          className="h-7 px-2.5 border border-border rounded text-xs bg-background outline-none font-medium"
+        >
+          <option value="ALL">สถานะ: ทั้งหมด ({filteredInvoices.length})</option>
+          <option value="CREDIT_ONLY">ประเภท: ใบลดหนี้ (Credit Notes)</option>
+          <option value="DEBIT_ONLY">ประเภท: ใบเพิ่มหนี้ (Debit Notes)</option>
+        </select>
+
+        <Button
+          size="sm"
+          variant="outline"
+          className="h-7 text-xs px-3 border-slate-300 cursor-pointer"
+          onClick={fetchInvoices}
+        >
+          ค้นหา (Enter)
+        </Button>
+
+        {searchTerm && (
+          <Button
+            size="sm"
+            variant="ghost"
+            className="h-7 text-xs px-2 text-muted-foreground cursor-pointer"
+            onClick={() => setSearchTerm("")}
+          >
+            ล้างตัวกรอง
+          </Button>
+        )}
+
+        {/* Quick action helper hint */}
+        <div className="ml-auto text-[11px] text-muted-foreground hidden lg:flex items-center gap-2">
+          <span>💡 ดับเบิลคลิกแถวเพื่อดูรายละเอียด/พิมพ์</span>
+          <span>•</span>
+          <span>F1: ดูรายละเอียด</span>
+          <span>•</span>
+          <span>F2: พิมพ์</span>
+          <span>•</span>
+          <span>F6: เปิดใบลดหนี้/เพิ่มหนี้</span>
+        </div>
+      </div>
+
+      {/* Main Table */}
+      <div className="flex-1 overflow-auto p-2">
+        <div className="border border-border rounded overflow-hidden bg-card shadow-sm">
+          <Table>
+            <TableHeader className="bg-muted/70">
+              <TableRow className="h-7 border-b border-border/80">
+                <TableHead className="h-7 py-1 px-2.5 text-[11px] font-semibold text-slate-700 w-12 text-center">
+                  #
+                </TableHead>
+                <TableHead className="h-7 py-1 px-2.5 text-[11px] font-semibold text-slate-700 w-28 font-mono">
+                  เลขที่เอกสาร
+                </TableHead>
+                <TableHead className="h-7 py-1 px-2.5 text-[11px] font-semibold text-slate-700 w-24 text-center font-mono">
+                  วันที่
+                </TableHead>
+                <TableHead className="h-7 py-1 px-2.5 text-[11px] font-semibold text-slate-700 w-24 text-center font-mono">
+                  กำหนดชำระ
+                </TableHead>
+                <TableHead className="h-7 py-1 px-2.5 text-[11px] font-semibold text-slate-700 w-44">
+                  ประเภทเอกสาร
+                </TableHead>
+                <TableHead className="h-7 py-1 px-2.5 text-[11px] font-semibold text-slate-700 w-24 font-mono">
+                  รหัสลูกค้า
+                </TableHead>
+                <TableHead className="h-7 py-1 px-2.5 text-[11px] font-semibold text-slate-700 min-w-[180px]">
+                  ชื่อลูกค้า
+                </TableHead>
+                <TableHead className="h-7 py-1 px-2.5 text-[11px] font-semibold text-slate-700 w-28 font-mono">
+                  เอกสารอ้างอิง
+                </TableHead>
+                <TableHead className="h-7 py-1 px-2.5 text-[11px] font-semibold text-slate-700 w-16 text-center">
+                  แผนก
+                </TableHead>
+                <TableHead className="h-7 py-1 px-2.5 text-[11px] font-semibold text-slate-700 w-28 text-right font-mono">
+                  ยอดเงินสุทธิ
+                </TableHead>
+                <TableHead className="h-7 py-1 px-2.5 text-[11px] font-semibold text-slate-700 w-28 text-right font-mono">
+                  ยอดคงค้าง
+                </TableHead>
+                <TableHead className="h-7 py-1 px-2.5 text-[11px] font-semibold text-slate-700 w-20 text-center">
+                  สถานะ
+                </TableHead>
+                <TableHead className="h-7 py-1 px-2.5 text-[11px] font-semibold text-slate-700 w-24 text-center">
+                  การดำเนินการ
+                </TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {loading ? (
+                <TableRow>
+                  <TableCell colSpan={13} className="text-center py-12 text-xs text-muted-foreground">
+                    <RefreshCw className="h-4 w-4 animate-spin inline-block mr-2" />
+                    กำลังโหลดข้อมูลใบลดหนี้/ใบเพิ่มหนี้จาก AS/400...
+                  </TableCell>
                 </TableRow>
-              </TableHeader>
-              <TableBody>
-                {loading ? (
-                  <TableRow>
-                    <TableCell colSpan={13} className="h-48 text-center text-slate-500">
-                      <div className="flex flex-col items-center justify-center gap-2">
-                        <RefreshCw className="w-6 h-6 animate-spin text-blue-600" />
-                        <span className="text-xs">กำลังโหลดข้อมูลใบลดหนี้/ใบเพิ่มหนี้จาก AS/400...</span>
-                      </div>
-                    </TableCell>
-                  </TableRow>
-                ) : paginatedInvoices.length === 0 ? (
-                  <TableRow>
-                    <TableCell colSpan={13} className="h-48 text-center text-slate-500">
-                      <div className="flex flex-col items-center justify-center gap-2">
-                        <FileText className="w-8 h-8 text-slate-300 dark:text-slate-700" />
-                        <span className="text-sm font-medium">ไม่พบรายการใบลดหนี้/เพิ่มหนี้ตามเงื่อนไข</span>
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          onClick={handleOpenWizard}
-                          className="text-xs mt-2 cursor-pointer"
-                        >
-                          <Plus className="w-3.5 h-3.5 mr-1" />
-                          เปิดใบลดหนี้/เพิ่มหนี้ใหม่ (F6)
-                        </Button>
-                      </div>
-                    </TableCell>
-                  </TableRow>
-                ) : (
-                  paginatedInvoices.map((inv, idx) => {
-                    const isSelected = selectedRowIndex === idx
-                    const isCredit = inv.action_type === "C" || inv.doc_code.startsWith("15") || inv.total_amount < 0 || inv.doc_no.includes("CN")
-
-                    return (
-                      <TableRow
-                        key={`${inv.doc_no}-${idx}`}
-                        onClick={() => setSelectedRowIndex(idx)}
-                        onDoubleClick={() => handleOpenDetail(inv)}
-                        className={cn(
-                          "cursor-pointer transition-colors text-xs border-b border-slate-100 dark:border-slate-800/60",
-                          isSelected
-                            ? "bg-blue-50/80 dark:bg-blue-950/40 text-blue-900 dark:text-blue-100 ring-1 ring-blue-500 inset-0"
-                            : "hover:bg-slate-50/70 dark:hover:bg-slate-800/40"
-                        )}
-                        title="ดับเบิลคลิกเพื่อดูรายละเอียดเอกสารและพิมพ์ซ้ำ (F1/F2)"
+              ) : paginatedInvoices.length === 0 ? (
+                <TableRow>
+                  <TableCell colSpan={13} className="text-center py-12 text-xs text-muted-foreground">
+                    <div className="flex flex-col items-center justify-center gap-2">
+                      <FileText className="w-8 h-8 text-slate-300 dark:text-slate-700" />
+                      <span className="text-sm font-medium">ไม่พบรายการใบลดหนี้/เพิ่มหนี้ตามเงื่อนไข</span>
+                      <Button
+                        type="button"
+                        size="sm"
+                        onClick={handleOpenWizard}
+                        className="h-7 text-xs bg-emerald-600 hover:bg-emerald-700 text-white mt-1 cursor-pointer"
                       >
-                        <TableCell className="text-center font-mono text-slate-400">
-                          {(currentPage - 1) * PAGE_SIZE + idx + 1}
-                        </TableCell>
-                        <TableCell className="font-mono font-bold text-red-700 dark:text-red-400">
-                          {inv.doc_no}
-                        </TableCell>
-                        <TableCell className="text-center font-mono">
-                          {inv.doc_date_formatted || "-"}
-                        </TableCell>
-                        <TableCell className="text-center font-mono">
-                          {inv.due_date_formatted || "-"}
-                        </TableCell>
-                        <TableCell>
-                          <Badge
-                            variant="outline"
-                            className={cn(
-                              "text-[10px] font-semibold border",
-                              isCredit
-                                ? "bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/40 dark:text-rose-300"
-                                : "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300"
-                            )}
-                          >
-                            {inv.doc_name}
-                          </Badge>
-                        </TableCell>
-                        <TableCell className="font-mono font-semibold text-slate-700 dark:text-slate-300">
-                          {inv.customer_code}
-                        </TableCell>
-                        <TableCell className="font-medium truncate max-w-[200px]" title={inv.customer_name}>
-                          {inv.customer_name || "-"}
-                        </TableCell>
-                        <TableCell className="font-mono text-xs text-blue-600 dark:text-blue-400">
-                          {inv.ref_doc_no || "-"}
-                        </TableCell>
-                        <TableCell className="text-center font-mono text-slate-500">
-                          {inv.department_code || "62"}
-                        </TableCell>
-                        <TableCell
+                        <Plus className="w-3.5 h-3.5 mr-1" />
+                        เปิดใบลดหนี้/เพิ่มหนี้ใหม่ (F6)
+                      </Button>
+                    </div>
+                  </TableCell>
+                </TableRow>
+              ) : (
+                paginatedInvoices.map((inv, idx) => {
+                  const isSelected = selectedRowIndex === idx
+                  const isCredit =
+                    inv.action_type === "C" ||
+                    inv.doc_code.startsWith("15") ||
+                    inv.total_amount < 0 ||
+                    inv.doc_no.includes("CN")
+
+                  return (
+                    <TableRow
+                      key={`${inv.doc_no}-${idx}`}
+                      onClick={() => setSelectedRowIndex(idx)}
+                      onDoubleClick={() => handleOpenDetail(inv)}
+                      className={cn(
+                        "cursor-pointer transition-colors text-xs border-b border-border/60",
+                        isSelected
+                          ? "bg-muted/80 font-medium"
+                          : "hover:bg-muted/40"
+                      )}
+                      title="ดับเบิลคลิกเพื่อดูรายละเอียดเอกสารและพิมพ์ซ้ำ (F1/F2)"
+                    >
+                      <TableCell className="h-8 py-1 px-2.5 text-center font-mono text-muted-foreground">
+                        {(currentPage - 1) * PAGE_SIZE + idx + 1}
+                      </TableCell>
+                      <TableCell className="h-8 py-1 px-2.5 font-mono font-bold text-red-700 dark:text-red-400">
+                        {inv.doc_no}
+                      </TableCell>
+                      <TableCell className="h-8 py-1 px-2.5 text-center font-mono">
+                        {inv.doc_date_formatted || "-"}
+                      </TableCell>
+                      <TableCell className="h-8 py-1 px-2.5 text-center font-mono">
+                        {inv.due_date_formatted || "-"}
+                      </TableCell>
+                      <TableCell className="h-8 py-1 px-2.5">
+                        <Badge
+                          variant="outline"
                           className={cn(
-                            "text-right font-mono font-bold",
-                            isCredit ? "text-rose-600 dark:text-rose-400" : "text-emerald-600 dark:text-emerald-400"
+                            "text-[10px] font-semibold border",
+                            isCredit
+                              ? "bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/40 dark:text-rose-300"
+                              : "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300"
                           )}
                         >
-                          {formatCurrency(Math.abs(inv.total_amount))}
-                        </TableCell>
-                        <TableCell className="text-right font-mono font-semibold text-slate-700 dark:text-slate-300">
-                          {formatCurrency(Math.abs(inv.balance_amount))}
-                        </TableCell>
-                        <TableCell className="text-center">
-                          <Badge
-                            variant={inv.status === "A" ? "default" : "destructive"}
-                            className={cn(
-                              "text-[10px] px-1.5 py-0.5",
-                              inv.status === "A"
-                                ? "bg-emerald-600 text-white"
-                                : "bg-slate-400 text-white"
-                            )}
+                          {inv.doc_name}
+                        </Badge>
+                      </TableCell>
+                      <TableCell className="h-8 py-1 px-2.5 font-mono font-semibold text-slate-700 dark:text-slate-300">
+                        {inv.customer_code}
+                      </TableCell>
+                      <TableCell className="h-8 py-1 px-2.5 font-medium truncate max-w-[200px]" title={inv.customer_name}>
+                        {inv.customer_name || "-"}
+                      </TableCell>
+                      <TableCell className="h-8 py-1 px-2.5 font-mono text-xs text-blue-600 dark:text-blue-400">
+                        {inv.ref_doc_no || "-"}
+                      </TableCell>
+                      <TableCell className="h-8 py-1 px-2.5 text-center font-mono text-slate-500">
+                        {inv.department_code || "62"}
+                      </TableCell>
+                      <TableCell
+                        className={cn(
+                          "h-8 py-1 px-2.5 text-right font-mono font-bold",
+                          isCredit ? "text-rose-600 dark:text-rose-400" : "text-emerald-600 dark:text-emerald-400"
+                        )}
+                      >
+                        {formatCurrency(Math.abs(inv.total_amount))}
+                      </TableCell>
+                      <TableCell className="h-8 py-1 px-2.5 text-right font-mono font-semibold text-slate-700 dark:text-slate-300">
+                        {formatCurrency(Math.abs(inv.balance_amount))}
+                      </TableCell>
+                      <TableCell className="h-8 py-1 px-2.5 text-center">
+                        <Badge
+                          variant={inv.status === "A" ? "default" : "destructive"}
+                          className={cn(
+                            "text-[10px] px-1.5 py-0.5",
+                            inv.status === "A"
+                              ? "bg-emerald-600 text-white"
+                              : "bg-slate-400 text-white"
+                          )}
+                        >
+                          {inv.status === "A" ? "Active" : "Cancel"}
+                        </Badge>
+                      </TableCell>
+                      <TableCell className="h-8 py-1 px-2.5 text-center">
+                        <div className="flex items-center justify-center gap-1">
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              handleOpenDetail(inv)
+                            }}
+                            className="h-6 w-6 p-0 text-blue-600 hover:text-blue-800 hover:bg-blue-50 cursor-pointer"
+                            title="ดูรายละเอียดเอกสาร (F1)"
                           >
-                            {inv.status === "A" ? "Active" : "Cancel"}
-                          </Badge>
-                        </TableCell>
-                        <TableCell className="text-center">
-                          <div className="flex items-center justify-center gap-1">
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="sm"
-                              onClick={(e) => {
-                                e.stopPropagation()
-                                handleOpenDetail(inv)
-                              }}
-                              className="h-7 w-7 p-0 text-blue-600 hover:text-blue-800 hover:bg-blue-50 cursor-pointer"
-                              title="ดูรายละเอียดเอกสาร (F1)"
-                            >
-                              <Eye className="w-3.5 h-3.5" />
-                            </Button>
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="sm"
-                              onClick={(e) => {
-                                e.stopPropagation()
-                                handleOpenDetail(inv)
-                              }}
-                              className="h-7 w-7 p-0 text-slate-600 hover:text-slate-800 hover:bg-slate-100 cursor-pointer"
-                              title="พิมพ์ซ้ำ (F2)"
-                            >
-                              <Printer className="w-3.5 h-3.5" />
-                            </Button>
-                          </div>
-                        </TableCell>
-                      </TableRow>
-                    )
-                  })
-                )}
-              </TableBody>
-            </Table>
-          </div>
-
-          {/* Pagination */}
-          <div className="px-6 py-2.5 border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/50 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs">
-            <span className="text-slate-500">
-              แสดงหน้า {currentPage} จากทั้งหมด {totalPages} หน้า (ทั้งหมด {filteredInvoices.length} รายการ)
-            </span>
-            <div className="flex items-center gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-                disabled={currentPage === 1}
-                className="h-8 text-xs cursor-pointer disabled:opacity-40"
-              >
-                <ChevronLeft className="w-3.5 h-3.5 mr-1" />
-                ก่อนหน้า
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
-                disabled={currentPage === totalPages}
-                className="h-8 text-xs cursor-pointer disabled:opacity-40"
-              >
-                ถัดไป
-                <ChevronRight className="w-3.5 h-3.5 ml-1" />
-              </Button>
-            </div>
-          </div>
-        </div>
-      </main>
-
-      {/* ─── 3. Action Bar (AS/400 Function Keys) ─────────────────────────── */}
-      <footer className="shrink-0 bg-slate-900 text-white border-t border-slate-800 px-6 py-2 shadow-xl">
-        <div className="max-w-7xl mx-auto flex items-center justify-between gap-4">
-          <div className="flex items-center gap-2 flex-wrap">
-            <Button
-              type="button"
-              onClick={handleOpenWizard}
-              className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold h-8 px-3.5 rounded shadow-sm flex items-center gap-1.5 cursor-pointer"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              <span>เปิดใบลดหนี้/เพิ่มหนี้ (F6)</span>
-            </Button>
-
-            <Button
-              type="button"
-              variant="secondary"
-              onClick={() => {
-                if (selectedRowIndex !== null && paginatedInvoices[selectedRowIndex]) {
-                  handleOpenDetail(paginatedInvoices[selectedRowIndex])
-                } else if (paginatedInvoices.length > 0) {
-                  handleOpenDetail(paginatedInvoices[0])
-                }
-              }}
-              className="bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs h-8 px-3 rounded flex items-center gap-1.5 cursor-pointer border border-slate-700"
-            >
-              <Eye className="w-3.5 h-3.5 text-blue-400" />
-              <span>รายละเอียด (F1)</span>
-            </Button>
-
-            <Button
-              type="button"
-              variant="secondary"
-              onClick={() => {
-                if (selectedRowIndex !== null && paginatedInvoices[selectedRowIndex]) {
-                  handleOpenDetail(paginatedInvoices[selectedRowIndex])
-                } else if (paginatedInvoices.length > 0) {
-                  handleOpenDetail(paginatedInvoices[0])
-                }
-              }}
-              className="bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs h-8 px-3 rounded flex items-center gap-1.5 cursor-pointer border border-slate-700"
-            >
-              <Printer className="w-3.5 h-3.5 text-amber-400" />
-              <span>พิมพ์ซ้ำ (F2)</span>
-            </Button>
-
-            <Button
-              type="button"
-              variant="secondary"
-              onClick={() =>
-                exportReportToExcel({
-                  reportCode: "ARM150C",
-                  reportTitle: "ระบบบันทึกเพิ่มหนี้ / ลดหนี้ จากใบกำกับภาษี",
-                  params: {
-                    "ประเภทเอกสาร": docTypeFilter,
-                    "ค้นหา": searchTerm || "-",
-                  },
-                  headers: [
-                    "เลขที่เอกสาร",
-                    "วันที่",
-                    "กำหนดชำระ",
-                    "ประเภทเอกสาร",
-                    "รหัสลูกค้า",
-                    "ชื่อลูกค้า",
-                    "เอกสารอ้างอิง",
-                    "แผนก",
-                    "ยอดเงินสุทธิ",
-                    "ยอดคงค้าง",
-                    "สถานะ",
-                  ],
-                  rows: filteredInvoices.map((i) => [
-                    i.doc_no,
-                    i.doc_date_formatted,
-                    i.due_date_formatted,
-                    i.doc_name,
-                    i.customer_code,
-                    i.customer_name,
-                    i.ref_doc_no || "-",
-                    i.department_code || "62",
-                    Math.abs(i.total_amount),
-                    Math.abs(i.balance_amount),
-                    i.status === "A" ? "Active" : "Cancel",
-                  ]),
+                            <Eye className="w-3.5 h-3.5" />
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              handleOpenDetail(inv)
+                            }}
+                            className="h-6 w-6 p-0 text-slate-600 hover:text-slate-800 hover:bg-slate-100 cursor-pointer"
+                            title="พิมพ์ซ้ำ (F2)"
+                          >
+                            <Printer className="w-3.5 h-3.5" />
+                          </Button>
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  )
                 })
-              }
-              className="bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs h-8 px-3 rounded flex items-center gap-1.5 cursor-pointer border border-slate-700"
-            >
-              <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-400" />
-              <span>ส่งออก Excel (.xlsx)</span>
-            </Button>
-          </div>
-
-          <div className="flex items-center gap-3">
-            <div className="hidden md:flex items-center gap-2 text-xs font-mono text-slate-300">
-              <span>รวม {filteredInvoices.length} ฉบับ</span>
-              <span className="text-slate-600">|</span>
-              <span className="text-rose-400 font-bold">{formatCurrency(totalAmountSum)} ฿</span>
-            </div>
-
-            <Button
-              type="button"
-              variant="ghost"
-              onClick={() => router.push("/general-sales")}
-              className="text-xs h-8 text-slate-300 hover:text-white hover:bg-slate-800 px-3 cursor-pointer flex items-center gap-1.5"
-            >
-              <span>ออก (F3)</span>
-              <LogOut className="w-3.5 h-3.5" />
-            </Button>
-          </div>
+              )}
+            </TableBody>
+          </Table>
         </div>
-      </footer>
+      </div>
+
+      {/* Bottom Sticky Footer (Exact AS/400 Standard - ARM120C / ARM130C Blueprint) */}
+      <div className="flex items-center justify-between px-3 py-1.5 border-t border-border/80 bg-muted/40 shrink-0 text-xs select-none">
+        <div className="flex items-center gap-3 text-muted-foreground flex-wrap">
+          <span>
+            รวมทั้งหมด: <strong className="text-foreground font-mono">{filteredInvoices.length}</strong> รายการ
+          </span>
+          <span>•</span>
+          <span className="text-rose-700">
+            ใบลดหนี้: <strong className="font-mono">{summaryCounts.creditCount}</strong>
+          </span>
+          <span>•</span>
+          <span className="text-emerald-700">
+            ใบเพิ่มหนี้: <strong className="font-mono">{summaryCounts.debitCount}</strong>
+          </span>
+          <span>•</span>
+          <span>
+            ยอดเงินสุทธิรวม:{" "}
+            <strong className="text-emerald-800 font-mono font-semibold">
+              {formatCurrency(totalAmountSum)}
+            </strong>{" "}
+            บาท
+          </span>
+        </div>
+
+        <div className="flex items-center gap-1.5">
+          <Button
+            size="sm"
+            variant="ghost"
+            className="h-6 w-6 p-0 text-muted-foreground cursor-pointer"
+            onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+            disabled={currentPage <= 1}
+          >
+            <ChevronLeft className="h-3.5 w-3.5" />
+          </Button>
+          <span className="text-[11px] font-mono px-1">
+            {currentPage} / {totalPages}
+          </span>
+          <Button
+            size="sm"
+            variant="ghost"
+            className="h-6 w-6 p-0 text-muted-foreground cursor-pointer"
+            onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+            disabled={currentPage >= totalPages}
+          >
+            <ChevronRight className="h-3.5 w-3.5" />
+          </Button>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <Button
+            size="sm"
+            className="h-7 text-xs px-2.5 gap-1 bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer"
+            onClick={handleOpenWizard}
+            title="เปิดใบลดหนี้/เพิ่มหนี้ (F6)"
+          >
+            <Plus className="h-3.5 w-3.5" />
+            เปิดใบลดหนี้/เพิ่มหนี้ (F6)
+          </Button>
+          <Button
+            size="sm"
+            variant="outline"
+            className="h-7 text-xs px-2.5 gap-1.5 border-slate-300 cursor-pointer"
+            onClick={() => {
+              if (selectedRowIndex !== null && paginatedInvoices[selectedRowIndex]) {
+                handleOpenDetail(paginatedInvoices[selectedRowIndex])
+              } else if (paginatedInvoices.length > 0) {
+                handleOpenDetail(paginatedInvoices[0])
+              } else {
+                alert("ไม่มีรายการใบลดหนี้/เพิ่มหนี้สำหรับพิมพ์")
+              }
+            }}
+          >
+            <Printer className="h-3.5 w-3.5 text-slate-600" />
+            พิมพ์เอกสาร (F2)
+          </Button>
+          <Button
+            size="sm"
+            variant="outline"
+            className="h-7 text-xs px-2.5 gap-1.5 border-emerald-300 text-emerald-800 hover:bg-emerald-50 cursor-pointer"
+            onClick={handleExportExcel}
+          >
+            <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-600" />
+            ส่งออก Excel (.xlsx)
+          </Button>
+          <Button
+            size="sm"
+            variant="default"
+            className="h-7 text-xs px-3 gap-1 bg-slate-900 hover:bg-slate-800 text-white cursor-pointer"
+            onClick={() => router.push("/general-sales")}
+          >
+            <LogOut className="h-3.5 w-3.5" />
+            ออก (F3)
+          </Button>
+        </div>
+      </div>
 
       {/* ─── 5. Step Wizard Modal (F6 New Debit/Credit Note Entry) ──────── */}
       <Dialog open={wizardOpen} onOpenChange={setWizardOpen}>
