@@ -82,6 +82,9 @@ class CreateOrderItemRequest(BaseModel):
     order_qty: float = 1.0
     unit_price: float = 0.0
     discount_pct: float = 0.0
+    color_code: Optional[str] = None
+    qty2: Optional[float] = 0.0
+    price2: Optional[float] = 0.0
     note: Optional[str] = None
 
 
@@ -91,20 +94,32 @@ class CreateSalesOrderRequest(BaseModel):
     branch_code: str = "00"
     department_code: str = "62"
     customer_code: str
+    payment_type: Optional[str] = "C"
     credit_days: Optional[int] = 30
+    salesman_code: Optional[str] = None
     delivery_method: Optional[str] = "L"
     reference_note: Optional[str] = None
+    remark1: Optional[str] = None
+    remark2: Optional[str] = None
+    remark3: Optional[str] = None
     items: List[CreateOrderItemRequest]
     user_id: Optional[str] = "OPUSER"
 
 
 class UpdateSalesOrderRequest(BaseModel):
     order_date: Optional[str] = None
+    company_code: Optional[str] = "99"
+    branch_code: Optional[str] = "00"
     customer_code: Optional[str] = None
-    credit_days: Optional[int] = 30
-    delivery_method: Optional[str] = "L"
     department_code: Optional[str] = "62"
+    payment_type: Optional[str] = "C"
+    credit_days: Optional[int] = 30
+    salesman_code: Optional[str] = None
+    delivery_method: Optional[str] = "L"
     reference_note: Optional[str] = None
+    remark1: Optional[str] = None
+    remark2: Optional[str] = None
+    remark3: Optional[str] = None
     items: List[CreateOrderItemRequest]
     user_id: Optional[str] = "OPUSER"
 
@@ -189,7 +204,10 @@ class CreateCreditNoteRequest(BaseModel):
 @router.get("/orders")
 def list_sales_orders(
     search: Optional[str] = Query(None, description="Search by Order No, Customer, Product"),
-    status: Optional[str] = Query(None, description="ALL, PENDING, APPROVED, CANCELLED"),
+    status: Optional[str] = Query(None, description="ALL, PENDING, APPROVED, CANCELLED, BACKORDER"),
+    date_from: Optional[str] = Query(None, description="Start date DD/MM/YY or YYYY-MM-DD"),
+    date_to: Optional[str] = Query(None, description="End date DD/MM/YY or YYYY-MM-DD"),
+    department_code: Optional[str] = Query(None, description="Department code filter"),
     outstanding_only: bool = Query(False, description="Filter only orders with balance qty > 0"),
     limit: int = Query(100, ge=1, le=500),
     offset: int = Query(0, ge=0),
@@ -211,18 +229,43 @@ def list_sales_orders(
         """)
         params["s"] = s
 
+    is_backorder = outstanding_only
     if status and status.upper() != "ALL":
-        if status.upper() == "APPROVED" or status.upper() == "Y":
+        st = status.upper().strip()
+        if st in ("APPROVED", "Y"):
             conditions.append('o."APPOM1" = \'Y\'')
-        elif status.upper() == "PENDING" or status.upper() == "N":
+        elif st in ("PENDING", "N"):
             conditions.append('(o."APPOM1" IS NULL OR o."APPOM1" != \'Y\') AND (o."STSOM1" IS NULL OR o."STSOM1" != \'C\')')
-        elif status.upper() == "CANCELLED" or status.upper() == "C":
+        elif st in ("CANCELLED", "C"):
             conditions.append('o."STSOM1" = \'C\'')
+        elif st == "BACKORDER":
+            is_backorder = True
+
+    if date_from and date_from.strip():
+        try:
+            df_num = parse_date_to_as400_yymmdd(date_from)
+            conditions.append('o."ODTOM1" >= :date_from_num')
+            params["date_from_num"] = df_num
+        except Exception:
+            pass
+
+    if date_to and date_to.strip():
+        try:
+            dt_num = parse_date_to_as400_yymmdd(date_to)
+            conditions.append('o."ODTOM1" <= :date_to_num')
+            params["date_to_num"] = dt_num
+        except Exception:
+            pass
+
+    if department_code and department_code.strip() and department_code.strip() != "ALL":
+        conditions.append('TRIM(o."DEPOM1") = :dep_code')
+        params["dep_code"] = department_code.strip()
 
     where_clause = " AND ".join(conditions)
 
     having_clause = ""
-    if outstanding_only:
+    if is_backorder:
+        having_clause = 'HAVING COALESCE(SUM(ot."BO1OT1"), 0) > 0'
         having_clause = 'HAVING COALESCE(SUM(ot."BO1OT1"), 0) > 0'
 
     sql_count = text(f"""
@@ -764,6 +807,21 @@ def lookup_products(
         LIMIT :limit
     """)
     rows = db.execute(sql, params).mappings().fetchall()
+    return [dict(r) for r in rows]
+
+
+@router.get("/lookups/departments")
+def lookup_departments(db: Session = Depends(get_db)):
+    """
+    Lookup departments from BIKCDE where CIDCDE = 'DP' (CTLDEP / SFLDEP)
+    """
+    sql = text("""
+        SELECT TRIM("CNOCDE") AS code, TRIM("TNMCDE") AS name
+        FROM iszdta."BIKCDE"
+        WHERE "CIDCDE" = 'DP' AND "CNOCDE" IS NOT NULL AND TRIM("CNOCDE") != ''
+        ORDER BY "CNOCDE" ASC
+    """)
+    rows = db.execute(sql).mappings().fetchall()
     return [dict(r) for r in rows]
 
 
