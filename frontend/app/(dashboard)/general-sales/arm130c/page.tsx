@@ -41,6 +41,8 @@ import {
   Edit,
   Save,
   Trash2,
+  Calendar,
+  X,
 } from "lucide-react"
 import { formatCurrency, cn, as400SortCompare, thaiBahtText } from "@/lib/utils"
 import { exportReportToExcel } from "@/lib/report-exporter"
@@ -129,8 +131,33 @@ export default function ARM130CPage() {
   const [loading, setLoading] = useState(true)
   const [searchQuery, setSearchQuery] = useState("")
   const [docTypeFilter, setDocTypeFilter] = useState("ALL")
+  const [departmentFilter, setDepartmentFilter] = useState("ALL")
+  const [dateFrom, setDateFrom] = useState("")
+  const [dateTo, setDateTo] = useState("")
+  const [departments, setDepartments] = useState<{ code: string; name: string }[]>([
+    { code: "62", name: "ฝ่ายขายทั่วไป" },
+    { code: "12", name: "แผนกรถใหม่" },
+    { code: "19", name: "แผนกอะไหล่" },
+    { code: "01", name: "รถยนต์" },
+    { code: "02", name: "อะไหล่" },
+    { code: "03", name: "บริการรถเล็ก" },
+    { code: "04", name: "รถใหญ่" },
+    { code: "00", name: "ส่วนกลาง" },
+  ])
+
+  // Pagination & Subfile Traversal (AGENTS.md Rule 21)
   const [page, setPage] = useState(1)
-  const [selectedRowIndex, setSelectedRowIndex] = useState<number | null>(null)
+  const [selectedRowIndex, setSelectedRowIndex] = useState<number>(0)
+
+  // Load department lookups
+  useEffect(() => {
+    fetch("/api/v1/general-sales/lookups/departments")
+      .then((res) => (res.ok ? res.json() : []))
+      .then((data) => {
+        if (data && data.length > 0) setDepartments(data)
+      })
+      .catch(() => {})
+  }, [])
 
   // Detail Modal State (F5 / Double click)
   const [detailModalOpen, setDetailModalOpen] = useState(false)
@@ -194,6 +221,15 @@ export default function ARM130CPage() {
       if (docTypeFilter !== "ALL") {
         url.searchParams.set("doc_type", docTypeFilter)
       }
+      if (departmentFilter !== "ALL") {
+        url.searchParams.set("department_code", departmentFilter)
+      }
+      if (dateFrom.trim()) {
+        url.searchParams.set("date_from", dateFrom.trim())
+      }
+      if (dateTo.trim()) {
+        url.searchParams.set("date_to", dateTo.trim())
+      }
 
       const res = await fetch(url.toString())
       if (!res.ok) throw new Error("Failed to fetch invoices")
@@ -205,7 +241,7 @@ export default function ARM130CPage() {
     } finally {
       setLoading(false)
     }
-  }, [searchQuery, docTypeFilter])
+  }, [searchQuery, docTypeFilter, departmentFilter, dateFrom, dateTo])
 
   useEffect(() => {
     fetchInvoices()
@@ -213,8 +249,8 @@ export default function ARM130CPage() {
 
   useEffect(() => {
     setPage(1)
-    setSelectedRowIndex(null)
-  }, [searchQuery, docTypeFilter])
+    setSelectedRowIndex(0)
+  }, [searchQuery, docTypeFilter, departmentFilter, dateFrom, dateTo])
 
   // Fetch Customers for Lookup
   const fetchCustomers = useCallback(async () => {
@@ -572,7 +608,7 @@ export default function ARM130CPage() {
 
   return (
     <div className="flex flex-col min-h-[calc(100vh-4rem)] bg-background text-foreground">
-      {/* Top Header Banner (AS/400 Standard) */}
+      {/* Top Header Banner (AS/400 Standard - ARM120C Blueprint) */}
       <div className="flex items-center justify-between px-3 py-1.5 border-b border-border/60 bg-muted/20 shrink-0">
         <div className="flex items-center gap-2">
           <Badge className="font-mono text-xs bg-slate-900 text-white hover:bg-slate-800 shadow-sm">
@@ -591,90 +627,148 @@ export default function ARM130CPage() {
           <div className="hidden sm:flex items-center gap-1.5 px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 border border-slate-200 text-slate-700 dark:text-slate-300">
             <Building2 className="h-3 w-3 text-slate-500" />
             <span>99 — บ.ระยองอีซูซุเซลส์ จก. (00 — สำนักงานใหญ่)</span>
-            <span className="font-mono text-[10px] text-slate-400">ปี 26</span>
+            <span className="font-mono text-[10px] text-slate-400">งวด 01/26 (ปี 2569)</span>
           </div>
 
           <Button
             size="sm"
-            className="h-7 text-xs bg-emerald-600 hover:bg-emerald-700 text-white gap-1"
-            onClick={handleOpenCreateWizard}
-            title="สร้างเอกสารใหม่ (F6)"
-          >
-            <Plus className="h-3.5 w-3.5" />
-            <span>เปิดเอกสารใหม่ (F6)</span>
-          </Button>
-
-          <Button
-            size="sm"
             variant="outline"
-            className="h-7 text-xs px-2.5 text-slate-600 gap-1 border-slate-300"
+            className="h-7 text-xs px-2.5 text-slate-600 gap-1 border-slate-300 cursor-pointer"
             onClick={fetchInvoices}
-            title="รีเฟรชข้อมูล (F10)"
+            title="รีเฟรชข้อมูล (F5)"
           >
             <RefreshCw className={cn("h-3.5 w-3.5", loading && "animate-spin")} />
-            <span className="hidden sm:inline">รีเฟรช (F10)</span>
+            <span className="hidden sm:inline">รีเฟรช (F5)</span>
           </Button>
         </div>
       </div>
 
-      {/* Filter Row */}
-      <div className="flex items-center gap-2 px-3 py-1.5 border-b border-border/40 bg-muted/10 shrink-0 text-xs flex-wrap">
-        <div className="relative flex-1 min-w-[200px] max-w-sm">
-          <Search className="absolute left-2.5 top-2 h-3.5 w-3.5 text-muted-foreground" />
-          <Input
-            placeholder="ค้นหาเลขที่เอกสาร, รหัสลูกค้า, ชื่อลูกค้า..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") fetchInvoices()
-            }}
-            className="h-7 pl-8 text-xs bg-background"
-          />
-        </div>
+      {/* Balanced 2-Row Filter Bar (AGENTS.md Rule 18 & 20) */}
+      <div className="flex flex-col gap-1.5 px-3 py-2 border-b border-border/60 bg-muted/15 shrink-0 text-xs">
+        {/* Row 1: Search & Date Range */}
+        <div className="flex items-center gap-2 flex-wrap">
+          <div className="relative flex-1 min-w-[240px] max-w-md">
+            <Search className="absolute left-2.5 top-2 h-3.5 w-3.5 text-muted-foreground" />
+            <Input
+              placeholder="ค้นหาเลขที่เอกสาร, รหัสลูกค้า, ชื่อลูกค้า..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") fetchInvoices()
+              }}
+              className="h-7 pl-8 text-xs bg-background"
+            />
+          </div>
 
-        <select
-          value={docTypeFilter}
-          onChange={(e) => setDocTypeFilter(e.target.value)}
-          className="h-7 px-2.5 border border-border rounded text-xs bg-background outline-none font-medium"
-        >
-          <option value="ALL">ประเภทเอกสาร: ทั้งหมด ({invoices.length})</option>
-          <option value="115">115 — ใบส่งสินค้า (Delivery Slip)</option>
-          <option value="175">175 — ใบกำกับภาษี/ส่งของ (Sales Tax Invoice)</option>
-          <option value="125">125 — ใบกำกับภาษีศูนย์บริการ</option>
-          <option value="RETURN">ใบลดหนี้/รับคืน (Credit Note)</option>
-        </select>
+          <div className="flex items-center gap-1.5">
+            <span className="text-slate-600 dark:text-slate-300 font-medium">วันที่:</span>
+            <div className="w-28">
+              <AS400DatePicker
+                value={dateFrom}
+                onChange={setDateFrom}
+                placeholder="วว/ดด/ปป"
+                className="h-7 text-xs"
+              />
+            </div>
+            <span className="text-slate-400">-</span>
+            <div className="w-28">
+              <AS400DatePicker
+                value={dateTo}
+                onChange={setDateTo}
+                placeholder="วว/ดด/ปป"
+                className="h-7 text-xs"
+              />
+            </div>
+            {(dateFrom || dateTo) && (
+              <Button
+                size="sm"
+                variant="ghost"
+                className="h-7 w-7 p-0 text-slate-400 hover:text-slate-600"
+                onClick={() => {
+                  setDateFrom("")
+                  setDateTo("")
+                }}
+                title="ล้างช่วงวันที่"
+              >
+                <X className="h-3.5 w-3.5" />
+              </Button>
+            )}
+          </div>
 
-        <Button
-          size="sm"
-          variant="outline"
-          className="h-7 text-xs px-3 border-slate-300"
-          onClick={fetchInvoices}
-        >
-          ค้นหา (Enter)
-        </Button>
-
-        {(searchQuery || docTypeFilter !== "ALL") && (
           <Button
             size="sm"
-            variant="ghost"
-            className="h-7 text-xs px-2 text-muted-foreground"
-            onClick={() => {
-              setSearchQuery("")
-              setDocTypeFilter("ALL")
-            }}
+            variant="outline"
+            className="h-7 text-xs px-3 border-slate-300 cursor-pointer"
+            onClick={fetchInvoices}
           >
-            ล้างตัวกรอง
+            ค้นหา (Enter)
           </Button>
-        )}
+        </div>
 
-        <div className="ml-auto text-[11px] text-muted-foreground hidden lg:flex items-center gap-2">
-          <span>💡 ดับเบิลคลิกแถวเพื่อดูรายละเอียดและสั่งพิมพ์</span>
-          <span>•</span>
-          <span>F2: พิมพ์เอกสาร</span>
-          <span>•</span>
-          <span>F5: ดูรายละเอียด</span>
-          <span>•</span>
-          <span>F6: เปิดเอกสารใหม่</span>
+        {/* Row 2: Classification Filters */}
+        <div className="flex items-center justify-between gap-2 flex-wrap pt-0.5">
+          <div className="flex items-center gap-2 flex-wrap">
+            <div className="flex items-center gap-1.5">
+              <span className="text-slate-500 text-[11px]">ประเภท:</span>
+              <select
+                value={docTypeFilter}
+                onChange={(e) => setDocTypeFilter(e.target.value)}
+                className="h-7 px-2 border border-border rounded text-xs bg-background outline-none font-medium cursor-pointer"
+              >
+                <option value="ALL">ประเภทเอกสาร: ทั้งหมด ({invoices.length})</option>
+                <option value="115">115 — ใบส่งสินค้า (Delivery Slip)</option>
+                <option value="175">175 — ใบกำกับภาษี/ส่งของ (Sales Tax Invoice)</option>
+                <option value="125">125 — ใบกำกับภาษีศูนย์บริการ</option>
+                <option value="RETURN">ใบลดหนี้/รับคืน (Credit Note)</option>
+              </select>
+            </div>
+
+            <div className="flex items-center gap-1.5">
+              <span className="text-slate-500 text-[11px]">แผนก:</span>
+              <select
+                value={departmentFilter}
+                onChange={(e) => setDepartmentFilter(e.target.value)}
+                className="h-7 px-2 border border-border rounded text-xs bg-background outline-none font-medium cursor-pointer"
+              >
+                <option value="ALL">-- ทุกแผนกงาน (All Depts) --</option>
+                {departments.map((d) => (
+                  <option key={d.code} value={d.code}>
+                    {d.code} — {d.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {(searchQuery || docTypeFilter !== "ALL" || departmentFilter !== "ALL" || dateFrom || dateTo) && (
+              <Button
+                size="sm"
+                variant="ghost"
+                className="h-7 text-xs px-2 text-rose-600 hover:text-rose-700 hover:bg-rose-50 cursor-pointer"
+                onClick={() => {
+                  setSearchQuery("")
+                  setDocTypeFilter("ALL")
+                  setDepartmentFilter("ALL")
+                  setDateFrom("")
+                  setDateTo("")
+                }}
+              >
+                <X className="h-3 w-3 mr-1" />
+                ล้างตัวกรองทั้งหมด
+              </Button>
+            )}
+          </div>
+
+          <div className="text-[11px] text-muted-foreground flex items-center gap-2">
+            <span>💡 ดับเบิลคลิกแถวเพื่อดูรายละเอียดและสั่งพิมพ์</span>
+            <span>•</span>
+            <span>F1: รายละเอียด</span>
+            <span>•</span>
+            <span>F2: พิมพ์ซ้ำ</span>
+            <span>•</span>
+            <span>F6: เปิดเอกสาร</span>
+            <span>•</span>
+            <span>↑/↓: นำทางแถว</span>
+          </div>
         </div>
       </div>
 
@@ -736,17 +830,16 @@ export default function ARM130CPage() {
               ) : (
                 paginatedInvoices.map((inv, idx) => {
                   const globalIdx = (page - 1) * PAGE_SIZE + idx
-                  const isSelected = selectedRowIndex === globalIdx
+                  const isSelected = selectedRowIndex === idx
                   return (
                     <TableRow
                       key={inv.doc_no}
                       className={cn(
                         "h-8 border-b border-border/40 text-xs transition-colors hover:bg-muted/40 cursor-pointer select-none",
-                        isSelected && "bg-blue-50/90 dark:bg-blue-950/40 font-medium ring-1 ring-inset ring-blue-300"
+                        isSelected && "bg-blue-50/90 dark:bg-blue-950/40 font-medium shadow-[inset_3px_0_0_0_#2563eb]"
                       )}
-                      onClick={() => setSelectedRowIndex(globalIdx)}
+                      onClick={() => setSelectedRowIndex(idx)}
                       onDoubleClick={() => handleOpenDetail(inv.doc_no)}
-                      title="ดับเบิลคลิกเพื่อดูรายละเอียดเอกสาร (F1)"
                     >
                       <TableCell className="h-8 py-1 px-2.5 text-center text-muted-foreground font-mono text-[11px]">
                         {globalIdx + 1}
@@ -833,8 +926,8 @@ export default function ARM130CPage() {
         </div>
       </div>
 
-      {/* Bottom Sticky Footer */}
-      <div className="flex items-center justify-between px-3 py-1.5 border-t border-border/80 bg-muted/40 shrink-0 text-xs select-none">
+      {/* Bottom Sticky Footer (Exact AS/400 Standard - ARM120C Blueprint) */}
+      <div className="fixed bottom-0 left-0 right-0 z-30 flex items-center justify-between px-3 py-1.5 border-t border-border/80 bg-background/95 backdrop-blur-sm shadow-md text-xs select-none">
         <div className="flex items-center gap-3 text-muted-foreground flex-wrap">
           <span>
             รวมทั้งหมด: <strong className="text-foreground font-mono">{invoices.length}</strong> ฉบับ
@@ -892,8 +985,9 @@ export default function ARM130CPage() {
         <div className="flex items-center gap-2">
           <Button
             size="sm"
-            className="h-7 text-xs px-2.5 gap-1 bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer"
+            className="h-7 text-xs px-2.5 gap-1 bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer shadow-sm"
             onClick={handleOpenCreateWizard}
+            title="เปิดเอกสารใหม่ (F6)"
           >
             <Plus className="h-3.5 w-3.5" />
             เปิดเอกสาร (F6)
@@ -903,12 +997,10 @@ export default function ARM130CPage() {
             variant="outline"
             className="h-7 text-xs px-2.5 gap-1.5 border-blue-400 text-blue-800 hover:bg-blue-50 cursor-pointer"
             onClick={() => {
-              if (selectedRowIndex !== null && paginatedInvoices[selectedRowIndex]) {
-                handleOpenDetail(paginatedInvoices[selectedRowIndex].doc_no)
-              } else if (paginatedInvoices.length > 0) {
-                handleOpenDetail(paginatedInvoices[0].doc_no)
-              }
+              const currentInv = paginatedInvoices[selectedRowIndex] || paginatedInvoices[0]
+              if (currentInv) handleOpenDetail(currentInv.doc_no)
             }}
+            title="ดูรายละเอียดเอกสาร (F1)"
           >
             <Eye className="h-3.5 w-3.5 text-blue-600" />
             รายละเอียด (F1)
@@ -918,12 +1010,10 @@ export default function ARM130CPage() {
             variant="outline"
             className="h-7 text-xs px-2.5 gap-1.5 border-slate-300 cursor-pointer"
             onClick={() => {
-              if (selectedRowIndex !== null && paginatedInvoices[selectedRowIndex]) {
-                handleOpenDetail(paginatedInvoices[selectedRowIndex].doc_no)
-              } else if (paginatedInvoices.length > 0) {
-                handleOpenDetail(paginatedInvoices[0].doc_no)
-              }
+              const currentInv = paginatedInvoices[selectedRowIndex] || paginatedInvoices[0]
+              if (currentInv) handleOpenDetail(currentInv.doc_no)
             }}
+            title="พิมพ์ซ้ำ (F2)"
           >
             <Printer className="h-3.5 w-3.5 text-slate-600" />
             พิมพ์ซ้ำ (F2)
@@ -931,8 +1021,9 @@ export default function ARM130CPage() {
           <Button
             size="sm"
             variant="outline"
-            className="h-7 text-xs px-2.5 gap-1.5 border-emerald-300 text-emerald-800 hover:bg-emerald-50"
+            className="h-7 text-xs px-2.5 gap-1.5 border-emerald-300 text-emerald-800 hover:bg-emerald-50 cursor-pointer"
             onClick={handleExportExcel}
+            title="ส่งออก Excel"
           >
             <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-600" />
             ส่งออก Excel (.xlsx)
@@ -940,8 +1031,9 @@ export default function ARM130CPage() {
           <Button
             size="sm"
             variant="default"
-            className="h-7 text-xs px-3 gap-1 bg-slate-900 hover:bg-slate-800 text-white"
+            className="h-7 text-xs px-3 gap-1 bg-slate-900 hover:bg-slate-800 text-white cursor-pointer"
             onClick={() => router.push("/general-sales")}
+            title="ออกกลับเมนูหลัก (F3)"
           >
             <LogOut className="h-3.5 w-3.5" />
             ออก (F3)
@@ -1010,10 +1102,11 @@ export default function ARM130CPage() {
               {/* TAB 1: Voucher Preview (A4 Printable Area - Section 23)       */}
               {/* ───────────────────────────────────────────────────────────── */}
               <TabsContent value="voucher" className="pt-3">
-                <div
-                  id="printable-area"
-                  className="p-6 bg-white text-slate-900 border border-slate-300 rounded shadow-sm text-xs font-sans"
-                >
+                <div className="bg-slate-100/90 dark:bg-slate-900/90 p-4 sm:p-6 rounded border border-border/60 overflow-x-auto">
+                  <div
+                    id="printable-area"
+                    className="p-8 sm:p-10 bg-white text-slate-900 border border-slate-200 shadow-2xl ring-1 ring-black/10 rounded-sm text-xs font-sans max-w-[210mm] mx-auto min-h-[297mm]"
+                  >
                   {/* Company Header */}
                   <div className="text-center border-b border-slate-400 pb-3 mb-3">
                     <div className="text-base font-bold tracking-wide">
@@ -1175,7 +1268,8 @@ export default function ARM130CPage() {
                     </div>
                   </div>
                 </div>
-              </TabsContent>
+              </div>
+            </TabsContent>
 
               {/* ───────────────────────────────────────────────────────────── */}
               {/* TAB 2: Header Info (SCRN03)                                  */}

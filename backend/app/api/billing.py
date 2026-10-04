@@ -930,6 +930,8 @@ def cancel_sales_order(order_no: int, req: OrderCancelRequest, db: Session = Dep
 def list_deliveries_and_invoices(
     search: Optional[str] = Query(None, description="Search by Doc No, Customer"),
     doc_type: Optional[str] = Query(None, description="ALL, 115 (Delivery), 125 (Service), 175 (Sales Tax Inv), RETURN"),
+    date_from: Optional[str] = Query(None, description="Start date DD/MM/YY or YYYY-MM-DD"),
+    date_to: Optional[str] = Query(None, description="End date DD/MM/YY or YYYY-MM-DD"),
     company_code: Optional[str] = Query(None, description="Company code e.g. 99"),
     branch_code: Optional[str] = Query(None, description="Branch code e.g. 00"),
     department_code: Optional[str] = Query(None, description="Department code e.g. 62"),
@@ -945,6 +947,22 @@ def list_deliveries_and_invoices(
     """
     conditions = ["TRIM(a.\"DNOAM1\") != ''", "a.\"DNOAM1\" IS NOT NULL"]
     params: Dict[str, Any] = {"limit": limit, "offset": offset}
+
+    if date_from and date_from.strip():
+        try:
+            df_num = parse_date_to_as400_yymmdd(date_from)
+            conditions.append('a."IDTAM1" >= :date_from_num')
+            params["date_from_num"] = df_num
+        except Exception:
+            pass
+
+    if date_to and date_to.strip():
+        try:
+            dt_num = parse_date_to_as400_yymmdd(date_to)
+            conditions.append('a."IDTAM1" <= :date_to_num')
+            params["date_to_num"] = dt_num
+        except Exception:
+            pass
 
     if company_code:
         conditions.append('(TRIM(a."CMPAM1") = :cmp OR a."CMPAM1" IS NULL)')
@@ -1684,6 +1702,8 @@ def update_sales_invoice(doc_no: str, req: UpdateInvoiceRequest, db: Session = D
 def list_credit_notes(
     search: Optional[str] = Query(None, description="Search by Doc No, Customer, or Ref Invoice"),
     doc_type: Optional[str] = Query("ALL", description="ALL, CREDIT_ONLY, DEBIT_ONLY, RETURN"),
+    date_from: Optional[str] = Query(None, description="Start date DD/MM/YY or YYYY-MM-DD"),
+    date_to: Optional[str] = Query(None, description="End date DD/MM/YY or YYYY-MM-DD"),
     company_code: Optional[str] = Query("99", description="Company code"),
     branch_code: Optional[str] = Query("00", description="Branch code"),
     department_code: Optional[str] = Query(None, description="Department code"),
@@ -1701,6 +1721,24 @@ def list_credit_notes(
 
     cond_m2 = []
     cond_m1 = []
+
+    if date_from and date_from.strip():
+        try:
+            df_num = parse_date_to_as400_yymmdd(date_from)
+            cond_m2.append('m2."DDTAM2" >= :df_num')
+            cond_m1.append('m1."IDTAM1" >= :df_num')
+            params["df_num"] = df_num
+        except Exception:
+            pass
+
+    if date_to and date_to.strip():
+        try:
+            dt_num = parse_date_to_as400_yymmdd(date_to)
+            cond_m2.append('m2."DDTAM2" <= :dt_num')
+            cond_m1.append('m1."IDTAM1" <= :dt_num')
+            params["dt_num"] = dt_num
+        except Exception:
+            pass
 
     if company_code:
         params["cmp"] = company_code.strip()
