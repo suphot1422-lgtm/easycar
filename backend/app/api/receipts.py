@@ -226,9 +226,8 @@ def list_billing_notes(
             WHERE {where_clause}
             GROUP BY x."CMPRTX", x."BRNRTX", x."DNORTX", x."DCDRTX"
             ORDER BY 
-                (CASE WHEN TRIM(MAX(x."CNORTX")) ~ '^[0-9]' THEN 2 ELSE 1 END),
-                TRIM(MAX(x."CNORTX")) ASC,
-                x."DNORTX" DESC
+                x."DNORTX" DESC,
+                x."BRNRTX" ASC
             LIMIT :limit OFFSET :offset
         """)
         rows = db.execute(sql_query, params).mappings().fetchall()
@@ -237,8 +236,8 @@ def list_billing_notes(
         for r in rows:
             billing_d = format_as400_date(r["billing_date_num"])
             due_d = format_as400_date(r["due_date_num"])
-            if not due_d or due_d == "-":
-                due_d = billing_d
+            if not due_d:
+                due_d = "-"
 
             items.append({
                 "company_code": (r["company_code"] or "").strip(),
@@ -291,9 +290,8 @@ def list_billing_notes(
             LEFT JOIN iszdta."BIKCM1" c ON TRIM(x."CNORTX") = TRIM(c."CNOCM1")
             WHERE {where_clause}
             ORDER BY 
-                (CASE WHEN TRIM(x."CNORTX") ~ '^[0-9]' THEN 2 ELSE 1 END),
-                TRIM(x."CNORTX") ASC,
                 x."DNORTX" DESC,
+                x."BRNRTX" ASC,
                 x."SEQRTX" ASC
             LIMIT :limit OFFSET :offset
         """)
@@ -303,8 +301,8 @@ def list_billing_notes(
         for r in rows:
             billing_d = format_as400_date(r["billing_date_num"])
             due_d = format_as400_date(r["due_date_num"])
-            if not due_d or due_d == "-":
-                due_d = billing_d
+            if not due_d:
+                due_d = "-"
 
             items.append({
                 "company_code": (r["company_code"] or "").strip(),
@@ -403,8 +401,8 @@ def get_billing_note_detail(
     total_amount = sum(float(r["amount"]) for r in rows)
     b_date = format_as400_date(first["billing_date_num"])
     d_date = format_as400_date(first["due_date_num"])
-    if not d_date or d_date == "-":
-        d_date = b_date
+    if not d_date:
+        d_date = "-"
 
     company_code_val = (first["company_code"] or "99").strip()
     company_name = "บ.ระยองอีซูซุเซลส์ จก." if company_code_val == "99" else f"บริษัท {company_code_val}"
@@ -414,8 +412,8 @@ def get_billing_note_detail(
     items = []
     for r in rows:
         r_due = format_as400_date(r["due_date_num"])
-        if not r_due or r_due == "-":
-            r_due = format_as400_date(r["billing_date_num"])
+        if not r_due:
+            r_due = "-"
 
         items.append({
             "sequence": int(r["sequence"] or 0),

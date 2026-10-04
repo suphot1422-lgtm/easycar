@@ -252,13 +252,12 @@ export default function ARM200CPage() {
     searchInputRef.current?.focus()
   }
 
-  // ─── Pagination & Sorting (EBCDIC standard) ───
+  // ─── Pagination & Sorting: Document Number Descending (Latest first) ───
   const sortedData = useMemo(() => {
     return [...data].sort((a, b) => {
-      // Sort by customer code EBCDIC standard (letters first, then numbers)
-      const custDiff = as400SortCompare(a.customer_code, b.customer_code)
-      if (custDiff !== 0) return custDiff
-      return (Number(b.billing_no) || 0) - (Number(a.billing_no) || 0)
+      const docDiff = (Number(b.billing_no) || 0) - (Number(a.billing_no) || 0)
+      if (docDiff !== 0) return docDiff
+      return (a.branch_code || "").localeCompare(b.branch_code || "")
     })
   }, [data])
 
@@ -614,51 +613,64 @@ export default function ARM200CPage() {
 
   return (
     <div className="flex flex-col min-h-screen bg-slate-50 dark:bg-slate-950 font-sans pb-16">
-      {/* ─── Page Header ─── */}
-      <div className="bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-6 py-4">
-        <div className="flex flex-wrap items-center justify-between gap-4">
+      {/* ─── Compact Header Bar ─── */}
+      <div className="bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-4 py-2.5 shadow-xs">
+        <div className="flex flex-wrap items-center justify-between gap-3 max-w-[1600px] mx-auto w-full">
           <div className="flex items-center gap-3">
-            <Badge className="bg-emerald-700 hover:bg-emerald-800 text-white font-mono text-sm px-2.5 py-1 tracking-wider shadow-sm">
+            <Badge className="bg-emerald-700 hover:bg-emerald-800 text-white font-mono text-xs px-2.5 py-0.5 tracking-wider shadow-xs">
               ARM200C
             </Badge>
             <div>
-              <h1 className="text-xl font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                <FileText className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
+              <h1 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                <FileText className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
                 ออกใบวางบิล อ้างถึงใบกำกับภาษี
-                <span className="text-xs font-normal text-slate-500 dark:text-slate-400">
+                <span className="text-xs font-normal text-slate-500 dark:text-slate-400 hidden sm:inline">
                   (Billing Notes Issuance & Inquiry)
                 </span>
               </h1>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">
                 ระบบบัญชีลูกหนี้การค้า (Accounts Receivable) — ต้นฉบับ AS/400 BIKRTX & BIKAM1
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          {/* Inline Summary Totals & Actions */}
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="flex items-center gap-1.5 px-2.5 py-1 bg-slate-100 dark:bg-slate-800 rounded-md border border-slate-200 dark:border-slate-700 text-xs">
+              <span className="text-slate-500 dark:text-slate-400">ใบวางบิลในระบบ:</span>
+              <span className="font-bold text-slate-900 dark:text-white font-mono">{totalCount.toLocaleString()}</span>
+              <span className="text-slate-400 text-[10px]">ใบ</span>
+            </div>
+
+            <div className="flex items-center gap-1.5 px-2.5 py-1 bg-emerald-50 dark:bg-emerald-950/40 rounded-md border border-emerald-200 dark:border-emerald-800 text-xs">
+              <span className="text-emerald-700 dark:text-emerald-400">ยอดเงินรวม:</span>
+              <span className="font-bold text-emerald-800 dark:text-emerald-300 font-mono">{formatCurrency(totalAmountSum)}</span>
+              <span className="text-emerald-600/70 text-[10px]">บาท</span>
+            </div>
+
             {/* View Mode Toggle */}
             <div className="flex items-center bg-slate-100 dark:bg-slate-800 p-0.5 rounded-lg border border-slate-200 dark:border-slate-700">
               <button
                 type="button"
                 onClick={() => setViewMode("summary")}
                 className={cn(
-                  "px-3 py-1.5 text-xs font-medium rounded-md transition-colors flex items-center gap-1.5",
+                  "px-2.5 py-1 text-xs font-medium rounded-md transition-colors flex items-center gap-1",
                   viewMode === "summary"
-                    ? "bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm"
+                    ? "bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs"
                     : "text-slate-600 dark:text-slate-400 hover:text-slate-900"
                 )}
                 title="แสดงแบบ 1 แถวต่อ 1 ใบวางบิล"
               >
                 <Layers className="w-3.5 h-3.5" />
-                สรุปรายใบวางบิล
+                สรุปรายใบ
               </button>
               <button
                 type="button"
                 onClick={() => setViewMode("detail")}
                 className={cn(
-                  "px-3 py-1.5 text-xs font-medium rounded-md transition-colors flex items-center gap-1.5",
+                  "px-2.5 py-1 text-xs font-medium rounded-md transition-colors flex items-center gap-1",
                   viewMode === "detail"
-                    ? "bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm"
+                    ? "bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs"
                     : "text-slate-600 dark:text-slate-400 hover:text-slate-900"
                 )}
                 title="แสดงแยกตามรายการใบกำกับภาษีอ้างอิง"
@@ -672,30 +684,30 @@ export default function ARM200CPage() {
               variant="outline"
               size="sm"
               onClick={handleExportExcel}
-              className="text-xs border-emerald-300 dark:border-emerald-800 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/40"
+              className="h-8 text-xs border-emerald-300 dark:border-emerald-800 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/40"
             >
-              <FileSpreadsheet className="w-3.5 h-3.5 mr-1.5" />
+              <FileSpreadsheet className="w-3.5 h-3.5 mr-1" />
               Excel
             </Button>
 
             <Button
               size="sm"
               onClick={openCreateWizard}
-              className="text-xs bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm"
+              className="h-8 text-xs bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs"
             >
-              <Plus className="w-3.5 h-3.5 mr-1.5" />
+              <Plus className="w-3.5 h-3.5 mr-1" />
               F6 ออกใบวางบิลใหม่
             </Button>
           </div>
         </div>
       </div>
 
-      {/* ─── Main Content Container ─── */}
-      <div className="p-6 space-y-4 max-w-[1600px] w-full mx-auto flex-1 flex flex-col">
-        {/* ─── Balanced 2-Row Filter Bar ─── */}
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 shadow-sm space-y-3">
+      {/* ─── Main Content Container (Rule 12: Viewport-bounded) ─── */}
+      <div className="p-4 space-y-3 max-w-[1600px] w-full mx-auto flex-1 flex flex-col">
+        {/* ─── Compact 2-Row Filter Bar ─── */}
+        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-3 shadow-xs space-y-2 shrink-0">
           {/* Row 1: Search & Date Range */}
-          <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-center">
+          <div className="grid grid-cols-1 md:grid-cols-12 gap-2.5 items-center">
             <div className="md:col-span-5 relative">
               <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
               <Input
@@ -704,26 +716,27 @@ export default function ARM200CPage() {
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
                 onKeyDown={(e) => e.key === "Enter" && fetchBillingNotes()}
-                className="pl-9 h-9 text-xs bg-slate-50 dark:bg-slate-950 border-slate-300 dark:border-slate-700 rounded-lg focus:ring-1 focus:ring-emerald-500"
+                className="pl-9 h-8 text-xs bg-slate-50 dark:bg-slate-950 border-slate-300 dark:border-slate-700 rounded-md focus:ring-1 focus:ring-emerald-500"
+                placeholder="ค้นหาเลขที่ใบวางบิล / รหัสลูกค้า / ชื่อลูกค้า / เลขที่ใบกำกับ..."
                 maxLength={40}
               />
             </div>
 
             <div className="md:col-span-3 flex items-center gap-1.5">
-              <span className="text-xs text-slate-500 whitespace-nowrap">จากวันที่:</span>
+              <span className="text-xs text-slate-500 whitespace-nowrap min-w-[50px]">จากวันที่:</span>
               <AS400DatePicker
                 value={fromDate}
                 onChange={setFromDate}
-                className="h-9 text-xs"
+                className="h-8 text-xs"
               />
             </div>
 
             <div className="md:col-span-3 flex items-center gap-1.5">
-              <span className="text-xs text-slate-500 whitespace-nowrap">ถึงวันที่:</span>
+              <span className="text-xs text-slate-500 whitespace-nowrap min-w-[50px]">ถึงวันที่:</span>
               <AS400DatePicker
                 value={toDate}
                 onChange={setToDate}
-                className="h-9 text-xs"
+                className="h-8 text-xs"
               />
             </div>
 
@@ -733,7 +746,7 @@ export default function ARM200CPage() {
                 size="sm"
                 onClick={fetchBillingNotes}
                 disabled={loading}
-                className="h-9 px-3 text-xs w-full"
+                className="h-8 px-3 text-xs w-full"
                 title="F5 รีเฟรชข้อมูล"
               >
                 <RefreshCw className={cn("w-3.5 h-3.5", loading && "animate-spin")} />
@@ -742,13 +755,13 @@ export default function ARM200CPage() {
           </div>
 
           {/* Row 2: Department, Doc Code, Branch, and Reset */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3 pt-2 border-t border-slate-100 dark:border-slate-800/60 items-center">
-            <div className="flex items-center gap-2">
-              <span className="text-xs text-slate-500 whitespace-nowrap min-w-[48px]">แผนก:</span>
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-2.5 pt-2 border-t border-slate-100 dark:border-slate-800/60 items-center">
+            <div className="flex items-center gap-1.5">
+              <span className="text-xs text-slate-500 whitespace-nowrap min-w-[36px]">แผนก:</span>
               <select
                 value={selectedDept}
                 onChange={(e) => setSelectedDept(e.target.value)}
-                className="h-8 text-xs bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-md px-2 w-full focus:outline-none focus:ring-1 focus:ring-emerald-500 text-slate-800 dark:text-slate-200"
+                className="h-7 text-xs bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded px-2 w-full focus:outline-none focus:ring-1 focus:ring-emerald-500 text-slate-800 dark:text-slate-200"
               >
                 <option value="ALL">ทุกแผนก (All)</option>
                 <option value="01">01 — แผนกอะไหล่ (Parts)</option>
@@ -757,12 +770,12 @@ export default function ARM200CPage() {
               </select>
             </div>
 
-            <div className="flex items-center gap-2">
-              <span className="text-xs text-slate-500 whitespace-nowrap min-w-[60px]">รหัสเอกสาร:</span>
+            <div className="flex items-center gap-1.5">
+              <span className="text-xs text-slate-500 whitespace-nowrap min-w-[55px]">รหัสเอกสาร:</span>
               <select
                 value={selectedDocCode}
                 onChange={(e) => setSelectedDocCode(e.target.value)}
-                className="h-8 text-xs bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-md px-2 w-full focus:outline-none focus:ring-1 focus:ring-emerald-500 text-slate-800 dark:text-slate-200"
+                className="h-7 text-xs bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded px-2 w-full focus:outline-none focus:ring-1 focus:ring-emerald-500 text-slate-800 dark:text-slate-200"
               >
                 <option value="ALL">ทุกรหัส (All Codes)</option>
                 <option value="125">125 — ใบวางบิล อ้างถึงใบกำกับภาษี</option>
@@ -771,12 +784,12 @@ export default function ARM200CPage() {
               </select>
             </div>
 
-            <div className="flex items-center gap-2">
-              <span className="text-xs text-slate-500 whitespace-nowrap min-w-[40px]">สาขา:</span>
+            <div className="flex items-center gap-1.5">
+              <span className="text-xs text-slate-500 whitespace-nowrap min-w-[32px]">สาขา:</span>
               <select
                 value={selectedBranch}
                 onChange={(e) => setSelectedBranch(e.target.value)}
-                className="h-8 text-xs bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded-md px-2 w-full focus:outline-none focus:ring-1 focus:ring-emerald-500 text-slate-800 dark:text-slate-200"
+                className="h-7 text-xs bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded px-2 w-full focus:outline-none focus:ring-1 focus:ring-emerald-500 text-slate-800 dark:text-slate-200"
               >
                 <option value="ALL">ทุกสาขา (All Branches)</option>
                 <option value="00">00 — สำนักงานใหญ่</option>
@@ -789,7 +802,7 @@ export default function ARM200CPage() {
                 variant="ghost"
                 size="sm"
                 onClick={handleResetFilters}
-                className="h-8 px-3 text-xs text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
+                className="h-7 px-2.5 text-xs text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
               >
                 <X className="w-3.5 h-3.5 mr-1" />
                 ล้างตัวกรอง
@@ -798,56 +811,19 @@ export default function ARM200CPage() {
           </div>
         </div>
 
-        {/* ─── Summary KPI Chips ─── */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-3 shadow-xs">
-            <span className="text-[11px] text-slate-500 dark:text-slate-400 font-medium">
-              จำนวนใบวางบิลในระบบ
-            </span>
-            <div className="text-lg font-bold text-slate-900 dark:text-white mt-0.5">
-              {totalCount.toLocaleString()} <span className="text-xs font-normal text-slate-500">ใบ</span>
-            </div>
-          </div>
-
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-3 shadow-xs">
-            <span className="text-[11px] text-slate-500 dark:text-slate-400 font-medium">
-              ยอดเงินวางบิลรวมทั้งสิ้น
-            </span>
-            <div className="text-lg font-bold text-emerald-600 dark:text-emerald-400 mt-0.5 font-mono">
-              {formatCurrency(totalAmountSum)}
-            </div>
-          </div>
-
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-3 shadow-xs">
-            <span className="text-[11px] text-slate-500 dark:text-slate-400 font-medium">
-              โหมดการแสดงผลปัจจุบัน
-            </span>
-            <div className="text-sm font-semibold text-slate-800 dark:text-slate-200 mt-1 flex items-center gap-1.5">
-              <span className="inline-block w-2 h-2 rounded-full bg-emerald-500"></span>
-              {viewMode === "summary" ? "สรุปรายใบวางบิล (1 ใบ/แถว)" : "แยกรายการใบกำกับ (Itemized)"}
-            </div>
-          </div>
-
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-3 shadow-xs">
-            <span className="text-[11px] text-slate-500 dark:text-slate-400 font-medium">
-              การจัดเรียงลำดับ AS/400
-            </span>
-            <div className="text-xs text-slate-600 dark:text-slate-400 mt-1">
-              EBCDIC Collation (A-Z ก่อน 0-9)
-            </div>
-          </div>
-        </div>
-
-        {/* ─── Table Subfile (Strict PAGE_SIZE = 10) ─── */}
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-sm overflow-hidden flex-1 flex flex-col justify-between">
-          <div className="overflow-x-auto">
+        {/* ─── Table Subfile (Strict PAGE_SIZE = 10, Rule 12 Inner Scroll) ─── */}
+        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-xs overflow-hidden flex-1 flex flex-col justify-between">
+          <div className="overflow-auto max-h-[calc(100vh-320px)] min-h-[380px] relative scrollbar-thin">
             <Table>
-              <TableHeader className="bg-slate-100/80 dark:bg-slate-800/80">
-                <TableRow className="border-b border-slate-200 dark:border-slate-700">
+              <TableHeader className="bg-slate-100/90 dark:bg-slate-800/90 sticky top-0 z-10 backdrop-blur-xs border-b border-slate-200 dark:border-slate-700">
+                <TableRow className="border-b border-slate-200 dark:border-slate-700 hover:bg-transparent">
                   <TableHead className="w-12 text-center text-xs font-bold text-slate-700 dark:text-slate-200">
                     ลำดับ
                   </TableHead>
-                  <TableHead className="w-28 text-center text-xs font-bold text-slate-700 dark:text-slate-200">
+                  <TableHead className="w-24 text-center text-xs font-bold text-slate-700 dark:text-slate-200">
+                    สาขา
+                  </TableHead>
+                  <TableHead className="w-24 text-center text-xs font-bold text-slate-700 dark:text-slate-200">
                     เลขที่ใบวางบิล
                   </TableHead>
                   <TableHead className="w-24 text-center text-xs font-bold text-slate-700 dark:text-slate-200">
@@ -867,7 +843,7 @@ export default function ARM200CPage() {
                   </TableHead>
                   {viewMode === "summary" ? (
                     <>
-                      <TableHead className="w-20 text-center text-xs font-bold text-slate-700 dark:text-slate-200">
+                      <TableHead className="w-16 text-center text-xs font-bold text-slate-700 dark:text-slate-200">
                         รายการ
                       </TableHead>
                       <TableHead className="text-left text-xs font-bold text-slate-700 dark:text-slate-200 max-w-[250px]">
@@ -884,13 +860,13 @@ export default function ARM200CPage() {
                       </TableHead>
                     </>
                   )}
-                  <TableHead className="w-32 text-right text-xs font-bold text-slate-700 dark:text-slate-200">
+                  <TableHead className="w-28 text-right text-xs font-bold text-slate-700 dark:text-slate-200">
                     ยอดเงิน (บาท)
                   </TableHead>
                   <TableHead className="w-20 text-center text-xs font-bold text-slate-700 dark:text-slate-200">
                     สถานะ
                   </TableHead>
-                  <TableHead className="w-28 text-center text-xs font-bold text-slate-700 dark:text-slate-200">
+                  <TableHead className="w-24 text-center text-xs font-bold text-slate-700 dark:text-slate-200">
                     จัดการ
                   </TableHead>
                 </TableRow>
@@ -899,7 +875,7 @@ export default function ARM200CPage() {
               <TableBody>
                 {loading ? (
                   <TableRow>
-                    <TableCell colSpan={12} className="h-48 text-center text-slate-500">
+                    <TableCell colSpan={13} className="h-48 text-center text-slate-500">
                       <div className="flex flex-col items-center justify-center gap-2">
                         <RefreshCw className="w-6 h-6 animate-spin text-emerald-600" />
                         <span className="text-xs">กำลังโหลดข้อมูลใบวางบิลจากฐานข้อมูล AS/400...</span>
@@ -908,7 +884,7 @@ export default function ARM200CPage() {
                   </TableRow>
                 ) : currentPageRows.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={12} className="h-48 text-center text-slate-500">
+                    <TableCell colSpan={13} className="h-48 text-center text-slate-500">
                       <div className="flex flex-col items-center justify-center gap-2">
                         <FileText className="w-8 h-8 text-slate-400" />
                         <span className="text-sm font-medium">ไม่พบรายการใบวางบิลตามเงื่อนไขที่กำหนด</span>
@@ -921,7 +897,6 @@ export default function ARM200CPage() {
                 ) : (
                   currentPageRows.map((row, index) => {
                     const isSelected = selectedRowIndex === index
-                    const isCorporate = row.customer_code.startsWith("2")
                     const rowNo = (page - 1) * PAGE_SIZE + index + 1
                     const amountVal = row.total_amount ?? row.amount ?? 0
 
@@ -944,6 +919,20 @@ export default function ARM200CPage() {
                           {rowNo}
                         </TableCell>
 
+                        <TableCell className="text-center font-mono">
+                          <Badge
+                            variant="outline"
+                            className={cn(
+                              "text-[10px] px-1.5 py-0 font-mono font-medium",
+                              row.branch_code === "00"
+                                ? "border-slate-300 text-slate-700 dark:text-slate-300 bg-slate-50 dark:bg-slate-800"
+                                : "border-sky-300 text-sky-700 dark:text-sky-300 bg-sky-50 dark:bg-sky-950"
+                            )}
+                          >
+                            {row.branch_code === "00" ? "00 สนง.ใหญ่" : `${row.branch_code} สาขา ${row.branch_code}`}
+                          </Badge>
+                        </TableCell>
+
                         <TableCell className="text-center font-mono font-bold text-emerald-700 dark:text-emerald-400">
                           <span className="bg-emerald-100/60 dark:bg-emerald-950/60 px-2 py-0.5 rounded border border-emerald-300 dark:border-emerald-800">
                             {row.billing_no}
@@ -955,22 +944,9 @@ export default function ARM200CPage() {
                         </TableCell>
 
                         <TableCell className="text-left">
-                          <div className="flex items-center gap-1.5">
-                            <span className="truncate max-w-[260px] font-medium" title={row.customer_name}>
-                              {row.customer_name}
-                            </span>
-                            <Badge
-                              variant="outline"
-                              className={cn(
-                                "text-[10px] px-1 py-0 font-normal shrink-0",
-                                isCorporate
-                                  ? "border-blue-300 text-blue-700 dark:border-blue-800 dark:text-blue-400 bg-blue-50/50"
-                                  : "border-slate-300 text-slate-600 dark:border-slate-700 dark:text-slate-400 bg-slate-50/50"
-                              )}
-                            >
-                              {isCorporate ? "นิติบุคคล" : "บุคคล"}
-                            </Badge>
-                          </div>
+                          <span className="truncate max-w-[280px] font-medium text-slate-800 dark:text-slate-200 block" title={row.customer_name}>
+                            {row.customer_name}
+                          </span>
                         </TableCell>
 
                         <TableCell className="text-center font-mono text-slate-600 dark:text-slate-400">
@@ -978,7 +954,11 @@ export default function ARM200CPage() {
                         </TableCell>
 
                         <TableCell className="text-center font-mono text-slate-600 dark:text-slate-400">
-                          {row.due_date}
+                          {row.due_date && row.due_date !== "-" ? (
+                            row.due_date
+                          ) : (
+                            <span className="text-slate-300 dark:text-slate-600">-</span>
+                          )}
                         </TableCell>
 
                         <TableCell className="text-center">
