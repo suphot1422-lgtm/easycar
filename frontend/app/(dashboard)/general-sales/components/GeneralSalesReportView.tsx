@@ -14,6 +14,12 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
+import {
   Search,
   RefreshCw,
   Printer,
@@ -21,9 +27,18 @@ import {
   LogOut,
   ChevronLeft,
   ChevronRight,
+  Building2,
+  CheckCircle2,
+  Clock,
+  X,
+  FileText,
 } from "lucide-react"
-import { formatCurrency, cn, as400SortCompare } from "@/lib/utils"
+import { formatCurrency, cn, as400SortCompare, thaiBahtText } from "@/lib/utils"
 import { exportReportToExcel } from "@/lib/report-exporter"
+import { AS400DatePicker } from "@/components/ui/as400-date-picker"
+
+// AGENTS.md Rule 12: Default 10 rows per page according to AS/400 screen standard
+const PAGE_SIZE = 10
 
 export interface ReportColumn {
   header: string
@@ -50,21 +65,21 @@ interface GeneralSalesReportViewProps {
   defaultFilters?: Record<string, string>
   amountKey?: string
   sortKey?: string
+  dateKey?: string
   onRowClick?: (row: any) => void
 }
-
-const PAGE_SIZE = 12
 
 export function GeneralSalesReportView({
   reportCode,
   reportTitle,
-  as400Source = "ISZLIB/CUSSRC",
+  as400Source = "ISZLIB/DAYSRC",
   endpoint,
   columns,
   filterOptions = [],
   defaultFilters = {},
   amountKey = "total_amount",
   sortKey,
+  dateKey = "order_date_formatted",
   onRowClick,
 }: GeneralSalesReportViewProps) {
   const router = useRouter()
@@ -72,9 +87,15 @@ export function GeneralSalesReportView({
   const [loading, setLoading] = useState(true)
   const [searchQuery, setSearchQuery] = useState("")
   const [filters, setFilters] = useState<Record<string, string>>(defaultFilters)
+  const [fromDate, setFromDate] = useState("")
+  const [toDate, setToDate] = useState("")
   const [page, setPage] = useState(1)
   const [selectedRowIndex, setSelectedRowIndex] = useState<number | null>(null)
 
+  // Print Preview Modal State
+  const [isPrintModalOpen, setIsPrintModalOpen] = useState(false)
+
+  // Fetch Data from API
   const fetchData = useCallback(async () => {
     setLoading(true)
     try {
@@ -108,32 +129,87 @@ export function GeneralSalesReportView({
   useEffect(() => {
     setPage(1)
     setSelectedRowIndex(null)
-  }, [searchQuery, filters])
+  }, [searchQuery, filters, fromDate, toDate])
 
-  // Keyboard navigation
+  // Global Keyboard Navigation
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
+      if (isPrintModalOpen) {
+        if (e.key === "F12" || e.key === "Escape") {
+          e.preventDefault()
+          setIsPrintModalOpen(false)
+        }
+        return
+      }
+
+      const isInput = ["INPUT", "TEXTAREA", "SELECT"].includes((e.target as HTMLElement)?.tagName)
+
       if (e.key === "F3") {
         e.preventDefault()
         router.push("/general-sales")
-      } else if (e.key === "F10") {
+      } else if (e.key === "F5") {
         e.preventDefault()
         fetchData()
+      } else if (e.key === "F8") {
+        e.preventDefault()
+        setIsPrintModalOpen(true)
+      } else if (e.key === "ArrowDown" && !isInput) {
+        e.preventDefault()
+        setSelectedRowIndex((prev) => (prev === null ? 0 : Math.min(items.length - 1, prev + 1)))
+      } else if (e.key === "ArrowUp" && !isInput) {
+        e.preventDefault()
+        setSelectedRowIndex((prev) => (prev === null ? 0 : Math.max(0, prev - 1)))
       }
     }
     window.addEventListener("keydown", handleKeyDown)
     return () => window.removeEventListener("keydown", handleKeyDown)
-  }, [router, fetchData])
+  }, [router, fetchData, isPrintModalOpen, items.length])
+
+  // Filter items by Search Query & Date Range
+  const filteredItems = useMemo(() => {
+    return items.filter((item) => {
+      // Date filter
+      if (fromDate || toDate) {
+        const itemDateStr = String(item[dateKey] || item.doc_date_formatted || item.order_date_formatted || "")
+        // format is DD/MM/YY
+        if (itemDateStr && itemDateStr !== "-") {
+          const parts = itemDateStr.split("/")
+          if (parts.length === 3) {
+            const itemD = parseInt(parts[0], 10)
+            const itemM = parseInt(parts[1], 10)
+            const itemY = parseInt(parts[2], 10)
+            const itemVal = itemY * 10000 + itemM * 100 + itemD
+
+            if (fromDate) {
+              const fParts = fromDate.split("/")
+              if (fParts.length === 3) {
+                const fVal = parseInt(fParts[2], 10) * 10000 + parseInt(fParts[1], 10) * 100 + parseInt(fParts[0], 10)
+                if (itemVal < fVal) return false
+              }
+            }
+            if (toDate) {
+              const tParts = toDate.split("/")
+              if (tParts.length === 3) {
+                const tVal = parseInt(tParts[2], 10) * 10000 + parseInt(tParts[1], 10) * 100 + parseInt(tParts[0], 10)
+                if (itemVal > tVal) return false
+              }
+            }
+          }
+        }
+      }
+      return true
+    })
+  }, [items, dateKey, fromDate, toDate])
 
   // Client-side sort using AS/400 EBCDIC standard (letters before numbers)
   const sortedItems = useMemo(() => {
-    if (!sortKey) return items
-    return [...items].sort((a, b) =>
+    if (!sortKey) return filteredItems
+    return [...filteredItems].sort((a, b) =>
       as400SortCompare(String(a[sortKey] || ""), String(b[sortKey] || ""))
     )
-  }, [items, sortKey])
+  }, [filteredItems, sortKey])
 
-  // Pagination
+  // Pagination (Rule 12: PAGE_SIZE = 10)
   const totalPages = Math.max(1, Math.ceil(sortedItems.length / PAGE_SIZE))
   const paginatedItems = useMemo(() => {
     const start = (page - 1) * PAGE_SIZE
@@ -142,15 +218,20 @@ export function GeneralSalesReportView({
 
   // Sum of total amount
   const totalAmountSum = useMemo(() => {
-    return items.reduce((sum, item) => sum + (Number(item[amountKey]) || 0), 0)
-  }, [items, amountKey])
+    return sortedItems.reduce((sum, item) => sum + (Number(item[amountKey]) || 0), 0)
+  }, [sortedItems, amountKey])
 
-  // Export Excel
+  // Export Excel (.xlsx)
   const handleExportExcel = () => {
     exportReportToExcel({
       reportCode,
       reportTitle,
-      params: { "บริษัท": "99", ...filters },
+      params: {
+        "บริษัท": "99 — บ.ระยองอีซูซุเซลส์ จก.",
+        "สาขา": "00 — สำนักงานใหญ่",
+        "ช่วงวันที่": fromDate || toDate ? `${fromDate || "เริ่ม"} ถึง ${toDate || "ปัจจุบัน"}` : "ทั้งหมด",
+        ...filters,
+      },
       headers: ["ลำดับ", ...columns.map((c) => c.header)],
       rows: sortedItems.map((item, idx) => [
         idx + 1,
@@ -161,45 +242,115 @@ export function GeneralSalesReportView({
         }),
       ]),
       summary: {
-        "จำนวนรายการ": `${items.length} รายการ`,
-        "ยอดเงินรวม": totalAmountSum,
+        "จำนวนรายการ": `${sortedItems.length} รายการ`,
+        "ยอดเงินรวมสุทธิ": totalAmountSum,
       },
     })
   }
 
-  // Print view
-  const handlePrint = () => {
-    window.print()
+  // Print using Isolated Iframe Engine (Rule 28)
+  const handlePrintDocument = () => {
+    const printContent = document.getElementById(`printable-${reportCode.toLowerCase()}`)
+    if (!printContent) return
+
+    const iframe = document.createElement("iframe")
+    iframe.style.position = "fixed"
+    iframe.style.right = "0"
+    iframe.style.bottom = "0"
+    iframe.style.width = "0"
+    iframe.style.height = "0"
+    iframe.style.border = "0"
+    document.body.appendChild(iframe)
+
+    const doc = iframe.contentWindow?.document
+    if (!doc) return
+
+    doc.open()
+    doc.write(`
+      <!DOCTYPE html>
+      <html>
+        <head>
+          <title>${reportCode} - ${reportTitle}</title>
+          <style>
+            @page { size: A4 landscape; margin: 10mm; }
+            body { font-family: 'Sarabun', -apple-system, sans-serif; font-size: 11px; color: #1e293b; margin: 0; padding: 12px; }
+            .header { text-align: center; border-bottom: 2px solid #0f172a; padding-bottom: 8px; margin-bottom: 12px; }
+            .header h1 { font-size: 15px; margin: 0 0 4px 0; color: #0f172a; }
+            .header h2 { font-size: 13px; font-weight: normal; margin: 0; color: #475569; }
+            .meta { display: flex; justify-content: space-between; font-size: 10px; color: #64748b; margin-top: 6px; }
+            table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 10.5px; }
+            th { background-color: #f1f5f9; border: 1px solid #cbd5e1; padding: 5px 6px; text-align: left; font-weight: 600; font-size: 10px; }
+            td { border: 1px solid #cbd5e1; padding: 5px 6px; }
+            .text-center { text-align: center; }
+            .text-right { text-align: right; }
+            .font-mono { font-family: monospace; }
+            .signatures { display: grid; grid-template-columns: repeat(3, 1fr); gap: 40px; margin-top: 40px; text-align: center; font-size: 10px; }
+            .sig-line { border-bottom: 1px dashed #94a3b8; height: 35px; margin-bottom: 6px; }
+          </style>
+        </head>
+        <body>
+          ${printContent.innerHTML}
+        </body>
+      </html>
+    `)
+    doc.close()
+
+    iframe.contentWindow?.focus()
+    setTimeout(() => {
+      iframe.contentWindow?.print()
+      setTimeout(() => document.body.removeChild(iframe), 1000)
+    }, 500)
   }
+
+  // Today DMY (AS/400 2-digit year)
+  const todayDMY = useMemo(() => {
+    const d = new Date()
+    const dd = String(d.getDate()).padStart(2, "0")
+    const mm = String(d.getMonth() + 1).padStart(2, "0")
+    const yy = String(d.getFullYear()).slice(-2)
+    return `${dd}/${mm}/${yy}`
+  }, [])
 
   return (
     <div className="flex flex-col min-h-[calc(100vh-4rem)] bg-background text-foreground">
-      {/* Header Banner */}
+      {/* ─── Top Header Banner (Exact AS/400 Standard - ARM120C / ARM150C Blueprint) ─── */}
       <div className="flex items-center justify-between px-3 py-1.5 border-b border-border/60 bg-muted/20 shrink-0">
         <div className="flex items-center gap-2">
-          <Badge className="font-mono text-xs bg-slate-800 text-white hover:bg-slate-700">
+          <Badge className="font-mono text-xs bg-slate-900 text-white hover:bg-slate-800 shadow-sm">
             {reportCode}
           </Badge>
-          <span className="font-semibold text-sm">{reportTitle}</span>
-          <span className="text-xs text-muted-foreground hidden sm:inline">
+          <span className="font-bold text-sm text-slate-800 dark:text-slate-200">
+            {reportTitle}
+          </span>
+          <span className="text-xs text-muted-foreground hidden md:inline">
             [{as400Source}]
           </span>
         </div>
-        <div className="flex items-center gap-1.5">
+
+        {/* Company & Branch Standard */}
+        <div className="flex items-center gap-3 text-xs">
+          <div className="hidden sm:flex items-center gap-1.5 px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 border border-slate-200 text-slate-700 dark:text-slate-300">
+            <Building2 className="h-3 w-3 text-slate-500" />
+            <span>99 — บ.ระยองอีซูซุเซลส์ จก. (00 — สำนักงานใหญ่)</span>
+            <span className="font-mono text-[10px] text-slate-400">งวด 01/26 (ปี 2569)</span>
+          </div>
+
           <Button
             size="sm"
             variant="outline"
-            className="h-7 text-xs px-2 text-slate-600"
+            className="h-7 text-xs px-2.5 text-slate-600 gap-1 border-slate-300 cursor-pointer"
             onClick={fetchData}
-            title="รีเฟรช (F10)"
+            disabled={loading}
+            title="รีเฟรชข้อมูล (F5)"
           >
-            <RefreshCw className={cn("h-3.5 w-3.5", loading && "animate-spin")} />
+            <RefreshCw className={cn("h-3.5 w-3.5", loading && "animate-spin text-blue-600")} />
+            <span className="hidden sm:inline">รีเฟรช (F5)</span>
           </Button>
         </div>
       </div>
 
-      {/* Filter Row */}
-      <div className="flex flex-wrap items-center gap-2 px-3 py-1.5 border-b border-border/40 bg-muted/10 shrink-0 text-xs">
+      {/* ─── Filter Row (Compact Single Line - AS/400 Standard) ───────────── */}
+      <div className="flex items-center gap-2 px-3 py-1.5 border-b border-border/40 bg-muted/10 shrink-0 text-xs flex-wrap">
         <div className="relative flex-1 min-w-[200px] max-w-sm">
           <Search className="absolute left-2.5 top-2 h-3.5 w-3.5 text-muted-foreground" />
           <Input
@@ -213,6 +364,26 @@ export function GeneralSalesReportView({
           />
         </div>
 
+        {/* Date Range Filters (AS/400 Daily Date Filter Standard) */}
+        <div className="flex items-center gap-1.5">
+          <span className="text-muted-foreground">วันที่:</span>
+          <div className="w-28">
+            <AS400DatePicker
+              value={fromDate}
+              onChange={setFromDate}
+              className="h-7 text-xs"
+            />
+          </div>
+          <span className="text-muted-foreground">-</span>
+          <div className="w-28">
+            <AS400DatePicker
+              value={toDate}
+              onChange={setToDate}
+              className="h-7 text-xs"
+            />
+          </div>
+        </div>
+
         {filterOptions.map((f) => (
           <select
             key={f.key}
@@ -220,7 +391,7 @@ export function GeneralSalesReportView({
             onChange={(e) =>
               setFilters((prev) => ({ ...prev, [f.key]: e.target.value }))
             }
-            className="h-7 px-2 border border-border rounded text-xs bg-background outline-none font-mono"
+            className="h-7 px-2 border border-border rounded text-xs bg-background outline-none font-medium cursor-pointer"
           >
             {f.options.map((opt) => (
               <option key={opt.value} value={opt.value}>
@@ -233,29 +404,41 @@ export function GeneralSalesReportView({
         <Button
           size="sm"
           variant="outline"
-          className="h-7 text-xs px-2.5"
+          className="h-7 text-xs px-3 border-slate-300 cursor-pointer"
           onClick={fetchData}
         >
           ค้นหา (Enter)
         </Button>
-        {(searchQuery || Object.values(filters).some((v) => v !== "ALL")) && (
+
+        {(searchQuery || fromDate || toDate || Object.values(filters).some((v) => v !== "ALL")) && (
           <Button
             size="sm"
             variant="ghost"
-            className="h-7 text-xs px-2 text-muted-foreground"
+            className="h-7 text-xs px-2 text-muted-foreground cursor-pointer"
             onClick={() => {
               setSearchQuery("")
+              setFromDate("")
+              setToDate("")
               setFilters(defaultFilters)
             }}
           >
             ล้างตัวกรอง
           </Button>
         )}
+
+        {/* Quick action helper hint */}
+        <div className="ml-auto text-[11px] text-muted-foreground hidden lg:flex items-center gap-2">
+          <span>💡 ดับเบิลคลิกแถวเพื่อดูตัวอย่าง/พิมพ์</span>
+          <span>•</span>
+          <span>F8: พิมพ์รายงาน</span>
+          <span>•</span>
+          <span>F3: ออก</span>
+        </div>
       </div>
 
-      {/* Data Table */}
+      {/* ─── Main Subfile Table ───────────────────────────────────────────── */}
       <div className="flex-1 overflow-auto p-2">
-        <div className="border border-border rounded overflow-hidden bg-card">
+        <div className="border border-border rounded overflow-hidden bg-card shadow-sm">
           <Table>
             <TableHeader className="bg-muted/70">
               <TableRow className="h-7 border-b border-border/80">
@@ -268,8 +451,8 @@ export function GeneralSalesReportView({
                     style={{ width: col.width }}
                     className={cn(
                       "h-7 py-1 px-2.5 text-[11px] font-semibold text-slate-700",
-                      col.align === "right" && "text-right",
-                      col.align === "center" && "text-center",
+                      col.align === "right" && "text-right font-mono",
+                      col.align === "center" && "text-center font-mono",
                       col.className
                     )}
                   >
@@ -283,19 +466,25 @@ export function GeneralSalesReportView({
                 <TableRow>
                   <TableCell
                     colSpan={columns.length + 1}
-                    className="text-center py-8 text-xs text-muted-foreground"
+                    className="h-40 text-center text-xs text-muted-foreground"
                   >
-                    <RefreshCw className="h-4 w-4 animate-spin inline-block mr-1.5" />
-                    กำลังโหลดข้อมูล...
+                    <div className="flex flex-col items-center justify-center gap-2">
+                      <RefreshCw className="h-5 w-5 animate-spin text-blue-600" />
+                      <span>กำลังโหลดข้อมูลรายงาน {reportCode}...</span>
+                    </div>
                   </TableCell>
                 </TableRow>
               ) : paginatedItems.length === 0 ? (
                 <TableRow>
                   <TableCell
                     colSpan={columns.length + 1}
-                    className="text-center py-8 text-xs text-muted-foreground"
+                    className="h-40 text-center text-xs text-muted-foreground"
                   >
-                    ไม่พบข้อมูลที่ตรงกับเงื่อนไข
+                    <div className="flex flex-col items-center justify-center gap-1.5">
+                      <FileText className="h-8 w-8 text-slate-300" />
+                      <span className="text-sm font-medium">ไม่พบข้อมูลตามเงื่อนไขที่ระบุ</span>
+                      <span className="text-xs text-slate-400">ลองปรับเปลี่ยนคำค้นหาหรือช่วงวันที่</span>
+                    </div>
                   </TableCell>
                 </TableRow>
               ) : (
@@ -306,13 +495,15 @@ export function GeneralSalesReportView({
                     <TableRow
                       key={item.order_no || item.doc_no || item.job_no || globalIdx}
                       className={cn(
-                        "h-8 border-b border-border/40 text-xs transition-colors hover:bg-muted/40 cursor-pointer",
-                        isSelected && "bg-blue-50/80 dark:bg-blue-950/40 font-medium"
+                        "h-8 py-1 px-2.5 text-xs border-b border-border/60 hover:bg-muted/50 cursor-pointer select-none transition-colors",
+                        isSelected && "bg-blue-50 dark:bg-blue-950/40 ring-1 ring-blue-500/40 font-medium"
                       )}
                       onClick={() => {
                         setSelectedRowIndex(globalIdx)
                         if (onRowClick) onRowClick(item)
                       }}
+                      onDoubleClick={() => setIsPrintModalOpen(true)}
+                      title="คลิกเพื่อเลือก หรือดับเบิลคลิกเพื่อดูตัวอย่าง/พิมพ์ (Enter)"
                     >
                       <TableCell className="h-8 py-1 px-2.5 text-center text-muted-foreground font-mono text-[11px]">
                         {globalIdx + 1}
@@ -332,27 +523,37 @@ export function GeneralSalesReportView({
                             {col.format === "currency" ? (
                               <span
                                 className={cn(
-                                  "font-mono font-medium",
-                                  Number(val) < 0 ? "text-red-600" : "text-slate-800"
+                                  "font-mono font-bold",
+                                  Number(val) < 0 ? "text-rose-600" : "text-emerald-700 dark:text-emerald-400"
                                 )}
                               >
                                 {formatCurrency(Number(val) || 0)}
                               </span>
                             ) : col.format === "date" ? (
-                              <span className="font-mono text-slate-700">
+                              <span className="font-mono text-slate-600 dark:text-slate-400">
                                 {val || "-"}
                               </span>
                             ) : col.format === "badge" ? (
                               <Badge
-                                variant={val ? "default" : "secondary"}
+                                variant="outline"
                                 className={cn(
-                                  "text-[10px] px-1.5 py-0 font-normal",
-                                  val
-                                    ? "bg-emerald-600 hover:bg-emerald-700 text-white"
-                                    : "bg-slate-200 text-slate-700"
+                                  "text-[10px] px-1.5 py-0 font-medium gap-1",
+                                  val === true || val === "APPROVED" || val === "A"
+                                    ? "bg-emerald-50 text-emerald-800 border-emerald-300"
+                                    : "bg-amber-50 text-amber-800 border-amber-300"
                                 )}
                               >
-                                {val ? "อนุมัติแล้ว" : "รออนุมัติ"}
+                                {val === true || val === "APPROVED" || val === "A" ? (
+                                  <>
+                                    <CheckCircle2 className="h-3 w-3 text-emerald-600" />
+                                    อนุมัติแล้ว
+                                  </>
+                                ) : (
+                                  <>
+                                    <Clock className="h-3 w-3 text-amber-500" />
+                                    รออนุมัติ
+                                  </>
+                                )}
                               </Badge>
                             ) : (
                               <span>{val !== null && val !== undefined ? String(val) : "-"}</span>
@@ -369,30 +570,33 @@ export function GeneralSalesReportView({
         </div>
       </div>
 
-      {/* APM120 Gold Standard Single-Line Sticky Footer */}
+      {/* ─── Bottom Sticky Footer (Exact AS/400 Standard - ARM120C / ARM150C Blueprint) ─── */}
       <div className="flex items-center justify-between px-3 py-1.5 border-t border-border/80 bg-muted/40 shrink-0 text-xs select-none">
         {/* Left: Summary Metrics */}
-        <div className="flex items-center gap-4 text-muted-foreground">
+        <div className="flex items-center gap-3 text-muted-foreground flex-wrap">
           <span>
-            จำนวน: <strong className="text-foreground font-mono">{items.length}</strong> รายการ
+            รวมทั้งหมด: <strong className="text-foreground font-mono">{sortedItems.length}</strong> รายการ
           </span>
           {totalAmountSum > 0 && (
-            <span>
-              ยอดรวม:{" "}
-              <strong className="text-emerald-700 font-mono font-semibold">
-                {formatCurrency(totalAmountSum)}
-              </strong>{" "}
-              บาท
-            </span>
+            <>
+              <span>•</span>
+              <span>
+                ยอดเงินรวมสุทธิ:{" "}
+                <strong className="text-emerald-800 font-mono font-semibold">
+                  {formatCurrency(totalAmountSum)}
+                </strong>{" "}
+                บาท
+              </span>
+            </>
           )}
         </div>
 
-        {/* Center: Pagination */}
+        {/* Center: Pagination controls */}
         <div className="flex items-center gap-1.5">
           <Button
             size="sm"
             variant="ghost"
-            className="h-6 w-6 p-0 text-muted-foreground"
+            className="h-6 w-6 p-0 text-muted-foreground cursor-pointer"
             onClick={() => setPage((p) => Math.max(1, p - 1))}
             disabled={page <= 1}
           >
@@ -404,7 +608,7 @@ export function GeneralSalesReportView({
           <Button
             size="sm"
             variant="ghost"
-            className="h-6 w-6 p-0 text-muted-foreground"
+            className="h-6 w-6 p-0 text-muted-foreground cursor-pointer"
             onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
             disabled={page >= totalPages}
           >
@@ -417,16 +621,17 @@ export function GeneralSalesReportView({
           <Button
             size="sm"
             variant="outline"
-            className="h-7 text-xs px-2.5 gap-1.5 border-slate-300"
-            onClick={handlePrint}
+            className="h-7 text-xs px-2.5 gap-1.5 border-slate-300 cursor-pointer"
+            onClick={() => setIsPrintModalOpen(true)}
+            title="พิมพ์รายงาน / ดูตัวอย่างเอกสาร (F8)"
           >
             <Printer className="h-3.5 w-3.5 text-slate-600" />
-            พิมพ์รายงาน
+            พิมพ์รายงาน (F8)
           </Button>
           <Button
             size="sm"
             variant="outline"
-            className="h-7 text-xs px-2.5 gap-1.5 border-emerald-300 text-emerald-800 hover:bg-emerald-50"
+            className="h-7 text-xs px-2.5 gap-1.5 border-emerald-300 text-emerald-800 hover:bg-emerald-50 cursor-pointer"
             onClick={handleExportExcel}
           >
             <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-600" />
@@ -435,7 +640,7 @@ export function GeneralSalesReportView({
           <Button
             size="sm"
             variant="default"
-            className="h-7 text-xs px-3 gap-1 bg-slate-900 hover:bg-slate-800 text-white"
+            className="h-7 text-xs px-3 gap-1 bg-slate-900 hover:bg-slate-800 text-white cursor-pointer"
             onClick={() => router.push("/general-sales")}
           >
             <LogOut className="h-3.5 w-3.5" />
@@ -443,6 +648,119 @@ export function GeneralSalesReportView({
           </Button>
         </div>
       </div>
+
+      {/* ─── Print Preview Modal (F8 / AS/400 Isolated Print Standard) ──────── */}
+      <Dialog open={isPrintModalOpen} onOpenChange={setIsPrintModalOpen}>
+        <DialogContent className="max-w-4xl p-0 overflow-hidden bg-white text-slate-900">
+          <DialogHeader className="px-6 py-3.5 bg-slate-100 border-b border-slate-200 flex flex-row items-center justify-between">
+            <DialogTitle className="text-sm font-bold flex items-center gap-2">
+              <Printer className="h-4 w-4 text-slate-700" />
+              พิมพ์รายงาน: {reportCode} — {reportTitle}
+            </DialogTitle>
+            <Button
+              size="sm"
+              onClick={handlePrintDocument}
+              className="h-7 text-xs bg-blue-700 hover:bg-blue-800 text-white font-medium cursor-pointer"
+            >
+              <Printer className="h-3.5 w-3.5 mr-1" />
+              สั่งพิมพ์เอกสาร
+            </Button>
+          </DialogHeader>
+
+          <div className="p-6 overflow-y-auto max-h-[75vh]">
+            <div id={`printable-${reportCode.toLowerCase()}`}>
+              {/* Report Header */}
+              <div className="header">
+                <h1>บริษัท ระยองอีซูซุเซลส์ จำกัด (RAYONG ISUZU SALES CO., LTD.)</h1>
+                <h2>{reportTitle} ({reportCode})</h2>
+                <div className="meta">
+                  <span>เงื่อนไข: บริษัท 99 สำนักงานใหญ่ | ช่วงวันที่: {fromDate || "เริ่ม"} - {toDate || "ปัจจุบัน"}</span>
+                  <span>พิมพ์เมื่อ: {todayDMY} {new Date().toLocaleTimeString("th-TH")}</span>
+                </div>
+              </div>
+
+              {/* Data Table */}
+              <table>
+                <thead>
+                  <tr>
+                    <th className="text-center" style={{ width: "35px" }}>#</th>
+                    {columns.map((c) => (
+                      <th
+                        key={c.key}
+                        className={c.align === "right" ? "text-right" : c.align === "center" ? "text-center" : "text-left"}
+                      >
+                        {c.header}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {sortedItems.map((item, idx) => (
+                    <tr key={idx}>
+                      <td className="text-center font-mono">{idx + 1}</td>
+                      {columns.map((c) => {
+                        const val = item[c.key]
+                        return (
+                          <td
+                            key={c.key}
+                            className={cn(
+                              c.align === "right" && "text-right font-mono",
+                              c.align === "center" && "text-center font-mono"
+                            )}
+                          >
+                            {c.format === "currency"
+                              ? formatCurrency(Number(val) || 0)
+                              : c.format === "badge"
+                              ? val === true || val === "APPROVED" || val === "A" ? "อนุมัติแล้ว" : "รออนุมัติ"
+                              : val ?? "-"}
+                          </td>
+                        )
+                      })}
+                    </tr>
+                  ))}
+                  {/* Summary row */}
+                  {totalAmountSum > 0 && (
+                    <tr style={{ background: "#f8fafc", fontWeight: "bold" }}>
+                      <td colSpan={columns.length} className="text-right">
+                        ยอดเงินรวมสุทธิทั้งสิ้น:
+                      </td>
+                      <td className="text-right font-mono" style={{ color: "#059669" }}>
+                        {formatCurrency(totalAmountSum)}
+                      </td>
+                    </tr>
+                  )}
+                  {totalAmountSum > 0 && (
+                    <tr>
+                      <td colSpan={columns.length + 1} style={{ background: "#f1f5f9" }}>
+                        <strong>จำนวนเงินตัวอักษร:</strong> {thaiBahtText(totalAmountSum)}
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+
+              {/* Signatures */}
+              <div className="signatures">
+                <div>
+                  <div className="sig-line"></div>
+                  <div>ผู้จัดทำรายงาน</div>
+                  <div style={{ fontSize: "9px", color: "#94a3b8" }}>วันที่: ____/____/____</div>
+                </div>
+                <div>
+                  <div className="sig-line"></div>
+                  <div>ผู้ตรวจสอบข้อมูล</div>
+                  <div style={{ fontSize: "9px", color: "#94a3b8" }}>วันที่: ____/____/____</div>
+                </div>
+                <div>
+                  <div className="sig-line"></div>
+                  <div>ผู้จัดการฝ่ายขาย / ผู้อนุมัติ</div>
+                  <div style={{ fontSize: "9px", color: "#94a3b8" }}>วันที่: ____/____/____</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }

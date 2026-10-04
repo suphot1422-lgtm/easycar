@@ -23,6 +23,7 @@ export default function BIL120CPage() {
       columns={columns}
       amountKey="total_amount"
       sortKey="order_no"
+      dateKey="order_date_formatted"
     />
   )
 }

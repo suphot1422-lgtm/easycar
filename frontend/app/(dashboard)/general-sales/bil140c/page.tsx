@@ -48,6 +48,7 @@ export default function BIL140CPage() {
       defaultFilters={{ sort_by: "DATE", doc_type: "ALL" }}
       amountKey="total_amount"
       sortKey="doc_no"
+      dateKey="doc_date_formatted"
     />
   )
 }

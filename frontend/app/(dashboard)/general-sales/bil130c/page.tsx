@@ -36,6 +36,7 @@ export default function BIL130CPage() {
       defaultFilters={{ status: "APPROVED" }}
       amountKey="total_amount"
       sortKey="order_no"
+      dateKey="order_date_formatted"
     />
   )
 }
