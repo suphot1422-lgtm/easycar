@@ -1134,6 +1134,7 @@ def list_cheques(
     from_date: Optional[str] = Query(None),
     to_date: Optional[str] = Query(None),
     bank_code: Optional[str] = Query(None),
+    branch_code: Optional[str] = Query(None),
     limit: int = Query(500, ge=1, le=1000),
     offset: int = Query(0, ge=0),
     db: Session = Depends(get_db),
@@ -1141,34 +1142,62 @@ def list_cheques(
     """
     ARM220C: นำฝากเช็คเข้าบัญชีเมื่อครบกำหนด & ARM240C: เปลี่ยนหรือแลกเช็ค
     """
-    conditions = ["m.\"NTEAM2\" IS NOT NULL AND TRIM(m.\"NTEAM2\") <> ''"]
-    params: Dict[str, Any] = {"limit": limit, "offset": offset}
+    safe_limit = limit if isinstance(limit, int) else 500
+    safe_offset = offset if isinstance(offset, int) else 0
+    conditions = ["m.\"NTEAM1\" IS NOT NULL AND TRIM(m.\"NTEAM1\") <> ''"]
+    params: Dict[str, Any] = {"limit": safe_limit, "offset": safe_offset}
 
-    if bank_code:
-        conditions.append('TRIM(m."BNKAM2") = :bnk')
+    if bank_code and isinstance(bank_code, str) and bank_code != "ALL":
+        conditions.append('TRIM(m."BNKAM1") = :bnk')
         params["bnk"] = bank_code.strip()
 
-    f_date = parse_date_to_as400(from_date)
-    if f_date:
-        conditions.append('m."CDTAM2" >= :f_date')
-        params["f_date"] = f_date
+    if branch_code and isinstance(branch_code, str) and branch_code != "ALL":
+        conditions.append('TRIM(m."BRNAM1") = :brn')
+        params["brn"] = branch_code.strip()
 
-    t_date = parse_date_to_as400(to_date)
-    if t_date:
-        conditions.append('m."CDTAM2" <= :t_date')
-        params["t_date"] = t_date
+    if status and isinstance(status, str) and status != "all":
+        st = status.lower()
+        if st == "pending":
+            conditions.append('(m."CQSAM1" = \'E\' OR m."CQSAM1" = \'O\' OR m."CQSAM1" IS NULL OR m."CQSAM1" = \'\')')
+        elif st == "cleared":
+            conditions.append('(m."CQSAM1" = \'P\' OR m."CQSAM1" = \'D\')')
+        elif st == "returned":
+            conditions.append('(m."CQSAM1" = \'H\' OR m."CQSAM1" = \'R\')')
 
-    if search:
+    if from_date and isinstance(from_date, str):
+        f_date = parse_date_to_as400(from_date)
+        if f_date:
+            conditions.append('m."CDTAM1" >= :f_date')
+            params["f_date"] = f_date
+
+    if to_date and isinstance(to_date, str):
+        t_date = parse_date_to_as400(to_date)
+        if t_date:
+            conditions.append('m."CDTAM1" <= :t_date')
+            params["t_date"] = t_date
+
+    if search and isinstance(search, str):
         s = f"%{search.strip()}%"
-        conditions.append('(m."NTEAM2" ILIKE :s OR m."CNOAM2" ILIKE :s OR c."TNMCM1" ILIKE :s OR m."BNKAM2" ILIKE :s)')
+        conditions.append('(m."NTEAM1" ILIKE :s OR m."CNOAM1" ILIKE :s OR c."TNMCM1" ILIKE :s OR m."BNKAM1" ILIKE :s)')
         params["s"] = s
 
     where_clause = " AND ".join(conditions)
 
+    cust_name_expr = """
+        COALESCE(
+            NULLIF(TRIM(c."TNMCM1"), ''),
+            (SELECT NULLIF(TRIM("NARRT4"), '') FROM iszdta."BIKRT4" WHERE TRIM("CNORT4") = TRIM(m."CNOAM1") AND "NARRT4" IS NOT NULL LIMIT 1),
+            (SELECT NULLIF(TRIM("TNMSV1"), '') FROM iszdta."BIKSV1" WHERE TRIM("CNOSV1") = TRIM(m."CNOAM1") AND "TNMSV1" IS NOT NULL LIMIT 1),
+            CASE WHEN TRIM(m."CNOAM1") ~ '^2' THEN 'นิติบุคคล (' || TRIM(m."CNOAM1") || ')'
+                 WHEN TRIM(m."CNOAM1") ~ '^1' THEN 'บุคคลทั่วไป (' || TRIM(m."CNOAM1") || ')'
+                 ELSE 'ลูกค้าทั่วไป (' || TRIM(m."CNOAM1") || ')' END
+        )
+    """
+
     sql_count = text(f"""
-        SELECT COUNT(*) as total_count, COALESCE(SUM(m."AMTAM2"), 0) as total_amount
-        FROM iszdta."BIKAM2" m
-        LEFT JOIN iszdta."BIKCM1" c ON TRIM(m."CNOAM2") = TRIM(c."CNOCM1")
+        SELECT COUNT(*) as total_count, COALESCE(SUM(m."AMTAM1"), 0) as total_amount
+        FROM iszdta."BIKAM1" m
+        LEFT JOIN iszdta."BIKCM1" c ON TRIM(m."CNOAM1") = TRIM(c."CNOCM1")
         WHERE {where_clause}
     """)
     totals = db.execute(sql_count, params).mappings().first()
@@ -1177,53 +1206,65 @@ def list_cheques(
 
     sql = text(f"""
         SELECT 
-            m."CMPAM2" as company_code,
-            m."BRNAM2" as branch_code,
-            TRIM(m."NTEAM2") as cheque_no,
-            m."CDTAM2" as cheque_date_num,
-            TRIM(COALESCE(m."BNKAM2", '')) as bank_code,
-            TRIM(m."CNOAM2") as customer_code,
-            COALESCE(TRIM(c."TNMCM1"), 'ลูกค้าทั่วไป (' || TRIM(m."CNOAM2") || ')') as customer_name,
-            COALESCE(m."AMTAM2", 0) as amount,
-            m."DNOAM2" as receipt_no,
-            m."RDTAM2" as receipt_date_num,
-            TRIM(COALESCE(m."PAYAM2", 'C')) as pay_in_type,
-            TRIM(COALESCE(m."STSAM2", 'A')) as status
-        FROM iszdta."BIKAM2" m
-        LEFT JOIN iszdta."BIKCM1" c ON TRIM(m."CNOAM2") = TRIM(c."CNOCM1")
+            m."CMPAM1" as company_code,
+            m."BRNAM1" as branch_code,
+            TRIM(m."NTEAM1") as cheque_no,
+            m."CDTAM1" as cheque_date_num,
+            TRIM(COALESCE(m."BNKAM1", '')) as bank_code,
+            TRIM(COALESCE(bk."TNMCDE", '')) as bank_name,
+            TRIM(m."CNOAM1") as customer_code,
+            {cust_name_expr} as customer_name,
+            COALESCE(m."AMTAM1", 0) as amount,
+            TRIM(COALESCE(m."DNOAM1", '')) as receipt_no,
+            m."IDTAM1" as receipt_date_num,
+            TRIM(COALESCE(m."PAYAM1", 'L')) as pay_in_type,
+            TRIM(COALESCE(m."CQSAM1", 'E')) as cheque_status,
+            TRIM(COALESCE(m."STSAM1", 'A')) as status
+        FROM iszdta."BIKAM1" m
+        LEFT JOIN iszdta."BIKCM1" c ON TRIM(m."CNOAM1") = TRIM(c."CNOCM1")
+        LEFT JOIN iszdta."BIKCDE" bk ON TRIM(bk."CIDCDE") = 'BK' AND TRIM(bk."CNOCDE") = TRIM(m."BNKAM1")
         WHERE {where_clause}
         ORDER BY 
-            (CASE WHEN TRIM(m."CNOAM2") ~ '^[0-9]' THEN 2 ELSE 1 END),
-            TRIM(m."CNOAM2") ASC,
-            m."CDTAM2" DESC
+            m."CDTAM1" DESC,
+            m."DNOAM1" DESC
         LIMIT :limit OFFSET :offset
     """)
     rows = db.execute(sql, params).mappings().fetchall()
 
     items = []
     for r in rows:
+        cqs = r["cheque_status"]
+        status_text = "รอครบกำหนดนำฝาก"
+        if cqs in ("P", "D"):
+            status_text = "นำฝากแล้ว"
+        elif cqs in ("H", "R"):
+            status_text = "แลก/คืนเช็ค"
+        elif cqs == "O":
+            status_text = "เช็คในมือ (On Hand)"
+
         items.append({
             "company_code": (r["company_code"] or "").strip(),
             "branch_code": (r["branch_code"] or "").strip(),
             "cheque_no": r["cheque_no"],
             "cheque_date": format_as400_date(r["cheque_date_num"]),
             "bank_code": r["bank_code"],
+            "bank_name": r["bank_name"],
             "customer_code": r["customer_code"],
             "customer_name": r["customer_name"],
             "amount": float(r["amount"]),
-            "receipt_no": str(r["receipt_no"] or ""),
+            "receipt_no": r["receipt_no"],
             "receipt_date": format_as400_date(r["receipt_date_num"]),
             "pay_in_type": "ในเขต (Local)" if r["pay_in_type"] == "L" else "ต่างจังหวัด (Upcountry)",
-            "status": "นำฝากแล้ว" if r["status"] == "D" else ("แลก/คืนเช็ค" if r["status"] == "R" else "รอครบกำหนดนำฝาก"),
-            "raw_status": r["status"],
+            "status": status_text,
+            "raw_status": cqs,
         })
 
     return {
         "items": items,
         "total": total_count,
         "total_amount": total_amount,
-        "limit": limit,
-        "offset": offset,
+        "limit": safe_limit,
+        "offset": safe_offset,
     }
 
 
@@ -1233,13 +1274,14 @@ def deposit_cheque(
     db: Session = Depends(get_db),
 ):
     """
-    ARM220C Action: นำฝากเช็คเข้าบัญชีธนาคาร (Deposit Cheque)
+    ARM220C Action: นำฝากเช็คเข้าบัญชีธนาคาร (Deposit Cheque / Online Process Clear Cheque)
+    AS/400 CUSSRC/ARM220: Updates BIKAM1 RAM159 CQSAM1='P', SDTAM1=clear_date, PRTAM1='N', PRCAM1='P'
     """
     c_date = parse_date_to_as400(req.clear_date) or int(datetime.now().strftime("%y%m%d"))
     sql = text("""
-        UPDATE iszdta."BIKAM2"
-        SET "STSAM2" = 'D', "CDTAM2" = :cdt
-        WHERE TRIM("NTEAM2") = TRIM(:chk)
+        UPDATE iszdta."BIKAM1"
+        SET "CQSAM1" = 'P', "SDTAM1" = :cdt, "PRTAM1" = 'N', "PRCAM1" = 'P'
+        WHERE TRIM("NTEAM1") = TRIM(:chk)
     """)
     res = db.execute(sql, {"cdt": c_date, "chk": req.cheque_no.strip()})
     db.commit()
@@ -1258,15 +1300,15 @@ def exchange_cheque(
     """
     ARM240C Action: เปลี่ยนหรือแลกเช็ค (Cheque Exchange / Return)
     """
-    sql_check = text('SELECT * FROM iszdta."BIKAM2" WHERE TRIM("NTEAM2") = TRIM(:chk) LIMIT 1')
+    sql_check = text('SELECT * FROM iszdta."BIKAM1" WHERE TRIM("NTEAM1") = TRIM(:chk) LIMIT 1')
     existing = db.execute(sql_check, {"chk": req.old_cheque_no.strip()}).mappings().first()
 
     if req.exchange_type == "new_cheque" and req.new_cheque_no:
         new_cdt = parse_date_to_as400(req.new_cheque_date) or int(datetime.now().strftime("%y%m%d"))
         sql_update = text("""
-            UPDATE iszdta."BIKAM2"
-            SET "NTEAM2" = :new_chk, "CDTAM2" = :new_cdt, "BNKAM2" = :new_bnk, "STSAM2" = 'A'
-            WHERE TRIM("NTEAM2") = TRIM(:old_chk)
+            UPDATE iszdta."BIKAM1"
+            SET "NTEAM1" = :new_chk, "CDTAM1" = :new_cdt, "BNKAM1" = :new_bnk, "CQSAM1" = 'E'
+            WHERE TRIM("NTEAM1") = TRIM(:old_chk)
         """)
         db.execute(sql_update, {
             "new_chk": req.new_cheque_no.strip(),
@@ -1274,18 +1316,19 @@ def exchange_cheque(
             "new_bnk": (req.new_bank_code or "")[:3],
             "old_chk": req.old_cheque_no.strip(),
         })
+        db.commit()
         msg = f"เปลี่ยนเช็คเลขที่ {req.old_cheque_no} เป็นเช็คใหม่เลขที่ {req.new_cheque_no} สำเร็จ"
     else:
         # Cash exchange or return
         sql_update = text("""
-            UPDATE iszdta."BIKAM2"
-            SET "STSAM2" = 'R', "PAYAM2" = 'L'
-            WHERE TRIM("NTEAM2") = TRIM(:old_chk)
+            UPDATE iszdta."BIKAM1"
+            SET "CQSAM1" = 'H', "PAYAM1" = 'L'
+            WHERE TRIM("NTEAM1") = TRIM(:old_chk)
         """)
         db.execute(sql_update, {"old_chk": req.old_cheque_no.strip()})
+        db.commit()
         msg = f"แลกเปลี่ยนเช็คเลขที่ {req.old_cheque_no} เป็นเงินสดเรียบร้อยแล้ว"
 
-    db.commit()
     return {"success": True, "message": msg}
 
 
