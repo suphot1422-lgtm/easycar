@@ -128,15 +128,17 @@ def list_billing_notes(
     branch_code: Optional[str] = Query(None),
     customer_code: Optional[str] = Query(None),
     department: Optional[str] = Query(None),
+    doc_code: Optional[str] = Query(None),
     from_date: Optional[str] = Query(None),
     to_date: Optional[str] = Query(None),
+    view_mode: str = Query("summary", description="View mode: summary (grouped by billing note) or detail (item lines)"),
     limit: int = Query(500, ge=1, le=1000),
     offset: int = Query(0, ge=0),
     db: Session = Depends(get_db),
 ):
     """
-    ARM200C: ออกใบวางบิล อ้างถึงใบกำกับภาษี
-    Source: BIKRTX joined with BIKCM1
+    ARM200C: ออกใบวางบิล อ้างถึงใบกำกับภาษี (Billing Notes)
+    Source: BIKRTX joined with BIKCM1, BIKRT4, BIKSV1
     """
     conditions = ["1=1"]
     params: Dict[str, Any] = {"limit": limit, "offset": offset}
@@ -157,6 +159,10 @@ def list_billing_notes(
         conditions.append('TRIM(x."DEPRTX") = :dept')
         params["dept"] = department.strip()
 
+    if doc_code:
+        conditions.append('TRIM(x."DCDRTX") = :dcd')
+        params["dcd"] = doc_code.strip()
+
     f_date = parse_date_to_as400(from_date)
     if f_date:
         conditions.append('x."IDTRTX" >= :f_date')
@@ -174,17 +180,197 @@ def list_billing_notes(
 
     where_clause = " AND ".join(conditions)
 
-    sql_count = text(f"""
-        SELECT COUNT(*) as total_count, COALESCE(SUM(x."AMTRTX"), 0) as total_amount
-        FROM iszdta."BIKRTX" x
-        LEFT JOIN iszdta."BIKCM1" c ON TRIM(x."CNORTX") = TRIM(c."CNOCM1")
-        WHERE {where_clause}
-    """)
-    totals = db.execute(sql_count, params).mappings().first()
-    total_count = totals["total_count"] if totals else 0
-    total_amount = float(totals["total_amount"]) if totals else 0.0
+    cust_name_expr = """
+        COALESCE(
+            NULLIF(TRIM(c."TNMCM1"), ''),
+            (SELECT NULLIF(TRIM("NARRT4"), '') FROM iszdta."BIKRT4" WHERE TRIM("CNORT4") = TRIM(x."CNORTX") AND "NARRT4" IS NOT NULL LIMIT 1),
+            (SELECT NULLIF(TRIM("TNMSV1"), '') FROM iszdta."BIKSV1" WHERE TRIM("CNOSV1") = TRIM(x."CNORTX") AND "TNMSV1" IS NOT NULL LIMIT 1),
+            CASE WHEN TRIM(x."CNORTX") ~ '^2' THEN 'นิติบุคคล (' || TRIM(x."CNORTX") || ')'
+                 WHEN TRIM(x."CNORTX") ~ '^1' THEN 'บุคคลทั่วไป (' || TRIM(x."CNORTX") || ')'
+                 ELSE 'ลูกค้าทั่วไป (' || TRIM(x."CNORTX") || ')' END
+        )
+    """
 
-    sql_query = text(f"""
+    if view_mode == "summary":
+        # Grouped by billing note: 1 row per billing note
+        sql_count = text(f"""
+            SELECT 
+                COUNT(DISTINCT (x."CMPRTX" || '-' || x."BRNRTX" || '-' || x."DNORTX"::text)) as total_count,
+                COALESCE(SUM(x."AMTRTX"), 0) as total_amount
+            FROM iszdta."BIKRTX" x
+            LEFT JOIN iszdta."BIKCM1" c ON TRIM(x."CNORTX") = TRIM(c."CNOCM1")
+            WHERE {where_clause}
+        """)
+        totals = db.execute(sql_count, params).mappings().first()
+        total_count = totals["total_count"] if totals else 0
+        total_amount = float(totals["total_amount"]) if totals else 0.0
+
+        sql_query = text(f"""
+            SELECT 
+                x."CMPRTX" as company_code,
+                x."BRNRTX" as branch_code,
+                x."DNORTX" as billing_no,
+                x."DCDRTX" as doc_code,
+                MAX(x."CNORTX") as customer_code,
+                MAX({cust_name_expr}) as customer_name,
+                MAX(x."IDTRTX") as billing_date_num,
+                MAX(x."RDTRTX") as ref_date_num,
+                MAX(x."DDTRTX") as due_date_num,
+                COALESCE(SUM(x."AMTRTX"), 0) as total_amount,
+                COUNT(x."SEQRTX") as items_count,
+                STRING_AGG(DISTINCT TRIM(x."RDNRTX"), ', ') as ref_invoices,
+                MAX(TRIM(COALESCE(x."DEPRTX", ''))) as department,
+                MAX(TRIM(COALESCE(x."STSRTX", 'A'))) as status
+            FROM iszdta."BIKRTX" x
+            LEFT JOIN iszdta."BIKCM1" c ON TRIM(x."CNORTX") = TRIM(c."CNOCM1")
+            WHERE {where_clause}
+            GROUP BY x."CMPRTX", x."BRNRTX", x."DNORTX", x."DCDRTX"
+            ORDER BY 
+                (CASE WHEN TRIM(MAX(x."CNORTX")) ~ '^[0-9]' THEN 2 ELSE 1 END),
+                TRIM(MAX(x."CNORTX")) ASC,
+                x."DNORTX" DESC
+            LIMIT :limit OFFSET :offset
+        """)
+        rows = db.execute(sql_query, params).mappings().fetchall()
+
+        items = []
+        for r in rows:
+            billing_d = format_as400_date(r["billing_date_num"])
+            due_d = format_as400_date(r["due_date_num"])
+            if not due_d or due_d == "-":
+                due_d = billing_d
+
+            items.append({
+                "company_code": (r["company_code"] or "").strip(),
+                "branch_code": (r["branch_code"] or "").strip(),
+                "billing_no": str(int(r["billing_no"])) if r["billing_no"] is not None else "",
+                "doc_code": (r["doc_code"] or "").strip(),
+                "customer_code": (r["customer_code"] or "").strip(),
+                "customer_name": (r["customer_name"] or "").strip(),
+                "billing_date": billing_d,
+                "due_date": due_d,
+                "amount": float(r["total_amount"]),
+                "total_amount": float(r["total_amount"]),
+                "items_count": int(r["items_count"] or 1),
+                "ref_invoice_no": (r["ref_invoices"] or "").strip(),
+                "ref_invoices": (r["ref_invoices"] or "").strip(),
+                "department": r["department"],
+                "status": r["status"] or "A",
+            })
+
+    else:
+        # Detail mode: item lines
+        sql_count = text(f"""
+            SELECT COUNT(*) as total_count, COALESCE(SUM(x."AMTRTX"), 0) as total_amount
+            FROM iszdta."BIKRTX" x
+            LEFT JOIN iszdta."BIKCM1" c ON TRIM(x."CNORTX") = TRIM(c."CNOCM1")
+            WHERE {where_clause}
+        """)
+        totals = db.execute(sql_count, params).mappings().first()
+        total_count = totals["total_count"] if totals else 0
+        total_amount = float(totals["total_amount"]) if totals else 0.0
+
+        sql_query = text(f"""
+            SELECT 
+                x."CMPRTX" as company_code,
+                x."BRNRTX" as branch_code,
+                x."DNORTX" as billing_no,
+                x."DCDRTX" as doc_code,
+                x."SEQRTX" as sequence,
+                x."CNORTX" as customer_code,
+                {cust_name_expr} as customer_name,
+                x."RDCRTX" as ref_doc_code,
+                x."RDNRTX" as ref_invoice_no,
+                x."IDTRTX" as billing_date_num,
+                x."RDTRTX" as ref_date_num,
+                x."DDTRTX" as due_date_num,
+                COALESCE(x."AMTRTX", 0) as amount,
+                TRIM(COALESCE(x."DEPRTX", '')) as department,
+                TRIM(COALESCE(x."STSRTX", 'A')) as status
+            FROM iszdta."BIKRTX" x
+            LEFT JOIN iszdta."BIKCM1" c ON TRIM(x."CNORTX") = TRIM(c."CNOCM1")
+            WHERE {where_clause}
+            ORDER BY 
+                (CASE WHEN TRIM(x."CNORTX") ~ '^[0-9]' THEN 2 ELSE 1 END),
+                TRIM(x."CNORTX") ASC,
+                x."DNORTX" DESC,
+                x."SEQRTX" ASC
+            LIMIT :limit OFFSET :offset
+        """)
+        rows = db.execute(sql_query, params).mappings().fetchall()
+
+        items = []
+        for r in rows:
+            billing_d = format_as400_date(r["billing_date_num"])
+            due_d = format_as400_date(r["due_date_num"])
+            if not due_d or due_d == "-":
+                due_d = billing_d
+
+            items.append({
+                "company_code": (r["company_code"] or "").strip(),
+                "branch_code": (r["branch_code"] or "").strip(),
+                "billing_no": str(int(r["billing_no"])) if r["billing_no"] is not None else "",
+                "doc_code": (r["doc_code"] or "").strip(),
+                "sequence": int(r["sequence"] or 0),
+                "customer_code": (r["customer_code"] or "").strip(),
+                "customer_name": (r["customer_name"] or "").strip(),
+                "ref_doc_code": (r["ref_doc_code"] or "").strip(),
+                "ref_invoice_no": (r["ref_invoice_no"] or "").strip(),
+                "billing_date": billing_d,
+                "ref_date": format_as400_date(r["ref_date_num"]),
+                "due_date": due_d,
+                "amount": float(r["amount"]),
+                "total_amount": float(r["amount"]),
+                "department": r["department"],
+                "status": r["status"] or "A",
+            })
+
+    return {
+        "items": items,
+        "total": total_count,
+        "total_amount": total_amount,
+        "limit": limit,
+        "offset": offset,
+        "view_mode": view_mode,
+    }
+
+
+@router.get("/billing-notes/{billing_no}")
+def get_billing_note_detail(
+    billing_no: str,
+    company_code: Optional[str] = Query(None),
+    branch_code: Optional[str] = Query(None),
+    db: Session = Depends(get_db),
+):
+    """
+    Get detailed information for a single Billing Note including all line items.
+    Used for Paper Card Voucher Modal (ARR410P) and Screen Views (SCRN01, SCRN02, SFL03, SCRN03).
+    """
+    clean_no = billing_no.strip()
+    conditions = ['x."DNORTX"::text = :dno']
+    params: Dict[str, Any] = {"dno": clean_no}
+
+    if company_code:
+        conditions.append('TRIM(x."CMPRTX") = :cmp')
+        params["cmp"] = company_code.strip()
+    if branch_code:
+        conditions.append('TRIM(x."BRNRTX") = :brn')
+        params["brn"] = branch_code.strip()
+
+    where_clause = " AND ".join(conditions)
+
+    cust_name_expr = """
+        COALESCE(
+            NULLIF(TRIM(c."TNMCM1"), ''),
+            (SELECT NULLIF(TRIM("NARRT4"), '') FROM iszdta."BIKRT4" WHERE TRIM("CNORT4") = TRIM(x."CNORTX") AND "NARRT4" IS NOT NULL LIMIT 1),
+            (SELECT NULLIF(TRIM("TNMSV1"), '') FROM iszdta."BIKSV1" WHERE TRIM("CNOSV1") = TRIM(x."CNORTX") AND "TNMSV1" IS NOT NULL LIMIT 1),
+            CASE WHEN TRIM(x."CNORTX") ~ '^2' THEN 'นิติบุคคล (' || TRIM(x."CNORTX") || ')'
+                 WHEN TRIM(x."CNORTX") ~ '^1' THEN 'บุคคลทั่วไป (' || TRIM(x."CNORTX") || ')'
+                 ELSE 'ลูกค้าทั่วไป (' || TRIM(x."CNORTX") || ')' END
+        )
+    """
+
+    sql_lines = text(f"""
         SELECT 
             x."CMPRTX" as company_code,
             x."BRNRTX" as branch_code,
@@ -192,7 +378,9 @@ def list_billing_notes(
             x."DCDRTX" as doc_code,
             x."SEQRTX" as sequence,
             x."CNORTX" as customer_code,
-            COALESCE(TRIM(c."TNMCM1"), 'ลูกค้าทั่วไป (' || TRIM(x."CNORTX") || ')') as customer_name,
+            {cust_name_expr} as customer_name,
+            TRIM(COALESCE(c."TA1CM1", '')) as customer_address1,
+            TRIM(COALESCE(c."TA2CM1", '')) as customer_address2,
             x."RDCRTX" as ref_doc_code,
             x."RDNRTX" as ref_invoice_no,
             x."IDTRTX" as billing_date_num,
@@ -204,40 +392,133 @@ def list_billing_notes(
         FROM iszdta."BIKRTX" x
         LEFT JOIN iszdta."BIKCM1" c ON TRIM(x."CNORTX") = TRIM(c."CNOCM1")
         WHERE {where_clause}
-        ORDER BY 
-            (CASE WHEN TRIM(x."CNORTX") ~ '^[0-9]' THEN 2 ELSE 1 END),
-            TRIM(x."CNORTX") ASC,
-            x."DNORTX" DESC
-        LIMIT :limit OFFSET :offset
+        ORDER BY x."SEQRTX" ASC
     """)
-    rows = db.execute(sql_query, params).mappings().fetchall()
+    rows = db.execute(sql_lines, params).mappings().fetchall()
+
+    if not rows:
+        raise HTTPException(status_code=404, detail=f"Billing Note #{clean_no} not found")
+
+    first = rows[0]
+    total_amount = sum(float(r["amount"]) for r in rows)
+    b_date = format_as400_date(first["billing_date_num"])
+    d_date = format_as400_date(first["due_date_num"])
+    if not d_date or d_date == "-":
+        d_date = b_date
+
+    company_code_val = (first["company_code"] or "99").strip()
+    company_name = "บ.ระยองอีซูซุเซลส์ จก." if company_code_val == "99" else f"บริษัท {company_code_val}"
+    branch_code_val = (first["branch_code"] or "00").strip()
+    branch_name = "สำนักงานใหญ่" if branch_code_val in ["00", ""] else f"สาขา {branch_code_val}"
 
     items = []
     for r in rows:
+        r_due = format_as400_date(r["due_date_num"])
+        if not r_due or r_due == "-":
+            r_due = format_as400_date(r["billing_date_num"])
+
         items.append({
-            "company_code": (r["company_code"] or "").strip(),
-            "branch_code": (r["branch_code"] or "").strip(),
-            "billing_no": str(int(r["billing_no"])) if r["billing_no"] is not None else "",
-            "doc_code": (r["doc_code"] or "").strip(),
             "sequence": int(r["sequence"] or 0),
-            "customer_code": (r["customer_code"] or "").strip(),
-            "customer_name": (r["customer_name"] or "").strip(),
             "ref_doc_code": (r["ref_doc_code"] or "").strip(),
             "ref_invoice_no": (r["ref_invoice_no"] or "").strip(),
-            "billing_date": format_as400_date(r["billing_date_num"]),
             "ref_date": format_as400_date(r["ref_date_num"]),
-            "due_date": format_as400_date(r["due_date_num"]),
+            "due_date": r_due,
             "amount": float(r["amount"]),
             "department": r["department"],
             "status": r["status"] or "A",
+            "customer_code": (r["customer_code"] or "").strip(),
+            "customer_name": (r["customer_name"] or "").strip(),
         })
 
     return {
-        "items": items,
-        "total": total_count,
+        "billing_no": str(int(first["billing_no"])),
+        "doc_code": (first["doc_code"] or "").strip(),
+        "company_code": company_code_val,
+        "company_name": company_name,
+        "branch_code": branch_code_val,
+        "branch_name": branch_name,
+        "customer_code": (first["customer_code"] or "").strip(),
+        "customer_name": (first["customer_name"] or "").strip(),
+        "customer_address1": (first["customer_address1"] or "").strip(),
+        "customer_address2": (first["customer_address2"] or "").strip(),
+        "billing_date": b_date,
+        "due_date": d_date,
+        "department": first["department"],
+        "status": first["status"] or "A",
         "total_amount": total_amount,
-        "limit": limit,
-        "offset": offset,
+        "items_count": len(items),
+        "items": items,
+    }
+
+
+@router.get("/customers/lookup")
+def lookup_customers_for_receipts(
+    search: Optional[str] = Query(None, description="Search customer code or name"),
+    limit: int = Query(50, ge=1, le=200),
+    db: Session = Depends(get_db),
+):
+    """
+    Lookup customers from BIKCM1, BIKRT4, BIKSV1, and BIKAM1 for F4 Customer Prompt (SFLCNO)
+    """
+    cond = ""
+    params: Dict[str, Any] = {"limit": limit}
+    if search and search.strip():
+        params["s"] = f"%{search.strip()}%"
+        cond = "WHERE (customer_code ILIKE :s OR customer_name ILIKE :s)"
+
+    sql = text(f"""
+        SELECT customer_code, customer_name, address, credit_days
+        FROM (
+            SELECT 
+                TRIM("CNOCM1") AS customer_code,
+                TRIM("TNMCM1") AS customer_name,
+                TRIM(COALESCE("TA1CM1", '')) AS address,
+                30 AS credit_days
+            FROM iszdta."BIKCM1"
+            WHERE "CNOCM1" IS NOT NULL AND TRIM("CNOCM1") != ''
+            
+            UNION
+            
+            SELECT DISTINCT ON (TRIM("CNORT4"))
+                TRIM("CNORT4") AS customer_code,
+                TRIM("NARRT4") AS customer_name,
+                '' AS address,
+                30 AS credit_days
+            FROM iszdta."BIKRT4"
+            WHERE "CNORT4" IS NOT NULL AND TRIM("CNORT4") != '' 
+              AND "NARRT4" IS NOT NULL AND TRIM("NARRT4") != ''
+              AND TRIM("CNORT4") NOT IN (SELECT TRIM("CNOCM1") FROM iszdta."BIKCM1" WHERE "CNOCM1" IS NOT NULL)
+
+            UNION
+
+            SELECT DISTINCT ON (TRIM("CNOSV1"))
+                TRIM("CNOSV1") AS customer_code,
+                TRIM("TNMSV1") AS customer_name,
+                '' AS address,
+                30 AS credit_days
+            FROM iszdta."BIKSV1"
+            WHERE "CNOSV1" IS NOT NULL AND TRIM("CNOSV1") != '' 
+              AND "TNMSV1" IS NOT NULL AND TRIM("TNMSV1") != ''
+              AND TRIM("CNOSV1") NOT IN (SELECT TRIM("CNOCM1") FROM iszdta."BIKCM1" WHERE "CNOCM1" IS NOT NULL)
+        ) combined
+        {cond}
+        ORDER BY 
+            (CASE WHEN customer_code ~ '^[0-9]' THEN 2 ELSE 1 END),
+            customer_code ASC
+        LIMIT :limit
+    """)
+    rows = db.execute(sql, params).mappings().fetchall()
+    return {
+        "items": [
+            {
+                "customer_code": r["customer_code"],
+                "customer_name": r["customer_name"],
+                "address": r["address"],
+                "credit_days": r["credit_days"],
+            }
+            for r in rows
+        ],
+        "count": len(rows),
     }
 
 
