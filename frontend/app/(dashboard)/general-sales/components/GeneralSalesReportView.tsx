@@ -667,27 +667,38 @@ export function GeneralSalesReportView({
             </Button>
           </DialogHeader>
 
-          <div className="p-6 overflow-y-auto max-h-[75vh]">
-            <div id={`printable-${reportCode.toLowerCase()}`}>
+          <div className="p-6 overflow-y-auto max-h-[75vh] bg-slate-100 dark:bg-slate-900/60 flex justify-center">
+            <div
+              id={`printable-${reportCode.toLowerCase()}`}
+              className="bg-white text-slate-900 p-8 rounded shadow-md border border-slate-300 w-full max-w-4xl"
+              style={{ fontFamily: "'Sarabun', -apple-system, sans-serif" }}
+            >
               {/* Report Header */}
-              <div className="header">
-                <h1>บริษัท ระยองอีซูซุเซลส์ จำกัด (RAYONG ISUZU SALES CO., LTD.)</h1>
-                <h2>{reportTitle} ({reportCode})</h2>
-                <div className="meta">
+              <div className="header text-center border-b-2 border-slate-900 pb-2.5 mb-3">
+                <h1 className="text-base font-bold text-slate-900 m-0 mb-1">
+                  บริษัท ระยองอีซูซุเซลส์ จำกัด (RAYONG ISUZU SALES CO., LTD.)
+                </h1>
+                <h2 className="text-xs font-semibold text-slate-700 m-0">
+                  {reportTitle} ({reportCode})
+                </h2>
+                <div className="meta flex justify-between items-center text-[10px] text-slate-500 mt-2">
                   <span>เงื่อนไข: บริษัท 99 สำนักงานใหญ่ | ช่วงวันที่: {fromDate || "เริ่ม"} - {toDate || "ปัจจุบัน"}</span>
                   <span>พิมพ์เมื่อ: {todayDMY} {new Date().toLocaleTimeString("th-TH")}</span>
                 </div>
               </div>
 
               {/* Data Table */}
-              <table>
+              <table className="w-full border-collapse mt-2 text-[10.5px]">
                 <thead>
-                  <tr>
-                    <th className="text-center" style={{ width: "35px" }}>#</th>
+                  <tr className="bg-slate-100">
+                    <th className="border border-slate-300 px-2 py-1.5 text-center font-semibold text-[10px] w-9">#</th>
                     {columns.map((c) => (
                       <th
                         key={c.key}
-                        className={c.align === "right" ? "text-right" : c.align === "center" ? "text-center" : "text-left"}
+                        className={cn(
+                          "border border-slate-300 px-2 py-1.5 font-semibold text-[10px]",
+                          c.align === "right" ? "text-right" : c.align === "center" ? "text-center" : "text-left"
+                        )}
                       >
                         {c.header}
                       </th>
@@ -696,14 +707,15 @@ export function GeneralSalesReportView({
                 </thead>
                 <tbody>
                   {sortedItems.map((item, idx) => (
-                    <tr key={idx}>
-                      <td className="text-center font-mono">{idx + 1}</td>
+                    <tr key={idx} className="hover:bg-slate-50/50">
+                      <td className="border border-slate-300 px-2 py-1.5 text-center font-mono text-slate-600">{idx + 1}</td>
                       {columns.map((c) => {
                         const val = item[c.key]
                         return (
                           <td
                             key={c.key}
                             className={cn(
+                              "border border-slate-300 px-2 py-1.5",
                               c.align === "right" && "text-right font-mono",
                               c.align === "center" && "text-center font-mono"
                             )}
@@ -720,19 +732,19 @@ export function GeneralSalesReportView({
                   ))}
                   {/* Summary row */}
                   {totalAmountSum > 0 && (
-                    <tr style={{ background: "#f8fafc", fontWeight: "bold" }}>
-                      <td colSpan={columns.length} className="text-right">
+                    <tr className="bg-slate-50 font-bold border-t-2 border-slate-300">
+                      <td colSpan={columns.length} className="border border-slate-300 px-2.5 py-2 text-right">
                         ยอดเงินรวมสุทธิทั้งสิ้น:
                       </td>
-                      <td className="text-right font-mono" style={{ color: "#059669" }}>
+                      <td className="border border-slate-300 px-2.5 py-2 text-right font-mono text-emerald-700 font-bold">
                         {formatCurrency(totalAmountSum)}
                       </td>
                     </tr>
                   )}
                   {totalAmountSum > 0 && (
-                    <tr>
-                      <td colSpan={columns.length + 1} style={{ background: "#f1f5f9" }}>
-                        <strong>จำนวนเงินตัวอักษร:</strong> {thaiBahtText(totalAmountSum)}
+                    <tr className="bg-slate-100 border border-slate-300">
+                      <td colSpan={columns.length + 1} className="border border-slate-300 px-2.5 py-2">
+                        <strong className="text-slate-800">จำนวนเงินตัวอักษร:</strong> <span className="text-slate-700">{thaiBahtText(totalAmountSum)}</span>
                       </td>
                     </tr>
                   )}
@@ -740,21 +752,21 @@ export function GeneralSalesReportView({
               </table>
 
               {/* Signatures */}
-              <div className="signatures">
+              <div className="signatures grid grid-cols-3 gap-10 mt-10 text-center text-[10px] text-slate-700">
                 <div>
-                  <div className="sig-line"></div>
+                  <div className="sig-line border-b border-dashed border-slate-400 h-9 mb-1.5"></div>
                   <div>ผู้จัดทำรายงาน</div>
-                  <div style={{ fontSize: "9px", color: "#94a3b8" }}>วันที่: ____/____/____</div>
+                  <div className="text-[9px] text-slate-400 mt-0.5">วันที่: ____/____/____</div>
                 </div>
                 <div>
-                  <div className="sig-line"></div>
+                  <div className="sig-line border-b border-dashed border-slate-400 h-9 mb-1.5"></div>
                   <div>ผู้ตรวจสอบข้อมูล</div>
-                  <div style={{ fontSize: "9px", color: "#94a3b8" }}>วันที่: ____/____/____</div>
+                  <div className="text-[9px] text-slate-400 mt-0.5">วันที่: ____/____/____</div>
                 </div>
                 <div>
-                  <div className="sig-line"></div>
+                  <div className="sig-line border-b border-dashed border-slate-400 h-9 mb-1.5"></div>
                   <div>ผู้จัดการฝ่ายขาย / ผู้อนุมัติ</div>
-                  <div style={{ fontSize: "9px", color: "#94a3b8" }}>วันที่: ____/____/____</div>
+                  <div className="text-[9px] text-slate-400 mt-0.5">วันที่: ____/____/____</div>
                 </div>
               </div>
             </div>

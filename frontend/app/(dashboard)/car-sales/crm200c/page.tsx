@@ -1129,114 +1129,122 @@ export default function CRM200CPage() {
             </Button>
           </DialogHeader>
 
-          <div className="p-6 overflow-y-auto max-h-[75vh]">
-            <div id="printable-coupon-voucher">
+          <div className="p-6 overflow-y-auto max-h-[75vh] bg-slate-100 dark:bg-slate-900/60 flex justify-center">
+            <div
+              id="printable-coupon-voucher"
+              className="bg-white text-slate-900 p-8 rounded shadow-md border border-slate-300 w-full max-w-4xl"
+              style={{ fontFamily: "'Sarabun', -apple-system, sans-serif" }}
+            >
               {/* Document Header */}
-              <div className="header">
-                <h1>บริษัท ระยองอีซูซุเซลส์ จำกัด (RAYONG ISUZU SALES CO., LTD.)</h1>
-                <h2>รายงานการตัดคูปองน้ำมันและแคมเปญจากใบขอซื้อรถยนต์ (CRR200PT)</h2>
-                <div style={{ fontSize: "10px", color: "#64748b", marginTop: "4px" }}>
+              <div className="header text-center border-b-2 border-slate-900 pb-2.5 mb-3">
+                <h1 className="text-base font-bold text-slate-900 m-0 mb-1">
+                  บริษัท ระยองอีซูซุเซลส์ จำกัด (RAYONG ISUZU SALES CO., LTD.)
+                </h1>
+                <h2 className="text-xs font-semibold text-slate-700 m-0">
+                  รายงานการตัดคูปองน้ำมันและแคมเปญจากใบขอซื้อรถยนต์ (CRR200PT)
+                </h2>
+                <div className="text-[10px] text-slate-500 mt-1">
                   พิมพ์เมื่อวันที่: {getTodayDMY()} | เวลา: {new Date().toLocaleTimeString("th-TH")}
                 </div>
               </div>
 
               {printTarget && (
                 <>
-                  <div className="meta-grid">
-                    <div className="meta-item">
-                      <span className="meta-label">เลขที่ใบขอซื้อ:</span>
-                      <span className="meta-val font-mono">{printTarget.order_no}</span>
+                  <div className="meta-grid grid grid-cols-4 gap-2 mb-3.5 text-[11px] bg-slate-50 p-2.5 rounded border border-slate-200">
+                    <div className="meta-item flex flex-col">
+                      <span className="meta-label text-[10px] text-slate-500">เลขที่ใบขอซื้อ:</span>
+                      <span className="meta-val font-mono font-semibold text-slate-900">{printTarget.order_no}</span>
                     </div>
-                    <div className="meta-item">
-                      <span className="meta-label">วันที่ขอซื้อ:</span>
-                      <span className="meta-val font-mono">{printTarget.order_date}</span>
+                    <div className="meta-item flex flex-col">
+                      <span className="meta-label text-[10px] text-slate-500">วันที่ขอซื้อ:</span>
+                      <span className="meta-val font-mono font-semibold text-slate-900">{printTarget.order_date}</span>
                     </div>
-                    <div className="meta-item">
-                      <span className="meta-label">รหัสลูกค้า:</span>
-                      <span className="meta-val font-mono">{printTarget.customer_code}</span>
+                    <div className="meta-item flex flex-col">
+                      <span className="meta-label text-[10px] text-slate-500">รหัสลูกค้า:</span>
+                      <span className="meta-val font-mono font-semibold text-slate-900">{printTarget.customer_code}</span>
                     </div>
-                    <div className="meta-item">
-                      <span className="meta-label">ชื่อลูกค้า:</span>
-                      <span className="meta-val">{printTarget.customer_name}</span>
+                    <div className="meta-item flex flex-col">
+                      <span className="meta-label text-[10px] text-slate-500">ชื่อลูกค้า:</span>
+                      <span className="meta-val font-semibold text-slate-900">{printTarget.customer_name}</span>
                     </div>
-                    <div className="meta-item">
-                      <span className="meta-label">รุ่นรถยนต์:</span>
-                      <span className="meta-val">{printTarget.model_name || printTarget.model_code}</span>
+                    <div className="meta-item flex flex-col">
+                      <span className="meta-label text-[10px] text-slate-500">รุ่นรถยนต์:</span>
+                      <span className="meta-val font-semibold text-slate-900">{printTarget.model_name || printTarget.model_code}</span>
                     </div>
-                    <div className="meta-item">
-                      <span className="meta-label">เลขคัสซี / ตัวถัง:</span>
-                      <span className="meta-val font-mono">{printTarget.chassis_no || "-"}</span>
+                    <div className="meta-item flex flex-col">
+                      <span className="meta-label text-[10px] text-slate-500">เลขคัสซี / ตัวถัง:</span>
+                      <span className="meta-val font-mono font-semibold text-slate-900">{printTarget.chassis_no || "-"}</span>
                     </div>
-                    <div className="meta-item">
-                      <span className="meta-label">เลขเครื่องยนต์:</span>
-                      <span className="meta-val font-mono">{printTarget.engine_no || "-"}</span>
+                    <div className="meta-item flex flex-col">
+                      <span className="meta-label text-[10px] text-slate-500">เลขเครื่องยนต์:</span>
+                      <span className="meta-val font-mono font-semibold text-slate-900">{printTarget.engine_no || "-"}</span>
                     </div>
-                    <div className="meta-item">
-                      <span className="meta-label">สถานะการตัดคูปอง:</span>
-                      <span className="meta-val" style={{ color: printTarget.is_cut ? "#059669" : "#d97706" }}>
+                    <div className="meta-item flex flex-col">
+                      <span className="meta-label text-[10px] text-slate-500">สถานะการตัดคูปอง:</span>
+                      <span className="meta-val font-semibold" style={{ color: printTarget.is_cut ? "#059669" : "#d97706" }}>
                         {printTarget.is_cut ? "ตัดเรียบร้อยแล้ว" : "รอตัดคูปอง"}
                       </span>
                     </div>
                   </div>
 
                   {/* Coupon Details Table */}
-                  <table>
+                  <table className="w-full border-collapse mt-2 text-[11px]">
                     <thead>
-                      <tr>
-                        <th className="text-center" style={{ width: "40px" }}>ลำดับ</th>
-                        <th>รหัสแคมเปญ / คูปอง</th>
-                        <th>เลขที่คูปอง (Coupon No.)</th>
-                        <th className="text-center" style={{ width: "100px" }}>วันที่ตัดคูปอง</th>
-                        <th className="text-center" style={{ width: "60px" }}>จำนวน</th>
-                        <th className="text-right" style={{ width: "120px" }}>มูลค่า (บาท)</th>
+                      <tr className="bg-slate-100">
+                        <th className="border border-slate-300 p-2 text-center font-semibold text-[10px] w-10">ลำดับ</th>
+                        <th className="border border-slate-300 p-2 text-left font-semibold text-[10px]">รหัสแคมเปญ / คูปอง</th>
+                        <th className="border border-slate-300 p-2 text-left font-semibold text-[10px]">เลขที่คูปอง (Coupon No.)</th>
+                        <th className="border border-slate-300 p-2 text-center font-semibold text-[10px] w-24">วันที่ตัดคูปอง</th>
+                        <th className="border border-slate-300 p-2 text-center font-semibold text-[10px] w-16">จำนวน</th>
+                        <th className="border border-slate-300 p-2 text-right font-semibold text-[10px] w-28">มูลค่า (บาท)</th>
                       </tr>
                     </thead>
                     <tbody>
                       <tr>
-                        <td className="text-center font-mono">1</td>
-                        <td>
-                          <strong>{printTarget.coupon_code}</strong>
-                          <div style={{ fontSize: "10px", color: "#64748b" }}>คูปองน้ำมัน / แคมเปญส่งเสริมการขาย</div>
+                        <td className="border border-slate-300 p-2 text-center font-mono text-slate-600">1</td>
+                        <td className="border border-slate-300 p-2">
+                          <strong className="text-slate-900">{printTarget.coupon_code}</strong>
+                          <div className="text-[10px] text-slate-500">คูปองน้ำมัน / แคมเปญส่งเสริมการขาย</div>
                         </td>
-                        <td className="font-mono">
-                          <strong>{printTarget.coupon_no || "-"}</strong>
+                        <td className="border border-slate-300 p-2 font-mono font-semibold text-slate-900">
+                          {printTarget.coupon_no || "-"}
                         </td>
-                        <td className="text-center font-mono">{printTarget.cut_date || "-"}</td>
-                        <td className="text-center font-mono">{printTarget.qty}</td>
-                        <td className="text-right font-mono" style={{ fontWeight: "bold" }}>
+                        <td className="border border-slate-300 p-2 text-center font-mono">{printTarget.cut_date || "-"}</td>
+                        <td className="border border-slate-300 p-2 text-center font-mono">{printTarget.qty}</td>
+                        <td className="border border-slate-300 p-2 text-right font-mono font-bold text-slate-900">
                           {formatCurrency(printTarget.amount)}
                         </td>
                       </tr>
-                      <tr style={{ background: "#f8fafc", fontWeight: "bold" }}>
-                        <td colSpan={5} className="text-right">จำนวนเงินรวมทั้งสิ้น (Total Amount):</td>
-                        <td className="text-right font-mono" style={{ color: "#059669" }}>
+                      <tr className="bg-slate-50 font-bold border-t-2 border-slate-300">
+                        <td colSpan={5} className="border border-slate-300 p-2 text-right">จำนวนเงินรวมทั้งสิ้น (Total Amount):</td>
+                        <td className="border border-slate-300 p-2 text-right font-mono text-emerald-700 font-bold">
                           {formatCurrency(printTarget.amount)}
                         </td>
                       </tr>
-                      <tr>
-                        <td colSpan={6} style={{ background: "#f1f5f9" }}>
-                          <strong>จำนวนเงินตัวอักษร:</strong> {thaiBahtText(printTarget.amount)}
+                      <tr className="bg-slate-100 border border-slate-300">
+                        <td colSpan={6} className="border border-slate-300 p-2 text-slate-800">
+                          <strong>จำนวนเงินตัวอักษร:</strong> <span className="text-slate-700">{thaiBahtText(printTarget.amount)}</span>
                         </td>
                       </tr>
                     </tbody>
                   </table>
 
                   {/* Signatures */}
-                  <div className="signatures">
+                  <div className="signatures grid grid-cols-3 gap-10 mt-12 text-center text-[11px] text-slate-700">
                     <div>
-                      <div className="sig-line"></div>
+                      <div className="sig-line border-b border-dashed border-slate-400 h-9 mb-1.5"></div>
                       <div>ผู้ขอเบิกคูปอง</div>
-                      <div style={{ fontSize: "9px", color: "#94a3b8" }}>วันที่: ____/____/____</div>
+                      <div className="text-[9px] text-slate-400 mt-0.5">วันที่: ____/____/____</div>
                     </div>
                     <div>
-                      <div className="sig-line"></div>
+                      <div className="sig-line border-b border-dashed border-slate-400 h-9 mb-1.5"></div>
                       <div>ผู้จ่ายคูปอง / เจ้าหน้าที่</div>
-                      <div style={{ fontSize: "9px", color: "#94a3b8" }}>วันที่: ____/____/____</div>
+                      <div className="text-[9px] text-slate-400 mt-0.5">วันที่: ____/____/____</div>
                     </div>
                     <div>
-                      <div className="sig-line"></div>
-                      <div>ผู้อนุมัติ / ผู้จัดการฝ่ายขาย</div>
-                      <div style={{ fontSize: "9px", color: "#94a3b8" }}>วันที่: ____/____/____</div>
+                      <div className="sig-line border-b border-dashed border-slate-400 h-9 mb-1.5"></div>
+                      <div>ผู้จัดการฝ่ายขาย / ผู้อนุมัติ</div>
+                      <div className="text-[9px] text-slate-400 mt-0.5">วันที่: ____/____/____</div>
                     </div>
                   </div>
                 </>
