@@ -41,6 +41,7 @@ import {
   ListFilter,
   CheckSquare,
   Square,
+  Pencil,
 } from "lucide-react"
 import { formatCurrency, cn, as400SortCompare, thaiBahtText } from "@/lib/utils"
 import { exportReportToExcel } from "@/lib/report-exporter"
@@ -267,6 +268,8 @@ export default function ARM200CPage() {
     return sortedData.slice(start, start + PAGE_SIZE)
   }, [sortedData, page])
 
+  const selectedBillingRow = currentPageRows[selectedRowIndex] || null
+
   // ─── Open Voucher Modal ───
   const handleOpenVoucher = async (row: BillingNoteRow, tab: string = "voucher") => {
     setActiveTab(tab)
@@ -409,7 +412,7 @@ export default function ARM200CPage() {
           break
         case "F3":
           e.preventDefault()
-          router.back()
+          router.push("/receipts")
           break
         case "F5":
           e.preventDefault()
@@ -418,6 +421,12 @@ export default function ARM200CPage() {
         case "F6":
           e.preventDefault()
           openCreateWizard()
+          break
+        case "F8":
+          e.preventDefault()
+          if (currentPageRows[selectedRowIndex]) {
+            handleOpenVoucher(currentPageRows[selectedRowIndex], "voucher")
+          }
           break
         default:
           break
@@ -612,156 +621,135 @@ export default function ARM200CPage() {
   }
 
   return (
-    <div className="flex flex-col min-h-screen bg-slate-50 dark:bg-slate-950 font-sans pb-16">
-      {/* ─── Compact Header Bar ─── */}
-      <div className="bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-4 py-2.5 shadow-xs">
-        <div className="flex flex-wrap items-center justify-between gap-3 max-w-[1600px] mx-auto w-full">
-          <div className="flex items-center gap-3">
-            <Badge className="bg-emerald-700 hover:bg-emerald-800 text-white font-mono text-xs px-2.5 py-0.5 tracking-wider shadow-xs">
-              ARM200C
-            </Badge>
-            <div>
-              <h1 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                <FileText className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-                ออกใบวางบิล อ้างถึงใบกำกับภาษี
-                <span className="text-xs font-normal text-slate-500 dark:text-slate-400 hidden sm:inline">
-                  (Billing Notes Issuance & Inquiry)
-                </span>
-              </h1>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                ระบบบัญชีลูกหนี้การค้า (Accounts Receivable) — ต้นฉบับ AS/400 BIKRTX & BIKAM1
-              </p>
-            </div>
-          </div>
-
-          {/* Inline Summary Totals & Actions */}
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="flex items-center gap-1.5 px-2.5 py-1 bg-slate-100 dark:bg-slate-800 rounded-md border border-slate-200 dark:border-slate-700 text-xs">
-              <span className="text-slate-500 dark:text-slate-400">ใบวางบิลในระบบ:</span>
-              <span className="font-bold text-slate-900 dark:text-white font-mono">{totalCount.toLocaleString()}</span>
-              <span className="text-slate-400 text-[10px]">ใบ</span>
-            </div>
-
-            <div className="flex items-center gap-1.5 px-2.5 py-1 bg-emerald-50 dark:bg-emerald-950/40 rounded-md border border-emerald-200 dark:border-emerald-800 text-xs">
-              <span className="text-emerald-700 dark:text-emerald-400">ยอดเงินรวม:</span>
-              <span className="font-bold text-emerald-800 dark:text-emerald-300 font-mono">{formatCurrency(totalAmountSum)}</span>
-              <span className="text-emerald-600/70 text-[10px]">บาท</span>
-            </div>
-
-            {/* View Mode Toggle */}
-            <div className="flex items-center bg-slate-100 dark:bg-slate-800 p-0.5 rounded-lg border border-slate-200 dark:border-slate-700">
-              <button
-                type="button"
-                onClick={() => setViewMode("summary")}
-                className={cn(
-                  "px-2.5 py-1 text-xs font-medium rounded-md transition-colors flex items-center gap-1",
-                  viewMode === "summary"
-                    ? "bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs"
-                    : "text-slate-600 dark:text-slate-400 hover:text-slate-900"
-                )}
-                title="แสดงแบบ 1 แถวต่อ 1 ใบวางบิล"
-              >
-                <Layers className="w-3.5 h-3.5" />
-                สรุปรายใบ
-              </button>
-              <button
-                type="button"
-                onClick={() => setViewMode("detail")}
-                className={cn(
-                  "px-2.5 py-1 text-xs font-medium rounded-md transition-colors flex items-center gap-1",
-                  viewMode === "detail"
-                    ? "bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs"
-                    : "text-slate-600 dark:text-slate-400 hover:text-slate-900"
-                )}
-                title="แสดงแยกตามรายการใบกำกับภาษีอ้างอิง"
-              >
-                <ListFilter className="w-3.5 h-3.5" />
-                แยกรายใบกำกับ
-              </button>
-            </div>
-
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={handleExportExcel}
-              className="h-8 text-xs border-emerald-300 dark:border-emerald-800 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/40"
+    <div className="flex flex-col h-[calc(100vh-4rem)] bg-background text-foreground select-none pb-14">
+      {/* ── 1. Top Header Banner (Rule 5 Standardized) ─────────────────────────── */}
+      <div className="flex items-center justify-between px-3 py-1.5 border-b border-border/60 bg-muted/20 shrink-0">
+        <div className="flex items-center gap-2 flex-wrap">
+          <Badge className="font-mono text-xs bg-slate-800 text-white hover:bg-slate-700">
+            ARM200C
+          </Badge>
+          <span className="font-semibold text-sm">
+            ออกและพิมพ์ใบวางบิล อ้างถึงใบกำกับภาษี (Billing Notes Issuance)
+          </span>
+          <span className="text-xs text-muted-foreground hidden lg:inline">
+            [AS/400: BIKRTX / BIKAM1 / BIKCM1]
+          </span>
+          <Badge
+            variant="outline"
+            className="text-[11px] gap-1 px-2 py-0 border-blue-200 text-blue-700 bg-blue-50/60 font-medium hidden md:inline-flex"
+          >
+            <Building2 className="h-3 w-3" />
+            99 — บ.ระยองอีซูซุเซลส์ จก. (00 — สำนักงานใหญ่)
+          </Badge>
+        </div>
+        <div className="flex items-center gap-1.5">
+          {/* View Mode Toggle */}
+          <div className="flex items-center bg-slate-100 dark:bg-slate-800 p-0.5 rounded-lg border border-slate-200 dark:border-slate-700 mr-1">
+            <button
+              type="button"
+              onClick={() => setViewMode("summary")}
+              className={cn(
+                "px-2 py-0.5 text-xs font-medium rounded-md transition-colors flex items-center gap-1",
+                viewMode === "summary"
+                  ? "bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs"
+                  : "text-slate-600 dark:text-slate-400 hover:text-slate-900"
+              )}
+              title="แสดงแบบ 1 แถวต่อ 1 ใบวางบิล"
             >
-              <FileSpreadsheet className="w-3.5 h-3.5 mr-1" />
-              Excel
-            </Button>
-
-            <Button
-              size="sm"
-              onClick={openCreateWizard}
-              className="h-8 text-xs bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs"
+              <Layers className="w-3 h-3" />
+              สรุปรายใบ
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode("detail")}
+              className={cn(
+                "px-2 py-0.5 text-xs font-medium rounded-md transition-colors flex items-center gap-1",
+                viewMode === "detail"
+                  ? "bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-xs"
+                  : "text-slate-600 dark:text-slate-400 hover:text-slate-900"
+              )}
+              title="แสดงแยกตามรายการใบกำกับภาษีอ้างอิง"
             >
-              <Plus className="w-3.5 h-3.5 mr-1" />
-              F6 ออกใบวางบิลใหม่
-            </Button>
+              <ListFilter className="w-3 h-3" />
+              แยกรายใบกำกับ
+            </button>
           </div>
+          <Button
+            size="sm"
+            variant="outline"
+            className="h-7 text-xs px-2.5 gap-1.5 text-slate-700 border-slate-300 hover:bg-slate-50"
+            onClick={fetchBillingNotes}
+            title="รีเฟรชข้อมูล (F5)"
+          >
+            <RefreshCw className={cn("h-3.5 w-3.5", loading && "animate-spin")} />
+            <span>รีเฟรช (F5)</span>
+          </Button>
         </div>
       </div>
 
-      {/* ─── Main Content Container (Rule 12: Viewport-bounded) ─── */}
-      <div className="p-4 space-y-3 max-w-[1600px] w-full mx-auto flex-1 flex flex-col">
-        {/* ─── Compact 2-Row Filter Bar ─── */}
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-3 shadow-xs space-y-2 shrink-0">
-          {/* Row 1: Search & Date Range */}
-          <div className="grid grid-cols-1 md:grid-cols-12 gap-2.5 items-center">
-            <div className="md:col-span-5 relative">
-              <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-              <Input
-                ref={searchInputRef}
-                type="text"
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                onKeyDown={(e) => e.key === "Enter" && fetchBillingNotes()}
-                className="pl-9 h-8 text-xs bg-slate-50 dark:bg-slate-950 border-slate-300 dark:border-slate-700 rounded-md focus:ring-1 focus:ring-emerald-500"
-                placeholder="ค้นหาเลขที่ใบวางบิล / รหัสลูกค้า / ชื่อลูกค้า / เลขที่ใบกำกับ..."
-                maxLength={40}
-              />
-            </div>
-
-            <div className="md:col-span-3 flex items-center gap-1.5">
-              <span className="text-xs text-slate-500 whitespace-nowrap min-w-[50px]">จากวันที่:</span>
-              <AS400DatePicker
-                value={fromDate}
-                onChange={setFromDate}
-                className="h-8 text-xs"
-              />
-            </div>
-
-            <div className="md:col-span-3 flex items-center gap-1.5">
-              <span className="text-xs text-slate-500 whitespace-nowrap min-w-[50px]">ถึงวันที่:</span>
-              <AS400DatePicker
-                value={toDate}
-                onChange={setToDate}
-                className="h-8 text-xs"
-              />
-            </div>
-
-            <div className="md:col-span-1 flex justify-end">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={fetchBillingNotes}
-                disabled={loading}
-                className="h-8 px-3 text-xs w-full"
-                title="F5 รีเฟรชข้อมูล"
-              >
-                <RefreshCw className={cn("w-3.5 h-3.5", loading && "animate-spin")} />
-              </Button>
-            </div>
+      {/* ── 2. Balanced 2-Row Filter Bar (AGENTS.md Rule 18 & 20) ──────────────── */}
+      <div className="border-b border-border/60 bg-muted/10 shrink-0 text-xs px-3 py-2 space-y-1.5">
+        {/* Row 1: Search & Date Range */}
+        <div className="flex items-center gap-2 flex-wrap">
+          <div className="relative flex-1 min-w-[280px]">
+            <Search className="absolute left-2.5 top-2 h-3.5 w-3.5 text-muted-foreground" />
+            <Input
+              ref={searchInputRef}
+              placeholder="ค้นหาเลขที่ใบวางบิล, รหัสลูกค้า, ชื่อลูกค้า, เลขที่ใบกำกับ..."
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") fetchBillingNotes()
+              }}
+              className="h-7 pl-8 text-xs bg-background"
+              maxLength={40}
+            />
           </div>
 
-          {/* Row 2: Department, Doc Code, Branch, and Reset */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-2.5 pt-2 border-t border-slate-100 dark:border-slate-800/60 items-center">
-            <div className="flex items-center gap-1.5">
-              <span className="text-xs text-slate-500 whitespace-nowrap min-w-[36px]">แผนก:</span>
+          <div className="flex items-center gap-1.5 shrink-0 bg-background px-2 py-0.5 rounded border border-border">
+            <span className="text-[11px] text-muted-foreground">จากวันที่:</span>
+            <div className="w-28">
+              <AS400DatePicker value={fromDate} onChange={setFromDate} />
+            </div>
+            <span className="text-[11px] text-muted-foreground">ถึง:</span>
+            <div className="w-28">
+              <AS400DatePicker value={toDate} onChange={setToDate} />
+            </div>
+            {(fromDate || toDate) && (
+              <Button
+                size="sm"
+                variant="ghost"
+                className="h-6 w-6 p-0 text-muted-foreground hover:text-red-600"
+                onClick={() => {
+                  setFromDate("")
+                  setToDate("")
+                }}
+                title="ล้างวันที่"
+              >
+                <X className="h-3 w-3" />
+              </Button>
+            )}
+          </div>
+
+          <Button
+            size="sm"
+            variant="outline"
+            className="h-7 text-xs px-3 border-blue-300 text-blue-700 hover:bg-blue-50"
+            onClick={fetchBillingNotes}
+          >
+            ค้นหา (Enter)
+          </Button>
+        </div>
+
+        {/* Row 2: Department, Doc Code, Branch, and Reset */}
+        <div className="flex items-center justify-between pt-1 border-t border-border/40 flex-wrap gap-2">
+          <div className="flex items-center gap-3 flex-wrap">
+            <div className="flex items-center gap-1">
+              <span className="text-[11px] text-muted-foreground">แผนก:</span>
               <select
                 value={selectedDept}
                 onChange={(e) => setSelectedDept(e.target.value)}
-                className="h-7 text-xs bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded px-2 w-full focus:outline-none focus:ring-1 focus:ring-emerald-500 text-slate-800 dark:text-slate-200"
+                className="h-7 px-2 border border-border rounded text-xs bg-background outline-none font-sans"
               >
                 <option value="ALL">ทุกแผนก (All)</option>
                 <option value="01">01 — แผนกอะไหล่ (Parts)</option>
@@ -770,12 +758,12 @@ export default function ARM200CPage() {
               </select>
             </div>
 
-            <div className="flex items-center gap-1.5">
-              <span className="text-xs text-slate-500 whitespace-nowrap min-w-[55px]">รหัสเอกสาร:</span>
+            <div className="flex items-center gap-1">
+              <span className="text-[11px] text-muted-foreground">รหัสเอกสาร:</span>
               <select
                 value={selectedDocCode}
                 onChange={(e) => setSelectedDocCode(e.target.value)}
-                className="h-7 text-xs bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded px-2 w-full focus:outline-none focus:ring-1 focus:ring-emerald-500 text-slate-800 dark:text-slate-200"
+                className="h-7 px-2 border border-border rounded text-xs bg-background outline-none font-sans"
               >
                 <option value="ALL">ทุกรหัส (All Codes)</option>
                 <option value="125">125 — ใบวางบิล อ้างถึงใบกำกับภาษี</option>
@@ -784,89 +772,104 @@ export default function ARM200CPage() {
               </select>
             </div>
 
-            <div className="flex items-center gap-1.5">
-              <span className="text-xs text-slate-500 whitespace-nowrap min-w-[32px]">สาขา:</span>
+            <div className="flex items-center gap-1">
+              <span className="text-[11px] text-muted-foreground">สาขา:</span>
               <select
                 value={selectedBranch}
                 onChange={(e) => setSelectedBranch(e.target.value)}
-                className="h-7 text-xs bg-slate-50 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 rounded px-2 w-full focus:outline-none focus:ring-1 focus:ring-emerald-500 text-slate-800 dark:text-slate-200"
+                className="h-7 px-2 border border-border rounded text-xs bg-background outline-none font-sans"
               >
                 <option value="ALL">ทุกสาขา (All Branches)</option>
                 <option value="00">00 — สำนักงานใหญ่</option>
                 <option value="01">01 — สาขา 1</option>
               </select>
             </div>
-
-            <div className="flex justify-end gap-2">
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={handleResetFilters}
-                className="h-7 px-2.5 text-xs text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
-              >
-                <X className="w-3.5 h-3.5 mr-1" />
-                ล้างตัวกรอง
-              </Button>
-            </div>
           </div>
-        </div>
 
-        {/* ─── Table Subfile (Strict PAGE_SIZE = 10, Rule 12 Inner Scroll) ─── */}
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-xs overflow-hidden flex-1 flex flex-col justify-between">
-          <div className="overflow-auto max-h-[calc(100vh-320px)] min-h-[380px] relative scrollbar-thin">
+          {(searchTerm || fromDate || toDate || selectedDept !== "ALL" || selectedDocCode !== "ALL" || selectedBranch !== "ALL") && (
+            <Button
+              size="sm"
+              variant="ghost"
+              className="h-6 text-xs px-2 text-muted-foreground hover:text-red-600 gap-1"
+              onClick={handleResetFilters}
+            >
+              <X className="h-3 w-3" />
+              ล้างตัวกรองทั้งหมด
+            </Button>
+          )}
+        </div>
+      </div>
+
+      {/* ── Helper Action Hint Banner ─────────────────────────────────────────── */}
+      <div className="px-3 py-1 bg-blue-50/70 dark:bg-blue-950/30 border-b border-blue-200/50 text-[11px] text-blue-900 dark:text-blue-300 flex items-center justify-between shrink-0">
+        <span className="flex items-center gap-1.5 font-medium">
+          <span>💡</span>
+          <span>
+            ดับเบิลคลิกแถวเพื่อดูตัวอย่าง/พิมพ์ • F2: แก้ไข • F6: เปิดใบใหม่ • F8: พิมพ์ • ↑/↓: นำทางแถว
+          </span>
+        </span>
+        <span className="text-slate-500 font-mono text-[10px] hidden sm:inline">
+          แสดง 10 รายการต่อหน้า (Subfile SFLPAG 10)
+        </span>
+      </div>
+
+      {/* ── 3. Table Container (Bounded Viewport with Inner Scrollbar) ─────────── */}
+      <div className="flex-1 overflow-auto p-2 min-h-0">
+        <div className="border border-border rounded overflow-hidden bg-card shadow-sm h-full flex flex-col">
+          <div className="overflow-auto flex-1">
             <Table>
-              <TableHeader className="bg-slate-100/90 dark:bg-slate-800/90 sticky top-0 z-10 backdrop-blur-xs border-b border-slate-200 dark:border-slate-700">
-                <TableRow className="border-b border-slate-200 dark:border-slate-700 hover:bg-transparent">
-                  <TableHead className="w-12 text-center text-xs font-bold text-slate-700 dark:text-slate-200">
-                    ลำดับ
+              <TableHeader className="bg-muted/70 sticky top-0 z-10 shadow-[0_1px_2px_rgba(0,0,0,0.05)]">
+                <TableRow className="h-7 border-b border-border/80 hover:bg-transparent">
+                  <TableHead className="h-7 py-1 px-2 text-[11px] font-semibold text-slate-700 dark:text-slate-200 w-10 text-center">
+                    #
                   </TableHead>
-                  <TableHead className="w-24 text-center text-xs font-bold text-slate-700 dark:text-slate-200">
+                  <TableHead className="h-7 py-1 px-2 text-[11px] font-semibold text-slate-700 dark:text-slate-200 w-24 text-center">
                     สาขา
                   </TableHead>
-                  <TableHead className="w-24 text-center text-xs font-bold text-slate-700 dark:text-slate-200">
+                  <TableHead className="h-7 py-1 px-2 text-[11px] font-semibold text-slate-700 dark:text-slate-200 w-24 text-center font-mono">
                     เลขที่ใบวางบิล
                   </TableHead>
-                  <TableHead className="w-24 text-center text-xs font-bold text-slate-700 dark:text-slate-200">
+                  <TableHead className="h-7 py-1 px-2 text-[11px] font-semibold text-slate-700 dark:text-slate-200 w-20 text-center font-mono">
                     รหัสลูกค้า
                   </TableHead>
-                  <TableHead className="text-left text-xs font-bold text-slate-700 dark:text-slate-200 min-w-[200px]">
+                  <TableHead className="h-7 py-1 px-2 text-[11px] font-semibold text-slate-700 dark:text-slate-200 text-left min-w-[200px]">
                     ชื่อลูกค้า / คู่ค้า
                   </TableHead>
-                  <TableHead className="w-24 text-center text-xs font-bold text-slate-700 dark:text-slate-200">
+                  <TableHead className="h-7 py-1 px-2 text-[11px] font-semibold text-slate-700 dark:text-slate-200 w-20 text-center font-mono">
                     วันที่วางบิล
                   </TableHead>
-                  <TableHead className="w-24 text-center text-xs font-bold text-slate-700 dark:text-slate-200">
+                  <TableHead className="h-7 py-1 px-2 text-[11px] font-semibold text-slate-700 dark:text-slate-200 w-20 text-center font-mono">
                     ครบกำหนด
                   </TableHead>
-                  <TableHead className="w-16 text-center text-xs font-bold text-slate-700 dark:text-slate-200">
+                  <TableHead className="h-7 py-1 px-1 text-[11px] font-semibold text-slate-700 dark:text-slate-200 w-16 text-center">
                     แผนก
                   </TableHead>
                   {viewMode === "summary" ? (
                     <>
-                      <TableHead className="w-16 text-center text-xs font-bold text-slate-700 dark:text-slate-200">
+                      <TableHead className="h-7 py-1 px-1 text-[11px] font-semibold text-slate-700 dark:text-slate-200 w-16 text-center">
                         รายการ
                       </TableHead>
-                      <TableHead className="text-left text-xs font-bold text-slate-700 dark:text-slate-200 max-w-[250px]">
+                      <TableHead className="h-7 py-1 px-2 text-[11px] font-semibold text-slate-700 dark:text-slate-200 text-left max-w-[250px]">
                         ใบกำกับภาษีอ้างอิง
                       </TableHead>
                     </>
                   ) : (
                     <>
-                      <TableHead className="w-16 text-center text-xs font-bold text-slate-700 dark:text-slate-200">
+                      <TableHead className="h-7 py-1 px-1 text-[11px] font-semibold text-slate-700 dark:text-slate-200 w-16 text-center">
                         ลำดับย่อย
                       </TableHead>
-                      <TableHead className="text-left text-xs font-bold text-slate-700 dark:text-slate-200 min-w-[160px]">
+                      <TableHead className="h-7 py-1 px-2 text-[11px] font-semibold text-slate-700 dark:text-slate-200 text-left min-w-[160px]">
                         เลขที่ใบกำกับภาษี
                       </TableHead>
                     </>
                   )}
-                  <TableHead className="w-28 text-right text-xs font-bold text-slate-700 dark:text-slate-200">
-                    ยอดเงิน (บาท)
+                  <TableHead className="h-7 py-1 px-2.5 text-[11px] font-semibold text-slate-700 dark:text-slate-200 w-28 text-right font-mono">
+                    ยอดเงินรวม
                   </TableHead>
-                  <TableHead className="w-20 text-center text-xs font-bold text-slate-700 dark:text-slate-200">
+                  <TableHead className="h-7 py-1 px-2 text-[11px] font-semibold text-slate-700 dark:text-slate-200 w-20 text-center">
                     สถานะ
                   </TableHead>
-                  <TableHead className="w-24 text-center text-xs font-bold text-slate-700 dark:text-slate-200">
+                  <TableHead className="h-7 py-1 px-1.5 text-[11px] font-semibold text-slate-700 dark:text-slate-200 w-20 text-center">
                     จัดการ
                   </TableHead>
                 </TableRow>
@@ -906,12 +909,12 @@ export default function ARM200CPage() {
                         onClick={() => setSelectedRowIndex(index)}
                         onDoubleClick={() => handleOpenVoucher(row, "voucher")}
                         className={cn(
-                          "cursor-pointer transition-colors border-b border-slate-100 dark:border-slate-800/60 text-xs",
+                          "cursor-pointer transition-colors border-b border-border/60 text-xs",
                           isSelected
-                            ? "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-900 dark:text-emerald-100 font-medium ring-1 ring-inset ring-emerald-500/30"
+                            ? "bg-blue-50/80 dark:bg-blue-950/50 font-medium ring-1 ring-inset ring-blue-400/40"
                             : index % 2 === 0
-                            ? "bg-white dark:bg-slate-900"
-                            : "bg-slate-50/50 dark:bg-slate-900/50 hover:bg-slate-100/60 dark:hover:bg-slate-800/50"
+                            ? "bg-card"
+                            : "bg-muted/20 hover:bg-muted/50"
                         )}
                         title="ดับเบิลคลิก หรือกด Enter เพื่อเปิดดูใบวางบิล ARR410P"
                       >
@@ -1038,49 +1041,124 @@ export default function ARM200CPage() {
               </TableBody>
             </Table>
           </div>
+        </div>
+      </div>
 
-          {/* ─── Pagination Footer (PAGE_SIZE = 10 standard) ─── */}
-          <div className="px-4 py-3 border-t border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/70 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-500">
-            <div>
-              แสดงหน้า <span className="font-semibold text-slate-800 dark:text-slate-200">{page}</span> จากทั้งหมด{" "}
-              <span className="font-semibold text-slate-800 dark:text-slate-200">{totalPages}</span> หน้า (
-              {sortedData.length} รายการ — หน้าละ 10 แถวตามมาตรฐาน AS/400)
-            </div>
+      {/* ── 4. Standard Sticky Footer Bar (Rule 10, 12 & 22) ───────────────────── */}
+      <div className="fixed bottom-0 left-0 right-0 z-30 flex items-center justify-between px-3 py-2 border-t border-border/80 bg-background/95 backdrop-blur-sm shadow-md text-xs select-none">
+        {/* Left: Financial & Count Summary */}
+        <div className="flex items-center gap-4 text-muted-foreground mr-4 min-w-0">
+          <span className="truncate">
+            จำนวน: <strong className="text-foreground font-mono">{totalCount}</strong> รายการ
+          </span>
+          <span className="truncate">
+            ยอดรวม:{" "}
+            <strong className="text-emerald-700 font-mono font-semibold">
+              {formatCurrency(totalAmountSum)}
+            </strong>{" "}
+            บาท
+          </span>
+          {selectedBillingRow && (
+            <span className="hidden xl:inline text-[11px] text-blue-700 font-mono">
+              เลือก: #{selectedBillingRow.billing_no} ({selectedBillingRow.customer_name})
+            </span>
+          )}
+        </div>
 
-            <div className="flex items-center gap-1.5">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => {
-                  setPage((p) => Math.max(p - 1, 1))
-                  setSelectedRowIndex(0)
-                }}
-                disabled={page <= 1}
-                className="h-8 px-2.5 text-xs"
-              >
-                <ChevronLeft className="w-3.5 h-3.5 mr-1" />
-                ก่อนหน้า
-              </Button>
+        {/* Center: Pagination */}
+        <div className="flex items-center gap-1.5 shrink-0">
+          <Button
+            size="sm"
+            variant="ghost"
+            className="h-6 w-6 p-0 text-muted-foreground"
+            onClick={() => {
+              setPage((p) => Math.max(1, p - 1))
+              setSelectedRowIndex(0)
+            }}
+            disabled={page <= 1}
+          >
+            <ChevronLeft className="h-3.5 w-3.5" />
+          </Button>
+          <span className="text-[11px] font-mono px-1">
+            {page} / {totalPages}
+          </span>
+          <Button
+            size="sm"
+            variant="ghost"
+            className="h-6 w-6 p-0 text-muted-foreground"
+            onClick={() => {
+              setPage((p) => Math.min(totalPages, p + 1))
+              setSelectedRowIndex(0)
+            }}
+            disabled={page >= totalPages}
+          >
+            <ChevronRight className="h-3.5 w-3.5" />
+          </Button>
+        </div>
 
-              <span className="px-2 font-mono font-medium text-slate-700 dark:text-slate-300">
-                {page} / {totalPages}
-              </span>
+        {/* Right: AS/400 Action Hotkeys (F2, F6, F8, Excel, F3) */}
+        <div className="flex items-center gap-2 shrink-0 flex-wrap">
+          {/* F2: Edit Selected */}
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={!selectedBillingRow}
+            className="h-7 text-xs px-2.5 gap-1 border-blue-300 text-blue-800 hover:bg-blue-50 font-medium"
+            onClick={() => selectedBillingRow && handleOpenVoucher(selectedBillingRow, "header")}
+            title="แก้ไข / ดูรายละเอียด (F2)"
+          >
+            <Pencil className="h-3.5 w-3.5" />
+            <span>แก้ไข (F2)</span>
+          </Button>
 
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => {
-                  setPage((p) => Math.min(p + 1, totalPages))
-                  setSelectedRowIndex(0)
-                }}
-                disabled={page >= totalPages}
-                className="h-8 px-2.5 text-xs"
-              >
-                ถัดไป
-                <ChevronRight className="w-3.5 h-3.5 ml-1" />
-              </Button>
-            </div>
-          </div>
+          {/* F6: New Order Entry */}
+          <Button
+            size="sm"
+            variant="default"
+            className="h-7 text-xs px-2.5 gap-1 bg-blue-600 hover:bg-blue-700 text-white font-medium shadow-sm"
+            onClick={openCreateWizard}
+            title="เปิดใบวางบิลใหม่ (F6)"
+          >
+            <Plus className="h-3.5 w-3.5" />
+            <span>เปิดใบใหม่ (F6)</span>
+          </Button>
+
+          {/* F8: Print Voucher Preview */}
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={!selectedBillingRow}
+            className="h-7 text-xs px-2.5 gap-1 border-slate-300 text-slate-800 hover:bg-slate-50 font-medium"
+            onClick={() => selectedBillingRow && handleOpenVoucher(selectedBillingRow, "voucher")}
+            title="พิมพ์ใบวางบิล / ตัวอย่าง (F8)"
+          >
+            <Printer className="h-3.5 w-3.5 text-slate-600" />
+            <span>พิมพ์ (F8)</span>
+          </Button>
+
+          {/* Export Excel */}
+          <Button
+            size="sm"
+            variant="outline"
+            className="h-7 text-xs px-2.5 gap-1.5 border-emerald-300 text-emerald-800 hover:bg-emerald-50"
+            onClick={handleExportExcel}
+            title="ส่งออกรายงาน Excel"
+          >
+            <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-600" />
+            <span>Excel (.xlsx)</span>
+          </Button>
+
+          {/* F3: Global Exit Button */}
+          <Button
+            size="sm"
+            variant="default"
+            className="h-7 text-xs px-3 gap-1 bg-slate-900 hover:bg-slate-800 text-white font-medium"
+            onClick={() => router.push("/receipts")}
+            title="ออกจากหน้าจอ (F3)"
+          >
+            <LogOut className="h-3.5 w-3.5" />
+            <span>ออก (F3)</span>
+          </Button>
         </div>
       </div>
 
@@ -1983,80 +2061,6 @@ export default function ARM200CPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-
-      {/* ─── Single-Row Light Sticky Footer (AGENTS.md Standard) ─── */}
-      <footer className="fixed bottom-0 left-0 right-0 z-40 bg-white/95 dark:bg-slate-900/95 backdrop-blur-xs border-t border-slate-200 dark:border-slate-800 px-6 py-2 shadow-md">
-        <div className="max-w-[1600px] mx-auto flex flex-wrap items-center justify-between gap-3 text-xs">
-          <div className="flex items-center gap-1.5 overflow-x-auto py-0.5">
-            <Button
-              size="sm"
-              onClick={openCreateWizard}
-              className="h-7 text-xs bg-emerald-600 hover:bg-emerald-700 text-white font-medium shadow-xs"
-            >
-              <kbd className="mr-1 rounded bg-emerald-800/60 px-1.5 py-0.5 font-mono text-[10px]">F6</kbd>
-              เพิ่มใบวางบิล
-            </Button>
-
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => {
-                if (currentPageRows[selectedRowIndex]) {
-                  handleOpenVoucher(currentPageRows[selectedRowIndex], "header")
-                }
-              }}
-              disabled={currentPageRows.length === 0}
-              className="h-7 text-xs text-slate-700 dark:text-slate-300"
-            >
-              <kbd className="mr-1 rounded bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 font-mono text-[10px]">F1</kbd>
-              ดูรายละเอียด
-            </Button>
-
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => {
-                if (currentPageRows[selectedRowIndex]) {
-                  handleOpenVoucher(currentPageRows[selectedRowIndex], "voucher")
-                }
-              }}
-              disabled={currentPageRows.length === 0}
-              className="h-7 text-xs text-emerald-700 dark:text-emerald-400 border-emerald-300 dark:border-emerald-800"
-            >
-              <kbd className="mr-1 rounded bg-emerald-100 dark:bg-emerald-950 px-1.5 py-0.5 font-mono text-[10px]">F2</kbd>
-              พิมพ์ใบวางบิล (ARR410P)
-            </Button>
-
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={handleExportExcel}
-              className="h-7 text-xs text-slate-700 dark:text-slate-300"
-            >
-              <FileSpreadsheet className="w-3.5 h-3.5 mr-1 text-emerald-600" />
-              Excel
-            </Button>
-
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => router.back()}
-              className="h-7 text-xs text-slate-600 dark:text-slate-400 hover:text-red-600"
-            >
-              <kbd className="mr-1 rounded bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 font-mono text-[10px]">F3</kbd>
-              ย้อนกลับ / ออก
-            </Button>
-          </div>
-
-          <div className="flex items-center gap-3 text-slate-500 dark:text-slate-400 text-[11px]">
-            <span>ใช้ ↑ / ↓ เลื่อนแถว</span>
-            <span className="text-slate-300 dark:text-slate-700">•</span>
-            <span>กด Enter ดูเอกสาร</span>
-            <span className="text-slate-300 dark:text-slate-700">•</span>
-            <span className="font-mono text-emerald-600 dark:text-emerald-400 font-medium">AS/400 ARM200C</span>
-          </div>
-        </div>
-      </footer>
     </div>
   )
 }
