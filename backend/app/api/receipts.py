@@ -659,132 +659,279 @@ def list_invoices_for_receipts(
 
 
 # ─── 3. ARM210C: บันทึกและออกใบเสร็จรับเงิน (Official Receipts) ────────────────
+@router.get("/banks/lookup")
+def lookup_banks_for_receipts(
+    search: Optional[str] = Query(None, description="Search bank code or name"),
+    limit: int = Query(50, ge=1, le=100),
+    db: Session = Depends(get_db),
+):
+    """
+    Lookup bank codes from BIKCDE (CIDCDE='BK') for SFLBNK prompt
+    """
+    safe_limit = limit if isinstance(limit, int) else 50
+    conditions = ["TRIM(\"CIDCDE\") = 'BK'"]
+    params: Dict[str, Any] = {"limit": safe_limit}
+    if search and isinstance(search, str) and search.strip():
+        params["s"] = f"%{search.strip()}%"
+        conditions.append("(TRIM(\"CNOCDE\") ILIKE :s OR TRIM(\"TNMCDE\") ILIKE :s)")
+    where_sql = " AND ".join(conditions)
+    sql = text(f"""
+        SELECT TRIM("CNOCDE") as bank_code, TRIM("TNMCDE") as bank_name
+        FROM iszdta."BIKCDE"
+        WHERE {where_sql}
+        ORDER BY TRIM("CNOCDE") ASC
+        LIMIT :limit
+    """)
+    rows = db.execute(sql, params).mappings().fetchall()
+    return {"items": [{"bank_code": r["bank_code"], "bank_name": r["bank_name"]} for r in rows]}
+
+
+@router.get("/departments/lookup")
+def lookup_departments_for_receipts(
+    limit: int = Query(50, ge=1, le=100),
+    db: Session = Depends(get_db),
+):
+    """
+    Lookup department codes from BIKCDE (CIDCDE='DP') for SFLDEP prompt
+    """
+    safe_limit = limit if isinstance(limit, int) else 50
+    sql = text("""
+        SELECT TRIM("CNOCDE") as department_code, TRIM("TNMCDE") as department_name
+        FROM iszdta."BIKCDE"
+        WHERE TRIM("CIDCDE") = 'DP' AND "CNOCDE" IS NOT NULL AND TRIM("CNOCDE") != ''
+        ORDER BY TRIM("CNOCDE") ASC
+        LIMIT :limit
+    """)
+    rows = db.execute(sql, {"limit": safe_limit}).mappings().fetchall()
+    return {"items": [{"department_code": r["department_code"], "department_name": r["department_name"]} for r in rows]}
+
+
 @router.get("/receipts")
 def list_receipts(
-    search: Optional[str] = Query(None, description="Search receipt no, invoice no, customer"),
+    search: Optional[str] = Query(None, description="Search receipt no, invoice no, customer, or cheque"),
     company_code: Optional[str] = Query(None),
     branch_code: Optional[str] = Query(None),
     customer_code: Optional[str] = Query(None),
+    department: Optional[str] = Query(None),
+    doc_code: Optional[str] = Query(None),
     payment_type: Optional[str] = Query(None, description="L=Cash, C=Cheque, T=Transfer"),
     from_date: Optional[str] = Query(None),
     to_date: Optional[str] = Query(None),
+    view_mode: str = Query("summary", description="View mode: summary (grouped by receipt note) or detail (item lines)"),
     limit: int = Query(500, ge=1, le=1000),
     offset: int = Query(0, ge=0),
     db: Session = Depends(get_db),
 ):
     """
     ARM210C / ARR230C: ออกใบเสร็จรับเงิน & ตรวจสอบใบรับเงิน
-    Source: BIKAM2 joined with BIKCM1
+    Source: BIKAM2 joined with BIKCM1, BIKRT4, BIKSV1
     """
     conditions = ["1=1"]
-    params: Dict[str, Any] = {"limit": limit, "offset": offset}
+    safe_limit = limit if isinstance(limit, int) else 500
+    safe_offset = offset if isinstance(offset, int) else 0
+    params: Dict[str, Any] = {"limit": safe_limit, "offset": safe_offset}
 
-    if company_code:
+    if company_code and isinstance(company_code, str):
         conditions.append('TRIM(m."CMPAM2") = :cmp')
         params["cmp"] = company_code.strip()
 
-    if branch_code:
+    if branch_code and isinstance(branch_code, str):
         conditions.append('TRIM(m."BRNAM2") = :brn')
         params["brn"] = branch_code.strip()
 
-    if customer_code:
+    if customer_code and isinstance(customer_code, str):
         conditions.append('TRIM(m."CNOAM2") ILIKE :cust')
         params["cust"] = f"%{customer_code.strip()}%"
 
-    if payment_type:
+    if department and isinstance(department, str):
+        conditions.append('TRIM(m."DEPAM2") = :dept')
+        params["dept"] = department.strip()
+
+    if doc_code and isinstance(doc_code, str):
+        conditions.append('TRIM(m."DCDAM2") = :dcd')
+        params["dcd"] = doc_code.strip()
+
+    if payment_type and isinstance(payment_type, str) and payment_type != "ALL":
         conditions.append('TRIM(m."PAYAM2") = :pay')
         params["pay"] = payment_type.strip().upper()
 
-    f_date = parse_date_to_as400(from_date)
-    if f_date:
-        conditions.append('m."RDTAM2" >= :f_date')
-        params["f_date"] = f_date
+    if from_date and isinstance(from_date, str):
+        f_date = parse_date_to_as400(from_date)
+        if f_date:
+            conditions.append('m."RDTAM2" >= :f_date')
+            params["f_date"] = f_date
 
-    t_date = parse_date_to_as400(to_date)
-    if t_date:
-        conditions.append('m."RDTAM2" <= :t_date')
-        params["t_date"] = t_date
+    if to_date and isinstance(to_date, str):
+        t_date = parse_date_to_as400(to_date)
+        if t_date:
+            conditions.append('m."RDTAM2" <= :t_date')
+            params["t_date"] = t_date
 
-    if search:
+    if search and isinstance(search, str):
         s = f"%{search.strip()}%"
         conditions.append('(m."DNOAM2"::text ILIKE :s OR m."RDNAM2" ILIKE :s OR m."CNOAM2" ILIKE :s OR c."TNMCM1" ILIKE :s OR m."NTEAM2" ILIKE :s)')
         params["s"] = s
 
     where_clause = " AND ".join(conditions)
 
-    sql_count = text(f"""
-        SELECT COUNT(*) as total_count, COALESCE(SUM(m."AMTAM2"), 0) as total_amount
-        FROM iszdta."BIKAM2" m
-        LEFT JOIN iszdta."BIKCM1" c ON TRIM(m."CNOAM2") = TRIM(c."CNOCM1")
-        WHERE {where_clause}
-    """)
-    totals = db.execute(sql_count, params).mappings().first()
-    total_count = totals["total_count"] if totals else 0
-    total_amount = float(totals["total_amount"]) if totals else 0.0
-
-    sql_query = text(f"""
-        SELECT 
-            m."CMPAM2" as company_code,
-            m."BRNAM2" as branch_code,
-            m."DNOAM2" as receipt_no,
-            TRIM(COALESCE(m."DCDAM2", '171')) as receipt_doc_code,
-            TRIM(m."RDNAM2") as invoice_no,
-            TRIM(COALESCE(m."RDCAM2", '125')) as invoice_doc_code,
-            TRIM(m."CNOAM2") as customer_code,
-            COALESCE(TRIM(c."TNMCM1"), 'ลูกค้าทั่วไป (' || TRIM(m."CNOAM2") || ')') as customer_name,
-            m."RDTAM2" as receipt_date_num,
-            m."IDTAM2" as invoice_date_num,
-            COALESCE(m."AMTAM2", 0) as amount_paid,
-            TRIM(COALESCE(m."PAYAM2", 'L')) as payment_type,
-            TRIM(COALESCE(m."BNKAM2", '')) as bank_code,
-            TRIM(COALESCE(m."NTEAM2", '')) as cheque_no,
-            m."CDTAM2" as cheque_date_num,
-            TRIM(COALESCE(m."DEPAM2", '01')) as department,
-            TRIM(COALESCE(m."STSAM2", 'A')) as status
-        FROM iszdta."BIKAM2" m
-        LEFT JOIN iszdta."BIKCM1" c ON TRIM(m."CNOAM2") = TRIM(c."CNOCM1")
-        WHERE {where_clause}
-        ORDER BY 
-            (CASE WHEN TRIM(m."CNOAM2") ~ '^[0-9]' THEN 2 ELSE 1 END),
-            TRIM(m."CNOAM2") ASC,
-            m."DNOAM2" DESC
-        LIMIT :limit OFFSET :offset
-    """)
-    rows = db.execute(sql_query, params).mappings().fetchall()
+    cust_name_expr = """
+        COALESCE(
+            NULLIF(TRIM(c."TNMCM1"), ''),
+            (SELECT NULLIF(TRIM("NARRT4"), '') FROM iszdta."BIKRT4" WHERE TRIM("CNORT4") = TRIM(m."CNOAM2") AND "NARRT4" IS NOT NULL LIMIT 1),
+            (SELECT NULLIF(TRIM("TNMSV1"), '') FROM iszdta."BIKSV1" WHERE TRIM("CNOSV1") = TRIM(m."CNOAM2") AND "TNMSV1" IS NOT NULL LIMIT 1),
+            CASE WHEN TRIM(m."CNOAM2") ~ '^2' THEN 'นิติบุคคล (' || TRIM(m."CNOAM2") || ')'
+                 WHEN TRIM(m."CNOAM2") ~ '^1' THEN 'บุคคลทั่วไป (' || TRIM(m."CNOAM2") || ')'
+                 ELSE 'ลูกค้าทั่วไป (' || TRIM(m."CNOAM2") || ')' END
+        )
+    """
 
     pay_names = {"L": "เงินสด", "C": "เช็ค", "T": "โอนเงิน", "B": "ธนาคาร"}
 
-    items = []
-    for r in rows:
-        pt = r["payment_type"]
-        items.append({
-            "company_code": (r["company_code"] or "").strip(),
-            "branch_code": (r["branch_code"] or "").strip(),
-            "receipt_no": str(r["receipt_no"] or ""),
-            "receipt_doc_code": r["receipt_doc_code"],
-            "invoice_no": r["invoice_no"],
-            "invoice_doc_code": r["invoice_doc_code"],
-            "customer_code": r["customer_code"],
-            "customer_name": r["customer_name"],
-            "receipt_date": format_as400_date(r["receipt_date_num"]),
-            "invoice_date": format_as400_date(r["invoice_date_num"]),
-            "amount_paid": float(r["amount_paid"]),
-            "payment_type": pt,
-            "payment_type_name": pay_names.get(pt, pt),
-            "bank_code": r["bank_code"],
-            "cheque_no": r["cheque_no"],
-            "cheque_date": format_as400_date(r["cheque_date_num"]),
-            "department": r["department"],
-            "status": r["status"],
-        })
+    if view_mode == "summary":
+        sql_count = text(f"""
+            SELECT 
+                COUNT(DISTINCT (m."CMPAM2" || '-' || m."BRNAM2" || '-' || m."DNOAM2"::text)) as total_count,
+                COALESCE(SUM(m."AMTAM2"), 0) as total_amount
+            FROM iszdta."BIKAM2" m
+            LEFT JOIN iszdta."BIKCM1" c ON TRIM(m."CNOAM2") = TRIM(c."CNOCM1")
+            WHERE {where_clause}
+        """)
+        totals = db.execute(sql_count, params).mappings().first()
+        total_count = totals["total_count"] if totals else 0
+        total_amount = float(totals["total_amount"]) if totals else 0.0
 
-    return {
-        "items": items,
-        "total": total_count,
-        "total_amount": total_amount,
-        "limit": limit,
-        "offset": offset,
-    }
+        sql_query = text(f"""
+            SELECT 
+                m."CMPAM2" as company_code,
+                m."BRNAM2" as branch_code,
+                m."DNOAM2" as receipt_no,
+                MAX(TRIM(COALESCE(m."DCDAM2", '171'))) as receipt_doc_code,
+                MAX(TRIM(m."CNOAM2")) as customer_code,
+                MAX({cust_name_expr}) as customer_name,
+                MAX(m."RDTAM2") as receipt_date_num,
+                COALESCE(SUM(m."AMTAM2"), 0) as amount_paid,
+                COUNT(m."RDNAM2") as items_count,
+                STRING_AGG(DISTINCT TRIM(m."RDNAM2"), ', ') as ref_invoices,
+                MAX(TRIM(COALESCE(m."PAYAM2", 'L'))) as payment_type,
+                MAX(TRIM(COALESCE(m."BNKAM2", ''))) as bank_code,
+                MAX(TRIM(COALESCE(m."NTEAM2", ''))) as cheque_no,
+                MAX(m."CDTAM2") as cheque_date_num,
+                MAX(TRIM(COALESCE(m."DEPAM2", '01'))) as department,
+                MAX(TRIM(COALESCE(m."STSAM2", 'A'))) as status
+            FROM iszdta."BIKAM2" m
+            LEFT JOIN iszdta."BIKCM1" c ON TRIM(m."CNOAM2") = TRIM(c."CNOCM1")
+            WHERE {where_clause}
+            GROUP BY m."CMPAM2", m."BRNAM2", m."DNOAM2"
+            ORDER BY 
+                m."DNOAM2" DESC,
+                m."BRNAM2" ASC
+            LIMIT :limit OFFSET :offset
+        """)
+        rows = db.execute(sql_query, params).mappings().fetchall()
+
+        items = []
+        for r in rows:
+            pt = r["payment_type"]
+            items.append({
+                "company_code": (r["company_code"] or "").strip(),
+                "branch_code": (r["branch_code"] or "").strip(),
+                "receipt_no": str(int(r["receipt_no"])) if r["receipt_no"] is not None else "",
+                "receipt_doc_code": r["receipt_doc_code"],
+                "customer_code": r["customer_code"],
+                "customer_name": r["customer_name"],
+                "receipt_date": format_as400_date(r["receipt_date_num"]),
+                "amount_paid": float(r["amount_paid"]),
+                "items_count": int(r["items_count"] or 0),
+                "ref_invoices": r["ref_invoices"] or "",
+                "payment_type": pt,
+                "payment_type_name": pay_names.get(pt, pt),
+                "bank_code": r["bank_code"],
+                "cheque_no": r["cheque_no"],
+                "cheque_date": format_as400_date(r["cheque_date_num"]),
+                "department": r["department"],
+                "status": r["status"],
+            })
+
+        return {
+            "items": items,
+            "total": total_count,
+            "total_amount": total_amount,
+            "limit": limit,
+            "offset": offset,
+        }
+
+    else:
+        # Detail view mode
+        sql_count = text(f"""
+            SELECT COUNT(*) as total_count, COALESCE(SUM(m."AMTAM2"), 0) as total_amount
+            FROM iszdta."BIKAM2" m
+            LEFT JOIN iszdta."BIKCM1" c ON TRIM(m."CNOAM2") = TRIM(c."CNOCM1")
+            WHERE {where_clause}
+        """)
+        totals = db.execute(sql_count, params).mappings().first()
+        total_count = totals["total_count"] if totals else 0
+        total_amount = float(totals["total_amount"]) if totals else 0.0
+
+        sql_query = text(f"""
+            SELECT 
+                m."CMPAM2" as company_code,
+                m."BRNAM2" as branch_code,
+                m."DNOAM2" as receipt_no,
+                TRIM(COALESCE(m."DCDAM2", '171')) as receipt_doc_code,
+                TRIM(m."RDNAM2") as invoice_no,
+                TRIM(COALESCE(m."RDCAM2", '125')) as invoice_doc_code,
+                TRIM(m."CNOAM2") as customer_code,
+                {cust_name_expr} as customer_name,
+                m."RDTAM2" as receipt_date_num,
+                m."IDTAM2" as invoice_date_num,
+                COALESCE(m."AMTAM2", 0) as amount_paid,
+                TRIM(COALESCE(m."PAYAM2", 'L')) as payment_type,
+                TRIM(COALESCE(m."BNKAM2", '')) as bank_code,
+                TRIM(COALESCE(m."NTEAM2", '')) as cheque_no,
+                m."CDTAM2" as cheque_date_num,
+                TRIM(COALESCE(m."DEPAM2", '01')) as department,
+                TRIM(COALESCE(m."STSAM2", 'A')) as status
+            FROM iszdta."BIKAM2" m
+            LEFT JOIN iszdta."BIKCM1" c ON TRIM(m."CNOAM2") = TRIM(c."CNOCM1")
+            WHERE {where_clause}
+            ORDER BY 
+                m."DNOAM2" DESC,
+                m."SEQAM2" ASC
+            LIMIT :limit OFFSET :offset
+        """)
+        rows = db.execute(sql_query, params).mappings().fetchall()
+
+        items = []
+        for r in rows:
+            pt = r["payment_type"]
+            items.append({
+                "company_code": (r["company_code"] or "").strip(),
+                "branch_code": (r["branch_code"] or "").strip(),
+                "receipt_no": str(int(r["receipt_no"])) if r["receipt_no"] is not None else "",
+                "receipt_doc_code": r["receipt_doc_code"],
+                "invoice_no": r["invoice_no"],
+                "invoice_doc_code": r["invoice_doc_code"],
+                "customer_code": r["customer_code"],
+                "customer_name": r["customer_name"],
+                "receipt_date": format_as400_date(r["receipt_date_num"]),
+                "invoice_date": format_as400_date(r["invoice_date_num"]),
+                "amount_paid": float(r["amount_paid"]),
+                "payment_type": pt,
+                "payment_type_name": pay_names.get(pt, pt),
+                "bank_code": r["bank_code"],
+                "cheque_no": r["cheque_no"],
+                "cheque_date": format_as400_date(r["cheque_date_num"]),
+                "department": r["department"],
+                "status": r["status"],
+            })
+
+        return {
+            "items": items,
+            "total": total_count,
+            "total_amount": total_amount,
+            "limit": limit,
+            "offset": offset,
+        }
 
 
 @router.get("/receipts/{receipt_no}")
@@ -793,9 +940,20 @@ def get_receipt_detail(
     db: Session = Depends(get_db),
 ):
     """
-    Get full receipt breakdown by receipt number
+    Get full receipt breakdown by receipt number for ARM210C Print Preview / Voucher
     """
-    sql = text("""
+    cust_name_expr = """
+        COALESCE(
+            NULLIF(TRIM(c."TNMCM1"), ''),
+            (SELECT NULLIF(TRIM("NARRT4"), '') FROM iszdta."BIKRT4" WHERE TRIM("CNORT4") = TRIM(m."CNOAM2") AND "NARRT4" IS NOT NULL LIMIT 1),
+            (SELECT NULLIF(TRIM("TNMSV1"), '') FROM iszdta."BIKSV1" WHERE TRIM("CNOSV1") = TRIM(m."CNOAM2") AND "TNMSV1" IS NOT NULL LIMIT 1),
+            CASE WHEN TRIM(m."CNOAM2") ~ '^2' THEN 'นิติบุคคล (' || TRIM(m."CNOAM2") || ')'
+                 WHEN TRIM(m."CNOAM2") ~ '^1' THEN 'บุคคลทั่วไป (' || TRIM(m."CNOAM2") || ')'
+                 ELSE 'ลูกค้าทั่วไป (' || TRIM(m."CNOAM2") || ')' END
+        )
+    """
+
+    sql = text(f"""
         SELECT 
             m."CMPAM2" as company_code,
             m."BRNAM2" as branch_code,
@@ -804,46 +962,89 @@ def get_receipt_detail(
             TRIM(m."RDNAM2") as invoice_no,
             TRIM(COALESCE(m."RDCAM2", '125')) as invoice_doc_code,
             TRIM(m."CNOAM2") as customer_code,
-            COALESCE(TRIM(c."TNMCM1"), 'ลูกค้าทั่วไป (' || TRIM(m."CNOAM2") || ')') as customer_name,
+            {cust_name_expr} as customer_name,
+            COALESCE(TRIM(c."TA1CM1"), '') as customer_address1,
+            COALESCE(TRIM(c."TA2CM1"), '') as customer_address2,
             m."RDTAM2" as receipt_date_num,
+            m."IDTAM2" as invoice_date_num,
             COALESCE(m."AMTAM2", 0) as amount_paid,
             TRIM(COALESCE(m."PAYAM2", 'L')) as payment_type,
             TRIM(COALESCE(m."BNKAM2", '')) as bank_code,
             TRIM(COALESCE(m."NTEAM2", '')) as cheque_no,
             m."CDTAM2" as cheque_date_num,
-            TRIM(COALESCE(m."DEPAM2", '01')) as department
+            TRIM(COALESCE(m."DEPAM2", '01')) as department,
+            a."AMTAM1" as invoice_total_amount,
+            a."BALAM1" as invoice_balance_amount,
+            a."IDTAM1" as inv_orig_date_num
         FROM iszdta."BIKAM2" m
         LEFT JOIN iszdta."BIKCM1" c ON TRIM(m."CNOAM2") = TRIM(c."CNOCM1")
+        LEFT JOIN iszdta."BIKAM1" a ON TRIM(m."RDNAM2") = TRIM(a."DNOAM1")
         WHERE m."DNOAM2"::text = :rno
+        ORDER BY m."SEQAM2" ASC, m."RDNAM2" ASC
     """)
     rows = db.execute(sql, {"rno": receipt_no.strip()}).mappings().fetchall()
     if not rows:
         raise HTTPException(status_code=404, detail="ไม่พบข้อมูลใบเสร็จรับเงิน")
 
     first = rows[0]
+    bk_code = first["bank_code"]
+    bank_name = ""
+    if bk_code:
+        bk_row = db.execute(
+            text('SELECT TRIM("TNMCDE") as name FROM iszdta."BIKCDE" WHERE "CIDCDE" = \'BK\' AND TRIM("CNOCDE") = :b LIMIT 1'),
+            {"b": bk_code}
+        ).mappings().first()
+        if bk_row:
+            bank_name = bk_row["name"]
+
+    dept_code = first["department"]
+    dept_name = ""
+    if dept_code:
+        dp_row = db.execute(
+            text('SELECT TRIM("TNMCDE") as name FROM iszdta."BIKCDE" WHERE "CIDCDE" = \'DP\' AND TRIM("CNOCDE") = :d LIMIT 1'),
+            {"d": dept_code}
+        ).mappings().first()
+        if dp_row:
+            dept_name = dp_row["name"]
+
+    pay_names = {"L": "เงินสด (Cash)", "C": "เช็ค (Cheque)", "T": "โอนเงิน (Transfer)", "B": "ธนาคาร (Bank)"}
+
     lines = []
     tot = Decimal("0.00")
     for r in rows:
         amt = Decimal(str(r["amount_paid"]))
         tot += amt
+        inv_dt = format_as400_date(r["inv_orig_date_num"] or r["invoice_date_num"])
         lines.append({
             "invoice_no": r["invoice_no"],
             "invoice_doc_code": r["invoice_doc_code"],
+            "invoice_date": inv_dt,
+            "invoice_total": float(r["invoice_total_amount"]) if r["invoice_total_amount"] is not None else float(amt),
             "amount_paid": float(amt),
         })
 
     return {
+        "company_code": (first["company_code"] or "").strip(),
+        "company_name": "บ.ระยองอีซูซุเซลส์ จก.",
+        "branch_code": (first["branch_code"] or "").strip(),
+        "branch_name": "สำนักงานใหญ่",
         "receipt_no": str(first["receipt_no"]),
         "receipt_doc_code": first["receipt_doc_code"],
         "receipt_date": format_as400_date(first["receipt_date_num"]),
         "customer_code": first["customer_code"],
         "customer_name": first["customer_name"],
+        "customer_address1": first["customer_address1"],
+        "customer_address2": first["customer_address2"],
         "payment_type": first["payment_type"],
+        "payment_type_name": pay_names.get(first["payment_type"], first["payment_type"]),
         "bank_code": first["bank_code"],
+        "bank_name": bank_name,
         "cheque_no": first["cheque_no"],
         "cheque_date": format_as400_date(first["cheque_date_num"]),
         "department": first["department"],
+        "department_name": dept_name,
         "total_amount": float(tot),
+        "items_count": len(lines),
         "invoices": lines,
     }
 
