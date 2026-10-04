@@ -26,6 +26,7 @@ export default function BLR220CPage() {
       columns={columns}
       amountKey="total_amount"
       sortKey="delivery_no"
+      dateKey="delivery_date_formatted"
     />
   )
 }

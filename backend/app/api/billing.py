@@ -2080,7 +2080,8 @@ def get_delivery_by_order(
             (CAST(m2."DNOOM2" AS TEXT) ILIKE :s 
              OR CAST(m2."RNOOM2" AS TEXT) ILIKE :s 
              OR m2."CNOOM2" ILIKE :s 
-             OR c."TNMCM1" ILIKE :s)
+             OR c."TNMCM1" ILIKE :s
+             OR s.tnm ILIKE :s)
         """)
         params["s"] = s
 
@@ -2090,6 +2091,11 @@ def get_delivery_by_order(
         SELECT COUNT(*)
         FROM iszdta."BIKOM2" m2
         LEFT JOIN iszdta."BIKCM1" c ON TRIM(m2."CNOOM2") = TRIM(c."CNOCM1")
+        LEFT JOIN (
+            SELECT DISTINCT ON (TRIM("CNOSV1")) TRIM("CNOSV1") AS cno, TRIM("TNMSV1") AS tnm
+            FROM iszdta."BIKSV1"
+            WHERE "TNMSV1" IS NOT NULL AND TRIM("TNMSV1") != ''
+        ) s ON TRIM(m2."CNOOM2") = s.cno
         WHERE {where_clause}
     """)
     total = db.execute(sql_count, params).scalar() or 0
@@ -2101,8 +2107,9 @@ def get_delivery_by_order(
             m2."RNOOM2" AS order_no,
             m2."RDTOM2" AS order_date,
             TRIM(m2."CNOOM2") AS customer_code,
-            COALESCE(TRIM(c."TNMCM1"), TRIM(m2."CNOOM2")) AS customer_name,
+            COALESCE(NULLIF(TRIM(c."TNMCM1"), ''), s.tnm, TRIM(m2."CNOOM2")) AS customer_name,
             TRIM(m2."PRDOM2") AS product_code,
+            COALESCE(TRIM(p."TN1PM1"), TRIM(m2."PRDOM2")) AS product_name,
             COALESCE(m2."SQ1OM2", 0) AS shipped_qty,
             COALESCE(m2."UP1OM2", 0) AS unit_price,
             (COALESCE(m2."SQ1OM2", 0) * COALESCE(m2."UP1OM2", 0)) AS total_amount,
@@ -2110,6 +2117,12 @@ def get_delivery_by_order(
             TRIM(m2."SPROM2") AS delivery_method
         FROM iszdta."BIKOM2" m2
         LEFT JOIN iszdta."BIKCM1" c ON TRIM(m2."CNOOM2") = TRIM(c."CNOCM1")
+        LEFT JOIN (
+            SELECT DISTINCT ON (TRIM("CNOSV1")) TRIM("CNOSV1") AS cno, TRIM("TNMSV1") AS tnm
+            FROM iszdta."BIKSV1"
+            WHERE "TNMSV1" IS NOT NULL AND TRIM("TNMSV1") != ''
+        ) s ON TRIM(m2."CNOOM2") = s.cno
+        LEFT JOIN iszdta."BIKPM1" p ON TRIM(m2."PRDOM2") = TRIM(p."ITNPM1")
         WHERE {where_clause}
         ORDER BY m2."IDTOM2" DESC, m2."DNOOM2" DESC
         LIMIT :limit OFFSET :offset
@@ -2153,7 +2166,9 @@ def get_profit_loss_by_job(
             o."ORDOM1" AS job_no,
             o."ODTOM1" AS job_date,
             TRIM(o."CNOOM1") AS customer_code,
-            COALESCE(TRIM(c."TNMCM1"), TRIM(o."CNOOM1")) AS customer_name,
+            COALESCE(NULLIF(TRIM(c."TNMCM1"), ''), s.tnm, TRIM(o."CNOOM1")) AS customer_name,
+            COALESCE(SUM(ot."QO1OT1"), 0) AS order_qty,
+            MAX(COALESCE(ot."UP1OT1", 0)) AS unit_price,
             COALESCE(SUM(ot."QO1OT1" * ot."UP1OT1"), 0) AS revenue_amount,
             COALESCE(SUM(ot."QO1OT1" * (ot."UP1OT1" * 0.78)), 0) AS estimated_cost,
             COALESCE(SUM(ot."QO1OT1" * (ot."UP1OT1" * 0.22)), 0) AS gross_profit,
@@ -2161,7 +2176,12 @@ def get_profit_loss_by_job(
         FROM iszdta."BIKOM1" o
         LEFT JOIN iszdta."BIKOT1" ot ON o."ORDOM1" = ot."ORDOT1"
         LEFT JOIN iszdta."BIKCM1" c ON TRIM(o."CNOOM1") = TRIM(c."CNOCM1")
-        GROUP BY o."ORDOM1", o."ODTOM1", o."CNOOM1", c."TNMCM1"
+        LEFT JOIN (
+            SELECT DISTINCT ON (TRIM("CNOSV1")) TRIM("CNOSV1") AS cno, TRIM("TNMSV1") AS tnm
+            FROM iszdta."BIKSV1"
+            WHERE "TNMSV1" IS NOT NULL AND TRIM("TNMSV1") != ''
+        ) s ON TRIM(o."CNOOM1") = s.cno
+        GROUP BY o."ORDOM1", o."ODTOM1", o."CNOOM1", c."TNMCM1", s.tnm
         ORDER BY o."ODTOM1" DESC, o."ORDOM1" DESC
         LIMIT :limit OFFSET :offset
     """)
@@ -2174,6 +2194,8 @@ def get_profit_loss_by_job(
     for r in rows:
         item = dict(r)
         item["job_date_formatted"] = format_as400_date(item["job_date"])
+        item["order_qty"] = int(item.get("order_qty", 0))
+        item["unit_price"] = float(item.get("unit_price", 0.0))
         item["revenue_amount"] = float(item["revenue_amount"])
         item["estimated_cost"] = float(item["estimated_cost"])
         item["gross_profit"] = float(item["gross_profit"])
