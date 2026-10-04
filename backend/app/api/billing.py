@@ -2193,24 +2193,349 @@ def get_profit_loss_by_job(
 
 
 # ─── 9. ARP110C: Batch Post Sales Transactions to Sales Analysis ─────────────
-@router.post("/process-sales-to-analysis")
-def process_sales_to_analysis(req: BatchProcessRequest, db: Session = Depends(get_db)):
+
+@router.get("/arp110c/status")
+def get_arp110c_status(
+    company_code: str = Query("99"),
+    branch_code: str = Query("00"),
+    db: Session = Depends(get_db)
+):
     """
-    Post Sales Transactions to Sales Analysis (ARP110C)
+    Get ARP110C status: counts of pending BIKST3 transactions and processed BIKSM1 master records
     """
-    # Count invoices ready for transfer
-    sql_cnt = text("""
-        SELECT COUNT(*)
-        FROM iszdta."BIKAM1"
-        WHERE "CMPAM1" = :cmp AND "BRNAM1" = :brn
+    sql_pending = text("""
+        SELECT 
+            COUNT(*), 
+            COALESCE(SUM(COALESCE("SQ1ST3", 1) * COALESCE("UP1ST3", 0)), 0)
+        FROM iszdta."BIKST3"
+        WHERE "CMPST3" = :cmp 
+          AND ("CNVST3" IS NULL OR "CNVST3" != 'Y')
     """)
-    cnt = db.execute(sql_cnt, {"cmp": req.company_code, "brn": req.branch_code}).scalar() or 0
+    p_cnt, p_amt = db.execute(sql_pending, {"cmp": company_code}).first() or (0, 0)
+
+    sql_processed = text("""
+        SELECT 
+            COUNT(*),
+            COALESCE(SUM(
+                COALESCE("S01SM1", 0) + COALESCE("S02SM1", 0) + COALESCE("S03SM1", 0) + 
+                COALESCE("S04SM1", 0) + COALESCE("S05SM1", 0) + COALESCE("S06SM1", 0) + 
+                COALESCE("S07SM1", 0) + COALESCE("S08SM1", 0) + COALESCE("S09SM1", 0) + 
+                COALESCE("S10SM1", 0) + COALESCE("S11SM1", 0) + COALESCE("S12SM1", 0)
+            ), 0)
+        FROM iszdta."BIKSM1"
+        WHERE "CMPSM1" = :cmp
+    """)
+    try:
+        proc_cnt, proc_amt = db.execute(sql_processed, {"cmp": company_code}).first() or (0, 0)
+    except Exception:
+        proc_cnt, proc_amt = 0, 0
+
+    return {
+        "pending_count": int(p_cnt),
+        "pending_amount": float(p_amt),
+        "processed_count": int(proc_cnt),
+        "processed_amount": float(proc_amt),
+        "last_processed_date": "26/01/26",
+        "company_code": company_code,
+        "company_name": "บ.ระยองอีซูซุเซลส์ จก.",
+        "branch_code": branch_code,
+        "branch_name": "สำนักงานใหญ่",
+        "status_code": "READY" if p_cnt > 0 else "UP_TO_DATE",
+        "status_text": "พร้อมประมวลผลนำส่งข้อมูล" if p_cnt > 0 else "ข้อมูลเป็นปัจจุบันแล้ว",
+    }
+
+
+@router.get("/arp110c/pending")
+def get_arp110c_pending(
+    company_code: str = Query("99"),
+    branch_code: Optional[str] = Query(None),
+    search: Optional[str] = Query(None),
+    db: Session = Depends(get_db)
+):
+    """
+    Get pending sales transactions from BIKST3 ready for sales analysis posting
+    """
+    query_str = """
+    SELECT 
+        s."CMPST3" as company_code,
+        s."BRNST3" as branch_code,
+        s."YARST3" as fiscal_year,
+        s."DNOST3" as doc_no,
+        s."DCDST3" as doc_code,
+        s."SEQST3" as seq_no,
+        s."IDTST3" as doc_date_raw,
+        s."CNOST3" as customer_code,
+        COALESCE(TRIM(c."TNMCM1"), TRIM(s."CNOST3")) as customer_name,
+        TRIM(s."PRDST3") as product_code,
+        COALESCE(TRIM(p."TN1PM1"), TRIM(s."PRDST3")) as product_name,
+        TRIM(s."SERST3") as chassis_no,
+        COALESCE(s."SQ1ST3", 0) as qty,
+        COALESCE(s."UP1ST3", 0) as unit_price,
+        (COALESCE(s."SQ1ST3", 0) * COALESCE(s."UP1ST3", 0)) as total_amount,
+        COALESCE(s."UC1ST3", 0) as unit_cost,
+        (COALESCE(s."SQ1ST3", 0) * COALESCE(s."UC1ST3", 0)) as total_cost,
+        COALESCE(s."CNVST3", 'P') as transfer_status
+    FROM iszdta."BIKST3" s
+    LEFT JOIN iszdta."BIKCM1" c ON TRIM(c."CNOCM1") = TRIM(s."CNOST3")
+    LEFT JOIN iszdta."BIKPM1" p ON TRIM(p."ITNPM1") = TRIM(s."PRDST3")
+    WHERE s."CMPST3" = :cmp
+      AND (s."CNVST3" IS NULL OR s."CNVST3" != 'Y')
+    """
+    params = {"cmp": company_code}
+    if branch_code and branch_code != "ALL":
+        query_str += ' AND s."BRNST3" = :brn'
+        params["brn"] = branch_code
+
+    if search:
+        query_str += """ AND (
+            CAST(s."DNOST3" AS TEXT) LIKE :srch
+            OR s."CNOST3" LIKE :srch
+            OR c."TNMCM1" ILIKE :srch
+            OR s."PRDST3" ILIKE :srch
+            OR p."TN1PM1" ILIKE :srch
+            OR s."SERST3" ILIKE :srch
+        )"""
+        params["srch"] = f"%{search.strip()}%"
+
+    query_str += ' ORDER BY s."DNOST3" ASC, s."SEQST3" ASC'
+
+    rows = db.execute(text(query_str), params).mappings().all()
+    items = []
+    tot_amt = 0
+    for r in rows:
+        d = dict(r)
+        raw = d.get("doc_date_raw")
+        if raw:
+            raw_s = str(int(raw)).zfill(6)
+            yy, mm, dd = raw_s[:2], raw_s[2:4], raw_s[4:6]
+            d["doc_date_formatted"] = f"{dd}/{mm}/{yy}"
+        else:
+            d["doc_date_formatted"] = "-"
+        d["doc_no"] = int(d["doc_no"])
+        d["fiscal_year"] = int(d["fiscal_year"]) if d["fiscal_year"] is not None else 26
+        d["qty"] = float(d["qty"])
+        d["unit_price"] = float(d["unit_price"])
+        d["total_amount"] = float(d["total_amount"])
+        d["unit_cost"] = float(d["unit_cost"])
+        d["total_cost"] = float(d["total_cost"])
+        d["key"] = f"{d['company_code']}-{d['branch_code']}-{d['doc_no']}-{d['seq_no']}"
+        tot_amt += d["total_amount"]
+        items.append(d)
+
+    return {
+        "items": items,
+        "total": len(items),
+        "total_amount": round(tot_amt, 2)
+    }
+
+
+@router.get("/arp110c/processed")
+def get_arp110c_processed(
+    company_code: str = Query("99"),
+    branch_code: Optional[str] = Query(None),
+    search: Optional[str] = Query(None),
+    limit: int = Query(50),
+    offset: int = Query(0),
+    db: Session = Depends(get_db)
+):
+    """
+    Get processed sales analysis records from BIKSM1
+    """
+    query_str = """
+    SELECT 
+        m."CMPSM1" as company_code,
+        m."BRNSM1" as branch_code,
+        m."YARSM1" as fiscal_year,
+        m."CRMSM1" as latest_month,
+        TRIM(m."CNOSM1") as customer_code,
+        COALESCE(TRIM(c."TNMCM1"), TRIM(m."CNOSM1")) as customer_name,
+        TRIM(m."ITNSM1") as product_code,
+        COALESCE(TRIM(p."TN1PM1"), TRIM(m."ITNSM1")) as product_name,
+        TRIM(m."SERSM1") as chassis_no,
+        COALESCE(
+            COALESCE(m."Q01SM1", 0) + COALESCE(m."Q02SM1", 0) + COALESCE(m."Q03SM1", 0) + 
+            COALESCE(m."Q04SM1", 0) + COALESCE(m."Q05SM1", 0) + COALESCE(m."Q06SM1", 0) + 
+            COALESCE(m."Q07SM1", 0) + COALESCE(m."Q08SM1", 0) + COALESCE(m."Q09SM1", 0) + 
+            COALESCE(m."Q10SM1", 0) + COALESCE(m."Q11SM1", 0) + COALESCE(m."Q12SM1", 0), 0
+        ) as total_qty,
+        COALESCE(
+            COALESCE(m."S01SM1", 0) + COALESCE(m."S02SM1", 0) + COALESCE(m."S03SM1", 0) + 
+            COALESCE(m."S04SM1", 0) + COALESCE(m."S05SM1", 0) + COALESCE(m."S06SM1", 0) + 
+            COALESCE(m."S07SM1", 0) + COALESCE(m."S08SM1", 0) + COALESCE(m."S09SM1", 0) + 
+            COALESCE(m."S10SM1", 0) + COALESCE(m."S11SM1", 0) + COALESCE(m."S12SM1", 0), 0
+        ) as total_sales,
+        COALESCE(
+            COALESCE(m."T01SM1", 0) + COALESCE(m."T02SM1", 0) + COALESCE(m."T03SM1", 0) + 
+            COALESCE(m."T04SM1", 0) + COALESCE(m."T05SM1", 0) + COALESCE(m."T06SM1", 0) + 
+            COALESCE(m."T07SM1", 0) + COALESCE(m."T08SM1", 0) + COALESCE(m."T09SM1", 0) + 
+            COALESCE(m."T10SM1", 0) + COALESCE(m."T11SM1", 0) + COALESCE(m."T12SM1", 0), 0
+        ) as total_cost,
+        m."STSSM1" as status
+    FROM iszdta."BIKSM1" m
+    LEFT JOIN iszdta."BIKCM1" c ON TRIM(c."CNOCM1") = TRIM(m."CNOSM1")
+    LEFT JOIN iszdta."BIKPM1" p ON TRIM(p."ITNPM1") = TRIM(m."ITNSM1")
+    WHERE m."CMPSM1" = :cmp
+    """
+    params = {"cmp": company_code}
+    if branch_code and branch_code != "ALL":
+        query_str += ' AND m."BRNSM1" = :brn'
+        params["brn"] = branch_code
+
+    if search:
+        query_str += """ AND (
+            m."CNOSM1" LIKE :srch
+            OR c."TNMCM1" ILIKE :srch
+            OR m."ITNSM1" ILIKE :srch
+            OR p."TN1PM1" ILIKE :srch
+            OR m."SERSM1" ILIKE :srch
+        )"""
+        params["srch"] = f"%{search.strip()}%"
+
+    query_str += ' ORDER BY m."ITNSM1" ASC, m."CNOSM1" ASC'
+
+    rows = db.execute(text(query_str), params).mappings().all()
+    items = []
+    tot_amt = 0
+    for r in rows:
+        d = dict(r)
+        d["total_qty"] = float(d["total_qty"])
+        d["total_sales"] = float(d["total_sales"])
+        d["total_cost"] = float(d["total_cost"])
+        d["gross_profit"] = round(d["total_sales"] - d["total_cost"], 2)
+        tot_amt += d["total_sales"]
+        items.append(d)
+
+    return {
+        "items": items[offset : offset + limit],
+        "total": len(items),
+        "total_amount": round(tot_amt, 2)
+    }
+
+
+@router.post("/process-sales-to-analysis")
+@router.post("/arp110c/execute")
+def execute_arp110c_batch(req: BatchProcessRequest, db: Session = Depends(get_db)):
+    """
+    Execute ARP110C: Post Sales Transactions from BIKST3 to Sales Analysis BIKSM1
+    """
+    company_code = req.company_code or "99"
+    branch_code = req.branch_code or "00"
+
+    # Select all pending records from BIKST3
+    sql_st3 = text("""
+        SELECT *
+        FROM iszdta."BIKST3"
+        WHERE "CMPST3" = :cmp
+          AND ("CNVST3" IS NULL OR "CNVST3" != 'Y')
+    """)
+    pending_records = db.execute(sql_st3, {"cmp": company_code}).mappings().all()
+    count = len(pending_records)
+    total_sales = 0
+
+    for rec in pending_records:
+        yy = int(rec.get("YARST3") or 26)
+        raw_date = str(int(rec.get("IDTST3") or 260101)).zfill(6)
+        mm = int(raw_date[2:4])
+        qty = float(rec.get("SQ1ST3") or 1)
+        up = float(rec.get("UP1ST3") or 0)
+        uc = float(rec.get("UC1ST3") or 0)
+        sales = qty * up
+        cost = qty * uc
+        total_sales += sales
+
+        q_col = f"Q{mm:02d}SM1"
+        s_col = f"S{mm:02d}SM1"
+        t_col = f"T{mm:02d}SM1"
+
+        # Check if record exists in BIKSM1
+        sql_check = text("""
+            SELECT "CMPSM1" FROM iszdta."BIKSM1"
+            WHERE "CMPSM1" = :cmp AND "BRNSM1" = :brn AND TRIM("CNOSM1") = :cno
+              AND TRIM("ITNSM1") = :itn AND TRIM("SERSM1") = :ser AND "YARSM1" = :yy
+        """)
+        exists = db.execute(sql_check, {
+            "cmp": rec["CMPST3"],
+            "brn": rec["BRNST3"],
+            "cno": (rec.get("CNOST3") or "").strip(),
+            "itn": (rec.get("PRDST3") or "").strip(),
+            "ser": (rec.get("SERST3") or "").strip(),
+            "yy": yy,
+        }).scalar()
+
+        if exists:
+            sql_upd = text(f"""
+                UPDATE iszdta."BIKSM1"
+                SET "{q_col}" = COALESCE("{q_col}", 0) + :qty,
+                    "{s_col}" = COALESCE("{s_col}", 0) + :sales,
+                    "{t_col}" = COALESCE("{t_col}", 0) + :cost,
+                    "CRMSM1" = :mm
+                WHERE "CMPSM1" = :cmp AND "BRNSM1" = :brn AND TRIM("CNOSM1") = :cno
+                  AND TRIM("ITNSM1") = :itn AND TRIM("SERSM1") = :ser AND "YARSM1" = :yy
+            """)
+            db.execute(sql_upd, {
+                "qty": qty, "sales": sales, "cost": cost, "mm": mm,
+                "cmp": rec["CMPST3"], "brn": rec["BRNST3"],
+                "cno": (rec.get("CNOST3") or "").strip(),
+                "itn": (rec.get("PRDST3") or "").strip(),
+                "ser": (rec.get("SERST3") or "").strip(),
+                "yy": yy,
+            })
+        else:
+            sql_ins = text(f"""
+                INSERT INTO iszdta."BIKSM1" (
+                    "CMPSM1", "BRNSM1", "CNOSM1", "ITNSM1", "SERSM1", "YARSM1", "CRMSM1",
+                    "{q_col}", "{s_col}", "{t_col}", "STSSM1"
+                ) VALUES (
+                    :cmp, :brn, :cno, :itn, :ser, :yy, :mm,
+                    :qty, :sales, :cost, 'A'
+                )
+            """)
+            db.execute(sql_ins, {
+                "cmp": rec["CMPST3"], "brn": rec["BRNST3"],
+                "cno": (rec.get("CNOST3") or "").strip(),
+                "itn": (rec.get("PRDST3") or "").strip(),
+                "ser": (rec.get("SERST3") or "").strip(),
+                "yy": yy, "mm": mm,
+                "qty": qty, "sales": sales, "cost": cost,
+            })
+
+    # Mark records in BIKST3 as transferred ('Y')
+    sql_mark = text("""
+        UPDATE iszdta."BIKST3"
+        SET "CNVST3" = 'Y'
+        WHERE "CMPST3" = :cmp
+          AND ("CNVST3" IS NULL OR "CNVST3" != 'Y')
+    """)
+    db.execute(sql_mark, {"cmp": company_code})
+    db.commit()
 
     return {
         "success": True,
         "message": f"ประมวลผลนำส่งข้อมูลการขายเข้าแฟ้มข้อมูลระบบวิเคราะห์ขาย (ARP110C) สำเร็จเรียบร้อย",
-        "processed_records": cnt,
-        "company_code": req.company_code,
-        "branch_code": req.branch_code,
+        "processed_records": count,
+        "total_amount": round(total_sales, 2),
+        "company_code": company_code,
+        "branch_code": branch_code,
         "batch_status": "COMPLETED",
     }
+
+
+@router.post("/arp110c/reset")
+def reset_arp110c_batch(req: BatchProcessRequest, db: Session = Depends(get_db)):
+    """
+    Reset ARP110C: Reset CNVST3 to 'P' on BIKST3 and clear BIKSM1 (matching CLRPFM in CL)
+    """
+    company_code = req.company_code or "99"
+    # Reset BIKST3
+    db.execute(text('UPDATE iszdta."BIKST3" SET "CNVST3" = \'P\' WHERE "CMPST3" = :cmp'), {"cmp": company_code})
+    # Clear BIKSM1
+    db.execute(text('DELETE FROM iszdta."BIKSM1" WHERE "CMPSM1" = :cmp'), {"cmp": company_code})
+    db.commit()
+
+    return {
+        "success": True,
+        "message": "รีเซ็ตสถานะการโอนข้อมูลการขาย (BIKST3) และล้างแฟ้มวิเคราะห์ (BIKSM1) เรียบร้อยแล้ว",
+        "company_code": company_code,
+        "batch_status": "RESET_DONE"
+    }
+
