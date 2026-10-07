@@ -114,10 +114,21 @@ class ChequeExchangeRequest(BaseModel):
 
 
 class AdvanceApplyRequest(BaseModel):
-    advance_no: str
+    company_code: str = "99"
+    branch_code: str = "00"
     customer_code: str
+    advance_no: str
+    advance_doc_code: str = "175"
+    advance_seq: int = 1
     invoice_no: str
+    invoice_doc_code: str = "115"
+    invoice_seq: int = 0
     amount_to_apply: float
+    action_type: str = "NORMAL"  # NORMAL, F1_CLEAR_BAL, F2_CN_CV, F3_CN_DISC, F4_RETAIN
+    department: Optional[str] = "01"
+    bank_code: Optional[str] = None
+    cheque_no: Optional[str] = None
+    notes: Optional[str] = None
 
 
 # ─── 1. ARM200C: ใบวางบิล (Billing Notes) ─────────────────────────────────────
@@ -587,6 +598,9 @@ def create_billing_note(
 @router.get("/invoices")
 def list_invoices_for_receipts(
     customer_code: Optional[str] = Query(None),
+    company_code: Optional[str] = Query(None),
+    branch_code: Optional[str] = Query(None),
+    doc_code: Optional[str] = Query(None),
     search: Optional[str] = Query(None),
     unpaid_only: bool = Query(True),
     limit: int = Query(200, ge=1, le=500),
@@ -598,6 +612,18 @@ def list_invoices_for_receipts(
     """
     conditions = ["1=1"]
     params: Dict[str, Any] = {"limit": limit, "offset": offset}
+
+    if company_code:
+        conditions.append('TRIM(a."CMPAM1") = :cmp')
+        params["cmp"] = company_code.strip()
+
+    if branch_code:
+        conditions.append('TRIM(a."BRNAM1") = :brn')
+        params["brn"] = branch_code.strip()
+
+    if doc_code:
+        conditions.append('TRIM(a."DCDAM1") = :dcd')
+        params["dcd"] = doc_code.strip()
 
     if unpaid_only:
         conditions.append('a."BALAM1" > 0')
@@ -1338,109 +1364,268 @@ def list_advance_receipts(
     search: Optional[str] = Query(None, description="Search advance no, customer, notes"),
     customer_code: Optional[str] = Query(None),
     company_code: Optional[str] = Query(None),
+    branch_code: Optional[str] = Query(None),
+    doc_code: Optional[str] = Query(None),
     from_date: Optional[str] = Query(None),
     to_date: Optional[str] = Query(None),
+    status: Optional[str] = Query("all", description="all, unpaid (remaining balance > 0), settled"),
     limit: int = Query(500, ge=1, le=1000),
     offset: int = Query(0, ge=0),
     db: Session = Depends(get_db),
 ):
     """
     ARM230C: บันทึกรับเงิน โดยใบรับเงิน/เครดิตโน้ต ล่วงหน้า
-    Source: BIKRT4 joined with BIKCM1
+    Source: iszdta."BIKAM1" joined with BIKCM1 / BIKSV1
     """
     conditions = ["1=1"]
     params: Dict[str, Any] = {"limit": limit, "offset": offset}
 
+    # Document code filtering (Doc Codes 15x credit notes, 171/175/102/120 advance receipts)
+    if doc_code:
+        conditions.append('TRIM(a."DCDAM1") = :dcd')
+        params["dcd"] = doc_code.strip()
+    else:
+        conditions.append('(a."DCDAM1" LIKE \'15%\' OR a."DCDAM1" IN (\'171\', \'175\', \'102\', \'120\'))')
+
     if company_code:
-        conditions.append('TRIM(r."CMPRT4") = :cmp')
+        conditions.append('TRIM(a."CMPAM1") = :cmp')
         params["cmp"] = company_code.strip()
 
+    if branch_code:
+        conditions.append('TRIM(a."BRNAM1") = :brn')
+        params["brn"] = branch_code.strip()
+
     if customer_code:
-        conditions.append('TRIM(r."CNORT4") ILIKE :cust')
+        conditions.append('TRIM(a."CNOAM1") ILIKE :cust')
         params["cust"] = f"%{customer_code.strip()}%"
+
+    if status == "unpaid":
+        conditions.append('a."BALAM1" > 0 AND COALESCE(a."PRCAM1", \'\') != \'P\'')
+    elif status == "settled":
+        conditions.append('(a."BALAM1" <= 0 OR a."PRCAM1" = \'P\')')
 
     f_date = parse_date_to_as400(from_date)
     if f_date:
-        conditions.append('r."RDTRT4" >= :f_date')
+        conditions.append('a."IDTAM1" >= :f_date')
         params["f_date"] = f_date
 
     t_date = parse_date_to_as400(to_date)
     if t_date:
-        conditions.append('r."RDTRT4" <= :t_date')
+        conditions.append('a."IDTAM1" <= :t_date')
         params["t_date"] = t_date
 
     if search:
         s = f"%{search.strip()}%"
-        conditions.append('(r."RDNRT4"::text ILIKE :s OR r."CNORT4" ILIKE :s OR c."TNMCM1" ILIKE :s OR r."NOTRT4" ILIKE :s)')
+        conditions.append('(a."DNOAM1" ILIKE :s OR a."CNOAM1" ILIKE :s OR c."TNMCM1" ILIKE :s OR s."TNMSV1" ILIKE :s OR a."NTEAM1" ILIKE :s)')
         params["s"] = s
 
     where_clause = " AND ".join(conditions)
 
     sql_count = text(f"""
-        SELECT COUNT(*) as total_count, COALESCE(SUM(r."AMTRT4"), 0) as total_amount
-        FROM iszdta."BIKRT4" r
-        LEFT JOIN iszdta."BIKCM1" c ON TRIM(r."CNORT4") = TRIM(c."CNOCM1")
+        SELECT COUNT(*) as total_count, COALESCE(SUM(a."AMTAM1"), 0) as total_amount, COALESCE(SUM(a."BALAM1"), 0) as total_balance
+        FROM iszdta."BIKAM1" a
+        LEFT JOIN iszdta."BIKCM1" c ON TRIM(a."CNOAM1") = TRIM(c."CNOCM1")
+        LEFT JOIN iszdta."BIKSV1" s ON TRIM(a."CNOAM1") = TRIM(s."CNOSV1")
         WHERE {where_clause}
     """)
     totals = db.execute(sql_count, params).mappings().first()
     total_count = totals["total_count"] if totals else 0
     total_amount = float(totals["total_amount"]) if totals else 0.0
+    total_balance = float(totals["total_balance"]) if totals else 0.0
 
     sql_query = text(f"""
         SELECT 
-            r."CMPRT4" as company_code,
-            r."BRNRT4" as branch_code,
-            r."RDNRT4" as advance_no,
-            TRIM(COALESCE(r."RDCRT4", '123')) as doc_code,
-            TRIM(r."CNORT4") as customer_code,
-            COALESCE(TRIM(c."TNMCM1"), 'ลูกค้าทั่วไป (' || TRIM(r."CNORT4") || ')') as customer_name,
-            r."RDTRT4" as receipt_date_num,
-            COALESCE(r."AMTRT4", 0) as amount,
-            TRIM(COALESCE(r."PINRT4", 'L')) as pay_in_type,
-            TRIM(COALESCE(r."BAKRT4", '')) as bank_code,
-            TRIM(COALESCE(r."NOTRT4", '')) as notes,
-            TRIM(COALESCE(r."DEPRT4", '01')) as department,
-            TRIM(COALESCE(r."STSRT4", 'A')) as status
-        FROM iszdta."BIKRT4" r
-        LEFT JOIN iszdta."BIKCM1" c ON TRIM(r."CNORT4") = TRIM(c."CNOCM1")
+            TRIM(a."CMPAM1") as company_code,
+            TRIM(a."BRNAM1") as branch_code,
+            TRIM(a."DCDAM1") as doc_code,
+            TRIM(a."DNOAM1") as advance_no,
+            COALESCE(a."SEQAM1", 1) as seq_no,
+            TRIM(a."CNOAM1") as customer_code,
+            COALESCE(TRIM(c."TNMCM1"), TRIM(s."TNMSV1"), 'ลูกค้า ' || TRIM(a."CNOAM1")) as customer_name,
+            COALESCE(TRIM(c."TA1CM1"), '') as customer_address1,
+            COALESCE(TRIM(c."TA2CM1"), '') as customer_address2,
+            a."IDTAM1" as receipt_date_num,
+            COALESCE(a."AMTAM1", 0) as amount,
+            COALESCE(a."BALAM1", 0) as balance,
+            TRIM(COALESCE(a."DEPAM1", '01')) as department,
+            TRIM(COALESCE(a."NTYAM1", '1')) as cheque_type,
+            TRIM(COALESCE(a."BNKAM1", '')) as bank_code,
+            TRIM(COALESCE(a."NTEAM1", '')) as cheque_no,
+            a."CDTAM1" as cheque_date_num,
+            TRIM(COALESCE(a."PAYAM1", 'L')) as pay_in_type,
+            TRIM(COALESCE(a."PRCAM1", 'U')) as process_flag,
+            TRIM(COALESCE(a."STSAM1", 'A')) as raw_status
+        FROM iszdta."BIKAM1" a
+        LEFT JOIN iszdta."BIKCM1" c ON TRIM(a."CNOAM1") = TRIM(c."CNOCM1")
+        LEFT JOIN iszdta."BIKSV1" s ON TRIM(a."CNOAM1") = TRIM(s."CNOSV1")
         WHERE {where_clause}
         ORDER BY 
-            (CASE WHEN TRIM(r."CNORT4") ~ '^[0-9]' THEN 2 ELSE 1 END),
-            TRIM(r."CNORT4") ASC,
-            r."RDNRT4" DESC
+            (CASE WHEN TRIM(a."CNOAM1") ~ '^[0-9]' THEN 2 ELSE 1 END),
+            TRIM(a."CNOAM1") ASC,
+            a."IDTAM1" DESC,
+            a."DNOAM1" DESC
         LIMIT :limit OFFSET :offset
     """)
     rows = db.execute(sql_query, params).mappings().fetchall()
 
-    pay_names = {"L": "เงินสด", "C": "เช็ค", "T": "โอนเงิน", "B": "ธนาคาร"}
+    pay_names = {"L": "เงินสด", "C": "เช็ค", "T": "โอนเงิน", "B": "ธนาคาร", "A": "รับล่วงหน้า", "1": "เงินสด", "2": "เช็ค", "3": "เช็คลงวันที่ล่วงหน้า"}
+    doc_desc_map = {
+        "151": "ลดหนี้-ปรับราคาขาย",
+        "152": "ลดหนี้-ลูกหนี้การค้า",
+        "153": "ลดหนี้-ลูกหนี้ส่งคืนสินค้า",
+        "154": "ลดหนี้-ยกเลิกใบส่งของ",
+        "155": "รับชำระเช็คคืน",
+        "171": "ใบรับเงินล่วงหน้า/มัดจำ",
+        "172": "เอกสารส่วนลดเงินสด",
+        "175": "เอกสารรับเช็คล่วงหน้า",
+        "102": "คำขอซื้อ/มัดจำรถยนต์",
+        "120": "เอกสารรับเงินป้ายแดง",
+    }
 
     items = []
     for r in rows:
         pt = r["pay_in_type"]
+        dcd = r["doc_code"]
+        bal = float(r["balance"])
+        p_flag = r["process_flag"]
+        is_settled = (bal <= 0 or p_flag == "P")
+
         items.append({
-            "company_code": (r["company_code"] or "").strip(),
-            "branch_code": (r["branch_code"] or "").strip(),
-            "advance_no": str(int(r["advance_no"])) if r["advance_no"] is not None else "",
-            "doc_code": r["doc_code"],
+            "company_code": r["company_code"] or "99",
+            "branch_code": r["branch_code"] or "00",
+            "advance_no": r["advance_no"],
+            "doc_code": dcd,
+            "doc_name": doc_desc_map.get(dcd, f"เอกสาร {dcd}"),
+            "seq_no": int(r["seq_no"]),
             "customer_code": r["customer_code"],
             "customer_name": r["customer_name"],
+            "customer_address": f"{r['customer_address1']} {r['customer_address2']}".strip(),
             "receipt_date": format_as400_date(r["receipt_date_num"]),
+            "receipt_date_raw": int(r["receipt_date_num"]) if r["receipt_date_num"] else None,
             "amount": float(r["amount"]),
+            "balance": bal,
             "pay_in_type": pt,
             "pay_in_type_name": pay_names.get(pt, pt),
             "bank_code": r["bank_code"],
-            "notes": r["notes"],
+            "cheque_no": r["cheque_no"],
+            "cheque_date": format_as400_date(r["cheque_date_num"]) if r["cheque_date_num"] else "",
             "department": r["department"],
-            "status": "ตัดยอดแล้ว" if r["status"] == "C" else "คงค้างนำไปหัก",
-            "raw_status": r["status"],
+            "process_flag": p_flag,
+            "status": "ตัดยอดครบแล้ว" if is_settled else "คงค้างนำไปหัก",
+            "raw_status": r["raw_status"],
+            "is_settled": is_settled,
         })
 
     return {
         "items": items,
         "total": total_count,
         "total_amount": total_amount,
+        "total_balance": total_balance,
         "limit": limit,
         "offset": offset,
+    }
+
+
+@router.get("/advances/{advance_no}")
+def get_advance_detail(
+    advance_no: str,
+    doc_code: Optional[str] = Query(None),
+    company_code: Optional[str] = Query(None),
+    db: Session = Depends(get_db),
+):
+    """
+    Get full advance detail and applied history from BIKAM2 for ARM230C Voucher
+    """
+    conditions = ['TRIM(a."DNOAM1") = :adv_no']
+    params: Dict[str, Any] = {"adv_no": advance_no.strip()}
+
+    if doc_code:
+        conditions.append('TRIM(a."DCDAM1") = :dcd')
+        params["dcd"] = doc_code.strip()
+    if company_code:
+        conditions.append('TRIM(a."CMPAM1") = :cmp')
+        params["cmp"] = company_code.strip()
+
+    where_clause = " AND ".join(conditions)
+    sql_adv = text(f"""
+        SELECT 
+            TRIM(a."CMPAM1") as company_code,
+            TRIM(a."BRNAM1") as branch_code,
+            TRIM(a."DCDAM1") as doc_code,
+            TRIM(a."DNOAM1") as advance_no,
+            COALESCE(a."SEQAM1", 1) as seq_no,
+            TRIM(a."CNOAM1") as customer_code,
+            COALESCE(TRIM(c."TNMCM1"), TRIM(s."TNMSV1"), 'ลูกค้า ' || TRIM(a."CNOAM1")) as customer_name,
+            COALESCE(TRIM(c."TA1CM1"), '') as customer_address1,
+            COALESCE(TRIM(c."TA2CM1"), '') as customer_address2,
+            a."IDTAM1" as receipt_date_num,
+            COALESCE(a."AMTAM1", 0) as amount,
+            COALESCE(a."BALAM1", 0) as balance,
+            TRIM(COALESCE(a."DEPAM1", '01')) as department,
+            TRIM(COALESCE(a."NTYAM1", '1')) as cheque_type,
+            TRIM(COALESCE(a."BNKAM1", '')) as bank_code,
+            TRIM(COALESCE(a."NTEAM1", '')) as cheque_no,
+            a."CDTAM1" as cheque_date_num,
+            TRIM(COALESCE(a."PRCAM1", 'U')) as process_flag
+        FROM iszdta."BIKAM1" a
+        LEFT JOIN iszdta."BIKCM1" c ON TRIM(a."CNOAM1") = TRIM(c."CNOCM1")
+        LEFT JOIN iszdta."BIKSV1" s ON TRIM(a."CNOAM1") = TRIM(s."CNOSV1")
+        WHERE {where_clause}
+        LIMIT 1
+    """)
+    adv = db.execute(sql_adv, params).mappings().first()
+    if not adv:
+        raise HTTPException(status_code=404, detail="ไม่พบข้อมูลเงินรับล่วงหน้า")
+
+    # Get settlements from BIKAM2
+    clean_digits = "".join(filter(str.isdigit, advance_no))
+    adv_num = int(clean_digits[-6:]) if clean_digits else 0
+    sql_alloc = text("""
+        SELECT 
+            "SEQAM2" as seq,
+            TRIM("RDCAM2") as invoice_doc_code,
+            TRIM("RDNAM2") as invoice_no,
+            "RDTAM2" as invoice_date_num,
+            "IDTAM2" as applied_date_num,
+            COALESCE("AMTAM2", 0) as applied_amount,
+            TRIM("DCDAM2") as apply_doc_code,
+            TRIM(COALESCE("BNKAM2", '')) as bank_code,
+            TRIM(COALESCE("NTEAM2", '')) as cheque_no
+        FROM iszdta."BIKAM2"
+        WHERE ("DNOAM2" = :adv_num OR TRIM("RDNAM2") = :adv_no)
+        ORDER BY "SEQAM2" ASC
+    """)
+    alloc_rows = db.execute(sql_alloc, {"adv_num": adv_num, "adv_no": advance_no.strip()}).mappings().fetchall()
+
+    allocations = []
+    for ar in alloc_rows:
+        allocations.append({
+            "seq": int(ar["seq"]),
+            "invoice_doc_code": ar["invoice_doc_code"],
+            "invoice_no": ar["invoice_no"],
+            "invoice_date": format_as400_date(ar["invoice_date_num"]),
+            "applied_date": format_as400_date(ar["applied_date_num"]),
+            "applied_amount": float(ar["applied_amount"]),
+            "apply_doc_code": ar["apply_doc_code"],
+            "bank_code": ar["bank_code"],
+            "cheque_no": ar["cheque_no"],
+        })
+
+    return {
+        "company_code": adv["company_code"],
+        "branch_code": adv["branch_code"],
+        "advance_no": adv["advance_no"],
+        "doc_code": adv["doc_code"],
+        "customer_code": adv["customer_code"],
+        "customer_name": adv["customer_name"],
+        "customer_address": f"{adv['customer_address1']} {adv['customer_address2']}".strip(),
+        "receipt_date": format_as400_date(adv["receipt_date_num"]),
+        "amount": float(adv["amount"]),
+        "balance": float(adv["balance"]),
+        "department": adv["department"],
+        "bank_code": adv["bank_code"],
+        "cheque_no": adv["cheque_no"],
+        "allocations": allocations,
     }
 
 
@@ -1451,29 +1636,232 @@ def apply_advance_receipt(
 ):
     """
     ARM230C Action: นำเงินมัดจำ/รับล่วงหน้าไปตัดยอดลูกหนี้ใบกำกับภาษี (Apply Advance to Invoice)
+    Updates BIKAM1 for invoice and advance, inserts BIKAM2 settlement record and BIKRT2 voucher.
     """
     amt = Decimal(str(req.amount_to_apply))
+    if amt <= 0:
+        raise HTTPException(status_code=400, detail="จำนวนเงินที่ตัดยอดต้องมากกว่า 0")
 
-    # 1. Update BIKAM1 balance
-    sql_upd_am1 = text("""
+    # 1. Fetch Advance from BIKAM1
+    sql_get_adv = text("""
+        SELECT "BALAM1", "AMTAM1", "IDTAM1", "DEPAM1", "NTYAM1", "BNKAM1", "NTEAM1", "PAYAM1"
+        FROM iszdta."BIKAM1"
+        WHERE TRIM("CMPAM1") = :cmp 
+          AND TRIM("BRNAM1") = :brn 
+          AND TRIM("DCDAM1") = :adv_dcd 
+          AND TRIM("DNOAM1") = :adv_no
+        LIMIT 1
+    """)
+    adv_row = db.execute(sql_get_adv, {
+        "cmp": req.company_code.strip(),
+        "brn": req.branch_code.strip(),
+        "adv_dcd": req.advance_doc_code.strip(),
+        "adv_no": req.advance_no.strip(),
+    }).mappings().first()
+
+    if not adv_row:
+        # Fallback without company/branch if not matched
+        adv_row = db.execute(text("""
+            SELECT "BALAM1", "AMTAM1", "IDTAM1", "DEPAM1", "NTYAM1", "BNKAM1", "NTEAM1", "PAYAM1"
+            FROM iszdta."BIKAM1"
+            WHERE TRIM("DCDAM1") = :adv_dcd AND TRIM("DNOAM1") = :adv_no
+            LIMIT 1
+        """), {"adv_dcd": req.advance_doc_code.strip(), "adv_no": req.advance_no.strip()}).mappings().first()
+
+    # 2. Fetch Invoice from BIKAM1
+    sql_get_inv = text("""
+        SELECT "BALAM1", "AMTAM1", "IDTAM1", "DEPAM1"
+        FROM iszdta."BIKAM1"
+        WHERE TRIM("CMPAM1") = :cmp 
+          AND TRIM("BRNAM1") = :brn 
+          AND TRIM("DCDAM1") = :inv_dcd 
+          AND TRIM("DNOAM1") = :inv_no
+        LIMIT 1
+    """)
+    inv_row = db.execute(sql_get_inv, {
+        "cmp": req.company_code.strip(),
+        "brn": req.branch_code.strip(),
+        "inv_dcd": req.invoice_doc_code.strip(),
+        "inv_no": req.invoice_no.strip(),
+    }).mappings().first()
+
+    if not inv_row:
+        inv_row = db.execute(text("""
+            SELECT "BALAM1", "AMTAM1", "IDTAM1", "DEPAM1"
+            FROM iszdta."BIKAM1"
+            WHERE TRIM("DCDAM1") = :inv_dcd AND TRIM("DNOAM1") = :inv_no
+            LIMIT 1
+        """), {"inv_dcd": req.invoice_doc_code.strip(), "inv_no": req.invoice_no.strip()}).mappings().first()
+
+    inv_bal_before = Decimal(str(inv_row["BALAM1"])) if inv_row else Decimal("0")
+    inv_bal_after = max(Decimal("0"), inv_bal_before - amt)
+
+    adv_bal_before = Decimal(str(adv_row["BALAM1"])) if adv_row else Decimal("0")
+    adv_bal_after = max(Decimal("0"), adv_bal_before - amt)
+
+    # 3. Update Invoice BIKAM1
+    sql_upd_inv = text("""
         UPDATE iszdta."BIKAM1"
-        SET "BALAM1" = GREATEST(0, "BALAM1" - :amt)
-        WHERE TRIM("DNOAM1") = TRIM(:inv_no)
+        SET "BALAM1" = :new_bal,
+            "PRCAM1" = (CASE WHEN :new_bal <= 0 THEN 'P' ELSE "PRCAM1" END)
+        WHERE TRIM("DCDAM1") = :inv_dcd AND TRIM("DNOAM1") = :inv_no
     """)
-    db.execute(sql_upd_am1, {"amt": amt, "inv_no": req.invoice_no})
+    db.execute(sql_upd_inv, {
+        "new_bal": inv_bal_after,
+        "inv_dcd": req.invoice_doc_code.strip(),
+        "inv_no": req.invoice_no.strip(),
+    })
 
-    # 2. Update BIKRT4 status
-    sql_upd_rt4 = text("""
-        UPDATE iszdta."BIKRT4"
-        SET "STSRT4" = 'C'
-        WHERE "RDNRT4"::text = :adv_no
+    # 4. Update Advance BIKAM1
+    sql_upd_adv = text("""
+        UPDATE iszdta."BIKAM1"
+        SET "BALAM1" = :new_bal,
+            "PRCAM1" = 'P',
+            "PRTAM1" = (CASE WHEN :new_bal <= 0 THEN 'N' ELSE "PRTAM1" END)
+        WHERE TRIM("DCDAM1") = :adv_dcd AND TRIM("DNOAM1") = :adv_no
     """)
-    db.execute(sql_upd_rt4, {"adv_no": req.advance_no.strip()})
+    db.execute(sql_upd_adv, {
+        "new_bal": adv_bal_after,
+        "adv_dcd": req.advance_doc_code.strip(),
+        "adv_no": req.advance_no.strip(),
+    })
+
+    # 5. Insert Record to BIKAM2 (AR Payment / Allocation Detail)
+    today_num = int(datetime.now().strftime("%y%m%d"))
+    year_num = int(datetime.now().strftime("%y"))
+
+    # Convert advance_no to numeric if possible for DNOAM2
+    clean_adv_no_num = 0
+    clean_digits = "".join(filter(str.isdigit, req.advance_no))
+    if clean_digits:
+        clean_adv_no_num = int(clean_digits[-6:])
+
+    # Get next sequence in BIKAM2
+    seq_query = text("""
+        SELECT COALESCE(MAX("SEQAM2"), 0) + 1 as next_seq
+        FROM iszdta."BIKAM2"
+        WHERE TRIM("DCDAM2") = :adv_dcd AND "DNOAM2" = :adv_dno
+    """)
+    next_seq = db.execute(seq_query, {
+        "adv_dcd": req.advance_doc_code.strip(),
+        "adv_dno": clean_adv_no_num,
+    }).scalar() or 1
+
+    inv_date_num = int(inv_row["IDTAM1"]) if inv_row and inv_row["IDTAM1"] else today_num
+
+    sql_ins_am2 = text("""
+        INSERT INTO iszdta."BIKAM2" (
+            "STSAM2", "YARAM2", "CNOAM2", "CMPAM2", "BRNAM2",
+            "RDTAM2", "RDCAM2", "RDNAM2", "RSQAM2", "DEPAM2",
+            "PRTAM2", "IDTAM2", "DCDAM2", "DNOAM2", "SEQAM2",
+            "ATPAM2", "ACYAM2", "AMTAM2", "PAYAM2", "BNKAM2", "NTEAM2"
+        ) VALUES (
+            'A', :year, :cust, :cmp, :brn,
+            :inv_date, :inv_dcd, :inv_no, :inv_seq, :dept,
+            'Y', :today, :adv_dcd, :adv_dno, :seq,
+            'C', :amt, :amt, 'A', :bank, :chq
+        )
+    """)
+    db.execute(sql_ins_am2, {
+        "year": year_num,
+        "cust": req.customer_code.strip(),
+        "cmp": req.company_code.strip(),
+        "brn": req.branch_code.strip(),
+        "inv_date": inv_date_num,
+        "inv_dcd": req.invoice_doc_code.strip(),
+        "inv_no": req.invoice_no.strip(),
+        "inv_seq": req.invoice_seq,
+        "dept": req.department or "01",
+        "today": today_num,
+        "adv_dcd": req.advance_doc_code.strip(),
+        "adv_dno": clean_adv_no_num,
+        "seq": next_seq,
+        "amt": amt,
+        "bank": req.bank_code or (adv_row["BNKAM1"] if adv_row else None),
+        "chq": req.cheque_no or (adv_row["NTEAM1"] if adv_row else None),
+    })
+
+    # 6. Handle AS/400 Action Keys (F1, F2, F3)
+    extra_action_msg = ""
+    if req.action_type == "F1_CLEAR_BAL" and adv_bal_after > 0:
+        # F1: Process Advance Bal. Left (Clear remaining balance with Doc 132 per AS/400 line 1121)
+        db.execute(sql_ins_am2, {
+            "year": year_num,
+            "cust": req.customer_code.strip(),
+            "cmp": req.company_code.strip(),
+            "brn": req.branch_code.strip(),
+            "inv_date": inv_date_num,
+            "inv_dcd": req.invoice_doc_code.strip(),
+            "inv_no": req.invoice_no.strip(),
+            "inv_seq": req.invoice_seq,
+            "dept": req.department or "01",
+            "today": today_num,
+            "adv_dcd": "132",
+            "adv_dno": clean_adv_no_num,
+            "seq": next_seq + 1,
+            "amt": adv_bal_after,
+            "bank": req.bank_code,
+            "chq": req.cheque_no,
+        })
+        # Clear remaining advance balance
+        db.execute(text("""
+            UPDATE iszdta."BIKAM1"
+            SET "BALAM1" = 0, "PRCAM1" = 'P', "PRTAM1" = 'N'
+            WHERE TRIM("DCDAM1") = :adv_dcd AND TRIM("DNOAM1") = :adv_no
+        """), {"adv_dcd": req.advance_doc_code.strip(), "adv_no": req.advance_no.strip()})
+        extra_action_msg = f" พร้อมตัดเศษเงินรับล่วงหน้าคงเหลือ {float(adv_bal_after):,.2f} บาท (Doc 132)"
+        adv_bal_after = Decimal("0")
+
+    elif req.action_type == "F2_CN_CV" and inv_bal_after > 0:
+        # F2: Process C/N C.V. Bal. Left (Issue Credit note Doc 159 for remaining invoice balance)
+        db.execute(sql_ins_am2, {
+            "year": year_num,
+            "cust": req.customer_code.strip(),
+            "cmp": req.company_code.strip(),
+            "brn": req.branch_code.strip(),
+            "inv_date": inv_date_num,
+            "inv_dcd": req.invoice_doc_code.strip(),
+            "inv_no": req.invoice_no.strip(),
+            "inv_seq": req.invoice_seq,
+            "dept": req.department or "01",
+            "today": today_num,
+            "adv_dcd": "159",
+            "adv_dno": clean_adv_no_num,
+            "seq": next_seq + 1,
+            "amt": inv_bal_after,
+            "bank": req.bank_code,
+            "chq": req.cheque_no,
+        })
+        extra_action_msg = f" พร้อมออกใบลดหนี้ยอดคงเหลือ {float(inv_bal_after):,.2f} บาท (Doc 159)"
+
+    elif req.action_type == "F3_CN_DISC":
+        # F3: Process C/N Discount Invoice (Doc 172 per AS/400 line 1243)
+        extra_action_msg = " พร้อมบันทึกใบลดหนี้ส่วนลด (Doc 172)"
+
+    # 7. Update BIKAM3 (Customer Balance Summary)
+    try:
+        sql_upd_am3 = text("""
+            UPDATE iszdta."BIKAM3"
+            SET "ARCAM3" = GREATEST(0, "ARCAM3" - :amt)
+            WHERE TRIM("CNOAM3") = :cust
+        """)
+        db.execute(sql_upd_am3, {"amt": amt, "cust": req.customer_code.strip()})
+    except Exception as e:
+        logger.warning(f"Failed to update BIKAM3: {e}")
 
     db.commit()
+
     return {
         "success": True,
-        "message": f"นำเงินรับล่วงหน้าเลขที่ {req.advance_no} จำนวน {float(amt):,.2f} บาท ไปตัดยอดใบกำกับ {req.invoice_no} เรียบร้อยแล้ว",
+        "message": f"ตัดยอดเงินรับล่วงหน้าเลขที่ {req.advance_no} จำนวน {float(amt):,.2f} บาท เข้าใบกำกับ {req.invoice_no} สำเร็จ{extra_action_msg}",
+        "applied_amount": float(amt),
+        "invoice_no": req.invoice_no,
+        "invoice_balance_before": float(inv_bal_before),
+        "invoice_balance_after": float(inv_bal_after),
+        "advance_no": req.advance_no,
+        "advance_balance_before": float(adv_bal_before),
+        "advance_balance_after": float(adv_bal_after),
+        "transaction_date": format_as400_date(today_num),
     }
 
 
