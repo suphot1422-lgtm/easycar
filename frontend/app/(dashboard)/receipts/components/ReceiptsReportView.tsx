@@ -142,7 +142,7 @@ export function ReceiptsReportView({
       )
     }
     Object.entries(filters).forEach(([k, v]) => {
-      if (v && v !== "ALL") {
+      if (v && v !== "ALL" && result.length > 0 && k in result[0]) {
         result = result.filter((item) => String(item[k] || "") === v)
       }
     })
