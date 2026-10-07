@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect, useMemo, useCallback } from "react"
+import { useState, useEffect, useMemo, useCallback, useRef } from "react"
 import { useRouter } from "next/navigation"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -18,15 +18,16 @@ import {
   RefreshCw,
   Printer,
   FileSpreadsheet,
-  LogOut,
   ChevronLeft,
   ChevronRight,
   ArrowLeft,
   Layers,
-  Filter,
+  Building2,
 } from "lucide-react"
 import { formatCurrency, cn, as400SortCompare } from "@/lib/utils"
 import { exportReportToExcel } from "@/lib/report-exporter"
+import { printElementContent } from "@/lib/print-utils"
+import { AssetCardModal } from "./AssetCardModal"
 
 export interface AssetReportColumn {
   header: string
@@ -50,15 +51,19 @@ export interface AssetReportViewProps {
   sortKey?: string
 }
 
-const PAGE_SIZE = 15
+const PAGE_SIZE = 10
 
 const ASSET_GROUPS = [
   { id: "", label: "ทุกหมวดทรัพย์สิน (All)" },
-  { id: "21", label: "21 - สิ่งปลูกสร้างและอาคาร" },
-  { id: "23", label: "23 - เครื่องมือและเครื่องจักร" },
-  { id: "24", label: "24 - เครื่องตกแต่งและติดตั้ง" },
-  { id: "25", label: "25 - ยานพาหนะ" },
-  { id: "32", label: "32 - สินทรัพย์ระหว่างก่อสร้าง" },
+  { id: "21", label: "21 - อาคาร" },
+  { id: "22", label: "22 - สิ่งก่อสร้าง" },
+  { id: "23", label: "23 - เครื่องมือและอุปกรณ์" },
+  { id: "24", label: "24 - รถยนต์" },
+  { id: "25", label: "25 - เครื่องตกแต่งสำนักงาน" },
+  { id: "26", label: "26 - ที่ดิน" },
+  { id: "27", label: "27 - ส่วนเพิ่มราคาที่ดิน" },
+  { id: "28", label: "28 - ส่วนปรับปรุงราคาที่ดิน" },
+  { id: "32", label: "32 - ค่าลิขสิทธิ์คอมพิวเตอร์" },
 ]
 
 export function AssetReportView({
@@ -78,15 +83,21 @@ export function AssetReportView({
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState("")
   const [groupCode, setGroupCode] = useState("")
-  const [companyCode, setCompanyCode] = useState("77")
+  const [companyCode, setCompanyCode] = useState("99")
   const [period, setPeriod] = useState(1)
   const [page, setPage] = useState(1)
   const [selectedRow, setSelectedRow] = useState<number | null>(null)
 
+  // Asset Card Modal
+  const [isPreviewOpen, setIsPreviewOpen] = useState(false)
+  const [previewItem, setPreviewItem] = useState<any | null>(null)
+
+  const printAreaRef = useRef<HTMLDivElement>(null)
+
   const fetchData = useCallback(async () => {
     setLoading(true)
     try {
-      let url = `${endpoint}${endpoint.includes("?") ? "&" : "?"}limit=500`
+      let url = `${endpoint}${endpoint.includes("?") ? "&" : "?"}limit=1000`
       if (showCompanySelector && companyCode) {
         url += `&company_code=${companyCode}`
       }
@@ -100,24 +111,20 @@ export function AssetReportView({
       const res = await fetch(url)
       if (!res.ok) throw new Error(`HTTP ${res.status}`)
       const json = await res.json()
-      const items = json.items || json.data || []
-      setData(items)
-      if (items.length > 0 && selectedRow === null) {
-        setSelectedRow(0)
-      }
+      setData(json.items || [])
+      setSelectedRow(0)
     } catch (err) {
-      console.error(`Error loading ${programCode} data:`, err)
+      console.error(`Error fetching ${programCode}:`, err)
       setData([])
     } finally {
       setLoading(false)
     }
-  }, [endpoint, companyCode, groupCode, period, showCompanySelector, showGroupSelector, showPeriodSelector, programCode, selectedRow])
+  }, [endpoint, showCompanySelector, companyCode, showGroupSelector, groupCode, showPeriodSelector, period, programCode])
 
   useEffect(() => {
     fetchData()
   }, [fetchData])
 
-  // Filter and sort
   const filteredData = useMemo(() => {
     let result = [...data]
 
@@ -131,17 +138,12 @@ export function AssetReportView({
     }
 
     if (sortKey) {
-      result.sort((a, b) => {
-        const valA = String(a[sortKey] ?? "")
-        const valB = String(b[sortKey] ?? "")
-        return as400SortCompare(valA, valB)
-      })
+      result.sort((a, b) => as400SortCompare(String(a[sortKey] || ""), String(b[sortKey] || "")))
     }
 
     return result
   }, [data, search, sortKey])
 
-  // Total pages
   const totalPages = Math.max(1, Math.ceil(filteredData.length / PAGE_SIZE))
   const currentPage = Math.min(page, totalPages)
   const pagedData = useMemo(() => {
@@ -149,11 +151,41 @@ export function AssetReportView({
     return filteredData.slice(start, start + PAGE_SIZE)
   }, [filteredData, currentPage])
 
-  // Aggregate totals
+  // Keyboard shortcut listener for F3
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "F3") {
+        e.preventDefault()
+        router.push("/assets")
+      }
+      if (e.key === "Enter" && !isPreviewOpen && selectedRow !== null) {
+        const item = pagedData[selectedRow % PAGE_SIZE]
+        if (item) {
+          setPreviewItem(item)
+          setIsPreviewOpen(true)
+        }
+      }
+    }
+    window.addEventListener("keydown", handleKeyDown)
+    return () => window.removeEventListener("keydown", handleKeyDown)
+  }, [router, isPreviewOpen, selectedRow, pagedData])
+
+  // Summary Totals
   const totalAmount = useMemo(() => {
-    if (!amountKey) return 0
-    return filteredData.reduce((acc, row) => acc + (Number(row[amountKey]) || 0), 0)
+    return filteredData.reduce((sum, item) => sum + Number(item[amountKey] || 0), 0)
   }, [filteredData, amountKey])
+
+  const totalCostSum = useMemo(() => {
+    return filteredData.reduce((sum, item) => sum + Number(item.cost || 0), 0)
+  }, [filteredData])
+
+  const totalAccDepSum = useMemo(() => {
+    return filteredData.reduce((sum, item) => sum + Number(item.accumulated_depreciation || item.total_depreciation || item.acc_dep || 0), 0)
+  }, [filteredData])
+
+  const totalNbvSum = useMemo(() => {
+    return filteredData.reduce((sum, item) => sum + Number(item.net_book_value || item.book_value || 0), 0)
+  }, [filteredData])
 
   const handleExportExcel = () => {
     if (filteredData.length === 0) return
@@ -162,7 +194,7 @@ export function AssetReportView({
       reportTitle: programTitle,
       params: {
         "บริษัท": companyCode,
-        ...(showGroupSelector && groupCode ? { "หมวด": groupCode } : {}),
+        ...(showGroupSelector && groupCode ? { "หมวดทรัพย์สิน": groupCode } : {}),
         ...(showPeriodSelector ? { "งวดที่": String(period) } : {}),
       },
       headers: ["ลำดับ", ...columns.map((c) => c.header)],
@@ -170,23 +202,32 @@ export function AssetReportView({
         idx + 1,
         ...columns.map((col) => {
           const val = item[col.key]
-          if (col.format === "currency" || col.format === "number" || col.format === "percent") {
-            return Number(val) || 0
-          }
+          if (col.format === "currency" || col.format === "number") return Number(val) || 0
           return val !== null && val !== undefined ? String(val) : ""
         }),
       ]),
-      summary: totalAmount !== 0 ? { "ยอดรวมทั้งสิ้น": formatCurrency(totalAmount) } : undefined,
+      summary: {
+        ...(totalCostSum > 0 ? { "ราคาทุนรวม": formatCurrency(totalCostSum) } : {}),
+        ...(totalNbvSum > 0 ? { "มูลค่าสุทธิตามบัญชีรวม": formatCurrency(totalNbvSum) } : {}),
+        ...(totalAmount > 0 && totalAmount !== totalCostSum ? { "ยอดเงินรวม": formatCurrency(totalAmount) } : {}),
+      },
     })
   }
 
   const handlePrint = () => {
-    window.print()
+    if (printAreaRef.current) {
+      printElementContent(printAreaRef.current, `${programCode}_${programTitle}`)
+    }
+  }
+
+  const handleRowDoubleClick = (row: any) => {
+    setPreviewItem(row)
+    setIsPreviewOpen(true)
   }
 
   return (
-    <div className="flex flex-col h-[calc(100vh-3.5rem)] bg-slate-50 dark:bg-slate-950 font-sans">
-      {/* ── Top AS/400 Header Bar ── */}
+    <div className="flex flex-col min-h-[calc(100vh-3.5rem)] bg-slate-50 dark:bg-slate-950 font-sans">
+      {/* ── Screen Header ── */}
       <header className="bg-slate-900 text-white px-4 py-2 flex items-center justify-between border-b border-slate-800 shrink-0">
         <div className="flex items-center gap-3">
           <Button
@@ -196,7 +237,7 @@ export function AssetReportView({
             className="h-7 px-2 text-slate-300 hover:text-white hover:bg-slate-800 text-xs"
           >
             <ArrowLeft className="h-3.5 w-3.5 mr-1" />
-            กลับไปหน้าหลัก
+            กลับ
           </Button>
           <div className="h-4 w-px bg-slate-700" />
           <div className="flex items-center gap-2">
@@ -220,10 +261,9 @@ export function AssetReportView({
             variant="ghost"
             size="sm"
             onClick={() => router.push("/assets")}
-            className="h-7 px-2 text-rose-400 hover:text-rose-300 hover:bg-rose-950/30 text-xs"
+            className="h-7 px-2 text-rose-400 hover:text-rose-300 hover:bg-rose-950/30 text-xs font-mono"
           >
-            <LogOut className="h-3.5 w-3.5 mr-1" />
-            F3=ออก
+            ออก (F3)
           </Button>
         </div>
       </header>
@@ -243,8 +283,9 @@ export function AssetReportView({
                 }}
                 className="h-7 px-2 text-xs rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 font-medium text-slate-800 dark:text-slate-200 focus:outline-hidden focus:ring-1 focus:ring-rose-500"
               >
-                <option value="77">77 - บริษัท สยามนิสสันเซลส์ จำกัด</option>
-                <option value="99">99 - บจก. พรีเมียร์มอเตอร์ส</option>
+                <option value="99">99 — บ.ระยองอีซูซุเซลส์ จก. (00 — สำนักงานใหญ่)</option>
+                <option value="77">77 — บ.ระยองอีซูซุ บอดี้แอนด์เพ้นท์</option>
+                <option value="01">01 — บริษัท ระยองอีซูซุเซลส์ จำกัด</option>
               </select>
             </div>
           )}
@@ -259,7 +300,7 @@ export function AssetReportView({
                   setGroupCode(e.target.value)
                   setPage(1)
                 }}
-                className="h-7 px-2 text-xs rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 font-medium text-slate-800 dark:text-slate-200 focus:outline-hidden focus:ring-1 focus:ring-rose-500 max-w-[220px]"
+                className="h-7 px-2 text-xs rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 font-medium text-slate-800 dark:text-slate-200 focus:outline-hidden focus:ring-1 focus:ring-rose-500 max-w-[240px]"
               >
                 {ASSET_GROUPS.map((g) => (
                   <option key={g.id} value={g.id}>
@@ -300,14 +341,17 @@ export function AssetReportView({
                 setSearch(e.target.value)
                 setPage(1)
               }}
-              placeholder="ค้นหารหัส, ชื่อทรัพย์สิน, บาร์โค้ด..."
               className="h-7 pl-8 pr-3 text-xs bg-slate-50 dark:bg-slate-800 border-slate-300 dark:border-slate-700 focus-visible:ring-rose-500"
             />
           </div>
         </div>
 
-        {/* Buttons: Refresh, Excel, Print */}
+        {/* Action Buttons */}
         <div className="flex items-center gap-1.5">
+          <span className="text-[11px] text-slate-400 mr-1 hidden lg:inline">
+            * ดับเบิลคลิกที่รายการเพื่อดูตัวอย่างเอกสารก่อนพิมพ์
+          </span>
+
           <Button
             variant="outline"
             size="sm"
@@ -327,7 +371,7 @@ export function AssetReportView({
             className="h-7 px-2.5 text-xs border-emerald-600 text-emerald-700 hover:bg-emerald-50 dark:text-emerald-400 dark:hover:bg-emerald-950/40"
           >
             <FileSpreadsheet className="h-3.5 w-3.5 mr-1" />
-            Excel
+            ส่งออก Excel (.xlsx)
           </Button>
 
           <Button
@@ -337,17 +381,17 @@ export function AssetReportView({
             className="h-7 px-2.5 text-xs border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800"
           >
             <Printer className="h-3.5 w-3.5 mr-1 text-slate-600" />
-            พิมพ์
+            พิมพ์รายงาน
           </Button>
         </div>
       </div>
 
-      {/* ── Table Content ── */}
-      <div className="flex-1 overflow-auto bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800">
+      {/* ── Table Content (Printable Area) ── */}
+      <div ref={printAreaRef} className="flex-1 overflow-auto bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800">
         <Table>
           <TableHeader className="bg-slate-100/90 dark:bg-slate-800/90 sticky top-0 z-10 shadow-xs backdrop-blur-xs">
             <TableRow className="border-b border-slate-200 dark:border-slate-700 h-8">
-              <TableHead className="w-10 text-center text-[11px] font-bold text-slate-700 dark:text-slate-300 py-1 px-2">
+              <TableHead className="w-12 text-center text-[11px] font-bold text-slate-700 dark:text-slate-300 py-1 px-2">
                 #
               </TableHead>
               {columns.map((col) => (
@@ -401,8 +445,10 @@ export function AssetReportView({
                   <TableRow
                     key={row.asset_code || row.doc_no || idx}
                     onClick={() => setSelectedRow(rowIndex)}
+                    onDoubleClick={() => handleRowDoubleClick(row)}
+                    title="ดับเบิลคลิกเพื่อดูบัตรทะเบียนทรัพย์สินก่อนพิมพ์"
                     className={cn(
-                      "h-8 border-b border-slate-100 dark:border-slate-800/80 cursor-pointer transition-colors text-xs hover:bg-rose-50/40 dark:hover:bg-rose-950/20",
+                      "h-8 border-b border-slate-100 dark:border-slate-800/80 cursor-pointer transition-colors text-xs hover:bg-rose-50/50 dark:hover:bg-rose-950/25",
                       isSelected && "bg-rose-50/80 dark:bg-rose-950/40 font-medium"
                     )}
                   >
@@ -445,13 +491,14 @@ export function AssetReportView({
                                 val === "A" && "bg-emerald-50 text-emerald-700 border-emerald-300",
                                 val === "I" && "bg-slate-100 text-slate-600 border-slate-300",
                                 val === "D" && "bg-rose-50 text-rose-700 border-rose-300",
-                                val === "S" && "bg-blue-50 text-blue-700 border-blue-300"
+                                val === "S" && "bg-blue-50 text-blue-700 border-blue-300",
+                                val === "N" && "bg-purple-50 text-purple-700 border-purple-300"
                               )}
                             >
-                              {val === "A" ? "ใช้งานปกติ" : val === "D" ? "ตัดชำรุด" : val === "S" ? "จำหน่ายแล้ว" : val}
+                              {val === "A" ? "Active" : val === "D" ? "Disposed" : val === "S" ? "Sold" : val === "N" ? "Donated" : val}
                             </Badge>
                           ) : (
-                            val ?? "-"
+                            String(val ?? "-")
                           )}
                         </TableCell>
                       )
@@ -464,62 +511,73 @@ export function AssetReportView({
         </Table>
       </div>
 
-      {/* ── Sticky Bottom Footer Bar ── */}
-      <footer className="bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 px-4 py-2 shrink-0 flex items-center justify-between text-xs shadow-xs">
-        <div className="flex items-center gap-4">
-          <span className="text-slate-600 dark:text-slate-400">
-            แสดง{" "}
-            <span className="font-semibold text-slate-900 dark:text-slate-100">
-              {filteredData.length > 0 ? (currentPage - 1) * PAGE_SIZE + 1 : 0}
-            </span>{" "}
-            -{" "}
-            <span className="font-semibold text-slate-900 dark:text-slate-100">
-              {Math.min(currentPage * PAGE_SIZE, filteredData.length)}
-            </span>{" "}
-            จากทั้งหมด{" "}
-            <span className="font-semibold text-rose-600 dark:text-rose-400 font-mono">
-              {filteredData.length.toLocaleString()}
-            </span>{" "}
-            รายการ
+      {/* ── Single-line Unclipped Sticky Footer ── */}
+      <footer className="sticky bottom-0 z-20 bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 px-4 py-2 flex items-center justify-between text-xs shrink-0 shadow-lg">
+        {/* Left: Summary Stats */}
+        <div className="flex items-center gap-4 text-slate-600 dark:text-slate-400">
+          <span>
+            จำนวน: <strong className="font-mono text-slate-900 dark:text-white">{filteredData.length}</strong> รายการ
           </span>
-
-          {amountKey && totalAmount > 0 && (
-            <div className="flex items-center gap-1.5 bg-slate-100 dark:bg-slate-800 px-2.5 py-0.5 rounded border border-slate-200 dark:border-slate-700">
-              <span className="text-slate-500 font-medium">ยอดรวม:</span>
-              <span className="font-mono font-bold text-slate-900 dark:text-white">
-                ฿{formatCurrency(totalAmount)}
-              </span>
-            </div>
+          {totalCostSum > 0 && (
+            <span className="hidden sm:inline">
+              ราคาทุนรวม: <strong className="font-mono text-slate-900 dark:text-white">฿{formatCurrency(totalCostSum)}</strong>
+            </span>
+          )}
+          {totalAccDepSum > 0 && (
+            <span className="hidden md:inline">
+              ค่าเสื่อมสะสมรวม: <strong className="font-mono text-rose-600 dark:text-rose-400">฿{formatCurrency(totalAccDepSum)}</strong>
+            </span>
+          )}
+          {totalNbvSum > 0 && (
+            <span className="hidden md:inline">
+              มูลค่าสุทธิรวม: <strong className="font-mono text-emerald-600 dark:text-emerald-400">฿{formatCurrency(totalNbvSum)}</strong>
+            </span>
           )}
         </div>
 
-        {/* Pagination controls */}
-        <div className="flex items-center gap-1.5">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => setPage((p) => Math.max(1, p - 1))}
-            disabled={currentPage <= 1 || loading}
-            className="h-7 w-7 p-0"
-          >
-            <ChevronLeft className="h-4 w-4" />
-          </Button>
+        {/* Right: Pagination Controls & Exit F3 */}
+        <div className="flex items-center gap-3">
+          <div className="flex items-center gap-1.5">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setPage((p) => Math.max(1, p - 1))}
+              disabled={currentPage <= 1 || loading}
+              className="h-7 w-7 p-0"
+            >
+              <ChevronLeft className="h-4 w-4" />
+            </Button>
+            <span className="text-xs px-2 font-mono">
+              {currentPage} / {totalPages}
+            </span>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+              disabled={currentPage >= totalPages || loading}
+              className="h-7 w-7 p-0"
+            >
+              <ChevronRight className="h-4 w-4" />
+            </Button>
+          </div>
 
-          <span className="px-2 text-xs font-mono font-medium text-slate-700 dark:text-slate-300">
-            หน้า {currentPage} / {totalPages}
-          </span>
-
           <Button
-            variant="outline"
+            variant="default"
             size="sm"
-            onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-            disabled={currentPage >= totalPages || loading}
-            className="h-7 w-7 p-0"
+            onClick={() => router.push("/assets")}
+            className="h-7 px-3 bg-slate-900 hover:bg-slate-800 text-white dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-white text-xs font-mono font-medium"
           >
-            <ChevronRight className="h-4 w-4" />
+            ออก (F3)
           </Button>
         </div>
       </footer>
+
+      {/* ── Asset Card Modal ── */}
+      <AssetCardModal
+        open={isPreviewOpen}
+        onOpenChange={setIsPreviewOpen}
+        asset={previewItem}
+      />
     </div>
   )
 }

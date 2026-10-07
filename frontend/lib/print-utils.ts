@@ -116,3 +116,5 @@ export function printElement(elementOrId: string | HTMLElement, title: string = 
 
   return true
 }
+
+export const printElementContent = printElement

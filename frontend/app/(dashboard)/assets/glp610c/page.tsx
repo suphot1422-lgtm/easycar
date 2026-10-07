@@ -1,11 +1,19 @@
 "use client"
 
-import { useState } from "react"
+import { useState, useEffect } from "react"
 import { useRouter } from "next/navigation"
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table"
 import {
   Play,
   RotateCcw,
@@ -16,19 +24,32 @@ import {
   Calculator,
   Layers,
   BookOpen,
+  DollarSign,
 } from "lucide-react"
 import { formatCurrency, cn } from "@/lib/utils"
 
 export default function GLP610CPage() {
   const router = useRouter()
-  const [companyCode, setCompanyCode] = useState("77")
-  const [period, setPeriod] = useState("09/26")
-  const [periodNum, setPeriodNum] = useState(9)
+  const [companyCode, setCompanyCode] = useState("99")
+  const [period, setPeriod] = useState("01/26")
+  const [periodNum, setPeriodNum] = useState(1)
   const [processType, setProcessType] = useState("2") // 1: Issue Report, 2: Update GL
   const [reportLang, setReportLang] = useState("1") // 1: Thai, 2: Eng, 3: Both
   const [reUpdate, setReUpdate] = useState("N")
   const [isProcessing, setIsProcessing] = useState(false)
   const [result, setResult] = useState<any | null>(null)
+
+  // Keyboard shortcut listener for F3
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "F3") {
+        e.preventDefault()
+        router.push("/assets")
+      }
+    }
+    window.addEventListener("keydown", handleKeyDown)
+    return () => window.removeEventListener("keydown", handleKeyDown)
+  }, [router])
 
   const handleExecute = async () => {
     setIsProcessing(true)
@@ -54,8 +75,8 @@ export default function GLP610CPage() {
 
   return (
     <div className="flex flex-col min-h-[calc(100vh-3.5rem)] bg-slate-50 dark:bg-slate-950 font-sans">
-      {/* ── Header Bar ── */}
-      <header className="bg-slate-900 text-white px-4 py-2.5 flex items-center justify-between border-b border-slate-800 shrink-0">
+      {/* ── Screen Header ── */}
+      <header className="bg-slate-900 text-white px-4 py-2 flex items-center justify-between border-b border-slate-800 shrink-0">
         <div className="flex items-center gap-3">
           <Button
             variant="ghost"
@@ -64,7 +85,7 @@ export default function GLP610CPage() {
             className="h-7 px-2 text-slate-300 hover:text-white hover:bg-slate-800 text-xs"
           >
             <ArrowLeft className="h-3.5 w-3.5 mr-1" />
-            กลับไปหน้าหลัก
+            กลับ
           </Button>
           <div className="h-4 w-px bg-slate-700" />
           <div className="flex items-center gap-2">
@@ -72,31 +93,41 @@ export default function GLP610CPage() {
               GLP610C
             </span>
             <h1 className="text-sm font-semibold tracking-wide text-slate-100">
-              ประมวลผล ระบบทรัพย์สิน เข้าระบบบัญชี - สิ้นเดือน (Monthly Asset Posting to G/L)
+              ประมวลผล ระบบทรัพย์สิน เข้าระบบบัญชี - สิ้นเดือน (Monthly Asset Depreciation Posting to G/L)
             </h1>
           </div>
         </div>
-        <Badge
-          variant="outline"
-          className="border-slate-700 text-slate-300 font-mono text-[11px] bg-slate-800/50"
-        >
-          ISZLIB/GLSRC (GLP610)
-        </Badge>
+        <div className="flex items-center gap-3">
+          <Badge
+            variant="outline"
+            className="border-slate-700 text-slate-300 font-mono text-[11px] bg-slate-800/50"
+          >
+            ISZLIB/GLSRC (GLP610)
+          </Badge>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => router.push("/assets")}
+            className="h-7 px-2 text-rose-400 hover:text-rose-300 hover:bg-rose-950/30 text-xs font-mono"
+          >
+            ออก (F3)
+          </Button>
+        </div>
       </header>
 
       {/* ── Main Form Content ── */}
-      <div className="p-6 max-w-4xl mx-auto w-full space-y-6">
+      <div className="p-6 max-w-4xl mx-auto w-full space-y-6 flex-1">
         <Card className="border-slate-200 dark:border-slate-800 shadow-xs">
           <CardHeader className="bg-slate-100/60 dark:bg-slate-900/60 border-b border-slate-200 dark:border-slate-800 pb-3">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <Calculator className="h-4 w-4 text-rose-500" />
                 <CardTitle className="text-sm font-bold text-slate-800 dark:text-slate-200">
-                  พารามิเตอร์การประมวลผลค่าเสื่อมราคาสิ้นเดือน
+                  พารามิเตอร์การประมวลผลค่าเสื่อมราคาสิ้นเดือน (GLP61001)
                 </CardTitle>
               </div>
               <Badge className="bg-rose-100 text-rose-700 dark:bg-rose-950/50 dark:text-rose-400 border border-rose-200 dark:border-rose-800 text-[11px]">
-                Periodic Batch Processing
+                Periodic Batch Posting
               </Badge>
             </div>
             <CardDescription className="text-xs text-slate-500">
@@ -116,8 +147,9 @@ export default function GLP610CPage() {
                   onChange={(e) => setCompanyCode(e.target.value)}
                   className="w-full h-8 text-xs rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 font-medium text-slate-800 dark:text-slate-200 focus:outline-hidden focus:ring-1 focus:ring-rose-500"
                 >
-                  <option value="77">77 - บริษัท สยามนิสสันเซลส์ จำกัด (353 รายการ)</option>
-                  <option value="99">99 - บริษัท พรีเมียร์มอเตอร์ส จำกัด (935 รายการ)</option>
+                  <option value="99">99 — บ.ระยองอีซูซุเซลส์ จก. (00 — สำนักงานใหญ่)</option>
+                  <option value="77">77 — บ.ระยองอีซูซุ บอดี้แอนด์เพ้นท์</option>
+                  <option value="01">01 — บริษัท ระยองอีซูซุเซลส์ จำกัด</option>
                 </select>
               </div>
 
@@ -144,7 +176,7 @@ export default function GLP610CPage() {
                   >
                     {Array.from({ length: 12 }, (_, i) => i + 1).map((m) => (
                       <option key={m} value={m}>
-                        งวดที่ {m}
+                        งวดที่ {m} ({m.toString().padStart(2, "0")}/26)
                       </option>
                     ))}
                   </select>
@@ -156,151 +188,197 @@ export default function GLP610CPage() {
                 <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
                   ประเภทการประมวลผล (Process Type)
                 </label>
-                <select
-                  value={processType}
-                  onChange={(e) => setProcessType(e.target.value)}
-                  className="w-full h-8 text-xs rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 font-medium text-slate-800 dark:text-slate-200 focus:outline-hidden focus:ring-1 focus:ring-rose-500"
-                >
-                  <option value="1">1 - ออกรายงานตรวจสอบค่าเสื่อมราคา (Issue Report Only)</option>
-                  <option value="2">2 - ผ่านรายการลงสมุดรายวันแยกประเภท (Update File to G/L)</option>
-                </select>
-              </div>
-
-              {/* Report Language */}
-              <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                  ภาษาของรายงาน (Report Type)
-                </label>
-                <select
-                  value={reportLang}
-                  onChange={(e) => setReportLang(e.target.value)}
-                  className="w-full h-8 text-xs rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 font-medium text-slate-800 dark:text-slate-200 focus:outline-hidden focus:ring-1 focus:ring-rose-500"
-                >
-                  <option value="1">1 - ภาษาไทย (Thai)</option>
-                  <option value="2">2 - ภาษาอังกฤษ (English)</option>
-                  <option value="3">3 - ทั้งสองภาษา (Both Thai & English)</option>
-                </select>
-              </div>
-
-              {/* Re-update to GL */}
-              <div className="space-y-1.5 md:col-span-2">
-                <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                  ประมวลผลผ่านรายการซ้ำ (Re-Update To G/L: Y/N)
-                </label>
-                <div className="flex items-center gap-4">
+                <div className="flex items-center gap-4 pt-1">
                   <label className="flex items-center gap-1.5 text-xs cursor-pointer">
                     <input
                       type="radio"
-                      name="reup"
+                      name="processType"
+                      value="1"
+                      checked={processType === "1"}
+                      onChange={() => setProcessType("1")}
+                      className="text-rose-600 focus:ring-rose-500"
+                    />
+                    <span>1 — ออกรายงานตรวจสอบ (Issue Report Only)</span>
+                  </label>
+                  <label className="flex items-center gap-1.5 text-xs cursor-pointer">
+                    <input
+                      type="radio"
+                      name="processType"
+                      value="2"
+                      checked={processType === "2"}
+                      onChange={() => setProcessType("2")}
+                      className="text-rose-600 focus:ring-rose-500"
+                    />
+                    <span>2 — บันทึกผ่านรายการลงบัญชี (Update GL)</span>
+                  </label>
+                </div>
+              </div>
+
+              {/* Re-Update Flag */}
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                  ประมวลผลซ้ำ (Re-Update To G/L: Y/N)
+                </label>
+                <div className="flex items-center gap-4 pt-1">
+                  <label className="flex items-center gap-1.5 text-xs cursor-pointer">
+                    <input
+                      type="radio"
+                      name="reUpdate"
                       value="N"
                       checked={reUpdate === "N"}
                       onChange={() => setReUpdate("N")}
                       className="text-rose-600 focus:ring-rose-500"
                     />
-                    <span>N - ประมวลผลปกติ (ไม่อนุญาตให้ซ้ำซ้อน)</span>
+                    <span>N — ประมวลผลรอบปกติ</span>
                   </label>
                   <label className="flex items-center gap-1.5 text-xs cursor-pointer">
                     <input
                       type="radio"
-                      name="reup"
+                      name="reUpdate"
                       value="Y"
                       checked={reUpdate === "Y"}
                       onChange={() => setReUpdate("Y")}
                       className="text-rose-600 focus:ring-rose-500"
                     />
-                    <span>Y - บันทึกทับงวดเดิม (Override Existing Batch)</span>
+                    <span>Y — ยืนยันประมวลผลซ้ำทับงวดเดิม</span>
                   </label>
                 </div>
               </div>
             </div>
 
-            {/* Action Buttons */}
-            <div className="pt-4 border-t border-slate-200 dark:border-slate-800 flex items-center justify-end gap-2">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => {
-                  setResult(null)
-                  setPeriodNum(9)
-                  setPeriod("09/26")
-                }}
-                className="h-8 text-xs border-slate-300 dark:border-slate-700"
-              >
-                <RotateCcw className="h-3.5 w-3.5 mr-1" />
-                รีเซ็ต
-              </Button>
-              <Button
-                size="sm"
-                onClick={handleExecute}
-                disabled={isProcessing}
-                className="h-8 text-xs bg-rose-600 hover:bg-rose-700 text-white font-medium"
-              >
-                <Play className={cn("h-3.5 w-3.5 mr-1", isProcessing && "animate-spin")} />
-                {isProcessing ? "กำลังประมวลผล..." : "เริ่มต้นประมวลผล (F10=Submit)"}
-              </Button>
+            {/* Action Bar */}
+            <div className="pt-4 border-t border-slate-200 dark:border-slate-800 flex justify-between items-center">
+              <div className="text-xs text-slate-500 flex items-center gap-1.5">
+                <AlertCircle className="h-4 w-4 text-amber-500" />
+                <span>การประมวลผลจะทำการสรุปยอดค่าเสื่อมราคาจากฟิลด์ A01-A12 ของ BIKAS1</span>
+              </div>
+              <div className="flex gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setResult(null)}
+                  disabled={isProcessing}
+                  className="h-8 text-xs"
+                >
+                  <RotateCcw className="h-3.5 w-3.5 mr-1" />
+                  ล้างหน้าจอ
+                </Button>
+                <Button
+                  size="sm"
+                  onClick={handleExecute}
+                  disabled={isProcessing}
+                  className="h-8 text-xs bg-rose-600 hover:bg-rose-700 text-white font-medium"
+                >
+                  <Play className={cn("h-3.5 w-3.5 mr-1", isProcessing && "animate-spin")} />
+                  {isProcessing ? "กำลังประมวลผล..." : "เริ่มประมวลผล (Enter)"}
+                </Button>
+              </div>
             </div>
           </CardContent>
         </Card>
 
-        {/* ── Processing Result Box ── */}
+        {/* ── Result Card ── */}
         {result && (
           <Card className={cn(
             "border shadow-xs transition-all",
-            result.status === "success" ? "border-emerald-300 dark:border-emerald-800 bg-emerald-50/50 dark:bg-emerald-950/20" : "border-rose-300 dark:border-rose-800 bg-rose-50/50 dark:bg-rose-950/20"
+            result.status === "success"
+              ? "border-emerald-200 dark:border-emerald-900 bg-emerald-50/20 dark:bg-emerald-950/10"
+              : "border-rose-200 dark:border-rose-900 bg-rose-50/20 dark:bg-rose-950/10"
           )}>
-            <CardHeader className="pb-2">
-              <div className="flex items-center gap-2">
-                {result.status === "success" ? (
+            <CardHeader className="py-3 px-5 border-b border-emerald-100 dark:border-emerald-900/60">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
                   <CheckCircle2 className="h-5 w-5 text-emerald-600 dark:text-emerald-400" />
-                ) : (
-                  <AlertCircle className="h-5 w-5 text-rose-600 dark:text-rose-400" />
-                )}
-                <CardTitle className="text-sm font-bold text-slate-900 dark:text-white">
-                  ผลการประมวลผลสิ้นเดือน GLP610C
-                </CardTitle>
+                  <CardTitle className="text-sm font-bold text-emerald-900 dark:text-emerald-200">
+                    ผลการประมวลผลสำเร็จ (Batch Process Completed)
+                  </CardTitle>
+                </div>
+                <Badge variant="outline" className="font-mono text-xs border-emerald-300 text-emerald-800 bg-emerald-100/50">
+                  {result.voucher_no}
+                </Badge>
               </div>
             </CardHeader>
-            <CardContent className="space-y-3 text-xs">
+
+            <CardContent className="p-5 space-y-4 text-xs">
               <p className="text-slate-700 dark:text-slate-300 font-medium">
                 {result.message}
               </p>
 
-              {result.status === "success" && (
-                <div className="bg-white dark:bg-slate-900 p-3 rounded border border-slate-200 dark:border-slate-800 space-y-2">
-                  <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-1.5 font-semibold text-slate-800 dark:text-slate-200">
-                    <span className="flex items-center gap-1.5">
-                      <BookOpen className="h-3.5 w-3.5 text-rose-500" />
-                      สมุดรายวันแยกประเภททั่วไป (G/L Batch Preview)
-                    </span>
-                    <Badge variant="outline" className="font-mono text-[10px]">
-                      BATCH #FA2609-{companyCode}
-                    </Badge>
-                  </div>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div className="bg-white dark:bg-slate-900 p-3 rounded border border-slate-200 dark:border-slate-800">
+                  <span className="text-[10px] text-slate-500 block">จำนวนทรัพย์สินที่คิดค่าเสื่อม:</span>
+                  <span className="text-base font-bold font-mono text-slate-900 dark:text-white mt-1 block">
+                    {result.total_active_assets} รายการ
+                  </span>
+                </div>
+                <div className="bg-white dark:bg-slate-900 p-3 rounded border border-slate-200 dark:border-slate-800">
+                  <span className="text-[10px] text-slate-500 block">ราคาทุนรวมทรัพย์สิน:</span>
+                  <span className="text-base font-bold font-mono text-slate-900 dark:text-white mt-1 block">
+                    ฿{formatCurrency(result.total_cost)}
+                  </span>
+                </div>
+                <div className="bg-white dark:bg-slate-900 p-3 rounded border border-slate-200 dark:border-slate-800">
+                  <span className="text-[10px] text-slate-500 block">ยอดค่าเสื่อมราคาประจำงวด:</span>
+                  <span className="text-base font-bold font-mono text-rose-600 dark:text-rose-400 mt-1 block">
+                    ฿{formatCurrency(result.total_depreciation_amount)}
+                  </span>
+                </div>
+              </div>
 
-                  <div className="font-mono text-[11px] space-y-1 text-slate-600 dark:text-slate-400">
-                    <div className="flex justify-between py-0.5">
-                      <span>Dr. 51-2300 ค่าเสื่อมราคา - เครื่องมือและอุปกรณ์</span>
-                      <span className="font-bold text-slate-900 dark:text-slate-100">฿118,700.00</span>
-                    </div>
-                    <div className="flex justify-between py-0.5">
-                      <span>Dr. 51-2400 ค่าเสื่อมราคา - เครื่องตกแต่งและติดตั้ง</span>
-                      <span className="font-bold text-slate-900 dark:text-slate-100">฿45,200.00</span>
-                    </div>
-                    <div className="flex justify-between py-0.5">
-                      <span>Dr. 51-2500 ค่าเสื่อมราคา - ยานพาหนะ</span>
-                      <span className="font-bold text-slate-900 dark:text-slate-100">฿32,450.00</span>
-                    </div>
-                    <div className="flex justify-between py-0.5 pl-6 border-t border-slate-100 dark:border-slate-800 pt-1">
-                      <span>Cr. 12-2399 รวมค่าเสื่อมราคาสะสม</span>
-                      <span className="font-bold text-slate-900 dark:text-slate-100">฿196,350.00</span>
-                    </div>
+              {/* Journal Voucher Preview Table */}
+              {result.voucher_lines && (
+                <div className="border border-slate-200 dark:border-slate-800 rounded overflow-hidden mt-3">
+                  <div className="bg-slate-100 dark:bg-slate-800/80 px-3 py-1.5 font-bold text-[11px] text-slate-700 dark:text-slate-300">
+                    รายการบันทึกบัญชีแยกประเภททั่วไป (G/L Journal Entry Preview)
                   </div>
+                  <Table>
+                    <TableHeader className="bg-slate-50 dark:bg-slate-900">
+                      <TableRow className="h-6 text-[10px]">
+                        <TableHead className="w-10 text-center">#</TableHead>
+                        <TableHead className="w-24">รหัสบัญชี</TableHead>
+                        <TableHead>ชื่อบัญชี</TableHead>
+                        <TableHead className="w-28 text-right">เดบิต (Dr.)</TableHead>
+                        <TableHead className="w-28 text-right">เครดิต (Cr.)</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {result.voucher_lines.map((vl: any) => (
+                        <TableRow key={vl.seq} className="h-7 text-xs">
+                          <TableCell className="text-center font-mono text-slate-400">{vl.seq}</TableCell>
+                          <TableCell className="font-mono font-bold text-slate-800 dark:text-slate-200">{vl.account_code}</TableCell>
+                          <TableCell className="text-slate-700 dark:text-slate-300">{vl.account_name}</TableCell>
+                          <TableCell className="text-right font-mono font-bold text-slate-900 dark:text-white">
+                            {vl.debit > 0 ? formatCurrency(vl.debit) : "-"}
+                          </TableCell>
+                          <TableCell className="text-right font-mono font-bold text-slate-900 dark:text-white">
+                            {vl.credit > 0 ? formatCurrency(vl.credit) : "-"}
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
                 </div>
               )}
             </CardContent>
           </Card>
         )}
       </div>
+
+      {/* ── Single-line Sticky Footer ── */}
+      <footer className="sticky bottom-0 z-20 bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 px-4 py-2 flex items-center justify-between text-xs shrink-0 shadow-lg">
+        <div className="flex items-center gap-3 text-slate-600 dark:text-slate-400">
+          <span>บริษัท: <strong className="text-slate-900 dark:text-white">99 — บ.ระยองอีซูซุเซลส์ จก.</strong></span>
+          <span>งวดปัจจุบัน: <strong className="font-mono text-slate-900 dark:text-white">{period}</strong></span>
+        </div>
+        <Button
+          variant="default"
+          size="sm"
+          onClick={() => router.push("/assets")}
+          className="h-7 px-3 bg-slate-900 hover:bg-slate-800 text-white dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-white text-xs font-mono font-medium"
+        >
+          ออก (F3)
+        </Button>
+      </footer>
     </div>
   )
 }

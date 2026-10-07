@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react"
 import Link from "next/link"
+import { useRouter } from "next/navigation"
 import { MENU_SYSTEMS } from "@/lib/menu-data"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
@@ -30,16 +31,33 @@ import {
   RefreshCw,
   Search,
   ExternalLink,
+  LogOut,
 } from "lucide-react"
 import { formatCurrency, cn, as400SortCompare } from "@/lib/utils"
+import { AssetCardModal } from "./components/AssetCardModal"
 
 export default function System16AssetsHubPage() {
+  const router = useRouter()
   const system = MENU_SYSTEMS.find((s) => s.number === 16)
-  const [companyCode, setCompanyCode] = useState("77")
+  const [companyCode, setCompanyCode] = useState("99")
   const [kpiData, setKpiData] = useState<any | null>(null)
   const [recentAssets, setRecentAssets] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState("")
+  const [selectedAssetForCard, setSelectedAssetForCard] = useState<any | null>(null)
+  const [cardModalOpen, setCardModalOpen] = useState(false)
+
+  // Keyboard shortcut listener for F3
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "F3") {
+        e.preventDefault()
+        router.push("/dashboard")
+      }
+    }
+    window.addEventListener("keydown", handleKeyDown)
+    return () => window.removeEventListener("keydown", handleKeyDown)
+  }, [router])
 
   const loadData = async () => {
     setLoading(true)
@@ -86,7 +104,7 @@ export default function System16AssetsHubPage() {
   }
 
   return (
-    <div className="p-6 space-y-6 max-w-7xl mx-auto">
+    <div className="p-6 space-y-6 max-w-7xl mx-auto pb-24">
       {/* ── Page Header ── */}
       <div className="border-b border-slate-200 dark:border-slate-800 pb-4 flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-3">
@@ -116,8 +134,8 @@ export default function System16AssetsHubPage() {
             onChange={(e) => setCompanyCode(e.target.value)}
             className="h-8 px-2.5 text-xs rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-semibold text-slate-800 dark:text-slate-200 shadow-xs focus:ring-1 focus:ring-rose-500"
           >
+            <option value="99">99 - บ.ระยองอีซูซุเซลส์ จก. (935 รายการ)</option>
             <option value="77">77 - บริษัท สยามนิสสันเซลส์ จำกัด (353 รายการ)</option>
-            <option value="99">99 - บจก. พรีเมียร์มอเตอร์ส (935 รายการ)</option>
           </select>
           <Button
             variant="outline"
@@ -334,7 +352,15 @@ export default function System16AssetsHubPage() {
                 </TableRow>
               ) : (
                 recentAssets.map((a, idx) => (
-                  <TableRow key={idx} className="h-8 text-xs border-b border-slate-100 dark:border-slate-800 hover:bg-slate-50/50">
+                  <TableRow
+                    key={idx}
+                    className="h-8 text-xs border-b border-slate-100 dark:border-slate-800 hover:bg-rose-50/40 dark:hover:bg-rose-950/20 cursor-pointer transition-colors"
+                    onDoubleClick={() => {
+                      setSelectedAssetForCard(a)
+                      setCardModalOpen(true)
+                    }}
+                    title="ดับเบิลคลิกเพื่อดูบัตรทะเบียนทรัพย์สินถาวร"
+                  >
                     <TableCell className="font-mono font-bold text-red-700 dark:text-red-400 py-1">
                       {a.asset_code}
                     </TableCell>
@@ -374,6 +400,40 @@ export default function System16AssetsHubPage() {
           </Table>
         </CardContent>
       </Card>
+
+      {/* ── Fixed AS/400 Style Footer Navigation ── */}
+      <footer className="fixed bottom-0 left-0 right-0 z-40 bg-white/95 dark:bg-slate-900/95 backdrop-blur-xs border-t border-slate-200 dark:border-slate-800 shadow-lg px-4 py-2 flex items-center justify-between">
+        <div className="flex items-center gap-3 text-xs text-slate-500">
+          <div className="flex items-center gap-1.5 font-medium text-emerald-600 dark:text-emerald-400">
+            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+            <span>เชื่อมต่อ AS/400 (ISZDTA1.BIKAS1) พร้อมใช้งาน</span>
+          </div>
+          <span className="text-slate-300 dark:text-slate-700">|</span>
+          <span className="hidden sm:inline text-slate-500 text-[11px]">
+            💡 ดับเบิลคลิกที่รายการทรัพย์สินเพื่อดูหรือพิมพ์บัตรทะเบียนทรัพย์สิน (Fixed Asset Register Card)
+          </span>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => router.push("/dashboard")}
+            className="h-8 px-3 text-xs font-medium border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800"
+          >
+            <LogOut className="h-3.5 w-3.5 mr-1.5 text-slate-500" />
+            ออก (F3)
+          </Button>
+        </div>
+      </footer>
+
+      {/* ── Asset Card Modal for Double-Click Preview ── */}
+      <AssetCardModal
+        open={cardModalOpen}
+        onOpenChange={setCardModalOpen}
+        asset={selectedAssetForCard}
+      />
     </div>
   )
 }
