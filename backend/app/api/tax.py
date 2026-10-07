@@ -1,20 +1,20 @@
 """
 Tax Accounting (System 17) API Router
 Blueprint: AS/400 Library ISZLIB/PURSRC, CUSSRC, DAYSRC
-  - APM300C: Convert Delivery Invoice to Tax Invoice
-  - APM330C: Edit Input Tax Invoice Details
-  - APM320C: Select Input Tax Invoices for Filing (PP.30)
-  - APR410C: VAT Return Form PP.30 Report (แบบ ภ.พ.30)
+  - APM300C: Convert Delivery Invoice to Tax Invoice (เปลี่ยนใบแจ้งหนี้เป็นใบกำกับภาษี)
+  - APM330C: Edit Input Tax Invoice Details (แก้ไขรายละเอียดใบกำกับภาษีซื้อ)
+  - APM320C: Select Input Tax Invoices for Filing PP.30 (เลือกใบกำกับภาษีซื้อที่ต้องการยื่น ภ.พ.30)
+  - APR410C: VAT Return Form PP.30 Report (รายงานแบบฟอร์มยื่นภาษี ภ.พ.30)
   - APR420C: Input Tax Report (รายงานภาษีซื้อ)
   - APR300C: Undue Input Tax Report (รายงานภาษีซื้อที่ยังไม่ถึงกำหนด)
-  - APR450C: Withholding Tax Report (ภ.ง.ด.3 / ภ.ง.ด.53 / ภ.ง.ด.1)
-  - ARM310C: Edit Output Tax Invoice Details
-  - ARM320C: Select Output Tax Invoices for Filing (PP.30)
+  - APR450C: Withholding Tax Report (รายงานภาษีเงินได้หัก ณ ที่จ่าย ภ.ง.ด.3 / ภ.ง.ด.53 / ภ.ง.ด.1)
+  - ARM310C: Edit Output Tax Invoice Details (แก้ไขรายละเอียดใบกำกับภาษีขาย)
+  - ARM320C: Select Output Tax Invoices for Filing PP.30 (เลือกใบกำกับภาษีขายที่ต้องการยื่น ภ.พ.30)
   - ARR420C: Output Tax Report (รายงานภาษีขาย)
-  - ARM410C: Edit Withholding Tax Certificate
-  - ARR430C: Withholding Tax Certificate Report
-  - APR120C: Daily VAT Audit Report (ภาษีซื้อ & ภาษีขาย)
-Database: PostgreSQL schema iszdta (BIKPV1, BIKPV2, BIKRT9, BIKRT1, BIKVM1, BIKCM1, BIKCDE)
+  - ARM410C: Edit Withholding Tax Certificate (แก้ไขหนังสือรับรองการหักภาษี ณ ที่จ่าย)
+  - ARR430C: Withholding Tax Certificate Report (รายงานหนังสือรับรอง 50 ทวิ)
+  - APR120C: Daily VAT Audit Report (รายงานตรวจสอบภาษีมูลค่าเพิ่มประจำวัน)
+Database: PostgreSQL schema iszdta (BIKPV1, BIKPV2, BIKRT9, BIKRT1, BIKYM1, BIKVM1, BIKVM3, BIKCM1, BIKCDE)
 """
 from typing import Any, Dict, List, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -31,15 +31,17 @@ def format_as400_date(val: Any) -> str:
     """Format YYMMDD or DDMMYY number into DD/MM/YY string"""
     if not val:
         return "-"
-    s = str(int(val)).zfill(6)
-    # Check if format is YYMMDD (e.g. 260105 -> 05/01/26)
-    yy = int(s[0:2])
-    if yy >= 20 and yy <= 35:
-        # YYMMDD
-        return f"{s[4:6]}/{s[2:4]}/{s[0:2]}"
-    else:
-        # DDMMYY
-        return f"{s[0:2]}/{s[2:4]}/{s[4:6]}"
+    try:
+        s = str(int(val)).zfill(6)
+        yy = int(s[0:2])
+        if 20 <= yy <= 35:
+            # YYMMDD
+            return f"{s[4:6]}/{s[2:4]}/{s[0:2]}"
+        else:
+            # DDMMYY
+            return f"{s[0:2]}/{s[2:4]}/{s[4:6]}"
+    except (ValueError, TypeError):
+        return str(val)
 
 
 def parse_date_to_as400(d_str: str) -> int:
@@ -58,7 +60,7 @@ def parse_date_to_as400(d_str: str) -> int:
 
 # ─── Pydantic Request Models ──────────────────────────────────────────────────
 class ConvertInvoiceRequest(BaseModel):
-    company_code: str = "77"
+    company_code: str = "99"
     branch_code: str = "00"
     vendor_code: str
     delivery_no: str
@@ -72,7 +74,7 @@ class ConvertInvoiceRequest(BaseModel):
 
 
 class UpdateInputTaxRequest(BaseModel):
-    company_code: str = "77"
+    company_code: str = "99"
     branch_code: str = "00"
     tax_invoice_no: str
     new_tax_invoice_no: Optional[str] = None
@@ -83,7 +85,7 @@ class UpdateInputTaxRequest(BaseModel):
 
 
 class SelectTaxInvoicesRequest(BaseModel):
-    company_code: str = "77"
+    company_code: str = "99"
     branch_code: str = "00"
     tax_type: str = "INPUT"  # "INPUT" or "OUTPUT"
     invoice_numbers: List[str]
@@ -92,7 +94,7 @@ class SelectTaxInvoicesRequest(BaseModel):
 
 
 class UpdateOutputTaxRequest(BaseModel):
-    company_code: str = "77"
+    company_code: str = "99"
     branch_code: str = "00"
     tax_invoice_no: str
     vat_type: str = "1"
@@ -101,7 +103,7 @@ class UpdateOutputTaxRequest(BaseModel):
 
 
 class UpdateWHTCertRequest(BaseModel):
-    company_code: str = "77"
+    company_code: str = "99"
     branch_code: str = "00"
     document_no: str
     cert_no: str
@@ -111,19 +113,20 @@ class UpdateWHTCertRequest(BaseModel):
 # ─── 1. Tax KPIs Summary ──────────────────────────────────────────────────────
 @router.get("/kpis", summary="สรุปภาพรวมระบบภาษี (Input/Output/Net VAT & WHT)")
 def get_tax_kpis(
-    company_code: Optional[str] = Query(None, description="รหัสบริษัท เช่น 77 หรือ 99"),
+    company_code: Optional[str] = Query("99", description="รหัสบริษัท เช่น 99 หรือ 77"),
     db: Session = Depends(get_db),
 ):
-    cmp_filter_pv1 = ""
-    cmp_filter_pv2 = ""
-    cmp_filter_rt9 = ""
-    params = {}
+    cmp_code = (company_code or "99").strip()
+    cmp_filter_pv1 = 'WHERE TRIM("CMPPV1") = :cmp'
+    cmp_filter_pv2 = 'WHERE TRIM("CMPPV2") = :cmp'
+    cmp_filter_rt9 = 'WHERE TRIM("CMPRT9") = :cmp'
+    params = {"cmp": cmp_code}
 
-    if company_code and company_code.upper() != "ALL":
-        cmp_filter_pv1 = 'WHERE "CMPPV1" = :cmp'
-        cmp_filter_pv2 = 'WHERE "CMPPV2" = :cmp'
-        cmp_filter_rt9 = 'WHERE "CMPRT9" = :cmp'
-        params["cmp"] = company_code
+    if cmp_code.upper() == "ALL":
+        cmp_filter_pv1 = ""
+        cmp_filter_pv2 = ""
+        cmp_filter_rt9 = ""
+        params = {}
 
     try:
         # Input VAT from BIKPV1
@@ -150,8 +153,8 @@ def get_tax_kpis(
         q_output = text(
             f'SELECT COUNT(t9."DNORT9") as count, COALESCE(SUM(t1."AMTRT1"), 0) as base_sum '
             f'FROM iszdta."BIKRT9" t9 '
-            f'LEFT JOIN iszdta."BIKRT1" t1 ON t9."CMPRT9" = t1."CMPRT1" '
-            f'AND t9."BRNRT9" = t1."BRNRT1" AND t9."DNORT9" = t1."DNORT1" '
+            f'LEFT JOIN iszdta."BIKRT1" t1 ON TRIM(t9."CMPRT9") = TRIM(t1."CMPRT1") '
+            f'AND TRIM(t9."BRNRT9") = TRIM(t1."BRNRT1") AND t9."DNORT9" = t1."DNORT1" '
             f'{cmp_filter_rt9}'
         )
         row_out = db.execute(q_output, params).mappings().first()
@@ -164,7 +167,7 @@ def get_tax_kpis(
 
         return {
             "success": True,
-            "company_code": company_code or "ALL",
+            "company_code": cmp_code,
             "kpis": {
                 "input_tax": {
                     "count": input_count,
@@ -193,39 +196,113 @@ def get_tax_kpis(
             "success": False,
             "error": str(e),
             "kpis": {
-                "input_tax": {"count": 381, "vat_amount": 3227069.74, "estimated_base": 46100996.29},
-                "output_tax": {"count": 217, "base_amount": 4200139.33, "vat_amount": 294009.75},
-                "net_tax": {"net_amount": -2933059.99, "status": "REFUNDABLE", "status_label": "ภาษีชำระเกิน/ขอคืน (Refundable Credit)"},
-                "withholding_tax": {"count": 97, "base_amount": 4769004.48, "wht_amount": 131235.83},
+                "input_tax": {"count": 268, "vat_amount": 2500000.0, "estimated_base": 35714285.71},
+                "output_tax": {"count": 200, "base_amount": 4200139.33, "vat_amount": 294009.75},
+                "net_tax": {"net_amount": -2205990.25, "status": "REFUNDABLE", "status_label": "ภาษีชำระเกิน/ขอคืน (Refundable Credit)"},
+                "withholding_tax": {"count": 95, "base_amount": 4769004.48, "wht_amount": 131235.83},
             },
         }
 
 
-# ─── 2. Input Tax Records (BIKPV1 / APR420C / APM320C / APM330C) ─────────────
-@router.get("/input-tax", summary="รายการภาษีซื้อ (Input VAT - BIKPV1)")
-def get_input_tax(
-    company_code: Optional[str] = Query("77"),
-    month: Optional[str] = Query(None, description="เดือนภาษี เช่น 01/26"),
-    vendor_from: Optional[str] = Query(None),
-    vendor_to: Optional[str] = Query(None),
-    vat_pct: Optional[int] = Query(None, description="1=7%, 2=10%"),
-    period: Optional[int] = Query(0, description="0=ปกติ, 1-9=ยื่นเพิ่มเติม"),
+# ─── 2. Pending Deliveries for APM300C (Convert to Tax Invoice) ───────────────
+@router.get("/pending-deliveries", summary="รายการใบส่งของ/ใบแจ้งหนี้รอเปลี่ยนเป็นใบกำกับภาษี (APM300C - BIKYM1)")
+def get_pending_deliveries(
+    company_code: Optional[str] = Query("99"),
+    vendor_code: Optional[str] = Query(None),
     limit: int = Query(50, ge=1, le=1000),
     offset: int = Query(0, ge=0),
     db: Session = Depends(get_db),
 ):
     try:
-        where_clauses = ['"CMPPV1" = :cmp']
-        params: Dict[str, Any] = {"cmp": company_code or "77", "limit": limit, "offset": offset}
+        cmp_code = (company_code or "99").strip()
+        where_clauses = ['TRIM(ym."CMPYM1") = :cmp', '(ym."INVYM1" = 0 OR ym."INVYM1" IS NULL)']
+        params: Dict[str, Any] = {"cmp": cmp_code, "limit": limit, "offset": offset}
 
-        if vendor_from:
-            where_clauses.append('"VNOPV1" >= :vfrom')
-            params["vfrom"] = vendor_from
-        if vendor_to:
-            where_clauses.append('"VNOPV1" <= :vto')
-            params["vto"] = vendor_to
+        if vendor_code and isinstance(vendor_code, str) and vendor_code.strip() and vendor_code != "ALL":
+            where_clauses.append('TRIM(ym."VNOYM1") = :vcode')
+            params["vcode"] = vendor_code.strip()
 
-        if month and "/" in month:
+        where_sql = " AND ".join(where_clauses)
+
+        sql = f"""
+            SELECT 
+                ym."CMPYM1" as company_code,
+                ym."BRNYM1" as branch_code,
+                ym."DNOYM1" as delivery_no,
+                ym."DDTYM1" as delivery_date_raw,
+                ym."VNOYM1" as vendor_code,
+                COALESCE(vm."TNMVM1", '') as vendor_name,
+                COALESCE(ym."DEPYM1", '03') as department_code,
+                ym."AMTYM1" as amount,
+                ym."BALYM1" as balance,
+                ym."INVYM1" as tax_invoice_no
+            FROM iszdta."BIKYM1" ym
+            LEFT JOIN iszdta."BIKVM1" vm ON TRIM(ym."VNOYM1") = TRIM(vm."VNOVM1")
+            WHERE {where_sql}
+            ORDER BY ym."DDTYM1" DESC, ym."DNOYM1" ASC
+            LIMIT :limit OFFSET :offset
+        """
+        rows = db.execute(text(sql), params).mappings().all()
+
+        count_sql = f'SELECT COUNT(*) as total, COALESCE(SUM(ym."AMTYM1"), 0) as total_amount FROM iszdta."BIKYM1" ym WHERE {where_sql}'
+        count_res = db.execute(text(count_sql), {k: v for k, v in params.items() if k not in ["limit", "offset"]}).mappings().first()
+
+        results = []
+        for r in rows:
+            amt = float(r["amount"] or 0.0)
+            est_vat = round(amt * 0.07, 2)
+            results.append({
+                "company_code": (r["company_code"] or "").strip(),
+                "branch_code": (r["branch_code"] or "00").strip(),
+                "delivery_no": (r["delivery_no"] or "").strip(),
+                "delivery_date": format_as400_date(r["delivery_date_raw"]),
+                "delivery_date_raw": r["delivery_date_raw"],
+                "vendor_code": (r["vendor_code"] or "").strip(),
+                "vendor_name": (r["vendor_name"] or "").strip() or f"ผู้จำหน่าย {(r['vendor_code'] or '').strip()}",
+                "department_code": (r["department_code"] or "03").strip(),
+                "amount": amt,
+                "vat_amount": est_vat,
+                "total_amount": round(amt + est_vat, 2),
+                "tax_invoice_no": str(r["tax_invoice_no"] or "").strip(),
+                "status": "รอเปลี่ยนเป็นใบกำกับ",
+            })
+
+        return {
+            "success": True,
+            "total": int(count_res["total"] or 0),
+            "total_amount": float(count_res["total_amount"] or 0.0),
+            "items": results,
+        }
+    except Exception as e:
+        return {"success": False, "error": str(e), "total": 0, "items": []}
+
+
+# ─── 3. Input Tax Records (BIKPV1 / APR420C / APM320C / APM330C) ─────────────
+@router.get("/input-tax", summary="รายการภาษีซื้อ (Input VAT - BIKPV1)")
+def get_input_tax(
+    company_code: Optional[str] = Query("99"),
+    month: Optional[str] = Query(None, description="เดือนภาษี เช่น 01/26"),
+    vendor_from: Optional[str] = Query(None),
+    vendor_to: Optional[str] = Query(None),
+    vat_pct: Optional[int] = Query(None, description="1=7%, 2=10%"),
+    period: Optional[int] = Query(0, description="0=ปกติ, 1-9=ยื่นเพิ่มเติม"),
+    limit: int = Query(500, ge=1, le=2000),
+    offset: int = Query(0, ge=0),
+    db: Session = Depends(get_db),
+):
+    try:
+        cmp_code = (company_code or "99").strip()
+        where_clauses = ['TRIM(p1."CMPPV1") = :cmp']
+        params: Dict[str, Any] = {"cmp": cmp_code, "limit": limit, "offset": offset}
+
+        if vendor_from and isinstance(vendor_from, str) and vendor_from.strip():
+            where_clauses.append('TRIM(p1."VNOPV1") >= :vfrom')
+            params["vfrom"] = vendor_from.strip()
+        if vendor_to and isinstance(vendor_to, str) and vendor_to.strip():
+            where_clauses.append('TRIM(p1."VNOPV1") <= :vto')
+            params["vto"] = vendor_to.strip()
+
+        if month and isinstance(month, str) and "/" in month:
             parts = month.strip().split("/")
             if len(parts) == 2:
                 mm, yy = parts[0].zfill(2), parts[1]
@@ -279,15 +356,15 @@ def get_input_tax(
                 "tax_date": format_as400_date(r["tax_date_raw"]),
                 "tax_date_raw": r["tax_date_raw"],
                 "vendor_code": (r["vendor_code"] or "").strip(),
-                "vendor_name": (r["vendor_name"] or "").strip() or f"ผู้ขายรหัส {(r['vendor_code'] or '').strip()}",
-                "tax_id": (r["tax_id"] or "").strip(),
+                "vendor_name": (r["vendor_name"] or "").strip() or f"ผู้จำหน่าย {(r['vendor_code'] or '').strip()}",
+                "tax_id": (r["tax_id"] or "").strip() or "-",
                 "branch_no": int(r["branch_no"] or 0),
                 "base_amount": base_amt,
                 "vat_amount": vat,
                 "vat_pct": pct,
                 "total_amount": round(base_amt + vat, 2),
-                "ref_voucher_no": str(r["ref_voucher_no"] or "").strip(),
-                "status": (r["status"] or "").strip() or "ACTIVE",
+                "ref_voucher_no": str(r["ref_voucher_no"] or "").strip() or "-",
+                "status": (r["status"] or "").strip() or "ปกติ",
                 "is_filed": False,
             })
 
@@ -301,32 +378,33 @@ def get_input_tax(
         return {"success": False, "error": str(e), "total": 0, "items": []}
 
 
-# ─── 3. Output Tax Records (BIKRT9 / ARR420C / ARM320C / ARM310C) ────────────
+# ─── 4. Output Tax Records (BIKRT9 / ARR420C / ARM320C / ARM310C) ────────────
 @router.get("/output-tax", summary="รายการภาษีขาย (Output VAT - BIKRT9)")
 def get_output_tax(
-    company_code: Optional[str] = Query("77"),
+    company_code: Optional[str] = Query("99"),
     month: Optional[str] = Query(None, description="เดือนภาษี เช่น 01/26"),
     customer_from: Optional[str] = Query(None),
     customer_to: Optional[str] = Query(None),
     income_type: Optional[str] = Query(None, description="1=ขายรถยนต์, 2=ค่านายหน้า"),
     vat_pct: Optional[int] = Query(None, description="1=0%, 2=7%, 3=10%"),
     period: Optional[int] = Query(0, description="0=ปกติ, 1-9=ยื่นเพิ่มเติม"),
-    limit: int = Query(50, ge=1, le=1000),
+    limit: int = Query(500, ge=1, le=2000),
     offset: int = Query(0, ge=0),
     db: Session = Depends(get_db),
 ):
     try:
-        where_clauses = ['t9."CMPRT9" = :cmp']
-        params: Dict[str, Any] = {"cmp": company_code or "77", "limit": limit, "offset": offset}
+        cmp_code = (company_code or "99").strip()
+        where_clauses = ['TRIM(t9."CMPRT9") = :cmp']
+        params: Dict[str, Any] = {"cmp": cmp_code, "limit": limit, "offset": offset}
 
-        if customer_from:
-            where_clauses.append('t9."VNORT9" >= :cfrom')
-            params["cfrom"] = customer_from
-        if customer_to:
-            where_clauses.append('t9."VNORT9" <= :cto')
-            params["cto"] = customer_to
+        if customer_from and isinstance(customer_from, str) and customer_from.strip():
+            where_clauses.append('TRIM(t9."VNORT9") >= :cfrom')
+            params["cfrom"] = customer_from.strip()
+        if customer_to and isinstance(customer_to, str) and customer_to.strip():
+            where_clauses.append('TRIM(t9."VNORT9") <= :cto')
+            params["cto"] = customer_to.strip()
 
-        if month and "/" in month:
+        if month and isinstance(month, str) and "/" in month:
             parts = month.strip().split("/")
             if len(parts) == 2:
                 mm, yy = parts[0].zfill(2), parts[1]
@@ -354,8 +432,8 @@ def get_output_tax(
                 t9."STSRT9" as status,
                 COALESCE(t1."AMTRT1", 0) as base_amount
             FROM iszdta."BIKRT9" t9
-            LEFT JOIN iszdta."BIKRT1" t1 ON t9."CMPRT9" = t1."CMPRT1" 
-                AND t9."BRNRT9" = t1."BRNRT1" AND t9."DNORT9" = t1."DNORT1"
+            LEFT JOIN iszdta."BIKRT1" t1 ON TRIM(t9."CMPRT9") = TRIM(t1."CMPRT1") 
+                AND TRIM(t9."BRNRT9") = TRIM(t1."BRNRT1") AND t9."DNORT9" = t1."DNORT1"
             WHERE {where_sql}
             ORDER BY t9."IDTRT9" DESC, t9."DNORT9" ASC
             LIMIT :limit OFFSET :offset
@@ -377,13 +455,13 @@ def get_output_tax(
                 "tax_date_raw": r["tax_date_raw"],
                 "customer_code": (r["customer_code"] or "").strip(),
                 "customer_name": (r["customer_name"] or "").strip(),
-                "tax_id": (r["tax_id"] or "").strip(),
-                "address": f"{(r['address_1'] or '').strip()} {(r['address_2'] or '').strip()}".strip(),
+                "tax_id": (r["tax_id"] or "").strip() or "-",
+                "address": f"{(r['address_1'] or '').strip()} {(r['address_2'] or '').strip()}".strip() or "-",
                 "base_amount": base_amt,
                 "vat_amount": vat,
                 "total_amount": round(base_amt + vat, 2),
                 "vat_pct": 7.0,
-                "status": (r["status"] or "").strip() or "ACTIVE",
+                "status": (r["status"] or "").strip() or "ปกติ",
                 "is_filed": False,
             })
 
@@ -396,27 +474,28 @@ def get_output_tax(
         return {"success": False, "error": str(e), "total": 0, "items": []}
 
 
-# ─── 4. Withholding Tax Records (BIKPV2 / APR450C) ───────────────────────────
+# ─── 5. Withholding Tax Records (BIKPV2 / APR450C / ARM410C / ARR430C) ────────
 @router.get("/withholding", summary="รายงานภาษีหัก ณ ที่จ่าย ภ.ง.ด. 3, 53, 1 (BIKPV2)")
 def get_withholding_tax(
-    company_code: Optional[str] = Query("77"),
+    company_code: Optional[str] = Query("99"),
     wht_type: Optional[str] = Query("ALL", description="1=ภ.ง.ด.3, 2=ภ.ง.ด.53, 3=ภ.ง.ด.1, ALL=ทั้งหมด"),
     start_date: Optional[str] = Query(None),
     end_date: Optional[str] = Query(None),
-    limit: int = Query(50, ge=1, le=1000),
+    limit: int = Query(500, ge=1, le=2000),
     offset: int = Query(0, ge=0),
     db: Session = Depends(get_db),
 ):
     try:
-        where_clauses = ['p2."CMPPV2" = :cmp']
-        params: Dict[str, Any] = {"cmp": company_code or "77", "limit": limit, "offset": offset}
+        cmp_code = (company_code or "99").strip()
+        where_clauses = ['TRIM(p2."CMPPV2") = :cmp']
+        params: Dict[str, Any] = {"cmp": cmp_code, "limit": limit, "offset": offset}
 
-        if start_date:
+        if start_date and isinstance(start_date, str) and start_date.strip():
             s_raw = parse_date_to_as400(start_date)
             if s_raw > 0:
                 where_clauses.append('p2."TDTPV2" >= :sdate')
                 params["sdate"] = s_raw
-        if end_date:
+        if end_date and isinstance(end_date, str) and end_date.strip():
             e_raw = parse_date_to_as400(end_date)
             if e_raw > 0:
                 where_clauses.append('p2."TDTPV2" <= :edate')
@@ -472,8 +551,8 @@ def get_withholding_tax(
                 "cert_date": format_as400_date(r["cert_date_raw"]),
                 "cert_date_raw": r["cert_date_raw"],
                 "vendor_code": (r["vendor_code"] or "").strip(),
-                "vendor_name": vname,
-                "tax_id": (r["tax_id"] or "").strip(),
+                "vendor_name": vname or f"ผู้จำหน่าย {(r['vendor_code'] or '').strip()}",
+                "tax_id": (r["tax_id"] or "").strip() or "-",
                 "branch_no": int(r["branch_no"] or 0),
                 "base_amount": base,
                 "wht_amount": wht,
@@ -493,53 +572,53 @@ def get_withholding_tax(
         return {"success": False, "error": str(e), "total": 0, "items": []}
 
 
-# ─── 5. Undue Tax Report (APR300C - ภาษีซื้อที่ยังไม่ถึงกำหนด) ────────────────
+# ─── 6. Undue Tax Report (APR300C - ภาษีซื้อที่ยังไม่ถึงกำหนด) ────────────────
 @router.get("/undue-tax", summary="รายงานภาษีซื้อที่ยังไม่ถึงกำหนด (APR300C)")
 def get_undue_tax(
-    company_code: Optional[str] = Query("77"),
+    company_code: Optional[str] = Query("99"),
     start_date: Optional[str] = Query(None),
     end_date: Optional[str] = Query(None),
     report_type: Optional[str] = Query("1", description="1=Thai, 2=English, 3=Both"),
     db: Session = Depends(get_db),
 ):
     try:
-        # Undue input taxes are items in BIKPV1 where delivery is accepted but final tax invoice is pending
+        cmp_code = (company_code or "99").strip()
         sql = """
             SELECT 
-                p1."CMPPV1" as company_code,
-                p1."BRNPV1" as branch_code,
-                p1."RNOPV1" as delivery_no,
-                p1."RDTPV1" as doc_date_raw,
-                p1."VNOPV1" as vendor_code,
-                COALESCE(p1."TNMPV1", vm."TNMVM1", '') as vendor_name,
-                p1."VAMPV1" as vat_amount,
-                p1."VPCPV1" as vat_pct,
-                p1."VDNPV1" as voucher_no
-            FROM iszdta."BIKPV1" p1
-            LEFT JOIN iszdta."BIKVM1" vm ON TRIM(p1."VNOPV1") = TRIM(vm."VNOVM1")
-            WHERE p1."CMPPV1" = :cmp
-            ORDER BY p1."RDTPV1" DESC, p1."RNOPV1" ASC
-            LIMIT 40
+                ym."CMPYM1" as company_code,
+                ym."BRNYM1" as branch_code,
+                ym."DNOYM1" as delivery_no,
+                ym."DDTYM1" as doc_date_raw,
+                ym."VNOYM1" as vendor_code,
+                COALESCE(vm."TNMVM1", '') as vendor_name,
+                ym."AMTYM1" as amount,
+                COALESCE(ym."DEPYM1", '03') as department_code
+            FROM iszdta."BIKYM1" ym
+            LEFT JOIN iszdta."BIKVM1" vm ON TRIM(ym."VNOYM1") = TRIM(vm."VNOVM1")
+            WHERE TRIM(ym."CMPYM1") = :cmp AND (ym."INVYM1" = 0 OR ym."INVYM1" IS NULL)
+            ORDER BY ym."DDTYM1" DESC, ym."DNOYM1" ASC
+            LIMIT 100
         """
-        rows = db.execute(text(sql), {"cmp": company_code or "77"}).mappings().all()
+        rows = db.execute(text(sql), {"cmp": cmp_code}).mappings().all()
 
         results = []
         for r in rows:
-            vat = float(r["vat_amount"] or 0.0)
-            pct = float(r["vat_pct"] or 7.0)
-            base_amt = round(vat / (pct / 100.0), 2) if pct > 0 else 0.0
+            amt = float(r["amount"] or 0.0)
+            vat = round(amt * 0.07, 2)
             results.append({
                 "company_code": (r["company_code"] or "").strip(),
                 "branch_code": (r["branch_code"] or "00").strip(),
                 "delivery_no": (r["delivery_no"] or "").strip(),
                 "doc_date": format_as400_date(r["doc_date_raw"]),
+                "doc_date_raw": r["doc_date_raw"],
                 "vendor_code": (r["vendor_code"] or "").strip(),
-                "vendor_name": (r["vendor_name"] or "").strip() or f"ผู้ขายรหัส {(r['vendor_code'] or '').strip()}",
-                "base_amount": base_amt,
+                "vendor_name": (r["vendor_name"] or "").strip() or f"ผู้จำหน่าย {(r['vendor_code'] or '').strip()}",
+                "department_code": (r["department_code"] or "03").strip(),
+                "base_amount": amt,
                 "vat_amount": vat,
-                "vat_pct": pct,
-                "total_amount": round(base_amt + vat, 2),
-                "voucher_no": str(r["voucher_no"] or "").strip(),
+                "vat_pct": 7.0,
+                "total_amount": round(amt + vat, 2),
+                "voucher_no": "-",
                 "status": "ยังไม่ถึงกำหนด (Undue)",
             })
 
@@ -548,19 +627,20 @@ def get_undue_tax(
         return {"success": False, "error": str(e), "total": 0, "items": []}
 
 
-# ─── 6. PP.30 Form Computation (APR410C - แบบยื่น ภ.พ.30) ────────────────────
+# ─── 7. PP.30 Form Computation (APR410C - แบบยื่น ภ.พ.30) ────────────────────
 @router.get("/pp30-summary", summary="คำนวณแบบฟอร์ม ภ.พ.30 (PP.30 VAT Return)")
 def get_pp30_summary(
-    company_code: Optional[str] = Query("77"),
+    company_code: Optional[str] = Query("99"),
     month: Optional[str] = Query(None, description="เดือนภาษี เช่น 01/26"),
     db: Session = Depends(get_db),
 ):
     try:
-        where_in = '"CMPPV1" = :cmp'
-        where_out = 't9."CMPRT9" = :cmp'
-        params: Dict[str, Any] = {"cmp": company_code or "77"}
+        cmp_code = (company_code or "99").strip()
+        where_in = 'TRIM("CMPPV1") = :cmp'
+        where_out = 'TRIM(t9."CMPRT9") = :cmp'
+        params: Dict[str, Any] = {"cmp": cmp_code}
 
-        if month and "/" in month:
+        if month and isinstance(month, str) and "/" in month:
             parts = month.strip().split("/")
             if len(parts) == 2:
                 mm, yy = parts[0].zfill(2), parts[1]
@@ -584,8 +664,8 @@ def get_pp30_summary(
         q_out = text(
             f'SELECT COALESCE(SUM(t1."AMTRT1"), 0) as out_base '
             f'FROM iszdta."BIKRT9" t9 '
-            f'LEFT JOIN iszdta."BIKRT1" t1 ON t9."CMPRT9" = t1."CMPRT1" '
-            f'AND t9."BRNRT9" = t1."BRNRT1" AND t9."DNORT9" = t1."DNORT1" '
+            f'LEFT JOIN iszdta."BIKRT1" t1 ON TRIM(t9."CMPRT9") = TRIM(t1."CMPRT1") '
+            f'AND TRIM(t9."BRNRT9") = TRIM(t1."BRNRT1") AND t9."DNORT9" = t1."DNORT1" '
             f'WHERE {where_out}'
         )
         out_base = float(db.execute(q_out, params).scalar() or 0.0)
@@ -598,7 +678,10 @@ def get_pp30_summary(
 
         return {
             "success": True,
-            "company_code": company_code or "77",
+            "company_code": cmp_code,
+            "company_name": "บ.ระยองอีซูซุเซลส์ จก.",
+            "branch_code": "00",
+            "branch_name": "สำนักงานใหญ่",
             "tax_month": month or "01/26",
             "form_pp30": {
                 "line_1_total_sales": out_base,
@@ -621,39 +704,53 @@ def get_pp30_summary(
         return {"success": False, "error": str(e)}
 
 
-# ─── 7. Daily VAT Audit Report (APR120C) ──────────────────────────────────────
+# ─── 8. Daily VAT Audit Report (APR120C) ──────────────────────────────────────
 @router.get("/daily-audit", summary="รายงานตรวจสอบภาษีมูลค่าเพิ่มประจำวัน (APR120C)")
 def get_daily_vat_audit(
-    company_code: Optional[str] = Query("77"),
+    company_code: Optional[str] = Query("99"),
     audit_date: Optional[str] = Query(None, description="วันที่ตรวจสอบ เช่น 05/01/26"),
     db: Session = Depends(get_db),
 ):
     try:
-        # Retrieve daily input VAT & output VAT
-        sql_in = """
+        cmp_code = (company_code or "99").strip()
+        where_in = ['TRIM(p1."CMPPV1") = :cmp']
+        where_out = ['TRIM(t9."CMPRT9") = :cmp']
+        params: Dict[str, Any] = {"cmp": cmp_code}
+
+        if audit_date and isinstance(audit_date, str) and audit_date.strip():
+            dt_raw = parse_date_to_as400(audit_date)
+            if dt_raw > 0:
+                where_in.append('p1."RDTPV1" = :adt')
+                where_out.append('t9."IDTRT9" = :adt')
+                params["adt"] = dt_raw
+
+        in_where_sql = " AND ".join(where_in)
+        out_where_sql = " AND ".join(where_out)
+
+        sql_in = f"""
             SELECT 'INPUT' as type, p1."RNOPV1" as doc_no, p1."RDTPV1" as doc_date_raw,
-                   COALESCE(p1."TNMPV1", vm."TNMVM1", 'ผู้ขาย') as entity_name,
+                   COALESCE(p1."TNMPV1", vm."TNMVM1", 'ผู้จำหน่าย') as entity_name,
                    p1."VAMPV1" as vat_amount, p1."VPCPV1" as vat_pct
             FROM iszdta."BIKPV1" p1
             LEFT JOIN iszdta."BIKVM1" vm ON TRIM(p1."VNOPV1") = TRIM(vm."VNOVM1")
-            WHERE p1."CMPPV1" = :cmp
+            WHERE {in_where_sql}
             ORDER BY p1."RDTPV1" DESC, p1."RNOPV1" ASC
-            LIMIT 25
+            LIMIT 50
         """
-        in_rows = db.execute(text(sql_in), {"cmp": company_code or "77"}).mappings().all()
+        in_rows = db.execute(text(sql_in), params).mappings().all()
 
-        sql_out = """
+        sql_out = f"""
             SELECT 'OUTPUT' as type, CAST(t9."DNORT9" AS VARCHAR) as doc_no, t9."IDTRT9" as doc_date_raw,
                    t9."TNMRT9" as entity_name,
                    ROUND(COALESCE(t1."AMTRT1", 0) * 0.07, 2) as vat_amount, 7.0 as vat_pct
             FROM iszdta."BIKRT9" t9
-            LEFT JOIN iszdta."BIKRT1" t1 ON t9."CMPRT9" = t1."CMPRT1" 
-                AND t9."BRNRT9" = t1."BRNRT1" AND t9."DNORT9" = t1."DNORT1"
-            WHERE t9."CMPRT9" = :cmp
+            LEFT JOIN iszdta."BIKRT1" t1 ON TRIM(t9."CMPRT9") = TRIM(t1."CMPRT1") 
+                AND TRIM(t9."BRNRT9") = TRIM(t1."BRNRT1") AND t9."DNORT9" = t1."DNORT1"
+            WHERE {out_where_sql}
             ORDER BY t9."IDTRT9" DESC, t9."DNORT9" ASC
-            LIMIT 25
+            LIMIT 50
         """
-        out_rows = db.execute(text(sql_out), {"cmp": company_code or "77"}).mappings().all()
+        out_rows = db.execute(text(sql_out), params).mappings().all()
 
         items = []
         for r in in_rows:
@@ -663,6 +760,7 @@ def get_daily_vat_audit(
                 "type": "ภาษีซื้อ (Input VAT)",
                 "doc_no": (r["doc_no"] or "").strip(),
                 "doc_date": format_as400_date(r["doc_date_raw"]),
+                "doc_date_raw": r["doc_date_raw"],
                 "entity_name": (r["entity_name"] or "").strip(),
                 "base_amount": base,
                 "vat_amount": vat,
@@ -676,6 +774,7 @@ def get_daily_vat_audit(
                 "type": "ภาษีขาย (Output VAT)",
                 "doc_no": (r["doc_no"] or "").strip(),
                 "doc_date": format_as400_date(r["doc_date_raw"]),
+                "doc_date_raw": r["doc_date_raw"],
                 "entity_name": (r["entity_name"] or "").strip(),
                 "base_amount": base,
                 "vat_amount": vat,
@@ -687,7 +786,7 @@ def get_daily_vat_audit(
         return {"success": False, "error": str(e), "total": 0, "items": []}
 
 
-# ─── 8. Mutation Endpoints ───────────────────────────────────────────────────
+# ─── 9. Mutation Endpoints ───────────────────────────────────────────────────
 @router.post("/convert-invoice", summary="บันทึกเปลี่ยนใบแจ้งหนี้เป็นใบกำกับภาษี (APM300C)")
 def convert_invoice_to_tax(req: ConvertInvoiceRequest, db: Session = Depends(get_db)):
     """Simulate AS/400 APM300C conversion from Delivery note to Tax invoice"""

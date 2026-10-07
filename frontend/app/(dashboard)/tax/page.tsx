@@ -23,7 +23,7 @@ import { formatCurrency, cn } from "@/lib/utils"
 
 export default function System17TaxHubPage() {
   const system = MENU_SYSTEMS.find((s) => s.number === 17)
-  const [companyCode, setCompanyCode] = useState<string>("77")
+  const [companyCode, setCompanyCode] = useState<string>("99")
   const [kpis, setKpis] = useState<any>(null)
   const [loadingKpis, setLoadingKpis] = useState(true)
   const [previewTab, setPreviewTab] = useState<"input" | "output" | "wht">("input")
@@ -113,8 +113,8 @@ export default function System17TaxHubPage() {
             onChange={(e) => setCompanyCode(e.target.value)}
             className="text-xs font-semibold bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded px-2.5 py-1 text-slate-800 dark:text-slate-200 focus:outline-hidden cursor-pointer"
           >
+            <option value="99">99 — บ.ระยองอีซูซุเซลส์ จก. (00 — สำนักงานใหญ่)</option>
             <option value="77">77 — บจก. รวมถาวรพาณิชย์</option>
-            <option value="99">99 — สำนักงานใหญ่ ระยอง</option>
             <option value="ALL">ทุกบริษัท (ALL)</option>
           </select>
           <Button
