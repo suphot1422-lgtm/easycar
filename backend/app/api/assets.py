@@ -1253,7 +1253,7 @@ def report_asset_movements(
             a2."ASBAS2" AS group_code,
             a2."ASTAS2" AS type_code,
             a2."SERAS2" AS serial_no,
-            COALESCE(NULLIF(TRIM(a2."TNMAS2"), ''), NULLIF(TRIM(a1."PD1AS1"), ''), a2."ASTAS2") AS asset_name,
+            COALESCE(NULLIF(TRIM(a2."PD1AS2"), ''), NULLIF(TRIM(a1."PD1AS1"), ''), NULLIF(TRIM(a2."TNMAS2"), ''), a2."ASTAS2") AS asset_name,
             a2."RCDAS2" AS rcd_type,
             a2."BRNAS2" AS from_branch,
             a2."DEPAS2" AS from_dept,
@@ -1265,8 +1265,8 @@ def report_asset_movements(
         LEFT JOIN iszdta."BIKAS1" a1
             ON a2."CMPAS2" = a1."CMPAS1"
             AND a2."ASBAS2" = a1."ASBAS1"
-            AND a2."ASTAS2" = a1."ASTAS2"
-            AND a2."SERAS2" = a1."SERAS2"
+            AND a2."ASTAS2" = a1."ASTAS1"
+            AND a2."SERAS2" = a1."SERAS1"
         WHERE a2."CMPAS2" = :cmp
         ORDER BY a2."RDVAS2" DESC, a2."RNOAS2" DESC
     """)
@@ -1324,7 +1324,7 @@ def report_gain_loss_on_sale(company_code: str = "99", db: Session = Depends(get
             a2."ASBAS2" AS group_code,
             a2."ASTAS2" AS type_code,
             a2."SERAS2" AS serial_no,
-            COALESCE(NULLIF(TRIM(a2."TNMAS2"), ''), NULLIF(TRIM(a1."PD1AS1"), ''), a2."ASTAS2") AS asset_name,
+            COALESCE(NULLIF(TRIM(a2."PD1AS2"), ''), NULLIF(TRIM(a1."PD1AS1"), ''), NULLIF(TRIM(a2."TNMAS2"), ''), a2."ASTAS2") AS asset_name,
             a2."RDVAS2" AS sale_date,
             COALESCE(a2."CSTAS2", a1."CSTAS1", 0) AS cost,
             COALESCE(a2."ADPAS2", a1."ADTAS1", 0) AS acc_dep,
@@ -1333,8 +1333,8 @@ def report_gain_loss_on_sale(company_code: str = "99", db: Session = Depends(get
         LEFT JOIN iszdta."BIKAS1" a1
             ON a2."CMPAS2" = a1."CMPAS1"
             AND a2."ASBAS2" = a1."ASBAS1"
-            AND a2."ASTAS2" = a1."ASTAS2"
-            AND a2."SERAS2" = a1."SERAS2"
+            AND a2."ASTAS2" = a1."ASTAS1"
+            AND a2."SERAS2" = a1."SERAS1"
         WHERE a2."CMPAS2" = :cmp AND (a2."RCDAS2" = '603' OR a2."STSAS2" = 'S')
         ORDER BY a2."RDVAS2" DESC
     """)
