@@ -25,15 +25,11 @@ import {
   RefreshCw,
   Printer,
   FileSpreadsheet,
-  LogOut,
   ChevronLeft,
   ChevronRight,
   Eye,
   Check,
-  Receipt,
-  FileText,
   CreditCard,
-  Building2,
   Calendar,
   AlertCircle,
   ArrowRight,
@@ -42,8 +38,9 @@ import {
   ShieldCheck,
   RotateCcw,
   Plus,
-  HelpCircle,
-  Building,
+  Repeat,
+  FileText,
+  DollarSign,
 } from "lucide-react"
 import { formatCurrency, cn, thaiBahtText } from "@/lib/utils"
 import { exportReportToExcel } from "@/lib/report-exporter"
@@ -60,6 +57,23 @@ const getTodayAS400Date = () => {
   const mm = String(now.getMonth() + 1).padStart(2, "0")
   const yy = String(now.getFullYear()).slice(-2)
   return `${dd}/${mm}/${yy}`
+}
+
+interface ChequeRow {
+  company_code: string
+  branch_code: string
+  cheque_no: string
+  cheque_date: string
+  bank_code: string
+  bank_name: string
+  customer_code: string
+  customer_name: string
+  amount: number
+  receipt_no: string
+  receipt_date: string
+  pay_in_type: string
+  status: string
+  raw_status: string
 }
 
 interface ChequeReturnRow {
@@ -92,23 +106,6 @@ interface ChequeReturnRow {
   is_active: boolean
 }
 
-interface ChequeLookupItem {
-  company_code: string
-  branch_code: string
-  cheque_no: string
-  cheque_date: string
-  bank_code: string
-  bank_name: string
-  customer_code: string
-  customer_name: string
-  amount: number
-  receipt_no: string
-  receipt_date: string
-  pay_in_type: string
-  status: string
-  raw_status: string
-}
-
 interface CustomerLookupItem {
   customer_code: string
   customer_name: string
@@ -129,19 +126,15 @@ interface BankItem {
 export default function ARM240CPage() {
   const router = useRouter()
 
-  // ── Master Table & Filter State ──────────────────────────────────────────
-  const [items, setItems] = useState<ChequeReturnRow[]>([])
-  const [total, setTotal] = useState(0)
-  const [totalAmount, setTotalAmount] = useState(0)
-  const [page, setPage] = useState(1)
-  const [loading, setLoading] = useState(false)
-  const [selectedRow, setSelectedRow] = useState<ChequeReturnRow | null>(null)
+  // ── Tab Management ───────────────────────────────────────────────────────
+  // "cheques" = รายการเช็คในระบบ (รอการเปลี่ยน/แลก/คืน)
+  // "returns" = ประวัติเดบิตโน้ตเช็คคืน (Doc 135)
+  const [activeTab, setActiveTab] = useState<"cheques" | "returns">("cheques")
 
-  // Filter Bar
+  // ── Common Filter States ─────────────────────────────────────────────────
   const [companyCode, setCompanyCode] = useState("99")
   const [branchCode, setBranchCode] = useState("00")
   const [departmentFilter, setDepartmentFilter] = useState("ALL")
-  const [statusFilter, setStatusFilter] = useState("all")
   const [fromDate, setFromDate] = useState("")
   const [toDate, setToDate] = useState("")
   const [searchText, setSearchText] = useState("")
@@ -150,10 +143,37 @@ export default function ARM240CPage() {
   const [departments, setDepartments] = useState<DepartmentItem[]>([])
   const [banks, setBanks] = useState<BankItem[]>([])
 
-  // ── Modals State ────────────────────────────────────────────────────────
-  // Wizard Modal (SCRN00 -> SCRN01 -> SCRN02 -> SCRN03)
+  // ── Tab 1: Cheques Table State ───────────────────────────────────────────
+  const [cheques, setCheques] = useState<ChequeRow[]>([])
+  const [chequesTotal, setChequesTotal] = useState(0)
+  const [chequesTotalAmount, setChequesTotalAmount] = useState(0)
+  const [chequesPage, setChequesPage] = useState(1)
+  const [chequesLoading, setChequesLoading] = useState(false)
+  const [selectedCheque, setSelectedCheque] = useState<ChequeRow | null>(null)
+  const [chequeStatusFilter, setChequeStatusFilter] = useState("all")
+  const [bankFilter, setBankFilter] = useState("ALL")
+
+  // ── Tab 2: Cheque Returns (Doc 135) Table State ──────────────────────────
+  const [returns, setReturns] = useState<ChequeReturnRow[]>([])
+  const [returnsTotal, setReturnsTotal] = useState(0)
+  const [returnsTotalAmount, setReturnsTotalAmount] = useState(0)
+  const [returnsPage, setReturnsPage] = useState(1)
+  const [returnsLoading, setReturnsLoading] = useState(false)
+  const [selectedReturn, setSelectedReturn] = useState<ChequeReturnRow | null>(null)
+  const [returnStatusFilter, setReturnStatusFilter] = useState("all")
+
+  // ── Modal: Exchange Cheque (เปลี่ยนหรือแลกเช็ค) ───────────────────────────
+  const [openExchangeModal, setOpenExchangeModal] = useState(false)
+  const [exchangeSubmitting, setExchangeSubmitting] = useState(false)
+  const [exchangeType, setExchangeType] = useState<"new_cheque" | "cash">("new_cheque")
+  const [newChequeNo, setNewChequeNo] = useState("")
+  const [newChequeDate, setNewChequeDate] = useState(getTodayAS400Date())
+  const [newBankCode, setNewBankCode] = useState("")
+  const [exchangeReason, setExchangeReason] = useState("")
+
+  // ── Modal: 3-Step Wizard for D/N Cheque Return (SCRN00 - SCRN03) ─────────
   const [openWizard, setOpenWizard] = useState(false)
-  const [wizardStep, setWizardStep] = useState(1) // 1 = Header (SCRN00/01), 2 = Cheque Details (SCRN02), 3 = Confirm (SCRN03)
+  const [wizardStep, setWizardStep] = useState(1)
   const [wizardSaving, setWizardSaving] = useState(false)
 
   // Wizard Form Fields
@@ -177,31 +197,24 @@ export default function ARM240CPage() {
   const [formAmount, setFormAmount] = useState<number>(0)
   const [formLinkOriginalCheque, setFormLinkOriginalCheque] = useState(true)
 
-  // Lookups Modals
-  const [openChequeLookup, setOpenChequeLookup] = useState(false)
-  const [chequeLookupList, setChequeLookupList] = useState<ChequeLookupItem[]>([])
-  const [chequeLookupSearch, setChequeLookupSearch] = useState("")
-  const [chequeLookupLoading, setChequeLookupLoading] = useState(false)
-
+  // Customer Lookup Modal
   const [openCustomerLookup, setOpenCustomerLookup] = useState(false)
   const [customerLookupList, setCustomerLookupList] = useState<CustomerLookupItem[]>([])
   const [customerLookupSearch, setCustomerLookupSearch] = useState("")
   const [customerLookupLoading, setCustomerLookupLoading] = useState(false)
 
-  // Voucher Print Preview Modal
+  // Voucher Print Preview Modal (ARM240P)
   const [openVoucherModal, setOpenVoucherModal] = useState(false)
   const [voucherData, setVoucherData] = useState<ChequeReturnRow | null>(null)
   const voucherPrintRef = useRef<HTMLDivElement>(null)
 
-  // ── Initial Load & Dropdowns ─────────────────────────────────────────────
+  // ── Initial Load of Dropdown Masters ─────────────────────────────────────
   useEffect(() => {
     // Load Departments
     fetch("/api/v1/receipts/departments/lookup")
       .then((res) => res.json())
       .then((data) => {
-        if (Array.isArray(data)) {
-          setDepartments(data)
-        }
+        if (Array.isArray(data)) setDepartments(data)
       })
       .catch((err) => console.error("Error loading departments:", err))
 
@@ -209,24 +222,56 @@ export default function ARM240CPage() {
     fetch("/api/v1/receipts/banks/lookup")
       .then((res) => res.json())
       .then((data) => {
-        if (Array.isArray(data)) {
-          setBanks(data)
-        }
+        if (Array.isArray(data)) setBanks(data)
       })
       .catch((err) => console.error("Error loading banks:", err))
   }, [])
 
-  // ── Fetch Cheque Returns Data ────────────────────────────────────────────
-  const fetchChequeReturns = useCallback(async () => {
-    setLoading(true)
+  // ── Fetch Cheques Data (Tab 1) ───────────────────────────────────────────
+  const fetchCheques = useCallback(async () => {
+    setChequesLoading(true)
     try {
       const params = new URLSearchParams()
       params.set("limit", String(PAGE_SIZE))
-      params.set("offset", String((page - 1) * PAGE_SIZE))
+      params.set("offset", String((chequesPage - 1) * PAGE_SIZE))
+      if (companyCode) params.set("company_code", companyCode)
+      if (branchCode) params.set("branch_code", branchCode)
+      if (bankFilter !== "ALL") params.set("bank_code", bankFilter)
+      if (chequeStatusFilter !== "all") params.set("status", chequeStatusFilter)
+      if (fromDate) params.set("from_date", fromDate)
+      if (toDate) params.set("to_date", toDate)
+      if (searchText.trim()) params.set("search", searchText.trim())
+
+      const res = await fetch(`/api/v1/receipts/cheques?${params.toString()}`)
+      if (res.ok) {
+        const data = await res.json()
+        setCheques(data.items || [])
+        setChequesTotal(data.total || 0)
+        setChequesTotalAmount(data.total_amount || 0)
+        if (data.items && data.items.length > 0) {
+          setSelectedCheque(data.items[0])
+        } else {
+          setSelectedCheque(null)
+        }
+      }
+    } catch (err) {
+      console.error("Error fetching cheques:", err)
+    } finally {
+      setChequesLoading(false)
+    }
+  }, [chequesPage, companyCode, branchCode, bankFilter, chequeStatusFilter, fromDate, toDate, searchText])
+
+  // ── Fetch Cheque Returns Data (Tab 2) ────────────────────────────────────
+  const fetchReturns = useCallback(async () => {
+    setReturnsLoading(true)
+    try {
+      const params = new URLSearchParams()
+      params.set("limit", String(PAGE_SIZE))
+      params.set("offset", String((returnsPage - 1) * PAGE_SIZE))
       if (companyCode) params.set("company_code", companyCode)
       if (branchCode) params.set("branch_code", branchCode)
       if (departmentFilter !== "ALL") params.set("department", departmentFilter)
-      if (statusFilter !== "all") params.set("status", statusFilter)
+      if (returnStatusFilter !== "all") params.set("status", returnStatusFilter)
       if (fromDate) params.set("from_date", fromDate)
       if (toDate) params.set("to_date", toDate)
       if (searchText.trim()) params.set("search", searchText.trim())
@@ -234,62 +279,161 @@ export default function ARM240CPage() {
       const res = await fetch(`/api/v1/receipts/cheque-returns?${params.toString()}`)
       if (res.ok) {
         const data = await res.json()
-        setItems(data.items || [])
-        setTotal(data.total || 0)
-        setTotalAmount(data.total_amount || 0)
+        setReturns(data.items || [])
+        setReturnsTotal(data.total || 0)
+        setReturnsTotalAmount(data.total_amount || 0)
         if (data.items && data.items.length > 0) {
-          setSelectedRow(data.items[0])
+          setSelectedReturn(data.items[0])
         } else {
-          setSelectedRow(null)
+          setSelectedReturn(null)
         }
       }
     } catch (err) {
-      console.error("Error fetching cheque returns:", err)
+      console.error("Error fetching returns:", err)
     } finally {
-      setLoading(false)
+      setReturnsLoading(false)
     }
-  }, [page, companyCode, branchCode, departmentFilter, statusFilter, fromDate, toDate, searchText])
+  }, [returnsPage, companyCode, branchCode, departmentFilter, returnStatusFilter, fromDate, toDate, searchText])
 
+  // Refresh active tab
   useEffect(() => {
-    fetchChequeReturns()
-  }, [fetchChequeReturns])
+    if (activeTab === "cheques") {
+      fetchCheques()
+    } else {
+      fetchReturns()
+    }
+  }, [activeTab, fetchCheques, fetchReturns])
 
   // ── Keyboard Shortcuts (F1, F3, F4, F6, F8, F9, F12) ────────────────────
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "F1") {
         e.preventDefault()
-        handleOpenNewChequeReturn()
+        if (activeTab === "cheques" && selectedCheque) {
+          handleOpenReturnWizardFromCheque(selectedCheque)
+        } else {
+          handleOpenNewChequeReturn()
+        }
       } else if (e.key === "F3") {
         e.preventDefault()
         router.push("/receipts")
       } else if (e.key === "F4") {
         e.preventDefault()
-        handleOpenChequeLookup()
+        if (activeTab === "cheques" && selectedCheque) {
+          handleOpenExchangeModal(selectedCheque)
+        } else {
+          handleOpenCustomerLookup()
+        }
       } else if (e.key === "F6") {
         e.preventDefault()
-        if (selectedRow) {
-          handleOpenVoucher(selectedRow)
+        if (activeTab === "returns" && selectedReturn) {
+          handleOpenVoucher(selectedReturn)
         }
       } else if (e.key === "F8") {
         e.preventDefault()
         handleExportExcel()
       } else if (e.key === "F9") {
         e.preventDefault()
-        fetchChequeReturns()
+        if (activeTab === "cheques") fetchCheques()
+        else fetchReturns()
       } else if (e.key === "F12") {
         e.preventDefault()
         if (openWizard) setOpenWizard(false)
+        if (openExchangeModal) setOpenExchangeModal(false)
         if (openVoucherModal) setOpenVoucherModal(false)
-        if (openChequeLookup) setOpenChequeLookup(false)
         if (openCustomerLookup) setOpenCustomerLookup(false)
       }
     }
     window.addEventListener("keydown", handleKeyDown)
     return () => window.removeEventListener("keydown", handleKeyDown)
-  }, [selectedRow, openWizard, openVoucherModal, openChequeLookup, openCustomerLookup, fetchChequeReturns, router])
+  }, [activeTab, selectedCheque, selectedReturn, openWizard, openExchangeModal, openVoucherModal, openCustomerLookup, fetchCheques, fetchReturns, router])
 
-  // ── Handle Open Wizard Form ──────────────────────────────────────────────
+  // ── Action: Open Exchange Modal ──────────────────────────────────────────
+  const handleOpenExchangeModal = (chk: ChequeRow) => {
+    setSelectedCheque(chk)
+    setExchangeType("new_cheque")
+    setNewChequeNo("")
+    setNewChequeDate(chk.cheque_date || getTodayAS400Date())
+    setNewBankCode(chk.bank_code || "")
+    setExchangeReason("")
+    setOpenExchangeModal(true)
+  }
+
+  const handleSaveExchange = async () => {
+    if (!selectedCheque) return
+    if (exchangeType === "new_cheque" && !newChequeNo.trim()) {
+      alert("กรุณาระบุเลขที่เช็คใหม่")
+      return
+    }
+
+    setExchangeSubmitting(true)
+    try {
+      const res = await fetch("/api/v1/receipts/cheques/exchange", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          old_cheque_no: selectedCheque.cheque_no,
+          exchange_type: exchangeType,
+          new_cheque_no: newChequeNo.trim() || undefined,
+          new_cheque_date: newChequeDate || undefined,
+          new_bank_code: newBankCode.trim() || undefined,
+          reason: exchangeReason.trim() || undefined,
+        }),
+      })
+      if (res.ok) {
+        const data = await res.json()
+        alert(data.message || "บันทึกการเปลี่ยน/แลกเช็คสำเร็จ")
+        setOpenExchangeModal(false)
+        fetchCheques()
+      } else {
+        alert("เกิดข้อผิดพลาดในการทำรายการ")
+      }
+    } catch (e) {
+      console.error(e)
+      alert("เกิดข้อผิดพลาดในการเชื่อมต่อเซิร์ฟเวอร์")
+    } finally {
+      setExchangeSubmitting(false)
+    }
+  }
+
+  // ── Action: Open D/N Return Wizard from Selected Cheque ──────────────────
+  const handleOpenReturnWizardFromCheque = (chk: ChequeRow) => {
+    setWizardStep(2)
+    setFormCompanyCode(chk.company_code || "99")
+    setFormBranchCode(chk.branch_code || "00")
+    setFormDnNo("")
+    setFormAutoDnNo(true)
+    setFormActivity("A")
+    setFormReturnDate(getTodayAS400Date())
+    setFormCustomerCode(chk.customer_code || "")
+    setFormCustomerName(chk.customer_name || "")
+    setFormCustomerAddress1("")
+    setFormCustomerAddress2("")
+    setFormDepartmentCode("11")
+    setFormDepartmentName("ขายรถยนต์")
+    setFormPayInType(chk.pay_in_type?.includes("ต่างจังหวัด") || chk.pay_in_type === "U" ? "U" : "L")
+    setFormChequeNo(chk.cheque_no || "")
+    setFormBankCode(chk.bank_code || "")
+    setFormBankName(chk.bank_name || "")
+    setFormChequeDueDate(chk.cheque_date || getTodayAS400Date())
+    setFormAmount(chk.amount || 0)
+    setFormLinkOriginalCheque(true)
+    setOpenWizard(true)
+
+    // Lookup customer address
+    if (chk.customer_code) {
+      fetch(`/api/v1/receipts/customers/lookup?search=${encodeURIComponent(chk.customer_code)}`)
+        .then((res) => res.json())
+        .then((data) => {
+          const found = (data.items || []).find((c: any) => c.customer_code.trim() === chk.customer_code.trim())
+          if (found) {
+            setFormCustomerAddress1(found.address || "")
+          }
+        })
+        .catch((e) => console.error(e))
+    }
+  }
+
   const handleOpenNewChequeReturn = () => {
     setWizardStep(1)
     setFormCompanyCode("99")
@@ -314,63 +458,7 @@ export default function ARM240CPage() {
     setOpenWizard(true)
   }
 
-  const handleEditChequeReturn = (row: ChequeReturnRow) => {
-    setWizardStep(2)
-    setFormCompanyCode(row.company_code || "99")
-    setFormBranchCode(row.branch_code || "00")
-    setFormDnNo(row.dn_no)
-    setFormAutoDnNo(false)
-    setFormActivity(row.raw_status === "I" ? "I" : "A")
-    setFormReturnDate(row.return_date || getTodayAS400Date())
-    setFormCustomerCode(row.customer_code)
-    setFormCustomerName(row.customer_name)
-    setFormCustomerAddress1(row.customer_address1)
-    setFormCustomerAddress2(row.customer_address2)
-    setFormDepartmentCode(row.department_code || "11")
-    setFormDepartmentName(row.department_name || "")
-    setFormPayInType((row.pay_in_type === "U" ? "U" : "L") as "L" | "U")
-    setFormChequeNo(row.cheque_no)
-    setFormBankCode(row.bank_code)
-    setFormBankName(row.bank_name)
-    setFormChequeDueDate(row.cheque_due_date || getTodayAS400Date())
-    setFormAmount(row.amount || 0)
-    setFormLinkOriginalCheque(false)
-    setOpenWizard(true)
-  }
-
-  // ── Cheque Lookup Logic (F4) ─────────────────────────────────────────────
-  const handleOpenChequeLookup = async () => {
-    setOpenChequeLookup(true)
-    setChequeLookupLoading(true)
-    try {
-      const res = await fetch(`/api/v1/receipts/cheques?limit=100&status=all`)
-      if (res.ok) {
-        const data = await res.json()
-        setChequeLookupList(data.items || [])
-      }
-    } catch (err) {
-      console.error("Error loading cheques for lookup:", err)
-    } finally {
-      setChequeLookupLoading(false)
-    }
-  }
-
-  const handleSelectChequeFromLookup = (chk: ChequeLookupItem) => {
-    setFormCustomerCode(chk.customer_code || "")
-    setFormCustomerName(chk.customer_name || "")
-    setFormChequeNo(chk.cheque_no || "")
-    setFormBankCode(chk.bank_code || "")
-    setFormBankName(chk.bank_name || "")
-    setFormChequeDueDate(chk.cheque_date || getTodayAS400Date())
-    setFormAmount(chk.amount || 0)
-    setFormPayInType(chk.pay_in_type.includes("ต่างจังหวัด") || chk.pay_in_type === "U" ? "U" : "L")
-    setOpenChequeLookup(false)
-    if (wizardStep === 1) {
-      setWizardStep(2)
-    }
-  }
-
-  // ── Customer Lookup Logic (F4) ───────────────────────────────────────────
+  // ── Customer Lookup Logic ────────────────────────────────────────────────
   const handleOpenCustomerLookup = async () => {
     setOpenCustomerLookup(true)
     setCustomerLookupLoading(true)
@@ -394,27 +482,7 @@ export default function ARM240CPage() {
     setOpenCustomerLookup(false)
   }
 
-  // ── Auto-fill Customer when typing code ─────────────────────────────────
-  const handleCustomerCodeBlur = async () => {
-    if (!formCustomerCode.trim()) return
-    try {
-      const res = await fetch(`/api/v1/receipts/customers/lookup?search=${encodeURIComponent(formCustomerCode.trim())}`)
-      if (res.ok) {
-        const data = await res.json()
-        const found = (data.items || []).find(
-          (c: any) => c.customer_code.trim().toLowerCase() === formCustomerCode.trim().toLowerCase()
-        )
-        if (found) {
-          setFormCustomerName(found.customer_name)
-          setFormCustomerAddress1(found.address || "")
-        }
-      }
-    } catch (e) {
-      console.error(e)
-    }
-  }
-
-  // ── Save Cheque Return (SUBR03 / POST) ────────────────────────────────────
+  // ── Save Cheque Return Wizard (SUBR03 / POST) ────────────────────────────
   const handleSaveChequeReturn = async () => {
     if (!formCustomerCode.trim()) {
       alert("กรุณาระบุรหัสลูกค้า")
@@ -457,9 +525,11 @@ export default function ARM240CPage() {
         const result = await res.json()
         alert(result.message || "บันทึกข้อมูลเรียบร้อยแล้ว")
         setOpenWizard(false)
-        fetchChequeReturns()
+        setActiveTab("returns")
+        fetchReturns()
+        fetchCheques()
 
-        // Prompt to print voucher
+        // Open Voucher Preview
         if (result.dn_no) {
           const detailRes = await fetch(`/api/v1/receipts/cheque-returns/${result.dn_no}`)
           if (detailRes.ok) {
@@ -480,8 +550,8 @@ export default function ARM240CPage() {
     }
   }
 
-  // ── Toggle Status (Active / Inactive) ────────────────────────────────────
-  const handleToggleStatus = async (row: ChequeReturnRow) => {
+  // ── Toggle Status (Active / Inactive) on D/N Return ───────────────────────
+  const handleToggleReturnStatus = async (row: ChequeReturnRow) => {
     const actionText = row.is_active ? "ยกเลิกเอกสารนี้ (Inactive)" : "เปิดใช้งานเอกสารนี้ (Active)"
     if (!confirm(`คุณต้องการ ${actionText} ใช่หรือไม่?`)) return
 
@@ -492,7 +562,8 @@ export default function ARM240CPage() {
       if (res.ok) {
         const data = await res.json()
         alert(data.message || "อัปเดตสถานะสำเร็จ")
-        fetchChequeReturns()
+        fetchReturns()
+        fetchCheques()
       } else {
         alert("เกิดข้อผิดพลาดในการเปลี่ยนสถานะ")
       }
@@ -502,7 +573,7 @@ export default function ARM240CPage() {
     }
   }
 
-  // ── Print Voucher Preview Modal ──────────────────────────────────────────
+  // ── Voucher Print (ARM240P) ──────────────────────────────────────────────
   const handleOpenVoucher = (row: ChequeReturnRow) => {
     setVoucherData(row)
     setOpenVoucherModal(true)
@@ -512,90 +583,139 @@ export default function ARM240CPage() {
     printElement("arm240c-voucher-area", `ใบแจ้งหนี้เช็คคืน_${voucherData?.dn_no || ""}`)
   }
 
-  // ── Export Report to Excel ───────────────────────────────────────────────
+  // ── Export to Excel ──────────────────────────────────────────────────────
   const handleExportExcel = () => {
-    if (items.length === 0) {
-      alert("ไม่มีข้อมูลสำหรับส่งออก")
-      return
+    if (activeTab === "cheques") {
+      if (cheques.length === 0) {
+        alert("ไม่มีข้อมูลเช็คสำหรับส่งออก")
+        return
+      }
+      exportReportToExcel({
+        reportCode: "ARM240C",
+        reportTitle: "รายงานเช็คในระบบสำหรับการเปลี่ยนหรือแลกเช็ค (Cheques on Hand / Received)",
+        params: {
+          บริษัท: "99 — บ.ระยองอีซูซุเซลส์ จก.",
+          สาขา: "00 — สำนักงานใหญ่",
+          ธนาคาร: bankFilter === "ALL" ? "ทุกธนาคาร" : bankFilter,
+          สถานะ: chequeStatusFilter === "all" ? "ทั้งหมด" : chequeStatusFilter,
+          ช่วงวันที่: fromDate && toDate ? `${fromDate} - ${toDate}` : "ทั้งหมด",
+        },
+        headers: [
+          "ลำดับ",
+          "เลขที่เช็ค",
+          "วันที่หน้าเช็ค",
+          "ธนาคาร",
+          "รหัสลูกค้า",
+          "ชื่อลูกค้า",
+          "เลขที่ใบรับเงิน/ใบเสร็จ",
+          "จำนวนเงิน (บาท)",
+          "ประเภท",
+          "สถานะเช็ค",
+        ],
+        rows: cheques.map((r, idx) => [
+          (chequesPage - 1) * PAGE_SIZE + idx + 1,
+          r.cheque_no,
+          r.cheque_date,
+          r.bank_name || r.bank_code,
+          r.customer_code,
+          r.customer_name,
+          r.receipt_no,
+          r.amount,
+          r.pay_in_type,
+          r.status,
+        ]),
+        summary: {
+          "จำนวนรายการ": chequesTotal,
+          "ยอดเงินรวมทั้งสิ้น": chequesTotalAmount,
+        },
+      })
+    } else {
+      if (returns.length === 0) {
+        alert("ไม่มีข้อมูลเดบิตโน้ตเช็คคืนสำหรับส่งออก")
+        return
+      }
+      exportReportToExcel({
+        reportCode: "ARM240C",
+        reportTitle: "รายงานประวัติใบแจ้งหนี้เดบิตโน้ตเช็คคืน (Debit Note Cheque Return Report - Doc 135)",
+        params: {
+          บริษัท: "99 — บ.ระยองอีซูซุเซลส์ จก.",
+          สาขา: "00 — สำนักงานใหญ่",
+          แผนก: departmentFilter === "ALL" ? "ทุกแผนก" : departmentFilter,
+          สถานะ: returnStatusFilter === "all" ? "ทั้งหมด" : returnStatusFilter === "A" ? "ปกติ" : "ยกเลิก",
+          ช่วงวันที่: fromDate && toDate ? `${fromDate} - ${toDate}` : "ทั้งหมด",
+        },
+        headers: [
+          "ลำดับ",
+          "เลขที่ใบแจ้งหนี้เช็คคืน",
+          "วันที่เอกสาร",
+          "รหัสลูกค้า",
+          "ชื่อลูกค้า",
+          "แผนก",
+          "เลขที่เช็ค",
+          "ธนาคาร",
+          "วันครบกำหนด",
+          "จำนวนเงิน (บาท)",
+          "ประเภท",
+          "สถานะ",
+        ],
+        rows: returns.map((r, idx) => [
+          (returnsPage - 1) * PAGE_SIZE + idx + 1,
+          r.dn_no,
+          r.return_date,
+          r.customer_code,
+          r.customer_name,
+          r.department_name || r.department_code,
+          r.cheque_no,
+          r.bank_name || r.bank_code,
+          r.cheque_due_date,
+          r.amount,
+          r.pay_in_type_desc,
+          r.status,
+        ]),
+        summary: {
+          "จำนวนรายการ": returnsTotal,
+          "ยอดเงินรวมทั้งสิ้น": returnsTotalAmount,
+        },
+      })
     }
-
-    exportReportToExcel({
-      reportCode: "ARM240C",
-      reportTitle: "รายงานเดบิตโน้ตเช็คคืน (Debit Note Cheque Return Report)",
-      params: {
-        บริษัท: "99 — บ.ระยองอีซูซุเซลส์ จก.",
-        สาขา: "00 — สำนักงานใหญ่",
-        แผนก: departmentFilter === "ALL" ? "ทุกแผนก" : departmentFilter,
-        สถานะ: statusFilter === "all" ? "ทั้งหมด" : statusFilter === "A" ? "ปกติ" : "ยกเลิก",
-        ช่วงวันที่: fromDate && toDate ? `${fromDate} - ${toDate}` : "ทั้งหมด",
-      },
-      headers: [
-        "ลำดับ",
-        "เลขที่ใบแจ้งหนี้เช็คคืน",
-        "วันที่เอกสาร",
-        "รหัสลูกค้า",
-        "ชื่อลูกค้า",
-        "แผนก",
-        "เลขที่เช็ค",
-        "ธนาคาร",
-        "วันครบกำหนด",
-        "จำนวนเงิน (บาท)",
-        "ประเภท",
-        "สถานะ",
-      ],
-      rows: items.map((r, idx) => [
-        (page - 1) * PAGE_SIZE + idx + 1,
-        r.dn_no,
-        r.return_date,
-        r.customer_code,
-        r.customer_name,
-        r.department_name || r.department_code,
-        r.cheque_no,
-        r.bank_name || r.bank_code,
-        r.cheque_due_date,
-        r.amount,
-        r.pay_in_type_desc,
-        r.status,
-      ]),
-      summary: {
-        "จำนวนรายการ": total,
-        "ยอดเงินรวมทั้งสิ้น": totalAmount,
-      },
-    })
   }
 
-  // Total pages
-  const totalPages = Math.ceil(total / PAGE_SIZE) || 1
+  // Active pagination
+  const currentTotal = activeTab === "cheques" ? chequesTotal : returnsTotal
+  const currentPage = activeTab === "cheques" ? chequesPage : returnsPage
+  const currentTotalPages = Math.ceil(currentTotal / PAGE_SIZE) || 1
+  const setPage = (p: number | ((prev: number) => number)) => {
+    if (activeTab === "cheques") setChequesPage(p)
+    else setReturnsPage(p)
+  }
 
   return (
-    <div className="flex flex-col h-[calc(100vh-4rem)] bg-slate-50 dark:bg-slate-950">
+    <div className="flex flex-col h-[calc(100vh-3.5rem)] overflow-hidden bg-slate-50 dark:bg-slate-950 font-sans">
       {/* ── Top Header Bar ────────────────────────────────────────── */}
-      <div className="bg-white dark:bg-slate-900 border-b px-4 py-2.5 flex items-center justify-between shadow-xs">
-        <div className="flex items-center gap-2">
+      <div className="shrink-0 bg-white dark:bg-slate-900 border-b px-4 py-2 flex items-center justify-between shadow-xs">
+        <div className="flex items-center gap-2.5">
           <div className="bg-amber-100 dark:bg-amber-950 p-1.5 rounded-lg border border-amber-300 dark:border-amber-800">
-            <RotateCcw className="h-5 w-5 text-amber-700 dark:text-amber-400" />
+            <Repeat className="h-5 w-5 text-amber-700 dark:text-amber-400" />
           </div>
           <div>
             <h1 className="text-base font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-              <span>ARM240C - บันทึกเดบิตโน้ตเช็คคืน</span>
-              <span className="text-xs font-normal text-slate-500 dark:text-slate-400">
-                (Process Debit Note Cheque Return)
-              </span>
+              <span>ARM240C - ทำการเปลี่ยนหรือแลกเช็ค / บันทึกเดบิตโน้ตเช็คคืน</span>
             </h1>
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              ISZLIB/CUSSRC/ARM240 • รหัสเอกสาร 135 (D/N Cheque Return - As Request)
+              Cheque Exchange & Process Debit Note Cheque Return • ISZLIB/CUSSRC/ARM240 (Doc Code 135)
             </p>
           </div>
         </div>
 
         <div className="flex items-center gap-2">
+          {/* Main Action Buttons */}
           <Button
             size="sm"
             onClick={handleOpenNewChequeReturn}
-            className="bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs text-xs h-8 gap-1.5"
+            className="bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs text-xs h-8 gap-1.5 font-bold"
           >
             <Plus className="h-3.5 w-3.5" />
-            <span>เพิ่มใบแจ้งหนี้เช็คคืน (F1)</span>
+            <span>สร้างเดบิตโน้ตเช็คคืน (F1)</span>
           </Button>
 
           <Button
@@ -611,27 +731,60 @@ export default function ARM240CPage() {
           <Button
             size="sm"
             variant="outline"
-            onClick={fetchChequeReturns}
-            disabled={loading}
+            onClick={() => {
+              if (activeTab === "cheques") fetchCheques()
+              else fetchReturns()
+            }}
+            disabled={chequesLoading || returnsLoading}
             className="text-xs h-8 gap-1 text-slate-700 dark:text-slate-200 border-slate-300"
           >
-            <RefreshCw className={cn("h-3.5 w-3.5", loading && "animate-spin text-blue-600")} />
+            <RefreshCw className={cn("h-3.5 w-3.5", (chequesLoading || returnsLoading) && "animate-spin text-blue-600")} />
             <span>รีเฟรช (F9)</span>
           </Button>
         </div>
       </div>
 
-      {/* ── 2-Row AS/400 Filter Bar ───────────────────────────────── */}
-      <div className="bg-slate-100 dark:bg-slate-900/60 border-b px-4 py-2 text-xs space-y-2">
-        {/* Row 1: Company, Branch, Doc Code, Department */}
-        <div className="flex flex-wrap items-center gap-3">
-          <div className="flex items-center gap-1.5">
-            <span className="text-slate-500 font-medium">รหัสเอกสาร:</span>
-            <span className="text-red-700 dark:text-red-400 font-bold bg-white dark:bg-slate-800 px-2 py-0.5 rounded border text-xs">
-              135 — เช็คคืน (D/N Cheque Return)
-            </span>
-          </div>
+      {/* ── Tab Switcher Strip ────────────────────────────────────── */}
+      <div className="shrink-0 bg-slate-200/70 dark:bg-slate-900 px-4 pt-2 border-b flex items-center gap-2">
+        <button
+          type="button"
+          onClick={() => setActiveTab("cheques")}
+          className={cn(
+            "flex items-center gap-2 px-4 py-2 text-xs font-bold rounded-t-md transition-all border-t border-x",
+            activeTab === "cheques"
+              ? "bg-white dark:bg-slate-950 text-blue-700 dark:text-blue-400 border-slate-300 dark:border-slate-800 shadow-xs"
+              : "bg-transparent text-slate-600 dark:text-slate-400 border-transparent hover:bg-slate-100 dark:hover:bg-slate-800/50"
+          )}
+        >
+          <CreditCard className="h-4 w-4 text-amber-600" />
+          <span>1. รายการเช็คในระบบ (รอการเปลี่ยน/แลก/คืน)</span>
+          <Badge variant="secondary" className="ml-1 text-[10px] py-0 px-1.5 bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300">
+            {chequesTotal}
+          </Badge>
+        </button>
 
+        <button
+          type="button"
+          onClick={() => setActiveTab("returns")}
+          className={cn(
+            "flex items-center gap-2 px-4 py-2 text-xs font-bold rounded-t-md transition-all border-t border-x",
+            activeTab === "returns"
+              ? "bg-white dark:bg-slate-950 text-blue-700 dark:text-blue-400 border-slate-300 dark:border-slate-800 shadow-xs"
+              : "bg-transparent text-slate-600 dark:text-slate-400 border-transparent hover:bg-slate-100 dark:hover:bg-slate-800/50"
+          )}
+        >
+          <FileText className="h-4 w-4 text-emerald-600" />
+          <span>2. ทะเบียนใบแจ้งหนี้เดบิตโน้ตเช็คคืน (รหัส 135)</span>
+          <Badge variant="secondary" className="ml-1 text-[10px] py-0 px-1.5 bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
+            {returnsTotal}
+          </Badge>
+        </button>
+      </div>
+
+      {/* ── 2-Row AS/400 Filter Bar ───────────────────────────────── */}
+      <div className="shrink-0 bg-slate-100 dark:bg-slate-900/60 border-b px-4 py-2 text-xs space-y-2">
+        {/* Row 1: Document info, Company, Branch */}
+        <div className="flex flex-wrap items-center gap-3">
           <div className="flex items-center gap-1.5">
             <span className="text-slate-500 font-medium">บริษัท:</span>
             <span className="text-red-700 dark:text-red-400 font-bold bg-white dark:bg-slate-800 px-2 py-0.5 rounded border text-xs">
@@ -646,29 +799,84 @@ export default function ARM240CPage() {
             </span>
           </div>
 
+          {activeTab === "cheques" ? (
+            <div className="flex items-center gap-1.5">
+              <span className="text-slate-500 font-medium">ธนาคาร:</span>
+              <select
+                value={bankFilter}
+                onChange={(e) => {
+                  setBankFilter(e.target.value)
+                  setChequesPage(1)
+                }}
+                className="h-7 px-2 rounded border bg-white dark:bg-slate-800 text-xs text-slate-800 dark:text-slate-200 border-slate-300"
+              >
+                <option value="ALL">ทุกธนาคาร (All)</option>
+                {banks.map((b) => (
+                  <option key={b.code} value={b.code}>
+                    {b.code} — {b.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+          ) : (
+            <div className="flex items-center gap-1.5">
+              <span className="text-slate-500 font-medium">แผนก:</span>
+              <select
+                value={departmentFilter}
+                onChange={(e) => {
+                  setDepartmentFilter(e.target.value)
+                  setReturnsPage(1)
+                }}
+                className="h-7 px-2 rounded border bg-white dark:bg-slate-800 text-xs text-slate-800 dark:text-slate-200 border-slate-300"
+              >
+                <option value="ALL">ทุกแผนก (All)</option>
+                {departments.map((d) => (
+                  <option key={d.code} value={d.code}>
+                    {d.code} — {d.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+
           <div className="flex items-center gap-1.5">
-            <span className="text-slate-500 font-medium">แผนก:</span>
-            <select
-              value={departmentFilter}
-              onChange={(e) => {
-                setDepartmentFilter(e.target.value)
-                setPage(1)
-              }}
-              className="h-7 px-2 rounded border bg-white dark:bg-slate-800 text-xs text-slate-800 dark:text-slate-200 border-slate-300 focus:ring-1 focus:ring-blue-500"
-            >
-              <option value="ALL">ทุกแผนก (All)</option>
-              {departments.map((d) => (
-                <option key={d.code} value={d.code}>
-                  {d.code} — {d.name}
-                </option>
-              ))}
-            </select>
+            <span className="text-slate-500 font-medium">
+              {activeTab === "cheques" ? "สถานะเช็ค:" : "สถานะเอกสาร:"}
+            </span>
+            {activeTab === "cheques" ? (
+              <select
+                value={chequeStatusFilter}
+                onChange={(e) => {
+                  setChequeStatusFilter(e.target.value)
+                  setChequesPage(1)
+                }}
+                className="h-7 px-2 rounded border bg-white dark:bg-slate-800 text-xs text-slate-800 dark:text-slate-200 border-slate-300"
+              >
+                <option value="all">ทั้งหมด (All)</option>
+                <option value="pending">เช็คในมือ / รอครบกำหนด (On Hand / Pending)</option>
+                <option value="returned">เช็คคืน / แลกเปลี่ยนแล้ว (Returned / Exchanged)</option>
+                <option value="cleared">นำฝากแล้ว (Cleared)</option>
+              </select>
+            ) : (
+              <select
+                value={returnStatusFilter}
+                onChange={(e) => {
+                  setReturnStatusFilter(e.target.value)
+                  setReturnsPage(1)
+                }}
+                className="h-7 px-2 rounded border bg-white dark:bg-slate-800 text-xs text-slate-800 dark:text-slate-200 border-slate-300"
+              >
+                <option value="all">ทั้งหมด (All)</option>
+                <option value="A">ปกติ (Active)</option>
+                <option value="I">ยกเลิก (Inactive)</option>
+              </select>
+            )}
           </div>
         </div>
 
-        {/* Row 2: Search, Status, Date Range */}
+        {/* Row 2: Search Box & Date Range */}
         <div className="flex flex-wrap items-center gap-3">
-          <div className="relative w-64">
+          <div className="relative w-72">
             <Search className="absolute left-2.5 top-1.5 h-3.5 w-3.5 text-slate-400" />
             <Input
               value={searchText}
@@ -676,25 +884,14 @@ export default function ARM240CPage() {
                 setSearchText(e.target.value)
                 setPage(1)
               }}
+              placeholder={
+                activeTab === "cheques"
+                  ? "ค้นหาเลขที่เช็ค, รหัส/ชื่อลูกค้า, ธนาคาร..."
+                  : "ค้นหาเลขที่เดบิตโน้ต, เลขที่เช็ค, รหัส/ชื่อลูกค้า..."
+              }
               className="h-7 pl-8 pr-2 text-xs bg-white dark:bg-slate-800 border-slate-300"
               onFocus={(e) => e.target.select()}
             />
-          </div>
-
-          <div className="flex items-center gap-1.5">
-            <span className="text-slate-500 font-medium">สถานะ:</span>
-            <select
-              value={statusFilter}
-              onChange={(e) => {
-                setStatusFilter(e.target.value)
-                setPage(1)
-              }}
-              className="h-7 px-2 rounded border bg-white dark:bg-slate-800 text-xs text-slate-800 dark:text-slate-200 border-slate-300"
-            >
-              <option value="all">ทั้งหมด (All)</option>
-              <option value="A">ปกติ (Active)</option>
-              <option value="I">ยกเลิก (Inactive)</option>
-            </select>
           </div>
 
           <div className="flex items-center gap-1.5">
@@ -721,7 +918,7 @@ export default function ARM240CPage() {
             </div>
           </div>
 
-          {(searchText || fromDate || toDate || departmentFilter !== "ALL" || statusFilter !== "all") && (
+          {(searchText || fromDate || toDate || bankFilter !== "ALL" || departmentFilter !== "ALL" || chequeStatusFilter !== "all" || returnStatusFilter !== "all") && (
             <Button
               size="sm"
               variant="ghost"
@@ -729,8 +926,10 @@ export default function ARM240CPage() {
                 setSearchText("")
                 setFromDate("")
                 setToDate("")
+                setBankFilter("ALL")
                 setDepartmentFilter("ALL")
-                setStatusFilter("all")
+                setChequeStatusFilter("all")
+                setReturnStatusFilter("all")
                 setPage(1)
               }}
               className="text-xs h-7 text-slate-500 hover:text-slate-800"
@@ -741,175 +940,301 @@ export default function ARM240CPage() {
 
           <div className="ml-auto text-xs text-slate-500 font-medium flex items-center gap-3">
             <span>
-              จำนวน: <strong className="text-slate-900 dark:text-slate-100">{total}</strong> รายการ
+              จำนวน: <strong className="text-slate-900 dark:text-slate-100">{currentTotal}</strong> รายการ
             </span>
             <span>•</span>
             <span>
-              ยอดเงินรวม: <strong className="text-blue-700 dark:text-blue-400 font-mono">{formatCurrency(totalAmount)}</strong> บาท
+              ยอดเงินรวม:{" "}
+              <strong className="text-blue-700 dark:text-blue-400 font-mono">
+                {formatCurrency(activeTab === "cheques" ? chequesTotalAmount : returnsTotalAmount)}
+              </strong>{" "}
+              บาท
             </span>
           </div>
         </div>
       </div>
 
-      {/* ── Main Data Table ───────────────────────────────────────── */}
-      <div className="flex-1 overflow-auto p-3">
-        <div className="border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden bg-white dark:bg-slate-900 shadow-xs">
-          <Table>
-            <TableHeader className="bg-slate-100/80 dark:bg-slate-800/80 sticky top-0 z-10">
-              <TableRow className="text-xs">
-                <TableHead className="w-12 text-center font-bold">#</TableHead>
-                <TableHead className="w-32 text-center font-bold">เลขที่ใบแจ้งหนี้เช็คคืน</TableHead>
-                <TableHead className="w-24 text-center font-bold">วันที่แจ้งหนี้</TableHead>
-                <TableHead className="w-28 font-bold">รหัสลูกค้า</TableHead>
-                <TableHead className="min-w-[180px] font-bold">ชื่อลูกค้า</TableHead>
-                <TableHead className="w-28 font-bold">แผนก</TableHead>
-                <TableHead className="w-28 text-center font-bold">เลขที่เช็ค</TableHead>
-                <TableHead className="w-28 font-bold">ธนาคาร</TableHead>
-                <TableHead className="w-24 text-center font-bold">วันครบกำหนด</TableHead>
-                <TableHead className="w-32 text-right font-bold">จำนวนเงิน (บาท)</TableHead>
-                <TableHead className="w-24 text-center font-bold">ประเภท</TableHead>
-                <TableHead className="w-24 text-center font-bold">สถานะ</TableHead>
-                <TableHead className="w-28 text-center font-bold">จัดการ</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {loading ? (
-                <TableRow>
-                  <TableCell colSpan={13} className="text-center py-12 text-slate-500">
-                    <RefreshCw className="h-6 w-6 animate-spin mx-auto text-blue-500 mb-2" />
-                    <span>กำลังโหลดข้อมูลเดบิตโน้ตเช็คคืน...</span>
-                  </TableCell>
+      {/* ── Main Data View Area (Flex 1, Overflow Auto) ───────────── */}
+      <div className="flex-1 min-h-0 overflow-auto p-3">
+        {/* ── TAB 1: Cheques Table ── */}
+        {activeTab === "cheques" && (
+          <div className="border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden bg-white dark:bg-slate-900 shadow-xs">
+            <Table>
+              <TableHeader className="bg-slate-100/90 dark:bg-slate-800/90 sticky top-0 z-10">
+                <TableRow className="text-xs">
+                  <TableHead className="w-12 text-center font-bold">#</TableHead>
+                  <TableHead className="w-28 text-center font-bold">เลขที่เช็ค</TableHead>
+                  <TableHead className="w-24 text-center font-bold">วันที่หน้าเช็ค</TableHead>
+                  <TableHead className="w-28 font-bold">ธนาคาร</TableHead>
+                  <TableHead className="w-24 font-bold">รหัสลูกค้า</TableHead>
+                  <TableHead className="min-w-[170px] font-bold">ชื่อลูกค้า</TableHead>
+                  <TableHead className="w-28 text-center font-bold">เลขที่ใบเสร็จ</TableHead>
+                  <TableHead className="w-28 text-right font-bold">จำนวนเงิน (บาท)</TableHead>
+                  <TableHead className="w-24 text-center font-bold">ประเภท</TableHead>
+                  <TableHead className="w-32 text-center font-bold">สถานะเช็ค</TableHead>
+                  <TableHead className="w-44 text-center font-bold">การดำเนินการ</TableHead>
                 </TableRow>
-              ) : items.length === 0 ? (
-                <TableRow>
-                  <TableCell colSpan={13} className="text-center py-12 text-slate-400">
-                    <AlertCircle className="h-7 w-7 mx-auto text-slate-300 dark:text-slate-600 mb-2" />
-                    <p className="text-sm font-medium text-slate-600 dark:text-slate-400">
-                      ไม่พบข้อมูลใบแจ้งหนี้เดบิตโน้ตเช็คคืน
-                    </p>
-                    <p className="text-xs text-slate-400 mt-1">
-                      สามารถกดปุ่ม "เพิ่มใบแจ้งหนี้เช็คคืน (F1)" เพื่อสร้างเอกสารใหม่
-                    </p>
-                  </TableCell>
-                </TableRow>
-              ) : (
-                items.map((row, idx) => {
-                  const isSelected = selectedRow?.dn_no === row.dn_no
-                  return (
-                    <TableRow
-                      key={`${row.dn_no}-${row.seq_no}`}
-                      onClick={() => setSelectedRow(row)}
-                      onDoubleClick={() => handleOpenVoucher(row)}
-                      className={cn(
-                        "text-xs cursor-pointer transition-colors hover:bg-blue-50/60 dark:hover:bg-blue-950/30",
-                        isSelected && "bg-blue-50/90 dark:bg-blue-950/60 border-l-4 border-l-blue-600"
-                      )}
-                      title="ดับเบิลคลิกเพื่อพิมพ์ใบแจ้งหนี้เดบิตโน้ตเช็คคืน"
-                    >
-                      <TableCell className="text-center text-slate-500 font-mono">
-                        {(page - 1) * PAGE_SIZE + idx + 1}
-                      </TableCell>
-                      <TableCell className="text-center font-mono font-bold text-blue-600 dark:text-blue-400">
-                        {row.dn_no}
-                      </TableCell>
-                      <TableCell className="text-center font-mono">
-                        {row.return_date || "-"}
-                      </TableCell>
-                      <TableCell className="font-mono text-slate-700 dark:text-slate-300 font-semibold">
-                        {row.customer_code}
-                      </TableCell>
-                      <TableCell className="font-medium text-slate-900 dark:text-slate-100 truncate max-w-[200px]" title={row.customer_name}>
-                        {row.customer_name}
-                      </TableCell>
-                      <TableCell className="text-slate-600 dark:text-slate-300 text-xs">
-                        {row.department_name || row.department_code}
-                      </TableCell>
-                      <TableCell className="text-center font-mono font-bold text-amber-700 dark:text-amber-400">
-                        {row.cheque_no || "-"}
-                      </TableCell>
-                      <TableCell className="text-slate-700 dark:text-slate-300 text-xs">
-                        {row.bank_name || row.bank_code}
-                      </TableCell>
-                      <TableCell className="text-center font-mono">
-                        {row.cheque_due_date || "-"}
-                      </TableCell>
-                      <TableCell className="text-right font-mono font-bold text-slate-900 dark:text-slate-100">
-                        {formatCurrency(row.amount)}
-                      </TableCell>
-                      <TableCell className="text-center">
-                        <Badge variant="outline" className="text-[10px] py-0 px-1 font-normal border-slate-300">
-                          {row.pay_in_type === "L" ? "ในเขต" : "ต่างจังหวัด"}
-                        </Badge>
-                      </TableCell>
-                      <TableCell className="text-center">
-                        <Badge
-                          variant={row.is_active ? "default" : "destructive"}
-                          className={cn(
-                            "text-[10px] py-0 px-1.5 font-medium shadow-2xs",
-                            row.is_active
-                              ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 border-emerald-300"
-                              : "bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-300 border-red-300"
-                          )}
-                        >
-                          {row.is_active ? "ปกติ (A)" : "ยกเลิก (I)"}
-                        </Badge>
-                      </TableCell>
-                      <TableCell className="text-center">
-                        <div className="flex items-center justify-center gap-1" onClick={(e) => e.stopPropagation()}>
-                          <Button
-                            size="icon"
-                            variant="ghost"
-                            onClick={() => handleOpenVoucher(row)}
-                            className="h-6 w-6 text-slate-500 hover:text-blue-600"
-                            title="พิมพ์ใบแจ้งหนี้เช็คคืน"
-                          >
-                            <Printer className="h-3.5 w-3.5" />
-                          </Button>
-                          <Button
-                            size="icon"
-                            variant="ghost"
-                            onClick={() => handleEditChequeReturn(row)}
-                            className="h-6 w-6 text-slate-500 hover:text-emerald-600"
-                            title="แก้ไขข้อมูล"
-                          >
-                            <Eye className="h-3.5 w-3.5" />
-                          </Button>
-                          <Button
-                            size="icon"
-                            variant="ghost"
-                            onClick={() => handleToggleStatus(row)}
+              </TableHeader>
+              <TableBody>
+                {chequesLoading ? (
+                  <TableRow>
+                    <TableCell colSpan={11} className="text-center py-12 text-slate-500">
+                      <RefreshCw className="h-6 w-6 animate-spin mx-auto text-blue-500 mb-2" />
+                      <span>กำลังโหลดรายการเช็คในระบบ...</span>
+                    </TableCell>
+                  </TableRow>
+                ) : cheques.length === 0 ? (
+                  <TableRow>
+                    <TableCell colSpan={11} className="text-center py-12 text-slate-400">
+                      <AlertCircle className="h-7 w-7 mx-auto text-slate-300 dark:text-slate-600 mb-2" />
+                      <p className="text-sm font-medium text-slate-600 dark:text-slate-400">
+                        ไม่พบข้อมูลเช็คในระบบตามเงื่อนไขที่เลือก
+                      </p>
+                    </TableCell>
+                  </TableRow>
+                ) : (
+                  cheques.map((chk, idx) => {
+                    const isSelected = selectedCheque?.cheque_no === chk.cheque_no
+                    return (
+                      <TableRow
+                        key={`${chk.cheque_no}-${idx}`}
+                        onClick={() => setSelectedCheque(chk)}
+                        onDoubleClick={() => handleOpenExchangeModal(chk)}
+                        className={cn(
+                          "text-xs cursor-pointer transition-colors hover:bg-amber-50/60 dark:hover:bg-amber-950/20",
+                          isSelected && "bg-amber-50/90 dark:bg-amber-950/40 border-l-4 border-l-amber-600"
+                        )}
+                        title="ดับเบิลคลิกเพื่อทำการเปลี่ยนหรือแลกเช็ค"
+                      >
+                        <TableCell className="text-center text-slate-500 font-mono">
+                          {(chequesPage - 1) * PAGE_SIZE + idx + 1}
+                        </TableCell>
+                        <TableCell className="text-center font-mono font-bold text-amber-700 dark:text-amber-400">
+                          {chk.cheque_no}
+                        </TableCell>
+                        <TableCell className="text-center font-mono">
+                          {chk.cheque_date || "-"}
+                        </TableCell>
+                        <TableCell className="text-slate-700 dark:text-slate-300 truncate max-w-[120px]" title={chk.bank_name}>
+                          {chk.bank_name || chk.bank_code}
+                        </TableCell>
+                        <TableCell className="font-mono text-slate-700 dark:text-slate-300 font-semibold">
+                          {chk.customer_code}
+                        </TableCell>
+                        <TableCell className="font-medium text-slate-900 dark:text-slate-100 truncate max-w-[180px]" title={chk.customer_name}>
+                          {chk.customer_name}
+                        </TableCell>
+                        <TableCell className="text-center font-mono text-blue-600">
+                          {chk.receipt_no || "-"}
+                        </TableCell>
+                        <TableCell className="text-right font-mono font-bold text-slate-900 dark:text-slate-100">
+                          {formatCurrency(chk.amount)}
+                        </TableCell>
+                        <TableCell className="text-center">
+                          <Badge variant="outline" className="text-[10px] py-0 px-1 font-normal border-slate-300">
+                            {chk.pay_in_type}
+                          </Badge>
+                        </TableCell>
+                        <TableCell className="text-center">
+                          <Badge
+                            variant="secondary"
                             className={cn(
-                              "h-6 w-6",
-                              row.is_active ? "text-slate-400 hover:text-red-600" : "text-slate-400 hover:text-emerald-600"
+                              "text-[10px] py-0 px-1.5 font-medium shadow-2xs",
+                              chk.raw_status === "P" || chk.raw_status === "D"
+                                ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300"
+                                : chk.raw_status === "H" || chk.raw_status === "R"
+                                ? "bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-300"
+                                : "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300"
                             )}
-                            title={row.is_active ? "ยกเลิกรายการนี้" : "เปิดใช้งานรายการนี้"}
                           >
-                            <RotateCcw className="h-3.5 w-3.5" />
-                          </Button>
-                        </div>
-                      </TableCell>
-                    </TableRow>
-                  )
-                })
-              )}
-            </TableBody>
-          </Table>
-        </div>
+                            {chk.status}
+                          </Badge>
+                        </TableCell>
+                        <TableCell className="text-center">
+                          <div className="flex items-center justify-center gap-1" onClick={(e) => e.stopPropagation()}>
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() => handleOpenExchangeModal(chk)}
+                              className="h-6 text-[10px] px-2 text-amber-800 border-amber-300 bg-amber-50 hover:bg-amber-100 dark:bg-amber-950 dark:text-amber-300 gap-1"
+                              title="เปลี่ยนเป็นเช็คใหม่ หรือแลกเงินสด"
+                            >
+                              <Repeat className="h-3 w-3" />
+                              <span>เปลี่ยน/แลก</span>
+                            </Button>
+
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() => handleOpenReturnWizardFromCheque(chk)}
+                              className="h-6 text-[10px] px-2 text-rose-800 border-rose-300 bg-rose-50 hover:bg-rose-100 dark:bg-rose-950 dark:text-rose-300 gap-1"
+                              title="บันทึกเช็คคืน / ออกเดบิตโน้ต 135"
+                            >
+                              <RotateCcw className="h-3 w-3" />
+                              <span>เช็คคืน (D/N)</span>
+                            </Button>
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    )
+                  })
+                )}
+              </TableBody>
+            </Table>
+          </div>
+        )}
+
+        {/* ── TAB 2: Cheque Returns (Doc 135) Table ── */}
+        {activeTab === "returns" && (
+          <div className="border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden bg-white dark:bg-slate-900 shadow-xs">
+            <Table>
+              <TableHeader className="bg-slate-100/90 dark:bg-slate-800/90 sticky top-0 z-10">
+                <TableRow className="text-xs">
+                  <TableHead className="w-12 text-center font-bold">#</TableHead>
+                  <TableHead className="w-32 text-center font-bold">เลขที่เดบิตโน้ต</TableHead>
+                  <TableHead className="w-24 text-center font-bold">วันที่แจ้งหนี้</TableHead>
+                  <TableHead className="w-24 font-bold">รหัสลูกค้า</TableHead>
+                  <TableHead className="min-w-[170px] font-bold">ชื่อลูกค้า</TableHead>
+                  <TableHead className="w-24 font-bold">แผนก</TableHead>
+                  <TableHead className="w-24 text-center font-bold">เลขที่เช็ค</TableHead>
+                  <TableHead className="w-24 font-bold">ธนาคาร</TableHead>
+                  <TableHead className="w-24 text-center font-bold">วันครบกำหนด</TableHead>
+                  <TableHead className="w-28 text-right font-bold">จำนวนเงิน (บาท)</TableHead>
+                  <TableHead className="w-20 text-center font-bold">ประเภท</TableHead>
+                  <TableHead className="w-20 text-center font-bold">สถานะ</TableHead>
+                  <TableHead className="w-24 text-center font-bold">จัดการ</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {returnsLoading ? (
+                  <TableRow>
+                    <TableCell colSpan={13} className="text-center py-12 text-slate-500">
+                      <RefreshCw className="h-6 w-6 animate-spin mx-auto text-blue-500 mb-2" />
+                      <span>กำลังโหลดทะเบียนเดบิตโน้ตเช็คคืน...</span>
+                    </TableCell>
+                  </TableRow>
+                ) : returns.length === 0 ? (
+                  <TableRow>
+                    <TableCell colSpan={13} className="text-center py-12 text-slate-400">
+                      <AlertCircle className="h-7 w-7 mx-auto text-slate-300 dark:text-slate-600 mb-2" />
+                      <p className="text-sm font-medium text-slate-600 dark:text-slate-400">
+                        ยังไม่มีประวัติใบแจ้งหนี้เดบิตโน้ตเช็คคืนในระบบ
+                      </p>
+                      <p className="text-xs text-slate-400 mt-1">
+                        สามารถไปที่แท็บ "1. รายการเช็คในระบบ" เพื่อเลือกเช็คและกด "เช็คคืน (D/N)"
+                      </p>
+                    </TableCell>
+                  </TableRow>
+                ) : (
+                  returns.map((row, idx) => {
+                    const isSelected = selectedReturn?.dn_no === row.dn_no
+                    return (
+                      <TableRow
+                        key={`${row.dn_no}-${row.seq_no}`}
+                        onClick={() => setSelectedReturn(row)}
+                        onDoubleClick={() => handleOpenVoucher(row)}
+                        className={cn(
+                          "text-xs cursor-pointer transition-colors hover:bg-blue-50/60 dark:hover:bg-blue-950/20",
+                          isSelected && "bg-blue-50/90 dark:bg-blue-950/40 border-l-4 border-l-blue-600"
+                        )}
+                        title="ดับเบิลคลิกเพื่อพิมพ์ใบแจ้งหนี้เดบิตโน้ตเช็คคืน"
+                      >
+                        <TableCell className="text-center text-slate-500 font-mono">
+                          {(returnsPage - 1) * PAGE_SIZE + idx + 1}
+                        </TableCell>
+                        <TableCell className="text-center font-mono font-bold text-blue-600 dark:text-blue-400">
+                          {row.dn_no}
+                        </TableCell>
+                        <TableCell className="text-center font-mono">
+                          {row.return_date || "-"}
+                        </TableCell>
+                        <TableCell className="font-mono text-slate-700 dark:text-slate-300 font-semibold">
+                          {row.customer_code}
+                        </TableCell>
+                        <TableCell className="font-medium text-slate-900 dark:text-slate-100 truncate max-w-[180px]" title={row.customer_name}>
+                          {row.customer_name}
+                        </TableCell>
+                        <TableCell className="text-slate-600 dark:text-slate-300 text-xs">
+                          {row.department_name || row.department_code}
+                        </TableCell>
+                        <TableCell className="text-center font-mono font-bold text-amber-700 dark:text-amber-400">
+                          {row.cheque_no || "-"}
+                        </TableCell>
+                        <TableCell className="text-slate-700 dark:text-slate-300 text-xs">
+                          {row.bank_name || row.bank_code}
+                        </TableCell>
+                        <TableCell className="text-center font-mono">
+                          {row.cheque_due_date || "-"}
+                        </TableCell>
+                        <TableCell className="text-right font-mono font-bold text-slate-900 dark:text-slate-100">
+                          {formatCurrency(row.amount)}
+                        </TableCell>
+                        <TableCell className="text-center">
+                          <Badge variant="outline" className="text-[10px] py-0 px-1 font-normal border-slate-300">
+                            {row.pay_in_type === "L" ? "ในเขต" : "ต่างจังหวัด"}
+                          </Badge>
+                        </TableCell>
+                        <TableCell className="text-center">
+                          <Badge
+                            variant={row.is_active ? "default" : "destructive"}
+                            className={cn(
+                              "text-[10px] py-0 px-1.5 font-medium shadow-2xs",
+                              row.is_active
+                                ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 border-emerald-300"
+                                : "bg-red-100 text-red-800 dark:bg-red-950 dark:text-red-300 border-red-300"
+                            )}
+                          >
+                            {row.is_active ? "ปกติ (A)" : "ยกเลิก (I)"}
+                          </Badge>
+                        </TableCell>
+                        <TableCell className="text-center">
+                          <div className="flex items-center justify-center gap-1" onClick={(e) => e.stopPropagation()}>
+                            <Button
+                              size="icon"
+                              variant="ghost"
+                              onClick={() => handleOpenVoucher(row)}
+                              className="h-6 w-6 text-slate-500 hover:text-blue-600"
+                              title="พิมพ์ใบแจ้งหนี้เช็คคืน"
+                            >
+                              <Printer className="h-3.5 w-3.5" />
+                            </Button>
+                            <Button
+                              size="icon"
+                              variant="ghost"
+                              onClick={() => handleToggleReturnStatus(row)}
+                              className={cn(
+                                "h-6 w-6",
+                                row.is_active ? "text-slate-400 hover:text-red-600" : "text-slate-400 hover:text-emerald-600"
+                              )}
+                              title={row.is_active ? "ยกเลิกรายการนี้" : "เปิดใช้งานรายการนี้"}
+                            >
+                              <RotateCcw className="h-3.5 w-3.5" />
+                            </Button>
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    )
+                  })
+                )}
+              </TableBody>
+            </Table>
+          </div>
+        )}
       </div>
 
-      {/* ── Sticky Bottom Bar: Pagination & AS/400 Function Keys ─── */}
-      <div className="bg-white dark:bg-slate-900 border-t px-4 py-2 flex flex-wrap items-center justify-between shadow-lg z-20 gap-2">
+      {/* ── Fixed Bottom Footer Bar (Always Fully Visible) ───────── */}
+      <div className="shrink-0 bg-white dark:bg-slate-900 border-t px-4 py-2 flex flex-wrap items-center justify-between shadow-lg z-20 gap-2">
         {/* Pagination Controls */}
         <div className="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-400">
           <span>
-            หน้า {page} จาก {totalPages} (ทั้งหมด {total} รายการ)
+            หน้า {currentPage} จาก {currentTotalPages} (ทั้งหมด {currentTotal} รายการ)
           </span>
           <div className="flex items-center gap-1">
             <Button
               size="icon"
               variant="outline"
               onClick={() => setPage((p) => Math.max(1, p - 1))}
-              disabled={page <= 1}
+              disabled={currentPage <= 1}
               className="h-7 w-7"
             >
               <ChevronLeft className="h-3.5 w-3.5" />
@@ -917,8 +1242,8 @@ export default function ARM240CPage() {
             <Button
               size="icon"
               variant="outline"
-              onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-              disabled={page >= totalPages}
+              onClick={() => setPage((p) => Math.min(currentTotalPages, p + 1))}
+              disabled={currentPage >= currentTotalPages}
               className="h-7 w-7"
             >
               <ChevronRight className="h-3.5 w-3.5" />
@@ -930,8 +1255,14 @@ export default function ARM240CPage() {
         <div className="flex items-center gap-1.5 flex-wrap">
           <Button
             size="sm"
-            onClick={handleOpenNewChequeReturn}
-            className="text-xs h-7 px-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-mono gap-1"
+            onClick={() => {
+              if (activeTab === "cheques" && selectedCheque) {
+                handleOpenReturnWizardFromCheque(selectedCheque)
+              } else {
+                handleOpenNewChequeReturn()
+              }
+            }}
+            className="text-xs h-7 px-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-mono gap-1 font-bold"
           >
             <span className="font-bold bg-black/20 px-1 rounded text-[10px]">F1</span>
             <span>บันทึกเดบิตโน้ตเช็คคืน</span>
@@ -950,23 +1281,31 @@ export default function ARM240CPage() {
           <Button
             size="sm"
             variant="outline"
-            onClick={handleOpenChequeLookup}
+            onClick={() => {
+              if (activeTab === "cheques" && selectedCheque) {
+                handleOpenExchangeModal(selectedCheque)
+              } else {
+                alert("กรุณาคลิกเลือกเช็คที่ต้องการเปลี่ยน/แลกก่อน")
+              }
+            }}
             className="text-xs h-7 px-2.5 border-slate-300 font-mono gap-1 text-slate-700 dark:text-slate-200"
           >
             <span className="font-bold bg-slate-200 dark:bg-slate-800 px-1 rounded text-[10px]">F4</span>
-            <span>ค้นหาเช็คในระบบ</span>
+            <span>เปลี่ยน/แลกเช็ค</span>
           </Button>
 
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={() => selectedRow && handleOpenVoucher(selectedRow)}
-            disabled={!selectedRow}
-            className="text-xs h-7 px-2.5 border-slate-300 font-mono gap-1 text-slate-700 dark:text-slate-200"
-          >
-            <span className="font-bold bg-slate-200 dark:bg-slate-800 px-1 rounded text-[10px]">F6</span>
-            <span>พิมพ์ใบเดบิตโน้ต</span>
-          </Button>
+          {activeTab === "returns" && (
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => selectedReturn && handleOpenVoucher(selectedReturn)}
+              disabled={!selectedReturn}
+              className="text-xs h-7 px-2.5 border-slate-300 font-mono gap-1 text-slate-700 dark:text-slate-200"
+            >
+              <span className="font-bold bg-slate-200 dark:bg-slate-800 px-1 rounded text-[10px]">F6</span>
+              <span>พิมพ์ใบเดบิตโน้ต</span>
+            </Button>
+          )}
 
           <Button
             size="sm"
@@ -981,7 +1320,10 @@ export default function ARM240CPage() {
           <Button
             size="sm"
             variant="outline"
-            onClick={fetchChequeReturns}
+            onClick={() => {
+              if (activeTab === "cheques") fetchCheques()
+              else fetchReturns()
+            }}
             className="text-xs h-7 px-2.5 border-slate-300 font-mono gap-1 text-slate-700 dark:text-slate-200"
           >
             <span className="font-bold bg-slate-200 dark:bg-slate-800 px-1 rounded text-[10px]">F9</span>
@@ -991,7 +1333,10 @@ export default function ARM240CPage() {
           <Button
             size="sm"
             variant="outline"
-            onClick={() => setOpenWizard(false)}
+            onClick={() => {
+              if (openWizard) setOpenWizard(false)
+              if (openExchangeModal) setOpenExchangeModal(false)
+            }}
             className="text-xs h-7 px-2.5 border-slate-300 font-mono gap-1 text-slate-700 dark:text-slate-200"
           >
             <span className="font-bold bg-slate-200 dark:bg-slate-800 px-1 rounded text-[10px]">F12</span>
@@ -1001,7 +1346,154 @@ export default function ARM240CPage() {
       </div>
 
       {/* ══════════════════════════════════════════════════════════════ */}
-      {/* ── AS/400 Cheque Return Wizard Modal (SCRN00 - SCRN03) ─────── */}
+      {/* ── Modal: Exchange Cheque (เปลี่ยนเป็นเช็คใหม่ หรือแลกเงินสด) ── */}
+      {/* ══════════════════════════════════════════════════════════════ */}
+      <Dialog open={openExchangeModal} onOpenChange={setOpenExchangeModal}>
+        <DialogContent className="max-w-md p-0 overflow-hidden bg-white dark:bg-slate-900 border shadow-2xl">
+          <DialogHeader className="bg-slate-100 dark:bg-slate-800 px-6 py-3 border-b">
+            <DialogTitle className="text-sm font-bold flex items-center gap-2">
+              <Repeat className="h-4 w-4 text-amber-600" />
+              <span>ทำการเปลี่ยนหรือแลกเช็ค (Cheque Exchange / Return)</span>
+            </DialogTitle>
+          </DialogHeader>
+
+          {selectedCheque && (
+            <div className="p-6 text-xs space-y-4">
+              {/* Selected Cheque Details Card */}
+              <div className="bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900 p-3 rounded-lg space-y-1">
+                <div className="flex justify-between font-bold text-amber-900 dark:text-amber-200">
+                  <span>เลขที่เช็คเดิม: {selectedCheque.cheque_no}</span>
+                  <span className="font-mono">{formatCurrency(selectedCheque.amount)} บาท</span>
+                </div>
+                <div className="text-slate-600 dark:text-slate-400">
+                  ลูกค้า: {selectedCheque.customer_code} — {selectedCheque.customer_name}
+                </div>
+                <div className="text-slate-600 dark:text-slate-400">
+                  ธนาคาร: {selectedCheque.bank_name || selectedCheque.bank_code} • วันที่หน้าเช็ค: {selectedCheque.cheque_date}
+                </div>
+              </div>
+
+              {/* Action Type */}
+              <div className="space-y-1.5">
+                <label className="font-bold text-slate-700 dark:text-slate-300">
+                  ประเภทการทำรายการ (Action Type)
+                </label>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setExchangeType("new_cheque")}
+                    className={cn(
+                      "p-2.5 rounded border text-left flex items-start gap-2 transition-all",
+                      exchangeType === "new_cheque"
+                        ? "border-blue-600 bg-blue-50 text-blue-900 font-bold"
+                        : "border-slate-200 hover:bg-slate-50 text-slate-700"
+                    )}
+                  >
+                    <CreditCard className="h-4 w-4 mt-0.5 shrink-0" />
+                    <div>
+                      <div>เปลี่ยนเป็นเช็คใหม่</div>
+                      <div className="text-[10px] font-normal text-slate-500">ออกเช็คฉบับใหม่แทน</div>
+                    </div>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setExchangeType("cash")}
+                    className={cn(
+                      "p-2.5 rounded border text-left flex items-start gap-2 transition-all",
+                      exchangeType === "cash"
+                        ? "border-emerald-600 bg-emerald-50 text-emerald-900 font-bold"
+                        : "border-slate-200 hover:bg-slate-50 text-slate-700"
+                    )}
+                  >
+                    <Coins className="h-4 w-4 mt-0.5 shrink-0" />
+                    <div>
+                      <div>แลกเป็นเงินสด</div>
+                      <div className="text-[10px] font-normal text-slate-500">ไถ่ถอนด้วยเงินสด</div>
+                    </div>
+                  </button>
+                </div>
+              </div>
+
+              {/* New Cheque Inputs */}
+              {exchangeType === "new_cheque" ? (
+                <div className="space-y-3 pt-2 border-t">
+                  <div>
+                    <label className="text-slate-600 font-bold block mb-1">เลขที่เช็คใหม่ (8 ตัว) *</label>
+                    <Input
+                      value={newChequeNo}
+                      onChange={(e) => setNewChequeNo(e.target.value.slice(0, 8))}
+                      maxLength={8}
+                      className="font-mono font-bold text-blue-700 h-8"
+                      onFocus={(e) => e.target.select()}
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <label className="text-slate-600 font-bold block mb-1">วันที่หน้าเช็คใหม่</label>
+                      <AS400DatePicker
+                        value={newChequeDate}
+                        onChange={setNewChequeDate}
+                      />
+                    </div>
+                    <div>
+                      <label className="text-slate-600 font-bold block mb-1">ธนาคารใหม่</label>
+                      <select
+                        value={newBankCode}
+                        onChange={(e) => setNewBankCode(e.target.value)}
+                        className="w-full h-8 px-2 rounded border bg-white dark:bg-slate-800 text-xs border-slate-300"
+                      >
+                        <option value="">เลือกธนาคาร</option>
+                        {banks.map((b) => (
+                          <option key={b.code} value={b.code}>
+                            {b.code} — {b.name}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                <div className="p-3 bg-emerald-50 dark:bg-emerald-950/30 rounded border border-emerald-200 text-emerald-800 dark:text-emerald-300">
+                  <p className="font-bold">ไถ่ถอนเช็คด้วยเงินสด (Cash Settlement)</p>
+                  <p className="text-[11px] mt-0.5">
+                    ระบบจะปรับสถานะเช็คเดิมเป็นแลกเปลี่ยนเงินสด (Status H) และอัปเดตวิธีรับเงินเป็นเงินสด
+                  </p>
+                </div>
+              )}
+
+              <div>
+                <label className="text-slate-600 font-medium block mb-1">หมายเหตุ / เหตุผลในการแลกเปลี่ยน</label>
+                <Input
+                  value={exchangeReason}
+                  onChange={(e) => setExchangeReason(e.target.value)}
+                  className="h-8 text-xs"
+                  onFocus={(e) => e.target.select()}
+                />
+              </div>
+            </div>
+          )}
+
+          <DialogFooter className="bg-slate-100 dark:bg-slate-800 px-6 py-3 border-t">
+            <Button size="sm" variant="ghost" onClick={() => setOpenExchangeModal(false)} disabled={exchangeSubmitting} className="text-xs">
+              ยกเลิก
+            </Button>
+            <Button
+              size="sm"
+              onClick={handleSaveExchange}
+              disabled={exchangeSubmitting}
+              className="text-xs bg-amber-600 hover:bg-amber-700 text-white font-bold"
+            >
+              {exchangeSubmitting ? <RefreshCw className="h-3.5 w-3.5 animate-spin mr-1" /> : <Check className="h-3.5 w-3.5 mr-1" />}
+              <span>ยืนยันทำรายการ</span>
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* ══════════════════════════════════════════════════════════════ */}
+      {/* ── Modal: 3-Step Wizard for D/N Cheque Return (SCRN00-SCRN03) ─ */}
       {/* ══════════════════════════════════════════════════════════════ */}
       <Dialog open={openWizard} onOpenChange={setOpenWizard}>
         <DialogContent className="max-w-2xl p-0 overflow-hidden bg-white dark:bg-slate-900 border shadow-2xl">
@@ -1038,7 +1530,7 @@ export default function ARM240CPage() {
           </div>
 
           <div className="p-6 text-xs space-y-4 max-h-[70vh] overflow-y-auto">
-            {/* ── STEP 1: SCRN00 & SCRN01 Header ── */}
+            {/* STEP 1: SCRN01 */}
             {wizardStep === 1 && (
               <div className="space-y-4">
                 <div className="bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-900 p-3 rounded-lg text-blue-900 dark:text-blue-200 flex items-start gap-2.5">
@@ -1100,31 +1592,12 @@ export default function ARM240CPage() {
                     </div>
                   )}
                 </div>
-
-                {/* Quick Shortcut to F4 Cheque Lookup */}
-                <div className="bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900 p-3 rounded-lg flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <CreditCard className="h-4 w-4 text-amber-600" />
-                    <span className="text-amber-900 dark:text-amber-200 font-medium">
-                      ต้องการดึงข้อมูลจากเช็คที่รับไว้ในระบบหรือไม่?
-                    </span>
-                  </div>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={handleOpenChequeLookup}
-                    className="h-7 text-xs border-amber-300 text-amber-900 hover:bg-amber-100"
-                  >
-                    <span>F4 ค้นหาจากเช็คในระบบ</span>
-                  </Button>
-                </div>
               </div>
             )}
 
-            {/* ── STEP 2: SCRN02 Cheque Details ── */}
+            {/* STEP 2: SCRN02 */}
             {wizardStep === 2 && (
               <div className="space-y-4">
-                {/* Header summary strip */}
                 <div className="flex items-center justify-between p-2.5 bg-slate-100 dark:bg-slate-800 rounded border text-xs">
                   <div className="flex items-center gap-2">
                     <span className="text-slate-500">เลขที่เดบิตโน้ต:</span>
@@ -1216,7 +1689,6 @@ export default function ARM240CPage() {
                       <Input
                         value={formCustomerCode}
                         onChange={(e) => setFormCustomerCode(e.target.value.slice(0, 7))}
-                        onBlur={handleCustomerCodeBlur}
                         maxLength={7}
                         className="h-8 font-mono font-bold"
                         onFocus={(e) => e.target.select()}
@@ -1242,24 +1714,13 @@ export default function ARM240CPage() {
 
                 {/* Cheque Information Section */}
                 <div className="border rounded-lg p-3 bg-slate-50/60 dark:bg-slate-800/40 space-y-3">
-                  <div className="flex items-center justify-between">
-                    <label className="text-slate-700 dark:text-slate-300 font-bold">
-                      ข้อมูลเช็คที่คืน (Cheque Information)
-                    </label>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={handleOpenChequeLookup}
-                      className="h-6 text-[11px] px-2 gap-1 border-amber-300 text-amber-700 hover:bg-amber-50"
-                    >
-                      <Search className="h-3 w-3" />
-                      <span>F4 เลือกจากเช็คในระบบ</span>
-                    </Button>
-                  </div>
+                  <label className="text-slate-700 dark:text-slate-300 font-bold block">
+                    ข้อมูลเช็คที่คืน (Cheque Information)
+                  </label>
 
                   <div className="grid grid-cols-3 gap-2">
                     <div>
-                      <span className="text-[11px] text-slate-500 block mb-0.5">เลขที่เช็ค (8 ตัว)</span>
+                      <span className="text-[11px] text-slate-500 block mb-0.5">เลขที่เช็ค (8 ตัว) *</span>
                       <Input
                         value={formChequeNo}
                         onChange={(e) => setFormChequeNo(e.target.value.slice(0, 8))}
@@ -1300,7 +1761,7 @@ export default function ARM240CPage() {
 
                   <div className="grid grid-cols-2 gap-3 pt-1">
                     <div>
-                      <span className="text-[11px] text-slate-500 block mb-0.5">ประเภทการรับเงิน (Payin Type)</span>
+                      <span className="text-[11px] text-slate-500 block mb-0.5">ประเภทการรับเงิน</span>
                       <div className="flex items-center gap-3 h-8 px-2 border rounded bg-white dark:bg-slate-800">
                         <label className="flex items-center gap-1.5 cursor-pointer">
                           <input
@@ -1311,7 +1772,7 @@ export default function ARM240CPage() {
                             onChange={() => setFormPayInType("L")}
                             className="text-blue-600 focus:ring-blue-500"
                           />
-                          <span>L — ในเขต (Local)</span>
+                          <span>L — ในเขต</span>
                         </label>
                         <label className="flex items-center gap-1.5 cursor-pointer">
                           <input
@@ -1322,7 +1783,7 @@ export default function ARM240CPage() {
                             onChange={() => setFormPayInType("U")}
                             className="text-blue-600 focus:ring-blue-500"
                           />
-                          <span>U — ต่างจังหวัด (Country)</span>
+                          <span>U — ต่างจังหวัด</span>
                         </label>
                       </div>
                     </div>
@@ -1365,7 +1826,7 @@ export default function ARM240CPage() {
               </div>
             )}
 
-            {/* ── STEP 3: SCRN03 Confirmation ── */}
+            {/* STEP 3: SCRN03 */}
             {wizardStep === 3 && (
               <div className="space-y-4">
                 <div className="bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 p-3 rounded-lg text-emerald-900 dark:text-emerald-200 flex items-center gap-2">
@@ -1498,123 +1959,7 @@ export default function ARM240CPage() {
       </Dialog>
 
       {/* ══════════════════════════════════════════════════════════════ */}
-      {/* ── F4 Cheque Lookup Modal ─────────────────────────────────── */}
-      {/* ══════════════════════════════════════════════════════════════ */}
-      <Dialog open={openChequeLookup} onOpenChange={setOpenChequeLookup}>
-        <DialogContent className="max-w-3xl p-0 overflow-hidden bg-white dark:bg-slate-900 border shadow-2xl">
-          <DialogHeader className="bg-slate-100 dark:bg-slate-800 px-6 py-3 border-b flex items-center justify-between">
-            <DialogTitle className="text-sm font-bold flex items-center gap-2">
-              <CreditCard className="h-4 w-4 text-amber-600" />
-              <span>ค้นหาเช็คในระบบ (F4 Cheque Lookup)</span>
-            </DialogTitle>
-          </DialogHeader>
-
-          <div className="p-4 space-y-3">
-            <div className="flex items-center gap-2">
-              <div className="relative flex-1">
-                <Search className="absolute left-2.5 top-2 h-4 w-4 text-slate-400" />
-                <Input
-                  placeholder="พิมพ์เลขที่เช็ค, รหัส/ชื่อลูกค้า, ธนาคาร..."
-                  value={chequeLookupSearch}
-                  onChange={(e) => setChequeLookupSearch(e.target.value)}
-                  className="h-8 pl-8 text-xs"
-                  onFocus={(e) => e.target.select()}
-                />
-              </div>
-            </div>
-
-            <div className="border rounded-md overflow-hidden max-h-[50vh] overflow-y-auto">
-              <Table>
-                <TableHeader className="bg-slate-100 dark:bg-slate-800 sticky top-0">
-                  <TableRow className="text-xs">
-                    <TableHead className="w-24 text-center font-bold">เลขที่เช็ค</TableHead>
-                    <TableHead className="w-24 text-center font-bold">วันที่หน้าเช็ค</TableHead>
-                    <TableHead className="w-24 font-bold">ธนาคาร</TableHead>
-                    <TableHead className="w-24 font-bold">รหัสลูกค้า</TableHead>
-                    <TableHead className="min-w-[150px] font-bold">ชื่อลูกค้า</TableHead>
-                    <TableHead className="w-28 text-right font-bold">ยอดเงิน (บาท)</TableHead>
-                    <TableHead className="w-20 text-center font-bold">สถานะ</TableHead>
-                    <TableHead className="w-16 text-center font-bold">เลือก</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {chequeLookupLoading ? (
-                    <TableRow>
-                      <TableCell colSpan={8} className="text-center py-8 text-slate-500">
-                        <RefreshCw className="h-5 w-5 animate-spin mx-auto text-blue-500 mb-1" />
-                        <span>กำลังค้นหาข้อมูลเช็ค...</span>
-                      </TableCell>
-                    </TableRow>
-                  ) : chequeLookupList.length === 0 ? (
-                    <TableRow>
-                      <TableCell colSpan={8} className="text-center py-8 text-slate-400">
-                        ไม่พบข้อมูลเช็คในระบบ
-                      </TableCell>
-                    </TableRow>
-                  ) : (
-                    chequeLookupList
-                      .filter((c) => {
-                        if (!chequeLookupSearch.trim()) return true
-                        const s = chequeLookupSearch.toLowerCase()
-                        return (
-                          c.cheque_no?.toLowerCase().includes(s) ||
-                          c.customer_code?.toLowerCase().includes(s) ||
-                          c.customer_name?.toLowerCase().includes(s) ||
-                          c.bank_name?.toLowerCase().includes(s)
-                        )
-                      })
-                      .map((chk) => (
-                        <TableRow
-                          key={chk.cheque_no}
-                          onClick={() => handleSelectChequeFromLookup(chk)}
-                          className="text-xs cursor-pointer hover:bg-amber-50/70 dark:hover:bg-amber-950/30"
-                        >
-                          <TableCell className="font-mono font-bold text-center text-amber-700 dark:text-amber-400">
-                            {chk.cheque_no}
-                          </TableCell>
-                          <TableCell className="text-center font-mono">{chk.cheque_date}</TableCell>
-                          <TableCell className="truncate max-w-[100px]">{chk.bank_name || chk.bank_code}</TableCell>
-                          <TableCell className="font-mono">{chk.customer_code}</TableCell>
-                          <TableCell className="truncate max-w-[150px] font-medium">{chk.customer_name}</TableCell>
-                          <TableCell className="text-right font-mono font-bold">
-                            {formatCurrency(chk.amount)}
-                          </TableCell>
-                          <TableCell className="text-center text-[10px]">
-                            <Badge variant="outline" className="text-[10px] py-0 px-1">
-                              {chk.status}
-                            </Badge>
-                          </TableCell>
-                          <TableCell className="text-center">
-                            <Button
-                              size="sm"
-                              variant="ghost"
-                              onClick={(e) => {
-                                e.stopPropagation()
-                                handleSelectChequeFromLookup(chk)
-                              }}
-                              className="h-6 w-12 text-[10px] bg-blue-50 text-blue-700 hover:bg-blue-100"
-                            >
-                              เลือก
-                            </Button>
-                          </TableCell>
-                        </TableRow>
-                      ))
-                  )}
-                </TableBody>
-              </Table>
-            </div>
-          </div>
-
-          <DialogFooter className="bg-slate-100 dark:bg-slate-800 px-6 py-2 border-t">
-            <Button size="sm" variant="outline" onClick={() => setOpenChequeLookup(false)} className="text-xs">
-              ปิดหน้าต่าง
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      {/* ══════════════════════════════════════════════════════════════ */}
-      {/* ── F4 Customer Lookup Modal ───────────────────────────────── */}
+      {/* ── Modal: F4 Customer Lookup (SFLCNO) ─────────────────────── */}
       {/* ══════════════════════════════════════════════════════════════ */}
       <Dialog open={openCustomerLookup} onOpenChange={setOpenCustomerLookup}>
         <DialogContent className="max-w-2xl p-0 overflow-hidden bg-white dark:bg-slate-900 border shadow-2xl">
@@ -1713,7 +2058,7 @@ export default function ARM240CPage() {
       </Dialog>
 
       {/* ══════════════════════════════════════════════════════════════ */}
-      {/* ── Voucher Print Preview Modal (ARM240P) ───────────────────── */}
+      {/* ── Modal: Voucher Print Preview (ARM240P) ─────────────────── */}
       {/* ══════════════════════════════════════════════════════════════ */}
       <Dialog open={openVoucherModal} onOpenChange={setOpenVoucherModal}>
         <DialogContent className="max-w-3xl p-0 overflow-hidden bg-slate-100 dark:bg-slate-950 border shadow-2xl">

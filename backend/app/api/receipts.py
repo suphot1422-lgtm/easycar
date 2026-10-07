@@ -1173,6 +1173,8 @@ def create_receipt_payment(
 @router.get("/cheques")
 def list_cheques(
     search: Optional[str] = Query(None, description="Search cheque no, customer, bank"),
+    customer_code: Optional[str] = Query(None),
+    company_code: Optional[str] = Query(None),
     status: Optional[str] = Query("all", description="all, pending, cleared, returned"),
     from_date: Optional[str] = Query(None),
     to_date: Optional[str] = Query(None),
@@ -1189,6 +1191,14 @@ def list_cheques(
     safe_offset = offset if isinstance(offset, int) else 0
     conditions = ["m.\"NTEAM1\" IS NOT NULL AND TRIM(m.\"NTEAM1\") <> ''"]
     params: Dict[str, Any] = {"limit": safe_limit, "offset": safe_offset}
+
+    if company_code and isinstance(company_code, str) and company_code != "ALL":
+        conditions.append('TRIM(m."CMPAM1") = :cmp')
+        params["cmp"] = company_code.strip()
+
+    if customer_code and isinstance(customer_code, str):
+        conditions.append('TRIM(m."CNOAM1") = :cno')
+        params["cno"] = customer_code.strip()
 
     if bank_code and isinstance(bank_code, str) and bank_code != "ALL":
         conditions.append('TRIM(m."BNKAM1") = :bnk')
