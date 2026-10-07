@@ -138,42 +138,20 @@ export default function GLM320CPage() {
     <div className="flex flex-col min-h-[calc(100vh-3.5rem)] bg-slate-50 dark:bg-slate-950 font-sans">
       {/* ── Screen Header ── */}
       <header className="bg-slate-900 text-white px-4 py-2 flex items-center justify-between border-b border-slate-800 shrink-0">
-        <div className="flex items-center gap-3">
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => router.push("/assets")}
-            className="h-7 px-2 text-slate-300 hover:text-white hover:bg-slate-800 text-xs"
-          >
-            <ArrowLeft className="h-3.5 w-3.5 mr-1" />
-            กลับ
-          </Button>
-          <div className="h-4 w-px bg-slate-700" />
-          <div className="flex items-center gap-2">
-            <span className="font-mono font-bold text-rose-400 bg-rose-950/60 border border-rose-800/80 px-2 py-0.5 rounded text-xs">
-              GLM320C
-            </span>
-            <h1 className="text-sm font-semibold tracking-wide text-slate-100">
-              บันทึก/แก้ไข การตัดทรัพย์สินเสียหาย (Asset Write-Off / Scrap Disposal)
-            </h1>
-          </div>
+        <div className="flex items-center gap-2">
+          <span className="font-mono font-bold text-rose-400 bg-rose-950/60 border border-rose-800/80 px-2 py-0.5 rounded text-xs">
+            GLM320C
+          </span>
+          <h1 className="text-sm font-semibold tracking-wide text-slate-100">
+            บันทึก/แก้ไข การตัดทรัพย์สินเสียหาย (Asset Write-Off / Scrap Disposal)
+          </h1>
         </div>
-        <div className="flex items-center gap-3">
-          <Badge
-            variant="outline"
-            className="border-slate-700 text-slate-300 font-mono text-[11px] bg-slate-800/50"
-          >
-            ISZLIB/GLSRC (GLM320)
-          </Badge>
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => router.push("/assets")}
-            className="h-7 px-2 text-rose-400 hover:text-rose-300 hover:bg-rose-950/30 text-xs font-mono"
-          >
-            ออก (F3)
-          </Button>
-        </div>
+        <Badge
+          variant="outline"
+          className="border-slate-700 text-slate-300 font-mono text-[11px] bg-slate-800/50"
+        >
+          ISZLIB/GLSRC (GLM320)
+        </Badge>
       </header>
 
       {/* ── Success Toast ── */}
