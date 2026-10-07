@@ -57,7 +57,7 @@ export interface RegistrationReportViewProps {
   extraTotalsRenderer?: (items: any[]) => React.ReactNode
 }
 
-const PAGE_SIZE = 12
+const PAGE_SIZE = 10
 
 export function RegistrationReportView({
   programCode,

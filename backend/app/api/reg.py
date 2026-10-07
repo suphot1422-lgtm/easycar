@@ -58,6 +58,7 @@ def parse_date_to_as400(date_str: Optional[str]) -> Optional[int]:
 # ─── Pydantic Request Models ──────────────────────────────────────────────────
 class RateItemRequest(BaseModel):
     record_no: Optional[int] = 1
+    branch_code: Optional[str] = "00"
     code_no: str
     product_code: str
     thai_name: str
@@ -108,7 +109,9 @@ class ChequeClearanceRequest(BaseModel):
 @router.get("/rates")
 def list_registration_rates(
     search: Optional[str] = Query(None),
-    limit: int = Query(200, ge=1, le=1000),
+    branch_code: Optional[str] = Query(None),
+    status: Optional[str] = Query("all"),
+    limit: int = Query(500, ge=1, le=1000),
     offset: int = Query(0, ge=0),
     db: Session = Depends(get_db),
 ):
@@ -122,20 +125,20 @@ def list_registration_rates(
     if cnt == 0:
         # Seed standard default rates if empty so the screen immediately works with rich AS/400 data
         defaults = [
-            ("01", "RG01", "FKH905", "ค่าจดทะเบียนรถกระบะ 4 ประตู", 3300.0, 835.0, 4500.0),
-            ("02", "RG02", "FKC709", "ค่าจดทะเบียนรถปิคอัพตอนเดียว", 3000.0, 500.0, 4000.0),
-            ("03", "RG03", "FLR909", "ค่าจดทะเบียนรถยนต์นั่งส่วนบุคคล", 3500.0, 950.0, 4800.0),
-            ("04", "RG04", "FLT292", "ค่าจดทะเบียนรถบรรทุก 4 ล้อ", 3200.0, 750.0, 4200.0),
-            ("05", "RG05", "FKK746", "ค่าต่อภาษีและ พ.ร.บ. ประจำปี", 1800.0, 645.21, 2800.0),
-            ("06", "RG06", "FLD835", "ค่าธรรมเนียมโอนกรรมสิทธิ์รถ", 1200.0, 350.0, 1800.0),
+            ("00", "RG01", "FKH905", "ค่าจดทะเบียนรถกระบะ 4 ประตู", 3300.0, 835.0, 4500.0),
+            ("00", "RG02", "FKC709", "ค่าจดทะเบียนรถปิคอัพตอนเดียว", 3000.0, 500.0, 4000.0),
+            ("00", "RG03", "FLR909", "ค่าจดทะเบียนรถยนต์นั่งส่วนบุคคล", 3500.0, 950.0, 4800.0),
+            ("00", "RG04", "FLT292", "ค่าจดทะเบียนรถบรรทุก 4 ล้อ", 3200.0, 750.0, 4200.0),
+            ("00", "RG05", "FKK746", "ค่าต่อภาษีและ พ.ร.บ. ประจำปี", 1800.0, 645.21, 2800.0),
+            ("00", "RG06", "FLD835", "ค่าธรรมเนียมโอนกรรมสิทธิ์รถ", 1200.0, 350.0, 1800.0),
         ]
         for idx, (cid, cno, pcode, tname, exp, oth, inc) in enumerate(defaults, 1):
             db.execute(text("""
                 INSERT INTO iszdta."PAYCDE" (
                     "CDEFMT", "CDECID", "CDECNO", "CDETNM", "CDEENM", "CDESTS",
-                    "CDEVA1", "CDEVA2", "CDESEQ"
+                    "CDEVA1", "CDEVA2", "CDEPCT", "CDESEQ"
                 ) VALUES (
-                    '1', :cid, :cno, :tnm, :enm, 'A', :va1, :va2, :seq
+                    '1', :cid, :cno, :tnm, :enm, 'A', :va1, :va2, :pct, :seq
                 )
             """), {
                 "cid": cid,
@@ -144,12 +147,21 @@ def list_registration_rates(
                 "enm": pcode,
                 "va1": inc,
                 "va2": exp,
+                "pct": oth,
                 "seq": idx,
             })
         db.commit()
 
     conditions = ["1=1"]
     params: Dict[str, Any] = {"limit": limit, "offset": offset}
+
+    if branch_code and branch_code != "ALL":
+        conditions.append('TRIM("CDECID") = :brn')
+        params["brn"] = branch_code.strip()
+
+    if status and status != "all":
+        conditions.append('TRIM("CDESTS") = :sts')
+        params["sts"] = "A" if status in ("A", "active", "ใช้งาน") else "I"
 
     if search:
         s = f"%{search.strip()}%"
@@ -161,16 +173,17 @@ def list_registration_rates(
     sql = text(f"""
         SELECT 
             "CDESEQ" as record_no,
+            TRIM("CDECID") as branch_code,
             TRIM("CDECNO") as code_no,
             TRIM("CDEENM") as product_code,
             TRIM("CDETNM") as thai_name,
             COALESCE("CDEVA2", 0) as expense_reg,
-            0.0 as expense_other,
+            COALESCE("CDEPCT", 0) as expense_other,
             COALESCE("CDEVA1", 0) as income_reg,
             TRIM(COALESCE("CDESTS", 'A')) as status
         FROM iszdta."PAYCDE"
         WHERE {where_clause}
-        ORDER BY "CDESEQ" ASC
+        ORDER BY (CASE WHEN TRIM("CDECNO") ~ '^[0-9]' THEN 2 ELSE 1 END), "CDESEQ" ASC, "CDECNO" ASC
         LIMIT :limit OFFSET :offset
     """)
     rows = db.execute(sql, params).mappings().fetchall()
@@ -179,13 +192,14 @@ def list_registration_rates(
     for r in rows:
         items.append({
             "record_no": int(r["record_no"] or 0),
+            "branch_code": r["branch_code"] or "00",
             "code_no": r["code_no"],
             "product_code": r["product_code"],
             "thai_name": r["thai_name"],
             "expense_reg": float(r["expense_reg"]),
             "expense_other": float(r["expense_other"]),
             "income_reg": float(r["income_reg"]),
-            "status": "ใช้งาน (Active)" if r["status"] == "A" else "ยกเลิก",
+            "status": "ใช้งาน (Active)" if r["status"] == "A" else "ยกเลิก (Inactive)",
             "raw_status": r["status"],
         })
 
@@ -200,48 +214,104 @@ def save_registration_rate(
     """
     RGM110C: บันทึก/ปรับปรุงรหัสเริ่มต้นระบบทะเบียน
     """
+    now = datetime.now()
+    cur_ymd = int(now.strftime("%y%m%d"))
+    cur_time = int(now.strftime("%H%M%S"))
+    branch_val = req.branch_code.strip() if req.branch_code else "00"
+
     sql_check = text('SELECT COUNT(*) FROM iszdta."PAYCDE" WHERE TRIM("CDECNO") = TRIM(:cno)')
     exists = db.execute(sql_check, {"cno": req.code_no.strip()}).scalar() or 0
 
     if exists > 0:
         sql_update = text("""
             UPDATE iszdta."PAYCDE"
-            SET "CDETNM" = :tnm, "CDEENM" = :enm, "CDEVA1" = :va1, "CDEVA2" = :va2, "CDESTS" = :sts
+            SET "CDETNM" = :tnm, 
+                "CDEENM" = :enm, 
+                "CDEVA1" = :va1, 
+                "CDEVA2" = :va2, 
+                "CDEPCT" = :pct, 
+                "CDESTS" = :sts,
+                "CDEUPD" = :upd,
+                "CDEUPT" = :upt,
+                "CDEUSR" = 'ADMIN'
             WHERE TRIM("CDECNO") = TRIM(:cno)
         """)
         db.execute(sql_update, {
             "tnm": req.thai_name[:40],
-            "enm": req.product_code[:20],
+            "enm": req.product_code[:35],
             "va1": req.income_reg,
             "va2": req.expense_reg,
+            "pct": req.expense_other,
             "sts": req.status[:1],
+            "upd": cur_ymd,
+            "upt": cur_time,
             "cno": req.code_no.strip(),
         })
-        msg = f"แก้ไขรหัสเริ่มต้น {req.code_no} เรียบร้อยแล้ว"
+        msg = f"แก้ไขรหัสค่าใช้จ่าย {req.code_no} เรียบร้อยแล้ว"
     else:
         sql_seq = text('SELECT COALESCE(MAX("CDESEQ"), 0) + 1 FROM iszdta."PAYCDE"')
         next_seq = db.execute(sql_seq).scalar() or 1
         sql_insert = text("""
             INSERT INTO iszdta."PAYCDE" (
                 "CDEFMT", "CDECID", "CDECNO", "CDETNM", "CDEENM", "CDESTS",
-                "CDEVA1", "CDEVA2", "CDESEQ"
+                "CDEVA1", "CDEVA2", "CDEPCT", "CDESEQ", "CDEUPD", "CDEUPT", "CDEUSR"
             ) VALUES (
-                '1', '01', :cno, :tnm, :enm, :sts, :va1, :va2, :seq
+                '1', :cid, :cno, :tnm, :enm, :sts, :va1, :va2, :pct, :seq, :upd, :upt, 'ADMIN'
             )
         """)
         db.execute(sql_insert, {
+            "cid": branch_val[:3],
             "cno": req.code_no.strip()[:5],
             "tnm": req.thai_name[:40],
-            "enm": req.product_code[:20],
+            "enm": req.product_code[:35],
             "sts": req.status[:1],
             "va1": req.income_reg,
             "va2": req.expense_reg,
+            "pct": req.expense_other,
             "seq": next_seq,
+            "upd": cur_ymd,
+            "upt": cur_time,
         })
-        msg = f"เพิ่มรหัสเริ่มต้น {req.code_no} เรียบร้อยแล้ว"
+        msg = f"เพิ่มรหัสค่าใช้จ่าย {req.code_no} เรียบร้อยแล้ว"
 
     db.commit()
     return {"success": True, "message": msg}
+
+
+@router.post("/rates/{code_no}/toggle-status")
+def toggle_registration_rate_status(
+    code_no: str,
+    db: Session = Depends(get_db),
+):
+    """
+    RGM110C: สลับสถานะ Active / Inactive รหัสเริ่มต้นงานทะเบียน
+    """
+    sql_get = text('SELECT "CDESTS" FROM iszdta."PAYCDE" WHERE TRIM("CDECNO") = TRIM(:cno)')
+    cur_sts = db.execute(sql_get, {"cno": code_no.strip()}).scalar()
+    if not cur_sts:
+        raise HTTPException(status_code=404, detail=f"ไม่พบรหัส {code_no}")
+
+    new_sts = "I" if cur_sts == "A" else "A"
+    now = datetime.now()
+    sql_upd = text("""
+        UPDATE iszdta."PAYCDE"
+        SET "CDESTS" = :sts, "CDEUPD" = :upd, "CDEUPT" = :upt, "CDEUSR" = 'ADMIN'
+        WHERE TRIM("CDECNO") = TRIM(:cno)
+    """)
+    db.execute(sql_upd, {
+        "sts": new_sts,
+        "upd": int(now.strftime("%y%m%d")),
+        "upt": int(now.strftime("%H%M%S")),
+        "cno": code_no.strip(),
+    })
+    db.commit()
+    return {
+        "success": True,
+        "code_no": code_no,
+        "status": "ใช้งาน (Active)" if new_sts == "A" else "ยกเลิก (Inactive)",
+        "raw_status": new_sts,
+        "message": f"เปลี่ยนสถานะรหัส {code_no} เป็น {'ใช้งาน' if new_sts == 'A' else 'ยกเลิก'} สำเร็จ"
+    }
 
 
 # ─── 2. RGM260C: บันทึก/แก้ไข เงินรับแทนทะเบียน (Registration Payments - BIKAM5) ─
