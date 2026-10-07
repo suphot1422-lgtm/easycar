@@ -9,13 +9,23 @@ const COLUMNS: ReceiptReportColumn[] = [
   { header: "รหัสลูกค้า", key: "customer_code", width: "90px", align: "center" },
   { header: "ชื่อลูกค้า", key: "customer_name" },
   { header: "ใบกำกับภาษี", key: "invoice_no", width: "140px", align: "center" },
-  { header: "ประเภทชำระ", key: "payment_type_name", width: "100px", align: "center" },
+  { header: "ประเภทชำระ", key: "payment_type_name", width: "100px", align: "center", format: "badge" },
   { header: "ธนาคาร", key: "bank_code", width: "70px", align: "center" },
   { header: "เลขที่เช็ค", key: "cheque_no", width: "100px", align: "center" },
   { header: "จำนวนเงิน (บาท)", key: "amount", width: "130px", align: "right", format: "currency" },
 ]
 
 const FILTER_OPTIONS: ReceiptFilterOption[] = [
+  {
+    label: "ประเภทชำระ",
+    key: "payment_type",
+    options: [
+      { label: "ทั้งหมด (All Types)", value: "ALL" },
+      { label: "C — เช็ค (Cheque)", value: "C" },
+      { label: "L — เงินสด (Cash)", value: "L" },
+      { label: "T — โอนเงิน (Transfer)", value: "T" },
+    ],
+  },
   {
     label: "ภาษา",
     key: "report_type",

@@ -10,11 +10,21 @@ const COLUMNS: ReceiptReportColumn[] = [
   { header: "ใบกำกับภาษีอ้างอิง", key: "ref_invoice_no", width: "140px", align: "center" },
   { header: "วันที่วางบิล", key: "billing_date", width: "100px", align: "center", format: "date" },
   { header: "วันครบกำหนด", key: "due_date", width: "100px", align: "center", format: "date" },
-  { header: "แผนก", key: "department", width: "60px", align: "center" },
+  { header: "แผนก", key: "department_name", width: "140px", align: "center" },
   { header: "จำนวนเงิน (บาท)", key: "amount", width: "130px", align: "right", format: "currency" },
 ]
 
 const FILTER_OPTIONS: ReceiptFilterOption[] = [
+  {
+    label: "แผนก",
+    key: "department",
+    options: [
+      { label: "ทั้งหมด (All Departments)", value: "ALL" },
+      { label: "01 — รถยนต์ (Vehicles)", value: "01" },
+      { label: "02 — อะไหล่ (Parts)", value: "02" },
+      { label: "03 — บริการรถเล็ก (Service)", value: "03" },
+    ],
+  },
   {
     label: "ภาษา",
     key: "report_type",

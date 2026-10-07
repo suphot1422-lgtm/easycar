@@ -2453,6 +2453,8 @@ def report_daily_billing_audit(
     to_date: Optional[str] = Query(None),
     customer_code: Optional[str] = Query(None),
     department: Optional[str] = Query(None),
+    doc_code: Optional[str] = Query(None),
+    search: Optional[str] = Query(None),
     company_code: Optional[str] = Query("99"),
     branch_code: Optional[str] = Query("00"),
     report_type: Optional[str] = Query("1", description="1=Thai, 2=English, 3=Both"),
@@ -2472,9 +2474,18 @@ def report_daily_billing_audit(
         conditions.append('TRIM(x."CNORTX") ILIKE :cust')
         params["cust"] = f"%{customer_code.strip()}%"
 
-    if department:
+    if department and department != "ALL":
         conditions.append('TRIM(x."DEPRTX") = :dept')
         params["dept"] = department.strip()
+
+    if doc_code and doc_code != "ALL":
+        conditions.append('TRIM(x."DCDRTX") = :dcd')
+        params["dcd"] = doc_code.strip()
+
+    if search:
+        s = f"%{search.strip()}%"
+        conditions.append('(TRIM(x."DNORTX"::text) ILIKE :search OR TRIM(x."CNORTX") ILIKE :search OR TRIM(c."TNMCM1") ILIKE :search OR TRIM(x."RDNRTX") ILIKE :search)')
+        params["search"] = s
 
     f_date = parse_date_to_as400(from_date)
     if f_date:
@@ -2499,9 +2510,11 @@ def report_daily_billing_audit(
             x."IDTRTX" as billing_date_num,
             x."DDTRTX" as due_date_num,
             COALESCE(x."AMTRTX", 0) as amount,
-            TRIM(COALESCE(x."DEPRTX", '01')) as department
+            TRIM(COALESCE(x."DEPRTX", '01')) as department,
+            COALESCE(TRIM(dp."TNMCDE"), '') as department_name
         FROM iszdta."BIKRTX" x
         LEFT JOIN iszdta."BIKCM1" c ON TRIM(x."CNORTX") = TRIM(c."CNOCM1")
+        LEFT JOIN iszdta."BIKCDE" dp ON dp."CIDCDE" = 'DP' AND TRIM(dp."CNOCDE") = TRIM(x."DEPRTX")
         WHERE {where_clause}
         ORDER BY 
             (CASE WHEN TRIM(x."CNORTX") ~ '^[0-9]' THEN 2 ELSE 1 END),
@@ -2516,6 +2529,9 @@ def report_daily_billing_audit(
         amt = Decimal(str(r["amount"]))
         tot += amt
         cust_name = r["customer_name_th"] if report_type == "1" else (r["customer_name_en"] if report_type == "2" else f"{r['customer_name_th']} / {r['customer_name_en']}")
+        dept_code = r["department"]
+        dept_title = r["department_name"]
+        dept_display = f"{dept_code} — {dept_title}" if dept_title else dept_code
         items.append({
             "billing_no": str(int(r["billing_no"])) if r["billing_no"] is not None else "",
             "doc_code": (r["doc_code"] or "").strip(),
@@ -2525,7 +2541,8 @@ def report_daily_billing_audit(
             "billing_date": format_as400_date(r["billing_date_num"]),
             "due_date": format_as400_date(r["due_date_num"]),
             "amount": float(amt),
-            "department": r["department"],
+            "department": dept_code,
+            "department_name": dept_display,
         })
 
     return {
@@ -2542,6 +2559,8 @@ def report_daily_receipts_audit(
     from_date: Optional[str] = Query(None),
     to_date: Optional[str] = Query(None),
     customer_code: Optional[str] = Query(None),
+    search: Optional[str] = Query(None),
+    payment_type: Optional[str] = Query(None),
     company_code: Optional[str] = Query("99"),
     branch_code: Optional[str] = Query("00"),
     report_type: Optional[str] = Query("1", description="1=Thai, 2=English, 3=Both"),
@@ -2561,6 +2580,11 @@ def report_daily_receipts_audit(
     if customer_code:
         conditions.append('TRIM(m."CNOAM2") ILIKE :cust')
         params["cust"] = f"%{customer_code.strip()}%"
+
+    if search:
+        s = f"%{search.strip()}%"
+        conditions.append('(TRIM(m."DNOAM2"::text) ILIKE :search OR TRIM(m."CNOAM2") ILIKE :search OR TRIM(c."TNMCM1") ILIKE :search OR TRIM(m."RDNAM2") ILIKE :search OR TRIM(m."NTEAM2") ILIKE :search OR TRIM(m."BNKAM2") ILIKE :search)')
+        params["search"] = s
 
     f_date = parse_date_to_as400(from_date)
     if f_date:
@@ -2584,11 +2608,14 @@ def report_daily_receipts_audit(
             m."RDNAM2" as invoice_no,
             m."RDTAM2" as receipt_date_num,
             COALESCE(m."AMTAM2", 0) as amount,
-            TRIM(COALESCE(m."PAYAM2", 'L')) as payment_type,
+            TRIM(COALESCE(m."NTPAM2", '')) as note_type,
+            TRIM(COALESCE(m."PAYAM2", 'L')) as raw_pay_type,
             TRIM(COALESCE(m."BNKAM2", '')) as bank_code,
+            COALESCE(TRIM(bk."TNMCDE"), '') as bank_name,
             TRIM(COALESCE(m."NTEAM2", '')) as cheque_no
         FROM iszdta."BIKAM2" m
         LEFT JOIN iszdta."BIKCM1" c ON TRIM(m."CNOAM2") = TRIM(c."CNOCM1")
+        LEFT JOIN iszdta."BIKCDE" bk ON bk."CIDCDE" = 'BK' AND TRIM(bk."CNOCDE") = TRIM(m."BNKAM2")
         WHERE {where_clause}
         ORDER BY 
             (CASE WHEN TRIM(m."CNOAM2") ~ '^[0-9]' THEN 2 ELSE 1 END),
@@ -2603,13 +2630,41 @@ def report_daily_receipts_audit(
     tot_transfer = Decimal("0.00")
     tot_all = Decimal("0.00")
 
-    pay_names = {"L": "เงินสด", "C": "เช็ค", "T": "โอนเงิน", "B": "ธนาคาร"}
-
     for r in rows:
         amt = Decimal(str(r["amount"]))
-        tot_all += amt
-        pt = r["payment_type"]
+        ntp = (r["note_type"] or "").strip()
+        cq_no = (r["cheque_no"] or "").strip()
+        bk_cd = (r["bank_code"] or "").strip()
 
+        # Classification based on AS/400 Standard (CRM220/ARM210):
+        # NTPAM2 / PTP#: 1 = เงินสด (L), 2 = เช็ค (C), 3 = โอนเงิน (T), 4 = อื่นๆ (O)
+        if ntp == "2":
+            pt = "C"
+            pt_name = "เช็ค"
+        elif ntp == "3":
+            pt = "T"
+            pt_name = "โอนเงิน"
+        elif ntp == "1":
+            pt = "L"
+            pt_name = "เงินสด"
+        elif ntp == "4":
+            pt = "O"
+            pt_name = "อื่นๆ"
+        else:
+            if cq_no:
+                pt = "C"
+                pt_name = "เช็ค"
+            elif bk_cd:
+                pt = "T"
+                pt_name = "โอนเงิน"
+            else:
+                pt = "L"
+                pt_name = "เงินสด"
+
+        if payment_type and payment_type != "ALL" and pt != payment_type:
+            continue
+
+        tot_all += amt
         if pt == "L":
             tot_cash += amt
         elif pt == "C":
@@ -2627,9 +2682,10 @@ def report_daily_receipts_audit(
             "receipt_date": format_as400_date(r["receipt_date_num"]),
             "amount": float(amt),
             "payment_type": pt,
-            "payment_type_name": pay_names.get(pt, pt),
-            "bank_code": r["bank_code"],
-            "cheque_no": r["cheque_no"],
+            "payment_type_name": pt_name,
+            "bank_code": bk_cd,
+            "bank_name": r["bank_name"],
+            "cheque_no": cq_no,
         })
 
     return {

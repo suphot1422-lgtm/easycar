@@ -25,6 +25,7 @@ import {
 } from "lucide-react"
 import { formatCurrency, cn, as400SortCompare } from "@/lib/utils"
 import { exportReportToExcel } from "@/lib/report-exporter"
+import { AS400DatePicker } from "@/components/ui/as400-date-picker"
 
 export interface ReceiptReportColumn {
   header: string
@@ -57,7 +58,8 @@ export interface ReceiptsReportViewProps {
   extraTotalsRenderer?: (items: any[]) => React.ReactNode
 }
 
-const PAGE_SIZE = 12
+// Strictly 10 rows per page per AGENTS.md AS/400 Gold Standard
+const PAGE_SIZE = 10
 
 export function ReceiptsReportView({
   programCode,
@@ -113,16 +115,50 @@ export function ReceiptsReportView({
     fetchData()
   }, [fetchData])
 
+  // AS/400 F3 Exit & F5 Refresh Keyboard Shortcuts
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "F3") {
+        e.preventDefault()
+        router.push("/receipts")
+      } else if (e.key === "F5") {
+        e.preventDefault()
+        fetchData()
+      }
+    }
+    window.addEventListener("keydown", handleKeyDown)
+    return () => window.removeEventListener("keydown", handleKeyDown)
+  }, [router, fetchData])
+
+  // Instant Client-side Filter & Dropdown Match
+  const filteredItems = useMemo(() => {
+    let result = items
+    if (search.trim()) {
+      const s = search.trim().toLowerCase()
+      result = result.filter((item) =>
+        Object.values(item).some(
+          (v) => v !== null && v !== undefined && String(v).toLowerCase().includes(s)
+        )
+      )
+    }
+    Object.entries(filters).forEach(([k, v]) => {
+      if (v && v !== "ALL") {
+        result = result.filter((item) => String(item[k] || "") === v)
+      }
+    })
+    return result
+  }, [items, search, filters])
+
   // AS/400 EBCDIC Natural Sorting (letters before numbers)
   const sortedItems = useMemo(() => {
-    return [...items].sort((a, b) => {
+    return [...filteredItems].sort((a, b) => {
       const valA = String(a[sortKey] || "")
       const valB = String(b[sortKey] || "")
       return as400SortCompare(valA, valB)
     })
-  }, [items, sortKey])
+  }, [filteredItems, sortKey])
 
-  // Pagination
+  // Pagination (Strictly 10 items)
   const totalPages = Math.max(1, Math.ceil(sortedItems.length / PAGE_SIZE))
   const paginatedItems = useMemo(() => {
     const start = (page - 1) * PAGE_SIZE
@@ -131,8 +167,8 @@ export function ReceiptsReportView({
 
   // Sum total amount
   const totalAmountSum = useMemo(() => {
-    return items.reduce((acc, curr) => acc + (Number(curr[amountKey]) || 0), 0)
-  }, [items, amountKey])
+    return sortedItems.reduce((acc, curr) => acc + (Number(curr[amountKey]) || 0), 0)
+  }, [sortedItems, amountKey])
 
   // Export to Excel
   const handleExportExcel = () => {
@@ -221,29 +257,29 @@ export function ReceiptsReportView({
         </div>
 
         {/* Date Filters */}
-        <div className="flex items-center gap-1">
-          <span className="text-muted-foreground text-[11px]">จาก:</span>
-          <Input
-            value={fromDate}
-            onChange={(e) => {
-              setFromDate(e.target.value)
-              setPage(1)
-            }}
-            placeholder="DD/MM/YY"
-            maxLength={8}
-            className="h-7 w-24 text-xs font-mono bg-background text-center"
-          />
+        <div className="flex items-center gap-1.5">
+          <span className="text-muted-foreground text-[11px] whitespace-nowrap">จาก:</span>
+          <div className="w-28">
+            <AS400DatePicker
+              value={fromDate}
+              onChange={(val) => {
+                setFromDate(val)
+                setPage(1)
+              }}
+              className="h-7 text-xs bg-background"
+            />
+          </div>
           <span className="text-muted-foreground text-[11px]">-</span>
-          <Input
-            value={toDate}
-            onChange={(e) => {
-              setToDate(e.target.value)
-              setPage(1)
-            }}
-            placeholder="DD/MM/YY"
-            maxLength={8}
-            className="h-7 w-24 text-xs font-mono bg-background text-center"
-          />
+          <div className="w-28">
+            <AS400DatePicker
+              value={toDate}
+              onChange={(val) => {
+                setToDate(val)
+                setPage(1)
+              }}
+              className="h-7 text-xs bg-background"
+            />
+          </div>
         </div>
 
         {/* Dropdown Filters */}
@@ -359,12 +395,16 @@ export function ReceiptsReportView({
                               </span>
                             ) : col.format === "badge" || col.format === "status" ? (
                               <Badge
-                                variant={val === "A" || val === "อนุมัติแล้ว" || val === "ตัดยอดแล้ว" || val === "นำฝากแล้ว" ? "default" : "secondary"}
+                                variant="outline"
                                 className={cn(
                                   "text-[10px] px-1.5 py-0 font-normal",
-                                  val === "A" || val === "ตัดยอดแล้ว" || val === "นำฝากแล้ว"
-                                    ? "bg-emerald-600 hover:bg-emerald-700 text-white"
-                                    : "bg-slate-200 text-slate-700"
+                                  val === "A" || val === "อนุมัติแล้ว" || val === "ตัดยอดแล้ว" || val === "นำฝากแล้ว" || val === "เงินสด"
+                                    ? "bg-emerald-50 text-emerald-800 border-emerald-300 dark:bg-emerald-950/40 dark:text-emerald-300"
+                                    : val === "เช็ค"
+                                    ? "bg-blue-50 text-blue-800 border-blue-300 dark:bg-blue-950/40 dark:text-blue-300 font-medium"
+                                    : val === "โอนเงิน"
+                                    ? "bg-purple-50 text-purple-800 border-purple-300 dark:bg-purple-950/40 dark:text-purple-300 font-medium"
+                                    : "bg-slate-100 text-slate-700 border-slate-300"
                                 )}
                               >
                                 {val}
@@ -389,7 +429,7 @@ export function ReceiptsReportView({
         {/* Left: Summary Metrics */}
         <div className="flex items-center gap-4 text-muted-foreground">
           <span>
-            จำนวน: <strong className="text-foreground font-mono">{items.length}</strong> รายการ
+            จำนวน: <strong className="text-foreground font-mono">{sortedItems.length}</strong> รายการ
           </span>
           {totalAmountSum > 0 && (
             <span>
@@ -400,7 +440,7 @@ export function ReceiptsReportView({
               บาท
             </span>
           )}
-          {extraTotalsRenderer && extraTotalsRenderer(items)}
+          {extraTotalsRenderer && extraTotalsRenderer(sortedItems)}
         </div>
 
         {/* Center: Pagination */}
