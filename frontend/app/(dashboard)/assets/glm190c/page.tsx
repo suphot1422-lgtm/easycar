@@ -133,9 +133,36 @@ export default function GLM190CPage() {
         setVendors(json.vendors || [])
         setAssetTypes(json.asset_types || [])
         setNextDocNo(json.next_doc_no || "")
+        return
       }
-    } catch (err) {
-      console.error("Error fetching lookups:", err)
+    } catch {
+      // Fallback below
+    }
+
+    // Graceful fallback from live endpoints
+    try {
+      const [depRes, accRes, venRes] = await Promise.all([
+        fetch(`/api/v1/codes?cid=DP`),
+        fetch(`/api/v1/gl/accounts?company_code=${companyCode}&limit=100`),
+        fetch(`/api/v1/ap/vendors?company_code=${companyCode}&limit=100`),
+      ])
+      if (depRes.ok) {
+        const dJson = await depRes.json()
+        setDepartments((dJson.items || []).map((x: any) => ({ code: x.cno, name: x.name })))
+      }
+      if (accRes.ok) {
+        const aJson = await accRes.json()
+        setAccounts((aJson.items || []).map((x: any) => ({
+          code: `${x.acc_grp}${x.acc_subgrp}${x.acc_type_code}${x.acc_running || "0000"}`.padEnd(7, "0"),
+          name: x.thai_name || "",
+        })))
+      }
+      if (venRes.ok) {
+        const vJson = await venRes.json()
+        setVendors((vJson.items || []).map((x: any) => ({ code: x.vendor_code, name: x.thai_name || x.eng_name || "" })))
+      }
+    } catch (e) {
+      console.error("Fallback lookup error:", e)
     }
   }, [companyCode])
 
@@ -151,6 +178,26 @@ export default function GLM190CPage() {
         const json = await res.json()
         setRecords(json.items || [])
         setTotalRecords(json.total || 0)
+        setSelectedRow(0)
+        setLoading(false)
+        return
+      }
+    } catch {
+      // Fallback below
+    }
+
+    // Graceful fallback from /api/v1/assets/items
+    try {
+      const grpParam = selectedGroup !== "ALL" ? `&group_code=${selectedGroup}` : ""
+      const searchParam = search.trim() ? `&search=${encodeURIComponent(search.trim())}` : ""
+      const url = `/api/v1/assets/items?company_code=${companyCode}&limit=1000${grpParam}${searchParam}`
+      const res = await fetch(url)
+      if (res.ok) {
+        const json = await res.json()
+        const allItems = json.items || []
+        setTotalRecords(allItems.length)
+        const start = (page - 1) * PAGE_SIZE
+        setRecords(allItems.slice(start, start + PAGE_SIZE))
         setSelectedRow(0)
       } else {
         setRecords([])
