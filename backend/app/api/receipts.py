@@ -113,6 +113,23 @@ class ChequeExchangeRequest(BaseModel):
     reason: Optional[str] = None
 
 
+class ChequeReturnSaveRequest(BaseModel):
+    company_code: str = "99"
+    branch_code: str = "00"
+    dn_no: Optional[str] = None
+    activity: str = "A"  # 'A' = Active, 'I' = Inactive
+    return_date: Optional[str] = None  # DD/MM/YY
+    customer_code: str
+    department_code: str = "11"
+    pay_in_type: str = "L"  # 'L' = Local, 'U' = Upcountry
+    cheque_no: str
+    bank_code: str
+    cheque_due_date: Optional[str] = None  # DD/MM/YY
+    amount: float
+    notes: Optional[str] = None
+    link_original_cheque: Optional[bool] = True
+
+
 class AdvanceApplyRequest(BaseModel):
     company_code: str = "99"
     branch_code: str = "00"
@@ -1356,6 +1373,560 @@ def exchange_cheque(
         msg = f"แลกเปลี่ยนเช็คเลขที่ {req.old_cheque_no} เป็นเงินสดเรียบร้อยแล้ว"
 
     return {"success": True, "message": msg}
+
+
+# ─── 4.1 ARM240C: เดบิตโน้ตเช็คคืน (Debit Note Cheque Return Doc Code 135) ────
+@router.get("/cheque-returns")
+def list_cheque_returns(
+    search: Optional[str] = Query(None, description="Search D/N no, Cheque no, Customer"),
+    customer_code: Optional[str] = Query(None),
+    company_code: Optional[str] = Query(None),
+    branch_code: Optional[str] = Query(None),
+    department: Optional[str] = Query(None),
+    status: Optional[str] = Query("all", description="all, active (A), inactive (I)"),
+    from_date: Optional[str] = Query(None),
+    to_date: Optional[str] = Query(None),
+    limit: int = Query(10, ge=1, le=1000),
+    offset: int = Query(0, ge=0),
+    db: Session = Depends(get_db),
+):
+    """
+    ARM240C: ดึงรายการเดบิตโน้ตเช็คคืน (D/N Cheque Return Doc Code 135)
+    AS/400 Blueprint: CUSSRC/ARM240 & ARM240S (SCRN00, SCRN01, SCRN02)
+    """
+    safe_limit = limit if isinstance(limit, int) else 10
+    safe_offset = offset if isinstance(offset, int) else 0
+    conditions = ["m.\"DCDAM1\" = '135'"]
+    params: Dict[str, Any] = {"limit": safe_limit, "offset": safe_offset}
+
+    if company_code and company_code != "ALL":
+        conditions.append('TRIM(m."CMPAM1") = :cmp')
+        params["cmp"] = company_code.strip()
+
+    if branch_code and branch_code != "ALL":
+        conditions.append('TRIM(m."BRNAM1") = :brn')
+        params["brn"] = branch_code.strip()
+
+    if customer_code:
+        conditions.append('TRIM(m."CNOAM1") = :cno')
+        params["cno"] = customer_code.strip()
+
+    if department and department != "ALL":
+        conditions.append('TRIM(m."DEPAM1") = :dep')
+        params["dep"] = department.strip()
+
+    if status and status != "all":
+        st = status.upper().strip()
+        if st in ("A", "ACTIVE", "ปกติ"):
+            conditions.append('m."STSAM1" = \'A\'')
+        elif st in ("I", "INACTIVE", "ยกเลิก"):
+            conditions.append('m."STSAM1" = \'I\'')
+
+    if from_date:
+        f_date = parse_date_to_as400(from_date)
+        if f_date:
+            conditions.append('m."CDTAM1" >= :f_date')
+            params["f_date"] = f_date
+
+    if to_date:
+        t_date = parse_date_to_as400(to_date)
+        if t_date:
+            conditions.append('m."CDTAM1" <= :t_date')
+            params["t_date"] = t_date
+
+    if search:
+        s = f"%{search.strip()}%"
+        conditions.append('(m."DNOAM1" ILIKE :s OR m."NTEAM1" ILIKE :s OR m."CNOAM1" ILIKE :s OR c."TNMCM1" ILIKE :s OR m."BNKAM1" ILIKE :s)')
+        params["s"] = s
+
+    where_clause = " AND ".join(conditions)
+
+    cust_name_expr = """
+        COALESCE(
+            NULLIF(TRIM(c."TNMCM1"), ''),
+            (SELECT NULLIF(TRIM("NARRT4"), '') FROM iszdta."BIKRT4" WHERE TRIM("CNORT4") = TRIM(m."CNOAM1") AND "NARRT4" IS NOT NULL LIMIT 1),
+            (SELECT NULLIF(TRIM("TNMSV1"), '') FROM iszdta."BIKSV1" WHERE TRIM("CNOSV1") = TRIM(m."CNOAM1") AND "TNMSV1" IS NOT NULL LIMIT 1),
+            CASE WHEN TRIM(m."CNOAM1") ~ '^2' THEN 'นิติบุคคล (' || TRIM(m."CNOAM1") || ')'
+                 WHEN TRIM(m."CNOAM1") ~ '^1' THEN 'บุคคลทั่วไป (' || TRIM(m."CNOAM1") || ')'
+                 ELSE 'ลูกค้าทั่วไป (' || TRIM(m."CNOAM1") || ')' END
+        )
+    """
+
+    sql_count = text(f"""
+        SELECT COUNT(*) as total_count, COALESCE(SUM(m."AMTAM1"), 0) as total_amount
+        FROM iszdta."BIKAM1" m
+        LEFT JOIN iszdta."BIKCM1" c ON TRIM(m."CNOAM1") = TRIM(c."CNOCM1")
+        WHERE {where_clause}
+    """)
+    totals = db.execute(sql_count, params).mappings().first()
+    total_count = totals["total_count"] if totals else 0
+    total_amount = float(totals["total_amount"]) if totals else 0.0
+
+    sql = text(f"""
+        SELECT 
+            TRIM(COALESCE(m."CMPAM1", '99')) as company_code,
+            TRIM(COALESCE(m."BRNAM1", '00')) as branch_code,
+            TRIM(COALESCE(m."DNOAM1", '')) as dn_no,
+            COALESCE(m."SEQAM1", 1) as seq_no,
+            m."CDTAM1" as return_date_raw,
+            TRIM(COALESCE(m."CNOAM1", '')) as customer_code,
+            {cust_name_expr} as customer_name,
+            TRIM(COALESCE(c."TA1CM1", '')) as customer_address1,
+            TRIM(COALESCE(c."TA2CM1", '')) as customer_address2,
+            TRIM(COALESCE(c."ENMCM1", '')) as customer_eng_name,
+            TRIM(COALESCE(m."DEPAM1", '')) as department_code,
+            TRIM(COALESCE(dp."TNMCDE", '')) as department_name,
+            TRIM(COALESCE(m."PAYAM1", 'L')) as pay_in_type,
+            TRIM(COALESCE(m."NTEAM1", '')) as cheque_no,
+            TRIM(COALESCE(m."BNKAM1", '')) as bank_code,
+            TRIM(COALESCE(bk."TNMCDE", '')) as bank_name,
+            m."DDTAM1" as cheque_due_date_raw,
+            COALESCE(m."AMTAM1", 0) as amount,
+            COALESCE(m."BALAM1", 0) as balance,
+            TRIM(COALESCE(m."STSAM1", 'A')) as raw_status
+        FROM iszdta."BIKAM1" m
+        LEFT JOIN iszdta."BIKCM1" c ON TRIM(m."CNOAM1") = TRIM(c."CNOCM1")
+        LEFT JOIN iszdta."BIKCDE" bk ON TRIM(bk."CIDCDE") = 'BK' AND TRIM(bk."CNOCDE") = TRIM(m."BNKAM1")
+        LEFT JOIN iszdta."BIKCDE" dp ON TRIM(dp."CIDCDE") = 'DP' AND TRIM(dp."CNOCDE") = TRIM(m."DEPAM1")
+        WHERE {where_clause}
+        ORDER BY 
+            m."CDTAM1" DESC,
+            m."DNOAM1" DESC
+        LIMIT :limit OFFSET :offset
+    """)
+    rows = db.execute(sql, params).mappings().fetchall()
+
+    items = []
+    for r in rows:
+        st = r["raw_status"]
+        status_text = "ปกติ (Active)" if st == "A" else "ยกเลิก (Inactive)"
+        pay_type_desc = "เงินสด / ในเขต (Local)" if r["pay_in_type"] == "L" else "เช็ค / ต่างจังหวัด (Upcountry)"
+        items.append({
+            "company_code": r["company_code"],
+            "branch_code": r["branch_code"],
+            "dn_no": r["dn_no"],
+            "seq_no": int(r["seq_no"]),
+            "doc_code": "135",
+            "doc_name": "เช็คคืน (D/N Cheque Return)",
+            "return_date": format_as400_date(r["return_date_raw"]),
+            "return_date_raw": int(r["return_date_raw"] or 0),
+            "customer_code": r["customer_code"],
+            "customer_name": r["customer_name"],
+            "customer_address1": r["customer_address1"],
+            "customer_address2": r["customer_address2"],
+            "customer_eng_name": r["customer_eng_name"],
+            "department_code": r["department_code"],
+            "department_name": r["department_name"],
+            "pay_in_type": r["pay_in_type"],
+            "pay_in_type_desc": pay_type_desc,
+            "cheque_no": r["cheque_no"],
+            "bank_code": r["bank_code"],
+            "bank_name": r["bank_name"],
+            "cheque_due_date": format_as400_date(r["cheque_due_date_raw"]),
+            "cheque_due_date_raw": int(r["cheque_due_date_raw"] or 0),
+            "amount": float(r["amount"]),
+            "balance": float(r["balance"]),
+            "status": status_text,
+            "raw_status": st,
+            "is_active": st == "A",
+        })
+
+    return {
+        "items": items,
+        "total": total_count,
+        "total_amount": total_amount,
+        "limit": safe_limit,
+        "offset": safe_offset,
+    }
+
+
+@router.get("/cheque-returns/{dn_no}")
+def get_cheque_return_detail(
+    dn_no: str,
+    company_code: Optional[str] = Query("99"),
+    db: Session = Depends(get_db),
+):
+    """
+    ARM240C: ดึงข้อมูลเดบิตโน้ตเช็คคืนรายใบ (Single D/N Cheque Return Details)
+    """
+    dno = dn_no.strip()
+    cmp = (company_code or "99").strip()
+
+    cust_name_expr = """
+        COALESCE(
+            NULLIF(TRIM(c."TNMCM1"), ''),
+            (SELECT NULLIF(TRIM("NARRT4"), '') FROM iszdta."BIKRT4" WHERE TRIM("CNORT4") = TRIM(m."CNOAM1") AND "NARRT4" IS NOT NULL LIMIT 1),
+            (SELECT NULLIF(TRIM("TNMSV1"), '') FROM iszdta."BIKSV1" WHERE TRIM("CNOSV1") = TRIM(m."CNOAM1") AND "TNMSV1" IS NOT NULL LIMIT 1),
+            CASE WHEN TRIM(m."CNOAM1") ~ '^2' THEN 'นิติบุคคล (' || TRIM(m."CNOAM1") || ')'
+                 WHEN TRIM(m."CNOAM1") ~ '^1' THEN 'บุคคลทั่วไป (' || TRIM(m."CNOAM1") || ')'
+                 ELSE 'ลูกค้าทั่วไป (' || TRIM(m."CNOAM1") || ')' END
+        )
+    """
+
+    sql = text(f"""
+        SELECT 
+            TRIM(COALESCE(m."CMPAM1", '99')) as company_code,
+            TRIM(COALESCE(m."BRNAM1", '00')) as branch_code,
+            TRIM(COALESCE(m."DNOAM1", '')) as dn_no,
+            COALESCE(m."SEQAM1", 1) as seq_no,
+            m."CDTAM1" as return_date_raw,
+            TRIM(COALESCE(m."CNOAM1", '')) as customer_code,
+            {cust_name_expr} as customer_name,
+            TRIM(COALESCE(c."TA1CM1", '')) as customer_address1,
+            TRIM(COALESCE(c."TA2CM1", '')) as customer_address2,
+            TRIM(COALESCE(c."ENMCM1", '')) as customer_eng_name,
+            TRIM(COALESCE(m."DEPAM1", '')) as department_code,
+            TRIM(COALESCE(dp."TNMCDE", '')) as department_name,
+            TRIM(COALESCE(m."PAYAM1", 'L')) as pay_in_type,
+            TRIM(COALESCE(m."NTEAM1", '')) as cheque_no,
+            TRIM(COALESCE(m."BNKAM1", '')) as bank_code,
+            TRIM(COALESCE(bk."TNMCDE", '')) as bank_name,
+            m."DDTAM1" as cheque_due_date_raw,
+            COALESCE(m."AMTAM1", 0) as amount,
+            COALESCE(m."BALAM1", 0) as balance,
+            TRIM(COALESCE(m."STSAM1", 'A')) as raw_status
+        FROM iszdta."BIKAM1" m
+        LEFT JOIN iszdta."BIKCM1" c ON TRIM(m."CNOAM1") = TRIM(c."CNOCM1")
+        LEFT JOIN iszdta."BIKCDE" bk ON TRIM(bk."CIDCDE") = 'BK' AND TRIM(bk."CNOCDE") = TRIM(m."BNKAM1")
+        LEFT JOIN iszdta."BIKCDE" dp ON TRIM(dp."CIDCDE") = 'DP' AND TRIM(dp."CNOCDE") = TRIM(m."DEPAM1")
+        WHERE m."DCDAM1" = '135' 
+          AND TRIM(m."CMPAM1") = :cmp
+          AND TRIM(m."DNOAM1") = :dno
+        LIMIT 1
+    """)
+    r = db.execute(sql, {"cmp": cmp, "dno": dno}).mappings().first()
+    if not r:
+        raise HTTPException(status_code=404, detail=f"ไม่พบใบแจ้งหนี้เช็คคืนเลขที่ {dn_no}")
+
+    st = r["raw_status"]
+    status_text = "ปกติ (Active)" if st == "A" else "ยกเลิก (Inactive)"
+    pay_type_desc = "เงินสด / ในเขต (Local)" if r["pay_in_type"] == "L" else "เช็ค / ต่างจังหวัด (Upcountry)"
+
+    return {
+        "company_code": r["company_code"],
+        "branch_code": r["branch_code"],
+        "dn_no": r["dn_no"],
+        "seq_no": int(r["seq_no"]),
+        "doc_code": "135",
+        "doc_name": "เช็คคืน (D/N Cheque Return)",
+        "return_date": format_as400_date(r["return_date_raw"]),
+        "return_date_raw": int(r["return_date_raw"] or 0),
+        "customer_code": r["customer_code"],
+        "customer_name": r["customer_name"],
+        "customer_address1": r["customer_address1"],
+        "customer_address2": r["customer_address2"],
+        "customer_eng_name": r["customer_eng_name"],
+        "department_code": r["department_code"],
+        "department_name": r["department_name"],
+        "pay_in_type": r["pay_in_type"],
+        "pay_in_type_desc": pay_type_desc,
+        "cheque_no": r["cheque_no"],
+        "bank_code": r["bank_code"],
+        "bank_name": r["bank_name"],
+        "cheque_due_date": format_as400_date(r["cheque_due_date_raw"]),
+        "cheque_due_date_raw": int(r["cheque_due_date_raw"] or 0),
+        "amount": float(r["amount"]),
+        "balance": float(r["balance"]),
+        "status": status_text,
+        "raw_status": st,
+        "is_active": st == "A",
+    }
+
+
+@router.post("/cheque-returns")
+def save_cheque_return(
+    req: ChequeReturnSaveRequest,
+    db: Session = Depends(get_db),
+):
+    """
+    ARM240C: บันทึกเดบิตโน้ตเช็คคืน (Save/Update D/N Cheque Return)
+    AS/400 Blueprint: CUSSRC/ARM240 (SUBR03: UPDAM1, UPDRT2, UPDAM3, RTNVAL)
+    """
+    cmp = (req.company_code or "99").strip()
+    brn = (req.branch_code or "00").strip()
+    activity = req.activity.upper().strip() if req.activity else "A"
+    if activity not in ("A", "I"):
+        activity = "A"
+
+    cno = req.customer_code.strip()
+    dep = (req.department_code or "11").strip()
+    pay = (req.pay_in_type or "L").upper().strip()
+    if pay not in ("L", "U"):
+        pay = "L"
+
+    chk_no = req.cheque_no.strip()[:8]
+    bnk_cd = req.bank_code.strip()[:3]
+    amount = float(req.amount or 0.0)
+
+    # Dates
+    today_num = int(datetime.now().strftime("%y%m%d"))
+    return_date_num = parse_date_to_as400(req.return_date) or today_num
+    due_date_num = parse_date_to_as400(req.cheque_due_date) or return_date_num
+    current_year = int(str(return_date_num)[:2])
+
+    # Validate Customer in BIKCM1
+    sql_cust = text("""
+        SELECT "REGCM1", "ARECM1", "SUBCM1", "AMPCM1", "CTPCM1", "CPSCM1", "TNMCM1"
+        FROM iszdta."BIKCM1"
+        WHERE TRIM("CNOCM1") = TRIM(:cno)
+        LIMIT 1
+    """)
+    cust_row = db.execute(sql_cust, {"cno": cno}).mappings().first()
+    reg = (cust_row["REGCM1"] or "")[:1] if cust_row else ""
+    are = (cust_row["ARECM1"] or "")[:1] if cust_row else ""
+    sub = (cust_row["SUBCM1"] or "")[:1] if cust_row else ""
+    amp = (cust_row["AMPCM1"] or "")[:2] if cust_row else ""
+    ctp = (cust_row["CTPCM1"] or "")[:2] if cust_row else ""
+    dtl = (cust_row["CPSCM1"] or "")[:3] if cust_row else ""
+
+    # Generate or validate dn_no
+    dno = (req.dn_no or "").strip()
+    if not dno or dno == "0" or dno == "000000":
+        sql_max = text("""
+            SELECT COALESCE(MAX(CAST(NULLIF(REGEXP_REPLACE(TRIM("DNOAM1"), '[^0-9]', '', 'g'), '') AS INTEGER)), 0)
+            FROM iszdta."BIKAM1"
+            WHERE "DCDAM1" = '135' AND TRIM("CMPAM1") = :cmp
+        """)
+        max_dno = db.execute(sql_max, {"cmp": cmp}).scalar() or 0
+        if max_dno == 0:
+            dno = "010001"
+        else:
+            dno = str(max_dno + 1).zfill(6)
+
+    dn_int = int(dno) if dno.isdigit() else 1
+
+    # Check existing in BIKAM1
+    sql_exist = text("""
+        SELECT "STSAM1", "AMTAM1", "BALAM1", "CNOAM1", "CMPAM1", "DEPAM1"
+        FROM iszdta."BIKAM1"
+        WHERE TRIM("CMPAM1") = :cmp AND "DCDAM1" = '135' AND TRIM("DNOAM1") = :dno
+        LIMIT 1
+    """)
+    existing = db.execute(sql_exist, {"cmp": cmp, "dno": dno}).mappings().first()
+
+    # Reversal if previously was active (RTNVAL)
+    if existing and existing["STSAM1"] == "A":
+        old_amt = float(existing["AMTAM1"] or 0.0)
+        old_cno = (existing["CNOAM1"] or "").strip()
+        old_acc = (existing["CMPAM1"] or "99")[:2] + (existing["DEPAM1"] or "11")[:2]
+        db.execute(text("""
+            UPDATE iszdta."BIKAM3"
+            SET "CQRAM3" = COALESCE("CQRAM3", 0) - :old_amt
+            WHERE TRIM("CNOAM3") = :cno AND TRIM("ACCAM3") = :acc
+        """), {"old_amt": old_amt, "cno": old_cno, "acc": old_acc})
+
+    if activity == "A":
+        # 1. BIKAM1 (UPDAM1)
+        if existing:
+            db.execute(text("""
+                UPDATE iszdta."BIKAM1"
+                SET "STSAM1" = 'A',
+                    "CDTAM1" = :cdt,
+                    "IDTAM1" = :cdt,
+                    "CNOAM1" = :cno,
+                    "DEPAM1" = :dep,
+                    "PAYAM1" = :pay,
+                    "BNKAM1" = :bnk,
+                    "NTEAM1" = :chk,
+                    "DDTAM1" = :due,
+                    "AMTAM1" = :amt,
+                    "BALAM1" = :amt,
+                    "REGAM1" = :reg,
+                    "AREAM1" = :are,
+                    "SUBAM1" = :sub,
+                    "AMPAM1" = :amp,
+                    "CTPAM1" = :ctp,
+                    "DTLAM1" = :dtl
+                WHERE TRIM("CMPAM1") = :cmp AND "DCDAM1" = '135' AND TRIM("DNOAM1") = :dno
+            """), {
+                "cmp": cmp, "dno": dno, "cdt": return_date_num, "cno": cno, "dep": dep,
+                "pay": pay, "bnk": bnk_cd, "chk": chk_no, "due": due_date_num,
+                "amt": amount, "reg": reg, "are": are, "sub": sub, "amp": amp,
+                "ctp": ctp, "dtl": dtl
+            })
+        else:
+            db.execute(text("""
+                INSERT INTO iszdta."BIKAM1" (
+                    "STSAM1", "YARAM1", "CNOAM1", "CMPAM1", "IDTAM1", "DCDAM1", "DNOAM1", 
+                    "SEQAM1", "BRNAM1", "DEPAM1", "PRTAM1", "PRCAM1", "CQPAM1", "CQSAM1", 
+                    "ATPAM1", "AMTAM1", "BALAM1", "REGAM1", "AREAM1", "SUBAM1", "AMPAM1", 
+                    "CTPAM1", "DTLAM1", "CDTAM1", "BNKAM1", "NTEAM1", "PAYAM1", "NTYAM1", "DDTAM1"
+                ) VALUES (
+                    'A', :yar, :cno, :cmp, :cdt, '135', :dno,
+                    1, :brn, :dep, 'N', 'U', 'U', 'P',
+                    'C', :amt, :amt, :reg, :are, :sub, :amp,
+                    :ctp, :dtl, :cdt, :bnk, :chk, :pay, '3', :due
+                )
+            """), {
+                "yar": current_year, "cno": cno, "cmp": cmp, "cdt": return_date_num,
+                "dno": dno, "brn": brn, "dep": dep, "amt": amount,
+                "reg": reg, "are": are, "sub": sub, "amp": amp, "ctp": ctp, "dtl": dtl,
+                "bnk": bnk_cd, "chk": chk_no, "pay": pay, "due": due_date_num
+            })
+
+        # 2. BIKRT2 (UPDRT2)
+        sql_rt2_exist = text("""
+            SELECT 1 FROM iszdta."BIKRT2" 
+            WHERE TRIM("CMPRT2") = :cmp AND "DCDRT2" = '135' AND "DNORT2" = :dn_int
+            LIMIT 1
+        """)
+        rt2_exist = db.execute(sql_rt2_exist, {"cmp": cmp, "dn_int": dn_int}).scalar()
+        if rt2_exist:
+            db.execute(text("""
+                UPDATE iszdta."BIKRT2"
+                SET "STSRT2" = 'A',
+                    "CNORT2" = :cno,
+                    "DEPRT2" = :dep,
+                    "IDTRT2" = :cdt,
+                    "AMTRT2" = :amt,
+                    "PINRT2" = :pay,
+                    "BAKRT2" = :bnk,
+                    "NOTRT2" = :chk,
+                    "DDTRT2" = :due,
+                    "REGRT2" = :reg,
+                    "ARERT2" = :are,
+                    "SUBRT2" = :sub,
+                    "AMPRT2" = :amp,
+                    "CTPRT2" = :ctp,
+                    "CPSRT2" = :dtl
+                WHERE TRIM("CMPRT2") = :cmp AND "DCDRT2" = '135' AND "DNORT2" = :dn_int
+            """), {
+                "cmp": cmp, "dn_int": dn_int, "cno": cno, "dep": dep, "cdt": return_date_num,
+                "amt": amount, "pay": pay, "bnk": bnk_cd, "chk": chk_no, "due": due_date_num,
+                "reg": reg, "are": are, "sub": sub, "amp": amp, "ctp": ctp, "dtl": dtl
+            })
+        else:
+            db.execute(text("""
+                INSERT INTO iszdta."BIKRT2" (
+                    "STSRT2", "YARRT2", "CMPRT2", "BRNRT2", "CNORT2", "DEPRT2", "IDTRT2", 
+                    "DCDRT2", "DNORT2", "SEQRT2", "ATPRT2", "AMTRT2", "REGRT2", "ARERT2", 
+                    "SUBRT2", "AMPRT2", "CTPRT2", "CPSRT2", "DDTRT2", "PINRT2", "BAKRT2", 
+                    "NOTRT2", "NTYRT2"
+                ) VALUES (
+                    'A', :yar, :cmp, :brn, :cno, :dep, :cdt,
+                    '135', :dn_int, 1, 'D', :amt, :reg, :are,
+                    :sub, :amp, :ctp, :dtl, :due, :pay, :bnk,
+                    :chk, '3'
+                )
+            """), {
+                "yar": current_year, "cmp": cmp, "brn": brn, "cno": cno, "dep": dep,
+                "cdt": return_date_num, "dn_int": dn_int, "amt": amount,
+                "reg": reg, "are": are, "sub": sub, "amp": amp, "ctp": ctp, "dtl": dtl,
+                "due": due_date_num, "pay": pay, "bnk": bnk_cd, "chk": chk_no
+            })
+
+        # 3. BIKAM3 (UPDAM3)
+        acc = cmp[:2] + dep[:2]
+        sql_am3_exist = text('SELECT 1 FROM iszdta."BIKAM3" WHERE TRIM("CNOAM3") = :cno AND TRIM("ACCAM3") = :acc LIMIT 1')
+        am3_exist = db.execute(sql_am3_exist, {"cno": cno, "acc": acc}).scalar()
+        if am3_exist:
+            db.execute(text("""
+                UPDATE iszdta."BIKAM3"
+                SET "CQRAM3" = COALESCE("CQRAM3", 0) + :amt
+                WHERE TRIM("CNOAM3") = :cno AND TRIM("ACCAM3") = :acc
+            """), {"amt": amount, "cno": cno, "acc": acc})
+        else:
+            db.execute(text("""
+                INSERT INTO iszdta."BIKAM3" (
+                    "CNOAM3", "ACCAM3", "CQRAM3", "CRTAM3", "CRLAM3", "BFIAM3", "MINAM3", 
+                    "MRCAM3", "MCHAM3", "MDNAM3", "MCNAM3", "MAJAM3", "MDSAM3", "MITAM3", 
+                    "PDCAM3", "UNCAM3", "ADNAM3", "ACNAM3", "ARCAM3", "YSLAM3", "YRCAM3"
+                ) VALUES (
+                    :cno, :acc, :amt, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
+                )
+            """), {"cno": cno, "acc": acc, "amt": amount})
+
+        # 4. Link original cheque if requested
+        if req.link_original_cheque and chk_no:
+            db.execute(text("""
+                UPDATE iszdta."BIKAM1"
+                SET "CQSAM1" = 'R', "PRCAM1" = 'R'
+                WHERE TRIM("NTEAM1") = TRIM(:chk) AND "DCDAM1" <> '135'
+            """), {"chk": chk_no})
+
+        db.commit()
+        return {
+            "success": True,
+            "message": f"บันทึกใบแจ้งหนี้เดบิตโน้ตเช็คคืนเลขที่ {dno} เรียบร้อยแล้ว (รหัสเอกสาร 135)",
+            "dn_no": dno,
+            "status": "A",
+        }
+
+    else:
+        # activity == 'I' (Inactive / Cancel D/N Cheque Return)
+        db.execute(text("""
+            UPDATE iszdta."BIKAM1"
+            SET "STSAM1" = 'I'
+            WHERE TRIM("CMPAM1") = :cmp AND "DCDAM1" = '135' AND TRIM("DNOAM1") = :dno
+        """), {"cmp": cmp, "dno": dno})
+
+        db.execute(text("""
+            UPDATE iszdta."BIKRT2"
+            SET "STSRT2" = 'I'
+            WHERE TRIM("CMPRT2") = :cmp AND "DCDRT2" = '135' AND "DNORT2" = :dn_int
+        """), {"cmp": cmp, "dn_int": dn_int})
+
+        # Revert linked original cheque
+        if chk_no:
+            db.execute(text("""
+                UPDATE iszdta."BIKAM1"
+                SET "CQSAM1" = 'E', "PRCAM1" = 'U'
+                WHERE TRIM("NTEAM1") = TRIM(:chk) AND "DCDAM1" <> '135' AND "CQSAM1" = 'R'
+            """), {"chk": chk_no})
+
+        db.commit()
+        return {
+            "success": True,
+            "message": f"ยกเลิกใบแจ้งหนี้เดบิตโน้ตเช็คคืนเลขที่ {dno} เรียบร้อยแล้ว (สถานะ I)",
+            "dn_no": dno,
+            "status": "I",
+        }
+
+
+@router.post("/cheque-returns/{dn_no}/toggle-status")
+def toggle_cheque_return_status(
+    dn_no: str,
+    company_code: Optional[str] = Query("99"),
+    db: Session = Depends(get_db),
+):
+    """
+    ARM240C: สลับสถานะเดบิตโน้ตเช็คคืน (Active 'A' <-> Inactive 'I')
+    """
+    dno = dn_no.strip()
+    cmp = (company_code or "99").strip()
+    sql = text('SELECT "STSAM1", "AMTAM1", "CNOAM1", "DEPAM1", "NTEAM1" FROM iszdta."BIKAM1" WHERE TRIM("CMPAM1") = :cmp AND "DCDAM1" = \'135\' AND TRIM("DNOAM1") = :dno LIMIT 1')
+    r = db.execute(sql, {"cmp": cmp, "dno": dno}).mappings().first()
+    if not r:
+        raise HTTPException(status_code=404, detail=f"ไม่พบใบแจ้งหนี้เช็คคืนเลขที่ {dn_no}")
+
+    current_status = r["STSAM1"]
+    new_status = "I" if current_status == "A" else "A"
+    amt = float(r["AMTAM1"] or 0.0)
+    cno = (r["CNOAM1"] or "").strip()
+    dep = (r["DEPAM1"] or "11").strip()
+    acc = cmp[:2] + dep[:2]
+    chk_no = (r["NTEAM1"] or "").strip()
+    dn_int = int(dno) if dno.isdigit() else 1
+
+    if new_status == "I":
+        # Subtract from BIKAM3
+        db.execute(text('UPDATE iszdta."BIKAM3" SET "CQRAM3" = COALESCE("CQRAM3", 0) - :amt WHERE TRIM("CNOAM3") = :cno AND TRIM("ACCAM3") = :acc'), {"amt": amt, "cno": cno, "acc": acc})
+        db.execute(text('UPDATE iszdta."BIKAM1" SET "STSAM1" = \'I\' WHERE TRIM("CMPAM1") = :cmp AND "DCDAM1" = \'135\' AND TRIM("DNOAM1") = :dno'), {"cmp": cmp, "dno": dno})
+        db.execute(text('UPDATE iszdta."BIKRT2" SET "STSRT2" = \'I\' WHERE TRIM("CMPRT2") = :cmp AND "DCDRT2" = \'135\' AND "DNORT2" = :dn_int'), {"cmp": cmp, "dn_int": dn_int})
+        if chk_no:
+            db.execute(text('UPDATE iszdta."BIKAM1" SET "CQSAM1" = \'E\', "PRCAM1" = \'U\' WHERE TRIM("NTEAM1") = TRIM(:chk) AND "DCDAM1" <> \'135\' AND "CQSAM1" = \'R\''), {"chk": chk_no})
+        msg = f"ยกเลิกใบแจ้งหนี้เดบิตโน้ตเช็คคืนเลขที่ {dno} สำเร็จ"
+    else:
+        # Add to BIKAM3
+        db.execute(text('UPDATE iszdta."BIKAM3" SET "CQRAM3" = COALESCE("CQRAM3", 0) + :amt WHERE TRIM("CNOAM3") = :cno AND TRIM("ACCAM3") = :acc'), {"amt": amt, "cno": cno, "acc": acc})
+        db.execute(text('UPDATE iszdta."BIKAM1" SET "STSAM1" = \'A\' WHERE TRIM("CMPAM1") = :cmp AND "DCDAM1" = \'135\' AND TRIM("DNOAM1") = :dno'), {"cmp": cmp, "dno": dno})
+        db.execute(text('UPDATE iszdta."BIKRT2" SET "STSRT2" = \'A\' WHERE TRIM("CMPRT2") = :cmp AND "DCDRT2" = \'135\' AND "DNORT2" = :dn_int'), {"cmp": cmp, "dn_int": dn_int})
+        if chk_no:
+            db.execute(text('UPDATE iszdta."BIKAM1" SET "CQSAM1" = \'R\', "PRCAM1" = \'R\' WHERE TRIM("NTEAM1") = TRIM(:chk) AND "DCDAM1" <> \'135\''), {"chk": chk_no})
+        msg = f"เปิดใช้งานใบแจ้งหนี้เดบิตโน้ตเช็คคืนเลขที่ {dno} สำเร็จ"
+
+    db.commit()
+    return {"success": True, "message": msg, "new_status": new_status}
 
 
 # ─── 5. ARM230C: เงินรับล่วงหน้าและเครดิตโน้ต (Advance Receipts & Deposits) ────
