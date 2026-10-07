@@ -20,7 +20,6 @@ import {
   FileSpreadsheet,
   ChevronLeft,
   ChevronRight,
-  ArrowLeft,
   Layers,
   Building2,
 } from "lucide-react"
@@ -209,7 +208,25 @@ export function AssetReportView({
       summary: {
         ...(totalCostSum > 0 ? { "ราคาทุนรวม": formatCurrency(totalCostSum) } : {}),
         ...(totalNbvSum > 0 ? { "มูลค่าสุทธิตามบัญชีรวม": formatCurrency(totalNbvSum) } : {}),
-        ...(totalAmount > 0 && totalAmount !== totalCostSum ? { "ยอดเงิ�      {/* ── Screen Header ── */}
+        ...(totalAmount > 0 && totalAmount !== totalCostSum ? { "ยอดเงินรวม": formatCurrency(totalAmount) } : {}),
+      },
+    })
+  }
+
+  const handlePrint = () => {
+    if (printAreaRef.current) {
+      printElementContent(printAreaRef.current, `${programCode}_${programTitle}`)
+    }
+  }
+
+  const handleRowDoubleClick = (row: any) => {
+    setPreviewItem(row)
+    setIsPreviewOpen(true)
+  }
+
+  return (
+    <div className="flex flex-col min-h-[calc(100vh-3.5rem)] bg-slate-50 dark:bg-slate-950 font-sans">
+      {/* ── Screen Header ── */}
       <header className="bg-slate-900 text-white px-4 py-2 flex items-center justify-between border-b border-slate-800 shrink-0">
         <div className="flex items-center gap-2">
           <span className="font-mono font-bold text-rose-400 bg-rose-950/60 border border-rose-800/80 px-2 py-0.5 rounded text-xs">
@@ -218,16 +235,6 @@ export function AssetReportView({
           <h1 className="text-sm font-semibold tracking-wide text-slate-100">
             {programTitle}
           </h1>
-        </div>
-        <div className="flex items-center gap-3">bg-slate-700" />
-          <div className="flex items-center gap-2">
-            <span className="font-mono font-bold text-rose-400 bg-rose-950/60 border border-rose-800/80 px-2 py-0.5 rounded text-xs">
-              {programCode}
-            </span>
-            <h1 className="text-sm font-semibold tracking-wide text-slate-100">
-              {programTitle}
-            </h1>
-          </div>
         </div>
 
         <div className="flex items-center gap-3">
