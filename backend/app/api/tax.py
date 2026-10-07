@@ -215,7 +215,7 @@ def get_pending_deliveries(
 ):
     try:
         cmp_code = (company_code or "99").strip()
-        where_clauses = ['TRIM(ym."CMPYM1") = :cmp', '(ym."INVYM1" = 0 OR ym."INVYM1" IS NULL)']
+        where_clauses = ['TRIM(ym."CMPYM1") = :cmp', "(TRIM(CAST(ym.\"INVYM1\" AS VARCHAR)) IN ('0', '') OR ym.\"INVYM1\" IS NULL)"]
         params: Dict[str, Any] = {"cmp": cmp_code, "limit": limit, "offset": offset}
 
         if vendor_code and isinstance(vendor_code, str) and vendor_code.strip() and vendor_code != "ALL":
@@ -595,7 +595,7 @@ def get_undue_tax(
                 COALESCE(ym."DEPYM1", '03') as department_code
             FROM iszdta."BIKYM1" ym
             LEFT JOIN iszdta."BIKVM1" vm ON TRIM(ym."VNOYM1") = TRIM(vm."VNOVM1")
-            WHERE TRIM(ym."CMPYM1") = :cmp AND (ym."INVYM1" = 0 OR ym."INVYM1" IS NULL)
+            WHERE TRIM(ym."CMPYM1") = :cmp AND (TRIM(CAST(ym."INVYM1" AS VARCHAR)) IN ('0', '') OR ym."INVYM1" IS NULL)
             ORDER BY ym."DDTYM1" DESC, ym."DNOYM1" ASC
             LIMIT 100
         """
