@@ -14,6 +14,10 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import {
+  Dialog,
+  DialogContent,
+} from "@/components/ui/dialog"
+import {
   Search,
   RefreshCw,
   Printer,
@@ -22,8 +26,10 @@ import {
   ChevronLeft,
   ChevronRight,
   Plus,
+  FileText,
+  X,
 } from "lucide-react"
-import { formatCurrency, cn, as400SortCompare } from "@/lib/utils"
+import { formatCurrency, cn, as400SortCompare, thaiBahtText } from "@/lib/utils"
 import { exportReportToExcel } from "@/lib/report-exporter"
 import { AS400DatePicker } from "@/components/ui/as400-date-picker"
 
@@ -61,6 +67,111 @@ export interface ReceiptsReportViewProps {
 // Strictly 10 rows per page per AGENTS.md AS/400 Gold Standard
 const PAGE_SIZE = 10
 
+// Isolated Printable Iframe Function to Guarantee Crisp Print Without Blank Pages
+function printElementContent(elementId: string, title: string, orientation: "portrait" | "landscape" = "portrait") {
+  const content = document.getElementById(elementId)
+  if (!content) return
+
+  const iframe = document.createElement("iframe")
+  iframe.style.position = "fixed"
+  iframe.style.right = "0"
+  iframe.style.bottom = "0"
+  iframe.style.width = "0"
+  iframe.style.height = "0"
+  iframe.style.border = "none"
+  document.body.appendChild(iframe)
+
+  const doc = iframe.contentWindow?.document
+  if (!doc) return
+
+  doc.open()
+  doc.write(`
+    <!DOCTYPE html>
+    <html>
+      <head>
+        <title>${title}</title>
+        <meta charset="utf-8" />
+        <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+        <script src="https://cdn.tailwindcss.com"></script>
+        <style>
+          @page { size: A4 ${orientation}; margin: ${orientation === "landscape" ? "8mm 10mm" : "12mm 15mm"}; }
+          body { font-family: 'Sarabun', -apple-system, BlinkMacSystemFont, sans-serif; background: #fff; color: #000; margin: 0; padding: 12px; }
+          .font-mono { font-family: 'JetBrains Mono', monospace; }
+          table { border-collapse: collapse; width: 100%; margin-top: 6px; margin-bottom: 6px; font-size: 11px; }
+          th, td { border: 1px solid #cbd5e1; padding: 4px 6px; }
+          th { background-color: #f8fafc; font-weight: 600; }
+          .text-right { text-align: right; }
+          .text-center { text-align: center; }
+          .text-left { text-align: left; }
+          .font-bold { font-weight: bold; }
+          .font-semibold { font-weight: 600; }
+          .font-medium { font-weight: 500; }
+          .text-xs { font-size: 11px; }
+          .text-sm { font-size: 13px; }
+          .text-base { font-size: 15px; }
+          .text-lg { font-size: 17px; }
+          .flex { display: flex; }
+          .items-center { align-items: center; }
+          .justify-between { justify-content: space-between; }
+          .justify-end { justify-content: flex-end; }
+          .grid { display: grid; }
+          .grid-cols-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+          .grid-cols-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+          .grid-cols-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+          .gap-2 { gap: 8px; }
+          .gap-4 { gap: 16px; }
+          .border { border: 1px solid #cbd5e1; }
+          .border-b { border-bottom: 1px solid #cbd5e1; }
+          .border-t { border-top: 1px solid #cbd5e1; }
+          .rounded { border-radius: 4px; }
+          .p-2 { padding: 8px; }
+          .p-4 { padding: 16px; }
+          .p-6 { padding: 24px; }
+          .py-1 { padding-top: 4px; padding-bottom: 4px; }
+          .px-2 { padding-left: 8px; padding-right: 8px; }
+          .mb-1 { margin-bottom: 4px; }
+          .mb-2 { margin-bottom: 8px; }
+          .mb-3 { margin-bottom: 12px; }
+          .mb-4 { margin-bottom: 16px; }
+          .mt-2 { margin-top: 8px; }
+          .mt-auto { margin-top: auto; }
+          .bg-slate-50 { background-color: #f8fafc; }
+          .bg-slate-100 { background-color: #f1f5f9; }
+          .bg-white { background-color: #ffffff; }
+          .text-slate-500 { color: #64748b; }
+          .text-slate-600 { color: #475569; }
+          .text-slate-700 { color: #334155; }
+          .text-slate-800 { color: #1e293b; }
+          .text-slate-900 { color: #0f172a; }
+          .text-emerald-800 { color: #065f46; }
+          .border-slate-200 { border-color: #e2e8f0; }
+          .border-slate-300 { border-color: #cbd5e1; }
+          .border-slate-400 { border-color: #94a3b8; }
+          @media print {
+            body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+          }
+        </style>
+      </head>
+      <body>
+        <div class="p-2">
+          ${content.innerHTML}
+        </div>
+      </body>
+    </html>
+  `)
+  doc.close()
+
+  setTimeout(() => {
+    iframe.contentWindow?.focus()
+    iframe.contentWindow?.print()
+    setTimeout(() => {
+      if (document.body.contains(iframe)) {
+        document.body.removeChild(iframe)
+      }
+    }, 2000)
+  }, 400)
+}
+
 export function ReceiptsReportView({
   programCode,
   programTitle,
@@ -85,6 +196,14 @@ export function ReceiptsReportView({
   const [toDate, setToDate] = useState("")
   const [page, setPage] = useState(1)
   const [selectedRowIndex, setSelectedRowIndex] = useState<number | null>(null)
+  const [selectedVoucher, setSelectedVoucher] = useState<any | null>(null)
+  const [voucherModalOpen, setVoucherModalOpen] = useState(false)
+  const [reportModalOpen, setReportModalOpen] = useState(false)
+
+  const handleOpenVoucher = (row: any) => {
+    setSelectedVoucher(row)
+    setVoucherModalOpen(true)
+  }
 
   const fetchData = useCallback(async () => {
     setLoading(true)
@@ -142,6 +261,7 @@ export function ReceiptsReportView({
       )
     }
     Object.entries(filters).forEach(([k, v]) => {
+      if (k === "report_type") return
       if (v && v !== "ALL" && result.length > 0 && k in result[0]) {
         result = result.filter((item) => String(item[k] || "") === v)
       }
@@ -302,6 +422,11 @@ export function ReceiptsReportView({
             </select>
           </div>
         ))}
+
+        <div className="ml-auto hidden md:flex items-center gap-1.5 text-[11px] text-muted-foreground font-normal">
+          <FileText className="h-3.5 w-3.5 text-blue-600" />
+          <span>ดับเบิลคลิกที่รายการเพื่อดูตัวอย่างเอกสารก่อนพิมพ์</span>
+        </div>
       </div>
 
       {/* Data Table */}
@@ -357,13 +482,15 @@ export function ReceiptsReportView({
                     <TableRow
                       key={item.billing_no || item.receipt_no || item.cheque_no || item.advance_no || globalIdx}
                       className={cn(
-                        "h-8 border-b border-border/40 text-xs transition-colors hover:bg-muted/40 cursor-pointer",
+                        "h-8 border-b border-border/40 text-xs transition-colors hover:bg-muted/40 cursor-pointer select-none",
                         isSelected && "bg-blue-50/80 dark:bg-blue-950/40 font-medium"
                       )}
                       onClick={() => {
                         setSelectedRowIndex(globalIdx)
                         if (onRowClick) onRowClick(item)
                       }}
+                      onDoubleClick={() => handleOpenVoucher(item)}
+                      title="ดับเบิลคลิกเพื่อดูตัวอย่างเอกสารก่อนพิมพ์"
                     >
                       <TableCell className="h-8 py-1 px-2.5 text-center text-muted-foreground font-mono text-[11px]">
                         {globalIdx + 1}
@@ -474,7 +601,7 @@ export function ReceiptsReportView({
             size="sm"
             variant="outline"
             className="h-7 text-xs px-2.5 gap-1.5 border-slate-300"
-            onClick={handlePrint}
+            onClick={() => setReportModalOpen(true)}
           >
             <Printer className="h-3.5 w-3.5 text-slate-600" />
             พิมพ์รายงาน
@@ -499,6 +626,423 @@ export function ReceiptsReportView({
           </Button>
         </div>
       </div>
+
+      {/* ─── Voucher Preview Modal (Double Click to View Before Print) ─── */}
+      <Dialog open={voucherModalOpen} onOpenChange={setVoucherModalOpen}>
+        <DialogContent className="max-w-3xl max-h-[92vh] p-0 overflow-hidden flex flex-col bg-slate-100 dark:bg-slate-900 border-slate-300 shadow-2xl">
+          {/* Header */}
+          <div className="flex items-center justify-between px-4 py-2.5 bg-slate-900 text-white shrink-0">
+            <div className="flex items-center gap-2">
+              <FileText className="h-4 w-4 text-emerald-400" />
+              <span className="font-semibold text-sm">
+                ตัวอย่างเอกสารก่อนพิมพ์ —{" "}
+                {selectedVoucher?.billing_no
+                  ? `ใบวางบิล #${selectedVoucher.billing_no}`
+                  : selectedVoucher?.receipt_no
+                  ? `ใบเสร็จรับเงิน #${selectedVoucher.receipt_no}`
+                  : `เอกสาร #${selectedVoucher?.doc_code || ""}`}
+              </span>
+            </div>
+            <button
+              onClick={() => setVoucherModalOpen(false)}
+              className="text-slate-400 hover:text-white rounded p-1 transition-colors"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+
+          {/* Document Body (Printable Paper Card) */}
+          <div className="flex-1 overflow-auto p-4 md:p-6 flex justify-center bg-slate-200/70 dark:bg-slate-950">
+            <div
+              id="printable-voucher-card"
+              className="w-full max-w-2xl bg-white text-slate-900 p-6 rounded shadow-md border border-slate-300 text-xs flex flex-col"
+              style={{ minHeight: "560px" }}
+            >
+              {/* Company & Document Header */}
+              <div className="flex justify-between items-start border-b border-slate-300 pb-3 mb-3">
+                <div>
+                  <h2 className="text-base font-bold text-slate-900">บริษัท ระยองอีซูซุเซลส์ จำกัด</h2>
+                  <p className="text-[11px] text-slate-600">
+                    สำนักงานใหญ่: 99 หมู่ 1 ต.เชิงเนิน อ.เมืองระยอง จ.ระยอง 21000
+                  </p>
+                  <p className="text-[11px] text-slate-600 font-mono">
+                    เลขประจำตัวผู้เสียภาษี: 0215536000155
+                  </p>
+                </div>
+                <div className="text-right">
+                  <div className="inline-block px-3 py-1 bg-slate-900 text-white font-bold text-xs rounded mb-1">
+                    {selectedVoucher?.billing_no
+                      ? "ใบวางบิล / ใบแจ้งหนี้"
+                      : "ใบสำคัญรับเงิน / ใบเสร็จรับเงิน"}
+                  </div>
+                  <p className="text-[11px] text-slate-700 font-mono">
+                    <strong>เลขที่:</strong>{" "}
+                    {selectedVoucher?.billing_no || selectedVoucher?.receipt_no || "-"}
+                  </p>
+                  <p className="text-[11px] text-slate-700 font-mono">
+                    <strong>วันที่:</strong>{" "}
+                    {selectedVoucher?.billing_date || selectedVoucher?.receipt_date || "-"}
+                  </p>
+                </div>
+              </div>
+
+              {/* Customer Info Box */}
+              <div className="bg-slate-50 border border-slate-200 rounded p-2.5 mb-3 grid grid-cols-2 gap-2 text-xs">
+                <div>
+                  <span className="text-slate-500 text-[11px]">รหัสลูกค้า:</span>{" "}
+                  <strong className="font-mono text-slate-900">
+                    {selectedVoucher?.customer_code || "-"}
+                  </strong>
+                </div>
+                <div>
+                  <span className="text-slate-500 text-[11px]">แผนก:</span>{" "}
+                  <strong className="text-slate-900">
+                    {selectedVoucher?.department_name || selectedVoucher?.department || "-"}
+                  </strong>
+                </div>
+                <div className="col-span-2">
+                  <span className="text-slate-500 text-[11px]">ชื่อลูกค้า:</span>{" "}
+                  <strong className="text-slate-900">
+                    {selectedVoucher?.customer_name || "-"}
+                  </strong>
+                </div>
+                {selectedVoucher?.payment_type_name && (
+                  <div>
+                    <span className="text-slate-500 text-[11px]">ประเภทการชำระ:</span>{" "}
+                    <strong className="text-slate-900">
+                      {selectedVoucher.payment_type_name}
+                    </strong>
+                  </div>
+                )}
+                {selectedVoucher?.bank_code && (
+                  <div>
+                    <span className="text-slate-500 text-[11px]">ธนาคาร:</span>{" "}
+                    <strong className="text-slate-900">
+                      {selectedVoucher.bank_name ? `${selectedVoucher.bank_code} — ${selectedVoucher.bank_name}` : selectedVoucher.bank_code}
+                    </strong>
+                  </div>
+                )}
+                {selectedVoucher?.cheque_no && (
+                  <div>
+                    <span className="text-slate-500 text-[11px]">เลขที่เช็ค:</span>{" "}
+                    <strong className="font-mono text-slate-900">
+                      {selectedVoucher.cheque_no}
+                    </strong>
+                  </div>
+                )}
+                {selectedVoucher?.due_date && (
+                  <div>
+                    <span className="text-slate-500 text-[11px]">วันครบกำหนดชำระ:</span>{" "}
+                    <strong className="font-mono text-slate-900">
+                      {selectedVoucher.due_date}
+                    </strong>
+                  </div>
+                )}
+              </div>
+
+              {/* Items Table */}
+              <div className="flex-1 mb-3">
+                <table className="w-full border-collapse border border-slate-300 text-xs">
+                  <thead>
+                    <tr className="bg-slate-100 text-slate-800">
+                      <th className="border border-slate-300 p-1.5 text-center w-12 font-semibold">
+                        ลำดับ
+                      </th>
+                      <th className="border border-slate-300 p-1.5 text-center font-semibold">
+                        เอกสาร / ใบกำกับภาษีอ้างอิง
+                      </th>
+                      <th className="border border-slate-300 p-1.5 text-center w-24 font-semibold">
+                        รหัสเอกสาร
+                      </th>
+                      <th className="border border-slate-300 p-1.5 text-center w-28 font-semibold">
+                        {selectedVoucher?.billing_no ? "วันครบกำหนด" : "วันที่รับเงิน"}
+                      </th>
+                      <th className="border border-slate-300 p-1.5 text-right w-36 font-semibold">
+                        จำนวนเงิน (บาท)
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td className="border border-slate-300 p-2 text-center font-mono">1</td>
+                      <td className="border border-slate-300 p-2 font-mono">
+                        {selectedVoucher?.ref_invoice_no || selectedVoucher?.invoice_no || "-"}
+                      </td>
+                      <td className="border border-slate-300 p-2 text-center font-mono">
+                        {selectedVoucher?.doc_code || selectedVoucher?.receipt_doc_code || "125"}
+                      </td>
+                      <td className="border border-slate-300 p-2 text-center font-mono">
+                        {selectedVoucher?.due_date || selectedVoucher?.receipt_date || "-"}
+                      </td>
+                      <td className="border border-slate-300 p-2 text-right font-mono font-bold text-slate-900">
+                        {formatCurrency(selectedVoucher?.amount || 0)}
+                      </td>
+                    </tr>
+                    {/* Blank spacer rows to give authentic paper look */}
+                    <tr className="h-10 text-transparent">
+                      <td className="border border-slate-300">.</td>
+                      <td className="border border-slate-300">.</td>
+                      <td className="border border-slate-300">.</td>
+                      <td className="border border-slate-300">.</td>
+                      <td className="border border-slate-300">.</td>
+                    </tr>
+                  </tbody>
+                  <tfoot>
+                    <tr className="bg-slate-50 font-bold">
+                      <td
+                        colSpan={4}
+                        className="border border-slate-300 p-2 text-right text-slate-700"
+                      >
+                        ยอดเงินรวมสุทธิทั้งสิ้น (Net Total):
+                      </td>
+                      <td className="border border-slate-300 p-2 text-right font-mono text-emerald-800 text-sm">
+                        {formatCurrency(selectedVoucher?.amount || 0)}
+                      </td>
+                    </tr>
+                  </tfoot>
+                </table>
+
+                {/* Amount in Thai Words */}
+                <div className="bg-slate-50 border border-slate-200 rounded p-2 text-xs flex items-center justify-between mt-2">
+                  <span className="text-slate-600 font-medium">จำนวนเงินตัวหนังสือ:</span>
+                  <span className="font-bold text-slate-900">
+                    ({thaiBahtText(selectedVoucher?.amount || 0)})
+                  </span>
+                </div>
+              </div>
+
+              {/* Signatures Section */}
+              <div className="pt-4 border-t border-slate-300 mt-auto">
+                <div className="grid grid-cols-4 gap-4 text-center text-[10px]">
+                  <div>
+                    <div className="h-12 border-b border-dashed border-slate-400 mb-1"></div>
+                    <p className="font-semibold text-slate-800">ผู้จัดทำ</p>
+                    <p className="text-slate-500 font-mono">วันที่ ..../..../....</p>
+                  </div>
+                  <div>
+                    <div className="h-12 border-b border-dashed border-slate-400 mb-1"></div>
+                    <p className="font-semibold text-slate-800">ผู้ตรวจสอบ</p>
+                    <p className="text-slate-500 font-mono">วันที่ ..../..../....</p>
+                  </div>
+                  <div>
+                    <div className="h-12 border-b border-dashed border-slate-400 mb-1"></div>
+                    <p className="font-semibold text-slate-800">
+                      {selectedVoucher?.billing_no ? "ผู้รับวางบิล" : "ผู้รับเงิน"}
+                    </p>
+                    <p className="text-slate-500 font-mono">วันที่ ..../..../....</p>
+                  </div>
+                  <div>
+                    <div className="h-12 border-b border-dashed border-slate-400 mb-1"></div>
+                    <p className="font-semibold text-slate-800">ผู้มีอำนาจลงนาม</p>
+                    <p className="text-slate-500 font-mono">วันที่ ..../..../....</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Modal Footer */}
+          <div className="flex items-center justify-between px-4 py-2.5 bg-slate-50 dark:bg-slate-900 border-t border-slate-300 shrink-0">
+            <span className="text-xs text-muted-foreground">
+              สามารถกดปุ่มสั่งพิมพ์เพื่อพิมพ์เอกสารนี้แยกเป็นใบเดี่ยวได้ทันที
+            </span>
+            <div className="flex items-center gap-2">
+              <Button
+                size="sm"
+                variant="outline"
+                className="h-7 text-xs px-3"
+                onClick={() => setVoucherModalOpen(false)}
+              >
+                ปิดหน้าต่าง
+              </Button>
+              <Button
+                size="sm"
+                className="h-7 text-xs px-3 gap-1.5 bg-slate-900 hover:bg-slate-800 text-white"
+                onClick={() => {
+                  const docTitle = selectedVoucher?.billing_no
+                    ? `BillingNote_${selectedVoucher.billing_no}`
+                    : `ReceiptVoucher_${selectedVoucher?.receipt_no || "Doc"}`
+                  printElementContent("printable-voucher-card", docTitle, "portrait")
+                }}
+              >
+                <Printer className="h-3.5 w-3.5" />
+                สั่งพิมพ์เอกสารนี้
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* ─── Full Report Print Preview Modal ─── */}
+      <Dialog open={reportModalOpen} onOpenChange={setReportModalOpen}>
+        <DialogContent className="max-w-5xl max-h-[92vh] p-0 overflow-hidden flex flex-col bg-slate-100 dark:bg-slate-900 border-slate-300 shadow-2xl">
+          {/* Header */}
+          <div className="flex items-center justify-between px-4 py-2.5 bg-slate-900 text-white shrink-0">
+            <div className="flex items-center gap-2">
+              <Printer className="h-4 w-4 text-emerald-400" />
+              <span className="font-semibold text-sm">
+                ตัวอย่างรายงานก่อนพิมพ์ (Print Preview) — {programCode}: {programTitle}
+              </span>
+            </div>
+            <button
+              onClick={() => setReportModalOpen(false)}
+              className="text-slate-400 hover:text-white rounded p-1 transition-colors"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+
+          {/* Report Paper Preview Body */}
+          <div className="flex-1 overflow-auto p-4 md:p-6 flex justify-center bg-slate-200/70 dark:bg-slate-950">
+            <div
+              id="printable-report-card"
+              className="w-full bg-white text-slate-900 p-6 rounded shadow-md border border-slate-300 text-xs flex flex-col"
+              style={{ minHeight: "600px" }}
+            >
+              {/* Report Header */}
+              <div className="flex justify-between items-start border-b border-slate-300 pb-3 mb-3">
+                <div>
+                  <h2 className="text-base font-bold text-slate-900">บริษัท ระยองอีซูซุเซลส์ จำกัด (สำนักงานใหญ่)</h2>
+                  <p className="text-xs font-semibold text-slate-800 mt-0.5">
+                    {programCode} | {programTitle} {as400Source ? `(${as400Source})` : ""}
+                  </p>
+                  <p className="text-[11px] text-slate-600 mt-1">
+                    เงื่อนไข: {fromDate ? `ตั้งแต่วันที่ ${fromDate}` : "ตั้งแต่วันแรก"}{" "}
+                    {toDate ? `ถึงวันที่ ${toDate}` : "ถึงปัจจุบัน"}
+                    {search ? ` | คำค้นหา: "${search}"` : ""}
+                  </p>
+                </div>
+                <div className="text-right text-[11px] text-slate-600 font-mono">
+                  <p><strong>วันที่พิมพ์:</strong> {new Date().toLocaleDateString("th-TH")} {new Date().toLocaleTimeString("th-TH", { hour: '2-digit', minute: '2-digit' })}</p>
+                  <p><strong>จำนวนรายการ:</strong> {sortedItems.length} รายการ</p>
+                  <p><strong>ผู้พิมพ์:</strong> Admin</p>
+                </div>
+              </div>
+
+              {/* Table of items */}
+              <div className="flex-1 mb-3">
+                <table className="w-full border-collapse border border-slate-300 text-[11px]">
+                  <thead>
+                    <tr className="bg-slate-100 text-slate-800">
+                      <th className="border border-slate-300 p-1.5 text-center w-10 font-semibold">
+                        #
+                      </th>
+                      {columns.map((col) => (
+                        <th
+                          key={col.key}
+                          style={{ width: col.width }}
+                          className={cn(
+                            "border border-slate-300 p-1.5 font-semibold text-slate-800",
+                            col.align === "right" && "text-right",
+                            col.align === "center" && "text-center"
+                          )}
+                        >
+                          {col.header}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {sortedItems.map((item, idx) => (
+                      <tr key={idx} className={idx % 2 === 1 ? "bg-slate-50/50" : ""}>
+                        <td className="border border-slate-300 p-1.5 text-center font-mono text-slate-600">
+                          {idx + 1}
+                        </td>
+                        {columns.map((col) => {
+                          const val = item[col.key]
+                          return (
+                            <td
+                              key={col.key}
+                              className={cn(
+                                "border border-slate-300 p-1.5",
+                                col.align === "right" && "text-right font-mono",
+                                col.align === "center" && "text-center font-mono"
+                              )}
+                            >
+                              {col.format === "currency" ? (
+                                <span className="font-mono font-medium">
+                                  {formatCurrency(Number(val) || 0)}
+                                </span>
+                              ) : col.format === "date" ? (
+                                <span className="font-mono">{val || "-"}</span>
+                              ) : (
+                                <span>{val !== null && val !== undefined ? String(val) : "-"}</span>
+                              )}
+                            </td>
+                          )
+                        })}
+                      </tr>
+                    ))}
+                  </tbody>
+                  <tfoot>
+                    <tr className="bg-slate-100 font-bold border-t-2 border-slate-400">
+                      <td colSpan={columns.length} className="border border-slate-300 p-2 text-right">
+                        ยอดรวมทั้งสิ้น ({sortedItems.length} รายการ):
+                      </td>
+                      <td className="border border-slate-300 p-2 text-right font-mono text-emerald-800 text-xs">
+                        {formatCurrency(totalAmountSum)}
+                      </td>
+                    </tr>
+                  </tfoot>
+                </table>
+
+                {/* Extra Totals & Amount in Words if applicable */}
+                <div className="flex items-center justify-between bg-slate-50 border border-slate-200 rounded p-2 text-xs mt-2">
+                  <span className="text-slate-600 font-medium">
+                    ยอดเงินรวมตัวหนังสือ: <strong className="text-slate-900">({thaiBahtText(totalAmountSum)})</strong>
+                  </span>
+                  {extraTotalsRenderer && (
+                    <div>{extraTotalsRenderer(sortedItems)}</div>
+                  )}
+                </div>
+              </div>
+
+              {/* Signatures */}
+              <div className="pt-4 border-t border-slate-300 mt-auto">
+                <div className="grid grid-cols-2 gap-12 text-center text-[10px]">
+                  <div>
+                    <div className="h-10 border-b border-dashed border-slate-400 mb-1 max-w-[200px] mx-auto"></div>
+                    <p className="font-semibold text-slate-800">ผู้พิมพ์รายงาน</p>
+                    <p className="text-slate-500 font-mono">วันที่ ..../..../....</p>
+                  </div>
+                  <div>
+                    <div className="h-10 border-b border-dashed border-slate-400 mb-1 max-w-[200px] mx-auto"></div>
+                    <p className="font-semibold text-slate-800">ผู้ตรวจสอบรายงาน</p>
+                    <p className="text-slate-500 font-mono">วันที่ ..../..../....</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Modal Footer */}
+          <div className="flex items-center justify-between px-4 py-2.5 bg-slate-50 dark:bg-slate-900 border-t border-slate-300 shrink-0">
+            <span className="text-xs text-muted-foreground">
+              แสดงรายการทั้งหมด {sortedItems.length} รายการตามเงื่อนไขที่เลือก
+            </span>
+            <div className="flex items-center gap-2">
+              <Button
+                size="sm"
+                variant="outline"
+                className="h-7 text-xs px-3"
+                onClick={() => setReportModalOpen(false)}
+              >
+                ยกเลิก
+              </Button>
+              <Button
+                size="sm"
+                className="h-7 text-xs px-3 gap-1.5 bg-slate-900 hover:bg-slate-800 text-white"
+                onClick={() => {
+                  printElementContent("printable-report-card", `${programCode}_${programTitle}`, "landscape")
+                }}
+              >
+                <Printer className="h-3.5 w-3.5" />
+                สั่งพิมพ์รายงาน
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }

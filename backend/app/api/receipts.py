@@ -2543,6 +2543,7 @@ def report_daily_billing_audit(
             "amount": float(amt),
             "department": dept_code,
             "department_name": dept_display,
+            "report_type": report_type,
         })
 
     return {
@@ -2686,6 +2687,7 @@ def report_daily_receipts_audit(
             "bank_code": bk_cd,
             "bank_name": r["bank_name"],
             "cheque_no": cq_no,
+            "report_type": report_type,
         })
 
     return {
