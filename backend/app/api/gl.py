@@ -117,9 +117,11 @@ class CodingItemCreateRequest(BaseModel):
     code_no: str  # CNOCDE
     thai_name: str  # TNMCDE
     eng_name: Optional[str] = ""  # ENMCDE
+    short_name: Optional[str] = ""  # ABBCDE
     val1: Optional[str] = ""  # VA1CDE
     val2: Optional[str] = ""  # VA2CDE
     status: Optional[str] = "A"  # STSCDE
+
 
 
 # ─── 0. System 14 KPIs ───────────────────────────────────────────────────────
@@ -908,10 +910,11 @@ def list_gl_codes(
             TRIM("STSCDE") AS status,
             TRIM("CIDCDE") AS code_id,
             TRIM("CNOCDE") AS code_no,
-            TRIM("TNMCDE") AS thai_name,
-            TRIM("ENMCDE") AS eng_name,
-            TRIM("VA1CDE") AS val1,
-            TRIM("VA2CDE") AS val2
+            TRIM(COALESCE("TNMCDE", '')) AS thai_name,
+            TRIM(COALESCE("ENMCDE", '')) AS eng_name,
+            TRIM(COALESCE("ABBCDE", '')) AS short_name,
+            COALESCE("VA1CDE"::text, '') AS val1,
+            COALESCE("VA2CDE"::text, '') AS val2
         FROM iszdta."BIKCDE"
         WHERE {where_clause}
         ORDER BY "CIDCDE" ASC, "CNOCDE" ASC
@@ -928,6 +931,15 @@ def list_gl_codes(
     }
 
 
+def _safe_float(val: Optional[str]) -> Optional[float]:
+    if not val or not str(val).strip():
+        return None
+    try:
+        return float(str(val).strip().replace(",", ""))
+    except ValueError:
+        return None
+
+
 @router.post("/codes")
 def create_gl_code(payload: CodingItemCreateRequest, db: Session = Depends(get_db)):
     """
@@ -942,22 +954,60 @@ def create_gl_code(payload: CodingItemCreateRequest, db: Session = Depends(get_d
 
     sql_insert = text("""
         INSERT INTO iszdta."BIKCDE" (
-            "STSCDE", "CIDCDE", "CNOCDE", "TNMCDE", "ENMCDE", "VA1CDE", "VA2CDE"
+            "STSCDE", "CIDCDE", "CNOCDE", "TNMCDE", "ENMCDE", "ABBCDE", "VA1CDE", "VA2CDE"
         ) VALUES (
-            :sts, :cid, :cno, :tnm, :enm, :v1, :v2
+            :sts, :cid, :cno, :tnm, :enm, :abb, :v1, :v2
         )
     """)
     db.execute(sql_insert, {
         "sts": payload.status or "A",
         "cid": cid,
         "cno": cno,
-        "tnm": payload.thai_name.strip(),
+        "tnm": payload.thai_name.strip() if payload.thai_name else "",
         "enm": payload.eng_name.strip() if payload.eng_name else "",
-        "v1": payload.val1.strip() if payload.val1 else "",
-        "v2": payload.val2.strip() if payload.val2 else "",
+        "abb": payload.short_name.strip() if payload.short_name else "",
+        "v1": _safe_float(payload.val1),
+        "v2": _safe_float(payload.val2),
     })
     db.commit()
     return {"status": "success", "message": f"เพิ่มรหัส {cid} / {cno} เรียบร้อยแล้ว"}
+
+
+@router.put("/codes/{code_id}/{code_no}")
+def update_gl_code(code_id: str, code_no: str, payload: CodingItemCreateRequest, db: Session = Depends(get_db)):
+    """
+    Update an existing Coding item in BIKCDE (GLM110)
+    """
+    cid = code_id.strip().upper()
+    cno = code_no.strip().upper()
+
+    check = db.execute(text('SELECT COUNT(*) FROM iszdta."BIKCDE" WHERE TRIM("CIDCDE") = :cid AND TRIM("CNOCDE") = :cno'), {"cid": cid, "cno": cno}).scalar() or 0
+    if check == 0:
+        raise HTTPException(status_code=404, detail=f"ไม่พบรหัส {cid} / {cno} ในระบบ")
+
+    sql_update = text("""
+        UPDATE iszdta."BIKCDE" SET
+            "STSCDE" = :sts,
+            "TNMCDE" = :tnm,
+            "ENMCDE" = :enm,
+            "ABBCDE" = :abb,
+            "VA1CDE" = :v1,
+            "VA2CDE" = :v2
+        WHERE TRIM("CIDCDE") = :cid AND TRIM("CNOCDE") = :cno
+    """)
+    db.execute(sql_update, {
+        "sts": payload.status or "A",
+        "cid": cid,
+        "cno": cno,
+        "tnm": payload.thai_name.strip() if payload.thai_name else "",
+        "enm": payload.eng_name.strip() if payload.eng_name else "",
+        "abb": payload.short_name.strip() if payload.short_name else "",
+        "v1": _safe_float(payload.val1),
+        "v2": _safe_float(payload.val2),
+    })
+    db.commit()
+    return {"status": "success", "message": f"แก้ไขรหัส {cid} / {cno} เรียบร้อยแล้ว"}
+
 
 
 # ─── 5. GLQ110 / GLR330 / GLR340 / GLR350: Trial Balance (GSKTYY) ────────────

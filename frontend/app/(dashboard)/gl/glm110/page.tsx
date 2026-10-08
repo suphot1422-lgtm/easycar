@@ -47,6 +47,7 @@ export default function GLM110Page() {
   const [page, setPage] = useState(1)
   const [selectedRow, setSelectedRow] = useState<number | null>(null)
   const [showAddModal, setShowAddModal] = useState(false)
+  const [isEditMode, setIsEditMode] = useState(false)
   const [submitting, setSubmitting] = useState(false)
 
   // Form state for Add/Edit
@@ -64,8 +65,8 @@ export default function GLM110Page() {
   const fetchData = useCallback(async () => {
     setLoading(true)
     try {
-      let url = "/api/v1/gl/codes?limit=1000"
-      if (codeIdFilter) url += `&code_id=${codeIdFilter}`
+      let url = "/api/v1/gl/codes?limit=2000"
+      if (codeIdFilter) url += `&code_id=${encodeURIComponent(codeIdFilter)}`
       const res = await fetch(url)
       if (!res.ok) throw new Error(`HTTP ${res.status}`)
       const json = await res.json()
@@ -94,8 +95,8 @@ export default function GLM110Page() {
           (r.code_no && r.code_no.toLowerCase().includes(q)) ||
           (r.thai_name && r.thai_name.toLowerCase().includes(q)) ||
           (r.eng_name && r.eng_name.toLowerCase().includes(q)) ||
-          (r.val1 && r.val1.toLowerCase().includes(q)) ||
-          (r.val2 && r.val2.toLowerCase().includes(q))
+          (r.val1 && String(r.val1).toLowerCase().includes(q)) ||
+          (r.val2 && String(r.val2).toLowerCase().includes(q))
       )
     }
     result.sort((a, b) => {
@@ -112,16 +113,51 @@ export default function GLM110Page() {
     return filteredData.slice(start, start + PAGE_SIZE)
   }, [filteredData, page])
 
+  const handleOpenAdd = () => {
+    setIsEditMode(false)
+    setFormData({
+      code_id: codeIdFilter || "DC",
+      code_no: "",
+      thai_name: "",
+      eng_name: "",
+      short_name: "",
+      status: "A",
+      val1: "",
+      val2: "",
+    })
+    setShowAddModal(true)
+  }
+
+  const handleOpenEdit = (row: any) => {
+    setIsEditMode(true)
+    setFormData({
+      code_id: row.code_id || "",
+      code_no: row.code_no || "",
+      thai_name: row.thai_name || "",
+      eng_name: row.eng_name || "",
+      short_name: row.short_name || "",
+      status: row.status || "A",
+      val1: row.val1 || "",
+      val2: row.val2 || "",
+    })
+    setShowAddModal(true)
+  }
+
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!formData.code_id || !formData.code_no) {
-      alert("กรุณากรอกรหัสประเภทและรหัสข้อมูล")
+      alert("กรุณากรอกประเภทข้อมูลและรหัส")
       return
     }
     setSubmitting(true)
     try {
-      const res = await fetch("/api/v1/gl/codes", {
-        method: "POST",
+      const endpoint = isEditMode
+        ? `/api/v1/gl/codes/${encodeURIComponent(formData.code_id)}/${encodeURIComponent(formData.code_no)}`
+        : "/api/v1/gl/codes"
+      const method = isEditMode ? "PUT" : "POST"
+
+      const res = await fetch(endpoint, {
+        method,
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(formData),
       })
@@ -129,18 +165,8 @@ export default function GLM110Page() {
         const err = await res.json()
         throw new Error(err.detail || "Failed to save code")
       }
-      alert("บันทึกรหัสข้อมูล BIKCDE เรียบร้อยแล้ว")
+      alert(isEditMode ? "แก้ไขรหัสข้อมูล BIKCDE เรียบร้อยแล้ว" : "เพิ่มรหัสข้อมูล BIKCDE เรียบร้อยแล้ว")
       setShowAddModal(false)
-      setFormData({
-        code_id: "DC",
-        code_no: "",
-        thai_name: "",
-        eng_name: "",
-        short_name: "",
-        status: "A",
-        val1: "",
-        val2: "",
-      })
       fetchData()
     } catch (err: any) {
       alert(`เกิดข้อผิดพลาด: ${err.message}`)
@@ -159,12 +185,17 @@ export default function GLM110Page() {
         fetchData()
       } else if (e.key === "F1") {
         e.preventDefault()
-        setShowAddModal(true)
+        handleOpenAdd()
+      } else if (e.key === "F2") {
+        e.preventDefault()
+        if (selectedRow !== null && filteredData[selectedRow]) {
+          handleOpenEdit(filteredData[selectedRow])
+        }
       }
     }
     window.addEventListener("keydown", handleKeyDown)
     return () => window.removeEventListener("keydown", handleKeyDown)
-  }, [router, fetchData])
+  }, [router, fetchData, selectedRow, filteredData, codeIdFilter])
 
   return (
     <div className="flex flex-col h-full bg-background overflow-hidden text-xs">
@@ -264,6 +295,7 @@ export default function GLM110Page() {
                   <TableRow
                     key={rIdx}
                     onClick={() => setSelectedRow(globalIdx)}
+                    onDoubleClick={() => handleOpenEdit(row)}
                     className={cn(
                       "h-8 py-1 px-2.5 cursor-pointer text-xs transition-colors border-b border-border/50",
                       isSelected
@@ -271,6 +303,7 @@ export default function GLM110Page() {
                         : "hover:bg-muted/40",
                       rIdx % 2 === 1 && !isSelected && "bg-muted/15"
                     )}
+                    title="ดับเบิลคลิกเพื่อแก้ไขข้อมูล (F2)"
                   >
                     <TableCell className="font-mono text-center text-muted-foreground text-[10px] py-1 px-2">
                       {globalIdx + 1}
@@ -347,10 +380,20 @@ export default function GLM110Page() {
         <div className="flex items-center gap-2 px-3 py-2">
           <Button
             size="sm"
-            onClick={() => setShowAddModal(true)}
+            onClick={handleOpenAdd}
             className="h-7 text-[11px] px-2.5 bg-emerald-600 hover:bg-emerald-700 text-white"
           >
             <Plus className="mr-1 h-3.5 w-3.5" /> เพิ่มรหัสใหม่ (F1)
+          </Button>
+
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={selectedRow === null || !filteredData[selectedRow]}
+            onClick={() => selectedRow !== null && filteredData[selectedRow] && handleOpenEdit(filteredData[selectedRow])}
+            className="h-7 text-[11px] px-2.5"
+          >
+            แก้ไข (F2)
           </Button>
 
           <Button variant="outline" size="sm" onClick={fetchData} className="h-7 text-[11px] px-2.5">
@@ -370,14 +413,16 @@ export default function GLM110Page() {
         </div>
       </div>
 
-      {/* Add Code Modal */}
+      {/* Add / Edit Code Modal */}
       {showAddModal && (
         <div className="fixed inset-0 bg-black/50 backdrop-blur-xs flex items-center justify-center z-50 p-4">
           <div className="bg-card border border-border rounded-lg shadow-2xl max-w-lg w-full p-4 space-y-3">
             <div className="flex items-center justify-between border-b border-border pb-2">
               <div>
-                <span className="font-bold text-sm">เพิ่มรหัสข้อมูลตารางระบบบัญชี (GLM110)</span>
-                <p className="text-[11px] text-muted-foreground">บันทึกรหัสใหม่เข้าแฟ้ม BIKCDE</p>
+                <span className="font-bold text-sm">
+                  {isEditMode ? "แก้ไขรหัสข้อมูลตารางระบบบัญชี (GLM110)" : "เพิ่มรหัสข้อมูลตารางระบบบัญชี (GLM110)"}
+                </span>
+                <p className="text-[11px] text-muted-foreground">บันทึกข้อมูลเข้าแฟ้ม BIKCDE</p>
               </div>
               <Button variant="ghost" size="sm" onClick={() => setShowAddModal(false)} className="h-6 w-6 p-0">
                 ✕
@@ -392,8 +437,11 @@ export default function GLM110Page() {
                     value={formData.code_id}
                     onChange={(e) => setFormData({ ...formData, code_id: e.target.value.toUpperCase() })}
                     maxLength={3}
-                    placeholder="เช่น DC, DP, TC"
-                    className="h-7 text-xs font-mono font-bold"
+                    disabled={isEditMode}
+                    className={cn(
+                      "h-7 text-xs font-mono font-bold",
+                      isEditMode && "text-red-700 dark:text-red-400 font-bold bg-slate-50 dark:bg-slate-900 border-slate-200"
+                    )}
                     required
                   />
                 </div>
@@ -403,8 +451,11 @@ export default function GLM110Page() {
                     value={formData.code_no}
                     onChange={(e) => setFormData({ ...formData, code_no: e.target.value.toUpperCase() })}
                     maxLength={10}
-                    placeholder="เช่น JV, 01, 100"
-                    className="h-7 text-xs font-mono font-bold"
+                    disabled={isEditMode}
+                    className={cn(
+                      "h-7 text-xs font-mono font-bold",
+                      isEditMode && "text-red-700 dark:text-red-400 font-bold bg-slate-50 dark:bg-slate-900 border-slate-200"
+                    )}
                     required
                   />
                 </div>
@@ -480,7 +531,7 @@ export default function GLM110Page() {
                   ยกเลิก
                 </Button>
                 <Button type="submit" size="sm" disabled={submitting} className="h-7 text-xs bg-emerald-600 hover:bg-emerald-700 text-white">
-                  {submitting ? "กำลังบันทึก..." : "บันทึกข้อมูล (Enter)"}
+                  {submitting ? "กำลังบันทึก..." : isEditMode ? "บันทึกการแก้ไข" : "บันทึกข้อมูล (Enter)"}
                 </Button>
               </div>
             </form>
