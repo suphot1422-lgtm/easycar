@@ -31,7 +31,7 @@ export default function FinanceHubPage() {
   const [incomeStatement, setIncomeStatement] = useState<any>(null)
   const [loading, setLoading] = useState(true)
   const [period, setPeriod] = useState<number>(1)
-  const [companyCode, setCompanyCode] = useState<string>("77")
+  const [companyCode, setCompanyCode] = useState<string>("99")
 
   const fetchFinanceData = async () => {
     setLoading(true)
@@ -75,7 +75,7 @@ export default function FinanceHubPage() {
                 FNSRC / GLSRC
               </Badge>
               {kpis?.is_balanced && (
-                <Badge className="bg-emerald-100 text-emerald-800 border-emerald-300 text-[11px] flex items-center gap-1">
+                <Badge className="bg-emerald-100 text-emerald-800 border-emerald-300 text-[11px] flex items-center gap-1 font-semibold">
                   <CheckCircle2 className="h-3 w-3" /> งบดุลสมดุล 100%
                 </Badge>
               )}
@@ -89,22 +89,24 @@ export default function FinanceHubPage() {
         {/* Global Controls */}
         <div className="flex items-center gap-2">
           <div className="flex items-center gap-1">
-            <span className="text-xs text-slate-500">บริษัท:</span>
+            <span className="text-xs text-slate-500 font-medium">บริษัท:</span>
             <select
               value={companyCode}
               onChange={(e) => setCompanyCode(e.target.value)}
-              className="h-8 text-xs border border-slate-300 rounded px-2 bg-white font-mono"
+              className="h-8 text-xs border border-slate-300 rounded px-2.5 bg-white font-medium shadow-sm"
             >
-              <option value="77">77 - บริษัท สปีดออโต้คาร์ จำกัด</option>
-              <option value="11">11 - บริษัท นครชัยออโต้เซลส์ จำกัด</option>
+              <option value="99">99 — บ.ระยองอีซูซุเซลส์ จก. (00 — สำนักงานใหญ่)</option>
+              <option value="77">77 — บ.ระยองอีซูซุ บอดี้แอนด์เพ้นท์ จก.</option>
+              <option value="88">88 — บัญชีผู้บริหาร</option>
+              <option value="11">11 — บริษัท เอ.ที.พร็อพเพอตี้ แลนด์ จำกัด</option>
             </select>
           </div>
           <div className="flex items-center gap-1">
-            <span className="text-xs text-slate-500">งวด:</span>
+            <span className="text-xs text-slate-500 font-medium">งวด:</span>
             <select
               value={period}
               onChange={(e) => setPeriod(Number(e.target.value))}
-              className="h-8 text-xs border border-slate-300 rounded px-2 bg-white font-mono font-semibold"
+              className="h-8 text-xs border border-slate-300 rounded px-2 bg-white font-mono font-semibold shadow-sm"
             >
               {Array.from({ length: 12 }, (_, i) => i + 1).map((m) => (
                 <option key={m} value={m}>
@@ -118,9 +120,9 @@ export default function FinanceHubPage() {
             size="sm"
             onClick={fetchFinanceData}
             disabled={loading}
-            className="h-8 px-2.5 text-xs text-slate-700"
+            className="h-8 px-2.5 text-xs text-slate-700 border-slate-300 shadow-sm"
           >
-            <RefreshCw className={cn("h-3.5 w-3.5 mr-1", loading && "animate-spin")} />
+            <RefreshCw className={cn("h-3.5 w-3.5 mr-1 text-slate-600", loading && "animate-spin")} />
             รีเฟรช
           </Button>
         </div>

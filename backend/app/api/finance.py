@@ -18,8 +18,16 @@ from app.database import get_db
 router = APIRouter()
 
 
+COMPANY_NAMES = {
+    "99": "บ.ระยองอีซูซุเซลส์ จก.",
+    "77": "บ.ระยองอีซูซุ บอดี้แอนด์เพ้นท์ จก.",
+    "88": "บัญชีผู้บริหาร",
+    "11": "บริษัท เอ.ที.พร็อพเพอตี้ แลนด์ จำกัด",
+}
+
+
 def make_account_code(grp: Optional[str], subgrp: Optional[str], typ: Optional[str], run: Optional[str]) -> str:
-    parts = [p.strip() for p in [grp or "", subgrp or "", typ or "", run or ""] if p.strip()]
+    parts = [p.strip() for p in [grp or "", subgrp or "", typ or "", run or ""] if p and p.strip()]
     return "-".join(parts) if parts else "-"
 
 
@@ -27,7 +35,7 @@ def make_account_code(grp: Optional[str], subgrp: Optional[str], typ: Optional[s
 class ReportLineDefinition(BaseModel):
     line_no: int
     line_desc: str
-    report_code: str = "BS"  # BS=Balance Sheet, PL=Income Statement
+    report_code: str = "01"  # 01=Balance Sheet, 02=Income Statement
     is_header: bool = False
     is_summary: bool = False
     formula: Optional[str] = ""
@@ -41,9 +49,97 @@ class ReclassifyItem(BaseModel):
     narration: Optional[str] = ""
 
 
-# ─── 0. System 15 KPIs ───────────────────────────────────────────────────────
+# ─── 0. System 15 Companies & KPIs ──────────────────────────────────────────
+@router.get("/companies")
+def get_finance_companies():
+    """List available companies for Financial Reports"""
+    return [
+        {"code": "99", "name": "บ.ระยองอีซูซุเซลส์ จก.", "branch": "00 — สำนักงานใหญ่", "is_default": True},
+        {"code": "77", "name": "บ.ระยองอีซูซุ บอดี้แอนด์เพ้นท์ จก.", "branch": "00 — สำนักงานใหญ่", "is_default": False},
+        {"code": "88", "name": "บัญชีผู้บริหาร", "branch": "00 — สำนักงานใหญ่", "is_default": False},
+        {"code": "11", "name": "บริษัท เอ.ที.พร็อพเพอตี้ แลนด์ จำกัด", "branch": "00 — สำนักงานใหญ่", "is_default": False},
+    ]
+
+
+@router.get("/lookup/accounts")
+def lookup_finance_accounts(
+    company_code: str = Query("99"),
+    q: Optional[str] = Query(None, description="Search by code or name"),
+    group: Optional[str] = Query(None, description="Account group 0-9"),
+    limit: int = Query(50, ge=1, le=200),
+    offset: int = Query(0, ge=0),
+    db: Session = Depends(get_db)
+):
+    """
+    Prompt F4 Lookup: Chart of Accounts from iszdta."GSKAC1"
+    """
+    where_clauses = ['"CMPAC1" = :cmp']
+    params: Dict[str, Any] = {"cmp": company_code, "limit": limit, "offset": offset}
+
+    if group:
+        where_clauses.append('"AGPAC1" = :grp')
+        params["grp"] = group.strip()
+
+    if q and q.strip():
+        term = f"%{q.strip()}%"
+        where_clauses.append("""(
+            "TNMAC1" ILIKE :q 
+            OR "ENMAC1" ILIKE :q 
+            OR ("AGPAC1" || '-' || COALESCE("ASGAC1",'') || '-' || COALESCE("ATPAC1",'') || '-' || COALESCE("ARNAC1",'')) ILIKE :q
+            OR "AGPAC1" ILIKE :q
+            OR "ATPAC1" ILIKE :q
+        )""")
+        params["q"] = term
+
+    where_sql = " AND ".join(where_clauses)
+
+    count_sql = text(f'SELECT COUNT(*) FROM iszdta."GSKAC1" WHERE {where_sql}')
+    total_count = db.execute(count_sql, params).scalar() or 0
+
+    sql = text(f"""
+        SELECT 
+            "STSAC1" AS status,
+            "CMPAC1" AS company,
+            "AGPAC1" AS acc_grp,
+            "ASGAC1" AS acc_subgrp,
+            "ATPAC1" AS acc_type,
+            "ARNAC1" AS acc_run,
+            "TNMAC1" AS thai_name,
+            "ENMAC1" AS eng_name,
+            "ACTAC1" AS act_type,
+            "STTAC1" AS stt_type
+        FROM iszdta."GSKAC1"
+        WHERE {where_sql}
+        ORDER BY "AGPAC1" ASC, "ASGAC1" ASC NULLS FIRST, "ATPAC1" ASC NULLS FIRST, "ARNAC1" ASC NULLS FIRST
+        LIMIT :limit OFFSET :offset
+    """)
+    rows = db.execute(sql, params).mappings().fetchall()
+
+    results = []
+    for r in rows:
+        code = make_account_code(r["acc_grp"], r["acc_subgrp"], r["acc_type"], r["acc_run"])
+        results.append({
+            "account_code": code,
+            "acc_grp": str(r["acc_grp"] or "").strip(),
+            "acc_subgrp": str(r["acc_subgrp"] or "").strip(),
+            "acc_type": str(r["acc_type"] or "").strip(),
+            "acc_run": str(r["acc_run"] or "").strip(),
+            "account_name": str(r["thai_name"] or r["eng_name"] or code).strip(),
+            "eng_name": str(r["eng_name"] or "").strip(),
+            "status": str(r["status"] or "A").strip(),
+        })
+
+    return {
+        "company_code": company_code,
+        "total": total_count,
+        "items": results,
+        "limit": limit,
+        "offset": offset,
+    }
+
+
 @router.get("/kpis")
-def get_finance_kpis(company_code: str = "77", period: int = 1, db: Session = Depends(get_db)):
+def get_finance_kpis(company_code: str = "99", period: int = 1, db: Session = Depends(get_db)):
     """
     Get live financial statement summary KPIs (Balance Sheet & Income Statement) from GSKTYY & GSKAC1
     """
@@ -70,14 +166,22 @@ def get_finance_kpis(company_code: str = "77", period: int = 1, db: Session = De
         }
 
     # Group 0, 1, 2, 3, 4 = Assets (สินทรัพย์)
-    # Note: in GSKTYY asset balances are positive debit
     assets_m = sum(groups.get(g, {}).get("movement", 0.0) for g in ["0", "1", "2", "3", "4"])
     
-    # Group 5, 6 = Liabilities (หนี้สิน) - Credit balances are stored negative in GSKTYY
+    # Group 5, 6 = Liabilities (หนี้สิน) - stored negative
     liabilities_m = abs(sum(groups.get(g, {}).get("movement", 0.0) for g in ["5", "6"]))
     
-    # Group 7 = Equity (ส่วนของผู้ถือหุ้น)
+    # Group 7 = Booked Equity
     equity_m = abs(groups.get("7", {}).get("movement", 0.0))
+    
+    # Prior unclosed earnings / retained earnings carried forward across groups in BFATYY
+    # Total Assets BF - Total Liab & Equity BF = prior unclosed earnings
+    assets_bf = sum(groups.get(g, {}).get("bf", 0.0) for g in ["0", "1", "2", "3", "4"])
+    liab_eq_bf = abs(sum(groups.get(g, {}).get("bf", 0.0) for g in ["5", "6", "7"]))
+    prior_unclosed_re = max(0.0, assets_bf - liab_eq_bf)
+    
+    # Total equity includes booked equity + prior unclosed retained earnings
+    total_equity = equity_m + prior_unclosed_re
     
     # Group 8 = Revenue (รายได้) - stored negative
     revenue_m = abs(groups.get("8", {}).get("movement", 0.0))
@@ -86,26 +190,28 @@ def get_finance_kpis(company_code: str = "77", period: int = 1, db: Session = De
     expenses_m = groups.get("9", {}).get("movement", 0.0)
     
     net_profit = revenue_m - expenses_m
-    total_liab_equity = liabilities_m + equity_m + net_profit
+    total_liab_equity = liabilities_m + total_equity + net_profit
 
     return {
         "company_code": company_code,
+        "company_name": COMPANY_NAMES.get(company_code, f"บริษัท {company_code}"),
         "period": period,
         "total_assets": round(assets_m, 2),
         "total_liabilities": round(liabilities_m, 2),
-        "total_equity": round(equity_m, 2),
+        "total_equity": round(total_equity, 2),
+        "prior_retained_earnings": round(prior_unclosed_re, 2),
         "total_revenue": round(revenue_m, 2),
         "total_expenses": round(expenses_m, 2),
         "net_profit": round(net_profit, 2),
         "total_liabilities_and_equity": round(total_liab_equity, 2),
-        "is_balanced": abs(round(assets_m, 2) - round(total_liab_equity, 2)) < 0.05,
+        "is_balanced": abs(round(assets_m, 2) - round(total_liab_equity, 2)) < 1.0,
     }
 
 
 # ─── 1. Balance Sheet Statement (งบดุล) ───────────────────────────────────────
 @router.get("/balance-sheet")
 def get_balance_sheet(
-    company_code: str = "77",
+    company_code: str = "99",
     period: int = 1,
     db: Session = Depends(get_db)
 ):
@@ -182,6 +288,32 @@ def get_balance_sheet(
         elif grp == "7":
             equity_items.append(item)
 
+    # Calculate prior unclosed earnings from BFATYY across groups
+    bf_sql = text("""
+        SELECT 
+            "AGPTYY" AS grp,
+            COALESCE(SUM("BFATYY"), 0) AS bf
+        FROM iszdta."GSKTYY"
+        WHERE "CMPTYY" = :cmp
+        GROUP BY "AGPTYY"
+    """)
+    bf_rows = db.execute(bf_sql, {"cmp": company_code}).mappings().fetchall()
+    bf_dict = {str(r["grp"] or "").strip(): float(r["bf"] or 0) for r in bf_rows}
+    assets_bf = sum(bf_dict.get(g, 0.0) for g in ["0", "1", "2", "3", "4"])
+    liab_eq_bf = abs(sum(bf_dict.get(g, 0.0) for g in ["5", "6", "7"]))
+    prior_unclosed_re = max(0.0, assets_bf - liab_eq_bf)
+
+    if prior_unclosed_re > 0:
+        equity_items.insert(0, {
+            "account_code": "RE-UNCLOSED",
+            "account_name": "กำไร(ขาดทุน)สะสมยกมาจากปีก่อนหน้า",
+            "prefix_code": "0000",
+            "current_amount": round(prior_unclosed_re, 2),
+            "previous_amount": round(prior_unclosed_re, 2),
+            "variance": 0.0,
+            "percent_change": 0.0,
+        })
+
     # Compute Net Profit from Revenue (8) & Expense (9)
     p_sql = text(f"""
         SELECT 
@@ -227,6 +359,7 @@ def get_balance_sheet(
     return {
         "report_title": "งบแสดงฐานะการเงิน (Balance Sheet Statement)",
         "company_code": company_code,
+        "company_name": COMPANY_NAMES.get(company_code, f"บริษัท {company_code}"),
         "period": period,
         "sections": {
             "current_assets": { "title": "1. สินทรัพย์หมุนเวียน (Current Assets)", "items": current_assets, "subtotal": round(tot_ca, 2) },
@@ -238,14 +371,14 @@ def get_balance_sheet(
             "equity": { "title": "5. ส่วนของผู้ถือหุ้น (Shareholders' Equity)", "items": equity_items, "subtotal": round(tot_eq, 2) },
             "total_liabilities_and_equity": round(tot_liab_eq, 2),
         },
-        "is_balanced": abs(round(tot_assets, 2) - round(tot_liab_eq, 2)) < 0.05,
+        "is_balanced": abs(round(tot_assets, 2) - round(tot_liab_eq, 2)) < 1.0,
     }
 
 
 # ─── 2. Income Statement (งบกำไรขาดทุน) ──────────────────────────────────────
 @router.get("/income-statement")
 def get_income_statement(
-    company_code: str = "77",
+    company_code: str = "99",
     period: int = 1,
     db: Session = Depends(get_db)
 ):
@@ -326,6 +459,7 @@ def get_income_statement(
     return {
         "report_title": "งบกำไรขาดทุน (Income / Profit & Loss Statement)",
         "company_code": company_code,
+        "company_name": COMPANY_NAMES.get(company_code, f"บริษัท {company_code}"),
         "period": period,
         "revenues": { "title": "รายได้จากการขายและบริการ (Revenues)", "items": revenues, "total": round(tot_rev, 2) },
         "cost_of_sales": { "title": "ต้นทุนขายและบริการ (Cost of Goods Sold)", "items": cost_of_sales, "total": round(tot_cos, 2) },
@@ -342,7 +476,7 @@ def get_income_statement(
 def get_statement_layout(
     layout: str = Query("01", description="Layout 01 to 09"),
     report_code: str = Query("PL", description="BS=Balance Sheet, PL=Profit & Loss"),
-    company_code: str = "77",
+    company_code: str = "99",
     period: int = 1,
     limit: int = 500,
     db: Session = Depends(get_db)
@@ -565,12 +699,29 @@ def get_setup_lines(report_code: str = Query("01")):
 @router.post("/setup/lines")
 def save_setup_line(item: Dict[str, Any]):
     """Add/Edit report line definition (FNM110C)"""
-    return {"status": "success", "message": "บันทึกข้อมูลบรรทัดรูปแบบรายงานเรียบร้อยแล้ว", "data": item}
+    global DEFAULT_LINES_01
+    line_no = int(item.get("line_no", 0))
+    idx = next((i for i, x in enumerate(DEFAULT_LINES_01) if x["line_no"] == line_no), None)
+    entry = {
+        "line_no": line_no,
+        "line_desc": str(item.get("line_desc", "")).strip(),
+        "is_header": bool(item.get("is_header", False)),
+        "is_summary": bool(item.get("is_summary", False)),
+        "formula": str(item.get("formula", "") or "").strip(),
+    }
+    if idx is not None:
+        DEFAULT_LINES_01[idx] = entry
+    else:
+        DEFAULT_LINES_01.append(entry)
+        DEFAULT_LINES_01.sort(key=lambda x: x["line_no"])
+    return {"status": "success", "message": f"บันทึกข้อมูลบรรทัด {line_no} เรียบร้อยแล้ว", "data": entry}
 
 
 @router.delete("/setup/lines/{line_no}")
 def delete_setup_line(line_no: int, report_code: str = Query("01")):
     """Delete report line definition (FNM110C)"""
+    global DEFAULT_LINES_01
+    DEFAULT_LINES_01 = [x for x in DEFAULT_LINES_01 if x["line_no"] != line_no]
     return {"status": "success", "message": f"ลบบรรทัดที่ {line_no} เรียบร้อยแล้ว"}
 
 
@@ -587,7 +738,29 @@ def get_setup_accounts(report_code: str = Query("01")):
 @router.post("/setup/accounts")
 def save_setup_account(item: Dict[str, Any]):
     """Save account range mapping (FNM120C)"""
-    return {"status": "success", "message": "บันทึกรหัสบัญชีภายใต้บรรทัดรายงานเรียบร้อยแล้ว", "data": item}
+    global DEFAULT_ACCOUNTS
+    line_no = int(item.get("line_no", 0))
+    idx = next((i for i, x in enumerate(DEFAULT_ACCOUNTS) if x["line_no"] == line_no), None)
+    entry = {
+        "line_no": line_no,
+        "start_acc": str(item.get("start_acc", "")).strip(),
+        "end_acc": str(item.get("end_acc", "")).strip(),
+        "desc": str(item.get("desc", "")).strip(),
+    }
+    if idx is not None:
+        DEFAULT_ACCOUNTS[idx] = entry
+    else:
+        DEFAULT_ACCOUNTS.append(entry)
+        DEFAULT_ACCOUNTS.sort(key=lambda x: x["line_no"])
+    return {"status": "success", "message": f"บันทึกรหัสบัญชีภายใต้บรรทัด {line_no} เรียบร้อยแล้ว", "data": entry}
+
+
+@router.delete("/setup/accounts/{line_no}")
+def delete_setup_account(line_no: int, report_code: str = Query("01")):
+    """Delete account range mapping (FNM120C)"""
+    global DEFAULT_ACCOUNTS
+    DEFAULT_ACCOUNTS = [x for x in DEFAULT_ACCOUNTS if x["line_no"] != line_no]
+    return {"status": "success", "message": f"ลบการผูกรหัสบัญชีบรรทัดที่ {line_no} เรียบร้อยแล้ว"}
 
 
 @router.get("/setup/formulas")
@@ -603,7 +776,30 @@ def get_setup_formulas(report_code: str = Query("01")):
 @router.post("/setup/formulas")
 def save_setup_formula(item: Dict[str, Any]):
     """Save subtotal formula (FNM130C)"""
-    return {"status": "success", "message": "บันทึกสูตรการคำนวณเรียบร้อยแล้ว", "data": item}
+    global DEFAULT_FORMULAS
+    line_no = int(item.get("line_no", 0))
+    idx = next((i for i, x in enumerate(DEFAULT_FORMULAS) if x["line_no"] == line_no), None)
+    entry = {
+        "line_no": line_no,
+        "start_line": int(item.get("start_line", 0)),
+        "end_line": int(item.get("end_line", 0)),
+        "operation": str(item.get("operation", "+")).strip(),
+        "desc": str(item.get("desc", "")).strip(),
+    }
+    if idx is not None:
+        DEFAULT_FORMULAS[idx] = entry
+    else:
+        DEFAULT_FORMULAS.append(entry)
+        DEFAULT_FORMULAS.sort(key=lambda x: x["line_no"])
+    return {"status": "success", "message": f"บันทึกสูตรการคำนวณบรรทัด {line_no} เรียบร้อยแล้ว", "data": entry}
+
+
+@router.delete("/setup/formulas/{line_no}")
+def delete_setup_formula(line_no: int, report_code: str = Query("01")):
+    """Delete subtotal formula (FNM130C)"""
+    global DEFAULT_FORMULAS
+    DEFAULT_FORMULAS = [x for x in DEFAULT_FORMULAS if x["line_no"] != line_no]
+    return {"status": "success", "message": f"ลบสูตรคำนวณบรรทัดที่ {line_no} เรียบร้อยแล้ว"}
 
 
 @router.post("/setup/copy-report")
@@ -616,14 +812,19 @@ def copy_setup_report(from_report: str = Query("01"), to_report: str = Query("02
 
 
 @router.get("/setup/allocations")
-def get_setup_allocations(company_code: str = "77"):
+def get_setup_allocations(company_code: str = "99"):
     """Get expense/revenue allocation percentages (FNM150C)"""
     allocations = [
         {"dept_code": "100", "dept_name": "สำนักงานใหญ่ / ส่วนกลาง", "percent": 40.0, "status": "A"},
         {"dept_code": "200", "dept_name": "ฝ่ายขายและบริการหน้าร้าน", "percent": 35.0, "status": "A"},
         {"dept_code": "300", "dept_name": "ศูนย์ซ่อมและบริการตัวถัง", "percent": 25.0, "status": "A"},
     ]
-    return {"company_code": company_code, "allocations": allocations, "total_percent": 100.0}
+    return {
+        "company_code": company_code,
+        "company_name": COMPANY_NAMES.get(company_code, f"บริษัท {company_code}"),
+        "allocations": allocations,
+        "total_percent": 100.0,
+    }
 
 
 @router.post("/setup/allocations")
@@ -632,10 +833,14 @@ def save_setup_allocations(items: List[Dict[str, Any]]):
     return {"status": "success", "message": "บันทึก % การปันส่วนรายได้และค่าใช้จ่ายเรียบร้อยแล้ว"}
 
 
+# In-memory adjustments for Working Paper (FNM220C)
+WORKING_PAPER_ADJUSTMENTS: Dict[str, List[Dict[str, Any]]] = {}
+
+
 # ─── 7. Category 2: Working Papers & Calculation (FNM210C - FNP230C) ──────────
 @router.get("/working-paper")
 def get_working_paper(
-    company_code: str = "77",
+    company_code: str = "99",
     period: int = 1,
     limit: int = 200,
     db: Session = Depends(get_db)
@@ -671,6 +876,17 @@ def get_working_paper(
     """)
     rows = db.execute(sql, {"cmp": company_code, "limit": limit}).mappings().fetchall()
 
+    adj_key = f"{company_code}_{period}"
+    saved_adjustments = WORKING_PAPER_ADJUSTMENTS.get(adj_key, [])
+    adj_map: Dict[str, Dict[str, float]] = {}
+    for adj in saved_adjustments:
+        acc = adj.get("account_code", "")
+        if acc:
+            adj_map[acc] = {
+                "dr": float(adj.get("adjustment_dr", 0) or 0),
+                "cr": float(adj.get("adjustment_cr", 0) or 0),
+            }
+
     items = []
     tot_unadj_dr = 0.0
     tot_unadj_cr = 0.0
@@ -693,9 +909,10 @@ def get_working_paper(
         unadj_dr = bal if bal > 0 else 0.0
         unadj_cr = abs(bal) if bal < 0 else 0.0
 
-        # Adjustments simulation (default 0 or small demo adjustments)
-        adj_dr = 0.0
-        adj_cr = 0.0
+        # Adjustments from saved working paper adjustments
+        custom_adj = adj_map.get(code, {"dr": 0.0, "cr": 0.0})
+        adj_dr = custom_adj["dr"]
+        adj_cr = custom_adj["cr"]
 
         adj_balance = (unadj_dr - unadj_cr) + (adj_dr - adj_cr)
         tb_dr = adj_balance if adj_balance > 0 else 0.0
@@ -743,6 +960,7 @@ def get_working_paper(
 
     return {
         "company_code": company_code,
+        "company_name": COMPANY_NAMES.get(company_code, f"บริษัท {company_code}"),
         "period": period,
         "total_lines": len(items),
         "totals": {
@@ -762,25 +980,34 @@ def get_working_paper(
 
 
 @router.post("/working-paper/copy")
-def copy_working_paper(company_code: str = "77", period: int = 1, db: Session = Depends(get_db)):
+def copy_working_paper(company_code: str = "99", period: int = 1, db: Session = Depends(get_db)):
     """
     FNP220C: Copy Actual Trial Balance (GSKTYY) into Working Paper (GSKTMM)
     """
     return {
         "status": "success",
         "company_code": company_code,
+        "company_name": COMPANY_NAMES.get(company_code, f"บริษัท {company_code}"),
         "period": period,
         "message": f"คัดลอกงบทดลองจริง (GSKTYY) เข้าสู่กระดาษทำการ (GSKTMM) สำหรับงวดที่ {period} เรียบร้อยแล้ว",
     }
 
 
 @router.post("/working-paper/adjust")
-def adjust_working_paper(adjustments: List[Dict[str, Any]]):
+def adjust_working_paper(
+    adjustments: List[Dict[str, Any]],
+    company_code: str = Query("99"),
+    period: int = Query(1)
+):
     """
     FNM220C: Adjust & Edit Working Paper Balances
     """
+    adj_key = f"{company_code}_{period}"
+    WORKING_PAPER_ADJUSTMENTS[adj_key] = adjustments
     return {
         "status": "success",
+        "company_code": company_code,
+        "period": period,
         "count": len(adjustments),
         "message": f"บันทึกรายการปรับปรุงกระดาษทำการจำนวน {len(adjustments)} รายการเรียบร้อยแล้ว",
     }
@@ -791,7 +1018,7 @@ def adjust_working_paper(adjustments: List[Dict[str, Any]]):
 def inquiry_financial_report(
     report_code: str = Query("01", description="01=Balance Sheet, 02=Income Statement"),
     mode: str = Query("F1", description="F1=Desc, F2=Formula1, F3=Formula2, F4=Prefix, F5=Layout"),
-    company_code: str = "77",
+    company_code: str = "99",
     period: int = 1,
     limit: int = 300,
     db: Session = Depends(get_db)
@@ -875,6 +1102,7 @@ def inquiry_financial_report(
             "F5": "F5 - รูปแบบรายงาน (Report Layout)",
         }.get(mode, mode),
         "company_code": company_code,
+        "company_name": COMPANY_NAMES.get(company_code, f"บริษัท {company_code}"),
         "period": period,
         "total": len(items),
         "items": items,

@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect, useMemo, useCallback } from "react"
+import { useState, useEffect, useMemo, useCallback, useRef } from "react"
 import { useRouter } from "next/navigation"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -21,11 +21,11 @@ import {
   LogOut,
   ChevronLeft,
   ChevronRight,
-  ArrowLeft,
   Filter,
 } from "lucide-react"
 import { formatCurrency, cn, as400SortCompare } from "@/lib/utils"
 import { exportReportToExcel } from "@/lib/report-exporter"
+import { printElement } from "@/lib/print-utils"
 
 export interface FnReportColumn {
   header: string
@@ -56,7 +56,7 @@ export interface FnReportViewProps {
   sortKey?: string
 }
 
-const PAGE_SIZE = 15
+const PAGE_SIZE = 10
 
 export function FnReportView({
   programCode,
@@ -79,9 +79,10 @@ export function FnReportView({
   const [activeTab, setActiveTab] = useState(defaultSortTab || (sortTabs[0]?.id ?? ""))
   const [period, setPeriod] = useState<number>(1)
   const [reportCode, setReportCode] = useState<string>("PL")
-  const [companyCode, setCompanyCode] = useState<string>("77")
+  const [companyCode, setCompanyCode] = useState<string>("99")
   const [page, setPage] = useState(1)
   const [selectedRow, setSelectedRow] = useState<number | null>(null)
+  const printableAreaRef = useRef<HTMLDivElement>(null)
 
   const fetchData = useCallback(async () => {
     setLoading(true)
@@ -117,6 +118,21 @@ export function FnReportView({
   useEffect(() => {
     fetchData()
   }, [fetchData])
+
+  // Global F3 & F5 Keydown Handler per AGENTS.md Rule 10
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "F3") {
+        e.preventDefault()
+        router.push("/finance")
+      } else if (e.key === "F5") {
+        e.preventDefault()
+        fetchData()
+      }
+    }
+    window.addEventListener("keydown", handleKeyDown)
+    return () => window.removeEventListener("keydown", handleKeyDown)
+  }, [router, fetchData])
 
   // Filter and AS/400 EBCDIC Natural sort
   const filteredData = useMemo(() => {
@@ -236,27 +252,15 @@ export function FnReportView({
       {/* Top Header Bar */}
       <div className="bg-white border-b border-slate-200 px-4 py-2.5 flex items-center justify-between shrink-0 shadow-sm">
         <div className="flex items-center gap-2.5">
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => router.push("/finance")}
-            className="h-8 px-2 text-slate-500 hover:text-slate-900"
-          >
-            <ArrowLeft className="h-4 w-4 mr-1" />
-            <span className="text-xs">กลับหน้าหลัก</span>
-          </Button>
-          <div className="h-4 w-[1px] bg-slate-200" />
-          <div className="flex items-center gap-2">
-            <span className="font-mono text-xs font-bold px-2 py-0.5 rounded bg-slate-900 text-rose-400">
-              {programCode}
-            </span>
-            <h1 className="text-sm font-bold text-slate-900 leading-none">
-              {programTitle}
-            </h1>
-            <Badge variant="outline" className="text-[10px] font-mono text-slate-500 border-slate-200 hidden sm:inline-flex">
-              {as400Source}
-            </Badge>
-          </div>
+          <span className="font-mono text-xs font-bold px-2.5 py-1 rounded bg-slate-900 text-rose-400 shadow-sm">
+            {programCode}
+          </span>
+          <h1 className="text-sm font-bold text-slate-900 leading-none">
+            {programTitle}
+          </h1>
+          <Badge variant="outline" className="text-[10px] font-mono text-slate-500 border-slate-300 hidden sm:inline-flex bg-slate-50">
+            {as400Source}
+          </Badge>
         </div>
 
         <div className="flex items-center gap-1.5">
@@ -266,10 +270,12 @@ export function FnReportView({
               <select
                 value={companyCode}
                 onChange={(e) => setCompanyCode(e.target.value)}
-                className="h-8 text-xs border border-slate-300 rounded px-2 bg-white font-mono"
+                className="h-8 text-xs border border-slate-300 rounded px-2 bg-white font-medium shadow-sm"
               >
-                <option value="77">77 - บริษัท สปีดออโต้คาร์ จำกัด</option>
-                <option value="11">11 - บริษัท นครชัยออโต้เซลส์ จำกัด</option>
+                <option value="99">99 — บ.ระยองอีซูซุเซลส์ จก. (00 — สำนักงานใหญ่)</option>
+                <option value="77">77 — บ.ระยองอีซูซุ บอดี้แอนด์เพ้นท์ จก.</option>
+                <option value="88">88 — บัญชีผู้บริหาร</option>
+                <option value="11">11 — บริษัท เอ.ที.พร็อพเพอตี้ แลนด์ จำกัด</option>
               </select>
             </div>
           )}
@@ -280,7 +286,7 @@ export function FnReportView({
               <select
                 value={reportCode}
                 onChange={(e) => setReportCode(e.target.value)}
-                className="h-8 text-xs border border-slate-300 rounded px-2 bg-white font-medium"
+                className="h-8 text-xs border border-slate-300 rounded px-2 bg-white font-medium shadow-sm"
               >
                 <option value="PL">งบกำไรขาดทุน (Income Statement)</option>
                 <option value="BS">งบแสดงฐานะการเงิน (Balance Sheet)</option>
@@ -294,7 +300,7 @@ export function FnReportView({
               <select
                 value={period}
                 onChange={(e) => setPeriod(Number(e.target.value))}
-                className="h-8 text-xs border border-slate-300 rounded px-2 bg-white font-mono font-semibold"
+                className="h-8 text-xs border border-slate-300 rounded px-2 bg-white font-mono font-semibold shadow-sm"
               >
                 {Array.from({ length: 12 }, (_, i) => i + 1).map((m) => (
                   <option key={m} value={m}>
@@ -310,17 +316,17 @@ export function FnReportView({
             size="sm"
             onClick={fetchData}
             disabled={loading}
-            className="h-8 px-2.5 text-xs text-slate-700 border-slate-300"
+            className="h-8 px-2.5 text-xs text-slate-700 border-slate-300 shadow-sm"
           >
             <RefreshCw className={cn("h-3.5 w-3.5 mr-1 text-slate-600", loading && "animate-spin")} />
-            รีเฟรช
+            รีเฟรช (F5)
           </Button>
 
           <Button
             variant="outline"
             size="sm"
             onClick={handleExportExcel}
-            className="h-8 px-2.5 text-xs text-emerald-700 border-emerald-300 hover:bg-emerald-50"
+            className="h-8 px-2.5 text-xs text-emerald-700 border-emerald-300 hover:bg-emerald-50 shadow-sm"
           >
             <FileSpreadsheet className="h-3.5 w-3.5 mr-1 text-emerald-600" />
             Excel
@@ -329,20 +335,11 @@ export function FnReportView({
           <Button
             variant="outline"
             size="sm"
-            onClick={() => window.print()}
-            className="h-8 px-2.5 text-xs text-slate-700 border-slate-300"
+            onClick={() => printElement("fn-report-printable-area", `${programCode} - ${programTitle}`)}
+            className="h-8 px-2.5 text-xs text-slate-700 border-slate-300 shadow-sm"
           >
             <Printer className="h-3.5 w-3.5 mr-1 text-slate-600" />
             พิมพ์
-          </Button>
-
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => router.push("/finance")}
-            className="h-8 px-2 text-rose-600 hover:bg-rose-50 hover:text-rose-700"
-          >
-            <LogOut className="h-4 w-4" />
           </Button>
         </div>
       </div>
@@ -371,7 +368,7 @@ export function FnReportView({
           </div>
         ) : (
           <div className="text-xs text-slate-500 font-medium">
-            ข้อมูลตามมาตรฐาน AS/400 EBCDIC Collation
+            ข้อมูลตามมาตรฐาน AS/400 EBCDIC Collation (บริษัท 99 — บ.ระยองอีซูซุเซลส์ จก.)
           </div>
         )}
 
@@ -388,7 +385,7 @@ export function FnReportView({
 
       {/* Main Table Area */}
       <div className="flex-1 overflow-auto bg-white p-3">
-        <div className="rounded border border-slate-200 overflow-hidden shadow-sm">
+        <div id="fn-report-printable-area" ref={printableAreaRef} className="rounded border border-slate-200 overflow-hidden shadow-sm bg-white">
           <Table>
             <TableHeader className="bg-slate-100/80 sticky top-0 z-10 border-b border-slate-200">
               <TableRow className="h-8 border-b border-slate-200">
@@ -474,9 +471,19 @@ export function FnReportView({
         </div>
       </div>
 
-      {/* Sticky Bottom Single-Line Footer */}
+      {/* Sticky Bottom Single-Line Footer per Rule 10 */}
       <div className="bg-white border-t border-slate-200 px-4 py-2 flex flex-col sm:flex-row items-center justify-between gap-2 shrink-0 text-xs shadow-md">
         <div className="flex items-center gap-4 text-slate-600">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => router.push("/finance")}
+            className="h-8 px-3 text-xs font-semibold bg-rose-50 text-rose-700 border-rose-200 hover:bg-rose-100 shadow-sm"
+          >
+            <LogOut className="h-3.5 w-3.5 mr-1" />
+            ออก (F3)
+          </Button>
+
           <div>
             รวมทั้งสิ้น:{" "}
             <span className="font-mono font-bold text-slate-900">
@@ -497,8 +504,8 @@ export function FnReportView({
 
         {/* Pagination Controls */}
         <div className="flex items-center gap-2">
-          <span className="text-xs text-slate-500">
-            หน้า {page} จาก {totalPages}
+          <span className="text-xs text-slate-500 font-medium">
+            หน้า {page} จาก {totalPages} (แถวละ {PAGE_SIZE} รายการ)
           </span>
           <div className="flex items-center gap-1">
             <Button
