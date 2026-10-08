@@ -14,6 +14,7 @@ import {
   CheckCircle2,
   XCircle,
   FolderTree,
+  Printer,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -36,6 +37,7 @@ import {
 } from "@/components/ui/dialog"
 import { formatCurrency, as400SortCompare } from "@/lib/utils"
 import { exportReportToExcel } from "@/lib/report-exporter"
+import { printElement } from "@/lib/print-utils"
 
 interface RegistrationRateItem {
   record_no: number
@@ -659,7 +661,16 @@ export default function RGM110CPage() {
           </DialogHeader>
 
           {/* Modal Body (Internal Scroll) */}
-          <div className="p-5 space-y-4 text-xs overflow-y-auto max-h-[75vh]">
+          <div id="rgm110-print-voucher" className="p-5 space-y-4 text-xs overflow-y-auto max-h-[75vh] bg-white">
+            {/* Header for Print only */}
+            <div className="hidden print:block border-b-2 border-slate-900 pb-3 mb-4 text-center">
+              <div className="font-bold text-base text-slate-900">บริษัท ระยองอีซูซุเซลส์ จำกัด</div>
+              <div className="text-xs text-slate-600">สำนักงานใหญ่ (00) — 99 บ.ระยองอีซูซุเซลส์ จก.</div>
+              <div className="font-bold text-sm text-emerald-800 mt-1">
+                กำหนดอัตราค่าใช้จ่ายและค่าบริการงานทะเบียน (RGM110C)
+              </div>
+            </div>
+
             {/* Branch and Code No */}
             <div className="grid grid-cols-2 gap-3">
               <div>
@@ -759,15 +770,31 @@ export default function RGM110CPage() {
 
           {/* Modal Footer */}
           <DialogFooter className="shrink-0 px-5 py-3 bg-slate-50 border-t border-slate-100 flex items-center justify-between">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              className="h-8 text-xs px-3 border-slate-300"
-              onClick={() => setOpenModal(false)}
-            >
-              ยกเลิก (F12)
-            </Button>
+            <div className="flex items-center gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="h-8 text-xs px-3 border-slate-300"
+                onClick={() => setOpenModal(false)}
+              >
+                ยกเลิก (F12)
+              </Button>
+              {isEditMode && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="h-8 text-xs px-2.5 gap-1.5 border-slate-300 text-slate-700 hover:bg-slate-100"
+                  onClick={() => {
+                    printElement("rgm110-print-voucher", `RGM110C - อัตราค่าธรรมเนียม ${formCodeNo}`)
+                  }}
+                >
+                  <Printer className="w-3.5 h-3.5 text-slate-600" />
+                  พิมพ์ใบกำหนดอัตรา (Print)
+                </Button>
+              )}
+            </div>
             <Button
               type="button"
               size="sm"

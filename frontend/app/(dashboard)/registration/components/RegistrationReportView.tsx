@@ -22,11 +22,20 @@ import {
   ChevronLeft,
   ChevronRight,
   Plus,
+  Eye,
+  FileText,
 } from "lucide-react"
 import { formatCurrency, cn, as400SortCompare } from "@/lib/utils"
 import { exportReportToExcel } from "@/lib/report-exporter"
 import { AS400DatePicker } from "@/components/ui/as400-date-picker"
 import { printElement } from "@/lib/print-utils"
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+} from "@/components/ui/dialog"
 
 export interface RegistrationReportColumn {
   header: string
@@ -87,6 +96,20 @@ export function RegistrationReportView({
   const [toDate, setToDate] = useState("")
   const [page, setPage] = useState(1)
   const [selectedRowIndex, setSelectedRowIndex] = useState<number | null>(null)
+  const [detailItem, setDetailItem] = useState<any | null>(null)
+  const [openDetailModal, setOpenDetailModal] = useState(false)
+
+  const handleRowDblClick = useCallback(
+    (item: any) => {
+      if (onRowDoubleClick) {
+        onRowDoubleClick(item)
+      } else {
+        setDetailItem(item)
+        setOpenDetailModal(true)
+      }
+    },
+    [onRowDoubleClick]
+  )
 
   const fetchData = useCallback(async () => {
     setLoading(true)
@@ -117,21 +140,6 @@ export function RegistrationReportView({
     fetchData()
   }, [fetchData])
 
-  // Global Keyboard Shortcuts (Rule 10): F3 = Exit, F5 = Refresh
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "F3") {
-        e.preventDefault()
-        router.push("/registration")
-      } else if (e.key === "F5") {
-        e.preventDefault()
-        fetchData()
-      }
-    }
-    window.addEventListener("keydown", handleKeyDown)
-    return () => window.removeEventListener("keydown", handleKeyDown)
-  }, [router, fetchData])
-
   // AS/400 EBCDIC Natural Sorting (letters before numbers)
   const sortedItems = useMemo(() => {
     return [...items].sort((a, b) => {
@@ -152,6 +160,29 @@ export function RegistrationReportView({
   const totalAmountSum = useMemo(() => {
     return items.reduce((acc, curr) => acc + (Number(curr[amountKey]) || 0), 0)
   }, [items, amountKey])
+
+  // Global Keyboard Shortcuts (Rule 10): F3 = Exit, F5 = Refresh, Enter = View Detail
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "F3") {
+        e.preventDefault()
+        router.push("/registration")
+      } else if (e.key === "F5") {
+        e.preventDefault()
+        fetchData()
+      } else if (e.key === "Enter" && !openDetailModal) {
+        if (selectedRowIndex !== null) {
+          const item = paginatedItems[selectedRowIndex - (page - 1) * PAGE_SIZE]
+          if (item) {
+            e.preventDefault()
+            handleRowDblClick(item)
+          }
+        }
+      }
+    }
+    window.addEventListener("keydown", handleKeyDown)
+    return () => window.removeEventListener("keydown", handleKeyDown)
+  }, [router, fetchData, openDetailModal, selectedRowIndex, page, paginatedItems, handleRowDblClick])
 
   // Export to Excel (Standard: Company 99)
   const handleExportExcel = () => {
@@ -354,9 +385,8 @@ export function RegistrationReportView({
                         setSelectedRowIndex(globalIdx)
                         if (onRowClick) onRowClick(item)
                       }}
-                      onDoubleClick={() => {
-                        if (onRowDoubleClick) onRowDoubleClick(item)
-                      }}
+                      onDoubleClick={() => handleRowDblClick(item)}
+                      title="ดับเบิลคลิกเพื่อดูรายละเอียดและสั่งพิมพ์เอกสาร"
                       className={cn(
                         "h-7 border-b border-border/50 text-xs cursor-pointer transition-colors",
                         isSelected
@@ -481,6 +511,21 @@ export function RegistrationReportView({
           <Button
             size="sm"
             variant="outline"
+            disabled={selectedRowIndex === null}
+            className="h-7 text-xs px-2.5 gap-1.5 border-blue-300 text-blue-800 hover:bg-blue-50"
+            onClick={() => {
+              if (selectedRowIndex !== null) {
+                const item = paginatedItems[selectedRowIndex - (page - 1) * PAGE_SIZE]
+                if (item) handleRowDblClick(item)
+              }
+            }}
+          >
+            <Eye className="h-3.5 w-3.5 text-blue-600" />
+            ดูรายละเอียด (Enter)
+          </Button>
+          <Button
+            size="sm"
+            variant="outline"
             className="h-7 text-xs px-2.5 gap-1.5 border-slate-300"
             onClick={handlePrint}
           >
@@ -566,6 +611,112 @@ export function RegistrationReportView({
           )}
         </table>
       </div>
+
+      {/* Built-in Row Detail & Print Voucher Modal */}
+      {detailItem && (
+        <Dialog open={openDetailModal} onOpenChange={setOpenDetailModal}>
+          <DialogContent
+            showClose={true}
+            className="max-w-xl p-0 overflow-hidden rounded-xl border border-slate-300 shadow-2xl bg-white text-slate-900"
+          >
+            <DialogHeader className="px-5 py-3.5 bg-slate-900 text-white flex flex-row items-center justify-between">
+              <div className="flex items-center gap-2">
+                <span className="font-mono text-xs font-bold bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded">
+                  {programCode}
+                </span>
+                <DialogTitle className="text-sm font-bold text-white tracking-tight">
+                  รายละเอียดข้อมูล / ใบสำคัญ (Voucher Preview)
+                </DialogTitle>
+              </div>
+              <span className="text-[11px] text-slate-300 font-mono">
+                {detailItem.code_no || detailItem.doc_no || detailItem.advance_no || detailItem.cheque_no || detailItem.chassis_no || ""}
+              </span>
+            </DialogHeader>
+
+            <div id={`reg-row-detail-printable-${programCode}`} className="p-6 text-xs space-y-4 bg-white">
+              {/* Company & Document Header */}
+              <div className="border-b-2 border-slate-900 pb-3 text-center">
+                <div className="font-bold text-base text-slate-900">บริษัท ระยองอีซูซุเซลส์ จำกัด</div>
+                <div className="text-xs text-slate-600">สำนักงานใหญ่ (00) — 99 บ.ระยองอีซูซุเซลส์ จก.</div>
+                <div className="font-bold text-sm text-emerald-800 mt-1">
+                  {programTitle}
+                </div>
+                <div className="text-[10px] text-slate-400 font-mono mt-0.5">
+                  รหัสโปรแกรม: {programCode} | ต้นแบบ AS/400: {as400Source || "ISZLIB/REGSRC"}
+                </div>
+              </div>
+
+              {/* Formatted Key-Value Grid */}
+              <div className="grid grid-cols-2 gap-x-6 gap-y-2.5 py-1">
+                {columns.map((col) => {
+                  const val = detailItem[col.key]
+                  return (
+                    <div key={col.key} className="flex justify-between items-center border-b border-slate-100 pb-1">
+                      <span className="text-slate-500 font-medium">{col.header}:</span>
+                      <span
+                        className={cn(
+                          "font-semibold text-slate-900 text-right truncate max-w-[200px]",
+                          col.align === "right" && "font-mono text-emerald-800",
+                          col.key === "code_no" || col.key === "doc_no" || col.key === "chassis_no"
+                            ? "font-mono font-bold text-red-700"
+                            : ""
+                        )}
+                      >
+                        {col.format === "currency"
+                          ? `${formatCurrency(Number(val) || 0)} บาท`
+                          : (val !== null && val !== undefined ? String(val) : "-")}
+                      </span>
+                    </div>
+                  )
+                })}
+              </div>
+
+              {/* Official 3-Party Signatures for Printing */}
+              <div className="pt-6 border-t border-slate-200 grid grid-cols-3 gap-4 text-center text-[11px] text-slate-600">
+                <div>
+                  <div className="border-b border-dotted border-slate-400 pb-8 mb-1"></div>
+                  <div className="font-medium">ผู้จัดทำ / จนท.ทะเบียน</div>
+                  <div className="text-[10px] text-slate-400 font-mono">วันที่: ____/____/____</div>
+                </div>
+                <div>
+                  <div className="border-b border-dotted border-slate-400 pb-8 mb-1"></div>
+                  <div className="font-medium">ผู้ตรวจสอบ / บัญชี</div>
+                  <div className="text-[10px] text-slate-400 font-mono">วันที่: ____/____/____</div>
+                </div>
+                <div>
+                  <div className="border-b border-dotted border-slate-400 pb-8 mb-1"></div>
+                  <div className="font-medium">ผู้อนุมัติ / ผจก.ฝ่าย</div>
+                  <div className="text-[10px] text-slate-400 font-mono">วันที่: ____/____/____</div>
+                </div>
+              </div>
+            </div>
+
+            <DialogFooter className="px-5 py-3 bg-slate-50 border-t border-slate-200 flex items-center justify-between">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setOpenDetailModal(false)}
+                className="h-8 text-xs border-slate-300"
+              >
+                ปิด (Esc)
+              </Button>
+              <Button
+                size="sm"
+                onClick={() => {
+                  printElement(
+                    `reg-row-detail-printable-${programCode}`,
+                    `${programCode} - รายละเอียด ${detailItem.code_no || detailItem.doc_no || ""}`
+                  )
+                }}
+                className="h-8 text-xs bg-slate-900 hover:bg-slate-800 text-white gap-1.5 shadow-sm"
+              >
+                <Printer className="w-3.5 h-3.5 text-emerald-400" />
+                พิมพ์เอกสาร / ใบสำคัญ (Print)
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      )}
     </div>
   )
 }
