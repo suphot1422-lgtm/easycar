@@ -8,7 +8,7 @@ Blueprint: AS/400 Library ISZLIB/GLSRC (FNMENUC: FNSETUC, FNROUTC, FNREPQC, FNYR
   - FNP310C-330C: Month End & Year End Closings
 Database: PostgreSQL schema iszdta (GSKTYY, GSKAC1, GSKORG, GSKFM0, GSKFM1, GSKGMM, BIKCDE)
 """
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Union
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
 from sqlalchemy import text
@@ -619,10 +619,10 @@ def close_finance_year(year: int = Query(26), db: Session = Depends(get_db)):
 
 # ─── 6. Category 1: Setup & Report Definitions (FNM110C - FNM150C) ───────────
 DEFAULT_REPORTS = [
-    {"report_code": "01", "report_name": "งบแสดงฐานะการเงิน (Balance Sheet)", "layout_code": "01", "status": "A"},
-    {"report_code": "02", "report_name": "งบกำไรขาดทุน (Income Statement)", "layout_code": "01", "status": "A"},
-    {"report_code": "03", "report_name": "งบต้นทุนการผลิตและขาย (Cost of Goods Sold)", "layout_code": "01", "status": "A"},
-    {"report_code": "04", "report_name": "งบกระแสเงินสด (Cash Flow Statement)", "layout_code": "01", "status": "A"},
+    {"report_code": "01", "report_name": "งบแสดงฐานะการเงิน (Balance Sheet)", "layout_code": "01", "status": "A", "need_calc": "Y"},
+    {"report_code": "02", "report_name": "งบกำไรขาดทุน (Income Statement)", "layout_code": "01", "status": "A", "need_calc": "Y"},
+    {"report_code": "03", "report_name": "งบต้นทุนการผลิตและขาย (Cost of Goods Sold)", "layout_code": "01", "status": "A", "need_calc": "Y"},
+    {"report_code": "04", "report_name": "งบกระแสเงินสด (Cash Flow Statement)", "layout_code": "01", "status": "A", "need_calc": "N"},
 ]
 
 DEFAULT_LINES_01 = [
@@ -681,8 +681,25 @@ DEFAULT_FORMULAS = [
 
 @router.get("/setup/reports")
 def get_setup_reports():
-    """List configured financial reports (FNM110C)"""
+    """List configured financial reports (FNM110C / FNM210C)"""
     return {"reports": DEFAULT_REPORTS}
+
+
+@router.post("/setup/reports")
+def save_setup_report(item: Dict[str, Any]):
+    """Update report configuration and calculation flag (FNM210C)"""
+    global DEFAULT_REPORTS
+    report_code = str(item.get("report_code", "")).strip()
+    idx = next((i for i, r in enumerate(DEFAULT_REPORTS) if r["report_code"] == report_code), None)
+    if idx is not None:
+        if "status" in item:
+            DEFAULT_REPORTS[idx]["status"] = str(item["status"]).upper()
+        if "need_calc" in item:
+            DEFAULT_REPORTS[idx]["need_calc"] = str(item["need_calc"]).upper()
+        if "report_name" in item:
+            DEFAULT_REPORTS[idx]["report_name"] = str(item["report_name"]).strip()
+        return {"status": "success", "message": f"ปรับปรุงการตั้งค่ารูปแบบ {report_code} เรียบร้อยแล้ว", "data": DEFAULT_REPORTS[idx]}
+    return {"status": "error", "message": f"ไม่พบรูปแบบรายงาน {report_code}"}
 
 
 @router.get("/setup/lines")
@@ -814,23 +831,48 @@ def copy_setup_report(from_report: str = Query("01"), to_report: str = Query("02
 @router.get("/setup/allocations")
 def get_setup_allocations(company_code: str = "99"):
     """Get expense/revenue allocation percentages (FNM150C)"""
-    allocations = [
-        {"dept_code": "100", "dept_name": "สำนักงานใหญ่ / ส่วนกลาง", "percent": 40.0, "status": "A"},
-        {"dept_code": "200", "dept_name": "ฝ่ายขายและบริการหน้าร้าน", "percent": 35.0, "status": "A"},
-        {"dept_code": "300", "dept_name": "ศูนย์ซ่อมและบริการตัวถัง", "percent": 25.0, "status": "A"},
-    ]
+    total_pct = sum(float(x.get("percent", 0.0)) for x in DEFAULT_ALLOCATIONS if x.get("status") == "A")
     return {
         "company_code": company_code,
         "company_name": COMPANY_NAMES.get(company_code, f"บริษัท {company_code}"),
-        "allocations": allocations,
-        "total_percent": 100.0,
+        "allocations": DEFAULT_ALLOCATIONS,
+        "total_percent": round(total_pct, 2),
     }
 
 
 @router.post("/setup/allocations")
-def save_setup_allocations(items: List[Dict[str, Any]]):
-    """Save allocation percentages (FNM150C)"""
-    return {"status": "success", "message": "บันทึก % การปันส่วนรายได้และค่าใช้จ่ายเรียบร้อยแล้ว"}
+def save_setup_allocations(payload: Union[Dict[str, Any], List[Dict[str, Any]]]):
+    """Save/update allocation percentages (FNM150C)"""
+    global DEFAULT_ALLOCATIONS
+    if isinstance(payload, list):
+        DEFAULT_ALLOCATIONS = payload
+        return {"status": "success", "message": "บันทึก % การปันส่วนรายได้และค่าใช้จ่ายทั้งหมดเรียบร้อยแล้ว"}
+    
+    dept_code = str(payload.get("dept_code", "")).strip()
+    if not dept_code:
+        return {"status": "error", "message": "กรุณาระบุรหัสแผนก/สาขา"}
+    
+    idx = next((i for i, x in enumerate(DEFAULT_ALLOCATIONS) if x["dept_code"] == dept_code), None)
+    entry = {
+        "dept_code": dept_code,
+        "dept_name": str(payload.get("dept_name", "")).strip(),
+        "percent": float(payload.get("percent", 0.0)),
+        "status": str(payload.get("status", "A")).upper()
+    }
+    if idx is not None:
+        DEFAULT_ALLOCATIONS[idx] = entry
+    else:
+        DEFAULT_ALLOCATIONS.append(entry)
+    
+    return {"status": "success", "message": f"บันทึกข้อมูลแผนก {dept_code} เรียบร้อยแล้ว", "allocations": DEFAULT_ALLOCATIONS}
+
+
+@router.delete("/setup/allocations/{dept_code}")
+def delete_setup_allocation(dept_code: str):
+    """Delete an allocation entry (FNM150C)"""
+    global DEFAULT_ALLOCATIONS
+    DEFAULT_ALLOCATIONS = [x for x in DEFAULT_ALLOCATIONS if x["dept_code"] != dept_code]
+    return {"status": "success", "message": f"ลบแผนก {dept_code} เรียบร้อยแล้ว"}
 
 
 # In-memory adjustments for Working Paper (FNM220C)
