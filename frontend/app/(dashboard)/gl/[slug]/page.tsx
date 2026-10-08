@@ -13,14 +13,61 @@ export default function System14ProgramPage({
   const router = useRouter()
   const slug = (resolvedParams.slug || "").toLowerCase()
 
-  useEffect(() => {
-    if (slug === "glm110" || slug === "glm110c") {
-      router.replace("/gl/glm110")
-    }
-  }, [slug, router])
+  const KNOWN_GL_PAGES: Record<string, string> = {
+    glm110: "/gl/glm110",
+    glm110c: "/gl/glm110",
+    glm120: "/gl/glm120",
+    glm120c: "/gl/glm120",
+    glm130: "/gl/glm130",
+    glm130c: "/gl/glm130",
+    glm140: "/gl/glm140",
+    glm140c: "/gl/glm140",
+    glm150: "/gl/glm150",
+    glm150c: "/gl/glm150",
+    glm210: "/gl/glm210",
+    glm210c: "/gl/glm210",
+    glq110: "/gl/glq110",
+    glq110c: "/gl/glq110",
+    glr110: "/gl/glr110",
+    glr110c: "/gl/glr110",
+    glr120: "/gl/glr120",
+    glr120c: "/gl/glr120",
+    glr130: "/gl/glr130",
+    glr130c: "/gl/glr130",
+    glr140: "/gl/glr140",
+    glr140c: "/gl/glr140",
+    glr150: "/gl/glr150",
+    glr150c: "/gl/glr150",
+    glr210: "/gl/glr210",
+    glr210c: "/gl/glr210",
+    glr220: "/gl/glr220",
+    glr220c: "/gl/glr220",
+    glr310: "/gl/glr310",
+    glr310c: "/gl/glr310",
+    glr320: "/gl/glr320",
+    glr320c: "/gl/glr320",
+    glr330: "/gl/glr330",
+    glr330c: "/gl/glr330",
+    glr340: "/gl/glr340",
+    glr340c: "/gl/glr340",
+    glr350: "/gl/glr350",
+    glr350c: "/gl/glr350",
+    glr410: "/gl/glr410",
+    glr410c: "/gl/glr410",
+    glp310: "/gl/glp310",
+    glp310c: "/gl/glp310",
+  }
 
-  if (slug === "glm110" || slug === "glm110c") {
-    return <div className="p-6 text-xs text-muted-foreground">กำลังนำทางไปยัง ผังบัญชี (GLM110)...</div>
+  const targetPath = KNOWN_GL_PAGES[slug]
+
+  useEffect(() => {
+    if (targetPath) {
+      router.replace(targetPath)
+    }
+  }, [targetPath, router])
+
+  if (targetPath) {
+    return <div className="p-6 text-xs text-muted-foreground">กำลังนำทางไปยัง {slug.toUpperCase()}...</div>
   }
 
   return (

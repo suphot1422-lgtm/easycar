@@ -18053,88 +18053,90 @@ export const AS400_PROGRAM_SPECS: Record<string, ProgramSpec> = {
     "title": "บันทึกข้อมูลรหัสหลักของระบบ",
     "fullTitle": "บันทึกข้อมูลรหัสหลักของระบบ (GLM110C)",
     "type": "DSPF",
-    "as400Table": "iszdta.GLM110S",
+    "as400Table": "iszdta.BIKCDE",
     "sourceMember": "GLSRC_members\\GLM110S.src",
-    "description": "โปรแกรม บันทึกข้อมูลรหัสหลักของระบบ ตาม Blueprint AS/400 (GLM110C)",
+    "description": "โปรแกรม บันทึกข้อมูลรหัสหลักของระบบ ตาม Blueprint AS/400 (GLM110C / BIKCDE)",
     "columns": [
         {
             "key": "status",
             "label": "สถานะ",
+            "as400Field": "STSCDE",
             "format": "status",
             "align": "center",
             "width": "w-16"
         },
         {
-            "key": "jv_no",
-            "label": "เลขที่ใบสำคัญ (JV/PV/RV)",
-            "as400Field": "DOCGL1",
+            "key": "code_id",
+            "label": "กลุ่มรหัส (Coding ID)",
+            "as400Field": "CIDCDE",
+            "format": "text",
+            "align": "center",
+            "width": "w-24"
+        },
+        {
+            "key": "code_no",
+            "label": "รหัสข้อมูล (Code No.)",
+            "as400Field": "CNOCDE",
+            "format": "text",
+            "align": "left",
+            "width": "w-32"
+        },
+        {
+            "key": "thai_name",
+            "label": "ชื่อภาษาไทย",
+            "as400Field": "TNMCDE",
             "format": "text"
         },
         {
-            "key": "jv_date",
-            "label": "วันที่บันทึกบัญชี",
-            "as400Field": "DTEGL1",
-            "format": "date"
-        },
-        {
-            "key": "acc_code",
-            "label": "รหัสบัญชี",
-            "as400Field": "ACCGL1",
+            "key": "eng_name",
+            "label": "ชื่อภาษาอังกฤษ",
+            "as400Field": "ENMCDE",
             "format": "text"
         },
         {
-            "key": "acc_name",
-            "label": "ชื่อบัญชีแยกประเภท",
-            "format": "text"
+            "key": "short_name",
+            "label": "ชื่อย่อ",
+            "as400Field": "ABBCDE",
+            "format": "text",
+            "width": "w-28"
         },
         {
-            "key": "dept_code",
-            "label": "แผนก",
-            "as400Field": "DPTGL1",
-            "format": "text"
+            "key": "val1",
+            "label": "ค่าเสริม 1 (Value-1)",
+            "as400Field": "VA1CDE",
+            "format": "number",
+            "align": "right",
+            "width": "w-28"
         },
         {
-            "key": "description",
-            "label": "คำอธิบายรายการ",
-            "as400Field": "DESGL1",
-            "format": "text"
-        },
-        {
-            "key": "debit_amount",
-            "label": "เดบิต (Debit)",
-            "as400Field": "DR_GL1",
-            "format": "amount",
-            "align": "right"
-        },
-        {
-            "key": "credit_amount",
-            "label": "เครดิต (Credit)",
-            "as400Field": "CR_GL1",
-            "format": "amount",
-            "align": "right"
+            "key": "val2",
+            "label": "ค่าเสริม 2 (Value-2)",
+            "as400Field": "VA2CDE",
+            "format": "number",
+            "align": "right",
+            "width": "w-28"
         }
     ],
     "functionKeys": [
         {
             "key": "F1",
-            "label": "เพิ่มรายการ (F1)",
+            "label": "เพิ่มรหัสใหม่ (F1)",
             "action": "ADD"
         },
         {
+            "key": "F2",
+            "label": "เพิ่มประเภทกลุ่มรหัส (F2)",
+            "action": "ADD_GROUP"
+        },
+        {
             "key": "F5",
-            "label": "แก้ไข/รีเฟรช (F5)",
-            "action": "EDIT"
+            "label": "รีเฟรช (F5)",
+            "action": "REFRESH"
         },
         {
             "key": "F3",
             "label": "ออก (F3)",
             "action": "EXIT",
-            "variant": "outline"
-        },
-        {
-            "key": "F12",
-            "label": "ยกเลิก (F12)",
-            "action": "CANCEL",
             "variant": "outline"
         }
     ]
@@ -18148,88 +18150,78 @@ export const AS400_PROGRAM_SPECS: Record<string, ProgramSpec> = {
     "title": "บันทึกแผนผังขององค์กร",
     "fullTitle": "บันทึกแผนผังขององค์กร (GLM120C)",
     "type": "DSPF",
-    "as400Table": "iszdta.GLM120S",
+    "as400Table": "iszdta.GSKORG",
     "sourceMember": "GLSRC_members\\GLM120S.src",
-    "description": "โปรแกรม บันทึกแผนผังขององค์กร ตาม Blueprint AS/400 (GLM120C)",
+    "description": "โปรแกรม บันทึกแผนผังขององค์กร ตาม Blueprint AS/400 (GLM120C / GSKORG)",
     "columns": [
         {
             "key": "status",
             "label": "สถานะ",
+            "as400Field": "STSORG",
             "format": "status",
             "align": "center",
             "width": "w-16"
         },
         {
-            "key": "jv_no",
-            "label": "เลขที่ใบสำคัญ (JV/PV/RV)",
-            "as400Field": "DOCGL1",
-            "format": "text"
+            "key": "company_code",
+            "label": "บริษัท",
+            "as400Field": "CMPORG",
+            "format": "text",
+            "align": "center",
+            "width": "w-20"
         },
         {
-            "key": "jv_date",
-            "label": "วันที่บันทึกบัญชี",
-            "as400Field": "DTEGL1",
-            "format": "date"
-        },
-        {
-            "key": "acc_code",
-            "label": "รหัสบัญชี",
-            "as400Field": "ACCGL1",
-            "format": "text"
-        },
-        {
-            "key": "acc_name",
-            "label": "ชื่อบัญชีแยกประเภท",
-            "format": "text"
+            "key": "division_code",
+            "label": "ฝ่าย (Div)",
+            "as400Field": "DIVORG",
+            "format": "text",
+            "align": "center",
+            "width": "w-20"
         },
         {
             "key": "dept_code",
-            "label": "แผนก",
-            "as400Field": "DPTGL1",
+            "label": "แผนก (Dept)",
+            "as400Field": "DEPORG",
+            "format": "text",
+            "align": "center",
+            "width": "w-24"
+        },
+        {
+            "key": "sec_code",
+            "label": "แผนกย่อย (Sec)",
+            "as400Field": "SECORG",
+            "format": "text",
+            "align": "center",
+            "width": "w-24"
+        },
+        {
+            "key": "thai_name",
+            "label": "ชื่อหน่วยงาน (ไทย)",
+            "as400Field": "TNMORG",
             "format": "text"
         },
         {
-            "key": "description",
-            "label": "คำอธิบายรายการ",
-            "as400Field": "DESGL1",
+            "key": "eng_name",
+            "label": "ชื่อหน่วยงาน (อังกฤษ)",
+            "as400Field": "ENMORG",
             "format": "text"
-        },
-        {
-            "key": "debit_amount",
-            "label": "เดบิต (Debit)",
-            "as400Field": "DR_GL1",
-            "format": "amount",
-            "align": "right"
-        },
-        {
-            "key": "credit_amount",
-            "label": "เครดิต (Credit)",
-            "as400Field": "CR_GL1",
-            "format": "amount",
-            "align": "right"
         }
     ],
     "functionKeys": [
         {
             "key": "F1",
-            "label": "เพิ่มรายการ (F1)",
+            "label": "เพิ่มหน่วยงาน (F1)",
             "action": "ADD"
         },
         {
             "key": "F5",
-            "label": "แก้ไข/รีเฟรช (F5)",
-            "action": "EDIT"
+            "label": "รีเฟรช (F5)",
+            "action": "REFRESH"
         },
         {
             "key": "F3",
             "label": "ออก (F3)",
             "action": "EXIT",
-            "variant": "outline"
-        },
-        {
-            "key": "F12",
-            "label": "ยกเลิก (F12)",
-            "action": "CANCEL",
             "variant": "outline"
         }
     ]
@@ -18243,92 +18235,88 @@ export const AS400_PROGRAM_SPECS: Record<string, ProgramSpec> = {
     "title": "บันทึกแผนผังของรหัสบัญชี",
     "fullTitle": "บันทึกแผนผังของรหัสบัญชี (GLM130C)",
     "type": "DSPF",
-    "as400Table": "iszdta.GLM130S",
+    "as400Table": "iszdta.GSKAC1",
     "sourceMember": "GLSRC_members\\GLM130S.src",
-    "description": "โปรแกรม บันทึกแผนผังของรหัสบัญชี ตาม Blueprint AS/400 (GLM130C)",
+    "description": "โปรแกรม บันทึกแผนผังของรหัสบัญชี ตาม Blueprint AS/400 (GLM130C / GSKAC1)",
     "columns": [
         {
             "key": "status",
             "label": "สถานะ",
+            "as400Field": "STSAC1",
             "format": "status",
             "align": "center",
             "width": "w-16"
         },
         {
-            "key": "jv_no",
-            "label": "เลขที่ใบสำคัญ (JV/PV/RV)",
-            "as400Field": "DOCGL1",
+            "key": "company_code",
+            "label": "บริษัท",
+            "as400Field": "CMPAC1",
+            "format": "text",
+            "align": "center",
+            "width": "w-20"
+        },
+        {
+            "key": "full_account_code",
+            "label": "รหัสบัญชี (Account Code)",
+            "format": "text",
+            "align": "left",
+            "width": "w-36"
+        },
+        {
+            "key": "thai_name",
+            "label": "ชื่อบัญชี (ภาษาไทย)",
+            "as400Field": "TNMAC1",
             "format": "text"
         },
         {
-            "key": "jv_date",
-            "label": "วันที่บันทึกบัญชี",
-            "as400Field": "DTEGL1",
-            "format": "date"
-        },
-        {
-            "key": "acc_code",
-            "label": "รหัสบัญชี",
-            "as400Field": "ACCGL1",
+            "key": "eng_name",
+            "label": "ชื่อบัญชี (ภาษาอังกฤษ)",
+            "as400Field": "ENMAC1",
             "format": "text"
         },
         {
-            "key": "acc_name",
-            "label": "ชื่อบัญชีแยกประเภท",
-            "format": "text"
+            "key": "category_name",
+            "label": "หมวดบัญชี (Account Group)",
+            "format": "text",
+            "width": "w-40"
         },
         {
-            "key": "dept_code",
-            "label": "แผนก",
-            "as400Field": "DPTGL1",
-            "format": "text"
+            "key": "account_type",
+            "label": "Action Code (R/S/C/U)",
+            "as400Field": "ACTAC1",
+            "format": "text",
+            "align": "center",
+            "width": "w-28"
         },
         {
-            "key": "description",
-            "label": "คำอธิบายรายการ",
-            "as400Field": "DESGL1",
-            "format": "text"
-        },
-        {
-            "key": "debit_amount",
-            "label": "เดบิต (Debit)",
-            "as400Field": "DR_GL1",
-            "format": "amount",
-            "align": "right"
-        },
-        {
-            "key": "credit_amount",
-            "label": "เครดิต (Credit)",
-            "as400Field": "CR_GL1",
-            "format": "amount",
-            "align": "right"
+            "key": "status_type",
+            "label": "งบ (B/P)",
+            "as400Field": "STTAC1",
+            "format": "text",
+            "align": "center",
+            "width": "w-20"
         }
     ],
     "functionKeys": [
         {
             "key": "F1",
-            "label": "เพิ่มรายการ (F1)",
+            "label": "เพิ่มรหัสบัญชี (F1)",
             "action": "ADD"
         },
         {
             "key": "F5",
-            "label": "แก้ไข/รีเฟรช (F5)",
-            "action": "EDIT"
+            "label": "รีเฟรช (F5)",
+            "action": "REFRESH"
         },
         {
             "key": "F3",
             "label": "ออก (F3)",
             "action": "EXIT",
             "variant": "outline"
-        },
-        {
-            "key": "F12",
-            "label": "ยกเลิก (F12)",
-            "action": "CANCEL",
-            "variant": "outline"
         }
     ]
 },
+
   "glm140c": {
     "code": "GLM140C",
     "systemNumber": 14,

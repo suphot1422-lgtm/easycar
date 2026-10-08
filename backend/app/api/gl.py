@@ -44,6 +44,32 @@ def make_account_code(grp: Optional[str], subgrp: Optional[str], typ: Optional[s
     return "-".join(parts) if parts else "-"
 
 
+def get_account_category(acc_grp: Optional[str], stt: Optional[str] = "B") -> dict:
+    """
+    Map AS/400 Account Group (AGPAC1) to official accounting classification:
+    - 0, 1, 2, 3, 4: สินทรัพย์ (Asset)
+    - 5, 6: หนี้สิน (Liability)
+    - 7: ส่วนของเจ้าของ / ทุน (Equity)
+    - 8: รายได้ (Revenue)
+    - 9: ค่าใช้จ่ายและต้นทุน (Expense / COGS)
+    """
+    grp = str(acc_grp or "").strip()
+    if grp in ["0", "1", "2", "3", "4"]:
+        return {"category_code": "A", "category_name": "สินทรัพย์ (Asset)", "color": "emerald"}
+    elif grp in ["5", "6"]:
+        return {"category_code": "L", "category_name": "หนี้สิน (Liability)", "color": "amber"}
+    elif grp == "7":
+        return {"category_code": "Q", "category_name": "ส่วนของเจ้าของ (Equity)", "color": "purple"}
+    elif grp == "8":
+        return {"category_code": "R", "category_name": "รายได้ (Revenue)", "color": "blue"}
+    elif grp == "9":
+        return {"category_code": "E", "category_name": "ค่าใช้จ่าย (Expense)", "color": "rose"}
+    else:
+        if str(stt or "").strip().upper() == "P":
+            return {"category_code": "E", "category_name": "ค่าใช้จ่าย/รายได้ (P&L)", "color": "blue"}
+        return {"category_code": "A", "category_name": "สินทรัพย์/หนี้สิน (Balance Sheet)", "color": "emerald"}
+
+
 # ─── Pydantic Models ─────────────────────────────────────────────────────────
 class JournalLineItem(BaseModel):
     account_code: str
@@ -223,6 +249,12 @@ def list_accounts(
         it = dict(r)
         it["full_account_code"] = make_account_code(it.get("acc_grp"), it.get("acc_subgrp"), it.get("acc_type_code"), it.get("acc_running"))
         it["display_name"] = it.get("thai_name") or it.get("eng_name") or it["full_account_code"]
+        cat = get_account_category(it.get("acc_grp"), it.get("status_type"))
+        it["category_code"] = cat["category_code"]
+        it["category_name"] = cat["category_name"]
+        it["category_color"] = cat["color"]
+        # Keep backward compatible account_type field for UI
+        it["account_type"] = cat["category_code"]
         items.append(it)
 
     return {
@@ -384,7 +416,8 @@ def list_daily_transactions(
             TRIM(g."USRGT1") AS user_id
         FROM iszdta."GSKGT1" g
         LEFT JOIN iszdta."GSKAC1" a 
-            ON TRIM(g."AGPGT1") = TRIM(a."AGPAC1")
+            ON TRIM(g."CMPGT1") = TRIM(a."CMPAC1")
+            AND TRIM(g."AGPGT1") = TRIM(a."AGPAC1")
             AND TRIM(g."ASGGT1") = TRIM(a."ASGAC1")
             AND TRIM(g."ATPGT1") = TRIM(a."ATPAC1")
             AND TRIM(g."ARNGT1") = TRIM(a."ARNAC1")
@@ -479,6 +512,7 @@ def create_daily_voucher(payload: JournalVoucherCreateRequest, db: Session = Dep
 def list_journal_vouchers(
     search: Optional[str] = Query(None, description="Search by Doc No, Narration, or Account"),
     doc_code: Optional[str] = Query(None, description="JV, RV, PV, A00, etc."),
+    company_code: Optional[str] = Query(None, description="Company Code"),
     limit: int = Query(100, ge=1, le=1000),
     offset: int = Query(0, ge=0),
     db: Session = Depends(get_db),
@@ -488,6 +522,10 @@ def list_journal_vouchers(
     """
     conditions = ["1=1"]
     params: Dict[str, Any] = {"limit": limit, "offset": offset}
+
+    if company_code:
+        conditions.append('TRIM("CMPGMM") = :cmp')
+        params["cmp"] = company_code.strip()
 
     if doc_code:
         conditions.append('TRIM("DCDGMM") = :dcd')
@@ -527,7 +565,8 @@ def list_journal_vouchers(
             COALESCE(g."AMTGMM", 0) AS amount
         FROM iszdta."GSKGMM" g
         LEFT JOIN iszdta."GSKAC1" a 
-            ON TRIM(g."AGPGMM") = TRIM(a."AGPAC1")
+            ON TRIM(g."CMPGMM") = TRIM(a."CMPAC1")
+            AND TRIM(g."AGPGMM") = TRIM(a."AGPAC1")
             AND TRIM(g."ASGGMM") = TRIM(a."ASGAC1")
             AND TRIM(g."ATPGMM") = TRIM(a."ATPAC1")
             AND TRIM(g."ARNGMM") = TRIM(a."ARNAC1")
@@ -607,7 +646,8 @@ def get_universal_voucher_details(
             TRIM(g."USRGT1") AS user_id
         FROM iszdta."GSKGT1" g
         LEFT JOIN iszdta."GSKAC1" a 
-            ON TRIM(g."AGPGT1") = TRIM(a."AGPAC1")
+            ON TRIM(g."CMPGT1") = TRIM(a."CMPAC1")
+            AND TRIM(g."AGPGT1") = TRIM(a."AGPAC1")
             AND TRIM(g."ASGGT1") = TRIM(a."ASGAC1")
             AND TRIM(g."ATPGT1") = TRIM(a."ATPAC1")
             AND TRIM(g."ARNGT1") = TRIM(a."ARNAC1")
@@ -651,7 +691,8 @@ def get_universal_voucher_details(
                 TRIM(g."USRGMM") AS user_id
             FROM iszdta."GSKGMM" g
             LEFT JOIN iszdta."GSKAC1" a 
-                ON TRIM(g."AGPGMM") = TRIM(a."AGPAC1")
+                ON TRIM(g."CMPGMM") = TRIM(a."CMPAC1")
+                AND TRIM(g."AGPGMM") = TRIM(a."AGPAC1")
                 AND TRIM(g."ASGGMM") = TRIM(a."ASGAC1")
                 AND TRIM(g."ATPGMM") = TRIM(a."ATPAC1")
                 AND TRIM(g."ARNGMM") = TRIM(a."ARNAC1")
@@ -985,7 +1026,8 @@ def get_trial_balance(
             {balance_select}
         FROM iszdta."GSKTYY" t
         LEFT JOIN iszdta."GSKAC1" a 
-            ON TRIM(t."AGPTYY") = TRIM(a."AGPAC1")
+            ON TRIM(t."CMPTYY") = TRIM(a."CMPAC1")
+            AND TRIM(t."AGPTYY") = TRIM(a."AGPAC1")
             AND TRIM(t."ASGTYY") = TRIM(a."ASGAC1")
             AND TRIM(t."ATPTYY") = TRIM(a."ATPAC1")
             AND TRIM(t."ARNTYY") = TRIM(a."ARNAC1")
@@ -1082,7 +1124,8 @@ def list_historical_ledger(
             TRIM(g."USRGT2") AS user_id
         FROM iszdta."GSKGT2" g
         LEFT JOIN iszdta."GSKAC1" a 
-            ON TRIM(g."AGPGT2") = TRIM(a."AGPAC1")
+            ON TRIM(g."CMPGT2") = TRIM(a."CMPAC1")
+            AND TRIM(g."AGPGT2") = TRIM(a."AGPAC1")
             AND TRIM(g."ASGGT2") = TRIM(a."ASGAC1")
             AND TRIM(g."ATPGT2") = TRIM(a."ATPAC1")
             AND TRIM(g."ARNGT2") = TRIM(a."ARNAC1")

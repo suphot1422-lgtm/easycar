@@ -84,15 +84,33 @@ export default function GLM130Page() {
     return filteredData.slice(start, start + PAGE_SIZE)
   }, [filteredData, page])
 
-  const getTypeLabel = (typ: string) => {
-    switch (typ) {
-      case "A": return { label: "1 - สินทรัพย์ (Asset)", color: "text-emerald-600 bg-emerald-500/10 border-emerald-500/30" }
-      case "L": return { label: "2 - หนี้สิน (Liability)", color: "text-indigo-600 bg-indigo-500/10 border-indigo-500/30" }
-      case "Q": return { label: "3 - ส่วนของผู้ถือหุ้น (Equity)", color: "text-purple-600 bg-purple-500/10 border-purple-500/30" }
-      case "R": return { label: "4 - รายได้ (Revenue)", color: "text-blue-600 bg-blue-500/10 border-blue-500/30" }
-      case "E": return { label: "5 - ค่าใช้จ่าย (Expense)", color: "text-amber-600 bg-amber-500/10 border-amber-500/30" }
-      default: return { label: typ || "-", color: "text-slate-600 bg-slate-500/10 border-slate-500/30" }
+  const getTypeLabel = (typ: string, r?: any) => {
+    if (r && r.category_name) {
+      const col =
+        r.category_color === "emerald"
+          ? "text-emerald-700 bg-emerald-50 border-emerald-300 dark:bg-emerald-950/40 dark:text-emerald-400"
+          : r.category_color === "amber"
+          ? "text-amber-700 bg-amber-50 border-amber-300 dark:bg-amber-950/40 dark:text-amber-400"
+          : r.category_color === "purple"
+          ? "text-purple-700 bg-purple-50 border-purple-300 dark:bg-purple-950/40 dark:text-purple-400"
+          : r.category_color === "blue"
+          ? "text-blue-700 bg-blue-50 border-blue-300 dark:bg-blue-950/40 dark:text-blue-400"
+          : "text-rose-700 bg-rose-50 border-rose-300 dark:bg-rose-950/40 dark:text-rose-400"
+      return { label: r.category_name, color: col }
     }
+    const grp = String(r?.acc_grp || typ || "").trim()
+    if (["0", "1", "2", "3", "4", "A"].includes(grp)) {
+      return { label: "สินทรัพย์ (Asset)", color: "text-emerald-700 bg-emerald-50 border-emerald-300 dark:bg-emerald-950/40 dark:text-emerald-400" }
+    } else if (["5", "6", "L"].includes(grp)) {
+      return { label: "หนี้สิน (Liability)", color: "text-amber-700 bg-amber-50 border-amber-300 dark:bg-amber-950/40 dark:text-amber-400" }
+    } else if (["7", "Q"].includes(grp)) {
+      return { label: "ส่วนของผู้ถือหุ้น (Equity)", color: "text-purple-700 bg-purple-50 border-purple-300 dark:bg-purple-950/40 dark:text-purple-400" }
+    } else if (["8", "R"].includes(grp)) {
+      return { label: "รายได้ (Revenue)", color: "text-blue-700 bg-blue-50 border-blue-300 dark:bg-blue-950/40 dark:text-blue-400" }
+    } else if (["9", "E"].includes(grp)) {
+      return { label: "ค่าใช้จ่าย (Expense)", color: "text-rose-700 bg-rose-50 border-rose-300 dark:bg-rose-950/40 dark:text-rose-400" }
+    }
+    return { label: "สินทรัพย์ (Asset)", color: "text-emerald-700 bg-emerald-50 border-emerald-300 dark:bg-emerald-950/40 dark:text-emerald-400" }
   }
 
   const handleRowDoubleClick = (row: any) => {
@@ -245,7 +263,7 @@ export default function GLM130Page() {
               paginatedData.map((row, rIdx) => {
                 const globalIdx = (page - 1) * PAGE_SIZE + rIdx
                 const isSelected = selectedRow === globalIdx
-                const typeInfo = getTypeLabel(row.account_type)
+                const typeInfo = getTypeLabel(row.account_type, row)
                 return (
                   <TableRow
                     key={rIdx}
