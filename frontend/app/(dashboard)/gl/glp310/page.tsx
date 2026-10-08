@@ -19,7 +19,7 @@ import {
 export default function GLP310Page() {
   const router = useRouter()
   const [period, setPeriod] = useState<number>(1)
-  const [companyCode, setCompanyCode] = useState<string>("77")
+  const [companyCode, setCompanyCode] = useState<string>("99")
   const [loading, setLoading] = useState(false)
   const [result, setResult] = useState<any | null>(null)
 
@@ -99,6 +99,8 @@ export default function GLP310Page() {
                   onChange={(e) => setCompanyCode(e.target.value)}
                   className="w-full h-8 border border-border rounded px-2.5 bg-background font-mono text-xs"
                 >
+                  <option value="99">99 - บ.ระยองอีซูซุเซลส์ จก. (00 - สำนักงานใหญ่)</option>
+                  <option value="88">88 - บจก. สงวนไทยสเตนเลส</option>
                   <option value="77">77 - บริษัท อีซูซุระยอง จำกัด</option>
                   <option value="11">11 - บริษัท เอ.ที.พร็อพเพอตี้ แลนด์ จำกัด</option>
                 </select>

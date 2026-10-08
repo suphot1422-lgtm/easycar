@@ -24,10 +24,13 @@ import {
   ChevronRight,
   CheckCircle2,
   AlertCircle,
+  Eye,
+  Building2,
 } from "lucide-react"
 import { formatCurrency, cn, as400SortCompare } from "@/lib/utils"
+import { GLJournalVoucherModal } from "../components/GLVoucherModals"
 
-const PAGE_SIZE = 14
+const PAGE_SIZE = 10
 
 export default function GLM210Page() {
   const router = useRouter()
@@ -35,30 +38,34 @@ export default function GLM210Page() {
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState("")
   const [docCodeFilter, setDocCodeFilter] = useState("")
+  const [companyCode, setCompanyCode] = useState("99")
   const [page, setPage] = useState(1)
   const [selectedRow, setSelectedRow] = useState<number | null>(null)
   const [showAddModal, setShowAddModal] = useState(false)
   const [submitting, setSubmitting] = useState(false)
 
-  // Voucher Form State
+  // Voucher preview modal state
+  const [selectedVoucher, setSelectedVoucher] = useState<{ doc_code: string; doc_no: number } | null>(null)
+
+  // Voucher Form State (Strictly empty, no dummy data per AGENTS.md Rule 5)
   const [voucherForm, setVoucherForm] = useState({
-    company_code: "77",
+    company_code: "99",
     branch_code: "00",
     doc_code: "JV",
-    doc_no: 10001,
+    doc_no: 0,
     doc_date: 260101,
     batch_no: 1,
     narration: "",
     lines: [
-      { account_code: "1-1-10-00", narration: "บันทึกรายการเดบิต", debit_credit: "D", amount: 10000, prefix_code: "0000" },
-      { account_code: "2-1-10-00", narration: "บันทึกรายการเครดิต", debit_credit: "C", amount: 10000, prefix_code: "0000" },
+      { account_code: "", narration: "", debit_credit: "D", amount: 0, prefix_code: "0000" },
+      { account_code: "", narration: "", debit_credit: "C", amount: 0, prefix_code: "0000" },
     ],
   })
 
   const fetchData = useCallback(async () => {
     setLoading(true)
     try {
-      let url = "/api/v1/gl/daily-transactions?limit=500"
+      let url = `/api/v1/gl/daily-transactions?limit=500&company_code=${companyCode}`
       if (docCodeFilter) url += `&doc_code=${docCodeFilter}`
       const res = await fetch(url)
       if (!res.ok) throw new Error(`HTTP ${res.status}`)
@@ -71,7 +78,7 @@ export default function GLM210Page() {
     } finally {
       setLoading(false)
     }
-  }, [docCodeFilter])
+  }, [docCodeFilter, companyCode])
 
   useEffect(() => {
     fetchData()
@@ -148,6 +155,23 @@ export default function GLM210Page() {
     setVoucherForm({ ...voucherForm, lines: nextLines })
   }
 
+  const handleRowDoubleClick = (row: any) => {
+    if (row && row.doc_no) {
+      setSelectedVoucher({
+        doc_code: row.doc_code || "JV",
+        doc_no: Number(row.doc_no),
+      })
+    }
+  }
+
+  const handleViewCurrent = () => {
+    if (selectedRow !== null && paginatedData[selectedRow % PAGE_SIZE]) {
+      handleRowDoubleClick(paginatedData[selectedRow % PAGE_SIZE])
+    } else if (paginatedData.length > 0) {
+      handleRowDoubleClick(paginatedData[0])
+    }
+  }
+
   const handleSaveVoucher = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!isModalBalanced) {
@@ -186,11 +210,16 @@ export default function GLM210Page() {
       } else if (e.key === "F6" || e.key === "F1") {
         e.preventDefault()
         setShowAddModal(true)
+      } else if (e.key === "Enter" && !showAddModal && !selectedVoucher) {
+        if (selectedRow !== null) {
+          e.preventDefault()
+          handleViewCurrent()
+        }
       }
     }
     window.addEventListener("keydown", handleKeyDown)
     return () => window.removeEventListener("keydown", handleKeyDown)
-  }, [router, fetchData])
+  }, [router, fetchData, showAddModal, selectedVoucher, selectedRow, paginatedData])
 
   return (
     <div className="flex flex-col h-full bg-background overflow-hidden text-xs">
@@ -209,13 +238,35 @@ export default function GLM210Page() {
                 ISZLIB/GLSRC (GLM210S / GSKGT1)
               </Badge>
             </div>
-            <p className="text-[11px] text-muted-foreground">
-              บันทึกรายการรายวันตาม Batch No, ใบสำคัญ (JV/RV/PV), ตรวจสอบดุลเดบิต-เครดิต (Balance Verification)
-            </p>
+            <div className="flex items-center gap-2 text-[11px] text-muted-foreground">
+              <span className="font-semibold text-emerald-700 dark:text-emerald-400">
+                99 — บ.ระยองอีซูซุเซลส์ จก. (00 — สำนักงานใหญ่)
+              </span>
+              <span>•</span>
+              <span>บันทึกรายการรายวันตาม Batch No, ใบสำคัญ (JV/RV/PV), ตรวจสอบดุลเดบิต-เครดิต (ดับเบิลคลิกแถวเพื่อดูใบสำคัญและพิมพ์)</span>
+            </div>
           </div>
         </div>
 
         <div className="flex items-center gap-2">
+          {/* Company Selector */}
+          <div className="flex items-center gap-1 bg-muted/40 px-2 py-0.5 rounded border border-border">
+            <Building2 className="h-3.5 w-3.5 text-muted-foreground" />
+            <select
+              value={companyCode}
+              onChange={(e) => {
+                setCompanyCode(e.target.value)
+                setPage(1)
+              }}
+              className="bg-transparent font-bold font-mono text-xs outline-none cursor-pointer text-foreground"
+            >
+              <option value="99">99 — บ.ระยองอีซูซุเซลส์ จก.</option>
+              <option value="88">88 — บจก. สงวนไทยสเตนเลส</option>
+              <option value="77">77 — บจก. อีซูซุระยอง</option>
+              <option value="11">11 — บจก. เอ.ที.พร็อพเพอตี้</option>
+            </select>
+          </div>
+
           <div className="flex items-center gap-1 bg-muted/40 px-2 py-0.5 rounded border border-border">
             <span className="text-[11px] text-muted-foreground">ประเภทเอกสาร:</span>
             <select
@@ -250,31 +301,15 @@ export default function GLM210Page() {
         </div>
       </div>
 
-      {/* Filter Bar */}
-      <div className="flex items-center justify-between gap-2 shrink-0">
-        <div className="relative flex-1 max-w-sm">
-          <Search className="absolute left-2.5 top-2 h-3.5 w-3.5 text-muted-foreground" />
-          <Input
-            placeholder="ค้นหาเลขที่เอกสาร, คำอธิบาย, รหัสบัญชี..."
-            value={search}
-            onChange={(e) => {
-              setSearch(e.target.value)
-              setPage(1)
-            }}
-            className="pl-8 h-7 text-xs"
-          />
-        </div>
-      </div>
-
       {/* Main Table */}
-      <div className="flex-1 overflow-auto border border-border rounded-md bg-card shadow-inner">
+      <div className="flex-1 overflow-auto border-b border-border bg-card shadow-inner">
         <Table>
           <TableHeader className="sticky top-0 bg-muted/95 backdrop-blur z-10 border-b border-border">
             <TableRow className="h-7 hover:bg-transparent">
               <TableHead className="w-10 text-center font-mono text-[11px] py-1 px-2">#</TableHead>
               <TableHead className="w-16 text-center text-[11px] font-semibold">ประเภท</TableHead>
-              <TableHead className="w-24 text-center text-[11px] font-semibold font-mono">เลขที่ใบสำคัญ</TableHead>
-              <TableHead className="w-20 text-center text-[11px] font-semibold">วันที่เอกสาร</TableHead>
+              <TableHead className="w-28 text-center text-[11px] font-semibold font-mono">เลขที่ใบสำคัญ</TableHead>
+              <TableHead className="w-24 text-center text-[11px] font-semibold">วันที่เอกสาร</TableHead>
               <TableHead className="w-16 text-center text-[11px] font-semibold">Batch</TableHead>
               <TableHead className="w-16 text-center text-[11px] font-semibold">Prefix</TableHead>
               <TableHead className="w-32 text-[11px] font-semibold font-mono">รหัสบัญชี</TableHead>
@@ -297,7 +332,7 @@ export default function GLM210Page() {
             ) : paginatedData.length === 0 ? (
               <TableRow>
                 <TableCell colSpan={11} className="h-64 text-center text-xs text-muted-foreground">
-                  ไม่พบรายการรายวัน
+                  ไม่พบรายการรายวัน (บริษัท {companyCode})
                 </TableCell>
               </TableRow>
             ) : (
@@ -308,6 +343,8 @@ export default function GLM210Page() {
                   <TableRow
                     key={rIdx}
                     onClick={() => setSelectedRow(globalIdx)}
+                    onDoubleClick={() => handleRowDoubleClick(row)}
+                    title="ดับเบิลคลิกเพื่อดูใบสำคัญลงบัญชี (Journal Voucher) และสั่งพิมพ์"
                     className={cn(
                       "h-8 py-1 px-2.5 cursor-pointer text-xs transition-colors border-b border-border/50",
                       isSelected
@@ -359,13 +396,13 @@ export default function GLM210Page() {
         </Table>
       </div>
 
-      {/* Footer — Pinned Action Bar & Pagination (SSM111 / AGENTS.md Gold Standard) */}
+      {/* Footer — Pinned Action Bar & Pagination (PAGE_SIZE = 10 Standard) */}
       <div className="border-t bg-muted/5 shrink-0">
         {/* Pagination & Totals Row */}
         <div className="flex items-center justify-between px-3 py-1.5 border-b border-border/40 text-[11px]">
           <div className="flex items-center gap-4">
             <span className="text-muted-foreground">
-              ทั้งหมด: <strong className="text-foreground font-mono">{filteredData.length.toLocaleString()}</strong> รายการ
+              ทั้งหมด: <strong className="text-foreground font-mono">{filteredData.length.toLocaleString()}</strong> รายการ (แสดงหน้าละ {PAGE_SIZE} แถว)
             </span>
             <span className="text-muted-foreground">
               รวมเดบิต (Dr): <strong className="text-emerald-600 font-mono font-bold">฿{formatCurrency(totals.totDr)}</strong>
@@ -417,8 +454,19 @@ export default function GLM210Page() {
             onClick={() => setShowAddModal(true)}
             className="h-7 text-[11px] px-2.5 bg-emerald-600 hover:bg-emerald-700 text-white"
           >
-            <Plus className="mr-1 h-3.5 w-3.5" /> เพิ่ม / บันทึกใบสำคัญ (F1)
+            <Plus className="mr-1 h-3.5 w-3.5" /> บันทึกใบสำคัญ (F1)
           </Button>
+
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={handleViewCurrent}
+            disabled={paginatedData.length === 0}
+            className="h-7 text-[11px] px-2.5 text-blue-600 hover:text-blue-700 hover:bg-blue-50 border-blue-200"
+          >
+            <Eye className="mr-1 h-3.5 w-3.5" /> ดูใบสำคัญ / สั่งพิมพ์ (Enter)
+          </Button>
+
           <Button variant="outline" size="sm" onClick={fetchData} className="h-7 text-[11px] px-2.5">
             <RefreshCw className={cn("mr-1 h-3 w-3", loading && "animate-spin")} /> รีเฟรช (F5)
           </Button>
@@ -443,7 +491,9 @@ export default function GLM210Page() {
             <div className="flex items-center justify-between border-b border-border pb-2 shrink-0">
               <div>
                 <span className="font-bold text-sm">บันทึกใบสำคัญสมุดรายวันทั่วไป (GLM210)</span>
-                <p className="text-[11px] text-muted-foreground">บันทึกรายการเดบิตและเครดิตเข้าตาราง GSKGT1</p>
+                <p className="text-[11px] text-muted-foreground">
+                  บริษัท: <span className="font-semibold text-emerald-700">99 — บ.ระยองอีซูซุเซลส์ จก. (00 — สำนักงานใหญ่)</span>
+                </p>
               </div>
               <Button variant="ghost" size="sm" onClick={() => setShowAddModal(false)} className="h-6 w-6 p-0">
                 ✕
@@ -470,9 +520,11 @@ export default function GLM210Page() {
                   <label className="text-muted-foreground block mb-0.5">เลขที่ใบสำคัญ</label>
                   <Input
                     type="number"
-                    value={voucherForm.doc_no}
+                    value={voucherForm.doc_no === 0 ? "" : voucherForm.doc_no}
                     onChange={(e) => setVoucherForm({ ...voucherForm, doc_no: Number(e.target.value) })}
+                    onFocus={(e) => e.target.select()}
                     className="h-7 text-xs font-mono font-bold"
+                    placeholder="0"
                     required
                   />
                 </div>
@@ -482,6 +534,7 @@ export default function GLM210Page() {
                     type="number"
                     value={voucherForm.doc_date}
                     onChange={(e) => setVoucherForm({ ...voucherForm, doc_date: Number(e.target.value) })}
+                    onFocus={(e) => e.target.select()}
                     className="h-7 text-xs font-mono"
                     required
                   />
@@ -492,17 +545,18 @@ export default function GLM210Page() {
                     type="number"
                     value={voucherForm.batch_no}
                     onChange={(e) => setVoucherForm({ ...voucherForm, batch_no: Number(e.target.value) })}
+                    onFocus={(e) => e.target.select()}
                     className="h-7 text-xs font-mono"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="text-muted-foreground block mb-0.5">คำอธิบายรายการรวม (Voucher Narration)</label>
+                <label className="text-muted-foreground block mb-0.5">คำอธิบายรายการรวม</label>
                 <Input
                   value={voucherForm.narration}
                   onChange={(e) => setVoucherForm({ ...voucherForm, narration: e.target.value })}
-                  placeholder="เช่น ปรับปรุงค่าใช้จ่ายประจำเดือน หรือจ่ายชำระเจ้าหนี้"
+                  maxLength={70}
                   className="h-7 text-xs"
                 />
               </div>
@@ -521,16 +575,18 @@ export default function GLM210Page() {
                     <div key={idx} className="flex items-center gap-2 bg-card p-1.5 rounded border border-border/70">
                       <span className="w-6 text-center font-mono text-muted-foreground">{idx + 1}</span>
                       <Input
-                        placeholder="รหัสบัญชี เช่น 1-1-10-00"
                         value={line.account_code}
                         onChange={(e) => updateVoucherLine(idx, "account_code", e.target.value)}
+                        placeholder="รหัสบัญชี"
+                        maxLength={10}
                         className="w-36 h-7 text-xs font-mono"
                         required
                       />
                       <Input
-                        placeholder="คำอธิบายบรรทัด"
                         value={line.narration}
                         onChange={(e) => updateVoucherLine(idx, "narration", e.target.value)}
+                        placeholder="คำอธิบายบรรทัด"
+                        maxLength={40}
                         className="flex-1 h-7 text-xs"
                       />
                       <select
@@ -544,8 +600,8 @@ export default function GLM210Page() {
                       <Input
                         type="number"
                         step="0.01"
-                        placeholder="จำนวนเงิน"
                         value={line.amount}
+                        onFocus={(e) => e.target.select()}
                         onChange={(e) => updateVoucherLine(idx, "amount", Number(e.target.value))}
                         className="w-32 h-7 text-xs font-mono text-right"
                         required
@@ -598,6 +654,14 @@ export default function GLM210Page() {
           </div>
         </div>
       )}
+
+      {/* Universal Journal Voucher Preview & Print Modal */}
+      <GLJournalVoucherModal
+        isOpen={!!selectedVoucher}
+        onClose={() => setSelectedVoucher(null)}
+        docCode={selectedVoucher?.doc_code}
+        docNo={selectedVoucher?.doc_no}
+      />
     </div>
   )
 }

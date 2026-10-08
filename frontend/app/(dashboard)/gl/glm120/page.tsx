@@ -25,14 +25,14 @@ import {
 } from "lucide-react"
 import { cn, as400SortCompare } from "@/lib/utils"
 
-const PAGE_SIZE = 14
+const PAGE_SIZE = 10
 
 export default function GLM120Page() {
   const router = useRouter()
   const [data, setData] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState("")
-  const [companyCode, setCompanyCode] = useState("77")
+  const [companyCode, setCompanyCode] = useState("99")
   const [page, setPage] = useState(1)
   const [selectedRow, setSelectedRow] = useState<number | null>(null)
   const [showAddModal, setShowAddModal] = useState(false)
@@ -40,7 +40,7 @@ export default function GLM120Page() {
 
   // Form State
   const [formData, setFormData] = useState({
-    company_code: "77",
+    company_code: "99",
     division_code: "00",
     department_code: "00",
     section_code: "01",
@@ -174,6 +174,8 @@ export default function GLM120Page() {
               }}
               className="bg-transparent font-bold font-mono text-xs outline-none cursor-pointer text-foreground"
             >
+              <option value="99">99 - บ.ระยองอีซูซุเซลส์ จก.</option>
+              <option value="88">88 - บจก. สงวนไทยสเตนเลส</option>
               <option value="77">77 - บจก. อีซูซุระยอง</option>
               <option value="11">11 - บจก. เอ.ที.พร็อพเพอตี้</option>
             </select>

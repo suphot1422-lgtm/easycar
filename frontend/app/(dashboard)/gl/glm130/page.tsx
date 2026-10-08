@@ -16,25 +16,28 @@ import {
 import {
   Search,
   RefreshCw,
-  Plus,
   ArrowLeft,
   BookOpen,
   ChevronLeft,
   ChevronRight,
+  Eye,
+  Building2,
 } from "lucide-react"
 import { cn, as400SortCompare } from "@/lib/utils"
+import { GLAccountDetailModal } from "../components/GLVoucherModals"
 
-const PAGE_SIZE = 14
+const PAGE_SIZE = 10
 
 export default function GLM130Page() {
   const router = useRouter()
   const [data, setData] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState("")
-  const [companyCode, setCompanyCode] = useState("77")
+  const [companyCode, setCompanyCode] = useState("99")
   const [accountType, setAccountType] = useState("")
   const [page, setPage] = useState(1)
   const [selectedRow, setSelectedRow] = useState<number | null>(null)
+  const [selectedAccount, setSelectedAccount] = useState<string | null>(null)
 
   const fetchData = useCallback(async () => {
     setLoading(true)
@@ -67,7 +70,8 @@ export default function GLM130Page() {
         (r) =>
           (r.full_account_code && r.full_account_code.toLowerCase().includes(q)) ||
           (r.thai_name && r.thai_name.toLowerCase().includes(q)) ||
-          (r.eng_name && r.eng_name.toLowerCase().includes(q))
+          (r.eng_name && r.eng_name.toLowerCase().includes(q)) ||
+          (r.acc_grp && String(r.acc_grp).includes(q))
       )
     }
     result.sort((a, b) => as400SortCompare(String(a.full_account_code || ""), String(b.full_account_code || "")))
@@ -80,14 +84,28 @@ export default function GLM130Page() {
     return filteredData.slice(start, start + PAGE_SIZE)
   }, [filteredData, page])
 
-  const getTypeLabel = (t: string) => {
-    switch (t) {
-      case "A": return { label: "1 — สินทรัพย์ (Asset)", color: "text-blue-600 bg-blue-500/10 border-blue-500/30" }
-      case "L": return { label: "2 — หนี้สิน (Liability)", color: "text-amber-600 bg-amber-500/10 border-amber-500/30" }
-      case "Q": return { label: "3 — ทุน (Equity)", color: "text-purple-600 bg-purple-500/10 border-purple-500/30" }
-      case "R": return { label: "4 — รายได้ (Revenue)", color: "text-emerald-600 bg-emerald-500/10 border-emerald-500/30" }
-      case "E": return { label: "5 — ค่าใช้จ่าย (Expense)", color: "text-rose-600 bg-rose-500/10 border-rose-500/30" }
-      default: return { label: t || "-", color: "" }
+  const getTypeLabel = (typ: string) => {
+    switch (typ) {
+      case "A": return { label: "1 - สินทรัพย์ (Asset)", color: "text-emerald-600 bg-emerald-500/10 border-emerald-500/30" }
+      case "L": return { label: "2 - หนี้สิน (Liability)", color: "text-indigo-600 bg-indigo-500/10 border-indigo-500/30" }
+      case "Q": return { label: "3 - ส่วนของผู้ถือหุ้น (Equity)", color: "text-purple-600 bg-purple-500/10 border-purple-500/30" }
+      case "R": return { label: "4 - รายได้ (Revenue)", color: "text-blue-600 bg-blue-500/10 border-blue-500/30" }
+      case "E": return { label: "5 - ค่าใช้จ่าย (Expense)", color: "text-amber-600 bg-amber-500/10 border-amber-500/30" }
+      default: return { label: typ || "-", color: "text-slate-600 bg-slate-500/10 border-slate-500/30" }
+    }
+  }
+
+  const handleRowDoubleClick = (row: any) => {
+    if (row && row.full_account_code) {
+      setSelectedAccount(row.full_account_code)
+    }
+  }
+
+  const handleViewCurrent = () => {
+    if (selectedRow !== null && paginatedData[selectedRow % PAGE_SIZE]) {
+      handleRowDoubleClick(paginatedData[selectedRow % PAGE_SIZE])
+    } else if (paginatedData.length > 0) {
+      handleRowDoubleClick(paginatedData[0])
     }
   }
 
@@ -99,11 +117,16 @@ export default function GLM130Page() {
       } else if (e.key === "F5") {
         e.preventDefault()
         fetchData()
+      } else if (e.key === "Enter" && !selectedAccount) {
+        if (selectedRow !== null) {
+          e.preventDefault()
+          handleViewCurrent()
+        }
       }
     }
     window.addEventListener("keydown", handleKeyDown)
     return () => window.removeEventListener("keydown", handleKeyDown)
-  }, [router, fetchData])
+  }, [router, fetchData, selectedRow, paginatedData, selectedAccount])
 
   return (
     <div className="flex flex-col h-full bg-background overflow-hidden text-xs">
@@ -116,21 +139,25 @@ export default function GLM130Page() {
           <div>
             <div className="flex items-center gap-2">
               <span className="font-bold text-sm text-foreground tracking-tight">
-                GLM130 — กำหนดรหัสผังบัญชีแยกประเภท (Maintain Account Code Master File)
+                GLM130 — กำหนดผังบัญชีแยกประเภท (Maintain Account Code Master File)
               </span>
               <Badge variant="outline" className="font-mono text-[10px] text-emerald-600 bg-emerald-500/10 border-emerald-500/30">
                 ISZLIB/GLSRC (GLM130S / GSKAC1)
               </Badge>
             </div>
-            <p className="text-[11px] text-muted-foreground">
-              กำหนดหมวดบัญชี (Group), หมวดย่อย (Sub Group), ประเภท (Type), และลำดับรหัสบัญชี
-            </p>
+            <div className="flex items-center gap-2 text-[11px] text-muted-foreground">
+              <span className="font-semibold text-emerald-700 dark:text-emerald-400">
+                99 — บ.ระยองอีซูซุเซลส์ จก. (00 — สำนักงานใหญ่)
+              </span>
+              <span>•</span>
+              <span>กำหนดหมวดบัญชี, ประเภท, ลำดับรหัส (ดับเบิลคลิกแถวเพื่อดูการ์ดบัญชี 12 งวด และสั่งพิมพ์)</span>
+            </div>
           </div>
         </div>
 
         <div className="flex items-center gap-2">
           <div className="flex items-center gap-1 bg-muted/40 px-2 py-0.5 rounded border border-border">
-            <span className="text-[11px] text-muted-foreground">บริษัท:</span>
+            <Building2 className="h-3.5 w-3.5 text-muted-foreground" />
             <select
               value={companyCode}
               onChange={(e) => {
@@ -139,6 +166,8 @@ export default function GLM130Page() {
               }}
               className="bg-transparent font-bold font-mono text-xs outline-none cursor-pointer text-foreground"
             >
+              <option value="99">99 - บ.ระยองอีซูซุเซลส์ จก.</option>
+              <option value="88">88 - บจก. สงวนไทยสเตนเลส</option>
               <option value="77">77 - บจก. อีซูซุระยอง</option>
               <option value="11">11 - บจก. เอ.ที.พร็อพเพอตี้</option>
             </select>
@@ -163,30 +192,24 @@ export default function GLM130Page() {
             </select>
           </div>
 
-          <Button variant="outline" size="sm" onClick={fetchData} className="h-7 text-xs px-2.5">
-            <RefreshCw className={cn("mr-1 h-3 w-3", loading && "animate-spin")} /> รีเฟรช (F5)
-          </Button>
-        </div>
-      </div>
-
-      {/* Filter Bar */}
-      <div className="flex items-center justify-between gap-2 shrink-0">
-        <div className="relative flex-1 max-w-sm">
-          <Search className="absolute left-2.5 top-2 h-3.5 w-3.5 text-muted-foreground" />
-          <Input
-            placeholder="ค้นหารหัสบัญชี, ชื่อบัญชีภาษาไทย/อังกฤษ..."
-            value={search}
-            onChange={(e) => {
-              setSearch(e.target.value)
-              setPage(1)
-            }}
-            className="pl-8 h-7 text-xs"
-          />
+          <div className="relative">
+            <Search className="absolute left-2.5 top-1.5 h-3.5 w-3.5 text-muted-foreground" />
+            <Input
+              type="text"
+              placeholder="ค้นหารหัส / ชื่อบัญชี..."
+              value={search}
+              onChange={(e) => {
+                setSearch(e.target.value)
+                setPage(1)
+              }}
+              className="pl-8 h-7 text-xs w-48"
+            />
+          </div>
         </div>
       </div>
 
       {/* Main Table */}
-      <div className="flex-1 overflow-auto border border-border rounded-md bg-card shadow-inner">
+      <div className="flex-1 overflow-auto border-b border-border bg-card shadow-inner">
         <Table>
           <TableHeader className="sticky top-0 bg-muted/95 backdrop-blur z-10 border-b border-border">
             <TableRow className="h-7 hover:bg-transparent">
@@ -215,7 +238,7 @@ export default function GLM130Page() {
             ) : paginatedData.length === 0 ? (
               <TableRow>
                 <TableCell colSpan={10} className="h-64 text-center text-xs text-muted-foreground">
-                  ไม่พบข้อมูลผังบัญชี
+                  ไม่พบข้อมูลผังบัญชี (บริษัท {companyCode})
                 </TableCell>
               </TableRow>
             ) : (
@@ -227,6 +250,8 @@ export default function GLM130Page() {
                   <TableRow
                     key={rIdx}
                     onClick={() => setSelectedRow(globalIdx)}
+                    onDoubleClick={() => handleRowDoubleClick(row)}
+                    title="ดับเบิลคลิกเพื่อดูการ์ดบัญชี 12 งวด และสั่งพิมพ์"
                     className={cn(
                       "h-8 py-1 px-2.5 cursor-pointer text-xs transition-colors border-b border-border/50",
                       isSelected
@@ -265,12 +290,11 @@ export default function GLM130Page() {
         </Table>
       </div>
 
-      {/* Footer — Pinned Action Bar & Pagination (SSM111 / AGENTS.md Gold Standard) */}
+      {/* Footer — Pinned Action Bar & Pagination */}
       <div className="border-t bg-muted/5 shrink-0">
-        {/* Pagination & Totals Row */}
         <div className="flex items-center justify-between px-3 py-1.5 border-b border-border/40 text-[11px]">
           <div className="text-muted-foreground">
-            ทั้งหมด: <strong className="text-foreground font-mono">{filteredData.length.toLocaleString()}</strong> บัญชีในผัง
+            ทั้งหมด: <strong className="text-foreground font-mono">{filteredData.length.toLocaleString()}</strong> บัญชีในผัง (แสดงหน้าละ {PAGE_SIZE} แถว)
           </div>
           <div className="flex items-center gap-2">
             <span className="text-[11px] text-muted-foreground font-mono">
@@ -301,6 +325,16 @@ export default function GLM130Page() {
 
         {/* Function Keys Row */}
         <div className="flex items-center gap-2 px-3 py-2">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={handleViewCurrent}
+            disabled={paginatedData.length === 0}
+            className="h-7 text-[11px] px-2.5 text-blue-600 hover:text-blue-700 hover:bg-blue-50 border-blue-200"
+          >
+            <Eye className="mr-1 h-3.5 w-3.5" /> ดูการ์ดบัญชี / สั่งพิมพ์ (Enter)
+          </Button>
+
           <Button variant="outline" size="sm" onClick={fetchData} className="h-7 text-[11px] px-2.5">
             <RefreshCw className={cn("mr-1 h-3 w-3", loading && "animate-spin")} /> รีเฟรช (F5)
           </Button>
@@ -317,6 +351,14 @@ export default function GLM130Page() {
           </Button>
         </div>
       </div>
+
+      {/* Universal Account Ledger Card Preview & Print Modal */}
+      <GLAccountDetailModal
+        isOpen={!!selectedAccount}
+        onClose={() => setSelectedAccount(null)}
+        accountCode={selectedAccount}
+        companyCode={companyCode}
+      />
     </div>
   )
 }

@@ -57,7 +57,7 @@ class JournalVoucherCreateRequest(BaseModel):
     doc_code: str  # JV, RV, PV, A00, etc.
     doc_no: int
     doc_date: int  # YYMMDD
-    company_code: str = "77"
+    company_code: str = "99"
     branch_code: str = "00"
     batch_no: Optional[int] = 0
     narration: Optional[str] = ""
@@ -65,7 +65,7 @@ class JournalVoucherCreateRequest(BaseModel):
 
 
 class OrgUnitCreateRequest(BaseModel):
-    company_code: str
+    company_code: str = "99"
     division_code: Optional[str] = "00"
     department_code: Optional[str] = "00"
     section_code: Optional[str] = "00"
@@ -75,7 +75,7 @@ class OrgUnitCreateRequest(BaseModel):
 
 
 class AccountCodeCreateRequest(BaseModel):
-    company_code: str = "77"
+    company_code: str = "99"
     acc_grp: str
     acc_subgrp: str
     acc_type_code: str
@@ -86,29 +86,68 @@ class AccountCodeCreateRequest(BaseModel):
     status_type: Optional[str] = "B"
 
 
+class CodingItemCreateRequest(BaseModel):
+    code_id: str  # CIDCDE (e.g. DC, DP, CM, BN, BC, PT)
+    code_no: str  # CNOCDE
+    thai_name: str  # TNMCDE
+    eng_name: Optional[str] = ""  # ENMCDE
+    val1: Optional[str] = ""  # VA1CDE
+    val2: Optional[str] = ""  # VA2CDE
+    status: Optional[str] = "A"  # STSCDE
+
+
 # ─── 0. System 14 KPIs ───────────────────────────────────────────────────────
 @router.get("/kpis")
-def get_gl_kpis(db: Session = Depends(get_db)):
+def get_gl_kpis(company_code: str = Query("99"), db: Session = Depends(get_db)):
     """
     Get live KPIs for General Ledger dashboard (System 14)
     """
-    kpi_acc = db.execute(text('SELECT COUNT(*) FROM iszdta."GSKAC1"')).scalar() or 0
-    kpi_org = db.execute(text('SELECT COUNT(*) FROM iszdta."GSKORG"')).scalar() or 0
+    kpi_acc = db.execute(text('SELECT COUNT(*) FROM iszdta."GSKAC1" WHERE TRIM("CMPAC1") = :cmp'), {"cmp": company_code}).scalar() or 0
+    if kpi_acc == 0:
+        kpi_acc = db.execute(text('SELECT COUNT(*) FROM iszdta."GSKAC1"')).scalar() or 0
+
+    kpi_org = db.execute(text('SELECT COUNT(*) FROM iszdta."GSKORG" WHERE TRIM("CMPORG") = :cmp'), {"cmp": company_code}).scalar() or 0
+    if kpi_org == 0:
+        kpi_org = db.execute(text('SELECT COUNT(*) FROM iszdta."GSKORG"')).scalar() or 0
     
     gt1_stats = db.execute(text('''
         SELECT 
             COUNT(*), 
-            COALESCE(SUM(CASE WHEN "DCRGT1" = \'D\' THEN "AMTGT1" ELSE 0 END), 0) AS total_dr,
-            COALESCE(SUM(CASE WHEN "DCRGT1" = \'C\' THEN "AMTGT1" ELSE 0 END), 0) AS total_cr,
+            COALESCE(SUM(CASE WHEN "DCRGT1" = 'D' THEN "AMTGT1" ELSE 0 END), 0) AS total_dr,
+            COALESCE(SUM(CASE WHEN "DCRGT1" = 'C' THEN "AMTGT1" ELSE 0 END), 0) AS total_cr,
             COUNT(DISTINCT "DNOGT1") AS distinct_vouchers,
             COUNT(DISTINCT "BATGT1") AS distinct_batches
         FROM iszdta."GSKGT1"
-    ''')).fetchone()
+        WHERE TRIM("CMPGT1") = :cmp
+    '''), {"cmp": company_code}).fetchone()
 
-    kpi_tyy = db.execute(text('SELECT COUNT(*) FROM iszdta."GSKTYY"')).scalar() or 0
-    kpi_gt2 = db.execute(text('SELECT COUNT(*), COALESCE(SUM("AMTGT2"), 0) FROM iszdta."GSKGT2"')).fetchone()
+    # If no records for specific company, fetch all
+    if not gt1_stats or gt1_stats[0] == 0:
+        gt1_stats = db.execute(text('''
+            SELECT 
+                COUNT(*), 
+                COALESCE(SUM(CASE WHEN "DCRGT1" = 'D' THEN "AMTGT1" ELSE 0 END), 0) AS total_dr,
+                COALESCE(SUM(CASE WHEN "DCRGT1" = 'C' THEN "AMTGT1" ELSE 0 END), 0) AS total_cr,
+                COUNT(DISTINCT "DNOGT1") AS distinct_vouchers,
+                COUNT(DISTINCT "BATGT1") AS distinct_batches
+            FROM iszdta."GSKGT1"
+        ''')).fetchone()
+
+    kpi_tyy = db.execute(text('SELECT COUNT(*) FROM iszdta."GSKTYY" WHERE TRIM("CMPTYY") = :cmp'), {"cmp": company_code}).scalar() or 0
+    if kpi_tyy == 0:
+        kpi_tyy = db.execute(text('SELECT COUNT(*) FROM iszdta."GSKTYY"')).scalar() or 0
+
+    gt2_stats = db.execute(text('''
+        SELECT COUNT(*), COALESCE(SUM("AMTGT2"), 0) 
+        FROM iszdta."GSKGT2" 
+        WHERE TRIM("CMPGT2") = :cmp
+    '''), {"cmp": company_code}).fetchone()
+    if not gt2_stats or gt2_stats[0] == 0:
+        gt2_stats = db.execute(text('SELECT COUNT(*), COALESCE(SUM("AMTGT2"), 0) FROM iszdta."GSKGT2"')).fetchone()
 
     return {
+        "company_code": company_code,
+        "company_name": "บ.ระยองอีซูซุเซลส์ จก. (00 — สำนักงานใหญ่)" if company_code == "99" else f"บริษัท รหัส {company_code}",
         "total_accounts": kpi_acc,
         "total_org_units": kpi_org,
         "daily_transactions_count": gt1_stats[0] if gt1_stats else 0,
@@ -117,8 +156,8 @@ def get_gl_kpis(db: Session = Depends(get_db)):
         "distinct_vouchers": gt1_stats[3] if gt1_stats else 0,
         "distinct_batches": gt1_stats[4] if gt1_stats else 0,
         "trial_balance_rows": kpi_tyy,
-        "historical_ledger_count": kpi_gt2[0] if kpi_gt2 else 0,
-        "historical_ledger_amount": float(kpi_gt2[1]) if kpi_gt2 else 0.0,
+        "historical_ledger_count": gt2_stats[0] if gt2_stats else 0,
+        "historical_ledger_amount": float(gt2_stats[1]) if gt2_stats else 0.0,
     }
 
 
@@ -524,32 +563,106 @@ def list_journal_vouchers(
     }
 
 
+@router.get("/vouchers/{doc_code}/{doc_no}")
+@router.get("/vouchers/{doc_no}")
 @router.get("/journals/{doc_no}")
-def get_journal_voucher_details(doc_no: int, db: Session = Depends(get_db)):
+def get_universal_voucher_details(
+    doc_no: int,
+    doc_code: Optional[str] = None,
+    db: Session = Depends(get_db)
+):
     """
-    Get detailed Journal Voucher with Debit/Credit line items (GLM130)
+    Get detailed Journal Voucher with Debit/Credit line items from GSKGT1 (Daily) or GSKGMM (Monthly)
     """
-    sql = text("""
+    # 1. Try finding in GSKGT1 (Daily Transactions)
+    conditions_gt1 = ['g."DNOGT1" = :dno']
+    params_gt1: Dict[str, Any] = {"dno": doc_no}
+    if doc_code and doc_code.strip() and doc_code.strip() != "ALL":
+        conditions_gt1.append('TRIM(g."DCDGT1") = :dcd')
+        params_gt1["dcd"] = doc_code.strip().upper()
+
+    sql_gt1 = text(f"""
         SELECT 
-            g.*,
-            TRIM(g."AGPGMM") AS acc_grp,
-            TRIM(g."ASGGMM") AS acc_subgrp,
-            TRIM(g."ATPGMM") AS acc_type_code,
-            TRIM(g."ARNGMM") AS acc_running,
+            g."STSGT1" AS status,
+            g."YARGT1" AS year,
+            TRIM(g."CMPGT1") AS company_code,
+            TRIM(g."BRNGT1") AS branch_code,
+            g."PRDGT1" AS period,
+            TRIM(g."DCDGT1") AS doc_code,
+            g."DNOGT1" AS doc_no,
+            g."SEQGT1" AS seq_no,
+            g."BATGT1" AS batch_no,
+            g."DDTGT1" AS doc_date,
+            TRIM(g."NARGT1") AS narration,
+            TRIM(g."PFXGT1") AS prefix_code,
+            TRIM(g."AGPGT1") AS acc_grp,
+            TRIM(g."ASGGT1") AS acc_subgrp,
+            TRIM(g."ATPGT1") AS acc_type_code,
+            TRIM(g."ARNGT1") AS acc_running,
+            TRIM(a."TNMAC1") AS thai_name,
             TRIM(a."ENMAC1") AS eng_name,
-            TRIM(a."TNMAC1") AS thai_name
-        FROM iszdta."GSKGMM" g
+            TRIM(g."DCRGT1") AS debit_credit,
+            COALESCE(g."AMTGT1", 0) AS amount,
+            TRIM(g."CHQGT1") AS cheque_no,
+            TRIM(g."USRGT1") AS user_id
+        FROM iszdta."GSKGT1" g
         LEFT JOIN iszdta."GSKAC1" a 
-            ON TRIM(g."AGPGMM") = TRIM(a."AGPAC1")
-            AND TRIM(g."ASGGMM") = TRIM(a."ASGAC1")
-            AND TRIM(g."ATPGMM") = TRIM(a."ATPAC1")
-            AND TRIM(g."ARNGMM") = TRIM(a."ARNAC1")
-        WHERE g."DNOGMM" = :dno
-        ORDER BY g."SEQGMM" ASC
+            ON TRIM(g."AGPGT1") = TRIM(a."AGPAC1")
+            AND TRIM(g."ASGGT1") = TRIM(a."ASGAC1")
+            AND TRIM(g."ATPGT1") = TRIM(a."ATPAC1")
+            AND TRIM(g."ARNGT1") = TRIM(a."ARNAC1")
+        WHERE {" AND ".join(conditions_gt1)}
+        ORDER BY g."SEQGT1" ASC
     """)
-    rows = db.execute(sql, {"dno": doc_no}).mappings().fetchall()
+    rows = db.execute(sql_gt1, params_gt1).mappings().fetchall()
+
+    source = "GSKGT1"
+    # 2. If not found in GSKGT1, fallback to GSKGMM (Monthly Master)
     if not rows:
-        raise HTTPException(status_code=404, detail=f"Journal Voucher {doc_no} not found")
+        conditions_gmm = ['g."DNOGMM" = :dno']
+        params_gmm: Dict[str, Any] = {"dno": doc_no}
+        if doc_code and doc_code.strip() and doc_code.strip() != "ALL":
+            conditions_gmm.append('TRIM(g."DCDGMM") = :dcd')
+            params_gmm["dcd"] = doc_code.strip().upper()
+
+        sql_gmm = text(f"""
+            SELECT 
+                g."STSGMM" AS status,
+                g."YARGMM" AS year,
+                TRIM(g."CMPGMM") AS company_code,
+                TRIM(g."BRNGMM") AS branch_code,
+                g."PRDGMM" AS period,
+                TRIM(g."DCDGMM") AS doc_code,
+                g."DNOGMM" AS doc_no,
+                g."SEQGMM" AS seq_no,
+                g."BATGMM" AS batch_no,
+                g."DDTGMM" AS doc_date,
+                TRIM(g."NARGMM") AS narration,
+                TRIM(g."PFXGMM") AS prefix_code,
+                TRIM(g."AGPGMM") AS acc_grp,
+                TRIM(g."ASGGMM") AS acc_subgrp,
+                TRIM(g."ATPGMM") AS acc_type_code,
+                TRIM(g."ARNGMM") AS acc_running,
+                TRIM(a."TNMAC1") AS thai_name,
+                TRIM(a."ENMAC1") AS eng_name,
+                TRIM(g."DCRGMM") AS debit_credit,
+                COALESCE(g."AMTGMM", 0) AS amount,
+                TRIM(g."CHQGMM") AS cheque_no,
+                TRIM(g."USRGMM") AS user_id
+            FROM iszdta."GSKGMM" g
+            LEFT JOIN iszdta."GSKAC1" a 
+                ON TRIM(g."AGPGMM") = TRIM(a."AGPAC1")
+                AND TRIM(g."ASGGMM") = TRIM(a."ASGAC1")
+                AND TRIM(g."ATPGMM") = TRIM(a."ATPAC1")
+                AND TRIM(g."ARNGMM") = TRIM(a."ARNAC1")
+            WHERE {" AND ".join(conditions_gmm)}
+            ORDER BY g."SEQGMM" ASC
+        """)
+        rows = db.execute(sql_gmm, params_gmm).mappings().fetchall()
+        source = "GSKGMM"
+
+    if not rows:
+        raise HTTPException(status_code=404, detail=f"ไม่พบข้อมูลใบสำคัญเลขที่ {doc_no}")
 
     first = dict(rows[0])
     lines = []
@@ -560,24 +673,250 @@ def get_journal_voucher_details(doc_no: int, db: Session = Depends(get_db)):
         it = dict(r)
         it["account_code"] = make_account_code(it.get("acc_grp"), it.get("acc_subgrp"), it.get("acc_type_code"), it.get("acc_running"))
         it["account_name"] = it.get("thai_name") or it.get("eng_name") or it["account_code"]
-        it["doc_date_formatted"] = format_as400_date(it.get("DDTGMM"))
-        it["amount"] = float(it.get("AMTGMM") or 0)
-        if it.get("DCRGMM") == "D":
+        it["doc_date_formatted"] = format_as400_date(it.get("doc_date"))
+        it["amount"] = float(it.get("amount") or 0)
+        it["debit"] = it["amount"] if it.get("debit_credit") == "D" else 0.0
+        it["credit"] = it["amount"] if it.get("debit_credit") == "C" else 0.0
+
+        if it.get("debit_credit") == "D":
             tot_dr += it["amount"]
         else:
             tot_cr += it["amount"]
         lines.append(it)
 
+    diff = round(abs(tot_dr - tot_cr), 2)
+    cmp_code = first.get("company_code") or "99"
+    cmp_name = "บ.ระยองอีซูซุเซลส์ จก. (00 — สำนักงานใหญ่)" if cmp_code == "99" else f"บริษัท รหัส {cmp_code}"
+
     return {
+        "source": source,
         "doc_no": doc_no,
-        "doc_code": first.get("DCDGMM", "").strip(),
-        "doc_date_formatted": format_as400_date(first.get("DDTGMM")),
-        "narration": first.get("NARGMM", "").strip(),
+        "doc_code": first.get("doc_code", "").strip(),
+        "doc_date": first.get("doc_date"),
+        "doc_date_formatted": format_as400_date(first.get("doc_date")),
+        "company_code": cmp_code,
+        "company_name": cmp_name,
+        "branch_code": first.get("branch_code") or "00",
+        "branch_name": "สำนักงานใหญ่",
+        "batch_no": first.get("batch_no") or 0,
+        "prefix_code": first.get("prefix_code") or "0000",
+        "narration": first.get("narration", "").strip(),
         "total_debit": round(tot_dr, 2),
         "total_credit": round(tot_cr, 2),
-        "is_balanced": round(tot_dr, 2) == round(tot_cr, 2),
+        "difference": diff,
+        "is_balanced": diff == 0.0,
+        "user_id": first.get("user_id", "").strip(),
         "lines": lines,
     }
+
+
+# ─── 4.1 Account Detail & 12-Month Balances (GSKAC1 + GSKTYY) ─────────────────
+@router.get("/accounts/{account_code}/detail")
+def get_account_detail(
+    account_code: str,
+    company_code: str = Query("99"),
+    db: Session = Depends(get_db)
+):
+    """
+    Get Account Card with 12-month balances from GSKTYY and recent journal movements
+    """
+    clean_code = account_code.strip()
+    parts = clean_code.split("-")
+    grp = parts[0] if len(parts) > 0 else ""
+    subgrp = parts[1] if len(parts) > 1 else ""
+    typ = parts[2] if len(parts) > 2 else ""
+    run = parts[3] if len(parts) > 3 else ""
+
+    # Fetch Account master
+    sql_acc = text("""
+        SELECT * FROM iszdta."GSKAC1"
+        WHERE TRIM("AGPAC1") = :grp
+          AND TRIM(COALESCE("ASGAC1", '')) = :subgrp
+          AND TRIM(COALESCE("ATPAC1", '')) = :typ
+          AND TRIM(COALESCE("ARNAC1", '')) = :run
+          AND TRIM("CMPAC1") = :cmp
+        LIMIT 1
+    """)
+    acc_row = db.execute(sql_acc, {"grp": grp, "subgrp": subgrp, "typ": typ, "run": run, "cmp": company_code}).mappings().fetchone()
+
+    # If not found with exact company, fallback without company
+    if not acc_row:
+        sql_acc_any = text("""
+            SELECT * FROM iszdta."GSKAC1"
+            WHERE TRIM("AGPAC1") = :grp
+              AND TRIM(COALESCE("ASGAC1", '')) = :subgrp
+              AND TRIM(COALESCE("ATPAC1", '')) = :typ
+              AND TRIM(COALESCE("ARNAC1", '')) = :run
+            LIMIT 1
+        """)
+        acc_row = db.execute(sql_acc_any, {"grp": grp, "subgrp": subgrp, "typ": typ, "run": run}).mappings().fetchone()
+
+    if not acc_row:
+        raise HTTPException(status_code=404, detail=f"ไม่พบข้อมูลผังบัญชีรหัส {clean_code}")
+
+    acc_dict = dict(acc_row)
+
+    # Fetch Trial balance 12 months
+    sql_tb = text("""
+        SELECT * FROM iszdta."GSKTYY"
+        WHERE TRIM("AGPTYY") = :grp
+          AND TRIM(COALESCE("ASGTYY", '')) = :subgrp
+          AND TRIM(COALESCE("ATPTYY", '')) = :typ
+          AND TRIM(COALESCE("ARNTYY", '')) = :run
+          AND TRIM("CMPTYY") = :cmp
+        LIMIT 1
+    """)
+    tb_row = db.execute(sql_tb, {"grp": grp, "subgrp": subgrp, "typ": typ, "run": run, "cmp": company_code}).mappings().fetchone()
+    tb_dict = dict(tb_row) if tb_row else {}
+
+    monthly_turnover = []
+    ytd_debit = 0.0
+    ytd_credit = 0.0
+    bfa = float(tb_dict.get("BFATYY") or 0.0)
+
+    for p in range(1, 13):
+        col = f"A{str(p).zfill(2)}TYY"
+        val = float(tb_dict.get(col) or 0.0)
+        if val >= 0:
+            ytd_debit += val
+        else:
+            ytd_credit += abs(val)
+        monthly_turnover.append({"period": p, "amount": val})
+
+    # Recent transactions
+    sql_recent = text("""
+        SELECT 
+            'DAILY' AS source,
+            g."DCDGT1" AS doc_code,
+            g."DNOGT1" AS doc_no,
+            g."DDTGT1" AS doc_date,
+            TRIM(g."NARGT1") AS narration,
+            TRIM(g."DCRGT1") AS debit_credit,
+            COALESCE(g."AMTGT1", 0) AS amount
+        FROM iszdta."GSKGT1" g
+        WHERE TRIM(g."AGPGT1") = :grp
+          AND TRIM(COALESCE(g."ASGGT1", '')) = :subgrp
+          AND TRIM(COALESCE(g."ATPGT1", '')) = :typ
+          AND TRIM(COALESCE(g."ARNGT1", '')) = :run
+        ORDER BY g."DDTGT1" DESC, g."DNOGT1" DESC
+        LIMIT 20
+    """)
+    recent_tx = db.execute(sql_recent, {"grp": grp, "subgrp": subgrp, "typ": typ, "run": run}).mappings().fetchall()
+
+    recent_items = []
+    for tx in recent_tx:
+        it = dict(tx)
+        it["doc_date_formatted"] = format_as400_date(it.get("doc_date"))
+        it["amount"] = float(it.get("amount") or 0)
+        recent_items.append(it)
+
+    ending_bal = bfa + ytd_debit - ytd_credit
+
+    return {
+        "account_code": clean_code,
+        "company_code": company_code,
+        "thai_name": (acc_dict.get("TNMAC1") or "").strip(),
+        "eng_name": (acc_dict.get("ENMAC1") or "").strip(),
+        "account_type": (acc_dict.get("ACTAC1") or "A").strip(),
+        "status_type": (acc_dict.get("STTAC1") or "B").strip(),
+        "beginning_balance": bfa,
+        "ytd_debit": ytd_debit,
+        "ytd_credit": ytd_credit,
+        "ending_balance": ending_bal,
+        "monthly_turnover": monthly_turnover,
+        "recent_transactions": recent_items,
+    }
+
+
+# ─── 4.2 GLM110: Coding Table Management (BIKCDE) ───────────────────────────
+@router.get("/codes")
+def list_gl_codes(
+    code_id: Optional[str] = Query(None, description="e.g. DC, DP, CM, BN, BC, PT"),
+    search: Optional[str] = Query(None),
+    limit: int = Query(500, ge=1, le=2000),
+    offset: int = Query(0, ge=0),
+    db: Session = Depends(get_db)
+):
+    """
+    List Coding Table File (GLM110 - BIKCDE)
+    """
+    conditions = ["1=1"]
+    params: Dict[str, Any] = {"limit": limit, "offset": offset}
+
+    if code_id and code_id.strip() and code_id.strip() != "ALL":
+        conditions.append('TRIM("CIDCDE") = :cid')
+        params["cid"] = code_id.strip().upper()
+
+    if search and search.strip():
+        s = f"%{search.strip()}%"
+        conditions.append("""
+            (TRIM("CIDCDE") ILIKE :s 
+             OR TRIM("CNOCDE") ILIKE :s 
+             OR TRIM("TNMCDE") ILIKE :s 
+             OR TRIM("ENMCDE") ILIKE :s)
+        """)
+        params["s"] = s
+
+    where_clause = " AND ".join(conditions)
+
+    sql_count = text(f'SELECT COUNT(*) FROM iszdta."BIKCDE" WHERE {where_clause}')
+    total = db.execute(sql_count, params).scalar() or 0
+
+    sql = text(f"""
+        SELECT 
+            TRIM("STSCDE") AS status,
+            TRIM("CIDCDE") AS code_id,
+            TRIM("CNOCDE") AS code_no,
+            TRIM("TNMCDE") AS thai_name,
+            TRIM("ENMCDE") AS eng_name,
+            TRIM("VA1CDE") AS val1,
+            TRIM("VA2CDE") AS val2
+        FROM iszdta."BIKCDE"
+        WHERE {where_clause}
+        ORDER BY "CIDCDE" ASC, "CNOCDE" ASC
+        LIMIT :limit OFFSET :offset
+    """)
+    rows = db.execute(sql, params).mappings().fetchall()
+    items = [dict(r) for r in rows]
+
+    return {
+        "total": total,
+        "items": items,
+        "limit": limit,
+        "offset": offset,
+    }
+
+
+@router.post("/codes")
+def create_gl_code(payload: CodingItemCreateRequest, db: Session = Depends(get_db)):
+    """
+    Create a new Coding item in BIKCDE (GLM110)
+    """
+    cid = payload.code_id.strip().upper()
+    cno = payload.code_no.strip().upper()
+
+    check = db.execute(text('SELECT COUNT(*) FROM iszdta."BIKCDE" WHERE TRIM("CIDCDE") = :cid AND TRIM("CNOCDE") = :cno'), {"cid": cid, "cno": cno}).scalar() or 0
+    if check > 0:
+        raise HTTPException(status_code=400, detail=f"รหัส {cid} / {cno} มีอยู่ในระบบแล้ว")
+
+    sql_insert = text("""
+        INSERT INTO iszdta."BIKCDE" (
+            "STSCDE", "CIDCDE", "CNOCDE", "TNMCDE", "ENMCDE", "VA1CDE", "VA2CDE"
+        ) VALUES (
+            :sts, :cid, :cno, :tnm, :enm, :v1, :v2
+        )
+    """)
+    db.execute(sql_insert, {
+        "sts": payload.status or "A",
+        "cid": cid,
+        "cno": cno,
+        "tnm": payload.thai_name.strip(),
+        "enm": payload.eng_name.strip() if payload.eng_name else "",
+        "v1": payload.val1.strip() if payload.val1 else "",
+        "v2": payload.val2.strip() if payload.val2 else "",
+    })
+    db.commit()
+    return {"status": "success", "message": f"เพิ่มรหัส {cid} / {cno} เรียบร้อยแล้ว"}
 
 
 # ─── 5. GLQ110 / GLR330 / GLR340 / GLR350: Trial Balance (GSKTYY) ────────────

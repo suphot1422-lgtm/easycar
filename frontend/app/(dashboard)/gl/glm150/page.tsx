@@ -20,19 +20,23 @@ import {
   Scale,
   ChevronLeft,
   ChevronRight,
+  Eye,
+  Building2,
 } from "lucide-react"
 import { formatCurrency, cn, as400SortCompare } from "@/lib/utils"
+import { GLAccountDetailModal } from "../components/GLVoucherModals"
 
-const PAGE_SIZE = 14
+const PAGE_SIZE = 10
 
 export default function GLM150Page() {
   const router = useRouter()
   const [data, setData] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState("")
-  const [companyCode, setCompanyCode] = useState("77")
+  const [companyCode, setCompanyCode] = useState("99")
   const [page, setPage] = useState(1)
   const [selectedRow, setSelectedRow] = useState<number | null>(null)
+  const [selectedAccount, setSelectedAccount] = useState<string | null>(null)
 
   const fetchData = useCallback(async () => {
     setLoading(true)
@@ -80,11 +84,25 @@ export default function GLM150Page() {
     let totCr = 0
     filteredData.forEach((r) => {
       const bf = Number(r.brought_forward) || 0
-      if (bf > 0) totDr += bf
+      if (bf >= 0) totDr += bf
       else totCr += Math.abs(bf)
     })
     return { totDr, totCr }
   }, [filteredData])
+
+  const handleRowDoubleClick = (row: any) => {
+    if (row && row.account_code) {
+      setSelectedAccount(row.account_code)
+    }
+  }
+
+  const handleViewCurrent = () => {
+    if (selectedRow !== null && paginatedData[selectedRow % PAGE_SIZE]) {
+      handleRowDoubleClick(paginatedData[selectedRow % PAGE_SIZE])
+    } else if (paginatedData.length > 0) {
+      handleRowDoubleClick(paginatedData[0])
+    }
+  }
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -94,11 +112,16 @@ export default function GLM150Page() {
       } else if (e.key === "F5") {
         e.preventDefault()
         fetchData()
+      } else if (e.key === "Enter" && !selectedAccount) {
+        if (selectedRow !== null) {
+          e.preventDefault()
+          handleViewCurrent()
+        }
       }
     }
     window.addEventListener("keydown", handleKeyDown)
     return () => window.removeEventListener("keydown", handleKeyDown)
-  }, [router, fetchData])
+  }, [router, fetchData, selectedRow, paginatedData, selectedAccount])
 
   return (
     <div className="flex flex-col h-full bg-background overflow-hidden text-xs">
@@ -111,21 +134,25 @@ export default function GLM150Page() {
           <div>
             <div className="flex items-center gap-2">
               <span className="font-bold text-sm text-foreground tracking-tight">
-                GLM150 — บันทึกยอดยกมาในงบทดลอง (Maintain Balance Forward In Trial Balance)
+                GLM150 — กำหนดยอดยกมาเริ่มต้นงวด (Maintain Account Balances - B/F)
               </span>
               <Badge variant="outline" className="font-mono text-[10px] text-emerald-600 bg-emerald-500/10 border-emerald-500/30">
                 ISZLIB/GLSRC (GLM150S / GSKTYY)
               </Badge>
             </div>
-            <p className="text-[11px] text-muted-foreground">
-              กำหนดและตรวจสอบยอดยกมาต้นปี (B/F) ทุกหมวดบัญชีเพื่อเริ่มต้นงวดบัญชีใหม่
-            </p>
+            <div className="flex items-center gap-2 text-[11px] text-muted-foreground">
+              <span className="font-semibold text-emerald-700 dark:text-emerald-400">
+                99 — บ.ระยองอีซูซุเซลส์ จก. (00 — สำนักงานใหญ่)
+              </span>
+              <span>•</span>
+              <span>กำหนดยอดยกมาต้นปี (B/F) ทุกหมวดบัญชี (ดับเบิลคลิกแถวเพื่อดูการ์ดบัญชี 12 งวด และสั่งพิมพ์)</span>
+            </div>
           </div>
         </div>
 
         <div className="flex items-center gap-2">
           <div className="flex items-center gap-1 bg-muted/40 px-2 py-0.5 rounded border border-border">
-            <span className="text-[11px] text-muted-foreground">บริษัท:</span>
+            <Building2 className="h-3.5 w-3.5 text-muted-foreground" />
             <select
               value={companyCode}
               onChange={(e) => {
@@ -134,6 +161,8 @@ export default function GLM150Page() {
               }}
               className="bg-transparent font-bold font-mono text-xs outline-none cursor-pointer text-foreground"
             >
+              <option value="99">99 - บ.ระยองอีซูซุเซลส์ จก.</option>
+              <option value="88">88 - บจก. สงวนไทยสเตนเลส</option>
               <option value="77">77 - บจก. อีซูซุระยอง</option>
               <option value="11">11 - บจก. เอ.ที.พร็อพเพอตี้</option>
             </select>
@@ -155,24 +184,8 @@ export default function GLM150Page() {
         </div>
       </div>
 
-      {/* Filter Bar */}
-      <div className="flex items-center justify-between gap-2 shrink-0">
-        <div className="relative flex-1 max-w-sm">
-          <Search className="absolute left-2.5 top-2 h-3.5 w-3.5 text-muted-foreground" />
-          <Input
-            placeholder="ค้นหารหัสบัญชี, ชื่อบัญชี, Prefix..."
-            value={search}
-            onChange={(e) => {
-              setSearch(e.target.value)
-              setPage(1)
-            }}
-            className="pl-8 h-7 text-xs"
-          />
-        </div>
-      </div>
-
       {/* Main Table */}
-      <div className="flex-1 overflow-auto border border-border rounded-md bg-card shadow-inner">
+      <div className="flex-1 overflow-auto border-b border-border bg-card shadow-inner">
         <Table>
           <TableHeader className="sticky top-0 bg-muted/95 backdrop-blur z-10 border-b border-border">
             <TableRow className="h-7 hover:bg-transparent">
@@ -181,8 +194,8 @@ export default function GLM150Page() {
               <TableHead className="text-[11px] font-semibold">ชื่อบัญชี</TableHead>
               <TableHead className="w-24 text-center text-[11px] font-semibold font-mono">Prefix Code</TableHead>
               <TableHead className="w-20 text-center text-[11px] font-semibold">ประเภท</TableHead>
-              <TableHead className="w-40 text-right text-[11px] font-semibold font-mono">ยอดยกมาเดบิต (Dr.)</TableHead>
-              <TableHead className="w-40 text-right text-[11px] font-semibold font-mono">ยอดยกมาเครดิต (Cr.)</TableHead>
+              <TableHead className="w-36 text-right text-[11px] font-semibold font-mono">ยอดยกมาด้านเดบิต</TableHead>
+              <TableHead className="w-36 text-right text-[11px] font-semibold font-mono">ยอดยกมาด้านเครดิต</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -191,14 +204,14 @@ export default function GLM150Page() {
                 <TableCell colSpan={7} className="h-64 text-center text-xs text-muted-foreground">
                   <div className="flex flex-col items-center justify-center gap-2">
                     <RefreshCw className="h-5 w-5 animate-spin text-emerald-600" />
-                    <span>กำลังโหลดยอดยกมา...</span>
+                    <span>กำลังโหลดข้อมูลงบทดลอง...</span>
                   </div>
                 </TableCell>
               </TableRow>
             ) : paginatedData.length === 0 ? (
               <TableRow>
                 <TableCell colSpan={7} className="h-64 text-center text-xs text-muted-foreground">
-                  ไม่พบข้อมูลงบทดลอง
+                  ไม่พบข้อมูลงบทดลอง (บริษัท {companyCode})
                 </TableCell>
               </TableRow>
             ) : (
@@ -210,6 +223,8 @@ export default function GLM150Page() {
                   <TableRow
                     key={rIdx}
                     onClick={() => setSelectedRow(globalIdx)}
+                    onDoubleClick={() => handleRowDoubleClick(row)}
+                    title="ดับเบิลคลิกเพื่อดูการ์ดบัญชี 12 งวด และสั่งพิมพ์"
                     className={cn(
                       "h-8 py-1 px-2.5 cursor-pointer text-xs transition-colors border-b border-border/50",
                       isSelected
@@ -249,13 +264,12 @@ export default function GLM150Page() {
         </Table>
       </div>
 
-      {/* Footer — Pinned Action Bar & Pagination (SSM111 / AGENTS.md Gold Standard) */}
+      {/* Footer — Pinned Action Bar & Pagination */}
       <div className="border-t bg-muted/5 shrink-0">
-        {/* Pagination & Totals Row */}
         <div className="flex items-center justify-between px-3 py-1.5 border-b border-border/40 text-[11px]">
           <div className="flex items-center gap-4">
             <span className="text-muted-foreground">
-              ทั้งหมด: <strong className="text-foreground font-mono">{filteredData.length.toLocaleString()}</strong> บัญชี
+              ทั้งหมด: <strong className="text-foreground font-mono">{filteredData.length.toLocaleString()}</strong> บัญชี (แสดงหน้าละ {PAGE_SIZE} แถว)
             </span>
             <span className="text-muted-foreground">
               รวมยอดยกมาเดบิต: <strong className="text-emerald-600 font-mono font-bold">฿{formatCurrency(totals.totDr)}</strong>
@@ -293,6 +307,16 @@ export default function GLM150Page() {
 
         {/* Function Keys Row */}
         <div className="flex items-center gap-2 px-3 py-2">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={handleViewCurrent}
+            disabled={paginatedData.length === 0}
+            className="h-7 text-[11px] px-2.5 text-blue-600 hover:text-blue-700 hover:bg-blue-50 border-blue-200"
+          >
+            <Eye className="mr-1 h-3.5 w-3.5" /> ดูการ์ดบัญชี / สั่งพิมพ์ (Enter)
+          </Button>
+
           <Button variant="outline" size="sm" onClick={fetchData} className="h-7 text-[11px] px-2.5">
             <RefreshCw className={cn("mr-1 h-3 w-3", loading && "animate-spin")} /> รีเฟรช (F5)
           </Button>
@@ -309,6 +333,14 @@ export default function GLM150Page() {
           </Button>
         </div>
       </div>
+
+      {/* Universal Account Ledger Card Preview & Print Modal */}
+      <GLAccountDetailModal
+        isOpen={!!selectedAccount}
+        onClose={() => setSelectedAccount(null)}
+        accountCode={selectedAccount}
+        companyCode={companyCode}
+      />
     </div>
   )
 }

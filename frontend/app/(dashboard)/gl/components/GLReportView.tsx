@@ -23,9 +23,11 @@ import {
   ChevronRight,
   ArrowLeft,
   Filter,
+  Eye,
 } from "lucide-react"
 import { formatCurrency, cn, as400SortCompare } from "@/lib/utils"
 import { exportReportToExcel } from "@/lib/report-exporter"
+import { GLJournalVoucherModal, GLAccountDetailModal } from "./GLVoucherModals"
 
 export interface GLReportColumn {
   header: string
@@ -57,7 +59,7 @@ export interface GLReportViewProps {
   sortKey?: string
 }
 
-const PAGE_SIZE = 14
+const PAGE_SIZE = 10
 
 export function GLReportView({
   programCode,
@@ -80,9 +82,32 @@ export function GLReportView({
   const [search, setSearch] = useState("")
   const [activeTab, setActiveTab] = useState(defaultSortTab || (sortTabs[0]?.id ?? ""))
   const [period, setPeriod] = useState<number>(1)
-  const [companyCode, setCompanyCode] = useState<string>("77")
+  const [companyCode, setCompanyCode] = useState<string>("99")
   const [page, setPage] = useState(1)
   const [selectedRow, setSelectedRow] = useState<number | null>(null)
+
+  // Modals for Row Double Click
+  const [voucherModalOpen, setVoucherModalOpen] = useState(false)
+  const [accountModalOpen, setAccountModalOpen] = useState(false)
+  const [modalData, setModalData] = useState<any>(null)
+
+  const handleRowDoubleClick = (row: any) => {
+    if (!row) return
+    setModalData(row)
+    const hasDoc = row.doc_no || row.DNOGT1 || row.DNOGMM
+    if (
+      hasDoc ||
+      programCode === "GLR210" ||
+      programCode === "GLR220" ||
+      programCode === "GLR310" ||
+      programCode === "GLR320" ||
+      programCode === "GLR410"
+    ) {
+      setVoucherModalOpen(true)
+    } else {
+      setAccountModalOpen(true)
+    }
+  }
 
   const fetchData = useCallback(async () => {
     setLoading(true)
@@ -161,7 +186,7 @@ export function GLReportView({
       reportCode: programCode,
       reportTitle: programTitle,
       params: {
-        "บริษัท": companyCode,
+        "บริษัท": "99 — บ.ระยองอีซูซุเซลส์ จก. (00 — สำนักงานใหญ่)",
         ...(showPeriodSelector ? { "งวดที่": String(period) } : {}),
       },
       headers: ["ลำดับ", ...columns.map((c) => c.header)],
@@ -196,11 +221,17 @@ export function GLReportView({
       } else if (e.key === "F7") {
         e.preventDefault()
         handleExport()
+      } else if (e.key === "Enter" && selectedRow !== null) {
+        const item = paginatedData[selectedRow % PAGE_SIZE]
+        if (item) {
+          e.preventDefault()
+          handleRowDoubleClick(item)
+        }
       }
     }
     window.addEventListener("keydown", handleKeyDown)
     return () => window.removeEventListener("keydown", handleKeyDown)
-  }, [router, fetchData, handleExport])
+  }, [router, fetchData, handleExport, selectedRow, paginatedData])
 
   return (
     <div className="flex flex-col h-full space-y-2 text-xs">
@@ -214,6 +245,9 @@ export function GLReportView({
               </span>
               <Badge variant="outline" className="font-mono text-[10px] text-emerald-600 bg-emerald-500/10 border-emerald-500/30">
                 {as400Source}
+              </Badge>
+              <Badge variant="outline" className="font-semibold text-xs text-foreground bg-muted/40 border-border hidden sm:inline-flex">
+                99 — บ.ระยองอีซูซุเซลส์ จก. (00 — สนญ.)
               </Badge>
             </div>
             <p className="text-[11px] text-muted-foreground">
@@ -254,6 +288,8 @@ export function GLReportView({
                 }}
                 className="bg-transparent font-bold font-mono text-xs outline-none cursor-pointer text-foreground"
               >
+                <option value="99" className="bg-popover text-popover-foreground">99 - บ.ระยองอีซูซุเซลส์ จก. (00 — สนญ.)</option>
+                <option value="88" className="bg-popover text-popover-foreground">88 - บ.อีซูซุระยอง มินิโชว์รูม จก.</option>
                 <option value="77" className="bg-popover text-popover-foreground">77 - บริษัท อีซูซุระยอง จำกัด</option>
                 <option value="11" className="bg-popover text-popover-foreground">11 - บริษัท เอ.ที.พร็อพเพอตี้ แลนด์</option>
               </select>
@@ -353,6 +389,8 @@ export function GLReportView({
                   <TableRow
                     key={rIdx}
                     onClick={() => setSelectedRow(globalIdx)}
+                    onDoubleClick={() => handleRowDoubleClick(row)}
+                    title="ดับเบิลคลิกเพื่อดูรายละเอียดและสั่งพิมพ์เอกสาร"
                     className={cn(
                       "h-8 py-1 px-2.5 cursor-pointer text-xs transition-colors border-b border-border/50",
                       isSelected
@@ -494,6 +532,18 @@ export function GLReportView({
           <Button
             variant="outline"
             size="sm"
+            onClick={() => {
+              const item = paginatedData[selectedRow !== null ? selectedRow % PAGE_SIZE : 0]
+              if (item) handleRowDoubleClick(item)
+            }}
+            className="h-7 text-[11px] px-2.5 text-slate-800 dark:text-slate-200 border-slate-300 hover:bg-slate-50"
+          >
+            <Eye className="mr-1 h-3.5 w-3.5 text-emerald-600" /> ดูรายละเอียด (Enter)
+          </Button>
+
+          <Button
+            variant="outline"
+            size="sm"
             onClick={() => window.print()}
             className="h-7 text-[11px] px-2.5 text-blue-700 dark:text-blue-400 border-blue-500/30 hover:bg-blue-50"
           >
@@ -512,6 +562,21 @@ export function GLReportView({
           </Button>
         </div>
       </div>
+
+      {/* Detail / Voucher Modals */}
+      <GLJournalVoucherModal
+        open={voucherModalOpen}
+        onOpenChange={setVoucherModalOpen}
+        voucherData={modalData}
+        programCode={programCode}
+      />
+
+      <GLAccountDetailModal
+        open={accountModalOpen}
+        onOpenChange={setAccountModalOpen}
+        accountData={modalData}
+        programCode={programCode}
+      />
     </div>
   )
 }

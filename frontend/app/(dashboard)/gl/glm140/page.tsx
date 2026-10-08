@@ -22,8 +22,9 @@ import {
   ChevronRight,
 } from "lucide-react"
 import { formatCurrency, cn, as400SortCompare } from "@/lib/utils"
+import { GLAccountDetailModal } from "../components/GLVoucherModals"
 
-const PAGE_SIZE = 14
+const PAGE_SIZE = 10
 
 export default function GLM140Page() {
   const router = useRouter()
@@ -33,6 +34,7 @@ export default function GLM140Page() {
   const [period, setPeriod] = useState(1)
   const [page, setPage] = useState(1)
   const [selectedRow, setSelectedRow] = useState<number | null>(null)
+  const [selectedAccount, setSelectedAccount] = useState<string | null>(null)
 
   const fetchData = useCallback(async () => {
     setLoading(true)
@@ -183,6 +185,8 @@ export default function GLM140Page() {
                   <TableRow
                     key={rIdx}
                     onClick={() => setSelectedRow(globalIdx)}
+                    onDoubleClick={() => row.account_code && setSelectedAccount(row.account_code)}
+                    title="ดับเบิลคลิกเพื่อดูการ์ดบัญชีและสั่งพิมพ์"
                     className={cn(
                       "h-8 py-1 px-2.5 cursor-pointer text-xs transition-colors border-b border-border/50",
                       isSelected
@@ -274,6 +278,12 @@ export default function GLM140Page() {
           </Button>
         </div>
       </div>
+
+      <GLAccountDetailModal
+        isOpen={!!selectedAccount}
+        onClose={() => setSelectedAccount(null)}
+        accountCode={selectedAccount}
+      />
     </div>
   )
 }

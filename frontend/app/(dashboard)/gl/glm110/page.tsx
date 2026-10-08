@@ -1,13 +1,7 @@
 "use client"
 
-import { useEffect, useState, useCallback, useTransition, Suspense } from "react"
-import { useRouter, useSearchParams } from "next/navigation"
-import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card"
+import { useState, useEffect, useMemo, useCallback } from "react"
+import { useRouter } from "next/navigation"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
@@ -20,504 +14,479 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import {
-  Tabs,
-  TabsContent,
-} from "@/components/ui/tabs"
-import {
   Search,
   RefreshCw,
+  Plus,
   ArrowLeft,
+  ChevronLeft,
+  ChevronRight,
   BookOpen,
-  Receipt,
-  FileSpreadsheet,
-  Layers,
+  Filter,
 } from "lucide-react"
-import { formatCurrency, cn } from "@/lib/utils"
-import {
-  getGLAccounts,
-  getGLJournals,
-  getGLJournalDetails,
-  getGLTrialBalance,
-  GLAccountItem,
-  GLJournalItem,
-  GLTrialBalanceItem,
-} from "@/lib/api"
+import { cn, as400SortCompare } from "@/lib/utils"
 
-export default function GLPage() {
-  return (
-    <Suspense fallback={<div className="p-6 text-xs text-muted-foreground">กำลังโหลดระบบบัญชีแยกประเภท...</div>}>
-      <GLContent />
-    </Suspense>
-  )
-}
+const PAGE_SIZE = 10
 
-function GLContent() {
+const COMMON_CODE_IDS = [
+  { id: "", label: "ทั้งหมด (All Categories)" },
+  { id: "DC", label: "DC — รหัสประเภทเอกสาร (Document Types)" },
+  { id: "DP", label: "DP — รหัสแผนก (Departments)" },
+  { id: "BN", label: "BN — รหัสสาขา (Branches)" },
+  { id: "CM", label: "CM — รหัสบริษัท (Companies)" },
+  { id: "TC", label: "TC — รหัสภาษี (Tax Codes)" },
+  { id: "PT", label: "PT — ประเภทภาษีหัก ณ ที่จ่าย (Withholding Tax)" },
+  { id: "BC", label: "BC — รหัสธนาคาร (Bank Codes)" },
+]
+
+export default function GLM110Page() {
   const router = useRouter()
-  const searchParams = useSearchParams()
+  const [data, setData] = useState<any[]>([])
+  const [loading, setLoading] = useState(true)
+  const [search, setSearch] = useState("")
+  const [codeIdFilter, setCodeIdFilter] = useState("")
+  const [page, setPage] = useState(1)
+  const [selectedRow, setSelectedRow] = useState<number | null>(null)
+  const [showAddModal, setShowAddModal] = useState(false)
+  const [submitting, setSubmitting] = useState(false)
 
-  // State
-  const [activeTab, setActiveTab] = useState<string>("accounts")
-  const [selectedDocNo, setSelectedDocNo] = useState<number | null>(null)
-  const [journalDetails, setJournalDetails] = useState<any | null>(null)
-  const [searchQuery, setSearchQuery] = useState<string>("")
-  const [selectedPeriod, setSelectedPeriod] = useState<number>(1)
+  // Form state for Add/Edit
+  const [formData, setFormData] = useState({
+    code_id: "DC",
+    code_no: "",
+    thai_name: "",
+    eng_name: "",
+    short_name: "",
+    status: "A",
+    val1: "",
+    val2: "",
+  })
 
-  // Sync tab with URL
-  useEffect(() => {
-    const t = searchParams.get("tab")
-    if (t) setActiveTab(t)
-  }, [searchParams])
-
-  // Data states
-  const [accounts, setAccounts] = useState<GLAccountItem[]>([])
-  const [accountTotal, setAccountTotal] = useState<number>(0)
-  const [journals, setJournals] = useState<GLJournalItem[]>([])
-  const [journalTotal, setJournalTotal] = useState<number>(0)
-  const [journalTotalDr, setJournalTotalDr] = useState<number>(0)
-  const [journalTotalCr, setJournalTotalCr] = useState<number>(0)
-  const [trialBal, setTrialBal] = useState<GLTrialBalanceItem[]>([])
-  const [trialBalTotal, setTrialBalTotal] = useState<number>(0)
-  const [trialTotalDr, setTrialTotalDr] = useState<number>(0)
-  const [trialTotalCr, setTrialTotalCr] = useState<number>(0)
-  const [loading, setLoading] = useState<boolean>(false)
-
-  // 1. Fetch Accounts (GLM110)
-  const fetchAccountsList = useCallback(async (query = "") => {
+  const fetchData = useCallback(async () => {
     setLoading(true)
     try {
-      const res = await getGLAccounts(query, undefined, 100, 0)
-      setAccounts(res.items)
-      setAccountTotal(res.total)
+      let url = "/api/v1/gl/codes?limit=1000"
+      if (codeIdFilter) url += `&code_id=${codeIdFilter}`
+      const res = await fetch(url)
+      if (!res.ok) throw new Error(`HTTP ${res.status}`)
+      const json = await res.json()
+      const items = json.items || []
+      setData(items)
+      if (items.length > 0) setSelectedRow(0)
     } catch (err) {
-      console.error("Failed to load chart of accounts:", err)
+      console.error("Error loading GLM110:", err)
+      setData([])
     } finally {
       setLoading(false)
     }
-  }, [])
+  }, [codeIdFilter])
 
-  // 2. Fetch Tab data
-  const fetchTabData = useCallback(async (tab: string, docNo: number | null, period: number) => {
-    setLoading(true)
+  useEffect(() => {
+    fetchData()
+  }, [fetchData])
+
+  const filteredData = useMemo(() => {
+    let result = [...data]
+    if (search.trim()) {
+      const q = search.trim().toLowerCase()
+      result = result.filter(
+        (r) =>
+          (r.code_id && r.code_id.toLowerCase().includes(q)) ||
+          (r.code_no && r.code_no.toLowerCase().includes(q)) ||
+          (r.thai_name && r.thai_name.toLowerCase().includes(q)) ||
+          (r.eng_name && r.eng_name.toLowerCase().includes(q)) ||
+          (r.val1 && r.val1.toLowerCase().includes(q)) ||
+          (r.val2 && r.val2.toLowerCase().includes(q))
+      )
+    }
+    result.sort((a, b) => {
+      const cmpId = as400SortCompare(String(a.code_id || ""), String(b.code_id || ""))
+      if (cmpId !== 0) return cmpId
+      return as400SortCompare(String(a.code_no || ""), String(b.code_no || ""))
+    })
+    return result
+  }, [data, search])
+
+  const totalPages = Math.max(1, Math.ceil(filteredData.length / PAGE_SIZE))
+  const paginatedData = useMemo(() => {
+    const start = (page - 1) * PAGE_SIZE
+    return filteredData.slice(start, start + PAGE_SIZE)
+  }, [filteredData, page])
+
+  const handleSave = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!formData.code_id || !formData.code_no) {
+      alert("กรุณากรอกรหัสประเภทและรหัสข้อมูล")
+      return
+    }
+    setSubmitting(true)
     try {
-      if (tab === "accounts") {
-        fetchAccountsList(searchQuery)
-      } else if (tab === "journals") {
-        const data = await getGLJournals(searchQuery)
-        setJournals(data.items)
-        setJournalTotal(data.total)
-        setJournalTotalDr(data.total_debit)
-        setJournalTotalCr(data.total_credit)
-        if (data.items.length > 0 && !docNo) {
-          setSelectedDocNo(data.items[0].doc_no)
-        }
-      } else if (tab === "details" && docNo) {
-        const data = await getGLJournalDetails(docNo)
-        setJournalDetails(data)
-      } else if (tab === "trial") {
-        const data = await getGLTrialBalance(period, searchQuery)
-        setTrialBal(data.items)
-        setTrialBalTotal(data.total)
-        setTrialTotalDr(data.total_debit_balance)
-        setTrialTotalCr(data.total_credit_balance)
+      const res = await fetch("/api/v1/gl/codes", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(formData),
+      })
+      if (!res.ok) {
+        const err = await res.json()
+        throw new Error(err.detail || "Failed to save code")
       }
-    } catch (err) {
-      console.error(`Failed to load data for tab ${tab}:`, err)
+      alert("บันทึกรหัสข้อมูล BIKCDE เรียบร้อยแล้ว")
+      setShowAddModal(false)
+      setFormData({
+        code_id: "DC",
+        code_no: "",
+        thai_name: "",
+        eng_name: "",
+        short_name: "",
+        status: "A",
+        val1: "",
+        val2: "",
+      })
+      fetchData()
+    } catch (err: any) {
+      alert(`เกิดข้อผิดพลาด: ${err.message}`)
     } finally {
-      setLoading(false)
+      setSubmitting(false)
     }
-  }, [fetchAccountsList, searchQuery])
+  }
 
-  // Initial load
-  useEffect(() => {
-    fetchAccountsList()
-  }, [fetchAccountsList])
-
-  // Tab change effect
-  useEffect(() => {
-    fetchTabData(activeTab, selectedDocNo, selectedPeriod)
-  }, [activeTab, selectedDocNo, selectedPeriod, fetchTabData])
-
-  // Keyboard shortcut listener for F1 - F12
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "F1") {
-        e.preventDefault()
-        setActiveTab("accounts")
-      } else if (e.key === "F2") {
-        e.preventDefault()
-        setActiveTab("journals")
-      } else if (e.key === "F4") {
-        e.preventDefault()
-        setActiveTab("details")
-      } else if (e.key === "F5") {
-        e.preventDefault()
-        setActiveTab("trial")
-      } else if (e.key === "F10") {
-        e.preventDefault()
-        fetchTabData(activeTab, selectedDocNo, selectedPeriod)
-      } else if (e.key === "F3" || e.key === "F12") {
+      if (e.key === "F3") {
         e.preventDefault()
         router.push("/gl")
+      } else if (e.key === "F5") {
+        e.preventDefault()
+        fetchData()
+      } else if (e.key === "F1") {
+        e.preventDefault()
+        setShowAddModal(true)
       }
     }
-
     window.addEventListener("keydown", handleKeyDown)
     return () => window.removeEventListener("keydown", handleKeyDown)
-  }, [activeTab, selectedDocNo, selectedPeriod, fetchTabData, router])
+  }, [router, fetchData])
 
   return (
     <div className="flex flex-col h-full bg-background overflow-hidden text-xs">
-      {/* Header Banner */}
-      <div className="flex items-center justify-between bg-card p-3 border-b border-border shadow-sm shrink-0">
+      {/* Top Banner */}
+      <div className="flex items-center justify-between bg-card border-b border-border px-4 py-2 shrink-0">
         <div className="flex items-center gap-3">
-          <div className="p-2 bg-emerald-500/10 text-emerald-500 rounded-lg">
-            <BookOpen className="h-6 w-6" />
+          <div className="p-1.5 bg-emerald-500/10 text-emerald-600 rounded">
+            <BookOpen className="h-5 w-5" />
           </div>
           <div>
             <div className="flex items-center gap-2">
-              <h1 className="text-lg font-bold text-foreground">GLM110 — ระบบบัญชีแยกประเภททั่วไป (General Ledger)</h1>
-              <Badge variant="outline" className="font-mono text-xs bg-emerald-500/5 text-emerald-600 border-emerald-500/20">
-                General Ledger & Trial Balance
+              <span className="font-bold text-sm text-foreground tracking-tight">
+                GLM110 — ปรับปรุงแฟ้มรหัสข้อมูลระบบบัญชี (Maintain Coding Table File)
+              </span>
+              <Badge variant="outline" className="font-mono text-[10px] text-emerald-600 bg-emerald-500/10 border-emerald-500/30">
+                ISZLIB/GLSRC (GLM110S / BIKCDE)
               </Badge>
             </div>
-            <p className="text-xs text-muted-foreground">
-              ผังบัญชี, บันทึกสมุดรายวันทั่วไป (JV/RV/PV), สอบถามยอดบัญชี และงบทดลอง (ISZLIB/GLSRC)
+            <p className="text-[11px] text-muted-foreground">
+              กำหนดรหัสระบบบัญชี: ประเภทเอกสาร (DC), แผนก (DP), สาขา (BN), รหัสภาษี (TC), ภ.ง.ด. (PT)
             </p>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2">
+          {/* Category Filter */}
+          <div className="flex items-center gap-1 bg-muted/40 px-2 py-0.5 rounded border border-border">
+            <Filter className="h-3.5 w-3.5 text-muted-foreground" />
+            <select
+              value={codeIdFilter}
+              onChange={(e) => {
+                setCodeIdFilter(e.target.value)
+                setPage(1)
+              }}
+              className="bg-transparent font-medium text-xs outline-none cursor-pointer text-foreground"
+            >
+              {COMMON_CODE_IDS.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.label}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="relative">
+            <Search className="absolute left-2.5 top-1.5 h-3.5 w-3.5 text-muted-foreground" />
+            <Input
+              type="text"
+              placeholder="ค้นหารหัส / ชื่อภาษาไทย / อังกฤษ..."
+              value={search}
+              onChange={(e) => {
+                setSearch(e.target.value)
+                setPage(1)
+              }}
+              className="pl-8 h-7 text-xs w-60"
+            />
           </div>
         </div>
       </div>
 
-      {/* Main Subfile Tabs */}
-      <Tabs value={activeTab} onValueChange={setActiveTab} className="flex-1 flex flex-col overflow-hidden">
-        {/* Tab 1: F1 - Chart of Accounts (GLM110 - GSKAC1) */}
-        <TabsContent value="accounts" className="flex-1 bg-card border border-border rounded-lg p-3 m-0 flex flex-col overflow-hidden">
-          <div className="flex items-center gap-2 mb-3">
-            <div className="relative flex-1">
-              <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-              <Input
-                placeholder="ค้นหารหัสบัญชี หรือชื่อบัญชี..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") fetchAccountsList(searchQuery)
-                }}
-                className="pl-8 h-9 text-xs"
-              />
-            </div>
-            <Button size="sm" className="h-9 text-xs" onClick={() => fetchAccountsList(searchQuery)}>
-              <Search className="mr-1.5 h-3.5 w-3.5" /> ค้นหา (Enter)
-            </Button>
-            <Button variant="outline" size="sm" className="h-9 text-xs" onClick={() => { setSearchQuery(""); fetchAccountsList("") }}>
-              <RefreshCw className="mr-1.5 h-3.5 w-3.5" /> รีเซ็ต
-            </Button>
-          </div>
-
-          <div className="flex-1 overflow-auto border border-border rounded-lg">
-            <Table>
-              <TableHeader className="sticky top-0 bg-muted/90 backdrop-blur z-10">
-                <TableRow>
-                  <TableHead className="w-[160px] text-xs font-semibold font-mono">รหัสบัญชี (Account Code)</TableHead>
-                  <TableHead className="text-xs font-semibold">ชื่อบัญชี (Account Name)</TableHead>
-                  <TableHead className="w-[120px] text-xs font-semibold text-center">ประเภทบัญชี</TableHead>
-                  <TableHead className="w-[100px] text-xs font-semibold text-center">บริษัท</TableHead>
-                  <TableHead className="w-[80px] text-xs font-semibold text-center">สถานะ</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {accounts.length === 0 ? (
-                  <TableRow>
-                    <TableCell colSpan={5} className="h-40 text-center text-muted-foreground text-xs">
-                      {loading ? "กำลังโหลดผังบัญชี..." : "ไม่พบข้อมูลผังบัญชี"}
+      {/* Main Table */}
+      <div className="flex-1 overflow-auto border-b border-border bg-card shadow-inner">
+        <Table>
+          <TableHeader className="sticky top-0 bg-muted/95 backdrop-blur z-10 border-b border-border">
+            <TableRow className="h-7 hover:bg-transparent">
+              <TableHead className="w-10 text-center font-mono text-[11px] py-1 px-2">#</TableHead>
+              <TableHead className="w-20 text-center font-semibold text-[11px] font-mono">ประเภท (ID)</TableHead>
+              <TableHead className="w-24 text-center font-semibold text-[11px] font-mono">รหัส (Code)</TableHead>
+              <TableHead className="font-semibold text-[11px]">ชื่อภาษาไทย (Thai Name)</TableHead>
+              <TableHead className="font-semibold text-[11px]">English Name</TableHead>
+              <TableHead className="w-28 text-center font-semibold text-[11px] font-mono">ค่าเสริม 1 (Val-1)</TableHead>
+              <TableHead className="w-28 text-center font-semibold text-[11px] font-mono">ค่าเสริม 2 (Val-2)</TableHead>
+              <TableHead className="w-20 text-center font-semibold text-[11px]">สถานะ</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {loading ? (
+              <TableRow>
+                <TableCell colSpan={8} className="h-64 text-center text-xs text-muted-foreground">
+                  <div className="flex flex-col items-center justify-center gap-2">
+                    <RefreshCw className="h-5 w-5 animate-spin text-emerald-600" />
+                    <span>กำลังโหลดตารางรหัส BIKCDE...</span>
+                  </div>
+                </TableCell>
+              </TableRow>
+            ) : paginatedData.length === 0 ? (
+              <TableRow>
+                <TableCell colSpan={8} className="h-64 text-center text-xs text-muted-foreground">
+                  ไม่พบข้อมูลรหัสตามเงื่อนไขที่เลือก
+                </TableCell>
+              </TableRow>
+            ) : (
+              paginatedData.map((row, rIdx) => {
+                const globalIdx = (page - 1) * PAGE_SIZE + rIdx
+                const isSelected = selectedRow === globalIdx
+                return (
+                  <TableRow
+                    key={rIdx}
+                    onClick={() => setSelectedRow(globalIdx)}
+                    className={cn(
+                      "h-8 py-1 px-2.5 cursor-pointer text-xs transition-colors border-b border-border/50",
+                      isSelected
+                        ? "bg-emerald-500/10 hover:bg-emerald-500/15 font-medium"
+                        : "hover:bg-muted/40",
+                      rIdx % 2 === 1 && !isSelected && "bg-muted/15"
+                    )}
+                  >
+                    <TableCell className="font-mono text-center text-muted-foreground text-[10px] py-1 px-2">
+                      {globalIdx + 1}
                     </TableCell>
-                  </TableRow>
-                ) : (
-                  accounts.map((acc, idx) => (
-                    <TableRow key={idx} className="text-xs hover:bg-muted/50 cursor-pointer">
-                      <TableCell className="font-mono font-bold text-foreground">{acc.full_account_code}</TableCell>
-                      <TableCell className="font-medium">
-                        <span>{acc.display_name}</span>
-                        {acc.eng_name && <span className="text-[11px] text-muted-foreground block">{acc.eng_name}</span>}
-                      </TableCell>
-                      <TableCell className="text-center">
-                        <Badge variant="outline" className="font-mono text-[10px]">
-                          {acc.account_type === "A" ? "Asset (สินทรัพย์)" :
-                           acc.account_type === "L" ? "Liability (หนี้สิน)" :
-                           acc.account_type === "Q" ? "Equity (ทุน)" :
-                           acc.account_type === "R" ? "Revenue (รายได้)" :
-                           acc.account_type === "E" ? "Expense (ค่าใช้จ่าย)" : acc.account_type || "-"}
-                        </Badge>
-                      </TableCell>
-                      <TableCell className="font-mono text-center">{acc.company_code}</TableCell>
-                      <TableCell className="text-center">
-                        <Badge variant="outline" className="bg-emerald-500/10 text-emerald-600 border-emerald-500/20 text-[10px]">
-                          Active
-                        </Badge>
-                      </TableCell>
-                    </TableRow>
-                  ))
-                )}
-              </TableBody>
-            </Table>
-          </div>
-        </TabsContent>
-
-        {/* Tab 2: F2 - Journal Entries (GLM130 - GSKGMM) */}
-        <TabsContent value="journals" className="flex-1 bg-card border border-border rounded-lg p-3 m-0 flex flex-col overflow-hidden">
-          <div className="flex items-center justify-between mb-3 text-xs">
-            <span className="font-semibold text-foreground">รายการสมุดรายวันทั่วไป (GSKGMM)</span>
-            <div className="flex items-center gap-2">
-              <span className="font-mono text-emerald-600 bg-emerald-500/10 px-2 py-0.5 rounded border border-emerald-500/20">
-                Dr: {formatCurrency(journalTotalDr)}
-              </span>
-              <span className="font-mono text-indigo-600 bg-indigo-500/10 px-2 py-0.5 rounded border border-indigo-500/20">
-                Cr: {formatCurrency(journalTotalCr)}
-              </span>
-            </div>
-          </div>
-
-          <div className="flex-1 overflow-auto border border-border rounded-lg">
-            <Table>
-              <TableHeader className="sticky top-0 bg-muted/90 backdrop-blur z-10">
-                <TableRow>
-                  <TableHead className="w-[80px] text-xs font-semibold">ประเภท</TableHead>
-                  <TableHead className="w-[100px] text-xs font-semibold">เลขที่ใบสำคัญ</TableHead>
-                  <TableHead className="w-[95px] text-xs font-semibold">วันที่เอกสาร</TableHead>
-                  <TableHead className="w-[140px] text-xs font-semibold font-mono">รหัสบัญชี</TableHead>
-                  <TableHead className="text-xs font-semibold">คำอธิบายรายการ (Narration)</TableHead>
-                  <TableHead className="w-[70px] text-xs font-semibold text-center">Dr/Cr</TableHead>
-                  <TableHead className="w-[120px] text-xs font-semibold text-right font-mono text-foreground">จำนวนเงิน</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {journals.length === 0 ? (
-                  <TableRow>
-                    <TableCell colSpan={7} className="h-40 text-center text-muted-foreground text-xs">
-                      {loading ? "กำลังโหลดรายการรายวัน..." : "ไม่พบรายการรายวัน"}
+                    <TableCell className="text-center font-mono">
+                      <Badge variant="outline" className="font-mono text-[10px] bg-slate-50 dark:bg-slate-900">
+                        {row.code_id}
+                      </Badge>
                     </TableCell>
-                  </TableRow>
-                ) : (
-                  journals.map((j, idx) => {
-                    const isSelected = j.doc_no === selectedDocNo
-                    return (
-                      <TableRow
-                        key={idx}
-                        onClick={() => {
-                          setSelectedDocNo(j.doc_no)
-                        }}
-                        onDoubleClick={() => {
-                          setSelectedDocNo(j.doc_no)
-                          setActiveTab("details")
-                        }}
+                    <TableCell className="text-center font-mono font-bold text-red-700 dark:text-red-400">
+                      {row.code_no}
+                    </TableCell>
+                    <TableCell className="font-medium text-foreground">{row.thai_name || "-"}</TableCell>
+                    <TableCell className="text-muted-foreground">{row.eng_name || "-"}</TableCell>
+                    <TableCell className="text-center font-mono text-[11px]">{row.val1 || "-"}</TableCell>
+                    <TableCell className="text-center font-mono text-[11px]">{row.val2 || "-"}</TableCell>
+                    <TableCell className="text-center">
+                      <Badge
+                        variant="outline"
                         className={cn(
-                          "cursor-pointer transition-colors text-xs",
-                          isSelected ? "bg-emerald-500/10 hover:bg-emerald-500/15 font-medium" : "hover:bg-muted/50"
+                          "text-[10px]",
+                          row.status === "A"
+                            ? "text-emerald-600 bg-emerald-500/10 border-emerald-500/30"
+                            : "text-amber-600 bg-amber-500/10 border-amber-500/30"
                         )}
                       >
-                        <TableCell className="font-mono font-bold">{j.doc_code}</TableCell>
-                        <TableCell className="font-mono font-bold text-foreground">{j.doc_no}</TableCell>
-                        <TableCell className="font-mono">{j.doc_date_formatted || "-"}</TableCell>
-                        <TableCell className="font-mono text-emerald-600 font-semibold">{j.account_code}</TableCell>
-                        <TableCell className="truncate max-w-xs">{j.narration || "-"}</TableCell>
-                        <TableCell className="text-center font-mono font-bold">
-                          <Badge variant="outline" className={j.debit_credit === "D" ? "text-emerald-600 border-emerald-500/30" : "text-indigo-600 border-indigo-500/30"}>
-                            {j.debit_credit}
-                          </Badge>
-                        </TableCell>
-                        <TableCell className="font-mono text-right font-bold text-foreground">{formatCurrency(j.amount)}</TableCell>
-                      </TableRow>
-                    )
-                  })
-                )}
-              </TableBody>
-            </Table>
-          </div>
-        </TabsContent>
-
-        {/* Tab 3: F3 - Single Journal Details (GLM130 Details) */}
-        <TabsContent value="details" className="flex-1 bg-card border border-border rounded-lg p-4 m-0 overflow-auto">
-          {journalDetails ? (
-            <div className="max-w-4xl space-y-4">
-              <div className="flex items-center justify-between bg-muted/40 p-3 rounded-lg border border-border">
-                <div className="flex items-center gap-3">
-                  <span className="font-bold text-sm">ใบสำคัญ: {journalDetails.doc_code} #{journalDetails.doc_no}</span>
-                  <Badge variant="outline" className="font-mono text-xs">
-                    วันที่: {journalDetails.doc_date_formatted}
-                  </Badge>
-                </div>
-                <div className="flex items-center gap-3 text-xs">
-                  <span className="text-muted-foreground">ยอดรวม Dr: <strong className="text-emerald-600 font-mono">{formatCurrency(journalDetails.total_debit)}</strong></span>
-                  <span className="text-muted-foreground">ยอดรวม Cr: <strong className="text-indigo-600 font-mono">{formatCurrency(journalDetails.total_credit)}</strong></span>
-                  {journalDetails.is_balanced ? (
-                    <Badge variant="outline" className="bg-emerald-500/10 text-emerald-600 border-emerald-500/20 text-[10px]">Balanced</Badge>
-                  ) : (
-                    <Badge variant="destructive" className="text-[10px]">Unbalanced</Badge>
-                  )}
-                </div>
-              </div>
-
-              <Card className="border border-border">
-                <CardHeader className="py-3 px-4 bg-muted/30 border-b border-border">
-                  <CardTitle className="text-xs font-semibold">รายการเดบิต / เครดิต (Debit / Credit Lines)</CardTitle>
-                </CardHeader>
-                <CardContent className="p-0">
-                  <Table>
-                    <TableHeader className="bg-muted/50">
-                      <TableRow>
-                        <TableHead className="w-[60px] text-xs font-semibold text-center">ลำดับ</TableHead>
-                        <TableHead className="w-[160px] text-xs font-semibold font-mono">รหัสบัญชี</TableHead>
-                        <TableHead className="text-xs font-semibold">ชื่อบัญชี / คำอธิบาย</TableHead>
-                        <TableHead className="w-[120px] text-xs font-semibold text-right font-mono text-emerald-600">เดบิต (Dr.)</TableHead>
-                        <TableHead className="w-[120px] text-xs font-semibold text-right font-mono text-indigo-600">เครดิต (Cr.)</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {journalDetails.lines.map((l: any, idx: number) => (
-                        <TableRow key={idx} className="text-xs hover:bg-muted/40">
-                          <TableCell className="font-mono text-center">{l.SEQGMM || idx + 1}</TableCell>
-                          <TableCell className="font-mono font-bold text-foreground">{l.account_code}</TableCell>
-                          <TableCell>
-                            <span className="font-medium block">{l.account_name || "-"}</span>
-                            <span className="text-muted-foreground text-[11px]">{l.NARGMM || "-"}</span>
-                          </TableCell>
-                          <TableCell className="font-mono text-right font-bold text-emerald-600">
-                            {l.DCRGMM === "D" ? formatCurrency(l.amount) : "-"}
-                          </TableCell>
-                          <TableCell className="font-mono text-right font-bold text-indigo-600">
-                            {l.DCRGMM === "C" ? formatCurrency(l.amount) : "-"}
-                          </TableCell>
-                        </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
-                </CardContent>
-              </Card>
-            </div>
-          ) : (
-            <div className="h-60 flex items-center justify-center text-xs text-muted-foreground">
-              {loading ? "กำลังโหลดรายละเอียด..." : "กรุณาเลือกใบสำคัญจากหน้า F2"}
-            </div>
-          )}
-        </TabsContent>
-
-        {/* Tab 4: F5 - Trial Balance (GLQ110 / GLR110) */}
-        <TabsContent value="trial" className="flex-1 bg-card border border-border rounded-lg p-3 m-0 flex flex-col overflow-hidden">
-          <div className="flex items-center justify-between mb-3 text-xs">
-            <div className="flex items-center gap-2">
-              <span className="font-semibold text-foreground">งบทดลองตามงวดบัญชี (Trial Balance)</span>
-              <div className="flex items-center gap-1 bg-muted/40 px-2 py-1 rounded border border-border">
-                <span className="text-muted-foreground text-[11px]">งวดที่ (Period):</span>
-                <select
-                  value={selectedPeriod}
-                  onChange={(e) => setSelectedPeriod(Number(e.target.value))}
-                  className="bg-transparent font-bold font-mono text-xs outline-none cursor-pointer"
-                >
-                  {Array.from({ length: 12 }, (_, i) => i + 1).map((p) => (
-                    <option key={p} value={p}>
-                      งวดที่ {p} (เดือน {p})
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </div>
-            <div className="flex items-center gap-2 font-mono text-xs">
-              <span className="bg-emerald-500/10 text-emerald-600 px-2 py-1 rounded border border-emerald-500/20">
-                Dr Balance: {formatCurrency(trialTotalDr)}
-              </span>
-              <span className="bg-indigo-500/10 text-indigo-600 px-2 py-1 rounded border border-indigo-500/20">
-                Cr Balance: {formatCurrency(trialTotalCr)}
-              </span>
-            </div>
-          </div>
-
-          <div className="flex-1 overflow-auto border border-border rounded-lg">
-            <Table>
-              <TableHeader className="sticky top-0 bg-muted/90 backdrop-blur z-10">
-                <TableRow>
-                  <TableHead className="w-[160px] text-xs font-semibold font-mono">รหัสบัญชี</TableHead>
-                  <TableHead className="text-xs font-semibold">ชื่อบัญชี</TableHead>
-                  <TableHead className="w-[100px] text-xs font-semibold text-center">ประเภท</TableHead>
-                  <TableHead className="w-[120px] text-xs font-semibold text-right font-mono">ยอดยกมา (B/F)</TableHead>
-                  <TableHead className="w-[120px] text-xs font-semibold text-right font-mono">เคลื่อนไหวในงวด</TableHead>
-                  <TableHead className="w-[130px] text-xs font-semibold text-right font-mono text-foreground">ยอดคงเหลือสุทธิ</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {trialBal.length === 0 ? (
-                  <TableRow>
-                    <TableCell colSpan={6} className="h-40 text-center text-muted-foreground text-xs">
-                      {loading ? "กำลังโหลดงบทดลอง..." : "ไม่พบข้อมูลงบทดลอง"}
+                        {row.status === "A" ? "ใช้งาน" : "ระงับ"}
+                      </Badge>
                     </TableCell>
                   </TableRow>
-                ) : (
-                  trialBal.map((t, idx) => (
-                    <TableRow key={idx} className="text-xs hover:bg-muted/40">
-                      <TableCell className="font-mono font-bold text-foreground">{t.account_code}</TableCell>
-                      <TableCell className="font-medium truncate max-w-xs">{t.account_name || "-"}</TableCell>
-                      <TableCell className="font-mono text-center">{t.account_type || "-"}</TableCell>
-                      <TableCell className="font-mono text-right">{formatCurrency(t.brought_forward)}</TableCell>
-                      <TableCell className="font-mono text-right">{formatCurrency(t.period_movement)}</TableCell>
-                      <TableCell className="font-mono text-right font-bold text-foreground">{formatCurrency(t.balance_amount)}</TableCell>
-                    </TableRow>
-                  ))
-                )}
-              </TableBody>
-            </Table>
-          </div>
-        </TabsContent>
-      </Tabs>
-
-      {/* Footer Function Key Toolbar (F1 - F12) */}
-      <div className="bg-card border border-border p-2 rounded-lg flex items-center flex-wrap gap-1.5 shrink-0 shadow-sm">
-        <Button
-          size="sm"
-          variant={activeTab === "accounts" ? "default" : "outline"}
-          className="h-7 text-xs px-2.5"
-          onClick={() => setActiveTab("accounts")}
-        >
-          ผังบัญชี (F1)
-        </Button>
-        <Button
-          size="sm"
-          variant={activeTab === "journals" ? "default" : "outline"}
-          className="h-7 text-xs px-2.5"
-          onClick={() => setActiveTab("journals")}
-        >
-          สมุดรายวัน (F2)
-        </Button>
-        <Button
-          size="sm"
-          variant={activeTab === "details" ? "default" : "outline"}
-          className="h-7 text-xs px-2.5"
-          onClick={() => setActiveTab("details")}
-        >
-          รายละเอียด (F4)
-        </Button>
-        <Button
-          size="sm"
-          variant={activeTab === "trial" ? "default" : "outline"}
-          className="h-7 text-xs px-2.5"
-          onClick={() => setActiveTab("trial")}
-        >
-          งบทดลอง (F5)
-        </Button>
-        <Button
-          size="sm"
-          variant="outline"
-          className="h-7 text-xs px-2.5"
-          onClick={() => fetchTabData(activeTab, selectedDocNo, selectedPeriod)}
-        >
-          <RefreshCw className="mr-1 h-3 w-3" /> รีเฟรช (F10)
-        </Button>
-        <div className="flex-1" />
-        <Button
-          variant="outline"
-          size="sm"
-          className="h-7 text-xs px-2.5"
-          onClick={() => router.push("/gl")}
-        >
-          <ArrowLeft className="mr-1 h-3 w-3" /> ออก (F3)
-        </Button>
+                )
+              })
+            )}
+          </TableBody>
+        </Table>
       </div>
+
+      {/* Footer — Pinned Action Bar & Pagination */}
+      <div className="border-t bg-muted/5 shrink-0">
+        <div className="flex items-center justify-between px-3 py-1.5 border-b border-border/40 text-[11px]">
+          <div className="flex items-center gap-4">
+            <span className="text-muted-foreground">
+              ทั้งหมด: <strong className="text-foreground font-mono">{filteredData.length.toLocaleString()}</strong> รายการ (แสดงหน้าละ {PAGE_SIZE} แถว)
+            </span>
+          </div>
+          <div className="flex items-center gap-2">
+            <span className="text-[11px] text-muted-foreground font-mono">
+              หน้า {page} / {totalPages}
+            </span>
+            <div className="flex items-center gap-1">
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={page <= 1}
+                onClick={() => setPage((p) => Math.max(1, p - 1))}
+                className="h-6 w-6 p-0"
+              >
+                <ChevronLeft className="h-3.5 w-3.5" />
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={page >= totalPages}
+                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                className="h-6 w-6 p-0"
+              >
+                <ChevronRight className="h-3.5 w-3.5" />
+              </Button>
+            </div>
+          </div>
+        </div>
+
+        {/* Function Keys Row */}
+        <div className="flex items-center gap-2 px-3 py-2">
+          <Button
+            size="sm"
+            onClick={() => setShowAddModal(true)}
+            className="h-7 text-[11px] px-2.5 bg-emerald-600 hover:bg-emerald-700 text-white"
+          >
+            <Plus className="mr-1 h-3.5 w-3.5" /> เพิ่มรหัสใหม่ (F1)
+          </Button>
+
+          <Button variant="outline" size="sm" onClick={fetchData} className="h-7 text-[11px] px-2.5">
+            <RefreshCw className={cn("mr-1 h-3 w-3", loading && "animate-spin")} /> รีเฟรช (F5)
+          </Button>
+
+          <div className="flex-1" />
+
+          <Button
+            variant="outline"
+            size="sm"
+            className="h-7 text-xs"
+            onClick={() => router.push("/gl")}
+          >
+            <ArrowLeft className="mr-1 h-3 w-3" /> ออก (F3)
+          </Button>
+        </div>
+      </div>
+
+      {/* Add Code Modal */}
+      {showAddModal && (
+        <div className="fixed inset-0 bg-black/50 backdrop-blur-xs flex items-center justify-center z-50 p-4">
+          <div className="bg-card border border-border rounded-lg shadow-2xl max-w-lg w-full p-4 space-y-3">
+            <div className="flex items-center justify-between border-b border-border pb-2">
+              <div>
+                <span className="font-bold text-sm">เพิ่มรหัสข้อมูลตารางระบบบัญชี (GLM110)</span>
+                <p className="text-[11px] text-muted-foreground">บันทึกรหัสใหม่เข้าแฟ้ม BIKCDE</p>
+              </div>
+              <Button variant="ghost" size="sm" onClick={() => setShowAddModal(false)} className="h-6 w-6 p-0">
+                ✕
+              </Button>
+            </div>
+
+            <form onSubmit={handleSave} className="space-y-3 text-xs">
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="text-muted-foreground block mb-0.5">ประเภทข้อมูล (Coding ID)</label>
+                  <Input
+                    value={formData.code_id}
+                    onChange={(e) => setFormData({ ...formData, code_id: e.target.value.toUpperCase() })}
+                    maxLength={3}
+                    placeholder="เช่น DC, DP, TC"
+                    className="h-7 text-xs font-mono font-bold"
+                    required
+                  />
+                </div>
+                <div>
+                  <label className="text-muted-foreground block mb-0.5">รหัส (Code No.)</label>
+                  <Input
+                    value={formData.code_no}
+                    onChange={(e) => setFormData({ ...formData, code_no: e.target.value.toUpperCase() })}
+                    maxLength={10}
+                    placeholder="เช่น JV, 01, 100"
+                    className="h-7 text-xs font-mono font-bold"
+                    required
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="text-muted-foreground block mb-0.5">ชื่อภาษาไทย</label>
+                <Input
+                  value={formData.thai_name}
+                  onChange={(e) => setFormData({ ...formData, thai_name: e.target.value })}
+                  maxLength={40}
+                  className="h-7 text-xs"
+                />
+              </div>
+
+              <div>
+                <label className="text-muted-foreground block mb-0.5">ชื่อภาษาอังกฤษ</label>
+                <Input
+                  value={formData.eng_name}
+                  onChange={(e) => setFormData({ ...formData, eng_name: e.target.value })}
+                  maxLength={40}
+                  className="h-7 text-xs"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="text-muted-foreground block mb-0.5">ค่าเสริม 1 (Value-1)</label>
+                  <Input
+                    value={formData.val1}
+                    onChange={(e) => setFormData({ ...formData, val1: e.target.value })}
+                    maxLength={20}
+                    className="h-7 text-xs font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="text-muted-foreground block mb-0.5">ค่าเสริม 2 (Value-2 / อัตรา)</label>
+                  <Input
+                    value={formData.val2}
+                    onChange={(e) => setFormData({ ...formData, val2: e.target.value })}
+                    maxLength={20}
+                    className="h-7 text-xs font-mono"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="text-muted-foreground block mb-0.5">สถานะ</label>
+                <div className="flex gap-2">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant={formData.status === "A" ? "default" : "outline"}
+                    onClick={() => setFormData({ ...formData, status: "A" })}
+                    className={cn("h-7 text-xs flex-1", formData.status === "A" && "bg-emerald-600 hover:bg-emerald-700 text-white")}
+                  >
+                    Active (ใช้งาน)
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant={formData.status === "I" ? "default" : "outline"}
+                    onClick={() => setFormData({ ...formData, status: "I" })}
+                    className={cn("h-7 text-xs flex-1", formData.status === "I" && "bg-amber-600 hover:bg-amber-700 text-white")}
+                  >
+                    Inactive (ระงับ)
+                  </Button>
+                </div>
+              </div>
+
+              <div className="flex justify-end gap-2 pt-2 border-t border-border">
+                <Button type="button" variant="outline" size="sm" onClick={() => setShowAddModal(false)} className="h-7 text-xs">
+                  ยกเลิก
+                </Button>
+                <Button type="submit" size="sm" disabled={submitting} className="h-7 text-xs bg-emerald-600 hover:bg-emerald-700 text-white">
+                  {submitting ? "กำลังบันทึก..." : "บันทึกข้อมูล (Enter)"}
+                </Button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   )
 }
