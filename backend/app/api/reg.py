@@ -507,27 +507,31 @@ def list_registration_payments(
     Source: BIKAM5 joined with BIKCM1 (851 rows)
     """
     conditions = ["1=1"]
-    params: Dict[str, Any] = {"limit": limit, "offset": offset}
+    lim = limit if isinstance(limit, int) else 500
+    off = offset if isinstance(offset, int) else 0
+    params: Dict[str, Any] = {"limit": lim, "offset": off}
 
-    if customer_code:
+    if customer_code and isinstance(customer_code, str):
         conditions.append('TRIM(m."CNOAM5") ILIKE :cust')
         params["cust"] = f"%{customer_code.strip()}%"
 
-    if payment_type:
+    if payment_type and isinstance(payment_type, str) and payment_type.upper() != "ALL":
         conditions.append('TRIM(m."PAYAM5") = :pt')
         params["pt"] = payment_type.strip().upper()
 
-    f_date = parse_date_to_as400(from_date)
-    if f_date:
-        conditions.append('m."RDTAM5" >= :f_date')
-        params["f_date"] = f_date
+    if from_date and isinstance(from_date, str):
+        f_date = parse_date_to_as400(from_date)
+        if f_date:
+            conditions.append('m."RDTAM5" >= :f_date')
+            params["f_date"] = f_date
 
-    t_date = parse_date_to_as400(to_date)
-    if t_date:
-        conditions.append('m."RDTAM5" <= :t_date')
-        params["t_date"] = t_date
+    if to_date and isinstance(to_date, str):
+        t_date = parse_date_to_as400(to_date)
+        if t_date:
+            conditions.append('m."RDTAM5" <= :t_date')
+            params["t_date"] = t_date
 
-    if search:
+    if search and isinstance(search, str):
         s = f"%{search.strip()}%"
         conditions.append('(m."DNOAM5"::text ILIKE :s OR m."CNOAM5" ILIKE :s OR c."TNMCM1" ILIKE :s OR m."RDNAM5" ILIKE :s OR m."NTEAM5" ILIKE :s)')
         params["s"] = s
@@ -672,23 +676,27 @@ def list_registration_clearances(
     Source: BIKAM7 joined with BIKCM1 (92 rows)
     """
     conditions = ["1=1"]
-    params: Dict[str, Any] = {"limit": limit, "offset": offset}
+    lim = limit if isinstance(limit, int) else 500
+    off = offset if isinstance(offset, int) else 0
+    params: Dict[str, Any] = {"limit": lim, "offset": off}
 
-    if status:
+    if status and isinstance(status, str) and status.upper() != "ALL":
         conditions.append('TRIM(m."STSAM7") = :st')
         params["st"] = status.strip().upper()
 
-    f_date = parse_date_to_as400(from_date)
-    if f_date:
-        conditions.append('m."IDTAM7" >= :f_date')
-        params["f_date"] = f_date
+    if from_date and isinstance(from_date, str):
+        f_date = parse_date_to_as400(from_date)
+        if f_date:
+            conditions.append('m."IDTAM7" >= :f_date')
+            params["f_date"] = f_date
 
-    t_date = parse_date_to_as400(to_date)
-    if t_date:
-        conditions.append('m."IDTAM7" <= :t_date')
-        params["t_date"] = t_date
+    if to_date and isinstance(to_date, str):
+        t_date = parse_date_to_as400(to_date)
+        if t_date:
+            conditions.append('m."IDTAM7" <= :t_date')
+            params["t_date"] = t_date
 
-    if search:
+    if search and isinstance(search, str):
         s = f"%{search.strip()}%"
         conditions.append('(m."DNOAM7"::text ILIKE :s OR m."CNOAM7" ILIKE :s OR c."TNMCM1" ILIKE :s OR m."SERAM7" ILIKE :s OR m."RNOAM7" ILIKE :s)')
         params["s"] = s
@@ -1051,6 +1059,8 @@ def report_pending_refund_advances(
 def report_registration_status(
     search: Optional[str] = Query(None),
     status: Optional[str] = Query(None),
+    from_date: Optional[str] = Query(None),
+    to_date: Optional[str] = Query(None),
     limit: int = Query(200, ge=1, le=1000),
     offset: int = Query(0, ge=0),
     db: Session = Depends(get_db),
@@ -1059,11 +1069,20 @@ def report_registration_status(
     RGR320C: รายงาน สถานะค่าจดทะเบียน
     Source: BIKAM7
     """
+    s_val = search if isinstance(search, str) else None
+    st_val = status if isinstance(status, str) else None
+    fd_val = from_date if isinstance(from_date, str) else None
+    td_val = to_date if isinstance(to_date, str) else None
+    lim_val = limit if isinstance(limit, int) else 200
+    off_val = offset if isinstance(offset, int) else 0
+
     return list_registration_clearances(
-        search=search,
-        status=status,
-        limit=limit,
-        offset=offset,
+        search=s_val,
+        status=st_val,
+        from_date=fd_val,
+        to_date=td_val,
+        limit=lim_val,
+        offset=off_val,
         db=db,
     )
 
@@ -1072,6 +1091,8 @@ def report_registration_status(
 @router.get("/reports/movements")
 def report_registration_movements(
     search: Optional[str] = Query(None),
+    customer_code: Optional[str] = Query(None),
+    payment_type: Optional[str] = Query(None),
     from_date: Optional[str] = Query(None),
     to_date: Optional[str] = Query(None),
     limit: int = Query(500, ge=1, le=1000),
@@ -1082,12 +1103,22 @@ def report_registration_movements(
     RGR330C: รายงาน เคลื่อนไหวจดทะเบียน
     Source: BIKAM5 (Payments) + BIKAM7 (Registration)
     """
+    s_val = search if isinstance(search, str) else None
+    c_val = customer_code if isinstance(customer_code, str) else None
+    p_val = payment_type if isinstance(payment_type, str) else None
+    fd_val = from_date if isinstance(from_date, str) else None
+    td_val = to_date if isinstance(to_date, str) else None
+    lim_val = limit if isinstance(limit, int) else 500
+    off_val = offset if isinstance(offset, int) else 0
+
     return list_registration_payments(
-        search=search,
-        from_date=from_date,
-        to_date=to_date,
-        limit=limit,
-        offset=offset,
+        search=s_val,
+        customer_code=c_val,
+        payment_type=p_val,
+        from_date=fd_val,
+        to_date=td_val,
+        limit=lim_val,
+        offset=off_val,
         db=db,
     )
 
