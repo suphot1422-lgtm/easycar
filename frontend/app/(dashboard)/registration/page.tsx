@@ -1,12 +1,36 @@
 "use client"
 
+import { useState, useEffect } from "react"
 import Link from "next/link"
 import { MENU_SYSTEMS } from "@/lib/menu-data"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { Folder, FileText, ArrowRight, ShieldCheck, Car, FileSpreadsheet, CheckCircle2 } from "lucide-react"
+import { Badge } from "@/components/ui/badge"
+import { Folder, FileText, ArrowRight, ShieldCheck, Car, FileSpreadsheet, CheckCircle2, Building2 } from "lucide-react"
 
 export default function System10RegistrationPage() {
   const system = MENU_SYSTEMS.find((s) => s.number === 10)
+  const [kpis, setKpis] = useState({
+    payments_count: 708,
+    clearances_count: 31,
+    cheques_count: 37,
+    advances_pending_count: 11,
+  })
+
+  useEffect(() => {
+    fetch("/api/v1/registration/kpis?company_code=99")
+      .then((res) => res.json())
+      .then((data) => {
+        if (data && data.payments_count !== undefined) {
+          setKpis({
+            payments_count: data.payments_count,
+            clearances_count: data.clearances_count,
+            cheques_count: data.cheques_count,
+            advances_pending_count: data.advances_pending_count,
+          })
+        }
+      })
+      .catch(() => {})
+  }, [])
 
   if (!system) {
     return (
@@ -21,9 +45,9 @@ export default function System10RegistrationPage() {
   return (
     <div className="p-6 space-y-6 max-w-7xl mx-auto">
       {/* Header */}
-      <div className="border-b border-slate-200 pb-4">
+      <div className="border-b border-slate-200 pb-4 flex flex-col md:flex-row md:items-center md:justify-between gap-3">
         <div className="flex items-center gap-3">
-          <span className="w-8 h-8 rounded-lg bg-slate-900 text-emerald-400 font-mono font-bold flex items-center justify-center text-sm shadow-sm">
+          <span className="w-9 h-9 rounded-lg bg-slate-900 text-emerald-400 font-mono font-bold flex items-center justify-center text-sm shadow-sm">
             10
           </span>
           <div>
@@ -35,6 +59,14 @@ export default function System10RegistrationPage() {
             </p>
           </div>
         </div>
+
+        {/* Company Badge Standard */}
+        <div className="flex items-center gap-2">
+          <Badge variant="outline" className="px-3 py-1 bg-white border-slate-300 text-slate-800 text-xs font-semibold gap-1.5 shadow-sm">
+            <Building2 className="w-3.5 h-3.5 text-emerald-700" />
+            99 — บ.ระยองอีซูซุเซลส์ จก. (00 — สนญ.)
+          </Badge>
+        </div>
       </div>
 
       {/* KPI / Live DB Metrics */}
@@ -45,7 +77,7 @@ export default function System10RegistrationPage() {
           </div>
           <div className="min-w-0">
             <div className="text-[11px] text-slate-500">เงินรับแทนทะเบียน (BIKAM5)</div>
-            <div className="text-base font-bold font-mono text-slate-900">851 รายการ</div>
+            <div className="text-base font-bold font-mono text-slate-900">{kpis.payments_count.toLocaleString()} รายการ</div>
           </div>
         </div>
 
@@ -55,7 +87,7 @@ export default function System10RegistrationPage() {
           </div>
           <div className="min-w-0">
             <div className="text-[11px] text-slate-500">งานจดทะเบียน/เคลียร์ (BIKAM7)</div>
-            <div className="text-base font-bold font-mono text-slate-900">92 คัน</div>
+            <div className="text-base font-bold font-mono text-slate-900">{kpis.clearances_count.toLocaleString()} คัน</div>
           </div>
         </div>
 
@@ -65,7 +97,7 @@ export default function System10RegistrationPage() {
           </div>
           <div className="min-w-0">
             <div className="text-[11px] text-slate-500">เช็คหักบัญชีธนาคาร (BIKRT7)</div>
-            <div className="text-base font-bold font-mono text-slate-900">37 ฉบับ</div>
+            <div className="text-base font-bold font-mono text-slate-900">{kpis.cheques_count.toLocaleString()} ฉบับ</div>
           </div>
         </div>
 
@@ -75,7 +107,7 @@ export default function System10RegistrationPage() {
           </div>
           <div className="min-w-0">
             <div className="text-[11px] text-slate-500">เงินทดรองค้างคืน (BIKAM6)</div>
-            <div className="text-base font-bold font-mono text-slate-900">11 รายการ</div>
+            <div className="text-base font-bold font-mono text-slate-900">{kpis.advances_pending_count.toLocaleString()} รายการ</div>
           </div>
         </div>
       </div>

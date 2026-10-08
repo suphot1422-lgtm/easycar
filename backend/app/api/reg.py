@@ -69,7 +69,7 @@ class RateItemRequest(BaseModel):
 
 
 class RegistrationPaymentCreateRequest(BaseModel):
-    company_code: str = "88"
+    company_code: str = "99"
     branch_code: str = "00"
     customer_code: str
     ref_doc_no: str
@@ -83,7 +83,7 @@ class RegistrationPaymentCreateRequest(BaseModel):
 
 
 class RegistrationClearanceRequest(BaseModel):
-    company_code: str = "88"
+    company_code: str = "99"
     branch_code: str = "00"
     customer_code: str
     chassis_no: str
@@ -103,6 +103,182 @@ class ChequeClearanceRequest(BaseModel):
     cheque_no: str
     clear_date: Optional[str] = None
     bank_code: str = "SCB"
+
+
+# ─── 0. Registration KPIs & Lookups ───────────────────────────────────────────
+@router.get("/kpis")
+def get_registration_kpis(
+    company_code: str = Query("99"),
+    db: Session = Depends(get_db),
+):
+    """
+    KPI Metrics for System 10 Dashboard
+    """
+    sql_bikam5 = text('SELECT COUNT(*) FROM iszdta."BIKAM5" WHERE "CMPAM5" = :cmp')
+    sql_bikam7 = text('SELECT COUNT(*) FROM iszdta."BIKAM7" WHERE "CMPAM7" = :cmp')
+    sql_bikrt7 = text('SELECT COUNT(*) FROM iszdta."BIKRT7" WHERE "CMPRT7" = :cmp')
+    sql_bikam6 = text('SELECT COUNT(*) FROM iszdta."BIKAM6" WHERE "CMPAM6" = :cmp')
+
+    cnt_am5 = db.execute(sql_bikam5, {"cmp": company_code}).scalar() or 0
+    cnt_am7 = db.execute(sql_bikam7, {"cmp": company_code}).scalar() or 0
+    cnt_rt7 = db.execute(sql_bikrt7, {"cmp": company_code}).scalar() or 0
+    cnt_am6 = db.execute(sql_bikam6, {"cmp": company_code}).scalar() or 0
+
+    return {
+        "company_code": company_code,
+        "company_name": "บ.ระยองอีซูซุเซลส์ จก.",
+        "branch_name": "สำนักงานใหญ่",
+        "payments_count": cnt_am5,
+        "clearances_count": cnt_am7,
+        "cheques_count": cnt_rt7,
+        "advances_pending_count": cnt_am6,
+    }
+
+
+@router.get("/lookups/customers")
+def lookup_registration_customers(
+    q: Optional[str] = Query(None),
+    limit: int = Query(25, ge=1, le=100),
+    db: Session = Depends(get_db),
+):
+    """
+    F4 Lookup: ทะเบียนลูกค้า/ผู้ครอบครอง (BIKCM1)
+    """
+    conditions = ["1=1"]
+    params: Dict[str, Any] = {"limit": limit}
+    if q and q.strip():
+        s = f"%{q.strip()}%"
+        conditions.append('("CNOCM1" ILIKE :s OR "TNMCM1" ILIKE :s OR "ENMCM1" ILIKE :s)')
+        params["s"] = s
+
+    where_clause = " AND ".join(conditions)
+    sql = text(f"""
+        SELECT 
+            TRIM("CNOCM1") as customer_code,
+            TRIM("TNMCM1") as customer_name,
+            TRIM(COALESCE("ENMCM1", '')) as customer_eng_name,
+            TRIM(COALESCE("STSCM1", 'A')) as status
+        FROM iszdta."BIKCM1"
+        WHERE {where_clause}
+        ORDER BY (CASE WHEN TRIM("CNOCM1") ~ '^[0-9]' THEN 2 ELSE 1 END), "CNOCM1" ASC
+        LIMIT :limit
+    """)
+    rows = db.execute(sql, params).mappings().fetchall()
+    items = []
+    for r in rows:
+        code = r["customer_code"]
+        cust_type = "บุคคลธรรมดา" if code.startswith("1") else ("นิติบุคคล" if code.startswith("2") else "ทั่วไป")
+        items.append({
+            "customer_code": code,
+            "customer_name": r["customer_name"],
+            "customer_eng_name": r["customer_eng_name"],
+            "customer_type": cust_type,
+            "status": "ใช้งาน" if r["status"] == "A" else "ยกเลิก",
+        })
+    return {"items": items, "total": len(items)}
+
+
+@router.get("/lookups/chassis")
+def lookup_registration_chassis(
+    q: Optional[str] = Query(None),
+    limit: int = Query(25, ge=1, le=100),
+    db: Session = Depends(get_db),
+):
+    """
+    F4 Lookup: ข้อมูลคัสซี/ตัวถัง และรุ่นรถ (BIKSTY / BIKAM6)
+    """
+    conditions = ["TRIM(s.\"SERSTY\") != ''"]
+    params: Dict[str, Any] = {"limit": limit}
+    if q and q.strip():
+        s = f"%{q.strip()}%"
+        conditions.append('(s."SERSTY" ILIKE :s OR s."CNOSTY" ILIKE :s OR s."TCUSTY" ILIKE :s OR s."EATSTY" ILIKE :s OR s."TATSTY" ILIKE :s)')
+        params["s"] = s
+
+    where_clause = " AND ".join(conditions)
+    sql = text(f"""
+        SELECT 
+            TRIM(s."SERSTY") as chassis_no,
+            TRIM(COALESCE(s."EATSTY", s."TATSTY", 'ISUZU D-MAX')) as model_code,
+            TRIM(COALESCE(s."TATSTY", s."EATSTY", '')) as model_name,
+            TRIM(COALESCE(s."CNOSTY", '')) as customer_code,
+            TRIM(COALESCE(s."TCUSTY", s."ECUSTY", '')) as customer_name,
+            TRIM(COALESCE(s."SNOSTY", '')) as engine_no,
+            TRIM(COALESCE(s."STSSTY", 'A')) as status
+        FROM iszdta."BIKSTY" s
+        WHERE {where_clause}
+        ORDER BY s."SERSTY" ASC
+        LIMIT :limit
+    """)
+    rows = db.execute(sql, params).mappings().fetchall()
+    items = []
+    for r in rows:
+        m_code = r["model_code"]
+        if not m_code or m_code == "":
+            m_code = "D-MAX"
+        items.append({
+            "chassis_no": r["chassis_no"],
+            "model_code": m_code,
+            "model_name": r["model_name"] or m_code,
+            "customer_code": r["customer_code"],
+            "customer_name": r["customer_name"],
+            "engine_no": r["engine_no"],
+            "status": r["status"],
+        })
+    return {"items": items, "total": len(items)}
+
+
+@router.get("/lookups/cheques")
+def lookup_registration_cheques(
+    q: Optional[str] = Query(None),
+    company_code: str = Query("99"),
+    limit: int = Query(25, ge=1, le=100),
+    db: Session = Depends(get_db),
+):
+    """
+    F4 Lookup: เช็คที่รอหักบัญชี (BIKRT7 where STSRT7 != 'C')
+    """
+    conditions = ['(m."STSRT7" IS NULL OR TRIM(m."STSRT7") != \'C\')']
+    params: Dict[str, Any] = {"limit": limit}
+    if company_code and company_code != "ALL":
+        conditions.append('m."CMPRT7" = :cmp')
+        params["cmp"] = company_code
+
+    if q and q.strip():
+        s = f"%{q.strip()}%"
+        conditions.append('(m."DNORT7"::text ILIKE :s OR m."CNORT7" ILIKE :s OR c."TNMCM1" ILIKE :s OR m."BAKRT7" ILIKE :s)')
+        params["s"] = s
+
+    where_clause = " AND ".join(conditions)
+    sql = text(f"""
+        SELECT 
+            m."DNORT7" as cheque_no,
+            TRIM(COALESCE(m."BAKRT7", '')) as bank_code,
+            TRIM(m."CNORT7") as customer_code,
+            COALESCE(TRIM(c."TNMCM1"), 'ลูกค้าทั่วไป (' || TRIM(m."CNORT7") || ')') as customer_name,
+            COALESCE(m."AMTRT7", 0) as amount,
+            m."IDTRT7" as cheque_date_num,
+            m."DDTRT7" as due_date_num,
+            TRIM(COALESCE(m."STSRT7", 'A')) as status
+        FROM iszdta."BIKRT7" m
+        LEFT JOIN iszdta."BIKCM1" c ON TRIM(m."CNORT7") = TRIM(c."CNOCM1")
+        WHERE {where_clause}
+        ORDER BY m."DNORT7" ASC
+        LIMIT :limit
+    """)
+    rows = db.execute(sql, params).mappings().fetchall()
+    items = []
+    for r in rows:
+        items.append({
+            "cheque_no": str(int(r["cheque_no"])) if r["cheque_no"] is not None else "",
+            "bank_code": r["bank_code"],
+            "customer_code": r["customer_code"],
+            "customer_name": r["customer_name"],
+            "amount": float(r["amount"]),
+            "cheque_date": format_as400_date(r["cheque_date_num"]),
+            "due_date": format_as400_date(r["due_date_num"]),
+            "status": "รอหักบัญชี",
+        })
+    return {"items": items, "total": len(items)}
 
 
 # ─── 1. RGM110C / RGR110C: รหัสเริ่มต้นของระบบทะเบียน (Registration Rate Setup) ──

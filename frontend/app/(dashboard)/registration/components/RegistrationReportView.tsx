@@ -25,6 +25,8 @@ import {
 } from "lucide-react"
 import { formatCurrency, cn, as400SortCompare } from "@/lib/utils"
 import { exportReportToExcel } from "@/lib/report-exporter"
+import { AS400DatePicker } from "@/components/ui/as400-date-picker"
+import { printElement } from "@/lib/print-utils"
 
 export interface RegistrationReportColumn {
   header: string
@@ -54,6 +56,7 @@ export interface RegistrationReportViewProps {
   actionButtonLabel?: string
   onActionClick?: () => void
   onRowClick?: (row: any) => void
+  onRowDoubleClick?: (row: any) => void
   extraTotalsRenderer?: (items: any[]) => React.ReactNode
 }
 
@@ -72,6 +75,7 @@ export function RegistrationReportView({
   actionButtonLabel,
   onActionClick,
   onRowClick,
+  onRowDoubleClick,
   extraTotalsRenderer,
 }: RegistrationReportViewProps) {
   const router = useRouter()
@@ -113,6 +117,21 @@ export function RegistrationReportView({
     fetchData()
   }, [fetchData])
 
+  // Global Keyboard Shortcuts (Rule 10): F3 = Exit, F5 = Refresh
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "F3") {
+        e.preventDefault()
+        router.push("/registration")
+      } else if (e.key === "F5") {
+        e.preventDefault()
+        fetchData()
+      }
+    }
+    window.addEventListener("keydown", handleKeyDown)
+    return () => window.removeEventListener("keydown", handleKeyDown)
+  }, [router, fetchData])
+
   // AS/400 EBCDIC Natural Sorting (letters before numbers)
   const sortedItems = useMemo(() => {
     return [...items].sort((a, b) => {
@@ -134,13 +153,13 @@ export function RegistrationReportView({
     return items.reduce((acc, curr) => acc + (Number(curr[amountKey]) || 0), 0)
   }, [items, amountKey])
 
-  // Export to Excel
+  // Export to Excel (Standard: Company 99)
   const handleExportExcel = () => {
     if (items.length === 0) return
     exportReportToExcel({
       reportCode: programCode,
       reportTitle: programTitle,
-      params: { "บริษัท": "88", ...filters },
+      params: { "บริษัท": "99 — บ.ระยองอีซูซุเซลส์ จก. (00 — สำนักงานใหญ่)", ...filters },
       headers: ["ลำดับ", ...columns.map((c) => c.header)],
       rows: sortedItems.map((item, idx) => [
         idx + 1,
@@ -154,9 +173,13 @@ export function RegistrationReportView({
     })
   }
 
-  // Print Report
+  // Modernized Iframe Printing (AGENTS.md Section 23)
   const handlePrint = () => {
-    window.print()
+    const printId = `printable-reg-report-${programCode}`
+    const success = printElement(printId, `${programCode} - ${programTitle}`)
+    if (!success) {
+      window.print()
+    }
   }
 
   return (
@@ -166,7 +189,7 @@ export function RegistrationReportView({
         <div className="flex items-center gap-2">
           <Badge
             variant="outline"
-            className="font-mono text-[11px] font-semibold bg-blue-50 dark:bg-blue-950/60 text-blue-800 dark:text-blue-300 border-blue-300"
+            className="font-mono text-[11px] font-semibold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border-emerald-300"
           >
             {programCode}
           </Badge>
@@ -179,12 +202,15 @@ export function RegistrationReportView({
               ({as400Source})
             </span>
           )}
+          <span className="text-xs text-muted-foreground ml-2">
+            [99 — บ.ระยองอีซูซุเซลส์ จก. / 00 — สนญ.]
+          </span>
         </div>
         <div className="flex items-center gap-2">
           {actionButtonLabel && onActionClick && (
             <Button
               size="sm"
-              className="h-7 text-xs px-2.5 gap-1.5 bg-blue-600 hover:bg-blue-700 text-white"
+              className="h-7 text-xs px-2.5 gap-1.5 bg-emerald-700 hover:bg-emerald-800 text-white"
               onClick={onActionClick}
             >
               <Plus className="h-3.5 w-3.5" />
@@ -204,7 +230,7 @@ export function RegistrationReportView({
         </div>
       </div>
 
-      {/* Filter Bar */}
+      {/* Filter Bar with AS400DatePicker */}
       <div className="flex items-center gap-2 px-3 py-1.5 border-b border-border/60 bg-muted/20 shrink-0 flex-wrap text-xs">
         {/* Search Input */}
         <div className="relative min-w-[200px] max-w-[280px]">
@@ -220,30 +246,32 @@ export function RegistrationReportView({
           />
         </div>
 
-        {/* Date Filters */}
-        <div className="flex items-center gap-1">
+        {/* Date Filters with AS400DatePicker */}
+        <div className="flex items-center gap-1.5">
           <span className="text-muted-foreground text-[11px]">จาก:</span>
-          <Input
-            value={fromDate}
-            onChange={(e) => {
-              setFromDate(e.target.value)
-              setPage(1)
-            }}
-            placeholder="DD/MM/YY"
-            maxLength={8}
-            className="h-7 w-24 text-xs font-mono bg-background text-center"
-          />
+          <div className="w-32">
+            <AS400DatePicker
+              value={fromDate}
+              onChange={(val) => {
+                setFromDate(val)
+                setPage(1)
+              }}
+              placeholder="DD/MM/YY"
+              className="h-7 text-xs"
+            />
+          </div>
           <span className="text-muted-foreground text-[11px]">-</span>
-          <Input
-            value={toDate}
-            onChange={(e) => {
-              setToDate(e.target.value)
-              setPage(1)
-            }}
-            placeholder="DD/MM/YY"
-            maxLength={8}
-            className="h-7 w-24 text-xs font-mono bg-background text-center"
-          />
+          <div className="w-32">
+            <AS400DatePicker
+              value={toDate}
+              onChange={(val) => {
+                setToDate(val)
+                setPage(1)
+              }}
+              placeholder="DD/MM/YY"
+              className="h-7 text-xs"
+            />
+          </div>
         </div>
 
         {/* Dropdown Filters */}
@@ -298,17 +326,19 @@ export function RegistrationReportView({
                 <TableRow>
                   <TableCell
                     colSpan={columns.length + 1}
-                    className="text-center py-8 text-xs text-muted-foreground"
+                    className="h-32 text-center text-xs text-muted-foreground"
                   >
-                    <RefreshCw className="h-4 w-4 animate-spin inline-block mr-1.5" />
-                    กำลังโหลดข้อมูล...
+                    <div className="flex items-center justify-center gap-2">
+                      <RefreshCw className="h-4 w-4 animate-spin text-primary" />
+                      <span>กำลังโหลดข้อมูลจากฐานข้อมูล AS/400...</span>
+                    </div>
                   </TableCell>
                 </TableRow>
               ) : paginatedItems.length === 0 ? (
                 <TableRow>
                   <TableCell
                     colSpan={columns.length + 1}
-                    className="text-center py-8 text-xs text-muted-foreground"
+                    className="h-32 text-center text-xs text-muted-foreground"
                   >
                     ไม่พบข้อมูลที่ตรงกับเงื่อนไข
                   </TableCell>
@@ -319,17 +349,23 @@ export function RegistrationReportView({
                   const isSelected = selectedRowIndex === globalIdx
                   return (
                     <TableRow
-                      key={item.doc_no || item.advance_no || item.cheque_no || item.code_no || globalIdx}
-                      className={cn(
-                        "h-8 border-b border-border/40 text-xs transition-colors hover:bg-muted/40 cursor-pointer",
-                        isSelected && "bg-blue-50/80 dark:bg-blue-950/40 font-medium"
-                      )}
+                      key={idx}
                       onClick={() => {
                         setSelectedRowIndex(globalIdx)
                         if (onRowClick) onRowClick(item)
                       }}
+                      onDoubleClick={() => {
+                        if (onRowDoubleClick) onRowDoubleClick(item)
+                      }}
+                      className={cn(
+                        "h-7 border-b border-border/50 text-xs cursor-pointer transition-colors",
+                        isSelected
+                          ? "bg-emerald-100/70 dark:bg-emerald-950/60 font-medium"
+                          : "hover:bg-muted/40",
+                        idx % 2 === 1 && !isSelected && "bg-muted/10"
+                      )}
                     >
-                      <TableCell className="h-8 py-1 px-2.5 text-center text-muted-foreground font-mono text-[11px]">
+                      <TableCell className="py-1 px-2.5 text-center text-muted-foreground font-mono text-[11px]">
                         {globalIdx + 1}
                       </TableCell>
                       {columns.map((col) => {
@@ -338,9 +374,9 @@ export function RegistrationReportView({
                           <TableCell
                             key={col.key}
                             className={cn(
-                              "h-8 py-1 px-2.5 truncate",
+                              "py-1 px-2.5 text-xs truncate",
                               col.align === "right" && "text-right font-mono",
-                              col.align === "center" && "text-center font-mono",
+                              col.align === "center" && "text-center",
                               col.className
                             )}
                           >
@@ -396,7 +432,7 @@ export function RegistrationReportView({
         </div>
       </div>
 
-      {/* APM120 Gold Standard Single-Line Sticky Footer */}
+      {/* Rule 10 Gold Standard Single-Line Sticky Footer */}
       <div className="flex items-center justify-between px-3 py-1.5 border-t border-border/80 bg-muted/40 shrink-0 text-xs select-none">
         {/* Left: Summary Metrics */}
         <div className="flex items-center gap-4 text-muted-foreground">
@@ -406,7 +442,7 @@ export function RegistrationReportView({
           {totalAmountSum > 0 && (
             <span>
               ยอดรวม:{" "}
-              <strong className="text-blue-700 font-mono font-semibold">
+              <strong className="text-emerald-700 font-mono font-semibold">
                 {formatCurrency(totalAmountSum)}
               </strong>{" "}
               บาท
@@ -454,10 +490,10 @@ export function RegistrationReportView({
           <Button
             size="sm"
             variant="outline"
-            className="h-7 text-xs px-2.5 gap-1.5 border-blue-300 text-blue-800 hover:bg-blue-50"
+            className="h-7 text-xs px-2.5 gap-1.5 border-emerald-300 text-emerald-800 hover:bg-emerald-50"
             onClick={handleExportExcel}
           >
-            <FileSpreadsheet className="h-3.5 w-3.5 text-blue-600" />
+            <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-600" />
             ส่งออก Excel (.xlsx)
           </Button>
           <Button
@@ -470,6 +506,65 @@ export function RegistrationReportView({
             ออก (F3)
           </Button>
         </div>
+      </div>
+
+      {/* Hidden Isolated Printable Layout for printElement */}
+      <div id={`printable-reg-report-${programCode}`} className="hidden print:block p-8 bg-white text-black font-sans">
+        <div className="border-b-2 border-black pb-3 mb-4">
+          <div className="flex justify-between items-start">
+            <div>
+              <h1 className="text-lg font-bold">บริษัท ระยองอีซูซุเซลส์ จำกัด</h1>
+              <h2 className="text-sm font-semibold">{programTitle} ({programCode})</h2>
+              <div className="text-xs text-gray-600 font-mono mt-0.5">
+                AS/400 Library: {as400Source || "ISZLIB/REGSRC"} | สาขา: 00 สำนักงานใหญ่
+              </div>
+            </div>
+            <div className="text-right text-xs font-mono">
+              <div>วันที่พิมพ์: {new Date().toLocaleDateString("th-TH")}</div>
+              <div>จำนวน: {items.length} รายการ</div>
+            </div>
+          </div>
+        </div>
+
+        <table className="w-full text-xs border-collapse border border-gray-400">
+          <thead>
+            <tr className="bg-gray-100 border-b border-gray-400">
+              <th className="border border-gray-400 py-1 px-2 text-center w-10">ลำดับ</th>
+              {columns.map((c) => (
+                <th key={c.key} className={cn("border border-gray-400 py-1 px-2 font-bold", c.align === "right" ? "text-right" : c.align === "center" ? "text-center" : "text-left")}>
+                  {c.header}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {sortedItems.map((r, i) => (
+              <tr key={i} className="border-b border-gray-300">
+                <td className="border border-gray-400 py-1 px-2 text-center font-mono">{i + 1}</td>
+                {columns.map((c) => {
+                  const val = r[c.key]
+                  return (
+                    <td key={c.key} className={cn("border border-gray-400 py-1 px-2", c.align === "right" ? "text-right font-mono" : c.align === "center" ? "text-center" : "text-left")}>
+                      {c.format === "currency" ? formatCurrency(Number(val) || 0) : String(val !== null && val !== undefined ? val : "-")}
+                    </td>
+                  )
+                })}
+              </tr>
+            ))}
+          </tbody>
+          {totalAmountSum > 0 && (
+            <tfoot>
+              <tr className="bg-gray-100 font-bold border-t-2 border-black">
+                <td colSpan={columns.length} className="border border-gray-400 py-1.5 px-2 text-right">
+                  ยอดรวมทั้งสิ้น (บาท):
+                </td>
+                <td className="border border-gray-400 py-1.5 px-2 text-right font-mono">
+                  {formatCurrency(totalAmountSum)}
+                </td>
+              </tr>
+            </tfoot>
+          )}
+        </table>
       </div>
     </div>
   )
