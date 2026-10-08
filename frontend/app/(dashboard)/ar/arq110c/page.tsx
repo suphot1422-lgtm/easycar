@@ -836,22 +836,19 @@ export default function ARQ110CPage() {
                       <TableHead className="text-xs font-bold text-slate-700 dark:text-slate-300">
                         ที่อยู่
                       </TableHead>
-                      <TableHead className="w-28 text-center text-xs font-bold text-slate-700 dark:text-slate-300">
-                        การกระทำ
-                      </TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
                     {loadingCustomers ? (
                       <TableRow>
-                        <TableCell colSpan={10} className="text-center py-12 text-xs text-slate-400">
+                        <TableCell colSpan={9} className="text-center py-12 text-xs text-slate-400">
                           <RefreshCw className="w-5 h-5 animate-spin mx-auto mb-2 text-blue-600" />
                           กำลังโหลดข้อมูลลูกหนี้...
                         </TableCell>
                       </TableRow>
                     ) : paginatedCustomers.length === 0 ? (
                       <TableRow>
-                        <TableCell colSpan={10} className="text-center py-12 text-xs text-slate-400">
+                        <TableCell colSpan={9} className="text-center py-12 text-xs text-slate-400">
                           ไม่พบข้อมูลลูกหนี้ตามเงื่อนไขที่ระบุ
                         </TableCell>
                       </TableRow>
@@ -862,11 +859,8 @@ export default function ARQ110CPage() {
                           <TableRow
                             key={cust.customer_code}
                             onClick={() => handleSelectCustomer(cust)}
-                            onDoubleClick={() => {
-                              handleSelectCustomer(cust)
-                              setActiveTab("fix_info")
-                            }}
-                            title="คลิกเพื่อเลือก หรือดับเบิลคลิกเพื่อดูข้อมูลหลัก (Fix Info)"
+                            onDoubleClick={() => handleSelectCustomer(cust, "outstanding")}
+                            title="ดับเบิลคลิกเพื่อดูยอดหนี้คงค้าง (F6)"
                             className={cn(
                               "h-8 py-1 cursor-pointer transition-colors border-b border-slate-200 dark:border-slate-800 text-xs select-none",
                               isSelected
@@ -910,20 +904,6 @@ export default function ARQ110CPage() {
                             </TableCell>
                             <TableCell className="text-slate-600 dark:text-slate-400 max-w-[280px] truncate py-1">
                               {cust.full_address || "-"}
-                            </TableCell>
-                            <TableCell className="text-center py-1">
-                              <Button
-                                type="button"
-                                size="sm"
-                                variant="ghost"
-                                onClick={(e) => {
-                                  e.stopPropagation()
-                                  handleSelectCustomer(cust, "outstanding")
-                                }}
-                                className="h-6 text-[11px] px-2 text-blue-600 hover:text-blue-700 hover:bg-blue-50"
-                              >
-                                ดูยอดหนี้ (F6)
-                              </Button>
                             </TableCell>
                           </TableRow>
                         )
