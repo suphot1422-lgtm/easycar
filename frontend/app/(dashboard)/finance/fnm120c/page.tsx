@@ -45,6 +45,7 @@ const PAGE_SIZE = 10
 
 export default function FNM120CPage() {
   const router = useRouter()
+  const [companyCode, setCompanyCode] = useState("99")
   const [reportCode, setReportCode] = useState("01")
   const [items, setItems] = useState<AccountMappingItem[]>([])
   const [loading, setLoading] = useState(true)
@@ -229,6 +230,20 @@ export default function FNM120CPage() {
         </div>
 
         <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5">
+            <span className="text-xs text-slate-500 font-medium">บริษัท:</span>
+            <select
+              value={companyCode}
+              onChange={(e) => setCompanyCode(e.target.value)}
+              className="h-8 text-xs border border-slate-300 rounded px-2 bg-white font-medium shadow-sm"
+            >
+              <option value="99">99 — บ.ระยองอีซูซุเซลส์ จก. (00 — สำนักงานใหญ่)</option>
+              <option value="77">77 — บ.ระยองอีซูซุ บอดี้แอนด์เพ้นท์ จก.</option>
+              <option value="88">88 — บัญชีผู้บริหาร</option>
+              <option value="11">11 — บริษัท เอ.ที.พร็อพเพอตี้ แลนด์ จำกัด</option>
+            </select>
+          </div>
+
           <div className="flex items-center gap-1.5">
             <span className="text-xs text-slate-500 font-medium">รูปแบบงบ:</span>
             <select
@@ -478,7 +493,6 @@ export default function FNM120CPage() {
                 value={startAcc}
                 onChange={(e) => setStartAcc(e.target.value)}
                 maxLength={20}
-                placeholder="เช่น 0-01-00-0000"
                 className="h-8 text-xs font-mono bg-white border-slate-300"
               />
             </div>
@@ -501,7 +515,6 @@ export default function FNM120CPage() {
                 value={endAcc}
                 onChange={(e) => setEndAcc(e.target.value)}
                 maxLength={20}
-                placeholder="เช่น 0-01-99-9999"
                 className="h-8 text-xs font-mono bg-white border-slate-300"
               />
             </div>
@@ -512,7 +525,6 @@ export default function FNM120CPage() {
                 value={desc}
                 onChange={(e) => setDesc(e.target.value)}
                 maxLength={50}
-                placeholder="เช่น เงินสดและเงินฝากธนาคาร"
                 className="h-8 text-xs bg-white border-slate-300"
               />
             </div>
@@ -546,7 +558,7 @@ export default function FNM120CPage() {
         open={lookupOpen}
         onOpenChange={setLookupOpen}
         onSelect={handleSelectAccount}
-        companyCode="99"
+        companyCode={companyCode}
         title={lookupTarget === "START" ? "เลือกผังบัญชีเริ่มต้น (Start Account - F4)" : "เลือกผังบัญชีสิ้นสุด (End Account - F4)"}
       />
     </div>

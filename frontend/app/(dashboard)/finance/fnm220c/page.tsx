@@ -399,6 +399,7 @@ export default function FNM220CPage() {
                       key={item.account_code}
                       onClick={() => setSelectedIdx(idx)}
                       onDoubleClick={() => handleOpenAdjust(item)}
+                      title="ดับเบิลคลิกเพื่อปรับปรุงรายการ (F5)"
                       className={`h-8 cursor-pointer text-xs border-b border-slate-100 transition-colors ${
                         isSelected ? "bg-rose-50/70" : "hover:bg-slate-50/80"
                       }`}
@@ -526,7 +527,6 @@ export default function FNM220CPage() {
               <Input
                 value={adjAccountCode}
                 onChange={(e) => setAdjAccountCode(e.target.value)}
-                placeholder="ระบุรหัสบัญชี..."
                 className="h-8 text-xs font-mono font-bold bg-white border-slate-300"
               />
             </div>
@@ -578,7 +578,6 @@ export default function FNM220CPage() {
                 value={adjNarration}
                 onChange={(e) => setAdjNarration(e.target.value)}
                 maxLength={60}
-                placeholder="เช่น ปรับปรุงจัดประเภทเจ้าหนี้การค้าระยะสั้น"
                 className="h-8 text-xs bg-white border-slate-300"
               />
             </div>

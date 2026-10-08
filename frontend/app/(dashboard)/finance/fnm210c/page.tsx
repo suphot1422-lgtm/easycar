@@ -326,7 +326,9 @@ export default function FNM210CPage() {
                   filteredReports.map((item) => (
                     <tr
                       key={item.report_code}
-                      className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition"
+                      onDoubleClick={() => handleOpenEdit(item)}
+                      title="ดับเบิลคลิกเพื่อแก้ไขรายการ (Edit)"
+                      className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 cursor-pointer transition"
                     >
                       <td className="px-6 py-3.5 text-center font-mono font-bold text-blue-600 dark:text-blue-400">
                         {item.report_code}
@@ -409,7 +411,7 @@ export default function FNM210CPage() {
                   type="text"
                   value={formData.report_code}
                   disabled
-                  className="w-full px-3 py-2 border rounded-lg text-sm font-mono focus:outline-none bg-slate-100 dark:bg-slate-800 text-red-700 dark:text-red-400 font-bold border-slate-300"
+                  className="w-full px-3 py-2 border rounded-lg text-sm font-mono focus:outline-none bg-slate-100 dark:bg-slate-800 text-red-700 dark:text-red-400 font-bold border-slate-300 [&:disabled]:[-webkit-text-fill-color:currentColor]"
                 />
               </div>
 

@@ -331,7 +331,9 @@ export default function FNM150CPage() {
                   filteredAllocations.map((item) => (
                     <tr
                       key={item.dept_code}
-                      className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition"
+                      onDoubleClick={() => handleOpenEdit(item)}
+                      title="ดับเบิลคลิกเพื่อแก้ไขรายการ (Edit)"
+                      className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 cursor-pointer transition"
                     >
                       <td className="px-6 py-3.5 text-center font-mono font-bold text-blue-600 dark:text-blue-400">
                         {item.dept_code}
@@ -425,10 +427,9 @@ export default function FNM150CPage() {
                   onChange={(e) => setFormData({ ...formData, dept_code: e.target.value })}
                   className={`w-full px-3 py-2 border rounded-lg text-sm font-mono focus:outline-none focus:ring-2 focus:ring-blue-500 ${
                     editingItem
-                      ? "bg-slate-100 dark:bg-slate-800 text-red-700 dark:text-red-400 font-bold border-slate-300"
+                      ? "bg-slate-100 dark:bg-slate-800 text-red-700 dark:text-red-400 font-bold border-slate-300 [&:disabled]:[-webkit-text-fill-color:currentColor]"
                       : "bg-white dark:bg-slate-800 border-slate-300 dark:border-slate-700"
                   }`}
-                  placeholder="เช่น 100, 200"
                   required
                 />
               </div>
@@ -443,7 +444,6 @@ export default function FNM150CPage() {
                   value={formData.dept_name}
                   onChange={(e) => setFormData({ ...formData, dept_name: e.target.value })}
                   className="w-full px-3 py-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-                  placeholder="ระบุชื่อแผนก"
                   required
                 />
               </div>

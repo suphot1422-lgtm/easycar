@@ -138,6 +138,108 @@ def lookup_finance_accounts(
     }
 
 
+@router.get("/account-details/{account_code}")
+def get_finance_account_details(
+    account_code: str,
+    company_code: str = Query("99"),
+    db: Session = Depends(get_db)
+):
+    """
+    Drill-down Account Details: 12-month balances (GSKTYY), account profile (GSKAC1),
+    and recent journal entries (GSKGT2) for financial statement auditing.
+    """
+    parts = [p.strip() for p in account_code.split("-") if p.strip()]
+    grp = parts[0] if len(parts) > 0 else ""
+    subgrp = parts[1] if len(parts) > 1 else ""
+    typ = parts[2] if len(parts) > 2 else ""
+    run = parts[3] if len(parts) > 3 else ""
+
+    # 1. Fetch info from GSKAC1
+    sql_ac1 = text("""
+        SELECT "CMPAC1", "AGPAC1", "ASGAC1", "ATPAC1", "ARNAC1", "TNMAC1", "ENMAC1", "STSAC1", "ACTAC1"
+        FROM iszdta."GSKAC1"
+        WHERE "CMPAC1" = :cmp 
+          AND TRIM(COALESCE("AGPAC1", '')) = :grp 
+          AND (:subgrp = '' OR TRIM(COALESCE("ASGAC1", '')) = :subgrp)
+          AND (:typ = '' OR TRIM(COALESCE("ATPAC1", '')) = :typ)
+          AND (:run = '' OR TRIM(COALESCE("ARNAC1", '')) = :run)
+        LIMIT 1
+    """)
+    row_ac1 = db.execute(sql_ac1, {"cmp": company_code, "grp": grp, "subgrp": subgrp, "typ": typ, "run": run}).mappings().first()
+
+    # 2. Fetch monthly balances from GSKTYY
+    sql_tyy = text("""
+        SELECT 
+            SUM(COALESCE("BFATYY", 0)) AS bf,
+            SUM(COALESCE("A01TYY", 0)) AS a01,
+            SUM(COALESCE("A02TYY", 0)) AS a02,
+            SUM(COALESCE("A03TYY", 0)) AS a03,
+            SUM(COALESCE("A04TYY", 0)) AS a04,
+            SUM(COALESCE("A05TYY", 0)) AS a05,
+            SUM(COALESCE("A06TYY", 0)) AS a06,
+            SUM(COALESCE("A07TYY", 0)) AS a07,
+            SUM(COALESCE("A08TYY", 0)) AS a08,
+            SUM(COALESCE("A09TYY", 0)) AS a09,
+            SUM(COALESCE("A10TYY", 0)) AS a10,
+            SUM(COALESCE("A11TYY", 0)) AS a11,
+            SUM(COALESCE("A12TYY", 0)) AS a12
+        FROM iszdta."GSKTYY"
+        WHERE "CMPTYY" = :cmp 
+          AND TRIM(COALESCE("AGPTYY", '')) = :grp 
+          AND (:subgrp = '' OR TRIM(COALESCE("ASGTYY", '')) = :subgrp)
+          AND (:typ = '' OR TRIM(COALESCE("ATPTYY", '')) = :typ)
+          AND (:run = '' OR TRIM(COALESCE("ARNTYY", '')) = :run)
+    """)
+    row_tyy = db.execute(sql_tyy, {"cmp": company_code, "grp": grp, "subgrp": subgrp, "typ": typ, "run": run}).mappings().first()
+
+    # 3. Fetch recent journal entries from GSKGT2
+    sql_gt2 = text("""
+        SELECT "DDTGT2" AS doc_date, "DNOGT2" AS doc_no, "DCDGT2" AS doc_code, 
+               "NARGT2" AS narration, "DCRGT2" AS dr_cr, "AMTGT2" AS amount, "USRGT2" AS user_id
+        FROM iszdta."GSKGT2"
+        WHERE "CMPGT2" = :cmp 
+          AND TRIM(COALESCE("AGPGT2", '')) = :grp
+          AND (:subgrp = '' OR TRIM(COALESCE("ASGGT2", '')) = :subgrp)
+          AND (:typ = '' OR TRIM(COALESCE("ATPGT2", '')) = :typ)
+          AND (:run = '' OR TRIM(COALESCE("ARNGT2", '')) = :run)
+        ORDER BY "DDTGT2" DESC, "DNOGT2" DESC
+        LIMIT 20
+    """)
+    gt2_rows = db.execute(sql_gt2, {"cmp": company_code, "grp": grp, "subgrp": subgrp, "typ": typ, "run": run}).mappings().fetchall()
+
+    monthly = []
+    if row_tyy:
+        for m in range(1, 13):
+            key = f"a{str(m).zfill(2)}"
+            val = float(row_tyy[key] or 0)
+            monthly.append({"period": m, "amount": round(val, 2)})
+
+    recent_vouchers = []
+    for g in gt2_rows:
+        recent_vouchers.append({
+            "doc_date": str(int(g["doc_date"])) if g["doc_date"] else "",
+            "doc_no": str(int(g["doc_no"])) if g["doc_no"] else "",
+            "doc_code": str(g["doc_code"] or "").strip(),
+            "narration": str(g["narration"] or "").strip(),
+            "dr_cr": str(g["dr_cr"] or "D").strip().upper(),
+            "amount": float(g["amount"] or 0),
+            "user_id": str(g["user_id"] or "").strip(),
+        })
+
+    acc_name = (row_ac1["TNMAC1"] if row_ac1 else "") or (row_ac1["ENMAC1"] if row_ac1 else "") or account_code
+
+    return {
+        "account_code": account_code,
+        "account_name": str(acc_name).strip(),
+        "eng_name": str(row_ac1["ENMAC1"] if row_ac1 else "").strip(),
+        "company_code": company_code,
+        "company_name": COMPANY_NAMES.get(company_code, f"บริษัท {company_code}"),
+        "beginning_balance": float(row_tyy["bf"] or 0) if row_tyy else 0.0,
+        "monthly_balances": monthly,
+        "recent_vouchers": recent_vouchers,
+    }
+
+
 @router.get("/kpis")
 def get_finance_kpis(company_code: str = "99", period: int = 1, db: Session = Depends(get_db)):
     """
@@ -488,8 +590,8 @@ def get_statement_layout(
     prev_period = max(1, period - 1)
     prev_col = f'"A{str(prev_period).zfill(2)}TYY"' if period > 1 else '"BFATYY"'
 
-    # Select groups based on report code
-    grp_filter = "('8', '9')" if report_code == "PL" else "('0', '1', '2', '3', '4', '5', '6', '7')"
+    # Select groups based on report code (PL/02 = P&L, BS/01 = Balance Sheet)
+    grp_filter = "('8', '9')" if str(report_code).upper() in ("PL", "02") else "('0', '1', '2', '3', '4', '5', '6', '7')"
 
     sql = text(f"""
         SELECT 

@@ -506,7 +506,6 @@ export default function FNM130CPage() {
                 value={desc}
                 onChange={(e) => setDesc(e.target.value)}
                 maxLength={50}
-                placeholder="เช่น รวมสินทรัพย์หมุนเวียน"
                 className="h-8 text-xs bg-white border-slate-300"
               />
             </div>

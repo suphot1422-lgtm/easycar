@@ -26,6 +26,7 @@ import {
 import { formatCurrency, cn, as400SortCompare } from "@/lib/utils"
 import { exportReportToExcel } from "@/lib/report-exporter"
 import { printElement } from "@/lib/print-utils"
+import { AccountDrillDownModal } from "./AccountDrillDownModal"
 
 export interface FnReportColumn {
   header: string
@@ -84,6 +85,11 @@ export function FnReportView({
   const [selectedRow, setSelectedRow] = useState<number | null>(null)
   const printableAreaRef = useRef<HTMLDivElement>(null)
 
+  // Drill-down Modal State
+  const [drillDownOpen, setDrillDownOpen] = useState(false)
+  const [drillDownAccCode, setDrillDownAccCode] = useState("")
+  const [drillDownAccName, setDrillDownAccName] = useState("")
+
   const fetchData = useCallback(async () => {
     setLoading(true)
     try {
@@ -118,6 +124,16 @@ export function FnReportView({
   useEffect(() => {
     fetchData()
   }, [fetchData])
+
+  const handleRowDrillDown = useCallback((item: any) => {
+    if (!item) return
+    const code = item.account_code || item.start_acc || (item.acc_grp ? `${item.acc_grp}-${item.acc_subgrp || ''}` : "")
+    if (code && code !== "-") {
+      setDrillDownAccCode(code)
+      setDrillDownAccName(item.account_name || item.desc || "")
+      setDrillDownOpen(true)
+    }
+  }, [])
 
   // Global F3 & F5 Keydown Handler per AGENTS.md Rule 10
   useEffect(() => {
@@ -166,6 +182,18 @@ export function FnReportView({
     const start = (page - 1) * PAGE_SIZE
     return filteredData.slice(start, start + PAGE_SIZE)
   }, [filteredData, page])
+
+  // Enter Key Listener to open Drill-Down when row is selected
+  useEffect(() => {
+    const handleEnterKey = (e: KeyboardEvent) => {
+      if (e.key === "Enter" && selectedRow !== null && paginatedData[selectedRow]) {
+        e.preventDefault()
+        handleRowDrillDown(paginatedData[selectedRow])
+      }
+    }
+    window.addEventListener("keydown", handleEnterKey)
+    return () => window.removeEventListener("keydown", handleEnterKey)
+  }, [selectedRow, paginatedData, handleRowDrillDown])
 
   // Summary totals
   const totalAmount = useMemo(() => {
@@ -437,6 +465,8 @@ export function FnReportView({
                     <TableRow
                       key={rowIdx}
                       onClick={() => setSelectedRow(rowIdx)}
+                      onDoubleClick={() => handleRowDrillDown(item)}
+                      title="ดับเบิลคลิกเพื่อดูรายละเอียดบัญชีและยอดเคลื่อนไหว 12 งวด (Drill-down)"
                       className={cn(
                         "h-8 py-1 cursor-pointer transition-colors border-b border-slate-100 text-xs",
                         isHeader && "bg-slate-50 font-bold text-slate-900",
@@ -529,6 +559,15 @@ export function FnReportView({
           </div>
         </div>
       </div>
+
+      {/* Account Drill-Down Modal on Row Double Click / Enter */}
+      <AccountDrillDownModal
+        isOpen={drillDownOpen}
+        onClose={() => setDrillDownOpen(false)}
+        accountCode={drillDownAccCode}
+        accountName={drillDownAccName}
+        companyCode={companyCode}
+      />
     </div>
   )
 }
