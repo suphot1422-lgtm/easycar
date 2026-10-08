@@ -32,8 +32,13 @@ import {
 } from "@/components/ui/table"
 import { formatCurrency, cn, as400SortCompare } from "@/lib/utils"
 import { exportReportToExcel } from "@/lib/report-exporter"
+import {
+  CustomerLookupModal,
+  ArVoucherModal,
+  CustomerLookupItem,
+} from "../components/ArLookupModals"
 
-const PAGE_SIZE = 12
+const PAGE_SIZE = 10
 
 type TabType =
   | "customers"
@@ -222,6 +227,12 @@ export default function ARQ110CPage() {
   const [loadingCheques, setLoadingCheques] = useState(false)
   const [chequesTotal, setChequesTotal] = useState(0)
 
+  // Lookup & Voucher Modals
+  const [customerLookupOpen, setCustomerLookupOpen] = useState(false)
+  const [voucherModalOpen, setVoucherModalOpen] = useState(false)
+  const [voucherType, setVoucherType] = useState<"INVOICE" | "CHEQUE" | "STATEMENT">("INVOICE")
+  const [selectedVoucher, setSelectedVoucher] = useState<any>(null)
+
   // 1. Fetch Customer List (F1)
   const fetchCustomers = useCallback(async () => {
     setLoadingCustomers(true)
@@ -391,6 +402,42 @@ export default function ARQ110CPage() {
     }
   }
 
+  // AS/400 Keyboard shortcuts
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "F1") {
+        e.preventDefault()
+        setCustomerLookupOpen(true)
+      } else if (e.key === "F3") {
+        e.preventDefault()
+        router.push("/ar")
+      } else if (e.key === "F5") {
+        e.preventDefault()
+        setActiveTab("fix_info")
+      } else if (e.key === "F6") {
+        e.preventDefault()
+        setActiveTab("outstanding")
+      } else if (e.key === "F7") {
+        e.preventDefault()
+        setActiveTab("statement")
+      } else if (e.key === "F8") {
+        e.preventDefault()
+        setActiveTab("summary")
+      } else if (e.key === "F9") {
+        e.preventDefault()
+        setActiveTab("aging")
+      } else if (e.key === "F11") {
+        e.preventDefault()
+        setActiveTab("cheques")
+      } else if (e.key === "F12") {
+        e.preventDefault()
+        fetchCustomers()
+      }
+    }
+    window.addEventListener("keydown", handleKeyDown)
+    return () => window.removeEventListener("keydown", handleKeyDown)
+  }, [fetchCustomers, router])
+
   // EBCDIC Sorted Customers
   const sortedCustomers = useMemo(() => {
     return [...customers].sort((a, b) =>
@@ -504,6 +551,22 @@ export default function ARQ110CPage() {
           </div>
 
           <div className="flex items-center gap-2">
+            <Badge
+              variant="outline"
+              className="text-[11px] font-mono px-2 py-0.5 bg-slate-100 text-slate-800 border-slate-300 hidden md:inline-flex"
+            >
+              99 — บ.ระยองอีซูซุเซลส์ จก. (00 — สนญ.)
+            </Badge>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setCustomerLookupOpen(true)}
+              className="border-slate-300 dark:border-slate-700 text-xs h-8 flex items-center gap-1.5 bg-blue-50/50 hover:bg-blue-100/50 text-blue-700"
+            >
+              <UserCheck className="w-3.5 h-3.5 text-blue-600" />
+              <span>ค้นหาลูกหนี้ (F1)</span>
+            </Button>
             <Button
               type="button"
               variant="outline"
@@ -799,8 +862,13 @@ export default function ARQ110CPage() {
                           <TableRow
                             key={cust.customer_code}
                             onClick={() => handleSelectCustomer(cust)}
+                            onDoubleClick={() => {
+                              handleSelectCustomer(cust)
+                              setActiveTab("fix_info")
+                            }}
+                            title="คลิกเพื่อเลือก หรือดับเบิลคลิกเพื่อดูข้อมูลหลัก (Fix Info)"
                             className={cn(
-                              "h-8 py-1 cursor-pointer transition-colors border-b border-slate-200 dark:border-slate-800 text-xs",
+                              "h-8 py-1 cursor-pointer transition-colors border-b border-slate-200 dark:border-slate-800 text-xs select-none",
                               isSelected
                                 ? "bg-blue-50/90 dark:bg-blue-950/60 font-medium"
                                 : "hover:bg-slate-50 dark:hover:bg-slate-800/50"
@@ -1126,7 +1194,16 @@ export default function ARQ110CPage() {
                       outstandingItems.map((it, idx) => (
                         <TableRow
                           key={`${it.doc_no}-${idx}`}
-                          className="h-8 py-1 hover:bg-slate-50 dark:hover:bg-slate-800/50 border-b border-slate-200 dark:border-slate-800 text-xs"
+                          onDoubleClick={() => {
+                            setSelectedVoucher({
+                              ...it,
+                              customer_name: selectedCustomer?.thai_name || selectedCustomer?.eng_name,
+                            })
+                            setVoucherType("INVOICE")
+                            setVoucherModalOpen(true)
+                          }}
+                          title="ดับเบิลคลิกเพื่อดูรายละเอียดและพิมพ์เอกสารใบแจ้งหนี้"
+                          className="h-8 py-1 hover:bg-slate-50 dark:hover:bg-slate-800/50 border-b border-slate-200 dark:border-slate-800 text-xs cursor-pointer select-none"
                         >
                           <TableCell className="text-center text-slate-400 py-1">
                             {idx + 1}
@@ -1239,7 +1316,17 @@ export default function ARQ110CPage() {
                       statementItems.map((it, idx) => (
                         <TableRow
                           key={`${it.doc_no}-${idx}`}
-                          className="h-8 py-1 hover:bg-slate-50 dark:hover:bg-slate-800/50 border-b border-slate-200 dark:border-slate-800 text-xs"
+                          onDoubleClick={() => {
+                            setSelectedVoucher({
+                              ...it,
+                              customer_code: selectedCustomer?.customer_code,
+                              customer_name: selectedCustomer?.thai_name || selectedCustomer?.eng_name,
+                            })
+                            setVoucherType("STATEMENT")
+                            setVoucherModalOpen(true)
+                          }}
+                          title="ดับเบิลคลิกเพื่อดูรายละเอียดและพิมพ์เอกสารสเตทเมนท์"
+                          className="h-8 py-1 hover:bg-slate-50 dark:hover:bg-slate-800/50 border-b border-slate-200 dark:border-slate-800 text-xs cursor-pointer select-none"
                         >
                           <TableCell className="text-center text-slate-400 py-1">
                             {idx + 1}
@@ -1614,7 +1701,13 @@ export default function ARQ110CPage() {
                       chequesDue.map((it, idx) => (
                         <TableRow
                           key={`${it.cheque_no}-${idx}`}
-                          className="h-8 py-1 hover:bg-slate-50 dark:hover:bg-slate-800/50 border-b border-slate-200 dark:border-slate-800 text-xs"
+                          onDoubleClick={() => {
+                            setSelectedVoucher(it)
+                            setVoucherType("CHEQUE")
+                            setVoucherModalOpen(true)
+                          }}
+                          title="ดับเบิลคลิกเพื่อดูรายละเอียดและพิมพ์เช็ค"
+                          className="h-8 py-1 hover:bg-slate-50 dark:hover:bg-slate-800/50 border-b border-slate-200 dark:border-slate-800 text-xs cursor-pointer select-none"
                         >
                           <TableCell className="text-center text-slate-400 py-1">
                             {idx + 1}
@@ -1715,6 +1808,49 @@ export default function ARQ110CPage() {
             </Button>
           </div>
         </div>
+
+        {/* ── 6. Modals (Customer Lookup & Voucher Detail) ── */}
+        <CustomerLookupModal
+          open={customerLookupOpen}
+          onOpenChange={setCustomerLookupOpen}
+          onSelect={(cust: CustomerLookupItem) => {
+            const found = customers.find((c) => c.customer_code === cust.customer_code)
+            if (found) {
+              handleSelectCustomer(found)
+            } else {
+              const item: CustomerItem = {
+                status: cust.status || "A",
+                customer_code: cust.customer_code,
+                thai_name: cust.customer_name,
+                eng_name: cust.customer_eng_name || "",
+                address1: "",
+                address2: "",
+                region_code: "",
+                area_code: "",
+                sub_area_code: "",
+                amphur_code: "",
+                customer_type: cust.customer_type || "01",
+                detailer_code: "",
+                contact_person: "",
+                currency_code: "THB",
+                order_type: "01",
+                start_date: 0,
+                start_date_formatted: "-",
+                full_address: "-",
+              }
+              handleSelectCustomer(item)
+            }
+            setActiveTab("fix_info")
+          }}
+        />
+
+        <ArVoucherModal
+          open={voucherModalOpen}
+          onOpenChange={setVoucherModalOpen}
+          voucherType={voucherType}
+          data={selectedVoucher}
+          programCode="ARQ110C"
+        />
 
       </div>
     </div>

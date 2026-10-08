@@ -1093,6 +1093,7 @@ def report_ar_aging_details(
 def report_ar_movements(
     search: Optional[str] = Query(None),
     customer_code: Optional[str] = Query(None),
+    company_code: Optional[str] = Query("99"),
     from_date: Optional[str] = Query(None),
     to_date: Optional[str] = Query(None),
     limit: int = Query(500, ge=1, le=1000),
@@ -1103,35 +1104,48 @@ def report_ar_movements(
     ARR350C: รายงานความเคลื่อนไหวลูกหนี้
     Source: BIKAM1 (Invoices / Debits) and BIKAM2 (Receipts / Credits)
     """
-    conditions = ["1=1"]
-    params: Dict[str, Any] = {"limit": limit, "offset": offset}
+    cmp_code = company_code.strip() if company_code and isinstance(company_code, str) else "99"
+    cond_m1 = ["1=1"]
+    cond_m2 = ["1=1"]
+    params: Dict[str, Any] = {"limit": limit, "offset": offset, "cmp": cmp_code}
 
-    if customer_code:
-        conditions.append('TRIM(m."CNOAM1") ILIKE :cust')
-        params["cust"] = f"%{customer_code.strip()}%"
+    if cmp_code and cmp_code != "ALL":
+        cond_m1.append('m."CMPAM1" = :cmp')
+        cond_m2.append('r."CMPAM2" = :cmp')
 
-    f_date = parse_date_to_as400(from_date)
+    if customer_code and isinstance(customer_code, str):
+        c_code = f"%{customer_code.strip()}%"
+        cond_m1.append('TRIM(m."CNOAM1") ILIKE :cust')
+        cond_m2.append('TRIM(r."CNOAM2") ILIKE :cust')
+        params["cust"] = c_code
+
+    f_date = parse_date_to_as400(from_date) if from_date and isinstance(from_date, str) else None
     if f_date:
-        conditions.append('m."IDTAM1" >= :f_date')
+        cond_m1.append('m."IDTAM1" >= :f_date')
+        cond_m2.append('r."RDTAM2" >= :f_date')
         params["f_date"] = f_date
 
-    t_date = parse_date_to_as400(to_date)
+    t_date = parse_date_to_as400(to_date) if to_date and isinstance(to_date, str) else None
     if t_date:
-        conditions.append('m."IDTAM1" <= :t_date')
+        cond_m1.append('m."IDTAM1" <= :t_date')
+        cond_m2.append('r."RDTAM2" <= :t_date')
         params["t_date"] = t_date
 
-    if search:
+    if search and isinstance(search, str):
         s = f"%{search.strip()}%"
-        conditions.append('(TRIM(m."DNOAM1") ILIKE :s OR TRIM(m."CNOAM1") ILIKE :s OR c."TNMCM1" ILIKE :s)')
+        cond_m1.append('(m."DNOAM1"::text ILIKE :s OR TRIM(m."CNOAM1") ILIKE :s OR c."TNMCM1" ILIKE :s)')
+        cond_m2.append('(r."RDNAM2"::text ILIKE :s OR TRIM(r."CNOAM2") ILIKE :s OR c."TNMCM1" ILIKE :s)')
         params["s"] = s
 
-    where_clause = " AND ".join(conditions)
+    where_m1 = " AND ".join(cond_m1)
+    where_m2 = " AND ".join(cond_m2)
 
     sql_count = text(f"""
-        SELECT COUNT(*) as total_count, COALESCE(SUM(m."AMTAM1"), 0) as total_amount
-        FROM iszdta."BIKAM1" m
-        LEFT JOIN iszdta."BIKCM1" c ON TRIM(m."CNOAM1") = TRIM(c."CNOCM1")
-        WHERE {where_clause}
+        SELECT 
+            (SELECT COUNT(*) FROM iszdta."BIKAM1" m LEFT JOIN iszdta."BIKCM1" c ON TRIM(m."CNOAM1") = TRIM(c."CNOCM1") WHERE {where_m1}) +
+            (SELECT COUNT(*) FROM iszdta."BIKAM2" r LEFT JOIN iszdta."BIKCM1" c ON TRIM(r."CNOAM2") = TRIM(c."CNOCM1") WHERE {where_m2}) as total_count,
+            (SELECT COALESCE(SUM(m."AMTAM1"), 0) FROM iszdta."BIKAM1" m LEFT JOIN iszdta."BIKCM1" c ON TRIM(m."CNOAM1") = TRIM(c."CNOCM1") WHERE {where_m1}) as total_dr,
+            (SELECT COALESCE(SUM(r."AMTAM2"), 0) FROM iszdta."BIKAM2" r LEFT JOIN iszdta."BIKCM1" c ON TRIM(r."CNOAM2") = TRIM(c."CNOCM1") WHERE {where_m2}) as total_cr
     """)
     totals = db.execute(sql_count, params).mappings().first()
 
@@ -1142,16 +1156,37 @@ def report_ar_movements(
             TRIM(COALESCE(m."DEPAM1", '00')) as dept_code,
             m."IDTAM1" as doc_date_num,
             TRIM(COALESCE(m."DCDAM1", '')) as doc_code,
-            TRIM(m."DNOAM1") as doc_no,
+            TRIM(m."DNOAM1"::text) as doc_no,
             m."DDTAM1" as due_date_num,
             COALESCE(m."AMTAM1", 0) as dr_amount,
             0 as cr_amount,
             COALESCE(m."BALAM1", 0) as balance_amount,
-            TRIM(COALESCE(m."ABBAM1", '')) as narration
+            TRIM(COALESCE(m."ABBAM1", '')) as narration,
+            'ตั้งหนี้' as trans_type
         FROM iszdta."BIKAM1" m
         LEFT JOIN iszdta."BIKCM1" c ON TRIM(m."CNOAM1") = TRIM(c."CNOCM1")
-        WHERE {where_clause}
-        ORDER BY m."IDTAM1" DESC, m."DNOAM1" DESC
+        WHERE {where_m1}
+
+        UNION ALL
+
+        SELECT
+            TRIM(r."CNOAM2") as customer_code,
+            COALESCE(TRIM(c."TNMCM1"), 'ลูกค้าทั่วไป (' || TRIM(r."CNOAM2") || ')') as customer_name,
+            TRIM(COALESCE(r."DEPAM2", '00')) as dept_code,
+            r."RDTAM2" as doc_date_num,
+            TRIM(COALESCE(r."RDCAM2", '')) as doc_code,
+            TRIM(r."RDNAM2"::text) as doc_no,
+            r."DDTAM2" as due_date_num,
+            0 as dr_amount,
+            COALESCE(r."AMTAM2", 0) as cr_amount,
+            0 as balance_amount,
+            TRIM(COALESCE(r."ABBAM2", '')) as narration,
+            'รับชำระ' as trans_type
+        FROM iszdta."BIKAM2" r
+        LEFT JOIN iszdta."BIKCM1" c ON TRIM(r."CNOAM2") = TRIM(c."CNOCM1")
+        WHERE {where_m2}
+
+        ORDER BY doc_date_num DESC, doc_no DESC
         LIMIT :limit OFFSET :offset
     """)
     rows = db.execute(sql, params).mappings().fetchall()
@@ -1169,14 +1204,16 @@ def report_ar_movements(
             "dr_amount": float(r["dr_amount"]),
             "cr_amount": float(r["cr_amount"]),
             "balance_amount": float(r["balance_amount"]),
-            "narration": r["narration"] or "ตั้งหนี้ใบกำกับภาษี",
-            "trans_type": "ตั้งหนี้",
+            "narration": r["narration"] or (f"{r['trans_type']} ({r['doc_code']})"),
+            "trans_type": r["trans_type"],
         })
 
     return {
         "items": items,
         "total": totals["total_count"] if totals else len(items),
-        "total_amount": float(totals["total_amount"] if totals else 0.0),
+        "total_dr": float(totals["total_dr"] if totals else 0.0),
+        "total_cr": float(totals["total_cr"] if totals else 0.0),
+        "total_amount": float(totals["total_dr"] if totals else 0.0),
         "limit": limit,
         "offset": offset,
     }
@@ -1186,6 +1223,7 @@ def report_ar_movements(
 @router.get("/reports/summary-control")
 def report_ar_summary_control(
     search: Optional[str] = Query(None),
+    company_code: Optional[str] = Query("99"),
     limit: int = Query(500, ge=1, le=1000),
     offset: int = Query(0, ge=0),
     db: Session = Depends(get_db),
@@ -1194,10 +1232,14 @@ def report_ar_summary_control(
     ARR360C: รายงานสรุปความเคลื่อนไหวลูกหนี้
     Summary control sheet by customer
     """
+    cmp_code = company_code.strip() if company_code and isinstance(company_code, str) else "99"
     conditions = ["1=1"]
-    params: Dict[str, Any] = {"limit": limit, "offset": offset}
+    params: Dict[str, Any] = {"limit": limit, "offset": offset, "cmp": cmp_code}
 
-    if search:
+    if cmp_code and cmp_code != "ALL":
+        conditions.append('a."CMPAM1" = :cmp')
+
+    if search and isinstance(search, str):
         s = f"%{search.strip()}%"
         conditions.append('(TRIM(a."CNOAM1") ILIKE :s OR c."TNMCM1" ILIKE :s)')
         params["s"] = s
@@ -1257,3 +1299,220 @@ def report_ar_summary_control(
         "limit": limit,
         "offset": offset,
     }
+
+
+# ─── 17. AR Prompt Lookups (Customers, Invoices, Cheques) ────────────────────────
+@router.get("/lookup/customers")
+def lookup_ar_customers(
+    search: Optional[str] = Query(None, description="Search by code or Thai name"),
+    limit: int = Query(10, ge=1, le=100),
+    offset: int = Query(0, ge=0),
+    db: Session = Depends(get_db),
+):
+    """
+    F4 Customer Lookup: Search customers from BIKCM1 + active debtors from BIKAM1
+    """
+    conditions = ["1=1"]
+    params: Dict[str, Any] = {"limit": limit, "offset": offset}
+
+    if search and isinstance(search, str):
+        s = f"%{search.strip()}%"
+        conditions.append('(TRIM(cust_codes.code) ILIKE :s OR c."TNMCM1" ILIKE :s OR c."ENMCM1" ILIKE :s)')
+        params["s"] = s
+
+    where_clause = " AND ".join(conditions)
+
+    sql_count = text(f"""
+        SELECT COUNT(*) FROM (
+            SELECT "CNOCM1" AS code FROM iszdta."BIKCM1"
+            UNION
+            SELECT "CNOAM1" AS code FROM iszdta."BIKAM1" WHERE "CNOAM1" IS NOT NULL AND TRIM("CNOAM1") != ''
+        ) cust_codes
+        LEFT JOIN iszdta."BIKCM1" c ON TRIM(cust_codes.code) = TRIM(c."CNOCM1")
+        WHERE {where_clause}
+    """)
+    total = db.execute(sql_count, params).scalar() or 0
+
+    sql = text(f"""
+        SELECT 
+            TRIM(cust_codes.code) AS customer_code,
+            COALESCE(TRIM(c."TNMCM1"), 'ลูกค้าทั่วไป (' || TRIM(cust_codes.code) || ')') AS customer_name,
+            COALESCE(TRIM(c."ENMCM1"), '') AS customer_eng_name,
+            COALESCE(TRIM(c."CTPCM1"), '01') AS customer_type,
+            COALESCE(TRIM(c."STSCM1"), 'A') AS status
+        FROM (
+            SELECT "CNOCM1" AS code FROM iszdta."BIKCM1"
+            UNION
+            SELECT "CNOAM1" AS code FROM iszdta."BIKAM1" WHERE "CNOAM1" IS NOT NULL AND TRIM("CNOAM1") != ''
+        ) cust_codes
+        LEFT JOIN iszdta."BIKCM1" c ON TRIM(cust_codes.code) = TRIM(c."CNOCM1")
+        WHERE {where_clause}
+        ORDER BY 
+            (CASE WHEN TRIM(cust_codes.code) ~ '^[0-9]' THEN 2 ELSE 1 END),
+            TRIM(cust_codes.code) ASC
+        LIMIT :limit OFFSET :offset
+    """)
+    rows = db.execute(sql, params).mappings().fetchall()
+
+    return {
+        "items": [
+            {
+                "customer_code": r["customer_code"],
+                "customer_name": r["customer_name"],
+                "customer_eng_name": r["customer_eng_name"],
+                "customer_type": r["customer_type"],
+                "status": "ปกติ" if r["status"] == "A" else "ยกเลิก",
+            }
+            for r in rows
+        ],
+        "total": total,
+        "limit": limit,
+        "offset": offset,
+    }
+
+
+@router.get("/lookup/invoices")
+def lookup_ar_invoices(
+    search: Optional[str] = Query(None, description="Search by doc_no, customer_code or name"),
+    company_code: Optional[str] = Query("99"),
+    open_only: Optional[str] = Query("Y"),
+    limit: int = Query(10, ge=1, le=100),
+    offset: int = Query(0, ge=0),
+    db: Session = Depends(get_db),
+):
+    """
+    F4 Invoice Lookup: Search active AR invoices from BIKAM1
+    """
+    cmp_code = company_code.strip() if company_code and isinstance(company_code, str) else "99"
+    conditions = ["1=1"]
+    params: Dict[str, Any] = {"limit": limit, "offset": offset, "cmp": cmp_code}
+
+    if cmp_code and cmp_code != "ALL":
+        conditions.append('a."CMPAM1" = :cmp')
+
+    if open_only == "Y":
+        conditions.append('a."BALAM1" > 0')
+
+    if search and isinstance(search, str):
+        s = f"%{search.strip()}%"
+        conditions.append('(a."DNOAM1"::text ILIKE :s OR TRIM(a."CNOAM1") ILIKE :s OR c."TNMCM1" ILIKE :s)')
+        params["s"] = s
+
+    where_clause = " AND ".join(conditions)
+
+    sql_count = text(f"""
+        SELECT COUNT(*) FROM iszdta."BIKAM1" a
+        LEFT JOIN iszdta."BIKCM1" c ON TRIM(a."CNOAM1") = TRIM(c."CNOCM1")
+        WHERE {where_clause}
+    """)
+    total = db.execute(sql_count, params).scalar() or 0
+
+    sql = text(f"""
+        SELECT 
+            TRIM(a."DNOAM1"::text) AS doc_no,
+            TRIM(COALESCE(a."DCDAM1", '')) AS doc_code,
+            a."IDTAM1" AS doc_date_num,
+            a."DDTAM1" AS due_date_num,
+            TRIM(a."CNOAM1") AS customer_code,
+            COALESCE(TRIM(c."TNMCM1"), 'ลูกค้าทั่วไป (' || TRIM(a."CNOAM1") || ')') AS customer_name,
+            COALESCE(a."AMTAM1", 0) AS amount,
+            COALESCE(a."BALAM1", 0) AS balance_amount
+        FROM iszdta."BIKAM1" a
+        LEFT JOIN iszdta."BIKCM1" c ON TRIM(a."CNOAM1") = TRIM(c."CNOCM1")
+        WHERE {where_clause}
+        ORDER BY a."IDTAM1" DESC, a."DNOAM1" DESC
+        LIMIT :limit OFFSET :offset
+    """)
+    rows = db.execute(sql, params).mappings().fetchall()
+
+    return {
+        "items": [
+            {
+                "doc_no": r["doc_no"],
+                "doc_code": r["doc_code"],
+                "doc_date": format_as400_date(r["doc_date_num"]),
+                "due_date": format_as400_date(r["due_date_num"]),
+                "customer_code": r["customer_code"],
+                "customer_name": r["customer_name"],
+                "amount": float(r["amount"]),
+                "balance_amount": float(r["balance_amount"]),
+            }
+            for r in rows
+        ],
+        "total": total,
+        "limit": limit,
+        "offset": offset,
+    }
+
+
+@router.get("/lookup/cheques")
+def lookup_ar_cheques(
+    search: Optional[str] = Query(None, description="Search by cheque_no, customer_code or bank"),
+    company_code: Optional[str] = Query("99"),
+    limit: int = Query(10, ge=1, le=100),
+    offset: int = Query(0, ge=0),
+    db: Session = Depends(get_db),
+):
+    """
+    F4 Cheque Lookup: Search customer cheques from BIKRT2
+    """
+    cmp_code = company_code.strip() if company_code and isinstance(company_code, str) else "99"
+    conditions = ["1=1"]
+    params: Dict[str, Any] = {"limit": limit, "offset": offset, "cmp": cmp_code}
+
+    if cmp_code and cmp_code != "ALL":
+        conditions.append('r."CMPRT2" = :cmp')
+
+    if search and isinstance(search, str):
+        s = f"%{search.strip()}%"
+        conditions.append('(r."DNORT2"::text ILIKE :s OR TRIM(r."NOTRT2") ILIKE :s OR TRIM(r."CNORT2") ILIKE :s OR c."TNMCM1" ILIKE :s)')
+        params["s"] = s
+
+    where_clause = " AND ".join(conditions)
+
+    sql_count = text(f"""
+        SELECT COUNT(*) FROM iszdta."BIKRT2" r
+        LEFT JOIN iszdta."BIKCM1" c ON TRIM(r."CNORT2") = TRIM(c."CNOCM1")
+        WHERE {where_clause}
+    """)
+    total = db.execute(sql_count, params).scalar() or 0
+
+    sql = text(f"""
+        SELECT 
+            TRIM(r."DNORT2"::text) AS cheque_no,
+            TRIM(COALESCE(r."NOTRT2", '')) AS cheque_ref,
+            TRIM(COALESCE(r."BAKRT2", '')) AS bank_code,
+            r."IDTRT2" AS received_date_num,
+            r."DDTRT2" AS due_date_num,
+            TRIM(r."CNORT2") AS customer_code,
+            COALESCE(TRIM(c."TNMCM1"), 'ลูกค้าทั่วไป (' || TRIM(r."CNORT2") || ')') AS customer_name,
+            COALESCE(r."AMTRT2", 0) AS amount,
+            TRIM(COALESCE(r."STSRT2", 'A')) AS status
+        FROM iszdta."BIKRT2" r
+        LEFT JOIN iszdta."BIKCM1" c ON TRIM(r."CNORT2") = TRIM(c."CNOCM1")
+        WHERE {where_clause}
+        ORDER BY r."IDTRT2" DESC, r."DNORT2" DESC
+        LIMIT :limit OFFSET :offset
+    """)
+    rows = db.execute(sql, params).mappings().fetchall()
+
+    return {
+        "items": [
+            {
+                "cheque_no": r["cheque_no"],
+                "cheque_ref": r["cheque_ref"],
+                "bank_code": r["bank_code"],
+                "received_date": format_as400_date(r["received_date_num"]),
+                "due_date": format_as400_date(r["due_date_num"]),
+                "customer_code": r["customer_code"],
+                "customer_name": r["customer_name"],
+                "amount": float(r["amount"]),
+                "status": "รอเรียกเก็บ" if r["status"] == "A" else "ผ่านบัญชีแล้ว",
+            }
+            for r in rows
+        ],
+        "total": total,
+        "limit": limit,
+        "offset": offset,
+    }
+

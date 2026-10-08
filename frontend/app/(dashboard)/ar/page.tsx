@@ -60,9 +60,14 @@ export default function System12ArPage() {
               12
             </span>
             <div>
-              <h1 className="text-xl font-bold text-slate-900 leading-tight">
-                {system.name} (Accounts Receivable System)
-              </h1>
+              <div className="flex items-center gap-2">
+                <h1 className="text-xl font-bold text-slate-900 leading-tight">
+                  {system.name} (Accounts Receivable System)
+                </h1>
+                <span className="font-mono text-xs font-semibold px-2 py-0.5 bg-slate-100 text-slate-800 rounded border border-slate-300 hidden sm:inline-flex">
+                  99 — บ.ระยองอีซูซุเซลส์ จก. (00 — สำนักงานใหญ่)
+                </span>
+              </div>
               <p className="text-xs text-slate-500 mt-0.5">
                 โครงสร้างระบบงาน AS/400 (ISZLIB/ARSRC - รวม {system.categories.length} หมวดหมู่, {totalPrograms} โปรแกรม)
               </p>

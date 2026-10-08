@@ -22,9 +22,12 @@ import {
   ChevronLeft,
   ChevronRight,
   Plus,
+  Eye,
 } from "lucide-react"
 import { formatCurrency, cn, as400SortCompare } from "@/lib/utils"
 import { exportReportToExcel } from "@/lib/report-exporter"
+import { AS400DatePicker } from "@/components/ui/as400-date-picker"
+import { ArVoucherModal } from "./ArLookupModals"
 
 export interface ArReportColumn {
   header: string
@@ -64,7 +67,8 @@ export interface ArReportViewProps {
   extraTotalsRenderer?: (items: any[]) => React.ReactNode
 }
 
-const PAGE_SIZE = 12
+// AS/400 Gold Standard Page Size
+const PAGE_SIZE = 10
 
 export function ArReportView({
   programCode,
@@ -96,6 +100,16 @@ export function ArReportView({
   const [page, setPage] = useState(1)
   const [selectedRowIndex, setSelectedRowIndex] = useState<number | null>(null)
 
+  // Voucher Detail Modal State
+  const [voucherModalOpen, setVoucherModalOpen] = useState(false)
+  const [selectedVoucher, setSelectedVoucher] = useState<any>(null)
+
+  const voucherType = useMemo(() => {
+    if (programCode === "ARR320C") return "CHEQUE"
+    if (programCode === "ARR350C") return "STATEMENT"
+    return "INVOICE"
+  }, [programCode])
+
   const fetchData = useCallback(async () => {
     setLoading(true)
     try {
@@ -114,6 +128,7 @@ export function ArReportView({
       const data = await res.json()
       const list = data.items || data || []
       setItems(list)
+      setSelectedRowIndex(null)
     } catch (err) {
       console.error(`Error loading ${programCode}:`, err)
       setItems([])
@@ -135,7 +150,7 @@ export function ArReportView({
     })
   }, [items, sortKey])
 
-  // Pagination
+  // Pagination (Fixed 10 rows standard)
   const totalPages = Math.max(1, Math.ceil(sortedItems.length / PAGE_SIZE))
   const paginatedItems = useMemo(() => {
     const start = (page - 1) * PAGE_SIZE
@@ -147,13 +162,41 @@ export function ArReportView({
     return items.reduce((acc, curr) => acc + (Number(curr[amountKey]) || 0), 0)
   }, [items, amountKey])
 
+  // Keyboard shortcut listeners (Enter = View Details, F5 = Refresh, F3 = Exit)
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Enter" && !voucherModalOpen) {
+        if (selectedRowIndex !== null && paginatedItems[selectedRowIndex]) {
+          setSelectedVoucher(paginatedItems[selectedRowIndex])
+          setVoucherModalOpen(true)
+        } else if (paginatedItems.length > 0) {
+          setSelectedVoucher(paginatedItems[0])
+          setSelectedRowIndex(0)
+          setVoucherModalOpen(true)
+        }
+      } else if (e.key === "F5") {
+        e.preventDefault()
+        fetchData()
+      } else if (e.key === "F3") {
+        e.preventDefault()
+        router.push("/ar")
+      }
+    }
+    window.addEventListener("keydown", handleKeyDown)
+    return () => window.removeEventListener("keydown", handleKeyDown)
+  }, [selectedRowIndex, paginatedItems, voucherModalOpen, fetchData, router])
+
   // Export to Excel
   const handleExportExcel = () => {
     if (items.length === 0) return
     exportReportToExcel({
       reportCode: programCode,
       reportTitle: programTitle,
-      params: { "บริษัท": "88", ...(activeSortTab ? { "เรียงตาม": activeSortTab } : {}), ...filters },
+      params: {
+        "บริษัท": "99 — บ.ระยองอีซูซุเซลส์ จก. (00 — สำนักงานใหญ่)",
+        ...(activeSortTab ? { "เรียงตาม": activeSortTab } : {}),
+        ...filters,
+      },
       headers: ["ลำดับ", ...columns.map((c) => c.header)],
       rows: sortedItems.map((item, idx) => [
         idx + 1,
@@ -246,6 +289,12 @@ export function ArReportView({
               ({as400Source})
             </span>
           )}
+          <Badge
+            variant="outline"
+            className="font-mono text-[11px] bg-slate-100 text-slate-800 border-slate-300 ml-1 hidden md:inline-flex"
+          >
+            99 — บ.ระยองอีซูซุเซลส์ จก. (00 — สนญ.)
+          </Badge>
         </div>
 
         <div className="flex items-center gap-1.5">
@@ -313,27 +362,25 @@ export function ArReportView({
           />
         </div>
 
-        {/* Date Filter */}
+        {/* Date Filter (AS/400 Gold Standard DatePicker) */}
         <div className="flex items-center gap-1 text-[11px]">
           <span className="text-muted-foreground">จาก:</span>
-          <Input
+          <AS400DatePicker
             value={fromDate}
-            onChange={(e) => {
-              setFromDate(e.target.value)
+            onChange={(v) => {
+              setFromDate(v)
               setPage(1)
             }}
-            maxLength={8}
-            className="h-7 w-24 text-xs font-mono bg-background text-center"
+            className="h-7 w-28 text-xs font-mono bg-background"
           />
           <span className="text-muted-foreground">-</span>
-          <Input
+          <AS400DatePicker
             value={toDate}
-            onChange={(e) => {
-              setToDate(e.target.value)
+            onChange={(v) => {
+              setToDate(v)
               setPage(1)
             }}
-            maxLength={8}
-            className="h-7 w-24 text-xs font-mono bg-background text-center"
+            className="h-7 w-28 text-xs font-mono bg-background"
           />
         </div>
 
@@ -393,7 +440,7 @@ export function ArReportView({
                   >
                     <div className="flex flex-col items-center justify-center gap-2">
                       <RefreshCw className="h-4 w-4 animate-spin text-primary" />
-                      <span>กำลังโหลดข้อมูล AS/400...</span>
+                      <span>กำลังโหลดข้อมูล AS/400 (iszdta)...</span>
                     </div>
                   </TableCell>
                 </TableRow>
@@ -418,8 +465,15 @@ export function ArReportView({
                         setSelectedRowIndex(idx)
                         if (onRowClick) onRowClick(item)
                       }}
+                      onDoubleClick={(e) => {
+                        e.stopPropagation()
+                        setSelectedRowIndex(idx)
+                        setSelectedVoucher(item)
+                        setVoucherModalOpen(true)
+                      }}
+                      title="ดับเบิลคลิก หรือกด Enter เพื่อดูรายละเอียดและพิมพ์เอกสาร"
                       className={cn(
-                        "h-8 border-b border-border/50 text-xs transition-colors cursor-pointer",
+                        "h-8 border-b border-border/50 text-xs transition-colors cursor-pointer select-none",
                         idx % 2 === 1 ? "bg-muted/20" : "bg-card",
                         isSelected
                           ? "bg-primary/10 hover:bg-primary/15 font-medium"
@@ -508,6 +562,25 @@ export function ArReportView({
           <Button
             variant="outline"
             size="sm"
+            onClick={() => {
+              if (selectedRowIndex !== null && paginatedItems[selectedRowIndex]) {
+                setSelectedVoucher(paginatedItems[selectedRowIndex])
+                setVoucherModalOpen(true)
+              } else if (paginatedItems.length > 0) {
+                setSelectedVoucher(paginatedItems[0])
+                setSelectedRowIndex(0)
+                setVoucherModalOpen(true)
+              }
+            }}
+            className="h-7 text-xs px-2 border-border text-blue-700 hover:text-blue-800 bg-blue-50/50 hover:bg-blue-100/50"
+          >
+            <Eye className="h-3 w-3 mr-1 text-blue-600" />
+            ดูรายละเอียด (Enter)
+          </Button>
+
+          <Button
+            variant="outline"
+            size="sm"
             onClick={handlePrint}
             className="h-7 text-xs px-2 border-border"
           >
@@ -536,6 +609,15 @@ export function ArReportView({
           </Button>
         </div>
       </div>
+
+      {/* Universal AS/400 AR Voucher Detail Modal */}
+      <ArVoucherModal
+        open={voucherModalOpen}
+        onOpenChange={setVoucherModalOpen}
+        voucherType={voucherType}
+        data={selectedVoucher}
+        programCode={programCode}
+      />
     </div>
   )
 }

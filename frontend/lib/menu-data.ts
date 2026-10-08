@@ -1508,12 +1508,12 @@ export const MENU_SYSTEMS: SystemSection[] = [
           },
           {
             "id": "ar-cat-1-item-2",
-            "label": "ทะเบียนเช็ด",
-            "fullLabel": "รายงานทะเบียนเช็ด (ARR320C)",
+            "label": "ทะเบียนเช็ค",
+            "fullLabel": "รายงานทะเบียนเช็ค (ARR320C)",
             "code": "ARR320C",
             "href": "/ar/arr320c",
             "subitems": [
-              "เรียงตามเลขที่เช็ด",
+              "เรียงตามเลขที่เช็ค",
               "เรียงตามวันที่รับ",
               "เรียงตามวันครบกำหนด"
             ]
