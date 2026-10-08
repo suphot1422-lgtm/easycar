@@ -306,7 +306,7 @@ export default function RPM230CPage() {
       setEngineNo(found.engine_no)
       setAmount(found.amount || 3000)
       setDepositRefNo(found.deposit_ref_no || "")
-      setRedPlateNo("ข-0350")
+      setRedPlateNo("")
     }
   }
 
@@ -322,7 +322,7 @@ export default function RPM230CPage() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          company_code: "88",
+          company_code: "99",
           branch_code: "00",
           customer_code: customerCode.trim(),
           customer_name: customerName.trim() || undefined,
@@ -534,7 +534,7 @@ export default function RPM230CPage() {
     exportReportToExcel({
       reportCode: "RPM230C",
       reportTitle: "รายงานคืนเงินทดรองจ่าย เงินมัดจำป้ายแดง (RPM230)",
-      params: { "บริษัท": "88 (ระยอง)", "สาขา": "00 (สนญ.)" },
+      params: { "บริษัท": "99 — บ.ระยองอีซูซุเซลส์ จก.", "สาขา": "00 — สำนักงานใหญ่" },
       headers: [
         "ลำดับ",
         "เลขที่ใบคืนเงิน",

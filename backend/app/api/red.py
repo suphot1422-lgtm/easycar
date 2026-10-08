@@ -57,6 +57,7 @@ def parse_date_to_as400(date_str: Optional[str]) -> Optional[int]:
 
 # ─── Pydantic Request Models ──────────────────────────────────────────────────
 class RedPlateCreateRequest(BaseModel):
+    company_code: str = "99"
     plate_prefix: str = "ก"
     plate_no: int
     province_code: str = "01"
@@ -68,7 +69,7 @@ class RedPlateCreateRequest(BaseModel):
 
 
 class RedPlateDepositCreateRequest(BaseModel):
-    company_code: str = "88"
+    company_code: str = "99"
     branch_code: str = "00"
     customer_code: str
     order_no: Optional[str] = "0"
@@ -81,7 +82,7 @@ class RedPlateDepositCreateRequest(BaseModel):
 
 
 class RedPlateAdvanceCreateRequest(BaseModel):
-    company_code: str = "88"
+    company_code: str = "99"
     branch_code: str = "00"
     customer_code: str
     advance_date: Optional[str] = None
@@ -93,7 +94,7 @@ class RedPlateAdvanceCreateRequest(BaseModel):
 
 
 class RedPlateRefundCreateRequest(BaseModel):
-    company_code: str = "88"
+    company_code: str = "99"
     branch_code: str = "00"
     customer_code: str
     customer_name: Optional[str] = None
@@ -119,6 +120,164 @@ class RedPlateChequeCancelClearRequest(BaseModel):
     cheque_no: Optional[str] = None
     cheque_nos: Optional[List[str]] = None
     cancel_date: Optional[str] = None
+
+
+# ─── Prompt F4 Lookup Endpoints ──────────────────────────────────────────────
+@router.get("/lookup/customers")
+def lookup_customers(
+    search: Optional[str] = Query(None),
+    limit: int = Query(50, ge=1, le=200),
+    offset: int = Query(0, ge=0),
+    db: Session = Depends(get_db),
+):
+    """
+    Prompt F4 Lookup: ค้นหารหัสลูกค้าและชื่อลูกค้า (BIKCM1)
+    """
+    conditions = ["1=1"]
+    params: Dict[str, Any] = {"limit": limit, "offset": offset}
+    if search and isinstance(search, str) and search.strip():
+        s = f"%{search.strip()}%"
+        conditions.append('(TRIM(c."CNOCM1") ILIKE :s OR TRIM(c."TNMCM1") ILIKE :s OR TRIM(c."TA1CM1") ILIKE :s)')
+        params["s"] = s
+    where_clause = " AND ".join(conditions)
+
+    sql = text(f"""
+        SELECT 
+            TRIM(c."CNOCM1") as customer_code,
+            TRIM(COALESCE(c."TNMCM1", '')) as customer_name,
+            TRIM(COALESCE(c."TA1CM1", '')) as address_line1,
+            TRIM(COALESCE(c."TA2CM1", '')) as address_line2,
+            TRIM(COALESCE(c."STSCM1", 'A')) as status
+        FROM iszdta."BIKCM1" c
+        WHERE {where_clause}
+        ORDER BY 
+            (CASE WHEN TRIM(c."CNOCM1") ~ '^[0-9]' THEN 2 ELSE 1 END),
+            TRIM(c."CNOCM1") ASC
+        LIMIT :limit OFFSET :offset
+    """)
+    rows = db.execute(sql, params).mappings().fetchall()
+
+    sql_count = text(f'SELECT COUNT(*) FROM iszdta."BIKCM1" c WHERE {where_clause}')
+    total = db.execute(sql_count, params).scalar() or 0
+    return {
+        "items": [
+            {
+                "customer_code": r["customer_code"],
+                "customer_name": r["customer_name"],
+                "address": f"{r['address_line1']} {r['address_line2']}".strip(),
+                "status": "ปกติ (Active)" if r["status"] == "A" else "ยกเลิก (Inactive)",
+            }
+            for r in rows
+        ],
+        "total": total,
+        "limit": limit,
+        "offset": offset,
+    }
+
+
+@router.get("/lookup/chassis")
+def lookup_chassis(
+    search: Optional[str] = Query(None),
+    limit: int = Query(50, ge=1, le=200),
+    db: Session = Depends(get_db),
+):
+    """
+    Prompt F4 Lookup: ค้นหาเลขคัสซี / ตัวถัง (BIKSTY / BIKST3 / BIKYM4)
+    """
+    conditions = ["1=1"]
+    params: Dict[str, Any] = {"limit": limit}
+    if search and isinstance(search, str) and search.strip():
+        s = f"%{search.strip()}%"
+        conditions.append('(TRIM(s."SERSTY") ILIKE :s OR TRIM(s."CNOSTY") ILIKE :s)')
+        params["s"] = s
+    where_clause = " AND ".join(conditions)
+
+    sql = text(f"""
+        SELECT DISTINCT ON (TRIM(s."SERSTY"))
+            TRIM(s."SERSTY") as chassis_no,
+            TRIM(COALESCE(s."CNOSTY", '')) as customer_code,
+            COALESCE(TRIM(c."TNMCM1"), '') as customer_name
+        FROM iszdta."BIKSTY" s
+        LEFT JOIN iszdta."BIKCM1" c ON TRIM(s."CNOSTY") = TRIM(c."CNOCM1")
+        WHERE {where_clause} AND TRIM(s."SERSTY") != ''
+        ORDER BY TRIM(s."SERSTY") ASC
+        LIMIT :limit
+    """)
+    rows = db.execute(sql, params).mappings().fetchall()
+    return {
+        "items": [
+            {
+                "chassis_no": r["chassis_no"],
+                "customer_code": r["customer_code"],
+                "customer_name": r["customer_name"],
+            }
+            for r in rows
+        ]
+    }
+
+
+@router.get("/lookup/available-plates")
+def lookup_available_plates(
+    search: Optional[str] = Query(None),
+    limit: int = Query(50, ge=1, le=200),
+    db: Session = Depends(get_db),
+):
+    """
+    Prompt F4 Lookup: ดึงรายการป้ายแดงที่ว่าง พร้อมใช้งาน (BIKRM1 where AVLRM1='Y')
+    """
+    conditions = ['r."AVLRM1" = \'Y\'']
+    params: Dict[str, Any] = {"limit": limit}
+    if search and isinstance(search, str) and search.strip():
+        s = f"%{search.strip()}%"
+        conditions.append('(TRIM(r."REGRM1") ILIKE :s OR CAST(r."RGNRM1" AS TEXT) ILIKE :s)')
+        params["s"] = s
+    where_clause = " AND ".join(conditions)
+
+    sql = text(f"""
+        SELECT 
+            TRIM(r."REGRM1") as prefix,
+            r."RGNRM1" as plate_no,
+            TRIM(COALESCE(r."PRVRM1", '01')) as province_code,
+            COALESCE(r."PATRM1", 3000) as deposit_amount,
+            TRIM(COALESCE(r."PMNRM1", '')) as book_no
+        FROM iszdta."BIKRM1" r
+        WHERE {where_clause}
+        ORDER BY TRIM(r."REGRM1") ASC, r."RGNRM1" ASC
+        LIMIT :limit
+    """)
+    rows = db.execute(sql, params).mappings().fetchall()
+    return {
+        "items": [
+            {
+                "prefix": r["prefix"],
+                "plate_no": str(int(r["plate_no"])),
+                "full_plate": f"{r['prefix']} {int(r['plate_no'])}",
+                "province_code": r["province_code"],
+                "deposit_amount": float(r["deposit_amount"]),
+                "book_no": r["book_no"] or "-",
+            }
+            for r in rows
+        ]
+    }
+
+
+@router.get("/lookup/banks")
+def lookup_banks():
+    """
+    Prompt F4 Lookup: รหัสธนาคารมาตรฐาน
+    """
+    return {
+        "items": [
+            {"code": "SCB", "name": "ธนาคารไทยพาณิชย์ (SCB)"},
+            {"code": "BBL", "name": "ธนาคารกรุงเทพ (BBL)"},
+            {"code": "KBANK", "name": "ธนาคารกสิกรไทย (KBANK)"},
+            {"code": "KTB", "name": "ธนาคารกรุงไทย (KTB)"},
+            {"code": "BAY", "name": "ธนาคารกรุงศรีอยุธยา (BAY)"},
+            {"code": "TTB", "name": "ธนาคารทหารไทยธนชาต (TTB)"},
+            {"code": "GSB", "name": "ธนาคารออมสิน (GSB)"},
+            {"code": "SSR", "name": "เงินสดย่อยสำนักงาน (SSR)"},
+        ]
+    }
 
 
 # ─── 1. RPM110C: กำหนดค่าเริ่มต้นทะเบียนป้ายแดง (Master BIKRM1 - 574 rows) ─────
@@ -165,7 +324,7 @@ def list_red_plates_master(
     sql = text(f"""
         SELECT 
             TRIM(COALESCE(r."STSRM1", 'A')) as status,
-            TRIM(COALESCE(r."CMPRM1", '88')) as company_code,
+            TRIM(COALESCE(r."CMPRM1", '99')) as company_code,
             TRIM(COALESCE(r."BRNRM1", '00')) as branch_code,
             TRIM(COALESCE(r."DEPRM1", '01')) as department,
             TRIM(COALESCE(r."REGRM1", '')) as plate_prefix,
@@ -255,12 +414,13 @@ def create_or_update_red_plate(
                 "REGRM1", "RGNRM1", "PRVRM1", "PDTRM1", "PATRM1",
                 "OATRM1", "AVLRM1", "PMNRM1", "PMDRM1"
             ) VALUES (
-                'A', '88', :brn, '01', '00',
+                'A', :cmp, :brn, '01', '00',
                 :pfx, :num, :prv, :pdt, :pat,
                 :oat, :avl, :pmn, :pmd
             )
         """)
         db.execute(sql_insert, {
+            "cmp": (req.company_code or "99")[:2],
             "brn": req.branch_code[:2],
             "pfx": req.plate_prefix[:3],
             "num": req.plate_no,
@@ -927,13 +1087,14 @@ def list_red_plate_cheques(
     conditions = ["1=1"]
     params: Dict[str, Any] = {"limit": limit, "offset": offset}
 
-    if bank_code and bank_code != "ALL":
+    if isinstance(bank_code, str) and bank_code.strip() and bank_code.strip() != "ALL":
         conditions.append('TRIM(m."BAKRT7") = :bnk')
         params["bnk"] = bank_code.strip()
 
-    if status_filter == "PENDING":
+    status_val = status_filter.strip() if isinstance(status_filter, str) else "ALL"
+    if status_val == "PENDING":
         conditions.append('(m."STSRT7" IS NULL OR TRIM(m."STSRT7") != \'C\')')
-    elif status_filter == "CLEARED":
+    elif status_val == "CLEARED":
         conditions.append('TRIM(m."STSRT7") = \'C\'')
 
     if from_date:

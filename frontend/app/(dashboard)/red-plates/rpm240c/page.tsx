@@ -59,7 +59,7 @@ interface ChequeItem {
   is_cleared: boolean
 }
 
-const PAGE_SIZE = 12
+const PAGE_SIZE = 10
 
 // Isolated iframe print helper that guarantees NO blank pages and NO clipped content
 const printHtmlContent = (
@@ -505,7 +505,7 @@ export default function RPM240CPage() {
     exportReportToExcel({
       reportCode: "RPM240C",
       reportTitle: "รายงานเช็คหักบัญชีธนาคาร ตามเลขที่เช็ค (RPM240)",
-      params: { "บริษัท": "88 (ระยอง)", "สาขา": "00 (สนญ.)", "ธนาคาร": bankFilter },
+      params: { "บริษัท": "99 — บ.ระยองอีซูซุเซลส์ จก.", "สาขา": "00 — สำนักงานใหญ่", "ธนาคาร": bankFilter },
       headers: [
         "ลำดับ",
         "เลขที่เช็ค",
@@ -580,6 +580,9 @@ export default function RPM240CPage() {
             </Badge>
             <Badge variant="outline" className="text-xs text-slate-600 bg-slate-50 border-slate-200">
               Table: BIKRT7 (37 rows)
+            </Badge>
+            <Badge variant="outline" className="text-xs text-blue-700 bg-blue-50 border-blue-200 font-medium">
+              99 — บ.ระยองอีซูซุเซลส์ จก. (00 — สนญ.)
             </Badge>
           </div>
 

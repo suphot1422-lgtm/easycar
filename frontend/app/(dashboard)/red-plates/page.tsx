@@ -65,9 +65,14 @@ export default function System11RedPlatesPage() {
               <h1 className="text-xl font-bold text-slate-900 leading-tight">
                 {system.name} (Red Plates Management System)
               </h1>
-              <p className="text-xs text-slate-500 mt-0.5">
-                โครงสร้างระบบงาน AS/400 (ISZLIB/REDSRC - รวม {system.categories.length} หมวดหมู่, {totalPrograms} โปรแกรม)
-              </p>
+              <div className="flex items-center gap-2 mt-1">
+                <span className="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-medium bg-blue-50 text-blue-700 border border-blue-200">
+                  99 — บ.ระยองอีซูซุเซลส์ จก. (00 — สำนักงานใหญ่)
+                </span>
+                <span className="text-xs text-slate-500">
+                  โครงสร้างระบบงาน AS/400 (ISZLIB/REDSRC - รวม {system.categories.length} หมวดหมู่, {totalPrograms} โปรแกรม)
+                </span>
+              </div>
             </div>
           </div>
           <button

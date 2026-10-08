@@ -12,7 +12,16 @@ import {
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { Badge } from "@/components/ui/badge"
+import { Search } from "lucide-react"
 import { AS400DatePicker } from "@/components/ui/as400-date-picker"
+import {
+  CustomerLookupModal,
+  CustomerLookupItem,
+  ChassisLookupModal,
+  ChassisLookupItem,
+  RedPlateVoucherModal,
+} from "../components/RedPlatesLookupModals"
 
 const COLUMNS: RedPlateReportColumn[] = [
   { header: "เลขที่เบิกทดรอง", key: "doc_no", width: "105px", align: "center" },
@@ -30,6 +39,7 @@ const COLUMNS: RedPlateReportColumn[] = [
 export default function RPM220CPage() {
   const [openModal, setOpenModal] = useState(false)
   const [customerCode, setCustomerCode] = useState("")
+  const [customerName, setCustomerName] = useState("")
   const [chassisNo, setChassisNo] = useState("")
   const [advanceDate, setAdvanceDate] = useState("")
   const [amount, setAmount] = useState<number>(3000)
@@ -38,6 +48,43 @@ export default function RPM220CPage() {
   const [chequeNo, setChequeNo] = useState("")
   const [submitting, setSubmitting] = useState(false)
   const [refreshKey, setRefreshKey] = useState(0)
+
+  // F4 Lookup Modals State
+  const [custModalOpen, setCustModalOpen] = useState(false)
+  const [chassisModalOpen, setChassisModalOpen] = useState(false)
+
+  // Voucher Preview Modal State (Double Click)
+  const [voucherModalOpen, setVoucherModalOpen] = useState(false)
+  const [selectedVoucherItem, setSelectedVoucherItem] = useState<any | null>(null)
+
+  // 2-Way Driver Key Lookup onBlur for Customer
+  const handleCustomerBlur = async () => {
+    if (!customerCode.trim()) return
+    try {
+      const res = await fetch(`/api/v1/red-plates/lookup/customers?search=${encodeURIComponent(customerCode.trim())}&limit=1`)
+      if (res.ok) {
+        const data = await res.json()
+        if (data.items && data.items.length > 0) {
+          setCustomerName(data.items[0].customer_name)
+        }
+      }
+    } catch (e) {
+      console.error("Auto lookup customer error:", e)
+    }
+  }
+
+  const handleSelectCustomer = (c: CustomerLookupItem) => {
+    setCustomerCode(c.customer_code)
+    setCustomerName(c.customer_name)
+  }
+
+  const handleSelectChassis = (ch: ChassisLookupItem) => {
+    setChassisNo(ch.chassis_no)
+    if (ch.customer_code && !customerCode) {
+      setCustomerCode(ch.customer_code)
+      setCustomerName(ch.customer_name)
+    }
+  }
 
   const handleSave = async () => {
     if (!customerCode.trim()) {
@@ -50,7 +97,7 @@ export default function RPM220CPage() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          company_code: "88",
+          company_code: "99",
           branch_code: "00",
           customer_code: customerCode.trim(),
           advance_date: advanceDate.trim() || undefined,
@@ -79,6 +126,7 @@ export default function RPM220CPage() {
 
   const handleOpenAdd = () => {
     setCustomerCode("")
+    setCustomerName("")
     setChassisNo("")
     setAdvanceDate("")
     setAmount(3000)
@@ -86,6 +134,12 @@ export default function RPM220CPage() {
     setBankCode("SSR")
     setChequeNo("")
     setOpenModal(true)
+  }
+
+  // Row double-click opens Advance Disbursement Voucher Modal with print button
+  const handleRowDoubleClick = (item: any) => {
+    setSelectedVoucherItem(item)
+    setVoucherModalOpen(true)
   }
 
   return (
@@ -99,43 +153,102 @@ export default function RPM220CPage() {
         columns={COLUMNS}
         sortKey="customer_code"
         amountKey="amount"
-        actionButtonLabel="เบิกเงินทดรองจ่าย (F6)"
+        actionButtonLabel="เบิกเงินทดรองใหม่ (F6)"
         onActionClick={handleOpenAdd}
+        onRowDoubleClick={handleRowDoubleClick}
       />
 
+      {/* Add Advance Modal */}
       <Dialog open={openModal} onOpenChange={setOpenModal}>
-        <DialogContent className="max-w-md bg-white text-slate-900 border border-slate-300 shadow-xl">
-          <DialogHeader>
-            <DialogTitle className="text-base font-bold text-slate-900 flex items-center justify-between border-b pb-2 border-slate-200">
-              <span>บันทึกเบิกเงินทดรองจ่าย เงินมัดจำป้ายแดง</span>
-              <span className="text-xs font-mono font-normal text-rose-700 bg-rose-50 px-2 py-0.5 rounded border border-rose-200">
-                RPM220
+        <DialogContent className="max-w-lg bg-white text-slate-900 border border-slate-300 shadow-2xl p-0 overflow-hidden">
+          <DialogHeader className="p-4 bg-slate-50 border-b border-slate-200">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Badge className="bg-blue-600 text-white text-xs font-mono font-bold px-2 py-0.5">
+                  RPM220
+                </Badge>
+                <DialogTitle className="text-base font-bold text-slate-900">
+                  บันทึกเบิกเงินทดรองจ่าย เงินมัดจำป้ายแดง
+                </DialogTitle>
+              </div>
+              <span className="text-[11px] font-mono text-slate-500">
+                Blueprint: REDSRC/RPM220S
               </span>
-            </DialogTitle>
+            </div>
           </DialogHeader>
 
-          <div className="space-y-3.5 py-2">
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <Label className="text-xs font-semibold text-slate-700">รหัสลูกค้า</Label>
+          <div className="p-4 space-y-3.5">
+            {/* Company & Branch Standard Banner */}
+            <div className="p-2 bg-slate-50 border border-slate-200 rounded text-xs flex justify-between items-center">
+              <span className="text-slate-500 font-medium">บริษัท & สาขา:</span>
+              <span className="font-semibold text-slate-800">
+                99 — บ.ระยองอีซูซุเซลส์ จก. (00 — สำนักงานใหญ่)
+              </span>
+            </div>
+
+            {/* Customer Code with F4 Search & Auto-lookup */}
+            <div>
+              <Label className="text-xs font-semibold text-slate-700 flex justify-between items-center">
+                <span>รหัสลูกค้า (Customer Code) *</span>
+                <span className="text-[10px] text-blue-600 font-mono">[F4 ค้นหาลูกค้า]</span>
+              </Label>
+              <div className="flex gap-1.5 mt-1">
                 <Input
                   value={customerCode}
                   onChange={(e) => setCustomerCode(e.target.value)}
+                  onBlur={handleCustomerBlur}
                   maxLength={7}
-                  className="mt-1 font-mono text-sm h-8"
+                  placeholder="พิมพ์รหัสลูกค้า..."
+                  className="font-mono text-sm h-8 w-36 uppercase font-bold"
                 />
-              </div>
-              <div>
-                <Label className="text-xs font-semibold text-slate-700">เลขตัวถัง</Label>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setCustModalOpen(true)}
+                  className="h-8 px-2.5 text-xs border-slate-300 bg-slate-50 hover:bg-slate-100 text-slate-700"
+                >
+                  <Search className="w-3.5 h-3.5 mr-1 text-blue-600" />
+                  ค้นหา F4
+                </Button>
                 <Input
-                  value={chassisNo}
-                  onChange={(e) => setChassisNo(e.target.value)}
-                  maxLength={20}
-                  className="mt-1 font-mono text-sm h-8"
+                  value={customerName}
+                  readOnly
+                  disabled
+                  placeholder="ชื่อลูกค้าจะแสดงที่นี่โดยอัตโนมัติ"
+                  className="text-xs h-8 flex-1 text-red-700 font-bold bg-slate-50 border-slate-200 [&:disabled]:[-webkit-text-fill-color:currentColor]"
                 />
               </div>
             </div>
 
+            {/* Chassis No with F4 */}
+            <div>
+              <Label className="text-xs font-semibold text-slate-700 flex justify-between items-center">
+                <span>เลขตัวถัง / คัสซี (Chassis No)</span>
+                <span className="text-[10px] text-blue-600 font-mono">[F4]</span>
+              </Label>
+              <div className="flex gap-1.5 mt-1">
+                <Input
+                  value={chassisNo}
+                  onChange={(e) => setChassisNo(e.target.value)}
+                  maxLength={20}
+                  placeholder="เลขคัสซี..."
+                  className="font-mono text-xs h-8 uppercase flex-1"
+                />
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setChassisModalOpen(true)}
+                  className="h-8 px-2.5 border-slate-300"
+                >
+                  <Search className="w-3.5 h-3.5 mr-1 text-amber-600" />
+                  ค้นหา F4
+                </Button>
+              </div>
+            </div>
+
+            {/* Advance Date & Amount */}
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <Label className="text-xs font-semibold text-slate-700">วันที่เบิก (DD/MM/YY)</Label>
@@ -148,38 +261,46 @@ export default function RPM220CPage() {
                 </div>
               </div>
               <div>
-                <Label className="text-xs font-semibold text-slate-700">จำนวนเงินเบิก (บาท)</Label>
+                <Label className="text-xs font-semibold text-slate-700">จำนวนเงินเบิก (บาท) *</Label>
                 <Input
                   type="number"
                   value={amount}
                   onChange={(e) => setAmount(Number(e.target.value))}
                   onFocus={(e) => e.target.select()}
-                  className="mt-1 font-mono text-sm h-8 text-right"
+                  className="mt-1 font-mono text-sm h-8 text-right font-bold text-red-700"
                 />
               </div>
             </div>
 
+            {/* Payment Method & Bank */}
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <Label className="text-xs font-semibold text-slate-700">วิธีการจ่ายเงิน</Label>
+                <Label className="text-xs font-semibold text-slate-700">วิธีการจ่าย</Label>
                 <select
                   value={paymentType}
                   onChange={(e) => setPaymentType(e.target.value)}
-                  className="mt-1 w-full h-8 text-xs rounded-md border border-slate-300 bg-white px-2 text-slate-800"
+                  className="mt-1 w-full h-8 text-xs rounded-md border border-slate-300 bg-white px-2 text-slate-800 focus:outline-none focus:ring-1 focus:ring-blue-500"
                 >
                   <option value="L">เงินสด (L)</option>
                   <option value="C">เช็คธนาคาร (C)</option>
-                  <option value="T">เงินโอนบัญชี (T)</option>
+                  <option value="T">เงินโอน (T)</option>
                 </select>
               </div>
               <div>
                 <Label className="text-xs font-semibold text-slate-700">รหัสธนาคาร</Label>
-                <Input
+                <select
                   value={bankCode}
                   onChange={(e) => setBankCode(e.target.value)}
-                  maxLength={3}
-                  className="mt-1 font-mono text-sm h-8 uppercase"
-                />
+                  className="mt-1 w-full h-8 text-xs rounded-md border border-slate-300 bg-white px-2 text-slate-800 font-mono"
+                >
+                  <option value="SSR">SSR — เงินสดย่อยสำนักงาน</option>
+                  <option value="SCB">SCB — ธนาคารไทยพาณิชย์</option>
+                  <option value="BBL">BBL — ธนาคารกรุงเทพ</option>
+                  <option value="KBANK">KBANK — ธนาคารกสิกรไทย</option>
+                  <option value="KTB">KTB — ธนาคารกรุงไทย</option>
+                  <option value="BAY">BAY — ธนาคารกรุงศรีอยุธยา</option>
+                  <option value="TTB">TTB — ธนาคารทหารไทยธนชาต</option>
+                </select>
               </div>
             </div>
 
@@ -190,13 +311,14 @@ export default function RPM220CPage() {
                   value={chequeNo}
                   onChange={(e) => setChequeNo(e.target.value)}
                   maxLength={20}
-                  className="mt-1 font-mono text-sm h-8"
+                  placeholder="เลขที่หน้าเช็ค..."
+                  className="mt-1 font-mono text-xs h-8"
                 />
               </div>
             )}
           </div>
 
-          <DialogFooter className="border-t pt-3 border-slate-200">
+          <DialogFooter className="p-3 bg-slate-50 border-t border-slate-200">
             <Button
               variant="outline"
               size="sm"
@@ -209,13 +331,35 @@ export default function RPM220CPage() {
               size="sm"
               onClick={handleSave}
               disabled={submitting}
-              className="text-xs bg-rose-700 hover:bg-rose-800 text-white"
+              className="text-xs bg-rose-700 hover:bg-rose-800 text-white font-medium"
             >
-              {submitting ? "กำลังบันทึก..." : "บันทึกเบิกทดรอง (F10)"}
+              {submitting ? "กำลังบันทึก..." : "บันทึกเบิกเงินทดรอง (F10)"}
             </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* F4 Lookup Modals */}
+      <CustomerLookupModal
+        open={custModalOpen}
+        onOpenChange={setCustModalOpen}
+        onSelect={handleSelectCustomer}
+      />
+      <ChassisLookupModal
+        open={chassisModalOpen}
+        onOpenChange={setChassisModalOpen}
+        onSelect={handleSelectChassis}
+      />
+
+      {/* Row Double Click Advance Voucher Preview Modal */}
+      <RedPlateVoucherModal
+        open={voucherModalOpen}
+        onOpenChange={setVoucherModalOpen}
+        programCode="RPM220C"
+        programTitle="ใบสำคัญเบิกเงินทดรองจ่าย มัดจำป้ายแดง"
+        item={selectedVoucherItem}
+        columns={COLUMNS}
+      />
     </>
   )
 }

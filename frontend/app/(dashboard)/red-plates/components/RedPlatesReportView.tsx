@@ -22,9 +22,12 @@ import {
   ChevronLeft,
   ChevronRight,
   Plus,
+  Eye,
 } from "lucide-react"
 import { formatCurrency, cn, as400SortCompare } from "@/lib/utils"
 import { exportReportToExcel } from "@/lib/report-exporter"
+import { AS400DatePicker } from "@/components/ui/as400-date-picker"
+import { RedPlateVoucherModal } from "./RedPlatesLookupModals"
 
 export interface RedPlateReportColumn {
   header: string
@@ -54,10 +57,12 @@ export interface RedPlatesReportViewProps {
   actionButtonLabel?: string
   onActionClick?: () => void
   onRowClick?: (row: any) => void
+  onRowDoubleClick?: (row: any) => void
   extraTotalsRenderer?: (items: any[]) => React.ReactNode
 }
 
-const PAGE_SIZE = 12
+// Strictly 10 rows per page across all systems (AGENTS.md Rule 7)
+const PAGE_SIZE = 10
 
 export function RedPlatesReportView({
   programCode,
@@ -72,6 +77,7 @@ export function RedPlatesReportView({
   actionButtonLabel,
   onActionClick,
   onRowClick,
+  onRowDoubleClick,
   extraTotalsRenderer,
 }: RedPlatesReportViewProps) {
   const router = useRouter()
@@ -83,6 +89,10 @@ export function RedPlatesReportView({
   const [toDate, setToDate] = useState("")
   const [page, setPage] = useState(1)
   const [selectedRowIndex, setSelectedRowIndex] = useState<number | null>(null)
+
+  // Built-in Voucher Detail Modal state
+  const [voucherModalOpen, setVoucherModalOpen] = useState(false)
+  const [selectedVoucherItem, setSelectedVoucherItem] = useState<any | null>(null)
 
   const fetchData = useCallback(async () => {
     setLoading(true)
@@ -122,7 +132,7 @@ export function RedPlatesReportView({
     })
   }, [items, sortKey])
 
-  // Pagination
+  // Pagination (Strictly PAGE_SIZE = 10)
   const totalPages = Math.max(1, Math.ceil(sortedItems.length / PAGE_SIZE))
   const paginatedItems = useMemo(() => {
     const start = (page - 1) * PAGE_SIZE
@@ -134,13 +144,44 @@ export function RedPlatesReportView({
     return items.reduce((acc, curr) => acc + (Number(curr[amountKey]) || 0), 0)
   }, [items, amountKey])
 
+  // Handle Row Double Click or Enter Key
+  const handleRowDoubleClick = (item: any) => {
+    if (onRowDoubleClick) {
+      onRowDoubleClick(item)
+    } else {
+      setSelectedVoucherItem(item)
+      setVoucherModalOpen(true)
+    }
+  }
+
+  // Global Keyboard Shortcuts (F3: Exit to Menu, F5: Refresh, Enter: Open detail on selected row)
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "F3") {
+        e.preventDefault()
+        router.push("/red-plates")
+      } else if (e.key === "F5") {
+        e.preventDefault()
+        fetchData()
+      } else if (e.key === "Enter" && selectedRowIndex !== null && !voucherModalOpen) {
+        const item = sortedItems[selectedRowIndex]
+        if (item) {
+          e.preventDefault()
+          handleRowDoubleClick(item)
+        }
+      }
+    }
+    window.addEventListener("keydown", handleKeyDown)
+    return () => window.removeEventListener("keydown", handleKeyDown)
+  }, [router, fetchData, selectedRowIndex, sortedItems, voucherModalOpen])
+
   // Export to Excel
   const handleExportExcel = () => {
     if (items.length === 0) return
     exportReportToExcel({
       reportCode: programCode,
       reportTitle: programTitle,
-      params: { "บริษัท": "88", ...filters },
+      params: { "บริษัท": "99 — บ.ระยองอีซูซุเซลส์ จก. (00 — สำนักงานใหญ่)", ...filters },
       headers: ["ลำดับ", ...columns.map((c) => c.header)],
       rows: sortedItems.map((item, idx) => [
         idx + 1,
@@ -168,12 +209,7 @@ export function RedPlatesReportView({
             let displayVal = val !== null && val !== undefined ? String(val) : "-"
             if (col.format === "currency") displayVal = formatCurrency(Number(val) || 0)
             const align = col.align === "right" ? "right" : col.align === "center" ? "center" : "left"
-            const isMono =
-              col.format === "currency" ||
-              col.key.includes("code") ||
-              col.key.includes("no") ||
-              col.key.includes("date")
-            return `<td style="text-align: ${align}; ${isMono ? "font-family: monospace;" : ""}">${displayVal}</td>`
+            return `<td style="text-align: ${align}; ${col.format === "currency" ? "font-family: monospace;" : ""}">${displayVal}</td>`
           })
           .join("")}
       </tr>
@@ -182,19 +218,19 @@ export function RedPlatesReportView({
       .join("")
 
     const html = `
-      <div style="text-align: center; margin-bottom: 12px;">
-        <h2 style="font-size: 16px; font-weight: bold; margin: 0; color: #000;">บริษัท ระยองอีซูซุเซลส์ จำกัด (สำนักงานใหญ่)</h2>
-        <h3 style="font-size: 13px; font-weight: 600; margin: 3px 0; color: #1e293b;">${programTitle} (${programCode})</h3>
-        <div style="font-size: 11px; color: #64748b;">
-          <span>วันที่พิมพ์: ${new Date().toLocaleDateString("th-TH")}</span>
-          <span style="margin-left: 20px;">จำนวนรวม: ${sortedItems.length} รายการ</span>
-          ${totalAmountSum > 0 ? `<span style="margin-left: 20px; font-weight: bold; color: #b91c1c;">ยอดรวม: ฿${formatCurrency(totalAmountSum)}</span>` : ""}
-        </div>
+      <div style="text-align: center; margin-bottom: 12px; border-bottom: 2px solid #0f172a; padding-bottom: 8px;">
+        <h2 style="margin: 0; font-size: 15px; font-weight: bold; color: #0f172a;">บริษัท ระยองอีซูซุเซลส์ จำกัด (สำนักงานใหญ่)</h2>
+        <h3 style="margin: 3px 0 0 0; font-size: 13px; font-weight: bold; color: #334155;">${programCode} — ${programTitle}</h3>
+        <p style="margin: 4px 0 0 0; font-size: 10px; color: #64748b;">
+          ช่วงวันที่: ${fromDate || "ทั้งหมด"} ถึง ${toDate || "ปัจจุบัน"} | 
+          วันที่พิมพ์: ${new Date().toLocaleDateString("th-TH")} ${new Date().toLocaleTimeString("th-TH")} | 
+          จำนวนข้อมูล: ${items.length} รายการ
+        </p>
       </div>
-      <table style="width: 100%; border-collapse: collapse; font-size: 11px;">
+      <table>
         <thead>
-          <tr style="background-color: #f1f5f9;">
-            <th style="border: 1px solid #475569; padding: 5px 6px; text-align: center; width: 35px;">#</th>
+          <tr>
+            <th style="border: 1px solid #475569; padding: 5px 6px; text-align: center; width: 40px; font-weight: bold;">ลำดับ</th>
             ${columns
               .map(
                 (col) =>
@@ -341,6 +377,9 @@ export function RedPlatesReportView({
               ({as400Source})
             </span>
           )}
+          <span className="text-[11px] text-slate-400 font-mono hidden md:inline ml-2">
+            [99 — บ.ระยองอีซูซุเซลส์ จก. / 00 — สนญ.]
+          </span>
         </div>
 
         <div className="flex items-center gap-1.5">
@@ -384,28 +423,30 @@ export function RedPlatesReportView({
           />
         </div>
 
-        {/* Date Filter */}
+        {/* Date Filter with AS400DatePicker */}
         <div className="flex items-center gap-1 text-[11px]">
           <span className="text-muted-foreground">จาก:</span>
-          <Input
-            value={fromDate}
-            onChange={(e) => {
-              setFromDate(e.target.value)
-              setPage(1)
-            }}
-            maxLength={8}
-            className="h-7 w-24 text-xs font-mono bg-background text-center"
-          />
+          <div className="w-28">
+            <AS400DatePicker
+              value={fromDate}
+              onChange={(d) => {
+                setFromDate(d)
+                setPage(1)
+              }}
+              className="h-7 text-xs"
+            />
+          </div>
           <span className="text-muted-foreground">-</span>
-          <Input
-            value={toDate}
-            onChange={(e) => {
-              setToDate(e.target.value)
-              setPage(1)
-            }}
-            maxLength={8}
-            className="h-7 w-24 text-xs font-mono bg-background text-center"
-          />
+          <div className="w-28">
+            <AS400DatePicker
+              value={toDate}
+              onChange={(d) => {
+                setToDate(d)
+                setPage(1)
+              }}
+              className="h-7 text-xs"
+            />
+          </div>
         </div>
 
         {/* Dropdown Filters */}
@@ -486,8 +527,10 @@ export function RedPlatesReportView({
                         setSelectedRowIndex(globalIdx)
                         if (onRowClick) onRowClick(item)
                       }}
+                      onDoubleClick={() => handleRowDoubleClick(item)}
+                      title="ดับเบิลคลิก หรือกด Enter เพื่อดูรายละเอียด / พิมพ์เอกสาร"
                       className={cn(
-                        "h-8 border-b border-border/60 text-xs transition-colors cursor-pointer",
+                        "h-8 border-b border-border/60 text-xs transition-colors cursor-pointer select-none",
                         isSelected
                           ? "bg-primary/10 hover:bg-primary/15 font-medium"
                           : idx % 2 === 0
@@ -496,7 +539,11 @@ export function RedPlatesReportView({
                       )}
                     >
                       <TableCell className="py-1 px-2.5 text-center text-muted-foreground font-mono text-[11px]">
-                        {globalIdx + 1}
+                        {isSelected ? (
+                          <span className="text-blue-600 font-bold">▶</span>
+                        ) : (
+                          globalIdx + 1
+                        )}
                       </TableCell>
                       {columns.map((col) => (
                         <TableCell
@@ -539,7 +586,7 @@ export function RedPlatesReportView({
           {extraTotalsRenderer && extraTotalsRenderer(items)}
         </div>
 
-        {/* Center: Pagination */}
+        {/* Center: Pagination (PAGE_SIZE = 10) */}
         <div className="flex items-center gap-1.5">
           <Button
             variant="outline"
@@ -566,6 +613,19 @@ export function RedPlatesReportView({
 
         {/* Right: Export & Exit Action Buttons */}
         <div className="flex items-center gap-2">
+          {selectedRowIndex !== null && sortedItems[selectedRowIndex] && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => handleRowDoubleClick(sortedItems[selectedRowIndex])}
+              className="h-8 text-xs px-2.5 border-blue-200 bg-blue-50/50 hover:bg-blue-100/50 text-blue-700"
+              title="ดูรายละเอียดหรือพิมพ์เอกสารของแถวที่เลือก"
+            >
+              <Eye className="h-3.5 w-3.5 mr-1" />
+              ดูรายละเอียด (Enter)
+            </Button>
+          )}
+
           <Button
             variant="outline"
             size="sm"
@@ -582,19 +642,29 @@ export function RedPlatesReportView({
             className="h-8 text-xs px-2.5 border-slate-300 hover:bg-slate-50 text-slate-700"
           >
             <FileSpreadsheet className="h-3.5 w-3.5 mr-1 text-emerald-600" />
-            ส่งออก Excel
+            ส่งออก Excel (.xlsx)
           </Button>
           <Button
             variant="outline"
             size="sm"
             onClick={() => router.push("/red-plates")}
-            className="h-8 text-xs px-3 border-slate-300 hover:bg-slate-100 text-slate-700 font-medium"
+            className="h-8 text-xs px-3 border-slate-300 hover:bg-slate-50 text-slate-700"
           >
             <LogOut className="h-3.5 w-3.5 mr-1 text-slate-600" />
             ออก (F3)
           </Button>
         </div>
       </div>
+
+      {/* Universal Built-in Voucher Detail Modal */}
+      <RedPlateVoucherModal
+        open={voucherModalOpen}
+        onOpenChange={setVoucherModalOpen}
+        programCode={programCode}
+        programTitle={programTitle}
+        item={selectedVoucherItem}
+        columns={columns}
+      />
     </div>
   )
 }
