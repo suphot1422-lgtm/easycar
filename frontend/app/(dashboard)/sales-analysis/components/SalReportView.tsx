@@ -22,9 +22,12 @@ import {
   ChevronLeft,
   ChevronRight,
   ArrowLeft,
+  Eye,
 } from "lucide-react"
 import { formatCurrency, cn, as400SortCompare } from "@/lib/utils"
 import { exportReportToExcel } from "@/lib/report-exporter"
+import { AS400DatePicker } from "@/components/ui/as400-date-picker"
+import { SalVoucherModal } from "./SalLookupModals"
 
 export interface SalReportColumn {
   header: string
@@ -53,7 +56,7 @@ export interface SalReportViewProps {
   defaultSortBy?: string
 }
 
-const PAGE_SIZE = 12
+const PAGE_SIZE = 10
 
 export function SalReportView({
   programCode,
@@ -77,6 +80,16 @@ export function SalReportView({
   const [toDate, setToDate] = useState("")
   const [page, setPage] = useState(1)
   const [selectedRowIndex, setSelectedRowIndex] = useState<number | null>(null)
+
+  // Voucher detail modal state
+  const [voucherModalOpen, setVoucherModalOpen] = useState(false)
+  const [selectedVoucher, setSelectedVoucher] = useState<any>(null)
+
+  const handleOpenVoucher = (row: any) => {
+    if (!row) return
+    setSelectedVoucher(row)
+    setVoucherModalOpen(true)
+  }
 
   const fetchData = useCallback(async () => {
     setLoading(true)
@@ -126,13 +139,37 @@ export function SalReportView({
     return items.reduce((acc, curr) => acc + (Number(curr[amountKey]) || 0), 0)
   }, [items, amountKey])
 
+  // Keyboard Shortcuts: Enter to view voucher, F5 refresh, F3 exit
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (voucherModalOpen) return
+      if (e.key === "Enter") {
+        if (selectedRowIndex !== null && paginatedItems.length > 0) {
+          const localIdx = selectedRowIndex - (page - 1) * PAGE_SIZE
+          if (localIdx >= 0 && localIdx < paginatedItems.length) {
+            e.preventDefault()
+            handleOpenVoucher(paginatedItems[localIdx])
+          }
+        }
+      } else if (e.key === "F5") {
+        e.preventDefault()
+        fetchData()
+      } else if (e.key === "F3") {
+        e.preventDefault()
+        router.push("/sales-analysis")
+      }
+    }
+    window.addEventListener("keydown", handleKeyDown)
+    return () => window.removeEventListener("keydown", handleKeyDown)
+  }, [voucherModalOpen, selectedRowIndex, page, paginatedItems, fetchData, router])
+
   // Export to Excel
   const handleExportExcel = () => {
     if (items.length === 0) return
     exportReportToExcel({
       reportCode: programCode,
       reportTitle: programTitle,
-      params: { "บริษัท": "88", ...(activeSortTab ? { "เรียงตาม": activeSortTab } : {}) },
+      params: { "บริษัท": "99 — บ.ระยองอีซูซุเซลส์ จก. (00 — สำนักงานใหญ่)", ...(activeSortTab ? { "เรียงตาม": activeSortTab } : {}) },
       headers: ["ลำดับ", ...columns.map((c) => c.header)],
       rows: sortedItems.map((item, idx) => [
         idx + 1,
@@ -240,8 +277,11 @@ export function SalReportView({
           <h1 className="text-sm font-bold text-slate-800 dark:text-slate-100">
             {programTitle}
           </h1>
+          <Badge variant="outline" className="font-mono text-[11px] bg-slate-100 text-slate-800 border-slate-300 ml-1 hidden md:inline-flex">
+            99 — บ.ระยองอีซูซุเซลส์ จก. (00 — สนญ.)
+          </Badge>
           {as400Source && (
-            <span className="text-[10px] text-slate-400 font-mono hidden md:inline">
+            <span className="text-[10px] text-slate-400 font-mono hidden lg:inline">
               ({as400Source})
             </span>
           )}
@@ -309,27 +349,24 @@ export function SalReportView({
 
         <div className="flex items-center gap-3 text-xs">
           <div className="flex items-center gap-1.5">
-            <span className="text-slate-500">จาก:</span>
-            <input
-              type="text"
+            <span className="text-slate-500 font-medium">จากวันที่:</span>
+            <AS400DatePicker
               value={fromDate}
-              onChange={(e) => {
-                setFromDate(e.target.value)
+              onChange={(v) => {
+                setFromDate(v)
                 setPage(1)
               }}
-              placeholder="DD/MM/YY"
-              className="h-7 w-24 text-xs font-mono border border-slate-300 rounded px-2 bg-white dark:bg-slate-800 text-center"
+              className="h-7 w-28 text-xs font-mono"
             />
-            <span className="text-slate-400">-</span>
-            <input
-              type="text"
+            <span className="text-slate-400 font-bold">-</span>
+            <span className="text-slate-500 font-medium">ถึงวันที่:</span>
+            <AS400DatePicker
               value={toDate}
-              onChange={(e) => {
-                setToDate(e.target.value)
+              onChange={(v) => {
+                setToDate(v)
                 setPage(1)
               }}
-              placeholder="DD/MM/YY"
-              className="h-7 w-24 text-xs font-mono border border-slate-300 rounded px-2 bg-white dark:bg-slate-800 text-center"
+              className="h-7 w-28 text-xs font-mono"
             />
           </div>
         </div>
@@ -387,6 +424,12 @@ export function SalReportView({
                   <TableRow
                     key={idx}
                     onClick={() => setSelectedRowIndex(globalIdx)}
+                    onDoubleClick={(e) => {
+                      e.stopPropagation()
+                      setSelectedRowIndex(globalIdx)
+                      handleOpenVoucher(item)
+                    }}
+                    title="ดับเบิลคลิก หรือกด Enter เพื่อดูรายละเอียดและพิมพ์เอกสาร"
                     className={cn(
                       "h-8 py-1 cursor-pointer transition-colors border-b border-slate-200 dark:border-slate-800 text-xs",
                       isSelected
@@ -468,6 +511,27 @@ export function SalReportView({
             type="button"
             variant="outline"
             size="sm"
+            onClick={() => {
+              if (selectedRowIndex !== null) {
+                const localIdx = selectedRowIndex - (page - 1) * PAGE_SIZE
+                if (localIdx >= 0 && localIdx < paginatedItems.length) {
+                  handleOpenVoucher(paginatedItems[localIdx])
+                  return
+                }
+              }
+              if (paginatedItems.length > 0) {
+                handleOpenVoucher(paginatedItems[0])
+              }
+            }}
+            className="h-7 text-xs border-blue-300 text-blue-700 hover:bg-blue-50 flex items-center gap-1"
+          >
+            <Eye className="w-3.5 h-3.5 text-blue-600" />
+            <span>ดูรายละเอียด (Enter)</span>
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
             onClick={handlePrint}
             className="h-7 text-xs border-slate-300 flex items-center gap-1"
           >
@@ -496,6 +560,14 @@ export function SalReportView({
           </Button>
         </div>
       </div>
+
+      {/* Detail / Voucher Modal with Isolated Print Engine */}
+      <SalVoucherModal
+        open={voucherModalOpen}
+        onOpenChange={setVoucherModalOpen}
+        data={selectedVoucher}
+        programCode={programCode}
+      />
     </div>
   )
 }

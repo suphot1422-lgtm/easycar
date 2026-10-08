@@ -15,6 +15,7 @@ import {
   BarChart3,
   ChevronLeft,
   ChevronRight,
+  Eye,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -29,9 +30,14 @@ import {
 } from "@/components/ui/table"
 import { formatCurrency, cn, as400SortCompare } from "@/lib/utils"
 import { exportReportToExcel } from "@/lib/report-exporter"
+import {
+  CustomerLookupModal,
+  ProductLookupModal,
+  SalVoucherModal,
+} from "../components/SalLookupModals"
 
 type TabType = "by_date" | "by_customer" | "by_product" | "ranking"
-const PAGE_SIZE = 12
+const PAGE_SIZE = 10
 
 export default function SAQ110CPage() {
   const router = useRouter()
@@ -54,6 +60,19 @@ export default function SAQ110CPage() {
     total_customers: 110,
     total_products: 42,
   })
+
+  // Modal and Selection states
+  const [customerLookupOpen, setCustomerLookupOpen] = useState(false)
+  const [productLookupOpen, setProductLookupOpen] = useState(false)
+  const [voucherModalOpen, setVoucherModalOpen] = useState(false)
+  const [selectedVoucher, setSelectedVoucher] = useState<any>(null)
+  const [selectedRowIndex, setSelectedRowIndex] = useState<number | null>(null)
+
+  const handleOpenVoucher = (row: any) => {
+    if (!row) return
+    setSelectedVoucher(row)
+    setVoucherModalOpen(true)
+  }
 
   // 1. Fetch KPIs
   const fetchKpis = useCallback(async () => {
@@ -141,13 +160,57 @@ export default function SAQ110CPage() {
     }, 0)
   }, [currentList])
 
+  // Keyboard shortcuts (F1=Cust, F2=Prod, F3=Date, F5=CustTab, F9=Ranking, F12=Refresh, Enter=Voucher)
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (customerLookupOpen || productLookupOpen || voucherModalOpen) return
+      if (e.key === "F1") {
+        e.preventDefault()
+        setCustomerLookupOpen(true)
+      } else if (e.key === "F2") {
+        e.preventDefault()
+        setProductLookupOpen(true)
+      } else if (e.key === "F3") {
+        e.preventDefault()
+        setActiveTab("by_date")
+        setPage(1)
+      } else if (e.key === "F5") {
+        e.preventDefault()
+        setActiveTab("by_customer")
+        setPage(1)
+      } else if (e.key === "F9") {
+        e.preventDefault()
+        setActiveTab("ranking")
+        setPage(1)
+      } else if (e.key === "F12") {
+        e.preventDefault()
+        fetchData()
+        fetchKpis()
+      } else if (e.key === "Enter") {
+        if (selectedRowIndex !== null && paginatedList.length > 0) {
+          const localIdx = selectedRowIndex - (page - 1) * PAGE_SIZE
+          if (localIdx >= 0 && localIdx < paginatedList.length) {
+            e.preventDefault()
+            handleOpenVoucher(paginatedList[localIdx])
+          }
+        }
+      }
+    }
+    window.addEventListener("keydown", handleKeyDown)
+    return () => window.removeEventListener("keydown", handleKeyDown)
+  }, [customerLookupOpen, productLookupOpen, voucherModalOpen, selectedRowIndex, page, paginatedList, fetchData, fetchKpis])
+
   // Excel Export
   const handleExportExcel = () => {
     if (currentList.length === 0) return
     exportReportToExcel({
       reportCode: "SAQ110C",
       reportTitle: `สอบถามข้อมูลระบบวิเคราะห์ขาย (${activeTab})`,
-      params: { "จำนวนรายการ": `${currentList.length} รายการ` },
+      params: {
+        "บริษัท": "99 — บ.ระยองอีซูซุเซลส์ จก. (00 — สำนักงานใหญ่)",
+        "มุมมอง": activeTab,
+        "จำนวนรายการ": `${currentList.length} รายการ`,
+      },
       headers: ["ลำดับ", "รหัส", "ชื่อรายการ", "จำนวน", "ยอดขาย"],
       rows: currentList.map((it, idx) => [
         idx + 1,
@@ -175,10 +238,13 @@ export default function SAQ110CPage() {
                 <h1 className="text-base font-bold text-slate-800 dark:text-slate-100">
                   สอบถามข้อมูลระบบวิเคราะห์ขาย (Inquiry Sales Analysis Information)
                 </h1>
+                <Badge variant="outline" className="font-mono text-xs font-semibold px-2 py-0.5 bg-slate-100 text-slate-800 border-slate-300 hidden md:inline-flex">
+                  99 — บ.ระยองอีซูซุเซลส์ จก. (00 — สำนักงานใหญ่)
+                </Badge>
                 <Badge variant="outline" className="text-[10px] px-1.5 py-0.5 bg-slate-100 text-slate-600 border-slate-300">
                   INQUIRY MODE
                 </Badge>
-                <span className="text-[10px] text-slate-400 font-mono">ISZLIB/SALSRC/SAQ110</span>
+                <span className="text-[10px] text-slate-400 font-mono hidden lg:inline">ISZLIB/SALSRC/SAQ110</span>
               </div>
               <p className="text-[11px] text-slate-500 mt-0.5">
                 สอบถามยอดขายรายวัน ยอดขายตามลูกค้า สินค้า และการจัดอันดับยอดขาย (iszdta.BIKSV1 / BIKPM1 / BIKCM1)
@@ -355,6 +421,119 @@ export default function SAQ110CPage() {
           </button>
         </div>
 
+        {/* ── 3.1 Filters Bar with F4 Lookups ── */}
+        <div className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded px-4 py-2 flex flex-wrap items-center justify-between gap-3 text-xs shadow-sm">
+          <div className="flex items-center gap-2 flex-1 max-w-sm">
+            <div className="relative w-full">
+              <Input
+                value={search}
+                onChange={(e) => {
+                  setSearch(e.target.value)
+                  setPage(1)
+                }}
+                placeholder="ค้นหาข้อความ, เลขที่, ชื่อ, แชสซี..."
+                className="h-7 text-xs pl-7 bg-white dark:bg-slate-800 border-slate-300"
+              />
+              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2 top-2" />
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            {/* Customer filter with F4 lookup */}
+            <div className="flex items-center gap-1">
+              <span className="text-slate-500 font-medium">ลูกค้า:</span>
+              <div className="flex items-center">
+                <Input
+                  value={customerFilter}
+                  onChange={(e) => {
+                    setCustomerFilter(e.target.value)
+                    setPage(1)
+                  }}
+                  placeholder="รหัสลูกค้า"
+                  className="h-7 w-28 text-xs font-mono border-r-0 rounded-r-none border-slate-300"
+                />
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setCustomerLookupOpen(true)}
+                  className="h-7 px-2 border-slate-300 rounded-l-none bg-slate-100 hover:bg-slate-200 text-xs font-mono"
+                  title="ค้นหาลูกค้า (F1 / F4)"
+                >
+                  F4
+                </Button>
+              </div>
+              {customerFilter && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCustomerFilter("")
+                    setPage(1)
+                  }}
+                  className="text-slate-400 hover:text-slate-600 text-xs ml-0.5"
+                >
+                  ✕
+                </button>
+              )}
+            </div>
+
+            {/* Product filter with F4 lookup */}
+            <div className="flex items-center gap-1 ml-2">
+              <span className="text-slate-500 font-medium">สินค้า:</span>
+              <div className="flex items-center">
+                <Input
+                  value={productFilter}
+                  onChange={(e) => {
+                    setProductFilter(e.target.value)
+                    setPage(1)
+                  }}
+                  placeholder="รหัสสินค้า"
+                  className="h-7 w-28 text-xs font-mono border-r-0 rounded-r-none border-slate-300"
+                />
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setProductLookupOpen(true)}
+                  className="h-7 px-2 border-slate-300 rounded-l-none bg-slate-100 hover:bg-slate-200 text-xs font-mono"
+                  title="ค้นหาสินค้า (F2 / F4)"
+                >
+                  F4
+                </Button>
+              </div>
+              {productFilter && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setProductFilter("")
+                    setPage(1)
+                  }}
+                  className="text-slate-400 hover:text-slate-600 text-xs ml-0.5"
+                >
+                  ✕
+                </button>
+              )}
+            </div>
+
+            {(search || customerFilter || productFilter) && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => {
+                  setSearch("")
+                  setCustomerFilter("")
+                  setProductFilter("")
+                  setPage(1)
+                }}
+                className="h-7 text-xs text-red-600 hover:bg-red-50"
+              >
+                ล้างตัวกรอง
+              </Button>
+            )}
+          </div>
+        </div>
+
         {/* ── 4. Main Data Table Container ── */}
         <div className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded shadow-sm overflow-hidden">
           <div className="overflow-x-auto">
@@ -432,93 +611,109 @@ export default function SAQ110CPage() {
                     </TableCell>
                   </TableRow>
                 ) : (
-                  paginatedList.map((it, idx) => (
-                    <TableRow
-                      key={idx}
-                      className="h-8 py-1 hover:bg-slate-50 dark:hover:bg-slate-800/50 border-b border-slate-200 dark:border-slate-800 text-xs"
-                    >
-                      <TableCell className="text-center text-slate-400 py-1">
-                        {(page - 1) * PAGE_SIZE + idx + 1}
-                      </TableCell>
+                  paginatedList.map((it, idx) => {
+                    const globalIdx = (page - 1) * PAGE_SIZE + idx
+                    const isSelected = selectedRowIndex === globalIdx
+                    return (
+                      <TableRow
+                        key={idx}
+                        onClick={() => setSelectedRowIndex(globalIdx)}
+                        onDoubleClick={(e) => {
+                          e.stopPropagation()
+                          setSelectedRowIndex(globalIdx)
+                          handleOpenVoucher(it)
+                        }}
+                        title="ดับเบิลคลิก หรือกด Enter เพื่อดูรายละเอียดและพิมพ์เอกสาร"
+                        className={cn(
+                          "h-8 py-1 cursor-pointer transition-colors border-b border-slate-200 dark:border-slate-800 text-xs",
+                          isSelected
+                            ? "bg-blue-50/90 dark:bg-blue-950/60 font-medium"
+                            : "hover:bg-slate-50 dark:hover:bg-slate-800/50"
+                        )}
+                      >
+                        <TableCell className="text-center text-slate-400 py-1">
+                          {globalIdx + 1}
+                        </TableCell>
 
-                      {activeTab === "by_date" && (
-                        <>
-                          <TableCell className="text-center font-mono py-1">{it.sale_date}</TableCell>
-                          <TableCell className="text-center font-mono font-medium py-1">{it.doc_no}</TableCell>
-                          <TableCell className="text-center font-mono font-bold text-red-700 dark:text-red-400 py-1">
-                            {it.chassis_no}
-                          </TableCell>
-                          <TableCell className="text-center font-mono py-1">{it.product_code}</TableCell>
-                          <TableCell className="py-1">{it.product_name}</TableCell>
-                          <TableCell className="text-center font-mono font-bold text-red-700 dark:text-red-400 py-1">
-                            {it.customer_code}
-                          </TableCell>
-                          <TableCell className="py-1">{it.customer_name}</TableCell>
-                          <TableCell className="text-right font-mono font-bold py-1">
-                            {formatCurrency(it.sales_amount)}
-                          </TableCell>
-                        </>
-                      )}
+                        {activeTab === "by_date" && (
+                          <>
+                            <TableCell className="text-center font-mono py-1">{it.sale_date}</TableCell>
+                            <TableCell className="text-center font-mono font-medium py-1">{it.doc_no}</TableCell>
+                            <TableCell className="text-center font-mono font-bold text-red-700 dark:text-red-400 py-1">
+                              {it.chassis_no}
+                            </TableCell>
+                            <TableCell className="text-center font-mono py-1">{it.product_code}</TableCell>
+                            <TableCell className="py-1">{it.product_name}</TableCell>
+                            <TableCell className="text-center font-mono font-bold text-red-700 dark:text-red-400 py-1">
+                              {it.customer_code}
+                            </TableCell>
+                            <TableCell className="py-1">{it.customer_name}</TableCell>
+                            <TableCell className="text-right font-mono font-bold py-1">
+                              {formatCurrency(it.sales_amount)}
+                            </TableCell>
+                          </>
+                        )}
 
-                      {activeTab === "by_customer" && (
-                        <>
-                          <TableCell className="text-center font-mono font-bold text-red-700 dark:text-red-400 py-1">
-                            {it.customer_code}
-                          </TableCell>
-                          <TableCell className="font-medium py-1">{it.customer_name}</TableCell>
-                          <TableCell className="text-center font-mono py-1">{it.deal_count}</TableCell>
-                          <TableCell className="text-center font-mono py-1">{it.total_qty}</TableCell>
-                          <TableCell className="text-right font-mono py-1">{formatCurrency(it.mtd_amount)}</TableCell>
-                          <TableCell className="text-right font-mono font-bold text-blue-700 dark:text-blue-400 py-1">
-                            {formatCurrency(it.ytd_amount)}
-                          </TableCell>
-                          <TableCell className="text-center font-mono text-emerald-600 font-medium py-1">
-                            {it.contribution_pct}
-                          </TableCell>
-                        </>
-                      )}
+                        {activeTab === "by_customer" && (
+                          <>
+                            <TableCell className="text-center font-mono font-bold text-red-700 dark:text-red-400 py-1">
+                              {it.customer_code}
+                            </TableCell>
+                            <TableCell className="font-medium py-1">{it.customer_name}</TableCell>
+                            <TableCell className="text-center font-mono py-1">{it.deal_count}</TableCell>
+                            <TableCell className="text-center font-mono py-1">{it.total_qty}</TableCell>
+                            <TableCell className="text-right font-mono py-1">{formatCurrency(it.mtd_amount)}</TableCell>
+                            <TableCell className="text-right font-mono font-bold text-blue-700 dark:text-blue-400 py-1">
+                              {formatCurrency(it.ytd_amount)}
+                            </TableCell>
+                            <TableCell className="text-center font-mono text-emerald-600 font-medium py-1">
+                              {it.contribution_pct}
+                            </TableCell>
+                          </>
+                        )}
 
-                      {activeTab === "by_product" && (
-                        <>
-                          <TableCell className="text-center font-mono font-bold text-red-700 dark:text-red-400 py-1">
-                            {it.product_code}
-                          </TableCell>
-                          <TableCell className="font-medium py-1">{it.product_name}</TableCell>
-                          <TableCell className="text-center font-mono py-1">{it.unit_count}</TableCell>
-                          <TableCell className="text-right font-mono py-1">{formatCurrency(it.avg_price)}</TableCell>
-                          <TableCell className="text-right font-mono py-1">{formatCurrency(it.mtd_amount)}</TableCell>
-                          <TableCell className="text-right font-mono font-bold text-blue-700 dark:text-blue-400 py-1">
-                            {formatCurrency(it.ytd_amount)}
-                          </TableCell>
-                          <TableCell className="text-center font-mono text-emerald-600 font-medium py-1">
-                            {it.contribution_pct}
-                          </TableCell>
-                        </>
-                      )}
+                        {activeTab === "by_product" && (
+                          <>
+                            <TableCell className="text-center font-mono font-bold text-red-700 dark:text-red-400 py-1">
+                              {it.product_code}
+                            </TableCell>
+                            <TableCell className="font-medium py-1">{it.product_name}</TableCell>
+                            <TableCell className="text-center font-mono py-1">{it.unit_count}</TableCell>
+                            <TableCell className="text-right font-mono py-1">{formatCurrency(it.avg_price)}</TableCell>
+                            <TableCell className="text-right font-mono py-1">{formatCurrency(it.mtd_amount)}</TableCell>
+                            <TableCell className="text-right font-mono font-bold text-blue-700 dark:text-blue-400 py-1">
+                              {formatCurrency(it.ytd_amount)}
+                            </TableCell>
+                            <TableCell className="text-center font-mono text-emerald-600 font-medium py-1">
+                              {it.contribution_pct}
+                            </TableCell>
+                          </>
+                        )}
 
-                      {activeTab === "ranking" && (
-                        <>
-                          <TableCell className="text-center font-mono font-bold text-sm text-slate-800 dark:text-slate-100 py-1">
-                            {it.rank}
-                          </TableCell>
-                          <TableCell className="text-center font-mono font-bold text-red-700 dark:text-red-400 py-1">
-                            {it.code}
-                          </TableCell>
-                          <TableCell className="font-medium py-1">{it.name}</TableCell>
-                          <TableCell className="text-center font-mono py-1">{it.units_sold}</TableCell>
-                          <TableCell className="text-right font-mono font-bold text-blue-700 dark:text-blue-400 py-1">
-                            {formatCurrency(it.revenue)}
-                          </TableCell>
-                          <TableCell className="text-center font-mono text-emerald-600 font-medium py-1">
-                            {it.market_share_pct}
-                          </TableCell>
-                          <TableCell className="text-center font-mono text-slate-500 py-1">
-                            {it.cumulative_pct}
-                          </TableCell>
-                        </>
-                      )}
-                    </TableRow>
-                  ))
+                        {activeTab === "ranking" && (
+                          <>
+                            <TableCell className="text-center font-mono font-bold text-sm text-slate-800 dark:text-slate-100 py-1">
+                              {it.rank}
+                            </TableCell>
+                            <TableCell className="text-center font-mono font-bold text-red-700 dark:text-red-400 py-1">
+                              {it.code}
+                            </TableCell>
+                            <TableCell className="font-medium py-1">{it.name}</TableCell>
+                            <TableCell className="text-center font-mono py-1">{it.units_sold}</TableCell>
+                            <TableCell className="text-right font-mono font-bold text-blue-700 dark:text-blue-400 py-1">
+                              {formatCurrency(it.revenue)}
+                            </TableCell>
+                            <TableCell className="text-center font-mono text-emerald-600 font-medium py-1">
+                              {it.market_share_pct}
+                            </TableCell>
+                            <TableCell className="text-center font-mono text-slate-500 py-1">
+                              {it.cumulative_pct}
+                            </TableCell>
+                          </>
+                        )}
+                      </TableRow>
+                    )
+                  })
                 )}
               </TableBody>
             </Table>
@@ -537,7 +732,28 @@ export default function SAQ110CPage() {
                 </strong>{" "}
                 บาท
               </div>
-              <div className="flex items-center gap-1">
+              <div className="flex items-center gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    if (selectedRowIndex !== null) {
+                      const localIdx = selectedRowIndex - (page - 1) * PAGE_SIZE
+                      if (localIdx >= 0 && localIdx < paginatedList.length) {
+                        handleOpenVoucher(paginatedList[localIdx])
+                        return
+                      }
+                    }
+                    if (paginatedList.length > 0) {
+                      handleOpenVoucher(paginatedList[0])
+                    }
+                  }}
+                  className="h-7 text-xs border-blue-300 text-blue-700 hover:bg-blue-50 flex items-center gap-1 mr-1"
+                >
+                  <Eye className="w-3.5 h-3.5 text-blue-600" />
+                  <span>ดูรายละเอียด (Enter)</span>
+                </Button>
                 <Button
                   type="button"
                   variant="outline"
@@ -605,6 +821,32 @@ export default function SAQ110CPage() {
         </div>
 
       </div>
+
+      {/* F4 Lookup Modals & Voucher Dialog */}
+      <CustomerLookupModal
+        open={customerLookupOpen}
+        onOpenChange={setCustomerLookupOpen}
+        onSelect={(cust) => {
+          setCustomerFilter(cust.customer_code)
+          setPage(1)
+        }}
+      />
+
+      <ProductLookupModal
+        open={productLookupOpen}
+        onOpenChange={setProductLookupOpen}
+        onSelect={(prod) => {
+          setProductFilter(prod.product_code)
+          setPage(1)
+        }}
+      />
+
+      <SalVoucherModal
+        open={voucherModalOpen}
+        onOpenChange={setVoucherModalOpen}
+        data={selectedVoucher}
+        programCode="SAQ110C"
+      />
     </div>
   )
 }

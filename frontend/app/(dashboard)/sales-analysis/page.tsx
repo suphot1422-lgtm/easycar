@@ -56,9 +56,14 @@ export default function System13SalesAnalysisPage() {
               13
             </span>
             <div>
-              <h1 className="text-xl font-bold text-slate-900 leading-tight">
-                {system.name} (Sales Analysis System)
-              </h1>
+              <div className="flex items-center gap-2">
+                <h1 className="text-xl font-bold text-slate-900 leading-tight">
+                  {system.name} (Sales Analysis System)
+                </h1>
+                <span className="text-xs px-2 py-0.5 rounded font-mono font-semibold bg-slate-100 text-slate-800 border border-slate-300 hidden sm:inline-flex">
+                  99 — บ.ระยองอีซูซุเซลส์ จก. (00 — สำนักงานใหญ่)
+                </span>
+              </div>
               <p className="text-xs text-slate-500 mt-0.5">
                 โครงสร้างระบบงาน AS/400 (ISZLIB/SALSRC - รวม 11 โปรแกรมวิเคราะห์การขายและสถิติ)
               </p>
