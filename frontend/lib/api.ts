@@ -1,12 +1,23 @@
 const getApiBase = () => {
+  if (typeof window !== "undefined") {
+    if (window.location.hostname !== "localhost" && window.location.hostname !== "127.0.0.1") {
+      return "/api/v1"
+    }
+  }
   const envUrl = process.env.NEXT_PUBLIC_API_URL
+  if (!envUrl || envUrl.includes("localhost:8000")) {
+    if (typeof window !== "undefined" && window.location.hostname !== "localhost" && window.location.hostname !== "127.0.0.1") {
+      return "/api/v1"
+    }
+  }
   if (!envUrl) return "http://localhost:8000/api/v1"
   return envUrl.endsWith("/api/v1") ? envUrl : `${envUrl}/api/v1`
 }
 const API_BASE = getApiBase()
 
 async function fetchAPI<T>(path: string, options?: RequestInit): Promise<T> {
-  const res = await fetch(`${API_BASE}${path}`, {
+  const base = getApiBase()
+  const res = await fetch(`${base}${path}`, {
     headers: { "Content-Type": "application/json", ...options?.headers },
     ...options,
   })
