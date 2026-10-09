@@ -175,8 +175,8 @@ export const MENU_SYSTEMS: SystemSection[] = [
           },
           {
             "id": "setup-cat-2-item-6",
-            "label": "สินค้าและวัตถุดิบคงเหลือ เพื่อตรวจนับสินค้า",
-            "fullLabel": "รายงาน สินค้าและวัตถุดิบคงเหลือ เพื่อตรวจนับสินค้า (ICR310C)",
+            "label": "สินค้าและวัตถุดิบคงเหลือ",
+            "fullLabel": "รายงานสินค้าและวัตถุดิบคงเหลือ (ICR310C)",
             "code": "ICR310C",
             "href": "/setup1/reports?r=ir310",
             "subitems": [
@@ -200,15 +200,15 @@ export const MENU_SYSTEMS: SystemSection[] = [
           },
           {
             "id": "setup-cat-2-item-9",
-            "label": "ความเคลื่อนไหวระบบลูกหนี้",
-            "fullLabel": "รายงานความเคลื่อนไหวระบบลูกหนี้ (SSR210)",
+            "label": "เคลื่อนไหวระบบลูกหนี้",
+            "fullLabel": "รายงานเคลื่อนไหวระบบลูกหนี้ (SSR210)",
             "code": "SSR210",
             "href": "/setup1/reports?r=ssr210"
           },
           {
             "id": "setup-cat-2-item-10",
-            "label": "ความเคลื่อนไหวระบบเจ้าหนี้",
-            "fullLabel": "รายงานความเคลื่อนไหวระบบเจ้าหนี้ (SSR230)",
+            "label": "เคลื่อนไหวระบบเจ้าหนี้",
+            "fullLabel": "รายงานเคลื่อนไหวระบบเจ้าหนี้ (SSR230)",
             "code": "SSR230",
             "href": "/setup1/reports?r=ssr230"
           }

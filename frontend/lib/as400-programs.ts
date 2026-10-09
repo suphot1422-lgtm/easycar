@@ -1353,12 +1353,12 @@ export const AS400_PROGRAM_SPECS: Record<string, ProgramSpec> = {
     "systemName": "กำหนดค่าเริ่มต้นระบบ",
     "systemKey": "setup",
     "category": "รายงาน",
-    "title": "รายงาน สินค้าและวัตถุดิบคงเหลือ เพื่อตรวจนับสินค้า",
-    "fullTitle": "รายงาน สินค้าและวัตถุดิบคงเหลือ เพื่อตรวจนับสินค้า (ICR310C)",
+    "title": "รายงานสินค้าและวัตถุดิบคงเหลือ",
+    "fullTitle": "รายงานสินค้าและวัตถุดิบคงเหลือ (ICR310C)",
     "type": "PRTF",
     "as400Table": "iszdta.BIKIM102",
     "sourceMember": "MONSRC_members\\ICR310S.src",
-    "description": "โปรแกรม รายงาน สินค้าและวัตถุดิบคงเหลือ เพื่อตรวจนับสินค้า ตาม Blueprint AS/400 (ICR310C)",
+    "description": "โปรแกรม รายงานสินค้าและวัตถุดิบคงเหลือ ตาม Blueprint AS/400 (ICR310C)",
     "columns": [
         {
             "key": "status",
@@ -1584,12 +1584,12 @@ export const AS400_PROGRAM_SPECS: Record<string, ProgramSpec> = {
     "systemName": "กำหนดค่าเริ่มต้นระบบ",
     "systemKey": "setup",
     "category": "รายงาน",
-    "title": "รายงานความเคลื่อนไหวระบบลูกหนี้",
-    "fullTitle": "รายงานความเคลื่อนไหวระบบลูกหนี้ (SSR210)",
+    "title": "รายงานเคลื่อนไหวระบบลูกหนี้",
+    "fullTitle": "รายงานเคลื่อนไหวระบบลูกหนี้ (SSR210)",
     "type": "PRTF",
     "as400Table": "iszdta.BIKAM155",
     "sourceMember": "SETSRC_members\\SSR210S.src",
-    "description": "โปรแกรม รายงานความเคลื่อนไหวระบบลูกหนี้ ตาม Blueprint AS/400 (SSR210)",
+    "description": "โปรแกรม รายงานเคลื่อนไหวระบบลูกหนี้ ตาม Blueprint AS/400 (SSR210)",
     "columns": [
         {
             "key": "status",
@@ -1661,12 +1661,12 @@ export const AS400_PROGRAM_SPECS: Record<string, ProgramSpec> = {
     "systemName": "กำหนดค่าเริ่มต้นระบบ",
     "systemKey": "setup",
     "category": "รายงาน",
-    "title": "รายงานความเคลื่อนไหวระบบเจ้าหนี้",
-    "fullTitle": "รายงานความเคลื่อนไหวระบบเจ้าหนี้ (SSR230)",
+    "title": "รายงานเคลื่อนไหวระบบเจ้าหนี้",
+    "fullTitle": "รายงานเคลื่อนไหวระบบเจ้าหนี้ (SSR230)",
     "type": "PRTF",
     "as400Table": "iszdta.BIKYM100",
     "sourceMember": "SETSRC_members\\SSR230S.src",
-    "description": "โปรแกรม รายงานความเคลื่อนไหวระบบเจ้าหนี้ ตาม Blueprint AS/400 (SSR230)",
+    "description": "โปรแกรม รายงานเคลื่อนไหวระบบเจ้าหนี้ ตาม Blueprint AS/400 (SSR230)",
     "columns": [
         {
             "key": "status",
