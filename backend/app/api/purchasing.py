@@ -1083,11 +1083,11 @@ def create_apm110_order(req: APM110OrderCreate, db: Session = Depends(get_db)):
         total_amount = sum(item.amount if item.amount > 0 else (item.qty1 * item.unit_cost1 + item.qty2 * item.unit_cost2) for item in req.items)
 
     first_item = req.items[0] if req.items else None
-    first_prd = (first_item.item_code.strip() if first_item else "")[:20]
-    first_col = (first_item.color_code.strip() if (first_item and first_item.color_code) else "")[:4]
-    first_sty = (first_item.frame_no.strip() if (first_item and first_item.frame_no) else "")[:20]
-    first_ser = (first_item.engine_no.strip() if (first_item and first_item.engine_no) else "")[:20]
-    first_nte = (first_item.note.strip() if (first_item and first_item.note) else "")[:25]
+    clean_prd = (first_item.item_code.strip() if first_item else "")[:20]
+    clean_col = (first_item.color_code.strip() if (first_item and first_item.color_code) else "")[:4]
+    clean_sty = (first_item.frame_no.strip() if (first_item and first_item.frame_no) else "")[:20]
+    clean_ser = (first_item.engine_no.strip() if (first_item and first_item.engine_no) else "")[:20]
+    clean_nte = (first_item.note.strip() if (first_item and first_item.note) else "")[:25]
 
     # Clean and safely truncate header fields to prevent StringDataRightTruncation
     clean_cmp = (req.company_code or "").strip()[:2]
