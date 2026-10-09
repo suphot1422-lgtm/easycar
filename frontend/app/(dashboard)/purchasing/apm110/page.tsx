@@ -408,10 +408,11 @@ export default function APM110Page() {
       const res = await fetch(`${API_BASE}/api/purchasing/apm110/orders/${targetOrderNo}`)
       if (res.ok) {
         const data = await res.json()
+        const h = data.header || data
         setIsEditMode(true)
         setActiveTab("vendor")
-        setOrderNo(String(data.order_no || targetOrderNo))
-        const dtStr = data.order_date_formatted || getTodayAS400Date()
+        setOrderNo(String(h.order_no || targetOrderNo))
+        const dtStr = h.order_date_formatted || getTodayAS400Date()
         setPoDate(dtStr)
         const parts = parseAS400Date(dtStr)
         if (parts) {
@@ -421,20 +422,22 @@ export default function APM110Page() {
         } else {
           setTxnMonth(getCurrentTxnMonth())
         }
-        setCompanyCode(data.company_code || "99")
-        setBranchCode(data.branch_code || "00")
-        setDeptCode(data.dept_code || "01")
-        setWarehouse(data.warehouse_code || "W00")
-        setCreditTerm(Number(data.credit_term || 30))
-        setVatFlag((data.vat_flag || "Y").toUpperCase() === "N" ? "N" : "Y")
-        setOrderType(data.order_type || "P")
-        setReqNo(data.req_no || "")
-        setShipToBranch(data.ship_to_branch || "00")
-        setChangwat(data.changwat_code || "00")
-        setNoteDesc([data.desc1, data.desc2, data.desc3].filter(Boolean).join("\n"))
+        setCompanyCode(h.company_code || "99")
+        setBranchCode(h.branch_code || "00")
+        setDeptCode(h.dept_code || "01")
+        setWarehouse(h.warehouse_code || "W00")
+        const term = Number(h.credit_term || 30)
+        setCreditTerm(term)
+        setDeliveryDueDate(calculateDueDate(dtStr, term))
+        setVatFlag((h.vat_flag || "Y").toUpperCase() === "N" ? "N" : "Y")
+        setOrderType(h.order_type || "P")
+        setReqNo(h.req_no || "")
+        setShipToBranch(h.ship_to_branch || "00")
+        setChangwat(h.changwat_code || "00")
+        setNoteDesc([h.desc1, h.desc2, h.desc3].filter(Boolean).join("\n"))
 
         // PO type based on doc_code
-        if (data.doc_code === "501") {
+        if (h.doc_code === "501") {
           setPoType("Y")
         } else {
           setPoType("N")
@@ -469,9 +472,34 @@ export default function APM110Page() {
         })
         setLineItems(lines)
 
-        // Load vendor info
-        if (data.vendor_code) {
-          await handleSelectVendor(data.vendor_code)
+        // Load vendor info directly from header first
+        const vCode = (h.vendor_code || "").trim()
+        if (vCode) {
+          setVendorCode(vCode)
+          setVendorName(h.vendor_name || h.desc1 || "")
+          setVendorAddress1(h.vendor_address1 || h.desc2 || "")
+          setVendorAddress2(h.vendor_address2 || h.desc3 || "")
+          setTaxBranchLine(h.tax_branch_line || "สำนักงานใหญ่")
+          // Try to enrich from vendor master if exists
+          try {
+            const vRes = await fetch(`${API_BASE}/api/purchasing/apm110/vendor-info?vendor_code=${encodeURIComponent(vCode)}&company_code=${h.company_code || "99"}&dept_code=${h.dept_code || "01"}`)
+            if (vRes.ok) {
+              const vInfo = await vRes.json()
+              if (vInfo.vendor_name_th) setVendorName(vInfo.vendor_name_th)
+              if (vInfo.address1) setVendorAddress1(vInfo.address1)
+              if (vInfo.address2) setVendorAddress2(vInfo.address2)
+              if (vInfo.full_tax_branch_line) setTaxBranchLine(vInfo.full_tax_branch_line)
+              if (vInfo.changwat_code) setChangwat(vInfo.changwat_code)
+            }
+          } catch (e) {
+            // Ignore if vendor not in master
+          }
+        } else {
+          setVendorCode("")
+          setVendorName("")
+          setVendorAddress1("")
+          setVendorAddress2("")
+          setTaxBranchLine("")
         }
 
         setViewMode("form")
@@ -1634,13 +1662,13 @@ export default function APM110Page() {
                       <TableHead className="w-20 text-center px-1 py-1.5 text-[11px]">รหัสสินค้า</TableHead>
                       <TableHead className="w-28 text-left px-1.5 py-1.5 text-[11px]">ชื่อสินค้า</TableHead>
                       <TableHead className="w-12 text-center px-0.5 py-1.5 text-[11px]">รหัสสี</TableHead>
+                      <TableHead className="w-40 text-center px-1 py-1.5 text-[11px]">เลขเครื่อง</TableHead>
                       <TableHead className="w-24 text-center px-1 py-1.5 text-[11px]">คัสซี / เลขตัวถัง</TableHead>
-                      <TableHead className="w-24 text-center px-1 py-1.5 text-[11px]">เลขเครื่อง</TableHead>
                       <TableHead className="w-14 text-right px-0.5 py-1.5 text-[11px]">จำนวน (#1)</TableHead>
                       <TableHead className="w-12 text-right px-0.5 py-1.5 text-[11px]">จำนวน (#2)</TableHead>
                       <TableHead className="w-20 text-right px-1 py-1.5 text-[11px]">ราคา/หน่วย (#1)</TableHead>
                       <TableHead className="w-14 text-right px-0.5 py-1.5 text-[11px]">ราคา (#2)</TableHead>
-                      <TableHead className="min-w-[100px] text-left px-1.5 py-1.5 text-[11px]">คำอธิบายรายการ</TableHead>
+                      <TableHead className="w-28 text-left px-1.5 py-1.5 text-[11px]">คำอธิบายรายการ</TableHead>
                       <TableHead className="w-24 text-right px-1.5 py-1.5 text-[11px]">จำนวนเงิน (บาท)</TableHead>
                       <TableHead className="w-8 text-center px-0.5 py-1.5 text-[11px]">ลบ</TableHead>
                     </TableRow>
@@ -1713,22 +1741,22 @@ export default function APM110Page() {
                               />
                             </TableCell>
 
-                            {/* 5. คลัสซี / เลขตัวถัง (CSS#) */}
-                            <TableCell className="text-center px-1 py-1">
-                              <Input
-                                value={item.chassis_no || ""}
-                                maxLength={20}
-                                onChange={(e) => handleUpdateItemField(targetIndex, "chassis_no", e.target.value)}
-                                className="h-7 text-xs font-mono text-center px-1 w-full bg-white dark:bg-slate-800"
-                              />
-                            </TableCell>
-
-                            {/* 6. เลขเครื่อง (ENG#) */}
+                            {/* 5. เลขเครื่อง (ENG#) - มาก่อนและยาวขึ้นเพื่อเห็นครบ 20 หลัก */}
                             <TableCell className="text-center px-1 py-1">
                               <Input
                                 value={item.engine_no || ""}
                                 maxLength={20}
                                 onChange={(e) => handleUpdateItemField(targetIndex, "engine_no", e.target.value)}
+                                className="h-7 text-xs font-mono text-center px-1 w-full bg-white dark:bg-slate-800"
+                              />
+                            </TableCell>
+
+                            {/* 6. คลัสซี / เลขตัวถัง (CSS#) - สลับมาอยู่หลังเลขเครื่อง */}
+                            <TableCell className="text-center px-1 py-1">
+                              <Input
+                                value={item.chassis_no || ""}
+                                maxLength={20}
+                                onChange={(e) => handleUpdateItemField(targetIndex, "chassis_no", e.target.value)}
                                 className="h-7 text-xs font-mono text-center px-1 w-full bg-white dark:bg-slate-800"
                               />
                             </TableCell>
@@ -1779,12 +1807,12 @@ export default function APM110Page() {
                               />
                             </TableCell>
 
-                            {/* 11. คำอธิบายรายการ (NTE# - ว่างไว้ให้กรอกเองอิสระ) */}
+                            {/* 11. คำอธิบายรายการ (NTE# - สั้นลงตามสั่ง) */}
                             <TableCell className="text-left px-1 py-1 font-medium">
                               <Input
                                 value={item.note || ""}
                                 onChange={(e) => handleUpdateItemField(targetIndex, "note", e.target.value)}
-                                className="h-7 text-xs px-2 w-full bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+                                className="h-7 text-xs px-1.5 w-full bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
                               />
                             </TableCell>
 

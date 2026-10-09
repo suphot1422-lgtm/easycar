@@ -1189,13 +1189,13 @@ export default function APM120Page() {
                       <TableHead className="w-20 text-center px-1 py-1.5 text-[11px]">รหัสสินค้า</TableHead>
                       <TableHead className="w-28 text-left px-1.5 py-1.5 text-[11px]">ชื่อสินค้า</TableHead>
                       <TableHead className="w-12 text-center px-0.5 py-1.5 text-[11px]">รหัสสี</TableHead>
+                      <TableHead className="w-40 text-center px-1 py-1.5 text-[11px]">เลขเครื่อง</TableHead>
                       <TableHead className="w-24 text-center px-1 py-1.5 text-[11px]">คัสซี / เลขตัวถัง</TableHead>
-                      <TableHead className="w-24 text-center px-1 py-1.5 text-[11px]">เลขเครื่อง</TableHead>
                       <TableHead className="w-14 text-right px-0.5 py-1.5 text-[11px]">จำนวน (#1)</TableHead>
                       <TableHead className="w-12 text-right px-0.5 py-1.5 text-[11px]">จำนวน (#2)</TableHead>
                       <TableHead className="w-20 text-right px-1 py-1.5 text-[11px]">ราคา/หน่วย (#1)</TableHead>
                       <TableHead className="w-14 text-right px-0.5 py-1.5 text-[11px]">ราคา (#2)</TableHead>
-                      <TableHead className="min-w-[100px] text-left px-1.5 py-1.5 text-[11px]">คำอธิบายรายการ</TableHead>
+                      <TableHead className="w-28 text-left px-1.5 py-1.5 text-[11px]">คำอธิบายรายการ</TableHead>
                       <TableHead className="w-24 text-right px-1.5 py-1.5 text-[11px]">จำนวนเงิน (บาท)</TableHead>
                       <TableHead className="w-14 text-center px-1 py-1.5 text-[11px]">สถานะ</TableHead>
                     </TableRow>
@@ -1231,14 +1231,14 @@ export default function APM120Page() {
                             {item.color_code || "-"}
                           </TableCell>
 
-                          {/* 5. คลัสซี / เลขตัวถัง */}
-                          <TableCell className="text-center font-mono px-1 py-1 text-[11px]">
-                            {item.chassis_no || "-"}
-                          </TableCell>
-
-                          {/* 6. เลขเครื่อง */}
+                          {/* 5. เลขเครื่อง */}
                           <TableCell className="text-center font-mono px-1 py-1 text-[11px]">
                             {item.engine_no || "-"}
+                          </TableCell>
+
+                          {/* 6. คลัสซี / เลขตัวถัง */}
+                          <TableCell className="text-center font-mono px-1 py-1 text-[11px]">
+                            {item.chassis_no || "-"}
                           </TableCell>
 
                           {/* 7. จำนวนสั่งซื้อ (#1) */}

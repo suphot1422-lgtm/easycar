@@ -833,7 +833,7 @@ def list_apm110_orders(
         d["total_qty"] = int(d.get("total_qty") or 0)
         d["item_count"] = int(d.get("item_count") or 0)
         d["credit_term"] = int(d.get("credit_term") or 0)
-        d["vendor_name"] = d.get("vendor_name") or f"Vendor {d.get('vendor_code')}"
+        d["vendor_name"] = d.get("vendor_name") or d.get("remark") or f"Vendor {d.get('vendor_code')}"
         d["dept_name"] = d.get("dept_name") or f"แผนก {d.get('dept_code')}"
         doc = (d.get("doc_code") or "").strip()
         if doc == "501":
@@ -916,6 +916,14 @@ def get_apm110_order_detail(order_no: int, db: Session = Depends(get_db)):
     d_hdr["desc2"] = (d_hdr.get("DS2OT3") or "").strip()
     d_hdr["desc3"] = (d_hdr.get("DS3OT3") or "").strip()
     d_hdr["vat_flag"] = (d_hdr.get("RECOT3") or "Y").strip()
+
+    # Fallback vendor details from desc1/desc2/desc3 if vendor not found in BIKVM1
+    if not d_hdr.get("vendor_name"):
+        d_hdr["vendor_name"] = d_hdr["desc1"]
+    if not d_hdr.get("vendor_address1"):
+        d_hdr["vendor_address1"] = d_hdr["desc2"]
+    if not d_hdr.get("vendor_address2"):
+        d_hdr["vendor_address2"] = d_hdr["desc3"]
 
     # Look up customer name if CNOOT3 is present
     cust_code = d_hdr["customer_code"]
