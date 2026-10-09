@@ -1,8 +1,8 @@
 "use client"
 
 import React, { createContext, useContext, useState, useEffect, useCallback } from "react"
-import { useRouter } from "next/navigation"
-import { AlertTriangle, LogOut, ShieldAlert } from "lucide-react"
+import { useRouter, usePathname } from "next/navigation"
+import { AlertTriangle, ShieldAlert } from "lucide-react"
 import { Button } from "@/components/ui/button"
 
 export interface ActiveProgramInfo {
@@ -24,9 +24,46 @@ const NavigationGuardContext = createContext<NavigationGuardContextType | undefi
 
 export function NavigationGuardProvider({ children }: { children: React.ReactNode }) {
   const router = useRouter()
+  const pathname = usePathname()
   const [activeProgram, setActiveProgramState] = useState<ActiveProgramInfo | null>(null)
-  const [pendingUrl, setPendingUrl] = useState<string | null>(null)
   const [isModalOpen, setIsModalOpen] = useState(false)
+
+  // ตรวจจับอัตโนมัติเมื่อผู้ใช้มีการพิมพ์ในฟอร์มของโปรแกรมใดๆ
+  useEffect(() => {
+    if (pathname === "/" || pathname === "/dashboard") {
+      setActiveProgramState(null)
+      return
+    }
+
+    const handleFormActivity = (e: Event) => {
+      const target = e.target as HTMLElement
+      if (
+        target &&
+        (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.tagName === "SELECT")
+      ) {
+        const segments = pathname.split("/").filter(Boolean)
+        const lastSegment = segments[segments.length - 1] || "PROGRAM"
+        const progCode = lastSegment.toUpperCase()
+
+        setActiveProgramState(prev => {
+          if (prev && prev.isDirty) return prev
+          return {
+            code: prev?.code || progCode,
+            title: prev?.title || `โปรแกรม ${progCode}`,
+            isDirty: true
+          }
+        })
+      }
+    }
+
+    window.addEventListener("input", handleFormActivity, true)
+    window.addEventListener("change", handleFormActivity, true)
+
+    return () => {
+      window.removeEventListener("input", handleFormActivity, true)
+      window.removeEventListener("change", handleFormActivity, true)
+    }
+  }, [pathname])
 
   const setActiveProgram = useCallback((info: ActiveProgramInfo | null) => {
     setActiveProgramState(info)
@@ -38,19 +75,19 @@ export function NavigationGuardProvider({ children }: { children: React.ReactNod
 
   const clearGuard = useCallback(() => {
     setActiveProgramState(null)
-    setPendingUrl(null)
     setIsModalOpen(false)
   }, [])
 
-  // ตรวจสอบและดักจับการนำทาง (Sidebar, Links)
+  // ตรวจสอบและดักจับการนำทาง (Sidebar, Logo, Links)
   const requestNavigation = useCallback((targetHref: string): boolean => {
+    if (targetHref === pathname) return true
+
     if (activeProgram && activeProgram.isDirty) {
-      setPendingUrl(targetHref)
       setIsModalOpen(true)
-      return false // บล็อกการเปลี่ยนหน้าทันที
+      return false // บล็อกการเปลี่ยนหน้าเด็ดขาด
     }
-    return true // อนุญาตให้ไปได้
-  }, [activeProgram])
+    return true
+  }, [activeProgram, pathname])
 
   // ป้องกันการปิดแท็บหรือรีเฟรชบราวเซอร์ (Browser BeforeUnload)
   useEffect(() => {
@@ -65,18 +102,8 @@ export function NavigationGuardProvider({ children }: { children: React.ReactNod
     return () => window.removeEventListener("beforeunload", handleBeforeUnload)
   }, [activeProgram])
 
-  // เมื่อผู้ใช้เลือก "ยืนยันออกจากโปรแกรม (ทิ้งข้อมูล)"
-  const handleConfirmLeave = () => {
-    const url = pendingUrl
-    clearGuard()
-    if (url) {
-      router.push(url)
-    }
-  }
-
-  // เมื่อผู้ใช้เลือก "อยู่ทำงานต่อในโปรแกรมนี้"
-  const handleCancelLeave = () => {
-    setPendingUrl(null)
+  // เมื่อผู้ใช้กดปุ่มดำ "อยู่ทำงานต่อในโปรแกรมนี้"
+  const handleStay = () => {
     setIsModalOpen(false)
   }
 
@@ -92,9 +119,9 @@ export function NavigationGuardProvider({ children }: { children: React.ReactNod
     >
       {children}
 
-      {/* ════════ AS/400 Navigation Guard Confirmation Modal ════════ */}
+      {/* ════════ AS/400 Strict Navigation Guard Modal (ปุ่มดำปุ่มเดียวเด็ดขาด) ════════ */}
       {isModalOpen && activeProgram && (
-        <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-slate-950/70 backdrop-blur-xs p-4 animate-in fade-in duration-200">
+        <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-slate-950/70 backdrop-blur-xs p-4 animate-in fade-in duration-150">
           <div className="w-full max-w-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-2xl overflow-hidden ring-1 ring-black/10">
             {/* Header */}
             <div className="bg-amber-500/10 border-b border-amber-500/20 px-5 py-3.5 flex items-center gap-3">
@@ -128,28 +155,14 @@ export function NavigationGuardProvider({ children }: { children: React.ReactNod
                   หากออกจากโปรแกรมนี้ ข้อมูลที่กำลังกรอกหรือทำรายการตัดยอดค้างอยู่จะถูกยกเลิกทั้งหมด
                 </p>
               </div>
-
-              <div className="bg-slate-100 dark:bg-slate-800/60 p-2.5 rounded-md text-[11px] text-slate-600 dark:text-slate-400 font-medium">
-                💡 <strong>มาตรฐาน AS/400:</strong> หากต้องการออกจากโปรแกรมอย่างถูกต้อง กรุณากดปุ่ม <span className="font-mono font-bold text-slate-900 dark:text-slate-200 bg-white dark:bg-slate-700 px-1.5 py-0.5 rounded border border-slate-300 dark:border-slate-600">F3 — ออกจากโปรแกรม</span>
-              </div>
             </div>
 
-            {/* Actions */}
-            <div className="px-5 py-3.5 bg-slate-50 dark:bg-slate-950/50 border-t border-slate-200 dark:border-slate-800 flex items-center justify-end gap-2.5">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={handleConfirmLeave}
-                className="h-8 text-xs font-medium text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 border-rose-200 dark:border-rose-800"
-              >
-                <LogOut className="h-3.5 w-3.5 mr-1" />
-                ยืนยันออกจากโปรแกรม (ทิ้งข้อมูล)
-              </Button>
-
+            {/* Actions: ปุ่มสีดำปุ่มเดียวเด็ดขาด */}
+            <div className="px-5 py-3.5 bg-slate-50 dark:bg-slate-950/50 border-t border-slate-200 dark:border-slate-800 flex items-center justify-end">
               <Button
                 size="sm"
-                onClick={handleCancelLeave}
-                className="h-8 text-xs font-bold px-4 bg-slate-900 hover:bg-slate-800 text-white dark:bg-slate-100 dark:hover:bg-white dark:text-slate-900 shadow-sm"
+                onClick={handleStay}
+                className="h-8 text-xs font-bold px-5 bg-slate-900 hover:bg-slate-800 text-white dark:bg-slate-100 dark:hover:bg-white dark:text-slate-900 shadow-sm"
               >
                 อยู่ทำงานต่อในโปรแกรมนี้
               </Button>
