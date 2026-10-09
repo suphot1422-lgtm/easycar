@@ -678,37 +678,48 @@ def search_apm110_customers(
 
 @router.get("/apm110/products")
 def search_apm110_products(
+    po_type: Optional[str] = Query(None),
     search: Optional[str] = Query(None),
     limit: int = Query(50, ge=1, le=200),
     db: Session = Depends(get_db),
 ):
     """
-    Search Products for APM110 (BIKPM1)
+    Search Products for APM110 (BIKPM1) filtered by po_type:
+    - Y (Car): ITCPM1 IN ('1', '2', '3', '4', '5', '6', '7')
+    - N (Other): ITCPM1 NOT IN ('1', '2', '3', '4', '5', '6', '7') or NULL
     """
-    where_cond = 'WHERE TRIM("ITNPM1") IS NOT NULL AND TRIM("ITNPM1") != \'\''
+    where_cond = 'WHERE TRIM(p."ITNPM1") IS NOT NULL AND TRIM(p."ITNPM1") != \'\''
     lim = int(limit) if str(type(limit)).find("Query") == -1 else 50
     params: Dict[str, Any] = {"lim": lim}
 
+    if po_type and po_type.strip().upper() == "Y":
+        where_cond += ' AND TRIM(p."ITCPM1") IN (\'1\', \'2\', \'3\', \'4\', \'5\', \'6\', \'7\')'
+    elif po_type and po_type.strip().upper() == "N":
+        where_cond += ' AND (TRIM(p."ITCPM1") NOT IN (\'1\', \'2\', \'3\', \'4\', \'5\', \'6\', \'7\') OR p."ITCPM1" IS NULL)'
+
     if isinstance(search, str) and search.strip():
         s = f"%{search.strip()}%"
-        where_cond += ' AND (TRIM("ITNPM1") ILIKE :s OR TRIM("TN1PM1") ILIKE :s OR TRIM("EN1PM1") ILIKE :s)'
+        where_cond += ' AND (TRIM(p."ITNPM1") ILIKE :s OR TRIM(p."TN1PM1") ILIKE :s OR TRIM(p."EN1PM1") ILIKE :s)'
         params["s"] = s
 
     sql = text(f"""
         SELECT 
-            TRIM("ITNPM1") AS product_code,
-            TRIM("TN1PM1") AS name_th,
-            TRIM("EN1PM1") AS name_en,
-            TRIM("UT1PM1") AS unit1,
-            TRIM("UT2PM1") AS unit2,
-            COALESCE("UC1PM1", 0) AS cost1,
-            COALESCE("UC2PM1", 0) AS cost2,
-            COALESCE("UP1PM1", 0) AS price1,
-            COALESCE("UP2PM1", 0) AS price2,
-            TRIM("WHSPM1") AS default_warehouse
-        FROM iszdta."BIKPM1"
+            TRIM(p."ITNPM1") AS product_code,
+            TRIM(p."TN1PM1") AS name_th,
+            TRIM(p."EN1PM1") AS name_en,
+            TRIM(p."ITCPM1") AS item_type,
+            COALESCE(TRIM(itc."TNMCDE"), '') AS item_type_name,
+            TRIM(p."UT1PM1") AS unit1,
+            TRIM(p."UT2PM1") AS unit2,
+            COALESCE(p."UC1PM1", 0) AS cost1,
+            COALESCE(p."UC2PM1", 0) AS cost2,
+            COALESCE(p."UP1PM1", 0) AS price1,
+            COALESCE(p."UP2PM1", 0) AS price2,
+            TRIM(p."WHSPM1") AS default_warehouse
+        FROM iszdta."BIKPM1" p
+        LEFT JOIN iszdta."BIKCDE" itc ON itc."CIDCDE" = 'IT' AND TRIM(itc."CNOCDE") = TRIM(p."ITCPM1")
         {where_cond}
-        ORDER BY TRIM("ITNPM1") ASC
+        ORDER BY TRIM(p."ITNPM1") ASC
         LIMIT :lim
     """)
     rows = db.execute(sql, params).mappings().fetchall()

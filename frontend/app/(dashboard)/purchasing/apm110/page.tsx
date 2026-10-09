@@ -86,6 +86,8 @@ interface ProductItem {
   product_code: string
   name_th: string
   name_en?: string
+  item_type?: string
+  item_type_name?: string
   unit1?: string
   cost1: number
   price1: number
@@ -567,7 +569,7 @@ export default function APM110Page() {
     const cleanCode = (code || "").trim().toUpperCase()
     if (!cleanCode) return
     try {
-      const res = await fetch(`${API_BASE}/api/purchasing/apm110/products?search=${encodeURIComponent(cleanCode)}&limit=10`)
+      const res = await fetch(`${API_BASE}/api/purchasing/apm110/products?po_type=${poType}&search=${encodeURIComponent(cleanCode)}&limit=10`)
       if (res.ok) {
         const list: ProductItem[] = await res.json()
         const exact = list.find((p) => p.product_code.trim().toUpperCase() === cleanCode) || list[0]
@@ -586,6 +588,10 @@ export default function APM110Page() {
             }
             setLineItems(updated)
           }
+        } else {
+          alert(poType === "Y"
+            ? `รหัสสินค้า "${cleanCode}" ไม่ใช่สินค้าหมวดรถยนต์ (ประเภท 1-7 ตาม AS/400)`
+            : `รหัสสินค้า "${cleanCode}" เป็นสินค้าหมวดรถยนต์ ไม่สามารถสั่งซื้อในหมวดทั่วไปได้`)
         }
       }
     } catch (e) {
@@ -776,7 +782,7 @@ export default function APM110Page() {
     setProductModalOpen(true)
     setLoadingProducts(true)
     try {
-      const res = await fetch(`${API_BASE}/api/purchasing/apm110/products?search=${encodeURIComponent(productSearch)}&limit=100`)
+      const res = await fetch(`${API_BASE}/api/purchasing/apm110/products?po_type=${poType}&search=${encodeURIComponent(productSearch)}&limit=100`)
       if (res.ok) {
         const data = await res.json()
         setProductList(data || [])
@@ -791,7 +797,7 @@ export default function APM110Page() {
   const handleSearchProducts = async () => {
     setLoadingProducts(true)
     try {
-      const res = await fetch(`${API_BASE}/api/purchasing/apm110/products?search=${encodeURIComponent(productSearch)}&limit=100`)
+      const res = await fetch(`${API_BASE}/api/purchasing/apm110/products?po_type=${poType}&search=${encodeURIComponent(productSearch)}&limit=100`)
       if (res.ok) {
         const data = await res.json()
         setProductList(data || [])
@@ -2093,9 +2099,18 @@ export default function APM110Page() {
       <Dialog open={productModalOpen} onOpenChange={setProductModalOpen}>
         <DialogContent className="max-w-3xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 text-slate-900 dark:text-slate-100">
           <DialogHeader>
-            <DialogTitle className="text-base font-bold flex items-center gap-2">
-              <ShoppingCart className="w-5 h-5 text-blue-600" />
-              <span>เลือกรายการสินค้า / ชิ้นส่วนอะไหล่</span>
+            <DialogTitle className="text-base font-bold flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <ShoppingCart className="w-5 h-5 text-blue-600" />
+                <span>
+                  {poType === "Y" 
+                    ? "เลือกรายการสินค้า — หมวดรถยนต์ (ประเภท 1-7 ตาม AS/400)" 
+                    : "เลือกรายการสินค้า — หมวดทั่วไป (วัสดุ/ค่าใช้จ่าย/อุปกรณ์สำนักงาน)"}
+                </span>
+              </div>
+              <Badge variant={poType === "Y" ? "default" : "secondary"} className={poType === "Y" ? "bg-amber-600 text-white text-[11px]" : "text-[11px]"}>
+                {poType === "Y" ? "หมวดรถยนต์ (Car)" : "หมวดทั่วไป (Other)"}
+              </Badge>
             </DialogTitle>
           </DialogHeader>
 
@@ -2123,23 +2138,24 @@ export default function APM110Page() {
               <Table>
                 <TableHeader className="bg-slate-100 dark:bg-slate-800 text-[11px] sticky top-0">
                   <TableRow>
-                    <TableHead className="w-28 text-center">รหัสสินค้า</TableHead>
+                    <TableHead className="w-24 text-center">รหัสสินค้า</TableHead>
                     <TableHead>ชื่อสินค้า / คำอธิบาย</TableHead>
-                    <TableHead className="w-20 text-center">หน่วย</TableHead>
-                    <TableHead className="w-28 text-right">ราคาทุน</TableHead>
-                    <TableHead className="w-20 text-center">เลือก</TableHead>
+                    <TableHead className="w-32 text-center">ประเภทสินค้า</TableHead>
+                    <TableHead className="w-16 text-center">หน่วย</TableHead>
+                    <TableHead className="w-24 text-right">ราคาทุน</TableHead>
+                    <TableHead className="w-16 text-center">เลือก</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {loadingProducts ? (
                     <TableRow>
-                      <TableCell colSpan={5} className="text-center py-6 text-slate-500">
+                      <TableCell colSpan={6} className="text-center py-6 text-slate-500">
                         กำลังค้นหารายการสินค้า...
                       </TableCell>
                     </TableRow>
                   ) : productList.length === 0 ? (
                     <TableRow>
-                      <TableCell colSpan={5} className="text-center py-6 text-slate-500">
+                      <TableCell colSpan={6} className="text-center py-6 text-slate-500">
                         ไม่พบข้อมูลสินค้า
                       </TableCell>
                     </TableRow>
@@ -2154,6 +2170,11 @@ export default function APM110Page() {
                           {p.product_code}
                         </TableCell>
                         <TableCell className="font-medium">{p.name_th}</TableCell>
+                        <TableCell className="text-center">
+                          <Badge variant="outline" className="text-[10px] px-1.5 py-0 font-normal">
+                            {p.item_type_name || (p.item_type ? `ประเภท ${p.item_type}` : "-")}
+                          </Badge>
+                        </TableCell>
                         <TableCell className="text-center font-mono">{p.unit1 || "-"}</TableCell>
                         <TableCell className="text-right font-mono font-bold">{formatCurrency(p.cost1)}</TableCell>
                         <TableCell className="text-center">
