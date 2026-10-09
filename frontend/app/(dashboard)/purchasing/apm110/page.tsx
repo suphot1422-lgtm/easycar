@@ -641,17 +641,25 @@ export default function APM110Page() {
     try {
       const docCode = poType === "Y" ? "501" : "502"
       const descLines = noteDesc.split("\n")
+      const parsedOrderNo = isEditMode && orderNo && orderNo !== "undefined" ? Number(orderNo) : undefined
 
       const payload = {
+        po_type: poType,
+        trans_month: txnMonth || getCurrentTxnMonth(),
         doc_code: docCode,
         company_code: companyCode,
         branch_code: branchCode,
         dept_code: deptCode,
+        order_no: parsedOrderNo,
+        existing_order_no: parsedOrderNo,
         vendor_code: vendorCode,
         order_date: poDate,
         credit_term: creditTerm,
+        due_date: deliveryDueDate,
         order_type: orderType,
         warehouse_code: warehouse,
+        ship_to_company: companyCode,
+        ship_to_branch: shipToBranch,
         vat_flag: vatFlag,
         currency_code: "BHT",
         exchange_rate: 1.0,
@@ -667,7 +675,9 @@ export default function APM110Page() {
         desc2: descLines[1] || "",
         desc3: descLines[2] || "",
         is_edit: isEditMode,
-        existing_order_no: isEditMode && orderNo && orderNo !== "undefined" ? Number(orderNo) : undefined,
+        total_amount: subTotal,
+        vat_amount: vatAmount,
+        net_amount: grandTotal,
         items: lineItems.map((it, idx) => ({
           seq_no: it.seq_no || idx + 1,
           item_code: it.item_code,
@@ -718,12 +728,12 @@ export default function APM110Page() {
 
         setPrintModalOpen(true)
       } else {
-        const err = await res.json()
-        alert(`เกิดข้อผิดพลาดในการบันทึก: ${err.detail || "ไม่สามารถบันทึกได้"}`)
+        const err = await res.json().catch(() => null)
+        alert(`เกิดข้อผิดพลาดในการบันทึก: ${err?.detail || err?.message || res.statusText || "ไม่สามารถบันทึกได้"}`)
       }
-    } catch (e) {
+    } catch (e: any) {
       console.error("Save error", e)
-      alert("เกิดข้อผิดพลาดในการเชื่อมต่อเซิร์ฟเวอร์")
+      alert(`เกิดข้อผิดพลาดในการเชื่อมต่อเซิร์ฟเวอร์: ${e?.message || e}`)
     } finally {
       setSaving(false)
     }

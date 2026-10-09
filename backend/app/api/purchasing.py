@@ -316,6 +316,7 @@ class APM110OrderCreate(BaseModel):
     company_code: str = "99"
     branch_code: str = "00"
     order_no: Optional[int] = None
+    existing_order_no: Optional[int] = None
     vendor_code: str
     dept_code: str = "01"
     order_date: str  # DD/MM/YY
@@ -1019,7 +1020,10 @@ def create_apm110_order(req: APM110OrderCreate, db: Session = Depends(get_db)):
     Create or Update Purchase Order Header (BIKOT3) & Line Items (BIKOM3), and update BIKNB1
     """
     # 1. Determine or validate PO Number
-    po_num = req.order_no
+    po_num = req.order_no or req.existing_order_no
+    if req.is_edit and (not po_num or po_num <= 0):
+        raise HTTPException(status_code=400, detail="กรุณาระบุเลขที่ใบสั่งซื้อสำหรับการแก้ไข")
+
     month_val = 9
     year_val = 26
     if "/" in req.trans_month:
@@ -1062,123 +1066,145 @@ def create_apm110_order(req: APM110OrderCreate, db: Session = Depends(get_db)):
     order_date_num = parse_dmy_to_yymmdd(req.order_date)
     invoice_date_num = parse_dmy_to_yymmdd(req.invoice_date)
     total_qty = sum(item.qty1 for item in req.items)
+    
+    total_amount = req.total_amount
+    if not total_amount or total_amount <= 0:
+        total_amount = sum(item.amount if item.amount > 0 else (item.qty1 * item.unit_cost1 + item.qty2 * item.unit_cost2) for item in req.items)
 
-    if req.is_edit and po_num:
-        # Update existing BIKOT3
-        sql_upd_ot3 = text("""
-            UPDATE iszdta."BIKOT3"
-            SET "ODTOT3" = :odt, "DEPOT3" = :dep, "VNOOT3" = :vno, "CRTOT3" = :crt,
-                "QO1OT3" = :qty, "UC1OT3" = :amt, "CYTOT3" = :cur, "CYROT3" = :exg,
-                "TWHOT3" = :twh, "STOOT3" = :sto, "SBNOT3" = :sbn, "ORTOT3" = :ort,
-                "AREOT3" = :are, "SUBOT3" = :sub, "AMPOT3" = :amp, "LCOT3" = :lc,
-                "SDTOT3" = :sdt, "CNOOT3" = :cno, "RECOT3" = :rec,
-                "DS1OT3" = :ds1, "DS2OT3" = :ds2, "DS3OT3" = :ds3
-            WHERE "ORDOT3" = :ord
-        """)
-        db.execute(sql_upd_ot3, {
-            "ord": po_num, "odt": order_date_num, "dep": req.dept_code.strip(),
-            "vno": req.vendor_code.strip(), "crt": req.credit_term, "qty": total_qty,
-            "amt": req.total_amount, "cur": req.currency_code.strip(), "exg": req.exchange_rate,
-            "twh": req.warehouse_code.strip(), "sto": req.ship_to_company.strip(),
-            "sbn": req.ship_to_branch.strip(), "ort": req.order_type.strip(),
-            "are": req.area_code or "", "sub": req.sub_area_code or "",
-            "amp": req.changwat_code or "00", "lc": req.invoice_no or "",
-            "sdt": invoice_date_num, "cno": req.customer_code or "",
-            "rec": req.vat_flag or "Y",
-            "ds1": req.desc1 or "", "ds2": req.desc2 or "", "ds3": req.desc3 or "",
-        })
-        # Delete old lines in BIKOM3 to replace
-        db.execute(text('DELETE FROM iszdta."BIKOM3" WHERE "ORDOM3" = :ord'), {"ord": po_num})
-    else:
-        # Insert BIKOT3 Header
-        sql_ins_ot3 = text("""
-            INSERT INTO iszdta."BIKOT3" (
-                "STSOT3", "YAROT3", "CMPOT3", "BRNOT3", "DCDOT3", "ORDOT3", "SEQOT3",
-                "ODTOT3", "DEPOT3", "VNOOT3", "CRTOT3", "QO1OT3", "UC1OT3",
-                "CYTOT3", "CYROT3", "TWHOT3", "STOOT3", "SBNOT3", "ORTOT3",
-                "AREOT3", "SUBOT3", "AMPOT3", "LCOT3", "SDTOT3", "CNOOT3", "RECOT3",
-                "PRTOT3", "USROT3", "DS1OT3", "DS2OT3", "DS3OT3"
+    first_item = req.items[0] if req.items else None
+    first_prd = first_item.item_code.strip() if first_item else ""
+    first_col = first_item.color_code.strip() if (first_item and first_item.color_code) else ""
+    first_sty = first_item.frame_no.strip() if (first_item and first_item.frame_no) else ""
+    first_ser = first_item.engine_no.strip() if (first_item and first_item.engine_no) else ""
+    first_nte = first_item.note.strip() if (first_item and first_item.note) else ""
+
+    try:
+        if req.is_edit and po_num:
+            # Update existing BIKOT3
+            sql_upd_ot3 = text("""
+                UPDATE iszdta."BIKOT3"
+                SET "ODTOT3" = :odt, "DEPOT3" = :dep, "VNOOT3" = :vno, "CRTOT3" = :crt,
+                    "QO1OT3" = :qty, "UC1OT3" = :amt, "CYTOT3" = :cur, "CYROT3" = :exg,
+                    "TWHOT3" = :twh, "STOOT3" = :sto, "SBNOT3" = :sbn, "ORTOT3" = :ort,
+                    "AREOT3" = :are, "SUBOT3" = :sub, "AMPOT3" = :amp, "LCOT3" = :lc,
+                    "SDTOT3" = :sdt, "CNOOT3" = :cno, "RECOT3" = :rec,
+                    "DS1OT3" = :ds1, "DS2OT3" = :ds2, "DS3OT3" = :ds3,
+                    "PRDOT3" = :prd, "COLOT3" = :col, "STYOT3" = :sty, "SEROT3" = :ser,
+                    "NTEOT3" = :nte
+                WHERE "ORDOT3" = :ord
+            """)
+            db.execute(sql_upd_ot3, {
+                "ord": po_num, "odt": order_date_num, "dep": req.dept_code.strip(),
+                "vno": req.vendor_code.strip(), "crt": req.credit_term, "qty": total_qty,
+                "amt": total_amount, "cur": req.currency_code.strip(), "exg": req.exchange_rate,
+                "twh": req.warehouse_code.strip(), "sto": req.ship_to_company.strip(),
+                "sbn": req.ship_to_branch.strip(), "ort": req.order_type.strip(),
+                "are": req.area_code or "", "sub": req.sub_area_code or "",
+                "amp": req.changwat_code or "00", "lc": req.invoice_no or "",
+                "sdt": invoice_date_num, "cno": req.customer_code or "",
+                "rec": req.vat_flag or "Y",
+                "ds1": req.desc1 or "", "ds2": req.desc2 or "", "ds3": req.desc3 or "",
+                "prd": first_prd, "col": first_col, "sty": first_sty, "ser": first_ser, "nte": first_nte
+            })
+            # Delete old lines in BIKOM3 to replace
+            db.execute(text('DELETE FROM iszdta."BIKOM3" WHERE "ORDOM3" = :ord'), {"ord": po_num})
+        else:
+            # Insert BIKOT3 Header
+            sql_ins_ot3 = text("""
+                INSERT INTO iszdta."BIKOT3" (
+                    "STSOT3", "YAROT3", "CMPOT3", "BRNOT3", "DCDOT3", "ORDOT3", "SEQOT3",
+                    "ODTOT3", "DEPOT3", "VNOOT3", "CRTOT3", "QO1OT3", "UC1OT3",
+                    "CYTOT3", "CYROT3", "TWHOT3", "STOOT3", "SBNOT3", "ORTOT3",
+                    "AREOT3", "SUBOT3", "AMPOT3", "LCOT3", "SDTOT3", "CNOOT3", "RECOT3",
+                    "PRDOT3", "COLOT3", "STYOT3", "SEROT3", "NTEOT3",
+                    "PRTOT3", "USROT3", "DS1OT3", "DS2OT3", "DS3OT3"
+                ) VALUES (
+                    'A', :yar, :cmp, :brn, :dcd, :ord, 1,
+                    :odt, :dep, :vno, :crt, :qty, :amt,
+                    :cur, :exg, :twh, :sto, :sbn, :ort,
+                    :are, :sub, :amp, :lc, :sdt, :cno, :rec,
+                    :prd, :col, :sty, :ser, :nte,
+                    'Y', 'ADMIN', :ds1, :ds2, :ds3
+                )
+            """)
+            db.execute(sql_ins_ot3, {
+                "yar": year_val, "cmp": req.company_code.strip(), "brn": req.branch_code.strip(),
+                "dcd": req.doc_code.strip(), "ord": po_num, "odt": order_date_num,
+                "dep": req.dept_code.strip(), "vno": req.vendor_code.strip(), "crt": req.credit_term,
+                "qty": total_qty, "amt": total_amount, "cur": req.currency_code.strip(),
+                "exg": req.exchange_rate, "twh": req.warehouse_code.strip(),
+                "sto": req.ship_to_company.strip(), "sbn": req.ship_to_branch.strip(),
+                "ort": req.order_type.strip(),
+                "are": req.area_code or "", "sub": req.sub_area_code or "",
+                "amp": req.changwat_code or "00", "lc": req.invoice_no or "",
+                "sdt": invoice_date_num, "cno": req.customer_code or "",
+                "rec": req.vat_flag or "Y",
+                "ds1": req.desc1 or "", "ds2": req.desc2 or "", "ds3": req.desc3 or "",
+                "prd": first_prd, "col": first_col, "sty": first_sty, "ser": first_ser, "nte": first_nte
+            })
+
+        # Insert BIKOM3 Items
+        sql_ins_om3 = text("""
+            INSERT INTO iszdta."BIKOM3" (
+                "STSOM3", "YAROM3", "CMPOM3", "BRNOM3", "DCDOM3", "ORDOM3", "SEQOM3",
+                "ODTOM3", "DEPOM3", "VNOOM3", "CRTOM3", "PRCOM3", "PRDOM3",
+                "COLOM3", "STYOM3", "SEROM3", "QO1OM3", "QO2OM3", "UC1OM3",
+                "UC2OM3", "CYTOM3", "CYROM3", "TWHOM3", "NTEOM3", "ORTOM3",
+                "AREOM3", "SUBOM3", "AMPOM3", "LCOM3", "SDTOM3", "CNOOM3", "RECOM3"
             ) VALUES (
-                'A', :yar, :cmp, :brn, :dcd, :ord, 1,
-                :odt, :dep, :vno, :crt, :qty, :amt,
-                :cur, :exg, :twh, :sto, :sbn, :ort,
-                :are, :sub, :amp, :lc, :sdt, :cno, :rec,
-                'Y', 'ADMIN', :ds1, :ds2, :ds3
+                'A', :yar, :cmp, :brn, :dcd, :ord, :seq,
+                :odt, :dep, :vno, :crt, :prc, :prd,
+                :col, :sty, :ser, :q1, :q2, :u1,
+                :u2, :cur, :exg, :twh, :nte, :ort,
+                :are, :sub, :amp, :lc, :sdt, :cno, :rec
             )
         """)
-        db.execute(sql_ins_ot3, {
-            "yar": year_val, "cmp": req.company_code.strip(), "brn": req.branch_code.strip(),
-            "dcd": req.doc_code.strip(), "ord": po_num, "odt": order_date_num,
-            "dep": req.dept_code.strip(), "vno": req.vendor_code.strip(), "crt": req.credit_term,
-            "qty": total_qty, "amt": req.total_amount, "cur": req.currency_code.strip(),
-            "exg": req.exchange_rate, "twh": req.warehouse_code.strip(),
-            "sto": req.ship_to_company.strip(), "sbn": req.ship_to_branch.strip(),
-            "ort": req.order_type.strip(),
-            "are": req.area_code or "", "sub": req.sub_area_code or "",
-            "amp": req.changwat_code or "00", "lc": req.invoice_no or "",
-            "sdt": invoice_date_num, "cno": req.customer_code or "",
-            "rec": req.vat_flag or "Y",
-            "ds1": req.desc1 or "", "ds2": req.desc2 or "", "ds3": req.desc3 or "",
-        })
 
-    # Insert BIKOM3 Items
-    sql_ins_om3 = text("""
-        INSERT INTO iszdta."BIKOM3" (
-            "STSOM3", "YAROM3", "CMPOM3", "BRNOM3", "DCDOM3", "ORDOM3", "SEQOM3",
-            "ODTOM3", "DEPOM3", "VNOOM3", "CRTOM3", "PRCOM3", "PRDOM3",
-            "COLOM3", "STYOM3", "SEROM3", "QO1OM3", "QO2OM3", "UC1OM3",
-            "UC2OM3", "CYTOM3", "CYROT3", "TWHOM3", "NTEOM3", "ORTOM3",
-            "AREOM3", "SUBOM3", "AMPOM3", "LCOM3", "SDTOM3", "CNOOM3", "RECOM3"
-        ) VALUES (
-            'A', :yar, :cmp, :brn, :dcd, :ord, :seq,
-            :odt, :dep, :vno, :crt, :prc, :prd,
-            :col, :sty, :ser, :q1, :q2, :u1,
-            :u2, :cur, :exg, :twh, :nte, :ort,
-            :are, :sub, :amp, :lc, :sdt, :cno, :rec
-        )
-    """)
+        for idx, item in enumerate(req.items, start=1):
+            item_brn = item.branch_code.strip() if item.branch_code else req.branch_code.strip()
+            item_dep = item.dept_code.strip() if item.dept_code else req.dept_code.strip()
+            db.execute(sql_ins_om3, {
+                "yar": year_val, "cmp": req.company_code.strip(), "brn": item_brn,
+                "dcd": req.doc_code.strip(), "ord": po_num,
+                "seq": item.seq_no if item.seq_no > 0 else idx,
+                "odt": order_date_num, "dep": item_dep, "vno": req.vendor_code.strip(),
+                "crt": req.credit_term, "prc": "P", "prd": item.item_code.strip(),
+                "col": item.color_code.strip() if item.color_code else "",
+                "sty": item.frame_no.strip() if item.frame_no else "",
+                "ser": item.engine_no.strip() if item.engine_no else "",
+                "q1": item.qty1, "q2": item.qty2, "u1": item.unit_cost1, "u2": item.unit_cost2,
+                "cur": req.currency_code.strip(), "exg": req.exchange_rate,
+                "twh": req.warehouse_code.strip(), "nte": item.note or "", "ort": req.order_type.strip(),
+                "are": req.area_code or "", "sub": req.sub_area_code or "",
+                "amp": req.changwat_code or "00", "lc": req.invoice_no or "",
+                "sdt": invoice_date_num, "cno": req.customer_code or "",
+                "rec": req.vat_flag or "Y",
+            })
 
-    for idx, item in enumerate(req.items, start=1):
-        item_brn = item.branch_code.strip() if item.branch_code else req.branch_code.strip()
-        item_dep = item.dept_code.strip() if item.dept_code else req.dept_code.strip()
-        db.execute(sql_ins_om3, {
-            "yar": year_val, "cmp": req.company_code.strip(), "brn": item_brn,
-            "dcd": req.doc_code.strip(), "ord": po_num,
-            "seq": item.seq_no if item.seq_no > 0 else idx,
-            "odt": order_date_num, "dep": item_dep, "vno": req.vendor_code.strip(),
-            "crt": req.credit_term, "prc": "P", "prd": item.item_code.strip(),
-            "col": item.color_code.strip() if item.color_code else "",
-            "sty": item.frame_no.strip() if item.frame_no else "",
-            "ser": item.engine_no.strip() if item.engine_no else "",
-            "q1": item.qty1, "q2": item.qty2, "u1": item.unit_cost1, "u2": item.unit_cost2,
-            "cur": req.currency_code.strip(), "exg": req.exchange_rate,
-            "twh": req.warehouse_code.strip(), "nte": item.note or "", "ort": req.order_type.strip(),
-            "are": req.area_code or "", "sub": req.sub_area_code or "",
-            "amp": req.changwat_code or "00", "lc": req.invoice_no or "",
-            "sdt": invoice_date_num, "cno": req.customer_code or "",
-            "rec": req.vat_flag or "Y",
-        })
+        # Update BIKNB1 if new PO
+        if not req.is_edit:
+            col_name = f"N{str(month_val).zfill(2)}NB1"
+            sql_upd_nb1 = text(f"""
+                UPDATE iszdta."BIKNB1"
+                SET "{col_name}" = :num
+                WHERE TRIM("CMPNB1") = :cmp
+                  AND TRIM("BRNNB1") = :brn
+                  AND TRIM("DCDNB1") = :dcd
+                  AND "YARNB1" = :yar
+            """)
+            db.execute(sql_upd_nb1, {
+                "num": po_num,
+                "cmp": req.company_code.strip(),
+                "brn": req.branch_code.strip(),
+                "dcd": req.doc_code.strip(),
+                "yar": year_val,
+            })
 
-    # Update BIKNB1 if new PO
-    if not req.is_edit:
-        col_name = f"N{str(month_val).zfill(2)}NB1"
-        sql_upd_nb1 = text(f"""
-            UPDATE iszdta."BIKNB1"
-            SET "{col_name}" = :num
-            WHERE TRIM("CMPNB1") = :cmp
-              AND TRIM("BRNNB1") = :brn
-              AND TRIM("DCDNB1") = :dcd
-              AND "YARNB1" = :yar
-        """)
-        db.execute(sql_upd_nb1, {
-            "num": po_num,
-            "cmp": req.company_code.strip(),
-            "brn": req.branch_code.strip(),
-            "dcd": req.doc_code.strip(),
-            "yar": year_val,
-        })
-
-    db.commit()
+        db.commit()
+    except Exception as e:
+        db.rollback()
+        print(f"Error in create_apm110_order: {e}")
+        raise HTTPException(status_code=500, detail=f"เกิดข้อผิดพลาดในการบันทึก: {str(e)}")
 
     action_msg = "แก้ไข" if req.is_edit else "บันทึก"
     return {
