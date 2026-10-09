@@ -107,6 +107,21 @@ function calculateDueDate(poDateStr: string, days: number): string {
   return `${dd}/${mm}/${yy}`
 }
 
+function getTodayAS400Date(): string {
+  const d = new Date()
+  const dd = String(d.getDate()).padStart(2, "0")
+  const mm = String(d.getMonth() + 1).padStart(2, "0")
+  const yy = String(d.getFullYear()).slice(-2)
+  return `${dd}/${mm}/${yy}`
+}
+
+function getCurrentTxnMonth(): string {
+  const d = new Date()
+  const mm = String(d.getMonth() + 1).padStart(2, "0")
+  const yy = String(d.getFullYear()).slice(-2)
+  return `${mm}/${yy}`
+}
+
 export default function APM110Page() {
   const router = useRouter()
 
@@ -147,18 +162,18 @@ export default function APM110Page() {
 
   // Header State
   const [poType, setPoType] = useState<"N" | "Y">("N") // N - Other, Y - Car
-  const [txnMonth, setTxnMonth] = useState("09/26")
+  const [txnMonth, setTxnMonth] = useState("")
   const [companyCode, setCompanyCode] = useState("99")
   const [branchCode, setBranchCode] = useState("00")
   const [orderNo, setOrderNo] = useState("")
-  const [poDate, setPoDate] = useState("22/09/26")
+  const [poDate, setPoDate] = useState("")
 
   // Vendor & Trading Details
-  const [vendorCode, setVendorCode] = useState("30001")
-  const [vendorName, setVendorName] = useState("ตรีเพชรอีซูซุเซลส์ บจก.")
-  const [vendorAddress1, setVendorAddress1] = useState("1088 ถนนวิภาวดีรังสิต แขวงจตุจักร")
-  const [vendorAddress2, setVendorAddress2] = useState("เขตจตุจักร จ.กรุงเทพ")
-  const [taxBranchLine, setTaxBranchLine] = useState("สำนักงานใหญ่ / 0105517012921")
+  const [vendorCode, setVendorCode] = useState("")
+  const [vendorName, setVendorName] = useState("")
+  const [vendorAddress1, setVendorAddress1] = useState("")
+  const [vendorAddress2, setVendorAddress2] = useState("")
+  const [taxBranchLine, setTaxBranchLine] = useState("")
   const [changwat, setChangwat] = useState("00")
   const [country, setCountry] = useState("ไทย")
   const [contactPerson, setContactPerson] = useState("")
@@ -167,11 +182,11 @@ export default function APM110Page() {
   const [creditTerm, setCreditTerm] = useState(30)
   const [shipToBranch, setShipToBranch] = useState("00")
   const [warehouse, setWarehouse] = useState("W00")
-  const [deliveryDueDate, setDeliveryDueDate] = useState("22/10/26")
+  const [deliveryDueDate, setDeliveryDueDate] = useState("")
   const [vatFlag, setVatFlag] = useState<"Y" | "N">("Y")
   const [orderType, setOrderType] = useState("P") // P, T, S, L
   const [reqNo, setReqNo] = useState("")
-  const [noteDesc, setNoteDesc] = useState("ตรีเพชรอีซูซุเซลส์ บจก.\n1088 ถนนวิภาวดีรังสิต แขวงจตุจักร\nเขตจตุจักร")
+  const [noteDesc, setNoteDesc] = useState("")
 
   // Line items (AS/400 structure: seq_no, item_code, item_name, qty1, unit_cost1, amount, chassis_no)
   const [lineItems, setLineItems] = useState<POLineItem[]>([])
@@ -193,9 +208,13 @@ export default function APM110Page() {
   const [printModalOpen, setPrintModalOpen] = useState(false)
   const [printPOData, setPrintPOData] = useState<any>(null)
 
-  // ── Load Lookups on Mount ──
+  // ── Load Lookups & Current Date on Mount ──
   useEffect(() => {
     fetchLookups()
+    const today = getTodayAS400Date()
+    setPoDate(today)
+    setTxnMonth(getCurrentTxnMonth())
+    setDeliveryDueDate(calculateDueDate(today, 30))
   }, [])
 
   const fetchLookups = async () => {
@@ -330,24 +349,44 @@ export default function APM110Page() {
   const handleOpenNewPO = async () => {
     setIsEditMode(false)
     setActiveTab("vendor")
-    setPoType("N")
-    setTxnMonth("09/26")
+
+    // กำหนดประเภทใบสั่งซื้อตามตัวกรองที่เลือกไว้ในหน้ารายการ (ถ้าเลือก 501 ให้เป็น Y - รถยนต์, นอกนั้นเป็น N - ทั่วไป)
+    const isCarDoc = filterDocCode === "501"
+    const currentDocCode = isCarDoc ? "501" : (filterDocCode && filterDocCode !== "ALL" ? filterDocCode : "502")
+    setPoType(isCarDoc ? "Y" : "N")
+
+    // วันที่และประจำเดือนเป็นปัจจุบันเสมอ
+    const todayStr = getTodayAS400Date()
+    const monthStr = getCurrentTxnMonth()
+    setTxnMonth(monthStr)
+    setPoDate(todayStr)
+    setDeliveryDueDate(calculateDueDate(todayStr, 30))
+
     setCompanyCode("99")
     setBranchCode("00")
-    setPoDate("22/09/26")
     setDeptCode("01")
     setCreditTerm(30)
-    setDeliveryDueDate("22/10/26")
     setVatFlag("Y")
     setOrderType("P")
     setReqNo("")
     setShipToBranch("00")
     setWarehouse("W00")
+
+    // ล้างข้อมูลผู้แทนจำหน่ายและรายการสินค้าให้เป็นช่องว่างสะอาด 100% รอผู้ใช้กรอกใหม่
+    setVendorCode("")
+    setVendorName("")
+    setVendorAddress1("")
+    setVendorAddress2("")
+    setTaxBranchLine("")
+    setChangwat("00")
+    setCountry("ไทย")
+    setContactPerson("")
+    setNoteDesc("")
     setLineItems([])
 
-    // Load auto-running PO number
+    // Load auto-running PO number สำหรับ doc_code ที่เลือก
     try {
-      const res = await fetch(`${API_BASE}/api/purchasing/apm110/next-po-number?doc_code=502&company_code=99&branch_code=00`)
+      const res = await fetch(`${API_BASE}/api/purchasing/apm110/next-po-number?doc_code=${currentDocCode}&company_code=99&branch_code=00`)
       if (res.ok) {
         const data = await res.json()
         setOrderNo(String(data.next_po_number || ""))
@@ -358,8 +397,6 @@ export default function APM110Page() {
       setOrderNo("")
     }
 
-    // Default vendor 30001
-    await handleSelectVendor("30001")
     setViewMode("form")
   }
 
@@ -374,7 +411,16 @@ export default function APM110Page() {
         setIsEditMode(true)
         setActiveTab("vendor")
         setOrderNo(String(data.order_no || targetOrderNo))
-        setPoDate(data.order_date_formatted || "22/09/26")
+        const dtStr = data.order_date_formatted || getTodayAS400Date()
+        setPoDate(dtStr)
+        const parts = parseAS400Date(dtStr)
+        if (parts) {
+          const mm = String(parts.month).padStart(2, "0")
+          const yy = String(parts.year).slice(-2)
+          setTxnMonth(`${mm}/${yy}`)
+        } else {
+          setTxnMonth(getCurrentTxnMonth())
+        }
         setCompanyCode(data.company_code || "99")
         setBranchCode(data.branch_code || "00")
         setDeptCode(data.dept_code || "01")
@@ -1131,7 +1177,20 @@ export default function APM110Page() {
                 <label className="font-semibold text-slate-700 dark:text-slate-300">ประเภทใบสั่งซื้อ</label>
                 <select
                   value={poType}
-                  onChange={(e) => setPoType(e.target.value as "N" | "Y")}
+                  onChange={async (e) => {
+                    const newType = e.target.value as "N" | "Y"
+                    setPoType(newType)
+                    if (!isEditMode) {
+                      const newDoc = newType === "Y" ? "501" : "502"
+                      try {
+                        const res = await fetch(`${API_BASE}/api/purchasing/apm110/next-po-number?doc_code=${newDoc}&company_code=${companyCode}&branch_code=${branchCode}`)
+                        if (res.ok) {
+                          const data = await res.json()
+                          setOrderNo(String(data.next_po_number || ""))
+                        }
+                      } catch {}
+                    }
+                  }}
                   className="bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded px-2.5 py-1.5 text-xs font-medium text-slate-900 dark:text-slate-100 focus:ring-1 focus:ring-blue-500"
                 >
                   <option value="N">N - ทั่วไป (Other)</option>
