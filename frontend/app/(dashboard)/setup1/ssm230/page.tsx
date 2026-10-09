@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useCallback, useRef } from "react"
 import { useRouter } from "next/navigation"
-import { RefreshCw, Loader2, ChevronLeft, ChevronRight, CheckCircle2, AlertCircle } from "lucide-react"
+import { RefreshCw, Loader2, ChevronLeft, ChevronRight, CheckCircle2, AlertCircle, ArrowRight } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -1170,21 +1170,23 @@ export default function SSM230Page() {
             />
           </div>
 
-          {/* กล่อง 4: ยอดก่อนตัด / หลังตัด */}
+          {/* กล่อง 4: ยอดก่อนตัด / หลังตัด (Flow Arrow Style) */}
           {selectedRow ? (
-            <div className="flex items-center gap-3 font-mono text-[10px] bg-background border rounded px-2 py-1">
-              <div className="flex items-center gap-1">
-                <span className="text-muted-foreground">ยอดหนี้ก่อนตัด :</span>
-                <span className="font-bold text-rose-600">{fmtAmt(curBalBefore)}</span>
-              </div>
-              <div className="h-3 w-px bg-border" />
-              <div className="flex items-center gap-1">
-                <span className="text-muted-foreground">ยกไปหลังตัด :</span>
-                <span className="font-bold text-emerald-600">{fmtAmt(curBalAfter)}</span>
-              </div>
+            <div className="flex items-center gap-2 bg-background border rounded-md px-2.5 py-1 shadow-2xs font-mono">
+              <span className="text-xs font-sans text-muted-foreground font-medium">ก่อนตัด:</span>
+              <span className="font-bold text-xs sm:text-[13px] text-rose-600 dark:text-rose-400">
+                {fmtAmt(curBalBefore)}
+              </span>
+
+              <ArrowRight className="h-3.5 w-3.5 text-muted-foreground/60 shrink-0 mx-0.5" />
+
+              <span className="text-xs font-sans text-muted-foreground font-medium">ยกไป:</span>
+              <span className="font-bold text-xs sm:text-[13px] text-emerald-600 dark:text-emerald-400">
+                {fmtAmt(curBalAfter)}
+              </span>
             </div>
           ) : (
-            <span className="text-[10px] text-muted-foreground">
+            <span className="text-xs text-muted-foreground font-medium">
               (ระบุลำดับ หรือคลิกเลือกแถวในตารางด้านบน)
             </span>
           )}
