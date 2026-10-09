@@ -2,6 +2,7 @@
 
 import { useEffect, useState, Suspense } from "react"
 import { Sidebar } from "@/components/Sidebar"
+import { NavigationGuardProvider } from "@/lib/navigation-guard"
 import { LogOut, ShieldCheck, Building2, User, Clock } from "lucide-react"
 
 export default function DashboardLayout({
@@ -32,7 +33,8 @@ export default function DashboardLayout({
   }, [])
 
   return (
-    <div className="flex h-screen overflow-hidden bg-background print:block print:h-auto print:overflow-visible">
+    <NavigationGuardProvider>
+      <div className="flex h-screen overflow-hidden bg-background print:block print:h-auto print:overflow-visible">
       <div className="no-print">
         <Suspense fallback={<div className="w-64 bg-slate-900 animate-pulse" />}>
           <Sidebar />
@@ -99,5 +101,6 @@ export default function DashboardLayout({
         </main>
       </div>
     </div>
+    </NavigationGuardProvider>
   )
 }

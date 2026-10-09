@@ -3,6 +3,7 @@
 import { useState, useMemo, useEffect } from "react"
 import Link from "next/link"
 import { usePathname, useSearchParams } from "next/navigation"
+import { useNavigationGuard } from "@/lib/navigation-guard"
 import {
   ChevronDown,
   Search,
@@ -58,6 +59,7 @@ export function Sidebar() {
   const pathname = usePathname()
   const searchParams = useSearchParams()
   const [searchQuery, setSearchQuery] = useState("")
+  const { requestNavigation } = useNavigationGuard()
 
   // State for expanded systems and categories - all collapsed by default (Image 2)
   const [expandedSystems, setExpandedSystems] = useState<Record<string, boolean>>({})
@@ -142,7 +144,15 @@ export function Sidebar() {
     <aside className="sidebar flex flex-col h-screen sticky top-0 select-none bg-white border-r border-slate-200 text-slate-900 shadow-sm w-72">
       {/* Brand Header */}
       <div className="flex items-center gap-2.5 px-4 h-[54px] border-b border-slate-200 shrink-0 bg-white">
-        <Link href="/" className="flex items-center gap-2.5 w-full group">
+        <Link
+          href="/"
+          onClick={(e) => {
+            if (!requestNavigation("/")) {
+              e.preventDefault()
+            }
+          }}
+          className="flex items-center gap-2.5 w-full group"
+        >
           <div className="w-7 h-7 rounded-md bg-gradient-to-tr from-red-600 to-rose-500 flex items-center justify-center shadow-md shadow-red-500/20 group-hover:scale-105 transition-transform">
             <Layers className="h-4 w-4 text-white" />
           </div>
@@ -276,6 +286,11 @@ export function Sidebar() {
                                     key={item.id}
                                     href={item.href}
                                     title={item.fullLabel}
+                                    onClick={(e) => {
+                                      if (!requestNavigation(item.href)) {
+                                        e.preventDefault()
+                                      }
+                                    }}
                                     className={cn(
                                       "group flex items-center px-2.5 py-1.5 rounded-md text-[13px] font-bold leading-snug transition-all",
                                       active

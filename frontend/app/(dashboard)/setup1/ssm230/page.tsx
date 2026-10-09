@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { AS400DatePicker, parseAS400Date } from "@/components/ui/as400-date-picker"
+import { useNavigationGuard } from "@/lib/navigation-guard"
 import { cn } from "@/lib/utils"
 
 const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000"
@@ -75,6 +76,7 @@ const PAGE_SIZE = 10
 
 export default function SSM230Page() {
   const router = useRouter()
+  const { setActiveProgram, clearGuard } = useNavigationGuard()
 
   // ─── Screen Step ─────────────────────────────────────────────
   const [screenStep, setScreenStep] = useState<ScreenStep>("type-select")
@@ -147,6 +149,22 @@ export default function SSM230Page() {
       })
       .catch(() => {})
   }, [])
+
+  // ─── AS/400 In-Program Session & Navigation Guard (Rule 34) ───
+  useEffect(() => {
+    const hasData = docNo.trim() !== "" || docAmt.trim() !== "" || formStep === "adjust" || referRecNo.trim() !== ""
+    const isInProgram = screenStep === "main" || (screenStep === "filter" && hasData)
+
+    setActiveProgram({
+      code: "SSM230",
+      title: "บันทึกรายละเอียดการจ่ายเงินของเจ้าหนี้ต้นงวด",
+      isDirty: isInProgram
+    })
+
+    return () => {
+      clearGuard()
+    }
+  }, [screenStep, formStep, docNo, docAmt, referRecNo, setActiveProgram, clearGuard])
 
   // อัปเดตชื่อธนาคารเมื่อ bankCode เปลี่ยน
   useEffect(() => {
@@ -510,10 +528,15 @@ export default function SSM230Page() {
   }
 
   // ─── Global Keyboard ──────────────────────────────────────────
+  const handleExitF3 = useCallback(() => {
+    clearGuard()
+    router.push("/setup1")
+  }, [clearGuard, router])
+
   useEffect(() => {
     const handle = (e: KeyboardEvent) => {
       if (screenStep === "type-select") {
-        if (e.key === "F3") { e.preventDefault(); router.push("/setup1") }
+        if (e.key === "F3") { e.preventDefault(); handleExitF3() }
         if (e.key === "Enter") {
           e.preventDefault()
           handleTypeEnter()
@@ -535,10 +558,10 @@ export default function SSM230Page() {
           setTypeError("")
         }
       } else if (screenStep === "filter") {
-        if (e.key === "F3") { e.preventDefault(); router.push("/setup1") }
+        if (e.key === "F3") { e.preventDefault(); handleExitF3() }
         if (e.key === "F12") { e.preventDefault(); setScreenStep("type-select") }
       } else if (screenStep === "main") {
-        if (e.key === "F3") { e.preventDefault(); router.push("/setup1") }
+        if (e.key === "F3") { e.preventDefault(); handleExitF3() }
         if (e.key === "F12") { e.preventDefault(); handleF12Back() }
         if (e.key === "F4") { e.preventDefault(); resetForm() }
         if (e.key === "F1" && formStep === "adjust") { e.preventDefault(); handleSave() }
@@ -547,7 +570,7 @@ export default function SSM230Page() {
     window.addEventListener("keydown", handle)
     return () => window.removeEventListener("keydown", handle)
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [screenStep, selectedDocType, formStep, docBalance, selectedRow, adjAmt, docNo, dateStr, docAmt, referRecNo, payType, pinType, bankCode, chequeNo, chequeDateStr])
+  }, [screenStep, selectedDocType, formStep, docBalance, selectedRow, adjAmt, docNo, dateStr, docAmt, referRecNo, payType, pinType, bankCode, chequeNo, chequeDateStr, handleExitF3])
 
   const totalPages = Math.ceil(total / PAGE_SIZE)
 
@@ -1248,7 +1271,7 @@ export default function SSM230Page() {
               variant="outline"
               size="sm"
               className="h-7 text-xs px-3"
-              onClick={() => router.push("/setup1")}
+              onClick={handleExitF3}
             >
               F3 — ออกจากโปรแกรม
             </Button>
