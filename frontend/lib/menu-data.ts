@@ -58,8 +58,8 @@ export const MENU_SYSTEMS: SystemSection[] = [
           },
           {
             "id": "setup-cat-1-item-3",
-            "label": "รหัสและรายละเอียดเจ้าหนี้/ลูกหนี้",
-            "fullLabel": "รหัสและรายละเอียดเจ้าหนี้/ลูกหนี้ (SSM120C)",
+            "label": "รหัสเจ้าหนี้/ลูกหนี้",
+            "fullLabel": "รหัสเจ้าหนี้/ลูกหนี้ (SSM120C)",
             "code": "SSM120C",
             "href": "/setup1/ssm120"
           },
@@ -79,8 +79,8 @@ export const MENU_SYSTEMS: SystemSection[] = [
           },
           {
             "id": "setup-cat-1-item-7",
-            "label": "จำนวนของสินค้าคงเหลือต้นงวด",
-            "fullLabel": "จำนวนของสินค้าคงเหลือต้นงวด (SSM170C)",
+            "label": "สินค้าคงเหลือต้นงวด",
+            "fullLabel": "สินค้าคงเหลือต้นงวด (SSM170C)",
             "code": "SSM170C",
             "href": "/setup1/ssm170"
           },
@@ -100,8 +100,8 @@ export const MENU_SYSTEMS: SystemSection[] = [
           },
           {
             "id": "setup-cat-1-item-10",
-            "label": "การรับเงินของลูกหนี้ต้นงวด",
-            "fullLabel": "การรับเงินของลูกหนี้ต้นงวด (SSM210)",
+            "label": "รับเงินลูกหนี้ต้นงวด",
+            "fullLabel": "รับเงินลูกหนี้ต้นงวด (SSM210)",
             "code": "SSM210",
             "href": "/setup1/ssm210"
           },
@@ -114,8 +114,8 @@ export const MENU_SYSTEMS: SystemSection[] = [
           },
           {
             "id": "setup-cat-1-item-12",
-            "label": "การจ่ายเงินของเจ้าหนี้ต้นงวด",
-            "fullLabel": "การจ่ายเงินของเจ้าหนี้ต้นงวด (SSM230)",
+            "label": "จ่ายเงินเจ้าหนี้ต้นงวด",
+            "fullLabel": "จ่ายเงินเจ้าหนี้ต้นงวด (SSM230)",
             "code": "SSM230",
             "href": "/setup1/ssm230"
           }

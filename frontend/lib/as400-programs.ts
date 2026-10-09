@@ -198,12 +198,12 @@ export const AS400_PROGRAM_SPECS: Record<string, ProgramSpec> = {
     "systemName": "กำหนดค่าเริ่มต้นระบบ",
     "systemKey": "setup",
     "category": "บันทึกข้อมูล",
-    "title": "รหัสและรายละเอียดเจ้าหนี้/ลูกหนี้",
-    "fullTitle": "รหัสและรายละเอียดเจ้าหนี้/ลูกหนี้ (SSM120C)",
+    "title": "รหัสเจ้าหนี้/ลูกหนี้",
+    "fullTitle": "รหัสเจ้าหนี้/ลูกหนี้ (SSM120C)",
     "type": "DSPF",
     "as400Table": "iszdta.SSM120S",
     "sourceMember": "SETSRC_members\\SSM120S.src",
-    "description": "โปรแกรม กำหนดรหัสและรายละเอียดเจ้าหนี้/ลูกหนี้ ตาม Blueprint AS/400 (SSM120C)",
+    "description": "โปรแกรม กำหนดรหัสเจ้าหนี้/ลูกหนี้ ตาม Blueprint AS/400 (SSM120C)",
     "columns": [
         {
             "key": "status",
@@ -506,12 +506,12 @@ export const AS400_PROGRAM_SPECS: Record<string, ProgramSpec> = {
     "systemName": "กำหนดค่าเริ่มต้นระบบ",
     "systemKey": "setup",
     "category": "บันทึกข้อมูล",
-    "title": "จำนวนของสินค้าคงเหลือต้นงวด",
-    "fullTitle": "จำนวนของสินค้าคงเหลือต้นงวด (SSM170C)",
+    "title": "สินค้าคงเหลือต้นงวด",
+    "fullTitle": "สินค้าคงเหลือต้นงวด (SSM170C)",
     "type": "DSPF",
     "as400Table": "iszdta.SSM170S",
     "sourceMember": "SETSRC_members\\SSM170S.src",
-    "description": "โปรแกรม กำหนดจำนวนของสินค้าคงเหลือต้นงวด ตาม Blueprint AS/400 (SSM170C)",
+    "description": "โปรแกรม กำหนดสินค้าคงเหลือต้นงวด ตาม Blueprint AS/400 (SSM170C)",
     "columns": [
         {
             "key": "status",
@@ -737,12 +737,12 @@ export const AS400_PROGRAM_SPECS: Record<string, ProgramSpec> = {
     "systemName": "กำหนดค่าเริ่มต้นระบบ",
     "systemKey": "setup",
     "category": "บันทึกข้อมูล",
-    "title": "การรับเงินของลูกหนี้ต้นงวด",
-    "fullTitle": "การรับเงินของลูกหนี้ต้นงวด (SSM210)",
+    "title": "รับเงินลูกหนี้ต้นงวด",
+    "fullTitle": "รับเงินลูกหนี้ต้นงวด (SSM210)",
     "type": "DSPF",
     "as400Table": "iszdta.SSM210S",
     "sourceMember": "SETSRC_members\\SSM210S.src",
-    "description": "โปรแกรม บันทึกรายละเอียดการรับเงินของลูกหนี้ต้นงวด ตาม Blueprint AS/400 (SSM210)",
+    "description": "โปรแกรม บันทึกรายละเอียดการรับเงินลูกหนี้ต้นงวด ตาม Blueprint AS/400 (SSM210)",
     "columns": [
         {
             "key": "status",
@@ -891,12 +891,12 @@ export const AS400_PROGRAM_SPECS: Record<string, ProgramSpec> = {
     "systemName": "กำหนดค่าเริ่มต้นระบบ",
     "systemKey": "setup",
     "category": "บันทึกข้อมูล",
-    "title": "การจ่ายเงินของเจ้าหนี้ต้นงวด",
-    "fullTitle": "การจ่ายเงินของเจ้าหนี้ต้นงวด (SSM230)",
+    "title": "จ่ายเงินเจ้าหนี้ต้นงวด",
+    "fullTitle": "จ่ายเงินเจ้าหนี้ต้นงวด (SSM230)",
     "type": "DSPF",
     "as400Table": "iszdta.SSM230S",
     "sourceMember": "SETSRC_members\\SSM230S.src",
-    "description": "โปรแกรม บันทึกรายละเอียดการจ่ายเงินของเจ้าหนี้ต้นงวด ตาม Blueprint AS/400 (SSM230)",
+    "description": "โปรแกรม บันทึกรายละเอียดการจ่ายเงินเจ้าหนี้ต้นงวด ตาม Blueprint AS/400 (SSM230)",
     "columns": [
         {
             "key": "status",
