@@ -112,16 +112,17 @@ export function Sidebar() {
           const matchCat = cat.name.toLowerCase().includes(q)
           const filteredItems = cat.items.filter(
             (item) =>
-              item.label.toLowerCase().includes(q) ||
+              !item.hidden &&
+              (item.label.toLowerCase().includes(q) ||
               item.fullLabel.toLowerCase().includes(q) ||
               item.code.toLowerCase().includes(q) ||
-              item.subitems?.some((sub) => sub.toLowerCase().includes(q))
+              item.subitems?.some((sub) => sub.toLowerCase().includes(q)))
           )
 
           if (matchCat || filteredItems.length > 0) {
             return {
               ...cat,
-              items: matchCat ? cat.items : filteredItems,
+              items: matchCat ? cat.items.filter((i) => !i.hidden) : filteredItems,
             }
           }
           return null
@@ -274,7 +275,7 @@ export function Sidebar() {
                           {/* Category Items */}
                           {isCatOpen && (
                             <div className="pl-2 space-y-1 border-l-2 border-slate-300 ml-1.5 my-1">
-                              {cat.items.map((item) => {
+                              {cat.items.filter((item) => !item.hidden).map((item) => {
                                 const active = isItemActive(item.href)
                                 const isReportCategory = cat.name.includes("รายงาน")
                                 const displayLabel = (isReportCategory && item.label.startsWith("รายงาน") && item.label.length > 6)

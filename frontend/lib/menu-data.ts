@@ -10,6 +10,7 @@ export interface MenuItem {
   code: string
   href: string
   subitems?: string[]
+  hidden?: boolean
 }
 
 export interface MenuCategory {
@@ -232,14 +233,16 @@ export const MENU_SYSTEMS: SystemSection[] = [
             "label": "เปิดและพิมพ์ใบขอเสนอซื้อ",
             "fullLabel": "เปิดและพิมพ์ใบขอเสนอซื้อ",
             "code": "",
-            "href": "/purchasing?action=เปิดและพิมพ์ใบขอเสนอซื้อ"
+            "href": "/purchasing?action=เปิดและพิมพ์ใบขอเสนอซื้อ",
+            "hidden": true
           },
           {
             "id": "purchasing-cat-1-item-2",
             "label": "บันทึกและพิมพ์ใบสั่งซื้อ อ้างใบขอเสนอซื้อ",
             "fullLabel": "บันทึกและพิมพ์ใบสั่งซื้อ อ้างใบขอเสนอซื้อ",
             "code": "",
-            "href": "/purchasing?action=บันทึกและพิมพ์ใบสั่งซื้อ อ้างใบขอเสนอซื้อ"
+            "href": "/purchasing?action=บันทึกและพิมพ์ใบสั่งซื้อ อ้างใบขอเสนอซื้อ",
+            "hidden": true
           },
           {
             "id": "purchasing-cat-1-item-3",
