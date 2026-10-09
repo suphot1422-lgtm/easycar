@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useState, useMemo } from "react"
+import { useEffect, useState, useMemo, useCallback } from "react"
 import { useRouter } from "next/navigation"
 import Link from "next/link"
 import {
@@ -55,6 +55,7 @@ import { cn } from "@/lib/utils"
 import { getProgramSpec, ProgramSpec, ProgramColumn } from "@/lib/as400-programs"
 import { MENU_SYSTEMS } from "@/lib/menu-data"
 import { exportReportToExcel, exportReportToPDF } from "@/lib/report-exporter"
+import { useNavigationGuard } from "@/lib/navigation-guard"
 
 const fmtAmt = (n: any) => {
   if (n === null || n === undefined || isNaN(Number(n))) return "0.00"
@@ -71,6 +72,13 @@ export function AS400ProgramRenderer({
   slug: string
 }) {
   const router = useRouter()
+  const { clearGuard } = useNavigationGuard()
+
+  const handleExitF3 = useCallback(() => {
+    clearGuard()
+    router.push(`/${systemFolder}`)
+  }, [clearGuard, router, systemFolder])
+
   const spec = useMemo(() => getProgramSpec(slug), [slug])
 
   // Fallback metadata from MENU_SYSTEMS if exact spec not found
@@ -247,7 +255,7 @@ export function AS400ProgramRenderer({
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "F3") {
         e.preventDefault()
-        router.push(`/${systemFolder}`)
+        handleExitF3()
       } else if (e.key === "F5") {
         e.preventDefault()
         setLoading(true)
@@ -680,7 +688,7 @@ export function AS400ProgramRenderer({
             variant="outline"
             size="sm"
             className="h-7 text-xs"
-            onClick={() => router.push(`/${systemFolder}`)}
+            onClick={handleExitF3}
           >
             <ArrowLeft className="h-3 w-3 mr-1" />
             ออก (F3)

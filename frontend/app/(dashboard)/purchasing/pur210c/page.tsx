@@ -25,6 +25,7 @@ import {
 } from "lucide-react"
 import { AS400DatePicker } from "@/components/ui/as400-date-picker"
 import { exportReportToPDF, exportReportToExcel } from "@/lib/report-exporter"
+import { useNavigationGuard } from "@/lib/navigation-guard"
 
 interface POOutstandingItem {
   status: string
@@ -62,6 +63,13 @@ const PAGE_SIZE = 10
 
 export default function PUR210CPage() {
   const router = useRouter()
+  const { clearGuard } = useNavigationGuard()
+
+  const handleExitF3 = useCallback(() => {
+    clearGuard()
+    router.push("/purchasing")
+  }, [clearGuard, router])
+
   const API_BASE = process.env.NEXT_PUBLIC_API_URL || ""
 
   // Filter Parameters from AS/400 DSPF (PUR210S)
@@ -252,6 +260,24 @@ export default function PUR210CPage() {
       },
     })
   }
+
+  // Keyboard Shortcuts (F1, F3, F5)
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "F3") {
+        e.preventDefault()
+        handleExitF3()
+      } else if (e.key === "F5") {
+        e.preventDefault()
+        fetchData()
+      } else if (e.key === "F1") {
+        e.preventDefault()
+        handleExportPDF()
+      }
+    }
+    window.addEventListener("keydown", handleKeyDown)
+    return () => window.removeEventListener("keydown", handleKeyDown)
+  }, [handleExitF3, fetchData, handleExportPDF])
 
   return (
     <div className="flex flex-col min-h-screen bg-slate-50 dark:bg-slate-950 pb-16">
@@ -551,7 +577,7 @@ export default function PUR210CPage() {
         <Button
           variant="outline"
           size="sm"
-          onClick={() => router.push("/purchasing")}
+          onClick={handleExitF3}
           className="h-8 border-slate-300 hover:bg-red-50 hover:text-red-700 text-slate-700 dark:text-slate-300 text-xs font-semibold flex items-center gap-1 ml-auto"
         >
           <span>&larr;</span> ออก (F3)
