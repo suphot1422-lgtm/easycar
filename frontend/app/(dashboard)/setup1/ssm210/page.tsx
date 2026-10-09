@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { AS400DatePicker, parseAS400Date } from "@/components/ui/as400-date-picker"
+import { useNavigationGuard } from "@/lib/navigation-guard"
 import { cn } from "@/lib/utils"
 
 const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000"
@@ -54,6 +55,12 @@ const PAGE_SIZE = 10
 
 export default function SSM210Page() {
   const router = useRouter()
+  const { clearGuard } = useNavigationGuard()
+
+  const handleExitF3 = useCallback(() => {
+    clearGuard()
+    router.push("/setup1")
+  }, [clearGuard, router])
 
   // ─── Screen Step ──────────────────────────────────────────
   const [screenStep, setScreenStep] = useState<ScreenStep>("type-select")
@@ -384,7 +391,7 @@ export default function SSM210Page() {
   useEffect(() => {
     const handle = (e: KeyboardEvent) => {
       if (screenStep === "type-select") {
-        if (e.key === "F3") { e.preventDefault(); router.push("/setup1") }
+        if (e.key === "F3") { e.preventDefault(); handleExitF3() }
         if (e.key === "Enter") {
           e.preventDefault()
           if (selectedDocType) {
@@ -411,10 +418,10 @@ export default function SSM210Page() {
           setTypeError("")
         }
       } else if (screenStep === "filter") {
-        if (e.key === "F3") { e.preventDefault(); router.push("/setup1") }
+        if (e.key === "F3") { e.preventDefault(); handleExitF3() }
         if (e.key === "F12") { e.preventDefault(); setScreenStep("type-select") }
       } else if (screenStep === "main") {
-        if (e.key === "F3") { e.preventDefault(); router.push("/setup1") }
+        if (e.key === "F3") { e.preventDefault(); handleExitF3() }
         if (e.key === "F12") {
           e.preventDefault()
           if (formStep === "adjust") {
@@ -518,7 +525,7 @@ export default function SSM210Page() {
                 variant="outline"
                 size="sm"
                 className="h-8 text-xs px-4"
-                onClick={() => router.push("/setup1")}
+                onClick={handleExitF3}
               >
                 ออก (F3)
               </Button>
@@ -580,7 +587,7 @@ export default function SSM210Page() {
 
             {/* Function keys */}
             <div className="border-t pt-3 flex items-center gap-2">
-              <Button variant="outline" size="sm" className="h-7 text-xs" onClick={() => router.push("/setup1")}>
+              <Button variant="outline" size="sm" className="h-7 text-xs" onClick={handleExitF3}>
                 ออก (F3)
               </Button>
               <Button variant="outline" size="sm" className="h-7 text-xs" onClick={() => setScreenStep("type-select")}>
@@ -943,7 +950,7 @@ export default function SSM210Page() {
             variant="outline"
             size="sm"
             className="h-6 text-[10px] px-3"
-            onClick={() => router.push("/setup1")}
+            onClick={handleExitF3}
           >
             ออก (F3)
           </Button>

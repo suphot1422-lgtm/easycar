@@ -1,23 +1,48 @@
 "use client"
 
-import React, { createContext, useContext, useState, useEffect, useCallback } from "react"
+import React, { createContext, useContext, useState, useEffect, useCallback, useMemo } from "react"
 import { useRouter, usePathname } from "next/navigation"
 import { AlertTriangle, ShieldAlert } from "lucide-react"
 import { Button } from "@/components/ui/button"
 
+import { AS400_PROGRAM_SPECS } from "@/lib/as400-programs"
+
 export interface ActiveProgramInfo {
   code: string
   title: string
-  isDirty: boolean
-  onExitRequest?: () => void
+  isDirty?: boolean
 }
+
+// รายการหน้าที่เป็น Hub / หน้าเมนูหลัก (อนุญาตให้นำทางได้อิสระ)
+const HUB_ROUTES = new Set([
+  "/",
+  "/dashboard",
+  "/setup1",
+  "/purchasing",
+  "/disbursement",
+  "/ap",
+  "/ar",
+  "/purchase-analysis",
+  "/inventory",
+  "/car-sales",
+  "/general-sales",
+  "/receipts",
+  "/registration",
+  "/red-plates",
+  "/gl",
+  "/finance",
+  "/tax",
+  "/assets",
+  "/sales-analysis",
+  "/security"
+])
 
 interface NavigationGuardContextType {
   activeProgram: ActiveProgramInfo | null
   setActiveProgram: (info: ActiveProgramInfo | null) => void
-  setDirty: (dirty: boolean) => void
   requestNavigation: (targetHref: string) => boolean
   clearGuard: () => void
+  isProgramRoute: boolean
 }
 
 const NavigationGuardContext = createContext<NavigationGuardContextType | undefined>(undefined)
@@ -25,74 +50,87 @@ const NavigationGuardContext = createContext<NavigationGuardContextType | undefi
 export function NavigationGuardProvider({ children }: { children: React.ReactNode }) {
   const router = useRouter()
   const pathname = usePathname()
-  const [activeProgram, setActiveProgramState] = useState<ActiveProgramInfo | null>(null)
+  const [customProgram, setCustomProgram] = useState<ActiveProgramInfo | null>(null)
   const [isModalOpen, setIsModalOpen] = useState(false)
+  const [isBypassing, setIsBypassing] = useState(false)
 
-  // ตรวจจับอัตโนมัติเมื่อผู้ใช้มีการพิมพ์ในฟอร์มของโปรแกรมใดๆ
-  useEffect(() => {
-    if (pathname === "/" || pathname === "/dashboard") {
-      setActiveProgramState(null)
-      return
-    }
-
-    const handleFormActivity = (e: Event) => {
-      const target = e.target as HTMLElement
-      if (
-        target &&
-        (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.tagName === "SELECT")
-      ) {
-        const segments = pathname.split("/").filter(Boolean)
-        const lastSegment = segments[segments.length - 1] || "PROGRAM"
-        const progCode = lastSegment.toUpperCase()
-
-        setActiveProgramState(prev => {
-          if (prev && prev.isDirty) return prev
-          return {
-            code: prev?.code || progCode,
-            title: prev?.title || `โปรแกรม ${progCode}`,
-            isDirty: true
-          }
-        })
-      }
-    }
-
-    window.addEventListener("input", handleFormActivity, true)
-    window.addEventListener("change", handleFormActivity, true)
-
-    return () => {
-      window.removeEventListener("input", handleFormActivity, true)
-      window.removeEventListener("change", handleFormActivity, true)
-    }
+  // ตรวจสอบว่าเป็นหน้าโปรแกรมหรือไม่:
+  // ถ้าไม่ใช่ Hub Route แสดงว่าผู้ใช้เริ่มเรียกโปรแกรมแล้ว 100%!
+  const isProgramRoute = useMemo(() => {
+    const cleanPath = pathname.split("?")[0]
+    return !HUB_ROUTES.has(cleanPath)
   }, [pathname])
 
-  const setActiveProgram = useCallback((info: ActiveProgramInfo | null) => {
-    setActiveProgramState(info)
-  }, [])
+  // ดึงรหัสโปรแกรมหรือรายงานจาก pathname และ searchParams อัตโนมัติ
+  const segments = useMemo(() => pathname.split("/").filter(Boolean), [pathname])
 
-  const setDirty = useCallback((dirty: boolean) => {
-    setActiveProgramState(prev => prev ? { ...prev, isDirty: dirty } : null)
-  }, [])
+  const autoInfo = useMemo(() => {
+    if (!isProgramRoute) return { code: "PROGRAM", title: "โปรแกรมระบบ" }
+
+    // กรณีเป็นหน้ารายงาน (เช่น /setup1/reports?r=ssr110)
+    if (pathname.includes("/reports")) {
+      let rParam = ""
+      if (typeof window !== "undefined") {
+        rParam = new URLSearchParams(window.location.search).get("r") || ""
+      }
+      const reportCode = (rParam || "REPORTS").toUpperCase()
+      const spec = AS400_PROGRAM_SPECS[reportCode.toLowerCase()]
+      const reportTitle = spec?.title ? `${reportCode} — ${spec.title}` : `รายงาน ${reportCode}`
+      return { code: reportCode, title: reportTitle }
+    }
+
+    // กรณีเป็นหน้าโปรแกรมย่อยทั่วไป (เช่น /setup1/ssm210 -> SSM210)
+    const code = segments.length > 1 ? segments[segments.length - 1].toUpperCase() : "PROGRAM"
+    const spec = AS400_PROGRAM_SPECS[code.toLowerCase()]
+    const title = spec?.title ? `${code} — ${spec.title}` : `โปรแกรม ${code}`
+    return { code, title }
+  }, [isProgramRoute, pathname, segments])
+
+  const activeProgram: ActiveProgramInfo | null = useMemo(() => {
+    if (!isProgramRoute) return null
+    return customProgram || autoInfo
+  }, [isProgramRoute, customProgram, autoInfo])
+
+  // เมื่อ pathname เปลี่ยน ให้ปิด modal
+  useEffect(() => {
+    setIsModalOpen(false)
+    setIsBypassing(false)
+  }, [pathname])
 
   const clearGuard = useCallback(() => {
-    setActiveProgramState(null)
+    setIsBypassing(true)
     setIsModalOpen(false)
+    setCustomProgram(null)
   }, [])
 
   // ตรวจสอบและดักจับการนำทาง (Sidebar, Logo, Links)
   const requestNavigation = useCallback((targetHref: string): boolean => {
-    if (targetHref === pathname) return true
+    const currentFull = typeof window !== "undefined"
+      ? (window.location.pathname + window.location.search)
+      : pathname
 
-    if (activeProgram && activeProgram.isDirty) {
-      setIsModalOpen(true)
-      return false // บล็อกการเปลี่ยนหน้าเด็ดขาด
+    // ถ้านำทางไป URL เดิมเป๊ะๆ ให้ผ่านได้
+    if (targetHref === currentFull) return true
+
+    // ถ้าได้รับการอนุญาต bypass (เช่น กด F3) ให้ผ่านได้
+    if (isBypassing) {
+      setIsBypassing(false)
+      return true
     }
+
+    // ถ้าเริ่มเรียกโปรแกรมหรือรายงานแล้ว (isProgramRoute = true) ห้ามคลิกออกเด็ดขาด!
+    if (isProgramRoute) {
+      setIsModalOpen(true)
+      return false // บล็อก 100%
+    }
+
     return true
-  }, [activeProgram, pathname])
+  }, [pathname, isBypassing, isProgramRoute])
 
   // ป้องกันการปิดแท็บหรือรีเฟรชบราวเซอร์ (Browser BeforeUnload)
   useEffect(() => {
     const handleBeforeUnload = (e: BeforeUnloadEvent) => {
-      if (activeProgram && activeProgram.isDirty) {
+      if (isProgramRoute && !isBypassing) {
         e.preventDefault()
         e.returnValue = ""
       }
@@ -100,9 +138,24 @@ export function NavigationGuardProvider({ children }: { children: React.ReactNod
 
     window.addEventListener("beforeunload", handleBeforeUnload)
     return () => window.removeEventListener("beforeunload", handleBeforeUnload)
-  }, [activeProgram])
+  }, [isProgramRoute, isBypassing])
 
-  // เมื่อผู้ใช้กดปุ่มดำ "อยู่ทำงานต่อในโปรแกรมนี้"
+  // ดักจับปุ่ม F3 บนคีย์บอร์ดระดับ Global: เมื่อกด F3 ให้ออกจากโปรแกรมกลับสู่ Hub ทันที
+  useEffect(() => {
+    const handleGlobalF3 = (e: KeyboardEvent) => {
+      if (e.key === "F3" && isProgramRoute) {
+        e.preventDefault()
+        clearGuard()
+        const parentHub = segments.length > 1 ? `/${segments[0]}` : "/dashboard"
+        router.push(parentHub)
+      }
+    }
+
+    window.addEventListener("keydown", handleGlobalF3)
+    return () => window.removeEventListener("keydown", handleGlobalF3)
+  }, [isProgramRoute, segments, router, clearGuard])
+
+  // ปุ่มสีดำปุ่มเดียว: อยู่ทำงานต่อในโปรแกรมนี้
   const handleStay = () => {
     setIsModalOpen(false)
   }
@@ -111,15 +164,15 @@ export function NavigationGuardProvider({ children }: { children: React.ReactNod
     <NavigationGuardContext.Provider
       value={{
         activeProgram,
-        setActiveProgram,
-        setDirty,
+        setActiveProgram: setCustomProgram,
         requestNavigation,
-        clearGuard
+        clearGuard,
+        isProgramRoute
       }}
     >
       {children}
 
-      {/* ════════ AS/400 Strict Navigation Guard Modal (ปุ่มดำปุ่มเดียวเด็ดขาด) ════════ */}
+      {/* ════════ Strict Navigation Guard Modal (ปุ่มดำปุ่มเดียวเด็ดขาด) ════════ */}
       {isModalOpen && activeProgram && (
         <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-slate-950/70 backdrop-blur-xs p-4 animate-in fade-in duration-150">
           <div className="w-full max-w-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-2xl overflow-hidden ring-1 ring-black/10">
@@ -130,13 +183,13 @@ export function NavigationGuardProvider({ children }: { children: React.ReactNod
               </div>
               <div>
                 <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-                  <span>อยู่ระหว่างทำงานในโปรแกรม</span>
+                  <span>อยู่ระหว่างทำงานในระบบ</span>
                   <span className="font-mono text-xs px-2 py-0.5 rounded bg-rose-600 text-white font-bold">
                     {activeProgram.code}
                   </span>
                 </h3>
                 <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 font-medium">
-                  ระบบตรวจสอบพบข้อมูลค้างที่ยังไม่เสร็จสิ้น
+                  ระบบล็อกการนำทางภายนอกขณะเปิดใช้งานโปรแกรม/รายงาน
                 </p>
               </div>
             </div>
@@ -144,15 +197,15 @@ export function NavigationGuardProvider({ children }: { children: React.ReactNod
             {/* Body */}
             <div className="p-5 space-y-3.5 text-xs text-slate-700 dark:text-slate-300">
               <p className="leading-relaxed">
-                คุณกำลังทำงานอยู่ในโปรแกรม <strong className="text-slate-900 dark:text-slate-100">{activeProgram.title}</strong>
+                คุณกำลังเปิดใช้งาน <strong className="text-slate-900 dark:text-slate-100">{activeProgram.title}</strong>
               </p>
               <div className="p-3 rounded-lg bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900/40 text-rose-800 dark:text-rose-300 text-[11.5px] space-y-1">
                 <div className="font-bold flex items-center gap-1.5">
                   <ShieldAlert className="h-4 w-4 shrink-0 text-rose-600" />
-                  <span>คำเตือน: ข้อมูลจะสูญหายหากเปลี่ยนหน้า</span>
+                  <span>คำเตือน: ไม่อนุญาตให้เปลี่ยนหน้าโดยตรง</span>
                 </div>
                 <p className="leading-snug text-rose-700 dark:text-rose-400">
-                  หากออกจากโปรแกรมนี้ ข้อมูลที่กำลังกรอกหรือทำรายการตัดยอดค้างอยู่จะถูกยกเลิกทั้งหมด
+                  หากต้องการออกจากโปรแกรม/รายงานนี้ กรุณากดปุ่ม <strong>ออก (F3)</strong> ในหน้าจอ หรือกดปุ่ม <strong>F3</strong> บนคีย์บอร์ด
                 </p>
               </div>
             </div>

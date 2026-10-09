@@ -10,6 +10,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { useNavigationGuard } from "@/lib/navigation-guard"
 import { cn } from "@/lib/utils"
 
 const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000"
@@ -171,6 +172,13 @@ const REPORT_TYPES: ReportConfig[] = [
 export function ReportsPageInner() {
   const router = useRouter()
   const searchParams = useSearchParams()
+  const { clearGuard } = useNavigationGuard()
+
+  const handleExitF3 = useCallback(() => {
+    clearGuard()
+    router.push("/setup1")
+  }, [clearGuard, router])
+
   const [mounted, setMounted] = useState<boolean>(false)
   const [reportType, setReportType] = useState<string>(() => {
     // init จาก query param ?r= (sidebar link)
@@ -235,7 +243,7 @@ export function ReportsPageInner() {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "F3") {
         e.preventDefault()
-        router.push("/setup1")
+        handleExitF3()
       } else if (e.key === "F5") {
         e.preventDefault()
         fetchPreview()
@@ -833,7 +841,7 @@ export function ReportsPageInner() {
 
       {/* Footer F-Keys — no-print */}
       <div className="border-t bg-muted/5 p-3 flex items-center gap-2 no-print shrink-0">
-        <Button variant="outline" size="sm" className="h-7 text-xs" onClick={() => router.back()}>
+        <Button variant="outline" size="sm" className="h-7 text-xs" onClick={handleExitF3}>
           ออก (F3)
         </Button>
         <Button variant="outline" size="sm" className="h-7 text-xs" onClick={fetchPreview}>

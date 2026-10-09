@@ -76,7 +76,7 @@ const PAGE_SIZE = 10
 
 export default function SSM230Page() {
   const router = useRouter()
-  const { setActiveProgram, clearGuard } = useNavigationGuard()
+  const { clearGuard } = useNavigationGuard()
 
   // ─── Screen Step ─────────────────────────────────────────────
   const [screenStep, setScreenStep] = useState<ScreenStep>("type-select")
@@ -150,21 +150,6 @@ export default function SSM230Page() {
       .catch(() => {})
   }, [])
 
-  // ─── AS/400 In-Program Session & Navigation Guard (Rule 34) ───
-  useEffect(() => {
-    const hasData = docNo.trim() !== "" || docAmt.trim() !== "" || formStep === "adjust" || referRecNo.trim() !== ""
-    const isInProgram = screenStep === "main" || (screenStep === "filter" && hasData)
-
-    setActiveProgram({
-      code: "SSM230",
-      title: "บันทึกรายละเอียดการจ่ายเงินของเจ้าหนี้ต้นงวด",
-      isDirty: isInProgram
-    })
-
-    return () => {
-      clearGuard()
-    }
-  }, [screenStep, formStep, docNo, docAmt, referRecNo, setActiveProgram, clearGuard])
 
   // อัปเดตชื่อธนาคารเมื่อ bankCode เปลี่ยน
   useEffect(() => {
