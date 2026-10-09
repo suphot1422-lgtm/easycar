@@ -446,6 +446,15 @@ def get_apm110_lookups(db: Session = Depends(get_db)):
         {"code": "W02", "name": "คลังสีและตัวถัง W02"},
     ]
 
+    # 7. Document Types (CIDCDE = 'DC' and CNOCDE LIKE '50%') from BIKCDE
+    sql_dc = text("""
+        SELECT TRIM("CNOCDE") AS code, TRIM("TNMCDE") AS name
+        FROM iszdta."BIKCDE"
+        WHERE "CIDCDE" = 'DC' AND "CNOCDE" LIKE '50%' AND "STSCDE" = 'A' AND "CNOCDE" != '500'
+        ORDER BY "CNOCDE" ASC
+    """)
+    doc_types = [dict(r) for r in db.execute(sql_dc).mappings().fetchall()]
+
     return {
         "companies": companies,
         "branches": branches,
@@ -453,6 +462,7 @@ def get_apm110_lookups(db: Session = Depends(get_db)):
         "currencies": currencies,
         "colors": colors,
         "warehouses": warehouses,
+        "doc_types": doc_types,
     }
 
 

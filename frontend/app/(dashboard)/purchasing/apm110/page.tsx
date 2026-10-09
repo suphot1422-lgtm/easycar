@@ -139,6 +139,7 @@ export default function APM110Page() {
   const [branches, setBranches] = useState<LookupOption[]>([])
   const [departments, setDepartments] = useState<LookupOption[]>([])
   const [warehouses, setWarehouses] = useState<LookupOption[]>([])
+  const [docTypes, setDocTypes] = useState<LookupOption[]>([])
 
   // ── Screen 2: Form & Order Detail State ──
   const [isEditMode, setIsEditMode] = useState(false)
@@ -206,6 +207,7 @@ export default function APM110Page() {
         setBranches(data.branches || [])
         setDepartments(data.departments || [])
         setWarehouses(data.warehouses || [])
+        setDocTypes(data.doc_types || [])
       }
     } catch (e) {
       console.error("Failed to load lookups", e)
@@ -788,10 +790,20 @@ export default function APM110Page() {
                   className="flex-1 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded px-2.5 py-1.5 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-blue-500"
                 >
                   <option value="ALL">ทั้งหมด (501 - 504)</option>
-                  <option value="502">502 เอกสารใบสั่งซื้อ (ทั่วไป)</option>
-                  <option value="504">504 เอกสารใบสั่งซื้อ (รถยนต์)</option>
-                  <option value="503">503 เอกสารใบสั่งซื้อ (อะไหล่)</option>
-                  <option value="501">501 เอกสารใบสั่งซื้อ</option>
+                  {docTypes.length > 0 ? (
+                    docTypes.map((dt) => (
+                      <option key={dt.code} value={dt.code}>
+                        {dt.code} {dt.name}
+                      </option>
+                    ))
+                  ) : (
+                    <>
+                      <option value="501">501 เอกสารใบสั่งซื้อ (รถยนต์)</option>
+                      <option value="502">502 เอกสารใบสั่งซื้อ(ทั่วไป)</option>
+                      <option value="503">503 การติดตั้งของแถม</option>
+                      <option value="504">504 แคมเปญ TIS</option>
+                    </>
+                  )}
                 </select>
               </div>
             </div>

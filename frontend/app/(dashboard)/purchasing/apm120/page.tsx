@@ -581,9 +581,11 @@ export default function APM120Page() {
                   onChange={(e) => { setFilterDocCode(e.target.value); setPage(1); }}
                   className="h-8 text-xs border border-slate-300 rounded px-2 bg-white dark:bg-slate-800"
                 >
-                  <option value="ALL">-- ทุกประเภท --</option>
-                  <option value="502">502 ทั่วไป (Other)</option>
-                  <option value="504">504 รถยนต์ (Car)</option>
+                  <option value="ALL">-- ทุกประเภท (501 - 504) --</option>
+                  <option value="501">501 เอกสารใบสั่งซื้อ (รถยนต์)</option>
+                  <option value="502">502 เอกสารใบสั่งซื้อ(ทั่วไป)</option>
+                  <option value="503">503 การติดตั้งของแถม</option>
+                  <option value="504">504 แคมเปญ TIS</option>
                 </select>
               </div>
 
