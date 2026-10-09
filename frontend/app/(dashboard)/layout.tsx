@@ -48,12 +48,8 @@ export default function DashboardLayout({
           
           {/* Brand/System Title */}
           <div className="flex items-center gap-2">
-            <span className="font-sans font-bold text-xs tracking-wider uppercase text-red-600 bg-red-500/10 px-2 py-0.5 rounded">
-              ISUZU
-            </span>
-            <div className="h-4 w-[1px] bg-border" />
             <div>
-              <span className="text-xs font-semibold text-foreground">Application Center</span>
+              <span className="text-xs font-bold text-foreground">Application Center</span>
               <span className="text-[10px] text-muted-foreground ml-1.5 hidden sm:inline">ระบบบัญชีและการผลิต</span>
             </div>
           </div>

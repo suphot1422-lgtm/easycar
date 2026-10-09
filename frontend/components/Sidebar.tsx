@@ -164,7 +164,7 @@ export function Sidebar() {
               </span>
             </p>
             <p className="text-slate-500 text-[10px] leading-tight mt-0.5 truncate font-medium">
-              AS/400 Cloud Edition
+              Cloud Edition
             </p>
           </div>
         </Link>
@@ -325,7 +325,7 @@ export function Sidebar() {
 
       {/* Footer Info */}
       <div className="p-3 border-t border-slate-200 bg-slate-50 text-[11px] text-slate-700 flex items-center justify-between font-bold">
-        <span className="font-mono text-slate-800">OpSoft AS/400</span>
+        <span className="font-mono text-slate-800">OpSoft ERP</span>
         <span className="text-emerald-700 flex items-center gap-1">
           <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
           Ready (18 ระบบ)
