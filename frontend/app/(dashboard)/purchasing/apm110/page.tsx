@@ -646,7 +646,20 @@ export default function APM110Page() {
     setSaving(true)
     try {
       const docCode = poType === "Y" ? "501" : "502"
-      const descLines = noteDesc.split("\n")
+      
+      // AS/400 DESC1#, DESC2#, DESC3# - strictly max 30 chars each
+      const rawLines = noteDesc.split("\n")
+      const descLines: string[] = []
+      for (const line of rawLines) {
+        let remaining = line.trim()
+        if (!remaining) continue
+        while (remaining && descLines.length < 3) {
+          descLines.push(remaining.slice(0, 30))
+          remaining = remaining.slice(30).trim()
+        }
+        if (descLines.length >= 3) break
+      }
+
       const parsedOrderNo = isEditMode && orderNo && orderNo !== "undefined" ? Number(orderNo) : undefined
 
       const payload = {
@@ -1864,6 +1877,7 @@ export default function APM110Page() {
                             <TableCell className="text-left px-1 py-1 font-medium">
                               <Input
                                 value={item.note || ""}
+                                maxLength={25}
                                 onChange={(e) => handleUpdateItemField(targetIndex, "note", e.target.value)}
                                 className="h-7 text-xs px-1.5 w-full bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
                               />

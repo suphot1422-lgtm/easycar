@@ -1083,11 +1083,40 @@ def create_apm110_order(req: APM110OrderCreate, db: Session = Depends(get_db)):
         total_amount = sum(item.amount if item.amount > 0 else (item.qty1 * item.unit_cost1 + item.qty2 * item.unit_cost2) for item in req.items)
 
     first_item = req.items[0] if req.items else None
-    first_prd = first_item.item_code.strip() if first_item else ""
-    first_col = first_item.color_code.strip() if (first_item and first_item.color_code) else ""
-    first_sty = first_item.frame_no.strip() if (first_item and first_item.frame_no) else ""
-    first_ser = first_item.engine_no.strip() if (first_item and first_item.engine_no) else ""
-    first_nte = first_item.note.strip() if (first_item and first_item.note) else ""
+    first_prd = (first_item.item_code.strip() if first_item else "")[:20]
+    first_col = (first_item.color_code.strip() if (first_item and first_item.color_code) else "")[:4]
+    first_sty = (first_item.frame_no.strip() if (first_item and first_item.frame_no) else "")[:20]
+    first_ser = (first_item.engine_no.strip() if (first_item and first_item.engine_no) else "")[:20]
+    first_nte = (first_item.note.strip() if (first_item and first_item.note) else "")[:25]
+
+    # Clean and safely truncate header fields to prevent StringDataRightTruncation
+    clean_cmp = (req.company_code or "").strip()[:2]
+    clean_brn = (req.branch_code or "").strip()[:2]
+    clean_dcd = (req.doc_code or "").strip()[:3]
+    clean_dep = (req.dept_code or "").strip()[:2]
+    clean_vno = (req.vendor_code or "").strip()[:5]
+    clean_cur = (req.currency_code or "").strip()[:3]
+    clean_twh = (req.warehouse_code or "").strip()[:3]
+    clean_sto = (req.ship_to_company or "").strip()[:2]
+    clean_sbn = (req.ship_to_branch or "").strip()[:2]
+    clean_ort = (req.order_type or "").strip()[:1]
+    clean_are = (req.area_code or "").strip()[:1]
+    clean_sub = (req.sub_area_code or "").strip()[:1]
+    clean_amp = (req.changwat_code or "00").strip()[:2]
+    clean_lc  = (req.invoice_no or "").strip()[:14]
+    clean_cno = (req.customer_code or "").strip()[:7]
+    clean_rec = (req.vat_flag or "Y").strip()[:1]
+
+    # AS/400 DESC1#, DESC2#, DESC3# - strictly max 30 chars each
+    desc_raw_parts = [p.strip() for p in f"{req.desc1 or ''}\n{req.desc2 or ''}\n{req.desc3 or ''}".split("\n") if p.strip()]
+    desc_chunks = []
+    for part in desc_raw_parts:
+        while part and len(desc_chunks) < 3:
+            desc_chunks.append(part[:30])
+            part = part[30:].strip()
+    clean_ds1 = (desc_chunks[0] if len(desc_chunks) > 0 else "")[:30]
+    clean_ds2 = (desc_chunks[1] if len(desc_chunks) > 1 else "")[:30]
+    clean_ds3 = (desc_chunks[2] if len(desc_chunks) > 2 else "")[:30]
 
     try:
         if req.is_edit and po_num:
@@ -1105,17 +1134,16 @@ def create_apm110_order(req: APM110OrderCreate, db: Session = Depends(get_db)):
                 WHERE "ORDOT3" = :ord
             """)
             db.execute(sql_upd_ot3, {
-                "ord": po_num, "odt": order_date_num, "dep": req.dept_code.strip(),
-                "vno": req.vendor_code.strip(), "crt": req.credit_term, "qty": total_qty,
-                "amt": total_amount, "cur": req.currency_code.strip(), "exg": req.exchange_rate,
-                "twh": req.warehouse_code.strip(), "sto": req.ship_to_company.strip(),
-                "sbn": req.ship_to_branch.strip(), "ort": req.order_type.strip(),
-                "are": req.area_code or "", "sub": req.sub_area_code or "",
-                "amp": req.changwat_code or "00", "lc": req.invoice_no or "",
-                "sdt": invoice_date_num, "cno": req.customer_code or "",
-                "rec": req.vat_flag or "Y",
-                "ds1": req.desc1 or "", "ds2": req.desc2 or "", "ds3": req.desc3 or "",
-                "prd": first_prd, "col": first_col, "sty": first_sty, "ser": first_ser, "nte": first_nte
+                "ord": po_num, "odt": order_date_num, "dep": clean_dep,
+                "vno": clean_vno, "crt": req.credit_term, "qty": total_qty,
+                "amt": total_amount, "cur": clean_cur, "exg": req.exchange_rate,
+                "twh": clean_twh, "sto": clean_sto, "sbn": clean_sbn, "ort": clean_ort,
+                "are": clean_are, "sub": clean_sub,
+                "amp": clean_amp, "lc": clean_lc,
+                "sdt": invoice_date_num, "cno": clean_cno,
+                "rec": clean_rec,
+                "ds1": clean_ds1, "ds2": clean_ds2, "ds3": clean_ds3,
+                "prd": clean_prd, "col": clean_col, "sty": clean_sty, "ser": clean_ser, "nte": clean_nte
             })
             # Delete old lines in BIKOM3 to replace
             db.execute(text('DELETE FROM iszdta."BIKOM3" WHERE "ORDOM3" = :ord'), {"ord": po_num})
@@ -1139,19 +1167,18 @@ def create_apm110_order(req: APM110OrderCreate, db: Session = Depends(get_db)):
                 )
             """)
             db.execute(sql_ins_ot3, {
-                "yar": year_val, "cmp": req.company_code.strip(), "brn": req.branch_code.strip(),
-                "dcd": req.doc_code.strip(), "ord": po_num, "odt": order_date_num,
-                "dep": req.dept_code.strip(), "vno": req.vendor_code.strip(), "crt": req.credit_term,
-                "qty": total_qty, "amt": total_amount, "cur": req.currency_code.strip(),
-                "exg": req.exchange_rate, "twh": req.warehouse_code.strip(),
-                "sto": req.ship_to_company.strip(), "sbn": req.ship_to_branch.strip(),
-                "ort": req.order_type.strip(),
-                "are": req.area_code or "", "sub": req.sub_area_code or "",
-                "amp": req.changwat_code or "00", "lc": req.invoice_no or "",
-                "sdt": invoice_date_num, "cno": req.customer_code or "",
-                "rec": req.vat_flag or "Y",
-                "ds1": req.desc1 or "", "ds2": req.desc2 or "", "ds3": req.desc3 or "",
-                "prd": first_prd, "col": first_col, "sty": first_sty, "ser": first_ser, "nte": first_nte
+                "yar": year_val, "cmp": clean_cmp, "brn": clean_brn, "dcd": clean_dcd, "ord": po_num, "odt": order_date_num,
+                "dep": clean_dep, "vno": clean_vno, "crt": req.credit_term,
+                "qty": total_qty, "amt": total_amount, "cur": clean_cur,
+                "exg": req.exchange_rate, "twh": clean_twh,
+                "sto": clean_sto, "sbn": clean_sbn,
+                "ort": clean_ort,
+                "are": clean_are, "sub": clean_sub,
+                "amp": clean_amp, "lc": clean_lc,
+                "sdt": invoice_date_num, "cno": clean_cno,
+                "rec": clean_rec,
+                "ds1": clean_ds1, "ds2": clean_ds2, "ds3": clean_ds3,
+                "prd": clean_prd, "col": clean_col, "sty": clean_sty, "ser": clean_ser, "nte": clean_nte
             })
 
         # Insert BIKOM3 Items
@@ -1160,36 +1187,39 @@ def create_apm110_order(req: APM110OrderCreate, db: Session = Depends(get_db)):
                 "STSOM3", "YAROM3", "CMPOM3", "BRNOM3", "DCDOM3", "ORDOM3", "SEQOM3",
                 "ODTOM3", "DEPOM3", "VNOOM3", "CRTOM3", "PRCOM3", "PRDOM3",
                 "COLOM3", "STYOM3", "SEROM3", "QO1OM3", "QO2OM3", "UC1OM3",
-                "UC2OM3", "CYTOM3", "CYROM3", "TWHOM3", "NTEOM3", "ORTOM3",
-                "AREOM3", "SUBOM3", "AMPOM3", "LCOM3", "SDTOM3", "CNOOM3", "RECOM3"
+                "UC2OM3", "CYTOM3", "CYROT3", "TWHOM3", "NTEOM3", "ORTOM3",
+                "AREOM3", "SUBOM3", "AMPOM3", "LCOM3", "SDTOM3", "CNOOM3", "RECOM3",
+                "DS1OM3", "DS2OM3", "DS3OM3"
             ) VALUES (
                 'A', :yar, :cmp, :brn, :dcd, :ord, :seq,
                 :odt, :dep, :vno, :crt, :prc, :prd,
                 :col, :sty, :ser, :q1, :q2, :u1,
                 :u2, :cur, :exg, :twh, :nte, :ort,
-                :are, :sub, :amp, :lc, :sdt, :cno, :rec
+                :are, :sub, :amp, :lc, :sdt, :cno, :rec,
+                :ds1, :ds2, :ds3
             )
         """)
 
         for idx, item in enumerate(req.items, start=1):
-            item_brn = item.branch_code.strip() if item.branch_code else req.branch_code.strip()
-            item_dep = item.dept_code.strip() if item.dept_code else req.dept_code.strip()
+            item_brn = (item.branch_code.strip() if item.branch_code else clean_brn)[:2]
+            item_dep = (item.dept_code.strip() if item.dept_code else clean_dep)[:2]
             db.execute(sql_ins_om3, {
-                "yar": year_val, "cmp": req.company_code.strip(), "brn": item_brn,
-                "dcd": req.doc_code.strip(), "ord": po_num,
+                "yar": year_val, "cmp": clean_cmp, "brn": item_brn,
+                "dcd": clean_dcd, "ord": po_num,
                 "seq": item.seq_no if item.seq_no > 0 else idx,
-                "odt": order_date_num, "dep": item_dep, "vno": req.vendor_code.strip(),
-                "crt": req.credit_term, "prc": "P", "prd": item.item_code.strip(),
-                "col": item.color_code.strip() if item.color_code else "",
-                "sty": item.frame_no.strip() if item.frame_no else "",
-                "ser": item.engine_no.strip() if item.engine_no else "",
+                "odt": order_date_num, "dep": item_dep, "vno": clean_vno,
+                "crt": req.credit_term, "prc": "P", "prd": (item.item_code or "").strip()[:20],
+                "col": (item.color_code.strip() if item.color_code else "")[:4],
+                "sty": (item.frame_no.strip() if item.frame_no else "")[:20],
+                "ser": (item.engine_no.strip() if item.engine_no else "")[:20],
                 "q1": item.qty1, "q2": item.qty2, "u1": item.unit_cost1, "u2": item.unit_cost2,
-                "cur": req.currency_code.strip(), "exg": req.exchange_rate,
-                "twh": req.warehouse_code.strip(), "nte": item.note or "", "ort": req.order_type.strip(),
-                "are": req.area_code or "", "sub": req.sub_area_code or "",
-                "amp": req.changwat_code or "00", "lc": req.invoice_no or "",
-                "sdt": invoice_date_num, "cno": req.customer_code or "",
-                "rec": req.vat_flag or "Y",
+                "cur": clean_cur, "exg": req.exchange_rate,
+                "twh": clean_twh, "nte": (item.note or "").strip()[:25], "ort": clean_ort,
+                "are": clean_are, "sub": clean_sub,
+                "amp": clean_amp, "lc": clean_lc,
+                "sdt": invoice_date_num, "cno": clean_cno,
+                "rec": clean_rec,
+                "ds1": clean_ds1, "ds2": clean_ds2, "ds3": clean_ds3
             })
 
         # Update BIKNB1 if new PO
@@ -1205,9 +1235,9 @@ def create_apm110_order(req: APM110OrderCreate, db: Session = Depends(get_db)):
             """)
             db.execute(sql_upd_nb1, {
                 "num": po_num,
-                "cmp": req.company_code.strip(),
-                "brn": req.branch_code.strip(),
-                "dcd": req.doc_code.strip(),
+                "cmp": clean_cmp,
+                "brn": clean_brn,
+                "dcd": clean_dcd,
                 "yar": year_val,
             })
 
