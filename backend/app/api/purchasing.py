@@ -1187,7 +1187,7 @@ def create_apm110_order(req: APM110OrderCreate, db: Session = Depends(get_db)):
                 "STSOM3", "YAROM3", "CMPOM3", "BRNOM3", "DCDOM3", "ORDOM3", "SEQOM3",
                 "ODTOM3", "DEPOM3", "VNOOM3", "CRTOM3", "PRCOM3", "PRDOM3",
                 "COLOM3", "STYOM3", "SEROM3", "QO1OM3", "QO2OM3", "UC1OM3",
-                "UC2OM3", "CYTOM3", "CYROT3", "TWHOM3", "NTEOM3", "ORTOM3",
+                "UC2OM3", "CYTOM3", "CYROM3", "TWHOM3", "NTEOM3", "ORTOM3",
                 "AREOM3", "SUBOM3", "AMPOM3", "LCOM3", "SDTOM3", "CNOOM3", "RECOM3",
                 "DS1OM3", "DS2OM3", "DS3OM3"
             ) VALUES (
