@@ -57,7 +57,9 @@ interface POLineItem {
   qty1: number
   qty2?: number
   unit_cost1: number
+  unit_cost1_str?: string
   unit_cost2?: number
+  unit_cost2_str?: string
   note?: string
   amount: number
   status?: string
@@ -93,6 +95,11 @@ interface LookupOption {
   code: string
   name: string
   [key: string]: any
+}
+
+function formatCost(val: number | undefined | null): string {
+  if (val === undefined || val === null || isNaN(Number(val))) return "0.00"
+  return Number(val).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 }
 
 function calculateDueDate(poDateStr: string, days: number): string {
@@ -464,7 +471,9 @@ export default function APM110Page() {
             qty1: q1,
             qty2: q2,
             unit_cost1: u1,
+            unit_cost1_str: formatCost(u1),
             unit_cost2: u2,
+            unit_cost2_str: formatCost(u2),
             note: noteVal,
             amount: amt,
             status: l.status || "A",
@@ -531,6 +540,7 @@ export default function APM110Page() {
 
   // ── Add Item to Subfile (AS/400 BIKPM1) ──
   const handleAddItem = (prod: ProductItem) => {
+    const cost = prod.cost1 || 0
     const newItem: POLineItem = {
       seq_no: lineItems.length + 1,
       item_code: prod.product_code,
@@ -540,10 +550,12 @@ export default function APM110Page() {
       engine_no: "",
       qty1: 1,
       qty2: 0,
-      unit_cost1: prod.cost1 || 0,
+      unit_cost1: cost,
+      unit_cost1_str: formatCost(cost),
       unit_cost2: 0,
+      unit_cost2_str: formatCost(0),
       note: "",
-      amount: prod.cost1 || 0,
+      amount: cost,
       status: "A"
     }
     setLineItems([...lineItems, newItem])
@@ -569,6 +581,7 @@ export default function APM110Page() {
               item_code: exact.product_code,
               item_name: exact.name_th || exact.name_en || exact.product_code,
               unit_cost1: cost,
+              unit_cost1_str: formatCost(cost),
               amount: Math.round(((cur.qty1 || 1) * cost) * 100) / 100
             }
             setLineItems(updated)
@@ -588,9 +601,14 @@ export default function APM110Page() {
     setLineItems(updated)
   }
 
-  const handleUpdateItemField = (index: number, field: keyof POLineItem, value: any) => {
+  const handleUpdateItemField = (index: number, field: keyof POLineItem, value: any, displayStr?: string) => {
     const updated = [...lineItems]
     const item = { ...updated[index], [field]: value }
+    if (field === "unit_cost1" && displayStr !== undefined) {
+      item.unit_cost1_str = displayStr
+    } else if (field === "unit_cost2" && displayStr !== undefined) {
+      item.unit_cost2_str = displayStr
+    }
     const q1 = Number(item.qty1 || 0)
     const q2 = Number(item.qty2 || 0)
     const u1 = Number(item.unit_cost1 || 0)
@@ -1662,14 +1680,14 @@ export default function APM110Page() {
                       <TableHead className="w-20 text-center px-1 py-1.5 text-[11px]">รหัสสินค้า</TableHead>
                       <TableHead className="w-28 text-left px-1.5 py-1.5 text-[11px]">ชื่อสินค้า</TableHead>
                       <TableHead className="w-12 text-center px-0.5 py-1.5 text-[11px]">รหัสสี</TableHead>
-                      <TableHead className="w-40 text-center px-1 py-1.5 text-[11px]">เลขเครื่อง</TableHead>
-                      <TableHead className="w-24 text-center px-1 py-1.5 text-[11px]">คัสซี / เลขตัวถัง</TableHead>
+                      <TableHead className="w-40 text-center px-1 py-1.5 text-[11px]">คัสซี / เลขตัวถัง</TableHead>
+                      <TableHead className="w-24 text-center px-1 py-1.5 text-[11px]">เลขเครื่อง</TableHead>
                       <TableHead className="w-14 text-right px-0.5 py-1.5 text-[11px]">จำนวน (#1)</TableHead>
                       <TableHead className="w-12 text-right px-0.5 py-1.5 text-[11px]">จำนวน (#2)</TableHead>
-                      <TableHead className="w-20 text-right px-1 py-1.5 text-[11px]">ราคา/หน่วย (#1)</TableHead>
+                      <TableHead className="w-24 text-right px-1 py-1.5 text-[11px]">ราคา/หน่วย (#1)</TableHead>
                       <TableHead className="w-14 text-right px-0.5 py-1.5 text-[11px]">ราคา (#2)</TableHead>
-                      <TableHead className="w-28 text-left px-1.5 py-1.5 text-[11px]">คำอธิบายรายการ</TableHead>
                       <TableHead className="w-24 text-right px-1.5 py-1.5 text-[11px]">จำนวนเงิน (บาท)</TableHead>
+                      <TableHead className="w-28 text-left px-1.5 py-1.5 text-[11px]">คำอธิบายรายการ</TableHead>
                       <TableHead className="w-8 text-center px-0.5 py-1.5 text-[11px]">ลบ</TableHead>
                     </TableRow>
                   </TableHeader>
@@ -1741,7 +1759,7 @@ export default function APM110Page() {
                               />
                             </TableCell>
 
-                            {/* 5. เลขเครื่อง (ENG#) - มาก่อนและยาวขึ้นเพื่อเห็นครบ 20 หลัก */}
+                            {/* 5. คัสซี / เลขตัวถัง (ข้อมูลคงเดิม: item.engine_no ซึ่งเก็บ MP1... จาก AS/400 SEROM3) */}
                             <TableCell className="text-center px-1 py-1">
                               <Input
                                 value={item.engine_no || ""}
@@ -1751,7 +1769,7 @@ export default function APM110Page() {
                               />
                             </TableCell>
 
-                            {/* 6. คลัสซี / เลขตัวถัง (CSS#) - สลับมาอยู่หลังเลขเครื่อง */}
+                            {/* 6. เลขเครื่อง (ข้อมูลคงเดิม: item.chassis_no ซึ่งเก็บ FKK... จาก AS/400 STYOM3) */}
                             <TableCell className="text-center px-1 py-1">
                               <Input
                                 value={item.chassis_no || ""}
@@ -1783,42 +1801,56 @@ export default function APM110Page() {
                               />
                             </TableCell>
 
-                            {/* 9. ราคาต่อหน่วย (#1 - UNTC1#) */}
+                            {/* 9. ราคาต่อหน่วย (#1 - UNTC1#) - Edit Code มี comma และทศนิยม 2 ตำแหน่ง */}
                             <TableCell className="text-right px-1 py-1">
                               <Input
-                                type="number"
-                                step="0.01"
-                                value={item.unit_cost1}
-                                onChange={(e) => handleUpdateItemField(targetIndex, "unit_cost1", Number(e.target.value) || 0)}
+                                type="text"
+                                value={item.unit_cost1_str ?? formatCost(item.unit_cost1)}
+                                onChange={(e) => {
+                                  const raw = e.target.value
+                                  const num = parseFloat(raw.replace(/,/g, "")) || 0
+                                  handleUpdateItemField(targetIndex, "unit_cost1", num, raw)
+                                }}
+                                onBlur={() => {
+                                  const num = Number(item.unit_cost1 || 0)
+                                  handleUpdateItemField(targetIndex, "unit_cost1", num, formatCost(num))
+                                }}
                                 onFocus={(e) => e.target.select()}
-                                className="h-7 text-xs text-right font-mono font-bold px-1.5 w-full bg-white dark:bg-slate-800 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                                className="h-7 text-xs text-right font-mono font-bold px-1.5 w-full bg-white dark:bg-slate-800"
                               />
                             </TableCell>
 
                             {/* 10. ราคาต่อหน่วย (#2 - UNTC2#) */}
                             <TableCell className="text-right px-0.5 py-1">
                               <Input
-                                type="number"
-                                step="0.001"
-                                value={item.unit_cost2 || 0}
-                                onChange={(e) => handleUpdateItemField(targetIndex, "unit_cost2", Number(e.target.value) || 0)}
+                                type="text"
+                                value={item.unit_cost2_str ?? formatCost(item.unit_cost2 || 0)}
+                                onChange={(e) => {
+                                  const raw = e.target.value
+                                  const num = parseFloat(raw.replace(/,/g, "")) || 0
+                                  handleUpdateItemField(targetIndex, "unit_cost2", num, raw)
+                                }}
+                                onBlur={() => {
+                                  const num = Number(item.unit_cost2 || 0)
+                                  handleUpdateItemField(targetIndex, "unit_cost2", num, formatCost(num))
+                                }}
                                 onFocus={(e) => e.target.select()}
-                                className="h-7 text-xs text-right font-mono px-1 w-full bg-white dark:bg-slate-800 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                                className="h-7 text-xs text-right font-mono px-1 w-full bg-white dark:bg-slate-800"
                               />
                             </TableCell>
 
-                            {/* 11. คำอธิบายรายการ (NTE# - สั้นลงตามสั่ง) */}
+                            {/* 11. จำนวนเงิน (AMT#) - สลับมาอยู่ก่อนคำอธิบายรายการ */}
+                            <TableCell className="text-right font-mono font-bold text-slate-900 dark:text-slate-100 px-1.5 py-1 whitespace-nowrap text-xs">
+                              {formatCurrency(item.amount)}
+                            </TableCell>
+
+                            {/* 12. คำอธิบายรายการ (NTE#) - สลับไปต่อท้ายจำนวนเงิน */}
                             <TableCell className="text-left px-1 py-1 font-medium">
                               <Input
                                 value={item.note || ""}
                                 onChange={(e) => handleUpdateItemField(targetIndex, "note", e.target.value)}
                                 className="h-7 text-xs px-1.5 w-full bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
                               />
-                            </TableCell>
-
-                            {/* 12. จำนวนเงิน (AMT#) */}
-                            <TableCell className="text-right font-mono font-bold text-slate-900 dark:text-slate-100 px-1.5 py-1 whitespace-nowrap text-xs">
-                              {formatCurrency(item.amount)}
                             </TableCell>
 
                             {/* 13. ลบ */}
