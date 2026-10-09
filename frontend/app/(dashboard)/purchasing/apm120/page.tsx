@@ -1164,7 +1164,7 @@ export default function APM120Page() {
               <div className="px-4 py-2.5 bg-slate-50 dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 flex flex-wrap items-center justify-between gap-3 text-xs">
                 <div className="flex items-center gap-2">
                   <span className="font-bold text-slate-800 dark:text-slate-200">
-                    ตารางรายการสินค้า (AS/400: iszdta.BIKOT3 / BIKOM3)
+                    ตารางรายการสินค้า
                   </span>
                   <Badge variant="secondary" className="font-mono text-xs">
                     {lineItems.length} รายการ
@@ -1181,23 +1181,22 @@ export default function APM120Page() {
                 </div>
               </div>
 
-              {/* Table with 12 Columns */}
               <div className="overflow-x-auto">
-                <Table>
+                <Table className="w-full">
                   <TableHeader className="bg-slate-100 dark:bg-slate-800 border-b border-slate-300 dark:border-slate-700">
                     <TableRow className="text-[11px] text-slate-700 dark:text-slate-300 font-semibold uppercase tracking-wider divide-x divide-slate-200 dark:divide-slate-700">
-                      <TableHead className="w-12 text-center">ลำดับ</TableHead>
-                      <TableHead className="w-36 text-center">รหัสสินค้า</TableHead>
-                      <TableHead className="w-16 text-center">รหัสสี</TableHead>
-                      <TableHead className="w-36 text-center">คลัสซี / เลขตัวถัง</TableHead>
-                      <TableHead className="w-36 text-center">เลขเครื่อง</TableHead>
-                      <TableHead className="w-24 text-right">จำนวนสั่งซื้อ (#1)</TableHead>
-                      <TableHead className="w-20 text-right">จำนวน (#2)</TableHead>
-                      <TableHead className="w-28 text-right">ราคาต่อหน่วย (#1)</TableHead>
-                      <TableHead className="w-24 text-right">ราคา (#2)</TableHead>
-                      <TableHead className="min-w-[200px] text-left">คำอธิบายรายการ</TableHead>
-                      <TableHead className="w-32 text-right">จำนวนเงิน (บาท)</TableHead>
-                      <TableHead className="w-16 text-center">สถานะ</TableHead>
+                      <TableHead className="w-10 text-center px-1 py-1.5 text-[11px]">ลำดับ</TableHead>
+                      <TableHead className="w-24 text-center px-1 py-1.5 text-[11px]">รหัสสินค้า</TableHead>
+                      <TableHead className="w-14 text-center px-1 py-1.5 text-[11px]">รหัสสี</TableHead>
+                      <TableHead className="w-28 text-center px-1 py-1.5 text-[11px]">คัสซี / เลขตัวถัง</TableHead>
+                      <TableHead className="w-28 text-center px-1 py-1.5 text-[11px]">เลขเครื่อง</TableHead>
+                      <TableHead className="w-16 text-right px-1 py-1.5 text-[11px]">จำนวน (#1)</TableHead>
+                      <TableHead className="w-14 text-right px-1 py-1.5 text-[11px]">จำนวน (#2)</TableHead>
+                      <TableHead className="w-24 text-right px-1 py-1.5 text-[11px]">ราคา/หน่วย (#1)</TableHead>
+                      <TableHead className="w-20 text-right px-1 py-1.5 text-[11px]">ราคา (#2)</TableHead>
+                      <TableHead className="min-w-[120px] text-left px-2 py-1.5 text-[11px]">คำอธิบายรายการ</TableHead>
+                      <TableHead className="w-24 text-right px-2 py-1.5 text-[11px]">จำนวนเงิน (บาท)</TableHead>
+                      <TableHead className="w-14 text-center px-1 py-1.5 text-[11px]">สถานะ</TableHead>
                     </TableRow>
                   </TableHeader>
 
@@ -1212,62 +1211,62 @@ export default function APM120Page() {
                       displayedLineItems.map((item) => (
                         <TableRow key={item.seq_no} className="divide-x divide-slate-100 dark:divide-slate-800/60 hover:bg-slate-50/50">
                           {/* 1. ลำดับ */}
-                          <TableCell className="text-center font-mono font-medium text-slate-600 dark:text-slate-400">
+                          <TableCell className="text-center font-mono font-medium text-slate-600 dark:text-slate-400 px-1 py-1 text-[11px]">
                             {item.seq_no}
                           </TableCell>
 
                           {/* 2. รหัสสินค้า */}
-                          <TableCell className="text-center font-mono font-bold text-red-700 dark:text-red-400">
+                          <TableCell className="text-center font-mono font-bold text-red-700 dark:text-red-400 px-1 py-1">
                             {item.item_code}
                           </TableCell>
 
                           {/* 3. รหัสสี */}
-                          <TableCell className="text-center font-mono">
+                          <TableCell className="text-center font-mono px-1 py-1">
                             {item.color_code || "-"}
                           </TableCell>
 
                           {/* 4. คลัสซี / เลขตัวถัง */}
-                          <TableCell className="text-center font-mono">
+                          <TableCell className="text-center font-mono px-1 py-1 text-[11px]">
                             {item.chassis_no || "-"}
                           </TableCell>
 
                           {/* 5. เลขเครื่อง */}
-                          <TableCell className="text-center font-mono">
+                          <TableCell className="text-center font-mono px-1 py-1 text-[11px]">
                             {item.engine_no || "-"}
                           </TableCell>
 
                           {/* 6. จำนวนสั่งซื้อ (#1) */}
-                          <TableCell className="text-right font-mono font-bold">
+                          <TableCell className="text-right font-mono font-bold px-1.5 py-1">
                             {item.qty1.toLocaleString()}
                           </TableCell>
 
                           {/* 7. จำนวน (#2) */}
-                          <TableCell className="text-right font-mono">
+                          <TableCell className="text-right font-mono px-1 py-1">
                             {(item.qty2 || 0).toLocaleString()}
                           </TableCell>
 
                           {/* 8. ราคาต่อหน่วย (#1) */}
-                          <TableCell className="text-right font-mono font-bold">
+                          <TableCell className="text-right font-mono font-bold px-1.5 py-1">
                             {formatCurrency(item.unit_cost1)}
                           </TableCell>
 
                           {/* 9. ราคาต่อหน่วย (#2) */}
-                          <TableCell className="text-right font-mono">
+                          <TableCell className="text-right font-mono px-1 py-1">
                             {formatCurrency(item.unit_cost2 || 0)}
                           </TableCell>
 
                           {/* 10. คำอธิบายรายการ (ลำดับ 10) */}
-                          <TableCell className="text-left font-medium text-slate-900 dark:text-slate-100">
+                          <TableCell className="text-left font-medium text-slate-900 dark:text-slate-100 px-2 py-1">
                             {item.note || item.item_name || "-"}
                           </TableCell>
 
                           {/* 11. จำนวนเงิน (บาท) */}
-                          <TableCell className="text-right font-mono font-bold text-slate-900 dark:text-slate-100">
+                          <TableCell className="text-right font-mono font-bold text-slate-900 dark:text-slate-100 px-2 py-1 whitespace-nowrap">
                             {formatCurrency(item.amount)}
                           </TableCell>
 
                           {/* 12. สถานะ */}
-                          <TableCell className="text-center">
+                          <TableCell className="text-center px-1 py-1">
                             {item.status === "I" ? (
                               <Badge variant="destructive" className="text-[10px] px-1.5 py-0 bg-rose-100 text-rose-800">
                                 ยกเลิก
@@ -1425,7 +1424,7 @@ export default function APM120Page() {
               </div>
 
               <p className="text-slate-600 dark:text-slate-400 leading-relaxed">
-                ท่านต้องการ <strong className="text-rose-600 font-bold">ขอยกเลิกใบสั่งซื้อนี้</strong> ใช่หรือไม่? ระบบจะทำการเปลี่ยนสถานะเอกสารเป็น <strong className="text-slate-900 dark:text-slate-100">Inactive (&apos;I&apos;)</strong> ในฐานข้อมูล AS/400 (BIKOT3 และ BIKOM3)
+                ท่านต้องการ <strong className="text-rose-600 font-bold">ขอยกเลิกใบสั่งซื้อนี้</strong> ใช่หรือไม่? ระบบจะทำการเปลี่ยนสถานะเอกสารเป็น <strong className="text-slate-900 dark:text-slate-100">Inactive (&apos;I&apos;)</strong> ในระบบ
               </p>
             </div>
           )}

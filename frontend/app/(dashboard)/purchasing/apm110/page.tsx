@@ -752,7 +752,7 @@ export default function APM110Page() {
                   <span className="text-xs px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 font-mono">APM110</span>
                 </div>
                 <div className="text-xs text-slate-500">
-                  ตาราง AS/400: iszdta.BIKOT3 (Header), BIKOM3 (Items) · ทั้งหมด {totalCount} รายการ · ยอดรวมสะสม {formatCurrency(totalAmountSum)} บาท
+                  ทั้งหมด {totalCount} รายการ · ยอดรวมสะสม {formatCurrency(totalAmountSum)} บาท
                 </div>
               </div>
             </div>
@@ -923,7 +923,7 @@ export default function APM110Page() {
                       <TableCell colSpan={9} className="text-center py-12 text-slate-500">
                         <div className="flex flex-col items-center justify-center gap-2">
                           <RefreshCw className="w-6 h-6 animate-spin text-blue-600" />
-                          <span>กำลังดึงข้อมูลใบสั่งซื้อจากฐานข้อมูล iszdta...</span>
+                          <span>กำลังดึงข้อมูลใบสั่งซื้อ...</span>
                         </div>
                       </TableCell>
                     </TableRow>
@@ -1567,7 +1567,7 @@ export default function APM110Page() {
               <div className="px-4 py-2.5 bg-slate-50 dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 flex flex-wrap items-center justify-between gap-3 text-xs">
                 <div className="flex items-center gap-2">
                   <span className="font-bold text-slate-800 dark:text-slate-200">
-                    ตารางรายการสินค้า (AS/400: iszdta.BIKOM3)
+                    ตารางรายการสินค้า
                   </span>
                   <Badge variant="secondary" className="font-mono text-xs">
                     {lineItems.length} รายการ
@@ -1590,28 +1590,28 @@ export default function APM110Page() {
                     className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs h-7 px-3 flex items-center gap-1 font-medium"
                   >
                     <Plus className="w-3.5 h-3.5" />
-                    <span>+ เพิ่มรายการสินค้า (BIKPM1)</span>
+                    <span>+ เพิ่มรายการสินค้า</span>
                   </Button>
                 </div>
               </div>
 
-              {/* AS/400 Line Items Table (All 12 Columns matching SCRDA01 / SCRN05, Col 10 = คำอธิบายรายการ) */}
+              {/* Line Items Table (Compact widths to fit screen without horizontal scroll) */}
               <div className="overflow-x-auto">
-                <Table>
+                <Table className="w-full">
                   <TableHeader className="bg-slate-100 dark:bg-slate-800 border-b border-slate-300 dark:border-slate-700">
                     <TableRow className="text-[11px] text-slate-700 dark:text-slate-300 font-semibold uppercase tracking-wider divide-x divide-slate-200 dark:divide-slate-700">
-                      <TableHead className="w-12 text-center">ลำดับ</TableHead>
-                      <TableHead className="w-36 text-center">รหัสสินค้า</TableHead>
-                      <TableHead className="w-16 text-center">รหัสสี</TableHead>
-                      <TableHead className="w-36 text-center">คลัสซี / เลขตัวถัง</TableHead>
-                      <TableHead className="w-36 text-center">เลขเครื่อง</TableHead>
-                      <TableHead className="w-24 text-right">จำนวนสั่งซื้อ (#1)</TableHead>
-                      <TableHead className="w-20 text-right">จำนวน (#2)</TableHead>
-                      <TableHead className="w-28 text-right">ราคาต่อหน่วย (#1)</TableHead>
-                      <TableHead className="w-24 text-right">ราคา (#2)</TableHead>
-                      <TableHead className="min-w-[200px] text-left">คำอธิบายรายการ</TableHead>
-                      <TableHead className="w-32 text-right">จำนวนเงิน (บาท)</TableHead>
-                      <TableHead className="w-12 text-center">ลบ</TableHead>
+                      <TableHead className="w-10 text-center px-1 py-1.5 text-[11px]">ลำดับ</TableHead>
+                      <TableHead className="w-24 text-center px-1 py-1.5 text-[11px]">รหัสสินค้า</TableHead>
+                      <TableHead className="w-14 text-center px-1 py-1.5 text-[11px]">รหัสสี</TableHead>
+                      <TableHead className="w-28 text-center px-1 py-1.5 text-[11px]">คัสซี / เลขตัวถัง</TableHead>
+                      <TableHead className="w-28 text-center px-1 py-1.5 text-[11px]">เลขเครื่อง</TableHead>
+                      <TableHead className="w-16 text-right px-1 py-1.5 text-[11px]">จำนวน (#1)</TableHead>
+                      <TableHead className="w-14 text-right px-1 py-1.5 text-[11px]">จำนวน (#2)</TableHead>
+                      <TableHead className="w-24 text-right px-1 py-1.5 text-[11px]">ราคา/หน่วย (#1)</TableHead>
+                      <TableHead className="w-20 text-right px-1 py-1.5 text-[11px]">ราคา (#2)</TableHead>
+                      <TableHead className="min-w-[120px] text-left px-2 py-1.5 text-[11px]">คำอธิบายรายการ</TableHead>
+                      <TableHead className="w-24 text-right px-2 py-1.5 text-[11px]">จำนวนเงิน (บาท)</TableHead>
+                      <TableHead className="w-9 text-center px-0.5 py-1.5 text-[11px]">ลบ</TableHead>
                     </TableRow>
                   </TableHeader>
 
@@ -1627,7 +1627,7 @@ export default function APM110Page() {
                               onClick={handleOpenProductModal}
                               className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs h-7 px-3"
                             >
-                              + กดเพื่อเลือกสินค้าจาก BIKPM1
+                              + กดเพื่อเลือกสินค้า
                             </Button>
                           </div>
                         </TableCell>
@@ -1636,117 +1636,117 @@ export default function APM110Page() {
                       displayedLineItems.map((item, index) => (
                         <TableRow key={index} className="divide-x divide-slate-100 dark:divide-slate-800/60 hover:bg-slate-50/50">
                           {/* 1. ลำดับ (SEQNO#) */}
-                          <TableCell className="text-center font-mono font-medium text-slate-600 dark:text-slate-400">
+                          <TableCell className="text-center font-mono font-medium text-slate-600 dark:text-slate-400 px-1 py-1 text-[11px]">
                             {item.seq_no}
                           </TableCell>
 
                           {/* 2. รหัสสินค้า (PRDCD#) */}
-                          <TableCell className="text-center font-mono">
+                          <TableCell className="text-center px-1 py-1">
                             <Input
                               value={item.item_code}
                               onChange={(e) => handleUpdateItemField(index, "item_code", e.target.value)}
-                              className="h-7 text-xs font-mono font-bold text-center px-2 w-32 bg-white dark:bg-slate-800 text-red-700 dark:text-red-400"
+                              className="h-7 text-xs font-mono font-bold text-center px-1 w-full bg-white dark:bg-slate-800 text-red-700 dark:text-red-400"
                             />
                           </TableCell>
 
                           {/* 3. รหัสสี (COL#) */}
-                          <TableCell className="text-center font-mono">
+                          <TableCell className="text-center px-1 py-1">
                             <Input
                               value={item.color_code || ""}
                               maxLength={4}
                               onChange={(e) => handleUpdateItemField(index, "color_code", e.target.value)}
-                              className="h-7 text-xs font-mono text-center px-1 w-16 bg-white dark:bg-slate-800"
+                              className="h-7 text-xs font-mono text-center px-1 w-full bg-white dark:bg-slate-800"
                             />
                           </TableCell>
 
                           {/* 4. คลัสซี / เลขตัวถัง (CSS#) */}
-                          <TableCell className="text-center font-mono">
+                          <TableCell className="text-center px-1 py-1">
                             <Input
                               value={item.chassis_no || ""}
                               maxLength={20}
                               onChange={(e) => handleUpdateItemField(index, "chassis_no", e.target.value)}
-                              className="h-7 text-xs font-mono px-2 w-32 bg-white dark:bg-slate-800"
+                              className="h-7 text-xs font-mono text-center px-1.5 w-full bg-white dark:bg-slate-800"
                             />
                           </TableCell>
 
                           {/* 5. เลขเครื่อง (ENG#) */}
-                          <TableCell className="text-center font-mono">
+                          <TableCell className="text-center px-1 py-1">
                             <Input
                               value={item.engine_no || ""}
                               maxLength={20}
                               onChange={(e) => handleUpdateItemField(index, "engine_no", e.target.value)}
-                              className="h-7 text-xs font-mono px-2 w-36 bg-white dark:bg-slate-800"
+                              className="h-7 text-xs font-mono text-center px-1.5 w-full bg-white dark:bg-slate-800"
                             />
                           </TableCell>
 
                           {/* 6. จำนวนสั่งซื้อ (#1 - QTY1#) */}
-                          <TableCell className="text-right font-mono">
+                          <TableCell className="text-right px-1 py-1">
                             <Input
                               type="number"
                               value={item.qty1}
                               onChange={(e) => handleUpdateItemField(index, "qty1", Number(e.target.value) || 0)}
                               onFocus={(e) => e.target.select()}
-                              className="h-7 text-xs text-right font-mono font-bold px-2 w-20 ml-auto bg-white dark:bg-slate-800"
+                              className="h-7 text-xs text-right font-mono font-bold px-1.5 w-full bg-white dark:bg-slate-800 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                             />
                           </TableCell>
 
                           {/* 7. จำนวนสั่งซื้อ (#2 - QTY2#) */}
-                          <TableCell className="text-right font-mono">
+                          <TableCell className="text-right px-1 py-1">
                             <Input
                               type="number"
                               value={item.qty2 || 0}
                               onChange={(e) => handleUpdateItemField(index, "qty2", Number(e.target.value) || 0)}
                               onFocus={(e) => e.target.select()}
-                              className="h-7 text-xs text-right font-mono px-1 w-16 ml-auto bg-white dark:bg-slate-800"
+                              className="h-7 text-xs text-right font-mono px-1 w-full bg-white dark:bg-slate-800 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                             />
                           </TableCell>
 
                           {/* 8. ราคาต่อหน่วย (#1 - UNTC1#) */}
-                          <TableCell className="text-right font-mono">
+                          <TableCell className="text-right px-1 py-1">
                             <Input
                               type="number"
                               step="0.01"
                               value={item.unit_cost1}
                               onChange={(e) => handleUpdateItemField(index, "unit_cost1", Number(e.target.value) || 0)}
                               onFocus={(e) => e.target.select()}
-                              className="h-7 text-xs text-right font-mono font-bold px-2 w-28 ml-auto bg-white dark:bg-slate-800"
+                              className="h-7 text-xs text-right font-mono font-bold px-1.5 w-full bg-white dark:bg-slate-800 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                             />
                           </TableCell>
 
                           {/* 9. ราคาต่อหน่วย (#2 - UNTC2#) */}
-                          <TableCell className="text-right font-mono">
+                          <TableCell className="text-right px-1 py-1">
                             <Input
                               type="number"
                               step="0.001"
                               value={item.unit_cost2 || 0}
                               onChange={(e) => handleUpdateItemField(index, "unit_cost2", Number(e.target.value) || 0)}
                               onFocus={(e) => e.target.select()}
-                              className="h-7 text-xs text-right font-mono px-1 w-24 ml-auto bg-white dark:bg-slate-800"
+                              className="h-7 text-xs text-right font-mono px-1 w-full bg-white dark:bg-slate-800 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                             />
                           </TableCell>
 
                           {/* 10. คำอธิบายรายการ (NTE# / DS1OT3) */}
-                          <TableCell className="text-left font-medium">
+                          <TableCell className="text-left px-1 py-1 font-medium">
                             <Input
                               value={item.note !== undefined ? item.note : (item.item_name || "")}
                               onChange={(e) => handleUpdateItemField(index, "note", e.target.value)}
-                              className="h-7 text-xs px-2 min-w-[200px] bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+                              className="h-7 text-xs px-2 w-full bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
                             />
                           </TableCell>
 
                           {/* 11. จำนวนเงิน (AMT#) */}
-                          <TableCell className="text-right font-mono font-bold text-slate-900 dark:text-slate-100">
+                          <TableCell className="text-right font-mono font-bold text-slate-900 dark:text-slate-100 px-2 py-1 whitespace-nowrap text-xs">
                             {formatCurrency(item.amount)}
                           </TableCell>
 
                           {/* 12. ลบ */}
-                          <TableCell className="text-center">
+                          <TableCell className="text-center px-0.5 py-1">
                             <Button
                               type="button"
                               variant="ghost"
                               size="sm"
                               onClick={() => handleDeleteItem(index)}
-                              className="h-7 w-7 p-0 text-red-600 hover:text-red-700 hover:bg-red-50"
+                              className="h-6 w-6 p-0 mx-auto text-red-600 hover:text-red-700 hover:bg-red-50 flex items-center justify-center"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
                             </Button>
@@ -1970,7 +1970,7 @@ export default function APM110Page() {
           <DialogHeader>
             <DialogTitle className="text-base font-bold flex items-center gap-2">
               <ShoppingCart className="w-5 h-5 text-blue-600" />
-              <span>เลือกรายการสินค้า / ชิ้นส่วนอะไหล่ (BIKPM1)</span>
+              <span>เลือกรายการสินค้า / ชิ้นส่วนอะไหล่</span>
             </DialogTitle>
           </DialogHeader>
 
