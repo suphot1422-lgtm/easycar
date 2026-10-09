@@ -388,7 +388,7 @@ export default function APM110Page() {
         setNoteDesc([data.desc1, data.desc2, data.desc3].filter(Boolean).join("\n"))
 
         // PO type based on doc_code
-        if (data.doc_code === "504") {
+        if (data.doc_code === "501") {
           setPoType("Y")
         } else {
           setPoType("N")
@@ -517,7 +517,7 @@ export default function APM110Page() {
 
     setSaving(true)
     try {
-      const docCode = poType === "Y" ? "504" : "502"
+      const docCode = poType === "Y" ? "501" : "502"
       const descLines = noteDesc.split("\n")
 
       const payload = {
@@ -890,7 +890,7 @@ export default function APM110Page() {
                   ) : (
                     paginatedOrders.map((ord) => {
                       const isSelected = selectedOrderNo === ord.order_no
-                      const isCar = ord.po_type_code === "Y" || ord.doc_code === "504"
+                      const isCar = ord.po_type_code === "Y" || ord.doc_code === "501"
                       return (
                         <TableRow
                           key={`${ord.doc_code}-${ord.order_no}`}
@@ -908,10 +908,14 @@ export default function APM110Page() {
                               className={`text-[10px] px-1.5 py-0 font-normal ${
                                 isCar
                                   ? "border-purple-400 bg-purple-50 text-purple-700 dark:bg-purple-950/50 dark:text-purple-300"
+                                  : ord.doc_code === "503"
+                                  ? "border-emerald-400 bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300"
+                                  : ord.doc_code === "504"
+                                  ? "border-amber-400 bg-amber-50 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300"
                                   : "border-blue-400 bg-blue-50 text-blue-700 dark:bg-blue-950/50 dark:text-blue-300"
                               }`}
                             >
-                              {ord.po_type_name || (isCar ? "รถยนต์" : "ทั่วไป")}
+                              {ord.po_type_name || (isCar ? "ใบสั่งซื้อ (รถยนต์)" : "ใบสั่งซื้อ (ทั่วไป)")}
                             </Badge>
                           </TableCell>
 

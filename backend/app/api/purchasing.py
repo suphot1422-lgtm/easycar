@@ -769,9 +769,9 @@ def list_apm110_orders(
     if isinstance(order_type, str) and order_type.strip() and order_type.strip() != "ALL":
         ot_val = order_type.strip().upper()
         if ot_val == "Y":
-            conditions.append('(TRIM(ot3."DCDOT3") = \'504\' OR TRIM(ot3."ORTOT3") = \'Y\')')
+            conditions.append('(TRIM(ot3."DCDOT3") = \'501\' OR TRIM(ot3."ORTOT3") = \'Y\')')
         elif ot_val == "N":
-            conditions.append('(TRIM(ot3."DCDOT3") != \'504\')')
+            conditions.append('(TRIM(ot3."DCDOT3") != \'501\')')
 
     if isinstance(status, str) and status.strip():
         conditions.append('COALESCE(ot3."STSOT3", \'A\') = :st')
@@ -835,15 +835,21 @@ def list_apm110_orders(
         d["credit_term"] = int(d.get("credit_term") or 0)
         d["vendor_name"] = d.get("vendor_name") or f"Vendor {d.get('vendor_code')}"
         d["dept_name"] = d.get("dept_name") or f"แผนก {d.get('dept_code')}"
-        doc = d.get("doc_code") or ""
-        if doc == "504":
-            d["po_type_name"] = "รถยนต์ (Car)"
+        doc = (d.get("doc_code") or "").strip()
+        if doc == "501":
+            d["po_type_name"] = "ใบสั่งซื้อ (รถยนต์)"
             d["po_type_code"] = "Y"
+        elif doc == "502":
+            d["po_type_name"] = "ใบสั่งซื้อ (ทั่วไป)"
+            d["po_type_code"] = "N"
         elif doc == "503":
-            d["po_type_name"] = "อะไหล่ (Parts)"
+            d["po_type_name"] = "การติดตั้งของแถม"
+            d["po_type_code"] = "N"
+        elif doc == "504":
+            d["po_type_name"] = "แคมเปญ TIS"
             d["po_type_code"] = "N"
         else:
-            d["po_type_name"] = "ทั่วไป (Other)"
+            d["po_type_name"] = f"เอกสาร {doc}" if doc else "ทั่วไป"
             d["po_type_code"] = "N"
         total_val += d["total_amount"]
         items.append(d)

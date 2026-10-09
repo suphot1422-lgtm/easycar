@@ -248,7 +248,7 @@ export default function APM120Page() {
         setTaxBranchLine(data.header.full_tax_branch_line || "สำนักงานใหญ่")
 
         // PO type based on doc_code
-        if (data.header.doc_code === "504") {
+        if (data.header.doc_code === "501") {
           setPoType("Y")
         } else {
           setPoType("N")
@@ -945,7 +945,7 @@ export default function APM120Page() {
                 <label className="font-semibold text-slate-700 dark:text-slate-300">ประเภทใบสั่งซื้อ</label>
                 <Input
                   disabled
-                  value={poType === "Y" ? "504 - รถยนต์ (Car)" : "502 - ทั่วไป (Other)"}
+                  value={poType === "Y" ? "501 - รถยนต์ (Car)" : "502 - ทั่วไป (Other)"}
                   className="h-8 text-xs font-semibold bg-slate-50 dark:bg-slate-800 border-slate-300"
                 />
               </div>
