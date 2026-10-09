@@ -804,7 +804,7 @@ export default function APM136Page() {
                 APM136
               </span>
               <h1 className="text-base font-bold text-slate-900 dark:text-slate-100">
-                เลือกใบสั่งซื้อประเภทค่าพ่นกันสนิม/ค่าล้างรถ
+                เลือกใบสั่งซื้อพ่นกันสนิม/ล้างรถ
               </h1>
               <Badge variant="outline" className="text-xs font-mono bg-slate-50 text-slate-700 border-slate-300">
                 iszdta.BIKOM3 (502) & BIKOM4 (614)

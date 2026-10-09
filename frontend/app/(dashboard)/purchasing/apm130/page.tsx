@@ -945,7 +945,7 @@ export default function APM130Page() {
               <div>
                 <h1 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
                   <PackageCheck className="h-5 w-5 text-rose-600" />
-                  {isEditMode ? `ดูรายละเอียดใบรับสินค้า #${formReceiptNo}` : "บันทึกตัดรับสินค้า อ้างถึงใบสั่งซื้อ (APM130)"}
+                  {isEditMode ? `ดูรายละเอียดใบรับสินค้า #${formReceiptNo}` : "ใบรับสินค้าอ้างใบสั่งซื้อ (APM130)"}
                 </h1>
                 <p className="text-xs text-slate-500">
                   ระบบบันทึกและพิมพ์ใบรับสินค้า AS/400 (BIKOM4) พร้อมตัดยอดค้างรับในใบสั่งซื้อ (BIKOM3)

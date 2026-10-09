@@ -569,7 +569,7 @@ export default function APM140Page() {
                 APM140
               </span>
               <span className="text-slate-700 dark:text-slate-300 font-medium text-sm">
-                บันทึกและพิมพ์ใบรับสินค้าไม่อ้างอิงใบสั่งซื้อ
+                ใบรับสินค้าทั่วไป
               </span>
               <Badge variant="outline" className="text-xs bg-slate-100 dark:bg-slate-800 font-mono">
                 iszdta.BIKPT1

@@ -418,7 +418,7 @@ export default function APM150Page() {
                 APM150
               </span>
               <span className="text-slate-700 dark:text-slate-300 font-medium text-sm">
-                บันทึก/แก้ไข ใบเดบิตโน้ต/ใบเครดิตโน้ต
+                ใบลดหนี้/ใบเพิ่มหนี้
               </span>
               <Badge variant="outline" className="text-xs bg-slate-100 dark:bg-slate-800 font-mono">
                 iszdta.BIKRT1

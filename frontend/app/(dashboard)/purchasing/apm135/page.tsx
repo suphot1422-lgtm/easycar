@@ -427,7 +427,7 @@ export default function APM135Page() {
           <div className="flex items-center gap-2">
             <Car className="h-4 w-4 text-purple-600" />
             <h1 className="text-sm font-bold text-slate-800 dark:text-slate-100">
-              APM135 เลือกใบสั่งซื้อ เพื่อรับรถยนต์เข้าโกดัง GD1
+              APM135 เลือกใบสั่งซื้อรถยนต์
             </h1>
           </div>
           <Badge variant="outline" className="bg-purple-50 text-purple-700 border-purple-200 font-mono text-[10px] py-0">

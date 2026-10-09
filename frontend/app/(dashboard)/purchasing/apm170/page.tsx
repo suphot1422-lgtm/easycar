@@ -508,7 +508,7 @@ export default function APM170Page() {
               APM170
             </span>
             <span className="text-slate-700 dark:text-slate-300 font-medium text-sm">
-              ปล่อยใบกำกับภาษี ตามวงเงิน เพื่อทำจ่าย
+              อนุมัติวงเงินทำจ่าย
             </span>
             <span className="text-xs text-slate-400 hidden lg:inline">
               (Online Approved Invoice Amount As Request)

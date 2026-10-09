@@ -506,7 +506,7 @@ export default function APM120Page() {
               <div className="flex items-center gap-2">
                 <FileText className="w-5 h-5 text-indigo-600" />
                 <h1 className="text-base font-bold text-slate-900 dark:text-slate-100">
-                  ผังงาน-พิมพ์ใหม่หรือยกเลิกใบสั่งซื้อสินค้า
+                  ผังงาน-ยกเลิกหรือพิมพ์ใบสั่งซื้อ
                 </h1>
                 <span className="text-xs text-slate-500 font-mono">[APM120]</span>
               </div>
