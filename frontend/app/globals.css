@@ -172,6 +172,10 @@ body {
   }
 
   /* When printing from inside a dialog/modal */
+  body:has([role="dialog"]) main {
+    display: none !important;
+  }
+
   [role="dialog"] {
     position: static !important;
     inset: auto !important;
@@ -187,7 +191,7 @@ body {
     padding: 0 !important;
   }
 
-  [role="dialog"]:has(#printable-area) > *:not(#printable-area):not(:has(#printable-area)) {
+  [role="dialog"]:has(#printable-area, #printable-po-voucher, #printable-voucher) > *:not(#printable-area):not(#printable-po-voucher):not(#printable-voucher):not(:has(#printable-area)):not(:has(#printable-po-voucher)):not(:has(#printable-voucher)) {
     display: none !important;
   }
 
