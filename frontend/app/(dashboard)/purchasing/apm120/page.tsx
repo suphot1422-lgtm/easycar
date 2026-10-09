@@ -263,8 +263,8 @@ export default function APM120Page() {
           const u2 = Number(l.unit_cost2 || 0)
           const amt = (q1 * u1 + q2 * u2 > 0) ? Math.round(((q1 * u1) + (q2 * u2)) * 100) / 100 : Number(l.amount || 0)
           const iCode = (l.item_code || l.product_code || "").trim()
-          const iName = (l.item_name || l.product_name || iCode || "สินค้าทั่วไป").trim()
-          const noteVal = (l.note || l.description || "").trim()
+          const iName = (l.item_name || l.product_name || iCode).trim()
+          const noteVal = (l.note || "").trim()
           return {
             seq_no: Number(l.seq_no || idx + 1),
             item_code: iCode,
@@ -1185,17 +1185,18 @@ export default function APM120Page() {
                 <Table className="w-full">
                   <TableHeader className="bg-slate-100 dark:bg-slate-800 border-b border-slate-300 dark:border-slate-700">
                     <TableRow className="text-[11px] text-slate-700 dark:text-slate-300 font-semibold uppercase tracking-wider divide-x divide-slate-200 dark:divide-slate-700">
-                      <TableHead className="w-10 text-center px-1 py-1.5 text-[11px]">ลำดับ</TableHead>
-                      <TableHead className="w-24 text-center px-1 py-1.5 text-[11px]">รหัสสินค้า</TableHead>
-                      <TableHead className="w-14 text-center px-1 py-1.5 text-[11px]">รหัสสี</TableHead>
-                      <TableHead className="w-28 text-center px-1 py-1.5 text-[11px]">คัสซี / เลขตัวถัง</TableHead>
-                      <TableHead className="w-28 text-center px-1 py-1.5 text-[11px]">เลขเครื่อง</TableHead>
-                      <TableHead className="w-16 text-right px-1 py-1.5 text-[11px]">จำนวน (#1)</TableHead>
-                      <TableHead className="w-14 text-right px-1 py-1.5 text-[11px]">จำนวน (#2)</TableHead>
-                      <TableHead className="w-24 text-right px-1 py-1.5 text-[11px]">ราคา/หน่วย (#1)</TableHead>
-                      <TableHead className="w-20 text-right px-1 py-1.5 text-[11px]">ราคา (#2)</TableHead>
-                      <TableHead className="min-w-[120px] text-left px-2 py-1.5 text-[11px]">คำอธิบายรายการ</TableHead>
-                      <TableHead className="w-24 text-right px-2 py-1.5 text-[11px]">จำนวนเงิน (บาท)</TableHead>
+                      <TableHead className="w-8 text-center px-0.5 py-1.5 text-[11px]">ลำดับ</TableHead>
+                      <TableHead className="w-20 text-center px-1 py-1.5 text-[11px]">รหัสสินค้า</TableHead>
+                      <TableHead className="w-28 text-left px-1.5 py-1.5 text-[11px]">ชื่อสินค้า</TableHead>
+                      <TableHead className="w-12 text-center px-0.5 py-1.5 text-[11px]">รหัสสี</TableHead>
+                      <TableHead className="w-24 text-center px-1 py-1.5 text-[11px]">คัสซี / เลขตัวถัง</TableHead>
+                      <TableHead className="w-24 text-center px-1 py-1.5 text-[11px]">เลขเครื่อง</TableHead>
+                      <TableHead className="w-14 text-right px-0.5 py-1.5 text-[11px]">จำนวน (#1)</TableHead>
+                      <TableHead className="w-12 text-right px-0.5 py-1.5 text-[11px]">จำนวน (#2)</TableHead>
+                      <TableHead className="w-20 text-right px-1 py-1.5 text-[11px]">ราคา/หน่วย (#1)</TableHead>
+                      <TableHead className="w-14 text-right px-0.5 py-1.5 text-[11px]">ราคา (#2)</TableHead>
+                      <TableHead className="min-w-[100px] text-left px-1.5 py-1.5 text-[11px]">คำอธิบายรายการ</TableHead>
+                      <TableHead className="w-24 text-right px-1.5 py-1.5 text-[11px]">จำนวนเงิน (บาท)</TableHead>
                       <TableHead className="w-14 text-center px-1 py-1.5 text-[11px]">สถานะ</TableHead>
                     </TableRow>
                   </TableHeader>
@@ -1203,7 +1204,7 @@ export default function APM120Page() {
                   <TableBody className="text-xs divide-y divide-slate-200 dark:divide-slate-800">
                     {displayedLineItems.length === 0 ? (
                       <TableRow>
-                        <TableCell colSpan={12} className="text-center py-10 text-slate-500">
+                        <TableCell colSpan={13} className="text-center py-10 text-slate-500">
                           ไม่พบรายการสินค้า
                         </TableCell>
                       </TableRow>
@@ -1211,7 +1212,7 @@ export default function APM120Page() {
                       displayedLineItems.map((item) => (
                         <TableRow key={item.seq_no} className="divide-x divide-slate-100 dark:divide-slate-800/60 hover:bg-slate-50/50">
                           {/* 1. ลำดับ */}
-                          <TableCell className="text-center font-mono font-medium text-slate-600 dark:text-slate-400 px-1 py-1 text-[11px]">
+                          <TableCell className="text-center font-mono font-medium text-slate-600 dark:text-slate-400 px-0.5 py-1 text-[11px]">
                             {item.seq_no}
                           </TableCell>
 
@@ -1220,52 +1221,57 @@ export default function APM120Page() {
                             {item.item_code}
                           </TableCell>
 
-                          {/* 3. รหัสสี */}
-                          <TableCell className="text-center font-mono px-1 py-1">
+                          {/* 3. ชื่อสินค้า (Readonly Red) */}
+                          <TableCell className="text-left font-bold text-red-700 dark:text-red-400 px-1.5 py-1 truncate max-w-[120px]" title={item.item_name || ""}>
+                            {item.item_name || "-"}
+                          </TableCell>
+
+                          {/* 4. รหัสสี */}
+                          <TableCell className="text-center font-mono px-0.5 py-1">
                             {item.color_code || "-"}
                           </TableCell>
 
-                          {/* 4. คลัสซี / เลขตัวถัง */}
+                          {/* 5. คลัสซี / เลขตัวถัง */}
                           <TableCell className="text-center font-mono px-1 py-1 text-[11px]">
                             {item.chassis_no || "-"}
                           </TableCell>
 
-                          {/* 5. เลขเครื่อง */}
+                          {/* 6. เลขเครื่อง */}
                           <TableCell className="text-center font-mono px-1 py-1 text-[11px]">
                             {item.engine_no || "-"}
                           </TableCell>
 
-                          {/* 6. จำนวนสั่งซื้อ (#1) */}
-                          <TableCell className="text-right font-mono font-bold px-1.5 py-1">
+                          {/* 7. จำนวนสั่งซื้อ (#1) */}
+                          <TableCell className="text-right font-mono font-bold px-1 py-1">
                             {item.qty1.toLocaleString()}
                           </TableCell>
 
-                          {/* 7. จำนวน (#2) */}
-                          <TableCell className="text-right font-mono px-1 py-1">
+                          {/* 8. จำนวน (#2) */}
+                          <TableCell className="text-right font-mono px-0.5 py-1">
                             {(item.qty2 || 0).toLocaleString()}
                           </TableCell>
 
-                          {/* 8. ราคาต่อหน่วย (#1) */}
-                          <TableCell className="text-right font-mono font-bold px-1.5 py-1">
+                          {/* 9. ราคาต่อหน่วย (#1) */}
+                          <TableCell className="text-right font-mono font-bold px-1 py-1">
                             {formatCurrency(item.unit_cost1)}
                           </TableCell>
 
-                          {/* 9. ราคาต่อหน่วย (#2) */}
-                          <TableCell className="text-right font-mono px-1 py-1">
+                          {/* 10. ราคาต่อหน่วย (#2) */}
+                          <TableCell className="text-right font-mono px-0.5 py-1">
                             {formatCurrency(item.unit_cost2 || 0)}
                           </TableCell>
 
-                          {/* 10. คำอธิบายรายการ (ลำดับ 10) */}
-                          <TableCell className="text-left font-medium text-slate-900 dark:text-slate-100 px-2 py-1">
-                            {item.note || item.item_name || "-"}
+                          {/* 11. คำอธิบายรายการ */}
+                          <TableCell className="text-left font-medium text-slate-900 dark:text-slate-100 px-1.5 py-1">
+                            {item.note || "-"}
                           </TableCell>
 
-                          {/* 11. จำนวนเงิน (บาท) */}
-                          <TableCell className="text-right font-mono font-bold text-slate-900 dark:text-slate-100 px-2 py-1 whitespace-nowrap">
+                          {/* 12. จำนวนเงิน (บาท) */}
+                          <TableCell className="text-right font-mono font-bold text-slate-900 dark:text-slate-100 px-1.5 py-1 whitespace-nowrap">
                             {formatCurrency(item.amount)}
                           </TableCell>
 
-                          {/* 12. สถานะ */}
+                          {/* 13. สถานะ */}
                           <TableCell className="text-center px-1 py-1">
                             {item.status === "I" ? (
                               <Badge variant="destructive" className="text-[10px] px-1.5 py-0 bg-rose-100 text-rose-800">

@@ -934,8 +934,8 @@ def get_apm110_order_detail(order_no: int, db: Session = Depends(get_db)):
         sql_lines = text("""
             SELECT 
                 COALESCE(NULLIF(TRIM(ot3."PRDOT3"), ''), NULLIF(TRIM(om3."PRDOM3"), '')) AS item_code,
-                COALESCE(NULLIF(TRIM(ot3."DS1OT3"), ''), NULLIF(TRIM(om3."NTEOM3"), ''), '') AS note,
-                COALESCE(TRIM(p."TN1PM1"), TRIM(p."EN1PM1"), NULLIF(TRIM(ot3."DS1OT3"), ''), '') AS item_name,
+                COALESCE(NULLIF(TRIM(ot3."NTEOT3"), ''), NULLIF(TRIM(om3."NTEOM3"), ''), '') AS note,
+                COALESCE(TRIM(p."TN1PM1"), TRIM(p."EN1PM1"), '') AS item_name,
                 COALESCE(ot3."QO1OT3", om3."QO1OM3", 1) AS qty1,
                 COALESCE(ot3."QO2OT3", om3."QO2OM3", 0) AS qty2,
                 COALESCE(ot3."UC1OT3", om3."UC1OM3", 0) AS unit_cost1,
