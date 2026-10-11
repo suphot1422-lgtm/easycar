@@ -1116,19 +1116,11 @@ export default function APM170Page() {
       {/* ── Modal: Print Daily RV Approving Report (APR170) per Rule 9: showClose={false} ── */}
       <Dialog open={showReportModal} onOpenChange={setShowReportModal}>
         <DialogContent className="max-w-3xl max-h-[90vh] flex flex-col p-0 overflow-hidden" showClose={false}>
-          <DialogHeader className="p-3.5 bg-slate-50 dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 flex flex-row items-center justify-between">
+          <DialogHeader className="p-3.5 bg-slate-50 dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800">
             <DialogTitle className="text-sm font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2">
               <Printer className="h-4 w-4 text-emerald-600" />
               พิมพ์รายงานการปล่อยใบกำกับภาษีประจำวัน (APR170)
             </DialogTitle>
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => setShowReportModal(false)}
-              className="h-7 w-7 p-0 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
-            >
-              <X className="h-4 w-4" />
-            </Button>
           </DialogHeader>
 
           <div className="p-6 overflow-y-auto space-y-4 font-mono text-xs bg-white text-slate-900 flex-1">
