@@ -167,7 +167,7 @@ export default function APM135Page() {
   }
 
   // Receive Car into GD1
-  const handleReceiveCar = async () => {
+  const handleReceiveCar = useCallback(async () => {
     if (!selectedCarItem) return
     if (!formReceiptDate.trim()) {
       setFeedbackMsg({ type: "error", text: "กรุณาระบุวันที่รับของเข้าคลัง GD1" })
@@ -218,7 +218,41 @@ export default function APM135Page() {
     } finally {
       setSubmitting(false)
     }
-  }
+  }, [selectedCarItem, formReceiptDate, formDeliveryNo, formDeliveryDate, formDeptCode, formNotes, fetchCarOrders])
+
+  // ─── KEYBOARD SHORTCUTS ─────────────────────────────────────────────
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "F1") {
+        e.preventDefault()
+        if (selectedCarItem) handleOpenDetail(selectedCarItem)
+      } else if (e.key === "F3") {
+        e.preventDefault()
+        if (viewMode === "detail") {
+          setViewMode("list")
+        } else {
+          router.push("/purchasing")
+        }
+      } else if (e.key === "F5") {
+        e.preventDefault()
+        if (viewMode === "list") {
+          fetchCarOrders()
+        }
+      } else if (e.key === "F10") {
+        e.preventDefault()
+        if (viewMode === "detail" && !selectedCarItem?.is_received && !submitting) {
+          handleReceiveCar()
+        }
+      } else if (e.key === "F12") {
+        e.preventDefault()
+        if (viewMode === "detail") {
+          setViewMode("list")
+        }
+      }
+    }
+    window.addEventListener("keydown", handleKeyDown)
+    return () => window.removeEventListener("keydown", handleKeyDown)
+  }, [viewMode, selectedCarItem, submitting, handleReceiveCar, fetchCarOrders, router])
 
   // Export Excel
   const handleExportCsv = () => {
