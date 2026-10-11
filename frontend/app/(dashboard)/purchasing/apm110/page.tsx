@@ -760,6 +760,27 @@ export default function APM110Page() {
     }
   }
 
+  const handleOpenPrintPreviewCurrent = () => {
+    setPrintPOData({
+      order_no: orderNo,
+      order_date: poDate,
+      vendor_code: vendorCode,
+      vendor_name: vendorName,
+      tax_branch: taxBranchLine,
+      address: `${vendorAddress1} ${vendorAddress2}`.trim() || "-",
+      dept_name: departments.find(d => d.code === deptCode)?.name || `แผนก ${deptCode}`,
+      credit_term: creditTerm,
+      items: lineItems,
+      note_desc: noteDesc,
+      subtotal: subTotal,
+      discount: totalDiscount,
+      vat: vatAmount,
+      grand_total: grandTotal,
+      th_baht: thaiBahtText(grandTotal)
+    })
+    setPrintModalOpen(true)
+  }
+
   // ── Vendor Lookup Modal ──
   const handleOpenVendorModal = async () => {
     setVendorModalOpen(true)
@@ -1319,6 +1340,18 @@ export default function APM110Page() {
             </div>
 
             <div className="flex items-center gap-2">
+              {isEditMode && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={handleOpenPrintPreviewCurrent}
+                  className="text-xs h-8 px-3 flex items-center gap-1.5 border-blue-400 text-blue-700 hover:bg-blue-50"
+                >
+                  <Printer className="w-3.5 h-3.5" />
+                  <span>พิมพ์เอกสาร</span>
+                </Button>
+              )}
               <Button
                 size="sm"
                 onClick={handleSaveOrder}
@@ -2033,6 +2066,18 @@ export default function APM110Page() {
             </div>
 
             <div className="flex items-center gap-2">
+              {isEditMode && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={handleOpenPrintPreviewCurrent}
+                  className="text-xs h-8 px-3 flex items-center gap-1.5 border-blue-400 text-blue-700 hover:bg-blue-50"
+                >
+                  <Printer className="w-3.5 h-3.5" />
+                  <span>พิมพ์เอกสาร</span>
+                </Button>
+              )}
               <Button
                 type="button"
                 size="sm"
