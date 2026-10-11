@@ -578,167 +578,174 @@ export default function APM130Page() {
       {viewMode === "list" && (
         <div className="flex flex-col h-full bg-background overflow-hidden text-xs">
           
-          {/* Breadcrumb & Header Title */}
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-2 border-b border-slate-200 dark:border-slate-800 pb-3">
-            <div className="flex items-center gap-2 flex-wrap">
-              <span className="text-slate-500 text-sm">ระบบจัดซื้อและรับสินค้า</span>
-              <span className="text-slate-400">/</span>
-              <span className="font-bold text-slate-800 dark:text-slate-200 text-base flex items-center gap-1.5">
-                <Truck className="h-4 w-4 text-rose-600" />
-                APM130
-              </span>
-              <span className="text-slate-700 dark:text-slate-300 font-medium text-sm">
-                บันทึกและพิมพ์ใบรับสินค้า อ้างถึงใบสั่งซื้อ
-              </span>
-              <Badge variant="outline" className="text-xs bg-slate-100 dark:bg-slate-800 font-mono">
-                iszdta.BIKOM4
-              </Badge>
-              <Badge className="bg-blue-600 text-white text-xs">
-                DSPF
-              </Badge>
-            </div>
-
-            {/* Quick Search */}
-            <div className="relative w-full md:w-80">
-              <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
-              <Input
-                placeholder="ค้นหาข้อมูลในตาราง..."
-                value={filterSearch}
-                onChange={(e) => {
-                  setFilterSearch(e.target.value)
-                  setPage(1)
-                }}
-                className="pl-9 bg-white dark:bg-slate-900 text-sm h-9"
-              />
-            </div>
-          </div>
-
-          {/* Filter Bar */}
-          <div className="bg-white dark:bg-slate-900 p-3 rounded-lg border border-slate-200 dark:border-slate-800 shadow-sm flex flex-wrap items-center gap-3 text-xs">
-            {/* Document Code Filter */}
-            <div className="flex items-center gap-1.5">
-              <span className="text-slate-500 font-medium">ประเภทรับ:</span>
-              <select
-                value={filterDocCode}
-                onChange={(e) => { setFilterDocCode(e.target.value); setPage(1) }}
-                className="h-8 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200"
-              >
-                <option value="ALL">ทั้งหมด</option>
-                <option value="611">611 — รับรถยนต์ (Car)</option>
-                <option value="601">601 — รับอะไหล่/ทั่วไป</option>
-                <option value="614">614 — รับอุปกรณ์/พิเศษ</option>
-              </select>
-            </div>
-
-            {/* Company Filter */}
-            <div className="flex items-center gap-1.5">
-              <span className="text-slate-500 font-medium">บริษัท:</span>
-              <select
-                value={filterCompany}
-                onChange={(e) => { setFilterCompany(e.target.value); setPage(1) }}
-                className="h-8 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200"
-              >
-                <option value="99">99 — สำนักงานใหญ่</option>
-                <option value="88">88 — อีซูซุอันดามันเซลส์</option>
-                <option value="ALL">ทั้งหมด</option>
-              </select>
-            </div>
-
-            {/* Branch Filter */}
-            <div className="flex items-center gap-1.5">
-              <span className="text-slate-500 font-medium">สาขา:</span>
-              <select
-                value={filterBranch}
-                onChange={(e) => { setFilterBranch(e.target.value); setPage(1) }}
-                className="h-8 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200"
-              >
-                <option value="00">00 — สำนักงานใหญ่</option>
-                <option value="01">01 — สาขา 1</option>
-                <option value="02">02 — สาขา 2</option>
-                <option value="ALL">ทุกสาขา</option>
-              </select>
-            </div>
-
-            {/* Department Filter */}
-            <div className="flex items-center gap-1.5">
-              <span className="text-slate-500 font-medium">แผนก:</span>
-              <select
-                value={filterDept}
-                onChange={(e) => { setFilterDept(e.target.value); setPage(1) }}
-                className="h-8 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200"
-              >
-                <option value="ALL">ทุกแผนก</option>
-                <option value="01">01 — คลัง/จัดซื้อ</option>
-                <option value="11">11 — แผนกรถยนต์</option>
-                <option value="19">19 — แผนกบริการ</option>
-              </select>
-            </div>
-
-            {/* Status Filter */}
-            <div className="flex items-center gap-1.5">
-              <span className="text-slate-500 font-medium">สถานะ:</span>
-              <select
-                value={filterStatus}
-                onChange={(e) => { setFilterStatus(e.target.value); setPage(1) }}
-                className="h-8 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200"
-              >
-                <option value="ALL">ทั้งหมด</option>
-                <option value="A">A — ปกติ (Active)</option>
-                <option value="I">I — ยกเลิก (Inactive)</option>
-              </select>
-            </div>
-
-            {/* Date Range with AS400DatePicker */}
-            <div className="flex items-center gap-1.5">
-              <span className="text-slate-500 font-medium">วันที่รับ:</span>
-              <div className="w-32">
-                <AS400DatePicker
-                  value={filterDateFrom}
-                  onChange={(v) => { setFilterDateFrom(v); setPage(1) }}
-                  placeholder="จาก วันที่"
-                />
+          {/* Top Title / Breadcrumb (shrink-0) */}
+          <div className="bg-card border-b border-border px-4 py-2 flex items-center justify-between shrink-0">
+            <div className="flex items-center gap-3">
+              <div className="p-1.5 bg-rose-600/10 text-rose-600 rounded">
+                <Truck className="w-5 h-5" />
               </div>
-              <span className="text-slate-400">-</span>
-              <div className="w-32">
-                <AS400DatePicker
-                  value={filterDateTo}
-                  onChange={(v) => { setFilterDateTo(v); setPage(1) }}
-                  placeholder="ถึง วันที่"
-                />
+              <div>
+                <div className="flex items-center gap-2">
+                  <span className="font-bold text-sm text-foreground tracking-tight">
+                    บันทึกและพิมพ์ใบรับสินค้า อ้างถึงใบสั่งซื้อ (APM130 — Process Delivery Note)
+                  </span>
+                  <Badge variant="outline" className="font-mono text-[10px] text-rose-600 bg-rose-500/10 border-rose-500/30">
+                    APM130
+                  </Badge>
+                </div>
+                <div className="text-[11px] text-muted-foreground">
+                  ทั้งหมด <strong className="font-mono text-foreground">{totalCount}</strong> รายการ · ยอดเงินรับรวมทั้งสิ้น <strong className="font-mono text-foreground">{formatCurrency(totalAmountSum)}</strong> บาท
+                </div>
               </div>
             </div>
 
-            {/* Reset Filter Button */}
-            {(filterDocCode !== "ALL" || filterStatus !== "ALL" || filterDateFrom || filterDateTo || filterSearch) && (
+            <div className="flex items-center gap-2">
               <Button
-                variant="ghost"
                 size="sm"
-                onClick={() => {
-                  setFilterDocCode("ALL")
-                  setFilterStatus("ALL")
-                  setFilterDateFrom("")
-                  setFilterDateTo("")
-                  setFilterSearch("")
-                  setPage(1)
-                }}
-                className="h-8 text-xs text-rose-600 hover:text-rose-700"
+                onClick={handleOpenCreate}
+                className="bg-emerald-600 hover:bg-emerald-700 text-white font-medium flex items-center gap-1.5 shadow-xs text-xs h-7"
               >
-                ล้างตัวกรอง
+                <Plus className="w-3.5 h-3.5" />
+                <span>เพิ่มรายการ (F1)</span>
               </Button>
-            )}
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={fetchReceipts}
+                disabled={loading}
+                className="flex items-center gap-1 text-slate-600 dark:text-slate-300 text-xs h-7"
+              >
+                <RefreshCw className={`w-3 h-3 ${loading ? "animate-spin" : ""}`} />
+                <span>รีเฟรช (F5)</span>
+              </Button>
+            </div>
           </div>
 
-          {/* Table Header Info */}
-          <div className="flex items-center justify-between text-xs text-slate-600 dark:text-slate-400 px-1">
-            <div className="flex items-center gap-2 font-medium">
-              <span className="text-rose-600">■</span>
-              <span>ตาราง AS/400: <strong className="text-slate-800 dark:text-slate-200">iszdta.BIKOM4</strong></span>
-              <Badge variant="outline" className="bg-emerald-50 text-emerald-700 border-emerald-300 text-[11px] py-0">
-                Active & Schema-Ready ({receipts.length} รายการ)
-              </Badge>
+          {/* Filter Panel (shrink-0) */}
+          <div className="bg-card border-b border-border p-2.5 text-xs shrink-0">
+            <div className="grid grid-cols-1 md:grid-cols-4 gap-2.5 mb-2">
+              {/* บริษัท */}
+              <div className="flex items-center gap-2">
+                <span className="w-16 font-medium text-muted-foreground text-right shrink-0">บริษัท</span>
+                <select
+                  value={filterCompany}
+                  onChange={(e) => { setFilterCompany(e.target.value); setPage(1) }}
+                  className="flex-1 bg-background border border-border rounded px-2 py-1 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-rose-500"
+                >
+                  <option value="99">99 — บ.ระยองอีซูซุเซลส์ จก.</option>
+                  <option value="88">88 — อีซูซุอันดามันเซลส์</option>
+                  <option value="ALL">ทุกบริษัท (ALL)</option>
+                </select>
+              </div>
+
+              {/* สาขา */}
+              <div className="flex items-center gap-2">
+                <span className="w-12 font-medium text-muted-foreground text-right shrink-0">สาขา</span>
+                <select
+                  value={filterBranch}
+                  onChange={(e) => { setFilterBranch(e.target.value); setPage(1) }}
+                  className="flex-1 bg-background border border-border rounded px-2 py-1 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-rose-500"
+                >
+                  <option value="00">00 — สำนักงานใหญ่</option>
+                  <option value="01">01 — สาขา 1</option>
+                  <option value="02">02 — สาขา 2</option>
+                  <option value="ALL">ทุกสาขา (ALL)</option>
+                </select>
+              </div>
+
+              {/* แผนก */}
+              <div className="flex items-center gap-2">
+                <span className="w-12 font-medium text-muted-foreground text-right shrink-0">แผนก</span>
+                <select
+                  value={filterDept}
+                  onChange={(e) => { setFilterDept(e.target.value); setPage(1) }}
+                  className="flex-1 bg-background border border-border rounded px-2 py-1 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-rose-500"
+                >
+                  <option value="ALL">ทุกแผนก (ALL)</option>
+                  <option value="01">01 — แผนกจัดซื้อ/คลัง</option>
+                  <option value="11">11 — แผนกรถยนต์</option>
+                  <option value="19">19 — แผนกบริการ</option>
+                </select>
+              </div>
+
+              {/* ประเภทรับ */}
+              <div className="flex items-center gap-2">
+                <span className="w-16 font-medium text-muted-foreground text-right shrink-0">ประเภทรับ</span>
+                <select
+                  value={filterDocCode}
+                  onChange={(e) => { setFilterDocCode(e.target.value); setPage(1) }}
+                  className="flex-1 bg-background border border-border rounded px-2 py-1 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-rose-500"
+                >
+                  <option value="ALL">ทั้งหมด (611 - 614)</option>
+                  <option value="611">611 — รับรถยนต์ (Car)</option>
+                  <option value="601">601 — รับอะไหล่/ทั่วไป</option>
+                  <option value="614">614 — รับอุปกรณ์พิเศษ</option>
+                </select>
+              </div>
             </div>
-            <div>
-              ยอดเงินรับรวมทั้งสิ้น: <strong className="text-slate-900 dark:text-white font-bold text-sm">{formatCurrency(totalAmountSum)}</strong> บาท
+
+            {/* Row 2: ช่วงวันที่, สถานะ, และ ค้นหา */}
+            <div className="grid grid-cols-1 md:grid-cols-12 gap-2.5 pt-2 border-t border-border">
+              <div className="md:col-span-6 flex items-center gap-2">
+                <span className="w-20 font-medium text-muted-foreground text-right shrink-0">ช่วงวันที่รับ</span>
+                <div className="w-32">
+                  <AS400DatePicker
+                    value={filterDateFrom}
+                    onChange={(v) => { setFilterDateFrom(v); setPage(1) }}
+                    placeholder="จาก วันที่"
+                  />
+                </div>
+                <span className="text-muted-foreground shrink-0">ถึง</span>
+                <div className="w-32">
+                  <AS400DatePicker
+                    value={filterDateTo}
+                    onChange={(v) => { setFilterDateTo(v); setPage(1) }}
+                    placeholder="ถึง วันที่"
+                  />
+                </div>
+                <div className="flex items-center gap-1.5 ml-2">
+                  <span className="font-medium text-muted-foreground shrink-0">สถานะ</span>
+                  <select
+                    value={filterStatus}
+                    onChange={(e) => { setFilterStatus(e.target.value); setPage(1) }}
+                    className="bg-background border border-border rounded px-2 py-1 text-xs text-foreground"
+                  >
+                    <option value="ALL">ทั้งหมด</option>
+                    <option value="A">ปกติ (Active)</option>
+                    <option value="I">ยกเลิก (Inactive)</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="md:col-span-6 flex items-center gap-2">
+                <span className="w-28 font-medium text-muted-foreground text-right shrink-0">ค้นหาในตาราง</span>
+                <div className="relative flex-1">
+                  <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
+                  <Input
+                    value={filterSearch}
+                    onChange={(e) => { setFilterSearch(e.target.value); setPage(1) }}
+                    placeholder="เลขที่ PO, ใบรับของ, ผู้ขาย, รหัสสินค้า..."
+                    className="pl-8 text-xs bg-background border-border h-7"
+                  />
+                </div>
+                {(filterDocCode !== "ALL" || filterStatus !== "ALL" || filterDateFrom || filterDateTo || filterSearch) && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => {
+                      setFilterDocCode("ALL")
+                      setFilterStatus("ALL")
+                      setFilterDateFrom("")
+                      setFilterDateTo("")
+                      setFilterSearch("")
+                      setPage(1)
+                    }}
+                    className="h-7 text-xs text-rose-600 hover:text-rose-700 px-2"
+                  >
+                    ล้างตัวกรอง
+                  </Button>
+                )}
+              </div>
             </div>
           </div>
 
@@ -746,147 +753,149 @@ export default function APM130Page() {
           <div className="flex-1 overflow-auto border-b border-border bg-card shadow-inner">
             <Table className="text-xs w-full border-collapse">
               <TableHeader className="sticky top-0 z-10 bg-muted/95 backdrop-blur shadow-xs border-b border-border">
-                  <TableRow className="hover:bg-transparent">
-                    <TableHead className="w-12 text-center font-bold">#</TableHead>
-                    <TableHead className="w-16 text-center font-bold">สถานะ</TableHead>
-                    <TableHead className="w-28 font-bold">เลขที่ PO<div className="text-[10px] text-slate-400 font-normal">RDNOM4</div></TableHead>
-                    <TableHead className="w-28 font-bold">เลขที่ใบรับของ<div className="text-[10px] text-slate-400 font-normal">DNOOM4</div></TableHead>
-                    <TableHead className="w-24 text-center font-bold">วันที่รับของ<div className="text-[10px] text-slate-400 font-normal">DODOM4</div></TableHead>
-                    <TableHead className="w-24 font-bold">รหัสผู้ขาย<div className="text-[10px] text-slate-400 font-normal">VNOOM4</div></TableHead>
-                    <TableHead className="min-w-[200px] font-bold">ชื่อผู้จำหน่าย/เจ้าหนี้</TableHead>
-                    <TableHead className="w-32 font-bold">รหัสสินค้า<div className="text-[10px] text-slate-400 font-normal">PRDOM4</div></TableHead>
-                    <TableHead className="w-20 text-center font-bold">คลังสินค้า<div className="text-[10px] text-slate-400 font-normal">TWHOM4</div></TableHead>
-                    <TableHead className="w-20 text-right font-bold">จำนวนสั่ง<div className="text-[10px] text-slate-400 font-normal">QO1OM4</div></TableHead>
-                    <TableHead className="w-20 text-right font-bold text-emerald-600 dark:text-emerald-400">รับแล้ว<div className="text-[10px] text-slate-400 font-normal">QR1OM4</div></TableHead>
-                    <TableHead className="w-20 text-right font-bold text-amber-600 dark:text-amber-400">คงค้าง</TableHead>
-                    <TableHead className="w-28 text-right font-bold">ยอดเงินรับ (บาท)<div className="text-[10px] text-slate-400 font-normal">AC1OM4</div></TableHead>
+                <TableRow className="h-7 hover:bg-transparent">
+                  <TableHead className="w-10 text-center font-bold">#</TableHead>
+                  <TableHead className="w-14 text-center font-bold">สถานะ</TableHead>
+                  <TableHead className="w-24 text-center font-bold font-mono">เลขที่ PO</TableHead>
+                  <TableHead className="w-28 text-center font-bold font-mono">เลขที่ใบรับของ</TableHead>
+                  <TableHead className="w-20 text-center font-bold font-mono">วันที่รับของ</TableHead>
+                  <TableHead className="w-20 text-center font-bold font-mono">รหัสผู้ขาย</TableHead>
+                  <TableHead className="min-w-[180px] font-bold">ชื่อผู้จำหน่าย / เจ้าหนี้</TableHead>
+                  <TableHead className="w-28 font-bold font-mono">รหัสสินค้า</TableHead>
+                  <TableHead className="w-16 text-center font-bold font-mono">คลังสินค้า</TableHead>
+                  <TableHead className="w-16 text-right font-bold font-mono">จำนวนสั่ง</TableHead>
+                  <TableHead className="w-16 text-right font-bold font-mono text-emerald-600 dark:text-emerald-400">รับแล้ว</TableHead>
+                  <TableHead className="w-16 text-right font-bold font-mono text-amber-600 dark:text-amber-400">คงค้าง</TableHead>
+                  <TableHead className="w-24 text-right font-bold font-mono">ยอดเงินรับ (บาท)</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {loading ? (
+                  <TableRow>
+                    <TableCell colSpan={13} className="text-center py-16 text-muted-foreground">
+                      <div className="flex flex-col items-center justify-center gap-2">
+                        <RefreshCw className="h-5 w-5 animate-spin text-rose-500" />
+                        <span>กำลังดึงข้อมูลใบรับสินค้า...</span>
+                      </div>
+                    </TableCell>
                   </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {loading ? (
-                    <TableRow>
-                      <TableCell colSpan={13} className="text-center py-16 text-slate-500">
-                        <div className="flex flex-col items-center justify-center gap-2">
-                          <RefreshCw className="h-6 w-6 animate-spin text-rose-500" />
-                          <span>กำลังดึงข้อมูลใบรับสินค้าจาก AS/400 (iszdta.BIKOM4)...</span>
-                        </div>
-                      </TableCell>
-                    </TableRow>
-                  ) : displayedReceipts.length === 0 ? (
-                    <TableRow>
-                      <TableCell colSpan={13} className="text-center py-16 text-slate-500">
-                        ไม่พบข้อมูลใบรับสินค้าตามเงื่อนไขที่ระบุ
-                      </TableCell>
-                    </TableRow>
-                  ) : (
-                    displayedReceipts.map((item, idx) => {
-                      const isSelected = selectedReceiptNo === item.receipt_no && selectedReceiptItem?.seq_no === item.seq_no
-                      const globalIdx = (page - 1) * pageSize + idx + 1
-                      return (
-                        <TableRow
-                          key={`${item.receipt_no}-${item.seq_no}-${idx}`}
-                          onClick={() => {
-                            setSelectedReceiptNo(item.receipt_no)
-                            setSelectedReceiptItem(item)
-                          }}
-                          onDoubleClick={() => handleOpenDetail(item)}
-                          className={`cursor-pointer transition-colors ${
-                            isSelected
-                              ? "bg-blue-50/90 dark:bg-blue-950/40 border-l-4 border-blue-600 font-medium"
-                              : "hover:bg-slate-50 dark:hover:bg-slate-800/60"
-                          }`}
-                        >
-                          {/* Indicator / Row Index */}
-                          <TableCell className="text-center py-2 text-slate-400">
-                            {isSelected ? (
-                              <span className="text-blue-600 font-bold text-xs">▶</span>
-                            ) : (
-                              globalIdx
-                            )}
-                          </TableCell>
+                ) : displayedReceipts.length === 0 ? (
+                  <TableRow>
+                    <TableCell colSpan={13} className="text-center py-16 text-muted-foreground">
+                      ไม่พบข้อมูลใบรับสินค้าตามเงื่อนไขที่ระบุ
+                    </TableCell>
+                  </TableRow>
+                ) : (
+                  displayedReceipts.map((item, idx) => {
+                    const isSelected = selectedReceiptNo === item.receipt_no && selectedReceiptItem?.seq_no === item.seq_no
+                    const globalIdx = (page - 1) * pageSize + idx + 1
+                    return (
+                      <TableRow
+                        key={`${item.receipt_no}-${item.seq_no}-${idx}`}
+                        onClick={() => {
+                          setSelectedReceiptNo(item.receipt_no)
+                          setSelectedReceiptItem(item)
+                        }}
+                        onDoubleClick={() => handleOpenDetail(item)}
+                        className={cn(
+                          "h-8 py-1 cursor-pointer transition-colors border-b border-border/50 text-xs",
+                          isSelected
+                            ? "bg-blue-500/10 hover:bg-blue-500/15 font-medium border-l-4 border-blue-600"
+                            : "hover:bg-muted/40",
+                          idx % 2 === 1 && !isSelected && "bg-muted/15"
+                        )}
+                      >
+                        {/* Indicator / Row Index */}
+                        <TableCell className="text-center py-1 text-slate-400 font-mono text-[11px]">
+                          {isSelected ? (
+                            <span className="text-blue-600 font-bold">▶</span>
+                          ) : (
+                            globalIdx
+                          )}
+                        </TableCell>
 
-                          {/* Status Badge */}
-                          <TableCell className="text-center py-2">
-                            {item.status === "A" ? (
-                              <Badge className="bg-emerald-100 text-emerald-800 hover:bg-emerald-100 border-0 text-[10px] px-1.5 py-0">
-                                A
-                              </Badge>
-                            ) : (
-                              <Badge className="bg-rose-100 text-rose-800 hover:bg-rose-100 border-0 text-[10px] px-1.5 py-0">
-                                I
-                              </Badge>
-                            )}
-                          </TableCell>
+                        {/* Status Badge */}
+                        <TableCell className="text-center py-1">
+                          {item.status === "A" ? (
+                            <Badge className="bg-emerald-100 text-emerald-800 hover:bg-emerald-100 border-0 text-[10px] px-1.5 py-0">
+                              A
+                            </Badge>
+                          ) : (
+                            <Badge className="bg-rose-100 text-rose-800 hover:bg-rose-100 border-0 text-[10px] px-1.5 py-0">
+                              I
+                            </Badge>
+                          )}
+                        </TableCell>
 
-                          {/* PO No */}
-                          <TableCell className="font-mono text-slate-700 dark:text-slate-300 py-2">
-                            {item.po_no ? item.po_no : "-"}
-                          </TableCell>
+                        {/* PO No */}
+                        <TableCell className="text-center font-mono text-slate-700 dark:text-slate-300 py-1">
+                          {item.po_no ? item.po_no : "-"}
+                        </TableCell>
 
-                          {/* Receipt Voucher No */}
-                          <TableCell className="font-mono font-bold text-blue-700 dark:text-blue-400 py-2">
-                            {item.receipt_no}
-                          </TableCell>
+                        {/* Receipt Voucher No */}
+                        <TableCell className="text-center font-mono font-bold text-blue-700 dark:text-blue-400 py-1">
+                          {item.receipt_no}
+                        </TableCell>
 
-                          {/* Receipt Date */}
-                          <TableCell className="text-center font-mono py-2">
-                            {item.receipt_date_formatted || "-"}
-                          </TableCell>
+                        {/* Receipt Date */}
+                        <TableCell className="text-center font-mono py-1">
+                          {item.receipt_date_formatted || "-"}
+                        </TableCell>
 
-                          {/* Vendor Code */}
-                          <TableCell className="font-mono text-slate-600 dark:text-slate-400 py-2">
-                            {item.vendor_code}
-                          </TableCell>
+                        {/* Vendor Code */}
+                        <TableCell className="text-center font-mono text-slate-600 dark:text-slate-400 py-1">
+                          {item.vendor_code}
+                        </TableCell>
 
-                          {/* Vendor Name */}
-                          <TableCell className="py-2 text-slate-900 dark:text-slate-100 truncate max-w-[240px]">
-                            {item.vendor_name}
-                          </TableCell>
+                        {/* Vendor Name */}
+                        <TableCell className="py-1 text-slate-900 dark:text-slate-100 truncate max-w-[220px]">
+                          {item.vendor_name}
+                        </TableCell>
 
-                          {/* Item Code & Name */}
-                          <TableCell className="font-mono py-2">
-                            <div className="font-semibold text-slate-800 dark:text-slate-200">{item.item_code}</div>
-                            {item.item_name && item.item_name !== item.item_code && (
-                              <div className="text-[10px] text-slate-500 truncate">{item.item_name}</div>
-                            )}
-                          </TableCell>
+                        {/* Item Code & Name */}
+                        <TableCell className="font-mono py-1">
+                          <div className="font-semibold text-slate-800 dark:text-slate-200">{item.item_code}</div>
+                          {item.item_name && item.item_name !== item.item_code && (
+                            <div className="text-[10px] text-slate-500 truncate max-w-[140px]">{item.item_name}</div>
+                          )}
+                        </TableCell>
 
-                          {/* Warehouse */}
-                          <TableCell className="text-center font-mono py-2">
-                            <span className="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-[11px]">
-                              {item.warehouse_code || "GD1"}
-                            </span>
-                          </TableCell>
+                        {/* Warehouse */}
+                        <TableCell className="text-center font-mono py-1">
+                          <span className="px-1.5 py-0.5 rounded bg-muted text-[11px]">
+                            {item.warehouse_code || "GD1"}
+                          </span>
+                        </TableCell>
 
-                          {/* Qty Ordered */}
-                          <TableCell className="text-right font-mono py-2">
-                            {item.order_qty.toLocaleString()}
-                          </TableCell>
+                        {/* Qty Ordered */}
+                        <TableCell className="text-right font-mono py-1">
+                          {item.order_qty.toLocaleString()}
+                        </TableCell>
 
-                          {/* Qty Received */}
-                          <TableCell className="text-right font-mono font-bold text-emerald-600 dark:text-emerald-400 py-2">
-                            {item.received_qty.toLocaleString()}
-                          </TableCell>
+                        {/* Qty Received */}
+                        <TableCell className="text-right font-mono font-bold text-emerald-600 dark:text-emerald-400 py-1">
+                          {item.received_qty.toLocaleString()}
+                        </TableCell>
 
-                          {/* Balance Left */}
-                          <TableCell className="text-right font-mono font-medium py-2">
-                            {item.balance_qty > 0 ? (
-                              <span className="text-amber-600 dark:text-amber-400 font-bold">{item.balance_qty.toLocaleString()}</span>
-                            ) : (
-                              <span className="text-slate-400">0</span>
-                            )}
-                          </TableCell>
+                        {/* Balance Left */}
+                        <TableCell className="text-right font-mono font-medium py-1">
+                          {item.balance_qty > 0 ? (
+                            <span className="text-amber-600 dark:text-amber-400 font-bold">{item.balance_qty.toLocaleString()}</span>
+                          ) : (
+                            <span className="text-slate-400">0</span>
+                          )}
+                        </TableCell>
 
-                          {/* Received Amount */}
-                          <TableCell className="text-right font-mono font-bold text-slate-900 dark:text-white py-2">
-                            {formatCurrency(item.received_amount)}
-                          </TableCell>
-                        </TableRow>
-                      )
-                    })
-                  )}
-                </TableBody>
-              </Table>
+                        {/* Received Amount */}
+                        <TableCell className="text-right font-mono font-bold text-slate-900 dark:text-white py-1">
+                          {formatCurrency(item.received_amount)}
+                        </TableCell>
+                      </TableRow>
+                    )
+                  })
+                )}
+              </TableBody>
+            </Table>
           </div>
 
           {/* Footer — Pinned Action Bar & Pagination (shrink-0) */}
@@ -1079,10 +1088,13 @@ export default function APM130Page() {
                   disabled={isEditMode}
                   value={formCompany}
                   onChange={(e) => setFormCompany(e.target.value)}
-                  className="w-full h-8 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs"
+                  className={cn(
+                    "w-full h-8 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs",
+                    isEditMode && "text-red-700 dark:text-red-400 font-bold [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                  )}
                 >
-                  <option value="99">99 — สำนักงานใหญ่</option>
-                  <option value="88">88 — อีซูซุอันดามันเซลส์</option>
+                  <option value="99">99 — บ.ระยองอีซูซุเซลส์ จก.</option>
+                  <option value="88">88 — บ.อีซูซุอันดามันเซลส์ จก.</option>
                 </select>
               </div>
 
@@ -1093,7 +1105,10 @@ export default function APM130Page() {
                   disabled={isEditMode}
                   value={formBranch}
                   onChange={(e) => setFormBranch(e.target.value)}
-                  className="w-full h-8 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs"
+                  className={cn(
+                    "w-full h-8 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs",
+                    isEditMode && "text-red-700 dark:text-red-400 font-bold [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                  )}
                 >
                   <option value="00">00 — สำนักงานใหญ่</option>
                   <option value="01">01 — สาขา 1</option>
@@ -1108,7 +1123,10 @@ export default function APM130Page() {
                   disabled={isEditMode}
                   value={formDept}
                   onChange={(e) => setFormDept(e.target.value)}
-                  className="w-full h-8 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs"
+                  className={cn(
+                    "w-full h-8 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs",
+                    isEditMode && "text-red-700 dark:text-red-400 font-bold [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                  )}
                 >
                   <option value="01">01 — แผนกจัดซื้อ/คลัง</option>
                   <option value="11">11 — แผนกรถยนต์ใหม่</option>
@@ -1118,13 +1136,17 @@ export default function APM130Page() {
 
               {/* Receipt Voucher No (RVNO) */}
               <div>
-                <label className="block text-slate-600 dark:text-slate-400 mb-1 font-medium">เลขที่ใบรับของ (RVNO)</label>
+                <label className="block text-slate-600 dark:text-slate-400 mb-1 font-medium">เลขที่ใบรับของ</label>
                 <Input
                   disabled={isEditMode}
                   value={formReceiptNo}
                   onChange={(e) => setFormReceiptNo(e.target.value)}
-                  placeholder="ระบบ Running อัตโนมัติ"
-                  className="h-8 font-mono font-bold text-blue-600 bg-slate-50 dark:bg-slate-800 text-xs"
+                  className={cn(
+                    "h-8 font-mono font-bold text-xs bg-slate-50 dark:bg-slate-800",
+                    isEditMode
+                      ? "text-red-700 dark:text-red-400 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                      : "text-blue-600"
+                  )}
                 />
               </div>
 
@@ -1451,7 +1473,7 @@ export default function APM130Page() {
           MODAL: เลือกใบสั่งซื้อที่ค้างรับ (Select Pending PO Modal)
       ───────────────────────────────────────────────────────────── */}
       <Dialog open={isPOSelectModalOpen} onOpenChange={setIsPOSelectModalOpen}>
-        <DialogContent className="max-w-4xl max-h-[85vh] flex flex-col p-0">
+        <DialogContent className="max-w-4xl max-h-[85vh] flex flex-col p-0" showClose={false}>
           <DialogHeader className="p-4 border-b">
             <DialogTitle className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
               <PackageCheck className="h-5 w-5 text-blue-600" />
@@ -1463,7 +1485,7 @@ export default function APM130Page() {
             {loadingPOs ? (
               <div className="py-12 text-center text-slate-500 flex flex-col items-center gap-2">
                 <RefreshCw className="h-6 w-6 animate-spin text-blue-600" />
-                <span>กำลังดึงรายการใบสั่งซื้อที่ค้างรับจาก AS/400 (BIKOM3)...</span>
+                <span>กำลังดึงรายการใบสั่งซื้อที่ค้างรับ...</span>
               </div>
             ) : pendingPOs.length === 0 ? (
               <div className="py-12 text-center text-slate-400">
@@ -1526,11 +1548,11 @@ export default function APM130Page() {
           MODAL: พิมพ์ใบรับสินค้า (Reprint Delivery Note PDF)
       ───────────────────────────────────────────────────────────── */}
       <Dialog open={isPrintModalOpen} onOpenChange={setIsPrintModalOpen}>
-        <DialogContent className="max-w-3xl max-h-[90vh] flex flex-col p-0">
+        <DialogContent className="max-w-3xl max-h-[90vh] flex flex-col p-0" showClose={false}>
           <DialogHeader className="p-4 border-b">
             <DialogTitle className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
               <Printer className="h-5 w-5 text-indigo-600" />
-              พิมพ์ใบรับสินค้า / DEIVERY NOTE (APM130)
+              พิมพ์ใบรับสินค้า / DELIVERY NOTE (APM130)
             </DialogTitle>
           </DialogHeader>
 
@@ -1539,7 +1561,7 @@ export default function APM130Page() {
             <div className="border border-slate-300 p-6 rounded shadow-sm space-y-4">
               {/* Company Header */}
               <div className="text-center border-b pb-3 space-y-1">
-                <h2 className="text-base font-bold">บริษัท โตโยต้า บิ๊ก จำกัด / บริษัท อีซูซุอันดามันเซลส์ จำกัด</h2>
+                <h2 className="text-base font-bold">บริษัท ระยองอีซูซุเซลส์ จำกัด</h2>
                 <p className="text-slate-600">ใบรับสินค้า อ้างถึงใบสั่งซื้อ (GOODS RECEIPT VOUCHER / DELIVERY NOTE)</p>
                 <div className="flex justify-between items-center text-[11px] text-slate-500 pt-2 font-mono">
                   <span>เลขที่เอกสารรับ: <strong>#{selectedReceiptItem?.receipt_no || formReceiptNo}</strong></span>
@@ -1650,7 +1672,7 @@ export default function APM130Page() {
           MODAL: ยืนยันยกเลิกใบรับสินค้า (Cancel Confirmation)
       ───────────────────────────────────────────────────────────── */}
       <Dialog open={isCancelModalOpen} onOpenChange={setIsCancelModalOpen}>
-        <DialogContent className="max-w-md">
+        <DialogContent className="max-w-md" showClose={false}>
           <DialogHeader>
             <DialogTitle className="text-base font-bold text-rose-600 flex items-center gap-2">
               <AlertTriangle className="h-5 w-5" />
