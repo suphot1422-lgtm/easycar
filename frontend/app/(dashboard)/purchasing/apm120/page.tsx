@@ -103,7 +103,7 @@ export default function APM120Page() {
   const [totalAmountSum, setTotalAmountSum] = useState(0)
   const [selectedOrderNo, setSelectedOrderNo] = useState<number | null>(null)
   const [page, setPage] = useState(1)
-  const pageSize = 15
+  const pageSize = 10
 
   // Filter Bar controls (Screen 1)
   const [filterCompany, setFilterCompany] = useState("99")
