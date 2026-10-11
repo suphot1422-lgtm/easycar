@@ -3,63 +3,25 @@
 import React, { useState, useEffect, useMemo, useCallback } from "react"
 import { useRouter } from "next/navigation"
 import {
-  Search,
-  RefreshCw,
-  ArrowLeft,
-  ChevronLeft,
-  ChevronRight,
-  Check,
-  XCircle,
-  Printer,
-  AlertTriangle,
-  Eye,
-  Plus,
-  Download,
-  FileSpreadsheet,
-  FileText,
-  Trash2,
-  Building2,
-  GitBranch,
-  Layers,
-  Calendar,
-  ShieldAlert,
-  ShieldCheck,
-  Tag,
-  ArrowRight,
-  Sparkles,
-  RotateCcw,
-  CheckCircle2,
-  Clock,
-  Warehouse,
-  Percent,
+  Search, RefreshCw, ArrowLeft,
+  ChevronLeft, ChevronRight, Check, XCircle,
+  Printer, AlertTriangle, Eye, Plus, Download,
+  RotateCcw, FileText, Trash2, Calendar
 } from "lucide-react"
-
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
 import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogFooter,
-  DialogDescription,
+  Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription
 } from "@/components/ui/dialog"
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
+  Table, TableBody, TableCell, TableHead, TableHeader, TableRow
 } from "@/components/ui/table"
 import { AS400DatePicker } from "@/components/ui/as400-date-picker"
-import { formatCurrency, thaiBahtText, as400SortCompare } from "@/lib/utils"
+import { formatCurrency, thaiBahtText } from "@/lib/utils"
 import { exportReportToExcel } from "@/lib/report-exporter"
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || ""
-
-// ── Types ─────────────────────────────────────────────────────────────
 
 interface DebitCreditNoteItem {
   status: string
@@ -86,2323 +48,1275 @@ interface DebitCreditNoteItem {
   narrative: string
 }
 
-interface LookupOption {
-  code: string
-  name: string
-  [key: string]: any
-}
-
-interface ReferenceReceiptItem {
-  receipt_no: number
-  seq_no: number
-  doc_code: string
-  receipt_date: string
-  po_no?: number
-  product_code: string
-  product_name: string
-  chassis_no?: string
-  engine_no?: string
-  color_code?: string
-  qty: number
-  unit_cost: number
-  total_amount: number
-  selected?: boolean
-}
-
-type WizardStep = "SCRN00" | "SCRN01" | "SCRN02" | "SCRN03" | "SCRN04" | "SCRN08"
-
 export default function APM150Page() {
   const router = useRouter()
 
-  // ── Mode: "WIZARD" (AS/400 Guided Workflow) vs "ARCHIVE" (Historical Notes) ──
-  const [activeTab, setActiveTab] = useState<"WIZARD" | "ARCHIVE">("WIZARD")
-  const [currentStep, setCurrentStep] = useState<WizardStep>("SCRN00")
-
-  // ── Organization Lookups ──
-  const [companies, setCompanies] = useState<LookupOption[]>([
-    { code: "99", name: "บ.ระยองอีซูซุเซลส์ จก." },
-    { code: "88", name: "บ.อีซูซุอันดามันเซลส์ จก." },
-  ])
-  const [branches, setBranches] = useState<LookupOption[]>([
-    { code: "00", name: "สำนักงานใหญ่", company_code: "99", branch_code: "00" },
-    { code: "01", name: "สาขา 1 (เมืองระยอง)", company_code: "99", branch_code: "01" },
-    { code: "02", name: "สาขา 2 (บ้านฉาง)", company_code: "99", branch_code: "02" },
-  ])
-  const [departments, setDepartments] = useState<LookupOption[]>([
-    { code: "01", name: "แผนกจัดซื้อ / คลังพัสดุ" },
-    { code: "11", name: "แผนกรถยนต์ใหม่ (GDI)" },
-    { code: "10", name: "แผนกขายรถยนต์" },
-    { code: "19", name: "แผนกบริการและอะไหล่" },
-  ])
-
-  // ── STEP 1: SCRN00 (Period G/L & Company / Branch) ──
-  const [period, setPeriod] = useState<string>("09/26") // MM/YY
-  const [companyCode, setCompanyCode] = useState<string>("99")
-  const [branchCode, setBranchCode] = useState<string>("00")
-
-  // ── STEP 2: SCRN01 (Process Date) ──
-  const [processDate, setProcessDate] = useState<string>("22/09/26") // DD/MM/YY
-
-  // ── STEP 3: SCRN02 (Document Header & Details) ──
-  const [docType, setDocType] = useState<"23" | "25">("23") // 23 = Debit Note (ลดหนี้), 25 = Credit Note (เพิ่มหนี้)
-  const [actionType, setActionType] = useState<"1" | "3" | "4">("1") // 1=Adj.Cost, 3=Goods Return, 4=Cancel R.V.
-  const [docNoInput, setDocNoInput] = useState<string>("") // If empty, auto-generated
-  const [vendorCode, setVendorCode] = useState<string>("74194")
-  const [vendorName, setVendorName] = useState<string>("พัฒน์ยศ อินเตอร์เทรด บจก.")
-  const [deptCode, setDeptCode] = useState<string>("01")
-  const [warehouseCode, setWarehouseCode] = useState<string>("GD1")
-  const [taxInvoiceNo, setTaxInvoiceNo] = useState<string>("")
-  const [taxInvoiceDate, setTaxInvoiceDate] = useState<string>("22/09/26")
-  const [taxInvoiceAmount, setTaxInvoiceAmount] = useState<number>(0)
-  const [vatStatus, setVatStatus] = useState<"Y" | "N">("Y")
-  const [vatRate, setVatRate] = useState<number>(7.0)
-  const [vatAmount, setVatAmount] = useState<number>(0)
-  const [reasonCode, setReasonCode] = useState<string>("01")
-  const [narrative, setNarrative] = useState<string>("")
-
-  // ── STEP 4: SCRN03 & SCRDA1 (Select Original R.V. Items) ──
-  const [refReceipts, setRefReceipts] = useState<ReferenceReceiptItem[]>([])
-  const [loadingRefReceipts, setLoadingRefReceipts] = useState<boolean>(false)
-  const [selectedReceiptItem, setSelectedReceiptItem] = useState<ReferenceReceiptItem | null>(null)
-
-  // ── STEP 5: SCRN04 & SCRN05 (Adjustment Details) ──
-  const [adjQty, setAdjQty] = useState<number>(1)
-  const [adjUnitCost, setAdjUnitCost] = useState<number>(0)
-  const [adjAmount, setAdjAmount] = useState<number>(0)
-  const [adjProductCode, setAdjProductCode] = useState<string>("CP105001")
-  const [adjProductName, setAdjProductName] = useState<string>("ค่าพ่นกันสนิมใต้ท้องรถ")
-  const [adjChassisNo, setAdjChassisNo] = useState<string>("")
-  const [adjEngineNo, setAdjEngineNo] = useState<string>("")
-  const [adjColorCode, setAdjColorCode] = useState<string>("")
-
-  // ── STEP 6: SCRN08 & SCRN09 (Totals & Final Confirmation) ──
-  const [submitting, setSubmitting] = useState<boolean>(false)
-  const [savedDocNo, setSavedDocNo] = useState<number | null>(null)
-
-  // ── ARCHIVE TAB STATE ──
+  // ─── STATE MANAGEMENT ───────────────────────────────────────────────
+  const [viewMode, setViewMode] = useState<"list" | "detail">("list")
+  const [loading, setLoading] = useState(false)
   const [notes, setNotes] = useState<DebitCreditNoteItem[]>([])
-  const [archiveLoading, setArchiveLoading] = useState<boolean>(false)
-  const [filterNoteType, setFilterNoteType] = useState<string>("ALL")
-  const [filterDocCode, setFilterDocCode] = useState<string>("ALL")
-  const [filterStatus, setFilterStatus] = useState<string>("ALL")
-  const [filterSearch, setFilterSearch] = useState<string>("")
-  const [filterDateFrom, setFilterDateFrom] = useState<string>("")
-  const [filterDateTo, setFilterDateTo] = useState<string>("")
-  const [page, setPage] = useState<number>(1)
-  const pageSize = 10
   const [totalCount, setTotalCount] = useState<number>(0)
   const [totalAmountSum, setTotalAmountSum] = useState<number>(0)
-  const [selectedNote, setSelectedNote] = useState<DebitCreditNoteItem | null>(null)
+  const [selectedDocNo, setSelectedDocNo] = useState<number | null>(null)
+  const [selectedNoteItem, setSelectedNoteItem] = useState<DebitCreditNoteItem | null>(null)
 
-  // ── MODALS: LOOKUPS & PRINT PREVIEW ──
-  const [isCompanyModalOpen, setIsCompanyModalOpen] = useState<boolean>(false)
-  const [isBranchModalOpen, setIsBranchModalOpen] = useState<boolean>(false)
-  const [isDeptModalOpen, setIsDeptModalOpen] = useState<boolean>(false)
-  const [isVendorModalOpen, setIsVendorModalOpen] = useState<boolean>(false)
-  const [isReprintModalOpen, setIsReprintModalOpen] = useState<boolean>(false)
-  const [reprintDocNo, setReprintDocNo] = useState<string>("")
-  const [isCancelModalOpen, setIsCancelModalOpen] = useState<boolean>(false)
-  const [isPrintModalOpen, setIsPrintModalOpen] = useState<boolean>(false)
-  const [activeNoteToPrint, setActiveNoteToPrint] = useState<DebitCreditNoteItem | null>(null)
+  // Filters (AS/400 Standard)
+  const [filterNoteType, setFilterNoteType] = useState<string>("ALL")
+  const [filterDocCode, setFilterDocCode] = useState<string>("ALL")
+  const [filterCompany, setFilterCompany] = useState<string>("99")
+  const [filterBranch, setFilterBranch] = useState<string>("00")
+  const [filterDepartment, setFilterDepartment] = useState<string>("ALL")
+  const [filterStatus, setFilterStatus] = useState<string>("ALL")
+  const [filterDateFrom, setFilterDateFrom] = useState<string>("")
+  const [filterDateTo, setFilterDateTo] = useState<string>("")
+  const [filterSearch, setFilterSearch] = useState<string>("")
 
-  // Vendor Lookup Search
-  const [vendorSearchQuery, setVendorSearchQuery] = useState<string>("")
-  const [vendorSearchResults, setVendorSearchResults] = useState<LookupOption[]>([])
-  const [loadingVendors, setLoadingVendors] = useState<boolean>(false)
+  // Pagination (Rule 12 Standard: 10 rows per page)
+  const [page, setPage] = useState<number>(1)
+  const pageSize = 10
 
-  // Helper date
-  const getToday2Digit = () => {
-    const d = new Date()
-    const dd = String(d.getDate()).padStart(2, "0")
-    const mm = String(d.getMonth() + 1).padStart(2, "0")
-    const yy = String(d.getFullYear() % 100).padStart(2, "0")
-    return `${dd}/${mm}/${yy}`
-  }
+  // Form State (Screen 2: Create / View Debit-Credit Note)
+  const [isEditMode, setIsEditMode] = useState(false)
+  const [formCompany, setFormCompany] = useState("99")
+  const [formBranch, setFormBranch] = useState("00")
+  const [formDocCode, setFormDocCode] = useState("171")
+  const [formNoteType, setFormNoteType] = useState<"C" | "D">("C") // C=Credit, D=Debit
+  const [formDocNo, setFormDocNo] = useState<number | null>(null)
+  const [formProcessDate, setFormProcessDate] = useState("")
+  const [formVendorCode, setFormVendorCode] = useState("")
+  const [formVendorName, setFormVendorName] = useState("")
+  const [formDeptCode, setFormDeptCode] = useState("01")
+  const [formRefDocNo, setFormRefDocNo] = useState("")
+  const [formRefDocDate, setFormRefDocDate] = useState("")
+  const [formActionType, setFormActionType] = useState("1") // 1=Adj.Cost, 3=Goods Return, 4=Cancel
+  const [formPaymentType, setFormPaymentType] = useState("C") // C=Credit, S=Cash
+  const [formVatFlag, setFormVatFlag] = useState("Y")
+  const [formVatRate, setFormVatRate] = useState(7.0)
+  const [formAmount, setFormAmount] = useState<number>(0)
+  const [formNarrative, setFormNarrative] = useState("")
 
-  // ── Load Initial Master Lookups ──
-  const fetchMasterLookups = async () => {
+  // Modals
+  const [isPrintModalOpen, setIsPrintModalOpen] = useState(false)
+  const [isCancelModalOpen, setIsCancelModalOpen] = useState(false)
+  const [submitting, setSubmitting] = useState(false)
+  const [feedbackMsg, setFeedbackMsg] = useState<{ type: "success" | "error"; text: string } | null>(null)
+
+  // ─── DATA FETCHING (BIKRT1 + BIKVM1) ──────────────────────────────
+  const fetchNotes = useCallback(async () => {
+    setLoading(true)
     try {
-      const res = await fetch(`${API_BASE}/api/purchasing/apm110/lookups`)
+      const params = new URLSearchParams()
+      if (filterNoteType !== "ALL") params.append("note_type", filterNoteType)
+      if (filterDocCode !== "ALL") params.append("doc_code", filterDocCode)
+      if (filterCompany !== "ALL") params.append("company_code", filterCompany)
+      if (filterBranch !== "ALL") params.append("branch_code", filterBranch)
+      if (filterDepartment !== "ALL") params.append("department", filterDepartment)
+      if (filterStatus !== "ALL") params.append("status", filterStatus)
+      if (filterDateFrom) params.append("date_from", filterDateFrom)
+      if (filterDateTo) params.append("date_to", filterDateTo)
+      if (filterSearch) params.append("search", filterSearch)
+      params.append("limit", "1000") // Fetch enough for client pagination & search
+
+      const res = await fetch(`${API_BASE}/api/purchasing/apm150/notes?${params.toString()}`)
       if (res.ok) {
-        const data = await res.json()
-        if (data.companies?.length) setCompanies(data.companies)
-        if (data.branches?.length) setBranches(data.branches)
-        if (data.departments?.length) setDepartments(data.departments)
-      }
-    } catch (err) {
-      console.warn("Using default BIKCDE lookups:", err)
-    }
-  }
-
-  useEffect(() => {
-    fetchMasterLookups()
-    const today = getToday2Digit()
-    setProcessDate(today)
-    setTaxInvoiceDate(today)
-  }, [])
-
-  // ── Vendor Lookup Search ──
-  const searchVendors = useCallback(async (query: string) => {
-    setLoadingVendors(true)
-    try {
-      const q = new URLSearchParams()
-      if (query.trim()) q.set("search", query.trim())
-      q.set("limit", "50")
-      const res = await fetch(`${API_BASE}/api/purchasing/apm110/vendors?${q.toString()}`)
-      if (res.ok) {
-        const data = await res.json()
-        const items = (data || []).map((v: any) => ({
-          code: v.vendor_code,
-          name: v.vendor_name_th || v.vendor_name_en || "",
-        }))
-        setVendorSearchResults(items)
-      }
-    } catch (err) {
-      console.error("Error searching vendors:", err)
-    } finally {
-      setLoadingVendors(false)
-    }
-  }, [])
-
-  useEffect(() => {
-    if (isVendorModalOpen) {
-      searchVendors(vendorSearchQuery)
-    }
-  }, [isVendorModalOpen, vendorSearchQuery, searchVendors])
-
-  // Company and Branch Display
-  const companyDisplay = useMemo(() => {
-    const found = companies.find((c) => c.code.trim() === companyCode.trim())
-    return found ? `${found.code} — ${found.name}` : `${companyCode} — บ.ระยองอีซูซุเซลส์ จก.`
-  }, [companies, companyCode])
-
-  const branchDisplay = useMemo(() => {
-    const found = branches.find(
-      (b) =>
-        (b.branch_code && b.branch_code.trim() === branchCode.trim()) ||
-        b.code?.endsWith(branchCode.trim())
-    )
-    return found ? `${branchCode} — ${found.name}` : `${branchCode} — สำนักงานใหญ่`
-  }, [branches, branchCode])
-
-  const deptDisplay = useMemo(() => {
-    const found = departments.find((d) => d.code.trim() === deptCode.trim())
-    return found ? `${deptCode} — ${found.name}` : `${deptCode} — แผนกจัดซื้อ / คลังพัสดุ`
-  }, [departments, deptCode])
-
-  // Auto calculate VAT Amount
-  const handleAmountChange = (amt: number) => {
-    setTaxInvoiceAmount(amt)
-    setAdjAmount(amt)
-    if (vatStatus === "Y") {
-      const v = Math.round(amt * (vatRate / 100) * 100) / 100
-      setVatAmount(v)
-    } else {
-      setVatAmount(0)
-    }
-  }
-
-  // ── Fetch Reference Receipts for SCRDA1 / SFL ──
-  const fetchReferenceReceipts = useCallback(async () => {
-    setLoadingRefReceipts(true)
-    try {
-      const q = new URLSearchParams()
-      q.set("company_code", companyCode)
-      q.set("branch_code", branchCode)
-      if (vendorCode) q.set("search", vendorCode)
-      q.set("limit", "50")
-
-      const res = await fetch(`${API_BASE}/api/purchasing/apm130/receipts?${q.toString()}`)
-      if (res.ok) {
-        const data = await res.json()
-        const items: ReferenceReceiptItem[] = (data.receipts || []).map((r: any) => ({
-          receipt_no: r.receipt_no || r.doc_no,
-          seq_no: r.seq_no || 1,
-          doc_code: r.doc_code || "610",
-          receipt_date: r.receipt_date_formatted || r.date_formatted || "-",
-          po_no: r.po_no,
-          product_code: r.product_code || "CP105001",
-          product_name: r.product_name || "ค่าพ่นกันสนิม/สินค้าทั่วไป",
-          chassis_no: r.chassis_no || "-",
-          engine_no: r.engine_no || "-",
-          color_code: r.color_code || "-",
-          qty: r.received_qty || 1,
-          unit_cost: r.unit_cost || 0,
-          total_amount: r.total_amount || r.unit_cost || 0,
-        }))
-        setRefReceipts(items)
-        if (items.length > 0) {
-          setSelectedReceiptItem(items[0])
-          setAdjProductCode(items[0].product_code)
-          setAdjProductName(items[0].product_name)
-          setAdjChassisNo(items[0].chassis_no || "")
-          setAdjEngineNo(items[0].engine_no || "")
-          setAdjColorCode(items[0].color_code || "")
-          setAdjUnitCost(items[0].unit_cost)
-          setAdjQty(items[0].qty)
-          if (taxInvoiceAmount === 0) {
-            handleAmountChange(items[0].total_amount)
+        const json = await res.json()
+        if (json.success && Array.isArray(json.notes)) {
+          setNotes(json.notes)
+          setTotalCount(json.total_count || json.notes.length)
+          setTotalAmountSum(json.total_amount_sum || json.notes.reduce((s: number, r: any) => s + (r.amount || 0), 0))
+          if (json.notes.length > 0) {
+            setSelectedDocNo(json.notes[0].doc_no)
+            setSelectedNoteItem(json.notes[0])
           }
         }
       }
     } catch (err) {
-      console.error("Error fetching reference receipts:", err)
+      console.error("Error fetching APM150 notes:", err)
     } finally {
-      setLoadingRefReceipts(false)
+      setLoading(false)
     }
-  }, [companyCode, branchCode, vendorCode, taxInvoiceAmount])
-
-  // ── Fetch Archive Notes (BIKRT1) ──
-  const fetchNotes = useCallback(async () => {
-    setArchiveLoading(true)
-    try {
-      const q = new URLSearchParams()
-      if (filterNoteType !== "ALL") q.set("note_type", filterNoteType)
-      if (filterDocCode !== "ALL") q.set("doc_code", filterDocCode)
-      if (filterStatus !== "ALL") q.set("status", filterStatus)
-      if (filterDateFrom) q.set("date_from", filterDateFrom)
-      if (filterDateTo) q.set("date_to", filterDateTo)
-      if (filterSearch.trim()) q.set("search", filterSearch.trim())
-      q.set("company_code", companyCode)
-      q.set("limit", "500")
-
-      const res = await fetch(`${API_BASE}/api/purchasing/apm150/notes?${q.toString()}`)
-      if (res.ok) {
-        const data = await res.json()
-        setNotes(data.notes || [])
-        setTotalCount(data.total_count || 0)
-        setTotalAmountSum(data.total_amount_sum || 0)
-      }
-    } catch (err) {
-      console.error("Error loading notes:", err)
-    } finally {
-      setArchiveLoading(false)
-    }
-  }, [filterNoteType, filterDocCode, filterStatus, filterDateFrom, filterDateTo, filterSearch, companyCode])
+  }, [
+    filterNoteType, filterDocCode, filterCompany, filterBranch,
+    filterDepartment, filterStatus, filterDateFrom, filterDateTo, filterSearch
+  ])
 
   useEffect(() => {
-    if (activeTab === "ARCHIVE") {
-      fetchNotes()
-    }
-  }, [activeTab, fetchNotes])
+    fetchNotes()
+  }, [fetchNotes])
 
-  // Filtered and Paginated Archive Rows
+  // Client-side pagination (10 rows per page per Rule 12)
   const paginatedNotes = useMemo(() => {
-    const sorted = [...notes].sort((a, b) => {
-      const cmp = as400SortCompare(String(b.doc_no), String(a.doc_no))
-      if (cmp !== 0) return cmp
-      return a.seq_no - b.seq_no
-    })
     const start = (page - 1) * pageSize
-    return sorted.slice(start, start + pageSize)
+    return notes.slice(start, start + pageSize)
   }, [notes, page, pageSize])
 
-  const totalPages = Math.ceil(notes.length / pageSize) || 1
+  const totalPages = Math.max(1, Math.ceil(notes.length / pageSize))
 
-  // ── Wizard Navigation ──
+  // ─── FORM HANDLERS ──────────────────────────────────────────────────
+  const handleOpenCreate = () => {
+    const today = new Date()
+    const yy = String(today.getFullYear()).slice(-2)
+    const mm = String(today.getMonth() + 1).padStart(2, "0")
+    const dd = String(today.getDate()).padStart(2, "0")
+    const todayStr = `${dd}/${mm}/${yy}`
 
-  const handleNextStep = () => {
-    if (currentStep === "SCRN00") {
-      if (!period || period.length < 4) {
-        alert("กรุณาระบุงวดบัญชี G/L ให้ถูกต้อง (รูปแบบ MM/YY เช่น 09/26)")
-        return
+    setIsEditMode(false)
+    setFormCompany(filterCompany === "ALL" ? "99" : filterCompany)
+    setFormBranch(filterBranch === "ALL" ? "00" : filterBranch)
+    setFormDocCode("171")
+    setFormNoteType("C")
+    setFormDocNo(null)
+    setFormProcessDate(todayStr)
+    setFormVendorCode("")
+    setFormVendorName("")
+    setFormDeptCode("01")
+    setFormRefDocNo("")
+    setFormRefDocDate("")
+    setFormActionType("1")
+    setFormPaymentType("C")
+    setFormVatFlag("Y")
+    setFormVatRate(7.0)
+    setFormAmount(0)
+    setFormNarrative("")
+    setFeedbackMsg(null)
+    setViewMode("detail")
+  }
+
+  const handleOpenDetail = (note: DebitCreditNoteItem) => {
+    setSelectedDocNo(note.doc_no)
+    setSelectedNoteItem(note)
+    setIsEditMode(true)
+    setFormCompany(note.company_code)
+    setFormBranch(note.branch_code)
+    setFormDocCode(note.doc_code)
+    setFormNoteType(note.note_type === "D" ? "D" : "C")
+    setFormDocNo(note.doc_no)
+    setFormProcessDate(note.process_date_formatted)
+    setFormVendorCode(note.vendor_code)
+    setFormVendorName(note.vendor_name)
+    setFormDeptCode(note.department_code || "01")
+    setFormRefDocNo(note.ref_doc_no !== "-" ? note.ref_doc_no : "")
+    setFormRefDocDate(note.ref_doc_date_formatted || "")
+    setFormVatFlag(note.vat_rate > 0 ? "Y" : "N")
+    setFormVatRate(note.vat_rate)
+    setFormAmount(note.amount)
+    setFormNarrative(note.narrative !== "-" ? note.narrative : "")
+    setFeedbackMsg(null)
+    setViewMode("detail")
+  }
+
+  // Vendor Lookup Auto-fill
+  const handleVendorCodeBlur = async () => {
+    const code = formVendorCode.trim()
+    if (!code) return
+    try {
+      const res = await fetch(`${API_BASE}/api/purchasing/vendors/search?q=${encodeURIComponent(code)}`)
+      if (res.ok) {
+        const json = await res.json()
+        const found = json.vendors?.find((v: any) => v.vendor_code.trim() === code)
+        if (found) {
+          setFormVendorName(found.vendor_name)
+        } else if (json.vendors && json.vendors.length > 0) {
+          setFormVendorName(json.vendors[0].vendor_name)
+        } else {
+          setFormVendorName(`ผู้จำหน่าย ${code}`)
+        }
       }
-      setCurrentStep("SCRN01")
-    } else if (currentStep === "SCRN01") {
-      if (!processDate) {
-        alert("กรุณาระบุวันที่ทำรายการ (Process Date)")
-        return
-      }
-      setCurrentStep("SCRN02")
-    } else if (currentStep === "SCRN02") {
-      if (!vendorCode) {
-        alert("กรุณาระบุรหัสผู้จำหน่าย")
-        return
-      }
-      if (taxInvoiceAmount <= 0) {
-        alert("กรุณาระบุจำนวนเงินตามใบกำกับภาษี (Amount)")
-        return
-      }
-      // Load reference receipts for SCRN03 / SCRDA1
-      fetchReferenceReceipts()
-      setCurrentStep("SCRN03")
-    } else if (currentStep === "SCRN03") {
-      setCurrentStep("SCRN04")
-    } else if (currentStep === "SCRN04") {
-      if (adjAmount <= 0) {
-        alert("กรุณาระบุยอดเงินปรับปรุง (Adjust Amount)")
-        return
-      }
-      setCurrentStep("SCRN08")
+    } catch {
+      setFormVendorName(`ผู้จำหน่าย ${code}`)
     }
   }
 
-  const handlePrevStep = () => {
-    if (currentStep === "SCRN01") setCurrentStep("SCRN00")
-    else if (currentStep === "SCRN02") setCurrentStep("SCRN01")
-    else if (currentStep === "SCRN03") setCurrentStep("SCRN02")
-    else if (currentStep === "SCRN04") setCurrentStep("SCRN03")
-    else if (currentStep === "SCRN08") setCurrentStep("SCRN04")
-  }
+  // Calculations
+  const calculatedVatAmount = useMemo(() => {
+    if (formVatFlag !== "Y") return 0
+    return Math.round(formAmount * (formVatRate / 100) * 100) / 100
+  }, [formAmount, formVatFlag, formVatRate])
 
-  const resetWizard = () => {
-    setCurrentStep("SCRN00")
-    setTaxInvoiceNo("")
-    setTaxInvoiceAmount(0)
-    setVatAmount(0)
-    setAdjAmount(0)
-    setSelectedReceiptItem(null)
-    setSavedDocNo(null)
-  }
+  const calculatedTotalAmount = useMemo(() => {
+    return formAmount + calculatedVatAmount
+  }, [formAmount, calculatedVatAmount])
 
-  // ── Save Debit / Credit Note (POST /api/purchasing/apm150/notes) ──
+  // Submit Create Note
   const handleSaveNote = async () => {
+    if (!formVendorCode.trim()) {
+      setFeedbackMsg({ type: "error", text: "กรุณาระบุรหัสผู้ขาย/เจ้าหนี้" })
+      return
+    }
+    if (!formProcessDate.trim()) {
+      setFeedbackMsg({ type: "error", text: "กรุณาระบุวันที่ทำรายการ (DD/MM/YY)" })
+      return
+    }
+    if (formAmount <= 0) {
+      setFeedbackMsg({ type: "error", text: "กรุณาระบุยอดเงินปรับปรุงที่ถูกต้องมากกว่า 0" })
+      return
+    }
+
     setSubmitting(true)
+    setFeedbackMsg(null)
+
     try {
-      const noteTypeLetter = docType === "25" ? "C" : "D"
       const payload = {
-        company_code: companyCode,
-        branch_code: branchCode,
-        doc_code: docType === "25" ? "621" : "620", // or 171
-        note_type: noteTypeLetter,
-        action_type: actionType,
-        process_date: processDate,
-        vendor_code: vendorCode,
-        department_code: deptCode,
-        ref_doc_no: taxInvoiceNo.trim() || (selectedReceiptItem ? String(selectedReceiptItem.receipt_no) : ""),
-        ref_doc_date: taxInvoiceDate,
-        amount: adjAmount,
-        vat_flag: vatStatus,
-        vat_rate: vatStatus === "Y" ? vatRate : 0.0,
-        narrative: narrative.trim() || `ปรับปรุงตามใบรับของ ${selectedReceiptItem?.receipt_no || "-"} (${actionType === "1" ? "ปรับปรุงต้นทุน" : actionType === "3" ? "ส่งคืนสินค้า" : "ยกเลิกใบรับ"})`,
+        company_code: formCompany,
+        branch_code: formBranch,
+        doc_code: formDocCode,
+        note_type: formNoteType,
+        action_type: formActionType,
+        process_date: formProcessDate,
+        vendor_code: formVendorCode.trim(),
+        department_code: formDeptCode,
+        ref_doc_no: formRefDocNo.trim(),
+        ref_doc_date: formRefDocDate.trim(),
+        amount: Number(formAmount),
+        vat_flag: formVatFlag,
+        vat_rate: Number(formVatRate) || 7.0,
+        narrative: formNarrative.trim(),
       }
 
       const res = await fetch(`${API_BASE}/api/purchasing/apm150/notes`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
+        body: JSON.stringify(payload)
       })
 
-      const data = await res.json()
-      if (res.ok && data.success) {
-        const newNo = data.doc_no || 30001
-        setSavedDocNo(newNo)
-
-        const printItem: DebitCreditNoteItem = {
-          status: "A",
-          fiscal_year: parseInt(processDate.slice(-2), 10) || 26,
-          company_code: companyCode,
-          branch_code: branchCode,
-          doc_code: docType === "25" ? "621" : "620",
-          doc_no: newNo,
-          seq_no: 1,
-          process_date: 260922,
-          process_date_formatted: processDate,
-          vendor_code: vendorCode,
-          vendor_name: vendorName,
-          department_code: deptCode,
-          note_type: noteTypeLetter,
-          note_type_label: noteTypeLetter === "C" ? "ใบเครดิตโน้ต (Credit Note)" : "ใบเดบิตโน้ต (Debit Note)",
-          amount: adjAmount,
-          vat_rate: vatStatus === "Y" ? vatRate : 0.0,
-          vat_amount: vatAmount,
-          net_amount: adjAmount + vatAmount,
-          ref_doc_no: taxInvoiceNo || String(selectedReceiptItem?.receipt_no || "-"),
-          ref_doc_date_formatted: taxInvoiceDate,
-          narrative: narrative || `ปรับปรุงรายการบริการ/สินค้า`,
-        }
-        setActiveNoteToPrint(printItem)
-        setIsPrintModalOpen(true)
+      const json = await res.json()
+      if (res.ok && json.success) {
+        setFeedbackMsg({ type: "success", text: `บันทึกเอกสาร #${json.doc_no} เรียบร้อยแล้ว` })
+        setFormDocNo(json.doc_no)
+        setIsEditMode(true)
         fetchNotes()
       } else {
-        alert(data.detail || "เกิดข้อผิดพลาดในการบันทึกเอกสาร")
+        setFeedbackMsg({ type: "error", text: json.detail || "เกิดข้อผิดพลาดในการบันทึกเอกสาร" })
       }
     } catch (err: any) {
-      console.error("Error creating note:", err)
-      alert("เกิดข้อผิดพลาดในการเชื่อมต่อเซิร์ฟเวอร์: " + (err.message || err))
+      setFeedbackMsg({ type: "error", text: err.message || "เกิดข้อผิดพลาดในการเชื่อมต่อเซิร์ฟเวอร์" })
     } finally {
       setSubmitting(false)
     }
   }
 
-  // ── Cancel Note (F4 Cancel in Archive) ──
+  // Cancel Note
   const handleCancelNote = async () => {
-    if (!selectedNote) return
+    if (!formDocNo) return
     setSubmitting(true)
     try {
-      const res = await fetch(
-        `${API_BASE}/api/purchasing/apm150/notes/${selectedNote.doc_no}/cancel?company_code=${companyCode}`,
-        { method: "POST" }
-      )
-      const data = await res.json()
-      if (res.ok && data.success) {
-        alert(`ยกเลิกเอกสาร #${selectedNote.doc_no} เรียบร้อยแล้ว`)
+      const res = await fetch(`${API_BASE}/api/purchasing/apm150/notes/${formDocNo}/cancel?company_code=${formCompany}`, {
+        method: "POST"
+      })
+      const json = await res.json()
+      if (res.ok && json.success) {
+        setFeedbackMsg({ type: "success", text: `ยกเลิกเอกสาร #${formDocNo} สำเร็จแล้ว` })
         setIsCancelModalOpen(false)
         fetchNotes()
+        setViewMode("list")
       } else {
-        alert(data.detail || "เกิดข้อผิดพลาดในการยกเลิกเอกสาร")
+        setFeedbackMsg({ type: "error", text: json.detail || "ไม่สามารถยกเลิกเอกสารได้" })
       }
     } catch (err: any) {
-      console.error(err)
-      alert("เกิดข้อผิดพลาด: " + (err.message || err))
+      setFeedbackMsg({ type: "error", text: err.message || "เกิดข้อผิดพลาดในการเชื่อมต่อ" })
     } finally {
       setSubmitting(false)
     }
   }
 
-  // ── Reprint Lookup (F8 Reprint) ──
-  const handleExecuteReprint = () => {
-    if (!reprintDocNo.trim()) {
-      alert("กรุณาระบุเลขที่เอกสารที่ต้องการพิมพ์ซ้ำ")
-      return
-    }
-    const found = notes.find((n) => String(n.doc_no).trim() === reprintDocNo.trim())
-    if (found) {
-      setActiveNoteToPrint(found)
-      setIsReprintModalOpen(false)
-      setIsPrintModalOpen(true)
-    } else {
-      // Mock note to allow viewing preview
-      const mockNote: DebitCreditNoteItem = {
-        status: "A",
-        fiscal_year: 26,
-        company_code: companyCode,
-        branch_code: branchCode,
-        doc_code: "620",
-        doc_no: parseInt(reprintDocNo, 10) || 30001,
-        seq_no: 1,
-        process_date: 260922,
-        process_date_formatted: processDate,
-        vendor_code: vendorCode,
-        vendor_name: vendorName,
-        department_code: deptCode,
-        note_type: docType === "25" ? "C" : "D",
-        note_type_label: docType === "25" ? "ใบเครดิตโน้ต (Credit Note)" : "ใบเดบิตโน้ต (Debit Note)",
-        amount: taxInvoiceAmount || 1500,
-        vat_rate: 7.0,
-        vat_amount: vatAmount || 105,
-        net_amount: (taxInvoiceAmount || 1500) + (vatAmount || 105),
-        ref_doc_no: taxInvoiceNo || "INV-REPRINT",
-        ref_doc_date_formatted: taxInvoiceDate,
-        narrative: "พิมพ์ซ้ำเอกสารปรับปรุงลดหนี้/เพิ่มหนี้",
-      }
-      setActiveNoteToPrint(mockNote)
-      setIsReprintModalOpen(false)
-      setIsPrintModalOpen(true)
-    }
-  }
-
-  // ── Excel Export ──
-  const handleExportExcel = () => {
+  // Export Excel
+  const handleExportCsv = () => {
     const headers = [
-      "ลำดับ",
-      "เลขที่เอกสาร",
-      "ลำดับรายการ",
-      "วันที่ทำรายการ",
-      "ประเภทเอกสาร",
-      "รหัสผู้จำหน่าย",
-      "ชื่อผู้จำหน่าย",
-      "แผนก",
-      "ยอดเงินปรับปรุง",
-      "อัตรา VAT",
-      "ภาษีมูลค่าเพิ่ม",
-      "ยอดรวมสุทธิ",
-      "เอกสารอ้างอิง",
-      "คำอธิบาย",
       "สถานะ",
+      "ประเภท",
+      "เลขที่เอกสาร",
+      "วันที่ทำรายการ",
+      "รหัสผู้ขาย",
+      "ชื่อผู้จำหน่าย / เจ้าหนี้",
+      "แผนก",
+      "เลขที่ใบกำกับ/ใบรับเดิม",
+      "วันที่เอกสารเดิม",
+      "ยอดเงินปรับปรุง",
+      "ภาษี VAT",
+      "ยอดสุทธิ",
+      "คำอธิบาย / เหตุผล"
     ]
 
-    const rows = notes.map((n, idx) => [
-      idx + 1,
-      n.doc_no,
-      n.seq_no,
-      n.process_date_formatted,
-      n.note_type_label,
-      n.vendor_code,
-      n.vendor_name,
-      n.department_code,
-      n.amount,
-      n.vat_rate,
-      n.vat_amount,
-      n.net_amount,
-      n.ref_doc_no,
-      n.narrative,
-      n.status === "A" ? "ปกติ" : "ยกเลิก",
+    const rows = notes.map(r => [
+      r.status === "A" ? "ปกติ" : "ยกเลิก",
+      r.note_type === "C" ? "ใบลดหนี้ (Credit Note)" : "ใบเพิ่มหนี้ (Debit Note)",
+      r.doc_no,
+      r.process_date_formatted,
+      r.vendor_code,
+      r.vendor_name,
+      r.department_code,
+      r.ref_doc_no,
+      r.ref_doc_date_formatted || "-",
+      r.amount,
+      r.vat_amount,
+      r.net_amount,
+      r.narrative
     ])
 
     exportReportToExcel({
       reportCode: "APM150",
-      reportTitle: "รายงานใบลดหนี้และใบเพิ่มหนี้ (Debit/Credit Notes Report)",
+      reportTitle: "บันทึกปรับปรุงลดหนี้ / เพิ่มหนี้ (iszdta.BIKRT1)",
       params: {
-        "บริษัท": companyDisplay,
-        "สาขา": branchDisplay,
-        "ประเภทเอกสาร": filterNoteType,
+        "ประเภท": filterNoteType,
+        "บริษัท": filterCompany,
+        "สาขา": filterBranch,
         "สถานะ": filterStatus,
-        "วันที่ค้นหา": `${filterDateFrom || "-"} ถึง ${filterDateTo || "-"}`,
       },
       headers,
       rows,
       summary: {
-        "จำนวนรายการทั้งหมด": totalCount,
-        "ยอดเงินรวมทั้งสิ้น": totalAmountSum,
-      },
+        "จำนวนรายการทั้งหมด": `${notes.length} รายการ`,
+        "ยอดเงินรวมทั้งสิ้น": `${formatCurrency(totalAmountSum)} บาท`,
+      }
     })
   }
 
   return (
-    <div className="flex flex-col min-h-screen bg-slate-100 dark:bg-slate-950 text-slate-900 dark:text-slate-100 text-xs">
-      {/* ── TOP HEADER (AS/400 Multi-Screen Architecture) ─────────────────────────── */}
-      <header className="bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-4 py-3 shadow-xs">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <Button
-              variant="ghost"
-              size="icon"
-              className="h-8 w-8 text-slate-500 hover:text-slate-900 dark:hover:text-white"
-              onClick={() => router.push("/purchasing")}
-              title="กลับสู่ระบบจัดซื้อ"
-            >
-              <ArrowLeft className="h-4 w-4" />
-            </Button>
-            <div className="h-6 w-px bg-slate-200 dark:bg-slate-700" />
-            <div className="flex items-center gap-2">
-              <div className="p-1.5 bg-rose-500/10 rounded-md text-rose-600 dark:text-rose-400">
-                <FileSpreadsheet className="h-4 w-4" />
+    <div className={`flex flex-col ${viewMode === "list" ? "h-full overflow-hidden" : "min-h-screen pb-24"} bg-slate-50 dark:bg-slate-950 font-sans`}>
+      
+      {/* ─────────────────────────────────────────────────────────────
+          SCREEN 1: ผังรายการใบลดหนี้/เพิ่มหนี้ (Bounded Viewport & Locked Footer per Rule 12)
+      ───────────────────────────────────────────────────────────── */}
+      {viewMode === "list" && (
+        <div className="flex flex-col h-full bg-background overflow-hidden text-xs">
+          
+          {/* Top Title / Breadcrumb (shrink-0) */}
+          <div className="bg-card border-b border-border px-4 py-2 flex items-center justify-between shrink-0">
+            <div className="flex items-center gap-3">
+              <div className="p-1.5 bg-rose-600/10 text-rose-600 rounded">
+                <RotateCcw className="w-5 h-5" />
               </div>
               <div>
                 <div className="flex items-center gap-2">
-                  <h1 className="font-bold text-sm text-slate-900 dark:text-white">
-                    APM150 : บันทึกปรับปรุงลดหนี้ / เพิ่มหนี้ (Debit / Credit Notes)
-                  </h1>
-                  <Badge variant="outline" className="font-mono text-[10px] bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-400">
-                    Doc Code: 620 / 621 (171)
-                  </Badge>
-                  <Badge variant="secondary" className="font-mono text-[10px] bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/20">
-                    Multi-Screen Guided Wizard
+                  <span className="font-bold text-sm text-foreground tracking-tight">
+                    ใบลดหนี้ / ใบเพิ่มหนี้จากการรับสินค้า (APM150 — Debit / Credit Notes)
+                  </span>
+                  <Badge variant="outline" className="font-mono text-[10px] text-rose-600 bg-rose-500/10 border-rose-500/30">
+                    APM150
                   </Badge>
                 </div>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                  AS/400 Blueprint: DSPF APM150S / RPG APM150 | iszdta."BIKRT1", "BIKIT1", "BIKYM1"
-                </p>
-              </div>
-            </div>
-          </div>
-
-          {/* Tab Switcher */}
-          <div className="flex items-center gap-2 bg-slate-100 dark:bg-slate-800 p-1 rounded-lg border border-slate-200 dark:border-slate-700">
-            <button
-              onClick={() => setActiveTab("WIZARD")}
-              className={`px-3 py-1.5 rounded-md text-xs font-medium transition-all ${
-                activeTab === "WIZARD"
-                  ? "bg-white dark:bg-slate-900 text-rose-600 dark:text-rose-400 shadow-xs font-bold"
-                  : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
-              }`}
-            >
-              บันทึกใบลดหนี้/เพิ่มหนี้ (Wizard)
-            </button>
-            <button
-              onClick={() => setActiveTab("ARCHIVE")}
-              className={`px-3 py-1.5 rounded-md text-xs font-medium transition-all ${
-                activeTab === "ARCHIVE"
-                  ? "bg-white dark:bg-slate-900 text-rose-600 dark:text-rose-400 shadow-xs font-bold"
-                  : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
-              }`}
-            >
-              ประวัติและรายการเอกสาร (Archive)
-            </button>
-          </div>
-        </div>
-      </header>
-
-      {/* ── MAIN CONTENT AREA ────────────────────────────────────────────────────── */}
-      <main className="flex-1 p-4 overflow-y-auto">
-        {activeTab === "WIZARD" ? (
-          <div className="max-w-5xl mx-auto space-y-4">
-            {/* Step Progress Breadcrumb */}
-            <div className="bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 p-3 shadow-xs">
-              <div className="flex items-center justify-between text-xs">
-                <div
-                  className={`flex items-center gap-1.5 ${
-                    currentStep === "SCRN00"
-                      ? "text-rose-600 dark:text-rose-400 font-bold"
-                      : "text-slate-500"
-                  }`}
-                >
-                  <span className="w-5 h-5 rounded-full border flex items-center justify-center text-[10px]">
-                    1
-                  </span>
-                  <span>งวดบัญชี & สังกัด (SCRN00)</span>
-                </div>
-                <div className="h-px w-4 bg-slate-200 dark:bg-slate-700" />
-                <div
-                  className={`flex items-center gap-1.5 ${
-                    currentStep === "SCRN01"
-                      ? "text-rose-600 dark:text-rose-400 font-bold"
-                      : "text-slate-500"
-                  }`}
-                >
-                  <span className="w-5 h-5 rounded-full border flex items-center justify-center text-[10px]">
-                    2
-                  </span>
-                  <span>วันที่ทำรายการ (SCRN01)</span>
-                </div>
-                <div className="h-px w-4 bg-slate-200 dark:bg-slate-700" />
-                <div
-                  className={`flex items-center gap-1.5 ${
-                    currentStep === "SCRN02"
-                      ? "text-rose-600 dark:text-rose-400 font-bold"
-                      : "text-slate-500"
-                  }`}
-                >
-                  <span className="w-5 h-5 rounded-full border flex items-center justify-center text-[10px]">
-                    3
-                  </span>
-                  <span>หัวเอกสาร & ใบกำกับ (SCRN02)</span>
-                </div>
-                <div className="h-px w-4 bg-slate-200 dark:bg-slate-700" />
-                <div
-                  className={`flex items-center gap-1.5 ${
-                    currentStep === "SCRN03"
-                      ? "text-rose-600 dark:text-rose-400 font-bold"
-                      : "text-slate-500"
-                  }`}
-                >
-                  <span className="w-5 h-5 rounded-full border flex items-center justify-center text-[10px]">
-                    4
-                  </span>
-                  <span>เลือกใบรับเดิม (SCRDA1)</span>
-                </div>
-                <div className="h-px w-4 bg-slate-200 dark:bg-slate-700" />
-                <div
-                  className={`flex items-center gap-1.5 ${
-                    currentStep === "SCRN04"
-                      ? "text-rose-600 dark:text-rose-400 font-bold"
-                      : "text-slate-500"
-                  }`}
-                >
-                  <span className="w-5 h-5 rounded-full border flex items-center justify-center text-[10px]">
-                    5
-                  </span>
-                  <span>รายการปรับปรุง (SCRN04)</span>
-                </div>
-                <div className="h-px w-4 bg-slate-200 dark:bg-slate-700" />
-                <div
-                  className={`flex items-center gap-1.5 ${
-                    currentStep === "SCRN08"
-                      ? "text-rose-600 dark:text-rose-400 font-bold"
-                      : "text-slate-500"
-                  }`}
-                >
-                  <span className="w-5 h-5 rounded-full border flex items-center justify-center text-[10px]">
-                    6
-                  </span>
-                  <span>สรุปยอด & บันทึก (SCRN08)</span>
+                <div className="text-[11px] text-muted-foreground">
+                  ทั้งหมด <strong className="font-mono text-foreground">{totalCount.toLocaleString()}</strong> รายการ · ยอดเงินปรับปรุงรวมทั้งสิ้น <strong className="font-mono text-foreground">{formatCurrency(totalAmountSum)}</strong> บาท
                 </div>
               </div>
             </div>
 
-            {/* ── STEP 1: SCRN00 ────────────────────────────────────────────── */}
-            {currentStep === "SCRN00" && (
-              <div className="bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 shadow-xs overflow-hidden">
-                <div className="bg-slate-50 dark:bg-slate-800/50 px-4 py-3 border-b border-slate-200 dark:border-slate-800 flex justify-between items-center">
-                  <h2 className="font-bold text-slate-800 dark:text-slate-200 flex items-center gap-2">
-                    <Calendar className="h-4 w-4 text-rose-600" />
-                    หน้าจอเริ่มต้น: ระบุงวดบัญชีแยกประเภททั่วไป & สังกัด (Period & Organization)
-                  </h2>
-                  <span className="text-[11px] font-mono text-slate-500">FORMAT: SCRN00</span>
-                </div>
-                <div className="p-6 space-y-6">
-                  <div className="max-w-md mx-auto space-y-4">
-                    <div className="space-y-1.5">
-                      <label className="block font-bold text-slate-700 dark:text-slate-300">
-                        งวดบัญชี G/L (MM/YY) <span className="text-red-500">*</span>
-                      </label>
-                      <Input
-                        value={period}
-                        onChange={(e) => setPeriod(e.target.value)}
-                        maxLength={5}
-                        className="font-mono text-center text-sm font-bold tracking-widest uppercase"
-                      />
-                      <p className="text-[11px] text-slate-500 text-center">
-                        ระบุเดือนและปี 2 หลัก เช่น 09/26 สำหรับเดือนกันยายน 2569 / 2026
-                      </p>
-                    </div>
-
-                    {/* Company */}
-                    <div className="space-y-1.5 pt-2">
-                      <div className="flex justify-between items-center">
-                        <label className="font-bold text-slate-700 dark:text-slate-300">
-                          รหัสบริษัท (Company Code)
-                        </label>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => setIsCompanyModalOpen(true)}
-                          className="h-5 px-1.5 text-[10px] text-rose-600 hover:text-rose-700 font-mono"
-                        >
-                          F2 ค้นหา
-                        </Button>
-                      </div>
-                      <div className="flex gap-2">
-                        <Input
-                          value={companyCode}
-                          onChange={(e) => setCompanyCode(e.target.value.toUpperCase())}
-                          maxLength={2}
-                          className="w-16 font-mono font-bold text-center"
-                        />
-                        <Input
-                          value={companyDisplay}
-                          disabled
-                          className="flex-1 text-red-700 dark:text-red-400 font-bold bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 [&:disabled]:[-webkit-text-fill-color:currentColor]"
-                        />
-                      </div>
-                    </div>
-
-                    {/* Branch */}
-                    <div className="space-y-1.5">
-                      <div className="flex justify-between items-center">
-                        <label className="font-bold text-slate-700 dark:text-slate-300">
-                          รหัสสาขา (Branch Code)
-                        </label>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => setIsBranchModalOpen(true)}
-                          className="h-5 px-1.5 text-[10px] text-rose-600 hover:text-rose-700 font-mono"
-                        >
-                          F2 ค้นหา
-                        </Button>
-                      </div>
-                      <div className="flex gap-2">
-                        <Input
-                          value={branchCode}
-                          onChange={(e) => setBranchCode(e.target.value.toUpperCase())}
-                          maxLength={2}
-                          className="w-16 font-mono font-bold text-center"
-                        />
-                        <Input
-                          value={branchDisplay}
-                          disabled
-                          className="flex-1 text-red-700 dark:text-red-400 font-bold bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 [&:disabled]:[-webkit-text-fill-color:currentColor]"
-                        />
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {/* ── STEP 2: SCRN01 ────────────────────────────────────────────── */}
-            {currentStep === "SCRN01" && (
-              <div className="bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 shadow-xs overflow-hidden">
-                <div className="bg-slate-50 dark:bg-slate-800/50 px-4 py-3 border-b border-slate-200 dark:border-slate-800 flex justify-between items-center">
-                  <h2 className="font-bold text-slate-800 dark:text-slate-200 flex items-center gap-2">
-                    <Clock className="h-4 w-4 text-rose-600" />
-                    หน้าจอระบุวันที่ทำรายการลดหนี้/เพิ่มหนี้ (Process Date)
-                  </h2>
-                  <span className="text-[11px] font-mono text-slate-500">FORMAT: SCRN01</span>
-                </div>
-                <div className="p-6 space-y-6">
-                  {/* Top locked info */}
-                  <div className="grid grid-cols-3 gap-4 bg-slate-50 dark:bg-slate-800/30 p-3 rounded-lg border border-slate-200 dark:border-slate-700 text-xs">
-                    <div>
-                      <span className="text-slate-500 block">งวดบัญชี G/L:</span>
-                      <strong className="font-mono text-rose-700 dark:text-rose-400">{period}</strong>
-                    </div>
-                    <div>
-                      <span className="text-slate-500 block">บริษัท:</span>
-                      <strong className="text-red-700 dark:text-red-400 font-bold">{companyDisplay}</strong>
-                    </div>
-                    <div>
-                      <span className="text-slate-500 block">สาขา:</span>
-                      <strong className="text-red-700 dark:text-red-400 font-bold">{branchDisplay}</strong>
-                    </div>
-                  </div>
-
-                  <div className="max-w-md mx-auto space-y-2 pt-4">
-                    <label className="block font-bold text-slate-700 dark:text-slate-300">
-                      วันที่ทำรายการ (Process Date - DD/MM/YY) <span className="text-red-500">*</span>
-                    </label>
-                    <AS400DatePicker
-                      value={processDate}
-                      onChange={setProcessDate}
-                    />
-                    <p className="text-[11px] text-slate-500">
-                      วันที่บันทึกบัญชีใบลดหนี้/ใบเพิ่มหนี้เข้าสู่ระบบบัญชีเจ้าหนี้และการจัดซื้อ
-                    </p>
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {/* ── STEP 3: SCRN02 ────────────────────────────────────────────── */}
-            {currentStep === "SCRN02" && (
-              <div className="bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 shadow-xs overflow-hidden">
-                <div className="bg-slate-50 dark:bg-slate-800/50 px-4 py-3 border-b border-slate-200 dark:border-slate-800 flex justify-between items-center">
-                  <h2 className="font-bold text-slate-800 dark:text-slate-200 flex items-center gap-2">
-                    <FileText className="h-4 w-4 text-rose-600" />
-                    หน้าจอกรอกข้อมูลหัวเอกสารใบลดหนี้/เพิ่มหนี้ (Document Header)
-                  </h2>
-                  <span className="text-[11px] font-mono text-slate-500">FORMAT: SCRN02</span>
-                </div>
-                <div className="p-6 space-y-6">
-                  {/* Top locked info */}
-                  <div className="grid grid-cols-2 md:grid-cols-4 gap-4 bg-slate-50 dark:bg-slate-800/30 p-3 rounded-lg border border-slate-200 dark:border-slate-700 text-xs">
-                    <div>
-                      <span className="text-slate-500 block">งวด G/L:</span>
-                      <strong className="font-mono text-rose-700 dark:text-rose-400">{period}</strong>
-                    </div>
-                    <div>
-                      <span className="text-slate-500 block">วันที่ทำรายการ:</span>
-                      <strong className="font-mono">{processDate}</strong>
-                    </div>
-                    <div>
-                      <span className="text-slate-500 block">บริษัท:</span>
-                      <strong className="text-red-700 dark:text-red-400 font-bold truncate block">{companyDisplay}</strong>
-                    </div>
-                    <div>
-                      <span className="text-slate-500 block">สาขา:</span>
-                      <strong className="text-red-700 dark:text-red-400 font-bold truncate block">{branchDisplay}</strong>
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                    {/* Document Type (23-Debit Note / 25-Credit Note) */}
-                    <div className="space-y-1.5">
-                      <label className="font-bold text-slate-700 dark:text-slate-300">
-                        ประเภทเอกสาร (Document Type) <span className="text-red-500">*</span>
-                      </label>
-                      <div className="grid grid-cols-2 gap-3">
-                        <div
-                          onClick={() => setDocType("23")}
-                          className={`p-3 rounded-lg border cursor-pointer flex items-center justify-between ${
-                            docType === "23"
-                              ? "bg-rose-50 dark:bg-rose-950/30 border-rose-500 text-rose-700 font-bold"
-                              : "bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-600"
-                          }`}
-                        >
-                          <span>23 — ใบลดหนี้ (Debit Note)</span>
-                          {docType === "23" && <Check className="h-4 w-4" />}
-                        </div>
-                        <div
-                          onClick={() => setDocType("25")}
-                          className={`p-3 rounded-lg border cursor-pointer flex items-center justify-between ${
-                            docType === "25"
-                              ? "bg-rose-50 dark:bg-rose-950/30 border-rose-500 text-rose-700 font-bold"
-                              : "bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-600"
-                          }`}
-                        >
-                          <span>25 — ใบเพิ่มหนี้ (Credit Note)</span>
-                          {docType === "25" && <Check className="h-4 w-4" />}
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Action (1-Adj.Cost / 3-Goods Ret. / 4-Cancel R.V.) */}
-                    <div className="space-y-1.5">
-                      <label className="font-bold text-slate-700 dark:text-slate-300">
-                        การกระทำ (Action) <span className="text-red-500">*</span>
-                      </label>
-                      <select
-                        value={actionType}
-                        onChange={(e) => setActionType(e.target.value as any)}
-                        className="w-full h-10 px-3 rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-semibold"
-                      >
-                        <option value="1">1 — ปรับปรุงต้นทุน (Adj.Cost)</option>
-                        <option value="3">3 — ส่งคืนสินค้า (Goods Return)</option>
-                        <option value="4">4 — ยกเลิกใบรับของ (Cancel R.V.)</option>
-                      </select>
-                    </div>
-
-                    {/* Vendor No */}
-                    <div className="space-y-1.5 md:col-span-2">
-                      <div className="flex justify-between items-center">
-                        <label className="font-bold text-slate-700 dark:text-slate-300">
-                          รหัสผู้จำหน่าย (Vendor No.) <span className="text-red-500">*</span>
-                        </label>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => setIsVendorModalOpen(true)}
-                          className="h-5 px-1.5 text-[10px] text-rose-600 hover:text-rose-700 font-mono"
-                        >
-                          F4 ค้นหาผู้จำหน่าย
-                        </Button>
-                      </div>
-                      <div className="flex gap-2">
-                        <Input
-                          value={vendorCode}
-                          onChange={(e) => setVendorCode(e.target.value.trim())}
-                          maxLength={5}
-                          className="w-24 font-mono font-bold text-center"
-                        />
-                        <Input
-                          value={vendorName}
-                          disabled
-                          className="flex-1 text-red-700 dark:text-red-400 font-bold bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 [&:disabled]:[-webkit-text-fill-color:currentColor]"
-                        />
-                      </div>
-                    </div>
-
-                    {/* Department */}
-                    <div className="space-y-1.5">
-                      <div className="flex justify-between items-center">
-                        <label className="font-bold text-slate-700 dark:text-slate-300">
-                          รหัสแผนก (Department Code)
-                        </label>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => setIsDeptModalOpen(true)}
-                          className="h-5 px-1.5 text-[10px] text-rose-600 hover:text-rose-700 font-mono"
-                        >
-                          F2 ค้นหา
-                        </Button>
-                      </div>
-                      <div className="flex gap-2">
-                        <Input
-                          value={deptCode}
-                          onChange={(e) => setDeptCode(e.target.value.toUpperCase())}
-                          maxLength={2}
-                          className="w-16 font-mono font-bold text-center"
-                        />
-                        <Input
-                          value={deptDisplay}
-                          disabled
-                          className="flex-1 text-red-700 dark:text-red-400 font-bold bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 [&:disabled]:[-webkit-text-fill-color:currentColor]"
-                        />
-                      </div>
-                    </div>
-
-                    {/* Warehouse */}
-                    <div className="space-y-1.5">
-                      <label className="font-bold text-slate-700 dark:text-slate-300">
-                        คลังสินค้า (Warehouse)
-                      </label>
-                      <Input
-                        value={warehouseCode}
-                        onChange={(e) => setWarehouseCode(e.target.value.toUpperCase())}
-                        maxLength={3}
-                        className="font-mono font-bold"
-                      />
-                    </div>
-
-                    {/* Tax Inv. No. */}
-                    <div className="space-y-1.5">
-                      <label className="font-bold text-slate-700 dark:text-slate-300">
-                        เลขที่ใบกำกับภาษีอ้างอิง (Tax Inv. No.)
-                      </label>
-                      <Input
-                        value={taxInvoiceNo}
-                        onChange={(e) => setTaxInvoiceNo(e.target.value.toUpperCase())}
-                        maxLength={15}
-                        className="font-mono font-bold"
-                      />
-                    </div>
-
-                    {/* Tax Inv. Date */}
-                    <div className="space-y-1.5">
-                      <label className="font-bold text-slate-700 dark:text-slate-300">
-                        วันที่ใบกำกับภาษี (Tax Inv. Date)
-                      </label>
-                      <AS400DatePicker
-                        value={taxInvoiceDate}
-                        onChange={setTaxInvoiceDate}
-                      />
-                    </div>
-
-                    {/* Amount */}
-                    <div className="space-y-1.5">
-                      <label className="font-bold text-slate-700 dark:text-slate-300">
-                        จำนวนเงินปรับปรุง (Amount) <span className="text-red-500">*</span>
-                      </label>
-                      <Input
-                        type="number"
-                        step="0.01"
-                        value={taxInvoiceAmount}
-                        onChange={(e) => handleAmountChange(parseFloat(e.target.value) || 0)}
-                        onFocus={(e) => e.target.select()}
-                        className="font-mono font-bold text-right text-sm text-purple-700 dark:text-purple-400"
-                      />
-                    </div>
-
-                    {/* VAT Status & VAT Amount */}
-                    <div className="space-y-1.5">
-                      <label className="font-bold text-slate-700 dark:text-slate-300">
-                        ภาษีมูลค่าเพิ่ม (V.A.T. Status & Amount)
-                      </label>
-                      <div className="flex gap-2">
-                        <select
-                          value={vatStatus}
-                          onChange={(e) => {
-                            const val = e.target.value as "Y" | "N"
-                            setVatStatus(val)
-                            if (val === "Y") {
-                              const v = Math.round(taxInvoiceAmount * (vatRate / 100) * 100) / 100
-                              setVatAmount(v)
-                            } else {
-                              setVatAmount(0)
-                            }
-                          }}
-                          className="w-20 h-10 px-2 rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-bold"
-                        >
-                          <option value="Y">Y (7%)</option>
-                          <option value="N">N (0%)</option>
-                        </select>
-                        <Input
-                          type="number"
-                          step="0.01"
-                          value={vatAmount}
-                          onChange={(e) => setVatAmount(parseFloat(e.target.value) || 0)}
-                          onFocus={(e) => e.target.select()}
-                          disabled={vatStatus === "N"}
-                          className="flex-1 font-mono font-bold text-right text-purple-700 dark:text-purple-400"
-                        />
-                      </div>
-                    </div>
-
-                    {/* Reason Code */}
-                    <div className="space-y-1.5 md:col-span-2">
-                      <label className="font-bold text-slate-700 dark:text-slate-300">
-                        สาเหตุการออกใบลดหนี้/เพิ่มหนี้ (Reason Code)
-                      </label>
-                      <select
-                        value={reasonCode}
-                        onChange={(e) => setReasonCode(e.target.value)}
-                        className="w-full h-10 px-3 rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-semibold"
-                      >
-                        <option value="01">01 — สินค้าไม่ตรงตามสเปค / ผิดรุ่น (Specification Mismatch)</option>
-                        <option value="02">02 — สินค้าชำรุดเสียหายจากการขนส่ง (Damaged in Transit)</option>
-                        <option value="03">03 — คำนวณราคาผิด / ส่วนลดไม่ถูกต้อง (Pricing / Discount Error)</option>
-                        <option value="04">04 — สินค้าขาดจำนวน / ส่งไม่ครบ (Short Delivery)</option>
-                        <option value="05">05 — ส่งคืนสินค้าตามข้อตกลง (Goods Return Agreement)</option>
-                        <option value="06">06 — ส่วนลดการค้าและการตลาด (Commercial Rebate / Trade Allowance)</option>
-                      </select>
-                    </div>
-
-                    {/* Narrative */}
-                    <div className="space-y-1.5 md:col-span-2">
-                      <label className="font-bold text-slate-700 dark:text-slate-300">
-                        คำอธิบายรายการ / หมายเหตุเพิ่มเติม (Narrative)
-                      </label>
-                      <Input
-                        value={narrative}
-                        onChange={(e) => setNarrative(e.target.value)}
-                        maxLength={60}
-                        className="font-medium"
-                      />
-                    </div>
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {/* ── STEP 4: SCRN03 & SCRDA1 ───────────────────────────────────── */}
-            {currentStep === "SCRN03" && (
-              <div className="bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 shadow-xs overflow-hidden">
-                <div className="bg-slate-50 dark:bg-slate-800/50 px-4 py-3 border-b border-slate-200 dark:border-slate-800 flex justify-between items-center">
-                  <div className="flex items-center gap-2">
-                    <Warehouse className="h-4 w-4 text-rose-600" />
-                    <h2 className="font-bold text-slate-800 dark:text-slate-200">
-                      เลือกรายการใบรับของเดิมเพื่อทำการปรับปรุง (Select R.V. Items — SCRDA1 / SFL)
-                    </h2>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={fetchReferenceReceipts}
-                      disabled={loadingRefReceipts}
-                      className="h-7 text-xs font-mono gap-1"
-                    >
-                      <RefreshCw className={`h-3 w-3 ${loadingRefReceipts ? "animate-spin" : ""}`} /> รีเฟรช
-                    </Button>
-                    <span className="text-[11px] font-mono text-slate-500">FORMAT: SCRDA1</span>
-                  </div>
-                </div>
-
-                <div className="p-4 space-y-3">
-                  <div className="rounded-md border border-slate-200 dark:border-slate-800 overflow-x-auto">
-                    <Table>
-                      <TableHeader className="bg-slate-100 dark:bg-slate-800 text-[11px]">
-                        <TableRow>
-                          <TableHead className="w-12 text-center">เลือก</TableHead>
-                          <TableHead className="w-24 font-mono">เลขที่ใบรับ</TableHead>
-                          <TableHead className="w-20 font-mono text-center">รหัสเอกสาร</TableHead>
-                          <TableHead className="w-24 font-mono">วันที่รับ</TableHead>
-                          <TableHead className="w-28 font-mono">รหัสสินค้า/บริการ</TableHead>
-                          <TableHead>ชื่อสินค้า / บริการ</TableHead>
-                          <TableHead className="w-36 font-mono">เลขตัวถัง (Chassis)</TableHead>
-                          <TableHead className="w-16 text-right">จำนวน</TableHead>
-                          <TableHead className="w-24 font-mono text-right">ราคาทุน</TableHead>
-                        </TableRow>
-                      </TableHeader>
-                      <TableBody className="text-xs">
-                        {loadingRefReceipts ? (
-                          <TableRow>
-                            <TableCell colSpan={9} className="text-center py-8 text-slate-500">
-                              กำลังโหลดรายการใบรับของ...
-                            </TableCell>
-                          </TableRow>
-                        ) : refReceipts.length === 0 ? (
-                          <TableRow>
-                            <TableCell colSpan={9} className="text-center py-8 text-slate-500">
-                              ไม่พบรายการใบรับของสำหรับผู้จำหน่ายนี้ (สามารถกด "ถัดไป" เพื่อระบุรายการเองได้)
-                            </TableCell>
-                          </TableRow>
-                        ) : (
-                          refReceipts.map((item) => {
-                            const isSelected =
-                              selectedReceiptItem?.receipt_no === item.receipt_no &&
-                              selectedReceiptItem?.seq_no === item.seq_no
-                            return (
-                              <TableRow
-                                key={`${item.receipt_no}-${item.seq_no}`}
-                                onClick={() => {
-                                  setSelectedReceiptItem(item)
-                                  setAdjProductCode(item.product_code)
-                                  setAdjProductName(item.product_name)
-                                  setAdjChassisNo(item.chassis_no || "")
-                                  setAdjEngineNo(item.engine_no || "")
-                                  setAdjColorCode(item.color_code || "")
-                                  setAdjUnitCost(item.unit_cost)
-                                  setAdjQty(item.qty)
-                                }}
-                                className={`cursor-pointer transition-colors ${
-                                  isSelected
-                                    ? "bg-rose-100/60 dark:bg-rose-950/40 font-semibold"
-                                    : "hover:bg-slate-50 dark:hover:bg-slate-800/50"
-                                }`}
-                              >
-                                <TableCell className="text-center">
-                                  <input
-                                    type="radio"
-                                    name="ref_receipt_selection"
-                                    checked={isSelected}
-                                    onChange={() => {
-                                      setSelectedReceiptItem(item)
-                                      setAdjProductCode(item.product_code)
-                                      setAdjProductName(item.product_name)
-                                      setAdjChassisNo(item.chassis_no || "")
-                                      setAdjEngineNo(item.engine_no || "")
-                                      setAdjColorCode(item.color_code || "")
-                                      setAdjUnitCost(item.unit_cost)
-                                      setAdjQty(item.qty)
-                                    }}
-                                    className="accent-rose-600"
-                                  />
-                                </TableCell>
-                                <TableCell className="font-mono font-bold text-rose-700 dark:text-rose-400">
-                                  #{item.receipt_no}
-                                </TableCell>
-                                <TableCell className="text-center font-mono">{item.doc_code}</TableCell>
-                                <TableCell className="font-mono">{item.receipt_date}</TableCell>
-                                <TableCell className="font-mono">{item.product_code}</TableCell>
-                                <TableCell className="truncate max-w-[140px]">{item.product_name}</TableCell>
-                                <TableCell className="font-mono font-bold text-[11px] text-slate-800 dark:text-slate-200">
-                                  {item.chassis_no || "-"}
-                                </TableCell>
-                                <TableCell className="text-right font-mono">{item.qty}</TableCell>
-                                <TableCell className="text-right font-mono text-purple-700 dark:text-purple-400 font-bold">
-                                  {formatCurrency(item.unit_cost)}
-                                </TableCell>
-                              </TableRow>
-                            )
-                          })
-                        )}
-                      </TableBody>
-                    </Table>
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {/* ── STEP 5: SCRN04 & SCRN05 ───────────────────────────────────── */}
-            {currentStep === "SCRN04" && (
-              <div className="bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 shadow-xs overflow-hidden">
-                <div className="bg-slate-50 dark:bg-slate-800/50 px-4 py-3 border-b border-slate-200 dark:border-slate-800 flex justify-between items-center">
-                  <h2 className="font-bold text-slate-800 dark:text-slate-200 flex items-center gap-2">
-                    <Tag className="h-4 w-4 text-rose-600" />
-                    หน้าจอกำหนดรายละเอียดสินค้าและมูลค่าที่ปรับปรุง (Adjustment Details)
-                  </h2>
-                  <span className="text-[11px] font-mono text-slate-500">FORMAT: SCRN04</span>
-                </div>
-                <div className="p-6 space-y-6">
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                    {/* Product Code */}
-                    <div className="space-y-1.5">
-                      <label className="font-bold text-slate-700 dark:text-slate-300">
-                        รหัสสินค้า / บริการ (Product Code) <span className="text-red-500">*</span>
-                      </label>
-                      <Input
-                        value={adjProductCode}
-                        onChange={(e) => setAdjProductCode(e.target.value.toUpperCase())}
-                        maxLength={20}
-                        className="font-mono font-bold"
-                      />
-                    </div>
-
-                    {/* Product Name */}
-                    <div className="space-y-1.5">
-                      <label className="font-bold text-slate-700 dark:text-slate-300">
-                        ชื่อสินค้า / รายละเอียดงาน (Product Name)
-                      </label>
-                      <Input
-                        value={adjProductName}
-                        onChange={(e) => setAdjProductName(e.target.value)}
-                        className="font-medium"
-                      />
-                    </div>
-
-                    {/* Chassis No */}
-                    <div className="space-y-1.5">
-                      <label className="font-bold text-slate-700 dark:text-slate-300">
-                        เลขตัวถัง (Chassis / Frame No.)
-                      </label>
-                      <Input
-                        value={adjChassisNo}
-                        onChange={(e) => setAdjChassisNo(e.target.value.toUpperCase())}
-                        maxLength={20}
-                        className="font-mono font-bold"
-                      />
-                    </div>
-
-                    {/* Engine No */}
-                    <div className="space-y-1.5">
-                      <label className="font-bold text-slate-700 dark:text-slate-300">
-                        เลขเครื่องยนต์ (Engine No.)
-                      </label>
-                      <Input
-                        value={adjEngineNo}
-                        onChange={(e) => setAdjEngineNo(e.target.value.toUpperCase())}
-                        maxLength={20}
-                        className="font-mono font-bold"
-                      />
-                    </div>
-
-                    {/* Qty & Unit Cost */}
-                    <div className="space-y-1.5">
-                      <label className="font-bold text-slate-700 dark:text-slate-300">
-                        จำนวนที่ปรับปรุง (Qty)
-                      </label>
-                      <Input
-                        type="number"
-                        value={adjQty}
-                        onChange={(e) => {
-                          const q = parseFloat(e.target.value) || 1
-                          setAdjQty(q)
-                          handleAmountChange(q * adjUnitCost)
-                        }}
-                        onFocus={(e) => e.target.select()}
-                        className="font-mono font-bold text-right"
-                      />
-                    </div>
-
-                    <div className="space-y-1.5">
-                      <label className="font-bold text-slate-700 dark:text-slate-300">
-                        ราคาทุนต่อหน่วย (Unit Cost)
-                      </label>
-                      <Input
-                        type="number"
-                        step="0.01"
-                        value={adjUnitCost}
-                        onChange={(e) => {
-                          const uc = parseFloat(e.target.value) || 0
-                          setAdjUnitCost(uc)
-                          handleAmountChange(adjQty * uc)
-                        }}
-                        onFocus={(e) => e.target.select()}
-                        className="font-mono font-bold text-right text-purple-700 dark:text-purple-400"
-                      />
-                    </div>
-
-                    {/* Adjust Amount */}
-                    <div className="space-y-1.5 md:col-span-2">
-                      <label className="font-bold text-slate-700 dark:text-slate-300">
-                        ยอดเงินปรับปรุงสุทธิ (Adjust Amount) <span className="text-red-500">*</span>
-                      </label>
-                      <Input
-                        type="number"
-                        step="0.01"
-                        value={adjAmount}
-                        onChange={(e) => handleAmountChange(parseFloat(e.target.value) || 0)}
-                        onFocus={(e) => e.target.select()}
-                        className="font-mono font-bold text-right text-base text-rose-700 dark:text-rose-400 bg-rose-50/50 dark:bg-rose-950/20"
-                      />
-                    </div>
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {/* ── STEP 6: SCRN08 & SCRN09 ───────────────────────────────────── */}
-            {currentStep === "SCRN08" && (
-              <div className="bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 shadow-xs overflow-hidden">
-                <div className="bg-slate-50 dark:bg-slate-800/50 px-4 py-3 border-b border-slate-200 dark:border-slate-800 flex justify-between items-center">
-                  <h2 className="font-bold text-slate-800 dark:text-slate-200 flex items-center gap-2">
-                    <CheckCircle2 className="h-4 w-4 text-emerald-600" />
-                    หน้าจอสรุปยอดเงินและยืนยันการบันทึก (Totals & Final Confirmation)
-                  </h2>
-                  <span className="text-[11px] font-mono text-slate-500">FORMAT: SCRN08 / SCRN09</span>
-                </div>
-                <div className="p-6 space-y-6">
-                  {/* Summary Box */}
-                  <div className="border border-slate-200 dark:border-slate-700 rounded-lg overflow-hidden bg-slate-50/50 dark:bg-slate-800/30 p-4 space-y-4">
-                    <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-xs border-b border-slate-200 dark:border-slate-700 pb-3">
-                      <div>
-                        <span className="text-slate-500 block">ประเภทเอกสาร:</span>
-                        <Badge variant="outline" className="font-bold text-rose-700 border-rose-500/30">
-                          {docType === "25" ? "25 — ใบเพิ่มหนี้ (Credit Note)" : "23 — ใบลดหนี้ (Debit Note)"}
-                        </Badge>
-                      </div>
-                      <div>
-                        <span className="text-slate-500 block">การกระทำ (Action):</span>
-                        <strong className="font-semibold">
-                          {actionType === "1" ? "ปรับปรุงต้นทุน" : actionType === "3" ? "ส่งคืนสินค้า" : "ยกเลิกใบรับ"}
-                        </strong>
-                      </div>
-                      <div>
-                        <span className="text-slate-500 block">ผู้จำหน่าย:</span>
-                        <strong className="font-semibold">{vendorName} ({vendorCode})</strong>
-                      </div>
-                      <div>
-                        <span className="text-slate-500 block">วันที่ทำรายการ:</span>
-                        <strong className="font-mono">{processDate}</strong>
-                      </div>
-                    </div>
-
-                    {/* Amount Comparison Card */}
-                    <div className="max-w-md mx-auto space-y-2 py-2">
-                      <div className="flex justify-between text-xs">
-                        <span className="text-slate-600">ยอดเงินปรับปรุง (Adjust Amount):</span>
-                        <span className="font-mono font-bold">{formatCurrency(adjAmount)} บาท</span>
-                      </div>
-                      <div className="flex justify-between text-xs">
-                        <span className="text-slate-600">ภาษีมูลค่าเพิ่ม (VAT 7%):</span>
-                        <span className="font-mono font-bold">{formatCurrency(vatAmount)} บาท</span>
-                      </div>
-                      <div className="flex justify-between text-sm border-t pt-2 font-bold text-slate-900 dark:text-white">
-                        <span>ยอดรวมทั้งสิ้น (Grand Total):</span>
-                        <span className="font-mono text-base text-rose-700 dark:text-rose-400">
-                          {formatCurrency(adjAmount + vatAmount)} บาท
-                        </span>
-                      </div>
-                      <div className="bg-white dark:bg-slate-900 p-2.5 rounded border border-slate-200 dark:border-slate-700 text-center text-xs mt-3">
-                        <span className="text-slate-500">จำนวนเงินตัวอักษร:</span>{" "}
-                        <strong className="text-slate-900 dark:text-white">
-                          {thaiBahtText(adjAmount + vatAmount)}
-                        </strong>
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="text-center text-slate-500 text-xs">
-                    กดปุ่มบันทึก หรือกด Enter เพื่อยืนยันการบันทึกเอกสารลงบัญชี iszdta."BIKRT1"
-                  </div>
-                </div>
-              </div>
-            )}
-          </div>
-        ) : (
-          /* ── ARCHIVE TAB ────────────────────────────────────────────────────────── */
-          <div className="space-y-4">
-            {/* KPI Summary Cards */}
-            <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
-              <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 rounded-lg shadow-xs flex items-center justify-between">
-                <div>
-                  <span className="text-slate-500 text-[11px] block">เอกสารทั้งหมด</span>
-                  <span className="text-lg font-bold font-mono text-slate-900 dark:text-white">
-                    {totalCount} ฉบับ
-                  </span>
-                  <span className="text-slate-400 text-[10px] block mt-0.5">
-                    มูลค่า {formatCurrency(totalAmountSum)} บาท
-                  </span>
-                </div>
-                <div className="p-3 bg-blue-500/10 text-blue-600 rounded-lg">
-                  <FileText className="h-5 w-5" />
-                </div>
-              </div>
-
-              <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 rounded-lg shadow-xs flex items-center justify-between">
-                <div>
-                  <span className="text-slate-500 text-[11px] block">ใบลดหนี้ (Debit Notes - D)</span>
-                  <span className="text-lg font-bold font-mono text-rose-600 dark:text-rose-400">
-                    {notes.filter((n) => n.note_type === "D").length} ฉบับ
-                  </span>
-                  <span className="text-slate-400 text-[10px] block mt-0.5">ลดหนี้เจ้าหนี้</span>
-                </div>
-                <div className="p-3 bg-rose-500/10 text-rose-600 rounded-lg">
-                  <Tag className="h-5 w-5" />
-                </div>
-              </div>
-
-              <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 rounded-lg shadow-xs flex items-center justify-between">
-                <div>
-                  <span className="text-slate-500 text-[11px] block">ใบเพิ่มหนี้ (Credit Notes - C)</span>
-                  <span className="text-lg font-bold font-mono text-emerald-600 dark:text-emerald-400">
-                    {notes.filter((n) => n.note_type === "C").length} ฉบับ
-                  </span>
-                  <span className="text-slate-400 text-[10px] block mt-0.5">เพิ่มหนี้เจ้าหนี้</span>
-                </div>
-                <div className="p-3 bg-emerald-500/10 text-emerald-600 rounded-lg">
-                  <Plus className="h-5 w-5" />
-                </div>
-              </div>
-
-              <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 rounded-lg shadow-xs flex items-center justify-between">
-                <div>
-                  <span className="text-slate-500 text-[11px] block">ยกเลิกแล้ว (Inactive)</span>
-                  <span className="text-lg font-bold font-mono text-slate-500">
-                    {notes.filter((n) => n.status === "I").length} ฉบับ
-                  </span>
-                  <span className="text-slate-400 text-[10px] block mt-0.5">STSRT1 = 'I'</span>
-                </div>
-                <div className="p-3 bg-slate-500/10 text-slate-500 rounded-lg">
-                  <XCircle className="h-5 w-5" />
-                </div>
-              </div>
-            </div>
-
-            {/* Filter Bar */}
-            <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-3 rounded-lg shadow-xs space-y-3">
-              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-5 gap-3">
-                {/* Note Type Filter */}
-                <div>
-                  <label className="text-slate-500 block mb-1">ประเภทเอกสาร</label>
-                  <select
-                    value={filterNoteType}
-                    onChange={(e) => {
-                      setFilterNoteType(e.target.value)
-                      setPage(1)
-                    }}
-                    className="w-full h-8 text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-md px-2"
-                  >
-                    <option value="ALL">ทุกประเภทเอกสาร</option>
-                    <option value="D">ใบลดหนี้ (Debit Note)</option>
-                    <option value="C">ใบเพิ่มหนี้ (Credit Note)</option>
-                  </select>
-                </div>
-
-                {/* Status Filter */}
-                <div>
-                  <label className="text-slate-500 block mb-1">สถานะเอกสาร</label>
-                  <select
-                    value={filterStatus}
-                    onChange={(e) => {
-                      setFilterStatus(e.target.value)
-                      setPage(1)
-                    }}
-                    className="w-full h-8 text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-md px-2"
-                  >
-                    <option value="ALL">สถานะทั้งหมด</option>
-                    <option value="A">ปกติ (Active)</option>
-                    <option value="I">ยกเลิก (Inactive)</option>
-                  </select>
-                </div>
-
-                {/* Date From */}
-                <div>
-                  <label className="text-slate-500 block mb-1">ตั้งแต่วันที่</label>
-                  <AS400DatePicker
-                    value={filterDateFrom}
-                    onChange={(val) => {
-                      setFilterDateFrom(val)
-                      setPage(1)
-                    }}
-                  />
-                </div>
-
-                {/* Date To */}
-                <div>
-                  <label className="text-slate-500 block mb-1">ถึงวันที่</label>
-                  <AS400DatePicker
-                    value={filterDateTo}
-                    onChange={(val) => {
-                      setFilterDateTo(val)
-                      setPage(1)
-                    }}
-                  />
-                </div>
-
-                {/* Search Text */}
-                <div>
-                  <label className="text-slate-500 block mb-1">ค้นหาคำ (Search)</label>
-                  <div className="relative">
-                    <Search className="h-3.5 w-3.5 absolute left-2.5 top-2.5 text-slate-400" />
-                    <Input
-                      value={filterSearch}
-                      onChange={(e) => {
-                        setFilterSearch(e.target.value)
-                        setPage(1)
-                      }}
-                      className="pl-8 h-8 text-xs font-mono"
-                    />
-                  </div>
-                </div>
-              </div>
-
-              {/* Action Buttons */}
-              <div className="flex justify-between items-center pt-1 border-t border-slate-100 dark:border-slate-800">
-                <span className="text-[11px] text-slate-500">
-                  แสดงรายการที่ {((page - 1) * pageSize) + 1} -{" "}
-                  {Math.min(page * pageSize, notes.length)} จากทั้งหมด{" "}
-                  <strong>{notes.length}</strong> ฉบับ
-                </span>
-                <div className="flex gap-2">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={handleExportExcel}
-                    className="h-7 text-xs font-mono gap-1"
-                  >
-                    <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-600" /> ส่งออก Excel
-                  </Button>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={fetchNotes}
-                    disabled={archiveLoading}
-                    className="h-7 text-xs font-mono gap-1"
-                  >
-                    <RefreshCw className={`h-3 w-3 ${archiveLoading ? "animate-spin" : ""}`} /> รีเฟรช
-                  </Button>
-                </div>
-              </div>
-            </div>
-
-            {/* Archive Table */}
-            <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg shadow-xs overflow-x-auto">
-              <Table>
-                <TableHeader className="bg-slate-100 dark:bg-slate-800 text-[11px]">
-                  <TableRow>
-                    <TableHead className="w-14 font-mono text-center">ลำดับ</TableHead>
-                    <TableHead className="w-24 font-mono">เลขที่เอกสาร</TableHead>
-                    <TableHead className="w-24 font-mono">วันที่ทำรายการ</TableHead>
-                    <TableHead className="w-28 text-center">ประเภท</TableHead>
-                    <TableHead className="w-32">ผู้จำหน่าย</TableHead>
-                    <TableHead className="w-16 text-center font-mono">แผนก</TableHead>
-                    <TableHead className="w-24 font-mono text-right">ยอดปรับปรุง</TableHead>
-                    <TableHead className="w-20 font-mono text-right">VAT</TableHead>
-                    <TableHead className="w-24 font-mono text-right">ยอดรวมสุทธิ</TableHead>
-                    <TableHead className="w-28 font-mono">เอกสารอ้างอิง</TableHead>
-                    <TableHead className="w-36">คำอธิบาย</TableHead>
-                    <TableHead className="w-20 text-center">สถานะ</TableHead>
-                    <TableHead className="w-20 text-center">การกระทำ</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody className="text-xs">
-                  {archiveLoading ? (
-                    <TableRow>
-                      <TableCell colSpan={13} className="text-center py-8 text-slate-500">
-                        กำลังโหลดข้อมูล...
-                      </TableCell>
-                    </TableRow>
-                  ) : paginatedNotes.length === 0 ? (
-                    <TableRow>
-                      <TableCell colSpan={13} className="text-center py-8 text-slate-500">
-                        ไม่พบข้อมูลตามเงื่อนไขที่เลือก
-                      </TableCell>
-                    </TableRow>
-                  ) : (
-                    paginatedNotes.map((item, idx) => {
-                      const rowNum = (page - 1) * pageSize + idx + 1
-                      const isSelected = selectedNote?.doc_no === item.doc_no
-                      return (
-                        <TableRow
-                          key={`${item.doc_no}-${item.seq_no}`}
-                          onClick={() => setSelectedNote(item)}
-                          onDoubleClick={() => {
-                            setActiveNoteToPrint(item)
-                            setIsPrintModalOpen(true)
-                          }}
-                          className={`cursor-pointer transition-colors ${
-                            isSelected
-                              ? "bg-rose-100/60 dark:bg-rose-950/40"
-                              : "hover:bg-slate-50 dark:hover:bg-slate-800/50"
-                          }`}
-                          title="ดับเบิลคลิกเพื่อเปิดพิมพ์เอกสาร"
-                        >
-                          <TableCell className="text-center font-mono">{rowNum}</TableCell>
-                          <TableCell className="font-mono font-bold text-rose-700 dark:text-rose-400">
-                            #{item.doc_no}
-                          </TableCell>
-                          <TableCell className="font-mono">{item.process_date_formatted}</TableCell>
-                          <TableCell className="text-center">
-                            {item.note_type === "D" ? (
-                              <Badge variant="outline" className="border-rose-500 text-rose-600 text-[10px]">
-                                ใบลดหนี้ (DN)
-                              </Badge>
-                            ) : (
-                              <Badge variant="outline" className="border-emerald-500 text-emerald-600 text-[10px]">
-                                ใบเพิ่มหนี้ (CN)
-                              </Badge>
-                            )}
-                          </TableCell>
-                          <TableCell className="truncate max-w-[120px]" title={item.vendor_name}>
-                            {item.vendor_name || item.vendor_code}
-                          </TableCell>
-                          <TableCell className="text-center font-mono">{item.department_code}</TableCell>
-                          <TableCell className="text-right font-mono font-bold text-purple-700 dark:text-purple-400">
-                            {formatCurrency(item.amount)}
-                          </TableCell>
-                          <TableCell className="text-right font-mono">{formatCurrency(item.vat_amount)}</TableCell>
-                          <TableCell className="text-right font-mono font-bold text-slate-900 dark:text-white">
-                            {formatCurrency(item.net_amount)}
-                          </TableCell>
-                          <TableCell className="font-mono text-[11px]">{item.ref_doc_no || "-"}</TableCell>
-                          <TableCell className="truncate max-w-[140px]" title={item.narrative}>
-                            {item.narrative || "-"}
-                          </TableCell>
-                          <TableCell className="text-center">
-                            {item.status === "A" ? (
-                              <Badge className="bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20 text-[10px]">
-                                ปกติ
-                              </Badge>
-                            ) : (
-                              <Badge className="bg-red-500/10 text-red-600 dark:text-red-400 border-red-500/20 text-[10px]">
-                                ยกเลิก
-                              </Badge>
-                            )}
-                          </TableCell>
-                          <TableCell className="text-center">
-                            <div className="flex items-center justify-center gap-1">
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                onClick={(e) => {
-                                  e.stopPropagation()
-                                  setActiveNoteToPrint(item)
-                                  setIsPrintModalOpen(true)
-                                }}
-                                className="h-6 w-6 p-0 text-indigo-600"
-                                title="พิมพ์เอกสาร"
-                              >
-                                <Printer className="h-3.5 w-3.5" />
-                              </Button>
-                              {item.status === "A" && (
-                                <Button
-                                  variant="ghost"
-                                  size="sm"
-                                  onClick={(e) => {
-                                    e.stopPropagation()
-                                    setSelectedNote(item)
-                                    setIsCancelModalOpen(true)
-                                  }}
-                                  className="h-6 w-6 p-0 text-red-600"
-                                  title="ยกเลิกเอกสาร"
-                                >
-                                  <XCircle className="h-3.5 w-3.5" />
-                                </Button>
-                              )}
-                            </div>
-                          </TableCell>
-                        </TableRow>
-                      )
-                    })
-                  )}
-                </TableBody>
-              </Table>
-            </div>
-
-            {/* Pagination */}
-            <div className="flex items-center justify-between bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-3 rounded-lg text-xs">
-              <span className="text-slate-500">
-                หน้า {page} จาก {totalPages}
-              </span>
-              <div className="flex gap-2">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setPage((p) => Math.max(p - 1, 1))}
-                  disabled={page <= 1}
-                  className="h-7 text-xs font-mono"
-                >
-                  <ChevronLeft className="h-3.5 w-3.5" /> ก่อนหน้า
-                </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setPage((p) => Math.min(p + 1, totalPages))}
-                  disabled={page >= totalPages}
-                  className="h-7 text-xs font-mono"
-                >
-                  ถัดไป <ChevronRight className="h-3.5 w-3.5" />
-                </Button>
-              </div>
-            </div>
-          </div>
-        )}
-      </main>
-
-      {/* ── BOTTOM AS/400 FUNCTION KEY BAR ───────────────────────────────────────── */}
-      <footer className="bg-slate-900 text-white border-t border-slate-800 px-4 py-2.5 shadow-lg flex flex-wrap items-center justify-between gap-3 text-xs">
-        <div className="flex flex-wrap items-center gap-2">
-          {activeTab === "WIZARD" ? (
-            <>
-              {currentStep !== "SCRN00" && (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={handlePrevStep}
-                  className="h-8 bg-slate-800 text-slate-200 border-slate-700 hover:bg-slate-700 text-xs font-mono gap-1"
-                >
-                  <ArrowLeft className="h-3.5 w-3.5" /> F12 ย้อนกลับ
-                </Button>
-              )}
-              {currentStep === "SCRN00" && (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setIsCompanyModalOpen(true)}
-                  className="h-8 bg-slate-800 text-slate-200 border-slate-700 hover:bg-slate-700 text-xs font-mono gap-1"
-                >
-                  <Search className="h-3.5 w-3.5" /> F2 ค้นหารหัส
-                </Button>
-              )}
-              {currentStep === "SCRN02" && (
-                <>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => setIsVendorModalOpen(true)}
-                    className="h-8 bg-slate-800 text-slate-200 border-slate-700 hover:bg-slate-700 text-xs font-mono gap-1"
-                  >
-                    <Search className="h-3.5 w-3.5" /> F2 ค้นหาผู้จำหน่าย
-                  </Button>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => setIsReprintModalOpen(true)}
-                    className="h-8 bg-slate-800 text-amber-300 border-amber-500/50 hover:bg-slate-700 text-xs font-mono gap-1"
-                  >
-                    <Printer className="h-3.5 w-3.5" /> F8 พิมพ์ซ้ำ (Reprint)
-                  </Button>
-                </>
-              )}
-              {currentStep === "SCRN08" ? (
-                <Button
-                  size="sm"
-                  onClick={handleSaveNote}
-                  disabled={submitting}
-                  className="h-8 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs gap-1.5 shadow-sm"
-                >
-                  <Check className="h-3.5 w-3.5" /> บันทึกเอกสารลงบัญชี (Enter)
-                </Button>
-              ) : (
-                <Button
-                  size="sm"
-                  onClick={handleNextStep}
-                  className="h-8 bg-rose-600 hover:bg-rose-700 text-white font-medium text-xs gap-1.5 shadow-sm"
-                >
-                  ถัดไป (Enter) <ArrowRight className="h-3.5 w-3.5" />
-                </Button>
-              )}
-            </>
-          ) : (
-            <>
+            <div className="flex items-center gap-2">
               <Button
                 size="sm"
-                onClick={() => {
-                  setActiveTab("WIZARD")
-                  resetWizard()
-                }}
-                className="h-8 bg-rose-600 hover:bg-rose-700 text-white font-medium text-xs gap-1.5 shadow-sm"
+                onClick={handleOpenCreate}
+                className="bg-blue-600 hover:bg-blue-700 text-white font-medium flex items-center gap-1.5 shadow-xs text-xs h-7"
               >
-                <Plus className="h-3.5 w-3.5" /> F1 บันทึกใบลดหนี้/เพิ่มหนี้ใหม่
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={!selectedNote}
-                onClick={() => {
-                  if (selectedNote) {
-                    setActiveNoteToPrint(selectedNote)
-                    setIsPrintModalOpen(true)
-                  }
-                }}
-                className="h-8 bg-slate-800 text-slate-200 border-slate-700 hover:bg-slate-700 text-xs font-mono gap-1.5 text-indigo-400"
-              >
-                <Printer className="h-3.5 w-3.5" /> F2 พิมพ์ Voucher
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={!selectedNote || selectedNote.status === "I"}
-                onClick={() => setIsCancelModalOpen(true)}
-                className="h-8 bg-slate-800 text-red-400 border-red-500/50 hover:bg-slate-700 text-xs font-mono gap-1.5"
-              >
-                <XCircle className="h-3.5 w-3.5" /> F4 ยกเลิกเอกสาร
+                <Plus className="w-3.5 h-3.5" />
+                <span>+ เพิ่มรายการ (F1)</span>
               </Button>
               <Button
                 variant="outline"
                 size="sm"
                 onClick={fetchNotes}
-                className="h-8 bg-slate-800 text-slate-200 border-slate-700 hover:bg-slate-700 text-xs font-mono gap-1.5"
+                disabled={loading}
+                className="flex items-center gap-1 text-slate-600 dark:text-slate-300 text-xs h-7"
               >
-                <RefreshCw className="h-3.5 w-3.5" /> F5 รีเฟรช
+                <RefreshCw className={`w-3 h-3 ${loading ? "animate-spin" : ""}`} />
+                <span>รีเฟรช (F5)</span>
               </Button>
-            </>
-          )}
-        </div>
+            </div>
+          </div>
 
-        <div>
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => router.push("/purchasing")}
-            className="h-8 text-xs font-mono text-slate-400 hover:text-white"
-          >
-            F3 สิ้นสุดการทำงาน / ออก (Exit)
-          </Button>
-        </div>
-      </footer>
+          {/* Filter Panel (shrink-0) */}
+          <div className="bg-card border-b border-border p-2.5 text-xs shrink-0">
+            <div className="grid grid-cols-1 md:grid-cols-4 gap-2.5 mb-2">
+              {/* ประเภทเอกสาร */}
+              <div className="flex items-center gap-2">
+                <span className="w-20 font-medium text-muted-foreground text-right shrink-0">ประเภท</span>
+                <select
+                  value={filterNoteType}
+                  onChange={(e) => { setFilterNoteType(e.target.value); setPage(1) }}
+                  className="flex-1 bg-background border border-border rounded px-2 py-1 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-rose-500"
+                >
+                  <option value="ALL">ทั้งหมด</option>
+                  <option value="C">ใบลดหนี้ (Credit Note)</option>
+                  <option value="D">ใบเพิ่มหนี้ (Debit Note)</option>
+                </select>
+              </div>
 
-      {/* ── MODAL: PRINT VOUCHER (DEBIT / CREDIT NOTE) ───────────────────────────── */}
-      <Dialog open={isPrintModalOpen} onOpenChange={setIsPrintModalOpen}>
-        <DialogContent className="max-w-3xl max-h-[90vh] flex flex-col p-0 overflow-hidden bg-white text-slate-900">
-          <DialogHeader className="p-4 border-b bg-slate-50 flex justify-between items-center">
-            <DialogTitle className="text-sm font-bold flex items-center gap-2">
-              <Printer className="h-4 w-4 text-rose-600" />
-              พิมพ์เอกสาร{activeNoteToPrint?.note_type_label || (docType === "25" ? "ใบเพิ่มหนี้ (Credit Note)" : "ใบลดหนี้ (Debit Note)")}
-            </DialogTitle>
-          </DialogHeader>
+              {/* บริษัท */}
+              <div className="flex items-center gap-2">
+                <span className="w-12 font-medium text-muted-foreground text-right shrink-0">บริษัท</span>
+                <select
+                  value={filterCompany}
+                  onChange={(e) => { setFilterCompany(e.target.value); setPage(1) }}
+                  className="flex-1 bg-background border border-border rounded px-2 py-1 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-rose-500"
+                >
+                  <option value="99">99 — บ.ระยองอีซูซุเซลส์ จก.</option>
+                  <option value="88">88 — อีซูซุอันดามันเซลส์</option>
+                  <option value="ALL">ทุกบริษัท (ALL)</option>
+                </select>
+              </div>
 
-          <div className="p-6 overflow-y-auto flex-1 font-sans space-y-4 text-xs">
-            <div className="border border-slate-300 p-6 rounded-md shadow-xs space-y-4 bg-white">
-              {/* Header */}
-              <div className="text-center border-b pb-3 space-y-1">
-                <h2 className="text-base font-bold text-slate-900">{companyDisplay}</h2>
-                <p className="text-slate-700 font-bold text-sm">
-                  {activeNoteToPrint?.note_type === "C"
-                    ? "ใบเพิ่มหนี้ (CREDIT NOTE VOUCHER)"
-                    : "ใบลดหนี้ (DEBIT NOTE VOUCHER)"}
-                </p>
-                <div className="flex justify-between items-center text-[11px] text-slate-500 pt-2 font-mono">
-                  <span>
-                    เลขที่เอกสาร: <strong>#{activeNoteToPrint?.doc_no || savedDocNo || "DRAFT-NOTE"}</strong>
-                  </span>
-                  <span>
-                    วันที่ทำรายการ: <strong>{activeNoteToPrint?.process_date_formatted || processDate}</strong>
-                  </span>
+              {/* สาขา */}
+              <div className="flex items-center gap-2">
+                <span className="w-12 font-medium text-muted-foreground text-right shrink-0">สาขา</span>
+                <select
+                  value={filterBranch}
+                  onChange={(e) => { setFilterBranch(e.target.value); setPage(1) }}
+                  className="flex-1 bg-background border border-border rounded px-2 py-1 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-rose-500"
+                >
+                  <option value="00">00 — สำนักงานใหญ่</option>
+                  <option value="01">01 — สาขา 1</option>
+                  <option value="ALL">ทุกสาขา (ALL)</option>
+                </select>
+              </div>
+
+              {/* แผนก */}
+              <div className="flex items-center gap-2">
+                <span className="w-12 font-medium text-muted-foreground text-right shrink-0">แผนก</span>
+                <select
+                  value={filterDepartment}
+                  onChange={(e) => { setFilterDepartment(e.target.value); setPage(1) }}
+                  className="flex-1 bg-background border border-border rounded px-2 py-1 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-rose-500"
+                >
+                  <option value="ALL">ทุกแผนก (ALL)</option>
+                  <option value="01">01 — แผนกทั่วไป</option>
+                  <option value="10">10 — แผนกขาย</option>
+                  <option value="20">20 — แผนกบริการ</option>
+                </select>
+              </div>
+            </div>
+
+            {/* Row 2: ช่วงวันที่, สถานะ, และ ค้นหา */}
+            <div className="grid grid-cols-1 md:grid-cols-12 gap-2.5 pt-2 border-t border-border">
+              <div className="md:col-span-6 flex items-center gap-2">
+                <span className="w-24 font-medium text-muted-foreground text-right shrink-0">วันที่ทำรายการ</span>
+                <div className="w-32">
+                  <AS400DatePicker
+                    value={filterDateFrom}
+                    onChange={(v) => { setFilterDateFrom(v); setPage(1) }}
+                    placeholder="จาก วันที่"
+                  />
+                </div>
+                <span className="text-muted-foreground shrink-0">ถึง</span>
+                <div className="w-32">
+                  <AS400DatePicker
+                    value={filterDateTo}
+                    onChange={(v) => { setFilterDateTo(v); setPage(1) }}
+                    placeholder="ถึง วันที่"
+                  />
+                </div>
+                <div className="flex items-center gap-1.5 ml-2">
+                  <span className="font-medium text-muted-foreground shrink-0">สถานะ</span>
+                  <select
+                    value={filterStatus}
+                    onChange={(e) => { setFilterStatus(e.target.value); setPage(1) }}
+                    className="bg-background border border-border rounded px-2 py-1 text-xs text-foreground"
+                  >
+                    <option value="ALL">ทั้งหมด</option>
+                    <option value="A">ปกติ (Active)</option>
+                    <option value="I">ยกเลิก (Inactive)</option>
+                  </select>
                 </div>
               </div>
 
-              {/* Vendor & Ref Info */}
-              <div className="grid grid-cols-2 gap-3 text-xs bg-slate-50 p-3 rounded border border-slate-200">
-                <div>
-                  <span className="text-slate-500">ผู้จำหน่าย / เจ้าหนี้:</span>{" "}
-                  <strong>{activeNoteToPrint?.vendor_name || vendorName}</strong> ({activeNoteToPrint?.vendor_code || vendorCode})
+              <div className="md:col-span-6 flex items-center gap-2">
+                <span className="w-28 font-medium text-muted-foreground text-right shrink-0">ค้นหาในตาราง</span>
+                <div className="relative flex-1">
+                  <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
+                  <Input
+                    value={filterSearch}
+                    onChange={(e) => { setFilterSearch(e.target.value); setPage(1) }}
+                    placeholder="เลขที่เอกสาร, ผู้ขาย, ใบกำกับ, คำอธิบาย..."
+                    className="pl-8 text-xs bg-background border-border h-7"
+                  />
                 </div>
-                <div>
-                  <span className="text-slate-500">ประเภทการปรับปรุง:</span>{" "}
-                  <strong className="text-rose-700">
-                    {actionType === "1" ? "ปรับปรุงต้นทุน (Adj.Cost)" : actionType === "3" ? "ส่งคืนสินค้า (Goods Return)" : "ยกเลิกใบรับของ (Cancel R.V.)"}
-                  </strong>
-                </div>
-                <div>
-                  <span className="text-slate-500">เลขที่ใบกำกับภาษีอ้างอิง:</span>{" "}
-                  <strong className="font-mono">{taxInvoiceNo || activeNoteToPrint?.ref_doc_no || "-"}</strong>
-                </div>
-                <div>
-                  <span className="text-slate-500">วันที่ใบกำกับภาษี:</span>{" "}
-                  <strong className="font-mono">{taxInvoiceDate || activeNoteToPrint?.ref_doc_date_formatted || "-"}</strong>
-                </div>
-                <div>
-                  <span className="text-slate-500">แผนก:</span>{" "}
-                  <strong>{deptDisplay}</strong>
-                </div>
-                <div>
-                  <span className="text-slate-500">คลังสินค้า:</span>{" "}
-                  <strong className="font-mono">{warehouseCode}</strong>
-                </div>
+                {(filterNoteType !== "ALL" || filterStatus !== "ALL" || filterDateFrom || filterDateTo || filterSearch) && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => {
+                      setFilterNoteType("ALL")
+                      setFilterStatus("ALL")
+                      setFilterDateFrom("")
+                      setFilterDateTo("")
+                      setFilterSearch("")
+                      setPage(1)
+                    }}
+                    className="h-7 text-xs text-rose-600 hover:text-rose-700 px-2"
+                  >
+                    ล้างตัวกรอง
+                  </Button>
+                )}
               </div>
+            </div>
+          </div>
 
-              {/* Item Details */}
-              <Table className="text-xs border">
-                <TableHeader className="bg-slate-100">
+          {/* Main Data Table (flex-1 overflow-auto) */}
+          <div className="flex-1 overflow-auto border-b border-border bg-card shadow-inner">
+            <Table className="text-xs w-full border-collapse">
+              <TableHeader className="sticky top-0 z-10 bg-muted/95 backdrop-blur shadow-xs border-b border-border">
+                <TableRow className="h-7 hover:bg-transparent">
+                  <TableHead className="w-10 text-center font-bold">#</TableHead>
+                  <TableHead className="w-14 text-center font-bold">สถานะ</TableHead>
+                  <TableHead className="w-28 text-center font-bold">ประเภทเอกสาร</TableHead>
+                  <TableHead className="w-24 text-center font-bold font-mono">เลขที่เอกสาร</TableHead>
+                  <TableHead className="w-24 text-center font-bold font-mono">วันที่ทำรายการ</TableHead>
+                  <TableHead className="w-20 text-center font-bold font-mono">รหัสผู้ขาย</TableHead>
+                  <TableHead className="min-w-[180px] font-bold">ชื่อผู้จำหน่าย / เจ้าหนี้</TableHead>
+                  <TableHead className="w-28 font-bold font-mono">เลขที่ใบกำกับ/ใบรับ</TableHead>
+                  <TableHead className="w-24 text-center font-bold font-mono">วันที่เอกสารเดิม</TableHead>
+                  <TableHead className="w-28 text-right font-bold font-mono">ยอดเงินปรับปรุง</TableHead>
+                  <TableHead className="w-24 text-right font-bold font-mono">ภาษี VAT</TableHead>
+                  <TableHead className="w-28 text-right font-bold font-mono text-emerald-600 dark:text-emerald-400">ยอดเงินสุทธิ</TableHead>
+                  <TableHead className="min-w-[160px] font-bold">คำอธิบาย / เหตุผล</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {loading ? (
                   <TableRow>
-                    <TableHead className="w-10 text-center">#</TableHead>
-                    <TableHead className="w-28 font-mono">รหัสสินค้า</TableHead>
-                    <TableHead>รายละเอียด / รายการปรับปรุง</TableHead>
-                    <TableHead className="w-36 font-mono">เลขตัวถัง (Chassis)</TableHead>
-                    <TableHead className="w-16 text-right">จำนวน</TableHead>
-                    <TableHead className="w-28 text-right">ยอดเงินปรับปรุง (บาท)</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  <TableRow>
-                    <TableCell className="text-center font-mono py-2">1</TableCell>
-                    <TableCell className="font-mono font-bold py-2">{adjProductCode}</TableCell>
-                    <TableCell className="py-2">{adjProductName || narrative || "ปรับปรุงรายการสินค้า/บริการ"}</TableCell>
-                    <TableCell className="font-mono font-bold text-[11px] py-2">{adjChassisNo || "-"}</TableCell>
-                    <TableCell className="text-right font-mono py-2">{adjQty} งาน</TableCell>
-                    <TableCell className="text-right font-mono font-bold py-2 text-rose-700">
-                      {formatCurrency(activeNoteToPrint?.amount || adjAmount)}
+                    <TableCell colSpan={13} className="text-center py-16 text-muted-foreground">
+                      <div className="flex flex-col items-center justify-center gap-2">
+                        <RefreshCw className="h-5 w-5 animate-spin text-rose-500" />
+                        <span>กำลังดึงข้อมูลใบลดหนี้ / ใบเพิ่มหนี้...</span>
+                      </div>
                     </TableCell>
                   </TableRow>
-                </TableBody>
-              </Table>
+                ) : paginatedNotes.length === 0 ? (
+                  <TableRow>
+                    <TableCell colSpan={13} className="text-center py-12 text-muted-foreground">
+                      ไม่พบข้อมูลใบลดหนี้ / ใบเพิ่มหนี้ตามเงื่อนไขที่ระบุ
+                    </TableCell>
+                  </TableRow>
+                ) : (
+                  paginatedNotes.map((item, idx) => {
+                    const isSelected = selectedDocNo === item.doc_no && selectedNoteItem?.seq_no === item.seq_no
+                    return (
+                      <TableRow
+                        key={`rt1-${item.doc_no}-${item.seq_no}`}
+                        onClick={() => {
+                          setSelectedDocNo(item.doc_no)
+                          setSelectedNoteItem(item)
+                        }}
+                        onDoubleClick={() => handleOpenDetail(item)}
+                        className={`h-8 cursor-pointer transition-colors border-b border-border/50 ${
+                          isSelected
+                            ? "bg-blue-50/80 dark:bg-blue-950/40 border-l-4 border-l-blue-600"
+                            : "hover:bg-muted/40"
+                        }`}
+                      >
+                        {/* Row Number */}
+                        <TableCell className="text-center text-muted-foreground font-mono py-1">
+                          {isSelected ? <span className="text-blue-600 font-bold">▶</span> : (page - 1) * pageSize + idx + 1}
+                        </TableCell>
 
-              {/* Amount and VAT Summary */}
-              {(() => {
-                const subtotal = activeNoteToPrint?.amount || adjAmount || 0
-                const vat = activeNoteToPrint?.vat_amount || vatAmount || 0
-                const grandTotal = subtotal + vat
-                return (
-                  <div className="space-y-3">
-                    <div className="flex justify-end">
-                      <div className="w-64 space-y-1.5 text-xs">
-                        <div className="flex justify-between">
-                          <span className="text-slate-600">มูลค่าปรับปรุง (Subtotal):</span>
-                          <span className="font-mono font-bold">{formatCurrency(subtotal)}</span>
-                        </div>
-                        <div className="flex justify-between">
-                          <span className="text-slate-600">ภาษีมูลค่าเพิ่ม (VAT 7%):</span>
-                          <span className="font-mono font-bold">{formatCurrency(vat)}</span>
-                        </div>
-                        <div className="flex justify-between border-t pt-1 font-bold text-sm text-slate-900">
-                          <span>ยอดรวมสุทธิ (Grand Total):</span>
-                          <span className="font-mono text-rose-700">{formatCurrency(grandTotal)}</span>
-                        </div>
-                      </div>
-                    </div>
+                        {/* Status */}
+                        <TableCell className="text-center py-1">
+                          <Badge
+                            variant="outline"
+                            className={`text-[10px] font-bold px-1.5 py-0 ${
+                              item.status === "A"
+                                ? "bg-emerald-50 text-emerald-700 border-emerald-300 dark:bg-emerald-950/40"
+                                : "bg-rose-50 text-rose-700 border-rose-300 dark:bg-rose-950/40"
+                            }`}
+                          >
+                            {item.status === "A" ? "A" : "I"}
+                          </Badge>
+                        </TableCell>
 
-                    <div className="bg-slate-50 p-2.5 rounded border border-slate-200 text-xs">
-                      <span className="text-slate-500 font-medium">จำนวนเงินตัวอักษร:</span>{" "}
-                      <strong className="text-slate-900">{thaiBahtText(grandTotal)}</strong>
-                    </div>
+                        {/* Note Type */}
+                        <TableCell className="text-center py-1">
+                          <Badge
+                            variant="outline"
+                            className={`text-[10px] font-bold px-2 py-0.5 ${
+                              item.note_type === "C"
+                                ? "bg-purple-50 text-purple-700 border-purple-300 dark:bg-purple-950/40 dark:text-purple-300"
+                                : "bg-amber-50 text-amber-700 border-amber-300 dark:bg-amber-950/40 dark:text-amber-300"
+                            }`}
+                          >
+                            {item.note_type === "C" ? "ใบลดหนี้ (CN)" : "ใบเพิ่มหนี้ (DN)"}
+                          </Badge>
+                        </TableCell>
+
+                        {/* Doc No */}
+                        <TableCell className="text-center font-mono font-bold text-blue-700 dark:text-blue-400 py-1">
+                          {item.doc_no}
+                        </TableCell>
+
+                        {/* Process Date */}
+                        <TableCell className="text-center font-mono py-1">
+                          {item.process_date_formatted || "-"}
+                        </TableCell>
+
+                        {/* Vendor Code */}
+                        <TableCell className="text-center font-mono text-muted-foreground py-1">
+                          {item.vendor_code}
+                        </TableCell>
+
+                        {/* Vendor Name */}
+                        <TableCell className="py-1 text-foreground truncate max-w-[180px]">
+                          {item.vendor_name}
+                        </TableCell>
+
+                        {/* Ref Doc No */}
+                        <TableCell className="font-mono text-foreground py-1 truncate max-w-[120px]">
+                          {item.ref_doc_no || "-"}
+                        </TableCell>
+
+                        {/* Ref Doc Date */}
+                        <TableCell className="text-center font-mono text-muted-foreground py-1">
+                          {item.ref_doc_date_formatted || "-"}
+                        </TableCell>
+
+                        {/* Amount */}
+                        <TableCell className="text-right font-mono py-1">
+                          {formatCurrency(item.amount)}
+                        </TableCell>
+
+                        {/* VAT Amount */}
+                        <TableCell className="text-right font-mono py-1 text-muted-foreground">
+                          {formatCurrency(item.vat_amount)}
+                        </TableCell>
+
+                        {/* Net Amount */}
+                        <TableCell className="text-right font-mono font-bold text-emerald-600 dark:text-emerald-400 py-1">
+                          {formatCurrency(item.net_amount)}
+                        </TableCell>
+
+                        {/* Narrative */}
+                        <TableCell className="py-1 text-muted-foreground truncate max-w-[160px]">
+                          {item.narrative || "-"}
+                        </TableCell>
+                      </TableRow>
+                    )
+                  })
+                )}
+              </TableBody>
+            </Table>
+          </div>
+
+          {/* Footer — Pinned Action Bar & Pagination (shrink-0 per Rule 12) */}
+          <div className="border-t bg-muted/5 shrink-0">
+            {/* Pagination Row */}
+            <div className="flex items-center justify-between px-3 py-1.5 border-b border-border/40 text-[11px]">
+              <div className="flex items-center gap-4">
+                <span className="text-muted-foreground">
+                  ทั้งหมด: <strong className="text-foreground font-mono">{notes.length.toLocaleString()}</strong> รายการ (แสดงหน้าละ {pageSize} แถว)
+                  {totalAmountSum > 0 && (
+                    <span className="ml-2 text-muted-foreground font-mono">
+                      · ยอดเงินปรับปรุงรวมทั้งสิ้น <strong className="text-foreground">{formatCurrency(totalAmountSum)}</strong> บาท
+                    </span>
+                  )}
+                </span>
+              </div>
+              <div className="flex items-center gap-2">
+                <span className="text-[11px] text-muted-foreground font-mono">
+                  หน้า {page} / {totalPages}
+                </span>
+                <div className="flex items-center gap-1">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    disabled={page <= 1}
+                    onClick={() => setPage(p => Math.max(1, p - 1))}
+                    className="h-6 w-6 p-0"
+                  >
+                    <ChevronLeft className="h-3.5 w-3.5" />
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    disabled={page >= totalPages}
+                    onClick={() => setPage(p => Math.min(totalPages, p + 1))}
+                    className="h-6 w-6 p-0"
+                  >
+                    <ChevronRight className="h-3.5 w-3.5" />
+                  </Button>
+                </div>
+              </div>
+            </div>
+
+            {/* Function Keys Row */}
+            <div className="flex items-center gap-2 px-3 py-2">
+              <Button
+                size="sm"
+                onClick={handleOpenCreate}
+                className="h-7 text-[11px] px-2.5 bg-blue-600 hover:bg-blue-700 text-white font-medium shadow-xs"
+              >
+                <Plus className="mr-1 h-3.5 w-3.5" /> + เพิ่มรายการ (F1)
+              </Button>
+
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={!selectedNoteItem}
+                onClick={() => selectedNoteItem && handleOpenDetail(selectedNoteItem)}
+                className="h-7 text-[11px] px-2.5"
+              >
+                <Eye className="mr-1 h-3 w-3 text-slate-500" /> แก้ไข/ดูรายละเอียด (F5)
+              </Button>
+
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={!selectedNoteItem}
+                onClick={() => setIsPrintModalOpen(true)}
+                className="h-7 text-[11px] px-2.5 text-indigo-700 dark:text-indigo-400 border-indigo-200 hover:bg-indigo-50"
+              >
+                <Printer className="mr-1 h-3 w-3 text-indigo-500" /> พิมพ์เอกสาร (PDF)
+              </Button>
+
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleExportCsv}
+                className="h-7 text-[11px] px-2.5 text-emerald-700 dark:text-emerald-400 border-emerald-200 hover:bg-emerald-50"
+              >
+                <Download className="mr-1 h-3 w-3" /> ส่งออก Excel (.csv)
+              </Button>
+
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={fetchNotes}
+                className="h-7 text-[11px] px-2.5"
+              >
+                <RefreshCw className={`mr-1 h-3 w-3 ${loading ? "animate-spin" : ""}`} /> รีเฟรช (F5)
+              </Button>
+
+              <span className="text-[11px] text-muted-foreground ml-2 hidden lg:inline">
+                (ดับเบิลคลิกแถวในตารางเพื่อดูรายละเอียด)
+              </span>
+
+              <div className="flex-1" />
+
+              <Button
+                variant="outline"
+                size="sm"
+                className="h-7 text-xs"
+                onClick={() => router.push("/purchasing")}
+              >
+                <ArrowLeft className="mr-1 h-3 w-3" /> ออก (F3)
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
+
+
+      {/* ─────────────────────────────────────────────────────────────
+          SCREEN 2: หน้าบันทึก / ดูรายละเอียดใบลดหนี้-เพิ่มหนี้ (Detail & Entry View)
+      ───────────────────────────────────────────────────────────── */}
+      {viewMode === "detail" && (
+        <div className="flex-1 p-4 max-w-[1400px] w-full mx-auto space-y-4">
+          
+          {/* Top Bar with Return Action */}
+          <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
+            <div className="flex items-center gap-3">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setViewMode("list")}
+                className="h-8 text-xs gap-1.5"
+              >
+                <ArrowLeft className="h-3.5 w-3.5" />
+                ย้อนกลับหน้ารายการ (F12)
+              </Button>
+              <div className="h-4 w-px bg-slate-300 dark:bg-slate-700" />
+              <div className="flex items-center gap-2">
+                <span className="font-bold text-slate-800 dark:text-slate-200 text-sm">
+                  {isEditMode ? `ใบลดหนี้ / ใบเพิ่มหนี้ #${formDocNo}` : "บันทึกใบลดหนี้ / ใบเพิ่มหนี้ใหม่ (APM150)"}
+                </span>
+                <Badge variant="outline" className="text-[11px] font-mono text-rose-600 bg-rose-500/10 border-rose-500/30">
+                  APM150
+                </Badge>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2">
+              {isEditMode && selectedNoteItem?.status === "A" && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setIsCancelModalOpen(true)}
+                  className="h-8 text-xs text-rose-600 border-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/40 gap-1.5"
+                >
+                  <XCircle className="h-3.5 w-3.5" />
+                  ยกเลิกเอกสารนี้ (F4)
+                </Button>
+              )}
+              {isEditMode && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setIsPrintModalOpen(true)}
+                  className="h-8 text-xs gap-1.5 text-indigo-600 border-indigo-200 hover:bg-indigo-50"
+                >
+                  <Printer className="h-3.5 w-3.5" />
+                  พิมพ์เอกสาร (PDF)
+                </Button>
+              )}
+            </div>
+          </div>
+
+          {feedbackMsg && (
+            <div className={`p-3 rounded-md text-xs flex items-center gap-2 ${
+              feedbackMsg.type === "success"
+                ? "bg-emerald-50 text-emerald-800 border border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-300"
+                : "bg-rose-50 text-rose-800 border border-rose-200 dark:bg-rose-950/50 dark:text-rose-300"
+            }`}>
+              {feedbackMsg.type === "success" ? <Check className="w-4 h-4 text-emerald-600 shrink-0" /> : <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" />}
+              <span>{feedbackMsg.text}</span>
+            </div>
+          )}
+
+          {/* Form Header Box */}
+          <div className="bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 p-4 shadow-xs space-y-4 text-xs">
+            <div className="font-semibold text-slate-800 dark:text-slate-200 border-b pb-2 flex items-center gap-2">
+              <FileText className="h-4 w-4 text-rose-600" />
+              ข้อมูลส่วนหัวใบลดหนี้ / ใบเพิ่มหนี้
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+              {/* Company */}
+              <div>
+                <label className="text-slate-500 font-medium block mb-1">บริษัท:</label>
+                <Input
+                  disabled
+                  value="99 — บ.ระยองอีซูซุเซลส์ จก."
+                  className="h-8 text-xs bg-slate-50 dark:bg-slate-800/60 font-semibold"
+                />
+              </div>
+
+              {/* Branch */}
+              <div>
+                <label className="text-slate-500 font-medium block mb-1">สาขา:</label>
+                <Input
+                  disabled
+                  value="00 — สำนักงานใหญ่"
+                  className="h-8 text-xs bg-slate-50 dark:bg-slate-800/60 font-semibold"
+                />
+              </div>
+
+              {/* Note Type */}
+              <div>
+                <label className="text-slate-500 font-medium block mb-1">ประเภทเอกสาร:</label>
+                <select
+                  disabled={isEditMode}
+                  value={formNoteType}
+                  onChange={(e) => setFormNoteType(e.target.value as "C" | "D")}
+                  className="w-full h-8 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 disabled:bg-slate-100 dark:disabled:bg-slate-800 font-medium"
+                >
+                  <option value="C">ใบลดหนี้ (Credit Note - 620)</option>
+                  <option value="D">ใบเพิ่มหนี้ (Debit Note - 621)</option>
+                </select>
+              </div>
+
+              {/* Department */}
+              <div>
+                <label className="text-slate-500 font-medium block mb-1">แผนก:</label>
+                <select
+                  disabled={isEditMode}
+                  value={formDeptCode}
+                  onChange={(e) => setFormDeptCode(e.target.value)}
+                  className="w-full h-8 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200"
+                >
+                  <option value="01">01 — แผนกทั่วไป</option>
+                  <option value="10">10 — แผนกขาย</option>
+                  <option value="20">20 — แผนกบริการ</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+              {/* Process Date with AS400DatePicker */}
+              <div>
+                <label className="text-slate-500 font-medium block mb-1">วันที่ทำรายการ:</label>
+                <AS400DatePicker
+                  disabled={isEditMode}
+                  value={formProcessDate}
+                  onChange={setFormProcessDate}
+                  placeholder="DD/MM/YY"
+                />
+              </div>
+
+              {/* Doc No (Receipt / Note No) */}
+              <div>
+                <label className="text-slate-500 font-medium block mb-1">เลขที่เอกสาร:</label>
+                <Input
+                  disabled
+                  value={formDocNo ? String(formDocNo) : "(ระบบออกให้อัตโนมัติ)"}
+                  className="h-8 text-xs font-mono font-bold text-red-700 dark:text-red-400 bg-slate-50 dark:bg-slate-800/60 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                />
+              </div>
+
+              {/* Vendor Code */}
+              <div>
+                <label className="text-slate-500 font-medium block mb-1">รหัสผู้ขาย/เจ้าหนี้:</label>
+                <Input
+                  disabled={isEditMode}
+                  maxLength={5}
+                  value={formVendorCode}
+                  onChange={(e) => setFormVendorCode(e.target.value)}
+                  onBlur={handleVendorCodeBlur}
+                  className="h-8 text-xs font-mono"
+                />
+              </div>
+
+              {/* Vendor Name */}
+              <div>
+                <label className="text-slate-500 font-medium block mb-1">ชื่อผู้จำหน่าย/เจ้าหนี้:</label>
+                <Input
+                  disabled
+                  value={formVendorName}
+                  className="h-8 text-xs bg-slate-50 dark:bg-slate-800/60"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+              {/* Reference Document No */}
+              <div>
+                <label className="text-slate-500 font-medium block mb-1">อ้างอิงเลขที่ใบกำกับ/ใบรับเดิม:</label>
+                <Input
+                  disabled={isEditMode}
+                  maxLength={15}
+                  value={formRefDocNo}
+                  onChange={(e) => setFormRefDocNo(e.target.value)}
+                  className="h-8 text-xs font-mono"
+                />
+              </div>
+
+              {/* Reference Document Date */}
+              <div>
+                <label className="text-slate-500 font-medium block mb-1">วันที่เอกสารเดิม:</label>
+                <AS400DatePicker
+                  disabled={isEditMode}
+                  value={formRefDocDate}
+                  onChange={setFormRefDocDate}
+                  placeholder="DD/MM/YY"
+                />
+              </div>
+
+              {/* Action Type */}
+              <div>
+                <label className="text-slate-500 font-medium block mb-1">ลักษณะการปรับปรุง:</label>
+                <select
+                  disabled={isEditMode}
+                  value={formActionType}
+                  onChange={(e) => setFormActionType(e.target.value)}
+                  className="w-full h-8 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200"
+                >
+                  <option value="1">1 — ปรับปรุงราคา/ต้นทุนสินค้า</option>
+                  <option value="3">3 — ส่งคืนสินค้า / ลดจำนวน</option>
+                  <option value="4">4 — ยกเลิกรายการใบรับเดิม</option>
+                </select>
+              </div>
+
+              {/* Payment Type */}
+              <div>
+                <label className="text-slate-500 font-medium block mb-1">ประเภทการชำระ:</label>
+                <select
+                  disabled={isEditMode}
+                  value={formPaymentType}
+                  onChange={(e) => setFormPaymentType(e.target.value)}
+                  className="w-full h-8 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200"
+                >
+                  <option value="C">C — เงินเชื่อ (Credit Payment)</option>
+                  <option value="S">S — เงินสด (Cash Payment)</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+              {/* VAT Flag */}
+              <div>
+                <label className="text-slate-500 font-medium block mb-1">ภาษีมูลค่าเพิ่ม:</label>
+                <select
+                  disabled={isEditMode}
+                  value={formVatFlag}
+                  onChange={(e) => setFormVatFlag(e.target.value)}
+                  className="w-full h-8 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200"
+                >
+                  <option value="Y">Y — มีภาษีมูลค่าเพิ่ม</option>
+                  <option value="N">N — ไม่มีภาษี (Non-VAT)</option>
+                </select>
+              </div>
+
+              {/* VAT Rate */}
+              <div>
+                <label className="text-slate-500 font-medium block mb-1">อัตราภาษี (%):</label>
+                <Input
+                  type="number"
+                  disabled={isEditMode || formVatFlag !== "Y"}
+                  value={formVatRate}
+                  onChange={(e) => setFormVatRate(Number(e.target.value) || 0)}
+                  onFocus={(e) => e.target.select()}
+                  className="h-8 text-xs font-mono text-right"
+                />
+              </div>
+
+              {/* Adjustment Amount */}
+              <div>
+                <label className="text-slate-500 font-medium block mb-1">ยอดเงินปรับปรุง (ก่อนภาษี):</label>
+                <Input
+                  type="number"
+                  step="0.01"
+                  disabled={isEditMode}
+                  value={formAmount}
+                  onChange={(e) => setFormAmount(Number(e.target.value) || 0)}
+                  onFocus={(e) => e.target.select()}
+                  className="h-8 text-xs font-mono text-right font-bold text-blue-700 dark:text-blue-400"
+                />
+              </div>
+
+              {/* Narrative */}
+              <div>
+                <label className="text-slate-500 font-medium block mb-1">คำอธิบาย / สาเหตุการปรับปรุง:</label>
+                <Input
+                  disabled={isEditMode}
+                  maxLength={40}
+                  value={formNarrative}
+                  onChange={(e) => setFormNarrative(e.target.value)}
+                  className="h-8 text-xs"
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* Financial Summary Card */}
+          <div className="bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 p-4 shadow-xs text-xs">
+            <div className="flex flex-col md:flex-row items-center justify-between gap-4">
+              <div className="text-slate-600 dark:text-slate-400">
+                จำนวนเงินตัวอักษร: <strong className="text-slate-900 dark:text-slate-100">{calculatedTotalAmount > 0 ? thaiBahtText(calculatedTotalAmount) : "ศูนย์บาทถ้วน"}</strong>
+              </div>
+
+              <div className="flex items-center gap-6 text-xs">
+                <div className="text-right">
+                  <div className="text-slate-500">ยอดเงินปรับปรุง:</div>
+                  <div className="font-mono font-semibold text-slate-800 dark:text-slate-200">{formatCurrency(formAmount)} บาท</div>
+                </div>
+
+                <div className="text-right">
+                  <div className="text-slate-500">ภาษีมูลค่าเพิ่ม ({formVatRate}%):</div>
+                  <div className="font-mono font-semibold text-slate-800 dark:text-slate-200">{formatCurrency(calculatedVatAmount)} บาท</div>
+                </div>
+
+                <div className="text-right border-l pl-6 border-slate-200 dark:border-slate-800">
+                  <div className="text-slate-500 font-medium">ยอดสุทธิทั้งสิ้น:</div>
+                  <div className="font-mono font-bold text-base text-emerald-600 dark:text-emerald-400">
+                    {formatCurrency(calculatedTotalAmount)} บาท
                   </div>
-                )
-              })()}
-
-              {/* Signatures */}
-              <div className="grid grid-cols-4 gap-4 pt-6 text-center text-[11px] text-slate-600 border-t">
-                <div className="space-y-8">
-                  <p>ผู้จัดทำเอกสาร</p>
-                  <div className="border-b border-dashed border-slate-400 w-3/4 mx-auto" />
-                  <p>(....................................................)</p>
-                </div>
-                <div className="space-y-8">
-                  <p>ผู้ตรวจสอบ / จัดซื้อ</p>
-                  <div className="border-b border-dashed border-slate-400 w-3/4 mx-auto" />
-                  <p>(....................................................)</p>
-                </div>
-                <div className="space-y-8">
-                  <p>สมุห์บัญชี</p>
-                  <div className="border-b border-dashed border-slate-400 w-3/4 mx-auto" />
-                  <p>(....................................................)</p>
-                </div>
-                <div className="space-y-8">
-                  <p>ผู้มีอำนาจลงนาม</p>
-                  <div className="border-b border-dashed border-slate-400 w-3/4 mx-auto" />
-                  <p>(....................................................)</p>
                 </div>
               </div>
             </div>
           </div>
 
-          <DialogFooter className="p-4 border-t bg-slate-50 flex justify-between items-center">
-            <span className="text-[11px] text-slate-500 font-mono">
-              AS/400 Form: APM150S / Record: SCRN08 (Doc Code 620/621)
-            </span>
-            <div className="flex gap-2">
+          {/* Bottom Action Bar */}
+          <div className="flex items-center justify-between pt-2">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setViewMode("list")}
+              className="h-8 text-xs gap-1.5"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" />
+              ย้อนกลับ (F12)
+            </Button>
+
+            <div className="flex items-center gap-2">
+              {!isEditMode && (
+                <Button
+                  size="sm"
+                  onClick={handleSaveNote}
+                  disabled={submitting}
+                  className="h-8 text-xs gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-medium"
+                >
+                  <Check className="h-3.5 w-3.5" />
+                  {submitting ? "กำลังบันทึก..." : "บันทึกเอกสาร (F10)"}
+                </Button>
+              )}
+              {isEditMode && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setIsPrintModalOpen(true)}
+                  className="h-8 text-xs gap-1.5 text-indigo-600 border-indigo-200 hover:bg-indigo-50"
+                >
+                  <Printer className="h-3.5 w-3.5" />
+                  พิมพ์เอกสาร (PDF)
+                </Button>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+
+      {/* ─────────────────────────────────────────────────────────────
+          MODAL 1: พิมพ์ใบลดหนี้ / ใบเพิ่มหนี้ (Print Preview Modal per Rule 9: showClose={false})
+      ───────────────────────────────────────────────────────────── */}
+      <Dialog open={isPrintModalOpen} onOpenChange={setIsPrintModalOpen}>
+        <DialogContent showClose={false} className="max-w-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 text-xs text-slate-900 dark:text-slate-100">
+          <DialogHeader className="border-b pb-3 mb-4 flex flex-row items-center justify-between">
+            <DialogTitle className="text-sm font-bold flex items-center gap-2">
+              <Printer className="w-4 h-4 text-indigo-600" />
+              <span>พิมพ์{formNoteType === "C" ? "ใบลดหนี้ (CREDIT NOTE)" : "ใบเพิ่มหนี้ (DEBIT NOTE)"} — APM150</span>
+            </DialogTitle>
+          </DialogHeader>
+
+          {/* Printable Voucher Paper */}
+          <div className="border border-slate-300 dark:border-slate-700 p-6 rounded bg-slate-50/50 dark:bg-slate-950/50 space-y-4">
+            {/* Company & Voucher Header */}
+            <div className="flex items-start justify-between border-b pb-4">
+              <div>
+                <h2 className="text-base font-bold text-slate-900 dark:text-slate-100">บริษัท ระยองอีซูซุเซลส์ จำกัด</h2>
+                <p className="text-slate-500 text-[11px]">99 หมู่ 1 ถ.สุขุมวิท ต.เนินพระ อ.เมืองระยอง จ.ระยอง 21000</p>
+                <p className="text-slate-500 text-[11px]">เลขประจำตัวผู้เสียภาษี: 0105536000123</p>
+              </div>
+              <div className="text-right">
+                <span className="inline-block px-3 py-1 bg-slate-800 text-white font-bold rounded text-xs tracking-wider">
+                  {formNoteType === "C" ? "ใบลดหนี้ (CREDIT NOTE)" : "ใบเพิ่มหนี้ (DEBIT NOTE)"}
+                </span>
+                <p className="text-slate-500 text-[11px] mt-1 font-mono">รหัสเอกสาร: {formDocCode}</p>
+              </div>
+            </div>
+
+            {/* Document Info Grid */}
+            <div className="grid grid-cols-2 gap-4 bg-white dark:bg-slate-900 p-3 rounded border border-slate-200 dark:border-slate-800 text-[11px]">
+              <div>
+                <p><span className="text-slate-500">เลขที่เอกสาร:</span> <strong className="font-mono text-blue-600">{formDocNo || "-"}</strong></p>
+                <p><span className="text-slate-500">วันที่ทำรายการ:</span> <strong className="font-mono">{formProcessDate}</strong></p>
+                <p><span className="text-slate-500">ผู้จำหน่าย:</span> <strong>{formVendorCode} — {formVendorName}</strong></p>
+              </div>
+              <div>
+                <p><span className="text-slate-500">อ้างอิงใบกำกับ/ใบรับ:</span> <strong className="font-mono">{formRefDocNo || "-"}</strong></p>
+                <p><span className="text-slate-500">วันที่เอกสารเดิม:</span> <strong className="font-mono">{formRefDocDate || "-"}</strong></p>
+                <p><span className="text-slate-500">แผนก:</span> <strong className="font-mono">{formDeptCode}</strong></p>
+              </div>
+            </div>
+
+            {/* Adjustment Details */}
+            <div className="border border-slate-200 dark:border-slate-800 rounded overflow-hidden">
+              <table className="w-full text-left text-[11px]">
+                <thead className="bg-slate-100 dark:bg-slate-800 font-bold border-b border-slate-200 dark:border-slate-800">
+                  <tr>
+                    <th className="p-2 w-10 text-center">#</th>
+                    <th className="p-2">รายการปรับปรุง / สาเหตุ</th>
+                    <th className="p-2 text-right">ยอดเงินปรับปรุง</th>
+                    <th className="p-2 text-right">ภาษี VAT ({formVatRate}%)</th>
+                    <th className="p-2 text-right">ยอดสุทธิ (บาท)</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr className="border-b border-slate-100 dark:border-slate-800">
+                    <td className="p-2 text-center font-mono">1</td>
+                    <td className="p-2">
+                      <div className="font-medium text-slate-800 dark:text-slate-200">
+                        {formActionType === "1" ? "ปรับปรุงราคา/ต้นทุนสินค้า" : formActionType === "3" ? "ส่งคืนสินค้า / ลดจำนวน" : "ยกเลิกรายการเดิม"}
+                      </div>
+                      <div className="text-slate-500 text-[10px]">{formNarrative || "ไม่มีหมายเหตุเพิ่มเติม"}</div>
+                    </td>
+                    <td className="p-2 text-right font-mono">{formatCurrency(formAmount)}</td>
+                    <td className="p-2 text-right font-mono">{formatCurrency(calculatedVatAmount)}</td>
+                    <td className="p-2 text-right font-mono font-bold text-slate-900 dark:text-slate-100">{formatCurrency(calculatedTotalAmount)}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+
+            {/* Total Summary */}
+            <div className="flex justify-between items-center bg-white dark:bg-slate-900 p-3 rounded border border-slate-200 dark:border-slate-800 text-[11px]">
+              <div>
+                <span className="text-slate-500">จำนวนเงินตัวอักษร:</span>
+                <span className="ml-2 font-bold text-slate-800 dark:text-slate-200">({calculatedTotalAmount > 0 ? thaiBahtText(calculatedTotalAmount) : "ศูนย์บาทถ้วน"})</span>
+              </div>
+              <div className="text-right">
+                <span className="text-slate-500">ยอดรวมทั้งสิ้น:</span>
+                <span className="ml-2 font-mono font-bold text-sm text-slate-900 dark:text-slate-100">{formatCurrency(calculatedTotalAmount)} บาท</span>
+              </div>
+            </div>
+
+            {/* Signatures */}
+            <div className="grid grid-cols-2 gap-8 pt-6 text-center text-[11px] text-slate-600 dark:text-slate-400">
+              <div>
+                <div className="border-b border-dotted border-slate-400 pb-8"></div>
+                <p className="mt-2">ลงชื่อ ............................................................</p>
+                <p className="text-[10px] text-slate-500">ผู้จัดทำ / ผู้มีอำนาจลงนาม</p>
+              </div>
+              <div>
+                <div className="border-b border-dotted border-slate-400 pb-8"></div>
+                <p className="mt-2">ลงชื่อ ............................................................</p>
+                <p className="text-[10px] text-slate-500">ผู้รับเอกสาร / ผู้จำหน่าย</p>
+              </div>
+            </div>
+          </div>
+
+          <DialogFooter className="mt-4 flex items-center justify-between">
+            <span className="text-[11px] text-slate-500">กด Ctrl+P เพื่อพิมพ์ออกเครื่องพิมพ์</span>
+            <div className="flex items-center gap-2">
               <Button
                 variant="outline"
                 size="sm"
                 onClick={() => setIsPrintModalOpen(false)}
-                className="h-8 text-xs font-mono"
+                className="h-8 text-xs"
               >
                 ปิดหน้าต่าง
               </Button>
               <Button
                 size="sm"
                 onClick={() => window.print()}
-                className="h-8 bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs gap-1.5"
+                className="h-8 text-xs gap-1.5 bg-indigo-600 hover:bg-indigo-700 text-white"
               >
-                <Printer className="h-3.5 w-3.5" /> สั่งพิมพ์เอกสาร
+                <Printer className="w-3.5 h-3.5" />
+                สั่งพิมพ์ (Print)
               </Button>
             </div>
           </DialogFooter>
         </DialogContent>
       </Dialog>
 
-      {/* ── MODAL: CANCEL NOTE CONFIRMATION ──────────────────────────────────────── */}
+
+      {/* ─────────────────────────────────────────────────────────────
+          MODAL 2: ยืนยันยกเลิกเอกสาร (Cancel Confirmation Modal per Rule 9)
+      ───────────────────────────────────────────────────────────── */}
       <Dialog open={isCancelModalOpen} onOpenChange={setIsCancelModalOpen}>
-        <DialogContent className="max-w-md bg-white text-slate-900">
-          <DialogHeader>
-            <DialogTitle className="text-sm font-bold flex items-center gap-2 text-red-600">
-              <AlertTriangle className="h-4 w-4" />
-              ยืนยันการยกเลิกเอกสาร (F4 Cancel Note Voucher)
+        <DialogContent showClose={false} className="max-w-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 text-xs text-slate-900 dark:text-slate-100">
+          <DialogHeader className="border-b pb-3 mb-4">
+            <DialogTitle className="text-sm font-bold flex items-center gap-2 text-rose-600">
+              <AlertTriangle className="w-4 h-4" />
+              <span>ยืนยันยกเลิกใบลดหนี้ / ใบเพิ่มหนี้</span>
             </DialogTitle>
-            <DialogDescription className="text-xs text-slate-500">
-              ต้องการยกเลิกเอกสาร #{selectedNote?.doc_no} ({selectedNote?.note_type_label}) หรือไม่?
-            </DialogDescription>
           </DialogHeader>
-          <div className="py-2 text-xs text-slate-600 space-y-2">
-            <p>เมื่อยกเลิกแล้ว สถานะในตาราง BIKRT1 จะถูกเปลี่ยนเป็น Inactive ('I')</p>
+
+          <div className="space-y-3 py-2">
+            <p className="text-slate-600 dark:text-slate-300">
+              คุณต้องการยกเลิกเอกสาร <strong className="font-mono text-slate-900 dark:text-slate-100">#{formDocNo}</strong> ({formNoteType === "C" ? "ใบลดหนี้" : "ใบเพิ่มหนี้"}) ใช่หรือไม่?
+            </p>
+            <div className="p-3 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 rounded text-[11px] text-amber-800 dark:text-amber-300">
+              เมื่อยกเลิกแล้ว สถานะเอกสารจะเปลี่ยนเป็น <strong>I (Inactive)</strong> ตามระเบียบบัญชี AS/400 และไม่สามารถแก้ไขได้อีก
+            </div>
           </div>
-          <DialogFooter className="flex justify-between">
+
+          <DialogFooter className="mt-4 flex items-center justify-end gap-2">
             <Button
               variant="outline"
               size="sm"
-              onClick={() => setIsCancelModalOpen(false)}
-              className="text-xs font-mono"
-            >
-              F12 ปิด
-            </Button>
-            <Button
-              size="sm"
-              onClick={handleCancelNote}
               disabled={submitting}
-              className="bg-red-600 hover:bg-red-700 text-white font-bold text-xs gap-1.5"
+              onClick={() => setIsCancelModalOpen(false)}
+              className="h-8 text-xs"
             >
-              <XCircle className="h-3.5 w-3.5" /> ยืนยันยกเลิกเอกสาร
+              ไม่ยกเลิก
+            </Button>
+            <Button
+              size="sm"
+              disabled={submitting}
+              onClick={handleCancelNote}
+              className="h-8 text-xs bg-rose-600 hover:bg-rose-700 text-white"
+            >
+              {submitting ? "กำลังยกเลิก..." : "ยืนยันยกเลิกเอกสาร (F4)"}
             </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
 
-      {/* ── MODAL: F8 REPRINT DIALOG ─────────────────────────────────────────────── */}
-      <Dialog open={isReprintModalOpen} onOpenChange={setIsReprintModalOpen}>
-        <DialogContent className="max-w-md bg-white text-slate-900">
-          <DialogHeader>
-            <DialogTitle className="text-sm font-bold flex items-center gap-2">
-              <Printer className="h-4 w-4 text-rose-600" />
-              พิมพ์ซ้ำเอกสารใบลดหนี้/เพิ่มหนี้ (F8 Reprint Voucher)
-            </DialogTitle>
-            <DialogDescription className="text-xs text-slate-500">
-              ระบุเลขที่เอกสารลดหนี้/เพิ่มหนี้ ตาม AS/400 APM150 (DOCNO#)
-            </DialogDescription>
-          </DialogHeader>
-          <div className="py-4 space-y-2 text-xs">
-            <label className="text-slate-600 block">เลขที่เอกสาร (Document No.)</label>
-            <Input
-              value={reprintDocNo}
-              onChange={(e) => setReprintDocNo(e.target.value.trim())}
-              placeholder="เช่น 30001"
-              className="font-mono font-bold"
-            />
-          </div>
-          <DialogFooter className="flex justify-between">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setIsReprintModalOpen(false)}
-              className="text-xs font-mono"
-            >
-              F12 ยกเลิก
-            </Button>
-            <Button
-              size="sm"
-              onClick={handleExecuteReprint}
-              className="bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs gap-1.5"
-            >
-              <Printer className="h-3.5 w-3.5" /> ดึงเอกสารพิมพ์ซ้ำ (Enter)
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      {/* ── MODAL: COMPANY SEARCH (CTLCMP) ───────────────────────────────────────── */}
-      <Dialog open={isCompanyModalOpen} onOpenChange={setIsCompanyModalOpen}>
-        <DialogContent className="max-w-lg bg-white text-slate-900">
-          <DialogHeader>
-            <DialogTitle className="text-sm font-bold flex items-center gap-2">
-              <Building2 className="h-4 w-4 text-rose-600" />
-              ค้นหารหัสบริษัท (Company Code Lookup — CTLCMP)
-            </DialogTitle>
-          </DialogHeader>
-          <div className="py-2 max-h-80 overflow-y-auto">
-            <Table className="text-xs">
-              <TableHeader className="bg-slate-100">
-                <TableRow>
-                  <TableHead className="w-20 font-mono">รหัส</TableHead>
-                  <TableHead>ชื่อบริษัท</TableHead>
-                  <TableHead className="w-16 text-center">เลือก</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {companies.map((c) => (
-                  <TableRow
-                    key={c.code}
-                    className="cursor-pointer hover:bg-slate-50"
-                    onClick={() => {
-                      setCompanyCode(c.code)
-                      setIsCompanyModalOpen(false)
-                    }}
-                  >
-                    <TableCell className="font-mono font-bold text-rose-700">{c.code}</TableCell>
-                    <TableCell>{c.name}</TableCell>
-                    <TableCell className="text-center">
-                      <Button size="sm" variant="ghost" className="h-6 px-2 text-xs">
-                        เลือก
-                      </Button>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </div>
-        </DialogContent>
-      </Dialog>
-
-      {/* ── MODAL: BRANCH SEARCH (CTLBRN) ────────────────────────────────────────── */}
-      <Dialog open={isBranchModalOpen} onOpenChange={setIsBranchModalOpen}>
-        <DialogContent className="max-w-lg bg-white text-slate-900">
-          <DialogHeader>
-            <DialogTitle className="text-sm font-bold flex items-center gap-2">
-              <GitBranch className="h-4 w-4 text-rose-600" />
-              ค้นหารหัสสาขา (Branch Code Lookup — CTLBRN)
-            </DialogTitle>
-          </DialogHeader>
-          <div className="py-2 max-h-80 overflow-y-auto">
-            <Table className="text-xs">
-              <TableHeader className="bg-slate-100">
-                <TableRow>
-                  <TableHead className="w-20 font-mono">รหัส</TableHead>
-                  <TableHead>ชื่อสาขา</TableHead>
-                  <TableHead className="w-16 text-center">เลือก</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {branches.map((b) => {
-                  const bCode = b.branch_code || (b.code ? b.code.slice(-2) : "00")
-                  return (
-                    <TableRow
-                      key={b.code || bCode}
-                      className="cursor-pointer hover:bg-slate-50"
-                      onClick={() => {
-                        setBranchCode(bCode)
-                        setIsBranchModalOpen(false)
-                      }}
-                    >
-                      <TableCell className="font-mono font-bold text-rose-700">{bCode}</TableCell>
-                      <TableCell>{b.name}</TableCell>
-                      <TableCell className="text-center">
-                        <Button size="sm" variant="ghost" className="h-6 px-2 text-xs">
-                          เลือก
-                        </Button>
-                      </TableCell>
-                    </TableRow>
-                  )
-                })}
-              </TableBody>
-            </Table>
-          </div>
-        </DialogContent>
-      </Dialog>
-
-      {/* ── MODAL: DEPT SEARCH (CTLDEP) ──────────────────────────────────────────── */}
-      <Dialog open={isDeptModalOpen} onOpenChange={setIsDeptModalOpen}>
-        <DialogContent className="max-w-lg bg-white text-slate-900">
-          <DialogHeader>
-            <DialogTitle className="text-sm font-bold flex items-center gap-2">
-              <Layers className="h-4 w-4 text-rose-600" />
-              ค้นหารหัสแผนก (Department Code Lookup — CTLDEP)
-            </DialogTitle>
-          </DialogHeader>
-          <div className="py-2 max-h-80 overflow-y-auto">
-            <Table className="text-xs">
-              <TableHeader className="bg-slate-100">
-                <TableRow>
-                  <TableHead className="w-20 font-mono">รหัส</TableHead>
-                  <TableHead>ชื่อแผนก</TableHead>
-                  <TableHead className="w-16 text-center">เลือก</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {departments.map((d) => (
-                  <TableRow
-                    key={d.code}
-                    className="cursor-pointer hover:bg-slate-50"
-                    onClick={() => {
-                      setDeptCode(d.code)
-                      setIsDeptModalOpen(false)
-                    }}
-                  >
-                    <TableCell className="font-mono font-bold text-rose-700">{d.code}</TableCell>
-                    <TableCell>{d.name}</TableCell>
-                    <TableCell className="text-center">
-                      <Button size="sm" variant="ghost" className="h-6 px-2 text-xs">
-                        เลือก
-                      </Button>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </div>
-        </DialogContent>
-      </Dialog>
-
-      {/* ── MODAL: VENDOR SEARCH (CTLVNO) ────────────────────────────────────────── */}
-      <Dialog open={isVendorModalOpen} onOpenChange={setIsVendorModalOpen}>
-        <DialogContent className="max-w-xl bg-white text-slate-900">
-          <DialogHeader>
-            <DialogTitle className="text-sm font-bold flex items-center gap-2">
-              <Search className="h-4 w-4 text-rose-600" />
-              ค้นหารหัสผู้จำหน่าย / เจ้าหนี้ (Vendor Lookup — CTLVNO)
-            </DialogTitle>
-          </DialogHeader>
-          <div className="py-2 space-y-3">
-            <div className="relative">
-              <Search className="h-3.5 w-3.5 absolute left-2.5 top-2.5 text-slate-400" />
-              <Input
-                value={vendorSearchQuery}
-                onChange={(e) => setVendorSearchQuery(e.target.value)}
-                placeholder="พิมพ์รหัสหรือชื่อผู้จำหน่าย..."
-                className="pl-8 h-8 text-xs font-mono"
-              />
-            </div>
-            <div className="max-h-72 overflow-y-auto border rounded-md">
-              <Table className="text-xs">
-                <TableHeader className="bg-slate-100">
-                  <TableRow>
-                    <TableHead className="w-24 font-mono">รหัส</TableHead>
-                    <TableHead>ชื่อผู้จำหน่าย</TableHead>
-                    <TableHead className="w-16 text-center">เลือก</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {loadingVendors ? (
-                    <TableRow>
-                      <TableCell colSpan={3} className="text-center py-6 text-slate-500">
-                        กำลังค้นหา...
-                      </TableCell>
-                    </TableRow>
-                  ) : vendorSearchResults.length === 0 ? (
-                    <TableRow>
-                      <TableCell colSpan={3} className="text-center py-6 text-slate-500">
-                        ไม่พบข้อมูลผู้จำหน่าย
-                      </TableCell>
-                    </TableRow>
-                  ) : (
-                    vendorSearchResults.map((v) => (
-                      <TableRow
-                        key={v.code}
-                        className="cursor-pointer hover:bg-slate-50"
-                        onClick={() => {
-                          setVendorCode(v.code)
-                          setVendorName(v.name)
-                          setIsVendorModalOpen(false)
-                        }}
-                      >
-                        <TableCell className="font-mono font-bold text-rose-700">{v.code}</TableCell>
-                        <TableCell>{v.name}</TableCell>
-                        <TableCell className="text-center">
-                          <Button size="sm" variant="ghost" className="h-6 px-2 text-xs">
-                            เลือก
-                          </Button>
-                        </TableCell>
-                      </TableRow>
-                    ))
-                  )}
-                </TableBody>
-              </Table>
-            </div>
-          </div>
-        </DialogContent>
-      </Dialog>
     </div>
   )
 }
