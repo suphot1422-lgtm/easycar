@@ -76,9 +76,17 @@ interface PendingPOItem {
   chassis_no: string
   engine_no: string
   order_qty: number
+  order_qty1?: number
+  order_qty2?: number
   received_qty: number
+  received_qty1?: number
+  received_qty2?: number
   balance_qty: number
+  balance_qty1?: number
+  balance_qty2?: number
   unit_cost: number
+  unit_cost1?: number
+  unit_cost2?: number
   warehouse_code: string
   note: string
   vat_flag?: string
@@ -93,10 +101,20 @@ interface ReceiveLineInput {
   engine_no: string
   color_code: string
   order_qty: number
+  order_qty1?: number
+  order_qty2?: number
   already_received_qty: number
+  already_received_qty1?: number
+  already_received_qty2?: number
   balance_qty: number
+  balance_qty1?: number
+  balance_qty2?: number
   received_qty: number
+  received_qty1?: number
+  received_qty2?: number
   unit_cost: number
+  unit_cost1?: number
+  unit_cost2?: number
   discount_pct: number
   adjusted_amount: number
   warehouse_code: string
@@ -544,6 +562,13 @@ export default function APM130Page() {
       }
     }
 
+    const q1 = po.balance_qty1 !== undefined ? po.balance_qty1 : po.balance_qty
+    const q2 = po.balance_qty2 !== undefined ? po.balance_qty2 : 0
+    const rec1 = q1 > 0 ? q1 : 1
+    const rec2 = q2 > 0 ? q2 : 0
+    const u1 = po.unit_cost1 !== undefined ? po.unit_cost1 : po.unit_cost
+    const u2 = po.unit_cost2 !== undefined ? po.unit_cost2 : 0
+
     const newLine: ReceiveLineInput = {
       po_no: po.po_no,
       po_seq_no: po.seq_no,
@@ -553,12 +578,22 @@ export default function APM130Page() {
       engine_no: po.engine_no || "",
       color_code: po.color_code || "",
       order_qty: po.order_qty,
+      order_qty1: po.order_qty1 !== undefined ? po.order_qty1 : po.order_qty,
+      order_qty2: po.order_qty2 !== undefined ? po.order_qty2 : 0,
       already_received_qty: po.received_qty,
+      already_received_qty1: po.received_qty1 !== undefined ? po.received_qty1 : po.received_qty,
+      already_received_qty2: po.received_qty2 !== undefined ? po.received_qty2 : 0,
       balance_qty: po.balance_qty,
-      received_qty: po.balance_qty > 0 ? po.balance_qty : 1,
-      unit_cost: po.unit_cost,
+      balance_qty1: q1,
+      balance_qty2: q2,
+      received_qty: rec1,
+      received_qty1: rec1,
+      received_qty2: rec2,
+      unit_cost: u1,
+      unit_cost1: u1,
+      unit_cost2: u2,
       discount_pct: 0,
-      adjusted_amount: (po.balance_qty > 0 ? po.balance_qty : 1) * po.unit_cost,
+      adjusted_amount: Math.round((rec1 * u1 + rec2 * u2) * 100) / 100,
       warehouse_code: po.warehouse_code || formWarehouse,
       branch_code: po.branch_code || formBranch,
       dept_code: po.dept_code || formDept,
@@ -571,7 +606,7 @@ export default function APM130Page() {
 
   // ── Calculate Totals for Screen 2 ──
   const lineItemsSum = useMemo(() => {
-    return receiveLines.reduce((sum, item) => sum + (item.received_qty * item.unit_cost), 0)
+    return receiveLines.reduce((sum, item) => sum + (item.adjusted_amount || (item.received_qty * item.unit_cost)), 0)
   }, [receiveLines])
 
   const calculatedTotalAmount = lineItemsSum
@@ -642,12 +677,22 @@ export default function APM130Page() {
           engine_no: line.engine_no,
           color_code: line.color_code,
           order_qty: line.order_qty,
+          order_qty1: line.order_qty1 ?? line.order_qty,
+          order_qty2: line.order_qty2 ?? 0,
           already_received_qty: line.already_received_qty,
+          already_received_qty1: line.already_received_qty1 ?? line.already_received_qty,
+          already_received_qty2: line.already_received_qty2 ?? 0,
           balance_qty: line.balance_qty,
-          received_qty: line.received_qty,
-          unit_cost: line.unit_cost,
+          balance_qty1: line.balance_qty1 ?? line.balance_qty,
+          balance_qty2: line.balance_qty2 ?? 0,
+          received_qty: line.received_qty1 ?? line.received_qty,
+          received_qty1: line.received_qty1 ?? line.received_qty,
+          received_qty2: line.received_qty2 ?? 0,
+          unit_cost: line.unit_cost1 ?? line.unit_cost,
+          unit_cost1: line.unit_cost1 ?? line.unit_cost,
+          unit_cost2: line.unit_cost2 ?? 0,
           discount_pct: line.discount_pct,
-          adjusted_amount: line.received_qty * line.unit_cost,
+          adjusted_amount: line.adjusted_amount || (line.received_qty * line.unit_cost),
           warehouse_code: line.warehouse_code,
           branch_code: line.branch_code,
           dept_code: line.dept_code,
@@ -1525,27 +1570,31 @@ export default function APM130Page() {
               <Table className="text-xs">
                 <TableHeader className="bg-slate-100 dark:bg-slate-800">
                   <TableRow>
-                    <TableHead className="w-10 text-center font-bold">#</TableHead>
-                    <TableHead className="w-24 font-bold">เลขที่ PO</TableHead>
-                    <TableHead className="w-32 font-bold">รหัสสินค้า</TableHead>
-                    <TableHead className="min-w-[180px] font-bold">ชื่อสินค้า / รายละเอียด</TableHead>
-                    <TableHead className="w-36 font-bold">เลขตัวถัง / แชสซี</TableHead>
-                    <TableHead className="w-32 font-bold">เลขเครื่องยนต์</TableHead>
-                    <TableHead className="w-16 text-right font-bold">สั่งซื้อ</TableHead>
-                    <TableHead className="w-16 text-right font-bold">รับแล้ว</TableHead>
-                    <TableHead className="w-16 text-right font-bold text-amber-600">คงค้าง</TableHead>
-                    <TableHead className="w-24 text-right font-bold text-emerald-700 dark:text-emerald-400">
-                      จำนวนรับครั้งนี้ <span className="text-rose-500">*</span>
+                    <TableHead className="w-8 text-center font-bold">#</TableHead>
+                    <TableHead className="w-20 font-bold">เลขที่ PO</TableHead>
+                    <TableHead className="w-24 font-bold">รหัสสินค้า</TableHead>
+                    <TableHead className="min-w-[150px] font-bold">ชื่อสินค้า / รายละเอียด</TableHead>
+                    <TableHead className="w-28 font-bold">เลขตัวถัง / แชสซี</TableHead>
+                    <TableHead className="w-24 font-bold">เลขเครื่องยนต์</TableHead>
+                    <TableHead className="w-14 text-right font-bold">สั่ง (#1)</TableHead>
+                    <TableHead className="w-14 text-right font-bold text-slate-500">สั่ง (#2)</TableHead>
+                    <TableHead className="w-14 text-right font-bold text-amber-600">คงค้าง (#1)</TableHead>
+                    <TableHead className="w-14 text-right font-bold text-amber-600">คงค้าง (#2)</TableHead>
+                    <TableHead className="w-20 text-right font-bold text-emerald-700 dark:text-emerald-400">
+                      รับ (#1) <span className="text-rose-500">*</span>
                     </TableHead>
-                    <TableHead className="w-28 text-right font-bold">ราคาต่อหน่วย</TableHead>
-                    <TableHead className="w-32 text-right font-bold">ยอดเงินรับ (บาท)</TableHead>
-                    {!isEditMode && <TableHead className="w-12 text-center font-bold">ลบ</TableHead>}
+                    <TableHead className="w-20 text-right font-bold text-emerald-700 dark:text-emerald-400">
+                      รับ (#2)
+                    </TableHead>
+                    <TableHead className="w-24 text-right font-bold">ราคาต่อหน่วย</TableHead>
+                    <TableHead className="w-28 text-right font-bold">ยอดเงินรับ (บาท)</TableHead>
+                    {!isEditMode && <TableHead className="w-10 text-center font-bold">ลบ</TableHead>}
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {receiveLines.length === 0 ? (
                     <TableRow>
-                      <TableCell colSpan={13} className="text-center py-12 text-slate-400">
+                      <TableCell colSpan={15} className="text-center py-12 text-slate-400">
                         ยังไม่มีรายการสินค้าตัดรับ กรุณากดปุ่ม <strong>&quot;เลือกใบสั่งซื้อที่ค้างรับ (Select PO)&quot;</strong> ด้านบน
                       </TableCell>
                     </TableRow>
@@ -1571,47 +1620,86 @@ export default function APM130Page() {
                           {line.engine_no || "-"}
                         </TableCell>
                         <TableCell className="text-right font-mono py-2">
-                          {line.order_qty}
+                          {line.order_qty1 !== undefined ? line.order_qty1 : line.order_qty}
                         </TableCell>
                         <TableCell className="text-right font-mono text-slate-500 py-2">
-                          {line.already_received_qty}
+                          {line.order_qty2 ?? 0}
                         </TableCell>
                         <TableCell className="text-right font-mono font-bold text-amber-600 py-2">
-                          {line.balance_qty}
+                          {line.balance_qty1 !== undefined ? line.balance_qty1 : line.balance_qty}
+                        </TableCell>
+                        <TableCell className="text-right font-mono font-bold text-amber-600 py-2">
+                          {line.balance_qty2 ?? 0}
                         </TableCell>
 
-                        {/* Editable Received Qty Input */}
+                        {/* Editable Received Qty #1 */}
                         <TableCell className="text-right py-1.5">
                           {isEditMode ? (
-                            <span className="font-mono font-bold text-emerald-600">{line.received_qty}</span>
+                            <span className="font-mono font-bold text-emerald-600">{line.received_qty1 ?? line.received_qty}</span>
                           ) : (
                             <Input
                               type="number"
-                              min="1"
-                              max={line.balance_qty > 0 ? line.balance_qty : 999}
-                              value={line.received_qty}
+                              min="0"
+                              max={(line.balance_qty1 !== undefined ? line.balance_qty1 : line.balance_qty) > 0 ? (line.balance_qty1 !== undefined ? line.balance_qty1 : line.balance_qty) : 999}
+                              value={line.received_qty1 ?? line.received_qty}
                               onFocus={(e) => e.target.select()}
                               onChange={(e) => {
                                 const val = parseInt(e.target.value) || 0
-                                setReceiveLines(prev => prev.map((l, i) => i === idx ? {
-                                  ...l,
-                                  received_qty: val,
-                                  adjusted_amount: val * l.unit_cost
-                                } : l))
+                                setReceiveLines(prev => prev.map((l, i) => {
+                                  if (i !== idx) return l
+                                  const r2 = l.received_qty2 ?? 0
+                                  const u1 = l.unit_cost1 ?? l.unit_cost
+                                  const u2 = l.unit_cost2 ?? 0
+                                  return {
+                                    ...l,
+                                    received_qty: val,
+                                    received_qty1: val,
+                                    adjusted_amount: Math.round((val * u1 + r2 * u2) * 100) / 100
+                                  }
+                                }))
                               }}
-                              className="w-20 h-7 text-right font-mono font-bold text-emerald-700 bg-emerald-50 dark:bg-emerald-950/30 border-emerald-300 text-xs ml-auto"
+                              className="w-16 h-7 text-right font-mono font-bold text-emerald-700 bg-emerald-50 dark:bg-emerald-950/30 border-emerald-300 text-xs ml-auto"
+                            />
+                          )}
+                        </TableCell>
+
+                        {/* Editable Received Qty #2 */}
+                        <TableCell className="text-right py-1.5">
+                          {isEditMode ? (
+                            <span className="font-mono font-bold text-slate-600">{line.received_qty2 ?? 0}</span>
+                          ) : (
+                            <Input
+                              type="number"
+                              min="0"
+                              value={line.received_qty2 ?? 0}
+                              onFocus={(e) => e.target.select()}
+                              onChange={(e) => {
+                                const val = parseInt(e.target.value) || 0
+                                setReceiveLines(prev => prev.map((l, i) => {
+                                  if (i !== idx) return l
+                                  const r1 = l.received_qty1 ?? l.received_qty
+                                  const u1 = l.unit_cost1 ?? l.unit_cost
+                                  const u2 = l.unit_cost2 ?? 0
+                                  return {
+                                    ...l,
+                                    received_qty2: val,
+                                    adjusted_amount: Math.round((r1 * u1 + val * u2) * 100) / 100
+                                  }
+                                }))
+                              }}
+                              className="w-16 h-7 text-right font-mono font-bold text-emerald-700 bg-emerald-50 dark:bg-emerald-950/30 border-emerald-300 text-xs ml-auto"
                             />
                           )}
                         </TableCell>
 
                         {/* Unit Cost */}
                         <TableCell className="text-right font-mono py-2">
-                          {formatCurrency(line.unit_cost)}
+                          {formatCurrency(line.unit_cost1 ?? line.unit_cost)}
                         </TableCell>
 
                         {/* Line Amount */}
                         <TableCell className="text-right font-mono font-bold text-slate-900 dark:text-white py-2">
-                          {formatCurrency(line.received_qty * line.unit_cost)}
+                          {formatCurrency(line.adjusted_amount || ((line.received_qty1 ?? line.received_qty) * (line.unit_cost1 ?? line.unit_cost)))}
                         </TableCell>
 
                         {/* Remove Action */}
@@ -1728,7 +1816,7 @@ export default function APM130Page() {
           MODAL: เลือกใบสั่งซื้อที่ค้างรับ (Select Pending PO Modal)
       ───────────────────────────────────────────────────────────── */}
       <Dialog open={isPOSelectModalOpen} onOpenChange={setIsPOSelectModalOpen}>
-        <DialogContent className="max-w-4xl max-h-[85vh] flex flex-col p-0" showClose={false}>
+        <DialogContent className="max-w-6xl max-h-[85vh] flex flex-col p-0" showClose={false}>
           <DialogHeader className="p-4 border-b">
             <div className="flex items-center justify-between">
               <DialogTitle className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
@@ -1757,7 +1845,7 @@ export default function APM130Page() {
                 <Input
                   value={poModalSearch}
                   onChange={(e) => setPoModalSearch(e.target.value)}
-                  placeholder="ค้นหาเลขที่ PO, รหัสผู้ขาย, ชื่อผู้จำหน่าย, รหัสสินค้า, เลขคัสซี..."
+                  placeholder="ค้นหาเลขที่ PO, รหัสผู้ขาย, ชื่อผู้จำหน่าย, เลขเครื่อง, เลขคัสซี, รหัสสินค้า..."
                   className="pl-8 text-xs h-8 bg-white dark:bg-slate-800"
                 />
               </div>
@@ -1791,11 +1879,14 @@ export default function APM130Page() {
                   <TableRow>
                     <TableHead className="w-20 font-bold">เลขที่ PO</TableHead>
                     <TableHead className="w-24 font-bold">วันที่ PO</TableHead>
-                    <TableHead className="w-24 font-bold">รหัสผู้ขาย</TableHead>
-                    <TableHead className="min-w-[180px] font-bold">ชื่อผู้จำหน่าย</TableHead>
-                    <TableHead className="w-28 font-bold">รหัสสินค้า</TableHead>
-                    <TableHead className="w-16 text-right font-bold">จำนวนสั่ง</TableHead>
-                    <TableHead className="w-16 text-right font-bold text-amber-600">ค้างรับ</TableHead>
+                    <TableHead className="w-20 font-bold">รหัสผู้ขาย</TableHead>
+                    <TableHead className="min-w-[150px] font-bold">ชื่อผู้จำหน่าย</TableHead>
+                    <TableHead className="w-28 font-bold">เลขเครื่อง</TableHead>
+                    <TableHead className="w-24 font-bold">รหัสสินค้า</TableHead>
+                    <TableHead className="w-14 text-right font-bold">สั่ง (#1)</TableHead>
+                    <TableHead className="w-14 text-right font-bold text-slate-500">สั่ง (#2)</TableHead>
+                    <TableHead className="w-16 text-right font-bold text-amber-600">ค้างรับ (#1)</TableHead>
+                    <TableHead className="w-16 text-right font-bold text-amber-600">ค้างรับ (#2)</TableHead>
                     <TableHead className="w-24 text-right font-bold">ราคา/หน่วย</TableHead>
                     <TableHead className="w-16 text-center font-bold">เลือก</TableHead>
                   </TableRow>
@@ -1812,11 +1903,21 @@ export default function APM130Page() {
                       </TableCell>
                       <TableCell className="font-mono py-2 font-medium">{po.po_date_formatted || "-"}</TableCell>
                       <TableCell className="font-mono py-2 font-bold text-red-700 dark:text-red-400">{po.vendor_code}</TableCell>
-                      <TableCell className="py-2 truncate max-w-[200px]">{po.vendor_name}</TableCell>
+                      <TableCell className="py-2 truncate max-w-[180px]">{po.vendor_name}</TableCell>
+                      <TableCell className="font-mono py-2 text-[11px]">
+                        <span className="font-bold text-slate-800 dark:text-slate-200">{po.engine_no || "-"}</span>
+                        {po.chassis_no && po.chassis_no !== po.engine_no && (
+                          <span className="block text-[10px] text-slate-400 font-normal truncate max-w-[130px]" title={`คัสซี: ${po.chassis_no}`}>
+                            คัสซี: {po.chassis_no}
+                          </span>
+                        )}
+                      </TableCell>
                       <TableCell className="font-mono font-medium py-2">{po.item_code}</TableCell>
-                      <TableCell className="text-right font-mono py-2">{po.order_qty}</TableCell>
-                      <TableCell className="text-right font-mono font-bold text-amber-600 py-2">{po.balance_qty}</TableCell>
-                      <TableCell className="text-right font-mono py-2">{formatCurrency(po.unit_cost)}</TableCell>
+                      <TableCell className="text-right font-mono py-2">{po.order_qty1 !== undefined ? po.order_qty1 : po.order_qty}</TableCell>
+                      <TableCell className="text-right font-mono text-slate-500 py-2">{po.order_qty2 ?? 0}</TableCell>
+                      <TableCell className="text-right font-mono font-bold text-amber-600 py-2">{po.balance_qty1 !== undefined ? po.balance_qty1 : po.balance_qty}</TableCell>
+                      <TableCell className="text-right font-mono font-bold text-amber-600 py-2">{po.balance_qty2 ?? 0}</TableCell>
+                      <TableCell className="text-right font-mono py-2">{formatCurrency(po.unit_cost1 !== undefined ? po.unit_cost1 : po.unit_cost)}</TableCell>
                       <TableCell className="text-center py-2">
                         <Button
                           size="sm"

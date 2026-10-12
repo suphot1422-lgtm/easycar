@@ -1163,6 +1163,7 @@ def create_apm110_order(req: APM110OrderCreate, db: Session = Depends(get_db)):
     invoice_date_num = parse_dmy_to_yymmdd(req.invoice_date)
     active_items = [item for item in req.items if (item.status or "A").strip().upper() != "I"]
     total_qty = sum(item.qty1 for item in active_items)
+    total_qty2 = sum(item.qty2 for item in active_items)
     
     total_amount = req.total_amount
     if not total_amount or total_amount <= 0:
@@ -1174,6 +1175,7 @@ def create_apm110_order(req: APM110OrderCreate, db: Session = Depends(get_db)):
     clean_sty = (first_item.frame_no.strip() if (first_item and first_item.frame_no) else "")[:20]
     clean_ser = (first_item.engine_no.strip() if (first_item and first_item.engine_no) else "")[:20]
     clean_nte = (first_item.note.strip() if (first_item and first_item.note) else "")[:25]
+    clean_amt2 = float(first_item.unit_cost2) if (first_item and first_item.unit_cost2) else 0.0
 
     # Clean and safely truncate header fields to prevent StringDataRightTruncation
     clean_cmp = (req.company_code or "").strip()[:2]
@@ -1214,7 +1216,8 @@ def create_apm110_order(req: APM110OrderCreate, db: Session = Depends(get_db)):
             sql_upd_ot3 = text("""
                 UPDATE iszdta."BIKOT3"
                 SET "STSOT3" = :sts, "ODTOT3" = :odt, "DEPOT3" = :dep, "VNOOT3" = :vno, "CRTOT3" = :crt,
-                    "QO1OT3" = :qty, "QR1OT3" = COALESCE("QR1OT3", :qty), "UC1OT3" = :amt, "CYTOT3" = :cur, "CYROT3" = :exg,
+                    "QO1OT3" = :qty, "QO2OT3" = :qty2, "QR1OT3" = COALESCE("QR1OT3", :qty), "QR2OT3" = COALESCE("QR2OT3", :qty2),
+                    "UC1OT3" = :amt, "UC2OT3" = :amt2, "CYTOT3" = :cur, "CYROT3" = :exg,
                     "TWHOT3" = :twh, "STOOT3" = :sto, "SBNOT3" = :sbn, "ORTOT3" = :ort,
                     "AREOT3" = :are, "SUBOT3" = :sub, "AMPOT3" = :amp, "LCOT3" = :lc,
                     "SDTOT3" = :sdt, "CNOOT3" = :cno, "RECOT3" = :rec,
@@ -1225,8 +1228,8 @@ def create_apm110_order(req: APM110OrderCreate, db: Session = Depends(get_db)):
             """)
             db.execute(sql_upd_ot3, {
                 "ord": po_num, "sts": header_status, "odt": order_date_num, "dep": clean_dep,
-                "vno": clean_vno, "crt": req.credit_term, "qty": total_qty,
-                "amt": total_amount, "cur": clean_cur, "exg": req.exchange_rate,
+                "vno": clean_vno, "crt": req.credit_term, "qty": total_qty, "qty2": total_qty2,
+                "amt": total_amount, "amt2": clean_amt2, "cur": clean_cur, "exg": req.exchange_rate,
                 "twh": clean_twh, "sto": clean_sto, "sbn": clean_sbn, "ort": clean_ort,
                 "are": clean_are, "sub": clean_sub,
                 "amp": clean_amp, "lc": clean_lc,
@@ -1242,14 +1245,14 @@ def create_apm110_order(req: APM110OrderCreate, db: Session = Depends(get_db)):
             sql_ins_ot3 = text("""
                 INSERT INTO iszdta."BIKOT3" (
                     "STSOT3", "YAROT3", "CMPOT3", "BRNOT3", "DCDOT3", "ORDOT3", "SEQOT3",
-                    "ODTOT3", "DEPOT3", "VNOOT3", "CRTOT3", "QO1OT3", "QR1OT3", "UC1OT3",
+                    "ODTOT3", "DEPOT3", "VNOOT3", "CRTOT3", "QO1OT3", "QO2OT3", "QR1OT3", "QR2OT3", "UC1OT3", "UC2OT3",
                     "CYTOT3", "CYROT3", "TWHOT3", "STOOT3", "SBNOT3", "ORTOT3",
                     "AREOT3", "SUBOT3", "AMPOT3", "LCOT3", "SDTOT3", "CNOOT3", "RECOT3",
                     "PRDOT3", "COLOT3", "STYOT3", "SEROT3", "NTEOT3",
                     "PRTOT3", "USROT3", "DS1OT3", "DS2OT3", "DS3OT3"
                 ) VALUES (
                     :sts, :yar, :cmp, :brn, :dcd, :ord, 1,
-                    :odt, :dep, :vno, :crt, :qty, :qty, :amt,
+                    :odt, :dep, :vno, :crt, :qty, :qty2, :qty, :qty2, :amt, :amt2,
                     :cur, :exg, :twh, :sto, :sbn, :ort,
                     :are, :sub, :amp, :lc, :sdt, :cno, :rec,
                     :prd, :col, :sty, :ser, :nte,
@@ -1259,7 +1262,7 @@ def create_apm110_order(req: APM110OrderCreate, db: Session = Depends(get_db)):
             db.execute(sql_ins_ot3, {
                 "sts": header_status, "yar": year_val, "cmp": clean_cmp, "brn": clean_brn, "dcd": clean_dcd, "ord": po_num, "odt": order_date_num,
                 "dep": clean_dep, "vno": clean_vno, "crt": req.credit_term,
-                "qty": total_qty, "amt": total_amount, "cur": clean_cur,
+                "qty": total_qty, "qty2": total_qty2, "amt": total_amount, "amt2": clean_amt2, "cur": clean_cur,
                 "exg": req.exchange_rate, "twh": clean_twh,
                 "sto": clean_sto, "sbn": clean_sbn,
                 "ort": clean_ort,
@@ -1276,14 +1279,14 @@ def create_apm110_order(req: APM110OrderCreate, db: Session = Depends(get_db)):
             INSERT INTO iszdta."BIKOM3" (
                 "STSOM3", "YAROM3", "CMPOM3", "BRNOM3", "DCDOM3", "ORDOM3", "SEQOM3",
                 "ODTOM3", "DEPOM3", "VNOOM3", "CRTOM3", "PRCOM3", "PRDOM3",
-                "COLOM3", "STYOM3", "SEROM3", "QO1OM3", "QR1OM3", "QO2OM3", "UC1OM3",
+                "COLOM3", "STYOM3", "SEROM3", "QO1OM3", "QR1OM3", "QO2OM3", "QR2OM3", "UC1OM3",
                 "UC2OM3", "CYTOM3", "CYROM3", "TWHOM3", "NTEOM3", "ORTOM3",
                 "AREOM3", "SUBOM3", "AMPOM3", "LCOM3", "SDTOM3", "CNOOM3", "RECOM3",
                 "DS1OM3", "DS2OM3", "DS3OM3"
             ) VALUES (
                 :sts, :yar, :cmp, :brn, :dcd, :ord, :seq,
                 :odt, :dep, :vno, :crt, :prc, :prd,
-                :col, :sty, :ser, :q1, :q1, :q2, :u1,
+                :col, :sty, :ser, :q1, :q1, :q2, :q2, :u1,
                 :u2, :cur, :exg, :twh, :nte, :ort,
                 :are, :sub, :amp, :lc, :sdt, :cno, :rec,
                 :ds1, :ds2, :ds3
@@ -1424,10 +1427,20 @@ class APM130ReceiptItem(BaseModel):
     engine_no: Optional[str] = ""
     color_code: Optional[str] = ""
     order_qty: int = 1
+    order_qty1: Optional[float] = 1.0
+    order_qty2: Optional[float] = 0.0
     already_received_qty: int = 0
+    already_received_qty1: Optional[float] = 0.0
+    already_received_qty2: Optional[float] = 0.0
     balance_qty: int = 1
+    balance_qty1: Optional[float] = 1.0
+    balance_qty2: Optional[float] = 0.0
     received_qty: int = 1
+    received_qty1: Optional[float] = 1.0
+    received_qty2: Optional[float] = 0.0
     unit_cost: float = 0.0
+    unit_cost1: Optional[float] = 0.0
+    unit_cost2: Optional[float] = 0.0
     discount_pct: float = 0.0
     adjusted_amount: float = 0.0
     warehouse_code: str = "GD1"
@@ -1703,10 +1716,10 @@ def get_apm130_pending_orders(
     db: Session = Depends(get_db),
 ):
     """
-    Get Open Purchase Orders (BIKOT3) that have unreceived balance (QR1OT3 > 0)
+    Get Open Purchase Orders (BIKOM3 + BIKOT3) that have unreceived balance (QR1OM3 > 0 OR QR2OM3 > 0)
     """
     conditions = [
-        'COALESCE(o3."QR1OT3", o3."QO1OT3", 0) > 0'
+        '(COALESCE(m3."QR1OM3", m3."QO1OM3", 0) > 0 OR COALESCE(m3."QR2OM3", m3."QO2OM3", 0) > 0)'
     ]
     params: Dict[str, Any] = {}
 
@@ -1715,7 +1728,7 @@ def get_apm130_pending_orders(
         params["cmp"] = company_code.strip()
 
     if branch_code and branch_code != "ALL":
-        conditions.append('TRIM(o3."BRNOT3") = :brn')
+        conditions.append('TRIM(m3."BRNOM3") = :brn')
         params["brn"] = branch_code.strip()
 
     if vendor_code:
@@ -1729,13 +1742,13 @@ def get_apm130_pending_orders(
     if search:
         s = f"%{search.strip()}%"
         conditions.append("""
-            (CAST(o3."ORDOT3" AS TEXT) ILIKE :s
+            (CAST(m3."ORDOM3" AS TEXT) ILIKE :s
              OR TRIM(o3."VNOOT3") ILIKE :s
              OR TRIM(v."TNMVM1") ILIKE :s
-             OR TRIM(o3."PRDOT3") ILIKE :s
+             OR TRIM(m3."PRDOM3") ILIKE :s
              OR TRIM(p."TN1PM1") ILIKE :s
-             OR TRIM(o3."STYOT3") ILIKE :s
-             OR TRIM(o3."SEROT3") ILIKE :s)
+             OR TRIM(m3."STYOM3") ILIKE :s
+             OR TRIM(m3."SEROM3") ILIKE :s)
         """)
         params["s"] = s
 
@@ -1743,32 +1756,37 @@ def get_apm130_pending_orders(
 
     sql = text(f"""
         SELECT 
-            o3."ORDOT3" AS po_no,
-            o3."SEQOT3" AS seq_no,
+            m3."ORDOM3" AS po_no,
+            m3."SEQOM3" AS seq_no,
             o3."ODTOT3" AS po_date,
             TRIM(o3."CMPOT3") AS company_code,
-            TRIM(o3."BRNOT3") AS branch_code,
-            TRIM(o3."DEPOT3") AS dept_code,
+            TRIM(m3."BRNOM3") AS branch_code,
+            TRIM(m3."DEPOM3") AS dept_code,
             TRIM(o3."DCDOT3") AS doc_code,
             TRIM(o3."VNOOT3") AS vendor_code,
             COALESCE(TRIM(v."TNMVM1"), 'ผู้จำหน่าย ' || TRIM(o3."VNOOT3")) AS vendor_name,
-            TRIM(o3."PRDOT3") AS item_code,
-            COALESCE(TRIM(p."TN1PM1"), TRIM(o3."PRDOT3")) AS item_name,
-            TRIM(o3."COLOT3") AS color_code,
-            TRIM(o3."STYOT3") AS chassis_no,
-            TRIM(o3."SEROT3") AS engine_no,
-            COALESCE(o3."QO1OT3", 0) AS order_qty,
-            (COALESCE(o3."QO1OT3", 0) - COALESCE(o3."QR1OT3", o3."QO1OT3", 0)) AS received_qty,
-            COALESCE(o3."QR1OT3", o3."QO1OT3", 0) AS balance_qty,
-            COALESCE(o3."UC1OT3", 0) AS unit_cost,
-            TRIM(o3."TWHOT3") AS warehouse_code,
-            TRIM(o3."NTEOT3") AS note,
+            TRIM(m3."PRDOM3") AS item_code,
+            COALESCE(TRIM(p."TN1PM1"), TRIM(m3."PRDOM3")) AS item_name,
+            TRIM(m3."COLOM3") AS color_code,
+            TRIM(COALESCE(m3."SEROM3", o3."SEROT3")) AS chassis_no,
+            TRIM(COALESCE(m3."STYOM3", o3."STYOT3")) AS engine_no,
+            COALESCE(m3."QO1OM3", 0) AS order_qty1,
+            COALESCE(m3."QO2OM3", 0) AS order_qty2,
+            (COALESCE(m3."QO1OM3", 0) - COALESCE(m3."QR1OM3", m3."QO1OM3", 0)) AS received_qty1,
+            (COALESCE(m3."QO2OM3", 0) - COALESCE(m3."QR2OM3", m3."QO2OM3", 0)) AS received_qty2,
+            COALESCE(m3."QR1OM3", m3."QO1OM3", 0) AS balance_qty1,
+            COALESCE(m3."QR2OM3", m3."QO2OM3", 0) AS balance_qty2,
+            COALESCE(m3."UC1OM3", 0) AS unit_cost1,
+            COALESCE(m3."UC2OM3", 0) AS unit_cost2,
+            TRIM(m3."TWHOM3") AS warehouse_code,
+            TRIM(m3."NTEOM3") AS note,
             COALESCE(TRIM(o3."RECOT3"), 'Y') AS vat_flag
-        FROM iszdta."BIKOT3" o3
+        FROM iszdta."BIKOM3" m3
+        JOIN iszdta."BIKOT3" o3 ON m3."ORDOM3" = o3."ORDOT3"
         LEFT JOIN iszdta."BIKVM1" v ON TRIM(o3."VNOOT3") = TRIM(v."VNOVM1")
-        LEFT JOIN iszdta."BIKPM1" p ON TRIM(o3."PRDOT3") = TRIM(p."ITNPM1")
+        LEFT JOIN iszdta."BIKPM1" p ON TRIM(m3."PRDOM3") = TRIM(p."ITNPM1")
         WHERE {where_clause}
-        ORDER BY o3."ODTOT3" DESC, o3."ORDOT3" DESC, o3."SEQOT3" ASC
+        ORDER BY o3."ODTOT3" DESC, m3."ORDOM3" DESC, m3."SEQOM3" ASC
         LIMIT 100
     """)
 
@@ -1777,10 +1795,18 @@ def get_apm130_pending_orders(
     for r in rows:
         it = dict(r)
         it["po_date_formatted"] = format_yymmdd_to_dmy(it.get("po_date"))
-        it["order_qty"] = int(it["order_qty"])
-        it["received_qty"] = int(it["received_qty"])
-        it["balance_qty"] = int(it["balance_qty"])
-        it["unit_cost"] = float(it["unit_cost"])
+        it["order_qty1"] = int(it.get("order_qty1") or 0)
+        it["order_qty2"] = int(it.get("order_qty2") or 0)
+        it["order_qty"] = it["order_qty1"]
+        it["received_qty1"] = int(it.get("received_qty1") or 0)
+        it["received_qty2"] = int(it.get("received_qty2") or 0)
+        it["received_qty"] = it["received_qty1"]
+        it["balance_qty1"] = int(it.get("balance_qty1") or 0)
+        it["balance_qty2"] = int(it.get("balance_qty2") or 0)
+        it["balance_qty"] = it["balance_qty1"]
+        it["unit_cost1"] = float(it.get("unit_cost1") or 0.0)
+        it["unit_cost2"] = float(it.get("unit_cost2") or 0.0)
+        it["unit_cost"] = it["unit_cost1"]
         results.append(it)
 
     return {"count": len(results), "items": results}
@@ -1981,27 +2007,44 @@ def create_apm130_receipt(req: APM130ReceiptCreate, db: Session = Depends(get_db
             :dod, :dep, '602', :rno, :rsq, :rdv, :ser,
             :vno, :vtp, 'P', :sdt, 30, 'C', :rdc,
             :rdn, :rse, :rdt, :ddt, :prd, :col, 'B',
-            'B', '1', :qo1, 0, :qr1, 0, 'BHT',
-            1.0, :uc1, 0, :ac1, 0, :at1, 0,
+            'B', '1', :qo1, :qo2, :qr1, :qr2, 'BHT',
+            1.0, :uc1, :uc2, :ac1, :ac2, :at1, :at2,
             '11', :fwh, :twh, 'N', 'REC', 'ADMIN'
         )
     """)
 
-    # Update BIKOM3
+    # Update remaining balance on BIKOM3
     sql_upd_om3 = text("""
         UPDATE iszdta."BIKOM3"
         SET 
-            "QR1OM3" = COALESCE("QR1OM3", 0) + :rec_qty,
-            "PRCOM3" = (CASE WHEN ("QO1OM3" - (COALESCE("QR1OM3", 0) + :rec_qty)) <= 0 THEN 'U' ELSE 'P' END)
+            "QR1OM3" = GREATEST(0, COALESCE("QR1OM3", "QO1OM3", 0) - :rec_qty1),
+            "QR2OM3" = GREATEST(0, COALESCE("QR2OM3", "QO2OM3", 0) - :rec_qty2),
+            "PRCOM3" = (CASE WHEN (GREATEST(0, COALESCE("QR1OM3", "QO1OM3", 0) - :rec_qty1) = 0 AND GREATEST(0, COALESCE("QR2OM3", "QO2OM3", 0) - :rec_qty2) = 0) THEN 'U' ELSE 'P' END)
         WHERE "ORDOM3" = :po_no 
           AND "SEQOM3" = :po_seq 
           AND TRIM("CMPOM3") = :cmp
     """)
 
+    # Update remaining balance on BIKOT3
+    sql_upd_ot3 = text("""
+        UPDATE iszdta."BIKOT3"
+        SET 
+            "QR1OT3" = GREATEST(0, COALESCE("QR1OT3", "QO1OT3", 0) - :rec_qty1),
+            "QR2OT3" = GREATEST(0, COALESCE("QR2OT3", "QO2OT3", 0) - :rec_qty2)
+        WHERE "ORDOT3" = :po_no 
+          AND TRIM("CMPOT3") = :cmp
+    """)
+
     total_rec_amt = 0.0
 
     for idx, item in enumerate(req.items, start=1):
-        line_amt = round(item.received_qty * item.unit_cost, 2)
+        q1 = float(item.received_qty1 if item.received_qty1 is not None else item.received_qty)
+        q2 = float(item.received_qty2 if item.received_qty2 is not None else 0.0)
+        u1 = float(item.unit_cost1 if item.unit_cost1 is not None else item.unit_cost)
+        u2 = float(item.unit_cost2 if item.unit_cost2 is not None else 0.0)
+        line_amt1 = round(q1 * u1, 2)
+        line_amt2 = round(q2 * u2, 2)
+        line_amt = round(line_amt1 + line_amt2, 2)
         total_rec_amt += line_amt
 
         db.execute(sql_ins_m4, {
@@ -2027,20 +2070,34 @@ def create_apm130_receipt(req: APM130ReceiptCreate, db: Session = Depends(get_db
             "ddt": del_date_num,
             "prd": item.item_code.strip(),
             "col": item.color_code.strip() if item.color_code else "",
-            "qo1": item.order_qty,
-            "qr1": item.received_qty,
-            "uc1": item.unit_cost,
-            "ac1": line_amt,
+            "qo1": item.order_qty1 if item.order_qty1 is not None else item.order_qty,
+            "qo2": item.order_qty2 if item.order_qty2 is not None else 0.0,
+            "qr1": q1,
+            "qr2": q2,
+            "uc1": u1,
+            "uc2": u2,
+            "ac1": line_amt1,
+            "ac2": line_amt2,
             "at1": line_amt,
+            "at2": 0.0,
             "fwh": req.warehouse_code.strip(),
             "twh": req.warehouse_code.strip(),
         })
 
-        # Update cumulative received qty on PO
+        # Update remaining qty on BIKOM3
         db.execute(sql_upd_om3, {
-            "rec_qty": item.received_qty,
+            "rec_qty1": q1,
+            "rec_qty2": q2,
             "po_no": item.po_no,
             "po_seq": item.po_seq_no,
+            "cmp": req.company_code.strip(),
+        })
+
+        # Update remaining qty on BIKOT3
+        db.execute(sql_upd_ot3, {
+            "rec_qty1": q1,
+            "rec_qty2": q2,
+            "po_no": item.po_no,
             "cmp": req.company_code.strip(),
         })
 
