@@ -138,9 +138,6 @@ export default function APM110Page() {
   // ── View Mode: "list" (Screen 1) or "form" (Screen 2) ──
   const [viewMode, setViewMode] = useState<"list" | "form">("list")
 
-  // ── Screen 2 Active Tab: "vendor" (Tab 1) | "items" (Tab 2) ──
-  const [activeTab, setActiveTab] = useState<"vendor" | "items">("vendor")
-
   // ── Screen 1: Filter & Listing State ──
   const [orders, setOrders] = useState<POHeader[]>([])
   const [loading, setLoading] = useState(true)
@@ -300,9 +297,14 @@ export default function APM110Page() {
         if (viewMode === "list") {
           e.preventDefault()
           handleOpenNewPO()
-        } else if (viewMode === "form" && activeTab === "items") {
+        } else if (viewMode === "form") {
           e.preventDefault()
           handleOpenProductModal()
+        }
+      } else if (e.key === "F2") {
+        if (viewMode === "form") {
+          e.preventDefault()
+          handleOpenVendorModal()
         }
       } else if (e.key === "F5") {
         if (viewMode === "list" && selectedOrderNo) {
@@ -313,7 +315,7 @@ export default function APM110Page() {
     }
     window.addEventListener("keydown", handleKeyDown)
     return () => window.removeEventListener("keydown", handleKeyDown)
-  }, [viewMode, activeTab, selectedOrderNo, router])
+  }, [viewMode, selectedOrderNo, router])
 
   const handleApplyFilter = () => {
     setPage(1)
@@ -445,7 +447,6 @@ export default function APM110Page() {
   // ── Open Screen 2 for New PO ──
   const handleOpenNewPO = async () => {
     setIsEditMode(false)
-    setActiveTab("vendor")
 
     // กำหนดประเภทใบสั่งซื้อตามตัวกรองที่เลือกไว้ในหน้ารายการ (ถ้าเลือก 501 ให้เป็น Y - รถยนต์, นอกนั้นเป็น N - ทั่วไป)
     const isCarDoc = filterDocCode === "501"
@@ -507,7 +508,6 @@ export default function APM110Page() {
         const data = await res.json()
         const h = data.header || data
         setIsEditMode(true)
-        setActiveTab("vendor")
         setOrderNo(String(h.order_no || targetOrderNo))
         const dtStr = h.order_date_formatted || getTodayAS400Date()
         setPoDate(dtStr)
@@ -727,7 +727,7 @@ export default function APM110Page() {
       return
     }
     if (lineItems.length === 0) {
-      alert("กรุณาระบุรายการสินค้าอย่างน้อย 1 รายการในแท็บที่ 2")
+      alert("กรุณาระบุรายการสินค้าอย่างน้อย 1 รายการ")
       return
     }
 
@@ -1397,12 +1397,28 @@ export default function APM110Page() {
             </div>
           </div>
 
-          {/* Section 1: ส่วนหัวเอกสาร (Document Header Form - Grid 6 Items) */}
-          <div className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded shadow-sm p-3.5 text-xs">
-            <div className="grid grid-cols-1 md:grid-cols-6 gap-3 items-center">
+          {/* Section 1: ข้อมูลหัวเอกสารและเงื่อนไขการสั่งซื้อ (AS/400 SCRN01 & SCRN04) */}
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg shadow-sm p-3.5 space-y-3 text-xs">
+            <div className="flex items-center justify-between pb-2 border-b border-slate-200 dark:border-slate-800">
+              <div className="font-bold text-slate-800 dark:text-slate-200 flex items-center gap-2">
+                <Building2 className="w-4 h-4 text-blue-600" />
+                <span>1. ข้อมูลหัวเอกสารและเงื่อนไขการสั่งซื้อ (AS/400 SCRN01 & SCRN04)</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <Badge variant="outline" className="text-[11px] font-mono text-blue-600 border-blue-300 bg-blue-50/50">
+                  {poType === "Y" ? "501 — ใบสั่งซื้อรถยนต์ (Car)" : "502 — ใบสั่งซื้อทั่วไป (General)"}
+                </Badge>
+                <Badge variant="outline" className="text-[11px] font-mono text-slate-600 border-slate-300">
+                  งวดบัญชี {txnMonth || "-"}
+                </Badge>
+              </div>
+            </div>
+
+            {/* Row 1: Document Parameters (Grid 6 columns) */}
+            <div className="grid grid-cols-1 md:grid-cols-6 gap-3">
               {/* ประเภทใบสั่งซื้อ */}
               <div className="flex flex-col gap-1">
-                <label className="font-semibold text-slate-700 dark:text-slate-300">ประเภทใบสั่งซื้อ</label>
+                <label className="font-medium text-slate-600 dark:text-slate-400">ประเภทใบสั่งซื้อ</label>
                 <select
                   value={poType}
                   onChange={async (e) => {
@@ -1419,66 +1435,68 @@ export default function APM110Page() {
                       } catch {}
                     }
                   }}
-                  className="bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded px-2.5 py-1.5 text-xs font-medium text-slate-900 dark:text-slate-100 focus:ring-1 focus:ring-blue-500"
+                  className="h-8 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded px-2 text-xs font-semibold text-slate-900 dark:text-slate-100 focus:ring-1 focus:ring-blue-500"
                 >
-                  <option value="N">N - ทั่วไป (Other)</option>
-                  <option value="Y">Y - รถยนต์ (Car)</option>
+                  <option value="Y">501 — รถยนต์ (Car)</option>
+                  <option value="N">502 — ทั่วไป (General)</option>
                 </select>
-              </div>
-
-              {/* ประจำเดือน */}
-              <div className="flex flex-col gap-1">
-                <label className="font-semibold text-slate-700 dark:text-slate-300">ประจำเดือน (MM/YY)</label>
-                <Input
-                  value={txnMonth}
-                  onChange={(e) => setTxnMonth(e.target.value)}
-                  maxLength={5}
-                  className="text-xs h-8 font-mono bg-white dark:bg-slate-800"
-                  onFocus={(e) => e.target.select()}
-                />
               </div>
 
               {/* บริษัท */}
               <div className="flex flex-col gap-1">
-                <label className="font-semibold text-slate-700 dark:text-slate-300">บริษัท</label>
+                <label className="font-medium text-slate-600 dark:text-slate-400">รหัสบริษัท</label>
                 <select
                   value={companyCode}
                   onChange={(e) => setCompanyCode(e.target.value)}
-                  className="bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded px-2.5 py-1.5 text-xs text-slate-900 dark:text-slate-100"
+                  className="h-8 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded px-2 text-xs text-slate-900 dark:text-slate-100"
                 >
                   {companies.map(c => (
-                    <option key={c.code} value={c.code}>{c.code} {c.name}</option>
+                    <option key={c.code} value={c.code}>{c.code} — {c.name}</option>
                   ))}
                 </select>
               </div>
 
               {/* สาขา */}
               <div className="flex flex-col gap-1">
-                <label className="font-semibold text-slate-700 dark:text-slate-300">สาขา</label>
+                <label className="font-medium text-slate-600 dark:text-slate-400">รหัสสาขา</label>
                 <select
                   value={branchCode}
                   onChange={(e) => setBranchCode(e.target.value)}
-                  className="bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded px-2.5 py-1.5 text-xs text-slate-900 dark:text-slate-100"
+                  className="h-8 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded px-2 text-xs text-slate-900 dark:text-slate-100"
                 >
                   {branches.map(b => (
-                    <option key={b.code} value={b.code}>{b.code} {b.name}</option>
+                    <option key={b.code} value={b.code}>{b.code} — {b.name}</option>
+                  ))}
+                </select>
+              </div>
+
+              {/* แผนก */}
+              <div className="flex flex-col gap-1">
+                <label className="font-medium text-slate-600 dark:text-slate-400">แผนก</label>
+                <select
+                  value={deptCode}
+                  onChange={(e) => setDeptCode(e.target.value)}
+                  className="h-8 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded px-2 text-xs text-slate-900 dark:text-slate-100"
+                >
+                  {departments.map(d => (
+                    <option key={d.code} value={d.code}>{d.code} — {d.name}</option>
                   ))}
                 </select>
               </div>
 
               {/* เลขที่เอกสาร */}
               <div className="flex flex-col gap-1">
-                <label className="font-semibold text-slate-700 dark:text-slate-300">เลขที่เอกสาร</label>
+                <label className="font-medium text-slate-600 dark:text-slate-400">เลขที่เอกสาร</label>
                 <Input
                   value={orderNo && orderNo !== "undefined" ? orderNo : "(รันเลขอัตโนมัติ)"}
                   disabled
-                  className="text-xs h-8 font-mono font-bold text-red-700 dark:text-red-400 bg-slate-50 dark:bg-slate-800 border-slate-300"
+                  className="text-xs h-8 font-mono font-bold text-red-700 dark:text-red-400 bg-slate-50 dark:bg-slate-800 border-slate-300 [&:disabled]:[-webkit-text-fill-color:currentColor]"
                 />
               </div>
 
               {/* วันที่ */}
               <div className="flex flex-col gap-1">
-                <label className="font-semibold text-slate-700 dark:text-slate-300">วันที่ (DD/MM/YY)</label>
+                <label className="font-medium text-slate-600 dark:text-slate-400">วันที่ (DD/MM/YY)</label>
                 <AS400DatePicker
                   value={poDate}
                   onChange={(v) => {
@@ -1489,318 +1507,176 @@ export default function APM110Page() {
                 />
               </div>
             </div>
-          </div>
 
-          {/* ── TABS NAVIGATION (แท็บตรงกลาง เพื่อแก้ปัญหาจอล้น) ── */}
-          <div className="flex items-center gap-2 border-b border-slate-300 dark:border-slate-700 px-1">
-            <button
-              type="button"
-              onClick={() => setActiveTab("vendor")}
-              className={`flex items-center gap-2 px-4 py-2.5 text-xs font-bold rounded-t-md transition-colors border-t border-x ${
-                activeTab === "vendor"
-                  ? "bg-white dark:bg-slate-900 text-blue-700 dark:text-blue-400 border-slate-300 dark:border-slate-700 border-b-white dark:border-b-slate-900 shadow-sm"
-                  : "bg-slate-200/70 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border-transparent hover:bg-slate-200"
-              }`}
-            >
-              <Building2 className="w-4 h-4" />
-              <span>1. ข้อมูลผู้ขายและเงื่อนไขทางการค้า</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setActiveTab("items")}
-              className={`flex items-center gap-2 px-4 py-2.5 text-xs font-bold rounded-t-md transition-colors border-t border-x ${
-                activeTab === "items"
-                  ? "bg-white dark:bg-slate-900 text-blue-700 dark:text-blue-400 border-slate-300 dark:border-slate-700 border-b-white dark:border-b-slate-900 shadow-sm"
-                  : "bg-slate-200/70 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border-transparent hover:bg-slate-200"
-              }`}
-            >
-              <ShoppingCart className="w-4 h-4" />
-              <span>2. รายการสินค้าในใบสั่งซื้อ</span>
-              <Badge variant="secondary" className="text-[10px] ml-1 px-1.5 py-0 font-mono">
-                {lineItems.length}
-              </Badge>
-            </button>
-          </div>
-
-          {/* ── TAB 1 CONTENT: ข้อมูลตัวแทนจำหน่ายและเงื่อนไขทางการค้า ── */}
-          {activeTab === "vendor" && (
-            <div className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded-b shadow-sm p-4 text-xs">
-              <div className="grid grid-cols-1 md:grid-cols-12 gap-5">
-
-                {/* คอลัมน์ซ้าย (ข้อมูลตัวแทนจำหน่าย) - 5 cols */}
-                <div className="md:col-span-5 flex flex-col gap-2.5 pr-2 border-r border-slate-200 dark:border-slate-800">
-                  <div className="font-bold text-slate-800 dark:text-slate-200 pb-1 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
-                    <span>ข้อมูลตัวแทนจำหน่าย / เจ้าหนี้</span>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={handleOpenVendorModal}
-                      className="h-6 text-[11px] px-2 text-blue-600 border-blue-300 hover:bg-blue-50"
-                    >
-                      ค้นหาผู้ขาย (F2)
-                    </Button>
-                  </div>
-
-                  {/* รหัสตัวแทนจำหน่าย */}
-                  <div className="grid grid-cols-3 items-center gap-2">
-                    <span className="font-medium text-slate-600 dark:text-slate-400">รหัสตัวแทนจำหน่าย</span>
-                    <div className="col-span-2 flex gap-1.5">
-                      <Input
-                        value={vendorCode}
-                        onChange={(e) => setVendorCode(e.target.value)}
-                        onBlur={() => handleSelectVendor(vendorCode)}
-                        onKeyDown={(e) => { if (e.key === "Enter") handleSelectVendor(vendorCode) }}
-                        maxLength={10}
-                        className="text-xs h-7 font-mono font-bold bg-white dark:bg-slate-800"
-                      />
-                      <Button
-                        type="button"
-                        variant="secondary"
-                        size="sm"
-                        onClick={() => handleSelectVendor(vendorCode)}
-                        className="h-7 px-2 text-[11px]"
-                      >
-                        ดึงข้อมูล
-                      </Button>
-                    </div>
-                  </div>
-
-                  {/* ชื่อ */}
-                  <div className="grid grid-cols-3 items-center gap-2">
-                    <span className="font-medium text-slate-600 dark:text-slate-400">ชื่อ</span>
-                    <div className="col-span-2">
-                      <Input
-                        value={vendorName}
-                        disabled
-                        className="text-xs h-7 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 font-medium"
-                      />
-                    </div>
-                  </div>
-
-                  {/* ที่อยู่ */}
-                  <div className="grid grid-cols-3 items-start gap-2">
-                    <span className="font-medium text-slate-600 dark:text-slate-400 pt-1">ที่อยู่</span>
-                    <div className="col-span-2 flex flex-col gap-1">
-                      <Input
-                        value={vendorAddress1}
-                        onChange={(e) => setVendorAddress1(e.target.value)}
-                        className="text-xs h-7 bg-white dark:bg-slate-800"
-                      />
-                      <Input
-                        value={vendorAddress2}
-                        onChange={(e) => setVendorAddress2(e.target.value)}
-                        className="text-xs h-7 bg-white dark:bg-slate-800"
-                      />
-                    </div>
-                  </div>
-
-                  {/* สาขา / เลขผู้เสียภาษี */}
-                  <div className="grid grid-cols-3 items-center gap-2">
-                    <span className="font-medium text-slate-600 dark:text-slate-400">สาขา / เลขผู้เสียภาษี</span>
-                    <div className="col-span-2">
-                      <Input
-                        value={taxBranchLine}
-                        disabled
-                        className="text-xs h-7 font-mono font-bold text-red-700 dark:text-red-400 bg-slate-50 dark:bg-slate-800"
-                      />
-                    </div>
-                  </div>
-
-                  {/* จังหวัด */}
-                  <div className="grid grid-cols-3 items-center gap-2">
-                    <span className="font-medium text-slate-600 dark:text-slate-400">จังหวัด</span>
-                    <div className="col-span-2">
-                      <Input
-                        value={changwat}
-                        onChange={(e) => setChangwat(e.target.value)}
-                        maxLength={2}
-                        className="text-xs h-7 font-mono w-24 bg-white dark:bg-slate-800"
-                      />
-                    </div>
-                  </div>
-
-                  {/* ประเทศ */}
-                  <div className="grid grid-cols-3 items-center gap-2">
-                    <span className="font-medium text-slate-600 dark:text-slate-400">ประเทศ</span>
-                    <div className="col-span-2">
-                      <Input
-                        value={country}
-                        onChange={(e) => setCountry(e.target.value)}
-                        className="text-xs h-7 w-32 bg-white dark:bg-slate-800"
-                      />
-                    </div>
-                  </div>
-
-                  {/* บุคคลติดต่อ */}
-                  <div className="grid grid-cols-3 items-center gap-2">
-                    <span className="font-medium text-slate-600 dark:text-slate-400">บุคคลติดต่อ</span>
-                    <div className="col-span-2">
-                      <Input
-                        value={contactPerson}
-                        onChange={(e) => setContactPerson(e.target.value)}
-                        className="text-xs h-7 bg-white dark:bg-slate-800"
-                      />
-                    </div>
-                  </div>
+            {/* Row 2: Vendor & Commercial Terms (Grid 6 columns) */}
+            <div className="grid grid-cols-1 md:grid-cols-6 gap-3 items-end">
+              {/* ผู้แทนจำหน่าย / เจ้าหนี้ (Col span 2) */}
+              <div className="md:col-span-2 flex flex-col gap-1">
+                <div className="flex items-center justify-between">
+                  <label className="font-medium text-slate-600 dark:text-slate-400">
+                    ผู้จำหน่าย / เจ้าหนี้ <span className="text-rose-500">*</span>
+                  </label>
+                  <button
+                    type="button"
+                    onClick={handleOpenVendorModal}
+                    className="text-[11px] text-blue-600 dark:text-blue-400 hover:text-blue-800 font-semibold hover:underline flex items-center gap-0.5"
+                  >
+                    ค้นหาผู้ขาย (F2)
+                  </button>
                 </div>
-
-                {/* คอลัมน์กลาง (แผนกและเงื่อนไขจัดส่ง) - 4 cols */}
-                <div className="md:col-span-4 flex flex-col gap-2.5 pr-2 border-r border-slate-200 dark:border-slate-800">
-                  <div className="font-bold text-slate-800 dark:text-slate-200 pb-1 border-b border-slate-200 dark:border-slate-800">
-                    เงื่อนไขทางการค้าและการจัดส่ง
-                  </div>
-
-                  {/* แผนก */}
-                  <div className="grid grid-cols-3 items-center gap-2">
-                    <span className="font-medium text-slate-600 dark:text-slate-400">แผนก</span>
-                    <div className="col-span-2">
-                      <select
-                        value={deptCode}
-                        onChange={(e) => setDeptCode(e.target.value)}
-                        className="w-full bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded px-2 py-1 text-xs text-slate-900 dark:text-slate-100"
-                      >
-                        {departments.map(d => (
-                          <option key={d.code} value={d.code}>{d.code} {d.name}</option>
-                        ))}
-                      </select>
-                    </div>
-                  </div>
-
-                  {/* เงื่อนไขชำระเงิน (วัน) */}
-                  <div className="grid grid-cols-3 items-center gap-2">
-                    <span className="font-medium text-slate-600 dark:text-slate-400">เงื่อนไขชำระเงิน (วัน)</span>
-                    <div className="col-span-2">
-                      <Input
-                        type="number"
-                        value={creditTerm}
-                        onChange={(e) => {
-                          const val = Number(e.target.value) || 0
-                          setCreditTerm(val)
-                          setDeliveryDueDate(calculateDueDate(poDate, val))
-                        }}
-                        onFocus={(e) => e.target.select()}
-                        className="text-xs h-7 font-mono w-28 bg-white dark:bg-slate-800"
-                      />
-                    </div>
-                  </div>
-
-                  {/* ส่งไปยังสาขา */}
-                  <div className="grid grid-cols-3 items-center gap-2">
-                    <span className="font-medium text-slate-600 dark:text-slate-400">ส่งไปยังสาขา</span>
-                    <div className="col-span-2">
-                      <select
-                        value={shipToBranch}
-                        onChange={(e) => setShipToBranch(e.target.value)}
-                        className="w-full bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded px-2 py-1 text-xs text-slate-900 dark:text-slate-100"
-                      >
-                        {branches.map(b => (
-                          <option key={b.code} value={b.code}>{b.code} {b.name}</option>
-                        ))}
-                      </select>
-                    </div>
-                  </div>
-
-                  {/* คลังสินค้า */}
-                  <div className="grid grid-cols-3 items-center gap-2">
-                    <span className="font-medium text-slate-600 dark:text-slate-400">คลังสินค้า</span>
-                    <div className="col-span-2">
-                      <select
-                        value={warehouse}
-                        onChange={(e) => setWarehouse(e.target.value)}
-                        className="w-full bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded px-2 py-1 text-xs text-slate-900 dark:text-slate-100"
-                      >
-                        {warehouses.map(w => (
-                          <option key={w.code} value={w.code}>{w.code} {w.name}</option>
-                        ))}
-                      </select>
-                    </div>
-                  </div>
-
-                  {/* วันครบกำหนดส่ง */}
-                  <div className="grid grid-cols-3 items-center gap-2">
-                    <span className="font-medium text-slate-600 dark:text-slate-400">วันครบกำหนดส่ง</span>
-                    <div className="col-span-2">
-                      <AS400DatePicker
-                        value={deliveryDueDate}
-                        onChange={setDeliveryDueDate}
-                        className="text-xs"
-                      />
-                    </div>
-                  </div>
-
-                  {/* ภาษีมูลค่าเพิ่ม */}
-                  <div className="grid grid-cols-3 items-center gap-2">
-                    <span className="font-medium text-slate-600 dark:text-slate-400">ภาษีมูลค่าเพิ่ม</span>
-                    <div className="col-span-2">
-                      <select
-                        value={vatFlag}
-                        onChange={(e) => setVatFlag(e.target.value as "Y" | "N")}
-                        className="w-full bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded px-2 py-1 text-xs font-semibold text-slate-900 dark:text-slate-100"
-                      >
-                        <option value="Y">Y - มีภาษีมูลค่าเพิ่ม (VAT 7%)</option>
-                        <option value="N">N - ยกเว้นภาษีมูลค่าเพิ่ม</option>
-                      </select>
-                    </div>
-                  </div>
-
-                  {/* เลขที่ใบขอซื้อ (Ref) */}
-                  <div className="grid grid-cols-3 items-center gap-2">
-                    <span className="font-medium text-slate-600 dark:text-slate-400">อ้างอิงใบขอซื้อ</span>
-                    <div className="col-span-2">
-                      <Input
-                        value={reqNo}
-                        onChange={(e) => setReqNo(e.target.value)}
-                        className="text-xs h-7 font-mono bg-white dark:bg-slate-800"
-                      />
-                    </div>
-                  </div>
-                </div>
-
-                {/* คอลัมน์ขวา (หมายเหตุ) - 3 cols */}
-                <div className="md:col-span-3 flex flex-col gap-2">
-                  <div className="font-bold text-slate-800 dark:text-slate-200 pb-1 border-b border-slate-200 dark:border-slate-800">
-                    หมายเหตุ (Note Description)
-                  </div>
-                  <textarea
-                    value={noteDesc}
-                    onChange={(e) => setNoteDesc(e.target.value)}
-                    rows={9}
-                    className="w-full bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded p-2 text-xs font-mono text-slate-900 dark:text-slate-100 resize-none focus:outline-none focus:ring-1 focus:ring-blue-500"
+                <div className="flex gap-1.5">
+                  <Input
+                    value={vendorCode}
+                    onChange={(e) => setVendorCode(e.target.value)}
+                    onBlur={() => handleSelectVendor(vendorCode)}
+                    onKeyDown={(e) => { if (e.key === "Enter") handleSelectVendor(vendorCode) }}
+                    maxLength={10}
+                    className="text-xs h-8 w-24 font-mono font-bold bg-white dark:bg-slate-800"
                   />
-                  <div className="pt-2 flex justify-end">
-                    <Button
-                      type="button"
-                      size="sm"
-                      onClick={() => setActiveTab("items")}
-                      className="bg-blue-600 hover:bg-blue-700 text-white text-xs px-3 h-7 flex items-center gap-1"
-                    >
-                      <span>ไปยังแท็บรายการสินค้า</span>
-                      <span>➔</span>
-                    </Button>
-                  </div>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => handleSelectVendor(vendorCode)}
+                    className="h-8 px-2 text-[11px] shrink-0"
+                  >
+                    ดึงข้อมูล
+                  </Button>
+                  <Input
+                    value={vendorName}
+                    disabled
+                    className="text-xs h-8 flex-1 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 font-medium"
+                  />
                 </div>
+              </div>
 
+              {/* บุคคลติดต่อ */}
+              <div className="flex flex-col gap-1">
+                <label className="font-medium text-slate-600 dark:text-slate-400">บุคคลติดต่อ</label>
+                <Input
+                  value={contactPerson}
+                  onChange={(e) => setContactPerson(e.target.value)}
+                  className="text-xs h-8 bg-white dark:bg-slate-800"
+                />
+              </div>
+
+              {/* เงื่อนไขชำระเงิน (วัน) */}
+              <div className="flex flex-col gap-1">
+                <label className="font-medium text-slate-600 dark:text-slate-400">เงื่อนไขชำระ (วัน)</label>
+                <Input
+                  type="number"
+                  value={creditTerm}
+                  onChange={(e) => {
+                    const val = Number(e.target.value) || 0
+                    setCreditTerm(val)
+                    setDeliveryDueDate(calculateDueDate(poDate, val))
+                  }}
+                  onFocus={(e) => e.target.select()}
+                  className="text-xs h-8 font-mono bg-white dark:bg-slate-800"
+                />
+              </div>
+
+              {/* วันครบกำหนดส่ง */}
+              <div className="flex flex-col gap-1">
+                <label className="font-medium text-slate-600 dark:text-slate-400">วันครบกำหนดส่ง</label>
+                <AS400DatePicker
+                  value={deliveryDueDate}
+                  onChange={setDeliveryDueDate}
+                  className="text-xs"
+                />
+              </div>
+
+              {/* การคิดภาษี (VAT) */}
+              <div className="flex flex-col gap-1">
+                <label className="font-medium text-slate-600 dark:text-slate-400">การคิดภาษี (VAT)</label>
+                <select
+                  value={vatFlag}
+                  onChange={(e) => setVatFlag(e.target.value as "Y" | "N")}
+                  className="h-8 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded px-2 text-xs font-medium text-slate-900 dark:text-slate-100"
+                >
+                  <option value="Y">รวมภาษีมูลค่าเพิ่ม (VAT 7%)</option>
+                  <option value="N">ยกเว้นภาษีมูลค่าเพิ่ม</option>
+                </select>
               </div>
             </div>
-          )}
 
+            {/* Row 3: Logistics & Notes (Grid 6 columns) */}
+            <div className="grid grid-cols-1 md:grid-cols-6 gap-3 items-end">
+              {/* คลังสินค้า */}
+              <div className="flex flex-col gap-1">
+                <label className="font-medium text-slate-600 dark:text-slate-400">คลังสินค้า</label>
+                <select
+                  value={warehouse}
+                  onChange={(e) => setWarehouse(e.target.value)}
+                  className="h-8 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded px-2 text-xs text-slate-900 dark:text-slate-100"
+                >
+                  {warehouses.map(w => (
+                    <option key={w.code} value={w.code}>{w.code} — {w.name}</option>
+                  ))}
+                </select>
+              </div>
 
-          {/* ── TAB 2 CONTENT: รายการสินค้าในใบสั่งซื้อ (ตาม AS/400 SCRDA01 / SCRN05) ── */}
-          {activeTab === "items" && (
-            <div className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded-b shadow-sm overflow-hidden flex flex-col">
-              
-              {/* Action & Search Bar above Table */}
-              <div className="px-4 py-2.5 bg-slate-50 dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 flex flex-wrap items-center justify-between gap-3 text-xs">
-                <div className="flex items-center gap-2">
-                  <span className="font-bold text-slate-800 dark:text-slate-200">
-                    ตารางรายการสินค้า
-                  </span>
-                  <Badge variant="secondary" className="font-mono text-xs">
-                    {lineItems.length} รายการ
-                  </Badge>
-                </div>
+              {/* ส่งไปยังสาขา */}
+              <div className="flex flex-col gap-1">
+                <label className="font-medium text-slate-600 dark:text-slate-400">ส่งไปยังสาขา</label>
+                <select
+                  value={shipToBranch}
+                  onChange={(e) => setShipToBranch(e.target.value)}
+                  className="h-8 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded px-2 text-xs text-slate-900 dark:text-slate-100"
+                >
+                  {branches.map(b => (
+                    <option key={b.code} value={b.code}>{b.code} — {b.name}</option>
+                  ))}
+                </select>
+              </div>
+
+              {/* ประจำเดือน */}
+              <div className="flex flex-col gap-1">
+                <label className="font-medium text-slate-600 dark:text-slate-400">ประจำเดือน (MM/YY)</label>
+                <Input
+                  value={txnMonth}
+                  onChange={(e) => setTxnMonth(e.target.value)}
+                  maxLength={5}
+                  className="text-xs h-8 font-mono bg-white dark:bg-slate-800"
+                  onFocus={(e) => e.target.select()}
+                />
+              </div>
+
+              {/* อ้างอิงใบขอซื้อ */}
+              <div className="flex flex-col gap-1">
+                <label className="font-medium text-slate-600 dark:text-slate-400">อ้างอิงใบขอซื้อ</label>
+                <Input
+                  value={reqNo}
+                  onChange={(e) => setReqNo(e.target.value)}
+                  className="text-xs h-8 font-mono bg-white dark:bg-slate-800"
+                />
+              </div>
+
+              {/* หมายเหตุ (Col span 2) */}
+              <div className="md:col-span-2 flex flex-col gap-1">
+                <label className="font-medium text-slate-600 dark:text-slate-400">หมายเหตุ (Note Description)</label>
+                <Input
+                  value={noteDesc}
+                  onChange={(e) => setNoteDesc(e.target.value)}
+                  className="text-xs h-8 bg-white dark:bg-slate-800"
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* Section 2: รายการสินค้าในใบสั่งซื้อ (ตาม AS/400 SCRDA01 & SCRN05) */}
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg shadow-sm overflow-hidden flex flex-col">
+            {/* Action & Search Bar above Table */}
+            <div className="px-4 py-2.5 bg-slate-50 dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 flex flex-wrap items-center justify-between gap-3 text-xs">
+              <div className="flex items-center gap-2">
+                <ShoppingCart className="w-4 h-4 text-blue-600" />
+                <span className="font-bold text-slate-800 dark:text-slate-200">
+                  2. รายการสินค้าในใบสั่งซื้อ (Items in Purchase Order)
+                </span>
+                <Badge variant="outline" className="font-mono text-xs">
+                  {lineItems.length} รายการ
+                </Badge>
+              </div>
 
                 <div className="flex items-center gap-3">
                   <div className="flex items-center gap-1.5">
@@ -2071,7 +1947,6 @@ export default function APM110Page() {
               </div>
 
             </div>
-          )}
 
           {/* Section 5: แถบสถานะและปุ่มควบคุมด้านล่าง (Footer Bar - Sticky with F3 Exit) */}
           <div className="sticky bottom-0 z-20 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded shadow-md px-4 py-2 flex flex-wrap items-center justify-between gap-3 text-xs">
