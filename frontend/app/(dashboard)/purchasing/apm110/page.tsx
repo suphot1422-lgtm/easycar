@@ -1589,6 +1589,12 @@ export default function APM110Page() {
                   onChange={(v) => {
                     setPoDate(v)
                     if (creditTerm) setDeliveryDueDate(calculateDueDate(v, creditTerm))
+                    const parts = parseAS400Date(v)
+                    if (parts) {
+                      const mm = String(parts.month).padStart(2, "0")
+                      const yy = String(parts.year).slice(-2)
+                      setTxnMonth(`${mm}/${yy}`)
+                    }
                   }}
                   className="text-xs"
                 />
@@ -1629,26 +1635,10 @@ export default function APM110Page() {
                       }
                     }}
                     maxLength={10}
-                    className="text-xs h-7 w-24 font-mono font-bold bg-white dark:bg-slate-800"
+                    className="text-xs h-7 w-28 font-mono font-bold bg-white dark:bg-slate-800"
                   />
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    size="sm"
-                    disabled={loadingVendor}
-                    onClick={() => {
-                      if (vendorCode && vendorCode.trim()) {
-                        handleSelectVendor(vendorCode)
-                      } else {
-                        alert("กรุณาระบุรหัสผู้จำหน่าย / เจ้าหนี้ ก่อนดึงข้อมูล")
-                      }
-                    }}
-                    className="h-7 px-2 text-[11px] shrink-0 font-medium"
-                  >
-                    {loadingVendor ? "กำลังดึง..." : "ดึงข้อมูล"}
-                  </Button>
                   <Input
-                    value={vendorName}
+                    value={loadingVendor ? "กำลังดึงข้อมูล..." : vendorName}
                     disabled
                     className="text-xs h-7 flex-1 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 font-medium [&:disabled]:[-webkit-text-fill-color:currentColor]"
                   />
