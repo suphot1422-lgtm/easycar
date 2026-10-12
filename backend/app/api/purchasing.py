@@ -986,6 +986,7 @@ def get_apm110_order_detail(order_no: int, db: Session = Depends(get_db)):
     d_hdr["desc2"] = (d_hdr.get("DS2OT3") or "").strip()
     d_hdr["desc3"] = (d_hdr.get("DS3OT3") or "").strip()
     d_hdr["vat_flag"] = (d_hdr.get("RECOT3") or "Y").strip()
+    d_hdr["status"] = (d_hdr.get("STSOT3") or "A").strip()
 
     # Fallback vendor details from desc1/desc2/desc3 if vendor not found in BIKVM1
     if not d_hdr.get("vendor_name"):
@@ -1133,11 +1134,12 @@ def create_apm110_order(req: APM110OrderCreate, db: Session = Depends(get_db)):
 
     order_date_num = parse_dmy_to_yymmdd(req.order_date)
     invoice_date_num = parse_dmy_to_yymmdd(req.invoice_date)
-    total_qty = sum(item.qty1 for item in req.items)
+    active_items = [item for item in req.items if (item.status or "A").strip().upper() != "I"]
+    total_qty = sum(item.qty1 for item in active_items)
     
     total_amount = req.total_amount
     if not total_amount or total_amount <= 0:
-        total_amount = sum(item.amount if item.amount > 0 else (item.qty1 * item.unit_cost1 + item.qty2 * item.unit_cost2) for item in req.items)
+        total_amount = sum(item.amount if item.amount > 0 else (item.qty1 * item.unit_cost1 + item.qty2 * item.unit_cost2) for item in active_items)
 
     first_item = req.items[0] if req.items else None
     clean_prd = (first_item.item_code.strip() if first_item else "")[:20]

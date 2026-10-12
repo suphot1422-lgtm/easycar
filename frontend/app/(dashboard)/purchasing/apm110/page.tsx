@@ -390,7 +390,9 @@ export default function APM110Page() {
         const data = await res.json()
         const h = data.header || data
         const rawLines = data.lines || data.items || []
-        const lines = rawLines.map((l: any, idx: number) => {
+        const isHdrCancelled = (h.status || h.STSOT3 || sel.status) === "I"
+        const activeRawLines = isHdrCancelled ? [] : rawLines.filter((l: any) => (l.status || "A") !== "I")
+        const lines = activeRawLines.map((l: any, idx: number) => {
           const q1 = Number(l.qty1 !== undefined ? l.qty1 : 1)
           const q2 = Number(l.qty2 !== undefined ? l.qty2 : 0)
           const u1 = Number(l.unit_cost1 !== undefined ? l.unit_cost1 : 0)
@@ -411,9 +413,9 @@ export default function APM110Page() {
             note: (l.note || "").trim()
           }
         })
-        const sub = lines.reduce((acc: number, it: any) => acc + (Number(it.amount) || 0), 0) || Number(h.UC1OT3 || sel.total_amount || 0)
+        const sub = lines.reduce((acc: number, it: any) => acc + (Number(it.amount) || 0), 0)
         const isVat = (h.vat_flag || h.RECOT3 || "Y").toUpperCase() !== "N"
-        const vat = isVat ? Math.round(sub * 0.07 * 100) / 100 : 0
+        const vat = isVat && sub > 0 ? Math.round(sub * 0.07 * 100) / 100 : 0
         const grand = Math.round((sub + vat) * 100) / 100
         const addr = `${h.vendor_address1 || h.desc2 || ""} ${h.vendor_address2 || h.desc3 || ""}`.trim() || "-"
         const noteText = [h.desc1, h.desc2, h.desc3].filter(Boolean).join("\n")
@@ -442,9 +444,10 @@ export default function APM110Page() {
       console.error("Fetch full order error", e)
     }
 
-    const sub = sel.total_amount || 0
+    const isCancelledFallback = sel.status === "I"
+    const sub = isCancelledFallback ? 0 : (sel.total_amount || 0)
     const isVat = sel.vat_flag !== "N"
-    const vat = isVat ? Math.round(sub * 0.07 * 100) / 100 : 0
+    const vat = isVat && sub > 0 ? Math.round(sub * 0.07 * 100) / 100 : 0
     const grand = Math.round((sub + vat) * 100) / 100
     setPrintPOData({
       order_no: sel.order_no,
@@ -680,15 +683,22 @@ export default function APM110Page() {
     }
   }
 
-  // ── Calculation of Totals ──
-  const subTotal = useMemo(() => {
-    return lineItems.reduce((sum, item) => sum + (Number(item.amount) || 0), 0)
+  // ── Calculation of Totals (Active items only) ──
+  const activeLineItems = useMemo(() => {
+    return lineItems.filter(item => (item.status || "A") !== "I")
   }, [lineItems])
+
+  const subTotal = useMemo(() => {
+    return activeLineItems.reduce((sum, item) => sum + (Number(item.amount) || 0), 0)
+  }, [activeLineItems])
 
   const totalDiscount = 0.00
 
   const { netBeforeVat, vatAmount, grandTotal } = useMemo(() => {
     const gross = subTotal - totalDiscount
+    if (gross <= 0) {
+      return { netBeforeVat: 0.00, vatAmount: 0.00, grandTotal: 0.00 }
+    }
     if (vatType === "I") {
       // รวมใน (Include): gross คือยอดรวมสุทธิ -> ถอดภาษี 7/107
       const vat = Math.round((gross * 7 / 107) * 100) / 100
@@ -892,19 +902,19 @@ export default function APM110Page() {
         const savedOrderNo = result.order_no || orderNo
         setOrderNo(String(savedOrderNo))
         
-        // Setup print data
+        // Setup print data (Active items only)
         setPrintPOData({
           order_no: savedOrderNo,
           order_date: poDate,
           vendor_code: vendorCode,
           vendor_name: vendorName,
           tax_branch: taxBranchLine,
-          address: `${vendorAddress1} ${vendorAddress2}`,
+          address: `${vendorAddress1} ${vendorAddress2}`.trim() || "-",
           dept_name: departments.find(d => d.code === deptCode)?.name || `แผนก ${deptCode}`,
           credit_term: creditTerm,
-          items: lineItems,
+          items: activeLineItems,
           note_desc: noteDesc,
-          subtotal: subTotal,
+          subtotal: vatType === "I" ? netBeforeVat : subTotal,
           discount: totalDiscount,
           vat: vatAmount,
           grand_total: grandTotal,
@@ -934,9 +944,9 @@ export default function APM110Page() {
       address: `${vendorAddress1} ${vendorAddress2}`.trim() || "-",
       dept_name: departments.find(d => d.code === deptCode)?.name || `แผนก ${deptCode}`,
       credit_term: creditTerm,
-      items: lineItems,
+      items: activeLineItems,
       note_desc: noteDesc,
-      subtotal: subTotal,
+      subtotal: vatType === "I" ? netBeforeVat : subTotal,
       discount: totalDiscount,
       vat: vatAmount,
       grand_total: grandTotal,
@@ -2412,48 +2422,46 @@ export default function APM110Page() {
               </div>
 
               {/* Items Table - 10 Columns exactly matching Image 1 (Excluding ลำดับ and คำอธิบายรายการ) */}
-              {printPOData.items && printPOData.items.length > 0 && (
-                <div className="my-1 border border-slate-300 rounded overflow-x-auto">
-                  <table className="w-full text-[11px] border-collapse min-w-[760px]">
-                    <thead className="bg-slate-100 font-bold border-b border-slate-300 text-slate-800">
-                      <tr>
-                        <th className="py-2 px-2 text-center w-24 border-r border-slate-200">รหัสสินค้า</th>
-                        <th className="py-2 px-2 text-left border-r border-slate-200">ชื่อสินค้า</th>
-                        <th className="py-2 px-1 text-center w-14 border-r border-slate-200">รหัสสี</th>
-                        <th className="py-2 px-2 text-center w-32 border-r border-slate-200">คัสซี / เลขตัวถัง</th>
-                        <th className="py-2 px-2 text-center w-28 border-r border-slate-200">เลขเครื่อง</th>
-                        <th className="py-2 px-1.5 text-right w-16 border-r border-slate-200">จำนวน (#1)</th>
-                        <th className="py-2 px-1.5 text-right w-16 border-r border-slate-200">จำนวน (#2)</th>
-                        <th className="py-2 px-2 text-right w-28 border-r border-slate-200">ราคา/หน่วย (#1)</th>
-                        <th className="py-2 px-2 text-right w-24 border-r border-slate-200">ราคา (#2)</th>
-                        <th className="py-2 px-2 text-right w-28">จำนวนเงิน (บาท)</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-200">
-                      {printPOData.items.map((it: any, idx: number) => {
-                        // In lineItems edit form, column 5 (คัสซี / เลขตัวถัง) displays it.engine_no, and column 6 (เลขเครื่อง) displays it.chassis_no
-                        const displayChassis = it.engine_no || it.frame_no || "-"
-                        const displayEngine = it.chassis_no || "-"
+              <div className="my-1 border border-slate-300 rounded overflow-x-auto">
+                <table className="w-full text-[11px] border-collapse min-w-[760px]">
+                  <thead className="bg-slate-100 font-bold border-b border-slate-300 text-slate-800">
+                    <tr>
+                      <th className="py-2 px-2 text-center w-24 border-r border-slate-200">รหัสสินค้า</th>
+                      <th className="py-2 px-2 text-left border-r border-slate-200">ชื่อสินค้า</th>
+                      <th className="py-2 px-1 text-center w-14 border-r border-slate-200">รหัสสี</th>
+                      <th className="py-2 px-2 text-center w-32 border-r border-slate-200">คัสซี / เลขตัวถัง</th>
+                      <th className="py-2 px-2 text-center w-28 border-r border-slate-200">เลขเครื่อง</th>
+                      <th className="py-2 px-1.5 text-right w-16 border-r border-slate-200">จำนวน (#1)</th>
+                      <th className="py-2 px-1.5 text-right w-16 border-r border-slate-200">จำนวน (#2)</th>
+                      <th className="py-2 px-2 text-right w-28 border-r border-slate-200">ราคา/หน่วย (#1)</th>
+                      <th className="py-2 px-2 text-right w-24 border-r border-slate-200">ราคา (#2)</th>
+                      <th className="py-2 px-2 text-right w-28">จำนวนเงิน (บาท)</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-200">
+                    {(printPOData.items || []).map((it: any, idx: number) => {
+                      // In lineItems edit form, column 5 (คัสซี / เลขตัวถัง) displays it.engine_no, and column 6 (เลขเครื่อง) displays it.chassis_no
+                      const displayChassis = it.engine_no || it.frame_no || "-"
+                      const displayEngine = it.chassis_no || "-"
 
-                        return (
-                          <tr key={idx} className="hover:bg-slate-50">
-                            <td className="py-1.5 px-2 text-center font-mono font-bold text-red-700 border-r border-slate-200">{it.item_code}</td>
-                            <td className="py-1.5 px-2 font-bold text-slate-800 border-r border-slate-200">{it.item_name}</td>
-                            <td className="py-1.5 px-1 text-center font-mono border-r border-slate-200">{it.color_code || "-"}</td>
-                            <td className="py-1.5 px-2 text-center font-mono border-r border-slate-200">{displayChassis}</td>
-                            <td className="py-1.5 px-2 text-center font-mono border-r border-slate-200">{displayEngine}</td>
-                            <td className="py-1.5 px-1.5 text-right font-mono font-bold border-r border-slate-200">{Number(it.qty1 ?? 0)}</td>
-                            <td className="py-1.5 px-1.5 text-right font-mono border-r border-slate-200">{Number(it.qty2 ?? 0)}</td>
-                            <td className="py-1.5 px-2 text-right font-mono font-bold border-r border-slate-200">{formatCurrency(it.unit_cost1 ?? 0)}</td>
-                            <td className="py-1.5 px-2 text-right font-mono border-r border-slate-200">{formatCurrency(it.unit_cost2 ?? 0)}</td>
-                            <td className="py-1.5 px-2 text-right font-mono font-bold text-slate-900">{formatCurrency(it.amount ?? 0)}</td>
-                          </tr>
-                        )
-                      })}
-                    </tbody>
-                  </table>
-                </div>
-              )}
+                      return (
+                        <tr key={idx} className="hover:bg-slate-50">
+                          <td className="py-1.5 px-2 text-center font-mono font-bold text-red-700 border-r border-slate-200">{it.item_code}</td>
+                          <td className="py-1.5 px-2 font-bold text-slate-800 border-r border-slate-200">{it.item_name}</td>
+                          <td className="py-1.5 px-1 text-center font-mono border-r border-slate-200">{it.color_code || "-"}</td>
+                          <td className="py-1.5 px-2 text-center font-mono border-r border-slate-200">{displayChassis}</td>
+                          <td className="py-1.5 px-2 text-center font-mono border-r border-slate-200">{displayEngine}</td>
+                          <td className="py-1.5 px-1.5 text-right font-mono font-bold border-r border-slate-200">{Number(it.qty1 ?? 0)}</td>
+                          <td className="py-1.5 px-1.5 text-right font-mono border-r border-slate-200">{Number(it.qty2 ?? 0)}</td>
+                          <td className="py-1.5 px-2 text-right font-mono font-bold border-r border-slate-200">{formatCurrency(it.unit_cost1 ?? 0)}</td>
+                          <td className="py-1.5 px-2 text-right font-mono border-r border-slate-200">{formatCurrency(it.unit_cost2 ?? 0)}</td>
+                          <td className="py-1.5 px-2 text-right font-mono font-bold text-slate-900">{formatCurrency(it.amount ?? 0)}</td>
+                        </tr>
+                      )
+                    })}
+                  </tbody>
+                </table>
+              </div>
 
               {/* Lower Section: Left = หมายเหตุ (Note Description), Right = Summary Totals */}
               <div className="pt-2 border-t flex flex-col sm:flex-row gap-4 justify-between items-start">
