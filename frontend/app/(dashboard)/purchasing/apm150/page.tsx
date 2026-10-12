@@ -223,7 +223,16 @@ export default function APM150Page() {
   const [vehicleLoading, setVehicleLoading] = useState(false)
 
   const [isPrintModalOpen, setIsPrintModalOpen] = useState(false)
+  const [printVoucherData, setPrintVoucherData] = useState<any | null>(null)
+  const [printLoading, setPrintLoading] = useState(false)
+
   const [isCancelModalOpen, setIsCancelModalOpen] = useState(false)
+  const [cancelNoteTarget, setCancelNoteTarget] = useState<DebitCreditNoteItem | null>(null)
+  const [isListCancelModalOpen, setIsListCancelModalOpen] = useState(false)
+
+  const [isCorrectModalOpen, setIsCorrectModalOpen] = useState(false)
+  const [correctDocInput, setCorrectDocInput] = useState("")
+
   const [submitting, setSubmitting] = useState(false)
   const [feedbackMsg, setFeedbackMsg] = useState<{ type: "success" | "error"; text: string } | null>(null)
 
@@ -702,7 +711,119 @@ export default function APM150Page() {
     })
   }
 
-  // Keyboard Navigation per Rule 10 (F1, F3, F5, F10, F12)
+  // ─── ACTION HANDLERS: PRINT PREVIEW (F8), CORRECT DOC (F5), CANCEL NOTE (F4) ───
+  const handleOpenPrintPreview = useCallback(async (docNo: number) => {
+    if (!docNo) return
+    setPrintLoading(true)
+    setIsPrintModalOpen(true)
+    try {
+      const res = await fetch(`${API_BASE}/api/purchasing/apm150/notes/${docNo}?company_code=${filterCompany}`)
+      if (res.ok) {
+        const json = await res.json()
+        if (json.success && json.note) {
+          setPrintVoucherData(json.note)
+          return
+        }
+      }
+      const found = notes.find(n => n.doc_no === docNo)
+      if (found) {
+        setPrintVoucherData({
+          doc_no: found.doc_no,
+          company_code: found.company_code,
+          branch_code: found.branch_code,
+          doc_code: found.doc_code,
+          process_date_formatted: found.process_date_formatted,
+          vendor_code: found.vendor_code,
+          vendor_name: found.vendor_name,
+          department_code: found.department_code,
+          note_type: found.note_type,
+          note_type_label: found.note_type === "C" ? "ใบลดหนี้ (Credit Note)" : "ใบเพิ่มหนี้ (Debit Note)",
+          total_amount: found.amount,
+          items: [{
+            seq_no: found.seq_no,
+            amount: found.amount,
+            vat_rate: 7,
+            vat_amount: found.vat_amount,
+            net_amount: found.net_amount,
+            ref_doc_no: found.ref_doc_no,
+            ref_doc_date_formatted: found.ref_doc_date_formatted,
+            narrative: found.narrative
+          }]
+        })
+      }
+    } catch (err) {
+      console.error("Error loading note for print:", err)
+    } finally {
+      setPrintLoading(false)
+    }
+  }, [filterCompany, notes])
+
+  const handleCorrectDocument = useCallback(async (docNoToLoad: number) => {
+    if (!docNoToLoad) return
+    setLoading(true)
+    try {
+      const res = await fetch(`${API_BASE}/api/purchasing/apm150/notes/${docNoToLoad}?company_code=${filterCompany}`)
+      if (res.ok) {
+        const json = await res.json()
+        if (json.success && json.note) {
+          const n = json.note
+          const actionCode = (n.doc_code && n.doc_code.length >= 3) ? n.doc_code.substring(2, 3) : "3"
+          setFormDocType(n.note_type === "C" ? "25" : "23")
+          setFormActionType((["1", "3", "4"].includes(actionCode) ? actionCode : "3") as "1" | "3" | "4")
+          setFormVendorCode(n.vendor_code || "")
+          setFormVendorName(n.vendor_name || "")
+          setFormDeptCode(n.department_code || "01")
+          setFormWarehouse("GD1")
+          setFormTaxInvNo(n.items?.[0]?.ref_doc_no || "")
+          setFormTaxInvDate(n.items?.[0]?.ref_doc_date_formatted || "12/10/26")
+          setFormTaxInvAmt(n.total_amount || 0)
+          setFormVatFlag("Y")
+          setFormVatRate(7)
+          setFormVatAmount(Math.round((n.total_amount || 0) * 0.07 * 100) / 100)
+          setFormDocNo(n.doc_no)
+          setFormProcessDate(n.process_date_formatted || "12/10/26")
+          setFormPeriod("10/26")
+          setViewMode("wizard")
+          setWizardStep(1)
+          setIsCorrectModalOpen(false)
+          setFeedbackMsg({ type: "success", text: `โหลดข้อมูลเอกสาร #${docNoToLoad} เพื่อแก้ไขเรียบร้อยแล้ว (F5 Correct Document)` })
+          return
+        }
+      }
+      alert(`ไม่พบเอกสาร #${docNoToLoad} ในระบบ`)
+    } catch (err) {
+      console.error("Error loading document for correction:", err)
+      alert(`เกิดข้อผิดพลาดในการดึงข้อมูลเอกสาร #${docNoToLoad}`)
+    } finally {
+      setLoading(false)
+    }
+  }, [filterCompany])
+
+  const handleCancelNote = useCallback(async () => {
+    if (!cancelNoteTarget) return
+    setSubmitting(true)
+    try {
+      const res = await fetch(`${API_BASE}/api/purchasing/apm150/notes/${cancelNoteTarget.doc_no}/cancel?company_code=${filterCompany}`, {
+        method: "POST"
+      })
+      if (res.ok) {
+        setFeedbackMsg({ type: "success", text: `ยกเลิกเอกสาร #${cancelNoteTarget.doc_no} เรียบร้อยแล้ว` })
+        setIsListCancelModalOpen(false)
+        setCancelNoteTarget(null)
+        fetchNotes()
+      } else {
+        const errJson = await res.json().catch(() => ({}))
+        alert(errJson.detail || "ไม่สามารถยกเลิกเอกสารได้")
+      }
+    } catch (err) {
+      console.error("Error cancelling note:", err)
+      alert("เกิดข้อผิดพลาดในการเชื่อมต่อเซิร์ฟเวอร์")
+    } finally {
+      setSubmitting(false)
+    }
+  }, [cancelNoteTarget, filterCompany, fetchNotes])
+
+  // Complete AS/400 Keyboard Navigation (Rule 10 & APM150 Standard)
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "F3") {
@@ -712,28 +833,75 @@ export default function APM150Page() {
         } else {
           router.push("/purchasing")
         }
-      } else if (e.key === "F1" && viewMode === "list") {
+      } else if (e.key === "F1") {
         e.preventDefault()
-        handleOpenCreateWizard()
-      } else if (e.key === "F5" && viewMode === "list") {
+        if (viewMode === "list") {
+          handleOpenCreateWizard()
+        } else if (viewMode === "wizard" && wizardStep === 2) {
+          handleProceedToStep3()
+        } else if (viewMode === "wizard" && wizardStep === 3) {
+          handleAutoAllocateWithAdvance()
+        }
+      } else if (e.key === "F2") {
         e.preventDefault()
-        fetchNotes()
-      } else if (e.key === "F12" && viewMode === "wizard") {
+        if (viewMode === "wizard" && wizardStep === 1) {
+          setIsVendorModalOpen(true)
+        } else if (viewMode === "wizard" && wizardStep === 2) {
+          handleOpenVehicleModal()
+        }
+      } else if (e.key === "F4") {
         e.preventDefault()
-        if (wizardStep === 2) setWizardStep(1)
-        else if (wizardStep === 3) setWizardStep(2)
-        else setViewMode("list")
-      } else if (e.key === "F10" && viewMode === "wizard") {
+        if (viewMode === "list") {
+          const target = notes.find(n => n.doc_no === selectedDocNo) || notes[0]
+          if (target && target.status !== "I") {
+            setCancelNoteTarget(target)
+            setIsListCancelModalOpen(true)
+          }
+        } else if (viewMode === "wizard" && wizardStep === 3) {
+          handleResetAllocations()
+        }
+      } else if (e.key === "F5") {
         e.preventDefault()
-        if (wizardStep === 1) handleProceedToStep2()
-        else if (wizardStep === 2) handleProceedToStep3()
-        else if (wizardStep === 3) handleSaveCompleteWorkflow()
+        if (viewMode === "list") {
+          fetchNotes()
+        } else if (viewMode === "wizard" && wizardStep === 1) {
+          setIsCorrectModalOpen(true)
+        }
+      } else if (e.key === "F8") {
+        e.preventDefault()
+        if (viewMode === "list") {
+          const targetDoc = selectedDocNo || (notes.length > 0 ? notes[0].doc_no : null)
+          if (targetDoc) handleOpenPrintPreview(targetDoc)
+        } else if (viewMode === "wizard" && formDocNo) {
+          handleOpenPrintPreview(formDocNo)
+        }
+      } else if (e.key === "F10") {
+        e.preventDefault()
+        if (viewMode === "wizard") {
+          if (wizardStep === 1) handleProceedToStep2()
+          else if (wizardStep === 2) handleProceedToStep3()
+          else if (wizardStep === 3) handleSaveCompleteWorkflow()
+        }
+      } else if (e.key === "F12") {
+        e.preventDefault()
+        if (viewMode === "list") {
+          fetchNotes()
+        } else if (viewMode === "wizard") {
+          if (wizardStep === 2) setWizardStep(1)
+          else if (wizardStep === 3) setWizardStep(2)
+          else setViewMode("list")
+        }
       }
     }
 
     window.addEventListener("keydown", handleKeyDown)
     return () => window.removeEventListener("keydown", handleKeyDown)
-  }, [viewMode, wizardStep, router, handleProceedToStep2, handleProceedToStep3, handleSaveCompleteWorkflow, handleOpenCreateWizard, fetchNotes])
+  }, [
+    viewMode, wizardStep, selectedDocNo, notes, formDocNo, router,
+    handleProceedToStep2, handleProceedToStep3, handleSaveCompleteWorkflow,
+    handleOpenCreateWizard, fetchNotes, handleAutoAllocateWithAdvance,
+    handleResetAllocations, handleOpenVehicleModal, handleOpenPrintPreview
+  ])
 
   return (
     <div className={`flex flex-col ${viewMode === "list" ? "h-full overflow-hidden" : "min-h-screen pb-24"} bg-slate-50 dark:bg-slate-950 font-sans`}>
@@ -899,23 +1067,24 @@ export default function APM150Page() {
                 <TableRow className="h-7 hover:bg-transparent">
                   <TableHead className="w-10 text-center font-bold">#</TableHead>
                   <TableHead className="w-14 text-center font-bold">สถานะ</TableHead>
-                  <TableHead className="w-28 text-center font-bold">ประเภทเอกสาร</TableHead>
-                  <TableHead className="w-24 text-center font-bold font-mono">เลขที่เอกสาร</TableHead>
-                  <TableHead className="w-24 text-center font-bold font-mono">วันที่ทำรายการ</TableHead>
-                  <TableHead className="w-20 text-center font-bold font-mono">รหัสผู้ขาย</TableHead>
-                  <TableHead className="min-w-[180px] font-bold">ชื่อผู้จำหน่าย / เจ้าหนี้</TableHead>
-                  <TableHead className="w-28 font-bold font-mono">เลขที่ใบกำกับ/ใบรับ</TableHead>
-                  <TableHead className="w-24 text-center font-bold font-mono">วันที่เอกสารเดิม</TableHead>
-                  <TableHead className="w-28 text-right font-bold font-mono">ยอดเงินปรับปรุง</TableHead>
-                  <TableHead className="w-24 text-right font-bold font-mono">ภาษี VAT</TableHead>
-                  <TableHead className="w-28 text-right font-bold font-mono text-emerald-600 dark:text-emerald-400">ยอดเงินสุทธิ</TableHead>
-                  <TableHead className="min-w-[160px] font-bold">คำอธิบาย / เหตุผล</TableHead>
+                  <TableHead className="w-24 text-center font-bold">ประเภทเอกสาร</TableHead>
+                  <TableHead className="w-20 text-center font-bold font-mono">เลขที่เอกสาร</TableHead>
+                  <TableHead className="w-20 text-center font-bold font-mono">วันที่ทำรายการ</TableHead>
+                  <TableHead className="w-16 text-center font-bold font-mono">รหัสผู้ขาย</TableHead>
+                  <TableHead className="min-w-[160px] font-bold">ชื่อผู้จำหน่าย / เจ้าหนี้</TableHead>
+                  <TableHead className="w-24 font-bold font-mono">เลขที่ใบกำกับ/ใบรับ</TableHead>
+                  <TableHead className="w-20 text-center font-bold font-mono">วันที่เอกสารเดิม</TableHead>
+                  <TableHead className="w-24 text-right font-bold font-mono">ยอดเงินปรับปรุง</TableHead>
+                  <TableHead className="w-20 text-right font-bold font-mono">ภาษี VAT</TableHead>
+                  <TableHead className="w-24 text-right font-bold font-mono text-emerald-600 dark:text-emerald-400">ยอดเงินสุทธิ</TableHead>
+                  <TableHead className="min-w-[140px] font-bold">คำอธิบาย / เหตุผล</TableHead>
+                  <TableHead className="w-28 text-center font-bold">การจัดการ</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {loading ? (
                   <TableRow>
-                    <TableCell colSpan={13} className="text-center py-16 text-muted-foreground">
+                    <TableCell colSpan={14} className="text-center py-16 text-muted-foreground">
                       <div className="flex flex-col items-center justify-center gap-2">
                         <RefreshCw className="h-5 w-5 animate-spin text-rose-500" />
                         <span>กำลังดึงข้อมูลใบลดหนี้ / ใบเพิ่มหนี้...</span>
@@ -924,7 +1093,7 @@ export default function APM150Page() {
                   </TableRow>
                 ) : paginatedNotes.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={13} className="text-center py-12 text-muted-foreground">
+                    <TableCell colSpan={14} className="text-center py-12 text-muted-foreground">
                       ไม่พบข้อมูลใบลดหนี้ / ใบเพิ่มหนี้ตามเงื่อนไขที่ระบุ
                     </TableCell>
                   </TableRow>
@@ -938,6 +1107,8 @@ export default function APM150Page() {
                           setSelectedDocNo(item.doc_no)
                           setSelectedNoteItem(item)
                         }}
+                        onDoubleClick={() => handleOpenPrintPreview(item.doc_no)}
+                        title="ดับเบิลคลิกเพื่อดูรายละเอียด / พิมพ์ซ้ำ (Enter)"
                         className={`h-8 cursor-pointer transition-colors border-b border-border/50 ${
                           isSelected
                             ? "bg-blue-50/80 dark:bg-blue-950/40 border-l-4 border-l-blue-600"
@@ -1000,6 +1171,41 @@ export default function APM150Page() {
                         <TableCell className="py-1 text-muted-foreground truncate max-w-[160px]">
                           {item.narrative || "-"}
                         </TableCell>
+                        <TableCell className="text-center py-1" onClick={(e) => e.stopPropagation()}>
+                          <div className="flex items-center justify-center gap-1.5">
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              title="พิมพ์ซ้ำ (Reprint / F8)"
+                              onClick={() => handleOpenPrintPreview(item.doc_no)}
+                              className="h-6 px-2 text-[11px] text-blue-600 border-blue-200 hover:bg-blue-50 flex items-center gap-1 font-medium"
+                            >
+                              <Printer className="w-3 h-3" />
+                              <span>พิมพ์ซ้ำ</span>
+                            </Button>
+
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              title="ขอยกเลิก (F4)"
+                              disabled={item.status === "I"}
+                              onClick={() => {
+                                setCancelNoteTarget(item)
+                                setIsListCancelModalOpen(true)
+                              }}
+                              className={`h-6 px-2 text-[11px] flex items-center gap-1 font-medium ${
+                                item.status === "I"
+                                  ? "text-slate-400 border-slate-200 cursor-not-allowed bg-slate-50"
+                                  : "text-rose-600 border-rose-200 hover:bg-rose-50"
+                              }`}
+                            >
+                              <XCircle className="w-3 h-3" />
+                              <span>ยกเลิก</span>
+                            </Button>
+                          </div>
+                        </TableCell>
                       </TableRow>
                     )
                   })
@@ -1044,12 +1250,51 @@ export default function APM150Page() {
               </div>
             </div>
 
-            <div className="flex items-center gap-2 px-3 py-1.5">
+            <div className="flex items-center gap-2 px-3 py-1.5 flex-wrap">
               <Button
                 variant="default"
                 size="sm"
-                onClick={handleOpenCreateWizard}
+                onClick={() => {
+                  const targetDoc = selectedDocNo || (notes.length > 0 ? notes[0].doc_no : null)
+                  if (targetDoc) handleOpenPrintPreview(targetDoc)
+                }}
                 className="bg-blue-600 hover:bg-blue-700 text-white font-semibold h-7 text-[11px] px-3 shadow-xs"
+              >
+                <Eye className="mr-1 h-3.5 w-3.5" /> ดูรายละเอียด (Enter)
+              </Button>
+
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  const targetDoc = selectedDocNo || (notes.length > 0 ? notes[0].doc_no : null)
+                  if (targetDoc) handleOpenPrintPreview(targetDoc)
+                }}
+                className="h-7 text-[11px] px-2.5 text-blue-700 dark:text-blue-400 border-blue-200 hover:bg-blue-50 font-medium"
+              >
+                <Printer className="mr-1 h-3.5 w-3.5" /> พิมพ์ซ้ำ (Reprint)
+              </Button>
+
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  const target = notes.find(n => n.doc_no === selectedDocNo) || notes[0]
+                  if (target) {
+                    setCancelNoteTarget(target)
+                    setIsListCancelModalOpen(true)
+                  }
+                }}
+                className="h-7 text-[11px] px-2.5 text-rose-700 dark:text-rose-400 border-rose-200 hover:bg-rose-50 font-medium"
+              >
+                <XCircle className="mr-1 h-3.5 w-3.5" /> ขอยกเลิก (F4)
+              </Button>
+
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleOpenCreateWizard}
+                className="h-7 text-[11px] px-3 font-semibold text-foreground border-border hover:bg-muted"
               >
                 <Plus className="mr-1 h-3.5 w-3.5" /> + เพิ่มรายการ (F1)
               </Button>
@@ -1069,15 +1314,19 @@ export default function APM150Page() {
                 onClick={fetchNotes}
                 className="h-7 text-[11px] px-2.5"
               >
-                <RefreshCw className={`mr-1 h-3 w-3 ${loading ? "animate-spin" : ""}`} /> รีเฟรช (F5)
+                <RefreshCw className={`mr-1 h-3 w-3 ${loading ? "animate-spin" : ""}`} /> รีเฟรช (F12)
               </Button>
+
+              <span className="text-[11px] text-muted-foreground ml-2 hidden sm:inline">
+                (ดับเบิลคลิกแถวในตารางเพื่อดูข้อมูลหรือพิมพ์ซ้ำ)
+              </span>
 
               <div className="flex-1" />
 
               <Button
                 variant="outline"
                 size="sm"
-                className="h-7 text-xs"
+                className="h-7 text-xs bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-300"
                 onClick={() => router.push("/purchasing")}
               >
                 <ArrowLeft className="mr-1 h-3 w-3" /> ออก (F3)
@@ -1205,6 +1454,30 @@ export default function APM150Page() {
                     <div className="flex items-center gap-2">
                       <span className="text-slate-500 font-mono text-xs">เลขที่เอกสาร:</span>
                       <strong className="font-mono text-sm text-blue-600 dark:text-blue-400">#{formDocNo}</strong>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setIsCorrectModalOpen(true)}
+                        className="h-6 px-2 text-[10px] text-amber-700 border-amber-300 hover:bg-amber-50"
+                        title="แก้ไขเอกสารเดิม (F5 Correct Document)"
+                      >
+                        <RotateCcw className="w-3 h-3 mr-1" />
+                        แก้ไขเอกสาร (F5)
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => {
+                          if (formDocNo) handleOpenPrintPreview(formDocNo)
+                        }}
+                        className="h-6 px-2 text-[10px] text-purple-700 border-purple-300 hover:bg-purple-50"
+                        title="พิมพ์ซ้ำ (F8 Reprint)"
+                      >
+                        <Printer className="w-3 h-3 mr-1" />
+                        พิมพ์ซ้ำ (F8)
+                      </Button>
                     </div>
                   </div>
 
@@ -1920,16 +2193,64 @@ export default function APM150Page() {
             STICKY FOOTER BAR FOR WIZARD MODE (RULE 10 COMPLIANCE)
         ═════════════════════════════════════════════════════════════ */}
         <div className="fixed bottom-0 left-0 right-0 border-t bg-background/95 backdrop-blur z-30 px-4 py-2 flex items-center justify-between shadow-lg">
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 flex-wrap">
             {wizardStep === 1 && (
-              <Button
-                size="sm"
-                onClick={handleProceedToStep2}
-                className="h-7 text-xs bg-blue-600 hover:bg-blue-700 text-white font-semibold gap-1.5 px-3 shadow-xs"
-              >
-                <span>ไปขั้นตอนที่ 2: ระบุสินค้า/รถยนต์ (Enter)</span>
-                <ArrowRight className="w-3.5 h-3.5" />
-              </Button>
+              <>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setViewMode("list")}
+                  className="h-7 text-xs gap-1.5"
+                >
+                  <ArrowLeft className="w-3.5 h-3.5" />
+                  <span>ย้อนกลับ (F12)</span>
+                </Button>
+
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={handleOpenVendorModal}
+                  className="h-7 text-xs gap-1.5 text-blue-700 dark:text-blue-400 border-blue-200 hover:bg-blue-50 font-medium"
+                >
+                  <Search className="w-3.5 h-3.5" />
+                  <span>ค้นหารหัส (F2)</span>
+                </Button>
+
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setIsCorrectModalOpen(true)}
+                  className="h-7 text-xs gap-1.5 text-amber-700 dark:text-amber-400 border-amber-300 hover:bg-amber-50 font-medium"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  <span>แก้ไขเอกสาร (F5)</span>
+                </Button>
+
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    if (formDocNo) handleOpenPrintPreview(formDocNo)
+                  }}
+                  className="h-7 text-xs gap-1.5 text-purple-700 dark:text-purple-400 border-purple-200 hover:bg-purple-50 font-medium"
+                >
+                  <Printer className="w-3.5 h-3.5" />
+                  <span>พิมพ์ซ้ำ (F8)</span>
+                </Button>
+
+                <Button
+                  size="sm"
+                  onClick={handleProceedToStep2}
+                  className="h-7 text-xs bg-blue-600 hover:bg-blue-700 text-white font-semibold gap-1.5 px-3 shadow-xs"
+                >
+                  <span>ไปขั้นตอนที่ 2 (Enter / F10)</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </Button>
+              </>
             )}
 
             {wizardStep === 2 && (
@@ -1943,12 +2264,24 @@ export default function APM150Page() {
                   <ArrowLeft className="w-3.5 h-3.5" />
                   <span>ย้อนกลับขั้นตอนที่ 1 (F12)</span>
                 </Button>
+
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={handleOpenVehicleModal}
+                  className="h-7 text-xs gap-1.5 text-blue-700 dark:text-blue-400 border-blue-200 hover:bg-blue-50 font-medium"
+                >
+                  <Search className="w-3.5 h-3.5" />
+                  <span>ค้นหารถยนต์ (F2)</span>
+                </Button>
+
                 <Button
                   size="sm"
                   onClick={handleProceedToStep3}
                   className="h-7 text-xs bg-blue-600 hover:bg-blue-700 text-white font-semibold gap-1.5 px-3 shadow-xs"
                 >
-                  <span>ไปขั้นตอนที่ 3: ตัดยอดใบรับของ (F10)</span>
+                  <span>เสร็จสิ้นรายการสินค้า (F1 / F10)</span>
                   <ArrowRight className="w-3.5 h-3.5" />
                 </Button>
               </>
@@ -1965,11 +2298,42 @@ export default function APM150Page() {
                   <ArrowLeft className="w-3.5 h-3.5" />
                   <span>ย้อนกลับขั้นตอนที่ 2 (F12)</span>
                 </Button>
+
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={handleAutoAllocateWithAdvance}
+                  className="h-7 text-xs gap-1.5 text-purple-700 dark:text-purple-400 border-purple-200 hover:bg-purple-50 font-medium"
+                >
+                  <span>ตัดยอดอัตโนมัติ (F1 Advance)</span>
+                </Button>
+
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={handleResetAllocations}
+                  className="h-7 text-xs gap-1.5 text-amber-700 dark:text-amber-400 border-amber-300 hover:bg-amber-50 font-medium"
+                >
+                  <span>ล้างยอดตัด (F4)</span>
+                </Button>
+
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setIsCancelModalOpen(true)}
+                  className="h-7 text-xs gap-1.5 text-rose-700 dark:text-rose-400 border-rose-200 hover:bg-rose-50 font-medium"
+                >
+                  <span>ยกเลิกเอกสาร (F24)</span>
+                </Button>
+
                 <Button
                   size="sm"
                   disabled={submitting}
                   onClick={handleSaveCompleteWorkflow}
-                  className="h-7 px-4 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shadow-xs gap-1.5"
+                  className="h-7 px-4 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-xs gap-1.5"
                 >
                   {submitting ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <FileCheck className="w-3.5 h-3.5" />}
                   <span>บันทึกข้อมูลสมบูรณ์ (F10)</span>
@@ -1982,7 +2346,7 @@ export default function APM150Page() {
           <Button
             variant="outline"
             size="sm"
-            className="h-7 text-xs"
+            className="h-7 text-xs bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-300"
             onClick={() => setViewMode("list")}
           >
             <ArrowLeft className="mr-1 h-3 w-3" /> ออก (F3)
@@ -2154,6 +2518,265 @@ export default function APM150Page() {
               }}
             >
               ยืนยันยกเลิกเอกสาร (F24)
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+      {/* ─────────────────────────────────────────────────────────────
+          MODAL: DEBIT / CREDIT NOTE VOUCHER PRINT PREVIEW (F8 REPRINT)
+      ───────────────────────────────────────────────────────────── */}
+      <Dialog open={isPrintModalOpen} onOpenChange={setIsPrintModalOpen}>
+        <DialogContent className="max-w-4xl text-xs max-h-[92vh] overflow-y-auto print:p-0 print:border-none print:shadow-none bg-white dark:bg-slate-900">
+          <DialogHeader className="print:hidden border-b pb-2">
+            <div className="flex items-center justify-between">
+              <DialogTitle className="text-sm font-bold flex items-center gap-2">
+                <Printer className="w-4 h-4 text-purple-600" />
+                <span>ตัวอย่างเอกสาร / พิมพ์ซ้ำ (F8 Reprint Voucher)</span>
+              </DialogTitle>
+              <div className="flex items-center gap-2">
+                <Button
+                  size="sm"
+                  onClick={() => window.print()}
+                  className="h-7 px-3 bg-purple-600 hover:bg-purple-700 text-white font-semibold text-xs gap-1.5"
+                >
+                  <Printer className="w-3.5 h-3.5" />
+                  <span>พิมพ์เอกสาร</span>
+                </Button>
+              </div>
+            </div>
+            <DialogDescription className="text-xs text-slate-500">
+              แบบฟอร์มใบลดหนี้ / ใบเพิ่มหนี้ตามมาตรฐาน AS/400 (APM150 / APM151)
+            </DialogDescription>
+          </DialogHeader>
+
+          {printLoading ? (
+            <div className="py-16 text-center text-muted-foreground flex flex-col items-center gap-2">
+              <RefreshCw className="w-5 h-5 animate-spin text-purple-600" />
+              <span>กำลังเตรียมข้อมูลเอกสารสำหรับพิมพ์...</span>
+            </div>
+          ) : printVoucherData ? (
+            <div className="p-4 space-y-4 font-sans text-slate-800 dark:text-slate-200 print:text-black">
+              {/* Voucher Header */}
+              <div className="border-b pb-3 flex justify-between items-start">
+                <div>
+                  <h2 className="text-base font-bold text-slate-900 dark:text-white print:text-black">
+                    บริษัท ระยองอีซูซุเซลส์ จำกัด (สำนักงานใหญ่)
+                  </h2>
+                  <p className="text-[11px] text-slate-500 print:text-slate-700">
+                    เลขประจำตัวผู้เสียภาษี 0215535000109 สาขาที่ 00000
+                  </p>
+                  <p className="text-[11px] text-slate-500 print:text-slate-700">
+                    222 หมู่ 2 ถนนสุขุมวิท ตำบลเนินพระ อำเภอเมืองระยอง จังหวัดระยอง 21000
+                  </p>
+                </div>
+                <div className="text-right">
+                  <span className="inline-block px-3 py-1 bg-purple-100 text-purple-800 border border-purple-300 font-bold rounded text-xs">
+                    {printVoucherData.note_type === "C" ? "ใบลดหนี้ / CREDIT NOTE" : "ใบเพิ่มหนี้ / DEBIT NOTE"}
+                  </span>
+                  <div className="mt-1 font-mono text-xs">
+                    <span className="text-slate-500">เลขที่: </span>
+                    <strong className="text-slate-900 dark:text-white print:text-black">#{printVoucherData.doc_no}</strong>
+                  </div>
+                  <div className="font-mono text-xs">
+                    <span className="text-slate-500">วันที่: </span>
+                    <span>{printVoucherData.process_date_formatted || "-"}</span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Vendor & Ref Info */}
+              <div className="grid grid-cols-2 gap-4 text-xs bg-slate-50 dark:bg-slate-800/40 p-3 rounded border border-slate-200 dark:border-slate-800">
+                <div>
+                  <span className="text-slate-500 block text-[10px]">ผู้จำหน่าย / เจ้าหนี้:</span>
+                  <strong className="font-mono text-blue-700 dark:text-blue-400 font-bold">{printVoucherData.vendor_code}</strong>
+                  <span className="ml-2 font-medium">{printVoucherData.vendor_name}</span>
+                </div>
+                <div>
+                  <span className="text-slate-500 block text-[10px]">อ้างอิงใบกำกับภาษี / ใบรับของเดิม:</span>
+                  <span className="font-mono font-bold">{printVoucherData.items?.[0]?.ref_doc_no || "-"}</span>
+                  <span className="ml-2 text-slate-500">ลงวันที่: {printVoucherData.items?.[0]?.ref_doc_date_formatted || "-"}</span>
+                </div>
+              </div>
+
+              {/* Items Table */}
+              <div className="border border-slate-200 dark:border-slate-800 rounded overflow-hidden">
+                <table className="w-full text-xs">
+                  <thead className="bg-slate-100 dark:bg-slate-800 font-bold border-b">
+                    <tr className="h-7 text-left">
+                      <th className="p-1.5 text-center w-10">ลำดับ</th>
+                      <th className="p-1.5 min-w-[140px]">เลขคัสซี / ตัวถัง</th>
+                      <th className="p-1.5 min-w-[120px]">เลขเครื่องยนต์</th>
+                      <th className="p-1.5">รหัสสินค้า / สี</th>
+                      <th className="p-1.5 text-center w-16">จำนวน</th>
+                      <th className="p-1.5 text-right w-28">ราคาต่อหน่วย</th>
+                      <th className="p-1.5 text-right w-28">จำนวนเงิน</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
+                    {printVoucherData.items && printVoucherData.items.length > 0 ? (
+                      printVoucherData.items.map((it: any, idx: number) => (
+                        <tr key={`print-it-${idx}`} className="h-7">
+                          <td className="p-1.5 text-center font-mono">{idx + 1}</td>
+                          <td className="p-1.5 font-mono font-medium">{it.chassis_no || "-"}</td>
+                          <td className="p-1.5 font-mono">{it.engine_no || "-"}</td>
+                          <td className="p-1.5">{it.product_code || "-"} {it.color_code ? `(${it.color_code})` : ""}</td>
+                          <td className="p-1.5 text-center font-mono">{it.qty1 || 1}</td>
+                          <td className="p-1.5 text-right font-mono">{formatCurrency(it.amount || 0)}</td>
+                          <td className="p-1.5 text-right font-mono font-bold">{formatCurrency(it.amount || 0)}</td>
+                        </tr>
+                      ))
+                    ) : (
+                      <tr className="h-7">
+                        <td className="p-1.5 text-center font-mono">1</td>
+                        <td className="p-1.5 font-mono font-medium">-</td>
+                        <td className="p-1.5 font-mono">-</td>
+                        <td className="p-1.5">ปรับปรุงยอดหนี้ตามเอกสาร</td>
+                        <td className="p-1.5 text-center font-mono">1</td>
+                        <td className="p-1.5 text-right font-mono">{formatCurrency(printVoucherData.total_amount)}</td>
+                        <td className="p-1.5 text-right font-mono font-bold">{formatCurrency(printVoucherData.total_amount)}</td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+
+              {/* Totals Summary */}
+              <div className="flex justify-between items-end pt-2 border-t">
+                <div className="text-xs space-y-1">
+                  <span className="text-slate-500 block text-[11px]">จำนวนเงินตัวอักษร:</span>
+                  <strong className="text-blue-700 dark:text-blue-400">
+                    ({printVoucherData.total_amount ? thaiBahtText(Math.round(printVoucherData.total_amount * 1.07 * 100) / 100) : "ศูนย์บาทถ้วน"})
+                  </strong>
+                </div>
+                <div className="w-64 space-y-1 text-xs">
+                  <div className="flex justify-between">
+                    <span className="text-slate-500">มูลค่ารวมก่อนภาษี:</span>
+                    <span className="font-mono">{formatCurrency(printVoucherData.total_amount || 0)} บาท</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-slate-500">ภาษีมูลค่าเพิ่ม (7%):</span>
+                    <span className="font-mono">{formatCurrency(Math.round(printVoucherData.total_amount * 0.07 * 100) / 100)} บาท</span>
+                  </div>
+                  <div className="flex justify-between pt-1 border-t font-bold text-sm text-emerald-600 dark:text-emerald-400">
+                    <span>ยอดเงินสุทธิ:</span>
+                    <span className="font-mono">{formatCurrency(Math.round(printVoucherData.total_amount * 1.07 * 100) / 100)} บาท</span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Signatures */}
+              <div className="grid grid-cols-3 gap-4 pt-6 text-center text-xs">
+                <div className="border-t border-slate-300 dark:border-slate-700 pt-2">
+                  <p className="font-medium text-slate-700 dark:text-slate-300">ผู้จัดทำ</p>
+                  <p className="text-[10px] text-slate-400 mt-4">(....................................................)</p>
+                </div>
+                <div className="border-t border-slate-300 dark:border-slate-700 pt-2">
+                  <p className="font-medium text-slate-700 dark:text-slate-300">ผู้ตรวจสอบ</p>
+                  <p className="text-[10px] text-slate-400 mt-4">(....................................................)</p>
+                </div>
+                <div className="border-t border-slate-300 dark:border-slate-700 pt-2">
+                  <p className="font-medium text-slate-700 dark:text-slate-300">ผู้มีอำนาจอนุมัติ</p>
+                  <p className="text-[10px] text-slate-400 mt-4">(....................................................)</p>
+                </div>
+              </div>
+            </div>
+          ) : (
+            <div className="py-12 text-center text-slate-500">ไม่พบข้อมูลเอกสาร</div>
+          )}
+
+          <DialogFooter className="print:hidden border-t pt-2">
+            <Button variant="outline" size="sm" onClick={() => setIsPrintModalOpen(false)}>
+              ปิดหน้าต่าง (F12)
+            </Button>
+            <Button
+              size="sm"
+              onClick={() => window.print()}
+              className="bg-purple-600 hover:bg-purple-700 text-white font-semibold text-xs gap-1.5"
+            >
+              <Printer className="w-3.5 h-3.5" />
+              <span>พิมพ์เอกสาร</span>
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* ─────────────────────────────────────────────────────────────
+          MODAL: CANCEL NOTE CONFIRMATION (F4 CANCEL)
+      ───────────────────────────────────────────────────────────── */}
+      <Dialog open={isListCancelModalOpen} onOpenChange={setIsListCancelModalOpen}>
+        <DialogContent className="max-w-md text-xs">
+          <DialogHeader>
+            <DialogTitle className="text-sm font-bold text-rose-600 flex items-center gap-2">
+              <AlertTriangle className="w-5 h-5 text-rose-600" />
+              <span>ยืนยันยกเลิกเอกสาร (F4 Cancel Note)</span>
+            </DialogTitle>
+            <DialogDescription className="text-xs text-slate-600 dark:text-slate-400">
+              คุณต้องการยกเลิกเอกสารเลขที่ <strong className="text-foreground">#{cancelNoteTarget?.doc_no}</strong> ({cancelNoteTarget?.note_type === "C" ? "ใบลดหนี้" : "ใบเพิ่มหนี้"}) ของผู้ขาย <strong className="text-foreground">{cancelNoteTarget?.vendor_name}</strong> ใช่หรือไม่?
+            </DialogDescription>
+          </DialogHeader>
+
+          <DialogFooter className="gap-2">
+            <Button variant="outline" size="sm" onClick={() => setIsListCancelModalOpen(false)}>
+              ปิด (F12)
+            </Button>
+            <Button
+              variant="destructive"
+              size="sm"
+              disabled={submitting}
+              onClick={handleCancelNote}
+            >
+              {submitting ? "กำลังยกเลิก..." : "ยืนยันยกเลิกเอกสาร (F4)"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* ─────────────────────────────────────────────────────────────
+          MODAL: CORRECT DOCUMENT (F5)
+      ───────────────────────────────────────────────────────────── */}
+      <Dialog open={isCorrectModalOpen} onOpenChange={setIsCorrectModalOpen}>
+        <DialogContent className="max-w-sm text-xs">
+          <DialogHeader>
+            <DialogTitle className="text-sm font-bold flex items-center gap-2">
+              <RotateCcw className="w-4 h-4 text-amber-600" />
+              <span>แก้ไขเอกสารเดิม (F5 Correct Document)</span>
+            </DialogTitle>
+            <DialogDescription className="text-xs text-slate-600 dark:text-slate-400">
+              ป้อนเลขที่เอกสาร (Document Number) ที่ต้องการดึงข้อมูลเดิมจากระบบขึ้นมาตรวจสอบหรือแก้ไข
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="py-2">
+            <label className="text-slate-600 dark:text-slate-400 font-medium block mb-1">
+              เลขที่เอกสาร:
+            </label>
+            <Input
+              type="number"
+              value={correctDocInput}
+              onChange={(e) => setCorrectDocInput(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && correctDocInput) {
+                  handleCorrectDocument(Number(correctDocInput))
+                }
+              }}
+              placeholder="ระบุเลขที่เอกสาร..."
+              className="h-8 font-mono text-sm"
+              autoFocus
+            />
+          </div>
+
+          <DialogFooter className="gap-2">
+            <Button variant="outline" size="sm" onClick={() => setIsCorrectModalOpen(false)}>
+              ยกเลิก (F12)
+            </Button>
+            <Button
+              size="sm"
+              className="bg-amber-600 hover:bg-amber-700 text-white font-semibold"
+              onClick={() => {
+                if (correctDocInput) handleCorrectDocument(Number(correctDocInput))
+              }}
+            >
+              ดึงข้อมูลเอกสาร (Enter)
             </Button>
           </DialogFooter>
         </DialogContent>
