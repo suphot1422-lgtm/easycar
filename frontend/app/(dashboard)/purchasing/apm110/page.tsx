@@ -877,7 +877,7 @@ export default function APM110Page() {
           engine_no: it.engine_no || "",
           color_code: it.color_code || "",
           note: it.note || "",
-          status: "A"
+          status: it.status || "A"
         }))
       }
 
@@ -1215,13 +1215,14 @@ export default function APM110Page() {
                   <TableHead className="w-20 text-center font-semibold text-[11px]">ภาษีมูลค่าเพิ่ม</TableHead>
                   <TableHead className="w-28 text-right font-semibold text-[11px] font-mono">จำนวนเงิน (บาท)</TableHead>
                   <TableHead className="min-w-[150px] font-semibold text-[11px]">หมายเหตุ</TableHead>
+                  <TableHead className="w-20 text-center font-semibold text-[11px]">สถานะ</TableHead>
                 </TableRow>
               </TableHeader>
 
               <TableBody>
                 {loading ? (
                   <TableRow>
-                    <TableCell colSpan={10} className="h-64 text-center text-xs text-muted-foreground">
+                    <TableCell colSpan={11} className="h-64 text-center text-xs text-muted-foreground">
                       <div className="flex flex-col items-center justify-center gap-2">
                         <RefreshCw className="h-5 w-5 animate-spin text-red-600" />
                         <span>กำลังดึงข้อมูลใบสั่งซื้อ...</span>
@@ -1230,7 +1231,7 @@ export default function APM110Page() {
                   </TableRow>
                 ) : paginatedOrders.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={10} className="h-64 text-center text-xs text-muted-foreground">
+                    <TableCell colSpan={11} className="h-64 text-center text-xs text-muted-foreground">
                       ไม่พบข้อมูลใบสั่งซื้อตามเงื่อนไขที่ระบุ
                     </TableCell>
                   </TableRow>
@@ -1308,6 +1309,17 @@ export default function APM110Page() {
                         </TableCell>
                         <TableCell className="text-muted-foreground truncate max-w-[200px]">
                           {ord.remark || ord.dept_name || "-"}
+                        </TableCell>
+                        <TableCell className="text-center font-semibold">
+                          {ord.status === "I" ? (
+                            <Badge variant="destructive" className="text-[10px] px-2 py-0.5 bg-rose-100 text-rose-800 border-rose-300 hover:bg-rose-100 font-medium">
+                              ยกเลิก
+                            </Badge>
+                          ) : (
+                            <Badge variant="outline" className="text-[10px] px-2 py-0.5 bg-emerald-50 text-emerald-700 border-emerald-300 font-medium">
+                              ปกติ
+                            </Badge>
+                          )}
                         </TableCell>
                       </TableRow>
                     )
@@ -1817,6 +1829,7 @@ export default function APM110Page() {
                       <TableHead className="w-14 text-right px-0.5 py-1.5 text-[11px]">ราคา (#2)</TableHead>
                       <TableHead className="w-24 text-right px-1.5 py-1.5 text-[11px]">จำนวนเงิน (บาท)</TableHead>
                       <TableHead className="w-28 text-left px-1.5 py-1.5 text-[11px]">คำอธิบายรายการ</TableHead>
+                      <TableHead className="w-20 text-center px-1 py-1.5 text-[11px]">สถานะ</TableHead>
                       <TableHead className="w-8 text-center px-0.5 py-1.5 text-[11px]">ลบ</TableHead>
                     </TableRow>
                   </TableHeader>
@@ -1824,7 +1837,7 @@ export default function APM110Page() {
                   <TableBody className="text-xs divide-y divide-slate-200 dark:divide-slate-800">
                     {displayedLineItems.length === 0 ? (
                       <TableRow>
-                        <TableCell colSpan={13} className="text-center py-10 text-slate-500">
+                        <TableCell colSpan={14} className="text-center py-10 text-slate-500">
                           <div className="flex flex-col items-center justify-center gap-2">
                             <span>ยังไม่มีรายการสินค้า</span>
                             <Button
@@ -1983,7 +1996,24 @@ export default function APM110Page() {
                               />
                             </TableCell>
 
-                            {/* 13. ลบ */}
+                            {/* 13. สถานะ (STSOM3) */}
+                            <TableCell className="text-center px-1 py-1">
+                              <select
+                                value={item.status || "A"}
+                                onChange={(e) => handleUpdateItemField(targetIndex, "status", e.target.value)}
+                                className={cn(
+                                  "h-7 text-xs font-semibold rounded border px-1.5 py-0 w-full focus:outline-none focus:ring-1 focus:ring-blue-500 cursor-pointer transition-colors",
+                                  item.status === "I"
+                                    ? "bg-rose-50 text-rose-700 border-rose-300 dark:bg-rose-950/40 dark:text-rose-400 dark:border-rose-800"
+                                    : "bg-emerald-50 text-emerald-700 border-emerald-300 dark:bg-emerald-950/40 dark:text-emerald-400 dark:border-emerald-800"
+                                )}
+                              >
+                                <option value="A" className="text-emerald-700 bg-white dark:bg-slate-900 font-medium">ปกติ</option>
+                                <option value="I" className="text-rose-700 bg-white dark:bg-slate-900 font-medium">ยกเลิก</option>
+                              </select>
+                            </TableCell>
+
+                            {/* 14. ลบ */}
                             <TableCell className="text-center px-0.5 py-1">
                               <Button
                                 type="button"

@@ -797,7 +797,7 @@ def list_apm110_orders(
             conditions.append('(TRIM(ot3."DCDOT3") != \'501\')')
 
     if isinstance(status, str) and status.strip():
-        conditions.append('COALESCE(ot3."STSOT3", \'A\') = :st')
+        conditions.append("COALESCE(NULLIF(TRIM(ot3.\"STSOT3\"), ''), (SELECT TRIM(om3.\"STSOM3\") FROM iszdta.\"BIKOM3\" om3 WHERE om3.\"ORDOM3\" = ot3.\"ORDOT3\" ORDER BY om3.\"SEQOM3\" ASC LIMIT 1), 'A') = :st")
         params["st"] = status.strip().upper()
 
     if isinstance(search, str) and search.strip():
@@ -817,7 +817,7 @@ def list_apm110_orders(
 
     sql = text(f"""
         SELECT 
-            COALESCE(ot3."STSOT3", 'A') AS status,
+            COALESCE(NULLIF(TRIM(ot3."STSOT3"), ''), (SELECT TRIM(om3."STSOM3") FROM iszdta."BIKOM3" om3 WHERE om3."ORDOM3" = ot3."ORDOT3" ORDER BY om3."SEQOM3" ASC LIMIT 1), 'A') AS status,
             ot3."YAROT3" AS fiscal_year,
             TRIM(ot3."CMPOT3") AS company_code,
             TRIM(ot3."BRNOT3") AS branch_code,
@@ -1129,12 +1129,16 @@ def create_apm110_order(req: APM110OrderCreate, db: Session = Depends(get_db)):
     clean_ds2 = (desc_chunks[1] if len(desc_chunks) > 1 else "")[:30]
     clean_ds3 = (desc_chunks[2] if len(desc_chunks) > 2 else "")[:30]
 
+    # Determine overall status: if all items are 'I', order is 'I', otherwise 'A'
+    all_cancelled = bool(req.items and all((it.status or "A").strip().upper() == "I" for it in req.items))
+    header_status = "I" if all_cancelled else "A"
+
     try:
         if req.is_edit and po_num:
             # Update existing BIKOT3
             sql_upd_ot3 = text("""
                 UPDATE iszdta."BIKOT3"
-                SET "ODTOT3" = :odt, "DEPOT3" = :dep, "VNOOT3" = :vno, "CRTOT3" = :crt,
+                SET "STSOT3" = :sts, "ODTOT3" = :odt, "DEPOT3" = :dep, "VNOOT3" = :vno, "CRTOT3" = :crt,
                     "QO1OT3" = :qty, "UC1OT3" = :amt, "CYTOT3" = :cur, "CYROT3" = :exg,
                     "TWHOT3" = :twh, "STOOT3" = :sto, "SBNOT3" = :sbn, "ORTOT3" = :ort,
                     "AREOT3" = :are, "SUBOT3" = :sub, "AMPOT3" = :amp, "LCOT3" = :lc,
@@ -1145,7 +1149,7 @@ def create_apm110_order(req: APM110OrderCreate, db: Session = Depends(get_db)):
                 WHERE "ORDOT3" = :ord
             """)
             db.execute(sql_upd_ot3, {
-                "ord": po_num, "odt": order_date_num, "dep": clean_dep,
+                "ord": po_num, "sts": header_status, "odt": order_date_num, "dep": clean_dep,
                 "vno": clean_vno, "crt": req.credit_term, "qty": total_qty,
                 "amt": total_amount, "cur": clean_cur, "exg": req.exchange_rate,
                 "twh": clean_twh, "sto": clean_sto, "sbn": clean_sbn, "ort": clean_ort,
@@ -1169,7 +1173,7 @@ def create_apm110_order(req: APM110OrderCreate, db: Session = Depends(get_db)):
                     "PRDOT3", "COLOT3", "STYOT3", "SEROT3", "NTEOT3",
                     "PRTOT3", "USROT3", "DS1OT3", "DS2OT3", "DS3OT3"
                 ) VALUES (
-                    'A', :yar, :cmp, :brn, :dcd, :ord, 1,
+                    :sts, :yar, :cmp, :brn, :dcd, :ord, 1,
                     :odt, :dep, :vno, :crt, :qty, :amt,
                     :cur, :exg, :twh, :sto, :sbn, :ort,
                     :are, :sub, :amp, :lc, :sdt, :cno, :rec,
@@ -1178,7 +1182,7 @@ def create_apm110_order(req: APM110OrderCreate, db: Session = Depends(get_db)):
                 )
             """)
             db.execute(sql_ins_ot3, {
-                "yar": year_val, "cmp": clean_cmp, "brn": clean_brn, "dcd": clean_dcd, "ord": po_num, "odt": order_date_num,
+                "sts": header_status, "yar": year_val, "cmp": clean_cmp, "brn": clean_brn, "dcd": clean_dcd, "ord": po_num, "odt": order_date_num,
                 "dep": clean_dep, "vno": clean_vno, "crt": req.credit_term,
                 "qty": total_qty, "amt": total_amount, "cur": clean_cur,
                 "exg": req.exchange_rate, "twh": clean_twh,
@@ -1202,7 +1206,7 @@ def create_apm110_order(req: APM110OrderCreate, db: Session = Depends(get_db)):
                 "AREOM3", "SUBOM3", "AMPOM3", "LCOM3", "SDTOM3", "CNOOM3", "RECOM3",
                 "DS1OM3", "DS2OM3", "DS3OM3"
             ) VALUES (
-                'A', :yar, :cmp, :brn, :dcd, :ord, :seq,
+                :sts, :yar, :cmp, :brn, :dcd, :ord, :seq,
                 :odt, :dep, :vno, :crt, :prc, :prd,
                 :col, :sty, :ser, :q1, :q2, :u1,
                 :u2, :cur, :exg, :twh, :nte, :ort,
@@ -1214,7 +1218,11 @@ def create_apm110_order(req: APM110OrderCreate, db: Session = Depends(get_db)):
         for idx, item in enumerate(req.items, start=1):
             item_brn = (item.branch_code.strip() if item.branch_code else clean_brn)[:2]
             item_dep = (item.dept_code.strip() if item.dept_code else clean_dep)[:2]
+            item_sts = (item.status or "A").strip().upper()[:1]
+            if item_sts not in ("A", "I"):
+                item_sts = "A"
             db.execute(sql_ins_om3, {
+                "sts": item_sts,
                 "yar": year_val, "cmp": clean_cmp, "brn": item_brn,
                 "dcd": clean_dcd, "ord": po_num,
                 "seq": item.seq_no if item.seq_no > 0 else idx,

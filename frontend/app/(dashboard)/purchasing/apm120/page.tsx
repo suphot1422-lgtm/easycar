@@ -611,7 +611,7 @@ export default function APM120Page() {
                 >
                   <option value="ALL">-- ทุกสถานะ --</option>
                   <option value="A">ปกติ (Active)</option>
-                  <option value="I">ยกเลิกแล้ว (Inactive)</option>
+                  <option value="I">ยกเลิก (Inactive)</option>
                 </select>
               </div>
 
@@ -708,7 +708,7 @@ export default function APM120Page() {
                           <TableCell className="text-center">
                             {isCancelled ? (
                               <Badge variant="destructive" className="text-[10px] px-2 py-0.5 bg-rose-100 text-rose-800 border-rose-300 hover:bg-rose-100">
-                                ยกเลิกแล้ว
+                                ยกเลิก
                               </Badge>
                             ) : (
                               <Badge variant="outline" className="text-[10px] px-2 py-0.5 bg-emerald-50 text-emerald-700 border-emerald-300">
@@ -898,7 +898,7 @@ export default function APM120Page() {
                 <span className="text-xs text-slate-500 font-mono">[APM120]</span>
                 {orderStatus === "I" ? (
                   <Badge variant="destructive" className="text-xs bg-rose-100 text-rose-800 border-rose-300">
-                    ยกเลิกแล้ว
+                    ยกเลิก
                   </Badge>
                 ) : (
                   <Badge variant="outline" className="text-xs bg-emerald-50 text-emerald-700 border-emerald-300">
@@ -1361,7 +1361,7 @@ export default function APM120Page() {
             </Button>
 
             <div className="text-[11px] text-slate-500 font-mono">
-              Entry User : Admin : {poDate} | Status : {orderStatus === "I" ? "ยกเลิกแล้ว (Inactive)" : "ปกติ (Active)"}
+              Entry User : Admin : {poDate} | Status : {orderStatus === "I" ? "ยกเลิก (Inactive)" : "ปกติ (Active)"}
             </div>
 
             <div className="flex items-center gap-2">
