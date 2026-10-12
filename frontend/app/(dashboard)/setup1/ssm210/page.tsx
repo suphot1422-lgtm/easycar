@@ -817,79 +817,83 @@ export default function SSM210Page() {
           <div className="flex items-center gap-3 text-[10px]" />
 
           {/* Row 4: Document Balance Left */}
-          {formStep !== "input" && (
-            <>
-              <span className="text-right font-semibold text-muted-foreground">ยอดเงินเอกสารคงเหลือ</span>
-              <div className="h-7 flex items-center">
-                <span className="font-mono font-bold text-amber-600 dark:text-amber-400 text-sm">
-                  {fmtAmt(docBalanceLeft ?? (parseFloat(docAmt.replace(/,/g, "")) || 0))}
-                </span>
-              </div>
-              <div className="flex items-center gap-3 text-[10px]" />
-            </>
-          )}
+          <span className={cn("text-right font-semibold text-muted-foreground", formStep === "input" && "invisible")}>
+            ยอดเงินเอกสารคงเหลือ
+          </span>
+          <div className={cn("h-7 flex items-center", formStep === "input" && "invisible")}>
+            <span className="font-mono font-bold text-amber-600 dark:text-amber-400 text-sm">
+              {fmtAmt(docBalanceLeft ?? (parseFloat(docAmt.replace(/,/g, "")) || 0))}
+            </span>
+          </div>
+          <div className="flex items-center gap-3 text-[10px]" />
 
           {/* Row 5: Refer Record No. */}
-          {formStep !== "input" && (
-            <>
-              <span className="text-right font-semibold">อ้างอิงลำดับที่</span>
-              <Input
-                ref={referRecNoRef}
-                className="h-7 text-xs font-mono border-primary ring-1 ring-primary bg-primary/5"
-                value={referRecNo}
-                onChange={e => {
-                  const val = e.target.value
-                  setReferRecNo(val)
-                  setSaveError("")
-                  setSuccessMsg("")
-                  resolveReferRec(val)
-                }}
-                onKeyDown={e => e.key === "Enter" && handleAdjustEnter()}
-                maxLength={3}
-              />
-              <div className="flex items-center gap-2 text-xs">
-                {selectedRow && (
-                  <>
-                    <span className="text-muted-foreground text-[11px]">ยอดหนี้ก่อนตัด :</span>
-                    <span className="font-mono font-bold text-foreground">
-                      {fmtAmt(selectedRow.balance)}
-                    </span>
-                  </>
-                )}
-              </div>
-            </>
-          )}
+          <span className={cn("text-right font-semibold", formStep === "input" && "invisible")}>
+            อ้างอิงลำดับที่
+          </span>
+          <Input
+            ref={referRecNoRef}
+            className={cn(
+              "h-7 text-xs font-mono border-primary ring-1 ring-primary bg-primary/5",
+              formStep === "input" && "invisible pointer-events-none"
+            )}
+            value={referRecNo}
+            onChange={e => {
+              const val = e.target.value
+              setReferRecNo(val)
+              setSaveError("")
+              setSuccessMsg("")
+              resolveReferRec(val)
+            }}
+            onKeyDown={e => e.key === "Enter" && handleAdjustEnter()}
+            maxLength={3}
+            disabled={formStep === "input"}
+            tabIndex={formStep === "input" ? -1 : undefined}
+          />
+          <div className={cn("flex items-center gap-2 text-xs", formStep === "input" && "invisible")}>
+            {selectedRow && (
+              <>
+                <span className="text-muted-foreground text-[11px]">ยอดหนี้ก่อนตัด :</span>
+                <span className="font-mono font-bold text-foreground">
+                  {fmtAmt(selectedRow.balance)}
+                </span>
+              </>
+            )}
+          </div>
 
           {/* Row 6: Adjust Amount + Sales Invoice After Balance ด้านข้าง */}
-          {formStep !== "input" && (
-            <>
-              <span className="text-right font-semibold">จำนวนเงินตัดยอด</span>
-              <Input
-                ref={adjRef}
-                className="h-7 text-xs text-right font-mono border-primary ring-1 ring-primary bg-primary/5"
-                value={adjAmt}
-                onChange={e => { setAdjAmt(e.target.value); setSaveError(""); setSuccessMsg("") }}
-                onFocus={(e) => e.target.select()}
-                onBlur={() => {
-                  if (adjAmt.trim()) {
-                    const val = parseFloat(adjAmt.replace(/,/g, ""))
-                    if (!isNaN(val)) setAdjAmt(fmtAmt(val))
-                  }
-                }}
-                onKeyDown={e => e.key === "Enter" && handleAdjustEnter()}
-              />
-              <div className="flex items-center gap-2 text-xs">
-                {selectedRow && (
-                  <>
-                    <span className="text-muted-foreground text-[11px]">ยอดหนี้ยกไปหลังตัด :</span>
-                    <span className="font-mono font-bold text-foreground">
-                      {fmtAmt(Math.max(0, Math.round((Math.abs(selectedRow.balance) - (parseFloat(adjAmt.replace(/,/g, "")) || 0)) * 100) / 100))}
-                    </span>
-                  </>
-                )}
-              </div>
-            </>
-          )}
+          <span className={cn("text-right font-semibold", formStep === "input" && "invisible")}>
+            จำนวนเงินตัดยอด
+          </span>
+          <Input
+            ref={adjRef}
+            className={cn(
+              "h-7 text-xs text-right font-mono border-primary ring-1 ring-primary bg-primary/5",
+              formStep === "input" && "invisible pointer-events-none"
+            )}
+            value={adjAmt}
+            onChange={e => { setAdjAmt(e.target.value); setSaveError(""); setSuccessMsg("") }}
+            onFocus={(e) => e.target.select()}
+            onBlur={() => {
+              if (adjAmt.trim()) {
+                const val = parseFloat(adjAmt.replace(/,/g, ""))
+                if (!isNaN(val)) setAdjAmt(fmtAmt(val))
+              }
+            }}
+            onKeyDown={e => e.key === "Enter" && handleAdjustEnter()}
+            disabled={formStep === "input"}
+            tabIndex={formStep === "input" ? -1 : undefined}
+          />
+          <div className={cn("flex items-center gap-2 text-xs", formStep === "input" && "invisible")}>
+            {selectedRow && (
+              <>
+                <span className="text-muted-foreground text-[11px]">ยอดหนี้ยกไปหลังตัด :</span>
+                <span className="font-mono font-bold text-foreground">
+                  {fmtAmt(Math.max(0, Math.round((Math.abs(selectedRow.balance) - (parseFloat(adjAmt.replace(/,/g, "")) || 0)) * 100) / 100))}
+                </span>
+              </>
+            )}
+          </div>
 
         </div>
       </div>
