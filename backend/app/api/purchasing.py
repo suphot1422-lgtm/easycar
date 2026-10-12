@@ -1563,7 +1563,8 @@ def list_apm130_receipts(
             COALESCE(m4."UC1OM4", 0) AS unit_cost,
             COALESCE(m4."AC1OM4", m4."UC1OM4" * m4."QR1OM4", 0) AS received_amount,
             TRIM(m4."TWHOM4") AS warehouse_code,
-            TRIM(m4."USROM4") AS created_by
+            TRIM(m4."USROM4") AS created_by,
+            (SELECT TRIM(ot."RECOT3") FROM iszdta."BIKOT3" ot WHERE ot."ORDOT3" = m4."RDNOM4" LIMIT 1) AS vat_flag
         FROM iszdta."BIKOM4" m4
         LEFT JOIN iszdta."BIKVM1" v ON TRIM(m4."VNOOM4") = TRIM(v."VNOVM1")
         LEFT JOIN iszdta."BIKPM1" p ON TRIM(m4."PRDOM4") = TRIM(p."ITNPM1")
@@ -1575,6 +1576,8 @@ def list_apm130_receipts(
     rows = db.execute(sql_data, params).mappings().fetchall()
     items = []
     total_received_amount = 0.0
+    total_before_vat = 0.0
+    total_after_vat = 0.0
 
     for r in rows:
         it = dict(r)
@@ -1585,12 +1588,37 @@ def list_apm130_receipts(
         it["balance_qty"] = int(it["balance_qty"])
         it["unit_cost"] = float(it["unit_cost"])
         it["received_amount"] = float(it["received_amount"])
+
+        ac1 = it["received_amount"]
+        uc1_total = round(it["unit_cost"] * float(it["received_qty"]), 2)
+        vat_f = (it.get("vat_flag") or "Y").strip().upper()
+
+        if abs(ac1 - uc1_total) > 0.01 and uc1_total > ac1:
+            # AC1 is recorded before VAT, UC1*qty is after VAT
+            before_vat = ac1
+            after_vat = uc1_total
+        elif vat_f == "I":
+            before_vat = round(ac1 - (ac1 * 7.0 / 107.0), 2)
+            after_vat = ac1
+        elif vat_f == "N":
+            before_vat = ac1
+            after_vat = ac1
+        else: # Y or E or blank
+            before_vat = ac1
+            after_vat = round(ac1 * 1.07, 2)
+
+        it["amount_before_vat"] = before_vat
+        it["amount_after_vat"] = after_vat
         total_received_amount += it["received_amount"]
+        total_before_vat += before_vat
+        total_after_vat += after_vat
         items.append(it)
 
     return {
         "total": total,
         "total_amount": round(total_received_amount, 2),
+        "total_before_vat": round(total_before_vat, 2),
+        "total_after_vat": round(total_after_vat, 2),
         "items": items,
         "limit": limit,
         "offset": offset,
@@ -1735,7 +1763,8 @@ def get_apm130_receipt_detail(
             COALESCE(m4."UC1OM4", 0) AS unit_cost,
             COALESCE(m4."AC1OM4", m4."UC1OM4" * m4."QR1OM4", 0) AS received_amount,
             TRIM(m4."TWHOM4") AS warehouse_code,
-            TRIM(m4."USROM4") AS created_by
+            TRIM(m4."USROM4") AS created_by,
+            (SELECT TRIM(ot."RECOT3") FROM iszdta."BIKOT3" ot WHERE ot."ORDOT3" = m4."RDNOM4" LIMIT 1) AS vat_flag
         FROM iszdta."BIKOM4" m4
         LEFT JOIN iszdta."BIKVM1" v ON TRIM(m4."VNOOM4") = TRIM(v."VNOVM1")
         LEFT JOIN iszdta."BIKPM1" p ON TRIM(m4."PRDOM4") = TRIM(p."ITNPM1")
@@ -1750,6 +1779,8 @@ def get_apm130_receipt_detail(
     first = dict(rows[0])
     items = []
     total_amt = 0.0
+    total_before = 0.0
+    total_after = 0.0
 
     for r in rows:
         it = dict(r)
@@ -1760,7 +1791,29 @@ def get_apm130_receipt_detail(
         it["balance_qty"] = int(it["balance_qty"])
         it["unit_cost"] = float(it["unit_cost"])
         it["received_amount"] = float(it["received_amount"])
+
+        ac1 = it["received_amount"]
+        uc1_total = round(it["unit_cost"] * float(it["received_qty"]), 2)
+        vat_f = (it.get("vat_flag") or "Y").strip().upper()
+
+        if abs(ac1 - uc1_total) > 0.01 and uc1_total > ac1:
+            before_vat = ac1
+            after_vat = uc1_total
+        elif vat_f == "I":
+            before_vat = round(ac1 - (ac1 * 7.0 / 107.0), 2)
+            after_vat = ac1
+        elif vat_f == "N":
+            before_vat = ac1
+            after_vat = ac1
+        else:
+            before_vat = ac1
+            after_vat = round(ac1 * 1.07, 2)
+
+        it["amount_before_vat"] = before_vat
+        it["amount_after_vat"] = after_vat
         total_amt += it["received_amount"]
+        total_before += before_vat
+        total_after += after_vat
         items.append(it)
 
     return {
@@ -1778,6 +1831,8 @@ def get_apm130_receipt_detail(
         "po_no": first["po_no"],
         "warehouse_code": first["warehouse_code"],
         "total_amount": round(total_amt, 2),
+        "total_before_vat": round(total_before, 2),
+        "total_after_vat": round(total_after, 2),
         "items": items,
     }
 

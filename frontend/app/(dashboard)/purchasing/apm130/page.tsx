@@ -50,6 +50,9 @@ interface ReceiptItem {
   balance_qty: number
   unit_cost: number
   received_amount: number
+  amount_before_vat?: number
+  amount_after_vat?: number
+  vat_amount?: number
   warehouse_code: string
   created_by?: string
 }
@@ -122,7 +125,7 @@ export default function APM130Page() {
   const pageSize = 10
 
   // Filter Bar controls (Screen 1)
-  const [filterDocCode, setFilterDocCode] = useState("ALL") // ALL, 611, 601, 614
+  const [filterDocCode, setFilterDocCode] = useState("ALL") // ALL, 611, 614
   const [filterCompany, setFilterCompany] = useState("99")
   const [filterBranch, setFilterBranch] = useState("00")
   const [filterDept, setFilterDept] = useState("ALL")
@@ -143,7 +146,7 @@ export default function APM130Page() {
   const [selectedPOFilter, setSelectedPOFilter] = useState<string>("ALL")
   
   // Header form values (AS/400 SCRN01 - SCRN04 & SCRN07)
-  const [formDocCode, setFormDocCode] = useState("611") // 611 = Car, 601 = Other
+  const [formDocCode, setFormDocCode] = useState("611") // 611 = Car, 614 = Special/Other
   const [formPeriod, setFormPeriod] = useState("09/26")
   const [formCompany, setFormCompany] = useState("99")
   const [formBranch, setFormBranch] = useState("00")
@@ -528,26 +531,23 @@ export default function APM130Page() {
     }
 
     const headers = [
-      "ลำดับ", "สถานะ", "เลขที่ PO", "เลขที่ใบรับของ", "วันที่รับของ",
-      "รหัสผู้ขาย", "ชื่อผู้จำหน่าย/เจ้าหนี้", "รหัสสินค้า", "ชื่อสินค้า",
-      "คลังสินค้า", "จำนวนสั่ง", "รับแล้ว", "คงค้าง", "ยอดเงินรับ (บาท)", "เลขตัวถัง/แชสซี"
+      "ลำดับ", "ประเภทใบรับ", "เลขที่ใบรับของ", "วันที่รับของ", "เลขที่ PO",
+      "รหัสผู้ขาย", "ชื่อผู้จำหน่าย/เจ้าหนี้", "คลังสินค้า",
+      "ก่อนภาษี", "หลังภาษี", "สถานะ", "เลขตัวถัง/แชสซี"
     ]
 
     const rows = receipts.map((r, idx) => [
       idx + 1,
-      r.status === "A" ? "ปกติ (A)" : "ยกเลิก (I)",
-      r.po_no,
+      r.doc_code === "611" ? "611 — รับรถยนต์" : r.doc_code === "614" ? "614 — รับอุปกรณ์พิเศษ" : r.doc_code,
       r.receipt_no,
       r.receipt_date_formatted,
+      r.po_no,
       r.vendor_code,
       r.vendor_name,
-      r.item_code,
-      r.item_name,
-      r.warehouse_code,
-      r.order_qty,
-      r.received_qty,
-      r.balance_qty,
-      r.received_amount,
+      r.warehouse_code || "GD1",
+      r.amount_before_vat !== undefined ? r.amount_before_vat : r.received_amount,
+      r.amount_after_vat !== undefined ? r.amount_after_vat : Math.round(r.received_amount * 1.07 * 100) / 100,
+      r.status === "A" ? "ปกติ" : "ยกเลิก",
       r.chassis_no || "-"
     ])
 
@@ -678,7 +678,6 @@ export default function APM130Page() {
                 >
                   <option value="ALL">ทั้งหมด (611 - 614)</option>
                   <option value="611">611 — รับรถยนต์ (Car)</option>
-                  <option value="601">601 — รับอะไหล่/ทั่วไป</option>
                   <option value="614">614 — รับอุปกรณ์พิเศษ</option>
                 </select>
               </div>
@@ -755,24 +754,22 @@ export default function APM130Page() {
               <TableHeader className="sticky top-0 z-10 bg-muted/95 backdrop-blur shadow-xs border-b border-border">
                 <TableRow className="h-7 hover:bg-transparent">
                   <TableHead className="w-10 text-center font-bold">#</TableHead>
-                  <TableHead className="w-14 text-center font-bold">สถานะ</TableHead>
-                  <TableHead className="w-24 text-center font-bold font-mono">เลขที่ PO</TableHead>
+                  <TableHead className="w-28 text-center font-bold">ประเภทใบรับ</TableHead>
                   <TableHead className="w-28 text-center font-bold font-mono">เลขที่ใบรับของ</TableHead>
                   <TableHead className="w-20 text-center font-bold font-mono">วันที่รับของ</TableHead>
+                  <TableHead className="w-24 text-center font-bold font-mono">เลขที่ PO</TableHead>
                   <TableHead className="w-20 text-center font-bold font-mono">รหัสผู้ขาย</TableHead>
                   <TableHead className="min-w-[180px] font-bold">ชื่อผู้จำหน่าย / เจ้าหนี้</TableHead>
-                  <TableHead className="w-28 font-bold font-mono">รหัสสินค้า</TableHead>
                   <TableHead className="w-16 text-center font-bold font-mono">คลังสินค้า</TableHead>
-                  <TableHead className="w-16 text-right font-bold font-mono">จำนวนสั่ง</TableHead>
-                  <TableHead className="w-16 text-right font-bold font-mono text-emerald-600 dark:text-emerald-400">รับแล้ว</TableHead>
-                  <TableHead className="w-16 text-right font-bold font-mono text-amber-600 dark:text-amber-400">คงค้าง</TableHead>
-                  <TableHead className="w-24 text-right font-bold font-mono">ยอดเงินรับ (บาท)</TableHead>
+                  <TableHead className="w-24 text-right font-bold font-mono">ก่อนภาษี</TableHead>
+                  <TableHead className="w-24 text-right font-bold font-mono">หลังภาษี</TableHead>
+                  <TableHead className="w-20 text-center font-bold">สถานะ</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {loading ? (
                   <TableRow>
-                    <TableCell colSpan={13} className="text-center py-16 text-muted-foreground">
+                    <TableCell colSpan={11} className="text-center py-16 text-muted-foreground">
                       <div className="flex flex-col items-center justify-center gap-2">
                         <RefreshCw className="h-5 w-5 animate-spin text-rose-500" />
                         <span>กำลังดึงข้อมูลใบรับสินค้า...</span>
@@ -781,7 +778,7 @@ export default function APM130Page() {
                   </TableRow>
                 ) : displayedReceipts.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={13} className="text-center py-16 text-muted-foreground">
+                    <TableCell colSpan={11} className="text-center py-16 text-muted-foreground">
                       ไม่พบข้อมูลใบรับสินค้าตามเงื่อนไขที่ระบุ
                     </TableCell>
                   </TableRow>
@@ -814,22 +811,21 @@ export default function APM130Page() {
                           )}
                         </TableCell>
 
-                        {/* Status Badge */}
+                        {/* ประเภทใบรับ */}
                         <TableCell className="text-center py-1">
-                          {item.status === "A" ? (
-                            <Badge className="bg-emerald-100 text-emerald-800 hover:bg-emerald-100 border-0 text-[10px] px-1.5 py-0">
-                              A
-                            </Badge>
+                          {item.doc_code === "611" ? (
+                            <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[11px] font-medium bg-blue-50 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300 border border-blue-200 dark:border-blue-800">
+                              611 — รับรถยนต์
+                            </span>
+                          ) : item.doc_code === "614" ? (
+                            <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[11px] font-medium bg-purple-50 text-purple-700 dark:bg-purple-900/30 dark:text-purple-300 border border-purple-200 dark:border-purple-800">
+                              614 — รับอุปกรณ์พิเศษ
+                            </span>
                           ) : (
-                            <Badge className="bg-rose-100 text-rose-800 hover:bg-rose-100 border-0 text-[10px] px-1.5 py-0">
-                              I
-                            </Badge>
+                            <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[11px] font-medium bg-slate-100 text-slate-700 border border-slate-300">
+                              {item.doc_code || "-"}
+                            </span>
                           )}
-                        </TableCell>
-
-                        {/* PO No */}
-                        <TableCell className="text-center font-mono text-slate-700 dark:text-slate-300 py-1">
-                          {item.po_no ? item.po_no : "-"}
                         </TableCell>
 
                         {/* Receipt Voucher No */}
@@ -842,22 +838,19 @@ export default function APM130Page() {
                           {item.receipt_date_formatted || "-"}
                         </TableCell>
 
+                        {/* PO No (เลขที่ PO ไว้หลังวันที่รับของ) */}
+                        <TableCell className="text-center font-mono text-slate-700 dark:text-slate-300 py-1 font-semibold">
+                          {item.po_no ? item.po_no : "-"}
+                        </TableCell>
+
                         {/* Vendor Code */}
                         <TableCell className="text-center font-mono text-slate-600 dark:text-slate-400 py-1">
                           {item.vendor_code}
                         </TableCell>
 
                         {/* Vendor Name */}
-                        <TableCell className="py-1 text-slate-900 dark:text-slate-100 truncate max-w-[220px]">
+                        <TableCell className="py-1 text-slate-900 dark:text-slate-100 truncate max-w-[220px]" title={item.vendor_name}>
                           {item.vendor_name}
-                        </TableCell>
-
-                        {/* Item Code & Name */}
-                        <TableCell className="font-mono py-1">
-                          <div className="font-semibold text-slate-800 dark:text-slate-200">{item.item_code}</div>
-                          {item.item_name && item.item_name !== item.item_code && (
-                            <div className="text-[10px] text-slate-500 truncate max-w-[140px]">{item.item_name}</div>
-                          )}
                         </TableCell>
 
                         {/* Warehouse */}
@@ -867,28 +860,35 @@ export default function APM130Page() {
                           </span>
                         </TableCell>
 
-                        {/* Qty Ordered */}
-                        <TableCell className="text-right font-mono py-1">
-                          {item.order_qty.toLocaleString()}
-                        </TableCell>
-
-                        {/* Qty Received */}
-                        <TableCell className="text-right font-mono font-bold text-emerald-600 dark:text-emerald-400 py-1">
-                          {item.received_qty.toLocaleString()}
-                        </TableCell>
-
-                        {/* Balance Left */}
-                        <TableCell className="text-right font-mono font-medium py-1">
-                          {item.balance_qty > 0 ? (
-                            <span className="text-amber-600 dark:text-amber-400 font-bold">{item.balance_qty.toLocaleString()}</span>
-                          ) : (
-                            <span className="text-slate-400">0</span>
+                        {/* ก่อนภาษี */}
+                        <TableCell className="text-right font-mono font-medium text-slate-800 dark:text-slate-200 py-1">
+                          {formatCurrency(
+                            item.amount_before_vat !== undefined
+                              ? item.amount_before_vat
+                              : item.received_amount
                           )}
                         </TableCell>
 
-                        {/* Received Amount */}
+                        {/* หลังภาษี */}
                         <TableCell className="text-right font-mono font-bold text-slate-900 dark:text-white py-1">
-                          {formatCurrency(item.received_amount)}
+                          {formatCurrency(
+                            item.amount_after_vat !== undefined
+                              ? item.amount_after_vat
+                              : Math.round(item.received_amount * 1.07 * 100) / 100
+                          )}
+                        </TableCell>
+
+                        {/* สถานะ (ไว้หลังสุด ปกติ / ยกเลิก) */}
+                        <TableCell className="text-center py-1">
+                          {item.status === "A" ? (
+                            <Badge variant="outline" className="bg-emerald-50 text-emerald-700 border-emerald-300 hover:bg-emerald-50 text-[10px] px-2 py-0.5">
+                              ปกติ
+                            </Badge>
+                          ) : (
+                            <Badge variant="destructive" className="bg-rose-100 text-rose-800 border-rose-300 hover:bg-rose-100 text-[10px] px-2 py-0.5">
+                              ยกเลิก
+                            </Badge>
+                          )}
                         </TableCell>
                       </TableRow>
                     )
@@ -1038,7 +1038,7 @@ export default function APM130Page() {
 
             <div className="flex items-center gap-2">
               <Badge className="bg-blue-600 text-white text-xs">
-                {formDocCode === "611" ? "611 — รับรถยนต์" : "601 — รับอะไหล่/ทั่วไป"}
+                {formDocCode === "611" ? "611 — รับรถยนต์" : "614 — รับอุปกรณ์พิเศษ"}
               </Badge>
               <Badge variant="outline" className="text-xs font-mono">
                 งวดบัญชี {formPeriod}
@@ -1076,7 +1076,6 @@ export default function APM130Page() {
                   className="w-full h-8 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 font-mono text-xs"
                 >
                   <option value="611">611 — รับรถยนต์ (Car)</option>
-                  <option value="601">601 — รับอะไหล่/ทั่วไป</option>
                   <option value="614">614 — รับอุปกรณ์พิเศษ</option>
                 </select>
               </div>
