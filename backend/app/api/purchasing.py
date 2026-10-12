@@ -1565,9 +1565,14 @@ def list_apm130_receipts(
             COALESCE(m4."AC1OM4", m4."UC1OM4" * m4."QR1OM4", 0) AS received_amount,
             TRIM(m4."TWHOM4") AS warehouse_code,
             TRIM(m4."USROM4") AS created_by,
-            COALESCE(TRIM(m4."VTPOM4"), '1') AS vat_type,
+            COALESCE(NULLIF(TRIM(pt1."VTEPT1"), ''), NULLIF(TRIM(m4."VTPOM4"), ''), '1') AS vat_type,
             COALESCE(NULLIF(TRIM(m4."VTPOM4"), ''), (SELECT TRIM(ot."RECOT3") FROM iszdta."BIKOT3" ot WHERE ot."ORDOT3" = m4."RDNOM4" LIMIT 1), 'Y') AS vat_flag
         FROM iszdta."BIKOM4" m4
+        LEFT JOIN iszdta."BIKPT1" pt1 
+          ON TRIM(pt1."CMPPT1") = TRIM(m4."CMPOM4") 
+         AND TRIM(pt1."BRNPT1") = TRIM(m4."BRNOM4") 
+         AND pt1."DNOPT1" = m4."DNOOM4" 
+         AND TRIM(pt1."DCDPT1") = TRIM(m4."DCDOM4")
         LEFT JOIN iszdta."BIKVM1" v ON TRIM(m4."VNOOM4") = TRIM(v."VNOVM1")
         LEFT JOIN iszdta."BIKPM1" p ON TRIM(m4."PRDOM4") = TRIM(p."ITNPM1")
         WHERE {where_clause}
@@ -1769,9 +1774,14 @@ def get_apm130_receipt_detail(
             COALESCE(m4."AC1OM4", m4."UC1OM4" * m4."QR1OM4", 0) AS received_amount,
             TRIM(m4."TWHOM4") AS warehouse_code,
             TRIM(m4."USROM4") AS created_by,
-            COALESCE(TRIM(m4."VTPOM4"), '1') AS vat_type,
+            COALESCE(NULLIF(TRIM(pt1."VTEPT1"), ''), NULLIF(TRIM(m4."VTPOM4"), ''), '1') AS vat_type,
             COALESCE(NULLIF(TRIM(m4."VTPOM4"), ''), (SELECT TRIM(ot."RECOT3") FROM iszdta."BIKOT3" ot WHERE ot."ORDOT3" = m4."RDNOM4" LIMIT 1), 'Y') AS vat_flag
         FROM iszdta."BIKOM4" m4
+        LEFT JOIN iszdta."BIKPT1" pt1 
+          ON TRIM(pt1."CMPPT1") = TRIM(m4."CMPOM4") 
+         AND TRIM(pt1."BRNPT1") = TRIM(m4."BRNOM4") 
+         AND pt1."DNOPT1" = m4."DNOOM4" 
+         AND TRIM(pt1."DCDPT1") = TRIM(m4."DCDOM4")
         LEFT JOIN iszdta."BIKVM1" v ON TRIM(m4."VNOOM4") = TRIM(v."VNOVM1")
         LEFT JOIN iszdta."BIKPM1" p ON TRIM(m4."PRDOM4") = TRIM(p."ITNPM1")
         WHERE {where_clause}
