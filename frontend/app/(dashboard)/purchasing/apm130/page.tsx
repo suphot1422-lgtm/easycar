@@ -55,6 +55,7 @@ interface ReceiptItem {
   vat_amount?: number
   warehouse_code: string
   created_by?: string
+  vat_flag?: string
 }
 
 interface PendingPOItem {
@@ -79,6 +80,7 @@ interface PendingPOItem {
   unit_cost: number
   warehouse_code: string
   note: string
+  vat_flag?: string
 }
 
 interface ReceiveLineInput {
@@ -164,7 +166,7 @@ export default function APM130Page() {
   const [formVatFlag, setFormVatFlag] = useState("Y")
   const [formVatType, setFormVatType] = useState("1") // 1 = VAT 7%, 2 = Undue, 3 = Ban VAT
   const [formVatPct, setFormVatPct] = useState(7.0)
-  const [formVatIncluded, setFormVatIncluded] = useState("I") // I = Include, E = Exclude
+  const [formVatIncluded, setFormVatIncluded] = useState("E") // I = Include, E = Exclude, N = No VAT
 
   // Line items for goods receipt
   const [receiveLines, setReceiveLines] = useState<ReceiveLineInput[]>([])
@@ -332,6 +334,16 @@ export default function APM130Page() {
         setFormDeliveryDate(data.receipt_date_formatted || target.receipt_date_formatted)
         setFormWarehouse(data.warehouse_code || target.warehouse_code)
 
+        // Set VAT type: I = Include, E = Exclude, N = No VAT
+        const rawVat = (data.vat_flag || data.items?.[0]?.vat_flag || target.vat_flag || "E").toUpperCase()
+        if (rawVat === "I") {
+          setFormVatIncluded("I")
+        } else if (rawVat === "N") {
+          setFormVatIncluded("N")
+        } else {
+          setFormVatIncluded("E")
+        }
+
         const lines: ReceiveLineInput[] = (data.items || []).map((it: any) => ({
           po_no: it.po_no,
           po_seq_no: it.seq_no,
@@ -374,6 +386,17 @@ export default function APM130Page() {
       setFormVendorName(po.vendor_name)
     }
 
+    if (po.vat_flag) {
+      const rawVat = po.vat_flag.toUpperCase()
+      if (rawVat === "I") {
+        setFormVatIncluded("I")
+      } else if (rawVat === "N") {
+        setFormVatIncluded("N")
+      } else {
+        setFormVatIncluded("E")
+      }
+    }
+
     const newLine: ReceiveLineInput = {
       po_no: po.po_no,
       po_seq_no: po.seq_no,
@@ -400,27 +423,33 @@ export default function APM130Page() {
   }
 
   // ── Calculate Totals for Screen 2 ──
-  const calculatedTotalAmount = useMemo(() => {
+  const lineItemsSum = useMemo(() => {
     return receiveLines.reduce((sum, item) => sum + (item.received_qty * item.unit_cost), 0)
   }, [receiveLines])
 
-  const calculatedVatAmount = useMemo(() => {
-    if (formVatFlag !== "Y") return 0
-    if (formVatIncluded === "I") {
-      // Included: VAT = Total * 7 / 107
-      return Math.round((calculatedTotalAmount * 7 / 107) * 100) / 100
-    } else {
-      // Excluded: VAT = Total * 7%
-      return Math.round((calculatedTotalAmount * 0.07) * 100) / 100
-    }
-  }, [calculatedTotalAmount, formVatFlag, formVatIncluded])
+  const calculatedTotalAmount = lineItemsSum
 
-  const calculatedNetAmount = useMemo(() => {
-    if (formVatIncluded === "I" || formVatFlag !== "Y") {
-      return calculatedTotalAmount
+  const { calculatedBeforeVat, calculatedVatAmount, calculatedNetAmount } = useMemo(() => {
+    const gross = lineItemsSum
+    if (gross <= 0) {
+      return { calculatedBeforeVat: 0.00, calculatedVatAmount: 0.00, calculatedNetAmount: 0.00 }
     }
-    return calculatedTotalAmount + calculatedVatAmount
-  }, [calculatedTotalAmount, calculatedVatAmount, formVatIncluded, formVatFlag])
+
+    if (formVatIncluded === "I") {
+      // รวมใน (Include): gross คือยอดรวมสุทธิ -> ถอดภาษี 7/107
+      const vat = Math.round((gross * 7 / 107) * 100) / 100
+      const net = Math.round((gross - vat) * 100) / 100
+      return { calculatedBeforeVat: net, calculatedVatAmount: vat, calculatedNetAmount: gross }
+    } else if (formVatIncluded === "E") {
+      // แยกนอก (Exclude): gross คือยอดก่อนภาษี -> คิด VAT 7% เพิ่ม
+      const vat = Math.round((gross * 0.07) * 100) / 100
+      const total = Math.round((gross + vat) * 100) / 100
+      return { calculatedBeforeVat: gross, calculatedVatAmount: vat, calculatedNetAmount: total }
+    } else {
+      // ไม่มีภาษี (No VAT)
+      return { calculatedBeforeVat: gross, calculatedVatAmount: 0.00, calculatedNetAmount: gross }
+    }
+  }, [lineItemsSum, formVatIncluded])
 
   // ── Save Goods Receipt (POST to Backend) ──
   const handleSaveReceipt = async () => {
@@ -447,10 +476,12 @@ export default function APM130Page() {
         delivery_note_no: formDeliveryNoteNo,
         delivery_date: formDeliveryDate,
         invoice_amount: calculatedNetAmount,
-        receipt_amount: calculatedTotalAmount,
-        vat_flag: formVatFlag,
-        vat_type: formVatType,
-        vat_pct: formVatPct,
+        receipt_amount: calculatedNetAmount,
+        amount_before_vat: calculatedBeforeVat,
+        amount_after_vat: calculatedNetAmount,
+        vat_flag: formVatIncluded === "N" ? "N" : "Y",
+        vat_type: formVatIncluded,
+        vat_pct: formVatIncluded === "N" ? 0 : formVatPct,
         vat_amount: calculatedVatAmount,
         vat_included: formVatIncluded,
         warehouse_code: formWarehouse,
@@ -1390,9 +1421,9 @@ export default function APM130Page() {
               <div className="w-full md:w-80 space-y-1.5 font-mono">
                 <div className="flex justify-between text-slate-600 dark:text-slate-400">
                   <span>มูลค่าสินค้าก่อนภาษี:</span>
-                  <span>{formatCurrency(calculatedTotalAmount)} บาท</span>
+                  <span>{formatCurrency(calculatedBeforeVat)} บาท</span>
                 </div>
-                {formVatFlag === "Y" && (
+                {formVatIncluded !== "N" && (
                   <div className="flex justify-between text-slate-600 dark:text-slate-400">
                     <span>ภาษีมูลค่าเพิ่ม ({formVatPct}%):</span>
                     <span>{formatCurrency(calculatedVatAmount)} บาท</span>
@@ -1634,7 +1665,7 @@ export default function APM130Page() {
                   ผู้รับของ: {selectedReceiptItem?.created_by || "ADMIN"}
                 </div>
                 <div className="text-right space-y-1 font-mono text-xs">
-                  <div>ยอดรวมทั้งสิ้น: <strong>{formatCurrency(selectedReceiptItem?.received_amount || calculatedTotalAmount)} บาท</strong></div>
+                  <div>ยอดรวมทั้งสิ้น: <strong>{formatCurrency(selectedReceiptItem?.amount_after_vat || calculatedNetAmount)} บาท</strong></div>
                 </div>
               </div>
 
