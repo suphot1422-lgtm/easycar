@@ -190,7 +190,7 @@ export default function APM110Page() {
   const [shipToBranch, setShipToBranch] = useState("00")
   const [warehouse, setWarehouse] = useState("W00")
   const [deliveryDueDate, setDeliveryDueDate] = useState("")
-  const [vatFlag, setVatFlag] = useState<"Y" | "N">("Y")
+  const [vatType, setVatType] = useState<"I" | "E" | "N">("E")
   const [orderType, setOrderType] = useState("P") // P, T, S, L
   const [reqNo, setReqNo] = useState("")
   const [noteDesc, setNoteDesc] = useState("")
@@ -464,7 +464,7 @@ export default function APM110Page() {
     setBranchCode("00")
     setDeptCode("01")
     setCreditTerm(30)
-    setVatFlag("Y")
+    setVatType("I")
     setOrderType("P")
     setReqNo("")
     setShipToBranch("00")
@@ -526,7 +526,14 @@ export default function APM110Page() {
         const term = Number(h.credit_term || 30)
         setCreditTerm(term)
         setDeliveryDueDate(calculateDueDate(dtStr, term))
-        setVatFlag((h.vat_flag || "Y").toUpperCase() === "N" ? "N" : "Y")
+        const rawVat = (h.vat_flag || "E").toUpperCase()
+        if (rawVat === "I") {
+          setVatType("I")
+        } else if (rawVat === "N") {
+          setVatType("N")
+        } else {
+          setVatType("E")
+        }
         setOrderType(h.order_type || "P")
         setReqNo(h.req_no || "")
         setShipToBranch(h.ship_to_branch || "00")
@@ -620,13 +627,23 @@ export default function APM110Page() {
 
   const totalDiscount = 0.00
 
-  const netBeforeVat = subTotal - totalDiscount
-
-  const vatAmount = useMemo(() => {
-    return vatFlag === "Y" ? Math.round(netBeforeVat * 0.07 * 100) / 100 : 0.00
-  }, [netBeforeVat, vatFlag])
-
-  const grandTotal = netBeforeVat + vatAmount
+  const { netBeforeVat, vatAmount, grandTotal } = useMemo(() => {
+    const gross = subTotal - totalDiscount
+    if (vatType === "I") {
+      // รวมใน (Include): gross คือยอดรวมสุทธิ -> ถอดภาษี 7/107
+      const vat = Math.round((gross * 7 / 107) * 100) / 100
+      const net = Math.round((gross - vat) * 100) / 100
+      return { netBeforeVat: net, vatAmount: vat, grandTotal: gross }
+    } else if (vatType === "E") {
+      // แยกนอก (Exclude): gross คือยอดก่อนภาษี -> คิด VAT 7% เพิ่ม
+      const vat = Math.round((gross * 0.07) * 100) / 100
+      const total = Math.round((gross + vat) * 100) / 100
+      return { netBeforeVat: gross, vatAmount: vat, grandTotal: total }
+    } else {
+      // ไม่มีภาษี (No VAT)
+      return { netBeforeVat: gross, vatAmount: 0.00, grandTotal: gross }
+    }
+  }, [subTotal, totalDiscount, vatType])
 
   // ── Add Item to Subfile (AS/400 BIKPM1) ──
   const handleAddItem = (prod: ProductItem) => {
@@ -767,7 +784,7 @@ export default function APM110Page() {
         warehouse_code: warehouse,
         ship_to_company: companyCode,
         ship_to_branch: shipToBranch,
-        vat_flag: vatFlag,
+        vat_flag: vatType,
         currency_code: "BHT",
         exchange_rate: 1.0,
         req_no: reqNo,
@@ -1397,12 +1414,12 @@ export default function APM110Page() {
             </div>
           </div>
 
-          {/* Section 1: ข้อมูลหัวเอกสารและเงื่อนไขการสั่งซื้อ (AS/400 SCRN01 & SCRN04) */}
+          {/* Section 1: ข้อมูลหัวเอกสารและเงื่อนไขการสั่งซื้อ */}
           <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg shadow-sm p-3.5 space-y-3 text-xs">
             <div className="flex items-center justify-between pb-2 border-b border-slate-200 dark:border-slate-800">
               <div className="font-bold text-slate-800 dark:text-slate-200 flex items-center gap-2">
                 <Building2 className="w-4 h-4 text-blue-600" />
-                <span>1. ข้อมูลหัวเอกสารและเงื่อนไขการสั่งซื้อ (AS/400 SCRN01 & SCRN04)</span>
+                <span>1. ข้อมูลหัวเอกสารและเงื่อนไขการสั่งซื้อ</span>
               </div>
               <div className="flex items-center gap-2">
                 <Badge variant="outline" className="text-[11px] font-mono text-blue-600 border-blue-300 bg-blue-50/50">
@@ -1590,12 +1607,13 @@ export default function APM110Page() {
               <div className="flex flex-col gap-1">
                 <label className="font-medium text-slate-600 dark:text-slate-400">การคิดภาษี (VAT)</label>
                 <select
-                  value={vatFlag}
-                  onChange={(e) => setVatFlag(e.target.value as "Y" | "N")}
+                  value={vatType}
+                  onChange={(e) => setVatType(e.target.value as "I" | "E" | "N")}
                   className="h-8 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded px-2 text-xs font-medium text-slate-900 dark:text-slate-100"
                 >
-                  <option value="Y">รวมภาษีมูลค่าเพิ่ม (VAT 7%)</option>
-                  <option value="N">ยกเว้นภาษีมูลค่าเพิ่ม</option>
+                  <option value="I">รวมภาษีมูลค่าเพิ่ม (Include)</option>
+                  <option value="E">แยกภาษีมูลค่าเพิ่ม (Exclude)</option>
+                  <option value="N">ไม่มีภาษี (No VAT)</option>
                 </select>
               </div>
             </div>
@@ -1916,9 +1934,11 @@ export default function APM110Page() {
                   {/* 4 Summary Boxes on Right */}
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 w-full md:w-auto text-xs">
                     <div className="flex flex-col gap-0.5 p-2 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-right">
-                      <span className="text-[10px] text-slate-500">รวมยอดเงินก่อนลด</span>
+                      <span className="text-[10px] text-slate-500">
+                        {vatType === "I" ? "มูลค่าสินค้าก่อนภาษี" : "รวมยอดเงินก่อนลด"}
+                      </span>
                       <span className="font-mono font-bold text-xs text-slate-900 dark:text-slate-100">
-                        {formatCurrency(subTotal)}
+                        {formatCurrency(vatType === "I" ? netBeforeVat : subTotal)}
                       </span>
                     </div>
 
