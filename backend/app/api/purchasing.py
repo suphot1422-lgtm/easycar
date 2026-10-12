@@ -753,101 +753,149 @@ def list_apm110_orders(
     db: Session = Depends(get_db),
 ):
     """
-    List Purchase Orders for APM110 Main Screen (BIKOT3 + BIKVM1 + BIKOM3 item count)
-    Supports filtering by company, branch, department, date range, search keyword, and order/doc type.
+    List Purchase Orders for APM110 Main Screen (Deduplicated Header per Order).
+    Guarantees 1 Order = 1 Row in the list table.
     """
     lim = int(limit) if str(type(limit)).find("Query") == -1 else 100
     off = int(offset) if str(type(offset)).find("Query") == -1 else 0
+
+    cte_query = """
+        WITH order_headers AS (
+            SELECT 
+                ot3."ORDOT3" AS order_no,
+                MAX(ot3."ODTOT3") AS order_date,
+                MAX(ot3."SDTOT3") AS delivery_date,
+                TRIM(MAX(ot3."DCDOT3")) AS doc_code,
+                TRIM(MAX(ot3."CMPOT3")) AS company_code,
+                TRIM(MAX(ot3."BRNOT3")) AS branch_code,
+                TRIM(MAX(ot3."DEPOT3")) AS dept_code,
+                TRIM(MAX(ot3."VNOOT3")) AS vendor_code,
+                TRIM(MAX(ot3."TWHOT3")) AS warehouse_code,
+                TRIM(MAX(ot3."ORTOT3")) AS order_type,
+                MAX(ot3."CRTOT3") AS credit_term,
+                MAX(ot3."YAROT3") AS fiscal_year,
+                TRIM(MAX(ot3."RECOT3")) AS vat_flag,
+                TRIM(MAX(ot3."DS1OT3")) AS remark,
+                COALESCE(
+                    NULLIF((SELECT SUM(COALESCE(om."QO1OM3", 0)) FROM iszdta."BIKOM3" om WHERE om."ORDOM3" = ot3."ORDOT3"), 0),
+                    MAX(COALESCE(ot3."QO1OT3", 0))
+                ) AS total_qty,
+                COALESCE(
+                    NULLIF((SELECT SUM(COALESCE(om."QO1OM3", 1) * COALESCE(om."UC1OM3", 0)) FROM iszdta."BIKOM3" om WHERE om."ORDOM3" = ot3."ORDOT3"), 0),
+                    MAX(COALESCE(ot3."UC1OT3", 0))
+                ) AS total_amount,
+                CASE 
+                    WHEN COUNT(CASE WHEN COALESCE(ot3."STSOT3", 'A') = 'A' THEN 1 END) = 0 
+                         AND COALESCE((SELECT COUNT(*) FROM iszdta."BIKOM3" om WHERE om."ORDOM3" = ot3."ORDOT3" AND COALESCE(om."STSOM3", 'A') = 'A'), 0) = 0
+                    THEN 'I'
+                    ELSE 'A'
+                END AS status
+            FROM iszdta."BIKOT3" ot3
+            GROUP BY ot3."ORDOT3"
+        )
+    """
+
     conditions = ["1=1"]
     params: Dict[str, Any] = {"lim": lim, "off": off}
 
     if isinstance(company_code, str) and company_code.strip() and company_code.strip() != "ALL":
-        conditions.append('TRIM(ot3."CMPOT3") = :cmp')
+        conditions.append('oh.company_code = :cmp')
         params["cmp"] = company_code.strip()
 
     if isinstance(branch_code, str) and branch_code.strip() and branch_code.strip() != "ALL":
-        conditions.append('TRIM(ot3."BRNOT3") = :brn')
+        conditions.append('oh.branch_code = :brn')
         params["brn"] = branch_code.strip()
 
     if isinstance(dept_code, str) and dept_code.strip() and dept_code.strip() != "ALL":
-        conditions.append('TRIM(ot3."DEPOT3") = :dep')
+        conditions.append('oh.dept_code = :dep')
         params["dep"] = dept_code.strip()
 
     if isinstance(date_from, str) and date_from.strip():
         df_val = parse_dmy_to_yymmdd(date_from.strip())
         if df_val > 0:
-            conditions.append('ot3."ODTOT3" >= :df')
+            conditions.append('oh.order_date >= :df')
             params["df"] = df_val
 
     if isinstance(date_to, str) and date_to.strip():
         dt_val = parse_dmy_to_yymmdd(date_to.strip())
         if dt_val > 0:
-            conditions.append('ot3."ODTOT3" <= :dt')
+            conditions.append('oh.order_date <= :dt')
             params["dt"] = dt_val
 
     if isinstance(doc_code, str) and doc_code.strip() and doc_code.strip() != "ALL":
-        conditions.append('TRIM(ot3."DCDOT3") = :dcd')
+        conditions.append('oh.doc_code = :dcd')
         params["dcd"] = doc_code.strip()
 
     if isinstance(order_type, str) and order_type.strip() and order_type.strip() != "ALL":
         ot_val = order_type.strip().upper()
         if ot_val == "Y":
-            conditions.append('(TRIM(ot3."DCDOT3") = \'501\' OR TRIM(ot3."ORTOT3") = \'Y\')')
+            conditions.append('(oh.doc_code = \'501\' OR oh.order_type = \'Y\')')
         elif ot_val == "N":
-            conditions.append('(TRIM(ot3."DCDOT3") != \'501\')')
+            conditions.append('(oh.doc_code != \'501\')')
 
     if isinstance(status, str) and status.strip():
-        conditions.append("COALESCE(NULLIF(TRIM(ot3.\"STSOT3\"), ''), (SELECT TRIM(om3.\"STSOM3\") FROM iszdta.\"BIKOM3\" om3 WHERE om3.\"ORDOM3\" = ot3.\"ORDOT3\" ORDER BY om3.\"SEQOM3\" ASC LIMIT 1), 'A') = :st")
+        conditions.append('oh.status = :st')
         params["st"] = status.strip().upper()
 
     if isinstance(search, str) and search.strip():
         s = f"%{search.strip()}%"
-        conditions.append('(CAST(ot3."ORDOT3" AS TEXT) ILIKE :s OR TRIM(ot3."VNOOT3") ILIKE :s OR TRIM(v."TNMVM1") ILIKE :s OR TRIM(ot3."DEPOT3") ILIKE :s OR TRIM(ot3."NO1OT3") ILIKE :s)')
+        conditions.append('''
+            (CAST(oh.order_no AS TEXT) ILIKE :s 
+             OR oh.vendor_code ILIKE :s 
+             OR TRIM(v."TNMVM1") ILIKE :s 
+             OR oh.dept_code ILIKE :s 
+             OR oh.remark ILIKE :s
+             OR EXISTS (SELECT 1 FROM iszdta."BIKOM3" om3 WHERE om3."ORDOM3" = oh.order_no AND (TRIM(om3."PRDOM3") ILIKE :s OR TRIM(om3."NTEOM3") ILIKE :s))
+            )
+        ''')
         params["s"] = s
 
     where_clause = " AND ".join(conditions)
 
     sql_count = text(f"""
-        SELECT COUNT(*)
-        FROM iszdta."BIKOT3" ot3
-        LEFT JOIN iszdta."BIKVM1" v ON TRIM(ot3."VNOOT3") = TRIM(v."VNOVM1")
+        {cte_query}
+        SELECT COUNT(*), COALESCE(SUM(oh.total_amount), 0) AS grand_total
+        FROM order_headers oh
+        LEFT JOIN iszdta."BIKVM1" v ON oh.vendor_code = TRIM(v."VNOVM1")
         WHERE {where_clause}
     """)
-    total = db.execute(sql_count, params).scalar() or 0
+    count_row = db.execute(sql_count, params).mappings().fetchone()
+    total = int(count_row["count"] or 0) if count_row else 0
+    total_val = float(count_row["grand_total"] or 0.0) if count_row else 0.0
 
     sql = text(f"""
+        {cte_query}
         SELECT 
-            COALESCE(NULLIF(TRIM(ot3."STSOT3"), ''), (SELECT TRIM(om3."STSOM3") FROM iszdta."BIKOM3" om3 WHERE om3."ORDOM3" = ot3."ORDOT3" ORDER BY om3."SEQOM3" ASC LIMIT 1), 'A') AS status,
-            ot3."YAROT3" AS fiscal_year,
-            TRIM(ot3."CMPOT3") AS company_code,
-            TRIM(ot3."BRNOT3") AS branch_code,
-            TRIM(ot3."DCDOT3") AS doc_code,
-            ot3."ORDOT3" AS order_no,
-            ot3."ODTOT3" AS order_date,
-            ot3."SDTOT3" AS delivery_date,
-            TRIM(ot3."DEPOT3") AS dept_code,
+            oh.status,
+            oh.fiscal_year,
+            oh.company_code,
+            oh.branch_code,
+            oh.doc_code,
+            oh.order_no,
+            oh.order_date,
+            oh.delivery_date,
+            oh.dept_code,
             TRIM(dp."TNMCDE") AS dept_name,
-            TRIM(ot3."VNOOT3") AS vendor_code,
+            oh.vendor_code,
             TRIM(v."TNMVM1") AS vendor_name,
-            TRIM(ot3."TWHOT3") AS warehouse_code,
-            ot3."CRTOT3" AS credit_term,
-            COALESCE(ot3."QO1OT3", 0) AS total_qty,
-            COALESCE(ot3."UC1OT3", 0) AS total_amount,
-            TRIM(ot3."RECOT3") AS vat_flag,
-            TRIM(ot3."DS1OT3") AS remark,
-            (SELECT TRIM(om3."PRDOM3") FROM iszdta."BIKOM3" om3 WHERE om3."ORDOM3" = ot3."ORDOT3" ORDER BY om3."SEQOM3" ASC LIMIT 1) AS first_item_code,
-            (SELECT COUNT(*) FROM iszdta."BIKOM3" om3 WHERE om3."ORDOM3" = ot3."ORDOT3") AS item_count
-        FROM iszdta."BIKOT3" ot3
-        LEFT JOIN iszdta."BIKVM1" v ON TRIM(ot3."VNOOT3") = TRIM(v."VNOVM1")
-        LEFT JOIN iszdta."BIKCDE" dp ON dp."CIDCDE" = 'DP' AND TRIM(dp."CNOCDE") = TRIM(ot3."DEPOT3")
+            oh.warehouse_code,
+            oh.credit_term,
+            oh.total_qty,
+            oh.total_amount,
+            oh.vat_flag,
+            oh.remark,
+            (SELECT TRIM(om3."PRDOM3") FROM iszdta."BIKOM3" om3 WHERE om3."ORDOM3" = oh.order_no ORDER BY om3."SEQOM3" ASC LIMIT 1) AS first_item_code,
+            (SELECT COUNT(*) FROM iszdta."BIKOM3" om3 WHERE om3."ORDOM3" = oh.order_no) AS item_count
+        FROM order_headers oh
+        LEFT JOIN iszdta."BIKVM1" v ON oh.vendor_code = TRIM(v."VNOVM1")
+        LEFT JOIN iszdta."BIKCDE" dp ON dp."CIDCDE" = 'DP' AND TRIM(dp."CNOCDE") = oh.dept_code
         WHERE {where_clause}
-        ORDER BY ot3."ODTOT3" DESC, ot3."ORDOT3" DESC
+        ORDER BY oh.order_date DESC, oh.order_no DESC
         LIMIT :lim OFFSET :off
     """)
     rows = db.execute(sql, params).mappings().fetchall()
 
     items = []
-    total_val = 0.0
     for r in rows:
         d = dict(r)
         d["order_date_formatted"] = format_yymmdd_to_dmy(d.get("order_date"))
@@ -874,7 +922,6 @@ def list_apm110_orders(
         else:
             d["po_type_name"] = f"เอกสาร {doc}" if doc else "ทั่วไป"
             d["po_type_code"] = "N"
-        total_val += d["total_amount"]
         items.append(d)
 
     return {
@@ -958,31 +1005,10 @@ def get_apm110_order_detail(order_no: int, db: Session = Depends(get_db)):
             cust_name = c_val.strip()
     d_hdr["customer_name"] = cust_name
 
-    # Check if lines exist in BIKOT3
-    has_ot3 = db.execute(text('SELECT COUNT(*) FROM iszdta."BIKOT3" WHERE "ORDOT3" = :ord'), {"ord": order_no}).scalar() or 0
+    # Check if lines exist in BIKOM3 first (line items table), fallback to BIKOT3
+    has_om3 = db.execute(text('SELECT COUNT(*) FROM iszdta."BIKOM3" WHERE "ORDOM3" = :ord'), {"ord": order_no}).scalar() or 0
 
-    if has_ot3 > 0:
-        sql_lines = text("""
-            SELECT 
-                COALESCE(NULLIF(TRIM(ot3."PRDOT3"), ''), NULLIF(TRIM(om3."PRDOM3"), '')) AS item_code,
-                COALESCE(NULLIF(TRIM(ot3."NTEOT3"), ''), NULLIF(TRIM(om3."NTEOM3"), ''), '') AS note,
-                COALESCE(TRIM(p."TN1PM1"), TRIM(p."EN1PM1"), '') AS item_name,
-                COALESCE(ot3."QO1OT3", om3."QO1OM3", 1) AS qty1,
-                COALESCE(ot3."QO2OT3", om3."QO2OM3", 0) AS qty2,
-                COALESCE(ot3."UC1OT3", om3."UC1OM3", 0) AS unit_cost1,
-                COALESCE(ot3."UC2OT3", om3."UC2OM3", 0) AS unit_cost2,
-                COALESCE(NULLIF(TRIM(ot3."STYOT3"), ''), NULLIF(TRIM(om3."STYOM3"), '')) AS frame_no,
-                COALESCE(NULLIF(TRIM(ot3."SEROT3"), ''), NULLIF(TRIM(om3."SEROM3"), '')) AS engine_no,
-                COALESCE(NULLIF(TRIM(ot3."COLOT3"), ''), NULLIF(TRIM(om3."COLOM3"), '')) AS color_code,
-                COALESCE(ot3."SEQOT3", om3."SEQOM3", 1) AS seq_no,
-                COALESCE(ot3."STSOT3", om3."STSOM3", 'A') AS status
-            FROM iszdta."BIKOT3" ot3
-            LEFT JOIN iszdta."BIKOM3" om3 ON om3."ORDOM3" = ot3."ORDOT3" AND om3."SEQOM3" = ot3."SEQOT3"
-            LEFT JOIN iszdta."BIKPM1" p ON TRIM(p."ITNPM1") = COALESCE(NULLIF(TRIM(ot3."PRDOT3"), ''), NULLIF(TRIM(om3."PRDOM3"), ''))
-            WHERE ot3."ORDOT3" = :ord
-            ORDER BY ot3."SEQOT3" ASC
-        """)
-    else:
+    if has_om3 > 0:
         sql_lines = text("""
             SELECT 
                 TRIM(om3."PRDOM3") AS item_code,
@@ -1001,6 +1027,26 @@ def get_apm110_order_detail(order_no: int, db: Session = Depends(get_db)):
             LEFT JOIN iszdta."BIKPM1" p ON TRIM(p."ITNPM1") = TRIM(om3."PRDOM3")
             WHERE om3."ORDOM3" = :ord
             ORDER BY om3."SEQOM3" ASC
+        """)
+    else:
+        sql_lines = text("""
+            SELECT 
+                TRIM(ot3."PRDOT3") AS item_code,
+                COALESCE(NULLIF(TRIM(ot3."NTEOT3"), ''), '') AS note,
+                COALESCE(TRIM(p."TN1PM1"), TRIM(p."EN1PM1"), '') AS item_name,
+                COALESCE(ot3."QO1OT3", 1) AS qty1,
+                COALESCE(ot3."QO2OT3", 0) AS qty2,
+                COALESCE(ot3."UC1OT3", 0) AS unit_cost1,
+                COALESCE(ot3."UC2OT3", 0) AS unit_cost2,
+                TRIM(ot3."STYOT3") AS frame_no,
+                TRIM(ot3."SEROT3") AS engine_no,
+                TRIM(ot3."COLOT3") AS color_code,
+                COALESCE(ot3."SEQOT3", 1) AS seq_no,
+                COALESCE(ot3."STSOT3", 'A') AS status
+            FROM iszdta."BIKOT3" ot3
+            LEFT JOIN iszdta."BIKPM1" p ON TRIM(p."ITNPM1") = TRIM(ot3."PRDOT3")
+            WHERE ot3."ORDOT3" = :ord
+            ORDER BY ot3."SEQOT3" ASC
         """)
 
     lines_raw = db.execute(sql_lines, {"ord": order_no}).mappings().fetchall()
