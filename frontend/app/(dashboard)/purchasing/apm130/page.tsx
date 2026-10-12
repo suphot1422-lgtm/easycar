@@ -56,6 +56,7 @@ interface ReceiptItem {
   warehouse_code: string
   created_by?: string
   vat_flag?: string
+  vat_type?: string
 }
 
 interface PendingPOItem {
@@ -343,6 +344,7 @@ export default function APM130Page() {
         } else {
           setFormVatIncluded("E")
         }
+        setFormVatType(data.vat_type || data.items?.[0]?.vat_type || target.vat_type || "1")
 
         const lines: ReceiveLineInput[] = (data.items || []).map((it: any) => ({
           po_no: it.po_no,
@@ -480,7 +482,7 @@ export default function APM130Page() {
         amount_before_vat: calculatedBeforeVat,
         amount_after_vat: calculatedNetAmount,
         vat_flag: formVatIncluded === "N" ? "N" : "Y",
-        vat_type: formVatIncluded,
+        vat_type: formVatIncluded === "N" ? "" : formVatType,
         vat_pct: formVatIncluded === "N" ? 0 : formVatPct,
         vat_amount: calculatedVatAmount,
         vat_included: formVatIncluded,
@@ -1193,7 +1195,10 @@ export default function APM130Page() {
             </div>
 
             {/* Vendor and Invoice Details */}
-            <div className="grid grid-cols-1 md:grid-cols-4 lg:grid-cols-6 gap-3 pt-2 border-t border-slate-100 dark:border-slate-800">
+            <div className={cn(
+              "grid grid-cols-1 md:grid-cols-4 gap-3 pt-2 border-t border-slate-100 dark:border-slate-800",
+              formVatIncluded !== "N" ? "lg:grid-cols-7" : "lg:grid-cols-6"
+            )}>
               {/* Vendor Code & Name */}
               <div className="lg:col-span-2">
                 <label className="block text-slate-600 dark:text-slate-400 mb-1 font-medium">ผู้จำหน่าย / เจ้าหนี้</label>
@@ -1202,13 +1207,11 @@ export default function APM130Page() {
                     disabled={isEditMode}
                     value={formVendorCode}
                     onChange={(e) => setFormVendorCode(e.target.value)}
-                    placeholder="รหัสผู้ขาย"
                     className="w-24 h-8 font-mono text-xs"
                   />
                   <Input
                     disabled
                     value={formVendorName}
-                    placeholder="ชื่อผู้จำหน่าย/เจ้าหนี้"
                     className="flex-1 h-8 bg-slate-50 dark:bg-slate-800 text-xs"
                   />
                 </div>
@@ -1223,7 +1226,6 @@ export default function APM130Page() {
                   disabled={isEditMode}
                   value={formDeliveryNoteNo}
                   onChange={(e) => setFormDeliveryNoteNo(e.target.value)}
-                  placeholder="ระบุเลขที่ใบส่งของ"
                   className="h-8 font-mono text-xs"
                 />
               </div>
@@ -1246,13 +1248,36 @@ export default function APM130Page() {
                   disabled={isEditMode}
                   value={formVatIncluded}
                   onChange={(e) => setFormVatIncluded(e.target.value)}
-                  className="w-full h-8 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs"
+                  className={cn(
+                    "w-full h-8 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs",
+                    isEditMode && "text-red-700 dark:text-red-400 font-bold [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                  )}
                 >
                   <option value="I">รวมภาษีมูลค่าเพิ่ม (Include)</option>
                   <option value="E">แยกภาษีมูลค่าเพิ่ม (Exclude)</option>
                   <option value="N">ไม่มีภาษี (No VAT)</option>
                 </select>
               </div>
+
+              {/* VAT Type (AS/400 VTP# / BIKOM4 VTPOM4: 1-VAT, 2-Undue, 3-Ban VAT) */}
+              {(formVatIncluded === "I" || formVatIncluded === "E") && (
+                <div>
+                  <label className="block text-slate-600 dark:text-slate-400 mb-1 font-medium">ประเภทภาษี</label>
+                  <select
+                    disabled={isEditMode}
+                    value={formVatType}
+                    onChange={(e) => setFormVatType(e.target.value)}
+                    className={cn(
+                      "w-full h-8 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs",
+                      isEditMode && "text-red-700 dark:text-red-400 font-bold [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                    )}
+                  >
+                    <option value="1">1 — ภาษีปกติ</option>
+                    <option value="2">2 — ภาษีไม่ถึงกำหนด</option>
+                    <option value="3">3 — ภาษีต้องห้าม</option>
+                  </select>
+                </div>
+              )}
 
               {/* Warehouse */}
               <div>

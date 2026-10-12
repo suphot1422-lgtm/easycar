@@ -1565,6 +1565,7 @@ def list_apm130_receipts(
             COALESCE(m4."AC1OM4", m4."UC1OM4" * m4."QR1OM4", 0) AS received_amount,
             TRIM(m4."TWHOM4") AS warehouse_code,
             TRIM(m4."USROM4") AS created_by,
+            COALESCE(TRIM(m4."VTPOM4"), '1') AS vat_type,
             COALESCE(NULLIF(TRIM(m4."VTPOM4"), ''), (SELECT TRIM(ot."RECOT3") FROM iszdta."BIKOT3" ot WHERE ot."ORDOT3" = m4."RDNOM4" LIMIT 1), 'Y') AS vat_flag
         FROM iszdta."BIKOM4" m4
         LEFT JOIN iszdta."BIKVM1" v ON TRIM(m4."VNOOM4") = TRIM(v."VNOVM1")
@@ -1611,6 +1612,7 @@ def list_apm130_receipts(
         it["amount_before_vat"] = before_vat
         it["amount_after_vat"] = after_vat
         it["vat_flag"] = vat_f
+        it["vat_type"] = (it.get("vat_type") or "1").strip()
         total_received_amount += it["received_amount"]
         total_before_vat += before_vat
         total_after_vat += after_vat
@@ -1767,6 +1769,7 @@ def get_apm130_receipt_detail(
             COALESCE(m4."AC1OM4", m4."UC1OM4" * m4."QR1OM4", 0) AS received_amount,
             TRIM(m4."TWHOM4") AS warehouse_code,
             TRIM(m4."USROM4") AS created_by,
+            COALESCE(TRIM(m4."VTPOM4"), '1') AS vat_type,
             COALESCE(NULLIF(TRIM(m4."VTPOM4"), ''), (SELECT TRIM(ot."RECOT3") FROM iszdta."BIKOT3" ot WHERE ot."ORDOT3" = m4."RDNOM4" LIMIT 1), 'Y') AS vat_flag
         FROM iszdta."BIKOM4" m4
         LEFT JOIN iszdta."BIKVM1" v ON TRIM(m4."VNOOM4") = TRIM(v."VNOVM1")
@@ -1837,6 +1840,7 @@ def get_apm130_receipt_detail(
         "total_before_vat": round(total_before, 2),
         "total_after_vat": round(total_after, 2),
         "vat_flag": (first.get("vat_flag") or "Y").strip(),
+        "vat_type": (first.get("vat_type") or "1").strip(),
         "items": items,
     }
 
