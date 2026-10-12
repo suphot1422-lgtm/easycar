@@ -1464,61 +1464,17 @@ export default function APM110Page() {
       {viewMode === "form" && (
         <div className="p-4 flex flex-col gap-3 max-w-[1600px] mx-auto w-full">
 
-          {/* Form Header Navigation */}
-          <div className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded shadow-sm px-4 py-2.5 flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setViewMode("list")}
-                className="flex items-center gap-1.5 text-xs text-slate-700 dark:text-slate-200 border-slate-300"
-              >
-                <ArrowLeft className="w-3.5 h-3.5" />
-                <span>กลับหน้าเดิม</span>
-              </Button>
-              <div className="h-4 w-px bg-slate-300 dark:bg-slate-700" />
-              <div>
-                <span className="text-sm font-bold text-slate-900 dark:text-slate-100">
-                  {isEditMode && orderNo && orderNo !== "undefined"
-                    ? `แก้ไขข้อมูลใบสั่งซื้อ #${orderNo}`
-                    : "บันทึกข้อมูลใบสั่งซื้อใหม่ (P.O. Entry)"}
-                </span>
-                <span className="text-xs text-slate-500 ml-2 font-mono">
-                  [APM110]
-                </span>
-              </div>
-            </div>
-
+          {/* Form Title Bar (Clean & Compact Title Only — Actions in Sticky Footer) */}
+          <div className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded shadow-xs px-4 py-2 flex items-center justify-between">
             <div className="flex items-center gap-2">
-              {isEditMode && (
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={handleOpenPrintPreviewCurrent}
-                  className="text-xs h-8 px-3 flex items-center gap-1.5 border-blue-400 text-blue-700 hover:bg-blue-50"
-                >
-                  <Printer className="w-3.5 h-3.5" />
-                  <span>พิมพ์เอกสาร</span>
-                </Button>
-              )}
-              <Button
-                size="sm"
-                onClick={handleSaveOrder}
-                disabled={saving}
-                className="bg-blue-600 hover:bg-blue-700 text-white font-medium text-xs px-4 flex items-center gap-1.5 shadow-sm"
-              >
-                <Check className="w-4 h-4" />
-                <span>{saving ? "กำลังบันทึก..." : "บันทึกข้อมูล"}</span>
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setViewMode("list")}
-                className="text-xs px-3 border-slate-300 text-slate-600"
-              >
-                ยกเลิก
-              </Button>
+              <span className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                {isEditMode && orderNo && orderNo !== "undefined"
+                  ? `แก้ไขข้อมูลใบสั่งซื้อ #${orderNo}`
+                  : "บันทึกข้อมูลใบสั่งซื้อใหม่ (P.O. Entry)"}
+              </span>
+              <span className="text-xs text-slate-500 font-mono">
+                [APM110]
+              </span>
             </div>
           </div>
 
