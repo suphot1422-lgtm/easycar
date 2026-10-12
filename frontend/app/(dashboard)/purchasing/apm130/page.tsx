@@ -6,7 +6,7 @@ import {
   Search, RefreshCw, ArrowLeft,
   ChevronLeft, ChevronRight, Check, XCircle,
   Printer, AlertTriangle, Eye, Plus, Download,
-  Truck, PackageCheck
+  Truck, PackageCheck, Building2
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -111,6 +111,21 @@ interface LookupOption {
   [key: string]: any
 }
 
+function getTodayAS400Date(): string {
+  const d = new Date()
+  const dd = String(d.getDate()).padStart(2, "0")
+  const mm = String(d.getMonth() + 1).padStart(2, "0")
+  const yy = String(d.getFullYear()).slice(-2)
+  return `${dd}/${mm}/${yy}`
+}
+
+function getCurrentTxnMonth(): string {
+  const d = new Date()
+  const mm = String(d.getMonth() + 1).padStart(2, "0")
+  const yy = String(d.getFullYear()).slice(-2)
+  return `${mm}/${yy}`
+}
+
 export default function APM130Page() {
   const router = useRouter()
 
@@ -150,19 +165,24 @@ export default function APM130Page() {
   
   // Header form values (AS/400 SCRN01 - SCRN04 & SCRN07)
   const [formDocCode, setFormDocCode] = useState("611") // 611 = Car, 614 = Special/Other
-  const [formPeriod, setFormPeriod] = useState("09/26")
+  const [formPeriod, setFormPeriod] = useState(getCurrentTxnMonth())
   const [formCompany, setFormCompany] = useState("99")
   const [formBranch, setFormBranch] = useState("00")
   const [formDept, setFormDept] = useState("01")
   const [formWarehouse, setFormWarehouse] = useState("GD1")
   const [formReceiptNo, setFormReceiptNo] = useState<string>("")
-  const [formReceiptDate, setFormReceiptDate] = useState("22/09/26")
+  const [formReceiptDate, setFormReceiptDate] = useState(getTodayAS400Date())
   
   // Vendor & Delivery Note (SCRN07)
   const [formVendorCode, setFormVendorCode] = useState("")
   const [formVendorName, setFormVendorName] = useState("")
   const [formDeliveryNoteNo, setFormDeliveryNoteNo] = useState("")
-  const [formDeliveryDate, setFormDeliveryDate] = useState("22/09/26")
+  const [formDeliveryDate, setFormDeliveryDate] = useState(getTodayAS400Date())
+  const [loadingVendor, setLoadingVendor] = useState(false)
+  const [vendorModalOpen, setVendorModalOpen] = useState(false)
+  const [loadingVendors, setLoadingVendors] = useState(false)
+  const [vendorList, setVendorList] = useState<any[]>([])
+  const [vendorSearch, setVendorSearch] = useState("")
   const [formInvoiceAmount, setFormInvoiceAmount] = useState<number>(0)
   const [formVatFlag, setFormVatFlag] = useState("Y")
   const [formVatType, setFormVatType] = useState("1") // 1 = VAT 7%, 2 = Undue, 3 = Ban VAT
@@ -274,19 +294,119 @@ export default function APM130Page() {
     return receipts.slice(start, start + pageSize)
   }, [receipts, page, pageSize])
 
+  const fetchNextReceiptNumber = async (docCode = formDocCode, cmp = formCompany, brn = formBranch, rDate = formReceiptDate) => {
+    if (isEditMode) return
+    try {
+      const res = await fetch(`${API_BASE}/api/purchasing/apm130/next-receipt-number?company_code=${encodeURIComponent(cmp)}&branch_code=${encodeURIComponent(brn)}&doc_code=${encodeURIComponent(docCode)}&receipt_date=${encodeURIComponent(rDate)}`)
+      if (res.ok) {
+        const data = await res.json()
+        if (data.next_receipt_number) {
+          setFormReceiptNo(String(data.next_receipt_number))
+        }
+      }
+    } catch (e) {
+      console.error("Failed to load next receipt number", e)
+    }
+  }
+
+  const handleReceiptDateChange = (val: string) => {
+    setFormReceiptDate(val)
+    const parts = val.split("/")
+    if (parts.length === 3 && parts[1] && parts[2]) {
+      setFormPeriod(`${parts[1]}/${parts[2]}`)
+    }
+    if (!isEditMode) {
+      fetchNextReceiptNumber(formDocCode, formCompany, formBranch, val)
+    }
+  }
+
+  // ── Vendor Lookup Handlers ──
+  const handleOpenVendorModal = async () => {
+    setVendorModalOpen(true)
+    setLoadingVendors(true)
+    try {
+      const res = await fetch(`${API_BASE}/api/purchasing/apm110/vendors?search=${encodeURIComponent(vendorSearch)}&limit=100`)
+      if (res.ok) {
+        const data = await res.json()
+        setVendorList(data || [])
+      }
+    } catch (e) {
+      console.error("Failed to load vendors", e)
+    } finally {
+      setLoadingVendors(false)
+    }
+  }
+
+  const handleSearchVendors = async () => {
+    setLoadingVendors(true)
+    try {
+      const res = await fetch(`${API_BASE}/api/purchasing/apm110/vendors?search=${encodeURIComponent(vendorSearch)}&limit=100`)
+      if (res.ok) {
+        const data = await res.json()
+        setVendorList(data || [])
+      }
+    } catch (e) {
+      console.error("Failed to load vendors", e)
+    } finally {
+      setLoadingVendors(false)
+    }
+  }
+
+  const handleSelectVendor = async (vno: string) => {
+    const cleanVno = (vno || "").trim()
+    if (!cleanVno) {
+      setFormVendorName("")
+      fetchPendingPOs("")
+      return
+    }
+    setLoadingVendor(true)
+    try {
+      const res = await fetch(
+        `${API_BASE}/api/purchasing/apm110/vendor-info?vendor_code=${encodeURIComponent(cleanVno)}&company_code=${formCompany || "99"}&dept_code=${formDept || "01"}`
+      )
+      if (res.ok) {
+        const vInfo = await res.json()
+        setFormVendorCode(vInfo.vendor_code || cleanVno)
+        setFormVendorName(vInfo.vendor_name_th || "")
+        fetchPendingPOs(vInfo.vendor_code || cleanVno)
+      } else {
+        const err = await res.json().catch(() => ({}))
+        alert(err.detail || `ไม่พบข้อมูลผู้จำหน่ายรหัส ${cleanVno} ในระบบ BIKVM1`)
+        setFormVendorName("")
+      }
+    } catch (e) {
+      console.error("Error loading vendor info", e)
+      alert(`ไม่สามารถดึงข้อมูลผู้จำหน่ายรหัส ${cleanVno} ได้`)
+    } finally {
+      setLoadingVendor(false)
+    }
+  }
+
   // ── Open Screen 2 for New Receipt ──
   const handleOpenCreate = () => {
     setIsEditMode(false)
+    const todayStr = getTodayAS400Date()
+    const periodStr = getCurrentTxnMonth()
+    setFormReceiptDate(todayStr)
+    setFormDeliveryDate(todayStr)
+    setFormPeriod(periodStr)
     setFormReceiptNo("")
     setFormVendorCode("")
     setFormVendorName("")
     setFormDeliveryNoteNo("")
-    setFormDeliveryDate("22/09/26")
     setFormInvoiceAmount(0)
     setReceiveLines([])
     setViewMode("detail")
-    fetchPendingPOs()
+
+    fetchNextReceiptNumber(formDocCode, formCompany, formBranch, todayStr)
+    fetchPendingPOs("")
   }
+
+  useEffect(() => {
+    if (viewMode === "detail" && !isEditMode && !formReceiptNo) {
+      fetchNextReceiptNumber()
+    }
+  }, [viewMode, isEditMode])
 
   // ── Keyboard Shortcuts (F-Keys) ──
   useEffect(() => {
@@ -301,6 +421,11 @@ export default function APM130Page() {
       } else if (e.key === "F1" && !e.ctrlKey && !e.altKey) {
         e.preventDefault()
         handleOpenCreate()
+      } else if (e.key === "F2" && !e.ctrlKey && !e.altKey) {
+        e.preventDefault()
+        if (viewMode === "detail" && !isEditMode) {
+          handleOpenVendorModal()
+        }
       } else if (e.key === "F5") {
         e.preventDefault()
         fetchReceipts()
@@ -311,7 +436,7 @@ export default function APM130Page() {
     }
     window.addEventListener("keydown", handleKeyDown)
     return () => window.removeEventListener("keydown", handleKeyDown)
-  }, [viewMode, receipts, selectedReceiptNo])
+  }, [viewMode, receipts, selectedReceiptNo, isEditMode, vendorSearch])
 
   // ── Open Screen 2 for View / Edit Detail ──
   const handleOpenDetail = async (item?: ReceiptItem) => {
@@ -1105,7 +1230,13 @@ export default function APM130Page() {
                 <select
                   disabled={isEditMode}
                   value={formDocCode}
-                  onChange={(e) => setFormDocCode(e.target.value)}
+                  onChange={(e) => {
+                    const newDoc = e.target.value
+                    setFormDocCode(newDoc)
+                    if (!isEditMode) {
+                      fetchNextReceiptNumber(newDoc, formCompany, formBranch, formReceiptDate)
+                    }
+                  }}
                   className="w-full h-8 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 font-mono text-xs"
                 >
                   <option value="611">รับรถยนต์</option>
@@ -1119,7 +1250,13 @@ export default function APM130Page() {
                 <select
                   disabled={isEditMode}
                   value={formCompany}
-                  onChange={(e) => setFormCompany(e.target.value)}
+                  onChange={(e) => {
+                    const newCmp = e.target.value
+                    setFormCompany(newCmp)
+                    if (!isEditMode) {
+                      fetchNextReceiptNumber(formDocCode, newCmp, formBranch, formReceiptDate)
+                    }
+                  }}
                   className={cn(
                     "w-full h-8 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs",
                     isEditMode && "text-red-700 dark:text-red-400 font-bold [&:disabled]:[-webkit-text-fill-color:currentColor]"
@@ -1136,7 +1273,13 @@ export default function APM130Page() {
                 <select
                   disabled={isEditMode}
                   value={formBranch}
-                  onChange={(e) => setFormBranch(e.target.value)}
+                  onChange={(e) => {
+                    const newBrn = e.target.value
+                    setFormBranch(newBrn)
+                    if (!isEditMode) {
+                      fetchNextReceiptNumber(formDocCode, formCompany, newBrn, formReceiptDate)
+                    }
+                  }}
                   className={cn(
                     "w-full h-8 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs",
                     isEditMode && "text-red-700 dark:text-red-400 font-bold [&:disabled]:[-webkit-text-fill-color:currentColor]"
@@ -1168,7 +1311,14 @@ export default function APM130Page() {
 
               {/* Receipt Voucher No (RVNO) */}
               <div>
-                <label className="block text-slate-600 dark:text-slate-400 mb-1 font-medium">เลขที่ใบรับของ</label>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="text-slate-600 dark:text-slate-400 font-medium">เลขที่ใบรับของ</label>
+                  {!isEditMode && (
+                    <span className="text-[10px] text-blue-600 dark:text-blue-400 font-medium">
+                      (ระบบรันอัตโนมัติ)
+                    </span>
+                  )}
+                </div>
                 <Input
                   disabled={isEditMode}
                   value={formReceiptNo}
@@ -1177,7 +1327,7 @@ export default function APM130Page() {
                     "h-8 font-mono font-bold text-xs bg-slate-50 dark:bg-slate-800",
                     isEditMode
                       ? "text-red-700 dark:text-red-400 [&:disabled]:[-webkit-text-fill-color:currentColor]"
-                      : "text-blue-600"
+                      : "text-blue-600 dark:text-blue-400"
                   )}
                 />
               </div>
@@ -1188,7 +1338,7 @@ export default function APM130Page() {
                 <AS400DatePicker
                   disabled={isEditMode}
                   value={formReceiptDate}
-                  onChange={setFormReceiptDate}
+                  onChange={handleReceiptDateChange}
                   placeholder="DD/MM/YY"
                 />
               </div>
@@ -1201,18 +1351,48 @@ export default function APM130Page() {
             )}>
               {/* Vendor Code & Name */}
               <div className="lg:col-span-2">
-                <label className="block text-slate-600 dark:text-slate-400 mb-1 font-medium">ผู้จำหน่าย / เจ้าหนี้</label>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="text-slate-600 dark:text-slate-400 font-medium">
+                    ผู้จำหน่าย / เจ้าหนี้ <span className="text-rose-500">*</span>
+                  </label>
+                  {!isEditMode && (
+                    <button
+                      type="button"
+                      onClick={handleOpenVendorModal}
+                      className="text-[11px] text-blue-600 dark:text-blue-400 hover:text-blue-800 font-semibold hover:underline flex items-center gap-0.5"
+                    >
+                      ค้นหาผู้ขาย (F2)
+                    </button>
+                  )}
+                </div>
                 <div className="flex gap-2">
                   <Input
                     disabled={isEditMode}
                     value={formVendorCode}
                     onChange={(e) => setFormVendorCode(e.target.value)}
-                    className="w-24 h-8 font-mono text-xs"
+                    onBlur={() => {
+                      if (formVendorCode && formVendorCode.trim()) {
+                        handleSelectVendor(formVendorCode)
+                      }
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.preventDefault()
+                        if (formVendorCode && formVendorCode.trim()) {
+                          handleSelectVendor(formVendorCode)
+                        }
+                      }
+                    }}
+                    maxLength={10}
+                    className={cn(
+                      "w-24 h-8 font-mono text-xs font-bold bg-white dark:bg-slate-800",
+                      isEditMode && "text-red-700 dark:text-red-400 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                    )}
                   />
                   <Input
                     disabled
-                    value={formVendorName}
-                    className="flex-1 h-8 bg-slate-50 dark:bg-slate-800 text-xs"
+                    value={loadingVendor ? "กำลังดึงข้อมูล..." : formVendorName}
+                    className="flex-1 h-8 bg-slate-50 dark:bg-slate-800 text-xs text-slate-900 dark:text-slate-100 font-medium [&:disabled]:[-webkit-text-fill-color:currentColor]"
                   />
                 </div>
               </div>
@@ -1753,6 +1933,104 @@ export default function APM130Page() {
               ยืนยันยกเลิกใบรับสินค้า
             </Button>
           </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+
+      {/* ─────────────────────────────────────────────────────────────
+          MODAL: ค้นหาผู้แทนจำหน่าย / เจ้าหนี้ (Vendor Search Modal F2)
+      ───────────────────────────────────────────────────────────── */}
+      <Dialog open={vendorModalOpen} onOpenChange={setVendorModalOpen}>
+        <DialogContent className="max-w-2xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 text-slate-900 dark:text-slate-100">
+          <DialogHeader>
+            <DialogTitle className="text-base font-bold flex items-center gap-2">
+              <Building2 className="w-5 h-5 text-blue-600" />
+              <span>ค้นหาข้อมูลผู้แทนจำหน่าย / เจ้าหนี้ (BIKVM1)</span>
+            </DialogTitle>
+          </DialogHeader>
+
+          <div className="flex flex-col gap-3 text-xs my-2">
+            <div className="flex items-center gap-2">
+              <div className="relative flex-1">
+                <Search className="w-4 h-4 absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
+                <Input
+                  value={vendorSearch}
+                  onChange={(e) => setVendorSearch(e.target.value)}
+                  onKeyDown={(e) => { if (e.key === "Enter") handleSearchVendors() }}
+                  placeholder="พิมพ์รหัสผู้ขาย หรือ ชื่อผู้จำหน่าย..."
+                  className="pl-8 text-xs h-8 bg-white dark:bg-slate-800"
+                />
+              </div>
+              <Button
+                size="sm"
+                onClick={handleSearchVendors}
+                className="h-8 text-xs bg-blue-600 text-white px-3"
+              >
+                ค้นหา
+              </Button>
+            </div>
+
+            <div className="border border-slate-200 dark:border-slate-800 rounded max-h-72 overflow-y-auto">
+              <Table>
+                <TableHeader className="bg-slate-100 dark:bg-slate-800 text-[11px] sticky top-0">
+                  <TableRow>
+                    <TableHead className="w-24 text-center">รหัสผู้ขาย</TableHead>
+                    <TableHead>ชื่อผู้แทนจำหน่าย</TableHead>
+                    <TableHead className="w-28 text-center">เครดิตเทอม</TableHead>
+                    <TableHead className="w-20 text-center">เลือก</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {loadingVendors ? (
+                    <TableRow>
+                      <TableCell colSpan={4} className="text-center py-6 text-slate-500">
+                        กำลังค้นหา...
+                      </TableCell>
+                    </TableRow>
+                  ) : vendorList.length === 0 ? (
+                    <TableRow>
+                      <TableCell colSpan={4} className="text-center py-6 text-slate-500">
+                        ไม่พบข้อมูลผู้แทนจำหน่าย
+                      </TableCell>
+                    </TableRow>
+                  ) : (
+                    vendorList.map((v: any) => (
+                      <TableRow
+                        key={v.vendor_code}
+                        onDoubleClick={() => {
+                          setFormVendorCode(v.vendor_code)
+                          setFormVendorName(v.vendor_name_th || "")
+                          setVendorModalOpen(false)
+                          fetchPendingPOs(v.vendor_code)
+                        }}
+                        className="cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800"
+                      >
+                        <TableCell className="text-center font-mono font-bold text-red-700 dark:text-red-400">
+                          {v.vendor_code}
+                        </TableCell>
+                        <TableCell className="font-medium">{v.vendor_name_th}</TableCell>
+                        <TableCell className="text-center font-mono">{v.credit_term || 30} วัน</TableCell>
+                        <TableCell className="text-center">
+                          <Button
+                            size="sm"
+                            onClick={() => {
+                              setFormVendorCode(v.vendor_code)
+                              setFormVendorName(v.vendor_name_th || "")
+                              setVendorModalOpen(false)
+                              fetchPendingPOs(v.vendor_code)
+                            }}
+                            className="h-6 text-[10px] px-2 bg-blue-600 text-white"
+                          >
+                            เลือก
+                          </Button>
+                        </TableCell>
+                      </TableRow>
+                    ))
+                  )}
+                </TableBody>
+              </Table>
+            </div>
+          </div>
         </DialogContent>
       </Dialog>
 

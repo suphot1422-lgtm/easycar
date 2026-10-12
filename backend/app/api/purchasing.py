@@ -1458,6 +1458,65 @@ class APM130ReceiptCreate(BaseModel):
     items: List[APM130ReceiptItem] = []
 
 
+@router.get("/apm130/next-receipt-number")
+def get_apm130_next_receipt_number(
+    company_code: str = Query("99"),
+    branch_code: str = Query("00"),
+    doc_code: str = Query("611"),
+    receipt_date: Optional[str] = Query(None),
+    db: Session = Depends(get_db),
+):
+    """
+    Generate next Goods Receipt Number (RVNO) from BIKNB1 or MAX+1 in BIKOM4
+    """
+    clean_date = (receipt_date or "").strip().replace("/", "").replace("-", "")
+    month_val = int(clean_date[2:4]) if len(clean_date) >= 4 else 10
+    year_val = int(clean_date[4:6]) if len(clean_date) >= 6 else 26
+    col_name = f"N{str(month_val).zfill(2)}NB1"
+
+    sql_nb = text(f"""
+        SELECT "{col_name}"
+        FROM iszdta."BIKNB1"
+        WHERE TRIM("CMPNB1") = :cmp 
+          AND TRIM("BRNNB1") = :brn 
+          AND TRIM("DCDNB1") = :dcd 
+          AND "YARNB1" = :yar
+        LIMIT 1
+    """)
+    curr_num = db.execute(sql_nb, {
+        "cmp": company_code.strip(),
+        "brn": branch_code.strip(),
+        "dcd": doc_code.strip(),
+        "yar": year_val,
+    }).scalar()
+
+    if curr_num and curr_num > 0:
+        base_num = int(curr_num)
+        sql_check = text("""
+            SELECT COALESCE(MAX("DNOOM4"), :base)
+            FROM iszdta."BIKOM4"
+            WHERE TRIM("CMPOM4") = :cmp AND TRIM("DCDOM4") = :dcd
+              AND "DNOOM4" >= :min_range AND "DNOOM4" <= :max_range
+        """)
+        max_in_om4 = db.execute(sql_check, {
+            "cmp": company_code.strip(),
+            "dcd": doc_code.strip(),
+            "base": base_num,
+            "min_range": base_num,
+            "max_range": base_num + 9999,
+        }).scalar() or base_num
+        rv_num = max(base_num, int(max_in_om4)) + 1
+    else:
+        sql_max = text("""
+            SELECT COALESCE(MAX("DNOOM4"), 10000) 
+            FROM iszdta."BIKOM4" 
+            WHERE TRIM("CMPOM4") = :cmp AND TRIM("DCDOM4") = :dcd
+        """)
+        rv_num = int(db.execute(sql_max, {"cmp": company_code.strip(), "dcd": doc_code.strip()}).scalar() or 10000) + 1
+
+    return {"next_receipt_number": rv_num}
+
+
 @router.get("/apm130/receipts")
 def list_apm130_receipts(
     company_code: Optional[str] = Query("99"),
