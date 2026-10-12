@@ -2211,6 +2211,57 @@ class APM150NoteCreate(BaseModel):
     narrative: Optional[str] = ""
 
 
+class APM150WorkflowItem(BaseModel):
+    seq_no: int = 1
+    product_code: str
+    chassis_no: Optional[str] = ""
+    engine_no: Optional[str] = ""
+    color_code: Optional[str] = ""
+    qty1: float = 1.0
+    qty2: float = 0.0
+    unit_cost1: float = 0.0
+    unit_cost2: float = 0.0
+    amount: float = 0.0
+    status: str = "A"
+
+
+class APM150WorkflowSettlement(BaseModel):
+    seq_no: int = 1
+    voucher_no: str
+    voucher_doc_code: Optional[str] = "602"
+    voucher_date: Optional[str] = ""
+    voucher_due_date: Optional[str] = ""
+    voucher_orig_amount: float = 0.0
+    voucher_orig_balance: float = 0.0
+    adjust_amount: float = 0.0
+    balance_after: float = 0.0
+
+
+class APM150WorkflowRequest(BaseModel):
+    company_code: str = "99"
+    branch_code: str = "00"
+    period_for_gl: Optional[str] = ""
+    process_date: str  # DD/MM/YY
+    doc_no: Optional[int] = None
+    doc_type: str = "25"  # "23"=Debit Note, "25"=Credit Note
+    action_type: str = "3"  # "1"=Adj.Cost, "3"=Goods Ret, "4"=Cancel RV
+    doc_code: str = "253"
+    vendor_code: str
+    vendor_name: Optional[str] = ""
+    department_code: str = "01"
+    warehouse_code: Optional[str] = "GD1"
+    tax_inv_no: Optional[str] = ""
+    tax_inv_date: Optional[str] = ""
+    tax_inv_amount: float = 0.0
+    vat_flag: Optional[str] = "Y"
+    vat_rate: Optional[float] = 7.0
+    vat_amount: float = 0.0
+    total_amount: float = 0.0
+    narrative: Optional[str] = ""
+    items: List[APM150WorkflowItem] = []
+    settlements: List[APM150WorkflowSettlement] = []
+
+
 @router.get("/apm150/notes")
 def list_apm150_notes(
     search: Optional[str] = Query(None, description="Search doc no, vendor, ref no, narrative"),
@@ -2554,7 +2605,337 @@ def cancel_apm150_note(
         "success": True,
         "doc_no": doc_no,
         "new_status": "I",
-        "message": f"ยกเลิกเอกสาร #{doc_no} เรียบร้อยแล้ว (สถานะเปลี่ยนเป็น Inactive)",
+    }
+
+
+@router.get("/apm150/vendors")
+def search_apm150_vendors(
+    search: Optional[str] = Query(None),
+    limit: int = Query(50, ge=1, le=200),
+    db: Session = Depends(get_db),
+):
+    """Search vendors for APM150 (BIKVM1)"""
+    return search_apm110_vendors(search=search, limit=limit, db=db)
+
+
+@router.get("/apm150/vendor-vouchers")
+def get_apm150_vendor_vouchers(
+    vendor_code: str = Query(...),
+    company_code: str = Query("99"),
+    branch_code: Optional[str] = Query(None),
+    department: Optional[str] = Query(None),
+    db: Session = Depends(get_db),
+):
+    """
+    Get Pending Receipt Vouchers / Tax Invoices from BIKYM1 for Vendor (AS/400 SCRDA2 / SCRCT2)
+    """
+    v_code = vendor_code.strip()
+    c_code = company_code.strip()
+
+    conditions = ['TRIM(ym1."VNOYM1") = :v_code', 'TRIM(ym1."CMPYM1") = :c_code']
+    params: Dict[str, Any] = {"v_code": v_code, "c_code": c_code}
+
+    if branch_code and branch_code != "ALL":
+        conditions.append('TRIM(ym1."BRNYM1") = :branch_code')
+        params["branch_code"] = branch_code.strip()
+    if department and department != "ALL":
+        conditions.append('TRIM(ym1."DEPYM1") = :dept')
+        params["dept"] = department.strip()
+
+    where_clause = " AND ".join(conditions)
+
+    sql = text(f"""
+        SELECT 
+            ROW_NUMBER() OVER(ORDER BY ym1."IDTYM1" ASC, ym1."DNOYM1" ASC) AS rc_no,
+            TRIM(ym1."CMPYM1") AS company_code,
+            TRIM(ym1."BRNYM1") AS branch_code,
+            TRIM(ym1."DEPYM1") AS dept_code,
+            ym1."YARYM1" AS fiscal_year,
+            TRIM(ym1."DCDYM1") AS doc_code,
+            TRIM(ym1."DNOYM1") AS voucher_no,
+            ym1."IDTYM1" AS doc_date,
+            ym1."DDTYM1" AS due_date,
+            COALESCE(ym1."AMTYM1", 0.0) AS orig_amount,
+            COALESCE(ym1."BALYM1", ym1."AMTYM1", 0.0) AS balance
+        FROM iszdta."BIKYM1" ym1
+        WHERE {where_clause}
+          AND (TRIM(ym1."DCDYM1") = '602' OR TRIM(ym1."DCDYM1") LIKE '6%')
+          AND COALESCE(ym1."BALYM1", ym1."AMTYM1", 0.0) > 0
+        ORDER BY ym1."IDTYM1" ASC, ym1."DNOYM1" ASC
+    """)
+
+    rows = db.execute(sql, params).mappings().fetchall()
+
+    if not rows:
+        sql_all = text(f"""
+            SELECT 
+                ROW_NUMBER() OVER(ORDER BY ym1."IDTYM1" ASC, ym1."DNOYM1" ASC) AS rc_no,
+                TRIM(ym1."CMPYM1") AS company_code,
+                TRIM(ym1."BRNYM1") AS branch_code,
+                TRIM(ym1."DEPYM1") AS dept_code,
+                ym1."YARYM1" AS fiscal_year,
+                TRIM(ym1."DCDYM1") AS doc_code,
+                TRIM(ym1."DNOYM1") AS voucher_no,
+                ym1."IDTYM1" AS doc_date,
+                ym1."DDTYM1" AS due_date,
+                COALESCE(ym1."AMTYM1", 0.0) AS orig_amount,
+                COALESCE(ym1."BALYM1", ym1."AMTYM1", 0.0) AS balance
+            FROM iszdta."BIKYM1" ym1
+            WHERE {where_clause}
+              AND (TRIM(ym1."DCDYM1") = '602' OR TRIM(ym1."DCDYM1") LIKE '6%')
+            ORDER BY ym1."IDTYM1" ASC, ym1."DNOYM1" ASC
+            LIMIT 50
+        """)
+        rows = db.execute(sql_all, params).mappings().fetchall()
+
+    results = []
+    for r in rows:
+        results.append({
+            "rc_no": r["rc_no"],
+            "company_code": r["company_code"],
+            "branch_code": r["branch_code"],
+            "dept_code": r["dept_code"],
+            "fiscal_year": r["fiscal_year"],
+            "doc_code": r["doc_code"],
+            "voucher_no": r["voucher_no"],
+            "doc_date": r["doc_date"],
+            "doc_date_formatted": format_as400_date_2digit(r["doc_date"]),
+            "due_date": r["due_date"],
+            "due_date_formatted": format_as400_date_2digit(r["due_date"]),
+            "amount": float(r["orig_amount"]),
+            "balance": float(r["balance"]) if float(r["balance"]) > 0 else float(r["orig_amount"]),
+        })
+
+    return {"success": True, "vouchers": results, "count": len(results)}
+
+
+@router.get("/apm150/vehicles")
+def get_apm150_vehicles(
+    vendor_code: Optional[str] = Query(None),
+    company_code: str = Query("99"),
+    search: Optional[str] = Query(None),
+    db: Session = Depends(get_db),
+):
+    """
+    Get Available / Received Vehicles for Goods Return (AS/400 BIKOM4 / BIKSTY / BIKPM1)
+    """
+    conditions = ["1=1"]
+    params: Dict[str, Any] = {}
+
+    if vendor_code and vendor_code != "ALL":
+        conditions.append('TRIM(om4."VNOOM4") = :v_code')
+        params["v_code"] = vendor_code.strip()
+    if company_code and company_code != "ALL":
+        conditions.append('TRIM(om4."CMPOM4") = :c_code')
+        params["c_code"] = company_code.strip()
+
+    if search:
+        s = f"%{search.strip()}%"
+        conditions.append('(TRIM(om4."SEROM4") ILIKE :s OR TRIM(om4."PRDOM4") ILIKE :s OR TRIM(sty."SNOSTY") ILIKE :s)')
+        params["s"] = s
+
+    where_clause = " AND ".join(conditions)
+
+    sql = text(f"""
+        SELECT DISTINCT
+            TRIM(om4."SEROM4") AS chassis_no,
+            COALESCE(TRIM(sty."SNOSTY"), TRIM(sty."SERSTY"), '') AS engine_no,
+            TRIM(om4."PRDOM4") AS product_code,
+            COALESCE(TRIM(pm."TN1PM1"), '') AS product_name,
+            TRIM(om4."COLOM4") AS color_code,
+            COALESCE(om4."UC1OM4", 0.0) AS unit_cost1,
+            COALESCE(om4."UC2OM4", 0.0) AS unit_cost2,
+            om4."DNOOM4" AS receipt_doc_no,
+            om4."RDTOM4" AS receipt_date
+        FROM iszdta."BIKOM4" om4
+        LEFT JOIN iszdta."BIKSTY" sty ON TRIM(om4."SEROM4") = TRIM(sty."SERSTY") OR TRIM(om4."SEROM4") = TRIM(sty."SNOSTY")
+        LEFT JOIN iszdta."BIKPM1" pm ON TRIM(om4."PRDOM4") = TRIM(pm."ITNPM1")
+        WHERE {where_clause}
+          AND TRIM(om4."SEROM4") IS NOT NULL AND TRIM(om4."SEROM4") != ''
+        ORDER BY om4."DNOOM4" DESC
+        LIMIT 100
+    """)
+
+    rows = db.execute(sql, params).mappings().fetchall()
+    results = []
+    for r in rows:
+        results.append({
+            "chassis_no": r["chassis_no"],
+            "engine_no": r["engine_no"],
+            "product_code": r["product_code"],
+            "product_name": r["product_name"],
+            "color_code": r["color_code"],
+            "unit_cost1": float(r["unit_cost1"]),
+            "unit_cost2": float(r["unit_cost2"]),
+            "receipt_doc_no": r["receipt_doc_no"],
+            "receipt_date": r["receipt_date"],
+            "receipt_date_formatted": format_as400_date_2digit(r["receipt_date"]) if r["receipt_date"] else "",
+        })
+    return {"success": True, "vehicles": results, "count": len(results)}
+
+
+@router.post("/apm150/workflow")
+def save_apm150_workflow(
+    req: APM150WorkflowRequest,
+    db: Session = Depends(get_db),
+):
+    """
+    Save Complete APM150 Debit/Credit Note Workflow (AS/400 SCRN02, SCRN04, SCRN08)
+    Inserts BIKIT1 (Items), BIKRT1 (Header & Allocation), Updates BIKYM1 (Balances)
+    """
+    proc_date_num = parse_date_to_yymmdd(req.process_date)
+    if not proc_date_num:
+        raise HTTPException(status_code=400, detail="รูปแบบวันที่ทำรายการไม่ถูกต้อง (DD/MM/YY)")
+    tax_inv_date_num = parse_date_to_yymmdd(req.tax_inv_date) if req.tax_inv_date else proc_date_num
+
+    # 1. Determine or validate doc_no
+    doc_no = req.doc_no
+    if not doc_no or doc_no <= 0:
+        sql_next_no = text("""
+            SELECT COALESCE(MAX("DNORT1"), 100000) + 1 AS next_no
+            FROM iszdta."BIKRT1"
+        """)
+        doc_no = db.execute(sql_next_no).scalar() or 100001
+
+    fiscal_year = int(str(proc_date_num)[:2])
+    doc_code = req.doc_code.strip() if req.doc_code else f"{req.doc_type}{req.action_type}"
+    note_type = "C" if req.doc_type == "25" else "D"
+    vat_pct = req.vat_rate if req.vat_flag == "Y" else 0.0
+
+    # 2. Insert Items into BIKIT1
+    for idx, item in enumerate(req.items, start=1):
+        sql_ins_it1 = text("""
+            INSERT INTO iszdta."BIKIT1" (
+                "CMPIT1", "BRNIT1", "DCDIT1", "DNOIT1", "SEQIT1",
+                "IDTIT1", "STSIT1", "DEPIT1", "ITNIT1", "COLIT1",
+                "SERIT1", "QT1IT1", "QT2IT1", "UC1IT1", "UC2IT1",
+                "CT1IT1", "CT2IT1", "VNOIT1", "FWHIT1"
+            ) VALUES (
+                :cmp, :brn, :dcd, :dno, :seq,
+                :idt, :sts, :dep, :itn, :col,
+                :ser, :qt1, :qt2, :uc1, :uc2,
+                :ct1, :ct2, :vno, :fwh
+            )
+        """)
+        db.execute(sql_ins_it1, {
+            "cmp": req.company_code.strip()[:2],
+            "brn": req.branch_code.strip()[:2],
+            "dcd": doc_code[:3],
+            "dno": doc_no,
+            "seq": idx,
+            "idt": proc_date_num,
+            "sts": item.status[:1] if item.status else "A",
+            "dep": req.department_code.strip()[:2],
+            "itn": (item.product_code or "").strip()[:20],
+            "col": (item.color_code or "").strip()[:4],
+            "ser": (item.chassis_no or "").strip()[:20],
+            "qt1": item.qty1,
+            "qt2": item.qty2,
+            "uc1": item.unit_cost1,
+            "uc2": item.unit_cost2,
+            "ct1": item.amount,
+            "ct2": 0.0,
+            "vno": req.vendor_code.strip()[:5],
+            "fwh": (req.warehouse_code or "GD1").strip()[:3],
+        })
+
+    # 3. Insert Settlements into BIKRT1 and update BIKYM1
+    if req.settlements:
+        for s_idx, s in enumerate(req.settlements, start=1):
+            if s.adjust_amount <= 0:
+                continue
+            s_date_num = parse_date_to_yymmdd(s.voucher_date) if s.voucher_date else proc_date_num
+
+            sql_ins_rt1 = text("""
+                INSERT INTO iszdta."BIKRT1" (
+                    "STSRT1", "YARRT1", "CMPRT1", "BRNRT1", "DCDRT1",
+                    "DNORT1", "SEQRT1", "IDTRT1", "VNORT1", "DEPRT1",
+                    "ATPRT1", "AMTRT1", "CATRT1", "RDCRT1", "RDNRT1",
+                    "RDTRT1", "NARRT1", "VPCRT1"
+                ) VALUES (
+                    'A', :fiscal_year, :cmp, :brn, :dcd,
+                    :dno, :seq, :idt, :vno, :dep,
+                    :atp, :amt, :cat, :rdc, :rdn,
+                    :rdt, :nar, :vpc
+                )
+            """)
+            db.execute(sql_ins_rt1, {
+                "fiscal_year": fiscal_year,
+                "cmp": req.company_code.strip()[:2],
+                "brn": req.branch_code.strip()[:2],
+                "dcd": doc_code[:3],
+                "dno": doc_no,
+                "seq": s_idx,
+                "idt": proc_date_num,
+                "vno": req.vendor_code.strip()[:5],
+                "dep": req.department_code.strip()[:2],
+                "atp": note_type,
+                "amt": s.adjust_amount,
+                "cat": s.adjust_amount,
+                "rdc": (s.voucher_doc_code or "602").strip()[:3],
+                "rdn": s.voucher_no.strip()[:15],
+                "rdt": s_date_num,
+                "nar": (req.narrative or "").strip()[:60],
+                "vpc": vat_pct,
+            })
+
+            # Update BIKYM1 balance
+            sql_upd_ym1 = text("""
+                UPDATE iszdta."BIKYM1"
+                SET "BALYM1" = GREATEST(0.0, COALESCE("BALYM1", "AMTYM1", 0.0) - :adj_amt),
+                    "PRCYM1" = CASE WHEN (COALESCE("BALYM1", "AMTYM1", 0.0) - :adj_amt) <= 0.001 THEN 'P' ELSE "PRCYM1" END
+                WHERE TRIM("CMPYM1") = :cmp
+                  AND TRIM("VNOYM1") = :vno
+                  AND TRIM("DNOYM1") = :dno_ym1
+            """)
+            db.execute(sql_upd_ym1, {
+                "adj_amt": s.adjust_amount,
+                "cmp": req.company_code.strip()[:2],
+                "vno": req.vendor_code.strip()[:5],
+                "dno_ym1": s.voucher_no.strip(),
+            })
+    else:
+        # Direct adjustment without specific voucher settlement
+        sql_ins_rt1 = text("""
+            INSERT INTO iszdta."BIKRT1" (
+                "STSRT1", "YARRT1", "CMPRT1", "BRNRT1", "DCDRT1",
+                "DNORT1", "SEQRT1", "IDTRT1", "VNORT1", "DEPRT1",
+                "ATPRT1", "AMTRT1", "CATRT1", "RDCRT1", "RDNRT1",
+                "RDTRT1", "NARRT1", "VPCRT1"
+            ) VALUES (
+                'A', :fiscal_year, :cmp, :brn, :dcd,
+                :dno, 1, :idt, :vno, :dep,
+                :atp, :amt, :cat, '602', :rdn,
+                :rdt, :nar, :vpc
+            )
+        """)
+        db.execute(sql_ins_rt1, {
+            "fiscal_year": fiscal_year,
+            "cmp": req.company_code.strip()[:2],
+            "brn": req.branch_code.strip()[:2],
+            "dcd": doc_code[:3],
+            "dno": doc_no,
+            "idt": proc_date_num,
+            "vno": req.vendor_code.strip()[:5],
+            "dep": req.department_code.strip()[:2],
+            "atp": note_type,
+            "amt": req.total_amount if req.total_amount > 0 else req.tax_inv_amount,
+            "cat": req.total_amount if req.total_amount > 0 else req.tax_inv_amount,
+            "rdn": (req.tax_inv_no or "").strip()[:15],
+            "rdt": tax_inv_date_num,
+            "nar": (req.narrative or "").strip()[:60],
+            "vpc": vat_pct,
+        })
+
+    db.commit()
+
+    label = "ใบลดหนี้" if note_type == "C" else "ใบเพิ่มหนี้"
+    return {
+        "success": True,
+        "doc_no": doc_no,
+        "doc_code": doc_code,
+        "note_type": note_type,
+        "message": f"บันทึก{label} (#{doc_no}) รหัสเอกสาร {doc_code} เรียบร้อยแล้ว",
     }
 
 
