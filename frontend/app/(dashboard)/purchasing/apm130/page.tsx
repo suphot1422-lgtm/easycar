@@ -538,7 +538,7 @@ export default function APM130Page() {
 
     const rows = receipts.map((r, idx) => [
       idx + 1,
-      r.doc_code === "611" ? "611 — รับรถยนต์" : r.doc_code === "614" ? "614 — รับอุปกรณ์พิเศษ" : r.doc_code,
+      r.doc_code === "611" ? "รับรถยนต์" : (r.doc_code === "614" || r.doc_code === "601") ? "รับทั่วไป" : r.doc_code,
       r.receipt_no,
       r.receipt_date_formatted,
       r.po_no,
@@ -676,9 +676,9 @@ export default function APM130Page() {
                   onChange={(e) => { setFilterDocCode(e.target.value); setPage(1) }}
                   className="flex-1 bg-background border border-border rounded px-2 py-1 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-rose-500"
                 >
-                  <option value="ALL">ทั้งหมด (611 - 614)</option>
-                  <option value="611">611 — รับรถยนต์ (Car)</option>
-                  <option value="614">614 — รับอุปกรณ์พิเศษ</option>
+                  <option value="ALL">ทั้งหมด</option>
+                  <option value="611">รับรถยนต์</option>
+                  <option value="614">รับทั่วไป</option>
                 </select>
               </div>
             </div>
@@ -815,11 +815,11 @@ export default function APM130Page() {
                         <TableCell className="text-center py-1">
                           {item.doc_code === "611" ? (
                             <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[11px] font-medium bg-blue-50 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300 border border-blue-200 dark:border-blue-800">
-                              611 — รับรถยนต์
+                              รับรถยนต์
                             </span>
-                          ) : item.doc_code === "614" ? (
+                          ) : item.doc_code === "614" || item.doc_code === "601" ? (
                             <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[11px] font-medium bg-purple-50 text-purple-700 dark:bg-purple-900/30 dark:text-purple-300 border border-purple-200 dark:border-purple-800">
-                              614 — รับอุปกรณ์พิเศษ
+                              รับทั่วไป
                             </span>
                           ) : (
                             <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[11px] font-medium bg-slate-100 text-slate-700 border border-slate-300">
@@ -1038,7 +1038,7 @@ export default function APM130Page() {
 
             <div className="flex items-center gap-2">
               <Badge className="bg-blue-600 text-white text-xs">
-                {formDocCode === "611" ? "611 — รับรถยนต์" : "614 — รับอุปกรณ์พิเศษ"}
+                {formDocCode === "611" ? "รับรถยนต์" : "รับทั่วไป"}
               </Badge>
               <Badge variant="outline" className="text-xs font-mono">
                 งวดบัญชี {formPeriod}
@@ -1075,8 +1075,8 @@ export default function APM130Page() {
                   onChange={(e) => setFormDocCode(e.target.value)}
                   className="w-full h-8 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 font-mono text-xs"
                 >
-                  <option value="611">611 — รับรถยนต์ (Car)</option>
-                  <option value="614">614 — รับอุปกรณ์พิเศษ</option>
+                  <option value="611">รับรถยนต์</option>
+                  <option value="614">รับทั่วไป</option>
                 </select>
               </div>
 
