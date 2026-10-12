@@ -264,6 +264,8 @@ export default function APM130Page() {
     fetchReceipts()
   }, [filterCompany, filterBranch, filterDept, filterDocCode, filterStatus, filterDateFrom, filterDateTo, filterSearch])
 
+  const [poModalSearch, setPoModalSearch] = useState("")
+
   // ── Fetch Pending POs for Screen 2 ──
   const fetchPendingPOs = async (vendor?: string) => {
     setLoadingPOs(true)
@@ -271,7 +273,10 @@ export default function APM130Page() {
       const q = new URLSearchParams()
       q.append("company_code", formCompany)
       q.append("branch_code", formBranch)
-      if (vendor) q.append("vendor_code", vendor)
+      const targetVendor = vendor !== undefined ? vendor : formVendorCode
+      if (targetVendor && targetVendor.trim() && targetVendor !== "ALL") {
+        q.append("vendor_code", targetVendor.trim())
+      }
       const poDoc = formDocCode === "611" ? "501" : "502"
       q.append("doc_code", poDoc)
 
@@ -286,6 +291,21 @@ export default function APM130Page() {
       setLoadingPOs(false)
     }
   }
+
+  const filteredPendingPOs = useMemo(() => {
+    let list = pendingPOs
+    if (poModalSearch.trim()) {
+      const s = poModalSearch.trim().toLowerCase()
+      list = list.filter(po => 
+        String(po.po_no).includes(s) ||
+        (po.vendor_code || "").toLowerCase().includes(s) ||
+        (po.vendor_name || "").toLowerCase().includes(s) ||
+        (po.item_code || "").toLowerCase().includes(s) ||
+        (po.chassis_no || "").toLowerCase().includes(s)
+      )
+    }
+    return list
+  }, [pendingPOs, poModalSearch])
 
   // ── Pagination Calculation ──
   const totalPages = Math.ceil(receipts.length / pageSize) || 1
@@ -1212,7 +1232,7 @@ export default function APM130Page() {
                 <Button
                   size="sm"
                   onClick={() => {
-                    fetchPendingPOs()
+                    fetchPendingPOs(formVendorCode)
                     setIsPOSelectModalOpen(true)
                   }}
                   className="h-7 bg-blue-600 hover:bg-blue-700 text-white gap-1 text-xs"
@@ -1491,7 +1511,7 @@ export default function APM130Page() {
                   size="sm"
                   variant="outline"
                   onClick={() => {
-                    fetchPendingPOs()
+                    fetchPendingPOs(formVendorCode)
                     setIsPOSelectModalOpen(true)
                   }}
                   className="h-7 text-xs text-blue-600 border-blue-200 hover:bg-blue-50"
@@ -1710,10 +1730,49 @@ export default function APM130Page() {
       <Dialog open={isPOSelectModalOpen} onOpenChange={setIsPOSelectModalOpen}>
         <DialogContent className="max-w-4xl max-h-[85vh] flex flex-col p-0" showClose={false}>
           <DialogHeader className="p-4 border-b">
-            <DialogTitle className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
-              <PackageCheck className="h-5 w-5 text-blue-600" />
-              เลือกใบสั่งซื้อที่ค้างรับสินค้า (Open Purchase Orders)
-            </DialogTitle>
+            <div className="flex items-center justify-between">
+              <DialogTitle className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                <PackageCheck className="h-5 w-5 text-blue-600" />
+                <span>เลือกใบสั่งซื้อที่ค้างรับสินค้า (Open Purchase Orders)</span>
+              </DialogTitle>
+              {formVendorCode && (
+                <div className="flex items-center gap-1.5">
+                  <Badge variant="outline" className="text-xs bg-blue-50 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300">
+                    ผู้ขาย: {formVendorCode} {formVendorName ? `— ${formVendorName}` : ""}
+                  </Badge>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => fetchPendingPOs("ALL")}
+                    className="h-6 text-[11px] text-slate-500 hover:text-slate-800"
+                  >
+                    ดูทุกผู้ขาย
+                  </Button>
+                </div>
+              )}
+            </div>
+            <div className="flex items-center gap-2 mt-2">
+              <div className="relative flex-1">
+                <Search className="w-4 h-4 absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
+                <Input
+                  value={poModalSearch}
+                  onChange={(e) => setPoModalSearch(e.target.value)}
+                  placeholder="ค้นหาเลขที่ PO, รหัสผู้ขาย, ชื่อผู้จำหน่าย, รหัสสินค้า, เลขคัสซี..."
+                  className="pl-8 text-xs h-8 bg-white dark:bg-slate-800"
+                />
+              </div>
+              {formVendorCode && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => fetchPendingPOs(formVendorCode)}
+                  className="h-8 text-xs gap-1"
+                >
+                  <RefreshCw className="w-3.5 h-3.5" />
+                  กรองผู้ขายนี้
+                </Button>
+              )}
+            </div>
           </DialogHeader>
 
           <div className="p-4 overflow-y-auto flex-1 space-y-3 text-xs">
@@ -1722,13 +1781,13 @@ export default function APM130Page() {
                 <RefreshCw className="h-6 w-6 animate-spin text-blue-600" />
                 <span>กำลังดึงรายการใบสั่งซื้อที่ค้างรับ...</span>
               </div>
-            ) : pendingPOs.length === 0 ? (
+            ) : filteredPendingPOs.length === 0 ? (
               <div className="py-12 text-center text-slate-400">
                 ไม่พบใบสั่งซื้อที่ค้างรับสินค้าในงวดนี้
               </div>
             ) : (
               <Table className="text-xs">
-                <TableHeader className="bg-slate-100 dark:bg-slate-800">
+                <TableHeader className="bg-slate-100 dark:bg-slate-800 sticky top-0">
                   <TableRow>
                     <TableHead className="w-20 font-bold">เลขที่ PO</TableHead>
                     <TableHead className="w-24 font-bold">วันที่ PO</TableHead>
@@ -1742,13 +1801,17 @@ export default function APM130Page() {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {pendingPOs.map((po, idx) => (
-                    <TableRow key={`po-${po.po_no}-${po.seq_no}-${idx}`} className="hover:bg-blue-50/50">
+                  {filteredPendingPOs.map((po, idx) => (
+                    <TableRow 
+                      key={`po-${po.po_no}-${po.seq_no}-${idx}`} 
+                      onDoubleClick={() => handleSelectPOItem(po)}
+                      className="hover:bg-blue-50/50 cursor-pointer"
+                    >
                       <TableCell className="font-mono font-bold text-blue-700 py-2">
                         #{po.po_no} ({po.seq_no})
                       </TableCell>
-                      <TableCell className="font-mono py-2">{po.po_date_formatted || "-"}</TableCell>
-                      <TableCell className="font-mono py-2">{po.vendor_code}</TableCell>
+                      <TableCell className="font-mono py-2 font-medium">{po.po_date_formatted || "-"}</TableCell>
+                      <TableCell className="font-mono py-2 font-bold text-red-700 dark:text-red-400">{po.vendor_code}</TableCell>
                       <TableCell className="py-2 truncate max-w-[200px]">{po.vendor_name}</TableCell>
                       <TableCell className="font-mono font-medium py-2">{po.item_code}</TableCell>
                       <TableCell className="text-right font-mono py-2">{po.order_qty}</TableCell>
@@ -1770,7 +1833,8 @@ export default function APM130Page() {
             )}
           </div>
 
-          <DialogFooter className="p-3 border-t bg-slate-50 dark:bg-slate-800/50 flex justify-end">
+          <DialogFooter className="p-3 border-t bg-slate-50 dark:bg-slate-800/50 flex justify-between items-center">
+            <span className="text-xs text-slate-500">ดับเบิลคลิกที่แถวเพื่อเลือกรายการ หรือคลิกปุ่มเลือก</span>
             <Button variant="outline" size="sm" onClick={() => setIsPOSelectModalOpen(false)}>
               ปิดหน้าต่าง
             </Button>

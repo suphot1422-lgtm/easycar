@@ -1214,7 +1214,7 @@ def create_apm110_order(req: APM110OrderCreate, db: Session = Depends(get_db)):
             sql_upd_ot3 = text("""
                 UPDATE iszdta."BIKOT3"
                 SET "STSOT3" = :sts, "ODTOT3" = :odt, "DEPOT3" = :dep, "VNOOT3" = :vno, "CRTOT3" = :crt,
-                    "QO1OT3" = :qty, "UC1OT3" = :amt, "CYTOT3" = :cur, "CYROT3" = :exg,
+                    "QO1OT3" = :qty, "QR1OT3" = COALESCE("QR1OT3", :qty), "UC1OT3" = :amt, "CYTOT3" = :cur, "CYROT3" = :exg,
                     "TWHOT3" = :twh, "STOOT3" = :sto, "SBNOT3" = :sbn, "ORTOT3" = :ort,
                     "AREOT3" = :are, "SUBOT3" = :sub, "AMPOT3" = :amp, "LCOT3" = :lc,
                     "SDTOT3" = :sdt, "CNOOT3" = :cno, "RECOT3" = :rec,
@@ -1242,14 +1242,14 @@ def create_apm110_order(req: APM110OrderCreate, db: Session = Depends(get_db)):
             sql_ins_ot3 = text("""
                 INSERT INTO iszdta."BIKOT3" (
                     "STSOT3", "YAROT3", "CMPOT3", "BRNOT3", "DCDOT3", "ORDOT3", "SEQOT3",
-                    "ODTOT3", "DEPOT3", "VNOOT3", "CRTOT3", "QO1OT3", "UC1OT3",
+                    "ODTOT3", "DEPOT3", "VNOOT3", "CRTOT3", "QO1OT3", "QR1OT3", "UC1OT3",
                     "CYTOT3", "CYROT3", "TWHOT3", "STOOT3", "SBNOT3", "ORTOT3",
                     "AREOT3", "SUBOT3", "AMPOT3", "LCOT3", "SDTOT3", "CNOOT3", "RECOT3",
                     "PRDOT3", "COLOT3", "STYOT3", "SEROT3", "NTEOT3",
                     "PRTOT3", "USROT3", "DS1OT3", "DS2OT3", "DS3OT3"
                 ) VALUES (
                     :sts, :yar, :cmp, :brn, :dcd, :ord, 1,
-                    :odt, :dep, :vno, :crt, :qty, :amt,
+                    :odt, :dep, :vno, :crt, :qty, :qty, :amt,
                     :cur, :exg, :twh, :sto, :sbn, :ort,
                     :are, :sub, :amp, :lc, :sdt, :cno, :rec,
                     :prd, :col, :sty, :ser, :nte,
@@ -1276,14 +1276,14 @@ def create_apm110_order(req: APM110OrderCreate, db: Session = Depends(get_db)):
             INSERT INTO iszdta."BIKOM3" (
                 "STSOM3", "YAROM3", "CMPOM3", "BRNOM3", "DCDOM3", "ORDOM3", "SEQOM3",
                 "ODTOM3", "DEPOM3", "VNOOM3", "CRTOM3", "PRCOM3", "PRDOM3",
-                "COLOM3", "STYOM3", "SEROM3", "QO1OM3", "QO2OM3", "UC1OM3",
+                "COLOM3", "STYOM3", "SEROM3", "QO1OM3", "QR1OM3", "QO2OM3", "UC1OM3",
                 "UC2OM3", "CYTOM3", "CYROM3", "TWHOM3", "NTEOM3", "ORTOM3",
                 "AREOM3", "SUBOM3", "AMPOM3", "LCOM3", "SDTOM3", "CNOOM3", "RECOM3",
                 "DS1OM3", "DS2OM3", "DS3OM3"
             ) VALUES (
                 :sts, :yar, :cmp, :brn, :dcd, :ord, :seq,
                 :odt, :dep, :vno, :crt, :prc, :prd,
-                :col, :sty, :ser, :q1, :q2, :u1,
+                :col, :sty, :ser, :q1, :q1, :q2, :u1,
                 :u2, :cur, :exg, :twh, :nte, :ort,
                 :are, :sub, :amp, :lc, :sdt, :cno, :rec,
                 :ds1, :ds2, :ds3
@@ -1706,7 +1706,7 @@ def get_apm130_pending_orders(
     Get Open Purchase Orders (BIKOT3) that have unreceived balance (QR1OT3 > 0)
     """
     conditions = [
-        'COALESCE(o3."QR1OT3", 0) > 0'
+        'COALESCE(o3."QR1OT3", o3."QO1OT3", 0) > 0'
     ]
     params: Dict[str, Any] = {}
 
@@ -1758,8 +1758,8 @@ def get_apm130_pending_orders(
             TRIM(o3."STYOT3") AS chassis_no,
             TRIM(o3."SEROT3") AS engine_no,
             COALESCE(o3."QO1OT3", 0) AS order_qty,
-            (COALESCE(o3."QO1OT3", 0) - COALESCE(o3."QR1OT3", 0)) AS received_qty,
-            COALESCE(o3."QR1OT3", 0) AS balance_qty,
+            (COALESCE(o3."QO1OT3", 0) - COALESCE(o3."QR1OT3", o3."QO1OT3", 0)) AS received_qty,
+            COALESCE(o3."QR1OT3", o3."QO1OT3", 0) AS balance_qty,
             COALESCE(o3."UC1OT3", 0) AS unit_cost,
             TRIM(o3."TWHOT3") AS warehouse_code,
             TRIM(o3."NTEOT3") AS note,
@@ -1768,7 +1768,7 @@ def get_apm130_pending_orders(
         LEFT JOIN iszdta."BIKVM1" v ON TRIM(o3."VNOOT3") = TRIM(v."VNOVM1")
         LEFT JOIN iszdta."BIKPM1" p ON TRIM(o3."PRDOT3") = TRIM(p."ITNPM1")
         WHERE {where_clause}
-        ORDER BY o3."ORDOT3" DESC, o3."SEQOT3" ASC
+        ORDER BY o3."ODTOT3" DESC, o3."ORDOT3" DESC, o3."SEQOT3" ASC
         LIMIT 100
     """)
 
