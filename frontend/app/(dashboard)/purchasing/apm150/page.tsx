@@ -904,7 +904,7 @@ export default function APM150Page() {
   ])
 
   return (
-    <div className={`flex flex-col ${viewMode === "list" ? "h-full overflow-hidden" : "min-h-screen pb-24"} bg-slate-50 dark:bg-slate-950 font-sans`}>
+    <div className={`flex flex-col ${viewMode === "list" ? "h-full overflow-hidden" : "min-h-full"} bg-slate-50 dark:bg-slate-950 font-sans`}>
 
       {/* ─────────────────────────────────────────────────────────────
           SCREEN 1: ผังรายการใบลดหนี้/เพิ่มหนี้ (List View per Rule 12)
@@ -1341,8 +1341,7 @@ export default function APM150Page() {
           SCREEN 2: STEP WIZARD WORKFLOW (AS/400 APM150 3-STEP ARCHITECTURE)
       ───────────────────────────────────────────────────────────── */}
       {viewMode === "wizard" && (
-        <div className="flex flex-col min-h-[calc(100vh-4rem)] bg-background text-foreground pb-20">
-          <div className="flex-1 p-3 max-w-[1400px] w-full mx-auto space-y-2.5">
+        <div className="flex flex-col min-h-full max-w-[1400px] w-full mx-auto space-y-2.5 p-1 pb-4">
           
             {/* Top Title & Step Progress Bar */}
             <div className="bg-card border border-border rounded-lg px-3 py-2 shadow-xs flex flex-col md:flex-row items-center justify-between gap-2.5">
@@ -2187,12 +2186,11 @@ export default function APM150Page() {
               </div>
             </div>
           )}
-        </div>
 
         {/* ═════════════════════════════════════════════════════════════
             STICKY FOOTER BAR FOR WIZARD MODE (RULE 10 COMPLIANCE)
         ═════════════════════════════════════════════════════════════ */}
-        <div className="fixed bottom-0 left-0 right-0 border-t bg-background/95 backdrop-blur z-30 px-4 py-2 flex items-center justify-between shadow-lg">
+        <div className="sticky bottom-0 z-20 bg-white/95 dark:bg-slate-900/95 backdrop-blur border border-slate-300 dark:border-slate-800 rounded-lg shadow-md px-4 py-2 flex items-center justify-between mt-auto">
           <div className="flex items-center gap-2 flex-wrap">
             {wizardStep === 1 && (
               <>
