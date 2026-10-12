@@ -20,7 +20,7 @@ import { AS400DatePicker, parseAS400Date } from "@/components/ui/as400-date-pick
 import { cn, formatCurrency, thaiBahtText } from "@/lib/utils"
 import { printElement } from "@/lib/print-utils"
 
-const API_BASE = process.env.NEXT_PUBLIC_API_URL || "https://opensoft.aimar.cloud"
+const API_BASE = process.env.NEXT_PUBLIC_API_URL || ""
 
 interface POHeader {
   status: string
@@ -214,6 +214,55 @@ export default function APM110Page() {
 
   const [printModalOpen, setPrintModalOpen] = useState(false)
   const [printPOData, setPrintPOData] = useState<any>(null)
+  const [loadingVendor, setLoadingVendor] = useState(false)
+
+  // Form Branches filtered by current selected companyCode to eliminate duplicates across companies
+  const formBranches = useMemo(() => {
+    let list = branches
+    if (companyCode) {
+      const filtered = branches.filter((b) => b.company_code === companyCode)
+      if (filtered.length > 0) list = filtered
+    }
+    const seen = new Set<string>()
+    return list.filter((b) => {
+      const k = b.code || b.branch_code
+      if (!k || seen.has(k)) return false
+      seen.add(k)
+      return true
+    })
+  }, [branches, companyCode])
+
+  // Filter Branches for Search Bar (SCRN00)
+  const filterBranches = useMemo(() => {
+    let list = branches
+    if (filterCompany && filterCompany !== "ALL") {
+      const filtered = branches.filter((b) => b.company_code === filterCompany)
+      if (filtered.length > 0) list = filtered
+    }
+    const seen = new Set<string>()
+    return list.filter((b) => {
+      const k = b.code || b.branch_code
+      if (!k || seen.has(k)) return false
+      seen.add(k)
+      return true
+    })
+  }, [branches, filterCompany])
+
+  // Keep branchCode and shipToBranch in sync with available company branches
+  useEffect(() => {
+    if (formBranches.length > 0) {
+      const exists = formBranches.some((b) => (b.code || b.branch_code) === branchCode)
+      if (!exists) {
+        const first = formBranches[0].code || formBranches[0].branch_code || "00"
+        setBranchCode(first)
+      }
+      const shipExists = formBranches.some((b) => (b.code || b.branch_code) === shipToBranch)
+      if (!shipExists) {
+        const first = formBranches[0].code || formBranches[0].branch_code || "00"
+        setShipToBranch(first)
+      }
+    }
+  }, [formBranches])
 
   // ── Load Lookups & Current Date on Mount ──
   useEffect(() => {
@@ -417,15 +466,19 @@ export default function APM110Page() {
     setPrintModalOpen(true)
   }
 
-  // ── Vendor Info Fetcher ──
+  // ── Vendor Info Fetcher (ดึงข้อมูลผู้จำหน่ายจาก BIKVM1: VNOVM1 -> TNMVM1) ──
   const handleSelectVendor = async (vno: string) => {
-    if (!vno) return
+    const cleanVno = (vno || "").trim()
+    if (!cleanVno) return
+    setLoadingVendor(true)
     try {
-      const res = await fetch(`${API_BASE}/api/purchasing/apm110/vendor-info?vendor_code=${encodeURIComponent(vno)}&company_code=${companyCode}&dept_code=${deptCode}`)
+      const res = await fetch(
+        `${API_BASE}/api/purchasing/apm110/vendor-info?vendor_code=${encodeURIComponent(cleanVno)}&company_code=${companyCode || "99"}&dept_code=${deptCode || "01"}`
+      )
       if (res.ok) {
         const vInfo = await res.json()
-        setVendorCode(vInfo.vendor_code)
-        setVendorName(vInfo.vendor_name_th)
+        setVendorCode(vInfo.vendor_code || cleanVno)
+        setVendorName(vInfo.vendor_name_th || "")
         setVendorAddress1(vInfo.address1 || "")
         setVendorAddress2(vInfo.address2 || "")
         setTaxBranchLine(vInfo.full_tax_branch_line || "")
@@ -438,9 +491,16 @@ export default function APM110Page() {
           setDeptCode(vInfo.default_dept)
         }
         setNoteDesc(`${vInfo.vendor_name_th || ""}\n${vInfo.address1 || ""}\n${vInfo.address2 || ""}`.trim())
+      } else {
+        const err = await res.json().catch(() => ({}))
+        alert(err.detail || `ไม่พบข้อมูลผู้จำหน่ายรหัส ${cleanVno} ในระบบ BIKVM1`)
+        setVendorName("")
       }
     } catch (e) {
       console.error("Error loading vendor info", e)
+      alert(`ไม่สามารถดึงข้อมูลผู้จำหน่ายรหัส ${cleanVno} ได้`)
+    } finally {
+      setLoadingVendor(false)
     }
   }
 
@@ -1042,9 +1102,14 @@ export default function APM110Page() {
                   className="flex-1 bg-background border border-border rounded px-2 py-1 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-red-500"
                 >
                   <option value="ALL">ทุกสาขา (ALL)</option>
-                  {branches.map((b) => (
-                    <option key={b.code} value={b.code}>{b.code} {b.name}</option>
-                  ))}
+                  {filterBranches.map((b) => {
+                    const code = b.code || b.branch_code
+                    return (
+                      <option key={code} value={code}>
+                        {code} — {b.name}
+                      </option>
+                    )
+                  })}
                 </select>
               </div>
 
@@ -1415,8 +1480,8 @@ export default function APM110Page() {
           </div>
 
           {/* Section 1: ข้อมูลหัวเอกสารและเงื่อนไขการสั่งซื้อ */}
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg shadow-sm p-3.5 space-y-3 text-xs">
-            <div className="flex items-center justify-between pb-2 border-b border-slate-200 dark:border-slate-800">
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg shadow-sm p-3 space-y-2.5 text-xs">
+            <div className="flex items-center justify-between pb-1.5 border-b border-slate-200 dark:border-slate-800">
               <div className="font-bold text-slate-800 dark:text-slate-200 flex items-center gap-2">
                 <Building2 className="w-4 h-4 text-blue-600" />
                 <span>1. ข้อมูลหัวเอกสารและเงื่อนไขการสั่งซื้อ</span>
@@ -1432,9 +1497,9 @@ export default function APM110Page() {
             </div>
 
             {/* Row 1: Document Parameters (Grid 6 columns) */}
-            <div className="grid grid-cols-1 md:grid-cols-6 gap-3">
+            <div className="grid grid-cols-1 md:grid-cols-6 gap-2.5">
               {/* ประเภทใบสั่งซื้อ */}
-              <div className="flex flex-col gap-1">
+              <div className="flex flex-col gap-0.5">
                 <label className="font-medium text-slate-600 dark:text-slate-400">ประเภทใบสั่งซื้อ</label>
                 <select
                   value={poType}
@@ -1452,7 +1517,7 @@ export default function APM110Page() {
                       } catch {}
                     }
                   }}
-                  className="h-8 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded px-2 text-xs font-semibold text-slate-900 dark:text-slate-100 focus:ring-1 focus:ring-blue-500"
+                  className="h-7 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded px-2 text-xs font-semibold text-slate-900 dark:text-slate-100 focus:ring-1 focus:ring-blue-500"
                 >
                   <option value="Y">501 — รถยนต์ (Car)</option>
                   <option value="N">502 — ทั่วไป (General)</option>
@@ -1460,12 +1525,12 @@ export default function APM110Page() {
               </div>
 
               {/* บริษัท */}
-              <div className="flex flex-col gap-1">
+              <div className="flex flex-col gap-0.5">
                 <label className="font-medium text-slate-600 dark:text-slate-400">รหัสบริษัท</label>
                 <select
                   value={companyCode}
                   onChange={(e) => setCompanyCode(e.target.value)}
-                  className="h-8 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded px-2 text-xs text-slate-900 dark:text-slate-100"
+                  className="h-7 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded px-2 text-xs text-slate-900 dark:text-slate-100"
                 >
                   {companies.map(c => (
                     <option key={c.code} value={c.code}>{c.code} — {c.name}</option>
@@ -1474,26 +1539,31 @@ export default function APM110Page() {
               </div>
 
               {/* สาขา */}
-              <div className="flex flex-col gap-1">
+              <div className="flex flex-col gap-0.5">
                 <label className="font-medium text-slate-600 dark:text-slate-400">รหัสสาขา</label>
                 <select
                   value={branchCode}
                   onChange={(e) => setBranchCode(e.target.value)}
-                  className="h-8 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded px-2 text-xs text-slate-900 dark:text-slate-100"
+                  className="h-7 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded px-2 text-xs text-slate-900 dark:text-slate-100"
                 >
-                  {branches.map(b => (
-                    <option key={b.code} value={b.code}>{b.code} — {b.name}</option>
-                  ))}
+                  {formBranches.map((b) => {
+                    const code = b.code || b.branch_code
+                    return (
+                      <option key={code} value={code}>
+                        {code} — {b.name}
+                      </option>
+                    )
+                  })}
                 </select>
               </div>
 
               {/* แผนก */}
-              <div className="flex flex-col gap-1">
+              <div className="flex flex-col gap-0.5">
                 <label className="font-medium text-slate-600 dark:text-slate-400">แผนก</label>
                 <select
                   value={deptCode}
                   onChange={(e) => setDeptCode(e.target.value)}
-                  className="h-8 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded px-2 text-xs text-slate-900 dark:text-slate-100"
+                  className="h-7 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded px-2 text-xs text-slate-900 dark:text-slate-100"
                 >
                   {departments.map(d => (
                     <option key={d.code} value={d.code}>{d.code} — {d.name}</option>
@@ -1502,17 +1572,17 @@ export default function APM110Page() {
               </div>
 
               {/* เลขที่เอกสาร */}
-              <div className="flex flex-col gap-1">
+              <div className="flex flex-col gap-0.5">
                 <label className="font-medium text-slate-600 dark:text-slate-400">เลขที่เอกสาร</label>
                 <Input
                   value={orderNo && orderNo !== "undefined" ? orderNo : "(รันเลขอัตโนมัติ)"}
                   disabled
-                  className="text-xs h-8 font-mono font-bold text-red-700 dark:text-red-400 bg-slate-50 dark:bg-slate-800 border-slate-300 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                  className="text-xs h-7 font-mono font-bold text-red-700 dark:text-red-400 bg-slate-50 dark:bg-slate-800 border-slate-300 [&:disabled]:[-webkit-text-fill-color:currentColor]"
                 />
               </div>
 
               {/* วันที่ */}
-              <div className="flex flex-col gap-1">
+              <div className="flex flex-col gap-0.5">
                 <label className="font-medium text-slate-600 dark:text-slate-400">วันที่ (DD/MM/YY)</label>
                 <AS400DatePicker
                   value={poDate}
@@ -1526,9 +1596,9 @@ export default function APM110Page() {
             </div>
 
             {/* Row 2: Vendor & Commercial Terms (Grid 6 columns) */}
-            <div className="grid grid-cols-1 md:grid-cols-6 gap-3 items-end">
+            <div className="grid grid-cols-1 md:grid-cols-6 gap-2.5 items-end">
               {/* ผู้แทนจำหน่าย / เจ้าหนี้ (Col span 2) */}
-              <div className="md:col-span-2 flex flex-col gap-1">
+              <div className="md:col-span-2 flex flex-col gap-0.5">
                 <div className="flex items-center justify-between">
                   <label className="font-medium text-slate-600 dark:text-slate-400">
                     ผู้จำหน่าย / เจ้าหนี้ <span className="text-rose-500">*</span>
@@ -1545,40 +1615,58 @@ export default function APM110Page() {
                   <Input
                     value={vendorCode}
                     onChange={(e) => setVendorCode(e.target.value)}
-                    onBlur={() => handleSelectVendor(vendorCode)}
-                    onKeyDown={(e) => { if (e.key === "Enter") handleSelectVendor(vendorCode) }}
+                    onBlur={() => {
+                      if (vendorCode && vendorCode.trim()) {
+                        handleSelectVendor(vendorCode)
+                      }
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.preventDefault()
+                        if (vendorCode && vendorCode.trim()) {
+                          handleSelectVendor(vendorCode)
+                        }
+                      }
+                    }}
                     maxLength={10}
-                    className="text-xs h-8 w-24 font-mono font-bold bg-white dark:bg-slate-800"
+                    className="text-xs h-7 w-24 font-mono font-bold bg-white dark:bg-slate-800"
                   />
                   <Button
                     type="button"
                     variant="secondary"
                     size="sm"
-                    onClick={() => handleSelectVendor(vendorCode)}
-                    className="h-8 px-2 text-[11px] shrink-0"
+                    disabled={loadingVendor}
+                    onClick={() => {
+                      if (vendorCode && vendorCode.trim()) {
+                        handleSelectVendor(vendorCode)
+                      } else {
+                        alert("กรุณาระบุรหัสผู้จำหน่าย / เจ้าหนี้ ก่อนดึงข้อมูล")
+                      }
+                    }}
+                    className="h-7 px-2 text-[11px] shrink-0 font-medium"
                   >
-                    ดึงข้อมูล
+                    {loadingVendor ? "กำลังดึง..." : "ดึงข้อมูล"}
                   </Button>
                   <Input
                     value={vendorName}
                     disabled
-                    className="text-xs h-8 flex-1 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 font-medium"
+                    className="text-xs h-7 flex-1 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 font-medium [&:disabled]:[-webkit-text-fill-color:currentColor]"
                   />
                 </div>
               </div>
 
               {/* บุคคลติดต่อ */}
-              <div className="flex flex-col gap-1">
+              <div className="flex flex-col gap-0.5">
                 <label className="font-medium text-slate-600 dark:text-slate-400">บุคคลติดต่อ</label>
                 <Input
                   value={contactPerson}
                   onChange={(e) => setContactPerson(e.target.value)}
-                  className="text-xs h-8 bg-white dark:bg-slate-800"
+                  className="text-xs h-7 bg-white dark:bg-slate-800"
                 />
               </div>
 
               {/* เงื่อนไขชำระเงิน (วัน) */}
-              <div className="flex flex-col gap-1">
+              <div className="flex flex-col gap-0.5">
                 <label className="font-medium text-slate-600 dark:text-slate-400">เงื่อนไขชำระ (วัน)</label>
                 <Input
                   type="number"
@@ -1589,12 +1677,12 @@ export default function APM110Page() {
                     setDeliveryDueDate(calculateDueDate(poDate, val))
                   }}
                   onFocus={(e) => e.target.select()}
-                  className="text-xs h-8 font-mono bg-white dark:bg-slate-800"
+                  className="text-xs h-7 font-mono bg-white dark:bg-slate-800"
                 />
               </div>
 
               {/* วันครบกำหนดส่ง */}
-              <div className="flex flex-col gap-1">
+              <div className="flex flex-col gap-0.5">
                 <label className="font-medium text-slate-600 dark:text-slate-400">วันครบกำหนดส่ง</label>
                 <AS400DatePicker
                   value={deliveryDueDate}
@@ -1604,12 +1692,12 @@ export default function APM110Page() {
               </div>
 
               {/* การคิดภาษี (VAT) */}
-              <div className="flex flex-col gap-1">
+              <div className="flex flex-col gap-0.5">
                 <label className="font-medium text-slate-600 dark:text-slate-400">การคิดภาษี (VAT)</label>
                 <select
                   value={vatType}
                   onChange={(e) => setVatType(e.target.value as "I" | "E" | "N")}
-                  className="h-8 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded px-2 text-xs font-medium text-slate-900 dark:text-slate-100"
+                  className="h-7 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded px-2 text-xs font-medium text-slate-900 dark:text-slate-100"
                 >
                   <option value="I">รวมภาษีมูลค่าเพิ่ม (Include)</option>
                   <option value="E">แยกภาษีมูลค่าเพิ่ม (Exclude)</option>
@@ -1619,14 +1707,14 @@ export default function APM110Page() {
             </div>
 
             {/* Row 3: Logistics & Notes (Grid 6 columns) */}
-            <div className="grid grid-cols-1 md:grid-cols-6 gap-3 items-end">
+            <div className="grid grid-cols-1 md:grid-cols-6 gap-2.5 items-end">
               {/* คลังสินค้า */}
-              <div className="flex flex-col gap-1">
+              <div className="flex flex-col gap-0.5">
                 <label className="font-medium text-slate-600 dark:text-slate-400">คลังสินค้า</label>
                 <select
                   value={warehouse}
                   onChange={(e) => setWarehouse(e.target.value)}
-                  className="h-8 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded px-2 text-xs text-slate-900 dark:text-slate-100"
+                  className="h-7 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded px-2 text-xs text-slate-900 dark:text-slate-100"
                 >
                   {warehouses.map(w => (
                     <option key={w.code} value={w.code}>{w.code} — {w.name}</option>
@@ -1635,48 +1723,53 @@ export default function APM110Page() {
               </div>
 
               {/* ส่งไปยังสาขา */}
-              <div className="flex flex-col gap-1">
+              <div className="flex flex-col gap-0.5">
                 <label className="font-medium text-slate-600 dark:text-slate-400">ส่งไปยังสาขา</label>
                 <select
                   value={shipToBranch}
                   onChange={(e) => setShipToBranch(e.target.value)}
-                  className="h-8 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded px-2 text-xs text-slate-900 dark:text-slate-100"
+                  className="h-7 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded px-2 text-xs text-slate-900 dark:text-slate-100"
                 >
-                  {branches.map(b => (
-                    <option key={b.code} value={b.code}>{b.code} — {b.name}</option>
-                  ))}
+                  {formBranches.map((b) => {
+                    const code = b.code || b.branch_code
+                    return (
+                      <option key={code} value={code}>
+                        {code} — {b.name}
+                      </option>
+                    )
+                  })}
                 </select>
               </div>
 
               {/* ประจำเดือน */}
-              <div className="flex flex-col gap-1">
+              <div className="flex flex-col gap-0.5">
                 <label className="font-medium text-slate-600 dark:text-slate-400">ประจำเดือน (MM/YY)</label>
                 <Input
                   value={txnMonth}
                   onChange={(e) => setTxnMonth(e.target.value)}
                   maxLength={5}
-                  className="text-xs h-8 font-mono bg-white dark:bg-slate-800"
+                  className="text-xs h-7 font-mono bg-white dark:bg-slate-800"
                   onFocus={(e) => e.target.select()}
                 />
               </div>
 
               {/* อ้างอิงใบขอซื้อ */}
-              <div className="flex flex-col gap-1">
+              <div className="flex flex-col gap-0.5">
                 <label className="font-medium text-slate-600 dark:text-slate-400">อ้างอิงใบขอซื้อ</label>
                 <Input
                   value={reqNo}
                   onChange={(e) => setReqNo(e.target.value)}
-                  className="text-xs h-8 font-mono bg-white dark:bg-slate-800"
+                  className="text-xs h-7 font-mono bg-white dark:bg-slate-800"
                 />
               </div>
 
               {/* หมายเหตุ (Col span 2) */}
-              <div className="md:col-span-2 flex flex-col gap-1">
+              <div className="md:col-span-2 flex flex-col gap-0.5">
                 <label className="font-medium text-slate-600 dark:text-slate-400">หมายเหตุ (Note Description)</label>
                 <Input
                   value={noteDesc}
                   onChange={(e) => setNoteDesc(e.target.value)}
-                  className="text-xs h-8 bg-white dark:bg-slate-800"
+                  className="text-xs h-7 bg-white dark:bg-slate-800"
                 />
               </div>
             </div>
@@ -2093,8 +2186,12 @@ export default function APM110Page() {
                       <TableRow
                         key={v.vendor_code}
                         onDoubleClick={() => {
-                          handleSelectVendor(v.vendor_code)
+                          setVendorCode(v.vendor_code)
+                          setVendorName(v.vendor_name_th || "")
+                          setVendorAddress1(v.address1 || "")
+                          setVendorAddress2(v.address2 || "")
                           setVendorModalOpen(false)
+                          handleSelectVendor(v.vendor_code)
                         }}
                         className="cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800"
                       >
@@ -2107,8 +2204,12 @@ export default function APM110Page() {
                           <Button
                             size="sm"
                             onClick={() => {
-                              handleSelectVendor(v.vendor_code)
+                              setVendorCode(v.vendor_code)
+                              setVendorName(v.vendor_name_th || "")
+                              setVendorAddress1(v.address1 || "")
+                              setVendorAddress2(v.address2 || "")
                               setVendorModalOpen(false)
+                              handleSelectVendor(v.vendor_code)
                             }}
                             className="h-6 text-[10px] px-2 bg-blue-600 text-white"
                           >

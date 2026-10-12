@@ -406,6 +406,7 @@ def get_apm110_lookups(db: Session = Depends(get_db)):
         cmp_part = code[0:2] if len(code) >= 4 else "99"
         brn_part = code[2:4] if len(code) >= 4 else code
         branches.append({
+            "code": brn_part,
             "full_code": code,
             "company_code": cmp_part,
             "branch_code": brn_part,
@@ -613,11 +614,15 @@ def get_apm110_vendor_info(
         LEFT JOIN iszdta."BIKVM3" vm3 ON TRIM(vm3."VNOVM3") = TRIM(v."VNOVM1")
         LEFT JOIN iszdta."BIKCDE" cq ON cq."CIDCDE" = 'CQ' AND TRIM(cq."CNOCDE") = TRIM(v."AMPVM1")
         WHERE TRIM(v."VNOVM1") = :vno
+           OR UPPER(TRIM(v."VNOVM1")) = UPPER(:vno)
+           OR TRIM(v."VNOVM1") = LPAD(:vno, 5, '0')
+           OR LPAD(TRIM(v."VNOVM1"), 5, '0') = LPAD(:vno, 5, '0')
+        ORDER BY CASE WHEN TRIM(v."VNOVM1") = :vno THEN 1 ELSE 2 END
         LIMIT 1
     """)
     row = db.execute(sql, {"vno": vno}).mappings().fetchone()
     if not row:
-        raise HTTPException(status_code=404, detail=f"ไม่พบข้อมูลผู้ขายรหัส {vno}")
+        raise HTTPException(status_code=404, detail=f"ไม่พบข้อมูลผู้ขายรหัส {vno} ใน BIKVM1")
 
     d = dict(row)
     branch_name = d.get("branch_head_name") or ("สำนักงานใหญ่" if d.get("changwat_code") == "00" else "สำนักงานใหญ่")
@@ -629,14 +634,20 @@ def get_apm110_vendor_info(
 
     # Terms from BIKYM3
     acc_key = f"{company_code.strip()}{default_dept.strip()}"
-    sql_terms = text("""
-        SELECT "CRTYM3" AS credit_term
-        FROM iszdta."BIKYM3"
-        WHERE TRIM("VNOYM3") = :vno AND TRIM("ACCYM3") = :acc
-        LIMIT 1
-    """)
-    term_row = db.execute(sql_terms, {"vno": vno, "acc": acc_key}).mappings().fetchone()
-    credit_term = int(term_row["credit_term"]) if term_row and term_row["credit_term"] else 30
+    credit_term = 30
+    try:
+        sql_terms = text("""
+            SELECT "CRTYM3" AS credit_term
+            FROM iszdta."BIKYM3"
+            WHERE (TRIM("VNOYM3") = :vno OR UPPER(TRIM("VNOYM3")) = UPPER(:vno) OR TRIM("VNOYM3") = LPAD(:vno, 5, '0'))
+              AND (TRIM("ACCYM3") = :acc OR TRIM("ACCYM3") = :cmp || '00' OR TRIM("ACCYM3") LIKE :cmp || '%')
+            LIMIT 1
+        """)
+        term_row = db.execute(sql_terms, {"vno": vno, "acc": acc_key, "cmp": company_code.strip()}).mappings().fetchone()
+        if term_row and term_row["credit_term"]:
+            credit_term = int(term_row["credit_term"])
+    except Exception:
+        credit_term = 30
 
     d["full_tax_branch_line"] = full_tax_branch
     d["default_dept"] = default_dept
