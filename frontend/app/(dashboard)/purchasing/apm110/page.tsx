@@ -40,6 +40,9 @@ interface POHeader {
   credit_term: number
   total_qty: number
   total_amount: number
+  amount_before_vat?: number
+  amount_after_vat?: number
+  vat_amount?: number
   item_count: number
   po_type_name?: string
   po_type_code?: string
@@ -1223,7 +1226,8 @@ export default function APM110Page() {
                   <TableHead className="min-w-[200px] font-semibold text-[11px]">รหัสสินค้า / ผู้จำหน่าย</TableHead>
                   <TableHead className="w-24 text-center font-semibold text-[11px]">เงื่อนไขชำระ</TableHead>
                   <TableHead className="w-20 text-center font-semibold text-[11px]">ภาษีมูลค่าเพิ่ม</TableHead>
-                  <TableHead className="w-28 text-right font-semibold text-[11px] font-mono">จำนวนเงิน (บาท)</TableHead>
+                  <TableHead className="w-24 text-right font-semibold text-[11px] font-mono">ก่อนภาษี</TableHead>
+                  <TableHead className="w-24 text-right font-semibold text-[11px] font-mono">หลังภาษี</TableHead>
                   <TableHead className="min-w-[150px] font-semibold text-[11px]">หมายเหตุ</TableHead>
                   <TableHead className="w-20 text-center font-semibold text-[11px]">สถานะ</TableHead>
                 </TableRow>
@@ -1232,7 +1236,7 @@ export default function APM110Page() {
               <TableBody>
                 {loading ? (
                   <TableRow>
-                    <TableCell colSpan={11} className="h-64 text-center text-xs text-muted-foreground">
+                    <TableCell colSpan={12} className="h-64 text-center text-xs text-muted-foreground">
                       <div className="flex flex-col items-center justify-center gap-2">
                         <RefreshCw className="h-5 w-5 animate-spin text-red-600" />
                         <span>กำลังดึงข้อมูลใบสั่งซื้อ...</span>
@@ -1241,7 +1245,7 @@ export default function APM110Page() {
                   </TableRow>
                 ) : paginatedOrders.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={11} className="h-64 text-center text-xs text-muted-foreground">
+                    <TableCell colSpan={12} className="h-64 text-center text-xs text-muted-foreground">
                       ไม่พบข้อมูลใบสั่งซื้อตามเงื่อนไขที่ระบุ
                     </TableCell>
                   </TableRow>
@@ -1314,8 +1318,25 @@ export default function APM110Page() {
                             <span className="text-emerald-700 dark:text-emerald-400 font-medium">7%</span>
                           )}
                         </TableCell>
+                        <TableCell className="text-right font-mono font-medium text-foreground">
+                          {formatCurrency(
+                            ord.amount_before_vat !== undefined
+                              ? ord.amount_before_vat
+                              : (ord.vat_flag === "I"
+                                  ? Math.round((ord.total_amount - (ord.total_amount * 7 / 107)) * 100) / 100
+                                  : ord.total_amount)
+                          )}
+                        </TableCell>
                         <TableCell className="text-right font-mono font-bold text-foreground">
-                          {formatCurrency(ord.total_amount)}
+                          {formatCurrency(
+                            ord.amount_after_vat !== undefined
+                              ? ord.amount_after_vat
+                              : (ord.vat_flag === "N"
+                                  ? ord.total_amount
+                                  : ord.vat_flag === "I"
+                                  ? ord.total_amount
+                                  : Math.round((ord.total_amount * 1.07) * 100) / 100)
+                          )}
                         </TableCell>
                         <TableCell className="text-muted-foreground truncate max-w-[200px]">
                           {ord.remark || ord.dept_name || "-"}

@@ -777,13 +777,16 @@ def list_apm110_orders(
                 TRIM(MAX(ot3."RECOT3")) AS vat_flag,
                 TRIM(MAX(ot3."DS1OT3")) AS remark,
                 COALESCE(
-                    NULLIF((SELECT SUM(COALESCE(om."QO1OM3", 0)) FROM iszdta."BIKOM3" om WHERE om."ORDOM3" = ot3."ORDOT3"), 0),
+                    NULLIF((SELECT SUM(COALESCE(om."QO1OM3", 0)) FROM iszdta."BIKOM3" om WHERE om."ORDOM3" = ot3."ORDOT3" AND COALESCE(om."STSOM3", 'A') = 'A'), 0),
                     MAX(COALESCE(ot3."QO1OT3", 0))
                 ) AS total_qty,
-                COALESCE(
-                    NULLIF((SELECT SUM(COALESCE(om."QO1OM3", 1) * COALESCE(om."UC1OM3", 0)) FROM iszdta."BIKOM3" om WHERE om."ORDOM3" = ot3."ORDOT3"), 0),
-                    MAX(COALESCE(ot3."UC1OT3", 0))
-                ) AS total_amount,
+                CASE
+                    WHEN COALESCE((SELECT COUNT(*) FROM iszdta."BIKOM3" om WHERE om."ORDOM3" = ot3."ORDOT3" AND COALESCE(om."STSOM3", 'A') = 'A'), 0) > 0
+                    THEN (SELECT SUM(COALESCE(om."QO1OM3", 1) * COALESCE(om."UC1OM3", 0)) FROM iszdta."BIKOM3" om WHERE om."ORDOM3" = ot3."ORDOT3" AND COALESCE(om."STSOM3", 'A') = 'A')
+                    WHEN (SELECT COUNT(*) FROM iszdta."BIKOM3" om WHERE om."ORDOM3" = ot3."ORDOT3") > 0
+                    THEN COALESCE((SELECT SUM(COALESCE(om."QO1OM3", 1) * COALESCE(om."UC1OM3", 0)) FROM iszdta."BIKOM3" om WHERE om."ORDOM3" = ot3."ORDOT3"), 0)
+                    ELSE MAX(COALESCE(ot3."UC1OT3", 0))
+                END AS total_amount,
                 CASE 
                     WHEN COUNT(CASE WHEN COALESCE(ot3."STSOT3", 'A') = 'A' THEN 1 END) = 0 
                          AND COALESCE((SELECT COUNT(*) FROM iszdta."BIKOM3" om WHERE om."ORDOM3" = ot3."ORDOT3" AND COALESCE(om."STSOM3", 'A') = 'A'), 0) = 0
@@ -900,12 +903,35 @@ def list_apm110_orders(
         d = dict(r)
         d["order_date_formatted"] = format_yymmdd_to_dmy(d.get("order_date"))
         d["delivery_date_formatted"] = format_yymmdd_to_dmy(d.get("delivery_date"))
-        d["total_amount"] = float(d.get("total_amount") or 0.0)
+        gross_amount = float(d.get("total_amount") or 0.0)
         d["total_qty"] = int(d.get("total_qty") or 0)
         d["item_count"] = int(d.get("item_count") or 0)
         d["credit_term"] = int(d.get("credit_term") or 0)
         d["vendor_name"] = d.get("vendor_name") or d.get("remark") or f"Vendor {d.get('vendor_code')}"
         d["dept_name"] = d.get("dept_name") or f"แผนก {d.get('dept_code')}"
+
+        # Calculate Before VAT & After VAT
+        vat_f = (d.get("vat_flag") or "E").strip().upper()
+        if vat_f == "I":
+            # รวมใน: gross amount includes 7% VAT -> extract VAT
+            vat_amt = round(gross_amount * 7.0 / 107.0, 2)
+            before_vat = round(gross_amount - vat_amt, 2)
+            after_vat = gross_amount
+        elif vat_f == "N":
+            # ยกเว้นภาษี
+            vat_amt = 0.0
+            before_vat = gross_amount
+            after_vat = gross_amount
+        else:
+            # แยกนอก (E) หรือ default: gross amount is before VAT -> add 7% VAT
+            vat_amt = round(gross_amount * 0.07, 2)
+            before_vat = gross_amount
+            after_vat = round(gross_amount + vat_amt, 2)
+
+        d["amount_before_vat"] = before_vat
+        d["amount_after_vat"] = after_vat
+        d["vat_amount"] = vat_amt
+        d["total_amount"] = before_vat
         doc = (d.get("doc_code") or "").strip()
         if doc == "501":
             d["po_type_name"] = "ใบสั่งซื้อ (รถยนต์)"
