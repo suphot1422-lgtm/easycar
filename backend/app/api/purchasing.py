@@ -1004,6 +1004,7 @@ def get_apm110_order_detail(order_no: int, db: Session = Depends(get_db)):
     d_hdr["customer_code"] = (d_hdr.get("CNOOT3") or "").strip()
     d_hdr["invoice_no"] = (d_hdr.get("LCOT3") or "").strip()
     d_hdr["invoice_date_formatted"] = format_yymmdd_to_dmy(d_hdr.get("SDTOT3"))
+    d_hdr["delivery_date_formatted"] = format_yymmdd_to_dmy(d_hdr.get("DDTOT3"))
     d_hdr["ship_to_company"] = (d_hdr.get("STOOT3") or "99").strip()
     d_hdr["ship_to_branch"] = (d_hdr.get("SBNOT3") or "00").strip()
     d_hdr["currency_code"] = (d_hdr.get("CYTOT3") or "BHT").strip()
