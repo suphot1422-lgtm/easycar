@@ -40,6 +40,9 @@ interface POHeader {
   credit_term: number
   total_qty: number
   total_amount: number
+  amount_before_vat?: number
+  amount_after_vat?: number
+  vat_amount?: number
   item_count: number
   po_type_name?: string
   po_type_code?: string
@@ -683,8 +686,8 @@ export default function APM120Page() {
                     <TableHead className="w-24 text-center">รหัสผู้ขาย</TableHead>
                     <TableHead className="min-w-[200px]">ชื่อผู้แทนจำหน่าย</TableHead>
                     <TableHead className="w-20 text-center">คลัง</TableHead>
-                    <TableHead className="w-20 text-right">จำนวน</TableHead>
-                    <TableHead className="w-32 text-right">ยอดเงินรวม (บาท)</TableHead>
+                    <TableHead className="w-24 text-right">ก่อนภาษี</TableHead>
+                    <TableHead className="w-24 text-right">หลังภาษี</TableHead>
                     <TableHead className="w-40 text-center">การจัดการ</TableHead>
                   </TableRow>
                 </TableHeader>
@@ -758,12 +761,26 @@ export default function APM120Page() {
                             {po.warehouse_code}
                           </TableCell>
 
-                          <TableCell className="text-right font-mono">
-                            {po.total_qty.toLocaleString()}
+                          <TableCell className="text-right font-mono font-medium text-slate-800 dark:text-slate-200">
+                            {formatCurrency(
+                              po.amount_before_vat !== undefined
+                                ? po.amount_before_vat
+                                : (po.vat_flag === "I"
+                                    ? Math.round((po.total_amount - (po.total_amount * 7 / 107)) * 100) / 100
+                                    : po.total_amount)
+                            )}
                           </TableCell>
 
                           <TableCell className="text-right font-mono font-bold text-slate-900 dark:text-slate-100">
-                            {formatCurrency(po.total_amount)}
+                            {formatCurrency(
+                              po.amount_after_vat !== undefined
+                                ? po.amount_after_vat
+                                : (po.vat_flag === "N"
+                                    ? po.total_amount
+                                    : po.vat_flag === "I"
+                                    ? po.total_amount
+                                    : Math.round((po.total_amount * 1.07) * 100) / 100)
+                            )}
                           </TableCell>
 
                           {/* Action Buttons */}
