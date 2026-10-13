@@ -48,6 +48,7 @@ interface DebitCreditNoteItem {
   ref_doc_date?: number
   ref_doc_date_formatted?: string
   narrative: string
+  item_count?: number
 }
 
 interface WorkflowItem {
@@ -712,12 +713,14 @@ export default function APM150Page() {
   }
 
   // ─── ACTION HANDLERS: PRINT PREVIEW (F8), CORRECT DOC (F5), CANCEL NOTE (F4) ───
-  const handleOpenPrintPreview = useCallback(async (docNo: number) => {
+  const handleOpenPrintPreview = useCallback(async (docNo: number, docCode?: string) => {
     if (!docNo) return
     setPrintLoading(true)
     setIsPrintModalOpen(true)
     try {
-      const res = await fetch(`${API_BASE}/api/purchasing/apm150/notes/${docNo}?company_code=${filterCompany}`)
+      let url = `${API_BASE}/api/purchasing/apm150/notes/${docNo}?company_code=${filterCompany}`
+      if (docCode) url += `&doc_code=${docCode}`
+      const res = await fetch(url)
       if (res.ok) {
         const json = await res.json()
         if (json.success && json.note) {
@@ -725,7 +728,7 @@ export default function APM150Page() {
           return
         }
       }
-      const found = notes.find(n => n.doc_no === docNo)
+      const found = notes.find(n => n.doc_no === docNo && (!docCode || n.doc_code === docCode))
       if (found) {
         setPrintVoucherData({
           doc_no: found.doc_no,
@@ -803,11 +806,13 @@ export default function APM150Page() {
     if (!cancelNoteTarget) return
     setSubmitting(true)
     try {
-      const res = await fetch(`${API_BASE}/api/purchasing/apm150/notes/${cancelNoteTarget.doc_no}/cancel?company_code=${filterCompany}`, {
+      let url = `${API_BASE}/api/purchasing/apm150/notes/${cancelNoteTarget.doc_no}/cancel?company_code=${filterCompany}`
+      if (cancelNoteTarget.doc_code) url += `&doc_code=${cancelNoteTarget.doc_code}`
+      const res = await fetch(url, {
         method: "POST"
       })
       if (res.ok) {
-        setFeedbackMsg({ type: "success", text: `ยกเลิกเอกสาร #${cancelNoteTarget.doc_no} เรียบร้อยแล้ว` })
+        setFeedbackMsg({ type: "success", text: `ยกเลิกเอกสาร #${cancelNoteTarget.doc_no} [${cancelNoteTarget.doc_code}] เรียบร้อยแล้ว` })
         setIsListCancelModalOpen(false)
         setCancelNoteTarget(null)
         fetchNotes()
@@ -849,10 +854,14 @@ export default function APM150Page() {
         } else if (viewMode === "wizard" && wizardStep === 2) {
           handleOpenVehicleModal()
         }
+      } else if (e.key === "Enter" && viewMode === "list") {
+        const targetDoc = selectedNoteItem ? selectedNoteItem.doc_no : (selectedDocNo || (notes.length > 0 ? notes[0].doc_no : null))
+        const targetCode = selectedNoteItem ? selectedNoteItem.doc_code : (notes.length > 0 ? notes[0].doc_code : undefined)
+        if (targetDoc) handleOpenPrintPreview(targetDoc, targetCode)
       } else if (e.key === "F4") {
         e.preventDefault()
         if (viewMode === "list") {
-          const target = notes.find(n => n.doc_no === selectedDocNo) || notes[0]
+          const target = selectedNoteItem || (selectedDocNo ? notes.find(n => n.doc_no === selectedDocNo) : notes[0])
           if (target && target.status !== "I") {
             setCancelNoteTarget(target)
             setIsListCancelModalOpen(true)
@@ -870,8 +879,9 @@ export default function APM150Page() {
       } else if (e.key === "F8") {
         e.preventDefault()
         if (viewMode === "list") {
-          const targetDoc = selectedDocNo || (notes.length > 0 ? notes[0].doc_no : null)
-          if (targetDoc) handleOpenPrintPreview(targetDoc)
+          const targetDoc = selectedNoteItem ? selectedNoteItem.doc_no : (selectedDocNo || (notes.length > 0 ? notes[0].doc_no : null))
+          const targetCode = selectedNoteItem ? selectedNoteItem.doc_code : (notes.length > 0 ? notes[0].doc_code : undefined)
+          if (targetDoc) handleOpenPrintPreview(targetDoc, targetCode)
         } else if (viewMode === "wizard" && formDocNo) {
           handleOpenPrintPreview(formDocNo)
         }
@@ -897,7 +907,7 @@ export default function APM150Page() {
     window.addEventListener("keydown", handleKeyDown)
     return () => window.removeEventListener("keydown", handleKeyDown)
   }, [
-    viewMode, wizardStep, selectedDocNo, notes, formDocNo, router,
+    viewMode, wizardStep, selectedDocNo, selectedNoteItem, notes, formDocNo, router,
     handleProceedToStep2, handleProceedToStep3, handleSaveCompleteWorkflow,
     handleOpenCreateWizard, fetchNotes, handleAutoAllocateWithAdvance,
     handleResetAllocations, handleOpenVehicleModal, handleOpenPrintPreview
@@ -957,17 +967,36 @@ export default function APM150Page() {
 
           {/* Filter Panel */}
           <div className="bg-card border-b border-border p-2.5 text-xs shrink-0">
-            <div className="grid grid-cols-1 md:grid-cols-4 gap-2.5 mb-2">
+            <div className="grid grid-cols-1 md:grid-cols-5 gap-2.5 mb-2">
               <div className="flex items-center gap-2">
-                <span className="w-20 font-medium text-muted-foreground text-right shrink-0">ประเภท</span>
+                <span className="w-14 font-medium text-muted-foreground text-right shrink-0">ประเภท</span>
                 <select
                   value={filterNoteType}
                   onChange={(e) => { setFilterNoteType(e.target.value); setPage(1) }}
                   className="flex-1 bg-background border border-border rounded px-2 py-1 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-rose-500"
                 >
                   <option value="ALL">ทั้งหมด</option>
-                  <option value="C">ใบลดหนี้ (Credit Note)</option>
-                  <option value="D">ใบเพิ่มหนี้ (Debit Note)</option>
+                  <option value="C">ใบลดหนี้</option>
+                  <option value="D">ใบเพิ่มหนี้</option>
+                </select>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <span className="w-16 font-medium text-muted-foreground text-right shrink-0">รหัสเอกสาร</span>
+                <select
+                  value={filterDocCode}
+                  onChange={(e) => { setFilterDocCode(e.target.value); setPage(1) }}
+                  className="flex-1 bg-background border border-border rounded px-2 py-1 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-rose-500 font-mono"
+                >
+                  <option value="ALL">ทุกรหัส (ALL)</option>
+                  <option value="171">171 — ลดหนี้จ่ายใบส่งสินค้า</option>
+                  <option value="176">176 — ลดหนี้ค่าใช้จ่ายอื่น/เช่า</option>
+                  <option value="251">251 — ลดหนี้ปรับราคา/ทุน</option>
+                  <option value="253">253 — ลดหนี้ส่งคืนสินค้า</option>
+                  <option value="254">254 — ลดหนี้ยกเลิกใบรับ</option>
+                  <option value="231">231 — เพิ่มหนี้ปรับราคา/ทุน</option>
+                  <option value="233">233 — เพิ่มหนี้ส่งคืนสินค้า</option>
+                  <option value="234">234 — เพิ่มหนี้ยกเลิกใบรับ</option>
                 </select>
               </div>
 
@@ -985,7 +1014,7 @@ export default function APM150Page() {
               </div>
 
               <div className="flex items-center gap-2">
-                <span className="w-12 font-medium text-muted-foreground text-right shrink-0">สาขา</span>
+                <span className="w-10 font-medium text-muted-foreground text-right shrink-0">สาขา</span>
                 <select
                   value={filterBranch}
                   onChange={(e) => { setFilterBranch(e.target.value); setPage(1) }}
@@ -998,7 +1027,7 @@ export default function APM150Page() {
               </div>
 
               <div className="flex items-center gap-2">
-                <span className="w-12 font-medium text-muted-foreground text-right shrink-0">แผนก</span>
+                <span className="w-10 font-medium text-muted-foreground text-right shrink-0">แผนก</span>
                 <select
                   value={filterDepartment}
                   onChange={(e) => { setFilterDepartment(e.target.value); setPage(1) }}
@@ -1067,8 +1096,8 @@ export default function APM150Page() {
                 <TableRow className="h-7 hover:bg-transparent">
                   <TableHead className="w-10 text-center font-bold">#</TableHead>
                   <TableHead className="w-14 text-center font-bold">สถานะ</TableHead>
-                  <TableHead className="w-24 text-center font-bold">ประเภทเอกสาร</TableHead>
-                  <TableHead className="w-20 text-center font-bold font-mono">เลขที่เอกสาร</TableHead>
+                  <TableHead className="w-28 text-center font-bold">ประเภทเอกสาร</TableHead>
+                  <TableHead className="w-24 text-center font-bold font-mono">เลขที่เอกสาร</TableHead>
                   <TableHead className="w-20 text-center font-bold font-mono">วันที่ทำรายการ</TableHead>
                   <TableHead className="w-16 text-center font-bold font-mono">รหัสผู้ขาย</TableHead>
                   <TableHead className="min-w-[160px] font-bold">ชื่อผู้จำหน่าย / เจ้าหนี้</TableHead>
@@ -1099,15 +1128,15 @@ export default function APM150Page() {
                   </TableRow>
                 ) : (
                   paginatedNotes.map((item, idx) => {
-                    const isSelected = selectedDocNo === item.doc_no && selectedNoteItem?.seq_no === item.seq_no
+                    const isSelected = selectedDocNo === item.doc_no && selectedNoteItem?.seq_no === item.seq_no && selectedNoteItem?.doc_code === item.doc_code
                     return (
                       <TableRow
-                        key={`rt1-${item.doc_no}-${item.seq_no}`}
+                        key={`rt1-${item.doc_code}-${item.doc_no}-${item.seq_no}`}
                         onClick={() => {
                           setSelectedDocNo(item.doc_no)
                           setSelectedNoteItem(item)
                         }}
-                        onDoubleClick={() => handleOpenPrintPreview(item.doc_no)}
+                        onDoubleClick={() => handleOpenPrintPreview(item.doc_no, item.doc_code)}
                         title="ดับเบิลคลิกเพื่อดูรายละเอียด / พิมพ์ซ้ำ (Enter)"
                         className={`h-8 cursor-pointer transition-colors border-b border-border/50 ${
                           isSelected
@@ -1141,8 +1170,13 @@ export default function APM150Page() {
                             {item.note_type === "C" ? "ใบลดหนี้" : "ใบเพิ่มหนี้"}
                           </Badge>
                         </TableCell>
-                        <TableCell className="text-center font-mono font-bold text-blue-700 dark:text-blue-400 py-1">
-                          {item.doc_no}
+                        <TableCell className="text-center font-mono py-1">
+                          <span className="font-bold text-blue-700 dark:text-blue-400">{item.doc_no}</span>
+                          {item.item_count && item.item_count > 1 ? (
+                            <span className="ml-1 text-[10px] font-normal text-muted-foreground font-sans">
+                              ({item.item_count})
+                            </span>
+                          ) : null}
                         </TableCell>
                         <TableCell className="text-center font-mono py-1">
                           {item.process_date_formatted || "-"}
@@ -1178,7 +1212,7 @@ export default function APM150Page() {
                               size="sm"
                               variant="outline"
                               title="พิมพ์ซ้ำ (Reprint / F8)"
-                              onClick={() => handleOpenPrintPreview(item.doc_no)}
+                              onClick={() => handleOpenPrintPreview(item.doc_no, item.doc_code)}
                               className="h-6 px-2 text-[11px] text-blue-600 border-blue-200 hover:bg-blue-50 flex items-center gap-1 font-medium"
                             >
                               <Printer className="w-3 h-3" />
@@ -1255,8 +1289,9 @@ export default function APM150Page() {
                 variant="default"
                 size="sm"
                 onClick={() => {
-                  const targetDoc = selectedDocNo || (notes.length > 0 ? notes[0].doc_no : null)
-                  if (targetDoc) handleOpenPrintPreview(targetDoc)
+                  const targetDoc = selectedNoteItem ? selectedNoteItem.doc_no : (selectedDocNo || (notes.length > 0 ? notes[0].doc_no : null))
+                  const targetCode = selectedNoteItem ? selectedNoteItem.doc_code : (notes.length > 0 ? notes[0].doc_code : undefined)
+                  if (targetDoc) handleOpenPrintPreview(targetDoc, targetCode)
                 }}
                 className="bg-blue-600 hover:bg-blue-700 text-white font-semibold h-7 text-[11px] px-3 shadow-xs"
               >
@@ -1267,8 +1302,9 @@ export default function APM150Page() {
                 variant="outline"
                 size="sm"
                 onClick={() => {
-                  const targetDoc = selectedDocNo || (notes.length > 0 ? notes[0].doc_no : null)
-                  if (targetDoc) handleOpenPrintPreview(targetDoc)
+                  const targetDoc = selectedNoteItem ? selectedNoteItem.doc_no : (selectedDocNo || (notes.length > 0 ? notes[0].doc_no : null))
+                  const targetCode = selectedNoteItem ? selectedNoteItem.doc_code : (notes.length > 0 ? notes[0].doc_code : undefined)
+                  if (targetDoc) handleOpenPrintPreview(targetDoc, targetCode)
                 }}
                 className="h-7 text-[11px] px-2.5 text-blue-700 dark:text-blue-400 border-blue-200 hover:bg-blue-50 font-medium"
               >
@@ -1279,7 +1315,7 @@ export default function APM150Page() {
                 variant="outline"
                 size="sm"
                 onClick={() => {
-                  const target = notes.find(n => n.doc_no === selectedDocNo) || notes[0]
+                  const target = selectedNoteItem || (selectedDocNo ? notes.find(n => n.doc_no === selectedDocNo) : notes[0])
                   if (target) {
                     setCancelNoteTarget(target)
                     setIsListCancelModalOpen(true)
@@ -2573,7 +2609,9 @@ export default function APM150Page() {
                   </span>
                   <div className="mt-1 font-mono text-xs">
                     <span className="text-slate-500">เลขที่: </span>
-                    <strong className="text-slate-900 dark:text-white print:text-black">#{printVoucherData.doc_no}</strong>
+                    <strong className="text-slate-900 dark:text-white print:text-black">
+                      {printVoucherData.doc_code ? `[${printVoucherData.doc_code}] ` : ""}#{printVoucherData.doc_no}
+                    </strong>
                   </div>
                   <div className="font-mono text-xs">
                     <span className="text-slate-500">วันที่: </span>

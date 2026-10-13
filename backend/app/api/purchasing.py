@@ -2336,10 +2336,10 @@ def list_apm150_notes(
 
     where_clause = " AND ".join(conditions)
 
-    # 1. Total Count & Sum of AMTRT1
+    # 1. Total Count & Sum of AMTRT1 (Count distinct documents)
     sql_totals = text(f"""
         SELECT 
-            COUNT(*) AS total_count,
+            COUNT(DISTINCT rt1."DNORT1") AS total_count,
             COALESCE(SUM(rt1."AMTRT1"), 0) AS total_amount_sum
         FROM iszdta."BIKRT1" rt1
         LEFT JOIN iszdta."BIKVM1" v ON TRIM(rt1."VNORT1") = TRIM(v."VNOVM1")
@@ -2349,30 +2349,31 @@ def list_apm150_notes(
     total_count = totals["total_count"] if totals else 0
     total_amount_sum = float(totals["total_amount_sum"]) if totals else 0.0
 
-    # 2. Main Query
+    # 2. Main Query: GROUP BY document (1 Document = 1 Row Header Summary)
     sql_main = text(f"""
         SELECT 
-            CASE WHEN TRIM(rt1."STSRT1") = 'I' THEN 'I' ELSE 'A' END AS status,
-            rt1."YARRT1" AS fiscal_year,
+            CASE WHEN BOOL_OR(TRIM(rt1."STSRT1") = 'I') THEN 'I' ELSE 'A' END AS status,
+            MAX(rt1."YARRT1") AS fiscal_year,
             TRIM(rt1."CMPRT1") AS company_code,
             TRIM(rt1."BRNRT1") AS branch_code,
-            TRIM(rt1."DCDRT1") AS doc_code,
+            MAX(TRIM(rt1."DCDRT1")) AS doc_code,
             rt1."DNORT1" AS doc_no,
-            rt1."SEQRT1" AS seq_no,
-            rt1."IDTRT1" AS process_date,
-            TRIM(rt1."VNORT1") AS vendor_code,
-            COALESCE(TRIM(v."TNMVM1"), 'ผู้จำหน่าย ' || TRIM(rt1."VNORT1")) AS vendor_name,
-            TRIM(rt1."DEPRT1") AS department_code,
-            TRIM(rt1."ATPRT1") AS note_type,
-            COALESCE(rt1."AMTRT1", 0.0) AS amount,
-            TRIM(rt1."RDNRT1") AS ref_doc_no,
-            rt1."RDTRT1" AS ref_doc_date,
-            TRIM(rt1."NARRT1") AS narrative,
-            COALESCE(rt1."VPCRT1", 7.0) AS vat_rate
+            COUNT(*) AS item_count,
+            MAX(rt1."IDTRT1") AS process_date,
+            MAX(TRIM(rt1."VNORT1")) AS vendor_code,
+            COALESCE(MAX(TRIM(v."TNMVM1")), 'ผู้จำหน่าย ' || MAX(TRIM(rt1."VNORT1"))) AS vendor_name,
+            MAX(TRIM(rt1."DEPRT1")) AS department_code,
+            MAX(TRIM(rt1."ATPRT1")) AS note_type,
+            SUM(COALESCE(rt1."AMTRT1", 0.0)) AS amount,
+            MAX(TRIM(rt1."RDNRT1")) AS ref_doc_no,
+            MAX(rt1."RDTRT1") AS ref_doc_date,
+            MAX(TRIM(rt1."NARRT1")) AS narrative,
+            MAX(COALESCE(rt1."VPCRT1", 7.0)) AS vat_rate
         FROM iszdta."BIKRT1" rt1
         LEFT JOIN iszdta."BIKVM1" v ON TRIM(rt1."VNORT1") = TRIM(v."VNOVM1")
         WHERE {where_clause}
-        ORDER BY rt1."IDTRT1" DESC, rt1."DNORT1" DESC, rt1."SEQRT1" ASC
+        GROUP BY TRIM(rt1."CMPRT1"), TRIM(rt1."BRNRT1"), rt1."DNORT1"
+        ORDER BY MAX(rt1."IDTRT1") DESC, rt1."DNORT1" DESC
         LIMIT :limit OFFSET :offset
     """)
 
@@ -2393,7 +2394,8 @@ def list_apm150_notes(
             "branch_code": r["branch_code"],
             "doc_code": r["doc_code"],
             "doc_no": r["doc_no"],
-            "seq_no": r["seq_no"],
+            "seq_no": 1,
+            "item_count": int(r["item_count"]),
             "process_date": r["process_date"],
             "process_date_formatted": format_as400_date_2digit(r["process_date"]),
             "vendor_code": r["vendor_code"],
@@ -2422,13 +2424,24 @@ def list_apm150_notes(
 @router.get("/apm150/notes/{doc_no}")
 def get_apm150_note_detail(
     doc_no: int,
+    doc_code: Optional[str] = Query(None, description="Document Code e.g. 171, 176, etc."),
     company_code: str = Query("99"),
     db: Session = Depends(get_db),
 ):
     """
     Get detailed Debit/Credit Note (AS/400 APM150 - BIKRT1)
     """
-    sql = text("""
+    conditions = ['rt1."DNORT1" = :doc_no']
+    params: Dict[str, Any] = {"doc_no": doc_no, "company_code": company_code.strip()}
+    if company_code and company_code != "ALL":
+        conditions.append('TRIM(rt1."CMPRT1") = :company_code')
+    if doc_code and doc_code != "ALL":
+        conditions.append('TRIM(rt1."DCDRT1") = :doc_code')
+        params["doc_code"] = doc_code.strip()
+
+    where_clause = " AND ".join(conditions)
+
+    sql = text(f"""
         SELECT 
             CASE WHEN TRIM(rt1."STSRT1") = 'I' THEN 'I' ELSE 'A' END AS status,
             rt1."YARRT1" AS fiscal_year,
@@ -2449,24 +2462,23 @@ def get_apm150_note_detail(
             COALESCE(rt1."VPCRT1", 7.0) AS vat_rate
         FROM iszdta."BIKRT1" rt1
         LEFT JOIN iszdta."BIKVM1" v ON TRIM(rt1."VNORT1") = TRIM(v."VNOVM1")
-        WHERE rt1."DNORT1" = :doc_no
-          AND (:company_code = 'ALL' OR TRIM(rt1."CMPRT1") = :company_code)
+        WHERE {where_clause}
         ORDER BY rt1."SEQRT1" ASC
     """)
-    rows = db.execute(sql, {"doc_no": doc_no, "company_code": company_code.strip()}).mappings().fetchall()
+    rows = db.execute(sql, params).mappings().fetchall()
     if not rows:
         raise HTTPException(status_code=404, detail=f"ไม่พบเอกสารเดบิต/เครดิตโน้ต #{doc_no}")
 
     first = rows[0]
     items = []
     total_amount = 0.0
-    for r in rows:
+    for idx, r in enumerate(rows):
         amt = float(r["amount"])
         v_rate = float(r["vat_rate"])
         v_amt = round(amt * (v_rate / 100.0), 2)
         total_amount += amt
         items.append({
-            "seq_no": r["seq_no"],
+            "seq_no": idx + 1,
             "amount": amt,
             "vat_rate": v_rate,
             "vat_amount": v_amt,
@@ -2571,6 +2583,7 @@ def create_apm150_note(
 @router.post("/apm150/notes/{doc_no}/cancel")
 def cancel_apm150_note(
     doc_no: int,
+    doc_code: Optional[str] = Query(None, description="Document Code e.g. 171, 176, etc."),
     company_code: str = Query("99"),
     db: Session = Depends(get_db),
 ):
@@ -2578,11 +2591,16 @@ def cancel_apm150_note(
     Cancel Debit/Credit Note (AS/400 APM150 F4 Cancel)
     Sets STSRT1 = 'I' in iszdta."BIKRT1"
     """
-    where_clause = 'rt1."DNORT1" = :doc_no'
+    conditions = ['rt1."DNORT1" = :doc_no']
     params: Dict[str, Any] = {"doc_no": doc_no}
     if company_code and company_code != "ALL":
-        where_clause += ' AND TRIM(rt1."CMPRT1") = :cmp'
+        conditions.append('TRIM(rt1."CMPRT1") = :cmp')
         params["cmp"] = company_code.strip()
+    if doc_code and doc_code != "ALL":
+        conditions.append('TRIM(rt1."DCDRT1") = :dcd')
+        params["dcd"] = doc_code.strip()
+
+    where_clause = " AND ".join(conditions)
 
     sql_check = text(f"""
         SELECT COUNT(*) 
