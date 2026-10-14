@@ -3488,9 +3488,9 @@ def list_apm135_car_orders(
         params["vno"] = vendor_code.strip()
 
     if receipt_status == "PENDING":
-        conditions.append('(m4."DNOOM4" IS NULL AND (ot3."RECOT3" IS NULL OR TRIM(ot3."RECOT3") != \'R\'))')
+        conditions.append('(m4."DNOOM4" IS NULL AND (ot3."RECOT3" IS NULL OR TRIM(ot3."RECOT3") NOT IN (\'Y\', \'R\')))')
     elif receipt_status == "RECEIVED":
-        conditions.append('(m4."DNOOM4" IS NOT NULL OR TRIM(ot3."RECOT3") = \'R\')')
+        conditions.append('(m4."DNOOM4" IS NOT NULL OR TRIM(ot3."RECOT3") IN (\'Y\', \'R\'))')
 
     if date_from:
         d_from_int = parse_date_to_yymmdd(date_from)
@@ -3524,8 +3524,8 @@ def list_apm135_car_orders(
         SELECT 
             COUNT(*) as total_cars,
             COALESCE(SUM(ot3."UC1OT3"), 0) as total_value,
-            COUNT(CASE WHEN m4."DNOOM4" IS NULL AND (ot3."RECOT3" IS NULL OR TRIM(ot3."RECOT3") != 'R') THEN 1 END) as pending_cars,
-            COUNT(CASE WHEN m4."DNOOM4" IS NOT NULL OR TRIM(ot3."RECOT3") = 'R' THEN 1 END) as received_cars
+            COUNT(CASE WHEN m4."DNOOM4" IS NULL AND (ot3."RECOT3" IS NULL OR TRIM(ot3."RECOT3") NOT IN ('Y', 'R')) THEN 1 END) as pending_cars,
+            COUNT(CASE WHEN m4."DNOOM4" IS NOT NULL OR TRIM(ot3."RECOT3") IN ('Y', 'R') THEN 1 END) as received_cars
         FROM iszdta."BIKOT3" ot3
         LEFT JOIN iszdta."BIKVM1" v ON TRIM(ot3."VNOOT3") = TRIM(v."VNOVM1")
         LEFT JOIN iszdta."BIKPM1" p ON TRIM(ot3."PRDOT3") = TRIM(p."ITNPM1")
@@ -3583,7 +3583,7 @@ def list_apm135_car_orders(
 
     for r in rows:
         row_dict = dict(r)
-        is_rec = bool(row_dict.get("receipt_no") or row_dict.get("receipt_flag") == "R")
+        is_rec = bool(row_dict.get("receipt_no") or row_dict.get("receipt_flag") in ("Y", "R"))
         row_dict["is_received"] = is_rec
         row_dict["receipt_status_label"] = "รับเข้า GD1 แล้ว" if is_rec else "ค้างรับเข้า GD1"
         row_dict["po_date_formatted"] = format_as400_date_2digit(row_dict.get("po_date"))
@@ -3651,7 +3651,7 @@ def get_apm135_car_order_detail(
         raise HTTPException(status_code=404, detail=f"ไม่พบข้อมูลรถยนต์ตาม PO #{po_no} ลำดับ {seq_no}")
 
     res = dict(row)
-    is_rec = bool(res.get("receipt_no") or res.get("receipt_flag") == "R")
+    is_rec = bool(res.get("receipt_no") or res.get("receipt_flag") in ("Y", "R"))
     res["is_received"] = is_rec
     res["po_date_formatted"] = format_as400_date_2digit(res.get("po_date"))
     res["receipt_date_formatted"] = format_as400_date_2digit(res.get("actual_receipt_date") or res.get("receipt_date"))
@@ -3739,7 +3739,7 @@ def receive_car_into_gd1(
     sql_update_ot3 = text("""
         UPDATE iszdta."BIKOT3"
         SET "QR1OT3" = 1,
-            "RECOT3" = 'R',
+            "RECOT3" = 'Y',
             "RDTOT3" = :rdt,
             "TWHOT3" = :twh
         WHERE "ORDOT3" = :po_no AND "SEQOT3" = :seq_no
