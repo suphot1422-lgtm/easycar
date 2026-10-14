@@ -942,27 +942,6 @@ export default function APM150Page() {
                 </div>
               </div>
             </div>
-
-            <div className="flex items-center gap-2">
-              <Button
-                size="sm"
-                onClick={handleOpenCreateWizard}
-                className="bg-blue-600 hover:bg-blue-700 text-white font-medium flex items-center gap-1.5 shadow-xs text-xs h-7"
-              >
-                <Plus className="w-3.5 h-3.5" />
-                <span>+ เพิ่มรายการ (F1)</span>
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={fetchNotes}
-                disabled={loading}
-                className="flex items-center gap-1 text-slate-600 dark:text-slate-300 text-xs h-7"
-              >
-                <RefreshCw className={`w-3 h-3 ${loading ? "animate-spin" : ""}`} />
-                <span>รีเฟรช (F5)</span>
-              </Button>
-            </div>
           </div>
 
           {/* Filter Panel */}
@@ -1284,85 +1263,85 @@ export default function APM150Page() {
               </div>
             </div>
 
-            <div className="flex items-center gap-2 px-3 py-1.5 flex-wrap">
-              <Button
-                variant="default"
-                size="sm"
-                onClick={() => {
-                  const targetDoc = selectedNoteItem ? selectedNoteItem.doc_no : (selectedDocNo || (notes.length > 0 ? notes[0].doc_no : null))
-                  const targetCode = selectedNoteItem ? selectedNoteItem.doc_code : (notes.length > 0 ? notes[0].doc_code : undefined)
-                  if (targetDoc) handleOpenPrintPreview(targetDoc, targetCode)
-                }}
-                className="bg-blue-600 hover:bg-blue-700 text-white font-semibold h-7 text-[11px] px-3 shadow-xs"
-              >
-                <Eye className="mr-1 h-3.5 w-3.5" /> ดูรายละเอียด (Enter)
-              </Button>
+            <div className="flex items-center justify-between gap-2 px-3 py-1.5 overflow-x-auto whitespace-nowrap">
+              <div className="flex items-center gap-1.5 shrink-0">
+                <Button
+                  variant="default"
+                  size="sm"
+                  onClick={() => {
+                    const targetDoc = selectedNoteItem ? selectedNoteItem.doc_no : (selectedDocNo || (notes.length > 0 ? notes[0].doc_no : null))
+                    const targetCode = selectedNoteItem ? selectedNoteItem.doc_code : (notes.length > 0 ? notes[0].doc_code : undefined)
+                    if (targetDoc) handleOpenPrintPreview(targetDoc, targetCode)
+                  }}
+                  className="bg-blue-600 hover:bg-blue-700 text-white font-semibold h-7 text-[11px] px-3 shadow-xs shrink-0"
+                >
+                  <Eye className="mr-1 h-3.5 w-3.5" /> ดูรายละเอียด (Enter)
+                </Button>
+
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    const targetDoc = selectedNoteItem ? selectedNoteItem.doc_no : (selectedDocNo || (notes.length > 0 ? notes[0].doc_no : null))
+                    const targetCode = selectedNoteItem ? selectedNoteItem.doc_code : (notes.length > 0 ? notes[0].doc_code : undefined)
+                    if (targetDoc) handleOpenPrintPreview(targetDoc, targetCode)
+                  }}
+                  className="h-7 text-[11px] px-2.5 text-blue-700 dark:text-blue-400 border-blue-200 hover:bg-blue-50 font-medium shrink-0"
+                >
+                  <Printer className="mr-1 h-3.5 w-3.5" /> พิมพ์ซ้ำ (Reprint)
+                </Button>
+
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    const target = selectedNoteItem || (selectedDocNo ? notes.find(n => n.doc_no === selectedDocNo) : notes[0])
+                    if (target) {
+                      setCancelNoteTarget(target)
+                      setIsListCancelModalOpen(true)
+                    }
+                  }}
+                  className="h-7 text-[11px] px-2.5 text-rose-700 dark:text-rose-400 border-rose-200 hover:bg-rose-50 font-medium shrink-0"
+                >
+                  <XCircle className="mr-1 h-3.5 w-3.5" /> ขอยกเลิก (F4)
+                </Button>
+
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={handleOpenCreateWizard}
+                  className="h-7 text-[11px] px-3 font-semibold text-foreground border-border hover:bg-muted shrink-0"
+                >
+                  <Plus className="mr-1 h-3.5 w-3.5" /> เพิ่มรายการ (F1)
+                </Button>
+
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={handleExportCsv}
+                  className="h-7 text-[11px] px-2.5 text-emerald-700 dark:text-emerald-400 border-emerald-200 hover:bg-emerald-50 shrink-0"
+                >
+                  <Download className="mr-1 h-3 w-3" /> ส่งออก Excel (.csv)
+                </Button>
+
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={fetchNotes}
+                  className="h-7 text-[11px] px-2.5 shrink-0"
+                >
+                  <RefreshCw className={`mr-1 h-3 w-3 ${loading ? "animate-spin" : ""}`} /> รีเฟรช (F12)
+                </Button>
+
+                <span className="text-[11px] text-muted-foreground ml-2 hidden xl:inline shrink-0">
+                  (ดับเบิลคลิกแถวในตารางเพื่อดูข้อมูลหรือพิมพ์ซ้ำ)
+                </span>
+              </div>
 
               <Button
                 variant="outline"
                 size="sm"
-                onClick={() => {
-                  const targetDoc = selectedNoteItem ? selectedNoteItem.doc_no : (selectedDocNo || (notes.length > 0 ? notes[0].doc_no : null))
-                  const targetCode = selectedNoteItem ? selectedNoteItem.doc_code : (notes.length > 0 ? notes[0].doc_code : undefined)
-                  if (targetDoc) handleOpenPrintPreview(targetDoc, targetCode)
-                }}
-                className="h-7 text-[11px] px-2.5 text-blue-700 dark:text-blue-400 border-blue-200 hover:bg-blue-50 font-medium"
-              >
-                <Printer className="mr-1 h-3.5 w-3.5" /> พิมพ์ซ้ำ (Reprint)
-              </Button>
-
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => {
-                  const target = selectedNoteItem || (selectedDocNo ? notes.find(n => n.doc_no === selectedDocNo) : notes[0])
-                  if (target) {
-                    setCancelNoteTarget(target)
-                    setIsListCancelModalOpen(true)
-                  }
-                }}
-                className="h-7 text-[11px] px-2.5 text-rose-700 dark:text-rose-400 border-rose-200 hover:bg-rose-50 font-medium"
-              >
-                <XCircle className="mr-1 h-3.5 w-3.5" /> ขอยกเลิก (F4)
-              </Button>
-
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={handleOpenCreateWizard}
-                className="h-7 text-[11px] px-3 font-semibold text-foreground border-border hover:bg-muted"
-              >
-                <Plus className="mr-1 h-3.5 w-3.5" /> + เพิ่มรายการ (F1)
-              </Button>
-
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={handleExportCsv}
-                className="h-7 text-[11px] px-2.5 text-emerald-700 dark:text-emerald-400 border-emerald-200 hover:bg-emerald-50"
-              >
-                <Download className="mr-1 h-3 w-3" /> ส่งออก Excel (.csv)
-              </Button>
-
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={fetchNotes}
-                className="h-7 text-[11px] px-2.5"
-              >
-                <RefreshCw className={`mr-1 h-3 w-3 ${loading ? "animate-spin" : ""}`} /> รีเฟรช (F12)
-              </Button>
-
-              <span className="text-[11px] text-muted-foreground ml-2 hidden sm:inline">
-                (ดับเบิลคลิกแถวในตารางเพื่อดูข้อมูลหรือพิมพ์ซ้ำ)
-              </span>
-
-              <div className="flex-1" />
-
-              <Button
-                variant="outline"
-                size="sm"
-                className="h-7 text-xs bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-300"
+                className="h-7 text-xs bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-300 shrink-0"
                 onClick={() => router.push("/purchasing")}
               >
                 <ArrowLeft className="mr-1 h-3 w-3" /> ออก (F3)
@@ -2226,8 +2205,8 @@ export default function APM150Page() {
         {/* ═════════════════════════════════════════════════════════════
             STICKY FOOTER BAR FOR WIZARD MODE (RULE 10 COMPLIANCE)
         ═════════════════════════════════════════════════════════════ */}
-        <div className="sticky bottom-0 z-20 bg-white/95 dark:bg-slate-900/95 backdrop-blur border border-slate-300 dark:border-slate-800 rounded-lg shadow-md px-4 py-2 flex items-center justify-between mt-auto">
-          <div className="flex items-center gap-2 flex-wrap">
+        <div className="sticky bottom-0 z-20 bg-white/95 dark:bg-slate-900/95 backdrop-blur border border-slate-300 dark:border-slate-800 rounded-lg shadow-md px-4 py-2 flex items-center justify-between gap-2 overflow-x-auto whitespace-nowrap mt-auto">
+          <div className="flex items-center gap-2 shrink-0">
             {wizardStep === 1 && (
               <>
                 <Button
@@ -2380,7 +2359,7 @@ export default function APM150Page() {
           <Button
             variant="outline"
             size="sm"
-            className="h-7 text-xs bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-300"
+            className="h-7 text-xs bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-300 shrink-0"
             onClick={() => setViewMode("list")}
           >
             <ArrowLeft className="mr-1 h-3 w-3" /> ออก (F3)

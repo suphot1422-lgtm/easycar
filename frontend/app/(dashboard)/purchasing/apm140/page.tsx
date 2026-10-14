@@ -579,27 +579,6 @@ export default function APM140Page() {
                 </div>
               </div>
             </div>
-
-            <div className="flex items-center gap-2">
-              <Button
-                size="sm"
-                onClick={handleOpenCreate}
-                className="bg-emerald-600 hover:bg-emerald-700 text-white font-medium flex items-center gap-1.5 shadow-xs text-xs h-7"
-              >
-                <Plus className="w-3.5 h-3.5" />
-                <span>เพิ่มรายการ (F1)</span>
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={fetchReceipts}
-                disabled={loading}
-                className="flex items-center gap-1 text-slate-600 dark:text-slate-300 text-xs h-7"
-              >
-                <RefreshCw className={`w-3 h-3 ${loading ? "animate-spin" : ""}`} />
-                <span>รีเฟรช (F5)</span>
-              </Button>
-            </div>
           </div>
 
           {/* Filter Panel (shrink-0) */}
@@ -919,63 +898,63 @@ export default function APM140Page() {
             </div>
 
             {/* Function Keys Row */}
-            <div className="flex items-center gap-2 px-3 py-2">
-              <Button
-                size="sm"
-                onClick={handleOpenCreate}
-                className="h-7 text-[11px] px-2.5 bg-blue-600 hover:bg-blue-700 text-white font-medium shadow-xs"
-              >
-                <Plus className="mr-1 h-3.5 w-3.5" /> + เพิ่มรายการ (F1)
-              </Button>
+            <div className="flex items-center justify-between gap-2 px-3 py-2 overflow-x-auto whitespace-nowrap">
+              <div className="flex items-center gap-1.5 shrink-0">
+                <Button
+                  size="sm"
+                  onClick={handleOpenCreate}
+                  className="h-7 text-[11px] px-2.5 bg-blue-600 hover:bg-blue-700 text-white font-medium shadow-xs shrink-0"
+                >
+                  <Plus className="mr-1 h-3.5 w-3.5" /> เพิ่มรายการ (F1)
+                </Button>
+
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={!selectedReceiptItem}
+                  onClick={() => selectedReceiptItem && handleOpenDetail(selectedReceiptItem)}
+                  className="h-7 text-[11px] px-2.5 shrink-0"
+                >
+                  <Eye className="mr-1 h-3 w-3 text-slate-500" /> แก้ไข/ดูรายละเอียด (F5)
+                </Button>
+
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={!selectedReceiptItem}
+                  onClick={() => setIsPrintModalOpen(true)}
+                  className="h-7 text-[11px] px-2.5 text-indigo-700 dark:text-indigo-400 border-indigo-200 hover:bg-indigo-50 shrink-0"
+                >
+                  <Printer className="mr-1 h-3 w-3 text-indigo-500" /> พิมพ์เอกสาร (PDF)
+                </Button>
+
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={handleExportCsv}
+                  className="h-7 text-[11px] px-2.5 text-emerald-700 dark:text-emerald-400 border-emerald-200 hover:bg-emerald-50 shrink-0"
+                >
+                  <Download className="mr-1 h-3 w-3" /> ส่งออก Excel (.csv)
+                </Button>
+
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={fetchReceipts}
+                  className="h-7 text-[11px] px-2.5 shrink-0"
+                >
+                  <RefreshCw className={`mr-1 h-3 w-3 ${loading ? "animate-spin" : ""}`} /> รีเฟรช (F5)
+                </Button>
+
+                <span className="text-[11px] text-muted-foreground ml-2 hidden lg:inline shrink-0">
+                  (ดับเบิลคลิกแถวในตารางเพื่อดูรายละเอียด)
+                </span>
+              </div>
 
               <Button
                 variant="outline"
                 size="sm"
-                disabled={!selectedReceiptItem}
-                onClick={() => selectedReceiptItem && handleOpenDetail(selectedReceiptItem)}
-                className="h-7 text-[11px] px-2.5"
-              >
-                <Eye className="mr-1 h-3 w-3 text-slate-500" /> แก้ไข/ดูรายละเอียด (F5)
-              </Button>
-
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={!selectedReceiptItem}
-                onClick={() => setIsPrintModalOpen(true)}
-                className="h-7 text-[11px] px-2.5 text-indigo-700 dark:text-indigo-400 border-indigo-200 hover:bg-indigo-50"
-              >
-                <Printer className="mr-1 h-3 w-3 text-indigo-500" /> พิมพ์เอกสาร (PDF)
-              </Button>
-
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={handleExportCsv}
-                className="h-7 text-[11px] px-2.5 text-emerald-700 dark:text-emerald-400 border-emerald-200 hover:bg-emerald-50"
-              >
-                <Download className="mr-1 h-3 w-3" /> ส่งออก Excel (.csv)
-              </Button>
-
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={fetchReceipts}
-                className="h-7 text-[11px] px-2.5"
-              >
-                <RefreshCw className={`mr-1 h-3 w-3 ${loading ? "animate-spin" : ""}`} /> รีเฟรช (F5)
-              </Button>
-
-              <span className="text-[11px] text-muted-foreground ml-2 hidden lg:inline">
-                (ดับเบิลคลิกแถวในตารางเพื่อดูรายละเอียด)
-              </span>
-
-              <div className="flex-1" />
-
-              <Button
-                variant="outline"
-                size="sm"
-                className="h-7 text-xs"
+                className="h-7 text-xs shrink-0 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-300"
                 onClick={() => router.push("/purchasing")}
               >
                 <ArrowLeft className="mr-1 h-3 w-3" /> ออก (F3)

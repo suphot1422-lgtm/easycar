@@ -1065,27 +1065,6 @@ export default function APM110Page() {
                 </div>
               </div>
             </div>
-
-            <div className="flex items-center gap-2">
-              <Button
-                size="sm"
-                onClick={handleOpenNewPO}
-                className="bg-emerald-600 hover:bg-emerald-700 text-white font-medium flex items-center gap-1.5 shadow-xs text-xs h-7"
-              >
-                <Plus className="w-3.5 h-3.5" />
-                <span>เพิ่มใบสั่งซื้อ (F1)</span>
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={fetchOrders}
-                disabled={loading}
-                className="flex items-center gap-1 text-slate-600 dark:text-slate-300 text-xs h-7"
-              >
-                <RefreshCw className={`w-3 h-3 ${loading ? "animate-spin" : ""}`} />
-                <span>รีเฟรช (F5)</span>
-              </Button>
-            </div>
           </div>
 
           {/* Filter Panel (shrink-0) */}
@@ -1402,51 +1381,51 @@ export default function APM110Page() {
             </div>
 
             {/* Function Keys Row */}
-            <div className="flex items-center gap-2 px-3 py-2">
-              <Button
-                size="sm"
-                onClick={handleOpenNewPO}
-                className="h-7 text-[11px] px-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-medium shadow-xs"
-              >
-                <Plus className="mr-1 h-3.5 w-3.5" /> เพิ่มใบสั่งซื้อ (F1)
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={!selectedOrderNo}
-                onClick={() => selectedOrderNo && handleOpenEditPO(selectedOrderNo)}
-                className="h-7 text-[11px] px-2.5"
-              >
-                <Edit3 className="mr-1 h-3 w-3 text-blue-600" /> แก้ไข/ดูรายละเอียด (F5)
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={!selectedOrderNo}
-                onClick={() => handlePrintSelectedOrder(selectedOrderNo || undefined)}
-                className="h-7 text-[11px] px-2.5"
-              >
-                <Printer className="mr-1 h-3 w-3 text-slate-600" /> พิมพ์ (PDF)
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={fetchOrders}
-                className="h-7 text-[11px] px-2.5"
-              >
-                <RefreshCw className={`mr-1 h-3 w-3 ${loading ? "animate-spin" : ""}`} /> รีเฟรช (F5)
-              </Button>
+            <div className="flex items-center justify-between gap-2 px-3 py-2 overflow-x-auto whitespace-nowrap">
+              <div className="flex items-center gap-1.5 shrink-0">
+                <Button
+                  size="sm"
+                  onClick={handleOpenNewPO}
+                  className="h-7 text-[11px] px-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-medium shadow-xs shrink-0"
+                >
+                  <Plus className="mr-1 h-3.5 w-3.5" /> เพิ่มใบสั่งซื้อ (F1)
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={!selectedOrderNo}
+                  onClick={() => selectedOrderNo && handleOpenEditPO(selectedOrderNo)}
+                  className="h-7 text-[11px] px-2.5 shrink-0"
+                >
+                  <Edit3 className="mr-1 h-3 w-3 text-blue-600" /> แก้ไข/ดูรายละเอียด (F5)
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={!selectedOrderNo}
+                  onClick={() => handlePrintSelectedOrder(selectedOrderNo || undefined)}
+                  className="h-7 text-[11px] px-2.5 shrink-0"
+                >
+                  <Printer className="mr-1 h-3 w-3 text-slate-600" /> พิมพ์ (PDF)
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={fetchOrders}
+                  className="h-7 text-[11px] px-2.5 shrink-0"
+                >
+                  <RefreshCw className={`mr-1 h-3 w-3 ${loading ? "animate-spin" : ""}`} /> รีเฟรช (F5)
+                </Button>
 
-              <span className="text-[11px] text-muted-foreground ml-2 hidden lg:inline">
-                (ดับเบิลคลิกแถวในตารางเพื่อดูหรือแก้ไขข้อมูล)
-              </span>
-
-              <div className="flex-1" />
+                <span className="text-[11px] text-muted-foreground ml-2 hidden lg:inline shrink-0">
+                  (ดับเบิลคลิกแถวในตารางเพื่อดูหรือแก้ไขข้อมูล)
+                </span>
+              </div>
 
               <Button
                 variant="outline"
                 size="sm"
-                className="h-7 text-xs"
+                className="h-7 text-xs shrink-0 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-300"
                 onClick={() => router.push("/purchasing")}
               >
                 <ArrowLeft className="mr-1 h-3 w-3" /> ออก (F3)
