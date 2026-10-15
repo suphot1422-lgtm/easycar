@@ -1501,11 +1501,8 @@ export default function APM140Page() {
               </div>
             </div>
 
-            {/* Row 3: ประเภทชำระ / เครดิต & ครบกำหนดจ่าย / สกุลเงิน / อัตราแลกเปลี่ยน / การคิดภาษี / ประเภทภาษี */}
-            <div className={cn(
-              "grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3 pt-2 border-t border-slate-100 dark:border-slate-800",
-              formVatIncluded !== "N" ? "lg:grid-cols-6" : "lg:grid-cols-5"
-            )}>
+            {/* Row 3: ประเภทชำระ / เครดิต & ครบกำหนดจ่าย / สกุลเงิน & อัตราแลกเปลี่ยน / การคิดภาษี & ประเภท / หมายเหตุ (รวมเหลือ 3 แถวพอ) */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3 pt-2 border-t border-slate-100 dark:border-slate-800">
               {/* 12. ประเภทการชำระ */}
               <div>
                 <label className="block text-slate-600 dark:text-slate-400 mb-1 font-medium text-xs">ประเภทชำระ</label>
@@ -1563,93 +1560,92 @@ export default function APM140Page() {
                 </div>
               </div>
 
-              {/* 14. สกุลเงิน (Currency Type - CYTPT1) */}
+              {/* 14. สกุลเงิน / อัตราแลกเปลี่ยน */}
               <div>
-                <label className="block text-slate-600 dark:text-slate-400 mb-1 font-medium text-xs">สกุลเงิน</label>
-                <select
-                  value={formCurrencyType}
-                  onChange={(e) => {
-                    const ct = e.target.value
-                    setFormCurrencyType(ct)
-                    if (ct === "BHT" || ct === "THB") {
-                      setFormExchangeRate(1.0000)
-                    }
-                  }}
-                  className="w-full h-7 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-mono focus:outline-none focus:ring-1 focus:ring-rose-500"
-                >
-                  <option value="BHT">BHT — บาท</option>
-                  <option value="USD">USD — ดอลลาร์</option>
-                  <option value="JPY">JPY — เยน</option>
-                  <option value="EUR">EUR — ยูโร</option>
-                </select>
+                <label className="block text-slate-600 dark:text-slate-400 mb-1 font-medium text-xs truncate">
+                  สกุลเงิน / อัตราแลกเปลี่ยน
+                </label>
+                <div className="flex gap-1.5 items-center">
+                  <select
+                    value={formCurrencyType}
+                    onChange={(e) => {
+                      const ct = e.target.value
+                      setFormCurrencyType(ct)
+                      if (ct === "BHT" || ct === "THB") {
+                        setFormExchangeRate(1.0000)
+                      }
+                    }}
+                    className="w-20 h-7 px-1.5 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-mono focus:outline-none focus:ring-1 focus:ring-rose-500"
+                  >
+                    <option value="BHT">BHT</option>
+                    <option value="USD">USD</option>
+                    <option value="JPY">JPY</option>
+                    <option value="EUR">EUR</option>
+                  </select>
+                  <Input
+                    type="number"
+                    step="0.0001"
+                    min={0}
+                    value={formExchangeRate}
+                    onChange={(e) => setFormExchangeRate(Number(e.target.value) || 0)}
+                    onFocus={(e) => e.target.select()}
+                    className="flex-1 min-w-0 h-7 text-xs font-mono text-right"
+                  />
+                </div>
               </div>
 
-              {/* 15. อัตราแลกเปลี่ยน (Exchange Rate - CYRPT1) */}
+              {/* 15. การคิดภาษี (VAT) / ประเภท */}
               <div>
-                <label className="block text-slate-600 dark:text-slate-400 mb-1 font-medium text-xs">อัตราแลกเปลี่ยน</label>
+                <label className="block text-slate-600 dark:text-slate-400 mb-1 font-medium text-xs truncate">
+                  การคิดภาษี / ประเภท
+                </label>
+                <div className="flex gap-1.5 items-center">
+                  <select
+                    value={formVatIncluded}
+                    onChange={(e) => {
+                      const val = e.target.value
+                      setFormVatIncluded(val)
+                      if (val === "N") {
+                        setFormVatFlag("N")
+                        setFormVatRate(0.0)
+                      } else {
+                        setFormVatFlag("Y")
+                        setFormVatRate(7.0)
+                      }
+                    }}
+                    className="flex-1 min-w-0 h-7 px-1.5 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs focus:outline-none focus:ring-1 focus:ring-rose-500"
+                  >
+                    <option value="E">แยกภาษี (Exclude)</option>
+                    <option value="I">รวมภาษี (Include)</option>
+                    <option value="N">ไม่มีภาษี (No VAT)</option>
+                  </select>
+                  {formVatIncluded !== "N" && (
+                    <select
+                      value={formVatType}
+                      onChange={(e) => setFormVatType(e.target.value)}
+                      className="w-20 h-7 px-1 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs focus:outline-none focus:ring-1 focus:ring-rose-500"
+                      title="ประเภทภาษี: 1-ปกติ, 2-ไม่ถึงกำหนด, 3-ต้องห้าม"
+                    >
+                      <option value="1">1 — ปกติ</option>
+                      <option value="2">2 — ไม่ถึงกำหนด</option>
+                      <option value="3">3 — ต้องห้าม</option>
+                    </select>
+                  )}
+                </div>
+              </div>
+
+              {/* 16. หมายเหตุ (Note Description) - 2 คอลัมน์ เหมือน APM110 */}
+              <div className="sm:col-span-2 md:col-span-2 lg:col-span-2">
+                <label className="block text-slate-600 dark:text-slate-400 mb-1 font-medium text-xs">
+                  หมายเหตุ (Note Description)
+                </label>
                 <Input
-                  type="number"
-                  step="0.0001"
-                  min={0}
-                  value={formExchangeRate}
-                  onChange={(e) => setFormExchangeRate(Number(e.target.value) || 0)}
-                  onFocus={(e) => e.target.select()}
-                  className="h-7 text-xs font-mono text-right"
+                  maxLength={50}
+                  value={formNotes}
+                  onChange={(e) => setFormNotes(e.target.value)}
+                  className="h-7 text-xs bg-white dark:bg-slate-800"
                 />
               </div>
-
-              {/* 16. การคิดภาษี (VAT) */}
-              <div>
-                <label className="block text-slate-600 dark:text-slate-400 mb-1 font-medium text-xs">การคิดภาษี (VAT)</label>
-                <select
-                  value={formVatIncluded}
-                  onChange={(e) => {
-                    const val = e.target.value
-                    setFormVatIncluded(val)
-                    if (val === "N") {
-                      setFormVatFlag("N")
-                      setFormVatRate(0.0)
-                    } else {
-                      setFormVatFlag("Y")
-                      setFormVatRate(7.0)
-                    }
-                  }}
-                  className="w-full h-7 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs focus:outline-none focus:ring-1 focus:ring-rose-500"
-                >
-                  <option value="E">แยกภาษี (Exclude)</option>
-                  <option value="I">รวมภาษี (Include)</option>
-                  <option value="N">ไม่มีภาษี (No VAT)</option>
-                </select>
-              </div>
-
-              {/* 17. ประเภทภาษี (only if VAT, completely hidden if No VAT) */}
-              {formVatIncluded !== "N" && (
-                <div>
-                  <label className="block text-slate-600 dark:text-slate-400 mb-1 font-medium text-xs">ประเภทภาษี</label>
-                  <select
-                    value={formVatType}
-                    onChange={(e) => setFormVatType(e.target.value)}
-                    className="w-full h-7 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs focus:outline-none focus:ring-1 focus:ring-rose-500"
-                  >
-                    <option value="1">1 — ปกติ</option>
-                    <option value="2">2 — ไม่ถึงกำหนด</option>
-                    <option value="3">3 — ต้องห้าม</option>
-                  </select>
-                </div>
-              )}
-            </div>
-
-            {/* Row 4: หมายเหตุ (Note Description) เหมือนภาพที่ 3 */}
-            <div className="pt-2 border-t border-slate-100 dark:border-slate-800">
-              <label className="block text-slate-600 dark:text-slate-400 mb-1 font-medium text-xs">
-                หมายเหตุ (Note Description)
-              </label>
-              <Input
-                maxLength={50}
-                value={formNotes}
-                onChange={(e) => setFormNotes(e.target.value)}
-                className="h-7 text-xs bg-white dark:bg-slate-800"
-              />
             </div>
           </div>
 
