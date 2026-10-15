@@ -489,6 +489,7 @@ export default function APM136Page() {
         company_code: formCompany,
         branch_code: formBranch,
         dept_code: formDeptCode,
+        department_code: formDeptCode,
         service_type: formServiceType,
         receipt_no: formReceiptNo,
         receipt_date: formReceiptDate,
@@ -498,6 +499,7 @@ export default function APM136Page() {
         invoice_amount: formInvoiceAmount,
         vat_amount: formVatAmount,
         period_gl: periodGL,
+        items: selectedOrdersPayload,
         selected_orders: selectedOrdersPayload
       }
 

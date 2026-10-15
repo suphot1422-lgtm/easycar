@@ -4723,7 +4723,7 @@ def receive_expense_order(
 class APM136IssueRvItem(BaseModel):
     po_no: int
     seq_no: int = 1
-    product_code: str
+    product_code: Optional[str] = ""
     chassis_no: str
     engine_no: Optional[str] = ""
     unit_cost: float
@@ -4734,7 +4734,8 @@ class APM136IssueRvItem(BaseModel):
 class APM136IssueRvRequest(BaseModel):
     company_code: str = "99"
     branch_code: str = "00"
-    department_code: str = "01"
+    department_code: Optional[str] = "01"
+    dept_code: Optional[str] = None
     service_type: str = "1"
     vendor_code: str = "74194"
     invoice_no: str
@@ -4743,7 +4744,9 @@ class APM136IssueRvRequest(BaseModel):
     vat_amount: float
     receipt_no: int
     receipt_date: str  # DD/MM/YY
-    items: List[APM136IssueRvItem]
+    period_gl: Optional[str] = None
+    items: Optional[List[APM136IssueRvItem]] = None
+    selected_orders: Optional[List[APM136IssueRvItem]] = None
 
 
 @router.get("/apm136/next-receipt-no")
@@ -4802,9 +4805,10 @@ def get_apm136_subfile_orders(
     eff_vendor = vendor_code.strip() if vendor_code and vendor_code.strip() else ("74194" if service_type == "1" else "74284")
 
     # Product code filtering according to Type 1 / 2 (AS/400 lines 720-729)
-    if service_type == "1":
+    # Only restrict to CP105001/CP105004 or CP120015/CP109829 if vendor is 74194 / 74284
+    if eff_vendor == "74194" or (service_type == "1" and not vendor_code):
         prod_filter = "('CP105001', 'CP105004')"
-    elif service_type == "2":
+    elif eff_vendor == "74284" or (service_type == "2" and not vendor_code):
         prod_filter = "('CP120015', 'CP109829')"
     else:
         prod_filter = None
@@ -4895,7 +4899,8 @@ def issue_apm136_rv(
     Process Batch Goods Receipt Issue for Special Expense (AS/400 APM136 SCRN03 / BIKOM4 doc code 614)
     Inserts into BIKOM4 with DCDOM4 = '614', updates BIKOM3, and increments BIKNB1 running number.
     """
-    if not req.items or len(req.items) == 0:
+    order_items = req.items or req.selected_orders or []
+    if not order_items or len(order_items) == 0:
         raise HTTPException(status_code=400, detail="กรุณาเลือกรายการใบสั่งซื้ออย่างน้อย 1 รายการ")
 
     receipt_date_int = parse_date_to_yymmdd(req.receipt_date)
@@ -4903,6 +4908,7 @@ def issue_apm136_rv(
         receipt_date_int = int(datetime.now().strftime("%y%m%d"))
 
     invoice_date_int = parse_date_to_yymmdd(req.invoice_date) if req.invoice_date else receipt_date_int
+    dept = (req.department_code or req.dept_code or "01").strip()[:2]
 
     # Calculate month and year for BIKNB1
     rd_str = str(receipt_date_int).zfill(6)
@@ -4910,7 +4916,7 @@ def issue_apm136_rv(
     rec_month = int(rd_str[2:4])
 
     # Insert into BIKOM4 for each selected item
-    for idx, itm in enumerate(req.items, start=1):
+    for idx, itm in enumerate(order_items, start=1):
         po_dt = int(itm.po_date) if itm.po_date else receipt_date_int
         sql_insert_m4 = text("""
             INSERT INTO iszdta."BIKOM4" (
@@ -4932,11 +4938,11 @@ def issue_apm136_rv(
             "receipt_no": req.receipt_no,
             "seq": idx,
             "dod": receipt_date_int,
-            "dep": req.department_code.strip()[:2],
+            "dep": dept,
             "inv_no": req.invoice_no.strip()[:15],
             "ser": itm.chassis_no.strip()[:20],
             "vno": req.vendor_code.strip()[:5],
-            "prd": itm.product_code.strip()[:20],
+            "prd": (itm.product_code or "").strip()[:20],
             "uc1": itm.unit_cost,
             "ac1": itm.unit_cost,
             "twh": (itm.whs or "W00").strip()[:3],
@@ -4982,7 +4988,7 @@ def issue_apm136_rv(
     return {
         "success": True,
         "receipt_no": req.receipt_no,
-        "item_count": len(req.items),
+        "item_count": len(order_items),
         "invoice_no": req.invoice_no,
         "message": f"ออกใบรับของค่าพ่นกันสนิม/ล้างรถ เรียบร้อยแล้ว (เลขที่ใบรับ #{req.receipt_no})"
     }
