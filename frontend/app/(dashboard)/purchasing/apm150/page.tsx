@@ -8,7 +8,7 @@ import {
   Printer, AlertTriangle, Eye, Plus, Download,
   RotateCcw, FileText, Trash2, Calendar, Car, Package,
   CheckCircle2, Layers, FileCheck, ArrowRight,
-  Pencil
+  Pencil, ShoppingCart, PackageCheck
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -64,6 +64,7 @@ interface WorkflowItem {
   unit_cost1: number
   unit_cost2: number
   amount: number
+  notes?: string
   status: string
 }
 
@@ -196,16 +197,51 @@ export default function APM150Page() {
     }
   ])
 
-  // Current item input draft in Step 2
-  const [draftProdCode, setDraftProdCode] = useState("")
-  const [draftChassisNo, setDraftChassisNo] = useState("")
-  const [draftEngineNo, setDraftEngineNo] = useState("")
-  const [draftColorCode, setDraftColorCode] = useState("")
-  const [draftQty1, setDraftQty1] = useState<number>(1)
-  const [draftQty2, setDraftQty2] = useState<number>(0)
-  const [draftUnitCost1, setDraftUnitCost1] = useState<number>(0)
-  const [draftUnitCost2, setDraftUnitCost2] = useState<number>(0)
-  const [draftAmount, setDraftAmount] = useState<number>(0)
+  // Item lookup modal & inline table search (APM140 format)
+  const [itemModalOpen, setItemModalOpen] = useState(false)
+  const [activeLineIndex, setActiveLineIndex] = useState<number | null>(null)
+  const [itemSearch, setItemSearch] = useState("")
+  const [itemList, setItemList] = useState<any[]>([])
+  const [loadingItems, setLoadingItems] = useState(false)
+  const [itemSearchText, setItemSearchText] = useState("")
+
+  // Calculated totals from items
+  const calculatedSubtotal = useMemo(() => {
+    return items
+      .filter((it) => it.status !== "I")
+      .reduce((sum, it) => sum + (Number(it.amount) || 0), 0)
+  }, [items])
+
+  const calculatedVatAmount = useMemo(() => {
+    if (formVatFlag !== "Y") return 0
+    return Math.round(calculatedSubtotal * (formVatRate / 100) * 100) / 100
+  }, [calculatedSubtotal, formVatFlag, formVatRate])
+
+  const calculatedGrandTotal = useMemo(() => {
+    return Math.round((calculatedSubtotal + calculatedVatAmount) * 100) / 100
+  }, [calculatedSubtotal, calculatedVatAmount])
+
+  // Synchronize totals with form states automatically
+  useEffect(() => {
+    setFormTaxInvAmt(calculatedSubtotal)
+    setFormVatAmount(calculatedVatAmount)
+    setFormTotalAdjustAmount(calculatedGrandTotal)
+    setBalanceLeft(calculatedGrandTotal)
+  }, [calculatedSubtotal, calculatedVatAmount, calculatedGrandTotal])
+
+  const displayedItems = useMemo(() => {
+    const enriched = items.map((it, idx) => ({ ...it, originalIndex: idx }))
+    if (!itemSearchText.trim()) return enriched
+    const q = itemSearchText.toLowerCase().trim()
+    return enriched.filter(
+      (it) =>
+        it.product_code.toLowerCase().includes(q) ||
+        (it.product_name || "").toLowerCase().includes(q) ||
+        it.chassis_no.toLowerCase().includes(q) ||
+        it.engine_no.toLowerCase().includes(q) ||
+        (it.notes || "").toLowerCase().includes(q)
+    )
+  }, [items, itemSearchText])
 
   // ─── WIZARD STEP 3: VOUCHERS SETTLEMENT (AS/400 SCRDA2 / SCRN08) ─────
   const [vouchers, setVouchers] = useState<VoucherItem[]>([])
@@ -441,75 +477,180 @@ export default function APM150Page() {
   }
 
   const handleSelectVehicle = (v: ReceivedVehicle) => {
-    setDraftChassisNo(v.chassis_no)
-    setDraftEngineNo(v.engine_no || "")
-    setDraftProdCode(v.product_code)
-    setDraftColorCode(v.color_code || "")
-    setDraftQty1(1)
-    setDraftQty2(0)
-    setDraftUnitCost1(v.unit_cost1 || 0)
-    setDraftUnitCost2(v.unit_cost2 || 0)
-    setDraftAmount(v.unit_cost1 || 0)
+    let targetIdx = activeLineIndex
+    if (targetIdx === null || targetIdx >= items.length) {
+      const emptyIdx = items.findIndex((l) => !l.product_code.trim() && !l.chassis_no.trim())
+      targetIdx = emptyIdx >= 0 ? emptyIdx : items.length
+    }
+
+    const newItem: WorkflowItem = {
+      seq_no: targetIdx + 1,
+      product_code: v.product_code,
+      product_name: v.product_name || "รถยนต์",
+      chassis_no: v.chassis_no,
+      engine_no: v.engine_no || "",
+      color_code: v.color_code || "",
+      qty1: 1,
+      qty2: 0,
+      unit_cost1: v.unit_cost1 || 0,
+      unit_cost2: v.unit_cost2 || 0,
+      amount: v.unit_cost1 || 0,
+      notes: "",
+      status: "A",
+    }
+
+    if (targetIdx < items.length) {
+      const updated = [...items]
+      updated[targetIdx] = newItem
+      setItems(updated)
+    } else {
+      setItems([...items, newItem])
+    }
     setIsVehicleModalOpen(false)
   }
 
-  // Add Item to Step 2 Table
-  const handleAddItem = () => {
-    if (!draftProdCode.trim() && !draftChassisNo.trim()) {
-      setFeedbackMsg({ type: "error", text: "กรุณาระบุรหัสสินค้าหรือเลขคัสซี/ตัวถัง" })
-      return
+  // ── Item Lookup Modal & Auto-fill (For all products / parts) ──
+  const handleOpenItemModal = async (index: number) => {
+    setActiveLineIndex(index)
+    setItemModalOpen(true)
+    setItemSearch(items[index]?.product_code || "")
+    setLoadingItems(true)
+    try {
+      const poTypeParam = formProductType === "CAR" ? "&po_type=Y" : ""
+      const res = await fetch(`${API_BASE}/api/purchasing/apm110/products?search=${encodeURIComponent(items[index]?.product_code || "")}${poTypeParam}&limit=100`)
+      if (res.ok) {
+        const data = await res.json()
+        setItemList(data || [])
+      }
+    } catch (e) {
+      console.error("Failed to load products", e)
+    } finally {
+      setLoadingItems(false)
+    }
+  }
+
+  const handleSearchItems = async () => {
+    setLoadingItems(true)
+    try {
+      const poTypeParam = formProductType === "CAR" ? "&po_type=Y" : ""
+      const res = await fetch(`${API_BASE}/api/purchasing/apm110/products?search=${encodeURIComponent(itemSearch)}${poTypeParam}&limit=100`)
+      if (res.ok) {
+        const data = await res.json()
+        setItemList(data || [])
+      }
+    } catch (e) {
+      console.error("Failed to load products", e)
+    } finally {
+      setLoadingItems(false)
+    }
+  }
+
+  const handleSelectItem = (prod: any) => {
+    let targetIdx = activeLineIndex
+    if (targetIdx === null || targetIdx >= items.length) {
+      const emptyIdx = items.findIndex((l) => !l.product_code.trim() && !l.chassis_no.trim())
+      targetIdx = emptyIdx >= 0 ? emptyIdx : items.length
     }
 
-    const calculatedAmt = (draftQty1 * draftUnitCost1) + (draftQty2 * draftUnitCost2)
-    const newItem: WorkflowItem = {
-      seq_no: items.length + 1,
-      product_code: draftProdCode || "AUTO",
-      product_name: "รถยนต์ / อุปกรณ์",
-      chassis_no: draftChassisNo,
-      engine_no: draftEngineNo,
-      color_code: draftColorCode,
-      qty1: Number(draftQty1) || 1,
-      qty2: Number(draftQty2) || 0,
-      unit_cost1: Number(draftUnitCost1) || 0,
-      unit_cost2: Number(draftUnitCost2) || 0,
-      amount: calculatedAmt || Number(draftAmount) || 0,
-      status: "A"
+    const cost = Number(prod.cost1) || 0
+    if (targetIdx < items.length) {
+      const updated = [...items]
+      const current = updated[targetIdx]
+      const qty1 = current.qty1 || 1
+      const qty2 = current.qty2 || 0
+      const unit_cost1 = current.unit_cost1 || cost
+      const unit_cost2 = current.unit_cost2 || 0
+      updated[targetIdx] = {
+        ...current,
+        product_code: prod.product_code || "",
+        product_name: prod.name_th || prod.name_en || prod.product_code || "",
+        unit_cost1: unit_cost1,
+        amount: Math.round(((qty1 * unit_cost1) + (qty2 * unit_cost2)) * 100) / 100,
+      }
+      setItems(updated)
+    } else {
+      setItems([
+        ...items,
+        {
+          seq_no: items.length + 1,
+          product_code: prod.product_code || "",
+          product_name: prod.name_th || prod.name_en || prod.product_code || "",
+          color_code: "",
+          chassis_no: "",
+          engine_no: "",
+          qty1: 1,
+          qty2: 0,
+          unit_cost1: cost,
+          unit_cost2: 0,
+          amount: cost,
+          notes: "",
+          status: "A",
+        },
+      ])
     }
+    setItemModalOpen(false)
+  }
 
-    const newItems = [...items, newItem]
-    setItems(newItems)
+  const handleAddNewItemRow = () => {
+    setItems((prev) => [
+      ...prev,
+      {
+        seq_no: prev.length + 1,
+        product_code: "",
+        product_name: "",
+        color_code: "",
+        chassis_no: "",
+        engine_no: "",
+        qty1: 1,
+        qty2: 0,
+        unit_cost1: 0,
+        unit_cost2: 0,
+        amount: 0,
+        notes: "",
+        status: "A",
+      },
+    ])
+  }
 
-    // Recalculate Totals
-    const sumAmt = newItems.reduce((acc, it) => acc + it.amount, 0)
-    setFormTaxInvAmt(sumAmt)
-    const vAmt = formVatFlag === "Y" ? Math.round(sumAmt * (formVatRate / 100) * 100) / 100 : 0
-    setFormVatAmount(vAmt)
-    const tot = sumAmt + vAmt
-    setFormTotalAdjustAmount(tot)
-    setBalanceLeft(tot)
+  const handleLineChange = (index: number, field: keyof WorkflowItem, value: any) => {
+    setItems((prev) => {
+      const updated = [...prev]
+      const row = { ...updated[index], [field]: value }
+      if (field === "qty1" || field === "qty2" || field === "unit_cost1" || field === "unit_cost2") {
+        const q1 = Number(field === "qty1" ? value : row.qty1) || 0
+        const q2 = Number(field === "qty2" ? value : row.qty2) || 0
+        const c1 = Number(field === "unit_cost1" ? value : row.unit_cost1) || 0
+        const c2 = Number(field === "unit_cost2" ? value : row.unit_cost2) || 0
+        row.amount = Math.round(((q1 * c1) + (q2 * c2)) * 100) / 100
+      }
+      updated[index] = row
+      return updated
+    })
+  }
 
-    // Clear Draft
-    setDraftProdCode("")
-    setDraftChassisNo("")
-    setDraftEngineNo("")
-    setDraftColorCode("")
-    setDraftQty1(1)
-    setDraftQty2(0)
-    setDraftUnitCost1(0)
-    setDraftUnitCost2(0)
-    setDraftAmount(0)
+  const handleProductCodeBlur = async (index: number) => {
+    const code = items[index]?.product_code?.trim()
+    if (!code) return
+    try {
+      const res = await fetch(`${API_BASE}/api/purchasing/apm110/products?search=${encodeURIComponent(code)}&limit=10`)
+      if (res.ok) {
+        const data = await res.json()
+        const found = data?.find((p: any) => p.product_code?.toUpperCase() === code.toUpperCase()) || data?.[0]
+        if (found) {
+          handleLineChange(index, "product_code", found.product_code)
+          handleLineChange(index, "product_name", found.name_th || found.name_en || found.product_code)
+          if ((!items[index].unit_cost1 || items[index].unit_cost1 === 0) && found.cost1) {
+            handleLineChange(index, "unit_cost1", Number(found.cost1) || 0)
+          }
+        }
+      }
+    } catch (e) {
+      console.error(e)
+    }
   }
 
   const handleDeleteItem = (index: number) => {
-    const newItems = items.filter((_, idx) => idx !== index).map((item, idx) => ({ ...item, seq_no: idx + 1 }))
-    setItems(newItems)
-    const sumAmt = newItems.reduce((acc, it) => acc + it.amount, 0)
-    setFormTaxInvAmt(sumAmt)
-    const vAmt = formVatFlag === "Y" ? Math.round(sumAmt * (formVatRate / 100) * 100) / 100 : 0
-    setFormVatAmount(vAmt)
-    const tot = sumAmt + vAmt
-    setFormTotalAdjustAmount(tot)
-    setBalanceLeft(tot)
+    setItems((prev) => prev.filter((_, idx) => idx !== index).map((item, idx) => ({ ...item, seq_no: idx + 1 })))
   }
 
   // ─── STEP 2 HANDLERS: VOUCHER ALLOCATION & SETTLEMENT ────────────────
@@ -1773,8 +1914,8 @@ export default function APM150Page() {
                     {formVendorAddress}
                   </div>
 
-                  {/* Row 3: Tax Invoice Details & VAT */}
-                  <div className="grid grid-cols-2 md:grid-cols-4 gap-3 pt-2 border-t">
+                  {/* Row 3: Tax Invoice Details */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3 pt-2 border-t">
                     <div>
                       <label className="text-slate-600 dark:text-slate-400 font-medium block mb-0.5 text-[11px]">
                         เลขที่ใบกำกับภาษี:
@@ -1799,19 +1940,6 @@ export default function APM150Page() {
 
                     <div>
                       <label className="text-slate-600 dark:text-slate-400 font-medium block mb-0.5 text-[11px]">
-                        ยอดเงินก่อนภาษี:
-                      </label>
-                      <Input
-                        type="number"
-                        value={formTaxInvAmt || 0}
-                        onFocus={(e) => e.target.select()}
-                        onChange={(e) => setFormTaxInvAmt(Number(e.target.value))}
-                        className="h-7 text-xs font-mono text-right"
-                      />
-                    </div>
-
-                    <div>
-                      <label className="text-slate-600 dark:text-slate-400 font-medium block mb-0.5 text-[11px]">
                         การคิดภาษี:
                       </label>
                       <select
@@ -1823,224 +1951,334 @@ export default function APM150Page() {
                         <option value="N">N — ไม่มีภาษีมูลค่าเพิ่ม (0%)</option>
                       </select>
                     </div>
-                  </div>
 
-                  {/* Row 4: VAT % and Grand Total Banner */}
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-3 p-2 px-3 bg-blue-50/60 dark:bg-blue-950/30 rounded border border-blue-200 dark:border-blue-900/40 text-xs font-mono">
                     <div>
-                      <span className="text-slate-500 mr-1.5">อัตราภาษี:</span>
-                      <strong className="text-slate-800 dark:text-slate-200">{formVatRate}%</strong>
-                    </div>
-                    <div>
-                      <span className="text-slate-500 mr-1.5">ภาษีมูลค่าเพิ่ม (7%):</span>
-                      <strong className="text-slate-800 dark:text-slate-200">{formatCurrency(formVatAmount)} บาท</strong>
-                    </div>
-                    <div className="text-sm font-bold text-blue-700 dark:text-blue-300 md:text-right">
-                      <span className="mr-1.5">ยอดรวมสุทธิ:</span>
-                      <span>{formatCurrency(formTotalAdjustAmount)} บาท</span>
+                      <label className="text-slate-600 dark:text-slate-400 font-medium block mb-0.5 text-[11px]">
+                        หมายเหตุ (Note Description):
+                      </label>
+                      <Input
+                        value={formNarrative}
+                        onChange={(e) => setFormNarrative(e.target.value)}
+                        className="h-7 text-xs"
+                        maxLength={50}
+                      />
                     </div>
                   </div>
                 </div>
 
-                {/* 2. รายการสินค้า / รถยนต์ที่ส่งคืน (Matches AS/400 SCRN04 & APM140 Layout) */}
-                <div className="bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 p-3.5 shadow-xs space-y-2.5 text-xs">
-                  
-                  <div className="flex items-center justify-between border-b pb-2">
-                    <div className="flex items-center gap-2 font-bold text-slate-800 dark:text-slate-200 text-xs md:text-sm">
-                      <Car className="h-4 w-4 text-blue-600" />
-                      <span>2. รายการสินค้า / รถยนต์ที่ส่งคืน (Items in Credit/Debit Note)</span>
-                      <Badge variant="outline" className="text-[11px] font-mono font-medium">
+                {/* 2. รายการสินค้า / รถยนต์ที่ส่งคืน (Items in Credit/Debit Note) - APM140 Inline Table Standard */}
+                <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg shadow-sm overflow-hidden flex flex-col">
+                  {/* Action & Search Bar above Table */}
+                  <div className="px-4 py-2.5 bg-slate-50 dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 flex flex-wrap items-center justify-between gap-3 text-xs">
+                    <div className="flex items-center gap-2">
+                      <ShoppingCart className="w-4 h-4 text-blue-600" />
+                      <span className="font-bold text-slate-800 dark:text-slate-200">
+                        2. รายการสินค้า / รถยนต์ที่ส่งคืน (Items in Credit/Debit Note)
+                      </span>
+                      <Badge variant="outline" className="font-mono text-xs">
                         {items.length} รายการ
                       </Badge>
                     </div>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={handleOpenVehicleModal}
-                    className="h-7 text-xs bg-blue-50 text-blue-700 border-blue-200 hover:bg-blue-100 dark:bg-blue-950/40 dark:text-blue-300 dark:border-blue-900 gap-1.5"
-                  >
-                    <Car className="w-3.5 h-3.5" />
-                    <span>เลือกรถจากประวัติการรับเข้า (F2 ค้นหารถยนต์)</span>
-                  </Button>
-                </div>
 
-                {/* Draft Line Inputs (ERP Compact Form Standard h-7 / 28px) */}
-                <div className="p-2.5 bg-slate-50 dark:bg-slate-800/40 rounded border border-slate-200 dark:border-slate-700 space-y-2">
-                  <div className="grid grid-cols-2 md:grid-cols-12 gap-2 text-xs">
-                    <div className="md:col-span-3">
-                      <label className="text-slate-600 dark:text-slate-400 font-medium block text-[11px] mb-0.5">
-                        เลขคัสซี / ตัวถัง
-                      </label>
-                      <Input
-                        value={draftChassisNo}
-                        onChange={(e) => setDraftChassisNo(e.target.value)}
-                        className="h-7 text-xs font-mono uppercase bg-white dark:bg-slate-900"
-                      />
-                    </div>
-
-                    <div className="md:col-span-3">
-                      <label className="text-slate-600 dark:text-slate-400 font-medium block text-[11px] mb-0.5">
-                        เลขเครื่องยนต์
-                      </label>
-                      <Input
-                        value={draftEngineNo}
-                        onChange={(e) => setDraftEngineNo(e.target.value)}
-                        className="h-7 text-xs font-mono uppercase bg-white dark:bg-slate-900"
-                      />
-                    </div>
-
-                    <div className="md:col-span-2">
-                      <label className="text-slate-600 dark:text-slate-400 font-medium block text-[11px] mb-0.5">
-                        รหัสสินค้า
-                      </label>
-                      <Input
-                        value={draftProdCode}
-                        onChange={(e) => setDraftProdCode(e.target.value)}
-                        className="h-7 text-xs font-mono uppercase bg-white dark:bg-slate-900"
-                      />
-                    </div>
-
-                    <div className="md:col-span-1">
-                      <label className="text-slate-600 dark:text-slate-400 font-medium block text-[11px] mb-0.5">
-                        สี
-                      </label>
-                      <Input
-                        value={draftColorCode}
-                        onChange={(e) => setDraftColorCode(e.target.value)}
-                        className="h-7 text-xs font-mono uppercase bg-white dark:bg-slate-900"
-                      />
-                    </div>
-
-                    <div className="md:col-span-1">
-                      <label className="text-slate-600 dark:text-slate-400 font-medium block text-[11px] mb-0.5">
-                        จำนวน
-                      </label>
-                      <Input
-                        type="number"
-                        value={draftQty1}
-                        onFocus={(e) => e.target.select()}
-                        onChange={(e) => setDraftQty1(Number(e.target.value))}
-                        className="h-7 text-xs font-mono text-center bg-white dark:bg-slate-900"
-                      />
-                    </div>
-
-                    <div className="md:col-span-2">
-                      <label className="text-slate-600 dark:text-slate-400 font-medium block text-[11px] mb-0.5">
-                        ราคาทุน
-                      </label>
-                      <Input
-                        type="number"
-                        value={draftUnitCost1}
-                        onFocus={(e) => e.target.select()}
-                        onChange={(e) => setDraftUnitCost1(Number(e.target.value))}
-                        className="h-7 text-xs font-mono text-right bg-white dark:bg-slate-900"
-                      />
+                    <div className="flex items-center gap-3">
+                      <div className="flex items-center gap-1.5">
+                        <span className="text-slate-600 dark:text-slate-400">ค้นหา:</span>
+                        <Input
+                          value={itemSearchText}
+                          onChange={(e) => setItemSearchText(e.target.value)}
+                          placeholder="พิมพ์ค้นหาในตาราง..."
+                          className="h-7 text-xs w-48 bg-white dark:bg-slate-900 border-slate-300"
+                        />
+                      </div>
+                      <div className="flex items-center gap-2">
+                        {formProductType === "CAR" && (
+                          <Button
+                            size="sm"
+                            type="button"
+                            variant="outline"
+                            onClick={handleOpenVehicleModal}
+                            className="bg-blue-50 text-blue-700 border-blue-200 hover:bg-blue-100 dark:bg-blue-950/40 dark:text-blue-300 dark:border-blue-900 text-xs h-7 px-2.5 flex items-center gap-1 font-medium"
+                          >
+                            <Car className="w-3.5 h-3.5" />
+                            <span>เลือกรถจากประวัติ (F2)</span>
+                          </Button>
+                        )}
+                        <Button
+                          size="sm"
+                          type="button"
+                          onClick={() => handleOpenItemModal(items.length)}
+                          className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs h-7 px-3 flex items-center gap-1 font-medium"
+                        >
+                          <Plus className="w-3.5 h-3.5" />
+                          <span>+ เพิ่มรายการสินค้า</span>
+                        </Button>
+                      </div>
                     </div>
                   </div>
 
-                  <div className="flex justify-end gap-2 pt-1 border-t border-slate-200 dark:border-slate-700">
-                    <Button
-                      size="sm"
-                      onClick={handleAddItem}
-                      className="h-7 text-xs bg-emerald-600 hover:bg-emerald-700 text-white font-medium px-3 shadow-xs"
-                    >
-                      <Plus className="w-3.5 h-3.5 mr-1" />
-                      <span>+ เพิ่มรายการนี้ (Enter)</span>
-                    </Button>
-                  </div>
-                </div>
-
-                {/* Subfile 01: Table of Returned Items (Matches Image 4) */}
-                <div className="rounded border border-slate-200 dark:border-slate-800 overflow-hidden max-h-[220px] overflow-y-auto">
-                  <Table className="text-xs">
-                    <TableHeader className="bg-slate-100 dark:bg-slate-800 font-mono sticky top-0 z-10">
-                      <TableRow className="h-7 text-[11px]">
-                        <TableHead className="w-12 text-center">Rc No</TableHead>
-                        <TableHead className="w-12 text-center">Sq No</TableHead>
-                        <TableHead className="w-32 font-bold">Prod.Code</TableHead>
-                        <TableHead className="w-20 text-center font-bold">จำนวน #1</TableHead>
-                        <TableHead className="w-20 text-center font-bold">จำนวน #2</TableHead>
-                        <TableHead className="w-32 text-right font-bold">ราคาทุน #1</TableHead>
-                        <TableHead className="w-24 text-right font-bold">ราคาทุน #2</TableHead>
-                        <TableHead className="w-32 text-right font-bold text-blue-600 dark:text-blue-400">Amount</TableHead>
-                        <TableHead className="w-12 text-center font-bold">ST</TableHead>
-                        <TableHead className="w-16 text-center font-bold">จัดการ</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {items.length === 0 ? (
-                        <TableRow>
-                          <TableCell colSpan={10} className="text-center py-6 text-slate-500">
-                            ยังไม่มีรายการสินค้า/รถยนต์ที่ส่งคืน กรุณาระบุหรือกดปุ่มเลือกรถด้านบน
-                          </TableCell>
+                  {/* Line Items Table (14 Columns matching APM140 exactly) */}
+                  <div className="overflow-x-auto">
+                    <Table className="w-full">
+                      <TableHeader className="bg-slate-100 dark:bg-slate-800 border-b border-slate-300 dark:border-slate-700">
+                        <TableRow className="text-[11px] text-slate-700 dark:text-slate-300 font-semibold uppercase tracking-wider divide-x divide-slate-200 dark:divide-slate-700">
+                          <TableHead className="w-8 text-center px-0.5 py-1.5 text-[11px]">ลำดับ</TableHead>
+                          <TableHead className="w-20 text-center px-1 py-1.5 text-[11px]">รหัสสินค้า</TableHead>
+                          <TableHead className="w-28 text-left px-1.5 py-1.5 text-[11px]">ชื่อสินค้า</TableHead>
+                          <TableHead className="w-12 text-center px-0.5 py-1.5 text-[11px]">รหัสสี</TableHead>
+                          <TableHead className="w-36 text-center px-1 py-1.5 text-[11px]">คัสซี / เลขตัวถัง</TableHead>
+                          <TableHead className="w-24 text-center px-1 py-1.5 text-[11px]">เลขเครื่อง</TableHead>
+                          <TableHead className="w-14 text-right px-0.5 py-1.5 text-[11px]">จำนวน (#1)</TableHead>
+                          <TableHead className="w-12 text-right px-0.5 py-1.5 text-[11px]">จำนวน (#2)</TableHead>
+                          <TableHead className="w-24 text-right px-1 py-1.5 text-[11px]">ราคา/หน่วย (#1)</TableHead>
+                          <TableHead className="w-14 text-right px-0.5 py-1.5 text-[11px]">ราคา (#2)</TableHead>
+                          <TableHead className="w-24 text-right px-1.5 py-1.5 text-[11px]">จำนวนเงิน (บาท)</TableHead>
+                          <TableHead className="w-28 text-left px-1.5 py-1.5 text-[11px]">คำอธิบายรายการ</TableHead>
+                          <TableHead className="w-20 text-center px-1 py-1.5 text-[11px]">สถานะ</TableHead>
+                          <TableHead className="w-8 text-center px-0.5 py-1.5 text-[11px]">ลบ</TableHead>
                         </TableRow>
-                      ) : (
-                        items.map((item, idx) => (
-                          <React.Fragment key={`subfile-item-${idx}`}>
-                            {/* Main Line */}
-                            <TableRow className="h-7 font-mono bg-white dark:bg-slate-900 border-b-0">
-                              <TableCell className="text-center font-bold text-slate-600 py-1">{String(idx + 1).padStart(2, "0")}</TableCell>
-                              <TableCell className="text-center font-bold text-slate-600 py-1">01</TableCell>
-                              <TableCell className="font-bold text-blue-700 dark:text-blue-300 py-1">{item.product_code}</TableCell>
-                              <TableCell className="text-center font-bold py-1">{item.qty1}</TableCell>
-                              <TableCell className="text-center text-slate-400 py-1">{item.qty2}</TableCell>
-                              <TableCell className="text-right py-1">{formatCurrency(item.unit_cost1)}</TableCell>
-                              <TableCell className="text-right text-slate-400 py-1">{formatCurrency(item.unit_cost2)}</TableCell>
-                              <TableCell className="text-right font-bold text-blue-700 dark:text-blue-300 py-1">{formatCurrency(item.amount)}</TableCell>
-                              <TableCell className="text-center font-bold text-emerald-600 py-1">{item.status}</TableCell>
-                              <TableCell className="text-center py-1">
-                                <Button
-                                  variant="ghost"
-                                  size="sm"
-                                  onClick={() => handleDeleteItem(idx)}
-                                  className="h-6 w-6 p-0 text-rose-600 hover:bg-rose-50"
-                                >
-                                  <Trash2 className="w-3.5 h-3.5" />
-                                </Button>
-                              </TableCell>
-                            </TableRow>
+                      </TableHeader>
 
-                            {/* Subline: Chassis, Engine, Color (AS/400 2nd Row Format) */}
-                            <TableRow className="h-6 font-mono bg-blue-50/50 dark:bg-blue-950/20 text-slate-600 dark:text-slate-400 border-b">
-                              <TableCell colSpan={2} className="py-0.5"></TableCell>
-                              <TableCell colSpan={8} className="py-0.5">
-                                <div className="flex items-center gap-6 text-[10px]">
-                                  <span>สาขา: <strong className="text-slate-800 dark:text-slate-200">00</strong></span>
-                                  <span>แผนก: <strong className="text-slate-800 dark:text-slate-200">01</strong></span>
-                                  <span>สี: <strong className="text-slate-800 dark:text-slate-200">{item.color_code || "-"}</strong></span>
-                                  <span>Frame: <strong className="text-blue-700 dark:text-blue-400">{item.chassis_no || "-"}</strong></span>
-                                  <span>Engine: <strong className="text-slate-800 dark:text-slate-200">{item.engine_no || "-"}</strong></span>
-                                </div>
-                              </TableCell>
-                            </TableRow>
-                          </React.Fragment>
-                        ))
-                      )}
-                    </TableBody>
-                  </Table>
-                </div>
+                      <TableBody className="text-xs divide-y divide-slate-200 dark:divide-slate-800">
+                        {displayedItems.length === 0 ? (
+                          <TableRow>
+                            <TableCell colSpan={14} className="text-center py-8 text-slate-400">
+                              ไม่พบรายการสินค้า / รถยนต์
+                            </TableCell>
+                          </TableRow>
+                        ) : (
+                          displayedItems.map((item, index) => {
+                            const originalIndex = item.originalIndex ?? index
+                            const lineAmount = (Number(item.qty1) || 0) * (Number(item.unit_cost1) || 0) + (Number(item.qty2) || 0) * (Number(item.unit_cost2) || 0)
 
-                {/* Totals Summary (Compact Horizontal Bar) */}
-                <div className="flex flex-wrap items-center justify-between p-2 px-3 bg-slate-50 dark:bg-slate-800/40 rounded border text-xs font-mono">
-                  <div className="text-slate-500">
-                    จำนวนรายการ: <strong className="text-foreground">{items.length}</strong> รายการ
+                            return (
+                              <TableRow key={`line-${originalIndex}`} className="divide-x divide-slate-100 dark:divide-slate-800/60 hover:bg-slate-50/50">
+                                {/* 1. ลำดับ */}
+                                <TableCell className="text-center font-mono font-medium text-slate-600 dark:text-slate-400 px-0.5 py-1 text-[11px]">
+                                  {originalIndex + 1}
+                                </TableCell>
+
+                                {/* 2. รหัสสินค้า */}
+                                <TableCell className="text-center px-1 py-1">
+                                  <div className="relative flex items-center">
+                                    <Input
+                                      value={item.product_code}
+                                      onChange={(e) => handleLineChange(originalIndex, "product_code", e.target.value)}
+                                      onBlur={() => handleProductCodeBlur(originalIndex)}
+                                      onKeyDown={(e) => {
+                                        if (e.key === "Enter") {
+                                          e.preventDefault()
+                                          handleProductCodeBlur(originalIndex)
+                                        } else if (e.key === "F4") {
+                                          e.preventDefault()
+                                          handleOpenItemModal(originalIndex)
+                                        }
+                                      }}
+                                      className="h-7 text-xs font-mono font-bold text-center px-1 pr-6 w-full bg-white dark:bg-slate-800"
+                                    />
+                                    <button
+                                      type="button"
+                                      tabIndex={-1}
+                                      onClick={() => handleOpenItemModal(originalIndex)}
+                                      title="ค้นหารหัสสินค้า (F4)"
+                                      className="absolute right-1 text-slate-400 hover:text-blue-600 p-0.5"
+                                    >
+                                      <Search className="w-3.5 h-3.5" />
+                                    </button>
+                                  </div>
+                                </TableCell>
+
+                                {/* 3. ชื่อสินค้า (Readonly Dark Red font per Rule 5) */}
+                                <TableCell className="text-left px-1 py-1">
+                                  <Input
+                                    readOnly
+                                    disabled
+                                    tabIndex={-1}
+                                    value={item.product_name || ""}
+                                    title={item.product_name || ""}
+                                    className="h-7 text-xs font-bold px-1.5 w-full bg-slate-50 dark:bg-slate-800/60 border-slate-200 dark:border-slate-700 text-red-700 dark:text-red-400 truncate [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                                  />
+                                </TableCell>
+
+                                {/* 4. รหัสสี */}
+                                <TableCell className="text-center px-0.5 py-1">
+                                  <Input
+                                    value={item.color_code || ""}
+                                    maxLength={4}
+                                    onChange={(e) => handleLineChange(originalIndex, "color_code", e.target.value)}
+                                    className="h-7 text-xs font-mono text-center px-0.5 w-full bg-white dark:bg-slate-800"
+                                  />
+                                </TableCell>
+
+                                {/* 5. คัสซี / เลขตัวถัง */}
+                                <TableCell className="text-center px-1 py-1">
+                                  <Input
+                                    value={item.chassis_no || ""}
+                                    maxLength={20}
+                                    onChange={(e) => handleLineChange(originalIndex, "chassis_no", e.target.value)}
+                                    className="h-7 text-xs font-mono text-center px-1 w-full bg-white dark:bg-slate-800"
+                                  />
+                                </TableCell>
+
+                                {/* 6. เลขเครื่อง */}
+                                <TableCell className="text-center px-1 py-1">
+                                  <Input
+                                    value={item.engine_no || ""}
+                                    maxLength={20}
+                                    onChange={(e) => handleLineChange(originalIndex, "engine_no", e.target.value)}
+                                    className="h-7 text-xs font-mono text-center px-1 w-full bg-white dark:bg-slate-800"
+                                  />
+                                </TableCell>
+
+                                {/* 7. จำนวน (#1) */}
+                                <TableCell className="text-right px-0.5 py-1">
+                                  <Input
+                                    type="number"
+                                    min={1}
+                                    value={item.qty1}
+                                    onChange={(e) => handleLineChange(originalIndex, "qty1", Number(e.target.value) || 0)}
+                                    onFocus={(e) => e.target.select()}
+                                    className="h-7 text-xs font-mono text-right px-1 w-full bg-white dark:bg-slate-800"
+                                  />
+                                </TableCell>
+
+                                {/* 8. จำนวน (#2) */}
+                                <TableCell className="text-right px-0.5 py-1">
+                                  <Input
+                                    type="number"
+                                    min={0}
+                                    value={item.qty2 || 0}
+                                    onChange={(e) => handleLineChange(originalIndex, "qty2", Number(e.target.value) || 0)}
+                                    onFocus={(e) => e.target.select()}
+                                    className="h-7 text-xs font-mono text-right px-1 w-full bg-white dark:bg-slate-800"
+                                  />
+                                </TableCell>
+
+                                {/* 9. ราคา/หน่วย (#1) */}
+                                <TableCell className="text-right px-1 py-1">
+                                  <Input
+                                    type="number"
+                                    step="0.01"
+                                    min={0}
+                                    value={item.unit_cost1}
+                                    onChange={(e) => handleLineChange(originalIndex, "unit_cost1", Number(e.target.value) || 0)}
+                                    onFocus={(e) => e.target.select()}
+                                    className="h-7 text-xs font-mono text-right px-1 w-full bg-white dark:bg-slate-800"
+                                  />
+                                </TableCell>
+
+                                {/* 10. ราคา (#2) */}
+                                <TableCell className="text-right px-0.5 py-1">
+                                  <Input
+                                    type="number"
+                                    step="0.01"
+                                    min={0}
+                                    value={item.unit_cost2 || 0}
+                                    onChange={(e) => handleLineChange(originalIndex, "unit_cost2", Number(e.target.value) || 0)}
+                                    onFocus={(e) => e.target.select()}
+                                    className="h-7 text-xs font-mono text-right px-1 w-full bg-white dark:bg-slate-800"
+                                  />
+                                </TableCell>
+
+                                {/* 11. จำนวนเงิน (บาท) */}
+                                <TableCell className="text-right px-1.5 py-1 font-mono font-bold text-slate-800 dark:text-slate-200">
+                                  {lineAmount.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                                </TableCell>
+
+                                {/* 12. คำอธิบายรายการ */}
+                                <TableCell className="text-left px-1.5 py-1">
+                                  <Input
+                                    value={item.notes || ""}
+                                    maxLength={50}
+                                    onChange={(e) => handleLineChange(originalIndex, "notes", e.target.value)}
+                                    className="h-7 text-xs px-1.5 w-full bg-white dark:bg-slate-800"
+                                  />
+                                </TableCell>
+
+                                {/* 13. สถานะ */}
+                                <TableCell className="text-center px-1 py-1">
+                                  <select
+                                    value={item.status || "A"}
+                                    onChange={(e) => handleLineChange(originalIndex, "status", e.target.value)}
+                                    className={cn(
+                                      "h-7 text-xs font-semibold rounded border px-1.5 py-0 w-full focus:outline-none focus:ring-1 focus:ring-blue-500 cursor-pointer transition-colors",
+                                      (item.status === "I" || item.status === "ยกเลิก")
+                                        ? "bg-rose-50 text-rose-700 border-rose-300 dark:bg-rose-950/40 dark:text-rose-400 dark:border-rose-800"
+                                        : "bg-emerald-50 text-emerald-700 border-emerald-300 dark:bg-emerald-950/40 dark:text-emerald-400 dark:border-emerald-800"
+                                    )}
+                                  >
+                                    <option value="A" className="text-emerald-700 bg-white dark:bg-slate-900 font-medium">ปกติ</option>
+                                    <option value="I" className="text-rose-700 bg-white dark:bg-slate-900 font-medium">ยกเลิก</option>
+                                  </select>
+                                </TableCell>
+
+                                {/* 14. ลบ */}
+                                <TableCell className="text-center px-0.5 py-1">
+                                  <Button
+                                    size="sm"
+                                    variant="ghost"
+                                    type="button"
+                                    onClick={() => handleDeleteItem(originalIndex)}
+                                    className="h-6 w-6 p-0 mx-auto text-red-600 hover:text-red-700 hover:bg-red-50 flex items-center justify-center"
+                                  >
+                                    <Trash2 className="w-3.5 h-3.5" />
+                                  </Button>
+                                </TableCell>
+                              </TableRow>
+                            )
+                          })
+                        )}
+                      </TableBody>
+                    </Table>
                   </div>
-                  <div className="flex items-center gap-6">
-                    <div>
-                      <span className="text-slate-500 mr-1.5">มูลค่าสินค้ารวม:</span>
-                      <strong className="text-slate-800 dark:text-slate-200">{formatCurrency(formTaxInvAmt)} บาท</strong>
-                    </div>
-                    <div>
-                      <span className="text-slate-500 mr-1.5">ภาษีมูลค่าเพิ่ม (7%):</span>
-                      <strong className="text-slate-800 dark:text-slate-200">{formatCurrency(formVatAmount)} บาท</strong>
-                    </div>
-                    <div className="text-sm font-bold text-blue-700 dark:text-blue-300">
-                      <span className="mr-1.5">ยอดรวมสุทธิ:</span>
-                      <span>{formatCurrency(formTotalAdjustAmount)} บาท</span>
+
+                  {/* Totals Summary Footer matching APM140 ภาพที่ 2 */}
+                  <div className="bg-slate-50 dark:bg-slate-800/60 border-t border-slate-200 dark:border-slate-700 p-4">
+                    <div className="flex flex-col md:flex-row items-center justify-between gap-4">
+                      {/* Thai Baht text on Left */}
+                      <div className="flex items-center gap-2">
+                        <span className="font-semibold text-slate-600 dark:text-slate-400 text-xs">จำนวนเงินตัวอักษร:</span>
+                        <span className="font-bold text-blue-700 dark:text-blue-300 text-xs sm:text-sm">
+                          ( {thaiBahtText(calculatedGrandTotal)} )
+                        </span>
+                      </div>
+
+                      {/* 4 Summary Boxes on Right */}
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 w-full md:w-auto text-xs">
+                        <div className="flex flex-col gap-0.5 p-2 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-right">
+                          <span className="text-[10px] text-slate-500">
+                            มูลค่าสินค้าก่อนภาษี
+                          </span>
+                          <span className="font-mono font-bold text-xs text-slate-900 dark:text-slate-100">
+                            {formatCurrency(calculatedSubtotal)}
+                          </span>
+                        </div>
+
+                        <div className="flex flex-col gap-0.5 p-2 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-right">
+                          <span className="text-[10px] text-slate-500">ส่วนลด</span>
+                          <span className="font-mono font-bold text-xs text-slate-900 dark:text-slate-100">
+                            0.00
+                          </span>
+                        </div>
+
+                        <div className="flex flex-col gap-0.5 p-2 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-right">
+                          <span className="text-[10px] text-slate-500">
+                            {formVatFlag === "Y" ? `ภาษีมูลค่าเพิ่ม (${formVatRate}%)` : "ภาษีมูลค่าเพิ่ม (0%)"}
+                          </span>
+                          <span className="font-mono font-bold text-xs text-slate-900 dark:text-slate-100">
+                            {formatCurrency(calculatedVatAmount)}
+                          </span>
+                        </div>
+
+                        <div className="flex flex-col gap-0.5 p-2 rounded bg-blue-50 dark:bg-blue-950/50 border border-blue-200 dark:border-blue-800 text-right">
+                          <span className="text-[10px] font-bold text-blue-800 dark:text-blue-300">รวมเงินทั้งสิ้น</span>
+                          <span className="font-mono font-black text-sm text-blue-700 dark:text-blue-300">
+                            {formatCurrency(calculatedGrandTotal)}
+                          </span>
+                        </div>
+                      </div>
                     </div>
                   </div>
                 </div>
-              </div>
             </div>
           )}
 
@@ -2570,6 +2808,123 @@ export default function APM150Page() {
           </div>
         </DialogContent>
       </Dialog>
+
+
+      {/* ─────────────────────────────────────────────────────────────
+          MODAL: ค้นหาสินค้า / อะไหล่ (Item Search Modal F4)
+      ───────────────────────────────────────────────────────────── */}
+      <Dialog open={itemModalOpen} onOpenChange={setItemModalOpen}>
+        <DialogContent className="max-w-2xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 text-slate-900 dark:text-slate-100">
+          <DialogHeader>
+            <DialogTitle className="text-base font-bold flex items-center gap-2">
+              <PackageCheck className="w-5 h-5 text-emerald-600" />
+              <span>{formProductType === "CAR" ? "ค้นหาข้อมูลรถยนต์ (BIKPM1)" : "ค้นหาข้อมูลสินค้า / อะไหล่ (BIKPM1)"}</span>
+            </DialogTitle>
+          </DialogHeader>
+
+          <div className="flex flex-col gap-3 text-xs my-2">
+            <div className="flex items-center gap-2">
+              <div className="relative flex-1">
+                <Search className="w-4 h-4 absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
+                <Input
+                  autoFocus
+                  value={itemSearch}
+                  onChange={(e) => setItemSearch(e.target.value)}
+                  onKeyDown={(e) => { if (e.key === "Enter") handleSearchItems() }}
+                  placeholder={formProductType === "CAR" ? "พิมพ์รหัสรถยนต์ หรือ ชื่อรุ่น แล้วกดค้นหา..." : "พิมพ์รหัสสินค้า หรือ ชื่อสินค้า แล้วกดค้นหา..."}
+                  className="pl-8 text-xs h-8 bg-white dark:bg-slate-800"
+                />
+              </div>
+              <Button
+                size="sm"
+                onClick={handleSearchItems}
+                className="h-8 text-xs bg-emerald-600 hover:bg-emerald-700 text-white px-3"
+              >
+                ค้นหา
+              </Button>
+            </div>
+
+            <div className="border border-slate-200 dark:border-slate-800 rounded max-h-72 overflow-y-auto">
+              <Table>
+                <TableHeader className="bg-slate-100 dark:bg-slate-800 text-[11px] sticky top-0">
+                  <TableRow>
+                    <TableHead className="w-28 text-center font-bold">รหัสสินค้า</TableHead>
+                    <TableHead className="font-bold">ชื่อสินค้า</TableHead>
+                    <TableHead className="w-24 text-right font-bold">ราคาทุนมาตรฐาน</TableHead>
+                    <TableHead className="w-20 text-center font-bold">เลือก</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {loadingItems ? (
+                    <TableRow>
+                      <TableCell colSpan={4} className="text-center py-6 text-slate-500">
+                        <RefreshCw className="w-4 h-4 animate-spin mx-auto mb-1 text-emerald-600" />
+                        กำลังค้นหาข้อมูลสินค้า...
+                      </TableCell>
+                    </TableRow>
+                  ) : itemList.length === 0 ? (
+                    <TableRow>
+                      <TableCell colSpan={4} className="text-center py-6 text-slate-400">
+                        ไม่พบข้อมูลสินค้า
+                      </TableCell>
+                    </TableRow>
+                  ) : (
+                    itemList.map((it: any) => (
+                      <TableRow
+                        key={it.product_code}
+                        onDoubleClick={() => handleSelectItem(it)}
+                        className="cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800"
+                      >
+                        <TableCell className="text-center font-mono font-bold text-slate-900 dark:text-slate-100">
+                          {it.product_code}
+                        </TableCell>
+                        <TableCell className="font-medium text-slate-800 dark:text-slate-200">
+                          {it.name_th || it.name_en || "-"}
+                        </TableCell>
+                        <TableCell className="text-right font-mono">{formatCurrency(it.cost1 || 0)}</TableCell>
+                        <TableCell className="text-center">
+                          <Button
+                            size="sm"
+                            onClick={() => handleSelectItem(it)}
+                            className="h-6 text-[10px] px-2.5 bg-emerald-600 hover:bg-emerald-700 text-white"
+                          >
+                            เลือก
+                          </Button>
+                        </TableCell>
+                      </TableRow>
+                    ))
+                  )}
+                </TableBody>
+              </Table>
+            </div>
+            <div className="flex items-center justify-between text-[11px] text-slate-400">
+              <button
+                type="button"
+                onClick={() => {
+                  handleAddNewItemRow()
+                  setItemModalOpen(false)
+                }}
+                className="text-blue-600 hover:underline cursor-pointer"
+              >
+                + เพิ่มแถวว่างโดยไม่ระบุสินค้า
+              </button>
+              <span>(ดับเบิลคลิกที่แถว หรือกดปุ่ม &quot;เลือก&quot; เพื่อดึงข้อมูลเข้าสู่รายการ)</span>
+            </div>
+          </div>
+
+          <DialogFooter>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setItemModalOpen(false)}
+              className="h-7 text-xs"
+            >
+              ปิดหน้าต่าง
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
 
 
       {/* ─────────────────────────────────────────────────────────────
