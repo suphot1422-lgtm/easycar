@@ -4472,55 +4472,120 @@ def list_apm136_orders(
 
     where_clause = " AND ".join(conditions)
 
+    cte_query = f"""
+        WITH base AS (
+            SELECT 
+                COALESCE(m3."STSOM3", 'A') as status,
+                TRIM(COALESCE(m4."CMPOM4", m3."CMPOM3")) as company_code,
+                TRIM(COALESCE(m4."BRNOM4", m3."BRNOM3")) as branch_code,
+                TRIM(COALESCE(m4."DEPOM4", m3."DEPOM3")) as department_code,
+                TRIM(m3."DCDOM3") as po_doc_code,
+                m3."ORDOM3" as po_no,
+                m3."SEQOM3" as seq_no,
+                m3."ODTOM3" as po_date,
+                TRIM(COALESCE(m4."VNOOM4", m3."VNOOM3")) as vendor_code,
+                TRIM(COALESCE(v."TNMVM1", '')) as vendor_name,
+                TRIM(COALESCE(m4."SEROM4", ot3."SEROT3", m3."SEROM3", '')) as chassis_no,
+                TRIM(COALESCE(m4."PRDOM4", ot3."PRDOT3", m3."PRDOM3", '')) as product_code,
+                TRIM(COALESCE(p."TN1PM1", '')) as product_name,
+                TRIM(COALESCE(ot3."STYOT3", '')) as engine_no,
+                TRIM(COALESCE(m4."TWHOM4", m3."TWHOM3", 'GD1')) as warehouse_code,
+                COALESCE(m3."QO1OM3", 1) as ordered_qty,
+                COALESCE(m4."QR1OM4", m3."QR1OM3", 0) as received_qty,
+                COALESCE(m4."UC1OM4", m3."UC1OM3", 0) as unit_cost,
+                TRIM(COALESCE(m3."RECOM3", '')) as receipt_flag,
+                m4."DNOOM4" as receipt_no,
+                m4."DODOM4" as actual_receipt_date,
+                TRIM(COALESCE(m4."RNOOM4", '')) as invoice_no
+            FROM iszdta."BIKOM3" m3
+            LEFT JOIN iszdta."BIKOT3" ot3 ON ot3."ORDOT3" = m3."ORDOM3" AND ot3."SEQOT3" = m3."SEQOM3" AND TRIM(ot3."VNOOT3") = TRIM(m3."VNOOM3")
+            LEFT JOIN iszdta."BIKVM1" v ON TRIM(m3."VNOOM3") = TRIM(v."VNOVM1")
+            LEFT JOIN iszdta."BIKPM1" p ON TRIM(COALESCE(ot3."PRDOT3", m3."PRDOM3", '')) = TRIM(p."ITNPM1")
+            LEFT JOIN iszdta."BIKOM4" m4 ON m4."RDCOM4" = m3."DCDOM3" AND m4."RDNOM4" = m3."ORDOM3" AND m4."RSEOM4" = m3."SEQOM3" AND m4."CMPOM4" = m3."CMPOM3" AND m4."BRNOM4" = m3."BRNOM3" AND m4."DCDOM4" = '614'
+            WHERE {where_clause}
+        ),
+        grouped AS (
+            SELECT 
+                CASE WHEN BOOL_AND(status = 'I') THEN 'I' ELSE 'A' END as status,
+                company_code,
+                branch_code,
+                department_code,
+                MAX(po_doc_code) as po_doc_code,
+                MIN(po_no) as po_no,
+                MIN(seq_no) as seq_no,
+                MAX(po_date) as po_date,
+                vendor_code,
+                MAX(vendor_name) as vendor_name,
+                MAX(chassis_no) as chassis_no,
+                MAX(product_code) as product_code,
+                MAX(product_name) as product_name,
+                MAX(engine_no) as engine_no,
+                MAX(warehouse_code) as warehouse_code,
+                SUM(ordered_qty) as ordered_qty,
+                SUM(received_qty) as received_qty,
+                SUM(unit_cost) as unit_cost,
+                MAX(receipt_flag) as receipt_flag,
+                receipt_no,
+                MAX(actual_receipt_date) as actual_receipt_date,
+                MAX(invoice_no) as invoice_no,
+                COUNT(*) as item_count
+            FROM base
+            GROUP BY 
+                company_code,
+                branch_code,
+                department_code,
+                vendor_code,
+                receipt_no,
+                CASE WHEN receipt_no IS NULL THEN po_no ELSE NULL END,
+                CASE WHEN receipt_no IS NULL THEN seq_no ELSE NULL END
+        )
+    """
+
     sql_summary = text(f"""
+        {cte_query}
         SELECT 
             COUNT(*) as total_orders,
-            COALESCE(SUM(m3."UC1OM3"), 0) as total_amount,
-            COUNT(CASE WHEN m4."DNOOM4" IS NOT NULL OR TRIM(m3."RECOM3") = 'R' THEN 1 END) as received_count,
-            COUNT(CASE WHEN m4."DNOOM4" IS NULL AND (m3."RECOM3" IS NULL OR TRIM(m3."RECOM3") != 'R') THEN 1 END) as pending_count,
-            COALESCE(SUM(CASE WHEN m4."DNOOM4" IS NOT NULL OR TRIM(m3."RECOM3") = 'R' THEN m3."UC1OM3" ELSE 0 END), 0) as received_amount,
-            COALESCE(SUM(CASE WHEN m4."DNOOM4" IS NULL AND (m3."RECOM3" IS NULL OR TRIM(m3."RECOM3") != 'R') THEN m3."UC1OM3" ELSE 0 END), 0) as pending_amount
-        FROM iszdta."BIKOM3" m3
-        LEFT JOIN iszdta."BIKOT3" ot3 ON ot3."ORDOT3" = m3."ORDOM3" AND ot3."SEQOT3" = m3."SEQOM3" AND TRIM(ot3."VNOOT3") = TRIM(m3."VNOOM3")
-        LEFT JOIN iszdta."BIKVM1" v ON TRIM(m3."VNOOM3") = TRIM(v."VNOVM1")
-        LEFT JOIN iszdta."BIKPM1" p ON TRIM(COALESCE(ot3."PRDOT3", m3."PRDOM3", '')) = TRIM(p."ITNPM1")
-        LEFT JOIN iszdta."BIKOM4" m4 ON m4."RDCOM4" = m3."DCDOM3" AND m4."RDNOM4" = m3."ORDOM3" AND m4."RSEOM4" = m3."SEQOM3" AND m4."CMPOM4" = m3."CMPOM3" AND m4."BRNOM4" = m3."BRNOM3" AND m4."DCDOM4" = '614'
-        WHERE {where_clause}
+            COALESCE(SUM(unit_cost), 0) as total_amount,
+            COUNT(CASE WHEN receipt_no IS NOT NULL OR receipt_flag = 'R' THEN 1 END) as received_count,
+            COUNT(CASE WHEN receipt_no IS NULL AND (receipt_flag IS NULL OR receipt_flag != 'R') THEN 1 END) as pending_count,
+            COALESCE(SUM(CASE WHEN receipt_no IS NOT NULL OR receipt_flag = 'R' THEN unit_cost ELSE 0 END), 0) as received_amount,
+            COALESCE(SUM(CASE WHEN receipt_no IS NULL AND (receipt_flag IS NULL OR receipt_flag != 'R') THEN unit_cost ELSE 0 END), 0) as pending_amount
+        FROM grouped
     """)
     sum_row = db.execute(sql_summary, params).mappings().fetchone()
     summary = dict(sum_row) if sum_row else {}
 
     sql_data = text(f"""
+        {cte_query}
         SELECT 
-            COALESCE(m3."STSOM3", 'A') as status,
-            TRIM(m3."CMPOM3") as company_code,
-            TRIM(m3."BRNOM3") as branch_code,
-            TRIM(m3."DEPOM3") as department_code,
-            TRIM(m3."DCDOM3") as po_doc_code,
-            m3."ORDOM3" as po_no,
-            m3."SEQOM3" as seq_no,
-            m3."ODTOM3" as po_date,
-            TRIM(m3."VNOOM3") as vendor_code,
-            TRIM(COALESCE(v."TNMVM1", '')) as vendor_name,
-            TRIM(COALESCE(ot3."SEROT3", m3."SEROM3", '')) as chassis_no,
-            TRIM(COALESCE(ot3."PRDOT3", m3."PRDOM3", '')) as product_code,
-            TRIM(COALESCE(p."TN1PM1", '')) as product_name,
-            TRIM(COALESCE(ot3."STYOT3", '')) as engine_no,
-            TRIM(COALESCE(m3."TWHOM3", 'GD1')) as warehouse_code,
-            COALESCE(m3."QO1OM3", 1) as ordered_qty,
-            COALESCE(m3."QR1OM3", 0) as received_qty,
-            COALESCE(m3."UC1OM3", 0) as unit_cost,
-            TRIM(COALESCE(m3."RECOM3", '')) as receipt_flag,
-            m4."DNOOM4" as receipt_no,
-            m4."DODOM4" as actual_receipt_date,
-            TRIM(COALESCE(m4."RNOOM4", '')) as invoice_no
-        FROM iszdta."BIKOM3" m3
-        LEFT JOIN iszdta."BIKOT3" ot3 ON ot3."ORDOT3" = m3."ORDOM3" AND ot3."SEQOT3" = m3."SEQOM3" AND TRIM(ot3."VNOOT3") = TRIM(m3."VNOOM3")
-        LEFT JOIN iszdta."BIKVM1" v ON TRIM(m3."VNOOM3") = TRIM(v."VNOVM1")
-        LEFT JOIN iszdta."BIKPM1" p ON TRIM(COALESCE(ot3."PRDOT3", m3."PRDOM3", '')) = TRIM(p."ITNPM1")
-        LEFT JOIN iszdta."BIKOM4" m4 ON m4."RDCOM4" = m3."DCDOM3" AND m4."RDNOM4" = m3."ORDOM3" AND m4."RSEOM4" = m3."SEQOM3" AND m4."CMPOM4" = m3."CMPOM3" AND m4."BRNOM4" = m3."BRNOM3" AND m4."DCDOM4" = '614'
-        WHERE {where_clause}
-        ORDER BY m3."ODTOM3" DESC, m3."ORDOM3" DESC, m3."SEQOM3" ASC
+            status,
+            company_code,
+            branch_code,
+            department_code,
+            po_doc_code,
+            po_no,
+            seq_no,
+            po_date,
+            vendor_code,
+            vendor_name,
+            chassis_no,
+            product_code,
+            product_name,
+            engine_no,
+            warehouse_code,
+            ordered_qty,
+            received_qty,
+            unit_cost,
+            receipt_flag,
+            receipt_no,
+            actual_receipt_date,
+            invoice_no,
+            item_count
+        FROM grouped
+        ORDER BY 
+            COALESCE(actual_receipt_date, po_date) DESC,
+            receipt_no DESC,
+            po_no DESC
         LIMIT :limit OFFSET :offset
     """)
 
@@ -4533,7 +4598,8 @@ def list_apm136_orders(
         item["po_date_formatted"] = format_as400_date_2digit(item.get("po_date"))
         item["receipt_date_formatted"] = format_as400_date_2digit(item.get("actual_receipt_date")) if item.get("actual_receipt_date") else "-"
         item["unit_cost"] = float(item.get("unit_cost") or 0)
-        item["total_amount"] = float(item.get("unit_cost") or 0) * float(item.get("ordered_qty") or 1)
+        item["total_amount"] = float(item.get("unit_cost") or 0) * (1 if item.get("receipt_no") else float(item.get("ordered_qty") or 1))
+        item["item_count"] = int(item.get("item_count") or 1)
         
         # Expense category display
         vno = item.get("vendor_code") or ""

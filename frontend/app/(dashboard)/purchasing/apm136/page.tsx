@@ -93,6 +93,7 @@ interface APM136OrderRow {
   invoice_no: string
   expense_category: string
   is_received: boolean
+  item_count?: number
 }
 
 interface SubfileOrderItem {
@@ -1628,13 +1629,17 @@ export default function APM136Page() {
                   </TableRow>
                 ) : (
                   paginatedOrders.map((item, idx) => {
-                    const isSelected = selectedOrderNo === item.po_no
+                    const isSelected = selectedOrderItem
+                      ? (item.receipt_no && selectedOrderItem.receipt_no
+                          ? item.receipt_no === selectedOrderItem.receipt_no && item.branch_code === selectedOrderItem.branch_code
+                          : item.po_no === selectedOrderItem.po_no && item.seq_no === selectedOrderItem.seq_no)
+                      : selectedOrderNo === item.po_no
                     const beforeVat = item.unit_cost
                     const afterVat = Math.round(item.unit_cost * 1.07 * 100) / 100
 
                     return (
                       <TableRow
-                        key={`order-${item.po_no}-${idx}`}
+                        key={`order-${item.receipt_no ? `rec-${item.company_code}-${item.branch_code}-${item.receipt_no}` : `po-${item.po_no}-${item.seq_no}`}-${idx}`}
                         onClick={() => {
                           setSelectedOrderNo(item.po_no)
                           setSelectedOrderItem(item)
@@ -1721,7 +1726,20 @@ export default function APM136Page() {
 
                         {/* 10. หมายเหตุ */}
                         <TableCell className="text-muted-foreground text-[11px]">
-                          {item.chassis_no ? `คัสซี: ${item.chassis_no}` : "-"}
+                          {item.chassis_no ? (
+                            <span>
+                              คัสซี: {item.chassis_no}
+                              {item.item_count && item.item_count > 1 ? (
+                                <span className="ml-1 text-blue-600 dark:text-blue-400 font-medium">
+                                  ({item.item_count} รายการ)
+                                </span>
+                              ) : null}
+                            </span>
+                          ) : item.item_count && item.item_count > 1 ? (
+                            <span className="text-blue-600 dark:text-blue-400 font-medium">
+                              ({item.item_count} รายการ)
+                            </span>
+                          ) : "-"}
                         </TableCell>
                       </TableRow>
                     )
