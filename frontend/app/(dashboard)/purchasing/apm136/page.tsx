@@ -143,6 +143,7 @@ export default function APM136Page() {
 
   // ── Mode: Default to "list" as the first screen (ภาพที่ 1) ──
   const [viewMode, setViewMode] = useState<"detail" | "list">("list")
+  const [isEditMode, setIsEditMode] = useState<boolean>(false)
 
   // ── Detail / Issue R.V. Form State (ภาพที่ 2) ──
   const [periodGL, setPeriodGL] = useState<string>(getCurrentPeriodGL())
@@ -216,14 +217,16 @@ export default function APM136Page() {
 
   // ── Auto-Vendor defaulting according to Service Type (AS/400 logic) ──
   useEffect(() => {
-    if (formServiceType === "1") {
-      setFormVendorCode("74194")
-      setFormVendorName("พัฒน์ยศ อินเตอร์เทรด บจก.")
-    } else {
-      setFormVendorCode("74284")
-      setFormVendorName("สหชัย คาร์แคร์ บจก.")
+    if (!isEditMode) {
+      if (formServiceType === "1") {
+        setFormVendorCode("74194")
+        setFormVendorName("พัฒน์ยศ อินเตอร์เทรด บจก.")
+      } else {
+        setFormVendorCode("74284")
+        setFormVendorName("สหชัย คาร์แคร์ บจก.")
+      }
     }
-  }, [formServiceType])
+  }, [formServiceType, isEditMode])
 
   // ── Auto-Calculate VAT 7% when Invoice Amount changes ──
   useEffect(() => {
@@ -332,6 +335,7 @@ export default function APM136Page() {
 
   // ── Open Create Form (F1): Clean blank form, NO items preloaded in bottom section ──
   const handleOpenCreate = () => {
+    setIsEditMode(false)
     fetchNextReceiptNo()
     setFormTaxInvoiceNo("")
     setFormTaxInvoiceDate(getTodayAS400Date())
@@ -407,12 +411,51 @@ export default function APM136Page() {
     }
   }
 
-  // ── Save Issue R.V. ──
+  // ── Save Issue R.V. / Update Receipt ──
   const handleSaveIssueRV = async () => {
     if (!formTaxInvoiceNo.trim()) {
       alert("กรุณาระบุเลขที่ใบส่งของ / ใบกำกับภาษี")
       return
     }
+
+    if (isEditMode) {
+      setSubmitting(true)
+      try {
+        const res = await fetch(`${API_BASE}/api/purchasing/apm136/receipts/${formReceiptNo}`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            company_code: formCompany,
+            branch_code: formBranch,
+            invoice_no: formTaxInvoiceNo,
+            invoice_date: formTaxInvoiceDate,
+            receipt_date: formReceiptDate
+          })
+        })
+        if (res.ok) {
+          const json = await res.json()
+          if (json.success) {
+            alert(`บันทึกการแก้ไขใบรับของ #${formReceiptNo} เรียบร้อยแล้ว`)
+            handleReturnToList()
+            return
+          } else {
+            alert(`เกิดข้อผิดพลาด: ${json.detail || "ไม่สามารถบันทึกได้"}`)
+            return
+          }
+        } else {
+          const errJson = await res.json()
+          alert(`เกิดข้อผิดพลาด: ${errJson.detail || "ไม่สามารถบันทึกได้"}`)
+          return
+        }
+      } catch (err) {
+        console.error("Error updating receipt:", err)
+        alert("เกิดข้อผิดพลาดในการเชื่อมต่อเซิร์ฟเวอร์")
+      } finally {
+        setSubmitting(false)
+      }
+      return
+    }
+
     if (formInvoiceAmount <= 0) {
       alert("กรุณาระบุมูลค่าใบกำกับภาษี (Amount) มากกว่า 0.00")
       return
@@ -511,25 +554,78 @@ export default function APM136Page() {
     }
   }
 
-  // ── Open Detail / Voucher Preview on Row Double-Click or F5 ──
+  // ── Open Detail / Edit on Row Double-Click or F5 ──
   const handleOpenDetail = async (item: APM136OrderRow) => {
     if (item.receipt_no) {
       try {
         const res = await fetch(`${API_BASE}/api/purchasing/apm136/reprint?company_code=${item.company_code}&branch_code=${item.branch_code}&receipt_no=${item.receipt_no}`)
         if (res.ok) {
           const json = await res.json()
-          if (json.success && json.voucher) {
-            setActiveVoucher(json.voucher)
-            setIsVoucherModalOpen(true)
+          if (json.success) {
+            setIsEditMode(true)
+            setFormCompany(json.company_code || item.company_code || "99")
+            setFormBranch(json.branch_code || item.branch_code || "00")
+            setFormDeptCode(json.department_code || item.department_code || "01")
+            setFormReceiptNo(json.receipt_no || item.receipt_no)
+            setFormReceiptDate(json.receipt_date_formatted || item.receipt_date_formatted || getTodayAS400Date())
+            setFormVendorCode(json.vendor_code || item.vendor_code)
+            setFormVendorName(json.vendor_name || item.vendor_name)
+            setFormTaxInvoiceNo(json.invoice_no || item.invoice_no || "")
+            setFormTaxInvoiceDate(json.invoice_date_formatted || getTodayAS400Date())
+            setFormInvoiceAmount(json.total_cost ?? item.unit_cost ?? 0.0)
+            setFormVatAmount(json.vat_amount ?? (Math.round((item.unit_cost || 0) * 0.07 * 100) / 100))
+            setFormServiceType(item.vendor_code === "74284" ? "2" : "1")
+
+            const mappedItems: SubfileOrderItem[] = (json.items || []).map((it: any, idx: number) => ({
+              rrn: idx + 1,
+              po_no: it.po_no,
+              seq_no: it.seq_no || idx + 1,
+              po_no_display: it.po_no_display || String(it.po_no),
+              po_date: 0,
+              po_date_formatted: it.po_date_formatted || "-",
+              product_code: it.product_code || "",
+              chassis_no: it.chassis_no || "",
+              engine_no: it.engine_no || "",
+              unit_cost: it.unit_cost || 0,
+              whs: it.whs || "W01",
+              vendor_code: json.vendor_code || item.vendor_code,
+              vendor_name: json.vendor_name || item.vendor_name,
+              selected: true
+            }))
+
+            const sel: Record<number, boolean> = {}
+            mappedItems.forEach(mi => {
+              sel[mi.po_no] = true
+            })
+            setSelectedRRNs(sel)
+            setSubfileOrders(mappedItems)
+
+            setActiveVoucher({
+              receipt_no: json.receipt_no,
+              receipt_date_formatted: json.receipt_date_formatted,
+              company_code: json.company_code,
+              branch_code: json.branch_code,
+              department_code: json.department_code,
+              vendor_code: json.vendor_code,
+              vendor_name: json.vendor_name,
+              invoice_no: json.invoice_no,
+              invoice_date_formatted: json.invoice_date_formatted,
+              total_cost: json.total_cost,
+              vat_amount: json.vat_amount,
+              net_amount: json.net_amount,
+              items: json.items || []
+            })
+            setViewMode("detail")
             return
           }
         }
       } catch (err) {
-        console.error("Error reprinting receipt:", err)
+        console.error("Error loading receipt details:", err)
       }
     }
 
     // If pending, load form pre-filtered
+    setIsEditMode(false)
     setFormCompany(item.company_code || "99")
     setFormBranch(item.branch_code || "00")
     setFormDeptCode(item.department_code || "01")
@@ -681,11 +777,16 @@ export default function APM136Page() {
               <div className="h-4 w-px bg-slate-300 dark:bg-slate-700" />
               <div className="flex items-center gap-2">
                 <span className="font-bold text-slate-800 dark:text-slate-200 text-sm">
-                  บันทึกรับสินค้าไม่อ้างอิงใบสั่งซื้อ / ตัดรับค่าพ่นกันสนิม-ล้างรถ (Non-PO Goods Receipt)
+                  {isEditMode ? `ดู/แก้ไขใบรับสินค้า #${formReceiptNo}` : "บันทึกรับสินค้าไม่อ้างอิงใบสั่งซื้อ / ตัดรับค่าพ่นกันสนิม-ล้างรถ (Non-PO Goods Receipt)"}
                 </span>
                 <Badge variant="outline" className="text-[11px] font-mono text-rose-600 bg-rose-500/10 border-rose-500/30">
                   APM136
                 </Badge>
+                {isEditMode && (
+                  <Badge variant="outline" className="text-[11px] font-semibold text-amber-700 bg-amber-50 border-amber-300 dark:bg-amber-950/40 dark:text-amber-400">
+                    โหมดดูเอกสารเดิม #{formReceiptNo}
+                  </Badge>
+                )}
               </div>
             </div>
           </div>
@@ -698,7 +799,9 @@ export default function APM136Page() {
                 <span>1. ข้อมูลหัวเอกสารและใบส่งของ / ใบกำกับภาษี (AS/400 BIKPT1)</span>
               </div>
               <span className="text-slate-500 font-normal text-[11px]">
-                * ระบุเลขที่ใบส่งของและยอดเงินที่จะตัด แล้วกด &quot;ดึงรายการที่จะตัด&quot;
+                {isEditMode
+                  ? "* ข้อมูลจากใบรับสินค้าเดิมที่บันทึกแล้ว สามารถแก้ไขเลขที่/วันที่ใบส่งของ หรือพิมพ์เอกสารได้"
+                  : "* ระบุเลขที่ใบส่งของและยอดเงินที่จะตัด แล้วกด \"ดึงรายการที่จะตัด\""}
               </span>
             </div>
 
@@ -771,14 +874,18 @@ export default function APM136Page() {
                   <label className="text-slate-600 dark:text-slate-400 font-medium text-xs">
                     เลขที่ใบรับของ
                   </label>
-                  <span className="text-[10px] text-blue-600 dark:text-blue-400 font-normal">
-                    (ระบบรันอัตโนมัติ)
+                  <span className={`text-[10px] font-normal ${isEditMode ? "text-amber-600 dark:text-amber-400 font-semibold" : "text-blue-600 dark:text-blue-400"}`}>
+                    {isEditMode ? "(เอกสารเดิม)" : "(ระบบรันอัตโนมัติ)"}
                   </span>
                 </div>
                 <Input
                   disabled
                   value={formReceiptNo ? String(formReceiptNo) : "(ระบบรันอัตโนมัติ)"}
-                  className="h-7 text-xs font-mono font-bold bg-slate-50 dark:bg-slate-800/60 text-blue-600 dark:text-blue-400 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                  className={`h-7 text-xs font-mono font-bold ${
+                    isEditMode
+                      ? "text-red-700 dark:text-red-400 bg-red-50/40 border-red-300 dark:border-red-800 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                      : "bg-slate-50 dark:bg-slate-800/60 text-blue-600 dark:text-blue-400 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                  }`}
                 />
               </div>
 
@@ -1274,24 +1381,38 @@ export default function APM136Page() {
           </div>
 
           <div className="flex items-center gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              type="button"
-              onClick={handleApplyQuickMatch}
-              className="h-8 text-xs gap-1.5 text-purple-700 border-purple-300 hover:bg-purple-50"
-            >
-              F09 - ปรับยอดเงิน
-            </Button>
+            {isEditMode && activeVoucher && (
+              <Button
+                variant="outline"
+                size="sm"
+                type="button"
+                onClick={() => setIsVoucherModalOpen(true)}
+                className="h-8 text-xs gap-1.5 text-indigo-700 border-indigo-300 hover:bg-indigo-50 shrink-0"
+              >
+                <Printer className="h-3.5 w-3.5 text-indigo-600" /> พิมพ์เอกสาร (PDF)
+              </Button>
+            )}
+
+            {!isEditMode && (
+              <Button
+                variant="outline"
+                size="sm"
+                type="button"
+                onClick={handleApplyQuickMatch}
+                className="h-8 text-xs gap-1.5 text-purple-700 border-purple-300 hover:bg-purple-50"
+              >
+                F09 - ปรับยอดเงิน
+              </Button>
+            )}
 
             <Button
               size="sm"
-              disabled={submitting || selectedCount === 0}
+              disabled={submitting || (!isEditMode && selectedCount === 0)}
               onClick={handleSaveIssueRV}
               className="h-8 bg-blue-600 hover:bg-blue-700 text-white font-medium text-xs gap-1.5 shadow-sm"
             >
               <Check className="h-3.5 w-3.5" />
-              {submitting ? "กำลังบันทึก..." : "บันทึก (Enter)"}
+              {submitting ? "กำลังบันทึก..." : isEditMode ? "บันทึกการแก้ไข (Enter)" : "บันทึก (Enter)"}
             </Button>
 
             <Button

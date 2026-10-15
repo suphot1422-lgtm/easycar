@@ -5073,6 +5073,53 @@ def reprint_apm136_receipt(
     }
 
 
+class APM136UpdateReceiptRequest(BaseModel):
+    company_code: str = "99"
+    branch_code: str = "00"
+    invoice_no: Optional[str] = None
+    invoice_date: Optional[str] = None
+    receipt_date: Optional[str] = None
+    notes: Optional[str] = None
+
+
+@router.put("/apm136/receipts/{receipt_no}")
+def update_apm136_receipt(
+    receipt_no: int,
+    req: APM136UpdateReceiptRequest,
+    db: Session = Depends(get_db),
+):
+    """
+    Update receipt details in BIKOM4
+    """
+    updates = []
+    params = {"receipt_no": receipt_no, "cmp": req.company_code.strip()[:2]}
+    if req.invoice_no is not None:
+        updates.append('"RNOOM4" = :inv_no')
+        params["inv_no"] = req.invoice_no.strip()[:15]
+    if req.invoice_date:
+        d_int = parse_date_to_yymmdd(req.invoice_date)
+        if d_int:
+            updates.append('"DDTOM4" = :ddt')
+            params["ddt"] = d_int
+    if req.receipt_date:
+        r_int = parse_date_to_yymmdd(req.receipt_date)
+        if r_int:
+            updates.append('"DODOM4" = :dod')
+            params["dod"] = r_int
+
+    if updates:
+        sql = f"""
+            UPDATE iszdta."BIKOM4"
+            SET {', '.join(updates)}
+            WHERE "DCDOM4" = '614' AND "DNOOM4" = :receipt_no AND TRIM("CMPOM4") = :cmp
+        """
+        db.execute(text(sql), params)
+        db.commit()
+
+    return {"success": True, "message": f"ปรับปรุงข้อมูลใบรับสินค้า #{receipt_no} เรียบร้อยแล้ว"}
+
+
+
 
 # ─── 11. APM170: ปล่อยใบกำกับภาษี ตามวงเงิน เพื่อทำจ่าย (Online Approved Invoice Amount As Request) ───
 
