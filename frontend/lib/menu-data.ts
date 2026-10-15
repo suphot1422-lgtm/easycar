@@ -284,7 +284,8 @@ export const MENU_SYSTEMS: SystemSection[] = [
             "label": "เลือกใบสั่งซื้อรถยนต์",
             "fullLabel": "เลือกใบสั่งซื้อรถยนต์ (APM135)",
             "code": "APM135",
-            "href": "/purchasing/apm135"
+            "href": "/purchasing/apm135",
+            "hidden": true
           },
           {
             "id": "purchasing-cat-1-item-9",
@@ -298,7 +299,8 @@ export const MENU_SYSTEMS: SystemSection[] = [
             "label": "อนุมัติวงเงินทำจ่าย",
             "fullLabel": "อนุมัติวงเงินทำจ่าย (APM170)",
             "code": "APM170",
-            "href": "/purchasing/apm170"
+            "href": "/purchasing/apm170",
+            "hidden": true
           }
         ]
       },
