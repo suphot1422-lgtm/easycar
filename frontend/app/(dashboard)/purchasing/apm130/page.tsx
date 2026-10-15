@@ -286,18 +286,30 @@ export default function APM130Page() {
   const [poModalSearch, setPoModalSearch] = useState("")
 
   // ── Fetch Pending POs for Screen 2 ──
-  const fetchPendingPOs = async (vendor?: string) => {
+  const fetchPendingPOs = async (
+    vendor?: string,
+    editReceiptNo?: string | number,
+    cmp?: string,
+    brn?: string,
+    dcd?: string
+  ) => {
     setLoadingPOs(true)
     try {
       const q = new URLSearchParams()
-      q.append("company_code", formCompany)
-      q.append("branch_code", formBranch)
+      q.append("company_code", cmp || formCompany || "99")
+      q.append("branch_code", brn || formBranch || "00")
       const targetVendor = vendor !== undefined ? vendor : formVendorCode
       if (targetVendor && targetVendor.trim() && targetVendor !== "ALL") {
         q.append("vendor_code", targetVendor.trim())
       }
-      const poDoc = formDocCode === "611" ? "501" : "502"
+      const docCode = dcd || formDocCode
+      const poDoc = docCode === "611" ? "501" : "502"
       q.append("doc_code", poDoc)
+
+      const targetReceiptNo = editReceiptNo !== undefined ? editReceiptNo : (isEditMode ? formReceiptNo : "")
+      if (targetReceiptNo) {
+        q.append("receipt_no", String(targetReceiptNo))
+      }
 
       const res = await fetch(`${API_BASE}/api/purchasing/apm130/pending-orders?${q.toString()}`)
       if (res.ok) {
@@ -560,8 +572,14 @@ export default function APM130Page() {
         setReceiveLines(lines)
         setViewMode("detail")
 
-        // โหลดรายการ PO ที่ค้างรับของผู้ขายรายนี้ไว้ล่วงหน้า
-        fetchPendingPOs(data.vendor_code || target.vendor_code)
+        // โหลดรายการ PO ที่ค้างรับของผู้ขายรายนี้ไว้ล่วงหน้า (ส่ง receipt_no ไปด้วยเพื่อให้ PO ที่ถูกรับในใบนี้ปรากฏกลับมาเมื่อผู้ใช้ลบรายการออกจากตาราง)
+        fetchPendingPOs(
+          data.vendor_code || target.vendor_code,
+          data.receipt_no || target.receipt_no,
+          data.company_code || target.company_code,
+          data.branch_code || target.branch_code,
+          data.doc_code || target.doc_code
+        )
       }
     } catch (err) {
       console.error("Failed to load receipt details", err)
@@ -761,9 +779,10 @@ export default function APM130Page() {
 
   // ── Cancel Goods Receipt (F21) ──
   const handleCancelReceipt = async () => {
-    if (!selectedReceiptNo) return
+    const targetRv = selectedReceiptNo || (formReceiptNo ? parseInt(formReceiptNo) : null)
+    if (!targetRv) return
     try {
-      const res = await fetch(`${API_BASE}/api/purchasing/apm130/receipts/${selectedReceiptNo}/cancel?company_code=${formCompany}&doc_code=${formDocCode}`, {
+      const res = await fetch(`${API_BASE}/api/purchasing/apm130/receipts/${targetRv}/cancel?company_code=${formCompany}&doc_code=${formDocCode}`, {
         method: "POST"
       })
       if (res.ok) {
@@ -2103,7 +2122,7 @@ export default function APM130Page() {
           <DialogHeader>
             <DialogTitle className="text-base font-bold text-rose-600 flex items-center gap-2">
               <AlertTriangle className="h-5 w-5" />
-              ยืนยันการยกเลิกใบรับสินค้า #{selectedReceiptNo}
+              ยืนยันการยกเลิกใบรับสินค้า #{selectedReceiptNo || formReceiptNo}
             </DialogTitle>
           </DialogHeader>
 

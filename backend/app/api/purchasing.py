@@ -1712,16 +1712,21 @@ def get_apm130_pending_orders(
     branch_code: Optional[str] = Query("00"),
     vendor_code: Optional[str] = Query(None),
     doc_code: Optional[str] = Query(None),
+    receipt_no: Optional[int] = Query(None),
     search: Optional[str] = Query(None),
     db: Session = Depends(get_db),
 ):
     """
-    Get Open Purchase Orders (BIKOM3 + BIKOT3) that have unreceived balance (QR1OM3 > 0 OR QR2OM3 > 0)
+    Get Open Purchase Orders (BIKOM3 + BIKOT3) that have unreceived balance (QR1OM3 > 0 OR QR2OM3 > 0).
+    If receipt_no is provided (editing mode), add back the quantities received in that receipt
+    so that if a user removes a line during edit, that PO item becomes available in the modal again.
     """
     conditions = [
-        '(COALESCE(m3."QR1OM3", m3."QO1OM3", 0) > 0 OR COALESCE(m3."QR2OM3", m3."QO2OM3", 0) > 0)'
+        '((COALESCE(m3."QR1OM3", m3."QO1OM3", 0) + COALESCE(curr_m4.rec1, 0)) > 0 OR (COALESCE(m3."QR2OM3", m3."QO2OM3", 0) + COALESCE(curr_m4.rec2, 0)) > 0)'
     ]
-    params: Dict[str, Any] = {}
+    params: Dict[str, Any] = {
+        "receipt_no": receipt_no if receipt_no is not None else -1
+    }
 
     if company_code and company_code != "ALL":
         conditions.append('TRIM(o3."CMPOT3") = :cmp')
@@ -1772,10 +1777,10 @@ def get_apm130_pending_orders(
             TRIM(COALESCE(m3."STYOM3", o3."STYOT3")) AS engine_no,
             COALESCE(m3."QO1OM3", 0) AS order_qty1,
             COALESCE(m3."QO2OM3", 0) AS order_qty2,
-            (COALESCE(m3."QO1OM3", 0) - COALESCE(m3."QR1OM3", m3."QO1OM3", 0)) AS received_qty1,
-            (COALESCE(m3."QO2OM3", 0) - COALESCE(m3."QR2OM3", m3."QO2OM3", 0)) AS received_qty2,
-            COALESCE(m3."QR1OM3", m3."QO1OM3", 0) AS balance_qty1,
-            COALESCE(m3."QR2OM3", m3."QO2OM3", 0) AS balance_qty2,
+            GREATEST(0, (COALESCE(m3."QO1OM3", 0) - (COALESCE(m3."QR1OM3", m3."QO1OM3", 0) + COALESCE(curr_m4.rec1, 0)))) AS received_qty1,
+            GREATEST(0, (COALESCE(m3."QO2OM3", 0) - (COALESCE(m3."QR2OM3", m3."QO2OM3", 0) + COALESCE(curr_m4.rec2, 0)))) AS received_qty2,
+            GREATEST(0, (COALESCE(m3."QR1OM3", m3."QO1OM3", 0) + COALESCE(curr_m4.rec1, 0))) AS balance_qty1,
+            GREATEST(0, (COALESCE(m3."QR2OM3", m3."QO2OM3", 0) + COALESCE(curr_m4.rec2, 0))) AS balance_qty2,
             COALESCE(m3."UC1OM3", 0) AS unit_cost1,
             COALESCE(m3."UC2OM3", 0) AS unit_cost2,
             TRIM(m3."TWHOM3") AS warehouse_code,
@@ -1785,6 +1790,14 @@ def get_apm130_pending_orders(
         JOIN iszdta."BIKOT3" o3 ON m3."ORDOM3" = o3."ORDOT3"
         LEFT JOIN iszdta."BIKVM1" v ON TRIM(o3."VNOOT3") = TRIM(v."VNOVM1")
         LEFT JOIN iszdta."BIKPM1" p ON TRIM(m3."PRDOM3") = TRIM(p."ITNPM1")
+        LEFT JOIN (
+            SELECT "RDNOM4" AS po_no, "RSEOM4" AS po_seq, TRIM("CMPOM4") AS cmp,
+                   SUM(COALESCE("QR1OM4", 0)) AS rec1,
+                   SUM(COALESCE("QR2OM4", 0)) AS rec2
+            FROM iszdta."BIKOM4"
+            WHERE "DNOOM4" = :receipt_no AND "STSOM4" != 'I'
+            GROUP BY "RDNOM4", "RSEOM4", TRIM("CMPOM4")
+        ) curr_m4 ON m3."ORDOM3" = curr_m4.po_no AND m3."SEQOM3" = curr_m4.po_seq AND TRIM(o3."CMPOT3") = curr_m4.cmp
         WHERE {where_clause}
         ORDER BY o3."ODTOT3" DESC, m3."ORDOM3" DESC, m3."SEQOM3" ASC
         LIMIT 100
