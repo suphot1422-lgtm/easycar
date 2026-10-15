@@ -109,7 +109,7 @@ export default function APM150Page() {
 
   // ─── STATE MANAGEMENT ───────────────────────────────────────────────
   const [viewMode, setViewMode] = useState<"list" | "wizard" | "detail">("list")
-  const [wizardStep, setWizardStep] = useState<1 | 2 | 3>(1)
+  const [wizardStep, setWizardStep] = useState<1 | 2>(1)
   const [loading, setLoading] = useState(false)
   const [notes, setNotes] = useState<DebitCreditNoteItem[]>([])
   const [totalCount, setTotalCount] = useState<number>(0)
@@ -378,14 +378,47 @@ export default function APM150Page() {
     setIsVendorModalOpen(false)
   }
 
-  // Move Step 1 -> Step 2
-  const handleProceedToStep2 = () => {
+  // Move Step 1 -> Step 2 (Voucher Allocation & Settlement)
+  const handleProceedToStep2 = async () => {
     if (!formVendorCode.trim()) {
       setFeedbackMsg({ type: "error", text: "กรุณาระบุรหัสผู้จำหน่าย" })
       return
     }
+    if (items.length === 0 && formActionType === "3") {
+      setFeedbackMsg({ type: "error", text: "กรุณาระบุรายการรถหรือสินค้าที่ต้องการส่งคืนอย่างน้อย 1 รายการ" })
+      return
+    }
+
     setWizardStep(2)
+    setVouchersLoading(true)
+    try {
+      const res = await fetch(`${API_BASE}/api/purchasing/apm150/vendor-vouchers?vendor_code=${formVendorCode}&company_code=${formCompany}`)
+      if (res.ok) {
+        const data = await res.json()
+        const fetched: VoucherItem[] = (data.vouchers || []).map((v: any) => ({
+          ...v,
+          allocated_amt: 0
+        }))
+        setVouchers(fetched)
+
+        // Set initial balance left & default refer
+        const totalToAdjust = formTotalAdjustAmount > 0 ? formTotalAdjustAmount : 1649000
+        setBalanceLeft(totalToAdjust)
+        if (fetched.length > 0) {
+          setReferRcNo(fetched[0].rc_no)
+          setAdjustInputAmt(Math.min(totalToAdjust, fetched[0].balance))
+        }
+      }
+    } catch (err) {
+      console.error(err)
+    } finally {
+      setVouchersLoading(false)
+    }
   }
+
+  // Alias for compatibility
+  const handleProceedToStep3 = handleProceedToStep2
+
 
   // ─── STEP 2 HANDLERS: PRODUCTS / VEHICLES ────────────────────────────
   // Open Vehicle Pick Modal (F2 in Step 2)
@@ -477,41 +510,7 @@ export default function APM150Page() {
     setBalanceLeft(tot)
   }
 
-  // Move Step 2 -> Step 3 (Fetch Vouchers from BIKYM1)
-  const handleProceedToStep3 = async () => {
-    if (items.length === 0 && formActionType === "3") {
-      setFeedbackMsg({ type: "error", text: "กรุณาระบุรายการรถหรือสินค้าที่ต้องการส่งคืนอย่างน้อย 1 รายการ" })
-      return
-    }
-
-    setWizardStep(3)
-    setVouchersLoading(true)
-    try {
-      const res = await fetch(`${API_BASE}/api/purchasing/apm150/vendor-vouchers?vendor_code=${formVendorCode}&company_code=${formCompany}`)
-      if (res.ok) {
-        const data = await res.json()
-        const fetched: VoucherItem[] = (data.vouchers || []).map((v: any) => ({
-          ...v,
-          allocated_amt: 0
-        }))
-        setVouchers(fetched)
-
-        // Set initial balance left & default refer
-        const totalToAdjust = formTotalAdjustAmount > 0 ? formTotalAdjustAmount : 1649000
-        setBalanceLeft(totalToAdjust)
-        if (fetched.length > 0) {
-          setReferRcNo(fetched[0].rc_no)
-          setAdjustInputAmt(Math.min(totalToAdjust, fetched[0].balance))
-        }
-      }
-    } catch (err) {
-      console.error(err)
-    } finally {
-      setVouchersLoading(false)
-    }
-  }
-
-  // ─── STEP 3 HANDLERS: VOUCHER ALLOCATION & SETTLEMENT ────────────────
+  // ─── STEP 2 HANDLERS: VOUCHER ALLOCATION & SETTLEMENT ────────────────
   // Enter: Allocate to selected voucher (SCRN08 Edit Inputs)
   const handleAllocateVoucher = () => {
     const targetIdx = vouchers.findIndex(v => v.rc_no === referRcNo)
@@ -874,16 +873,12 @@ export default function APM150Page() {
         if (viewMode === "list") {
           handleOpenCreateWizard()
         } else if (viewMode === "wizard" && wizardStep === 2) {
-          handleProceedToStep3()
-        } else if (viewMode === "wizard" && wizardStep === 3) {
           handleAutoAllocateWithAdvance()
         }
       } else if (e.key === "F2") {
         e.preventDefault()
         if (viewMode === "wizard" && wizardStep === 1) {
           setIsVendorModalOpen(true)
-        } else if (viewMode === "wizard" && wizardStep === 2) {
-          handleOpenVehicleModal()
         }
       } else if (e.key === "Enter" && viewMode === "list") {
         const targetDoc = selectedNoteItem ? selectedNoteItem.doc_no : (selectedDocNo || (notes.length > 0 ? notes[0].doc_no : null))
@@ -897,7 +892,9 @@ export default function APM150Page() {
             setCancelNoteTarget(target)
             setIsListCancelModalOpen(true)
           }
-        } else if (viewMode === "wizard" && wizardStep === 3) {
+        } else if (viewMode === "wizard" && wizardStep === 1) {
+          handleOpenVehicleModal()
+        } else if (viewMode === "wizard" && wizardStep === 2) {
           handleResetAllocations()
         }
       } else if (e.key === "F5") {
@@ -925,8 +922,7 @@ export default function APM150Page() {
         e.preventDefault()
         if (viewMode === "wizard") {
           if (wizardStep === 1) handleProceedToStep2()
-          else if (wizardStep === 2) handleProceedToStep3()
-          else if (wizardStep === 3) handleSaveCompleteWorkflow()
+          else if (wizardStep === 2) handleSaveCompleteWorkflow()
         }
       } else if (e.key === "F12") {
         e.preventDefault()
@@ -934,7 +930,6 @@ export default function APM150Page() {
           fetchNotes()
         } else if (viewMode === "wizard") {
           if (wizardStep === 2) setWizardStep(1)
-          else if (wizardStep === 3) setWizardStep(2)
           else setViewMode("list")
         }
       }
@@ -944,7 +939,7 @@ export default function APM150Page() {
     return () => window.removeEventListener("keydown", handleKeyDown)
   }, [
     viewMode, wizardStep, selectedDocNo, selectedNoteItem, notes, formDocNo, router,
-    handleProceedToStep2, handleProceedToStep3, handleSaveCompleteWorkflow,
+    handleProceedToStep2, handleSaveCompleteWorkflow,
     handleOpenCreateWizard, fetchNotes, handleAutoAllocateWithAdvance,
     handleResetAllocations, handleOpenVehicleModal, handleOpenPrintPreview,
     handleCorrectDocument
@@ -1385,10 +1380,6 @@ export default function APM150Page() {
                 >
                   <RefreshCw className={`mr-1 h-3 w-3 ${loading ? "animate-spin" : ""}`} /> รีเฟรช (F12)
                 </Button>
-
-                <span className="text-[11px] text-muted-foreground ml-2 hidden xl:inline shrink-0">
-                  (ดับเบิลคลิกแถวในตารางเพื่อแก้ไขข้อมูล หรือกด F5)
-                </span>
               </div>
 
               <Button
@@ -1409,7 +1400,7 @@ export default function APM150Page() {
           SCREEN 2: STEP WIZARD WORKFLOW (AS/400 APM150 3-STEP ARCHITECTURE)
       ───────────────────────────────────────────────────────────── */}
       {viewMode === "wizard" && (
-        <div className="flex flex-col min-h-full max-w-[1400px] w-full mx-auto space-y-2.5 p-1 pb-4">
+        <div className="flex flex-col min-h-full max-w-[1600px] w-full mx-auto space-y-3 p-2 pb-6">
           
             {/* Top Title & Step Progress Bar */}
             <div className="bg-card border border-border rounded-lg px-3 py-2 shadow-xs flex flex-col md:flex-row items-center justify-between gap-2.5">
@@ -1432,41 +1423,49 @@ export default function APM150Page() {
                 </div>
               </div>
 
-              {/* Step Wizard Progress Pills */}
-              <div className="flex items-center gap-1.5 text-xs">
-                <div className={`flex items-center gap-1 px-2.5 py-1 rounded-full font-medium transition-all text-[11px] ${
-                  wizardStep === 1
-                    ? "bg-blue-600 text-white shadow-xs"
-                    : wizardStep > 1
-                      ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300"
+              {/* Step Wizard Progress Pills & Action Button */}
+              <div className="flex flex-wrap items-center gap-3">
+                <div className="flex items-center gap-1.5 text-xs">
+                  <div className={`flex items-center gap-1 px-2.5 py-1 rounded-full font-medium transition-all text-[11px] ${
+                    wizardStep === 1
+                      ? "bg-blue-600 text-white shadow-xs"
+                      : "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300"
+                  }`}>
+                    <span>1. ข้อมูลหัวเอกสารและรายการสินค้า</span>
+                    {wizardStep > 1 && <Check className="w-3 h-3" />}
+                  </div>
+
+                  <span className="text-muted-foreground text-[10px]">→</span>
+
+                  <div className={`flex items-center gap-1 px-2.5 py-1 rounded-full font-medium transition-all text-[11px] ${
+                    wizardStep === 2
+                      ? "bg-blue-600 text-white shadow-xs"
                       : "bg-muted text-muted-foreground"
-                }`}>
-                  <span>1. หัวเอกสารและเงื่อนไข</span>
-                  {wizardStep > 1 && <Check className="w-3 h-3" />}
+                  }`}>
+                    <span>2. ตัดยอดใบรับของ/ใบกำกับ</span>
+                  </div>
                 </div>
 
-                <span className="text-muted-foreground text-[10px]">→</span>
-
-                <div className={`flex items-center gap-1 px-2.5 py-1 rounded-full font-medium transition-all text-[11px] ${
-                  wizardStep === 2
-                    ? "bg-blue-600 text-white shadow-xs"
-                    : wizardStep > 2
-                      ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300"
-                      : "bg-muted text-muted-foreground"
-                }`}>
-                  <span>2. รายการสินค้า/รถยนต์ที่คืน</span>
-                  {wizardStep > 2 && <Check className="w-3 h-3" />}
-                </div>
-
-                <span className="text-muted-foreground text-[10px]">→</span>
-
-                <div className={`flex items-center gap-1 px-2.5 py-1 rounded-full font-medium transition-all text-[11px] ${
-                  wizardStep === 3
-                    ? "bg-blue-600 text-white shadow-xs"
-                    : "bg-muted text-muted-foreground"
-                }`}>
-                  <span>3. ตัดยอดใบรับของ/ใบกำกับ</span>
-                </div>
+                {wizardStep === 1 ? (
+                  <Button
+                    size="sm"
+                    onClick={handleProceedToStep2}
+                    className="h-7 bg-blue-600 hover:bg-blue-700 text-white font-medium text-xs gap-1.5 shadow-xs"
+                  >
+                    <Check className="h-3.5 w-3.5" />
+                    <span>บันทึก / ตัดยอดใบรับของ (Enter / F10)</span>
+                  </Button>
+                ) : (
+                  <Button
+                    size="sm"
+                    disabled={submitting}
+                    onClick={handleSaveCompleteWorkflow}
+                    className="h-7 bg-emerald-600 hover:bg-emerald-700 text-white font-medium text-xs gap-1.5 shadow-xs"
+                  >
+                    {submitting ? <RefreshCw className="h-3.5 w-3.5 animate-spin" /> : <FileCheck className="h-3.5 w-3.5" />}
+                    <span>บันทึกข้อมูลสมบูรณ์ (F10)</span>
+                  </Button>
+                )}
               </div>
             </div>
 
@@ -1784,46 +1783,18 @@ export default function APM150Page() {
                     </div>
                   </div>
                 </div>
-              </div>
-            )}
 
-
-          {/* ═════════════════════════════════════════════════════════════
-              STEP 2: รายการสินค้า / เลือกรถที่จะคืน (AS/400 SCRN04 — Image 4)
-          ═════════════════════════════════════════════════════════════ */}
-          {wizardStep === 2 && (
-            <div className="space-y-2.5">
-              
-              {/* Header Box (Matches AS/400 SCRCT1 from Image 4) */}
-              <div className="bg-slate-900 text-white rounded p-2.5 px-3 shadow-xs border border-slate-800">
-                <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-xs font-mono">
-                  <div>
-                    <span className="text-slate-400 block text-[10px]">Document Code</span>
-                    <strong className="text-emerald-400 text-xs">{docCodeLabel}</strong>
-                  </div>
-                  <div>
-                    <span className="text-slate-400 block text-[10px]">Vendor Code</span>
-                    <strong className="text-emerald-400 text-xs">{formVendorCode} {formVendorName}</strong>
-                  </div>
-                  <div>
-                    <span className="text-slate-400 block text-[10px]">Account Type</span>
-                    <strong className="text-yellow-400 text-xs">99-01 แผนกรถยนต์</strong>
-                  </div>
-                  <div>
-                    <span className="text-slate-400 block text-[10px]">Process Date / Doc No</span>
-                    <strong className="text-yellow-400 text-xs">{formProcessDate} / #{formDocNo}</strong>
-                  </div>
-                </div>
-              </div>
-
-              {/* Subscreen 04: Line Item Entry Form */}
-              <div className="bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 p-3 shadow-xs space-y-2.5 text-xs">
-                
-                <div className="flex items-center justify-between border-b pb-1.5">
-                  <div className="flex items-center gap-1.5 font-bold text-slate-800 dark:text-slate-200 text-xs md:text-sm">
-                    <Car className="h-4 w-4 text-blue-600" />
-                    <span>ระบุรายละเอียดสินค้า / รถยนต์ที่ส่งคืน</span>
-                  </div>
+                {/* 2. รายการสินค้า / รถยนต์ที่ส่งคืน (Matches AS/400 SCRN04 & APM140 Layout) */}
+                <div className="bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 p-3.5 shadow-xs space-y-2.5 text-xs">
+                  
+                  <div className="flex items-center justify-between border-b pb-2">
+                    <div className="flex items-center gap-2 font-bold text-slate-800 dark:text-slate-200 text-xs md:text-sm">
+                      <Car className="h-4 w-4 text-blue-600" />
+                      <span>2. รายการสินค้า / รถยนต์ที่ส่งคืน (Items in Credit/Debit Note)</span>
+                      <Badge variant="outline" className="text-[11px] font-mono font-medium">
+                        {items.length} รายการ
+                      </Badge>
+                    </div>
                   <Button
                     size="sm"
                     variant="outline"
@@ -2017,9 +1988,9 @@ export default function APM150Page() {
 
 
           {/* ═════════════════════════════════════════════════════════════
-              STEP 3: เลือกใบรับของที่จะตัดหนี้ (AS/400 SCRDA2 / SCRN08 — Image 5)
+              STEP 2: เลือกใบรับของที่จะตัดหนี้ (AS/400 SCRDA2 / SCRN08 — Image 5)
           ═════════════════════════════════════════════════════════════ */}
-          {wizardStep === 3 && (
+          {wizardStep === 2 && (
             <div className="space-y-2.5">
               
               {/* Header Box (Matches AS/400 SCRCT2 from Image 5) */}
@@ -2291,7 +2262,18 @@ export default function APM150Page() {
                   className="h-7 text-xs gap-1.5 text-blue-700 dark:text-blue-400 border-blue-200 hover:bg-blue-50 font-medium"
                 >
                   <Search className="w-3.5 h-3.5" />
-                  <span>ค้นหารหัส (F2)</span>
+                  <span>ค้นหาผู้ขาย (F2)</span>
+                </Button>
+
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={handleOpenVehicleModal}
+                  className="h-7 text-xs gap-1.5 text-blue-700 dark:text-blue-400 border-blue-200 hover:bg-blue-50 font-medium"
+                >
+                  <Car className="w-3.5 h-3.5" />
+                  <span>ค้นหารถยนต์ (F4)</span>
                 </Button>
 
                 <Button
@@ -2323,7 +2305,7 @@ export default function APM150Page() {
                   onClick={handleProceedToStep2}
                   className="h-7 text-xs bg-blue-600 hover:bg-blue-700 text-white font-semibold gap-1.5 px-3 shadow-xs"
                 >
-                  <span>ไปขั้นตอนที่ 2 (Enter / F10)</span>
+                  <span>ไปขั้นตอนตัดยอดใบรับของ (Enter / F10)</span>
                   <ArrowRight className="w-3.5 h-3.5" />
                 </Button>
               </>
@@ -2339,40 +2321,6 @@ export default function APM150Page() {
                 >
                   <ArrowLeft className="w-3.5 h-3.5" />
                   <span>ย้อนกลับขั้นตอนที่ 1 (F12)</span>
-                </Button>
-
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={handleOpenVehicleModal}
-                  className="h-7 text-xs gap-1.5 text-blue-700 dark:text-blue-400 border-blue-200 hover:bg-blue-50 font-medium"
-                >
-                  <Search className="w-3.5 h-3.5" />
-                  <span>ค้นหารถยนต์ (F2)</span>
-                </Button>
-
-                <Button
-                  size="sm"
-                  onClick={handleProceedToStep3}
-                  className="h-7 text-xs bg-blue-600 hover:bg-blue-700 text-white font-semibold gap-1.5 px-3 shadow-xs"
-                >
-                  <span>เสร็จสิ้นรายการสินค้า (F1 / F10)</span>
-                  <ArrowRight className="w-3.5 h-3.5" />
-                </Button>
-              </>
-            )}
-
-            {wizardStep === 3 && (
-              <>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => setWizardStep(2)}
-                  className="h-7 text-xs gap-1.5"
-                >
-                  <ArrowLeft className="w-3.5 h-3.5" />
-                  <span>ย้อนกลับขั้นตอนที่ 2 (F12)</span>
                 </Button>
 
                 <Button

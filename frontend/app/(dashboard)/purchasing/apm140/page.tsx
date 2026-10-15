@@ -1203,10 +1203,6 @@ export default function APM140Page() {
                 >
                   <RefreshCw className={`mr-1 h-3 w-3 ${loading ? "animate-spin" : ""}`} /> รีเฟรช (F5)
                 </Button>
-
-                <span className="text-[11px] text-muted-foreground ml-2 hidden lg:inline shrink-0">
-                  (ดับเบิลคลิกแถวในตารางเพื่อดูรายละเอียด)
-                </span>
               </div>
 
               <Button
