@@ -239,10 +239,8 @@ export default function APM140Page() {
         handleOpenCreate()
       } else if (e.key === "F2" && !e.ctrlKey && !e.altKey) {
         e.preventDefault()
-        if (viewMode === "detail" && !isEditMode) {
+        if (viewMode === "detail") {
           handleOpenVendorModal()
-        } else if (viewMode === "detail" && isEditMode) {
-          setIsPrintModalOpen(true)
         }
       } else if (e.key === "F3") {
         e.preventDefault()
@@ -256,6 +254,11 @@ export default function APM140Page() {
         if (viewMode === "list") {
           fetchReceipts()
         }
+      } else if (e.key === "F8") {
+        e.preventDefault()
+        if (viewMode === "detail" && isEditMode) {
+          setIsPrintModalOpen(true)
+        }
       } else if (e.key === "F12") {
         e.preventDefault()
         if (viewMode === "detail") {
@@ -263,7 +266,7 @@ export default function APM140Page() {
         }
       } else if (e.key === "Enter" && !e.shiftKey && !e.ctrlKey && !e.altKey) {
         const tag = (e.target as HTMLElement)?.tagName?.toLowerCase()
-        if (viewMode === "detail" && tag !== "textarea" && tag !== "button" && !vendorModalOpen && !itemModalOpen && !isCancelModalOpen && !isPrintModalOpen && !isEditMode) {
+        if (viewMode === "detail" && tag !== "textarea" && tag !== "button" && !vendorModalOpen && !itemModalOpen && !isCancelModalOpen && !isPrintModalOpen && !submitting) {
           e.preventDefault()
           handleSaveReceipt()
         }
@@ -271,7 +274,7 @@ export default function APM140Page() {
     }
     window.addEventListener("keydown", handleKeyDown)
     return () => window.removeEventListener("keydown", handleKeyDown)
-  }, [viewMode, selectedReceiptNo, isEditMode, vendorModalOpen, itemModalOpen, isCancelModalOpen, isPrintModalOpen, formCompany, formBranch, formVendorCode, formLines])
+  }, [viewMode, selectedReceiptNo, isEditMode, vendorModalOpen, itemModalOpen, isCancelModalOpen, isPrintModalOpen, formCompany, formBranch, formVendorCode, formLines, submitting])
 
   // ─── HANDLERS ───────────────────────────────────────────────────────
   const handleOpenCreate = () => {
@@ -693,8 +696,13 @@ export default function APM140Page() {
         }))
       }
 
-      const res = await fetch(`${API_BASE}/api/purchasing/apm140/receipts`, {
-        method: "POST",
+      const url = isEditMode
+        ? `${API_BASE}/api/purchasing/apm140/receipts/${formReceiptNo}`
+        : `${API_BASE}/api/purchasing/apm140/receipts`
+      const method = isEditMode ? "PUT" : "POST"
+
+      const res = await fetch(url, {
+        method,
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload)
       })
@@ -706,7 +714,9 @@ export default function APM140Page() {
 
       setFeedbackMsg({
         type: "success",
-        text: `บันทึกใบรับสินค้าไม่อ้างอิง PO เลขที่ #${json.receipt_no} เรียบร้อยแล้ว`
+        text: isEditMode
+          ? `แก้ไขใบรับสินค้าไม่อ้างอิง PO เลขที่ #${formReceiptNo} เรียบร้อยแล้ว`
+          : `บันทึกใบรับสินค้าไม่อ้างอิง PO เลขที่ #${json.receipt_no} เรียบร้อยแล้ว`
       })
       await fetchReceipts()
       setViewMode("list")
@@ -1241,6 +1251,16 @@ export default function APM140Page() {
             </div>
 
             <div className="flex items-center gap-2">
+              <Button
+                size="sm"
+                disabled={submitting}
+                onClick={handleSaveReceipt}
+                className="h-8 bg-blue-600 hover:bg-blue-700 text-white font-medium text-xs gap-1.5 shadow-sm"
+              >
+                <Check className="h-3.5 w-3.5" />
+                {submitting ? "กำลังบันทึก..." : (isEditMode ? "บันทึกการแก้ไข (Enter)" : "บันทึก (Enter)")}
+              </Button>
+
               {isEditMode && selectedReceiptItem?.status === "A" && (
                 <Button
                   variant="outline"
@@ -1342,13 +1362,9 @@ export default function APM140Page() {
                   แผนก <span className="text-rose-500">*</span>
                 </label>
                 <select
-                  disabled={isEditMode}
                   value={formDeptCode}
                   onChange={(e) => setFormDeptCode(e.target.value)}
-                  className={cn(
-                    "w-full h-7 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-rose-500",
-                    isEditMode && "text-red-700 dark:text-red-400 font-bold bg-slate-50 dark:bg-slate-800/60 [&:disabled]:[-webkit-text-fill-color:currentColor]"
-                  )}
+                  className="w-full h-7 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-rose-500"
                 >
                   <option value="01">01 — แผนกจัดซื้อ/คลัง</option>
                   <option value="10">10 — แผนกขาย</option>
@@ -1373,7 +1389,7 @@ export default function APM140Page() {
                   value={formReceiptNo ? String(formReceiptNo) : "(ระบบรันอัตโนมัติ)"}
                   className={cn(
                     "h-7 text-xs font-mono font-bold bg-slate-50 dark:bg-slate-800/60 [&:disabled]:[-webkit-text-fill-color:currentColor]",
-                    isEditMode ? "text-red-700 dark:text-red-400" : "text-blue-600 dark:text-blue-400"
+                    isEditMode ? "!text-red-700 dark:!text-red-400 [&:disabled]:!opacity-100 [&:disabled]:[-webkit-text-fill-color:#b91c1c]" : "text-blue-600 dark:text-blue-400"
                   )}
                 />
               </div>
@@ -1384,7 +1400,6 @@ export default function APM140Page() {
                   วันที่รับของ (DD/MM/YY)
                 </label>
                 <AS400DatePicker
-                  disabled={isEditMode}
                   value={formReceiptDate}
                   onChange={(v) => {
                     setFormReceiptDate(v)
@@ -1405,19 +1420,16 @@ export default function APM140Page() {
                   <label className="text-slate-600 dark:text-slate-400 font-medium text-xs">
                     ผู้จำหน่าย / เจ้าหนี้ <span className="text-rose-500">*</span>
                   </label>
-                  {!isEditMode && (
-                    <button
-                      type="button"
-                      onClick={handleOpenVendorModal}
-                      className="text-[11px] text-blue-600 dark:text-blue-400 hover:text-blue-800 font-semibold hover:underline flex items-center gap-0.5 cursor-pointer"
-                    >
-                      <Search className="w-3 h-3" /> ค้นหาผู้ขาย (F2)
-                    </button>
-                  )}
+                  <button
+                    type="button"
+                    onClick={handleOpenVendorModal}
+                    className="text-[11px] text-blue-600 dark:text-blue-400 hover:text-blue-800 font-semibold hover:underline flex items-center gap-0.5 cursor-pointer"
+                  >
+                    <Search className="w-3 h-3" /> ค้นหาผู้ขาย (F2)
+                  </button>
                 </div>
                 <div className="flex gap-2">
                   <Input
-                    disabled={isEditMode}
                     value={formVendorCode}
                     onChange={(e) => setFormVendorCode(e.target.value)}
                     onBlur={handleVendorCodeBlur}
@@ -1432,10 +1444,7 @@ export default function APM140Page() {
                     }}
                     maxLength={5}
                     placeholder="รหัส"
-                    className={cn(
-                      "w-20 h-7 font-mono text-xs font-bold bg-white dark:bg-slate-800",
-                      isEditMode && "text-red-700 dark:text-red-400 [&:disabled]:[-webkit-text-fill-color:currentColor]"
-                    )}
+                    className="w-20 h-7 font-mono text-xs font-bold bg-white dark:bg-slate-800"
                   />
                   <Input
                     disabled
@@ -1450,7 +1459,6 @@ export default function APM140Page() {
               <div>
                 <label className="block text-slate-600 dark:text-slate-400 mb-1 font-medium text-xs">บุคคลติดต่อ</label>
                 <Input
-                  disabled={isEditMode}
                   maxLength={20}
                   value={formContactPerson}
                   onChange={(e) => setFormContactPerson(e.target.value)}
@@ -1464,7 +1472,6 @@ export default function APM140Page() {
                   เลขที่ใบส่งของ / ใบกำกับ <span className="text-rose-500">*</span>
                 </label>
                 <Input
-                  disabled={isEditMode}
                   maxLength={15}
                   value={formTaxInvoiceNo}
                   onChange={(e) => setFormTaxInvoiceNo(e.target.value)}
@@ -1476,7 +1483,6 @@ export default function APM140Page() {
               <div className="min-w-[105px]">
                 <label className="block text-slate-600 dark:text-slate-400 mb-1 font-medium text-xs">วันที่ใบส่งของ</label>
                 <AS400DatePicker
-                  disabled={isEditMode}
                   value={formTaxInvoiceDate}
                   onChange={setFormTaxInvoiceDate}
                   placeholder="DD/MM/YY"
@@ -1487,7 +1493,6 @@ export default function APM140Page() {
               <div>
                 <label className="block text-slate-600 dark:text-slate-400 mb-1 font-medium text-xs">คลังรับสินค้า</label>
                 <select
-                  disabled={isEditMode}
                   value={formWarehouse}
                   onChange={(e) => setFormWarehouse(e.target.value)}
                   className="w-full h-7 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 font-mono text-xs focus:outline-none focus:ring-1 focus:ring-rose-500"
@@ -1508,7 +1513,6 @@ export default function APM140Page() {
               <div>
                 <label className="block text-slate-600 dark:text-slate-400 mb-1 font-medium text-xs">ประเภทชำระ</label>
                 <select
-                  disabled={isEditMode}
                   value={formPaymentType}
                   onChange={(e) => {
                     const pt = e.target.value
@@ -1541,7 +1545,7 @@ export default function APM140Page() {
                 <div className="flex gap-1.5 items-center">
                   <Input
                     type="number"
-                    disabled={isEditMode || formPaymentType === "S"}
+                    disabled={formPaymentType === "S"}
                     value={formCreditTerm}
                     onChange={(e) => {
                       const days = Number(e.target.value) || 0
@@ -1553,7 +1557,7 @@ export default function APM140Page() {
                   />
                   <div className="flex-1 min-w-[95px]">
                     <AS400DatePicker
-                      disabled={isEditMode || formPaymentType === "S"}
+                      disabled={formPaymentType === "S"}
                       value={formDueDate}
                       onChange={setFormDueDate}
                       placeholder="DD/MM/YY"
@@ -1566,7 +1570,6 @@ export default function APM140Page() {
               <div>
                 <label className="block text-slate-600 dark:text-slate-400 mb-1 font-medium text-xs">สกุลเงิน</label>
                 <select
-                  disabled={isEditMode}
                   value={formCurrencyType}
                   onChange={(e) => {
                     const ct = e.target.value
@@ -1575,10 +1578,7 @@ export default function APM140Page() {
                       setFormExchangeRate(1.0000)
                     }
                   }}
-                  className={cn(
-                    "w-full h-7 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-mono focus:outline-none focus:ring-1 focus:ring-rose-500",
-                    isEditMode && "text-red-700 dark:text-red-400 font-bold [&:disabled]:[-webkit-text-fill-color:currentColor]"
-                  )}
+                  className="w-full h-7 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-mono focus:outline-none focus:ring-1 focus:ring-rose-500"
                 >
                   <option value="BHT">BHT — บาท</option>
                   <option value="USD">USD — ดอลลาร์</option>
@@ -1594,7 +1594,6 @@ export default function APM140Page() {
                   type="number"
                   step="0.0001"
                   min={0}
-                  disabled={isEditMode}
                   value={formExchangeRate}
                   onChange={(e) => setFormExchangeRate(Number(e.target.value) || 0)}
                   onFocus={(e) => e.target.select()}
@@ -1606,7 +1605,6 @@ export default function APM140Page() {
               <div>
                 <label className="block text-slate-600 dark:text-slate-400 mb-1 font-medium text-xs">การคิดภาษี (VAT)</label>
                 <select
-                  disabled={isEditMode}
                   value={formVatIncluded}
                   onChange={(e) => {
                     const val = e.target.value
@@ -1619,10 +1617,7 @@ export default function APM140Page() {
                       setFormVatRate(7.0)
                     }
                   }}
-                  className={cn(
-                    "w-full h-7 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs focus:outline-none focus:ring-1 focus:ring-rose-500",
-                    isEditMode && "text-red-700 dark:text-red-400 font-bold [&:disabled]:[-webkit-text-fill-color:currentColor]"
-                  )}
+                  className="w-full h-7 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs focus:outline-none focus:ring-1 focus:ring-rose-500"
                 >
                   <option value="E">แยกภาษี (Exclude)</option>
                   <option value="I">รวมภาษี (Include)</option>
@@ -1635,13 +1630,9 @@ export default function APM140Page() {
                 <div>
                   <label className="block text-slate-600 dark:text-slate-400 mb-1 font-medium text-xs">ประเภทภาษี</label>
                   <select
-                    disabled={isEditMode}
                     value={formVatType}
                     onChange={(e) => setFormVatType(e.target.value)}
-                    className={cn(
-                      "w-full h-7 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs focus:outline-none focus:ring-1 focus:ring-rose-500",
-                      isEditMode && "text-red-700 dark:text-red-400 font-bold [&:disabled]:[-webkit-text-fill-color:currentColor]"
-                    )}
+                    className="w-full h-7 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs focus:outline-none focus:ring-1 focus:ring-rose-500"
                   >
                     <option value="1">1 — ปกติ</option>
                     <option value="2">2 — ไม่ถึงกำหนด</option>
@@ -1676,28 +1667,26 @@ export default function APM140Page() {
                     className="h-7 text-xs w-48 bg-white dark:bg-slate-900 border-slate-300"
                   />
                 </div>
-                {!isEditMode && (
-                  <div className="flex items-center gap-2">
-                    <Button
-                      size="sm"
-                      type="button"
-                      onClick={() => handleOpenItemModal(formLines.length)}
-                      className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs h-7 px-3 flex items-center gap-1 font-medium"
-                    >
-                      <Plus className="w-3.5 h-3.5" />
-                      <span>+ เพิ่มรายการสินค้า</span>
-                    </Button>
-                    <Button
-                      size="sm"
-                      type="button"
-                      variant="outline"
-                      onClick={handleAddLine}
-                      className="text-xs h-7 px-2.5 text-slate-700 dark:text-slate-300 border-slate-300"
-                    >
-                      + เพิ่มแถวเปล่า
-                    </Button>
-                  </div>
-                )}
+                <div className="flex items-center gap-2">
+                  <Button
+                    size="sm"
+                    type="button"
+                    onClick={() => handleOpenItemModal(formLines.length)}
+                    className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs h-7 px-3 flex items-center gap-1 font-medium"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>+ เพิ่มรายการสินค้า</span>
+                  </Button>
+                  <Button
+                    size="sm"
+                    type="button"
+                    variant="outline"
+                    onClick={handleAddLine}
+                    className="text-xs h-7 px-2.5 text-slate-700 dark:text-slate-300 border-slate-300"
+                  >
+                    + เพิ่มแถวเปล่า
+                  </Button>
+                </div>
               </div>
             </div>
 
@@ -1719,38 +1708,36 @@ export default function APM140Page() {
                     <TableHead className="w-24 text-right px-1.5 py-1.5 text-[11px]">จำนวนเงิน (บาท)</TableHead>
                     <TableHead className="w-28 text-left px-1.5 py-1.5 text-[11px]">คำอธิบายรายการ</TableHead>
                     <TableHead className="w-20 text-center px-1 py-1.5 text-[11px]">สถานะ</TableHead>
-                    {!isEditMode && <TableHead className="w-8 text-center px-0.5 py-1.5 text-[11px]">ลบ</TableHead>}
+                    <TableHead className="w-8 text-center px-0.5 py-1.5 text-[11px]">ลบ</TableHead>
                   </TableRow>
                 </TableHeader>
 
                 <TableBody className="text-xs divide-y divide-slate-200 dark:divide-slate-800">
                   {displayedLines.length === 0 ? (
                     <TableRow>
-                      <TableCell colSpan={isEditMode ? 13 : 14} className="text-center py-10 text-slate-500">
+                      <TableCell colSpan={14} className="text-center py-10 text-slate-500">
                         <div className="flex flex-col items-center justify-center gap-2">
                           <span className="text-slate-500 font-medium">ยังไม่มีรายการสินค้า</span>
-                          {!isEditMode && (
-                            <div className="flex items-center gap-2 mt-1">
-                              <Button
-                                type="button"
-                                size="sm"
-                                onClick={() => handleOpenItemModal(formLines.length)}
-                                className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs h-7 px-3 flex items-center gap-1 font-medium"
-                              >
-                                <Plus className="w-3.5 h-3.5" />
-                                <span>+ กดเพื่อเลือกสินค้า</span>
-                              </Button>
-                              <Button
-                                type="button"
-                                size="sm"
-                                variant="outline"
-                                onClick={handleAddLine}
-                                className="text-xs h-7 px-3 text-slate-700 dark:text-slate-300"
-                              >
-                                + เพิ่มแถวเปล่า
-                              </Button>
-                            </div>
-                          )}
+                          <div className="flex items-center gap-2 mt-1">
+                            <Button
+                              type="button"
+                              size="sm"
+                              onClick={() => handleOpenItemModal(formLines.length)}
+                              className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs h-7 px-3 flex items-center gap-1 font-medium"
+                            >
+                              <Plus className="w-3.5 h-3.5" />
+                              <span>+ กดเพื่อเลือกสินค้า</span>
+                            </Button>
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              onClick={handleAddLine}
+                              className="text-xs h-7 px-3 text-slate-700 dark:text-slate-300"
+                            >
+                              + เพิ่มแถวเปล่า
+                            </Button>
+                          </div>
                         </div>
                       </TableCell>
                     </TableRow>
@@ -1770,7 +1757,6 @@ export default function APM140Page() {
                           <TableCell className="text-center px-1 py-1">
                             <div className="relative flex items-center">
                               <Input
-                                disabled={isEditMode}
                                 value={line.item_code}
                                 onChange={(e) => handleLineChange(originalIndex, "item_code", e.target.value)}
                                 onBlur={() => handleItemCodeBlur(originalIndex)}
@@ -1783,22 +1769,17 @@ export default function APM140Page() {
                                     handleOpenItemModal(originalIndex)
                                   }
                                 }}
-                                className={cn(
-                                  "h-7 text-xs font-mono font-bold text-center px-1 w-full bg-white dark:bg-slate-800",
-                                  isEditMode && "text-red-700 dark:text-red-400 [&:disabled]:[-webkit-text-fill-color:currentColor]"
-                                )}
+                                className="h-7 text-xs font-mono font-bold text-center px-1 w-full bg-white dark:bg-slate-800"
                               />
-                              {!isEditMode && (
-                                <button
-                                  type="button"
-                                  tabIndex={-1}
-                                  onClick={() => handleOpenItemModal(originalIndex)}
-                                  title="ค้นหาสินค้า (F4)"
-                                  className="absolute right-1 text-slate-400 hover:text-blue-600"
-                                >
-                                  <Search className="w-3 h-3" />
-                                </button>
-                              )}
+                              <button
+                                type="button"
+                                tabIndex={-1}
+                                onClick={() => handleOpenItemModal(originalIndex)}
+                                title="ค้นหาสินค้า (F4)"
+                                className="absolute right-1 text-slate-400 hover:text-blue-600"
+                              >
+                                <Search className="w-3 h-3" />
+                              </button>
                             </div>
                           </TableCell>
 
@@ -1817,7 +1798,6 @@ export default function APM140Page() {
                           {/* 4. รหัสสี */}
                           <TableCell className="text-center px-0.5 py-1">
                             <Input
-                              disabled={isEditMode}
                               value={line.color_code || ""}
                               maxLength={4}
                               onChange={(e) => handleLineChange(originalIndex, "color_code", e.target.value)}
@@ -1828,7 +1808,6 @@ export default function APM140Page() {
                           {/* 5. คัสซี / เลขตัวถัง */}
                           <TableCell className="text-center px-1 py-1">
                             <Input
-                              disabled={isEditMode}
                               value={line.chassis_no || ""}
                               maxLength={20}
                               onChange={(e) => handleLineChange(originalIndex, "chassis_no", e.target.value)}
@@ -1839,7 +1818,6 @@ export default function APM140Page() {
                           {/* 6. เลขเครื่อง */}
                           <TableCell className="text-center px-1 py-1">
                             <Input
-                              disabled={isEditMode}
                               value={line.engine_no || ""}
                               maxLength={20}
                               onChange={(e) => handleLineChange(originalIndex, "engine_no", e.target.value)}
@@ -1852,7 +1830,6 @@ export default function APM140Page() {
                             <Input
                               type="number"
                               min={1}
-                              disabled={isEditMode}
                               value={line.received_qty}
                               onChange={(e) => handleLineChange(originalIndex, "received_qty", Number(e.target.value) || 0)}
                               onFocus={(e) => e.target.select()}
@@ -1865,7 +1842,6 @@ export default function APM140Page() {
                             <Input
                               type="number"
                               min={0}
-                              disabled={isEditMode}
                               value={line.received_qty2 || 0}
                               onChange={(e) => handleLineChange(originalIndex, "received_qty2", Number(e.target.value) || 0)}
                               onFocus={(e) => e.target.select()}
@@ -1879,7 +1855,6 @@ export default function APM140Page() {
                               type="number"
                               step="0.01"
                               min={0}
-                              disabled={isEditMode}
                               value={line.unit_cost}
                               onChange={(e) => handleLineChange(originalIndex, "unit_cost", Number(e.target.value) || 0)}
                               onFocus={(e) => e.target.select()}
@@ -1893,7 +1868,6 @@ export default function APM140Page() {
                               type="number"
                               step="0.01"
                               min={0}
-                              disabled={isEditMode}
                               value={line.unit_cost2 || 0}
                               onChange={(e) => handleLineChange(originalIndex, "unit_cost2", Number(e.target.value) || 0)}
                               onFocus={(e) => e.target.select()}
@@ -1909,7 +1883,6 @@ export default function APM140Page() {
                           {/* 12. คำอธิบายรายการ */}
                           <TableCell className="text-left px-1.5 py-1">
                             <Input
-                              disabled={isEditMode}
                               value={line.notes || ""}
                               maxLength={25}
                               onChange={(e) => handleLineChange(originalIndex, "notes", e.target.value)}
@@ -1920,7 +1893,6 @@ export default function APM140Page() {
                           {/* 13. สถานะ */}
                           <TableCell className="text-center px-1 py-1">
                             <select
-                              disabled={isEditMode}
                               value={line.status || "A"}
                               onChange={(e) => handleLineChange(originalIndex, "status", e.target.value)}
                               className={cn(
@@ -1937,17 +1909,15 @@ export default function APM140Page() {
 
                           {/* 14. ลบ */}
                           <TableCell className="text-center px-0.5 py-1">
-                            {!isEditMode && (
-                              <Button
-                                size="sm"
-                                variant="ghost"
-                                type="button"
-                                onClick={() => handleRemoveLine(originalIndex)}
-                                className="h-6 w-6 p-0 mx-auto text-red-600 hover:text-red-700 hover:bg-red-50 flex items-center justify-center"
-                              >
-                                <Trash2 className="w-3.5 h-3.5" />
-                              </Button>
-                            )}
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              type="button"
+                              onClick={() => handleRemoveLine(originalIndex)}
+                              className="h-6 w-6 p-0 mx-auto text-red-600 hover:text-red-700 hover:bg-red-50 flex items-center justify-center"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </Button>
                           </TableCell>
                         </TableRow>
                       )
@@ -2039,17 +2009,15 @@ export default function APM140Page() {
               </Button>
             )}
 
-            {!isEditMode && (
-              <Button
-                size="sm"
-                disabled={submitting}
-                onClick={handleSaveReceipt}
-                className="h-8 bg-blue-600 hover:bg-blue-700 text-white font-medium text-xs gap-1.5 shadow-sm"
-              >
-                <Check className="h-3.5 w-3.5" />
-                {submitting ? "กำลังบันทึก..." : "บันทึก"}
-              </Button>
-            )}
+            <Button
+              size="sm"
+              disabled={submitting}
+              onClick={handleSaveReceipt}
+              className="h-8 bg-blue-600 hover:bg-blue-700 text-white font-medium text-xs gap-1.5 shadow-sm"
+            >
+              <Check className="h-3.5 w-3.5" />
+              {submitting ? "กำลังบันทึก..." : (isEditMode ? "บันทึกการแก้ไข (Enter)" : "บันทึก (Enter)")}
+            </Button>
 
             <Button
               variant="outline"

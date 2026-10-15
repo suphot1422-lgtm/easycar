@@ -1602,61 +1602,101 @@ def list_apm130_receipts(
 
     where_clause = " AND ".join(conditions)
 
+    # 1. Total Distinct Documents Count & Grand Total Amount
     sql_count = text(f"""
-        SELECT COUNT(*)
+        SELECT 
+            COUNT(DISTINCT (TRIM(m4."CMPOM4"), TRIM(m4."BRNOM4"), TRIM(m4."DCDOM4"), m4."DNOOM4")) AS total_docs,
+            COALESCE(SUM(COALESCE(m4."AC1OM4", m4."UC1OM4" * m4."QR1OM4", 0)), 0) AS total_amount
         FROM iszdta."BIKOM4" m4
         LEFT JOIN iszdta."BIKVM1" v ON TRIM(m4."VNOOM4") = TRIM(v."VNOVM1")
         LEFT JOIN iszdta."BIKPM1" p ON TRIM(m4."PRDOM4") = TRIM(p."ITNPM1")
         WHERE {where_clause}
     """)
-    total = db.execute(sql_count, params).scalar() or 0
+    totals_row = db.execute(sql_count, params).mappings().first()
+    total = totals_row["total_docs"] if totals_row else 0
+    total_received_amount = float(totals_row["total_amount"]) if totals_row else 0.0
 
+    # 2. Main Query: 1 Document = 1 Row Header Summary (Grouped by CMP, BRN, DCD, DNO)
     sql_data = text(f"""
+        WITH raw_lines AS (
+            SELECT 
+                m4."CMPOM4", m4."BRNOM4", m4."DCDOM4", m4."DNOOM4", m4."SEQOM4",
+                m4."DODOM4", m4."DEPOM4", m4."RNOOM4", m4."SEROM4", m4."VNOOM4",
+                m4."RDCOM4", m4."RDNOM4", m4."RDTOM4", m4."PRDOM4", m4."COLOM4",
+                m4."QO1OM4", m4."QR1OM4", m4."UC1OM4", m4."AC1OM4", m4."TWHOM4",
+                m4."USROM4", m4."STSOM4", m4."YAROM4",
+                v."TNMVM1", p."TN1PM1",
+                COALESCE(NULLIF(TRIM(pt1."VTEPT1"), ''), NULLIF(TRIM(m4."VTPOM4"), ''), '1') AS vat_type,
+                COALESCE(NULLIF(TRIM(m4."VTPOM4"), ''), (SELECT TRIM(ot."RECOT3") FROM iszdta."BIKOT3" ot WHERE ot."ORDOT3" = m4."RDNOM4" LIMIT 1), 'Y') AS vat_flag,
+                COALESCE(m4."AC1OM4", m4."UC1OM4" * m4."QR1OM4", 0) AS line_ac1,
+                ROUND(COALESCE(m4."UC1OM4", 0) * COALESCE(m4."QR1OM4", 0), 2) AS line_uc1_total
+            FROM iszdta."BIKOM4" m4
+            LEFT JOIN iszdta."BIKPT1" pt1 
+              ON TRIM(pt1."CMPPT1") = TRIM(m4."CMPOM4") 
+             AND TRIM(pt1."BRNPT1") = TRIM(m4."BRNOM4") 
+             AND pt1."DNOPT1" = m4."DNOOM4" 
+             AND TRIM(pt1."DCDPT1") = TRIM(m4."DCDOM4")
+            LEFT JOIN iszdta."BIKVM1" v ON TRIM(m4."VNOOM4") = TRIM(v."VNOVM1")
+            LEFT JOIN iszdta."BIKPM1" p ON TRIM(m4."PRDOM4") = TRIM(p."ITNPM1")
+            WHERE {where_clause}
+        ),
+        calculated_lines AS (
+            SELECT 
+                *,
+                CASE 
+                    WHEN ABS(line_ac1 - line_uc1_total) > 0.01 AND line_uc1_total > line_ac1 THEN line_ac1
+                    WHEN vat_flag = 'I' THEN ROUND(line_ac1 - (line_ac1 * 7.0 / 107.0), 2)
+                    WHEN vat_flag = 'N' THEN line_ac1
+                    ELSE line_ac1
+                END AS line_before_vat,
+                CASE 
+                    WHEN ABS(line_ac1 - line_uc1_total) > 0.01 AND line_uc1_total > line_ac1 THEN line_uc1_total
+                    WHEN vat_flag = 'I' THEN line_ac1
+                    WHEN vat_flag = 'N' THEN line_ac1
+                    ELSE ROUND(line_ac1 * 1.07, 2)
+                END AS line_after_vat
+            FROM raw_lines
+        )
         SELECT 
-            COALESCE(m4."STSOM4", 'A') AS status,
-            m4."YAROM4" AS fiscal_year,
-            TRIM(m4."CMPOM4") AS company_code,
-            TRIM(m4."BRNOM4") AS branch_code,
-            TRIM(m4."DCDOM4") AS doc_code,
-            m4."DNOOM4" AS receipt_no,
-            m4."SEQOM4" AS seq_no,
-            m4."DODOM4" AS receipt_date,
-            TRIM(m4."DEPOM4") AS dept_code,
-            TRIM(m4."RNOOM4") AS invoice_no,
-            TRIM(m4."SEROM4") AS chassis_no,
-            TRIM(m4."VNOOM4") AS vendor_code,
-            COALESCE(TRIM(v."TNMVM1"), 'ผู้จำหน่าย ' || TRIM(m4."VNOOM4")) AS vendor_name,
-            TRIM(m4."RDCOM4") AS po_doc_code,
-            m4."RDNOM4" AS po_no,
-            m4."RDTOM4" AS po_date,
-            TRIM(m4."PRDOM4") AS item_code,
-            COALESCE(TRIM(p."TN1PM1"), TRIM(m4."PRDOM4")) AS item_name,
-            TRIM(m4."COLOM4") AS color_code,
-            COALESCE(m4."QO1OM4", 0) AS order_qty,
-            COALESCE(m4."QR1OM4", 0) AS received_qty,
-            GREATEST(0, COALESCE(m4."QO1OM4", 0) - COALESCE(m4."QR1OM4", 0)) AS balance_qty,
-            COALESCE(m4."UC1OM4", 0) AS unit_cost,
-            COALESCE(m4."AC1OM4", m4."UC1OM4" * m4."QR1OM4", 0) AS received_amount,
-            TRIM(m4."TWHOM4") AS warehouse_code,
-            TRIM(m4."USROM4") AS created_by,
-            COALESCE(NULLIF(TRIM(pt1."VTEPT1"), ''), NULLIF(TRIM(m4."VTPOM4"), ''), '1') AS vat_type,
-            COALESCE(NULLIF(TRIM(m4."VTPOM4"), ''), (SELECT TRIM(ot."RECOT3") FROM iszdta."BIKOT3" ot WHERE ot."ORDOT3" = m4."RDNOM4" LIMIT 1), 'Y') AS vat_flag
-        FROM iszdta."BIKOM4" m4
-        LEFT JOIN iszdta."BIKPT1" pt1 
-          ON TRIM(pt1."CMPPT1") = TRIM(m4."CMPOM4") 
-         AND TRIM(pt1."BRNPT1") = TRIM(m4."BRNOM4") 
-         AND pt1."DNOPT1" = m4."DNOOM4" 
-         AND TRIM(pt1."DCDPT1") = TRIM(m4."DCDOM4")
-        LEFT JOIN iszdta."BIKVM1" v ON TRIM(m4."VNOOM4") = TRIM(v."VNOVM1")
-        LEFT JOIN iszdta."BIKPM1" p ON TRIM(m4."PRDOM4") = TRIM(p."ITNPM1")
-        WHERE {where_clause}
-        ORDER BY m4."DODOM4" DESC, m4."DNOOM4" DESC, m4."SEQOM4" ASC
+            CASE WHEN BOOL_OR(TRIM("STSOM4") = 'I') THEN 'I' ELSE 'A' END AS status,
+            MAX("YAROM4") AS fiscal_year,
+            TRIM("CMPOM4") AS company_code,
+            TRIM("BRNOM4") AS branch_code,
+            TRIM("DCDOM4") AS doc_code,
+            "DNOOM4" AS receipt_no,
+            1 AS seq_no,
+            COUNT(*) AS item_count,
+            MAX("DODOM4") AS receipt_date,
+            MAX(TRIM("DEPOM4")) AS dept_code,
+            MAX(TRIM("RNOOM4")) AS invoice_no,
+            MAX(TRIM("SEROM4")) AS chassis_no,
+            MAX(TRIM("VNOOM4")) AS vendor_code,
+            COALESCE(MAX(TRIM("TNMVM1")), 'ผู้จำหน่าย ' || MAX(TRIM("VNOOM4"))) AS vendor_name,
+            MAX(TRIM("RDCOM4")) AS po_doc_code,
+            MAX("RDNOM4") AS po_no,
+            MAX("RDTOM4") AS po_date,
+            MAX(TRIM("PRDOM4")) AS item_code,
+            COALESCE(MAX(TRIM("TN1PM1")), MAX(TRIM("PRDOM4"))) AS item_name,
+            MAX(TRIM("COLOM4")) AS color_code,
+            SUM(COALESCE("QO1OM4", 0)) AS order_qty,
+            SUM(COALESCE("QR1OM4", 0)) AS received_qty,
+            SUM(GREATEST(0, COALESCE("QO1OM4", 0) - COALESCE("QR1OM4", 0))) AS balance_qty,
+            AVG(COALESCE("UC1OM4", 0)) AS unit_cost,
+            SUM(line_ac1) AS received_amount,
+            SUM(line_before_vat) AS amount_before_vat,
+            SUM(line_after_vat) AS amount_after_vat,
+            MAX(TRIM("TWHOM4")) AS warehouse_code,
+            MAX(TRIM("USROM4")) AS created_by,
+            MAX(vat_type) AS vat_type,
+            MAX(vat_flag) AS vat_flag
+        FROM calculated_lines
+        GROUP BY TRIM("CMPOM4"), TRIM("BRNOM4"), TRIM("DCDOM4"), "DNOOM4"
+        ORDER BY MAX("DODOM4") DESC, "DNOOM4" DESC
         LIMIT :limit OFFSET :offset
     """)
 
     rows = db.execute(sql_data, params).mappings().fetchall()
     items = []
-    total_received_amount = 0.0
     total_before_vat = 0.0
     total_after_vat = 0.0
 
@@ -1669,32 +1709,14 @@ def list_apm130_receipts(
         it["balance_qty"] = int(it["balance_qty"])
         it["unit_cost"] = float(it["unit_cost"])
         it["received_amount"] = float(it["received_amount"])
-
-        ac1 = it["received_amount"]
-        uc1_total = round(it["unit_cost"] * float(it["received_qty"]), 2)
-        vat_f = (it.get("vat_flag") or "Y").strip().upper()
-
-        if abs(ac1 - uc1_total) > 0.01 and uc1_total > ac1:
-            # AC1 is recorded before VAT, UC1*qty is after VAT
-            before_vat = ac1
-            after_vat = uc1_total
-        elif vat_f == "I":
-            before_vat = round(ac1 - (ac1 * 7.0 / 107.0), 2)
-            after_vat = ac1
-        elif vat_f == "N":
-            before_vat = ac1
-            after_vat = ac1
-        else: # Y or E or blank
-            before_vat = ac1
-            after_vat = round(ac1 * 1.07, 2)
-
-        it["amount_before_vat"] = before_vat
-        it["amount_after_vat"] = after_vat
-        it["vat_flag"] = vat_f
+        it["amount_before_vat"] = float(it["amount_before_vat"])
+        it["amount_after_vat"] = float(it["amount_after_vat"])
+        it["vat_flag"] = (it.get("vat_flag") or "Y").strip()
         it["vat_type"] = (it.get("vat_type") or "1").strip()
-        total_received_amount += it["received_amount"]
-        total_before_vat += before_vat
-        total_after_vat += after_vat
+        it["item_count"] = int(it["item_count"])
+
+        total_before_vat += it["amount_before_vat"]
+        total_after_vat += it["amount_after_vat"]
         items.append(it)
 
     return {
@@ -3321,10 +3343,10 @@ def list_apm140_receipts(
 
     where_clause = " AND ".join(conditions)
 
-    # 1. Total Count & Sum of AC1PT1
+    # 1. Total Distinct Documents Count & Sum of AC1PT1
     sql_totals = text(f"""
         SELECT 
-            COUNT(*) AS total_count,
+            COUNT(DISTINCT (TRIM(pt1."CMPPT1"), TRIM(pt1."BRNPT1"), TRIM(pt1."DCDPT1"), pt1."DNOPT1")) AS total_count,
             COALESCE(SUM(pt1."AC1PT1"), 0) AS total_amount_sum
         FROM iszdta."BIKPT1" pt1
         LEFT JOIN iszdta."BIKVM1" v ON TRIM(pt1."VNOPT1") = TRIM(v."VNOVM1")
@@ -3335,44 +3357,46 @@ def list_apm140_receipts(
     total_count = totals["total_count"] if totals else 0
     total_amount_sum = float(totals["total_amount_sum"]) if totals else 0.0
 
-    # 2. Main Query sorted by DNOPT1 DESC, SEQPT1 ASC
+    # 2. Main Query: 1 Document = 1 Row Header Summary
     sql_main = text(f"""
         SELECT 
-            CASE WHEN TRIM(pt1."STSPT1") = 'I' THEN 'I' ELSE 'A' END AS status,
-            pt1."YARPT1" AS fiscal_year,
+            CASE WHEN BOOL_OR(TRIM(pt1."STSPT1") = 'I') THEN 'I' ELSE 'A' END AS status,
+            MAX(pt1."YARPT1") AS fiscal_year,
             TRIM(pt1."CMPPT1") AS company_code,
             TRIM(pt1."BRNPT1") AS branch_code,
             TRIM(pt1."DCDPT1") AS doc_code,
             pt1."DNOPT1" AS receipt_no,
-            pt1."SEQPT1" AS seq_no,
-            pt1."DODPT1" AS receipt_date,
-            TRIM(pt1."DEPPT1") AS department_code,
-            TRIM(pt1."RNOPT1") AS tax_invoice_no,
-            pt1."RDTPT1" AS tax_invoice_date,
-            TRIM(pt1."VNOPT1") AS vendor_code,
-            COALESCE(TRIM(v."TNMVM1"), 'ผู้จำหน่าย ' || TRIM(pt1."VNOPT1")) AS vendor_name,
-            TRIM(pt1."PRDPT1") AS item_code,
-            COALESCE(TRIM(p."TN1PM1"), TRIM(pt1."PRDPT1")) AS item_name,
-            TRIM(pt1."SERPT1") AS chassis_no,
-            TRIM(pt1."COLPT1") AS color_code,
-            COALESCE(TRIM(pt1."TWHPT1"), TRIM(pt1."FWHPT1"), 'W01') AS warehouse_code,
-            COALESCE(pt1."QR1PT1", 0) AS received_qty,
-            COALESCE(pt1."QR2PT1", 0) AS received_qty2,
-            COALESCE(pt1."UC1PT1", 0.0) AS unit_cost,
-            COALESCE(pt1."UC2PT1", 0.0) AS unit_cost2,
-            COALESCE(pt1."AC1PT1", 0.0) AS received_amount,
-            TRIM(pt1."TTPPT1") AS payment_type,
-            COALESCE(pt1."CRTPT1", 0) AS credit_term,
-            TRIM(pt1."VATPT1") AS vat_flag,
-            COALESCE(pt1."VPCPT1", 7.0) AS vat_rate,
-            COALESCE(pt1."VAMPT1", 0.0) AS vat_amount,
-            TRIM(pt1."NTEPT1") AS notes,
-            TRIM(pt1."USRPT1") AS created_by
+            1 AS seq_no,
+            COUNT(*) AS item_count,
+            MAX(pt1."DODPT1") AS receipt_date,
+            MAX(TRIM(pt1."DEPPT1")) AS department_code,
+            MAX(TRIM(pt1."RNOPT1")) AS tax_invoice_no,
+            MAX(pt1."RDTPT1") AS tax_invoice_date,
+            MAX(TRIM(pt1."VNOPT1")) AS vendor_code,
+            COALESCE(MAX(TRIM(v."TNMVM1")), 'ผู้จำหน่าย ' || MAX(TRIM(pt1."VNOPT1"))) AS vendor_name,
+            MAX(TRIM(pt1."PRDPT1")) AS item_code,
+            COALESCE(MAX(TRIM(p."TN1PM1")), MAX(TRIM(pt1."PRDPT1"))) AS item_name,
+            MAX(TRIM(pt1."SERPT1")) AS chassis_no,
+            MAX(TRIM(pt1."COLPT1")) AS color_code,
+            MAX(COALESCE(TRIM(pt1."TWHPT1"), TRIM(pt1."FWHPT1"), 'W01')) AS warehouse_code,
+            SUM(COALESCE(pt1."QR1PT1", 0)) AS received_qty,
+            SUM(COALESCE(pt1."QR2PT1", 0)) AS received_qty2,
+            AVG(COALESCE(pt1."UC1PT1", 0.0)) AS unit_cost,
+            AVG(COALESCE(pt1."UC2PT1", 0.0)) AS unit_cost2,
+            SUM(COALESCE(pt1."AC1PT1", 0.0)) AS received_amount,
+            MAX(TRIM(pt1."TTPPT1")) AS payment_type,
+            MAX(COALESCE(pt1."CRTPT1", 0)) AS credit_term,
+            MAX(TRIM(pt1."VATPT1")) AS vat_flag,
+            MAX(COALESCE(pt1."VPCPT1", 7.0)) AS vat_rate,
+            SUM(COALESCE(pt1."VAMPT1", 0.0)) AS vat_amount,
+            MAX(TRIM(pt1."NTEPT1")) AS notes,
+            MAX(TRIM(pt1."USRPT1")) AS created_by
         FROM iszdta."BIKPT1" pt1
         LEFT JOIN iszdta."BIKVM1" v ON TRIM(pt1."VNOPT1") = TRIM(v."VNOVM1")
         LEFT JOIN iszdta."BIKPM1" p ON TRIM(pt1."PRDPT1") = TRIM(p."ITNPM1")
         WHERE {where_clause}
-        ORDER BY pt1."DODPT1" DESC, pt1."DNOPT1" DESC, pt1."SEQPT1" ASC
+        GROUP BY TRIM(pt1."CMPPT1"), TRIM(pt1."BRNPT1"), TRIM(pt1."DCDPT1"), pt1."DNOPT1"
+        ORDER BY MAX(pt1."DODPT1") DESC, pt1."DNOPT1" DESC
         LIMIT :limit OFFSET :offset
     """)
 
@@ -3388,6 +3412,7 @@ def list_apm140_receipts(
             "doc_code": r["doc_code"],
             "receipt_no": r["receipt_no"],
             "seq_no": r["seq_no"],
+            "item_count": int(r["item_count"]),
             "receipt_date": r["receipt_date"],
             "receipt_date_formatted": format_as400_date_2digit(r["receipt_date"]),
             "department_code": r["department_code"],
@@ -3665,6 +3690,156 @@ def create_apm140_receipt(
     }
 
 
+@router.put("/apm140/receipts/{receipt_no}")
+def update_apm140_receipt(
+    receipt_no: int,
+    req: APM140ReceiptCreate,
+    db: Session = Depends(get_db),
+):
+    """
+    Update Goods Receipt without PO (AS/400 APM140 - BIKPT1)
+    """
+    if not req.items:
+        raise HTTPException(status_code=400, detail="กรุณาระบุรายการสินค้าอย่างน้อย 1 รายการ")
+
+    rec_date_num = parse_date_to_yymmdd(req.receipt_date)
+    if not rec_date_num:
+        raise HTTPException(status_code=400, detail="รูปแบบวันที่รับของไม่ถูกต้อง (DD/MM/YY)")
+
+    tax_date_num = parse_date_to_yymmdd(req.tax_invoice_date) if req.tax_invoice_date else 0
+
+    # Calculate due date numeric
+    due_date_num = parse_date_to_yymmdd(req.due_date) if req.due_date else 0
+    if not due_date_num and req.credit_term and rec_date_num:
+        try:
+            from datetime import date as dt_date, timedelta as dt_timedelta
+            y = int(str(rec_date_num)[:2]) + 2000
+            m = int(str(rec_date_num)[2:4])
+            d = int(str(rec_date_num)[4:6])
+            due_dt = dt_date(y, m, d) + dt_timedelta(days=int(req.credit_term))
+            due_date_num = int(due_dt.strftime("%y%m%d"))
+        except Exception:
+            due_date_num = 0
+
+    # Check if receipt exists
+    sql_check = text("""
+        SELECT "STSPT1"
+        FROM iszdta."BIKPT1"
+        WHERE "DNOPT1" = :receipt_no 
+          AND TRIM("CMPPT1") = :cmp 
+          AND TRIM("DCDPT1") = :dcd
+    """)
+    existing = db.execute(sql_check, {
+        "receipt_no": receipt_no,
+        "cmp": req.company_code.strip()[:2],
+        "dcd": req.doc_code.strip()[:3],
+    }).mappings().fetchall()
+
+    if not existing:
+        raise HTTPException(status_code=404, detail=f"ไม่พบใบรับสินค้า #{receipt_no}")
+
+    if any(line["STSPT1"] == "I" for line in existing):
+        raise HTTPException(status_code=400, detail=f"ใบรับสินค้า #{receipt_no} ถูกยกเลิกไปแล้ว ไม่สามารถแก้ไขได้")
+
+    # Delete existing lines for this receipt
+    sql_delete = text("""
+        DELETE FROM iszdta."BIKPT1"
+        WHERE "DNOPT1" = :receipt_no 
+          AND TRIM("CMPPT1") = :cmp 
+          AND TRIM("DCDPT1") = :dcd
+    """)
+    db.execute(sql_delete, {
+        "receipt_no": receipt_no,
+        "cmp": req.company_code.strip()[:2],
+        "dcd": req.doc_code.strip()[:3],
+    })
+
+    sql_insert_pt1 = text("""
+        INSERT INTO iszdta."BIKPT1" (
+            "STSPT1", "YARPT1", "CMPPT1", "BRNPT1", "DCDPT1",
+            "DNOPT1", "SEQPT1", "DODPT1", "DEPPT1", "RNOPT1",
+            "RDTPT1", "VNOPT1", "CPSPT1", "ORTPT1", "CRTPT1",
+            "DDTPT1", "TTPPT1", "PRDPT1", "COLPT1", "QO1PT1",
+            "QO2PT1", "QR1PT1", "QR2PT1", "CYTPT1", "CYRPT1",
+            "UC1PT1", "UC2PT1", "AC1PT1", "AC2PT1", "TWHPT1",
+            "VATPT1", "VPCPT1", "VAMPT1", "VTPPT1", "SERPT1",
+            "NTEPT1", "USRPT1"
+        ) VALUES (
+            'A', :fiscal_year, :cmp, :brn, :dcd,
+            :dn_no, :seq_no, :dod, :dep, :rno,
+            :rdt, :vno, :cps, :ort, :crt,
+            :ddt, :ttp, :prd, :col, :qo1,
+            :qo2, :qr1, :qr2, :cyt, :cyr,
+            :uc1, :uc2, :ac1, :ac2, :twh,
+            :vat, :vpc, :vam, :vtp, :ser,
+            :nte, :usr
+        )
+    """)
+
+    fiscal_year = int(str(rec_date_num)[:2])
+    vat_included = (req.vat_included or "E").strip().upper()
+    is_vat = (req.vat_flag == "Y") and (vat_included != "N")
+    vat_pct = float(req.vat_rate) if is_vat else 0.0
+    vtp_val = (req.vat_type or "1").strip()[:1] if is_vat else ""
+
+    for idx, item in enumerate(req.items, start=1):
+        line_total = round(item.received_qty * item.unit_cost, 2)
+        if not is_vat:
+            line_vat = 0.0
+        elif vat_included == "I":
+            line_vat = round(line_total * 7.0 / 107.0, 2)
+        else:  # "E"
+            line_vat = round(line_total * (vat_pct / 100.0), 2)
+
+        db.execute(sql_insert_pt1, {
+            "fiscal_year": fiscal_year,
+            "cmp": req.company_code.strip()[:2],
+            "brn": req.branch_code.strip()[:2],
+            "dcd": req.doc_code.strip()[:3],
+            "dn_no": receipt_no,
+            "seq_no": idx,
+            "dod": rec_date_num,
+            "dep": req.department_code.strip()[:2],
+            "rno": (req.tax_invoice_no or "").strip()[:15],
+            "rdt": tax_date_num,
+            "vno": req.vendor_code.strip()[:5],
+            "cps": (req.contact_person or "").strip()[:4],
+            "ort": (req.order_type or "P").strip()[:1],
+            "crt": req.credit_term or 0,
+            "ddt": due_date_num,
+            "ttp": (req.payment_type or "C").strip()[:1],
+            "prd": item.item_code.strip()[:20],
+            "col": (item.color_code or "").strip()[:4],
+            "qo1": item.received_qty,
+            "qo2": item.received_qty2,
+            "qr1": item.received_qty,
+            "qr2": item.received_qty2,
+            "cyt": (req.currency_type or "BHT").strip()[:3],
+            "cyr": float(req.exchange_rate or 1.0),
+            "uc1": item.unit_cost,
+            "uc2": item.unit_cost2,
+            "ac1": line_total,
+            "ac2": line_total,
+            "twh": (item.warehouse_code or req.warehouse_code or "W01").strip()[:3],
+            "vat": "Y" if is_vat else "N",
+            "vpc": vat_pct,
+            "vam": line_vat,
+            "vtp": vtp_val,
+            "ser": (item.chassis_no or "").strip()[:20],
+            "nte": (item.notes or "").strip()[:25],
+            "usr": "ADMIN",
+        })
+
+    db.commit()
+
+    return {
+        "success": True,
+        "receipt_no": receipt_no,
+        "doc_code": req.doc_code,
+        "message": f"แก้ไขใบรับสินค้าไม่อ้างอิง PO เลขที่ #{receipt_no} เรียบร้อยแล้ว",
+    }
+
+
 @router.post("/apm140/receipts/{receipt_no}/cancel")
 def cancel_apm140_receipt(
     receipt_no: int,
@@ -3910,7 +4085,11 @@ def get_apm135_car_order_detail(
             TRIM(COALESCE(ot3."RECOT3", '')) as receipt_flag,
             ot3."RDTOT3" as receipt_date,
             m4."DNOOM4" as receipt_no,
-            m4."DODOM4" as actual_receipt_date
+            m4."DODOM4" as actual_receipt_date,
+            TRIM(COALESCE(m4."RNOOM4", '')) as delivery_no,
+            m4."DDTOM4" as delivery_date,
+            TRIM(COALESCE(m4."DEPOM4", '')) as receiving_dept,
+            TRIM(COALESCE(m4."NTEOM4", '')) as notes
         FROM iszdta."BIKOT3" ot3
         LEFT JOIN iszdta."BIKVM1" v ON TRIM(ot3."VNOOT3") = TRIM(v."VNOVM1")
         LEFT JOIN iszdta."BIKPM1" p ON TRIM(ot3."PRDOT3") = TRIM(p."ITNPM1")
@@ -3926,6 +4105,7 @@ def get_apm135_car_order_detail(
     res["is_received"] = is_rec
     res["po_date_formatted"] = format_as400_date_2digit(res.get("po_date"))
     res["receipt_date_formatted"] = format_as400_date_2digit(res.get("actual_receipt_date") or res.get("receipt_date"))
+    res["delivery_date_formatted"] = format_as400_date_2digit(res.get("delivery_date")) if res.get("delivery_date") else ""
     res["unit_cost"] = float(res.get("unit_cost") or 0)
     return {"success": True, "car": res}
 
@@ -3978,12 +4158,12 @@ def receive_car_into_gd1(
             "STSOM4", "YAROM4", "CMPOM4", "BRNOM4", "DCDOM4", "DNOOM4", "SEQOM4",
             "DODOM4", "DEPOM4", "RCDOM4", "RNOOM4", "RSQOM4", "SEROM4", "VNOOM4",
             "PRDOM4", "COLOM4", "QO1OM4", "QR1OM4", "UC1OM4", "AC1OM4", "TWHOM4",
-            "RDCOM4", "RDNOM4", "RSEOM4", "RDTOM4", "DDTOM4", "USROM4"
+            "RDCOM4", "RDNOM4", "RSEOM4", "RDTOM4", "DDTOM4", "USROM4", "NTEOM4"
         ) VALUES (
             'A', 26, :cmp, :brn, '611', :receipt_no, 1,
             :dod, :dep, '501', :delivery_no, 1, :ser, :vno,
             :prd, :col, 1, 1, :uc1, :ac1, :twh,
-            '501', :po_no, :seq_no, :podt, :ddt, 'ADMIN'
+            '501', :po_no, :seq_no, :podt, :ddt, 'ADMIN', :nte
         )
     """)
     db.execute(sql_insert_m4, {
@@ -4004,6 +4184,7 @@ def receive_car_into_gd1(
         "seq_no": req.seq_no,
         "podt": int(order["ODTOT3"] or receipt_date_int),
         "ddt": delivery_date_int,
+        "nte": (req.notes or "").strip()[:25],
     })
 
     # 4. Update iszdta."BIKOT3" received status

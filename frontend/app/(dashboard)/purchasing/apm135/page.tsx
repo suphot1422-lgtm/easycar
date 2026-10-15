@@ -6,7 +6,7 @@ import {
   Car, Search, RefreshCw,
   ChevronLeft, ChevronRight, Check,
   Printer, AlertTriangle, Eye, Plus, Download,
-  FileText, Warehouse, CheckCircle2
+  FileText, Warehouse, CheckCircle2, ArrowLeft
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -18,7 +18,7 @@ import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow
 } from "@/components/ui/table"
 import { AS400DatePicker } from "@/components/ui/as400-date-picker"
-import { formatCurrency, thaiBahtText } from "@/lib/utils"
+import { formatCurrency, thaiBahtText, cn } from "@/lib/utils"
 import { exportReportToExcel } from "@/lib/report-exporter"
 import { useNavigationGuard } from "@/lib/navigation-guard"
 
@@ -771,44 +771,74 @@ export default function APM135Page() {
       {/* ─────────────────────────────────────────────────────────────
           SCREEN 2: หน้าบันทึกตรวจรับรถยนต์เข้าคลัง GD1 (Rule 10 Header Clean & Sticky Footer)
       ───────────────────────────────────────────────────────────── */}
+      {/* ─────────────────────────────────────────────────────────────
+          SCREEN 2: หน้าบันทึกตรวจรับรถยนต์เข้าคลัง GD1 (Unified 2-Section ERP Standard matching APM110 & APM140)
+      ───────────────────────────────────────────────────────────── */}
       {viewMode === "detail" && selectedCarItem && (
-        <div className="flex flex-col flex-1">
+        <div className="flex flex-col flex-1 pb-16">
           <div className="flex-1 p-4 max-w-[1400px] w-full mx-auto space-y-4">
             
-            {/* Header Title Bar (Rule 10: Clean Context Only — NO ACTION BUTTONS) */}
+            {/* Header Title Bar with Breadcrumb / Action Bar */}
             <div className="bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 px-4 py-2.5 shadow-xs flex items-center justify-between">
               <div className="flex items-center gap-3">
-                <div className="p-1.5 bg-rose-600/10 text-rose-600 rounded">
-                  <Car className="w-4 h-4" />
-                </div>
-                <div>
-                  <div className="flex items-center gap-2">
-                    <span className="font-bold text-sm text-slate-900 dark:text-white">
-                      {selectedCarItem.is_received
-                        ? `รายละเอียดการรับรถยนต์เข้า GD1 #${selectedCarItem.receipt_no}`
-                        : `บันทึกตรวจรับรถยนต์เข้าคลังสินค้า GD1 (PO #${selectedCarItem.po_no})`}
-                    </span>
-                    <Badge variant="outline" className="text-[10px] font-mono text-rose-600 bg-rose-500/10 border-rose-500/30">
-                      APM135
-                    </Badge>
-                  </div>
-                  <div className="text-[11px] text-slate-500">
-                    เลขคัสซี: <strong className="font-mono text-blue-600 dark:text-blue-400">{selectedCarItem.chassis_no}</strong> · รุ่น: <strong>{selectedCarItem.model_code}</strong> ({selectedCarItem.model_name})
-                  </div>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    setViewMode("list")
+                    setFeedbackMsg(null)
+                  }}
+                  className="h-8 text-xs gap-1.5"
+                >
+                  <ChevronLeft className="h-3.5 w-3.5" />
+                  ย้อนกลับหน้ารายการ (F12)
+                </Button>
+                <div className="h-4 w-px bg-slate-300 dark:bg-slate-700" />
+                <div className="flex items-center gap-2">
+                  <span className="font-bold text-slate-800 dark:text-slate-200 text-sm">
+                    {selectedCarItem.is_received
+                      ? `ใบรับรถยนต์เข้า GD1 #${selectedCarItem.receipt_no}`
+                      : `บันทึกตรวจรับรถยนต์เข้าคลังสินค้า GD1 (PO #${selectedCarItem.po_no})`}
+                  </span>
+                  <Badge variant="outline" className="text-[10px] font-mono text-rose-600 bg-rose-500/10 border-rose-500/30">
+                    APM135
+                  </Badge>
                 </div>
               </div>
 
               <div className="flex items-center gap-2">
                 <Badge
                   variant="outline"
-                  className={`text-[10px] font-bold px-2 py-0.5 ${
+                  className={`text-[10px] font-bold px-2.5 py-1 ${
                     selectedCarItem.is_received
                       ? "bg-emerald-50 text-emerald-700 border-emerald-300 dark:bg-emerald-950/40"
                       : "bg-amber-50 text-amber-700 border-amber-300 dark:bg-amber-950/40"
                   }`}
                 >
-                  {selectedCarItem.is_received ? "รับเข้า GD1 เรียบร้อย" : "รอดำเนินการรับเข้า GD1"}
+                  {selectedCarItem.is_received ? "✓ รับเข้า GD1 เรียบร้อย" : "● รอดำเนินการรับเข้า GD1"}
                 </Badge>
+
+                {!selectedCarItem.is_received ? (
+                  <Button
+                    size="sm"
+                    disabled={submitting}
+                    onClick={handleReceiveCar}
+                    className="h-8 bg-emerald-600 hover:bg-emerald-700 text-white font-medium text-xs gap-1.5 shadow-sm"
+                  >
+                    <Check className="h-3.5 w-3.5" />
+                    {submitting ? "กำลังบันทึก..." : "บันทึกตรวจรับเข้าคลัง GD1 (Enter)"}
+                  </Button>
+                ) : (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setIsPrintModalOpen(true)}
+                    className="h-8 text-xs gap-1.5 text-indigo-600 border-indigo-200 hover:bg-indigo-50"
+                  >
+                    <Printer className="h-3.5 w-3.5" />
+                    พิมพ์ใบรับรถยนต์ (PDF)
+                  </Button>
+                )}
               </div>
             </div>
 
@@ -823,37 +853,24 @@ export default function APM135Page() {
               </div>
             )}
 
-            {/* Form Box 1: Organization & Warehouse Header (Rule 5: Locked dark red bold) */}
-            <div className="bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 p-4 shadow-xs space-y-3 text-xs">
-              <div className="font-semibold text-slate-800 dark:text-slate-200 border-b pb-2 flex items-center gap-2">
-                <Warehouse className="h-4 w-4 text-rose-600" />
-                <span>ข้อมูลสังกัดและคลังรับสินค้า (AS/400 Warehouse GD1)</span>
+            {/* ─────────────────────────────────────────────────────────────
+                SECTION 1: ข้อมูลหัวเอกสารและใบส่งของ / ใบกำกับภาษี (ERP Compact h-7 6-Col Grid)
+            ───────────────────────────────────────────────────────────── */}
+            <div className="bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 p-4 shadow-sm space-y-3 text-xs">
+              <div className="font-semibold text-slate-800 dark:text-slate-200 border-b pb-2 flex items-center justify-between text-xs">
+                <div className="flex items-center gap-2">
+                  <FileText className="h-4 w-4 text-rose-600" />
+                  <span>1. ข้อมูลหัวเอกสารและใบส่งของ / ใบกำกับภาษี (AS/400 Header)</span>
+                </div>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
-                {/* Company */}
+              {/* Row 1: Document / Company / Branch / Dept / Receipt No / Receipt Date (6 columns) */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
+                {/* 1. รหัสเอกสารรับ */}
                 <div>
-                  <label className="text-slate-500 font-medium block mb-1">บริษัท:</label>
-                  <Input
-                    disabled
-                    value="99 — บ.ระยองอีซูซุเซลส์ จก."
-                    className={lockedInputClass}
-                  />
-                </div>
-
-                {/* Branch */}
-                <div>
-                  <label className="text-slate-500 font-medium block mb-1">สาขา:</label>
-                  <Input
-                    disabled
-                    value="00 — สำนักงานใหญ่"
-                    className={lockedInputClass}
-                  />
-                </div>
-
-                {/* Document Code */}
-                <div>
-                  <label className="text-slate-500 font-medium block mb-1">รหัสเอกสารการรับ:</label>
+                  <label className="text-slate-600 dark:text-slate-400 font-medium block mb-1 text-xs">
+                    รหัสเอกสารรับ <span className="text-rose-500">*</span>
+                  </label>
                   <Input
                     disabled
                     value="611 — ใบรับรถยนต์เข้าคลัง GD1"
@@ -861,31 +878,99 @@ export default function APM135Page() {
                   />
                 </div>
 
-                {/* Warehouse */}
+                {/* 2. รหัสบริษัท */}
                 <div>
-                  <label className="text-slate-500 font-medium block mb-1">คลังสินค้าปลายทาง:</label>
+                  <label className="text-slate-600 dark:text-slate-400 font-medium block mb-1 text-xs">
+                    รหัสบริษัท <span className="text-rose-500">*</span>
+                  </label>
                   <Input
                     disabled
-                    value="GD1 — คลังรถยนต์ GD1"
+                    value="99 — บ.ระยองอีซูซุเซลส์ จก."
                     className={lockedInputClass}
                   />
                 </div>
-              </div>
-            </div>
 
-            {/* Form Box 2: PO & Vehicle Details (Rule 5: Locked dark red bold) */}
-            <div className="bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 p-4 shadow-xs space-y-3 text-xs">
-              <div className="font-semibold text-slate-800 dark:text-slate-200 border-b pb-2 flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <Car className="h-4 w-4 text-blue-600" />
-                  <span>ข้อมูลใบสั่งซื้อและรายละเอียดตัวรถ</span>
+                {/* 3. รหัสสาขา */}
+                <div>
+                  <label className="text-slate-600 dark:text-slate-400 font-medium block mb-1 text-xs">
+                    รหัสสาขา <span className="text-rose-500">*</span>
+                  </label>
+                  <Input
+                    disabled
+                    value="00 — สำนักงานใหญ่"
+                    className={lockedInputClass}
+                  />
+                </div>
+
+                {/* 4. แผนกตรวจรับ */}
+                <div>
+                  <label className="text-slate-600 dark:text-slate-400 font-medium block mb-1 text-xs">
+                    แผนกตรวจรับ <span className="text-rose-500">*</span>
+                  </label>
+                  <select
+                    disabled={selectedCarItem.is_received}
+                    value={formDeptCode}
+                    onChange={(e) => setFormDeptCode(e.target.value)}
+                    className="w-full h-7 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-rose-500 cursor-pointer"
+                  >
+                    <option value="01">01 — แผนกจัดซื้อ/คลัง</option>
+                    <option value="10">10 — แผนกขาย</option>
+                    <option value="20">20 — แผนกบริการ</option>
+                  </select>
+                </div>
+
+                {/* 5. เลขที่ใบรับของ */}
+                <div>
+                  <label className="text-slate-600 dark:text-slate-400 font-medium block mb-1 text-xs">
+                    เลขที่ใบรับของ
+                  </label>
+                  <Input
+                    disabled
+                    value={selectedCarItem.receipt_no ? String(selectedCarItem.receipt_no) : "(ออกให้อัตโนมัติ)"}
+                    className={lockedInputClass}
+                  />
+                </div>
+
+                {/* 6. วันที่ตรวจรับเข้า GD1 */}
+                <div>
+                  <label className="text-slate-600 dark:text-slate-400 font-medium block mb-1 text-xs">
+                    วันที่ตรวจรับเข้า GD1 <span className="text-rose-500">*</span>
+                  </label>
+                  <AS400DatePicker
+                    disabled={selectedCarItem.is_received}
+                    value={formReceiptDate}
+                    onChange={setFormReceiptDate}
+                    placeholder="DD/MM/YY"
+                  />
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
-                {/* PO No */}
+              {/* Row 2: ผู้จำหน่าย / เลขที่ PO / วันที่ PO / เลขที่ใบส่งของ / วันที่ใบส่งของ / คลังรับสินค้า */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3 pt-2 border-t border-slate-100 dark:border-slate-800">
+                {/* 7. ผู้จำหน่าย / เจ้าหนี้ */}
+                <div className="sm:col-span-2 md:col-span-2 lg:col-span-2">
+                  <label className="text-slate-600 dark:text-slate-400 font-medium block mb-1 text-xs">
+                    ผู้จำหน่าย / เจ้าหนี้ <span className="text-rose-500">*</span>
+                  </label>
+                  <div className="flex gap-2">
+                    <Input
+                      disabled
+                      value={selectedCarItem.vendor_code}
+                      className={`w-20 ${lockedInputClass}`}
+                    />
+                    <Input
+                      disabled
+                      value={selectedCarItem.vendor_name}
+                      className={`flex-1 ${lockedInputClass}`}
+                    />
+                  </div>
+                </div>
+
+                {/* 8. เลขที่ใบสั่งซื้อ (P/O) */}
                 <div>
-                  <label className="text-slate-500 font-medium block mb-1">เลขที่ใบสั่งซื้อ (P/O):</label>
+                  <label className="text-slate-600 dark:text-slate-400 font-medium block mb-1 text-xs">
+                    เลขที่ใบสั่งซื้อ (P/O)
+                  </label>
                   <Input
                     disabled
                     value={String(selectedCarItem.po_no)}
@@ -893,9 +978,11 @@ export default function APM135Page() {
                   />
                 </div>
 
-                {/* PO Date */}
+                {/* 9. วันที่สั่งซื้อ */}
                 <div>
-                  <label className="text-slate-500 font-medium block mb-1">วันที่สั่งซื้อ:</label>
+                  <label className="text-slate-600 dark:text-slate-400 font-medium block mb-1 text-xs">
+                    วันที่สั่งซื้อ
+                  </label>
                   <Input
                     disabled
                     value={selectedCarItem.po_date_formatted || "-"}
@@ -903,177 +990,222 @@ export default function APM135Page() {
                   />
                 </div>
 
-                {/* Vendor */}
-                <div className="md:col-span-2">
-                  <label className="text-slate-500 font-medium block mb-1">ผู้จำหน่าย / เจ้าหนี้:</label>
-                  <Input
-                    disabled
-                    value={`${selectedCarItem.vendor_code} — ${selectedCarItem.vendor_name}`}
-                    className={lockedInputClass}
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
-                {/* Chassis No (Primary Key) */}
+                {/* 10. เลขที่ใบส่งของ / ใบกำกับภาษี */}
                 <div>
-                  <label className="text-slate-500 font-medium block mb-1">เลขตัวถัง / แชสซี:</label>
-                  <Input
-                    disabled
-                    value={selectedCarItem.chassis_no}
-                    className={lockedInputClass}
-                  />
-                </div>
-
-                {/* Engine No */}
-                <div>
-                  <label className="text-slate-500 font-medium block mb-1">เลขเครื่องยนต์:</label>
-                  <Input
-                    disabled
-                    value={selectedCarItem.engine_no || "-"}
-                    className={lockedInputClass}
-                  />
-                </div>
-
-                {/* Model Code */}
-                <div>
-                  <label className="text-slate-500 font-medium block mb-1">รหัสรุ่นสินค้า:</label>
-                  <Input
-                    disabled
-                    value={selectedCarItem.model_code}
-                    className={lockedInputClass}
-                  />
-                </div>
-
-                {/* Model Name */}
-                <div>
-                  <label className="text-slate-500 font-medium block mb-1">ชื่อรุ่นสินค้า:</label>
-                  <Input
-                    disabled
-                    value={selectedCarItem.model_name}
-                    className={lockedInputClass}
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
-                {/* Color Code */}
-                <div>
-                  <label className="text-slate-500 font-medium block mb-1">รหัสสี:</label>
-                  <Input
-                    disabled
-                    value={selectedCarItem.color_code || "-"}
-                    className={lockedInputClass}
-                  />
-                </div>
-
-                {/* Qty */}
-                <div>
-                  <label className="text-slate-500 font-medium block mb-1">จำนวนคัน:</label>
-                  <Input
-                    disabled
-                    value="1 คัน"
-                    className={lockedInputClass}
-                  />
-                </div>
-
-                {/* Unit Cost */}
-                <div>
-                  <label className="text-slate-500 font-medium block mb-1">ราคาทุนตามบัญชี:</label>
-                  <Input
-                    disabled
-                    value={`${formatCurrency(selectedCarItem.unit_cost)} บาท`}
-                    className={lockedInputClass}
-                  />
-                </div>
-
-                {/* Receipt Voucher No */}
-                <div>
-                  <label className="text-slate-500 font-medium block mb-1">เลขที่ใบรับของ (R.V.):</label>
-                  <Input
-                    disabled
-                    value={selectedCarItem.receipt_no ? `#${selectedCarItem.receipt_no}` : "(ระบบจะออกให้อัตโนมัติเมื่อกดบันทึก)"}
-                    className={lockedInputClass}
-                  />
-                </div>
-              </div>
-            </div>
-
-            {/* Form Box 3: Goods Receipt Entry into GD1 (Rule 5: Compact h-7 & No Placeholders) */}
-            <div className="bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 p-4 shadow-xs space-y-3 text-xs">
-              <div className="font-semibold text-slate-800 dark:text-slate-200 border-b pb-2 flex items-center gap-2">
-                <FileText className="h-4 w-4 text-emerald-600" />
-                <span>บันทึกการตรวจรับเข้าคลัง GD1</span>
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
-                {/* Receipt Date */}
-                <div>
-                  <label className="text-slate-500 font-medium block mb-1">วันที่ตรวจรับเข้า GD1:</label>
-                  <AS400DatePicker
-                    disabled={selectedCarItem.is_received}
-                    value={formReceiptDate}
-                    onChange={setFormReceiptDate}
-                    className="h-7 text-xs font-mono"
-                  />
-                </div>
-
-                {/* Delivery No / Invoice */}
-                <div>
-                  <label className="text-slate-500 font-medium block mb-1">เลขที่ใบส่งของ / ใบกำกับภาษี:</label>
+                  <label className="text-slate-600 dark:text-slate-400 font-medium block mb-1 text-xs">
+                    เลขที่ใบส่งของ / ใบกำกับ <span className="text-rose-500">*</span>
+                  </label>
                   <Input
                     disabled={selectedCarItem.is_received}
                     maxLength={15}
                     value={formDeliveryNo}
                     onChange={(e) => setFormDeliveryNo(e.target.value)}
-                    className="h-7 text-xs font-mono"
+                    className="h-7 text-xs font-mono font-medium bg-white dark:bg-slate-800"
                   />
                 </div>
 
-                {/* Delivery Date */}
+                {/* 11. วันที่ใบส่งของ */}
                 <div>
-                  <label className="text-slate-500 font-medium block mb-1">วันที่ใบส่งของ:</label>
+                  <label className="text-slate-600 dark:text-slate-400 font-medium block mb-1 text-xs">
+                    วันที่ใบส่งของ
+                  </label>
                   <AS400DatePicker
                     disabled={selectedCarItem.is_received}
                     value={formDeliveryDate}
                     onChange={setFormDeliveryDate}
-                    className="h-7 text-xs font-mono"
+                    placeholder="DD/MM/YY"
                   />
-                </div>
-
-                {/* Department */}
-                <div>
-                  <label className="text-slate-500 font-medium block mb-1">แผนกตรวจรับ:</label>
-                  <select
-                    disabled={selectedCarItem.is_received}
-                    value={formDeptCode}
-                    onChange={(e) => setFormDeptCode(e.target.value)}
-                    className="w-full h-7 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 text-xs"
-                  >
-                    <option value="01">01 — แผนกทั่วไป</option>
-                    <option value="10">10 — แผนกขาย</option>
-                    <option value="20">20 — แผนกบริการ</option>
-                  </select>
                 </div>
               </div>
 
-              <div>
-                <label className="text-slate-500 font-medium block mb-1">บันทึกช่วยจำ / หมายเหตุ:</label>
-                <Input
-                  disabled={selectedCarItem.is_received}
-                  maxLength={40}
-                  value={formNotes}
-                  onChange={(e) => setFormNotes(e.target.value)}
-                  className="h-7 text-xs"
-                />
+              {/* Row 3: คลังสินค้าปลายทาง & บันทึกช่วยจำ */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3 pt-2 border-t border-slate-100 dark:border-slate-800">
+                {/* 12. คลังสินค้าปลายทาง */}
+                <div>
+                  <label className="text-slate-600 dark:text-slate-400 font-medium block mb-1 text-xs">
+                    คลังสินค้าปลายทาง <span className="text-rose-500">*</span>
+                  </label>
+                  <Input
+                    disabled
+                    value="GD1 — คลังรถยนต์ GD1"
+                    className={lockedInputClass}
+                  />
+                </div>
+
+                {/* 13. บันทึกช่วยจำ / หมายเหตุ */}
+                <div className="sm:col-span-2 md:col-span-2 lg:col-span-5">
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="text-slate-600 dark:text-slate-400 font-medium text-xs">
+                      บันทึกช่วยจำ / หมายเหตุการตรวจรับ
+                    </label>
+                    <div className="flex items-center gap-1">
+                      {["ตรวจรับรถสภาพสมบูรณ์", "เอกสารส่งมอบครบถ้วน", "ตรวจสอบเลขตัวถัง/เครื่องตรงตาม PO"].map((chip) => (
+                        <button
+                          key={chip}
+                          type="button"
+                          disabled={selectedCarItem.is_received}
+                          onClick={() => setFormNotes(chip)}
+                          className="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 transition-colors"
+                        >
+                          {chip}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <Input
+                    disabled={selectedCarItem.is_received}
+                    maxLength={50}
+                    value={formNotes}
+                    onChange={(e) => setFormNotes(e.target.value)}
+                    className="h-7 text-xs bg-white dark:bg-slate-800"
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* ─────────────────────────────────────────────────────────────
+                SECTION 2: รายการรถยนต์ในใบรับ (Vehicle Line Items Table & Summary)
+            ───────────────────────────────────────────────────────────── */}
+            <div className="bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden text-xs">
+              <div className="p-3 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between bg-slate-50 dark:bg-slate-800/50">
+                <div className="flex items-center gap-2">
+                  <Car className="h-4 w-4 text-blue-600" />
+                  <span className="font-semibold text-slate-800 dark:text-slate-200">
+                    2. รายการรถยนต์ในใบรับ (Vehicle Line Items)
+                  </span>
+                  <Badge variant="secondary" className="text-[11px] font-mono">
+                    1 รายการ
+                  </Badge>
+                </div>
+              </div>
+
+              <div className="overflow-x-auto">
+                <Table className="text-xs border-collapse">
+                  <TableHeader>
+                    <TableRow className="bg-slate-100/75 dark:bg-slate-800/80 text-[11px] font-semibold text-slate-700 dark:text-slate-300">
+                      <TableHead className="w-10 text-center px-2 py-2">ลำดับ</TableHead>
+                      <TableHead className="w-28 px-2 py-2">รหัสสินค้า</TableHead>
+                      <TableHead className="min-w-[180px] px-2 py-2">ชื่อรุ่นสินค้า / รายละเอียด</TableHead>
+                      <TableHead className="w-20 text-center px-2 py-2">รหัสสี</TableHead>
+                      <TableHead className="min-w-[150px] px-2 py-2">คัสซี / เลขตัวถัง</TableHead>
+                      <TableHead className="w-28 px-2 py-2">เลขเครื่องยนต์</TableHead>
+                      <TableHead className="w-16 text-right px-2 py-2">จำนวนสั่ง</TableHead>
+                      <TableHead className="w-16 text-right px-2 py-2">จำนวนรับ</TableHead>
+                      <TableHead className="w-24 text-right px-2 py-2">ราคา/หน่วย</TableHead>
+                      <TableHead className="w-28 text-right px-2 py-2 font-bold">จำนวนเงิน (บาท)</TableHead>
+                      <TableHead className="w-16 text-center px-2 py-2">คลัง</TableHead>
+                      <TableHead className="w-24 text-center px-2 py-2">สถานะ</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    <TableRow className="hover:bg-slate-50/50 dark:hover:bg-slate-800/50">
+                      <TableHead className="text-center font-mono text-slate-500 py-2">1</TableHead>
+                      <TableCell className="font-mono font-bold text-red-700 dark:text-red-400 py-2">
+                        {selectedCarItem.model_code}
+                      </TableCell>
+                      <TableCell className="font-medium text-slate-800 dark:text-slate-200 py-2">
+                        {selectedCarItem.model_name}
+                      </TableCell>
+                      <TableCell className="text-center font-mono py-2">
+                        {selectedCarItem.color_code || "-"}
+                      </TableCell>
+                      <TableCell className="font-mono font-bold text-blue-600 dark:text-blue-400 py-2">
+                        {selectedCarItem.chassis_no}
+                      </TableCell>
+                      <TableCell className="font-mono text-slate-700 dark:text-slate-300 py-2">
+                        {selectedCarItem.engine_no || "-"}
+                      </TableCell>
+                      <TableCell className="text-right font-mono py-2">
+                        1
+                      </TableCell>
+                      <TableCell className="text-right font-mono font-bold text-emerald-600 py-2">
+                        1
+                      </TableCell>
+                      <TableCell className="text-right font-mono py-2">
+                        {formatCurrency(selectedCarItem.unit_cost)}
+                      </TableCell>
+                      <TableCell className="text-right font-mono font-bold text-slate-900 dark:text-slate-100 py-2">
+                        {formatCurrency(selectedCarItem.unit_cost)}
+                      </TableCell>
+                      <TableCell className="text-center font-mono font-bold text-indigo-600 py-2">
+                        GD1
+                      </TableCell>
+                      <TableCell className="text-center py-2">
+                        <Badge
+                          variant="outline"
+                          className={cn(
+                            "text-[10px] font-bold px-2 py-0.5",
+                            selectedCarItem.is_received
+                              ? "bg-emerald-50 text-emerald-700 border-emerald-300 dark:bg-emerald-950/40"
+                              : "bg-amber-50 text-amber-700 border-amber-300 dark:bg-amber-950/40"
+                          )}
+                        >
+                          {selectedCarItem.is_received ? "ตรวจรับแล้ว" : "รอดำเนินการ"}
+                        </Badge>
+                      </TableCell>
+                    </TableRow>
+                  </TableBody>
+                </Table>
+              </div>
+
+              {/* Totals Summary Footer matching APM110 / APM140 */}
+              <div className="bg-slate-50 dark:bg-slate-800/60 border-t border-slate-200 dark:border-slate-700 p-4">
+                <div className="flex flex-col md:flex-row items-center justify-between gap-4">
+                  {/* Thai Baht text on Left */}
+                  <div className="flex items-center gap-2">
+                    <span className="font-semibold text-slate-600 dark:text-slate-400 text-xs">จำนวนเงินตัวอักษร:</span>
+                    <span className="font-bold text-blue-700 dark:text-blue-300 text-xs sm:text-sm">
+                      ( {thaiBahtText(Math.round(selectedCarItem.unit_cost * 1.07 * 100) / 100)} )
+                    </span>
+                  </div>
+
+                  {/* 4 Summary Boxes on Right */}
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 w-full md:w-auto text-xs">
+                    <div className="flex flex-col gap-0.5 p-2 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-right">
+                      <span className="text-[10px] text-slate-500">
+                        มูลค่าสินค้าก่อนภาษี
+                      </span>
+                      <span className="font-mono font-bold text-xs text-slate-900 dark:text-slate-100">
+                        {formatCurrency(selectedCarItem.unit_cost)}
+                      </span>
+                    </div>
+
+                    <div className="flex flex-col gap-0.5 p-2 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-right">
+                      <span className="text-[10px] text-slate-500">
+                        ส่วนลด
+                      </span>
+                      <span className="font-mono font-bold text-xs text-slate-500">
+                        0.00
+                      </span>
+                    </div>
+
+                    <div className="flex flex-col gap-0.5 p-2 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-right">
+                      <span className="text-[10px] text-slate-500">
+                        ภาษีมูลค่าเพิ่ม (7%)
+                      </span>
+                      <span className="font-mono font-bold text-xs text-slate-900 dark:text-slate-100">
+                        {formatCurrency(Math.round(selectedCarItem.unit_cost * 0.07 * 100) / 100)}
+                      </span>
+                    </div>
+
+                    <div className="flex flex-col gap-0.5 p-2 rounded bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800 text-right">
+                      <span className="text-[10px] text-blue-600 dark:text-blue-400 font-semibold">
+                        รวมเงินทั้งสิ้น
+                      </span>
+                      <span className="font-mono font-bold text-xs text-blue-700 dark:text-blue-300">
+                        {formatCurrency(Math.round(selectedCarItem.unit_cost * 1.07 * 100) / 100)}
+                      </span>
+                    </div>
+                  </div>
+                </div>
               </div>
             </div>
 
           </div>
 
-          {/* Sticky Footer Bar for Screen 2 (Rule 10: Single Source of Actions with Exit F3 on Rightmost) */}
-          <div className="fixed bottom-0 left-0 right-0 z-40 bg-white/95 dark:bg-slate-900/95 backdrop-blur-xs border-t border-slate-200 dark:border-slate-800 py-2 px-6 shadow-md flex items-center justify-between text-xs">
-            <div className="flex items-center gap-2">
+          {/* Sticky Footer Bar for Screen 2 */}
+          <footer className="fixed bottom-0 left-0 right-0 z-40 bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 px-4 py-2 flex items-center justify-between shadow-lg">
+            <div className="flex items-center gap-4 text-xs">
               <Button
                 variant="outline"
                 size="sm"
@@ -1081,44 +1213,61 @@ export default function APM135Page() {
                   setViewMode("list")
                   setFeedbackMsg(null)
                 }}
-                className="h-7 text-xs px-3"
+                className="h-8 text-xs gap-1.5"
               >
-                ย้อนกลับ (F12)
+                <ArrowLeft className="h-3.5 w-3.5" />
+                กลับหน้าเดิม
               </Button>
+              <span className="text-slate-500 font-mono text-[11px] hidden sm:inline">
+                Entry User : Admin : {formReceiptDate || "15/10/26"} | Edit User : - - : -
+              </span>
+            </div>
 
+            <div className="flex items-center gap-2">
               {!selectedCarItem.is_received ? (
                 <Button
                   size="sm"
                   onClick={handleReceiveCar}
                   disabled={submitting}
-                  className="h-7 text-xs px-3 bg-emerald-600 hover:bg-emerald-700 text-white font-medium shadow-xs"
+                  className="h-8 text-xs bg-emerald-600 hover:bg-emerald-700 text-white font-medium gap-1.5 shadow-sm"
                 >
-                  <Check className="mr-1.5 h-3.5 w-3.5" />
-                  {submitting ? "กำลังบันทึก..." : "บันทึกตรวจรับเข้าคลัง GD1 (F10)"}
+                  <Check className="h-3.5 w-3.5" />
+                  {submitting ? "กำลังบันทึก..." : "บันทึกตรวจรับเข้าคลัง GD1 (Enter)"}
                 </Button>
               ) : (
                 <Button
                   variant="outline"
                   size="sm"
                   onClick={() => setIsPrintModalOpen(true)}
-                  className="h-7 text-xs px-3 text-indigo-600 border-indigo-200 hover:bg-indigo-50"
+                  className="h-8 text-xs gap-1.5 text-indigo-600 border-indigo-200 hover:bg-indigo-50"
                 >
-                  <Printer className="mr-1.5 h-3.5 w-3.5" />
+                  <Printer className="h-3.5 w-3.5" />
                   พิมพ์ใบรับรถยนต์ (PDF)
                 </Button>
               )}
-            </div>
 
-            {/* F3 Exit Button (Rightmost standard per Rule 10) */}
-            <Button
-              variant="outline"
-              size="sm"
-              className="h-7 text-xs px-3 font-semibold text-slate-700 dark:text-slate-300 hover:bg-red-50 hover:text-red-700 hover:border-red-200"
-              onClick={handleExitF3}
-            >
-              ออก (F3)
-            </Button>
-          </div>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  setViewMode("list")
+                  setFeedbackMsg(null)
+                }}
+                className="h-8 text-xs gap-1.5"
+              >
+                ยกเลิก
+              </Button>
+
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={handleExitF3}
+                className="h-8 text-xs text-slate-600 hover:text-rose-600 gap-1.5"
+              >
+                ออก (F3)
+              </Button>
+            </div>
+          </footer>
         </div>
       )}
 
