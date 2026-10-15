@@ -3239,6 +3239,8 @@ class APM140ReceiptCreate(BaseModel):
     vat_type: Optional[str] = "1"
     vat_included: Optional[str] = "E"
     vat_rate: Optional[float] = 7.0
+    currency_type: Optional[str] = "BHT"
+    exchange_rate: Optional[float] = 1.0000
     items: List[APM140ReceiptItem] = []
 
 
@@ -3451,6 +3453,8 @@ def get_apm140_receipt_detail(
             COALESCE(pt1."AC1PT1", 0.0) AS received_amount,
             TRIM(pt1."TTPPT1") AS payment_type,
             COALESCE(pt1."CRTPT1", 0) AS credit_term,
+            COALESCE(TRIM(pt1."CYTPT1"), 'BHT') AS currency_type,
+            COALESCE(pt1."CYRPT1", 1.0000) AS exchange_rate,
             TRIM(pt1."VATPT1") AS vat_flag,
             COALESCE(TRIM(pt1."VTPPT1"), '1') AS vat_type,
             COALESCE(pt1."VPCPT1", 7.0) AS vat_rate,
@@ -3511,6 +3515,8 @@ def get_apm140_receipt_detail(
             "vendor_name": first["vendor_name"],
             "payment_type": first["payment_type"],
             "credit_term": first["credit_term"],
+            "currency_type": first["currency_type"] or "BHT",
+            "exchange_rate": float(first["exchange_rate"] or 1.0),
             "vat_flag": first["vat_flag"],
             "vat_type": vat_type_db,
             "vat_included": vat_included_db,
@@ -3553,17 +3559,17 @@ def create_apm140_receipt(
             "DNOPT1", "SEQPT1", "DODPT1", "DEPPT1", "RNOPT1",
             "RDTPT1", "VNOPT1", "ORTPT1", "CRTPT1", "TTPPT1",
             "PRDPT1", "COLPT1", "QO1PT1", "QO2PT1", "QR1PT1",
-            "QR2PT1", "UC1PT1", "UC2PT1", "AC1PT1", "AC2PT1",
-            "TWHPT1", "VATPT1", "VPCPT1", "VAMPT1", "VTPPT1",
-            "SERPT1", "NTEPT1", "USRPT1"
+            "QR2PT1", "CYTPT1", "CYRPT1", "UC1PT1", "UC2PT1",
+            "AC1PT1", "AC2PT1", "TWHPT1", "VATPT1", "VPCPT1",
+            "VAMPT1", "VTPPT1", "SERPT1", "NTEPT1", "USRPT1"
         ) VALUES (
             'A', :fiscal_year, :cmp, :brn, :dcd,
             :dn_no, :seq_no, :dod, :dep, :rno,
             :rdt, :vno, :ort, :crt, :ttp,
             :prd, :col, :qo1, :qo2, :qr1,
-            :qr2, :uc1, :uc2, :ac1, :ac2,
-            :twh, :vat, :vpc, :vam, :vtp,
-            :ser, :nte, :usr
+            :qr2, :cyt, :cyr, :uc1, :uc2,
+            :ac1, :ac2, :twh, :vat, :vpc,
+            :vam, :vtp, :ser, :nte, :usr
         )
     """)
 
@@ -3603,6 +3609,8 @@ def create_apm140_receipt(
             "qo2": item.received_qty2,
             "qr1": item.received_qty,
             "qr2": item.received_qty2,
+            "cyt": (req.currency_type or "BHT").strip()[:3],
+            "cyr": float(req.exchange_rate or 1.0),
             "uc1": item.unit_cost,
             "uc2": item.unit_cost2,
             "ac1": line_total,
