@@ -140,8 +140,8 @@ interface VoucherDetail {
 export default function APM136Page() {
   const router = useRouter()
 
-  // ── Mode: Default to "detail" to immediately display the Form Theme matching Image 4 ──
-  const [viewMode, setViewMode] = useState<"detail" | "list">("detail")
+  // ── Mode: Default to "list" as the first screen per user requirement and Rule 10 ──
+  const [viewMode, setViewMode] = useState<"detail" | "list">("list")
 
   // ── Detail / Issue R.V. Form State (AS/400 APM136 Flow matching Image 4) ──
   const [periodGL, setPeriodGL] = useState<string>(getCurrentPeriodGL())
@@ -273,18 +273,8 @@ export default function APM136Page() {
         const json = await res.json()
         if (json.success && Array.isArray(json.orders)) {
           setSubfileOrders(json.orders)
-          // Default select all available or keep selection
-          const autoSelect: Record<number, boolean> = {}
-          json.orders.forEach((o: SubfileOrderItem) => {
-            autoSelect[o.po_no] = true
-          })
-          setSelectedRRNs(autoSelect)
-          
-          // Auto fill initial sum to invoice amount if not set
-          const sum = json.orders.reduce((acc: number, curr: SubfileOrderItem) => acc + (curr.unit_cost || 0), 0)
-          if (sum > 0) {
-            setFormInvoiceAmount(sum)
-          }
+          // Do NOT auto select all! User chooses which cars are on this invoice per AS/400 SFL03
+          setSelectedRRNs({})
         }
       }
     } catch (err) {
@@ -293,12 +283,6 @@ export default function APM136Page() {
       setLoadingOrders(false)
     }
   }, [formCompany, formBranch, formDeptCode, formServiceType, formVendorCode])
-
-  // Initial Load on Component Mount
-  useEffect(() => {
-    fetchNextReceiptNo()
-    fetchSubfileOrders()
-  }, [fetchNextReceiptNo, fetchSubfileOrders])
 
   // ── Fetch List of Orders / Receipts ──
   const fetchOrdersList = useCallback(async () => {
@@ -331,12 +315,21 @@ export default function APM136Page() {
     }
   }, [filterExpenseType, filterStatus, filterCompany, filterBranch, filterDateFrom, filterDateTo, filterSearch])
 
+  // Initial Load on Component Mount: Load List View first (ภาพที่ 2)
+  useEffect(() => {
+    fetchOrdersList()
+  }, [fetchOrdersList])
+
   // ── Open Create Form (F1) ──
   const handleOpenCreate = () => {
     fetchNextReceiptNo()
-    fetchSubfileOrders()
     setFormTaxInvoiceNo("")
+    setFormTaxInvoiceDate(getTodayAS400Date())
+    setFormInvoiceAmount(0.0)
+    setFormVatAmount(0.0)
+    setSelectedRRNs({})
     setFormNotes("")
+    fetchSubfileOrders()
     setViewMode("detail")
   }
 
@@ -665,18 +658,6 @@ export default function APM136Page() {
                   APM136
                 </Badge>
               </div>
-            </div>
-
-            <div className="flex items-center gap-2">
-              <Button
-                size="sm"
-                disabled={submitting}
-                onClick={handleSaveIssueRV}
-                className="h-8 bg-blue-600 hover:bg-blue-700 text-white font-medium text-xs gap-1.5 shadow-sm"
-              >
-                <Check className="h-3.5 w-3.5" />
-                {submitting ? "กำลังบันทึก..." : "บันทึก (Enter)"}
-              </Button>
             </div>
           </div>
 
@@ -1171,17 +1152,31 @@ export default function APM136Page() {
                     </span>
                   </div>
 
-                  {/* 3. Balance Left with Magenta Ribbon when not balanced */}
+                  {/* 3. Balance Left */}
                   <div className={`flex flex-col gap-0.5 p-2 rounded border text-right ${
-                    balanceLeft !== 0
-                      ? "bg-fuchsia-600 text-white border-fuchsia-700 shadow-sm animate-pulse"
+                    formInvoiceAmount === 0 && selectedCount === 0
+                      ? "bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-300"
+                      : balanceLeft !== 0
+                      ? "bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border-rose-300"
                       : "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 border-emerald-300"
                   }`}>
-                    <span className={`text-[10px] ${balanceLeft !== 0 ? "text-fuchsia-100 font-bold" : "text-emerald-600 dark:text-emerald-400"}`}>
+                    <span className={`text-[10px] font-bold ${
+                      formInvoiceAmount === 0 && selectedCount === 0
+                        ? "text-slate-500"
+                        : balanceLeft !== 0
+                        ? "text-rose-600 dark:text-rose-400"
+                        : "text-emerald-600 dark:text-emerald-400"
+                    }`}>
                       ส่วนต่าง (Balance Left)
                     </span>
                     <span className="font-mono font-black text-xs">
-                      {balanceLeft !== 0 ? `ยอดไม่ตรงกัน: ${formatCurrency(balanceLeft)}` : "ตรงกันพอดี (0.00)"}
+                      {formInvoiceAmount === 0 && selectedCount === 0
+                        ? "ระบุยอดเงินใบส่งของ"
+                        : balanceLeft === 0 && formInvoiceAmount > 0
+                        ? "ตรงกันพอดี ( 0.00 )"
+                        : balanceLeft > 0
+                        ? `ขาดอีก ${formatCurrency(balanceLeft)}`
+                        : `เกิน ${formatCurrency(Math.abs(balanceLeft))}`}
                     </span>
                   </div>
 
@@ -1637,7 +1632,7 @@ export default function APM136Page() {
                   onClick={fetchOrdersList}
                   className="h-7 text-[11px] px-2.5 shrink-0"
                 >
-                  <RefreshCw className={`mr-1 h-3 w-3 ${loadingList ? "animate-spin" : ""}`} /> รีเฟรช (F5)
+                  <RefreshCw className={`mr-1 h-3 w-3 ${loadingList ? "animate-spin" : ""}`} /> รีเฟรช (F12)
                 </Button>
               </div>
 
