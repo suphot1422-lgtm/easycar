@@ -177,6 +177,7 @@ export default function APM130Page() {
 
   // ── Screen 2: Form & Creation State ──
   const [isEditMode, setIsEditMode] = useState(false)
+  const [formStatus, setFormStatus] = useState<string>("A")
   const [pendingPOs, setPendingPOs] = useState<PendingPOItem[]>([])
   const [loadingPOs, setLoadingPOs] = useState(false)
   const [selectedPOFilter, setSelectedPOFilter] = useState<string>("ALL")
@@ -312,6 +313,11 @@ export default function APM130Page() {
 
   const filteredPendingPOs = useMemo(() => {
     let list = pendingPOs
+
+    // กรองรายการ PO ที่ถูกเลือกไปอยู่ในตารางตัดรับเข้าคลัง (receiveLines) แล้วออกไป
+    const selectedKeySet = new Set(receiveLines.map(line => `${String(line.po_no)}-${String(line.po_seq_no)}`))
+    list = list.filter(po => !selectedKeySet.has(`${String(po.po_no)}-${String(po.seq_no)}`))
+
     if (poModalSearch.trim()) {
       const s = poModalSearch.trim().toLowerCase()
       list = list.filter(po => 
@@ -323,7 +329,7 @@ export default function APM130Page() {
       )
     }
     return list
-  }, [pendingPOs, poModalSearch])
+  }, [pendingPOs, poModalSearch, receiveLines])
 
   // ── Pagination Calculation ──
   const totalPages = Math.ceil(receipts.length / pageSize) || 1
@@ -423,6 +429,7 @@ export default function APM130Page() {
   // ── Open Screen 2 for New Receipt ──
   const handleOpenCreate = () => {
     setIsEditMode(false)
+    setFormStatus("A")
     const todayStr = getTodayAS400Date()
     const periodStr = getCurrentTxnMonth()
     setFormReceiptDate(todayStr)
@@ -461,8 +468,12 @@ export default function APM130Page() {
         handleOpenCreate()
       } else if (e.key === "F2" && !e.ctrlKey && !e.altKey) {
         e.preventDefault()
-        if (viewMode === "detail" && !isEditMode) {
-          handleOpenVendorModal()
+        if (viewMode === "detail") {
+          if (isEditMode) {
+            setIsPrintModalOpen(true)
+          } else {
+            handleOpenVendorModal()
+          }
         }
       } else if (e.key === "F5") {
         e.preventDefault()
@@ -470,11 +481,17 @@ export default function APM130Page() {
       } else if (e.key === "F12") {
         e.preventDefault()
         if (viewMode === "detail") setViewMode("list")
+      } else if (e.key === "Enter" && !e.shiftKey && !e.ctrlKey && !e.altKey) {
+        const tag = (e.target as HTMLElement)?.tagName?.toLowerCase()
+        if (viewMode === "detail" && tag !== "textarea" && tag !== "button" && !isPOSelectModalOpen && !vendorModalOpen && formStatus !== "I") {
+          e.preventDefault()
+          handleSaveReceipt()
+        }
       }
     }
     window.addEventListener("keydown", handleKeyDown)
     return () => window.removeEventListener("keydown", handleKeyDown)
-  }, [viewMode, receipts, selectedReceiptNo, isEditMode, vendorSearch])
+  }, [viewMode, receipts, selectedReceiptNo, isEditMode, vendorSearch, isPOSelectModalOpen, vendorModalOpen, formStatus, receiveLines])
 
   // ── Open Screen 2 for View / Edit Detail ──
   const handleOpenDetail = async (item?: ReceiptItem) => {
@@ -486,6 +503,7 @@ export default function APM130Page() {
       if (res.ok) {
         const data = await res.json()
         setIsEditMode(true)
+        setFormStatus(data.status || target.status || "A")
         setFormDocCode(data.doc_code || target.doc_code)
         setFormCompany(data.company_code || target.company_code)
         setFormBranch(data.branch_code || target.branch_code)
@@ -515,13 +533,23 @@ export default function APM130Page() {
           item_code: it.item_code,
           item_name: it.item_name,
           chassis_no: it.chassis_no || "",
-          engine_no: "",
+          engine_no: it.engine_no || "",
           color_code: it.color_code || "",
           order_qty: it.order_qty,
+          order_qty1: it.order_qty,
+          order_qty2: 0,
           already_received_qty: it.received_qty,
+          already_received_qty1: it.received_qty,
+          already_received_qty2: 0,
           balance_qty: it.balance_qty,
+          balance_qty1: it.balance_qty,
+          balance_qty2: 0,
           received_qty: it.received_qty,
+          received_qty1: it.received_qty,
+          received_qty2: 0,
           unit_cost: it.unit_cost,
+          unit_cost1: it.unit_cost,
+          unit_cost2: 0,
           discount_pct: 0,
           adjusted_amount: it.received_amount,
           warehouse_code: it.warehouse_code,
@@ -531,6 +559,9 @@ export default function APM130Page() {
         }))
         setReceiveLines(lines)
         setViewMode("detail")
+
+        // โหลดรายการ PO ที่ค้างรับของผู้ขายรายนี้ไว้ล่วงหน้า
+        fetchPendingPOs(data.vendor_code || target.vendor_code)
       }
     } catch (err) {
       console.error("Failed to load receipt details", err)
@@ -700,15 +731,20 @@ export default function APM130Page() {
         }))
       }
 
-      const res = await fetch(`${API_BASE}/api/purchasing/apm130/receipts`, {
-        method: "POST",
+      const url = isEditMode
+        ? `${API_BASE}/api/purchasing/apm130/receipts/${formReceiptNo}`
+        : `${API_BASE}/api/purchasing/apm130/receipts`
+      const method = isEditMode ? "PUT" : "POST"
+
+      const res = await fetch(url, {
+        method,
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload)
       })
 
       if (res.ok) {
         const result = await res.json()
-        alert(result.message || "บันทึกรับสินค้าเรียบร้อยแล้ว")
+        alert(result.message || (isEditMode ? "บันทึกการแก้ไขใบรับสินค้าเรียบร้อยแล้ว" : "บันทึกรับสินค้าเรียบร้อยแล้ว"))
         setViewMode("list")
         fetchReceipts()
       } else {
@@ -1230,7 +1266,18 @@ export default function APM130Page() {
               <div>
                 <h1 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
                   <PackageCheck className="h-5 w-5 text-rose-600" />
-                  {isEditMode ? `ดูรายละเอียดใบรับสินค้า #${formReceiptNo}` : "ใบรับสินค้าอ้างใบสั่งซื้อ (APM130)"}
+                  {isEditMode ? `แก้ไขใบรับสินค้า #${formReceiptNo}` : "ใบรับสินค้าอ้างใบสั่งซื้อ (APM130)"}
+                  {isEditMode && (
+                    <Badge
+                      variant={formStatus === "I" ? "destructive" : "outline"}
+                      className={cn(
+                        "ml-2 text-xs font-normal",
+                        formStatus !== "I" && "bg-emerald-50 text-emerald-700 border-emerald-300 dark:bg-emerald-950/40 dark:text-emerald-400"
+                      )}
+                    >
+                      {formStatus === "I" ? "สถานะ: ยกเลิก" : "สถานะ: ปกติ"}
+                    </Badge>
+                  )}
                 </h1>
                 <p className="text-xs text-slate-500">
                   ระบบบันทึกและพิมพ์ใบรับสินค้า AS/400 (BIKOM4) พร้อมตัดยอดค้างรับในใบสั่งซื้อ (BIKOM3)
@@ -1252,7 +1299,7 @@ export default function APM130Page() {
           <div className="bg-white dark:bg-slate-900 p-4 rounded-lg border border-slate-200 dark:border-slate-800 shadow-sm space-y-4 text-xs">
             <div className="font-bold text-slate-800 dark:text-slate-200 border-b pb-2 flex items-center justify-between">
               <span>1. ข้อมูลหัวเอกสารและใบส่งของ / ใบกำกับภาษี (AS/400 SCRN04 & SCRN07)</span>
-              {!isEditMode && (
+              {formStatus !== "I" && (
                 <Button
                   size="sm"
                   onClick={() => {
@@ -1380,7 +1427,7 @@ export default function APM130Page() {
               <div>
                 <label className="block text-slate-600 dark:text-slate-400 mb-1 font-medium">วันที่รับของ (DD/MM/YY)</label>
                 <AS400DatePicker
-                  disabled={isEditMode}
+                  disabled={formStatus === "I"}
                   value={formReceiptDate}
                   onChange={handleReceiptDateChange}
                   placeholder="DD/MM/YY"
@@ -1399,7 +1446,7 @@ export default function APM130Page() {
                   <label className="text-slate-600 dark:text-slate-400 font-medium">
                     ผู้จำหน่าย / เจ้าหนี้ <span className="text-rose-500">*</span>
                   </label>
-                  {!isEditMode && (
+                  {formStatus !== "I" && (
                     <button
                       type="button"
                       onClick={handleOpenVendorModal}
@@ -1411,7 +1458,7 @@ export default function APM130Page() {
                 </div>
                 <div className="flex gap-2">
                   <Input
-                    disabled={isEditMode}
+                    disabled={formStatus === "I"}
                     value={formVendorCode}
                     onChange={(e) => setFormVendorCode(e.target.value)}
                     onBlur={() => {
@@ -1430,7 +1477,7 @@ export default function APM130Page() {
                     maxLength={10}
                     className={cn(
                       "w-24 h-8 font-mono text-xs font-bold bg-white dark:bg-slate-800",
-                      isEditMode && "text-red-700 dark:text-red-400 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                      formStatus === "I" && "text-red-700 dark:text-red-400 [&:disabled]:[-webkit-text-fill-color:currentColor]"
                     )}
                   />
                   <Input
@@ -1447,7 +1494,7 @@ export default function APM130Page() {
                   เลขที่ใบส่งของ / ใบกำกับ <span className="text-rose-500">*</span>
                 </label>
                 <Input
-                  disabled={isEditMode}
+                  disabled={formStatus === "I"}
                   value={formDeliveryNoteNo}
                   onChange={(e) => setFormDeliveryNoteNo(e.target.value)}
                   className="h-8 font-mono text-xs"
@@ -1458,7 +1505,7 @@ export default function APM130Page() {
               <div>
                 <label className="block text-slate-600 dark:text-slate-400 mb-1 font-medium">วันที่ใบส่งของ</label>
                 <AS400DatePicker
-                  disabled={isEditMode}
+                  disabled={formStatus === "I"}
                   value={formDeliveryDate}
                   onChange={setFormDeliveryDate}
                   placeholder="DD/MM/YY"
@@ -1469,12 +1516,12 @@ export default function APM130Page() {
               <div>
                 <label className="block text-slate-600 dark:text-slate-400 mb-1 font-medium">การคิดภาษี (VAT)</label>
                 <select
-                  disabled={isEditMode}
+                  disabled={formStatus === "I"}
                   value={formVatIncluded}
                   onChange={(e) => setFormVatIncluded(e.target.value)}
                   className={cn(
                     "w-full h-8 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs",
-                    isEditMode && "text-red-700 dark:text-red-400 font-bold [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                    formStatus === "I" && "text-red-700 dark:text-red-400 font-bold [&:disabled]:[-webkit-text-fill-color:currentColor]"
                   )}
                 >
                   <option value="I">รวมภาษีมูลค่าเพิ่ม (Include)</option>
@@ -1488,12 +1535,12 @@ export default function APM130Page() {
                 <div>
                   <label className="block text-slate-600 dark:text-slate-400 mb-1 font-medium">ประเภทภาษี</label>
                   <select
-                    disabled={isEditMode}
+                    disabled={formStatus === "I"}
                     value={formVatType}
                     onChange={(e) => setFormVatType(e.target.value)}
                     className={cn(
                       "w-full h-8 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs",
-                      isEditMode && "text-red-700 dark:text-red-400 font-bold [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                      formStatus === "I" && "text-red-700 dark:text-red-400 font-bold [&:disabled]:[-webkit-text-fill-color:currentColor]"
                     )}
                   >
                     <option value="1">1 — ภาษีปกติ</option>
@@ -1507,7 +1554,7 @@ export default function APM130Page() {
               <div>
                 <label className="block text-slate-600 dark:text-slate-400 mb-1 font-medium">คลังรับสินค้า</label>
                 <select
-                  disabled={isEditMode}
+                  disabled={formStatus === "I"}
                   value={formWarehouse}
                   onChange={(e) => setFormWarehouse(e.target.value)}
                   className="w-full h-8 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 font-mono text-xs"
@@ -1530,7 +1577,7 @@ export default function APM130Page() {
                   {receiveLines.length} รายการ
                 </Badge>
               </div>
-              {!isEditMode && (
+              {formStatus !== "I" && (
                 <Button
                   size="sm"
                   variant="outline"
@@ -1567,7 +1614,7 @@ export default function APM130Page() {
                     </TableHead>
                     <TableHead className="w-24 text-right font-bold">ราคาต่อหน่วย</TableHead>
                     <TableHead className="w-28 text-right font-bold">ยอดเงินรับ (บาท)</TableHead>
-                    {!isEditMode && <TableHead className="w-10 text-center font-bold">ลบ</TableHead>}
+                    {formStatus !== "I" && <TableHead className="w-10 text-center font-bold">ลบ</TableHead>}
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -1613,8 +1660,8 @@ export default function APM130Page() {
 
                         {/* Editable Received Qty #1 */}
                         <TableCell className="text-right py-1.5">
-                          {isEditMode ? (
-                            <span className="font-mono font-bold text-emerald-600">{line.received_qty1 ?? line.received_qty}</span>
+                          {formStatus === "I" ? (
+                            <span className="font-mono font-bold text-slate-500">{line.received_qty1 ?? line.received_qty}</span>
                           ) : (
                             <Input
                               type="number"
@@ -1644,8 +1691,8 @@ export default function APM130Page() {
 
                         {/* Editable Received Qty #2 */}
                         <TableCell className="text-right py-1.5">
-                          {isEditMode ? (
-                            <span className="font-mono font-bold text-slate-600">{line.received_qty2 ?? 0}</span>
+                          {formStatus === "I" ? (
+                            <span className="font-mono font-bold text-slate-500">{line.received_qty2 ?? 0}</span>
                           ) : (
                             <Input
                               type="number"
@@ -1682,13 +1729,14 @@ export default function APM130Page() {
                         </TableCell>
 
                         {/* Remove Action */}
-                        {!isEditMode && (
+                        {formStatus !== "I" && (
                           <TableCell className="text-center py-2">
                             <Button
                               variant="ghost"
                               size="sm"
                               onClick={() => setReceiveLines(prev => prev.filter((_, i) => i !== idx))}
                               className="h-6 w-6 p-0 text-rose-500 hover:text-rose-700 hover:bg-rose-50"
+                              title="ลบรายการนี้"
                             >
                               ✕
                             </Button>
@@ -1731,7 +1779,7 @@ export default function APM130Page() {
             {/* Detail Action Footer */}
             <div className="bg-card border-t border-border p-3 rounded-lg flex items-center justify-between shadow-xs">
               <div className="flex items-center gap-2">
-                {!isEditMode && (
+                {formStatus !== "I" && (
                   <Button
                     size="sm"
                     disabled={submitting || receiveLines.length === 0}
@@ -1739,7 +1787,7 @@ export default function APM130Page() {
                     className="h-8 bg-emerald-600 hover:bg-emerald-700 text-white font-medium text-xs gap-1.5 shadow-xs"
                   >
                     <Check className="h-3.5 w-3.5" />
-                    {submitting ? "กำลังบันทึก..." : "บันทึกรับสินค้า (Enter)"}
+                    {submitting ? "กำลังบันทึก..." : (isEditMode ? "บันทึกการแก้ไข (Enter)" : "บันทึกรับสินค้า (Enter)")}
                   </Button>
                 )}
 
@@ -1753,7 +1801,7 @@ export default function APM130Page() {
                   พิมพ์ใบรับสินค้า (F2)
                 </Button>
 
-                {isEditMode && (
+                {isEditMode && formStatus !== "I" && (
                   <Button
                     variant="outline"
                     size="sm"

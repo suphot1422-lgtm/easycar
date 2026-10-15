@@ -2130,6 +2130,209 @@ def create_apm130_receipt(req: APM130ReceiptCreate, db: Session = Depends(get_db
     }
 
 
+@router.put("/apm130/receipts/{receipt_no}")
+def update_apm130_receipt(
+    receipt_no: int,
+    req: APM130ReceiptCreate,
+    db: Session = Depends(get_db),
+):
+    """
+    Update Goods Receipt / Process Delivery Note (AS/400 APM130):
+    1. Revert previous received quantities on BIKOM3 and BIKOT3
+    2. Delete old line items from BIKOM4
+    3. Insert updated line items into BIKOM4
+    4. Update received quantities and balances on BIKOM3 and BIKOT3
+    """
+    if not req.items:
+        raise HTTPException(status_code=400, detail="กรุณาระบุรายการสินค้าที่จะรับเข้าอย่างน้อย 1 รายการ")
+
+    # Check if receipt exists
+    sql_check = text("""
+        SELECT "STSOM4", "RDNOM4" AS po_no, "RSEOM4" AS po_seq, "QR1OM4" AS rec_qty1, "QR2OM4" AS rec_qty2
+        FROM iszdta."BIKOM4"
+        WHERE "DNOOM4" = :rvno 
+          AND TRIM("CMPOM4") = :cmp 
+          AND TRIM("DCDOM4") = :dcd
+    """)
+    old_lines = db.execute(sql_check, {
+        "rvno": receipt_no,
+        "cmp": req.company_code.strip(),
+        "dcd": req.doc_code.strip(),
+    }).mappings().fetchall()
+
+    if not old_lines:
+        raise HTTPException(status_code=404, detail=f"ไม่พบใบรับสินค้า #{receipt_no}")
+
+    if any(line["STSOM4"] == "I" for line in old_lines):
+        raise HTTPException(status_code=400, detail=f"ใบรับสินค้า #{receipt_no} ถูกยกเลิกไปแล้ว ไม่สามารถแก้ไขได้")
+
+    # 1. Revert previous received quantities on BIKOM3 and BIKOT3
+    sql_revert_om3 = text("""
+        UPDATE iszdta."BIKOM3"
+        SET 
+            "QR1OM3" = COALESCE("QR1OM3", 0) + :rec_qty1,
+            "QR2OM3" = COALESCE("QR2OM3", 0) + :rec_qty2,
+            "PRCOM3" = 'P'
+        WHERE "ORDOM3" = :po_no AND "SEQOM3" = :po_seq AND TRIM("CMPOM3") = :cmp
+    """)
+    sql_revert_ot3 = text("""
+        UPDATE iszdta."BIKOT3"
+        SET 
+            "QR1OT3" = COALESCE("QR1OT3", 0) + :rec_qty1,
+            "QR2OT3" = COALESCE("QR2OT3", 0) + :rec_qty2
+        WHERE "ORDOT3" = :po_no AND TRIM("CMPOT3") = :cmp
+    """)
+    for line in old_lines:
+        db.execute(sql_revert_om3, {
+            "rec_qty1": float(line["rec_qty1"] or 0),
+            "rec_qty2": float(line["rec_qty2"] or 0),
+            "po_no": line["po_no"],
+            "po_seq": line["po_seq"],
+            "cmp": req.company_code.strip(),
+        })
+        db.execute(sql_revert_ot3, {
+            "rec_qty1": float(line["rec_qty1"] or 0),
+            "rec_qty2": float(line["rec_qty2"] or 0),
+            "po_no": line["po_no"],
+            "cmp": req.company_code.strip(),
+        })
+
+    # 2. Delete old items in BIKOM4
+    sql_del_m4 = text("""
+        DELETE FROM iszdta."BIKOM4"
+        WHERE "DNOOM4" = :rvno 
+          AND TRIM("CMPOM4") = :cmp 
+          AND TRIM("DCDOM4") = :dcd
+    """)
+    db.execute(sql_del_m4, {
+        "rvno": receipt_no,
+        "cmp": req.company_code.strip(),
+        "dcd": req.doc_code.strip(),
+    })
+
+    # Date parsing
+    rec_date_num = parse_dmy_to_yymmdd(req.receipt_date)
+    del_date_num = parse_dmy_to_yymmdd(req.delivery_date) if req.delivery_date else rec_date_num
+    
+    clean_date = req.receipt_date.strip().replace("/", "").replace("-", "")
+    year_val = int(clean_date[4:6]) if len(clean_date) >= 6 else 26
+
+    # 3. Insert updated lines into BIKOM4
+    sql_ins_m4 = text("""
+        INSERT INTO iszdta."BIKOM4" (
+            "STSOM4", "YAROM4", "CMPOM4", "BRNOM4", "DCDOM4", "DNOOM4", "SEQOM4",
+            "DODOM4", "DEPOM4", "RCDOM4", "RNOOM4", "RSQOM4", "RDVOM4", "SEROM4",
+            "VNOOM4", "VTPOM4", "ORTOM4", "SDTOM4", "CRTOM4", "TTPOM4", "RDCOM4",
+            "RDNOM4", "RSEOM4", "RDTOM4", "DDTOM4", "PRDOM4", "COLOM4", "PUROM4",
+            "STKOM4", "QTPOM4", "QO1OM4", "QO2OM4", "QR1OM4", "QR2OM4", "CYTOM4",
+            "CYROM4", "UC1OM4", "UC2OM4", "AC1OM4", "AC2OM4", "AT1OM4", "AT2OM4",
+            "MOVOM4", "FWHOM4", "TWHOM4", "PRTOM4", "ABBOM4", "USROM4"
+        ) VALUES (
+            'A', :yar, :cmp, :brn, :dcd, :dno, :seq,
+            :dod, :dep, '602', :rno, :rsq, :rdv, :ser,
+            :vno, :vtp, 'P', :sdt, 30, 'C', :rdc,
+            :rdn, :rse, :rdt, :ddt, :prd, :col, 'B',
+            'B', '1', :qo1, :qo2, :qr1, :qr2, 'BHT',
+            1.0, :uc1, :uc2, :ac1, :ac2, :at1, :at2,
+            '11', :fwh, :twh, 'N', 'REC', 'ADMIN'
+        )
+    """)
+
+    # 4. Update new balances on BIKOM3 & BIKOT3
+    sql_upd_om3 = text("""
+        UPDATE iszdta."BIKOM3"
+        SET 
+            "QR1OM3" = GREATEST(0, COALESCE("QR1OM3", "QO1OM3", 0) - :rec_qty1),
+            "QR2OM3" = GREATEST(0, COALESCE("QR2OM3", "QO2OM3", 0) - :rec_qty2),
+            "PRCOM3" = (CASE WHEN (GREATEST(0, COALESCE("QR1OM3", "QO1OM3", 0) - :rec_qty1) = 0 AND GREATEST(0, COALESCE("QR2OM3", "QO2OM3", 0) - :rec_qty2) = 0) THEN 'U' ELSE 'P' END)
+        WHERE "ORDOM3" = :po_no 
+          AND "SEQOM3" = :po_seq 
+          AND TRIM("CMPOM3") = :cmp
+    """)
+    sql_upd_ot3 = text("""
+        UPDATE iszdta."BIKOT3"
+        SET 
+            "QR1OT3" = GREATEST(0, COALESCE("QR1OT3", "QO1OT3", 0) - :rec_qty1),
+            "QR2OT3" = GREATEST(0, COALESCE("QR2OT3", "QO2OT3", 0) - :rec_qty2)
+        WHERE "ORDOT3" = :po_no 
+          AND TRIM("CMPOT3") = :cmp
+    """)
+
+    total_rec_amt = 0.0
+
+    for idx, item in enumerate(req.items, start=1):
+        q1 = float(item.received_qty1 if item.received_qty1 is not None else item.received_qty)
+        q2 = float(item.received_qty2 if item.received_qty2 is not None else 0.0)
+        u1 = float(item.unit_cost1 if item.unit_cost1 is not None else item.unit_cost)
+        u2 = float(item.unit_cost2 if item.unit_cost2 is not None else 0.0)
+        line_amt1 = round(q1 * u1, 2)
+        line_amt2 = round(q2 * u2, 2)
+        line_amt = round(line_amt1 + line_amt2, 2)
+        total_rec_amt += line_amt
+
+        db.execute(sql_ins_m4, {
+            "yar": year_val,
+            "cmp": req.company_code.strip(),
+            "brn": req.branch_code.strip(),
+            "dcd": req.doc_code.strip(),
+            "dno": receipt_no,
+            "seq": idx,
+            "dod": rec_date_num,
+            "dep": req.dept_code.strip(),
+            "rno": req.delivery_note_no.strip(),
+            "rsq": idx,
+            "rdv": del_date_num,
+            "ser": item.chassis_no.strip() if item.chassis_no else "",
+            "vno": req.vendor_code.strip(),
+            "vtp": req.vat_type.strip(),
+            "sdt": del_date_num,
+            "rdc": "501" if req.doc_code == "611" else "502",
+            "rdn": item.po_no,
+            "rse": item.po_seq_no,
+            "rdt": rec_date_num,
+            "ddt": del_date_num,
+            "prd": item.item_code.strip(),
+            "col": item.color_code.strip() if item.color_code else "",
+            "qo1": item.order_qty1 if item.order_qty1 is not None else item.order_qty,
+            "qo2": item.order_qty2 if item.order_qty2 is not None else 0.0,
+            "qr1": q1,
+            "qr2": q2,
+            "uc1": u1,
+            "uc2": u2,
+            "ac1": line_amt1,
+            "ac2": line_amt2,
+            "at1": line_amt,
+            "at2": 0.0,
+            "fwh": req.warehouse_code.strip(),
+            "twh": req.warehouse_code.strip(),
+        })
+
+        db.execute(sql_upd_om3, {
+            "rec_qty1": q1,
+            "rec_qty2": q2,
+            "po_no": item.po_no,
+            "po_seq": item.po_seq_no,
+            "cmp": req.company_code.strip(),
+        })
+
+        db.execute(sql_upd_ot3, {
+            "rec_qty1": q1,
+            "rec_qty2": q2,
+            "po_no": item.po_no,
+            "cmp": req.company_code.strip(),
+        })
+
+    db.commit()
+
+    return {
+        "success": True,
+        "message": f"แก้ไขบันทึกรับสินค้าเลขที่ #{receipt_no} เรียบร้อยแล้ว",
+        "receipt_no": receipt_no,
+        "total_amount": round(total_rec_amt, 2),
+        "item_count": len(req.items),
+    }
+
+
 @router.post("/apm130/receipts/{receipt_no}/cancel")
 def cancel_apm130_receipt(
     receipt_no: int,
@@ -2140,7 +2343,7 @@ def cancel_apm130_receipt(
     """
     Cancel Goods Receipt (AS/400 APM130 F21 Cancel R.V.):
     1. Mark BIKOM4 status = 'I'
-    2. Subtract received quantity from BIKOM3
+    2. Add back received quantity to BIKOM3
     """
     conditions = ['m4."DNOOM4" = :rvno', 'TRIM(m4."CMPOM4") = :cmp']
     params: Dict[str, Any] = {"rvno": receipt_no, "cmp": company_code.strip()}
@@ -2163,7 +2366,7 @@ def cancel_apm130_receipt(
     sql_revert_om3 = text("""
         UPDATE iszdta."BIKOM3"
         SET 
-            "QR1OM3" = GREATEST(0, COALESCE("QR1OM3", 0) - :rec_qty),
+            "QR1OM3" = COALESCE("QR1OM3", 0) + :rec_qty,
             "PRCOM3" = 'P'
         WHERE "ORDOM3" = :po_no AND "SEQOM3" = :po_seq AND TRIM("CMPOM3") = :cmp
     """)
