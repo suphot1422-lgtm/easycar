@@ -20,7 +20,8 @@ import {
   Clock,
   Eye,
   Plus,
-  Trash2
+  Trash2,
+  AlertCircle
 } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
@@ -140,10 +141,10 @@ interface VoucherDetail {
 export default function APM136Page() {
   const router = useRouter()
 
-  // ── Mode: Default to "list" as the first screen per user requirement and Rule 10 ──
+  // ── Mode: Default to "list" as the first screen (ภาพที่ 1) ──
   const [viewMode, setViewMode] = useState<"detail" | "list">("list")
 
-  // ── Detail / Issue R.V. Form State (AS/400 APM136 Flow matching Image 4) ──
+  // ── Detail / Issue R.V. Form State (ภาพที่ 2) ──
   const [periodGL, setPeriodGL] = useState<string>(getCurrentPeriodGL())
   const [formCompany, setFormCompany] = useState<string>("99")
   const [formBranch, setFormBranch] = useState<string>("00")
@@ -165,14 +166,14 @@ export default function APM136Page() {
   const [formNotes, setFormNotes] = useState<string>("")
   const [isVatAutoCalculated, setIsVatAutoCalculated] = useState<boolean>(true)
 
-  // Subfile Orders (SCRN03 / SFL03)
+  // Subfile Orders (SCRN03 / SFL03) — Starts completely empty on create per user requirement
   const [subfileOrders, setSubfileOrders] = useState<SubfileOrderItem[]>([])
   const [selectedRRNs, setSelectedRRNs] = useState<Record<number, boolean>>({}) // key: po_no
   const [loadingOrders, setLoadingOrders] = useState<boolean>(false)
   const [itemSearchText, setItemSearchText] = useState<string>("")
   const [submitting, setSubmitting] = useState<boolean>(false)
 
-  // ── List View States ──
+  // ── List View States (ภาพที่ 1) ──
   const [loadingList, setLoadingList] = useState(false)
   const [ordersList, setOrdersList] = useState<APM136OrderRow[]>([])
   const [selectedOrderNo, setSelectedOrderNo] = useState<number | null>(null)
@@ -257,8 +258,17 @@ export default function APM136Page() {
     }
   }, [formCompany, formBranch, periodGL])
 
-  // ── Fetch Subfile Pending POs for Create Mode ──
+  // ── Fetch Subfile Pending POs (Only called when user enters invoice/amount and clicks search) ──
   const fetchSubfileOrders = useCallback(async () => {
+    if (!formTaxInvoiceNo.trim()) {
+      alert("กรุณาระบุเลขที่ใบส่งของ / ใบกำกับภาษี ก่อนดึงรายการ")
+      return
+    }
+    if (formInvoiceAmount <= 0) {
+      alert("กรุณาระบุมูลค่าใบส่งของ (Amount) ที่จะตัดให้มากกว่า 0.00")
+      return
+    }
+
     setLoadingOrders(true)
     try {
       const params = new URLSearchParams()
@@ -282,7 +292,7 @@ export default function APM136Page() {
     } finally {
       setLoadingOrders(false)
     }
-  }, [formCompany, formBranch, formDeptCode, formServiceType, formVendorCode])
+  }, [formCompany, formBranch, formDeptCode, formServiceType, formVendorCode, formTaxInvoiceNo, formInvoiceAmount])
 
   // ── Fetch List of Orders / Receipts ──
   const fetchOrdersList = useCallback(async () => {
@@ -315,22 +325,29 @@ export default function APM136Page() {
     }
   }, [filterExpenseType, filterStatus, filterCompany, filterBranch, filterDateFrom, filterDateTo, filterSearch])
 
-  // Initial Load on Component Mount: Load List View first (ภาพที่ 2)
+  // Initial Load on Component Mount: Load List View first (ภาพที่ 1)
   useEffect(() => {
     fetchOrdersList()
   }, [fetchOrdersList])
 
-  // ── Open Create Form (F1) ──
+  // ── Open Create Form (F1): Clean blank form, NO items preloaded in bottom section ──
   const handleOpenCreate = () => {
     fetchNextReceiptNo()
     setFormTaxInvoiceNo("")
     setFormTaxInvoiceDate(getTodayAS400Date())
     setFormInvoiceAmount(0.0)
     setFormVatAmount(0.0)
-    setSelectedRRNs({})
+    setFormContactPerson("")
     setFormNotes("")
-    fetchSubfileOrders()
+    setSelectedRRNs({})
+    setSubfileOrders([]) // CRITICAL: Table starts completely empty per user requirement
     setViewMode("detail")
+  }
+
+  // ── Return to List View (ภาพที่ 1) ──
+  const handleReturnToList = () => {
+    fetchOrdersList()
+    setViewMode("list")
   }
 
   // ── Calculations for Detail View ──
@@ -383,9 +400,11 @@ export default function APM136Page() {
     setSelectedRRNs({})
   }
 
-  // Quick adjust: sets formInvoiceAmount = costAmountSum
+  // Quick adjust: sets formInvoiceAmount = costAmountSum (F09 Adjust Amount)
   const handleApplyQuickMatch = () => {
-    setFormInvoiceAmount(costAmountSum)
+    if (costAmountSum > 0) {
+      setFormInvoiceAmount(costAmountSum)
+    }
   }
 
   // ── Save Issue R.V. ──
@@ -476,7 +495,7 @@ export default function APM136Page() {
           }
           setActiveVoucher(voucher)
           setIsVoucherModalOpen(true)
-          fetchOrdersList()
+          handleReturnToList()
         } else {
           alert(`เกิดข้อผิดพลาด: ${json.detail || "ไม่สามารถบันทึกได้"}`)
         }
@@ -517,8 +536,11 @@ export default function APM136Page() {
     setFormServiceType(item.vendor_code === "74284" ? "2" : "1")
     setFormVendorCode(item.vendor_code)
     setFormVendorName(item.vendor_name)
+    setFormTaxInvoiceNo(item.invoice_no || "")
+    setFormInvoiceAmount(item.unit_cost || 0.0)
     fetchNextReceiptNo()
-    fetchSubfileOrders()
+    setSubfileOrders([])
+    setSelectedRRNs({})
     setViewMode("detail")
   }
 
@@ -526,6 +548,7 @@ export default function APM136Page() {
   const handleExportCsv = () => {
     const headers = [
       "ลำดับ",
+      "สถานะ",
       "ประเภทใบรับ",
       "เลขที่ใบรับของ",
       "วันที่รับของ",
@@ -535,12 +558,12 @@ export default function APM136Page() {
       "แชสซี / ตัวถัง",
       "มูลค่าก่อนภาษี",
       "ภาษีมูลค่าเพิ่ม (7%)",
-      "ยอดรวมสุทธิ",
-      "สถานะ"
+      "ยอดรวมสุทธิ"
     ]
 
     const rows = ordersList.map((item, idx) => [
       idx + 1,
+      item.status === "A" ? "ปกติ" : "ยกเลิก",
       item.expense_category,
       item.receipt_no ? String(item.receipt_no) : "-",
       item.receipt_date_formatted || "-",
@@ -550,8 +573,7 @@ export default function APM136Page() {
       item.chassis_no || "-",
       item.unit_cost,
       Math.round(item.unit_cost * 0.07 * 100) / 100,
-      Math.round(item.unit_cost * 1.07 * 100) / 100,
-      item.status === "A" ? "ปกติ" : "ยกเลิก"
+      Math.round(item.unit_cost * 1.07 * 100) / 100
     ])
 
     exportReportToExcel({
@@ -585,14 +607,15 @@ export default function APM136Page() {
         }
       } else if (e.key === "F3") {
         e.preventDefault()
+        // CRITICAL: If in detail mode, F3 MUST return to List Screen (ภาพที่ 1) per user instruction!
         if (viewMode === "detail") {
-          setViewMode("list")
+          handleReturnToList()
         } else {
           router.push("/purchasing")
         }
       } else if (e.key === "F5") {
-        e.preventDefault()
         if (viewMode === "list") {
+          e.preventDefault()
           if (selectedOrderItem) {
             handleOpenDetail(selectedOrderItem)
           } else {
@@ -606,17 +629,26 @@ export default function APM136Page() {
         }
       } else if (e.key === "F12") {
         e.preventDefault()
-        setViewMode(v => v === "detail" ? "list" : "detail")
-      } else if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
         if (viewMode === "detail") {
-          e.preventDefault()
-          handleSaveIssueRV()
+          handleReturnToList()
+        } else {
+          fetchOrdersList()
+        }
+      } else if (e.key === "Enter" && !e.shiftKey) {
+        if (viewMode === "detail") {
+          if (subfileOrders.length === 0) {
+            e.preventDefault()
+            fetchSubfileOrders()
+          } else if (e.ctrlKey || e.metaKey) {
+            e.preventDefault()
+            handleSaveIssueRV()
+          }
         }
       }
     }
     window.addEventListener("keydown", handleKeyDown)
     return () => window.removeEventListener("keydown", handleKeyDown)
-  }, [viewMode, selectedOrderItem, costAmountSum, fetchOrdersList, router])
+  }, [viewMode, selectedOrderItem, costAmountSum, formTaxInvoiceNo, formInvoiceAmount, subfileOrders.length, fetchOrdersList, fetchSubfileOrders, router])
 
   // Pagination Slice
   const totalPages = Math.max(1, Math.ceil(ordersList.length / pageSize))
@@ -629,21 +661,18 @@ export default function APM136Page() {
     <div className={`flex flex-col ${viewMode === "list" ? "h-full overflow-hidden" : "min-h-screen pb-24"} bg-slate-50 dark:bg-slate-950 font-sans`}>
       
       {/* ─────────────────────────────────────────────────────────────
-          SCREEN 2: หน้าบันทึกตัดรับใบสั่งซื้อ (Detail / Issue R.V. Entry Form matching Image 4)
+          SCREEN 2: หน้าบันทึกตัดรับใบสั่งซื้อ (Detail / Issue R.V. Entry Form matching ภาพที่ 2)
       ───────────────────────────────────────────────────────────── */}
       {viewMode === "detail" && (
         <div className="flex-1 p-4 max-w-[1600px] w-full mx-auto space-y-4">
           
-          {/* Top Bar with Return Action matching Image 4 */}
+          {/* Top Bar with Return Action (Zero-Action Header per Rule 10) */}
           <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
             <div className="flex items-center gap-3">
               <Button
                 variant="outline"
                 size="sm"
-                onClick={() => {
-                  fetchOrdersList()
-                  setViewMode("list")
-                }}
+                onClick={handleReturnToList}
                 className="h-8 text-xs gap-1.5"
               >
                 <ArrowLeft className="h-3.5 w-3.5" />
@@ -661,16 +690,19 @@ export default function APM136Page() {
             </div>
           </div>
 
-          {/* Form Header Box 1: AS/400 BIKPT1 / BIKOM4 matching Image 4 */}
+          {/* Form Header Box 1: AS/400 BIKPT1 / BIKOM4 matching ภาพที่ 2 */}
           <div className="bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 p-4 shadow-sm space-y-3 text-xs">
             <div className="font-semibold text-slate-800 dark:text-slate-200 border-b pb-2 flex items-center justify-between text-xs">
               <div className="flex items-center gap-2">
                 <FileText className="h-4 w-4 text-rose-600" />
                 <span>1. ข้อมูลหัวเอกสารและใบส่งของ / ใบกำกับภาษี (AS/400 BIKPT1)</span>
               </div>
+              <span className="text-slate-500 font-normal text-[11px]">
+                * ระบุเลขที่ใบส่งของและยอดเงินที่จะตัด แล้วกด &quot;ดึงรายการที่จะตัด&quot;
+              </span>
             </div>
 
-            {/* Row 1: Document / Company / Branch / Dept / Receipt No / Date matching Image 4 */}
+            {/* Row 1: Document / Company / Branch / Dept / Receipt No / Date */}
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
               {/* 1. รหัสเอกสารรับ */}
               <div>
@@ -683,7 +715,6 @@ export default function APM136Page() {
                   className="w-full h-7 px-2 rounded border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-slate-200 text-xs font-semibold focus:outline-none"
                 >
                   <option value="614">614 — รับอุปกรณ์/พิเศษ (Non-PO)</option>
-                  <option value="611">611 — รับรถยนต์ (Car)</option>
                 </select>
               </div>
 
@@ -764,7 +795,7 @@ export default function APM136Page() {
               </div>
             </div>
 
-            {/* Row 2: ผู้จำหน่าย / บุคคลติดต่อ / เลขที่ใบส่งของ / วันที่ใบส่งของ / คลังรับสินค้า matching Image 4 */}
+            {/* Row 2: ผู้จำหน่าย / บุคคลติดต่อ / เลขที่ใบส่งของ / วันที่ใบส่งของ / คลังรับสินค้า */}
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3 pt-2 border-t border-slate-100 dark:border-slate-800">
               {/* 7. ผู้จำหน่าย / เจ้าหนี้ */}
               <div className="sm:col-span-2 md:col-span-2 lg:col-span-2">
@@ -785,13 +816,11 @@ export default function APM136Page() {
                     value={formVendorCode}
                     onChange={(e) => setFormVendorCode(e.target.value)}
                     maxLength={5}
-                    placeholder="รหัส"
                     className="w-20 h-7 font-mono text-xs font-bold bg-white dark:bg-slate-800"
                   />
                   <Input
                     disabled
                     value={formVendorName}
-                    placeholder="(แสดงอัตโนมัติ)"
                     className="flex-1 h-7 bg-slate-50 dark:bg-slate-800 text-xs text-slate-900 dark:text-slate-100 font-medium [&:disabled]:[-webkit-text-fill-color:currentColor]"
                   />
                 </div>
@@ -817,7 +846,6 @@ export default function APM136Page() {
                   maxLength={15}
                   value={formTaxInvoiceNo}
                   onChange={(e) => setFormTaxInvoiceNo(e.target.value)}
-                  placeholder="เช่น INV-001"
                   className="h-7 font-mono text-xs"
                 />
               </div>
@@ -851,9 +879,9 @@ export default function APM136Page() {
               </div>
             </div>
 
-            {/* Row 3: ประเภทชำระ/บริการ / เครดิต / สกุลเงิน / การคิดภาษี / หมายเหตุ matching Image 4 */}
+            {/* Row 3: ประเภทบริการ / มูลค่าใบส่งของ / การคิดภาษี / ภาษีมูลค่าเพิ่ม / หมายเหตุ */}
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3 pt-2 border-t border-slate-100 dark:border-slate-800">
-              {/* 12. ประเภทบริการ / ชำระ */}
+              {/* 12. ประเภทบริการ */}
               <div>
                 <label className="block text-slate-600 dark:text-slate-400 mb-1 font-medium text-xs">
                   ประเภทบริการ <span className="text-rose-500">*</span>
@@ -871,7 +899,7 @@ export default function APM136Page() {
                 </select>
               </div>
 
-              {/* 13. มูลค่าใบส่งของ (Amount) */}
+              {/* 13. มูลค่าใบส่งของ (Amount) ที่จะตัด */}
               <div>
                 <label className="block text-slate-600 dark:text-slate-400 mb-1 font-medium text-xs">
                   มูลค่าใบส่งของ (Amount) <span className="text-rose-500">*</span>
@@ -886,7 +914,7 @@ export default function APM136Page() {
                 />
               </div>
 
-              {/* 14. การคิดภาษี / ประเภท matching Image 4 */}
+              {/* 14. การคิดภาษี / ประเภท */}
               <div>
                 <label className="block text-slate-600 dark:text-slate-400 mb-1 font-medium text-xs truncate">
                   การคิดภาษี / ประเภท
@@ -947,7 +975,7 @@ export default function APM136Page() {
                 />
               </div>
 
-              {/* 16. หมายเหตุ (spans 2 columns matching Image 4) */}
+              {/* 16. หมายเหตุ */}
               <div className="sm:col-span-2 md:col-span-2 lg:col-span-2">
                 <label className="block text-slate-600 dark:text-slate-400 mb-1 font-medium text-xs">
                   หมายเหตุ (Note Description)
@@ -956,14 +984,13 @@ export default function APM136Page() {
                   maxLength={50}
                   value={formNotes}
                   onChange={(e) => setFormNotes(e.target.value)}
-                  placeholder="หมายเหตุเพิ่มเติม"
                   className="h-7 text-xs bg-white dark:bg-slate-800"
                 />
               </div>
             </div>
           </div>
 
-          {/* Section 2: รายการสินค้าในใบรับ / รายการใบสั่งซื้อที่เลือกตัดรับ matching Image 4 */}
+          {/* Section 2: รายการสินค้าในใบรับ / รายการใบสั่งซื้อที่เลือกตัดรับ matching ภาพที่ 2 */}
           <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg shadow-sm overflow-hidden flex flex-col">
             {/* Action & Search Bar above Table */}
             <div className="px-4 py-2.5 bg-slate-50 dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 flex flex-wrap items-center justify-between gap-3 text-xs">
@@ -977,48 +1004,61 @@ export default function APM136Page() {
                 </Badge>
               </div>
 
-              <div className="flex items-center gap-3">
-                <div className="flex items-center gap-1.5">
-                  <span className="text-slate-600 dark:text-slate-400">ค้นหา:</span>
-                  <Input
-                    value={itemSearchText}
-                    onChange={(e) => setItemSearchText(e.target.value)}
-                    placeholder="พิมพ์ค้นหาในตาราง..."
-                    className="h-7 text-xs w-48 bg-white dark:bg-slate-900 border-slate-300"
-                  />
-                </div>
-                <div className="flex items-center gap-2">
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    type="button"
-                    onClick={handleSelectAllSubfile}
-                    className="text-xs h-7 px-2.5"
-                  >
-                    เลือกทั้งหมด
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    type="button"
-                    onClick={handleDeselectAllSubfile}
-                    className="text-xs h-7 px-2.5"
-                  >
-                    ยกเลิกการเลือก
-                  </Button>
-                  <Button
-                    size="sm"
-                    type="button"
-                    onClick={handleApplyQuickMatch}
-                    className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs h-7 px-3 flex items-center gap-1 font-medium"
-                  >
-                    <span>+ ปรับยอดเงิน (F09)</span>
-                  </Button>
-                </div>
+              <div className="flex items-center gap-2 flex-wrap">
+                {/* Search / Fetch Trigger */}
+                <Button
+                  size="sm"
+                  type="button"
+                  onClick={fetchSubfileOrders}
+                  disabled={loadingOrders}
+                  className="bg-blue-600 hover:bg-blue-700 text-white text-xs h-7 px-3 flex items-center gap-1.5 font-medium shadow-xs"
+                >
+                  <Search className="w-3.5 h-3.5" />
+                  <span>{loadingOrders ? "กำลังดึงรายการ..." : "ดึงรายการที่จะตัด (Enter)"}</span>
+                </Button>
+
+                {subfileOrders.length > 0 && (
+                  <>
+                    <div className="flex items-center gap-1.5 ml-2">
+                      <span className="text-slate-600 dark:text-slate-400">ค้นหา:</span>
+                      <Input
+                        value={itemSearchText}
+                        onChange={(e) => setItemSearchText(e.target.value)}
+                        className="h-7 text-xs w-40 bg-white dark:bg-slate-900 border-slate-300"
+                      />
+                    </div>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      type="button"
+                      onClick={handleSelectAllSubfile}
+                      className="text-xs h-7 px-2.5"
+                    >
+                      เลือกทั้งหมด
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      type="button"
+                      onClick={handleDeselectAllSubfile}
+                      className="text-xs h-7 px-2.5"
+                    >
+                      ยกเลิกการเลือก
+                    </Button>
+                    <Button
+                      size="sm"
+                      type="button"
+                      onClick={handleApplyQuickMatch}
+                      className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs h-7 px-3 flex items-center gap-1 font-medium"
+                    >
+                      <span>+ ปรับยอดเงิน (F09)</span>
+                    </Button>
+                  </>
+                )}
               </div>
             </div>
 
-            {/* Subfile Line Items Table matching Image 4 layout */}
+            {/* Subfile Line Items Table matching ภาพที่ 2 layout */}
             <div className="overflow-x-auto">
               <Table className="w-full">
                 <TableHeader className="bg-slate-100 dark:bg-slate-800 border-b border-slate-300 dark:border-slate-700">
@@ -1043,10 +1083,29 @@ export default function APM136Page() {
                         <span>กำลังโหลดรายการใบสั่งซื้อ...</span>
                       </TableCell>
                     </TableRow>
+                  ) : subfileOrders.length === 0 ? (
+                    <TableRow>
+                      <TableCell colSpan={9} className="text-center py-12 text-slate-400">
+                        <div className="flex flex-col items-center justify-center gap-2">
+                          <ShoppingCart className="w-7 h-7 text-slate-300 dark:text-slate-600" />
+                          <span className="font-medium text-slate-500">
+                            ยังไม่มีรายการ — กรุณาระบุเลขที่ใบส่งของและจำนวนเงินที่จะตัด แล้วกดปุ่ม &quot;ดึงรายการที่จะตัด&quot;
+                          </span>
+                          <Button
+                            type="button"
+                            size="sm"
+                            onClick={fetchSubfileOrders}
+                            className="mt-1 h-7 text-xs bg-blue-600 hover:bg-blue-700 text-white gap-1.5"
+                          >
+                            <Search className="w-3.5 h-3.5" /> ดึงรายการใบสั่งซื้อที่จะตัด
+                          </Button>
+                        </div>
+                      </TableCell>
+                    </TableRow>
                   ) : displayedSubfileOrders.length === 0 ? (
                     <TableRow>
                       <TableCell colSpan={9} className="text-center py-10 text-slate-400">
-                        ไม่พบรายการใบสั่งซื้อที่รอออกใบรับของ
+                        ไม่พบรายการใบสั่งซื้อที่ตรงกับคำค้นหา
                       </TableCell>
                     </TableRow>
                   ) : (
@@ -1111,7 +1170,7 @@ export default function APM136Page() {
 
                           {/* 9. คลัง */}
                           <TableCell className="text-center font-mono py-1 text-muted-foreground">
-                            {line.whs || "GD1"}
+                            {line.whs || "W00"}
                           </TableCell>
                         </TableRow>
                       )
@@ -1121,7 +1180,7 @@ export default function APM136Page() {
               </Table>
             </div>
 
-            {/* Totals Summary Footer matching Image 4 */}
+            {/* Totals Summary Footer matching ภาพที่ 2 */}
             <div className="bg-slate-50 dark:bg-slate-800/60 border-t border-slate-200 dark:border-slate-700 p-4">
               <div className="flex flex-col md:flex-row items-center justify-between gap-4">
                 {/* Thai Baht text on Left */}
@@ -1132,7 +1191,7 @@ export default function APM136Page() {
                   </span>
                 </div>
 
-                {/* 4 Summary Boxes on Right matching Image 4 */}
+                {/* 4 Summary Boxes on Right matching ภาพที่ 2 */}
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 w-full md:w-auto text-xs">
                   {/* 1. R.V. Amount */}
                   <div className="flex flex-col gap-0.5 p-2 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-right">
@@ -1195,7 +1254,7 @@ export default function APM136Page() {
       )}
 
       {/* ─────────────────────────────────────────────────────────────
-          STICKY FOOTER BAR FOR DETAIL MODE matching Image 4
+          STICKY FOOTER BAR FOR DETAIL MODE (ภาพที่ 2)
       ───────────────────────────────────────────────────────────── */}
       {viewMode === "detail" && (
         <footer className="fixed bottom-0 left-0 right-0 z-40 bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 px-4 py-2 flex items-center justify-between shadow-lg">
@@ -1203,10 +1262,7 @@ export default function APM136Page() {
             <Button
               variant="outline"
               size="sm"
-              onClick={() => {
-                fetchOrdersList()
-                setViewMode("list")
-              }}
+              onClick={handleReturnToList}
               className="h-8 text-xs gap-1.5"
             >
               <ArrowLeft className="h-3.5 w-3.5" />
@@ -1230,7 +1286,7 @@ export default function APM136Page() {
 
             <Button
               size="sm"
-              disabled={submitting}
+              disabled={submitting || selectedCount === 0}
               onClick={handleSaveIssueRV}
               className="h-8 bg-blue-600 hover:bg-blue-700 text-white font-medium text-xs gap-1.5 shadow-sm"
             >
@@ -1241,10 +1297,7 @@ export default function APM136Page() {
             <Button
               variant="outline"
               size="sm"
-              onClick={() => {
-                fetchOrdersList()
-                setViewMode("list")
-              }}
+              onClick={handleReturnToList}
               className="h-8 text-xs gap-1.5"
             >
               ยกเลิก
@@ -1253,7 +1306,7 @@ export default function APM136Page() {
             <Button
               variant="ghost"
               size="sm"
-              onClick={() => router.push("/purchasing")}
+              onClick={handleReturnToList}
               className="h-8 text-xs text-slate-600 hover:text-rose-600 gap-1.5"
             >
               ออก (F3)
@@ -1263,69 +1316,68 @@ export default function APM136Page() {
       )}
 
       {/* ─────────────────────────────────────────────────────────────
-          SCREEN 1: ผังรายการใบรับสินค้าค่าพ่นกันสนิม/ล้างรถ (List View matching APM140)
+          SCREEN 1: หน้ารายการใบรับสินค้าค่าพ่นกันสนิม/ล้างรถ (List View matching ภาพที่ 1)
       ───────────────────────────────────────────────────────────── */}
       {viewMode === "list" && (
-        <div className="flex flex-col h-full bg-background overflow-hidden text-xs">
-          
-          {/* Top Title / Breadcrumb (shrink-0) */}
-          <div className="bg-card border-b border-border px-4 py-2 flex items-center justify-between shrink-0">
+        <div className="flex flex-col flex-1 h-full overflow-hidden">
+          {/* Header Bar */}
+          <div className="bg-card border-b border-border px-4 py-2.5 flex items-center justify-between shadow-xs shrink-0">
             <div className="flex items-center gap-3">
               <div className="p-1.5 bg-rose-600/10 text-rose-600 rounded">
                 <Wrench className="w-5 h-5" />
               </div>
               <div>
                 <div className="flex items-center gap-2">
-                  <span className="font-bold text-sm text-foreground tracking-tight">
+                  <h1 className="text-sm md:text-base font-bold text-foreground">
                     ใบรับสินค้าค่าพ่นกันสนิม/ล้างรถ (APM136 — Rustproofing & Car Wash Receipt)
-                  </span>
-                  <Badge variant="outline" className="font-mono text-[10px] text-rose-600 bg-rose-500/10 border-rose-500/30">
+                  </h1>
+                  <Badge variant="outline" className="text-[11px] font-mono text-rose-600 bg-rose-500/10 border-rose-500/30">
                     APM136
                   </Badge>
                 </div>
-                <div className="text-[11px] text-muted-foreground">
-                  ทั้งหมด <strong className="font-mono text-foreground">{ordersList.length}</strong> รายการ · ยอดเงินรับรวมทั้งสิ้น <strong className="font-mono text-foreground">{formatCurrency(listSummary.received_amount || 0)}</strong> บาท
+                <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                  <span>ทั้งหมด {listSummary.total_orders || ordersList.length} รายการ</span>
+                  <span>•</span>
+                  <span>ยอดเงินรับรวมทั้งสิ้น <strong className="font-mono text-foreground">{formatCurrency(listSummary.received_amount || 0)}</strong> บาท</span>
                 </div>
               </div>
             </div>
           </div>
 
-          {/* Filter Panel (shrink-0) */}
-          <div className="bg-card border-b border-border p-2.5 text-xs shrink-0">
+          {/* Filter Bar (Standard OpSoft 2-Row Layout) */}
+          <div className="bg-card border-b border-border p-3 px-4 shadow-xs space-y-2.5 text-xs shrink-0">
             {/* Row 1: ประเภทรับ, บริษัท, สาขา, แผนก */}
-            <div className="grid grid-cols-1 md:grid-cols-4 gap-2.5 mb-2">
+            <div className="grid grid-cols-1 md:grid-cols-4 gap-2.5">
               {/* ประเภทรับ */}
               <div className="flex items-center gap-2">
-                <span className="w-16 font-medium text-muted-foreground text-right shrink-0">ประเภทรับ</span>
+                <span className="w-20 font-medium text-muted-foreground text-right shrink-0">ประเภทรับ</span>
                 <select
                   value={filterExpenseType}
                   onChange={(e) => { setFilterExpenseType(e.target.value); setPage(1) }}
                   className="flex-1 bg-background border border-border rounded px-2 py-1 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-rose-500"
                 >
                   <option value="ALL">ทั้งหมด</option>
-                  <option value="1">1 — ค่าพ่นกันสนิม (Rust Proofing)</option>
+                  <option value="1">1 — ค่าพ่นกันสนิม (Rustproofing)</option>
                   <option value="2">2 — ค่าล้างรถ (Car Wash)</option>
-                  <option value="OTHER">ค่าใช้จ่ายอื่นๆ</option>
                 </select>
               </div>
 
               {/* บริษัท */}
               <div className="flex items-center gap-2">
-                <span className="w-12 font-medium text-muted-foreground text-right shrink-0">บริษัท</span>
+                <span className="w-16 font-medium text-muted-foreground text-right shrink-0">บริษัท</span>
                 <select
                   value={filterCompany}
                   onChange={(e) => { setFilterCompany(e.target.value); setPage(1) }}
                   className="flex-1 bg-background border border-border rounded px-2 py-1 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-rose-500"
                 >
                   <option value="99">99 — บ.ระยองอีซูซุเซลส์ จก.</option>
-                  <option value="88">88 — อีซูซุอันดามันเซลส์</option>
-                  <option value="ALL">ทุกบริษัท (ALL)</option>
+                  <option value="88">88 — บ.อีซูซุอันดามันเซลส์ จก.</option>
                 </select>
               </div>
 
               {/* สาขา */}
               <div className="flex items-center gap-2">
-                <span className="w-12 font-medium text-muted-foreground text-right shrink-0">สาขา</span>
+                <span className="w-16 font-medium text-muted-foreground text-right shrink-0">สาขา</span>
                 <select
                   value={filterBranch}
                   onChange={(e) => { setFilterBranch(e.target.value); setPage(1) }}
@@ -1333,7 +1385,7 @@ export default function APM136Page() {
                 >
                   <option value="00">00 — สำนักงานใหญ่</option>
                   <option value="01">01 — สาขา 1</option>
-                  <option value="ALL">ทุกสาขา (ALL)</option>
+                  <option value="02">02 — สาขา 2</option>
                 </select>
               </div>
 
@@ -1424,6 +1476,7 @@ export default function APM136Page() {
               <TableHeader className="sticky top-0 z-10 bg-muted/95 backdrop-blur shadow-xs border-b border-border">
                 <TableRow className="h-7 hover:bg-transparent">
                   <TableHead className="w-10 text-center font-bold">#</TableHead>
+                  <TableHead className="w-16 text-center font-bold">สถานะ</TableHead>
                   <TableHead className="w-28 text-center font-bold">ประเภทใบรับ</TableHead>
                   <TableHead className="w-24 text-center font-bold font-mono">เลขที่ใบรับของ</TableHead>
                   <TableHead className="w-20 text-center font-bold font-mono">วันที่รับของ</TableHead>
@@ -1432,7 +1485,6 @@ export default function APM136Page() {
                   <TableHead className="w-28 text-right font-bold font-mono">ก่อนภาษี</TableHead>
                   <TableHead className="w-28 text-right font-bold font-mono">หลังภาษี</TableHead>
                   <TableHead className="min-w-[140px] font-bold">หมายเหตุ</TableHead>
-                  <TableHead className="w-16 text-center font-bold">สถานะ</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -1459,83 +1511,94 @@ export default function APM136Page() {
 
                     return (
                       <TableRow
-                        key={`po-${item.po_no}-${item.seq_no}`}
+                        key={`order-${item.po_no}-${idx}`}
                         onClick={() => {
                           setSelectedOrderNo(item.po_no)
                           setSelectedOrderItem(item)
                         }}
                         onDoubleClick={() => handleOpenDetail(item)}
-                        className={`h-8 cursor-pointer transition-colors border-b border-border/50 ${
+                        className={`h-7 cursor-pointer transition-colors ${
                           isSelected
-                            ? "bg-blue-50/80 dark:bg-blue-950/40 border-l-4 border-l-blue-600"
+                            ? "bg-rose-500/10 hover:bg-rose-500/15"
                             : "hover:bg-muted/40"
                         }`}
                       >
-                        {/* 1. ลำดับ / ตัวชี้เลือก */}
-                        <TableCell className="text-center text-muted-foreground font-mono py-1">
-                          {isSelected ? <span className="text-blue-600 font-bold">▶</span> : (page - 1) * pageSize + idx + 1}
+                        {/* 1. ลำดับ */}
+                        <TableCell className="text-center font-mono text-[11px] text-muted-foreground">
+                          {(page - 1) * pageSize + idx + 1}
                         </TableCell>
 
-                        {/* 2. ประเภทใบรับ */}
+                        {/* 2. สถานะ (Column 2 per Rule 5 & Rule 39) */}
                         <TableCell className="text-center py-1">
-                          <span
-                            className={`inline-block px-2.5 py-0.5 rounded text-[11px] font-medium border ${
-                              item.vendor_code === "74194" || item.expense_category.includes("พ่นกันสนิม")
-                                ? "bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/40 dark:text-blue-300"
-                                : "bg-purple-50 text-purple-700 border-purple-200 dark:bg-purple-950/40 dark:text-purple-300"
-                            }`}
-                          >
+                          {item.status === "A" ? (
+                            <span className="bg-emerald-50 text-emerald-700 border-emerald-300 dark:bg-emerald-950/40 dark:text-emerald-400 font-medium px-2 py-0.5 rounded-full border text-[11px]">
+                              ปกติ
+                            </span>
+                          ) : (
+                            <span className="bg-rose-50 text-rose-700 border-rose-300 dark:bg-rose-950/40 dark:text-rose-400 font-medium px-2 py-0.5 rounded-full border text-[11px]">
+                              ยกเลิก
+                            </span>
+                          )}
+                        </TableCell>
+
+                        {/* 3. ประเภทใบรับ */}
+                        <TableCell className="text-center">
+                          <span className={cn(
+                            "px-1.5 py-0.5 rounded text-[11px] font-semibold",
+                            item.expense_category === "ค่าพ่นกันสนิม"
+                              ? "bg-blue-50 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300"
+                              : "bg-purple-50 text-purple-700 dark:bg-purple-950/60 dark:text-purple-300"
+                          )}>
                             {item.expense_category}
                           </span>
                         </TableCell>
 
-                        {/* 3. เลขที่ใบรับของ */}
-                        <TableCell className="text-center font-mono font-bold text-blue-700 dark:text-blue-400 py-1">
-                          {item.receipt_no || "-"}
+                        {/* 4. เลขที่ใบรับของ */}
+                        <TableCell className="text-center font-mono font-bold text-blue-700 dark:text-blue-400">
+                          {item.receipt_no ? (
+                            <span className="hover:underline">{item.receipt_no}</span>
+                          ) : (
+                            <span className="text-amber-600 dark:text-amber-400 font-medium text-[11px]">
+                              รอออกใบรับ
+                            </span>
+                          )}
                         </TableCell>
 
-                        {/* 4. วันที่รับของ */}
-                        <TableCell className="text-center font-mono py-1">
-                          {item.receipt_date_formatted || item.po_date_formatted || "-"}
+                        {/* 5. วันที่รับของ */}
+                        <TableCell className="text-center font-mono text-muted-foreground">
+                          {item.receipt_date_formatted || "-"}
                         </TableCell>
 
-                        {/* 5. เลขที่ใบกำกับ */}
-                        <TableCell className="font-mono text-foreground py-1 truncate max-w-[130px]">
-                          {item.invoice_no || `PO: ${item.po_doc_code}-${String(item.po_no).padStart(5, "0")}`}
+                        {/* 6. เลขที่ใบกำกับ */}
+                        <TableCell className="font-mono text-muted-foreground">
+                          {item.invoice_no || `502-${String(item.po_no).padStart(5, "0")}`}
                         </TableCell>
 
-                        {/* 6. ผู้จำหน่าย / เจ้าหนี้ */}
-                        <TableCell className="py-1 text-foreground truncate max-w-[200px]">
-                          <span className="font-mono text-muted-foreground mr-1.5">{item.vendor_code}</span>
-                          <span>{item.vendor_name}</span>
+                        {/* 7. ผู้จำหน่าย / เจ้าหนี้ */}
+                        <TableCell>
+                          <div className="flex flex-col">
+                            <span className="font-medium text-foreground truncate max-w-[240px]">
+                              {item.vendor_name || `ผู้จำหน่าย ${item.vendor_code}`}
+                            </span>
+                            <span className="text-[10px] font-mono text-muted-foreground">
+                              รหัส: {item.vendor_code}
+                            </span>
+                          </div>
                         </TableCell>
 
-                        {/* 7. ก่อนภาษี */}
-                        <TableCell className="text-right font-mono py-1 text-slate-700 dark:text-slate-300">
+                        {/* 8. ก่อนภาษี */}
+                        <TableCell className="text-right font-mono font-bold text-foreground">
                           {formatCurrency(beforeVat)}
                         </TableCell>
 
-                        {/* 8. หลังภาษี */}
-                        <TableCell className="text-right font-mono font-bold text-foreground py-1">
+                        {/* 9. หลังภาษี */}
+                        <TableCell className="text-right font-mono font-bold text-foreground">
                           {formatCurrency(afterVat)}
                         </TableCell>
 
-                        {/* 9. หมายเหตุ */}
-                        <TableCell className="py-1 text-muted-foreground truncate max-w-[160px] text-[11px]">
-                          {item.chassis_no || item.product_name || "-"}
-                        </TableCell>
-
-                        {/* 10. สถานะ */}
-                        <TableCell className="text-center py-1">
-                          <span
-                            className={`inline-block text-[11px] font-medium px-2 py-0.5 rounded-full border ${
-                              item.status === "A"
-                                ? "bg-emerald-50 text-emerald-700 border-emerald-300 dark:bg-emerald-950/40 dark:text-emerald-400"
-                                : "bg-rose-50 text-rose-700 border-rose-300 dark:bg-rose-950/40 dark:text-rose-400"
-                            }`}
-                          >
-                            {item.status === "A" ? "ปกติ" : "ยกเลิก"}
-                          </span>
+                        {/* 10. หมายเหตุ */}
+                        <TableCell className="text-muted-foreground text-[11px]">
+                          {item.chassis_no ? `คัสซี: ${item.chassis_no}` : "-"}
                         </TableCell>
                       </TableRow>
                     )
@@ -1545,96 +1608,86 @@ export default function APM136Page() {
             </Table>
           </div>
 
-          {/* Footer — Pinned Action Bar & Pagination (shrink-0) */}
-          <div className="border-t bg-muted/5 shrink-0">
-            {/* Pagination Row */}
-            <div className="flex items-center justify-between px-3 py-1.5 border-b border-border/40 text-[11px]">
-              <div className="flex items-center gap-4">
-                <span className="text-muted-foreground">
-                  ทั้งหมด: <strong className="text-foreground font-mono">{ordersList.length.toLocaleString()}</strong> รายการ (แสดงหน้าละ {pageSize} แถว)
-                  {listSummary.received_amount > 0 && (
-                    <span className="ml-2 text-muted-foreground font-mono">
-                      · ยอดเงินรับรวมทั้งสิ้น <strong className="text-foreground">{formatCurrency(listSummary.received_amount)}</strong> บาท
-                    </span>
-                  )}
-                </span>
-              </div>
-              <div className="flex items-center gap-2">
-                <span className="text-[11px] text-muted-foreground font-mono">
-                  หน้า {page} / {totalPages}
-                </span>
-                <div className="flex items-center gap-1">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    disabled={page <= 1}
-                    onClick={() => setPage(p => Math.max(1, p - 1))}
-                    className="h-6 w-6 p-0"
-                  >
-                    <ChevronLeft className="h-3.5 w-3.5" />
-                  </Button>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    disabled={page >= totalPages}
-                    onClick={() => setPage(p => Math.min(totalPages, p + 1))}
-                    className="h-6 w-6 p-0"
-                  >
-                    <ChevronRight className="h-3.5 w-3.5" />
-                  </Button>
-                </div>
+          {/* List Footer Bar with Single Authority & Rule 10 Compliance */}
+          <div className="bg-card border-t border-border px-4 py-2 flex flex-col md:flex-row items-center justify-between gap-2 shadow-xs shrink-0">
+            {/* Pagination info on left */}
+            <div className="flex items-center gap-2 text-xs text-muted-foreground">
+              <span>
+                หน้า {page} / {totalPages} (แสดงหน้าละ {pageSize} แถว)
+              </span>
+              <span>•</span>
+              <span>
+                แสดงรายการที่ {(page - 1) * pageSize + 1} - {Math.min(page * pageSize, ordersList.length)} จากทั้งหมด {ordersList.length} รายการ
+              </span>
+              <div className="flex items-center gap-1 ml-2">
+                <Button
+                  variant="outline"
+                  size="icon"
+                  className="h-6 w-6"
+                  disabled={page <= 1}
+                  onClick={() => setPage(p => Math.max(1, p - 1))}
+                >
+                  <ChevronLeft className="h-3 w-3" />
+                </Button>
+                <Button
+                  variant="outline"
+                  size="icon"
+                  className="h-6 w-6"
+                  disabled={page >= totalPages}
+                  onClick={() => setPage(p => Math.min(totalPages, p + 1))}
+                >
+                  <ChevronRight className="h-3 w-3" />
+                </Button>
               </div>
             </div>
 
-            {/* Function Keys Row */}
-            <div className="flex items-center justify-between gap-2 px-3 py-2 overflow-x-auto whitespace-nowrap">
-              <div className="flex items-center gap-1.5 shrink-0">
-                <Button
-                  size="sm"
-                  onClick={handleOpenCreate}
-                  className="h-7 text-[11px] px-2.5 bg-blue-600 hover:bg-blue-700 text-white font-medium shadow-xs shrink-0"
-                >
-                  <Plus className="mr-1 h-3.5 w-3.5" /> ออกใบรับของใหม่ (F1)
-                </Button>
+            {/* List Action Buttons on Right */}
+            <div className="flex items-center gap-1.5 flex-wrap justify-end">
+              <Button
+                size="sm"
+                onClick={handleOpenCreate}
+                className="h-7 text-xs bg-blue-600 hover:bg-blue-700 text-white font-medium shadow-xs shrink-0"
+              >
+                <Plus className="mr-1 h-3.5 w-3.5" /> ออกใบรับของใหม่ (F1)
+              </Button>
 
-                <Button
-                  variant="outline"
-                  size="sm"
-                  disabled={!selectedOrderItem}
-                  onClick={() => selectedOrderItem && handleOpenDetail(selectedOrderItem)}
-                  className="h-7 text-[11px] px-2.5 shrink-0"
-                >
-                  <Eye className="mr-1 h-3 w-3 text-slate-500" /> แก้ไข/ดูรายละเอียด (F5)
-                </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={!selectedOrderItem}
+                onClick={() => selectedOrderItem && handleOpenDetail(selectedOrderItem)}
+                className="h-7 text-[11px] px-2.5 shrink-0"
+              >
+                <Eye className="mr-1 h-3 w-3 text-slate-500" /> แก้ไข/ดูรายละเอียด (F5)
+              </Button>
 
-                <Button
-                  variant="outline"
-                  size="sm"
-                  disabled={!selectedOrderItem?.receipt_no}
-                  onClick={() => selectedOrderItem && handleOpenDetail(selectedOrderItem)}
-                  className="h-7 text-[11px] px-2.5 text-indigo-700 dark:text-indigo-400 border-indigo-200 hover:bg-indigo-50 shrink-0"
-                >
-                  <Printer className="mr-1 h-3 w-3 text-indigo-500" /> พิมพ์เอกสาร (PDF)
-                </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={!selectedOrderItem?.receipt_no}
+                onClick={() => selectedOrderItem && handleOpenDetail(selectedOrderItem)}
+                className="h-7 text-[11px] px-2.5 text-indigo-700 dark:text-indigo-400 border-indigo-200 hover:bg-indigo-50 shrink-0"
+              >
+                <Printer className="mr-1 h-3 w-3 text-indigo-500" /> พิมพ์เอกสาร (PDF)
+              </Button>
 
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={handleExportCsv}
-                  className="h-7 text-[11px] px-2.5 text-emerald-700 dark:text-emerald-400 border-emerald-200 hover:bg-emerald-50 shrink-0"
-                >
-                  <Download className="mr-1 h-3 w-3" /> ส่งออก Excel (.csv)
-                </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleExportCsv}
+                className="h-7 text-[11px] px-2.5 text-emerald-700 dark:text-emerald-400 border-emerald-200 hover:bg-emerald-50 shrink-0"
+              >
+                <Download className="mr-1 h-3 w-3" /> ส่งออก Excel (.csv)
+              </Button>
 
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={fetchOrdersList}
-                  className="h-7 text-[11px] px-2.5 shrink-0"
-                >
-                  <RefreshCw className={`mr-1 h-3 w-3 ${loadingList ? "animate-spin" : ""}`} /> รีเฟรช (F12)
-                </Button>
-              </div>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={fetchOrdersList}
+                className="h-7 text-[11px] px-2.5 shrink-0"
+              >
+                <RefreshCw className={`mr-1 h-3 w-3 ${loadingList ? "animate-spin" : ""}`} /> รีเฟรช (F12)
+              </Button>
 
               <Button
                 variant="outline"
