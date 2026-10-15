@@ -574,7 +574,8 @@ def search_apm110_vendors(
             TRIM("AREVM1") AS area_code,
             TRIM("SUBVM1") AS sub_area_code,
             TRIM("AMPVM1") AS changwat_code,
-            TRIM("OTPVM1") AS order_type
+            TRIM("OTPVM1") AS order_type,
+            TRIM(COALESCE("CPSVM1", '')) AS contact_person
         FROM iszdta."BIKVM1"
         {where_cond}
         ORDER BY TRIM("VNOVM1") ASC
@@ -607,6 +608,7 @@ def get_apm110_vendor_info(
             TRIM(v."SUBVM1") AS sub_area_code,
             TRIM(v."AMPVM1") AS changwat_code,
             TRIM(v."OTPVM1") AS order_type,
+            TRIM(COALESCE(v."CPSVM1", '')) AS contact_person,
             TRIM(vm3."TAXVM3") AS tax_id,
             TRIM(vm3."TTXVM3") AS tax_suffix,
             TRIM(cq."TNMCDE") AS branch_head_name
@@ -3214,6 +3216,7 @@ class APM140ReceiptItem(BaseModel):
     item_code: str
     item_name: Optional[str] = ""
     chassis_no: Optional[str] = ""
+    engine_no: Optional[str] = ""
     color_code: Optional[str] = ""
     received_qty: int = 1
     received_qty2: int = 0
@@ -3221,6 +3224,7 @@ class APM140ReceiptItem(BaseModel):
     unit_cost2: float = 0.0
     warehouse_code: Optional[str] = "W01"
     notes: Optional[str] = ""
+    status: Optional[str] = "A"
 
 
 class APM140ReceiptCreate(BaseModel):
@@ -3229,6 +3233,8 @@ class APM140ReceiptCreate(BaseModel):
     doc_code: str = "614"  # 611=Car, 614=Special/Parts, 601=General
     receipt_date: str  # DD/MM/YY or YYMMDD
     vendor_code: str
+    contact_person: Optional[str] = ""
+    due_date: Optional[str] = ""
     department_code: str = "01"
     tax_invoice_no: Optional[str] = ""
     tax_invoice_date: Optional[str] = ""
@@ -3441,6 +3447,8 @@ def get_apm140_receipt_detail(
             pt1."RDTPT1" AS tax_invoice_date,
             TRIM(pt1."VNOPT1") AS vendor_code,
             COALESCE(TRIM(v."TNMVM1"), 'ผู้จำหน่าย ' || TRIM(pt1."VNOPT1")) AS vendor_name,
+            TRIM(COALESCE(pt1."CPSPT1", '')) AS contact_person,
+            pt1."DDTPT1" AS due_date,
             TRIM(pt1."PRDPT1") AS item_code,
             COALESCE(TRIM(p."TN1PM1"), TRIM(pt1."PRDPT1")) AS item_name,
             TRIM(pt1."SERPT1") AS chassis_no,
@@ -3483,6 +3491,7 @@ def get_apm140_receipt_detail(
             "item_code": r["item_code"],
             "item_name": r["item_name"],
             "chassis_no": r["chassis_no"] or "",
+            "engine_no": "",
             "color_code": r["color_code"] or "",
             "warehouse_code": r["warehouse_code"],
             "received_qty": int(r["received_qty"]),
@@ -3491,6 +3500,7 @@ def get_apm140_receipt_detail(
             "unit_cost2": float(r["unit_cost2"]),
             "received_amount": amt,
             "notes": r["notes"] or "",
+            "status": "ปกติ (A)",
         })
 
     is_vat_db = (first["vat_flag"] or "Y") == "Y"
@@ -3513,8 +3523,11 @@ def get_apm140_receipt_detail(
             "tax_invoice_date_formatted": format_as400_date_2digit(first["tax_invoice_date"]),
             "vendor_code": first["vendor_code"],
             "vendor_name": first["vendor_name"],
+            "contact_person": first["contact_person"] or "",
             "payment_type": first["payment_type"],
             "credit_term": first["credit_term"],
+            "due_date": first["due_date"],
+            "due_date_formatted": format_as400_date_2digit(first["due_date"]) if first["due_date"] else "",
             "currency_type": first["currency_type"] or "BHT",
             "exchange_rate": float(first["exchange_rate"] or 1.0),
             "vat_flag": first["vat_flag"],
@@ -3546,6 +3559,19 @@ def create_apm140_receipt(
 
     tax_date_num = parse_date_to_yymmdd(req.tax_invoice_date) if req.tax_invoice_date else 0
 
+    # Calculate due date numeric
+    due_date_num = parse_date_to_yymmdd(req.due_date) if req.due_date else 0
+    if not due_date_num and req.credit_term and rec_date_num:
+        try:
+            from datetime import date as dt_date, timedelta as dt_timedelta
+            y = int(str(rec_date_num)[:2]) + 2000
+            m = int(str(rec_date_num)[2:4])
+            d = int(str(rec_date_num)[4:6])
+            due_dt = dt_date(y, m, d) + dt_timedelta(days=int(req.credit_term))
+            due_date_num = int(due_dt.strftime("%y%m%d"))
+        except Exception:
+            due_date_num = 0
+
     # Get Next Receipt Voucher No (DNOPT1)
     sql_max_no = text("""
         SELECT COALESCE(MAX("DNOPT1"), 10000) + 1 AS next_no
@@ -3557,19 +3583,21 @@ def create_apm140_receipt(
         INSERT INTO iszdta."BIKPT1" (
             "STSPT1", "YARPT1", "CMPPT1", "BRNPT1", "DCDPT1",
             "DNOPT1", "SEQPT1", "DODPT1", "DEPPT1", "RNOPT1",
-            "RDTPT1", "VNOPT1", "ORTPT1", "CRTPT1", "TTPPT1",
-            "PRDPT1", "COLPT1", "QO1PT1", "QO2PT1", "QR1PT1",
-            "QR2PT1", "CYTPT1", "CYRPT1", "UC1PT1", "UC2PT1",
-            "AC1PT1", "AC2PT1", "TWHPT1", "VATPT1", "VPCPT1",
-            "VAMPT1", "VTPPT1", "SERPT1", "NTEPT1", "USRPT1"
+            "RDTPT1", "VNOPT1", "CPSPT1", "ORTPT1", "CRTPT1",
+            "DDTPT1", "TTPPT1", "PRDPT1", "COLPT1", "QO1PT1",
+            "QO2PT1", "QR1PT1", "QR2PT1", "CYTPT1", "CYRPT1",
+            "UC1PT1", "UC2PT1", "AC1PT1", "AC2PT1", "TWHPT1",
+            "VATPT1", "VPCPT1", "VAMPT1", "VTPPT1", "SERPT1",
+            "NTEPT1", "USRPT1"
         ) VALUES (
             'A', :fiscal_year, :cmp, :brn, :dcd,
             :dn_no, :seq_no, :dod, :dep, :rno,
-            :rdt, :vno, :ort, :crt, :ttp,
-            :prd, :col, :qo1, :qo2, :qr1,
-            :qr2, :cyt, :cyr, :uc1, :uc2,
-            :ac1, :ac2, :twh, :vat, :vpc,
-            :vam, :vtp, :ser, :nte, :usr
+            :rdt, :vno, :cps, :ort, :crt,
+            :ddt, :ttp, :prd, :col, :qo1,
+            :qo2, :qr1, :qr2, :cyt, :cyr,
+            :uc1, :uc2, :ac1, :ac2, :twh,
+            :vat, :vpc, :vam, :vtp, :ser,
+            :nte, :usr
         )
     """)
 
@@ -3600,8 +3628,10 @@ def create_apm140_receipt(
             "rno": (req.tax_invoice_no or "").strip()[:15],
             "rdt": tax_date_num,
             "vno": req.vendor_code.strip()[:5],
+            "cps": (req.contact_person or "").strip()[:4],
             "ort": (req.order_type or "P").strip()[:1],
             "crt": req.credit_term or 0,
+            "ddt": due_date_num,
             "ttp": (req.payment_type or "C").strip()[:1],
             "prd": item.item_code.strip()[:20],
             "col": (item.color_code or "").strip()[:4],
