@@ -4810,11 +4810,13 @@ def get_apm136_subfile_orders(
         prod_filter = None
 
     where_clauses = [
-        "m3.\"DCDOM3\" = '502'",
+        "m3.\"DCDOM3\" IN ('502', '503')",
         "TRIM(m3.\"CMPOM3\") = :cmp",
         "TRIM(m3.\"BRNOM3\") = :brn",
         "TRIM(m3.\"VNOOM3\") = :vno",
-        "m4.\"DNOOM4\" IS NULL"
+        "m4.\"DNOOM4\" IS NULL",
+        "(m3.\"RECOM3\" IS NULL OR TRIM(m3.\"RECOM3\") != 'R')",
+        "COALESCE(m3.\"UC1OM3\", 0) > 0"
     ]
     params: Dict[str, Any] = {
         "cmp": company_code.strip(),
@@ -4823,7 +4825,7 @@ def get_apm136_subfile_orders(
     }
 
     if prod_filter:
-        where_clauses.append(f"TRIM(m3.\"PRDOM3\") IN {prod_filter}")
+        where_clauses.append(f"TRIM(COALESCE(NULLIF(TRIM(ot3.\"PRDOT3\"), ''), NULLIF(TRIM(m3.\"PRDOM3\"), ''), 'CP105001')) IN {prod_filter}")
 
     where_sql = " AND ".join(where_clauses)
 
@@ -4832,16 +4834,16 @@ def get_apm136_subfile_orders(
             m3."ORDOM3" as po_no,
             m3."SEQOM3" as seq_no,
             m3."ODTOM3" as po_date,
-            TRIM(m3."PRDOM3") as product_code,
-            TRIM(m3."SEROM3") as chassis_no,
-            TRIM(COALESCE(sty."SNOSTY", ot3."STYOT3", '')) as engine_no,
+            TRIM(COALESCE(NULLIF(TRIM(ot3."PRDOT3"), ''), NULLIF(TRIM(m3."PRDOM3"), ''), 'CP105001')) as product_code,
+            TRIM(COALESCE(NULLIF(TRIM(ot3."SEROT3"), ''), NULLIF(TRIM(m3."SEROM3"), ''), '')) as chassis_no,
+            TRIM(COALESCE(sty."SNOSTY", ot3."STYOT3", m3."STYOM3", '')) as engine_no,
             COALESCE(m3."UC1OM3", 0) as unit_cost,
             TRIM(COALESCE(m3."TWHOM3", 'W00')) as whs,
             TRIM(m3."VNOOM3") as vendor_code,
             TRIM(COALESCE(v."TNMVM1", '')) as vendor_name
         FROM iszdta."BIKOM3" m3
         LEFT JOIN iszdta."BIKOT3" ot3 ON ot3."ORDOT3" = m3."ORDOM3" AND ot3."SEQOT3" = m3."SEQOM3"
-        LEFT JOIN iszdta."BIKSTY" sty ON TRIM(sty."SERSTY") = TRIM(m3."SEROM3")
+        LEFT JOIN iszdta."BIKSTY" sty ON TRIM(sty."SERSTY") = TRIM(COALESCE(NULLIF(TRIM(ot3."SEROT3"), ''), NULLIF(TRIM(m3."SEROM3"), ''), ''))
         LEFT JOIN iszdta."BIKVM1" v ON TRIM(m3."VNOOM3") = TRIM(v."VNOVM1")
         LEFT JOIN iszdta."BIKOM4" m4 ON m4."RDCOM4" = m3."DCDOM3" 
                                        AND m4."RDNOM4" = m3."ORDOM3" 
