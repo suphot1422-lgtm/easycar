@@ -214,6 +214,7 @@ export default function APM110Page() {
   const [productSearch, setProductSearch] = useState("")
   const [productList, setProductList] = useState<ProductItem[]>([])
   const [loadingProducts, setLoadingProducts] = useState(false)
+  const [activeLineIndex, setActiveLineIndex] = useState<number | null>(null)
 
   const [printModalOpen, setPrintModalOpen] = useState(false)
   const [printPOData, setPrintPOData] = useState<any>(null)
@@ -721,31 +722,58 @@ export default function APM110Page() {
   // ── Add Item to Subfile (AS/400 BIKPM1) ──
   const handleAddItem = (prod: ProductItem) => {
     const cost = prod.cost1 || 0
-    const newItem: POLineItem = {
-      seq_no: lineItems.length + 1,
-      item_code: prod.product_code,
-      item_name: prod.name_th || prod.name_en || prod.product_code,
-      color_code: "",
-      chassis_no: "",
-      engine_no: "",
-      qty1: 1,
-      qty2: 0,
-      unit_cost1: cost,
-      unit_cost1_str: formatCost(cost),
-      unit_cost2: 0,
-      unit_cost2_str: formatCost(0),
-      note: "",
-      amount: cost,
-      status: "A"
+    if (activeLineIndex !== null && activeLineIndex >= 0 && activeLineIndex < lineItems.length) {
+      const updated = [...lineItems]
+      const cur = updated[activeLineIndex]
+      const finalCost = cur.unit_cost1 > 0 ? cur.unit_cost1 : cost
+      updated[activeLineIndex] = {
+        ...cur,
+        item_code: prod.product_code,
+        item_name: prod.name_th || prod.name_en || prod.product_code,
+        unit_cost1: finalCost,
+        unit_cost1_str: formatCost(finalCost),
+        amount: Math.round(((cur.qty1 || 1) * finalCost) * 100) / 100,
+      }
+      setLineItems(updated)
+      setActiveLineIndex(null)
+    } else {
+      const newItem: POLineItem = {
+        seq_no: lineItems.length + 1,
+        item_code: prod.product_code,
+        item_name: prod.name_th || prod.name_en || prod.product_code,
+        color_code: "",
+        chassis_no: "",
+        engine_no: "",
+        qty1: 1,
+        qty2: 0,
+        unit_cost1: cost,
+        unit_cost1_str: formatCost(cost),
+        unit_cost2: 0,
+        unit_cost2_str: formatCost(0),
+        note: "",
+        amount: cost,
+        status: "A"
+      }
+      setLineItems([...lineItems, newItem])
     }
-    setLineItems([...lineItems, newItem])
     setProductModalOpen(false)
   }
 
   // ── Auto-lookup product details when typing item_code directly (Driver Key Auto-lookup) ──
   const handleLookupProductCode = async (index: number, code: string) => {
     const cleanCode = (code || "").trim().toUpperCase()
-    if (!cleanCode) return
+    if (!cleanCode) {
+      const updated = [...lineItems]
+      if (updated[index]) {
+        updated[index] = {
+          ...updated[index],
+          item_code: "",
+          item_name: "",
+        }
+        setLineItems(updated)
+      }
+      return
+    }
     try {
       const res = await fetch(`${API_BASE}/api/purchasing/apm110/products?po_type=${poType}&search=${encodeURIComponent(cleanCode)}&limit=10`)
       if (res.ok) {
@@ -991,11 +1019,14 @@ export default function APM110Page() {
   }
 
   // ── Product Lookup Modal ──
-  const handleOpenProductModal = async () => {
+  const handleOpenProductModal = async (targetIndex?: number) => {
+    const searchVal = typeof targetIndex === "number" ? (lineItems[targetIndex]?.item_code || "") : ""
+    setActiveLineIndex(typeof targetIndex === "number" ? targetIndex : null)
+    setProductSearch(searchVal)
     setProductModalOpen(true)
     setLoadingProducts(true)
     try {
-      const res = await fetch(`${API_BASE}/api/purchasing/apm110/products?po_type=${poType}&search=${encodeURIComponent(productSearch)}&limit=100`)
+      const res = await fetch(`${API_BASE}/api/purchasing/apm110/products?po_type=${poType}&search=${encodeURIComponent(searchVal)}&limit=100`)
       if (res.ok) {
         const data = await res.json()
         setProductList(data || [])
@@ -1769,7 +1800,7 @@ export default function APM110Page() {
                   <Button
                     size="sm"
                     type="button"
-                    onClick={handleOpenProductModal}
+                    onClick={() => handleOpenProductModal()}
                     className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs h-7 px-3 flex items-center gap-1 font-medium"
                   >
                     <Plus className="w-3.5 h-3.5" />
@@ -1809,7 +1840,7 @@ export default function APM110Page() {
                             <Button
                               type="button"
                               size="sm"
-                              onClick={handleOpenProductModal}
+                              onClick={() => handleOpenProductModal()}
                               className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs h-7 px-3"
                             >
                               + กดเพื่อเลือกสินค้า
@@ -1831,18 +1862,32 @@ export default function APM110Page() {
 
                             {/* 2. รหัสสินค้า (PRDCD#) */}
                             <TableCell className="text-center px-1 py-1">
-                              <Input
-                                value={item.item_code}
-                                onChange={(e) => handleUpdateItemField(targetIndex, "item_code", e.target.value)}
-                                onBlur={(e) => handleLookupProductCode(targetIndex, e.target.value)}
-                                onKeyDown={(e) => {
-                                  if (e.key === "Enter") {
-                                    e.preventDefault()
-                                    handleLookupProductCode(targetIndex, (e.target as HTMLInputElement).value)
-                                  }
-                                }}
-                                className="h-7 text-xs font-mono font-bold text-center px-1 w-full bg-white dark:bg-slate-800 text-red-700 dark:text-red-400"
-                              />
+                              <div className="relative flex items-center">
+                                <Input
+                                  value={item.item_code}
+                                  onChange={(e) => handleUpdateItemField(targetIndex, "item_code", e.target.value)}
+                                  onBlur={(e) => handleLookupProductCode(targetIndex, e.target.value)}
+                                  onKeyDown={(e) => {
+                                    if (e.key === "Enter") {
+                                      e.preventDefault()
+                                      handleLookupProductCode(targetIndex, (e.target as HTMLInputElement).value)
+                                    } else if (e.key === "F4") {
+                                      e.preventDefault()
+                                      handleOpenProductModal(targetIndex)
+                                    }
+                                  }}
+                                  className="h-7 text-xs font-mono font-bold text-center px-1 pr-6 w-full bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+                                />
+                                <button
+                                  type="button"
+                                  tabIndex={-1}
+                                  onClick={() => handleOpenProductModal(targetIndex)}
+                                  title="ค้นหารหัสสินค้า (F4)"
+                                  className="absolute right-1 text-slate-400 hover:text-blue-600 p-0.5"
+                                >
+                                  <Search className="w-3.5 h-3.5" />
+                                </button>
+                              </div>
                             </TableCell>
 
                             {/* 3. ชื่อสินค้า (ดึงมาจาก BIKPM1 - Readonly สีแดงเข้มตาม AGENTS.md Rule 5) */}

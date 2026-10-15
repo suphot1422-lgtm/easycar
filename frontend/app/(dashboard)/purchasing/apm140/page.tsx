@@ -1678,25 +1678,14 @@ export default function APM140Page() {
                   />
                 </div>
                 <div className="flex items-center gap-2">
-                  {formDocCode === "611" && (
-                    <Button
-                      size="sm"
-                      type="button"
-                      onClick={() => handleOpenItemModal(formLines.length)}
-                      className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs h-7 px-3 flex items-center gap-1 font-medium"
-                    >
-                      <Plus className="w-3.5 h-3.5" />
-                      <span>+ เพิ่มรายการสินค้า</span>
-                    </Button>
-                  )}
                   <Button
                     size="sm"
                     type="button"
-                    variant="outline"
-                    onClick={handleAddLine}
-                    className="text-xs h-7 px-2.5 text-slate-700 dark:text-slate-300 border-slate-300"
+                    onClick={() => handleOpenItemModal(formLines.length)}
+                    className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs h-7 px-3 flex items-center gap-1 font-medium"
                   >
-                    + เพิ่มแถวเปล่า
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>+ เพิ่มรายการสินค้า</span>
                   </Button>
                 </div>
               </div>
