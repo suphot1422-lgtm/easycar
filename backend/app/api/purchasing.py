@@ -3384,11 +3384,14 @@ def list_apm140_receipts(
             SUM(COALESCE(pt1."QR2PT1", 0)) AS received_qty2,
             SUM(COALESCE(pt1."UC1PT1", 0.0)) AS unit_cost,
             SUM(COALESCE(pt1."UC2PT1", 0.0)) AS unit_cost2,
+            SUM(COALESCE(pt1."QR1PT1", 0) * COALESCE(pt1."UC1PT1", 0.0)) AS gross_amount,
+            SUM(COALESCE(pt1."AC1PT1", 0.0)) AS ac1_amount,
             SUM(COALESCE(pt1."AC1PT1", 0.0)) AS received_amount,
             MAX(TRIM(pt1."TTPPT1")) AS payment_type,
             MAX(COALESCE(pt1."CRTPT1", 0)) AS credit_term,
             MAX(TRIM(pt1."VATPT1")) AS vat_flag,
             MAX(COALESCE(pt1."VPCPT1", 7.0)) AS vat_rate,
+            MAX(COALESCE(pt1."VAMPT1", 0.0)) AS max_vam,
             SUM(COALESCE(pt1."VAMPT1", 0.0)) AS vat_amount,
             MAX(TRIM(pt1."NTEPT1")) AS notes,
             MAX(TRIM(pt1."USRPT1")) AS created_by
@@ -3405,12 +3408,47 @@ def list_apm140_receipts(
 
     receipts = []
     for r in rows:
+        gross = float(r["gross_amount"]) if r["gross_amount"] is not None else 0.0
+        ac1 = float(r["ac1_amount"]) if r["ac1_amount"] is not None else 0.0
+        max_vam = float(r["max_vam"]) if r["max_vam"] is not None else 0.0
+        vat_flag = (r["vat_flag"] or "Y").strip().upper()
+        doc = (r["doc_code"] or "").strip()
+
+        # Doc code display name
+        if doc == "611":
+            doc_code_name = "รับรถยนต์"
+            po_type_name = "รับรถยนต์ (Car)"
+        elif doc == "614":
+            doc_code_name = "รับอุปกรณ์/พิเศษ"
+            po_type_name = "รับอุปกรณ์/พิเศษ (Non-PO)"
+        else:
+            doc_code_name = f"รับสินค้า ({doc})"
+            po_type_name = f"ประเภท {doc}"
+
+        # Calculate Before VAT & After VAT matching APM110
+        base_amt = gross if gross > 0 else ac1
+        if vat_flag == "N":
+            before_vat = base_amt
+            vat_amt = 0.0
+            after_vat = base_amt
+        elif vat_flag == "I":
+            vat_amt = round(base_amt * 7.0 / 107.0, 2)
+            before_vat = round(base_amt - vat_amt, 2)
+            after_vat = base_amt
+        else:  # E or Y (Exclude VAT)
+            vat_amt = max_vam if max_vam > 0 else round(base_amt * 0.07, 2)
+            before_vat = base_amt
+            after_vat = round(base_amt + vat_amt, 2)
+
         receipts.append({
             "status": r["status"],
+            "status_text": "ปกติ" if r["status"] == "A" else "ยกเลิก",
             "fiscal_year": r["fiscal_year"],
             "company_code": r["company_code"],
             "branch_code": r["branch_code"],
-            "doc_code": r["doc_code"],
+            "doc_code": doc,
+            "doc_code_name": doc_code_name,
+            "po_type_name": po_type_name,
             "receipt_no": r["receipt_no"],
             "seq_no": r["seq_no"],
             "item_count": int(r["item_count"]),
@@ -3431,12 +3469,14 @@ def list_apm140_receipts(
             "received_qty2": int(r["received_qty2"]),
             "unit_cost": float(r["unit_cost"]),
             "unit_cost2": float(r["unit_cost2"]),
-            "received_amount": float(r["received_amount"]),
+            "amount_before_vat": before_vat,
+            "amount_after_vat": after_vat,
+            "received_amount": after_vat,
             "payment_type": r["payment_type"] or "C",
             "credit_term": int(r["credit_term"]),
-            "vat_flag": r["vat_flag"] or "Y",
+            "vat_flag": vat_flag,
             "vat_rate": float(r["vat_rate"]),
-            "vat_amount": float(r["vat_amount"]),
+            "vat_amount": vat_amt,
             "notes": r["notes"] or "",
             "created_by": r["created_by"] or "ADMIN",
         })

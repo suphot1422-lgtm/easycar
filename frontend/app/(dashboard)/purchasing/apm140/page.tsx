@@ -77,6 +77,10 @@ interface NonPoReceiptItem {
   vat_amount: number
   notes: string
   created_by: string
+  doc_code_name?: string
+  status_text?: string
+  amount_before_vat?: number
+  amount_after_vat?: number
 }
 
 interface FormLineItem {
@@ -988,26 +992,21 @@ export default function APM140Page() {
               <TableHeader className="sticky top-0 z-10 bg-muted/95 backdrop-blur shadow-xs border-b border-border">
                 <TableRow className="h-7 hover:bg-transparent">
                   <TableHead className="w-10 text-center font-bold">#</TableHead>
-                  <TableHead className="w-14 text-center font-bold">สถานะ</TableHead>
+                  <TableHead className="w-16 text-center font-bold">สถานะ</TableHead>
+                  <TableHead className="w-32 text-center font-bold">ประเภทใบรับ</TableHead>
                   <TableHead className="w-24 text-center font-bold font-mono">เลขที่ใบรับของ</TableHead>
-                  <TableHead className="w-16 text-center font-bold font-mono">รายการ</TableHead>
                   <TableHead className="w-20 text-center font-bold font-mono">วันที่รับของ</TableHead>
                   <TableHead className="w-28 font-bold font-mono">เลขที่ใบกำกับ</TableHead>
-                  <TableHead className="w-20 text-center font-bold font-mono">รหัสผู้ขาย</TableHead>
-                  <TableHead className="min-w-[180px] font-bold">ชื่อผู้จำหน่าย / เจ้าหนี้</TableHead>
-                  <TableHead className="w-28 font-bold font-mono">รหัสสินค้า</TableHead>
-                  <TableHead className="min-w-[160px] font-bold">ชื่อสินค้า / รายละเอียด</TableHead>
-                  <TableHead className="w-32 font-bold font-mono">เลขตัวถัง / แชสซี</TableHead>
-                  <TableHead className="w-16 text-center font-bold font-mono">คลัง</TableHead>
-                  <TableHead className="w-16 text-right font-bold font-mono text-emerald-600 dark:text-emerald-400">จำนวนรับ</TableHead>
-                  <TableHead className="w-24 text-right font-bold font-mono">ราคา/หน่วย</TableHead>
-                  <TableHead className="w-28 text-right font-bold font-mono">ยอดเงินรับ (บาท)</TableHead>
+                  <TableHead className="min-w-[180px] font-bold">ผู้จำหน่าย / เจ้าหนี้</TableHead>
+                  <TableHead className="w-28 text-right font-bold font-mono">ก่อนภาษี</TableHead>
+                  <TableHead className="w-28 text-right font-bold font-mono">หลังภาษี</TableHead>
+                  <TableHead className="min-w-[140px] font-bold">หมายเหตุ</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {loading ? (
                   <TableRow>
-                    <TableCell colSpan={15} className="text-center py-16 text-muted-foreground">
+                    <TableCell colSpan={10} className="text-center py-16 text-muted-foreground">
                       <div className="flex flex-col items-center justify-center gap-2">
                         <RefreshCw className="h-5 w-5 animate-spin text-rose-500" />
                         <span>กำลังดึงข้อมูลใบรับสินค้าทั่วไป...</span>
@@ -1016,7 +1015,7 @@ export default function APM140Page() {
                   </TableRow>
                 ) : paginatedReceipts.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={15} className="text-center py-12 text-muted-foreground">
+                    <TableCell colSpan={10} className="text-center py-12 text-muted-foreground">
                       ไม่พบข้อมูลใบรับสินค้าตามเงื่อนไขที่ระบุ
                     </TableCell>
                   </TableRow>
@@ -1037,90 +1036,71 @@ export default function APM140Page() {
                             : "hover:bg-muted/40"
                         }`}
                       >
-                        {/* Row Number */}
+                        {/* 1. ลำดับ / ตัวชี้เลือก */}
                         <TableCell className="text-center text-muted-foreground font-mono py-1">
                           {isSelected ? <span className="text-blue-600 font-bold">▶</span> : (page - 1) * pageSize + idx + 1}
                         </TableCell>
 
-                        {/* Status */}
+                        {/* 2. สถานะ (ย้ายมาหน้าสุด ใช้ภาษาเป็น ปกติ / ยกเลิก เหมือนภาพที่ 2) */}
                         <TableCell className="text-center py-1">
-                          <Badge
-                            variant="outline"
-                            className={`text-[10px] font-bold px-1.5 py-0 ${
+                          <span
+                            className={`inline-block text-[11px] font-medium px-2 py-0.5 rounded-full border ${
                               item.status === "A"
-                                ? "bg-emerald-50 text-emerald-700 border-emerald-300 dark:bg-emerald-950/40"
-                                : "bg-rose-50 text-rose-700 border-rose-300 dark:bg-rose-950/40"
+                                ? "bg-emerald-50 text-emerald-700 border-emerald-300 dark:bg-emerald-950/40 dark:text-emerald-400"
+                                : "bg-rose-50 text-rose-700 border-rose-300 dark:bg-rose-950/40 dark:text-rose-400"
                             }`}
                           >
-                            {item.status === "A" ? "A" : "I"}
-                          </Badge>
+                            {item.status === "A" ? "ปกติ" : "ยกเลิก"}
+                          </span>
                         </TableCell>
 
-                        {/* Receipt Voucher No */}
+                        {/* 3. ประเภทใบรับ (แทนที่ช่องรายการ) */}
+                        <TableCell className="text-center py-1">
+                          <span
+                            className={`inline-block px-2.5 py-0.5 rounded text-[11px] font-medium border ${
+                              item.doc_code === "611"
+                                ? "bg-purple-50 text-purple-700 border-purple-200 dark:bg-purple-950/40 dark:text-purple-300"
+                                : "bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/40 dark:text-blue-300"
+                            }`}
+                          >
+                            {item.doc_code === "611" ? "รับรถยนต์" : "รับอุปกรณ์/พิเศษ"}
+                          </span>
+                        </TableCell>
+
+                        {/* 4. เลขที่ใบรับของ */}
                         <TableCell className="text-center font-mono font-bold text-blue-700 dark:text-blue-400 py-1">
                           {item.receipt_no}
                         </TableCell>
 
-                        {/* Item Count */}
-                        <TableCell className="text-center font-mono py-1 text-muted-foreground text-[11px]">
-                          {item.item_count && item.item_count > 1 ? `${item.item_count} รายการ` : "1 รายการ"}
-                        </TableCell>
-
-                        {/* Receipt Date */}
+                        {/* 5. วันที่รับของ */}
                         <TableCell className="text-center font-mono py-1">
                           {item.receipt_date_formatted || "-"}
                         </TableCell>
 
-                        {/* Tax Invoice No */}
-                        <TableCell className="font-mono text-foreground py-1 truncate max-w-[140px]">
+                        {/* 6. เลขที่ใบกำกับ */}
+                        <TableCell className="font-mono text-foreground py-1 truncate max-w-[130px]">
                           {item.tax_invoice_no}
                         </TableCell>
 
-                        {/* Vendor Code */}
-                        <TableCell className="text-center font-mono text-muted-foreground py-1">
-                          {item.vendor_code}
+                        {/* 7. ผู้จำหน่าย / เจ้าหนี้ */}
+                        <TableCell className="py-1 text-foreground truncate max-w-[200px]">
+                          <span className="font-mono text-muted-foreground mr-1.5">{item.vendor_code}</span>
+                          <span>{item.vendor_name}</span>
                         </TableCell>
 
-                        {/* Vendor Name */}
-                        <TableCell className="py-1 text-foreground truncate max-w-[180px]">
-                          {item.vendor_name}
+                        {/* 8. ก่อนภาษี */}
+                        <TableCell className="text-right font-mono py-1 text-slate-700 dark:text-slate-300">
+                          {formatCurrency(item.amount_before_vat ?? item.received_amount ?? 0)}
                         </TableCell>
 
-                        {/* Item Code */}
-                        <TableCell className="font-mono font-semibold text-foreground py-1">
-                          {item.item_code}
-                        </TableCell>
-
-                        {/* Item Name */}
-                        <TableCell className="py-1 text-muted-foreground truncate max-w-[160px]">
-                          {item.item_name}
-                        </TableCell>
-
-                        {/* Chassis / Serial No */}
-                        <TableCell className="font-mono text-muted-foreground py-1 text-[11px] truncate max-w-[130px]">
-                          {item.chassis_no || "-"}
-                        </TableCell>
-
-                        {/* Warehouse */}
-                        <TableCell className="text-center font-mono py-1">
-                          <span className="px-1.5 py-0.5 rounded bg-muted text-[11px]">
-                            {item.warehouse_code || "W01"}
-                          </span>
-                        </TableCell>
-
-                        {/* Qty Received */}
-                        <TableCell className="text-right font-mono font-bold text-emerald-600 dark:text-emerald-400 py-1">
-                          {item.received_qty.toLocaleString()}
-                        </TableCell>
-
-                        {/* Unit Cost */}
-                        <TableCell className="text-right font-mono py-1">
-                          {formatCurrency(item.unit_cost)}
-                        </TableCell>
-
-                        {/* Received Amount */}
+                        {/* 9. หลังภาษี */}
                         <TableCell className="text-right font-mono font-bold text-foreground py-1">
-                          {formatCurrency(item.received_amount)}
+                          {formatCurrency(item.amount_after_vat ?? item.received_amount ?? 0)}
+                        </TableCell>
+
+                        {/* 10. หมายเหตุ */}
+                        <TableCell className="py-1 text-muted-foreground truncate max-w-[160px] text-[11px]">
+                          {item.notes || "-"}
                         </TableCell>
                       </TableRow>
                     )
