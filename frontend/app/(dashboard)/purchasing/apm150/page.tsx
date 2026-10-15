@@ -6,7 +6,7 @@ import {
   Search, RefreshCw, ArrowLeft,
   ChevronLeft, ChevronRight, Check, XCircle,
   Printer, AlertTriangle, Eye, Plus, Download,
-  RotateCcw, FileText, Trash2, Calendar, Car,
+  RotateCcw, FileText, Trash2, Calendar, Car, Package,
   CheckCircle2, Layers, FileCheck, ArrowRight,
   Pencil
 } from "lucide-react"
@@ -160,6 +160,7 @@ export default function APM150Page() {
   }, [computedDocCode])
 
   // Vendor & Dept
+  const [formProductType, setFormProductType] = useState<"CAR" | "OTHER">("CAR")
   const [formVendorCode, setFormVendorCode] = useState("30001")
   const [formVendorName, setFormVendorName] = useState("ตรีเพชรอีซูซุเซลส์ บจก.")
   const [formVendorAddress, setFormVendorAddress] = useState("บจก. ตรีเพชรอีซูซุเซลส์ 1088 ถนนวิภาวดีรังสิต แขวงจตุจักร เขตจตุจักร จ.กรุงเทพ")
@@ -322,6 +323,7 @@ export default function APM150Page() {
     setFormVendorCode("30001")
     setFormVendorName("ตรีเพชรอีซูซุเซลส์ บจก.")
     setFormVendorAddress("บจก. ตรีเพชรอีซูซุเซลส์ 1088 ถนนวิภาวดีรังสิต แขวงจตุจักร เขตจตุจักร จ.กรุงเทพ")
+    setFormProductType("CAR")
     setFormDeptCode("01")
     setFormWarehouse("GD1")
     setFormWarehouseName("บจก.ยานสยามขนส่ง")
@@ -780,7 +782,9 @@ export default function APM150Page() {
           setFormBranch(n.branch_code || "00")
           setFormVendorCode(n.vendor_code || "")
           setFormVendorName(n.vendor_name || "")
-          setFormDeptCode(n.department_code || "01")
+          const dept = n.department_code || "01"
+          setFormDeptCode(dept)
+          setFormProductType(dept === "01" ? "CAR" : "OTHER")
           setFormWarehouse(n.warehouse_code || "GD1")
           setFormTaxInvNo(n.tax_inv_no || n.items?.[0]?.ref_doc_no || "")
           setFormTaxInvDate(n.tax_inv_date_formatted || n.items?.[0]?.ref_doc_date_formatted || "12/10/26")
@@ -1106,8 +1110,7 @@ export default function APM150Page() {
               <TableHeader className="sticky top-0 z-10 bg-muted/95 backdrop-blur shadow-xs border-b border-border">
                 <TableRow className="h-7 hover:bg-transparent">
                   <TableHead className="w-10 text-center font-bold">#</TableHead>
-                  <TableHead className="w-14 text-center font-bold">สถานะ</TableHead>
-                  <TableHead className="w-28 text-center font-bold">ประเภทเอกสาร</TableHead>
+                  <TableHead className="w-32 text-center font-bold whitespace-nowrap">ประเภทเอกสาร</TableHead>
                   <TableHead className="w-24 text-center font-bold font-mono">เลขที่เอกสาร</TableHead>
                   <TableHead className="w-20 text-center font-bold font-mono">วันที่ทำรายการ</TableHead>
                   <TableHead className="w-16 text-center font-bold font-mono">รหัสผู้ขาย</TableHead>
@@ -1118,6 +1121,7 @@ export default function APM150Page() {
                   <TableHead className="w-20 text-right font-bold font-mono">ภาษี VAT</TableHead>
                   <TableHead className="w-24 text-right font-bold font-mono text-emerald-600 dark:text-emerald-400">ยอดเงินสุทธิ</TableHead>
                   <TableHead className="min-w-[140px] font-bold">คำอธิบาย / เหตุผล</TableHead>
+                  <TableHead className="w-16 text-center font-bold">สถานะ</TableHead>
                   <TableHead className="w-28 text-center font-bold">การจัดการ</TableHead>
                 </TableRow>
               </TableHeader>
@@ -1158,28 +1162,25 @@ export default function APM150Page() {
                         <TableCell className="text-center text-muted-foreground font-mono py-1">
                           {isSelected ? <span className="text-blue-600 font-bold">▶</span> : (page - 1) * pageSize + idx + 1}
                         </TableCell>
-                        <TableCell className="text-center py-1">
-                          {item.status === "A" ? (
-                            <Badge variant="outline" className="text-[10px] px-2 py-0.5 bg-emerald-50 text-emerald-700 border-emerald-300 font-medium">
-                              ปกติ
-                            </Badge>
-                          ) : (
-                            <Badge variant="destructive" className="text-[10px] px-2 py-0.5 bg-rose-100 text-rose-800 border-rose-300 hover:bg-rose-100 font-medium">
-                              ยกเลิก
-                            </Badge>
-                          )}
-                        </TableCell>
-                        <TableCell className="text-center py-1">
-                          <Badge
-                            variant="outline"
-                            className={`text-[10px] font-bold px-2 py-0.5 ${
-                              item.note_type === "C"
-                                ? "bg-purple-50 text-purple-700 border-purple-300 dark:bg-purple-950/40 dark:text-purple-300"
-                                : "bg-amber-50 text-amber-700 border-amber-300 dark:bg-amber-950/40 dark:text-amber-300"
-                            }`}
-                          >
-                            {item.note_type === "C" ? "ใบลดหนี้" : "ใบเพิ่มหนี้"}
-                          </Badge>
+                        <TableCell className="text-center py-1 whitespace-nowrap">
+                          {(() => {
+                            const isCar = item.department_code === "01" || ["253", "233"].includes(item.doc_code || "")
+                            const isCredit = item.note_type === "C"
+                            return (
+                              <Badge
+                                variant="outline"
+                                className={`text-[10px] font-semibold px-2 py-0.5 whitespace-nowrap inline-flex items-center gap-1 ${
+                                  isCredit
+                                    ? "bg-purple-50 text-purple-700 border-purple-300 dark:bg-purple-950/40 dark:text-purple-300"
+                                    : "bg-amber-50 text-amber-700 border-amber-300 dark:bg-amber-950/40 dark:text-amber-300"
+                                }`}
+                              >
+                                {isCredit
+                                  ? (isCar ? "ลดหนี้ (รถยนต์)" : "ลดหนี้ (ทั่วไป)")
+                                  : (isCar ? "เพิ่มหนี้ (รถยนต์)" : "เพิ่มหนี้ (ทั่วไป)")}
+                              </Badge>
+                            )
+                          })()}
                         </TableCell>
                         <TableCell className="text-center font-mono py-1">
                           <span className="font-bold text-blue-700 dark:text-blue-400">{item.doc_no}</span>
@@ -1215,6 +1216,17 @@ export default function APM150Page() {
                         </TableCell>
                         <TableCell className="py-1 text-muted-foreground truncate max-w-[160px]">
                           {item.narrative || "-"}
+                        </TableCell>
+                        <TableCell className="text-center py-1">
+                          {item.status === "A" ? (
+                            <Badge variant="outline" className="text-[10px] px-2 py-0.5 bg-emerald-50 text-emerald-700 border-emerald-300 font-medium">
+                              ปกติ
+                            </Badge>
+                          ) : (
+                            <Badge variant="destructive" className="text-[10px] px-2 py-0.5 bg-rose-100 text-rose-800 border-rose-300 hover:bg-rose-100 font-medium">
+                              ยกเลิก
+                            </Badge>
+                          )}
                         </TableCell>
                         <TableCell className="text-center py-1" onClick={(e) => e.stopPropagation()}>
                           <div className="flex items-center justify-center gap-1.5">
@@ -1557,19 +1569,19 @@ export default function APM150Page() {
                     </div>
                   </div>
 
-                  {/* Row 1: Document Type & Action (AS/400 Prompt Options) */}
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3 p-2.5 bg-slate-50 dark:bg-slate-800/40 rounded border border-slate-200 dark:border-slate-800">
+                  {/* Row 1: Document Type, Product Type & Action (AS/400 Prompt Options) */}
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-3 p-2.5 bg-slate-50 dark:bg-slate-800/40 rounded border border-slate-200 dark:border-slate-800">
                     
-                    {/* Document Type */}
-                    <div>
+                    {/* 1. Document Type (lg:col-span-4) */}
+                    <div className="lg:col-span-4">
                       <label className="font-semibold text-slate-700 dark:text-slate-300 block mb-1 text-[11px]">
                         ประเภทเอกสาร:
                       </label>
-                      <div className="grid grid-cols-2 gap-2">
+                      <div className="grid grid-cols-2 gap-1.5">
                         <button
                           type="button"
                           onClick={() => setFormDocType("25")}
-                          className={`h-7 px-3 rounded text-xs font-semibold flex items-center justify-center gap-1.5 border transition-all ${
+                          className={`h-7 px-2 rounded text-xs font-semibold flex items-center justify-center gap-1 border transition-all ${
                             formDocType === "25"
                               ? "bg-purple-600 text-white border-purple-600 shadow-xs"
                               : "bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-300 hover:bg-slate-100"
@@ -1582,7 +1594,7 @@ export default function APM150Page() {
                         <button
                           type="button"
                           onClick={() => setFormDocType("23")}
-                          className={`h-7 px-3 rounded text-xs font-semibold flex items-center justify-center gap-1.5 border transition-all ${
+                          className={`h-7 px-2 rounded text-xs font-semibold flex items-center justify-center gap-1 border transition-all ${
                             formDocType === "23"
                               ? "bg-amber-600 text-white border-amber-600 shadow-xs"
                               : "bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-300 hover:bg-slate-100"
@@ -1594,46 +1606,88 @@ export default function APM150Page() {
                       </div>
                     </div>
 
-                    {/* Action Selection (1-Adj.Cost, 3-Goods Ret, 4-Cancel RV) */}
-                    <div>
+                    {/* 2. Product Type (Car vs Other - AS/400 SCRR01 Product To Process) (lg:col-span-3) */}
+                    <div className="lg:col-span-3">
+                      <label className="font-semibold text-slate-700 dark:text-slate-300 block mb-1 text-[11px]">
+                        ประเภทสินค้า (Product Type):
+                      </label>
+                      <div className="grid grid-cols-2 gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setFormProductType("CAR")
+                            setFormDeptCode("01")
+                          }}
+                          className={`h-7 px-2 rounded text-xs font-semibold flex items-center justify-center gap-1 border transition-all ${
+                            formProductType === "CAR"
+                              ? "bg-blue-600 text-white border-blue-600 shadow-xs"
+                              : "bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-300 hover:bg-slate-100"
+                          }`}
+                        >
+                          <Car className="w-3.5 h-3.5" />
+                          <span>รถยนต์</span>
+                          {formProductType === "CAR" && <Check className="w-3.5 h-3.5" />}
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setFormProductType("OTHER")
+                            setFormDeptCode("02")
+                          }}
+                          className={`h-7 px-2 rounded text-xs font-semibold flex items-center justify-center gap-1 border transition-all ${
+                            formProductType === "OTHER"
+                              ? "bg-indigo-600 text-white border-indigo-600 shadow-xs"
+                              : "bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-300 hover:bg-slate-100"
+                          }`}
+                        >
+                          <Package className="w-3.5 h-3.5" />
+                          <span>ทั่วไป</span>
+                          {formProductType === "OTHER" && <Check className="w-3.5 h-3.5" />}
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* 3. Action Selection (1-Adj.Cost, 3-Goods Ret, 4-Cancel RV) (lg:col-span-5) */}
+                    <div className="lg:col-span-5">
                       <label className="font-semibold text-slate-700 dark:text-slate-300 block mb-1 text-[11px]">
                         ลักษณะการทำรายการ:
                       </label>
-                      <div className="grid grid-cols-3 gap-2">
+                      <div className="grid grid-cols-3 gap-1">
                         <button
                           type="button"
                           onClick={() => setFormActionType("1")}
-                          className={`h-7 px-2 rounded text-[11px] font-semibold flex items-center justify-center text-center border transition-all ${
+                          className={`h-7 px-1.5 rounded text-[11px] font-semibold flex items-center justify-center text-center border transition-all ${
                             formActionType === "1"
                               ? "bg-blue-600 text-white border-blue-600 shadow-xs"
                               : "bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-300 hover:bg-slate-100"
                           }`}
                         >
-                          1 — ปรับปรุงราคา
+                          1 — ปรับราคา
                         </button>
 
                         <button
                           type="button"
                           onClick={() => setFormActionType("3")}
-                          className={`h-7 px-2 rounded text-[11px] font-semibold flex items-center justify-center text-center border transition-all ${
+                          className={`h-7 px-1.5 rounded text-[11px] font-semibold flex items-center justify-center text-center border transition-all ${
                             formActionType === "3"
                               ? "bg-blue-600 text-white border-blue-600 shadow-xs"
                               : "bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-300 hover:bg-slate-100"
                           }`}
                         >
-                          3 — ส่งคืนสินค้า/รถ
+                          3 — ส่งคืนของ/รถ
                         </button>
 
                         <button
                           type="button"
                           onClick={() => setFormActionType("4")}
-                          className={`h-7 px-2 rounded text-[11px] font-semibold flex items-center justify-center text-center border transition-all ${
+                          className={`h-7 px-1.5 rounded text-[11px] font-semibold flex items-center justify-center text-center border transition-all ${
                             formActionType === "4"
                               ? "bg-blue-600 text-white border-blue-600 shadow-xs"
                               : "bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-300 hover:bg-slate-100"
                           }`}
                         >
-                          4 — ยกเลิกใบรับของ
+                          4 — ยกเลิกใบรับ
                         </button>
                       </div>
                     </div>
@@ -1679,7 +1733,11 @@ export default function APM150Page() {
                       </label>
                       <select
                         value={formDeptCode}
-                        onChange={(e) => setFormDeptCode(e.target.value)}
+                        onChange={(e) => {
+                          const val = e.target.value
+                          setFormDeptCode(val)
+                          setFormProductType(val === "01" ? "CAR" : "OTHER")
+                        }}
                         className="w-full h-7 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 text-xs"
                       >
                         <option value="01">01 — แผนกรถยนต์</option>
