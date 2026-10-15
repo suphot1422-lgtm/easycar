@@ -334,7 +334,9 @@ export default function APM140Page() {
     setIsEditMode(true)
     setLoading(true)
     try {
-      const res = await fetch(`${API_BASE}/api/purchasing/apm140/receipts/${receipt.receipt_no}?company_code=${receipt.company_code || "ALL"}`)
+      const docParam = receipt.doc_code ? `&doc_code=${encodeURIComponent(receipt.doc_code)}` : ""
+      const brnParam = receipt.branch_code ? `&branch_code=${encodeURIComponent(receipt.branch_code)}` : ""
+      const res = await fetch(`${API_BASE}/api/purchasing/apm140/receipts/${receipt.receipt_no}?company_code=${receipt.company_code || "ALL"}${docParam}${brnParam}`)
       if (res.ok) {
         const json = await res.json()
         if (json.success) {
@@ -509,18 +511,15 @@ export default function APM140Page() {
     }
   }
 
-  // ── Item Lookup Modal & Auto-fill (Only for 611 - รถยนต์) ──
+  // ── Item Lookup Modal & Auto-fill (For all doc codes: 611 car, 614 parts/expenses) ──
   const handleOpenItemModal = async (index: number) => {
-    if (formDocCode !== "611") {
-      handleAddLine()
-      return
-    }
     setActiveLineIndex(index)
     setItemModalOpen(true)
     setItemSearch(formLines[index]?.item_code || "")
     setLoadingItems(true)
     try {
-      const res = await fetch(`${API_BASE}/api/purchasing/apm110/products?search=${encodeURIComponent(formLines[index]?.item_code || "")}&po_type=Y&limit=100`)
+      const poTypeParam = formDocCode === "611" ? "&po_type=Y" : ""
+      const res = await fetch(`${API_BASE}/api/purchasing/apm110/products?search=${encodeURIComponent(formLines[index]?.item_code || "")}${poTypeParam}&limit=100`)
       if (res.ok) {
         const data = await res.json()
         setItemList(data || [])
@@ -592,7 +591,10 @@ export default function APM140Page() {
 
   const handleItemCodeBlur = async (index: number) => {
     const code = formLines[index]?.item_code?.trim()
-    if (!code) return
+    if (!code) {
+      handleLineChange(index, "item_name", "")
+      return
+    }
     try {
       const poTypeParam = formDocCode === "611" ? "&po_type=Y" : ""
       const res = await fetch(`${API_BASE}/api/purchasing/apm110/products?search=${encodeURIComponent(code)}${poTypeParam}&limit=10`)
@@ -756,7 +758,9 @@ export default function APM140Page() {
     if (!selectedReceiptNo) return
     setSubmitting(true)
     try {
-      const res = await fetch(`${API_BASE}/api/purchasing/apm140/receipts/${selectedReceiptNo}/cancel`, {
+      const docParam = selectedReceiptItem?.doc_code ? `&doc_code=${encodeURIComponent(selectedReceiptItem.doc_code)}` : ""
+      const brnParam = selectedReceiptItem?.branch_code ? `&branch_code=${encodeURIComponent(selectedReceiptItem.branch_code)}` : ""
+      const res = await fetch(`${API_BASE}/api/purchasing/apm140/receipts/${selectedReceiptNo}/cancel?company_code=${selectedReceiptItem?.company_code || formCompany || "ALL"}${docParam}${brnParam}`, {
         method: "POST",
       })
       const json = await res.json()
@@ -992,8 +996,7 @@ export default function APM140Page() {
               <TableHeader className="sticky top-0 z-10 bg-muted/95 backdrop-blur shadow-xs border-b border-border">
                 <TableRow className="h-7 hover:bg-transparent">
                   <TableHead className="w-10 text-center font-bold">#</TableHead>
-                  <TableHead className="w-16 text-center font-bold">สถานะ</TableHead>
-                  <TableHead className="w-32 text-center font-bold">ประเภทใบรับ</TableHead>
+                  <TableHead className="w-28 text-center font-bold">ประเภทใบรับ</TableHead>
                   <TableHead className="w-24 text-center font-bold font-mono">เลขที่ใบรับของ</TableHead>
                   <TableHead className="w-20 text-center font-bold font-mono">วันที่รับของ</TableHead>
                   <TableHead className="w-28 font-bold font-mono">เลขที่ใบกำกับ</TableHead>
@@ -1001,6 +1004,7 @@ export default function APM140Page() {
                   <TableHead className="w-28 text-right font-bold font-mono">ก่อนภาษี</TableHead>
                   <TableHead className="w-28 text-right font-bold font-mono">หลังภาษี</TableHead>
                   <TableHead className="min-w-[140px] font-bold">หมายเหตุ</TableHead>
+                  <TableHead className="w-16 text-center font-bold">สถานะ</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -1041,20 +1045,7 @@ export default function APM140Page() {
                           {isSelected ? <span className="text-blue-600 font-bold">▶</span> : (page - 1) * pageSize + idx + 1}
                         </TableCell>
 
-                        {/* 2. สถานะ (ย้ายมาหน้าสุด ใช้ภาษาเป็น ปกติ / ยกเลิก เหมือนภาพที่ 2) */}
-                        <TableCell className="text-center py-1">
-                          <span
-                            className={`inline-block text-[11px] font-medium px-2 py-0.5 rounded-full border ${
-                              item.status === "A"
-                                ? "bg-emerald-50 text-emerald-700 border-emerald-300 dark:bg-emerald-950/40 dark:text-emerald-400"
-                                : "bg-rose-50 text-rose-700 border-rose-300 dark:bg-rose-950/40 dark:text-rose-400"
-                            }`}
-                          >
-                            {item.status === "A" ? "ปกติ" : "ยกเลิก"}
-                          </span>
-                        </TableCell>
-
-                        {/* 3. ประเภทใบรับ (แทนที่ช่องรายการ) */}
+                        {/* 2. ประเภทใบรับ (แทนที่ช่องรายการ) */}
                         <TableCell className="text-center py-1">
                           <span
                             className={`inline-block px-2.5 py-0.5 rounded text-[11px] font-medium border ${
@@ -1067,40 +1058,53 @@ export default function APM140Page() {
                           </span>
                         </TableCell>
 
-                        {/* 4. เลขที่ใบรับของ */}
+                        {/* 3. เลขที่ใบรับของ */}
                         <TableCell className="text-center font-mono font-bold text-blue-700 dark:text-blue-400 py-1">
                           {item.receipt_no}
                         </TableCell>
 
-                        {/* 5. วันที่รับของ */}
+                        {/* 4. วันที่รับของ */}
                         <TableCell className="text-center font-mono py-1">
                           {item.receipt_date_formatted || "-"}
                         </TableCell>
 
-                        {/* 6. เลขที่ใบกำกับ */}
+                        {/* 5. เลขที่ใบกำกับ */}
                         <TableCell className="font-mono text-foreground py-1 truncate max-w-[130px]">
                           {item.tax_invoice_no}
                         </TableCell>
 
-                        {/* 7. ผู้จำหน่าย / เจ้าหนี้ */}
+                        {/* 6. ผู้จำหน่าย / เจ้าหนี้ */}
                         <TableCell className="py-1 text-foreground truncate max-w-[200px]">
                           <span className="font-mono text-muted-foreground mr-1.5">{item.vendor_code}</span>
                           <span>{item.vendor_name}</span>
                         </TableCell>
 
-                        {/* 8. ก่อนภาษี */}
+                        {/* 7. ก่อนภาษี */}
                         <TableCell className="text-right font-mono py-1 text-slate-700 dark:text-slate-300">
                           {formatCurrency(item.amount_before_vat ?? item.received_amount ?? 0)}
                         </TableCell>
 
-                        {/* 9. หลังภาษี */}
+                        {/* 8. หลังภาษี */}
                         <TableCell className="text-right font-mono font-bold text-foreground py-1">
                           {formatCurrency(item.amount_after_vat ?? item.received_amount ?? 0)}
                         </TableCell>
 
-                        {/* 10. หมายเหตุ */}
+                        {/* 9. หมายเหตุ */}
                         <TableCell className="py-1 text-muted-foreground truncate max-w-[160px] text-[11px]">
                           {item.notes || "-"}
+                        </TableCell>
+
+                        {/* 10. สถานะ (ย้ายไปหลังสุด ตามคำขอของผู้ใช้) */}
+                        <TableCell className="text-center py-1">
+                          <span
+                            className={`inline-block text-[11px] font-medium px-2 py-0.5 rounded-full border ${
+                              item.status === "A"
+                                ? "bg-emerald-50 text-emerald-700 border-emerald-300 dark:bg-emerald-950/40 dark:text-emerald-400"
+                                : "bg-rose-50 text-rose-700 border-rose-300 dark:bg-rose-950/40 dark:text-rose-400"
+                            }`}
+                          >
+                            {item.status === "A" ? "ปกติ" : "ยกเลิก"}
+                          </span>
                         </TableCell>
                       </TableRow>
                     )
@@ -1750,24 +1754,22 @@ export default function APM140Page() {
                                   if (e.key === "Enter") {
                                     e.preventDefault()
                                     handleItemCodeBlur(originalIndex)
-                                  } else if (e.key === "F4" && formDocCode === "611") {
+                                  } else if (e.key === "F4") {
                                     e.preventDefault()
                                     handleOpenItemModal(originalIndex)
                                   }
                                 }}
-                                className="h-7 text-xs font-mono font-bold text-center px-1 w-full bg-white dark:bg-slate-800"
+                                className="h-7 text-xs font-mono font-bold text-center px-1 pr-6 w-full bg-white dark:bg-slate-800"
                               />
-                              {formDocCode === "611" && (
-                                <button
-                                  type="button"
-                                  tabIndex={-1}
-                                  onClick={() => handleOpenItemModal(originalIndex)}
-                                  title="ค้นหารถยนต์ (F4)"
-                                  className="absolute right-1 text-slate-400 hover:text-blue-600"
-                                >
-                                  <Search className="w-3 h-3" />
-                                </button>
-                              )}
+                              <button
+                                type="button"
+                                tabIndex={-1}
+                                onClick={() => handleOpenItemModal(originalIndex)}
+                                title="ค้นหารหัสสินค้า (F4)"
+                                className="absolute right-1 text-slate-400 hover:text-blue-600 p-0.5"
+                              >
+                                <Search className="w-3.5 h-3.5" />
+                              </button>
                             </div>
                           </TableCell>
 

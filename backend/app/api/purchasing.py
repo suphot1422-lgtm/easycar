@@ -3429,11 +3429,11 @@ def list_apm140_receipts(
 
     where_clause = " AND ".join(conditions)
 
-    # 1. Total Distinct Documents Count & Sum of AC1PT1
+    # 1. Total Distinct Documents Count & Sum of Amount
     sql_totals = text(f"""
         SELECT 
             COUNT(DISTINCT (TRIM(pt1."CMPPT1"), TRIM(pt1."BRNPT1"), TRIM(pt1."DCDPT1"), pt1."DNOPT1")) AS total_count,
-            COALESCE(SUM(pt1."AC1PT1"), 0) AS total_amount_sum
+            COALESCE(SUM(CASE WHEN COALESCE(pt1."AC1PT1", 0) > 0 THEN pt1."AC1PT1" ELSE pt1."QR1PT1" * pt1."UC1PT1" END), 0) AS total_amount_sum
         FROM iszdta."BIKPT1" pt1
         LEFT JOIN iszdta."BIKVM1" v ON TRIM(pt1."VNOPT1") = TRIM(v."VNOVM1")
         LEFT JOIN iszdta."BIKPM1" p ON TRIM(pt1."PRDPT1") = TRIM(p."ITNPM1")
@@ -3578,12 +3578,27 @@ def list_apm140_receipts(
 def get_apm140_receipt_detail(
     receipt_no: int,
     company_code: str = Query("99"),
+    branch_code: Optional[str] = Query(None),
+    doc_code: Optional[str] = Query(None),
     db: Session = Depends(get_db),
 ):
     """
     Get detailed Goods Receipt without PO (AS/400 APM140 - BIKPT1)
     """
-    sql = text("""
+    conditions = ['pt1."DNOPT1" = :receipt_no']
+    params: Dict[str, Any] = {"receipt_no": receipt_no}
+    if company_code and company_code != "ALL":
+        conditions.append('TRIM(pt1."CMPPT1") = :company_code')
+        params["company_code"] = company_code.strip()
+    if branch_code and branch_code != "ALL":
+        conditions.append('TRIM(pt1."BRNPT1") = :branch_code')
+        params["branch_code"] = branch_code.strip()
+    if doc_code and doc_code != "ALL":
+        conditions.append('TRIM(pt1."DCDPT1") = :doc_code')
+        params["doc_code"] = doc_code.strip()
+    where_clause = " AND ".join(conditions)
+
+    sql = text(f"""
         SELECT 
             CASE WHEN TRIM(pt1."STSPT1") = 'I' THEN 'I' ELSE 'A' END AS status,
             pt1."YARPT1" AS fiscal_year,
@@ -3623,11 +3638,10 @@ def get_apm140_receipt_detail(
         FROM iszdta."BIKPT1" pt1
         LEFT JOIN iszdta."BIKVM1" v ON TRIM(pt1."VNOPT1") = TRIM(v."VNOVM1")
         LEFT JOIN iszdta."BIKPM1" p ON TRIM(pt1."PRDPT1") = TRIM(p."ITNPM1")
-        WHERE pt1."DNOPT1" = :receipt_no
-          AND (:company_code = 'ALL' OR TRIM(pt1."CMPPT1") = :company_code)
+        WHERE {where_clause}
         ORDER BY pt1."SEQPT1" ASC
     """)
-    rows = db.execute(sql, {"receipt_no": receipt_no, "company_code": company_code.strip()}).mappings().fetchall()
+    rows = db.execute(sql, params).mappings().fetchall()
     if not rows:
         raise HTTPException(status_code=404, detail=f"ไม่พบใบรับสินค้าไม่อ้างอิง PO #{receipt_no}")
 
@@ -3971,17 +3985,27 @@ def update_apm140_receipt(
 def cancel_apm140_receipt(
     receipt_no: int,
     company_code: str = Query("99"),
+    branch_code: Optional[str] = Query(None),
+    doc_code: Optional[str] = Query(None),
     db: Session = Depends(get_db),
 ):
     """
     Cancel Goods Receipt without PO (AS/400 APM140 F4 Cancel R.V.)
     Sets STSPT1 = 'I' in iszdta."BIKPT1"
     """
-    where_clause = 'pt1."DNOPT1" = :receipt_no'
+    conditions = ['pt1."DNOPT1" = :receipt_no']
     params: Dict[str, Any] = {"receipt_no": receipt_no}
     if company_code and company_code != "ALL":
-        where_clause += ' AND TRIM(pt1."CMPPT1") = :cmp'
+        conditions.append('TRIM(pt1."CMPPT1") = :cmp')
         params["cmp"] = company_code.strip()
+    if branch_code and branch_code != "ALL":
+        conditions.append('TRIM(pt1."BRNPT1") = :brn')
+        params["brn"] = branch_code.strip()
+    if doc_code and doc_code != "ALL":
+        conditions.append('TRIM(pt1."DCDPT1") = :dcd')
+        params["dcd"] = doc_code.strip()
+
+    where_clause = " AND ".join(conditions)
 
     sql_check = text(f"""
         SELECT COUNT(*) 
