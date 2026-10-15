@@ -3252,7 +3252,7 @@ class APM140ReceiptItem(BaseModel):
 class APM140ReceiptCreate(BaseModel):
     company_code: str = "99"
     branch_code: str = "00"
-    doc_code: str = "614"  # 611=Car, 614=Special/Parts, 601=General
+    doc_code: str = "611"  # 611=Car, 614=Special/Parts (No 601 per AS/400)
     receipt_date: str  # DD/MM/YY or YYMMDD
     vendor_code: str
     contact_person: Optional[str] = ""
@@ -3269,13 +3269,14 @@ class APM140ReceiptCreate(BaseModel):
     vat_rate: Optional[float] = 7.0
     currency_type: Optional[str] = "BHT"
     exchange_rate: Optional[float] = 1.0000
+    notes: Optional[str] = ""
     items: List[APM140ReceiptItem] = []
 
 
 @router.get("/apm140/receipts")
 def list_apm140_receipts(
     search: Optional[str] = Query(None, description="Search receipt no, vendor, item, tax inv, chassis"),
-    doc_code: Optional[str] = Query(None, description="Filter doc code: 611, 614, 601, or ALL"),
+    doc_code: Optional[str] = Query(None, description="Filter doc code: 611, 614, or ALL"),
     company_code: Optional[str] = Query("99"),
     branch_code: Optional[str] = Query(None),
     department: Optional[str] = Query(None),
@@ -3381,8 +3382,8 @@ def list_apm140_receipts(
             MAX(COALESCE(TRIM(pt1."TWHPT1"), TRIM(pt1."FWHPT1"), 'W01')) AS warehouse_code,
             SUM(COALESCE(pt1."QR1PT1", 0)) AS received_qty,
             SUM(COALESCE(pt1."QR2PT1", 0)) AS received_qty2,
-            AVG(COALESCE(pt1."UC1PT1", 0.0)) AS unit_cost,
-            AVG(COALESCE(pt1."UC2PT1", 0.0)) AS unit_cost2,
+            SUM(COALESCE(pt1."UC1PT1", 0.0)) AS unit_cost,
+            SUM(COALESCE(pt1."UC2PT1", 0.0)) AS unit_cost2,
             SUM(COALESCE(pt1."AC1PT1", 0.0)) AS received_amount,
             MAX(TRIM(pt1."TTPPT1")) AS payment_type,
             MAX(COALESCE(pt1."CRTPT1", 0)) AS credit_term,
@@ -3560,6 +3561,7 @@ def get_apm140_receipt_detail(
             "vat_included": vat_included_db,
             "vat_rate": first["vat_rate"],
             "vat_amount": first["vat_amount"],
+            "notes": first["notes"] or "",
             "created_by": first["created_by"],
             "total_amount": total_amount,
             "items": items,
@@ -3676,7 +3678,7 @@ def create_apm140_receipt(
             "vam": line_vat,
             "vtp": vtp_val,
             "ser": (item.chassis_no or "").strip()[:20],
-            "nte": (item.notes or "").strip()[:25],
+            "nte": (item.notes or req.notes or "").strip()[:25],
             "usr": "ADMIN",
         })
 
@@ -3826,7 +3828,7 @@ def update_apm140_receipt(
             "vam": line_vat,
             "vtp": vtp_val,
             "ser": (item.chassis_no or "").strip()[:20],
-            "nte": (item.notes or "").strip()[:25],
+            "nte": (item.notes or req.notes or "").strip()[:25],
             "usr": "ADMIN",
         })
 

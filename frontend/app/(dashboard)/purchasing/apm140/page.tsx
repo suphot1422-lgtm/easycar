@@ -51,6 +51,7 @@ interface NonPoReceiptItem {
   doc_code: string
   receipt_no: number
   seq_no: number
+  item_count?: number
   receipt_date: number
   receipt_date_formatted: string
   department_code: string
@@ -94,6 +95,21 @@ interface FormLineItem {
   status?: string
 }
 
+const createDefaultBlankLine = (warehouse: string = "W01"): FormLineItem => ({
+  item_code: "",
+  item_name: "",
+  color_code: "",
+  chassis_no: "",
+  engine_no: "",
+  received_qty: 1,
+  received_qty2: 0,
+  unit_cost: 0,
+  unit_cost2: 0,
+  warehouse_code: warehouse || "W01",
+  notes: "",
+  status: "ปกติ (A)",
+})
+
 export default function APM140Page() {
   const router = useRouter()
 
@@ -124,7 +140,7 @@ export default function APM140Page() {
   const [isEditMode, setIsEditMode] = useState(false)
   const [formCompany, setFormCompany] = useState("99")
   const [formBranch, setFormBranch] = useState("00")
-  const [formDocCode, setFormDocCode] = useState("614")
+  const [formDocCode, setFormDocCode] = useState("611")
   const [formReceiptNo, setFormReceiptNo] = useState<number | null>(null)
   const [formReceiptDate, setFormReceiptDate] = useState("")
   const [formVendorCode, setFormVendorCode] = useState("")
@@ -133,6 +149,7 @@ export default function APM140Page() {
   const [formDeptCode, setFormDeptCode] = useState("01")
   const [formTaxInvoiceNo, setFormTaxInvoiceNo] = useState("")
   const [formTaxInvoiceDate, setFormTaxInvoiceDate] = useState("")
+  const [formNotes, setFormNotes] = useState("")
   const [formPaymentType, setFormPaymentType] = useState("C") // C=Credit, S=Cash
   const [formCreditTerm, setFormCreditTerm] = useState(30)
   const [formDueDate, setFormDueDate] = useState("")
@@ -147,8 +164,8 @@ export default function APM140Page() {
   // Quick Table Search
   const [itemSearchText, setItemSearchText] = useState("")
 
-  // Form Line Items
-  const [formLines, setFormLines] = useState<FormLineItem[]>([])
+  // Form Line Items: Initialize with 1 blank row per user request
+  const [formLines, setFormLines] = useState<FormLineItem[]>([createDefaultBlankLine()])
 
   // Vendor Lookup Modal
   const [vendorModalOpen, setVendorModalOpen] = useState(false)
@@ -281,13 +298,14 @@ export default function APM140Page() {
     setIsEditMode(false)
     setFormCompany(filterCompany !== "ALL" ? filterCompany : "99")
     setFormBranch(filterBranch !== "ALL" ? filterBranch : "00")
-    setFormDocCode("614")
+    setFormDocCode("611")
     setFormReceiptNo(null)
     const todayStr = getTodayAS400Date()
     setFormReceiptDate(todayStr)
     setFormVendorCode("")
     setFormVendorName("")
     setFormContactPerson("")
+    setFormNotes("")
     setFormDeptCode("01")
     setFormTaxInvoiceNo("")
     setFormTaxInvoiceDate(todayStr)
@@ -302,7 +320,7 @@ export default function APM140Page() {
     setFormCurrencyType("BHT")
     setFormExchangeRate(1.0000)
     setItemSearchText("")
-    setFormLines([])
+    setFormLines([createDefaultBlankLine("W01")])
     setViewMode("detail")
   }
 
@@ -325,6 +343,7 @@ export default function APM140Page() {
           setFormVendorCode(json.receipt.vendor_code)
           setFormVendorName(json.receipt.vendor_name)
           setFormContactPerson(json.receipt.contact_person || "")
+          setFormNotes(json.receipt.notes || "")
           setFormDeptCode(json.receipt.department_code || "01")
           setFormTaxInvoiceNo(json.receipt.tax_invoice_no !== "-" ? json.receipt.tax_invoice_no : "")
           setFormTaxInvoiceDate(json.receipt.tax_invoice_date_formatted || "")
@@ -367,25 +386,18 @@ export default function APM140Page() {
   const handleAddLine = () => {
     setFormLines(prev => [
       ...prev,
-      {
-        item_code: "",
-        item_name: "",
-        color_code: "",
-        chassis_no: "",
-        engine_no: "",
-        received_qty: 1,
-        received_qty2: 0,
-        unit_cost: 0,
-        unit_cost2: 0,
-        warehouse_code: formWarehouse || "W01",
-        notes: "",
-        status: "ปกติ (A)",
-      }
+      createDefaultBlankLine(formWarehouse)
     ])
   }
 
   const handleRemoveLine = (index: number) => {
-    setFormLines(prev => prev.filter((_, idx) => idx !== index))
+    setFormLines(prev => {
+      const filtered = prev.filter((_, idx) => idx !== index)
+      if (filtered.length === 0) {
+        return [createDefaultBlankLine(formWarehouse)]
+      }
+      return filtered
+    })
   }
 
   const handleLineChange = (index: number, field: keyof FormLineItem, val: any) => {
@@ -493,14 +505,18 @@ export default function APM140Page() {
     }
   }
 
-  // ── Item Lookup Modal & Auto-fill ──
+  // ── Item Lookup Modal & Auto-fill (Only for 611 - รถยนต์) ──
   const handleOpenItemModal = async (index: number) => {
+    if (formDocCode !== "611") {
+      handleAddLine()
+      return
+    }
     setActiveLineIndex(index)
     setItemModalOpen(true)
     setItemSearch(formLines[index]?.item_code || "")
     setLoadingItems(true)
     try {
-      const res = await fetch(`${API_BASE}/api/purchasing/apm110/products?search=${encodeURIComponent(formLines[index]?.item_code || "")}&limit=100`)
+      const res = await fetch(`${API_BASE}/api/purchasing/apm110/products?search=${encodeURIComponent(formLines[index]?.item_code || "")}&po_type=Y&limit=100`)
       if (res.ok) {
         const data = await res.json()
         setItemList(data || [])
@@ -515,7 +531,8 @@ export default function APM140Page() {
   const handleSearchItems = async () => {
     setLoadingItems(true)
     try {
-      const res = await fetch(`${API_BASE}/api/purchasing/apm110/products?search=${encodeURIComponent(itemSearch)}&limit=100`)
+      const poTypeParam = formDocCode === "611" ? "&po_type=Y" : ""
+      const res = await fetch(`${API_BASE}/api/purchasing/apm110/products?search=${encodeURIComponent(itemSearch)}${poTypeParam}&limit=100`)
       if (res.ok) {
         const data = await res.json()
         setItemList(data || [])
@@ -573,7 +590,8 @@ export default function APM140Page() {
     const code = formLines[index]?.item_code?.trim()
     if (!code) return
     try {
-      const res = await fetch(`${API_BASE}/api/purchasing/apm110/products?search=${encodeURIComponent(code)}&limit=10`)
+      const poTypeParam = formDocCode === "611" ? "&po_type=Y" : ""
+      const res = await fetch(`${API_BASE}/api/purchasing/apm110/products?search=${encodeURIComponent(code)}${poTypeParam}&limit=10`)
       if (res.ok) {
         const items = await res.json()
         const found = items?.find((i: any) => i.product_code?.trim().toLowerCase() === code.toLowerCase()) || items?.[0]
@@ -650,9 +668,9 @@ export default function APM140Page() {
       setFeedbackMsg({ type: "error", text: "กรุณาระบุวันที่รับของ (DD/MM/YY)" })
       return
     }
-    const validLines = formLines.filter(l => l.item_code.trim() !== "")
+    const validLines = formLines.filter(l => l.item_code.trim() !== "" || l.item_name.trim() !== "" || l.chassis_no.trim() !== "")
     if (validLines.length === 0) {
-      setFeedbackMsg({ type: "error", text: "กรุณาระบุรหัสสินค้าอย่างน้อย 1 รายการ" })
+      setFeedbackMsg({ type: "error", text: "กรุณาระบุข้อมูลสินค้าอย่างน้อย 1 รายการ" })
       return
     }
 
@@ -676,13 +694,14 @@ export default function APM140Page() {
         warehouse_code: formWarehouse,
         currency_type: formCurrencyType.trim() || "BHT",
         exchange_rate: Number(formExchangeRate) || 1.0000,
+        notes: formNotes.trim(),
         vat_flag: formVatIncluded === "N" ? "N" : "Y",
         vat_type: formVatIncluded === "N" ? "" : formVatType,
         vat_included: formVatIncluded,
         vat_rate: formVatIncluded === "N" ? 0.0 : 7.0,
         items: validLines.map(l => ({
-          item_code: l.item_code.trim(),
-          item_name: l.item_name.trim(),
+          item_code: (l.item_code.trim() || "MISC"),
+          item_name: (l.item_name.trim() || l.item_code.trim() || "รายการสินค้า"),
           color_code: l.color_code.trim(),
           chassis_no: l.chassis_no.trim(),
           engine_no: (l.engine_no || "").trim(),
@@ -849,9 +868,8 @@ export default function APM140Page() {
                   className="flex-1 bg-background border border-border rounded px-2 py-1 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-rose-500"
                 >
                   <option value="ALL">ทั้งหมด</option>
-                  <option value="614">614 — รับอุปกรณ์/พิเศษ (Non-PO)</option>
                   <option value="611">611 — รับรถยนต์ (Car)</option>
-                  <option value="601">601 — รับอะไหล่/ทั่วไป</option>
+                  <option value="614">614 — รับอุปกรณ์/พิเศษ (Non-PO)</option>
                 </select>
               </div>
 
@@ -972,7 +990,7 @@ export default function APM140Page() {
                   <TableHead className="w-10 text-center font-bold">#</TableHead>
                   <TableHead className="w-14 text-center font-bold">สถานะ</TableHead>
                   <TableHead className="w-24 text-center font-bold font-mono">เลขที่ใบรับของ</TableHead>
-                  <TableHead className="w-14 text-center font-bold font-mono">ลำดับ</TableHead>
+                  <TableHead className="w-16 text-center font-bold font-mono">รายการ</TableHead>
                   <TableHead className="w-20 text-center font-bold font-mono">วันที่รับของ</TableHead>
                   <TableHead className="w-28 font-bold font-mono">เลขที่ใบกำกับ</TableHead>
                   <TableHead className="w-20 text-center font-bold font-mono">รหัสผู้ขาย</TableHead>
@@ -1043,9 +1061,9 @@ export default function APM140Page() {
                           {item.receipt_no}
                         </TableCell>
 
-                        {/* Seq No */}
-                        <TableCell className="text-center font-mono py-1 text-muted-foreground">
-                          {item.seq_no}
+                        {/* Item Count */}
+                        <TableCell className="text-center font-mono py-1 text-muted-foreground text-[11px]">
+                          {item.item_count && item.item_count > 1 ? `${item.item_count} รายการ` : "1 รายการ"}
                         </TableCell>
 
                         {/* Receipt Date */}
@@ -1311,9 +1329,8 @@ export default function APM140Page() {
                     isEditMode && "text-red-700 dark:text-red-400 font-bold bg-slate-50 dark:bg-slate-800/60 [&:disabled]:[-webkit-text-fill-color:currentColor]"
                   )}
                 >
-                  <option value="614">614 — รับอุปกรณ์/พิเศษ (Non-PO)</option>
                   <option value="611">611 — รับรถยนต์ (Car)</option>
-                  <option value="601">601 — รับอะไหล่/ทั่วไป</option>
+                  <option value="614">614 — รับอุปกรณ์/พิเศษ (Non-PO)</option>
                 </select>
               </div>
 
@@ -1641,6 +1658,19 @@ export default function APM140Page() {
                 </div>
               )}
             </div>
+
+            {/* Row 4: หมายเหตุ (Note Description) เหมือนภาพที่ 3 */}
+            <div className="pt-2 border-t border-slate-100 dark:border-slate-800">
+              <label className="block text-slate-600 dark:text-slate-400 mb-1 font-medium text-xs">
+                หมายเหตุ (Note Description)
+              </label>
+              <Input
+                maxLength={50}
+                value={formNotes}
+                onChange={(e) => setFormNotes(e.target.value)}
+                className="h-7 text-xs bg-white dark:bg-slate-800"
+              />
+            </div>
           </div>
 
           {/* Section 2: รายการสินค้าในใบรับ (ตาม AS/400 SCRCT1 & SCRDA1 เหมือน APM110) */}
@@ -1668,15 +1698,17 @@ export default function APM140Page() {
                   />
                 </div>
                 <div className="flex items-center gap-2">
-                  <Button
-                    size="sm"
-                    type="button"
-                    onClick={() => handleOpenItemModal(formLines.length)}
-                    className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs h-7 px-3 flex items-center gap-1 font-medium"
-                  >
-                    <Plus className="w-3.5 h-3.5" />
-                    <span>+ เพิ่มรายการสินค้า</span>
-                  </Button>
+                  {formDocCode === "611" && (
+                    <Button
+                      size="sm"
+                      type="button"
+                      onClick={() => handleOpenItemModal(formLines.length)}
+                      className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs h-7 px-3 flex items-center gap-1 font-medium"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      <span>+ เพิ่มรายการสินค้า</span>
+                    </Button>
+                  )}
                   <Button
                     size="sm"
                     type="button"
@@ -1715,30 +1747,8 @@ export default function APM140Page() {
                 <TableBody className="text-xs divide-y divide-slate-200 dark:divide-slate-800">
                   {displayedLines.length === 0 ? (
                     <TableRow>
-                      <TableCell colSpan={14} className="text-center py-10 text-slate-500">
-                        <div className="flex flex-col items-center justify-center gap-2">
-                          <span className="text-slate-500 font-medium">ยังไม่มีรายการสินค้า</span>
-                          <div className="flex items-center gap-2 mt-1">
-                            <Button
-                              type="button"
-                              size="sm"
-                              onClick={() => handleOpenItemModal(formLines.length)}
-                              className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs h-7 px-3 flex items-center gap-1 font-medium"
-                            >
-                              <Plus className="w-3.5 h-3.5" />
-                              <span>+ กดเพื่อเลือกสินค้า</span>
-                            </Button>
-                            <Button
-                              type="button"
-                              size="sm"
-                              variant="outline"
-                              onClick={handleAddLine}
-                              className="text-xs h-7 px-3 text-slate-700 dark:text-slate-300"
-                            >
-                              + เพิ่มแถวเปล่า
-                            </Button>
-                          </div>
-                        </div>
+                      <TableCell colSpan={14} className="text-center py-8 text-slate-400">
+                        ไม่พบรายการสินค้า
                       </TableCell>
                     </TableRow>
                   ) : (
@@ -1764,22 +1774,24 @@ export default function APM140Page() {
                                   if (e.key === "Enter") {
                                     e.preventDefault()
                                     handleItemCodeBlur(originalIndex)
-                                  } else if (e.key === "F4") {
+                                  } else if (e.key === "F4" && formDocCode === "611") {
                                     e.preventDefault()
                                     handleOpenItemModal(originalIndex)
                                   }
                                 }}
                                 className="h-7 text-xs font-mono font-bold text-center px-1 w-full bg-white dark:bg-slate-800"
                               />
-                              <button
-                                type="button"
-                                tabIndex={-1}
-                                onClick={() => handleOpenItemModal(originalIndex)}
-                                title="ค้นหาสินค้า (F4)"
-                                className="absolute right-1 text-slate-400 hover:text-blue-600"
-                              >
-                                <Search className="w-3 h-3" />
-                              </button>
+                              {formDocCode === "611" && (
+                                <button
+                                  type="button"
+                                  tabIndex={-1}
+                                  onClick={() => handleOpenItemModal(originalIndex)}
+                                  title="ค้นหารถยนต์ (F4)"
+                                  className="absolute right-1 text-slate-400 hover:text-blue-600"
+                                >
+                                  <Search className="w-3 h-3" />
+                                </button>
+                              )}
                             </div>
                           </TableCell>
 
@@ -2334,7 +2346,7 @@ export default function APM140Page() {
           <DialogHeader>
             <DialogTitle className="text-base font-bold flex items-center gap-2">
               <PackageCheck className="w-5 h-5 text-emerald-600" />
-              <span>ค้นหาข้อมูลสินค้า / อะไหล่ (BIKPM1)</span>
+              <span>{formDocCode === "611" ? "ค้นหาข้อมูลรถยนต์ (BIKPM1)" : "ค้นหาข้อมูลสินค้า / อะไหล่ (BIKPM1)"}</span>
             </DialogTitle>
           </DialogHeader>
 
@@ -2347,7 +2359,7 @@ export default function APM140Page() {
                   value={itemSearch}
                   onChange={(e) => setItemSearch(e.target.value)}
                   onKeyDown={(e) => { if (e.key === "Enter") handleSearchItems() }}
-                  placeholder="พิมพ์รหัสสินค้า หรือ ชื่อสินค้า แล้วกดค้นหา..."
+                  placeholder={formDocCode === "611" ? "พิมพ์รหัสรถยนต์ หรือ ชื่อรุ่น แล้วกดค้นหา..." : "พิมพ์รหัสสินค้า หรือ ชื่อสินค้า แล้วกดค้นหา..."}
                   className="pl-8 text-xs h-8 bg-white dark:bg-slate-800"
                 />
               </div>
