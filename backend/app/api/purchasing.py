@@ -3235,8 +3235,9 @@ class APM140ReceiptCreate(BaseModel):
     order_type: Optional[str] = "P"
     payment_type: Optional[str] = "C"
     credit_term: Optional[int] = 30
-    warehouse_code: Optional[str] = "W01"
     vat_flag: Optional[str] = "Y"
+    vat_type: Optional[str] = "1"
+    vat_included: Optional[str] = "E"
     vat_rate: Optional[float] = 7.0
     items: List[APM140ReceiptItem] = []
 
@@ -3451,6 +3452,7 @@ def get_apm140_receipt_detail(
             TRIM(pt1."TTPPT1") AS payment_type,
             COALESCE(pt1."CRTPT1", 0) AS credit_term,
             TRIM(pt1."VATPT1") AS vat_flag,
+            COALESCE(TRIM(pt1."VTPPT1"), '1') AS vat_type,
             COALESCE(pt1."VPCPT1", 7.0) AS vat_rate,
             COALESCE(pt1."VAMPT1", 0.0) AS vat_amount,
             TRIM(pt1."NTEPT1") AS notes,
@@ -3487,6 +3489,10 @@ def get_apm140_receipt_detail(
             "notes": r["notes"] or "",
         })
 
+    is_vat_db = (first["vat_flag"] or "Y") == "Y"
+    vat_type_db = first["vat_type"] or "1"
+    vat_included_db = "N" if not is_vat_db else "E"
+
     return {
         "success": True,
         "receipt": {
@@ -3506,6 +3512,8 @@ def get_apm140_receipt_detail(
             "payment_type": first["payment_type"],
             "credit_term": first["credit_term"],
             "vat_flag": first["vat_flag"],
+            "vat_type": vat_type_db,
+            "vat_included": vat_included_db,
             "vat_rate": first["vat_rate"],
             "vat_amount": first["vat_amount"],
             "created_by": first["created_by"],
@@ -3546,25 +3554,33 @@ def create_apm140_receipt(
             "RDTPT1", "VNOPT1", "ORTPT1", "CRTPT1", "TTPPT1",
             "PRDPT1", "COLPT1", "QO1PT1", "QO2PT1", "QR1PT1",
             "QR2PT1", "UC1PT1", "UC2PT1", "AC1PT1", "AC2PT1",
-            "TWHPT1", "VATPT1", "VPCPT1", "VAMPT1", "SERPT1",
-            "NTEPT1", "USRPT1"
+            "TWHPT1", "VATPT1", "VPCPT1", "VAMPT1", "VTPPT1",
+            "SERPT1", "NTEPT1", "USRPT1"
         ) VALUES (
             'A', :fiscal_year, :cmp, :brn, :dcd,
             :dn_no, :seq_no, :dod, :dep, :rno,
             :rdt, :vno, :ort, :crt, :ttp,
             :prd, :col, :qo1, :qo2, :qr1,
             :qr2, :uc1, :uc2, :ac1, :ac2,
-            :twh, :vat, :vpc, :vam, :ser,
-            :nte, :usr
+            :twh, :vat, :vpc, :vam, :vtp,
+            :ser, :nte, :usr
         )
     """)
 
     fiscal_year = int(str(rec_date_num)[:2])
-    vat_pct = req.vat_rate if req.vat_flag == "Y" else 0.0
+    vat_included = (req.vat_included or "E").strip().upper()
+    is_vat = (req.vat_flag == "Y") and (vat_included != "N")
+    vat_pct = float(req.vat_rate) if is_vat else 0.0
+    vtp_val = (req.vat_type or "1").strip()[:1] if is_vat else ""
 
     for idx, item in enumerate(req.items, start=1):
         line_total = round(item.received_qty * item.unit_cost, 2)
-        line_vat = round(line_total * (vat_pct / 100.0), 2) if req.vat_flag == "Y" else 0.0
+        if not is_vat:
+            line_vat = 0.0
+        elif vat_included == "I":
+            line_vat = round(line_total * 7.0 / 107.0, 2)
+        else:  # "E"
+            line_vat = round(line_total * (vat_pct / 100.0), 2)
 
         db.execute(sql_insert_pt1, {
             "fiscal_year": fiscal_year,
@@ -3592,9 +3608,10 @@ def create_apm140_receipt(
             "ac1": line_total,
             "ac2": line_total,
             "twh": (item.warehouse_code or req.warehouse_code or "W01").strip()[:3],
-            "vat": (req.vat_flag or "Y").strip()[:1],
+            "vat": "Y" if is_vat else "N",
             "vpc": vat_pct,
             "vam": line_vat,
+            "vtp": vtp_val,
             "ser": (item.chassis_no or "").strip()[:20],
             "nte": (item.notes or "").strip()[:25],
             "usr": "ADMIN",

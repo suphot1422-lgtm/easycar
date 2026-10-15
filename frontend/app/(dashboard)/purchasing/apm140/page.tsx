@@ -111,6 +111,8 @@ export default function APM140Page() {
   const [formTaxInvoiceDate, setFormTaxInvoiceDate] = useState("")
   const [formPaymentType, setFormPaymentType] = useState("C") // C=Credit, S=Cash
   const [formCreditTerm, setFormCreditTerm] = useState(30)
+  const [formVatIncluded, setFormVatIncluded] = useState("E") // E=Exclude, I=Include, N=No VAT
+  const [formVatType, setFormVatType] = useState("1") // 1=Normal, 2=Undue, 3=Ban
   const [formVatFlag, setFormVatFlag] = useState("Y")
   const [formVatRate, setFormVatRate] = useState(7.0)
   const [formWarehouse, setFormWarehouse] = useState("W01")
@@ -273,6 +275,8 @@ export default function APM140Page() {
     setFormTaxInvoiceDate(`${dd}/${mm}/${yy}`)
     setFormPaymentType("C")
     setFormCreditTerm(30)
+    setFormVatIncluded("E")
+    setFormVatType("1")
     setFormVatFlag("Y")
     setFormVatRate(7.0)
     setFormWarehouse("W01")
@@ -317,6 +321,8 @@ export default function APM140Page() {
           setFormPaymentType(json.receipt.payment_type || "C")
           setFormCreditTerm(json.receipt.credit_term || 30)
           setFormVatFlag(json.receipt.vat_flag || "Y")
+          setFormVatType(json.receipt.vat_type || "1")
+          setFormVatIncluded(json.receipt.vat_included || (json.receipt.vat_flag === "N" ? "N" : "E"))
           setFormVatRate(json.receipt.vat_rate || 7.0)
           setFormLines(json.receipt.items.map((it: any) => ({
             item_code: it.item_code,
@@ -526,19 +532,35 @@ export default function APM140Page() {
     }
   }
 
-  // Calculations
-  const calculatedSubtotal = useMemo(() => {
-    return formLines.reduce((sum, ln) => sum + (ln.received_qty * ln.unit_cost), 0)
+  // Calculations (APM130 Standard: Exclude, Include, No VAT)
+  const lineItemsSum = useMemo(() => {
+    return formLines.reduce((sum, ln) => sum + (Number(ln.received_qty) * Number(ln.unit_cost)), 0)
   }, [formLines])
 
-  const calculatedVatAmount = useMemo(() => {
-    if (formVatFlag !== "Y") return 0
-    return Math.round(calculatedSubtotal * (formVatRate / 100) * 100) / 100
-  }, [calculatedSubtotal, formVatFlag, formVatRate])
+  const { calculatedBeforeVat, calculatedVatAmount, calculatedNetAmount } = useMemo(() => {
+    const gross = lineItemsSum
+    if (gross <= 0) {
+      return { calculatedBeforeVat: 0.00, calculatedVatAmount: 0.00, calculatedNetAmount: 0.00 }
+    }
 
-  const calculatedTotalAmount = useMemo(() => {
-    return calculatedSubtotal + calculatedVatAmount
-  }, [calculatedSubtotal, calculatedVatAmount])
+    if (formVatIncluded === "I") {
+      // รวมใน (Include): gross คือยอดรวมสุทธิ -> ถอดภาษี 7/107
+      const vat = Math.round((gross * 7 / 107) * 100) / 100
+      const net = Math.round((gross - vat) * 100) / 100
+      return { calculatedBeforeVat: net, calculatedVatAmount: vat, calculatedNetAmount: gross }
+    } else if (formVatIncluded === "E") {
+      // แยกนอก (Exclude): gross คือยอดก่อนภาษี -> คิด VAT 7% เพิ่ม
+      const vat = Math.round((gross * 0.07) * 100) / 100
+      const total = Math.round((gross + vat) * 100) / 100
+      return { calculatedBeforeVat: gross, calculatedVatAmount: vat, calculatedNetAmount: total }
+    } else {
+      // ไม่มีภาษี (No VAT)
+      return { calculatedBeforeVat: gross, calculatedVatAmount: 0.00, calculatedNetAmount: gross }
+    }
+  }, [lineItemsSum, formVatIncluded])
+
+  const calculatedSubtotal = calculatedBeforeVat
+  const calculatedTotalAmount = calculatedNetAmount
 
   // Submit Create Receipt
   const handleSaveReceipt = async () => {
@@ -572,8 +594,10 @@ export default function APM140Page() {
         payment_type: formPaymentType,
         credit_term: Number(formCreditTerm) || 0,
         warehouse_code: formWarehouse,
-        vat_flag: formVatFlag,
-        vat_rate: Number(formVatRate) || 7.0,
+        vat_flag: formVatIncluded === "N" ? "N" : "Y",
+        vat_type: formVatIncluded === "N" ? "" : formVatType,
+        vat_included: formVatIncluded,
+        vat_rate: formVatIncluded === "N" ? 0.0 : 7.0,
         items: validLines.map(l => ({
           item_code: l.item_code.trim(),
           item_name: l.item_name.trim(),
@@ -1161,23 +1185,48 @@ export default function APM140Page() {
             </div>
           </div>
 
-          {/* Form Header Box */}
-          <div className="bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 p-4 shadow-sm space-y-4 text-xs">
-            <div className="font-semibold text-slate-800 dark:text-slate-200 border-b pb-2 flex items-center gap-2">
-              <FileText className="h-4 w-4 text-rose-600" />
-              ข้อมูลส่วนหัวใบรับสินค้า
+          {/* Form Header Box (AS/400 APM140 - BIKPT1 Header per ERP Compact Form Standard h-7) */}
+          <div className="bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 p-4 shadow-sm space-y-3 text-xs">
+            <div className="font-semibold text-slate-800 dark:text-slate-200 border-b pb-2 flex items-center justify-between text-xs">
+              <div className="flex items-center gap-2">
+                <FileText className="h-4 w-4 text-rose-600" />
+                <span>1. ข้อมูลหัวเอกสารและใบส่งของ / ใบกำกับภาษี (AS/400 BIKPT1)</span>
+              </div>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-              {/* Company */}
+            {/* Row 1: Document / Company / Branch / Dept / Receipt No / Date (6 columns in 1 line on desktop) */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
+              {/* 1. ประเภทรับ / รหัสเอกสารรับ */}
               <div>
-                <label className="text-slate-500 font-medium block mb-1">บริษัท: <span className="text-rose-500">*</span></label>
+                <label className="text-slate-600 dark:text-slate-400 font-medium block mb-1 text-xs">
+                  รหัสเอกสารรับ <span className="text-rose-500">*</span>
+                </label>
+                <select
+                  disabled={isEditMode}
+                  value={formDocCode}
+                  onChange={(e) => setFormDocCode(e.target.value)}
+                  className={cn(
+                    "w-full h-7 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-rose-500",
+                    isEditMode && "text-red-700 dark:text-red-400 font-bold bg-slate-50 dark:bg-slate-800/60 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                  )}
+                >
+                  <option value="614">614 — รับอุปกรณ์/พิเศษ (Non-PO)</option>
+                  <option value="611">611 — รับรถยนต์ (Car)</option>
+                  <option value="601">601 — รับอะไหล่/ทั่วไป</option>
+                </select>
+              </div>
+
+              {/* 2. รหัสบริษัท */}
+              <div>
+                <label className="text-slate-600 dark:text-slate-400 font-medium block mb-1 text-xs">
+                  รหัสบริษัท <span className="text-rose-500">*</span>
+                </label>
                 <select
                   disabled={isEditMode}
                   value={formCompany}
                   onChange={(e) => setFormCompany(e.target.value)}
                   className={cn(
-                    "w-full h-8 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 text-xs font-semibold",
+                    "w-full h-7 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-rose-500",
                     isEditMode && "text-red-700 dark:text-red-400 font-bold bg-slate-50 dark:bg-slate-800/60 [&:disabled]:[-webkit-text-fill-color:currentColor]"
                   )}
                 >
@@ -1186,15 +1235,17 @@ export default function APM140Page() {
                 </select>
               </div>
 
-              {/* Branch */}
+              {/* 3. รหัสสาขา */}
               <div>
-                <label className="text-slate-500 font-medium block mb-1">สาขา: <span className="text-rose-500">*</span></label>
+                <label className="text-slate-600 dark:text-slate-400 font-medium block mb-1 text-xs">
+                  รหัสสาขา <span className="text-rose-500">*</span>
+                </label>
                 <select
                   disabled={isEditMode}
                   value={formBranch}
                   onChange={(e) => setFormBranch(e.target.value)}
                   className={cn(
-                    "w-full h-8 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 text-xs font-semibold",
+                    "w-full h-7 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-rose-500",
                     isEditMode && "text-red-700 dark:text-red-400 font-bold bg-slate-50 dark:bg-slate-800/60 [&:disabled]:[-webkit-text-fill-color:currentColor]"
                   )}
                 >
@@ -1204,41 +1255,53 @@ export default function APM140Page() {
                 </select>
               </div>
 
-              {/* Document Code */}
+              {/* 4. แผนก */}
               <div>
-                <label className="text-slate-500 font-medium block mb-1">ประเภทรับ:</label>
-                <select
-                  disabled={isEditMode}
-                  value={formDocCode}
-                  onChange={(e) => setFormDocCode(e.target.value)}
-                  className="w-full h-8 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 disabled:bg-slate-100 dark:disabled:bg-slate-800"
-                >
-                  <option value="614">614 — รับอุปกรณ์/พิเศษ (Non-PO)</option>
-                  <option value="611">611 — รับรถยนต์ (Car)</option>
-                  <option value="601">601 — รับอะไหล่/ทั่วไป</option>
-                </select>
-              </div>
-
-              {/* Department */}
-              <div>
-                <label className="text-slate-500 font-medium block mb-1">แผนก:</label>
+                <label className="text-slate-600 dark:text-slate-400 font-medium block mb-1 text-xs">
+                  แผนก <span className="text-rose-500">*</span>
+                </label>
                 <select
                   disabled={isEditMode}
                   value={formDeptCode}
                   onChange={(e) => setFormDeptCode(e.target.value)}
-                  className="w-full h-8 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200"
+                  className={cn(
+                    "w-full h-7 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-rose-500",
+                    isEditMode && "text-red-700 dark:text-red-400 font-bold bg-slate-50 dark:bg-slate-800/60 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                  )}
                 >
-                  <option value="01">01 — แผนกทั่วไป</option>
+                  <option value="01">01 — แผนกจัดซื้อ/คลัง</option>
                   <option value="10">10 — แผนกขาย</option>
                   <option value="20">20 — แผนกบริการ</option>
                 </select>
               </div>
-            </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-              {/* Receipt Date with AS400DatePicker */}
+              {/* 5. เลขที่ใบรับของ */}
               <div>
-                <label className="text-slate-500 font-medium block mb-1">วันที่รับของ:</label>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="text-slate-600 dark:text-slate-400 font-medium text-xs">
+                    เลขที่ใบรับของ
+                  </label>
+                  {!isEditMode && (
+                    <span className="text-[10px] text-blue-600 dark:text-blue-400 font-normal">
+                      (ระบบรันอัตโนมัติ)
+                    </span>
+                  )}
+                </div>
+                <Input
+                  disabled
+                  value={formReceiptNo ? String(formReceiptNo) : "(ระบบรันอัตโนมัติ)"}
+                  className={cn(
+                    "h-7 text-xs font-mono font-bold bg-slate-50 dark:bg-slate-800/60 [&:disabled]:[-webkit-text-fill-color:currentColor]",
+                    isEditMode ? "text-red-700 dark:text-red-400" : "text-blue-600 dark:text-blue-400"
+                  )}
+                />
+              </div>
+
+              {/* 6. วันที่รับของ */}
+              <div>
+                <label className="text-slate-600 dark:text-slate-400 font-medium block mb-1 text-xs">
+                  วันที่รับของ (DD/MM/YY)
+                </label>
                 <AS400DatePicker
                   disabled={isEditMode}
                   value={formReceiptDate}
@@ -1246,39 +1309,32 @@ export default function APM140Page() {
                   placeholder="DD/MM/YY"
                 />
               </div>
+            </div>
 
-              {/* Receipt No */}
-              <div>
-                <label className="text-slate-500 font-medium block mb-1">เลขที่ใบรับของ:</label>
-                <Input
-                  disabled
-                  value={formReceiptNo ? String(formReceiptNo) : "(ระบบออกให้อัตโนมัติ)"}
-                  className="h-8 text-xs font-mono font-bold text-red-700 dark:text-red-400 bg-slate-50 dark:bg-slate-800/60 [&:disabled]:[-webkit-text-fill-color:currentColor]"
-                />
-              </div>
-
-              {/* Vendor Code */}
-              <div>
+            {/* Row 2: Vendor / Invoice No / Date / VAT / VAT Type / Warehouse / Payment / Credit Term */}
+            <div className="grid grid-cols-1 md:grid-cols-4 lg:grid-cols-12 gap-3 pt-2 border-t border-slate-100 dark:border-slate-800">
+              {/* 7. ผู้จำหน่าย / เจ้าหนี้ (3 cols) */}
+              <div className="md:col-span-2 lg:col-span-3">
                 <div className="flex items-center justify-between mb-1">
-                  <label className="text-slate-500 font-medium">
-                    รหัสผู้ขาย/เจ้าหนี้: <span className="text-rose-500">*</span>
+                  <label className="text-slate-600 dark:text-slate-400 font-medium text-xs">
+                    ผู้จำหน่าย / เจ้าหนี้ <span className="text-rose-500">*</span>
                   </label>
                   {!isEditMode && (
                     <button
                       type="button"
                       onClick={handleOpenVendorModal}
-                      className="text-[11px] text-blue-600 hover:text-blue-800 hover:underline flex items-center gap-0.5 cursor-pointer"
+                      className="text-[11px] text-blue-600 dark:text-blue-400 hover:text-blue-800 font-semibold hover:underline flex items-center gap-0.5 cursor-pointer"
                     >
                       <Search className="w-3 h-3" /> ค้นหาผู้ขาย (F2)
                     </button>
                   )}
                 </div>
-                <div className="relative flex items-center">
+                <div className="flex gap-2">
                   <Input
                     disabled={isEditMode}
-                    maxLength={5}
                     value={formVendorCode}
                     onChange={(e) => setFormVendorCode(e.target.value)}
+                    onBlur={handleVendorCodeBlur}
                     onKeyDown={(e) => {
                       if (e.key === "Enter") {
                         e.preventDefault()
@@ -1288,55 +1344,39 @@ export default function APM140Page() {
                         handleOpenVendorModal()
                       }
                     }}
-                    onBlur={handleVendorCodeBlur}
-                    placeholder="รหัส 5 หลัก หรือกด F2"
+                    maxLength={5}
+                    placeholder="รหัส"
                     className={cn(
-                      "h-8 text-xs font-mono pr-8",
-                      isEditMode && "text-red-700 dark:text-red-400 font-bold bg-slate-50 dark:bg-slate-800/60 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                      "w-20 h-7 font-mono text-xs font-bold bg-white dark:bg-slate-800",
+                      isEditMode && "text-red-700 dark:text-red-400 [&:disabled]:[-webkit-text-fill-color:currentColor]"
                     )}
                   />
-                  {!isEditMode && (
-                    <button
-                      type="button"
-                      tabIndex={-1}
-                      onClick={handleOpenVendorModal}
-                      title="ค้นหาผู้ขาย (F2)"
-                      className="absolute right-1.5 p-1 text-slate-400 hover:text-blue-600 cursor-pointer"
-                    >
-                      <Search className="w-3.5 h-3.5" />
-                    </button>
-                  )}
+                  <Input
+                    disabled
+                    value={formVendorName}
+                    placeholder="(แสดงอัตโนมัติ)"
+                    className="flex-1 h-7 bg-slate-50 dark:bg-slate-800 text-xs text-slate-900 dark:text-slate-100 font-medium [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                  />
                 </div>
               </div>
 
-              {/* Vendor Name */}
-              <div>
-                <label className="text-slate-500 font-medium block mb-1">ชื่อผู้จำหน่าย/เจ้าหนี้:</label>
-                <Input
-                  disabled
-                  value={formVendorName}
-                  placeholder="(จะแสดงอัตโนมัติเมื่อเลือกรหัสผู้ขาย)"
-                  className="h-8 text-xs bg-slate-50 dark:bg-slate-800/60 text-slate-800 dark:text-slate-200 font-medium [&:disabled]:[-webkit-text-fill-color:currentColor]"
-                />
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-              {/* Tax Invoice No */}
-              <div>
-                <label className="text-slate-500 font-medium block mb-1">เลขที่ใบกำกับภาษี:</label>
+              {/* 8. เลขที่ใบส่งของ / ใบกำกับ (2 cols) */}
+              <div className="md:col-span-2 lg:col-span-2">
+                <label className="block text-slate-600 dark:text-slate-400 mb-1 font-medium text-xs">
+                  เลขที่ใบส่งของ / ใบกำกับ <span className="text-rose-500">*</span>
+                </label>
                 <Input
                   disabled={isEditMode}
                   maxLength={15}
                   value={formTaxInvoiceNo}
                   onChange={(e) => setFormTaxInvoiceNo(e.target.value)}
-                  className="h-8 text-xs font-mono"
+                  className="h-7 font-mono text-xs"
                 />
               </div>
 
-              {/* Tax Invoice Date with AS400DatePicker */}
-              <div>
-                <label className="text-slate-500 font-medium block mb-1">วันที่ใบกำกับภาษี:</label>
+              {/* 9. วันที่ใบส่งของ (1 col) */}
+              <div className="md:col-span-1 lg:col-span-1 min-w-[110px]">
+                <label className="block text-slate-600 dark:text-slate-400 mb-1 font-medium text-xs">วันที่ใบส่งของ</label>
                 <AS400DatePicker
                   disabled={isEditMode}
                   value={formTaxInvoiceDate}
@@ -1345,70 +1385,98 @@ export default function APM140Page() {
                 />
               </div>
 
-              {/* Warehouse */}
-              <div>
-                <label className="text-slate-500 font-medium block mb-1">คลังรับสินค้า:</label>
-                <Input
+              {/* 10. การคิดภาษี (VAT) (2 cols) */}
+              <div className="md:col-span-1 lg:col-span-2">
+                <label className="block text-slate-600 dark:text-slate-400 mb-1 font-medium text-xs">การคิดภาษี (VAT)</label>
+                <select
+                  disabled={isEditMode}
+                  value={formVatIncluded}
+                  onChange={(e) => {
+                    const val = e.target.value
+                    setFormVatIncluded(val)
+                    if (val === "N") {
+                      setFormVatFlag("N")
+                      setFormVatRate(0.0)
+                    } else {
+                      setFormVatFlag("Y")
+                      setFormVatRate(7.0)
+                    }
+                  }}
+                  className={cn(
+                    "w-full h-7 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs focus:outline-none focus:ring-1 focus:ring-rose-500",
+                    isEditMode && "text-red-700 dark:text-red-400 font-bold [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                  )}
+                >
+                  <option value="E">แยกภาษีมูลค่าเพิ่ม (Exclude)</option>
+                  <option value="I">รวมภาษีมูลค่าเพิ่ม (Include)</option>
+                  <option value="N">ไม่มีภาษี (No VAT)</option>
+                </select>
+              </div>
+
+              {/* 11. ประเภทภาษี (1 col if VAT, completely hidden if No VAT) */}
+              {formVatIncluded !== "N" && (
+                <div className="md:col-span-1 lg:col-span-1">
+                  <label className="block text-slate-600 dark:text-slate-400 mb-1 font-medium text-xs">ประเภทภาษี</label>
+                  <select
+                    disabled={isEditMode}
+                    value={formVatType}
+                    onChange={(e) => setFormVatType(e.target.value)}
+                    className={cn(
+                      "w-full h-7 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs focus:outline-none focus:ring-1 focus:ring-rose-500",
+                      isEditMode && "text-red-700 dark:text-red-400 font-bold [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                    )}
+                  >
+                    <option value="1">1 — ภาษีปกติ</option>
+                    <option value="2">2 — ภาษีไม่ถึงกำหนด</option>
+                    <option value="3">3 — ภาษีต้องห้าม</option>
+                  </select>
+                </div>
+              )}
+
+              {/* 12. คลังรับสินค้า (1 col if VAT, 2 cols if No VAT) */}
+              <div className={cn("md:col-span-1", formVatIncluded !== "N" ? "lg:col-span-1" : "lg:col-span-2")}>
+                <label className="block text-slate-600 dark:text-slate-400 mb-1 font-medium text-xs">คลังรับสินค้า</label>
+                <select
                   disabled={isEditMode}
                   value={formWarehouse}
                   onChange={(e) => setFormWarehouse(e.target.value)}
-                  className="h-8 text-xs font-mono"
-                />
+                  className="w-full h-7 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 font-mono text-xs focus:outline-none focus:ring-1 focus:ring-rose-500"
+                >
+                  <option value="W01">W01 — คลังสินค้าหลัก</option>
+                  <option value="GD1">GD1 — คลังสินค้าทั่วไป</option>
+                  <option value="W02">W02 — คลังอะไหล่</option>
+                </select>
               </div>
 
-              {/* Payment Type */}
-              <div>
-                <label className="text-slate-500 font-medium block mb-1">ประเภทการชำระ:</label>
+              {/* 13. ประเภทการชำระ (1 col) */}
+              <div className="md:col-span-1 lg:col-span-1">
+                <label className="block text-slate-600 dark:text-slate-400 mb-1 font-medium text-xs">ประเภทชำระ</label>
                 <select
                   disabled={isEditMode}
                   value={formPaymentType}
-                  onChange={(e) => setFormPaymentType(e.target.value)}
-                  className="w-full h-8 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200"
+                  onChange={(e) => {
+                    const pt = e.target.value
+                    setFormPaymentType(pt)
+                    if (pt === "S") setFormCreditTerm(0)
+                    else if (formCreditTerm === 0) setFormCreditTerm(30)
+                  }}
+                  className="w-full h-7 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs focus:outline-none focus:ring-1 focus:ring-rose-500"
                 >
-                  <option value="C">C — เงินเชื่อ (Credit Payment)</option>
-                  <option value="S">S — เงินสด (Cash Payment)</option>
+                  <option value="C">C — เงินเชื่อ</option>
+                  <option value="S">S — เงินสด</option>
                 </select>
               </div>
-            </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-              {/* Credit Term */}
-              <div>
-                <label className="text-slate-500 font-medium block mb-1">เครดิตเทอม (วัน):</label>
+              {/* 14. เครดิตเทอม (1 col) */}
+              <div className="md:col-span-1 lg:col-span-1">
+                <label className="block text-slate-600 dark:text-slate-400 mb-1 font-medium text-xs">เครดิต (วัน)</label>
                 <Input
                   type="number"
-                  disabled={isEditMode}
+                  disabled={isEditMode || formPaymentType === "S"}
                   value={formCreditTerm}
                   onChange={(e) => setFormCreditTerm(Number(e.target.value) || 0)}
                   onFocus={(e) => e.target.select()}
-                  className="h-8 text-xs font-mono text-right"
-                />
-              </div>
-
-              {/* VAT Flag */}
-              <div>
-                <label className="text-slate-500 font-medium block mb-1">ภาษีมูลค่าเพิ่ม:</label>
-                <select
-                  disabled={isEditMode}
-                  value={formVatFlag}
-                  onChange={(e) => setFormVatFlag(e.target.value)}
-                  className="w-full h-8 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200"
-                >
-                  <option value="Y">Y — มีภาษีมูลค่าเพิ่ม</option>
-                  <option value="N">N — ไม่มีภาษี (Non-VAT)</option>
-                </select>
-              </div>
-
-              {/* VAT Rate */}
-              <div>
-                <label className="text-slate-500 font-medium block mb-1">อัตราภาษี (%):</label>
-                <Input
-                  type="number"
-                  disabled={isEditMode || formVatFlag !== "Y"}
-                  value={formVatRate}
-                  onChange={(e) => setFormVatRate(Number(e.target.value) || 0)}
-                  onFocus={(e) => e.target.select()}
-                  className="h-8 text-xs font-mono text-right"
+                  className="h-7 text-xs font-mono text-right"
                 />
               </div>
             </div>
@@ -1483,7 +1551,7 @@ export default function APM140Page() {
                                 }}
                                 onBlur={() => handleItemCodeBlur(idx)}
                                 placeholder="รหัสสินค้า"
-                                className="h-8 text-xs font-mono pr-7"
+                                className="h-7 text-xs font-mono pr-7"
                               />
                               <button
                                 type="button"
@@ -1506,7 +1574,7 @@ export default function APM140Page() {
                             <Input
                               value={line.item_name}
                               onChange={(e) => handleLineChange(idx, "item_name", e.target.value)}
-                              className="h-8 text-xs"
+                              className="h-7 text-xs"
                             />
                           )}
                         </TableCell>
@@ -1522,7 +1590,7 @@ export default function APM140Page() {
                                   maxLength={20}
                                   value={line.chassis_no}
                                   onChange={(e) => handleLineChange(idx, "chassis_no", e.target.value)}
-                                  className="h-8 text-xs font-mono"
+                                  className="h-7 text-xs font-mono"
                                 />
                               )}
                             </TableCell>
@@ -1534,7 +1602,7 @@ export default function APM140Page() {
                                   maxLength={4}
                                   value={line.color_code}
                                   onChange={(e) => handleLineChange(idx, "color_code", e.target.value)}
-                                  className="h-8 text-xs font-mono"
+                                  className="h-7 text-xs font-mono"
                                 />
                               )}
                             </TableCell>
@@ -1554,7 +1622,7 @@ export default function APM140Page() {
                               value={line.received_qty}
                               onChange={(e) => handleLineChange(idx, "received_qty", Number(e.target.value) || 0)}
                               onFocus={(e) => e.target.select()}
-                              className="h-8 text-xs font-mono text-right"
+                              className="h-7 text-xs font-mono text-right"
                             />
                           )}
                         </TableCell>
@@ -1571,7 +1639,7 @@ export default function APM140Page() {
                               value={line.unit_cost}
                               onChange={(e) => handleLineChange(idx, "unit_cost", Number(e.target.value) || 0)}
                               onFocus={(e) => e.target.select()}
-                              className="h-8 text-xs font-mono text-right"
+                              className="h-7 text-xs font-mono text-right"
                             />
                           )}
                         </TableCell>
@@ -1590,7 +1658,7 @@ export default function APM140Page() {
                               maxLength={25}
                               value={line.notes}
                               onChange={(e) => handleLineChange(idx, "notes", e.target.value)}
-                              className="h-8 text-xs"
+                              className="h-7 text-xs"
                             />
                           )}
                         </TableCell>
@@ -1621,24 +1689,24 @@ export default function APM140Page() {
                 <span>จำนวนรวม <strong>{formLines.length}</strong> รายการ</span>
                 <span className="mx-2">•</span>
                 <span className="font-medium text-slate-700 dark:text-slate-300">
-                  ( {thaiBahtText(calculatedTotalAmount)} )
+                  ( {thaiBahtText(calculatedNetAmount)} )
                 </span>
               </div>
 
               <div className="space-y-1 text-right min-w-[280px]">
                 <div className="flex justify-between text-slate-500">
-                  <span>ยอดรวมก่อนภาษี:</span>
-                  <span className="font-mono font-semibold">{formatCurrency(calculatedSubtotal)} บาท</span>
+                  <span>มูลค่าสินค้าก่อนภาษี:</span>
+                  <span className="font-mono font-semibold">{formatCurrency(calculatedBeforeVat)} บาท</span>
                 </div>
-                {formVatFlag === "Y" && (
+                {formVatIncluded !== "N" && (
                   <div className="flex justify-between text-slate-500">
-                    <span>ภาษีมูลค่าเพิ่ม ({formVatRate}%):</span>
+                    <span>ภาษีมูลค่าเพิ่ม (7%):</span>
                     <span className="font-mono font-semibold">{formatCurrency(calculatedVatAmount)} บาท</span>
                   </div>
                 )}
                 <div className="flex justify-between text-slate-900 dark:text-white font-bold text-sm border-t pt-1">
-                  <span>ยอดเงินรับสุทธิทั้งสิ้น:</span>
-                  <span className="font-mono text-blue-600 dark:text-blue-400">{formatCurrency(calculatedTotalAmount)} บาท</span>
+                  <span>ยอด เงินรับสุทธิ:</span>
+                  <span className="font-mono text-blue-600 dark:text-blue-400 font-bold">{formatCurrency(calculatedNetAmount)} บาท</span>
                 </div>
               </div>
             </div>
