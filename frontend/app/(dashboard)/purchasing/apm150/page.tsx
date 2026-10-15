@@ -1536,7 +1536,7 @@ export default function APM150Page() {
           SCREEN 2: STEP WIZARD WORKFLOW (AS/400 APM150 3-STEP ARCHITECTURE)
       ───────────────────────────────────────────────────────────── */}
       {viewMode === "wizard" && (
-        <div className="flex flex-col min-h-full max-w-[1600px] w-full mx-auto space-y-3 p-2 pb-6">
+        <div className="flex flex-col min-h-full max-w-[1600px] w-full mx-auto space-y-3 p-2 pb-24">
           
             {/* Top Title & Step Progress Bar */}
             <div className="bg-card border border-border rounded-lg px-3 py-2 shadow-xs flex flex-col md:flex-row items-center justify-between gap-2.5">
@@ -1559,49 +1559,26 @@ export default function APM150Page() {
                 </div>
               </div>
 
-              {/* Step Wizard Progress Pills & Action Button */}
-              <div className="flex flex-wrap items-center gap-3">
-                <div className="flex items-center gap-1.5 text-xs">
-                  <div className={`flex items-center gap-1 px-2.5 py-1 rounded-full font-medium transition-all text-[11px] ${
-                    wizardStep === 1
-                      ? "bg-blue-600 text-white shadow-xs"
-                      : "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300"
-                  }`}>
-                    <span>1. ข้อมูลหัวเอกสารและรายการสินค้า</span>
-                    {wizardStep > 1 && <Check className="w-3 h-3" />}
-                  </div>
-
-                  <span className="text-muted-foreground text-[10px]">→</span>
-
-                  <div className={`flex items-center gap-1 px-2.5 py-1 rounded-full font-medium transition-all text-[11px] ${
-                    wizardStep === 2
-                      ? "bg-blue-600 text-white shadow-xs"
-                      : "bg-muted text-muted-foreground"
-                  }`}>
-                    <span>2. ตัดยอดใบรับของ/ใบกำกับ</span>
-                  </div>
+              {/* Step Wizard Progress Pills (Zero-Action Header per Rule 10) */}
+              <div className="flex items-center gap-1.5 text-xs">
+                <div className={`flex items-center gap-1 px-2.5 py-1 rounded-full font-medium transition-all text-[11px] ${
+                  wizardStep === 1
+                    ? "bg-blue-600 text-white shadow-xs"
+                    : "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300"
+                }`}>
+                  <span>1. ข้อมูลหัวเอกสารและรายการสินค้า</span>
+                  {wizardStep > 1 && <Check className="w-3 h-3" />}
                 </div>
 
-                {wizardStep === 1 ? (
-                  <Button
-                    size="sm"
-                    onClick={handleProceedToStep2}
-                    className="h-7 bg-blue-600 hover:bg-blue-700 text-white font-medium text-xs gap-1.5 shadow-xs"
-                  >
-                    <Check className="h-3.5 w-3.5" />
-                    <span>บันทึก / ตัดยอดใบรับของ (Enter / F10)</span>
-                  </Button>
-                ) : (
-                  <Button
-                    size="sm"
-                    disabled={submitting}
-                    onClick={handleSaveCompleteWorkflow}
-                    className="h-7 bg-emerald-600 hover:bg-emerald-700 text-white font-medium text-xs gap-1.5 shadow-xs"
-                  >
-                    {submitting ? <RefreshCw className="h-3.5 w-3.5 animate-spin" /> : <FileCheck className="h-3.5 w-3.5" />}
-                    <span>บันทึกข้อมูลสมบูรณ์ (F10)</span>
-                  </Button>
-                )}
+                <span className="text-muted-foreground text-[10px]">→</span>
+
+                <div className={`flex items-center gap-1 px-2.5 py-1 rounded-full font-medium transition-all text-[11px] ${
+                  wizardStep === 2
+                    ? "bg-blue-600 text-white shadow-xs"
+                    : "bg-muted text-muted-foreground"
+                }`}>
+                  <span>2. ตัดยอดใบรับของ/ใบกำกับ</span>
+                </div>
               </div>
             </div>
 
@@ -2516,76 +2493,80 @@ export default function APM150Page() {
           )}
 
         {/* ═════════════════════════════════════════════════════════════
-            STICKY FOOTER BAR FOR WIZARD MODE (RULE 10 COMPLIANCE)
+            STICKY FOOTER BAR FOR WIZARD MODE (APM140 / RULE 10 COMPLIANCE)
         ═════════════════════════════════════════════════════════════ */}
-        <div className="sticky bottom-0 z-20 bg-white/95 dark:bg-slate-900/95 backdrop-blur border border-slate-300 dark:border-slate-800 rounded-lg shadow-md px-4 py-2 flex items-center justify-between gap-2 overflow-x-auto whitespace-nowrap mt-auto">
-          <div className="flex items-center gap-2 shrink-0">
+        <footer className="fixed bottom-0 left-0 right-0 z-40 bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 px-4 py-2 flex items-center justify-between shadow-lg">
+          <div className="flex items-center gap-4 text-xs">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                if (wizardStep === 2) {
+                  setWizardStep(1)
+                } else {
+                  fetchNotes()
+                  setViewMode("list")
+                }
+              }}
+              className="h-8 text-xs gap-1.5"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" />
+              {wizardStep === 2 ? "ย้อนกลับขั้นตอนที่ 1 (F12)" : "กลับหน้าเดิม"}
+            </Button>
+            <span className="text-slate-500 font-mono text-[11px] hidden sm:inline">
+              Entry User : Admin : {formProcessDate || "15/10/26"} | Edit User : - - : -
+            </span>
+          </div>
+
+          <div className="flex items-center gap-2">
             {wizardStep === 1 && (
               <>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setViewMode("list")}
-                  className="h-7 text-xs gap-1.5"
-                >
-                  <ArrowLeft className="w-3.5 h-3.5" />
-                  <span>ย้อนกลับ (F12)</span>
-                </Button>
-
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={handleOpenVendorModal}
-                  className="h-7 text-xs gap-1.5 text-blue-700 dark:text-blue-400 border-blue-200 hover:bg-blue-50 font-medium"
-                >
-                  <Search className="w-3.5 h-3.5" />
-                  <span>ค้นหาผู้ขาย (F2)</span>
-                </Button>
-
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={handleOpenVehicleModal}
-                  className="h-7 text-xs gap-1.5 text-blue-700 dark:text-blue-400 border-blue-200 hover:bg-blue-50 font-medium"
-                >
-                  <Car className="w-3.5 h-3.5" />
-                  <span>ค้นหารถยนต์ (F4)</span>
-                </Button>
-
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setIsCorrectModalOpen(true)}
-                  className="h-7 text-xs gap-1.5 text-amber-700 dark:text-amber-400 border-amber-300 hover:bg-amber-50 font-medium"
-                >
-                  <RotateCcw className="w-3.5 h-3.5" />
-                  <span>แก้ไขเอกสาร (F5)</span>
-                </Button>
-
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => {
-                    if (formDocNo) handleOpenPrintPreview(formDocNo)
-                  }}
-                  className="h-7 text-xs gap-1.5 text-purple-700 dark:text-purple-400 border-purple-200 hover:bg-purple-50 font-medium"
-                >
-                  <Printer className="w-3.5 h-3.5" />
-                  <span>พิมพ์ซ้ำ (F8)</span>
-                </Button>
+                {isEditMode && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      if (formDocNo) handleOpenPrintPreview(formDocNo)
+                    }}
+                    className="h-8 text-xs gap-1.5 text-purple-700 dark:text-purple-400 border-purple-200 hover:bg-purple-50 font-medium"
+                  >
+                    <Printer className="w-3.5 h-3.5" />
+                    <span>พิมพ์ซ้ำ (F8)</span>
+                  </Button>
+                )}
 
                 <Button
                   size="sm"
                   onClick={handleProceedToStep2}
-                  className="h-7 text-xs bg-blue-600 hover:bg-blue-700 text-white font-semibold gap-1.5 px-3 shadow-xs"
+                  className="h-8 bg-blue-600 hover:bg-blue-700 text-white font-medium text-xs gap-1.5 px-3.5 shadow-sm"
                 >
-                  <span>ไปขั้นตอนตัดยอดใบรับของ (Enter / F10)</span>
-                  <ArrowRight className="w-3.5 h-3.5" />
+                  <Check className="h-3.5 w-3.5" />
+                  <span>บันทึก / ตัดยอดใบรับของ (Enter / F10)</span>
+                </Button>
+
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    fetchNotes()
+                    setViewMode("list")
+                  }}
+                  className="h-8 text-xs gap-1.5"
+                >
+                  ยกเลิก
+                </Button>
+
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => {
+                    fetchNotes()
+                    setViewMode("list")
+                  }}
+                  className="h-8 text-xs text-slate-600 hover:text-rose-600 gap-1.5"
+                >
+                  ออก (F3)
                 </Button>
               </>
             )}
@@ -2593,21 +2574,11 @@ export default function APM150Page() {
             {wizardStep === 2 && (
               <>
                 <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setWizardStep(1)}
-                  className="h-7 text-xs gap-1.5"
-                >
-                  <ArrowLeft className="w-3.5 h-3.5" />
-                  <span>ย้อนกลับขั้นตอนที่ 1 (F12)</span>
-                </Button>
-
-                <Button
                   type="button"
                   variant="outline"
                   size="sm"
                   onClick={handleAutoAllocateWithAdvance}
-                  className="h-7 text-xs gap-1.5 text-purple-700 dark:text-purple-400 border-purple-200 hover:bg-purple-50 font-medium"
+                  className="h-8 text-xs gap-1.5 text-purple-700 dark:text-purple-400 border-purple-200 hover:bg-purple-50 font-medium"
                 >
                   <span>ตัดยอดอัตโนมัติ (F1 Advance)</span>
                 </Button>
@@ -2617,44 +2588,60 @@ export default function APM150Page() {
                   variant="outline"
                   size="sm"
                   onClick={handleResetAllocations}
-                  className="h-7 text-xs gap-1.5 text-amber-700 dark:text-amber-400 border-amber-300 hover:bg-amber-50 font-medium"
+                  className="h-8 text-xs gap-1.5 text-amber-700 dark:text-amber-400 border-amber-300 hover:bg-amber-50 font-medium"
                 >
                   <span>ล้างยอดตัด (F4)</span>
                 </Button>
 
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setIsCancelModalOpen(true)}
-                  className="h-7 text-xs gap-1.5 text-rose-700 dark:text-rose-400 border-rose-200 hover:bg-rose-50 font-medium"
-                >
-                  <span>ยกเลิกเอกสาร (F24)</span>
-                </Button>
+                {isEditMode && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setIsCancelModalOpen(true)}
+                    className="h-8 text-xs gap-1.5 text-rose-700 dark:text-rose-400 border-rose-200 hover:bg-rose-50 font-medium"
+                  >
+                    <span>ยกเลิกเอกสาร (F24)</span>
+                  </Button>
+                )}
 
                 <Button
                   size="sm"
                   disabled={submitting}
                   onClick={handleSaveCompleteWorkflow}
-                  className="h-7 px-4 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-xs gap-1.5"
+                  className="h-8 px-4 bg-emerald-600 hover:bg-emerald-700 text-white font-medium text-xs shadow-sm gap-1.5"
                 >
                   {submitting ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <FileCheck className="w-3.5 h-3.5" />}
-                  <span>บันทึกข้อมูลสมบูรณ์ (F10)</span>
+                  <span>{submitting ? "กำลังบันทึก..." : "บันทึกข้อมูลสมบูรณ์ (F10)"}</span>
+                </Button>
+
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    fetchNotes()
+                    setViewMode("list")
+                  }}
+                  className="h-8 text-xs gap-1.5"
+                >
+                  ยกเลิก
+                </Button>
+
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => {
+                    fetchNotes()
+                    setViewMode("list")
+                  }}
+                  className="h-8 text-xs text-slate-600 hover:text-rose-600 gap-1.5"
+                >
+                  ออก (F3)
                 </Button>
               </>
             )}
           </div>
-
-          {/* Rule 10: มุมขวาสุดของ Footer ต้องเป็น ออก (F3) เสมอ */}
-          <Button
-            variant="outline"
-            size="sm"
-            className="h-7 text-xs bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-300 shrink-0"
-            onClick={() => setViewMode("list")}
-          >
-            <ArrowLeft className="mr-1 h-3 w-3" /> ออก (F3)
-          </Button>
-        </div>
+        </footer>
       </div>
     )}
 
