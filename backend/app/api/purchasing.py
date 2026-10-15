@@ -2729,13 +2729,54 @@ def get_apm150_note_detail(
             "narrative": r["narrative"] or "-",
         })
 
+    # Also check if BIKIT1 has specific item records for this document
+    sql_it1 = text("""
+        SELECT 
+            "SEQIT1" AS seq_no,
+            TRIM("ITNIT1") AS product_code,
+            TRIM("SERIT1") AS chassis_no,
+            TRIM("COLIT1") AS color_code,
+            COALESCE("QT1IT1", 1) AS qty1,
+            COALESCE("QT2IT1", 0) AS qty2,
+            COALESCE("UC1IT1", 0.0) AS unit_cost1,
+            COALESCE("UC2IT1", 0.0) AS unit_cost2,
+            COALESCE("CT1IT1", 0.0) AS amount,
+            TRIM("FWHIT1") AS warehouse_code,
+            TRIM("STSIT1") AS status
+        FROM iszdta."BIKIT1"
+        WHERE "DNOIT1" = :doc_no AND TRIM("CMPIT1") = :company_code
+        ORDER BY "SEQIT1" ASC
+    """)
+    it1_rows = db.execute(sql_it1, {"doc_no": doc_no, "company_code": company_code.strip()}).mappings().fetchall()
+    workflow_items = []
+    if it1_rows:
+        for it in it1_rows:
+            workflow_items.append({
+                "seq_no": int(it["seq_no"]),
+                "product_code": it["product_code"] or "",
+                "product_name": "รถยนต์ / อุปกรณ์",
+                "chassis_no": it["chassis_no"] or "",
+                "engine_no": "",
+                "color_code": it["color_code"] or "",
+                "qty1": float(it["qty1"]),
+                "qty2": float(it["qty2"]),
+                "unit_cost1": float(it["unit_cost1"]),
+                "unit_cost2": float(it["unit_cost2"]),
+                "amount": float(it["amount"]),
+                "warehouse_code": it["warehouse_code"] or "GD1",
+                "status": it["status"] or "A",
+            })
+
     n_type = first["note_type"] or "C"
     n_label = "ใบเครดิตโน้ต (Credit Note)" if n_type == "C" else "ใบเดบิตโน้ต (Debit Note)"
+    status_val = first["status"] or "A"
+    wh_code = workflow_items[0]["warehouse_code"] if workflow_items else "GD1"
 
     return {
         "success": True,
         "note": {
-            "status": first["status"],
+            "status": status_val,
+            "status_text": "ปกติ" if status_val == "A" else "ยกเลิก",
             "company_code": first["company_code"],
             "branch_code": first["branch_code"],
             "doc_code": first["doc_code"],
@@ -2745,10 +2786,16 @@ def get_apm150_note_detail(
             "vendor_code": first["vendor_code"],
             "vendor_name": first["vendor_name"],
             "department_code": first["department_code"],
+            "warehouse_code": wh_code,
+            "tax_inv_no": first["ref_doc_no"] or "",
+            "tax_inv_date": first["ref_doc_date"],
+            "tax_inv_date_formatted": format_as400_date_2digit(first["ref_doc_date"]) if first["ref_doc_date"] else "",
+            "narrative": first["narrative"] or "",
             "note_type": n_type,
             "note_type_label": n_label,
             "total_amount": total_amount,
             "items": items,
+            "workflow_items": workflow_items,
         }
     }
 
@@ -3048,7 +3095,45 @@ def save_apm150_workflow(
 
     # 1. Determine or validate doc_no
     doc_no = req.doc_no
-    if not doc_no or doc_no <= 0:
+    is_edit_mode = False
+    if doc_no and doc_no > 0:
+        sql_exists = text("""
+            SELECT COUNT(*) FROM iszdta."BIKRT1"
+            WHERE "DNORT1" = :doc_no AND TRIM("CMPRT1") = :cmp
+        """)
+        exists_count = db.execute(sql_exists, {"doc_no": doc_no, "cmp": req.company_code.strip()[:2]}).scalar() or 0
+        if exists_count > 0:
+            is_edit_mode = True
+            # Revert previous BIKYM1 balance adjustments from existing BIKRT1 settlements
+            sql_prev_rt1 = text("""
+                SELECT "RDNRT1", "AMTRT1" FROM iszdta."BIKRT1"
+                WHERE "DNORT1" = :doc_no AND TRIM("CMPRT1") = :cmp
+            """)
+            prev_rows = db.execute(sql_prev_rt1, {"doc_no": doc_no, "cmp": req.company_code.strip()[:2]}).mappings().fetchall()
+            for pr in prev_rows:
+                if pr["RDNRT1"] and pr["AMTRT1"]:
+                    sql_revert_ym1 = text("""
+                        UPDATE iszdta."BIKYM1"
+                        SET "BALYM1" = COALESCE("BALYM1", 0.0) + :amt,
+                            "PRCYM1" = ' '
+                        WHERE TRIM("CMPYM1") = :cmp AND TRIM("VNOYM1") = :vno AND TRIM("DNOYM1") = :dno_ym1
+                    """)
+                    db.execute(sql_revert_ym1, {
+                        "amt": float(pr["AMTRT1"]),
+                        "cmp": req.company_code.strip()[:2],
+                        "vno": req.vendor_code.strip()[:5],
+                        "dno_ym1": pr["RDNRT1"].strip(),
+                    })
+            # Delete old records before inserting updated ones (F5 Correct Document standard)
+            db.execute(text("""
+                DELETE FROM iszdta."BIKRT1"
+                WHERE "DNORT1" = :doc_no AND TRIM("CMPRT1") = :cmp
+            """), {"doc_no": doc_no, "cmp": req.company_code.strip()[:2]})
+            db.execute(text("""
+                DELETE FROM iszdta."BIKIT1"
+                WHERE "DNOIT1" = :doc_no AND TRIM("CMPIT1") = :cmp
+            """), {"doc_no": doc_no, "cmp": req.company_code.strip()[:2]})
+    else:
         sql_next_no = text("""
             SELECT COALESCE(MAX("DNORT1"), 100000) + 1 AS next_no
             FROM iszdta."BIKRT1"

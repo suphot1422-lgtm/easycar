@@ -7,7 +7,8 @@ import {
   ChevronLeft, ChevronRight, Check, XCircle,
   Printer, AlertTriangle, Eye, Plus, Download,
   RotateCcw, FileText, Trash2, Calendar, Car,
-  CheckCircle2, Layers, FileCheck, ArrowRight
+  CheckCircle2, Layers, FileCheck, ArrowRight,
+  Pencil
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -19,7 +20,7 @@ import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow
 } from "@/components/ui/table"
 import { AS400DatePicker } from "@/components/ui/as400-date-picker"
-import { formatCurrency, thaiBahtText } from "@/lib/utils"
+import { formatCurrency, thaiBahtText, cn } from "@/lib/utils"
 import { exportReportToExcel } from "@/lib/report-exporter"
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || ""
@@ -137,6 +138,7 @@ export default function APM150Page() {
   const [formPeriod, setFormPeriod] = useState("10/26")
   const [formProcessDate, setFormProcessDate] = useState("12/10/26")
   const [formDocNo, setFormDocNo] = useState<number>(100001)
+  const [isEditMode, setIsEditMode] = useState(false)
 
   // Doc Type & Action
   const [formDocType, setFormDocType] = useState<"25" | "23">("25") // 25=Credit Note, 23=Debit Note
@@ -312,6 +314,7 @@ export default function APM150Page() {
 
     setFormCompany("99")
     setFormBranch("00")
+    setIsEditMode(false)
     setFormPeriod(periodStr)
     setFormProcessDate(todayStr)
     setFormDocType("25") // Credit Note
@@ -771,21 +774,49 @@ export default function APM150Page() {
         if (json.success && json.note) {
           const n = json.note
           const actionCode = (n.doc_code && n.doc_code.length >= 3) ? n.doc_code.substring(2, 3) : "3"
+          setIsEditMode(true)
           setFormDocType(n.note_type === "C" ? "25" : "23")
           setFormActionType((["1", "3", "4"].includes(actionCode) ? actionCode : "3") as "1" | "3" | "4")
+          setFormCompany(n.company_code || "99")
+          setFormBranch(n.branch_code || "00")
           setFormVendorCode(n.vendor_code || "")
           setFormVendorName(n.vendor_name || "")
           setFormDeptCode(n.department_code || "01")
-          setFormWarehouse("GD1")
-          setFormTaxInvNo(n.items?.[0]?.ref_doc_no || "")
-          setFormTaxInvDate(n.items?.[0]?.ref_doc_date_formatted || "12/10/26")
+          setFormWarehouse(n.warehouse_code || "GD1")
+          setFormTaxInvNo(n.tax_inv_no || n.items?.[0]?.ref_doc_no || "")
+          setFormTaxInvDate(n.tax_inv_date_formatted || n.items?.[0]?.ref_doc_date_formatted || "12/10/26")
           setFormTaxInvAmt(n.total_amount || 0)
           setFormVatFlag("Y")
           setFormVatRate(7)
-          setFormVatAmount(Math.round((n.total_amount || 0) * 0.07 * 100) / 100)
+          const vAmt = Math.round((n.total_amount || 0) * 0.07 * 100) / 100
+          setFormVatAmount(vAmt)
+          const tot = (n.total_amount || 0) + vAmt
+          setFormTotalAdjustAmount(tot)
+          setBalanceLeft(tot)
+          setFormNarrative(n.narrative || n.items?.[0]?.narrative || "")
           setFormDocNo(n.doc_no)
           setFormProcessDate(n.process_date_formatted || "12/10/26")
           setFormPeriod("10/26")
+
+          if (n.workflow_items && n.workflow_items.length > 0) {
+            setItems(n.workflow_items)
+          } else if (n.items && n.items.length > 0) {
+            setItems(n.items.map((it: any, idx: number) => ({
+              seq_no: idx + 1,
+              product_code: it.product_code || "AUTO",
+              product_name: it.narrative || "รถยนต์ / อุปกรณ์",
+              chassis_no: it.ref_doc_no || "",
+              engine_no: "",
+              color_code: "",
+              qty1: 1,
+              qty2: 0,
+              unit_cost1: it.amount || 0,
+              unit_cost2: 0,
+              amount: it.amount || 0,
+              status: "A"
+            })))
+          }
+
           setViewMode("wizard")
           setWizardStep(1)
           setIsCorrectModalOpen(false)
@@ -872,7 +903,12 @@ export default function APM150Page() {
       } else if (e.key === "F5") {
         e.preventDefault()
         if (viewMode === "list") {
-          fetchNotes()
+          const target = selectedNoteItem || (selectedDocNo ? notes.find(n => n.doc_no === selectedDocNo) : notes[0])
+          if (target) {
+            handleCorrectDocument(target.doc_no)
+          } else {
+            setIsCorrectModalOpen(true)
+          }
         } else if (viewMode === "wizard" && wizardStep === 1) {
           setIsCorrectModalOpen(true)
         }
@@ -910,7 +946,8 @@ export default function APM150Page() {
     viewMode, wizardStep, selectedDocNo, selectedNoteItem, notes, formDocNo, router,
     handleProceedToStep2, handleProceedToStep3, handleSaveCompleteWorkflow,
     handleOpenCreateWizard, fetchNotes, handleAutoAllocateWithAdvance,
-    handleResetAllocations, handleOpenVehicleModal, handleOpenPrintPreview
+    handleResetAllocations, handleOpenVehicleModal, handleOpenPrintPreview,
+    handleCorrectDocument
   ])
 
   return (
@@ -1115,8 +1152,8 @@ export default function APM150Page() {
                           setSelectedDocNo(item.doc_no)
                           setSelectedNoteItem(item)
                         }}
-                        onDoubleClick={() => handleOpenPrintPreview(item.doc_no, item.doc_code)}
-                        title="ดับเบิลคลิกเพื่อดูรายละเอียด / พิมพ์ซ้ำ (Enter)"
+                        onDoubleClick={() => handleCorrectDocument(item.doc_no)}
+                        title="ดับเบิลคลิกเพื่อแก้ไขเอกสาร (F5 Correct Document)"
                         className={`h-8 cursor-pointer transition-colors border-b border-border/50 ${
                           isSelected
                             ? "bg-blue-50/80 dark:bg-blue-950/40 border-l-4 border-l-blue-600"
@@ -1297,6 +1334,22 @@ export default function APM150Page() {
                   onClick={() => {
                     const target = selectedNoteItem || (selectedDocNo ? notes.find(n => n.doc_no === selectedDocNo) : notes[0])
                     if (target) {
+                      handleCorrectDocument(target.doc_no)
+                    } else {
+                      setIsCorrectModalOpen(true)
+                    }
+                  }}
+                  className="h-7 text-[11px] px-2.5 text-amber-700 dark:text-amber-400 border-amber-300 hover:bg-amber-50 font-medium shrink-0"
+                >
+                  <Pencil className="mr-1 h-3.5 w-3.5" /> แก้ไข (F5)
+                </Button>
+
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    const target = selectedNoteItem || (selectedDocNo ? notes.find(n => n.doc_no === selectedDocNo) : notes[0])
+                    if (target) {
                       setCancelNoteTarget(target)
                       setIsListCancelModalOpen(true)
                     }
@@ -1334,7 +1387,7 @@ export default function APM150Page() {
                 </Button>
 
                 <span className="text-[11px] text-muted-foreground ml-2 hidden xl:inline shrink-0">
-                  (ดับเบิลคลิกแถวในตารางเพื่อดูข้อมูลหรือพิมพ์ซ้ำ)
+                  (ดับเบิลคลิกแถวในตารางเพื่อแก้ไขข้อมูล หรือกด F5)
                 </span>
               </div>
 
@@ -1463,21 +1516,31 @@ export default function APM150Page() {
                   <div className="flex items-center justify-between border-b pb-2">
                     <div className="flex items-center gap-2 font-bold text-slate-800 dark:text-slate-200 text-xs md:text-sm">
                       <FileText className="h-4 w-4 text-rose-600" />
-                      <span>ข้อมูลหัวเอกสารใบลดหนี้ / ใบเพิ่มหนี้</span>
+                      <span>{isEditMode ? `แก้ไขใบลดหนี้ / ใบเพิ่มหนี้ #${formDocNo} (F5 Correct Document)` : "ข้อมูลหัวเอกสารใบลดหนี้ / ใบเพิ่มหนี้"}</span>
                     </div>
                     <div className="flex items-center gap-2">
                       <span className="text-slate-500 font-mono text-xs">เลขที่เอกสาร:</span>
-                      <strong className="font-mono text-sm text-blue-600 dark:text-blue-400">#{formDocNo}</strong>
+                      <strong className={cn(
+                        "font-mono text-sm",
+                        isEditMode ? "text-red-700 dark:text-red-400 font-bold" : "text-blue-600 dark:text-blue-400"
+                      )}>
+                        #{formDocNo}
+                      </strong>
+                      {isEditMode && (
+                        <Badge variant="outline" className="bg-amber-50 text-amber-800 border-amber-300 dark:bg-amber-950/40 dark:text-amber-300 text-[10px] font-bold">
+                          โหมดแก้ไขเอกสาร (F5)
+                        </Badge>
+                      )}
                       <Button
                         type="button"
                         variant="outline"
                         size="sm"
                         onClick={() => setIsCorrectModalOpen(true)}
                         className="h-6 px-2 text-[10px] text-amber-700 border-amber-300 hover:bg-amber-50"
-                        title="แก้ไขเอกสารเดิม (F5 Correct Document)"
+                        title="ดึงเอกสารอื่นเพื่อแก้ไข (F5 Correct Document)"
                       >
                         <RotateCcw className="w-3 h-3 mr-1" />
-                        แก้ไขเอกสาร (F5)
+                        เปลี่ยนเอกสาร (F5)
                       </Button>
                       <Button
                         type="button"
