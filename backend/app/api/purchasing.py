@@ -4718,6 +4718,360 @@ def receive_expense_order(
     }
 
 
+# ─── APM136 AS/400 Direct Workflow Endpoints (Images 2-5) ─────────────
+
+class APM136IssueRvItem(BaseModel):
+    po_no: int
+    seq_no: int = 1
+    product_code: str
+    chassis_no: str
+    engine_no: Optional[str] = ""
+    unit_cost: float
+    whs: Optional[str] = "W00"
+    po_date: Optional[int] = None
+
+
+class APM136IssueRvRequest(BaseModel):
+    company_code: str = "99"
+    branch_code: str = "00"
+    department_code: str = "01"
+    service_type: str = "1"
+    vendor_code: str = "74194"
+    invoice_no: str
+    invoice_date: str  # DD/MM/YY
+    invoice_amount: float
+    vat_amount: float
+    receipt_no: int
+    receipt_date: str  # DD/MM/YY
+    items: List[APM136IssueRvItem]
+
+
+@router.get("/apm136/next-receipt-no")
+def get_apm136_next_receipt_no(
+    company_code: str = Query("99"),
+    branch_code: str = Query("00"),
+    month: int = Query(10),
+    year: int = Query(26),
+    db: Session = Depends(get_db),
+):
+    """
+    Retrieve Next Receipt No for Document Code 614 from iszdta."BIKNB1"
+    AS/400 Blueprint: lines 743-750 in APM136.src (KNB1 CHAIN RNB1 / NB1(WI) + 1)
+    """
+    col_name = f"N{month:02d}NB1"
+    sql = text(f"""
+        SELECT "{col_name}" as curr_num
+        FROM iszdta."BIKNB1"
+        WHERE "DCDNB1" = '614' 
+          AND TRIM("CMPNB1") = :cmp 
+          AND TRIM("BRNNB1") = :brn 
+          AND "YARNB1" = :yr
+        LIMIT 1
+    """)
+    row = db.execute(sql, {"cmp": company_code.strip(), "brn": branch_code.strip(), "yr": year}).mappings().fetchone()
+    if row and row.get("curr_num") is not None:
+        next_val = int(row["curr_num"]) + 1
+    else:
+        # Fallback to MAX(DNOOM4)
+        sql_fallback = text("""
+            SELECT COALESCE(MAX("DNOOM4"), 100000) as max_dno
+            FROM iszdta."BIKOM4"
+            WHERE "DCDOM4" = '614'
+        """)
+        next_val = int(db.execute(sql_fallback).scalar() or 100000) + 1
+
+    return {"success": True, "next_receipt_no": next_val}
+
+
+@router.get("/apm136/subfile-orders")
+def get_apm136_subfile_orders(
+    company_code: str = Query("99"),
+    branch_code: str = Query("00"),
+    dept_code: str = Query("01"),
+    service_type: str = Query("1"),
+    vendor_code: Optional[str] = Query(None),
+    db: Session = Depends(get_db),
+):
+    """
+    Subfile of P/O orders available for R.V. issue (AS/400 APM136 CTL03 / SFL03)
+    Images 4 & 5 blueprint:
+    Columns: S, Purchase No, Date, Product Code, Chassie, Engine, Unit Cost, Whs
+    Filters: DCDOM3 = '502', Company, Branch, Dept, Vendor, not yet received in BIKOM4 doc 614.
+    """
+    # Vendor mapping if not provided
+    eff_vendor = vendor_code.strip() if vendor_code and vendor_code.strip() else ("74194" if service_type == "1" else "74284")
+
+    # Product code filtering according to Type 1 / 2 (AS/400 lines 720-729)
+    if service_type == "1":
+        prod_filter = "('CP105001', 'CP105004')"
+    elif service_type == "2":
+        prod_filter = "('CP120015', 'CP109829')"
+    else:
+        prod_filter = None
+
+    where_clauses = [
+        "m3.\"DCDOM3\" = '502'",
+        "TRIM(m3.\"CMPOM3\") = :cmp",
+        "TRIM(m3.\"BRNOM3\") = :brn",
+        "TRIM(m3.\"VNOOM3\") = :vno",
+        "m4.\"DNOOM4\" IS NULL"
+    ]
+    params: Dict[str, Any] = {
+        "cmp": company_code.strip(),
+        "brn": branch_code.strip(),
+        "vno": eff_vendor,
+    }
+
+    if prod_filter:
+        where_clauses.append(f"TRIM(m3.\"PRDOM3\") IN {prod_filter}")
+
+    where_sql = " AND ".join(where_clauses)
+
+    sql = text(f"""
+        SELECT 
+            m3."ORDOM3" as po_no,
+            m3."SEQOM3" as seq_no,
+            m3."ODTOM3" as po_date,
+            TRIM(m3."PRDOM3") as product_code,
+            TRIM(m3."SEROM3") as chassis_no,
+            TRIM(COALESCE(sty."SNOSTY", ot3."STYOT3", '')) as engine_no,
+            COALESCE(m3."UC1OM3", 0) as unit_cost,
+            TRIM(COALESCE(m3."TWHOM3", 'W00')) as whs,
+            TRIM(m3."VNOOM3") as vendor_code,
+            TRIM(COALESCE(v."TNMVM1", '')) as vendor_name
+        FROM iszdta."BIKOM3" m3
+        LEFT JOIN iszdta."BIKOT3" ot3 ON ot3."ORDOT3" = m3."ORDOM3" AND ot3."SEQOT3" = m3."SEQOM3"
+        LEFT JOIN iszdta."BIKSTY" sty ON TRIM(sty."SERSTY") = TRIM(m3."SEROM3")
+        LEFT JOIN iszdta."BIKVM1" v ON TRIM(m3."VNOOM3") = TRIM(v."VNOVM1")
+        LEFT JOIN iszdta."BIKOM4" m4 ON m4."RDCOM4" = m3."DCDOM3" 
+                                       AND m4."RDNOM4" = m3."ORDOM3" 
+                                       AND m4."RSEOM4" = m3."SEQOM3" 
+                                       AND m4."DCDOM4" = '614'
+        WHERE {where_sql}
+        ORDER BY m3."ORDOM3" ASC, m3."SEQOM3" ASC
+    """)
+
+    rows = db.execute(sql, params).mappings().fetchall()
+    orders = []
+    for r in rows:
+        po_int = int(r["po_no"])
+        po_date_int = int(r["po_date"]) if r["po_date"] else 0
+        dt_str = str(po_date_int).zfill(6)
+        # Format as D/MM/YY or DD/MM/YY per AS/400 (e.g. 6/01/26)
+        if len(dt_str) == 6:
+            yy = dt_str[0:2]
+            mm = dt_str[2:4]
+            dd = str(int(dt_str[4:6]))
+            po_date_disp = f"{dd}/{mm}/{yy}"
+        else:
+            po_date_disp = str(po_date_int)
+
+        orders.append({
+            "po_no": po_int,
+            "seq_no": int(r["seq_no"]),
+            "po_no_display": f"{po_int:06d}",
+            "po_date": po_date_int,
+            "po_date_formatted": po_date_disp,
+            "product_code": r["product_code"],
+            "chassis_no": r["chassis_no"],
+            "engine_no": r["engine_no"] or "",
+            "unit_cost": float(r["unit_cost"]),
+            "whs": r["whs"],
+            "vendor_code": r["vendor_code"],
+            "vendor_name": r["vendor_name"]
+        })
+
+    return {"success": True, "orders": orders, "count": len(orders)}
+
+
+@router.post("/apm136/issue-rv")
+def issue_apm136_rv(
+    req: APM136IssueRvRequest,
+    db: Session = Depends(get_db),
+):
+    """
+    Process Batch Goods Receipt Issue for Special Expense (AS/400 APM136 SCRN03 / BIKOM4 doc code 614)
+    Inserts into BIKOM4 with DCDOM4 = '614', updates BIKOM3, and increments BIKNB1 running number.
+    """
+    if not req.items or len(req.items) == 0:
+        raise HTTPException(status_code=400, detail="กรุณาเลือกรายการใบสั่งซื้ออย่างน้อย 1 รายการ")
+
+    receipt_date_int = parse_date_to_yymmdd(req.receipt_date)
+    if not receipt_date_int:
+        receipt_date_int = int(datetime.now().strftime("%y%m%d"))
+
+    invoice_date_int = parse_date_to_yymmdd(req.invoice_date) if req.invoice_date else receipt_date_int
+
+    # Calculate month and year for BIKNB1
+    rd_str = str(receipt_date_int).zfill(6)
+    rec_year = int(rd_str[0:2])
+    rec_month = int(rd_str[2:4])
+
+    # Insert into BIKOM4 for each selected item
+    for idx, itm in enumerate(req.items, start=1):
+        po_dt = int(itm.po_date) if itm.po_date else receipt_date_int
+        sql_insert_m4 = text("""
+            INSERT INTO iszdta."BIKOM4" (
+                "STSOM4", "YAROM4", "CMPOM4", "BRNOM4", "DCDOM4", "DNOOM4", "SEQOM4",
+                "DODOM4", "DEPOM4", "RCDOM4", "RNOOM4", "RSQOM4", "SEROM4", "VNOOM4",
+                "PRDOM4", "QO1OM4", "QR1OM4", "UC1OM4", "AC1OM4", "TWHOM4",
+                "RDCOM4", "RDNOM4", "RSEOM4", "RDTOM4", "DDTOM4", "USROM4"
+            ) VALUES (
+                'A', :yr, :cmp, :brn, '614', :receipt_no, :seq,
+                :dod, :dep, '502', :inv_no, 1, :ser, :vno,
+                :prd, 1, 1, :uc1, :ac1, :twh,
+                '502', :po_no, :po_seq, :podt, :ddt, 'ADMIN'
+            )
+        """)
+        db.execute(sql_insert_m4, {
+            "yr": rec_year,
+            "cmp": req.company_code.strip()[:2],
+            "brn": req.branch_code.strip()[:2],
+            "receipt_no": req.receipt_no,
+            "seq": idx,
+            "dod": receipt_date_int,
+            "dep": req.department_code.strip()[:2],
+            "inv_no": req.invoice_no.strip()[:15],
+            "ser": itm.chassis_no.strip()[:20],
+            "vno": req.vendor_code.strip()[:5],
+            "prd": itm.product_code.strip()[:20],
+            "uc1": itm.unit_cost,
+            "ac1": itm.unit_cost,
+            "twh": (itm.whs or "W00").strip()[:3],
+            "po_no": itm.po_no,
+            "po_seq": itm.seq_no,
+            "podt": po_dt,
+            "ddt": invoice_date_int,
+        })
+
+        # Update BIKOM3
+        sql_update_om3 = text("""
+            UPDATE iszdta."BIKOM3"
+            SET "QR1OM3" = COALESCE("QO1OM3", 1),
+                "RECOM3" = 'R',
+                "RDTOM3" = :rdt
+            WHERE "DCDOM3" = '502' AND "ORDOM3" = :po_no AND "SEQOM3" = :seq_no
+        """)
+        db.execute(sql_update_om3, {
+            "rdt": receipt_date_int,
+            "po_no": itm.po_no,
+            "seq_no": itm.seq_no,
+        })
+
+    # Update BIKNB1 running number
+    col_name = f"N{rec_month:02d}NB1"
+    sql_upd_nb1 = text(f"""
+        UPDATE iszdta."BIKNB1"
+        SET "{col_name}" = :receipt_no
+        WHERE "DCDNB1" = '614' 
+          AND TRIM("CMPNB1") = :cmp 
+          AND TRIM("BRNNB1") = :brn 
+          AND "YARNB1" = :yr
+    """)
+    db.execute(sql_upd_nb1, {
+        "receipt_no": req.receipt_no,
+        "cmp": req.company_code.strip()[:2],
+        "brn": req.branch_code.strip()[:2],
+        "yr": rec_year,
+    })
+
+    db.commit()
+
+    return {
+        "success": True,
+        "receipt_no": req.receipt_no,
+        "item_count": len(req.items),
+        "invoice_no": req.invoice_no,
+        "message": f"ออกใบรับของค่าพ่นกันสนิม/ล้างรถ เรียบร้อยแล้ว (เลขที่ใบรับ #{req.receipt_no})"
+    }
+
+
+@router.get("/apm136/reprint")
+def reprint_apm136_receipt(
+    receipt_no: int = Query(...),
+    year: int = Query(26),
+    company_code: str = Query("99"),
+    branch_code: str = Query("00"),
+    db: Session = Depends(get_db),
+):
+    """
+    Reprint Receipt Voucher for Document Code 614 (AS/400 APM136 F5 function)
+    """
+    sql = text("""
+        SELECT 
+            m4."DNOOM4" as receipt_no,
+            m4."SEQOM4" as seq_no,
+            m4."DODOM4" as receipt_date,
+            TRIM(m4."CMPOM4") as company_code,
+            TRIM(m4."BRNOM4") as branch_code,
+            TRIM(m4."DEPOM4") as department_code,
+            TRIM(m4."RNOOM4") as invoice_no,
+            m4."DDTOM4" as invoice_date,
+            TRIM(m4."VNOOM4") as vendor_code,
+            TRIM(COALESCE(v."TNMVM1", '')) as vendor_name,
+            m4."RDNOM4" as po_no,
+            m4."RDTOM4" as po_date,
+            TRIM(m4."PRDOM4") as product_code,
+            TRIM(COALESCE(p."TN1PM1", '')) as product_name,
+            TRIM(m4."SEROM4") as chassis_no,
+            TRIM(COALESCE(sty."SNOSTY", '')) as engine_no,
+            COALESCE(m4."UC1OM4", 0) as unit_cost,
+            TRIM(COALESCE(m4."TWHOM4", 'W00')) as whs
+        FROM iszdta."BIKOM4" m4
+        LEFT JOIN iszdta."BIKVM1" v ON TRIM(m4."VNOOM4") = TRIM(v."VNOVM1")
+        LEFT JOIN iszdta."BIKPM1" p ON TRIM(m4."PRDOM4") = TRIM(p."ITNPM1")
+        LEFT JOIN iszdta."BIKSTY" sty ON TRIM(sty."SERSTY") = TRIM(m4."SEROM4")
+        WHERE m4."DCDOM4" = '614' 
+          AND m4."DNOOM4" = :receipt_no
+          AND TRIM(m4."CMPOM4") = :cmp
+        ORDER BY m4."SEQOM4" ASC
+    """)
+    rows = db.execute(sql, {"receipt_no": receipt_no, "cmp": company_code.strip()}).mappings().fetchall()
+    if not rows:
+        raise HTTPException(status_code=404, detail=f"ไม่พบข้อมูลใบรับสินค้าเลขที่ #{receipt_no}")
+
+    first = dict(rows[0])
+    items = []
+    total_cost = 0.0
+    for r in rows:
+        c = float(r["unit_cost"])
+        total_cost += c
+        po_num = int(r["po_no"]) if r["po_no"] else 0
+        items.append({
+            "seq_no": int(r["seq_no"]),
+            "po_no": po_num,
+            "po_no_display": f"{po_num:06d}" if po_num > 0 else "-",
+            "po_date_formatted": format_as400_date_2digit(r["po_date"]),
+            "product_code": r["product_code"],
+            "product_name": r["product_name"],
+            "chassis_no": r["chassis_no"],
+            "engine_no": r["engine_no"],
+            "unit_cost": c,
+            "whs": r["whs"],
+        })
+
+    vat_amt = round(total_cost * 0.07, 2)
+    net_amt = total_cost + vat_amt
+
+    return {
+        "success": True,
+        "receipt_no": receipt_no,
+        "receipt_date_formatted": format_as400_date_2digit(first.get("receipt_date")),
+        "company_code": first.get("company_code"),
+        "branch_code": first.get("branch_code"),
+        "department_code": first.get("department_code"),
+        "vendor_code": first.get("vendor_code"),
+        "vendor_name": first.get("vendor_name"),
+        "invoice_no": first.get("invoice_no"),
+        "invoice_date_formatted": format_as400_date_2digit(first.get("invoice_date")),
+        "total_cost": total_cost,
+        "vat_amount": vat_amt,
+        "net_amount": net_amt,
+        "items": items,
+    }
+
+
+
 # ─── 11. APM170: ปล่อยใบกำกับภาษี ตามวงเงิน เพื่อทำจ่าย (Online Approved Invoice Amount As Request) ───
 
 class APM170ApprovalItem(BaseModel):
