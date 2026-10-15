@@ -1319,10 +1319,10 @@ export default function APM140Page() {
               </div>
             </div>
 
-            {/* Row 2: Vendor / Invoice No / Date / VAT / VAT Type / Warehouse / Payment / Credit Term / Currency / Exchange Rate */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 lg:grid-cols-6 xl:grid-cols-12 gap-3 pt-2 border-t border-slate-100 dark:border-slate-800">
+            {/* Row 2: ผู้จำหน่าย / เลขที่ใบส่งของ / วันที่ใบส่งของ / คลังรับสินค้า */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3 pt-2 border-t border-slate-100 dark:border-slate-800">
               {/* 7. ผู้จำหน่าย / เจ้าหนี้ */}
-              <div className={cn("sm:col-span-2 md:col-span-2 lg:col-span-2", formVatIncluded !== "N" ? "xl:col-span-2" : "xl:col-span-3")}>
+              <div className="sm:col-span-2 md:col-span-2 lg:col-span-3">
                 <div className="flex items-center justify-between mb-1">
                   <label className="text-slate-600 dark:text-slate-400 font-medium text-xs">
                     ผู้จำหน่าย / เจ้าหนี้ <span className="text-rose-500">*</span>
@@ -1355,7 +1355,7 @@ export default function APM140Page() {
                     maxLength={5}
                     placeholder="รหัส"
                     className={cn(
-                      "w-20 h-7 font-mono text-xs font-bold bg-white dark:bg-slate-800",
+                      "w-24 h-7 font-mono text-xs font-bold bg-white dark:bg-slate-800",
                       isEditMode && "text-red-700 dark:text-red-400 [&:disabled]:[-webkit-text-fill-color:currentColor]"
                     )}
                   />
@@ -1369,7 +1369,7 @@ export default function APM140Page() {
               </div>
 
               {/* 8. เลขที่ใบส่งของ / ใบกำกับ */}
-              <div className="md:col-span-2 lg:col-span-1 xl:col-span-2">
+              <div className="md:col-span-1 lg:col-span-1">
                 <label className="block text-slate-600 dark:text-slate-400 mb-1 font-medium text-xs">
                   เลขที่ใบส่งของ / ใบกำกับ <span className="text-rose-500">*</span>
                 </label>
@@ -1383,7 +1383,7 @@ export default function APM140Page() {
               </div>
 
               {/* 9. วันที่ใบส่งของ */}
-              <div className="md:col-span-1 lg:col-span-1 xl:col-span-1 min-w-[105px]">
+              <div className="md:col-span-1 lg:col-span-1 min-w-[105px]">
                 <label className="block text-slate-600 dark:text-slate-400 mb-1 font-medium text-xs">วันที่ใบส่งของ</label>
                 <AS400DatePicker
                   disabled={isEditMode}
@@ -1393,8 +1393,101 @@ export default function APM140Page() {
                 />
               </div>
 
-              {/* 10. การคิดภาษี (VAT) */}
-              <div className="md:col-span-1 lg:col-span-1 xl:col-span-1">
+              {/* 10. คลังรับสินค้า */}
+              <div className="md:col-span-1 lg:col-span-1">
+                <label className="block text-slate-600 dark:text-slate-400 mb-1 font-medium text-xs">คลังรับสินค้า</label>
+                <select
+                  disabled={isEditMode}
+                  value={formWarehouse}
+                  onChange={(e) => setFormWarehouse(e.target.value)}
+                  className="w-full h-7 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 font-mono text-xs focus:outline-none focus:ring-1 focus:ring-rose-500"
+                >
+                  <option value="W01">W01 — สินค้าหลัก</option>
+                  <option value="GD1">GD1 — ทั่วไป</option>
+                  <option value="W02">W02 — อะไหล่</option>
+                </select>
+              </div>
+            </div>
+
+            {/* Row 3: ประเภทชำระ / เครดิต / สกุลเงิน / อัตราแลกเปลี่ยน / การคิดภาษี / ประเภทภาษี */}
+            <div className={cn(
+              "grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3 pt-2 border-t border-slate-100 dark:border-slate-800",
+              formVatIncluded !== "N" ? "lg:grid-cols-6" : "lg:grid-cols-5"
+            )}>
+              {/* 11. ประเภทการชำระ */}
+              <div>
+                <label className="block text-slate-600 dark:text-slate-400 mb-1 font-medium text-xs">ประเภทชำระ</label>
+                <select
+                  disabled={isEditMode}
+                  value={formPaymentType}
+                  onChange={(e) => {
+                    const pt = e.target.value
+                    setFormPaymentType(pt)
+                    if (pt === "S") setFormCreditTerm(0)
+                    else if (formCreditTerm === 0) setFormCreditTerm(30)
+                  }}
+                  className="w-full h-7 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs focus:outline-none focus:ring-1 focus:ring-rose-500"
+                >
+                  <option value="C">C — เงินเชื่อ</option>
+                  <option value="S">S — เงินสด</option>
+                </select>
+              </div>
+
+              {/* 12. เครดิตเทอม */}
+              <div>
+                <label className="block text-slate-600 dark:text-slate-400 mb-1 font-medium text-xs">เครดิต (วัน)</label>
+                <Input
+                  type="number"
+                  disabled={isEditMode || formPaymentType === "S"}
+                  value={formCreditTerm}
+                  onChange={(e) => setFormCreditTerm(Number(e.target.value) || 0)}
+                  onFocus={(e) => e.target.select()}
+                  className="h-7 text-xs font-mono text-right"
+                />
+              </div>
+
+              {/* 13. สกุลเงิน (Currency Type - CYTPT1) */}
+              <div>
+                <label className="block text-slate-600 dark:text-slate-400 mb-1 font-medium text-xs">สกุลเงิน</label>
+                <select
+                  disabled={isEditMode}
+                  value={formCurrencyType}
+                  onChange={(e) => {
+                    const ct = e.target.value
+                    setFormCurrencyType(ct)
+                    if (ct === "BHT" || ct === "THB") {
+                      setFormExchangeRate(1.0000)
+                    }
+                  }}
+                  className={cn(
+                    "w-full h-7 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-mono focus:outline-none focus:ring-1 focus:ring-rose-500",
+                    isEditMode && "text-red-700 dark:text-red-400 font-bold [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                  )}
+                >
+                  <option value="BHT">BHT — บาท</option>
+                  <option value="USD">USD — ดอลลาร์</option>
+                  <option value="JPY">JPY — เยน</option>
+                  <option value="EUR">EUR — ยูโร</option>
+                </select>
+              </div>
+
+              {/* 14. อัตราแลกเปลี่ยน (Exchange Rate - CYRPT1) */}
+              <div>
+                <label className="block text-slate-600 dark:text-slate-400 mb-1 font-medium text-xs">อัตราแลกเปลี่ยน</label>
+                <Input
+                  type="number"
+                  step="0.0001"
+                  min={0}
+                  disabled={isEditMode}
+                  value={formExchangeRate}
+                  onChange={(e) => setFormExchangeRate(Number(e.target.value) || 0)}
+                  onFocus={(e) => e.target.select()}
+                  className="h-7 text-xs font-mono text-right"
+                />
+              </div>
+
+              {/* 15. การคิดภาษี (VAT) */}
+              <div>
                 <label className="block text-slate-600 dark:text-slate-400 mb-1 font-medium text-xs">การคิดภาษี (VAT)</label>
                 <select
                   disabled={isEditMode}
@@ -1421,9 +1514,9 @@ export default function APM140Page() {
                 </select>
               </div>
 
-              {/* 11. ประเภทภาษี (only if VAT, completely hidden if No VAT) */}
+              {/* 16. ประเภทภาษี (only if VAT, completely hidden if No VAT) */}
               {formVatIncluded !== "N" && (
-                <div className="md:col-span-1 lg:col-span-1 xl:col-span-1">
+                <div>
                   <label className="block text-slate-600 dark:text-slate-400 mb-1 font-medium text-xs">ประเภทภาษี</label>
                   <select
                     disabled={isEditMode}
@@ -1440,93 +1533,6 @@ export default function APM140Page() {
                   </select>
                 </div>
               )}
-
-              {/* 12. คลังรับสินค้า */}
-              <div className="md:col-span-1 lg:col-span-1 xl:col-span-1">
-                <label className="block text-slate-600 dark:text-slate-400 mb-1 font-medium text-xs">คลังรับสินค้า</label>
-                <select
-                  disabled={isEditMode}
-                  value={formWarehouse}
-                  onChange={(e) => setFormWarehouse(e.target.value)}
-                  className="w-full h-7 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 font-mono text-xs focus:outline-none focus:ring-1 focus:ring-rose-500"
-                >
-                  <option value="W01">W01 — สินค้าหลัก</option>
-                  <option value="GD1">GD1 — ทั่วไป</option>
-                  <option value="W02">W02 — อะไหล่</option>
-                </select>
-              </div>
-
-              {/* 13. ประเภทการชำระ */}
-              <div className="md:col-span-1 lg:col-span-1 xl:col-span-1">
-                <label className="block text-slate-600 dark:text-slate-400 mb-1 font-medium text-xs">ประเภทชำระ</label>
-                <select
-                  disabled={isEditMode}
-                  value={formPaymentType}
-                  onChange={(e) => {
-                    const pt = e.target.value
-                    setFormPaymentType(pt)
-                    if (pt === "S") setFormCreditTerm(0)
-                    else if (formCreditTerm === 0) setFormCreditTerm(30)
-                  }}
-                  className="w-full h-7 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs focus:outline-none focus:ring-1 focus:ring-rose-500"
-                >
-                  <option value="C">C — เงินเชื่อ</option>
-                  <option value="S">S — เงินสด</option>
-                </select>
-              </div>
-
-              {/* 14. เครดิตเทอม */}
-              <div className="md:col-span-1 lg:col-span-1 xl:col-span-1">
-                <label className="block text-slate-600 dark:text-slate-400 mb-1 font-medium text-xs">เครดิต (วัน)</label>
-                <Input
-                  type="number"
-                  disabled={isEditMode || formPaymentType === "S"}
-                  value={formCreditTerm}
-                  onChange={(e) => setFormCreditTerm(Number(e.target.value) || 0)}
-                  onFocus={(e) => e.target.select()}
-                  className="h-7 text-xs font-mono text-right"
-                />
-              </div>
-
-              {/* 15. สกุลเงิน (Currency Type - CYTPT1) */}
-              <div className="md:col-span-1 lg:col-span-1 xl:col-span-1">
-                <label className="block text-slate-600 dark:text-slate-400 mb-1 font-medium text-xs">สกุลเงิน</label>
-                <select
-                  disabled={isEditMode}
-                  value={formCurrencyType}
-                  onChange={(e) => {
-                    const ct = e.target.value
-                    setFormCurrencyType(ct)
-                    if (ct === "BHT" || ct === "THB") {
-                      setFormExchangeRate(1.0000)
-                    }
-                  }}
-                  className={cn(
-                    "w-full h-7 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-mono focus:outline-none focus:ring-1 focus:ring-rose-500",
-                    isEditMode && "text-red-700 dark:text-red-400 font-bold [&:disabled]:[-webkit-text-fill-color:currentColor]"
-                  )}
-                >
-                  <option value="BHT">BHT — บาท</option>
-                  <option value="USD">USD — ดอลลาร์</option>
-                  <option value="JPY">JPY — เยน</option>
-                  <option value="EUR">EUR — ยูโร</option>
-                </select>
-              </div>
-
-              {/* 16. อัตราแลกเปลี่ยน (Exchange Rate - CYRPT1) */}
-              <div className="md:col-span-1 lg:col-span-1 xl:col-span-1">
-                <label className="block text-slate-600 dark:text-slate-400 mb-1 font-medium text-xs">อัตราแลกเปลี่ยน</label>
-                <Input
-                  type="number"
-                  step="0.0001"
-                  min={0}
-                  disabled={isEditMode}
-                  value={formExchangeRate}
-                  onChange={(e) => setFormExchangeRate(Number(e.target.value) || 0)}
-                  onFocus={(e) => e.target.select()}
-                  className="h-7 text-xs font-mono text-right"
-                />
-              </div>
             </div>
           </div>
 
