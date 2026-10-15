@@ -105,6 +105,22 @@ interface VendorLookupItem {
   address2?: string
 }
 
+const createDefaultBlankLine = (): WorkflowItem => ({
+  seq_no: 1,
+  product_code: "",
+  product_name: "",
+  chassis_no: "",
+  engine_no: "",
+  color_code: "",
+  qty1: 1,
+  qty2: 0,
+  unit_cost1: 0,
+  unit_cost2: 0,
+  amount: 0,
+  notes: "",
+  status: "A"
+})
+
 export default function APM150Page() {
   const router = useRouter()
 
@@ -138,7 +154,7 @@ export default function APM150Page() {
   const [formBranch, setFormBranch] = useState("00")
   const [formPeriod, setFormPeriod] = useState("10/26")
   const [formProcessDate, setFormProcessDate] = useState("12/10/26")
-  const [formDocNo, setFormDocNo] = useState<number>(100001)
+  const [formDocNo, setFormDocNo] = useState<number>(0)
   const [isEditMode, setIsEditMode] = useState(false)
 
   // Doc Type & Action
@@ -162,40 +178,25 @@ export default function APM150Page() {
 
   // Vendor & Dept
   const [formProductType, setFormProductType] = useState<"CAR" | "OTHER">("CAR")
-  const [formVendorCode, setFormVendorCode] = useState("30001")
-  const [formVendorName, setFormVendorName] = useState("ตรีเพชรอีซูซุเซลส์ บจก.")
-  const [formVendorAddress, setFormVendorAddress] = useState("บจก. ตรีเพชรอีซูซุเซลส์ 1088 ถนนวิภาวดีรังสิต แขวงจตุจักร เขตจตุจักร จ.กรุงเทพ")
+  const [formVendorCode, setFormVendorCode] = useState("")
+  const [formVendorName, setFormVendorName] = useState("")
+  const [formVendorAddress, setFormVendorAddress] = useState("")
   const [formDeptCode, setFormDeptCode] = useState("01")
   const [formWarehouse, setFormWarehouse] = useState("GD1")
-  const [formWarehouseName, setFormWarehouseName] = useState("บจก.ยานสยามขนส่ง")
+  const [formWarehouseName, setFormWarehouseName] = useState("")
 
   // Tax Invoice / Adjust Amount
-  const [formTaxInvNo, setFormTaxInvNo] = useState("CREDIT/NOTE")
-  const [formTaxInvDate, setFormTaxInvDate] = useState("10/10/26")
-  const [formTaxInvAmt, setFormTaxInvAmt] = useState<number>(100000)
+  const [formTaxInvNo, setFormTaxInvNo] = useState("")
+  const [formTaxInvDate, setFormTaxInvDate] = useState("")
+  const [formTaxInvAmt, setFormTaxInvAmt] = useState<number>(0)
   const [formVatFlag, setFormVatFlag] = useState<"Y" | "N">("Y")
   const [formVatRate, setFormVatRate] = useState<number>(7)
-  const [formVatAmount, setFormVatAmount] = useState<number>(7000)
-  const [formTotalAdjustAmount, setFormTotalAdjustAmount] = useState<number>(107000)
+  const [formVatAmount, setFormVatAmount] = useState<number>(0)
+  const [formTotalAdjustAmount, setFormTotalAdjustAmount] = useState<number>(0)
   const [formNarrative, setFormNarrative] = useState("")
 
   // ─── WIZARD STEP 2: ITEMS / RETURNED VEHICLES (AS/400 SCRN04) ────────
-  const [items, setItems] = useState<WorkflowItem[]>([
-    {
-      seq_no: 1,
-      product_code: "UUG60",
-      product_name: "ISUZU D-MAX 4x4",
-      chassis_no: "MP1TFR40GTT000108",
-      engine_no: "SMM130071-4731",
-      color_code: "DWB",
-      qty1: 1,
-      qty2: 0,
-      unit_cost1: 1541121.49,
-      unit_cost2: 0,
-      amount: 1541121.49,
-      status: "A"
-    }
-  ])
+  const [items, setItems] = useState<WorkflowItem[]>([createDefaultBlankLine()])
 
   // Item lookup modal & inline table search (APM140 format)
   const [itemModalOpen, setItemModalOpen] = useState(false)
@@ -248,7 +249,7 @@ export default function APM150Page() {
   const [vouchersLoading, setVouchersLoading] = useState(false)
   const [referRcNo, setReferRcNo] = useState<number>(1)
   const [adjustInputAmt, setAdjustInputAmt] = useState<number>(0)
-  const [balanceLeft, setBalanceLeft] = useState<number>(1649000)
+  const [balanceLeft, setBalanceLeft] = useState<number>(0)
   const [runningNo, setRunningNo] = useState<number>(1)
   const [branchDeptPayment, setBranchDeptPayment] = useState<string>("00 / 01")
 
@@ -352,43 +353,30 @@ export default function APM150Page() {
     setFormCompany("99")
     setFormBranch("00")
     setIsEditMode(false)
+    setFormDocNo(0)
     setFormPeriod(periodStr)
     setFormProcessDate(todayStr)
     setFormDocType("25") // Credit Note
     setFormActionType("3") // Goods Return
-    setFormVendorCode("30001")
-    setFormVendorName("ตรีเพชรอีซูซุเซลส์ บจก.")
-    setFormVendorAddress("บจก. ตรีเพชรอีซูซุเซลส์ 1088 ถนนวิภาวดีรังสิต แขวงจตุจักร เขตจตุจักร จ.กรุงเทพ")
+    setFormVendorCode("")
+    setFormVendorName("")
+    setFormVendorAddress("")
     setFormProductType("CAR")
     setFormDeptCode("01")
     setFormWarehouse("GD1")
-    setFormWarehouseName("บจก.ยานสยามขนส่ง")
-    setFormTaxInvNo("CREDIT/NOTE")
+    setFormWarehouseName("")
+    setFormTaxInvNo("")
     setFormTaxInvDate(todayStr)
-    setFormTaxInvAmt(1541121.49)
+    setFormTaxInvAmt(0)
     setFormVatFlag("Y")
     setFormVatRate(7)
-    setFormVatAmount(107878.51)
-    setFormTotalAdjustAmount(1649000)
-    setBalanceLeft(1649000)
+    setFormVatAmount(0)
+    setFormTotalAdjustAmount(0)
+    setBalanceLeft(0)
+    setFormNarrative("")
 
-    // Default sample item from Image 4
-    setItems([
-      {
-        seq_no: 1,
-        product_code: "UUG60",
-        product_name: "ISUZU D-MAX 4x4",
-        chassis_no: "MP1TFR40GTT000108",
-        engine_no: "SMM130071-4731",
-        color_code: "DWB",
-        qty1: 1,
-        qty2: 0,
-        unit_cost1: 1541121.49,
-        unit_cost2: 0,
-        amount: 1541121.49,
-        status: "A"
-      }
-    ])
+    // Initialize with 1 clean blank row per Rule 38
+    setItems([createDefaultBlankLine()])
 
     setWizardStep(1)
     setViewMode("wizard")
@@ -440,7 +428,7 @@ export default function APM150Page() {
         setVouchers(fetched)
 
         // Set initial balance left & default refer
-        const totalToAdjust = formTotalAdjustAmount > 0 ? formTotalAdjustAmount : 1649000
+        const totalToAdjust = formTotalAdjustAmount || 0
         setBalanceLeft(totalToAdjust)
         if (fetched.length > 0) {
           setReferRcNo(fetched[0].rc_no)
@@ -595,19 +583,8 @@ export default function APM150Page() {
     setItems((prev) => [
       ...prev,
       {
+        ...createDefaultBlankLine(),
         seq_no: prev.length + 1,
-        product_code: "",
-        product_name: "",
-        color_code: "",
-        chassis_no: "",
-        engine_no: "",
-        qty1: 1,
-        qty2: 0,
-        unit_cost1: 0,
-        unit_cost2: 0,
-        amount: 0,
-        notes: "",
-        status: "A",
       },
     ])
   }
@@ -650,7 +627,13 @@ export default function APM150Page() {
   }
 
   const handleDeleteItem = (index: number) => {
-    setItems((prev) => prev.filter((_, idx) => idx !== index).map((item, idx) => ({ ...item, seq_no: idx + 1 })))
+    setItems((prev) => {
+      const filtered = prev.filter((_, idx) => idx !== index).map((item, idx) => ({ ...item, seq_no: idx + 1 }))
+      if (filtered.length === 0) {
+        return [createDefaultBlankLine()]
+      }
+      return filtered
+    })
   }
 
   // ─── STEP 2 HANDLERS: VOUCHER ALLOCATION & SETTLEMENT ────────────────
@@ -755,7 +738,7 @@ export default function APM150Page() {
         branch_code: formBranch,
         period_for_gl: formPeriod,
         process_date: formProcessDate,
-        doc_no: formDocNo,
+        doc_no: isEditMode ? formDocNo : 0,
         doc_type: formDocType,
         action_type: formActionType,
         doc_code: computedDocCode,
@@ -1676,7 +1659,7 @@ export default function APM150Page() {
                         "font-mono text-sm",
                         isEditMode ? "text-red-700 dark:text-red-400 font-bold" : "text-blue-600 dark:text-blue-400"
                       )}>
-                        #{formDocNo}
+                        {isEditMode && formDocNo ? `#${formDocNo}` : "(สร้างอัตโนมัติเมื่อบันทึก)"}
                       </strong>
                       {isEditMode && (
                         <Badge variant="outline" className="bg-amber-50 text-amber-800 border-amber-300 dark:bg-amber-950/40 dark:text-amber-300 text-[10px] font-bold">
@@ -2414,7 +2397,7 @@ export default function APM150Page() {
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-3 pb-2 border-b border-slate-800 text-xs">
                     <div>
                       <span className="text-slate-400 block text-[10px]">เลขที่เอกสาร</span>
-                      <strong className="text-emerald-400 text-sm">#{formDocNo}</strong>
+                      <strong className="text-emerald-400 text-sm">{isEditMode && formDocNo ? `#${formDocNo}` : "(สร้างอัตโนมัติเมื่อบันทึก)"}</strong>
                     </div>
                     <div>
                       <span className="text-slate-400 block text-[10px]">วันที่ (DMY)</span>
