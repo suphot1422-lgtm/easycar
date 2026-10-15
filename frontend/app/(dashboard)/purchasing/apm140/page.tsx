@@ -6,7 +6,7 @@ import {
   Search, RefreshCw, ArrowLeft,
   ChevronLeft, ChevronRight, Check, XCircle,
   Printer, AlertTriangle, Eye, Plus, Download,
-  Truck, PackageCheck, FileText, Trash2
+  Truck, PackageCheck, FileText, Trash2, Building2
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -18,7 +18,7 @@ import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow
 } from "@/components/ui/table"
 import { AS400DatePicker } from "@/components/ui/as400-date-picker"
-import { formatCurrency, thaiBahtText } from "@/lib/utils"
+import { cn, formatCurrency, thaiBahtText } from "@/lib/utils"
 import { exportReportToExcel } from "@/lib/report-exporter"
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || "https://opensoft.aimar.cloud"
@@ -99,6 +99,8 @@ export default function APM140Page() {
 
   // Form State (Screen 2: Create / Edit Non-PO Receipt)
   const [isEditMode, setIsEditMode] = useState(false)
+  const [formCompany, setFormCompany] = useState("99")
+  const [formBranch, setFormBranch] = useState("00")
   const [formDocCode, setFormDocCode] = useState("614")
   const [formReceiptNo, setFormReceiptNo] = useState<number | null>(null)
   const [formReceiptDate, setFormReceiptDate] = useState("")
@@ -128,6 +130,19 @@ export default function APM140Page() {
       notes: "",
     }
   ])
+
+  // Vendor Lookup Modal
+  const [vendorModalOpen, setVendorModalOpen] = useState(false)
+  const [vendorSearch, setVendorSearch] = useState("")
+  const [vendorList, setVendorList] = useState<any[]>([])
+  const [loadingVendors, setLoadingVendors] = useState(false)
+
+  // Item Lookup Modal
+  const [itemModalOpen, setItemModalOpen] = useState(false)
+  const [itemSearch, setItemSearch] = useState("")
+  const [itemList, setItemList] = useState<any[]>([])
+  const [loadingItems, setLoadingItems] = useState(false)
+  const [activeLineIndex, setActiveLineIndex] = useState<number | null>(null)
 
   // Modals
   const [isPrintModalOpen, setIsPrintModalOpen] = useState(false)
@@ -203,6 +218,13 @@ export default function APM140Page() {
       if (e.key === "F1") {
         e.preventDefault()
         handleOpenCreate()
+      } else if (e.key === "F2" && !e.ctrlKey && !e.altKey) {
+        e.preventDefault()
+        if (viewMode === "detail" && !isEditMode) {
+          handleOpenVendorModal()
+        } else if (viewMode === "detail" && isEditMode) {
+          setIsPrintModalOpen(true)
+        }
       } else if (e.key === "F3") {
         e.preventDefault()
         if (viewMode === "detail") {
@@ -220,15 +242,23 @@ export default function APM140Page() {
         if (viewMode === "detail") {
           setViewMode("list")
         }
+      } else if (e.key === "Enter" && !e.shiftKey && !e.ctrlKey && !e.altKey) {
+        const tag = (e.target as HTMLElement)?.tagName?.toLowerCase()
+        if (viewMode === "detail" && tag !== "textarea" && tag !== "button" && !vendorModalOpen && !itemModalOpen && !isCancelModalOpen && !isPrintModalOpen && !isEditMode) {
+          e.preventDefault()
+          handleSaveReceipt()
+        }
       }
     }
     window.addEventListener("keydown", handleKeyDown)
     return () => window.removeEventListener("keydown", handleKeyDown)
-  }, [viewMode, selectedReceiptNo])
+  }, [viewMode, selectedReceiptNo, isEditMode, vendorModalOpen, itemModalOpen, isCancelModalOpen, isPrintModalOpen, formCompany, formBranch, formVendorCode, formLines])
 
   // ─── HANDLERS ───────────────────────────────────────────────────────
   const handleOpenCreate = () => {
     setIsEditMode(false)
+    setFormCompany(filterCompany !== "ALL" ? filterCompany : "99")
+    setFormBranch(filterBranch !== "ALL" ? filterBranch : "00")
     setFormDocCode("614")
     setFormReceiptNo(null)
     const today = new Date()
@@ -269,11 +299,13 @@ export default function APM140Page() {
     setIsEditMode(true)
     setLoading(true)
     try {
-      const res = await fetch(`${API_BASE}/api/purchasing/apm140/receipts/${receipt.receipt_no}`)
+      const res = await fetch(`${API_BASE}/api/purchasing/apm140/receipts/${receipt.receipt_no}?company_code=${receipt.company_code || "ALL"}`)
       if (res.ok) {
         const json = await res.json()
         if (json.success) {
           setDetailReceiptData(json.receipt)
+          setFormCompany(json.receipt.company_code || receipt.company_code || "99")
+          setFormBranch(json.receipt.branch_code || receipt.branch_code || "00")
           setFormDocCode(json.receipt.doc_code)
           setFormReceiptNo(json.receipt.receipt_no)
           setFormReceiptDate(json.receipt.receipt_date_formatted)
@@ -342,41 +374,150 @@ export default function APM140Page() {
     })
   }
 
-  // Vendor Lookup Auto-fill
+  // ── Vendor Lookup Modal & Auto-fill ──
+  const handleOpenVendorModal = async () => {
+    setVendorModalOpen(true)
+    setVendorSearch(formVendorCode || "")
+    setLoadingVendors(true)
+    try {
+      const res = await fetch(`${API_BASE}/api/purchasing/apm110/vendors?search=${encodeURIComponent(formVendorCode || "")}&limit=100`)
+      if (res.ok) {
+        const data = await res.json()
+        setVendorList(data || [])
+      }
+    } catch (e) {
+      console.error("Failed to load vendors", e)
+    } finally {
+      setLoadingVendors(false)
+    }
+  }
+
+  const handleSearchVendors = async () => {
+    setLoadingVendors(true)
+    try {
+      const res = await fetch(`${API_BASE}/api/purchasing/apm110/vendors?search=${encodeURIComponent(vendorSearch)}&limit=100`)
+      if (res.ok) {
+        const data = await res.json()
+        setVendorList(data || [])
+      }
+    } catch (e) {
+      console.error("Failed to load vendors", e)
+    } finally {
+      setLoadingVendors(false)
+    }
+  }
+
+  const handleSelectVendor = (v: any) => {
+    setFormVendorCode(v.vendor_code)
+    setFormVendorName(v.vendor_name_th || v.vendor_name_en || "")
+    if (v.credit_term) {
+      setFormCreditTerm(v.credit_term)
+    }
+    setVendorModalOpen(false)
+  }
+
   const handleVendorCodeBlur = async () => {
     const code = formVendorCode.trim()
-    if (!code) return
+    if (!code) {
+      setFormVendorName("")
+      return
+    }
     try {
-      const res = await fetch(`${API_BASE}/api/purchasing/vendors/search?q=${encodeURIComponent(code)}`)
+      // 1. Try vendor info endpoint
+      const res = await fetch(
+        `${API_BASE}/api/purchasing/apm110/vendor-info?vendor_code=${encodeURIComponent(code)}&company_code=${formCompany}&dept_code=${formDeptCode}`
+      )
       if (res.ok) {
-        const json = await res.json()
-        const found = json.vendors?.find((v: any) => v.vendor_code.trim() === code)
-        if (found) {
-          setFormVendorName(found.vendor_name)
-        } else if (json.vendors && json.vendors.length > 0) {
-          setFormVendorName(json.vendors[0].vendor_name)
-        } else {
-          setFormVendorName(`ผู้จำหน่าย ${code}`)
+        const vInfo = await res.json()
+        if (vInfo && (vInfo.vendor_code || vInfo.vendor_name_th)) {
+          setFormVendorCode(vInfo.vendor_code || code)
+          setFormVendorName(vInfo.vendor_name_th || "")
+          if (vInfo.credit_term) setFormCreditTerm(vInfo.credit_term)
+          return
         }
       }
-    } catch {
+      // 2. Fallback to vendor search endpoint
+      const res2 = await fetch(`${API_BASE}/api/purchasing/apm110/vendors?search=${encodeURIComponent(code)}&limit=10`)
+      if (res2.ok) {
+        const list = await res2.json()
+        const found = list?.find((v: any) => v.vendor_code?.trim() === code) || list?.[0]
+        if (found) {
+          setFormVendorCode(found.vendor_code)
+          setFormVendorName(found.vendor_name_th || found.vendor_name_en || "")
+          if (found.credit_term) setFormCreditTerm(found.credit_term)
+          return
+        }
+      }
+      setFormVendorName(`ผู้จำหน่าย ${code}`)
+    } catch (e) {
+      console.error("Failed to lookup vendor", e)
       setFormVendorName(`ผู้จำหน่าย ${code}`)
     }
   }
 
-  // Item Lookup Auto-fill
+  // ── Item Lookup Modal & Auto-fill ──
+  const handleOpenItemModal = async (index: number) => {
+    setActiveLineIndex(index)
+    setItemModalOpen(true)
+    setItemSearch(formLines[index]?.item_code || "")
+    setLoadingItems(true)
+    try {
+      const res = await fetch(`${API_BASE}/api/purchasing/apm110/products?search=${encodeURIComponent(formLines[index]?.item_code || "")}&limit=100`)
+      if (res.ok) {
+        const data = await res.json()
+        setItemList(data || [])
+      }
+    } catch (e) {
+      console.error("Failed to load products", e)
+    } finally {
+      setLoadingItems(false)
+    }
+  }
+
+  const handleSearchItems = async () => {
+    setLoadingItems(true)
+    try {
+      const res = await fetch(`${API_BASE}/api/purchasing/apm110/products?search=${encodeURIComponent(itemSearch)}&limit=100`)
+      if (res.ok) {
+        const data = await res.json()
+        setItemList(data || [])
+      }
+    } catch (e) {
+      console.error("Failed to load products", e)
+    } finally {
+      setLoadingItems(false)
+    }
+  }
+
+  const handleSelectItem = (item: any) => {
+    if (activeLineIndex === null) return
+    const idx = activeLineIndex
+    handleLineChange(idx, "item_code", item.product_code)
+    handleLineChange(idx, "item_name", item.name_th || item.name_en || item.product_code)
+    if (item.cost1 && formLines[idx].unit_cost === 0) {
+      handleLineChange(idx, "unit_cost", item.cost1)
+    }
+    if (item.default_warehouse) {
+      handleLineChange(idx, "warehouse_code", item.default_warehouse)
+    }
+    setItemModalOpen(false)
+  }
+
   const handleItemCodeBlur = async (index: number) => {
     const code = formLines[index]?.item_code?.trim()
     if (!code) return
     try {
-      const res = await fetch(`${API_BASE}/api/purchasing/items/search?q=${encodeURIComponent(code)}`)
+      const res = await fetch(`${API_BASE}/api/purchasing/apm110/products?search=${encodeURIComponent(code)}&limit=10`)
       if (res.ok) {
-        const json = await res.json()
-        const found = json.items?.find((i: any) => i.item_code.trim() === code)
+        const items = await res.json()
+        const found = items?.find((i: any) => i.product_code?.trim().toLowerCase() === code.toLowerCase()) || items?.[0]
         if (found) {
-          handleLineChange(index, "item_name", found.item_name)
-          if (found.standard_cost && formLines[index].unit_cost === 0) {
-            handleLineChange(index, "unit_cost", found.standard_cost)
+          handleLineChange(index, "item_name", found.name_th || found.product_code)
+          if (found.cost1 && formLines[index].unit_cost === 0) {
+            handleLineChange(index, "unit_cost", found.cost1)
+          }
+          if (found.default_warehouse && !formLines[index].warehouse_code) {
+            handleLineChange(index, "warehouse_code", found.default_warehouse)
           }
         }
       }
@@ -420,8 +561,8 @@ export default function APM140Page() {
 
     try {
       const payload = {
-        company_code: filterCompany === "ALL" ? "99" : filterCompany,
-        branch_code: filterBranch === "ALL" ? "00" : filterBranch,
+        company_code: formCompany,
+        branch_code: formBranch,
         doc_code: formDocCode,
         receipt_date: formReceiptDate,
         vendor_code: formVendorCode.trim(),
@@ -1030,22 +1171,37 @@ export default function APM140Page() {
             <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
               {/* Company */}
               <div>
-                <label className="text-slate-500 font-medium block mb-1">บริษัท:</label>
-                <Input
-                  disabled
-                  value="99 — บ.ระยองอีซูซุเซลส์ จก."
-                  className="h-8 text-xs bg-slate-50 dark:bg-slate-800/60 font-semibold"
-                />
+                <label className="text-slate-500 font-medium block mb-1">บริษัท: <span className="text-rose-500">*</span></label>
+                <select
+                  disabled={isEditMode}
+                  value={formCompany}
+                  onChange={(e) => setFormCompany(e.target.value)}
+                  className={cn(
+                    "w-full h-8 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 text-xs font-semibold",
+                    isEditMode && "text-red-700 dark:text-red-400 font-bold bg-slate-50 dark:bg-slate-800/60 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                  )}
+                >
+                  <option value="99">99 — บ.ระยองอีซูซุเซลส์ จก.</option>
+                  <option value="88">88 — บ.อีซูซุอันดามันเซลส์ จก.</option>
+                </select>
               </div>
 
               {/* Branch */}
               <div>
-                <label className="text-slate-500 font-medium block mb-1">สาขา:</label>
-                <Input
-                  disabled
-                  value="00 — สำนักงานใหญ่"
-                  className="h-8 text-xs bg-slate-50 dark:bg-slate-800/60 font-semibold"
-                />
+                <label className="text-slate-500 font-medium block mb-1">สาขา: <span className="text-rose-500">*</span></label>
+                <select
+                  disabled={isEditMode}
+                  value={formBranch}
+                  onChange={(e) => setFormBranch(e.target.value)}
+                  className={cn(
+                    "w-full h-8 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 text-xs font-semibold",
+                    isEditMode && "text-red-700 dark:text-red-400 font-bold bg-slate-50 dark:bg-slate-800/60 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                  )}
+                >
+                  <option value="00">00 — สำนักงานใหญ่</option>
+                  <option value="01">01 — สาขา 1</option>
+                  <option value="02">02 — สาขา 2</option>
+                </select>
               </div>
 
               {/* Document Code */}
@@ -1103,15 +1259,54 @@ export default function APM140Page() {
 
               {/* Vendor Code */}
               <div>
-                <label className="text-slate-500 font-medium block mb-1">รหัสผู้ขาย/เจ้าหนี้:</label>
-                <Input
-                  disabled={isEditMode}
-                  maxLength={5}
-                  value={formVendorCode}
-                  onChange={(e) => setFormVendorCode(e.target.value)}
-                  onBlur={handleVendorCodeBlur}
-                  className="h-8 text-xs font-mono"
-                />
+                <div className="flex items-center justify-between mb-1">
+                  <label className="text-slate-500 font-medium">
+                    รหัสผู้ขาย/เจ้าหนี้: <span className="text-rose-500">*</span>
+                  </label>
+                  {!isEditMode && (
+                    <button
+                      type="button"
+                      onClick={handleOpenVendorModal}
+                      className="text-[11px] text-blue-600 hover:text-blue-800 hover:underline flex items-center gap-0.5 cursor-pointer"
+                    >
+                      <Search className="w-3 h-3" /> ค้นหาผู้ขาย (F2)
+                    </button>
+                  )}
+                </div>
+                <div className="relative flex items-center">
+                  <Input
+                    disabled={isEditMode}
+                    maxLength={5}
+                    value={formVendorCode}
+                    onChange={(e) => setFormVendorCode(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.preventDefault()
+                        handleVendorCodeBlur()
+                      } else if (e.key === "F2") {
+                        e.preventDefault()
+                        handleOpenVendorModal()
+                      }
+                    }}
+                    onBlur={handleVendorCodeBlur}
+                    placeholder="รหัส 5 หลัก หรือกด F2"
+                    className={cn(
+                      "h-8 text-xs font-mono pr-8",
+                      isEditMode && "text-red-700 dark:text-red-400 font-bold bg-slate-50 dark:bg-slate-800/60 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                    )}
+                  />
+                  {!isEditMode && (
+                    <button
+                      type="button"
+                      tabIndex={-1}
+                      onClick={handleOpenVendorModal}
+                      title="ค้นหาผู้ขาย (F2)"
+                      className="absolute right-1.5 p-1 text-slate-400 hover:text-blue-600 cursor-pointer"
+                    >
+                      <Search className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </div>
               </div>
 
               {/* Vendor Name */}
@@ -1120,7 +1315,8 @@ export default function APM140Page() {
                 <Input
                   disabled
                   value={formVendorName}
-                  className="h-8 text-xs bg-slate-50 dark:bg-slate-800/60"
+                  placeholder="(จะแสดงอัตโนมัติเมื่อเลือกรหัสผู้ขาย)"
+                  className="h-8 text-xs bg-slate-50 dark:bg-slate-800/60 text-slate-800 dark:text-slate-200 font-medium [&:disabled]:[-webkit-text-fill-color:currentColor]"
                 />
               </div>
             </div>
@@ -1271,13 +1467,34 @@ export default function APM140Page() {
                           {isEditMode ? (
                             <span className="font-mono font-bold text-slate-800 dark:text-slate-200">{line.item_code}</span>
                           ) : (
-                            <Input
-                              maxLength={20}
-                              value={line.item_code}
-                              onChange={(e) => handleLineChange(idx, "item_code", e.target.value)}
-                              onBlur={() => handleItemCodeBlur(idx)}
-                              className="h-8 text-xs font-mono"
-                            />
+                            <div className="relative flex items-center">
+                              <Input
+                                maxLength={20}
+                                value={line.item_code}
+                                onChange={(e) => handleLineChange(idx, "item_code", e.target.value)}
+                                onKeyDown={(e) => {
+                                  if (e.key === "Enter") {
+                                    e.preventDefault()
+                                    handleItemCodeBlur(idx)
+                                  } else if (e.key === "F4") {
+                                    e.preventDefault()
+                                    handleOpenItemModal(idx)
+                                  }
+                                }}
+                                onBlur={() => handleItemCodeBlur(idx)}
+                                placeholder="รหัสสินค้า"
+                                className="h-8 text-xs font-mono pr-7"
+                              />
+                              <button
+                                type="button"
+                                tabIndex={-1}
+                                onClick={() => handleOpenItemModal(idx)}
+                                title="ค้นหาสินค้า (F4)"
+                                className="absolute right-1 p-1 text-slate-400 hover:text-blue-600 cursor-pointer"
+                              >
+                                <Search className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
                           )}
                         </TableCell>
 
@@ -1662,6 +1879,217 @@ export default function APM140Page() {
               className="bg-rose-600 hover:bg-rose-700 text-white text-xs"
             >
               {submitting ? "กำลังยกเลิก..." : "ยืนยันยกเลิกใบรับสินค้า"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* ─────────────────────────────────────────────────────────────
+          MODAL: ค้นหาผู้แทนจำหน่าย / เจ้าหนี้ (Vendor Search Modal F2)
+      ───────────────────────────────────────────────────────────── */}
+      <Dialog open={vendorModalOpen} onOpenChange={setVendorModalOpen}>
+        <DialogContent className="max-w-2xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 text-slate-900 dark:text-slate-100">
+          <DialogHeader>
+            <DialogTitle className="text-base font-bold flex items-center gap-2">
+              <Building2 className="w-5 h-5 text-blue-600" />
+              <span>ค้นหาข้อมูลผู้แทนจำหน่าย / เจ้าหนี้ (BIKVM1)</span>
+            </DialogTitle>
+          </DialogHeader>
+
+          <div className="flex flex-col gap-3 text-xs my-2">
+            <div className="flex items-center gap-2">
+              <div className="relative flex-1">
+                <Search className="w-4 h-4 absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
+                <Input
+                  autoFocus
+                  value={vendorSearch}
+                  onChange={(e) => setVendorSearch(e.target.value)}
+                  onKeyDown={(e) => { if (e.key === "Enter") handleSearchVendors() }}
+                  placeholder="พิมพ์รหัสผู้ขาย หรือ ชื่อผู้จำหน่าย แล้วกดค้นหา..."
+                  className="pl-8 text-xs h-8 bg-white dark:bg-slate-800"
+                />
+              </div>
+              <Button
+                size="sm"
+                onClick={handleSearchVendors}
+                className="h-8 text-xs bg-blue-600 hover:bg-blue-700 text-white px-3"
+              >
+                ค้นหา
+              </Button>
+            </div>
+
+            <div className="border border-slate-200 dark:border-slate-800 rounded max-h-72 overflow-y-auto">
+              <Table>
+                <TableHeader className="bg-slate-100 dark:bg-slate-800 text-[11px] sticky top-0">
+                  <TableRow>
+                    <TableHead className="w-24 text-center font-bold">รหัสผู้ขาย</TableHead>
+                    <TableHead className="font-bold">ชื่อผู้แทนจำหน่าย / เจ้าหนี้</TableHead>
+                    <TableHead className="w-28 text-center font-bold">เครดิตเทอม</TableHead>
+                    <TableHead className="w-20 text-center font-bold">เลือก</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {loadingVendors ? (
+                    <TableRow>
+                      <TableCell colSpan={4} className="text-center py-6 text-slate-500">
+                        <RefreshCw className="w-4 h-4 animate-spin mx-auto mb-1 text-blue-600" />
+                        กำลังค้นหาข้อมูล...
+                      </TableCell>
+                    </TableRow>
+                  ) : vendorList.length === 0 ? (
+                    <TableRow>
+                      <TableCell colSpan={4} className="text-center py-6 text-slate-400">
+                        ไม่พบข้อมูลผู้แทนจำหน่าย
+                      </TableCell>
+                    </TableRow>
+                  ) : (
+                    vendorList.map((v: any) => (
+                      <TableRow
+                        key={v.vendor_code}
+                        onDoubleClick={() => handleSelectVendor(v)}
+                        className="cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800"
+                      >
+                        <TableCell className="text-center font-mono font-bold text-red-700 dark:text-red-400">
+                          {v.vendor_code}
+                        </TableCell>
+                        <TableCell className="font-medium text-slate-800 dark:text-slate-200">
+                          {v.vendor_name_th || v.vendor_name_en || "-"}
+                        </TableCell>
+                        <TableCell className="text-center font-mono">{v.credit_term || 30} วัน</TableCell>
+                        <TableCell className="text-center">
+                          <Button
+                            size="sm"
+                            onClick={() => handleSelectVendor(v)}
+                            className="h-6 text-[10px] px-2.5 bg-blue-600 hover:bg-blue-700 text-white"
+                          >
+                            เลือก
+                          </Button>
+                        </TableCell>
+                      </TableRow>
+                    ))
+                  )}
+                </TableBody>
+              </Table>
+            </div>
+            <div className="text-[11px] text-slate-400 text-right">
+              (ดับเบิลคลิกที่แถว หรือกดปุ่ม &quot;เลือก&quot; เพื่อดึงข้อมูลเข้าสู่ฟอร์ม)
+            </div>
+          </div>
+
+          <DialogFooter>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setVendorModalOpen(false)}
+              className="h-7 text-xs"
+            >
+              ปิดหน้าต่าง
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+
+      {/* ─────────────────────────────────────────────────────────────
+          MODAL: ค้นหาสินค้า / อะไหล่ (Item Search Modal F4)
+      ───────────────────────────────────────────────────────────── */}
+      <Dialog open={itemModalOpen} onOpenChange={setItemModalOpen}>
+        <DialogContent className="max-w-2xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 text-slate-900 dark:text-slate-100">
+          <DialogHeader>
+            <DialogTitle className="text-base font-bold flex items-center gap-2">
+              <PackageCheck className="w-5 h-5 text-emerald-600" />
+              <span>ค้นหาข้อมูลสินค้า / อะไหล่ (BIKPM1)</span>
+            </DialogTitle>
+          </DialogHeader>
+
+          <div className="flex flex-col gap-3 text-xs my-2">
+            <div className="flex items-center gap-2">
+              <div className="relative flex-1">
+                <Search className="w-4 h-4 absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
+                <Input
+                  autoFocus
+                  value={itemSearch}
+                  onChange={(e) => setItemSearch(e.target.value)}
+                  onKeyDown={(e) => { if (e.key === "Enter") handleSearchItems() }}
+                  placeholder="พิมพ์รหัสสินค้า หรือ ชื่อสินค้า แล้วกดค้นหา..."
+                  className="pl-8 text-xs h-8 bg-white dark:bg-slate-800"
+                />
+              </div>
+              <Button
+                size="sm"
+                onClick={handleSearchItems}
+                className="h-8 text-xs bg-emerald-600 hover:bg-emerald-700 text-white px-3"
+              >
+                ค้นหา
+              </Button>
+            </div>
+
+            <div className="border border-slate-200 dark:border-slate-800 rounded max-h-72 overflow-y-auto">
+              <Table>
+                <TableHeader className="bg-slate-100 dark:bg-slate-800 text-[11px] sticky top-0">
+                  <TableRow>
+                    <TableHead className="w-28 text-center font-bold">รหัสสินค้า</TableHead>
+                    <TableHead className="font-bold">ชื่อสินค้า</TableHead>
+                    <TableHead className="w-24 text-right font-bold">ราคาทุนมาตรฐาน</TableHead>
+                    <TableHead className="w-20 text-center font-bold">เลือก</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {loadingItems ? (
+                    <TableRow>
+                      <TableCell colSpan={4} className="text-center py-6 text-slate-500">
+                        <RefreshCw className="w-4 h-4 animate-spin mx-auto mb-1 text-emerald-600" />
+                        กำลังค้นหาข้อมูลสินค้า...
+                      </TableCell>
+                    </TableRow>
+                  ) : itemList.length === 0 ? (
+                    <TableRow>
+                      <TableCell colSpan={4} className="text-center py-6 text-slate-400">
+                        ไม่พบข้อมูลสินค้า
+                      </TableCell>
+                    </TableRow>
+                  ) : (
+                    itemList.map((it: any) => (
+                      <TableRow
+                        key={it.product_code}
+                        onDoubleClick={() => handleSelectItem(it)}
+                        className="cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800"
+                      >
+                        <TableCell className="text-center font-mono font-bold text-slate-900 dark:text-slate-100">
+                          {it.product_code}
+                        </TableCell>
+                        <TableCell className="font-medium text-slate-800 dark:text-slate-200">
+                          {it.name_th || it.name_en || "-"}
+                        </TableCell>
+                        <TableCell className="text-right font-mono">{formatCurrency(it.cost1 || 0)}</TableCell>
+                        <TableCell className="text-center">
+                          <Button
+                            size="sm"
+                            onClick={() => handleSelectItem(it)}
+                            className="h-6 text-[10px] px-2.5 bg-emerald-600 hover:bg-emerald-700 text-white"
+                          >
+                            เลือก
+                          </Button>
+                        </TableCell>
+                      </TableRow>
+                    ))
+                  )}
+                </TableBody>
+              </Table>
+            </div>
+            <div className="text-[11px] text-slate-400 text-right">
+              (ดับเบิลคลิกที่แถว หรือกดปุ่ม &quot;เลือก&quot; เพื่อดึงข้อมูลสินค้าเข้าสู่แถว)
+            </div>
+          </div>
+
+          <DialogFooter>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setItemModalOpen(false)}
+              className="h-7 text-xs"
+            >
+              ปิดหน้าต่าง
             </Button>
           </DialogFooter>
         </DialogContent>
