@@ -2818,6 +2818,40 @@ def get_apm150_note_detail(
     }
 
 
+def get_next_apm150_doc_no(db: Session, company_code: str, proc_date_num: int) -> int:
+    """
+    Generate next Document Number (DNORT1) matching AS/400 BIKNB1 logic:
+    Month 01 -> 10001 - 19999
+    Month 02 -> 20001 - 29999
+    ...
+    Month 06 -> 60001 - 69999
+    ...
+    Month 10 -> 100001 - 109999
+    Month 11 -> 110001 - 119999
+    Month 12 -> 120001 - 129999
+    """
+    s_date = str(proc_date_num).zfill(6)
+    try:
+        month = int(s_date[2:4])
+    except (ValueError, IndexError):
+        month = 10
+
+    if month < 1 or month > 12:
+        month = 10
+
+    base_no = month * 10000
+    min_no = base_no
+    max_no = base_no + 9999
+
+    sql = text("""
+        SELECT COALESCE(MAX("DNORT1"), :base_no) + 1 AS next_no
+        FROM iszdta."BIKRT1"
+        WHERE "DNORT1" >= :min_no AND "DNORT1" <= :max_no
+    """)
+    res = db.execute(sql, {"base_no": base_no, "min_no": min_no, "max_no": max_no}).scalar()
+    return int(res or (base_no + 1))
+
+
 @router.post("/apm150/notes")
 def create_apm150_note(
     req: APM150NoteCreate,
@@ -2832,12 +2866,8 @@ def create_apm150_note(
 
     ref_date_num = parse_date_to_yymmdd(req.ref_doc_date) if req.ref_doc_date else 0
 
-    # Get Next Document Number (DNORT1)
-    sql_max_no = text("""
-        SELECT COALESCE(MAX("DNORT1"), 30000) + 1 AS next_no
-        FROM iszdta."BIKRT1"
-    """)
-    next_doc_no = db.execute(sql_max_no).scalar() or 30001
+    # Get Next Document Number (DNORT1) matching AS/400 Month Standard
+    next_doc_no = get_next_apm150_doc_no(db, req.company_code, proc_date_num)
 
     sql_insert_rt1 = text("""
         INSERT INTO iszdta."BIKRT1" (
@@ -3219,11 +3249,7 @@ def save_apm150_workflow(
                 WHERE "DNOPT1" = :doc_no AND TRIM("CMPPT1") = :cmp
             """), {"doc_no": doc_no, "cmp": req.company_code.strip()[:2]})
     else:
-        sql_next_no = text("""
-            SELECT COALESCE(MAX("DNORT1"), 100000) + 1 AS next_no
-            FROM iszdta."BIKRT1"
-        """)
-        doc_no = db.execute(sql_next_no).scalar() or 100001
+        doc_no = get_next_apm150_doc_no(db, req.company_code, proc_date_num)
 
     fiscal_year = int(str(proc_date_num)[:2])
     doc_code = req.doc_code.strip() if req.doc_code else f"{req.doc_type}{req.action_type}"
