@@ -2781,11 +2781,11 @@ def get_apm150_note_detail(
             TRIM(it1."FWHIT1") AS warehouse_code,
             TRIM(it1."STSIT1") AS status,
             TRIM(it1."RDNIT1") AS it1_tax_inv_no,
-            TRIM(sty."ENGSTY") AS engine_no,
-            COALESCE(TRIM(pm1."TNMPO1"), TRIM(pm1."ITNPO1"), 'รถยนต์ / อุปกรณ์') AS product_name
+            TRIM(sty."SNOSTY") AS engine_no,
+            COALESCE(NULLIF(TRIM(pm1."TN1PM1"), ''), NULLIF(TRIM(pm1."EN1PM1"), ''), 'รถยนต์ / อุปกรณ์') AS product_name
         FROM iszdta."BIKIT1" it1
         LEFT JOIN iszdta."BIKSTY" sty ON TRIM(it1."SERIT1") = TRIM(sty."SERSTY")
-        LEFT JOIN iszdta."BIKPM1" pm1 ON TRIM(it1."ITNIT1") = TRIM(pm1."ITNPO1")
+        LEFT JOIN iszdta."BIKPM1" pm1 ON TRIM(it1."ITNIT1") = TRIM(pm1."ITNPM1")
         WHERE it1."DNOIT1" = :doc_no AND TRIM(it1."CMPIT1") = :company_code
         ORDER BY it1."SEQIT1" ASC
     """)
