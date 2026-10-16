@@ -229,20 +229,7 @@ export default function APM136Page() {
     }
   }, [formServiceType, isEditMode])
 
-  // ── Auto-Calculate VAT 7% when Invoice Amount changes ──
-  useEffect(() => {
-    if (isVatAutoCalculated) {
-      if (formVatIncluded === "N") {
-        setFormVatAmount(0.0)
-      } else if (formVatIncluded === "I") {
-        const vat = Math.round((formInvoiceAmount * 7 / 107) * 100) / 100
-        setFormVatAmount(vat)
-      } else {
-        const vat = Math.round((formInvoiceAmount * 0.07) * 100) / 100
-        setFormVatAmount(vat)
-      }
-    }
-  }, [formInvoiceAmount, formVatIncluded, isVatAutoCalculated])
+
 
   // ── Fetch Next Receipt No for Create Mode ──
   const fetchNextReceiptNo = useCallback(async () => {
@@ -262,14 +249,10 @@ export default function APM136Page() {
     }
   }, [formCompany, formBranch, periodGL])
 
-  // ── Fetch Subfile Pending POs (Only called when user enters invoice/amount and clicks search) ──
+  // ── Fetch Subfile Pending POs (Only requires invoice no per new workflow) ──
   const fetchSubfileOrders = useCallback(async () => {
     if (!formTaxInvoiceNo.trim()) {
       alert("กรุณาระบุเลขที่ใบส่งของ / ใบกำกับภาษี ก่อนดึงรายการ")
-      return
-    }
-    if (formInvoiceAmount <= 0) {
-      alert("กรุณาระบุมูลค่าใบส่งของ (Amount) ที่จะตัดให้มากกว่า 0.00")
       return
     }
 
@@ -296,7 +279,7 @@ export default function APM136Page() {
     } finally {
       setLoadingOrders(false)
     }
-  }, [formCompany, formBranch, formDeptCode, formServiceType, formVendorCode, formTaxInvoiceNo, formInvoiceAmount])
+  }, [formCompany, formBranch, formDeptCode, formServiceType, formVendorCode, formTaxInvoiceNo])
 
   // ── Fetch List of Orders / Receipts ──
   const fetchOrdersList = useCallback(async () => {
@@ -355,7 +338,7 @@ export default function APM136Page() {
     setViewMode("list")
   }
 
-  // ── Calculations for Detail View ──
+  // ── Calculations for Detail View (ยึดตามช่อง ราคารวมตัดจ่ายจากการคลิกเลือกเป็นหลัก) ──
   const costAmountSum = useMemo(() => {
     let sum = 0
     subfileOrders.forEach(o => {
@@ -366,9 +349,37 @@ export default function APM136Page() {
     return sum
   }, [subfileOrders, selectedRRNs])
 
-  const balanceLeft = useMemo(() => {
-    return Math.round((formInvoiceAmount - costAmountSum) * 100) / 100
-  }, [formInvoiceAmount, costAmountSum])
+  // Sync formInvoiceAmount with costAmountSum automatically
+  useEffect(() => {
+    if (!isEditMode) {
+      setFormInvoiceAmount(costAmountSum)
+    }
+  }, [costAmountSum, isEditMode])
+
+  // Auto-Calculate VAT 7% based on costAmountSum (or formInvoiceAmount in edit mode)
+  useEffect(() => {
+    if (isVatAutoCalculated) {
+      const baseAmt = isEditMode ? formInvoiceAmount : costAmountSum
+      if (formVatIncluded === "N") {
+        setFormVatAmount(0.0)
+      } else if (formVatIncluded === "I") {
+        const vat = Math.round((baseAmt * 7 / 107) * 100) / 100
+        setFormVatAmount(vat)
+      } else {
+        const vat = Math.round((baseAmt * 0.07) * 100) / 100
+        setFormVatAmount(vat)
+      }
+    }
+  }, [costAmountSum, formInvoiceAmount, formVatIncluded, isVatAutoCalculated, isEditMode])
+
+  // ยอดรวมเงินทั้งสิ้นยึดตามช่อง ราคารวมตัดจ่าย (Cost Amount) + VAT
+  const totalNetAmount = useMemo(() => {
+    const baseAmt = isEditMode ? formInvoiceAmount : costAmountSum
+    if (formVatIncluded === "E") {
+      return Math.round((baseAmt + formVatAmount) * 100) / 100
+    }
+    return baseAmt
+  }, [costAmountSum, formInvoiceAmount, formVatAmount, formVatIncluded, isEditMode])
 
   const selectedCount = useMemo(() => {
     return Object.values(selectedRRNs).filter(Boolean).length
@@ -405,12 +416,7 @@ export default function APM136Page() {
     setSelectedRRNs({})
   }
 
-  // Quick adjust: sets formInvoiceAmount = costAmountSum (F09 Adjust Amount)
-  const handleApplyQuickMatch = () => {
-    if (costAmountSum > 0) {
-      setFormInvoiceAmount(costAmountSum)
-    }
-  }
+  const handleApplyQuickMatch = () => {}
 
   // ── Save Issue R.V. / Update Receipt ──
   const handleSaveIssueRV = async () => {
@@ -457,19 +463,9 @@ export default function APM136Page() {
       return
     }
 
-    if (formInvoiceAmount <= 0) {
-      alert("กรุณาระบุมูลค่าใบกำกับภาษี (Amount) มากกว่า 0.00")
-      return
-    }
-    if (selectedCount === 0) {
+    if (selectedCount === 0 || costAmountSum <= 0) {
       alert("กรุณาเลือกรายการใบสั่งซื้ออย่างน้อย 1 รายการเพื่อออกใบรับของ")
       return
-    }
-    if (balanceLeft !== 0) {
-      const confirmProceed = confirm(
-        `คำเตือน: ยอดเงินไม่ตรงกัน มีส่วนต่าง ${formatCurrency(balanceLeft)} บาท!\nต้องการบันทึกออกใบรับของหรือไม่?`
-      )
-      if (!confirmProceed) return
     }
 
     setSubmitting(true)
@@ -525,7 +521,7 @@ export default function APM136Page() {
             invoice_date_formatted: formTaxInvoiceDate,
             total_cost: costAmountSum,
             vat_amount: formVatAmount,
-            net_amount: formInvoiceAmount + formVatAmount,
+            net_amount: totalNetAmount,
             items: selectedOrdersPayload.map((o, idx) => ({
               seq_no: idx + 1,
               po_no: o.po_no,
@@ -721,11 +717,7 @@ export default function APM136Page() {
             fetchOrdersList()
           }
         }
-      } else if (e.key === "F9") {
-        if (viewMode === "detail") {
-          e.preventDefault()
-          handleApplyQuickMatch()
-        }
+
       } else if (e.key === "F12") {
         e.preventDefault()
         if (viewMode === "detail") {
@@ -804,7 +796,7 @@ export default function APM136Page() {
               <span className="text-slate-500 font-normal text-[11px]">
                 {isEditMode
                   ? "* ข้อมูลจากใบรับสินค้าเดิมที่บันทึกแล้ว สามารถแก้ไขเลขที่/วันที่ใบส่งของ หรือพิมพ์เอกสารได้"
-                  : "* ระบุเลขที่ใบส่งของและยอดเงินที่จะตัด แล้วกด \"ดึงรายการที่จะตัด\""}
+                  : "* ระบุเลขที่ใบส่งของ / ใบกำกับ แล้วกด \"ดึงรายการที่จะตัด\" และคลิกเลือกรายการสั่งซื้อที่ต้องการตัดรับ"}
               </span>
             </div>
 
@@ -956,6 +948,12 @@ export default function APM136Page() {
                   maxLength={15}
                   value={formTaxInvoiceNo}
                   onChange={(e) => setFormTaxInvoiceNo(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault()
+                      fetchSubfileOrders()
+                    }
+                  }}
                   className="h-7 font-mono text-xs"
                 />
               </div>
@@ -989,7 +987,7 @@ export default function APM136Page() {
               </div>
             </div>
 
-            {/* Row 3: ประเภทบริการ / มูลค่าใบส่งของ / การคิดภาษี / ภาษีมูลค่าเพิ่ม / หมายเหตุ */}
+            {/* Row 3: ประเภทบริการ / ราคารวมตัดจ่าย (Cost Amount) / การคิดภาษี / ภาษีมูลค่าเพิ่ม / หมายเหตุ */}
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3 pt-2 border-t border-slate-100 dark:border-slate-800">
               {/* 12. ประเภทบริการ */}
               <div>
@@ -1009,19 +1007,14 @@ export default function APM136Page() {
                 </select>
               </div>
 
-              {/* 13. มูลค่าใบส่งของ (Amount) ที่จะตัด */}
+              {/* 13. ราคารวมตัดจ่าย (Cost Amount) คำนวณจากการคลิกเลือก */}
               <div>
-                <label className="block text-slate-600 dark:text-slate-400 mb-1 font-medium text-xs">
-                  มูลค่าใบส่งของ (Amount) <span className="text-rose-500">*</span>
+                <label className="block text-slate-600 dark:text-slate-400 mb-1 font-medium text-xs truncate">
+                  ราคารวมตัดจ่าย (Cost Amount)
                 </label>
-                <Input
-                  type="number"
-                  step="0.01"
-                  value={formInvoiceAmount}
-                  onChange={(e) => setFormInvoiceAmount(parseFloat(e.target.value) || 0)}
-                  onFocus={(e) => e.target.select()}
-                  className="h-7 font-mono text-xs text-right font-bold"
-                />
+                <div className="h-7 px-2.5 rounded border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900/60 font-mono text-xs text-right font-bold text-blue-700 dark:text-blue-400 flex items-center justify-end select-none">
+                  {formatCurrency(costAmountSum)}
+                </div>
               </div>
 
               {/* 14. การคิดภาษี / ประเภท */}
@@ -1155,14 +1148,6 @@ export default function APM136Page() {
                     >
                       ยกเลิกการเลือก
                     </Button>
-                    <Button
-                      size="sm"
-                      type="button"
-                      onClick={handleApplyQuickMatch}
-                      className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs h-7 px-3 flex items-center gap-1 font-medium"
-                    >
-                      <span>+ ปรับยอดเงิน (F09)</span>
-                    </Button>
                   </>
                 )}
               </div>
@@ -1290,70 +1275,40 @@ export default function APM136Page() {
               </Table>
             </div>
 
-            {/* Totals Summary Footer matching ภาพที่ 2 */}
+            {/* Totals Summary Footer (ยึดตามช่อง ราคารวมตัดจ่าย Cost Amount จากการคลิกเลือกเป็นหลัก) */}
             <div className="bg-slate-50 dark:bg-slate-800/60 border-t border-slate-200 dark:border-slate-700 p-4">
               <div className="flex flex-col md:flex-row items-center justify-between gap-4">
                 {/* Thai Baht text on Left */}
                 <div className="flex items-center gap-2">
                   <span className="font-semibold text-slate-600 dark:text-slate-400 text-xs">จำนวนเงินตัวอักษร:</span>
                   <span className="font-bold text-blue-700 dark:text-blue-300 text-xs sm:text-sm">
-                    ( {thaiBahtText(formInvoiceAmount + formVatAmount)} )
+                    ( {thaiBahtText(totalNetAmount)} )
                   </span>
                 </div>
 
-                {/* 4 Summary Boxes on Right matching ภาพที่ 2 */}
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 w-full md:w-auto text-xs">
-                  {/* 1. R.V. Amount */}
-                  <div className="flex flex-col gap-0.5 p-2 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-right">
-                    <span className="text-[10px] text-slate-500">
-                      มูลค่าใบส่งของ (R.V. Amount)
-                    </span>
-                    <span className="font-mono font-bold text-xs text-slate-900 dark:text-slate-100">
-                      {formatCurrency(formInvoiceAmount)}
-                    </span>
-                  </div>
-
-                  {/* 2. Cost Amount */}
-                  <div className="flex flex-col gap-0.5 p-2 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-right">
-                    <span className="text-[10px] text-slate-500">ราคารวมตัดจ่าย (Cost Amount)</span>
+                {/* 3 Summary Boxes on Right */}
+                <div className="grid grid-cols-3 gap-2.5 w-full md:w-auto text-xs">
+                  {/* 1. Cost Amount */}
+                  <div className="flex flex-col gap-0.5 p-2 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-right min-w-[130px]">
+                    <span className="text-[10px] text-slate-500 font-medium">ราคารวมตัดจ่าย (Cost Amount)</span>
                     <span className="font-mono font-bold text-xs text-slate-900 dark:text-slate-100">
                       {formatCurrency(costAmountSum)}
                     </span>
                   </div>
 
-                  {/* 3. Balance Left */}
-                  <div className={`flex flex-col gap-0.5 p-2 rounded border text-right ${
-                    formInvoiceAmount === 0 && selectedCount === 0
-                      ? "bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-300"
-                      : balanceLeft !== 0
-                      ? "bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border-rose-300"
-                      : "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 border-emerald-300"
-                  }`}>
-                    <span className={`text-[10px] font-bold ${
-                      formInvoiceAmount === 0 && selectedCount === 0
-                        ? "text-slate-500"
-                        : balanceLeft !== 0
-                        ? "text-rose-600 dark:text-rose-400"
-                        : "text-emerald-600 dark:text-emerald-400"
-                    }`}>
-                      ส่วนต่าง (Balance Left)
-                    </span>
-                    <span className="font-mono font-black text-xs">
-                      {formInvoiceAmount === 0 && selectedCount === 0
-                        ? "ระบุยอดเงินใบส่งของ"
-                        : balanceLeft === 0 && formInvoiceAmount > 0
-                        ? "ตรงกันพอดี ( 0.00 )"
-                        : balanceLeft > 0
-                        ? `ขาดอีก ${formatCurrency(balanceLeft)}`
-                        : `เกิน ${formatCurrency(Math.abs(balanceLeft))}`}
+                  {/* 2. VAT Amount */}
+                  <div className="flex flex-col gap-0.5 p-2 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-right min-w-[120px]">
+                    <span className="text-[10px] text-slate-500 font-medium">ภาษีมูลค่าเพิ่ม ({formVatIncluded === "N" ? "0%" : `${formVatRate}%`})</span>
+                    <span className="font-mono font-bold text-xs text-slate-900 dark:text-slate-100">
+                      {formatCurrency(formVatAmount)}
                     </span>
                   </div>
 
-                  {/* 4. Total Net Amount */}
-                  <div className="flex flex-col gap-0.5 p-2 rounded bg-blue-50 dark:bg-blue-950/50 border border-blue-200 dark:border-blue-800 text-right">
+                  {/* 3. Total Net Amount */}
+                  <div className="flex flex-col gap-0.5 p-2 rounded bg-blue-50 dark:bg-blue-950/50 border border-blue-200 dark:border-blue-800 text-right min-w-[130px]">
                     <span className="text-[10px] font-bold text-blue-800 dark:text-blue-300">รวมเงินทั้งสิ้น</span>
                     <span className="font-mono font-black text-sm text-blue-700 dark:text-blue-300">
-                      {formatCurrency(formInvoiceAmount + formVatAmount)}
+                      {formatCurrency(totalNetAmount)}
                     </span>
                   </div>
                 </div>
@@ -1396,17 +1351,7 @@ export default function APM136Page() {
               </Button>
             )}
 
-            {!isEditMode && (
-              <Button
-                variant="outline"
-                size="sm"
-                type="button"
-                onClick={handleApplyQuickMatch}
-                className="h-8 text-xs gap-1.5 text-purple-700 border-purple-300 hover:bg-purple-50"
-              >
-                F09 - ปรับยอดเงิน
-              </Button>
-            )}
+
 
             <Button
               size="sm"
