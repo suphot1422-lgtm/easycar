@@ -206,6 +206,12 @@ export default function APM150Page() {
   const [loadingItems, setLoadingItems] = useState(false)
   const [itemSearchText, setItemSearchText] = useState("")
 
+  // Chassis lookup modal (iszdta.BIKSTY)
+  const [chassisModalOpen, setChassisModalOpen] = useState(false)
+  const [chassisSearch, setChassisSearch] = useState("")
+  const [chassisList, setChassisList] = useState<any[]>([])
+  const [loadingChassis, setLoadingChassis] = useState(false)
+
   // Calculated totals from items
   const calculatedSubtotal = useMemo(() => {
     return items
@@ -627,6 +633,122 @@ export default function APM150Page() {
       }
     } catch (e) {
       console.error(e)
+    }
+  }
+
+  // ── Chassis Lookup Modal & Auto-fill (From iszdta.BIKSTY) ──
+  const handleOpenChassisModal = async (index: number) => {
+    setActiveLineIndex(index)
+    setChassisModalOpen(true)
+    const currentVal = items[index]?.chassis_no || ""
+    setChassisSearch(currentVal)
+    setLoadingChassis(true)
+    try {
+      const res = await fetch(`${API_BASE}/api/purchasing/apm150/chassis-lookup?search=${encodeURIComponent(currentVal)}&limit=100`)
+      if (res.ok) {
+        const data = await res.json()
+        setChassisList(data.items || [])
+      }
+    } catch (e) {
+      console.error("Failed to load chassis from BIKSTY", e)
+    } finally {
+      setLoadingChassis(false)
+    }
+  }
+
+  const handleSearchChassis = async () => {
+    setLoadingChassis(true)
+    try {
+      const res = await fetch(`${API_BASE}/api/purchasing/apm150/chassis-lookup?search=${encodeURIComponent(chassisSearch)}&limit=100`)
+      if (res.ok) {
+        const data = await res.json()
+        setChassisList(data.items || [])
+      }
+    } catch (e) {
+      console.error("Failed to load chassis from BIKSTY", e)
+    } finally {
+      setLoadingChassis(false)
+    }
+  }
+
+  const handleSelectChassis = (veh: any) => {
+    let targetIdx = activeLineIndex
+    if (targetIdx === null || targetIdx >= items.length) {
+      const emptyIdx = items.findIndex((l) => !l.chassis_no.trim() && !l.product_code.trim())
+      targetIdx = emptyIdx >= 0 ? emptyIdx : items.length
+    }
+
+    if (targetIdx < items.length) {
+      const updated = [...items]
+      const current = updated[targetIdx]
+      const qty1 = current.qty1 || 1
+      const qty2 = current.qty2 || 0
+      const unit_cost1 = veh.unit_cost1 > 0 ? veh.unit_cost1 : (current.unit_cost1 || 0)
+      const unit_cost2 = current.unit_cost2 || 0
+
+      updated[targetIdx] = {
+        ...current,
+        chassis_no: veh.chassis_no || "",
+        engine_no: veh.engine_no || current.engine_no || "",
+        product_code: veh.product_code || current.product_code || "",
+        product_name: veh.product_name || current.product_name || "",
+        color_code: veh.color_code || current.color_code || "",
+        unit_cost1: unit_cost1,
+        amount: Math.round(((qty1 * unit_cost1) + (qty2 * unit_cost2)) * 100) / 100,
+      }
+      setItems(updated)
+    } else {
+      const cost = Number(veh.unit_cost1) || 0
+      setItems([
+        ...items,
+        {
+          ...createDefaultBlankLine(),
+          seq_no: items.length + 1,
+          chassis_no: veh.chassis_no || "",
+          engine_no: veh.engine_no || "",
+          product_code: veh.product_code || "",
+          product_name: veh.product_name || "",
+          color_code: veh.color_code || "",
+          unit_cost1: cost,
+          amount: cost,
+        }
+      ])
+    }
+    setChassisModalOpen(false)
+  }
+
+  const handleChassisBlur = async (index: number) => {
+    const rawVal = items[index]?.chassis_no?.trim()
+    if (!rawVal) return
+
+    try {
+      const res = await fetch(`${API_BASE}/api/purchasing/apm150/chassis-lookup?search=${encodeURIComponent(rawVal)}&limit=1`)
+      if (res.ok) {
+        const data = await res.json()
+        const matched = data.items?.[0]
+        if (matched && matched.chassis_no.toUpperCase() === rawVal.toUpperCase()) {
+          const updated = [...items]
+          const current = updated[index]
+          const qty1 = current.qty1 || 1
+          const qty2 = current.qty2 || 0
+          const unit_cost1 = matched.unit_cost1 > 0 ? matched.unit_cost1 : (current.unit_cost1 || 0)
+          const unit_cost2 = current.unit_cost2 || 0
+
+          updated[index] = {
+            ...current,
+            chassis_no: matched.chassis_no,
+            engine_no: matched.engine_no || current.engine_no || "",
+            product_code: matched.product_code || current.product_code || "",
+            product_name: matched.product_name || current.product_name || "",
+            color_code: matched.color_code || current.color_code || "",
+            unit_cost1: unit_cost1,
+            amount: Math.round(((qty1 * unit_cost1) + (qty2 * unit_cost2)) * 100) / 100,
+          }
+          setItems(updated)
+        }
+      }
+    } catch (e) {
+      console.error("Failed to auto-lookup chassis", e)
     }
   }
 
@@ -2099,14 +2221,35 @@ export default function APM150Page() {
                                   />
                                 </TableCell>
 
-                                {/* 5. คัสซี / เลขตัวถัง */}
+                                {/* 5. คัสซี / เลขตัวถัง (Search from iszdta.BIKSTY) */}
                                 <TableCell className="text-center px-1 py-1">
-                                  <Input
-                                    value={item.chassis_no || ""}
-                                    maxLength={20}
-                                    onChange={(e) => handleLineChange(originalIndex, "chassis_no", e.target.value)}
-                                    className="h-7 text-xs font-mono text-center px-1 w-full bg-white dark:bg-slate-800"
-                                  />
+                                  <div className="relative flex items-center">
+                                    <Input
+                                      value={item.chassis_no || ""}
+                                      maxLength={20}
+                                      onChange={(e) => handleLineChange(originalIndex, "chassis_no", e.target.value)}
+                                      onBlur={() => handleChassisBlur(originalIndex)}
+                                      onKeyDown={(e) => {
+                                        if (e.key === "Enter") {
+                                          e.preventDefault()
+                                          handleChassisBlur(originalIndex)
+                                        } else if (e.key === "F4") {
+                                          e.preventDefault()
+                                          handleOpenChassisModal(originalIndex)
+                                        }
+                                      }}
+                                      className="h-7 text-xs font-mono font-bold text-center px-1 pr-6 w-full bg-white dark:bg-slate-800 text-blue-700 dark:text-blue-400"
+                                    />
+                                    <button
+                                      type="button"
+                                      tabIndex={-1}
+                                      onClick={() => handleOpenChassisModal(originalIndex)}
+                                      title="ค้นหาเลขคัสซีจาก BIKSTY (F4)"
+                                      className="absolute right-1 text-slate-400 hover:text-blue-600 p-0.5"
+                                    >
+                                      <Search className="w-3.5 h-3.5" />
+                                    </button>
+                                  </div>
                                 </TableCell>
 
                                 {/* 6. เลขเครื่อง */}
@@ -2994,6 +3137,153 @@ export default function APM150Page() {
               variant="outline"
               size="sm"
               onClick={() => setItemModalOpen(false)}
+              className="h-7 text-xs"
+            >
+              ปิดหน้าต่าง
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+
+      {/* ─────────────────────────────────────────────────────────────
+          MODAL: CHASSIS / FRAME NO LOOKUP FROM BIKSTY (F4 Prompt)
+      ───────────────────────────────────────────────────────────── */}
+      <Dialog open={chassisModalOpen} onOpenChange={setChassisModalOpen}>
+        <DialogContent className="max-w-4xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 text-slate-900 dark:text-slate-100 p-5">
+          <DialogHeader>
+            <DialogTitle className="text-base font-bold flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Car className="w-5 h-5 text-blue-600" />
+                <span>ค้นหาข้อมูลคัสซี / เลขตัวถัง (iszdta.BIKSTY)</span>
+              </div>
+              <Badge variant="outline" className="text-xs font-mono text-blue-700 border-blue-300 bg-blue-50/50">
+                พบ {chassisList.length} รายการในสต็อก
+              </Badge>
+            </DialogTitle>
+            <DialogDescription className="text-xs text-slate-500">
+              ค้นหาและเลือกหมายเลขตัวถัง (Chassis No) / เลขเครื่องยนต์จากทะเบียนสต็อก AS/400 (BIKSTY)
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-3 pt-1">
+            <div className="flex gap-2">
+              <div className="relative flex-1">
+                <Search className="w-4 h-4 absolute left-2.5 top-2.5 text-slate-400" />
+                <Input
+                  autoFocus
+                  placeholder="พิมพ์ค้นหาเลขคัสซี, เลขเครื่อง, รหัสสินค้า, ชื่อรุ่น..."
+                  value={chassisSearch}
+                  onChange={(e) => setChassisSearch(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault()
+                      handleSearchChassis()
+                    }
+                  }}
+                  className="pl-8 h-8 text-xs font-mono"
+                />
+              </div>
+              <Button
+                size="sm"
+                onClick={handleSearchChassis}
+                disabled={loadingChassis}
+                className="bg-blue-600 hover:bg-blue-700 text-white h-8 px-3 text-xs gap-1.5"
+              >
+                {loadingChassis ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Search className="w-3.5 h-3.5" />}
+                <span>ค้นหา</span>
+              </Button>
+            </div>
+
+            <div className="border border-slate-200 dark:border-slate-800 rounded-md overflow-hidden max-h-[360px] overflow-y-auto">
+              <Table className="text-xs">
+                <TableHeader className="bg-slate-100 dark:bg-slate-800 font-mono sticky top-0 z-10 shadow-2xs">
+                  <TableRow className="h-7 text-[11px]">
+                    <TableHead className="w-44 font-bold">คัสซี / เลขตัวถัง (SERSTY)</TableHead>
+                    <TableHead className="w-28 font-bold">เลขเครื่อง (SNOSTY)</TableHead>
+                    <TableHead className="w-24 font-bold">รหัสสินค้า</TableHead>
+                    <TableHead className="w-36 font-bold">ชื่อรุ่นสินค้า</TableHead>
+                    <TableHead className="w-16 text-center font-bold">สี</TableHead>
+                    <TableHead className="w-28 text-right font-bold">ราคาทุน</TableHead>
+                    <TableHead className="w-36 font-bold">ลูกค้า / เจ้าของ</TableHead>
+                    <TableHead className="w-16 text-center font-bold">เลือก</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {loadingChassis ? (
+                    <TableRow>
+                      <TableCell colSpan={8} className="text-center py-8 text-slate-500">
+                        <div className="flex flex-col items-center justify-center gap-2">
+                          <RefreshCw className="w-5 h-5 animate-spin text-blue-600" />
+                          <span>กำลังค้นหาข้อมูลคัสซีจาก BIKSTY...</span>
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  ) : chassisList.length === 0 ? (
+                    <TableRow>
+                      <TableCell colSpan={8} className="text-center py-8 text-slate-500">
+                        ไม่พบข้อมูลคัสซีที่ตรงกับเงื่อนไขการค้นหา
+                      </TableCell>
+                    </TableRow>
+                  ) : (
+                    chassisList.map((veh, idx) => (
+                      <TableRow
+                        key={`chassis-${veh.chassis_no}-${idx}`}
+                        onClick={() => handleSelectChassis(veh)}
+                        onDoubleClick={() => handleSelectChassis(veh)}
+                        className="h-7.5 hover:bg-blue-50/70 dark:hover:bg-slate-800/60 cursor-pointer font-mono text-[11px] border-b select-none transition-colors"
+                        title="ดับเบิลคลิกเพื่อเลือกรายการนี้"
+                      >
+                        <TableCell className="font-bold text-blue-700 dark:text-blue-400 py-1 font-mono">
+                          {veh.chassis_no}
+                        </TableCell>
+                        <TableCell className="py-1 font-mono text-slate-700 dark:text-slate-300">
+                          {veh.engine_no || "-"}
+                        </TableCell>
+                        <TableCell className="font-bold py-1 text-slate-900 dark:text-slate-100">
+                          {veh.product_code || "-"}
+                        </TableCell>
+                        <TableCell className="py-1 text-slate-800 dark:text-slate-200 truncate max-w-[140px]" title={veh.product_name || veh.model_name}>
+                          {veh.product_name || veh.model_name || "-"}
+                        </TableCell>
+                        <TableCell className="text-center py-1 font-mono">
+                          {veh.color_code || "-"}
+                        </TableCell>
+                        <TableCell className="text-right py-1 font-mono font-semibold text-slate-900 dark:text-slate-100">
+                          {veh.unit_cost1 > 0 ? formatCurrency(veh.unit_cost1) : "-"}
+                        </TableCell>
+                        <TableCell className="py-1 text-slate-500 truncate max-w-[140px]" title={veh.customer_name}>
+                          {veh.customer_name || "-"}
+                        </TableCell>
+                        <TableCell className="text-center py-1">
+                          <Button
+                            size="sm"
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              handleSelectChassis(veh)
+                            }}
+                            className="h-6 px-2.5 text-[10px] bg-blue-600 hover:bg-blue-700 text-white font-medium shadow-2xs"
+                          >
+                            เลือก
+                          </Button>
+                        </TableCell>
+                      </TableRow>
+                    ))
+                  )}
+                </TableBody>
+              </Table>
+            </div>
+
+            <div className="flex items-center justify-between text-[11px] text-slate-500 pt-1">
+              <span>(คลิกหรือดับเบิลคลิกที่แถว หรือกดปุ่ม &quot;เลือก&quot; เพื่อดึงข้อมูลคัสซีและเลขเครื่องเข้าสู่รายการ)</span>
+            </div>
+          </div>
+
+          <DialogFooter>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setChassisModalOpen(false)}
               className="h-7 text-xs"
             >
               ปิดหน้าต่าง

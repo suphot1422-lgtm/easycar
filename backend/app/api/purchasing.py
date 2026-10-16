@@ -3097,6 +3097,69 @@ def get_apm150_vehicles(
     return {"success": True, "vehicles": results, "count": len(results)}
 
 
+@router.get("/apm150/chassis-lookup")
+def lookup_apm150_chassis(
+    search: Optional[str] = Query(None, description="ค้นหาหมายเลขคัสซี, เครื่อง, รุ่น หรือ รหัสสินค้า"),
+    limit: int = Query(50, ge=1, le=200),
+    db: Session = Depends(get_db),
+):
+    """
+    Search vehicle chassis / frame numbers from iszdta.BIKSTY (with joined BIKOM4 and BIKPM1 attributes)
+    """
+    params: Dict[str, Any] = {"limit": limit}
+    conditions = ["s.\"SERSTY\" IS NOT NULL", "TRIM(s.\"SERSTY\") != ''"]
+
+    if search and search.strip():
+        s = f"%{search.strip()}%"
+        params["s"] = s
+        conditions.append("""(
+            s."SERSTY" ILIKE :s OR 
+            s."SNOSTY" ILIKE :s OR 
+            s."TCUSTY" ILIKE :s OR 
+            s."TATSTY" ILIKE :s OR 
+            m4."PRDOM4" ILIKE :s OR 
+            pm."TN1PM1" ILIKE :s
+        )""")
+
+    where_clause = " AND ".join(conditions)
+
+    sql = text(f"""
+        SELECT DISTINCT ON (TRIM(s."SERSTY"))
+            TRIM(s."SERSTY") AS chassis_no,
+            TRIM(COALESCE(s."SNOSTY", '')) AS engine_no,
+            TRIM(COALESCE(s."STSSTY", '')) AS status,
+            TRIM(COALESCE(s."TCUSTY", '')) AS customer_name,
+            TRIM(COALESCE(s."TATSTY", '')) AS model_name,
+            TRIM(COALESCE(m4."PRDOM4", '')) AS product_code,
+            TRIM(COALESCE(pm."TN1PM1", s."TATSTY", '')) AS product_name,
+            TRIM(COALESCE(m4."COLOM4", '')) AS color_code,
+            COALESCE(m4."UC1OM4", 0.0) AS unit_cost1
+        FROM iszdta."BIKSTY" s
+        LEFT JOIN iszdta."BIKOM4" m4 ON TRIM(m4."SEROM4") = TRIM(s."SERSTY")
+        LEFT JOIN iszdta."BIKPM1" pm ON TRIM(m4."PRDOM4") = TRIM(pm."ITNPM1")
+        WHERE {where_clause}
+        ORDER BY TRIM(s."SERSTY") ASC
+        LIMIT :limit
+    """)
+
+    rows = db.execute(sql, params).mappings().fetchall()
+    results = []
+    for r in rows:
+        results.append({
+            "chassis_no": r["chassis_no"],
+            "engine_no": r["engine_no"],
+            "status": r["status"],
+            "customer_name": r["customer_name"],
+            "model_name": r["model_name"],
+            "product_code": r["product_code"],
+            "product_name": r["product_name"],
+            "color_code": r["color_code"],
+            "unit_cost1": float(r["unit_cost1"]),
+        })
+
+    return {"success": True, "items": results, "count": len(results)}
+
+
 @router.post("/apm150/workflow")
 def save_apm150_workflow(
     req: APM150WorkflowRequest,
