@@ -32,6 +32,7 @@ import {
   DialogContent,
   DialogHeader,
   DialogTitle,
+  DialogDescription,
   DialogFooter,
 } from "@/components/ui/dialog"
 import {
@@ -99,6 +100,7 @@ interface APM136OrderRow {
 interface SubfileOrderItem {
   po_no: number
   seq_no: number
+  doc_code?: string
   po_no_display: string
   po_date: number
   po_date_formatted: string
@@ -469,6 +471,8 @@ export default function APM136Page() {
         .map(o => ({
           po_no: o.po_no,
           seq_no: o.seq_no,
+          doc_code: o.doc_code || "502",
+          po_date: o.po_date,
           unit_cost: o.unit_cost,
           product_code: o.product_code,
           chassis_no: o.chassis_no,
@@ -1683,119 +1687,174 @@ export default function APM136Page() {
       ───────────────────────────────────────────────────────────── */}
       <Dialog open={isVoucherModalOpen} onOpenChange={setIsVoucherModalOpen}>
         <DialogContent className="max-w-4xl p-6 bg-white dark:bg-slate-900 border text-slate-800 dark:text-slate-100">
-          <DialogHeader className="border-b pb-3">
-            <DialogTitle className="flex items-center justify-between">
+          <DialogHeader className="print:hidden border-b pb-2">
+            <div className="flex items-center justify-between">
+              <DialogTitle className="text-sm font-bold flex items-center gap-2">
+                <Printer className="w-4 h-4 text-purple-600" />
+                <span>ตัวอย่างเอกสาร / พิมพ์ซ้ำ (F8 Reprint Voucher)</span>
+              </DialogTitle>
               <div className="flex items-center gap-2">
-                <Printer className="h-5 w-5 text-blue-600" />
-                <span className="text-base font-bold">ใบรับสินค้าค่าพ่นกันสนิม/ล้างรถ (APM136P Receipt Voucher)</span>
+                <Button
+                  size="sm"
+                  onClick={() => window.print()}
+                  className="h-7 px-3 bg-purple-600 hover:bg-purple-700 text-white font-semibold text-xs gap-1.5"
+                >
+                  <Printer className="w-3.5 h-3.5" />
+                  <span>พิมพ์เอกสาร</span>
+                </Button>
               </div>
-              <Badge variant="outline" className="font-mono text-xs">DOC-614</Badge>
-            </DialogTitle>
+            </div>
+            <DialogDescription className="text-xs text-slate-500">
+              แบบฟอร์มใบรับสินค้าค่าพ่นกันสนิม/ล้างรถ ตามมาตรฐาน AS/400 (APM136 / APM136P)
+            </DialogDescription>
           </DialogHeader>
 
           {activeVoucher && (
-            <div className="space-y-4 my-2 text-xs">
-              {/* Official Voucher Header */}
-              <div className="bg-slate-50 dark:bg-slate-800/60 p-4 rounded-lg border border-slate-200 dark:border-slate-700 grid grid-cols-2 md:grid-cols-4 gap-3">
+            <div className="p-4 space-y-4 font-sans text-slate-800 dark:text-slate-200 print:text-black">
+              {/* Voucher Header */}
+              <div className="border-b pb-3 flex justify-between items-start">
                 <div>
-                  <span className="text-slate-500 block text-[11px]">เลขที่ใบรับของ:</span>
-                  <span className="font-mono font-bold text-sm text-blue-600">{activeVoucher.receipt_no}</span>
+                  <h2 className="text-base font-bold text-slate-900 dark:text-white print:text-black">
+                    บริษัท ระยองอีซูซุเซลส์ จำกัด (สำนักงานใหญ่)
+                  </h2>
+                  <p className="text-[11px] text-slate-500 print:text-slate-700">
+                    เลขประจำตัวผู้เสียภาษี 0215535000109 สาขาที่ 00000
+                  </p>
+                  <p className="text-[11px] text-slate-500 print:text-slate-700">
+                    222 หมู่ 2 ถนนสุขุมวิท ตำบลเนินพระ อำเภอเมืองระยอง จังหวัดระยอง 21000
+                  </p>
+                </div>
+                <div className="text-right">
+                  <span className="inline-block px-3 py-1 bg-purple-100 text-purple-800 border border-purple-300 font-bold rounded text-xs">
+                    {formServiceType === "2" ? "ใบรับสินค้าค่าล้างรถ" : "ใบรับสินค้าค่าพ่นกันสนิม"}
+                  </span>
+                  <div className="mt-1 font-mono text-xs">
+                    <span className="text-slate-500">เลขที่: </span>
+                    <strong className="text-slate-900 dark:text-white print:text-black">
+                      [614] #{activeVoucher.receipt_no}
+                    </strong>
+                  </div>
+                  <div className="font-mono text-xs">
+                    <span className="text-slate-500">วันที่: </span>
+                    <span>{activeVoucher.receipt_date_formatted || "-"}</span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Vendor & Ref Info */}
+              <div className="grid grid-cols-2 gap-4 text-xs bg-slate-50 dark:bg-slate-800/40 p-3 rounded border border-slate-200 dark:border-slate-800">
+                <div>
+                  <span className="text-slate-500 block text-[10px]">ผู้จำหน่าย / เจ้าหนี้:</span>
+                  <strong className="font-mono text-blue-700 dark:text-blue-400 font-bold">{activeVoucher.vendor_code}</strong>
+                  <span className="ml-2 font-medium">{activeVoucher.vendor_name}</span>
                 </div>
                 <div>
-                  <span className="text-slate-500 block text-[11px]">วันที่รับของ:</span>
-                  <span className="font-mono font-semibold">{activeVoucher.receipt_date_formatted}</span>
-                </div>
-                <div>
-                  <span className="text-slate-500 block text-[11px]">เลขที่ใบกำกับภาษี:</span>
-                  <span className="font-mono font-semibold">{activeVoucher.invoice_no}</span>
-                </div>
-                <div>
-                  <span className="text-slate-500 block text-[11px]">วันที่ใบกำกับ:</span>
-                  <span className="font-mono font-semibold">{activeVoucher.invoice_date_formatted}</span>
-                </div>
-                <div className="col-span-2">
-                  <span className="text-slate-500 block text-[11px]">ผู้จำหน่าย / เจ้าหนี้:</span>
-                  <span className="font-semibold">{activeVoucher.vendor_code} — {activeVoucher.vendor_name}</span>
-                </div>
-                <div>
-                  <span className="text-slate-500 block text-[11px]">บริษัท / สาขา:</span>
-                  <span>{activeVoucher.company_code} / {activeVoucher.branch_code} ({activeVoucher.department_code})</span>
-                </div>
-                <div>
-                  <span className="text-slate-500 block text-[11px]">ยอดรวมสุทธิ:</span>
-                  <span className="font-mono font-bold text-blue-600">{formatCurrency(activeVoucher.net_amount)} บาท</span>
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-slate-500 text-[10px]">เลขที่ใบกำกับภาษี:</span>
+                    <strong className="font-mono font-bold text-rose-700 dark:text-rose-400">
+                      {activeVoucher.invoice_no || "-"}
+                    </strong>
+                    <span className="ml-2 text-slate-500 text-[10px]">
+                      ลงวันที่: {activeVoucher.invoice_date_formatted || activeVoucher.receipt_date_formatted || "-"}
+                    </span>
+                  </div>
+                  <div className="text-[10px] text-slate-500 mt-1">
+                    <span>ประเภทบริการ: </span>
+                    <span className="font-semibold text-slate-700 dark:text-slate-300">
+                      {formServiceType === "2" ? "2 — ค่าล้างรถ (Car Wash)" : "1 — ค่าพ่นกันสนิม (Rustproof)"}
+                    </span>
+                  </div>
                 </div>
               </div>
 
               {/* Items Table */}
-              <div className="border border-slate-200 dark:border-slate-700 rounded overflow-hidden">
-                <Table>
-                  <TableHeader className="bg-slate-100 dark:bg-slate-800">
-                    <TableRow className="text-[11px]">
-                      <TableHead className="w-10 text-center">#</TableHead>
-                      <TableHead className="w-28 text-center font-mono">เลขที่ PO</TableHead>
-                      <TableHead className="w-28 text-center font-mono">รหัสสินค้า</TableHead>
-                      <TableHead className="text-left">ชื่อรายการ</TableHead>
-                      <TableHead className="w-36 text-center font-mono">คัสซี / ตัวถัง</TableHead>
-                      <TableHead className="w-24 text-right font-mono">จำนวนเงิน</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody className="text-xs">
-                    {activeVoucher.items.map((item, idx) => (
-                      <TableRow key={`voc-item-${idx}`}>
-                        <TableCell className="text-center font-mono">{idx + 1}</TableCell>
-                        <TableCell className="text-center font-mono font-bold text-blue-600">{item.po_no_display}</TableCell>
-                        <TableCell className="text-center font-mono">{item.product_code}</TableCell>
-                        <TableCell>{item.product_name || "ค่าบริการพ่นกันสนิม/ล้างรถ"}</TableCell>
-                        <TableCell className="text-center font-mono">{item.chassis_no}</TableCell>
-                        <TableCell className="text-right font-mono font-bold">{formatCurrency(item.unit_cost)}</TableCell>
-                      </TableRow>
+              <div className="border border-slate-200 dark:border-slate-800 rounded overflow-hidden">
+                <table className="w-full text-xs">
+                  <thead className="bg-slate-100 dark:bg-slate-800 font-bold border-b">
+                    <tr className="h-7 text-left">
+                      <th className="p-1.5 text-center w-10">ลำดับ</th>
+                      <th className="p-1.5 min-w-[140px]">เลขคัสซี / ตัวถัง</th>
+                      <th className="p-1.5 min-w-[120px]">เลขเครื่องยนต์</th>
+                      <th className="p-1.5">รหัสสินค้า / รายการ</th>
+                      <th className="p-1.5 text-center w-16">จำนวน</th>
+                      <th className="p-1.5 text-right w-28">ราคาต่อหน่วย</th>
+                      <th className="p-1.5 text-right w-28">จำนวนเงิน</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
+                    {activeVoucher.items.map((it, idx) => (
+                      <tr key={`voc-it-${idx}`} className="h-7">
+                        <td className="p-1.5 text-center font-mono">{idx + 1}</td>
+                        <td className="p-1.5 font-mono font-medium">{it.chassis_no || "-"}</td>
+                        <td className="p-1.5 font-mono">{it.engine_no || "-"}</td>
+                        <td className="p-1.5">{it.product_code || "-"} {it.product_name ? `(${it.product_name})` : ""}</td>
+                        <td className="p-1.5 text-center font-mono">1</td>
+                        <td className="p-1.5 text-right font-mono">{formatCurrency(it.unit_cost)}</td>
+                        <td className="p-1.5 text-right font-mono font-bold">{formatCurrency(it.unit_cost)}</td>
+                      </tr>
                     ))}
-                  </TableBody>
-                </Table>
+                  </tbody>
+                </table>
               </div>
 
-              {/* Summary box */}
-              <div className="flex justify-between items-center bg-slate-50 dark:bg-slate-800/60 p-3 rounded border">
-                <div>
-                  <span className="text-slate-500 mr-2">จำนวนเงินตัวอักษร:</span>
-                  <span className="font-bold text-blue-700 dark:text-blue-300">
-                    ( {thaiBahtText(activeVoucher.net_amount)} )
-                  </span>
+              {/* Totals Summary (จัดแบบภาพที่ 4) */}
+              <div className="flex justify-between items-end pt-2 border-t">
+                <div className="text-xs space-y-1">
+                  <span className="text-slate-500 block text-[11px]">จำนวนเงินตัวอักษร:</span>
+                  <strong className="text-blue-700 dark:text-blue-400">
+                    ({activeVoucher.net_amount ? thaiBahtText(activeVoucher.net_amount) : "ศูนย์บาทถ้วน"})
+                  </strong>
                 </div>
-                <div className="flex gap-4 text-right font-mono text-xs">
-                  <div>
-                    <span className="text-slate-500 block text-[10px]">ราคาก่อนภาษี</span>
-                    <span className="font-bold">{formatCurrency(activeVoucher.total_cost)}</span>
+                <div className="w-64 space-y-1 text-xs">
+                  <div className="flex justify-between">
+                    <span className="text-slate-500">มูลค่ารวมก่อนภาษี:</span>
+                    <span className="font-mono">{formatCurrency(activeVoucher.total_cost)} บาท</span>
                   </div>
-                  <div>
-                    <span className="text-slate-500 block text-[10px]">ภาษี 7%</span>
-                    <span className="font-bold">{formatCurrency(activeVoucher.vat_amount)}</span>
+                  <div className="flex justify-between">
+                    <span className="text-slate-500">ภาษีมูลค่าเพิ่ม (7%):</span>
+                    <span className="font-mono">{formatCurrency(activeVoucher.vat_amount)} บาท</span>
                   </div>
-                  <div>
-                    <span className="text-slate-500 block text-[10px]">รวมสุทธิ</span>
-                    <span className="font-bold text-sm text-blue-600">{formatCurrency(activeVoucher.net_amount)}</span>
+                  <div className="flex justify-between pt-1 border-t font-bold text-sm text-emerald-600 dark:text-emerald-400">
+                    <span>ยอดเงินสุทธิ:</span>
+                    <span className="font-mono">{formatCurrency(activeVoucher.net_amount)} บาท</span>
                   </div>
+                </div>
+              </div>
+
+              {/* Signatures (3 คอลัมน์ ลายเซ็นแบบภาพที่ 4) */}
+              <div className="grid grid-cols-3 gap-4 pt-6 text-center text-xs">
+                <div className="border-t border-slate-300 dark:border-slate-700 pt-2">
+                  <p className="font-medium text-slate-700 dark:text-slate-300">ผู้จัดทำ</p>
+                  <p className="text-slate-400 text-[11px] mt-6">(..............................)</p>
+                </div>
+                <div className="border-t border-slate-300 dark:border-slate-700 pt-2">
+                  <p className="font-medium text-slate-700 dark:text-slate-300">ผู้ตรวจสอบ</p>
+                  <p className="text-slate-400 text-[11px] mt-6">(..............................)</p>
+                </div>
+                <div className="border-t border-slate-300 dark:border-slate-700 pt-2">
+                  <p className="font-medium text-slate-700 dark:text-slate-300">ผู้มีอำนาจอนุมัติ</p>
+                  <p className="text-slate-400 text-[11px] mt-6">(..............................)</p>
                 </div>
               </div>
             </div>
           )}
 
-          <DialogFooter className="border-t pt-3 flex justify-between items-center">
+          <DialogFooter className="print:hidden border-t pt-3 flex justify-between items-center sm:justify-between">
             <Button
               variant="outline"
               size="sm"
-              onClick={() => window.print()}
-              className="text-xs gap-1.5"
+              onClick={() => setIsVoucherModalOpen(false)}
+              className="h-8 text-xs"
             >
-              <Printer className="h-4 w-4" /> พิมพ์เอกสาร (Print)
+              ปิดหน้าต่าง (F12)
             </Button>
             <Button
               size="sm"
-              onClick={() => setIsVoucherModalOpen(false)}
-              className="text-xs"
+              onClick={() => window.print()}
+              className="h-8 px-4 bg-purple-600 hover:bg-purple-700 text-white font-semibold text-xs gap-1.5"
             >
-              ปิดหน้าต่าง
+              <Printer className="w-3.5 h-3.5" />
+              <span>พิมพ์เอกสาร</span>
             </Button>
           </DialogFooter>
         </DialogContent>

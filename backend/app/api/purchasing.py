@@ -5200,6 +5200,7 @@ class APM136IssueRvItem(BaseModel):
     engine_no: Optional[str] = ""
     unit_cost: float
     whs: Optional[str] = "W00"
+    doc_code: Optional[str] = "502"
     po_date: Optional[int] = None
 
 
@@ -5309,6 +5310,7 @@ def get_apm136_subfile_orders(
         SELECT 
             m3."ORDOM3" as po_no,
             m3."SEQOM3" as seq_no,
+            TRIM(m3."DCDOM3") as doc_code,
             m3."ODTOM3" as po_date,
             TRIM(COALESCE(NULLIF(TRIM(ot3."PRDOT3"), ''), NULLIF(TRIM(m3."PRDOM3"), ''), 'CP105001')) as product_code,
             TRIM(COALESCE(NULLIF(TRIM(ot3."SEROT3"), ''), NULLIF(TRIM(m3."SEROM3"), ''), '')) as chassis_no,
@@ -5321,8 +5323,7 @@ def get_apm136_subfile_orders(
         LEFT JOIN iszdta."BIKOT3" ot3 ON ot3."ORDOT3" = m3."ORDOM3" AND ot3."SEQOT3" = m3."SEQOM3"
         LEFT JOIN iszdta."BIKSTY" sty ON TRIM(sty."SERSTY") = TRIM(COALESCE(NULLIF(TRIM(ot3."SEROT3"), ''), NULLIF(TRIM(m3."SEROM3"), ''), ''))
         LEFT JOIN iszdta."BIKVM1" v ON TRIM(m3."VNOOM3") = TRIM(v."VNOVM1")
-        LEFT JOIN iszdta."BIKOM4" m4 ON m4."RDCOM4" = m3."DCDOM3" 
-                                       AND m4."RDNOM4" = m3."ORDOM3" 
+        LEFT JOIN iszdta."BIKOM4" m4 ON m4."RDNOM4" = m3."ORDOM3" 
                                        AND m4."RSEOM4" = m3."SEQOM3" 
                                        AND m4."DCDOM4" = '614'
         WHERE {where_sql}
@@ -5347,6 +5348,7 @@ def get_apm136_subfile_orders(
         orders.append({
             "po_no": po_int,
             "seq_no": int(r["seq_no"]),
+            "doc_code": r["doc_code"] or "502",
             "po_no_display": f"{po_int:06d}",
             "po_date": po_date_int,
             "po_date_formatted": po_date_disp,
@@ -5390,6 +5392,7 @@ def issue_apm136_rv(
     # Insert into BIKOM4 for each selected item
     for idx, itm in enumerate(order_items, start=1):
         po_dt = int(itm.po_date) if itm.po_date else receipt_date_int
+        doc_code = (itm.doc_code or "502").strip()[:3]
         sql_insert_m4 = text("""
             INSERT INTO iszdta."BIKOM4" (
                 "STSOM4", "YAROM4", "CMPOM4", "BRNOM4", "DCDOM4", "DNOOM4", "SEQOM4",
@@ -5398,9 +5401,9 @@ def issue_apm136_rv(
                 "RDCOM4", "RDNOM4", "RSEOM4", "RDTOM4", "DDTOM4", "USROM4"
             ) VALUES (
                 'A', :yr, :cmp, :brn, '614', :receipt_no, :seq,
-                :dod, :dep, '502', :inv_no, 1, :ser, :vno,
+                :dod, :dep, :dcd, :inv_no, 1, :ser, :vno,
                 :prd, 1, 1, :uc1, :ac1, :twh,
-                '502', :po_no, :po_seq, :podt, :ddt, 'ADMIN'
+                :dcd, :po_no, :po_seq, :podt, :ddt, 'ADMIN'
             )
         """)
         db.execute(sql_insert_m4, {
@@ -5411,6 +5414,7 @@ def issue_apm136_rv(
             "seq": idx,
             "dod": receipt_date_int,
             "dep": dept,
+            "dcd": doc_code,
             "inv_no": req.invoice_no.strip()[:15],
             "ser": itm.chassis_no.strip()[:20],
             "vno": req.vendor_code.strip()[:5],
@@ -5430,7 +5434,7 @@ def issue_apm136_rv(
             SET "QR1OM3" = COALESCE("QO1OM3", 1),
                 "RECOM3" = 'R',
                 "RDTOM3" = :rdt
-            WHERE "DCDOM3" = '502' AND "ORDOM3" = :po_no AND "SEQOM3" = :seq_no
+            WHERE "ORDOM3" = :po_no AND "SEQOM3" = :seq_no
         """)
         db.execute(sql_update_om3, {
             "rdt": receipt_date_int,
