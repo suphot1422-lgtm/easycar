@@ -430,21 +430,24 @@ export const MENU_SYSTEMS: SystemSection[] = [
             "label": "เลือกใบอนุมัติจ่ายเงิน ส่งสำนักงานใหญ่",
             "fullLabel": "เลือกใบอนุมัติจ่ายเงิน ส่งสำนักงานใหญ่ (APM180C)",
             "code": "APM180C",
-            "href": "/disbursement/apm180c"
+            "href": "/disbursement/apm180c",
+            "hidden": true
           },
           {
             "id": "payment_disbursement-cat-1-item-3",
             "label": "จัดทำเอกสารใบอนุม้ตืจ่าย ที่ผ่านแล้ว",
             "fullLabel": "จัดทำเอกสารใบอนุม้ตืจ่าย ที่ผ่านแล้ว (APM190C)",
             "code": "APM190C",
-            "href": "/disbursement/apm190c"
+            "href": "/disbursement/apm190c",
+            "hidden": true
           },
           {
             "id": "payment_disbursement-cat-1-item-4",
             "label": "เลือกใบอนุมัติจ่าย ที่โอนผ่านธนาคารแล้ว",
             "fullLabel": "เลือกใบอนุมัติจ่าย ที่โอนผ่านธนาคารแล้ว (APM195C)",
             "code": "APM195C",
-            "href": "/disbursement/apm195c"
+            "href": "/disbursement/apm195c",
+            "hidden": true
           },
           {
             "id": "payment_disbursement-cat-1-item-5",

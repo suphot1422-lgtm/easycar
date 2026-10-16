@@ -28,7 +28,7 @@ export default function System3Page() {
               {system.name}
             </h1>
             <p className="text-xs text-slate-500 mt-0.5">
-              โครงสร้างระบบงาน AS/400 (รวม {system.categories.length} หมวดหมู่, {system.categories.reduce((acc, c) => acc + c.items.length, 0)} รายการ)
+              โครงสร้างระบบงาน AS/400 (รวม {system.categories.length} หมวดหมู่, {system.categories.reduce((acc, c) => acc + c.items.filter(i => !i.hidden).length, 0)} รายการ)
             </p>
           </div>
         </div>
@@ -43,11 +43,11 @@ export default function System3Page() {
                 {cat.name}
               </CardTitle>
               <CardDescription className="text-xs text-slate-500">
-                จำนวน {cat.items.length} รายการ
+                จำนวน {cat.items.filter(i => !i.hidden).length} รายการ
               </CardDescription>
             </CardHeader>
             <CardContent className="pt-3 divide-y divide-slate-100">
-              {cat.items.map((item) => (
+              {cat.items.filter(i => !i.hidden).map((item) => (
                 <Link
                   key={item.id}
                   href={item.href}
