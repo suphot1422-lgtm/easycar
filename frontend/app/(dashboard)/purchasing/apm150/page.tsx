@@ -156,6 +156,8 @@ export default function APM150Page() {
   const [formProcessDate, setFormProcessDate] = useState("12/10/26")
   const [formDocNo, setFormDocNo] = useState<number>(0)
   const [isEditMode, setIsEditMode] = useState(false)
+  const [previewDocNo, setPreviewDocNo] = useState<number | null>(null)
+  const [previewBookCode, setPreviewBookCode] = useState<string>("611")
 
   // Doc Type & Action
   const [formDocType, setFormDocType] = useState<"25" | "23">("25") // 25=Credit Note, 23=Debit Note
@@ -356,6 +358,34 @@ export default function APM150Page() {
       setFormTotalAdjustAmount(formTaxInvAmt)
     }
   }, [formTaxInvAmt, formVatFlag, formVatRate])
+
+  // Next Doc No Preview (AS/400 GENVOU logic: 611 car vs 614 non-car from BIKNB1)
+  useEffect(() => {
+    if (viewMode === "wizard" && !isEditMode) {
+      const fetchPreview = async () => {
+        try {
+          const params = new URLSearchParams({
+            company_code: formCompany,
+            branch_code: formBranch,
+            process_date: formProcessDate,
+            department_code: formDeptCode,
+            product_type: formProductType,
+          })
+          const res = await fetch(`${API_BASE}/api/purchasing/apm150/next-doc-no?${params.toString()}`)
+          if (res.ok) {
+            const data = await res.json()
+            if (data.success) {
+              setPreviewDocNo(data.next_doc_no)
+              setPreviewBookCode(data.book_code)
+            }
+          }
+        } catch (err) {
+          console.error("Error fetching preview doc no:", err)
+        }
+      }
+      fetchPreview()
+    }
+  }, [viewMode, isEditMode, formCompany, formBranch, formProcessDate, formDeptCode, formProductType])
 
   // Open Create Wizard
   const handleOpenCreateWizard = () => {
@@ -911,6 +941,7 @@ export default function APM150Page() {
         vendor_code: formVendorCode,
         vendor_name: formVendorName,
         department_code: formDeptCode,
+        product_type: formProductType,
         warehouse_code: formWarehouse,
         tax_inv_no: formTaxInvNo,
         tax_inv_date: formTaxInvDate,
@@ -1797,7 +1828,23 @@ export default function APM150Page() {
                         "font-mono text-sm",
                         isEditMode ? "text-red-700 dark:text-red-400 font-bold" : "text-blue-600 dark:text-blue-400"
                       )}>
-                        {isEditMode && formDocNo ? `#${formDocNo}` : "(สร้างอัตโนมัติเมื่อบันทึก)"}
+                        {isEditMode && formDocNo ? (
+                          `#${formDocNo}`
+                        ) : previewDocNo ? (
+                          <span className="inline-flex items-center gap-1.5 font-mono">
+                            <span className="font-bold text-blue-700 dark:text-blue-400">#{previewDocNo}</span>
+                            <Badge variant="outline" className={cn(
+                              "text-[10px] font-semibold px-2 py-0.5 rounded-full border",
+                              previewBookCode === "611"
+                                ? "bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/40 dark:text-blue-300 dark:border-blue-800"
+                                : "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800"
+                            )}>
+                              {previewBookCode === "611" ? "เล่ม 611 (รถยนต์)" : "เล่ม 614 (ทั่วไป/อะไหล่)"}
+                            </Badge>
+                          </span>
+                        ) : (
+                          "(สร้างอัตโนมัติเมื่อบันทึก)"
+                        )}
                       </strong>
                       {isEditMode && (
                         <Badge variant="outline" className="bg-amber-50 text-amber-800 border-amber-300 dark:bg-amber-950/40 dark:text-amber-300 text-[10px] font-bold">
@@ -2614,7 +2661,18 @@ export default function APM150Page() {
                       "font-mono font-bold",
                       isEditMode ? "text-red-700 dark:text-red-400" : "text-blue-600 dark:text-blue-400"
                     )}>
-                      {isEditMode && formDocNo ? `#${formDocNo}` : "(สร้างอัตโนมัติเมื่อบันทึก)"}
+                      {isEditMode && formDocNo ? (
+                        `#${formDocNo}`
+                      ) : previewDocNo ? (
+                        <span className="inline-flex items-center gap-1 font-mono">
+                          <span className="text-blue-700 dark:text-blue-400 font-bold">#{previewDocNo}</span>
+                          <span className="text-[10px] font-medium text-slate-500">
+                            ({previewBookCode === "611" ? "611-รถยนต์" : "614-ทั่วไป"})
+                          </span>
+                        </span>
+                      ) : (
+                        "(สร้างอัตโนมัติเมื่อบันทึก)"
+                      )}
                     </strong>
                   </div>
 

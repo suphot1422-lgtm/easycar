@@ -2449,6 +2449,7 @@ class APM150NoteCreate(BaseModel):
     vat_flag: Optional[str] = "Y"
     vat_rate: Optional[float] = 7.0
     narrative: Optional[str] = ""
+    product_type: Optional[str] = "CAR"
 
 
 class APM150WorkflowItem(BaseModel):
@@ -2489,6 +2490,7 @@ class APM150WorkflowRequest(BaseModel):
     vendor_code: str
     vendor_name: Optional[str] = ""
     department_code: str = "01"
+    product_type: Optional[str] = "CAR"
     warehouse_code: Optional[str] = "GD1"
     tax_inv_no: Optional[str] = ""
     tax_inv_date: Optional[str] = ""
@@ -2818,19 +2820,28 @@ def get_apm150_note_detail(
     }
 
 
-def get_next_apm150_doc_no(db: Session, company_code: str, proc_date_num: int) -> int:
+def get_or_allocate_apm150_doc_no(
+    db: Session,
+    company_code: str = "99",
+    branch_code: str = "00",
+    proc_date_num: int = 261016,
+    is_car: bool = True,
+    commit_increment: bool = True,
+) -> int:
     """
-    Generate next Document Number (DNORT1) matching AS/400 BIKNB1 logic:
-    Month 01 -> 10001 - 19999
-    Month 02 -> 20001 - 29999
-    ...
-    Month 06 -> 60001 - 69999
-    ...
-    Month 10 -> 100001 - 109999
-    Month 11 -> 110001 - 119999
-    Month 12 -> 120001 - 129999
+    Generate next Document Number (DNORT1) matching AS/400 GENVOU/ADDVOU & BIKNB1 logic:
+    - Car (ACCFA = 'Y'): Book Code (DCDNB1) = '611'
+    - Non-Car (ACCFA = 'N'): Book Code (DCDNB1) = '614'
+    - Month (01-12) and Year (YY) parsed from proc_date_num
+    - Reads N01NB1 - N12NB1 from iszdta."BIKNB1"
+    - If commit_increment == True, increments N{month}NB1 and updates BIKNB1
     """
     s_date = str(proc_date_num).zfill(6)
+    try:
+        year = int(s_date[:2])
+    except (ValueError, IndexError):
+        year = 26
+
     try:
         month = int(s_date[2:4])
     except (ValueError, IndexError):
@@ -2838,18 +2849,183 @@ def get_next_apm150_doc_no(db: Session, company_code: str, proc_date_num: int) -
 
     if month < 1 or month > 12:
         month = 10
+    if year < 1:
+        year = 26
 
+    cmp_code = (company_code or "99").strip()[:2]
+    brn_code = (branch_code or "00").strip()[:2]
+    book_code = "611" if is_car else "614"
+    col_name = f"N{month:02d}NB1"
     base_no = month * 10000
-    min_no = base_no
-    max_no = base_no + 9999
 
-    sql = text("""
-        SELECT COALESCE(MAX("DNORT1"), :base_no) + 1 AS next_no
-        FROM iszdta."BIKRT1"
-        WHERE "DNORT1" >= :min_no AND "DNORT1" <= :max_no
+    # 1. Query BIKNB1 for current running number
+    lock_clause = "FOR UPDATE" if commit_increment else ""
+    sql_check = text(f"""
+        SELECT "{col_name}" AS cur_val
+        FROM iszdta."BIKNB1"
+        WHERE TRIM("CMPNB1") = :cmp
+          AND TRIM("BRNNB1") = :brn
+          AND TRIM("DCDNB1") = :book_code
+          AND "YARNB1" = :year
+        {lock_clause}
     """)
-    res = db.execute(sql, {"base_no": base_no, "min_no": min_no, "max_no": max_no}).scalar()
-    return int(res or (base_no + 1))
+    row = db.execute(sql_check, {
+        "cmp": cmp_code,
+        "brn": brn_code,
+        "book_code": book_code,
+        "year": year
+    }).mappings().fetchone()
+
+    cur_no = None
+    if row and row["cur_val"] is not None and row["cur_val"] > 0:
+        cur_no = int(row["cur_val"])
+    else:
+        # Check if row exists in BIKNB1 at all
+        sql_exists = text("""
+            SELECT 1 FROM iszdta."BIKNB1"
+            WHERE TRIM("CMPNB1") = :cmp
+              AND TRIM("BRNNB1") = :brn
+              AND TRIM("DCDNB1") = :book_code
+              AND "YARNB1" = :year
+        """)
+        exists = db.execute(sql_exists, {
+            "cmp": cmp_code,
+            "brn": brn_code,
+            "book_code": book_code,
+            "year": year
+        }).scalar()
+
+        if not exists:
+            # Insert initial control record into BIKNB1
+            sql_insert_nb1 = text("""
+                INSERT INTO iszdta."BIKNB1" (
+                    "CMPNB1", "BRNNB1", "DCDNB1", "YARNB1", "STSNB1",
+                    "N01NB1", "N02NB1", "N03NB1", "N04NB1", "N05NB1", "N06NB1",
+                    "N07NB1", "N08NB1", "N09NB1", "N10NB1", "N11NB1", "N12NB1"
+                ) VALUES (
+                    :cmp, :brn, :book_code, :year, 'A',
+                    10000, 20000, 30000, 40000, 50000, 60000,
+                    70000, 80000, 90000, 100000, 110000, 120000
+                )
+            """)
+            try:
+                db.execute(sql_insert_nb1, {
+                    "cmp": cmp_code,
+                    "brn": brn_code,
+                    "book_code": book_code,
+                    "year": year
+                })
+            except Exception:
+                pass
+
+        # Check existing max in BIKRT1
+        sql_rt1 = text("""
+            SELECT COALESCE(MAX("DNORT1"), :base_no) AS max_rt1
+            FROM iszdta."BIKRT1"
+            WHERE "DNORT1" >= :min_no AND "DNORT1" <= :max_no
+              AND TRIM("CMPRT1") = :cmp
+        """)
+        max_rt1 = db.execute(sql_rt1, {
+            "base_no": base_no,
+            "min_no": base_no,
+            "max_no": base_no + 9999,
+            "cmp": cmp_code
+        }).scalar() or base_no
+        cur_no = max(int(max_rt1), base_no)
+
+    next_no = cur_no + 1
+
+    # Ensure no collision with BIKRT1
+    while True:
+        exists_in_rt1 = db.execute(text("""
+            SELECT 1 FROM iszdta."BIKRT1"
+            WHERE "DNORT1" = :check_no AND TRIM("CMPRT1") = :cmp
+        """), {"check_no": next_no, "cmp": cmp_code}).scalar()
+        if not exists_in_rt1:
+            break
+        next_no += 1
+
+    if commit_increment:
+        sql_update = text(f"""
+            UPDATE iszdta."BIKNB1"
+            SET "{col_name}" = :next_no
+            WHERE TRIM("CMPNB1") = :cmp
+              AND TRIM("BRNNB1") = :brn
+              AND TRIM("DCDNB1") = :book_code
+              AND "YARNB1" = :year
+        """)
+        db.execute(sql_update, {
+            "next_no": next_no,
+            "cmp": cmp_code,
+            "brn": brn_code,
+            "book_code": book_code,
+            "year": year
+        })
+
+    return next_no
+
+
+def get_next_apm150_doc_no(
+    db: Session,
+    company_code: str,
+    proc_date_num: int,
+    is_car: bool = True,
+    branch_code: str = "00"
+) -> int:
+    return get_or_allocate_apm150_doc_no(
+        db,
+        company_code=company_code,
+        branch_code=branch_code,
+        proc_date_num=proc_date_num,
+        is_car=is_car,
+        commit_increment=True
+    )
+
+
+@router.get("/apm150/next-doc-no")
+def get_apm150_next_doc_no_preview(
+    company_code: str = Query("99"),
+    branch_code: str = Query("00"),
+    process_date: str = Query(""),
+    department_code: str = Query("01"),
+    product_type: str = Query("CAR"),
+    db: Session = Depends(get_db),
+):
+    """
+    Preview next Document Number (DNORT1) according to AS/400 GENVOU logic:
+    - CAR / Dept 01 -> Book 611
+    - Non-CAR / Parts -> Book 614
+    - Does NOT commit increment to BIKNB1 (read-only preview).
+    """
+    proc_date_num = parse_date_to_yymmdd(process_date) if process_date else 261016
+    if not proc_date_num:
+        proc_date_num = 261016
+
+    is_car = (product_type.upper() == "CAR" or department_code.strip() == "01")
+    book_code = "611" if is_car else "614"
+
+    next_no = get_or_allocate_apm150_doc_no(
+        db,
+        company_code=company_code,
+        branch_code=branch_code,
+        proc_date_num=proc_date_num,
+        is_car=is_car,
+        commit_increment=False
+    )
+
+    s_date = str(proc_date_num).zfill(6)
+    year = int(s_date[:2])
+    month = int(s_date[2:4])
+
+    return {
+        "success": True,
+        "next_doc_no": next_no,
+        "book_code": book_code,
+        "book_label": f"เล่มรถยนต์ ({book_code})" if is_car else f"เล่มไม่ใช่รถยนต์ ({book_code})",
+        "is_car": is_car,
+        "period_month": month,
+        "period_year": year
+    }
 
 
 @router.post("/apm150/notes")
@@ -2866,8 +3042,19 @@ def create_apm150_note(
 
     ref_date_num = parse_date_to_yymmdd(req.ref_doc_date) if req.ref_doc_date else 0
 
-    # Get Next Document Number (DNORT1) matching AS/400 Month Standard
-    next_doc_no = get_next_apm150_doc_no(db, req.company_code, proc_date_num)
+    # Get Next Document Number (DNORT1) matching AS/400 BIKNB1 Standard
+    is_car = (
+        (getattr(req, "product_type", None) and req.product_type.upper() == "CAR")
+        or req.department_code.strip() == "01"
+    )
+    next_doc_no = get_or_allocate_apm150_doc_no(
+        db,
+        company_code=req.company_code,
+        branch_code=req.branch_code,
+        proc_date_num=proc_date_num,
+        is_car=is_car,
+        commit_increment=True
+    )
 
     sql_insert_rt1 = text("""
         INSERT INTO iszdta."BIKRT1" (
@@ -3244,12 +3431,20 @@ def save_apm150_workflow(
                 DELETE FROM iszdta."BIKIT1"
                 WHERE "DNOIT1" = :doc_no AND TRIM("CMPIT1") = :cmp
             """), {"doc_no": doc_no, "cmp": req.company_code.strip()[:2]})
-            db.execute(text("""
-                DELETE FROM iszdta."BIKPT1"
-                WHERE "DNOPT1" = :doc_no AND TRIM("CMPPT1") = :cmp
-            """), {"doc_no": doc_no, "cmp": req.company_code.strip()[:2]})
     else:
-        doc_no = get_next_apm150_doc_no(db, req.company_code, proc_date_num)
+        is_car = (
+            (getattr(req, "product_type", None) and req.product_type.upper() == "CAR")
+            or req.department_code.strip() == "01"
+            or any(bool(item.chassis_no and item.chassis_no.strip()) for item in req.items)
+        )
+        doc_no = get_or_allocate_apm150_doc_no(
+            db,
+            company_code=req.company_code,
+            branch_code=req.branch_code,
+            proc_date_num=proc_date_num,
+            is_car=is_car,
+            commit_increment=True
+        )
 
     fiscal_year = int(str(proc_date_num)[:2])
     doc_code = req.doc_code.strip() if req.doc_code else f"{req.doc_type}{req.action_type}"
