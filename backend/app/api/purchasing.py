@@ -3181,6 +3181,27 @@ def cancel_apm150_note(
     if cnt == 0:
         raise HTTPException(status_code=404, detail=f"ไม่พบเอกสาร #{doc_no}")
 
+    # Revert previous BIKYM1 balance adjustments from existing BIKRT1 settlements
+    sql_prev_rt1 = text("""
+        SELECT "RDNRT1", "AMTRT1", "VNORT1", "CMPRT1" FROM iszdta."BIKRT1"
+        WHERE "DNORT1" = :doc_no
+    """)
+    prev_rows = db.execute(sql_prev_rt1, {"doc_no": doc_no}).mappings().fetchall()
+    for pr in prev_rows:
+        if pr["RDNRT1"] and pr["AMTRT1"]:
+            sql_revert_ym1 = text("""
+                UPDATE iszdta."BIKYM1"
+                SET "BALYM1" = COALESCE("BALYM1", 0.0) + :amt,
+                    "PRCYM1" = ' '
+                WHERE TRIM("CMPYM1") = :cmp AND TRIM("VNOYM1") = :vno AND TRIM("DNOYM1") = :dno_ym1
+            """)
+            db.execute(sql_revert_ym1, {
+                "amt": float(pr["AMTRT1"]),
+                "cmp": (pr["CMPRT1"] or "99").strip()[:2],
+                "vno": (pr["VNORT1"] or "").strip()[:5],
+                "dno_ym1": pr["RDNRT1"].strip(),
+            })
+
     sql_cancel = text(f"""
         UPDATE iszdta."BIKRT1" rt1
         SET "STSRT1" = 'I'
@@ -3212,13 +3233,28 @@ def get_apm150_vendor_vouchers(
     company_code: str = Query("99"),
     branch_code: Optional[str] = Query(None),
     department: Optional[str] = Query(None),
+    edit_doc_no: Optional[int] = Query(None, description="Document number being edited to revert its balance in preview"),
     db: Session = Depends(get_db),
 ):
     """
     Get Pending Receipt Vouchers / Tax Invoices from BIKYM1 for Vendor (AS/400 SCRDA2 / SCRCT2)
+    If edit_doc_no is provided, restores previously cut amounts from BIKRT1 so the user can re-allocate.
     """
     v_code = vendor_code.strip()
     c_code = company_code.strip()
+
+    prev_cuts: Dict[str, float] = {}
+    if edit_doc_no and edit_doc_no > 0:
+        sql_prev = text("""
+            SELECT TRIM("RDNRT1") AS voucher_no, SUM(COALESCE("AMTRT1", 0.0)) AS cut_amt
+            FROM iszdta."BIKRT1"
+            WHERE "DNORT1" = :doc_no AND TRIM("CMPRT1") = :cmp
+            GROUP BY TRIM("RDNRT1")
+        """)
+        rows_prev = db.execute(sql_prev, {"doc_no": edit_doc_no, "cmp": c_code[:2]}).fetchall()
+        for r in rows_prev:
+            if r[0]:
+                prev_cuts[r[0].strip()] = float(r[1])
 
     conditions = ['TRIM(ym1."VNOYM1") = :v_code', 'TRIM(ym1."CMPYM1") = :c_code']
     params: Dict[str, Any] = {"v_code": v_code, "c_code": c_code}
@@ -3231,6 +3267,12 @@ def get_apm150_vendor_vouchers(
         params["dept"] = department.strip()
 
     where_clause = " AND ".join(conditions)
+
+    if prev_cuts:
+        params["prev_vouchers"] = tuple(prev_cuts.keys())
+        balance_filter = '(COALESCE(ym1."BALYM1", ym1."AMTYM1", 0.0) > 0 OR TRIM(ym1."DNOYM1") IN :prev_vouchers)'
+    else:
+        balance_filter = 'COALESCE(ym1."BALYM1", ym1."AMTYM1", 0.0) > 0'
 
     sql = text(f"""
         SELECT 
@@ -3248,7 +3290,7 @@ def get_apm150_vendor_vouchers(
         FROM iszdta."BIKYM1" ym1
         WHERE {where_clause}
           AND (TRIM(ym1."DCDYM1") = '602' OR TRIM(ym1."DCDYM1") LIKE '6%')
-          AND COALESCE(ym1."BALYM1", ym1."AMTYM1", 0.0) > 0
+          AND {balance_filter}
         ORDER BY ym1."IDTYM1" ASC, ym1."DNOYM1" ASC
     """)
 
@@ -3278,6 +3320,10 @@ def get_apm150_vendor_vouchers(
 
     results = []
     for r in rows:
+        v_no = (r["voucher_no"] or "").strip()
+        cut_amt = prev_cuts.get(v_no, 0.0)
+        curr_bal = float(r["balance"]) if float(r["balance"]) > 0 else float(r["orig_amount"])
+        restored_bal = round(curr_bal + cut_amt, 2)
         results.append({
             "rc_no": r["rc_no"],
             "company_code": r["company_code"],
@@ -3285,13 +3331,14 @@ def get_apm150_vendor_vouchers(
             "dept_code": r["dept_code"],
             "fiscal_year": r["fiscal_year"],
             "doc_code": r["doc_code"],
-            "voucher_no": r["voucher_no"],
+            "voucher_no": v_no,
             "doc_date": r["doc_date"],
             "doc_date_formatted": format_as400_date_2digit(r["doc_date"]),
             "due_date": r["due_date"],
             "due_date_formatted": format_as400_date_2digit(r["due_date"]),
             "amount": float(r["orig_amount"]),
-            "balance": float(r["balance"]) if float(r["balance"]) > 0 else float(r["orig_amount"]),
+            "balance": restored_bal,
+            "previous_cut_amount": cut_amt,
         })
 
     return {"success": True, "vouchers": results, "count": len(results)}
@@ -3478,6 +3525,10 @@ def save_apm150_workflow(
             db.execute(text("""
                 DELETE FROM iszdta."BIKIT1"
                 WHERE "DNOIT1" = :doc_no AND TRIM("CMPIT1") = :cmp
+            """), {"doc_no": doc_no, "cmp": req.company_code.strip()[:2]})
+            db.execute(text("""
+                DELETE FROM iszdta."BIKPT1"
+                WHERE "DNOPT1" = :doc_no AND TRIM("CMPPT1") = :cmp
             """), {"doc_no": doc_no, "cmp": req.company_code.strip()[:2]})
     else:
         is_car = (

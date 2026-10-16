@@ -8,7 +8,7 @@ import {
   Printer, AlertTriangle, Eye, Plus, Download,
   RotateCcw, FileText, Trash2, Calendar, Car, Package,
   CheckCircle2, Layers, FileCheck, ArrowRight,
-  Pencil, ShoppingCart, PackageCheck, Zap
+  Pencil, ShoppingCart, PackageCheck, Zap, AlertCircle
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -83,6 +83,7 @@ interface VoucherItem {
   amount: number
   balance: number
   allocated_amt: number
+  previous_cut_amount?: number
 }
 
 interface ReceivedVehicle {
@@ -464,21 +465,46 @@ export default function APM150Page() {
     setWizardStep(2)
     setVouchersLoading(true)
     try {
-      const res = await fetch(`${API_BASE}/api/purchasing/apm150/vendor-vouchers?vendor_code=${formVendorCode}&company_code=${formCompany}`)
+      const editDocParam = isEditMode && formDocNo ? `&edit_doc_no=${formDocNo}` : ""
+      const res = await fetch(`${API_BASE}/api/purchasing/apm150/vendor-vouchers?vendor_code=${formVendorCode}&company_code=${formCompany}${editDocParam}`)
       if (res.ok) {
         const data = await res.json()
-        const fetched: VoucherItem[] = (data.vouchers || []).map((v: any) => ({
-          ...v,
-          allocated_amt: 0
-        }))
+        const totalToAdjust = formTotalAdjustAmount || 0
+        let totalPreAllocated = 0
+
+        const fetched: VoucherItem[] = (data.vouchers || []).map((v: any) => {
+          const prevCut = Number(v.previous_cut_amount) || 0
+          if (isEditMode && prevCut > 0) {
+            const alloc = Math.min(prevCut, totalToAdjust)
+            totalPreAllocated += alloc
+            return {
+              ...v,
+              allocated_amt: alloc,
+              balance: Math.max(0, Math.round((Number(v.balance) - alloc) * 100) / 100),
+              previous_cut_amount: prevCut,
+            }
+          }
+          return {
+            ...v,
+            allocated_amt: 0,
+            previous_cut_amount: 0,
+          }
+        })
         setVouchers(fetched)
 
         // Set initial balance left & default refer
-        const totalToAdjust = formTotalAdjustAmount || 0
-        setBalanceLeft(totalToAdjust)
-        if (fetched.length > 0) {
+        const remainingLeft = Math.max(0, Math.round((totalToAdjust - totalPreAllocated) * 100) / 100)
+        setBalanceLeft(remainingLeft)
+
+        const prevCutVoucher = fetched.find(v => (v.previous_cut_amount || 0) > 0)
+        if (prevCutVoucher) {
+          setReferRcNo(prevCutVoucher.rc_no)
+          setAdjustInputAmt(0)
+          setAdjustInputStr("0.00")
+        } else if (fetched.length > 0) {
           setReferRcNo(fetched[0].rc_no)
-          setAdjustInputAmt(Math.min(totalToAdjust, fetched[0].balance))
+          setAdjustInputAmt(Math.min(remainingLeft, fetched[0].balance))
+          setAdjustInputStr(formatCurrency(Math.min(remainingLeft, fetched[0].balance)))
         }
       }
     } catch (err) {
@@ -866,14 +892,18 @@ export default function APM150Page() {
     updated[targetIdx] = {
       ...v,
       balance: Math.round((v.balance + allocated) * 100) / 100,
-      allocated_amt: 0
+      allocated_amt: 0,
+      previous_cut_amount: 0,
     }
     setVouchers(updated)
     const newLeft = Math.round((balanceLeft + allocated) * 100) / 100
     setBalanceLeft(newLeft)
     setReferRcNo(v.rc_no)
     updateAdjustAmount(Math.min(newLeft, v.balance + allocated))
-    setFeedbackMsg(null)
+    setFeedbackMsg({
+      type: "success",
+      text: `ยกเลิกการตัดยอดใบรับของ #${v.voucher_no} เรียบร้อยแล้ว (คืนค่ายอดตัด ${formatCurrency(allocated)} บาท พร้อมให้เลือกตัดใบใหม่)`
+    })
   }
 
   // F1: Process Amt.Bal With Advance (Auto-allocate sequentially)
@@ -909,7 +939,8 @@ export default function APM150Page() {
     const reset = vouchers.map(v => ({
       ...v,
       balance: Math.round((v.balance + (v.allocated_amt || 0)) * 100) / 100,
-      allocated_amt: 0
+      allocated_amt: 0,
+      previous_cut_amount: 0,
     }))
     setVouchers(reset)
     setBalanceLeft(formTotalAdjustAmount)
@@ -918,7 +949,10 @@ export default function APM150Page() {
       setReferRcNo(reset[0].rc_no)
       updateAdjustAmount(Math.min(formTotalAdjustAmount, reset[0].balance))
     }
-    setFeedbackMsg(null)
+    setFeedbackMsg({
+      type: "success",
+      text: `ล้างยอดตัดเดิมทั้งหมดเรียบร้อยแล้ว (ยอด ${formatCurrency(formTotalAdjustAmount)} บาท พร้อมให้จัดสรรใหม่)`
+    })
   }
 
   // F10 / Final Save: Save to PostgreSQL
@@ -1779,9 +1813,18 @@ export default function APM150Page() {
             </div>
           )}
 
-          {feedbackMsg && feedbackMsg.type === "error" && (
-            <div className="p-2 px-3 rounded-md text-xs flex items-center gap-2 shrink-0 bg-rose-50 text-rose-800 border border-rose-200 dark:bg-rose-950/50 dark:text-rose-300">
-              <AlertTriangle className="w-3.5 h-3.5 text-rose-600 shrink-0" />
+          {feedbackMsg && (
+            <div className={cn(
+              "p-2 px-3 rounded-md text-xs flex items-center gap-2 shrink-0 border",
+              feedbackMsg.type === "error"
+                ? "bg-rose-50 text-rose-800 border-rose-200 dark:bg-rose-950/50 dark:text-rose-300"
+                : "bg-emerald-50 text-emerald-800 border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-300"
+            )}>
+              {feedbackMsg.type === "error" ? (
+                <AlertTriangle className="w-3.5 h-3.5 text-rose-600 shrink-0" />
+              ) : (
+                <Check className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+              )}
               <span>{feedbackMsg.text}</span>
             </div>
           )}
@@ -2508,6 +2551,32 @@ export default function APM150Page() {
                 </div>
               </div>
 
+              {/* Alert banner for Edit Mode with existing allocations */}
+              {isEditMode && vouchers.some(v => (v.previous_cut_amount || 0) > 0) && (
+                <div className="bg-amber-50/95 dark:bg-amber-950/50 border border-amber-300 dark:border-amber-700/70 rounded-lg px-3 py-2 flex items-center justify-between gap-3 text-xs shrink-0 shadow-2xs">
+                  <div className="flex items-center gap-2 text-amber-950 dark:text-amber-200">
+                    <AlertCircle className="w-4 h-4 shrink-0 text-amber-600" />
+                    <span>
+                      <strong>โหมดแก้ไขเอกสาร #{formDocNo}:</strong> เอกสารนี้มีการตัดยอดเดิมไว้ที่ใบรับของ{" "}
+                      <strong className="font-mono text-blue-700 dark:text-blue-400 underline">
+                        {vouchers.filter(v => (v.previous_cut_amount || 0) > 0).map(v => v.voucher_no).join(", ")}
+                      </strong>
+                      {" "}(ยอดรวม {formatCurrency(vouchers.reduce((acc, v) => acc + (v.previous_cut_amount || 0), 0))} บาท)
+                      {" "}— หากต้องการเปลี่ยนตัวตัด ให้กดปุ่ม <strong>[ยกเลิกตัด]</strong> ที่แถวเดิม หรือกดปุ่ม <strong>[ล้างยอดตัดเดิม (F4)]</strong> เพื่อคืนค่าแล้วเลือกใบใหม่
+                    </span>
+                  </div>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={handleResetAllocations}
+                    className="h-6.5 px-2.5 text-[11px] font-semibold bg-white hover:bg-amber-100 text-amber-800 border-amber-300 shrink-0 shadow-2xs gap-1.5"
+                  >
+                    <RotateCcw className="w-3 h-3 text-amber-600" />
+                    ล้างยอดตัดเดิม (F4)
+                  </Button>
+                </div>
+              )}
+
               {/* Subfile 02: Table of Open Receipt Vouchers (Image 5 & SSM210 Style) */}
               <div className="bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 p-2.5 shadow-2xs space-y-1.5 flex flex-col flex-1 min-h-[220px] overflow-hidden">
                 
@@ -2585,7 +2654,19 @@ export default function APM150Page() {
                                 {v.fiscal_year}
                               </TableCell>
                               <TableCell className={cn("font-bold py-0.5 px-1.5 font-mono", isSelected ? "text-white" : "text-blue-700 dark:text-blue-400")}>
-                                {v.voucher_no}
+                                <div className="flex items-center gap-1.5">
+                                  <span>{v.voucher_no}</span>
+                                  {isEditMode && (v.previous_cut_amount || 0) > 0 && (
+                                    <span className={cn(
+                                      "text-[9px] px-1 py-0.2 rounded font-sans font-bold border",
+                                      isSelected
+                                        ? "bg-amber-400 text-slate-900 border-amber-300"
+                                        : "bg-amber-100 text-amber-800 dark:bg-amber-900/60 dark:text-amber-300 border-amber-300"
+                                    )}>
+                                      ตัดเดิม
+                                    </span>
+                                  )}
+                                </div>
                               </TableCell>
                               <TableCell className={cn("text-center py-0.5 px-1 font-mono", isSelected ? "text-white" : "text-slate-700")}>
                                 {v.doc_date_formatted}
@@ -2617,7 +2698,7 @@ export default function APM150Page() {
                                         ? "bg-rose-500 text-white border-rose-400 hover:bg-rose-600"
                                         : "text-rose-600 border-rose-300 hover:bg-rose-50"
                                     )}
-                                    title="ยกเลิกการตัดยอดใบนี้"
+                                    title="ยกเลิกการตัดยอดใบนี้ และคืนค่ายอดตัดเพื่อเลือกใหม่"
                                   >
                                     ยกเลิกตัด
                                   </Button>
@@ -2626,17 +2707,28 @@ export default function APM150Page() {
                                     size="sm"
                                     onClick={(e) => {
                                       e.stopPropagation()
+                                      if (balanceLeft <= 0) {
+                                        setFeedbackMsg({
+                                          type: "error",
+                                          text: isEditMode && vouchers.some(item => item.allocated_amt > 0)
+                                            ? "ยอดตัดถูกจัดสรรไว้แล้ว หากต้องการเปลี่ยนตัวตัด กรุณากดปุ่ม [ยกเลิกตัด] ที่แถวเดิม หรือกดปุ่ม [ล้างยอดตัดเดิม (F4)] เพื่อคืนค่ายอดก่อน"
+                                            : "ยอดเงินใบลดหนี้ถูกตัดครบถ้วนแล้ว ไม่มียอดคงค้างเหลือให้ตัด"
+                                        })
+                                        return
+                                      }
                                       setReferRcNo(v.rc_no)
                                       handleAllocateVoucher(v.rc_no)
                                     }}
-                                    disabled={balanceLeft <= 0 || v.balance <= 0}
+                                    disabled={v.balance <= 0}
                                     className={cn(
                                       "h-5 px-2 text-[10px] font-semibold transition-all shadow-2xs",
                                       isSelected
                                         ? "bg-white text-blue-700 hover:bg-blue-50 border border-white"
+                                        : balanceLeft <= 0
+                                        ? "bg-slate-100 text-slate-400 border border-slate-200 hover:bg-slate-200"
                                         : "bg-blue-600 hover:bg-blue-700 text-white"
                                     )}
-                                    title="คลิกเพื่อตัดยอดใบนี้ทันที"
+                                    title={balanceLeft <= 0 ? "ยอดเงินถูกตัดครบแล้ว (กดยกเลิกตัดที่แถวเดิมเพื่อเลือกใบนี้แทน)" : "คลิกเพื่อตัดยอดใบนี้ทันที"}
                                   >
                                     ตัดยอด
                                   </Button>
@@ -2709,10 +2801,17 @@ export default function APM150Page() {
                   </div>
                   <div className="flex items-center gap-2 text-xs">
                     {balanceLeft === 0 ? (
-                      <span className="text-emerald-700 dark:text-emerald-400 font-bold flex items-center gap-1 text-[11px]">
-                        <Check className="w-3.5 h-3.5" />
-                        <span>ตัดยอดครบถ้วน 100% พร้อมบันทึกข้อมูลสมบูรณ์</span>
-                      </span>
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="text-emerald-700 dark:text-emerald-400 font-bold flex items-center gap-1 text-[11px]">
+                          <Check className="w-3.5 h-3.5" />
+                          <span>ตัดยอดครบถ้วน 100% พร้อมบันทึกข้อมูลสมบูรณ์</span>
+                        </span>
+                        {isEditMode && vouchers.some(v => v.allocated_amt > 0) && (
+                          <span className="text-[10px] text-slate-500">
+                            (หากต้องการเปลี่ยนตัวตัด ให้กดปุ่ม [ยกเลิกตัด] หรือกด [F4])
+                          </span>
+                        )}
+                      </div>
                     ) : (
                       <span className="text-amber-700 dark:text-amber-400 font-bold text-[11px]">
                         ⚠ ยังมียอดคงค้างที่ยังไม่ได้ตัดอีก {formatCurrency(balanceLeft)} บาท
