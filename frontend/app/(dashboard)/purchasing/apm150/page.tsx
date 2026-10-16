@@ -1670,46 +1670,12 @@ export default function APM150Page() {
                     </div>
                   </div>
 
-                  {/* Row 1: Document Type, Product Type & Action (AS/400 Prompt Options) */}
-                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-3 p-2.5 bg-slate-50 dark:bg-slate-800/40 rounded border border-slate-200 dark:border-slate-800">
+                  {/* Row 1: Product Type, Document Type & Action (AS/400 Prompt Options with Distinct Pastel Groups) */}
+                  <div className="grid grid-cols-1 md:grid-cols-12 gap-2.5">
                     
-                    {/* 1. Document Type (lg:col-span-4) */}
-                    <div className="lg:col-span-4">
-                      <label className="font-semibold text-slate-700 dark:text-slate-300 block mb-1 text-[11px]">
-                        ประเภทเอกสาร:
-                      </label>
-                      <div className="grid grid-cols-2 gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => setFormDocType("25")}
-                          className={`h-7 px-2 rounded text-xs font-semibold flex items-center justify-center gap-1 border transition-all ${
-                            formDocType === "25"
-                              ? "bg-purple-600 text-white border-purple-600 shadow-xs"
-                              : "bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-300 hover:bg-slate-100"
-                          }`}
-                        >
-                          <span>25 — ใบลดหนี้</span>
-                          {formDocType === "25" && <Check className="w-3.5 h-3.5" />}
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() => setFormDocType("23")}
-                          className={`h-7 px-2 rounded text-xs font-semibold flex items-center justify-center gap-1 border transition-all ${
-                            formDocType === "23"
-                              ? "bg-amber-600 text-white border-amber-600 shadow-xs"
-                              : "bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-300 hover:bg-slate-100"
-                          }`}
-                        >
-                          <span>23 — ใบเพิ่มหนี้</span>
-                          {formDocType === "23" && <Check className="w-3.5 h-3.5" />}
-                        </button>
-                      </div>
-                    </div>
-
-                    {/* 2. Product Type (Car vs Other - AS/400 SCRR01 Product To Process) (lg:col-span-3) */}
-                    <div className="lg:col-span-3">
-                      <label className="font-semibold text-slate-700 dark:text-slate-300 block mb-1 text-[11px]">
+                    {/* 1. ประเภทสินค้า (Product Type) - Pastel Sky */}
+                    <div className="col-span-12 md:col-span-4 lg:col-span-3 p-2 rounded-lg border border-sky-200/80 dark:border-sky-800/50 bg-sky-50/70 dark:bg-sky-950/20 shadow-2xs">
+                      <label className="font-semibold text-sky-900 dark:text-sky-200 block mb-1 text-[11px]">
                         ประเภทสินค้า (Product Type):
                       </label>
                       <div className="grid grid-cols-2 gap-1.5">
@@ -1722,7 +1688,7 @@ export default function APM150Page() {
                           className={`h-7 px-2 rounded text-xs font-semibold flex items-center justify-center gap-1 border transition-all ${
                             formProductType === "CAR"
                               ? "bg-blue-600 text-white border-blue-600 shadow-xs"
-                              : "bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-300 hover:bg-slate-100"
+                              : "bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-sky-200/90 dark:border-slate-700 hover:bg-sky-100/50"
                           }`}
                         >
                           <Car className="w-3.5 h-3.5" />
@@ -1739,7 +1705,7 @@ export default function APM150Page() {
                           className={`h-7 px-2 rounded text-xs font-semibold flex items-center justify-center gap-1 border transition-all ${
                             formProductType === "OTHER"
                               ? "bg-indigo-600 text-white border-indigo-600 shadow-xs"
-                              : "bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-300 hover:bg-slate-100"
+                              : "bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-sky-200/90 dark:border-slate-700 hover:bg-sky-100/50"
                           }`}
                         >
                           <Package className="w-3.5 h-3.5" />
@@ -1749,9 +1715,43 @@ export default function APM150Page() {
                       </div>
                     </div>
 
-                    {/* 3. Action Selection (1-Adj.Cost, 3-Goods Ret, 4-Cancel RV) (lg:col-span-5) */}
-                    <div className="lg:col-span-5">
-                      <label className="font-semibold text-slate-700 dark:text-slate-300 block mb-1 text-[11px]">
+                    {/* 2. ประเภทเอกสาร (Document Type) - Pastel Purple */}
+                    <div className="col-span-12 md:col-span-4 lg:col-span-4 p-2 rounded-lg border border-purple-200/80 dark:border-purple-800/50 bg-purple-50/70 dark:bg-purple-950/20 shadow-2xs">
+                      <label className="font-semibold text-purple-900 dark:text-purple-200 block mb-1 text-[11px]">
+                        ประเภทเอกสาร:
+                      </label>
+                      <div className="grid grid-cols-2 gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => setFormDocType("25")}
+                          className={`h-7 px-2 rounded text-xs font-semibold flex items-center justify-center gap-1 border transition-all ${
+                            formDocType === "25"
+                              ? "bg-purple-600 text-white border-purple-600 shadow-xs"
+                              : "bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-purple-200/90 dark:border-slate-700 hover:bg-purple-100/50"
+                          }`}
+                        >
+                          <span>25 — ใบลดหนี้</span>
+                          {formDocType === "25" && <Check className="w-3.5 h-3.5" />}
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => setFormDocType("23")}
+                          className={`h-7 px-2 rounded text-xs font-semibold flex items-center justify-center gap-1 border transition-all ${
+                            formDocType === "23"
+                              ? "bg-amber-600 text-white border-amber-600 shadow-xs"
+                              : "bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-purple-200/90 dark:border-slate-700 hover:bg-purple-100/50"
+                          }`}
+                        >
+                          <span>23 — ใบเพิ่มหนี้</span>
+                          {formDocType === "23" && <Check className="w-3.5 h-3.5" />}
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* 3. ลักษณะการทำรายการ (Action Selection) - Pastel Amber */}
+                    <div className="col-span-12 md:col-span-4 lg:col-span-5 p-2 rounded-lg border border-amber-200/80 dark:border-amber-800/50 bg-amber-50/70 dark:bg-amber-950/20 shadow-2xs">
+                      <label className="font-semibold text-amber-900 dark:text-amber-200 block mb-1 text-[11px]">
                         ลักษณะการทำรายการ:
                       </label>
                       <div className="grid grid-cols-3 gap-1">
@@ -1761,7 +1761,7 @@ export default function APM150Page() {
                           className={`h-7 px-1.5 rounded text-[11px] font-semibold flex items-center justify-center text-center border transition-all ${
                             formActionType === "1"
                               ? "bg-blue-600 text-white border-blue-600 shadow-xs"
-                              : "bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-300 hover:bg-slate-100"
+                              : "bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-amber-200/90 dark:border-slate-700 hover:bg-amber-100/50"
                           }`}
                         >
                           1 — ปรับราคา
@@ -1773,7 +1773,7 @@ export default function APM150Page() {
                           className={`h-7 px-1.5 rounded text-[11px] font-semibold flex items-center justify-center text-center border transition-all ${
                             formActionType === "3"
                               ? "bg-blue-600 text-white border-blue-600 shadow-xs"
-                              : "bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-300 hover:bg-slate-100"
+                              : "bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-amber-200/90 dark:border-slate-700 hover:bg-amber-100/50"
                           }`}
                         >
                           3 — ส่งคืนของ/รถ
@@ -1785,7 +1785,7 @@ export default function APM150Page() {
                           className={`h-7 px-1.5 rounded text-[11px] font-semibold flex items-center justify-center text-center border transition-all ${
                             formActionType === "4"
                               ? "bg-blue-600 text-white border-blue-600 shadow-xs"
-                              : "bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-300 hover:bg-slate-100"
+                              : "bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-amber-200/90 dark:border-slate-700 hover:bg-amber-100/50"
                           }`}
                         >
                           4 — ยกเลิกใบรับ
@@ -1866,12 +1866,6 @@ export default function APM150Page() {
                         <option value="001">001 — คลังสินค้าหลัก</option>
                       </select>
                     </div>
-                  </div>
-
-                  {/* Vendor Address Box (Matches bottom text of Image 3) */}
-                  <div className="p-2 px-2.5 bg-slate-50 dark:bg-slate-800/60 rounded border border-slate-200 dark:border-slate-700 text-[11px] text-slate-600 dark:text-slate-300 font-mono">
-                    <span className="font-bold text-slate-800 dark:text-slate-200">ที่อยู่ผู้จำหน่าย: </span>
-                    {formVendorAddress}
                   </div>
 
                   {/* Row 3: Tax Invoice Details */}
