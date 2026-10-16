@@ -499,8 +499,8 @@ export default function APM150Page() {
         const prevCutVoucher = fetched.find(v => (v.previous_cut_amount || 0) > 0)
         if (prevCutVoucher) {
           setReferRcNo(prevCutVoucher.rc_no)
-          setAdjustInputAmt(0)
-          setAdjustInputStr("0.00")
+          setAdjustInputAmt(prevCutVoucher.allocated_amt || 0)
+          setAdjustInputStr(formatCurrency(prevCutVoucher.allocated_amt || 0))
         } else if (fetched.length > 0) {
           setReferRcNo(fetched[0].rc_no)
           setAdjustInputAmt(Math.min(remainingLeft, fetched[0].balance))
@@ -874,10 +874,9 @@ export default function APM150Page() {
     setRunningNo(r => r + 1)
     setFeedbackMsg(null)
 
-    // Suggest next voucher with remaining balance
-    const nextIdx = (targetIdx + 1) < updated.length ? targetIdx + 1 : 0
-    setReferRcNo(updated[nextIdx].rc_no)
-    updateAdjustAmount(Math.min(newLeft, updated[nextIdx].balance))
+    // Keep selection on the current voucher that was just cut (Do NOT advance to next row)
+    setReferRcNo(v.rc_no)
+    updateAdjustAmount(updated[targetIdx].allocated_amt)
   }
 
   // Cancel allocation for a specific voucher
@@ -2630,7 +2629,7 @@ export default function APM150Page() {
                               key={`voucher-row-${v.rc_no}`}
                               onClick={() => {
                                 setReferRcNo(v.rc_no)
-                                updateAdjustAmount(Math.min(balanceLeft, v.balance))
+                                updateAdjustAmount(v.allocated_amt > 0 ? v.allocated_amt : Math.min(balanceLeft, v.balance))
                               }}
                               onDoubleClick={() => {
                                 setReferRcNo(v.rc_no)
@@ -2639,21 +2638,21 @@ export default function APM150Page() {
                               className={cn(
                                 "h-6.5 font-mono cursor-pointer transition-colors border-b select-none text-[11px]",
                                 isSelected
-                                  ? "bg-blue-600 text-white font-medium"
-                                  : "hover:bg-slate-50 dark:hover:bg-slate-800/40"
+                                  ? "!bg-blue-600 hover:!bg-blue-600 !text-white font-medium"
+                                  : "hover:!bg-transparent"
                               )}
                               title="คลิกเพื่อเลือกรายการ หรือ ดับเบิลคลิกเพื่อตัดยอดทันที"
                             >
-                              <TableCell className={cn("text-center py-0.5 px-1 font-mono", isSelected ? "text-white/80" : "text-slate-500")}>
+                              <TableCell className={cn("text-center py-0.5 px-1 font-mono", isSelected ? "!text-white/80" : "text-slate-500")}>
                                 {String(v.rc_no).padStart(4, "0")}
                               </TableCell>
-                              <TableCell className={cn("text-center py-0.5 px-1 font-mono", isSelected ? "text-white" : "text-slate-700")}>
+                              <TableCell className={cn("text-center py-0.5 px-1 font-mono", isSelected ? "!text-white" : "text-slate-700")}>
                                 {v.dept_code}
                               </TableCell>
-                              <TableCell className={cn("text-center py-0.5 px-1 font-mono", isSelected ? "text-white" : "text-slate-700")}>
+                              <TableCell className={cn("text-center py-0.5 px-1 font-mono", isSelected ? "!text-white" : "text-slate-700")}>
                                 {v.fiscal_year}
                               </TableCell>
-                              <TableCell className={cn("font-bold py-0.5 px-1.5 font-mono", isSelected ? "text-white" : "text-blue-700 dark:text-blue-400")}>
+                              <TableCell className={cn("font-bold py-0.5 px-1.5 font-mono", isSelected ? "!text-white" : "text-blue-700 dark:text-blue-400")}>
                                 <div className="flex items-center gap-1.5">
                                   <span>{v.voucher_no}</span>
                                   {isEditMode && (v.previous_cut_amount || 0) > 0 && (
@@ -2668,19 +2667,19 @@ export default function APM150Page() {
                                   )}
                                 </div>
                               </TableCell>
-                              <TableCell className={cn("text-center py-0.5 px-1 font-mono", isSelected ? "text-white" : "text-slate-700")}>
+                              <TableCell className={cn("text-center py-0.5 px-1 font-mono", isSelected ? "!text-white" : "text-slate-700")}>
                                 {v.doc_date_formatted}
                               </TableCell>
-                              <TableCell className={cn("text-center py-0.5 px-1 font-mono", isSelected ? "text-white" : "text-slate-700")}>
+                              <TableCell className={cn("text-center py-0.5 px-1 font-mono", isSelected ? "!text-white" : "text-slate-700")}>
                                 {v.due_date_formatted}
                               </TableCell>
-                              <TableCell className={cn("text-right py-0.5 px-1.5 font-mono", isSelected ? "text-white font-semibold" : "text-slate-900 dark:text-slate-100 font-semibold")}>
+                              <TableCell className={cn("text-right py-0.5 px-1.5 font-mono", isSelected ? "!text-white font-semibold" : "text-slate-900 dark:text-slate-100 font-semibold")}>
                                 {formatCurrency(v.amount)}
                               </TableCell>
-                              <TableCell className={cn("text-right font-bold py-0.5 px-1.5 font-mono", isSelected ? "text-yellow-200" : "text-yellow-600 dark:text-yellow-400")}>
+                              <TableCell className={cn("text-right font-bold py-0.5 px-1.5 font-mono", isSelected ? "!text-yellow-200" : "text-yellow-600 dark:text-yellow-400")}>
                                 {formatCurrency(v.balance)}
                               </TableCell>
-                              <TableCell className={cn("text-right font-bold py-0.5 px-1.5 font-mono", isSelected ? "text-emerald-200" : v.allocated_amt > 0 ? "text-emerald-600 dark:text-emerald-400" : "text-slate-400")}>
+                              <TableCell className={cn("text-right font-bold py-0.5 px-1.5 font-mono", isSelected ? "!text-emerald-200" : v.allocated_amt > 0 ? "text-emerald-600 dark:text-emerald-400" : "text-slate-400")}>
                                 {v.allocated_amt > 0 ? formatCurrency(v.allocated_amt) : "-"}
                               </TableCell>
                               <TableCell className="text-center py-0.5 px-1">
@@ -2832,7 +2831,7 @@ export default function APM150Page() {
                       setReferRcNo(val)
                       const found = vouchers.find(v => Number(v.rc_no) === val)
                       if (found) {
-                        updateAdjustAmount(Math.min(balanceLeft, found.balance))
+                        updateAdjustAmount(found.allocated_amt > 0 ? found.allocated_amt : Math.min(balanceLeft, found.balance))
                       }
                     }}
                     onKeyDown={(e) => {
@@ -2906,7 +2905,11 @@ export default function APM150Page() {
                       <>
                         <span className="text-slate-500 text-[11px]">ยอดหนี้ยกไปหลังตัด:</span>
                         <span className="font-mono font-bold text-slate-800 dark:text-slate-200">
-                          {formatCurrency(Math.max(0, Math.round(((selectedVoucher.balance) - (Number(adjustInputAmt) || 0)) * 100) / 100))} บาท
+                          {formatCurrency(
+                            selectedVoucher.allocated_amt > 0
+                              ? selectedVoucher.balance
+                              : Math.max(0, Math.round(((selectedVoucher.balance) - (Number(adjustInputAmt) || 0)) * 100) / 100)
+                          )} บาท
                         </span>
                       </>
                     )}
