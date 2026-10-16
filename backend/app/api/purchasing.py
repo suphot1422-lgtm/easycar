@@ -2579,6 +2579,7 @@ def list_apm150_notes(
             OR TRIM(rt1."VNORT1") ILIKE :search
             OR TRIM(v."TNMVM1") ILIKE :search
             OR TRIM(rt1."RDNRT1") ILIKE :search
+            OR TRIM(rt1."RRCRT1") ILIKE :search
             OR TRIM(rt1."NARRT1") ILIKE :search
         )""")
         params["search"] = f"%{s_clean}%"

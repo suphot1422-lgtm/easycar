@@ -45,6 +45,7 @@ interface DebitCreditNoteItem {
   vat_rate: number
   vat_amount: number
   net_amount: number
+  tax_inv_no?: string
   ref_doc_no: string
   ref_doc_date?: number
   ref_doc_date_formatted?: string
@@ -1034,7 +1035,7 @@ export default function APM150Page() {
   const handleExportCsv = () => {
     const headers = [
       "สถานะ", "ประเภท", "เลขที่เอกสาร", "วันที่ทำรายการ", "รหัสผู้ขาย",
-      "ชื่อผู้จำหน่าย / เจ้าหนี้", "แผนก", "เลขที่ใบกำกับ/ใบรับเดิม",
+      "ชื่อผู้จำหน่าย / เจ้าหนี้", "แผนก", "เลขที่ใบกำกับภาษี",
       "วันที่เอกสารเดิม", "ยอดเงินปรับปรุง", "ภาษี VAT", "ยอดสุทธิ", "คำอธิบาย / เหตุผล"
     ]
 
@@ -1046,7 +1047,7 @@ export default function APM150Page() {
       r.vendor_code,
       r.vendor_name,
       r.department_code,
-      r.ref_doc_no,
+      r.tax_inv_no || r.ref_doc_no || "-",
       r.ref_doc_date_formatted || "-",
       r.amount,
       r.vat_amount,
@@ -1474,7 +1475,7 @@ export default function APM150Page() {
                   <TableHead className="w-20 text-center font-bold font-mono">วันที่ทำรายการ</TableHead>
                   <TableHead className="w-16 text-center font-bold font-mono">รหัสผู้ขาย</TableHead>
                   <TableHead className="min-w-[160px] font-bold">ชื่อผู้จำหน่าย / เจ้าหนี้</TableHead>
-                  <TableHead className="w-24 font-bold font-mono">เลขที่ใบกำกับ/ใบรับ</TableHead>
+                  <TableHead className="w-24 font-bold font-mono">เลขที่ใบกำกับภาษี</TableHead>
                   <TableHead className="w-20 text-center font-bold font-mono">วันที่เอกสารเดิม</TableHead>
                   <TableHead className="w-24 text-right font-bold font-mono">ยอดเงินปรับปรุง</TableHead>
                   <TableHead className="w-20 text-right font-bold font-mono">ภาษี VAT</TableHead>
@@ -1567,8 +1568,10 @@ export default function APM150Page() {
                         <TableCell className="py-1 text-foreground truncate max-w-[180px]">
                           {item.vendor_name}
                         </TableCell>
-                        <TableCell className="font-mono text-foreground py-1 truncate max-w-[120px]">
-                          {item.ref_doc_no || "-"}
+                        <TableCell className="font-mono text-foreground py-1 truncate max-w-[120px]" title={item.tax_inv_no ? `เลขที่ใบกำกับภาษี: ${item.tax_inv_no} (ตัดจากใบรับ: ${item.ref_doc_no})` : item.ref_doc_no}>
+                          <span className={item.tax_inv_no ? "font-bold text-slate-800 dark:text-slate-100" : "text-slate-500"}>
+                            {item.tax_inv_no || item.ref_doc_no || "-"}
+                          </span>
                         </TableCell>
                         <TableCell className="text-center font-mono text-muted-foreground py-1">
                           {item.ref_doc_date_formatted || "-"}
