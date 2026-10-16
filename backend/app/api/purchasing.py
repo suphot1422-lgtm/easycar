@@ -2532,13 +2532,20 @@ def list_apm150_notes(
         conditions.append('TRIM(rt1."BRNRT1") = :branch_code')
         params["branch_code"] = branch_code.strip()
 
+    # AS/400 APM150 strictly processes Debit / Credit Notes only:
+    # 251-254 (Credit Note / ใบลดหนี้) and 231-234 (Debit Note / ใบเพิ่มหนี้)
     if doc_code and doc_code != "ALL":
         conditions.append('TRIM(rt1."DCDRT1") = :doc_code')
         params["doc_code"] = doc_code.strip()
-
-    if note_type and note_type != "ALL":
-        conditions.append('TRIM(rt1."ATPRT1") = :note_type')
-        params["note_type"] = note_type.strip()
+    elif note_type and note_type != "ALL":
+        if note_type == "C":
+            conditions.append('TRIM(rt1."DCDRT1") IN (\'251\', \'252\', \'253\', \'254\')')
+        elif note_type == "D":
+            conditions.append('TRIM(rt1."DCDRT1") IN (\'231\', \'232\', \'233\', \'234\')')
+        else:
+            conditions.append('TRIM(rt1."DCDRT1") IN (\'231\', \'232\', \'233\', \'234\', \'251\', \'252\', \'253\', \'254\')')
+    else:
+        conditions.append('TRIM(rt1."DCDRT1") IN (\'231\', \'232\', \'233\', \'234\', \'251\', \'252\', \'253\', \'254\')')
 
     if department and department != "ALL":
         conditions.append('TRIM(rt1."DEPRT1") = :department')
@@ -2624,8 +2631,19 @@ def list_apm150_notes(
         amt = float(r["amount"])
         v_rate = float(r["vat_rate"])
         v_amt = round(amt * (v_rate / 100.0), 2)
-        n_type = r["note_type"] or "C"
-        n_label = "ใบเครดิตโน้ต (Credit Note)" if n_type == "C" else "ใบเดบิตโน้ต (Debit Note)"
+        d_code = (r["doc_code"] or "").strip()
+        doc_labels = {
+            "251": "ลดหนี้-ปรับราคาซื้อ",
+            "252": "ลดหนี้-เจ้าหนี้การค้า",
+            "253": "ลดหนี้-ส่งคืนสินค้าผู้ขาย",
+            "254": "ลดหนี้-ยกเลิกใบรับสินค้า",
+            "231": "เพิ่มหนี้-ปรับราคาซื้อ",
+            "232": "เพิ่มหนี้-เจ้าหนี้การค้า",
+            "233": "ปรับเพิ่ม-คืนซื้อสินค้า",
+            "234": "เพิ่มหนี้-ยกเลิกใบรับสินค้า",
+        }
+        n_type = "C" if d_code.startswith("25") else ("D" if d_code.startswith("23") else (r["note_type"] or "C"))
+        n_label = doc_labels.get(d_code, "ใบลดหนี้ (Credit Note)" if n_type == "C" else "ใบเพิ่มหนี้ (Debit Note)")
 
         notes.append({
             "status": r["status"],
@@ -3133,6 +3151,10 @@ def save_apm150_workflow(
                 DELETE FROM iszdta."BIKIT1"
                 WHERE "DNOIT1" = :doc_no AND TRIM("CMPIT1") = :cmp
             """), {"doc_no": doc_no, "cmp": req.company_code.strip()[:2]})
+            db.execute(text("""
+                DELETE FROM iszdta."BIKPT1"
+                WHERE "DNOPT1" = :doc_no AND TRIM("CMPPT1") = :cmp
+            """), {"doc_no": doc_no, "cmp": req.company_code.strip()[:2]})
     else:
         sql_next_no = text("""
             SELECT COALESCE(MAX("DNORT1"), 100000) + 1 AS next_no
@@ -3145,7 +3167,7 @@ def save_apm150_workflow(
     note_type = "C" if req.doc_type == "25" else "D"
     vat_pct = req.vat_rate if req.vat_flag == "Y" else 0.0
 
-    # 2. Insert Items into BIKIT1
+    # 2. Insert Items into BIKIT1 & BIKPT1 (AS/400 APM150 standard)
     for idx, item in enumerate(req.items, start=1):
         sql_ins_it1 = text("""
             INSERT INTO iszdta."BIKIT1" (
@@ -3180,6 +3202,50 @@ def save_apm150_workflow(
             "ct2": 0.0,
             "vno": req.vendor_code.strip()[:5],
             "fwh": (req.warehouse_code or "GD1").strip()[:3],
+        })
+
+        # Insert BIKPT1 (FBIKPT101 in AS/400 APM150)
+        sql_ins_pt1 = text("""
+            INSERT INTO iszdta."BIKPT1" (
+                "CMPPT1", "BRNPT1", "DCDPT1", "DNOPT1", "SEQPT1",
+                "YARPT1", "DODPT1", "DEPPT1", "VNOPT1", "RNOPT1",
+                "PRDPT1", "COLPT1", "SERPT1", "QR1PT1", "QR2PT1",
+                "UC1PT1", "UC2PT1", "AT1PT1", "AT2PT1", "VATPT1",
+                "VPCPT1", "VAMPT1", "STSPT1", "FWHPT1", "TWHPT1"
+            ) VALUES (
+                :cmp, :brn, :dcd, :dno, :seq,
+                :yar, :idt, :dep, :vno, :rno,
+                :prd, :col, :ser, :qr1, :qr2,
+                :uc1, :uc2, :at1, :at2, :vat,
+                :vpc, :vam, :sts, :fwh, :twh
+            )
+        """)
+        db.execute(sql_ins_pt1, {
+            "cmp": req.company_code.strip()[:2],
+            "brn": req.branch_code.strip()[:2],
+            "dcd": doc_code[:3],
+            "dno": doc_no,
+            "seq": idx,
+            "yar": fiscal_year,
+            "idt": proc_date_num,
+            "dep": req.department_code.strip()[:2],
+            "vno": req.vendor_code.strip()[:5],
+            "rno": (req.tax_inv_no or "").strip()[:15],
+            "prd": (item.product_code or "").strip()[:20],
+            "col": (item.color_code or "").strip()[:4],
+            "ser": (item.chassis_no or "").strip()[:20],
+            "qr1": item.qty1,
+            "qr2": item.qty2,
+            "uc1": item.unit_cost1,
+            "uc2": item.unit_cost2,
+            "at1": item.amount,
+            "at2": 0.0,
+            "vat": req.vat_flag[:1] if req.vat_flag else "Y",
+            "vpc": vat_pct,
+            "vam": round(item.amount * (vat_pct / 100.0), 2),
+            "sts": item.status[:1] if item.status else "A",
+            "fwh": (req.warehouse_code or "GD1").strip()[:3],
+            "twh": (req.warehouse_code or "GD1").strip()[:3],
         })
 
     # 3. Insert Settlements into BIKRT1 and update BIKYM1

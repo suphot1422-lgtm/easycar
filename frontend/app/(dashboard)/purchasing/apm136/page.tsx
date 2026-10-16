@@ -1749,86 +1749,89 @@ export default function APM136Page() {
             </Table>
           </div>
 
-          {/* List Footer Bar with Single Authority & Rule 10 Compliance */}
-          <div className="bg-card border-t border-border px-4 py-2 flex flex-col md:flex-row items-center justify-between gap-2 shadow-xs shrink-0">
-            {/* Pagination info on left */}
-            <div className="flex items-center gap-2 text-xs text-muted-foreground">
-              <span>
-                หน้า {page} / {totalPages} (แสดงหน้าละ {pageSize} แถว)
-              </span>
-              <span>•</span>
-              <span>
-                แสดงรายการที่ {(page - 1) * pageSize + 1} - {Math.min(page * pageSize, ordersList.length)} จากทั้งหมด {ordersList.length} รายการ
-              </span>
-              <div className="flex items-center gap-1 ml-2">
-                <Button
-                  variant="outline"
-                  size="icon"
-                  className="h-6 w-6"
-                  disabled={page <= 1}
-                  onClick={() => setPage(p => Math.max(1, p - 1))}
-                >
-                  <ChevronLeft className="h-3 w-3" />
-                </Button>
-                <Button
-                  variant="outline"
-                  size="icon"
-                  className="h-6 w-6"
-                  disabled={page >= totalPages}
-                  onClick={() => setPage(p => Math.min(totalPages, p + 1))}
-                >
-                  <ChevronRight className="h-3 w-3" />
-                </Button>
+          {/* List Footer Bar matching Image 1 (APM140) */}
+          <div className="border-t bg-muted/5 shrink-0">
+            {/* Pagination Controls Row */}
+            <div className="flex items-center justify-between px-3 py-1.5 border-b border-border bg-muted/20 text-xs">
+              <div className="text-muted-foreground text-[11px]">
+                ทั้งหมด <strong className="font-mono text-foreground">{ordersList.length.toLocaleString()}</strong> รายการ (แสดงหน้าละ {pageSize} แถว)
+              </div>
+              <div className="flex items-center gap-2">
+                <span className="text-[11px] text-muted-foreground font-mono">
+                  หน้า {page} / {totalPages}
+                </span>
+                <div className="flex items-center gap-1">
+                  <Button
+                    variant="outline"
+                    size="icon"
+                    disabled={page <= 1}
+                    onClick={() => setPage(p => Math.max(1, p - 1))}
+                    className="h-6 w-6 p-0"
+                  >
+                    <ChevronLeft className="h-3.5 w-3.5" />
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="icon"
+                    disabled={page >= totalPages}
+                    onClick={() => setPage(p => Math.min(totalPages, p + 1))}
+                    className="h-6 w-6 p-0"
+                  >
+                    <ChevronRight className="h-3.5 w-3.5" />
+                  </Button>
+                </div>
               </div>
             </div>
 
-            {/* List Action Buttons on Right */}
-            <div className="flex items-center gap-1.5 flex-wrap justify-end">
-              <Button
-                size="sm"
-                onClick={handleOpenCreate}
-                className="h-7 text-xs bg-blue-600 hover:bg-blue-700 text-white font-medium shadow-xs shrink-0"
-              >
-                <Plus className="mr-1 h-3.5 w-3.5" /> ออกใบรับของใหม่ (F1)
-              </Button>
+            {/* Function Keys Row */}
+            <div className="flex items-center justify-between gap-2 px-3 py-2 overflow-x-auto whitespace-nowrap">
+              <div className="flex items-center gap-1.5 shrink-0">
+                <Button
+                  size="sm"
+                  onClick={handleOpenCreate}
+                  className="h-7 text-[11px] px-2.5 bg-blue-600 hover:bg-blue-700 text-white font-medium shadow-xs shrink-0"
+                >
+                  <Plus className="mr-1 h-3.5 w-3.5" /> ออกใบรับของใหม่ (F1)
+                </Button>
 
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={!selectedOrderItem}
-                onClick={() => selectedOrderItem && handleOpenDetail(selectedOrderItem)}
-                className="h-7 text-[11px] px-2.5 shrink-0"
-              >
-                <Eye className="mr-1 h-3 w-3 text-slate-500" /> แก้ไข/ดูรายละเอียด (F5)
-              </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={!selectedOrderItem}
+                  onClick={() => selectedOrderItem && handleOpenDetail(selectedOrderItem)}
+                  className="h-7 text-[11px] px-2.5 shrink-0"
+                >
+                  <Eye className="mr-1 h-3 w-3 text-slate-500" /> แก้ไข/ดูรายละเอียด (F5)
+                </Button>
 
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={!selectedOrderItem?.receipt_no}
-                onClick={() => selectedOrderItem && handleOpenDetail(selectedOrderItem)}
-                className="h-7 text-[11px] px-2.5 text-indigo-700 dark:text-indigo-400 border-indigo-200 hover:bg-indigo-50 shrink-0"
-              >
-                <Printer className="mr-1 h-3 w-3 text-indigo-500" /> พิมพ์เอกสาร (PDF)
-              </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={!selectedOrderItem?.receipt_no}
+                  onClick={() => selectedOrderItem && handleOpenDetail(selectedOrderItem)}
+                  className="h-7 text-[11px] px-2.5 text-indigo-700 dark:text-indigo-400 border-indigo-200 hover:bg-indigo-50 shrink-0"
+                >
+                  <Printer className="mr-1 h-3 w-3 text-indigo-500" /> พิมพ์เอกสาร (PDF)
+                </Button>
 
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={handleExportCsv}
-                className="h-7 text-[11px] px-2.5 text-emerald-700 dark:text-emerald-400 border-emerald-200 hover:bg-emerald-50 shrink-0"
-              >
-                <Download className="mr-1 h-3 w-3" /> ส่งออก Excel (.csv)
-              </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={handleExportCsv}
+                  className="h-7 text-[11px] px-2.5 text-emerald-700 dark:text-emerald-400 border-emerald-200 hover:bg-emerald-50 shrink-0"
+                >
+                  <Download className="mr-1 h-3 w-3" /> ส่งออก Excel (.csv)
+                </Button>
 
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={fetchOrdersList}
-                className="h-7 text-[11px] px-2.5 shrink-0"
-              >
-                <RefreshCw className={`mr-1 h-3 w-3 ${loadingList ? "animate-spin" : ""}`} /> รีเฟรช (F12)
-              </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={fetchOrdersList}
+                  className="h-7 text-[11px] px-2.5 shrink-0"
+                >
+                  <RefreshCw className={`mr-1 h-3 w-3 ${loadingList ? "animate-spin" : ""}`} /> รีเฟรช (F12)
+                </Button>
+              </div>
 
               <Button
                 variant="outline"
