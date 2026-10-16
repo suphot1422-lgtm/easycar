@@ -1104,19 +1104,20 @@ export default function APM150Page() {
           setFormDeptCode(dept)
           setFormProductType(dept === "01" ? "CAR" : "OTHER")
           setFormWarehouse(n.warehouse_code || "GD1")
-          setFormTaxInvNo(n.tax_inv_no || n.items?.[0]?.ref_doc_no || "")
-          setFormTaxInvDate(n.tax_inv_date_formatted || n.items?.[0]?.ref_doc_date_formatted || "12/10/26")
-          setFormTaxInvAmt(n.total_amount || 0)
+          setFormTaxInvNo(n.tax_inv_no || "")
+          setFormTaxInvDate(n.tax_inv_date_formatted || n.process_date_formatted || "16/10/26")
+          const preTaxAmt = n.amount || (n.total_amount ? Math.round((n.total_amount / 1.07) * 100) / 100 : 0)
+          const vatAmt = n.vat_amount || Math.round(((n.total_amount || 0) - preTaxAmt) * 100) / 100
+          const tot = n.total_amount || (preTaxAmt + vatAmt)
+          setFormTaxInvAmt(preTaxAmt)
           setFormVatFlag("Y")
-          setFormVatRate(7)
-          const vAmt = Math.round((n.total_amount || 0) * 0.07 * 100) / 100
-          setFormVatAmount(vAmt)
-          const tot = (n.total_amount || 0) + vAmt
+          setFormVatRate(n.vat_rate || 7)
+          setFormVatAmount(vatAmt)
           setFormTotalAdjustAmount(tot)
           setBalanceLeft(tot)
           setFormNarrative(n.narrative || n.items?.[0]?.narrative || "")
           setFormDocNo(n.doc_no)
-          setFormProcessDate(n.process_date_formatted || "12/10/26")
+          setFormProcessDate(n.process_date_formatted || "16/10/26")
           setFormPeriod("10/26")
 
           if (n.workflow_items && n.workflow_items.length > 0) {
@@ -2750,10 +2751,19 @@ export default function APM150Page() {
                           {formatCurrency(selectedVoucher.balance + (selectedVoucher.allocated_amt || 0))} บาท
                         </span>
                         <span className="text-slate-300 dark:text-slate-700">|</span>
-                        <span className="text-slate-500 text-[11px]">เลขที่ใบกำกับ:</span>
+                        <span className="text-slate-500 text-[11px]">ใบรับเดิมที่ตัดยอด:</span>
                         <span className="font-mono font-bold text-blue-700 dark:text-blue-400">
                           {selectedVoucher.voucher_no}
                         </span>
+                        {formTaxInvNo && (
+                          <>
+                            <span className="text-slate-300 dark:text-slate-700">|</span>
+                            <span className="text-slate-500 text-[11px]">ใบกำกับใหม่:</span>
+                            <span className="font-mono font-bold text-rose-700 dark:text-rose-400">
+                              #{formTaxInvNo}
+                            </span>
+                          </>
+                        )}
                       </>
                     ) : (
                       <span className="text-slate-400 text-[10px]">
@@ -3444,9 +3454,22 @@ export default function APM150Page() {
                   <span className="ml-2 font-medium">{printVoucherData.vendor_name}</span>
                 </div>
                 <div>
-                  <span className="text-slate-500 block text-[10px]">อ้างอิงใบกำกับภาษี / ใบรับของเดิม:</span>
-                  <span className="font-mono font-bold">{printVoucherData.items?.[0]?.ref_doc_no || "-"}</span>
-                  <span className="ml-2 text-slate-500">ลงวันที่: {printVoucherData.items?.[0]?.ref_doc_date_formatted || "-"}</span>
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-slate-500 text-[10px]">เลขที่ใบกำกับภาษี:</span>
+                    <strong className="font-mono font-bold text-rose-700 dark:text-rose-400">
+                      {printVoucherData.tax_inv_no || "-"}
+                    </strong>
+                    <span className="ml-2 text-slate-500 text-[10px]">
+                      ลงวันที่: {printVoucherData.tax_inv_date_formatted || printVoucherData.process_date_formatted || "-"}
+                    </span>
+                  </div>
+                  {printVoucherData.ref_doc_no && printVoucherData.ref_doc_no !== "-" && (
+                    <div className="text-[10px] text-slate-500 mt-1">
+                      <span>อ้างอิงใบรับของเดิม: </span>
+                      <span className="font-mono font-bold text-slate-700 dark:text-slate-300">{printVoucherData.ref_doc_no}</span>
+                      {printVoucherData.ref_doc_date_formatted && <span className="ml-1.5">ลงวันที่: {printVoucherData.ref_doc_date_formatted}</span>}
+                    </div>
+                  )}
                 </div>
               </div>
 
@@ -3465,27 +3488,32 @@ export default function APM150Page() {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
-                    {printVoucherData.items && printVoucherData.items.length > 0 ? (
-                      printVoucherData.items.map((it: any, idx: number) => (
-                        <tr key={`print-it-${idx}`} className="h-7">
-                          <td className="p-1.5 text-center font-mono">{idx + 1}</td>
-                          <td className="p-1.5 font-mono font-medium">{it.chassis_no || "-"}</td>
-                          <td className="p-1.5 font-mono">{it.engine_no || "-"}</td>
-                          <td className="p-1.5">{it.product_code || "-"} {it.color_code ? `(${it.color_code})` : ""}</td>
-                          <td className="p-1.5 text-center font-mono">{it.qty1 || 1}</td>
-                          <td className="p-1.5 text-right font-mono">{formatCurrency(it.amount || 0)}</td>
-                          <td className="p-1.5 text-right font-mono font-bold">{formatCurrency(it.amount || 0)}</td>
-                        </tr>
-                      ))
-                    ) : (
+                    {((printVoucherData.workflow_items && printVoucherData.workflow_items.length > 0)
+                      ? printVoucherData.workflow_items
+                      : printVoucherData.items && printVoucherData.items.length > 0
+                        ? printVoucherData.items
+                        : []
+                    ).map((it: any, idx: number) => (
+                      <tr key={`print-it-${idx}`} className="h-7">
+                        <td className="p-1.5 text-center font-mono">{idx + 1}</td>
+                        <td className="p-1.5 font-mono font-medium">{it.chassis_no || "-"}</td>
+                        <td className="p-1.5 font-mono">{it.engine_no || "-"}</td>
+                        <td className="p-1.5">{it.product_code || "-"} {it.color_code ? `(${it.color_code})` : ""}</td>
+                        <td className="p-1.5 text-center font-mono">{it.qty1 || 1}</td>
+                        <td className="p-1.5 text-right font-mono">{formatCurrency(it.unit_cost1 || it.amount || 0)}</td>
+                        <td className="p-1.5 text-right font-mono font-bold">{formatCurrency(it.amount || 0)}</td>
+                      </tr>
+                    ))}
+                    {(!printVoucherData.workflow_items || printVoucherData.workflow_items.length === 0) &&
+                     (!printVoucherData.items || printVoucherData.items.length === 0) && (
                       <tr className="h-7">
                         <td className="p-1.5 text-center font-mono">1</td>
                         <td className="p-1.5 font-mono font-medium">-</td>
                         <td className="p-1.5 font-mono">-</td>
                         <td className="p-1.5">ปรับปรุงยอดหนี้ตามเอกสาร</td>
                         <td className="p-1.5 text-center font-mono">1</td>
-                        <td className="p-1.5 text-right font-mono">{formatCurrency(printVoucherData.total_amount)}</td>
-                        <td className="p-1.5 text-right font-mono font-bold">{formatCurrency(printVoucherData.total_amount)}</td>
+                        <td className="p-1.5 text-right font-mono">{formatCurrency(printVoucherData.amount || printVoucherData.total_amount || 0)}</td>
+                        <td className="p-1.5 text-right font-mono font-bold">{formatCurrency(printVoucherData.amount || printVoucherData.total_amount || 0)}</td>
                       </tr>
                     )}
                   </tbody>
@@ -3497,21 +3525,21 @@ export default function APM150Page() {
                 <div className="text-xs space-y-1">
                   <span className="text-slate-500 block text-[11px]">จำนวนเงินตัวอักษร:</span>
                   <strong className="text-blue-700 dark:text-blue-400">
-                    ({printVoucherData.total_amount ? thaiBahtText(Math.round(printVoucherData.total_amount * 1.07 * 100) / 100) : "ศูนย์บาทถ้วน"})
+                    ({printVoucherData.total_amount ? thaiBahtText(printVoucherData.total_amount) : "ศูนย์บาทถ้วน"})
                   </strong>
                 </div>
                 <div className="w-64 space-y-1 text-xs">
                   <div className="flex justify-between">
                     <span className="text-slate-500">มูลค่ารวมก่อนภาษี:</span>
-                    <span className="font-mono">{formatCurrency(printVoucherData.total_amount || 0)} บาท</span>
+                    <span className="font-mono">{formatCurrency(printVoucherData.amount || (printVoucherData.total_amount ? Math.round((printVoucherData.total_amount / 1.07) * 100) / 100 : 0))} บาท</span>
                   </div>
                   <div className="flex justify-between">
                     <span className="text-slate-500">ภาษีมูลค่าเพิ่ม (7%):</span>
-                    <span className="font-mono">{formatCurrency(Math.round(printVoucherData.total_amount * 0.07 * 100) / 100)} บาท</span>
+                    <span className="font-mono">{formatCurrency(printVoucherData.vat_amount || (printVoucherData.total_amount ? Math.round((printVoucherData.total_amount - (printVoucherData.total_amount / 1.07)) * 100) / 100 : 0))} บาท</span>
                   </div>
                   <div className="flex justify-between pt-1 border-t font-bold text-sm text-emerald-600 dark:text-emerald-400">
                     <span>ยอดเงินสุทธิ:</span>
-                    <span className="font-mono">{formatCurrency(Math.round(printVoucherData.total_amount * 1.07 * 100) / 100)} บาท</span>
+                    <span className="font-mono">{formatCurrency(printVoucherData.total_amount || 0)} บาท</span>
                   </div>
                 </div>
               </div>

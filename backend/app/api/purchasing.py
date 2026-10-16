@@ -2616,6 +2616,7 @@ def list_apm150_notes(
             SUM(COALESCE(rt1."AMTRT1", 0.0)) AS amount,
             MAX(TRIM(rt1."RDNRT1")) AS ref_doc_no,
             MAX(rt1."RDTRT1") AS ref_doc_date,
+            MAX(TRIM(rt1."RRCRT1")) AS tax_inv_no,
             MAX(TRIM(rt1."NARRT1")) AS narrative,
             MAX(COALESCE(rt1."VPCRT1", 7.0)) AS vat_rate
         FROM iszdta."BIKRT1" rt1
@@ -2630,9 +2631,15 @@ def list_apm150_notes(
 
     notes = []
     for r in rows:
-        amt = float(r["amount"])
+        net_amt = float(r["amount"])
         v_rate = float(r["vat_rate"])
-        v_amt = round(amt * (v_rate / 100.0), 2)
+        if v_rate > 0:
+            pre_tax_amt = round(net_amt / (1.0 + (v_rate / 100.0)), 2)
+            v_amt = round(net_amt - pre_tax_amt, 2)
+        else:
+            pre_tax_amt = net_amt
+            v_amt = 0.0
+
         d_code = (r["doc_code"] or "").strip()
         doc_labels = {
             "251": "ลดหนี้-ปรับราคาซื้อ",
@@ -2663,10 +2670,11 @@ def list_apm150_notes(
             "department_code": r["department_code"],
             "note_type": n_type,
             "note_type_label": n_label,
-            "amount": amt,
+            "amount": pre_tax_amt,
             "vat_rate": v_rate,
             "vat_amount": v_amt,
-            "net_amount": amt + v_amt,
+            "net_amount": net_amt,
+            "tax_inv_no": (r["tax_inv_no"] or "").strip(),
             "ref_doc_no": r["ref_doc_no"] or "-",
             "ref_doc_date": r["ref_doc_date"],
             "ref_doc_date_formatted": format_as400_date_2digit(r["ref_doc_date"]),
@@ -2718,6 +2726,8 @@ def get_apm150_note_detail(
             COALESCE(rt1."AMTRT1", 0.0) AS amount,
             TRIM(rt1."RDNRT1") AS ref_doc_no,
             rt1."RDTRT1" AS ref_doc_date,
+            TRIM(rt1."RRCRT1") AS tax_inv_no,
+            rt1."DDTRT1" AS tax_inv_date,
             TRIM(rt1."NARRT1") AS narrative,
             COALESCE(rt1."VPCRT1", 7.0) AS vat_rate
         FROM iszdta."BIKRT1" rt1
@@ -2730,62 +2740,94 @@ def get_apm150_note_detail(
         raise HTTPException(status_code=404, detail=f"ไม่พบเอกสารเดบิต/เครดิตโน้ต #{doc_no}")
 
     first = rows[0]
+    v_rate = float(first["vat_rate"])
+
     items = []
-    total_amount = 0.0
+    total_net_amount = 0.0
     for idx, r in enumerate(rows):
-        amt = float(r["amount"])
-        v_rate = float(r["vat_rate"])
-        v_amt = round(amt * (v_rate / 100.0), 2)
-        total_amount += amt
+        net_amt = float(r["amount"])
+        if v_rate > 0:
+            pre_amt = round(net_amt / (1.0 + (v_rate / 100.0)), 2)
+            v_amt = round(net_amt - pre_amt, 2)
+        else:
+            pre_amt = net_amt
+            v_amt = 0.0
+        total_net_amount += net_amt
         items.append({
             "seq_no": idx + 1,
-            "amount": amt,
+            "amount": pre_amt,
             "vat_rate": v_rate,
             "vat_amount": v_amt,
-            "net_amount": amt + v_amt,
+            "net_amount": net_amt,
             "ref_doc_no": r["ref_doc_no"] or "-",
             "ref_doc_date": r["ref_doc_date"],
             "ref_doc_date_formatted": format_as400_date_2digit(r["ref_doc_date"]),
             "narrative": r["narrative"] or "-",
         })
 
-    # Also check if BIKIT1 has specific item records for this document
+    # Also query BIKIT1 for line item records (chassis, engine, product details)
     sql_it1 = text("""
         SELECT 
-            "SEQIT1" AS seq_no,
-            TRIM("ITNIT1") AS product_code,
-            TRIM("SERIT1") AS chassis_no,
-            TRIM("COLIT1") AS color_code,
-            COALESCE("QT1IT1", 1) AS qty1,
-            COALESCE("QT2IT1", 0) AS qty2,
-            COALESCE("UC1IT1", 0.0) AS unit_cost1,
-            COALESCE("UC2IT1", 0.0) AS unit_cost2,
-            COALESCE("CT1IT1", 0.0) AS amount,
-            TRIM("FWHIT1") AS warehouse_code,
-            TRIM("STSIT1") AS status
-        FROM iszdta."BIKIT1"
-        WHERE "DNOIT1" = :doc_no AND TRIM("CMPIT1") = :company_code
-        ORDER BY "SEQIT1" ASC
+            it1."SEQIT1" AS seq_no,
+            TRIM(it1."ITNIT1") AS product_code,
+            TRIM(it1."SERIT1") AS chassis_no,
+            TRIM(it1."COLIT1") AS color_code,
+            COALESCE(it1."QT1IT1", 1) AS qty1,
+            COALESCE(it1."QT2IT1", 0) AS qty2,
+            COALESCE(it1."UC1IT1", 0.0) AS unit_cost1,
+            COALESCE(it1."UC2IT1", 0.0) AS unit_cost2,
+            COALESCE(it1."AT1IT1", it1."CT1IT1", 0.0) AS amount,
+            COALESCE(it1."VAMIT1", 0.0) AS vat_amount,
+            TRIM(it1."FWHIT1") AS warehouse_code,
+            TRIM(it1."STSIT1") AS status,
+            TRIM(it1."RDNIT1") AS it1_tax_inv_no,
+            TRIM(sty."ENGSTY") AS engine_no,
+            COALESCE(TRIM(pm1."TNMPO1"), TRIM(pm1."ITNPO1"), 'รถยนต์ / อุปกรณ์') AS product_name
+        FROM iszdta."BIKIT1" it1
+        LEFT JOIN iszdta."BIKSTY" sty ON TRIM(it1."SERIT1") = TRIM(sty."SERSTY")
+        LEFT JOIN iszdta."BIKPM1" pm1 ON TRIM(it1."ITNIT1") = TRIM(pm1."ITNPO1")
+        WHERE it1."DNOIT1" = :doc_no AND TRIM(it1."CMPIT1") = :company_code
+        ORDER BY it1."SEQIT1" ASC
     """)
-    it1_rows = db.execute(sql_it1, {"doc_no": doc_no, "company_code": company_code.strip()}).mappings().fetchall()
+    it1_rows = db.execute(sql_it1, {"doc_no": doc_no, "company_code": company_code.strip()[:2]}).mappings().fetchall()
     workflow_items = []
     if it1_rows:
         for it in it1_rows:
             workflow_items.append({
                 "seq_no": int(it["seq_no"]),
                 "product_code": it["product_code"] or "",
-                "product_name": "รถยนต์ / อุปกรณ์",
+                "product_name": it["product_name"] or "รถยนต์ / อุปกรณ์",
                 "chassis_no": it["chassis_no"] or "",
-                "engine_no": "",
+                "engine_no": it["engine_no"] or "-",
                 "color_code": it["color_code"] or "",
                 "qty1": float(it["qty1"]),
                 "qty2": float(it["qty2"]),
                 "unit_cost1": float(it["unit_cost1"]),
                 "unit_cost2": float(it["unit_cost2"]),
                 "amount": float(it["amount"]),
+                "vat_amount": float(it["vat_amount"]),
+                "net_amount": float(it["amount"]) + float(it["vat_amount"]),
                 "warehouse_code": it["warehouse_code"] or "GD1",
                 "status": it["status"] or "A",
+                "tax_inv_no": it["it1_tax_inv_no"] or "",
             })
+
+    # Retrieve tax invoice number: priority: BIKRT1.RRCRT1 -> BIKIT1.RDNIT1 -> BIKPT1.RNOPT1
+    tax_inv_no = (first["tax_inv_no"] or "").strip()
+    if not tax_inv_no and workflow_items:
+        tax_inv_no = (workflow_items[0].get("tax_inv_no") or "").strip()
+    if not tax_inv_no:
+        sql_pt = text('SELECT TRIM("RNOPT1") FROM iszdta."BIKPT1" WHERE "DNOPT1" = :dno AND TRIM("CMPPT1") = :cmp LIMIT 1')
+        tax_inv_no = db.execute(sql_pt, {"dno": doc_no, "cmp": company_code.strip()[:2]}).scalar() or ""
+
+    tax_inv_date = first["tax_inv_date"] or first["process_date"]
+
+    if v_rate > 0:
+        total_pre_tax = round(total_net_amount / (1.0 + (v_rate / 100.0)), 2)
+        total_vat = round(total_net_amount - total_pre_tax, 2)
+    else:
+        total_pre_tax = total_net_amount
+        total_vat = 0.0
 
     n_type = first["note_type"] or "C"
     n_label = "ใบเครดิตโน้ต (Credit Note)" if n_type == "C" else "ใบเดบิตโน้ต (Debit Note)"
@@ -2807,13 +2849,19 @@ def get_apm150_note_detail(
             "vendor_name": first["vendor_name"],
             "department_code": first["department_code"],
             "warehouse_code": wh_code,
-            "tax_inv_no": first["ref_doc_no"] or "",
-            "tax_inv_date": first["ref_doc_date"],
-            "tax_inv_date_formatted": format_as400_date_2digit(first["ref_doc_date"]) if first["ref_doc_date"] else "",
+            "tax_inv_no": tax_inv_no,
+            "tax_inv_date": tax_inv_date,
+            "tax_inv_date_formatted": format_as400_date_2digit(tax_inv_date) if tax_inv_date else "",
+            "ref_doc_no": first["ref_doc_no"] or "-",
+            "ref_doc_date": first["ref_doc_date"],
+            "ref_doc_date_formatted": format_as400_date_2digit(first["ref_doc_date"]) if first["ref_doc_date"] else "",
             "narrative": first["narrative"] or "",
             "note_type": n_type,
             "note_type_label": n_label,
-            "total_amount": total_amount,
+            "amount": total_pre_tax,
+            "vat_rate": v_rate,
+            "vat_amount": total_vat,
+            "total_amount": total_net_amount,
             "items": items,
             "workflow_items": workflow_items,
         }
@@ -3451,6 +3499,8 @@ def save_apm150_workflow(
     note_type = "C" if req.doc_type == "25" else "D"
     vat_pct = req.vat_rate if req.vat_flag == "Y" else 0.0
 
+    tax_inv_date_num = parse_date_to_yymmdd(req.tax_inv_date) if req.tax_inv_date else proc_date_num
+
     # 2. Insert Items into BIKIT1 & BIKPT1 (AS/400 APM150 standard)
     for idx, item in enumerate(req.items, start=1):
         sql_ins_it1 = text("""
@@ -3459,13 +3509,13 @@ def save_apm150_workflow(
                 "IDTIT1", "STSIT1", "DEPIT1", "ITNIT1", "COLIT1",
                 "SERIT1", "QT1IT1", "QT2IT1", "UC1IT1", "UC2IT1",
                 "CT1IT1", "CT2IT1", "VNOIT1", "FWHIT1",
-                "AT1IT1", "VAMIT1", "AT2IT1", "VPCIT1"
+                "AT1IT1", "VAMIT1", "AT2IT1", "VPCIT1", "RDNIT1"
             ) VALUES (
                 :cmp, :brn, :dcd, :dno, :seq,
                 :idt, :sts, :dep, :itn, :col,
                 :ser, :qt1, :qt2, :uc1, :uc2,
                 :ct1, :ct2, :vno, :fwh,
-                :at1, :vam, :at2, :vpc
+                :at1, :vam, :at2, :vpc, :rdn
             )
         """)
         db.execute(sql_ins_it1, {
@@ -3492,6 +3542,7 @@ def save_apm150_workflow(
             "vam": round(item.amount * (vat_pct / 100.0), 2),
             "at2": 0.0,
             "vpc": int(vat_pct),
+            "rdn": (req.tax_inv_no or "").strip()[:15],
         })
 
         # Insert BIKPT1 (FBIKPT101 in AS/400 APM150)
@@ -3539,10 +3590,9 @@ def save_apm150_workflow(
         })
 
     # 3. Insert Settlements into BIKRT1 and update BIKYM1
-    if req.settlements:
-        for s_idx, s in enumerate(req.settlements, start=1):
-            if s.adjust_amount <= 0:
-                continue
+    active_settlements = [s for s in (req.settlements or []) if s.adjust_amount > 0]
+    if active_settlements:
+        for s_idx, s in enumerate(active_settlements, start=1):
             s_date_num = parse_date_to_yymmdd(s.voucher_date) if s.voucher_date else proc_date_num
 
             sql_ins_rt1 = text("""
@@ -3550,12 +3600,12 @@ def save_apm150_workflow(
                     "STSRT1", "YARRT1", "CMPRT1", "BRNRT1", "DCDRT1",
                     "DNORT1", "SEQRT1", "IDTRT1", "VNORT1", "DEPRT1",
                     "ATPRT1", "AMTRT1", "CATRT1", "RDCRT1", "RDNRT1",
-                    "RDTRT1", "NARRT1", "VPCRT1"
+                    "RDTRT1", "RRCRT1", "DDTRT1", "NARRT1", "VPCRT1"
                 ) VALUES (
                     'A', :fiscal_year, :cmp, :brn, :dcd,
                     :dno, :seq, :idt, :vno, :dep,
                     :atp, :amt, :cat, :rdc, :rdn,
-                    :rdt, :nar, :vpc
+                    :rdt, :rrc, :ddt, :nar, :vpc
                 )
             """)
             db.execute(sql_ins_rt1, {
@@ -3574,6 +3624,8 @@ def save_apm150_workflow(
                 "rdc": (s.voucher_doc_code or "602").strip()[:3],
                 "rdn": s.voucher_no.strip()[:15],
                 "rdt": s_date_num,
+                "rrc": (req.tax_inv_no or "").strip()[:15],
+                "ddt": tax_inv_date_num,
                 "nar": (req.narrative or "").strip()[:60],
                 "vpc": vat_pct,
             })
@@ -3581,34 +3633,32 @@ def save_apm150_workflow(
             # Update BIKYM1 balance
             sql_upd_ym1 = text("""
                 UPDATE iszdta."BIKYM1"
-                SET "BALYM1" = GREATEST(0.0, COALESCE("BALYM1", "AMTYM1", 0.0) - :adj_amt),
-                    "PRCYM1" = CASE WHEN (COALESCE("BALYM1", "AMTYM1", 0.0) - :adj_amt) <= 0.001 THEN 'P' ELSE "PRCYM1" END
-                WHERE TRIM("CMPYM1") = :cmp
-                  AND TRIM("VNOYM1") = :vno
-                  AND TRIM("DNOYM1") = :dno_ym1
+                SET "BALYM1" = GREATEST(0.0, COALESCE("BALYM1", 0.0) - :amt),
+                    "PRCYM1" = CASE WHEN GREATEST(0.0, COALESCE("BALYM1", 0.0) - :amt) <= 0.01 THEN 'P' ELSE ' ' END
+                WHERE TRIM("CMPYM1") = :cmp AND TRIM("VNOYM1") = :vno AND TRIM("DNOYM1") = :dno_ym1
             """)
             db.execute(sql_upd_ym1, {
-                "adj_amt": s.adjust_amount,
+                "amt": s.adjust_amount,
                 "cmp": req.company_code.strip()[:2],
                 "vno": req.vendor_code.strip()[:5],
                 "dno_ym1": s.voucher_no.strip(),
             })
     else:
-        # Direct adjustment without specific voucher settlement
-        sql_ins_rt1 = text("""
+        # Fallback single row in BIKRT1 if no settlements selected
+        sql_ins_rt1_single = text("""
             INSERT INTO iszdta."BIKRT1" (
                 "STSRT1", "YARRT1", "CMPRT1", "BRNRT1", "DCDRT1",
                 "DNORT1", "SEQRT1", "IDTRT1", "VNORT1", "DEPRT1",
                 "ATPRT1", "AMTRT1", "CATRT1", "RDCRT1", "RDNRT1",
-                "RDTRT1", "NARRT1", "VPCRT1"
+                "RDTRT1", "RRCRT1", "DDTRT1", "NARRT1", "VPCRT1"
             ) VALUES (
                 'A', :fiscal_year, :cmp, :brn, :dcd,
                 :dno, 1, :idt, :vno, :dep,
-                :atp, :amt, :cat, '602', :rdn,
-                :rdt, :nar, :vpc
+                :atp, :amt, :cat, '', '',
+                0, :rrc, :ddt, :nar, :vpc
             )
         """)
-        db.execute(sql_ins_rt1, {
+        db.execute(sql_ins_rt1_single, {
             "fiscal_year": fiscal_year,
             "cmp": req.company_code.strip()[:2],
             "brn": req.branch_code.strip()[:2],
@@ -3620,8 +3670,8 @@ def save_apm150_workflow(
             "atp": note_type,
             "amt": req.total_amount if req.total_amount > 0 else req.tax_inv_amount,
             "cat": req.total_amount if req.total_amount > 0 else req.tax_inv_amount,
-            "rdn": (req.tax_inv_no or "").strip()[:15],
-            "rdt": tax_inv_date_num,
+            "rrc": (req.tax_inv_no or "").strip()[:15],
+            "ddt": tax_inv_date_num,
             "nar": (req.narrative or "").strip()[:60],
             "vpc": vat_pct,
         })
