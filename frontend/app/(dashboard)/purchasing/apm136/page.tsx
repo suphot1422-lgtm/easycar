@@ -349,37 +349,31 @@ export default function APM136Page() {
     return sum
   }, [subfileOrders, selectedRRNs])
 
-  // Sync formInvoiceAmount with costAmountSum automatically
-  useEffect(() => {
-    if (!isEditMode) {
-      setFormInvoiceAmount(costAmountSum)
-    }
-  }, [costAmountSum, isEditMode])
-
-  // Auto-Calculate VAT 7% based on costAmountSum (or formInvoiceAmount in edit mode)
-  useEffect(() => {
-    if (isVatAutoCalculated) {
-      const baseAmt = isEditMode ? formInvoiceAmount : costAmountSum
-      if (formVatIncluded === "N") {
-        setFormVatAmount(0.0)
-      } else if (formVatIncluded === "I") {
-        const vat = Math.round((baseAmt * 7 / 107) * 100) / 100
-        setFormVatAmount(vat)
-      } else {
-        const vat = Math.round((baseAmt * 0.07) * 100) / 100
-        setFormVatAmount(vat)
+  const vatAmountSum = useMemo(() => {
+    let vat = 0
+    subfileOrders.forEach(o => {
+      if (selectedRRNs[o.po_no]) {
+        vat += Math.round(o.unit_cost * 0.07 * 100) / 100
       }
-    }
-  }, [costAmountSum, formInvoiceAmount, formVatIncluded, isVatAutoCalculated, isEditMode])
+    })
+    return vat
+  }, [subfileOrders, selectedRRNs])
 
   // ยอดรวมเงินทั้งสิ้นยึดตามช่อง ราคารวมตัดจ่าย (Cost Amount) + VAT
   const totalNetAmount = useMemo(() => {
-    const baseAmt = isEditMode ? formInvoiceAmount : costAmountSum
-    if (formVatIncluded === "E") {
-      return Math.round((baseAmt + formVatAmount) * 100) / 100
+    if (isEditMode) {
+      return Math.round((formInvoiceAmount + formVatAmount) * 100) / 100
     }
-    return baseAmt
-  }, [costAmountSum, formInvoiceAmount, formVatAmount, formVatIncluded, isEditMode])
+    return Math.round((costAmountSum + vatAmountSum) * 100) / 100
+  }, [costAmountSum, vatAmountSum, formInvoiceAmount, formVatAmount, isEditMode])
+
+  // Sync formInvoiceAmount and formVatAmount with selected items
+  useEffect(() => {
+    if (!isEditMode) {
+      setFormInvoiceAmount(costAmountSum)
+      setFormVatAmount(vatAmountSum)
+    }
+  }, [costAmountSum, vatAmountSum, isEditMode])
 
   const selectedCount = useMemo(() => {
     return Object.values(selectedRRNs).filter(Boolean).length
@@ -897,10 +891,10 @@ export default function APM136Page() {
               </div>
             </div>
 
-            {/* Row 2: ผู้จำหน่าย / บุคคลติดต่อ / เลขที่ใบส่งของ / วันที่ใบส่งของ / คลังรับสินค้า */}
+            {/* Row 2: ผู้จำหน่าย / เลขที่ใบส่งของ / วันที่ใบส่งของ / ประเภทบริการ (จัดใหม่เหลือ 2 บรรทัดตามคำสั่งผู้ใช้) */}
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3 pt-2 border-t border-slate-100 dark:border-slate-800">
-              {/* 7. ผู้จำหน่าย / เจ้าหนี้ */}
-              <div className="sm:col-span-2 md:col-span-2 lg:col-span-2">
+              {/* 7. ผู้จำหน่าย / เจ้าหนี้ (ครอบคลุม 3 คอลัมน์) */}
+              <div className="sm:col-span-2 md:col-span-2 lg:col-span-3">
                 <div className="flex items-center justify-between mb-1">
                   <label className="text-slate-600 dark:text-slate-400 font-medium text-xs">
                     ผู้จำหน่าย / เจ้าหนี้ <span className="text-rose-500">*</span>
@@ -928,18 +922,7 @@ export default function APM136Page() {
                 </div>
               </div>
 
-              {/* 8. บุคคลติดต่อ */}
-              <div>
-                <label className="block text-slate-600 dark:text-slate-400 mb-1 font-medium text-xs">บุคคลติดต่อ</label>
-                <Input
-                  maxLength={20}
-                  value={formContactPerson}
-                  onChange={(e) => setFormContactPerson(e.target.value)}
-                  className="h-7 text-xs bg-white dark:bg-slate-800"
-                />
-              </div>
-
-              {/* 9. เลขที่ใบส่งของ / ใบกำกับ */}
+              {/* 8. เลขที่ใบส่งของ / ใบกำกับ (1 คอลัมน์) */}
               <div>
                 <label className="block text-slate-600 dark:text-slate-400 mb-1 font-medium text-xs">
                   เลขที่ใบส่งของ / ใบกำกับ <span className="text-rose-500">*</span>
@@ -958,7 +941,7 @@ export default function APM136Page() {
                 />
               </div>
 
-              {/* 10. วันที่ใบส่งของ */}
+              {/* 9. วันที่ใบส่งของ (1 คอลัมน์) */}
               <div>
                 <label className="block text-slate-600 dark:text-slate-400 mb-1 font-medium text-xs">
                   วันที่ใบส่งของ
@@ -970,202 +953,94 @@ export default function APM136Page() {
                 />
               </div>
 
-              {/* 11. คลังรับสินค้า */}
-              <div>
-                <label className="block text-slate-600 dark:text-slate-400 mb-1 font-medium text-xs">
-                  คลังรับสินค้า
-                </label>
-                <select
-                  value={formWarehouse}
-                  onChange={(e) => setFormWarehouse(e.target.value)}
-                  className="w-full h-7 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-rose-500"
-                >
-                  <option value="W01">W01 — สินค้าหลัก</option>
-                  <option value="W00">W00 — คลังหลัก</option>
-                  <option value="GD1">GD1 — อู่บริการ</option>
-                </select>
-              </div>
-            </div>
-
-            {/* Row 3: ประเภทบริการ / ราคารวมตัดจ่าย (Cost Amount) / การคิดภาษี / ภาษีมูลค่าเพิ่ม / หมายเหตุ */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3 pt-2 border-t border-slate-100 dark:border-slate-800">
-              {/* 12. ประเภทบริการ */}
+              {/* 10. ประเภทบริการ (ย้ายมาแทนคลังรับสินค้า) */}
               <div>
                 <label className="block text-slate-600 dark:text-slate-400 mb-1 font-medium text-xs">
                   ประเภทบริการ <span className="text-rose-500">*</span>
                 </label>
                 <select
                   value={formServiceType}
-                  onChange={(e) => {
-                    const val = e.target.value as "1" | "2"
-                    setFormServiceType(val)
-                  }}
+                  onChange={(e) => setFormServiceType(e.target.value as "1" | "2")}
                   className="w-full h-7 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-rose-500"
                 >
-                  <option value="1">1 — ค่าพ่นกันสนิม (Rustproofing)</option>
+                  <option value="1">1 — ค่าพ่นกันสนิม (Rustproof)</option>
                   <option value="2">2 — ค่าล้างรถ (Car Wash)</option>
                 </select>
-              </div>
-
-              {/* 13. ราคารวมตัดจ่าย (Cost Amount) คำนวณจากการคลิกเลือก */}
-              <div>
-                <label className="block text-slate-600 dark:text-slate-400 mb-1 font-medium text-xs truncate">
-                  ราคารวมตัดจ่าย (Cost Amount)
-                </label>
-                <div className="h-7 px-2.5 rounded border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900/60 font-mono text-xs text-right font-bold text-blue-700 dark:text-blue-400 flex items-center justify-end select-none">
-                  {formatCurrency(costAmountSum)}
-                </div>
-              </div>
-
-              {/* 14. การคิดภาษี / ประเภท */}
-              <div>
-                <label className="block text-slate-600 dark:text-slate-400 mb-1 font-medium text-xs truncate">
-                  การคิดภาษี / ประเภท
-                </label>
-                <div className="flex gap-1.5 items-center">
-                  <select
-                    value={formVatIncluded}
-                    onChange={(e) => {
-                      setFormVatIncluded(e.target.value)
-                      if (e.target.value === "N") {
-                        setFormVatRate(0)
-                        setFormVatAmount(0)
-                      } else {
-                        setFormVatRate(7)
-                      }
-                    }}
-                    className="flex-1 min-w-0 h-7 px-1.5 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs focus:outline-none focus:ring-1 focus:ring-rose-500"
-                  >
-                    <option value="E">แยกภาษี (Exclude)</option>
-                    <option value="I">รวมภาษี (Include)</option>
-                    <option value="N">ไม่มีภาษี (No VAT)</option>
-                  </select>
-                  <select
-                    value={formVatType}
-                    onChange={(e) => setFormVatType(e.target.value)}
-                    className="w-20 h-7 px-1 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs focus:outline-none focus:ring-1 focus:ring-rose-500"
-                    title="ประเภทภาษี: 1-ปกติ, 2-ไม่ถึงกำหนด, 3-ต้องห้าม"
-                  >
-                    <option value="1">1 — ปกติ</option>
-                    <option value="2">2 — ไม่ถึงกำหนด</option>
-                    <option value="3">3 — ต้องห้าม</option>
-                  </select>
-                </div>
-              </div>
-
-              {/* 15. ภาษีมูลค่าเพิ่ม (7%) */}
-              <div>
-                <div className="flex items-center justify-between mb-1">
-                  <label className="text-slate-600 dark:text-slate-400 font-medium text-xs">
-                    ภาษีมูลค่าเพิ่ม ({formVatRate}%)
-                  </label>
-                  <button
-                    type="button"
-                    onClick={() => setIsVatAutoCalculated(!isVatAutoCalculated)}
-                    className="text-[10px] text-blue-600 dark:text-blue-400 hover:underline"
-                  >
-                    {isVatAutoCalculated ? "แก้ไขเอง" : "ออโต้"}
-                  </button>
-                </div>
-                <Input
-                  type="number"
-                  step="0.01"
-                  disabled={isVatAutoCalculated}
-                  value={formVatAmount}
-                  onChange={(e) => setFormVatAmount(parseFloat(e.target.value) || 0)}
-                  onFocus={(e) => e.target.select()}
-                  className="h-7 font-mono text-xs text-right font-bold bg-white dark:bg-slate-800"
-                />
-              </div>
-
-              {/* 16. หมายเหตุ */}
-              <div className="sm:col-span-2 md:col-span-2 lg:col-span-2">
-                <label className="block text-slate-600 dark:text-slate-400 mb-1 font-medium text-xs">
-                  หมายเหตุ (Note Description)
-                </label>
-                <Input
-                  maxLength={50}
-                  value={formNotes}
-                  onChange={(e) => setFormNotes(e.target.value)}
-                  className="h-7 text-xs bg-white dark:bg-slate-800"
-                />
               </div>
             </div>
           </div>
 
-          {/* Section 2: รายการสินค้าในใบรับ / รายการใบสั่งซื้อที่เลือกตัดรับ matching ภาพที่ 2 */}
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg shadow-sm overflow-hidden flex flex-col">
-            {/* Action & Search Bar above Table */}
-            <div className="px-4 py-2.5 bg-slate-50 dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 flex flex-wrap items-center justify-between gap-3 text-xs">
+          {/* ─────────────────────────────────────────────────────────────
+              ส่วนที่ 2: รายการสินค้าในใบรับ (ITEMS IN GOODS RECEIPT)
+          ───────────────────────────────────────────────────────────── */}
+          <div className="bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden mb-6">
+            <div className="p-3 bg-slate-50 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-700 flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-2">
                 <ShoppingCart className="w-4 h-4 text-blue-600" />
-                <span className="font-bold text-slate-800 dark:text-slate-200">
+                <h3 className="font-bold text-slate-800 dark:text-slate-200 text-xs">
                   2. รายการสินค้าในใบรับ (Items in Goods Receipt)
-                </span>
-                <Badge variant="outline" className="font-mono text-xs">
+                </h3>
+                <Badge variant="secondary" className="text-[11px] font-normal">
                   {subfileOrders.length} รายการ (เลือกแล้ว {selectedCount} รายการ)
                 </Badge>
               </div>
 
-              <div className="flex items-center gap-2 flex-wrap">
-                {/* Search / Fetch Trigger */}
+              <div className="flex items-center gap-2">
                 <Button
-                  size="sm"
                   type="button"
+                  size="sm"
                   onClick={fetchSubfileOrders}
                   disabled={loadingOrders}
-                  className="bg-blue-600 hover:bg-blue-700 text-white text-xs h-7 px-3 flex items-center gap-1.5 font-medium shadow-xs"
+                  className="h-7 text-xs bg-blue-600 hover:bg-blue-700 text-white gap-1.5 shadow-sm"
                 >
-                  <Search className="w-3.5 h-3.5" />
-                  <span>{loadingOrders ? "กำลังดึงรายการ..." : "ดึงรายการที่จะตัด (Enter)"}</span>
+                  <Search className="w-3.5 h-3.5" /> ดึงรายการที่จะตัด (Enter)
                 </Button>
 
-                {subfileOrders.length > 0 && (
-                  <>
-                    <div className="flex items-center gap-1.5 ml-2">
-                      <span className="text-slate-600 dark:text-slate-400">ค้นหา:</span>
-                      <Input
-                        value={itemSearchText}
-                        onChange={(e) => setItemSearchText(e.target.value)}
-                        className="h-7 text-xs w-40 bg-white dark:bg-slate-900 border-slate-300"
-                      />
-                    </div>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      type="button"
-                      onClick={handleSelectAllSubfile}
-                      className="text-xs h-7 px-2.5"
-                    >
-                      เลือกทั้งหมด
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      type="button"
-                      onClick={handleDeselectAllSubfile}
-                      className="text-xs h-7 px-2.5"
-                    >
-                      ยกเลิกการเลือก
-                    </Button>
-                  </>
-                )}
+                <div className="flex items-center gap-1.5">
+                  <span className="text-xs text-slate-500">ค้นหา:</span>
+                  <Input
+                    value={itemSearchText}
+                    onChange={(e) => setItemSearchText(e.target.value)}
+                    className="h-7 w-32 md:w-44 text-xs font-mono"
+                  />
+                </div>
+
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={handleSelectAllSubfile}
+                  className="h-7 text-xs"
+                >
+                  เลือกทั้งหมด
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={handleDeselectAllSubfile}
+                  className="h-7 text-xs"
+                >
+                  ยกเลิกการเลือก
+                </Button>
               </div>
             </div>
 
-            {/* Subfile Line Items Table matching ภาพที่ 2 layout */}
+            {/* Subfile Table */}
             <div className="overflow-x-auto">
-              <Table className="w-full">
+              <Table>
                 <TableHeader className="bg-slate-100 dark:bg-slate-800 border-b border-slate-300 dark:border-slate-700">
                   <TableRow className="text-[11px] text-slate-700 dark:text-slate-300 font-semibold uppercase tracking-wider divide-x divide-slate-200 dark:divide-slate-700">
                     <TableHead className="w-10 text-center px-1 py-1.5 text-[11px]">ลำดับ</TableHead>
                     <TableHead className="w-12 text-center px-1 py-1.5 text-[11px]">เลือก (S)</TableHead>
-                    <TableHead className="w-28 text-center px-1.5 py-1.5 text-[11px]">เลขที่ PO (P/O No.)</TableHead>
-                    <TableHead className="w-24 text-center px-1 py-1.5 text-[11px]">วันที่สั่งซื้อ (Date)</TableHead>
-                    <TableHead className="w-28 text-center px-1.5 py-1.5 text-[11px]">รหัสสินค้า (Product)</TableHead>
-                    <TableHead className="w-40 text-center px-2 py-1.5 text-[11px]">คัสซี / เลขตัวถัง (Chassis)</TableHead>
-                    <TableHead className="w-36 text-center px-2 py-1.5 text-[11px]">เลขเครื่องยนต์ (Engine)</TableHead>
-                    <TableHead className="w-28 text-right px-2 py-1.5 text-[11px]">ราคาต่อหน่วย (Unit Cost)</TableHead>
+                    <TableHead className="w-24 text-center px-1.5 py-1.5 text-[11px]">เลขที่ PO (P/O No.)</TableHead>
+                    <TableHead className="w-20 text-center px-1.5 py-1.5 text-[11px]">วันที่สั่งซื้อ (Date)</TableHead>
+                    <TableHead className="w-24 text-center px-1.5 py-1.5 text-[11px]">รหัสสินค้า (Product)</TableHead>
+                    <TableHead className="w-36 text-center px-2 py-1.5 text-[11px]">คัสซี / เลขตัวถัง (Chassis)</TableHead>
+                    <TableHead className="w-24 text-center px-2 py-1.5 text-[11px]">เลขเครื่องยนต์ (Engine)</TableHead>
+                    <TableHead className="w-24 text-right px-2 py-1.5 text-[11px]">ราคา (Cost)</TableHead>
+                    <TableHead className="w-24 text-right px-2 py-1.5 text-[11px]">ภาษี VAT (7%)</TableHead>
+                    <TableHead className="w-28 text-right px-2 py-1.5 text-[11px]">ราคารวม VAT</TableHead>
                     <TableHead className="w-16 text-center px-1 py-1.5 text-[11px]">คลัง (Whs)</TableHead>
                   </TableRow>
                 </TableHeader>
@@ -1173,18 +1048,18 @@ export default function APM136Page() {
                 <TableBody className="text-xs divide-y divide-slate-200 dark:divide-slate-800">
                   {loadingOrders ? (
                     <TableRow>
-                      <TableCell colSpan={9} className="text-center py-12 text-slate-400">
+                      <TableCell colSpan={11} className="text-center py-12 text-slate-400">
                         <RefreshCw className="h-5 w-5 animate-spin mx-auto text-blue-500 mb-2" />
                         <span>กำลังโหลดรายการใบสั่งซื้อ...</span>
                       </TableCell>
                     </TableRow>
                   ) : subfileOrders.length === 0 ? (
                     <TableRow>
-                      <TableCell colSpan={9} className="text-center py-12 text-slate-400">
+                      <TableCell colSpan={11} className="text-center py-12 text-slate-400">
                         <div className="flex flex-col items-center justify-center gap-2">
                           <ShoppingCart className="w-7 h-7 text-slate-300 dark:text-slate-600" />
                           <span className="font-medium text-slate-500">
-                            ยังไม่มีรายการ — กรุณาระบุเลขที่ใบส่งของและจำนวนเงินที่จะตัด แล้วกดปุ่ม &quot;ดึงรายการที่จะตัด&quot;
+                            ยังไม่มีรายการ — กรุณาระบุเลขที่ใบส่งของ / ใบกำกับ แล้วกดปุ่ม &quot;ดึงรายการที่จะตัด&quot;
                           </span>
                           <Button
                             type="button"
@@ -1199,13 +1074,15 @@ export default function APM136Page() {
                     </TableRow>
                   ) : displayedSubfileOrders.length === 0 ? (
                     <TableRow>
-                      <TableCell colSpan={9} className="text-center py-10 text-slate-400">
+                      <TableCell colSpan={11} className="text-center py-10 text-slate-400">
                         ไม่พบรายการใบสั่งซื้อที่ตรงกับคำค้นหา
                       </TableCell>
                     </TableRow>
                   ) : (
                     displayedSubfileOrders.map((line, idx) => {
                       const isChecked = !!selectedRRNs[line.po_no]
+                      const itemVat = Math.round(line.unit_cost * 0.07 * 100) / 100
+                      const itemTotal = Math.round((line.unit_cost + itemVat) * 100) / 100
 
                       return (
                         <TableRow
@@ -1258,12 +1135,22 @@ export default function APM136Page() {
                             {line.engine_no || "-"}
                           </TableCell>
 
-                          {/* 8. ราคาต่อหน่วย */}
+                          {/* 8. ราคา (Cost) */}
                           <TableCell className="text-right font-mono font-bold py-1 text-slate-900 dark:text-slate-100">
                             {formatCurrency(line.unit_cost)}
                           </TableCell>
 
-                          {/* 9. คลัง */}
+                          {/* 9. ภาษี VAT (7%) */}
+                          <TableCell className="text-right font-mono py-1 text-muted-foreground">
+                            {formatCurrency(itemVat)}
+                          </TableCell>
+
+                          {/* 10. ราคารวม VAT */}
+                          <TableCell className="text-right font-mono font-bold py-1 text-emerald-600 dark:text-emerald-400">
+                            {formatCurrency(itemTotal)}
+                          </TableCell>
+
+                          {/* 11. คลัง */}
                           <TableCell className="text-center font-mono py-1 text-muted-foreground">
                             {line.whs || "W00"}
                           </TableCell>
@@ -1298,9 +1185,9 @@ export default function APM136Page() {
 
                   {/* 2. VAT Amount */}
                   <div className="flex flex-col gap-0.5 p-2 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-right min-w-[120px]">
-                    <span className="text-[10px] text-slate-500 font-medium">ภาษีมูลค่าเพิ่ม ({formVatIncluded === "N" ? "0%" : `${formVatRate}%`})</span>
+                    <span className="text-[10px] text-slate-500 font-medium">ภาษีมูลค่าเพิ่ม (7%)</span>
                     <span className="font-mono font-bold text-xs text-slate-900 dark:text-slate-100">
-                      {formatCurrency(formVatAmount)}
+                      {formatCurrency(vatAmountSum)}
                     </span>
                   </div>
 
