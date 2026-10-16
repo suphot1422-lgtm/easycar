@@ -3237,12 +3237,14 @@ def save_apm150_workflow(
                 "CMPIT1", "BRNIT1", "DCDIT1", "DNOIT1", "SEQIT1",
                 "IDTIT1", "STSIT1", "DEPIT1", "ITNIT1", "COLIT1",
                 "SERIT1", "QT1IT1", "QT2IT1", "UC1IT1", "UC2IT1",
-                "CT1IT1", "CT2IT1", "VNOIT1", "FWHIT1"
+                "CT1IT1", "CT2IT1", "VNOIT1", "FWHIT1",
+                "AT1IT1", "VAMIT1", "AT2IT1", "VPCIT1"
             ) VALUES (
                 :cmp, :brn, :dcd, :dno, :seq,
                 :idt, :sts, :dep, :itn, :col,
                 :ser, :qt1, :qt2, :uc1, :uc2,
-                :ct1, :ct2, :vno, :fwh
+                :ct1, :ct2, :vno, :fwh,
+                :at1, :vam, :at2, :vpc
             )
         """)
         db.execute(sql_ins_it1, {
@@ -3265,6 +3267,10 @@ def save_apm150_workflow(
             "ct2": 0.0,
             "vno": req.vendor_code.strip()[:5],
             "fwh": (req.warehouse_code or "GD1").strip()[:3],
+            "at1": item.amount,
+            "vam": round(item.amount * (vat_pct / 100.0), 2),
+            "at2": 0.0,
+            "vpc": int(vat_pct),
         })
 
         # Insert BIKPT1 (FBIKPT101 in AS/400 APM150)

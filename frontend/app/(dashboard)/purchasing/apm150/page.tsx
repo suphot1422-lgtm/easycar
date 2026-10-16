@@ -8,7 +8,7 @@ import {
   Printer, AlertTriangle, Eye, Plus, Download,
   RotateCcw, FileText, Trash2, Calendar, Car, Package,
   CheckCircle2, Layers, FileCheck, ArrowRight,
-  Pencil, ShoppingCart, PackageCheck
+  Pencil, ShoppingCart, PackageCheck, Zap
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -255,9 +255,15 @@ export default function APM150Page() {
   const [vouchersLoading, setVouchersLoading] = useState(false)
   const [referRcNo, setReferRcNo] = useState<number>(1)
   const [adjustInputAmt, setAdjustInputAmt] = useState<number>(0)
+  const [adjustInputStr, setAdjustInputStr] = useState<string>("0.00")
   const [balanceLeft, setBalanceLeft] = useState<number>(0)
   const [runningNo, setRunningNo] = useState<number>(1)
   const [branchDeptPayment, setBranchDeptPayment] = useState<string>("00 / 01")
+
+  const updateAdjustAmount = useCallback((val: number) => {
+    setAdjustInputAmt(val)
+    setAdjustInputStr(val > 0 ? formatCurrency(val) : "0.00")
+  }, [])
 
   const selectedVoucher = useMemo(() => {
     return vouchers.find(v => Number(v.rc_no) === Number(referRcNo)) || (vouchers.length > 0 ? vouchers[0] : null)
@@ -764,7 +770,7 @@ export default function APM150Page() {
 
   // ─── STEP 2 HANDLERS: VOUCHER ALLOCATION & SETTLEMENT ────────────────
   // Enter: Allocate to selected voucher (SCRN08 Edit Inputs)
-  const handleAllocateVoucher = (targetRcNo?: number) => {
+  const handleAllocateVoucher = (targetRcNo?: number, customAmt?: number) => {
     const rcToUse = targetRcNo !== undefined ? targetRcNo : referRcNo
     const targetIdx = vouchers.findIndex(v => Number(v.rc_no) === Number(rcToUse))
     if (targetIdx === -1) {
@@ -773,8 +779,8 @@ export default function APM150Page() {
     }
 
     const v = vouchers[targetIdx]
-    let amtToApply = Number(adjustInputAmt)
-    if (targetRcNo !== undefined) {
+    let amtToApply = customAmt !== undefined ? customAmt : Number(adjustInputAmt)
+    if (targetRcNo !== undefined && customAmt === undefined) {
       if (Number(referRcNo) !== Number(targetRcNo) || amtToApply <= 0) {
         amtToApply = Math.min(balanceLeft, v.balance)
       }
@@ -810,12 +816,12 @@ export default function APM150Page() {
     const newLeft = Math.max(0, Math.round((balanceLeft - amtToApply) * 100) / 100)
     setBalanceLeft(newLeft)
     setRunningNo(r => r + 1)
+    setFeedbackMsg(null)
 
     // Suggest next voucher with remaining balance
     const nextIdx = (targetIdx + 1) < updated.length ? targetIdx + 1 : 0
     setReferRcNo(updated[nextIdx].rc_no)
-    setAdjustInputAmt(Math.min(newLeft, updated[nextIdx].balance))
-    setFeedbackMsg({ type: "success", text: `ตัดยอดใบรับของ #${v.voucher_no} จำนวน ${formatCurrency(amtToApply)} บาท เรียบร้อยแล้ว` })
+    updateAdjustAmount(Math.min(newLeft, updated[nextIdx].balance))
   }
 
   // Cancel allocation for a specific voucher
@@ -836,8 +842,8 @@ export default function APM150Page() {
     const newLeft = Math.round((balanceLeft + allocated) * 100) / 100
     setBalanceLeft(newLeft)
     setReferRcNo(v.rc_no)
-    setAdjustInputAmt(Math.min(newLeft, v.balance + allocated))
-    setFeedbackMsg({ type: "success", text: `ยกเลิกการตัดยอดใบรับของ #${v.voucher_no} คืนยอด ${formatCurrency(allocated)} บาท เรียบร้อยแล้ว` })
+    updateAdjustAmount(Math.min(newLeft, v.balance + allocated))
+    setFeedbackMsg(null)
   }
 
   // F1: Process Amt.Bal With Advance (Auto-allocate sequentially)
@@ -864,12 +870,8 @@ export default function APM150Page() {
 
     setVouchers(updated)
     setBalanceLeft(remaining)
-    setFeedbackMsg({
-      type: "success",
-      text: remaining > 0
-        ? `จัดสรรตัดยอดอัตโนมัติเรียบร้อย มียอดส่วนเกิน ${formatCurrency(remaining)} บาท เป็นยอดจ่ายล่วงหน้า (Advance)`
-        : "จัดสรรตัดยอดใบลดหนี้ออกจากใบรับของอัตโนมัติครบ 100% เรียบร้อยแล้ว"
-    })
+    updateAdjustAmount(0)
+    setFeedbackMsg(null)
   }
 
   // F4: Cancel Adj. Balance Left (Reset allocations)
@@ -881,11 +883,12 @@ export default function APM150Page() {
     }))
     setVouchers(reset)
     setBalanceLeft(formTotalAdjustAmount)
+    setRunningNo(1)
     if (reset.length > 0) {
       setReferRcNo(reset[0].rc_no)
-      setAdjustInputAmt(Math.min(formTotalAdjustAmount, reset[0].balance))
+      updateAdjustAmount(Math.min(formTotalAdjustAmount, reset[0].balance))
     }
-    setFeedbackMsg({ type: "success", text: "ยกเลิกการตัดยอดทั้งหมดแล้ว สามารถเริ่มจัดสรรใหม่ได้" })
+    setFeedbackMsg(null)
   }
 
   // F10 / Final Save: Save to PostgreSQL
@@ -951,11 +954,8 @@ export default function APM150Page() {
 
       const json = await res.json()
       if (res.ok && json.success) {
-        setFeedbackMsg({ type: "success", text: json.message })
         fetchNotes()
-        setTimeout(() => {
-          setViewMode("list")
-        }, 1200)
+        setViewMode("list")
       } else {
         setFeedbackMsg({ type: "error", text: json.detail || "เกิดข้อผิดพลาดในการบันทึกเอกสาร" })
       }
@@ -1171,10 +1171,18 @@ export default function APM150Page() {
         if (viewMode === "wizard" && wizardStep === 1) {
           setIsVendorModalOpen(true)
         }
-      } else if (e.key === "Enter" && viewMode === "list") {
-        const targetDoc = selectedNoteItem ? selectedNoteItem.doc_no : (selectedDocNo || (notes.length > 0 ? notes[0].doc_no : null))
-        const targetCode = selectedNoteItem ? selectedNoteItem.doc_code : (notes.length > 0 ? notes[0].doc_code : undefined)
-        if (targetDoc) handleOpenPrintPreview(targetDoc, targetCode)
+      } else if (e.key === "Enter") {
+        if (viewMode === "list") {
+          const targetDoc = selectedNoteItem ? selectedNoteItem.doc_no : (selectedDocNo || (notes.length > 0 ? notes[0].doc_no : null))
+          const targetCode = selectedNoteItem ? selectedNoteItem.doc_code : (notes.length > 0 ? notes[0].doc_code : undefined)
+          if (targetDoc) handleOpenPrintPreview(targetDoc, targetCode)
+        } else if (viewMode === "wizard" && wizardStep === 2 && balanceLeft === 0) {
+          const activeTag = document.activeElement?.tagName?.toLowerCase()
+          if (activeTag !== "input" && activeTag !== "textarea") {
+            e.preventDefault()
+            handleSaveCompleteWorkflow()
+          }
+        }
       } else if (e.key === "F4") {
         e.preventDefault()
         if (viewMode === "list") {
@@ -1209,11 +1217,10 @@ export default function APM150Page() {
         } else if (viewMode === "wizard" && formDocNo) {
           handleOpenPrintPreview(formDocNo)
         }
-      } else if (e.key === "F10") {
+      } else if (e.key === "F24" || (e.shiftKey && e.key === "F12")) {
         e.preventDefault()
-        if (viewMode === "wizard") {
-          if (wizardStep === 1) handleProceedToStep2()
-          else if (wizardStep === 2) handleSaveCompleteWorkflow()
+        if (viewMode === "wizard" && wizardStep === 2) {
+          setIsCancelModalOpen(true)
         }
       } else if (e.key === "F12") {
         e.preventDefault()
@@ -1237,7 +1244,7 @@ export default function APM150Page() {
   ])
 
   return (
-    <div className={`flex flex-col ${viewMode === "list" ? "h-full overflow-hidden" : "min-h-full"} bg-slate-50 dark:bg-slate-950 font-sans`}>
+    <div className={`flex flex-col ${viewMode === "list" || (viewMode === "wizard" && wizardStep === 2) ? "h-full overflow-hidden" : "min-h-full"} bg-slate-50 dark:bg-slate-950 font-sans`}>
 
       {/* ─────────────────────────────────────────────────────────────
           SCREEN 1: ผังรายการใบลดหนี้/เพิ่มหนี้ (List View per Rule 12)
@@ -1701,7 +1708,7 @@ export default function APM150Page() {
           className={cn(
             "flex flex-col max-w-[1600px] w-full mx-auto",
             wizardStep === 2
-              ? "gap-2 pb-16"
+              ? "h-full pb-14 overflow-hidden gap-2"
               : "min-h-full space-y-3 p-2 pb-24"
           )}
         >
@@ -1740,13 +1747,9 @@ export default function APM150Page() {
             </div>
           )}
 
-          {feedbackMsg && (
-            <div className={`p-2 px-3 rounded-md text-xs flex items-center gap-2 shrink-0 ${
-              feedbackMsg.type === "success"
-                ? "bg-emerald-50 text-emerald-800 border border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-300"
-                : "bg-rose-50 text-rose-800 border border-rose-200 dark:bg-rose-950/50 dark:text-rose-300"
-            }`}>
-              {feedbackMsg.type === "success" ? <Check className="w-3.5 h-3.5 text-emerald-600 shrink-0" /> : <AlertTriangle className="w-3.5 h-3.5 text-rose-600 shrink-0" />}
+          {feedbackMsg && feedbackMsg.type === "error" && (
+            <div className="p-2 px-3 rounded-md text-xs flex items-center gap-2 shrink-0 bg-rose-50 text-rose-800 border border-rose-200 dark:bg-rose-950/50 dark:text-rose-300">
+              <AlertTriangle className="w-3.5 h-3.5 text-rose-600 shrink-0" />
               <span>{feedbackMsg.text}</span>
             </div>
           )}
@@ -2420,7 +2423,7 @@ export default function APM150Page() {
               STEP 2: เลือกใบรับของที่จะตัดหนี้ (AS/400 SCRDA2 / SCRN08 — Image 5)
           ═════════════════════════════════════════════════════════════ */}
           {wizardStep === 2 && (
-            <div className="space-y-2">
+            <div className="flex-1 flex flex-col min-h-0 gap-2 overflow-hidden">
               
               {/* Single Consolidated Header Row (Row 1 & 2 Combined into One Row) */}
               <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-1.5 shadow-2xs flex flex-wrap items-center justify-between gap-2 shrink-0">
@@ -2458,9 +2461,9 @@ export default function APM150Page() {
               </div>
 
               {/* Subfile 02: Table of Open Receipt Vouchers (Image 5 & SSM210 Style) */}
-              <div className="bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 p-2.5 shadow-2xs space-y-1.5 flex flex-col shrink-0">
+              <div className="bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 p-2.5 shadow-2xs space-y-1.5 flex flex-col flex-1 min-h-[220px] overflow-hidden">
                 
-                <div className="flex items-center justify-between pb-1 border-b border-slate-200 dark:border-slate-800">
+                <div className="flex items-center justify-between pb-1 border-b border-slate-200 dark:border-slate-800 shrink-0">
                   <div className="flex items-center gap-2 font-bold text-slate-800 dark:text-slate-200 text-xs">
                     <Layers className="h-3.5 w-3.5 text-blue-600" />
                     <span>รายการใบรับของ / ใบกำกับภาษีที่ค้างชำระ (iszdta.BIKYM1)</span>
@@ -2470,7 +2473,7 @@ export default function APM150Page() {
                   </Badge>
                 </div>
 
-                <div className="rounded border border-slate-200 dark:border-slate-800 overflow-hidden overflow-y-auto max-h-[175px]">
+                <div className="flex-1 min-h-0 rounded border border-slate-200 dark:border-slate-800 overflow-y-auto">
                   <Table className="text-xs">
                     <TableHeader className="bg-slate-100 dark:bg-slate-800 font-mono sticky top-0 z-10 shadow-2xs">
                       <TableRow className="h-6.5 text-[11px]">
@@ -2510,7 +2513,7 @@ export default function APM150Page() {
                               key={`voucher-row-${v.rc_no}`}
                               onClick={() => {
                                 setReferRcNo(v.rc_no)
-                                setAdjustInputAmt(Math.min(balanceLeft, v.balance))
+                                updateAdjustAmount(Math.min(balanceLeft, v.balance))
                               }}
                               onDoubleClick={() => {
                                 setReferRcNo(v.rc_no)
@@ -2671,7 +2674,7 @@ export default function APM150Page() {
                       setReferRcNo(val)
                       const found = vouchers.find(v => Number(v.rc_no) === val)
                       if (found) {
-                        setAdjustInputAmt(Math.min(balanceLeft, found.balance))
+                        updateAdjustAmount(Math.min(balanceLeft, found.balance))
                       }
                     }}
                     onKeyDown={(e) => {
@@ -2701,18 +2704,32 @@ export default function APM150Page() {
                     )}
                   </div>
 
-                  {/* Row 3: Adjust Amount */}
+                  {/* Row 3: Adjust Amount (AS/400 2D Edit Code with comma formatting) */}
                   <span className="text-left md:text-right font-semibold text-slate-700 dark:text-slate-300">
                     จำนวนเงินตัดยอด:
                   </span>
                   <Input
-                    type="number"
-                    value={adjustInputAmt}
+                    type="text"
+                    value={adjustInputStr}
                     onFocus={(e) => e.target.select()}
-                    onChange={(e) => setAdjustInputAmt(Number(e.target.value))}
+                    onChange={(e) => {
+                      setAdjustInputStr(e.target.value)
+                      const raw = e.target.value.replace(/,/g, "")
+                      const num = parseFloat(raw)
+                      setAdjustInputAmt(!isNaN(num) ? num : 0)
+                    }}
+                    onBlur={() => {
+                      const raw = adjustInputStr.replace(/,/g, "")
+                      const num = parseFloat(raw) || 0
+                      updateAdjustAmount(num)
+                    }}
                     onKeyDown={(e) => {
                       if (e.key === "Enter") {
-                        handleAllocateVoucher()
+                        e.preventDefault()
+                        const raw = adjustInputStr.replace(/,/g, "")
+                        const num = parseFloat(raw) || 0
+                        updateAdjustAmount(num)
+                        handleAllocateVoucher(undefined, num)
                       }
                     }}
                     className="h-6.5 text-xs text-right font-mono border-primary ring-1 ring-primary bg-primary/5 focus:bg-background font-bold text-blue-700 dark:text-blue-400"
@@ -2726,14 +2743,6 @@ export default function APM150Page() {
                         </span>
                       </>
                     )}
-                    <Button
-                      size="sm"
-                      onClick={() => handleAllocateVoucher()}
-                      className="bg-blue-600 hover:bg-blue-700 text-white font-medium h-6 text-xs px-2.5 shadow-2xs gap-1 ml-auto"
-                    >
-                      <Check className="w-3 h-3" />
-                      <span>บันทึกตัดยอด (Enter/F1)</span>
-                    </Button>
                   </div>
 
                 </div>
@@ -2792,7 +2801,7 @@ export default function APM150Page() {
                   className="h-8 bg-blue-600 hover:bg-blue-700 text-white font-medium text-xs gap-1.5 px-3.5 shadow-sm"
                 >
                   <Check className="h-3.5 w-3.5" />
-                  <span>บันทึก / ตัดยอดใบรับของ (Enter / F10)</span>
+                  <span>ไปขั้นตอนตัดยอด (Enter)</span>
                 </Button>
 
                 <Button
@@ -2828,8 +2837,9 @@ export default function APM150Page() {
                   variant="outline"
                   size="sm"
                   onClick={handleAutoAllocateWithAdvance}
-                  className="h-8 text-xs gap-1.5 text-purple-700 dark:text-purple-400 border-purple-200 hover:bg-purple-50 font-medium"
+                  className="h-8 text-xs gap-1.5 text-blue-700 dark:text-blue-400 border-blue-200 hover:bg-blue-50 font-medium"
                 >
+                  <Zap className="w-3.5 h-3.5 text-blue-600" />
                   <span>ตัดยอดอัตโนมัติ (F1 Advance)</span>
                 </Button>
 
@@ -2840,54 +2850,32 @@ export default function APM150Page() {
                   onClick={handleResetAllocations}
                   className="h-8 text-xs gap-1.5 text-amber-700 dark:text-amber-400 border-amber-300 hover:bg-amber-50 font-medium"
                 >
+                  <RotateCcw className="w-3.5 h-3.5 text-amber-600" />
                   <span>ล้างยอดตัด (F4)</span>
                 </Button>
 
-                {isEditMode && (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() => setIsCancelModalOpen(true)}
-                    className="h-8 text-xs gap-1.5 text-rose-700 dark:text-rose-400 border-rose-200 hover:bg-rose-50 font-medium"
-                  >
-                    <span>ยกเลิกเอกสาร (F24)</span>
-                  </Button>
-                )}
-
                 <Button
-                  size="sm"
-                  disabled={submitting}
-                  onClick={handleSaveCompleteWorkflow}
-                  className="h-8 px-4 bg-emerald-600 hover:bg-emerald-700 text-white font-medium text-xs shadow-sm gap-1.5"
-                >
-                  {submitting ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <FileCheck className="w-3.5 h-3.5" />}
-                  <span>{submitting ? "กำลังบันทึก..." : "บันทึกข้อมูลสมบูรณ์ (F10)"}</span>
-                </Button>
-
-                <Button
+                  type="button"
                   variant="outline"
                   size="sm"
-                  onClick={() => {
-                    fetchNotes()
-                    setViewMode("list")
-                  }}
-                  className="h-8 text-xs gap-1.5"
+                  onClick={() => setIsCancelModalOpen(true)}
+                  className="h-8 text-xs gap-1.5 text-rose-700 dark:text-rose-400 border-rose-300 hover:bg-rose-50 font-medium"
                 >
-                  ยกเลิก
+                  <XCircle className="w-3.5 h-3.5 text-rose-600" />
+                  <span>ยกเลิกเอกสาร (F24)</span>
                 </Button>
 
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => {
-                    fetchNotes()
-                    setViewMode("list")
-                  }}
-                  className="h-8 text-xs text-slate-600 hover:text-rose-600 gap-1.5"
-                >
-                  ออก (F3)
-                </Button>
+                {balanceLeft === 0 && (
+                  <Button
+                    size="sm"
+                    disabled={submitting}
+                    onClick={handleSaveCompleteWorkflow}
+                    className="h-8 px-4 bg-emerald-600 hover:bg-emerald-700 text-white font-medium text-xs shadow-sm gap-1.5"
+                  >
+                    {submitting ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Check className="w-3.5 h-3.5" />}
+                    <span>{submitting ? "กำลังบันทึก..." : "ยืนยันบันทึกเอกสาร (Enter)"}</span>
+                  </Button>
+                )}
               </>
             )}
           </div>
