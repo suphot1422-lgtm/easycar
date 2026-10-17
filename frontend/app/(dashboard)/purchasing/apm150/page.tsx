@@ -2790,38 +2790,9 @@ export default function APM150Page() {
                 </div>
 
                 {/* Form Details matching SSM210 Images 3 & 4 */}
-                <div className="grid grid-cols-1 md:grid-cols-[160px_180px_1fr] gap-x-4 gap-y-1.5 items-center text-[11px]">
+                <div className="grid grid-cols-1 md:grid-cols-[160px_180px_1fr] gap-x-4 gap-y-2 items-center text-[11px]">
                   
-                  {/* Row 1: Balance Left */}
-                  <span className="text-left md:text-right font-semibold text-slate-600 dark:text-slate-400">
-                    ยอดคงเหลือที่ต้องตัดหนี้:
-                  </span>
-                  <div className="h-6.5 flex items-center">
-                    <span className="font-mono font-bold text-amber-600 dark:text-amber-400 text-sm">
-                      {formatCurrency(balanceLeft)} บาท
-                    </span>
-                  </div>
-                  <div className="flex items-center gap-2 text-xs">
-                    {balanceLeft === 0 ? (
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <span className="text-emerald-700 dark:text-emerald-400 font-bold flex items-center gap-1 text-[11px]">
-                          <Check className="w-3.5 h-3.5" />
-                          <span>ตัดยอดครบถ้วน 100% พร้อมบันทึกข้อมูลสมบูรณ์</span>
-                        </span>
-                        {isEditMode && vouchers.some(v => v.allocated_amt > 0) && (
-                          <span className="text-[10px] text-slate-500">
-                            (หากต้องการเปลี่ยนตัวตัด ให้กดปุ่ม [ยกเลิกตัด] หรือกด [F4])
-                          </span>
-                        )}
-                      </div>
-                    ) : (
-                      <span className="text-amber-700 dark:text-amber-400 font-bold text-[11px]">
-                        ⚠ ยังมียอดคงค้างที่ยังไม่ได้ตัดอีก {formatCurrency(balanceLeft)} บาท
-                      </span>
-                    )}
-                  </div>
-
-                  {/* Row 2: Refer Record No */}
+                  {/* Row 1: Refer Record No */}
                   <span className="text-left md:text-right font-semibold text-slate-700 dark:text-slate-300">
                     อ้างอิงลำดับที่:
                   </span>
@@ -2873,7 +2844,7 @@ export default function APM150Page() {
                     )}
                   </div>
 
-                  {/* Row 3: Adjust Amount (AS/400 2D Edit Code with comma formatting) */}
+                  {/* Row 2: Adjust Amount (AS/400 2D Edit Code with comma formatting) */}
                   <span className="text-left md:text-right font-semibold text-slate-700 dark:text-slate-300">
                     จำนวนเงินตัดยอด:
                   </span>
@@ -2915,6 +2886,40 @@ export default function APM150Page() {
                           )} บาท
                         </span>
                       </>
+                    )}
+                  </div>
+
+                  {/* Row 3: Balance Left (Moved underneath Adjust Amount for optimal UX flow) */}
+                  <span className="text-left md:text-right font-semibold text-slate-700 dark:text-slate-300">
+                    ยอดคงเหลือที่ต้องตัดหนี้:
+                  </span>
+                  <div className={cn(
+                    "h-6.5 px-2.5 flex items-center justify-end rounded font-mono font-bold text-xs border",
+                    balanceLeft === 0
+                      ? "bg-emerald-50/80 text-emerald-700 border-emerald-300 dark:bg-emerald-950/40 dark:text-emerald-400 dark:border-emerald-800"
+                      : "bg-amber-50/80 text-amber-700 border-amber-300 dark:bg-amber-950/40 dark:text-amber-400 dark:border-amber-800"
+                  )}>
+                    <span>{formatCurrency(balanceLeft)}</span>
+                    <span className="ml-1 text-[10px] font-normal text-slate-500 dark:text-slate-400">บาท</span>
+                  </div>
+                  <div className="flex items-center gap-2 text-xs">
+                    {balanceLeft === 0 ? (
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="text-emerald-700 dark:text-emerald-400 font-bold flex items-center gap-1 text-[11px] bg-emerald-50 dark:bg-emerald-950/40 px-2 py-0.5 rounded border border-emerald-200 dark:border-emerald-800/60">
+                          <Check className="w-3.5 h-3.5 text-emerald-600" />
+                          <span>ตัดยอดครบถ้วน 100% พร้อมบันทึกข้อมูลสมบูรณ์</span>
+                        </span>
+                        {isEditMode && vouchers.some(v => v.allocated_amt > 0) && (
+                          <span className="text-[10px] text-slate-500">
+                            (หากต้องการเปลี่ยนตัวตัด ให้กดปุ่ม [ยกเลิกตัด] หรือกด [F4])
+                          </span>
+                        )}
+                      </div>
+                    ) : (
+                      <span className="text-amber-700 dark:text-amber-400 font-bold text-[11px] bg-amber-50 dark:bg-amber-950/40 px-2 py-0.5 rounded border border-amber-200 dark:border-amber-800/60 flex items-center gap-1">
+                        <AlertTriangle className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                        <span>ยังมียอดคงค้างที่ยังไม่ได้ตัดอีก {formatCurrency(balanceLeft)} บาท</span>
+                      </span>
                     )}
                   </div>
 
