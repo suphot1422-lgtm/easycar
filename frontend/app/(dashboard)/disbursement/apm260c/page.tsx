@@ -1546,24 +1546,9 @@ export default function APM260CPage() {
               </span>
             </div>
 
-            {/* Row 1: ประเภทเอกสาร, บริษัท, สาขา, แผนก, เลขที่ใบอนุมัติ, วันที่ */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
-              {/* 1. ประเภทเอกสาร */}
-              <div>
-                <label className="text-slate-600 dark:text-slate-400 font-medium block mb-1 text-xs">
-                  ประเภทเอกสาร <span className="text-rose-500">*</span>
-                </label>
-                <select
-                  value={formHeader.doc_code}
-                  onChange={(e) => setFormHeader(p => ({ ...p, doc_code: e.target.value }))}
-                  className="w-full h-7 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-rose-500"
-                >
-                  <option value="176">176 — ตั้งเบิกเจ้าหนี้ (Credit)</option>
-                  <option value="177">177 — ใบสำคัญจ่ายสด (Cash)</option>
-                </select>
-              </div>
-
-              {/* 2. รหัสบริษัท */}
+            {/* Row 1: บริษัท, สาขา, เลขที่ใบอนุมัติ, วันที่ใบอนุมัติ */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3">
+              {/* 1. รหัสบริษัท */}
               <div>
                 <label className="text-slate-600 dark:text-slate-400 font-medium block mb-1 text-xs">
                   รหัสบริษัท (Company)
@@ -1575,7 +1560,7 @@ export default function APM260CPage() {
                 />
               </div>
 
-              {/* 3. รหัสสาขา */}
+              {/* 2. รหัสสาขา */}
               <div>
                 <label className="text-slate-600 dark:text-slate-400 font-medium block mb-1 text-xs">
                   รหัสสาขา <span className="text-rose-500">*</span>
@@ -1591,23 +1576,7 @@ export default function APM260CPage() {
                 </select>
               </div>
 
-              {/* 4. แผนก */}
-              <div>
-                <label className="text-slate-600 dark:text-slate-400 font-medium block mb-1 text-xs">
-                  แผนก <span className="text-rose-500">*</span>
-                </label>
-                <select
-                  value={formHeader.dept_code}
-                  onChange={(e) => setFormHeader(p => ({ ...p, dept_code: e.target.value }))}
-                  className="w-full h-7 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-rose-500"
-                >
-                  {lookups.departments.map(d => (
-                    <option key={d.code} value={d.code}>{d.code} — {d.name}</option>
-                  ))}
-                </select>
-              </div>
-
-              {/* 5. เลขที่ใบอนุมัติ */}
+              {/* 3. เลขที่ใบอนุมัติ */}
               <div>
                 <div className="flex items-center justify-between mb-1">
                   <label className="text-slate-600 dark:text-slate-400 font-medium text-xs">
@@ -1628,7 +1597,7 @@ export default function APM260CPage() {
                 />
               </div>
 
-              {/* 6. วันที่ใบอนุมัติ */}
+              {/* 4. วันที่ใบอนุมัติ */}
               <div>
                 <label className="text-slate-600 dark:text-slate-400 font-medium block mb-1 text-xs">
                   วันที่ใบอนุมัติ (DD/MM/YY)
@@ -1641,16 +1610,16 @@ export default function APM260CPage() {
               </div>
             </div>
 
-            {/* Row 2: ผู้จำหน่าย/เจ้าหนี้, เลขที่ใบส่งของ/ใบกำกับ, วันครบกำหนด, ธนาคารตัดจ่าย */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3 pt-2 border-t border-slate-100 dark:border-slate-800">
-              {/* 7. ผู้จำหน่าย / เจ้าหนี้ (ครอบคลุม 3 คอลัมน์) */}
-              <div className="sm:col-span-2 md:col-span-2 lg:col-span-3">
+            {/* Row 2: ผู้จำหน่าย/เจ้าหนี้, วันครบกำหนดชำระ */}
+            <div className="grid grid-cols-1 md:grid-cols-4 gap-3 pt-2 border-t border-slate-100 dark:border-slate-800">
+              {/* ผู้จำหน่าย / เจ้าหนี้ (3 cols) */}
+              <div className="md:col-span-3">
                 <div className="flex items-center justify-between mb-1">
                   <label className="text-slate-600 dark:text-slate-400 font-medium text-xs flex items-center gap-1.5">
                     <span>ผู้จำหน่าย / เจ้าหนี้ <span className="text-rose-500">*</span></span>
                     {formHeader.vendor_branch_name && (
                       <span className="text-[10px] text-slate-500 font-normal">
-                        ({formHeader.vendor_branch_name} / {formHeader.tax_id})
+                        ({formHeader.vendor_branch_name})
                       </span>
                     )}
                   </label>
@@ -1674,7 +1643,7 @@ export default function APM260CPage() {
                       }
                     }}
                     maxLength={5}
-                    className="w-20 h-7 font-mono text-xs font-bold bg-white dark:bg-slate-800"
+                    className="w-24 h-7 font-mono text-xs font-bold bg-white dark:bg-slate-800"
                   />
                   <Input
                     disabled
@@ -1684,27 +1653,8 @@ export default function APM260CPage() {
                 </div>
               </div>
 
-              {/* 8. เลขที่ใบส่งของ / ใบกำกับ */}
-              <div>
-                <label className="block text-slate-600 dark:text-slate-400 mb-1 font-medium text-xs">
-                  เลขที่ใบส่งของ / ใบกำกับ
-                </label>
-                <Input
-                  maxLength={15}
-                  value={formHeader.tax_inv_no}
-                  onChange={(e) => setFormHeader(p => ({ ...p, tax_inv_no: e.target.value }))}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") {
-                      e.preventDefault()
-                      fetchSubfileInvoices()
-                    }
-                  }}
-                  className="h-7 font-mono text-xs"
-                />
-              </div>
-
-              {/* 9. วันครบกำหนดชำระ */}
-              <div>
+              {/* วันครบกำหนดชำระ (1 col) */}
+              <div className="md:col-span-1">
                 <label className="block text-slate-600 dark:text-slate-400 mb-1 font-medium text-xs">
                   วันครบกำหนดชำระ
                 </label>
@@ -1714,37 +1664,9 @@ export default function APM260CPage() {
                   placeholder="DD/MM/YY"
                 />
               </div>
-
-              {/* 10. ธนาคารตัดจ่าย */}
-              <div>
-                <div className="flex justify-between items-center mb-1">
-                  <label className="text-slate-600 dark:text-slate-400 font-medium text-xs">
-                    ธนาคารตัดจ่าย <span className="text-rose-500">*</span>
-                  </label>
-                  <button
-                    type="button"
-                    onClick={() => openLookup("bank")}
-                    className="text-[10px] text-blue-600 hover:underline"
-                  >
-                    F4
-                  </button>
-                </div>
-                <select
-                  value={formHeader.bank_code}
-                  onChange={(e) => {
-                    const b = lookups.banks.find(x => x.code === e.target.value)
-                    setFormHeader(p => ({ ...p, bank_code: e.target.value, bank_name: b?.name || e.target.value }))
-                  }}
-                  className="w-full h-7 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-rose-500"
-                >
-                  {lookups.banks.map(b => (
-                    <option key={b.code} value={b.code}>{b.full_label || `${b.code} — ${b.name}`}</option>
-                  ))}
-                </select>
-              </div>
             </div>
 
-            {/* Row 3: Withholding Tax, Tax Model (Type), Payin Type, Tax Id (AS/400 Image 2 & 3) */}
+            {/* Row 3: Withholding Tax, Tax Model (Type), Payin Type, ธนาคารตัดจ่าย */}
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3 pt-2 border-t border-slate-100 dark:border-slate-800">
               {/* Withholding Tax (Y/N) */}
               <div>
@@ -1793,67 +1715,32 @@ export default function APM260CPage() {
                 </select>
               </div>
 
-              {/* Tax Id */}
+              {/* ธนาคารตัดจ่าย (ต่อท้ายประเภทการโอน) */}
               <div>
-                <label className="text-slate-600 dark:text-slate-400 font-medium block mb-1 text-xs">
-                  เลขประจำตัวผู้เสียภาษี (Tax ID)
-                </label>
-                <Input
-                  maxLength={15}
-                  value={formHeader.tax_id}
-                  onChange={(e) => setFormHeader(p => ({ ...p, tax_id: e.target.value }))}
-                  className="h-7 font-mono text-xs text-slate-800 dark:text-slate-200"
-                />
-              </div>
-            </div>
-
-            {/* Row 4: ที่อยู่ผู้รับเงิน (Address - 1, 2, 3, 4 - AS/400 Image 2 & 3) */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3 pt-2 border-t border-slate-100 dark:border-slate-800">
-              <div>
-                <label className="text-slate-600 dark:text-slate-400 font-medium block mb-1 text-xs">
-                  Address - 1
-                </label>
-                <Input
-                  maxLength={50}
-                  value={formHeader.address1}
-                  onChange={(e) => setFormHeader(p => ({ ...p, address1: e.target.value }))}
-                  className="h-7 text-xs"
-                />
-              </div>
-              <div>
-                <label className="text-slate-600 dark:text-slate-400 font-medium block mb-1 text-xs">
-                  Address - 2
-                </label>
-                <Input
-                  maxLength={50}
-                  value={formHeader.address2}
-                  onChange={(e) => setFormHeader(p => ({ ...p, address2: e.target.value }))}
-                  className="h-7 text-xs"
-                />
-              </div>
-              <div>
-                <label className="text-slate-600 dark:text-slate-400 font-medium block mb-1 text-xs">
-                  Address - 3
-                </label>
-                <Input
-                  maxLength={50}
-                  value={formHeader.address3}
-                  onChange={(e) => setFormHeader(p => ({ ...p, address3: e.target.value }))}
-                  className="h-7 text-xs"
-                  placeholder="(ถ้ามี)"
-                />
-              </div>
-              <div>
-                <label className="text-slate-600 dark:text-slate-400 font-medium block mb-1 text-xs">
-                  Address - 4
-                </label>
-                <Input
-                  maxLength={50}
-                  value={formHeader.address4}
-                  onChange={(e) => setFormHeader(p => ({ ...p, address4: e.target.value }))}
-                  className="h-7 text-xs"
-                  placeholder="(ถ้ามี)"
-                />
+                <div className="flex justify-between items-center mb-1">
+                  <label className="text-slate-600 dark:text-slate-400 font-medium text-xs">
+                    ธนาคารตัดจ่าย <span className="text-rose-500">*</span>
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => openLookup("bank")}
+                    className="text-[10px] text-blue-600 hover:underline"
+                  >
+                    F4
+                  </button>
+                </div>
+                <select
+                  value={formHeader.bank_code}
+                  onChange={(e) => {
+                    const b = lookups.banks.find(x => x.code === e.target.value)
+                    setFormHeader(p => ({ ...p, bank_code: e.target.value, bank_name: b?.name || e.target.value }))
+                  }}
+                  className="w-full h-7 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-rose-500"
+                >
+                  {lookups.banks.map(b => (
+                    <option key={b.code} value={b.code}>{b.full_label || `${b.code} — ${b.name}`}</option>
+                  ))}
+                </select>
               </div>
             </div>
 
