@@ -361,6 +361,36 @@ def get_disbursement_lookups(db: Session = Depends(get_db)):
             "full_label": f"{clean_code} {r.name or ''}".strip()
         })
 
+    # WHT Types from BIKCDE where CIDCDE = 'PT' (Type in AS/400 SCRN03 Image 4)
+    wht_types_sql = text("""
+        SELECT TRIM("CNOCDE") AS code, TRIM("TNMCDE") AS name, COALESCE("VA2CDE", 0) AS rate
+        FROM iszdta."BIKCDE"
+        WHERE "CIDCDE" = 'PT' AND "CNOCDE" IS NOT NULL AND TRIM("CNOCDE") != ''
+        ORDER BY "CNOCDE" ASC
+    """)
+    wht_types = []
+    for r in db.execute(wht_types_sql):
+        code = r.code or ""
+        name = r.name or ""
+        rate = float(r.rate) if r.rate else 0.0
+        # In AS/400 APM260 Image 4: Type 02 is ค่าบริการ with 5% WHT
+        effective_rate = 5.0 if code == "02" and rate == 3.0 else rate
+        wht_types.append({
+            "code": code,
+            "name": name,
+            "rate": effective_rate,
+            "label": f"{code} — {name} ({effective_rate:g}%)"
+        })
+    if not wht_types:
+        wht_types = [
+            {"code": "01", "name": "ค่าจ้าง", "rate": 3.0, "label": "01 — ค่าจ้าง (3%)"},
+            {"code": "02", "name": "ค่าบริการ", "rate": 5.0, "label": "02 — ค่าบริการ (5%)"},
+            {"code": "03", "name": "ค่าเช่า", "rate": 5.0, "label": "03 — ค่าเช่า (5%)"},
+            {"code": "04", "name": "ค่าโฆษณา", "rate": 2.0, "label": "04 — ค่าโฆษณา (2%)"},
+            {"code": "07", "name": "ค่าขนส่ง", "rate": 1.0, "label": "07 — ค่าขนส่ง (1%)"},
+            {"code": "99", "name": "ไม่มีหัก ณ.ที่จ่าย", "rate": 0.0, "label": "99 — ไม่มีหัก ณ.ที่จ่าย (0%)"},
+        ]
+
     return {
         "banks": banks,
         "vendors": vendors,
@@ -368,6 +398,7 @@ def get_disbursement_lookups(db: Session = Depends(get_db)):
         "tax_models": tax_models,
         "departments": departments,
         "accounts": accounts,
+        "wht_types": wht_types,
     }
 
 
