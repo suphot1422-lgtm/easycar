@@ -1624,10 +1624,10 @@ export default function APM260CPage() {
               </div>
             </div>
 
-            {/* Row 2: ผู้จำหน่าย/เจ้าหนี้, วันครบกำหนดชำระ */}
-            <div className="grid grid-cols-1 md:grid-cols-4 gap-3 pt-2 border-t border-slate-100 dark:border-slate-800">
-              {/* ผู้จำหน่าย / เจ้าหนี้ (3 cols) */}
-              <div className="md:col-span-3">
+            {/* Row 2: ผู้จำหน่าย/เจ้าหนี้, วันครบกำหนดชำระ, คำอธิบายการลงบัญชี (G/L Narrative) */}
+            <div className="grid grid-cols-1 md:grid-cols-12 gap-3 pt-2 border-t border-slate-100 dark:border-slate-800">
+              {/* ผู้จำหน่าย / เจ้าหนี้ (5 cols) */}
+              <div className="md:col-span-5">
                 <div className="flex items-center justify-between mb-1">
                   <label className="text-slate-600 dark:text-slate-400 font-medium text-xs flex items-center gap-1.5">
                     <span>ผู้จำหน่าย / เจ้าหนี้ <span className="text-rose-500">*</span></span>
@@ -1667,8 +1667,8 @@ export default function APM260CPage() {
                 </div>
               </div>
 
-              {/* วันครบกำหนดชำระ (1 col) */}
-              <div className="md:col-span-1">
+              {/* วันครบกำหนดชำระ (2 cols) */}
+              <div className="md:col-span-2">
                 <label className="block text-slate-600 dark:text-slate-400 mb-1 font-medium text-xs">
                   วันครบกำหนดชำระ
                 </label>
@@ -1676,6 +1676,24 @@ export default function APM260CPage() {
                   value={formHeader.due_date}
                   onChange={(v) => setFormHeader(p => ({ ...p, due_date: v }))}
                   placeholder="DD/MM/YY"
+                />
+              </div>
+
+              {/* คำอธิบายการลงบัญชี (G/L Narrative) (5 cols) ต่อท้ายวันครบกำหนดชำระ */}
+              <div className="md:col-span-5">
+                <div className="flex items-center justify-between mb-1">
+                  <label className="text-slate-600 dark:text-slate-400 font-medium text-xs">
+                    คำอธิบายการลงบัญชี (G/L Narrative)
+                  </label>
+                  <span className="text-[10px] text-slate-400 hidden xl:inline">
+                    (ถ้าเป็นช่องว่าง จะดึงใบอนุมัติจ่ายมาแสดงแทน)
+                  </span>
+                </div>
+                <Input
+                  maxLength={60}
+                  value={formHeader.gl_description}
+                  onChange={(e) => setFormHeader(p => ({ ...p, gl_description: e.target.value }))}
+                  className="h-7 text-xs bg-white dark:bg-slate-800"
                 />
               </div>
             </div>
@@ -1756,24 +1774,6 @@ export default function APM260CPage() {
                   ))}
                 </select>
               </div>
-            </div>
-
-            {/* Row 5: G/L Narrative (AS/400 Image 3 & 5) */}
-            <div className="pt-2 border-t border-slate-100 dark:border-slate-800">
-              <div className="flex items-center justify-between mb-1">
-                <label className="text-slate-600 dark:text-slate-400 font-medium text-xs">
-                  คำอธิบายการลงบัญชี (G/L Narrative)
-                </label>
-                <span className="text-[11px] text-slate-500">
-                  ( รายละเอียด ถ้าเป็นช่องว่าง จะดึงใบอนุมัติจ่ายมาแสดงแทน )
-                </span>
-              </div>
-              <Input
-                maxLength={60}
-                value={formHeader.gl_description}
-                onChange={(e) => setFormHeader(p => ({ ...p, gl_description: e.target.value }))}
-                className="h-7 text-xs"
-              />
             </div>
           </div>
 
