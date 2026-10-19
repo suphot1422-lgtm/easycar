@@ -78,6 +78,7 @@ interface VoucherItem {
   payee_code: string
   payee_name: string
   doc_ref?: string
+  clean_payee_name?: string
   raw_payee_name?: string
   tax_id?: string
   bank_code: string
@@ -157,7 +158,7 @@ export default function APM260CPage() {
   // ── Filters (Balanced 2-Row Layout) ──
   const [searchQuery, setSearchQuery] = useState("")
   const [branchFilter, setBranchFilter] = useState<string>("ALL")
-  const [docTypeFilter, setDocTypeFilter] = useState<string>("ALL")
+  const [vendorFilter, setVendorFilter] = useState<string>("")
   const [statusFilter, setStatusFilter] = useState<string>("ALL")
   const [deptFilter, setDeptFilter] = useState<string>("ALL")
   const [dateFrom, setDateFrom] = useState<string>("")
@@ -177,7 +178,7 @@ export default function APM260CPage() {
   const [lookupOpen, setLookupOpen] = useState(false)
   const [lookupTitle, setLookupTitle] = useState("")
   const [lookupItems, setLookupItems] = useState<LookupItem[]>([])
-  const [lookupTargetField, setLookupTargetField] = useState<"vendor" | "bank" | "dept" | "account">("vendor")
+  const [lookupTargetField, setLookupTargetField] = useState<"vendor" | "bank" | "dept" | "account" | "filterVendor">("vendor")
 
   // ── Print Dialog State ──
   const [printOpen, setPrintOpen] = useState(false)
@@ -260,7 +261,7 @@ export default function APM260CPage() {
       params.append("page", "1")
       params.append("page_size", "200")
       if (branchFilter !== "ALL") params.append("branch", branchFilter)
-      if (docTypeFilter !== "ALL") params.append("doc_type", docTypeFilter)
+      if (vendorFilter.trim()) params.append("vendor", vendorFilter.trim())
       if (searchQuery.trim()) params.append("search", searchQuery.trim())
 
       const res = await fetch(`${API_BASE}/api/v1/disbursement/apm260c/vouchers?${params.toString()}`)
@@ -284,7 +285,13 @@ export default function APM260CPage() {
     } finally {
       setLoading(false)
     }
-  }, [branchFilter, docTypeFilter, searchQuery, selectedVoucherNo])
+  }, [branchFilter, vendorFilter, searchQuery, selectedVoucherNo])
+
+  const selectedFilterVendorName = useMemo(() => {
+    if (!vendorFilter.trim()) return ""
+    const v = lookups.vendors.find(x => x.code.toLowerCase() === vendorFilter.trim().toLowerCase())
+    return v ? v.name : ""
+  }, [vendorFilter, lookups.vendors])
 
   useEffect(() => {
     fetchLookups()
@@ -607,10 +614,10 @@ export default function APM260CPage() {
   }
 
   // ─── SEARCH LOOKUPS HANDLER (F4) ─────────────────────────────────────
-  const openLookup = (type: "vendor" | "bank" | "dept" | "account") => {
+  const openLookup = (type: "vendor" | "bank" | "dept" | "account" | "filterVendor") => {
     setLookupTargetField(type)
-    if (type === "vendor") {
-      setLookupTitle("ค้นหารหัสผู้จำหน่าย / เจ้าหนี้ (F4 Lookups — SFLVNO)")
+    if (type === "vendor" || type === "filterVendor") {
+      setLookupTitle(type === "filterVendor" ? "ค้นหารหัสผู้รับเงิน / เจ้าหนี้ (Vendor Search)" : "ค้นหารหัสผู้จำหน่าย / เจ้าหนี้ (F4 Lookups — SFLVNO)")
       setLookupItems(lookups.vendors.map(v => ({
         code: v.code,
         name: v.name,
@@ -641,7 +648,10 @@ export default function APM260CPage() {
   }
 
   const handleLookupSelect = (item: LookupItem) => {
-    if (lookupTargetField === "vendor") {
+    if (lookupTargetField === "filterVendor") {
+      setVendorFilter(item.code)
+      setPage(1)
+    } else if (lookupTargetField === "vendor") {
       const v = lookups.vendors.find(x => x.code === item.code)
       setFormHeader(prev => ({
         ...prev,
@@ -888,7 +898,7 @@ export default function APM260CPage() {
       reportTitle: "รายงานใบขออนุมัติการจ่ายเงิน (Issue Payment Approval Voucher)",
       params: {
         "สาขา": branchFilter === "ALL" ? "ทุกสาขา" : branchFilter,
-        "ประเภท": docTypeFilter === "ALL" ? "ทุกประเภท" : docTypeFilter,
+        "ผู้รับเงิน/เจ้าหนี้": vendorFilter ? `${vendorFilter} ${selectedFilterVendorName}` : "ทั้งหมด",
         "ช่วงวันที่": dateFrom || dateTo ? `${dateFrom} ถึง ${dateTo}` : "ทั้งหมด",
       },
       headers: [
@@ -917,6 +927,12 @@ export default function APM260CPage() {
   // ─── FILTERED & PAGINATED LIST ───────────────────────────────────────
   const filteredVouchers = useMemo(() => {
     return vouchers.filter((v) => {
+      if (vendorFilter.trim()) {
+        const vf = vendorFilter.trim().toLowerCase()
+        const matchCode = (v.payee_code || "").toLowerCase().includes(vf)
+        const matchName = (v.clean_payee_name || v.payee_name || "").toLowerCase().includes(vf)
+        if (!matchCode && !matchName) return false
+      }
       if (dateFrom) {
         const dFrom = toDateComparable(dateFrom)
         const vDate = toDateComparable(v.voucher_date_formatted)
@@ -934,7 +950,7 @@ export default function APM260CPage() {
       if (deptFilter !== "ALL" && v.dept_code !== deptFilter) return false
       return true
     })
-  }, [vouchers, dateFrom, dateTo, statusFilter, deptFilter])
+  }, [vouchers, vendorFilter, dateFrom, dateTo, statusFilter, deptFilter])
 
   const totalPages = Math.max(1, Math.ceil(filteredVouchers.length / PAGE_SIZE))
   const paginatedVouchers = useMemo(() => {
@@ -959,9 +975,11 @@ export default function APM260CPage() {
           handleF1WriteGLAndSave()
         }
       } else if (e.key === "F2") {
+        e.preventDefault()
         if (viewMode === "form") {
-          e.preventDefault()
           openLookup("vendor")
+        } else if (viewMode === "list") {
+          openLookup("filterVendor")
         }
       } else if (e.key === "F3") {
         e.preventDefault()
@@ -1131,20 +1149,51 @@ export default function APM260CPage() {
                   </select>
                 </div>
 
+                {/* 2. รหัสผู้รับเงิน / เจ้าหนี้ (Vendor Filter - แทนประเภทตามคำขอผู้ใช้) */}
                 <div className="flex items-center gap-1.5">
-                  <span className="text-slate-500">ประเภท:</span>
-                  <select
-                    value={docTypeFilter}
-                    onChange={(e) => {
-                      setDocTypeFilter(e.target.value)
-                      setPage(1)
-                    }}
-                    className="h-8 px-2.5 rounded-md border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-xs font-medium"
-                  >
-                    <option value="ALL">-- ทุกประเภท (176/177) --</option>
-                    <option value="176">176 — ตั้งเบิกเจ้าหนี้ (Credit)</option>
-                    <option value="177">177 — ใบสำคัญจ่ายสด (Cash)</option>
-                  </select>
+                  <span className="text-slate-600 dark:text-slate-400 font-medium">รหัสผู้รับ/เจ้าหนี้:</span>
+                  <div className="flex items-center gap-1">
+                    <Input
+                      value={vendorFilter}
+                      onChange={(e) => {
+                        setVendorFilter(e.target.value)
+                        setPage(1)
+                      }}
+                      placeholder="รหัส เช่น 99909"
+                      className="h-8 w-28 text-xs font-mono font-bold bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700"
+                    />
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => openLookup("filterVendor")}
+                      className="h-8 px-2 text-xs text-blue-600 dark:text-blue-400 gap-1 border-slate-300 dark:border-slate-700 hover:bg-blue-50 dark:hover:bg-blue-950/40 cursor-pointer"
+                      title="ค้นหารหัสผู้รับเงิน / เจ้าหนี้ (F2)"
+                    >
+                      <Search className="w-3.5 h-3.5" />
+                      <span>F2 ค้นหา</span>
+                    </Button>
+                    {vendorFilter && (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => {
+                          setVendorFilter("")
+                          setPage(1)
+                        }}
+                        className="h-8 px-1.5 text-xs text-slate-400 hover:text-rose-600"
+                        title="ล้างตัวกรอง"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </Button>
+                    )}
+                  </div>
+                  {selectedFilterVendorName && (
+                    <span className="text-[11px] text-blue-700 dark:text-blue-300 font-semibold max-w-[180px] truncate bg-blue-50 dark:bg-blue-950/50 px-2 py-0.5 rounded border border-blue-200 dark:border-blue-900">
+                      {selectedFilterVendorName}
+                    </span>
+                  )}
                 </div>
 
                 <div className="flex items-center gap-1.5">
@@ -1517,16 +1566,13 @@ export default function APM260CPage() {
               {/* 2. รหัสบริษัท */}
               <div>
                 <label className="text-slate-600 dark:text-slate-400 font-medium block mb-1 text-xs">
-                  รหัสบริษัท <span className="text-rose-500">*</span>
+                  รหัสบริษัท (Company)
                 </label>
-                <select
-                  value={formHeader.company_code}
-                  onChange={(e) => setFormHeader(p => ({ ...p, company_code: e.target.value }))}
-                  className="w-full h-7 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-rose-500"
-                >
-                  <option value="99">99 — บ.ระยองอีซูซุเซลส์ จก.</option>
-                  <option value="88">88 — บ.อีซูซุอันดามันเซลส์ จก.</option>
-                </select>
+                <Input
+                  value="99 — บ.ระยองอีซูซุเซลส์ จก."
+                  disabled
+                  className="w-full h-7 px-2 text-xs font-bold text-red-700 dark:text-red-400 bg-slate-50 dark:bg-slate-800 border-slate-300 dark:border-slate-700 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                />
               </div>
 
               {/* 3. รหัสสาขา */}
