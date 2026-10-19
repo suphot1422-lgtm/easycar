@@ -157,6 +157,7 @@ export default function APM260CPage() {
 
   // ── Filters (Balanced 2-Row Layout) ──
   const [searchQuery, setSearchQuery] = useState("")
+  const [companyFilter, setCompanyFilter] = useState<string>("99")
   const [branchFilter, setBranchFilter] = useState<string>("ALL")
   const [vendorFilter, setVendorFilter] = useState<string>("")
   const [statusFilter, setStatusFilter] = useState<string>("ALL")
@@ -212,19 +213,7 @@ export default function APM260CPage() {
     status: "A"
   })
 
-  // ── Quick-Entry Refer Line State (matching AS/400 Image 1 bottom input) ──
-  const [quickRefer, setQuickRefer] = useState({
-    branch: "00",
-    dept: "01",
-    tax_inv_no: "",
-    amount_to_pay: 0,
-    discount: 0,
-    prepaid: 0,
-    vat_flag: "Y" as "Y" | "N",
-    type: "B",
-    wht_pct: 1,
-    r_bank: "SCB"
-  })
+
 
   // ── Form State: Card 2 รายการใบกำกับภาษีที่จะตัดจ่าย (AS/400 SCRDA01) ──
   const [subfileInvoices, setSubfileInvoices] = useState<InvoiceSubfileRow[]>([])
@@ -260,6 +249,7 @@ export default function APM260CPage() {
       const params = new URLSearchParams()
       params.append("page", "1")
       params.append("page_size", "200")
+      if (companyFilter !== "ALL") params.append("company", companyFilter)
       if (branchFilter !== "ALL") params.append("branch", branchFilter)
       if (vendorFilter.trim()) params.append("vendor", vendorFilter.trim())
       if (searchQuery.trim()) params.append("search", searchQuery.trim())
@@ -285,7 +275,7 @@ export default function APM260CPage() {
     } finally {
       setLoading(false)
     }
-  }, [branchFilter, vendorFilter, searchQuery, selectedVoucherNo])
+  }, [companyFilter, branchFilter, vendorFilter, searchQuery, selectedVoucherNo])
 
   const selectedFilterVendorName = useMemo(() => {
     if (!vendorFilter.trim()) return ""
@@ -299,14 +289,15 @@ export default function APM260CPage() {
   }, [fetchLookups, fetchVouchers])
 
   // ─── FETCH SUBFILE INVOICES (ดึงรายการที่จะตัด Enter) ────────────────
-  const fetchSubfileInvoices = useCallback(async () => {
-    if (!formHeader.payee_code.trim()) {
-      alert("กรุณาระบุรหัสผู้จำหน่าย / เจ้าหนี้ ก่อนดึงรายการที่จะตัด")
+  const fetchSubfileInvoices = useCallback(async (vendorCodeOverride?: string) => {
+    const targetVendor = (typeof vendorCodeOverride === "string" ? vendorCodeOverride : formHeader.payee_code || "").trim()
+    if (!targetVendor) {
+      setSubfileInvoices([])
       return
     }
     setLoadingSubfile(true)
     try {
-      const res = await fetch(`${API_BASE}/api/v1/disbursement/apm260c/vendors/${formHeader.payee_code.trim()}/pending-invoices?company=${formHeader.company_code}&branch=${formHeader.branch_code}`)
+      const res = await fetch(`${API_BASE}/api/v1/disbursement/apm260c/vendors/${targetVendor}/pending-invoices?company=${formHeader.company_code}&branch=${formHeader.branch_code}`)
       if (res.ok) {
         const d = await res.json()
         const invs = (d.invoices || []).map((inv: any) => {
@@ -315,9 +306,6 @@ export default function APM260CPage() {
           const whtRate = formHeader.withholding_tax_flag === "Y" ? (formHeader.tax_model === "A" ? 3 : 1) : 0
           const wht = Math.round(amt * whtRate / 100 * 100) / 100
           const net = amt - wht
-
-          // Check if matches entered invoice no
-          const isMatched = formHeader.tax_inv_no.trim() && inv.invoice_no.toLowerCase().includes(formHeader.tax_inv_no.trim().toLowerCase())
 
           return {
             branch_code: inv.branch_code || "00",
@@ -331,29 +319,35 @@ export default function APM260CPage() {
             balance: amt,
             amount_to_pay: amt,
             discount: 0,
+            prepaid: 0,
             vat_flag: (inv.vat_flag === "N" ? "N" : "Y") as "Y" | "N",
             vat_rate: 7.0,
             vat_amount: vat,
             wht_rate: whtRate,
             wht_amount: wht,
             net_amount: net,
-            selected: Boolean(isMatched)
+            selected: false
           }
         })
         setSubfileInvoices(invs)
-        if (invs.length === 0) {
-          alert(`ไม่พบรายการหนี้คงค้างสำหรับผู้ขาย ${formHeader.payee_code}`)
-        }
       } else {
-        alert("ไม่สามารถดึงรายการใบกำกับภาษีได้")
+        console.error("Failed to load pending invoices")
       }
     } catch (e) {
       console.error("Error loading pending invoices:", e)
-      alert("เกิดข้อผิดพลาดในการเชื่อมต่อเซิร์ฟเวอร์")
     } finally {
       setLoadingSubfile(false)
     }
-  }, [formHeader])
+  }, [formHeader.company_code, formHeader.branch_code, formHeader.dept_code, formHeader.payee_code, formHeader.withholding_tax_flag, formHeader.tax_model])
+
+  // ── Auto-load pending invoices when vendor is selected or changed ──
+  useEffect(() => {
+    if (viewMode === "form" && !isEditMode && formHeader.payee_code.trim()) {
+      fetchSubfileInvoices(formHeader.payee_code)
+    } else if (viewMode === "form" && !isEditMode && !formHeader.payee_code.trim()) {
+      setSubfileInvoices([])
+    }
+  }, [formHeader.payee_code, formHeader.branch_code, viewMode, isEditMode, fetchSubfileInvoices])
 
   // ─── FILTERED SUBFILE INVOICES ───────────────────────────────────────
   const displayedSubfileInvoices = useMemo(() => {
@@ -661,6 +655,7 @@ export default function APM260CPage() {
         address1: v?.address1 || "",
         address2: v?.address2 || "",
       }))
+      fetchSubfileInvoices(item.code)
     } else if (lookupTargetField === "bank") {
       const b = lookups.banks.find(x => x.code === item.code)
       setFormHeader(prev => ({
@@ -688,7 +683,10 @@ export default function APM260CPage() {
 
   const handleVendorCodeBlur = (code: string) => {
     const clean = code.trim()
-    if (!clean) return
+    if (!clean) {
+      setSubfileInvoices([])
+      return
+    }
     const v = lookups.vendors.find(x => x.code.toLowerCase() === clean.toLowerCase())
     if (v) {
       setFormHeader(prev => ({
@@ -699,6 +697,9 @@ export default function APM260CPage() {
         address1: v.address1 || "",
         address2: v.address2 || "",
       }))
+      fetchSubfileInvoices(v.code)
+    } else {
+      fetchSubfileInvoices(clean)
     }
   }
 
@@ -733,18 +734,6 @@ export default function APM260CPage() {
     })
     setSubfileInvoices([])
     setGlLines([])
-    setQuickRefer({
-      branch: "00",
-      dept: "01",
-      tax_inv_no: "",
-      amount_to_pay: 0,
-      discount: 0,
-      prepaid: 0,
-      vat_flag: "Y",
-      type: "B",
-      wht_pct: 1,
-      r_bank: lookups.banks.length > 0 ? lookups.banks[0].code : "SCB"
-    })
     setViewMode("form")
   }
 
@@ -1132,6 +1121,22 @@ export default function APM260CPage() {
 
               {/* Row 2: AS/400 Classification Dropdowns */}
               <div className="flex flex-wrap items-center gap-3 pt-2 border-t border-slate-100 dark:border-slate-800/60 text-xs">
+                {/* 1. บริษัท */}
+                <div className="flex items-center gap-1.5">
+                  <span className="text-slate-500 font-medium">บริษัท:</span>
+                  <select
+                    value={companyFilter}
+                    onChange={(e) => {
+                      setCompanyFilter(e.target.value)
+                      setPage(1)
+                    }}
+                    className="h-8 px-2.5 rounded-md border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-xs font-semibold text-slate-800 dark:text-slate-200"
+                  >
+                    <option value="99">99 — บ.ระยองอีซูซุเซลส์ จก.</option>
+                  </select>
+                </div>
+
+                {/* 2. สาขา */}
                 <div className="flex items-center gap-1.5">
                   <span className="text-slate-500">สาขา:</span>
                   <select
@@ -1239,7 +1244,6 @@ export default function APM260CPage() {
                 <TableHeader className="bg-slate-50/80 dark:bg-slate-800/50">
                   <TableRow className="border-b border-slate-200 dark:border-slate-800">
                     <TableHead className="w-10 text-center font-bold text-slate-700 dark:text-slate-300">#</TableHead>
-                    <TableHead className="w-36 font-bold text-slate-700 dark:text-slate-300">ประเภทเอกสาร</TableHead>
                     <TableHead className="w-28 font-bold text-slate-700 dark:text-slate-300">เลขที่ใบอนุมัติ</TableHead>
                     <TableHead className="w-24 text-center font-bold text-slate-700 dark:text-slate-300">วันที่</TableHead>
                     <TableHead className="w-20 font-bold text-slate-700 dark:text-slate-300">รหัสผู้รับ</TableHead>
@@ -1255,7 +1259,7 @@ export default function APM260CPage() {
                 <TableBody>
                   {loading ? (
                     <TableRow>
-                      <TableCell colSpan={12} className="h-40 text-center text-slate-500">
+                      <TableCell colSpan={11} className="h-40 text-center text-slate-500">
                         <div className="flex flex-col items-center justify-center gap-2">
                           <RefreshCw className="w-5 h-5 animate-spin text-rose-500" />
                           <span className="text-xs">กำลังโหลดข้อมูลใบขออนุมัติการจ่ายเงิน...</span>
@@ -1264,14 +1268,13 @@ export default function APM260CPage() {
                     </TableRow>
                   ) : paginatedVouchers.length === 0 ? (
                     <TableRow>
-                      <TableCell colSpan={12} className="h-32 text-center text-slate-500 text-xs">
+                      <TableCell colSpan={11} className="h-32 text-center text-slate-500 text-xs">
                         ไม่พบข้อมูลตามเงื่อนไขที่เลือก
                       </TableCell>
                     </TableRow>
                   ) : (
                     paginatedVouchers.map((v, idx) => {
                       const isSelected = selectedVoucherNo === v.voucher_no
-                      const isCredit = v.doc_code === "176"
                       return (
                         <TableRow
                           key={`${v.voucher_no}-${v.doc_code}-${idx}`}
@@ -1292,20 +1295,6 @@ export default function APM260CPage() {
                             ) : (
                               (page - 1) * PAGE_SIZE + idx + 1
                             )}
-                          </TableCell>
-
-                          <TableCell>
-                            <Badge
-                              variant="outline"
-                              className={cn(
-                                "text-[11px] font-medium border px-2 py-0.5",
-                                isCredit
-                                  ? "bg-purple-50 text-purple-700 border-purple-200 dark:bg-purple-950/40 dark:text-purple-300"
-                                  : "bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/40 dark:text-blue-300"
-                              )}
-                            >
-                              {isCredit ? "176 — ตั้งเบิกเจ้าหนี้" : "177 — จ่ายสด"}
-                            </Badge>
                           </TableCell>
 
                           <TableCell className="font-mono font-bold text-blue-600 hover:underline">
@@ -1542,7 +1531,7 @@ export default function APM260CPage() {
                 </h3>
               </div>
               <span className="text-[11px] text-slate-500 dark:text-slate-400">
-                * ระบุรหัสผู้รับเงิน / เลขที่ใบกำกับ แล้วกด &quot;ดึงรายการที่จะตัด (Enter)&quot; และคลิกเลือกรายการที่ต้องการตัดจ่าย
+                * เลือกผู้จำหน่าย / เจ้าหนี้ เพื่อโหลดรายการใบกำกับภาษีคงค้างทั้งหมด แล้วคลิกเลือกรายการที่ต้องการตัดจ่าย
               </span>
             </div>
 
@@ -1793,7 +1782,7 @@ export default function APM260CPage() {
                 <Button
                   type="button"
                   size="sm"
-                  onClick={fetchSubfileInvoices}
+                  onClick={() => fetchSubfileInvoices(formHeader.payee_code)}
                   disabled={loadingSubfile}
                   className="h-7 text-xs bg-blue-600 hover:bg-blue-700 text-white gap-1.5 shadow-sm"
                 >
@@ -1815,7 +1804,7 @@ export default function APM260CPage() {
                   variant="outline"
                   size="sm"
                   onClick={handleSelectAllSubfile}
-                  className="h-7 text-xs"
+                  className="h-7 text-xs hover:bg-blue-50 hover:text-blue-700"
                 >
                   เลือกทั้งหมด
                 </Button>
@@ -1824,144 +1813,20 @@ export default function APM260CPage() {
                   variant="outline"
                   size="sm"
                   onClick={handleDeselectAllSubfile}
-                  className="h-7 text-xs"
+                  className="h-7 text-xs hover:bg-slate-100"
                 >
                   ยกเลิกการเลือก
                 </Button>
               </div>
             </div>
 
-            {/* Quick-Entry Refer Line (matching AS/400 Image 1 bottom input) */}
-            <div className="bg-slate-100/70 dark:bg-slate-800/50 p-2.5 border-b border-slate-200 dark:border-slate-700 text-xs flex flex-wrap items-center gap-3">
-              <span className="font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1">
-                <span className="text-blue-600 font-mono">Refer</span> สาขา/แผนก:
-              </span>
-              <div className="flex items-center gap-1">
-                <Input
-                  value={quickRefer.branch}
-                  onChange={(e) => setQuickRefer(p => ({ ...p, branch: e.target.value }))}
-                  className="w-12 h-6 text-xs font-mono text-center"
-                  maxLength={2}
-                />
-                <span>/</span>
-                <Input
-                  value={quickRefer.dept}
-                  onChange={(e) => setQuickRefer(p => ({ ...p, dept: e.target.value }))}
-                  className="w-12 h-6 text-xs font-mono text-center"
-                  maxLength={2}
-                />
-              </div>
-
-              <span className="text-slate-500">เลขที่ใบกำกับ:</span>
-              <Input
-                value={quickRefer.tax_inv_no}
-                onChange={(e) => setQuickRefer(p => ({ ...p, tax_inv_no: e.target.value }))}
-                className="w-28 h-6 text-xs font-mono"
-              />
-
-              <span className="text-slate-500">ยอดตัดจ่าย:</span>
-              <Input
-                type="number"
-                value={quickRefer.amount_to_pay || ""}
-                onChange={(e) => setQuickRefer(p => ({ ...p, amount_to_pay: parseFloat(e.target.value) || 0 }))}
-                onFocus={(e) => e.target.select()}
-                className="w-24 h-6 text-xs font-mono text-right"
-              />
-
-              <span className="text-slate-500">ส่วนลด:</span>
-              <Input
-                type="number"
-                value={quickRefer.discount || ""}
-                onChange={(e) => setQuickRefer(p => ({ ...p, discount: parseFloat(e.target.value) || 0 }))}
-                onFocus={(e) => e.target.select()}
-                className="w-16 h-6 text-xs font-mono text-right"
-              />
-
-              <span className="text-slate-500">มัดจำ (Prepaid):</span>
-              <Input
-                type="number"
-                value={quickRefer.prepaid || ""}
-                onChange={(e) => setQuickRefer(p => ({ ...p, prepaid: parseFloat(e.target.value) || 0 }))}
-                onFocus={(e) => e.target.select()}
-                className="w-16 h-6 text-xs font-mono text-right"
-              />
-
-              <span className="text-slate-500">V.A.T. (Y/N):</span>
-              <select
-                value={quickRefer.vat_flag}
-                onChange={(e) => setQuickRefer(p => ({ ...p, vat_flag: e.target.value as any }))}
-                className="h-6 px-1.5 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-mono"
-              >
-                <option value="Y">Y</option>
-                <option value="N">N</option>
-              </select>
-
-              <span className="text-slate-500">% WHT:</span>
-              <Input
-                type="number"
-                value={quickRefer.wht_pct || ""}
-                onChange={(e) => setQuickRefer(p => ({ ...p, wht_pct: parseFloat(e.target.value) || 0 }))}
-                onFocus={(e) => e.target.select()}
-                className="w-12 h-6 text-xs font-mono text-center"
-              />
-
-              <Button
-                type="button"
-                size="sm"
-                onClick={() => {
-                  if (!quickRefer.tax_inv_no.trim()) {
-                    alert("กรุณาระบุเลขที่ใบกำกับภาษี")
-                    return
-                  }
-                  // Check if exists in subfile, if not add
-                  const exists = subfileInvoices.find(x => x.invoice_no === quickRefer.tax_inv_no.trim())
-                  if (exists) {
-                    handleUpdateRowAmount(exists.invoice_no, quickRefer.amount_to_pay || exists.balance, quickRefer.discount, quickRefer.prepaid)
-                  } else {
-                    const gross = quickRefer.amount_to_pay - quickRefer.discount - quickRefer.prepaid
-                    const vat = quickRefer.vat_flag === "Y" ? Math.round(gross * 7 / 107 * 100) / 100 : 0
-                    const wht = Math.round(gross * quickRefer.wht_pct / 100 * 100) / 100
-                    const net = gross - wht
-                    setSubfileInvoices(prev => [
-                      ...prev,
-                      {
-                        branch_code: quickRefer.branch,
-                        dept_code: quickRefer.dept,
-                        fiscal_year: 26,
-                        invoice_no: quickRefer.tax_inv_no.trim(),
-                        po_no: "",
-                        tax_date: formHeader.voucher_date,
-                        currency: "BHT",
-                        amount: quickRefer.amount_to_pay,
-                        balance: quickRefer.amount_to_pay,
-                        amount_to_pay: quickRefer.amount_to_pay,
-                        discount: quickRefer.discount,
-                        prepaid: quickRefer.prepaid,
-                        vat_flag: quickRefer.vat_flag,
-                        vat_rate: 7,
-                        vat_amount: vat,
-                        wht_rate: quickRefer.wht_pct,
-                        wht_amount: wht,
-                        net_amount: net,
-                        selected: true
-                      }
-                    ])
-                  }
-                  setQuickRefer(p => ({ ...p, tax_inv_no: "", amount_to_pay: 0, discount: 0, prepaid: 0 }))
-                }}
-                className="h-6 px-2.5 text-xs bg-slate-800 text-white hover:bg-slate-900 gap-1 ml-auto"
-              >
-                + บันทึกลงตาราง (Enter)
-              </Button>
-            </div>
-
-            {/* Subfile Table (matching AS/400 Image 1 Table) */}
+            {/* Subfile Table (matching AS/400 APM136 Image 2 Table) */}
             <div className="overflow-x-auto">
               <Table>
                 <TableHeader className="bg-slate-100 dark:bg-slate-800 border-b border-slate-300 dark:border-slate-700">
                   <TableRow className="text-[11px] text-slate-700 dark:text-slate-300 font-semibold uppercase tracking-wider divide-x divide-slate-200 dark:divide-slate-700">
                     <TableHead className="w-10 text-center px-1 py-1.5 text-[11px]">#</TableHead>
-                    <TableHead className="w-10 text-center px-1 py-1.5 text-[11px]">S</TableHead>
+                    <TableHead className="w-16 text-center px-1 py-1.5 text-[11px] font-semibold text-blue-800 dark:text-blue-300">เลือก (S)</TableHead>
                     <TableHead className="w-12 text-center px-1 py-1.5 text-[11px]">Bn Cd</TableHead>
                     <TableHead className="w-12 text-center px-1 py-1.5 text-[11px]">Dp Cd</TableHead>
                     <TableHead className="w-10 text-center px-1 py-1.5 text-[11px]">Yr</TableHead>
@@ -1994,16 +1859,20 @@ export default function APM260CPage() {
                         <div className="flex flex-col items-center justify-center gap-2">
                           <ShoppingCart className="w-7 h-7 text-slate-300 dark:text-slate-600" />
                           <span className="font-medium text-slate-500">
-                            ยังไม่มีรายการ — กรุณาระบุรหัสผู้รับเงิน / เลขที่ใบกำกับ แล้วกดปุ่ม &quot;ดึงรายการที่จะตัด (Enter)&quot;
+                            {formHeader.payee_code.trim()
+                              ? `ไม่พบรายการหนี้คงค้างสำหรับผู้จำหน่าย ${formHeader.payee_code} (${formHeader.payee_name || ""})`
+                              : "ยังไม่มีรายการ — กรุณาเลือกผู้จำหน่าย / เจ้าหนี้ เพื่อโหลดรายการใบกำกับภาษี"}
                           </span>
-                          <Button
-                            type="button"
-                            size="sm"
-                            onClick={fetchSubfileInvoices}
-                            className="mt-1 h-7 text-xs bg-blue-600 hover:bg-blue-700 text-white gap-1.5"
-                          >
-                            <Search className="w-3.5 h-3.5" /> ดึงรายการใบกำกับภาษีที่จะตัด
-                          </Button>
+                          {formHeader.payee_code.trim() && (
+                            <Button
+                              type="button"
+                              size="sm"
+                              onClick={() => fetchSubfileInvoices(formHeader.payee_code)}
+                              className="mt-1 h-7 text-xs bg-blue-600 hover:bg-blue-700 text-white gap-1.5"
+                            >
+                              <RefreshCw className="w-3.5 h-3.5" /> รีเฟรชรายการ
+                            </Button>
+                          )}
                         </div>
                       </TableCell>
                     </TableRow>
