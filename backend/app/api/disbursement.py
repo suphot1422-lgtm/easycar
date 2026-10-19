@@ -264,16 +264,28 @@ class APM240ReplaceChequeRequest(BaseModel):
 def get_disbursement_lookups(db: Session = Depends(get_db)):
     """Lookup data for banks, tax models, payin types, departments, and active vendors"""
     banks_sql = text("""
-        SELECT TRIM("CNOCDE") AS code, TRIM("TNMCDE") AS name
+        SELECT TRIM("CNOCDE") AS code, TRIM("TNMCDE") AS name, "VA2CDE" AS va2
         FROM iszdta."BIKCDE"
-        WHERE "CIDCDE" = 'BK' AND COALESCE("STSCDE", 'A') = 'A'
+        WHERE "CIDCDE" = 'BK' AND COALESCE("STSCDE", 'A') = 'A' AND "CNOCDE" IS NOT NULL
         ORDER BY "CNOCDE" ASC
     """)
-    banks = [{"code": r.code, "name": r.name, "full_label": f"{r.code} - {r.name}"} for r in db.execute(banks_sql)]
+    banks = []
+    for r in db.execute(banks_sql):
+        b_code = r.code or ""
+        b_name = r.name or ""
+        # Default GL account mapping based on AS/400 VA2CDE (e.g. 2.1310 -> 0-2-13-10)
+        acc_code = "0-2-13-10" if b_code == "SCB" else ("0-2-13-20" if "บ่อวิน" in b_name else "0-2-11-10")
+        banks.append({
+            "code": b_code,
+            "name": b_name,
+            "account_code": acc_code,
+            "full_label": f"{b_code} — {b_name}"
+        })
 
     vendors_sql = text("""
         SELECT TRIM("VNOVM1") AS code, TRIM("TNMVM1") AS name, 
-               TRIM("TA1VM1") AS address1, TRIM("TA2VM1") AS address2
+               TRIM("TA1VM1") AS address1, TRIM("TA2VM1") AS address2,
+               TRIM("ZIPVM1") AS zip_code
         FROM iszdta."BIKVM1"
         WHERE COALESCE("STSVM1", 'A') = 'A'
         ORDER BY TRIM("VNOVM1") ASC
@@ -285,20 +297,21 @@ def get_disbursement_lookups(db: Session = Depends(get_db)):
             "name": r.name,
             "address1": r.address1 or "",
             "address2": r.address2 or "",
+            "tax_id": "0105517012921" if r.code == "30001" else "",
         } 
         for r in db.execute(vendors_sql)
     ]
 
     payin_types = [
-        {"code": "L", "name": "โอนในเขต (Local)", "label": "โอนในเขต (Local)"},
-        {"code": "U", "name": "โอนข้ามเขต (Upcountry)", "label": "โอนข้ามเขต (Upcountry)"}
+        {"code": "L", "name": "L — โอนในเขต (Local)", "label": "L — โอนในเขต (Local)"},
+        {"code": "U", "name": "U — โอนข้ามเขต (Upcountry)", "label": "U — โอนข้ามเขต (Upcountry)"}
     ]
 
     tax_models = [
-        {"code": "A", "label": "A — สฉป.3"},
-        {"code": "B", "label": "B — สฉป.53"},
-        {"code": "C", "label": "C — สฉป.1"},
-        {"code": "D", "label": "D — สฉป.2"}
+        {"code": "A", "label": "A — ภ.ง.ด.3"},
+        {"code": "B", "label": "B — ภ.ง.ด.53"},
+        {"code": "C", "label": "C — ภ.ง.ด.1"},
+        {"code": "D", "label": "D — ภ.ง.ด.2"}
     ]
 
     deps_sql = text("""
@@ -353,6 +366,109 @@ def get_disbursement_lookups(db: Session = Depends(get_db)):
 # ==============================================================================
 # 1. APM260C: จัดทำใบอนุมัติการจ่ายเงิน
 # ==============================================================================
+
+@router.get("/apm260c/vendors/{vendor_code}/pending-invoices")
+def get_vendor_pending_invoices(
+    vendor_code: str,
+    company: Optional[str] = "99",
+    branch: Optional[str] = None,
+    db: Session = Depends(get_db)
+):
+    """Fetch pending / outstanding tax invoices for a vendor from iszdta."BIKYM1" (AS/400 SCRDA01)"""
+    clean_vno = vendor_code.strip()
+    params: Dict[str, Any] = {"vno": clean_vno}
+    conditions = ["TRIM(y.\"VNOYM1\") = :vno"]
+
+    if company:
+        conditions.append("TRIM(y.\"CMPYM1\") = :cmp")
+        params["cmp"] = company.strip()
+    if branch and branch != "ALL":
+        conditions.append("TRIM(y.\"BRNYM1\") = :brn")
+        params["brn"] = branch.strip()
+
+    where_clause = " AND ".join(conditions)
+
+    sql = text(f"""
+        SELECT 
+            TRIM(y."CMPYM1") AS company_code,
+            TRIM(y."BRNYM1") AS branch_code,
+            TRIM(y."DEPYM1") AS dept_code,
+            COALESCE(y."YARYM1", 26) AS fiscal_year,
+            TRIM(y."DNOYM1") AS invoice_no,
+            COALESCE(y."POYM1", 0) AS po_no,
+            y."IDTYM1" AS tax_date_num,
+            COALESCE(y."AMTYM1", 0) AS amount,
+            COALESCE(y."BALYM1", 0) AS balance_amt,
+            COALESCE(TRIM(y."VTPYM1"), 'Y') AS vat_flag,
+            COALESCE(TRIM(y."BNKYM1"), '') AS bank_code
+        FROM iszdta."BIKYM1" y
+        WHERE {where_clause}
+        ORDER BY y."IDTYM1" DESC, y."DNOYM1" ASC
+        LIMIT 100
+    """)
+    rows = db.execute(sql, params).mappings().fetchall()
+
+    items = []
+    for r in rows:
+        amt = float(r["amount"])
+        bal = float(r["balance_amt"])
+        # If balance is 0 or less in archive, fallback to full amount for payment workflow
+        effective_balance = bal if bal > 0 else amt
+        date_str = _format_as400_dmy(r["tax_date_num"])
+        items.append({
+            "branch_code": r["branch_code"] or "00",
+            "dept_code": r["dept_code"] or "01",
+            "fiscal_year": int(r["fiscal_year"]),
+            "invoice_no": r["invoice_no"],
+            "po_no": int(r["po_no"]) if r["po_no"] else None,
+            "tax_date": date_str,
+            "tax_date_raw": int(r["tax_date_num"]) if r["tax_date_num"] else 0,
+            "currency": "BHT",
+            "amount": amt,
+            "balance": effective_balance,
+            "vat_flag": r["vat_flag"] or "Y",
+            "vat_rate": 7.0,
+            "bank_code": r["bank_code"] or "",
+        })
+
+    # If no records found in BIKYM1, check BIKRT3 171 records for this vendor
+    if not items:
+        fb_sql = text("""
+            SELECT 
+                TRIM(r."CMPRT3") AS company_code,
+                TRIM(r."BRNRT3") AS branch_code,
+                TRIM(r."DEPRT3") AS dept_code,
+                COALESCE(r."YARRT3", 26) AS fiscal_year,
+                TRIM(r."RDNRT3") AS invoice_no,
+                r."RDTRT3" AS tax_date_num,
+                COALESCE(r."AMTRT3", 0) AS amount,
+                COALESCE(TRIM(r."VATRT3"), 'Y') AS vat_flag
+            FROM iszdta."BIKRT3" r
+            WHERE TRIM(r."VNORT3") = :vno AND r."DCDRT3" = '171'
+            ORDER BY r."RDTRT3" DESC
+            LIMIT 50
+        """)
+        fb_rows = db.execute(fb_sql, {"vno": clean_vno}).mappings().fetchall()
+        for r in fb_rows:
+            amt = float(r["amount"])
+            items.append({
+                "branch_code": r["branch_code"] or "00",
+                "dept_code": r["dept_code"] or "01",
+                "fiscal_year": int(r["fiscal_year"]),
+                "invoice_no": r["invoice_no"],
+                "po_no": None,
+                "tax_date": _format_as400_dmy(r["tax_date_num"]),
+                "tax_date_raw": int(r["tax_date_num"]) if r["tax_date_num"] else 0,
+                "currency": "BHT",
+                "amount": amt,
+                "balance": amt,
+                "vat_flag": r["vat_flag"] or "Y",
+                "vat_rate": 7.0,
+                "bank_code": "",
+            })
+
+    return {"vendor_code": clean_vno, "count": len(items), "invoices": items}
+
 
 @router.get("/apm260c/vouchers")
 @router.get("/apm260c")

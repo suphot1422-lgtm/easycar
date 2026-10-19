@@ -74,13 +74,13 @@ function SingleVoucherSheet({ data, isMulti, index, total }: { data: VoucherPrin
         <div className="flex justify-between items-start">
           <div>
             <h1 className="text-xl font-bold tracking-tight text-slate-900">
-              บริษัท นวสยามโลหะการ จำกัด
+              บริษัท ระยองอีซูซุเซลส์ จำกัด
             </h1>
             <p className="text-xs text-slate-600 mt-0.5">
-              NAWASIAM METAL CO., LTD. (สำนักงานใหญ่ / สาขา 00)
+              RAYONG ISUZU SALES CO., LTD. (สำนักงานใหญ่ / สาขา 00)
             </p>
             <p className="text-[11px] text-slate-500">
-              เลขประจำตัวผู้เสียภาษี: 0105530005085
+              เลขประจำตัวผู้เสียภาษี: 0105517012921
             </p>
           </div>
           <div className="text-right">
@@ -278,34 +278,47 @@ function SingleVoucherSheet({ data, isMulti, index, total }: { data: VoucherPrin
         </div>
       </div>
 
-      {/* 6. Official Signature Boxes (4 Columns) */}
-      <div className="signature-container grid grid-cols-4 gap-2 text-center text-xs border border-slate-300 rounded p-2.5">
-        <div className="flex flex-col justify-between h-20 border-r border-slate-200 pr-2">
-          <span className="font-bold text-slate-700">ผู้จัดทำ</span>
-          <div className="border-b border-dashed border-slate-400 mx-2"></div>
-          <div className="text-[11px] text-slate-500">
-            วันที่ ...../...../.....
+      {/* 6. Official Signature Boxes (7 Positions from AS/400 APR260PT) */}
+      <div className="signature-container border border-slate-300 rounded p-2.5 space-y-2">
+        {/* Row 1: Prepared By & Checked By (3 Columns) */}
+        <div className="grid grid-cols-3 gap-2 text-center text-xs">
+          <div className="flex flex-col justify-between h-16 border-r border-slate-200 pr-2">
+            <span className="font-bold text-slate-700">ผู้จัดทำ (ผู้จัดการฝ่ายจัดซื้อ/บุคคล)</span>
+            <div className="border-b border-dashed border-slate-400 mx-2"></div>
+            <div className="text-[10px] text-slate-500">วันที่ ...../...../.....</div>
+          </div>
+          <div className="flex flex-col justify-between h-16 border-r border-slate-200 pr-2">
+            <span className="font-bold text-slate-700">ผู้ตรวจสอบ (ฝ่ายบัญชี/การเงิน)</span>
+            <div className="border-b border-dashed border-slate-400 mx-2"></div>
+            <div className="text-[10px] text-slate-500">วันที่ ...../...../.....</div>
+          </div>
+          <div className="flex flex-col justify-between h-16">
+            <span className="font-bold text-slate-700">ผู้ตรวจสอบ (ผู้จัดการบัญชี/การเงิน)</span>
+            <div className="border-b border-dashed border-slate-400 mx-2"></div>
+            <div className="text-[10px] text-slate-500">วันที่ ...../...../.....</div>
           </div>
         </div>
-        <div className="flex flex-col justify-between h-20 border-r border-slate-200 pr-2">
-          <span className="font-bold text-slate-700">ผู้ตรวจสอบ</span>
-          <div className="border-b border-dashed border-slate-400 mx-2"></div>
-          <div className="text-[11px] text-slate-500">
-            วันที่ ...../...../.....
+        {/* Row 2: Approved By (4 Columns) */}
+        <div className="grid grid-cols-4 gap-2 text-center text-xs pt-1.5 border-t border-slate-200">
+          <div className="flex flex-col justify-between h-16 border-r border-slate-200 pr-1">
+            <span className="font-bold text-slate-700 text-[11px]">ผู้อนุมัติ (ผู้จัดการศูนย์บริการ)</span>
+            <div className="border-b border-dashed border-slate-400 mx-1"></div>
+            <div className="text-[10px] text-slate-500">วันที่ ...../...../.....</div>
           </div>
-        </div>
-        <div className="flex flex-col justify-between h-20 border-r border-slate-200 pr-2">
-          <span className="font-bold text-slate-700">ผู้อนุมัติจ่าย</span>
-          <div className="border-b border-dashed border-slate-400 mx-2"></div>
-          <div className="text-[11px] text-slate-500">
-            วันที่ ...../...../.....
+          <div className="flex flex-col justify-between h-16 border-r border-slate-200 pr-1">
+            <span className="font-bold text-slate-700 text-[11px]">ผู้อนุมัติ (ผู้จัดการฝ่ายขาย)</span>
+            <div className="border-b border-dashed border-slate-400 mx-1"></div>
+            <div className="text-[10px] text-slate-500">วันที่ ...../...../.....</div>
           </div>
-        </div>
-        <div className="flex flex-col justify-between h-20">
-          <span className="font-bold text-slate-700">ผู้จ่ายเงิน / ผู้รับเงิน</span>
-          <div className="border-b border-dashed border-slate-400 mx-2"></div>
-          <div className="text-[11px] text-slate-500">
-            วันที่ ...../...../.....
+          <div className="flex flex-col justify-between h-16 border-r border-slate-200 pr-1">
+            <span className="font-bold text-slate-700 text-[11px]">ผู้อนุมัติ (ผู้จัดการทั่วไป)</span>
+            <div className="border-b border-dashed border-slate-400 mx-1"></div>
+            <div className="text-[10px] text-slate-500">วันที่ ...../...../.....</div>
+          </div>
+          <div className="flex flex-col justify-between h-16">
+            <span className="font-bold text-slate-800 text-[11px]">คุณเศรษฐาจ เตชะพะกุล<br/><span className="text-[10px] font-normal text-slate-600">กรรมการผู้จัดการ</span></span>
+            <div className="border-b border-dashed border-slate-400 mx-1"></div>
+            <div className="text-[10px] text-slate-500">วันที่ ...../...../.....</div>
           </div>
         </div>
       </div>
