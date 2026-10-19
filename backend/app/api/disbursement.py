@@ -193,17 +193,21 @@ class APM270PaymentCreateRequest(BaseModel):
     branch_code: str = "00"
     payment_no: Optional[int] = None
     voucher_no: Optional[int] = None  # Referencing APM260 approval voucher
+    cash_receipt_no: Optional[str] = ""  # เลขที่ใบเสร็จรับเงิน (RVCNO# / RRCRT1)
     payment_date: str  # DD/MM/YY
     vendor_code: str
     payee_name: str
     payment_type: str = "3"  # 1=Cash, 2=Draft, 3=Cheque, 4=Other
-    bank_code: str = "SSR"
+    payin_type: str = "L"  # L=Local, U=Upcountry
+    bank_code: str = "SCB"
     cheque_no: Optional[str] = ""
     cheque_date: Optional[str] = None  # DD/MM/YY
     payment_amount: float = 0.0
     wht_amount: float = 0.0
     net_amount: float = 0.0
     narrative: Optional[str] = ""
+    address1: Optional[str] = ""
+    address2: Optional[str] = ""
     invoices: Optional[List[APM260InvoiceLine]] = []
     gl_entries: Optional[List[APM260GLEntry]] = []
 
@@ -2101,53 +2105,101 @@ def process_apm195c_transfer(req: APM195ProcessTransferRequest, db: Session = De
 @router.get("/apm270c/approved-vouchers")
 def get_apm270c_approved_vouchers(
     search: Optional[str] = None,
+    company: Optional[str] = None,
+    branch: Optional[str] = None,
+    page: int = Query(1, ge=1),
+    page_size: int = Query(50, ge=1, le=500),
     db: Session = Depends(get_db)
 ):
     """
-    List approved vouchers from BIKRT3 (DCDRT3 = '176') ready for payment.
+    List approved vouchers from BIKRT1 and BIKRT3 (DCD in '176', '177') ready for payment.
     Filters out cancelled vouchers.
     """
-    conditions = ["r.\"DCDRT3\" = '176'", "COALESCE(r.\"STSRT3\", 'A') != 'I'"]
+    conditions = ["1=1"]
     params: Dict[str, Any] = {}
     if search:
         conditions.append("""(
-            CAST(r."DNORT3" AS TEXT) ILIKE :search
-            OR TRIM(r."VNORT3") ILIKE :search
-            OR TRIM(p."TNMRT9") ILIKE :search
-            OR TRIM(r."NARRT3") ILIKE :search
+            CAST(voucher_no AS TEXT) ILIKE :search
+            OR vendor_code ILIKE :search
+            OR payee_name ILIKE :search
+            OR narrative ILIKE :search
+            OR bank_code ILIKE :search
         )""")
         params["search"] = f"%{search.strip()}%"
 
     where_clause = " AND ".join(conditions)
     sql = text(f"""
-        SELECT 
-            r."DNORT3" AS voucher_no,
-            r."IDTRT3" AS voucher_date_num,
-            r."DDTRT3" AS due_date_num,
-            TRIM(r."VNORT3") AS vendor_code,
-            COALESCE(TRIM(p."TNMRT9"), TRIM(v."TNMVM1"), TRIM(r."NARRT3"), '') AS payee_name,
-            TRIM(r."BAKRT3") AS bank_code,
-            COALESCE(TRIM(bk."TNMCDE"), TRIM(r."BAKRT3")) AS bank_name,
-            COALESCE(TRIM(r."PINRT3"), 'L') AS payin_type,
-            COALESCE(r."AMTRT3", 0) AS approved_amount,
-            COALESCE(r."VAMRT3", 0) AS wht_amount,
-            (COALESCE(r."AMTRT3", 0) - COALESCE(r."VAMRT3", 0)) AS net_amount,
-            TRIM(r."NARRT3") AS narrative
-        FROM iszdta."BIKRT3" r
-        LEFT JOIN LATERAL (
-            SELECT p."TNMRT9"
-            FROM iszdta."BIKRT9" p
-            WHERE p."DNORT9" = r."DNORT3"
-            ORDER BY 
-              CASE WHEN TRIM(p."CMPRT9") = TRIM(r."CMPRT3") AND TRIM(p."BRNRT9") = TRIM(r."BRNRT3") THEN 0 ELSE 1 END,
-              CASE WHEN p."YARRT9" = r."YARRT3" THEN 0 ELSE 1 END,
-              p."SEQRT9" ASC
-            LIMIT 1
-        ) p ON TRUE
-        LEFT JOIN iszdta."BIKVM1" v ON TRIM(r."VNORT3") = TRIM(v."VNOVM1")
-        LEFT JOIN iszdta."BIKCDE" bk ON bk."CIDCDE" = 'BK' AND TRIM(bk."CNOCDE") = TRIM(r."BAKRT3")
+        WITH raw_vouchers AS (
+            SELECT 
+                r."DNORT1" AS voucher_no,
+                r."IDTRT1" AS voucher_date_num,
+                r."RDTRT1" AS due_date_num,
+                TRIM(r."VNORT1") AS vendor_code,
+                COALESCE(NULLIF(TRIM(v."TNMVM1"), ''), NULLIF(TRIM(r."NARRT1"), ''), TRIM(r."VNORT1")) AS payee_name,
+                TRIM(v3."TAXVM3") AS tax_id,
+                TRIM(v."TA1VM1") AS address1,
+                TRIM(v."TA2VM1") AS address2,
+                TRIM(r."BAKRT1") AS bank_code,
+                COALESCE(TRIM(bk."TNMCDE"), TRIM(r."BAKRT1")) AS bank_name,
+                COALESCE(TRIM(r."PINRT1"), 'L') AS payin_type,
+                COALESCE(r."AMTRT1", 0) AS approved_amount,
+                0.0 AS wht_amount,
+                COALESCE(r."AMTRT1", 0) AS net_amount,
+                TRIM(r."NARRT1") AS narrative
+            FROM iszdta."BIKRT1" r
+            LEFT JOIN iszdta."BIKVM1" v ON TRIM(r."VNORT1") = TRIM(v."VNOVM1")
+            LEFT JOIN iszdta."BIKVM3" v3 ON TRIM(r."VNORT1") = TRIM(v3."VNOVM3")
+            LEFT JOIN iszdta."BIKCDE" bk ON bk."CIDCDE" = 'BK' AND TRIM(bk."CNOCDE") = TRIM(r."BAKRT1")
+            WHERE TRIM(r."DCDRT1") IN ('176', '177') AND COALESCE(r."STSRT1", 'A') != 'I'
+
+            UNION ALL
+
+            SELECT 
+                r."DNORT3" AS voucher_no,
+                r."IDTRT3" AS voucher_date_num,
+                r."DDTRT3" AS due_date_num,
+                TRIM(r."VNORT3") AS vendor_code,
+                COALESCE(NULLIF(TRIM(v."TNMVM1"), ''), NULLIF(TRIM(r."NARRT3"), ''), TRIM(r."VNORT3")) AS payee_name,
+                TRIM(v3."TAXVM3") AS tax_id,
+                TRIM(v."TA1VM1") AS address1,
+                TRIM(v."TA2VM1") AS address2,
+                TRIM(r."BAKRT3") AS bank_code,
+                COALESCE(TRIM(bk."TNMCDE"), TRIM(r."BAKRT3")) AS bank_name,
+                COALESCE(TRIM(r."PINRT3"), 'L') AS payin_type,
+                COALESCE(r."AMTRT3", 0) AS approved_amount,
+                COALESCE(r."VAMRT3", 0) AS wht_amount,
+                (COALESCE(r."AMTRT3", 0) - COALESCE(r."VAMRT3", 0)) AS net_amount,
+                TRIM(r."NARRT3") AS narrative
+            FROM iszdta."BIKRT3" r
+            LEFT JOIN iszdta."BIKVM1" v ON TRIM(r."VNORT3") = TRIM(v."VNOVM1")
+            LEFT JOIN iszdta."BIKVM3" v3 ON TRIM(r."VNORT3") = TRIM(v3."VNOVM3")
+            LEFT JOIN iszdta."BIKCDE" bk ON bk."CIDCDE" = 'BK' AND TRIM(bk."CNOCDE") = TRIM(r."BAKRT3")
+            WHERE TRIM(r."DCDRT3") IN ('176', '177') AND COALESCE(r."STSRT3", 'A') != 'I'
+        ),
+        deduped_vouchers AS (
+            SELECT 
+                voucher_no,
+                MAX(voucher_date_num) AS voucher_date_num,
+                MAX(due_date_num) AS due_date_num,
+                MAX(vendor_code) AS vendor_code,
+                MAX(payee_name) AS payee_name,
+                MAX(tax_id) AS tax_id,
+                MAX(address1) AS address1,
+                MAX(address2) AS address2,
+                MAX(bank_code) AS bank_code,
+                MAX(bank_name) AS bank_name,
+                MAX(payin_type) AS payin_type,
+                MAX(approved_amount) AS approved_amount,
+                MAX(wht_amount) AS wht_amount,
+                MAX(net_amount) AS net_amount,
+                MAX(narrative) AS narrative
+            FROM raw_vouchers
+            GROUP BY voucher_no
+        )
+        SELECT *
+        FROM deduped_vouchers
         WHERE {where_clause}
-        ORDER BY r."DNORT3" DESC
+        ORDER BY voucher_no DESC
         LIMIT 100
     """)
     rows = db.execute(sql, params).mappings().fetchall()
@@ -2156,18 +2208,166 @@ def get_apm270c_approved_vouchers(
         items.append({
             "voucher_no": int(r["voucher_no"]),
             "voucher_date": _format_as400_dmy(r["voucher_date_num"]),
-            "due_date": _format_as400_dmy(r["due_date_num"]),
+            "due_date": _format_as400_dmy(r["due_date_num"]) if r["due_date_num"] else _format_as400_dmy(r["voucher_date_num"]),
             "vendor_code": r["vendor_code"] or "",
             "payee_name": r["payee_name"] or "",
-            "bank_code": r["bank_code"] or "",
-            "bank_name": r["bank_name"] or "",
+            "tax_id": r["tax_id"] or "",
+            "address1": r["address1"] or "",
+            "address2": r["address2"] or "",
+            "bank_code": r["bank_code"] or "SCB",
+            "bank_name": r["bank_name"] or "CU-ไทยพาณิชย์ 523-3-03824",
             "payin_type": r["payin_type"] or "L",
             "approved_amount": float(r["approved_amount"]),
-            "wht_amount": float(r["wht_amount"]),
+            "wht_amount": float(r["wht_amount"] or 0),
             "net_amount": float(r["net_amount"]),
             "narrative": r["narrative"] or "",
         })
     return {"items": items, "total": len(items)}
+
+
+@router.get("/apm270c/approved-vouchers/{voucher_no}/detail")
+def get_apm270c_approved_voucher_detail(
+    voucher_no: int,
+    db: Session = Depends(get_db)
+):
+    """
+    Fetch full detail of an approval voucher (from APM260) including vendor info and subfile invoice lines
+    """
+    # 1. Header from BIKRT1 or BIKRT3
+    h_sql = text("""
+        SELECT 
+            r."DNORT1" AS voucher_no,
+            r."IDTRT1" AS voucher_date_num,
+            r."RDTRT1" AS due_date_num,
+            TRIM(r."VNORT1") AS vendor_code,
+            COALESCE(NULLIF(TRIM(v."TNMVM1"), ''), NULLIF(TRIM(r."NARRT1"), ''), TRIM(r."VNORT1")) AS payee_name,
+            TRIM(v3."TAXVM3") AS tax_id,
+            TRIM(v."TA1VM1") AS address1,
+            TRIM(v."TA2VM1") AS address2,
+            TRIM(r."BAKRT1") AS bank_code,
+            COALESCE(TRIM(bk."TNMCDE"), TRIM(r."BAKRT1")) AS bank_name,
+            COALESCE(TRIM(r."PINRT1"), 'L') AS payin_type,
+            COALESCE(r."AMTRT1", 0) AS approved_amount,
+            TRIM(r."NARRT1") AS narrative
+        FROM iszdta."BIKRT1" r
+        LEFT JOIN iszdta."BIKVM1" v ON TRIM(r."VNORT1") = TRIM(v."VNOVM1")
+        LEFT JOIN iszdta."BIKVM3" v3 ON TRIM(r."VNORT1") = TRIM(v3."VNOVM3")
+        LEFT JOIN iszdta."BIKCDE" bk ON bk."CIDCDE" = 'BK' AND TRIM(bk."CNOCDE") = TRIM(r."BAKRT1")
+        WHERE r."DNORT1" = :v_no AND TRIM(r."DCDRT1") IN ('176', '177')
+        LIMIT 1
+    """)
+    h = db.execute(h_sql, {"v_no": voucher_no}).mappings().fetchone()
+
+    if not h:
+        # Fallback to BIKRT3
+        h_sql3 = text("""
+            SELECT 
+                r."DNORT3" AS voucher_no,
+                r."IDTRT3" AS voucher_date_num,
+                r."DDTRT3" AS due_date_num,
+                TRIM(r."VNORT3") AS vendor_code,
+                COALESCE(NULLIF(TRIM(v."TNMVM1"), ''), NULLIF(TRIM(r."NARRT3"), ''), TRIM(r."VNORT3")) AS payee_name,
+                TRIM(v3."TAXVM3") AS tax_id,
+                TRIM(v."TA1VM1") AS address1,
+                TRIM(v."TA2VM1") AS address2,
+                TRIM(r."BAKRT3") AS bank_code,
+                COALESCE(TRIM(bk."TNMCDE"), TRIM(r."BAKRT3")) AS bank_name,
+                COALESCE(TRIM(r."PINRT3"), 'L') AS payin_type,
+                COALESCE(r."AMTRT3", 0) AS approved_amount,
+                TRIM(r."NARRT3") AS narrative
+            FROM iszdta."BIKRT3" r
+            LEFT JOIN iszdta."BIKVM1" v ON TRIM(r."VNORT3") = TRIM(v."VNOVM1")
+            LEFT JOIN iszdta."BIKVM3" v3 ON TRIM(r."VNORT3") = TRIM(v3."VNOVM3")
+            LEFT JOIN iszdta."BIKCDE" bk ON bk."CIDCDE" = 'BK' AND TRIM(bk."CNOCDE") = TRIM(r."BAKRT3")
+            WHERE r."DNORT3" = :v_no AND TRIM(r."DCDRT3") IN ('176', '177')
+            LIMIT 1
+        """)
+        h = db.execute(h_sql3, {"v_no": voucher_no}).mappings().fetchone()
+
+    if not h:
+        raise HTTPException(status_code=404, detail=f"ไม่พบใบอนุมัติการจ่ายเงินเลขที่ {voucher_no}")
+
+    # 2. Invoices from BIKRT3
+    inv_sql = text("""
+        SELECT 
+            COALESCE(r."SEQRT3", 1) AS seq_no,
+            TRIM(r."DEPRT3") AS dept_code,
+            COALESCE(r."YARRT3", 26) AS fiscal_year,
+            r."DNORT3" AS reserved_no,
+            r."IDTRT3" AS reserved_date_num,
+            TRIM(r."RDNRT3") AS invoice_no,
+            r."RDTRT3" AS invoice_date_num,
+            COALESCE(r."AMTRT3", 0) AS invoice_amount,
+            COALESCE(r."AMTRT3", 0) AS balance_amount,
+            COALESCE(r."VAMRT3", 0) AS wht_amount
+        FROM iszdta."BIKRT3" r
+        WHERE r."DNORT3" = :v_no
+        ORDER BY r."SEQRT3" ASC
+    """)
+    inv_rows = db.execute(inv_sql, {"v_no": voucher_no}).mappings().fetchall()
+    invoices = []
+    for ir in inv_rows:
+        invoices.append({
+            "seq_no": int(ir["seq_no"]),
+            "dept_code": ir["dept_code"] or "01",
+            "fiscal_year": int(ir["fiscal_year"]),
+            "reserved_no": int(ir["reserved_no"]),
+            "reserved_date": _format_as400_dmy(ir["reserved_date_num"]),
+            "invoice_no": ir["invoice_no"] or "",
+            "invoice_date": _format_as400_dmy(ir["invoice_date_num"]),
+            "invoice_amount": float(ir["invoice_amount"]),
+            "balance_amount": float(ir["balance_amount"]),
+            "wht_amount": float(ir["wht_amount"] or 0),
+        })
+
+    # If no lines in BIKRT3, fallback to single entry from header
+    if not invoices:
+        invoices.append({
+            "seq_no": 1,
+            "dept_code": "01",
+            "fiscal_year": 26,
+            "reserved_no": int(h["voucher_no"]),
+            "reserved_date": _format_as400_dmy(h["voucher_date_num"]),
+            "invoice_no": f"INV-{voucher_no}",
+            "invoice_date": _format_as400_dmy(h["voucher_date_num"]),
+            "invoice_amount": float(h["approved_amount"]),
+            "balance_amount": float(h["approved_amount"]),
+            "wht_amount": 0.0,
+        })
+
+    return {
+        "voucher_no": int(h["voucher_no"]),
+        "voucher_date": _format_as400_dmy(h["voucher_date_num"]),
+        "due_date": _format_as400_dmy(h["due_date_num"]) if h["due_date_num"] else _format_as400_dmy(h["voucher_date_num"]),
+        "vendor_code": h["vendor_code"] or "",
+        "payee_name": h["payee_name"] or "",
+        "tax_id": h["tax_id"] or "",
+        "address1": h["address1"] or "",
+        "address2": h["address2"] or "",
+        "bank_code": h["bank_code"] or "SCB",
+        "bank_name": h["bank_name"] or "CU-ไทยพาณิชย์ 523-3-03824",
+        "payin_type": h["payin_type"] or "L",
+        "approved_amount": float(h["approved_amount"]),
+        "narrative": h["narrative"] or "",
+        "invoices": invoices,
+    }
+
+
+@router.get("/apm270c/next-voucher-no")
+def get_apm270c_next_voucher_no(
+    company: Optional[str] = "99",
+    branch: Optional[str] = "00",
+    db: Session = Depends(get_db)
+):
+    """Fetch next Payment Voucher No from BIKRT1"""
+    max_sql = text("""
+        SELECT COALESCE(MAX("DNORT1"), 100000) AS max_no 
+        FROM iszdta."BIKRT1"
+        WHERE "DNORT1" BETWEEN 100000 AND 999999
+    """)
+    m_row = db.execute(max_sql).mappings().fetchone()
+    next_no = (int(m_row["max_no"]) + 1) if m_row and m_row["max_no"] else 100001
+    return {"success": True, "next_voucher_no": next_no}
 
 
 @router.get("/apm270c/payments")
@@ -2229,7 +2429,7 @@ def get_apm270c_payments(
 
     where_clause = " AND ".join(conditions)
 
-    # Master voucher CTE aggregating 171 (gross) and 176 (net/cheque)
+    # Master voucher CTE aggregating payment vouchers (171, 251, 253, 254) and approval (176)
     cte_sql = """
         WITH voucher_summary AS (
             SELECT 
@@ -2241,16 +2441,22 @@ def get_apm270c_payments(
                 TRIM(r."VNORT1") AS vendor_code,
                 MAX(COALESCE(NULLIF(TRIM(v."TNMVM1"), ''), NULLIF(TRIM(r."NARRT1"), ''), TRIM(r."VNORT1"))) AS vendor_name,
                 TRIM(r."BAKRT1") AS bank_code,
-                MAX(COALESCE(TRIM(bk."TNMCDE"), TRIM(r."BAKRT1"))) AS bank_name,
+                COALESCE(MAX(TRIM(bk."TNMCDE")), TRIM(r."BAKRT1"), 'SCB') AS bank_name,
                 MAX(NULLIF(TRIM(CAST(r."RGDRT1" AS TEXT)), '0')) AS cheque_no,
                 MAX(r."RSDRT1") AS ref_approval_no,
                 STRING_AGG(DISTINCT NULLIF(TRIM(r."RDNRT1"), ''), ', ') AS ref_invoices,
                 MAX(TRIM(r."NARRT1")) AS narrative,
+                MAX(TRIM(r."RRCRT1")) AS cash_receipt_no,
+                MAX(COALESCE(TRIM(r."PINRT1"), 'L')) AS payin_type,
                 MAX(r."PTPRT1") AS payment_type,
-                COALESCE(SUM(CASE WHEN TRIM(r."DCDRT1") = '171' THEN r."AMTRT1" ELSE 0 END), 0) AS gross_amount,
                 COALESCE(
-                    NULLIF(SUM(CASE WHEN TRIM(r."DCDRT1") = '176' THEN r."AMTRT1" ELSE 0 END), 0),
-                    SUM(CASE WHEN TRIM(r."DCDRT1") = '171' THEN r."AMTRT1" ELSE 0 END),
+                    NULLIF(SUM(CASE WHEN TRIM(r."DCDRT1") IN ('171', '251', '253', '254') THEN r."AMTRT1" ELSE 0 END), 0),
+                    SUM(r."AMTRT1"),
+                    0
+                ) AS gross_amount,
+                COALESCE(
+                    NULLIF(SUM(CASE WHEN TRIM(r."DCDRT1") IN ('176', '171', '251', '253', '254') THEN r."AMTRT1" ELSE 0 END), 0),
+                    SUM(r."AMTRT1"),
                     0
                 ) AS net_amount
             FROM iszdta."BIKRT1" r
@@ -2325,6 +2531,8 @@ def get_apm270c_payments(
             "payee_code": r["vendor_code"] or "",
             "vendor_name": r["vendor_name"] or "",
             "payee_name": r["vendor_name"] or "",
+            "cash_receipt_no": r["cash_receipt_no"] or "",
+            "payin_type": r["payin_type"] or "L",
             "gross_amount": gross,
             "wht_amount": wht,
             "net_amount": net,
@@ -2363,10 +2571,10 @@ def get_apm270c_payment_detail(
     conditions = ["r.\"DNORT1\" = :p_no"]
     params: Dict[str, Any] = {"p_no": payment_no}
 
-    if branch_code and branch_code != "ALL":
+    if branch_code and isinstance(branch_code, str) and branch_code != "ALL":
         conditions.append("TRIM(r.\"BRNRT1\") = :branch_code")
         params["branch_code"] = branch_code.strip()
-    if company_code and company_code != "ALL":
+    if company_code and isinstance(company_code, str) and company_code != "ALL":
         conditions.append("TRIM(r.\"CMPRT1\") = :company_code")
         params["company_code"] = company_code.strip()
 
@@ -2384,19 +2592,29 @@ def get_apm270c_payment_detail(
             STRING_AGG(DISTINCT NULLIF(TRIM(r."RDNRT1"), ''), ', ') AS ref_invoice_no,
             TRIM(r."VNORT1") AS vendor_code,
             MAX(COALESCE(NULLIF(TRIM(v."TNMVM1"), ''), NULLIF(TRIM(r."NARRT1"), ''), TRIM(r."VNORT1"))) AS vendor_name,
+            MAX(COALESCE(TRIM(v3."TAXVM3"), '')) AS tax_id,
+            MAX(COALESCE(TRIM(v."TA1VM1"), '')) AS address1,
+            MAX(COALESCE(TRIM(v."TA2VM1"), '')) AS address2,
             TRIM(r."BAKRT1") AS bank_code,
-            MAX(COALESCE(TRIM(bk."TNMCDE"), TRIM(r."BAKRT1"))) AS bank_name,
+            COALESCE(MAX(TRIM(bk."TNMCDE")), TRIM(r."BAKRT1"), 'SCB') AS bank_name,
             MAX(NULLIF(TRIM(CAST(r."RGDRT1" AS TEXT)), '0')) AS cheque_no,
             MAX(TRIM(r."NARRT1")) AS narrative,
+            MAX(TRIM(r."RRCRT1")) AS cash_receipt_no,
+            MAX(COALESCE(TRIM(r."PINRT1"), 'L')) AS payin_type,
             MAX(r."PTPRT1") AS payment_type,
-            COALESCE(SUM(CASE WHEN TRIM(r."DCDRT1") = '171' THEN r."AMTRT1" ELSE 0 END), 0) AS gross_amount,
             COALESCE(
-                NULLIF(SUM(CASE WHEN TRIM(r."DCDRT1") = '176' THEN r."AMTRT1" ELSE 0 END), 0),
-                SUM(CASE WHEN TRIM(r."DCDRT1") = '171' THEN r."AMTRT1" ELSE 0 END),
+                NULLIF(SUM(CASE WHEN TRIM(r."DCDRT1") IN ('171', '251', '253', '254') THEN r."AMTRT1" ELSE 0 END), 0),
+                SUM(r."AMTRT1"),
+                0
+            ) AS gross_amount,
+            COALESCE(
+                NULLIF(SUM(CASE WHEN TRIM(r."DCDRT1") IN ('176', '171', '251', '253', '254') THEN r."AMTRT1" ELSE 0 END), 0),
+                SUM(r."AMTRT1"),
                 0
             ) AS net_amount
         FROM iszdta."BIKRT1" r
         LEFT JOIN iszdta."BIKVM1" v ON TRIM(r."VNORT1") = TRIM(v."VNOVM1")
+        LEFT JOIN iszdta."BIKVM3" v3 ON TRIM(r."VNORT1") = TRIM(v3."VNOVM3")
         LEFT JOIN iszdta."BIKCDE" bk ON bk."CIDCDE" = 'BK' AND TRIM(bk."CNOCDE") = TRIM(r."BAKRT1")
         WHERE {where_clause}
         GROUP BY r."CMPRT1", r."BRNRT1", r."DNORT1", r."VNORT1", r."BAKRT1"
@@ -2538,6 +2756,11 @@ def get_apm270c_payment_detail(
         "vendor_code": h["vendor_code"] or "",
         "vendor_name": h["vendor_name"] or "",
         "payee_name": h["vendor_name"] or "",
+        "tax_id": h["tax_id"] or "",
+        "address1": h["address1"] or "",
+        "address2": h["address2"] or "",
+        "cash_receipt_no": h["cash_receipt_no"] or "",
+        "payin_type": h["payin_type"] or "L",
         "payment_type": h["payment_type"] or "3",
         "bank_code": h["bank_code"] or "",
         "bank_name": h["bank_name"] or "",
@@ -2609,12 +2832,12 @@ def create_apm270c_payment(req: APM270PaymentCreateRequest, db: Session = Depend
             "STSRT1", "YARRT1", "CMPRT1", "BRNRT1", "RDCRT1", "RDNRT1", "RSQRT1",
             "RDTRT1", "VNORT1", "DEPRT1", "PTPRT1", "IDTRT1", "DCDRT1", "DNORT1",
             "SEQRT1", "AMTRT1", "BAKRT1", "RGCRT1", "RGDRT1", "RGSRT1", "TCFRT1",
-            "NARRT1"
+            "NARRT1", "RRCRT1", "PINRT1"
         ) VALUES (
             'A', :year, :cmp, :brn, '176', :ref_vno, 1,
             :pay_dt, :vno, '00', :ptp, :pay_dt, '171', :p_no,
             1, :amt, :bank, '402', :p_no, 1, 'N',
-            :narrative
+            :narrative, :receipt_no, :pin
         )
     """)
     db.execute(ins_rt1, {
@@ -2629,6 +2852,8 @@ def create_apm270c_payment(req: APM270PaymentCreateRequest, db: Session = Depend
         "amt": req.payment_amount or req.net_amount,
         "bank": req.bank_code,
         "narrative": req.narrative or f"จ่ายชำระ {req.payee_name}",
+        "receipt_no": req.cash_receipt_no or "",
+        "pin": req.payin_type or "L",
     })
 
     if req.cheque_no and req.cheque_no.strip():
