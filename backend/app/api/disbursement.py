@@ -3581,28 +3581,89 @@ def cancel_apm280c_transfer(transfer_no: int, db: Session = Depends(get_db)):
 # 8. APP210C: ตัดเช็คที่ถึงกำหนดขึ้นเงิน (Bank Reconcile)
 # ==============================================================================
 
+@router.get("/app210c/vendors")
+def get_app210c_vendors(
+    search: Optional[str] = None,
+    db: Session = Depends(get_db)
+):
+    """List vendors who have cheques in BIKYM2 with cheque count and total amount"""
+    sql = text("""
+        SELECT 
+            TRIM(y."VNOYM2") AS vendor_code,
+            COALESCE(NULLIF(TRIM(v."TNMVM1"), ''), TRIM(y."VNOYM2")) AS vendor_name,
+            COUNT(*) AS cheque_count,
+            COALESCE(SUM(y."AMTYM2"), 0) AS total_amount
+        FROM iszdta."BIKYM2" y
+        LEFT JOIN iszdta."BIKVM1" v ON TRIM(y."VNOYM2") = TRIM(v."VNOVM1")
+        WHERE TRIM(y."VNOYM2") IS NOT NULL AND TRIM(y."VNOYM2") != ''
+        GROUP BY y."VNOYM2", v."TNMVM1"
+        ORDER BY cheque_count DESC, total_amount DESC
+    """)
+    rows = db.execute(sql).mappings().fetchall()
+    items = []
+    for r in rows:
+        items.append({
+            "vendor_code": r["vendor_code"],
+            "vendor_name": r["vendor_name"],
+            "cheque_count": int(r["cheque_count"]),
+            "total_amount": float(r["total_amount"]),
+        })
+    if search:
+        s = search.strip().lower()
+        items = [i for i in items if s in i["vendor_code"].lower() or s in i["vendor_name"].lower()]
+    return {"items": items, "total": len(items)}
+
+
 @router.get("/app210c/cheques")
 def get_app210c_cheques(
     page: int = Query(1, ge=1),
     page_size: int = Query(20, ge=1, le=1000),
     limit: Optional[int] = None,
     search: Optional[str] = None,
+    vendor_code: Optional[str] = None,
+    bank_code: Optional[str] = None,
     clear_status: Optional[str] = None,
+    date_from: Optional[str] = None,
+    date_to: Optional[str] = None,
     db: Session = Depends(get_db)
 ):
-    """List cheques from BIKYM2 / BIKRT1 for bank clearance"""
+    """List cheques from BIKYM2 / BIKRT1 for bank clearance with vendor and voucher details"""
     if limit:
         page_size = limit
+    if not isinstance(page, int):
+        page = 1
+    if not isinstance(page_size, int):
+        page_size = 20
 
     conditions = ["1=1"]
     params: Dict[str, Any] = {}
 
-    if clear_status:
+    if vendor_code and vendor_code != "ALL":
+        conditions.append("TRIM(y.\"VNOYM2\") = :vendor_code")
+        params["vendor_code"] = vendor_code.strip()
+
+    if bank_code and bank_code != "ALL":
+        conditions.append("TRIM(y.\"BNKYM2\") = :bank_code")
+        params["bank_code"] = bank_code.strip()
+
+    if clear_status and clear_status != "ALL":
         cs = clear_status.strip().upper()
         if cs in ("Y", "CLEARED"):
             conditions.append("TRIM(COALESCE(y.\"PRTYM2\", 'N')) = 'Y'")
         elif cs in ("N", "UNCLEARED"):
             conditions.append("TRIM(COALESCE(y.\"PRTYM2\", 'N')) <> 'Y'")
+
+    if date_from:
+        d_from = _parse_dmy_to_yymmdd(date_from)
+        if d_from:
+            conditions.append("y.\"RDTYM2\" >= :date_from")
+            params["date_from"] = d_from
+
+    if date_to:
+        d_to = _parse_dmy_to_yymmdd(date_to)
+        if d_to:
+            conditions.append("y.\"RDTYM2\" <= :date_to")
+            params["date_to"] = d_to
 
     if search:
         conditions.append("""(
@@ -3610,6 +3671,7 @@ def get_app210c_cheques(
             OR TRIM(y."VNOYM2") ILIKE :search
             OR TRIM(v."TNMVM1") ILIKE :search
             OR TRIM(b."TNMCDE") ILIKE :search
+            OR CAST(y."DNOYM2" AS TEXT) ILIKE :search
         )""")
         params["search"] = f"%{search.strip()}%"
 
@@ -3643,17 +3705,23 @@ def get_app210c_cheques(
             COALESCE(y."AMTYM2", 0) AS amount,
             COALESCE(TRIM(y."PRTYM2"), 'N') AS clear_status,
             TRIM(y."BNKYM2") AS bank_code,
-            COALESCE(TRIM(b."TNMCDE"), TRIM(y."BNKYM2"), '') AS bank_name
+            COALESCE(TRIM(b."TNMCDE"), TRIM(y."BNKYM2"), '') AS bank_name,
+            y."DNOYM2" AS voucher_no,
+            y."IDTYM2" AS voucher_date_num,
+            COALESCE(TRIM(y."PINYM2"), 'L') AS payin_type,
+            y."CQDYM2" AS clear_date_num
         FROM iszdta."BIKYM2" y
         LEFT JOIN iszdta."BIKVM1" v ON TRIM(y."VNOYM2") = TRIM(v."VNOVM1")
         LEFT JOIN iszdta."BIKCDE" b ON b."CIDCDE" = 'BK' AND TRIM(b."CNOCDE") = TRIM(y."BNKYM2")
         WHERE {where_clause}
-        ORDER BY y."RDTYM2" DESC
+        ORDER BY y."RDTYM2" DESC, y."RDNYM2" DESC
         LIMIT :limit OFFSET :offset
     """)
     rows = db.execute(data_sql, params).mappings().fetchall()
     items = []
     for r in rows:
+        v_no = int(r["voucher_no"]) if r["voucher_no"] else None
+        c_status = r["clear_status"]
         items.append({
             "status": r["status"] or "A",
             "cheque_no": r["cheque_no"] or "",
@@ -3665,11 +3733,17 @@ def get_app210c_cheques(
             "vendor_name": r["vendor_name"] or "",
             "payee_name": r["vendor_name"] or "",
             "amount": float(r["amount"]),
-            "clear_status": r["clear_status"],
-            "status_label": "ขึ้นเงินแล้ว" if r["clear_status"] == "Y" else "ยังไม่ขึ้นเงิน",
-            "clear_status_label": "ขึ้นเงินแล้ว" if r["clear_status"] == "Y" else "ยังไม่ขึ้นเงิน",
+            "clear_status": c_status,
+            "status_label": "ขึ้นเงินแล้ว" if c_status == "Y" else "ยังไม่ขึ้นเงิน",
+            "clear_status_label": "ขึ้นเงินแล้ว" if c_status == "Y" else "ยังไม่ขึ้นเงิน",
             "bank_code": r["bank_code"] or "",
             "bank_name": r["bank_name"] or "",
+            "ref_voucher_no": v_no,
+            "payment_voucher_no": v_no,
+            "payment_date": _format_as400_dmy(r["voucher_date_num"]) if r["voucher_date_num"] else "",
+            "payment_date_formatted": _format_as400_dmy(r["voucher_date_num"]) if r["voucher_date_num"] else "",
+            "payin_type": r["payin_type"] or "L",
+            "clear_date": _format_as400_dmy(r["clear_date_num"]) if r["clear_date_num"] else "",
         })
 
     return {
@@ -3684,19 +3758,24 @@ def get_app210c_cheques(
 
 @router.post("/app210c/clear")
 def process_app210c_clear(req: APP210ClearChequesRequest, db: Session = Depends(get_db)):
-    """Mark cheques as cleared in bank reconciliation"""
+    """Mark cheques as cleared in bank reconciliation with clear date"""
     if not req.cheque_nos:
         raise HTTPException(status_code=400, detail="กรุณาเลือกเช็คอย่างน้อย 1 รายการ")
 
+    clear_dt_num = _parse_dmy_to_yymmdd(req.clear_date) if req.clear_date else 261016
+    if req.clear_status == "N":
+        clear_dt_num = 0
+
     sql = text("""
         UPDATE iszdta."BIKYM2"
-        SET "PRTYM2" = :status
+        SET "PRTYM2" = :status, "CQDYM2" = :clear_dt
         WHERE TRIM("RDNYM2") = ANY(:cheques)
     """)
-    db.execute(sql, {"status": req.clear_status, "cheques": req.cheque_nos})
+    db.execute(sql, {"status": req.clear_status, "clear_dt": clear_dt_num, "cheques": req.cheque_nos})
     db.commit()
 
-    return {"status": "success", "message": f"บันทึกตัดเช็คขึ้นเงินเรียบร้อยแล้ว {len(req.cheque_nos)} ใบ"}
+    action_label = "บันทึกตัดเช็คขึ้นเงิน" if req.clear_status == "Y" else "ยกเลิกสถานะขึ้นเงิน"
+    return {"status": "success", "message": f"{action_label}เรียบร้อยแล้ว {len(req.cheque_nos)} ใบ"}
 
 
 # ==============================================================================
