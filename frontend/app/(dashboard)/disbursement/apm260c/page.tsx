@@ -53,6 +53,14 @@ function parseNarrativePayee(payeeName: string, existingDocRef?: string): { docR
   return { docRef: "", cleanName: s }
 }
 
+function getTodayAS400Date(): string {
+  const now = new Date()
+  const d = String(now.getDate()).padStart(2, "0")
+  const m = String(now.getMonth() + 1).padStart(2, "0")
+  const y = String(now.getFullYear()).slice(-2)
+  return `${d}/${m}/${y}`
+}
+
 // ─── INTERFACES ────────────────────────────────────────────────────────
 interface VoucherItem {
   company_code: string
@@ -182,20 +190,20 @@ export default function APM260CPage() {
     branch_code: "00",
     dept_code: "01",
     voucher_no: 0,
-    voucher_date: "16/10/26",
-    payee_code: "30001",
-    payee_name: "ตรีเพชรอีซูซุเซลส์ บจก.",
-    vendor_branch_name: "สำนักงานใหญ่",
+    voucher_date: getTodayAS400Date(),
+    payee_code: "",
+    payee_name: "",
+    vendor_branch_name: "",
     tax_inv_no: "",
-    due_date: "05/01/26",
+    due_date: "",
     bank_code: "SCB",
-    bank_name: "CU-ไทยพาณิชย์ 523-3-03824",
+    bank_name: "",
     withholding_tax_flag: "N" as "Y" | "N",
     tax_model: "B" as "A" | "B" | "C" | "D",
     payin_type: "L" as "L" | "U",
-    tax_id: "0105517012921",
-    address1: "1088 ถนนวิภาวดีรังสิต แขวงจตุจักร",
-    address2: "เขตจตุจักร จ.กรุงเทพ",
+    tax_id: "",
+    address1: "",
+    address2: "",
     address3: "",
     address4: "",
     gl_description: "จัดทำใบอนุมัติการจ่ายเงินอ้างถึงใบกำกับภาษี",
@@ -693,20 +701,20 @@ export default function APM260CPage() {
       branch_code: "00",
       dept_code: "01",
       voucher_no: 0,
-      voucher_date: "16/10/26",
-      payee_code: "30001",
-      payee_name: "ตรีเพชรอีซูซุเซลส์ บจก.",
-      vendor_branch_name: "สำนักงานใหญ่",
+      voucher_date: getTodayAS400Date(),
+      payee_code: "",
+      payee_name: "",
+      vendor_branch_name: "",
       tax_inv_no: "",
-      due_date: "05/01/26",
-      bank_code: "SCB",
-      bank_name: "CU-ไทยพาณิชย์ 523-3-03824",
+      due_date: "",
+      bank_code: lookups.banks.length > 0 ? lookups.banks[0].code : "SCB",
+      bank_name: lookups.banks.length > 0 ? lookups.banks[0].name : "",
       withholding_tax_flag: "N",
       tax_model: "B",
       payin_type: "L",
-      tax_id: "0105517012921",
-      address1: "1088 ถนนวิภาวดีรังสิต แขวงจตุจักร",
-      address2: "เขตจตุจักร จ.กรุงเทพ",
+      tax_id: "",
+      address1: "",
+      address2: "",
       address3: "",
       address4: "",
       gl_description: "จัดทำใบอนุมัติการจ่ายเงินอ้างถึงใบกำกับภาษี",
@@ -714,6 +722,19 @@ export default function APM260CPage() {
       status: "A"
     })
     setSubfileInvoices([])
+    setGlLines([])
+    setQuickRefer({
+      branch: "00",
+      dept: "01",
+      tax_inv_no: "",
+      amount_to_pay: 0,
+      discount: 0,
+      prepaid: 0,
+      vat_flag: "Y",
+      type: "B",
+      wht_pct: 1,
+      r_bank: lookups.banks.length > 0 ? lookups.banks[0].code : "SCB"
+    })
     setViewMode("form")
   }
 
@@ -1600,6 +1621,12 @@ export default function APM260CPage() {
                     value={formHeader.payee_code}
                     onChange={(e) => setFormHeader(p => ({ ...p, payee_code: e.target.value }))}
                     onBlur={(e) => handleVendorCodeBlur(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.preventDefault()
+                        handleVendorCodeBlur(formHeader.payee_code)
+                      }
+                    }}
                     maxLength={5}
                     className="w-20 h-7 font-mono text-xs font-bold bg-white dark:bg-slate-800"
                   />
@@ -1626,7 +1653,6 @@ export default function APM260CPage() {
                       fetchSubfileInvoices()
                     }
                   }}
-                  placeholder="เช่น 6002164879"
                   className="h-7 font-mono text-xs"
                 />
               </div>
@@ -1898,7 +1924,6 @@ export default function APM260CPage() {
                 value={quickRefer.tax_inv_no}
                 onChange={(e) => setQuickRefer(p => ({ ...p, tax_inv_no: e.target.value }))}
                 className="w-28 h-6 text-xs font-mono"
-                placeholder="6002164879"
               />
 
               <span className="text-slate-500">ยอดตัดจ่าย:</span>

@@ -287,12 +287,15 @@ def get_disbursement_lookups(db: Session = Depends(get_db)):
         })
 
     vendors_sql = text("""
-        SELECT TRIM("VNOVM1") AS code, TRIM("TNMVM1") AS name, 
-               TRIM("TA1VM1") AS address1, TRIM("TA2VM1") AS address2,
-               TRIM("ZIPVM1") AS zip_code
-        FROM iszdta."BIKVM1"
-        WHERE COALESCE("STSVM1", 'A') = 'A'
-        ORDER BY TRIM("VNOVM1") ASC
+        SELECT TRIM(m1."VNOVM1") AS code, TRIM(m1."TNMVM1") AS name, 
+               TRIM(m1."TA1VM1") AS address1, TRIM(m1."TA2VM1") AS address2,
+               TRIM(m1."ZIPVM1") AS zip_code,
+               TRIM(m3."TAXVM3") AS tax_id,
+               TRIM(m3."BNKVM3") AS bank_code
+        FROM iszdta."BIKVM1" m1
+        LEFT JOIN iszdta."BIKVM3" m3 ON TRIM(m1."VNOVM1") = TRIM(m3."VNOVM3")
+        WHERE COALESCE(m1."STSVM1", 'A') = 'A'
+        ORDER BY TRIM(m1."VNOVM1") ASC
         LIMIT 500
     """)
     vendors = [
@@ -301,7 +304,8 @@ def get_disbursement_lookups(db: Session = Depends(get_db)):
             "name": r.name,
             "address1": r.address1 or "",
             "address2": r.address2 or "",
-            "tax_id": "0105517012921" if r.code == "30001" else "",
+            "tax_id": r.tax_id or "",
+            "bank_code": r.bank_code or "",
         } 
         for r in db.execute(vendors_sql)
     ]

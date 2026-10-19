@@ -202,64 +202,30 @@ export default function APM270CPage() {
   // ── Form State (APM270 SCRN01, SCRN03, SCRN05) ──
   const [formCompany, setFormCompany] = useState<string>("99")
   const [formBranch, setFormBranch] = useState<string>("00")
-  const [formPaymentNo, setFormPaymentNo] = useState<number>(100001)
+  const [formPaymentNo, setFormPaymentNo] = useState<number>(0)
   const [formPaymentDate, setFormPaymentDate] = useState<string>(getTodayAS400Date())
   const [formCashReceiptNo, setFormCashReceiptNo] = useState<string>("")
   const [formRefApprovalNo, setFormRefApprovalNo] = useState<string>("")
-  const [formVendorCode, setFormVendorCode] = useState<string>("30001")
-  const [formVendorName, setFormVendorName] = useState<string>("ตรีเพชรอีซูซุเซลส์ บจก.")
-  const [formTaxId, setFormTaxId] = useState<string>("0105517012921")
-  const [formAddress1, setFormAddress1] = useState<string>("1088 ถนนวิภาวดีรังสิต แขวงจตุจักร")
-  const [formAddress2, setFormAddress2] = useState<string>("เขตจตุจักร จ.กรุงเทพ")
+  const [formVendorCode, setFormVendorCode] = useState<string>("")
+  const [formVendorName, setFormVendorName] = useState<string>("")
+  const [formTaxId, setFormTaxId] = useState<string>("")
+  const [formAddress1, setFormAddress1] = useState<string>("")
+  const [formAddress2, setFormAddress2] = useState<string>("")
   const [formPaymentType, setFormPaymentType] = useState<string>("3") // 1-Cash, 2-Draft, 3-Cheque, 4-Other
   const [formPayinType, setFormPayinType] = useState<string>("L") // L-Local, U-Upcountry
   const [formBankCode, setFormBankCode] = useState<string>("SCB")
   const [formBankName, setFormBankName] = useState<string>("CU-ไทยพาณิชย์ 523-3-03824-6")
-  const [formChequeNo, setFormChequeNo] = useState<string>("111111111")
+  const [formChequeNo, setFormChequeNo] = useState<string>("")
   const [formChequeDate, setFormChequeDate] = useState<string>(getTodayAS400Date())
-  const [formPaymentAmount, setFormPaymentAmount] = useState<number>(3345449.0)
+  const [formPaymentAmount, setFormPaymentAmount] = useState<number>(0)
   const [formNarrative, setFormNarrative] = useState<string>("")
   const [formStatus, setFormStatus] = useState<string>("A")
 
   // Subfile lines (Card 2 / SCRN03)
-  const [subfileInvoices, setSubfileInvoices] = useState<InvoiceLine[]>([
-    {
-      seq_no: 1,
-      dept_code: "01",
-      fiscal_year: 26,
-      reserved_no: 100001,
-      reserved_date: "16/10/26",
-      invoice_no: "6002164877",
-      invoice_date: "05/01/26",
-      invoice_amount: 3345449.0,
-      balance_amount: 3345449.0,
-      wht_amount: 0.0
-    }
-  ])
+  const [subfileInvoices, setSubfileInvoices] = useState<InvoiceLine[]>([])
 
   // GL distribution lines (Card 3 / SCRN05)
-  const [glLines, setGlLines] = useState<GLEntry[]>([
-    {
-      seq_no: 1,
-      prefix_code: "00-01",
-      account_code: "5-3-01-00",
-      account_name: "เจ้าหนี้การค้า",
-      cheque_no: "111111111",
-      debit_credit: "D",
-      amount: 3345449.0,
-      narrative: "จ่ายชำระ ตรีเพชรอีซูซุเซลส์ บจก."
-    },
-    {
-      seq_no: 2,
-      prefix_code: "00-00",
-      account_code: "0-2-13-10",
-      account_name: "C/A-ไทยพาณิชย์",
-      cheque_no: "111111111",
-      debit_credit: "C",
-      amount: 3345449.0,
-      narrative: "จ่ายชำระ ตรีเพชรอีซูซุเซลส์ บจก."
-    }
-  ])
+  const [glLines, setGlLines] = useState<GLEntry[]>([])
 
   const [submitting, setSubmitting] = useState<boolean>(false)
 
@@ -430,61 +396,22 @@ export default function APM270CPage() {
     setFormPaymentDate(getTodayAS400Date())
     setFormCashReceiptNo("")
     setFormRefApprovalNo("")
-    setFormVendorCode("30001")
-    setFormVendorName("ตรีเพชรอีซูซุเซลส์ บจก.")
-    setFormTaxId("0105517012921")
-    setFormAddress1("1088 ถนนวิภาวดีรังสิต แขวงจตุจักร")
-    setFormAddress2("เขตจตุจักร จ.กรุงเทพ")
+    setFormVendorCode("")
+    setFormVendorName("")
+    setFormTaxId("")
+    setFormAddress1("")
+    setFormAddress2("")
     setFormPaymentType("3")
     setFormPayinType("L")
-    setFormBankCode("SCB")
-    setFormBankName("CU-ไทยพาณิชย์ 523-3-03824-6")
-    setFormChequeNo("111111111")
+    setFormBankCode(banks.length > 0 ? banks[0].code : "SCB")
+    setFormBankName(banks.length > 0 ? banks[0].name : "")
+    setFormChequeNo("")
     setFormChequeDate(getTodayAS400Date())
-    setFormPaymentAmount(3345449.0)
+    setFormPaymentAmount(0)
     setFormNarrative("")
     setFormStatus("A")
-
-    // Subfile matching AS/400 screen
-    setSubfileInvoices([
-      {
-        seq_no: 1,
-        dept_code: "01",
-        fiscal_year: 26,
-        reserved_no: 100001,
-        reserved_date: "16/10/26",
-        invoice_no: "6002164877",
-        invoice_date: "05/01/26",
-        invoice_amount: 3345449.0,
-        balance_amount: 3345449.0,
-        wht_amount: 0.0
-      }
-    ])
-
-    // GL matching AS/400 screen
-    setGlLines([
-      {
-        seq_no: 1,
-        prefix_code: "00-01",
-        account_code: "5-3-01-00",
-        account_name: "เจ้าหนี้การค้า",
-        cheque_no: "111111111",
-        debit_credit: "D",
-        amount: 3345449.0,
-        narrative: "จ่ายชำระ ตรีเพชรอีซูซุเซลส์ บจก."
-      },
-      {
-        seq_no: 2,
-        prefix_code: "00-00",
-        account_code: "0-2-13-10",
-        account_name: "C/A-ไทยพาณิชย์",
-        cheque_no: "111111111",
-        debit_credit: "C",
-        amount: 3345449.0,
-        narrative: "จ่ายชำระ ตรีเพชรอีซูซุเซลส์ บจก."
-      }
-    ])
-
+    setSubfileInvoices([])
+    setGlLines([])
     setViewMode("form")
   }
 
@@ -1396,7 +1323,6 @@ export default function APM270CPage() {
                 <Input
                   value={formCashReceiptNo}
                   onChange={(e) => setFormCashReceiptNo(e.target.value)}
-                  placeholder="เช่น CR-26001 หรือ 100001"
                   className="h-8 text-xs font-mono border-cyan-400 focus:border-cyan-600 bg-white dark:bg-slate-900"
                 />
               </div>

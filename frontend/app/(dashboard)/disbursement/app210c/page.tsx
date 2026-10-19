@@ -107,8 +107,8 @@ export default function APP210CPage() {
   const [companyCode] = useState<string>("99")
   const [branchCode] = useState<string>("00")
   const [clearDate, setClearDate] = useState<string>(getTodayAS400Date())
-  const [selectedVendorCode, setSelectedVendorCode] = useState<string>("30001")
-  const [selectedVendorName, setSelectedVendorName] = useState<string>("ตรีเพชรอีซูซุเซลส์ บจก.")
+  const [selectedVendorCode, setSelectedVendorCode] = useState<string>("ALL")
+  const [selectedVendorName, setSelectedVendorName] = useState<string>("ทุกเจ้าหนี้ (ทั้งหมด)")
   const [bankCode, setBankCode] = useState<string>("ALL")
   const [payinType, setPayinType] = useState<string>("L") // L-Local, U-Upcountry
   const [noteType, setNoteType] = useState<string>("3") // 3-Cheque/Draft, 4-Other
@@ -148,10 +148,6 @@ export default function APP210CPage() {
         const json = await res.json()
         const items = json.items || []
         setVendorsList(items)
-        if (items.length > 0 && !selectedVendorCode) {
-          setSelectedVendorCode(items[0].vendor_code)
-          setSelectedVendorName(items[0].vendor_name)
-        }
       }
     } catch (err) {
       console.error("Error fetching vendors:", err)
@@ -463,7 +459,6 @@ export default function APP210CPage() {
                 <Input
                   value={selectedVendorCode}
                   onChange={(e) => handleSelectVendor(e.target.value)}
-                  placeholder="พิมพ์รหัสเจ้าหนี้ เช่น 30001"
                   className="h-8 text-xs font-mono font-bold text-slate-900 dark:text-slate-100 bg-white dark:bg-slate-900 w-32 shrink-0"
                 />
                 <Input
