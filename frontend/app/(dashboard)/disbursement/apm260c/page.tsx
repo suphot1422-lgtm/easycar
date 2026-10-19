@@ -441,6 +441,22 @@ export default function APM260CPage() {
     }))
   }
 
+  // ── Update row VAT (Y/N) ──
+  const handleUpdateRowVat = (invNo: string, vatFlag: "Y" | "N") => {
+    setSubfileInvoices(prev => prev.map(inv => {
+      if (inv.invoice_no === invNo) {
+        const gross = inv.amount_to_pay - inv.discount - inv.prepaid
+        const vat = vatFlag === "Y" ? Math.round(gross * 7 / 107 * 100) / 100 : 0
+        return {
+          ...inv,
+          vat_flag: vatFlag,
+          vat_amount: vat
+        }
+      }
+      return inv
+    }))
+  }
+
   // ─── TOTALS CALCULATION (FORM) ───────────────────────────────────────
   const totals = useMemo(() => {
     const selected = subfileInvoices.filter(i => i.selected)
@@ -1843,7 +1859,7 @@ export default function APM260CPage() {
                 <TableHeader className="bg-slate-100 dark:bg-slate-800 border-b border-slate-300 dark:border-slate-700">
                   <TableRow className="text-[11px] text-slate-700 dark:text-slate-300 font-semibold uppercase tracking-wider divide-x divide-slate-200 dark:divide-slate-700">
                     <TableHead className="w-10 text-center px-1 py-1.5 text-[11px]">#</TableHead>
-                    <TableHead className="w-16 text-center px-1 py-1.5 text-[11px] font-semibold text-blue-800 dark:text-blue-300">เลือก (S)</TableHead>
+                    <TableHead className="w-14 text-center px-1 py-1.5 text-[11px] font-semibold text-blue-800 dark:text-blue-300">เลือก (S)</TableHead>
                     <TableHead className="w-12 text-center px-1 py-1.5 text-[11px]">สาขา</TableHead>
                     <TableHead className="w-12 text-center px-1 py-1.5 text-[11px]">แผนก</TableHead>
                     <TableHead className="w-10 text-center px-1 py-1.5 text-[11px]">ปี</TableHead>
@@ -1851,12 +1867,12 @@ export default function APM260CPage() {
                     <TableHead className="w-24 text-center px-1.5 py-1.5 text-[11px]">เลขที่สั่งซื้อ / PO</TableHead>
                     <TableHead className="w-20 text-center px-1.5 py-1.5 text-[11px]">วันที่ใบกำกับ</TableHead>
                     <TableHead className="w-12 text-center px-1 py-1.5 text-[11px]">สกุลเงิน</TableHead>
-                    <TableHead className="w-14 text-center px-1 py-1.5 text-[11px]">ประเภทภาษี</TableHead>
+                    <TableHead className="w-20 text-center px-1 py-1.5 text-[11px] font-bold text-blue-700 dark:text-blue-300">V.A.T. (Y/N)</TableHead>
+                    <TableHead className="w-28 text-right px-2 py-1.5 text-[11px]">จำนวนเงิน</TableHead>
                     <TableHead className="w-28 text-right px-2 py-1.5 text-[11px]">ยอดหนี้คงเหลือ</TableHead>
                     <TableHead className="w-28 text-right px-2 py-1.5 text-[11px] font-bold text-blue-700">ยอดตัดจ่าย</TableHead>
                     <TableHead className="w-20 text-right px-2 py-1.5 text-[11px]">ส่วนลด</TableHead>
                     <TableHead className="w-20 text-right px-2 py-1.5 text-[11px]">มัดจำ</TableHead>
-                    <TableHead className="w-24 text-right px-2 py-1.5 text-[11px]">ภาษีมูลค่าเพิ่ม (7%)</TableHead>
                     <TableHead className="w-20 text-right px-2 py-1.5 text-[11px] text-amber-700">หัก ณ ที่จ่าย (%)</TableHead>
                     <TableHead className="w-28 text-right px-2 py-1.5 text-[11px] font-bold text-emerald-700">ยอดจ่ายสุทธิ</TableHead>
                   </TableRow>
@@ -1956,17 +1972,29 @@ export default function APM260CPage() {
                             {inv.currency}
                           </TableCell>
 
-                          {/* 10. V T */}
-                          <TableCell className="text-center font-mono py-1">
-                            {inv.vat_flag}
+                          {/* 10. V.A.T. (Y/N) - เลือกได้ตาม AS/400 */}
+                          <TableCell className="text-center py-1 px-1" onClick={(e) => e.stopPropagation()}>
+                            <select
+                              value={inv.vat_flag || "Y"}
+                              onChange={(e) => handleUpdateRowVat(inv.invoice_no, e.target.value as "Y" | "N")}
+                              className="h-6 w-14 text-center font-mono font-bold text-xs rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-blue-700 dark:text-blue-300 cursor-pointer focus:ring-1 focus:ring-blue-500"
+                            >
+                              <option value="Y">Y</option>
+                              <option value="N">N</option>
+                            </select>
                           </TableCell>
 
-                          {/* 11. ยอดหนี้คงเหลือ */}
-                          <TableCell className="text-right font-mono py-1">
+                          {/* 11. จำนวนเงิน (Amount Bht) */}
+                          <TableCell className="text-right font-mono py-1 text-slate-700 dark:text-slate-300">
+                            {formatCurrency(inv.amount || inv.balance)}
+                          </TableCell>
+
+                          {/* 12. ยอดหนี้คงเหลือ (Balance Bht) */}
+                          <TableCell className="text-right font-mono py-1 text-slate-700 dark:text-slate-300">
                             {formatCurrency(inv.balance)}
                           </TableCell>
 
-                          {/* 12. ยอดตัดจ่าย (Amount To Pay with AS/400 Edit Code) */}
+                          {/* 13. ยอดตัดจ่าย (Amount To Pay with AS/400 Edit Code) */}
                           <TableCell className="text-right py-1 px-1" onClick={(e) => e.stopPropagation()}>
                             <EditCodeAmountInput
                               value={inv.amount_to_pay}
@@ -1975,7 +2003,7 @@ export default function APM260CPage() {
                             />
                           </TableCell>
 
-                          {/* 13. ส่วนลด (with Edit Code) */}
+                          {/* 14. ส่วนลด (with Edit Code) */}
                           <TableCell className="text-right py-1 px-1" onClick={(e) => e.stopPropagation()}>
                             <EditCodeAmountInput
                               value={inv.discount || 0}
@@ -1984,7 +2012,7 @@ export default function APM260CPage() {
                             />
                           </TableCell>
 
-                          {/* 14. มัดจำ (with Edit Code) */}
+                          {/* 15. มัดจำ (with Edit Code) */}
                           <TableCell className="text-right py-1 px-1" onClick={(e) => e.stopPropagation()}>
                             <EditCodeAmountInput
                               value={inv.prepaid || 0}
@@ -1993,12 +2021,7 @@ export default function APM260CPage() {
                             />
                           </TableCell>
 
-                          {/* 15. ภาษี VAT */}
-                          <TableCell className="text-right font-mono py-1 text-slate-600">
-                            {formatCurrency(inv.vat_amount)}
-                          </TableCell>
-
-                          {/* 16. หัก ณ ที่จ่าย */}
+                          {/* 16. หัก ณ ที่จ่าย (%) */}
                           <TableCell className="text-right font-mono py-1 text-amber-700 font-semibold">
                             {formatCurrency(inv.wht_amount)}
                           </TableCell>
@@ -2043,12 +2066,6 @@ export default function APM260CPage() {
                   <span className="text-[11px] text-slate-500 font-sans block">มัดจำ (Prepaid)</span>
                   <span className="font-bold text-slate-800 dark:text-slate-200">
                     {formatCurrency(totals.prepaid)}
-                  </span>
-                </div>
-                <div className="border-r border-slate-200 dark:border-slate-700 pr-3">
-                  <span className="text-[11px] text-slate-500 font-sans block">ภาษี VAT (7%)</span>
-                  <span className="font-bold text-slate-800 dark:text-slate-200">
-                    {formatCurrency(totals.vat)}
                   </span>
                 </div>
                 <div className="border-r border-slate-200 dark:border-slate-700 pr-3">
