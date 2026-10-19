@@ -140,6 +140,66 @@ interface LookupData {
 
 const PAGE_SIZE = 10
 
+interface EditCodeAmountInputProps {
+  value: number
+  onChange: (val: number) => void
+  className?: string
+}
+
+function EditCodeAmountInput({ value, onChange, className }: EditCodeAmountInputProps) {
+  const [isFocused, setIsFocused] = useState(false)
+  const [text, setText] = useState("")
+
+  // Formatted string according to AS/400 EDTCDE (e.g. 730,000.00)
+  const formattedValue = typeof value === "number" && !isNaN(value)
+    ? value.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+    : "0.00"
+
+  const handleFocus = (e: React.FocusEvent<HTMLInputElement>) => {
+    setIsFocused(true)
+    setText(value === 0 ? "0.00" : (value ? value.toFixed(2) : "0.00"))
+    e.target.select()
+  }
+
+  const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const raw = e.target.value
+    setText(raw)
+    const cleaned = raw.replace(/,/g, "")
+    const num = parseFloat(cleaned)
+    if (!isNaN(num)) {
+      onChange(num)
+    } else if (cleaned === "" || cleaned === "-") {
+      onChange(0)
+    }
+  }
+
+  const handleBlur = () => {
+    setIsFocused(false)
+    const cleaned = text.replace(/,/g, "")
+    const parsed = parseFloat(cleaned)
+    const num = isNaN(parsed) ? 0 : parsed
+    onChange(num)
+  }
+
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === "Enter") {
+      e.currentTarget.blur()
+    }
+  }
+
+  return (
+    <Input
+      type="text"
+      value={isFocused ? text : formattedValue}
+      onFocus={handleFocus}
+      onChange={handleChange}
+      onBlur={handleBlur}
+      onKeyDown={handleKeyDown}
+      className={className}
+    />
+  )
+}
+
 export default function APM260CPage() {
   const router = useRouter()
 
@@ -218,7 +278,6 @@ export default function APM260CPage() {
   // ── Form State: Card 2 รายการใบกำกับภาษีที่จะตัดจ่าย (AS/400 SCRDA01) ──
   const [subfileInvoices, setSubfileInvoices] = useState<InvoiceSubfileRow[]>([])
   const [loadingSubfile, setLoadingSubfile] = useState(false)
-  const [itemSearchText, setItemSearchText] = useState("")
 
   // ── GL Accounting Lines (Auto-Balanced matching SCRDA02 / SCRCT02 / SCRN05) ──
   const [glLines, setGlLines] = useState<GLLine[]>([])
@@ -349,21 +408,6 @@ export default function APM260CPage() {
     }
   }, [formHeader.payee_code, formHeader.branch_code, viewMode, isEditMode, fetchSubfileInvoices])
 
-  // ─── FILTERED SUBFILE INVOICES ───────────────────────────────────────
-  const displayedSubfileInvoices = useMemo(() => {
-    if (!itemSearchText.trim()) return subfileInvoices
-    const q = itemSearchText.toLowerCase()
-    return subfileInvoices.filter(i => 
-      i.invoice_no.toLowerCase().includes(q) ||
-      (i.po_no && String(i.po_no).includes(q)) ||
-      i.tax_date.includes(q)
-    )
-  }, [subfileInvoices, itemSearchText])
-
-  const selectedCount = useMemo(() => {
-    return subfileInvoices.filter(i => i.selected).length
-  }, [subfileInvoices])
-
   const toggleSelectInvoice = (invNo: string) => {
     setSubfileInvoices(prev => prev.map(inv => {
       if (inv.invoice_no === invNo) {
@@ -371,14 +415,6 @@ export default function APM260CPage() {
       }
       return inv
     }))
-  }
-
-  const handleSelectAllSubfile = () => {
-    setSubfileInvoices(prev => prev.map(inv => ({ ...inv, selected: true })))
-  }
-
-  const handleDeselectAllSubfile = () => {
-    setSubfileInvoices(prev => prev.map(inv => ({ ...inv, selected: false })))
   }
 
   // ── Update row amounts ──
@@ -1757,15 +1793,12 @@ export default function APM260CPage() {
           ───────────────────────────────────────────────────────────── */}
           <div className="bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden space-y-0">
             {/* Top Toolbar with Magenta Total Payment Invoice Badge */}
-            <div className="p-3 bg-slate-50 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-700 flex flex-wrap items-center justify-between gap-3">
+            <div className="p-3 bg-slate-50 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-700 flex items-center justify-between gap-3">
               <div className="flex items-center gap-2">
                 <ShoppingCart className="w-4 h-4 text-blue-600" />
                 <h3 className="font-bold text-slate-800 dark:text-slate-200 text-xs">
-                  2. รายการใบกำกับภาษี / หนี้ที่จะตัดจ่าย (Items in Payment Approval — SCRDA01)
+                  2. รายการใบกำกับภาษี / หนี้ที่จะตัดจ่าย
                 </h3>
-                <Badge variant="secondary" className="text-[11px] font-normal">
-                  {subfileInvoices.length} รายการ (เลือกแล้ว {selectedCount} รายการ)
-                </Badge>
               </div>
 
               {/* AS/400 Bright Magenta/Pink Highlight: Total Payment Invoice */}
@@ -1777,47 +1810,6 @@ export default function APM260CPage() {
                   {formatCurrency(totals.net || totals.gross)}
                 </span>
               </div>
-
-              <div className="flex items-center gap-2">
-                <Button
-                  type="button"
-                  size="sm"
-                  onClick={() => fetchSubfileInvoices(formHeader.payee_code)}
-                  disabled={loadingSubfile}
-                  className="h-7 text-xs bg-blue-600 hover:bg-blue-700 text-white gap-1.5 shadow-sm"
-                >
-                  <Search className="w-3.5 h-3.5" /> ดึงรายการที่จะตัด (Enter)
-                </Button>
-
-                <div className="flex items-center gap-1.5">
-                  <span className="text-xs text-slate-500">ค้นหา:</span>
-                  <Input
-                    value={itemSearchText}
-                    onChange={(e) => setItemSearchText(e.target.value)}
-                    className="h-7 w-28 md:w-36 text-xs font-mono"
-                    placeholder="เลขที่ใบกำกับ, PO..."
-                  />
-                </div>
-
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={handleSelectAllSubfile}
-                  className="h-7 text-xs hover:bg-blue-50 hover:text-blue-700"
-                >
-                  เลือกทั้งหมด
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={handleDeselectAllSubfile}
-                  className="h-7 text-xs hover:bg-slate-100"
-                >
-                  ยกเลิกการเลือก
-                </Button>
-              </div>
             </div>
 
             {/* Subfile Table (matching AS/400 APM136 Image 2 Table) */}
@@ -1827,20 +1819,20 @@ export default function APM260CPage() {
                   <TableRow className="text-[11px] text-slate-700 dark:text-slate-300 font-semibold uppercase tracking-wider divide-x divide-slate-200 dark:divide-slate-700">
                     <TableHead className="w-10 text-center px-1 py-1.5 text-[11px]">#</TableHead>
                     <TableHead className="w-16 text-center px-1 py-1.5 text-[11px] font-semibold text-blue-800 dark:text-blue-300">เลือก (S)</TableHead>
-                    <TableHead className="w-12 text-center px-1 py-1.5 text-[11px]">Bn Cd</TableHead>
-                    <TableHead className="w-12 text-center px-1 py-1.5 text-[11px]">Dp Cd</TableHead>
-                    <TableHead className="w-10 text-center px-1 py-1.5 text-[11px]">Yr</TableHead>
-                    <TableHead className="w-28 text-center px-1.5 py-1.5 text-[11px]">No. (เลขที่ใบกำกับ)</TableHead>
-                    <TableHead className="w-20 text-center px-1.5 py-1.5 text-[11px]">Order No.</TableHead>
-                    <TableHead className="w-20 text-center px-1.5 py-1.5 text-[11px]">Tax Date</TableHead>
-                    <TableHead className="w-12 text-center px-1 py-1.5 text-[11px]">Cur</TableHead>
-                    <TableHead className="w-10 text-center px-1 py-1.5 text-[11px]">V T</TableHead>
+                    <TableHead className="w-12 text-center px-1 py-1.5 text-[11px]">สาขา</TableHead>
+                    <TableHead className="w-12 text-center px-1 py-1.5 text-[11px]">แผนก</TableHead>
+                    <TableHead className="w-10 text-center px-1 py-1.5 text-[11px]">ปี</TableHead>
+                    <TableHead className="w-28 text-center px-1.5 py-1.5 text-[11px]">เลขที่ใบกำกับ</TableHead>
+                    <TableHead className="w-24 text-center px-1.5 py-1.5 text-[11px]">เลขที่สั่งซื้อ / PO</TableHead>
+                    <TableHead className="w-20 text-center px-1.5 py-1.5 text-[11px]">วันที่ใบกำกับ</TableHead>
+                    <TableHead className="w-12 text-center px-1 py-1.5 text-[11px]">สกุลเงิน</TableHead>
+                    <TableHead className="w-14 text-center px-1 py-1.5 text-[11px]">ประเภทภาษี</TableHead>
                     <TableHead className="w-28 text-right px-2 py-1.5 text-[11px]">ยอดหนี้คงเหลือ</TableHead>
-                    <TableHead className="w-28 text-right px-2 py-1.5 text-[11px] font-bold text-blue-700">Amount To Pay</TableHead>
+                    <TableHead className="w-28 text-right px-2 py-1.5 text-[11px] font-bold text-blue-700">ยอดตัดจ่าย</TableHead>
                     <TableHead className="w-20 text-right px-2 py-1.5 text-[11px]">ส่วนลด</TableHead>
                     <TableHead className="w-20 text-right px-2 py-1.5 text-[11px]">มัดจำ</TableHead>
-                    <TableHead className="w-20 text-right px-2 py-1.5 text-[11px]">V.A.T. (7%)</TableHead>
-                    <TableHead className="w-20 text-right px-2 py-1.5 text-[11px] text-amber-700">% WHT</TableHead>
+                    <TableHead className="w-24 text-right px-2 py-1.5 text-[11px]">ภาษีมูลค่าเพิ่ม (7%)</TableHead>
+                    <TableHead className="w-20 text-right px-2 py-1.5 text-[11px] text-amber-700">หัก ณ ที่จ่าย (%)</TableHead>
                     <TableHead className="w-28 text-right px-2 py-1.5 text-[11px] font-bold text-emerald-700">ยอดจ่ายสุทธิ</TableHead>
                   </TableRow>
                 </TableHeader>
@@ -1876,14 +1868,8 @@ export default function APM260CPage() {
                         </div>
                       </TableCell>
                     </TableRow>
-                  ) : displayedSubfileInvoices.length === 0 ? (
-                    <TableRow>
-                      <TableCell colSpan={17} className="text-center py-10 text-slate-400">
-                        ไม่พบรายการใบกำกับภาษีที่ตรงกับคำค้นหา
-                      </TableCell>
-                    </TableRow>
                   ) : (
-                    displayedSubfileInvoices.map((inv, idx) => {
+                    subfileInvoices.map((inv, idx) => {
                       return (
                         <TableRow
                           key={`sfl-inv-${inv.invoice_no}-${idx}`}
@@ -1955,36 +1941,30 @@ export default function APM260CPage() {
                             {formatCurrency(inv.balance)}
                           </TableCell>
 
-                          {/* 12. Amount To Pay */}
+                          {/* 12. ยอดตัดจ่าย (Amount To Pay with AS/400 Edit Code) */}
                           <TableCell className="text-right py-1 px-1" onClick={(e) => e.stopPropagation()}>
-                            <Input
-                              type="number"
-                              value={inv.amount_to_pay || ""}
-                              onChange={(e) => handleUpdateRowAmount(inv.invoice_no, parseFloat(e.target.value) || 0, inv.discount, inv.prepaid)}
-                              onFocus={(e) => e.target.select()}
-                              className="h-6 font-mono font-bold text-right text-xs text-blue-700 dark:text-blue-400 w-24 ml-auto"
+                            <EditCodeAmountInput
+                              value={inv.amount_to_pay}
+                              onChange={(val) => handleUpdateRowAmount(inv.invoice_no, val, inv.discount, inv.prepaid)}
+                              className="h-6 font-mono font-bold text-right text-xs text-blue-700 dark:text-blue-400 w-28 ml-auto"
                             />
                           </TableCell>
 
-                          {/* 13. ส่วนลด */}
+                          {/* 13. ส่วนลด (with Edit Code) */}
                           <TableCell className="text-right py-1 px-1" onClick={(e) => e.stopPropagation()}>
-                            <Input
-                              type="number"
-                              value={inv.discount || ""}
-                              onChange={(e) => handleUpdateRowAmount(inv.invoice_no, inv.amount_to_pay, parseFloat(e.target.value) || 0, inv.prepaid)}
-                              onFocus={(e) => e.target.select()}
-                              className="h-6 font-mono text-right text-xs w-16 ml-auto"
+                            <EditCodeAmountInput
+                              value={inv.discount || 0}
+                              onChange={(val) => handleUpdateRowAmount(inv.invoice_no, inv.amount_to_pay, val, inv.prepaid)}
+                              className="h-6 font-mono text-right text-xs w-20 ml-auto"
                             />
                           </TableCell>
 
-                          {/* 14. มัดจำ */}
+                          {/* 14. มัดจำ (with Edit Code) */}
                           <TableCell className="text-right py-1 px-1" onClick={(e) => e.stopPropagation()}>
-                            <Input
-                              type="number"
-                              value={inv.prepaid || ""}
-                              onChange={(e) => handleUpdateRowAmount(inv.invoice_no, inv.amount_to_pay, inv.discount, parseFloat(e.target.value) || 0)}
-                              onFocus={(e) => e.target.select()}
-                              className="h-6 font-mono text-right text-xs w-16 ml-auto"
+                            <EditCodeAmountInput
+                              value={inv.prepaid || 0}
+                              onChange={(val) => handleUpdateRowAmount(inv.invoice_no, inv.amount_to_pay, inv.discount, val)}
+                              className="h-6 font-mono text-right text-xs w-20 ml-auto"
                             />
                           </TableCell>
 
