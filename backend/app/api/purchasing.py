@@ -1471,6 +1471,7 @@ class APM130ReceiptCreate(BaseModel):
     vat_included: str = "I"  # I = Include, E = Exclude
     warehouse_code: str = "GD1"
     items: List[APM130ReceiptItem] = []
+    gl_entries: Optional[List[Dict[str, Any]]] = None
 
 
 @router.get("/apm130/next-receipt-number")
@@ -1954,6 +1955,39 @@ def get_apm130_receipt_detail(
         total_after += after_vat
         items.append(it)
 
+    # Fetch G/L distribution from iszdta."GSKGT1"
+    gl_dcd = "405" if str(first.get("doc_code", "")).strip() == "611" else "404"
+    sql_gl = text("""
+        SELECT 
+            "SEQGT1" AS seq_no,
+            "SEQGT1" AS rc_no,
+            1 AS sq_no,
+            TRIM("PFXGT1") AS prefix_code,
+            TRIM("AGPGT1") || '-' || TRIM("ASGGT1") || '-' || TRIM("ATPGT1") || '-' || TRIM("ARNGT1") AS account_code,
+            TRIM("NARGT1") AS description,
+            TRIM("NARGT1") AS account_name,
+            TRIM("CHQGT1") AS cheque_no,
+            CASE WHEN "DCRGT1" = 'D' THEN "AMTGT1" ELSE 0.0 END AS debit,
+            CASE WHEN "DCRGT1" = 'C' THEN "AMTGT1" ELSE 0.0 END AS credit,
+            TRIM("STSGT1") AS status
+        FROM iszdta."GSKGT1"
+        WHERE TRIM("CMPGT1") = :cmp
+          AND TRIM("DCDGT1") = :dcd
+          AND "DNOGT1" = :dno
+        ORDER BY "SEQGT1" ASC
+    """)
+    gl_rows = db.execute(sql_gl, {
+        "cmp": str(first.get("company_code", "")).strip(),
+        "dcd": gl_dcd,
+        "dno": receipt_no,
+    }).mappings().fetchall()
+    gl_entries = []
+    for r in gl_rows:
+        g = dict(r)
+        g["debit"] = float(g.get("debit") or 0.0)
+        g["credit"] = float(g.get("credit") or 0.0)
+        gl_entries.append(g)
+
     return {
         "receipt_no": first["receipt_no"],
         "doc_code": first["doc_code"],
@@ -1974,6 +2008,7 @@ def get_apm130_receipt_detail(
         "vat_flag": (first.get("vat_flag") or "Y").strip(),
         "vat_type": (first.get("vat_type") or "1").strip(),
         "items": items,
+        "gl_entries": gl_entries,
     }
 
 
@@ -2155,6 +2190,130 @@ def create_apm130_receipt(req: APM130ReceiptCreate, db: Session = Depends(get_db
         "dcd": req.doc_code.strip(),
         "yar": year_val,
     })
+
+    # ── Save G/L Entries to iszdta."GSKGT1" (AS/400 G/L Distribution) ──
+    gl_dcd = "405" if req.doc_code.strip() == "611" else "404"
+    today_num = int(datetime.now().strftime("%y%m%d"))
+    time_num = int(datetime.now().strftime("%H%M%S"))
+
+    sql_ins_gt1 = text("""
+        INSERT INTO iszdta."GSKGT1" (
+            "STSGT1", "YARGT1", "CMPGT1", "BRNGT1", "PRDGT1",
+            "DCDGT1", "DNOGT1", "SEQGT1", "BATGT1", "DDTGT1",
+            "NARGT1", "RVCGT1", "RCDGT1", "RNOGT1", "RSQGT1",
+            "RDTGT1", "PFXGT1", "AGPGT1", "ASGGT1", "ATPGT1",
+            "ARNGT1", "DCRGT1", "AMTGT1", "CHQGT1", "BNOGT1",
+            "VATGT1", "LNKGT1", "USRGT1", "UDTGT1", "TIMGT1"
+        ) VALUES (
+            'A', :yar, :cmp, :brn, :prd,
+            :dcd, :dno, :seq, :bat, :ddt,
+            :nar, :rvc, :rcd, :rno, :rsq,
+            :rdt, :pfx, :agp, :asg, :atp,
+            :arn, :dcr, :amt, ' ', 0,
+            :vat, ' ', 'ADMIN', :udt, :tim
+        )
+    """)
+
+    entries_to_save = []
+    if req.gl_entries and len(req.gl_entries) > 0:
+        for idx, entry in enumerate(req.gl_entries, start=1):
+            acc_raw = (entry.get("account_code") or "0-0-00-00").replace(" ", "").split("-")
+            agp = acc_raw[0][:1] if len(acc_raw) > 0 else "0"
+            asg = acc_raw[1][:1] if len(acc_raw) > 1 else "0"
+            atp = acc_raw[2][:2] if len(acc_raw) > 2 else "00"
+            arn = acc_raw[3][:3] if len(acc_raw) > 3 else "00"
+
+            deb = float(entry.get("debit") or 0.0)
+            crd = float(entry.get("credit") or 0.0)
+            dcr = "D" if deb > 0 else "C"
+            amt = deb if deb > 0 else crd
+            acc_str = entry.get("account_code") or ""
+            desc_str = entry.get("description") or ""
+            is_vat = "Y" if ("5-4-10-00" in acc_str or "0-9-30-00" in acc_str or "ภาษี" in desc_str) else "N"
+            pfx = (entry.get("prefix_code") or f"{req.branch_code}{req.dept_code}").replace("-", "").strip()[:6]
+            nar = (entry.get("description") or f"INV.{req.delivery_note_no[:15]},{req.vendor_code[:7]}")[:60]
+
+            entries_to_save.append({
+                "seq": idx,
+                "agp": agp,
+                "asg": asg,
+                "atp": atp,
+                "arn": arn,
+                "dcr": dcr,
+                "amt": amt,
+                "vat": is_vat,
+                "pfx": pfx,
+                "nar": nar,
+            })
+    else:
+        # Fallback auto-generation if not passed from frontend
+        if req.vat_included == "I":
+            vat_val = round(total_rec_amt * 7 / 107, 2)
+            before_vat = round(total_rec_amt - vat_val, 2)
+            net_val = total_rec_amt
+        elif req.vat_flag == "N" or req.vat_included == "N":
+            before_vat = total_rec_amt
+            vat_val = 0.0
+            net_val = total_rec_amt
+        else:
+            before_vat = total_rec_amt
+            vat_val = round(total_rec_amt * 0.07, 2)
+            net_val = round(before_vat + vat_val, 2)
+
+        pfx = f"{req.branch_code.strip()}{req.dept_code.strip()}"[:6]
+        first_item = req.items[0] if req.items else None
+        chassis_or_item = (first_item.chassis_no if first_item and first_item.chassis_no else (first_item.item_code if first_item else ""))[:10]
+        nar = f"INV.{req.delivery_note_no[:15]:<15},{chassis_or_item:<10},{req.vendor_code[:7]}"[:60]
+
+        if gl_dcd == "405":
+            entries_to_save = [
+                {"seq": 1, "agp": "0", "asg": "7", "atp": "21", "arn": "01", "dcr": "D", "amt": before_vat, "vat": "N", "pfx": pfx, "nar": nar},
+                {"seq": 2, "agp": "9", "asg": "1", "atp": "21", "arn": "01", "dcr": "C", "amt": before_vat, "vat": "N", "pfx": pfx, "nar": nar},
+                {"seq": 3, "agp": "9", "asg": "1", "atp": "11", "arn": "01", "dcr": "D", "amt": before_vat, "vat": "N", "pfx": pfx, "nar": nar},
+            ]
+            if vat_val > 0:
+                entries_to_save.append({"seq": 4, "agp": "5", "asg": "4", "atp": "10", "arn": "00", "dcr": "D", "amt": vat_val, "vat": "Y", "pfx": pfx, "nar": nar})
+                entries_to_save.append({"seq": 5, "agp": "5", "asg": "3", "atp": "01", "arn": "00", "dcr": "C", "amt": net_val, "vat": "N", "pfx": pfx, "nar": nar})
+            else:
+                entries_to_save.append({"seq": 4, "agp": "5", "asg": "3", "atp": "01", "arn": "00", "dcr": "C", "amt": net_val, "vat": "N", "pfx": pfx, "nar": nar})
+        else:
+            entries_to_save = [
+                {"seq": 1, "agp": "1", "asg": "1", "atp": "20", "arn": "00", "dcr": "D", "amt": before_vat, "vat": "N", "pfx": pfx, "nar": nar},
+            ]
+            if vat_val > 0:
+                entries_to_save.append({"seq": 2, "agp": "0", "asg": "9", "atp": "30", "arn": "00", "dcr": "D", "amt": vat_val, "vat": "Y", "pfx": pfx, "nar": nar})
+                entries_to_save.append({"seq": 3, "agp": "5", "asg": "3", "atp": "55", "arn": "00", "dcr": "C", "amt": net_val, "vat": "N", "pfx": pfx, "nar": nar})
+            else:
+                entries_to_save.append({"seq": 2, "agp": "5", "asg": "3", "atp": "55", "arn": "00", "dcr": "C", "amt": net_val, "vat": "N", "pfx": pfx, "nar": nar})
+
+    for entry in entries_to_save:
+        db.execute(sql_ins_gt1, {
+            "yar": year_val,
+            "cmp": req.company_code.strip()[:2],
+            "brn": req.branch_code.strip()[:2],
+            "prd": month_val,
+            "dcd": gl_dcd,
+            "dno": rv_num,
+            "seq": entry["seq"],
+            "bat": round(total_rec_amt, 2),
+            "ddt": rec_date_num,
+            "nar": entry["nar"],
+            "rvc": req.vendor_code.strip()[:7],
+            "rcd": req.doc_code.strip()[:3],
+            "rno": req.delivery_note_no.strip()[:15],
+            "rsq": 1,
+            "rdt": rec_date_num,
+            "pfx": entry["pfx"],
+            "agp": entry["agp"],
+            "asg": entry["asg"],
+            "atp": entry["atp"],
+            "arn": entry["arn"],
+            "dcr": entry["dcr"],
+            "amt": round(entry["amt"], 2),
+            "vat": entry["vat"],
+            "udt": today_num,
+            "tim": time_num,
+        })
 
     db.commit()
 
@@ -2359,6 +2518,141 @@ def update_apm130_receipt(
             "cmp": req.company_code.strip(),
         })
 
+    # ── Re-sync G/L Entries in iszdta."GSKGT1" ──
+    gl_dcd = "405" if req.doc_code.strip() == "611" else "404"
+    today_num = int(datetime.now().strftime("%y%m%d"))
+    time_num = int(datetime.now().strftime("%H%M%S"))
+
+    # Remove existing G/L entries for this receipt
+    db.execute(text("""
+        DELETE FROM iszdta."GSKGT1"
+        WHERE TRIM("CMPGT1") = :cmp
+          AND TRIM("DCDGT1") = :dcd
+          AND "DNOGT1" = :dno
+    """), {
+        "cmp": req.company_code.strip()[:2],
+        "dcd": gl_dcd,
+        "dno": receipt_no,
+    })
+
+    sql_ins_gt1 = text("""
+        INSERT INTO iszdta."GSKGT1" (
+            "STSGT1", "YARGT1", "CMPGT1", "BRNGT1", "PRDGT1",
+            "DCDGT1", "DNOGT1", "SEQGT1", "BATGT1", "DDTGT1",
+            "NARGT1", "RVCGT1", "RCDGT1", "RNOGT1", "RSQGT1",
+            "RDTGT1", "PFXGT1", "AGPGT1", "ASGGT1", "ATPGT1",
+            "ARNGT1", "DCRGT1", "AMTGT1", "CHQGT1", "BNOGT1",
+            "VATGT1", "LNKGT1", "USRGT1", "UDTGT1", "TIMGT1"
+        ) VALUES (
+            'A', :yar, :cmp, :brn, :prd,
+            :dcd, :dno, :seq, :bat, :ddt,
+            :nar, :rvc, :rcd, :rno, :rsq,
+            :rdt, :pfx, :agp, :asg, :atp,
+            :arn, :dcr, :amt, ' ', 0,
+            :vat, ' ', 'ADMIN', :udt, :tim
+        )
+    """)
+
+    entries_to_save = []
+    if req.gl_entries and len(req.gl_entries) > 0:
+        for idx, entry in enumerate(req.gl_entries, start=1):
+            acc_raw = (entry.get("account_code") or "0-0-00-00").replace(" ", "").split("-")
+            agp = acc_raw[0][:1] if len(acc_raw) > 0 else "0"
+            asg = acc_raw[1][:1] if len(acc_raw) > 1 else "0"
+            atp = acc_raw[2][:2] if len(acc_raw) > 2 else "00"
+            arn = acc_raw[3][:3] if len(acc_raw) > 3 else "00"
+
+            deb = float(entry.get("debit") or 0.0)
+            crd = float(entry.get("credit") or 0.0)
+            dcr = "D" if deb > 0 else "C"
+            amt = deb if deb > 0 else crd
+            acc_str = entry.get("account_code") or ""
+            desc_str = entry.get("description") or ""
+            is_vat = "Y" if ("5-4-10-00" in acc_str or "0-9-30-00" in acc_str or "ภาษี" in desc_str) else "N"
+            pfx = (entry.get("prefix_code") or f"{req.branch_code}{req.dept_code}").replace("-", "").strip()[:6]
+            nar = (entry.get("description") or f"INV.{req.delivery_note_no[:15]},{req.vendor_code[:7]}")[:60]
+
+            entries_to_save.append({
+                "seq": idx,
+                "agp": agp,
+                "asg": asg,
+                "atp": atp,
+                "arn": arn,
+                "dcr": dcr,
+                "amt": amt,
+                "vat": is_vat,
+                "pfx": pfx,
+                "nar": nar,
+            })
+    else:
+        if req.vat_included == "I":
+            vat_val = round(total_rec_amt * 7 / 107, 2)
+            before_vat = round(total_rec_amt - vat_val, 2)
+            net_val = total_rec_amt
+        elif req.vat_flag == "N" or req.vat_included == "N":
+            before_vat = total_rec_amt
+            vat_val = 0.0
+            net_val = total_rec_amt
+        else:
+            before_vat = total_rec_amt
+            vat_val = round(total_rec_amt * 0.07, 2)
+            net_val = round(before_vat + vat_val, 2)
+
+        pfx = f"{req.branch_code.strip()}{req.dept_code.strip()}"[:6]
+        first_item = req.items[0] if req.items else None
+        chassis_or_item = (first_item.chassis_no if first_item and first_item.chassis_no else (first_item.item_code if first_item else ""))[:10]
+        nar = f"INV.{req.delivery_note_no[:15]:<15},{chassis_or_item:<10},{req.vendor_code[:7]}"[:60]
+
+        if gl_dcd == "405":
+            entries_to_save = [
+                {"seq": 1, "agp": "0", "asg": "7", "atp": "21", "arn": "01", "dcr": "D", "amt": before_vat, "vat": "N", "pfx": pfx, "nar": nar},
+                {"seq": 2, "agp": "9", "asg": "1", "atp": "21", "arn": "01", "dcr": "C", "amt": before_vat, "vat": "N", "pfx": pfx, "nar": nar},
+                {"seq": 3, "agp": "9", "asg": "1", "atp": "11", "arn": "01", "dcr": "D", "amt": before_vat, "vat": "N", "pfx": pfx, "nar": nar},
+            ]
+            if vat_val > 0:
+                entries_to_save.append({"seq": 4, "agp": "5", "asg": "4", "atp": "10", "arn": "00", "dcr": "D", "amt": vat_val, "vat": "Y", "pfx": pfx, "nar": nar})
+                entries_to_save.append({"seq": 5, "agp": "5", "asg": "3", "atp": "01", "arn": "00", "dcr": "C", "amt": net_val, "vat": "N", "pfx": pfx, "nar": nar})
+            else:
+                entries_to_save.append({"seq": 4, "agp": "5", "asg": "3", "atp": "01", "arn": "00", "dcr": "C", "amt": net_val, "vat": "N", "pfx": pfx, "nar": nar})
+        else:
+            entries_to_save = [
+                {"seq": 1, "agp": "1", "asg": "1", "atp": "20", "arn": "00", "dcr": "D", "amt": before_vat, "vat": "N", "pfx": pfx, "nar": nar},
+            ]
+            if vat_val > 0:
+                entries_to_save.append({"seq": 2, "agp": "0", "asg": "9", "atp": "30", "arn": "00", "dcr": "D", "amt": vat_val, "vat": "Y", "pfx": pfx, "nar": nar})
+                entries_to_save.append({"seq": 3, "agp": "5", "asg": "3", "atp": "55", "arn": "00", "dcr": "C", "amt": net_val, "vat": "N", "pfx": pfx, "nar": nar})
+            else:
+                entries_to_save.append({"seq": 2, "agp": "5", "asg": "3", "atp": "55", "arn": "00", "dcr": "C", "amt": net_val, "vat": "N", "pfx": pfx, "nar": nar})
+
+    for entry in entries_to_save:
+        db.execute(sql_ins_gt1, {
+            "yar": year_val,
+            "cmp": req.company_code.strip()[:2],
+            "brn": req.branch_code.strip()[:2],
+            "prd": month_val,
+            "dcd": gl_dcd,
+            "dno": receipt_no,
+            "seq": entry["seq"],
+            "bat": round(total_rec_amt, 2),
+            "ddt": rec_date_num,
+            "nar": entry["nar"],
+            "rvc": req.vendor_code.strip()[:7],
+            "rcd": req.doc_code.strip()[:3],
+            "rno": req.delivery_note_no.strip()[:15],
+            "rsq": 1,
+            "rdt": rec_date_num,
+            "pfx": entry["pfx"],
+            "agp": entry["agp"],
+            "asg": entry["asg"],
+            "atp": entry["atp"],
+            "arn": entry["arn"],
+            "dcr": entry["dcr"],
+            "amt": round(entry["amt"], 2),
+            "vat": entry["vat"],
+            "udt": today_num,
+            "tim": time_num,
+        })
+
     db.commit()
 
     return {
@@ -2381,6 +2675,7 @@ def cancel_apm130_receipt(
     Cancel Goods Receipt (AS/400 APM130 F21 Cancel R.V.):
     1. Mark BIKOM4 status = 'I'
     2. Add back received quantity to BIKOM3
+    3. Mark GSKGT1 status = 'I'
     """
     conditions = ['m4."DNOOM4" = :rvno', 'TRIM(m4."CMPOM4") = :cmp']
     params: Dict[str, Any] = {"rvno": receipt_no, "cmp": company_code.strip()}
@@ -2422,6 +2717,19 @@ def cancel_apm130_receipt(
         WHERE {where_clause}
     """)
     db.execute(sql_cancel_m4, params)
+
+    # Set GSKGT1 status = 'I'
+    gl_dcd = "405" if (doc_code and doc_code.strip() == "611") else "404"
+    db.execute(text("""
+        UPDATE iszdta."GSKGT1"
+        SET "STSGT1" = 'I'
+        WHERE TRIM("CMPGT1") = :cmp
+          AND "DNOGT1" = :dno
+    """), {
+        "cmp": company_code.strip()[:2],
+        "dno": receipt_no,
+    })
+
     db.commit()
 
     return {

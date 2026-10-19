@@ -299,6 +299,7 @@ export default function APM260CPage() {
           departments: data.departments || [],
           payin_types: data.payin_types || [],
           accounts: data.accounts || [],
+          wht_types: data.wht_types || [],
         })
       }
     } catch (e) {

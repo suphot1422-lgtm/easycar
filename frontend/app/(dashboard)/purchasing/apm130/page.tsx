@@ -6,7 +6,7 @@ import {
   Search, RefreshCw, ArrowLeft,
   ChevronLeft, ChevronRight, Check, XCircle,
   Printer, AlertTriangle, Eye, Plus, Download,
-  Truck, PackageCheck, Building2
+  Truck, PackageCheck, Building2, Layers
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -22,6 +22,19 @@ import { cn, formatCurrency, thaiBahtText } from "@/lib/utils"
 import { exportReportToExcel } from "@/lib/report-exporter"
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || "https://opensoft.aimar.cloud"
+
+interface GLLine {
+  rc_no: number
+  sq_no: number
+  prefix_code: string
+  account_code: string
+  account_name: string
+  description: string
+  cheque_no?: string
+  debit: number
+  credit: number
+  status: string
+}
 
 interface ReceiptItem {
   status: string
@@ -209,7 +222,9 @@ export default function APM130Page() {
   const [formVatIncluded, setFormVatIncluded] = useState("E") // I = Include, E = Exclude, N = No VAT
 
   // Line items for goods receipt
+  const [formTab, setFormTab] = useState<"items" | "gl">("items")
   const [receiveLines, setReceiveLines] = useState<ReceiveLineInput[]>([])
+  const [glLines, setGlLines] = useState<GLLine[]>([])
   const [submitting, setSubmitting] = useState(false)
 
   // ── Modal State: Reprint Receipt & Cancel Confirmation ──
@@ -453,6 +468,8 @@ export default function APM130Page() {
     setFormDeliveryNoteNo("")
     setFormInvoiceAmount(0)
     setReceiveLines([])
+    setGlLines([])
+    setFormTab("items")
     setViewMode("detail")
 
     fetchNextReceiptNumber(formDocCode, formCompany, formBranch, todayStr)
@@ -570,6 +587,10 @@ export default function APM130Page() {
           note: "",
         }))
         setReceiveLines(lines)
+        if (data.gl_entries && Array.isArray(data.gl_entries) && data.gl_entries.length > 0) {
+          setGlLines(data.gl_entries)
+        }
+        setFormTab("items")
         setViewMode("detail")
 
         // โหลดรายการ PO ที่ค้างรับของผู้ขายรายนี้ไว้ล่วงหน้า (ส่ง receipt_no ไปด้วยเพื่อให้ PO ที่ถูกรับในใบนี้ปรากฏกลับมาเมื่อผู้ใช้ลบรายการออกจากตาราง)
@@ -682,6 +703,170 @@ export default function APM130Page() {
     }
   }, [lineItemsSum, formVatIncluded])
 
+  // ── Auto-generate GL Lines (GSKGT1 distribution matching AS/400 APM130) ──
+  useEffect(() => {
+    if (viewMode !== "detail") return
+    if (receiveLines.length === 0) {
+      setGlLines([])
+      return
+    }
+
+    const firstItem = receiveLines[0]
+    const chassisOrItem = (firstItem.chassis_no || firstItem.item_code || "").trim()
+    const vendorShort = (formVendorName || `ผู้จำหน่าย ${formVendorCode}`).slice(0, 20)
+    const invNo = (formDeliveryNoteNo || "").slice(0, 15)
+    const narrative = `INV.${invNo.padEnd(15, " ")},${chassisOrItem.padEnd(10, " ")},${vendorShort}`.trim()
+    const prefix = `${formBranch}-${formDept || "01"}`
+
+    const beforeVat = calculatedBeforeVat
+    const vat = calculatedVatAmount
+    const net = calculatedNetAmount
+
+    if (formDocCode === "611") {
+      // 🚗 AS/400 DCD 405 (รถยนต์)
+      const lines: GLLine[] = [
+        {
+          rc_no: 1,
+          sq_no: 1,
+          prefix_code: prefix,
+          account_code: "0-7-21-01",
+          account_name: "สินค้ารถยนต์ในสต็อก / สินค้าระหว่างทาง",
+          description: narrative,
+          debit: beforeVat,
+          credit: 0,
+          status: "ปกติ",
+        },
+        {
+          rc_no: 2,
+          sq_no: 1,
+          prefix_code: prefix,
+          account_code: "9-1-21-01",
+          account_name: "ต้นทุนส่งมอบรถยนต์",
+          description: narrative,
+          debit: 0,
+          credit: beforeVat,
+          status: "ปกติ",
+        },
+        {
+          rc_no: 3,
+          sq_no: 1,
+          prefix_code: prefix,
+          account_code: "9-1-11-01",
+          account_name: "สต็อกรถยนต์สำเร็จรูป",
+          description: narrative,
+          debit: beforeVat,
+          credit: 0,
+          status: "ปกติ",
+        },
+      ]
+
+      if (vat > 0) {
+        lines.push({
+          rc_no: 4,
+          sq_no: 1,
+          prefix_code: prefix,
+          account_code: "5-4-10-00",
+          account_name: "ภาษีซื้อ 7%",
+          description: narrative,
+          debit: vat,
+          credit: 0,
+          status: "ปกติ",
+        })
+        lines.push({
+          rc_no: 5,
+          sq_no: 1,
+          prefix_code: prefix,
+          account_code: "5-3-01-00",
+          account_name: `เจ้าหนี้การค้า ${vendorShort}`,
+          description: narrative,
+          debit: 0,
+          credit: net,
+          status: "ปกติ",
+        })
+      } else {
+        lines.push({
+          rc_no: 4,
+          sq_no: 1,
+          prefix_code: prefix,
+          account_code: "5-3-01-00",
+          account_name: `เจ้าหนี้การค้า ${vendorShort}`,
+          description: narrative,
+          debit: 0,
+          credit: net,
+          status: "ปกติ",
+        })
+      }
+
+      setGlLines(lines)
+    } else {
+      // 📦 AS/400 DCD 404 (ทั่วไป / อะไหล่)
+      const lines: GLLine[] = [
+        {
+          rc_no: 1,
+          sq_no: 1,
+          prefix_code: prefix,
+          account_code: "1-1-20-00",
+          account_name: "สินค้าคงคลังอะไหล่และอุปกรณ์",
+          description: narrative,
+          debit: beforeVat,
+          credit: 0,
+          status: "ปกติ",
+        },
+      ]
+
+      if (vat > 0) {
+        lines.push({
+          rc_no: 2,
+          sq_no: 1,
+          prefix_code: prefix,
+          account_code: "0-9-30-00",
+          account_name: "ภาษีซื้อ 7%",
+          description: narrative,
+          debit: vat,
+          credit: 0,
+          status: "ปกติ",
+        })
+        lines.push({
+          rc_no: 3,
+          sq_no: 1,
+          prefix_code: prefix,
+          account_code: "5-3-55-00",
+          account_name: `เจ้าหนี้การค้าทั่วไป ${vendorShort}`,
+          description: narrative,
+          debit: 0,
+          credit: net,
+          status: "ปกติ",
+        })
+      } else {
+        lines.push({
+          rc_no: 2,
+          sq_no: 1,
+          prefix_code: prefix,
+          account_code: "5-3-55-00",
+          account_name: `เจ้าหนี้การค้าทั่วไป ${vendorShort}`,
+          description: narrative,
+          debit: 0,
+          credit: net,
+          status: "ปกติ",
+        })
+      }
+
+      setGlLines(lines)
+    }
+  }, [
+    viewMode,
+    receiveLines,
+    formDocCode,
+    formBranch,
+    formDept,
+    formVendorCode,
+    formVendorName,
+    formDeliveryNoteNo,
+    calculatedBeforeVat,
+    calculatedVatAmount,
+    calculatedNetAmount,
+  ])
+
   // ── Save Goods Receipt (POST to Backend) ──
   const handleSaveReceipt = async () => {
     if (receiveLines.length === 0) {
@@ -746,7 +931,8 @@ export default function APM130Page() {
           branch_code: line.branch_code,
           dept_code: line.dept_code,
           note: line.note,
-        }))
+        })),
+        gl_entries: glLines,
       }
 
       const url = isEditMode
@@ -1587,213 +1773,361 @@ export default function APM130Page() {
             </div>
           </div>
 
-          {/* Section 2: ตารางรายการสินค้าตัดรับจากใบสั่งซื้อ (SCRDA01 & SCRN08) */}
-          <div className="bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden space-y-2">
-            <div className="p-3 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between text-xs font-bold text-slate-800 dark:text-slate-200">
-              <div className="flex items-center gap-2">
-                <span>2. รายการสินค้าที่ตัดรับเข้าคลัง (Items to Receive)</span>
-                <Badge variant="outline" className="text-[11px] font-normal">
-                  {receiveLines.length} รายการ
-                </Badge>
-              </div>
-              {formStatus !== "I" && (
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => {
-                    fetchPendingPOs(formVendorCode)
-                    setIsPOSelectModalOpen(true)
-                  }}
-                  className="h-7 text-xs text-blue-600 border-blue-200 hover:bg-blue-50"
+          {/* ─────────────────────────────────────────────────────────────
+              CARD 2: 2-TAB WORKFLOW (1. รายการสินค้าที่ตัดรับเข้าคลัง / 2. การลงบัญชีแยกประเภท G/L)
+          ───────────────────────────────────────────────────────────── */}
+          <div className="bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+            {/* Tab Navigation Bar matching APM260C */}
+            <div className="px-3 pt-2 bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-700 flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-1">
+                {/* Tab 1: รายการสินค้าที่ตัดรับเข้าคลัง */}
+                <button
+                  type="button"
+                  onClick={() => setFormTab("items")}
+                  className={`flex items-center gap-2 px-4 py-2.5 text-xs font-bold border-b-2 transition-all cursor-pointer ${
+                    formTab === "items"
+                      ? "border-blue-600 text-blue-600 dark:text-blue-400 bg-white dark:bg-slate-900 rounded-t-md shadow-xs -mb-[1px]"
+                      : "border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
+                  }`}
                 >
-                  + เพิ่มรายการจาก PO
-                </Button>
-              )}
-            </div>
-
-            <div className="overflow-x-auto p-1">
-              <Table className="text-xs">
-                <TableHeader className="bg-slate-100 dark:bg-slate-800">
-                  <TableRow>
-                    <TableHead className="w-8 text-center font-bold">#</TableHead>
-                    <TableHead className="w-20 font-bold">เลขที่ PO</TableHead>
-                    <TableHead className="w-24 font-bold">รหัสสินค้า</TableHead>
-                    <TableHead className="min-w-[150px] font-bold">ชื่อสินค้า / รายละเอียด</TableHead>
-                    <TableHead className="w-28 font-bold">เลขตัวถัง / แชสซี</TableHead>
-                    <TableHead className="w-24 font-bold">เลขเครื่องยนต์</TableHead>
-                    <TableHead className="w-14 text-right font-bold">สั่ง (#1)</TableHead>
-                    <TableHead className="w-14 text-right font-bold text-slate-500">สั่ง (#2)</TableHead>
-                    <TableHead className="w-14 text-right font-bold text-amber-600">คงค้าง (#1)</TableHead>
-                    <TableHead className="w-14 text-right font-bold text-amber-600">คงค้าง (#2)</TableHead>
-                    <TableHead className="w-20 text-right font-bold text-emerald-700 dark:text-emerald-400">
-                      รับ (#1) <span className="text-rose-500">*</span>
-                    </TableHead>
-                    <TableHead className="w-20 text-right font-bold text-emerald-700 dark:text-emerald-400">
-                      รับ (#2)
-                    </TableHead>
-                    <TableHead className="w-24 text-right font-bold">ราคาต่อหน่วย</TableHead>
-                    <TableHead className="w-28 text-right font-bold">ยอดเงินรับ (บาท)</TableHead>
-                    {formStatus !== "I" && <TableHead className="w-10 text-center font-bold">ลบ</TableHead>}
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {receiveLines.length === 0 ? (
-                    <TableRow>
-                      <TableCell colSpan={15} className="text-center py-12 text-slate-400">
-                        ยังไม่มีรายการสินค้าตัดรับ กรุณากดปุ่ม <strong>&quot;เลือกใบสั่งซื้อที่ค้างรับ (Select PO)&quot;</strong> ด้านบน
-                      </TableCell>
-                    </TableRow>
-                  ) : (
-                    receiveLines.map((line, idx) => (
-                      <TableRow key={`line-${line.po_no}-${line.po_seq_no}-${idx}`}>
-                        <TableCell className="text-center font-mono text-slate-400 py-2">
-                          {idx + 1}
-                        </TableCell>
-                        <TableCell className="font-mono font-bold text-blue-600 py-2">
-                          #{line.po_no} ({line.po_seq_no})
-                        </TableCell>
-                        <TableCell className="font-mono font-bold py-2">
-                          {line.item_code}
-                        </TableCell>
-                        <TableCell className="py-2 text-slate-800 dark:text-slate-200">
-                          {line.item_name || line.item_code}
-                        </TableCell>
-                        <TableCell className="font-mono text-[11px] py-2">
-                          {line.chassis_no || "-"}
-                        </TableCell>
-                        <TableCell className="font-mono text-[11px] py-2">
-                          {line.engine_no || "-"}
-                        </TableCell>
-                        <TableCell className="text-right font-mono py-2">
-                          {line.order_qty1 !== undefined ? line.order_qty1 : line.order_qty}
-                        </TableCell>
-                        <TableCell className="text-right font-mono text-slate-500 py-2">
-                          {line.order_qty2 ?? 0}
-                        </TableCell>
-                        <TableCell className="text-right font-mono font-bold text-amber-600 py-2">
-                          {line.balance_qty1 !== undefined ? line.balance_qty1 : line.balance_qty}
-                        </TableCell>
-                        <TableCell className="text-right font-mono font-bold text-amber-600 py-2">
-                          {line.balance_qty2 ?? 0}
-                        </TableCell>
-
-                        {/* Editable Received Qty #1 */}
-                        <TableCell className="text-right py-1.5">
-                          {formStatus === "I" ? (
-                            <span className="font-mono font-bold text-slate-500">{line.received_qty1 ?? line.received_qty}</span>
-                          ) : (
-                            <Input
-                              type="number"
-                              min="0"
-                              max={(line.balance_qty1 !== undefined ? line.balance_qty1 : line.balance_qty) > 0 ? (line.balance_qty1 !== undefined ? line.balance_qty1 : line.balance_qty) : 999}
-                              value={line.received_qty1 ?? line.received_qty}
-                              onFocus={(e) => e.target.select()}
-                              onChange={(e) => {
-                                const val = parseInt(e.target.value) || 0
-                                setReceiveLines(prev => prev.map((l, i) => {
-                                  if (i !== idx) return l
-                                  const r2 = l.received_qty2 ?? 0
-                                  const u1 = l.unit_cost1 ?? l.unit_cost
-                                  const u2 = l.unit_cost2 ?? 0
-                                  return {
-                                    ...l,
-                                    received_qty: val,
-                                    received_qty1: val,
-                                    adjusted_amount: Math.round((val * u1 + r2 * u2) * 100) / 100
-                                  }
-                                }))
-                              }}
-                              className="w-16 h-7 text-right font-mono font-bold text-emerald-700 bg-emerald-50 dark:bg-emerald-950/30 border-emerald-300 text-xs ml-auto"
-                            />
-                          )}
-                        </TableCell>
-
-                        {/* Editable Received Qty #2 */}
-                        <TableCell className="text-right py-1.5">
-                          {formStatus === "I" ? (
-                            <span className="font-mono font-bold text-slate-500">{line.received_qty2 ?? 0}</span>
-                          ) : (
-                            <Input
-                              type="number"
-                              min="0"
-                              value={line.received_qty2 ?? 0}
-                              onFocus={(e) => e.target.select()}
-                              onChange={(e) => {
-                                const val = parseInt(e.target.value) || 0
-                                setReceiveLines(prev => prev.map((l, i) => {
-                                  if (i !== idx) return l
-                                  const r1 = l.received_qty1 ?? l.received_qty
-                                  const u1 = l.unit_cost1 ?? l.unit_cost
-                                  const u2 = l.unit_cost2 ?? 0
-                                  return {
-                                    ...l,
-                                    received_qty2: val,
-                                    adjusted_amount: Math.round((r1 * u1 + val * u2) * 100) / 100
-                                  }
-                                }))
-                              }}
-                              className="w-16 h-7 text-right font-mono font-bold text-emerald-700 bg-emerald-50 dark:bg-emerald-950/30 border-emerald-300 text-xs ml-auto"
-                            />
-                          )}
-                        </TableCell>
-
-                        {/* Unit Cost */}
-                        <TableCell className="text-right font-mono py-2">
-                          {formatCurrency(line.unit_cost1 ?? line.unit_cost)}
-                        </TableCell>
-
-                        {/* Line Amount */}
-                        <TableCell className="text-right font-mono font-bold text-slate-900 dark:text-white py-2">
-                          {formatCurrency(line.adjusted_amount || ((line.received_qty1 ?? line.received_qty) * (line.unit_cost1 ?? line.unit_cost)))}
-                        </TableCell>
-
-                        {/* Remove Action */}
-                        {formStatus !== "I" && (
-                          <TableCell className="text-center py-2">
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              onClick={() => setReceiveLines(prev => prev.filter((_, i) => i !== idx))}
-                              className="h-6 w-6 p-0 text-rose-500 hover:text-rose-700 hover:bg-rose-50"
-                              title="ลบรายการนี้"
-                            >
-                              ✕
-                            </Button>
-                          </TableCell>
-                        )}
-                      </TableRow>
-                    ))
+                  <PackageCheck className="w-4 h-4" />
+                  <span>รายการสินค้าที่ตัดรับเข้าคลัง</span>
+                  {receiveLines.length > 0 && (
+                    <span className="ml-1 px-2 py-0.5 text-[11px] rounded-full bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-300 font-mono font-semibold">
+                      {receiveLines.length}
+                    </span>
                   )}
-                </TableBody>
-              </Table>
+                </button>
+
+                {/* Tab 2: การลงบัญชีแยกประเภท (G/L) */}
+                <button
+                  type="button"
+                  onClick={() => setFormTab("gl")}
+                  className={`flex items-center gap-2 px-4 py-2.5 text-xs font-bold border-b-2 transition-all cursor-pointer ${
+                    formTab === "gl"
+                      ? "border-emerald-600 text-emerald-600 dark:text-emerald-400 bg-white dark:bg-slate-900 rounded-t-md shadow-xs -mb-[1px]"
+                      : "border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
+                  }`}
+                >
+                  <Layers className="w-4 h-4" />
+                  <span>การลงบัญชีแยกประเภท (G/L)</span>
+                  {glLines.length > 0 && (
+                    <span className="ml-1 px-2 py-0.5 text-[11px] rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300 font-mono font-semibold">
+                      {glLines.length}
+                    </span>
+                  )}
+                </button>
+              </div>
+
+              {/* Right: Quick Totals & Add PO button */}
+              <div className="flex items-center gap-2 pb-1.5">
+                <div className="flex items-center gap-2 px-3 py-1 bg-fuchsia-50 dark:bg-fuchsia-950/40 border border-fuchsia-200 dark:border-fuchsia-800 rounded-md">
+                  <span className="text-[11px] font-semibold text-fuchsia-800 dark:text-fuchsia-300">
+                    ยอดรวมตัดรับสุทธิ:
+                  </span>
+                  <span className="font-mono font-bold text-xs text-fuchsia-700 dark:text-fuchsia-300">
+                    {formatCurrency(calculatedNetAmount)} บาท
+                  </span>
+                </div>
+
+                {formTab === "items" && formStatus !== "I" && (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => {
+                      fetchPendingPOs(formVendorCode)
+                      setIsPOSelectModalOpen(true)
+                    }}
+                    className="h-7 text-xs text-blue-600 border-blue-200 hover:bg-blue-50 shadow-xs"
+                  >
+                    + เพิ่มรายการจาก PO
+                  </Button>
+                )}
+              </div>
             </div>
 
-            {/* Total Calculations Box */}
-            <div className="p-4 bg-slate-50 dark:bg-slate-800/60 border-t border-slate-200 dark:border-slate-800 flex flex-col md:flex-row items-end justify-between gap-4 text-xs">
-              <div className="text-slate-500">
-                {calculatedNetAmount > 0 && (
-                  <div>
-                    จำนวนเงินตัวอักษร: <strong className="text-slate-800 dark:text-slate-200">{thaiBahtText(calculatedNetAmount)}</strong>
-                  </div>
-                )}
-              </div>
-              <div className="w-full md:w-80 space-y-1.5 font-mono">
-                <div className="flex justify-between text-slate-600 dark:text-slate-400">
-                  <span>มูลค่าสินค้าก่อนภาษี:</span>
-                  <span>{formatCurrency(calculatedBeforeVat)} บาท</span>
+            {/* TAB 1: รายการสินค้าที่ตัดรับเข้าคลัง */}
+            {formTab === "items" && (
+              <div>
+                <div className="overflow-x-auto p-1">
+                  <Table className="text-xs">
+                    <TableHeader className="bg-slate-100 dark:bg-slate-800">
+                      <TableRow>
+                        <TableHead className="w-8 text-center font-bold">#</TableHead>
+                        <TableHead className="w-20 font-bold">เลขที่ PO</TableHead>
+                        <TableHead className="w-24 font-bold">รหัสสินค้า</TableHead>
+                        <TableHead className="min-w-[150px] font-bold">ชื่อสินค้า / รายละเอียด</TableHead>
+                        <TableHead className="w-28 font-bold">เลขตัวถัง / แชสซี</TableHead>
+                        <TableHead className="w-24 font-bold">เลขเครื่องยนต์</TableHead>
+                        <TableHead className="w-14 text-right font-bold">สั่ง (#1)</TableHead>
+                        <TableHead className="w-14 text-right font-bold text-slate-500">สั่ง (#2)</TableHead>
+                        <TableHead className="w-14 text-right font-bold text-amber-600">คงค้าง (#1)</TableHead>
+                        <TableHead className="w-14 text-right font-bold text-amber-600">คงค้าง (#2)</TableHead>
+                        <TableHead className="w-20 text-right font-bold text-emerald-700 dark:text-emerald-400">
+                          รับ (#1) <span className="text-rose-500">*</span>
+                        </TableHead>
+                        <TableHead className="w-20 text-right font-bold text-emerald-700 dark:text-emerald-400">
+                          รับ (#2)
+                        </TableHead>
+                        <TableHead className="w-24 text-right font-bold">ราคาต่อหน่วย</TableHead>
+                        <TableHead className="w-28 text-right font-bold">ยอดเงินรับ (บาท)</TableHead>
+                        {formStatus !== "I" && <TableHead className="w-10 text-center font-bold">ลบ</TableHead>}
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {receiveLines.length === 0 ? (
+                        <TableRow>
+                          <TableCell colSpan={15} className="text-center py-12 text-slate-400">
+                            ยังไม่มีรายการสินค้าตัดรับ กรุณากดปุ่ม <strong>&quot;+ เพิ่มรายการจาก PO&quot;</strong> ด้านบน
+                          </TableCell>
+                        </TableRow>
+                      ) : (
+                        receiveLines.map((line, idx) => (
+                          <TableRow key={`line-${line.po_no}-${line.po_seq_no}-${idx}`}>
+                            <TableCell className="text-center font-mono text-slate-400 py-2">
+                              {idx + 1}
+                            </TableCell>
+                            <TableCell className="font-mono font-bold text-blue-600 py-2">
+                              #{line.po_no} ({line.po_seq_no})
+                            </TableCell>
+                            <TableCell className="font-mono font-bold py-2">
+                              {line.item_code}
+                            </TableCell>
+                            <TableCell className="py-2 text-slate-800 dark:text-slate-200">
+                              {line.item_name || line.item_code}
+                            </TableCell>
+                            <TableCell className="font-mono text-[11px] py-2">
+                              {line.chassis_no || "-"}
+                            </TableCell>
+                            <TableCell className="font-mono text-[11px] py-2">
+                              {line.engine_no || "-"}
+                            </TableCell>
+                            <TableCell className="text-right font-mono py-2">
+                              {line.order_qty1 !== undefined ? line.order_qty1 : line.order_qty}
+                            </TableCell>
+                            <TableCell className="text-right font-mono text-slate-500 py-2">
+                              {line.order_qty2 ?? 0}
+                            </TableCell>
+                            <TableCell className="text-right font-mono font-bold text-amber-600 py-2">
+                              {line.balance_qty1 !== undefined ? line.balance_qty1 : line.balance_qty}
+                            </TableCell>
+                            <TableCell className="text-right font-mono font-bold text-amber-600 py-2">
+                              {line.balance_qty2 ?? 0}
+                            </TableCell>
+
+                            {/* Editable Received Qty #1 */}
+                            <TableCell className="text-right py-1.5">
+                              {formStatus === "I" ? (
+                                <span className="font-mono font-bold text-slate-500">{line.received_qty1 ?? line.received_qty}</span>
+                              ) : (
+                                <Input
+                                  type="number"
+                                  min="0"
+                                  max={(line.balance_qty1 !== undefined ? line.balance_qty1 : line.balance_qty) > 0 ? (line.balance_qty1 !== undefined ? line.balance_qty1 : line.balance_qty) : 999}
+                                  value={line.received_qty1 ?? line.received_qty}
+                                  onFocus={(e) => e.target.select()}
+                                  onChange={(e) => {
+                                    const val = parseInt(e.target.value) || 0
+                                    setReceiveLines(prev => prev.map((l, i) => {
+                                      if (i !== idx) return l
+                                      const r2 = l.received_qty2 ?? 0
+                                      const u1 = l.unit_cost1 ?? l.unit_cost
+                                      const u2 = l.unit_cost2 ?? 0
+                                      return {
+                                        ...l,
+                                        received_qty: val,
+                                        received_qty1: val,
+                                        adjusted_amount: Math.round((val * u1 + r2 * u2) * 100) / 100
+                                      }
+                                    }))
+                                  }}
+                                  className="w-16 h-7 text-right font-mono font-bold text-emerald-700 bg-emerald-50 dark:bg-emerald-950/30 border-emerald-300 text-xs ml-auto"
+                                />
+                              )}
+                            </TableCell>
+
+                            {/* Editable Received Qty #2 */}
+                            <TableCell className="text-right py-1.5">
+                              {formStatus === "I" ? (
+                                <span className="font-mono font-bold text-slate-500">{line.received_qty2 ?? 0}</span>
+                              ) : (
+                                <Input
+                                  type="number"
+                                  min="0"
+                                  value={line.received_qty2 ?? 0}
+                                  onFocus={(e) => e.target.select()}
+                                  onChange={(e) => {
+                                    const val = parseInt(e.target.value) || 0
+                                    setReceiveLines(prev => prev.map((l, i) => {
+                                      if (i !== idx) return l
+                                      const r1 = l.received_qty1 ?? l.received_qty
+                                      const u1 = l.unit_cost1 ?? l.unit_cost
+                                      const u2 = l.unit_cost2 ?? 0
+                                      return {
+                                        ...l,
+                                        received_qty2: val,
+                                        adjusted_amount: Math.round((r1 * u1 + val * u2) * 100) / 100
+                                      }
+                                    }))
+                                  }}
+                                  className="w-16 h-7 text-right font-mono font-bold text-emerald-700 bg-emerald-50 dark:bg-emerald-950/30 border-emerald-300 text-xs ml-auto"
+                                />
+                              )}
+                            </TableCell>
+
+                            {/* Unit Cost */}
+                            <TableCell className="text-right font-mono py-2">
+                              {formatCurrency(line.unit_cost1 ?? line.unit_cost)}
+                            </TableCell>
+
+                            {/* Line Amount */}
+                            <TableCell className="text-right font-mono font-bold text-slate-900 dark:text-white py-2">
+                              {formatCurrency(line.adjusted_amount || ((line.received_qty1 ?? line.received_qty) * (line.unit_cost1 ?? line.unit_cost)))}
+                            </TableCell>
+
+                            {/* Remove Action */}
+                            {formStatus !== "I" && (
+                              <TableCell className="text-center py-2">
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  onClick={() => setReceiveLines(prev => prev.filter((_, i) => i !== idx))}
+                                  className="h-6 w-6 p-0 text-rose-500 hover:text-rose-700 hover:bg-rose-50"
+                                  title="ลบรายการนี้"
+                                >
+                                  ✕
+                                </Button>
+                              </TableCell>
+                            )}
+                          </TableRow>
+                        ))
+                      )}
+                    </TableBody>
+                  </Table>
                 </div>
-                {formVatIncluded !== "N" && (
-                  <div className="flex justify-between text-slate-600 dark:text-slate-400">
-                    <span>ภาษีมูลค่าเพิ่ม ({formVatPct}%):</span>
-                    <span>{formatCurrency(calculatedVatAmount)} บาท</span>
+
+                {/* Total Calculations Box */}
+                <div className="p-4 bg-slate-50 dark:bg-slate-800/60 border-t border-slate-200 dark:border-slate-800 flex flex-col md:flex-row items-end justify-between gap-4 text-xs">
+                  <div className="text-slate-500">
+                    {calculatedNetAmount > 0 && (
+                      <div>
+                        จำนวนเงินตัวอักษร: <strong className="text-slate-800 dark:text-slate-200">{thaiBahtText(calculatedNetAmount)}</strong>
+                      </div>
+                    )}
                   </div>
-                )}
-                <div className="flex justify-between text-sm font-bold text-slate-900 dark:text-white pt-1 border-t border-slate-300 dark:border-slate-700">
-                  <span>ยอดเงินรับสุทธิ:</span>
-                  <span className="text-blue-600 dark:text-blue-400">{formatCurrency(calculatedNetAmount)} บาท</span>
+                  <div className="w-full md:w-80 space-y-1.5 font-mono">
+                    <div className="flex justify-between text-slate-600 dark:text-slate-400">
+                      <span>มูลค่าสินค้าก่อนภาษี:</span>
+                      <span>{formatCurrency(calculatedBeforeVat)} บาท</span>
+                    </div>
+                    {formVatIncluded !== "N" && (
+                      <div className="flex justify-between text-slate-600 dark:text-slate-400">
+                        <span>ภาษีมูลค่าเพิ่ม ({formVatPct}%):</span>
+                        <span>{formatCurrency(calculatedVatAmount)} บาท</span>
+                      </div>
+                    )}
+                    <div className="flex justify-between text-sm font-bold text-slate-900 dark:text-white pt-1 border-t border-slate-300 dark:border-slate-700">
+                      <span>ยอดเงินรับสุทธิ:</span>
+                      <span className="text-blue-600 dark:text-blue-400">{formatCurrency(calculatedNetAmount)} บาท</span>
+                    </div>
+                  </div>
                 </div>
               </div>
-            </div>
+            )}
+
+            {/* TAB 2: การลงบัญชีแยกประเภท (G/L - GSKGT1) */}
+            {formTab === "gl" && (
+              <div>
+                <div className="p-3 bg-slate-50 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-700 flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex items-center gap-2">
+                    <Badge variant="outline" className="bg-emerald-50 text-emerald-700 border-emerald-300 text-[11px]">
+                      ✓ ยอดเดบิต/เครดิตสมดุล (Balanced Dr = Cr)
+                    </Badge>
+                    <span className="text-xs text-slate-500">
+                      บันทึกเข้าผังบัญชีอัตโนมัติ (AS/400 ตาราง <strong>GSKGT1</strong> รหัสเอกสาร <strong>{formDocCode === "611" ? "405 (รถยนต์)" : "404 (ทั่วไป/อะไหล่)"}</strong>)
+                    </span>
+                  </div>
+
+                  <div className="flex items-center gap-3 text-xs font-mono">
+                    <span className="text-slate-500">รหัสเอกสาร G/L:</span>
+                    <span className="font-bold text-blue-700 dark:text-blue-400">
+                      {formDocCode === "611" ? "405" : "404"}
+                    </span>
+                    <span className="text-slate-500 ml-2">เลขที่ใบรับ:</span>
+                    <span className="font-bold text-slate-800 dark:text-slate-200">
+                      {formReceiptNo || "(ระบบรันอัตโนมัติ)"}
+                    </span>
+                  </div>
+                </div>
+
+                {/* GL Distribution Table matching APM260 / APM270 100% Thai Column Headers */}
+                <div className="overflow-x-auto">
+                  <Table>
+                    <TableHeader className="bg-slate-100 dark:bg-slate-800 border-b border-slate-300 dark:border-slate-700">
+                      <TableRow className="text-[11px] text-slate-700 dark:text-slate-300 font-semibold uppercase tracking-wider divide-x divide-slate-200 dark:divide-slate-700">
+                        <TableHead className="w-14 text-center px-1 py-1.5 text-[11px]">ลำดับ (RC)</TableHead>
+                        <TableHead className="w-14 text-center px-1 py-1.5 text-[11px]">ข้อ (SQ)</TableHead>
+                        <TableHead className="w-24 text-center px-1.5 py-1.5 text-[11px]">รหัสสาขา/แผนก</TableHead>
+                        <TableHead className="w-28 text-center px-1.5 py-1.5 text-[11px]">รหัสบัญชี</TableHead>
+                        <TableHead className="min-w-[220px] text-left px-2 py-1.5 text-[11px]">ชื่อบัญชี / คำอธิบาย (G/L Narrative)</TableHead>
+                        <TableHead className="w-32 text-right px-2 py-1.5 text-[11px] font-bold text-slate-800 dark:text-slate-100">เดบิต (Dr)</TableHead>
+                        <TableHead className="w-32 text-right px-2 py-1.5 text-[11px] font-bold text-slate-800 dark:text-slate-100">เครดิต (Cr)</TableHead>
+                        <TableHead className="w-16 text-center px-1 py-1.5 text-[11px]">สถานะ</TableHead>
+                      </TableRow>
+                    </TableHeader>
+
+                    <TableBody className="text-xs divide-y divide-slate-200 dark:divide-slate-800">
+                      {glLines.length === 0 ? (
+                        <TableRow>
+                          <TableCell colSpan={8} className="text-center py-12 text-slate-400">
+                            ยังไม่มีรายการลงบัญชี (ระบบจะคำนวณและแสดงอัตโนมัติเมื่อเพิ่มรายการสินค้าจากใบสั่งซื้อ)
+                          </TableCell>
+                        </TableRow>
+                      ) : (
+                        glLines.map((g, idx) => (
+                          <TableRow key={`gl-row-${idx}`} className="divide-x divide-slate-100 dark:divide-slate-800/60 hover:bg-slate-50/70">
+                            <TableCell className="text-center font-mono py-1.5 px-1 text-slate-500">{g.rc_no}</TableCell>
+                            <TableCell className="text-center font-mono py-1.5 px-1 text-slate-500">{g.sq_no}</TableCell>
+                            <TableCell className="text-center font-mono font-semibold py-1.5">{g.prefix_code}</TableCell>
+                            <TableCell className="text-center font-mono font-bold text-blue-700 dark:text-blue-400 py-1.5">{g.account_code}</TableCell>
+                            <TableCell className="py-1.5 px-2">
+                              <div className="font-medium text-slate-800 dark:text-slate-200">{g.account_name}</div>
+                              <div className="text-[11px] text-slate-400 font-mono truncate max-w-md">{g.description}</div>
+                            </TableCell>
+                            <TableCell className="text-right font-mono font-bold text-slate-900 dark:text-slate-100 py-1.5 px-2">
+                              {g.debit > 0 ? formatCurrency(g.debit) : ""}
+                            </TableCell>
+                            <TableCell className="text-right font-mono font-bold text-slate-900 dark:text-slate-100 py-1.5 px-2">
+                              {g.credit > 0 ? formatCurrency(g.credit) : ""}
+                            </TableCell>
+                            <TableCell className="text-center py-1.5 px-1">
+                              <Badge variant="outline" className="bg-emerald-50 text-emerald-700 border-emerald-300 text-[10px] px-1.5 py-0">
+                                ปกติ
+                              </Badge>
+                            </TableCell>
+                          </TableRow>
+                        ))
+                      )}
+                    </TableBody>
+                  </Table>
+                </div>
+
+                {/* GL Summary Footer */}
+                <div className="p-3 bg-slate-50 dark:bg-slate-800/60 border-t border-slate-200 dark:border-slate-700 flex flex-wrap justify-between items-center gap-2 text-xs">
+                  <span className="text-slate-500 text-[11px]">
+                    {formDocCode === "611" 
+                      ? "* ระบบผูกผังบัญชีรถยนต์อัตโนมัติ: เดบิตสต็อกรถยนต์ (0-7-21-01 / 9-1-11-01) • ภาษีซื้อ 7% (5-4-10-00) • เครดิตเจ้าหนี้การค้า (5-3-01-00)"
+                      : "* ระบบผูกผังบัญชีสินค้าทั่วไป/อะไหล่อัตโนมัติ: เดบิตสินค้าคงคลัง (1-1-20-00) • ภาษีซื้อ 7% (0-9-30-00) • เครดิตเจ้าหนี้การค้าทั่วไป (5-3-55-00)"
+                    }
+                  </span>
+                  <div className="flex items-center gap-4 font-mono font-bold text-xs">
+                    <span>รวมเดบิต: <strong className="text-blue-700 dark:text-blue-400">{formatCurrency(glLines.reduce((s, g) => s + g.debit, 0))}</strong></span>
+                    <span>รวมเครดิต: <strong className="text-blue-700 dark:text-blue-400">{formatCurrency(glLines.reduce((s, g) => s + g.credit, 0))}</strong></span>
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
 
             {/* Detail Action Footer */}
             <div className="bg-card border-t border-border p-3 rounded-lg flex items-center justify-between shadow-xs">
@@ -1854,7 +2188,6 @@ export default function APM130Page() {
               </div>
             </div>
           </div>
-        </div>
       )}
 
 
