@@ -365,20 +365,22 @@ export default function APM260CPage() {
       const res = await fetch(`${API_BASE}/api/v1/disbursement/apm260c/vendors/${targetVendor}/pending-invoices?company=${formHeader.company_code}&branch=${formHeader.branch_code}`)
       if (res.ok) {
         const d = await res.json()
-        if (d.vendor_name) {
-          setFormHeader(prev => ({
-            ...prev,
-            payee_name: d.vendor_name,
-            tax_id: d.tax_id || prev.tax_id,
-            address1: d.address1 || prev.address1,
-            address2: d.address2 || prev.address2,
-            bank_code: d.bank_code || prev.bank_code,
-          }))
-        }
-        const defCode = d.default_income_type || ""
+        const defCode = (d.default_income_type || "").trim()
+        const hasWht = Boolean(defCode)
+        const targetWhtFlag: "Y" | "N" = hasWht ? "Y" : "N"
         const defFound = lookups.wht_types?.find(t => t.code === defCode)
         const defName = defFound ? defFound.name : ""
-        const defRate = formHeader.withholding_tax_flag === "Y" && defFound ? (defFound.rate || 0) : 0
+        const defRate = targetWhtFlag === "Y" && defFound ? (defFound.rate || 0) : (targetWhtFlag === "Y" ? (d.default_wht_rate || 0) : 0)
+
+        setFormHeader(prev => ({
+          ...prev,
+          payee_name: d.vendor_name || prev.payee_name,
+          tax_id: d.tax_id || prev.tax_id,
+          address1: d.address1 || prev.address1,
+          address2: d.address2 || prev.address2,
+          bank_code: d.bank_code || prev.bank_code,
+          withholding_tax_flag: targetWhtFlag,
+        }))
 
         const invs = (d.invoices || []).map((inv: any) => {
           const amt = inv.balance || inv.amount || 0
@@ -2062,7 +2064,7 @@ export default function APM260CPage() {
                 <div className="flex-1 min-h-0 flex flex-col">
                   {/* Subfile Table Container - flex-1 min-h-0 overflow-auto */}
                   <div className="flex-1 min-h-0 overflow-auto bg-card shadow-inner">
-                    <Table className="table-fixed w-full min-w-[1160px]">
+                    <Table>
                       <TableHeader className="sticky top-0 z-10 bg-slate-100 dark:bg-slate-800 border-b border-slate-300 dark:border-slate-700 shadow-xs">
                         <TableRow className="text-[11px] text-slate-700 dark:text-slate-300 font-semibold uppercase tracking-wider divide-x divide-slate-200 dark:divide-slate-700 bg-slate-100 dark:bg-slate-800">
                           <TableHead className="w-12 text-center px-1 py-1.5 text-[11px] font-bold text-slate-700 dark:text-slate-300 bg-slate-100 dark:bg-slate-800">เลือก</TableHead>
@@ -2076,7 +2078,6 @@ export default function APM260CPage() {
                           <TableHead className="w-20 text-right px-2 py-1.5 text-[11px] bg-slate-100 dark:bg-slate-800">มัดจำ</TableHead>
                           <TableHead className="w-14 text-center px-1 py-1.5 text-[11px] font-bold text-slate-700 dark:text-slate-300 bg-slate-100 dark:bg-slate-800">V.A.T.</TableHead>
                           <TableHead className="w-36 text-center px-1 py-1.5 text-[11px] font-semibold text-slate-800 dark:text-slate-200 bg-slate-100 dark:bg-slate-800">ประเภทเงินได้ (Type ภ.ง.ด.)</TableHead>
-                          <TableHead className="w-28 text-left px-2 py-1.5 text-[11px] font-semibold text-slate-800 dark:text-slate-200 bg-slate-100 dark:bg-slate-800">รายละเอียด</TableHead>
                           <TableHead className="w-14 text-right px-2 py-1.5 text-[11px] text-slate-700 dark:text-slate-300 bg-slate-100 dark:bg-slate-800">(%)</TableHead>
                           <TableHead className="w-24 text-right px-2 py-1.5 text-[11px] text-amber-700 font-semibold bg-slate-100 dark:bg-slate-800">ภ.ง.ด.</TableHead>
                           <TableHead className="w-28 text-right px-2 py-1.5 text-[11px] font-bold text-emerald-700 bg-slate-100 dark:bg-slate-800">ยอดจ่ายสุทธิ</TableHead>
@@ -2086,14 +2087,14 @@ export default function APM260CPage() {
                       <TableBody className="text-xs divide-y divide-slate-200 dark:divide-slate-800">
                         {loadingSubfile ? (
                           <TableRow>
-                            <TableCell colSpan={15} className="text-center py-12 text-slate-400">
+                            <TableCell colSpan={14} className="text-center py-12 text-slate-400">
                               <RefreshCw className="h-5 w-5 animate-spin mx-auto text-blue-500 mb-2" />
                               <span>กำลังดึงรายการใบกำกับภาษีจาก BIKYM1...</span>
                             </TableCell>
                           </TableRow>
                         ) : subfileInvoices.length === 0 ? (
                           <TableRow>
-                            <TableCell colSpan={15} className="text-center py-12 text-slate-400">
+                            <TableCell colSpan={14} className="text-center py-12 text-slate-400">
                               <div className="flex flex-col items-center justify-center gap-2">
                                 <ShoppingCart className="w-7 h-7 text-slate-300 dark:text-slate-600" />
                                 <span className="font-medium text-slate-500">
@@ -2225,11 +2226,6 @@ export default function APM260CPage() {
                                   ) : (
                                     ""
                                   )}
-                                </TableCell>
-
-                                {/* 13. รายละเอียดประเภทภาษีหัก - ช่องว่างเมื่อเลือก N หรือไม่ได้เลือกประเภทเงินได้ */}
-                                <TableCell className="text-left font-sans text-xs py-1 px-2 text-slate-700 dark:text-slate-300 truncate max-w-[150px]" title={formHeader.withholding_tax_flag === "Y" && inv.wht_type_code ? (inv.wht_type_name || "") : ""}>
-                                  {formHeader.withholding_tax_flag === "Y" && inv.wht_type_code ? (inv.wht_type_name || "") : ""}
                                 </TableCell>
 
                                 {/* 14. หัก ณ ที่จ่าย (%) - ช่องว่างเมื่อเลือก N หรือไม่ได้เลือกประเภทเงินได้ */}
