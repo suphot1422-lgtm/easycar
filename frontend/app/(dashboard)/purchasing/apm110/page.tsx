@@ -1068,7 +1068,7 @@ export default function APM110Page() {
   }, [lineItems, itemSearchText])
 
   return (
-    <div className={`flex flex-col ${viewMode === "list" ? "h-full overflow-hidden" : "min-h-[calc(100vh-4rem)]"} bg-background text-slate-800 dark:text-slate-200`}>
+    <div className="flex flex-col h-full bg-background overflow-hidden text-slate-800 dark:text-slate-200">
 
       {/* ========================================================================= */}
       {/* SCREEN 1: ผังงาน-ใบสั่งซื้อ (Purchasing Orders Workflow / List View)      */}
@@ -1472,10 +1472,10 @@ export default function APM110Page() {
       {/* SCREEN 2: ฟอร์มบันทึก/แก้ไขข้อมูลใบสั่งซื้อ (Tabbed Architecture)         */}
       {/* ========================================================================= */}
       {viewMode === "form" && (
-        <div className="p-4 flex flex-col gap-3 max-w-[1600px] mx-auto w-full">
+        <div className="flex flex-col h-full bg-background overflow-hidden text-xs">
 
-          {/* Form Title Bar (Clean & Compact Title Only — Actions in Sticky Footer) */}
-          <div className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded shadow-xs px-4 py-2 flex items-center justify-between">
+          {/* Form Title Bar (Clean & Compact Title Only — Actions in Footer Bar) */}
+          <div className="bg-card border-b border-border px-4 py-2 flex items-center justify-between shrink-0">
             <div className="flex items-center gap-2">
               <span className="text-sm font-bold text-slate-900 dark:text-slate-100">
                 {isEditMode && orderNo && orderNo !== "undefined"
@@ -1488,8 +1488,9 @@ export default function APM110Page() {
             </div>
           </div>
 
-          {/* Section 1: ข้อมูลหัวเอกสารและเงื่อนไขการสั่งซื้อ */}
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg shadow-sm p-3 space-y-2.5 text-xs">
+          {/* Section 1: ข้อมูลหัวเอกสารและเงื่อนไขการสั่งซื้อ (shrink-0 - Fixed at top) */}
+          <div className="px-3 sm:px-4 pt-2 pb-1 shrink-0">
+            <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg shadow-xs p-3 space-y-2 text-xs">
             <div className="flex items-center justify-between pb-1.5 border-b border-slate-200 dark:border-slate-800">
               <div className="font-bold text-slate-800 dark:text-slate-200 flex items-center gap-2">
                 <Building2 className="w-4 h-4 text-blue-600" />
@@ -1773,20 +1774,22 @@ export default function APM110Page() {
               </div>
             </div>
           </div>
+        </div>
 
-          {/* Section 2: รายการสินค้าในใบสั่งซื้อ (ตาม AS/400 SCRDA01 & SCRN05) */}
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg shadow-sm overflow-hidden flex flex-col">
-            {/* Action & Search Bar above Table */}
-            <div className="px-4 py-2.5 bg-slate-50 dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 flex flex-wrap items-center justify-between gap-3 text-xs">
-              <div className="flex items-center gap-2">
-                <ShoppingCart className="w-4 h-4 text-blue-600" />
-                <span className="font-bold text-slate-800 dark:text-slate-200">
-                  2. รายการสินค้าในใบสั่งซื้อ (Items in Purchase Order)
-                </span>
-                <Badge variant="outline" className="font-mono text-xs">
-                  {lineItems.length} รายการ
-                </Badge>
-              </div>
+          {/* Section 2: รายการสินค้าในใบสั่งซื้อ (ตาม AS/400 SCRDA01 & SCRN05 - flex-1 min-h-0) */}
+          <div className="flex-1 min-h-0 flex flex-col px-3 sm:px-4 pb-2">
+            <div className="flex-1 min-h-0 flex flex-col bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg shadow-xs overflow-hidden">
+              {/* Action & Search Bar above Table (shrink-0) */}
+              <div className="px-4 py-2 bg-slate-50 dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 flex flex-wrap items-center justify-between gap-3 text-xs shrink-0">
+                <div className="flex items-center gap-2">
+                  <ShoppingCart className="w-4 h-4 text-blue-600" />
+                  <span className="font-bold text-slate-800 dark:text-slate-200">
+                    2. รายการสินค้าในใบสั่งซื้อ (Items in Purchase Order)
+                  </span>
+                  <Badge variant="outline" className="font-mono text-xs">
+                    {lineItems.length} รายการ
+                  </Badge>
+                </div>
 
                 <div className="flex items-center gap-3">
                   <div className="flex items-center gap-1.5">
@@ -1809,25 +1812,25 @@ export default function APM110Page() {
                 </div>
               </div>
 
-              {/* Line Items Table (Compact widths to fit screen without horizontal scroll) */}
-              <div className="overflow-x-auto">
+              {/* Line Items Table Container (flex-1 min-h-0 overflow-auto - ONLY table scrolls) */}
+              <div className="flex-1 min-h-0 overflow-auto bg-card shadow-inner">
                 <Table className="w-full">
-                  <TableHeader className="bg-slate-100 dark:bg-slate-800 border-b border-slate-300 dark:border-slate-700">
-                    <TableRow className="text-[11px] text-slate-700 dark:text-slate-300 font-semibold uppercase tracking-wider divide-x divide-slate-200 dark:divide-slate-700">
-                      <TableHead className="w-8 text-center px-0.5 py-1.5 text-[11px]">ลำดับ</TableHead>
-                      <TableHead className="w-20 text-center px-1 py-1.5 text-[11px]">รหัสสินค้า</TableHead>
-                      <TableHead className="w-28 text-left px-1.5 py-1.5 text-[11px]">ชื่อสินค้า</TableHead>
-                      <TableHead className="w-12 text-center px-0.5 py-1.5 text-[11px]">รหัสสี</TableHead>
-                      <TableHead className="w-40 text-center px-1 py-1.5 text-[11px]">คัสซี / เลขตัวถัง</TableHead>
-                      <TableHead className="w-24 text-center px-1 py-1.5 text-[11px]">เลขเครื่อง</TableHead>
-                      <TableHead className="w-14 text-right px-0.5 py-1.5 text-[11px]">จำนวน (#1)</TableHead>
-                      <TableHead className="w-12 text-right px-0.5 py-1.5 text-[11px]">จำนวน (#2)</TableHead>
-                      <TableHead className="w-24 text-right px-1 py-1.5 text-[11px]">ราคา/หน่วย (#1)</TableHead>
-                      <TableHead className="w-14 text-right px-0.5 py-1.5 text-[11px]">ราคา (#2)</TableHead>
-                      <TableHead className="w-24 text-right px-1.5 py-1.5 text-[11px]">จำนวนเงิน (บาท)</TableHead>
-                      <TableHead className="w-28 text-left px-1.5 py-1.5 text-[11px]">คำอธิบายรายการ</TableHead>
-                      <TableHead className="w-20 text-center px-1 py-1.5 text-[11px]">สถานะ</TableHead>
-                      <TableHead className="w-8 text-center px-0.5 py-1.5 text-[11px]">ลบ</TableHead>
+                  <TableHeader className="sticky top-0 z-10 bg-slate-100 dark:bg-slate-800 border-b border-slate-300 dark:border-slate-700 shadow-xs">
+                    <TableRow className="text-[11px] text-slate-700 dark:text-slate-300 font-semibold uppercase tracking-wider divide-x divide-slate-200 dark:divide-slate-700 bg-slate-100 dark:bg-slate-800">
+                      <TableHead className="w-8 text-center px-0.5 py-1.5 text-[11px] bg-slate-100 dark:bg-slate-800">ลำดับ</TableHead>
+                      <TableHead className="w-20 text-center px-1 py-1.5 text-[11px] bg-slate-100 dark:bg-slate-800">รหัสสินค้า</TableHead>
+                      <TableHead className="w-28 text-left px-1.5 py-1.5 text-[11px] bg-slate-100 dark:bg-slate-800">ชื่อสินค้า</TableHead>
+                      <TableHead className="w-12 text-center px-0.5 py-1.5 text-[11px] bg-slate-100 dark:bg-slate-800">รหัสสี</TableHead>
+                      <TableHead className="w-40 text-center px-1 py-1.5 text-[11px] bg-slate-100 dark:bg-slate-800">คัสซี / เลขตัวถัง</TableHead>
+                      <TableHead className="w-24 text-center px-1 py-1.5 text-[11px] bg-slate-100 dark:bg-slate-800">เลขเครื่อง</TableHead>
+                      <TableHead className="w-14 text-right px-0.5 py-1.5 text-[11px] bg-slate-100 dark:bg-slate-800">จำนวน (#1)</TableHead>
+                      <TableHead className="w-12 text-right px-0.5 py-1.5 text-[11px] bg-slate-100 dark:bg-slate-800">จำนวน (#2)</TableHead>
+                      <TableHead className="w-24 text-right px-1 py-1.5 text-[11px] bg-slate-100 dark:bg-slate-800">ราคา/หน่วย (#1)</TableHead>
+                      <TableHead className="w-14 text-right px-0.5 py-1.5 text-[11px] bg-slate-100 dark:bg-slate-800">ราคา (#2)</TableHead>
+                      <TableHead className="w-24 text-right px-1.5 py-1.5 text-[11px] bg-slate-100 dark:bg-slate-800">จำนวนเงิน (บาท)</TableHead>
+                      <TableHead className="w-28 text-left px-1.5 py-1.5 text-[11px] bg-slate-100 dark:bg-slate-800">คำอธิบายรายการ</TableHead>
+                      <TableHead className="w-20 text-center px-1 py-1.5 text-[11px] bg-slate-100 dark:bg-slate-800">สถานะ</TableHead>
+                      <TableHead className="w-8 text-center px-0.5 py-1.5 text-[11px] bg-slate-100 dark:bg-slate-800">ลบ</TableHead>
                     </TableRow>
                   </TableHeader>
 
@@ -2044,9 +2047,9 @@ export default function APM110Page() {
                 </Table>
               </div>
 
-              {/* Order Totals Summary Card (Below Table) */}
-              <div className="bg-slate-50 dark:bg-slate-800/60 border-t border-slate-200 dark:border-slate-700 p-4">
-                <div className="flex flex-col md:flex-row items-center justify-between gap-4">
+              {/* Order Totals Summary Card (shrink-0 - Fixed below Table) */}
+              <div className="shrink-0 bg-slate-50 dark:bg-slate-800/60 border-t border-slate-200 dark:border-slate-700 px-4 py-2">
+                <div className="flex flex-col md:flex-row items-center justify-between gap-3">
                   {/* Thai Baht text on Left */}
                   <div className="flex items-center gap-2">
                     <span className="font-semibold text-slate-600 dark:text-slate-400 text-xs">จำนวนเงินตัวอักษร:</span>
@@ -2056,8 +2059,8 @@ export default function APM110Page() {
                   </div>
 
                   {/* 4 Summary Boxes on Right */}
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 w-full md:w-auto text-xs">
-                    <div className="flex flex-col gap-0.5 p-2 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-right">
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 w-full md:w-auto text-xs">
+                    <div className="flex flex-col gap-0.5 px-2.5 py-1 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-right">
                       <span className="text-[10px] text-slate-500">
                         {vatType === "I" ? "มูลค่าสินค้าก่อนภาษี" : "รวมยอดเงินก่อนลด"}
                       </span>
@@ -2066,21 +2069,21 @@ export default function APM110Page() {
                       </span>
                     </div>
 
-                    <div className="flex flex-col gap-0.5 p-2 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-right">
+                    <div className="flex flex-col gap-0.5 px-2.5 py-1 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-right">
                       <span className="text-[10px] text-slate-500">ส่วนลด</span>
                       <span className="font-mono font-bold text-xs text-slate-900 dark:text-slate-100">
                         {formatCurrency(totalDiscount)}
                       </span>
                     </div>
 
-                    <div className="flex flex-col gap-0.5 p-2 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-right">
+                    <div className="flex flex-col gap-0.5 px-2.5 py-1 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-right">
                       <span className="text-[10px] text-slate-500">ภาษีมูลค่าเพิ่ม (7%)</span>
                       <span className="font-mono font-bold text-xs text-slate-900 dark:text-slate-100">
                         {formatCurrency(vatAmount)}
                       </span>
                     </div>
 
-                    <div className="flex flex-col gap-0.5 p-2 rounded bg-blue-50 dark:bg-blue-950/50 border border-blue-200 dark:border-blue-800 text-right">
+                    <div className="flex flex-col gap-0.5 px-2.5 py-1 rounded bg-blue-50 dark:bg-blue-950/50 border border-blue-200 dark:border-blue-800 text-right">
                       <span className="text-[10px] font-bold text-blue-800 dark:text-blue-300">รวมเงินทั้งสิ้น</span>
                       <span className="font-mono font-black text-sm text-blue-700 dark:text-blue-300">
                         {formatCurrency(grandTotal)}
@@ -2091,9 +2094,10 @@ export default function APM110Page() {
               </div>
 
             </div>
+          </div>
 
-          {/* Section 5: แถบสถานะและปุ่มควบคุมด้านล่าง (Footer Bar - Sticky with F3 Exit) */}
-          <div className="sticky bottom-0 z-20 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded shadow-md px-4 py-2 flex flex-wrap items-center justify-between gap-3 text-xs">
+          {/* Section 5: แถบสถานะและปุ่มควบคุมด้านล่าง (Footer Bar - shrink-0 Fixed at bottom with F3 Exit) */}
+          <div className="shrink-0 border-t bg-card px-4 py-2 flex flex-wrap items-center justify-between gap-3 text-xs shadow-xs">
             <Button
               type="button"
               variant="outline"
