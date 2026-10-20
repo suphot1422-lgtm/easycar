@@ -2225,20 +2225,21 @@ export default function APM260CPage() {
                           <TableHead className="w-14 text-right px-2 py-1.5 text-[11px] text-slate-700 dark:text-slate-300 bg-slate-100 dark:bg-slate-800">(%)</TableHead>
                           <TableHead className="w-24 text-right px-2 py-1.5 text-[11px] text-amber-700 font-semibold bg-slate-100 dark:bg-slate-800">ภ.ง.ด.</TableHead>
                           <TableHead className="w-28 text-right px-2 py-1.5 text-[11px] font-bold text-emerald-700 bg-slate-100 dark:bg-slate-800">ยอดจ่ายสุทธิ</TableHead>
+                          <TableHead className="w-10 text-center px-1 py-1.5 text-[11px] font-bold text-slate-700 dark:text-slate-300 bg-slate-100 dark:bg-slate-800">ลบ</TableHead>
                         </TableRow>
                       </TableHeader>
 
                       <TableBody className="text-xs divide-y divide-slate-200 dark:divide-slate-800">
                         {loadingSubfile ? (
                           <TableRow>
-                            <TableCell colSpan={14} className="text-center py-12 text-slate-400">
+                            <TableCell colSpan={15} className="text-center py-12 text-slate-400">
                               <RefreshCw className="h-5 w-5 animate-spin mx-auto text-blue-500 mb-2" />
                               <span>กำลังดึงรายการใบกำกับภาษีจาก BIKYM1...</span>
                             </TableCell>
                           </TableRow>
                         ) : subfileInvoices.length === 0 ? (
                           <TableRow>
-                            <TableCell colSpan={14} className="text-center py-12 text-slate-400">
+                            <TableCell colSpan={15} className="text-center py-12 text-slate-400">
                               <div className="flex flex-col items-center justify-center gap-2">
                                 <ShoppingCart className="w-7 h-7 text-slate-300 dark:text-slate-600" />
                                 <span className="font-medium text-slate-500">
@@ -2385,6 +2386,20 @@ export default function APM260CPage() {
                                 {/* 16. ยอดจ่ายสุทธิ */}
                                 <TableCell className="text-right font-mono font-bold py-1 text-emerald-700 dark:text-emerald-400">
                                   {formatCurrency(inv.net_amount)}
+                                </TableCell>
+
+                                {/* 17. ลบ */}
+                                <TableCell className="text-center py-1">
+                                  <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="sm"
+                                    onClick={() => setSubfileInvoices(prev => prev.filter((_, i) => i !== idx))}
+                                    className="h-6 w-6 p-0 text-rose-500 hover:text-rose-700 hover:bg-rose-50 dark:hover:bg-rose-950/40 mx-auto flex items-center justify-center font-bold"
+                                    title="ลบรายการนี้"
+                                  >
+                                    ✕
+                                  </Button>
                                 </TableCell>
                               </TableRow>
                             )
