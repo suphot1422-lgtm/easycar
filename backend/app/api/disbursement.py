@@ -20,6 +20,7 @@ from pydantic import BaseModel
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 from app.database import get_db
+from app.services.document_number import get_next_biknb1_doc_no
 
 router = APIRouter()
 
@@ -1033,17 +1034,19 @@ def create_apm260c_voucher(req: APM260VoucherSaveRequest, db: Session = Depends(
     chq_no_str = str(h.get("cheque_no") or req.cheque_no or "")
     chq_num = int(chq_no_str) if chq_no_str.isdigit() else 0
 
-    if not v_no or v_no == 0:
-        max_sql = text("""
-            SELECT COALESCE(MAX("DNORT3"), 10000) AS max_no 
-            FROM iszdta."BIKRT3"
-            WHERE "DCDRT3" IN ('176', '177')
-        """)
-        m_row = db.execute(max_sql).mappings().fetchone()
-        v_no = int(m_row["max_no"]) + 1
-
     app_dt_num = _parse_dmy_to_yymmdd(app_date_str) or 260101
     due_dt_num = _parse_dmy_to_yymmdd(due_date_str) if due_date_str else app_dt_num
+
+    if not v_no or v_no == 0:
+        # AS/400 APM260 uses BIKNB1 with DCDNB1 = '400' (Monthly Partitioned Running Number)
+        v_no = get_next_biknb1_doc_no(
+            db=db,
+            doc_code="400",
+            company_code=cmp_code,
+            branch_code=brn_code,
+            doc_date=app_date_str or app_dt_num,
+            commit_increment=True
+        )
 
     insert_header_sql = text("""
         INSERT INTO iszdta."BIKRT3" (
@@ -2460,16 +2463,18 @@ def get_apm270c_approved_voucher_detail(
 def get_apm270c_next_voucher_no(
     company: Optional[str] = "99",
     branch: Optional[str] = "00",
+    date: Optional[str] = None,
     db: Session = Depends(get_db)
 ):
-    """Fetch next Payment Voucher No from BIKRT1"""
-    max_sql = text("""
-        SELECT COALESCE(MAX("DNORT1"), 100000) AS max_no 
-        FROM iszdta."BIKRT1"
-        WHERE "DNORT1" BETWEEN 100000 AND 999999
-    """)
-    m_row = db.execute(max_sql).mappings().fetchone()
-    next_no = (int(m_row["max_no"]) + 1) if m_row and m_row["max_no"] else 100001
+    """Fetch next Payment Voucher No from BIKNB1 (Doc Code 402/403)"""
+    next_no = get_next_biknb1_doc_no(
+        db=db,
+        doc_code="402",
+        company_code=company or "99",
+        branch_code=branch or "00",
+        doc_date=date,
+        commit_increment=False
+    )
     return {"success": True, "next_voucher_no": next_no}
 
 
@@ -2918,17 +2923,19 @@ def get_apm270c_payment_detail(
 @router.post("/apm270c/payments")
 def create_apm270c_payment(req: APM270PaymentCreateRequest, db: Session = Depends(get_db)):
     """Create a new Payment Voucher in BIKRT1, BIKYM2, and GSKGT2"""
-    p_no = req.payment_no
-    if not p_no or p_no == 0:
-        max_sql = text("""
-            SELECT COALESCE(MAX("DNORT1"), 10000) AS max_no 
-            FROM iszdta."BIKRT1"
-        """)
-        m_row = db.execute(max_sql).mappings().fetchone()
-        p_no = int(m_row["max_no"]) + 1
-
     pay_dt_num = _parse_dmy_to_yymmdd(req.payment_date) or 260101
     chq_dt_num = _parse_dmy_to_yymmdd(req.cheque_date) if req.cheque_date else pay_dt_num
+
+    p_no = req.payment_no
+    if not p_no or p_no == 0:
+        p_no = get_next_biknb1_doc_no(
+            db=db,
+            doc_code="402",
+            company_code=req.company_code or "99",
+            branch_code=req.branch_code or "00",
+            doc_date=req.payment_date or pay_dt_num,
+            commit_increment=True
+        )
 
     ins_rt1 = text("""
         INSERT INTO iszdta."BIKRT1" (
@@ -3284,14 +3291,19 @@ def get_apm210c_cash_payment_detail(payment_no: int, db: Session = Depends(get_d
 @router.post("/apm210c/cash-payments")
 def create_apm210c_cash_payment(req: APM210CashPaymentRequest, db: Session = Depends(get_db)):
     """Create a new Cash Payment Voucher in BIKRT1 and GSKGT2"""
-    p_no = req.payment_no
-    if not p_no or p_no == 0:
-        max_sql = text("SELECT COALESCE(MAX(\"DNORT1\"), 10000) AS max_no FROM iszdta.\"BIKRT1\"")
-        m_row = db.execute(max_sql).mappings().fetchone()
-        p_no = int(m_row["max_no"]) + 1
-
     pay_dt_num = _parse_dmy_to_yymmdd(req.payment_date) or 260101
     net_amt = req.amount - req.wht_amount + req.vat_amount
+
+    p_no = req.payment_no
+    if not p_no or p_no == 0:
+        p_no = get_next_biknb1_doc_no(
+            db=db,
+            doc_code="403",
+            company_code=req.company_code or "99",
+            branch_code=req.branch_code or "00",
+            doc_date=req.payment_date or pay_dt_num,
+            commit_increment=True
+        )
 
     # Insert into BIKRT1 with RGCRT1 = '401' (Cash Voucher)
     ins_rt1 = text("""
@@ -3592,13 +3604,18 @@ def get_apm280c_transfer_detail(transfer_no: int, db: Session = Depends(get_db))
 @router.post("/apm280c/transfers")
 def create_apm280c_transfer(req: APM280TransferRequest, db: Session = Depends(get_db)):
     """Create a new Inter-bank Transfer Voucher in BIKRT1, GSKGT1, and GSKGT2"""
+    trf_dt_num = _parse_dmy_to_yymmdd(req.transfer_date) or 260101
+
     t_no = req.transfer_no
     if not t_no or t_no == 0:
-        max_sql = text("SELECT COALESCE(MAX(\"DNORT1\"), 10000) AS max_no FROM iszdta.\"BIKRT1\"")
-        m_row = db.execute(max_sql).mappings().fetchone()
-        t_no = int(m_row["max_no"]) + 1
-
-    trf_dt_num = _parse_dmy_to_yymmdd(req.transfer_date) or 260101
+        t_no = get_next_biknb1_doc_no(
+            db=db,
+            doc_code="402",
+            company_code=req.company_code or "99",
+            branch_code=req.branch_code or "00",
+            doc_date=req.transfer_date or trf_dt_num,
+            commit_increment=True
+        )
 
     ins_rt1 = text("""
         INSERT INTO iszdta."BIKRT1" (
