@@ -418,28 +418,110 @@ export default function APM260CPage() {
     }
   }, [formHeader.payee_code, formHeader.branch_code, viewMode, isEditMode, fetchSubfileInvoices])
 
+  // ── Toggle Single Invoice Selection (เลือก S) ──
   const toggleSelectInvoice = (invNo: string) => {
     setSubfileInvoices(prev => prev.map(inv => {
       if (inv.invoice_no === invNo) {
-        const nextPayAmt = inv.amount_to_pay > 0 ? 0 : inv.balance
+        const nextSelected = !inv.selected
+        const nextPayAmt = nextSelected
+          ? (inv.amount_to_pay > 0 ? inv.amount_to_pay : inv.balance)
+          : 0
         const gross = nextPayAmt - (inv.discount || 0) - (inv.prepaid || 0)
         const vat = inv.vat_flag === "Y" ? Math.round(gross * 7 / 107 * 100) / 100 : 0
-        const rate = inv.wht_type_code === "99" ? 0 : (inv.wht_rate || 0)
-        const wht = formHeader.withholding_tax_flag === "Y" && inv.wht_type_code !== "99"
+        const isWht = formHeader.withholding_tax_flag === "Y"
+        const rate = isWht && inv.wht_type_code !== "99" ? (inv.wht_rate || 5.0) : 0
+        const wht = isWht && inv.wht_type_code !== "99"
           ? Math.round(gross * rate / 100 * 100) / 100
           : 0
         const net = gross - wht
         return {
           ...inv,
+          selected: nextSelected,
           amount_to_pay: nextPayAmt,
           vat_amount: vat,
           wht_amount: wht,
-          net_amount: net,
-          selected: nextPayAmt > 0
+          net_amount: net
         }
       }
       return inv
     }))
+  }
+
+  // ── Select All Invoices ──
+  const handleSelectAllInvoices = () => {
+    setSubfileInvoices(prev => prev.map(inv => {
+      const nextPayAmt = inv.amount_to_pay > 0 ? inv.amount_to_pay : inv.balance
+      const gross = nextPayAmt - (inv.discount || 0) - (inv.prepaid || 0)
+      const vat = inv.vat_flag === "Y" ? Math.round(gross * 7 / 107 * 100) / 100 : 0
+      const isWht = formHeader.withholding_tax_flag === "Y"
+      const rate = isWht && inv.wht_type_code !== "99" ? (inv.wht_rate || 5.0) : 0
+      const wht = isWht && inv.wht_type_code !== "99"
+        ? Math.round(gross * rate / 100 * 100) / 100
+        : 0
+      const net = gross - wht
+      return {
+        ...inv,
+        selected: true,
+        amount_to_pay: nextPayAmt,
+        vat_amount: vat,
+        wht_amount: wht,
+        net_amount: net
+      }
+    }))
+  }
+
+  // ── Deselect All Invoices ──
+  const handleDeselectAllInvoices = () => {
+    setSubfileInvoices(prev => prev.map(inv => ({
+      ...inv,
+      selected: false,
+      amount_to_pay: 0,
+      vat_amount: 0,
+      wht_amount: 0,
+      net_amount: 0
+    })))
+  }
+
+  // ── Change Withholding Tax Flag (Y/N) ──
+  const handleWithholdingTaxFlagChange = (flag: "Y" | "N") => {
+    setFormHeader(p => ({ ...p, withholding_tax_flag: flag }))
+    setSubfileInvoices(prev => prev.map(inv => {
+      const gross = (inv.amount_to_pay || 0) - (inv.discount || 0) - (inv.prepaid || 0)
+      const isWht = flag === "Y"
+      let rate = 0
+      let wht = 0
+      if (isWht && inv.wht_type_code !== "99") {
+        const found = lookups.wht_types?.find(t => t.code === inv.wht_type_code)
+        rate = found ? found.rate : (inv.wht_rate || (formHeader.tax_model === "A" ? 3.0 : 5.0))
+        wht = Math.round(gross * rate / 100 * 100) / 100
+      }
+      const net = gross - wht
+      return {
+        ...inv,
+        wht_rate: rate,
+        wht_amount: wht,
+        net_amount: net
+      }
+    }))
+  }
+
+  // ── Change Tax Model (A/B/C/D) ──
+  const handleTaxModelChange = (model: "A" | "B" | "C" | "D") => {
+    setFormHeader(p => ({ ...p, tax_model: model }))
+    if (formHeader.withholding_tax_flag === "Y") {
+      setSubfileInvoices(prev => prev.map(inv => {
+        const gross = (inv.amount_to_pay || 0) - (inv.discount || 0) - (inv.prepaid || 0)
+        const rate = model === "A" ? 3.0 : 5.0
+        const wht = inv.wht_type_code !== "99" ? Math.round(gross * rate / 100 * 100) / 100 : 0
+        const net = gross - wht
+        return {
+          ...inv,
+          wht_rate: rate,
+          wht_amount: wht,
+          net_amount: net
+        }
+      }))
+    }
   }
 
   // ── Update row WHT Type (02 ค่าบริการ, 01 ค่าจ้าง, etc. - AS/400 SCRN03 Image 4) ──
@@ -450,7 +532,8 @@ export default function APM260CPage() {
         const typeName = found ? found.name : (typeCode === "02" ? "ค่าบริการ" : "")
         const rate = typeCode === "99" ? 0 : (found ? found.rate : (typeCode === "02" ? 5.0 : 0))
         const gross = inv.amount_to_pay - (inv.discount || 0) - (inv.prepaid || 0)
-        const wht = formHeader.withholding_tax_flag === "Y" && typeCode !== "99"
+        const isWht = formHeader.withholding_tax_flag === "Y"
+        const wht = isWht && typeCode !== "99"
           ? Math.round(gross * rate / 100 * 100) / 100
           : 0
         const net = gross - wht
@@ -516,10 +599,12 @@ export default function APM260CPage() {
     const discount = selected.reduce((sum, item) => sum + (item.discount || 0), 0)
     const prepaid = selected.reduce((sum, item) => sum + (item.prepaid || 0), 0)
     const vat = selected.reduce((sum, item) => sum + (item.vat_amount || 0), 0)
-    const wht = selected.reduce((sum, item) => sum + (item.wht_amount || 0), 0)
-    const net = selected.reduce((sum, item) => sum + (item.net_amount || 0), 0)
+    const wht = formHeader.withholding_tax_flag === "Y"
+      ? selected.reduce((sum, item) => sum + (item.wht_amount || 0), 0)
+      : 0
+    const net = gross - discount - prepaid - wht
     return { gross, discount, prepaid, vat, wht, net }
-  }, [subfileInvoices])
+  }, [subfileInvoices, formHeader.withholding_tax_flag])
 
   // ─── AUTO-GENERATE GL LINES (AS/400 SCRDA02 / SCRCT02 / SCRN05 matching Image 4) ──
   useEffect(() => {
@@ -613,7 +698,7 @@ export default function APM260CPage() {
 
   // ─── F1: WRITE ลงบัญชีแยกประเภท & บันทึกเอกสาร (AS/400 F1 WRITE G/L) ──
   const handleF1WriteGLAndSave = async () => {
-    const selectedInvoices = subfileInvoices.filter(i => (i.amount_to_pay || 0) > 0)
+    const selectedInvoices = subfileInvoices.filter(i => i.selected && (i.amount_to_pay || 0) > 0)
     if (selectedInvoices.length === 0) {
       alert("กรุณาระบุยอดตัดจ่ายของใบกำกับภาษีอย่างน้อย 1 รายการเพื่อดำเนินการต่อ")
       return
@@ -1791,7 +1876,7 @@ export default function APM260CPage() {
               </div>
 
               {/* Row 3: Withholding Tax, Tax Model (Type), Payin Type, ธนาคารตัดจ่าย */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3 pt-2 border-t border-slate-100 dark:border-slate-800">
+              <div className={`grid grid-cols-1 sm:grid-cols-2 ${formHeader.withholding_tax_flag === "Y" ? "md:grid-cols-4" : "md:grid-cols-3"} gap-3 pt-2 border-t border-slate-100 dark:border-slate-800`}>
                 {/* Withholding Tax (Y/N) */}
                 <div>
                   <label className="text-slate-600 dark:text-slate-400 font-medium block mb-1 text-xs">
@@ -1799,30 +1884,32 @@ export default function APM260CPage() {
                   </label>
                   <select
                     value={formHeader.withholding_tax_flag}
-                    onChange={(e) => setFormHeader(p => ({ ...p, withholding_tax_flag: e.target.value as "Y" | "N" }))}
-                    className="w-full h-7 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 text-xs font-semibold"
+                    onChange={(e) => handleWithholdingTaxFlagChange(e.target.value as "Y" | "N")}
+                    className="w-full h-7 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-rose-500"
                   >
                     <option value="N">N — ไม่หักภาษี ณ ที่จ่าย</option>
                     <option value="Y">Y — มีการหักภาษี ณ ที่จ่าย</option>
                   </select>
                 </div>
 
-                {/* Tax Model (Type: A-ภงด.3 B-ภงด.53 C-ภงด.1 D-ภงด.2) */}
-                <div>
-                  <label className="text-slate-600 dark:text-slate-400 font-medium block mb-1 text-xs">
-                    ประเภทเงินได้ (Type ภ.ง.ด.)
-                  </label>
-                  <select
-                    value={formHeader.tax_model}
-                    onChange={(e) => setFormHeader(p => ({ ...p, tax_model: e.target.value as any }))}
-                    className="w-full h-7 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 text-xs font-semibold"
-                  >
-                    <option value="B">B — ภ.ง.ด. 53 (นิติบุคคล)</option>
-                    <option value="A">A — ภ.ง.ด. 3 (บุคคลธรรมดา)</option>
-                    <option value="C">C — ภ.ง.ด. 1</option>
-                    <option value="D">D — ภ.ง.ด. 2</option>
-                  </select>
-                </div>
+                {/* Tax Model (Type: A-ภงด.3 B-ภงด.53 C-ภงด.1 D-ภงด.2) - แสดงเฉพาะเมื่อเลือก Y */}
+                {formHeader.withholding_tax_flag === "Y" && (
+                  <div>
+                    <label className="text-slate-600 dark:text-slate-400 font-medium block mb-1 text-xs">
+                      ประเภทเงินได้ (Type ภ.ง.ด.)
+                    </label>
+                    <select
+                      value={formHeader.tax_model}
+                      onChange={(e) => handleTaxModelChange(e.target.value as any)}
+                      className="w-full h-7 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-rose-500"
+                    >
+                      <option value="B">B — ภ.ง.ด. 53 (นิติบุคคล)</option>
+                      <option value="A">A — ภ.ง.ด. 3 (บุคคลธรรมดา)</option>
+                      <option value="C">C — ภ.ง.ด. 1</option>
+                      <option value="D">D — ภ.ง.ด. 2</option>
+                    </select>
+                  </div>
+                )}
 
                 {/* Payin Type (L-Local, U-Upcountry) */}
                 <div>
@@ -1832,7 +1919,7 @@ export default function APM260CPage() {
                   <select
                     value={formHeader.payin_type}
                     onChange={(e) => setFormHeader(p => ({ ...p, payin_type: e.target.value as any }))}
-                    className="w-full h-7 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 text-xs font-semibold"
+                    className="w-full h-7 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-rose-500"
                   >
                     <option value="L">L — โอนในเขต (Local)</option>
                     <option value="U">U — โอนข้ามเขต (Upcountry)</option>
@@ -1877,7 +1964,7 @@ export default function APM260CPage() {
           <div className="flex-1 min-h-0 px-3 sm:px-4 pb-2 pt-1 flex flex-col">
             <div className="bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 shadow-xs overflow-hidden flex flex-col h-full">
               {/* Tab Navigation Header (shrink-0) */}
-              <div className="shrink-0 flex items-center justify-between border-b border-slate-200 dark:border-slate-700 bg-slate-50/90 dark:bg-slate-800/60 px-4 pt-1.5">
+              <div className="shrink-0 flex flex-wrap items-center justify-between border-b border-slate-200 dark:border-slate-700 bg-slate-50/90 dark:bg-slate-800/60 px-4 pt-1.5 gap-2">
                 <div className="flex items-center gap-1">
                   <button
                     type="button"
@@ -1892,7 +1979,7 @@ export default function APM260CPage() {
                     <span>รายการใบกำกับภาษี</span>
                     {subfileInvoices.length > 0 && (
                       <span className="ml-1 px-2 py-0.5 text-[11px] rounded-full bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-300 font-mono font-semibold">
-                        {subfileInvoices.filter(i => (i.amount_to_pay || 0) > 0).length}/{subfileInvoices.length}
+                        {subfileInvoices.filter(i => i.selected).length}/{subfileInvoices.length}
                       </span>
                     )}
                   </button>
@@ -1916,8 +2003,31 @@ export default function APM260CPage() {
                   </button>
                 </div>
 
-                {/* Quick totals badge on Tab bar */}
+                {/* Subfile Toolbar & Quick totals badge on Tab bar */}
                 <div className="flex items-center gap-2 pb-1.5">
+                  {formTab === "invoices" && subfileInvoices.length > 0 && (
+                    <div className="flex items-center gap-1.5 mr-2">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={handleSelectAllInvoices}
+                        className="h-6 text-[11px] px-2 bg-white dark:bg-slate-800"
+                      >
+                        เลือกทั้งหมด
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={handleDeselectAllInvoices}
+                        className="h-6 text-[11px] px-2 bg-white dark:bg-slate-800"
+                      >
+                        ยกเลิกการเลือก
+                      </Button>
+                    </div>
+                  )}
+
                   <div className="flex items-center gap-2 px-3 py-1 bg-fuchsia-50 dark:bg-fuchsia-950/40 border border-fuchsia-200 dark:border-fuchsia-800 rounded-md">
                     <span className="text-[11px] font-semibold text-fuchsia-800 dark:text-fuchsia-300">
                       ยอดรวมตัดจ่ายสุทธิ:
@@ -1937,6 +2047,8 @@ export default function APM260CPage() {
                     <Table>
                       <TableHeader className="sticky top-0 z-10 bg-slate-100 dark:bg-slate-800 border-b border-slate-300 dark:border-slate-700 shadow-xs">
                         <TableRow className="text-[11px] text-slate-700 dark:text-slate-300 font-semibold uppercase tracking-wider divide-x divide-slate-200 dark:divide-slate-700 bg-slate-100 dark:bg-slate-800">
+                          <TableHead className="w-10 text-center px-1 py-1.5 text-[11px] bg-slate-100 dark:bg-slate-800">ลำดับ</TableHead>
+                          <TableHead className="w-14 text-center px-1 py-1.5 text-[11px] font-bold text-slate-700 dark:text-slate-300 bg-slate-100 dark:bg-slate-800">เลือก (S)</TableHead>
                           <TableHead className="w-12 text-center px-1 py-1.5 text-[11px] bg-slate-100 dark:bg-slate-800">แผนก</TableHead>
                           <TableHead className="w-10 text-center px-1 py-1.5 text-[11px] bg-slate-100 dark:bg-slate-800">ปี</TableHead>
                           <TableHead className="w-28 text-center px-1.5 py-1.5 text-[11px] font-bold text-blue-800 dark:text-blue-300 bg-slate-100 dark:bg-slate-800">เลขที่ใบกำกับ</TableHead>
@@ -1946,7 +2058,7 @@ export default function APM260CPage() {
                           <TableHead className="w-20 text-right px-2 py-1.5 text-[11px] bg-slate-100 dark:bg-slate-800">ส่วนลด</TableHead>
                           <TableHead className="w-20 text-right px-2 py-1.5 text-[11px] bg-slate-100 dark:bg-slate-800">มัดจำ</TableHead>
                           <TableHead className="w-16 text-center px-1 py-1.5 text-[11px] font-bold text-slate-700 dark:text-slate-300 bg-slate-100 dark:bg-slate-800">V.A.T. (Y/N)</TableHead>
-                          <TableHead className="w-24 text-center px-1 py-1.5 text-[11px] font-semibold text-slate-800 dark:text-slate-200 bg-slate-100 dark:bg-slate-800">ประเภทภาษีหัก</TableHead>
+                          <TableHead className="w-28 text-center px-1 py-1.5 text-[11px] font-semibold text-slate-800 dark:text-slate-200 bg-slate-100 dark:bg-slate-800">ประเภทเงินได้ (Type ภ.ง.ด.)</TableHead>
                           <TableHead className="w-36 text-left px-2 py-1.5 text-[11px] font-semibold text-slate-800 dark:text-slate-200 bg-slate-100 dark:bg-slate-800">รายละเอียดประเภทภาษีหัก</TableHead>
                           <TableHead className="w-20 text-right px-2 py-1.5 text-[11px] text-slate-700 dark:text-slate-300 bg-slate-100 dark:bg-slate-800">หัก ณ ที่จ่าย (%)</TableHead>
                           <TableHead className="w-24 text-right px-2 py-1.5 text-[11px] text-amber-700 font-semibold bg-slate-100 dark:bg-slate-800">ภาษีหัก ณ ที่จ่าย</TableHead>
@@ -1957,14 +2069,14 @@ export default function APM260CPage() {
                       <TableBody className="text-xs divide-y divide-slate-200 dark:divide-slate-800">
                         {loadingSubfile ? (
                           <TableRow>
-                            <TableCell colSpan={14} className="text-center py-12 text-slate-400">
+                            <TableCell colSpan={16} className="text-center py-12 text-slate-400">
                               <RefreshCw className="h-5 w-5 animate-spin mx-auto text-blue-500 mb-2" />
                               <span>กำลังดึงรายการใบกำกับภาษีจาก BIKYM1...</span>
                             </TableCell>
                           </TableRow>
                         ) : subfileInvoices.length === 0 ? (
                           <TableRow>
-                            <TableCell colSpan={14} className="text-center py-12 text-slate-400">
+                            <TableCell colSpan={16} className="text-center py-12 text-slate-400">
                               <div className="flex flex-col items-center justify-center gap-2">
                                 <ShoppingCart className="w-7 h-7 text-slate-300 dark:text-slate-600" />
                                 <span className="font-medium text-slate-500">
@@ -1987,42 +2099,57 @@ export default function APM260CPage() {
                           </TableRow>
                         ) : (
                           subfileInvoices.map((inv, idx) => {
-                            const isPaying = (inv.amount_to_pay || 0) > 0
+                            const isSelected = inv.selected
                             return (
                               <TableRow
                                 key={`sfl-inv-${inv.invoice_no}-${idx}`}
                                 className={`transition-colors divide-x divide-slate-100 dark:divide-slate-800/60 ${
-                                  isPaying
+                                  isSelected
                                     ? "bg-blue-50/60 dark:bg-blue-950/30"
-                                    : "hover:bg-slate-50/70"
+                                    : "hover:bg-slate-50/70 opacity-60"
                                 }`}
                               >
-                                {/* 1. แผนก */}
+                                {/* 1. ลำดับ */}
+                                <TableCell className="text-center font-mono py-1 text-slate-500">
+                                  {idx + 1}
+                                </TableCell>
+
+                                {/* 2. เลือก (S) */}
+                                <TableCell className="text-center py-1">
+                                  <input
+                                    type="checkbox"
+                                    checked={inv.selected}
+                                    onChange={() => toggleSelectInvoice(inv.invoice_no)}
+                                    className="w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer align-middle"
+                                  />
+                                </TableCell>
+
+                                {/* 3. แผนก */}
                                 <TableCell className="text-center font-mono py-1">
                                   {inv.dept_code}
                                 </TableCell>
 
-                                {/* 2. ปี */}
+                                {/* 4. ปี */}
                                 <TableCell className="text-center font-mono py-1">
                                   {inv.fiscal_year}
                                 </TableCell>
 
-                                {/* 3. เลขที่ใบกำกับ */}
+                                {/* 5. เลขที่ใบกำกับ */}
                                 <TableCell className="text-center font-mono font-bold text-blue-700 dark:text-blue-400 py-1">
                                   {inv.invoice_no}
                                 </TableCell>
 
-                                {/* 4. จำนวนเงิน (Amount Bht) */}
+                                {/* 6. จำนวนเงิน (Amount Bht) */}
                                 <TableCell className="text-right font-mono py-1 text-slate-700 dark:text-slate-300">
                                   {formatCurrency(inv.amount || inv.balance)}
                                 </TableCell>
 
-                                {/* 5. ยอดหนี้คงเหลือ (Balance Bht) */}
+                                {/* 7. ยอดหนี้คงเหลือ (Balance Bht) */}
                                 <TableCell className="text-right font-mono py-1 text-slate-700 dark:text-slate-300">
                                   {formatCurrency(inv.balance)}
                                 </TableCell>
 
-                                {/* 6. ยอดตัดจ่าย (Amount To Pay with AS/400 Edit Code) */}
+                                {/* 8. ยอดตัดจ่าย (Amount To Pay with AS/400 Edit Code) */}
                                 <TableCell className="text-right py-1 px-1">
                                   <EditCodeAmountInput
                                     value={inv.amount_to_pay}
@@ -2031,7 +2158,7 @@ export default function APM260CPage() {
                                   />
                                 </TableCell>
 
-                                {/* 7. ส่วนลด (with Edit Code) */}
+                                {/* 9. ส่วนลด (with Edit Code) */}
                                 <TableCell className="text-right py-1 px-1">
                                   <EditCodeAmountInput
                                     value={inv.discount || 0}
@@ -2040,7 +2167,7 @@ export default function APM260CPage() {
                                   />
                                 </TableCell>
 
-                                {/* 8. มัดจำ (with Edit Code) */}
+                                {/* 10. มัดจำ (with Edit Code) */}
                                 <TableCell className="text-right py-1 px-1">
                                   <EditCodeAmountInput
                                     value={inv.prepaid || 0}
@@ -2049,56 +2176,60 @@ export default function APM260CPage() {
                                   />
                                 </TableCell>
 
-                                {/* 9. V.A.T. (Y/N) - Output Only ตาม AS/400 (DSPATR PR) */}
+                                {/* 11. V.A.T. (Y/N) - Output Only ตาม AS/400 (DSPATR PR) */}
                                 <TableCell className="text-center font-mono font-bold text-xs py-1 text-slate-700 dark:text-slate-300">
                                   {inv.vat_flag || "Y"}
                                 </TableCell>
 
-                                {/* 10. ประเภทภาษีหัก (Type in AS/400 SCRN03 Image 4) */}
+                                {/* 12. ประเภทเงินได้ (Type ภ.ง.ด.) - ช่องว่างเมื่อเลือก N */}
                                 <TableCell className="text-center py-1 px-1">
-                                  <select
-                                    value={inv.wht_type_code || "02"}
-                                    onChange={(e) => handleUpdateRowWhtType(inv.invoice_no, e.target.value)}
-                                    className="h-6 w-24 text-left font-mono font-bold text-xs rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-blue-700 dark:text-blue-300 cursor-pointer focus:ring-1 focus:ring-blue-500 px-1"
-                                    title={inv.wht_type_name || "ประเภทภาษีหัก"}
-                                  >
-                                    {(lookups.wht_types && lookups.wht_types.length > 0
-                                      ? lookups.wht_types
-                                      : [
-                                          { code: "01", name: "ค่าจ้าง", rate: 3, label: "01 — ค่าจ้าง (3%)" },
-                                          { code: "02", name: "ค่าบริการ", rate: 5, label: "02 — ค่าบริการ (5%)" },
-                                          { code: "03", name: "ค่าเช่า", rate: 5, label: "03 — ค่าเช่า (5%)" },
-                                          { code: "04", name: "ค่าโฆษณา", rate: 2, label: "04 — ค่าโฆษณา (2%)" },
-                                          { code: "05", name: "ค่าเบี้ยประกัน", rate: 1, label: "05 — ค่าเบี้ยประกัน (1%)" },
-                                          { code: "06", name: "ค่านายหน้า", rate: 5, label: "06 — ค่านายหน้า (5%)" },
-                                          { code: "07", name: "ค่าขนส่ง", rate: 1, label: "07 — ค่าขนส่ง (1%)" },
-                                          { code: "08", name: "ค่าธรรมเนียม", rate: 3, label: "08 — ค่าธรรมเนียม (3%)" },
-                                          { code: "99", name: "ไม่มีหัก ณ.ที่จ่าย", rate: 0, label: "99 — ไม่มีหัก ณ.ที่จ่าย" }
-                                        ]
-                                    ).map(t => (
-                                      <option key={t.code} value={t.code} className="font-sans text-xs">
-                                        {("label" in t && t.label) ? t.label : `${t.code} — ${t.name}${t.rate ? ` (${t.rate}%)` : ""}`}
-                                      </option>
-                                    ))}
-                                  </select>
+                                  {formHeader.withholding_tax_flag === "Y" ? (
+                                    <select
+                                      value={inv.wht_type_code || "02"}
+                                      onChange={(e) => handleUpdateRowWhtType(inv.invoice_no, e.target.value)}
+                                      className="h-6 w-24 text-left font-mono font-bold text-xs rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-blue-700 dark:text-blue-300 cursor-pointer focus:ring-1 focus:ring-blue-500 px-1"
+                                      title={inv.wht_type_name || "ประเภทภาษีหัก"}
+                                    >
+                                      {(lookups.wht_types && lookups.wht_types.length > 0
+                                        ? lookups.wht_types
+                                        : [
+                                            { code: "01", name: "ค่าจ้าง", rate: 3, label: "01 — ค่าจ้าง (3%)" },
+                                            { code: "02", name: "ค่าบริการ", rate: 5, label: "02 — ค่าบริการ (5%)" },
+                                            { code: "03", name: "ค่าเช่า", rate: 5, label: "03 — ค่าเช่า (5%)" },
+                                            { code: "04", name: "ค่าโฆษณา", rate: 2, label: "04 — ค่าโฆษณา (2%)" },
+                                            { code: "05", name: "ค่าเบี้ยประกัน", rate: 1, label: "05 — ค่าเบี้ยประกัน (1%)" },
+                                            { code: "06", name: "ค่านายหน้า", rate: 5, label: "06 — ค่านายหน้า (5%)" },
+                                            { code: "07", name: "ค่าขนส่ง", rate: 1, label: "07 — ค่าขนส่ง (1%)" },
+                                            { code: "08", name: "ค่าธรรมเนียม", rate: 3, label: "08 — ค่าธรรมเนียม (3%)" },
+                                            { code: "99", name: "ไม่มีหัก ณ.ที่จ่าย", rate: 0, label: "99 — ไม่มีหัก ณ.ที่จ่าย" }
+                                          ]
+                                      ).map(t => (
+                                        <option key={t.code} value={t.code} className="font-sans text-xs">
+                                          {("label" in t && t.label) ? t.label : `${t.code} — ${t.name}${t.rate ? ` (${t.rate}%)` : ""}`}
+                                        </option>
+                                      ))}
+                                    </select>
+                                  ) : (
+                                    ""
+                                  )}
                                 </TableCell>
 
-                                {/* 11. รายละเอียดประเภทภาษีหัก */}
-                                <TableCell className="text-left font-sans text-xs py-1 px-2 text-slate-700 dark:text-slate-300 truncate max-w-[150px]" title={inv.wht_type_name || "ค่าบริการ"}>
-                                  {inv.wht_type_name || "ค่าบริการ"}
+                                {/* 13. รายละเอียดประเภทภาษีหัก - ช่องว่างเมื่อเลือก N */}
+                                <TableCell className="text-left font-sans text-xs py-1 px-2 text-slate-700 dark:text-slate-300 truncate max-w-[150px]" title={formHeader.withholding_tax_flag === "Y" ? (inv.wht_type_name || "ค่าบริการ") : ""}>
+                                  {formHeader.withholding_tax_flag === "Y" ? (inv.wht_type_name || "ค่าบริการ") : ""}
                                 </TableCell>
 
-                                {/* 12. หัก ณ ที่จ่าย (%) */}
+                                {/* 14. หัก ณ ที่จ่าย (%) - ช่องว่างเมื่อเลือก N */}
                                 <TableCell className="text-right font-mono py-1 text-slate-700 dark:text-slate-300">
-                                  {(inv.wht_rate || 0).toFixed(2)}
+                                  {formHeader.withholding_tax_flag === "Y" && (inv.wht_rate || 0) > 0 ? (inv.wht_rate || 0).toFixed(2) : ""}
                                 </TableCell>
 
-                                {/* 13. ภาษีหัก ณ ที่จ่าย */}
+                                {/* 15. ภาษีหัก ณ ที่จ่าย - ช่องว่างเมื่อเลือก N */}
                                 <TableCell className="text-right font-mono py-1 text-amber-700 font-semibold">
-                                  {formatCurrency(inv.wht_amount)}
+                                  {formHeader.withholding_tax_flag === "Y" && (inv.wht_amount || 0) > 0 ? formatCurrency(inv.wht_amount) : ""}
                                 </TableCell>
 
-                                {/* 14. ยอดจ่ายสุทธิ */}
+                                {/* 16. ยอดจ่ายสุทธิ */}
                                 <TableCell className="text-right font-mono font-bold py-1 text-emerald-700 dark:text-emerald-400">
                                   {formatCurrency(inv.net_amount)}
                                 </TableCell>
