@@ -733,7 +733,7 @@ function VendorDialog({ open, onOpenChange, editTarget, lookups, onSuccess }: Ve
                       setForm((prev) => ({
                         ...prev,
                         income_type: selectedCode,
-                        wht_rate: found ? found.tax_rate : prev.wht_rate,
+                        wht_rate: found ? found.tax_rate : 0.0,
                       }))
                     }}
                     className="w-full h-8 px-2 text-xs rounded border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200"
@@ -752,14 +752,11 @@ function VendorDialog({ open, onOpenChange, editTarget, lookups, onSuccess }: Ve
                     อัตราภาษีหัก ณ ที่จ่าย (%)
                   </label>
                   <Input
-                    type="number"
-                    step="0.01"
-                    min="0"
-                    max="100"
-                    value={form.wht_rate}
-                    onChange={(e) => setForm({ ...form, wht_rate: parseFloat(e.target.value) || 0.0 })}
-                    onFocus={(e) => e.target.select()}
-                    className="h-8 text-xs font-mono text-right"
+                    type="text"
+                    readOnly
+                    tabIndex={-1}
+                    value={Number(form.wht_rate || 0).toFixed(2)}
+                    className="h-8 text-xs font-mono text-right font-bold text-red-700 dark:text-red-400 bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 cursor-not-allowed select-none focus-visible:ring-0 [&:disabled]:[-webkit-text-fill-color:currentColor]"
                   />
                 </div>
               </div>
