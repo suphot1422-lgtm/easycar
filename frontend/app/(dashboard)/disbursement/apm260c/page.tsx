@@ -2047,7 +2047,6 @@ export default function APM260CPage() {
                     <Table>
                       <TableHeader className="sticky top-0 z-10 bg-slate-100 dark:bg-slate-800 border-b border-slate-300 dark:border-slate-700 shadow-xs">
                         <TableRow className="text-[11px] text-slate-700 dark:text-slate-300 font-semibold uppercase tracking-wider divide-x divide-slate-200 dark:divide-slate-700 bg-slate-100 dark:bg-slate-800">
-                          <TableHead className="w-10 text-center px-1 py-1.5 text-[11px] bg-slate-100 dark:bg-slate-800">ลำดับ</TableHead>
                           <TableHead className="w-14 text-center px-1 py-1.5 text-[11px] font-bold text-slate-700 dark:text-slate-300 bg-slate-100 dark:bg-slate-800">เลือก (S)</TableHead>
                           <TableHead className="w-12 text-center px-1 py-1.5 text-[11px] bg-slate-100 dark:bg-slate-800">แผนก</TableHead>
                           <TableHead className="w-10 text-center px-1 py-1.5 text-[11px] bg-slate-100 dark:bg-slate-800">ปี</TableHead>
@@ -2069,14 +2068,14 @@ export default function APM260CPage() {
                       <TableBody className="text-xs divide-y divide-slate-200 dark:divide-slate-800">
                         {loadingSubfile ? (
                           <TableRow>
-                            <TableCell colSpan={16} className="text-center py-12 text-slate-400">
+                            <TableCell colSpan={15} className="text-center py-12 text-slate-400">
                               <RefreshCw className="h-5 w-5 animate-spin mx-auto text-blue-500 mb-2" />
                               <span>กำลังดึงรายการใบกำกับภาษีจาก BIKYM1...</span>
                             </TableCell>
                           </TableRow>
                         ) : subfileInvoices.length === 0 ? (
                           <TableRow>
-                            <TableCell colSpan={16} className="text-center py-12 text-slate-400">
+                            <TableCell colSpan={15} className="text-center py-12 text-slate-400">
                               <div className="flex flex-col items-center justify-center gap-2">
                                 <ShoppingCart className="w-7 h-7 text-slate-300 dark:text-slate-600" />
                                 <span className="font-medium text-slate-500">
@@ -2109,12 +2108,7 @@ export default function APM260CPage() {
                                     : "hover:bg-slate-50/70 opacity-60"
                                 }`}
                               >
-                                {/* 1. ลำดับ */}
-                                <TableCell className="text-center font-mono py-1 text-slate-500">
-                                  {idx + 1}
-                                </TableCell>
-
-                                {/* 2. เลือก (S) */}
+                                {/* 1. เลือก (S) */}
                                 <TableCell className="text-center py-1">
                                   <input
                                     type="checkbox"
