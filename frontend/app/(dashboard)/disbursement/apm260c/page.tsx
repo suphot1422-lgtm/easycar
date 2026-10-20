@@ -365,6 +365,16 @@ export default function APM260CPage() {
       const res = await fetch(`${API_BASE}/api/v1/disbursement/apm260c/vendors/${targetVendor}/pending-invoices?company=${formHeader.company_code}&branch=${formHeader.branch_code}`)
       if (res.ok) {
         const d = await res.json()
+        if (d.vendor_name) {
+          setFormHeader(prev => ({
+            ...prev,
+            payee_name: d.vendor_name,
+            tax_id: d.tax_id || prev.tax_id,
+            address1: d.address1 || prev.address1,
+            address2: d.address2 || prev.address2,
+            bank_code: d.bank_code || prev.bank_code,
+          }))
+        }
         const defCode = d.default_income_type || ""
         const defFound = lookups.wht_types?.find(t => t.code === defCode)
         const defName = defFound ? defFound.name : ""

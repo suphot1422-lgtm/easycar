@@ -296,7 +296,6 @@ def get_disbursement_lookups(db: Session = Depends(get_db)):
         LEFT JOIN iszdta."BIKVM3" m3 ON TRIM(m1."VNOVM1") = TRIM(m3."VNOVM3")
         WHERE COALESCE(m1."STSVM1", 'A') = 'A'
         ORDER BY TRIM(m1."VNOVM1") ASC
-        LIMIT 500
     """)
     vendors = [
         {
@@ -506,19 +505,37 @@ def get_vendor_pending_invoices(
                 "bank_code": "",
             })
 
-    # Fetch vendor's default WHT income type from BIKVM3 (SSM120 Image 1)
+    # Fetch vendor's master data from BIKVM1 and BIKVM3
     v_sql = text("""
-        SELECT TRIM("TPIVM3") AS income_type, COALESCE("VPCVM3", 0) AS wht_rate
-        FROM iszdta."BIKVM3"
-        WHERE TRIM("VNOVM3") = :vno
+        SELECT 
+            TRIM(m1."TNMVM1") AS vendor_name,
+            TRIM(m1."TA1VM1") AS address1,
+            TRIM(m1."TA2VM1") AS address2,
+            TRIM(m3."TPIVM3") AS income_type,
+            COALESCE(m3."VPCVM3", 0) AS wht_rate,
+            TRIM(m3."TAXVM3") AS tax_id,
+            TRIM(m3."BNKVM3") AS bank_code
+        FROM iszdta."BIKVM1" m1
+        LEFT JOIN iszdta."BIKVM3" m3 ON TRIM(m1."VNOVM1") = TRIM(m3."VNOVM3")
+        WHERE TRIM(m1."VNOVM1") = :vno
         LIMIT 1
     """)
     v_row = db.execute(v_sql, {"vno": clean_vno}).mappings().fetchone()
+    vendor_name = (v_row["vendor_name"] if v_row and v_row["vendor_name"] else "").strip()
+    address1 = (v_row["address1"] if v_row and v_row["address1"] else "").strip()
+    address2 = (v_row["address2"] if v_row and v_row["address2"] else "").strip()
     default_income_type = (v_row["income_type"] if v_row and v_row["income_type"] else "").strip()
     default_wht_rate = float(v_row["wht_rate"]) if v_row and v_row["wht_rate"] else 0.0
+    tax_id = (v_row["tax_id"] if v_row and v_row["tax_id"] else "").strip()
+    bank_code = (v_row["bank_code"] if v_row and v_row["bank_code"] else "").strip()
 
     return {
         "vendor_code": clean_vno,
+        "vendor_name": vendor_name,
+        "address1": address1,
+        "address2": address2,
+        "tax_id": tax_id,
+        "bank_code": bank_code,
         "default_income_type": default_income_type,
         "default_wht_rate": default_wht_rate,
         "count": len(items),
