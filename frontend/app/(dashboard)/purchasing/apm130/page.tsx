@@ -1034,7 +1034,7 @@ export default function APM130Page() {
   }
 
   return (
-    <div className={`flex flex-col ${viewMode === "list" ? "h-full overflow-hidden" : "min-h-screen"} bg-slate-50 dark:bg-slate-950 font-sans`}>
+    <div className="flex flex-col h-full overflow-hidden bg-slate-50 dark:bg-slate-950 font-sans">
       
       {/* ─────────────────────────────────────────────────────────────
           SCREEN 1: ผังรายการใบรับสินค้า (Bounded Viewport & Locked Footer per Rule 12)
@@ -1454,23 +1454,24 @@ export default function APM130Page() {
           SCREEN 2: หน้าบันทึกรับสินค้า อ้างถึงใบสั่งซื้อ (Process Delivery Note)
       ───────────────────────────────────────────────────────────── */}
       {viewMode === "detail" && (
-        <div className="flex-1 p-4 max-w-[1600px] w-full mx-auto space-y-4">
+        <div className="flex flex-col h-full bg-background overflow-hidden text-xs">
           
-          {/* Top Bar with Return Action */}
-          <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
+          {/* Top Bar with Return Action (shrink-0) */}
+          <div className="bg-card border-b border-border px-4 py-2 flex items-center justify-between shrink-0">
             <div className="flex items-center gap-3">
               <Button
                 variant="outline"
                 size="sm"
                 onClick={() => setViewMode("list")}
-                className="h-9 gap-1.5 text-xs text-slate-700 dark:text-slate-200"
+                className="h-8 gap-1.5 text-xs text-slate-700 dark:text-slate-200"
               >
-                <ArrowLeft className="h-4 w-4" />
+                <ArrowLeft className="h-3.5 w-3.5" />
                 กลับหน้ารายการ (F12)
               </Button>
+              <div className="h-4 w-px bg-slate-300 dark:bg-slate-700" />
               <div>
-                <h1 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                  <PackageCheck className="h-5 w-5 text-rose-600" />
+                <h1 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                  <PackageCheck className="h-4 w-4 text-rose-600" />
                   {isEditMode ? `แก้ไขใบรับสินค้า #${formReceiptNo}` : "ใบรับสินค้าอ้างใบสั่งซื้อ (APM130)"}
                   {isEditMode && (
                     <Badge
@@ -1484,9 +1485,6 @@ export default function APM130Page() {
                     </Badge>
                   )}
                 </h1>
-                <p className="text-xs text-slate-500">
-                  ระบบบันทึกและพิมพ์ใบรับสินค้า AS/400 (BIKOM4) พร้อมตัดยอดค้างรับในใบสั่งซื้อ (BIKOM3)
-                </p>
               </div>
             </div>
 
@@ -1500,24 +1498,26 @@ export default function APM130Page() {
             </div>
           </div>
 
-          {/* Section 1: ข้อมูลหลักและข้อมูลใบส่งของ/ใบกำกับภาษี (SCRN04 & SCRN07) */}
-          <div className="bg-white dark:bg-slate-900 p-4 rounded-lg border border-slate-200 dark:border-slate-800 shadow-sm space-y-4 text-xs">
-            <div className="font-bold text-slate-800 dark:text-slate-200 border-b pb-2 flex items-center justify-between">
-              <span>1. ข้อมูลหัวเอกสารและใบส่งของ / ใบกำกับภาษี (AS/400 SCRN04 & SCRN07)</span>
-              {formStatus !== "I" && (
-                <Button
-                  size="sm"
-                  onClick={() => {
-                    fetchPendingPOs(formVendorCode)
-                    setIsPOSelectModalOpen(true)
-                  }}
-                  className="h-7 bg-blue-600 hover:bg-blue-700 text-white gap-1 text-xs"
-                >
-                  <Plus className="h-3.5 w-3.5" />
-                  เลือกใบสั่งซื้อที่ค้างรับ (Select PO)
-                </Button>
-              )}
-            </div>
+          {/* Main Body (flex-1 min-h-0 flex flex-col p-3 gap-2 overflow-hidden) */}
+          <div className="flex-1 min-h-0 flex flex-col gap-2 p-3 overflow-hidden">
+            {/* Section 1: ข้อมูลหลักและข้อมูลใบส่งของ/ใบกำกับภาษี (SCRN04 & SCRN07) (shrink-0) */}
+            <div className="bg-white dark:bg-slate-900 p-3 rounded-lg border border-slate-200 dark:border-slate-800 shadow-xs space-y-2.5 text-xs shrink-0">
+              <div className="font-bold text-slate-800 dark:text-slate-200 border-b pb-2 flex items-center justify-between">
+                <span>1. ข้อมูลหัวเอกสารและใบส่งของ / ใบกำกับภาษี (AS/400 SCRN04 & SCRN07)</span>
+                {formStatus !== "I" && (
+                  <Button
+                    size="sm"
+                    onClick={() => {
+                      fetchPendingPOs(formVendorCode)
+                      setIsPOSelectModalOpen(true)
+                    }}
+                    className="h-7 bg-blue-600 hover:bg-blue-700 text-white gap-1 text-xs"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    เลือกใบสั่งซื้อที่ค้างรับ (Select PO)
+                  </Button>
+                )}
+              </div>
 
             <div className="grid grid-cols-1 md:grid-cols-4 lg:grid-cols-6 gap-3">
               {/* Document Code */}
@@ -1776,9 +1776,9 @@ export default function APM130Page() {
           {/* ─────────────────────────────────────────────────────────────
               CARD 2: 2-TAB WORKFLOW (1. รายการสินค้าที่ตัดรับเข้าคลัง / 2. การลงบัญชีแยกประเภท G/L)
           ───────────────────────────────────────────────────────────── */}
-          <div className="bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+          <div className="flex-1 min-h-0 flex flex-col bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 shadow-xs overflow-hidden">
             {/* Tab Navigation Bar matching APM260C */}
-            <div className="px-3 pt-2 bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-700 flex flex-wrap items-center justify-between gap-2">
+            <div className="px-3 pt-2 bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-700 flex flex-wrap items-center justify-between gap-2 shrink-0">
               <div className="flex items-center gap-1">
                 {/* Tab 1: รายการสินค้าที่ตัดรับเข้าคลัง */}
                 <button
@@ -1848,8 +1848,8 @@ export default function APM130Page() {
 
             {/* TAB 1: รายการสินค้าที่ตัดรับเข้าคลัง */}
             {formTab === "items" && (
-              <div>
-                <div className="overflow-x-auto p-1">
+              <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
+                <div className="flex-1 min-h-0 overflow-auto p-1">
                   <Table className="text-xs">
                     <TableHeader className="bg-slate-100 dark:bg-slate-800">
                       <TableRow>
@@ -2007,7 +2007,7 @@ export default function APM130Page() {
                 </div>
 
                 {/* Total Calculations Box */}
-                <div className="p-4 bg-slate-50 dark:bg-slate-800/60 border-t border-slate-200 dark:border-slate-800 flex flex-col md:flex-row items-end justify-between gap-4 text-xs">
+                <div className="shrink-0 p-3 bg-slate-50 dark:bg-slate-800/60 border-t border-slate-200 dark:border-slate-800 flex flex-col md:flex-row items-end justify-between gap-4 text-xs">
                   <div className="text-slate-500">
                     {calculatedNetAmount > 0 && (
                       <div>
@@ -2015,7 +2015,7 @@ export default function APM130Page() {
                       </div>
                     )}
                   </div>
-                  <div className="w-full md:w-80 space-y-1.5 font-mono">
+                  <div className="w-full md:w-80 space-y-1 font-mono">
                     <div className="flex justify-between text-slate-600 dark:text-slate-400">
                       <span>มูลค่าสินค้าก่อนภาษี:</span>
                       <span>{formatCurrency(calculatedBeforeVat)} บาท</span>
@@ -2037,8 +2037,8 @@ export default function APM130Page() {
 
             {/* TAB 2: การลงบัญชีแยกประเภท (G/L - GSKGT1) */}
             {formTab === "gl" && (
-              <div>
-                <div className="p-3 bg-slate-50 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-700 flex flex-wrap items-center justify-between gap-3">
+              <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
+                <div className="shrink-0 p-2.5 px-4 bg-slate-50 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-700 flex flex-wrap items-center justify-between gap-3">
                   <div className="flex items-center gap-2">
                     <Badge variant="outline" className="bg-emerald-50 text-emerald-700 border-emerald-300 text-[11px]">
                       ✓ ยอดเดบิต/เครดิตสมดุล (Balanced Dr = Cr)
@@ -2061,9 +2061,9 @@ export default function APM130Page() {
                 </div>
 
                 {/* GL Distribution Table matching APM260 / APM270 100% Thai Column Headers */}
-                <div className="overflow-x-auto">
+                <div className="flex-1 min-h-0 overflow-auto">
                   <Table>
-                    <TableHeader className="bg-slate-100 dark:bg-slate-800 border-b border-slate-300 dark:border-slate-700">
+                    <TableHeader className="bg-slate-100 dark:bg-slate-800 border-b border-slate-300 dark:border-slate-700 sticky top-0 z-10">
                       <TableRow className="text-[11px] text-slate-700 dark:text-slate-300 font-semibold uppercase tracking-wider divide-x divide-slate-200 dark:divide-slate-700">
                         <TableHead className="w-14 text-center px-1 py-1.5 text-[11px]">ลำดับ (RC)</TableHead>
                         <TableHead className="w-14 text-center px-1 py-1.5 text-[11px]">ข้อ (SQ)</TableHead>
@@ -2113,7 +2113,7 @@ export default function APM130Page() {
                 </div>
 
                 {/* GL Summary Footer */}
-                <div className="p-3 bg-slate-50 dark:bg-slate-800/60 border-t border-slate-200 dark:border-slate-700 flex flex-wrap justify-between items-center gap-2 text-xs">
+                <div className="shrink-0 p-2.5 px-4 bg-slate-50 dark:bg-slate-800/60 border-t border-slate-200 dark:border-slate-700 flex flex-wrap justify-between items-center gap-2 text-xs">
                   <span className="text-slate-500 text-[11px]">
                     {formDocCode === "611" 
                       ? "* ระบบผูกผังบัญชีรถยนต์อัตโนมัติ: เดบิตสต็อกรถยนต์ (0-7-21-01 / 9-1-11-01) • ภาษีซื้อ 7% (5-4-10-00) • เครดิตเจ้าหนี้การค้า (5-3-01-00)"
@@ -2128,66 +2128,67 @@ export default function APM130Page() {
               </div>
             )}
           </div>
+        </div>
 
-            {/* Detail Action Footer */}
-            <div className="bg-card border-t border-border p-3 rounded-lg flex items-center justify-between shadow-xs">
-              <div className="flex items-center gap-2">
-                {formStatus !== "I" && (
-                  <Button
-                    size="sm"
-                    disabled={submitting || receiveLines.length === 0}
-                    onClick={handleSaveReceipt}
-                    className="h-8 bg-emerald-600 hover:bg-emerald-700 text-white font-medium text-xs gap-1.5 shadow-xs"
-                  >
-                    <Check className="h-3.5 w-3.5" />
-                    {submitting ? "กำลังบันทึก..." : (isEditMode ? "บันทึกการแก้ไข (Enter)" : "บันทึกรับสินค้า (Enter)")}
-                  </Button>
-                )}
+        {/* Detail Action Footer — PINNED AT BOTTOM */}
+        <div className="shrink-0 bg-card border-t border-border px-4 py-2 flex items-center justify-between shadow-xs">
+          <div className="flex items-center gap-2">
+            {formStatus !== "I" && (
+              <Button
+                size="sm"
+                disabled={submitting || receiveLines.length === 0}
+                onClick={handleSaveReceipt}
+                className="h-8 bg-emerald-600 hover:bg-emerald-700 text-white font-medium text-xs gap-1.5 shadow-xs"
+              >
+                <Check className="h-3.5 w-3.5" />
+                {submitting ? "กำลังบันทึก..." : (isEditMode ? "บันทึกการแก้ไข (Enter)" : "บันทึกรับสินค้า (Enter)")}
+              </Button>
+            )}
 
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setIsPrintModalOpen(true)}
-                  className="h-8 text-xs gap-1.5 text-slate-700 dark:text-slate-200"
-                >
-                  <Printer className="h-3.5 w-3.5 text-indigo-500" />
-                  พิมพ์ใบรับสินค้า (F2)
-                </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setIsPrintModalOpen(true)}
+              className="h-8 text-xs gap-1.5 text-slate-700 dark:text-slate-200"
+            >
+              <Printer className="h-3.5 w-3.5 text-indigo-500" />
+              พิมพ์ใบรับสินค้า (F2)
+            </Button>
 
-                {isEditMode && formStatus !== "I" && (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => setIsCancelModalOpen(true)}
-                    className="h-8 text-xs gap-1.5 text-rose-600 border-rose-200 hover:bg-rose-50"
-                  >
-                    <XCircle className="h-3.5 w-3.5" />
-                    ยกเลิกใบรับสินค้า (F21)
-                  </Button>
-                )}
+            {isEditMode && formStatus !== "I" && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setIsCancelModalOpen(true)}
+                className="h-8 text-xs gap-1.5 text-rose-600 border-rose-200 hover:bg-rose-50"
+              >
+                <XCircle className="h-3.5 w-3.5" />
+                ยกเลิกใบรับสินค้า (F21)
+              </Button>
+            )}
 
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setViewMode("list")}
-                  className="h-8 text-xs text-slate-600"
-                >
-                  ย้อนกลับ (F12)
-                </Button>
-              </div>
-
-              <div>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setViewMode("list")}
-                  className="h-8 px-3 text-xs text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 border-slate-300 font-medium"
-                >
-                  ออก (F3)
-                </Button>
-              </div>
-            </div>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setViewMode("list")}
+              className="h-8 text-xs text-slate-600"
+            >
+              ย้อนกลับ (F12)
+            </Button>
           </div>
+
+          <div>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setViewMode("list")}
+              className="h-8 px-3 text-xs text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 border-slate-300 font-medium"
+            >
+              ออก (F3)
+            </Button>
+          </div>
+        </div>
+      </div>
       )}
 
 

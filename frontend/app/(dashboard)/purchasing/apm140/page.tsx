@@ -6,7 +6,7 @@ import {
   Search, RefreshCw, ArrowLeft,
   ChevronLeft, ChevronRight, Check, XCircle,
   Printer, AlertTriangle, Eye, Plus, Download,
-  Truck, PackageCheck, FileText, Trash2, Building2, ShoppingCart
+  Truck, PackageCheck, FileText, Trash2, Building2, ShoppingCart, Layers
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -22,6 +22,19 @@ import { cn, formatCurrency, thaiBahtText } from "@/lib/utils"
 import { exportReportToExcel } from "@/lib/report-exporter"
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || "https://opensoft.aimar.cloud"
+
+interface GLLine {
+  rc_no: number
+  sq_no: number
+  prefix_code: string
+  account_code: string
+  account_name: string
+  description: string
+  cheque_no?: string
+  debit: number
+  credit: number
+  status: string
+}
 
 function calculateDueDate(receiptDateStr: string, days: number): string {
   if (!receiptDateStr || !days) return receiptDateStr || ""
@@ -164,6 +177,10 @@ export default function APM140Page() {
   const [formWarehouse, setFormWarehouse] = useState("W01")
   const [formCurrencyType, setFormCurrencyType] = useState("BHT")
   const [formExchangeRate, setFormExchangeRate] = useState(1.0000)
+
+  // 2-Tab Workflow & GL Distribution (AS/400 GSKGT1 matching APM130 ภาพที่ 2-3)
+  const [formTab, setFormTab] = useState<"items" | "gl">("items")
+  const [glLines, setGlLines] = useState<GLLine[]>([])
 
   // Quick Table Search
   const [itemSearchText, setItemSearchText] = useState("")
@@ -325,6 +342,8 @@ export default function APM140Page() {
     setFormExchangeRate(1.0000)
     setItemSearchText("")
     setFormLines([createDefaultBlankLine("W01")])
+    setFormTab("items")
+    setGlLines([])
     setViewMode("detail")
   }
 
@@ -385,6 +404,8 @@ export default function APM140Page() {
       console.error(err)
     } finally {
       setLoading(false)
+      setFormTab("items")
+      setGlLines([])
       setViewMode("detail")
     }
   }
@@ -664,6 +685,167 @@ export default function APM140Page() {
   const calculatedSubtotal = calculatedBeforeVat
   const calculatedTotalAmount = calculatedNetAmount
 
+  // ── Auto-generate G/L Distribution (AS/400 GSKGT1 matching APM130 ภาพที่ 2-3) ──
+  useEffect(() => {
+    if (viewMode !== "detail") return
+
+    const prefix = `${formBranch}-${formDeptCode}`
+    const vendorShort = (formVendorName || "").split(" ")[0] || formVendorCode || ""
+    const firstLine = formLines[0]
+    const narrative = `INV.${formTaxInvoiceNo || "-"} ,${firstLine?.chassis_no || firstLine?.item_code || "-"},${vendorShort}`
+
+    const beforeVat = calculatedBeforeVat
+    const vat = calculatedVatAmount
+    const net = calculatedNetAmount
+
+    if (beforeVat <= 0 && net <= 0) {
+      setGlLines([])
+      return
+    }
+
+    if (formDocCode === "611") {
+      // 🚗 AS/400 DCD 405 (รับรถยนต์ / Car)
+      const lines: GLLine[] = [
+        {
+          rc_no: 1,
+          sq_no: 1,
+          prefix_code: prefix,
+          account_code: "0-7-21-01",
+          account_name: "สินค้ารถยนต์ในสต็อก / สินค้าระหว่างทาง",
+          description: narrative,
+          debit: beforeVat,
+          credit: 0,
+          status: "ปกติ",
+        },
+        {
+          rc_no: 2,
+          sq_no: 1,
+          prefix_code: prefix,
+          account_code: "9-1-21-01",
+          account_name: "ต้นทุนส่งมอบรถยนต์",
+          description: narrative,
+          debit: 0,
+          credit: beforeVat,
+          status: "ปกติ",
+        },
+        {
+          rc_no: 3,
+          sq_no: 1,
+          prefix_code: prefix,
+          account_code: "9-1-11-01",
+          account_name: "สต็อกรถยนต์สำเร็จรูป",
+          description: narrative,
+          debit: beforeVat,
+          credit: 0,
+          status: "ปกติ",
+        },
+      ]
+
+      if (vat > 0) {
+        lines.push({
+          rc_no: 4,
+          sq_no: 1,
+          prefix_code: prefix,
+          account_code: "5-4-10-00",
+          account_name: "ภาษีซื้อ 7%",
+          description: narrative,
+          debit: vat,
+          credit: 0,
+          status: "ปกติ",
+        })
+        lines.push({
+          rc_no: 5,
+          sq_no: 1,
+          prefix_code: prefix,
+          account_code: "5-3-01-00",
+          account_name: `เจ้าหนี้การค้า ${vendorShort}`,
+          description: narrative,
+          debit: 0,
+          credit: net,
+          status: "ปกติ",
+        })
+      } else {
+        lines.push({
+          rc_no: 4,
+          sq_no: 1,
+          prefix_code: prefix,
+          account_code: "5-3-01-00",
+          account_name: `เจ้าหนี้การค้า ${vendorShort}`,
+          description: narrative,
+          debit: 0,
+          credit: net,
+          status: "ปกติ",
+        })
+      }
+      setGlLines(lines)
+    } else {
+      // 📦 AS/400 DCD 404 (ทั่วไป / อุปกรณ์ / Non-PO)
+      const lines: GLLine[] = [
+        {
+          rc_no: 1,
+          sq_no: 1,
+          prefix_code: prefix,
+          account_code: "1-1-20-00",
+          account_name: "สินค้าคงคลังอะไหล่และอุปกรณ์",
+          description: narrative,
+          debit: beforeVat,
+          credit: 0,
+          status: "ปกติ",
+        },
+      ]
+
+      if (vat > 0) {
+        lines.push({
+          rc_no: 2,
+          sq_no: 1,
+          prefix_code: prefix,
+          account_code: "0-9-30-00",
+          account_name: "ภาษีซื้อ 7%",
+          description: narrative,
+          debit: vat,
+          credit: 0,
+          status: "ปกติ",
+        })
+        lines.push({
+          rc_no: 3,
+          sq_no: 1,
+          prefix_code: prefix,
+          account_code: "5-3-55-00",
+          account_name: `เจ้าหนี้การค้าทั่วไป ${vendorShort}`,
+          description: narrative,
+          debit: 0,
+          credit: net,
+          status: "ปกติ",
+        })
+      } else {
+        lines.push({
+          rc_no: 2,
+          sq_no: 1,
+          prefix_code: prefix,
+          account_code: "5-3-55-00",
+          account_name: `เจ้าหนี้การค้าทั่วไป ${vendorShort}`,
+          description: narrative,
+          debit: 0,
+          credit: net,
+          status: "ปกติ",
+        })
+      }
+      setGlLines(lines)
+    }
+  }, [
+    viewMode,
+    formLines,
+    formDocCode,
+    formBranch,
+    formDeptCode,
+    formVendorCode,
+    formVendorName,
+    formTaxInvoiceNo,
+    calculatedBeforeVat,
+    calculatedVatAmount,
+    calculatedNetAmount,
+  ])
+
   // Submit Create Receipt
   const handleSaveReceipt = async () => {
     if (!formVendorCode.trim()) {
@@ -834,7 +1016,7 @@ export default function APM140Page() {
   }
 
   return (
-    <div className={`flex flex-col ${viewMode === "list" ? "h-full overflow-hidden" : "min-h-screen pb-24"} bg-slate-50 dark:bg-slate-950 font-sans`}>
+    <div className="flex flex-col h-full overflow-hidden bg-slate-50 dark:bg-slate-950 font-sans">
       
       {/* ─────────────────────────────────────────────────────────────
           SCREEN 1: ผังรายการใบรับสินค้าไม่อ้างอิง PO (Bounded Viewport & Locked Footer per Rule 12)
@@ -1223,75 +1405,60 @@ export default function APM140Page() {
           SCREEN 2: หน้าบันทึกรับสินค้าไม่อ้างอิงใบสั่งซื้อ (Non-PO Goods Receipt)
       ───────────────────────────────────────────────────────────── */}
       {viewMode === "detail" && (
-        <div className="flex-1 p-4 max-w-[1600px] w-full mx-auto space-y-4">
+        <div className="flex flex-col h-full bg-background overflow-hidden text-xs">
           
-          {/* Top Bar with Return Action */}
-          <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
+          {/* Top Bar with Return Action (shrink-0) */}
+          <div className="bg-card border-b border-border px-4 py-2 flex items-center justify-between shrink-0">
             <div className="flex items-center gap-3">
               <Button
                 variant="outline"
                 size="sm"
                 onClick={() => setViewMode("list")}
-                className="h-8 text-xs gap-1.5"
+                className="h-8 gap-1.5 text-xs text-slate-700 dark:text-slate-200"
               >
                 <ArrowLeft className="h-3.5 w-3.5" />
-                ย้อนกลับหน้ารายการ (F12)
+                กลับหน้ารายการ (F12)
               </Button>
               <div className="h-4 w-px bg-slate-300 dark:bg-slate-700" />
-              <div className="flex items-center gap-2">
-                <span className="font-bold text-slate-800 dark:text-slate-200 text-sm">
-                  {isEditMode ? `ใบรับสินค้าไม่อ้างอิง PO #${formReceiptNo}` : "บันทึกรับสินค้าไม่อ้างอิงใบสั่งซื้อ (Non-PO Goods Receipt)"}
-                </span>
-                <Badge variant="outline" className="text-[11px] font-mono text-rose-600 bg-rose-500/10 border-rose-500/30">
-                  APM140
-                </Badge>
+              <div>
+                <h1 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                  <PackageCheck className="h-4 w-4 text-rose-600" />
+                  {isEditMode ? `แก้ไขใบรับสินค้า #${formReceiptNo}` : "บันทึกรับสินค้าไม่อ้างอิงใบสั่งซื้อ (APM140)"}
+                  {isEditMode && (
+                    <Badge
+                      variant={selectedReceiptItem?.status === "I" ? "destructive" : "outline"}
+                      className={cn(
+                        "ml-2 text-xs font-normal",
+                        selectedReceiptItem?.status !== "I" && "bg-emerald-50 text-emerald-700 border-emerald-300 dark:bg-emerald-950/40 dark:text-emerald-400"
+                      )}
+                    >
+                      {selectedReceiptItem?.status === "I" ? "สถานะ: ยกเลิก" : "สถานะ: ปกติ"}
+                    </Badge>
+                  )}
+                </h1>
               </div>
             </div>
 
             <div className="flex items-center gap-2">
-              <Button
-                size="sm"
-                disabled={submitting}
-                onClick={handleSaveReceipt}
-                className="h-8 bg-blue-600 hover:bg-blue-700 text-white font-medium text-xs gap-1.5 shadow-sm"
-              >
-                <Check className="h-3.5 w-3.5" />
-                {submitting ? "กำลังบันทึก..." : (isEditMode ? "บันทึกการแก้ไข (Enter)" : "บันทึก (Enter)")}
-              </Button>
-
-              {isEditMode && selectedReceiptItem?.status === "A" && (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setIsCancelModalOpen(true)}
-                  className="h-8 text-xs text-rose-600 border-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/40 gap-1.5"
-                >
-                  <XCircle className="h-3.5 w-3.5" />
-                  ยกเลิกใบรับสินค้านี้ (F4)
-                </Button>
-              )}
-              {isEditMode && (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setIsPrintModalOpen(true)}
-                  className="h-8 text-xs gap-1.5 text-indigo-600 border-indigo-200 hover:bg-indigo-50"
-                >
-                  <Printer className="h-3.5 w-3.5" />
-                  พิมพ์เอกสาร (PDF)
-                </Button>
-              )}
+              <Badge className="bg-blue-600 text-white text-xs">
+                {formDocCode === "611" ? "รับรถยนต์" : "รับอุปกรณ์/พิเศษ"}
+              </Badge>
+              <Badge variant="outline" className="text-xs font-mono">
+                งวดบัญชี {formReceiptDate ? formReceiptDate.slice(3) : "10/26"}
+              </Badge>
             </div>
           </div>
 
-          {/* Form Header Box (AS/400 APM140 - BIKPT1 Header per ERP Compact Form Standard h-7) */}
-          <div className="bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 p-4 shadow-sm space-y-3 text-xs">
-            <div className="font-semibold text-slate-800 dark:text-slate-200 border-b pb-2 flex items-center justify-between text-xs">
-              <div className="flex items-center gap-2">
-                <FileText className="h-4 w-4 text-rose-600" />
-                <span>1. ข้อมูลหัวเอกสารและใบส่งของ / ใบกำกับภาษี (AS/400 BIKPT1)</span>
+          {/* Main Body (flex-1 min-h-0 flex flex-col p-3 gap-2 overflow-hidden) */}
+          <div className="flex-1 min-h-0 flex flex-col gap-2 p-3 overflow-hidden">
+            {/* Form Header Box (AS/400 APM140 - BIKPT1 Header per ERP Compact Form Standard h-7) */}
+            <div className="bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 p-3 shadow-xs space-y-2 text-xs shrink-0">
+              <div className="font-semibold text-slate-800 dark:text-slate-200 border-b pb-1.5 flex items-center justify-between text-xs">
+                <div className="flex items-center gap-2">
+                  <FileText className="h-4 w-4 text-rose-600" />
+                  <span>1. ข้อมูลหัวเอกสารและใบส่งของ / ใบกำกับภาษี (AS/400 BIKPT1)</span>
+                </div>
               </div>
-            </div>
 
             {/* Row 1: Document / Company / Branch / Dept / Receipt No / Date (6 columns in 1 line on desktop) */}
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
@@ -1649,48 +1816,95 @@ export default function APM140Page() {
             </div>
           </div>
 
-          {/* Section 2: รายการสินค้าในใบรับ (ตาม AS/400 SCRCT1 & SCRDA1 เหมือน APM110) */}
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg shadow-sm overflow-hidden flex flex-col">
-            {/* Action & Search Bar above Table */}
-            <div className="px-4 py-2.5 bg-slate-50 dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 flex flex-wrap items-center justify-between gap-3 text-xs">
-              <div className="flex items-center gap-2">
-                <ShoppingCart className="w-4 h-4 text-blue-600" />
-                <span className="font-bold text-slate-800 dark:text-slate-200">
-                  2. รายการสินค้าในใบรับ (Items in Goods Receipt)
-                </span>
-                <Badge variant="outline" className="font-mono text-xs">
-                  {formLines.length} รายการ
-                </Badge>
+          {/* CARD 2: 2-TAB WORKFLOW (1. รายการสินค้าในใบรับ / 2. การลงบัญชีแยกประเภท G/L) */}
+          <div className="flex-1 min-h-0 flex flex-col bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 shadow-xs overflow-hidden">
+            {/* Tab Navigation Bar matching APM130 ภาพที่ 2-3 */}
+            <div className="px-3 pt-2 bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-700 flex flex-wrap items-center justify-between gap-2 shrink-0">
+              <div className="flex items-center gap-1">
+                {/* Tab 1: รายการสินค้าในใบรับ */}
+                <button
+                  type="button"
+                  onClick={() => setFormTab("items")}
+                  className={`flex items-center gap-2 px-4 py-2.5 text-xs font-bold border-b-2 transition-all cursor-pointer ${
+                    formTab === "items"
+                      ? "border-blue-600 text-blue-600 dark:text-blue-400 bg-white dark:bg-slate-900 rounded-t-md shadow-xs -mb-[1px]"
+                      : "border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
+                  }`}
+                >
+                  <PackageCheck className="w-4 h-4" />
+                  <span>รายการสินค้าในใบรับ</span>
+                  {formLines.length > 0 && (
+                    <span className="ml-1 px-2 py-0.5 text-[11px] rounded-full bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-300 font-mono font-semibold">
+                      {formLines.length}
+                    </span>
+                  )}
+                </button>
+
+                {/* Tab 2: การลงบัญชีแยกประเภท (G/L) */}
+                <button
+                  type="button"
+                  onClick={() => setFormTab("gl")}
+                  className={`flex items-center gap-2 px-4 py-2.5 text-xs font-bold border-b-2 transition-all cursor-pointer ${
+                    formTab === "gl"
+                      ? "border-emerald-600 text-emerald-600 dark:text-emerald-400 bg-white dark:bg-slate-900 rounded-t-md shadow-xs -mb-[1px]"
+                      : "border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
+                  }`}
+                >
+                  <Layers className="w-4 h-4" />
+                  <span>การลงบัญชีแยกประเภท (G/L)</span>
+                  {glLines.length > 0 && (
+                    <span className="ml-1 px-2 py-0.5 text-[11px] rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300 font-mono font-semibold">
+                      {glLines.length}
+                    </span>
+                  )}
+                </button>
               </div>
 
-              <div className="flex items-center gap-3">
-                <div className="flex items-center gap-1.5">
-                  <span className="text-slate-600 dark:text-slate-400">ค้นหา:</span>
-                  <Input
-                    value={itemSearchText}
-                    onChange={(e) => setItemSearchText(e.target.value)}
-                    placeholder="พิมพ์ค้นหาในตาราง..."
-                    className="h-7 text-xs w-48 bg-white dark:bg-slate-900 border-slate-300"
-                  />
+              {/* Right: Quick Totals & Add Line Item button */}
+              <div className="flex items-center gap-2 pb-1.5">
+                <div className="flex items-center gap-2 px-3 py-1 bg-fuchsia-50 dark:bg-fuchsia-950/40 border border-fuchsia-200 dark:border-fuchsia-800 rounded-md">
+                  <span className="text-[11px] font-semibold text-fuchsia-800 dark:text-fuchsia-300">
+                    ยอดรวมตัดรับสุทธิ:
+                  </span>
+                  <span className="font-mono font-bold text-xs text-fuchsia-700 dark:text-fuchsia-300">
+                    {formatCurrency(calculatedNetAmount)} บาท
+                  </span>
                 </div>
-                <div className="flex items-center gap-2">
+
+                {formTab === "items" && selectedReceiptItem?.status !== "I" && (
                   <Button
                     size="sm"
                     type="button"
                     onClick={() => handleOpenItemModal(formLines.length)}
-                    className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs h-7 px-3 flex items-center gap-1 font-medium"
+                    className="h-7 text-xs bg-emerald-600 hover:bg-emerald-700 text-white font-medium shadow-xs gap-1"
                   >
-                    <Plus className="w-3.5 h-3.5" />
-                    <span>+ เพิ่มรายการสินค้า</span>
+                    <Plus className="w-3.5 h-3.5" /> + เพิ่มรายการสินค้า
                   </Button>
-                </div>
+                )}
               </div>
             </div>
 
-            {/* Line Items Table (14 Columns matching APM110 exactly) */}
-            <div className="overflow-x-auto">
-              <Table className="w-full">
-                <TableHeader className="bg-slate-100 dark:bg-slate-800 border-b border-slate-300 dark:border-slate-700">
+            {/* TAB 1: รายการสินค้าในใบรับ */}
+            {formTab === "items" && (
+              <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
+                {/* Quick search bar inside tab */}
+                <div className="px-3 py-1.5 bg-slate-50/50 dark:bg-slate-800/40 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2 shrink-0">
+                  <span className="text-[11px] text-slate-500 font-medium">ตารางรายการสินค้า (AS/400 SCRCT1 & SCRDA1)</span>
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-[11px] text-slate-500">ค้นหาในตาราง:</span>
+                    <Input
+                      value={itemSearchText}
+                      onChange={(e) => setItemSearchText(e.target.value)}
+                      placeholder="พิมพ์ค้นหา..."
+                      className="h-6 text-xs w-44 bg-white dark:bg-slate-900 border-slate-300"
+                    />
+                  </div>
+                </div>
+
+                {/* Table */}
+                <div className="flex-1 min-h-0 overflow-auto">
+                  <Table className="w-full">
+                    <TableHeader className="bg-slate-100 dark:bg-slate-800 border-b border-slate-300 dark:border-slate-700 sticky top-0 z-10">
                   <TableRow className="text-[11px] text-slate-700 dark:text-slate-300 font-semibold uppercase tracking-wider divide-x divide-slate-200 dark:divide-slate-700">
                     <TableHead className="w-8 text-center px-0.5 py-1.5 text-[11px]">ลำดับ</TableHead>
                     <TableHead className="w-20 text-center px-1 py-1.5 text-[11px]">รหัสสินค้า</TableHead>
@@ -1902,117 +2116,189 @@ export default function APM140Page() {
               </Table>
             </div>
 
-            {/* Totals Summary Footer matching APM110 ภาพที่ 1 */}
-            <div className="bg-slate-50 dark:bg-slate-800/60 border-t border-slate-200 dark:border-slate-700 p-4">
-              <div className="flex flex-col md:flex-row items-center justify-between gap-4">
-                {/* Thai Baht text on Left */}
-                <div className="flex items-center gap-2">
-                  <span className="font-semibold text-slate-600 dark:text-slate-400 text-xs">จำนวนเงินตัวอักษร:</span>
-                  <span className="font-bold text-blue-700 dark:text-blue-300 text-xs sm:text-sm">
-                    ( {thaiBahtText(calculatedNetAmount)} )
-                  </span>
-                </div>
-
-                {/* 4 Summary Boxes on Right */}
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 w-full md:w-auto text-xs">
-                  <div className="flex flex-col gap-0.5 p-2 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-right">
-                    <span className="text-[10px] text-slate-500">
-                      มูลค่าสินค้าก่อนภาษี
-                    </span>
-                    <span className="font-mono font-bold text-xs text-slate-900 dark:text-slate-100">
-                      {formatCurrency(calculatedBeforeVat)}
-                    </span>
+                {/* Total Calculations Box (shrink-0) */}
+                <div className="shrink-0 p-3 bg-slate-50 dark:bg-slate-800/60 border-t border-slate-200 dark:border-slate-800 flex flex-col md:flex-row items-end justify-between gap-4 text-xs">
+                  <div className="text-slate-500">
+                    {calculatedNetAmount > 0 && (
+                      <div>
+                        จำนวนเงินตัวอักษร: <strong className="text-slate-800 dark:text-slate-200">{thaiBahtText(calculatedNetAmount)}</strong>
+                      </div>
+                    )}
                   </div>
-
-                  <div className="flex flex-col gap-0.5 p-2 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-right">
-                    <span className="text-[10px] text-slate-500">ส่วนลด</span>
-                    <span className="font-mono font-bold text-xs text-slate-900 dark:text-slate-100">
-                      0.00
-                    </span>
-                  </div>
-
-                  <div className="flex flex-col gap-0.5 p-2 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-right">
-                    <span className="text-[10px] text-slate-500">ภาษีมูลค่าเพิ่ม (7%)</span>
-                    <span className="font-mono font-bold text-xs text-slate-900 dark:text-slate-100">
-                      {formatCurrency(calculatedVatAmount)}
-                    </span>
-                  </div>
-
-                  <div className="flex flex-col gap-0.5 p-2 rounded bg-blue-50 dark:bg-blue-950/50 border border-blue-200 dark:border-blue-800 text-right">
-                    <span className="text-[10px] font-bold text-blue-800 dark:text-blue-300">รวมเงินทั้งสิ้น</span>
-                    <span className="font-mono font-black text-sm text-blue-700 dark:text-blue-300">
-                      {formatCurrency(calculatedNetAmount)}
-                    </span>
+                  <div className="w-full md:w-80 space-y-1 font-mono">
+                    <div className="flex justify-between text-slate-600 dark:text-slate-400">
+                      <span>มูลค่าสินค้าก่อนภาษี:</span>
+                      <span>{formatCurrency(calculatedBeforeVat)} บาท</span>
+                    </div>
+                    {formVatIncluded !== "N" && (
+                      <div className="flex justify-between text-slate-600 dark:text-slate-400">
+                        <span>ภาษีมูลค่าเพิ่ม ({formVatRate}%):</span>
+                        <span>{formatCurrency(calculatedVatAmount)} บาท</span>
+                      </div>
+                    )}
+                    <div className="flex justify-between text-sm font-bold text-slate-900 dark:text-white pt-1 border-t border-slate-300 dark:border-slate-700">
+                      <span>ยอดเงินรับสุทธิ:</span>
+                      <span className="text-blue-600 dark:text-blue-400">{formatCurrency(calculatedNetAmount)} บาท</span>
+                    </div>
                   </div>
                 </div>
               </div>
-            </div>
+            )}
+
+            {/* TAB 2: การลงบัญชีแยกประเภท (G/L - GSKGT1) */}
+            {formTab === "gl" && (
+              <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
+                <div className="shrink-0 p-2.5 px-4 bg-slate-50 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-700 flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex items-center gap-2">
+                    <Badge variant="outline" className="bg-emerald-50 text-emerald-700 border-emerald-300 text-[11px]">
+                      ✓ ยอดเดบิต/เครดิตสมดุล (Balanced Dr = Cr)
+                    </Badge>
+                    <span className="text-xs text-slate-500">
+                      บันทึกเข้าผังบัญชีอัตโนมัติ (AS/400 ตาราง <strong>GSKGT1</strong> รหัสเอกสาร <strong>{formDocCode === "611" ? "405 (รถยนต์)" : "404 (ทั่วไป/อุปกรณ์)"}</strong>)
+                    </span>
+                  </div>
+
+                  <div className="flex items-center gap-3 text-xs font-mono">
+                    <span className="text-slate-500">รหัสเอกสาร G/L:</span>
+                    <span className="font-bold text-blue-700 dark:text-blue-400">
+                      {formDocCode === "611" ? "405" : "404"}
+                    </span>
+                    <span className="text-slate-500 ml-2">เลขที่ใบรับ:</span>
+                    <span className="font-bold text-slate-800 dark:text-slate-200">
+                      {formReceiptNo || "(ระบบรันอัตโนมัติ)"}
+                    </span>
+                  </div>
+                </div>
+
+                {/* GL Distribution Table matching APM130 ภาพที่ 3 */}
+                <div className="flex-1 min-h-0 overflow-auto">
+                  <Table>
+                    <TableHeader className="bg-slate-100 dark:bg-slate-800 border-b border-slate-300 dark:border-slate-700 sticky top-0 z-10">
+                      <TableRow className="text-[11px] text-slate-700 dark:text-slate-300 font-semibold uppercase tracking-wider divide-x divide-slate-200 dark:divide-slate-700">
+                        <TableHead className="w-14 text-center px-1 py-1.5 text-[11px]">ลำดับ (RC)</TableHead>
+                        <TableHead className="w-14 text-center px-1 py-1.5 text-[11px]">ข้อ (SQ)</TableHead>
+                        <TableHead className="w-24 text-center px-1.5 py-1.5 text-[11px]">รหัสสาขา/แผนก</TableHead>
+                        <TableHead className="w-28 text-center px-1.5 py-1.5 text-[11px]">รหัสบัญชี</TableHead>
+                        <TableHead className="min-w-[220px] text-left px-2 py-1.5 text-[11px]">ชื่อบัญชี / คำอธิบาย (G/L Narrative)</TableHead>
+                        <TableHead className="w-32 text-right px-2 py-1.5 text-[11px] font-bold text-slate-800 dark:text-slate-100">เดบิต (Dr)</TableHead>
+                        <TableHead className="w-32 text-right px-2 py-1.5 text-[11px] font-bold text-slate-800 dark:text-slate-100">เครดิต (Cr)</TableHead>
+                        <TableHead className="w-16 text-center px-1 py-1.5 text-[11px]">สถานะ</TableHead>
+                      </TableRow>
+                    </TableHeader>
+
+                    <TableBody className="text-xs divide-y divide-slate-200 dark:divide-slate-800">
+                      {glLines.length === 0 ? (
+                        <TableRow>
+                          <TableCell colSpan={8} className="text-center py-12 text-slate-400">
+                            ยังไม่มีรายการลงบัญชี (ระบบจะคำนวณและแสดงอัตโนมัติเมื่อระบุรายการสินค้า)
+                          </TableCell>
+                        </TableRow>
+                      ) : (
+                        glLines.map((g, idx) => (
+                          <TableRow key={`gl-row-${idx}`} className="divide-x divide-slate-100 dark:divide-slate-800/60 hover:bg-slate-50/70">
+                            <TableCell className="text-center font-mono py-1.5 px-1 text-slate-500">{g.rc_no}</TableCell>
+                            <TableCell className="text-center font-mono py-1.5 px-1 text-slate-500">{g.sq_no}</TableCell>
+                            <TableCell className="text-center font-mono font-semibold py-1.5">{g.prefix_code}</TableCell>
+                            <TableCell className="text-center font-mono font-bold text-blue-700 dark:text-blue-400 py-1.5">{g.account_code}</TableCell>
+                            <TableCell className="py-1.5 px-2">
+                              <div className="font-medium text-slate-800 dark:text-slate-200">{g.account_name}</div>
+                              <div className="text-[11px] text-slate-400 font-mono truncate max-w-md">{g.description}</div>
+                            </TableCell>
+                            <TableCell className="text-right font-mono font-bold text-slate-900 dark:text-slate-100 py-1.5 px-2">
+                              {g.debit > 0 ? formatCurrency(g.debit) : ""}
+                            </TableCell>
+                            <TableCell className="text-right font-mono font-bold text-slate-900 dark:text-slate-100 py-1.5 px-2">
+                              {g.credit > 0 ? formatCurrency(g.credit) : ""}
+                            </TableCell>
+                            <TableCell className="text-center py-1.5 px-1">
+                              <Badge variant="outline" className="bg-emerald-50 text-emerald-700 border-emerald-300 text-[10px] px-1.5 py-0">
+                                ปกติ
+                              </Badge>
+                            </TableCell>
+                          </TableRow>
+                        ))
+                      )}
+                    </TableBody>
+                  </Table>
+                </div>
+
+                {/* GL Summary Footer */}
+                <div className="shrink-0 p-2.5 px-4 bg-slate-50 dark:bg-slate-800/60 border-t border-slate-200 dark:border-slate-700 flex flex-wrap justify-between items-center gap-2 text-xs">
+                  <span className="text-slate-500 text-[11px]">
+                    {formDocCode === "611" 
+                      ? "* ระบบผูกผังบัญชีรถยนต์อัตโนมัติ: เดบิตสต็อกรถยนต์ (0-7-21-01 / 9-1-11-01) • ภาษีซื้อ 7% (5-4-10-00) • เครดิตเจ้าหนี้การค้า (5-3-01-00)"
+                      : "* ระบบผูกผังบัญชีสินค้าทั่วไป/อุปกรณ์อัตโนมัติ: เดบิตสินค้าคงคลัง (1-1-20-00) • ภาษีซื้อ 7% (0-9-30-00) • เครดิตเจ้าหนี้การค้าทั่วไป (5-3-55-00)"
+                    }
+                  </span>
+                  <div className="flex items-center gap-4 font-mono font-bold text-xs">
+                    <span>รวมเดบิต: <strong className="text-blue-700 dark:text-blue-400">{formatCurrency(glLines.reduce((s, g) => s + g.debit, 0))}</strong></span>
+                    <span>รวมเครดิต: <strong className="text-blue-700 dark:text-blue-400">{formatCurrency(glLines.reduce((s, g) => s + g.credit, 0))}</strong></span>
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
         </div>
-      )}
 
-      {/* ─────────────────────────────────────────────────────────────
-          STICKY FOOTER BAR FOR DETAIL MODE (Rule 10 Standard matching ภาพที่ 1)
-      ───────────────────────────────────────────────────────────── */}
-      {viewMode === "detail" && (
-        <footer className="fixed bottom-0 left-0 right-0 z-40 bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 px-4 py-2 flex items-center justify-between shadow-lg">
-          <div className="flex items-center gap-4 text-xs">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setViewMode("list")}
-              className="h-8 text-xs gap-1.5"
-            >
-              <ArrowLeft className="h-3.5 w-3.5" />
-              กลับหน้าเดิม
-            </Button>
-            <span className="text-slate-500 font-mono text-[11px] hidden sm:inline">
-              Entry User : Admin : {formReceiptDate || "15/10/26"} | Edit User : - - : -
-            </span>
-          </div>
-
+        {/* Detail Action Footer — PINNED AT BOTTOM */}
+        <div className="shrink-0 bg-card border-t border-border px-4 py-2 flex items-center justify-between shadow-xs">
           <div className="flex items-center gap-2">
-            {isEditMode && (
+            {selectedReceiptItem?.status !== "I" && (
               <Button
-                variant="outline"
                 size="sm"
-                onClick={() => setIsPrintModalOpen(true)}
-                className="h-8 text-xs gap-1.5 text-blue-600 border-blue-200 hover:bg-blue-50"
+                disabled={submitting || formLines.length === 0}
+                onClick={handleSaveReceipt}
+                className="h-8 bg-emerald-600 hover:bg-emerald-700 text-white font-medium text-xs gap-1.5 shadow-xs"
               >
-                <Printer className="h-3.5 w-3.5" />
-                พิมพ์เอกสาร
+                <Check className="h-3.5 w-3.5" />
+                {submitting ? "กำลังบันทึก..." : (isEditMode ? "บันทึกการแก้ไข (Enter)" : "บันทึกรับสินค้า (Enter)")}
               </Button>
             )}
 
             <Button
+              variant="outline"
               size="sm"
-              disabled={submitting}
-              onClick={handleSaveReceipt}
-              className="h-8 bg-blue-600 hover:bg-blue-700 text-white font-medium text-xs gap-1.5 shadow-sm"
+              onClick={() => setIsPrintModalOpen(true)}
+              className="h-8 text-xs gap-1.5 text-slate-700 dark:text-slate-200"
             >
-              <Check className="h-3.5 w-3.5" />
-              {submitting ? "กำลังบันทึก..." : (isEditMode ? "บันทึกการแก้ไข (Enter)" : "บันทึก (Enter)")}
+              <Printer className="h-3.5 w-3.5 text-indigo-500" />
+              พิมพ์ใบรับสินค้า (F2)
             </Button>
+
+            {isEditMode && selectedReceiptItem?.status !== "I" && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setIsCancelModalOpen(true)}
+                className="h-8 text-xs gap-1.5 text-rose-600 border-rose-200 hover:bg-rose-50"
+              >
+                <XCircle className="h-3.5 w-3.5" />
+                ยกเลิกใบรับสินค้านี้ (F21)
+              </Button>
+            )}
 
             <Button
               variant="outline"
               size="sm"
               onClick={() => setViewMode("list")}
-              className="h-8 text-xs gap-1.5"
+              className="h-8 text-xs text-slate-600"
             >
-              ยกเลิก
+              ย้อนกลับ (F12)
             </Button>
+          </div>
 
+          <div>
             <Button
-              variant="ghost"
+              variant="outline"
               size="sm"
               onClick={() => setViewMode("list")}
-              className="h-8 text-xs text-slate-600 hover:text-rose-600 gap-1.5"
+              className="h-8 px-3 text-xs text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 border-slate-300 font-medium"
             >
               ออก (F3)
             </Button>
           </div>
-        </footer>
+        </div>
+      </div>
       )}
 
 
