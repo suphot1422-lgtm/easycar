@@ -1216,12 +1216,12 @@ export default function APM270CPage() {
                   <span>1. ข้อมูลหัวเอกสารและรายละเอียดการจ่ายเงิน (SCRN01 - BIKRT1)</span>
                 </div>
                 <span className="text-slate-500 font-normal text-[11px]">
-                  * ระบุเลขที่ใบอนุมัติจ่าย (F4 ค้นหา) ข้อมูลเจ้าหนี้ ยอดเงิน บัญชีธนาคาร และเช็คจะถูกดึงมาให้อัตโนมัติ
+                  * ระบุข้อมูลเจ้าหนี้ บัญชีธนาคาร และเช็คเพื่อจัดทำใบจ่ายเงิน
                 </span>
               </div>
 
-              {/* Row 1: บริษัท, สาขา, เลขที่ใบจ่ายเงิน, วันที่ทำใบจ่าย */}
-              <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
+              {/* Row 1: บริษัท, สาขา, เลขที่ใบจ่ายเงิน, วันที่ทำใบจ่าย (4 columns) */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-2.5">
                 <div>
                   <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1 block">
                     บริษัท (Company)
@@ -1272,95 +1272,9 @@ export default function APM270CPage() {
                 </div>
               </div>
 
-              {/* Row 2: Approved Voucher Reference Lookup */}
-              <div className="grid grid-cols-1 md:grid-cols-4 gap-3 bg-blue-50/50 dark:bg-blue-950/20 p-2 rounded-lg border border-blue-200 dark:border-blue-900/50">
-                <div className="md:col-span-2">
-                  <label className="text-[11px] font-bold text-blue-900 dark:text-blue-300 mb-1 flex items-center justify-between">
-                    <span>อ้างอิงใบอนุมัติจ่าย (Refer Reserved No. - APM260)</span>
-                    <span className="text-[10px] text-blue-600 font-normal">กด F4 หรือคลิกไอคอนค้นหา</span>
-                  </label>
-                  <div className="flex gap-1.5">
-                    <Input
-                      value={formRefApprovalNo}
-                      onChange={(e) => setFormRefApprovalNo(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter") {
-                          e.preventDefault()
-                          handleSelectApprovedVoucher(formRefApprovalNo)
-                        } else if (e.key === "F4") {
-                          e.preventDefault()
-                          setLookupItems(approvedVouchers.map(v => ({
-                            code: String(v.voucher_no),
-                            name: `${v.payee_name} | ยอด ${formatCurrency(v.approved_amount)} บาท | วันที่ ${v.voucher_date}`
-                          })))
-                          setLookupTitle("ค้นหาใบอนุมัติการจ่ายเงิน (Approved Vouchers - APM260)")
-                          setLookupTargetField("ref_approval_no")
-                          setLookupOpen(true)
-                        }
-                      }}
-                      placeholder="พิมพ์เลขที่อนุมัติแล้วกด Enter หรือกด F4"
-                      className="h-7 text-xs font-mono font-bold text-blue-900 dark:text-blue-100 bg-white dark:bg-slate-900"
-                    />
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={() => {
-                        setLookupItems(approvedVouchers.map(v => ({
-                          code: String(v.voucher_no),
-                          name: `${v.payee_name} | ยอด ${formatCurrency(v.approved_amount)} บาท | วันที่ ${v.voucher_date}`
-                        })))
-                        setLookupTitle("ค้นหาใบอนุมัติการจ่ายเงิน (Approved Vouchers - APM260)")
-                        setLookupTargetField("ref_approval_no")
-                        setLookupOpen(true)
-                      }}
-                      className="h-7 px-2.5 text-xs text-blue-700 border-blue-300 hover:bg-blue-100 dark:hover:bg-blue-900 shrink-0 gap-1"
-                    >
-                      <Search className="h-3.5 w-3.5" />
-                      F4 ค้นหา
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="default"
-                      size="sm"
-                      onClick={() => handleSelectApprovedVoucher(formRefApprovalNo)}
-                      className="h-7 px-3 text-xs bg-blue-600 hover:bg-blue-700 text-white shrink-0"
-                    >
-                      ดึงข้อมูล
-                    </Button>
-                  </div>
-                </div>
-
-                <div>
-                  <label className="text-[11px] font-bold text-slate-800 dark:text-slate-200 mb-1 flex items-center justify-between">
-                    <span>เลขที่ใบเสร็จรับเงิน (Cash Recpt No.)</span>
-                    <span className="text-[10px] text-cyan-600 font-semibold">* AS/400</span>
-                  </label>
-                  <Input
-                    value={formCashReceiptNo}
-                    onChange={(e) => setFormCashReceiptNo(e.target.value)}
-                    className="h-7 text-xs font-mono border-cyan-400 focus:border-cyan-600 bg-white dark:bg-slate-900"
-                  />
-                </div>
-
-                <div>
-                  <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1 block">
-                    ประเภท Pay-in (Payin Type)
-                  </label>
-                  <select
-                    value={formPayinType}
-                    onChange={(e) => setFormPayinType(e.target.value)}
-                    className="h-7 w-full text-xs border border-slate-300 dark:border-slate-700 rounded-md bg-white dark:bg-slate-900 px-2 py-1"
-                  >
-                    <option value="L">L — ในเขต (Local)</option>
-                    <option value="U">U — ข้ามเขต (Upcountry)</option>
-                  </select>
-                </div>
-              </div>
-
-              {/* Row 3: Vendor & Payee Info */}
-              <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
-                <div>
+              {/* Row 2: รหัสเจ้าหนี้, ชื่อผู้จำหน่าย / ผู้รับเงิน, คำอธิบายรายการ (G/L Narrative) แทนที่ Tax ID */}
+              <div className="grid grid-cols-1 md:grid-cols-12 gap-2.5">
+                <div className="md:col-span-3">
                   <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1 block">
                     รหัสเจ้าหนี้ (Pay To Vendor No.)
                   </label>
@@ -1368,6 +1282,24 @@ export default function APM270CPage() {
                     <Input
                       value={formVendorCode}
                       onChange={(e) => setFormVendorCode(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                          const v = vendors.find(x => x.code === formVendorCode.trim())
+                          if (v) setFormVendorName(v.name)
+                        } else if (e.key === "F4") {
+                          e.preventDefault()
+                          setLookupItems(vendors.length > 0 ? vendors : [
+                            { code: "30001", name: "ตรีเพชรอีซูซุเซลส์ บจก." },
+                            { code: "74194", name: "พัฒน์ยศ อินเตอร์เทรด บจก." },
+                            { code: "74284", name: "สหชัย คาร์แคร์ บจก." },
+                            { code: "40003", name: "วิริยะประกันภัย บมจ." },
+                            { code: "71097", name: "บริษัท แอดวานซ์ไวร์เลส เน็ทเวอร์ค จำกัด" }
+                          ])
+                          setLookupTitle("ค้นหารหัสเจ้าหนี้ / ผู้รับเงิน (Vendor)")
+                          setLookupTargetField("vendor_code")
+                          setLookupOpen(true)
+                        }
+                      }}
                       className="h-7 text-xs font-mono font-bold"
                     />
                     <Button
@@ -1387,13 +1319,14 @@ export default function APM270CPage() {
                         setLookupOpen(true)
                       }}
                       className="h-7 px-2 text-xs"
+                      title="ค้นหารหัสเจ้าหนี้ (F4)"
                     >
                       <Search className="h-3 w-3" />
                     </Button>
                   </div>
                 </div>
 
-                <div className="md:col-span-2">
+                <div className="md:col-span-4">
                   <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1 block">
                     ชื่อผู้จำหน่าย / ผู้รับเงิน (Pay To)
                   </label>
@@ -1404,45 +1337,22 @@ export default function APM270CPage() {
                   />
                 </div>
 
-                <div>
+                {/* G/L Narrative มาแทนที่ Tax ID ตามที่ระบุ */}
+                <div className="md:col-span-5">
                   <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1 block">
-                    เลขประจำตัวผู้เสียภาษี (Tax ID)
+                    คำอธิบายรายการ (G/L Narrative)
                   </label>
                   <Input
-                    value={formTaxId}
-                    onChange={(e) => setFormTaxId(e.target.value)}
-                    className="h-7 text-xs font-mono"
-                  />
-                </div>
-              </div>
-
-              {/* Row 4: Address Lines */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                <div>
-                  <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1 block">
-                    ที่อยู่ผู้รับเงิน บรรทัด 1 (Address Line 1)
-                  </label>
-                  <Input
-                    value={formAddress1}
-                    onChange={(e) => setFormAddress1(e.target.value)}
-                    className="h-7 text-xs"
-                  />
-                </div>
-
-                <div>
-                  <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1 block">
-                    ที่อยู่ผู้รับเงิน บรรทัด 2 (Address Line 2)
-                  </label>
-                  <Input
-                    value={formAddress2}
-                    onChange={(e) => setFormAddress2(e.target.value)}
+                    value={formNarrative}
+                    onChange={(e) => setFormNarrative(e.target.value)}
+                    placeholder="(ถ้าเป็นช่องว่าง จะดึงใบอนุมัติจ่ายมาแสดงแทน)"
                     className="h-7 text-xs"
                   />
                 </div>
               </div>
 
-              {/* Row 5: Payment Method, Bank, Cheque Info, Amount */}
-              <div className="grid grid-cols-1 md:grid-cols-5 gap-3 pt-1 border-t border-slate-100 dark:border-slate-800">
+              {/* Row 3: ประเภทการจ่าย, ประเภท Pay-in, รหัสธนาคาร, เลขที่เช็ค, วันที่เช็ค (5 columns) */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-5 gap-2.5 pt-0.5">
                 <div>
                   <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1 block">
                     ประเภทการจ่าย (Payment Type)
@@ -1456,6 +1366,20 @@ export default function APM270CPage() {
                     <option value="2">2 — ดร๊าฟ (Draft)</option>
                     <option value="3">3 — เช็ค (Cheque)</option>
                     <option value="4">4 — อื่นๆ (Other)</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1 block">
+                    ประเภท Pay-in (Payin Type)
+                  </label>
+                  <select
+                    value={formPayinType}
+                    onChange={(e) => setFormPayinType(e.target.value)}
+                    className="h-7 w-full text-xs border border-slate-300 dark:border-slate-700 rounded-md bg-white dark:bg-slate-900 px-2 py-1 font-medium"
+                  >
+                    <option value="L">L — ในเขต (Local)</option>
+                    <option value="U">U — ข้ามเขต (Upcountry)</option>
                   </select>
                 </div>
 
@@ -1504,37 +1428,6 @@ export default function APM270CPage() {
                     onChange={setFormChequeDate}
                   />
                 </div>
-
-                <div>
-                  <label className="text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1 block">
-                    ยอดเงินจ่ายสุทธิ (Payment Amount)
-                  </label>
-                  <Input
-                    type="number"
-                    step="0.01"
-                    value={formPaymentAmount}
-                    onChange={(e) => {
-                      const amt = parseFloat(e.target.value) || 0
-                      setFormPaymentAmount(amt)
-                      updateAutoGL(amt, formBankCode, formChequeNo, formVendorName)
-                    }}
-                    onFocus={(e) => e.target.select()}
-                    className="h-7 text-xs font-mono font-black text-right pr-2 text-red-700 dark:text-red-400 bg-red-50/30 border-red-200"
-                  />
-                </div>
-              </div>
-
-              {/* Row 6: Narrative */}
-              <div>
-                <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1 block">
-                  คำอธิบายรายการ (G/L Narrative)
-                </label>
-                <Input
-                  value={formNarrative}
-                  onChange={(e) => setFormNarrative(e.target.value)}
-                  placeholder="( รายละเอียด ถ้าเป็นช่องว่าง จะดึงใบอนุมัติจ่ายมาแสดงแทน )"
-                  className="h-7 text-xs"
-                />
               </div>
             </div>
           </div>
@@ -1589,9 +1482,24 @@ export default function APM270CPage() {
                 <div className="flex items-center gap-3 pb-1.5">
                   {formTab === "invoices" ? (
                     <div className="flex items-center gap-4 text-xs font-mono">
-                      <span className="text-slate-600 dark:text-slate-400">
-                        Refer Reserved No: <strong className="text-blue-600 dark:text-blue-400">[26] [{formRefApprovalNo || "-"}]</strong>
-                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setLookupItems(approvedVouchers.map(v => ({
+                            code: String(v.voucher_no),
+                            name: `${v.payee_name} | ยอด ${formatCurrency(v.approved_amount)} บาท | วันที่ ${v.voucher_date}`
+                          })))
+                          setLookupTitle("ค้นหาใบอนุมัติการจ่ายเงิน (Approved Vouchers - APM260)")
+                          setLookupTargetField("ref_approval_no")
+                          setLookupOpen(true)
+                        }}
+                        className="flex items-center gap-1.5 text-blue-600 hover:text-blue-800 dark:text-blue-400 dark:hover:text-blue-300 cursor-pointer"
+                        title="คลิกเพื่อเลือกใบอนุมัติการจ่ายเงิน (F4)"
+                      >
+                        <span className="text-slate-600 dark:text-slate-400">Refer Reserved No:</span>
+                        <strong className="underline font-bold">[26] [{formRefApprovalNo || "เลือก (F4)"}]</strong>
+                        <Search className="w-3 h-3 text-blue-500" />
+                      </button>
                       <div className="flex items-center gap-2 px-2.5 py-0.5 bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800 rounded-md">
                         <span className="text-[11px] font-semibold text-blue-800 dark:text-blue-300">
                           Total Payment Invoice:
