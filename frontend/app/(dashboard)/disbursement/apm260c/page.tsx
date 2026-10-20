@@ -1647,606 +1647,607 @@ export default function APM260CPage() {
             </div>
           </div>
 
-          {/* Scrollable Form Body (flex-1 min-h-0 overflow-y-auto p-3 sm:p-4 space-y-3 bg-slate-50/50 dark:bg-slate-950/50) */}
-          <div className="flex-1 min-h-0 overflow-y-auto p-3 sm:p-4 space-y-3">
-
           {/* ─────────────────────────────────────────────────────────────
-              การ์ดที่ 1: ข้อมูลหัวเอกสารใบขออนุมัติการจ่ายเงิน (AS/400 SCRN01 100%)
+              การ์ดที่ 1: ข้อมูลหัวเอกสารใบขออนุมัติการจ่ายเงิน (AS/400 SCRN01 - Fix ด้านบน ไม่เลื่อนตามภาพที่ 2)
           ───────────────────────────────────────────────────────────── */}
-          <div className="bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 p-4 shadow-sm space-y-3">
-            {/* Row 1: บริษัท, สาขา, เลขที่ใบอนุมัติ, วันที่ใบอนุมัติ */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3">
-              {/* 1. รหัสบริษัท */}
-              <div>
-                <label className="text-slate-600 dark:text-slate-400 font-medium block mb-1 text-xs">
-                  รหัสบริษัท (Company)
-                </label>
-                <Input
-                  value="99 — บ.ระยองอีซูซุเซลส์ จก."
-                  disabled
-                  className="w-full h-7 px-2 text-xs font-bold text-red-700 dark:text-red-400 bg-slate-50 dark:bg-slate-800 border-slate-300 dark:border-slate-700 [&:disabled]:[-webkit-text-fill-color:currentColor]"
-                />
-              </div>
-
-              {/* 2. รหัสสาขา */}
-              <div>
-                <label className="text-slate-600 dark:text-slate-400 font-medium block mb-1 text-xs">
-                  รหัสสาขา <span className="text-rose-500">*</span>
-                </label>
-                <select
-                  value={formHeader.branch_code}
-                  onChange={(e) => setFormHeader(p => ({ ...p, branch_code: e.target.value }))}
-                  className="w-full h-7 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-rose-500"
-                >
-                  <option value="00">00 — สำนักงานใหญ่</option>
-                  <option value="01">01 — สาขา 1</option>
-                  <option value="02">02 — สาขา 2</option>
-                </select>
-              </div>
-
-              {/* 3. เลขที่ใบอนุมัติ */}
-              <div>
-                <div className="flex items-center justify-between mb-1">
-                  <label className="text-slate-600 dark:text-slate-400 font-medium text-xs">
-                    เลขที่ใบอนุมัติ
+          <div className="px-3 sm:px-4 pt-3 pb-1 shrink-0">
+            <div className="bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 p-3 sm:p-3.5 shadow-xs space-y-2.5">
+              {/* Row 1: บริษัท, สาขา, เลขที่ใบอนุมัติ, วันที่ใบอนุมัติ */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3">
+                {/* 1. รหัสบริษัท */}
+                <div>
+                  <label className="text-slate-600 dark:text-slate-400 font-medium block mb-1 text-xs">
+                    รหัสบริษัท (Company)
                   </label>
-                  <span className={`text-[10px] font-normal ${isEditMode ? "text-amber-600 dark:text-amber-400 font-semibold" : "text-blue-600 dark:text-blue-400"}`}>
-                    {isEditMode ? "(เอกสารเดิม)" : "(ระบบรันอัตโนมัติ)"}
-                  </span>
-                </div>
-                <Input
-                  disabled
-                  value={formHeader.voucher_no ? String(formHeader.voucher_no) : "(ระบบรันอัตโนมัติ)"}
-                  className={`h-7 text-xs font-mono font-bold ${
-                    isEditMode
-                      ? "text-red-700 dark:text-red-400 bg-red-50/40 border-red-300 dark:border-red-800 [&:disabled]:[-webkit-text-fill-color:currentColor]"
-                      : "bg-slate-50 dark:bg-slate-800/60 text-blue-600 dark:text-blue-400 [&:disabled]:[-webkit-text-fill-color:currentColor]"
-                  }`}
-                />
-              </div>
-
-              {/* 4. วันที่ใบอนุมัติ */}
-              <div>
-                <label className="text-slate-600 dark:text-slate-400 font-medium block mb-1 text-xs">
-                  วันที่ใบอนุมัติ (DD/MM/YY)
-                </label>
-                <AS400DatePicker
-                  value={formHeader.voucher_date}
-                  onChange={(v) => setFormHeader(p => ({ ...p, voucher_date: v }))}
-                  placeholder="DD/MM/YY"
-                />
-              </div>
-            </div>
-
-            {/* Row 2: ผู้จำหน่าย/เจ้าหนี้, วันครบกำหนดชำระ, คำอธิบายการลงบัญชี (G/L Narrative) */}
-            <div className="grid grid-cols-1 md:grid-cols-12 gap-3 pt-2 border-t border-slate-100 dark:border-slate-800">
-              {/* ผู้จำหน่าย / เจ้าหนี้ (5 cols) */}
-              <div className="md:col-span-5">
-                <div className="flex items-center justify-between mb-1">
-                  <label className="text-slate-600 dark:text-slate-400 font-medium text-xs flex items-center gap-1.5">
-                    <span>ผู้จำหน่าย / เจ้าหนี้ <span className="text-rose-500">*</span></span>
-                    {formHeader.vendor_branch_name && (
-                      <span className="text-[10px] text-slate-500 font-normal">
-                        ({formHeader.vendor_branch_name})
-                      </span>
-                    )}
-                  </label>
-                  <button
-                    type="button"
-                    onClick={() => openLookup("vendor")}
-                    className="text-[11px] text-blue-600 dark:text-blue-400 hover:text-blue-800 font-semibold hover:underline flex items-center gap-0.5 cursor-pointer"
-                  >
-                    <Search className="w-3 h-3" /> ค้นหาผู้ขาย (F2)
-                  </button>
-                </div>
-                <div className="flex gap-2">
                   <Input
-                    value={formHeader.payee_code}
-                    onChange={(e) => setFormHeader(p => ({ ...p, payee_code: e.target.value }))}
-                    onBlur={(e) => handleVendorCodeBlur(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter") {
-                        e.preventDefault()
-                        handleVendorCodeBlur(formHeader.payee_code)
-                      }
-                    }}
-                    maxLength={5}
-                    className="w-24 h-7 font-mono text-xs font-bold bg-white dark:bg-slate-800"
+                    value="99 — บ.ระยองอีซูซุเซลส์ จก."
+                    disabled
+                    className="w-full h-7 px-2 text-xs font-bold text-red-700 dark:text-red-400 bg-slate-50 dark:bg-slate-800 border-slate-300 dark:border-slate-700 [&:disabled]:[-webkit-text-fill-color:currentColor]"
                   />
+                </div>
+
+                {/* 2. รหัสสาขา */}
+                <div>
+                  <label className="text-slate-600 dark:text-slate-400 font-medium block mb-1 text-xs">
+                    รหัสสาขา <span className="text-rose-500">*</span>
+                  </label>
+                  <select
+                    value={formHeader.branch_code}
+                    onChange={(e) => setFormHeader(p => ({ ...p, branch_code: e.target.value }))}
+                    className="w-full h-7 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-rose-500"
+                  >
+                    <option value="00">00 — สำนักงานใหญ่</option>
+                    <option value="01">01 — สาขา 1</option>
+                    <option value="02">02 — สาขา 2</option>
+                  </select>
+                </div>
+
+                {/* 3. เลขที่ใบอนุมัติ */}
+                <div>
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="text-slate-600 dark:text-slate-400 font-medium text-xs">
+                      เลขที่ใบอนุมัติ
+                    </label>
+                    <span className={`text-[10px] font-normal ${isEditMode ? "text-amber-600 dark:text-amber-400 font-semibold" : "text-blue-600 dark:text-blue-400"}`}>
+                      {isEditMode ? "(เอกสารเดิม)" : "(ระบบรันอัตโนมัติ)"}
+                    </span>
+                  </div>
                   <Input
                     disabled
-                    value={formHeader.payee_name}
-                    className="flex-1 h-7 bg-slate-50 dark:bg-slate-800 text-xs text-slate-900 dark:text-slate-100 font-medium [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                    value={formHeader.voucher_no ? String(formHeader.voucher_no) : "(ระบบรันอัตโนมัติ)"}
+                    className={`h-7 text-xs font-mono font-bold ${
+                      isEditMode
+                        ? "text-red-700 dark:text-red-400 bg-red-50/40 border-red-300 dark:border-red-800 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                        : "bg-slate-50 dark:bg-slate-800/60 text-blue-600 dark:text-blue-400 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                    }`}
+                  />
+                </div>
+
+                {/* 4. วันที่ใบอนุมัติ */}
+                <div>
+                  <label className="text-slate-600 dark:text-slate-400 font-medium block mb-1 text-xs">
+                    วันที่ใบอนุมัติ (DD/MM/YY)
+                  </label>
+                  <AS400DatePicker
+                    value={formHeader.voucher_date}
+                    onChange={(v) => setFormHeader(p => ({ ...p, voucher_date: v }))}
+                    placeholder="DD/MM/YY"
                   />
                 </div>
               </div>
 
-              {/* วันครบกำหนดชำระ (2 cols) */}
-              <div className="md:col-span-2">
-                <label className="block text-slate-600 dark:text-slate-400 mb-1 font-medium text-xs">
-                  วันครบกำหนดชำระ
-                </label>
-                <AS400DatePicker
-                  value={formHeader.due_date}
-                  onChange={(v) => setFormHeader(p => ({ ...p, due_date: v }))}
-                  placeholder="DD/MM/YY"
-                />
-              </div>
-
-              {/* คำอธิบายการลงบัญชี (G/L Narrative) (5 cols) ต่อท้ายวันครบกำหนดชำระ */}
-              <div className="md:col-span-5">
-                <div className="flex items-center justify-between mb-1">
-                  <label className="text-slate-600 dark:text-slate-400 font-medium text-xs">
-                    คำอธิบายการลงบัญชี (G/L Narrative)
-                  </label>
-                  <span className="text-[10px] text-slate-400 hidden xl:inline">
-                    (ถ้าเป็นช่องว่าง จะดึงใบอนุมัติจ่ายมาแสดงแทน)
-                  </span>
+              {/* Row 2: ผู้จำหน่าย/เจ้าหนี้, วันครบกำหนดชำระ, คำอธิบายการลงบัญชี (G/L Narrative) */}
+              <div className="grid grid-cols-1 md:grid-cols-12 gap-3 pt-2 border-t border-slate-100 dark:border-slate-800">
+                {/* ผู้จำหน่าย / เจ้าหนี้ (5 cols) */}
+                <div className="md:col-span-5">
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="text-slate-600 dark:text-slate-400 font-medium text-xs flex items-center gap-1.5">
+                      <span>ผู้จำหน่าย / เจ้าหนี้ <span className="text-rose-500">*</span></span>
+                      {formHeader.vendor_branch_name && (
+                        <span className="text-[10px] text-slate-500 font-normal">
+                          ({formHeader.vendor_branch_name})
+                        </span>
+                      )}
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => openLookup("vendor")}
+                      className="text-[11px] text-blue-600 dark:text-blue-400 hover:text-blue-800 font-semibold hover:underline flex items-center gap-0.5 cursor-pointer"
+                    >
+                      <Search className="w-3 h-3" /> ค้นหาผู้ขาย (F2)
+                    </button>
+                  </div>
+                  <div className="flex gap-2">
+                    <Input
+                      value={formHeader.payee_code}
+                      onChange={(e) => setFormHeader(p => ({ ...p, payee_code: e.target.value }))}
+                      onBlur={(e) => handleVendorCodeBlur(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                          e.preventDefault()
+                          handleVendorCodeBlur(formHeader.payee_code)
+                        }
+                      }}
+                      maxLength={5}
+                      className="w-24 h-7 font-mono text-xs font-bold bg-white dark:bg-slate-800"
+                    />
+                    <Input
+                      disabled
+                      value={formHeader.payee_name}
+                      className="flex-1 h-7 bg-slate-50 dark:bg-slate-800 text-xs text-slate-900 dark:text-slate-100 font-medium [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                    />
+                  </div>
                 </div>
-                <Input
-                  maxLength={60}
-                  value={formHeader.gl_description}
-                  onChange={(e) => setFormHeader(p => ({ ...p, gl_description: e.target.value }))}
-                  className="h-7 text-xs bg-white dark:bg-slate-800"
-                />
-              </div>
-            </div>
 
-            {/* Row 3: Withholding Tax, Tax Model (Type), Payin Type, ธนาคารตัดจ่าย */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3 pt-2 border-t border-slate-100 dark:border-slate-800">
-              {/* Withholding Tax (Y/N) */}
-              <div>
-                <label className="text-slate-600 dark:text-slate-400 font-medium block mb-1 text-xs">
-                  ภาษีหัก ณ ที่จ่าย (Withholding Tax)
-                </label>
-                <select
-                  value={formHeader.withholding_tax_flag}
-                  onChange={(e) => setFormHeader(p => ({ ...p, withholding_tax_flag: e.target.value as "Y" | "N" }))}
-                  className="w-full h-7 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 text-xs font-semibold"
-                >
-                  <option value="N">N — ไม่หักภาษี ณ ที่จ่าย</option>
-                  <option value="Y">Y — มีการหักภาษี ณ ที่จ่าย</option>
-                </select>
-              </div>
-
-              {/* Tax Model (Type: A-ภงด.3 B-ภงด.53 C-ภงด.1 D-ภงด.2) */}
-              <div>
-                <label className="text-slate-600 dark:text-slate-400 font-medium block mb-1 text-xs">
-                  ประเภทเงินได้ (Type ภ.ง.ด.)
-                </label>
-                <select
-                  value={formHeader.tax_model}
-                  onChange={(e) => setFormHeader(p => ({ ...p, tax_model: e.target.value as any }))}
-                  className="w-full h-7 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 text-xs font-semibold"
-                >
-                  <option value="B">B — ภ.ง.ด. 53 (นิติบุคคล)</option>
-                  <option value="A">A — ภ.ง.ด. 3 (บุคคลธรรมดา)</option>
-                  <option value="C">C — ภ.ง.ด. 1</option>
-                  <option value="D">D — ภ.ง.ด. 2</option>
-                </select>
-              </div>
-
-              {/* Payin Type (L-Local, U-Upcountry) */}
-              <div>
-                <label className="text-slate-600 dark:text-slate-400 font-medium block mb-1 text-xs">
-                  ประเภทการโอน (Payin Type)
-                </label>
-                <select
-                  value={formHeader.payin_type}
-                  onChange={(e) => setFormHeader(p => ({ ...p, payin_type: e.target.value as any }))}
-                  className="w-full h-7 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 text-xs font-semibold"
-                >
-                  <option value="L">L — โอนในเขต (Local)</option>
-                  <option value="U">U — โอนข้ามเขต (Upcountry)</option>
-                </select>
-              </div>
-
-              {/* ธนาคารตัดจ่าย (ต่อท้ายประเภทการโอน) */}
-              <div>
-                <div className="flex justify-between items-center mb-1">
-                  <label className="text-slate-600 dark:text-slate-400 font-medium text-xs">
-                    ธนาคารตัดจ่าย <span className="text-rose-500">*</span>
+                {/* วันครบกำหนดชำระ (2 cols) */}
+                <div className="md:col-span-2">
+                  <label className="block text-slate-600 dark:text-slate-400 mb-1 font-medium text-xs">
+                    วันครบกำหนดชำระ
                   </label>
-                  <button
-                    type="button"
-                    onClick={() => openLookup("bank")}
-                    className="text-[10px] text-blue-600 hover:underline"
+                  <AS400DatePicker
+                    value={formHeader.due_date}
+                    onChange={(v) => setFormHeader(p => ({ ...p, due_date: v }))}
+                    placeholder="DD/MM/YY"
+                  />
+                </div>
+
+                {/* คำอธิบายการลงบัญชี (G/L Narrative) (5 cols) ต่อท้ายวันครบกำหนดชำระ */}
+                <div className="md:col-span-5">
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="text-slate-600 dark:text-slate-400 font-medium text-xs">
+                      คำอธิบายการลงบัญชี (G/L Narrative)
+                    </label>
+                    <span className="text-[10px] text-slate-400 hidden xl:inline">
+                      (ถ้าเป็นช่องว่าง จะดึงใบอนุมัติจ่ายมาแสดงแทน)
+                    </span>
+                  </div>
+                  <Input
+                    maxLength={60}
+                    value={formHeader.gl_description}
+                    onChange={(e) => setFormHeader(p => ({ ...p, gl_description: e.target.value }))}
+                    className="h-7 text-xs bg-white dark:bg-slate-800"
+                  />
+                </div>
+              </div>
+
+              {/* Row 3: Withholding Tax, Tax Model (Type), Payin Type, ธนาคารตัดจ่าย */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3 pt-2 border-t border-slate-100 dark:border-slate-800">
+                {/* Withholding Tax (Y/N) */}
+                <div>
+                  <label className="text-slate-600 dark:text-slate-400 font-medium block mb-1 text-xs">
+                    ภาษีหัก ณ ที่จ่าย (Withholding Tax)
+                  </label>
+                  <select
+                    value={formHeader.withholding_tax_flag}
+                    onChange={(e) => setFormHeader(p => ({ ...p, withholding_tax_flag: e.target.value as "Y" | "N" }))}
+                    className="w-full h-7 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 text-xs font-semibold"
                   >
-                    F4
-                  </button>
+                    <option value="N">N — ไม่หักภาษี ณ ที่จ่าย</option>
+                    <option value="Y">Y — มีการหักภาษี ณ ที่จ่าย</option>
+                  </select>
                 </div>
-                <select
-                  value={formHeader.bank_code}
-                  onChange={(e) => {
-                    const b = lookups.banks.find(x => x.code === e.target.value)
-                    setFormHeader(p => ({ ...p, bank_code: e.target.value, bank_name: b?.name || e.target.value }))
-                  }}
-                  className="w-full h-7 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-rose-500"
-                >
-                  {lookups.banks.map(b => (
-                    <option key={b.code} value={b.code}>{b.full_label || `${b.code} — ${b.name}`}</option>
-                  ))}
-                </select>
+
+                {/* Tax Model (Type: A-ภงด.3 B-ภงด.53 C-ภงด.1 D-ภงด.2) */}
+                <div>
+                  <label className="text-slate-600 dark:text-slate-400 font-medium block mb-1 text-xs">
+                    ประเภทเงินได้ (Type ภ.ง.ด.)
+                  </label>
+                  <select
+                    value={formHeader.tax_model}
+                    onChange={(e) => setFormHeader(p => ({ ...p, tax_model: e.target.value as any }))}
+                    className="w-full h-7 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 text-xs font-semibold"
+                  >
+                    <option value="B">B — ภ.ง.ด. 53 (นิติบุคคล)</option>
+                    <option value="A">A — ภ.ง.ด. 3 (บุคคลธรรมดา)</option>
+                    <option value="C">C — ภ.ง.ด. 1</option>
+                    <option value="D">D — ภ.ง.ด. 2</option>
+                  </select>
+                </div>
+
+                {/* Payin Type (L-Local, U-Upcountry) */}
+                <div>
+                  <label className="text-slate-600 dark:text-slate-400 font-medium block mb-1 text-xs">
+                    ประเภทการโอน (Payin Type)
+                  </label>
+                  <select
+                    value={formHeader.payin_type}
+                    onChange={(e) => setFormHeader(p => ({ ...p, payin_type: e.target.value as any }))}
+                    className="w-full h-7 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 text-xs font-semibold"
+                  >
+                    <option value="L">L — โอนในเขต (Local)</option>
+                    <option value="U">U — โอนข้ามเขต (Upcountry)</option>
+                  </select>
+                </div>
+
+                {/* ธนาคารตัดจ่าย (ต่อท้ายประเภทการโอน) */}
+                <div>
+                  <div className="flex justify-between items-center mb-1">
+                    <label className="text-slate-600 dark:text-slate-400 font-medium text-xs">
+                      ธนาคารตัดจ่าย <span className="text-rose-500">*</span>
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => openLookup("bank")}
+                      className="text-[10px] text-blue-600 hover:underline"
+                    >
+                      F4
+                    </button>
+                  </div>
+                  <select
+                    value={formHeader.bank_code}
+                    onChange={(e) => {
+                      const b = lookups.banks.find(x => x.code === e.target.value)
+                      setFormHeader(p => ({ ...p, bank_code: e.target.value, bank_name: b?.name || e.target.value }))
+                    }}
+                    className="w-full h-7 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-rose-500"
+                  >
+                    {lookups.banks.map(b => (
+                      <option key={b.code} value={b.code}>{b.full_label || `${b.code} — ${b.name}`}</option>
+                    ))}
+                  </select>
+                </div>
               </div>
             </div>
           </div>
 
           {/* ─────────────────────────────────────────────────────────────
               ส่วนที่ 2: แท็บข้อมูลรายการ (แท็บ 1: ใบกำกับภาษีตัดจ่าย / แท็บ 2: ลงบัญชีแยกประเภท G/L)
+              (ส่วนตารางแบบ Flex-1 มี Scrollbar เฉพาะส่วนตารางตามภาพที่ 3-4)
           ───────────────────────────────────────────────────────────── */}
-          <div className="bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden mb-6">
-            {/* Tab Navigation Header */}
-            <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-700 bg-slate-50/90 dark:bg-slate-800/60 px-4 pt-2">
-              <div className="flex items-center gap-1">
-                <button
-                  type="button"
-                  onClick={() => setFormTab("invoices")}
-                  className={`flex items-center gap-2 px-4 py-2.5 text-xs font-bold border-b-2 transition-all cursor-pointer ${
-                    formTab === "invoices"
-                      ? "border-blue-600 text-blue-600 dark:text-blue-400 bg-white dark:bg-slate-900 rounded-t-md shadow-xs -mb-[1px]"
-                      : "border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
-                  }`}
-                >
-                  <ShoppingCart className="w-4 h-4" />
-                  <span>รายการใบกำกับภาษี</span>
-                  {subfileInvoices.length > 0 && (
-                    <span className="ml-1 px-2 py-0.5 text-[11px] rounded-full bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-300 font-mono font-semibold">
-                      {subfileInvoices.filter(i => (i.amount_to_pay || 0) > 0).length}/{subfileInvoices.length}
+          <div className="flex-1 min-h-0 px-3 sm:px-4 pb-2 pt-1 flex flex-col">
+            <div className="bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 shadow-xs overflow-hidden flex flex-col h-full">
+              {/* Tab Navigation Header (shrink-0) */}
+              <div className="shrink-0 flex items-center justify-between border-b border-slate-200 dark:border-slate-700 bg-slate-50/90 dark:bg-slate-800/60 px-4 pt-1.5">
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => setFormTab("invoices")}
+                    className={`flex items-center gap-2 px-4 py-2.5 text-xs font-bold border-b-2 transition-all cursor-pointer ${
+                      formTab === "invoices"
+                        ? "border-blue-600 text-blue-600 dark:text-blue-400 bg-white dark:bg-slate-900 rounded-t-md shadow-xs -mb-[1px]"
+                        : "border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
+                    }`}
+                  >
+                    <ShoppingCart className="w-4 h-4" />
+                    <span>รายการใบกำกับภาษี</span>
+                    {subfileInvoices.length > 0 && (
+                      <span className="ml-1 px-2 py-0.5 text-[11px] rounded-full bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-300 font-mono font-semibold">
+                        {subfileInvoices.filter(i => (i.amount_to_pay || 0) > 0).length}/{subfileInvoices.length}
+                      </span>
+                    )}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setFormTab("gl")}
+                    className={`flex items-center gap-2 px-4 py-2.5 text-xs font-bold border-b-2 transition-all cursor-pointer ${
+                      formTab === "gl"
+                        ? "border-emerald-600 text-emerald-600 dark:text-emerald-400 bg-white dark:bg-slate-900 rounded-t-md shadow-xs -mb-[1px]"
+                        : "border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
+                    }`}
+                  >
+                    <Layers className="w-4 h-4" />
+                    <span>การลงบัญชีแยกประเภท (G/L)</span>
+                    {glLines.length > 0 && (
+                      <span className="ml-1 px-2 py-0.5 text-[11px] rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300 font-mono font-semibold">
+                        {glLines.length}
+                      </span>
+                    )}
+                  </button>
+                </div>
+
+                {/* Quick totals badge on Tab bar */}
+                <div className="flex items-center gap-2 pb-1.5">
+                  <div className="flex items-center gap-2 px-3 py-1 bg-fuchsia-50 dark:bg-fuchsia-950/40 border border-fuchsia-200 dark:border-fuchsia-800 rounded-md">
+                    <span className="text-[11px] font-semibold text-fuchsia-800 dark:text-fuchsia-300">
+                      ยอดรวมตัดจ่ายสุทธิ:
                     </span>
-                  )}
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setFormTab("gl")}
-                  className={`flex items-center gap-2 px-4 py-2.5 text-xs font-bold border-b-2 transition-all cursor-pointer ${
-                    formTab === "gl"
-                      ? "border-emerald-600 text-emerald-600 dark:text-emerald-400 bg-white dark:bg-slate-900 rounded-t-md shadow-xs -mb-[1px]"
-                      : "border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
-                  }`}
-                >
-                  <Layers className="w-4 h-4" />
-                  <span>การลงบัญชีแยกประเภท (G/L)</span>
-                  {glLines.length > 0 && (
-                    <span className="ml-1 px-2 py-0.5 text-[11px] rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300 font-mono font-semibold">
-                      {glLines.length}
+                    <span className="font-mono font-bold text-xs text-fuchsia-700 dark:text-fuchsia-300">
+                      {formatCurrency(totals.net || totals.gross)} บาท
                     </span>
-                  )}
-                </button>
-              </div>
-
-              {/* Quick totals badge on Tab bar */}
-              <div className="flex items-center gap-2 pb-1.5">
-                <div className="flex items-center gap-2 px-3 py-1 bg-fuchsia-50 dark:bg-fuchsia-950/40 border border-fuchsia-200 dark:border-fuchsia-800 rounded-md">
-                  <span className="text-[11px] font-semibold text-fuchsia-800 dark:text-fuchsia-300">
-                    ยอดรวมตัดจ่ายสุทธิ:
-                  </span>
-                  <span className="font-mono font-bold text-xs text-fuchsia-700 dark:text-fuchsia-300">
-                    {formatCurrency(totals.net || totals.gross)} บาท
-                  </span>
-                </div>
-              </div>
-            </div>
-
-            {/* TAB 1: รายการใบกำกับภาษีที่จะตัดจ่าย */}
-            {formTab === "invoices" && (
-              <div>
-                {/* Subfile Table (matching AS/400 APM260 SCRDA01 & SCRN03 Image 2 & Image 4) */}
-                <div className="overflow-x-auto">
-              <Table>
-                <TableHeader className="bg-slate-100 dark:bg-slate-800 border-b border-slate-300 dark:border-slate-700">
-                  <TableRow className="text-[11px] text-slate-700 dark:text-slate-300 font-semibold uppercase tracking-wider divide-x divide-slate-200 dark:divide-slate-700">
-                    <TableHead className="w-12 text-center px-1 py-1.5 text-[11px]">แผนก</TableHead>
-                    <TableHead className="w-10 text-center px-1 py-1.5 text-[11px]">ปี</TableHead>
-                    <TableHead className="w-28 text-center px-1.5 py-1.5 text-[11px] font-bold text-blue-800 dark:text-blue-300">เลขที่ใบกำกับ</TableHead>
-                    <TableHead className="w-28 text-right px-2 py-1.5 text-[11px]">จำนวนเงิน</TableHead>
-                    <TableHead className="w-28 text-right px-2 py-1.5 text-[11px]">ยอดหนี้คงเหลือ</TableHead>
-                    <TableHead className="w-28 text-right px-2 py-1.5 text-[11px] font-bold text-blue-700">ยอดตัดจ่าย</TableHead>
-                    <TableHead className="w-20 text-right px-2 py-1.5 text-[11px]">ส่วนลด</TableHead>
-                    <TableHead className="w-20 text-right px-2 py-1.5 text-[11px]">มัดจำ</TableHead>
-                    <TableHead className="w-16 text-center px-1 py-1.5 text-[11px] font-bold text-slate-700 dark:text-slate-300">V.A.T. (Y/N)</TableHead>
-                    <TableHead className="w-24 text-center px-1 py-1.5 text-[11px] font-semibold text-slate-800 dark:text-slate-200">ประเภทภาษีหัก</TableHead>
-                    <TableHead className="w-36 text-left px-2 py-1.5 text-[11px] font-semibold text-slate-800 dark:text-slate-200">รายละเอียดประเภทภาษีหัก</TableHead>
-                    <TableHead className="w-20 text-right px-2 py-1.5 text-[11px] text-slate-700 dark:text-slate-300">หัก ณ ที่จ่าย (%)</TableHead>
-                    <TableHead className="w-24 text-right px-2 py-1.5 text-[11px] text-amber-700 font-semibold">ภาษีหัก ณ ที่จ่าย</TableHead>
-                    <TableHead className="w-28 text-right px-2 py-1.5 text-[11px] font-bold text-emerald-700">ยอดจ่ายสุทธิ</TableHead>
-                  </TableRow>
-                </TableHeader>
-
-                <TableBody className="text-xs divide-y divide-slate-200 dark:divide-slate-800">
-                  {loadingSubfile ? (
-                    <TableRow>
-                      <TableCell colSpan={14} className="text-center py-12 text-slate-400">
-                        <RefreshCw className="h-5 w-5 animate-spin mx-auto text-blue-500 mb-2" />
-                        <span>กำลังดึงรายการใบกำกับภาษีจาก BIKYM1...</span>
-                      </TableCell>
-                    </TableRow>
-                  ) : subfileInvoices.length === 0 ? (
-                    <TableRow>
-                      <TableCell colSpan={14} className="text-center py-12 text-slate-400">
-                        <div className="flex flex-col items-center justify-center gap-2">
-                          <ShoppingCart className="w-7 h-7 text-slate-300 dark:text-slate-600" />
-                          <span className="font-medium text-slate-500">
-                            {formHeader.payee_code.trim()
-                              ? `ไม่พบรายการหนี้คงค้างสำหรับผู้จำหน่าย ${formHeader.payee_code} (${formHeader.payee_name || ""})`
-                              : "ยังไม่มีรายการ — กรุณาเลือกผู้จำหน่าย / เจ้าหนี้ เพื่อโหลดรายการใบกำกับภาษี"}
-                          </span>
-                          {formHeader.payee_code.trim() && (
-                            <Button
-                              type="button"
-                              size="sm"
-                              onClick={() => fetchSubfileInvoices(formHeader.payee_code)}
-                              className="mt-1 h-7 text-xs bg-blue-600 hover:bg-blue-700 text-white gap-1.5"
-                            >
-                              <RefreshCw className="w-3.5 h-3.5" /> รีเฟรชรายการ
-                            </Button>
-                          )}
-                        </div>
-                      </TableCell>
-                    </TableRow>
-                  ) : (
-                    subfileInvoices.map((inv, idx) => {
-                      const isPaying = (inv.amount_to_pay || 0) > 0
-                      return (
-                        <TableRow
-                          key={`sfl-inv-${inv.invoice_no}-${idx}`}
-                          className={`transition-colors divide-x divide-slate-100 dark:divide-slate-800/60 ${
-                            isPaying
-                              ? "bg-blue-50/60 dark:bg-blue-950/30"
-                              : "hover:bg-slate-50/70"
-                          }`}
-                        >
-                          {/* 1. แผนก */}
-                          <TableCell className="text-center font-mono py-1">
-                            {inv.dept_code}
-                          </TableCell>
-
-                          {/* 2. ปี */}
-                          <TableCell className="text-center font-mono py-1">
-                            {inv.fiscal_year}
-                          </TableCell>
-
-                          {/* 3. เลขที่ใบกำกับ */}
-                          <TableCell className="text-center font-mono font-bold text-blue-700 dark:text-blue-400 py-1">
-                            {inv.invoice_no}
-                          </TableCell>
-
-                          {/* 4. จำนวนเงิน (Amount Bht) */}
-                          <TableCell className="text-right font-mono py-1 text-slate-700 dark:text-slate-300">
-                            {formatCurrency(inv.amount || inv.balance)}
-                          </TableCell>
-
-                          {/* 5. ยอดหนี้คงเหลือ (Balance Bht) */}
-                          <TableCell className="text-right font-mono py-1 text-slate-700 dark:text-slate-300">
-                            {formatCurrency(inv.balance)}
-                          </TableCell>
-
-                          {/* 6. ยอดตัดจ่าย (Amount To Pay with AS/400 Edit Code) */}
-                          <TableCell className="text-right py-1 px-1">
-                            <EditCodeAmountInput
-                              value={inv.amount_to_pay}
-                              onChange={(val) => handleUpdateRowAmount(inv.invoice_no, val, inv.discount, inv.prepaid)}
-                              className="h-6 font-mono font-bold text-right text-xs text-blue-700 dark:text-blue-400 w-28 ml-auto"
-                            />
-                          </TableCell>
-
-                          {/* 7. ส่วนลด (with Edit Code) */}
-                          <TableCell className="text-right py-1 px-1">
-                            <EditCodeAmountInput
-                              value={inv.discount || 0}
-                              onChange={(val) => handleUpdateRowAmount(inv.invoice_no, inv.amount_to_pay, val, inv.prepaid)}
-                              className="h-6 font-mono text-right text-xs w-20 ml-auto"
-                            />
-                          </TableCell>
-
-                          {/* 8. มัดจำ (with Edit Code) */}
-                          <TableCell className="text-right py-1 px-1">
-                            <EditCodeAmountInput
-                              value={inv.prepaid || 0}
-                              onChange={(val) => handleUpdateRowAmount(inv.invoice_no, inv.amount_to_pay, inv.discount, val)}
-                              className="h-6 font-mono text-right text-xs w-20 ml-auto"
-                            />
-                          </TableCell>
-
-                          {/* 9. V.A.T. (Y/N) - Output Only ตาม AS/400 (DSPATR PR) */}
-                          <TableCell className="text-center font-mono font-bold text-xs py-1 text-slate-700 dark:text-slate-300">
-                            {inv.vat_flag || "Y"}
-                          </TableCell>
-
-                          {/* 10. ประเภทภาษีหัก (Type in AS/400 SCRN03 Image 4) */}
-                          <TableCell className="text-center py-1 px-1">
-                            <select
-                              value={inv.wht_type_code || "02"}
-                              onChange={(e) => handleUpdateRowWhtType(inv.invoice_no, e.target.value)}
-                              className="h-6 w-24 text-left font-mono font-bold text-xs rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-blue-700 dark:text-blue-300 cursor-pointer focus:ring-1 focus:ring-blue-500 px-1"
-                              title={inv.wht_type_name || "ประเภทภาษีหัก"}
-                            >
-                              {(lookups.wht_types && lookups.wht_types.length > 0
-                                ? lookups.wht_types
-                                : [
-                                    { code: "01", name: "ค่าจ้าง", rate: 3, label: "01 — ค่าจ้าง (3%)" },
-                                    { code: "02", name: "ค่าบริการ", rate: 5, label: "02 — ค่าบริการ (5%)" },
-                                    { code: "03", name: "ค่าเช่า", rate: 5, label: "03 — ค่าเช่า (5%)" },
-                                    { code: "04", name: "ค่าโฆษณา", rate: 2, label: "04 — ค่าโฆษณา (2%)" },
-                                    { code: "05", name: "ค่าเบี้ยประกัน", rate: 1, label: "05 — ค่าเบี้ยประกัน (1%)" },
-                                    { code: "06", name: "ค่านายหน้า", rate: 5, label: "06 — ค่านายหน้า (5%)" },
-                                    { code: "07", name: "ค่าขนส่ง", rate: 1, label: "07 — ค่าขนส่ง (1%)" },
-                                    { code: "08", name: "ค่าธรรมเนียม", rate: 3, label: "08 — ค่าธรรมเนียม (3%)" },
-                                    { code: "99", name: "ไม่มีหัก ณ.ที่จ่าย", rate: 0, label: "99 — ไม่มีหัก ณ.ที่จ่าย" }
-                                  ]
-                              ).map(t => (
-                                <option key={t.code} value={t.code} className="font-sans text-xs">
-                                  {("label" in t && t.label) ? t.label : `${t.code} — ${t.name}${t.rate ? ` (${t.rate}%)` : ""}`}
-                                </option>
-                              ))}
-                            </select>
-                          </TableCell>
-
-                          {/* 11. รายละเอียดประเภทภาษีหัก */}
-                          <TableCell className="text-left font-sans text-xs py-1 px-2 text-slate-700 dark:text-slate-300 truncate max-w-[150px]" title={inv.wht_type_name || "ค่าบริการ"}>
-                            {inv.wht_type_name || "ค่าบริการ"}
-                          </TableCell>
-
-                          {/* 12. หัก ณ ที่จ่าย (%) */}
-                          <TableCell className="text-right font-mono py-1 text-slate-700 dark:text-slate-300">
-                            {(inv.wht_rate || 0).toFixed(2)}
-                          </TableCell>
-
-                          {/* 13. ภาษีหัก ณ ที่จ่าย */}
-                          <TableCell className="text-right font-mono py-1 text-amber-700 font-semibold">
-                            {formatCurrency(inv.wht_amount)}
-                          </TableCell>
-
-                          {/* 14. ยอดจ่ายสุทธิ */}
-                          <TableCell className="text-right font-mono font-bold py-1 text-emerald-700 dark:text-emerald-400">
-                            {formatCurrency(inv.net_amount)}
-                          </TableCell>
-                        </TableRow>
-                      )
-                    })
-                  )}
-                </TableBody>
-              </Table>
-            </div>
-
-            {/* Subfile Summary Bottom Panel (matching APM136 & AS/400) */}
-            <div className="p-3 bg-slate-50 dark:bg-slate-800/60 border-t border-slate-200 dark:border-slate-700 flex flex-col md:flex-row justify-between items-start md:items-center gap-3">
-              {/* Thai Baht Text */}
-              <div className="text-xs">
-                <span className="text-slate-500 font-medium">จำนวนเงินตัวอักษร: </span>
-                <span className="font-bold text-blue-700 dark:text-blue-400 ml-1">
-                  ( {thaiBahtText(totals.net)} )
-                </span>
-              </div>
-
-              {/* Amounts Grid */}
-              <div className="flex flex-wrap items-center gap-4 text-right text-xs font-mono">
-                <div className="border-r border-slate-200 dark:border-slate-700 pr-3">
-                  <span className="text-[11px] text-slate-500 font-sans block">ราคารวมตัดจ่าย (Cost Amount)</span>
-                  <span className="font-bold text-slate-800 dark:text-slate-200">
-                    {formatCurrency(totals.gross)}
-                  </span>
-                </div>
-                <div className="border-r border-slate-200 dark:border-slate-700 pr-3">
-                  <span className="text-[11px] text-slate-500 font-sans block">ส่วนลด (Discount)</span>
-                  <span className="font-bold text-slate-800 dark:text-slate-200">
-                    {formatCurrency(totals.discount)}
-                  </span>
-                </div>
-                <div className="border-r border-slate-200 dark:border-slate-700 pr-3">
-                  <span className="text-[11px] text-slate-500 font-sans block">มัดจำ (Prepaid)</span>
-                  <span className="font-bold text-slate-800 dark:text-slate-200">
-                    {formatCurrency(totals.prepaid)}
-                  </span>
-                </div>
-                <div className="border-r border-slate-200 dark:border-slate-700 pr-3">
-                  <span className="text-[11px] text-slate-500 font-sans block">หัก ณ ที่จ่าย</span>
-                  <span className="font-bold text-amber-700 dark:text-amber-400">
-                    {formatCurrency(totals.wht)}
-                  </span>
-                </div>
-                <div>
-                  <span className="text-[11px] text-slate-500 font-sans block">ยอดจ่ายสุทธิ (Net Payment)</span>
-                  <span className="font-bold text-base text-blue-700 dark:text-blue-400">
-                    {formatCurrency(totals.net)} บาท
-                  </span>
-                </div>
-              </div>
-            </div>
-              </div>
-            )}
-
-            {/* TAB 2: การลงบัญชีแยกประเภท (G/L) */}
-            {formTab === "gl" && (
-              <div>
-                <div className="p-3 bg-slate-50 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-700 flex flex-wrap items-center justify-between gap-3">
-                  <div className="flex items-center gap-2">
-                    <Badge variant="outline" className="bg-emerald-50 text-emerald-700 border-emerald-300 text-[11px]">
-                      ✓ ยอดเดบิต/เครดิตสมดุล (Balanced)
-                    </Badge>
-                  </div>
-
-                  <div className="flex items-center gap-3 text-xs">
-                    <div className="flex items-center gap-1.5 font-mono">
-                      <span className="text-slate-500">Lk:</span>
-                      <span className="font-bold text-blue-700">{formHeader.link_code}</span>
-                      <span className="text-[11px] text-slate-400">(N, 1-ขอ, 2-ขย)</span>
-                    </div>
-                    <div className="flex items-center gap-1">
-                      <button
-                        type="button"
-                        onClick={() => openLookup("account")}
-                        className="text-[11px] text-blue-600 hover:underline flex items-center gap-0.5 cursor-pointer"
-                      >
-                        <Search className="w-3 h-3" /> F2/F4 ค้นหาผังบัญชี
-                      </button>
-                    </div>
                   </div>
                 </div>
+              </div>
 
-                {/* GL Distribution Table with 100% Thai Column Headers (ตามภาพที่ 2) */}
-                <div className="overflow-x-auto">
-                  <Table>
-                    <TableHeader className="bg-slate-100 dark:bg-slate-800 border-b border-slate-300 dark:border-slate-700">
-                      <TableRow className="text-[11px] text-slate-700 dark:text-slate-300 font-semibold uppercase tracking-wider divide-x divide-slate-200 dark:divide-slate-700">
-                        <TableHead className="w-14 text-center px-1 py-1.5 text-[11px]">ลำดับ (RC)</TableHead>
-                        <TableHead className="w-14 text-center px-1 py-1.5 text-[11px]">ข้อ (SQ)</TableHead>
-                        <TableHead className="w-24 text-center px-1.5 py-1.5 text-[11px]">รหัสสาขา/แผนก</TableHead>
-                        <TableHead className="w-28 text-center px-1.5 py-1.5 text-[11px]">รหัสบัญชี</TableHead>
-                        <TableHead className="min-w-[200px] text-left px-2 py-1.5 text-[11px]">ชื่อบัญชี / คำอธิบาย</TableHead>
-                        <TableHead className="w-24 text-center px-1.5 py-1.5 text-[11px]">เลขที่เช็ค</TableHead>
-                        <TableHead className="w-32 text-right px-2 py-1.5 text-[11px] font-bold text-slate-800 dark:text-slate-100">เดบิต</TableHead>
-                        <TableHead className="w-32 text-right px-2 py-1.5 text-[11px] font-bold text-slate-800 dark:text-slate-100">เครดิต</TableHead>
-                        <TableHead className="w-16 text-center px-1 py-1.5 text-[11px]">สถานะ</TableHead>
-                      </TableRow>
-                    </TableHeader>
-
-                    <TableBody className="text-xs divide-y divide-slate-200 dark:divide-slate-800">
-                      {glLines.length === 0 ? (
-                        <TableRow>
-                          <TableCell colSpan={9} className="text-center py-8 text-slate-400">
-                            ยังไม่มีรายการลงบัญชี (จะคำนวณอัตโนมัติเมื่อเลือกใบกำกับภาษี)
-                          </TableCell>
+              {/* TAB 1: รายการใบกำกับภาษีที่จะตัดจ่าย (มี Scrollbar เฉพาะส่วนตารางตามภาพที่ 3) */}
+              {formTab === "invoices" && (
+                <div className="flex-1 min-h-0 flex flex-col">
+                  {/* Subfile Table Container - flex-1 min-h-0 overflow-auto */}
+                  <div className="flex-1 min-h-0 overflow-auto bg-card shadow-inner">
+                    <Table>
+                      <TableHeader className="sticky top-0 z-10 bg-slate-100 dark:bg-slate-800 border-b border-slate-300 dark:border-slate-700 shadow-xs">
+                        <TableRow className="text-[11px] text-slate-700 dark:text-slate-300 font-semibold uppercase tracking-wider divide-x divide-slate-200 dark:divide-slate-700 bg-slate-100 dark:bg-slate-800">
+                          <TableHead className="w-12 text-center px-1 py-1.5 text-[11px] bg-slate-100 dark:bg-slate-800">แผนก</TableHead>
+                          <TableHead className="w-10 text-center px-1 py-1.5 text-[11px] bg-slate-100 dark:bg-slate-800">ปี</TableHead>
+                          <TableHead className="w-28 text-center px-1.5 py-1.5 text-[11px] font-bold text-blue-800 dark:text-blue-300 bg-slate-100 dark:bg-slate-800">เลขที่ใบกำกับ</TableHead>
+                          <TableHead className="w-28 text-right px-2 py-1.5 text-[11px] bg-slate-100 dark:bg-slate-800">จำนวนเงิน</TableHead>
+                          <TableHead className="w-28 text-right px-2 py-1.5 text-[11px] bg-slate-100 dark:bg-slate-800">ยอดหนี้คงเหลือ</TableHead>
+                          <TableHead className="w-28 text-right px-2 py-1.5 text-[11px] font-bold text-blue-700 bg-slate-100 dark:bg-slate-800">ยอดตัดจ่าย</TableHead>
+                          <TableHead className="w-20 text-right px-2 py-1.5 text-[11px] bg-slate-100 dark:bg-slate-800">ส่วนลด</TableHead>
+                          <TableHead className="w-20 text-right px-2 py-1.5 text-[11px] bg-slate-100 dark:bg-slate-800">มัดจำ</TableHead>
+                          <TableHead className="w-16 text-center px-1 py-1.5 text-[11px] font-bold text-slate-700 dark:text-slate-300 bg-slate-100 dark:bg-slate-800">V.A.T. (Y/N)</TableHead>
+                          <TableHead className="w-24 text-center px-1 py-1.5 text-[11px] font-semibold text-slate-800 dark:text-slate-200 bg-slate-100 dark:bg-slate-800">ประเภทภาษีหัก</TableHead>
+                          <TableHead className="w-36 text-left px-2 py-1.5 text-[11px] font-semibold text-slate-800 dark:text-slate-200 bg-slate-100 dark:bg-slate-800">รายละเอียดประเภทภาษีหัก</TableHead>
+                          <TableHead className="w-20 text-right px-2 py-1.5 text-[11px] text-slate-700 dark:text-slate-300 bg-slate-100 dark:bg-slate-800">หัก ณ ที่จ่าย (%)</TableHead>
+                          <TableHead className="w-24 text-right px-2 py-1.5 text-[11px] text-amber-700 font-semibold bg-slate-100 dark:bg-slate-800">ภาษีหัก ณ ที่จ่าย</TableHead>
+                          <TableHead className="w-28 text-right px-2 py-1.5 text-[11px] font-bold text-emerald-700 bg-slate-100 dark:bg-slate-800">ยอดจ่ายสุทธิ</TableHead>
                         </TableRow>
-                      ) : (
-                        glLines.map((g, idx) => (
-                          <TableRow key={`gl-line-${idx}`} className="divide-x divide-slate-100 dark:divide-slate-800/60 hover:bg-slate-50/70">
-                            <TableCell className="text-center font-mono py-1.5 px-1">{g.rc_no}</TableCell>
-                            <TableCell className="text-center font-mono py-1.5 px-1">{g.sq_no}</TableCell>
-                            <TableCell className="text-center font-mono font-semibold py-1.5">{g.prefix_code}</TableCell>
-                            <TableCell className="text-center font-mono font-bold text-blue-700 dark:text-blue-400 py-1.5">{g.account_code}</TableCell>
-                            <TableCell className="py-1.5 px-2 font-medium text-slate-800 dark:text-slate-200">
-                              {g.description || g.account_name}
+                      </TableHeader>
+
+                      <TableBody className="text-xs divide-y divide-slate-200 dark:divide-slate-800">
+                        {loadingSubfile ? (
+                          <TableRow>
+                            <TableCell colSpan={14} className="text-center py-12 text-slate-400">
+                              <RefreshCw className="h-5 w-5 animate-spin mx-auto text-blue-500 mb-2" />
+                              <span>กำลังดึงรายการใบกำกับภาษีจาก BIKYM1...</span>
                             </TableCell>
-                            <TableCell className="text-center font-mono py-1.5 text-slate-500">{g.cheque_no || "-"}</TableCell>
-                            <TableCell className="text-right font-mono font-bold text-slate-900 dark:text-slate-100 py-1.5 px-2">
-                              {g.debit > 0 ? formatCurrency(g.debit) : ""}
-                            </TableCell>
-                            <TableCell className="text-right font-mono font-bold text-slate-900 dark:text-slate-100 py-1.5 px-2">
-                              {g.credit > 0 ? formatCurrency(g.credit) : ""}
-                            </TableCell>
-                            <TableCell className="text-center font-mono font-bold text-emerald-700 py-1.5 px-1">{g.status}</TableCell>
                           </TableRow>
-                        ))
-                      )}
-                    </TableBody>
-                  </Table>
-                </div>
+                        ) : subfileInvoices.length === 0 ? (
+                          <TableRow>
+                            <TableCell colSpan={14} className="text-center py-12 text-slate-400">
+                              <div className="flex flex-col items-center justify-center gap-2">
+                                <ShoppingCart className="w-7 h-7 text-slate-300 dark:text-slate-600" />
+                                <span className="font-medium text-slate-500">
+                                  {formHeader.payee_code.trim()
+                                    ? `ไม่พบรายการหนี้คงค้างสำหรับผู้จำหน่าย ${formHeader.payee_code} (${formHeader.payee_name || ""})`
+                                    : "ยังไม่มีรายการ — กรุณาเลือกผู้จำหน่าย / เจ้าหนี้ เพื่อโหลดรายการใบกำกับภาษี"}
+                                </span>
+                                {formHeader.payee_code.trim() && (
+                                  <Button
+                                    type="button"
+                                    size="sm"
+                                    onClick={() => fetchSubfileInvoices(formHeader.payee_code)}
+                                    className="mt-1 h-7 text-xs bg-blue-600 hover:bg-blue-700 text-white gap-1.5"
+                                  >
+                                    <RefreshCw className="w-3.5 h-3.5" /> รีเฟรชรายการ
+                                  </Button>
+                                )}
+                              </div>
+                            </TableCell>
+                          </TableRow>
+                        ) : (
+                          subfileInvoices.map((inv, idx) => {
+                            const isPaying = (inv.amount_to_pay || 0) > 0
+                            return (
+                              <TableRow
+                                key={`sfl-inv-${inv.invoice_no}-${idx}`}
+                                className={`transition-colors divide-x divide-slate-100 dark:divide-slate-800/60 ${
+                                  isPaying
+                                    ? "bg-blue-50/60 dark:bg-blue-950/30"
+                                    : "hover:bg-slate-50/70"
+                                }`}
+                              >
+                                {/* 1. แผนก */}
+                                <TableCell className="text-center font-mono py-1">
+                                  {inv.dept_code}
+                                </TableCell>
 
-                {/* GL Distribution Summary Footer */}
-                <div className="p-2.5 bg-slate-50 dark:bg-slate-800/60 border-t border-slate-200 dark:border-slate-700 flex flex-wrap justify-between items-center gap-2 text-xs">
-                  <span className="text-slate-500 text-[11px]">
-                    * ระบบผูกผังบัญชีอัตโนมัติ: เดบิตเจ้าหนี้การค้า (5-3-01-00) • เครดิตบัญชีกระแสรายวัน ({formHeader.bank_code})
-                  </span>
-                  <div className="flex items-center gap-4 font-mono font-bold text-xs">
-                    <span>รวมเดบิต: <strong className="text-blue-700 dark:text-blue-400">{formatCurrency(glLines.reduce((s, g) => s + g.debit, 0))}</strong></span>
-                    <span>รวมเครดิต: <strong className="text-blue-700 dark:text-blue-400">{formatCurrency(glLines.reduce((s, g) => s + g.credit, 0))}</strong></span>
+                                {/* 2. ปี */}
+                                <TableCell className="text-center font-mono py-1">
+                                  {inv.fiscal_year}
+                                </TableCell>
+
+                                {/* 3. เลขที่ใบกำกับ */}
+                                <TableCell className="text-center font-mono font-bold text-blue-700 dark:text-blue-400 py-1">
+                                  {inv.invoice_no}
+                                </TableCell>
+
+                                {/* 4. จำนวนเงิน (Amount Bht) */}
+                                <TableCell className="text-right font-mono py-1 text-slate-700 dark:text-slate-300">
+                                  {formatCurrency(inv.amount || inv.balance)}
+                                </TableCell>
+
+                                {/* 5. ยอดหนี้คงเหลือ (Balance Bht) */}
+                                <TableCell className="text-right font-mono py-1 text-slate-700 dark:text-slate-300">
+                                  {formatCurrency(inv.balance)}
+                                </TableCell>
+
+                                {/* 6. ยอดตัดจ่าย (Amount To Pay with AS/400 Edit Code) */}
+                                <TableCell className="text-right py-1 px-1">
+                                  <EditCodeAmountInput
+                                    value={inv.amount_to_pay}
+                                    onChange={(val) => handleUpdateRowAmount(inv.invoice_no, val, inv.discount, inv.prepaid)}
+                                    className="h-6 font-mono font-bold text-right text-xs text-blue-700 dark:text-blue-400 w-28 ml-auto"
+                                  />
+                                </TableCell>
+
+                                {/* 7. ส่วนลด (with Edit Code) */}
+                                <TableCell className="text-right py-1 px-1">
+                                  <EditCodeAmountInput
+                                    value={inv.discount || 0}
+                                    onChange={(val) => handleUpdateRowAmount(inv.invoice_no, inv.amount_to_pay, val, inv.prepaid)}
+                                    className="h-6 font-mono text-right text-xs w-20 ml-auto"
+                                  />
+                                </TableCell>
+
+                                {/* 8. มัดจำ (with Edit Code) */}
+                                <TableCell className="text-right py-1 px-1">
+                                  <EditCodeAmountInput
+                                    value={inv.prepaid || 0}
+                                    onChange={(val) => handleUpdateRowAmount(inv.invoice_no, inv.amount_to_pay, inv.discount, val)}
+                                    className="h-6 font-mono text-right text-xs w-20 ml-auto"
+                                  />
+                                </TableCell>
+
+                                {/* 9. V.A.T. (Y/N) - Output Only ตาม AS/400 (DSPATR PR) */}
+                                <TableCell className="text-center font-mono font-bold text-xs py-1 text-slate-700 dark:text-slate-300">
+                                  {inv.vat_flag || "Y"}
+                                </TableCell>
+
+                                {/* 10. ประเภทภาษีหัก (Type in AS/400 SCRN03 Image 4) */}
+                                <TableCell className="text-center py-1 px-1">
+                                  <select
+                                    value={inv.wht_type_code || "02"}
+                                    onChange={(e) => handleUpdateRowWhtType(inv.invoice_no, e.target.value)}
+                                    className="h-6 w-24 text-left font-mono font-bold text-xs rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-blue-700 dark:text-blue-300 cursor-pointer focus:ring-1 focus:ring-blue-500 px-1"
+                                    title={inv.wht_type_name || "ประเภทภาษีหัก"}
+                                  >
+                                    {(lookups.wht_types && lookups.wht_types.length > 0
+                                      ? lookups.wht_types
+                                      : [
+                                          { code: "01", name: "ค่าจ้าง", rate: 3, label: "01 — ค่าจ้าง (3%)" },
+                                          { code: "02", name: "ค่าบริการ", rate: 5, label: "02 — ค่าบริการ (5%)" },
+                                          { code: "03", name: "ค่าเช่า", rate: 5, label: "03 — ค่าเช่า (5%)" },
+                                          { code: "04", name: "ค่าโฆษณา", rate: 2, label: "04 — ค่าโฆษณา (2%)" },
+                                          { code: "05", name: "ค่าเบี้ยประกัน", rate: 1, label: "05 — ค่าเบี้ยประกัน (1%)" },
+                                          { code: "06", name: "ค่านายหน้า", rate: 5, label: "06 — ค่านายหน้า (5%)" },
+                                          { code: "07", name: "ค่าขนส่ง", rate: 1, label: "07 — ค่าขนส่ง (1%)" },
+                                          { code: "08", name: "ค่าธรรมเนียม", rate: 3, label: "08 — ค่าธรรมเนียม (3%)" },
+                                          { code: "99", name: "ไม่มีหัก ณ.ที่จ่าย", rate: 0, label: "99 — ไม่มีหัก ณ.ที่จ่าย" }
+                                        ]
+                                    ).map(t => (
+                                      <option key={t.code} value={t.code} className="font-sans text-xs">
+                                        {("label" in t && t.label) ? t.label : `${t.code} — ${t.name}${t.rate ? ` (${t.rate}%)` : ""}`}
+                                      </option>
+                                    ))}
+                                  </select>
+                                </TableCell>
+
+                                {/* 11. รายละเอียดประเภทภาษีหัก */}
+                                <TableCell className="text-left font-sans text-xs py-1 px-2 text-slate-700 dark:text-slate-300 truncate max-w-[150px]" title={inv.wht_type_name || "ค่าบริการ"}>
+                                  {inv.wht_type_name || "ค่าบริการ"}
+                                </TableCell>
+
+                                {/* 12. หัก ณ ที่จ่าย (%) */}
+                                <TableCell className="text-right font-mono py-1 text-slate-700 dark:text-slate-300">
+                                  {(inv.wht_rate || 0).toFixed(2)}
+                                </TableCell>
+
+                                {/* 13. ภาษีหัก ณ ที่จ่าย */}
+                                <TableCell className="text-right font-mono py-1 text-amber-700 font-semibold">
+                                  {formatCurrency(inv.wht_amount)}
+                                </TableCell>
+
+                                {/* 14. ยอดจ่ายสุทธิ */}
+                                <TableCell className="text-right font-mono font-bold py-1 text-emerald-700 dark:text-emerald-400">
+                                  {formatCurrency(inv.net_amount)}
+                                </TableCell>
+                              </TableRow>
+                            )
+                          })
+                        )}
+                      </TableBody>
+                    </Table>
+                  </div>
+
+                  {/* Subfile Summary Bottom Panel (shrink-0) */}
+                  <div className="shrink-0 p-2.5 sm:px-4 bg-slate-50 dark:bg-slate-800/60 border-t border-slate-200 dark:border-slate-700 flex flex-col md:flex-row justify-between items-start md:items-center gap-2">
+                    {/* Thai Baht Text */}
+                    <div className="text-xs">
+                      <span className="text-slate-500 font-medium">จำนวนเงินตัวอักษร: </span>
+                      <span className="font-bold text-blue-700 dark:text-blue-400 ml-1">
+                        ( {thaiBahtText(totals.net)} )
+                      </span>
+                    </div>
+
+                    {/* Amounts Grid */}
+                    <div className="flex flex-wrap items-center gap-4 text-right text-xs font-mono">
+                      <div className="border-r border-slate-200 dark:border-slate-700 pr-3">
+                        <span className="text-[11px] text-slate-500 font-sans block">ราคารวมตัดจ่าย (Cost Amount)</span>
+                        <span className="font-bold text-slate-800 dark:text-slate-200">
+                          {formatCurrency(totals.gross)}
+                        </span>
+                      </div>
+                      <div className="border-r border-slate-200 dark:border-slate-700 pr-3">
+                        <span className="text-[11px] text-slate-500 font-sans block">ส่วนลด (Discount)</span>
+                        <span className="font-bold text-slate-800 dark:text-slate-200">
+                          {formatCurrency(totals.discount)}
+                        </span>
+                      </div>
+                      <div className="border-r border-slate-200 dark:border-slate-700 pr-3">
+                        <span className="text-[11px] text-slate-500 font-sans block">มัดจำ (Prepaid)</span>
+                        <span className="font-bold text-slate-800 dark:text-slate-200">
+                          {formatCurrency(totals.prepaid)}
+                        </span>
+                      </div>
+                      <div className="border-r border-slate-200 dark:border-slate-700 pr-3">
+                        <span className="text-[11px] text-slate-500 font-sans block">หัก ณ ที่จ่าย</span>
+                        <span className="font-bold text-amber-700 dark:text-amber-400">
+                          {formatCurrency(totals.wht)}
+                        </span>
+                      </div>
+                      <div>
+                        <span className="text-[11px] text-slate-500 font-sans block">ยอดจ่ายสุทธิ (Net Payment)</span>
+                        <span className="font-bold text-base text-blue-700 dark:text-blue-400">
+                          {formatCurrency(totals.net)} บาท
+                        </span>
+                      </div>
+                    </div>
                   </div>
                 </div>
-              </div>
-            )}
-          </div>
+              )}
 
+              {/* TAB 2: การลงบัญชีแยกประเภท (G/L) (มี Scrollbar เฉพาะส่วนตารางตามภาพที่ 4) */}
+              {formTab === "gl" && (
+                <div className="flex-1 min-h-0 flex flex-col">
+                  {/* GL Subheader (shrink-0) */}
+                  <div className="shrink-0 p-2.5 px-4 bg-slate-50 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-700 flex flex-wrap items-center justify-between gap-3">
+                    <div className="flex items-center gap-2">
+                      <Badge variant="outline" className="bg-emerald-50 text-emerald-700 border-emerald-300 text-[11px]">
+                        ✓ ยอดเดบิต/เครดิตสมดุล (Balanced)
+                      </Badge>
+                    </div>
+
+                    <div className="flex items-center gap-3 text-xs">
+                      <div className="flex items-center gap-1.5 font-mono">
+                        <span className="text-slate-500">Lk:</span>
+                        <span className="font-bold text-blue-700">{formHeader.link_code}</span>
+                        <span className="text-[11px] text-slate-400">(N, 1-ขอ, 2-ขย)</span>
+                      </div>
+                      <div className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => openLookup("account")}
+                          className="text-[11px] text-blue-600 hover:underline flex items-center gap-0.5 cursor-pointer"
+                        >
+                          <Search className="w-3 h-3" /> F2/F4 ค้นหาผังบัญชี
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* GL Distribution Table Container - flex-1 min-h-0 overflow-auto */}
+                  <div className="flex-1 min-h-0 overflow-auto bg-card shadow-inner">
+                    <Table>
+                      <TableHeader className="sticky top-0 z-10 bg-slate-100 dark:bg-slate-800 border-b border-slate-300 dark:border-slate-700 shadow-xs">
+                        <TableRow className="text-[11px] text-slate-700 dark:text-slate-300 font-semibold uppercase tracking-wider divide-x divide-slate-200 dark:divide-slate-700 bg-slate-100 dark:bg-slate-800">
+                          <TableHead className="w-14 text-center px-1 py-1.5 text-[11px] bg-slate-100 dark:bg-slate-800">ลำดับ (RC)</TableHead>
+                          <TableHead className="w-14 text-center px-1 py-1.5 text-[11px] bg-slate-100 dark:bg-slate-800">ข้อ (SQ)</TableHead>
+                          <TableHead className="w-24 text-center px-1.5 py-1.5 text-[11px] bg-slate-100 dark:bg-slate-800">รหัสสาขา/แผนก</TableHead>
+                          <TableHead className="w-28 text-center px-1.5 py-1.5 text-[11px] bg-slate-100 dark:bg-slate-800">รหัสบัญชี</TableHead>
+                          <TableHead className="min-w-[200px] text-left px-2 py-1.5 text-[11px] bg-slate-100 dark:bg-slate-800">ชื่อบัญชี / คำอธิบาย</TableHead>
+                          <TableHead className="w-24 text-center px-1.5 py-1.5 text-[11px] bg-slate-100 dark:bg-slate-800">เลขที่เช็ค</TableHead>
+                          <TableHead className="w-32 text-right px-2 py-1.5 text-[11px] font-bold text-slate-800 dark:text-slate-100 bg-slate-100 dark:bg-slate-800">เดบิต</TableHead>
+                          <TableHead className="w-32 text-right px-2 py-1.5 text-[11px] font-bold text-slate-800 dark:text-slate-100 bg-slate-100 dark:bg-slate-800">เครดิต</TableHead>
+                          <TableHead className="w-16 text-center px-1 py-1.5 text-[11px] bg-slate-100 dark:bg-slate-800">สถานะ</TableHead>
+                        </TableRow>
+                      </TableHeader>
+
+                      <TableBody className="text-xs divide-y divide-slate-200 dark:divide-slate-800">
+                        {glLines.length === 0 ? (
+                          <TableRow>
+                            <TableCell colSpan={9} className="text-center py-8 text-slate-400">
+                              ยังไม่มีรายการลงบัญชี (จะคำนวณอัตโนมัติเมื่อเลือกใบกำกับภาษี)
+                            </TableCell>
+                          </TableRow>
+                        ) : (
+                          glLines.map((g, idx) => (
+                            <TableRow key={`gl-line-${idx}`} className="divide-x divide-slate-100 dark:divide-slate-800/60 hover:bg-slate-50/70">
+                              <TableCell className="text-center font-mono py-1.5 px-1">{g.rc_no}</TableCell>
+                              <TableCell className="text-center font-mono py-1.5 px-1">{g.sq_no}</TableCell>
+                              <TableCell className="text-center font-mono font-semibold py-1.5">{g.prefix_code}</TableCell>
+                              <TableCell className="text-center font-mono font-bold text-blue-700 dark:text-blue-400 py-1.5">{g.account_code}</TableCell>
+                              <TableCell className="py-1.5 px-2 font-medium text-slate-800 dark:text-slate-200">
+                                {g.description || g.account_name}
+                              </TableCell>
+                              <TableCell className="text-center font-mono py-1.5 text-slate-500">{g.cheque_no || "-"}</TableCell>
+                              <TableCell className="text-right font-mono font-bold text-slate-900 dark:text-slate-100 py-1.5 px-2">
+                                {g.debit > 0 ? formatCurrency(g.debit) : ""}
+                              </TableCell>
+                              <TableCell className="text-right font-mono font-bold text-slate-900 dark:text-slate-100 py-1.5 px-2">
+                                {g.credit > 0 ? formatCurrency(g.credit) : ""}
+                              </TableCell>
+                              <TableCell className="text-center font-mono font-bold text-emerald-700 py-1.5 px-1">{g.status}</TableCell>
+                            </TableRow>
+                          ))
+                        )}
+                      </TableBody>
+                    </Table>
+                  </div>
+
+                  {/* GL Distribution Summary Footer (shrink-0) */}
+                  <div className="shrink-0 p-2.5 px-4 bg-slate-50 dark:bg-slate-800/60 border-t border-slate-200 dark:border-slate-700 flex flex-wrap justify-between items-center gap-2 text-xs">
+                    <span className="text-slate-500 text-[11px]">
+                      * ระบบผูกผังบัญชีอัตโนมัติ: เดบิตเจ้าหนี้การค้า (5-3-01-00) • เครดิตบัญชีกระแสรายวัน ({formHeader.bank_code})
+                    </span>
+                    <div className="flex items-center gap-4 font-mono font-bold text-xs">
+                      <span>รวมเดบิต: <strong className="text-blue-700 dark:text-blue-400">{formatCurrency(glLines.reduce((s, g) => s + g.debit, 0))}</strong></span>
+                      <span>รวมเครดิต: <strong className="text-blue-700 dark:text-blue-400">{formatCurrency(glLines.reduce((s, g) => s + g.credit, 0))}</strong></span>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
           </div>
 
           {/* Footer — Pinned Action Bar (shrink-0 border-t bg-muted/5 px-4 py-2 flex items-center justify-between shadow-xs) */}

@@ -938,11 +938,16 @@ Variant: บันทึก/เพิ่ม = `default` | ออก/ยกเล
        - **แถวที่ 1 (Pagination Row)**: ซ้ายแสดงจำนวนรายการและยอดเงินรวม, ขวาแสดงหน้า `หน้า X / Y` พร้อมปุ่ม `<` และ `>`
        - **แถวที่ 2 (Function Keys Row)**: ซ้ายแสดงปุ่มฟังก์ชัน Action Buttons (`+ เพิ่ม (F1)`, `แก้ไข (F5)`, `พิมพ์ (F8)`, `ยกเลิก (F4)`, `Excel`, `รีเฟรช (F12)`), ขวาสุดแสดงปุ่ม `ออก (F3)`
      - 🚫 **ห้ามใช้ `sticky bottom-0 rounded-xl` เป็นกล่องลอยเด็ดขาด**
-   - **ในโหมดฟอร์มบันทึก/แก้ไขข้อมูล (Form View / Wizard / Transaction Entry)**:
-     - ส่วนหัว Header ด้านบนต้องเป็น `shrink-0 bg-card border-b border-border px-4 py-2`
-     - เนื้อหาของฟอร์ม (Card 1, Card 2, ตารางรายการย่อย Invoices/Items, และสรุปยอดเงิน) ต้องอยู่ภายใน `className="flex-1 min-h-0 overflow-y-auto p-3 sm:p-4 space-y-3"` เพื่อให้ฟอร์มเลื่อน Scroll ภายในเฉพาะส่วนเนื้อหา
-     - แถบปุ่ม Action Footer Bar ด้านล่างต้องเป็น `className="shrink-0 border-t border-border bg-card px-4 py-2 flex flex-wrap items-center justify-between gap-3 text-xs shadow-lg"` ตรึงติดขอบล่างสุดของหน้าจอตลอดเวลา
-     - 🚫 **ห้ามปล่อยให้ปุ่มลอยทับตาราง หรือมีแถวตารางลอดใต้ Footer ออกมาเด็ดขาด (ตามข้อผิดพลาดในภาพที่ 2)** ผู้ใช้ต้องเห็นปุ่ม Action ตรึงแน่นที่ขอบล่างเสมอโดยเนื้อหาไม่ทะลัก
+   - **ในโหมดฟอร์มบันทึก/แก้ไขข้อมูล (Form View / Master-Detail / Transaction Entry)**:
+     - ส่วนหัว Header ด้านบนสุด (Breadcrumbs/Title) ต้องเป็น `shrink-0 bg-card border-b border-border px-4 py-2`
+     - **การ์ดข้อมูลหัวเอกสาร (Header Card เช่น ข้อมูลบริษัท, สาขา, เลขที่, วันที่, เจ้าหนี้/ผู้ขาย, เงื่อนไข) ต้องเป็น `shrink-0` ตรึงอยู่ด้านบนเสมอ ห้ามเลื่อนหลุดจอเด็ดขาด (Fixed Header Card ตามภาพที่ 2)**
+     - **Scrollbar ต้องมีอยู่เฉพาะภายในพื้นที่ตารางรายการเท่านั้น (Internal Table Scroll Only ตามภาพที่ 3-4)**:
+       - คอนเทนเนอร์แท็บและตารางต้องเป็น `className="flex-1 min-h-0 flex flex-col"`
+       - ตารางรายการ (Subfile / Invoices / Items / GL) ต้องเป็น `className="flex-1 min-h-0 overflow-auto bg-card shadow-inner"`
+       - ส่วนหัวคอลัมน์ตารางต้องใส่ `sticky top-0 z-10 bg-slate-100 dark:bg-slate-800 shadow-xs border-b border-border` เพื่อให้หัวตารางตรึงนิ่งขณะเลื่อนดูแถวข้อมูล
+     - แถบสรุปยอดตัวเลข (Subfile Summary Panel) ท้ายตารางต้องเป็น `shrink-0` ตรึงอยู่ด้านล่างตาราง
+     - แถบปุ่ม Action Footer Bar ด้านล่างสุดต้องเป็น `className="shrink-0 border-t bg-muted/5 px-4 py-2 flex flex-wrap items-center justify-between gap-3 text-xs"` ตรึงติดขอบล่างสุดของหน้าจอตลอดเวลา
+     - 🚫 **ห้ามใส่ `overflow-y-auto` คลุมทั้งหน้าจอจนทำให้การ์ดหัวเอกสารเลื่อนหลุดจอเด็ดขาด** (Scrollbar ต้องมีเฉพาะในตารางรายการเท่านั้น)
 
 3. **Ctrl + / Ctrl - Zoom Resilience (ทนทานต่อการย่อ/ขยายหน้าจอ)**:
    - ไม่ว่าผู้ใช้งานจะกด `Ctrl +` (ขยายการแสดงผล) หรือ `Ctrl -` (ย่อการแสดงผล) แถบปุ่มล่างต้องยังคงปรากฏและตรึงอยู่ที่ขอบล่างเสมอ
