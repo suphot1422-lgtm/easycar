@@ -389,18 +389,18 @@ export default function APM260CPage() {
             currency: inv.currency || "BHT",
             amount: inv.amount,
             balance: amt,
-            amount_to_pay: amt,
+            amount_to_pay: 0,
             discount: 0,
             prepaid: 0,
             vat_flag: (inv.vat_flag === "N" ? "N" : "Y") as "Y" | "N",
             vat_rate: 7.0,
-            vat_amount: vat,
+            vat_amount: 0,
             wht_type_code: typeCode,
             wht_type_name: typeName,
             wht_rate: whtRate,
-            wht_amount: wht,
-            net_amount: net,
-            selected: amt > 0
+            wht_amount: 0,
+            net_amount: 0,
+            selected: false
           }
         })
         setSubfileInvoices(invs)
