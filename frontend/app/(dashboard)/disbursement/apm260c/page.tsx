@@ -292,6 +292,12 @@ export default function APM260CPage() {
   const [subfileInvoices, setSubfileInvoices] = useState<InvoiceSubfileRow[]>([])
   const [loadingSubfile, setLoadingSubfile] = useState(false)
 
+  // ── Available Pending Invoices Pool & Dialog (โหมดแก้ไข: คืนค่าเมื่อลบ & เพิ่มใหม่) ──
+  const [availablePendingInvoices, setAvailablePendingInvoices] = useState<InvoiceSubfileRow[]>([])
+  const [addInvoiceDialogOpen, setAddInvoiceDialogOpen] = useState(false)
+  const [dialogSelectedInvNos, setDialogSelectedInvNos] = useState<Set<string>>(new Set())
+  const [dialogSearchText, setDialogSearchText] = useState("")
+
   // ── GL Accounting Lines (Auto-Balanced matching SCRDA02 / SCRCT02 / SCRN05) ──
   const [glLines, setGlLines] = useState<GLLine[]>([])
   const [isGlCustomized, setIsGlCustomized] = useState(false)
@@ -621,6 +627,149 @@ export default function APM260CPage() {
       }
       return inv
     }))
+  }
+
+  // ── Handle Delete Invoice Row in Edit Mode (คืนค่าเพื่อให้เพิ่มใหม่ได้) ──
+  const handleDeleteInvoiceRow = (invNo: string) => {
+    const targetInv = subfileInvoices.find(i => i.invoice_no === invNo)
+    if (targetInv) {
+      // 1. นำออกจากรายการที่จะตัดจ่ายในตารางทันที
+      setSubfileInvoices(prev => prev.filter(i => i.invoice_no !== invNo))
+      // 2. คืนค่ากลับไปที่ pool เพื่อให้สามารถกดปุ่ม "เพิ่มใหม่" เรียกกลับมาได้
+      setAvailablePendingInvoices(prev => {
+        const filtered = prev.filter(p => p.invoice_no !== invNo)
+        return [
+          ...filtered,
+          {
+            ...targetInv,
+            selected: false,
+            amount_to_pay: 0,
+            vat_amount: 0,
+            wht_amount: 0,
+            net_amount: 0
+          }
+        ]
+      })
+    }
+  }
+
+  // ── Filtered Available Invoices for Add Dialog (ไม่รวมรายการที่อยู่ในตารางแล้ว) ──
+  const filteredAvailableInvoices = useMemo(() => {
+    const currentInvNos = new Set(subfileInvoices.map(s => s.invoice_no))
+    const eligible = availablePendingInvoices.filter(a => !currentInvNos.has(a.invoice_no))
+    if (!dialogSearchText.trim()) return eligible
+    const q = dialogSearchText.trim().toLowerCase()
+    return eligible.filter(inv =>
+      inv.invoice_no.toLowerCase().includes(q) ||
+      inv.dept_code.toLowerCase().includes(q) ||
+      (inv.tax_date || "").includes(q)
+    )
+  }, [availablePendingInvoices, subfileInvoices, dialogSearchText])
+
+  const handleOpenAddInvoicesDialog = async () => {
+    setDialogSelectedInvNos(new Set())
+    setDialogSearchText("")
+
+    // หาก pool ยังว่าง ให้ลองดึง pending invoices ล่าสุดจาก API
+    const vendorCode = formHeader.payee_code.trim()
+    if (vendorCode && availablePendingInvoices.length === 0) {
+      try {
+        const res = await fetch(`${API_BASE}/api/v1/disbursement/apm260c/vendors/${vendorCode}/pending-invoices?company=${formHeader.company_code}&branch=${formHeader.branch_code}`)
+        if (res.ok) {
+          const data = await res.json()
+          if (data && data.invoices) {
+            const currentInvNos = new Set(subfileInvoices.map(s => s.invoice_no))
+            const unlinked = (data.invoices || []).filter((i: any) => !currentInvNos.has(i.invoice_no))
+            setAvailablePendingInvoices(unlinked.map((i: any) => ({
+              branch_code: i.branch_code || "00",
+              dept_code: i.dept_code || formHeader.dept_code || "01",
+              fiscal_year: i.fiscal_year || 26,
+              invoice_no: i.invoice_no,
+              po_no: i.po_no,
+              tax_date: i.tax_date || formHeader.voucher_date || getTodayAS400Date(),
+              currency: i.currency || "BHT",
+              amount: i.amount || 0,
+              balance: i.balance || i.amount || 0,
+              amount_to_pay: 0,
+              discount: 0,
+              prepaid: 0,
+              vat_flag: (i.vat_flag === "N" ? "N" : "Y") as "Y" | "N",
+              vat_rate: 7,
+              vat_amount: 0,
+              wht_type_code: "",
+              wht_type_name: "",
+              wht_rate: 0,
+              wht_amount: 0,
+              net_amount: 0,
+              selected: false
+            })))
+          }
+        }
+      } catch (err) {
+        console.error("Error refreshing pending invoices for add dialog:", err)
+      }
+    }
+    setAddInvoiceDialogOpen(true)
+  }
+
+  const handleToggleDialogInv = (invNo: string) => {
+    setDialogSelectedInvNos(prev => {
+      const next = new Set(prev)
+      if (next.has(invNo)) {
+        next.delete(invNo)
+      } else {
+        next.add(invNo)
+      }
+      return next
+    })
+  }
+
+  const handleSelectAllDialogInvs = (list: InvoiceSubfileRow[]) => {
+    setDialogSelectedInvNos(new Set(list.map(e => e.invoice_no)))
+  }
+
+  const handleDeselectAllDialogInvs = () => {
+    setDialogSelectedInvNos(new Set())
+  }
+
+  const handleConfirmAddInvoices = () => {
+    if (dialogSelectedInvNos.size === 0) {
+      alert("กรุณาเลือกใบกำกับภาษีอย่างน้อย 1 รายการเพื่อเพิ่มในใบอนุมัติจ่าย")
+      return
+    }
+
+    const newlyAdded: InvoiceSubfileRow[] = []
+    availablePendingInvoices.forEach(inv => {
+      if (dialogSelectedInvNos.has(inv.invoice_no)) {
+        const amt = inv.balance || inv.amount || 0
+        const isWht = formHeader.withholding_tax_flag === "Y"
+        const typeCode = inv.wht_type_code || (isWht ? "02" : "")
+        const found = lookups.wht_types?.find(t => t.code === typeCode)
+        const typeName = found ? found.name : inv.wht_type_name
+        const rate = isWht ? (found ? found.rate : (inv.wht_rate || 3)) : 0
+        const gross = amt - (inv.discount || 0) - (inv.prepaid || 0)
+        const vat = inv.vat_flag === "Y" ? Math.round(gross * 7 / 107 * 100) / 100 : 0
+        const wht = isWht && typeCode && typeCode !== "99" ? Math.round(gross * rate / 100 * 100) / 100 : 0
+        const net = gross - wht
+
+        newlyAdded.push({
+          ...inv,
+          selected: true,
+          amount_to_pay: amt,
+          vat_amount: vat,
+          wht_type_code: typeCode,
+          wht_type_name: typeName,
+          wht_rate: rate,
+          wht_amount: wht,
+          net_amount: net
+        })
+      }
+    })
+
+    // เพิ่มเข้าไปในรายการ subfileInvoices และนำออกจาก pool
+    setSubfileInvoices(prev => [...prev, ...newlyAdded])
+    setAvailablePendingInvoices(prev => prev.filter(p => !dialogSelectedInvNos.has(p.invoice_no)))
+    setAddInvoiceDialogOpen(false)
   }
 
   // ─── TOTALS CALCULATION (FORM) ───────────────────────────────────────
@@ -1064,6 +1213,7 @@ export default function APM260CPage() {
       status: "A"
     })
     setSubfileInvoices([])
+    setAvailablePendingInvoices([])
     setGlLines([])
     setIsGlCustomized(false)
     setGlSearchText("")
@@ -1124,14 +1274,58 @@ export default function APM260CPage() {
         balance: i.gross_amount || i.invoice_amount || 0,
         amount_to_pay: i.gross_amount || i.invoice_amount || 0,
         discount: i.discount || 0,
-        vat_flag: "Y",
+        prepaid: i.prepaid || 0,
+        vat_flag: (i.vat_flag === "N" ? "N" : "Y") as "Y" | "N",
         vat_rate: i.vat_rate || 7,
         vat_amount: i.vat_amount || 0,
-        wht_rate: 1,
+        wht_type_code: i.wht_type_code || "",
+        wht_type_name: i.wht_type_name || "",
+        wht_rate: i.wht_rate || (i.tax_amount && i.gross_amount ? Math.round(i.tax_amount / i.gross_amount * 100) : 1),
         wht_amount: i.tax_amount || i.wht_amount || 0,
         net_amount: i.net_amount || 0,
         selected: true
       })))
+
+      // โหลดรายการใบกำกับภาษีค้างจ่ายอื่นๆ ของเจ้าหนี้รายนี้เข้ามาใน pool เพื่อพร้อมสำหรับการกด "+ เพิ่มใหม่"
+      const vendorCode = h.vendor_code || h.payee_code || ""
+      if (vendorCode) {
+        fetch(`${API_BASE}/api/v1/disbursement/apm260c/vendors/${vendorCode}/pending-invoices?company=${h.company_code || "99"}&branch=${h.branch_code || "00"}`)
+          .then(r => r.ok ? r.json() : null)
+          .then(data => {
+            if (data && data.invoices) {
+              const currentInvNos = new Set(invs.map((i: any) => i.invoice_no))
+              const unlinked = (data.invoices || []).filter((i: any) => !currentInvNos.has(i.invoice_no))
+              setAvailablePendingInvoices(unlinked.map((i: any) => ({
+                branch_code: i.branch_code || "00",
+                dept_code: i.dept_code || h.dept_code || "01",
+                fiscal_year: i.fiscal_year || 26,
+                invoice_no: i.invoice_no,
+                po_no: i.po_no,
+                tax_date: i.tax_date || h.approval_date || getTodayAS400Date(),
+                currency: i.currency || "BHT",
+                amount: i.amount || 0,
+                balance: i.balance || i.amount || 0,
+                amount_to_pay: 0,
+                discount: 0,
+                prepaid: 0,
+                vat_flag: (i.vat_flag === "N" ? "N" : "Y") as "Y" | "N",
+                vat_rate: 7,
+                vat_amount: 0,
+                wht_type_code: "",
+                wht_type_name: "",
+                wht_rate: 0,
+                wht_amount: 0,
+                net_amount: 0,
+                selected: false
+              })))
+            } else {
+              setAvailablePendingInvoices([])
+            }
+          })
+          .catch(() => setAvailablePendingInvoices([]))
+      } else {
+        setAvailablePendingInvoices([])
+      }
 
       // Map GL lines if available
       if (gls && gls.length > 0) {
@@ -2169,26 +2363,41 @@ export default function APM260CPage() {
 
                 {/* Subfile Toolbar & Quick totals badge on Tab bar */}
                 <div className="flex items-center gap-2 pb-1.5">
-                  {formTab === "invoices" && subfileInvoices.length > 0 && (
+                  {formTab === "invoices" && (
                     <div className="flex items-center gap-1.5 mr-2">
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        onClick={handleSelectAllInvoices}
-                        className="h-6 text-[11px] px-2 bg-white dark:bg-slate-800"
-                      >
-                        เลือกทั้งหมด
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        onClick={handleDeselectAllInvoices}
-                        className="h-6 text-[11px] px-2 bg-white dark:bg-slate-800"
-                      >
-                        ยกเลิกการเลือก
-                      </Button>
+                      {isEditMode && (
+                        <Button
+                          type="button"
+                          size="sm"
+                          onClick={handleOpenAddInvoicesDialog}
+                          className="h-6 text-[11px] px-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-medium gap-1 shadow-xs"
+                          title="เพิ่มรายการใบกำกับภาษีใหม่ / เรียกคืนรายการที่ลบ"
+                        >
+                          <Plus className="w-3.5 h-3.5" /> เพิ่มใหม่
+                        </Button>
+                      )}
+                      {subfileInvoices.length > 0 && (
+                        <>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={handleSelectAllInvoices}
+                            className="h-6 text-[11px] px-2 bg-white dark:bg-slate-800"
+                          >
+                            เลือกทั้งหมด
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={handleDeselectAllInvoices}
+                            className="h-6 text-[11px] px-2 bg-white dark:bg-slate-800"
+                          >
+                            ยกเลิกการเลือก
+                          </Button>
+                        </>
+                      )}
                     </div>
                   )}
 
@@ -2225,21 +2434,23 @@ export default function APM260CPage() {
                           <TableHead className="w-14 text-right px-2 py-1.5 text-[11px] text-slate-700 dark:text-slate-300 bg-slate-100 dark:bg-slate-800">(%)</TableHead>
                           <TableHead className="w-24 text-right px-2 py-1.5 text-[11px] text-amber-700 font-semibold bg-slate-100 dark:bg-slate-800">ภ.ง.ด.</TableHead>
                           <TableHead className="w-28 text-right px-2 py-1.5 text-[11px] font-bold text-emerald-700 bg-slate-100 dark:bg-slate-800">ยอดจ่ายสุทธิ</TableHead>
-                          <TableHead className="w-10 text-center px-1 py-1.5 text-[11px] font-bold text-slate-700 dark:text-slate-300 bg-slate-100 dark:bg-slate-800">ลบ</TableHead>
+                          {isEditMode && (
+                            <TableHead className="w-10 text-center px-1 py-1.5 text-[11px] font-bold text-slate-700 dark:text-slate-300 bg-slate-100 dark:bg-slate-800">ลบ</TableHead>
+                          )}
                         </TableRow>
                       </TableHeader>
 
                       <TableBody className="text-xs divide-y divide-slate-200 dark:divide-slate-800">
                         {loadingSubfile ? (
                           <TableRow>
-                            <TableCell colSpan={15} className="text-center py-12 text-slate-400">
+                            <TableCell colSpan={isEditMode ? 15 : 14} className="text-center py-12 text-slate-400">
                               <RefreshCw className="h-5 w-5 animate-spin mx-auto text-blue-500 mb-2" />
                               <span>กำลังดึงรายการใบกำกับภาษีจาก BIKYM1...</span>
                             </TableCell>
                           </TableRow>
                         ) : subfileInvoices.length === 0 ? (
                           <TableRow>
-                            <TableCell colSpan={15} className="text-center py-12 text-slate-400">
+                            <TableCell colSpan={isEditMode ? 15 : 14} className="text-center py-12 text-slate-400">
                               <div className="flex flex-col items-center justify-center gap-2">
                                 <ShoppingCart className="w-7 h-7 text-slate-300 dark:text-slate-600" />
                                 <span className="font-medium text-slate-500">
@@ -2388,19 +2599,21 @@ export default function APM260CPage() {
                                   {formatCurrency(inv.net_amount)}
                                 </TableCell>
 
-                                {/* 17. ลบ */}
-                                <TableCell className="text-center py-1">
-                                  <Button
-                                    type="button"
-                                    variant="ghost"
-                                    size="sm"
-                                    onClick={() => setSubfileInvoices(prev => prev.filter((_, i) => i !== idx))}
-                                    className="h-6 w-6 p-0 text-rose-500 hover:text-rose-700 hover:bg-rose-50 dark:hover:bg-rose-950/40 mx-auto flex items-center justify-center font-bold"
-                                    title="ลบรายการนี้"
-                                  >
-                                    ✕
-                                  </Button>
-                                </TableCell>
+                                {/* 17. ลบ (มีเฉพาะตอนแก้ไข) */}
+                                {isEditMode && (
+                                  <TableCell className="text-center py-1">
+                                    <Button
+                                      type="button"
+                                      variant="ghost"
+                                      size="sm"
+                                      onClick={() => handleDeleteInvoiceRow(inv.invoice_no)}
+                                      className="h-6 w-6 p-0 text-rose-500 hover:text-rose-700 hover:bg-rose-50 dark:hover:bg-rose-950/40 mx-auto flex items-center justify-center font-bold"
+                                      title="ลบรายการนี้ (สามารถกดปุ่มเพิ่มใหม่ด้านบนเพื่อเรียกคืนได้)"
+                                    >
+                                      ✕
+                                    </Button>
+                                  </TableCell>
+                                )}
                               </TableRow>
                             )
                           })
@@ -2822,6 +3035,138 @@ export default function APM260CPage() {
         items={lookupItems}
         onSelect={handleLookupSelect}
       />
+
+      {/* Dialog เลือกใบกำกับภาษีเพื่อเพิ่มในใบอนุมัติจ่าย (โหมดแก้ไข) */}
+      <Dialog open={addInvoiceDialogOpen} onOpenChange={setAddInvoiceDialogOpen}>
+        <DialogContent className="max-w-4xl max-h-[85vh] flex flex-col p-0 overflow-hidden">
+          <DialogHeader className="px-6 py-4 bg-slate-50 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-700">
+            <DialogTitle className="text-base font-bold flex items-center gap-2 text-slate-800 dark:text-slate-100">
+              <Plus className="w-5 h-5 text-emerald-600" />
+              เลือกรายการใบกำกับภาษีเพื่อเพิ่มในใบอนุมัติจ่าย
+            </DialogTitle>
+            <DialogDescription className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+              รายการใบกำกับภาษีที่ยังไม่ได้จ่ายของผู้จำหน่าย <span className="font-bold text-slate-700 dark:text-slate-200">{formHeader.payee_code}</span> ({formHeader.payee_name})
+            </DialogDescription>
+          </DialogHeader>
+
+          {/* Search & Actions bar */}
+          <div className="px-6 py-2.5 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3">
+            <div className="relative flex-1 max-w-sm">
+              <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-slate-400" />
+              <Input
+                type="text"
+                placeholder="ค้นหาเลขที่ใบกำกับภาษี หรือ แผนก..."
+                value={dialogSearchText}
+                onChange={(e) => setDialogSearchText(e.target.value)}
+                className="pl-8 h-8 text-xs bg-slate-50 dark:bg-slate-800/50"
+              />
+            </div>
+            <div className="flex items-center gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => handleSelectAllDialogInvs(filteredAvailableInvoices)}
+                className="h-7 text-xs"
+              >
+                เลือกทั้งหมด
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={handleDeselectAllDialogInvs}
+                className="h-7 text-xs"
+              >
+                ยกเลิกการเลือก
+              </Button>
+            </div>
+          </div>
+
+          {/* Table Container */}
+          <div className="flex-1 overflow-auto p-4 min-h-[250px] max-h-[420px]">
+            {filteredAvailableInvoices.length === 0 ? (
+              <div className="flex flex-col items-center justify-center py-12 text-slate-400">
+                <ShoppingCart className="w-8 h-8 mb-2 text-slate-300 dark:text-slate-600" />
+                <span className="text-sm font-medium">ไม่พบรายการใบกำกับภาษีที่สามารถเพิ่มได้</span>
+                <span className="text-xs text-slate-400 mt-0.5">รายการทั้งหมดอาจถูกเลือกอยู่ในใบอนุมัตินี้แล้ว หรือไม่มีหนี้คงค้างเพิ่มเติม</span>
+              </div>
+            ) : (
+              <Table>
+                <TableHeader className="bg-slate-100 dark:bg-slate-800 sticky top-0 z-10">
+                  <TableRow className="text-[11px] font-semibold text-slate-700 dark:text-slate-300">
+                    <TableHead className="w-12 text-center py-1.5">เลือก</TableHead>
+                    <TableHead className="w-16 text-center py-1.5">แผนก</TableHead>
+                    <TableHead className="w-12 text-center py-1.5">ปี</TableHead>
+                    <TableHead className="w-32 text-center py-1.5">เลขที่ใบกำกับ</TableHead>
+                    <TableHead className="w-28 text-right py-1.5">จำนวนเงิน</TableHead>
+                    <TableHead className="w-28 text-right py-1.5 text-blue-700 font-bold">ยอดหนี้คงเหลือ</TableHead>
+                    <TableHead className="w-16 text-center py-1.5">V.A.T.</TableHead>
+                    <TableHead className="w-24 text-center py-1.5">วันที่</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody className="text-xs divide-y divide-slate-100 dark:divide-slate-800">
+                  {filteredAvailableInvoices.map((inv) => {
+                    const isChecked = dialogSelectedInvNos.has(inv.invoice_no)
+                    return (
+                      <TableRow
+                        key={`dlg-inv-${inv.invoice_no}`}
+                        onClick={() => handleToggleDialogInv(inv.invoice_no)}
+                        className={`cursor-pointer transition-colors ${
+                          isChecked ? "bg-emerald-50/70 dark:bg-emerald-950/30" : "hover:bg-slate-50 dark:hover:bg-slate-800/40"
+                        }`}
+                      >
+                        <TableCell className="text-center py-1.5">
+                          <input
+                            type="checkbox"
+                            checked={isChecked}
+                            onChange={() => handleToggleDialogInv(inv.invoice_no)}
+                            onClick={(e) => e.stopPropagation()}
+                            className="w-4 h-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 cursor-pointer"
+                          />
+                        </TableCell>
+                        <TableCell className="text-center font-mono py-1.5">{inv.dept_code}</TableCell>
+                        <TableCell className="text-center font-mono py-1.5">{inv.fiscal_year}</TableCell>
+                        <TableCell className="text-center font-mono font-bold text-blue-700 dark:text-blue-400 py-1.5">{inv.invoice_no}</TableCell>
+                        <TableCell className="text-right font-mono py-1.5">{formatCurrency(inv.amount)}</TableCell>
+                        <TableCell className="text-right font-mono font-bold text-blue-700 dark:text-blue-400 py-1.5">{formatCurrency(inv.balance)}</TableCell>
+                        <TableCell className="text-center font-mono font-semibold py-1.5">{inv.vat_flag}</TableCell>
+                        <TableCell className="text-center font-mono text-slate-500 py-1.5">{inv.tax_date}</TableCell>
+                      </TableRow>
+                    )
+                  })}
+                </TableBody>
+              </Table>
+            )}
+          </div>
+
+          <DialogFooter className="px-6 py-3 bg-slate-50 dark:bg-slate-800/80 border-t border-slate-200 dark:border-slate-700 flex items-center justify-between">
+            <span className="text-xs text-slate-500">
+              เลือกแล้ว <span className="font-bold text-emerald-600 dark:text-emerald-400">{dialogSelectedInvNos.size}</span> รายการ
+            </span>
+            <div className="flex items-center gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setAddInvoiceDialogOpen(false)}
+                className="h-8 text-xs"
+              >
+                ยกเลิก
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                disabled={dialogSelectedInvNos.size === 0}
+                onClick={handleConfirmAddInvoices}
+                className="h-8 text-xs bg-emerald-600 hover:bg-emerald-700 text-white font-medium gap-1.5"
+              >
+                <Plus className="w-3.5 h-3.5" /> เพิ่มเข้ารายการ ({dialogSelectedInvNos.size})
+              </Button>
+            </div>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }
