@@ -1371,29 +1371,54 @@ export default function APM260CPage() {
       })
 
       // Map invoices to subfile
-      const mappedInvs = invs.map((i: any) => ({
-        branch_code: h.branch_code || "00",
-        dept_code: i.department || h.dept_code || "01",
-        fiscal_year: 26,
-        invoice_no: i.invoice_no,
-        po_no: i.po_no,
-        tax_date: i.invoice_date || h.approval_date || "19/10/26",
-        currency: "BHT",
-        amount: i.gross_amount || i.invoice_amount || 0,
-        balance: i.gross_amount || i.invoice_amount || 0,
-        amount_to_pay: i.gross_amount || i.invoice_amount || 0,
-        discount: i.discount || 0,
-        prepaid: i.prepaid || 0,
-        vat_flag: (i.vat_flag === "N" ? "N" : "Y") as "Y" | "N",
-        vat_rate: i.vat_rate || 7,
-        vat_amount: i.vat_amount || 0,
-        wht_type_code: i.wht_type_code || "",
-        wht_type_name: i.wht_type_name || "",
-        wht_rate: i.wht_rate || (i.tax_amount && i.gross_amount ? Math.round(i.tax_amount / i.gross_amount * 100) : 1),
-        wht_amount: i.tax_amount || i.wht_amount || 0,
-        net_amount: i.net_amount || 0,
-        selected: true
-      }))
+      const mappedInvs = invs.map((i: any) => {
+        const gross = i.gross_amount || i.invoice_amount || 0
+        const whtAmt = i.tax_amount || i.wht_amount || 0
+        let whtCode = i.wht_type_code || ""
+        let whtRate = i.wht_rate || 0
+        let whtName = i.wht_type_name || ""
+
+        if (!whtCode && whtAmt > 0) {
+          const calcRate = gross > 0 ? Math.round(whtAmt / gross * 100) : 0
+          whtRate = calcRate
+          const matched = lookups.wht_types?.find(t => t.rate === calcRate)
+          if (matched) {
+            whtCode = matched.code
+            whtName = matched.name
+          }
+        }
+        if (whtCode && !whtName) {
+          const matched = lookups.wht_types?.find(t => t.code === whtCode)
+          if (matched) {
+            whtName = matched.name
+            if (!whtRate) whtRate = matched.rate
+          }
+        }
+
+        return {
+          branch_code: h.branch_code || "00",
+          dept_code: i.department || h.dept_code || "01",
+          fiscal_year: 26,
+          invoice_no: i.invoice_no,
+          po_no: i.po_no,
+          tax_date: i.invoice_date || h.approval_date || "19/10/26",
+          currency: "BHT",
+          amount: gross,
+          balance: gross,
+          amount_to_pay: gross,
+          discount: i.discount || 0,
+          prepaid: i.prepaid || 0,
+          vat_flag: (i.vat_flag === "N" ? "N" : "Y") as "Y" | "N",
+          vat_rate: i.vat_rate || 7,
+          vat_amount: i.vat_amount || 0,
+          wht_type_code: whtCode,
+          wht_type_name: whtName,
+          wht_rate: whtRate,
+          wht_amount: whtAmt,
+          net_amount: i.net_amount || (gross - whtAmt),
+          selected: true
+        }
+      })
       setSubfileInvoices(mappedInvs.sort(sortInvoicesOriginalOrder))
 
       // โหลดรายการใบกำกับภาษีค้างจ่ายอื่นๆ ของเจ้าหนี้รายนี้เข้ามาใน pool เพื่อพร้อมสำหรับการกด "+ เพิ่มใหม่"
@@ -2695,12 +2720,14 @@ export default function APM260CPage() {
 
                                 {/* 14. หัก ณ ที่จ่าย (%) - ช่องว่างเมื่อเลือก N หรือไม่ได้เลือกประเภทเงินได้ */}
                                 <TableCell className="text-right font-mono py-1 text-slate-700 dark:text-slate-300">
-                                  {formHeader.withholding_tax_flag === "Y" && inv.wht_type_code && (inv.wht_rate || 0) > 0 ? (inv.wht_rate || 0).toFixed(2) : ""}
+                                  {formHeader.withholding_tax_flag === "Y" && ((inv.wht_rate || 0) > 0 || (inv.wht_amount || 0) > 0)
+                                    ? (inv.wht_rate || (inv.wht_amount && (inv.amount_to_pay || inv.balance) ? Math.round(inv.wht_amount / (inv.amount_to_pay || inv.balance) * 100) : 0)).toFixed(2)
+                                    : ""}
                                 </TableCell>
 
                                 {/* 15. ภาษีหัก ณ ที่จ่าย - ช่องว่างเมื่อเลือก N หรือไม่ได้เลือกประเภทเงินได้ */}
                                 <TableCell className="text-right font-mono py-1 text-amber-700 font-semibold">
-                                  {formHeader.withholding_tax_flag === "Y" && inv.wht_type_code && (inv.wht_amount || 0) > 0 ? formatCurrency(inv.wht_amount) : ""}
+                                  {formHeader.withholding_tax_flag === "Y" && (inv.wht_amount || 0) > 0 ? formatCurrency(inv.wht_amount) : ""}
                                 </TableCell>
 
                                 {/* 16. ยอดจ่ายสุทธิ */}

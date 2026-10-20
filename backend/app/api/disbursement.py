@@ -103,6 +103,9 @@ class APM260InvoiceLine(BaseModel):
     remark: Optional[str] = None
     bill_no: Optional[str] = None
     discount: Optional[float] = 0.0
+    wht_type_code: Optional[str] = None
+    wht_type_name: Optional[str] = None
+    wht_rate: Optional[float] = None
 
 
 class APM260GLEntry(BaseModel):
@@ -868,6 +871,34 @@ def get_apm260c_voucher_detail(
         "remark": h["narrative"] or "",
     }
 
+    # Fetch vendor's default WHT type and rate from BIKVM3 for fallback
+    vendor_code = header.get("payee_code") or ""
+    def_wht_type = ""
+    def_wht_rate = 0.0
+    if vendor_code:
+        v3_row = db.execute(text("""
+            SELECT TRIM("TPIVM3") AS income_type, COALESCE("VPCVM3", 0) AS wht_rate
+            FROM iszdta."BIKVM3"
+            WHERE TRIM("VNOVM3") = :vno
+            LIMIT 1
+        """), {"vno": vendor_code}).mappings().fetchone()
+        if v3_row:
+            def_wht_type = (v3_row["income_type"] or "").strip()
+            def_wht_rate = float(v3_row["wht_rate"] or 0)
+
+    # Preload PT descriptions
+    pt_map = {}
+    pt_rows = db.execute(text("""
+        SELECT TRIM("CNOCDE") AS code, TRIM("TNMCDE") AS name, COALESCE("VA2CDE", 0) AS rate
+        FROM iszdta."BIKCDE"
+        WHERE "CIDCDE" = 'PT'
+    """)).mappings().fetchall()
+    for ptr in pt_rows:
+        pt_map[ptr["code"]] = {
+            "name": ptr["name"],
+            "rate": float(ptr["rate"])
+        }
+
     inv_sql = text("""
         SELECT 
             COALESCE(r."SEQRT3", 1) AS seq_no,
@@ -879,6 +910,8 @@ def get_apm260c_voucher_detail(
             COALESCE(r."AMTRT3", 0) - COALESCE(r."VAMRT3", 0) AS net_amount,
             COALESCE(TRIM(r."VATRT3"), 'Y') AS vat_flag,
             COALESCE(r."VPTRT3", 7) AS vat_rate,
+            COALESCE(TRIM(r."VTPRT3"), '') AS wht_type_code,
+            COALESCE(r."VPCRT3", 0) AS wht_rate,
             TRIM(r."NARRT3") AS narrative
         FROM iszdta."BIKRT3" r
         WHERE r."DNORT3" = :v_no AND r."DCDRT3" = '171'
@@ -888,19 +921,41 @@ def get_apm260c_voucher_detail(
     inv_rows = db.execute(inv_sql, {"v_no": voucher_no, "cmp": actual_cmp, "brn": actual_brn}).mappings().fetchall()
     invoices = []
     for r in inv_rows:
+        wht_amt = float(r["wht_amount"])
+        inv_amt = float(r["invoice_amount"])
+        w_code = (r["wht_type_code"] or "").strip()
+        w_rate = float(r["wht_rate"] or 0)
+
+        # Fallback if wht_type_code is not saved in DB but wht_amount > 0
+        if not w_code and wht_amt > 0:
+            if def_wht_type:
+                w_code = def_wht_type
+                w_rate = def_wht_rate if def_wht_rate > 0 else (round(wht_amt / inv_amt * 100) if inv_amt > 0 else 0)
+            elif inv_amt > 0:
+                calc_rate = round(wht_amt / inv_amt * 100)
+                w_rate = calc_rate
+                w_code = "03" if calc_rate == 5 else ("01" if calc_rate == 3 else ("05" if calc_rate == 1 else "02"))
+
+        w_name = pt_map.get(w_code, {}).get("name", "")
+        if not w_rate and w_code in pt_map:
+            w_rate = pt_map[w_code]["rate"]
+
         invoices.append({
             "seq_no": int(r["seq_no"]),
             "invoice_no": r["invoice_no"] or "",
             "invoice_date": _format_as400_dmy(r["invoice_date_num"]),
             "department": r["department"] or "00",
-            "invoice_amount": float(r["invoice_amount"]),
-            "gross_amount": float(r["invoice_amount"]),
-            "wht_amount": float(r["wht_amount"]),
-            "tax_amount": float(r["wht_amount"]),
+            "invoice_amount": inv_amt,
+            "gross_amount": inv_amt,
+            "wht_amount": wht_amt,
+            "tax_amount": wht_amt,
             "net_amount": float(r["net_amount"]),
             "vat_flag": r["vat_flag"] or "Y",
             "vat_rate": float(r["vat_rate"]),
             "tax_rate": float(r["vat_rate"]),
+            "wht_type_code": w_code,
+            "wht_type_name": w_name,
+            "wht_rate": w_rate,
             "narrative": r["narrative"] or "",
             "remark": r["narrative"] or "",
             "bill_no": "",
@@ -1112,15 +1167,17 @@ def create_apm260c_voucher(req: APM260VoucherSaveRequest, db: Session = Depends(
             inv_wht = inv.tax_amount if inv.tax_amount is not None else (inv.wht_amount or 0.0)
             inv_vrate = inv.tax_rate if inv.tax_rate is not None else (inv.vat_rate or 7.0)
             inv_narr = inv.remark or inv.narrative or narr
+            inv_wtype = (inv.wht_type_code or "").strip()
+            inv_wrate = float(inv.wht_rate or 0)
             insert_line_sql = text("""
                 INSERT INTO iszdta."BIKRT3" (
                     "STSRT3", "YARRT3", "CMPRT3", "BRNRT3", "DCDRT3", "DNORT3", "SEQRT3",
                     "RDCRT3", "RDNRT3", "RDTRT3", "DEPRT3", "VNORT3", "AMTRT3", "VAMRT3",
-                    "VATRT3", "VPTRT3", "NARRT3", "TCFRT3", "RRCRT3", "RGDRT3", "RGSRT3"
+                    "VATRT3", "VPTRT3", "VTPRT3", "VPCRT3", "NARRT3", "TCFRT3", "RRCRT3", "RGDRT3", "RGSRT3"
                 ) VALUES (
                     :status, :year, :cmp, :brn, '171', :v_no, :seq,
                     '602', :inv_no, :inv_dt, :dep, :vno, :amt, :wht,
-                    :vat, :vat_rate, :narrative, 'N', '', 0, 0
+                    :vat, :vat_rate, :wht_type, :wht_rate, :narrative, 'N', '', 0, 0
                 )
             """)
             db.execute(insert_line_sql, {
@@ -1138,6 +1195,8 @@ def create_apm260c_voucher(req: APM260VoucherSaveRequest, db: Session = Depends(
                 "wht": inv_wht,
                 "vat": inv.vat_flag or "Y",
                 "vat_rate": inv_vrate,
+                "wht_type": inv_wtype,
+                "wht_rate": inv_wrate,
                 "narrative": inv_narr,
             })
 
@@ -1303,15 +1362,17 @@ def update_apm260c_voucher(voucher_no: int, req: APM260VoucherSaveRequest, db: S
             inv_wht = inv.tax_amount if inv.tax_amount is not None else (inv.wht_amount or 0.0)
             inv_vrate = inv.tax_rate if inv.tax_rate is not None else (inv.vat_rate or 7.0)
             inv_narr = inv.remark or inv.narrative or narr
+            inv_wtype = (inv.wht_type_code or "").strip()
+            inv_wrate = float(inv.wht_rate or 0)
             insert_line_sql = text("""
                 INSERT INTO iszdta."BIKRT3" (
                     "STSRT3", "YARRT3", "CMPRT3", "BRNRT3", "DCDRT3", "DNORT3", "SEQRT3",
                     "RDCRT3", "RDNRT3", "RDTRT3", "DEPRT3", "VNORT3", "AMTRT3", "VAMRT3",
-                    "VATRT3", "VPTRT3", "NARRT3", "TCFRT3", "RRCRT3", "RGDRT3", "RGSRT3"
+                    "VATRT3", "VPTRT3", "VTPRT3", "VPCRT3", "NARRT3", "TCFRT3", "RRCRT3", "RGDRT3", "RGSRT3"
                 ) VALUES (
                     :status, :year, :cmp, :brn, '171', :v_no, :seq,
                     '602', :inv_no, :inv_dt, :dep, :vno, :amt, :wht,
-                    :vat, :vat_rate, :narrative, 'N', '', 0, 0
+                    :vat, :vat_rate, :wht_type, :wht_rate, :narrative, 'N', '', 0, 0
                 )
             """)
             db.execute(insert_line_sql, {
@@ -1329,6 +1390,8 @@ def update_apm260c_voucher(voucher_no: int, req: APM260VoucherSaveRequest, db: S
                 "wht": inv_wht,
                 "vat": inv.vat_flag or "Y",
                 "vat_rate": inv_vrate,
+                "wht_type": inv_wtype,
+                "wht_rate": inv_wrate,
                 "narrative": inv_narr,
             })
 
@@ -2214,6 +2277,7 @@ def process_apm195c_transfer(req: APM195ProcessTransferRequest, db: Session = De
 @router.get("/apm270c/approved-vouchers")
 def get_apm270c_approved_vouchers(
     search: Optional[str] = None,
+    vendor: Optional[str] = None,
     company: Optional[str] = None,
     branch: Optional[str] = None,
     page: int = Query(1, ge=1),
@@ -2222,10 +2286,13 @@ def get_apm270c_approved_vouchers(
 ):
     """
     List approved vouchers from BIKRT1 and BIKRT3 (DCD in '176', '177') ready for payment.
-    Filters out cancelled vouchers.
+    Filters out cancelled vouchers and already transferred/paid vouchers.
     """
     conditions = ["1=1"]
     params: Dict[str, Any] = {}
+    if vendor:
+        conditions.append("vendor_code = :vendor")
+        params["vendor"] = vendor.strip()
     if search:
         conditions.append("""(
             CAST(voucher_no AS TEXT) ILIKE :search
@@ -2407,10 +2474,10 @@ def get_apm270c_approved_voucher_detail(
             TRIM(r."RDNRT3") AS invoice_no,
             r."RDTRT3" AS invoice_date_num,
             COALESCE(r."AMTRT3", 0) AS invoice_amount,
-            COALESCE(r."AMTRT3", 0) AS balance_amount,
+            COALESCE(r."AMTRT3", 0) - COALESCE(r."VAMRT3", 0) AS balance_amount,
             COALESCE(r."VAMRT3", 0) AS wht_amount
         FROM iszdta."BIKRT3" r
-        WHERE r."DNORT3" = :v_no
+        WHERE r."DNORT3" = :v_no AND r."DCDRT3" = '171'
         ORDER BY r."SEQRT3" ASC
     """)
     inv_rows = db.execute(inv_sql, {"v_no": voucher_no}).mappings().fetchall()
@@ -2460,6 +2527,205 @@ def get_apm270c_approved_voucher_detail(
         "narrative": h["narrative"] or "",
         "invoices": invoices,
     }
+
+
+@router.get("/apm270c/vendors/{vendor_code}/approved-vouchers")
+def get_apm270c_vendor_approved_vouchers(
+    vendor_code: str,
+    company: Optional[str] = "99",
+    branch: Optional[str] = "00",
+    voucher_no: Optional[int] = None,
+    db: Session = Depends(get_db)
+):
+    """
+    Fetch all approved payment vouchers (from APM260) and invoice lines for a given vendor ready to be paid in APM270C.
+    Follows AS/400 APM270 MOVDET logic:
+    Reads BIKRT3 for VNORT3 = vendor_code, DCDRT3 IN ('171', '251', '253'), TCFRT3 != 'Y', STSRT3 != 'I'.
+    If no 171 detail lines, fallbacks to 176/177 headers.
+    """
+    clean_vno = vendor_code.strip()
+
+    # 1. Fetch vendor master data
+    v_sql = text("""
+        SELECT 
+            TRIM(m1."TNMVM1") AS vendor_name,
+            TRIM(m1."TA1VM1") AS address1,
+            TRIM(m1."TA2VM1") AS address2,
+            TRIM(m3."TAXVM3") AS tax_id,
+            TRIM(m3."BNKVM3") AS bank_code,
+            COALESCE(TRIM(bk."TNMCDE"), TRIM(m3."BNKVM3")) AS bank_name
+        FROM iszdta."BIKVM1" m1
+        LEFT JOIN iszdta."BIKVM3" m3 ON TRIM(m1."VNOVM1") = TRIM(m3."VNOVM3")
+        LEFT JOIN iszdta."BIKCDE" bk ON bk."CIDCDE" = 'BK' AND TRIM(bk."CNOCDE") = TRIM(m3."BNKVM3")
+        WHERE TRIM(m1."VNOVM1") = :vno
+        LIMIT 1
+    """)
+    v_row = db.execute(v_sql, {"vno": clean_vno}).mappings().fetchone()
+    vendor_name = (v_row["vendor_name"] if v_row and v_row["vendor_name"] else "").strip()
+    address1 = (v_row["address1"] if v_row and v_row["address1"] else "").strip()
+    address2 = (v_row["address2"] if v_row and v_row["address2"] else "").strip()
+    tax_id = (v_row["tax_id"] if v_row and v_row["tax_id"] else "").strip()
+    bank_code = (v_row["bank_code"] if v_row and v_row["bank_code"] else "").strip()
+    bank_name = (v_row["bank_name"] if v_row and v_row["bank_name"] else "").strip()
+
+    # 2. Query approved vouchers (DCDRT3 IN ('171', '251', '253'))
+    v_cond = [
+        "TRIM(r.\"VNORT3\") = :vno",
+        "COALESCE(r.\"TCFRT3\", 'N') != 'Y'",
+        "COALESCE(r.\"STSRT3\", 'A') != 'I'"
+    ]
+    params: Dict[str, Any] = {"vno": clean_vno}
+
+    if voucher_no:
+        v_cond.append("r.\"DNORT3\" = :v_no")
+        params["v_no"] = voucher_no
+
+    inv_cond = v_cond + ["r.\"DCDRT3\" IN ('171', '251', '253')"]
+    inv_sql = text(f"""
+        SELECT 
+            COALESCE(r."SEQRT3", 1) AS seq_no,
+            TRIM(r."DEPRT3") AS dept_code,
+            COALESCE(r."YARRT3", 26) AS fiscal_year,
+            r."DNORT3" AS reserved_no,
+            r."IDTRT3" AS reserved_date_num,
+            TRIM(r."RDNRT3") AS invoice_no,
+            r."RDTRT3" AS invoice_date_num,
+            COALESCE(r."AMTRT3", 0) AS invoice_amount,
+            COALESCE(r."VAMRT3", 0) AS wht_amount,
+            COALESCE(r."AMTRT3", 0) - COALESCE(r."VAMRT3", 0) AS balance_amount,
+            TRIM(r."BAKRT3") AS bank_code,
+            TRIM(r."PINRT3") AS payin_type,
+            TRIM(r."NARRT3") AS narrative
+        FROM iszdta."BIKRT3" r
+        WHERE {" AND ".join(inv_cond)}
+        ORDER BY r."DNORT3" ASC, r."SEQRT3" ASC
+    """)
+    inv_rows = db.execute(inv_sql, params).mappings().fetchall()
+
+    invoices = []
+    voucher_set = set()
+    approved_vouchers = []
+    total_invoice_amt = 0.0
+    total_wht_amt = 0.0
+    total_balance_amt = 0.0
+    default_bank = bank_code
+    default_bank_name = bank_name
+    default_payin = "L"
+
+    for idx, ir in enumerate(inv_rows, 1):
+        v_no = int(ir["reserved_no"])
+        inv_amt = float(ir["invoice_amount"])
+        wht_amt = float(ir["wht_amount"])
+        bal_amt = float(ir["balance_amount"])
+        total_invoice_amt += inv_amt
+        total_wht_amt += wht_amt
+        total_balance_amt += bal_amt
+
+        if ir["bank_code"]:
+            default_bank = ir["bank_code"]
+        if ir["payin_type"]:
+            default_payin = ir["payin_type"]
+
+        if v_no not in voucher_set:
+            voucher_set.add(v_no)
+            approved_vouchers.append({
+                "voucher_no": v_no,
+                "voucher_date": _format_as400_dmy(ir["reserved_date_num"]),
+                "amount": inv_amt,
+                "net_amount": bal_amt
+            })
+
+        invoices.append({
+            "seq_no": idx,
+            "dept_code": ir["dept_code"] or "01",
+            "fiscal_year": int(ir["fiscal_year"]),
+            "reserved_no": v_no,
+            "reserved_date": _format_as400_dmy(ir["reserved_date_num"]),
+            "invoice_no": ir["invoice_no"] or f"INV-{v_no}",
+            "invoice_date": _format_as400_dmy(ir["invoice_date_num"]) if ir["invoice_date_num"] else _format_as400_dmy(ir["reserved_date_num"]),
+            "invoice_amount": inv_amt,
+            "balance_amount": bal_amt,
+            "wht_amount": wht_amt
+        })
+
+    # If no 171 detail lines, check for 176 / 177 header lines in BIKRT3
+    if not invoices:
+        hdr_cond = v_cond + ["r.\"DCDRT3\" IN ('176', '177')"]
+        hdr_sql = text(f"""
+            SELECT 
+                r."DNORT3" AS reserved_no,
+                r."IDTRT3" AS reserved_date_num,
+                r."DDTRT3" AS due_date_num,
+                COALESCE(r."AMTRT3", 0) AS invoice_amount,
+                COALESCE(r."VAMRT3", 0) AS wht_amount,
+                COALESCE(r."AMTRT3", 0) - COALESCE(r."VAMRT3", 0) AS balance_amount,
+                TRIM(r."BAKRT3") AS bank_code,
+                TRIM(r."PINRT3") AS payin_type,
+                TRIM(r."NARRT3") AS narrative
+            FROM iszdta."BIKRT3" r
+            WHERE {" AND ".join(hdr_cond)}
+            ORDER BY r."DNORT3" ASC
+        """)
+        hdr_rows = db.execute(hdr_sql, params).mappings().fetchall()
+        for idx, hr in enumerate(hdr_rows, 1):
+            v_no = int(hr["reserved_no"])
+            inv_amt = float(hr["invoice_amount"])
+            wht_amt = float(hr["wht_amount"])
+            bal_amt = float(hr["balance_amount"])
+            total_invoice_amt += inv_amt
+            total_wht_amt += wht_amt
+            total_balance_amt += bal_amt
+
+            if hr["bank_code"]:
+                default_bank = hr["bank_code"]
+            if hr["payin_type"]:
+                default_payin = hr["payin_type"]
+
+            approved_vouchers.append({
+                "voucher_no": v_no,
+                "voucher_date": _format_as400_dmy(hr["reserved_date_num"]),
+                "amount": inv_amt,
+                "net_amount": bal_amt
+            })
+            invoices.append({
+                "seq_no": idx,
+                "dept_code": "01",
+                "fiscal_year": 26,
+                "reserved_no": v_no,
+                "reserved_date": _format_as400_dmy(hr["reserved_date_num"]),
+                "invoice_no": f"INV-{v_no}",
+                "invoice_date": _format_as400_dmy(hr["reserved_date_num"]),
+                "invoice_amount": inv_amt,
+                "balance_amount": bal_amt,
+                "wht_amount": wht_amt
+            })
+
+    if default_bank and not default_bank_name:
+        bk_row = db.execute(text("""
+            SELECT TRIM("TNMCDE") AS bank_name
+            FROM iszdta."BIKCDE"
+            WHERE "CIDCDE" = 'BK' AND TRIM("CNOCDE") = :b_code
+            LIMIT 1
+        """), {"b_code": default_bank}).mappings().fetchone()
+        if bk_row and bk_row["bank_name"]:
+            default_bank_name = bk_row["bank_name"].strip()
+
+    return {
+        "vendor_code": clean_vno,
+        "vendor_name": vendor_name,
+        "tax_id": tax_id,
+        "address1": address1,
+        "address2": address2,
+        "bank_code": default_bank or "SCB",
+        "bank_name": default_bank_name or "CU-ไทยพาณิชย์ 523-3-03824-6",
+        "payin_type": default_payin,
+        "approved_vouchers": approved_vouchers,
+        "invoices": invoices,
+        "total_amount": round(total_invoice_amt, 2),
+        "total_wht": round(total_wht_amt, 2),
+        "net_amount": round(total_balance_amt, 2)
+    }
+
 
 
 @router.get("/apm270c/next-voucher-no")
@@ -3036,9 +3302,18 @@ def create_apm270c_payment(req: APM270PaymentCreateRequest, db: Session = Depend
         upd_rt3 = text("""
             UPDATE iszdta."BIKRT3"
             SET "TCFRT3" = 'Y', "RGDRT3" = :chq_no
-            WHERE "DNORT3" = :v_no AND "DCDRT3" = '176'
+            WHERE "DNORT3" = :v_no
         """)
         db.execute(upd_rt3, {"chq_no": req.cheque_no or "", "v_no": req.voucher_no})
+
+    if req.invoices:
+        for inv in req.invoices:
+            if inv.invoice_no:
+                db.execute(text("""
+                    UPDATE iszdta."BIKRT3"
+                    SET "TCFRT3" = 'Y', "RGDRT3" = :chq_no
+                    WHERE TRIM("RDNRT3") = :inv_no AND "DCDRT3" = '171'
+                """), {"chq_no": req.cheque_no or "", "inv_no": inv.invoice_no.strip()})
 
     db.commit()
     return {"status": "success", "payment_no": p_no, "message": f"จัดทำใบจ่ายเงินเลขที่ {p_no} เรียบร้อยแล้ว"}
