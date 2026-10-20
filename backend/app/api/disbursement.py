@@ -337,6 +337,7 @@ def get_disbursement_lookups(db: Session = Depends(get_db)):
             {"code": "22", "name": "ฝ่ายอะไหล่"}
         ]
 
+    # Chart of Accounts from GSKAC1 (Full 6-digit posting accounts only)
     acc_sql = text("""
         SELECT 
             TRIM("AGPAC1") AS agp,
@@ -347,15 +348,20 @@ def get_disbursement_lookups(db: Session = Depends(get_db)):
             TRIM("ENMAC1") AS eng_name
         FROM iszdta."GSKAC1"
         WHERE COALESCE("STSAC1", 'A') = 'A'
+          AND "CMPAC1" = '99'
+          AND LENGTH(TRIM(COALESCE("AGPAC1",'')) || TRIM(COALESCE("ASGAC1",'')) || TRIM(COALESCE("ATPAC1",'')) || TRIM(COALESCE("ARNAC1",''))) = 6
         ORDER BY "AGPAC1" ASC, "ASGAC1" ASC, "ATPAC1" ASC, "ARNAC1" ASC
-        LIMIT 500
     """)
     accounts = []
+    seen_acc = set()
     for r in db.execute(acc_sql):
-        code_parts = [r.agp or "", r.asg or "", r.atp or "", r.arn or ""]
-        clean_code = "-".join([p for p in code_parts if p]) or (r.arn or "")
+        clean_code = f"{r.agp}-{r.asg}-{r.atp}-{r.arn}"
+        if clean_code in seen_acc:
+            continue
+        seen_acc.add(clean_code)
         accounts.append({
             "code": clean_code,
+            "raw_code": f"{r.agp}{r.asg}{r.atp}{r.arn}",
             "name": r.name or r.eng_name or "",
             "full_label": f"{clean_code} {r.name or ''}".strip()
         })

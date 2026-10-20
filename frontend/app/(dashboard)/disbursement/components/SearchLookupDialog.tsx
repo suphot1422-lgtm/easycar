@@ -58,9 +58,11 @@ export function SearchLookupDialog({
     let result = [...items]
     if (searchTerm.trim()) {
       const q = searchTerm.toLowerCase().trim()
+      const cleanQ = q.replace(/-/g, "")
       result = result.filter(
         (it) =>
           it.code.toLowerCase().includes(q) ||
+          (cleanQ && it.code.replace(/-/g, "").toLowerCase().includes(cleanQ)) ||
           it.name.toLowerCase().includes(q) ||
           (it.extra && it.extra.toLowerCase().includes(q))
       )
