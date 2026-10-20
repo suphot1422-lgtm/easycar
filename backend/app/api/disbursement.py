@@ -506,7 +506,24 @@ def get_vendor_pending_invoices(
                 "bank_code": "",
             })
 
-    return {"vendor_code": clean_vno, "count": len(items), "invoices": items}
+    # Fetch vendor's default WHT income type from BIKVM3 (SSM120 Image 1)
+    v_sql = text("""
+        SELECT TRIM("TPIVM3") AS income_type, COALESCE("VPCVM3", 0) AS wht_rate
+        FROM iszdta."BIKVM3"
+        WHERE TRIM("VNOVM3") = :vno
+        LIMIT 1
+    """)
+    v_row = db.execute(v_sql, {"vno": clean_vno}).mappings().fetchone()
+    default_income_type = (v_row["income_type"] if v_row and v_row["income_type"] else "").strip()
+    default_wht_rate = float(v_row["wht_rate"]) if v_row and v_row["wht_rate"] else 0.0
+
+    return {
+        "vendor_code": clean_vno,
+        "default_income_type": default_income_type,
+        "default_wht_rate": default_wht_rate,
+        "count": len(items),
+        "invoices": items
+    }
 
 
 @router.get("/apm260c/vouchers")

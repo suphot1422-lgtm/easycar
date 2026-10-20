@@ -365,12 +365,17 @@ export default function APM260CPage() {
       const res = await fetch(`${API_BASE}/api/v1/disbursement/apm260c/vendors/${targetVendor}/pending-invoices?company=${formHeader.company_code}&branch=${formHeader.branch_code}`)
       if (res.ok) {
         const d = await res.json()
+        const defCode = d.default_income_type || ""
+        const defFound = lookups.wht_types?.find(t => t.code === defCode)
+        const defName = defFound ? defFound.name : ""
+        const defRate = formHeader.withholding_tax_flag === "Y" && defFound ? (defFound.rate || 0) : 0
+
         const invs = (d.invoices || []).map((inv: any) => {
           const amt = inv.balance || inv.amount || 0
           const vat = inv.vat_flag === "Y" ? Math.round(amt * 7 / 107 * 100) / 100 : 0
-          const typeCode = "02"
-          const typeName = "ค่าบริการ"
-          const whtRate = formHeader.withholding_tax_flag === "Y" ? (formHeader.tax_model === "A" ? 3.0 : 5.0) : 0.0
+          const typeCode = defCode
+          const typeName = defName
+          const whtRate = defRate
           const wht = Math.round(amt * whtRate / 100 * 100) / 100
           const net = amt - wht
 
@@ -407,7 +412,7 @@ export default function APM260CPage() {
     } finally {
       setLoadingSubfile(false)
     }
-  }, [formHeader.company_code, formHeader.branch_code, formHeader.dept_code, formHeader.payee_code, formHeader.withholding_tax_flag, formHeader.tax_model])
+  }, [formHeader.company_code, formHeader.branch_code, formHeader.dept_code, formHeader.payee_code, formHeader.withholding_tax_flag, formHeader.tax_model, lookups.wht_types])
 
   // ── Auto-load pending invoices when vendor is selected or changed ──
   useEffect(() => {
@@ -429,8 +434,8 @@ export default function APM260CPage() {
         const gross = nextPayAmt - (inv.discount || 0) - (inv.prepaid || 0)
         const vat = inv.vat_flag === "Y" ? Math.round(gross * 7 / 107 * 100) / 100 : 0
         const isWht = formHeader.withholding_tax_flag === "Y"
-        const rate = isWht && inv.wht_type_code !== "99" ? (inv.wht_rate || 5.0) : 0
-        const wht = isWht && inv.wht_type_code !== "99"
+        const rate = isWht && inv.wht_type_code && inv.wht_type_code !== "99" ? (inv.wht_rate || 0) : 0
+        const wht = isWht && inv.wht_type_code && inv.wht_type_code !== "99"
           ? Math.round(gross * rate / 100 * 100) / 100
           : 0
         const net = gross - wht
@@ -454,8 +459,8 @@ export default function APM260CPage() {
       const gross = nextPayAmt - (inv.discount || 0) - (inv.prepaid || 0)
       const vat = inv.vat_flag === "Y" ? Math.round(gross * 7 / 107 * 100) / 100 : 0
       const isWht = formHeader.withholding_tax_flag === "Y"
-      const rate = isWht && inv.wht_type_code !== "99" ? (inv.wht_rate || 5.0) : 0
-      const wht = isWht && inv.wht_type_code !== "99"
+      const rate = isWht && inv.wht_type_code && inv.wht_type_code !== "99" ? (inv.wht_rate || 0) : 0
+      const wht = isWht && inv.wht_type_code && inv.wht_type_code !== "99"
         ? Math.round(gross * rate / 100 * 100) / 100
         : 0
       const net = gross - wht
@@ -490,9 +495,9 @@ export default function APM260CPage() {
       const isWht = flag === "Y"
       let rate = 0
       let wht = 0
-      if (isWht && inv.wht_type_code !== "99") {
+      if (isWht && inv.wht_type_code && inv.wht_type_code !== "99") {
         const found = lookups.wht_types?.find(t => t.code === inv.wht_type_code)
-        rate = found ? found.rate : (inv.wht_rate || (formHeader.tax_model === "A" ? 3.0 : 5.0))
+        rate = found ? found.rate : (inv.wht_rate || 0)
         wht = Math.round(gross * rate / 100 * 100) / 100
       }
       const net = gross - wht
@@ -511,8 +516,11 @@ export default function APM260CPage() {
     if (formHeader.withholding_tax_flag === "Y") {
       setSubfileInvoices(prev => prev.map(inv => {
         const gross = (inv.amount_to_pay || 0) - (inv.discount || 0) - (inv.prepaid || 0)
-        const rate = model === "A" ? 3.0 : 5.0
-        const wht = inv.wht_type_code !== "99" ? Math.round(gross * rate / 100 * 100) / 100 : 0
+        const found = lookups.wht_types?.find(t => t.code === inv.wht_type_code)
+        const rate = inv.wht_type_code && inv.wht_type_code !== "99"
+          ? (found ? found.rate : (model === "A" ? 3.0 : 5.0))
+          : 0
+        const wht = inv.wht_type_code && inv.wht_type_code !== "99" ? Math.round(gross * rate / 100 * 100) / 100 : 0
         const net = gross - wht
         return {
           ...inv,
@@ -529,11 +537,11 @@ export default function APM260CPage() {
     setSubfileInvoices(prev => prev.map(inv => {
       if (inv.invoice_no === invNo) {
         const found = lookups.wht_types?.find(t => t.code === typeCode)
-        const typeName = found ? found.name : (typeCode === "02" ? "ค่าบริการ" : "")
-        const rate = typeCode === "99" ? 0 : (found ? found.rate : (typeCode === "02" ? 5.0 : 0))
+        const typeName = found ? found.name : ""
+        const rate = (!typeCode || typeCode === "99") ? 0 : (found ? found.rate : 0)
         const gross = inv.amount_to_pay - (inv.discount || 0) - (inv.prepaid || 0)
         const isWht = formHeader.withholding_tax_flag === "Y"
-        const wht = isWht && typeCode !== "99"
+        const wht = isWht && typeCode && typeCode !== "99"
           ? Math.round(gross * rate / 100 * 100) / 100
           : 0
         const net = gross - wht
@@ -556,8 +564,8 @@ export default function APM260CPage() {
       if (inv.invoice_no === invNo) {
         const gross = payAmt - disc - prep
         const vat = inv.vat_flag === "Y" ? Math.round(gross * 7 / 107 * 100) / 100 : 0
-        const rate = inv.wht_type_code === "99" ? 0 : (inv.wht_rate || 0)
-        const wht = formHeader.withholding_tax_flag === "Y" && inv.wht_type_code !== "99"
+        const rate = (!inv.wht_type_code || inv.wht_type_code === "99") ? 0 : (inv.wht_rate || 0)
+        const wht = formHeader.withholding_tax_flag === "Y" && inv.wht_type_code && inv.wht_type_code !== "99"
           ? Math.round(gross * rate / 100 * 100) / 100
           : 0
         const net = gross - wht
@@ -741,8 +749,8 @@ export default function APM260CPage() {
           tax_rate: inv.vat_rate || 7,
           tax_amount: inv.wht_amount || 0,
           net_amount: inv.net_amount,
-          wht_type_code: inv.wht_type_code || "02",
-          wht_type_name: inv.wht_type_name || "ค่าบริการ",
+          wht_type_code: inv.wht_type_code || "",
+          wht_type_name: inv.wht_type_name || "",
           remark: `ตัดจ่ายใบกำกับ ${inv.invoice_no}`
         })),
         gl_entries: glLines.map((g, idx) => ({
@@ -2057,7 +2065,7 @@ export default function APM260CPage() {
                           <TableHead className="w-20 text-right px-2 py-1.5 text-[11px] bg-slate-100 dark:bg-slate-800">ส่วนลด</TableHead>
                           <TableHead className="w-20 text-right px-2 py-1.5 text-[11px] bg-slate-100 dark:bg-slate-800">มัดจำ</TableHead>
                           <TableHead className="w-16 text-center px-1 py-1.5 text-[11px] font-bold text-slate-700 dark:text-slate-300 bg-slate-100 dark:bg-slate-800">V.A.T. (Y/N)</TableHead>
-                          <TableHead className="w-28 text-center px-1 py-1.5 text-[11px] font-semibold text-slate-800 dark:text-slate-200 bg-slate-100 dark:bg-slate-800">ประเภทเงินได้ (Type ภ.ง.ด.)</TableHead>
+                          <TableHead className="w-40 text-center px-1 py-1.5 text-[11px] font-semibold text-slate-800 dark:text-slate-200 bg-slate-100 dark:bg-slate-800">ประเภทเงินได้ (Type ภ.ง.ด.)</TableHead>
                           <TableHead className="w-36 text-left px-2 py-1.5 text-[11px] font-semibold text-slate-800 dark:text-slate-200 bg-slate-100 dark:bg-slate-800">รายละเอียดประเภทภาษีหัก</TableHead>
                           <TableHead className="w-20 text-right px-2 py-1.5 text-[11px] text-slate-700 dark:text-slate-300 bg-slate-100 dark:bg-slate-800">หัก ณ ที่จ่าย (%)</TableHead>
                           <TableHead className="w-24 text-right px-2 py-1.5 text-[11px] text-amber-700 font-semibold bg-slate-100 dark:bg-slate-800">ภาษีหัก ณ ที่จ่าย</TableHead>
@@ -2179,11 +2187,12 @@ export default function APM260CPage() {
                                 <TableCell className="text-center py-1 px-1">
                                   {formHeader.withholding_tax_flag === "Y" ? (
                                     <select
-                                      value={inv.wht_type_code || "02"}
+                                      value={inv.wht_type_code || ""}
                                       onChange={(e) => handleUpdateRowWhtType(inv.invoice_no, e.target.value)}
-                                      className="h-6 w-24 text-left font-mono font-bold text-xs rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-blue-700 dark:text-blue-300 cursor-pointer focus:ring-1 focus:ring-blue-500 px-1"
-                                      title={inv.wht_type_name || "ประเภทภาษีหัก"}
+                                      className="h-6 w-36 text-left font-sans text-xs rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-blue-700 dark:text-blue-300 cursor-pointer focus:ring-1 focus:ring-blue-500 px-1"
+                                      title={inv.wht_type_name || "— เลือกประเภทเงินได้ —"}
                                     >
+                                      <option value="">— เลือกประเภทเงินได้ —</option>
                                       {(lookups.wht_types && lookups.wht_types.length > 0
                                         ? lookups.wht_types
                                         : [
@@ -2208,19 +2217,19 @@ export default function APM260CPage() {
                                   )}
                                 </TableCell>
 
-                                {/* 13. รายละเอียดประเภทภาษีหัก - ช่องว่างเมื่อเลือก N */}
-                                <TableCell className="text-left font-sans text-xs py-1 px-2 text-slate-700 dark:text-slate-300 truncate max-w-[150px]" title={formHeader.withholding_tax_flag === "Y" ? (inv.wht_type_name || "ค่าบริการ") : ""}>
-                                  {formHeader.withholding_tax_flag === "Y" ? (inv.wht_type_name || "ค่าบริการ") : ""}
+                                {/* 13. รายละเอียดประเภทภาษีหัก - ช่องว่างเมื่อเลือก N หรือไม่ได้เลือกประเภทเงินได้ */}
+                                <TableCell className="text-left font-sans text-xs py-1 px-2 text-slate-700 dark:text-slate-300 truncate max-w-[150px]" title={formHeader.withholding_tax_flag === "Y" && inv.wht_type_code ? (inv.wht_type_name || "") : ""}>
+                                  {formHeader.withholding_tax_flag === "Y" && inv.wht_type_code ? (inv.wht_type_name || "") : ""}
                                 </TableCell>
 
-                                {/* 14. หัก ณ ที่จ่าย (%) - ช่องว่างเมื่อเลือก N */}
+                                {/* 14. หัก ณ ที่จ่าย (%) - ช่องว่างเมื่อเลือก N หรือไม่ได้เลือกประเภทเงินได้ */}
                                 <TableCell className="text-right font-mono py-1 text-slate-700 dark:text-slate-300">
-                                  {formHeader.withholding_tax_flag === "Y" && (inv.wht_rate || 0) > 0 ? (inv.wht_rate || 0).toFixed(2) : ""}
+                                  {formHeader.withholding_tax_flag === "Y" && inv.wht_type_code && (inv.wht_rate || 0) > 0 ? (inv.wht_rate || 0).toFixed(2) : ""}
                                 </TableCell>
 
-                                {/* 15. ภาษีหัก ณ ที่จ่าย - ช่องว่างเมื่อเลือก N */}
+                                {/* 15. ภาษีหัก ณ ที่จ่าย - ช่องว่างเมื่อเลือก N หรือไม่ได้เลือกประเภทเงินได้ */}
                                 <TableCell className="text-right font-mono py-1 text-amber-700 font-semibold">
-                                  {formHeader.withholding_tax_flag === "Y" && (inv.wht_amount || 0) > 0 ? formatCurrency(inv.wht_amount) : ""}
+                                  {formHeader.withholding_tax_flag === "Y" && inv.wht_type_code && (inv.wht_amount || 0) > 0 ? formatCurrency(inv.wht_amount) : ""}
                                 </TableCell>
 
                                 {/* 16. ยอดจ่ายสุทธิ */}
