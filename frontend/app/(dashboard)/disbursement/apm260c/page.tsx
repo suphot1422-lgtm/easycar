@@ -2052,10 +2052,10 @@ export default function APM260CPage() {
                 <div className="flex-1 min-h-0 flex flex-col">
                   {/* Subfile Table Container - flex-1 min-h-0 overflow-auto */}
                   <div className="flex-1 min-h-0 overflow-auto bg-card shadow-inner">
-                    <Table>
+                    <Table className="table-fixed w-full min-w-[1160px]">
                       <TableHeader className="sticky top-0 z-10 bg-slate-100 dark:bg-slate-800 border-b border-slate-300 dark:border-slate-700 shadow-xs">
                         <TableRow className="text-[11px] text-slate-700 dark:text-slate-300 font-semibold uppercase tracking-wider divide-x divide-slate-200 dark:divide-slate-700 bg-slate-100 dark:bg-slate-800">
-                          <TableHead className="w-14 text-center px-1 py-1.5 text-[11px] font-bold text-slate-700 dark:text-slate-300 bg-slate-100 dark:bg-slate-800">เลือก (S)</TableHead>
+                          <TableHead className="w-12 text-center px-1 py-1.5 text-[11px] font-bold text-slate-700 dark:text-slate-300 bg-slate-100 dark:bg-slate-800">เลือก</TableHead>
                           <TableHead className="w-12 text-center px-1 py-1.5 text-[11px] bg-slate-100 dark:bg-slate-800">แผนก</TableHead>
                           <TableHead className="w-10 text-center px-1 py-1.5 text-[11px] bg-slate-100 dark:bg-slate-800">ปี</TableHead>
                           <TableHead className="w-28 text-center px-1.5 py-1.5 text-[11px] font-bold text-blue-800 dark:text-blue-300 bg-slate-100 dark:bg-slate-800">เลขที่ใบกำกับ</TableHead>
@@ -2064,11 +2064,11 @@ export default function APM260CPage() {
                           <TableHead className="w-28 text-right px-2 py-1.5 text-[11px] font-bold text-blue-700 bg-slate-100 dark:bg-slate-800">ยอดตัดจ่าย</TableHead>
                           <TableHead className="w-20 text-right px-2 py-1.5 text-[11px] bg-slate-100 dark:bg-slate-800">ส่วนลด</TableHead>
                           <TableHead className="w-20 text-right px-2 py-1.5 text-[11px] bg-slate-100 dark:bg-slate-800">มัดจำ</TableHead>
-                          <TableHead className="w-16 text-center px-1 py-1.5 text-[11px] font-bold text-slate-700 dark:text-slate-300 bg-slate-100 dark:bg-slate-800">V.A.T. (Y/N)</TableHead>
-                          <TableHead className="w-40 text-center px-1 py-1.5 text-[11px] font-semibold text-slate-800 dark:text-slate-200 bg-slate-100 dark:bg-slate-800">ประเภทเงินได้ (Type ภ.ง.ด.)</TableHead>
-                          <TableHead className="w-36 text-left px-2 py-1.5 text-[11px] font-semibold text-slate-800 dark:text-slate-200 bg-slate-100 dark:bg-slate-800">รายละเอียดประเภทภาษีหัก</TableHead>
-                          <TableHead className="w-20 text-right px-2 py-1.5 text-[11px] text-slate-700 dark:text-slate-300 bg-slate-100 dark:bg-slate-800">หัก ณ ที่จ่าย (%)</TableHead>
-                          <TableHead className="w-24 text-right px-2 py-1.5 text-[11px] text-amber-700 font-semibold bg-slate-100 dark:bg-slate-800">ภาษีหัก ณ ที่จ่าย</TableHead>
+                          <TableHead className="w-14 text-center px-1 py-1.5 text-[11px] font-bold text-slate-700 dark:text-slate-300 bg-slate-100 dark:bg-slate-800">V.A.T.</TableHead>
+                          <TableHead className="w-36 text-center px-1 py-1.5 text-[11px] font-semibold text-slate-800 dark:text-slate-200 bg-slate-100 dark:bg-slate-800">ประเภทเงินได้ (Type ภ.ง.ด.)</TableHead>
+                          <TableHead className="w-28 text-left px-2 py-1.5 text-[11px] font-semibold text-slate-800 dark:text-slate-200 bg-slate-100 dark:bg-slate-800">รายละเอียด</TableHead>
+                          <TableHead className="w-14 text-right px-2 py-1.5 text-[11px] text-slate-700 dark:text-slate-300 bg-slate-100 dark:bg-slate-800">(%)</TableHead>
+                          <TableHead className="w-24 text-right px-2 py-1.5 text-[11px] text-amber-700 font-semibold bg-slate-100 dark:bg-slate-800">ภ.ง.ด.</TableHead>
                           <TableHead className="w-28 text-right px-2 py-1.5 text-[11px] font-bold text-emerald-700 bg-slate-100 dark:bg-slate-800">ยอดจ่ายสุทธิ</TableHead>
                         </TableRow>
                       </TableHeader>
