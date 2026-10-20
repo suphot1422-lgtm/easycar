@@ -126,6 +126,7 @@ class APM260VoucherSaveRequest(BaseModel):
     branch_code: str = "00"
     doc_code: str = "176"
     voucher_no: Optional[int] = None
+    voucher_date: Optional[str] = None  # DD/MM/YY
     approval_date: Optional[str] = None  # DD/MM/YY
     due_date: Optional[str] = None  # DD/MM/YY
     vendor_code: Optional[str] = ""
@@ -137,8 +138,14 @@ class APM260VoucherSaveRequest(BaseModel):
     tax_model: str = "B"  # A, B, C, D
     payin_type: str = "L"  # L, U
     bank_code: str = "SSR"
+    dept_code: Optional[str] = "01"
+    cheque_no: Optional[str] = ""
+    cheque_date: Optional[str] = None
     approved_amount: float = 0.0
+    total_amount: Optional[float] = 0.0
     wht_amount: float = 0.0
+    total_tax: Optional[float] = 0.0
+    net_amount: Optional[float] = 0.0
     narrative: Optional[str] = ""
     status: str = "A"
     invoices: Optional[List[APM260InvoiceLine]] = []
@@ -988,8 +995,13 @@ def create_apm260c_voucher(req: APM260VoucherSaveRequest, db: Session = Depends(
     h = req.header or {}
     p = req.payee or {}
     v_no = h.get("voucher_no") or req.voucher_no
-    app_date_str = h.get("voucher_date_formatted") or h.get("approval_date") or req.approval_date
-    due_date_str = h.get("due_date_formatted") or h.get("due_date") or req.due_date or app_date_str
+    app_date_str = (
+        (h.get("voucher_date_formatted") or h.get("approval_date") or h.get("voucher_date"))
+        if h else None
+    ) or req.voucher_date or req.approval_date
+    due_date_str = (
+        (h.get("due_date_formatted") or h.get("due_date")) if h else None
+    ) or req.due_date or app_date_str
     v_code = h.get("payee_code") or h.get("vendor_code") or req.vendor_code or ""
     p_name = p.get("payee_name") or h.get("payee_name") or req.payee_name or ""
     t_id = p.get("tax_id") or h.get("tax_id") or req.tax_id or ""
@@ -999,13 +1011,27 @@ def create_apm260c_voucher(req: APM260VoucherSaveRequest, db: Session = Depends(
     p_type = h.get("payin_type") or req.payin_type or "L"
     wht_flag = h.get("withholding_tax_flag") or req.withholding_tax_flag or "Y"
     t_model = h.get("tax_model") or req.tax_model or "B"
-    tot_amt = float(h.get("total_amount") if h.get("total_amount") is not None else req.approved_amount)
-    tot_wht = float(h.get("total_tax") if h.get("total_tax") is not None else req.wht_amount)
+    tot_amt = float(
+        (h.get("total_amount") if h and h.get("total_amount") is not None else None)
+        or (req.total_amount if req.total_amount is not None else None)
+        or (h.get("approved_amount") if h and h.get("approved_amount") is not None else None)
+        or req.approved_amount
+        or 0.0
+    )
+    tot_wht = float(
+        (h.get("total_tax") if h and h.get("total_tax") is not None else None)
+        or (req.total_tax if req.total_tax is not None else None)
+        or (h.get("wht_amount") if h and h.get("wht_amount") is not None else None)
+        or req.wht_amount
+        or 0.0
+    )
     narr = h.get("remark") or h.get("narrative") or req.narrative or ""
     cmp_code = h.get("company_code") or req.company_code or "99"
     brn_code = h.get("branch_code") or req.branch_code or "00"
     doc_c = h.get("doc_code") or req.doc_code or "176"
     sts = h.get("status") or req.status or "A"
+    chq_no_str = str(h.get("cheque_no") or req.cheque_no or "")
+    chq_num = int(chq_no_str) if chq_no_str.isdigit() else 0
 
     if not v_no or v_no == 0:
         max_sql = text("""
@@ -1023,11 +1049,11 @@ def create_apm260c_voucher(req: APM260VoucherSaveRequest, db: Session = Depends(
         INSERT INTO iszdta."BIKRT3" (
             "STSRT3", "YARRT3", "CMPRT3", "BRNRT3", "DCDRT3", "DNORT3", "SEQRT3",
             "IDTRT3", "DDTRT3", "VNORT3", "BAKRT3", "PINRT3", "AMTRT3", "VAMRT3",
-            "VATRT3", "VTPRT3", "NARRT3", "TCFRT3", "RRCRT3", "RGDRT3"
+            "VATRT3", "VTPRT3", "NARRT3", "TCFRT3", "RRCRT3", "RGDRT3", "RGSRT3"
         ) VALUES (
             :status, :year, :cmp, :brn, :doc_code, :v_no, 1,
             :app_dt, :due_dt, :vno, :bank, :pin, :amt, :wht,
-            :vat, :wht_type, :narrative, 'N', '', ''
+            :vat, :wht_type, :narrative, 'N', :cheque_no, :cheque_num, 0
         )
     """)
     db.execute(insert_header_sql, {
@@ -1047,6 +1073,8 @@ def create_apm260c_voucher(req: APM260VoucherSaveRequest, db: Session = Depends(
         "vat": wht_flag,
         "wht_type": t_model,
         "narrative": narr,
+        "cheque_no": chq_no_str,
+        "cheque_num": chq_num,
     })
 
     insert_payee_sql = text("""
@@ -1082,11 +1110,11 @@ def create_apm260c_voucher(req: APM260VoucherSaveRequest, db: Session = Depends(
                 INSERT INTO iszdta."BIKRT3" (
                     "STSRT3", "YARRT3", "CMPRT3", "BRNRT3", "DCDRT3", "DNORT3", "SEQRT3",
                     "RDCRT3", "RDNRT3", "RDTRT3", "DEPRT3", "VNORT3", "AMTRT3", "VAMRT3",
-                    "VATRT3", "VPTRT3", "NARRT3"
+                    "VATRT3", "VPTRT3", "NARRT3", "TCFRT3", "RRCRT3", "RGDRT3", "RGSRT3"
                 ) VALUES (
                     :status, :year, :cmp, :brn, '171', :v_no, :seq,
                     '602', :inv_no, :inv_dt, :dep, :vno, :amt, :wht,
-                    :vat, :vat_rate, :narrative
+                    :vat, :vat_rate, :narrative, 'N', '', 0, 0
                 )
             """)
             db.execute(insert_line_sql, {
@@ -1273,11 +1301,11 @@ def update_apm260c_voucher(voucher_no: int, req: APM260VoucherSaveRequest, db: S
                 INSERT INTO iszdta."BIKRT3" (
                     "STSRT3", "YARRT3", "CMPRT3", "BRNRT3", "DCDRT3", "DNORT3", "SEQRT3",
                     "RDCRT3", "RDNRT3", "RDTRT3", "DEPRT3", "VNORT3", "AMTRT3", "VAMRT3",
-                    "VATRT3", "VPTRT3", "NARRT3"
+                    "VATRT3", "VPTRT3", "NARRT3", "TCFRT3", "RRCRT3", "RGDRT3", "RGSRT3"
                 ) VALUES (
                     :status, :year, :cmp, :brn, '171', :v_no, :seq,
                     '602', :inv_no, :inv_dt, :dep, :vno, :amt, :wht,
-                    :vat, :vat_rate, :narrative
+                    :vat, :vat_rate, :narrative, 'N', '', 0, 0
                 )
             """)
             db.execute(insert_line_sql, {

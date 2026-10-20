@@ -840,6 +840,7 @@ export default function APM260CPage() {
         branch_code: formHeader.branch_code,
         company_code: formHeader.company_code,
         voucher_date: formHeader.voucher_date,
+        approval_date: formHeader.voucher_date,
         due_date: formHeader.due_date,
         vendor_code: formHeader.payee_code,
         payee_name: formHeader.payee_name,
@@ -855,7 +856,9 @@ export default function APM260CPage() {
         cheque_date: formHeader.voucher_date,
         narrative: formHeader.gl_description,
         total_amount: totals.gross,
+        approved_amount: totals.gross,
         total_tax: totals.wht,
+        wht_amount: totals.wht,
         net_amount: totals.net,
         invoices: selectedInvoices.map((inv, idx) => ({
           seq_no: idx + 1,
@@ -877,7 +880,7 @@ export default function APM260CPage() {
           line_no: idx + 1,
           prefix_code: g.prefix_code,
           account_code: g.account_code,
-          account_name: g.account_name,
+          account_name: g.account_name || g.description,
           dept_code: formHeader.dept_code,
           debit: g.debit,
           credit: g.credit,
@@ -885,7 +888,7 @@ export default function APM260CPage() {
           debit_credit: g.debit > 0 ? "D" : "C",
           cheque_no: g.cheque_no || "",
           status: g.status || "A",
-          narrative: g.description
+          narrative: g.description || g.account_name
         }))
       }
 
@@ -906,7 +909,8 @@ export default function APM260CPage() {
 
       if (!res.ok) {
         const errJson = await res.json().catch(() => ({}))
-        throw new Error(errJson.detail || "เกิดข้อผิดพลาดในการบันทึกและ Write ลงบัญชี")
+        const msg = errJson.detail || errJson.message || "เกิดข้อผิดพลาดในการบันทึกและ Write ลงบัญชี"
+        throw new Error(msg)
       }
 
       const result = await res.json()
@@ -2466,28 +2470,16 @@ export default function APM260CPage() {
                         />
                       </div>
 
-                      {/* + เพิ่มรายการบัญชี Button */}
+                      {/* เพิ่มรายการบัญชี (F2/F4 ค้นหาผังบัญชีเพื่อเพิ่มรายการ) */}
                       <Button
                         size="sm"
                         type="button"
-                        onClick={() => handleAddGlLine()}
-                        className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs h-7 px-3 flex items-center gap-1 font-medium shadow-xs"
+                        onClick={() => openAccountLookupForLine()}
+                        className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs h-7 px-3 flex items-center gap-1 font-medium shadow-xs cursor-pointer"
+                        title="ค้นหาผังบัญชีเพื่อเพิ่มรายการบัญชีใหม่ (F2/F4 Lookups)"
                       >
                         <Plus className="w-3.5 h-3.5" />
-                        <span>+ เพิ่มรายการบัญชี</span>
-                      </Button>
-
-                      {/* F2/F4 ค้นหาผังบัญชี */}
-                      <Button
-                        size="sm"
-                        type="button"
-                        variant="outline"
-                        onClick={() => openAccountLookupForLine()}
-                        className="text-xs h-7 px-2.5 text-blue-600 border-blue-200 hover:bg-blue-50 flex items-center gap-1"
-                        title="F2/F4 ค้นหาผังบัญชีเพื่อเพิ่มรายการใหม่"
-                      >
-                        <Search className="w-3 h-3" />
-                        <span>F2/F4 ค้นหาผัง</span>
+                        <span>เพิ่มรายการบัญชี</span>
                       </Button>
 
                       {/* Reset to Auto GL if customized */}
@@ -2533,10 +2525,10 @@ export default function APM260CPage() {
                                 <Button
                                   type="button"
                                   size="sm"
-                                  onClick={() => handleAddGlLine()}
-                                  className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs h-7 px-3"
+                                  onClick={() => openAccountLookupForLine()}
+                                  className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs h-7 px-3 cursor-pointer"
                                 >
-                                  + กดเพื่อเพิ่มรายการบัญชี
+                                  + เพิ่มรายการบัญชี
                                 </Button>
                               </div>
                             </TableCell>
@@ -2742,18 +2734,20 @@ export default function APM260CPage() {
 
             {/* Right Action Buttons with F1 Write GL & F5 Revert Invoice */}
             <div className="flex items-center gap-2">
-              {/* F5 คืนค่าใบอนุมัติจ่ายอ้างถึง invoice */}
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={handleF5RevertInvoice}
-                className="h-7 text-xs text-amber-700 border-amber-300 hover:bg-amber-50 gap-1.5"
-                title="F5 คืนค่าใบอนุมัติจ่ายอ้างถึง invoice (AS/400 Correct Payment Voucher)"
-              >
-                <RotateCcw className="w-3.5 h-3.5 text-amber-600" />
-                F5 คืนค่าใบอนุมัติจ่าย
-              </Button>
+              {/* F5 คืนค่าใบอนุมัติจ่ายอ้างถึง invoice (เฉพาะฝั่งใบกำกับภาษี) */}
+              {formTab === "invoices" && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={handleF5RevertInvoice}
+                  className="h-7 text-xs text-amber-700 border-amber-300 hover:bg-amber-50 gap-1.5"
+                  title="F5 คืนค่าใบอนุมัติจ่ายอ้างถึง invoice (AS/400 Correct Payment Voucher)"
+                >
+                  <RotateCcw className="w-3.5 h-3.5 text-amber-600" />
+                  F5 คืนค่าใบอนุมัติจ่าย
+                </Button>
+              )}
 
               {/* F1 Write ลงบัญชี & บันทึก (Enter) */}
               <Button
