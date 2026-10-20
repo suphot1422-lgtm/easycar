@@ -146,6 +146,11 @@ interface LookupData {
 
 const PAGE_SIZE = 10
 
+const formatDocNo6 = (no: number | string | null | undefined): string => {
+  if (!no || no === "0" || Number(no) <= 0) return "-"
+  return String(no).trim().padStart(6, "0")
+}
+
 interface EditCodeAmountInputProps {
   value: number
   onChange: (val: number) => void
@@ -916,7 +921,7 @@ export default function APM260CPage() {
       const result = await res.json()
       const savedDocNo = result.voucher_no || formHeader.voucher_no
 
-      alert(`F1: Write ลงบัญชีแยกประเภทและบันทึกใบขออนุมัติการจ่ายเงินสำเร็จ!\nเลขที่ใบอนุมัติ: ${savedDocNo}\nยอดจ่ายสุทธิ: ${formatCurrency(totals.net)} บาท`)
+      alert(`F1: Write ลงบัญชีแยกประเภทและบันทึกใบขออนุมัติการจ่ายเงินสำเร็จ!\nเลขที่ใบอนุมัติ: ${formatDocNo6(savedDocNo)}\nยอดจ่ายสุทธิ: ${formatCurrency(totals.net)} บาท`)
 
       // Open print voucher preview immediately
       handleOpenPrintVoucher(savedDocNo)
@@ -1174,7 +1179,7 @@ export default function APM260CPage() {
 
       const printObj: VoucherPrintData = {
         voucher_title: "ใบขออนุมัติการจ่ายเงิน (Approved Payment Voucher)",
-        doc_no: `RY-${h.voucher_no}`,
+        doc_no: `RY-${formatDocNo6(h.voucher_no)}`,
         doc_date: h.approval_date || h.voucher_date_formatted || "19/10/26",
         due_date: h.due_date || h.due_date_formatted || "30/10/26",
         payment_method: h.payin_type === "U" ? "โอนเงินข้ามเขต (Upcountry)" : "โอนเงินในเขต (Local)",
@@ -1217,14 +1222,14 @@ export default function APM260CPage() {
   // ─── CANCEL / DELETE VOUCHER ─────────────────────────────────────────
   const handleDeleteVoucher = async () => {
     if (!selectedVoucher) return
-    if (!confirm(`คุณต้องการยกเลิกใบขออนุมัติการจ่ายเงินเลขที่ ${selectedVoucher.voucher_no} ใช่หรือไม่?`)) return
+    if (!confirm(`คุณต้องการยกเลิกใบขออนุมัติการจ่ายเงินเลขที่ ${formatDocNo6(selectedVoucher.voucher_no)} ใช่หรือไม่?`)) return
 
     try {
       const res = await fetch(`${API_BASE}/api/v1/disbursement/apm260c/vouchers/${selectedVoucher.voucher_no}`, {
         method: "DELETE"
       })
       if (!res.ok) throw new Error("ไม่สามารถยกเลิกเอกสารได้")
-      alert(`ยกเลิกใบขออนุมัติการจ่ายเงินเลขที่ ${selectedVoucher.voucher_no} สำเร็จ`)
+      alert(`ยกเลิกใบขออนุมัติการจ่ายเงินเลขที่ ${formatDocNo6(selectedVoucher.voucher_no)} สำเร็จ`)
       fetchVouchers()
     } catch (e: any) {
       alert(e.message || "เกิดข้อผิดพลาดในการยกเลิกเอกสาร")
@@ -1246,7 +1251,7 @@ export default function APM260CPage() {
         "ธนาคาร", "เลขที่เช็ค", "ยอดรวม", "หัก ณ ที่จ่าย", "ยอดจ่ายสุทธิ", "สถานะ"
       ],
       rows: filteredVouchers.map(v => [
-        v.voucher_no,
+        formatDocNo6(v.voucher_no),
         v.voucher_date_formatted,
         v.payee_code,
         v.payee_name,
@@ -1665,7 +1670,7 @@ export default function APM260CPage() {
                         </TableCell>
 
                         <TableCell className="text-center font-mono font-bold text-blue-600 hover:underline py-1">
-                          {v.voucher_no}
+                          {formatDocNo6(v.voucher_no)}
                         </TableCell>
 
                         <TableCell className="text-center font-mono py-1">
@@ -1938,7 +1943,7 @@ export default function APM260CPage() {
                   </div>
                   <Input
                     disabled
-                    value={formHeader.voucher_no ? String(formHeader.voucher_no) : "(ระบบรันอัตโนมัติ)"}
+                    value={formHeader.voucher_no ? formatDocNo6(formHeader.voucher_no) : "(ระบบรันอัตโนมัติ)"}
                     className={`h-7 text-xs font-mono font-bold ${
                       isEditMode
                         ? "text-red-700 dark:text-red-400 bg-red-50/40 border-red-300 dark:border-red-800 [&:disabled]:[-webkit-text-fill-color:currentColor]"

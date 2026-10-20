@@ -603,6 +603,7 @@ def get_apm260c_vouchers(
         s_clean = search.strip()
         conditions.append("""(
             CAST(r."DNORT3" AS TEXT) ILIKE :search
+            OR LPAD(CAST(r."DNORT3" AS TEXT), 6, '0') ILIKE :search
             OR TRIM(r."VNORT3") ILIKE :search
             OR TRIM(v."TNMVM1") ILIKE :search
             OR TRIM(p."TNMRT9") ILIKE :search
@@ -707,6 +708,7 @@ def get_apm260c_vouchers(
             "branch_code": r["branch_code"] or "00",
             "doc_code": r["doc_code"] or "176",
             "voucher_no": v_no,
+            "voucher_no_formatted": f"{v_no:06d}" if v_no > 0 else "",
             "seq_no": int(r["seq_no"]),
             "approval_date": _format_as400_dmy(r["approval_date_num"]),
             "approval_date_num": int(r["approval_date_num"]) if r["approval_date_num"] else 0,
@@ -836,6 +838,7 @@ def get_apm260c_voucher_detail(
         "branch_code": actual_brn,
         "doc_code": h["doc_code"] or "176",
         "voucher_no": int(h["voucher_no"]),
+        "voucher_no_formatted": f"{int(h['voucher_no']):06d}" if h["voucher_no"] else "",
         "seq_no": int(h["seq_no"]),
         "approval_date": _format_as400_dmy(h["approval_date_num"]),
         "voucher_date_formatted": _format_as400_dmy(h["approval_date_num"]),

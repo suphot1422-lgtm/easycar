@@ -194,3 +194,14 @@ def get_next_biknb1_doc_no(
             db.execute(sql_insert, params)
 
     return next_no
+
+
+def format_biknb1_doc_no(val: Union[int, str, None]) -> str:
+    """Format document number as a 6-digit zero-padded string (MM+NNNN)."""
+    if val is None or val == "":
+        return ""
+    try:
+        iv = int(val)
+        return f"{iv:06d}"
+    except (ValueError, TypeError):
+        return str(val).strip()
