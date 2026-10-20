@@ -118,6 +118,37 @@ interface InvoiceSubfileRow {
   selected: boolean
 }
 
+// ─── AS/400 ORIGINAL INVOICE SORTING (BIKYM1: IDTYM1 DESC, DNOYM1 ASC) ───
+function parseAS400DateComparable(dStr?: string): number {
+  if (!dStr) return 0
+  const s = String(dStr).trim()
+  if (s.includes("/") || s.includes("-")) {
+    const parts = s.split(/[\/\-]/)
+    if (parts.length === 3) {
+      const d = parseInt(parts[0], 10) || 0
+      const m = parseInt(parts[1], 10) || 0
+      let y = parseInt(parts[2], 10) || 0
+      if (y > 2500) y -= 2500
+      else if (y > 2000) y -= 2000
+      else if (y > 1900) y -= 1900
+      return y * 10000 + m * 100 + d
+    }
+  }
+  const n = parseInt(s, 10)
+  if (!isNaN(n)) return n
+  return 0
+}
+
+function sortInvoicesOriginalOrder(a: InvoiceSubfileRow, b: InvoiceSubfileRow): number {
+  const dateA = parseAS400DateComparable(a.tax_date)
+  const dateB = parseAS400DateComparable(b.tax_date)
+  if (dateA !== dateB) {
+    return dateB - dateA // วันที่ใบกำกับภาษีล่าสุดขึ้นก่อน (IDTYM1 DESC)
+  }
+  // เลขที่ใบกำกับภาษีเรียงจากน้อยไปมาก (DNOYM1 ASC)
+  return a.invoice_no.localeCompare(b.invoice_no, undefined, { numeric: true })
+}
+
 interface GLLine {
   id?: string
   rc_no: number
@@ -432,7 +463,7 @@ export default function APM260CPage() {
             selected: false
           }
         })
-        setSubfileInvoices(invs)
+        setSubfileInvoices(invs.sort(sortInvoicesOriginalOrder))
       } else {
         console.error("Failed to load pending invoices")
       }
@@ -635,10 +666,10 @@ export default function APM260CPage() {
     if (targetInv) {
       // 1. นำออกจากรายการที่จะตัดจ่ายในตารางทันที
       setSubfileInvoices(prev => prev.filter(i => i.invoice_no !== invNo))
-      // 2. คืนค่ากลับไปที่ pool เพื่อให้สามารถกดปุ่ม "เพิ่มใหม่" เรียกกลับมาได้
+      // 2. คืนค่ากลับไปที่ pool โดยจัดเรียงตามลำดับเดิม (เพื่อให้กดปุ่ม "เพิ่มใหม่" เรียกกลับมาตามลำดับเดิม ไม่ใช่ไปต่อท้าย)
       setAvailablePendingInvoices(prev => {
         const filtered = prev.filter(p => p.invoice_no !== invNo)
-        return [
+        const updated = [
           ...filtered,
           {
             ...targetInv,
@@ -649,17 +680,19 @@ export default function APM260CPage() {
             net_amount: 0
           }
         ]
+        return updated.sort(sortInvoicesOriginalOrder)
       })
     }
   }
 
-  // ── Filtered Available Invoices for Add Dialog (ไม่รวมรายการที่อยู่ในตารางแล้ว) ──
+  // ── Filtered Available Invoices for Add Dialog (ไม่รวมรายการที่อยู่ในตารางแล้ว และเรียงตามลำดับ AS/400 เดิมเสมอ) ──
   const filteredAvailableInvoices = useMemo(() => {
     const currentInvNos = new Set(subfileInvoices.map(s => s.invoice_no))
     const eligible = availablePendingInvoices.filter(a => !currentInvNos.has(a.invoice_no))
-    if (!dialogSearchText.trim()) return eligible
+    const sorted = [...eligible].sort(sortInvoicesOriginalOrder)
+    if (!dialogSearchText.trim()) return sorted
     const q = dialogSearchText.trim().toLowerCase()
-    return eligible.filter(inv =>
+    return sorted.filter(inv =>
       inv.invoice_no.toLowerCase().includes(q) ||
       inv.dept_code.toLowerCase().includes(q) ||
       (inv.tax_date || "").includes(q)
@@ -680,7 +713,7 @@ export default function APM260CPage() {
           if (data && data.invoices) {
             const currentInvNos = new Set(subfileInvoices.map(s => s.invoice_no))
             const unlinked = (data.invoices || []).filter((i: any) => !currentInvNos.has(i.invoice_no))
-            setAvailablePendingInvoices(unlinked.map((i: any) => ({
+            const mapped = unlinked.map((i: any) => ({
               branch_code: i.branch_code || "00",
               dept_code: i.dept_code || formHeader.dept_code || "01",
               fiscal_year: i.fiscal_year || 26,
@@ -702,7 +735,8 @@ export default function APM260CPage() {
               wht_amount: 0,
               net_amount: 0,
               selected: false
-            })))
+            }))
+            setAvailablePendingInvoices(mapped.sort(sortInvoicesOriginalOrder))
           }
         }
       } catch (err) {
@@ -766,8 +800,11 @@ export default function APM260CPage() {
       }
     })
 
-    // เพิ่มเข้าไปในรายการ subfileInvoices และนำออกจาก pool
-    setSubfileInvoices(prev => [...prev, ...newlyAdded])
+    // เพิ่มเข้าไปในรายการ subfileInvoices และจัดเรียงตามลำดับเดิม (ไม่ใช่ไปต่อท้ายสุด)
+    setSubfileInvoices(prev => {
+      const combined = [...prev, ...newlyAdded]
+      return combined.sort(sortInvoicesOriginalOrder)
+    })
     setAvailablePendingInvoices(prev => prev.filter(p => !dialogSelectedInvNos.has(p.invoice_no)))
     setAddInvoiceDialogOpen(false)
   }
@@ -786,76 +823,147 @@ export default function APM260CPage() {
     return { gross, discount, prepaid, vat, wht, net }
   }, [subfileInvoices, formHeader.withholding_tax_flag])
 
-  // ─── AUTO-GENERATE GL LINES (AS/400 SCRDA02 / SCRCT02 / SCRN05 matching Image 4) ──
+  // ─── AUTO-GENERATE & SYNC GL LINES (AS/400 SCRDA02 / SCRCT02 / SCRN05 matching Image 4) ──
   useEffect(() => {
     if (viewMode !== "form") return
-    if (isGlCustomized) return
 
     const totalGross = totals.gross
     const net = totals.net
     const wht = totals.wht
 
     if (totalGross === 0 && net === 0) {
-      setGlLines([])
+      if (!isGlCustomized) {
+        setGlLines([])
+      }
       return
     }
 
-    // Default bank GL mapping: SCB -> 0-2-13-10, else 0-2-11-10
-    const matchedBank = lookups.banks.find(b => b.code === formHeader.bank_code)
-    const bankAccount = matchedBank?.account_code || (formHeader.bank_code === "SCB" ? "0-2-13-10" : "0-2-11-10")
-    const bankDesc = matchedBank?.name ? matchedBank.name.slice(0, 15) : "C/A-ไทยพาณิชย์"
+    setGlLines(prev => {
+      // หากยังไม่มีรายการบัญชี ให้สร้างรายการมาตรฐานเริ่มต้น
+      if (prev.length === 0) {
+        const matchedBank = lookups.banks.find(b => b.code === formHeader.bank_code)
+        const bankAccount = matchedBank?.account_code || (formHeader.bank_code === "SCB" ? "0-2-13-10" : "0-2-11-10")
+        const bankDesc = matchedBank?.name ? matchedBank.name.slice(0, 15) : "C/A-ไทยพาณิชย์"
 
-    const lines: GLLine[] = [
-      {
-        id: `gl-auto-1-${Date.now()}`,
-        rc_no: 1,
-        sq_no: 1,
-        prefix_code: `${formHeader.branch_code}-${formHeader.dept_code || "01"}`,
-        account_code: "5-3-01-00",
-        account_name: "เจ้าหนี้การค้า-รถยนต์",
-        description: "เจ้าหนี้การค้า",
-        cheque_no: "",
-        debit: totalGross || net,
-        credit: 0,
-        status: "A",
-        link: formHeader.link_code || "N"
+        const lines: GLLine[] = [
+          {
+            id: `gl-auto-1-${Date.now()}`,
+            rc_no: 1,
+            sq_no: 1,
+            prefix_code: `${formHeader.branch_code}-${formHeader.dept_code || "01"}`,
+            account_code: "5-3-01-00",
+            account_name: "เจ้าหนี้การค้า-รถยนต์",
+            description: "เจ้าหนี้การค้า",
+            cheque_no: "",
+            debit: totalGross || net,
+            credit: 0,
+            status: "A",
+            link: formHeader.link_code || "N"
+          }
+        ]
+
+        if (wht > 0) {
+          lines.push({
+            id: `gl-auto-2-${Date.now()}`,
+            rc_no: 2,
+            sq_no: 2,
+            prefix_code: `${formHeader.branch_code}-00`,
+            account_code: "2-1-31-00",
+            account_name: "ภาษีเงินได้หัก ณ ที่จ่ายรอนำส่ง",
+            description: `ภาษีหัก ณ ที่จ่าย ภ.ง.ด. ${formHeader.tax_model}`,
+            cheque_no: "",
+            debit: 0,
+            credit: wht,
+            status: "A",
+            link: formHeader.link_code || "N"
+          })
+        }
+
+        lines.push({
+          id: `gl-auto-${lines.length + 1}-${Date.now()}`,
+          rc_no: lines.length + 1,
+          sq_no: lines.length + 1,
+          prefix_code: `${formHeader.branch_code}-00`,
+          account_code: bankAccount,
+          account_name: matchedBank?.name || "C/A-ไทยพาณิชย์ 523-3-03824",
+          description: bankDesc,
+          cheque_no: "",
+          debit: 0,
+          credit: net,
+          status: "A",
+          link: formHeader.link_code || "N"
+        })
+
+        return lines
       }
-    ]
 
-    if (wht > 0) {
-      lines.push({
-        id: `gl-auto-2-${Date.now()}`,
-        rc_no: 2,
-        sq_no: 2,
-        prefix_code: `${formHeader.branch_code}-00`,
-        account_code: "2-1-31-00",
-        account_name: "ภาษีเงินได้หัก ณ ที่จ่ายรอนำส่ง",
-        description: `ภาษีหัก ณ ที่จ่าย ภ.ง.ด. ${formHeader.tax_model}`,
-        cheque_no: "",
-        debit: 0,
-        credit: wht,
-        status: "A",
-        link: formHeader.link_code || "N"
+      // หากมีรายการบัญชีอยู่แล้ว (โหลดจาก DB หรือสร้างไว้):
+      // ซิงค์ยอดเดบิต เจ้าหนี้การค้า, เครดิต ภาษีหัก ณ ที่จ่าย, และเครดิต ธนาคาร ให้ตรงกับยอดตัดจ่ายล่าสุดเสมอ
+      const hasWhtLine = prev.some(g => g.account_code === "2-1-31-00" || (g.description && g.description.includes("ภาษีหัก")))
+
+      // หาตำแหน่งบรรทัดเดบิตหลัก (เจ้าหนี้การค้า) และเครดิตหลัก (ธนาคาร)
+      const firstDebitIdx = prev.findIndex(g => g.debit > 0 || (g.credit === 0 && (g.account_code.startsWith("5-") || g.account_code.startsWith("2-1-01"))))
+      const firstBankCreditIdx = prev.findIndex(g => g.credit > 0 && g.account_code !== "2-1-31-00" && !(g.description && g.description.includes("ภาษีหัก")))
+
+      let updated = prev.map((g, idx) => {
+        // บรรทัดเดบิตเจ้าหนี้การค้า
+        if (idx === firstDebitIdx) {
+          return {
+            ...g,
+            debit: totalGross || net,
+            debit_str: undefined
+          }
+        }
+        // บรรทัดภาษีหัก ณ ที่จ่าย
+        if (g.account_code === "2-1-31-00" || (g.description && g.description.includes("ภาษีหัก"))) {
+          return {
+            ...g,
+            credit: wht,
+            credit_str: undefined
+          }
+        }
+        // บรรทัดเครดิตธนาคาร
+        if (idx === firstBankCreditIdx) {
+          return {
+            ...g,
+            credit: net,
+            credit_str: undefined
+          }
+        }
+        return g
       })
-    }
 
-    lines.push({
-      id: `gl-auto-${lines.length + 1}-${Date.now()}`,
-      rc_no: lines.length + 1,
-      sq_no: lines.length + 1,
-      prefix_code: `${formHeader.branch_code}-00`,
-      account_code: bankAccount,
-      account_name: matchedBank?.name || "C/A-ไทยพาณิชย์ 523-3-03824",
-      description: bankDesc,
-      cheque_no: "",
-      debit: 0,
-      credit: net,
-      status: "A",
-      link: formHeader.link_code || "N"
+      // หากมีภาษีหัก ณ ที่จ่าย แต่ยังไม่มีบรรทัด WHT ให้แทรกเข้ามาก่อนบรรทัดธนาคาร
+      if (wht > 0 && !hasWhtLine) {
+        const whtLine: GLLine = {
+          id: `gl-auto-wht-${Date.now()}`,
+          rc_no: updated.length + 1,
+          sq_no: updated.length + 1,
+          prefix_code: `${formHeader.branch_code}-00`,
+          account_code: "2-1-31-00",
+          account_name: "ภาษีเงินได้หัก ณ ที่จ่ายรอนำส่ง",
+          description: `ภาษีหัก ณ ที่จ่าย ภ.ง.ด. ${formHeader.tax_model}`,
+          cheque_no: "",
+          debit: 0,
+          credit: wht,
+          status: "A",
+          link: formHeader.link_code || "N"
+        }
+        if (updated.length >= 2) {
+          updated.splice(updated.length - 1, 0, whtLine)
+        } else {
+          updated.push(whtLine)
+        }
+        updated = updated.map((g, idx) => ({ ...g, rc_no: idx + 1, sq_no: idx + 1 }))
+      } else if (wht === 0 && hasWhtLine && !isGlCustomized) {
+        // ลบบรรทัด WHT ออกหากยอด WHT เป็น 0 และไม่ได้แก้ไขเอง
+        updated = updated.filter(g => g.account_code !== "2-1-31-00" && !(g.description && g.description.includes("ภาษีหัก")))
+        updated = updated.map((g, idx) => ({ ...g, rc_no: idx + 1, sq_no: idx + 1 }))
+      }
+
+      return updated
     })
-
-    setGlLines(lines)
-  }, [viewMode, totals, formHeader.branch_code, formHeader.dept_code, formHeader.bank_code, formHeader.bank_name, formHeader.tax_model, formHeader.link_code, lookups.banks, isGlCustomized])
+  }, [viewMode, totals.gross, totals.net, totals.wht, formHeader.branch_code, formHeader.dept_code, formHeader.bank_code, formHeader.bank_name, formHeader.tax_model, formHeader.link_code, lookups.banks, isGlCustomized])
 
   // ─── GL BALANCES & EDIT HELPERS ─────────────────────────────────────
   const glTotals = useMemo(() => {
@@ -952,6 +1060,7 @@ export default function APM260CPage() {
 
   const handleResetAutoGL = () => {
     setIsGlCustomized(false)
+    setGlLines([])
   }
 
   // ─── F5: คืนค่าใบอนุมัติจ่ายอ้างถึง INVOICE (AS/400 F5 CORRECT PAYMENT VOUCHER) ──
@@ -1262,7 +1371,7 @@ export default function APM260CPage() {
       })
 
       // Map invoices to subfile
-      setSubfileInvoices(invs.map((i: any) => ({
+      const mappedInvs = invs.map((i: any) => ({
         branch_code: h.branch_code || "00",
         dept_code: i.department || h.dept_code || "01",
         fiscal_year: 26,
@@ -1284,7 +1393,8 @@ export default function APM260CPage() {
         wht_amount: i.tax_amount || i.wht_amount || 0,
         net_amount: i.net_amount || 0,
         selected: true
-      })))
+      }))
+      setSubfileInvoices(mappedInvs.sort(sortInvoicesOriginalOrder))
 
       // โหลดรายการใบกำกับภาษีค้างจ่ายอื่นๆ ของเจ้าหนี้รายนี้เข้ามาใน pool เพื่อพร้อมสำหรับการกด "+ เพิ่มใหม่"
       const vendorCode = h.vendor_code || h.payee_code || ""
@@ -1295,7 +1405,7 @@ export default function APM260CPage() {
             if (data && data.invoices) {
               const currentInvNos = new Set(invs.map((i: any) => i.invoice_no))
               const unlinked = (data.invoices || []).filter((i: any) => !currentInvNos.has(i.invoice_no))
-              setAvailablePendingInvoices(unlinked.map((i: any) => ({
+              const mappedPending = unlinked.map((i: any) => ({
                 branch_code: i.branch_code || "00",
                 dept_code: i.dept_code || h.dept_code || "01",
                 fiscal_year: i.fiscal_year || 26,
@@ -1317,7 +1427,8 @@ export default function APM260CPage() {
                 wht_amount: 0,
                 net_amount: 0,
                 selected: false
-              })))
+              }))
+              setAvailablePendingInvoices(mappedPending.sort(sortInvoicesOriginalOrder))
             } else {
               setAvailablePendingInvoices([])
             }
@@ -1343,10 +1454,8 @@ export default function APM260CPage() {
           status: g.status || "A",
           link: g.link || h.link_code || "N"
         })))
-        setIsGlCustomized(true)
-      } else {
-        setIsGlCustomized(false)
       }
+      setIsGlCustomized(false)
       setGlSearchText("")
 
       setViewMode("form")
