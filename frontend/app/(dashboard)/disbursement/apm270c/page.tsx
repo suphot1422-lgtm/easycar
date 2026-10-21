@@ -479,9 +479,8 @@ export default function APM270CPage() {
           const mapped = data.invoices.map((inv: any, idx: number) => {
             const bal = Number(inv.balance_amount || inv.invoice_amount || 0)
             const w = Number(inv.wht_amount || 0)
-            const net = Math.max(0, bal - w)
             return {
-              selected: true, // checked by default for user convenience
+              selected: false, // เริ่มต้นแบบไม่ติ๊กเลือกทั้งหมด (0/5) ให้ผู้ใช้เลือกเองเหมือน APM260
               seq_no: idx + 1,
               dept_code: inv.dept_code || "01",
               fiscal_year: inv.fiscal_year || 26,
@@ -491,11 +490,11 @@ export default function APM270CPage() {
               invoice_date: inv.invoice_date || getTodayAS400Date(),
               invoice_amount: Number(inv.invoice_amount || 0),
               balance_amount: bal,
-              amount_to_pay: bal,
+              amount_to_pay: 0,
               discount: 0,
               prepaid: 0,
               wht_amount: w,
-              net_amount: net
+              net_amount: 0
             }
           })
           setSubfileInvoices(mapped)
@@ -510,11 +509,12 @@ export default function APM270CPage() {
     }
   }, [formCompany, formBranch])
 
-  // ── Toggle Single Invoice Selection (เลือก S) ──
-  const toggleSelectInvoice = (invNo: string) => {
+  // ── Toggle Invoice Selection Linked by เลขที่อนุมัติ (reserved_no) ──
+  const toggleSelectByReservedNo = (targetReservedNo: number | string, clickedInv: InvoiceLine) => {
+    const nextSelected = !clickedInv.selected
     setSubfileInvoices(prev => prev.map(inv => {
-      if (inv.invoice_no === invNo) {
-        const nextSelected = !inv.selected
+      // รายการที่มีเลขที่อนุมัติเดียวกัน จะต้องติ๊กถูกหรือยกเลิกติ๊กถูกพร้อมกัน
+      if (String(inv.reserved_no) === String(targetReservedNo)) {
         const nextPayAmt = nextSelected
           ? (inv.amount_to_pay > 0 ? inv.amount_to_pay : inv.balance_amount)
           : 0
@@ -557,9 +557,9 @@ export default function APM270CPage() {
   }
 
   // ── Update Row Amount / Discount / Prepaid ──
-  const handleUpdateRowAmount = (invNo: string, payAmt: number, disc: number = 0, prep: number = 0) => {
+  const handleUpdateRowAmount = (seqNo: number, payAmt: number, disc: number = 0, prep: number = 0) => {
     setSubfileInvoices(prev => prev.map(inv => {
-      if (inv.invoice_no === invNo) {
+      if (inv.seq_no === seqNo) {
         const gross = payAmt - disc - prep
         const net = Math.max(0, gross - (inv.wht_amount || 0))
         return {
@@ -576,9 +576,9 @@ export default function APM270CPage() {
   }
 
   // ── Delete Row (in Edit Mode) ──
-  const handleDeleteRow = (invNo: string) => {
+  const handleDeleteRow = (seqNo: number, invNo: string) => {
     if (confirm(`คุณต้องการลบรายการใบกำกับ ${invNo} ออกจากใบจ่ายเงินใช่หรือไม่?`)) {
-      setSubfileInvoices(prev => prev.filter(inv => inv.invoice_no !== invNo))
+      setSubfileInvoices(prev => prev.filter(inv => inv.seq_no !== seqNo))
     }
   }
 
@@ -1967,15 +1967,7 @@ export default function APM270CPage() {
                       <TableHeader className="sticky top-0 z-10 bg-slate-100 dark:bg-slate-800 border-b border-slate-300 dark:border-slate-700 shadow-xs">
                         <TableRow className="text-[11px] text-slate-700 dark:text-slate-300 font-semibold uppercase tracking-wider divide-x divide-slate-200 dark:divide-slate-700 bg-slate-100 dark:bg-slate-800">
                           <TableHead className="w-12 text-center px-1 py-1.5 text-[11px] font-bold text-slate-700 dark:text-slate-300 bg-slate-100 dark:bg-slate-800">
-                            <input
-                              type="checkbox"
-                              checked={subfileInvoices.length > 0 && subfileInvoices.every(i => i.selected)}
-                              onChange={(e) => {
-                                if (e.target.checked) handleSelectAllInvoices()
-                                else handleDeselectAllInvoices()
-                              }}
-                              className="w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer align-middle"
-                            />
+                            เลือก
                           </TableHead>
                           <TableHead className="w-12 text-center px-1 py-1.5 text-[11px] bg-slate-100 dark:bg-slate-800">แผนก</TableHead>
                           <TableHead className="w-10 text-center px-1 py-1.5 text-[11px] bg-slate-100 dark:bg-slate-800">ปี</TableHead>
@@ -2035,7 +2027,7 @@ export default function APM270CPage() {
 
                             return (
                               <TableRow
-                                key={`apm270-line-${inv.invoice_no}-${idx}`}
+                                key={`apm270-line-${inv.reserved_no}-${inv.invoice_no}-${idx}`}
                                 className={cn(
                                   "transition-colors divide-x divide-slate-100 dark:divide-slate-800/60",
                                   isSelected
@@ -2048,7 +2040,7 @@ export default function APM270CPage() {
                                   <input
                                     type="checkbox"
                                     checked={inv.selected}
-                                    onChange={() => toggleSelectInvoice(inv.invoice_no)}
+                                    onChange={() => toggleSelectByReservedNo(inv.reserved_no, inv)}
                                     className="w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer align-middle"
                                   />
                                 </TableCell>
@@ -2098,7 +2090,7 @@ export default function APM270CPage() {
                                   <EditCodeAmountInput
                                     value={inv.amount_to_pay}
                                     disabled={!inv.selected}
-                                    onChange={(val) => handleUpdateRowAmount(inv.invoice_no, val, inv.discount, inv.prepaid)}
+                                    onChange={(val) => handleUpdateRowAmount(inv.seq_no, val, inv.discount, inv.prepaid)}
                                     className="h-6 font-mono font-bold text-right text-xs text-blue-700 dark:text-blue-400 w-24 ml-auto"
                                   />
                                 </TableCell>
@@ -2108,7 +2100,7 @@ export default function APM270CPage() {
                                   <EditCodeAmountInput
                                     value={inv.discount || 0}
                                     disabled={!inv.selected}
-                                    onChange={(val) => handleUpdateRowAmount(inv.invoice_no, inv.amount_to_pay, val, inv.prepaid)}
+                                    onChange={(val) => handleUpdateRowAmount(inv.seq_no, inv.amount_to_pay, val, inv.prepaid)}
                                     className="h-6 font-mono text-right text-xs w-20 ml-auto"
                                   />
                                 </TableCell>
@@ -2118,7 +2110,7 @@ export default function APM270CPage() {
                                   <EditCodeAmountInput
                                     value={inv.prepaid || 0}
                                     disabled={!inv.selected}
-                                    onChange={(val) => handleUpdateRowAmount(inv.invoice_no, inv.amount_to_pay, inv.discount, val)}
+                                    onChange={(val) => handleUpdateRowAmount(inv.seq_no, inv.amount_to_pay, inv.discount, val)}
                                     className="h-6 font-mono text-right text-xs w-20 ml-auto"
                                   />
                                 </TableCell>
@@ -2140,7 +2132,7 @@ export default function APM270CPage() {
                                       type="button"
                                       variant="ghost"
                                       size="sm"
-                                      onClick={() => handleDeleteRow(inv.invoice_no)}
+                                      onClick={() => handleDeleteRow(inv.seq_no, inv.invoice_no)}
                                       className="h-6 w-6 p-0 text-slate-400 hover:text-rose-600 hover:bg-rose-50"
                                       title="ลบรายการนี้"
                                     >
