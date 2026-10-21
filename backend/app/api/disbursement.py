@@ -13,6 +13,7 @@ Programs:
   - APM240C: ทำการเปลี่ยนหรือแลกเช็ค (Process Debit Note Cheque Return)
 Database: PostgreSQL schema iszdta (BIKRT1, BIKRT3, BIKRT9, BIKVM1, BIKCDE, BIKYM1, BIKYM2, GSKGT2, GSKAC1)
 """
+import logging
 import re
 from typing import Any, Dict, List, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -20,8 +21,9 @@ from pydantic import BaseModel
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 from app.database import get_db
-from app.services.document_number import get_next_biknb1_doc_no
+from app.services.document_number import get_next_biknb1_doc_no, parse_date_to_year_month
 
+logger = logging.getLogger(__name__)
 router = APIRouter()
 
 
