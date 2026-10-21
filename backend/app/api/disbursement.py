@@ -3368,19 +3368,61 @@ def get_apm210c_cash_payments(
     page: int = Query(1, ge=1),
     page_size: int = Query(20, ge=1, le=1000),
     search: Optional[str] = None,
+    company: Optional[str] = None,
+    branch: Optional[str] = None,
+    dept: Optional[str] = None,
+    status: Optional[str] = None,
+    date_from: Optional[str] = None,
+    date_to: Optional[str] = None,
+    vendor: Optional[str] = None,
     db: Session = Depends(get_db)
 ):
     """List cash payments (from BIKPV1 where TTPPV1 = 'S' and BIKRT1 where RGCRT1 = '401' or DCDRT1 = '170')"""
     conditions = ["1=1"]
     params: Dict[str, Any] = {}
 
-    if search:
+    if company and company != "ALL":
+        conditions.append("c.company_code = :company")
+        params["company"] = company.strip()
+
+    if branch and branch != "ALL":
+        conditions.append("c.branch_code = :branch")
+        params["branch"] = branch.strip()
+
+    if dept and dept != "ALL":
+        conditions.append("c.department = :dept")
+        params["dept"] = dept.strip()
+
+    if status and status != "ALL":
+        conditions.append("c.status = :status")
+        params["status"] = status.strip()
+
+    if vendor and vendor.strip():
+        conditions.append("(c.vendor_code ILIKE :vendor OR c.payee_name ILIKE :vendor)")
+        params["vendor"] = f"%{vendor.strip()}%"
+
+    if date_from and date_from.strip():
+        df_num = _parse_dmy_to_yymmdd(date_from)
+        if df_num:
+            conditions.append("c.payment_date_num >= :df_num")
+            params["df_num"] = df_num
+
+    if date_to and date_to.strip():
+        dt_num = _parse_dmy_to_yymmdd(date_to)
+        if dt_num:
+            conditions.append("c.payment_date_num <= :dt_num")
+            params["dt_num"] = dt_num
+
+    if search and search.strip():
         conditions.append("""(
             CAST(c.payment_no AS TEXT) ILIKE :search
+            OR LPAD(CAST(c.payment_no AS TEXT), 6, '0') ILIKE :search
             OR TRIM(c.ref_invoice_no) ILIKE :search
             OR TRIM(c.vendor_code) ILIKE :search
             OR TRIM(c.payee_name) ILIKE :search
             OR TRIM(c.narrative) ILIKE :search
+            OR TRIM(c.bank_code) ILIKE :search
+            OR TRIM(c.cheque_no) ILIKE :search
         )""")
         params["search"] = f"%{search.strip()}%"
 
@@ -3397,7 +3439,11 @@ def get_apm210c_cash_payments(
                 TRIM(p."RNOPV1") AS ref_invoice_no,
                 TRIM(p."VNOPV1") AS vendor_code,
                 COALESCE(NULLIF(TRIM(v."TNMVM1"), ''), NULLIF(TRIM(p."TNMPV1"), ''), TRIM(p."VNOPV1")) AS payee_name,
-                COALESCE(p."AT1PV1", 0) AS amount,
+                COALESCE(p."AT1PV1", 0) AS total_amount,
+                COALESCE(p."VTMPV1", 0) AS total_tax,
+                COALESCE(p."AT2PV1", p."AT1PV1", 0) AS net_amount,
+                '000' AS bank_code,
+                '' AS cheque_no,
                 TRIM(p."DEPPV1") AS department,
                 TRIM(p."TNMPV1") AS narrative
             FROM iszdta."BIKPV1" p
@@ -3415,7 +3461,11 @@ def get_apm210c_cash_payments(
                 TRIM(r."RDNRT1") AS ref_invoice_no,
                 TRIM(r."VNORT1") AS vendor_code,
                 COALESCE(NULLIF(TRIM(v."TNMVM1"), ''), NULLIF(TRIM(r."NARRT1"), ''), TRIM(r."VNORT1")) AS payee_name,
-                COALESCE(r."AMTRT1", 0) AS amount,
+                COALESCE(r."AMTRT1", 0) AS total_amount,
+                COALESCE(r."CATRT1", 0) AS total_tax,
+                (COALESCE(r."AMTRT1", 0) - COALESCE(r."CATRT1", 0)) AS net_amount,
+                COALESCE(TRIM(r."BAKRT1"), '000') AS bank_code,
+                COALESCE(TRIM(r."NOTRT1"), '') AS cheque_no,
                 TRIM(r."DEPRT1") AS department,
                 TRIM(r."NARRT1") AS narrative
             FROM iszdta."BIKRT1" r
@@ -3427,7 +3477,7 @@ def get_apm210c_cash_payments(
     count_sql = text(f"""
         {base_cte}
         SELECT COUNT(*) AS total_count,
-               COALESCE(SUM(c.amount), 0) AS total_amt
+               COALESCE(SUM(c.net_amount), 0) AS total_amt
         FROM cash_payments c
         WHERE {where_clause}
     """)
@@ -3460,9 +3510,13 @@ def get_apm210c_cash_payments(
             "ref_invoice_no": r["ref_invoice_no"] or "",
             "vendor_code": r["vendor_code"] or "",
             "payee_name": r["payee_name"] or "",
+            "bank_code": r["bank_code"] or "000",
+            "cheque_no": r["cheque_no"] or "",
             "department": r["department"] or "11",
-            "amount": float(r["amount"]),
-            "total_amount": float(r["amount"]),
+            "total_amount": float(r["total_amount"]),
+            "total_tax": float(r["total_tax"] or 0),
+            "net_amount": float(r["net_amount"]),
+            "amount": float(r["net_amount"]),
             "narrative": r["narrative"] or "",
         })
 
