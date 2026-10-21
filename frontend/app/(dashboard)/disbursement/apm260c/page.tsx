@@ -2549,27 +2549,27 @@ export default function APM260CPage() {
               {/* TAB 1: รายการใบกำกับภาษีที่จะตัดจ่าย (มี Scrollbar เฉพาะส่วนตารางตามภาพที่ 3) */}
               {formTab === "invoices" && (
                 <div className="flex-1 min-h-0 flex flex-col">
-                  {/* Subfile Table Container - flex-1 min-h-0 overflow-auto */}
-                  <div className="flex-1 min-h-0 overflow-auto bg-card shadow-inner">
-                    <Table>
+                  {/* Subfile Table Container - flex-1 min-h-0 overflow-x-hidden overflow-y-auto */}
+                  <div className="flex-1 min-h-0 overflow-x-hidden overflow-y-auto bg-card shadow-inner">
+                    <Table containerClassName="overflow-x-hidden overflow-y-visible">
                       <TableHeader className="sticky top-0 z-10 bg-slate-100 dark:bg-slate-800 border-b border-slate-300 dark:border-slate-700 shadow-xs">
                         <TableRow className="text-[11px] text-slate-700 dark:text-slate-300 font-semibold uppercase tracking-wider divide-x divide-slate-200 dark:divide-slate-700 bg-slate-100 dark:bg-slate-800">
-                          <TableHead className="w-12 text-center px-1 py-1.5 text-[11px] font-bold text-slate-700 dark:text-slate-300 bg-slate-100 dark:bg-slate-800">เลือก</TableHead>
-                          <TableHead className="w-12 text-center px-1 py-1.5 text-[11px] bg-slate-100 dark:bg-slate-800">แผนก</TableHead>
-                          <TableHead className="w-10 text-center px-1 py-1.5 text-[11px] bg-slate-100 dark:bg-slate-800">ปี</TableHead>
-                          <TableHead className="w-28 text-center px-1.5 py-1.5 text-[11px] font-bold text-blue-800 dark:text-blue-300 bg-slate-100 dark:bg-slate-800">เลขที่ใบกำกับ</TableHead>
-                          <TableHead className="w-28 text-right px-2 py-1.5 text-[11px] bg-slate-100 dark:bg-slate-800">จำนวนเงิน</TableHead>
-                          <TableHead className="w-28 text-right px-2 py-1.5 text-[11px] bg-slate-100 dark:bg-slate-800">ยอดหนี้คงเหลือ</TableHead>
-                          <TableHead className="w-28 text-right px-2 py-1.5 text-[11px] font-bold text-blue-700 bg-slate-100 dark:bg-slate-800">ยอดตัดจ่าย</TableHead>
-                          <TableHead className="w-20 text-right px-2 py-1.5 text-[11px] bg-slate-100 dark:bg-slate-800">ส่วนลด</TableHead>
-                          <TableHead className="w-20 text-right px-2 py-1.5 text-[11px] bg-slate-100 dark:bg-slate-800">มัดจำ</TableHead>
-                          <TableHead className="w-14 text-center px-1 py-1.5 text-[11px] font-bold text-slate-700 dark:text-slate-300 bg-slate-100 dark:bg-slate-800">V.A.T.</TableHead>
-                          <TableHead className="w-36 text-center px-1 py-1.5 text-[11px] font-semibold text-slate-800 dark:text-slate-200 bg-slate-100 dark:bg-slate-800">ประเภทเงินได้</TableHead>
-                          <TableHead className="w-14 text-right px-2 py-1.5 text-[11px] text-slate-700 dark:text-slate-300 bg-slate-100 dark:bg-slate-800">(%)</TableHead>
-                          <TableHead className="w-24 text-right px-2 py-1.5 text-[11px] text-amber-700 font-semibold bg-slate-100 dark:bg-slate-800">ภ.ง.ด.</TableHead>
-                          <TableHead className="w-28 text-right px-2 py-1.5 text-[11px] font-bold text-emerald-700 bg-slate-100 dark:bg-slate-800">ยอดจ่ายสุทธิ</TableHead>
+                          <TableHead className="w-8 text-center px-0.5 py-1.5 text-[11px] font-bold text-slate-700 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 whitespace-nowrap">เลือก</TableHead>
+                          <TableHead className="w-10 text-center px-1 py-1.5 text-[11px] bg-slate-100 dark:bg-slate-800 whitespace-nowrap">แผนก</TableHead>
+                          <TableHead className="w-8 text-center px-1 py-1.5 text-[11px] bg-slate-100 dark:bg-slate-800 whitespace-nowrap">ปี</TableHead>
+                          <TableHead className="w-24 text-center px-1 py-1.5 text-[11px] font-bold text-blue-800 dark:text-blue-300 bg-slate-100 dark:bg-slate-800 whitespace-nowrap">เลขที่ใบกำกับ</TableHead>
+                          <TableHead className="w-20 text-right px-1.5 py-1.5 text-[11px] bg-slate-100 dark:bg-slate-800 whitespace-nowrap">จำนวนเงิน</TableHead>
+                          <TableHead className="w-20 text-right px-1.5 py-1.5 text-[11px] bg-slate-100 dark:bg-slate-800 whitespace-nowrap">ยอดหนี้คงเหลือ</TableHead>
+                          <TableHead className="w-24 text-right px-1.5 py-1.5 text-[11px] font-bold text-blue-700 bg-slate-100 dark:bg-slate-800 whitespace-nowrap">ยอดตัดจ่าย</TableHead>
+                          <TableHead className="w-16 text-right px-1 py-1.5 text-[11px] bg-slate-100 dark:bg-slate-800 whitespace-nowrap">ส่วนลด</TableHead>
+                          <TableHead className="w-16 text-right px-1 py-1.5 text-[11px] bg-slate-100 dark:bg-slate-800 whitespace-nowrap">มัดจำ</TableHead>
+                          <TableHead className="w-10 text-center px-1 py-1.5 text-[11px] font-bold text-slate-700 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 whitespace-nowrap">V.A.T.</TableHead>
+                          <TableHead className="w-28 text-center px-1 py-1.5 text-[11px] font-semibold text-slate-800 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 whitespace-nowrap">ประเภทเงินได้</TableHead>
+                          <TableHead className="w-10 text-right px-1 py-1.5 text-[11px] text-slate-700 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 whitespace-nowrap">(%)</TableHead>
+                          <TableHead className="w-16 text-right px-1.5 py-1.5 text-[11px] text-amber-700 font-semibold bg-slate-100 dark:bg-slate-800 whitespace-nowrap">ภ.ง.ด.</TableHead>
+                          <TableHead className="w-22 text-right px-1.5 py-1.5 text-[11px] font-bold text-emerald-700 bg-slate-100 dark:bg-slate-800 whitespace-nowrap">ยอดจ่ายสุทธิ</TableHead>
                           {isEditMode && (
-                            <TableHead className="w-10 text-center px-1 py-1.5 text-[11px] font-bold text-slate-700 dark:text-slate-300 bg-slate-100 dark:bg-slate-800">ลบ</TableHead>
+                            <TableHead className="w-8 text-center px-0.5 py-1.5 text-[11px] font-bold text-slate-700 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 whitespace-nowrap">ลบ</TableHead>
                           )}
                         </TableRow>
                       </TableHeader>
@@ -2588,7 +2588,7 @@ export default function APM260CPage() {
                               <div className="flex flex-col items-center justify-center gap-2">
                                 <ShoppingCart className="w-7 h-7 text-slate-300 dark:text-slate-600" />
                                 <span className="font-medium text-slate-500">
-                                  {formHeader.payee_code.trim()
+                                   {formHeader.payee_code.trim()
                                     ? `ไม่พบรายการหนี้คงค้างสำหรับผู้จำหน่าย ${formHeader.payee_code} (${formHeader.payee_name || ""})`
                                     : "ยังไม่มีรายการ — กรุณาเลือกผู้จำหน่าย / เจ้าหนี้ เพื่อโหลดรายการใบกำกับภาษี"}
                                 </span>
@@ -2618,7 +2618,7 @@ export default function APM260CPage() {
                                 }`}
                               >
                                 {/* 1. เลือก (S) */}
-                                <TableCell className="text-center py-1">
+                                <TableCell className="text-center py-1 px-0.5">
                                   <input
                                     type="checkbox"
                                     checked={inv.selected}
@@ -2628,27 +2628,27 @@ export default function APM260CPage() {
                                 </TableCell>
 
                                 {/* 3. แผนก */}
-                                <TableCell className="text-center font-mono py-1">
+                                <TableCell className="text-center font-mono py-1 px-1">
                                   {inv.dept_code}
                                 </TableCell>
 
                                 {/* 4. ปี */}
-                                <TableCell className="text-center font-mono py-1">
+                                <TableCell className="text-center font-mono py-1 px-1">
                                   {inv.fiscal_year}
                                 </TableCell>
 
                                 {/* 5. เลขที่ใบกำกับ */}
-                                <TableCell className="text-center font-mono font-bold text-blue-700 dark:text-blue-400 py-1">
+                                <TableCell className="text-center font-mono font-bold text-blue-700 dark:text-blue-400 py-1 px-1">
                                   {inv.invoice_no}
                                 </TableCell>
 
                                 {/* 6. จำนวนเงิน (Amount Bht) */}
-                                <TableCell className="text-right font-mono py-1 text-slate-700 dark:text-slate-300">
+                                <TableCell className="text-right font-mono py-1 px-1.5 text-slate-700 dark:text-slate-300">
                                   {formatCurrency(inv.amount || inv.balance)}
                                 </TableCell>
 
                                 {/* 7. ยอดหนี้คงเหลือ (Balance Bht) */}
-                                <TableCell className="text-right font-mono py-1 text-slate-700 dark:text-slate-300">
+                                <TableCell className="text-right font-mono py-1 px-1.5 text-slate-700 dark:text-slate-300">
                                   {formatCurrency(inv.balance)}
                                 </TableCell>
 
@@ -2657,7 +2657,7 @@ export default function APM260CPage() {
                                   <EditCodeAmountInput
                                     value={inv.amount_to_pay}
                                     onChange={(val) => handleUpdateRowAmount(inv.invoice_no, val, inv.discount, inv.prepaid)}
-                                    className="h-6 font-mono font-bold text-right text-xs text-blue-700 dark:text-blue-400 w-28 ml-auto"
+                                    className="h-6 font-mono font-bold text-right text-xs text-blue-700 dark:text-blue-400 w-full"
                                   />
                                 </TableCell>
 
@@ -2666,7 +2666,7 @@ export default function APM260CPage() {
                                   <EditCodeAmountInput
                                     value={inv.discount || 0}
                                     onChange={(val) => handleUpdateRowAmount(inv.invoice_no, inv.amount_to_pay, val, inv.prepaid)}
-                                    className="h-6 font-mono text-right text-xs w-20 ml-auto"
+                                    className="h-6 font-mono text-right text-xs w-full"
                                   />
                                 </TableCell>
 
@@ -2675,12 +2675,12 @@ export default function APM260CPage() {
                                   <EditCodeAmountInput
                                     value={inv.prepaid || 0}
                                     onChange={(val) => handleUpdateRowAmount(inv.invoice_no, inv.amount_to_pay, inv.discount, val)}
-                                    className="h-6 font-mono text-right text-xs w-20 ml-auto"
+                                    className="h-6 font-mono text-right text-xs w-full"
                                   />
                                 </TableCell>
 
                                 {/* 11. V.A.T. (Y/N) - Output Only ตาม AS/400 (DSPATR PR) */}
-                                <TableCell className="text-center font-mono font-bold text-xs py-1 text-slate-700 dark:text-slate-300">
+                                <TableCell className="text-center font-mono font-bold text-xs py-1 px-1 text-slate-700 dark:text-slate-300">
                                   {inv.vat_flag || "Y"}
                                 </TableCell>
 
@@ -2690,7 +2690,7 @@ export default function APM260CPage() {
                                     <select
                                       value={inv.wht_type_code || ""}
                                       onChange={(e) => handleUpdateRowWhtType(inv.invoice_no, e.target.value)}
-                                      className="h-6 w-36 text-left font-sans text-xs rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-blue-700 dark:text-blue-300 cursor-pointer focus:ring-1 focus:ring-blue-500 px-1"
+                                      className="h-6 w-full text-left font-sans text-[11px] rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-blue-700 dark:text-blue-300 cursor-pointer focus:ring-1 focus:ring-blue-500 px-1 truncate"
                                       title={inv.wht_type_name || "— เลือกประเภทเงินได้ —"}
                                     >
                                       <option value="">— เลือกประเภทเงินได้ —</option>
@@ -2719,31 +2719,31 @@ export default function APM260CPage() {
                                 </TableCell>
 
                                 {/* 14. หัก ณ ที่จ่าย (%) - ช่องว่างเมื่อเลือก N หรือไม่ได้เลือกประเภทเงินได้ */}
-                                <TableCell className="text-right font-mono py-1 text-slate-700 dark:text-slate-300">
+                                <TableCell className="text-right font-mono py-1 px-1 text-slate-700 dark:text-slate-300">
                                   {formHeader.withholding_tax_flag === "Y" && ((inv.wht_rate || 0) > 0 || (inv.wht_amount || 0) > 0)
                                     ? (inv.wht_rate || (inv.wht_amount && (inv.amount_to_pay || inv.balance) ? Math.round(inv.wht_amount / (inv.amount_to_pay || inv.balance) * 100) : 0)).toFixed(2)
                                     : ""}
                                 </TableCell>
 
                                 {/* 15. ภาษีหัก ณ ที่จ่าย - ช่องว่างเมื่อเลือก N หรือไม่ได้เลือกประเภทเงินได้ */}
-                                <TableCell className="text-right font-mono py-1 text-amber-700 font-semibold">
+                                <TableCell className="text-right font-mono py-1 px-1.5 text-amber-700 font-semibold">
                                   {formHeader.withholding_tax_flag === "Y" && (inv.wht_amount || 0) > 0 ? formatCurrency(inv.wht_amount) : ""}
                                 </TableCell>
 
                                 {/* 16. ยอดจ่ายสุทธิ */}
-                                <TableCell className="text-right font-mono font-bold py-1 text-emerald-700 dark:text-emerald-400">
+                                <TableCell className="text-right font-mono font-bold py-1 px-1.5 text-emerald-700 dark:text-emerald-400">
                                   {formatCurrency(inv.net_amount)}
                                 </TableCell>
 
                                 {/* 17. ลบ (มีเฉพาะตอนแก้ไข) */}
                                 {isEditMode && (
-                                  <TableCell className="text-center py-1">
+                                  <TableCell className="text-center py-1 px-0.5">
                                     <Button
                                       type="button"
                                       variant="ghost"
                                       size="sm"
                                       onClick={() => handleDeleteInvoiceRow(inv.invoice_no)}
-                                      className="h-6 w-6 p-0 text-rose-500 hover:text-rose-700 hover:bg-rose-50 dark:hover:bg-rose-950/40 mx-auto flex items-center justify-center font-bold"
+                                      className="h-5 w-5 p-0 text-rose-500 hover:text-rose-700 hover:bg-rose-50 dark:hover:bg-rose-950/40 mx-auto flex items-center justify-center font-bold text-xs"
                                       title="ลบรายการนี้ (สามารถกดปุ่มเพิ่มใหม่ด้านบนเพื่อเรียกคืนได้)"
                                     >
                                       ✕
