@@ -846,6 +846,7 @@ def list_apm110_orders(
         s = f"%{search.strip()}%"
         conditions.append('''
             (CAST(oh.order_no AS TEXT) ILIKE :s 
+             OR LPAD(CAST(oh.order_no AS TEXT), 6, '0') ILIKE :s
              OR oh.vendor_code ILIKE :s 
              OR TRIM(v."TNMVM1") ILIKE :s 
              OR oh.dept_code ILIKE :s 

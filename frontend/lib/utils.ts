@@ -25,6 +25,23 @@ export function formatCurrency(value: number | string | null | undefined): strin
   })
 }
 
+/**
+ * มาตรฐานการจัดรูปแบบเลขที่เอกสาร 6 หลักของ AS/400 (Strict 6-Digit Document Number)
+ * เติม 0 ด้านหน้าให้ครบ 6 หลักเสมอ (เช่น 10459 -> "010459", 10046 -> "010046")
+ * โครงสร้าง AS/400: MM (เดือน 2 หลัก 01-12) + NNNN (เลขรัน 4 หลัก 0001-9999)
+ * ป้องกันการสับสนระหว่างเดือน 1 (มกราคม: 010xxx) กับเดือน 10 (ตุลาคม: 100xxx)
+ */
+export function formatDocNo(value: string | number | null | undefined): string {
+  if (value === null || value === undefined || value === "") return ""
+  const str = String(value).trim()
+  if (!str) return ""
+  // ถ้าเป็นตัวเลขล้วนและมีความยาว 1-5 หลัก ให้ pad ด้วย 0 ให้ครบ 6 หลัก
+  if (/^\d{1,5}$/.test(str)) {
+    return str.padStart(6, "0")
+  }
+  return str
+}
+
 export function parseAmount(value: string | number | null | undefined): number {
   if (value === null || value === undefined) return 0
   if (typeof value === "number") return isNaN(value) ? 0 : value

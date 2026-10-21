@@ -45,7 +45,7 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import { AS400DatePicker, parseAS400Date } from "@/components/ui/as400-date-picker"
-import { cn, formatCurrency, thaiBahtText } from "@/lib/utils"
+import { cn, formatCurrency, formatDocNo, thaiBahtText } from "@/lib/utils"
 import { exportReportToExcel } from "@/lib/report-exporter"
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || "https://opensoft.aimar.cloud"
@@ -1016,14 +1016,14 @@ export default function APM136Page() {
               <div className="h-4 w-px bg-slate-300 dark:bg-slate-700" />
               <div className="flex items-center gap-2">
                 <span className="font-bold text-slate-800 dark:text-slate-200 text-sm">
-                  {isEditMode ? `ดู/แก้ไขใบรับสินค้า #${formReceiptNo}` : "บันทึกรับสินค้าไม่อ้างอิงใบสั่งซื้อ / ตัดรับค่าพ่นกันสนิม-ล้างรถ (Non-PO Goods Receipt)"}
+                  {isEditMode ? `ดู/แก้ไขใบรับสินค้า #${formatDocNo(formReceiptNo)}` : "บันทึกรับสินค้าไม่อ้างอิงใบสั่งซื้อ / ตัดรับค่าพ่นกันสนิม-ล้างรถ (Non-PO Goods Receipt)"}
                 </span>
                 <Badge variant="outline" className="text-[11px] font-mono text-rose-600 bg-rose-500/10 border-rose-500/30">
                   APM136
                 </Badge>
                 {isEditMode && (
                   <Badge variant="outline" className="text-[11px] font-semibold text-amber-700 bg-amber-50 border-amber-300 dark:bg-amber-950/40 dark:text-amber-400">
-                    โหมดดู/แก้ไขเอกสารเดิม #{formReceiptNo}
+                    โหมดดู/แก้ไขเอกสารเดิม #{formatDocNo(formReceiptNo)}
                   </Badge>
                 )}
               </div>
@@ -1121,7 +1121,7 @@ export default function APM136Page() {
                   </div>
                   <Input
                     disabled
-                    value={formReceiptNo ? String(formReceiptNo) : "(ระบบรันอัตโนมัติ)"}
+                    value={formReceiptNo ? formatDocNo(formReceiptNo) : "(ระบบรันอัตโนมัติ)"}
                     className={`h-7 text-xs font-mono font-bold ${
                       isEditMode
                         ? "text-red-700 dark:text-red-400 bg-red-50/40 border-red-300 dark:border-red-800 [&:disabled]:[-webkit-text-fill-color:currentColor]"
@@ -1433,7 +1433,7 @@ export default function APM136Page() {
 
                                 {/* 3. เลขที่ PO */}
                                 <TableCell className="text-center font-mono font-bold text-blue-700 dark:text-blue-400 py-1">
-                                  {line.po_no_display}
+                                  {formatDocNo(line.po_no_display || line.po_no)}
                                 </TableCell>
 
                                 {/* 4. วันที่สั่งซื้อ */}
@@ -1926,7 +1926,7 @@ export default function APM136Page() {
                         {/* 4. เลขที่ใบรับของ */}
                         <TableCell className="text-center font-mono font-bold text-blue-700 dark:text-blue-400">
                           {item.receipt_no ? (
-                            <span className="hover:underline">{item.receipt_no}</span>
+                            <span className="hover:underline">{formatDocNo(item.receipt_no)}</span>
                           ) : (
                             <span className="text-amber-600 dark:text-amber-400 font-medium text-[11px]">
                               รอออกใบรับ
@@ -2137,7 +2137,7 @@ export default function APM136Page() {
                   <div className="mt-1 font-mono text-xs">
                     <span className="text-slate-500">เลขที่: </span>
                     <strong className="text-slate-900 dark:text-white print:text-black">
-                      [614] #{activeVoucher.receipt_no}
+                      [614] #{formatDocNo(activeVoucher.receipt_no)}
                     </strong>
                   </div>
                   <div className="font-mono text-xs">
@@ -2429,7 +2429,7 @@ export default function APM136Page() {
                           />
                         </TableCell>
                         <TableCell className="text-center font-bold text-blue-700 dark:text-blue-400 py-1.5">
-                          {ord.po_no_display}
+                          {formatDocNo(ord.po_no_display || ord.po_no)}
                         </TableCell>
                         <TableCell className="text-center text-slate-600 dark:text-slate-300 py-1.5">
                           {ord.po_date_formatted}

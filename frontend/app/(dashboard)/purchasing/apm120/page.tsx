@@ -17,7 +17,7 @@ import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow
 } from "@/components/ui/table"
 import { AS400DatePicker, parseAS400Date } from "@/components/ui/as400-date-picker"
-import { cn, formatCurrency, thaiBahtText } from "@/lib/utils"
+import { cn, formatCurrency, formatDocNo, thaiBahtText } from "@/lib/utils"
 import { printElement } from "@/lib/print-utils"
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || "https://opensoft.aimar.cloud"
@@ -455,7 +455,7 @@ export default function APM120Page() {
         return
       }
       if (poToCancel.status === "I") {
-        alert(`ใบสั่งซื้อ #${poToCancel.order_no} ได้ถูกยกเลิกไปแล้ว`)
+        alert(`ใบสั่งซื้อ #${formatDocNo(poToCancel.order_no)} ได้ถูกยกเลิกไปแล้ว`)
         return
       }
       setTargetCancelOrder(poToCancel)
@@ -463,7 +463,7 @@ export default function APM120Page() {
     } else {
       // Screen 2
       if (orderStatus === "I") {
-        alert(`ใบสั่งซื้อ #${orderNo} ได้ถูกยกเลิกไปแล้ว`)
+        alert(`ใบสั่งซื้อ #${formatDocNo(orderNo)} ได้ถูกยกเลิกไปแล้ว`)
         return
       }
       setTargetCancelOrder({
@@ -486,7 +486,7 @@ export default function APM120Page() {
       })
       if (res.ok) {
         const result = await res.json()
-        alert(result.message || `ยกเลิกใบสั่งซื้อ #${targetCancelOrder.order_no} เรียบร้อยแล้ว`)
+        alert(result.message || `ยกเลิกใบสั่งซื้อ #${formatDocNo(targetCancelOrder.order_no)} เรียบร้อยแล้ว`)
         setCancelModalOpen(false)
         setTargetCancelOrder(null)
         if (viewMode === "detail") {
@@ -838,7 +838,7 @@ export default function APM120Page() {
                         </TableCell>
 
                         <TableCell className="text-center font-mono font-bold text-blue-700 dark:text-blue-400">
-                          {po.order_no}
+                          {formatDocNo(po.order_no)}
                         </TableCell>
 
                         <TableCell className="text-center font-mono">
@@ -1633,7 +1633,7 @@ export default function APM120Page() {
                 <div className="flex justify-between">
                   <span className="text-slate-500">เลขที่ใบสั่งซื้อ:</span>
                   <span className="font-mono font-bold text-rose-700 dark:text-rose-400 text-sm">
-                    #{targetCancelOrder.order_no}
+                    #{formatDocNo(targetCancelOrder.order_no)}
                   </span>
                 </div>
                 <div className="flex justify-between">
@@ -1687,7 +1687,7 @@ export default function APM120Page() {
           <DialogHeader>
             <DialogTitle className="text-base font-bold flex items-center gap-2">
               <Printer className="w-5 h-5 text-blue-600" />
-              <span>พิมพ์เอกสารใบสั่งซื้อ #{printPOData?.order_no}</span>
+              <span>พิมพ์เอกสารใบสั่งซื้อ #{formatDocNo(printPOData?.order_no)}</span>
             </DialogTitle>
           </DialogHeader>
 
@@ -1700,7 +1700,7 @@ export default function APM120Page() {
                 </div>
                 <div className="text-right">
                   <span className="text-lg font-bold text-red-700">ใบสั่งซื้อ (Purchasing Order)</span>
-                  <p className="font-mono text-xs font-bold">เลขที่: {printPOData.order_no}</p>
+                  <p className="font-mono text-xs font-bold">เลขที่: {formatDocNo(printPOData.order_no)}</p>
                   <p className="font-mono text-xs">วันที่: {printPOData.order_date}</p>
                 </div>
               </div>
@@ -1832,7 +1832,7 @@ export default function APM120Page() {
             <Button
               size="sm"
               onClick={() => {
-                printElement("printable-po-voucher", `ใบสั่งซื้อ_${printPOData?.order_no}`)
+                printElement("printable-po-voucher", `ใบสั่งซื้อ_${formatDocNo(printPOData?.order_no)}`)
               }}
               className="bg-blue-600 hover:bg-blue-700 text-white text-xs flex items-center gap-1.5"
             >

@@ -531,6 +531,7 @@ def list_car_orders(
         s = f"%{search.strip()}%"
         conditions.append("""
             (CAST(o."ORDOT5" AS TEXT) ILIKE :s 
+             OR LPAD(CAST(o."ORDOT5" AS TEXT), 6, '0') ILIKE :s
              OR o."CNOOT5" ILIKE :s 
              OR o."PRDOT5" ILIKE :s 
              OR o."SEROT5" ILIKE :s 

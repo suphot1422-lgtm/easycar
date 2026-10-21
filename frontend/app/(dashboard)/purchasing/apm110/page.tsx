@@ -17,7 +17,7 @@ import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow
 } from "@/components/ui/table"
 import { AS400DatePicker, parseAS400Date } from "@/components/ui/as400-date-picker"
-import { cn, formatCurrency, thaiBahtText } from "@/lib/utils"
+import { cn, formatCurrency, formatDocNo, thaiBahtText } from "@/lib/utils"
 import { printElement } from "@/lib/print-utils"
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || ""
@@ -575,7 +575,7 @@ export default function APM110Page() {
         const data = await res.json()
         const h = data.header || data
         setIsEditMode(true)
-        setOrderNo(String(h.order_no || targetOrderNo))
+        setOrderNo(formatDocNo(h.order_no || targetOrderNo))
         const dtStr = h.order_date_formatted || getTodayAS400Date()
         setPoDate(dtStr)
         const parts = parseAS400Date(dtStr)
@@ -1298,7 +1298,7 @@ export default function APM110Page() {
                           </Badge>
                         </TableCell>
                         <TableCell className="text-center font-mono font-bold text-red-700 dark:text-red-400">
-                          {ord.order_no}
+                          {formatDocNo(ord.order_no)}
                         </TableCell>
                         <TableCell className="text-center font-mono">
                           {ord.order_date_formatted || "-"}
@@ -1479,7 +1479,7 @@ export default function APM110Page() {
             <div className="flex items-center gap-2">
               <span className="text-sm font-bold text-slate-900 dark:text-slate-100">
                 {isEditMode && orderNo && orderNo !== "undefined"
-                  ? `แก้ไขข้อมูลใบสั่งซื้อ #${orderNo}`
+                  ? `แก้ไขข้อมูลใบสั่งซื้อ #${formatDocNo(orderNo)}`
                   : "บันทึกข้อมูลใบสั่งซื้อใหม่ (P.O. Entry)"}
               </span>
               <span className="text-xs text-slate-500 font-mono">
@@ -1522,7 +1522,7 @@ export default function APM110Page() {
                         const res = await fetch(`${API_BASE}/api/purchasing/apm110/next-po-number?doc_code=${newDoc}&company_code=${companyCode}&branch_code=${branchCode}`)
                         if (res.ok) {
                           const data = await res.json()
-                          setOrderNo(String(data.next_po_number || ""))
+                          setOrderNo(formatDocNo(data.next_po_number || ""))
                         }
                       } catch {}
                     }
@@ -1585,7 +1585,7 @@ export default function APM110Page() {
               <div className="flex flex-col gap-0.5">
                 <label className="font-medium text-slate-600 dark:text-slate-400">เลขที่เอกสาร</label>
                 <Input
-                  value={orderNo && orderNo !== "undefined" ? orderNo : "(รันเลขอัตโนมัติ)"}
+                  value={orderNo && orderNo !== "undefined" ? formatDocNo(orderNo) : "(รันเลขอัตโนมัติ)"}
                   disabled
                   className="text-xs h-7 font-mono font-bold text-red-700 dark:text-red-400 bg-slate-50 dark:bg-slate-800 border-slate-300 [&:disabled]:[-webkit-text-fill-color:currentColor]"
                 />
@@ -2396,7 +2396,7 @@ export default function APM110Page() {
           <DialogHeader>
             <DialogTitle className="text-base font-bold flex items-center gap-2">
               <Printer className="w-5 h-5 text-blue-600" />
-              <span>พิมพ์เอกสารใบสั่งซื้อ #{printPOData?.order_no}</span>
+              <span>พิมพ์เอกสารใบสั่งซื้อ #{formatDocNo(printPOData?.order_no)}</span>
             </DialogTitle>
           </DialogHeader>
 
@@ -2409,7 +2409,7 @@ export default function APM110Page() {
                 </div>
                 <div className="text-right">
                   <span className="text-lg font-bold text-red-700">ใบสั่งซื้อ (Purchasing Order)</span>
-                  <p className="font-mono text-xs font-bold">เลขที่: {printPOData.order_no}</p>
+                  <p className="font-mono text-xs font-bold">เลขที่: {formatDocNo(printPOData.order_no)}</p>
                   <p className="font-mono text-xs">วันที่: {printPOData.order_date}</p>
                 </div>
               </div>
@@ -2546,7 +2546,7 @@ export default function APM110Page() {
             <Button
               size="sm"
               onClick={() => {
-                printElement("printable-po-voucher", `ใบสั่งซื้อ_${printPOData?.order_no}`)
+                printElement("printable-po-voucher", `ใบสั่งซื้อ_${formatDocNo(printPOData?.order_no)}`)
               }}
               className="bg-blue-600 hover:bg-blue-700 text-white text-xs flex items-center gap-1.5"
             >

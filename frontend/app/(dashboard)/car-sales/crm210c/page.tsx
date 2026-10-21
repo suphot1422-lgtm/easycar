@@ -47,7 +47,7 @@ import {
   HelpCircle,
   XCircle,
 } from "lucide-react"
-import { formatCurrency, cn, as400SortCompare } from "@/lib/utils"
+import { formatCurrency, formatDocNo, cn, as400SortCompare } from "@/lib/utils"
 import { exportReportToExcel } from "@/lib/report-exporter"
 
 const PAGE_SIZE = 10
@@ -790,7 +790,7 @@ export default function CRM210CPage() {
       <html>
       <head>
         <meta charset="utf-8">
-        <title>CRM211P_ใบสั่งจองรถยนต์_${d.order_no}</title>
+        <title>CRM211P_ใบสั่งจองรถยนต์_${formatDocNo(d.order_no)}</title>
         <style>
           @page { size: A4 portrait; margin: 10mm; }
           body { font-family: 'Sarabun', 'Cordia New', sans-serif; font-size: 13px; color: #0f172a; margin: 0; padding: 0; line-height: 1.35; }
@@ -818,7 +818,7 @@ export default function CRM210CPage() {
             <div class="title-en">VEHICLE BOOKING AGREEMENT (CRM211P / AS-400 STANDARD)</div>
           </div>
           <div style="text-align: right;">
-            <div style="font-size: 16px; font-weight: bold; color: #b91c1c;">เลขที่ใบจอง: ${d.order_no}</div>
+            <div style="font-size: 16px; font-weight: bold; color: #b91c1c;">เลขที่ใบจอง: ${formatDocNo(d.order_no)}</div>
             <div style="font-size: 12px;">วันที่จอง: <strong>${d.order_date_formatted || "-"}</strong></div>
             <div style="font-size: 12px;">แผนก: 01 (ฝ่ายขายรถใหม่)</div>
             <div style="font-size: 12px;">ที่ปรึกษาการขาย: <strong>${d.salesman_name || "-"}</strong></div>
@@ -1289,7 +1289,7 @@ export default function CRM210CPage() {
                       )}
                     </TableCell>
                     <TableCell className="font-mono font-bold text-red-700 dark:text-red-400">
-                      {o.order_no}
+                      {formatDocNo(o.order_no)}
                     </TableCell>
                     <TableCell className="text-center font-mono text-slate-600">
                       {o.order_date_formatted || "-"}
@@ -1455,7 +1455,7 @@ export default function CRM210CPage() {
               <div className="flex items-center gap-2">
                 <Badge className="bg-red-700 text-white text-[11px] font-mono">CRM210S</Badge>
                 <h2 className="text-sm font-bold tracking-wide">
-                  {wizardMode === "create" ? "บันทึกใบสั่งจองรถยนต์ใหม่ (Car Booking Entry)" : `แก้ไขใบสั่งจองรถยนต์ เลขที่ ${formData.order_no}`}
+                  {wizardMode === "create" ? "บันทึกใบสั่งจองรถยนต์ใหม่ (Car Booking Entry)" : `แก้ไขใบสั่งจองรถยนต์ เลขที่ ${formatDocNo(formData.order_no)}`}
                 </h2>
               </div>
               <p className="text-[11px] text-slate-300 mt-0.5">
@@ -1465,7 +1465,7 @@ export default function CRM210CPage() {
             <div className="text-right">
               <span className="text-[11px] text-slate-400">เลขที่ใบจอง:</span>
               <div className="text-base font-bold font-mono text-amber-400">
-                {formData.order_no > 0 ? formData.order_no : "รอรันอัตโนมัติ"}
+                {formData.order_no > 0 ? formatDocNo(formData.order_no) : "รอรันอัตโนมัติ"}
               </div>
             </div>
           </div>
@@ -2715,7 +2715,7 @@ export default function CRM210CPage() {
                     </div>
                     <div className="text-right">
                       <div className="text-base font-bold font-mono text-red-700">
-                        เลขที่: {printOrderData.order_no}
+                        เลขที่: {formatDocNo(printOrderData.order_no)}
                       </div>
                       <div className="text-xs">
                         วันที่จอง: <strong>{printOrderData.order_date_formatted || "-"}</strong>
