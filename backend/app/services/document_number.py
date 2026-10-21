@@ -143,12 +143,47 @@ def get_next_biknb1_doc_no(
         "year": year
     }).mappings().fetchone()
 
+    # Self-healing cross-check: Ensure cur_val never lags behind existing committed transaction records
+    next_base_no = (month + 1) * 10000
+    max_existing = None
+    if dcd_clean in ("400", "401", "402", "403", "170", "171", "176", "251", "253", "254"):
+        try:
+            max_rt1 = db.execute(text("""
+                SELECT MAX("DNORT1") FROM iszdta."BIKRT1"
+                WHERE TRIM("CMPRT1") = :cmp AND TRIM("BRNRT1") = :brn
+                  AND "DNORT1" >= :base_no AND "DNORT1" < :next_base_no
+            """), {
+                "cmp": cmp_clean, "brn": brn_clean,
+                "base_no": base_no, "next_base_no": next_base_no
+            }).scalar()
+            if max_rt1:
+                max_existing = int(max_rt1)
+        except Exception:
+            pass
+
+        if dcd_clean in ("400", "170", "176"):
+            try:
+                max_rt3 = db.execute(text("""
+                    SELECT MAX("DNORT3") FROM iszdta."BIKRT3"
+                    WHERE TRIM("CMPRT3") = :cmp AND TRIM("BRNRT3") = :brn
+                      AND "DNORT3" >= :base_no AND "DNORT3" < :next_base_no
+                """), {
+                    "cmp": cmp_clean, "brn": brn_clean,
+                    "base_no": base_no, "next_base_no": next_base_no
+                }).scalar()
+                if max_rt3 and (max_existing is None or int(max_rt3) > max_existing):
+                    max_existing = int(max_rt3)
+            except Exception:
+                pass
+
     if row and row["cur_val"] is not None:
         cur_val = int(row["cur_val"])
-        if cur_val >= base_no:
-            next_no = cur_val + 1
-        else:
-            next_no = base_no + 1
+        if cur_val < base_no:
+            cur_val = base_no
+        if max_existing and max_existing > cur_val:
+            cur_val = max_existing
+
+        next_no = cur_val + 1
 
         if commit_increment:
             sql_update = text(f"""
@@ -166,9 +201,30 @@ def get_next_biknb1_doc_no(
                 "dcd": dcd_clean,
                 "year": year
             })
+        elif cur_val > int(row["cur_val"]):
+            # Synchronize BIKNB1 with reality even during preview lookups
+            try:
+                db.execute(text(f"""
+                    UPDATE iszdta."BIKNB1"
+                    SET "{col_name}" = :cur_val
+                    WHERE TRIM("CMPNB1") = :cmp
+                      AND TRIM("BRNNB1") = :brn
+                      AND TRIM("DCDNB1") = :dcd
+                      AND "YARNB1" = :year
+                """), {
+                    "cur_val": cur_val,
+                    "cmp": cmp_clean,
+                    "brn": brn_clean,
+                    "dcd": dcd_clean,
+                    "year": year
+                })
+                db.commit()
+            except Exception:
+                pass
     else:
         # Control row does not exist yet for this company/branch/doc_code/year
-        next_no = base_no + 1
+        cur_val = max_existing if max_existing else base_no
+        next_no = cur_val + 1
         if commit_increment:
             # Initialize all 12 months with base values
             month_cols = [f'"N{m:02d}NB1"' for m in range(1, 13)]
