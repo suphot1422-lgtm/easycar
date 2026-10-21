@@ -93,7 +93,13 @@ class APM260InvoiceLine(BaseModel):
     invoice_no: str
     invoice_date: Optional[str] = None
     department: Optional[str] = "00"
+    dept_code: Optional[str] = None
+    fiscal_year: Optional[int] = 26
+    reserved_no: Optional[int] = None
+    reserved_date: Optional[str] = None
     invoice_amount: Optional[float] = 0.0
+    balance_amount: Optional[float] = 0.0
+    amount_to_pay: Optional[float] = 0.0
     gross_amount: Optional[float] = None
     wht_amount: Optional[float] = 0.0
     tax_amount: Optional[float] = None
@@ -105,6 +111,7 @@ class APM260InvoiceLine(BaseModel):
     remark: Optional[str] = None
     bill_no: Optional[str] = None
     discount: Optional[float] = 0.0
+    prepaid: Optional[float] = 0.0
     wht_type_code: Optional[str] = None
     wht_type_name: Optional[str] = None
     wht_rate: Optional[float] = None
