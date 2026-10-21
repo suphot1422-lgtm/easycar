@@ -61,16 +61,26 @@ export function Sidebar() {
   const [searchQuery, setSearchQuery] = useState("")
   const { requestNavigation } = useNavigationGuard()
 
-  // State for expanded systems and categories - all collapsed by default (Image 2)
-  const [expandedSystems, setExpandedSystems] = useState<Record<string, boolean>>({})
-  const [expandedCategories, setExpandedCategories] = useState<Record<string, boolean>>({})
+  // State for expanded system and category - strictly single active system & single active category (Accordion)
+  const [expandedSystemId, setExpandedSystemId] = useState<string | null>(null)
+  const [expandedCategoryId, setExpandedCategoryId] = useState<string | null>(null)
 
   const toggleSystem = (sysId: string) => {
-    setExpandedSystems((prev) => ({ ...prev, [sysId]: !prev[sysId] }))
+    if (expandedSystemId === sysId) {
+      setExpandedSystemId(null)
+      setExpandedCategoryId(null)
+    } else {
+      setExpandedSystemId(sysId)
+      setExpandedCategoryId(null)
+    }
   }
 
   const toggleCategory = (catId: string) => {
-    setExpandedCategories((prev) => ({ ...prev, [catId]: !prev[catId] }))
+    if (expandedCategoryId === catId) {
+      setExpandedCategoryId(null)
+    } else {
+      setExpandedCategoryId(catId)
+    }
   }
 
   const isItemActive = (href: string): boolean => {
@@ -78,8 +88,8 @@ export function Sidebar() {
     if (pathname !== hPath) return false
 
     if (!hQuery) {
-      if (hPath === "/setup1/ssm120") return true
-      return Array.from(searchParams.keys()).length === 0
+      if (searchParams.has("r") || searchParams.has("action")) return false
+      return true
     }
 
     const hParams = new URLSearchParams(hQuery)
@@ -95,6 +105,35 @@ export function Sidebar() {
     }
     return true
   }
+
+  // Auto-expand current active system and category on mount or route change
+  useEffect(() => {
+    if (!pathname || pathname === "/") return
+
+    // 1. Try to match exact or query-matching menu item
+    for (const sys of MENU_SYSTEMS) {
+      for (const cat of sys.categories) {
+        for (const item of cat.items) {
+          if (isItemActive(item.href)) {
+            setExpandedSystemId(sys.id)
+            setExpandedCategoryId(cat.id)
+            return
+          }
+        }
+      }
+    }
+
+    // 2. Fallback: match by system href prefix
+    for (const sys of MENU_SYSTEMS) {
+      if (pathname === sys.href || pathname.startsWith(sys.href + "/")) {
+        setExpandedSystemId(sys.id)
+        if (sys.categories && sys.categories.length > 0) {
+          setExpandedCategoryId(sys.categories[0].id)
+        }
+        return
+      }
+    }
+  }, [pathname, searchParams])
 
   // Filtered menu tree based on search query
   const filteredSystems = useMemo(() => {
@@ -212,7 +251,7 @@ export function Sidebar() {
           </div>
         ) : (
           filteredSystems.map((sys) => {
-            const isSysOpen = isSearching || !!expandedSystems[sys.id]
+            const isSysOpen = isSearching || expandedSystemId === sys.id
             const hasSub = sys.categories && sys.categories.length > 0
 
             return (
@@ -251,7 +290,7 @@ export function Sidebar() {
                 {isSysOpen && hasSub && (
                   <div className="pl-3 pr-1 py-1.5 space-y-1.5 mt-1 border-l-2 border-slate-200 ml-3 bg-slate-50/50 rounded-r-md">
                     {sys.categories.filter((cat) => cat.items && cat.items.length > 0).map((cat) => {
-                      const isCatOpen = isSearching || !!expandedCategories[cat.id]
+                      const isCatOpen = isSearching || (expandedSystemId === sys.id && expandedCategoryId === cat.id)
 
                       return (
                         <div key={cat.id} className="space-y-0.5">
