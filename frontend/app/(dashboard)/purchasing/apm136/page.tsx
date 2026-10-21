@@ -195,6 +195,12 @@ export default function APM136Page() {
   const [itemSearchText, setItemSearchText] = useState<string>("")
   const [submitting, setSubmitting] = useState<boolean>(false)
 
+  // ── Available Pending Orders Pool & Dialog (โหมดแก้ไข: คืนค่าเมื่อลบ & เพิ่มใหม่) ──
+  const [availablePendingOrders, setAvailablePendingOrders] = useState<SubfileOrderItem[]>([])
+  const [addOrderDialogOpen, setAddOrderDialogOpen] = useState<boolean>(false)
+  const [dialogSelectedPoNos, setDialogSelectedPoNos] = useState<Set<number>>(new Set())
+  const [dialogSearchText, setDialogSearchText] = useState<string>("")
+
   // ── List View States (ภาพที่ 1) ──
   const [loadingList, setLoadingList] = useState(false)
   const [ordersList, setOrdersList] = useState<APM136OrderRow[]>([])
@@ -385,19 +391,14 @@ export default function APM136Page() {
 
   // ยอดรวมเงินทั้งสิ้นยึดตามช่อง ราคารวมตัดจ่าย (Cost Amount) + VAT
   const totalNetAmount = useMemo(() => {
-    if (isEditMode) {
-      return Math.round((formInvoiceAmount + formVatAmount) * 100) / 100
-    }
     return Math.round((costAmountSum + vatAmountSum) * 100) / 100
-  }, [costAmountSum, vatAmountSum, formInvoiceAmount, formVatAmount, isEditMode])
+  }, [costAmountSum, vatAmountSum])
 
   // Sync formInvoiceAmount and formVatAmount with selected items
   useEffect(() => {
-    if (!isEditMode) {
-      setFormInvoiceAmount(costAmountSum)
-      setFormVatAmount(vatAmountSum)
-    }
-  }, [costAmountSum, vatAmountSum, isEditMode])
+    setFormInvoiceAmount(costAmountSum)
+    setFormVatAmount(vatAmountSum)
+  }, [costAmountSum, vatAmountSum])
 
   const selectedCount = useMemo(() => {
     return Object.values(selectedRRNs).filter(Boolean).length
@@ -513,6 +514,116 @@ export default function APM136Page() {
 
   const handleApplyQuickMatch = () => {}
 
+  // ── Handle Delete Order Row in Edit Mode (คืนค่าเพื่อให้เพิ่มใหม่ได้) ──
+  const handleDeleteOrderItem = (poNo: number) => {
+    const targetOrder = subfileOrders.find(o => o.po_no === poNo)
+    if (targetOrder) {
+      setSubfileOrders(prev => prev.filter(o => o.po_no !== poNo))
+      setSelectedRRNs(prev => {
+        const next = { ...prev }
+        delete next[poNo]
+        return next
+      })
+      setAvailablePendingOrders(prev => {
+        const filtered = prev.filter(p => p.po_no !== poNo)
+        return [...filtered, { ...targetOrder, selected: false }].sort((a, b) => a.po_no - b.po_no)
+      })
+    }
+  }
+
+  // ── Filtered Available Orders for Add Dialog ──
+  const filteredAvailableOrders = useMemo(() => {
+    const currentPoNos = new Set(subfileOrders.map(s => s.po_no))
+    const eligible = availablePendingOrders.filter(a => !currentPoNos.has(a.po_no))
+    const sorted = [...eligible].sort((a, b) => a.po_no - b.po_no)
+    if (!dialogSearchText.trim()) return sorted
+    const q = dialogSearchText.trim().toLowerCase()
+    return sorted.filter(ord =>
+      String(ord.po_no).includes(q) ||
+      (ord.po_no_display || "").toLowerCase().includes(q) ||
+      (ord.chassis_no || "").toLowerCase().includes(q) ||
+      (ord.product_code || "").toLowerCase().includes(q) ||
+      (ord.engine_no || "").toLowerCase().includes(q)
+    )
+  }, [availablePendingOrders, subfileOrders, dialogSearchText])
+
+  const handleOpenAddOrdersDialog = async () => {
+    setDialogSelectedPoNos(new Set())
+    setDialogSearchText("")
+
+    const vendorCode = formVendorCode.trim()
+    if (vendorCode && availablePendingOrders.length === 0) {
+      try {
+        const res = await fetch(`${API_BASE}/api/purchasing/apm136/subfile-orders?company_code=${formCompany}&branch_code=${formBranch}&dept_code=${formDeptCode}&vendor_code=${vendorCode}&service_type=${formServiceType}`)
+        if (res.ok) {
+          const data = await res.json()
+          if (data && data.orders) {
+            const currentPoNos = new Set(subfileOrders.map(s => s.po_no))
+            const unlinked = (data.orders || []).filter((o: any) => !currentPoNos.has(o.po_no))
+            setAvailablePendingOrders(unlinked.map((o: any) => ({
+              ...o,
+              selected: false
+            })))
+          }
+        }
+      } catch (err) {
+        console.error("Error refreshing pending orders for add dialog:", err)
+      }
+    }
+    setAddOrderDialogOpen(true)
+  }
+
+  const handleToggleDialogOrder = (poNo: number) => {
+    setDialogSelectedPoNos(prev => {
+      const next = new Set(prev)
+      if (next.has(poNo)) {
+        next.delete(poNo)
+      } else {
+        next.add(poNo)
+      }
+      return next
+    })
+  }
+
+  const handleSelectAllDialogOrders = (list: SubfileOrderItem[]) => {
+    setDialogSelectedPoNos(new Set(list.map(e => e.po_no)))
+  }
+
+  const handleDeselectAllDialogOrders = () => {
+    setDialogSelectedPoNos(new Set())
+  }
+
+  const handleConfirmAddOrders = () => {
+    if (dialogSelectedPoNos.size === 0) {
+      alert("กรุณาเลือกรายการใบสั่งซื้ออย่างน้อย 1 รายการเพื่อเพิ่มในใบรับของ")
+      return
+    }
+
+    const newlyAdded: SubfileOrderItem[] = []
+    availablePendingOrders.forEach(ord => {
+      if (dialogSelectedPoNos.has(ord.po_no)) {
+        newlyAdded.push({
+          ...ord,
+          selected: true
+        })
+      }
+    })
+
+    setSubfileOrders(prev => {
+      const combined = [...prev, ...newlyAdded]
+      return combined.sort((a, b) => a.po_no - b.po_no)
+    })
+    setSelectedRRNs(prev => {
+      const next = { ...prev }
+      newlyAdded.forEach(ord => {
+        next[ord.po_no] = true
+      })
+      return next
+    })
+    setAvailablePendingOrders(prev => prev.filter(p => !dialogSelectedPoNos.has(p.po_no)))
+    setAddOrderDialogOpen(false)
+  }
+
   // ── Save Issue R.V. / Update Receipt ──
   const handleSaveIssueRV = async () => {
     if (!formTaxInvoiceNo.trim()) {
@@ -521,6 +632,12 @@ export default function APM136Page() {
     }
 
     if (isEditMode) {
+      const selectedInvs = subfileOrders.filter(o => selectedRRNs[o.po_no])
+      if (selectedInvs.length === 0) {
+        alert("กรุณาเลือกรายการใบสั่งซื้ออย่างน้อย 1 รายการ")
+        return
+      }
+
       setSubmitting(true)
       try {
         const res = await fetch(`${API_BASE}/api/purchasing/apm136/receipts/${formReceiptNo}`, {
@@ -531,7 +648,19 @@ export default function APM136Page() {
             branch_code: formBranch,
             invoice_no: formTaxInvoiceNo,
             invoice_date: formTaxInvoiceDate,
-            receipt_date: formReceiptDate
+            receipt_date: formReceiptDate,
+            items: selectedInvs.map((o, idx) => ({
+              po_no: o.po_no,
+              seq_no: o.seq_no || idx + 1,
+              doc_code: o.doc_code || "502",
+              po_date: o.po_date,
+              unit_cost: o.unit_cost,
+              product_code: o.product_code,
+              chassis_no: o.chassis_no,
+              engine_no: o.engine_no,
+              whs: o.whs,
+              vendor_code: o.vendor_code || formVendorCode
+            }))
           })
         })
         if (res.ok) {
@@ -695,6 +824,22 @@ export default function APM136Page() {
             })
             setSelectedRRNs(sel)
             setSubfileOrders(mappedItems)
+
+            // โหลดรายการใบสั่งซื้อค้างตัดอื่นๆ ของผู้จำหน่ายรายนี้เข้ามาใน pool เพื่อพร้อมสำหรับการกด "+ เพิ่มใหม่"
+            setAvailablePendingOrders([])
+            const vCode = json.vendor_code || item.vendor_code
+            if (vCode) {
+              fetch(`${API_BASE}/api/purchasing/apm136/subfile-orders?company_code=${json.company_code || item.company_code || "99"}&branch_code=${json.branch_code || item.branch_code || "00"}&dept_code=${json.department_code || item.department_code || "01"}&vendor_code=${vCode}&service_type=${(json.vendor_code || item.vendor_code) === "74284" ? "2" : "1"}`)
+                .then(r => r.ok ? r.json() : null)
+                .then(d => {
+                  if (d && d.orders) {
+                    const currentPoNos = new Set(mappedItems.map(m => m.po_no))
+                    const unlinked = (d.orders || []).filter((o: any) => !currentPoNos.has(o.po_no))
+                    setAvailablePendingOrders(unlinked.map((o: any) => ({ ...o, selected: false })))
+                  }
+                })
+                .catch(err => console.error("Error prefetching available orders pool:", err))
+            }
 
             setActiveVoucher({
               receipt_no: json.receipt_no,
@@ -1167,6 +1312,17 @@ export default function APM136Page() {
                           className="h-6 w-32 md:w-44 text-xs font-mono bg-white dark:bg-slate-900 border-slate-300"
                         />
                       </div>
+                      {isEditMode && (
+                        <Button
+                          type="button"
+                          size="sm"
+                          onClick={handleOpenAddOrdersDialog}
+                          className="h-6 text-[11px] px-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-medium gap-1 shadow-xs"
+                          title="เพิ่มรายการใบสั่งซื้อใหม่ / เรียกคืนรายการที่ลบ"
+                        >
+                          <Plus className="w-3.5 h-3.5" /> เพิ่มใหม่
+                        </Button>
+                      )}
                       <Button
                         type="button"
                         variant="outline"
@@ -1194,7 +1350,7 @@ export default function APM136Page() {
                       <TableHeader className="bg-slate-100 dark:bg-slate-800 border-b border-slate-300 dark:border-slate-700 sticky top-0 z-10">
                         <TableRow className="text-[11px] text-slate-700 dark:text-slate-300 font-semibold uppercase tracking-wider divide-x divide-slate-200 dark:divide-slate-700">
                           <TableHead className="w-10 text-center px-1 py-1.5 text-[11px]">ลำดับ</TableHead>
-                          <TableHead className="w-12 text-center px-1 py-1.5 text-[11px]">เลือก (S)</TableHead>
+                          <TableHead className="w-12 text-center px-1 py-1.5 text-[11px] font-bold text-slate-700 dark:text-slate-300 bg-slate-100 dark:bg-slate-800">เลือก</TableHead>
                           <TableHead className="w-24 text-center px-1.5 py-1.5 text-[11px]">เลขที่ PO (P/O No.)</TableHead>
                           <TableHead className="w-20 text-center px-1.5 py-1.5 text-[11px]">วันที่สั่งซื้อ (Date)</TableHead>
                           <TableHead className="w-24 text-center px-1.5 py-1.5 text-[11px]">รหัสสินค้า (Product)</TableHead>
@@ -1204,20 +1360,23 @@ export default function APM136Page() {
                           <TableHead className="w-24 text-right px-2 py-1.5 text-[11px]">ภาษี VAT (7%)</TableHead>
                           <TableHead className="w-28 text-right px-2 py-1.5 text-[11px]">ราคารวม VAT</TableHead>
                           <TableHead className="w-16 text-center px-1 py-1.5 text-[11px]">คลัง (Whs)</TableHead>
+                          {isEditMode && (
+                            <TableHead className="w-10 text-center px-1 py-1.5 text-[11px] font-bold text-slate-700 dark:text-slate-300 bg-slate-100 dark:bg-slate-800">ลบ</TableHead>
+                          )}
                         </TableRow>
                       </TableHeader>
 
                       <TableBody className="text-xs divide-y divide-slate-200 dark:divide-slate-800">
                         {loadingOrders ? (
                           <TableRow>
-                            <TableCell colSpan={11} className="text-center py-12 text-slate-400">
+                            <TableCell colSpan={isEditMode ? 12 : 11} className="text-center py-12 text-slate-400">
                               <RefreshCw className="h-5 w-5 animate-spin mx-auto text-blue-500 mb-2" />
                               <span>กำลังโหลดรายการใบสั่งซื้อ...</span>
                             </TableCell>
                           </TableRow>
                         ) : subfileOrders.length === 0 ? (
                           <TableRow>
-                            <TableCell colSpan={11} className="text-center py-12 text-slate-400">
+                            <TableCell colSpan={isEditMode ? 12 : 11} className="text-center py-12 text-slate-400">
                               <div className="flex flex-col items-center justify-center gap-2">
                                 <ShoppingCart className="w-7 h-7 text-slate-300 dark:text-slate-600" />
                                 <span className="font-medium text-slate-500">
@@ -1236,7 +1395,7 @@ export default function APM136Page() {
                           </TableRow>
                         ) : displayedSubfileOrders.length === 0 ? (
                           <TableRow>
-                            <TableCell colSpan={11} className="text-center py-10 text-slate-400">
+                            <TableCell colSpan={isEditMode ? 12 : 11} className="text-center py-10 text-slate-400">
                               ไม่พบรายการใบสั่งซื้อที่ตรงกับคำค้นหา
                             </TableCell>
                           </TableRow>
@@ -1316,6 +1475,25 @@ export default function APM136Page() {
                                 <TableCell className="text-center font-mono py-1 text-muted-foreground">
                                   {line.whs || "W00"}
                                 </TableCell>
+
+                                {/* 12. ลบ (ในโหมดแก้ไข) */}
+                                {isEditMode && (
+                                  <TableCell className="text-center py-1">
+                                    <Button
+                                      type="button"
+                                      variant="ghost"
+                                      size="sm"
+                                      onClick={(e) => {
+                                        e.stopPropagation()
+                                        handleDeleteOrderItem(line.po_no)
+                                      }}
+                                      className="h-6 w-6 p-0 text-rose-500 hover:text-rose-700 hover:bg-rose-50 dark:hover:bg-rose-950/40 mx-auto flex items-center justify-center font-bold"
+                                      title="ลบรายการนี้ (สามารถกดปุ่มเพิ่มใหม่ด้านบนเพื่อเรียกคืนได้)"
+                                    >
+                                      ✕
+                                    </Button>
+                                  </TableCell>
+                                )}
                               </TableRow>
                             )
                           })
@@ -2151,6 +2329,165 @@ export default function APM136Page() {
             <Button size="sm" variant="outline" onClick={() => setIsVendorModalOpen(false)}>
               ปิด
             </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Dialog เลือกใบสั่งซื้อเพื่อเพิ่มในใบรับของ (โหมดแก้ไข - Matching APM260 ภาพที่ 4) */}
+      <Dialog open={addOrderDialogOpen} onOpenChange={setAddOrderDialogOpen}>
+        <DialogContent className="max-w-4xl max-h-[85vh] flex flex-col p-0 overflow-hidden">
+          <DialogHeader className="px-6 py-4 bg-slate-50 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-700">
+            <DialogTitle className="text-base font-bold flex items-center gap-2 text-slate-800 dark:text-slate-100">
+              <Plus className="w-5 h-5 text-emerald-600" />
+              เลือกรายการใบสั่งซื้อเพื่อเพิ่มในใบรับของ
+            </DialogTitle>
+            <DialogDescription className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+              รายการใบสั่งซื้อที่ยังไม่ได้ตัดรับของผู้จำหน่าย <span className="font-bold text-slate-700 dark:text-slate-200">{formVendorCode}</span> ({formVendorName})
+            </DialogDescription>
+          </DialogHeader>
+
+          {/* Search & Actions bar */}
+          <div className="px-6 py-2.5 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3">
+            <div className="relative flex-1 max-w-sm">
+              <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-slate-400" />
+              <Input
+                type="text"
+                placeholder="ค้นหาเลขที่ PO, แชสซี, หรือสินค้า..."
+                value={dialogSearchText}
+                onChange={(e) => setDialogSearchText(e.target.value)}
+                className="pl-8 h-8 text-xs bg-slate-50 dark:bg-slate-800/50"
+              />
+            </div>
+            <div className="flex items-center gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => handleSelectAllDialogOrders(filteredAvailableOrders)}
+                className="h-7 text-xs"
+              >
+                เลือกทั้งหมด
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={handleDeselectAllDialogOrders}
+                className="h-7 text-xs"
+              >
+                ยกเลิกการเลือก
+              </Button>
+            </div>
+          </div>
+
+          {/* Table Container */}
+          <div className="flex-1 overflow-auto p-4 min-h-[250px] max-h-[420px]">
+            {filteredAvailableOrders.length === 0 ? (
+              <div className="flex flex-col items-center justify-center py-12 text-slate-400">
+                <ShoppingCart className="w-8 h-8 mb-2 text-slate-300 dark:text-slate-600" />
+                <span className="text-sm font-medium">ไม่พบรายการใบสั่งซื้อที่สามารถเพิ่มได้</span>
+                <span className="text-xs text-slate-400 mt-0.5">รายการทั้งหมดอาจถูกเลือกอยู่ในใบรับนี้แล้ว หรือไม่มีใบสั่งซื้อค้างตัดเพิ่มเติม</span>
+              </div>
+            ) : (
+              <Table>
+                <TableHeader className="bg-slate-100 dark:bg-slate-800 sticky top-0 z-10">
+                  <TableRow className="text-[11px] font-semibold text-slate-700 dark:text-slate-300 divide-x divide-slate-200 dark:divide-slate-700">
+                    <TableHead className="w-12 text-center py-1.5 font-bold">เลือก</TableHead>
+                    <TableHead className="w-24 text-center py-1.5 font-bold">เลขที่ PO</TableHead>
+                    <TableHead className="w-20 text-center py-1.5">วันที่สั่งซื้อ</TableHead>
+                    <TableHead className="w-24 text-center py-1.5">รหัสสินค้า</TableHead>
+                    <TableHead className="w-36 text-center py-1.5">คัสซี / เลขตัวถัง</TableHead>
+                    <TableHead className="w-24 text-center py-1.5">เลขเครื่องยนต์</TableHead>
+                    <TableHead className="w-24 text-right py-1.5">ราคา (Cost)</TableHead>
+                    <TableHead className="w-24 text-right py-1.5">ภาษี VAT (7%)</TableHead>
+                    <TableHead className="w-28 text-right py-1.5 font-bold text-emerald-600">ราคารวม VAT</TableHead>
+                    <TableHead className="w-16 text-center py-1.5">คลัง</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody className="text-xs divide-y divide-slate-100 dark:divide-slate-800 font-mono">
+                  {filteredAvailableOrders.map((ord) => {
+                    const isChecked = dialogSelectedPoNos.has(ord.po_no)
+                    const itemVat = Math.round(ord.unit_cost * 0.07 * 100) / 100
+                    const itemTotal = Math.round((ord.unit_cost + itemVat) * 100) / 100
+                    return (
+                      <TableRow
+                        key={`dlg-po-${ord.po_no}`}
+                        onClick={() => handleToggleDialogOrder(ord.po_no)}
+                        className={cn(
+                          "cursor-pointer transition-colors divide-x divide-slate-100 dark:divide-slate-800",
+                          isChecked
+                            ? "bg-blue-50/80 dark:bg-blue-950/40"
+                            : "hover:bg-slate-50 dark:hover:bg-slate-800/60"
+                        )}
+                      >
+                        <TableCell className="text-center py-1.5 px-2" onClick={(e) => e.stopPropagation()}>
+                          <input
+                            type="checkbox"
+                            checked={isChecked}
+                            onChange={() => handleToggleDialogOrder(ord.po_no)}
+                            className="w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer align-middle"
+                          />
+                        </TableCell>
+                        <TableCell className="text-center font-bold text-blue-700 dark:text-blue-400 py-1.5">
+                          {ord.po_no_display}
+                        </TableCell>
+                        <TableCell className="text-center text-slate-600 dark:text-slate-300 py-1.5">
+                          {ord.po_date_formatted}
+                        </TableCell>
+                        <TableCell className="text-center font-semibold py-1.5">
+                          {ord.product_code}
+                        </TableCell>
+                        <TableCell className="text-center font-medium py-1.5">
+                          {ord.chassis_no || "-"}
+                        </TableCell>
+                        <TableCell className="text-center text-slate-600 dark:text-slate-400 py-1.5">
+                          {ord.engine_no || "-"}
+                        </TableCell>
+                        <TableCell className="text-right font-bold text-slate-900 dark:text-slate-100 py-1.5">
+                          {formatCurrency(ord.unit_cost)}
+                        </TableCell>
+                        <TableCell className="text-right text-muted-foreground py-1.5">
+                          {formatCurrency(itemVat)}
+                        </TableCell>
+                        <TableCell className="text-right font-bold text-emerald-600 dark:text-emerald-400 py-1.5">
+                          {formatCurrency(itemTotal)}
+                        </TableCell>
+                        <TableCell className="text-center text-muted-foreground py-1.5">
+                          {ord.whs || "W00"}
+                        </TableCell>
+                      </TableRow>
+                    )
+                  })}
+                </TableBody>
+              </Table>
+            )}
+          </div>
+
+          {/* Footer */}
+          <DialogFooter className="px-6 py-3 bg-slate-50 dark:bg-slate-800/80 border-t border-slate-200 dark:border-slate-700 flex sm:justify-between items-center w-full">
+            <div className="text-xs text-slate-600 dark:text-slate-400">
+              เลือกแล้ว <span className="font-bold text-blue-600 dark:text-blue-400">{dialogSelectedPoNos.size}</span> รายการ
+            </div>
+            <div className="flex items-center gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setAddOrderDialogOpen(false)}
+                className="h-8 text-xs"
+              >
+                ยกเลิก
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                disabled={dialogSelectedPoNos.size === 0}
+                onClick={handleConfirmAddOrders}
+                className="h-8 text-xs bg-emerald-600 hover:bg-emerald-700 text-white font-medium gap-1.5"
+              >
+                <Plus className="w-3.5 h-3.5" /> เพิ่มเข้ารายการ ({dialogSelectedPoNos.size})
+              </Button>
+            </div>
           </DialogFooter>
         </DialogContent>
       </Dialog>

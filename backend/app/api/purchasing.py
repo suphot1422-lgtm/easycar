@@ -5922,6 +5922,7 @@ class APM136UpdateReceiptRequest(BaseModel):
     invoice_date: Optional[str] = None
     receipt_date: Optional[str] = None
     notes: Optional[str] = None
+    items: Optional[List[Dict[str, Any]]] = None
 
 
 @router.put("/apm136/receipts/{receipt_no}")
@@ -5931,23 +5932,32 @@ def update_apm136_receipt(
     db: Session = Depends(get_db),
 ):
     """
-    Update receipt details in BIKOM4
+    Update receipt details in BIKOM4 and sync line items
     """
+    cmp = req.company_code.strip()[:2]
+    brn = req.branch_code.strip()[:2]
     updates = []
-    params = {"receipt_no": receipt_no, "cmp": req.company_code.strip()[:2]}
-    if req.invoice_no is not None:
+    params = {"receipt_no": receipt_no, "cmp": cmp}
+    inv_no = req.invoice_no.strip()[:15] if req.invoice_no is not None else None
+    if inv_no is not None:
         updates.append('"RNOOM4" = :inv_no')
-        params["inv_no"] = req.invoice_no.strip()[:15]
+        params["inv_no"] = inv_no
+
+    invoice_date_int = None
     if req.invoice_date:
         d_int = parse_date_to_yymmdd(req.invoice_date)
         if d_int:
             updates.append('"DDTOM4" = :ddt')
             params["ddt"] = d_int
+            invoice_date_int = d_int
+
+    receipt_date_int = None
     if req.receipt_date:
         r_int = parse_date_to_yymmdd(req.receipt_date)
         if r_int:
             updates.append('"DODOM4" = :dod')
             params["dod"] = r_int
+            receipt_date_int = r_int
 
     if updates:
         sql = f"""
@@ -5956,8 +5966,107 @@ def update_apm136_receipt(
             WHERE "DCDOM4" = '614' AND "DNOOM4" = :receipt_no AND TRIM("CMPOM4") = :cmp
         """
         db.execute(text(sql), params)
-        db.commit()
 
+    # Line item synchronization if items is provided
+    if req.items is not None:
+        existing_sql = text("""
+            SELECT "RDNOM4" as po_no, "RSEOM4" as seq_no, "SEQOM4" as seq, "DODOM4" as dod, "DEPOM4" as dep, "VNOOM4" as vno, "YAROM4" as yr, "RNOOM4" as inv_no
+            FROM iszdta."BIKOM4"
+            WHERE "DCDOM4" = '614' AND "DNOOM4" = :receipt_no AND TRIM("CMPOM4") = :cmp
+        """)
+        existing_rows = db.execute(existing_sql, {"receipt_no": receipt_no, "cmp": cmp}).mappings().fetchall()
+
+        existing_keys = {(int(r["po_no"]), int(r["seq_no"])) for r in existing_rows if r["po_no"] is not None}
+        new_keys = {(int(itm["po_no"]), int(itm.get("seq_no", 1))) for itm in req.items if itm.get("po_no")}
+
+        # Deleted items: in existing but not in new
+        deleted_keys = existing_keys - new_keys
+        for po_no, seq_no in deleted_keys:
+            db.execute(text("""
+                DELETE FROM iszdta."BIKOM4"
+                WHERE "DCDOM4" = '614' AND "DNOOM4" = :receipt_no AND TRIM("CMPOM4") = :cmp
+                  AND "RDNOM4" = :po_no AND "RSEOM4" = :seq_no
+            """), {"receipt_no": receipt_no, "cmp": cmp, "po_no": po_no, "seq_no": seq_no})
+
+            db.execute(text("""
+                UPDATE iszdta."BIKOM3"
+                SET "QR1OM3" = 0, "RECOM3" = NULL, "RDTOM3" = 0
+                WHERE "ORDOM3" = :po_no AND "SEQOM3" = :seq_no
+            """), {"po_no": po_no, "seq_no": seq_no})
+
+        # Added items: in new but not in existing
+        added_items = [itm for itm in req.items if (int(itm.get("po_no", 0)), int(itm.get("seq_no", 1))) not in existing_keys]
+
+        base_dod = receipt_date_int or (existing_rows[0]["dod"] if existing_rows else int(datetime.now().strftime("%y%m%d")))
+        base_dep = (existing_rows[0]["dep"] if existing_rows else "01").strip()[:2]
+        base_vno = (existing_rows[0]["vno"] if existing_rows else "").strip()[:5]
+        base_yr = existing_rows[0]["yr"] if existing_rows else int(str(base_dod).zfill(6)[:2])
+        base_ddt = invoice_date_int or base_dod
+        base_inv = inv_no or (existing_rows[0]["inv_no"].strip() if existing_rows and existing_rows[0]["inv_no"] else "")
+
+        max_seq_res = db.execute(text("""
+            SELECT COALESCE(MAX("SEQOM4"), 0) as max_seq
+            FROM iszdta."BIKOM4"
+            WHERE "DCDOM4" = '614' AND "DNOOM4" = :receipt_no AND TRIM("CMPOM4") = :cmp
+        """), {"receipt_no": receipt_no, "cmp": cmp}).scalar() or 0
+
+        next_seq = max_seq_res + 1
+        for itm in added_items:
+            po_no = int(itm["po_no"])
+            seq_no = int(itm.get("seq_no", 1))
+            po_dt = int(itm["po_date"]) if itm.get("po_date") else base_dod
+            doc_code = (itm.get("doc_code") or "502").strip()[:3]
+            vno = (itm.get("vendor_code") or base_vno).strip()[:5]
+
+            sql_insert_m4 = text("""
+                INSERT INTO iszdta."BIKOM4" (
+                    "STSOM4", "YAROM4", "CMPOM4", "BRNOM4", "DCDOM4", "DNOOM4", "SEQOM4",
+                    "DODOM4", "DEPOM4", "RCDOM4", "RNOOM4", "RSQOM4", "SEROM4", "VNOOM4",
+                    "PRDOM4", "QO1OM4", "QR1OM4", "UC1OM4", "AC1OM4", "TWHOM4",
+                    "RDCOM4", "RDNOM4", "RSEOM4", "RDTOM4", "DDTOM4", "USROM4"
+                ) VALUES (
+                    'A', :yr, :cmp, :brn, '614', :receipt_no, :seq,
+                    :dod, :dep, :dcd, :inv_no, 1, :ser, :vno,
+                    :prd, 1, 1, :uc1, :ac1, :twh,
+                    :dcd, :po_no, :po_seq, :podt, :ddt, 'ADMIN'
+                )
+            """)
+            db.execute(sql_insert_m4, {
+                "yr": base_yr,
+                "cmp": cmp,
+                "brn": brn,
+                "receipt_no": receipt_no,
+                "seq": next_seq,
+                "dod": base_dod,
+                "dep": base_dep,
+                "dcd": doc_code,
+                "inv_no": base_inv[:15],
+                "ser": (itm.get("chassis_no") or "").strip()[:20],
+                "vno": vno,
+                "prd": (itm.get("product_code") or "").strip()[:20],
+                "uc1": float(itm.get("unit_cost", 0)),
+                "ac1": float(itm.get("unit_cost", 0)),
+                "twh": (itm.get("whs") or "W00").strip()[:3],
+                "po_no": po_no,
+                "po_seq": seq_no,
+                "podt": po_dt,
+                "ddt": base_ddt,
+            })
+            next_seq += 1
+
+            db.execute(text("""
+                UPDATE iszdta."BIKOM3"
+                SET "QR1OM3" = COALESCE("QO1OM3", 1),
+                    "RECOM3" = 'R',
+                    "RDTOM3" = :rdt
+                WHERE "ORDOM3" = :po_no AND "SEQOM3" = :seq_no
+            """), {
+                "rdt": base_dod,
+                "po_no": po_no,
+                "seq_no": seq_no,
+            })
+
+    db.commit()
     return {"success": True, "message": f"ปรับปรุงข้อมูลใบรับสินค้า #{receipt_no} เรียบร้อยแล้ว"}
 
 
