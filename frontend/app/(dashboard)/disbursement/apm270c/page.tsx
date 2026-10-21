@@ -889,12 +889,19 @@ export default function APM270CPage() {
 
         handleReturnToList()
       } else {
-        const errJson = await res.json()
-        alert(`เกิดข้อผิดพลาด: ${errJson.detail || "ไม่สามารถบันทึกได้"}`)
+        const errorText = await res.text().catch(() => "")
+        let errorDetail = `HTTP ${res.status} (${res.statusText})`
+        try {
+          const errJson = JSON.parse(errorText)
+          errorDetail = errJson.detail || errJson.message || errorDetail
+        } catch {
+          if (errorText) errorDetail = errorText
+        }
+        alert(`เกิดข้อผิดพลาดในการบันทึก (${res.status}): ${errorDetail}`)
       }
-    } catch (err) {
+    } catch (err: any) {
       console.error("Error saving payment:", err)
-      alert("เกิดข้อผิดพลาดในการเชื่อมต่อเซิร์ฟเวอร์")
+      alert(`เกิดข้อผิดพลาดในการเชื่อมต่อเซิร์ฟเวอร์: ${err?.message || err}`)
     } finally {
       setSubmitting(false)
     }

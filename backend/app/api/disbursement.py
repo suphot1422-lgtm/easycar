@@ -3240,11 +3240,11 @@ def create_apm270c_payment(req: APM270PaymentCreateRequest, db: Session = Depend
             INSERT INTO iszdta."BIKYM2" (
                 "STSYM2", "YARYM2", "VNOYM2", "CMPYM2", "BRNYM2", "RDTYM2", "RDCYM2",
                 "RDNYM2", "RSQYM2", "DEPYM2", "PRTYM2", "IDTYM2", "DCDYM2", "DNOYM2",
-                "SEQYM2", "AMTYM2", "BNKYM2"
+                "SEQYM2", "AMTYM2", "ACYYM2", "BNKYM2"
             ) VALUES (
                 'A', :year, :vno, :cmp, :brn, :chq_dt, '402',
                 :chq_no, 1, '00', 'N', :pay_dt, '402', :p_no,
-                1, :amt, :bank
+                1, :amt, :amt, :bank
             )
         """)
         db.execute(ins_ym2, {
