@@ -3191,132 +3191,207 @@ def get_apm270c_payment_detail(
 
 @router.post("/apm270c/payments")
 def create_apm270c_payment(req: APM270PaymentCreateRequest, db: Session = Depends(get_db)):
-    """Create a new Payment Voucher in BIKRT1, BIKYM2, and GSKGT2"""
-    pay_dt_num = _parse_dmy_to_yymmdd(req.payment_date) or 260101
-    chq_dt_num = _parse_dmy_to_yymmdd(req.cheque_date) if req.cheque_date else pay_dt_num
+    """Create a new Payment Voucher in BIKRT1, BIKYM2, GSKGT2, and update BIKRT3 (matching AS/400 APM260/APM270 logic)"""
+    try:
+        pay_dt_num = _parse_dmy_to_yymmdd(req.payment_date) or 260101
+        chq_dt_num = _parse_dmy_to_yymmdd(req.cheque_date) if req.cheque_date else pay_dt_num
 
-    p_no = req.payment_no
-    if not p_no or p_no == 0:
-        p_no = get_next_biknb1_doc_no(
-            db=db,
-            doc_code="402",
-            company_code=req.company_code or "99",
-            branch_code=req.branch_code or "00",
-            doc_date=req.payment_date or pay_dt_num,
-            commit_increment=True
-        )
-
-    ins_rt1 = text("""
-        INSERT INTO iszdta."BIKRT1" (
-            "STSRT1", "YARRT1", "CMPRT1", "BRNRT1", "RDCRT1", "RDNRT1", "RSQRT1",
-            "RDTRT1", "VNORT1", "DEPRT1", "PTPRT1", "IDTRT1", "DCDRT1", "DNORT1",
-            "SEQRT1", "AMTRT1", "BAKRT1", "RGCRT1", "RGDRT1", "RGSRT1", "TCFRT1",
-            "NARRT1", "RRCRT1", "PINRT1"
-        ) VALUES (
-            'A', :year, :cmp, :brn, '176', :ref_vno, 1,
-            :pay_dt, :vno, '00', :ptp, :pay_dt, '171', :p_no,
-            1, :amt, :bank, '402', :p_no, 1, 'N',
-            :narrative, :receipt_no, :pin
-        )
-    """)
-    db.execute(ins_rt1, {
-        "year": req.fiscal_year,
-        "cmp": req.company_code,
-        "brn": req.branch_code,
-        "ref_vno": str(req.voucher_no or ""),
-        "pay_dt": pay_dt_num,
-        "vno": req.vendor_code,
-        "ptp": req.payment_type,
-        "p_no": p_no,
-        "amt": req.payment_amount or req.net_amount,
-        "bank": req.bank_code,
-        "narrative": req.narrative or f"จ่ายชำระ {req.payee_name}",
-        "receipt_no": req.cash_receipt_no or "",
-        "pin": req.payin_type or "L",
-    })
-
-    if req.cheque_no and req.cheque_no.strip():
-        ins_ym2 = text("""
-            INSERT INTO iszdta."BIKYM2" (
-                "STSYM2", "YARYM2", "VNOYM2", "CMPYM2", "BRNYM2", "RDTYM2", "RDCYM2",
-                "RDNYM2", "RSQYM2", "DEPYM2", "PRTYM2", "IDTYM2", "DCDYM2", "DNOYM2",
-                "SEQYM2", "AMTYM2", "ACYYM2", "BNKYM2"
-            ) VALUES (
-                'A', :year, :vno, :cmp, :brn, :chq_dt, '402',
-                :chq_no, 1, '00', 'N', :pay_dt, '402', :p_no,
-                1, :amt, :amt, :bank
+        p_no = req.payment_no
+        if not p_no or p_no == 0:
+            p_no = get_next_biknb1_doc_no(
+                db=db,
+                doc_code="402",
+                company_code=req.company_code or "99",
+                branch_code=req.branch_code or "00",
+                doc_date=req.payment_date or pay_dt_num,
+                commit_increment=True
             )
-        """)
-        db.execute(ins_ym2, {
-            "year": req.fiscal_year,
-            "vno": req.vendor_code,
-            "cmp": req.company_code,
-            "brn": req.branch_code,
-            "chq_dt": chq_dt_num,
-            "chq_no": req.cheque_no.strip(),
-            "pay_dt": pay_dt_num,
-            "p_no": p_no,
-            "amt": req.net_amount or req.payment_amount,
-            "bank": req.bank_code,
-        })
-
-    if req.gl_entries:
-        for idx, gl in enumerate(req.gl_entries, 1):
-            parts = [p.strip() for p in (gl.account_code or "").split("-")]
-            agp = parts[0] if len(parts) > 0 else "0"
-            asg = parts[1] if len(parts) > 1 else "0"
-            atp = parts[2] if len(parts) > 2 else "00"
-            arn = parts[3] if len(parts) > 3 else "00"
-
-            ins_gt2 = text("""
-                INSERT INTO iszdta."GSKGT2" (
-                    "STSGT2", "YARGT2", "CMPGT2", "BRNGT2", "PRDGT2", "DCDGT2", "DNOGT2",
-                    "SEQGT2", "DDTGT2", "NARGT2", "RVCGT2", "RCDGT2", "RNOGT2", "PFXGT2",
-                    "AGPGT2", "ASGGT2", "ATPGT2", "ARNGT2", "DCRGT2", "AMTGT2"
-                ) VALUES (
-                    'A', :year, :cmp, :brn, 1, '400', :p_no,
-                    :seq, :dt, :nar, :vno, '176', :ref_vno, :pfx,
-                    :agp, :asg, :atp, :arn, :dcr, :amt
-                )
-            """)
-            db.execute(ins_gt2, {
-                "year": req.fiscal_year,
-                "cmp": req.company_code,
-                "brn": req.branch_code,
+        else:
+            # Sync BIKNB1 to ensure sequence continuity
+            year, month = parse_date_to_year_month(req.payment_date or pay_dt_num)
+            col_name = f"N{month:02d}NB1"
+            db.execute(text(f"""
+                UPDATE iszdta."BIKNB1"
+                SET "{col_name}" = GREATEST("{col_name}", :p_no)
+                WHERE TRIM("CMPNB1") = :cmp AND TRIM("BRNNB1") = :brn
+                  AND TRIM("DCDNB1") = '402' AND "YARNB1" = :year
+            """), {
                 "p_no": p_no,
-                "seq": idx,
-                "dt": pay_dt_num,
-                "nar": gl.narrative or req.narrative or "",
-                "vno": req.vendor_code,
-                "ref_vno": str(req.voucher_no or ""),
-                "pfx": gl.prefix_code or "0000",
-                "agp": agp,
-                "asg": asg,
-                "atp": atp,
-                "arn": arn,
-                "dcr": gl.debit_credit.upper() if gl.debit_credit else "D",
-                "amt": gl.amount,
+                "cmp": (req.company_code or "99").strip()[:2],
+                "brn": (req.branch_code or "00").strip()[:2],
+                "year": year
             })
 
-    if req.voucher_no:
-        upd_rt3 = text("""
-            UPDATE iszdta."BIKRT3"
-            SET "TCFRT3" = 'Y', "RGDRT3" = :chq_no
-            WHERE "DNORT3" = :v_no
+        chq_clean = (req.cheque_no or "").strip()[:8]
+        bank_clean = (req.bank_code or "").strip()[:3]
+
+        # 1. Insert into BIKRT1
+        ins_rt1 = text("""
+            INSERT INTO iszdta."BIKRT1" (
+                "STSRT1", "YARRT1", "CMPRT1", "BRNRT1", "RDCRT1", "RDNRT1", "RSQRT1",
+                "RDTRT1", "VNORT1", "DEPRT1", "PTPRT1", "IDTRT1", "DCDRT1", "DNORT1",
+                "SEQRT1", "AMTRT1", "BAKRT1", "NOTRT1", "RGCRT1", "RGDRT1", "RGSRT1", "TCFRT1",
+                "NARRT1", "RRCRT1", "PINRT1"
+            ) VALUES (
+                'A', :year, :cmp, :brn, '176', :ref_vno, 1,
+                :pay_dt, :vno, '00', :ptp, :pay_dt, '171', :p_no,
+                1, :amt, :bank, :chq_no, '402', :p_no, 1, 'N',
+                :narrative, :receipt_no, :pin
+            )
         """)
-        db.execute(upd_rt3, {"chq_no": req.cheque_no or "", "v_no": req.voucher_no})
+        db.execute(ins_rt1, {
+            "year": req.fiscal_year,
+            "cmp": (req.company_code or "99").strip()[:2],
+            "brn": (req.branch_code or "00").strip()[:2],
+            "ref_vno": str(req.voucher_no or "").strip()[:15],
+            "pay_dt": pay_dt_num,
+            "vno": (req.vendor_code or "").strip()[:5],
+            "ptp": (req.payment_type or "3").strip()[:1],
+            "p_no": p_no,
+            "amt": req.payment_amount or req.net_amount,
+            "bank": bank_clean,
+            "chq_no": chq_clean,
+            "narrative": (req.narrative or f"จ่ายชำระ {req.payee_name}").strip()[:60],
+            "receipt_no": (req.cash_receipt_no or "").strip()[:15],
+            "pin": (req.payin_type or "L").strip()[:1],
+        })
 
-    if req.invoices:
-        for inv in req.invoices:
-            if inv.invoice_no:
-                db.execute(text("""
-                    UPDATE iszdta."BIKRT3"
-                    SET "TCFRT3" = 'Y', "RGDRT3" = :chq_no
-                    WHERE TRIM("RDNRT3") = :inv_no AND "DCDRT3" = '171'
-                """), {"chq_no": req.cheque_no or "", "inv_no": inv.invoice_no.strip()})
+        # 2. Insert into BIKYM2 (if cheque payment and cheque_no is present)
+        if chq_clean:
+            ins_ym2 = text("""
+                INSERT INTO iszdta."BIKYM2" (
+                    "STSYM2", "YARYM2", "VNOYM2", "CMPYM2", "BRNYM2", "RDTYM2", "RDCYM2",
+                    "RDNYM2", "RSQYM2", "DEPYM2", "PRTYM2", "IDTYM2", "DCDYM2", "DNOYM2",
+                    "SEQYM2", "AMTYM2", "ACYYM2", "BNKYM2", "NTEYM2"
+                ) VALUES (
+                    'A', :year, :vno, :cmp, :brn, :chq_dt, '402',
+                    :chq_no, 1, '00', 'N', :pay_dt, '402', :p_no,
+                    1, :amt, :amt, :bank, :chq_no
+                )
+            """)
+            db.execute(ins_ym2, {
+                "year": req.fiscal_year,
+                "vno": (req.vendor_code or "").strip()[:5],
+                "cmp": (req.company_code or "99").strip()[:2],
+                "brn": (req.branch_code or "00").strip()[:2],
+                "chq_dt": chq_dt_num,
+                "chq_no": chq_clean,
+                "pay_dt": pay_dt_num,
+                "p_no": p_no,
+                "amt": req.net_amount or req.payment_amount,
+                "bank": bank_clean,
+            })
 
-    db.commit()
-    return {"status": "success", "payment_no": p_no, "message": f"จัดทำใบจ่ายเงินเลขที่ {p_no} เรียบร้อยแล้ว"}
+        # 3. Insert into GSKGT2 (GL lines)
+        if req.gl_entries:
+            for idx, gl in enumerate(req.gl_entries, 1):
+                parts = [p.strip() for p in (gl.account_code or "").split("-")]
+                agp = parts[0] if len(parts) > 0 else "0"
+                asg = parts[1] if len(parts) > 1 else "0"
+                atp = parts[2] if len(parts) > 2 else "00"
+                arn = parts[3] if len(parts) > 3 else "00"
+
+                ins_gt2 = text("""
+                    INSERT INTO iszdta."GSKGT2" (
+                        "STSGT2", "YARGT2", "CMPGT2", "BRNGT2", "PRDGT2", "DCDGT2", "DNOGT2",
+                        "SEQGT2", "DDTGT2", "NARGT2", "RVCGT2", "RCDGT2", "RNOGT2", "PFXGT2",
+                        "AGPGT2", "ASGGT2", "ATPGT2", "ARNGT2", "DCRGT2", "AMTGT2", "CHQGT2", "BNOGT2"
+                    ) VALUES (
+                        'A', :year, :cmp, :brn, 1, '400', :p_no,
+                        :seq, :dt, :nar, :vno, '176', :ref_vno, :pfx,
+                        :agp, :asg, :atp, :arn, :dcr, :amt, :chq_no, :p_no
+                    )
+                """)
+                db.execute(ins_gt2, {
+                    "year": req.fiscal_year,
+                    "cmp": (req.company_code or "99").strip()[:2],
+                    "brn": (req.branch_code or "00").strip()[:2],
+                    "p_no": p_no,
+                    "seq": idx,
+                    "dt": pay_dt_num,
+                    "nar": (gl.narrative or req.narrative or "")[:60],
+                    "vno": (req.vendor_code or "").strip()[:5],
+                    "ref_vno": str(req.voucher_no or "").strip()[:15],
+                    "pfx": (gl.prefix_code or "0000")[:6],
+                    "agp": agp[:1],
+                    "asg": asg[:1],
+                    "atp": atp[:2],
+                    "arn": arn[:3],
+                    "dcr": (gl.debit_credit.upper() if gl.debit_credit else "D")[:1],
+                    "amt": gl.amount,
+                    "chq_no": chq_clean[:12],
+                })
+
+        # 4. Update BIKRT3 (Confirm payment and register payment document number in RGDRT3)
+        # In AS/400 (APM260.src lines 9963-9965): RGCRT3 = WDCTP ('402'), RGDRT3 = PVCNO# (p_no, numeric 6), RGSRT3 = 1, TCFRT3 = 'Y'
+        if req.voucher_no:
+            upd_rt3 = text("""
+                UPDATE iszdta."BIKRT3"
+                SET "TCFRT3" = 'Y',
+                    "RGCRT3" = '402',
+                    "RGDRT3" = :p_no,
+                    "RGSRT3" = 1,
+                    "NOTRT3" = :chq_no,
+                    "BAKRT3" = :bank_code
+                WHERE "DNORT3" = :v_no
+            """)
+            db.execute(upd_rt3, {
+                "p_no": p_no,
+                "chq_no": chq_clean,
+                "bank_code": bank_clean,
+                "v_no": req.voucher_no
+            })
+
+        if req.invoices:
+            for inv in req.invoices:
+                if inv.invoice_no:
+                    if inv.reserved_no:
+                        db.execute(text("""
+                            UPDATE iszdta."BIKRT3"
+                            SET "TCFRT3" = 'Y',
+                                "RGCRT3" = '402',
+                                "RGDRT3" = :p_no,
+                                "RGSRT3" = 1,
+                                "NOTRT3" = :chq_no,
+                                "BAKRT3" = :bank_code
+                            WHERE "DNORT3" = :res_no AND TRIM("RDNRT3") = :inv_no
+                        """), {
+                            "p_no": p_no,
+                            "chq_no": chq_clean,
+                            "bank_code": bank_clean,
+                            "res_no": inv.reserved_no,
+                            "inv_no": inv.invoice_no.strip()
+                        })
+                    else:
+                        db.execute(text("""
+                            UPDATE iszdta."BIKRT3"
+                            SET "TCFRT3" = 'Y',
+                                "RGCRT3" = '402',
+                                "RGDRT3" = :p_no,
+                                "RGSRT3" = 1,
+                                "NOTRT3" = :chq_no,
+                                "BAKRT3" = :bank_code
+                            WHERE TRIM("RDNRT3") = :inv_no AND "DCDRT3" IN ('171', '170')
+                        """), {
+                            "p_no": p_no,
+                            "chq_no": chq_clean,
+                            "bank_code": bank_clean,
+                            "inv_no": inv.invoice_no.strip()
+                        })
+
+        db.commit()
+        return {"status": "success", "payment_no": p_no, "message": f"จัดทำใบจ่ายเงินเลขที่ {p_no} เรียบร้อยแล้ว"}
+
+    except HTTPException:
+        db.rollback()
+        raise
+    except Exception as e:
+        db.rollback()
+        logger.error(f"Error creating APM270C payment: {e}", exc_info=True)
+        raise HTTPException(
+            status_code=500,
+            detail=f"เกิดข้อผิดพลาดในการบันทึกฐานข้อมูล: {type(e).__name__}: {str(e)}"
+        )
 
 
 @router.delete("/apm270c/payments/{payment_no}")
@@ -3327,35 +3402,51 @@ def cancel_apm270c_payment(
     company_code: Optional[str] = Query(None),
     db: Session = Depends(get_db)
 ):
-    """Cancel payment voucher in BIKRT1, BIKYM2, and GSKGT2 with multi-branch composite key safety"""
-    conditions = ["\"DNORT1\" = :p_no"]
-    params: Dict[str, Any] = {"p_no": payment_no}
+    """Cancel payment voucher in BIKRT1, BIKYM2, and GSKGT2 with multi-branch composite key safety and revert BIKRT3"""
+    try:
+        conditions = ["\"DNORT1\" = :p_no"]
+        params: Dict[str, Any] = {"p_no": payment_no}
 
-    if doc_code and doc_code != "ALL":
-        conditions.append("TRIM(\"DCDRT1\") = :doc_code")
-        params["doc_code"] = doc_code.strip()
-    if branch_code and branch_code != "ALL":
-        conditions.append("TRIM(\"BRNRT1\") = :branch_code")
-        params["branch_code"] = branch_code.strip()
-    if company_code and company_code != "ALL":
-        conditions.append("TRIM(\"CMPRT1\") = :company_code")
-        params["company_code"] = company_code.strip()
+        if doc_code and doc_code != "ALL":
+            conditions.append("TRIM(\"DCDRT1\") = :doc_code")
+            params["doc_code"] = doc_code.strip()
+        if branch_code and branch_code != "ALL":
+            conditions.append("TRIM(\"BRNRT1\") = :branch_code")
+            params["branch_code"] = branch_code.strip()
+        if company_code and company_code != "ALL":
+            conditions.append("TRIM(\"CMPRT1\") = :company_code")
+            params["company_code"] = company_code.strip()
 
-    where_clause = " AND ".join(conditions)
+        where_clause = " AND ".join(conditions)
 
-    upd_rt1 = text(f"""
-        UPDATE iszdta."BIKRT1"
-        SET "STSRT1" = 'I'
-        WHERE {where_clause}
-    """)
-    res = db.execute(upd_rt1, params)
-    if res.rowcount == 0:
-        raise HTTPException(status_code=404, detail=f"ไม่พบใบจ่ายเงินเลขที่ {payment_no}")
+        upd_rt1 = text(f"""
+            UPDATE iszdta."BIKRT1"
+            SET "STSRT1" = 'I'
+            WHERE {where_clause}
+        """)
+        res = db.execute(upd_rt1, params)
+        if res.rowcount == 0:
+            raise HTTPException(status_code=404, detail=f"ไม่พบใบจ่ายเงินเลขที่ {payment_no}")
 
-    db.execute(text("UPDATE iszdta.\"GSKGT2\" SET \"STSGT2\" = 'I' WHERE \"DNOGT2\" = :p_no"), {"p_no": payment_no})
-    db.execute(text("UPDATE iszdta.\"BIKYM2\" SET \"STSYM2\" = 'I' WHERE \"DNOYM2\" = :p_no"), {"p_no": payment_no})
-    db.commit()
-    return {"status": "success", "message": f"ยกเลิกใบจ่ายเงินเลขที่ {payment_no} เรียบร้อยแล้ว"}
+        db.execute(text("UPDATE iszdta.\"GSKGT2\" SET \"STSGT2\" = 'I' WHERE \"DNOGT2\" = :p_no"), {"p_no": payment_no})
+        db.execute(text("UPDATE iszdta.\"BIKYM2\" SET \"STSYM2\" = 'I' WHERE \"DNOYM2\" = :p_no"), {"p_no": payment_no})
+        db.execute(text("""
+            UPDATE iszdta."BIKRT3"
+            SET "TCFRT3" = 'N', "RGDRT3" = 0, "RGCRT3" = NULL, "RGSRT3" = 0, "NOTRT3" = '', "BAKRT3" = ''
+            WHERE "RGDRT3" = :p_no
+        """), {"p_no": payment_no})
+        db.commit()
+        return {"status": "success", "message": f"ยกเลิกใบจ่ายเงินเลขที่ {payment_no} เรียบร้อยแล้ว"}
+    except HTTPException:
+        db.rollback()
+        raise
+    except Exception as e:
+        db.rollback()
+        logger.error(f"Error cancelling APM270C payment: {e}", exc_info=True)
+        raise HTTPException(
+            status_code=500,
+            detail=f"เกิดข้อผิดพลาดในการยกเลิกใบจ่ายเงิน: {type(e).__name__}: {str(e)}"
+        )
 
 
 

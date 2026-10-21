@@ -2,10 +2,14 @@
 FastAPI main application entry point.
 """
 from contextlib import asynccontextmanager
-from fastapi import FastAPI
+import logging
+from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
 from app.config import settings
+
+logger = logging.getLogger("opensoft")
 from app.database import Base, engine, check_db_connection
 from app.api.codes import router as codes_router
 from app.api.doc_numbers import router as doc_numbers_router
@@ -117,6 +121,17 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+@app.exception_handler(Exception)
+async def global_exception_handler(request: Request, exc: Exception):
+    """Rule 40 Protocol: Transparent Error Handling — Return exact exception details instead of masking"""
+    logger.error(f"Unhandled exception on {request.method} {request.url.path}: {exc}", exc_info=True)
+    return JSONResponse(
+        status_code=500,
+        content={"detail": f"{type(exc).__name__}: {str(exc)}"}
+    )
+
 
 # ── Legacy Routers (public schema - Firebird era, DO NOT use for new features) ──
 app.include_router(codes_router,      prefix="/api/v1")
