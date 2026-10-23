@@ -469,7 +469,8 @@ export const MENU_SYSTEMS: SystemSection[] = [
             "label": "จัดทำการโอนเงินระหว่างธนาคาร",
             "fullLabel": "จัดทำการโอนเงินระหว่างธนาคาร (APM280C)",
             "code": "APM280C",
-            "href": "/disbursement/apm280c"
+            "href": "/disbursement/apm280c",
+            "hidden": true
           },
           {
             "id": "payment_disbursement-cat-1-item-8",

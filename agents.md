@@ -1425,4 +1425,17 @@ export default function StandardProgramPage() {
    - ช่อง `รหัสผู้จำหน่าย / เจ้าหนี้`: ห้ามใส่ Placeholder หลอกตา (เช่น `placeholder="เช่น 30001"` ให้ลบออก per Rule 5)
    - รองรับการกดปุ่ม `Enter` (`onKeyDown`) เพื่อดึงข้อมูลเจ้าหนี้และรายการใบกำกับภาษีค้างชำระมาแสดงผลทันทีโดยไม่ต้องคลิกเมาส์ออกนอกช่อง (`onBlur`)
 
+---
+
+## 51. การซ่อนโปรแกรมจัดทำการโอนเงินระหว่างสมุด/ธนาคาร APM280C ชั่วคราว (Temporary Menu Hiding Policy — APM280C)
+📌 **สถานะการแสดงผลเมนู (Menu Visibility Status)**:
+1. **การซ่อนจากเมนูแถบข้างและแดชบอร์ดระบบ (Sidebar & Dashboard Visibility)**:
+   - โปรแกรม **`APM280C จัดทำการโอนเงินระหว่างสมุด / ธนาคาร (Online Process Payment Transfer Between Books)`** ได้รับคำสั่งจากผู้ใช้ให้ **ซ่อนไว้ก่อนชั่วคราว**
+   - ในไฟล์ `frontend/lib/menu-data.ts`: รายการรหัส `APM280C` ถูกกำหนดค่าเป็น `"hidden": true`
+   - เมนูนี้จะไม่ปรากฏบนแถบเมนูด้านซ้าย (Sidebar), หน้าแดชบอร์ดระบบตั้งเบิกและจ่ายเงิน (`/disbursement`), และการค้นหาเมนูในระบบ
+2. **การคงอยู่ของ Source Code และ API Backend (Source & API Integrity)**:
+   - ซอร์สโค้ดหน้าเว็บ `frontend/app/(dashboard)/disbursement/apm280c/page.tsx` และ API Backend (`backend/app/api/disbursement.py` routes `/apm280c/transfers`) ยังคงอยู่ในระบบครบถ้วนสมบูรณ์ 100% ไม่ได้ถูกลบ
+   - หากต้องการนำกลับมาแสดงผล สามารถปรับค่าใน `frontend/lib/menu-data.ts` กลับเป็น `"hidden": false` (หรือลบบรรทัด `"hidden": true`) ได้ทันที
+
+
 
