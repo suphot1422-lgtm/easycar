@@ -29,6 +29,14 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
 import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+  DialogDescription
+} from "@/components/ui/dialog"
+import {
   Table,
   TableBody,
   TableCell,
@@ -274,6 +282,12 @@ export default function APM270CPage() {
 
   // ── Subfile Items & GL Entries ──
   const [subfileInvoices, setSubfileInvoices] = useState<InvoiceLine[]>([])
+  // ── Available Pending Vouchers Pool (สำหรับคืนค่าและเพิ่มใหม่) ──
+  const [availablePendingVouchers, setAvailablePendingVouchers] = useState<InvoiceLine[]>([])
+  const [addVoucherDialogOpen, setAddVoucherDialogOpen] = useState(false)
+  const [dialogSelectedVoucherKeys, setDialogSelectedVoucherKeys] = useState<Set<string>>(new Set())
+  const [dialogSearchText, setDialogSearchText] = useState("")
+  const [loadingPendingVouchers, setLoadingPendingVouchers] = useState(false)
   const [glLines, setGlLines] = useState<GLEntry[]>([])
   const [glSearchText, setGlSearchText] = useState("")
 
@@ -444,12 +458,26 @@ export default function APM270CPage() {
     setGlLines(entries)
   }, [banks, formRefApprovalNo, glLines.length])
 
-  // Sync formPaymentAmount with totals.net and update GL
+  // Sync formPaymentAmount with totals.net and keep GL in balance
   useEffect(() => {
-    if (viewMode === "form" && !isEditMode) {
+    if (viewMode === "form") {
       setFormPaymentAmount(totals.net)
-      if (!formRefApprovalNo && glLines.length === 0) {
+      if (!isEditMode && !formRefApprovalNo && glLines.length === 0) {
         updateAutoGL(totals.net, formBankCode, formChequeNo, formVendorName, totals.wht)
+      } else if (glLines.length > 0) {
+        // Automatically sync GL amounts when items are added/removed in both Create and Edit mode
+        setGlLines(prev => prev.map(g => {
+          if (g.debit_credit === "D") {
+            return { ...g, amount: totals.gross }
+          }
+          if (g.debit_credit === "C" && ((g.account_code || "").includes("2-1-31") || (g.account_name || "").includes("ภาษี") || (g.narrative || "").includes("ภาษี"))) {
+            return { ...g, amount: totals.wht }
+          }
+          if (g.debit_credit === "C" && ((g.account_code || "").includes("0-2-") || (g.account_code || "").includes("1-1-") || (g.cheque_no || "").length > 0 || (g.account_name || "").includes("SCB") || (g.account_name || "").includes("C/A") || (g.account_name || "").includes("CU-"))) {
+            return { ...g, amount: totals.net }
+          }
+          return g
+        }))
       }
     }
   }, [totals, formBankCode, formChequeNo, formVendorName, viewMode, isEditMode, formRefApprovalNo, glLines.length, updateAutoGL])
@@ -655,11 +683,164 @@ export default function APM270CPage() {
     }))
   }
 
-  // ── Delete Row (in Edit Mode) ──
-  const handleDeleteRow = (seqNo: number, invNo: string) => {
-    if (confirm(`คุณต้องการลบรายการใบกำกับ ${invNo} ออกจากใบจ่ายเงินใช่หรือไม่?`)) {
-      setSubfileInvoices(prev => prev.filter(inv => inv.seq_no !== seqNo))
+  // ── Delete Row (คืนค่ากลับไปยัง pool เพื่อให้กดเพิ่มใหม่ได้ตามภาพที่ 2 & 3) ──
+  const handleDeleteRow = (seqNo: number, invNo: string, resNo?: number) => {
+    const targetInv = subfileInvoices.find(inv =>
+      inv.seq_no === seqNo || (inv.invoice_no === invNo && (!resNo || inv.reserved_no === resNo))
+    )
+    if (!targetInv) return
+
+    if (confirm(`คุณต้องการลบรายการใบอนุมัติ/ใบกำกับ ${invNo} ออกจากใบจ่ายเงินใช่หรือไม่?\n(รายการจะถูกคืนค่ากลับไปยังรายการที่สามารถกด "+ เพิ่มใหม่" เรียกกลับมาได้)`)) {
+      // 1. นำออกจาก subfileInvoices
+      setSubfileInvoices(prev => {
+        const remaining = prev.filter(inv =>
+          !(inv.seq_no === seqNo || (inv.invoice_no === invNo && (!resNo || inv.reserved_no === resNo)))
+        )
+        return remaining.map((item, idx) => ({ ...item, seq_no: idx + 1 }))
+      })
+
+      // 2. คืนค่ากลับไปที่ pool availablePendingVouchers
+      setAvailablePendingVouchers(prev => {
+        const itemKey = `${targetInv.reserved_no}_${targetInv.invoice_no}`
+        const filtered = prev.filter(p => `${p.reserved_no}_${p.invoice_no}` !== itemKey)
+        const updated = [
+          ...filtered,
+          {
+            ...targetInv,
+            selected: false,
+            amount_to_pay: targetInv.balance_amount || targetInv.invoice_amount || 0,
+            discount: 0,
+            prepaid: 0,
+            net_amount: Math.max(0, (targetInv.balance_amount || targetInv.invoice_amount || 0) - (targetInv.wht_amount || 0))
+          }
+        ]
+        return updated.sort((a, b) => a.reserved_no - b.reserved_no || a.seq_no - b.seq_no)
+      })
     }
+  }
+
+  // ── Filtered Available Vouchers for Add Dialog (ไม่รวมรายการที่อยู่ในตารางแล้ว) ──
+  const filteredAvailableVouchers = useMemo(() => {
+    const currentKeys = new Set(subfileInvoices.map(s => `${s.reserved_no}_${s.invoice_no}`))
+    const eligible = availablePendingVouchers.filter(a => !currentKeys.has(`${a.reserved_no}_${a.invoice_no}`))
+    const sorted = [...eligible].sort((a, b) => a.reserved_no - b.reserved_no || a.seq_no - b.seq_no)
+    if (!dialogSearchText.trim()) return sorted
+    const q = dialogSearchText.trim().toLowerCase()
+    return sorted.filter(inv =>
+      String(inv.reserved_no).toLowerCase().includes(q) ||
+      inv.invoice_no.toLowerCase().includes(q) ||
+      inv.dept_code.toLowerCase().includes(q) ||
+      (inv.reserved_date || "").includes(q) ||
+      (inv.invoice_date || "").includes(q)
+    )
+  }, [availablePendingVouchers, subfileInvoices, dialogSearchText])
+
+  const handleOpenAddVouchersDialog = async () => {
+    setDialogSelectedVoucherKeys(new Set())
+    setDialogSearchText("")
+
+    const vendorCode = formVendorCode.trim()
+    if (vendorCode) {
+      setLoadingPendingVouchers(true)
+      try {
+        const res = await fetch(`${API_BASE}/api/v1/disbursement/apm270c/vendors/${vendorCode}/approved-vouchers?company=${formCompany}&branch=${formBranch}`)
+        if (res.ok) {
+          const data = await res.json()
+          if (data && Array.isArray(data.invoices)) {
+            const currentKeys = new Set(subfileInvoices.map(s => `${s.reserved_no}_${s.invoice_no}`))
+            const unlinked = data.invoices.filter((i: any) => !currentKeys.has(`${i.reserved_no}_${i.invoice_no}`))
+            const mapped: InvoiceLine[] = unlinked.map((i: any, idx: number) => {
+              const bal = Number(i.balance_amount ?? i.invoice_amount ?? 0)
+              const w = Number(i.wht_amount || 0)
+              return {
+                selected: false,
+                seq_no: i.seq_no || idx + 1,
+                dept_code: i.dept_code || "01",
+                fiscal_year: i.fiscal_year || 26,
+                reserved_no: Number(i.reserved_no),
+                reserved_date: i.reserved_date || getTodayAS400Date(),
+                invoice_no: i.invoice_no || `INV-${i.reserved_no}`,
+                invoice_date: i.invoice_date || getTodayAS400Date(),
+                invoice_amount: Number(i.invoice_amount || 0),
+                balance_amount: bal,
+                amount_to_pay: bal,
+                discount: 0,
+                prepaid: 0,
+                wht_amount: w,
+                net_amount: Math.max(0, bal - w)
+              }
+            })
+
+            setAvailablePendingVouchers(prev => {
+              const poolMap = new Map<string, InvoiceLine>()
+              prev.forEach(p => poolMap.set(`${p.reserved_no}_${p.invoice_no}`, p))
+              mapped.forEach(m => {
+                const k = `${m.reserved_no}_${m.invoice_no}`
+                if (!poolMap.has(k) && !currentKeys.has(k)) {
+                  poolMap.set(k, m)
+                }
+              })
+              return Array.from(poolMap.values()).sort((a, b) => a.reserved_no - b.reserved_no || a.seq_no - b.seq_no)
+            })
+          }
+        }
+      } catch (err) {
+        console.error("Error refreshing approved vouchers for add dialog:", err)
+      } finally {
+        setLoadingPendingVouchers(false)
+      }
+    }
+    setAddVoucherDialogOpen(true)
+  }
+
+  const handleToggleDialogVoucher = (key: string) => {
+    setDialogSelectedVoucherKeys(prev => {
+      const next = new Set(prev)
+      if (next.has(key)) next.delete(key)
+      else next.add(key)
+      return next
+    })
+  }
+
+  const handleSelectAllDialogVouchers = (list: InvoiceLine[]) => {
+    setDialogSelectedVoucherKeys(new Set(list.map(e => `${e.reserved_no}_${e.invoice_no}`)))
+  }
+
+  const handleDeselectAllDialogVouchers = () => {
+    setDialogSelectedVoucherKeys(new Set())
+  }
+
+  const handleConfirmAddVouchers = () => {
+    if (dialogSelectedVoucherKeys.size === 0) {
+      alert("กรุณาเลือกรายการใบอนุมัติจ่ายอย่างน้อย 1 รายการเพื่อเพิ่มในใบจ่ายเงิน")
+      return
+    }
+
+    const newlyAdded: InvoiceLine[] = []
+    availablePendingVouchers.forEach(v => {
+      const key = `${v.reserved_no}_${v.invoice_no}`
+      if (dialogSelectedVoucherKeys.has(key)) {
+        const bal = v.balance_amount || v.invoice_amount || 0
+        const w = v.wht_amount || 0
+        newlyAdded.push({
+          ...v,
+          selected: true,
+          amount_to_pay: bal,
+          discount: 0,
+          prepaid: 0,
+          wht_amount: w,
+          net_amount: Math.max(0, bal - w)
+        })
+      }
+    })
+
+    setSubfileInvoices(prev => {
+      const combined = [...prev, ...newlyAdded]
+      return combined.map((item, idx) => ({ ...item, seq_no: idx + 1 }))
+    })
+
+    setAvailablePendingVouchers(prev => prev.filter(p => !dialogSelectedVoucherKeys.has(`${p.reserved_no}_${p.invoice_no}`)))
+    setAddVoucherDialogOpen(false)
   }
 
   // ── Load Approved Voucher Detail and Auto-fill ──
@@ -799,6 +980,7 @@ export default function APM270CPage() {
     setFormNarrative("")
     setFormStatus("A")
     setSubfileInvoices([])
+    setAvailablePendingVouchers([])
     setGlLines([])
     setFormTab("invoices")
     setViewMode("form")
@@ -807,6 +989,7 @@ export default function APM270CPage() {
   // ── Open Detail / View Mode ──
   const handleOpenDetail = async (p: PaymentItem) => {
     setIsEditMode(true)
+    setAvailablePendingVouchers([])
     setFocusedKey(getPaymentRowKey(p))
     setFormCompany(p.company_code || "99")
     setFormBranch(p.branch_code || "00")
@@ -935,8 +1118,28 @@ export default function APM270CPage() {
 
   // ── F5 Restore / Reset Form Action ──
   const handleF5Reset = () => {
-    if (confirm("ต้องการคืนค่าเริ่มต้นของแบบฟอร์มใบจ่ายเงินใช่หรือไม่? (F5 คืนค่า)")) {
-      handleOpenCreate()
+    if (isEditMode && formPaymentNo) {
+      if (confirm(`ต้องการคืนค่าข้อมูลเดิมของใบจ่ายเงินเลขที่ ${formPaymentNo} ใช่หรือไม่? (F5 คืนค่า)`)) {
+        const found = payments.find(p => p.payment_no === formPaymentNo)
+        if (found) {
+          handleOpenDetail(found)
+        } else {
+          handleOpenDetail({
+            payment_no: formPaymentNo,
+            company_code: formCompany,
+            branch_code: formBranch,
+            payment_date: formPaymentDate,
+            amount: 0,
+            net_amount: 0,
+            status: "A"
+          } as any)
+        }
+        setAvailablePendingVouchers([])
+      }
+    } else {
+      if (confirm("ต้องการคืนค่าเริ่มต้นของแบบฟอร์มใบจ่ายเงินใช่หรือไม่? (F5 คืนค่า)")) {
+        handleOpenCreate()
+      }
     }
   }
 
@@ -2095,10 +2298,20 @@ export default function APM270CPage() {
                   </button>
                 </div>
 
-                {/* Subfile Toolbar & Quick totals badge (Matching APM260 Image 2) */}
+                {/* Subfile Toolbar & Quick totals badge (Matching APM260 Image 2 & 3) */}
                 <div className="flex items-center gap-2 pb-1.5">
                   {formTab === "invoices" && (
                     <div className="flex items-center gap-1.5 mr-2">
+                      <Button
+                        type="button"
+                        size="sm"
+                        onClick={handleOpenAddVouchersDialog}
+                        className="h-6 text-[11px] px-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-medium gap-1 shadow-xs"
+                        title="เพิ่มรายการใบอนุมัติจ่าย / ใบกำกับภาษี"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                        เพิ่มใหม่
+                      </Button>
                       {subfileInvoices.length > 0 && (
                         <>
                           <Button
@@ -2308,9 +2521,9 @@ export default function APM270CPage() {
                                       type="button"
                                       variant="ghost"
                                       size="sm"
-                                      onClick={() => handleDeleteRow(inv.seq_no, inv.invoice_no)}
+                                      onClick={() => handleDeleteRow(inv.seq_no, inv.invoice_no, inv.reserved_no)}
                                       className="h-6 w-6 p-0 text-slate-400 hover:text-rose-600 hover:bg-rose-50"
-                                      title="ลบรายการนี้"
+                                      title="ลบรายการนี้ (สามารถกดปุ่ม '+ เพิ่มใหม่' ด้านบนเพื่อเรียกคืนได้)"
                                     >
                                       <Trash2 className="w-3.5 h-3.5 text-rose-500" />
                                     </Button>
@@ -2660,6 +2873,154 @@ export default function APM270CPage() {
           </div>
         </div>
       )}
+
+      {/* ─────────────────────────────────────────────────────────────
+          ADD APPROVED VOUCHERS / INVOICES DIALOG (ภาพที่ 2 & 3: คืนค่าและเพิ่มใหม่)
+      ───────────────────────────────────────────────────────────── */}
+      <Dialog open={addVoucherDialogOpen} onOpenChange={setAddVoucherDialogOpen}>
+        <DialogContent className="max-w-4xl p-0 overflow-hidden bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl">
+          <DialogHeader className="px-6 pt-5 pb-3 border-b border-slate-100 dark:border-slate-800">
+            <DialogTitle className="text-base font-bold flex items-center gap-2 text-slate-800 dark:text-slate-100">
+              <Plus className="w-5 h-5 text-emerald-600" />
+              เลือกรายการใบอนุมัติจ่ายและใบกำกับภาษีเพื่อเพิ่มในใบจ่ายเงิน
+            </DialogTitle>
+            <DialogDescription className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+              รายการใบอนุมัติจ่ายที่ยังไม่ได้จ่ายของผู้จำหน่าย <span className="font-bold text-slate-700 dark:text-slate-200">{formVendorCode}</span> {formVendorName && `(${formVendorName})`}
+            </DialogDescription>
+          </DialogHeader>
+
+          {/* Search & Actions bar */}
+          <div className="px-6 py-2.5 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3">
+            <div className="relative flex-1 max-w-sm">
+              <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-slate-400" />
+              <Input
+                type="text"
+                placeholder="ค้นหาเลขที่อนุมัติ, เลขที่ใบกำกับ หรือ แผนก..."
+                value={dialogSearchText}
+                onChange={(e) => setDialogSearchText(e.target.value)}
+                className="pl-8 h-8 text-xs bg-slate-50 dark:bg-slate-800/50"
+              />
+            </div>
+            <div className="flex items-center gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => handleSelectAllDialogVouchers(filteredAvailableVouchers)}
+                className="h-7 text-xs"
+              >
+                เลือกทั้งหมด
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={handleDeselectAllDialogVouchers}
+                className="h-7 text-xs"
+              >
+                ยกเลิกการเลือก
+              </Button>
+            </div>
+          </div>
+
+          {/* Table Container */}
+          <div className="flex-1 overflow-auto p-4 min-h-[250px] max-h-[420px]">
+            {loadingPendingVouchers ? (
+              <div className="flex flex-col items-center justify-center py-12 text-slate-400">
+                <RefreshCw className="h-6 w-6 animate-spin text-blue-500 mb-2" />
+                <span className="text-sm font-medium">กำลังโหลดรายการใบอนุมัติการจ่ายเงิน...</span>
+              </div>
+            ) : filteredAvailableVouchers.length === 0 ? (
+              <div className="flex flex-col items-center justify-center py-12 text-slate-400">
+                <ShoppingCart className="w-8 h-8 mb-2 text-slate-300 dark:text-slate-600" />
+                <span className="text-sm font-medium">ไม่พบรายการใบอนุมัติจ่ายที่สามารถเพิ่มได้</span>
+                <span className="text-xs text-slate-400 mt-0.5">รายการทั้งหมดอาจถูกเลือกอยู่ในใบจ่ายเงินนี้แล้ว หรือไม่มีใบอนุมัติค้างจ่ายเพิ่มเติม</span>
+              </div>
+            ) : (
+              <Table>
+                <TableHeader className="bg-slate-100 dark:bg-slate-800 sticky top-0 z-10">
+                  <TableRow className="text-[11px] font-semibold text-slate-700 dark:text-slate-300">
+                    <TableHead className="w-12 text-center py-1.5">เลือก</TableHead>
+                    <TableHead className="w-16 text-center py-1.5">แผนก</TableHead>
+                    <TableHead className="w-12 text-center py-1.5">ปี</TableHead>
+                    <TableHead className="w-24 text-center py-1.5 text-blue-700 font-bold">เลขที่อนุมัติ</TableHead>
+                    <TableHead className="w-20 text-center py-1.5">วันที่อนุมัติ</TableHead>
+                    <TableHead className="w-28 text-center py-1.5 font-bold">เลขที่ใบกำกับ</TableHead>
+                    <TableHead className="w-20 text-center py-1.5">วันที่ใบกำกับ</TableHead>
+                    <TableHead className="w-24 text-right py-1.5">จำนวนเงิน</TableHead>
+                    <TableHead className="w-24 text-right py-1.5 text-blue-700 font-bold">ยอดคงเหลือ</TableHead>
+                    <TableHead className="w-20 text-right py-1.5 text-amber-700">หัก ณ ที่จ่าย</TableHead>
+                    <TableHead className="w-24 text-right py-1.5 text-emerald-700 font-bold">ยอดสุทธิ</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody className="text-xs divide-y divide-slate-100 dark:divide-slate-800 font-mono">
+                  {filteredAvailableVouchers.map((v) => {
+                    const key = `${v.reserved_no}_${v.invoice_no}`
+                    const isChecked = dialogSelectedVoucherKeys.has(key)
+                    const net = Math.max(0, (v.balance_amount || v.invoice_amount || 0) - (v.wht_amount || 0))
+                    return (
+                      <TableRow
+                        key={`dlg-v-${key}`}
+                        onClick={() => handleToggleDialogVoucher(key)}
+                        className={`cursor-pointer transition-colors ${
+                          isChecked ? "bg-emerald-50/70 dark:bg-emerald-950/30" : "hover:bg-slate-50 dark:hover:bg-slate-800/40"
+                        }`}
+                      >
+                        <TableCell className="text-center py-1.5">
+                          <input
+                            type="checkbox"
+                            checked={isChecked}
+                            onChange={() => handleToggleDialogVoucher(key)}
+                            onClick={(e) => e.stopPropagation()}
+                            className="w-4 h-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 cursor-pointer"
+                          />
+                        </TableCell>
+                        <TableCell className="text-center py-1.5">{v.dept_code}</TableCell>
+                        <TableCell className="text-center py-1.5">{v.fiscal_year}</TableCell>
+                        <TableCell className="text-center font-bold text-blue-700 dark:text-blue-400 py-1.5">{v.reserved_no}</TableCell>
+                        <TableCell className="text-center text-slate-500 py-1.5">{v.reserved_date}</TableCell>
+                        <TableCell className="text-center font-bold text-slate-800 dark:text-slate-200 py-1.5">{v.invoice_no}</TableCell>
+                        <TableCell className="text-center text-slate-500 py-1.5">{v.invoice_date}</TableCell>
+                        <TableCell className="text-right py-1.5">{formatCurrency(v.invoice_amount)}</TableCell>
+                        <TableCell className="text-right font-bold text-blue-700 dark:text-blue-400 py-1.5">{formatCurrency(v.balance_amount)}</TableCell>
+                        <TableCell className="text-right text-amber-700 py-1.5">{formatCurrency(v.wht_amount)}</TableCell>
+                        <TableCell className="text-right font-bold text-emerald-700 dark:text-emerald-400 py-1.5">{formatCurrency(net)}</TableCell>
+                      </TableRow>
+                    )
+                  })}
+                </TableBody>
+              </Table>
+            )}
+          </div>
+
+          <DialogFooter className="px-6 py-3 bg-slate-50 dark:bg-slate-800/80 border-t border-slate-200 dark:border-slate-700 flex items-center justify-between">
+            <span className="text-xs text-slate-500">
+              เลือกแล้ว <span className="font-bold text-emerald-600 dark:text-emerald-400">{dialogSelectedVoucherKeys.size}</span> รายการ
+            </span>
+            <div className="flex items-center gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setAddVoucherDialogOpen(false)}
+                className="h-8 text-xs"
+              >
+                ยกเลิก
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                onClick={handleConfirmAddVouchers}
+                disabled={dialogSelectedVoucherKeys.size === 0}
+                className="h-8 text-xs bg-emerald-600 hover:bg-emerald-700 text-white font-medium gap-1.5 disabled:opacity-50"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                + เพิ่มเข้ารายการ ({dialogSelectedVoucherKeys.size})
+              </Button>
+            </div>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* ─────────────────────────────────────────────────────────────
           SEARCH LOOKUP MODAL (F2 / F4 Lookups)

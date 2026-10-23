@@ -3417,6 +3417,18 @@ def create_apm270c_payment(req: APM270PaymentCreateRequest, db: Session = Depend
         elif req.voucher_no:
             ref_inv_no = str(req.voucher_no).strip()
 
+        # Clean up existing records and revert BIKRT3 if editing/updating an existing payment voucher
+        if p_no:
+            db.execute(text('DELETE FROM iszdta."BIKRT1" WHERE "DNORT1" = :p_no'), {"p_no": p_no})
+            db.execute(text('DELETE FROM iszdta."BIKYM2" WHERE "DNOYM2" = :p_no'), {"p_no": p_no})
+            db.execute(text('DELETE FROM iszdta."GSKGT2" WHERE "DNOGT2" = :p_no'), {"p_no": p_no})
+            # Revert BIKRT3 links previously tied to this payment number so any removed vouchers return to pool
+            db.execute(text("""
+                UPDATE iszdta."BIKRT3"
+                SET "TCFRT3" = 'N', "RGDRT3" = 0, "RGCRT3" = NULL, "RGSRT3" = 0, "NOTRT3" = '', "BAKRT3" = ''
+                WHERE "RGDRT3" = :p_no
+            """), {"p_no": p_no})
+
         # 1. Insert into BIKRT1
         ins_rt1 = text("""
             INSERT INTO iszdta."BIKRT1" (
