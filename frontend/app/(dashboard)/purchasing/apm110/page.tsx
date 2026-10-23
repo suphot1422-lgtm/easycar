@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation"
 import {
   Search, RefreshCw, Plus, ArrowLeft,
   ChevronLeft, ChevronRight, Check,
-  ShoppingCart, FileText, Building2, Trash2, Edit3, Printer
+  ShoppingCart, FileText, Building2, Trash2, Edit3, Printer, Eye
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -218,6 +218,7 @@ export default function APM110Page() {
 
   const [printModalOpen, setPrintModalOpen] = useState(false)
   const [printPOData, setPrintPOData] = useState<any>(null)
+  const [viewDetailTab, setViewDetailTab] = useState<"detail" | "voucher">("detail")
   const [loadingVendor, setLoadingVendor] = useState(false)
 
   // Form Branches filtered by current selected companyCode to eliminate duplicates across companies
@@ -383,20 +384,21 @@ export default function APM110Page() {
 
   const totalPages = Math.max(1, Math.ceil(orders.length / pageSize))
 
-  const handlePrintSelectedOrder = async (targetOrderNo?: number) => {
+  // ── Open View Details & Print Dialog (Rule 41 Standard) ──
+  const handleOpenViewDetail = async (targetOrderNo?: number | string) => {
     const oNo = targetOrderNo || selectedOrderNo
     if (!oNo) return
-    const sel = orders.find(o => o.order_no === oNo)
-    if (!sel) return
+    const sel = orders.find(o => String(o.order_no) === String(oNo))
+    setLoading(true)
     try {
-      const res = await fetch(`${API_BASE}/api/purchasing/apm110/orders/${sel.order_no}`)
+      const res = await fetch(`${API_BASE}/api/purchasing/apm110/orders/${oNo}`)
       if (res.ok) {
         const data = await res.json()
         const h = data.header || data
         const rawLines = data.lines || data.items || []
-        const isHdrCancelled = (h.status || h.STSOT3 || sel.status) === "I"
+        const isHdrCancelled = (h.status || h.STSOT3 || sel?.status) === "I"
         const activeRawLines = isHdrCancelled ? [] : rawLines.filter((l: any) => (l.status || "A") !== "I")
-        const lines = activeRawLines.map((l: any, idx: number) => {
+        const lines = (isHdrCancelled ? rawLines : activeRawLines).map((l: any, idx: number) => {
           const q1 = Number(l.qty1 !== undefined ? l.qty1 : 1)
           const q2 = Number(l.qty2 !== undefined ? l.qty2 : 0)
           const u1 = Number(l.unit_cost1 !== undefined ? l.unit_cost1 : 0)
@@ -414,7 +416,8 @@ export default function APM110Page() {
             unit_cost1: u1,
             unit_cost2: u2,
             amount: amt,
-            note: (l.note || "").trim()
+            note: (l.note || "").trim(),
+            status: l.status || "A"
           }
         })
         const sub = lines.reduce((acc: number, it: any) => acc + (Number(it.amount) || 0), 0)
@@ -423,16 +426,33 @@ export default function APM110Page() {
         const grand = Math.round((sub + vat) * 100) / 100
         const addr = `${h.vendor_address1 || h.desc2 || ""} ${h.vendor_address2 || h.desc3 || ""}`.trim() || "-"
         const noteText = [h.desc1, h.desc2, h.desc3].filter(Boolean).join("\n")
-        
+
+        const isCar = (h.doc_code === "501" || h.po_type_code === "Y" || sel?.doc_code === "501")
+        const poTypeDesc = isCar ? "501 — ใบสั่งซื้อรถยนต์ (Car)" : "502 — ใบสั่งซื้อทั่วไป (General)"
+        const compObj = companies.find(c => c.code === (h.company_code || "99"))
+        const branchObj = branches.find(b => b.code === (h.branch_code || "00"))
+        const deptObj = departments.find(d => d.code === (h.dept_code || "01"))
+
         setPrintPOData({
-          order_no: h.order_no || sel.order_no,
-          order_date: h.order_date_formatted || sel.order_date_formatted,
-          vendor_code: (h.vendor_code || h.VNOOT3 || sel.vendor_code || "").trim(),
-          vendor_name: (h.vendor_name || h.desc1 || sel.vendor_name || "").trim(),
-          tax_branch: "สำนักงานใหญ่",
+          order_no: h.order_no || sel?.order_no || oNo,
+          order_date: h.order_date_formatted || sel?.order_date_formatted || "-",
+          po_type_desc: poTypeDesc,
+          doc_code: h.doc_code || sel?.doc_code || "501",
+          company_code: h.company_code || "99",
+          company_name: compObj ? `${compObj.code} — ${compObj.name}` : "99 — บริษัท ระยองอีซูซุเซลส์ จำกัด",
+          branch_code: h.branch_code || "00",
+          branch_name: branchObj ? `${branchObj.code} — ${branchObj.name}` : "00 — สำนักงานใหญ่",
+          dept_code: h.dept_code || "01",
+          dept_name: deptObj ? `${deptObj.code} — ${deptObj.name}` : (h.dept_name || sel?.dept_name || `แผนก ${h.dept_code || "01"}`),
+          warehouse_code: h.warehouse_code || "W00",
+          delivery_date: h.delivery_date_formatted || sel?.delivery_date_formatted || "-",
+          credit_term: Number(h.credit_term || h.CRTOT3 || sel?.credit_term || 30),
+          vat_flag: (h.vat_flag || "E").toUpperCase(),
+          status: (h.status || h.STSOT3 || sel?.status || "A").trim(),
+          vendor_code: (h.vendor_code || h.VNOOT3 || sel?.vendor_code || "").trim(),
+          vendor_name: (h.vendor_name || h.desc1 || sel?.vendor_name || "").trim(),
+          tax_branch: h.tax_branch_line || "สำนักงานใหญ่",
           address: addr,
-          dept_name: h.dept_name || sel.dept_name || `แผนก ${h.dept_code || "01"}`,
-          credit_term: Number(h.credit_term || h.CRTOT3 || sel.credit_term || 0),
           items: lines,
           note_desc: noteText,
           subtotal: sub,
@@ -441,36 +461,57 @@ export default function APM110Page() {
           grand_total: grand,
           th_baht: thaiBahtText(grand)
         })
+        setViewDetailTab("detail")
         setPrintModalOpen(true)
         return
       }
     } catch (e) {
       console.error("Fetch full order error", e)
+    } finally {
+      setLoading(false)
     }
 
-    const isCancelledFallback = sel.status === "I"
-    const sub = isCancelledFallback ? 0 : (sel.total_amount || 0)
-    const isVat = sel.vat_flag !== "N"
-    const vat = isVat && sub > 0 ? Math.round(sub * 0.07 * 100) / 100 : 0
-    const grand = Math.round((sub + vat) * 100) / 100
-    setPrintPOData({
-      order_no: sel.order_no,
-      order_date: sel.order_date_formatted,
-      vendor_code: sel.vendor_code,
-      vendor_name: sel.vendor_name,
-      tax_branch: "-",
-      address: "-",
-      dept_name: sel.dept_name,
-      credit_term: sel.credit_term,
-      items: [],
-      note_desc: "",
-      subtotal: sub,
-      discount: 0,
-      vat: vat,
-      grand_total: grand,
-      th_baht: thaiBahtText(grand)
-    })
-    setPrintModalOpen(true)
+    if (sel) {
+      const isCancelledFallback = sel.status === "I"
+      const sub = isCancelledFallback ? 0 : (sel.total_amount || 0)
+      const isVat = sel.vat_flag !== "N"
+      const vat = isVat && sub > 0 ? Math.round(sub * 0.07 * 100) / 100 : 0
+      const grand = Math.round((sub + vat) * 100) / 100
+      setPrintPOData({
+        order_no: sel.order_no,
+        order_date: sel.order_date_formatted,
+        po_type_desc: sel.doc_code === "501" ? "501 — ใบสั่งซื้อรถยนต์ (Car)" : "502 — ใบสั่งซื้อทั่วไป (General)",
+        doc_code: sel.doc_code,
+        company_code: "99",
+        company_name: "99 — บริษัท ระยองอีซูซุเซลส์ จำกัด",
+        branch_code: "00",
+        branch_name: "00 — สำนักงานใหญ่",
+        dept_code: "01",
+        dept_name: sel.dept_name || "แผนกฝ่ายขาย",
+        warehouse_code: "W00",
+        delivery_date: sel.delivery_date_formatted || "-",
+        credit_term: sel.credit_term || 30,
+        vat_flag: sel.vat_flag || "E",
+        status: sel.status || "A",
+        vendor_code: sel.vendor_code,
+        vendor_name: sel.vendor_name,
+        tax_branch: "-",
+        address: "-",
+        items: [],
+        note_desc: "",
+        subtotal: sub,
+        discount: 0,
+        vat: vat,
+        grand_total: grand,
+        th_baht: thaiBahtText(grand)
+      })
+      setViewDetailTab("detail")
+      setPrintModalOpen(true)
+    }
+  }
+
+  const handlePrintSelectedOrder = (targetOrderNo?: number) => {
+    handleOpenViewDetail(targetOrderNo)
   }
 
   // ── Vendor Info Fetcher (ดึงข้อมูลผู้จำหน่ายจาก BIKVM1: VNOVM1 -> TNMVM1) ──
@@ -574,6 +615,15 @@ export default function APM110Page() {
       if (res.ok) {
         const data = await res.json()
         const h = data.header || data
+
+        // Edit Guard (Rule 41 Standard): Cancelled or Closed orders cannot be edited
+        const currentStatus = (h.status || h.STSOT3 || "").trim().toUpperCase()
+        if (currentStatus === "I" || currentStatus === "C") {
+          alert(`ใบสั่งซื้อ #${formatDocNo(h.order_no || targetOrderNo)} นี้มีสถานะ [ยกเลิก/ปิดงวด] แล้ว ไม่สามารถแก้ไขข้อมูลได้ ระบบจะเปิดหน้าต่างดูรายละเอียดและสั่งพิมพ์ให้แทน`)
+          handleOpenViewDetail(targetOrderNo)
+          return
+        }
+
         setIsEditMode(true)
         setOrderNo(formatDocNo(h.order_no || targetOrderNo))
         const dtStr = h.order_date_formatted || getTodayAS400Date()
@@ -1426,18 +1476,20 @@ export default function APM110Page() {
                   size="sm"
                   disabled={!selectedOrderNo}
                   onClick={() => selectedOrderNo && handleOpenEditPO(selectedOrderNo)}
-                  className="h-7 text-[11px] px-2.5 shrink-0"
+                  className="h-7 text-[11px] px-2.5 shrink-0 text-blue-700 dark:text-blue-400 border-blue-200 hover:bg-blue-50/50 dark:hover:bg-blue-950/40 font-medium"
                 >
-                  <Edit3 className="mr-1 h-3 w-3 text-blue-600" /> แก้ไข/ดูรายละเอียด (F5)
+                  <Edit3 className="mr-1 h-3.5 w-3.5 text-blue-600" /> แก้ไข (F5)
                 </Button>
                 <Button
                   variant="outline"
                   size="sm"
                   disabled={!selectedOrderNo}
-                  onClick={() => handlePrintSelectedOrder(selectedOrderNo || undefined)}
-                  className="h-7 text-[11px] px-2.5 shrink-0"
+                  onClick={() => selectedOrderNo && handleOpenViewDetail(selectedOrderNo)}
+                  className="h-7 text-[11px] px-2.5 shrink-0 text-slate-700 dark:text-slate-200 border-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 font-medium"
                 >
-                  <Printer className="mr-1 h-3 w-3 text-slate-600" /> พิมพ์ (PDF)
+                  <Eye className="mr-1 h-3.5 w-3.5 text-indigo-600" />
+                  <Printer className="mr-1 h-3.5 w-3.5 text-slate-600" />
+                  ดูรายละเอียด/สั่งพิมพ์
                 </Button>
                 <Button
                   variant="outline"
@@ -1445,7 +1497,7 @@ export default function APM110Page() {
                   onClick={fetchOrders}
                   className="h-7 text-[11px] px-2.5 shrink-0"
                 >
-                  <RefreshCw className={`mr-1 h-3 w-3 ${loading ? "animate-spin" : ""}`} /> รีเฟรช (F5)
+                  <RefreshCw className={`mr-1 h-3 w-3 ${loading ? "animate-spin" : ""}`} /> รีเฟรช
                 </Button>
 
                 <span className="text-[11px] text-muted-foreground ml-2 hidden lg:inline shrink-0">
@@ -2391,167 +2443,453 @@ export default function APM110Page() {
       {/* ========================================================================= */}
       {/* MODAL: พิมพ์เอกสารใบสั่งซื้อ (Print PO Preview Modal)                      */}
       {/* ========================================================================= */}
+      {/* ========================================================================= */}
+      {/* MODAL: ดูรายละเอียดใบสั่งซื้อและสั่งพิมพ์ (Read-Only View & Print Modal)     */}
+      {/* ========================================================================= */}
       <Dialog open={printModalOpen} onOpenChange={setPrintModalOpen}>
-        <DialogContent className="max-w-5xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 text-slate-900 dark:text-slate-100 max-h-[92vh] overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle className="text-base font-bold flex items-center gap-2">
-              <Printer className="w-5 h-5 text-blue-600" />
-              <span>พิมพ์เอกสารใบสั่งซื้อ #{formatDocNo(printPOData?.order_no)}</span>
-            </DialogTitle>
-          </DialogHeader>
-
-          {printPOData && (
-            <div id="printable-po-voucher" className="border border-slate-300 dark:border-slate-700 p-5 rounded bg-white text-slate-900 font-sans text-xs flex flex-col gap-3">
-              <div className="flex justify-between items-start border-b pb-2">
-                <div>
-                  <h3 className="font-bold text-base text-slate-900">บริษัท ระยองอีซูซุเซลส์ จำกัด</h3>
-                  <p className="text-xs text-slate-600">สำนักงานใหญ่ / 0105517012921</p>
+        <DialogContent className="max-w-5xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 text-slate-900 dark:text-slate-100 max-h-[92vh] flex flex-col p-0 overflow-hidden">
+          {/* Header */}
+          <div className="px-5 py-3 border-b border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 shrink-0 bg-slate-50/80 dark:bg-slate-800/50">
+            <div className="flex items-center gap-2.5">
+              <FileText className="w-5 h-5 text-blue-600" />
+              <div>
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="font-bold text-base text-slate-900 dark:text-slate-100">
+                    รายละเอียดใบสั่งซื้อ #{formatDocNo(printPOData?.order_no)}
+                  </span>
+                  <Badge variant="outline" className="text-[11px] font-mono text-blue-600 border-blue-300 bg-blue-50/50">
+                    {printPOData?.po_type_desc || "501 — ใบสั่งซื้อ"}
+                  </Badge>
+                  <span className={`text-[11px] font-medium px-2 py-0.5 rounded-full border ${
+                    printPOData?.status === "I"
+                      ? "bg-rose-50 text-rose-700 border-rose-300 dark:bg-rose-950/40 dark:text-rose-400"
+                      : "bg-emerald-50 text-emerald-700 border-emerald-300 dark:bg-emerald-950/40 dark:text-emerald-400"
+                  }`}>
+                    {printPOData?.status === "I" ? "ยกเลิก" : "ปกติ"}
+                  </span>
+                  <span className="text-[11px] font-normal text-muted-foreground bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded border hidden sm:inline">
+                    (โหมดดูรายละเอียด / Read-Only)
+                  </span>
                 </div>
-                <div className="text-right">
-                  <span className="text-lg font-bold text-red-700">ใบสั่งซื้อ (Purchasing Order)</span>
-                  <p className="font-mono text-xs font-bold">เลขที่: {formatDocNo(printPOData.order_no)}</p>
-                  <p className="font-mono text-xs">วันที่: {printPOData.order_date}</p>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-2 border-b pb-2 text-[11px]">
-                <div>
-                  <p><span className="font-semibold">ผู้ขาย:</span> {printPOData.vendor_code} {printPOData.vendor_name}</p>
-                  <p><span className="font-semibold">สาขา/เลขผู้เสียภาษี:</span> {printPOData.tax_branch || "-"}</p>
-                  <p><span className="font-semibold">ที่อยู่:</span> {printPOData.address || "-"}</p>
-                </div>
-                <div className="text-right">
-                  <p><span className="font-semibold">แผนก:</span> {printPOData.dept_name || "-"}</p>
-                  <p><span className="font-semibold">เงื่อนไขชำระเงิน:</span> {printPOData.credit_term || 0} วัน</p>
-                </div>
-              </div>
-
-              {/* Items Table - 10 Columns exactly matching Image 1 (Excluding ลำดับ and คำอธิบายรายการ) */}
-              <div className="my-1 border border-slate-300 rounded overflow-x-auto">
-                <table className="w-full text-[11px] border-collapse min-w-[760px]">
-                  <thead className="bg-slate-100 font-bold border-b border-slate-300 text-slate-800">
-                    <tr>
-                      <th className="py-2 px-2 text-center w-24 border-r border-slate-200">รหัสสินค้า</th>
-                      <th className="py-2 px-2 text-left border-r border-slate-200">ชื่อสินค้า</th>
-                      <th className="py-2 px-1 text-center w-14 border-r border-slate-200">รหัสสี</th>
-                      <th className="py-2 px-2 text-center w-32 border-r border-slate-200">คัสซี / เลขตัวถัง</th>
-                      <th className="py-2 px-2 text-center w-28 border-r border-slate-200">เลขเครื่อง</th>
-                      <th className="py-2 px-1.5 text-right w-16 border-r border-slate-200">จำนวน (#1)</th>
-                      <th className="py-2 px-1.5 text-right w-16 border-r border-slate-200">จำนวน (#2)</th>
-                      <th className="py-2 px-2 text-right w-28 border-r border-slate-200">ราคา/หน่วย (#1)</th>
-                      <th className="py-2 px-2 text-right w-24 border-r border-slate-200">ราคา (#2)</th>
-                      <th className="py-2 px-2 text-right w-28">จำนวนเงิน (บาท)</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-200">
-                    {(printPOData.items || []).map((it: any, idx: number) => {
-                      // In lineItems edit form, column 5 (คัสซี / เลขตัวถัง) displays it.engine_no, and column 6 (เลขเครื่อง) displays it.chassis_no
-                      const displayChassis = it.engine_no || it.frame_no || "-"
-                      const displayEngine = it.chassis_no || "-"
-
-                      return (
-                        <tr key={idx} className="hover:bg-slate-50">
-                          <td className="py-1.5 px-2 text-center font-mono font-bold text-red-700 border-r border-slate-200">{it.item_code}</td>
-                          <td className="py-1.5 px-2 font-bold text-slate-800 border-r border-slate-200">{it.item_name}</td>
-                          <td className="py-1.5 px-1 text-center font-mono border-r border-slate-200">{it.color_code || "-"}</td>
-                          <td className="py-1.5 px-2 text-center font-mono border-r border-slate-200">{displayChassis}</td>
-                          <td className="py-1.5 px-2 text-center font-mono border-r border-slate-200">{displayEngine}</td>
-                          <td className="py-1.5 px-1.5 text-right font-mono font-bold border-r border-slate-200">{Number(it.qty1 ?? 0)}</td>
-                          <td className="py-1.5 px-1.5 text-right font-mono border-r border-slate-200">{Number(it.qty2 ?? 0)}</td>
-                          <td className="py-1.5 px-2 text-right font-mono font-bold border-r border-slate-200">{formatCurrency(it.unit_cost1 ?? 0)}</td>
-                          <td className="py-1.5 px-2 text-right font-mono border-r border-slate-200">{formatCurrency(it.unit_cost2 ?? 0)}</td>
-                          <td className="py-1.5 px-2 text-right font-mono font-bold text-slate-900">{formatCurrency(it.amount ?? 0)}</td>
-                        </tr>
-                      )
-                    })}
-                  </tbody>
-                </table>
-              </div>
-
-              {/* Lower Section: Left = หมายเหตุ (Note Description), Right = Summary Totals */}
-              <div className="pt-2 border-t flex flex-col sm:flex-row gap-4 justify-between items-start">
-                {/* ด้านซ้ายล่าง: หมายเหตุ (Note Description) */}
-                <div className="flex-1 w-full border border-slate-300 rounded p-2.5 bg-slate-50 text-[11px] flex flex-col gap-1 min-h-[90px]">
-                  <div className="font-bold text-slate-800 border-b border-slate-200 pb-1">
-                    หมายเหตุ (Note Description):
-                  </div>
-                  {printPOData.note_desc ? (
-                    <div className="font-mono text-slate-700 whitespace-pre-wrap leading-relaxed">
-                      {printPOData.note_desc}
-                    </div>
-                  ) : (
-                    <div className="text-slate-400 italic py-1">
-                      - ไม่มีข้อความหมายเหตุ -
-                    </div>
-                  )}
-                </div>
-
-                {/* ด้านขวาล่าง: สรุปยอดเงิน */}
-                <div className="w-full sm:w-80 text-right flex flex-col gap-1 text-xs border border-slate-300 rounded p-2.5 bg-slate-50">
-                  <div className="flex justify-between items-center text-slate-700">
-                    <span>รวมยอดเงินก่อนลด:</span>
-                    <span className="font-mono font-bold">{formatCurrency(printPOData.subtotal)} บาท</span>
-                  </div>
-                  {Number(printPOData.discount || 0) > 0 && (
-                    <div className="flex justify-between items-center text-emerald-700">
-                      <span>ส่วนลด:</span>
-                      <span className="font-mono font-bold">-{formatCurrency(printPOData.discount)} บาท</span>
-                    </div>
-                  )}
-                  <div className="flex justify-between items-center text-slate-700">
-                    <span>ภาษีมูลค่าเพิ่ม (7%):</span>
-                    <span className="font-mono font-bold">{formatCurrency(printPOData.vat)} บาท</span>
-                  </div>
-                  <div className="flex justify-between items-center text-sm font-bold text-blue-700 border-t border-slate-300 pt-1 mt-0.5">
-                    <span>รวมเงินทั้งสิ้น:</span>
-                    <span className="font-mono font-black">{formatCurrency(printPOData.grand_total)} บาท</span>
-                  </div>
-                  <p className="text-[11px] text-slate-600 italic pt-1 text-center bg-white/70 py-0.5 rounded border border-slate-200 mt-1">
-                    ( {printPOData.th_baht} )
-                  </p>
-                </div>
-              </div>
-
-              {/* Signatures */}
-              <div className="grid grid-cols-3 gap-6 pt-6 text-center text-[11px] mt-2 border-t">
-                <div>
-                  <div className="border-b border-dotted border-slate-400 h-6"></div>
-                  <p className="mt-1 text-slate-600">ผู้จัดทำ</p>
-                </div>
-                <div>
-                  <div className="border-b border-dotted border-slate-400 h-6"></div>
-                  <p className="mt-1 text-slate-600">ผู้ตรวจสอบ</p>
-                </div>
-                <div>
-                  <div className="border-b border-dotted border-slate-400 h-6"></div>
-                  <p className="mt-1 text-slate-600">ผู้อนุมัติ</p>
-                </div>
+                <p className="text-[11px] text-slate-500 mt-0.5">
+                  วันที่เอกสาร: {printPOData?.order_date} · ตรวจสอบข้อมูลความถูกต้องก่อนสั่งพิมพ์เอกสาร
+                </p>
               </div>
             </div>
-          )}
 
-          <DialogFooter className="flex items-center justify-between sm:justify-between w-full">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => {
-                setPrintModalOpen(false)
-                setViewMode("list")
-                fetchOrders()
-              }}
-              className="text-xs"
-            >
-              กลับหน้ารายการ
-            </Button>
+            {/* Quick Print in Header */}
+            <div className="flex items-center gap-2 shrink-0">
+              <Button
+                size="sm"
+                onClick={() => {
+                  printElement("printable-po-voucher", `ใบสั่งซื้อ_${formatDocNo(printPOData?.order_no)}`)
+                }}
+                className="bg-blue-600 hover:bg-blue-700 text-white text-xs h-8 px-3.5 flex items-center gap-1.5 shadow-sm"
+              >
+                <Printer className="w-3.5 h-3.5" />
+                <span>สั่งพิมพ์ (PDF)</span>
+              </Button>
+            </div>
+          </div>
+
+          {/* View Tab Selector */}
+          <div className="px-5 pt-2 pb-1.5 border-b border-slate-200 dark:border-slate-800 bg-slate-50/40 dark:bg-slate-900/40 flex items-center justify-between shrink-0">
+            <div className="flex items-center gap-1.5">
+              <Button
+                variant={viewDetailTab === "detail" ? "default" : "outline"}
+                size="sm"
+                onClick={() => setViewDetailTab("detail")}
+                className={`h-7 text-xs px-3 ${viewDetailTab === "detail" ? "bg-slate-800 text-white dark:bg-slate-200 dark:text-slate-900 font-medium" : "text-slate-600"}`}
+              >
+                <FileText className="w-3.5 h-3.5 mr-1" />
+                รายละเอียดแบบฟอร์ม (Form View)
+              </Button>
+              <Button
+                variant={viewDetailTab === "voucher" ? "default" : "outline"}
+                size="sm"
+                onClick={() => setViewDetailTab("voucher")}
+                className={`h-7 text-xs px-3 ${viewDetailTab === "voucher" ? "bg-slate-800 text-white dark:bg-slate-200 dark:text-slate-900 font-medium" : "text-slate-600"}`}
+              >
+                <Printer className="w-3.5 h-3.5 mr-1" />
+                แบบพิมพ์เอกสาร (Print Voucher)
+              </Button>
+            </div>
+            <span className="text-[11px] text-muted-foreground hidden sm:inline">
+              {viewDetailTab === "detail" ? "โครงสร้างฟิลด์ครบ 100% ตามหน้าแก้ไข" : "รูปแบบกระดาษทางการสำหรับพิมพ์ส่งผู้ขาย"}
+            </span>
+          </div>
+
+          {/* Dialog Body */}
+          <div className="flex-1 overflow-y-auto p-4 sm:p-5 text-xs space-y-4">
+            {printPOData && (
+              <>
+                {/* TAB 1: รายละเอียดแบบฟอร์ม (Form View) */}
+                {viewDetailTab === "detail" && (
+                  <div className="flex flex-col gap-3.5">
+                    {/* 1. ข้อมูลหัวเอกสารและเงื่อนไขการสั่งซื้อ */}
+                    <div className="border border-slate-200 dark:border-slate-800 rounded-lg p-3 bg-slate-50/50 dark:bg-slate-900/50 space-y-2">
+                      <div className="flex items-center justify-between pb-1.5 border-b border-slate-200 dark:border-slate-800">
+                        <div className="font-bold text-slate-800 dark:text-slate-200 flex items-center gap-2 text-xs">
+                          <Building2 className="w-4 h-4 text-blue-600" />
+                          <span>1. ข้อมูลหัวเอกสารและเงื่อนไขการสั่งซื้อ (Header & Parameters)</span>
+                        </div>
+                        <Badge variant="outline" className="text-[11px] font-mono text-slate-600">
+                          งวดบัญชี: {printPOData?.order_date?.split("/")?.slice(1)?.join("/") || "-"}
+                        </Badge>
+                      </div>
+                      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-2.5 text-xs">
+                        <div>
+                          <span className="text-slate-500 block text-[11px]">เลขที่ใบสั่งซื้อ</span>
+                          <span className="font-mono font-bold text-red-700 dark:text-red-400 text-sm">{formatDocNo(printPOData.order_no)}</span>
+                        </div>
+                        <div>
+                          <span className="text-slate-500 block text-[11px]">วันที่สั่งซื้อ</span>
+                          <span className="font-mono font-medium">{printPOData.order_date}</span>
+                        </div>
+                        <div>
+                          <span className="text-slate-500 block text-[11px]">ประเภทเอกสาร</span>
+                          <span className="font-medium">{printPOData.po_type_desc}</span>
+                        </div>
+                        <div>
+                          <span className="text-slate-500 block text-[11px]">บริษัท</span>
+                          <span className="truncate block font-medium" title={printPOData.company_name}>{printPOData.company_name}</span>
+                        </div>
+                        <div>
+                          <span className="text-slate-500 block text-[11px]">สาขา</span>
+                          <span className="truncate block font-medium" title={printPOData.branch_name}>{printPOData.branch_name}</span>
+                        </div>
+                        <div>
+                          <span className="text-slate-500 block text-[11px]">แผนก</span>
+                          <span className="truncate block font-medium" title={printPOData.dept_name}>{printPOData.dept_name}</span>
+                        </div>
+                        <div>
+                          <span className="text-slate-500 block text-[11px]">คลังสินค้า</span>
+                          <span className="font-mono">{printPOData.warehouse_code || "W00"}</span>
+                        </div>
+                        <div>
+                          <span className="text-slate-500 block text-[11px]">กำหนดส่งของ</span>
+                          <span className="font-mono">{printPOData.delivery_date || "-"}</span>
+                        </div>
+                        <div>
+                          <span className="text-slate-500 block text-[11px]">เงื่อนไขชำระเงิน</span>
+                          <span className="font-medium">{printPOData.credit_term || 0} วัน</span>
+                        </div>
+                        <div>
+                          <span className="text-slate-500 block text-[11px]">ประเภทภาษี</span>
+                          <span className="font-medium">{printPOData.vat_flag === "I" ? "ภาษีรวมใน (7%)" : printPOData.vat_flag === "N" ? "ยกเว้นภาษี" : "ภาษีแยกนอก (7%)"}</span>
+                        </div>
+                        <div>
+                          <span className="text-slate-500 block text-[11px]">สถานะเอกสาร</span>
+                          <span className={`inline-block font-medium px-2 py-0.5 rounded-full border text-[10px] ${
+                            printPOData.status === "I"
+                              ? "bg-rose-50 text-rose-700 border-rose-300 dark:bg-rose-950/40 dark:text-rose-400"
+                              : "bg-emerald-50 text-emerald-700 border-emerald-300 dark:bg-emerald-950/40 dark:text-emerald-400"
+                          }`}>
+                            {printPOData.status === "I" ? "ยกเลิก" : "ปกติ"}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* 2. ข้อมูลผู้จำหน่าย */}
+                    <div className="border border-slate-200 dark:border-slate-800 rounded-lg p-3 bg-slate-50/50 dark:bg-slate-900/50 space-y-2">
+                      <div className="font-bold text-slate-800 dark:text-slate-200 flex items-center gap-2 text-xs pb-1.5 border-b border-slate-200 dark:border-slate-800">
+                        <Building2 className="w-4 h-4 text-indigo-600" />
+                        <span>2. ข้อมูลผู้จำหน่าย (Vendor Information)</span>
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-2.5 text-xs">
+                        <div>
+                          <span className="text-slate-500 block text-[11px]">รหัสผู้ขาย</span>
+                          <span className="font-mono font-bold text-blue-700 dark:text-blue-400">{printPOData.vendor_code || "-"}</span>
+                        </div>
+                        <div className="sm:col-span-2">
+                          <span className="text-slate-500 block text-[11px]">ชื่อผู้ขาย</span>
+                          <span className="font-bold text-slate-800 dark:text-slate-100">{printPOData.vendor_name || "-"}</span>
+                        </div>
+                        <div>
+                          <span className="text-slate-500 block text-[11px]">สาขาภาษี/เลขผู้เสียภาษี</span>
+                          <span>{printPOData.tax_branch || "สำนักงานใหญ่"}</span>
+                        </div>
+                        <div className="sm:col-span-4">
+                          <span className="text-slate-500 block text-[11px]">ที่อยู่</span>
+                          <span className="text-slate-700 dark:text-slate-300">{printPOData.address || "-"}</span>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* 3. รายการสินค้า 10 คอลัมน์ */}
+                    <div className="border border-slate-200 dark:border-slate-800 rounded-lg p-3 bg-white dark:bg-slate-900 space-y-2">
+                      <div className="flex items-center justify-between pb-1.5 border-b border-slate-200 dark:border-slate-800">
+                        <div className="font-bold text-slate-800 dark:text-slate-200 flex items-center gap-2 text-xs">
+                          <ShoppingCart className="w-4 h-4 text-emerald-600" />
+                          <span>3. รายการสินค้าในใบสั่งซื้อ (Order Line Items — 10 คอลัมน์)</span>
+                        </div>
+                        <span className="text-xs text-slate-500">
+                          จำนวน {(printPOData.items || []).length} รายการ
+                        </span>
+                      </div>
+                      <div className="overflow-x-auto border border-slate-200 dark:border-slate-800 rounded">
+                        <table className="w-full text-[11px] border-collapse min-w-[760px]">
+                          <thead className="bg-slate-100 dark:bg-slate-800 font-bold border-b border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200">
+                            <tr>
+                              <th className="py-2 px-2 text-center w-24 border-r border-slate-200 dark:border-slate-700">รหัสสินค้า</th>
+                              <th className="py-2 px-2 text-left border-r border-slate-200 dark:border-slate-700">ชื่อสินค้า</th>
+                              <th className="py-2 px-1 text-center w-14 border-r border-slate-200 dark:border-slate-700">รหัสสี</th>
+                              <th className="py-2 px-2 text-center w-32 border-r border-slate-200 dark:border-slate-700">คัสซี / เลขตัวถัง</th>
+                              <th className="py-2 px-2 text-center w-28 border-r border-slate-200 dark:border-slate-700">เลขเครื่อง</th>
+                              <th className="py-2 px-1.5 text-right w-16 border-r border-slate-200 dark:border-slate-700">จำนวน (#1)</th>
+                              <th className="py-2 px-1.5 text-right w-16 border-r border-slate-200 dark:border-slate-700">จำนวน (#2)</th>
+                              <th className="py-2 px-2 text-right w-24 border-r border-slate-200 dark:border-slate-700">ราคา/หน่วย (#1)</th>
+                              <th className="py-2 px-2 text-right w-20 border-r border-slate-200 dark:border-slate-700">ราคา (#2)</th>
+                              <th className="py-2 px-2 text-right w-28">จำนวนเงิน (บาท)</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
+                            {(printPOData.items || []).length === 0 ? (
+                              <tr>
+                                <td colSpan={10} className="py-4 text-center text-slate-400">
+                                  - ไม่มีรายการสินค้า -
+                                </td>
+                              </tr>
+                            ) : (
+                              printPOData.items.map((it: any, idx: number) => {
+                                const displayChassis = it.engine_no || it.frame_no || "-"
+                                const displayEngine = it.chassis_no || "-"
+                                return (
+                                  <tr key={idx} className="hover:bg-slate-50 dark:hover:bg-slate-800/50">
+                                    <td className="py-1.5 px-2 text-center font-mono font-bold text-red-700 dark:text-red-400 border-r border-slate-200 dark:border-slate-800">{it.item_code}</td>
+                                    <td className="py-1.5 px-2 font-bold text-slate-800 dark:text-slate-200 border-r border-slate-200 dark:border-slate-800">{it.item_name}</td>
+                                    <td className="py-1.5 px-1 text-center font-mono border-r border-slate-200 dark:border-slate-800">{it.color_code || "-"}</td>
+                                    <td className="py-1.5 px-2 text-center font-mono border-r border-slate-200 dark:border-slate-800">{displayChassis}</td>
+                                    <td className="py-1.5 px-2 text-center font-mono border-r border-slate-200 dark:border-slate-800">{displayEngine}</td>
+                                    <td className="py-1.5 px-1.5 text-right font-mono font-bold border-r border-slate-200 dark:border-slate-800">{Number(it.qty1 ?? 0)}</td>
+                                    <td className="py-1.5 px-1.5 text-right font-mono border-r border-slate-200 dark:border-slate-800">{Number(it.qty2 ?? 0)}</td>
+                                    <td className="py-1.5 px-2 text-right font-mono font-bold border-r border-slate-200 dark:border-slate-800">{formatCurrency(it.unit_cost1 ?? 0)}</td>
+                                    <td className="py-1.5 px-2 text-right font-mono border-r border-slate-200 dark:border-slate-800">{formatCurrency(it.unit_cost2 ?? 0)}</td>
+                                    <td className="py-1.5 px-2 text-right font-mono font-bold text-slate-900 dark:text-slate-100">{formatCurrency(it.amount ?? 0)}</td>
+                                  </tr>
+                                )
+                              })
+                            )}
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
+
+                    {/* 4. หมายเหตุ และ สรุปยอดเงิน */}
+                    <div className="pt-1 flex flex-col sm:flex-row gap-4 justify-between items-start">
+                      <div className="flex-1 w-full border border-slate-200 dark:border-slate-800 rounded p-3 bg-slate-50/50 dark:bg-slate-900/50 text-xs flex flex-col gap-1 min-h-[90px]">
+                        <div className="font-bold text-slate-800 dark:text-slate-200 border-b border-slate-200 dark:border-slate-800 pb-1">
+                          หมายเหตุ (Note Description):
+                        </div>
+                        {printPOData.note_desc ? (
+                          <div className="font-mono text-slate-700 dark:text-slate-300 whitespace-pre-wrap leading-relaxed">
+                            {printPOData.note_desc}
+                          </div>
+                        ) : (
+                          <div className="text-slate-400 italic py-1">
+                            - ไม่มีข้อความหมายเหตุ -
+                          </div>
+                        )}
+                      </div>
+
+                      <div className="w-full sm:w-80 text-right flex flex-col gap-1 text-xs border border-slate-200 dark:border-slate-800 rounded p-3 bg-slate-50/50 dark:bg-slate-900/50">
+                        <div className="flex justify-between items-center text-slate-700 dark:text-slate-300">
+                          <span>รวมยอดเงินก่อนลด:</span>
+                          <span className="font-mono font-bold">{formatCurrency(printPOData.subtotal)} บาท</span>
+                        </div>
+                        {Number(printPOData.discount || 0) > 0 && (
+                          <div className="flex justify-between items-center text-emerald-700 dark:text-emerald-400">
+                            <span>ส่วนลด:</span>
+                            <span className="font-mono font-bold">-{formatCurrency(printPOData.discount)} บาท</span>
+                          </div>
+                        )}
+                        <div className="flex justify-between items-center text-slate-700 dark:text-slate-300">
+                          <span>ภาษีมูลค่าเพิ่ม (7%):</span>
+                          <span className="font-mono font-bold">{formatCurrency(printPOData.vat)} บาท</span>
+                        </div>
+                        <div className="flex justify-between items-center text-sm font-bold text-blue-700 dark:text-blue-400 border-t border-slate-200 dark:border-slate-800 pt-1 mt-0.5">
+                          <span>รวมเงินทั้งสิ้น:</span>
+                          <span className="font-mono font-black">{formatCurrency(printPOData.grand_total)} บาท</span>
+                        </div>
+                        <p className="text-[11px] text-slate-600 dark:text-slate-400 italic pt-1 text-center bg-white/70 dark:bg-slate-800/70 py-0.5 rounded border border-slate-200 dark:border-slate-700 mt-1">
+                          ( {printPOData.th_baht} )
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* TAB 2: แบบพิมพ์เอกสาร (Print Voucher) — Always in DOM for printing */}
+                <div
+                  id="printable-po-voucher"
+                  className={
+                    viewDetailTab === "voucher"
+                      ? "border border-slate-300 dark:border-slate-700 p-5 rounded bg-white text-slate-900 font-sans text-xs flex flex-col gap-3"
+                      : "hidden"
+                  }
+                >
+                  <div className="flex justify-between items-start border-b pb-2">
+                    <div>
+                      <h3 className="font-bold text-base text-slate-900">บริษัท ระยองอีซูซุเซลส์ จำกัด</h3>
+                      <p className="text-xs text-slate-600">สำนักงานใหญ่ / 0105517012921</p>
+                    </div>
+                    <div className="text-right">
+                      <span className="text-lg font-bold text-red-700">ใบสั่งซื้อ (Purchasing Order)</span>
+                      <p className="font-mono text-xs font-bold">เลขที่: {formatDocNo(printPOData.order_no)}</p>
+                      <p className="font-mono text-xs">วันที่: {printPOData.order_date}</p>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2 border-b pb-2 text-[11px]">
+                    <div>
+                      <p><span className="font-semibold">ผู้ขาย:</span> {printPOData.vendor_code} {printPOData.vendor_name}</p>
+                      <p><span className="font-semibold">สาขา/เลขผู้เสียภาษี:</span> {printPOData.tax_branch || "-"}</p>
+                      <p><span className="font-semibold">ที่อยู่:</span> {printPOData.address || "-"}</p>
+                    </div>
+                    <div className="text-right">
+                      <p><span className="font-semibold">แผนก:</span> {printPOData.dept_name || "-"}</p>
+                      <p><span className="font-semibold">เงื่อนไขชำระเงิน:</span> {printPOData.credit_term || 0} วัน</p>
+                    </div>
+                  </div>
+
+                  {/* Items Table - 10 Columns */}
+                  <div className="my-1 border border-slate-300 rounded overflow-x-auto">
+                    <table className="w-full text-[11px] border-collapse min-w-[760px]">
+                      <thead className="bg-slate-100 font-bold border-b border-slate-300 text-slate-800">
+                        <tr>
+                          <th className="py-2 px-2 text-center w-24 border-r border-slate-200">รหัสสินค้า</th>
+                          <th className="py-2 px-2 text-left border-r border-slate-200">ชื่อสินค้า</th>
+                          <th className="py-2 px-1 text-center w-14 border-r border-slate-200">รหัสสี</th>
+                          <th className="py-2 px-2 text-center w-32 border-r border-slate-200">คัสซี / เลขตัวถัง</th>
+                          <th className="py-2 px-2 text-center w-28 border-r border-slate-200">เลขเครื่อง</th>
+                          <th className="py-2 px-1.5 text-right w-16 border-r border-slate-200">จำนวน (#1)</th>
+                          <th className="py-2 px-1.5 text-right w-16 border-r border-slate-200">จำนวน (#2)</th>
+                          <th className="py-2 px-2 text-right w-28 border-r border-slate-200">ราคา/หน่วย (#1)</th>
+                          <th className="py-2 px-2 text-right w-24 border-r border-slate-200">ราคา (#2)</th>
+                          <th className="py-2 px-2 text-right w-28">จำนวนเงิน (บาท)</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-200">
+                        {(printPOData.items || []).map((it: any, idx: number) => {
+                          const displayChassis = it.engine_no || it.frame_no || "-"
+                          const displayEngine = it.chassis_no || "-"
+                          return (
+                            <tr key={idx} className="hover:bg-slate-50">
+                              <td className="py-1.5 px-2 text-center font-mono font-bold text-red-700 border-r border-slate-200">{it.item_code}</td>
+                              <td className="py-1.5 px-2 font-bold text-slate-800 border-r border-slate-200">{it.item_name}</td>
+                              <td className="py-1.5 px-1 text-center font-mono border-r border-slate-200">{it.color_code || "-"}</td>
+                              <td className="py-1.5 px-2 text-center font-mono border-r border-slate-200">{displayChassis}</td>
+                              <td className="py-1.5 px-2 text-center font-mono border-r border-slate-200">{displayEngine}</td>
+                              <td className="py-1.5 px-1.5 text-right font-mono font-bold border-r border-slate-200">{Number(it.qty1 ?? 0)}</td>
+                              <td className="py-1.5 px-1.5 text-right font-mono border-r border-slate-200">{Number(it.qty2 ?? 0)}</td>
+                              <td className="py-1.5 px-2 text-right font-mono font-bold border-r border-slate-200">{formatCurrency(it.unit_cost1 ?? 0)}</td>
+                              <td className="py-1.5 px-2 text-right font-mono border-r border-slate-200">{formatCurrency(it.unit_cost2 ?? 0)}</td>
+                              <td className="py-1.5 px-2 text-right font-mono font-bold text-slate-900">{formatCurrency(it.amount ?? 0)}</td>
+                            </tr>
+                          )
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+
+                  {/* Lower Section */}
+                  <div className="pt-2 border-t flex flex-col sm:flex-row gap-4 justify-between items-start">
+                    <div className="flex-1 w-full border border-slate-300 rounded p-2.5 bg-slate-50 text-[11px] flex flex-col gap-1 min-h-[90px]">
+                      <div className="font-bold text-slate-800 border-b border-slate-200 pb-1">
+                        หมายเหตุ (Note Description):
+                      </div>
+                      {printPOData.note_desc ? (
+                        <div className="font-mono text-slate-700 whitespace-pre-wrap leading-relaxed">
+                          {printPOData.note_desc}
+                        </div>
+                      ) : (
+                        <div className="text-slate-400 italic py-1">
+                          - ไม่มีข้อความหมายเหตุ -
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="w-full sm:w-80 text-right flex flex-col gap-1 text-xs border border-slate-300 rounded p-2.5 bg-slate-50">
+                      <div className="flex justify-between items-center text-slate-700">
+                        <span>รวมยอดเงินก่อนลด:</span>
+                        <span className="font-mono font-bold">{formatCurrency(printPOData.subtotal)} บาท</span>
+                      </div>
+                      {Number(printPOData.discount || 0) > 0 && (
+                        <div className="flex justify-between items-center text-emerald-700">
+                          <span>ส่วนลด:</span>
+                          <span className="font-mono font-bold">-{formatCurrency(printPOData.discount)} บาท</span>
+                        </div>
+                      )}
+                      <div className="flex justify-between items-center text-slate-700">
+                        <span>ภาษีมูลค่าเพิ่ม (7%):</span>
+                        <span className="font-mono font-bold">{formatCurrency(printPOData.vat)} บาท</span>
+                      </div>
+                      <div className="flex justify-between items-center text-sm font-bold text-blue-700 border-t border-slate-300 pt-1 mt-0.5">
+                        <span>รวมเงินทั้งสิ้น:</span>
+                        <span className="font-mono font-black">{formatCurrency(printPOData.grand_total)} บาท</span>
+                      </div>
+                      <p className="text-[11px] text-slate-600 italic pt-1 text-center bg-white/70 py-0.5 rounded border border-slate-200 mt-1">
+                        ( {printPOData.th_baht} )
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Signatures */}
+                  <div className="grid grid-cols-3 gap-6 pt-6 text-center text-[11px] mt-2 border-t">
+                    <div>
+                      <div className="border-b border-dotted border-slate-400 h-6"></div>
+                      <p className="mt-1 text-slate-600">ผู้จัดทำ</p>
+                    </div>
+                    <div>
+                      <div className="border-b border-dotted border-slate-400 h-6"></div>
+                      <p className="mt-1 text-slate-600">ผู้ตรวจสอบ</p>
+                    </div>
+                    <div>
+                      <div className="border-b border-dotted border-slate-400 h-6"></div>
+                      <p className="mt-1 text-slate-600">ผู้อนุมัติ</p>
+                    </div>
+                  </div>
+                </div>
+              </>
+            )}
+          </div>
+
+          {/* Footer */}
+          <DialogFooter className="px-5 py-3 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between sm:justify-between w-full bg-slate-50/80 dark:bg-slate-800/50">
+            <div className="flex items-center gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setPrintModalOpen(false)}
+                className="text-xs h-8"
+              >
+                ปิดหน้าต่าง (Esc)
+              </Button>
+              {printPOData?.status !== "I" && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    setPrintModalOpen(false)
+                    handleOpenEditPO(printPOData.order_no)
+                  }}
+                  className="text-xs h-8 text-blue-700 dark:text-blue-400 border-blue-300 hover:bg-blue-50 dark:hover:bg-blue-950/40"
+                >
+                  <Edit3 className="w-3.5 h-3.5 mr-1.5 text-blue-600" />
+                  เข้าสู่โหมดแก้ไข (F5)
+                </Button>
+              )}
+            </div>
             <Button
               size="sm"
               onClick={() => {
                 printElement("printable-po-voucher", `ใบสั่งซื้อ_${formatDocNo(printPOData?.order_no)}`)
               }}
-              className="bg-blue-600 hover:bg-blue-700 text-white text-xs flex items-center gap-1.5"
+              className="bg-blue-600 hover:bg-blue-700 text-white text-xs h-8 px-4 flex items-center gap-1.5 shadow-sm"
             >
               <Printer className="w-4 h-4" />
-              <span>พิมพ์เอกสาร</span>
+              <span>สั่งพิมพ์ใบสั่งซื้อ (PDF)</span>
             </Button>
           </DialogFooter>
         </DialogContent>
