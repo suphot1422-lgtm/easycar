@@ -684,17 +684,17 @@ export default function APM270CPage() {
   }
 
   // ── Delete Row (คืนค่ากลับไปยัง pool เพื่อให้กดเพิ่มใหม่ได้ตามภาพที่ 2 & 3) ──
-  const handleDeleteRow = (seqNo: number, invNo: string, resNo?: number) => {
-    const targetInv = subfileInvoices.find(inv =>
-      inv.seq_no === seqNo || (inv.invoice_no === invNo && (!resNo || inv.reserved_no === resNo))
-    )
+  const handleDeleteRow = (targetInv: InvoiceLine) => {
     if (!targetInv) return
 
-    if (confirm(`คุณต้องการลบรายการใบอนุมัติ/ใบกำกับ ${invNo} ออกจากใบจ่ายเงินใช่หรือไม่?\n(รายการจะถูกคืนค่ากลับไปยังรายการที่สามารถกด "+ เพิ่มใหม่" เรียกกลับมาได้)`)) {
+    const appNo = formatDocNo6(targetInv.reserved_no)
+    const invText = targetInv.invoice_no ? ` (ใบกำกับ: ${targetInv.invoice_no})` : ""
+
+    if (confirm(`คุณต้องการลบรายการใบอนุมัติเลขที่ ${appNo}${invText} ออกจากใบจ่ายเงินใช่หรือไม่?\n(รายการจะถูกคืนค่ากลับไปยังรายการที่สามารถกด "+ เพิ่มใหม่" เรียกกลับมาได้)`)) {
       // 1. นำออกจาก subfileInvoices
       setSubfileInvoices(prev => {
         const remaining = prev.filter(inv =>
-          !(inv.seq_no === seqNo || (inv.invoice_no === invNo && (!resNo || inv.reserved_no === resNo)))
+          !(inv.seq_no === targetInv.seq_no && inv.reserved_no === targetInv.reserved_no && inv.invoice_no === targetInv.invoice_no)
         )
         return remaining.map((item, idx) => ({ ...item, seq_no: idx + 1 }))
       })
@@ -2521,7 +2521,7 @@ export default function APM270CPage() {
                                       type="button"
                                       variant="ghost"
                                       size="sm"
-                                      onClick={() => handleDeleteRow(inv.seq_no, inv.invoice_no, inv.reserved_no)}
+                                      onClick={() => handleDeleteRow(inv)}
                                       className="h-6 w-6 p-0 text-slate-400 hover:text-rose-600 hover:bg-rose-50"
                                       title="ลบรายการนี้ (สามารถกดปุ่ม '+ เพิ่มใหม่' ด้านบนเพื่อเรียกคืนได้)"
                                     >
