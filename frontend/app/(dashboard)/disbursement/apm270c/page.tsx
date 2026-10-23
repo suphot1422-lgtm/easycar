@@ -404,14 +404,17 @@ export default function APM270CPage() {
     invoices: InvoiceLine[],
     bankCode: string,
     chequeNo: string,
-    bankList: { code: string; name: string; full_label?: string; account_code?: string }[],
-    existingGlLines: GLEntry[],
-    voucherTemplates: Map<number, any[]>
+    bankList?: { code: string; name: string; full_label?: string; account_code?: string }[],
+    existingGlLines?: GLEntry[],
+    voucherTemplates?: Map<number, any[]>
   ): GLEntry[] => {
     const activeInvoices = invoices.filter(inv => inv.selected && (inv.amount_to_pay || 0) > 0)
     if (activeInvoices.length === 0) {
       return []
     }
+
+    const resolvedBanks = bankList && bankList.length > 0 ? bankList : banks
+    const resolvedTemplates = voucherTemplates || voucherGlTemplatesRef.current
 
     // Group by reserved_no preserving original order in subfileInvoices
     const voucherOrder: number[] = []
@@ -441,9 +444,9 @@ export default function APM270CPage() {
       g.net += Number(inv.net_amount || 0)
     })
 
-    const matchedBank = bankList.find(b => b.code === bankCode)
+    const matchedBank = resolvedBanks.find(b => b.code === bankCode)
     const bankDesc = matchedBank ? matchedBank.name : "CU-ไทยพาณิชย์ 523-3-03824-6"
-    const bankAccount = matchedBank?.account_code || (bankCode === "SCB" ? "0-2-13-10" : "0-2-11-10")
+    const bankAccount = (matchedBank as any)?.account_code || (bankCode === "SCB" ? "0-2-13-10" : "0-2-11-10")
 
     const newEntries: GLEntry[] = []
     const usedExistingIndices = new Set<number>()
@@ -455,7 +458,7 @@ export default function APM270CPage() {
       const whtAmt = Math.round(g.wht * 100) / 100
       const netAmt = Math.max(0, Math.round((grossAmt - whtAmt) * 100) / 100)
 
-      const templateList = voucherTemplates.get(rNo) || []
+      const templateList = resolvedTemplates.get(rNo) || []
       const templateDebits = templateList.filter(t => (t.debit_credit || "D").toUpperCase() === "D")
       const templateBank = templateList.find(t => (t.debit_credit || "C").toUpperCase() === "C" && !((t.account_code || "").includes("2-1-31") || (t.narrative || "").includes("ภาษี")))
 
@@ -518,7 +521,7 @@ export default function APM270CPage() {
 
       // 3. Bank Credit Line for this voucher (Cr. ธนาคาร per approval voucher)
       if (netAmt > 0) {
-        const currentBankAccount = matchedBank?.account_code || templateBank?.account_code || bankAccount
+        const currentBankAccount = (matchedBank as any)?.account_code || templateBank?.account_code || bankAccount
         const finalBankDesc = matchedBank?.name || templateBank?.account_name || bankDesc
         newEntries.push({
           seq_no: newEntries.length + 1,
@@ -537,7 +540,7 @@ export default function APM270CPage() {
     })
 
     // Preserve any custom user-added lines (fees, adjustments)
-    const customLines = existingGlLines.filter(gl => {
+    const customLines = (existingGlLines || []).filter(gl => {
       const isApDebit = gl.debit_credit === "D" && (
         (gl.account_code || "").startsWith("5-3-") ||
         (gl.account_name || "").includes("เจ้าหนี้") ||
