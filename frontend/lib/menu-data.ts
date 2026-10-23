@@ -481,10 +481,11 @@ export const MENU_SYSTEMS: SystemSection[] = [
           },
           {
             "id": "payment_disbursement-cat-1-item-9",
-            "label": "ทำการเปลี่ยนหรือแลกเช็ด",
-            "fullLabel": "ทำการเปลี่ยนหรือแลกเช็ด (APM240C)",
+            "label": "ทำการเปลี่ยนหรือแลกเช็ค",
+            "fullLabel": "ทำการเปลี่ยนหรือแลกเช็ค (APM240C)",
             "code": "APM240C",
-            "href": "/disbursement/apm240c"
+            "href": "/disbursement/apm240c",
+            "hidden": true
           }
         ]
       },

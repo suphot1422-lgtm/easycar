@@ -1446,5 +1446,17 @@ export default function StandardProgramPage() {
    - ซอร์สโค้ดหน้าเว็บ `frontend/app/(dashboard)/disbursement/apm280c/page.tsx` และ API Backend (`backend/app/api/disbursement.py` routes `/apm280c/transfers`) ยังคงอยู่ในระบบครบถ้วนสมบูรณ์ 100% ไม่ได้ถูกลบ
    - หากต้องการนำกลับมาแสดงผล สามารถปรับค่าใน `frontend/lib/menu-data.ts` กลับเป็น `"hidden": false` (หรือลบบรรทัด `"hidden": true`) ได้ทันที
 
+---
+
+## 52. การซ่อนโปรแกรมทำการเปลี่ยนหรือแลกเช็ค APM240C ชั่วคราว (Temporary Menu Hiding Policy — APM240C)
+📌 **สถานะการแสดงผลเมนู (Menu Visibility Status)**:
+1. **การซ่อนจากเมนูแถบข้างและแดชบอร์ดระบบ (Sidebar & Dashboard Visibility)**:
+   - โปรแกรม **`APM240C ทำการเปลี่ยนหรือแลกเช็ค (Process Debit Note Cheque Return)`** ได้รับคำสั่งจากผู้ใช้ให้ **ซ่อนเมนูไว้ก่อนชั่วคราว**
+   - ในไฟล์ `frontend/lib/menu-data.ts`: รายการรหัส `APM240C` (`id: "payment_disbursement-cat-1-item-9"`, `href: "/disbursement/apm240c"`) ถูกกำหนดค่าเป็น `"hidden": true`
+   - เมนูนี้จะไม่ปรากฏบนแถบเมนูด้านซ้าย (Sidebar), หน้าแดชบอร์ดระบบตั้งเบิกและจ่ายเงิน (`/disbursement`), และการค้นหาเมนูในระบบ
+2. **การคงอยู่ของ Source Code และ API Backend (Source & API Integrity)**:
+   - ซอร์สโค้ดหน้าเว็บ `frontend/app/(dashboard)/disbursement/apm240c/page.tsx` และ API Backend (`backend/app/api/disbursement.py` routes `/apm240c/...`) ยังคงอยู่ในระบบครบถ้วนสมบูรณ์ 100% ไม่ได้ถูกลบ
+   - หากต้องการนำกลับมาแสดงผล สามารถปรับค่าใน `frontend/lib/menu-data.ts` กลับเป็น `"hidden": false` (หรือลบบรรทัด `"hidden": true`) ได้ทันที
+
 
 
