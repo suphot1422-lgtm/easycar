@@ -3189,37 +3189,59 @@ def get_apm270c_payment_detail(
     chq = db.execute(chq_sql, {"p_no": payment_no}).mappings().fetchone()
 
     # Fetch GL entries:
-    # Per AS/400 APM270C standard, GL entries are identical to the referenced approval voucher (APM260 / BIKRT3 / GSKGT2).
-    # "ตัว gl ตัองเป็นตัวเดียวกับใบอนุมัติจ่าย ตามภาพที่ 1 ไม่ต้องคำนวณใหม่ เอามาลงได้เลย"
-    target_gl_doc_no = ref_app_no if ref_app_no > 0 else payment_no
-
-    gl_sql = text("""
+    # Per AS/400 APM270C standard (Rule 47):
+    # 1. Primary source: iszdta."GSKGT1" with DCDGT1 = '402' and DNOGT1 = payment_no
+    gl1_sql = text("""
         SELECT 
-            COALESCE(g."SEQGT2", 1) AS seq_no,
-            TRIM(g."PFXGT2") AS prefix_code,
-            CONCAT(TRIM(g."AGPGT2"), '-', TRIM(g."ASGGT2"), '-', TRIM(g."ATPGT2"), '-', TRIM(g."ARNGT2")) AS account_code,
-            COALESCE(TRIM(a."TNMAC1"), TRIM(g."NARGT2"), '') AS account_name,
-            TRIM(g."DCRGT2") AS debit_credit,
-            COALESCE(g."AMTGT2", 0) AS amount,
-            TRIM(g."NARGT2") AS narrative
-        FROM iszdta."GSKGT2" g
+            COALESCE(g."SEQGT1", 1) AS seq_no,
+            TRIM(g."PFXGT1") AS prefix_code,
+            CONCAT(TRIM(g."AGPGT1"), '-', TRIM(g."ASGGT1"), '-', TRIM(g."ATPGT1"), '-', TRIM(g."ARNGT1")) AS account_code,
+            COALESCE(TRIM(a."TNMAC1"), TRIM(g."NARGT1"), '') AS account_name,
+            TRIM(g."DCRGT1") AS debit_credit,
+            COALESCE(g."AMTGT1", 0) AS amount,
+            TRIM(g."NARGT1") AS narrative
+        FROM iszdta."GSKGT1" g
         LEFT JOIN (
             SELECT "CMPAC1", "AGPAC1", "ASGAC1", "ATPAC1", "ARNAC1", MAX("TNMAC1") AS "TNMAC1"
             FROM iszdta."GSKAC1"
             GROUP BY "CMPAC1", "AGPAC1", "ASGAC1", "ATPAC1", "ARNAC1"
         ) a ON 
-            g."CMPGT2" = a."CMPAC1" AND 
-            g."AGPGT2" = a."AGPAC1" AND 
-            g."ASGGT2" = a."ASGAC1" AND 
-            g."ATPGT2" = a."ATPAC1" AND 
-            g."ARNGT2" = a."ARNAC1"
-        WHERE g."DNOGT2" = :target_doc_no
-        ORDER BY g."SEQGT2" ASC
+            g."CMPGT1" = a."CMPAC1" AND 
+            g."AGPGT1" = a."AGPAC1" AND 
+            g."ASGGT1" = a."ASGAC1" AND 
+            g."ATPGT1" = a."ATPAC1" AND 
+            g."ARNGT1" = a."ARNAC1"
+        WHERE g."DNOGT1" = :p_no AND g."DCDGT1" = '402' AND COALESCE(g."STSGT1", 'A') != 'C'
+        ORDER BY g."SEQGT1" ASC
     """)
-    gl_rows = db.execute(gl_sql, {"target_doc_no": target_gl_doc_no}).mappings().fetchall()
+    gl_rows = db.execute(gl1_sql, {"p_no": payment_no}).mappings().fetchall()
 
-    if not gl_rows and target_gl_doc_no != payment_no:
-        gl_rows = db.execute(gl_sql, {"target_doc_no": payment_no}).mappings().fetchall()
+    # 2. Fallback: if not yet posted to GSKGT1, fetch from referenced approval voucher (GSKGT2 / DCDGT2 = '400')
+    if not gl_rows and target_gl_doc_no > 0:
+        gl2_sql = text("""
+            SELECT 
+                COALESCE(g."SEQGT2", 1) AS seq_no,
+                TRIM(g."PFXGT2") AS prefix_code,
+                CONCAT(TRIM(g."AGPGT2"), '-', TRIM(g."ASGGT2"), '-', TRIM(g."ATPGT2"), '-', TRIM(g."ARNGT2")) AS account_code,
+                COALESCE(TRIM(a."TNMAC1"), TRIM(g."NARGT2"), '') AS account_name,
+                TRIM(g."DCRGT2") AS debit_credit,
+                COALESCE(g."AMTGT2", 0) AS amount,
+                TRIM(g."NARGT2") AS narrative
+            FROM iszdta."GSKGT2" g
+            LEFT JOIN (
+                SELECT "CMPAC1", "AGPAC1", "ASGAC1", "ATPAC1", "ARNAC1", MAX("TNMAC1") AS "TNMAC1"
+                FROM iszdta."GSKAC1"
+                GROUP BY "CMPAC1", "AGPAC1", "ASGAC1", "ATPAC1", "ARNAC1"
+            ) a ON 
+                g."CMPGT2" = a."CMPAC1" AND 
+                g."AGPGT2" = a."AGPAC1" AND 
+                g."ASGGT2" = a."ASGAC1" AND 
+                g."ATPGT2" = a."ATPAC1" AND 
+                g."ARNGT2" = a."ARNAC1"
+            WHERE g."DNOGT2" = :target_doc_no AND g."DCDGT2" = '400' AND COALESCE(g."STSGT2", 'A') != 'C'
+            ORDER BY g."SEQGT2" ASC
+        """)
+        gl_rows = db.execute(gl2_sql, {"target_doc_no": target_gl_doc_no}).mappings().fetchall()
 
     raw_chq_val = (chq["cheque_no"] if chq and chq["cheque_no"] else "") or str(h.get("cheque_no") or "").strip()
     if raw_chq_val == "0":
@@ -3498,7 +3520,7 @@ def create_apm270c_payment(req: APM270PaymentCreateRequest, db: Session = Depend
         if p_no:
             db.execute(text('DELETE FROM iszdta."BIKRT1" WHERE "DNORT1" = :p_no'), {"p_no": p_no})
             db.execute(text('DELETE FROM iszdta."BIKYM2" WHERE "DNOYM2" = :p_no'), {"p_no": p_no})
-            db.execute(text('DELETE FROM iszdta."GSKGT2" WHERE "DNOGT2" = :p_no'), {"p_no": p_no})
+            db.execute(text('DELETE FROM iszdta."GSKGT1" WHERE "DCDGT1" = \'402\' AND "DNOGT1" = :p_no'), {"p_no": p_no})
             # Revert BIKRT3 links previously tied to this payment number so any removed vouchers return to pool
             db.execute(text("""
                 UPDATE iszdta."BIKRT3"
@@ -3566,8 +3588,9 @@ def create_apm270c_payment(req: APM270PaymentCreateRequest, db: Session = Depend
                 "bank": bank_clean,
             })
 
-        # 3. Insert into GSKGT2 (GL lines)
-        db.execute(text('DELETE FROM iszdta."GSKGT2" WHERE "DNOGT2" = :p_no'), {"p_no": p_no})
+        # 3. Insert into GSKGT1 (Payment Voucher GL lines with DCDGT1 = '402')
+        # Rule 47: APM270C writes ONLY to GSKGT1 ('402'). Never touch GSKGT2 ('400', reserved for APM260).
+        db.execute(text('DELETE FROM iszdta."GSKGT1" WHERE "DCDGT1" = \'402\' AND "DNOGT1" = :p_no'), {"p_no": p_no})
         if req.gl_entries:
             for idx, gl in enumerate(req.gl_entries, 1):
                 parts = [p.strip() for p in (gl.account_code or "").split("-")]
@@ -3576,18 +3599,18 @@ def create_apm270c_payment(req: APM270PaymentCreateRequest, db: Session = Depend
                 atp = parts[2] if len(parts) > 2 else "00"
                 arn = parts[3] if len(parts) > 3 else "00"
 
-                ins_gt2 = text("""
-                    INSERT INTO iszdta."GSKGT2" (
-                        "STSGT2", "YARGT2", "CMPGT2", "BRNGT2", "PRDGT2", "DCDGT2", "DNOGT2",
-                        "SEQGT2", "DDTGT2", "NARGT2", "RVCGT2", "RCDGT2", "RNOGT2", "PFXGT2",
-                        "AGPGT2", "ASGGT2", "ATPGT2", "ARNGT2", "DCRGT2", "AMTGT2", "CHQGT2", "BNOGT2"
+                ins_gt1 = text("""
+                    INSERT INTO iszdta."GSKGT1" (
+                        "STSGT1", "YARGT1", "CMPGT1", "BRNGT1", "PRDGT1", "DCDGT1", "DNOGT1",
+                        "SEQGT1", "DDTGT1", "NARGT1", "RVCGT1", "RCDGT1", "RNOGT1", "PFXGT1",
+                        "AGPGT1", "ASGGT1", "ATPGT1", "ARNGT1", "DCRGT1", "AMTGT1", "CHQGT1", "BNOGT1"
                     ) VALUES (
-                        'A', :year, :cmp, :brn, 1, '400', :p_no,
+                        'A', :year, :cmp, :brn, 1, '402', :p_no,
                         :seq, :dt, :nar, :vno, '176', :ref_vno, :pfx,
                         :agp, :asg, :atp, :arn, :dcr, :amt, :chq_no, :p_no
                     )
                 """)
-                db.execute(ins_gt2, {
+                db.execute(ins_gt1, {
                     "year": req.fiscal_year,
                     "cmp": (req.company_code or "99").strip()[:2],
                     "brn": (req.branch_code or "00").strip()[:2],
@@ -3714,7 +3737,7 @@ def cancel_apm270c_payment(
         if res.rowcount == 0:
             raise HTTPException(status_code=404, detail=f"ไม่พบใบจ่ายเงินเลขที่ {payment_no}")
 
-        db.execute(text("UPDATE iszdta.\"GSKGT2\" SET \"STSGT2\" = 'I' WHERE \"DNOGT2\" = :p_no"), {"p_no": payment_no})
+        db.execute(text("UPDATE iszdta.\"GSKGT1\" SET \"STSGT1\" = 'I' WHERE \"DCDGT1\" = '402' AND \"DNOGT1\" = :p_no"), {"p_no": payment_no})
         db.execute(text("UPDATE iszdta.\"BIKYM2\" SET \"STSYM2\" = 'I' WHERE \"DNOYM2\" = :p_no"), {"p_no": payment_no})
         db.execute(text("""
             UPDATE iszdta."BIKRT3"

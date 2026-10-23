@@ -442,6 +442,7 @@ export default function APM270CPage() {
     })
 
     const newEntries: GLEntry[] = []
+    const usedExistingIndices = new Set<number>()
 
     voucherOrder.forEach(rNo => {
       const g = groups.get(rNo)!
@@ -450,7 +451,8 @@ export default function APM270CPage() {
       const whtAmt = Math.round(g.wht * 100) / 100
 
       // Look for existing debit line matching this voucher number in narrative or description
-      let existingDebit = existingGlLines.find(gl =>
+      let existingDebitIndex = existingGlLines.findIndex((gl, idx) =>
+        !usedExistingIndices.has(idx) &&
         gl.debit_credit === "D" && (
           (gl.narrative && (gl.narrative.includes(rNoStr) || gl.narrative.includes(String(rNo)))) ||
           (gl.description && (gl.description.includes(rNoStr) || gl.description.includes(String(rNo))))
@@ -458,14 +460,25 @@ export default function APM270CPage() {
       )
 
       // Fallback: If only 1 voucher in total and 1 debit line exists, match it
-      if (!existingDebit && voucherOrder.length === 1) {
-        existingDebit = existingGlLines.find(gl => gl.debit_credit === "D")
+      if (existingDebitIndex === -1 && voucherOrder.length === 1) {
+        existingDebitIndex = existingGlLines.findIndex((gl, idx) => !usedExistingIndices.has(idx) && gl.debit_credit === "D")
+      }
+
+      // Fallback 2: Match by exact gross amount if an unused existing debit matches
+      if (existingDebitIndex === -1) {
+        existingDebitIndex = existingGlLines.findIndex((gl, idx) =>
+          !usedExistingIndices.has(idx) &&
+          gl.debit_credit === "D" &&
+          Math.abs(gl.amount - grossAmt) < 0.01
+        )
       }
 
       const templateList = voucherTemplates.get(rNo) || []
       const templateDebits = templateList.filter(t => (t.debit_credit || "D").toUpperCase() === "D")
 
-      if (existingDebit) {
+      if (existingDebitIndex !== -1) {
+        usedExistingIndices.add(existingDebitIndex)
+        const existingDebit = existingGlLines[existingDebitIndex]
         newEntries.push({
           ...existingDebit,
           seq_no: newEntries.length + 1,
@@ -516,21 +529,25 @@ export default function APM270CPage() {
 
       // WHT line for this voucher if whtAmt > 0
       if (whtAmt > 0) {
-        let existingWht = existingGlLines.find(gl =>
+        let existingWhtIndex = existingGlLines.findIndex((gl, idx) =>
+          !usedExistingIndices.has(idx) &&
           gl.debit_credit === "C" &&
           ((gl.account_code || "").includes("2-1-31") || (gl.narrative || "").includes("ภาษี")) &&
           ((gl.narrative && (gl.narrative.includes(rNoStr) || gl.narrative.includes(String(rNo)))) ||
            (gl.description && (gl.description.includes(rNoStr) || gl.description.includes(String(rNo)))))
         )
 
-        if (!existingWht && voucherOrder.length === 1) {
-          existingWht = existingGlLines.find(gl =>
+        if (existingWhtIndex === -1 && voucherOrder.length === 1) {
+          existingWhtIndex = existingGlLines.findIndex((gl, idx) =>
+            !usedExistingIndices.has(idx) &&
             gl.debit_credit === "C" &&
             ((gl.account_code || "").includes("2-1-31") || (gl.narrative || "").includes("ภาษี"))
           )
         }
 
-        if (existingWht) {
+        if (existingWhtIndex !== -1) {
+          usedExistingIndices.add(existingWhtIndex)
+          const existingWht = existingGlLines[existingWhtIndex]
           newEntries.push({
             ...existingWht,
             seq_no: newEntries.length + 1,
@@ -558,24 +575,32 @@ export default function APM270CPage() {
       }
     })
 
-    // Preserve any custom user-added lines (not voucher debits, not voucher WHTs, not bank credit)
-    const customLines = existingGlLines.filter(gl => {
-      const isVoucherDebit = gl.debit_credit === "D" && voucherOrder.some(rNo => {
-        const rStr = formatDocNo6(rNo)
-        return (gl.narrative && (gl.narrative.includes(rStr) || gl.narrative.includes(String(rNo))))
-      })
-      if (isVoucherDebit) return false
+    // Preserve any custom user-added lines:
+    // MUST NOT preserve any AP Debit lines (5-3- or เจ้าหนี้), WHT lines (2-1-31 or ภาษี), or Bank Credit lines!
+    const customLines = existingGlLines.filter((gl, idx) => {
+      if (usedExistingIndices.has(idx)) return false
 
-      const isVoucherWht = gl.debit_credit === "C" && ((gl.account_code || "").includes("2-1-31") || (gl.narrative || "").includes("ภาษี")) && voucherOrder.some(rNo => {
-        const rStr = formatDocNo6(rNo)
-        return (gl.narrative && (gl.narrative.includes(rStr) || gl.narrative.includes(String(rNo))))
-      })
-      if (isVoucherWht) return false
+      // Check if it's an AP debit line
+      const isApDebit = gl.debit_credit === "D" && (
+        (gl.account_code || "").startsWith("5-3-") ||
+        (gl.account_name || "").includes("เจ้าหนี้") ||
+        (gl.narrative || "").includes("เจ้าหนี้") ||
+        (gl.narrative || "").includes("ใบอนุมัติ")
+      )
+      if (isApDebit) return false
 
-      const isBankCredit = gl.debit_credit === "C" && !((gl.account_code || "").includes("2-1-31") || (gl.narrative || "").includes("ภาษี")) &&
+      // Check if it's a WHT line
+      const isWht = (gl.account_code || "").includes("2-1-31") ||
+        (gl.account_name || "").includes("ภาษี") ||
+        (gl.narrative || "").includes("ภาษี")
+      if (isWht) return false
+
+      // Check if it's a bank credit line
+      const isBankCredit = gl.debit_credit === "C" &&
         ((gl.account_code || "").includes("0-2-") || (gl.account_code || "").includes("1-1-") ||
          (gl.account_name || "").includes("SCB") || (gl.account_name || "").includes("C/A") ||
-         (gl.account_name || "").includes("CU-") || (gl.cheque_no || "").length > 0)
+         (gl.account_name || "").includes("CU-") || (gl.account_name || "").includes("ธนาคาร") ||
+         (gl.cheque_no || "").length > 0)
       if (isBankCredit) return false
 
       return true
@@ -599,7 +624,8 @@ export default function APM270CPage() {
       !((gl.account_code || "").includes("2-1-31") || (gl.narrative || "").includes("ภาษี")) &&
       ((gl.account_code || "").includes("0-2-") || (gl.account_code || "").includes("1-1-") ||
        (gl.account_name || "").includes("SCB") || (gl.account_name || "").includes("C/A") ||
-       (gl.account_name || "").includes("CU-") || (gl.cheque_no || "").length > 0)
+       (gl.account_name || "").includes("CU-") || (gl.account_name || "").includes("ธนาคาร") ||
+       (gl.cheque_no || "").length > 0)
     )
 
     const totalGross = newEntries.filter(e => e.debit_credit === "D").reduce((s, e) => s + e.amount, 0)
@@ -611,12 +637,12 @@ export default function APM270CPage() {
       line_no: newEntries.length + 1,
       prefix_code: existingBank?.prefix_code || "00-00",
       account_code: existingBank?.account_code || bankAccount,
-      account_name: bankDesc,
-      description: bankDesc,
+      account_name: matchedBank?.name || existingBank?.account_name || bankDesc,
+      description: matchedBank?.name || existingBank?.description || bankDesc,
       cheque_no: chequeNo || existingBank?.cheque_no || "",
       debit_credit: "C",
       amount: totalNet,
-      narrative: bankDesc,
+      narrative: matchedBank?.name || existingBank?.narrative || bankDesc,
       status: "A"
     })
 
