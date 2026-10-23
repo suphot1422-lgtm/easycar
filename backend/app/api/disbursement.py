@@ -437,12 +437,20 @@ def get_vendor_pending_invoices(
     vendor_code: str,
     company: Optional[str] = "99",
     branch: Optional[str] = None,
+    exclude_voucher_no: Optional[int] = None,
     db: Session = Depends(get_db)
 ):
     """Fetch pending / outstanding tax invoices for a vendor from iszdta."BIKYM1" (AS/400 SCRDA01)"""
     clean_vno = vendor_code.strip()
-    params: Dict[str, Any] = {"vno": clean_vno}
-    conditions = ["TRIM(y.\"VNOYM1\") = :vno"]
+    params: Dict[str, Any] = {
+        "vno": clean_vno,
+        "exclude_vno": exclude_voucher_no,
+    }
+    conditions = [
+        "TRIM(y.\"VNOYM1\") = :vno",
+        "y.\"STSYM1\" = 'A'",
+        "y.\"DCDYM1\" != '175'",
+    ]
 
     if company:
         conditions.append("TRIM(y.\"CMPYM1\") = :cmp")
@@ -464,8 +472,18 @@ def get_vendor_pending_invoices(
             y."IDTYM1" AS tax_date_num,
             COALESCE(y."AMTYM1", 0) AS amount,
             COALESCE(y."BALYM1", 0) AS balance_amt,
+            COALESCE(y."AVBYM1", 0) AS avail_bal_amt,
             COALESCE(TRIM(y."VTPYM1"), 'Y') AS vat_flag,
-            COALESCE(TRIM(y."BNKYM1"), '') AS bank_code
+            COALESCE(TRIM(y."BNKYM1"), '') AS bank_code,
+            COALESCE((
+                SELECT SUM(r."AMTRT3")
+                FROM iszdta."BIKRT3" r
+                WHERE r."DCDRT3" = '171'
+                  AND COALESCE(TRIM(r."STSRT3"), 'A') = 'A'
+                  AND TRIM(r."VNORT3") = TRIM(y."VNOYM1")
+                  AND TRIM(r."RDNRT3") = TRIM(y."DNOYM1")
+                  AND (:exclude_vno IS NULL OR r."DNORT3" != :exclude_vno)
+            ), 0) AS approved_amt
         FROM iszdta."BIKYM1" y
         WHERE {where_clause}
         ORDER BY y."IDTYM1" DESC, y."DNOYM1" ASC
@@ -477,8 +495,19 @@ def get_vendor_pending_invoices(
     for r in rows:
         amt = float(r["amount"])
         bal = float(r["balance_amt"])
-        # If balance is 0 or less in archive, fallback to full amount for payment workflow
-        effective_balance = bal if bal > 0 else amt
+        avb = float(r["avail_bal_amt"])
+        approved_amt = float(r["approved_amt"])
+
+        # Determine effective balance available for approval
+        # In AS/400 (APM260.src line 2130: AVBYM1 IFEQ *ZEROS GOTO RD#A7)
+        # If invoice was already approved in active vouchers, subtract approved_amt
+        base_bal = bal if bal > 0 else (avb if avb > 0 else amt)
+        effective_balance = round(base_bal - approved_amt, 2)
+
+        # Invoices with zero or negative remaining balance MUST NOT be shown
+        if effective_balance <= 0:
+            continue
+
         date_str = _format_as400_dmy(r["tax_date_num"])
         items.append({
             "branch_code": r["branch_code"] or "00",
@@ -495,42 +524,6 @@ def get_vendor_pending_invoices(
             "vat_rate": 7.0,
             "bank_code": r["bank_code"] or "",
         })
-
-    # If no records found in BIKYM1, check BIKRT3 171 records for this vendor
-    if not items:
-        fb_sql = text("""
-            SELECT 
-                TRIM(r."CMPRT3") AS company_code,
-                TRIM(r."BRNRT3") AS branch_code,
-                TRIM(r."DEPRT3") AS dept_code,
-                COALESCE(r."YARRT3", 26) AS fiscal_year,
-                TRIM(r."RDNRT3") AS invoice_no,
-                r."RDTRT3" AS tax_date_num,
-                COALESCE(r."AMTRT3", 0) AS amount,
-                COALESCE(TRIM(r."VATRT3"), 'Y') AS vat_flag
-            FROM iszdta."BIKRT3" r
-            WHERE TRIM(r."VNORT3") = :vno AND r."DCDRT3" = '171'
-            ORDER BY r."RDTRT3" DESC
-            LIMIT 50
-        """)
-        fb_rows = db.execute(fb_sql, {"vno": clean_vno}).mappings().fetchall()
-        for r in fb_rows:
-            amt = float(r["amount"])
-            items.append({
-                "branch_code": r["branch_code"] or "00",
-                "dept_code": r["dept_code"] or "01",
-                "fiscal_year": int(r["fiscal_year"]),
-                "invoice_no": r["invoice_no"],
-                "po_no": None,
-                "tax_date": _format_as400_dmy(r["tax_date_num"]),
-                "tax_date_raw": int(r["tax_date_num"]) if r["tax_date_num"] else 0,
-                "currency": "BHT",
-                "amount": amt,
-                "balance": amt,
-                "vat_flag": r["vat_flag"] or "Y",
-                "vat_rate": 7.0,
-                "bank_code": "",
-            })
 
     # Fetch vendor's master data from BIKVM1 and BIKVM3
     v_sql = text("""

@@ -410,7 +410,8 @@ export default function APM260CPage() {
     }
     setLoadingSubfile(true)
     try {
-      const res = await fetch(`${API_BASE}/api/v1/disbursement/apm260c/vendors/${targetVendor}/pending-invoices?company=${formHeader.company_code}&branch=${formHeader.branch_code}`)
+      const excludeParam = isEditMode && formHeader.voucher_no > 0 ? `&exclude_voucher_no=${formHeader.voucher_no}` : ""
+      const res = await fetch(`${API_BASE}/api/v1/disbursement/apm260c/vendors/${targetVendor}/pending-invoices?company=${formHeader.company_code}&branch=${formHeader.branch_code}${excludeParam}`)
       if (res.ok) {
         const d = await res.json()
         const defCode = (d.default_income_type || "").trim()
@@ -707,7 +708,8 @@ export default function APM260CPage() {
     const vendorCode = formHeader.payee_code.trim()
     if (vendorCode && availablePendingInvoices.length === 0) {
       try {
-        const res = await fetch(`${API_BASE}/api/v1/disbursement/apm260c/vendors/${vendorCode}/pending-invoices?company=${formHeader.company_code}&branch=${formHeader.branch_code}`)
+        const excludeParam = isEditMode && formHeader.voucher_no > 0 ? `&exclude_voucher_no=${formHeader.voucher_no}` : ""
+        const res = await fetch(`${API_BASE}/api/v1/disbursement/apm260c/vendors/${vendorCode}/pending-invoices?company=${formHeader.company_code}&branch=${formHeader.branch_code}${excludeParam}`)
         if (res.ok) {
           const data = await res.json()
           if (data && data.invoices) {
@@ -1424,7 +1426,9 @@ export default function APM260CPage() {
       // โหลดรายการใบกำกับภาษีค้างจ่ายอื่นๆ ของเจ้าหนี้รายนี้เข้ามาใน pool เพื่อพร้อมสำหรับการกด "+ เพิ่มใหม่"
       const vendorCode = h.vendor_code || h.payee_code || ""
       if (vendorCode) {
-        fetch(`${API_BASE}/api/v1/disbursement/apm260c/vendors/${vendorCode}/pending-invoices?company=${h.company_code || "99"}&branch=${h.branch_code || "00"}`)
+        const vNo = h.voucher_no || selectedVoucherNo
+        const excludeParam = vNo ? `&exclude_voucher_no=${vNo}` : ""
+        fetch(`${API_BASE}/api/v1/disbursement/apm260c/vendors/${vendorCode}/pending-invoices?company=${h.company_code || "99"}&branch=${h.branch_code || "00"}${excludeParam}`)
           .then(r => r.ok ? r.json() : null)
           .then(data => {
             if (data && data.invoices) {

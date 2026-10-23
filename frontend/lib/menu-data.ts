@@ -400,7 +400,8 @@ export const MENU_SYSTEMS: SystemSection[] = [
             "label": "สอบถามข้อมูลระบบจัดซื้อ/รับสินค้า",
             "fullLabel": "สอบถามข้อมูลระบบจัดซื้อ/รับสินค้า (VTQ120C)",
             "code": "VTQ120C",
-            "href": "/purchasing/vtq120c"
+            "href": "/purchasing/vtq120c",
+            "hidden": true
           }
         ]
       }
