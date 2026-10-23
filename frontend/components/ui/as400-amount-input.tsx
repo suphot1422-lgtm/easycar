@@ -53,8 +53,7 @@ export const AS400AmountInput = React.forwardRef<HTMLInputElement, AS400AmountIn
 
     const handleFocus = (e: React.FocusEvent<HTMLInputElement>) => {
       setIsFocused(true)
-      // When focused, show raw number without commas if desired, or keep as is, and select all
-      const rawNum = value === 0 ? "0.00" : String(value)
+      const rawNum = formatValue(value)
       setDisplayVal(rawNum)
       setTimeout(() => {
         e.target.select()

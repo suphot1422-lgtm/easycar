@@ -52,6 +52,7 @@ import {
   TableRow
 } from "@/components/ui/table"
 import { AS400DatePicker } from "@/components/ui/as400-date-picker"
+import { AS400AmountInput } from "@/components/ui/as400-amount-input"
 import { cn, formatCurrency, formatDocNo, as400SortCompare, thaiBahtText } from "@/lib/utils"
 import { exportReportToExcel } from "@/lib/report-exporter"
 import { SearchLookupDialog, LookupItem } from "../components/SearchLookupDialog"
@@ -1871,24 +1872,24 @@ export default function APM210CPage() {
 
               {/* Tab 1 Content: ตารางรายการใบกำกับภาษี / ใบเสร็จ */}
               {formTab === "invoices" && (
-                <div className="flex-1 min-h-0 overflow-auto">
-                  <Table>
+                <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden">
+                  <Table containerClassName="overflow-x-hidden overflow-y-visible">
                     <TableHeader className="sticky top-0 bg-muted/95 backdrop-blur z-10 border-b border-border">
                       <TableRow className="h-7 hover:bg-transparent">
-                        <TableHead className="w-12 text-center font-bold text-[11px]">เลือก</TableHead>
-                        <TableHead className="w-14 text-center font-semibold text-[11px]">แผนก</TableHead>
-                        <TableHead className="w-12 text-center font-semibold text-[11px]">ปี</TableHead>
-                        <TableHead className="w-32 font-semibold text-[11px]">เลขที่ใบกำกับ</TableHead>
-                        <TableHead className="w-28 text-right font-semibold text-[11px]">จำนวนเงิน</TableHead>
-                        <TableHead className="w-28 text-right font-semibold text-[11px]">ยอดหนี้คงเหลือ</TableHead>
-                        <TableHead className="w-28 text-right font-semibold text-[11px] text-blue-600">ยอดตัดจ่าย</TableHead>
-                        <TableHead className="w-20 text-right font-semibold text-[11px]">ส่วนลด</TableHead>
-                        <TableHead className="w-20 text-right font-semibold text-[11px]">มัดจำ</TableHead>
-                        <TableHead className="w-16 text-center font-semibold text-[11px]">V.A.T.</TableHead>
-                        <TableHead className="w-28 font-semibold text-[11px]">ประเภทเงินได้</TableHead>
-                        <TableHead className="w-14 text-center font-semibold text-[11px]">(%)</TableHead>
-                        <TableHead className="w-16 text-center font-semibold text-[11px]">ภ.ง.ด.</TableHead>
-                        <TableHead className="w-28 text-right font-semibold text-[11px] text-emerald-600">ยอดจ่ายสุทธิ</TableHead>
+                        <TableHead className="w-9 text-center font-bold text-[11px] px-1 py-1">เลือก</TableHead>
+                        <TableHead className="w-11 text-center font-semibold text-[11px] px-1 py-1">แผนก</TableHead>
+                        <TableHead className="w-9 text-center font-semibold text-[11px] px-1 py-1">ปี</TableHead>
+                        <TableHead className="w-26 font-semibold text-[11px] px-1.5 py-1">เลขที่ใบกำกับ</TableHead>
+                        <TableHead className="w-24 text-right font-semibold text-[11px] px-1.5 py-1">จำนวนเงิน</TableHead>
+                        <TableHead className="w-24 text-right font-semibold text-[11px] px-1.5 py-1">ยอดหนี้คงเหลือ</TableHead>
+                        <TableHead className="w-26 text-right font-semibold text-[11px] text-blue-600 px-1.5 py-1">ยอดตัดจ่าย</TableHead>
+                        <TableHead className="w-16 text-right font-semibold text-[11px] px-1 py-1">ส่วนลด</TableHead>
+                        <TableHead className="w-16 text-right font-semibold text-[11px] px-1 py-1">มัดจำ</TableHead>
+                        <TableHead className="w-11 text-center font-semibold text-[11px] px-1 py-1">V.A.T.</TableHead>
+                        <TableHead className="w-44 font-semibold text-[11px] px-1.5 py-1">ประเภทเงินได้</TableHead>
+                        <TableHead className="w-9 text-center font-semibold text-[11px] px-1 py-1">(%)</TableHead>
+                        <TableHead className="w-10 text-center font-semibold text-[11px] px-1 py-1">ภ.ง.ด.</TableHead>
+                        <TableHead className="w-24 text-right font-semibold text-[11px] text-emerald-600 px-1.5 py-1">ยอดจ่ายสุทธิ</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -1927,7 +1928,7 @@ export default function APM210CPage() {
                               )}
                             >
                               {/* 1. Checkbox */}
-                              <TableCell className="text-center py-1">
+                              <TableCell className="text-center px-1 py-1">
                                 <input
                                   type="checkbox"
                                   checked={inv.selected}
@@ -1937,74 +1938,63 @@ export default function APM210CPage() {
                               </TableCell>
 
                               {/* 2. Dept */}
-                              <TableCell className="text-center font-mono py-1">
+                              <TableCell className="text-center font-mono px-1 py-1">
                                 {inv.dept_code}
                               </TableCell>
 
                               {/* 3. Year */}
-                              <TableCell className="text-center font-mono py-1 text-muted-foreground">
+                              <TableCell className="text-center font-mono px-1 py-1 text-muted-foreground">
                                 {inv.fiscal_year}
                               </TableCell>
 
                               {/* 4. Invoice No */}
-                              <TableCell className="font-mono font-bold text-blue-600 dark:text-blue-400 py-1">
+                              <TableCell className="font-mono font-bold text-blue-600 dark:text-blue-400 px-1.5 py-1">
                                 {inv.invoice_no}
                               </TableCell>
 
                               {/* 5. Gross Amount */}
-                              <TableCell className="text-right font-mono py-1">
+                              <TableCell className="text-right font-mono px-1.5 py-1">
                                 {formatCurrency(inv.amount)}
                               </TableCell>
 
                               {/* 6. Balance */}
-                              <TableCell className="text-right font-mono text-muted-foreground py-1">
+                              <TableCell className="text-right font-mono text-muted-foreground px-1.5 py-1">
                                 {formatCurrency(inv.balance)}
                               </TableCell>
 
-                              {/* 7. Amount to pay (editable input) */}
-                              <TableCell className="text-right py-1">
-                                <Input
-                                  type="number"
-                                  step="0.01"
+                              {/* 7. Amount to pay (editable input with AS/400 edit code) */}
+                              <TableCell className="text-right px-1.5 py-1">
+                                <AS400AmountInput
                                   value={inv.amount_to_pay}
-                                  onChange={(e) => handleUpdateInvoiceAmount(idx, parseFloat(e.target.value) || 0)}
-                                  onFocus={(e) => e.target.select()}
-                                  className="h-6 w-24 text-right font-mono font-bold text-blue-700 bg-white dark:bg-slate-900 border-blue-200 text-xs px-1.5 ml-auto"
+                                  onChange={(amt) => handleUpdateInvoiceAmount(idx, amt)}
+                                  className="h-6 w-full text-right font-mono font-bold text-blue-700 dark:text-blue-400 bg-white dark:bg-slate-900 border-blue-300 dark:border-blue-700 text-xs px-1"
                                 />
                               </TableCell>
 
                               {/* 8. Discount */}
-                              <TableCell className="text-right py-1">
-                                <Input
-                                  type="number"
-                                  step="0.01"
+                              <TableCell className="text-right px-1 py-1">
+                                <AS400AmountInput
                                   value={inv.discount || 0}
-                                  onChange={(e) => {
-                                    const disc = parseFloat(e.target.value) || 0
+                                  onChange={(disc) => {
                                     setSubfileInvoices(prev => prev.map((item, i) => i === idx ? { ...item, discount: disc, net_amount: item.amount_to_pay - disc - (item.prepaid || 0) - item.wht_amount } : item))
                                   }}
-                                  onFocus={(e) => e.target.select()}
-                                  className="h-6 w-16 text-right font-mono text-xs px-1 ml-auto"
+                                  className="h-6 w-full text-right font-mono text-xs px-1 bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700"
                                 />
                               </TableCell>
 
                               {/* 9. Prepaid */}
-                              <TableCell className="text-right py-1">
-                                <Input
-                                  type="number"
-                                  step="0.01"
+                              <TableCell className="text-right px-1 py-1">
+                                <AS400AmountInput
                                   value={inv.prepaid || 0}
-                                  onChange={(e) => {
-                                    const prep = parseFloat(e.target.value) || 0
+                                  onChange={(prep) => {
                                     setSubfileInvoices(prev => prev.map((item, i) => i === idx ? { ...item, prepaid: prep, net_amount: item.amount_to_pay - (item.discount || 0) - prep - item.wht_amount } : item))
                                   }}
-                                  onFocus={(e) => e.target.select()}
-                                  className="h-6 w-16 text-right font-mono text-xs px-1 ml-auto"
+                                  className="h-6 w-full text-right font-mono text-xs px-1 bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700"
                                 />
                               </TableCell>
 
                               {/* 10. VAT Flag */}
-                              <TableCell className="text-center font-mono py-1">
+                              <TableCell className="text-center font-mono px-1 py-1">
                                 <select
                                   value={inv.vat_flag}
                                   onChange={(e) => {
@@ -2012,7 +2002,7 @@ export default function APM210CPage() {
                                     const vatAmt = vFlag === "Y" ? Math.round(inv.amount_to_pay * 7 / 107 * 100) / 100 : 0
                                     setSubfileInvoices(prev => prev.map((item, i) => i === idx ? { ...item, vat_flag: vFlag, vat_amount: vatAmt } : item))
                                   }}
-                                  className="h-6 bg-background border border-border rounded text-[11px] px-1"
+                                  className="h-6 w-full bg-background border border-border rounded text-[11px] px-0.5 text-center font-mono"
                                 >
                                   <option value="Y">Y</option>
                                   <option value="N">N</option>
@@ -2020,7 +2010,7 @@ export default function APM210CPage() {
                               </TableCell>
 
                               {/* 11. Income Type */}
-                              <TableCell className="py-1">
+                              <TableCell className="px-1.5 py-1">
                                 <select
                                   value={inv.wht_type_code}
                                   onChange={(e) => {
@@ -2037,27 +2027,30 @@ export default function APM210CPage() {
                                       net_amount: item.amount_to_pay - (item.discount || 0) - (item.prepaid || 0) - wht
                                     } : item))
                                   }}
-                                  className="h-6 w-full bg-background border border-border rounded text-[11px] px-1"
+                                  title={inv.wht_type_name || "-- ไม่ระบุ --"}
+                                  className="h-6 w-full bg-background border border-border rounded text-[11px] px-1 font-medium truncate"
                                 >
                                   <option value="">-- ไม่ระบุ --</option>
                                   {lookups.wht_types.map(t => (
-                                    <option key={t.code} value={t.code}>{t.name} ({t.rate}%)</option>
+                                    <option key={t.code} value={t.code}>
+                                      {t.code ? `${t.code} — ` : ""}{t.name} ({t.rate}%)
+                                    </option>
                                   ))}
                                 </select>
                               </TableCell>
 
                               {/* 12. Rate */}
-                              <TableCell className="text-center font-mono py-1 text-muted-foreground">
+                              <TableCell className="text-center font-mono px-1 py-1 text-muted-foreground">
                                 {inv.wht_rate > 0 ? `${inv.wht_rate}%` : "-"}
                               </TableCell>
 
                               {/* 13. PND */}
-                              <TableCell className="text-center font-mono py-1 text-muted-foreground">
+                              <TableCell className="text-center font-mono px-1 py-1 text-muted-foreground">
                                 {inv.wht_type_code ? (inv.fiscal_year >= 20 ? "53" : "3") : "-"}
                               </TableCell>
 
                               {/* 14. Net Amount */}
-                              <TableCell className="text-right font-mono font-bold text-emerald-600 dark:text-emerald-400 py-1">
+                              <TableCell className="text-right font-mono font-bold text-emerald-600 dark:text-emerald-400 px-1.5 py-1">
                                 {formatCurrency(inv.net_amount)}
                               </TableCell>
                             </TableRow>
@@ -2071,8 +2064,8 @@ export default function APM210CPage() {
 
               {/* Tab 2 Content: ตารางการลงบัญชีแยกประเภท (G/L) */}
               {formTab === "gl" && (
-                <div className="flex-1 min-h-0 overflow-auto">
-                  <Table>
+                <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden">
+                  <Table containerClassName="overflow-x-hidden overflow-y-visible">
                     <TableHeader className="sticky top-0 bg-muted/95 backdrop-blur z-10 border-b border-border">
                       <TableRow className="h-7 hover:bg-transparent">
                         <TableHead className="w-12 text-center font-semibold text-[11px]">ลำดับ</TableHead>
