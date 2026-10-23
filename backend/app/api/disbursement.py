@@ -2832,23 +2832,7 @@ def get_apm270c_payments(
                 MAX(NULLIF(TRIM(CAST(r."RGDRT1" AS TEXT)), '0')) AS cheque_no,
                 COALESCE(
                     NULLIF(MAX(r."RSDRT1"), 0),
-                    MAX(rt3."DNORT3"),
-                    (
-                        SELECT a."DNORT3"
-                        FROM iszdta."BIKRT3" a
-                        WHERE TRIM(a."VNORT3") = TRIM(r."VNORT1")
-                          AND a."DCDRT3" = '176'
-                          AND (
-                              a."RGDRT3" = r."DNORT1"
-                              OR ROUND(a."AMTRT3" - COALESCE(a."VAMRT3", 0), 2) = ROUND(COALESCE(
-                                    NULLIF(SUM(CASE WHEN TRIM(r."DCDRT1") IN ('176', '171', '251', '253', '254') THEN r."AMTRT1" ELSE 0 END), 0),
-                                    SUM(r."AMTRT1"),
-                                    0
-                              ), 2)
-                          )
-                        ORDER BY a."IDTRT3" DESC, a."DNORT3" DESC
-                        LIMIT 1
-                    )
+                    MAX(rt3."DNORT3")
                 ) AS ref_approval_no,
                 STRING_AGG(DISTINCT NULLIF(TRIM(r."RDNRT1"), ''), ', ') AS ref_invoices,
                 MAX(TRIM(r."NARRT1")) AS narrative,
@@ -2868,8 +2852,8 @@ def get_apm270c_payments(
             FROM iszdta."BIKRT1" r
             LEFT JOIN iszdta."BIKVM1" v ON TRIM(r."VNORT1") = TRIM(v."VNOVM1")
             LEFT JOIN iszdta."BIKCDE" bk ON bk."CIDCDE" = 'BK' AND TRIM(bk."CNOCDE") = TRIM(r."BAKRT1")
-            LEFT JOIN iszdta."BIKRT3" rt3 ON r."DNORT1" = rt3."RGDRT3" AND rt3."DCDRT3" = '176'
-            GROUP BY TRIM(r."CMPRT1"), TRIM(r."BRNRT1"), r."DNORT1", TRIM(r."VNORT1"), TRIM(r."BAKRT1")
+            LEFT JOIN iszdta."BIKRT3" rt3 ON ((r."DNORT1" = rt3."RGDRT3") OR (COALESCE(r."RSDRT1", 0) > 0 AND r."RSDRT1" = rt3."DNORT3")) AND rt3."DCDRT3" = '176'
+            GROUP BY r."CMPRT1", r."BRNRT1", r."DNORT1", r."VNORT1", r."BAKRT1"
         )
     """
 
