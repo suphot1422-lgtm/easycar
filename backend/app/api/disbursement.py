@@ -2761,6 +2761,56 @@ def get_apm270c_vendor_approved_vouchers(
         if bk_row and bk_row["bank_name"]:
             default_bank_name = bk_row["bank_name"].strip()
 
+    # 3. Fetch GL entries from GSKGT2 for all approved vouchers to serve as templates
+    gl_templates: Dict[int, List[Dict[str, Any]]] = {}
+    all_v_nos = list({int(v["voucher_no"]) for v in approved_vouchers if v.get("voucher_no")})
+    if all_v_nos:
+        gt_sql = text("""
+            SELECT 
+                g."DNOGT2" AS voucher_no,
+                COALESCE(g."SEQGT2", 1) AS seq_no,
+                TRIM(g."PFXGT2") AS prefix_code,
+                CONCAT(TRIM(g."AGPGT2"), '-', TRIM(g."ASGGT2"), '-', TRIM(g."ATPGT2"), '-', TRIM(g."ARNGT2")) AS account_code,
+                COALESCE(TRIM(a."TNMAC1"), TRIM(g."NARGT2"), '') AS account_name,
+                TRIM(g."DCRGT2") AS debit_credit,
+                COALESCE(g."AMTGT2", 0) AS amount,
+                TRIM(g."NARGT2") AS narrative
+            FROM iszdta."GSKGT2" g
+            LEFT JOIN (
+                SELECT "CMPAC1", "AGPAC1", "ASGAC1", "ATPAC1", "ARNAC1", MAX("TNMAC1") AS "TNMAC1"
+                FROM iszdta."GSKAC1"
+                GROUP BY "CMPAC1", "AGPAC1", "ASGAC1", "ATPAC1", "ARNAC1"
+            ) a ON 
+                g."CMPGT2" = a."CMPAC1" AND 
+                g."AGPGT2" = a."AGPAC1" AND 
+                g."ASGGT2" = a."ASGAC1" AND 
+                g."ATPGT2" = a."ATPAC1" AND 
+                g."ARNGT2" = a."ARNAC1"
+            WHERE g."DNOGT2" IN :v_nos
+            ORDER BY g."DNOGT2" ASC, g."SEQGT2" ASC
+        """)
+        gt_rows = db.execute(gt_sql, {"v_nos": tuple(all_v_nos)}).mappings().fetchall()
+        for r in gt_rows:
+            v_key = int(r["voucher_no"])
+            if v_key not in gl_templates:
+                gl_templates[v_key] = []
+            dcr = (r["debit_credit"] or "D").upper()
+            amt = float(r["amount"])
+            pfx = r["prefix_code"] or "00-00"
+            if len(pfx) == 4 and "-" not in pfx:
+                pfx = f"{pfx[:2]}-{pfx[2:]}"
+            desc = r["narrative"] or r["account_name"] or ""
+            gl_templates[v_key].append({
+                "seq_no": int(r["seq_no"]),
+                "prefix_code": pfx,
+                "account_code": r["account_code"] or "",
+                "account_name": r["account_name"] or desc,
+                "description": desc,
+                "debit_credit": dcr,
+                "amount": amt,
+                "narrative": desc,
+            })
+
     return {
         "vendor_code": clean_vno,
         "vendor_name": vendor_name,
@@ -2772,6 +2822,7 @@ def get_apm270c_vendor_approved_vouchers(
         "payin_type": default_payin,
         "approved_vouchers": approved_vouchers,
         "invoices": invoices,
+        "gl_templates": gl_templates,
         "total_amount": round(total_invoice_amt, 2),
         "total_wht": round(total_wht_amt, 2),
         "net_amount": round(total_balance_amt, 2)

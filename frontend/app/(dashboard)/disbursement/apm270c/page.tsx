@@ -1,6 +1,6 @@
 "use client"
 
-import React, { useState, useEffect, useMemo, useCallback } from "react"
+import React, { useState, useEffect, useMemo, useCallback, useRef } from "react"
 import { useRouter } from "next/navigation"
 import {
   Search,
@@ -290,6 +290,7 @@ export default function APM270CPage() {
   const [loadingPendingVouchers, setLoadingPendingVouchers] = useState(false)
   const [glLines, setGlLines] = useState<GLEntry[]>([])
   const [glSearchText, setGlSearchText] = useState("")
+  const voucherGlTemplatesRef = useRef<Map<number, any[]>>(new Map())
 
   const glTotals = useMemo(() => {
     let debit = 0
@@ -391,96 +392,271 @@ export default function APM270CPage() {
     }
   }, [subfileInvoices])
 
-  // ── Auto-regenerate GL distribution when Bank, Payment Amount, or Cheque No changes ──
-  // Per user instruction: "ตัว gl ตัองเป็นตัวเดียวกับใบอนุมัติจ่าย ตามภาพที่ 1 ไม่ต้องคำนวณใหม่ เอามาลงได้เลย"
-  const updateAutoGL = useCallback((netAmount: number, bank: string, cheque: string, payee: string, whtAmount: number = 0) => {
-    // If referencing an approval voucher and GL lines already loaded, do not overwrite with dummy entries
-    if (formRefApprovalNo && glLines.length > 0) {
-      const bankItem = banks.find(b => b.code === bank)
-      const bankDesc = bankItem ? bankItem.name : "C/A-ไทยพาณิชย์"
-      setGlLines(prev => prev.map(g => {
-        if (g.debit_credit === "C" && ((g.account_code || "").includes("0-2-") || (g.account_code || "").includes("1-1-"))) {
-          return { ...g, account_name: bankDesc, description: bankDesc, cheque_no: cheque || g.cheque_no }
-        }
-        return g
-      }))
-      return
+  // ── Multi-Voucher GL Builder & Synchronization (Rule 45) ──
+  // Per user instruction & AS/400 APM270 standard:
+  // When multiple approval vouchers (reserved_no) exist in subfileInvoices,
+  // do NOT collapse them into 1 lump-sum debit line.
+  // Instead, generate separate GL debit & WHT lines grouped by each approval voucher (reserved_no),
+  // preserving approval voucher account codes/names from GSKGT2 templates or existing inputs,
+  // followed by a single balancing Credit to Bank/Cheque.
+  const buildMultiVoucherGL = useCallback((
+    invoices: InvoiceLine[],
+    bankCode: string,
+    chequeNo: string,
+    bankList: { code: string; name: string; full_label?: string; account_code?: string }[],
+    existingGlLines: GLEntry[],
+    voucherTemplates: Map<number, any[]>
+  ): GLEntry[] => {
+    const activeInvoices = invoices.filter(inv => inv.selected && (inv.amount_to_pay || 0) > 0)
+    if (activeInvoices.length === 0) {
+      return []
     }
 
-    const entries: GLEntry[] = [
-      {
-        seq_no: 1,
-        line_no: 1,
-        prefix_code: "00-01",
-        account_code: "5-3-01-00",
-        account_name: "เจ้าหนี้การค้า",
-        description: "เจ้าหนี้การค้า",
-        cheque_no: "",
-        debit_credit: "D",
-        amount: netAmount + whtAmount,
-        narrative: "เจ้าหนี้การค้า",
-        status: "A"
+    // Group by reserved_no preserving original order in subfileInvoices
+    const voucherOrder: number[] = []
+    const groups = new Map<number, {
+      reserved_no: number
+      dept_code: string
+      gross: number
+      wht: number
+      net: number
+    }>()
+
+    activeInvoices.forEach(inv => {
+      const rNo = Number(inv.reserved_no) || 0
+      if (!groups.has(rNo)) {
+        voucherOrder.push(rNo)
+        groups.set(rNo, {
+          reserved_no: rNo,
+          dept_code: inv.dept_code || "01",
+          gross: 0,
+          wht: 0,
+          net: 0
+        })
       }
-    ]
+      const g = groups.get(rNo)!
+      g.gross += Number(inv.amount_to_pay || 0)
+      g.wht += Number(inv.wht_amount || 0)
+      g.net += Number(inv.net_amount || 0)
+    })
 
-    if (whtAmount > 0) {
-      entries.push({
-        seq_no: 2,
-        line_no: 2,
-        prefix_code: "00-00",
-        account_code: "2-1-31-00",
-        account_name: "ภาษีหัก ณ ที่จ่าย ภ.ง.ด. B",
-        description: "ภาษีหัก ณ ที่จ่าย ภ.ง.ด. B",
-        cheque_no: "",
-        debit_credit: "C",
-        amount: whtAmount,
-        narrative: "ภาษีหัก ณ ที่จ่าย ภ.ง.ด. B",
-        status: "A"
+    const newEntries: GLEntry[] = []
+
+    voucherOrder.forEach(rNo => {
+      const g = groups.get(rNo)!
+      const rNoStr = formatDocNo6(rNo)
+      const grossAmt = Math.round(g.gross * 100) / 100
+      const whtAmt = Math.round(g.wht * 100) / 100
+
+      // Look for existing debit line matching this voucher number in narrative or description
+      let existingDebit = existingGlLines.find(gl =>
+        gl.debit_credit === "D" && (
+          (gl.narrative && (gl.narrative.includes(rNoStr) || gl.narrative.includes(String(rNo)))) ||
+          (gl.description && (gl.description.includes(rNoStr) || gl.description.includes(String(rNo))))
+        )
+      )
+
+      // Fallback: If only 1 voucher in total and 1 debit line exists, match it
+      if (!existingDebit && voucherOrder.length === 1) {
+        existingDebit = existingGlLines.find(gl => gl.debit_credit === "D")
+      }
+
+      const templateList = voucherTemplates.get(rNo) || []
+      const templateDebits = templateList.filter(t => (t.debit_credit || "D").toUpperCase() === "D")
+
+      if (existingDebit) {
+        newEntries.push({
+          ...existingDebit,
+          seq_no: newEntries.length + 1,
+          line_no: newEntries.length + 1,
+          amount: grossAmt,
+          narrative: existingDebit.narrative && existingDebit.narrative.includes(rNoStr)
+            ? existingDebit.narrative
+            : `${existingDebit.account_name || "เจ้าหนี้การค้า"} (ใบอนุมัติ #${rNoStr})`
+        })
+      } else if (templateDebits.length > 0) {
+        // Use GL template from APM260 (GSKGT2)
+        const tmplTot = templateDebits.reduce((sum, item) => sum + (Number(item.amount) || 0), 0)
+        templateDebits.forEach(t => {
+          const lineAmt = tmplTot > 0 && templateDebits.length > 1
+            ? Math.round((Number(t.amount || 0) / tmplTot) * grossAmt * 100) / 100
+            : grossAmt
+
+          newEntries.push({
+            seq_no: newEntries.length + 1,
+            line_no: newEntries.length + 1,
+            prefix_code: t.prefix_code || `00-${g.dept_code || "01"}`,
+            account_code: t.account_code || "5-3-01-00",
+            account_name: t.account_name || "เจ้าหนี้การค้า-รถยนต์",
+            description: t.description || t.account_name || "เจ้าหนี้การค้า",
+            cheque_no: "",
+            debit_credit: "D",
+            amount: lineAmt,
+            narrative: `${t.account_name || "เจ้าหนี้การค้า"} (ใบอนุมัติ #${rNoStr})`,
+            status: "A"
+          })
+        })
+      } else {
+        // Standard Debit line for this voucher
+        newEntries.push({
+          seq_no: newEntries.length + 1,
+          line_no: newEntries.length + 1,
+          prefix_code: `00-${g.dept_code || "01"}`,
+          account_code: "5-3-01-00",
+          account_name: "เจ้าหนี้การค้า",
+          description: "เจ้าหนี้การค้า",
+          cheque_no: "",
+          debit_credit: "D",
+          amount: grossAmt,
+          narrative: `เจ้าหนี้การค้า (ใบอนุมัติ #${rNoStr})`,
+          status: "A"
+        })
+      }
+
+      // WHT line for this voucher if whtAmt > 0
+      if (whtAmt > 0) {
+        let existingWht = existingGlLines.find(gl =>
+          gl.debit_credit === "C" &&
+          ((gl.account_code || "").includes("2-1-31") || (gl.narrative || "").includes("ภาษี")) &&
+          ((gl.narrative && (gl.narrative.includes(rNoStr) || gl.narrative.includes(String(rNo)))) ||
+           (gl.description && (gl.description.includes(rNoStr) || gl.description.includes(String(rNo)))))
+        )
+
+        if (!existingWht && voucherOrder.length === 1) {
+          existingWht = existingGlLines.find(gl =>
+            gl.debit_credit === "C" &&
+            ((gl.account_code || "").includes("2-1-31") || (gl.narrative || "").includes("ภาษี"))
+          )
+        }
+
+        if (existingWht) {
+          newEntries.push({
+            ...existingWht,
+            seq_no: newEntries.length + 1,
+            line_no: newEntries.length + 1,
+            amount: whtAmt,
+            narrative: existingWht.narrative && existingWht.narrative.includes(rNoStr)
+              ? existingWht.narrative
+              : `${existingWht.account_name || "ภาษีเงินได้หัก ณ ที่จ่าย"} (ใบอนุมัติ #${rNoStr})`
+          })
+        } else {
+          newEntries.push({
+            seq_no: newEntries.length + 1,
+            line_no: newEntries.length + 1,
+            prefix_code: "00-00",
+            account_code: "2-1-31-00",
+            account_name: "ภาษีเงินได้หัก ณ ที่จ่ายรอนำส่ง",
+            description: "ภาษีเงินได้หัก ณ ที่จ่ายรอนำส่ง",
+            cheque_no: "",
+            debit_credit: "C",
+            amount: whtAmt,
+            narrative: `ภาษีหัก ณ ที่จ่าย (ใบอนุมัติ #${rNoStr})`,
+            status: "A"
+          })
+        }
+      }
+    })
+
+    // Preserve any custom user-added lines (not voucher debits, not voucher WHTs, not bank credit)
+    const customLines = existingGlLines.filter(gl => {
+      const isVoucherDebit = gl.debit_credit === "D" && voucherOrder.some(rNo => {
+        const rStr = formatDocNo6(rNo)
+        return (gl.narrative && (gl.narrative.includes(rStr) || gl.narrative.includes(String(rNo))))
       })
-    }
+      if (isVoucherDebit) return false
 
-    const bankItem = banks.find(b => b.code === bank)
-    const bankDesc = bankItem ? bankItem.name : "C/A-ไทยพาณิชย์"
-    entries.push({
-      seq_no: entries.length + 1,
-      line_no: entries.length + 1,
-      prefix_code: "00-00",
-      account_code: "0-2-11-10",
+      const isVoucherWht = gl.debit_credit === "C" && ((gl.account_code || "").includes("2-1-31") || (gl.narrative || "").includes("ภาษี")) && voucherOrder.some(rNo => {
+        const rStr = formatDocNo6(rNo)
+        return (gl.narrative && (gl.narrative.includes(rStr) || gl.narrative.includes(String(rNo))))
+      })
+      if (isVoucherWht) return false
+
+      const isBankCredit = gl.debit_credit === "C" && !((gl.account_code || "").includes("2-1-31") || (gl.narrative || "").includes("ภาษี")) &&
+        ((gl.account_code || "").includes("0-2-") || (gl.account_code || "").includes("1-1-") ||
+         (gl.account_name || "").includes("SCB") || (gl.account_name || "").includes("C/A") ||
+         (gl.account_name || "").includes("CU-") || (gl.cheque_no || "").length > 0)
+      if (isBankCredit) return false
+
+      return true
+    })
+
+    customLines.forEach(cl => {
+      newEntries.push({
+        ...cl,
+        seq_no: newEntries.length + 1,
+        line_no: newEntries.length + 1
+      })
+    })
+
+    // Balancing Bank Credit Line
+    const matchedBank = bankList.find(b => b.code === bankCode)
+    const bankDesc = matchedBank ? matchedBank.name : "CU-ไทยพาณิชย์ 523-3-03824-6"
+    const bankAccount = matchedBank?.account_code || (bankCode === "SCB" ? "0-2-13-10" : "0-2-11-10")
+
+    const existingBank = existingGlLines.find(gl =>
+      gl.debit_credit === "C" &&
+      !((gl.account_code || "").includes("2-1-31") || (gl.narrative || "").includes("ภาษี")) &&
+      ((gl.account_code || "").includes("0-2-") || (gl.account_code || "").includes("1-1-") ||
+       (gl.account_name || "").includes("SCB") || (gl.account_name || "").includes("C/A") ||
+       (gl.account_name || "").includes("CU-") || (gl.cheque_no || "").length > 0)
+    )
+
+    const totalGross = newEntries.filter(e => e.debit_credit === "D").reduce((s, e) => s + e.amount, 0)
+    const totalWht = newEntries.filter(e => e.debit_credit === "C").reduce((s, e) => s + e.amount, 0)
+    const totalNet = Math.max(0, Math.round((totalGross - totalWht) * 100) / 100)
+
+    newEntries.push({
+      seq_no: newEntries.length + 1,
+      line_no: newEntries.length + 1,
+      prefix_code: existingBank?.prefix_code || "00-00",
+      account_code: existingBank?.account_code || bankAccount,
       account_name: bankDesc,
       description: bankDesc,
-      cheque_no: cheque || "",
+      cheque_no: chequeNo || existingBank?.cheque_no || "",
       debit_credit: "C",
-      amount: netAmount,
+      amount: totalNet,
       narrative: bankDesc,
       status: "A"
     })
 
-    setGlLines(entries)
-  }, [banks, formRefApprovalNo, glLines.length])
+    return newEntries.map((entry, idx) => ({
+      ...entry,
+      seq_no: idx + 1,
+      line_no: idx + 1
+    }))
+  }, [])
 
-  // Sync formPaymentAmount with totals.net and keep GL in balance
+  // ── Auto-regenerate GL distribution when Bank, Payment Amount, or Cheque No changes ──
+  const updateAutoGL = useCallback((netAmount?: number, bank?: string, cheque?: string, payee?: string, whtAmount?: number) => {
+    const targetBank = bank || formBankCode
+    const targetCheque = cheque !== undefined ? cheque : formChequeNo
+    setGlLines(prev => buildMultiVoucherGL(
+      subfileInvoices,
+      targetBank,
+      targetCheque,
+      banks,
+      prev,
+      voucherGlTemplatesRef.current
+    ))
+  }, [subfileInvoices, formBankCode, formChequeNo, banks, buildMultiVoucherGL])
+
+  // Sync formPaymentAmount with totals.net and keep GL in balance per approval voucher
   useEffect(() => {
     if (viewMode === "form") {
       setFormPaymentAmount(totals.net)
-      if (!isEditMode && !formRefApprovalNo && glLines.length === 0) {
-        updateAutoGL(totals.net, formBankCode, formChequeNo, formVendorName, totals.wht)
-      } else if (glLines.length > 0) {
-        // Automatically sync GL amounts when items are added/removed in both Create and Edit mode
-        setGlLines(prev => prev.map(g => {
-          if (g.debit_credit === "D") {
-            return { ...g, amount: totals.gross }
-          }
-          if (g.debit_credit === "C" && ((g.account_code || "").includes("2-1-31") || (g.account_name || "").includes("ภาษี") || (g.narrative || "").includes("ภาษี"))) {
-            return { ...g, amount: totals.wht }
-          }
-          if (g.debit_credit === "C" && ((g.account_code || "").includes("0-2-") || (g.account_code || "").includes("1-1-") || (g.cheque_no || "").length > 0 || (g.account_name || "").includes("SCB") || (g.account_name || "").includes("C/A") || (g.account_name || "").includes("CU-"))) {
-            return { ...g, amount: totals.net }
-          }
-          return g
-        }))
+      const activeInvs = subfileInvoices.filter(i => i.selected && (i.amount_to_pay || 0) > 0)
+      if (activeInvs.length > 0) {
+        setGlLines(prev => buildMultiVoucherGL(
+          subfileInvoices,
+          formBankCode,
+          formChequeNo,
+          banks,
+          prev,
+          voucherGlTemplatesRef.current
+        ))
       }
     }
-  }, [totals, formBankCode, formChequeNo, formVendorName, viewMode, isEditMode, formRefApprovalNo, glLines.length, updateAutoGL])
+  }, [subfileInvoices, totals.net, formBankCode, formChequeNo, banks, viewMode, buildMultiVoucherGL])
 
   // ── Fetch Payments List ──
   const fetchPayments = useCallback(async () => {
@@ -581,6 +757,14 @@ export default function APM270CPage() {
 
         if (Array.isArray(data.approved_vouchers) && data.approved_vouchers.length > 0) {
           setFormRefApprovalNo(String(data.approved_vouchers[0].voucher_no))
+        }
+
+        if (data.gl_templates && typeof data.gl_templates === "object") {
+          Object.entries(data.gl_templates).forEach(([vNoStr, glEntries]) => {
+            if (Array.isArray(glEntries)) {
+              voucherGlTemplatesRef.current.set(Number(vNoStr), glEntries)
+            }
+          })
         }
 
         if (Array.isArray(data.invoices) && data.invoices.length > 0) {
@@ -841,6 +1025,32 @@ export default function APM270CPage() {
 
     setAvailablePendingVouchers(prev => prev.filter(p => !dialogSelectedVoucherKeys.has(`${p.reserved_no}_${p.invoice_no}`)))
     setAddVoucherDialogOpen(false)
+
+    // Pre-fetch GL template for any newly added voucher not yet cached
+    const newlyAddedVNos = Array.from(new Set(newlyAdded.map(v => Number(v.reserved_no))))
+    newlyAddedVNos.forEach(async (vNo) => {
+      if (!voucherGlTemplatesRef.current.has(vNo)) {
+        try {
+          const res = await fetch(`${API_BASE}/api/v1/disbursement/apm270c/approved-vouchers/${vNo}/detail`)
+          if (res.ok) {
+            const data = await res.json()
+            if (Array.isArray(data.gl_entries) && data.gl_entries.length > 0) {
+              voucherGlTemplatesRef.current.set(vNo, data.gl_entries)
+              setGlLines(prev => buildMultiVoucherGL(
+                [...subfileInvoices, ...newlyAdded],
+                formBankCode,
+                formChequeNo,
+                banks,
+                prev,
+                voucherGlTemplatesRef.current
+              ))
+            }
+          }
+        } catch (e) {
+          console.error("Error loading GL template for voucher", vNo, e)
+        }
+      }
+    })
   }
 
   // ── Load Approved Voucher Detail and Auto-fill ──
@@ -861,8 +1071,9 @@ export default function APM270CPage() {
         if (data.payin_type) setFormPayinType(data.payin_type)
         if (data.narrative) setFormNarrative(data.narrative)
 
+        let targetInvoices: InvoiceLine[] = []
         if (Array.isArray(data.invoices) && data.invoices.length > 0) {
-          const mapped = data.invoices.map((inv: any, idx: number) => {
+          targetInvoices = data.invoices.map((inv: any, idx: number) => {
             const bal = Number(inv.balance_amount || inv.invoice_amount || 0)
             const w = Number(inv.wht_amount || 0)
             const net = Math.max(0, bal - w)
@@ -884,10 +1095,10 @@ export default function APM270CPage() {
               net_amount: net
             }
           })
-          setSubfileInvoices(mapped)
+          setSubfileInvoices(targetInvoices)
         } else {
           const amt = data.approved_amount || 0
-          setSubfileInvoices([
+          targetInvoices = [
             {
               selected: true,
               seq_no: 1,
@@ -905,50 +1116,36 @@ export default function APM270CPage() {
               wht_amount: 0.0,
               net_amount: amt
             }
-          ])
+          ]
+          setSubfileInvoices(targetInvoices)
         }
 
-        // Copy GL directly from the approval voucher (Do not recalculate!)
-        if (Array.isArray(data.gl_entries) && data.gl_entries.length > 0) {
-          setGlLines(data.gl_entries.map((g: any, idx: number) => ({
-            seq_no: g.seq_no || idx + 1,
-            line_no: g.line_no || idx + 1,
-            prefix_code: g.prefix_code || "00-00",
-            account_code: g.account_code || "",
-            account_name: g.account_name || g.narrative || "",
-            description: g.description || g.narrative || g.account_name || "",
-            cheque_no: g.cheque_no || (g.debit_credit === "C" ? formChequeNo : ""),
-            debit_credit: (g.debit_credit || "D").toUpperCase(),
-            amount: Number(g.amount || (g.debit_credit === "D" ? g.debit : g.credit) || 0),
-            narrative: g.narrative || g.account_name || "",
-            status: g.status || "A"
-          })))
+        // Cache GL template from approval voucher and build multi-voucher GL
+        const glList = Array.isArray(data.gl_entries) && data.gl_entries.length > 0 ? data.gl_entries : []
+        if (glList.length > 0) {
+          voucherGlTemplatesRef.current.set(Number(vNo), glList)
         } else {
-          // Fallback: fetch from /apm260c/vouchers/${vNo}
           try {
             const vRes = await fetch(`${API_BASE}/api/v1/disbursement/apm260c/vouchers/${vNo}`)
             if (vRes.ok) {
               const vData = await vRes.json()
               if (Array.isArray(vData.gl_entries) && vData.gl_entries.length > 0) {
-                setGlLines(vData.gl_entries.map((g: any, idx: number) => ({
-                  seq_no: g.seq_no || idx + 1,
-                  line_no: g.line_no || idx + 1,
-                  prefix_code: g.prefix_code || "00-00",
-                  account_code: g.account_code || "",
-                  account_name: g.account_name || g.narrative || "",
-                  description: g.description || g.narrative || g.account_name || "",
-                  cheque_no: g.cheque_no || (g.debit_credit === "C" ? formChequeNo : ""),
-                  debit_credit: (g.debit_credit || "D").toUpperCase(),
-                  amount: Number(g.amount || (g.debit_credit === "D" ? g.debit : g.credit) || 0),
-                  narrative: g.narrative || g.account_name || "",
-                  status: g.status || "A"
-                })))
+                voucherGlTemplatesRef.current.set(Number(vNo), vData.gl_entries)
               }
             }
           } catch (err) {
             console.error("Fallback GL fetch failed:", err)
           }
         }
+
+        setGlLines(prev => buildMultiVoucherGL(
+          targetInvoices,
+          data.bank_code || formBankCode,
+          formChequeNo,
+          banks,
+          prev,
+          voucherGlTemplatesRef.current
+        ))
       } else {
         alert(`ไม่พบข้อมูลใบอนุมัติการจ่ายเงินเลขที่ ${vNo}`)
       }
@@ -956,7 +1153,7 @@ export default function APM270CPage() {
       console.error("Error loading approved voucher:", err)
       alert("เกิดข้อผิดพลาดในการดึงข้อมูลใบอนุมัติการจ่ายเงิน")
     }
-  }, [formChequeNo])
+  }, [formChequeNo, formBankCode, banks, buildMultiVoucherGL])
 
   // ── Open Create Mode ──
   const handleOpenCreate = () => {
@@ -2230,7 +2427,12 @@ export default function APM270CPage() {
                     onChange={(e) => {
                       const nextChq = e.target.value
                       setFormChequeNo(nextChq)
-                      setGlLines(prev => prev.map(g => ({ ...g, cheque_no: nextChq })))
+                      setGlLines(prev => prev.map(g => {
+                        if (g.debit_credit === "C" && !((g.account_code || "").includes("2-1-31") || (g.narrative || "").includes("ภาษี"))) {
+                          return { ...g, cheque_no: nextChq }
+                        }
+                        return g
+                      }))
                     }}
                     placeholder={formPaymentType === "1" ? "— จ่ายเงินสด —" : "เลขที่เช็ค"}
                     className="h-7 text-xs font-mono font-bold text-slate-800 dark:text-slate-200"
