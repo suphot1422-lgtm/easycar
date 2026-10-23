@@ -312,23 +312,32 @@ def get_disbursement_lookups(db: Session = Depends(get_db)):
                TRIM(m1."TA1VM1") AS address1, TRIM(m1."TA2VM1") AS address2,
                TRIM(m1."ZIPVM1") AS zip_code,
                TRIM(m3."TAXVM3") AS tax_id,
-               TRIM(m3."BNKVM3") AS bank_code
+               TRIM(m3."BNKVM3") AS bank_code,
+               TRIM(m3."TPIVM3") AS income_type,
+               COALESCE(m3."VPCVM3", 0) AS wht_rate,
+               COALESCE(c."VA2CDE", 0) AS pt_rate
         FROM iszdta."BIKVM1" m1
         LEFT JOIN iszdta."BIKVM3" m3 ON TRIM(m1."VNOVM1") = TRIM(m3."VNOVM3")
+        LEFT JOIN iszdta."BIKCDE" c ON c."CIDCDE" = 'PT' AND TRIM(c."CNOCDE") = TRIM(m3."TPIVM3")
         WHERE COALESCE(m1."STSVM1", 'A') = 'A'
         ORDER BY TRIM(m1."VNOVM1") ASC
     """)
-    vendors = [
-        {
+    vendors = []
+    for r in db.execute(vendors_sql):
+        raw_income = (r.income_type or "").strip()
+        raw_rate = float(r.wht_rate or 0)
+        pt_rate = float(r.pt_rate or 0)
+        final_rate = raw_rate if raw_rate > 0 else (pt_rate if raw_income and raw_income != "99" else 0.0)
+        vendors.append({
             "code": r.code, 
             "name": r.name,
             "address1": r.address1 or "",
             "address2": r.address2 or "",
             "tax_id": r.tax_id or "",
             "bank_code": r.bank_code or "",
-        } 
-        for r in db.execute(vendors_sql)
-    ]
+            "income_type": raw_income,
+            "wht_rate": final_rate,
+        })
 
     payin_types = [
         {"code": "L", "name": "L — โอนในเขต (Local)", "label": "L — โอนในเขต (Local)"},
@@ -525,7 +534,7 @@ def get_vendor_pending_invoices(
             "bank_code": r["bank_code"] or "",
         })
 
-    # Fetch vendor's master data from BIKVM1 and BIKVM3
+    # Fetch vendor's master data from BIKVM1, BIKVM3, and BIKCDE
     v_sql = text("""
         SELECT 
             TRIM(m1."TNMVM1") AS vendor_name,
@@ -534,9 +543,11 @@ def get_vendor_pending_invoices(
             TRIM(m3."TPIVM3") AS income_type,
             COALESCE(m3."VPCVM3", 0) AS wht_rate,
             TRIM(m3."TAXVM3") AS tax_id,
-            TRIM(m3."BNKVM3") AS bank_code
+            TRIM(m3."BNKVM3") AS bank_code,
+            COALESCE(c."VA2CDE", 0) AS pt_rate
         FROM iszdta."BIKVM1" m1
         LEFT JOIN iszdta."BIKVM3" m3 ON TRIM(m1."VNOVM1") = TRIM(m3."VNOVM3")
+        LEFT JOIN iszdta."BIKCDE" c ON c."CIDCDE" = 'PT' AND TRIM(c."CNOCDE") = TRIM(m3."TPIVM3")
         WHERE TRIM(m1."VNOVM1") = :vno
         LIMIT 1
     """)
@@ -545,7 +556,9 @@ def get_vendor_pending_invoices(
     address1 = (v_row["address1"] if v_row and v_row["address1"] else "").strip()
     address2 = (v_row["address2"] if v_row and v_row["address2"] else "").strip()
     default_income_type = (v_row["income_type"] if v_row and v_row["income_type"] else "").strip()
-    default_wht_rate = float(v_row["wht_rate"]) if v_row and v_row["wht_rate"] else 0.0
+    raw_wht_rate = float(v_row["wht_rate"]) if v_row and v_row["wht_rate"] else 0.0
+    pt_rate = float(v_row["pt_rate"]) if v_row and v_row["pt_rate"] else 0.0
+    default_wht_rate = raw_wht_rate if raw_wht_rate > 0 else (pt_rate if default_income_type and default_income_type != '99' else 0.0)
     tax_id = (v_row["tax_id"] if v_row and v_row["tax_id"] else "").strip()
     bank_code = (v_row["bank_code"] if v_row and v_row["bank_code"] else "").strip()
 

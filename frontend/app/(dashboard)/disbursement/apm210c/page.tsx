@@ -176,7 +176,13 @@ export default function APM210CPage() {
   const [lookups, setLookups] = useState<{
     departments: LookupItem[]
     banks: LookupItem[]
-    vendors: LookupItem[]
+    vendors: (LookupItem & {
+      tax_id?: string
+      address1?: string
+      address2?: string
+      income_type?: string
+      wht_rate?: number
+    })[]
     accounts: LookupItem[]
     wht_types: Array<{ code: string; name: string; rate: number }>
   }>({
@@ -209,8 +215,8 @@ export default function APM210CPage() {
     address2: "",
     withholding_tax_flag: "N" as "Y" | "N",
     tax_model: "1",
-    payin_type: "1", // 1 = Cash (เงินสดในมือ)
-    bank_code: "000",
+    payin_type: "1", // 1 = Cash (เงินสดในมือ) - Fixed per AS/400 APM210
+    bank_code: "000", // 000 = Cash on Hand - Fixed per AS/400 APM210
     bank_name: "เงินสดในมือ (Cash on Hand)",
     narrative: "จัดทำใบจ่ายเงินสดอ้างถึงใบกำกับภาษี/ใบเสร็จ",
   })
@@ -238,7 +244,16 @@ export default function APM210CPage() {
         setLookups({
           departments: (d.departments || []).map((dp: any) => ({ code: dp.code, name: dp.name })),
           banks: (d.banks || []).map((b: any) => ({ code: b.code, name: b.name, full_label: b.full_label })),
-          vendors: (d.vendors || []).map((v: any) => ({ code: v.code, name: v.name, extra: v.tax_id ? `เลขประจำตัวผู้เสียภาษี: ${v.tax_id}` : undefined })),
+          vendors: (d.vendors || []).map((v: any) => ({
+            code: v.code,
+            name: v.name,
+            extra: v.tax_id ? `เลขประจำตัวผู้เสียภาษี: ${v.tax_id}` : undefined,
+            tax_id: v.tax_id,
+            address1: v.address1,
+            address2: v.address2,
+            income_type: v.income_type,
+            wht_rate: v.wht_rate,
+          })),
           accounts: (d.accounts || []).map((a: any) => ({ code: a.code, name: a.name, full_label: a.full_label })),
           wht_types: d.wht_types || [],
         })
@@ -316,11 +331,16 @@ export default function APM210CPage() {
       if (res.ok) {
         const d = await res.json()
         const defCode = (d.default_income_type || "").trim()
-        const hasWht = Boolean(defCode)
+        const defRateFromApi = Number(d.default_wht_rate || 0)
+        // Withholding Tax default synced with Vendor Master (setup1/ssm120 Tab 3 / BIKVM3):
+        // If income_type is set and != '99' or wht_rate > 0 => 'Y', otherwise 'N'
+        const hasWht = (Boolean(defCode) && defCode !== "99") || defRateFromApi > 0
         const targetWhtFlag: "Y" | "N" = hasWht ? "Y" : "N"
         const defFound = lookups.wht_types?.find(t => t.code === defCode)
         const defName = defFound ? defFound.name : ""
-        const defRate = targetWhtFlag === "Y" && defFound ? (defFound.rate || 0) : (targetWhtFlag === "Y" ? (d.default_wht_rate || 0) : 0)
+        const defRate = targetWhtFlag === "Y" 
+          ? (defFound && defFound.rate ? defFound.rate : defRateFromApi)
+          : 0
 
         setFormHeader(prev => ({
           ...prev,
@@ -334,9 +354,9 @@ export default function APM210CPage() {
         const invs: InvoiceSubfileRow[] = (d.invoices || []).map((inv: any) => {
           const amt = inv.balance || inv.amount || 0
           const vat = inv.vat_flag === "Y" ? Math.round(amt * 7 / 107 * 100) / 100 : 0
-          const typeCode = defCode
-          const typeName = defName
-          const whtRate = defRate
+          const typeCode = targetWhtFlag === "Y" ? defCode : ""
+          const typeName = targetWhtFlag === "Y" ? defName : ""
+          const whtRate = targetWhtFlag === "Y" ? defRate : 0
           const wht = Math.round(amt * whtRate / 100 * 100) / 100
           const net = amt - wht
 
@@ -923,10 +943,19 @@ export default function APM210CPage() {
       setVendorFilter(item.code)
       setPage(1)
     } else if (lookupTargetField === "vendor") {
+      const vMatch = lookups.vendors.find(v => v.code === item.code)
+      const defIncome = vMatch?.income_type || ""
+      const defRate = vMatch?.wht_rate || 0
+      const hasWht = (Boolean(defIncome) && defIncome !== "99") || defRate > 0
+
       setFormHeader(prev => ({
         ...prev,
         payee_code: item.code,
         payee_name: item.name,
+        tax_id: vMatch?.tax_id || prev.tax_id,
+        address1: vMatch?.address1 || prev.address1,
+        address2: vMatch?.address2 || prev.address2,
+        withholding_tax_flag: hasWht ? "Y" : "N",
       }))
       fetchSubfileInvoices(item.code)
     } else if (lookupTargetField === "bank") {
@@ -1618,12 +1647,19 @@ export default function APM210CPage() {
                         const v = e.target.value
                         setFormHeader(p => ({ ...p, payee_code: v }))
                       }}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                          e.preventDefault()
+                          if (formHeader.payee_code.trim()) {
+                            fetchSubfileInvoices(formHeader.payee_code.trim())
+                          }
+                        }
+                      }}
                       onBlur={() => {
                         if (formHeader.payee_code.trim()) {
                           fetchSubfileInvoices(formHeader.payee_code.trim())
                         }
                       }}
-                      placeholder="เช่น 30001"
                       className="w-24 h-7 text-xs font-mono font-bold"
                     />
                     <Input
@@ -1665,16 +1701,46 @@ export default function APM210CPage() {
                 </div>
               </div>
 
-              {/* Row 3: ภาษีหัก ณ ที่จ่าย, ประเภทการโอน, ธนาคารตัดจ่าย */}
+              {/* Row 3: ภาษีหัก ณ ที่จ่าย, ประเภทการจ่าย (Fix 1 - เงินสด), ธนาคารตัดจ่าย (Fix 000 - เงินสดในมือ) */}
               <div className="grid grid-cols-1 md:grid-cols-3 gap-3 pt-1 border-t border-slate-100 dark:border-slate-800">
-                {/* ภาษีหัก ณ ที่จ่าย */}
+                {/* ภาษีหัก ณ ที่จ่าย (ซิงค์ default จาก ตั้งเจ้าหนี้ ssm120) */}
                 <div>
                   <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1 block">
                     ภาษีหัก ณ ที่จ่าย (Withholding Tax)
                   </label>
                   <select
                     value={formHeader.withholding_tax_flag}
-                    onChange={(e) => setFormHeader(p => ({ ...p, withholding_tax_flag: e.target.value as "Y" | "N" }))}
+                    onChange={(e) => {
+                      const newFlag = e.target.value as "Y" | "N"
+                      setFormHeader(p => ({ ...p, withholding_tax_flag: newFlag }))
+                      if (newFlag === "N") {
+                        setSubfileInvoices(prev => prev.map(inv => ({
+                          ...inv,
+                          wht_type_code: "",
+                          wht_type_name: "",
+                          wht_rate: 0,
+                          wht_amount: 0,
+                          net_amount: inv.amount_to_pay - (inv.discount || 0) - (inv.prepaid || 0),
+                        })))
+                      } else {
+                        const def = lookups.wht_types?.[0]
+                        if (def) {
+                          setSubfileInvoices(prev => prev.map(inv => {
+                            if (inv.wht_rate > 0) return inv
+                            const rate = def.rate || 0
+                            const wht = Math.round(inv.amount_to_pay * rate / 100 * 100) / 100
+                            return {
+                              ...inv,
+                              wht_type_code: def.code,
+                              wht_type_name: def.name,
+                              wht_rate: rate,
+                              wht_amount: wht,
+                              net_amount: inv.amount_to_pay - (inv.discount || 0) - (inv.prepaid || 0) - wht,
+                            }
+                          }))
+                        }
+                      }
+                    }}
                     className="w-full h-7 bg-background border border-border rounded px-2 py-0.5 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-rose-500"
                   >
                     <option value="N">N — ไม่หักภาษี ณ ที่จ่าย</option>
@@ -1682,46 +1748,37 @@ export default function APM210CPage() {
                   </select>
                 </div>
 
-                {/* ประเภทการจ่าย */}
+                {/* ประเภทการจ่าย (Fix: 1 - เงินสดในมือ (Cash) เสมอตาม AS/400 APM210) */}
                 <div>
-                  <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1 block">
-                    ประเภทการจ่าย (Payin Type)
-                  </label>
+                  <div className="flex justify-between items-center mb-1">
+                    <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400">
+                      ประเภทการจ่าย (Payin Type)
+                    </label>
+                    <span className="text-[10px] text-red-600 dark:text-red-400 font-medium">Fix เงินสด</span>
+                  </div>
                   <select
-                    value={formHeader.payin_type}
-                    onChange={(e) => setFormHeader(p => ({ ...p, payin_type: e.target.value }))}
-                    className="w-full h-7 bg-background border border-border rounded px-2 py-0.5 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-rose-500"
+                    disabled
+                    value="1"
+                    className="w-full h-7 bg-slate-100 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 rounded px-2 py-0.5 text-xs font-bold text-red-700 dark:text-red-400 cursor-not-allowed select-none [&:disabled]:[-webkit-text-fill-color:currentColor]"
                   >
                     <option value="1">1 — เงินสดในมือ (Cash)</option>
-                    <option value="L">L — โอนในเขต (Local)</option>
-                    <option value="R">R — โอนนอกเขต (Remittance)</option>
                   </select>
                 </div>
 
-                {/* ธนาคารตัดจ่าย */}
+                {/* ธนาคารตัดจ่าย (Fix: 000 - เงินสดในมือ (Cash on Hand) เสมอตาม AS/400 APM210) */}
                 <div>
                   <div className="flex justify-between items-center mb-1">
                     <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400">
                       ธนาคารตัดจ่าย <span className="text-rose-500">*</span>
                     </label>
-                    <span className="text-[10px] text-slate-400 font-mono">F4</span>
+                    <span className="text-[10px] text-red-600 dark:text-red-400 font-medium">Fix 000</span>
                   </div>
                   <select
-                    value={formHeader.bank_code}
-                    onChange={(e) => {
-                      const b = lookups.banks.find(x => x.code === e.target.value)
-                      setFormHeader(p => ({
-                        ...p,
-                        bank_code: e.target.value,
-                        bank_name: b ? b.name : "เงินสดในมือ"
-                      }))
-                    }}
-                    className="w-full h-7 bg-background border border-border rounded px-2 py-0.5 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-rose-500"
+                    disabled
+                    value="000"
+                    className="w-full h-7 bg-slate-100 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 rounded px-2 py-0.5 text-xs font-bold text-red-700 dark:text-red-400 cursor-not-allowed select-none [&:disabled]:[-webkit-text-fill-color:currentColor]"
                   >
                     <option value="000">000 — เงินสดในมือ (Cash on Hand)</option>
-                    {lookups.banks.map(b => (
-                      <option key={b.code} value={b.code}>{b.code} — {b.name}</option>
-                    ))}
                   </select>
                 </div>
               </div>
