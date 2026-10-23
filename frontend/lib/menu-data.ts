@@ -323,22 +323,22 @@ export const MENU_SYSTEMS: SystemSection[] = [
         "items": [
           {
             "id": "purchasing-cat-3-item-1",
-            "label": "ตรวจสอบใบสั่งซื้อวัตถุดิบประจำวัน",
-            "fullLabel": "รายงาน ตรวจสอบใบสั่งซื้อวัตถุดิบประจำวัน (PUR110C)",
+            "label": "ใบสั่งซื้อวัตถุดิบประจำวัน",
+            "fullLabel": "รายงาน ใบสั่งซื้อวัตถุดิบประจำวัน (PUR110C)",
             "code": "PUR110C",
             "href": "/purchasing/pur110c"
           },
           {
             "id": "purchasing-cat-3-item-2",
-            "label": "ตรวจสอบการเคลื่อนไหวประจำวันระบบเจ้าหนี้",
-            "fullLabel": "รายงาน ตรวจสอบการเคลื่อนไหวประจำวันระบบเจ้าหนี้ (PUR120C)",
+            "label": "การเคลื่อนไหวประจำวันระบบเจ้าหนี้",
+            "fullLabel": "รายงาน การเคลื่อนไหวประจำวันระบบเจ้าหนี้ (PUR120C)",
             "code": "PUR120C",
             "href": "/purchasing/pur120c"
           },
           {
             "id": "purchasing-cat-3-item-3",
-            "label": "ตรวจสอบใบกำกับภาษีประจำวัน",
-            "fullLabel": "รายงาน ตรวจสอบใบกำกับภาษีประจำวัน  (PUR130C)",
+            "label": "ใบกำกับภาษีประจำวัน",
+            "fullLabel": "รายงาน ใบกำกับภาษีประจำวัน (PUR130C)",
             "code": "PUR130C",
             "href": "/purchasing/pur130c",
             "subitems": [
@@ -348,8 +348,8 @@ export const MENU_SYSTEMS: SystemSection[] = [
           },
           {
             "id": "purchasing-cat-3-item-4",
-            "label": "ตรวจสอบใบรับสินค้าประจำวัน",
-            "fullLabel": "รายงาน ตรวจสอบใบรับสินค้าประจำวัน  (PUR140C)",
+            "label": "ใบรับสินค้าประจำวัน",
+            "fullLabel": "รายงาน ใบรับสินค้าประจำวัน (PUR140C)",
             "code": "PUR140C",
             "href": "/purchasing/pur140c",
             "subitems": [

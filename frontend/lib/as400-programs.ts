@@ -2844,12 +2844,12 @@ export const AS400_PROGRAM_SPECS: Record<string, ProgramSpec> = {
     "systemName": "ระบบจัดซื้อและรับสินค้า",
     "systemKey": "purchasing",
     "category": "รายงานตรวจสอบประจำวัน",
-    "title": "รายงาน ตรวจสอบใบสั่งซื้อวัตถุดิบประจำวัน",
-    "fullTitle": "รายงาน ตรวจสอบใบสั่งซื้อวัตถุดิบประจำวัน (PUR110C)",
+    "title": "รายงานใบสั่งซื้อวัตถุดิบประจำวัน",
+    "fullTitle": "รายงานใบสั่งซื้อวัตถุดิบประจำวัน (PUR110C)",
     "type": "PRTF",
     "as400Table": "iszdta.BIKOT353",
     "sourceMember": "DAYSRC_members\\PUR110S.src",
-    "description": "โปรแกรม รายงาน ตรวจสอบใบสั่งซื้อวัตถุดิบประจำวัน ตาม Blueprint AS/400 (PUR110C)",
+    "description": "โปรแกรม รายงานใบสั่งซื้อวัตถุดิบประจำวัน ตาม Blueprint AS/400 (PUR110C)",
     "columns": [
         {
             "key": "status",
@@ -2945,12 +2945,12 @@ export const AS400_PROGRAM_SPECS: Record<string, ProgramSpec> = {
     "systemName": "ระบบจัดซื้อและรับสินค้า",
     "systemKey": "purchasing",
     "category": "รายงานตรวจสอบประจำวัน",
-    "title": "รายงาน ตรวจสอบการเคลื่อนไหวประจำวันระบบเจ้าหนี้",
-    "fullTitle": "รายงาน ตรวจสอบการเคลื่อนไหวประจำวันระบบเจ้าหนี้ (PUR120C)",
+    "title": "รายงานการเคลื่อนไหวประจำวันระบบเจ้าหนี้",
+    "fullTitle": "รายงานการเคลื่อนไหวประจำวันระบบเจ้าหนี้ (PUR120C)",
     "type": "PRTF",
     "as400Table": "iszdta.BIKPT159",
     "sourceMember": "DAYSRC_members\\PUR120S.src",
-    "description": "โปรแกรม รายงาน ตรวจสอบการเคลื่อนไหวประจำวันระบบเจ้าหนี้ ตาม Blueprint AS/400 (PUR120C)",
+    "description": "โปรแกรม รายงานการเคลื่อนไหวประจำวันระบบเจ้าหนี้ ตาม Blueprint AS/400 (PUR120C)",
     "columns": [
         {
             "key": "status",
@@ -3046,12 +3046,12 @@ export const AS400_PROGRAM_SPECS: Record<string, ProgramSpec> = {
     "systemName": "ระบบจัดซื้อและรับสินค้า",
     "systemKey": "purchasing",
     "category": "รายงานตรวจสอบประจำวัน",
-    "title": "รายงาน ตรวจสอบใบกำกับภาษีประจำวัน",
-    "fullTitle": "รายงาน ตรวจสอบใบกำกับภาษีประจำวัน  (PUR130C)",
+    "title": "รายงานใบกำกับภาษีประจำวัน",
+    "fullTitle": "รายงานใบกำกับภาษีประจำวัน (PUR130C)",
     "type": "PRTF",
     "as400Table": "iszdta.BIKPT166",
     "sourceMember": "DAYSRC_members\\PUR130S.src",
-    "description": "โปรแกรม รายงาน ตรวจสอบใบกำกับภาษีประจำวัน ตาม Blueprint AS/400 (PUR130C)",
+    "description": "โปรแกรม รายงานใบกำกับภาษีประจำวัน ตาม Blueprint AS/400 (PUR130C)",
     "columns": [
         {
             "key": "warehouse",
@@ -3135,12 +3135,12 @@ export const AS400_PROGRAM_SPECS: Record<string, ProgramSpec> = {
     "systemName": "ระบบจัดซื้อและรับสินค้า",
     "systemKey": "purchasing",
     "category": "รายงานตรวจสอบประจำวัน",
-    "title": "รายงาน ตรวจสอบใบรับสินค้าประจำวัน",
-    "fullTitle": "รายงาน ตรวจสอบใบรับสินค้าประจำวัน  (PUR140C)",
+    "title": "รายงานใบรับสินค้าประจำวัน",
+    "fullTitle": "รายงานใบรับสินค้าประจำวัน (PUR140C)",
     "type": "PRTF",
     "as400Table": "iszdta.BIKPT163",
     "sourceMember": "DAYSRC_members\\PUR140S.src",
-    "description": "โปรแกรม รายงาน ตรวจสอบใบรับสินค้าประจำวัน ตาม Blueprint AS/400 (PUR140C)",
+    "description": "โปรแกรม รายงานใบรับสินค้าประจำวัน ตาม Blueprint AS/400 (PUR140C)",
     "columns": [
         {
             "key": "status",

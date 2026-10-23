@@ -168,7 +168,7 @@ export default function PUR140CPage() {
   const handleExportPDF = () => {
     exportReportToPDF({
       reportCode: "PUR140C",
-      reportTitle: "รายงาน ตรวจสอบใบรับสินค้าประจำวัน (Listing Daily Receipt Transaction)",
+      reportTitle: "รายงานใบรับสินค้าประจำวัน (Listing Daily Receipt Transaction)",
       params: {
         "บริษัท": companyCode,
         "สาขา": branchCode || "ทั้งหมด",
@@ -216,7 +216,7 @@ export default function PUR140CPage() {
   const handleExportExcel = () => {
     exportReportToExcel({
       reportCode: "PUR140C",
-      reportTitle: "รายงาน ตรวจสอบใบรับสินค้าประจำวัน",
+      reportTitle: "รายงานใบรับสินค้าประจำวัน",
       params: {
         "บริษัท": companyCode,
         "สาขา": branchCode || "ทั้งหมด",
@@ -274,7 +274,7 @@ export default function PUR140CPage() {
             </span>
             <span className="text-slate-300 dark:text-slate-700">|</span>
             <h1 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
-              <span>รายงาน ตรวจสอบใบรับสินค้าประจำวัน</span>
+              <span>รายงานใบรับสินค้าประจำวัน</span>
               <Badge variant="outline" className="text-[10px] font-mono py-0 h-5 border-blue-200 text-blue-700 bg-blue-50 dark:bg-blue-950/50 dark:text-blue-300">
                 PUR140
               </Badge>

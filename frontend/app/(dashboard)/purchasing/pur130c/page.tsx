@@ -147,7 +147,7 @@ export default function PUR130CPage() {
   const handleExportPDF = () => {
     exportReportToPDF({
       reportCode: "PUR130C",
-      reportTitle: "รายงาน ตรวจสอบการเคลื่อนไหวรายคลังสินค้า / ใบกำกับภาษี",
+      reportTitle: "รายงานใบกำกับภาษีประจำวัน (รายคลังสินค้า / ผู้ขาย)",
       params: {
         "บริษัท": companyCode,
         "สาขา": branchCode || "ทั้งหมด",
@@ -193,7 +193,7 @@ export default function PUR130CPage() {
   const handleExportExcel = () => {
     exportReportToExcel({
       reportCode: "PUR130C",
-      reportTitle: "รายงาน ตรวจสอบการเคลื่อนไหวรายคลังสินค้า / ใบกำกับภาษี",
+      reportTitle: "รายงานใบกำกับภาษีประจำวัน (รายคลังสินค้า / ผู้ขาย)",
       params: {
         "บริษัท": companyCode,
         "สาขา": branchCode || "ทั้งหมด",
@@ -212,7 +212,7 @@ export default function PUR130CPage() {
         "ชื่อสินค้า/วัตถุดิบ",
         "จำนวน",
         "หน่วย",
-        "ราคา/หน่วย",
+        "ราคาต่อหน่วย",
         "ยอดเงินรวม",
       ],
       rows: filteredItems.map((it) => [
@@ -251,7 +251,7 @@ export default function PUR130CPage() {
             </span>
             <span className="text-slate-300 dark:text-slate-700">|</span>
             <h1 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
-              <span>รายงาน ตรวจสอบใบกำกับภาษีประจำวัน (รายคลังสินค้า)</span>
+              <span>รายงานใบกำกับภาษีประจำวัน (รายคลังสินค้า)</span>
               <Badge variant="outline" className="text-[10px] font-mono py-0 h-5 border-blue-200 text-blue-700 bg-blue-50 dark:bg-blue-950/50 dark:text-blue-300">
                 PUR130
               </Badge>

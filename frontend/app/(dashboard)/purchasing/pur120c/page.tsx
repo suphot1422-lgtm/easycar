@@ -147,7 +147,7 @@ export default function PUR120CPage() {
   const handleExportPDF = () => {
     exportReportToPDF({
       reportCode: "PUR120C",
-      reportTitle: "รายงาน ตรวจสอบการเคลื่อนไหวประจำวันระบบเจ้าหนี้ (Listing Daily A/P Movement)",
+      reportTitle: "รายงานการเคลื่อนไหวประจำวันระบบเจ้าหนี้ (Listing Daily A/P Movement)",
       params: {
         "บริษัท": companyCode,
         "สาขา": branchCode || "ทั้งหมด",
@@ -195,7 +195,7 @@ export default function PUR120CPage() {
   const handleExportExcel = () => {
     exportReportToExcel({
       reportCode: "PUR120C",
-      reportTitle: "รายงาน ตรวจสอบการเคลื่อนไหวประจำวันระบบเจ้าหนี้",
+      reportTitle: "รายงานการเคลื่อนไหวประจำวันระบบเจ้าหนี้",
       params: {
         "บริษัท": companyCode,
         "สาขา": branchCode || "ทั้งหมด",
@@ -257,7 +257,7 @@ export default function PUR120CPage() {
             </span>
             <span className="text-slate-300 dark:text-slate-700">|</span>
             <h1 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
-              <span>รายงาน ตรวจสอบการเคลื่อนไหวประจำวันระบบเจ้าหนี้</span>
+              <span>รายงานการเคลื่อนไหวประจำวันระบบเจ้าหนี้</span>
               <Badge variant="outline" className="text-[10px] font-mono py-0 h-5 border-blue-200 text-blue-700 bg-blue-50 dark:bg-blue-950/50 dark:text-blue-300">
                 PUR120
               </Badge>

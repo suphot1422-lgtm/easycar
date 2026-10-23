@@ -161,7 +161,7 @@ export default function PUR110CPage() {
   const handleExportPDF = () => {
     exportReportToPDF({
       reportCode: "PUR110C",
-      reportTitle: "รายงาน ตรวจสอบใบสั่งซื้อวัตถุดิบประจำวัน (Listing Daily Purchase Order)",
+      reportTitle: "รายงานใบสั่งซื้อวัตถุดิบประจำวัน (Listing Daily Purchase Order)",
       params: {
         "บริษัท": companyCode,
         "สาขา": branchCode || "ทั้งหมด",
@@ -204,7 +204,7 @@ export default function PUR110CPage() {
   const handleExportExcel = () => {
     exportReportToExcel({
       reportCode: "PUR110C",
-      reportTitle: "รายงาน ตรวจสอบใบสั่งซื้อวัตถุดิบประจำวัน",
+      reportTitle: "รายงานใบสั่งซื้อวัตถุดิบประจำวัน",
       params: {
         "บริษัท": companyCode,
         "สาขา": branchCode || "ทั้งหมด",
@@ -264,7 +264,7 @@ export default function PUR110CPage() {
             </span>
             <span className="text-slate-300 dark:text-slate-700">|</span>
             <h1 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
-              <span>รายงาน ตรวจสอบใบสั่งซื้อวัตถุดิบประจำวัน</span>
+              <span>รายงานใบสั่งซื้อวัตถุดิบประจำวัน</span>
               <Badge variant="outline" className="text-[10px] font-mono py-0 h-5 border-blue-200 text-blue-700 bg-blue-50 dark:bg-blue-950/50 dark:text-blue-300">
                 PUR110
               </Badge>

@@ -2520,6 +2520,53 @@ def get_apm270c_approved_voucher_detail(
             "balance_amount": float(h["approved_amount"]),
             "wht_amount": 0.0,
         })
+    # 3. Fetch GL entries from GSKGT2 for this approved voucher (APM260)
+    gl_sql = text("""
+        SELECT 
+            COALESCE(g."SEQGT2", 1) AS seq_no,
+            TRIM(g."PFXGT2") AS prefix_code,
+            CONCAT(TRIM(g."AGPGT2"), '-', TRIM(g."ASGGT2"), '-', TRIM(g."ATPGT2"), '-', TRIM(g."ARNGT2")) AS account_code,
+            COALESCE(TRIM(a."TNMAC1"), TRIM(g."NARGT2"), '') AS account_name,
+            TRIM(g."DCRGT2") AS debit_credit,
+            COALESCE(g."AMTGT2", 0) AS amount,
+            TRIM(g."NARGT2") AS narrative
+        FROM iszdta."GSKGT2" g
+        LEFT JOIN (
+            SELECT "CMPAC1", "AGPAC1", "ASGAC1", "ATPAC1", "ARNAC1", MAX("TNMAC1") AS "TNMAC1"
+            FROM iszdta."GSKAC1"
+            GROUP BY "CMPAC1", "AGPAC1", "ASGAC1", "ATPAC1", "ARNAC1"
+        ) a ON 
+            g."CMPGT2" = a."CMPAC1" AND 
+            g."AGPGT2" = a."AGPAC1" AND 
+            g."ASGGT2" = a."ASGAC1" AND 
+            g."ATPGT2" = a."ATPAC1" AND 
+            g."ARNGT2" = a."ARNAC1"
+        WHERE g."DNOGT2" = :v_no
+        ORDER BY g."SEQGT2" ASC
+    """)
+    gl_rows = db.execute(gl_sql, {"v_no": voucher_no}).mappings().fetchall()
+    gl_entries = []
+    for r in gl_rows:
+        dcr = (r["debit_credit"] or "D").upper()
+        amt = float(r["amount"])
+        pfx = r["prefix_code"] or "00-00"
+        if len(pfx) == 4 and "-" not in pfx:
+            pfx = f"{pfx[:2]}-{pfx[2:]}"
+        desc = r["narrative"] or r["account_name"] or ""
+        gl_entries.append({
+            "seq_no": int(r["seq_no"]),
+            "line_no": int(r["seq_no"]),
+            "prefix_code": pfx,
+            "account_code": r["account_code"] or "",
+            "account_name": r["account_name"] or desc,
+            "description": desc,
+            "debit_credit": dcr,
+            "amount": amt,
+            "debit": amt if dcr == "D" else 0.0,
+            "credit": amt if dcr == "C" else 0.0,
+            "narrative": desc,
+            "status": "A",
+        })
 
     return {
         "voucher_no": int(h["voucher_no"]),
@@ -2536,6 +2583,7 @@ def get_apm270c_approved_voucher_detail(
         "approved_amount": float(h["approved_amount"]),
         "narrative": h["narrative"] or "",
         "invoices": invoices,
+        "gl_entries": gl_entries,
     }
 
 
@@ -3069,36 +3117,65 @@ def get_apm270c_payment_detail(
     """)
     chq = db.execute(chq_sql, {"chq_no": str(h["cheque_no"] or "").strip()}).mappings().fetchone() if h["cheque_no"] else None
 
-    # Fetch GL entries from GSKGT2
+    # Fetch GL entries:
+    # Per AS/400 APM270C standard, GL entries are identical to the referenced approval voucher (APM260 / BIKRT3 / GSKGT2).
+    # "ตัว gl ตัองเป็นตัวเดียวกับใบอนุมัติจ่าย ตามภาพที่ 1 ไม่ต้องคำนวณใหม่ เอามาลงได้เลย"
+    target_gl_doc_no = ref_app_no if ref_app_no > 0 else payment_no
+
     gl_sql = text("""
         SELECT 
             COALESCE(g."SEQGT2", 1) AS seq_no,
             TRIM(g."PFXGT2") AS prefix_code,
             CONCAT(TRIM(g."AGPGT2"), '-', TRIM(g."ASGGT2"), '-', TRIM(g."ATPGT2"), '-', TRIM(g."ARNGT2")) AS account_code,
-            TRIM(a."TNMAC1") AS account_name,
+            COALESCE(TRIM(a."TNMAC1"), TRIM(g."NARGT2"), '') AS account_name,
             TRIM(g."DCRGT2") AS debit_credit,
             COALESCE(g."AMTGT2", 0) AS amount,
             TRIM(g."NARGT2") AS narrative
         FROM iszdta."GSKGT2" g
-        LEFT JOIN iszdta."GSKAC1" a ON 
+        LEFT JOIN (
+            SELECT "CMPAC1", "AGPAC1", "ASGAC1", "ATPAC1", "ARNAC1", MAX("TNMAC1") AS "TNMAC1"
+            FROM iszdta."GSKAC1"
+            GROUP BY "CMPAC1", "AGPAC1", "ASGAC1", "ATPAC1", "ARNAC1"
+        ) a ON 
+            g."CMPGT2" = a."CMPAC1" AND 
             g."AGPGT2" = a."AGPAC1" AND 
             g."ASGGT2" = a."ASGAC1" AND 
             g."ATPGT2" = a."ATPAC1" AND 
             g."ARNGT2" = a."ARNAC1"
-        WHERE g."DNOGT2" = :p_no
+        WHERE g."DNOGT2" = :target_doc_no
         ORDER BY g."SEQGT2" ASC
     """)
-    gl_rows = db.execute(gl_sql, {"p_no": payment_no}).mappings().fetchall()
+    gl_rows = db.execute(gl_sql, {"target_doc_no": target_gl_doc_no}).mappings().fetchall()
+
+    if not gl_rows and target_gl_doc_no != payment_no:
+        gl_rows = db.execute(gl_sql, {"target_doc_no": payment_no}).mappings().fetchall()
+
+    raw_chq_val = str(h.get("cheque_no") or "").strip()
+    if raw_chq_val == "0":
+        raw_chq_val = ""
+
     gl_entries = []
     for r in gl_rows:
+        dcr = (r["debit_credit"] or "D").upper()
+        amt = float(r["amount"])
+        pfx = r["prefix_code"] or "00-00"
+        if len(pfx) == 4 and "-" not in pfx:
+            pfx = f"{pfx[:2]}-{pfx[2:]}"
+        desc = r["narrative"] or r["account_name"] or ""
         gl_entries.append({
             "seq_no": int(r["seq_no"]),
-            "prefix_code": r["prefix_code"] or "0000",
+            "line_no": int(r["seq_no"]),
+            "prefix_code": pfx,
             "account_code": r["account_code"] or "",
-            "account_name": r["account_name"] or "",
-            "debit_credit": r["debit_credit"] or "D",
-            "amount": float(r["amount"]),
-            "narrative": r["narrative"] or "",
+            "account_name": r["account_name"] or desc,
+            "description": desc,
+            "debit_credit": dcr,
+            "amount": amt,
+            "debit": amt if dcr == "D" else 0.0,
+            "credit": amt if dcr == "C" else 0.0,
+            "cheque_no": raw_chq_val if dcr == "C" and ("0-2-" in (r["account_code"] or "") or "1-1-" in (r["account_code"] or "")) else "",
+            "narrative": desc,
+            "status": "A",
         })
 
     # Fetch Invoices from BIKRT3, fallback to BIKRT1
@@ -3222,36 +3299,54 @@ def get_apm270c_payment_detail(
         "narrative": h["narrative"] or "",
     }
 
-    # If no GL entries found in GSKGT2, auto-generate balanced entries
+    # If no GL entries found in GSKGT2, auto-generate balanced entries matching APM260 approval voucher standard
     if not gl_entries:
         gl_entries.append({
             "seq_no": 1,
-            "prefix_code": "0000",
-            "account_code": "2-1-01-00",
-            "account_name": f"เจ้าหนี้การค้า - {header['vendor_name']}",
+            "line_no": 1,
+            "prefix_code": "00-01",
+            "account_code": "5-3-01-00",
+            "account_name": "เจ้าหนี้การค้า",
+            "description": "เจ้าหนี้การค้า",
             "debit_credit": "D",
             "amount": gross_tot or net_tot,
-            "narrative": header["narrative"] or f"จ่ายชำระ {header['vendor_name']}"
-        })
-        gl_entries.append({
-            "seq_no": 2,
-            "prefix_code": "0000",
-            "account_code": "1-1-02-10",
-            "account_name": f"เงินฝากธนาคาร ({header['bank_name'] or 'ธนาคาร'})",
-            "debit_credit": "C",
-            "amount": net_tot,
-            "narrative": f"เช็คเลขที่ {header['cheque_no']}" if header['cheque_no'] else "จ่ายชำระเงิน"
+            "debit": gross_tot or net_tot,
+            "credit": 0.0,
+            "cheque_no": "",
+            "narrative": "เจ้าหนี้การค้า",
+            "status": "A",
         })
         if wht_tot > 0:
             gl_entries.append({
-                "seq_no": 3,
-                "prefix_code": "0000",
-                "account_code": "2-1-03-00",
-                "account_name": "ภาษีเงินได้หัก ณ ที่จ่ายค้างจ่าย (ภ.ง.ด.3/53)",
+                "seq_no": 2,
+                "line_no": 2,
+                "prefix_code": "00-00",
+                "account_code": "2-1-31-00",
+                "account_name": "ภาษีหัก ณ ที่จ่าย ภ.ง.ด. B",
+                "description": "ภาษีหัก ณ ที่จ่าย ภ.ง.ด. B",
                 "debit_credit": "C",
                 "amount": wht_tot,
-                "narrative": f"หัก ณ ที่จ่าย - {header['vendor_name']}"
+                "debit": 0.0,
+                "credit": wht_tot,
+                "cheque_no": "",
+                "narrative": "ภาษีหัก ณ ที่จ่าย ภ.ง.ด. B",
+                "status": "A",
             })
+        gl_entries.append({
+            "seq_no": len(gl_entries) + 1,
+            "line_no": len(gl_entries) + 1,
+            "prefix_code": "00-00",
+            "account_code": "0-2-11-10",
+            "account_name": f"C/A-{header['bank_name'] or 'ไทยพาณิชย์'}",
+            "description": f"C/A-{header['bank_name'] or 'ไทยพาณิชย์'}",
+            "debit_credit": "C",
+            "amount": net_tot,
+            "debit": 0.0,
+            "credit": net_tot,
+            "cheque_no": raw_chq,
+            "narrative": f"C/A-{header['bank_name'] or 'ไทยพาณิชย์'}",
+            "status": "A",
+        })
 
     return {
         "header": header,
@@ -3382,6 +3477,7 @@ def create_apm270c_payment(req: APM270PaymentCreateRequest, db: Session = Depend
             })
 
         # 3. Insert into GSKGT2 (GL lines)
+        db.execute(text('DELETE FROM iszdta."GSKGT2" WHERE "DNOGT2" = :p_no'), {"p_no": p_no})
         if req.gl_entries:
             for idx, gl in enumerate(req.gl_entries, 1):
                 parts = [p.strip() for p in (gl.account_code or "").split("-")]

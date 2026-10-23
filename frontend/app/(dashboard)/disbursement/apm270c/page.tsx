@@ -115,13 +115,18 @@ interface InvoiceLine {
 
 interface GLEntry {
   seq_no: number
+  line_no?: number
   prefix_code: string
   account_code: string
   account_name: string
+  description?: string
   cheque_no?: string
   debit_credit: string // "D" or "C"
   amount: number
-  narrative: string
+  debit?: number
+  credit?: number
+  narrative?: string
+  status?: string
 }
 
 interface ApprovedVoucherOption {
@@ -270,6 +275,57 @@ export default function APM270CPage() {
   // ── Subfile Items & GL Entries ──
   const [subfileInvoices, setSubfileInvoices] = useState<InvoiceLine[]>([])
   const [glLines, setGlLines] = useState<GLEntry[]>([])
+  const [glSearchText, setGlSearchText] = useState("")
+
+  const glTotals = useMemo(() => {
+    let debit = 0
+    let credit = 0
+    glLines.forEach(g => {
+      if (g.status !== "I" && g.status !== "C") {
+        if (g.debit_credit === "D") debit += (g.amount || 0)
+        else if (g.debit_credit === "C") credit += (g.amount || 0)
+      }
+    })
+    const diff = Math.abs(Math.round((debit - credit) * 100) / 100)
+    return {
+      debit: Math.round(debit * 100) / 100,
+      credit: Math.round(credit * 100) / 100,
+      diff,
+      isBalanced: diff < 0.01
+    }
+  }, [glLines])
+
+  const displayedGlLines = useMemo(() => {
+    if (!glSearchText.trim()) return glLines
+    const q = glSearchText.trim().toLowerCase()
+    return glLines.filter(g =>
+      (g.account_code || "").toLowerCase().includes(q) ||
+      (g.account_name || "").toLowerCase().includes(q) ||
+      (g.narrative || "").toLowerCase().includes(q) ||
+      (g.description || "").toLowerCase().includes(q) ||
+      (g.prefix_code || "").toLowerCase().includes(q)
+    )
+  }, [glLines, glSearchText])
+
+  const handleAddGlLine = () => {
+    const nextSeq = glLines.length + 1
+    setGlLines(prev => [
+      ...prev,
+      {
+        seq_no: nextSeq,
+        line_no: nextSeq,
+        prefix_code: `${formBranch || "00"}-00`,
+        account_code: "",
+        account_name: "",
+        description: "",
+        cheque_no: "",
+        debit_credit: "D",
+        amount: 0,
+        narrative: "",
+        status: "A"
+      }
+    ])
+  }
 
   // ── Master Lookups ──
   const [vendors, setVendors] = useState<LookupItem[]>([])
@@ -322,57 +378,81 @@ export default function APM270CPage() {
   }, [subfileInvoices])
 
   // ── Auto-regenerate GL distribution when Bank, Payment Amount, or Cheque No changes ──
+  // Per user instruction: "ตัว gl ตัองเป็นตัวเดียวกับใบอนุมัติจ่าย ตามภาพที่ 1 ไม่ต้องคำนวณใหม่ เอามาลงได้เลย"
   const updateAutoGL = useCallback((netAmount: number, bank: string, cheque: string, payee: string, whtAmount: number = 0) => {
-    const bankItem = banks.find(b => b.code === bank)
-    const bankDesc = bankItem ? bankItem.name : "CU-ไทยพาณิชย์ 523-3-03824-6"
-    const creditAcc = bank === "CBR" || bank === "CBL" ? "0-2-11-10" : "0-2-13-10"
+    // If referencing an approval voucher and GL lines already loaded, do not overwrite with dummy entries
+    if (formRefApprovalNo && glLines.length > 0) {
+      const bankItem = banks.find(b => b.code === bank)
+      const bankDesc = bankItem ? bankItem.name : "C/A-ไทยพาณิชย์"
+      setGlLines(prev => prev.map(g => {
+        if (g.debit_credit === "C" && ((g.account_code || "").includes("0-2-") || (g.account_code || "").includes("1-1-"))) {
+          return { ...g, account_name: bankDesc, description: bankDesc, cheque_no: cheque || g.cheque_no }
+        }
+        return g
+      }))
+      return
+    }
 
     const entries: GLEntry[] = [
       {
         seq_no: 1,
-        prefix_code: "00-00",
-        account_code: "0-2-01-00",
+        line_no: 1,
+        prefix_code: "00-01",
+        account_code: "5-3-01-00",
         account_name: "เจ้าหนี้การค้า",
-        cheque_no: cheque || "",
+        description: "เจ้าหนี้การค้า",
+        cheque_no: "",
         debit_credit: "D",
         amount: netAmount + whtAmount,
-        narrative: `จ่ายชำระ ${payee || "เจ้าหนี้"}`
-      },
-      {
-        seq_no: 2,
-        prefix_code: "00-00",
-        account_code: creditAcc,
-        account_name: bankDesc,
-        cheque_no: cheque || "",
-        debit_credit: "C",
-        amount: netAmount,
-        narrative: `จ่ายชำระ ${payee || "เจ้าหนี้"}`
+        narrative: "เจ้าหนี้การค้า",
+        status: "A"
       }
     ]
 
     if (whtAmount > 0) {
       entries.push({
-        seq_no: 3,
+        seq_no: 2,
+        line_no: 2,
         prefix_code: "00-00",
-        account_code: "2-1-03-00",
-        account_name: "ภาษีเงินได้หัก ณ ที่จ่ายค้างจ่าย (ภ.ง.ด.3/53)",
-        cheque_no: cheque || "",
+        account_code: "2-1-31-00",
+        account_name: "ภาษีหัก ณ ที่จ่าย ภ.ง.ด. B",
+        description: "ภาษีหัก ณ ที่จ่าย ภ.ง.ด. B",
+        cheque_no: "",
         debit_credit: "C",
         amount: whtAmount,
-        narrative: `หัก ณ ที่จ่าย - ${payee || "เจ้าหนี้"}`
+        narrative: "ภาษีหัก ณ ที่จ่าย ภ.ง.ด. B",
+        status: "A"
       })
     }
 
+    const bankItem = banks.find(b => b.code === bank)
+    const bankDesc = bankItem ? bankItem.name : "C/A-ไทยพาณิชย์"
+    entries.push({
+      seq_no: entries.length + 1,
+      line_no: entries.length + 1,
+      prefix_code: "00-00",
+      account_code: "0-2-11-10",
+      account_name: bankDesc,
+      description: bankDesc,
+      cheque_no: cheque || "",
+      debit_credit: "C",
+      amount: netAmount,
+      narrative: bankDesc,
+      status: "A"
+    })
+
     setGlLines(entries)
-  }, [banks])
+  }, [banks, formRefApprovalNo, glLines.length])
 
   // Sync formPaymentAmount with totals.net and update GL
   useEffect(() => {
     if (viewMode === "form" && !isEditMode) {
       setFormPaymentAmount(totals.net)
-      updateAutoGL(totals.net, formBankCode, formChequeNo, formVendorName, totals.wht)
+      if (!formRefApprovalNo && glLines.length === 0) {
+        updateAutoGL(totals.net, formBankCode, formChequeNo, formVendorName, totals.wht)
+      }
     }
-  }, [totals, formBankCode, formChequeNo, formVendorName, viewMode, isEditMode, updateAutoGL])
+  }, [totals, formBankCode, formChequeNo, formVendorName, viewMode, isEditMode, formRefApprovalNo, glLines.length, updateAutoGL])
 
   // ── Fetch Payments List ──
   const fetchPayments = useCallback(async () => {
@@ -646,6 +726,48 @@ export default function APM270CPage() {
             }
           ])
         }
+
+        // Copy GL directly from the approval voucher (Do not recalculate!)
+        if (Array.isArray(data.gl_entries) && data.gl_entries.length > 0) {
+          setGlLines(data.gl_entries.map((g: any, idx: number) => ({
+            seq_no: g.seq_no || idx + 1,
+            line_no: g.line_no || idx + 1,
+            prefix_code: g.prefix_code || "00-00",
+            account_code: g.account_code || "",
+            account_name: g.account_name || g.narrative || "",
+            description: g.description || g.narrative || g.account_name || "",
+            cheque_no: g.cheque_no || (g.debit_credit === "C" ? formChequeNo : ""),
+            debit_credit: (g.debit_credit || "D").toUpperCase(),
+            amount: Number(g.amount || (g.debit_credit === "D" ? g.debit : g.credit) || 0),
+            narrative: g.narrative || g.account_name || "",
+            status: g.status || "A"
+          })))
+        } else {
+          // Fallback: fetch from /apm260c/vouchers/${vNo}
+          try {
+            const vRes = await fetch(`${API_BASE}/api/v1/disbursement/apm260c/vouchers/${vNo}`)
+            if (vRes.ok) {
+              const vData = await vRes.json()
+              if (Array.isArray(vData.gl_entries) && vData.gl_entries.length > 0) {
+                setGlLines(vData.gl_entries.map((g: any, idx: number) => ({
+                  seq_no: g.seq_no || idx + 1,
+                  line_no: g.line_no || idx + 1,
+                  prefix_code: g.prefix_code || "00-00",
+                  account_code: g.account_code || "",
+                  account_name: g.account_name || g.narrative || "",
+                  description: g.description || g.narrative || g.account_name || "",
+                  cheque_no: g.cheque_no || (g.debit_credit === "C" ? formChequeNo : ""),
+                  debit_credit: (g.debit_credit || "D").toUpperCase(),
+                  amount: Number(g.amount || (g.debit_credit === "D" ? g.debit : g.credit) || 0),
+                  narrative: g.narrative || g.account_name || "",
+                  status: g.status || "A"
+                })))
+              }
+            }
+          } catch (err) {
+            console.error("Fallback GL fetch failed:", err)
+          }
+        }
       } else {
         alert(`ไม่พบข้อมูลใบอนุมัติการจ่ายเงินเลขที่ ${vNo}`)
       }
@@ -653,7 +775,7 @@ export default function APM270CPage() {
       console.error("Error loading approved voucher:", err)
       alert("เกิดข้อผิดพลาดในการดึงข้อมูลใบอนุมัติการจ่ายเงิน")
     }
-  }, [])
+  }, [formChequeNo])
 
   // ── Open Create Mode ──
   const handleOpenCreate = () => {
@@ -758,14 +880,47 @@ export default function APM270CPage() {
         }
 
         if (json.gl_entries && json.gl_entries.length > 0) {
-          setGlLines(json.gl_entries)
-        } else {
-          updateAutoGL(p.net_amount || p.amount || 0, p.bank_code, p.cheque_no || "", p.payee_name, p.wht_amount || 0)
+          setGlLines(json.gl_entries.map((g: any, idx: number) => ({
+            seq_no: g.seq_no || idx + 1,
+            line_no: g.line_no || idx + 1,
+            prefix_code: g.prefix_code || "00-00",
+            account_code: g.account_code || "",
+            account_name: g.account_name || g.narrative || "",
+            description: g.description || g.narrative || g.account_name || "",
+            cheque_no: g.cheque_no || (g.debit_credit === "C" ? (p.cheque_no || "") : ""),
+            debit_credit: (g.debit_credit || "D").toUpperCase(),
+            amount: Number(g.amount || (g.debit_credit === "D" ? g.debit : g.credit) || 0),
+            narrative: g.narrative || g.account_name || "",
+            status: g.status || "A"
+          })))
+        } else if (resolvedRefApp) {
+          try {
+            const vRes = await fetch(`${API_BASE}/api/v1/disbursement/apm260c/vouchers/${resolvedRefApp}`)
+            if (vRes.ok) {
+              const vData = await vRes.json()
+              if (Array.isArray(vData.gl_entries) && vData.gl_entries.length > 0) {
+                setGlLines(vData.gl_entries.map((g: any, idx: number) => ({
+                  seq_no: g.seq_no || idx + 1,
+                  line_no: g.line_no || idx + 1,
+                  prefix_code: g.prefix_code || "00-00",
+                  account_code: g.account_code || "",
+                  account_name: g.account_name || g.narrative || "",
+                  description: g.description || g.narrative || g.account_name || "",
+                  cheque_no: g.cheque_no || (g.debit_credit === "C" ? (p.cheque_no || "") : ""),
+                  debit_credit: (g.debit_credit || "D").toUpperCase(),
+                  amount: Number(g.amount || (g.debit_credit === "D" ? g.debit : g.credit) || 0),
+                  narrative: g.narrative || g.account_name || "",
+                  status: g.status || "A"
+                })))
+              }
+            }
+          } catch (err) {
+            console.error("Fallback GL fetch failed:", err)
+          }
         }
       }
     } catch (err) {
       console.error("Error fetching payment detail:", err)
-      updateAutoGL(p.net_amount || p.amount || 0, p.bank_code, p.cheque_no || "", p.payee_name, p.wht_amount || 0)
     }
 
     setFormTab("invoices")
@@ -2171,102 +2326,202 @@ export default function APM270CPage() {
                 </div>
               )}
 
-              {/* TAB 2: GL Distribution Table (Matching APM260 Image 2) */}
+              {/* TAB 2: GL Distribution Table (Matching APM260 Image 1) */}
               {formTab === "gl" && (
                 <div className="flex-1 min-h-0 flex flex-col">
+                  {/* GL Subheader / Toolbar (Matching Image 1) */}
+                  <div className="shrink-0 p-2.5 px-4 bg-slate-50 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-700 flex flex-wrap items-center justify-between gap-3">
+                    <div className="flex items-center gap-2">
+                      {glTotals.isBalanced ? (
+                        <Badge variant="outline" className="bg-emerald-50 text-emerald-700 border-emerald-300 dark:bg-emerald-950/40 dark:text-emerald-400 text-[11px] font-medium">
+                          ✓ ยอดเดบิต/เครดิตสมดุล (Balanced)
+                        </Badge>
+                      ) : (
+                        <Badge variant="outline" className="bg-rose-50 text-rose-700 border-rose-300 dark:bg-rose-950/40 dark:text-rose-400 text-[11px] font-medium animate-pulse">
+                          ⚠ ยอดเดบิต/เครดิตไม่สมดุล (ผลต่าง: {formatCurrency(glTotals.diff)} บาท)
+                        </Badge>
+                      )}
+                      <div className="flex items-center gap-1.5 font-mono text-xs ml-2">
+                        <span className="text-slate-500">Lk:</span>
+                        <span className="font-bold text-blue-700 dark:text-blue-400">N</span>
+                        <span className="text-[11px] text-slate-400">(N, 1-ขอ, 2-ขย)</span>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-2.5">
+                      <div className="flex items-center gap-1.5">
+                        <span className="text-slate-600 dark:text-slate-400 text-xs">ค้นหา:</span>
+                        <Input
+                          value={glSearchText}
+                          onChange={(e) => setGlSearchText(e.target.value)}
+                          placeholder="รหัส/ชื่อบัญชี..."
+                          className="h-7 text-xs w-44 bg-white dark:bg-slate-900 border-slate-300"
+                        />
+                      </div>
+
+                      <Button
+                        size="sm"
+                        type="button"
+                        onClick={handleAddGlLine}
+                        className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs h-7 px-3 flex items-center gap-1 font-medium shadow-xs cursor-pointer"
+                        title="เพิ่มรายการบัญชี"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                        <span>เพิ่มรายการบัญชี</span>
+                      </Button>
+                    </div>
+                  </div>
+
+                  {/* GL Distribution Table Container */}
                   <div className="flex-1 min-h-0 overflow-auto bg-card shadow-inner">
                     <Table>
-                      <TableHeader className="sticky top-0 z-10 bg-slate-100 dark:bg-slate-800 text-[11px] font-mono border-b border-slate-200 dark:border-slate-700">
-                        <TableRow>
-                          <TableHead className="w-12 text-center">Rc No</TableHead>
-                          <TableHead className="w-12 text-center">Sq No</TableHead>
-                          <TableHead className="w-20 text-center">Prefix</TableHead>
-                          <TableHead className="w-32 font-bold">Account Code</TableHead>
-                          <TableHead className="min-w-[180px]">Description</TableHead>
-                          <TableHead className="w-28 text-center">Cheque No.</TableHead>
-                          <TableHead className="w-32 text-right text-blue-700 dark:text-blue-300 font-bold">Debit (เดบิต)</TableHead>
-                          <TableHead className="w-32 text-right text-purple-700 dark:text-purple-300 font-bold">Credit (เครดิต)</TableHead>
-                          <TableHead className="w-12 text-center">ST</TableHead>
+                      <TableHeader className="sticky top-0 z-10 bg-slate-100 dark:bg-slate-800 border-b border-slate-300 dark:border-slate-700 shadow-xs">
+                        <TableRow className="text-[11px] text-slate-700 dark:text-slate-300 font-semibold uppercase tracking-wider divide-x divide-slate-200 dark:divide-slate-700 bg-slate-100 dark:bg-slate-800">
+                          <TableHead className="w-10 text-center px-1 py-1.5 text-[11px] bg-slate-100 dark:bg-slate-800">#</TableHead>
+                          <TableHead className="w-24 text-center px-1.5 py-1.5 text-[11px] bg-slate-100 dark:bg-slate-800">รหัสสาขา/แผนก</TableHead>
+                          <TableHead className="w-36 text-center px-1.5 py-1.5 text-[11px] bg-slate-100 dark:bg-slate-800">รหัสบัญชี</TableHead>
+                          <TableHead className="min-w-[200px] text-left px-2 py-1.5 text-[11px] bg-slate-100 dark:bg-slate-800">ชื่อบัญชี / คำอธิบาย</TableHead>
+                          <TableHead className="w-24 text-center px-1.5 py-1.5 text-[11px] bg-slate-100 dark:bg-slate-800">เลขที่เช็ค</TableHead>
+                          <TableHead className="w-32 text-right px-2 py-1.5 text-[11px] font-bold text-slate-800 dark:text-slate-100 bg-slate-100 dark:bg-slate-800">เดบิต (บาท)</TableHead>
+                          <TableHead className="w-32 text-right px-2 py-1.5 text-[11px] font-bold text-slate-800 dark:text-slate-100 bg-slate-100 dark:bg-slate-800">เครดิต (บาท)</TableHead>
+                          <TableHead className="w-20 text-center px-1 py-1.5 text-[11px] bg-slate-100 dark:bg-slate-800">สถานะ</TableHead>
+                          <TableHead className="w-10 text-center px-0.5 py-1.5 text-[11px] bg-slate-100 dark:bg-slate-800">ลบ</TableHead>
                         </TableRow>
                       </TableHeader>
                       <TableBody className="text-xs divide-y divide-slate-100 dark:divide-slate-800 font-mono">
-                        {glLines.map((g, idx) => {
-                          const isDebit = g.debit_credit === "D"
-                          return (
-                            <TableRow key={idx} className="hover:bg-slate-50 dark:hover:bg-slate-800/40">
-                              <TableCell className="text-center text-slate-400 py-1.5">{idx + 1}</TableCell>
-                              <TableCell className="text-center text-slate-400 py-1.5">{idx + 1}</TableCell>
-                              <TableCell className="text-center py-1.5">
-                                <Input
-                                  value={g.prefix_code}
-                                  onChange={(e) => {
-                                    const val = e.target.value
-                                    setGlLines(prev => prev.map((item, i) => i === idx ? { ...item, prefix_code: val } : item))
-                                  }}
-                                  className="h-7 text-xs font-mono text-center px-1"
-                                />
-                              </TableCell>
-                              <TableCell className="py-1.5 font-bold text-slate-900 dark:text-slate-100">
-                                <div className="flex items-center gap-1">
+                        {displayedGlLines.length === 0 ? (
+                          <TableRow>
+                            <TableCell colSpan={9} className="text-center py-8 text-slate-400 font-sans">
+                              {glLines.length === 0 ? "ยังไม่มีรายการลงบัญชี" : "ไม่พบรายการตามคำค้นหา"}
+                            </TableCell>
+                          </TableRow>
+                        ) : (
+                          displayedGlLines.map((g, idx) => {
+                            const isDebit = g.debit_credit === "D"
+                            return (
+                              <TableRow key={idx} className="divide-x divide-slate-100 dark:divide-slate-800/60 hover:bg-slate-50/70">
+                                <TableCell className="text-center font-mono py-1 px-1 text-slate-500 text-[11px]">{idx + 1}</TableCell>
+                                <TableCell className="text-center px-1 py-1">
                                   <Input
-                                    value={g.account_code}
+                                    value={g.prefix_code}
+                                    maxLength={5}
                                     onChange={(e) => {
                                       const val = e.target.value
-                                      setGlLines(prev => prev.map((item, i) => i === idx ? { ...item, account_code: val } : item))
+                                      setGlLines(prev => prev.map((item, i) => i === idx ? { ...item, prefix_code: val } : item))
                                     }}
-                                    className="h-7 text-xs font-mono font-bold"
+                                    className="h-7 text-xs font-mono font-semibold text-center px-1 w-full bg-white dark:bg-slate-800"
                                   />
+                                </TableCell>
+                                <TableCell className="text-center px-1 py-1">
+                                  <div className="relative flex items-center">
+                                    <Input
+                                      value={g.account_code}
+                                      maxLength={12}
+                                      onChange={(e) => {
+                                        const val = e.target.value
+                                        setGlLines(prev => prev.map((item, i) => i === idx ? { ...item, account_code: val } : item))
+                                      }}
+                                      className="h-7 text-xs font-mono font-bold text-center pr-7 w-full bg-white dark:bg-slate-800 text-blue-700 dark:text-blue-400"
+                                    />
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setTargetGLIndex(idx)
+                                        setLookupItems(accounts.map(a => ({ code: a.code, name: a.name })))
+                                        setLookupTitle("ค้นหาผังบัญชี (GSKAC1)")
+                                        setLookupTargetField("gl_account")
+                                        setLookupOpen(true)
+                                      }}
+                                      className="absolute right-1 text-blue-600 hover:text-blue-800 p-0.5 rounded cursor-pointer"
+                                      title="F2/F4 ค้นหารหัสผังบัญชี"
+                                    >
+                                      <Search className="w-3.5 h-3.5" />
+                                    </button>
+                                  </div>
+                                </TableCell>
+                                <TableCell className="text-left px-2 py-1 font-sans">
+                                  <Input
+                                    value={g.narrative || g.account_name}
+                                    onChange={(e) => {
+                                      const val = e.target.value
+                                      setGlLines(prev => prev.map((item, i) => i === idx ? { ...item, narrative: val, account_name: val } : item))
+                                    }}
+                                    className="h-7 text-xs w-full bg-white dark:bg-slate-800 font-sans"
+                                  />
+                                </TableCell>
+                                <TableCell className="text-center px-1 py-1">
+                                  <Input
+                                    value={g.cheque_no || ""}
+                                    onChange={(e) => {
+                                      const val = e.target.value
+                                      setGlLines(prev => prev.map((item, i) => i === idx ? { ...item, cheque_no: val } : item))
+                                    }}
+                                    className="h-7 text-xs font-mono text-center w-full bg-white dark:bg-slate-800"
+                                  />
+                                </TableCell>
+                                <TableCell className="text-right px-1 py-1 font-mono font-bold text-slate-900 dark:text-slate-100">
+                                  <Input
+                                    type="text"
+                                    value={isDebit ? formatCurrency(g.amount) : ""}
+                                    onChange={(e) => {
+                                      const raw = e.target.value.replace(/,/g, "")
+                                      const num = parseFloat(raw) || 0
+                                      setGlLines(prev => prev.map((item, i) => i === idx ? { ...item, amount: num, debit_credit: "D" } : item))
+                                    }}
+                                    onFocus={(e) => e.target.select()}
+                                    className="h-7 text-xs text-right font-mono font-bold px-2 w-full bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+                                  />
+                                </TableCell>
+                                <TableCell className="text-right px-1 py-1 font-mono font-bold text-slate-900 dark:text-slate-100">
+                                  <Input
+                                    type="text"
+                                    value={!isDebit ? formatCurrency(g.amount) : ""}
+                                    onChange={(e) => {
+                                      const raw = e.target.value.replace(/,/g, "")
+                                      const num = parseFloat(raw) || 0
+                                      setGlLines(prev => prev.map((item, i) => i === idx ? { ...item, amount: num, debit_credit: "C" } : item))
+                                    }}
+                                    onFocus={(e) => e.target.select()}
+                                    className="h-7 text-xs text-right font-mono font-bold px-2 w-full bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+                                  />
+                                </TableCell>
+                                <TableCell className="text-center px-1 py-1 font-sans">
+                                  <Badge variant="outline" className="bg-emerald-50 text-emerald-700 border-emerald-300 dark:bg-emerald-950/40 dark:text-emerald-400 font-medium px-2 py-0.5 rounded-full border text-[11px]">
+                                    ปกติ
+                                  </Badge>
+                                </TableCell>
+                                <TableCell className="text-center px-0.5 py-1">
                                   <Button
                                     type="button"
                                     variant="ghost"
                                     size="sm"
-                                    onClick={() => {
-                                      setTargetGLIndex(idx)
-                                      setLookupItems(accounts.map(a => ({ code: a.code, name: a.name })))
-                                      setLookupTitle("ค้นหาผังบัญชี (GSKAC1)")
-                                      setLookupTargetField("gl_account")
-                                      setLookupOpen(true)
-                                    }}
-                                    className="h-7 w-7 p-0 text-slate-400 hover:text-blue-600"
+                                    onClick={() => setGlLines(prev => prev.filter((_, i) => i !== idx))}
+                                    className="h-6 w-6 p-0 text-slate-400 hover:text-rose-600 hover:bg-rose-50"
+                                    title="ลบรายการนี้"
                                   >
-                                    <Search className="h-3 w-3" />
+                                    <Trash2 className="w-3.5 h-3.5 text-rose-500" />
                                   </Button>
-                                </div>
-                              </TableCell>
-                              <TableCell className="py-1.5 text-slate-700 dark:text-slate-300">
-                                <Input
-                                  value={g.account_name}
-                                  onChange={(e) => {
-                                    const val = e.target.value
-                                    setGlLines(prev => prev.map((item, i) => i === idx ? { ...item, account_name: val } : item))
-                                  }}
-                                  className="h-7 text-xs"
-                                />
-                              </TableCell>
-                              <TableCell className="text-center py-1.5">
-                                <Input
-                                  value={g.cheque_no || ""}
-                                  onChange={(e) => {
-                                    const val = e.target.value
-                                    setGlLines(prev => prev.map((item, i) => i === idx ? { ...item, cheque_no: val } : item))
-                                  }}
-                                  className="h-7 text-xs font-mono text-center"
-                                />
-                              </TableCell>
-                              <TableCell className="text-right font-mono font-bold text-blue-700 dark:text-blue-300 py-1.5">
-                                {isDebit ? formatCurrency(g.amount) : "0.00"}
-                              </TableCell>
-                              <TableCell className="text-right font-mono font-bold text-purple-700 dark:text-purple-300 py-1.5">
-                                {!isDebit ? formatCurrency(g.amount) : "0.00"}
-                              </TableCell>
-                              <TableCell className="text-center py-1.5 text-slate-400">
-                                A
-                              </TableCell>
-                            </TableRow>
-                          )
-                        })}
+                                </TableCell>
+                              </TableRow>
+                            )
+                          })
+                        )}
                       </TableBody>
                     </Table>
+                  </div>
+
+                  {/* GL Distribution Summary Footer (Matching Image 1) */}
+                  <div className="shrink-0 p-2.5 px-4 bg-slate-50 dark:bg-slate-800/60 border-t border-slate-200 dark:border-slate-700 flex flex-wrap justify-between items-center gap-2 text-xs">
+                    <span className="text-slate-500 text-[11px]">
+                      * ระบบผูกผังบัญชีอัตโนมัติ: เดบิตเจ้าหนี้การค้า (5-3-01-00) • เครดิตบัญชีกระแสรายวัน ({formBankCode || "014"})
+                    </span>
+                    <div className="flex items-center gap-4 font-mono font-bold text-xs">
+                      <span>รวมเดบิต: <strong className="text-blue-700 dark:text-blue-400">{formatCurrency(glTotals.debit)}</strong></span>
+                      <span>รวมเครดิต: <strong className="text-blue-700 dark:text-blue-400">{formatCurrency(glTotals.credit)}</strong></span>
+                      {!glTotals.isBalanced && (
+                        <span className="text-rose-600 dark:text-rose-400">ผลต่าง: {formatCurrency(glTotals.diff)}</span>
+                      )}
+                    </div>
                   </div>
                 </div>
               )}
