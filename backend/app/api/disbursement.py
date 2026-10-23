@@ -3188,90 +3188,11 @@ def get_apm270c_payment_detail(
     """)
     chq = db.execute(chq_sql, {"p_no": payment_no}).mappings().fetchone()
 
-    # Fetch GL entries:
-    # Per AS/400 APM270C standard (Rule 47):
-    # 1. Primary source: iszdta."GSKGT1" with DCDGT1 = '402' and DNOGT1 = payment_no
-    gl1_sql = text("""
-        SELECT 
-            COALESCE(g."SEQGT1", 1) AS seq_no,
-            TRIM(g."PFXGT1") AS prefix_code,
-            CONCAT(TRIM(g."AGPGT1"), '-', TRIM(g."ASGGT1"), '-', TRIM(g."ATPGT1"), '-', TRIM(g."ARNGT1")) AS account_code,
-            COALESCE(TRIM(a."TNMAC1"), TRIM(g."NARGT1"), '') AS account_name,
-            TRIM(g."DCRGT1") AS debit_credit,
-            COALESCE(g."AMTGT1", 0) AS amount,
-            TRIM(g."NARGT1") AS narrative
-        FROM iszdta."GSKGT1" g
-        LEFT JOIN (
-            SELECT "CMPAC1", "AGPAC1", "ASGAC1", "ATPAC1", "ARNAC1", MAX("TNMAC1") AS "TNMAC1"
-            FROM iszdta."GSKAC1"
-            GROUP BY "CMPAC1", "AGPAC1", "ASGAC1", "ATPAC1", "ARNAC1"
-        ) a ON 
-            g."CMPGT1" = a."CMPAC1" AND 
-            g."AGPGT1" = a."AGPAC1" AND 
-            g."ASGGT1" = a."ASGAC1" AND 
-            g."ATPGT1" = a."ATPAC1" AND 
-            g."ARNGT1" = a."ARNAC1"
-        WHERE g."DNOGT1" = :p_no AND g."DCDGT1" = '402' AND COALESCE(g."STSGT1", 'A') != 'C'
-        ORDER BY g."SEQGT1" ASC
-    """)
-    gl_rows = db.execute(gl1_sql, {"p_no": payment_no}).mappings().fetchall()
-
-    # 2. Fallback: if not yet posted to GSKGT1, fetch from referenced approval voucher (GSKGT2 / DCDGT2 = '400')
-    if not gl_rows and target_gl_doc_no > 0:
-        gl2_sql = text("""
-            SELECT 
-                COALESCE(g."SEQGT2", 1) AS seq_no,
-                TRIM(g."PFXGT2") AS prefix_code,
-                CONCAT(TRIM(g."AGPGT2"), '-', TRIM(g."ASGGT2"), '-', TRIM(g."ATPGT2"), '-', TRIM(g."ARNGT2")) AS account_code,
-                COALESCE(TRIM(a."TNMAC1"), TRIM(g."NARGT2"), '') AS account_name,
-                TRIM(g."DCRGT2") AS debit_credit,
-                COALESCE(g."AMTGT2", 0) AS amount,
-                TRIM(g."NARGT2") AS narrative
-            FROM iszdta."GSKGT2" g
-            LEFT JOIN (
-                SELECT "CMPAC1", "AGPAC1", "ASGAC1", "ATPAC1", "ARNAC1", MAX("TNMAC1") AS "TNMAC1"
-                FROM iszdta."GSKAC1"
-                GROUP BY "CMPAC1", "AGPAC1", "ASGAC1", "ATPAC1", "ARNAC1"
-            ) a ON 
-                g."CMPGT2" = a."CMPAC1" AND 
-                g."AGPGT2" = a."AGPAC1" AND 
-                g."ASGGT2" = a."ASGAC1" AND 
-                g."ATPGT2" = a."ATPAC1" AND 
-                g."ARNGT2" = a."ARNAC1"
-            WHERE g."DNOGT2" = :target_doc_no AND g."DCDGT2" = '400' AND COALESCE(g."STSGT2", 'A') != 'C'
-            ORDER BY g."SEQGT2" ASC
-        """)
-        gl_rows = db.execute(gl2_sql, {"target_doc_no": target_gl_doc_no}).mappings().fetchall()
-
     raw_chq_val = (chq["cheque_no"] if chq and chq["cheque_no"] else "") or str(h.get("cheque_no") or "").strip()
     if raw_chq_val == "0":
         raw_chq_val = ""
 
-    gl_entries = []
-    for r in gl_rows:
-        dcr = (r["debit_credit"] or "D").upper()
-        amt = float(r["amount"])
-        pfx = r["prefix_code"] or "00-00"
-        if len(pfx) == 4 and "-" not in pfx:
-            pfx = f"{pfx[:2]}-{pfx[2:]}"
-        desc = r["narrative"] or r["account_name"] or ""
-        gl_entries.append({
-            "seq_no": int(r["seq_no"]),
-            "line_no": int(r["seq_no"]),
-            "prefix_code": pfx,
-            "account_code": r["account_code"] or "",
-            "account_name": r["account_name"] or desc,
-            "description": desc,
-            "debit_credit": dcr,
-            "amount": amt,
-            "debit": amt if dcr == "D" else 0.0,
-            "credit": amt if dcr == "C" else 0.0,
-            "cheque_no": raw_chq_val if dcr == "C" and ("0-2-" in (r["account_code"] or "") or "1-1-" in (r["account_code"] or "")) else "",
-            "narrative": desc,
-            "status": "A",
-        })
-
-    # Fetch Invoices from BIKRT3, fallback to BIKRT1
+    # 1. Fetch Invoices from BIKRT3, fallback to BIKRT1
     invoices = []
     inv_sql = text("""
         SELECT 
@@ -3298,17 +3219,22 @@ def get_apm270c_payment_detail(
     target_rows = line_171_rows if line_171_rows else rt3_rows
 
     for ir in target_rows:
+        inv_amt = float(ir["invoice_amount"])
+        w_amt = float(ir["wht_amount"])
+        n_amt = float(ir["net_amount"])
         invoices.append({
+            "selected": True,
             "seq_no": int(ir["seq_no"]),
             "reserved_no": int(ir["reserved_no"]) if ir.get("reserved_no") else ref_app_no,
             "reserved_date": _format_as400_dmy(ir.get("reserved_date_num")),
             "invoice_no": ir["invoice_no"] or "",
             "invoice_date": _format_as400_dmy(ir["invoice_date_num"]),
             "department": ir["department"] or "00",
-            "invoice_amount": float(ir["invoice_amount"]),
-            "balance_amount": float(ir["net_amount"]),
-            "wht_amount": float(ir["wht_amount"]),
-            "net_amount": float(ir["net_amount"]),
+            "invoice_amount": inv_amt,
+            "balance_amount": n_amt,
+            "amount_to_pay": inv_amt,
+            "wht_amount": w_amt,
+            "net_amount": n_amt,
             "narrative": ir["narrative"] or "",
         })
 
@@ -3330,12 +3256,15 @@ def get_apm270c_payment_detail(
             amt = float(ir["invoice_amount"])
             line_wht = wht_tot if len(rt1_rows) == 1 else 0.0
             invoices.append({
+                "selected": True,
                 "seq_no": int(ir["seq_no"]) if ir["seq_no"] else idx + 1,
                 "reserved_no": ref_app_no if ref_app_no > 0 else None,
                 "invoice_no": ir["invoice_no"] or f"INV-{payment_no}",
                 "invoice_date": _format_as400_dmy(ir["invoice_date_num"]),
                 "department": ir["department"] or "00",
                 "invoice_amount": amt,
+                "balance_amount": amt - line_wht,
+                "amount_to_pay": amt,
                 "wht_amount": line_wht,
                 "net_amount": amt - line_wht,
                 "narrative": ir["narrative"] or h["narrative"] or "",
@@ -3343,16 +3272,111 @@ def get_apm270c_payment_detail(
 
     if not invoices:
         invoices.append({
+            "selected": True,
             "seq_no": 1,
             "reserved_no": ref_app_no if ref_app_no > 0 else None,
             "invoice_no": h["ref_invoice_no"] or f"PV-{payment_no}",
             "invoice_date": _format_as400_dmy(h["payment_date_num"]),
             "department": "00",
             "invoice_amount": gross_tot,
+            "balance_amount": net_tot,
+            "amount_to_pay": gross_tot,
             "wht_amount": wht_tot,
             "net_amount": net_tot,
             "narrative": h["narrative"] or "",
         })
+
+    # Collect distinct referenced voucher numbers
+    referenced_voucher_nos = []
+    for inv in invoices:
+        v_no = inv.get("reserved_no")
+        if v_no and isinstance(v_no, int) and v_no > 0 and v_no not in referenced_voucher_nos:
+            referenced_voucher_nos.append(v_no)
+    if not referenced_voucher_nos and ref_app_no > 0:
+        referenced_voucher_nos.append(ref_app_no)
+    if not referenced_voucher_nos:
+        referenced_voucher_nos.append(payment_no)
+
+    # 2. Fetch GL entries:
+    # Per AS/400 APM270C standard (Rule 47):
+    # Primary source: iszdta."GSKGT1" with DCDGT1 = '402' and DNOGT1 = payment_no
+    gl1_sql = text("""
+        SELECT 
+            COALESCE(g."SEQGT1", 1) AS seq_no,
+            TRIM(g."PFXGT1") AS prefix_code,
+            CONCAT(TRIM(g."AGPGT1"), '-', TRIM(g."ASGGT1"), '-', TRIM(g."ATPGT1"), '-', TRIM(g."ARNGT1")) AS account_code,
+            COALESCE(TRIM(a."TNMAC1"), TRIM(g."NARGT1"), '') AS account_name,
+            TRIM(g."DCRGT1") AS debit_credit,
+            COALESCE(g."AMTGT1", 0) AS amount,
+            TRIM(g."NARGT1") AS narrative
+        FROM iszdta."GSKGT1" g
+        LEFT JOIN (
+            SELECT "CMPAC1", "AGPAC1", "ASGAC1", "ATPAC1", "ARNAC1", MAX("TNMAC1") AS "TNMAC1"
+            FROM iszdta."GSKAC1"
+            GROUP BY "CMPAC1", "AGPAC1", "ASGAC1", "ATPAC1", "ARNAC1"
+        ) a ON 
+            g."CMPGT1" = a."CMPAC1" AND 
+            g."AGPGT1" = a."AGPAC1" AND 
+            g."ASGGT1" = a."ASGAC1" AND 
+            g."ATPGT1" = a."ATPAC1" AND 
+            g."ARNGT1" = a."ARNAC1"
+        WHERE g."DNOGT1" = :p_no AND g."DCDGT1" = '402' AND COALESCE(g."STSGT1", 'A') != 'C'
+        ORDER BY g."SEQGT1" ASC
+    """)
+    gl_rows = db.execute(gl1_sql, {"p_no": payment_no}).mappings().fetchall()
+
+    # Fallback: if not yet posted to GSKGT1, fetch from referenced approval vouchers (GSKGT2 / DCDGT2 = '400')
+    if not gl_rows and referenced_voucher_nos:
+        gl2_sql = text("""
+            SELECT 
+                COALESCE(g."SEQGT2", 1) AS seq_no,
+                g."DNOGT2" AS voucher_no,
+                TRIM(g."PFXGT2") AS prefix_code,
+                CONCAT(TRIM(g."AGPGT2"), '-', TRIM(g."ASGGT2"), '-', TRIM(g."ATPGT2"), '-', TRIM(g."ARNGT2")) AS account_code,
+                COALESCE(TRIM(a."TNMAC1"), TRIM(g."NARGT2"), '') AS account_name,
+                TRIM(g."DCRGT2") AS debit_credit,
+                COALESCE(g."AMTGT2", 0) AS amount,
+                TRIM(g."NARGT2") AS narrative
+            FROM iszdta."GSKGT2" g
+            LEFT JOIN (
+                SELECT "CMPAC1", "AGPAC1", "ASGAC1", "ATPAC1", "ARNAC1", MAX("TNMAC1") AS "TNMAC1"
+                FROM iszdta."GSKAC1"
+                GROUP BY "CMPAC1", "AGPAC1", "ASGAC1", "ATPAC1", "ARNAC1"
+            ) a ON 
+                g."CMPGT2" = a."CMPAC1" AND 
+                g."AGPGT2" = a."AGPAC1" AND 
+                g."ASGGT2" = a."ASGAC1" AND 
+                g."ATPGT2" = a."ATPAC1" AND 
+                g."ARNGT2" = a."ARNAC1"
+            WHERE g."DNOGT2" = ANY(:v_nos) AND g."DCDGT2" = '400' AND COALESCE(g."STSGT2", 'A') != 'C'
+            ORDER BY g."DNOGT2" ASC, g."SEQGT2" ASC
+        """)
+        gl_rows = db.execute(gl2_sql, {"v_nos": referenced_voucher_nos}).mappings().fetchall()
+
+    gl_entries = []
+    for idx, r in enumerate(gl_rows):
+        dcr = (r["debit_credit"] or "D").upper()
+        amt = float(r["amount"])
+        pfx = r["prefix_code"] or "00-00"
+        if len(pfx) == 4 and "-" not in pfx:
+            pfx = f"{pfx[:2]}-{pfx[2:]}"
+        desc = r["narrative"] or r["account_name"] or ""
+        gl_entries.append({
+            "seq_no": idx + 1,
+            "line_no": idx + 1,
+            "prefix_code": pfx,
+            "account_code": r["account_code"] or "",
+            "account_name": r["account_name"] or desc,
+            "description": desc,
+            "debit_credit": dcr,
+            "amount": amt,
+            "debit": amt if dcr == "D" else 0.0,
+            "credit": amt if dcr == "C" else 0.0,
+            "cheque_no": raw_chq_val if dcr == "C" and ("0-2-" in (r["account_code"] or "") or "1-1-" in (r["account_code"] or "")) else "",
+            "narrative": desc,
+            "status": "A",
+        })
+
 
     resolved_chq_no = (chq["cheque_no"] if chq and chq["cheque_no"] else "") or str(h["cheque_no"] or "").strip()
     if resolved_chq_no == "0":

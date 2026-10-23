@@ -718,11 +718,15 @@ export default function APM270CPage() {
         }
 
         if (Array.isArray(data.invoices) && data.invoices.length > 0) {
+          // ในโหมดแก้ไข หรือมี targetVoucherNo ให้ติ๊กถูกทั้งหมดและใส่ยอดเงินเต็มจำนวน
+          const shouldSelectAll = isEditMode || Boolean(formPaymentNo) || Boolean(targetVoucherNo)
           const mapped = data.invoices.map((inv: any, idx: number) => {
             const bal = Number(inv.balance_amount || inv.invoice_amount || 0)
             const w = Number(inv.wht_amount || 0)
+            const pay = shouldSelectAll ? bal : 0
+            const net = shouldSelectAll ? Math.max(0, bal - w) : 0
             return {
-              selected: false, // เริ่มต้นแบบไม่ติ๊กเลือกทั้งหมด (0/5) ให้ผู้ใช้เลือกเองเหมือน APM260
+              selected: shouldSelectAll,
               seq_no: idx + 1,
               dept_code: inv.dept_code || "01",
               fiscal_year: inv.fiscal_year || 26,
@@ -732,14 +736,17 @@ export default function APM270CPage() {
               invoice_date: inv.invoice_date || getTodayAS400Date(),
               invoice_amount: Number(inv.invoice_amount || 0),
               balance_amount: bal,
-              amount_to_pay: 0,
+              amount_to_pay: pay,
               discount: 0,
               prepaid: 0,
               wht_amount: w,
-              net_amount: 0
+              net_amount: net
             }
           })
           setSubfileInvoices(mapped)
+          if (shouldSelectAll) {
+            setGlLines(buildMultiVoucherGL(mapped, data.bank_code || formBankCode, formChequeNo))
+          }
         } else {
           setSubfileInvoices([])
         }
@@ -749,7 +756,7 @@ export default function APM270CPage() {
     } finally {
       setLoadingSubfile(false)
     }
-  }, [formCompany, formBranch])
+  }, [formCompany, formBranch, isEditMode, formPaymentNo, formBankCode, formChequeNo, buildMultiVoucherGL])
 
   // ── Toggle Invoice Selection Linked by เลขที่อนุมัติ (reserved_no) ──
   const toggleSelectByReservedNo = (targetReservedNo: number | string, clickedInv: InvoiceLine) => {
@@ -1159,6 +1166,7 @@ export default function APM270CPage() {
     setFormNarrative(p.narrative || "")
     setFormStatus(p.status || "A")
 
+    setLoadingSubfile(true)
     try {
       const res = await fetch(`${API_BASE}/api/v1/disbursement/apm270c/payments/${p.payment_no}?branch_code=${p.branch_code}&company_code=${p.company_code}`)
       if (res.ok) {
@@ -1179,8 +1187,9 @@ export default function APM270CPage() {
           setFormChequeDate(p.cheque_date || p.cheque_date_formatted || "")
         }
 
+        let mappedInvoices: InvoiceLine[] = []
         if (json.invoices && json.invoices.length > 0) {
-          setSubfileInvoices(json.invoices.map((inv: any, idx: number) => ({
+          mappedInvoices = json.invoices.map((inv: any, idx: number) => ({
             selected: true,
             seq_no: inv.seq_no || idx + 1,
             dept_code: inv.department || inv.dept_code || "01",
@@ -1189,17 +1198,18 @@ export default function APM270CPage() {
             reserved_date: inv.reserved_date || inv.invoice_date || p.payment_date,
             invoice_no: inv.invoice_no || (json.header?.ref_invoice_no) || `INV-${p.payment_no}`,
             invoice_date: inv.invoice_date || p.payment_date,
-            invoice_amount: inv.invoice_amount ?? inv.amount ?? p.net_amount,
-            balance_amount: inv.balance_amount ?? inv.amount ?? p.net_amount,
-            amount_to_pay: inv.invoice_amount ?? inv.amount ?? p.net_amount,
+            invoice_amount: Number(inv.invoice_amount ?? inv.amount ?? p.net_amount),
+            balance_amount: Number(inv.balance_amount ?? inv.amount ?? p.net_amount),
+            amount_to_pay: Number(inv.amount_to_pay ?? inv.invoice_amount ?? inv.amount ?? p.net_amount),
             discount: 0,
             prepaid: 0,
-            wht_amount: inv.wht_amount || 0,
-            net_amount: inv.net_amount ?? ((inv.invoice_amount || p.net_amount) - (inv.wht_amount || 0))
-          })))
+            wht_amount: Number(inv.wht_amount || 0),
+            net_amount: Number(inv.net_amount ?? ((inv.invoice_amount || p.net_amount) - (inv.wht_amount || 0)))
+          }))
+          setSubfileInvoices(mappedInvoices)
         } else {
           const resolvedAppNo = Number(resolvedRefApp) || p.payment_no
-          setSubfileInvoices([
+          mappedInvoices = [
             {
               selected: true,
               seq_no: 1,
@@ -1209,15 +1219,16 @@ export default function APM270CPage() {
               reserved_date: p.payment_date,
               invoice_no: json.header?.ref_invoice_no || p.ref_invoice_no || `INV-${p.payment_no}`,
               invoice_date: p.payment_date,
-              invoice_amount: p.net_amount || p.amount || 0,
-              balance_amount: p.net_amount || p.amount || 0,
-              amount_to_pay: p.net_amount || p.amount || 0,
+              invoice_amount: Number(p.net_amount || p.amount || 0),
+              balance_amount: Number(p.net_amount || p.amount || 0),
+              amount_to_pay: Number(p.net_amount || p.amount || 0),
               discount: 0,
               prepaid: 0,
-              wht_amount: p.wht_amount || 0,
-              net_amount: p.net_amount || p.amount || 0
+              wht_amount: Number(p.wht_amount || 0),
+              net_amount: Number(p.net_amount || p.amount || 0)
             }
-          ])
+          ]
+          setSubfileInvoices(mappedInvoices)
         }
 
         if (json.gl_entries && json.gl_entries.length > 0) {
@@ -1234,34 +1245,14 @@ export default function APM270CPage() {
             narrative: g.narrative || g.account_name || "",
             status: g.status || "A"
           })))
-        } else if (resolvedRefApp) {
-          try {
-            const vRes = await fetch(`${API_BASE}/api/v1/disbursement/apm260c/vouchers/${resolvedRefApp}`)
-            if (vRes.ok) {
-              const vData = await vRes.json()
-              if (Array.isArray(vData.gl_entries) && vData.gl_entries.length > 0) {
-                setGlLines(vData.gl_entries.map((g: any, idx: number) => ({
-                  seq_no: g.seq_no || idx + 1,
-                  line_no: g.line_no || idx + 1,
-                  prefix_code: g.prefix_code || "00-00",
-                  account_code: g.account_code || "",
-                  account_name: g.account_name || g.narrative || "",
-                  description: g.description || g.narrative || g.account_name || "",
-                  cheque_no: g.cheque_no || (g.debit_credit === "C" ? headerChq : ""),
-                  debit_credit: (g.debit_credit || "D").toUpperCase(),
-                  amount: Number(g.amount || (g.debit_credit === "D" ? g.debit : g.credit) || 0),
-                  narrative: g.narrative || g.account_name || "",
-                  status: g.status || "A"
-                })))
-              }
-            }
-          } catch (err) {
-            console.error("Fallback GL fetch failed:", err)
-          }
+        } else {
+          setGlLines(buildMultiVoucherGL(mappedInvoices, p.bank_code || formBankCode, headerChq))
         }
       }
     } catch (err) {
       console.error("Error fetching payment detail:", err)
+    } finally {
+      setLoadingSubfile(false)
     }
 
     setFormTab("invoices")
