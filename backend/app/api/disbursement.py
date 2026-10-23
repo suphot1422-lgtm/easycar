@@ -15,7 +15,7 @@ Database: PostgreSQL schema iszdta (BIKRT1, BIKRT3, BIKRT9, BIKVM1, BIKCDE, BIKY
 """
 import logging
 import re
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Union
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
 from sqlalchemy import text
@@ -213,6 +213,7 @@ class APM270PaymentCreateRequest(BaseModel):
     branch_code: str = "00"
     payment_no: Optional[int] = None
     voucher_no: Optional[int] = None  # Referencing APM260 approval voucher
+    ref_approval_no: Optional[Union[int, str]] = None  # Referencing APM260 approval voucher
     cash_receipt_no: Optional[str] = ""  # เลขที่ใบเสร็จรับเงิน (RVCNO# / RRCRT1)
     payment_date: str  # DD/MM/YY
     vendor_code: str
@@ -2829,7 +2830,26 @@ def get_apm270c_payments(
                 TRIM(r."BAKRT1") AS bank_code,
                 COALESCE(MAX(TRIM(bk."TNMCDE")), TRIM(r."BAKRT1"), 'SCB') AS bank_name,
                 MAX(NULLIF(TRIM(CAST(r."RGDRT1" AS TEXT)), '0')) AS cheque_no,
-                MAX(r."RSDRT1") AS ref_approval_no,
+                COALESCE(
+                    NULLIF(MAX(r."RSDRT1"), 0),
+                    MAX(rt3."DNORT3"),
+                    (
+                        SELECT a."DNORT3"
+                        FROM iszdta."BIKRT3" a
+                        WHERE TRIM(a."VNORT3") = TRIM(r."VNORT1")
+                          AND a."DCDRT3" = '176'
+                          AND (
+                              a."RGDRT3" = r."DNORT1"
+                              OR ROUND(a."AMTRT3" - COALESCE(a."VAMRT3", 0), 2) = ROUND(COALESCE(
+                                    NULLIF(SUM(CASE WHEN TRIM(r."DCDRT1") IN ('176', '171', '251', '253', '254') THEN r."AMTRT1" ELSE 0 END), 0),
+                                    SUM(r."AMTRT1"),
+                                    0
+                              ), 2)
+                          )
+                        ORDER BY a."IDTRT3" DESC, a."DNORT3" DESC
+                        LIMIT 1
+                    )
+                ) AS ref_approval_no,
                 STRING_AGG(DISTINCT NULLIF(TRIM(r."RDNRT1"), ''), ', ') AS ref_invoices,
                 MAX(TRIM(r."NARRT1")) AS narrative,
                 MAX(TRIM(r."RRCRT1")) AS cash_receipt_no,
@@ -2848,6 +2868,7 @@ def get_apm270c_payments(
             FROM iszdta."BIKRT1" r
             LEFT JOIN iszdta."BIKVM1" v ON TRIM(r."VNORT1") = TRIM(v."VNOVM1")
             LEFT JOIN iszdta."BIKCDE" bk ON bk."CIDCDE" = 'BK' AND TRIM(bk."CNOCDE") = TRIM(r."BAKRT1")
+            LEFT JOIN iszdta."BIKRT3" rt3 ON r."DNORT1" = rt3."RGDRT3" AND rt3."DCDRT3" = '176'
             GROUP BY TRIM(r."CMPRT1"), TRIM(r."BRNRT1"), r."DNORT1", TRIM(r."VNORT1"), TRIM(r."BAKRT1")
         )
     """
@@ -2974,7 +2995,10 @@ def get_apm270c_payment_detail(
             '171' AS doc_code,
             r."DNORT1" AS payment_no,
             MAX(r."IDTRT1") AS payment_date_num,
-            MAX(r."RSDRT1") AS ref_approval_no,
+            COALESCE(
+                NULLIF(MAX(r."RSDRT1"), 0),
+                MAX(rt3."DNORT3")
+            ) AS ref_approval_no,
             STRING_AGG(DISTINCT NULLIF(TRIM(r."RDNRT1"), ''), ', ') AS ref_invoice_no,
             TRIM(r."VNORT1") AS vendor_code,
             MAX(COALESCE(NULLIF(TRIM(v."TNMVM1"), ''), NULLIF(TRIM(r."NARRT1"), ''), TRIM(r."VNORT1"))) AS vendor_name,
@@ -3002,6 +3026,7 @@ def get_apm270c_payment_detail(
         LEFT JOIN iszdta."BIKVM1" v ON TRIM(r."VNORT1") = TRIM(v."VNOVM1")
         LEFT JOIN iszdta."BIKVM3" v3 ON TRIM(r."VNORT1") = TRIM(v3."VNOVM3")
         LEFT JOIN iszdta."BIKCDE" bk ON bk."CIDCDE" = 'BK' AND TRIM(bk."CNOCDE") = TRIM(r."BAKRT1")
+        LEFT JOIN iszdta."BIKRT3" rt3 ON r."DNORT1" = rt3."RGDRT3" AND rt3."DCDRT3" = '176'
         WHERE {where_clause}
         GROUP BY r."CMPRT1", r."BRNRT1", r."DNORT1", r."VNORT1", r."BAKRT1"
         LIMIT 1
@@ -3013,6 +3038,44 @@ def get_apm270c_payment_detail(
     gross_tot = float(h["gross_amount"] or 0)
     net_tot = float(h["net_amount"] or 0)
     wht_tot = max(0.0, round(gross_tot - net_tot, 2))
+
+    # Resolve ref_approval_no
+    ref_app_raw = h["ref_approval_no"]
+    ref_app_no = int(ref_app_raw) if ref_app_raw else 0
+    if not ref_app_no:
+        match_sql = text("""
+            SELECT "DNORT3" FROM iszdta."BIKRT3"
+            WHERE "RGDRT3" = :p_no AND "DCDRT3" = '176'
+            UNION ALL
+            SELECT "DNORT3" FROM iszdta."BIKRT3"
+            WHERE TRIM("VNORT3") = :vno AND "DCDRT3" = '176'
+              AND ROUND("AMTRT3" - COALESCE("VAMRT3", 0), 2) = ROUND(:net_amt, 2)
+            ORDER BY "DNORT3" DESC
+            LIMIT 1
+        """)
+        m_row = db.execute(match_sql, {
+            "p_no": payment_no,
+            "vno": (h["vendor_code"] or "").strip(),
+            "net_amt": net_tot
+        }).scalar()
+        if m_row:
+            ref_app_no = int(m_row)
+
+    if ref_app_no:
+        try:
+            db.execute(text("""
+                UPDATE iszdta."BIKRT1"
+                SET "RSDRT1" = :ref_no, "RSCRT1" = '176'
+                WHERE "DNORT1" = :p_no AND (COALESCE("RSDRT1", 0) = 0)
+            """), {"ref_no": ref_app_no, "p_no": payment_no})
+            db.execute(text("""
+                UPDATE iszdta."BIKRT3"
+                SET "RGDRT3" = :p_no, "RGCRT3" = '402', "TCFRT3" = 'Y'
+                WHERE "DNORT3" = :ref_no AND (COALESCE("RGDRT3", 0) = 0)
+            """), {"ref_no": ref_app_no, "p_no": payment_no})
+            db.commit()
+        except Exception as e:
+            logger.warning(f"Auto-heal RSDRT1 failed: {e}")
 
     chq_sql = text("""
         SELECT TRIM("RDNYM2") AS cheque_no, "RDTYM2" AS cheque_date_num, "AMTYM2" AS amount, "PRTYM2" AS status
@@ -3059,25 +3122,37 @@ def get_apm270c_payment_detail(
     inv_sql = text("""
         SELECT 
             COALESCE("SEQRT3", 1) AS seq_no,
+            "DNORT3" AS reserved_no,
+            "IDTRT3" AS reserved_date_num,
             TRIM("RDNRT3") AS invoice_no,
             "RDTRT3" AS invoice_date_num,
             TRIM("DEPRT3") AS department,
             COALESCE("AMTRT3", 0) AS invoice_amount,
             COALESCE("VAMRT3", 0) AS wht_amount,
             COALESCE("AMTRT3", 0) - COALESCE("VAMRT3", 0) AS net_amount,
-            TRIM("NARRT3") AS narrative
+            TRIM("NARRT3") AS narrative,
+            "DCDRT3" AS doc_code
         FROM iszdta."BIKRT3"
-        WHERE "DNORT3" = :p_no
+        WHERE "RGDRT3" = :p_no
+           OR (:ref_app_no > 0 AND "DNORT3" = :ref_app_no)
         ORDER BY "SEQRT3" ASC
     """)
-    rt3_rows = db.execute(inv_sql, {"p_no": payment_no}).mappings().fetchall()
-    for ir in rt3_rows:
+    rt3_rows = db.execute(inv_sql, {"p_no": payment_no, "ref_app_no": ref_app_no}).mappings().fetchall()
+    
+    # If we have line items (DCDRT3 = '171'), prefer them over header summary (DCDRT3 = '176')
+    line_171_rows = [ir for ir in rt3_rows if str(ir.get("doc_code", "")).strip() == '171']
+    target_rows = line_171_rows if line_171_rows else rt3_rows
+
+    for ir in target_rows:
         invoices.append({
             "seq_no": int(ir["seq_no"]),
+            "reserved_no": int(ir["reserved_no"]) if ir.get("reserved_no") else ref_app_no,
+            "reserved_date": _format_as400_dmy(ir.get("reserved_date_num")),
             "invoice_no": ir["invoice_no"] or "",
             "invoice_date": _format_as400_dmy(ir["invoice_date_num"]),
             "department": ir["department"] or "00",
             "invoice_amount": float(ir["invoice_amount"]),
+            "balance_amount": float(ir["net_amount"]),
             "wht_amount": float(ir["wht_amount"]),
             "net_amount": float(ir["net_amount"]),
             "narrative": ir["narrative"] or "",
@@ -3102,6 +3177,7 @@ def get_apm270c_payment_detail(
             line_wht = wht_tot if len(rt1_rows) == 1 else 0.0
             invoices.append({
                 "seq_no": int(ir["seq_no"]) if ir["seq_no"] else idx + 1,
+                "reserved_no": ref_app_no if ref_app_no > 0 else None,
                 "invoice_no": ir["invoice_no"] or f"INV-{payment_no}",
                 "invoice_date": _format_as400_dmy(ir["invoice_date_num"]),
                 "department": ir["department"] or "00",
@@ -3114,6 +3190,7 @@ def get_apm270c_payment_detail(
     if not invoices:
         invoices.append({
             "seq_no": 1,
+            "reserved_no": ref_app_no if ref_app_no > 0 else None,
             "invoice_no": h["ref_invoice_no"] or f"PV-{payment_no}",
             "invoice_date": _format_as400_dmy(h["payment_date_num"]),
             "department": "00",
@@ -3127,7 +3204,8 @@ def get_apm270c_payment_detail(
     if raw_chq == "0":
         raw_chq = ""
 
-    ref_app_str = str(h["ref_approval_no"]) if h["ref_approval_no"] is not None else ""
+    ref_app_str = str(ref_app_no) if ref_app_no > 0 else (str(h["ref_approval_no"]) if h["ref_approval_no"] is not None else "")
+    primary_inv_no = invoices[0]["invoice_no"] if invoices and invoices[0]["invoice_no"] else (h["ref_invoice_no"] or "")
     header = {
         "status": h["status"] or "A",
         "company_code": h["company_code"] or "99",
@@ -3137,8 +3215,8 @@ def get_apm270c_payment_detail(
         "payment_date": _format_as400_dmy(h["payment_date_num"]),
         "payment_date_num": int(h["payment_date_num"] or 0),
         "ref_approval_no": ref_app_str,
-        "ref_voucher_no": ref_app_str or (h["ref_invoice_no"] or ""),
-        "ref_invoice_no": h["ref_invoice_no"] or "",
+        "ref_voucher_no": ref_app_str or primary_inv_no,
+        "ref_invoice_no": primary_inv_no,
         "vendor_code": h["vendor_code"] or "",
         "vendor_name": h["vendor_name"] or "",
         "payee_name": h["vendor_name"] or "",
@@ -3234,25 +3312,51 @@ def create_apm270c_payment(req: APM270PaymentCreateRequest, db: Session = Depend
         chq_clean = (req.cheque_no or "").strip()[:8]
         bank_clean = (req.bank_code or "").strip()[:3]
 
+        ref_app_num = 0
+        if req.ref_approval_no:
+            try:
+                ref_app_num = int(str(req.ref_approval_no).strip())
+            except (ValueError, TypeError):
+                pass
+        if not ref_app_num and req.voucher_no:
+            try:
+                ref_app_num = int(str(req.voucher_no).strip())
+            except (ValueError, TypeError):
+                pass
+        if not ref_app_num and req.invoices:
+            for inv in req.invoices:
+                if getattr(inv, "reserved_no", None):
+                    try:
+                        ref_app_num = int(inv.reserved_no)
+                        break
+                    except (ValueError, TypeError):
+                        pass
+
+        ref_inv_no = ""
+        if req.invoices and req.invoices[0].invoice_no:
+            ref_inv_no = str(req.invoices[0].invoice_no).strip()
+        elif req.voucher_no:
+            ref_inv_no = str(req.voucher_no).strip()
+
         # 1. Insert into BIKRT1
         ins_rt1 = text("""
             INSERT INTO iszdta."BIKRT1" (
                 "STSRT1", "YARRT1", "CMPRT1", "BRNRT1", "RDCRT1", "RDNRT1", "RSQRT1",
                 "RDTRT1", "VNORT1", "DEPRT1", "PTPRT1", "IDTRT1", "DCDRT1", "DNORT1",
                 "SEQRT1", "AMTRT1", "BAKRT1", "NOTRT1", "RGCRT1", "RGDRT1", "RGSRT1", "TCFRT1",
-                "NARRT1", "RRCRT1", "PINRT1"
+                "NARRT1", "RRCRT1", "PINRT1", "RSCRT1", "RSDRT1"
             ) VALUES (
                 'A', :year, :cmp, :brn, '176', :ref_vno, 1,
                 :pay_dt, :vno, '00', :ptp, :pay_dt, '171', :p_no,
                 1, :amt, :bank, :chq_no, '402', :p_no, 1, 'N',
-                :narrative, :receipt_no, :pin
+                :narrative, :receipt_no, :pin, :rsc, :rsd
             )
         """)
         db.execute(ins_rt1, {
             "year": req.fiscal_year,
             "cmp": (req.company_code or "99").strip()[:2],
             "brn": (req.branch_code or "00").strip()[:2],
-            "ref_vno": str(req.voucher_no or "").strip()[:15],
+            "ref_vno": ref_inv_no[:15],
             "pay_dt": pay_dt_num,
             "vno": (req.vendor_code or "").strip()[:5],
             "ptp": (req.payment_type or "3").strip()[:1],
@@ -3263,6 +3367,8 @@ def create_apm270c_payment(req: APM270PaymentCreateRequest, db: Session = Depend
             "narrative": (req.narrative or f"จ่ายชำระ {req.payee_name}").strip()[:60],
             "receipt_no": (req.cash_receipt_no or "").strip()[:15],
             "pin": (req.payin_type or "L").strip()[:1],
+            "rsc": "176" if ref_app_num > 0 else "",
+            "rsd": ref_app_num if ref_app_num > 0 else None,
         })
 
         # 2. Insert into BIKYM2 (if cheque payment and cheque_no is present)
@@ -3333,7 +3439,8 @@ def create_apm270c_payment(req: APM270PaymentCreateRequest, db: Session = Depend
 
         # 4. Update BIKRT3 (Confirm payment and register payment document number in RGDRT3)
         # In AS/400 (APM260.src lines 9963-9965): RGCRT3 = WDCTP ('402'), RGDRT3 = PVCNO# (p_no, numeric 6), RGSRT3 = 1, TCFRT3 = 'Y'
-        if req.voucher_no:
+        target_vno = ref_app_num or req.voucher_no
+        if target_vno:
             upd_rt3 = text("""
                 UPDATE iszdta."BIKRT3"
                 SET "TCFRT3" = 'Y',
@@ -3348,7 +3455,7 @@ def create_apm270c_payment(req: APM270PaymentCreateRequest, db: Session = Depend
                 "p_no": p_no,
                 "chq_no": chq_clean,
                 "bank_code": bank_clean,
-                "v_no": req.voucher_no
+                "v_no": target_vno
             })
 
         if req.invoices:

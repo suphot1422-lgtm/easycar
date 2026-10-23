@@ -691,7 +691,7 @@ export default function APM270CPage() {
     setFormPaymentNo(p.payment_no)
     setFormPaymentDate(p.payment_date_formatted || p.payment_date || getTodayAS400Date())
     setFormCashReceiptNo(p.cash_receipt_no || "")
-    setFormRefApprovalNo(p.ref_approval_no ? String(p.ref_approval_no) : "")
+    setFormRefApprovalNo(p.ref_approval_no ? String(p.ref_approval_no) : (p.ref_voucher_no ? String(p.ref_voucher_no) : ""))
     setFormVendorCode(p.vendor_code || "")
     setFormVendorName(p.vendor_name || p.payee_name || "")
     setFormTaxId(p.tax_id || "")
@@ -711,34 +711,40 @@ export default function APM270CPage() {
       const res = await fetch(`${API_BASE}/api/v1/disbursement/apm270c/payments/${p.payment_no}?branch_code=${p.branch_code}&company_code=${p.company_code}`)
       if (res.ok) {
         const json = await res.json()
+        const resolvedRefApp = json.header?.ref_approval_no || p.ref_approval_no || ""
+        if (resolvedRefApp) {
+          setFormRefApprovalNo(String(resolvedRefApp))
+        }
+
         if (json.invoices && json.invoices.length > 0) {
           setSubfileInvoices(json.invoices.map((inv: any, idx: number) => ({
             selected: true,
             seq_no: inv.seq_no || idx + 1,
             dept_code: inv.department || inv.dept_code || "01",
             fiscal_year: 26,
-            reserved_no: inv.reserved_no || p.ref_approval_no || p.payment_no,
-            reserved_date: inv.invoice_date || p.payment_date,
-            invoice_no: inv.invoice_no || `INV-${p.payment_no}`,
+            reserved_no: inv.reserved_no || Number(resolvedRefApp) || p.payment_no,
+            reserved_date: inv.reserved_date || inv.invoice_date || p.payment_date,
+            invoice_no: inv.invoice_no || (json.header?.ref_invoice_no) || `INV-${p.payment_no}`,
             invoice_date: inv.invoice_date || p.payment_date,
-            invoice_amount: inv.invoice_amount || inv.amount || p.net_amount,
-            balance_amount: inv.balance_amount || inv.amount || p.net_amount,
-            amount_to_pay: inv.invoice_amount || inv.amount || p.net_amount,
+            invoice_amount: inv.invoice_amount ?? inv.amount ?? p.net_amount,
+            balance_amount: inv.balance_amount ?? inv.amount ?? p.net_amount,
+            amount_to_pay: inv.invoice_amount ?? inv.amount ?? p.net_amount,
             discount: 0,
             prepaid: 0,
             wht_amount: inv.wht_amount || 0,
-            net_amount: inv.net_amount || (inv.invoice_amount - (inv.wht_amount || 0)) || p.net_amount
+            net_amount: inv.net_amount ?? ((inv.invoice_amount || p.net_amount) - (inv.wht_amount || 0))
           })))
         } else {
+          const resolvedAppNo = Number(resolvedRefApp) || p.payment_no
           setSubfileInvoices([
             {
               selected: true,
               seq_no: 1,
               dept_code: "01",
               fiscal_year: 26,
-              reserved_no: Number(p.ref_approval_no) || p.payment_no,
+              reserved_no: resolvedAppNo,
               reserved_date: p.payment_date,
-              invoice_no: p.ref_invoice_no || `INV-${p.payment_no}`,
+              invoice_no: json.header?.ref_invoice_no || p.ref_invoice_no || `INV-${p.payment_no}`,
               invoice_date: p.payment_date,
               invoice_amount: p.net_amount || p.amount || 0,
               balance_amount: p.net_amount || p.amount || 0,
@@ -812,6 +818,7 @@ export default function APM270CPage() {
         payment_no: formPaymentNo,
         payment_date: formPaymentDate,
         ref_approval_no: formRefApprovalNo || undefined,
+        voucher_no: formRefApprovalNo || (selectedInvs[0]?.reserved_no ? String(selectedInvs[0].reserved_no) : undefined),
         cash_receipt_no: formCashReceiptNo || "",
         payin_type: formPayinType,
         payment_type: formPaymentType,
@@ -1327,6 +1334,7 @@ export default function APM270CPage() {
                   <TableHead className="w-10 text-center">#</TableHead>
                   <TableHead className="w-16 text-center">สถานะ</TableHead>
                   <TableHead className="w-24 text-center font-bold">เลขที่ใบจ่ายเงิน</TableHead>
+                  <TableHead className="w-24 text-center font-bold text-amber-700 dark:text-amber-400">ใบอนุมัติจ่าย</TableHead>
                   <TableHead className="w-20 text-center">วันที่</TableHead>
                   <TableHead className="w-20 text-center">รหัสผู้รับ</TableHead>
                   <TableHead className="min-w-[180px]">ชื่อผู้รับเงิน / เจ้าหนี้</TableHead>
@@ -1341,14 +1349,14 @@ export default function APM270CPage() {
               <TableBody className="text-xs divide-y divide-border font-mono">
                 {loading ? (
                   <TableRow>
-                    <TableCell colSpan={11} className="h-32 text-center text-muted-foreground">
+                    <TableCell colSpan={12} className="h-32 text-center text-muted-foreground">
                       <RefreshCw className="h-5 w-5 animate-spin mx-auto text-blue-500 mb-2" />
                       กำลังดึงข้อมูลใบจ่ายเงินจาก BIKRT1 / BIKRT3...
                     </TableCell>
                   </TableRow>
                 ) : paginatedPayments.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={11} className="h-32 text-center text-muted-foreground">
+                    <TableCell colSpan={12} className="h-32 text-center text-muted-foreground">
                       ไม่พบข้อมูลใบสำคัญจ่ายตามเงื่อนไขที่กำหนด
                     </TableCell>
                   </TableRow>
@@ -1398,6 +1406,11 @@ export default function APM270CPage() {
                         {/* 3. Payment No */}
                         <TableCell className="text-center font-mono font-bold text-blue-600 dark:text-blue-400 py-1.5">
                           {formatDocNo6(p.payment_no)}
+                        </TableCell>
+
+                        {/* 4. Approval Voucher No */}
+                        <TableCell className="text-center font-mono font-bold text-amber-600 dark:text-amber-400 py-1.5">
+                          {p.ref_approval_no ? formatDocNo6(p.ref_approval_no) : (p.ref_voucher_no ? formatDocNo6(p.ref_voucher_no) : "-")}
                         </TableCell>
 
                         {/* 4. Date */}
@@ -1518,8 +1531,8 @@ export default function APM270CPage() {
               </div>
             </div>
 
-            {/* Pinned Action Buttons (Matching APM260 Image 1) */}
-            <div className="flex flex-wrap items-center justify-between px-4 py-2 bg-slate-50/80 dark:bg-slate-900/50">
+            {/* Pinned Action Buttons (Single-row invariant per Rule 39) */}
+            <div className="shrink-0 flex items-center justify-between px-4 py-2 bg-slate-50/80 dark:bg-slate-900/50 border-t border-border overflow-x-auto whitespace-nowrap">
               <div className="flex items-center gap-2">
                 <Button
                   type="button"
@@ -1527,7 +1540,7 @@ export default function APM270CPage() {
                   className="h-7 text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white gap-1.5 shadow-xs"
                 >
                   <Plus className="h-3.5 w-3.5" />
-                  + จัดทำใบจ่ายเงินใหม่ (F1)
+                  จัดทำใบจ่ายเงินใหม่ (F1)
                 </Button>
 
                 <Button
@@ -1587,22 +1600,23 @@ export default function APM270CPage() {
                   <RefreshCw className="h-3.5 w-3.5" />
                   รีเฟรช (F12)
                 </Button>
-              </div>
 
-              <div className="flex items-center gap-3">
-                <span className="text-[11px] text-muted-foreground hidden sm:inline">
-                  (ดับเบิลคลิกแถวในตารางเพื่อดูหรือแก้ไขข้อมูล)
-                </span>
                 <Button
                   type="button"
-                  variant="ghost"
+                  variant="outline"
                   size="sm"
                   onClick={() => router.push("/disbursement")}
-                  className="h-7 text-xs gap-1 text-slate-600 hover:text-slate-900"
+                  className="h-7 text-xs gap-1 text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200"
                 >
                   <LogOut className="h-3.5 w-3.5" />
                   ออก (F3)
                 </Button>
+              </div>
+
+              <div className="flex items-center gap-3 ml-4">
+                <span className="text-[11px] text-muted-foreground hidden md:inline">
+                  (ดับเบิลคลิกแถวในตารางเพื่อดูหรือแก้ไขข้อมูล)
+                </span>
               </div>
             </div>
           </div>
