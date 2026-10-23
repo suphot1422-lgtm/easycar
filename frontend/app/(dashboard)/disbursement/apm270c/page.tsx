@@ -92,6 +92,7 @@ interface PaymentItem {
   bank_name: string
   cheque_no?: string
   cheque_date?: string
+  cheque_date_formatted?: string
   gross_amount?: number
   wht_amount?: number
   total_amount: number
@@ -1204,7 +1205,7 @@ export default function APM270CPage() {
     setFormBankCode(p.bank_code || "SCB")
     setFormBankName(p.bank_name || "CU-ไทยพาณิชย์ 523-3-03824-6")
     setFormChequeNo(p.cheque_no || "")
-    setFormChequeDate(p.payment_date_formatted || getTodayAS400Date())
+    setFormChequeDate(p.cheque_date || p.cheque_date_formatted || p.payment_date_formatted || getTodayAS400Date())
     setFormPaymentAmount(p.net_amount || p.amount || 0)
     setFormNarrative(p.narrative || "")
     setFormStatus(p.status || "A")
@@ -1216,6 +1217,17 @@ export default function APM270CPage() {
         const resolvedRefApp = json.header?.ref_approval_no || p.ref_approval_no || ""
         if (resolvedRefApp) {
           setFormRefApprovalNo(String(resolvedRefApp))
+        }
+
+        const headerChq = json.header?.cheque_no !== undefined && json.header?.cheque_no !== null
+          ? String(json.header.cheque_no)
+          : (p.cheque_no || "")
+        setFormChequeNo(headerChq)
+
+        if (json.header?.cheque_date) {
+          setFormChequeDate(String(json.header.cheque_date))
+        } else if (p.cheque_date || p.cheque_date_formatted) {
+          setFormChequeDate(p.cheque_date || p.cheque_date_formatted || "")
         }
 
         if (json.invoices && json.invoices.length > 0) {
@@ -1267,7 +1279,7 @@ export default function APM270CPage() {
             account_code: g.account_code || "",
             account_name: g.account_name || g.narrative || "",
             description: g.description || g.narrative || g.account_name || "",
-            cheque_no: g.cheque_no || (g.debit_credit === "C" ? (p.cheque_no || "") : ""),
+            cheque_no: g.cheque_no || (g.debit_credit === "C" ? headerChq : ""),
             debit_credit: (g.debit_credit || "D").toUpperCase(),
             amount: Number(g.amount || (g.debit_credit === "D" ? g.debit : g.credit) || 0),
             narrative: g.narrative || g.account_name || "",
@@ -1286,7 +1298,7 @@ export default function APM270CPage() {
                   account_code: g.account_code || "",
                   account_name: g.account_name || g.narrative || "",
                   description: g.description || g.narrative || g.account_name || "",
-                  cheque_no: g.cheque_no || (g.debit_credit === "C" ? (p.cheque_no || "") : ""),
+                  cheque_no: g.cheque_no || (g.debit_credit === "C" ? headerChq : ""),
                   debit_credit: (g.debit_credit || "D").toUpperCase(),
                   amount: Number(g.amount || (g.debit_credit === "D" ? g.debit : g.credit) || 0),
                   narrative: g.narrative || g.account_name || "",
@@ -1352,6 +1364,10 @@ export default function APM270CPage() {
     }
     if (totals.net <= 0) {
       alert("ยอดเงินจ่ายสุทธิต้องมากกว่า 0.00 บาท")
+      return
+    }
+    if (formPaymentType === "3" && !formChequeNo.trim()) {
+      alert("กรุณาระบุเลขที่เช็ค (Cheque No.) สำหรับการจ่ายเงินด้วยเช็ค เพื่อให้ระบบตัดเช็ค (APP210C) ทำงานต่อได้")
       return
     }
 
@@ -1988,7 +2004,9 @@ export default function APM270CPage() {
                           <div className="flex flex-col">
                             <span className="font-medium text-slate-800 dark:text-slate-200">{p.bank_name || p.bank_code || "-"}</span>
                             {p.cheque_no && (
-                              <span className="font-mono text-[10px] text-slate-500">เช็ค: {p.cheque_no}</span>
+                              <span className="font-mono text-[10px] text-slate-500">
+                                เช็ค: {p.cheque_no} {p.cheque_date ? `(${p.cheque_date})` : ""}
+                              </span>
                             )}
                           </div>
                         </TableCell>
@@ -2419,11 +2437,13 @@ export default function APM270CPage() {
 
                 <div>
                   <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1 block">
-                    เลขที่เช็ค (Cheque No.)
+                    เลขที่เช็ค (Cheque No.) {formPaymentType === "3" && <span className="text-red-500 font-bold ml-0.5">*</span>}
                   </label>
                   <Input
                     value={formChequeNo}
                     disabled={formPaymentType === "1"}
+                    maxLength={15}
+                    onFocus={(e) => e.target.select()}
                     onChange={(e) => {
                       const nextChq = e.target.value
                       setFormChequeNo(nextChq)
@@ -2434,14 +2454,13 @@ export default function APM270CPage() {
                         return g
                       }))
                     }}
-                    placeholder={formPaymentType === "1" ? "— จ่ายเงินสด —" : "เลขที่เช็ค"}
                     className="h-7 text-xs font-mono font-bold text-slate-800 dark:text-slate-200"
                   />
                 </div>
 
                 <div>
                   <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1 block">
-                    วันที่เช็ค (DD/MM/YY)
+                    วันที่เช็ค (DD/MM/YY) {formPaymentType === "3" && <span className="text-red-500 font-bold ml-0.5">*</span>}
                   </label>
                   <AS400DatePicker
                     value={formChequeDate}

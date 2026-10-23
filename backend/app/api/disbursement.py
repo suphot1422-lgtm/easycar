@@ -2921,7 +2921,11 @@ def get_apm270c_payments(
                 MAX(COALESCE(NULLIF(TRIM(v."TNMVM1"), ''), NULLIF(TRIM(r."NARRT1"), ''), TRIM(r."VNORT1"))) AS vendor_name,
                 TRIM(r."BAKRT1") AS bank_code,
                 COALESCE(MAX(TRIM(bk."TNMCDE")), TRIM(r."BAKRT1"), 'SCB') AS bank_name,
-                MAX(NULLIF(TRIM(CAST(r."RGDRT1" AS TEXT)), '0')) AS cheque_no,
+                COALESCE(
+                    NULLIF(MAX(TRIM(ym2."RDNYM2")), ''),
+                    NULLIF(MAX(TRIM(r."NOTRT1")), '')
+                ) AS cheque_no,
+                MAX(ym2."RDTYM2") AS cheque_date_num,
                 COALESCE(
                     NULLIF(MAX(r."RSDRT1"), 0),
                     MAX(rt3."DNORT3")
@@ -2944,6 +2948,14 @@ def get_apm270c_payments(
             FROM iszdta."BIKRT1" r
             LEFT JOIN iszdta."BIKVM1" v ON TRIM(r."VNORT1") = TRIM(v."VNOVM1")
             LEFT JOIN iszdta."BIKCDE" bk ON bk."CIDCDE" = 'BK' AND TRIM(bk."CNOCDE") = TRIM(r."BAKRT1")
+            LEFT JOIN (
+                SELECT DISTINCT ON ("DNOYM2")
+                    "DNOYM2",
+                    TRIM("RDNYM2") AS "RDNYM2",
+                    "RDTYM2"
+                FROM iszdta."BIKYM2"
+                ORDER BY "DNOYM2", "SEQYM2" ASC
+            ) ym2 ON r."DNORT1" = ym2."DNOYM2"
             LEFT JOIN iszdta."BIKRT3" rt3 ON ((r."DNORT1" = rt3."RGDRT3") OR (COALESCE(r."RSDRT1", 0) > 0 AND r."RSDRT1" = rt3."DNORT3")) AND rt3."DCDRT3" = '176'
             GROUP BY r."CMPRT1", r."BRNRT1", r."DNORT1", r."VNORT1", r."BAKRT1"
         )
@@ -3025,6 +3037,8 @@ def get_apm270c_payments(
             "bank_code": r["bank_code"] or "",
             "bank_name": r["bank_name"] or "",
             "cheque_no": chq,
+            "cheque_date": _format_as400_dmy(r["cheque_date_num"]) if r.get("cheque_date_num") else "",
+            "cheque_date_formatted": _format_as400_dmy(r["cheque_date_num"]) if r.get("cheque_date_num") else "",
             "narrative": r["narrative"] or "",
             "payment_type": r["payment_type"] or "3",
         })
@@ -3083,7 +3097,11 @@ def get_apm270c_payment_detail(
             MAX(COALESCE(TRIM(v."TA2VM1"), '')) AS address2,
             TRIM(r."BAKRT1") AS bank_code,
             COALESCE(MAX(TRIM(bk."TNMCDE")), TRIM(r."BAKRT1"), 'SCB') AS bank_name,
-            MAX(NULLIF(TRIM(CAST(r."RGDRT1" AS TEXT)), '0')) AS cheque_no,
+            COALESCE(
+                NULLIF(MAX(TRIM(ym2."RDNYM2")), ''),
+                NULLIF(MAX(TRIM(r."NOTRT1")), '')
+            ) AS cheque_no,
+            MAX(ym2."RDTYM2") AS cheque_date_num,
             MAX(TRIM(r."NARRT1")) AS narrative,
             MAX(TRIM(r."RRCRT1")) AS cash_receipt_no,
             MAX(COALESCE(TRIM(r."PINRT1"), 'L')) AS payin_type,
@@ -3102,6 +3120,14 @@ def get_apm270c_payment_detail(
         LEFT JOIN iszdta."BIKVM1" v ON TRIM(r."VNORT1") = TRIM(v."VNOVM1")
         LEFT JOIN iszdta."BIKVM3" v3 ON TRIM(r."VNORT1") = TRIM(v3."VNOVM3")
         LEFT JOIN iszdta."BIKCDE" bk ON bk."CIDCDE" = 'BK' AND TRIM(bk."CNOCDE") = TRIM(r."BAKRT1")
+        LEFT JOIN (
+            SELECT DISTINCT ON ("DNOYM2")
+                "DNOYM2",
+                TRIM("RDNYM2") AS "RDNYM2",
+                "RDTYM2"
+            FROM iszdta."BIKYM2"
+            ORDER BY "DNOYM2", "SEQYM2" ASC
+        ) ym2 ON r."DNORT1" = ym2."DNOYM2"
         LEFT JOIN iszdta."BIKRT3" rt3 ON r."DNORT1" = rt3."RGDRT3" AND rt3."DCDRT3" = '176'
         WHERE {where_clause}
         GROUP BY r."CMPRT1", r."BRNRT1", r."DNORT1", r."VNORT1", r."BAKRT1"
@@ -3156,10 +3182,11 @@ def get_apm270c_payment_detail(
     chq_sql = text("""
         SELECT TRIM("RDNYM2") AS cheque_no, "RDTYM2" AS cheque_date_num, "AMTYM2" AS amount, "PRTYM2" AS status
         FROM iszdta."BIKYM2"
-        WHERE TRIM("RDNYM2") = :chq_no
+        WHERE "DNOYM2" = :p_no
+        ORDER BY "SEQYM2" ASC
         LIMIT 1
     """)
-    chq = db.execute(chq_sql, {"chq_no": str(h["cheque_no"] or "").strip()}).mappings().fetchone() if h["cheque_no"] else None
+    chq = db.execute(chq_sql, {"p_no": payment_no}).mappings().fetchone()
 
     # Fetch GL entries:
     # Per AS/400 APM270C standard, GL entries are identical to the referenced approval voucher (APM260 / BIKRT3 / GSKGT2).
@@ -3194,7 +3221,7 @@ def get_apm270c_payment_detail(
     if not gl_rows and target_gl_doc_no != payment_no:
         gl_rows = db.execute(gl_sql, {"target_doc_no": payment_no}).mappings().fetchall()
 
-    raw_chq_val = str(h.get("cheque_no") or "").strip()
+    raw_chq_val = (chq["cheque_no"] if chq and chq["cheque_no"] else "") or str(h.get("cheque_no") or "").strip()
     if raw_chq_val == "0":
         raw_chq_val = ""
 
@@ -3305,9 +3332,15 @@ def get_apm270c_payment_detail(
             "narrative": h["narrative"] or "",
         })
 
-    raw_chq = str(h["cheque_no"] or "").strip()
-    if raw_chq == "0":
-        raw_chq = ""
+    resolved_chq_no = (chq["cheque_no"] if chq and chq["cheque_no"] else "") or str(h["cheque_no"] or "").strip()
+    if resolved_chq_no == "0":
+        resolved_chq_no = ""
+
+    resolved_chq_date = ""
+    if chq and chq["cheque_date_num"]:
+        resolved_chq_date = _format_as400_dmy(chq["cheque_date_num"])
+    elif h.get("cheque_date_num"):
+        resolved_chq_date = _format_as400_dmy(h["cheque_date_num"])
 
     ref_app_str = str(ref_app_no) if ref_app_no > 0 else (str(h["ref_approval_no"]) if h["ref_approval_no"] is not None else "")
     primary_inv_no = invoices[0]["invoice_no"] if invoices and invoices[0]["invoice_no"] else (h["ref_invoice_no"] or "")
@@ -3333,8 +3366,8 @@ def get_apm270c_payment_detail(
         "payment_type": h["payment_type"] or "3",
         "bank_code": h["bank_code"] or "",
         "bank_name": h["bank_name"] or "",
-        "cheque_no": raw_chq or (chq["cheque_no"] if chq else ""),
-        "cheque_date": _format_as400_dmy(chq["cheque_date_num"]) if chq else "",
+        "cheque_no": resolved_chq_no,
+        "cheque_date": resolved_chq_date,
         "gross_amount": gross_tot or net_tot,
         "amount": gross_tot or net_tot,
         "total_amount": gross_tot or net_tot,
@@ -3432,7 +3465,7 @@ def create_apm270c_payment(req: APM270PaymentCreateRequest, db: Session = Depend
                 "year": year
             })
 
-        chq_clean = (req.cheque_no or "").strip()[:8]
+        chq_clean = (req.cheque_no or "").strip()[:15]
         bank_clean = (req.bank_code or "").strip()[:3]
 
         ref_app_num = 0
@@ -3498,7 +3531,7 @@ def create_apm270c_payment(req: APM270PaymentCreateRequest, db: Session = Depend
             "p_no": p_no,
             "amt": req.payment_amount or req.net_amount,
             "bank": bank_clean,
-            "chq_no": chq_clean,
+            "chq_no": chq_clean[:8],
             "narrative": (req.narrative or f"จ่ายชำระ {req.payee_name}").strip()[:60],
             "receipt_no": (req.cash_receipt_no or "").strip()[:15],
             "pin": (req.payin_type or "L").strip()[:1],
@@ -3516,7 +3549,7 @@ def create_apm270c_payment(req: APM270PaymentCreateRequest, db: Session = Depend
                 ) VALUES (
                     'A', :year, :vno, :cmp, :brn, :chq_dt, '402',
                     :chq_no, 1, '00', 'N', :pay_dt, '402', :p_no,
-                    1, :amt, :amt, :bank, :chq_no
+                    1, :amt, :amt, :bank, :chq_note
                 )
             """)
             db.execute(ins_ym2, {
@@ -3525,7 +3558,8 @@ def create_apm270c_payment(req: APM270PaymentCreateRequest, db: Session = Depend
                 "cmp": (req.company_code or "99").strip()[:2],
                 "brn": (req.branch_code or "00").strip()[:2],
                 "chq_dt": chq_dt_num,
-                "chq_no": chq_clean,
+                "chq_no": chq_clean[:15],
+                "chq_note": chq_clean[:8],
                 "pay_dt": pay_dt_num,
                 "p_no": p_no,
                 "amt": req.net_amount or req.payment_amount,
