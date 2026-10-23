@@ -4642,12 +4642,20 @@ def process_app210c_clear(req: APP210ClearChequesRequest, db: Session = Depends(
     if req.clear_status == "N":
         clear_dt_num = 0
 
-    sql = text("""
-        UPDATE iszdta."BIKYM2"
-        SET "PRTYM2" = :status, "CQDYM2" = :clear_dt
-        WHERE TRIM("RDNYM2") = ANY(:cheques)
-    """)
-    db.execute(sql, {"status": req.clear_status, "clear_dt": clear_dt_num, "cheques": req.cheque_nos})
+    if req.clear_status == "Y":
+        sql = text("""
+            UPDATE iszdta."BIKYM2"
+            SET "PRTYM2" = 'Y', "CQDYM2" = :clear_dt
+            WHERE TRIM("RDNYM2") = ANY(:cheques) AND COALESCE("PRTYM2", 'N') != 'Y'
+        """)
+        db.execute(sql, {"clear_dt": clear_dt_num, "cheques": req.cheque_nos})
+    else:
+        sql = text("""
+            UPDATE iszdta."BIKYM2"
+            SET "PRTYM2" = :status, "CQDYM2" = :clear_dt
+            WHERE TRIM("RDNYM2") = ANY(:cheques)
+        """)
+        db.execute(sql, {"status": req.clear_status, "clear_dt": clear_dt_num, "cheques": req.cheque_nos})
     db.commit()
 
     action_label = "บันทึกตัดเช็คขึ้นเงิน" if req.clear_status == "Y" else "ยกเลิกสถานะขึ้นเงิน"

@@ -217,8 +217,15 @@ export default function APP210CPage() {
     return filteredCheques.slice(start, start + PAGE_SIZE)
   }, [filteredCheques, page])
 
+  // ── Selectable (Uncleared) Cheques ──
+  const selectableCheques = useMemo(() => {
+    return filteredCheques.filter((c) => c.clear_status !== "Y")
+  }, [filteredCheques])
+
   // ── Selection Handlers ──
   const handleToggleSelect = (cNo: string) => {
+    const target = cheques.find((c) => c.cheque_no === cNo)
+    if (target && target.clear_status === "Y") return // ห้ามเลือกเช็คที่ขึ้นเงินแล้ว
     setSelectedChequeNos((prev) => ({
       ...prev,
       [cNo]: !prev[cNo]
@@ -228,7 +235,9 @@ export default function APP210CPage() {
   const handleSelectAll = () => {
     const next: Record<string, boolean> = {}
     filteredCheques.forEach((c) => {
-      next[c.cheque_no] = true
+      if (c.clear_status !== "Y") {
+        next[c.cheque_no] = true
+      }
     })
     setSelectedChequeNos(next)
   }
@@ -239,7 +248,7 @@ export default function APP210CPage() {
 
   // ── Calculated Selection Stats ──
   const selectedChequesList = useMemo(() => {
-    return filteredCheques.filter((c) => !!selectedChequeNos[c.cheque_no])
+    return filteredCheques.filter((c) => !!selectedChequeNos[c.cheque_no] && c.clear_status !== "Y")
   }, [filteredCheques, selectedChequeNos])
 
   const selectedCount = selectedChequesList.length
@@ -573,8 +582,13 @@ export default function APP210CPage() {
               type="button"
               variant="outline"
               size="sm"
+              disabled={selectableCheques.length === 0}
               onClick={handleSelectAll}
-              className="h-6 text-xs gap-1 border-emerald-300 text-emerald-700 hover:bg-emerald-50 dark:hover:bg-emerald-950/40"
+              className={cn(
+                "h-6 text-xs gap-1 border-emerald-300 text-emerald-700 hover:bg-emerald-50 dark:hover:bg-emerald-950/40",
+                selectableCheques.length === 0 && "opacity-40 cursor-not-allowed"
+              )}
+              title={selectableCheques.length === 0 ? "ไม่มีเช็คที่ยังไม่ขึ้นเงินให้เลือก" : "เลือกเช็คที่ยังไม่ขึ้นเงินทั้งหมด"}
             >
               <CheckSquare className="h-3 w-3" /> เลือกทั้งหมด
             </Button>
@@ -650,12 +664,17 @@ export default function APP210CPage() {
               <TableHead className="w-10 text-center py-1 px-2">
                 <input
                   type="checkbox"
-                  checked={filteredCheques.length > 0 && selectedCount === filteredCheques.length}
+                  checked={selectableCheques.length > 0 && selectedCount === selectableCheques.length}
+                  disabled={selectableCheques.length === 0}
                   onChange={(e) => {
                     if (e.target.checked) handleSelectAll()
                     else handleDeselectAll()
                   }}
-                  className="rounded border-border text-emerald-600 focus:ring-emerald-500 h-3.5 w-3.5 cursor-pointer"
+                  className={cn(
+                    "rounded border-border text-emerald-600 focus:ring-emerald-500 h-3.5 w-3.5",
+                    selectableCheques.length === 0 ? "opacity-25 cursor-not-allowed" : "cursor-pointer"
+                  )}
+                  title={selectableCheques.length === 0 ? "ไม่มีเช็คที่สามารถเลือกได้" : "เลือกเช็คที่ยังไม่ขึ้นเงินทั้งหมด"}
                 />
               </TableHead>
               <TableHead className="w-10 text-center py-1">#</TableHead>
@@ -690,20 +709,25 @@ export default function APP210CPage() {
               </TableRow>
             ) : (
               paginatedCheques.map((c, idx) => {
-                const isSelected = !!selectedChequeNos[c.cheque_no]
                 const isCleared = c.clear_status === "Y"
+                const isSelected = !!selectedChequeNos[c.cheque_no] && !isCleared
                 const rowIdx = (page - 1) * PAGE_SIZE + idx + 1
 
                 return (
                   <TableRow
                     key={`cheque-${c.cheque_no}-${idx}`}
-                    onClick={() => handleToggleSelect(c.cheque_no)}
+                    onClick={() => {
+                      if (!isCleared) handleToggleSelect(c.cheque_no)
+                    }}
                     className={cn(
-                      "h-8 py-1 px-2.5 cursor-pointer text-xs transition-colors border-b border-border/50",
+                      "h-8 py-1 px-2.5 text-xs transition-colors border-b border-border/50",
+                      isCleared
+                        ? "opacity-60 bg-slate-50/50 dark:bg-slate-900/20 cursor-default"
+                        : "cursor-pointer hover:bg-muted/40",
                       isSelected
                         ? "bg-emerald-500/10 hover:bg-emerald-500/15 font-medium border-l-4 border-l-emerald-600"
-                        : "hover:bg-muted/40",
-                      idx % 2 === 1 && !isSelected && "bg-muted/15"
+                        : "",
+                      idx % 2 === 1 && !isSelected && !isCleared && "bg-muted/15"
                     )}
                   >
                     {/* 1. Checkbox */}
@@ -711,8 +735,17 @@ export default function APP210CPage() {
                       <input
                         type="checkbox"
                         checked={isSelected}
-                        onChange={() => handleToggleSelect(c.cheque_no)}
-                        className="rounded border-border text-emerald-600 focus:ring-emerald-500 h-3.5 w-3.5 cursor-pointer"
+                        disabled={isCleared}
+                        onChange={() => {
+                          if (!isCleared) handleToggleSelect(c.cheque_no)
+                        }}
+                        className={cn(
+                          "rounded border-border text-emerald-600 focus:ring-emerald-500 h-3.5 w-3.5",
+                          isCleared
+                            ? "opacity-20 cursor-not-allowed bg-slate-200 dark:bg-slate-700"
+                            : "cursor-pointer"
+                        )}
+                        title={isCleared ? "เช็คนี้ขึ้นเงินแล้ว ไม่สามารถเลือกได้" : "เลือกเช็คเพื่อตัดขึ้นเงิน"}
                       />
                     </TableCell>
 
@@ -887,17 +920,7 @@ export default function APP210CPage() {
             รีเฟรช (F12)
           </Button>
 
-          {statusFilter === "CLEARED" && (
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={processing || selectedCount === 0}
-              onClick={() => handleProcessClear("N")}
-              className="h-7 text-xs text-rose-600 border-rose-300 hover:bg-rose-50"
-            >
-              ยกเลิกสถานะขึ้นเงิน
-            </Button>
-          )}
+
 
           <Button
             variant="outline"
