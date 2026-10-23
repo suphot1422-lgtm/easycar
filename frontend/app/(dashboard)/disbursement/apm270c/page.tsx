@@ -441,6 +441,10 @@ export default function APM270CPage() {
       g.net += Number(inv.net_amount || 0)
     })
 
+    const matchedBank = bankList.find(b => b.code === bankCode)
+    const bankDesc = matchedBank ? matchedBank.name : "CU-ไทยพาณิชย์ 523-3-03824-6"
+    const bankAccount = matchedBank?.account_code || (bankCode === "SCB" ? "0-2-13-10" : "0-2-11-10")
+
     const newEntries: GLEntry[] = []
     const usedExistingIndices = new Set<number>()
 
@@ -449,47 +453,14 @@ export default function APM270CPage() {
       const rNoStr = formatDocNo6(rNo)
       const grossAmt = Math.round(g.gross * 100) / 100
       const whtAmt = Math.round(g.wht * 100) / 100
-
-      // Look for existing debit line matching this voucher number in narrative or description
-      let existingDebitIndex = existingGlLines.findIndex((gl, idx) =>
-        !usedExistingIndices.has(idx) &&
-        gl.debit_credit === "D" && (
-          (gl.narrative && (gl.narrative.includes(rNoStr) || gl.narrative.includes(String(rNo)))) ||
-          (gl.description && (gl.description.includes(rNoStr) || gl.description.includes(String(rNo))))
-        )
-      )
-
-      // Fallback: If only 1 voucher in total and 1 debit line exists, match it
-      if (existingDebitIndex === -1 && voucherOrder.length === 1) {
-        existingDebitIndex = existingGlLines.findIndex((gl, idx) => !usedExistingIndices.has(idx) && gl.debit_credit === "D")
-      }
-
-      // Fallback 2: Match by exact gross amount if an unused existing debit matches
-      if (existingDebitIndex === -1) {
-        existingDebitIndex = existingGlLines.findIndex((gl, idx) =>
-          !usedExistingIndices.has(idx) &&
-          gl.debit_credit === "D" &&
-          Math.abs(gl.amount - grossAmt) < 0.01
-        )
-      }
+      const netAmt = Math.max(0, Math.round((grossAmt - whtAmt) * 100) / 100)
 
       const templateList = voucherTemplates.get(rNo) || []
       const templateDebits = templateList.filter(t => (t.debit_credit || "D").toUpperCase() === "D")
+      const templateBank = templateList.find(t => (t.debit_credit || "C").toUpperCase() === "C" && !((t.account_code || "").includes("2-1-31") || (t.narrative || "").includes("ภาษี")))
 
-      if (existingDebitIndex !== -1) {
-        usedExistingIndices.add(existingDebitIndex)
-        const existingDebit = existingGlLines[existingDebitIndex]
-        newEntries.push({
-          ...existingDebit,
-          seq_no: newEntries.length + 1,
-          line_no: newEntries.length + 1,
-          amount: grossAmt,
-          narrative: existingDebit.narrative && existingDebit.narrative.includes(rNoStr)
-            ? existingDebit.narrative
-            : `${existingDebit.account_name || "เจ้าหนี้การค้า"} (ใบอนุมัติ #${rNoStr})`
-        })
-      } else if (templateDebits.length > 0) {
-        // Use GL template from APM260 (GSKGT2)
+      // 1. Debit Line(s) for this voucher (Dr. เจ้าหนี้การค้า)
+      if (templateDebits.length > 0) {
         const tmplTot = templateDebits.reduce((sum, item) => sum + (Number(item.amount) || 0), 0)
         templateDebits.forEach(t => {
           const lineAmt = tmplTot > 0 && templateDebits.length > 1
@@ -511,7 +482,7 @@ export default function APM270CPage() {
           })
         })
       } else {
-        // Standard Debit line for this voucher
+        // Standard Debit line
         newEntries.push({
           seq_no: newEntries.length + 1,
           line_no: newEntries.length + 1,
@@ -527,60 +498,46 @@ export default function APM270CPage() {
         })
       }
 
-      // WHT line for this voucher if whtAmt > 0
+      // 2. WHT Line for this voucher if whtAmt > 0
       if (whtAmt > 0) {
-        let existingWhtIndex = existingGlLines.findIndex((gl, idx) =>
-          !usedExistingIndices.has(idx) &&
-          gl.debit_credit === "C" &&
-          ((gl.account_code || "").includes("2-1-31") || (gl.narrative || "").includes("ภาษี")) &&
-          ((gl.narrative && (gl.narrative.includes(rNoStr) || gl.narrative.includes(String(rNo)))) ||
-           (gl.description && (gl.description.includes(rNoStr) || gl.description.includes(String(rNo)))))
-        )
+        const templateWht = templateList.find(t => (t.debit_credit || "C").toUpperCase() === "C" && ((t.account_code || "").includes("2-1-31") || (t.narrative || "").includes("ภาษี")))
+        newEntries.push({
+          seq_no: newEntries.length + 1,
+          line_no: newEntries.length + 1,
+          prefix_code: templateWht?.prefix_code || "00-00",
+          account_code: templateWht?.account_code || "2-1-31-00",
+          account_name: templateWht?.account_name || "ภาษีเงินได้หัก ณ ที่จ่ายรอนำส่ง",
+          description: templateWht?.description || "ภาษีเงินได้หัก ณ ที่จ่ายรอนำส่ง",
+          cheque_no: "",
+          debit_credit: "C",
+          amount: whtAmt,
+          narrative: `ภาษีหัก ณ ที่จ่าย (ใบอนุมัติ #${rNoStr})`,
+          status: "A"
+        })
+      }
 
-        if (existingWhtIndex === -1 && voucherOrder.length === 1) {
-          existingWhtIndex = existingGlLines.findIndex((gl, idx) =>
-            !usedExistingIndices.has(idx) &&
-            gl.debit_credit === "C" &&
-            ((gl.account_code || "").includes("2-1-31") || (gl.narrative || "").includes("ภาษี"))
-          )
-        }
-
-        if (existingWhtIndex !== -1) {
-          usedExistingIndices.add(existingWhtIndex)
-          const existingWht = existingGlLines[existingWhtIndex]
-          newEntries.push({
-            ...existingWht,
-            seq_no: newEntries.length + 1,
-            line_no: newEntries.length + 1,
-            amount: whtAmt,
-            narrative: existingWht.narrative && existingWht.narrative.includes(rNoStr)
-              ? existingWht.narrative
-              : `${existingWht.account_name || "ภาษีเงินได้หัก ณ ที่จ่าย"} (ใบอนุมัติ #${rNoStr})`
-          })
-        } else {
-          newEntries.push({
-            seq_no: newEntries.length + 1,
-            line_no: newEntries.length + 1,
-            prefix_code: "00-00",
-            account_code: "2-1-31-00",
-            account_name: "ภาษีเงินได้หัก ณ ที่จ่ายรอนำส่ง",
-            description: "ภาษีเงินได้หัก ณ ที่จ่ายรอนำส่ง",
-            cheque_no: "",
-            debit_credit: "C",
-            amount: whtAmt,
-            narrative: `ภาษีหัก ณ ที่จ่าย (ใบอนุมัติ #${rNoStr})`,
-            status: "A"
-          })
-        }
+      // 3. Bank Credit Line for this voucher (Cr. ธนาคาร per approval voucher)
+      if (netAmt > 0) {
+        const currentBankAccount = matchedBank?.account_code || templateBank?.account_code || bankAccount
+        const finalBankDesc = matchedBank?.name || templateBank?.account_name || bankDesc
+        newEntries.push({
+          seq_no: newEntries.length + 1,
+          line_no: newEntries.length + 1,
+          prefix_code: templateBank?.prefix_code || "00-00",
+          account_code: currentBankAccount,
+          account_name: finalBankDesc,
+          description: finalBankDesc,
+          cheque_no: chequeNo || templateBank?.cheque_no || "",
+          debit_credit: "C",
+          amount: netAmt,
+          narrative: `${finalBankDesc} (ใบอนุมัติ #${rNoStr})`,
+          status: "A"
+        })
       }
     })
 
-    // Preserve any custom user-added lines:
-    // MUST NOT preserve any AP Debit lines (5-3- or เจ้าหนี้), WHT lines (2-1-31 or ภาษี), or Bank Credit lines!
-    const customLines = existingGlLines.filter((gl, idx) => {
-      if (usedExistingIndices.has(idx)) return false
-
-      // Check if it's an AP debit line
+    // Preserve any custom user-added lines (fees, adjustments)
+    const customLines = existingGlLines.filter(gl => {
       const isApDebit = gl.debit_credit === "D" && (
         (gl.account_code || "").startsWith("5-3-") ||
         (gl.account_name || "").includes("เจ้าหนี้") ||
@@ -589,13 +546,11 @@ export default function APM270CPage() {
       )
       if (isApDebit) return false
 
-      // Check if it's a WHT line
       const isWht = (gl.account_code || "").includes("2-1-31") ||
         (gl.account_name || "").includes("ภาษี") ||
         (gl.narrative || "").includes("ภาษี")
       if (isWht) return false
 
-      // Check if it's a bank credit line
       const isBankCredit = gl.debit_credit === "C" &&
         ((gl.account_code || "").includes("0-2-") || (gl.account_code || "").includes("1-1-") ||
          (gl.account_name || "").includes("SCB") || (gl.account_name || "").includes("C/A") ||
@@ -612,38 +567,6 @@ export default function APM270CPage() {
         seq_no: newEntries.length + 1,
         line_no: newEntries.length + 1
       })
-    })
-
-    // Balancing Bank Credit Line
-    const matchedBank = bankList.find(b => b.code === bankCode)
-    const bankDesc = matchedBank ? matchedBank.name : "CU-ไทยพาณิชย์ 523-3-03824-6"
-    const bankAccount = matchedBank?.account_code || (bankCode === "SCB" ? "0-2-13-10" : "0-2-11-10")
-
-    const existingBank = existingGlLines.find(gl =>
-      gl.debit_credit === "C" &&
-      !((gl.account_code || "").includes("2-1-31") || (gl.narrative || "").includes("ภาษี")) &&
-      ((gl.account_code || "").includes("0-2-") || (gl.account_code || "").includes("1-1-") ||
-       (gl.account_name || "").includes("SCB") || (gl.account_name || "").includes("C/A") ||
-       (gl.account_name || "").includes("CU-") || (gl.account_name || "").includes("ธนาคาร") ||
-       (gl.cheque_no || "").length > 0)
-    )
-
-    const totalGross = newEntries.filter(e => e.debit_credit === "D").reduce((s, e) => s + e.amount, 0)
-    const totalWht = newEntries.filter(e => e.debit_credit === "C").reduce((s, e) => s + e.amount, 0)
-    const totalNet = Math.max(0, Math.round((totalGross - totalWht) * 100) / 100)
-
-    newEntries.push({
-      seq_no: newEntries.length + 1,
-      line_no: newEntries.length + 1,
-      prefix_code: existingBank?.prefix_code || "00-00",
-      account_code: existingBank?.account_code || bankAccount,
-      account_name: matchedBank?.name || existingBank?.account_name || bankDesc,
-      description: matchedBank?.name || existingBank?.description || bankDesc,
-      cheque_no: chequeNo || existingBank?.cheque_no || "",
-      debit_credit: "C",
-      amount: totalNet,
-      narrative: matchedBank?.name || existingBank?.narrative || bankDesc,
-      status: "A"
     })
 
     return newEntries.map((entry, idx) => ({
