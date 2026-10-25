@@ -797,8 +797,8 @@ export default function APQ110CPage() {
   ]
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 p-3 md:p-5 text-slate-800 dark:text-slate-100 flex flex-col justify-between">
-      <div className="space-y-3 max-w-[1700px] mx-auto w-full">
+    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 p-3 md:p-4 text-slate-800 dark:text-slate-100 flex flex-col">
+      <div className="space-y-3 max-w-[1700px] mx-auto w-full flex-1 flex flex-col">
 
         {/* ── 1. Top Header Card ── */}
         <div className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded shadow-sm px-4 py-3 flex flex-wrap items-center justify-between gap-3">
@@ -887,11 +887,8 @@ export default function APQ110CPage() {
                       <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
                     )}
                   </div>
-                  <span className="text-[11px] truncate mt-0.5 leading-tight">
+                  <span className="text-[11px] truncate mt-0.5 leading-tight font-medium">
                     {t.label.replace(/^F\d+\s+/, "")}
-                  </span>
-                  <span className={cn("text-[9px] truncate font-mono mt-0.5 opacity-80", isActive ? "text-blue-100" : "text-slate-400")}>
-                    {t.desc}
                   </span>
                 </button>
               )
@@ -1219,9 +1216,9 @@ export default function APQ110CPage() {
           {/* ═════════════════ F1: Search Name (SCRDA01 / Image 4) ═════════════════ */}
           {activeTab === "F1" && (
             <div className="flex flex-col justify-between flex-1">
-              <div className="overflow-x-auto">
+              <div className="overflow-x-auto overflow-y-auto max-h-[calc(100vh-380px)] min-h-[300px] border border-slate-200 dark:border-slate-800 rounded shadow-inner">
                 <Table>
-                  <TableHeader className="bg-slate-100 dark:bg-slate-800 border-b border-slate-300 dark:border-slate-700">
+                  <TableHeader className="sticky top-0 z-10 bg-slate-100 dark:bg-slate-800 border-b border-slate-300 dark:border-slate-700 shadow-sm">
                     <TableRow className="h-8 text-[11px] text-slate-700 dark:text-slate-300 font-semibold uppercase tracking-wider divide-x divide-slate-200 dark:divide-slate-700">
                       <TableHead className="py-1 px-2.5 w-12 text-center">#</TableHead>
                       <TableHead className="py-1 px-2 w-16 text-center">สถานะ</TableHead>
@@ -1380,9 +1377,9 @@ export default function APQ110CPage() {
                 </Badge>
               </div>
 
-              <div className="overflow-x-auto border border-slate-200 dark:border-slate-800 rounded">
+              <div className="overflow-x-auto overflow-y-auto max-h-[calc(100vh-380px)] min-h-[300px] border border-slate-200 dark:border-slate-800 rounded shadow-inner">
                 <Table>
-                  <TableHeader className="bg-slate-100 dark:bg-slate-800 border-b border-slate-300 dark:border-slate-700">
+                  <TableHeader className="sticky top-0 z-10 bg-slate-100 dark:bg-slate-800 border-b border-slate-300 dark:border-slate-700 shadow-sm">
                     <TableRow className="h-8 text-[11px] text-slate-700 dark:text-slate-300 font-semibold uppercase divide-x divide-slate-200 dark:divide-slate-700">
                       <TableHead className="py-1 px-2 w-12 text-center">#</TableHead>
                       <TableHead className="py-1 px-2 w-20 text-center">สมุดบัญชี</TableHead>
@@ -1453,9 +1450,9 @@ export default function APQ110CPage() {
                 </Badge>
               </div>
 
-              <div className="overflow-x-auto border border-slate-200 dark:border-slate-800 rounded">
+              <div className="overflow-x-auto overflow-y-auto max-h-[calc(100vh-380px)] min-h-[300px] border border-slate-200 dark:border-slate-800 rounded shadow-inner">
                 <Table>
-                  <TableHeader className="bg-slate-100 dark:bg-slate-800 border-b border-slate-300 dark:border-slate-700">
+                  <TableHeader className="sticky top-0 z-10 bg-slate-100 dark:bg-slate-800 border-b border-slate-300 dark:border-slate-700 shadow-sm">
                     <TableRow className="h-8 text-[11px] text-slate-700 dark:text-slate-300 font-semibold uppercase divide-x divide-slate-200 dark:divide-slate-700">
                       <TableHead className="py-1 px-2 w-12 text-center">#</TableHead>
                       <TableHead className="py-1 px-2 w-20 text-center">สมุดบัญชี</TableHead>
@@ -1536,9 +1533,9 @@ export default function APQ110CPage() {
                 </Badge>
               </div>
 
-              <div className="overflow-x-auto border border-slate-200 dark:border-slate-800 rounded">
+              <div className="overflow-x-auto overflow-y-auto max-h-[calc(100vh-380px)] min-h-[300px] border border-slate-200 dark:border-slate-800 rounded shadow-inner">
                 <Table>
-                  <TableHeader className="bg-slate-100 dark:bg-slate-800 border-b border-slate-300 dark:border-slate-700">
+                  <TableHeader className="sticky top-0 z-10 bg-slate-100 dark:bg-slate-800 border-b border-slate-300 dark:border-slate-700 shadow-sm">
                     <TableRow className="h-8 text-[11px] text-slate-700 dark:text-slate-300 font-semibold uppercase divide-x divide-slate-200 dark:divide-slate-700">
                       <TableHead className="py-1 px-2 w-12 text-center">#</TableHead>
                       <TableHead className="py-1 px-2 w-20 text-center">สมุดบัญชี</TableHead>
@@ -1760,9 +1757,9 @@ export default function APQ110CPage() {
                 </div>
               </div>
 
-              <div className="overflow-x-auto border border-slate-200 dark:border-slate-800 rounded">
+              <div className="overflow-x-auto overflow-y-auto max-h-[calc(100vh-380px)] min-h-[300px] border border-slate-200 dark:border-slate-800 rounded shadow-inner">
                 <Table>
-                  <TableHeader className="bg-slate-100 dark:bg-slate-800 border-b border-slate-300 dark:border-slate-700">
+                  <TableHeader className="sticky top-0 z-10 bg-slate-100 dark:bg-slate-800 border-b border-slate-300 dark:border-slate-700 shadow-sm">
                     <TableRow className="h-8 text-[11px] text-slate-700 dark:text-slate-300 font-semibold uppercase divide-x divide-slate-200 dark:divide-slate-700">
                       <TableHead className="py-1 px-2 w-12 text-center">#</TableHead>
                       <TableHead className="py-1 px-2 w-20 text-center">สมุดบัญชี</TableHead>
@@ -1831,9 +1828,9 @@ export default function APQ110CPage() {
                 </Badge>
               </div>
 
-              <div className="overflow-x-auto border border-slate-200 dark:border-slate-800 rounded">
+              <div className="overflow-x-auto overflow-y-auto max-h-[calc(100vh-380px)] min-h-[300px] border border-slate-200 dark:border-slate-800 rounded shadow-inner">
                 <Table>
-                  <TableHeader className="bg-slate-100 dark:bg-slate-800 border-b border-slate-300 dark:border-slate-700">
+                  <TableHeader className="sticky top-0 z-10 bg-slate-100 dark:bg-slate-800 border-b border-slate-300 dark:border-slate-700 shadow-sm">
                     <TableRow className="h-8 text-[11px] text-slate-700 dark:text-slate-300 font-semibold uppercase divide-x divide-slate-200 dark:divide-slate-700">
                       <TableHead className="py-1 px-2 w-12 text-center">#</TableHead>
                       <TableHead className="py-1 px-2 w-20 text-center">สมุดบัญชี</TableHead>
@@ -2035,9 +2032,9 @@ export default function APQ110CPage() {
               ) : (
                 <div className="space-y-4">
                   {/* AS/400 Style Aging Table matching Image 2 */}
-                  <div className="overflow-x-auto border-2 border-slate-300 dark:border-slate-700 rounded-lg shadow-sm">
+                  <div className="overflow-x-auto overflow-y-auto max-h-[calc(100vh-380px)] border-2 border-slate-300 dark:border-slate-700 rounded-lg shadow-inner">
                     <table className="w-full text-xs text-left border-collapse font-mono">
-                      <thead>
+                      <thead className="sticky top-0 z-10 bg-slate-800 text-white shadow-sm">
                         <tr className="bg-slate-800 text-white border-b border-slate-700 text-center h-9">
                           <th className="py-1 px-3 text-left w-36 font-sans">หมวดรายการ</th>
                           <th className="py-1 px-2 w-28 font-sans">ช่วงอายุ (วัน)</th>
@@ -2158,9 +2155,9 @@ export default function APQ110CPage() {
                 </div>
               </div>
 
-              <div className="overflow-x-auto border border-slate-200 dark:border-slate-800 rounded">
+              <div className="overflow-x-auto overflow-y-auto max-h-[calc(100vh-380px)] min-h-[300px] border border-slate-200 dark:border-slate-800 rounded shadow-inner">
                 <Table>
-                  <TableHeader className="bg-slate-100 dark:bg-slate-800 border-b border-slate-300 dark:border-slate-700">
+                  <TableHeader className="sticky top-0 z-10 bg-slate-100 dark:bg-slate-800 border-b border-slate-300 dark:border-slate-700 shadow-sm">
                     <TableRow className="h-8 text-[11px] text-slate-700 dark:text-slate-300 font-semibold uppercase divide-x divide-slate-200 dark:divide-slate-700">
                       <TableHead className="py-1 px-2 w-12 text-center">#</TableHead>
                       <TableHead className="py-1 px-2 w-16 text-center">ประเภท</TableHead>
@@ -2232,9 +2229,9 @@ export default function APQ110CPage() {
                 </div>
               </div>
 
-              <div className="overflow-x-auto border border-slate-200 dark:border-slate-800 rounded">
+              <div className="overflow-x-auto overflow-y-auto max-h-[calc(100vh-380px)] min-h-[300px] border border-slate-200 dark:border-slate-800 rounded shadow-inner">
                 <Table>
-                  <TableHeader className="bg-slate-100 dark:bg-slate-800 border-b border-slate-300 dark:border-slate-700">
+                  <TableHeader className="sticky top-0 z-10 bg-slate-100 dark:bg-slate-800 border-b border-slate-300 dark:border-slate-700 shadow-sm">
                     <TableRow className="h-8 text-[11px] text-slate-700 dark:text-slate-300 font-semibold uppercase divide-x divide-slate-200 dark:divide-slate-700">
                       <TableHead className="py-1 px-2 w-12 text-center">#</TableHead>
                       <TableHead className="py-1 px-2.5 w-24 text-center">วันครบกำหนด</TableHead>
@@ -2325,32 +2322,6 @@ export default function APQ110CPage() {
             </div>
           )}
 
-        </div>
-
-        {/* ── 5. Bottom Pinned Status & Key Shortcuts Bar ── */}
-        <div className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded shadow-sm px-4 py-2 flex flex-wrap items-center justify-between text-xs gap-2">
-          <div className="flex items-center gap-2">
-            <span className="font-semibold text-slate-500 text-[11px]">เจ้าหนี้ที่เลือก:</span>
-            <span className="font-mono font-bold text-blue-700 dark:text-blue-400">
-              {criteriaVendorCode || "-"}
-            </span>
-            {criteriaVendorName && (
-              <span className="text-slate-700 dark:text-slate-300 font-semibold truncate max-w-xs">
-                — {criteriaVendorName}
-              </span>
-            )}
-            <span className="text-slate-300 dark:text-slate-700">|</span>
-            <span className="font-semibold text-slate-500 text-[11px]">คัสซี:</span>
-            <span className="font-mono font-bold text-indigo-700 dark:text-indigo-400">
-              {criteriaFrame || "-"}
-            </span>
-          </div>
-
-          <div className="flex items-center gap-3 text-[11px] text-slate-500">
-            <span className="font-mono font-semibold text-blue-600 dark:text-blue-400">
-              [F1] รายชื่อ | [F2] ค้างรับ | [F3] สเตทเมนต์ | [F4] คัสซี | [F5] ทั่วไป | [F6] หนี้ค้าง | [F7] เคลื่อนไหว | [F8] สรุป | [F9] อายุหนี้ | [F10] เงินคัสซี | [F11] เช็ค | [F12] จบงาน
-            </span>
-          </div>
         </div>
 
       </div>
