@@ -27,9 +27,9 @@ def format_as400_date(num_date: Optional[int]) -> str:
     return str(num_date)
 
 
-def parse_date_to_as400(date_str: Optional[str]) -> Optional[int]:
+def parse_date_to_as400(date_str: Optional[Any]) -> Optional[int]:
     """Parse DD/MM/YY, DD/MM/YYYY, or YYMMDD into integer YYMMDD"""
-    if not date_str:
+    if not isinstance(date_str, str) or not date_str.strip():
         return None
     s = date_str.strip().replace("-", "/").replace(".", "/")
     parts = s.split("/")
@@ -324,15 +324,50 @@ def get_ap_statement(
 
 
 # ─── 5. F2: P.O. Outstanding (SCRDA02) ─────────────────────────────────────────
+@router.get("/po/outstanding")
 @router.get("/vendors/{vdno}/po-outstanding")
-def get_po_outstanding(vdno: str, db: Session = Depends(get_db)):
+def get_po_outstanding(
+    vdno: Optional[str] = None,
+    vendor: Optional[str] = Query(None),
+    po_no: Optional[int] = Query(None),
+    account_type: Optional[str] = Query(None),
+    branch: Optional[str] = Query(None),
+    car_flag: Optional[str] = Query(None),
+    frame: Optional[str] = Query(None),
+    db: Session = Depends(get_db),
+):
     """
     P.O. Outstanding List (F2 - SCRDA02)
     """
-    code = vdno.strip().upper()
-    sql = text("""
+    target_vendor = (vdno or (vendor if isinstance(vendor, str) else "") or "").strip().upper()
+    conditions = ['("QO1OM3" > COALESCE("QR1OM3", 0) OR "QO2OM3" > COALESCE("QR2OM3", 0))']
+    params: Dict[str, Any] = {}
+
+    if target_vendor and target_vendor != "ALL":
+        conditions.append('TRIM("VNOOM3") = :vendor')
+        params["vendor"] = target_vendor
+
+    if isinstance(po_no, int):
+        conditions.append('"ORDOM3" = :po_no')
+        params["po_no"] = po_no
+
+    if isinstance(account_type, str) and account_type.strip() and account_type != "ALL":
+        conditions.append('TRIM("CMPOM3" || "DEPOM3") = :acct OR TRIM("DEPOM3") = :acct')
+        params["acct"] = account_type.strip()
+
+    if isinstance(branch, str) and branch.strip() and branch != "ALL":
+        conditions.append('TRIM("BRNOM3") = :branch')
+        params["branch"] = branch.strip()
+
+    if isinstance(frame, str) and frame.strip():
+        conditions.append('TRIM("SEROM3") ILIKE :frame')
+        params["frame"] = f"%{frame.strip()}%"
+
+    where_clause = " AND ".join(conditions)
+
+    sql = text(f"""
         SELECT 
-            TRIM("DEPOM3") AS account_type,
+            TRIM("CMPOM3" || "DEPOM3") AS account_type,
             "ORDOM3" AS po_no,
             "ODTOM3" AS po_date,
             TRIM("VNOOM3") AS vendor_code,
@@ -344,12 +379,12 @@ def get_po_outstanding(vdno: str, db: Session = Depends(get_db)):
             (COALESCE("QO2OM3", 0) - COALESCE("QR2OM3", 0)) AS balance_qty2,
             COALESCE("UC1OM3", 0) AS unit_cost1
         FROM iszdta."BIKOM3"
-        WHERE TRIM("VNOOM3") = :code
-          AND ("QO1OM3" > COALESCE("QR1OM3", 0) OR "QO2OM3" > COALESCE("QR2OM3", 0))
+        WHERE {where_clause}
         ORDER BY "ODTOM3" DESC, "ORDOM3" DESC
+        LIMIT 200
     """)
 
-    rows = db.execute(sql, {"code": code}).mappings().fetchall()
+    rows = db.execute(sql, params).mappings().fetchall()
     items = []
     for r in rows:
         item = dict(r)
@@ -358,22 +393,57 @@ def get_po_outstanding(vdno: str, db: Session = Depends(get_db)):
         items.append(item)
 
     return {
-        "vendor_code": code,
+        "vendor_code": target_vendor,
         "count": len(items),
         "items": items,
     }
 
 
 # ─── 6. F3: P.O. Statement (SCRDA03) ───────────────────────────────────────────
+@router.get("/po/statement")
 @router.get("/vendors/{vdno}/po-statement")
-def get_po_statement(vdno: str, db: Session = Depends(get_db)):
+def get_po_statement(
+    vdno: Optional[str] = None,
+    vendor: Optional[str] = Query(None),
+    po_no: Optional[int] = Query(None),
+    year: Optional[int] = Query(None),
+    account_type: Optional[str] = Query(None),
+    branch: Optional[str] = Query(None),
+    frame: Optional[str] = Query(None),
+    db: Session = Depends(get_db),
+):
     """
     P.O. Statement History (F3 - SCRDA03)
     """
-    code = vdno.strip().upper()
-    sql = text("""
+    target_vendor = (vdno or (vendor if isinstance(vendor, str) else "") or "").strip().upper()
+    conditions = ["1=1"]
+    params: Dict[str, Any] = {}
+
+    if target_vendor and target_vendor != "ALL":
+        conditions.append('TRIM("VNOOM3") = :vendor')
+        params["vendor"] = target_vendor
+
+    if isinstance(po_no, int):
+        conditions.append('"ORDOM3" = :po_no')
+        params["po_no"] = po_no
+
+    if isinstance(account_type, str) and account_type.strip() and account_type != "ALL":
+        conditions.append('TRIM("CMPOM3" || "DEPOM3") = :acct OR TRIM("DEPOM3") = :acct')
+        params["acct"] = account_type.strip()
+
+    if isinstance(branch, str) and branch.strip() and branch != "ALL":
+        conditions.append('TRIM("BRNOM3") = :branch')
+        params["branch"] = branch.strip()
+
+    if isinstance(frame, str) and frame.strip():
+        conditions.append('TRIM("SEROM3") ILIKE :frame')
+        params["frame"] = f"%{frame.strip()}%"
+
+    where_clause = " AND ".join(conditions)
+
+    sql = text(f"""
         SELECT 
-            TRIM("DEPOM3") AS account_type,
+            TRIM("CMPOM3" || "DEPOM3") AS account_type,
             TRIM("DCDOM3") AS doc_code,
             "ORDOM3" AS doc_po_no,
             "ODTOM3" AS doc_date,
@@ -386,11 +456,12 @@ def get_po_statement(vdno: str, db: Session = Depends(get_db)):
             (COALESCE("QO1OM3", 0) - COALESCE("QR1OM3", 0)) AS balance_qty1,
             (COALESCE("QO2OM3", 0) - COALESCE("QR2OM3", 0)) AS balance_qty2
         FROM iszdta."BIKOM3"
-        WHERE TRIM("VNOOM3") = :code
+        WHERE {where_clause}
         ORDER BY "ODTOM3" DESC, "ORDOM3" DESC
+        LIMIT 200
     """)
 
-    rows = db.execute(sql, {"code": code}).mappings().fetchall()
+    rows = db.execute(sql, params).mappings().fetchall()
     items = []
     for r in rows:
         item = dict(r)
@@ -398,8 +469,168 @@ def get_po_statement(vdno: str, db: Session = Depends(get_db)):
         items.append(item)
 
     return {
-        "vendor_code": code,
+        "vendor_code": target_vendor,
         "count": len(items),
+        "items": items,
+    }
+
+
+# ─── F4: P.O. Statement By Style / Chassis Balance (SCRDA07) ──────────────────
+@router.get("/po/chassis-balance")
+def get_po_chassis_balance(
+    frame: Optional[str] = Query(None, description="Chassis / Frame / Serial"),
+    vendor: Optional[str] = Query(None),
+    po_no: Optional[int] = Query(None),
+    account_type: Optional[str] = Query(None),
+    branch: Optional[str] = Query(None),
+    db: Session = Depends(get_db),
+):
+    """
+    P.O. Statement By Style / Chassis Balance (F4 - SCRDA07)
+    """
+    conditions = ["1=1"]
+    params: Dict[str, Any] = {}
+
+    if isinstance(frame, str) and frame.strip():
+        conditions.append('TRIM(o."SEROM3") ILIKE :frame')
+        params["frame"] = f"%{frame.strip()}%"
+
+    if isinstance(vendor, str) and vendor.strip() and vendor != "ALL":
+        conditions.append('TRIM(o."VNOOM3") = :vendor')
+        params["vendor"] = vendor.strip().upper()
+
+    if isinstance(po_no, int):
+        conditions.append('o."ORDOM3" = :po_no')
+        params["po_no"] = po_no
+
+    if isinstance(account_type, str) and account_type.strip() and account_type != "ALL":
+        conditions.append('TRIM(o."CMPOM3" || o."DEPOM3") = :acct OR TRIM(o."DEPOM3") = :acct')
+        params["acct"] = account_type.strip()
+
+    if isinstance(branch, str) and branch.strip() and branch != "ALL":
+        conditions.append('TRIM(o."BRNOM3") = :branch')
+        params["branch"] = branch.strip()
+
+    where_clause = " AND ".join(conditions)
+
+    sql = text(f"""
+        SELECT 
+            TRIM(o."CMPOM3" || o."DEPOM3") AS account_type,
+            TRIM(o."DCDOM3") AS doc_code,
+            o."ORDOM3" AS doc_po_no,
+            o."ODTOM3" AS doc_date,
+            TRIM(o."VNOOM3") AS vendor_code,
+            TRIM(o."PRDOM3") AS product_code,
+            COALESCE(o."QO1OM3", 0) AS po_qty1,
+            COALESCE(o."QO2OM3", 0) AS po_qty2,
+            (COALESCE(o."QO1OM3", 0) - COALESCE(o."QR1OM3", 0)) AS balance_qty1,
+            (COALESCE(o."QO2OM3", 0) - COALESCE(o."QR2OM3", 0)) AS balance_qty2,
+            TRIM(o."SEROM3") AS frame_no,
+            TRIM(COALESCE(s."SNOSTY", s."TATSTY", '')) AS style_name
+        FROM iszdta."BIKOM3" o
+        LEFT JOIN iszdta."BIKSTY" s ON TRIM(s."SERSTY") = TRIM(o."SEROM3")
+        WHERE {where_clause}
+        ORDER BY o."ODTOM3" DESC, o."ORDOM3" DESC
+        LIMIT 200
+    """)
+
+    rows = db.execute(sql, params).mappings().fetchall()
+    items = []
+    found_style = ""
+    for r in rows:
+        item = dict(r)
+        item["doc_date_formatted"] = format_as400_date(item["doc_date"])
+        if item.get("style_name") and not found_style:
+            found_style = item["style_name"]
+        items.append(item)
+
+    return {
+        "frame_no": frame or "",
+        "style_name": found_style,
+        "count": len(items),
+        "items": items,
+    }
+
+
+# ─── F10: P.O. By Serial / Chassis Amount (SCRDA08) ───────────────────────────
+@router.get("/po/chassis-amount")
+def get_po_chassis_amount(
+    frame: Optional[str] = Query(None, description="Chassis / Frame / Serial"),
+    vendor: Optional[str] = Query(None),
+    po_no: Optional[int] = Query(None),
+    account_type: Optional[str] = Query(None),
+    branch: Optional[str] = Query(None),
+    db: Session = Depends(get_db),
+):
+    """
+    P.O. By Serial Amount & Cost (F10 - SCRDA08)
+    """
+    conditions = ["1=1"]
+    params: Dict[str, Any] = {}
+
+    if isinstance(frame, str) and frame.strip():
+        conditions.append('TRIM(o."SEROM3") ILIKE :frame')
+        params["frame"] = f"%{frame.strip()}%"
+
+    if isinstance(vendor, str) and vendor.strip() and vendor != "ALL":
+        conditions.append('TRIM(o."VNOOM3") = :vendor')
+        params["vendor"] = vendor.strip().upper()
+
+    if isinstance(po_no, int):
+        conditions.append('o."ORDOM3" = :po_no')
+        params["po_no"] = po_no
+
+    if isinstance(account_type, str) and account_type.strip() and account_type != "ALL":
+        conditions.append('TRIM(o."CMPOM3" || o."DEPOM3") = :acct OR TRIM(o."DEPOM3") = :acct')
+        params["acct"] = account_type.strip()
+
+    if isinstance(branch, str) and branch.strip() and branch != "ALL":
+        conditions.append('TRIM(o."BRNOM3") = :branch')
+        params["branch"] = branch.strip()
+
+    where_clause = " AND ".join(conditions)
+
+    sql = text(f"""
+        SELECT 
+            TRIM(o."DCDOM3") AS doc_code,
+            o."ORDOM3" AS doc_po_no,
+            o."ODTOM3" AS doc_date,
+            TRIM(COALESCE(p."TN1PM1", o."PRDOM3")) AS product_name,
+            COALESCE(o."QO1OM3", 0) AS po_qty1,
+            COALESCE(o."QO2OM3", 0) AS po_qty2,
+            COALESCE(o."UC1OM3", 0) AS unit_cost,
+            ROUND((COALESCE(o."QO1OM3", 0) * COALESCE(o."UC1OM3", 0)), 2) AS amount,
+            (COALESCE(o."QO1OM3", 0) - COALESCE(o."QR1OM3", 0)) AS balance_qty1,
+            (COALESCE(o."QO2OM3", 0) - COALESCE(o."QR2OM3", 0)) AS balance_qty2,
+            TRIM(o."SEROM3") AS frame_no,
+            TRIM(COALESCE(s."SNOSTY", s."TATSTY", '')) AS style_name
+        FROM iszdta."BIKOM3" o
+        LEFT JOIN iszdta."BIKPM1" p ON TRIM(p."ITNPM1") = TRIM(o."PRDOM3")
+        LEFT JOIN iszdta."BIKSTY" s ON TRIM(s."SERSTY") = TRIM(o."SEROM3")
+        WHERE {where_clause}
+        ORDER BY o."ODTOM3" DESC, o."ORDOM3" DESC
+        LIMIT 200
+    """)
+
+    rows = db.execute(sql, params).mappings().fetchall()
+    items = []
+    found_style = ""
+    total_amount = 0.0
+    for r in rows:
+        item = dict(r)
+        item["doc_date_formatted"] = format_as400_date(item["doc_date"])
+        item["unit_cost"] = float(item["unit_cost"])
+        item["amount"] = float(item["amount"])
+        total_amount += item["amount"]
+        if item.get("style_name") and not found_style:
+            found_style = item["style_name"]
+        items.append(item)
+
+    return {
+        "frame_no": frame or "",
+        "style_name": found_style,
+        "count": len(items),
+        "total_amount": round(total_amount, 2),
         "items": items,
     }
 
@@ -476,72 +707,111 @@ def get_ap_summary(vdno: str, db: Session = Depends(get_db)):
 
 # ─── 8. F9: Age By Vendor (SCRN04) ─────────────────────────────────────────────
 @router.get("/vendors/{vdno}/aging")
-def get_ap_aging(vdno: str, db: Session = Depends(get_db)):
+def get_ap_aging(
+    vdno: str,
+    as_of_date: Optional[str] = Query(None, description="As of date DD/MM/YY or YYMMDD"),
+    period: int = Query(30, ge=1, le=90, description="Period days (default 30)"),
+    account_type: Optional[str] = Query(None),
+    branch: Optional[str] = Query(None),
+    db: Session = Depends(get_db),
+):
     """
     A/P Aging Buckets (F9 - SCRN04)
-    Buckets: 1-30, 31-60, 61-90, Over 90 (Not Yet Due vs Over Due)
+    Buckets: 1-30, 31-60, 61-90, Over 91 (Not Yet Due vs Over Due)
     """
     code = vdno.strip().upper()
 
     v_sql = text('SELECT TRIM("TNMVM1") AS name FROM iszdta."BIKVM1" WHERE TRIM("VNOVM1") = :code')
     v_name = db.execute(v_sql, {"code": code}).scalar() or ""
 
-    # Fetch outstanding records with due date
-    sql = text("""
+    conditions = ['TRIM("VNOYM1") = :code', '"BALYM1" != 0']
+    params: Dict[str, Any] = {"code": code}
+
+    if isinstance(account_type, str) and account_type.strip() and account_type != "ALL":
+        conditions.append('TRIM("ABBYM1") = :acct OR TRIM("CMPYM1" || "DEPYM1") = :acct')
+        params["acct"] = account_type.strip()
+
+    if isinstance(branch, str) and branch.strip() and branch != "ALL":
+        conditions.append('TRIM("BRNYM1") = :branch')
+        params["branch"] = branch.strip()
+
+    where_clause = " AND ".join(conditions)
+
+    sql = text(f"""
         SELECT 
             "DCDYM1" AS doc_code,
             "DDTYM1" AS due_date,
             "IDTYM1" AS doc_date,
+            "CQDYM1" AS chq_due_date,
             COALESCE("BALYM1", 0) AS balance_amount,
             "CQSYM1" AS cheque_status
         FROM iszdta."BIKYM1"
-        WHERE TRIM("VNOYM1") = :code AND "BALYM1" != 0
+        WHERE {where_clause}
     """)
 
-    rows = db.execute(sql, {"code": code}).mappings().fetchall()
+    rows = db.execute(sql, params).mappings().fetchall()
 
-    # Buckets calculation
-    today_int = int(datetime.now().strftime("%y%m%d"))
+    # Determine reference date
+    period_days = period if isinstance(period, int) else 30
+    ref_dt = datetime.now().date()
+    parsed_as_of = parse_date_to_as400(as_of_date)
+    if parsed_as_of:
+        s_date = str(parsed_as_of).zfill(6)
+        yy, mm, dd = int(s_date[0:2]), int(s_date[2:4]), int(s_date[4:6])
+        full_year = 2000 + yy if yy < 80 else 1900 + yy
+        try:
+            ref_dt = datetime(full_year, mm, dd).date()
+        except Exception:
+            pass
 
-    # Receipt Vouchers (Not Yet Due vs Over Due)
-    rcv_nyd = [0.0, 0.0, 0.0, 0.0]  # 1-30, 31-60, 61-90, >90
+    # Buckets: 1-30, 31-60, 61-90, Over 91
+    rcv_nyd = [0.0, 0.0, 0.0, 0.0]
     rcv_ovd = [0.0, 0.0, 0.0, 0.0]
-
-    # Cheques (Not Yet Due vs Over Due)
     chq_nyd = [0.0, 0.0, 0.0, 0.0]
     chq_ovd = [0.0, 0.0, 0.0, 0.0]
 
+    def num_to_date(val: Optional[int]) -> Optional[datetime.date]:
+        if not val or val == 0:
+            return None
+        s = str(int(val)).zfill(6)
+        y_val, m_val, d_val = int(s[0:2]), int(s[2:4]), int(s[4:6])
+        if m_val < 1 or m_val > 12 or d_val < 1 or d_val > 31:
+            return None
+        yr = 2000 + y_val if y_val < 80 else 1900 + y_val
+        try:
+            return datetime(yr, m_val, d_val).date()
+        except Exception:
+            return None
+
     for r in rows:
         amt = float(r["balance_amount"])
-        dd = r["due_date"] or r["doc_date"] or today_int
-        diff_days = abs(today_int - dd)  # approx
+        is_cheque = (r["doc_code"] == "175") or bool(r["cheque_status"])
+        due_num = r["chq_due_date"] if is_cheque and r["chq_due_date"] else (r["due_date"] or r["doc_date"])
+        target_date = num_to_date(due_num) or ref_dt
 
-        bucket_idx = 0
-        if diff_days <= 30:
-            bucket_idx = 0
-        elif diff_days <= 60:
-            bucket_idx = 1
-        elif diff_days <= 90:
-            bucket_idx = 2
-        else:
-            bucket_idx = 3
+        diff = (target_date - ref_dt).days
 
-        is_overdue = dd < today_int
-
-        if r["cheque_status"]:
-            if is_overdue:
-                chq_ovd[bucket_idx] += amt
+        if diff >= 0:
+            # Not yet due
+            idx = min(3, max(0, diff // period_days))
+            if is_cheque:
+                chq_nyd[idx] += amt
             else:
-                chq_nyd[bucket_idx] += amt
+                rcv_nyd[idx] += amt
         else:
-            if is_overdue:
-                rcv_ovd[bucket_idx] += amt
+            # Overdue
+            over_days = abs(diff)
+            idx = min(3, max(0, (over_days - 1) // period_days))
+            if is_cheque:
+                chq_ovd[idx] += amt
             else:
-                rcv_nyd[bucket_idx] += amt
+                rcv_ovd[idx] += amt
 
     return {
         "vendor_code": code,
         "vendor_name": v_name,
+        "as_of_date": ref_dt.strftime("%d/%m/%y"),
+        "period": period_days,
         "receipt_voucher": {
             "not_yet_due": [round(x, 2) for x in rcv_nyd],
             "over_due": [round(x, 2) for x in rcv_ovd],
@@ -561,9 +831,11 @@ def get_ap_aging(vdno: str, db: Session = Depends(get_db)):
 # ─── 9. F11: Cheque By Due Date (SCRDA06) ─────────────────────────────────────
 @router.get("/cheques-by-due")
 def get_cheques_by_due_date(
-    from_date: Optional[int] = Query(None, description="Due date from YYMMDD"),
-    to_date: Optional[int] = Query(None, description="Due date to YYMMDD"),
+    vendor: Optional[str] = Query(None),
     bank_code: Optional[str] = Query(None),
+    from_date: Optional[str] = Query(None, description="Due date from DD/MM/YY or YYMMDD"),
+    to_date: Optional[str] = Query(None, description="Due date to DD/MM/YY or YYMMDD"),
+    account_type: Optional[str] = Query(None),
     limit: int = Query(100, ge=1, le=500),
     offset: int = Query(0, ge=0),
     db: Session = Depends(get_db),
@@ -571,18 +843,32 @@ def get_cheques_by_due_date(
     """
     Cheques by Due Date (F11 - SCRDA06)
     """
+    safe_limit = limit if isinstance(limit, int) else 100
+    safe_offset = offset if isinstance(offset, int) else 0
     conditions = ['"NTEYM1" IS NOT NULL AND TRIM("NTEYM1") != \'\'']
-    params: Dict[str, Any] = {"limit": limit, "offset": offset}
+    params: Dict[str, Any] = {"limit": safe_limit, "offset": safe_offset}
 
-    if from_date:
+    if isinstance(vendor, str) and vendor.strip() and vendor != "ALL":
+        conditions.append('TRIM("VNOYM1") = :vendor')
+        params["vendor"] = vendor.strip().upper()
+
+    f_date = parse_date_to_as400(from_date if isinstance(from_date, str) else None)
+    if f_date:
         conditions.append('"CQDYM1" >= :from_date')
-        params["from_date"] = from_date
-    if to_date:
+        params["from_date"] = f_date
+
+    t_date = parse_date_to_as400(to_date if isinstance(to_date, str) else None)
+    if t_date:
         conditions.append('"CQDYM1" <= :to_date')
-        params["to_date"] = to_date
-    if bank_code:
+        params["to_date"] = t_date
+
+    if isinstance(bank_code, str) and bank_code.strip() and bank_code != "ALL":
         conditions.append('TRIM("BNKYM1") = :bank')
         params["bank"] = bank_code.strip()
+
+    if isinstance(account_type, str) and account_type.strip() and account_type != "ALL":
+        conditions.append('TRIM("ABBYM1") = :acct')
+        params["acct"] = account_type.strip()
 
     where_clause = " AND ".join(conditions)
 
