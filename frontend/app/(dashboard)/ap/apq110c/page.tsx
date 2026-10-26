@@ -75,7 +75,11 @@ interface VendorItem {
 interface POOutstandingItem {
   doc_code?: string
   account_type: string
+  company_code?: string
+  branch_code?: string
+  dept_code?: string
   po_no: number
+  seq_no?: number
   po_no_formatted?: string
   po_date_formatted: string
   vendor_code: string
@@ -314,7 +318,7 @@ export default function APQ110CPage() {
     return `${d}/${m}/${y}`
   })
   const [filterSearch, setFilterSearch] = useState("")
-  const [filterReceiptStatus, setFilterReceiptStatus] = useState<"ALL" | "OUTSTANDING" | "RECEIVED">("ALL")
+  const [filterReceiptStatus, setFilterReceiptStatus] = useState<"ALL" | "OUTSTANDING" | "RECEIVED">("OUTSTANDING")
 
   const formBranches = useMemo(() => {
     let list = branches
@@ -480,23 +484,33 @@ export default function APQ110CPage() {
   }, [criteriaVendorCode, criteriaPoNo, filterCompany, filterBranch, filterDept, filterDocCode, criteriaFrame, filterReceiptStatus, filterDateFrom, filterDateTo])
 
   // Fetch F3: PO Statement
-  const fetchF3POStatement = useCallback(async (overridePoNo?: string) => {
+  const fetchF3POStatement = useCallback(async (
+    overridePoNo?: string,
+    overrideDocCode?: string,
+    overrideBranch?: string,
+    overrideCompany?: string
+  ) => {
     setLoadingF3(true)
     try {
       const params = new URLSearchParams()
       const effectivePoNo = overridePoNo !== undefined ? overridePoNo : (criteriaPoNo.trim() || filterSearch.trim())
       if (criteriaVendorCode.trim()) params.append("vendor", criteriaVendorCode.trim())
       if (effectivePoNo.trim()) params.append("po_no", effectivePoNo.trim())
-      if (filterCompany.trim() && filterCompany !== "ALL") params.append("company", filterCompany.trim())
-      const effectiveBranch = criteriaBranch.trim() || (filterBranch !== "ALL" ? filterBranch.trim() : "")
+
+      const effectiveCompany = overrideCompany || (filterCompany.trim() !== "ALL" ? filterCompany.trim() : "")
+      if (effectiveCompany) params.append("company", effectiveCompany)
+
+      const effectiveBranch = overrideBranch || criteriaBranch.trim() || (filterBranch !== "ALL" ? filterBranch.trim() : "")
       if (effectiveBranch) params.append("branch", effectiveBranch)
 
-      // When querying a specific PO, only filter by company/branch to prevent clashing with department/doc_code/date
+      const effectiveDocCode = overrideDocCode || (filterDocCode.trim() !== "ALL" ? filterDocCode.trim() : "")
+      if (effectiveDocCode) params.append("doc_code", effectiveDocCode)
+
+      // When querying a specific PO, only filter by company/branch/doc_code to prevent clashing with department/date
       if (!effectivePoNo.trim()) {
         if (criteriaYear.trim()) params.append("year", criteriaYear.trim())
         if (filterDept.trim() && filterDept !== "ALL") params.append("dept", filterDept.trim())
         if (criteriaAccountType.trim() && criteriaAccountType !== "ALL") params.append("account_type", criteriaAccountType.trim())
-        if (filterDocCode.trim() && filterDocCode !== "ALL") params.append("doc_code", filterDocCode.trim())
         if (criteriaFrame.trim()) params.append("frame", criteriaFrame.trim())
         if (filterDateFrom.trim()) params.append("date_from", filterDateFrom.trim())
         if (filterDateTo.trim()) params.append("date_to", filterDateTo.trim())
@@ -516,12 +530,26 @@ export default function APQ110CPage() {
   }, [criteriaVendorCode, criteriaPoNo, filterSearch, criteriaYear, criteriaAccountType, criteriaBranch, criteriaFrame, filterCompany, filterBranch, filterDept, filterDocCode, filterDateFrom, filterDateTo])
 
   // Handler when selecting/double-clicking a PO row in F2 to jump directly to F3 (Image 1 -> Image 2 & 3)
-  const handleSelectPOToF3 = useCallback((poNo: number | string) => {
-    const poStr = String(poNo).trim()
+  const handleSelectPOToF3 = useCallback((row: POOutstandingItem | number | string) => {
+    let poStr = ""
+    let docCode = ""
+    let brnCode = ""
+    let cmpCode = ""
+    if (typeof row === "object" && row !== null) {
+      poStr = String(row.po_no || "").trim()
+      docCode = String(row.doc_code || "").trim()
+      brnCode = String(row.branch_code || "").trim()
+      cmpCode = String(row.company_code || "").trim()
+    } else {
+      poStr = String(row).trim()
+    }
     setCriteriaPoNo(poStr)
     setFilterSearch(poStr)
+    if (docCode) setFilterDocCode(docCode)
+    if (brnCode) setFilterBranch(brnCode)
+    if (cmpCode) setFilterCompany(cmpCode)
     setActiveTab("F3")
-    fetchF3POStatement(poStr)
+    fetchF3POStatement(poStr, docCode, brnCode, cmpCode)
   }, [fetchF3POStatement])
 
   // Fetch F4: PO Chassis Balance
@@ -1781,7 +1809,7 @@ export default function APQ110CPage() {
                           return (
                             <TableRow
                               key={idx}
-                              onDoubleClick={() => handleSelectPOToF3(it.po_no)}
+                              onDoubleClick={() => handleSelectPOToF3(it)}
                               title="ดับเบิลคลิกเพื่อดูสเตทเมนท์ (F3)"
                               className={`h-8 divide-x divide-slate-200 dark:divide-slate-800 font-mono transition-colors hover:bg-rose-100/60 dark:hover:bg-rose-900/30 cursor-pointer select-none ${groupBgClass} ${
                                 isFirstInPO && idx > 0 ? "border-t-2 border-slate-300 dark:border-slate-600 shadow-xs" : ""
@@ -1798,7 +1826,7 @@ export default function APQ110CPage() {
                                   type="button"
                                   onClick={(e) => {
                                     e.stopPropagation()
-                                    handleSelectPOToF3(it.po_no)
+                                    handleSelectPOToF3(it)
                                   }}
                                   className="underline hover:text-blue-900 dark:hover:text-blue-300 cursor-pointer"
                                   title="คลิกเพื่อดูสเตทเมนท์ใบสั่งซื้อนี้ (F3)"

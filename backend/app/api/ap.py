@@ -6,7 +6,7 @@ Database: PostgreSQL schema iszdta (BIKVM1, BIKYM1, BIKOM3, BIKPM1, BIKCDE, BIKS
 from datetime import datetime
 from typing import Any, Dict, List, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query
-from sqlalchemy import text
+from sqlalchemy import text, bindparam
 from sqlalchemy.orm import Session
 from app.database import get_db
 
@@ -471,30 +471,34 @@ def get_po_outstanding(
     sql = text(f"""
         WITH po_items AS (
             SELECT 
-                COALESCE(NULLIF(TRIM(om3."DCDOM3"), ''), TRIM(ot3."DCDOT3"), '') AS doc_code,
-                COALESCE(NULLIF(TRIM(om3."CMPOM3"), ''), TRIM(ot3."CMPOT3"), '') || COALESCE(NULLIF(TRIM(om3."DEPOM3"), ''), TRIM(ot3."DEPOT3"), '') AS account_type,
-                COALESCE(NULLIF(TRIM(om3."CMPOM3"), ''), TRIM(ot3."CMPOT3"), '') AS company_code,
-                COALESCE(NULLIF(TRIM(om3."BRNOM3"), ''), TRIM(ot3."BRNOT3"), '') AS branch_code,
-                COALESCE(NULLIF(TRIM(om3."DEPOM3"), ''), TRIM(ot3."DEPOT3"), '') AS dept_code,
-                COALESCE(om3."ORDOM3", ot3."ORDOT3") AS po_no,
-                COALESCE(om3."ODTOM3", ot3."ODTOT3") AS po_date,
-                COALESCE(NULLIF(TRIM(om3."VNOOM3"), ''), TRIM(ot3."VNOOT3"), '') AS vendor_code,
-                COALESCE(NULLIF(TRIM(om3."SEROM3"), ''), TRIM(ot3."SEROT3"), '') AS serial_no,
-                COALESCE(NULLIF(TRIM(om3."PRDOM3"), ''), TRIM(ot3."PRDOT3"), '') AS product_code,
-                COALESCE(om3."QO1OM3", ot3."QO1OT3", 0) AS po_qty1,
-                COALESCE(om3."QO2OM3", ot3."QO2OT3", 0) AS po_qty2,
-                COALESCE(om3."QR1OM3", ot3."QR1OT3", 0) AS rec_qty1,
-                COALESCE(om3."QR2OM3", ot3."QR2OT3", 0) AS rec_qty2,
-                (COALESCE(om3."QO1OM3", ot3."QO1OT3", 0) - COALESCE(om3."QR1OM3", ot3."QR1OT3", 0)) AS balance_qty1,
-                (COALESCE(om3."QO2OM3", ot3."QO2OT3", 0) - COALESCE(om3."QR2OM3", ot3."QR2OT3", 0)) AS balance_qty2,
-                COALESCE(om3."UC1OM3", ot3."UC1OT3", 0) AS unit_cost1
+                TRIM(om3."DCDOM3") AS doc_code,
+                TRIM(om3."CMPOM3") || TRIM(om3."DEPOM3") AS account_type,
+                TRIM(om3."CMPOM3") AS company_code,
+                TRIM(om3."BRNOM3") AS branch_code,
+                TRIM(om3."DEPOM3") AS dept_code,
+                om3."ORDOM3" AS po_no,
+                om3."SEQOM3" AS seq_no,
+                om3."ODTOM3" AS po_date,
+                TRIM(om3."VNOOM3") AS vendor_code,
+                TRIM(om3."SEROM3") AS serial_no,
+                TRIM(om3."PRDOM3") AS product_code,
+                COALESCE(om3."QO1OM3", 0) AS po_qty1,
+                COALESCE(om3."QO2OM3", 0) AS po_qty2,
+                (COALESCE(om3."QO1OM3", 0) - COALESCE(om3."QR1OM3", 0)) AS rec_qty1,
+                (COALESCE(om3."QO2OM3", 0) - COALESCE(om3."QR2OM3", 0)) AS rec_qty2,
+                COALESCE(om3."QR1OM3", 0) AS balance_qty1,
+                COALESCE(om3."QR2OM3", 0) AS balance_qty2,
+                COALESCE(om3."UC1OM3", 0) AS unit_cost1
             FROM iszdta."BIKOM3" om3
-            FULL OUTER JOIN iszdta."BIKOT3" ot3 ON om3."ORDOM3" = ot3."ORDOT3" AND om3."SEQOM3" = ot3."SEQOT3"
         )
         SELECT 
             item.doc_code,
             item.account_type,
+            item.company_code,
+            item.branch_code,
+            item.dept_code,
             item.po_no,
+            item.seq_no,
             item.po_date,
             item.vendor_code,
             item.serial_no,
@@ -515,7 +519,7 @@ def get_po_outstanding(
             WHERE TRIM("NT1OM5") != ''
         ) om5 ON om5.fpd = TRIM(item.product_code)
         WHERE {where_clause}
-        ORDER BY item.po_date ASC, item.po_no ASC
+        ORDER BY item.po_date ASC, item.po_no ASC, item.seq_no ASC
         LIMIT 500
     """)
 
@@ -577,7 +581,7 @@ def get_po_statement(
 
     has_po_filter = bool(po_no is not None and str(po_no).strip())
 
-    if target_vendor and target_vendor != "ALL" and not has_po_filter:
+    if target_vendor and target_vendor != "ALL":
         conditions.append('TRIM(item.vendor_code) = :vendor')
         params["vendor"] = target_vendor
 
@@ -593,6 +597,19 @@ def get_po_statement(
             conditions.append('CAST(item.po_no AS TEXT) ILIKE :po_txt')
             params["po_txt"] = f"%{str(po_no).strip()}%"
 
+    # In AS/400, doc_code, company, and branch must ALWAYS be respected even when a specific P.O. is filtered
+    if isinstance(doc_code, str) and doc_code.strip() and doc_code.strip() != "ALL":
+        conditions.append('TRIM(item.doc_code) = :doc_code')
+        params["doc_code"] = doc_code.strip()
+
+    if isinstance(company, str) and company.strip() and company != "ALL":
+        conditions.append('TRIM(item.company_code) = :company')
+        params["company"] = company.strip()
+
+    if isinstance(branch, str) and branch.strip() and branch != "ALL":
+        conditions.append('TRIM(item.branch_code) = :branch')
+        params["branch"] = branch.strip()
+
     if not has_po_filter:
         if year is not None and str(year).strip() and str(year).strip() != "ALL":
             conditions.append("CAST(item.po_date AS TEXT) LIKE :yr_prefix")
@@ -601,10 +618,6 @@ def get_po_statement(
         if isinstance(dept, str) and dept.strip() and dept != "ALL":
             conditions.append('TRIM(item.dept_code) = :dept')
             params["dept"] = dept.strip()
-
-        if isinstance(doc_code, str) and doc_code.strip() and doc_code != "ALL":
-            conditions.append('TRIM(item.doc_code) = :doc_code')
-            params["doc_code"] = doc_code.strip()
 
         if isinstance(account_type, str) and account_type.strip() and account_type != "ALL":
             conditions.append('(TRIM(item.account_type) = :acct OR TRIM(item.dept_code) = :acct)')
@@ -624,43 +637,37 @@ def get_po_statement(
             conditions.append('item.po_date <= :d_to')
             params["d_to"] = d_to
 
-    if isinstance(company, str) and company.strip() and company != "ALL":
-        conditions.append('TRIM(item.company_code) = :company')
-        params["company"] = company.strip()
-
-    if isinstance(branch, str) and branch.strip() and branch != "ALL":
-        conditions.append('TRIM(item.branch_code) = :branch')
-        params["branch"] = branch.strip()
-
     where_clause = " AND ".join(conditions)
 
     sql_po = text(f"""
         WITH po_items AS (
             SELECT 
-                COALESCE(NULLIF(TRIM(om3."DCDOM3"), ''), TRIM(ot3."DCDOT3"), '') AS doc_code,
-                COALESCE(NULLIF(TRIM(om3."CMPOM3"), ''), TRIM(ot3."CMPOT3"), '') || COALESCE(NULLIF(TRIM(om3."DEPOM3"), ''), TRIM(ot3."DEPOT3"), '') AS account_type,
-                COALESCE(NULLIF(TRIM(om3."CMPOM3"), ''), TRIM(ot3."CMPOT3"), '') AS company_code,
-                COALESCE(NULLIF(TRIM(om3."BRNOM3"), ''), TRIM(ot3."BRNOT3"), '') AS branch_code,
-                COALESCE(NULLIF(TRIM(om3."DEPOM3"), ''), TRIM(ot3."DEPOT3"), '') AS dept_code,
-                COALESCE(om3."ORDOM3", ot3."ORDOT3") AS po_no,
-                COALESCE(om3."SEQOM3", ot3."SEQOT3") AS seq_no,
-                COALESCE(om3."ODTOM3", ot3."ODTOT3") AS po_date,
-                COALESCE(NULLIF(TRIM(om3."VNOOM3"), ''), TRIM(ot3."VNOOT3"), '') AS vendor_code,
-                COALESCE(NULLIF(TRIM(om3."SEROM3"), ''), TRIM(ot3."SEROT3"), '') AS serial_no,
-                COALESCE(NULLIF(TRIM(om3."PRDOM3"), ''), TRIM(ot3."PRDOT3"), '') AS product_code,
-                COALESCE(om3."QO1OM3", ot3."QO1OT3", 0) AS po_qty1,
-                COALESCE(om3."QO2OM3", ot3."QO2OT3", 0) AS po_qty2,
-                COALESCE(om3."QR1OM3", ot3."QR1OT3", 0) AS rec_qty1,
-                COALESCE(om3."QR2OM3", ot3."QR2OT3", 0) AS rec_qty2,
-                (COALESCE(om3."QO1OM3", ot3."QO1OT3", 0) - COALESCE(om3."QR1OM3", ot3."QR1OT3", 0)) AS balance_qty1,
-                (COALESCE(om3."QO2OM3", ot3."QO2OT3", 0) - COALESCE(om3."QR2OM3", ot3."QR2OT3", 0)) AS balance_qty2,
-                COALESCE(om3."UC1OM3", ot3."UC1OT3", 0) AS unit_price
+                TRIM(om3."DCDOM3") AS doc_code,
+                TRIM(om3."CMPOM3") || TRIM(om3."DEPOM3") AS account_type,
+                TRIM(om3."CMPOM3") AS company_code,
+                TRIM(om3."BRNOM3") AS branch_code,
+                TRIM(om3."DEPOM3") AS dept_code,
+                om3."ORDOM3" AS po_no,
+                om3."SEQOM3" AS seq_no,
+                om3."ODTOM3" AS po_date,
+                TRIM(om3."VNOOM3") AS vendor_code,
+                TRIM(om3."SEROM3") AS serial_no,
+                TRIM(om3."PRDOM3") AS product_code,
+                COALESCE(om3."QO1OM3", 0) AS po_qty1,
+                COALESCE(om3."QO2OM3", 0) AS po_qty2,
+                (COALESCE(om3."QO1OM3", 0) - COALESCE(om3."QR1OM3", 0)) AS rec_qty1,
+                (COALESCE(om3."QO2OM3", 0) - COALESCE(om3."QR2OM3", 0)) AS rec_qty2,
+                COALESCE(om3."QR1OM3", 0) AS balance_qty1,
+                COALESCE(om3."QR2OM3", 0) AS balance_qty2,
+                COALESCE(om3."UC1OM3", 0) AS unit_price
             FROM iszdta."BIKOM3" om3
-            FULL OUTER JOIN iszdta."BIKOT3" ot3 ON om3."ORDOM3" = ot3."ORDOT3" AND om3."SEQOM3" = ot3."SEQOT3"
         )
         SELECT 
             item.doc_code,
             item.account_type,
+            item.company_code,
+            item.branch_code,
+            item.dept_code,
             item.po_no AS doc_po_no,
             item.seq_no,
             item.po_date AS doc_date,
@@ -702,6 +709,8 @@ def get_po_statement(
         sql_rec = text("""
             SELECT 
                 TRIM(m4."CMPOM4" || COALESCE(m4."DEPOM4", '')) AS account_type,
+                TRIM(m4."CMPOM4") AS company_code,
+                TRIM(m4."BRNOM4") AS branch_code,
                 TRIM(m4."DCDOM4") AS doc_code,
                 m4."DNOOM4" AS doc_no,
                 m4."SEQOM4" AS receipt_seq_no,
@@ -727,8 +736,8 @@ def get_po_statement(
             ) om5 ON om5.fpd = TRIM(m4."PRDOM4")
             WHERE m4."RDNOM4" IN :po_nos
             ORDER BY m4."RDNOM4" ASC, m4."RSEOM4" ASC, m4."DODOM4" ASC, m4."DNOOM4" ASC
-        """)
-        rec_rows = [dict(r) for r in db.execute(sql_rec, {"po_nos": tuple(po_nos)}).mappings().fetchall()]
+        """).bindparams(bindparam("po_nos", expanding=True))
+        rec_rows = [dict(r) for r in db.execute(sql_rec, {"po_nos": po_nos}).mappings().fetchall()]
 
     items = []
     matched_rec_indices = set()
@@ -783,6 +792,10 @@ def get_po_statement(
             if r_idx in matched_rec_indices:
                 continue
             if int(r["ref_po_no"]) != po_no_val:
+                continue
+            if r.get("company_code") and po.get("company_code") and r["company_code"] != po["company_code"]:
+                continue
+            if r.get("branch_code") and po.get("branch_code") and r["branch_code"] != po["branch_code"]:
                 continue
 
             r_code = str(r.get("product_code") or "").strip()
