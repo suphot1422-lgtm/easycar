@@ -8,7 +8,7 @@ import {
   FileSpreadsheet, Building2, Receipt, Clock,
   TrendingUp, UserCheck, ShieldCheck,
   Calendar, Layers, Car, CheckCircle2,
-  AlertCircle, LogOut, ArrowRight, X, ExternalLink
+  AlertCircle, LogOut, ArrowRight, ArrowLeft, X, ExternalLink
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -991,7 +991,12 @@ export default function APQ110CPage() {
         }
       } else if (e.key === "F3") {
         e.preventDefault()
-        setActiveTab("F3")
+        if (activeTab === "F3") {
+          setActiveTab("F2")
+          setCriteriaPoNo("")
+          setFilterSearch("")
+          fetchF2POOutstanding()
+        }
       } else if (e.key === "F4") {
         e.preventDefault()
         setActiveTab("F4")
@@ -1018,13 +1023,20 @@ export default function APQ110CPage() {
         setActiveTab("F11")
       } else if (e.key === "F12") {
         e.preventDefault()
-        router.push("/ap")
+        if (activeTab === "F3") {
+          setActiveTab("F2")
+          setCriteriaPoNo("")
+          setFilterSearch("")
+          fetchF2POOutstanding()
+        } else {
+          router.push("/ap")
+        }
       }
     }
 
     window.addEventListener("keydown", handleKeyDown)
     return () => window.removeEventListener("keydown", handleKeyDown)
-  }, [activeTab, isLookupOpen, isChassisLookupOpen, filteredLookupList, highlightedIndex, router])
+  }, [activeTab, isLookupOpen, isChassisLookupOpen, filteredLookupList, highlightedIndex, router, fetchF2POOutstanding])
 
   // Pagination for F1
   const totalF1Pages = Math.max(1, Math.ceil(vendors.length / PAGE_SIZE))
@@ -1187,22 +1199,36 @@ export default function APQ110CPage() {
             </Button>
             <Button
               type="button"
-              variant="destructive"
+              variant={activeTab === "F3" ? "outline" : "destructive"}
               size="sm"
-              onClick={() => router.push("/ap")}
-              className="text-xs h-7 px-2.5 flex items-center gap-1 shadow-sm"
-              title="จบการทำงาน / ออกสู่เมนูหลัก (F12)"
+              onClick={() => {
+                if (activeTab === "F3") {
+                  setActiveTab("F2")
+                  setCriteriaPoNo("")
+                  setFilterSearch("")
+                  fetchF2POOutstanding()
+                } else {
+                  router.push("/ap")
+                }
+              }}
+              className={cn(
+                "text-xs h-7 px-2.5 flex items-center gap-1 shadow-sm cursor-pointer",
+                activeTab === "F3"
+                  ? "border-slate-300 dark:border-slate-700 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-200"
+                  : ""
+              )}
+              title={activeTab === "F3" ? "กลับหน้ารายการ P.O. ค้างรับ (F2)" : "จบการทำงาน / ออกสู่เมนูหลัก (F12)"}
             >
-              <LogOut className="w-3 h-3" />
-              <span>ออก (F12)</span>
+              {activeTab === "F3" ? <ArrowLeft className="w-3 h-3" /> : <LogOut className="w-3 h-3" />}
+              <span>{activeTab === "F3" ? "กลับหน้า F2" : "ออก (F12)"}</span>
             </Button>
           </div>
         </div>
 
-        {/* ── 2. Top Ribbon: 8 Function Keys Buttons (F2, F3, F4, F6, F7, F8, F9, F11) ── */}
+        {/* ── 2. Top Ribbon: 7 Function Keys Buttons (F2, F4, F6, F7, F8, F9, F11) ── */}
         <div className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded shadow-sm p-1.5 shrink-0">
-          <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-1.5">
-            {fKeyTabs.filter(t => !["F1", "F5", "F10", "F12"].includes(t.key)).map(t => {
+          <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-1.5">
+            {fKeyTabs.filter(t => !["F1", "F3", "F5", "F10", "F12"].includes(t.key)).map(t => {
               const isActive = activeTab === t.key
               return (
                 <button
@@ -1853,14 +1879,15 @@ export default function APQ110CPage() {
                     variant="ghost"
                     size="sm"
                     onClick={() => {
+                      setActiveTab("F2")
                       setCriteriaPoNo("")
                       setFilterSearch("")
-                      fetchF3POStatement("")
+                      fetchF2POOutstanding()
                     }}
-                    className="h-6 text-xs text-blue-700 hover:text-blue-900 hover:bg-blue-100 dark:hover:bg-blue-900"
+                    className="h-6 text-xs text-blue-700 hover:text-blue-900 hover:bg-blue-100 dark:hover:bg-blue-900 flex items-center gap-1 cursor-pointer"
                   >
-                    <X className="w-3.5 h-3.5 mr-1" />
-                    แสดงทุกใบสั่งซื้อ (ดูทั้งหมด)
+                    <ArrowLeft className="w-3.5 h-3.5" />
+                    กลับหน้า F2 (ดูรายการ P.O. ค้างรับ)
                   </Button>
                 </div>
               )}
@@ -1990,6 +2017,22 @@ export default function APQ110CPage() {
                   แสดง {poStatementList.length > 0 ? (f3Page - 1) * PAGE_SIZE + 1 : 0} ถึง {Math.min(f3Page * PAGE_SIZE, poStatementList.length)} จากทั้งหมด {poStatementList.length} รายการ (แสดงหน้าละ 10 แถว)
                 </span>
                 <div className="flex items-center gap-1.5">
+                  <Button
+                    type="button"
+                    variant="default"
+                    size="sm"
+                    onClick={() => {
+                      setActiveTab("F2")
+                      setCriteriaPoNo("")
+                      setFilterSearch("")
+                      fetchF2POOutstanding()
+                    }}
+                    className="h-7 text-xs bg-slate-800 hover:bg-slate-900 dark:bg-slate-700 dark:hover:bg-slate-600 text-white font-medium flex items-center gap-1 shadow-sm mr-2 cursor-pointer"
+                    title="กลับไปยังหน้ารายการ P.O. ค้างรับ (F2)"
+                  >
+                    <ArrowLeft className="w-3.5 h-3.5" />
+                    <span>กลับหน้า F2</span>
+                  </Button>
                   <Button
                     type="button"
                     variant="outline"
