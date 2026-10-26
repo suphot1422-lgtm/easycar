@@ -847,18 +847,15 @@ export default function APQ110CPage() {
         reportCode: "APQ110_F1",
         reportTitle: "สอบถามข้อมูลเจ้าหนี้การค้า (Inquiry A/P Vendors List)",
         params: { "ค้นหา": criteriaGeneralSearch || "ทั้งหมด" },
-        headers: ["ลำดับ", "สถานะ", "รหัสเจ้าหนี้", "ชื่อภาษาไทย", "ชื่อภาษาอังกฤษ", "ที่อยู่", "รหัสไปรษณีย์", "ประเภท", "ผู้ติดต่อ", "วันที่เริ่ม"],
+        headers: ["ลำดับ", "ชื่อภาษาไทย", "ชื่อภาษาอังกฤษ", "รหัสเจ้าหนี้", "ที่อยู่เจ้าหนี้", "ประเภท", "สถานะ"],
         rows: vendors.map((v, idx) => [
           idx + 1,
-          v.status === "A" ? "ปกติ" : "ยกเลิก",
+          v.thai_name || "-",
+          v.eng_name || "-",
           v.vendor_code,
-          v.thai_name,
-          v.eng_name,
-          v.full_address,
-          v.zip_code,
-          v.vendor_type,
-          v.contact_person,
-          v.start_date_formatted || "-"
+          v.full_address || "-",
+          v.vendor_type || "-",
+          v.status === "A" ? "ปกติ" : "ยกเลิก"
         ]),
         summary: { "จำนวนเจ้าหนี้ทั้งหมด": `${vendors.length} ราย` }
       })
@@ -1001,15 +998,15 @@ export default function APQ110CPage() {
 
         {/* ── 3. Filter Criteria Panel (Modern 2-Row Filter Bar + F1 Chassis Search Row) ── */}
         <div className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded shadow-sm px-4 py-2.5 text-xs space-y-2.5">
-          {/* Row 1: บริษัท, สาขา, แผนก, ประเภทเอกสาร (Image 4) */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-2.5">
+          {/* Row 1: บริษัท, สาขา, แผนก, ประเภทเอกสาร (จัดหน้าใหม่ ไม่ทับตัวอื่น ตามภาพที่ 2) */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-2.5">
             {/* บริษัท */}
-            <div className="flex items-center gap-2">
-              <span className="w-16 font-medium text-slate-600 dark:text-slate-300 text-right shrink-0 text-xs">บริษัท</span>
+            <div className="lg:col-span-3 flex items-center gap-2 min-w-0">
+              <span className="w-14 font-medium text-slate-600 dark:text-slate-300 text-right shrink-0 text-xs">บริษัท</span>
               <select
                 value={filterCompany}
                 onChange={(e) => setFilterCompany(e.target.value)}
-                className="flex-1 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded px-2 py-1 text-xs text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-blue-500 h-7"
+                className="flex-1 min-w-0 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded px-2 py-1 text-xs text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-blue-500 h-7 truncate"
               >
                 <option value="ALL">ทุกบริษัท (ALL)</option>
                 {companies.map((c) => (
@@ -1019,15 +1016,15 @@ export default function APQ110CPage() {
             </div>
 
             {/* สาขา */}
-            <div className="flex items-center gap-2">
-              <span className="w-14 font-medium text-slate-600 dark:text-slate-300 text-right shrink-0 text-xs">สาขา</span>
+            <div className="lg:col-span-3 flex items-center gap-2 min-w-0">
+              <span className="w-12 font-medium text-slate-600 dark:text-slate-300 text-right shrink-0 text-xs">สาขา</span>
               <select
                 value={filterBranch}
                 onChange={(e) => {
                   setFilterBranch(e.target.value)
                   if (e.target.value !== "ALL") setCriteriaBranch(e.target.value)
                 }}
-                className="flex-1 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded px-2 py-1 text-xs text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-blue-500 h-7"
+                className="flex-1 min-w-0 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded px-2 py-1 text-xs text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-blue-500 h-7 truncate"
               >
                 <option value="ALL">ทุกสาขา (ALL)</option>
                 {formBranches.map((b) => {
@@ -1042,12 +1039,12 @@ export default function APQ110CPage() {
             </div>
 
             {/* แผนก */}
-            <div className="flex items-center gap-2">
-              <span className="w-14 font-medium text-slate-600 dark:text-slate-300 text-right shrink-0 text-xs">แผนก</span>
+            <div className="lg:col-span-2 flex items-center gap-2 min-w-0">
+              <span className="w-12 font-medium text-slate-600 dark:text-slate-300 text-right shrink-0 text-xs">แผนก</span>
               <select
                 value={filterDept}
                 onChange={(e) => setFilterDept(e.target.value)}
-                className="flex-1 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded px-2 py-1 text-xs text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-blue-500 h-7"
+                className="flex-1 min-w-0 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded px-2 py-1 text-xs text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-blue-500 h-7 truncate"
               >
                 <option value="ALL">ทุกแผนก (ALL)</option>
                 {departments.map((d) => (
@@ -1056,13 +1053,13 @@ export default function APQ110CPage() {
               </select>
             </div>
 
-            {/* ประเภทเอกสาร */}
-            <div className="flex items-center gap-2">
+            {/* ประเภทเอกสาร — จัดหน้าใหม่ให้กว้างพอดี ไม่ทับตัวอื่น (ตามภาพที่ 2) */}
+            <div className="lg:col-span-4 flex items-center gap-2 min-w-0">
               <span className="w-20 font-medium text-slate-600 dark:text-slate-300 text-right shrink-0 text-xs">ประเภทเอกสาร</span>
               <select
                 value={filterDocCode}
                 onChange={(e) => setFilterDocCode(e.target.value)}
-                className="flex-1 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded px-2 py-1 text-xs text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-blue-500 h-7"
+                className="flex-1 min-w-0 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded px-2 py-1 text-xs text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-blue-500 h-7 truncate"
               >
                 <option value="ALL">ทั้งหมด (501 - 504)</option>
                 {docTypes.map((dt) => (
@@ -1074,11 +1071,11 @@ export default function APQ110CPage() {
             </div>
           </div>
 
-          {/* Row 2: ช่วงระหว่างวันที่, วันที่/งวด (Date / Period วัน) และ ประเภท/เลขที่เอกสาร (ตามภาพที่ 2 และ 4) */}
+          {/* Row 2: ช่วงระหว่างวันที่, วันที่/งวด (Date / Period วัน) และ เลขที่เอกสาร (ตามคำสั่งผู้ใช้และภาพที่ 1 & 2) */}
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2 pt-2 border-t border-slate-200 dark:border-slate-800">
             {/* ช่วงระหว่างวันที่ */}
             <div className="flex items-center gap-1.5 shrink-0">
-              <span className="w-24 font-medium text-slate-600 dark:text-slate-300 text-right shrink-0 text-xs">
+              <span className="font-medium text-slate-600 dark:text-slate-300 text-right shrink-0 text-xs">
                 ช่วงระหว่างวันที่
               </span>
               <div className="w-28 shrink-0">
@@ -1098,13 +1095,13 @@ export default function APQ110CPage() {
               </div>
             </div>
 
-            {/* วันที่ / งวด (Date / Period วัน) — ตามภาพที่ 2 สำหรับ ณ วันที่ใส่ และนับไปอีก x วันตาม งวด(วัน) วิเคราะห์อายุเจ้าหนี้ */}
+            {/* วันที่ / งวด (Date / Period วัน) — สำหรับ ณ วันที่ใส่ และนับไปอีก x วันตาม งวด(วัน) วิเคราะห์อายุเจ้าหนี้ */}
             <div className="flex items-center gap-1.5 shrink-0 pl-3 border-l border-slate-200 dark:border-slate-800">
               <span
                 className="font-medium text-slate-600 dark:text-slate-300 text-right shrink-0 text-xs"
                 title="ณ วันที่สำหรับวิเคราะห์อายุเจ้าหนี้ (As-of Date)"
               >
-                วันที่ (DD/MM/YY):
+                วันที่:
               </span>
               <div className="w-28 shrink-0">
                 <AS400DatePicker
@@ -1118,7 +1115,7 @@ export default function APQ110CPage() {
                 className="font-medium text-slate-600 dark:text-slate-300 text-right shrink-0 text-xs ml-1"
                 title="งวดวันสำหรับวิเคราะห์อายุหนี้ (Period วัน)"
               >
-                งวด (Period วัน):
+                งวด (วัน):
               </span>
               <div className="w-14 shrink-0">
                 <Input
@@ -1133,12 +1130,12 @@ export default function APQ110CPage() {
               </div>
             </div>
 
-            {/* ประเภท/เลขที่เอกสาร */}
-            <div className="flex items-center gap-2 flex-1 min-w-[240px]">
-              <span className="w-28 font-medium text-slate-600 dark:text-slate-300 text-right shrink-0 text-xs">
-                ประเภท/เลขที่เอกสาร
+            {/* เปลี่ยนชื่อเป็น เลขที่เอกสาร (ตามคำสั่งผู้ใช้และภาพที่ 1 & 2) */}
+            <div className="flex items-center gap-2 flex-1 min-w-[220px]">
+              <span className="font-medium text-slate-600 dark:text-slate-300 text-right shrink-0 text-xs">
+                เลขที่เอกสาร
               </span>
-              <div className="relative flex-1">
+              <div className="relative flex-1 min-w-[120px]">
                 <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
                 <Input
                   value={filterSearch}
@@ -1147,7 +1144,8 @@ export default function APQ110CPage() {
                     setCriteriaPoNo(e.target.value)
                   }}
                   onKeyDown={(e) => { if (e.key === "Enter") handleExecuteSearch() }}
-                  className="pl-8 text-xs bg-white dark:bg-slate-900 border-slate-300 h-7"
+                  placeholder="ค้นหาเลขที่เอกสาร..."
+                  className="pl-8 text-xs bg-white dark:bg-slate-900 border-slate-300 h-7 w-full"
                 />
               </div>
               <Button
@@ -1274,29 +1272,25 @@ export default function APQ110CPage() {
                   <TableHeader className="sticky top-0 z-10 bg-slate-100 dark:bg-slate-800 border-b border-slate-300 dark:border-slate-700 shadow-sm">
                     <TableRow className="h-8 text-[11px] text-slate-700 dark:text-slate-300 font-semibold uppercase tracking-wider divide-x divide-slate-200 dark:divide-slate-700">
                       <TableHead className="py-1 px-2.5 w-12 text-center">#</TableHead>
-                      <TableHead className="py-1 px-2 w-16 text-center">สถานะ</TableHead>
-                      <TableHead className="py-1 px-2.5 w-24 text-center">รหัสเจ้าหนี้</TableHead>
                       <TableHead className="py-1 px-2.5 min-w-[220px]">ชื่อภาษาไทย</TableHead>
                       <TableHead className="py-1 px-2.5 min-w-[200px]">ชื่อภาษาอังกฤษ</TableHead>
+                      <TableHead className="py-1 px-2.5 w-24 text-center">รหัสเจ้าหนี้</TableHead>
                       <TableHead className="py-1 px-2.5 min-w-[280px]">ที่อยู่เจ้าหนี้</TableHead>
-                      <TableHead className="py-1 px-2 w-20 text-center">รหัส ปณ.</TableHead>
                       <TableHead className="py-1 px-2 w-16 text-center">ประเภท</TableHead>
-                      <TableHead className="py-1 px-2.5 w-20 text-center">ผู้ติดต่อ</TableHead>
-                      <TableHead className="py-1 px-2.5 w-24 text-center">วันที่เริ่ม</TableHead>
-                      <TableHead className="py-1 px-2 w-20 text-center">เลือกดู</TableHead>
+                      <TableHead className="py-1 px-2 w-16 text-center">สถานะ</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody className="text-xs divide-y divide-slate-200 dark:divide-slate-800">
                     {loadingF1 ? (
                       <TableRow>
-                        <TableCell colSpan={11} className="h-40 text-center text-slate-400">
+                        <TableCell colSpan={7} className="h-40 text-center text-slate-400">
                           <RefreshCw className="w-5 h-5 animate-spin mx-auto mb-2 text-blue-600" />
                           กำลังโหลดข้อมูลเจ้าหนี้การค้า...
                         </TableCell>
                       </TableRow>
                     ) : paginatedVendors.length === 0 ? (
                       <TableRow>
-                        <TableCell colSpan={11} className="h-32 text-center text-slate-400">
+                        <TableCell colSpan={7} className="h-32 text-center text-slate-400">
                           ไม่พบข้อมูลเจ้าหนี้การค้าตามเงื่อนไขที่ระบุ
                         </TableCell>
                       </TableRow>
@@ -1318,6 +1312,21 @@ export default function APQ110CPage() {
                             <TableCell className="text-center font-mono text-[11px] text-slate-500">
                               {(f1Page - 1) * PAGE_SIZE + idx + 1}
                             </TableCell>
+                            <TableCell className="text-slate-800 dark:text-slate-100 font-medium">
+                              {v.thai_name || "-"}
+                            </TableCell>
+                            <TableCell className="text-slate-600 dark:text-slate-300">
+                              {v.eng_name || "-"}
+                            </TableCell>
+                            <TableCell className="text-center font-mono font-bold text-blue-700 dark:text-blue-400">
+                              {v.vendor_code}
+                            </TableCell>
+                            <TableCell className="text-slate-600 dark:text-slate-400 truncate max-w-[280px]">
+                              {v.full_address || "-"}
+                            </TableCell>
+                            <TableCell className="text-center font-mono font-semibold">
+                              {v.vendor_type || "-"}
+                            </TableCell>
                             <TableCell className="text-center">
                               {v.status === "A" ? (
                                 <span className="bg-emerald-50 text-emerald-700 border-emerald-300 dark:bg-emerald-950/40 dark:text-emerald-400 font-medium px-2 py-0.5 rounded-full border text-[11px]">
@@ -1328,46 +1337,6 @@ export default function APQ110CPage() {
                                   ยกเลิก
                                 </span>
                               )}
-                            </TableCell>
-                            <TableCell className="text-center font-mono font-bold text-blue-700 dark:text-blue-400">
-                              {v.vendor_code}
-                            </TableCell>
-                            <TableCell className="text-slate-800 dark:text-slate-100 font-medium">
-                              {v.thai_name || "-"}
-                            </TableCell>
-                            <TableCell className="text-slate-600 dark:text-slate-300">
-                              {v.eng_name || "-"}
-                            </TableCell>
-                            <TableCell className="text-slate-600 dark:text-slate-400 truncate max-w-[280px]">
-                              {v.full_address || "-"}
-                            </TableCell>
-                            <TableCell className="text-center font-mono">
-                              {v.zip_code || "-"}
-                            </TableCell>
-                            <TableCell className="text-center font-mono font-semibold">
-                              {v.vendor_type || "-"}
-                            </TableCell>
-                            <TableCell className="text-center">
-                              {v.contact_person || "-"}
-                            </TableCell>
-                            <TableCell className="text-center font-mono text-[11px]">
-                              {v.start_date_formatted || "-"}
-                            </TableCell>
-                            <TableCell className="text-center">
-                              <Button
-                                type="button"
-                                variant="ghost"
-                                size="sm"
-                                onClick={(e) => {
-                                  e.stopPropagation()
-                                  setCriteriaVendorCode(v.vendor_code)
-                                  setCriteriaVendorName(v.thai_name || v.eng_name || "")
-                                  setActiveTab("F6")
-                                }}
-                                className="h-6 px-1.5 text-[10px] text-blue-600 hover:text-blue-700 hover:bg-blue-100 dark:hover:bg-blue-950"
-                              >
-                                ดูหนี้ (F6)
-                              </Button>
                             </TableCell>
                           </TableRow>
                         )
