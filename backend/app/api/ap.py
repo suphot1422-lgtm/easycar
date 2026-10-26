@@ -555,8 +555,8 @@ def get_po_outstanding(
 def get_po_statement(
     vdno: Optional[str] = None,
     vendor: Optional[str] = Query(None),
-    po_no: Optional[int] = Query(None),
-    year: Optional[int] = Query(None),
+    po_no: Optional[str] = Query(None),
+    year: Optional[str] = Query(None),
     account_type: Optional[str] = Query(None),
     company: Optional[str] = Query(None),
     branch: Optional[str] = Query(None),
@@ -579,9 +579,21 @@ def get_po_statement(
         conditions.append('TRIM(item.vendor_code) = :vendor')
         params["vendor"] = target_vendor
 
-    if isinstance(po_no, int):
-        conditions.append('item.po_no = :po_no')
-        params["po_no"] = po_no
+    if po_no is not None and str(po_no).strip():
+        po_str = str(po_no).strip().lstrip("0")
+        if po_str.isdigit():
+            conditions.append('item.po_no = :po_no')
+            params["po_no"] = int(po_str)
+        elif str(po_no).strip().isdigit():
+            conditions.append('item.po_no = :po_no')
+            params["po_no"] = int(str(po_no).strip())
+        else:
+            conditions.append('CAST(item.po_no AS TEXT) ILIKE :po_txt')
+            params["po_txt"] = f"%{str(po_no).strip()}%"
+
+    if year is not None and str(year).strip() and str(year).strip() != "ALL":
+        conditions.append("CAST(item.po_date AS TEXT) LIKE :yr_prefix")
+        params["yr_prefix"] = f"{str(year).strip()}%"
 
     if isinstance(company, str) and company.strip() and company != "ALL":
         conditions.append('TRIM(item.company_code) = :company')

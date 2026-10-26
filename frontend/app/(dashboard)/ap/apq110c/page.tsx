@@ -334,8 +334,17 @@ export default function APQ110CPage() {
   // ── AS/400 Unified Search Criteria Bar State ──
   const [criteriaVendorCode, setCriteriaVendorCode] = useState("")
   const [criteriaVendorName, setCriteriaVendorName] = useState("")
-  const [criteriaAccountType, setCriteriaAccountType] = useState("9901")
+  const [criteriaAccountType, setCriteriaAccountType] = useState("")
   const [criteriaBranch, setCriteriaBranch] = useState("00")
+
+  // Synchronize criteriaAccountType when company and department are specifically chosen
+  useEffect(() => {
+    if (filterCompany && filterCompany !== "ALL" && filterDept && filterDept !== "ALL") {
+      setCriteriaAccountType(`${filterCompany}${filterDept}`)
+    } else {
+      setCriteriaAccountType("")
+    }
+  }, [filterCompany, filterDept])
   const [criteriaYear, setCriteriaYear] = useState("26")
   const [criteriaPoNo, setCriteriaPoNo] = useState("")
   const [criteriaCarFlag, setCriteriaCarFlag] = useState("Y")
@@ -478,16 +487,20 @@ export default function APQ110CPage() {
       const effectivePoNo = overridePoNo !== undefined ? overridePoNo : criteriaPoNo
       if (criteriaVendorCode.trim()) params.append("vendor", criteriaVendorCode.trim())
       if (effectivePoNo.trim()) params.append("po_no", effectivePoNo.trim())
-      if (criteriaYear.trim()) params.append("year", criteriaYear.trim())
-      if (criteriaAccountType.trim()) params.append("account_type", criteriaAccountType.trim())
       if (filterCompany.trim() && filterCompany !== "ALL") params.append("company", filterCompany.trim())
       const effectiveBranch = criteriaBranch.trim() || (filterBranch !== "ALL" ? filterBranch.trim() : "")
       if (effectiveBranch) params.append("branch", effectiveBranch)
-      if (filterDept.trim() && filterDept !== "ALL") params.append("dept", filterDept.trim())
-      if (filterDocCode.trim() && filterDocCode !== "ALL") params.append("doc_code", filterDocCode.trim())
-      if (criteriaFrame.trim()) params.append("frame", criteriaFrame.trim())
-      if (filterDateFrom.trim()) params.append("date_from", filterDateFrom.trim())
-      if (filterDateTo.trim()) params.append("date_to", filterDateTo.trim())
+
+      // When querying a specific PO, only filter by company/branch to prevent clashing with department/doc_code/date
+      if (!effectivePoNo.trim()) {
+        if (criteriaYear.trim()) params.append("year", criteriaYear.trim())
+        if (filterDept.trim() && filterDept !== "ALL") params.append("dept", filterDept.trim())
+        if (criteriaAccountType.trim() && criteriaAccountType !== "ALL") params.append("account_type", criteriaAccountType.trim())
+        if (filterDocCode.trim() && filterDocCode !== "ALL") params.append("doc_code", filterDocCode.trim())
+        if (criteriaFrame.trim()) params.append("frame", criteriaFrame.trim())
+        if (filterDateFrom.trim()) params.append("date_from", filterDateFrom.trim())
+        if (filterDateTo.trim()) params.append("date_to", filterDateTo.trim())
+      }
 
       const res = await fetch(`${API_BASE}/api/v1/ap/po/statement?${params.toString()}`)
       if (res.ok) {
@@ -781,6 +794,7 @@ export default function APQ110CPage() {
     setFilterDept("ALL")
     setFilterDocCode("ALL")
     setFilterReceiptStatus("ALL")
+    setCriteriaAccountType("")
     setF2Page(1)
     setF3Page(1)
   }
@@ -2345,7 +2359,7 @@ export default function APQ110CPage() {
                       </div>
                     </div>
                     <div className="text-right text-[11px] text-blue-200">
-                      <div>สมุดบัญชี: <strong className="text-white font-mono">{criteriaAccountType}</strong></div>
+                      <div>สมุดบัญชี: <strong className="text-white font-mono">{criteriaAccountType || "ทั้งหมด (ALL)"}</strong></div>
                       <div>สาขา: <strong className="text-white font-mono">{criteriaBranch}</strong></div>
                     </div>
                   </div>
