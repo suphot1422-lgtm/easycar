@@ -14,7 +14,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
 import {
-  Table, TableBody, TableCell, TableHead, TableHeader, TableRow
+  Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow
 } from "@/components/ui/table"
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter
@@ -1013,39 +1013,32 @@ export default function APQ110CPage() {
   ]
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 p-3 md:p-4 text-slate-800 dark:text-slate-100 flex flex-col">
-      <div className="space-y-3 max-w-[1700px] mx-auto w-full flex-1 flex flex-col">
+    <div className="h-full flex flex-col overflow-hidden text-slate-800 dark:text-slate-100 min-h-0">
+      <div className="space-y-1.5 w-full flex-1 flex flex-col min-h-0 overflow-hidden">
 
         {/* ── 1. Top Header Card ── */}
-        <div className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded shadow-sm px-4 py-3 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="font-mono text-xs font-bold px-2 py-0.5 bg-blue-100 dark:bg-blue-950/80 text-blue-700 dark:text-blue-300 rounded border border-blue-300 dark:border-blue-800 shadow-sm">
-                  APQ110C
-                </span>
-                <h1 className="text-base font-bold text-slate-900 dark:text-slate-50 tracking-tight">
-                  สอบถามข้อมูลระบบเจ้าหนี้ (Inquiry A/P Information By Vendor)
-                </h1>
-                <Badge variant="outline" className="text-[10px] px-1.5 py-0.2 bg-emerald-50 text-emerald-700 border-emerald-300 dark:bg-emerald-950/40 dark:text-emerald-400 font-semibold">
-                  12 F-KEYS AS/400
-                </Badge>
-              </div>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-                สืบค้นข้อมูลหลัก, ใบสั่งซื้อ, เลขคัสซี, หนี้คงค้าง, สเตทเมนต์ และวิเคราะห์อายุหนี้ (iszdta.BIKVM1 / BIKOM3 / BIKYM1 / BIKYM3)
-              </p>
-            </div>
+        <div className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded shadow-sm px-3 py-1.5 flex flex-wrap items-center justify-between gap-2 shrink-0">
+          <div className="flex items-center gap-2">
+            <span className="font-mono text-xs font-bold px-2 py-0.5 bg-blue-100 dark:bg-blue-950/80 text-blue-700 dark:text-blue-300 rounded border border-blue-300 dark:border-blue-800 shadow-sm">
+              APQ110C
+            </span>
+            <h1 className="text-sm font-bold text-slate-900 dark:text-slate-50 tracking-tight">
+              สอบถามข้อมูลระบบเจ้าหนี้ (Inquiry A/P Information By Vendor)
+            </h1>
+            <Badge variant="outline" className="text-[10px] px-1.5 py-0 bg-emerald-50 text-emerald-700 border-emerald-300 dark:bg-emerald-950/40 dark:text-emerald-400 font-semibold">
+              12 F-KEYS AS/400
+            </Badge>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5">
             <Button
               type="button"
               variant="outline"
               size="sm"
               onClick={handleExecuteSearch}
-              className="border-slate-300 dark:border-slate-700 text-xs h-8 flex items-center gap-1.5 hover:bg-slate-100 dark:hover:bg-slate-800"
+              className="border-slate-300 dark:border-slate-700 text-xs h-7 px-2.5 flex items-center gap-1 hover:bg-slate-100 dark:hover:bg-slate-800"
             >
-              <RefreshCw className={cn("w-3.5 h-3.5", (loadingF1 || loadingF2 || loadingF3 || loadingF4 || loadingF5 || loadingF6 || loadingF7 || loadingF8 || loadingF9 || loadingF10 || loadingF11) && "animate-spin")} />
+              <RefreshCw className={cn("w-3 h-3", (loadingF1 || loadingF2 || loadingF3 || loadingF4 || loadingF5 || loadingF6 || loadingF7 || loadingF8 || loadingF9 || loadingF10 || loadingF11) && "animate-spin")} />
               <span>รีเฟรชข้อมูล</span>
             </Button>
             <Button
@@ -1053,9 +1046,9 @@ export default function APQ110CPage() {
               variant="outline"
               size="sm"
               onClick={handleExportExcel}
-              className="border-slate-300 dark:border-slate-700 text-xs h-8 flex items-center gap-1.5 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/30"
+              className="border-slate-300 dark:border-slate-700 text-xs h-7 px-2.5 flex items-center gap-1 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/30"
             >
-              <FileSpreadsheet className="w-3.5 h-3.5" />
+              <FileSpreadsheet className="w-3 h-3" />
               <span>ส่งออก Excel</span>
             </Button>
             <Button
@@ -1063,17 +1056,17 @@ export default function APQ110CPage() {
               variant="destructive"
               size="sm"
               onClick={() => router.push("/ap")}
-              className="text-xs h-8 flex items-center gap-1.5 shadow-sm"
+              className="text-xs h-7 px-2.5 flex items-center gap-1 shadow-sm"
               title="จบการทำงาน / ออกสู่เมนูหลัก (F12)"
             >
-              <LogOut className="w-3.5 h-3.5" />
+              <LogOut className="w-3 h-3" />
               <span>ออก (F12)</span>
             </Button>
           </div>
         </div>
 
         {/* ── 2. Top Ribbon: 11 Function Keys Buttons (F2 - F12) ── */}
-        <div className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded shadow-sm p-1.5">
+        <div className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded shadow-sm p-1 shrink-0">
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 xl:grid-cols-11 gap-1">
             {fKeyTabs.filter(t => t.key !== "F1").map(t => {
               const isActive = activeTab === t.key
@@ -1089,7 +1082,7 @@ export default function APQ110CPage() {
                     }
                   }}
                   className={cn(
-                    "px-2 py-1.5 text-left rounded border transition-all flex flex-col justify-between text-xs cursor-pointer select-none",
+                    "px-2 py-1 text-left rounded border transition-all flex flex-col justify-between text-xs cursor-pointer select-none",
                     isActive
                       ? "bg-blue-600 text-white border-blue-700 shadow-sm ring-1 ring-blue-500 font-semibold"
                       : "bg-slate-50 dark:bg-slate-800/60 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700/60"
@@ -1113,7 +1106,7 @@ export default function APQ110CPage() {
         </div>
 
         {/* ── 3. Filter Criteria Panel (Modern 2-Row Filter Bar + F1 Chassis Search Row) ── */}
-        <div className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded shadow-sm px-4 py-2.5 text-xs space-y-2.5">
+        <div className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded shadow-sm px-3 py-1.5 text-xs space-y-1.5 shrink-0">
           {/* Row 1: บริษัท, สาขา, แผนก, ประเภทเอกสาร (จัดหน้าใหม่ ไม่ทับตัวอื่น ตามภาพที่ 2) */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-2.5">
             {/* บริษัท */}
@@ -1372,67 +1365,49 @@ export default function APQ110CPage() {
                   <span>ค้นหาคัสซี</span>
                 </button>
               </div>
-              <div className="flex items-center gap-1.5">
-                <Button
-                  type="button"
-                  size="sm"
-                  onClick={() => {
-                    if (activeTab) {
-                      handleExecuteSearch()
-                    } else {
-                      setActiveTab("F4")
+              <div className="relative w-full">
+                <Input
+                  value={criteriaFrame}
+                  onChange={(e) => {
+                    setCriteriaFrame(e.target.value.toUpperCase())
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      if (activeTab) {
+                        handleExecuteSearch()
+                      } else {
+                        setActiveTab("F4")
+                      }
                     }
                   }}
-                  className="h-8 px-3 text-xs bg-indigo-700 hover:bg-indigo-800 text-white font-medium shrink-0 flex items-center gap-1 shadow-sm"
-                  title="คลิกเพื่อกรองตามเลขคัสซี / ตัวถัง"
-                >
-                  <Car className="w-3.5 h-3.5" />
-                  <span>กรองคัสซี</span>
-                </Button>
-                <div className="relative flex-1 min-w-0">
-                  <Input
-                    value={criteriaFrame}
-                    onChange={(e) => {
-                      setCriteriaFrame(e.target.value.toUpperCase())
+                  onFocus={(e) => e.target.select()}
+                  maxLength={20}
+                  className="h-8 text-xs font-mono font-bold uppercase bg-white dark:bg-slate-900 border-slate-300 text-indigo-700 dark:text-indigo-400 w-full"
+                />
+                {criteriaFrame && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCriteriaFrame("")
+                      if (activeTab) handleExecuteSearch()
                     }}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter") {
-                        if (activeTab) {
-                          handleExecuteSearch()
-                        } else {
-                          setActiveTab("F4")
-                        }
-                      }
-                    }}
-                    onFocus={(e) => e.target.select()}
-                    maxLength={20}
-                    className="h-8 text-xs font-mono font-bold uppercase bg-white dark:bg-slate-900 border-slate-300 text-indigo-700 dark:text-indigo-400 w-full"
-                  />
-                  {criteriaFrame && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setCriteriaFrame("")
-                        if (activeTab) handleExecuteSearch()
-                      }}
-                      className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
-                      title="ล้างเลขคัสซี"
-                    >
-                      <X className="w-3.5 h-3.5" />
-                    </button>
-                  )}
-                </div>
+                    className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                    title="ล้างเลขคัสซี"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
               </div>
             </div>
           </div>
         </div>
 
         {/* ── 4. Main Inquiry Display Area ── */}
-        <div className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded shadow-sm overflow-hidden flex flex-col min-h-[460px]">
+        <div className="flex-1 min-h-0 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded shadow-sm overflow-hidden flex flex-col">
 
           {/* ตอนแรกหน้าจอว่างทั้งหมด จนกว่าจะกด F2 - F11 */}
           {activeTab === null && (
-            <div className="flex flex-col items-center justify-center py-28 text-slate-400 dark:text-slate-500">
+            <div className="flex flex-col items-center justify-center py-16 text-slate-400 dark:text-slate-500">
               <Layers className="w-12 h-12 mb-3 text-slate-300 dark:text-slate-600 stroke-[1.5]" />
               <p className="text-sm font-medium text-slate-600 dark:text-slate-400">
                 กรุณาเลือกฟังก์ชันสอบถาม (F2 – F11) จากแถบด้านบน
@@ -1445,8 +1420,8 @@ export default function APQ110CPage() {
 
           {/* ═════════════════ F1: Search Name (SCRDA01 / Image 4) ═════════════════ */}
           {activeTab === "F1" && (
-            <div className="flex flex-col justify-between flex-1">
-              <div className="overflow-x-auto overflow-y-auto max-h-[calc(100vh-380px)] min-h-[300px] border border-slate-200 dark:border-slate-800 rounded shadow-inner">
+            <div className="flex flex-col justify-between flex-1 min-h-0">
+              <div className="overflow-x-auto overflow-y-auto flex-1 min-h-0 border-b border-slate-200 dark:border-slate-800">
                 <Table>
                   <TableHeader className="sticky top-0 z-10 bg-slate-100 dark:bg-slate-800 border-b border-slate-300 dark:border-slate-700 shadow-sm">
                     <TableRow className="h-8 text-[11px] text-slate-700 dark:text-slate-300 font-semibold uppercase tracking-wider divide-x divide-slate-200 dark:divide-slate-700">
@@ -1526,7 +1501,7 @@ export default function APQ110CPage() {
               </div>
 
               {/* F1 Pagination */}
-              <div className="px-4 py-2 border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/60 flex items-center justify-between text-xs">
+              <div className="px-3 py-1.5 border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/60 flex items-center justify-between text-xs shrink-0">
                 <span className="text-slate-500">
                   แสดง {paginatedVendors.length > 0 ? (f1Page - 1) * PAGE_SIZE + 1 : 0} ถึง {Math.min(f1Page * PAGE_SIZE, vendors.length)} จากทั้งหมด {vendors.length} ราย
                 </span>
@@ -1563,22 +1538,8 @@ export default function APQ110CPage() {
 
           {/* ═════════════════ F2: P.O. Outstanding (SCRDA02) ═════════════════ */}
           {activeTab === "F2" && (
-            <div className="p-4 space-y-3">
-              <div className="flex items-center justify-between bg-blue-50 dark:bg-blue-950/40 p-2.5 rounded border border-blue-200 dark:border-blue-900 text-xs">
-                <div>
-                  <span className="font-bold text-blue-900 dark:text-blue-300">
-                    F2 — รายการใบสั่งซื้อค้างส่ง / ค้างรับ (P.O. Outstanding — SCRDA02)
-                  </span>
-                  <p className="text-[11px] text-blue-700 dark:text-blue-400 mt-0.5">
-                    ตรวจสอบยอดสั่งซื้อคงค้างที่ยังไม่ได้รับของหรือรับไม่ครบ แยกตามเลขที่ใบสั่งซื้อและสินค้า
-                  </p>
-                </div>
-                <Badge variant="outline" className="font-mono bg-white dark:bg-slate-900 border-blue-300 text-blue-700 font-bold">
-                  {poOutstandingList.length} รายการ
-                </Badge>
-              </div>
-
-              <div className="overflow-x-auto overflow-y-auto max-h-[calc(100vh-380px)] min-h-[300px] border border-slate-200 dark:border-slate-800 rounded shadow-inner">
+            <div className="flex-1 min-h-0 flex flex-col">
+              <div className="overflow-x-auto overflow-y-auto flex-1 min-h-0">
                 <Table>
                   <TableHeader className="sticky top-0 z-10 bg-slate-100 dark:bg-slate-800 border-b border-slate-300 dark:border-slate-700 shadow-sm">
                     <TableRow className="h-8 text-[11px] text-slate-700 dark:text-slate-300 font-semibold uppercase divide-x divide-slate-200 dark:divide-slate-700">
@@ -1636,22 +1597,8 @@ export default function APQ110CPage() {
 
           {/* ═════════════════ F3: P.O. Statement (SCRDA03 / Image 3) ═════════════════ */}
           {activeTab === "F3" && (
-            <div className="p-4 space-y-3">
-              <div className="flex items-center justify-between bg-indigo-50 dark:bg-indigo-950/40 p-2.5 rounded border border-indigo-200 dark:border-indigo-900 text-xs">
-                <div>
-                  <span className="font-bold text-indigo-900 dark:text-indigo-300">
-                    F3 — รายการเคลื่อนไหวใบสั่งซื้อ (P.O. Statement — SCRDA03)
-                  </span>
-                  <p className="text-[11px] text-indigo-700 dark:text-indigo-400 mt-0.5">
-                    ประวัติการสั่งซื้อ ยอดรับสินค้า และยอดคงเหลือตามใบสั่งซื้อ (Document Code / PO No. / Date)
-                  </p>
-                </div>
-                <Badge variant="outline" className="font-mono bg-white dark:bg-slate-900 border-indigo-300 text-indigo-700 font-bold">
-                  {poStatementList.length} รายการ
-                </Badge>
-              </div>
-
-              <div className="overflow-x-auto overflow-y-auto max-h-[calc(100vh-380px)] min-h-[300px] border border-slate-200 dark:border-slate-800 rounded shadow-inner">
+            <div className="flex-1 min-h-0 flex flex-col">
+              <div className="overflow-x-auto overflow-y-auto flex-1 min-h-0">
                 <Table>
                   <TableHeader className="sticky top-0 z-10 bg-slate-100 dark:bg-slate-800 border-b border-slate-300 dark:border-slate-700 shadow-sm">
                     <TableRow className="h-8 text-[11px] text-slate-700 dark:text-slate-300 font-semibold uppercase divide-x divide-slate-200 dark:divide-slate-700">
@@ -1707,34 +1654,8 @@ export default function APQ110CPage() {
 
           {/* ═════════════════ F4: PO Statement by Style / Chassis Balance (SCRDA07) ═════════════════ */}
           {activeTab === "F4" && (
-            <div className="p-4 space-y-3">
-              <div className="flex items-center justify-between bg-violet-50 dark:bg-violet-950/40 p-2.5 rounded border border-violet-200 dark:border-violet-900 text-xs">
-                <div>
-                  <div className="flex items-center gap-2">
-                    <span className="font-bold text-violet-900 dark:text-violet-300">
-                      F4 — ยอดคงเหลือ P.O. ตามเลขคัสซี/สไตล์ (P.O. Statement By Style — SCRDA07)
-                    </span>
-                    {criteriaFrame && (
-                      <span className="font-mono font-bold px-2 py-0.5 bg-violet-200 dark:bg-violet-900 text-violet-800 dark:text-violet-200 rounded">
-                        คัสซี: {criteriaFrame}
-                      </span>
-                    )}
-                    {poChassisBalanceStyle && (
-                      <span className="font-semibold text-slate-700 dark:text-slate-300">
-                        รุ่น/สไตล์: {poChassisBalanceStyle}
-                      </span>
-                    )}
-                  </div>
-                  <p className="text-[11px] text-violet-700 dark:text-violet-400 mt-0.5">
-                    ตรวจสอบสถานะและยอดคงเหลือตามเลขตัวถัง/คัสซี (Chassis / Serial No.)
-                  </p>
-                </div>
-                <Badge variant="outline" className="font-mono bg-white dark:bg-slate-900 border-violet-300 text-violet-700 font-bold">
-                  {poChassisBalanceList.length} รายการ
-                </Badge>
-              </div>
-
-              <div className="overflow-x-auto overflow-y-auto max-h-[calc(100vh-380px)] min-h-[300px] border border-slate-200 dark:border-slate-800 rounded shadow-inner">
+            <div className="flex-1 min-h-0 flex flex-col">
+              <div className="overflow-x-auto overflow-y-auto flex-1 min-h-0">
                 <Table>
                   <TableHeader className="sticky top-0 z-10 bg-slate-100 dark:bg-slate-800 border-b border-slate-300 dark:border-slate-700 shadow-sm">
                     <TableRow className="h-8 text-[11px] text-slate-700 dark:text-slate-300 font-semibold uppercase divide-x divide-slate-200 dark:divide-slate-700">
@@ -1790,22 +1711,7 @@ export default function APQ110CPage() {
 
           {/* ═════════════════ F5: A/P Fix Information (SCRN02) ═════════════════ */}
           {activeTab === "F5" && (
-            <div className="p-4 max-w-4xl mx-auto w-full space-y-4">
-              <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-2">
-                <div className="flex items-center gap-2">
-                  <span className="font-mono text-sm font-bold px-2 py-0.5 bg-blue-100 dark:bg-blue-950 text-blue-700 dark:text-blue-300 rounded border border-blue-200">
-                    F5
-                  </span>
-                  <h3 className="text-sm font-bold text-slate-800 dark:text-slate-100">
-                    ข้อมูลทั่วไปและข้อมูลหลักเจ้าหนี้การค้า (A/P Fix Information — SCRN02)
-                  </h3>
-                </div>
-                {profileData && (
-                  <Badge variant="outline" className="font-mono font-bold text-xs bg-slate-100 dark:bg-slate-800">
-                    รหัส: {profileData.vendor_code}
-                  </Badge>
-                )}
-              </div>
+            <div className="flex-1 min-h-0 overflow-y-auto p-4 max-w-4xl mx-auto w-full space-y-4">
 
               {loadingF5 ? (
                 <div className="py-20 text-center text-slate-400">
@@ -1940,25 +1846,8 @@ export default function APQ110CPage() {
 
           {/* ═════════════════ F6: A/P Outstanding (SCRDA04) ═════════════════ */}
           {activeTab === "F6" && (
-            <div className="p-4 space-y-3">
-              <div className="flex items-center justify-between bg-blue-50 dark:bg-blue-950/40 p-2.5 rounded border border-blue-200 dark:border-blue-900 text-xs">
-                <div>
-                  <span className="font-bold text-blue-900 dark:text-blue-300">
-                    F6 — ยอดหนี้คงค้างชำระ (A/P Outstanding — SCRDA04)
-                  </span>
-                  <span className="ml-2 font-mono font-bold text-blue-700 dark:text-blue-400">
-                    รหัสเจ้าหนี้: {criteriaVendorCode} {criteriaVendorName && `(${criteriaVendorName})`}
-                  </span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <span className="text-slate-600 dark:text-slate-400 font-medium">ยอดคงค้างรวม:</span>
-                  <span className="font-mono font-bold text-sm text-red-600 dark:text-red-400 bg-white dark:bg-slate-900 px-2.5 py-0.5 rounded border border-red-200 dark:border-red-900 shadow-sm">
-                    {formatCurrency(outstandingTotal)}
-                  </span>
-                </div>
-              </div>
-
-              <div className="overflow-x-auto overflow-y-auto max-h-[calc(100vh-380px)] min-h-[300px] border border-slate-200 dark:border-slate-800 rounded shadow-inner">
+            <div className="flex-1 min-h-0 flex flex-col">
+              <div className="overflow-x-auto overflow-y-auto flex-1 min-h-0">
                 <Table>
                   <TableHeader className="sticky top-0 z-10 bg-slate-100 dark:bg-slate-800 border-b border-slate-300 dark:border-slate-700 shadow-sm">
                     <TableRow className="h-8 text-[11px] text-slate-700 dark:text-slate-300 font-semibold uppercase divide-x divide-slate-200 dark:divide-slate-700">
@@ -2007,6 +1896,16 @@ export default function APQ110CPage() {
                       ))
                     )}
                   </TableBody>
+                  <TableFooter className="sticky bottom-0 bg-slate-100 dark:bg-slate-800 border-t-2 border-slate-300 dark:border-slate-700 font-mono font-bold text-xs">
+                    <TableRow>
+                      <TableCell colSpan={10} className="text-right pr-4 font-sans text-slate-700 dark:text-slate-300">
+                        ยอดคงค้างรวมทั้งหมด:
+                      </TableCell>
+                      <TableCell className="text-right font-bold text-red-600 dark:text-red-400">
+                        {formatCurrency(outstandingTotal)}
+                      </TableCell>
+                    </TableRow>
+                  </TableFooter>
                 </Table>
               </div>
             </div>
@@ -2014,22 +1913,8 @@ export default function APQ110CPage() {
 
           {/* ═════════════════ F7: A/P Statement (SCRDA05) ═════════════════ */}
           {activeTab === "F7" && (
-            <div className="p-4 space-y-3">
-              <div className="flex items-center justify-between bg-emerald-50 dark:bg-emerald-950/40 p-2.5 rounded border border-emerald-200 dark:border-emerald-900 text-xs">
-                <div>
-                  <span className="font-bold text-emerald-900 dark:text-emerald-300">
-                    F7 — รายการเคลื่อนไหวบัญชีเจ้าหนี้ (A/P Statement Ledger — SCRDA05)
-                  </span>
-                  <span className="ml-2 font-mono font-bold text-emerald-700 dark:text-emerald-400">
-                    รหัสเจ้าหนี้: {criteriaVendorCode} {criteriaVendorName && `(${criteriaVendorName})`}
-                  </span>
-                </div>
-                <Badge variant="outline" className="font-mono bg-white dark:bg-slate-900 border-emerald-300 text-emerald-700 font-bold">
-                  {statementList.length} รายการ
-                </Badge>
-              </div>
-
-              <div className="overflow-x-auto overflow-y-auto max-h-[calc(100vh-380px)] min-h-[300px] border border-slate-200 dark:border-slate-800 rounded shadow-inner">
+            <div className="flex-1 min-h-0 flex flex-col">
+              <div className="overflow-x-auto overflow-y-auto flex-1 min-h-0">
                 <Table>
                   <TableHeader className="sticky top-0 z-10 bg-slate-100 dark:bg-slate-800 border-b border-slate-300 dark:border-slate-700 shadow-sm">
                     <TableRow className="h-8 text-[11px] text-slate-700 dark:text-slate-300 font-semibold uppercase divide-x divide-slate-200 dark:divide-slate-700">
@@ -2087,21 +1972,7 @@ export default function APQ110CPage() {
 
           {/* ═════════════════ F8: A/P Summary (SCRN03) ═════════════════ */}
           {activeTab === "F8" && (
-            <div className="p-4 max-w-4xl mx-auto w-full space-y-4">
-              <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-2">
-                <div className="flex items-center gap-2">
-                  <span className="font-mono text-sm font-bold px-2 py-0.5 bg-blue-100 dark:bg-blue-950 text-blue-700 dark:text-blue-300 rounded border border-blue-200">
-                    F8
-                  </span>
-                  <h3 className="text-sm font-bold text-slate-800 dark:text-slate-100">
-                    สรุปยอดบัญชีเจ้าหนี้การค้า (A/P Summary by Vendor — SCRN03)
-                  </h3>
-                </div>
-                <div className="flex items-center gap-2 font-mono text-xs font-bold text-slate-700 dark:text-slate-300">
-                  <span>รหัสเจ้าหนี้: {criteriaVendorCode}</span>
-                  {criteriaVendorName && <span className="text-blue-600">({criteriaVendorName})</span>}
-                </div>
-              </div>
+            <div className="flex-1 min-h-0 overflow-y-auto p-4 max-w-4xl mx-auto w-full space-y-4">
 
               {loadingF8 ? (
                 <div className="py-20 text-center text-slate-400">
@@ -2204,23 +2075,7 @@ export default function APQ110CPage() {
 
           {/* ═════════════════ F9: Age By Vendor (SCRN04 / Image 2) ═════════════════ */}
           {activeTab === "F9" && (
-            <div className="p-4 max-w-5xl mx-auto w-full space-y-4">
-              <div className="flex flex-wrap items-center justify-between bg-slate-900 text-white p-3 rounded shadow">
-                <div className="flex items-center gap-2">
-                  <span className="font-mono text-xs font-bold px-2 py-0.5 bg-pink-600 text-white rounded">
-                    F9
-                  </span>
-                  <span className="font-bold text-sm tracking-wide">
-                    วิเคราะห์อายุหนี้เจ้าหนี้ (Age By Vendor — SCRN04)
-                  </span>
-                </div>
-                <div className="flex items-center gap-4 text-xs font-mono">
-                  <div>รหัสเจ้าหนี้: <strong className="text-amber-300">{criteriaVendorCode}</strong> {criteriaVendorName && <span className="text-slate-300 font-sans">({criteriaVendorName})</span>}</div>
-                  <div>สมุดบัญชี: <strong className="text-amber-300">{criteriaAccountType}</strong></div>
-                  <div>งวด: <strong className="text-amber-300">{criteriaPeriod} วัน</strong></div>
-                </div>
-              </div>
-
+            <div className="flex-1 min-h-0 flex flex-col p-3">
               {loadingF9 ? (
                 <div className="py-20 text-center text-slate-400">
                   <RefreshCw className="w-6 h-6 animate-spin mx-auto mb-2 text-pink-600" />
@@ -2231,9 +2086,9 @@ export default function APQ110CPage() {
                   ไม่พบข้อมูลวิเคราะห์อายุหนี้สำหรับเจ้าหนี้ {criteriaVendorCode}
                 </div>
               ) : (
-                <div className="space-y-4">
+                <div className="flex-1 min-h-0 flex flex-col">
                   {/* AS/400 Style Aging Table matching Image 2 */}
-                  <div className="overflow-x-auto overflow-y-auto max-h-[calc(100vh-380px)] border-2 border-slate-300 dark:border-slate-700 rounded-lg shadow-inner">
+                  <div className="overflow-x-auto overflow-y-auto flex-1 min-h-0 border-2 border-slate-300 dark:border-slate-700 rounded-lg shadow-inner">
                     <table className="w-full text-xs text-left border-collapse font-mono">
                       <thead className="sticky top-0 z-10 bg-slate-800 text-white shadow-sm">
                         <tr className="bg-slate-800 text-white border-b border-slate-700 text-center h-9">
@@ -2326,37 +2181,8 @@ export default function APQ110CPage() {
 
           {/* ═════════════════ F10: PO By Serial Amount & Cost (SCRDA08 / Image 5) ═════════════════ */}
           {activeTab === "F10" && (
-            <div className="p-4 space-y-3">
-              <div className="flex items-center justify-between bg-pink-50 dark:bg-pink-950/40 p-2.5 rounded border border-pink-200 dark:border-pink-900 text-xs">
-                <div>
-                  <div className="flex items-center gap-2">
-                    <span className="font-bold text-pink-900 dark:text-pink-300">
-                      F10 — ยอดเงินและต้นทุนตาม P.O./เลขคัสซี (P.O. By Serial Amount — SCRDA08)
-                    </span>
-                    {criteriaFrame && (
-                      <span className="font-mono font-bold px-2 py-0.5 bg-pink-200 dark:bg-pink-900 text-pink-800 dark:text-pink-200 rounded">
-                        คัสซี: {criteriaFrame}
-                      </span>
-                    )}
-                    {poChassisAmountStyle && (
-                      <span className="font-semibold text-slate-700 dark:text-slate-300">
-                        รุ่น/สไตล์: {poChassisAmountStyle}
-                      </span>
-                    )}
-                  </div>
-                  <p className="text-[11px] text-pink-700 dark:text-pink-400 mt-0.5">
-                    ตรวจสอบราคาต้นทุน (Unit Cost), ยอดเงินสั่งซื้อ (Amount) และยอดคงเหลือตามเลขตัวถัง/คัสซี
-                  </p>
-                </div>
-                <div className="flex items-center gap-2">
-                  <span className="text-slate-600 dark:text-slate-400 font-medium">ยอดเงินรวม:</span>
-                  <span className="font-mono font-bold text-sm text-pink-700 dark:text-pink-300 bg-white dark:bg-slate-900 px-2.5 py-0.5 rounded border border-pink-200 dark:border-pink-900 shadow-sm">
-                    {formatCurrency(poChassisTotalAmount)}
-                  </span>
-                </div>
-              </div>
-
-              <div className="overflow-x-auto overflow-y-auto max-h-[calc(100vh-380px)] min-h-[300px] border border-slate-200 dark:border-slate-800 rounded shadow-inner">
+            <div className="flex-1 min-h-0 flex flex-col">
+              <div className="overflow-x-auto overflow-y-auto flex-1 min-h-0">
                 <Table>
                   <TableHeader className="sticky top-0 z-10 bg-slate-100 dark:bg-slate-800 border-b border-slate-300 dark:border-slate-700 shadow-sm">
                     <TableRow className="h-8 text-[11px] text-slate-700 dark:text-slate-300 font-semibold uppercase divide-x divide-slate-200 dark:divide-slate-700">
@@ -2405,6 +2231,17 @@ export default function APQ110CPage() {
                       ))
                     )}
                   </TableBody>
+                  <TableFooter className="sticky bottom-0 bg-slate-100 dark:bg-slate-800 border-t-2 border-slate-300 dark:border-slate-700 font-mono font-bold text-xs">
+                    <TableRow>
+                      <TableCell colSpan={8} className="text-right pr-4 font-sans text-slate-700 dark:text-slate-300">
+                        ยอดเงินรวมทั้งหมด:
+                      </TableCell>
+                      <TableCell className="text-right font-bold text-slate-900 dark:text-slate-100">
+                        {formatCurrency(poChassisTotalAmount)}
+                      </TableCell>
+                      <TableCell colSpan={2} />
+                    </TableRow>
+                  </TableFooter>
                 </Table>
               </div>
             </div>
@@ -2412,25 +2249,8 @@ export default function APQ110CPage() {
 
           {/* ═════════════════ F11: Cheques by Due Date (SCRDA06) ═════════════════ */}
           {activeTab === "F11" && (
-            <div className="p-4 space-y-3">
-              <div className="flex items-center justify-between bg-teal-50 dark:bg-teal-950/40 p-2.5 rounded border border-teal-200 dark:border-teal-900 text-xs">
-                <div>
-                  <span className="font-bold text-teal-900 dark:text-teal-300">
-                    F11 — รายการเช็คตามวันครบกำหนด (Cheques by Due Date — SCRDA06)
-                  </span>
-                  <p className="text-[11px] text-teal-700 dark:text-teal-400 mt-0.5">
-                    ตรวจสอบรายการเช็ครอจ่ายและเช็คจ่ายแล้วตามช่วงวันที่ครบกำหนด (Due Date / Bank / Cheque No.)
-                  </p>
-                </div>
-                <div className="flex items-center gap-2">
-                  <span className="text-slate-600 dark:text-slate-400 font-medium">ยอดเงินเช็ครวม:</span>
-                  <span className="font-mono font-bold text-sm text-teal-700 dark:text-teal-300 bg-white dark:bg-slate-900 px-2.5 py-0.5 rounded border border-teal-200 dark:border-teal-900 shadow-sm">
-                    {formatCurrency(chequesTotalAmount)}
-                  </span>
-                </div>
-              </div>
-
-              <div className="overflow-x-auto overflow-y-auto max-h-[calc(100vh-380px)] min-h-[300px] border border-slate-200 dark:border-slate-800 rounded shadow-inner">
+            <div className="flex-1 min-h-0 flex flex-col">
+              <div className="overflow-x-auto overflow-y-auto flex-1 min-h-0">
                 <Table>
                   <TableHeader className="sticky top-0 z-10 bg-slate-100 dark:bg-slate-800 border-b border-slate-300 dark:border-slate-700 shadow-sm">
                     <TableRow className="h-8 text-[11px] text-slate-700 dark:text-slate-300 font-semibold uppercase divide-x divide-slate-200 dark:divide-slate-700">
@@ -2483,6 +2303,16 @@ export default function APQ110CPage() {
                       ))
                     )}
                   </TableBody>
+                  <TableFooter className="sticky bottom-0 bg-slate-100 dark:bg-slate-800 border-t-2 border-slate-300 dark:border-slate-700 font-mono font-bold text-xs">
+                    <TableRow>
+                      <TableCell colSpan={10} className="text-right pr-4 font-sans text-slate-700 dark:text-slate-300">
+                        ยอดเงินเช็ครวมทั้งหมด:
+                      </TableCell>
+                      <TableCell className="text-right font-bold text-teal-700 dark:text-teal-300">
+                        {formatCurrency(chequesTotalAmount)}
+                      </TableCell>
+                    </TableRow>
+                  </TableFooter>
                 </Table>
               </div>
             </div>
