@@ -1081,24 +1081,18 @@ export default function APQ110CPage() {
           </div>
         </div>
 
-        {/* ── 2. Top Ribbon: 11 Function Keys Buttons (F2 - F12) ── */}
-        <div className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded shadow-sm p-1 shrink-0">
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 xl:grid-cols-11 gap-1">
-            {fKeyTabs.filter(t => t.key !== "F1").map(t => {
+        {/* ── 2. Top Ribbon: 8 Function Keys Buttons (F2, F3, F4, F6, F7, F8, F9, F11) ── */}
+        <div className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded shadow-sm p-1.5 shrink-0">
+          <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-1.5">
+            {fKeyTabs.filter(t => !["F1", "F5", "F10", "F12"].includes(t.key)).map(t => {
               const isActive = activeTab === t.key
               return (
                 <button
                   key={t.key}
                   type="button"
-                  onClick={() => {
-                    if (t.key === "F12") {
-                      router.push("/ap")
-                    } else {
-                      setActiveTab(t.key)
-                    }
-                  }}
+                  onClick={() => setActiveTab(t.key)}
                   className={cn(
-                    "px-2 py-1 text-left rounded border transition-all flex flex-col justify-between text-xs cursor-pointer select-none",
+                    "px-2.5 py-1.5 text-left rounded border transition-all flex flex-col justify-between text-xs cursor-pointer select-none",
                     isActive
                       ? "bg-blue-600 text-white border-blue-700 shadow-sm ring-1 ring-blue-500 font-semibold"
                       : "bg-slate-50 dark:bg-slate-800/60 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700/60"
