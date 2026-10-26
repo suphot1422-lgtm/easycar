@@ -1027,7 +1027,7 @@ export default function APQ110CPage() {
         }
       } else if (e.key === "F4") {
         e.preventDefault()
-        setActiveTab("F4")
+        handleOpenChassisLookup()
       } else if (e.key === "F5") {
         e.preventDefault()
         setActiveTab("F5")
@@ -1253,10 +1253,10 @@ export default function APQ110CPage() {
           </div>
         </div>
 
-        {/* ── 2. Top Ribbon: 7 Function Keys Buttons (F2, F4, F6, F7, F8, F9, F11) ── */}
+        {/* ── 2. Top Ribbon: 6 Function Keys Buttons (F2, F6, F7, F8, F9, F11) ── */}
         <div className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded shadow-sm p-1.5 shrink-0">
-          <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-1.5">
-            {fKeyTabs.filter(t => !["F1", "F3", "F5", "F10", "F12"].includes(t.key)).map(t => {
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-1.5">
+            {fKeyTabs.filter(t => !["F1", "F3", "F4", "F5", "F10", "F12"].includes(t.key)).map(t => {
               const isActive = activeTab === t.key
               return (
                 <button
@@ -1544,10 +1544,10 @@ export default function APQ110CPage() {
                   type="button"
                   onClick={handleOpenChassisLookup}
                   className="text-[11px] text-indigo-600 dark:text-indigo-400 hover:text-indigo-800 font-semibold hover:underline flex items-center gap-1"
-                  title="คลิกเพื่อค้นหาคัสซีจาก BIKSTY"
+                  title="คลิกเพื่อค้นหาคัสซีจาก BIKSTY (F4)"
                 >
                   <Search className="w-3 h-3" />
-                  <span>ค้นหาคัสซี</span>
+                  <span>ค้นหาคัสซี (F4)</span>
                 </button>
               </div>
               <div className="relative w-full">
@@ -1558,11 +1558,7 @@ export default function APQ110CPage() {
                   }}
                   onKeyDown={(e) => {
                     if (e.key === "Enter") {
-                      if (activeTab) {
-                        handleExecuteSearch()
-                      } else {
-                        setActiveTab("F4")
-                      }
+                      handleExecuteSearch()
                     }
                   }}
                   onFocus={(e) => e.target.select()}
