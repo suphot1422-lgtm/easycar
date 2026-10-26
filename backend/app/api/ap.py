@@ -48,6 +48,7 @@ def parse_date_to_as400(date_str: Optional[Any]) -> Optional[int]:
 def list_vendors(
     search: Optional[str] = Query(None, description="Search by code, Thai name, English name"),
     vendor_type: Optional[str] = Query(None, description="Filter by Vendor Type"),
+    frame: Optional[str] = Query(None, description="Filter by Chassis / Frame No"),
     limit: int = Query(100, ge=1, le=500),
     offset: int = Query(0, ge=0),
     db: Session = Depends(get_db),
@@ -68,6 +69,17 @@ def list_vendors(
     if vendor_type:
         conditions.append('"VTPVM1" = :vtp')
         params["vtp"] = vendor_type.strip()
+
+    if frame and frame.strip():
+        f = f"%{frame.strip()}%"
+        conditions.append("""
+            ("VNOVM1" IN (
+                SELECT DISTINCT TRIM("VNOOM3") FROM iszdta."BIKOM3" WHERE "SEROM3" ILIKE :f
+            ) OR "VNOVM1" IN (
+                SELECT DISTINCT TRIM("VNOOM4") FROM iszdta."BIKOM4" WHERE "SEROM4" ILIKE :f
+            ))
+        """)
+        params["f"] = f
 
     where_clause = " AND ".join(conditions)
 

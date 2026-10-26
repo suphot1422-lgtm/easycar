@@ -24,7 +24,15 @@ import { formatCurrency, cn } from "@/lib/utils"
 import { exportReportToExcel } from "@/lib/report-exporter"
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || "https://opensoft.aimar.cloud"
-const PAGE_SIZE = 15
+const PAGE_SIZE = 10
+
+// ── Lookup Option Type ──
+interface LookupOption {
+  code: string
+  name: string
+  company_code?: string
+  branch_code?: string
+}
 
 // ── 12 Function Keys Types ──
 type FKeyType =
@@ -241,7 +249,61 @@ export default function APQ110CPage() {
   // ── 1. Active F-Key State ──
   const [activeTab, setActiveTab] = useState<FKeyType>("F1")
 
-  // ── 2. AS/400 Unified Search Criteria Bar State (Vnd/Ac/Br, Yr/Po/Car, Date, Frame) ──
+  // ── 2. Filter Bar & Lookups State (Image 4 + Date/Period from Image 3) ──
+  const [companies, setCompanies] = useState<LookupOption[]>([
+    { code: "99", name: "บ.ระยองอีซูซุเซลส์ จก." },
+    { code: "01", name: "บริษัท ระยองอีซูซุเซลส์ จำกัด" },
+  ])
+  const [branches, setBranches] = useState<LookupOption[]>([
+    { code: "00", name: "สำนักงานใหญ่", company_code: "99" },
+    { code: "01", name: "สาขา 1", company_code: "99" },
+  ])
+  const [departments, setDepartments] = useState<LookupOption[]>([
+    { code: "00", name: "ส่วนกลาง" },
+    { code: "01", name: "รถยนต์" },
+  ])
+  const [docTypes, setDocTypes] = useState<LookupOption[]>([
+    { code: "501", name: "501 เอกสารใบสั่งซื้อ (รถยนต์)" },
+    { code: "502", name: "502 เอกสารใบสั่งซื้อ(ทั่วไป)" },
+    { code: "503", name: "503 การติดตั้งของแถม" },
+    { code: "504", name: "504 แคมเปญ TIS" },
+  ])
+
+  const [filterCompany, setFilterCompany] = useState("99")
+  const [filterBranch, setFilterBranch] = useState("00")
+  const [filterDept, setFilterDept] = useState("ALL")
+  const [filterDocCode, setFilterDocCode] = useState("ALL")
+  const [filterDateFrom, setFilterDateFrom] = useState(() => {
+    const today = new Date()
+    const m = String(today.getMonth() + 1).padStart(2, "0")
+    const y = String(today.getFullYear()).slice(-2)
+    return `01/${m}/${y}`
+  })
+  const [filterDateTo, setFilterDateTo] = useState(() => {
+    const today = new Date()
+    const d = String(today.getDate()).padStart(2, "0")
+    const m = String(today.getMonth() + 1).padStart(2, "0")
+    const y = String(today.getFullYear()).slice(-2)
+    return `${d}/${m}/${y}`
+  })
+  const [filterSearch, setFilterSearch] = useState("")
+
+  const formBranches = useMemo(() => {
+    let list = branches
+    if (filterCompany && filterCompany !== "ALL") {
+      const filtered = branches.filter((b) => b.company_code === filterCompany)
+      if (filtered.length > 0) list = filtered
+    }
+    const seen = new Set<string>()
+    return list.filter((b) => {
+      const k = b.code || b.branch_code
+      if (!k || seen.has(k)) return false
+      seen.add(k)
+      return true
+    })
+  }, [branches, filterCompany])
+
+  // ── AS/400 Unified Search Criteria Bar State ──
   const [criteriaVendorCode, setCriteriaVendorCode] = useState("30001")
   const [criteriaVendorName, setCriteriaVendorName] = useState("ตรีเพชรอีซูซุเซลส์ บจก.")
   const [criteriaAccountType, setCriteriaAccountType] = useState("9901")
@@ -259,7 +321,6 @@ export default function APQ110CPage() {
   })
   const [criteriaPeriod, setCriteriaPeriod] = useState("30")
   const [criteriaGeneralSearch, setCriteriaGeneralSearch] = useState("")
-  const [criteriaVendorType, setCriteriaVendorType] = useState("ALL")
 
   // ── 3. Data Collections per F-Key ──
   // F1: Vendor List
@@ -328,7 +389,7 @@ export default function APQ110CPage() {
     try {
       const params = new URLSearchParams()
       if (criteriaGeneralSearch.trim()) params.append("search", criteriaGeneralSearch.trim())
-      if (criteriaVendorType && criteriaVendorType !== "ALL") params.append("vendor_type", criteriaVendorType)
+      if (criteriaFrame && criteriaFrame.trim()) params.append("frame", criteriaFrame.trim())
       params.append("limit", "500")
 
       const res = await fetch(`${API_BASE}/api/v1/ap/vendors?${params.toString()}`)
@@ -342,7 +403,7 @@ export default function APQ110CPage() {
     } finally {
       setLoadingF1(false)
     }
-  }, [criteriaGeneralSearch, criteriaVendorType])
+  }, [criteriaGeneralSearch, criteriaFrame])
 
   // Fetch F2: PO Outstanding
   const fetchF2POOutstanding = useCallback(async () => {
@@ -562,8 +623,38 @@ export default function APQ110CPage() {
     }
   }, [criteriaVendorCode, criteriaDate, criteriaAccountType])
 
+  // ── Load Lookups on Mount ──
+  const fetchLookups = useCallback(async () => {
+    try {
+      const res = await fetch(`${API_BASE}/api/purchasing/apm110/lookups`)
+      if (res.ok) {
+        const data = await res.json()
+        if (data.companies && data.companies.length > 0) setCompanies(data.companies)
+        if (data.branches && data.branches.length > 0) setBranches(data.branches)
+        if (data.departments && data.departments.length > 0) setDepartments(data.departments)
+        if (data.doc_types && data.doc_types.length > 0) setDocTypes(data.doc_types)
+      }
+    } catch (e) {
+      console.error("Failed to load lookups", e)
+    }
+  }, [])
+
+  useEffect(() => {
+    fetchLookups()
+  }, [fetchLookups])
+
   // ── Unified Search Trigger ──
   const handleExecuteSearch = useCallback(() => {
+    if (filterSearch.trim()) {
+      setCriteriaPoNo(filterSearch.trim())
+    }
+    if (filterDateTo.trim()) {
+      setCriteriaDate(filterDateTo.trim())
+    }
+    if (filterBranch && filterBranch !== "ALL") {
+      setCriteriaBranch(filterBranch)
+    }
+
     switch (activeTab) {
       case "F1":
         fetchF1Vendors()
@@ -603,6 +694,9 @@ export default function APQ110CPage() {
     }
   }, [
     activeTab,
+    filterSearch,
+    filterDateTo,
+    filterBranch,
     fetchF1Vendors,
     fetchF2POOutstanding,
     fetchF3POStatement,
@@ -615,6 +709,18 @@ export default function APQ110CPage() {
     fetchF10POChassisAmount,
     fetchF11Cheques
   ])
+
+  // Clear filter criteria
+  const handleClearCriteria = () => {
+    setFilterDateFrom("")
+    setFilterDateTo("")
+    setFilterSearch("")
+    setCriteriaPoNo("")
+    setCriteriaFrame("")
+    setCriteriaGeneralSearch("")
+    setFilterDept("ALL")
+    setFilterDocCode("ALL")
+  }
 
   // Trigger search when activeTab changes
   useEffect(() => {
@@ -856,10 +962,10 @@ export default function APQ110CPage() {
           </div>
         </div>
 
-        {/* ── 2. Top Ribbon: 12 Function Keys Buttons ── */}
+        {/* ── 2. Top Ribbon: 11 Function Keys Buttons (F2 - F12) ── */}
         <div className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded shadow-sm p-1.5">
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 xl:grid-cols-12 gap-1">
-            {fKeyTabs.map(t => {
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 xl:grid-cols-11 gap-1">
+            {fKeyTabs.filter(t => t.key !== "F1").map(t => {
               const isActive = activeTab === t.key
               return (
                 <button
@@ -896,318 +1002,253 @@ export default function APQ110CPage() {
           </div>
         </div>
 
-        {/* ── 3. Unified AS/400 Search Criteria Panel (แปลงมาจากกล่องควบคุมล่างขวาของ AS/400) ── */}
-        <div className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded shadow-sm px-4 py-3 text-xs">
-          <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-2 mb-3">
+        {/* ── 3. Filter Criteria Panel (Modern 2-Row Filter Bar + F1 Chassis Search Row) ── */}
+        <div className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded shadow-sm px-4 py-2.5 text-xs space-y-2.5">
+          {/* Row 1: บริษัท, สาขา, แผนก, ประเภทเอกสาร (Image 4) */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-2.5">
+            {/* บริษัท */}
             <div className="flex items-center gap-2">
-              <span className="font-bold text-slate-800 dark:text-slate-200 text-xs flex items-center gap-1.5">
-                <Layers className="w-3.5 h-3.5 text-blue-600" />
-                แถบเงื่อนไขการค้นหา (AS/400 Parameter Criteria Bar — Vnd/Ac/Br • Yr/Po/Car • Date • Frame)
-              </span>
+              <span className="w-16 font-medium text-slate-600 dark:text-slate-300 text-right shrink-0 text-xs">บริษัท</span>
+              <select
+                value={filterCompany}
+                onChange={(e) => setFilterCompany(e.target.value)}
+                className="flex-1 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded px-2 py-1 text-xs text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-blue-500 h-7"
+              >
+                <option value="ALL">ทุกบริษัท (ALL)</option>
+                {companies.map((c) => (
+                  <option key={c.code} value={c.code}>{c.code} {c.name}</option>
+                ))}
+              </select>
             </div>
-            <span className="text-[11px] text-slate-500 dark:text-slate-400 font-medium">
-              กำลังดู: <strong className="text-blue-700 dark:text-blue-400 font-bold">{fKeyTabs.find(t => t.key === activeTab)?.label}</strong>
-            </span>
+
+            {/* สาขา */}
+            <div className="flex items-center gap-2">
+              <span className="w-14 font-medium text-slate-600 dark:text-slate-300 text-right shrink-0 text-xs">สาขา</span>
+              <select
+                value={filterBranch}
+                onChange={(e) => {
+                  setFilterBranch(e.target.value)
+                  if (e.target.value !== "ALL") setCriteriaBranch(e.target.value)
+                }}
+                className="flex-1 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded px-2 py-1 text-xs text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-blue-500 h-7"
+              >
+                <option value="ALL">ทุกสาขา (ALL)</option>
+                {formBranches.map((b) => {
+                  const code = b.code || b.branch_code
+                  return (
+                    <option key={code} value={code}>
+                      {code} — {b.name}
+                    </option>
+                  )
+                })}
+              </select>
+            </div>
+
+            {/* แผนก */}
+            <div className="flex items-center gap-2">
+              <span className="w-14 font-medium text-slate-600 dark:text-slate-300 text-right shrink-0 text-xs">แผนก</span>
+              <select
+                value={filterDept}
+                onChange={(e) => setFilterDept(e.target.value)}
+                className="flex-1 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded px-2 py-1 text-xs text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-blue-500 h-7"
+              >
+                <option value="ALL">ทุกแผนก (ALL)</option>
+                {departments.map((d) => (
+                  <option key={d.code} value={d.code}>{d.code} {d.name}</option>
+                ))}
+              </select>
+            </div>
+
+            {/* ประเภทเอกสาร */}
+            <div className="flex items-center gap-2">
+              <span className="w-20 font-medium text-slate-600 dark:text-slate-300 text-right shrink-0 text-xs">ประเภทเอกสาร</span>
+              <select
+                value={filterDocCode}
+                onChange={(e) => setFilterDocCode(e.target.value)}
+                className="flex-1 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded px-2 py-1 text-xs text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-blue-500 h-7"
+              >
+                <option value="ALL">ทั้งหมด (501 - 504)</option>
+                {docTypes.map((dt) => (
+                  <option key={dt.code} value={dt.code}>
+                    {dt.code} {dt.name}
+                  </option>
+                ))}
+              </select>
+            </div>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 items-start">
-
-            {/* Column 1: Vnd / Ac / Br (เจ้าหนี้ / สมุดบัญชี / สาขา) */}
-            <div className="space-y-2 bg-slate-50/80 dark:bg-slate-800/40 p-2.5 rounded border border-slate-200 dark:border-slate-800">
-              <div className="flex items-center justify-between">
-                <label className="font-bold text-slate-700 dark:text-slate-300 text-[11px] uppercase tracking-wide">
-                  1. เจ้าหนี้ / สมุด / สาขา (Vnd/Ac/Br)
-                </label>
+          {/* Row 2: ช่วงระหว่างวันที่, งวด (Period วัน) และ ประเภท/เลขที่เอกสาร (Image 4 + Date/Period from Image 3) */}
+          <div className="grid grid-cols-1 md:grid-cols-12 gap-2.5 pt-2 border-t border-slate-200 dark:border-slate-800 items-center">
+            {/* ช่วงระหว่างวันที่ */}
+            <div className="md:col-span-5 flex items-center gap-1.5">
+              <span className="w-24 font-medium text-slate-600 dark:text-slate-300 text-right shrink-0 text-xs">
+                ช่วงระหว่างวันที่
+              </span>
+              <div className="w-28 shrink-0">
+                <AS400DatePicker
+                  value={filterDateFrom}
+                  onChange={setFilterDateFrom}
+                  className="w-full text-xs h-7"
+                />
               </div>
-
-              {/* Vendor Input + F2 Button */}
-              <div className="space-y-1">
-                <span className="text-[11px] text-slate-500 font-medium">รหัสเจ้าหนี้ (Vendor Code):</span>
-                <div className="flex items-center gap-1.5">
-                  <Input
-                    value={criteriaVendorCode}
-                    onChange={(e) => {
-                      setCriteriaVendorCode(e.target.value.toUpperCase())
-                      setCriteriaVendorName("")
-                    }}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter") handleExecuteSearch()
-                    }}
-                    onFocus={(e) => e.target.select()}
-                    maxLength={5}
-                    placeholder="รหัส 5 หลัก"
-                    className="h-8 w-24 text-xs font-mono font-bold uppercase bg-white dark:bg-slate-900 border-slate-300"
-                  />
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={handleOpenVendorLookup}
-                    className="h-8 px-2 text-xs text-blue-600 dark:text-blue-400 border-blue-300 hover:bg-blue-50 dark:hover:bg-blue-950/40 font-semibold gap-1 shrink-0"
-                    title="ค้นหารหัสเจ้าหนี้ (F2)"
-                  >
-                    <Search className="w-3.5 h-3.5" />
-                    <span>F2 ค้นหา</span>
-                  </Button>
-                  {criteriaVendorCode && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setCriteriaVendorCode("")
-                        setCriteriaVendorName("")
-                      }}
-                      className="text-slate-400 hover:text-rose-500 p-1"
-                      title="ล้างรหัสเจ้าหนี้"
-                    >
-                      <X className="w-3.5 h-3.5" />
-                    </button>
-                  )}
-                </div>
-              </div>
-
-              {/* Vendor Thai Name Badge */}
-              <div className="min-h-[22px] flex items-center">
-                {criteriaVendorName ? (
-                  <span className="text-[11px] font-semibold text-blue-700 dark:text-blue-300 bg-blue-50 dark:bg-blue-950/60 px-2 py-0.5 rounded border border-blue-200 dark:border-blue-900 truncate w-full" title={criteriaVendorName}>
-                    🏷️ {criteriaVendorName}
-                  </span>
-                ) : (
-                  <span className="text-[10px] text-slate-400 italic">
-                    คลิก [F2 ค้นหา] หรือพิมพ์รหัสเจ้าหนี้
-                  </span>
-                )}
-              </div>
-
-              {/* Account Type & Branch */}
-              <div className="grid grid-cols-2 gap-2 pt-1 border-t border-slate-200 dark:border-slate-700/60">
-                <div>
-                  <span className="text-[10px] text-slate-500 font-medium">สมุดบัญชี (Acct):</span>
-                  <Input
-                    value={criteriaAccountType}
-                    onChange={(e) => setCriteriaAccountType(e.target.value)}
-                    onKeyDown={(e) => { if (e.key === "Enter") handleExecuteSearch() }}
-                    onFocus={(e) => e.target.select()}
-                    maxLength={4}
-                    placeholder="9901"
-                    className="h-7 text-xs font-mono font-bold bg-white dark:bg-slate-900 border-slate-300"
-                  />
-                </div>
-                <div>
-                  <span className="text-[10px] text-slate-500 font-medium">สาขา (Branch):</span>
-                  <Input
-                    value={criteriaBranch}
-                    onChange={(e) => setCriteriaBranch(e.target.value)}
-                    onKeyDown={(e) => { if (e.key === "Enter") handleExecuteSearch() }}
-                    onFocus={(e) => e.target.select()}
-                    maxLength={2}
-                    placeholder="00"
-                    className="h-7 text-xs font-mono font-bold bg-white dark:bg-slate-900 border-slate-300"
-                  />
-                </div>
+              <span className="text-slate-400 shrink-0 text-xs">ถึง</span>
+              <div className="w-28 shrink-0">
+                <AS400DatePicker
+                  value={filterDateTo}
+                  onChange={(d) => {
+                    setFilterDateTo(d)
+                    setCriteriaDate(d)
+                  }}
+                  className="w-full text-xs h-7"
+                />
               </div>
             </div>
 
-            {/* Column 2: Yr / Po / Car (ปี / ใบสั่งซื้อ / รถยนต์) */}
-            <div className="space-y-2 bg-slate-50/80 dark:bg-slate-800/40 p-2.5 rounded border border-slate-200 dark:border-slate-800">
-              <label className="font-bold text-slate-700 dark:text-slate-300 text-[11px] uppercase tracking-wide">
-                2. ใบสั่งซื้อ / รถยนต์ (Yr/Po/Car)
-              </label>
-
-              <div className="grid grid-cols-2 gap-2">
-                <div>
-                  <span className="text-[11px] text-slate-500 font-medium">ปี (Year):</span>
-                  <Input
-                    value={criteriaYear}
-                    onChange={(e) => setCriteriaYear(e.target.value)}
-                    onKeyDown={(e) => { if (e.key === "Enter") handleExecuteSearch() }}
-                    onFocus={(e) => e.target.select()}
-                    maxLength={2}
-                    placeholder="26"
-                    className="h-8 text-xs font-mono font-bold bg-white dark:bg-slate-900 border-slate-300 text-center"
-                  />
-                </div>
-                <div>
-                  <span className="text-[11px] text-slate-500 font-medium">เลขที่ P.O.:</span>
-                  <Input
-                    value={criteriaPoNo}
-                    onChange={(e) => setCriteriaPoNo(e.target.value)}
-                    onKeyDown={(e) => { if (e.key === "Enter") handleExecuteSearch() }}
-                    onFocus={(e) => e.target.select()}
-                    maxLength={6}
-                    placeholder="100001"
-                    className="h-8 text-xs font-mono font-bold bg-white dark:bg-slate-900 border-slate-300"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <span className="text-[11px] text-slate-500 font-medium">ประเภทรถยนต์ (Car Flag):</span>
-                <select
-                  value={criteriaCarFlag}
-                  onChange={(e) => setCriteriaCarFlag(e.target.value)}
-                  className="w-full h-8 text-xs border border-slate-300 rounded px-2 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200 font-medium"
-                >
-                  <option value="Y">Y — รถยนต์ (Vehicle / 501)</option>
-                  <option value="N">N — ทั่วไป / อะไหล่ (Non-Vehicle / 502)</option>
-                </select>
-              </div>
-
-              <div className="text-[10px] text-slate-500 italic pt-1">
-                ใช้กรองสำหรับ F2, F3, F4, F10
-              </div>
-            </div>
-
-            {/* Column 3: Frame / Serial (เลขคัสซี / ตัวถัง) */}
-            <div className="space-y-2 bg-slate-50/80 dark:bg-slate-800/40 p-2.5 rounded border border-slate-200 dark:border-slate-800">
-              <label className="font-bold text-slate-700 dark:text-slate-300 text-[11px] uppercase tracking-wide flex items-center gap-1.5">
-                <Car className="w-3.5 h-3.5 text-indigo-600" />
-                3. เลขคัสซี / ตัวถัง (Frame No.)
-              </label>
-
-              <div>
-                <span className="text-[11px] text-slate-500 font-medium">เลขคัสซี / แชสซี (20 หลัก):</span>
+            {/* วันที่ / งวด (Date / Period) — งวด (Period วัน) ใส่ต่อช่วงระหว่างวันที่ */}
+            <div className="md:col-span-2 flex items-center gap-1.5">
+              <span className="font-medium text-slate-600 dark:text-slate-300 text-right shrink-0 text-xs">
+                งวด (วัน)
+              </span>
+              <div className="w-16">
                 <Input
-                  value={criteriaFrame}
-                  onChange={(e) => setCriteriaFrame(e.target.value.toUpperCase())}
+                  value={criteriaPeriod}
+                  onChange={(e) => setCriteriaPeriod(e.target.value)}
                   onKeyDown={(e) => { if (e.key === "Enter") handleExecuteSearch() }}
                   onFocus={(e) => e.target.select()}
-                  maxLength={20}
-                  placeholder="เช่น MP1GXZ77NRT000740"
-                  className="h-8 text-xs font-mono font-bold uppercase bg-white dark:bg-slate-900 border-slate-300 text-indigo-700 dark:text-indigo-400"
+                  maxLength={3}
+                  className="h-7 text-xs font-mono font-bold text-center bg-white dark:bg-slate-900 border-slate-300"
                 />
               </div>
-
-              {/* Sample Quick Links */}
-              <div className="pt-1">
-                <span className="text-[10px] text-slate-500 font-medium">ตัวอย่างในระบบ:</span>
-                <div className="flex flex-wrap gap-1 mt-1">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setCriteriaFrame("MP1GXZ77NRT000740")
-                      if (activeTab !== "F4" && activeTab !== "F10") setActiveTab("F10")
-                    }}
-                    className="text-[10px] font-mono px-1.5 py-0.5 bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 rounded border border-indigo-200 hover:bg-indigo-100"
-                  >
-                    MP1GXZ77NRT...
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setCriteriaFrame("MP1TFR41GTT002660")
-                      if (activeTab !== "F4" && activeTab !== "F10") setActiveTab("F10")
-                    }}
-                    className="text-[10px] font-mono px-1.5 py-0.5 bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 rounded border border-indigo-200 hover:bg-indigo-100"
-                  >
-                    MP1TFR41GTT...
-                  </button>
-                </div>
-              </div>
             </div>
 
-            {/* Column 4: Date & Period + Actions */}
-            <div className="space-y-2 bg-slate-50/80 dark:bg-slate-800/40 p-2.5 rounded border border-slate-200 dark:border-slate-800 flex flex-col justify-between">
-              <div>
-                <label className="font-bold text-slate-700 dark:text-slate-300 text-[11px] uppercase tracking-wide flex items-center gap-1.5">
-                  <Calendar className="w-3.5 h-3.5 text-blue-600" />
-                  4. วันที่ / งวด (Date / Period)
-                </label>
-
-                <div className="grid grid-cols-2 gap-2 mt-2">
-                  <div>
-                    <span className="text-[10px] text-slate-500 font-medium">วันที่ (DD/MM/YY):</span>
-                    <AS400DatePicker
-                      value={criteriaDate}
-                      onChange={setCriteriaDate}
-                      placeholder="DD/MM/YY"
-                    />
-                  </div>
-                  <div>
-                    <span className="text-[10px] text-slate-500 font-medium">งวด (Period วัน):</span>
-                    <Input
-                      value={criteriaPeriod}
-                      onChange={(e) => setCriteriaPeriod(e.target.value)}
-                      onKeyDown={(e) => { if (e.key === "Enter") handleExecuteSearch() }}
-                      onFocus={(e) => e.target.select()}
-                      maxLength={2}
-                      placeholder="30"
-                      className="h-8 text-xs font-mono font-bold bg-white dark:bg-slate-900 border-slate-300 text-center"
-                    />
-                  </div>
-                </div>
-              </div>
-
-              {/* Search Actions */}
-              <div className="pt-2 flex items-center gap-2">
-                <Button
-                  type="button"
-                  onClick={handleExecuteSearch}
-                  className="flex-1 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs h-8 shadow-sm flex items-center justify-center gap-1.5"
-                >
-                  <Search className="w-3.5 h-3.5" />
-                  <span>ค้นหาข้อมูล (Enter)</span>
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => {
-                    setCriteriaPoNo("")
-                    setCriteriaFrame("")
-                    setCriteriaGeneralSearch("")
-                  }}
-                  className="text-xs h-8 px-2.5 border-slate-300 hover:bg-slate-100"
-                  title="ล้างเลขที่เอกสารและคัสซี"
-                >
-                  ล้าง
-                </Button>
-              </div>
-            </div>
-
-          </div>
-
-          {/* Quick F1 Search Sub-filter if on F1 */}
-          {activeTab === "F1" && (
-            <div className="mt-3 pt-2.5 border-t border-slate-200 dark:border-slate-800 flex flex-wrap items-center gap-3">
-              <span className="font-semibold text-slate-700 dark:text-slate-300 text-xs">
-                กรองรายชื่อเจ้าหนี้ F1:
+            {/* ประเภท/เลขที่เอกสาร */}
+            <div className="md:col-span-5 flex items-center gap-2">
+              <span className="w-28 font-medium text-slate-600 dark:text-slate-300 text-right shrink-0 text-xs">
+                ประเภท/เลขที่เอกสาร
               </span>
-              <div className="relative flex-1 max-w-md">
+              <div className="relative flex-1">
+                <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
                 <Input
-                  value={criteriaGeneralSearch}
+                  value={filterSearch}
                   onChange={(e) => {
-                    setCriteriaGeneralSearch(e.target.value)
-                    setF1Page(1)
+                    setFilterSearch(e.target.value)
+                    setCriteriaPoNo(e.target.value)
                   }}
-                  onKeyDown={(e) => { if (e.key === "Enter") fetchF1Vendors() }}
-                  placeholder="พิมพ์รหัสเจ้าหนี้, ชื่อบริษัท หรือ ที่อยู่..."
-                  className="h-8 text-xs pl-7 bg-white dark:bg-slate-800 border-slate-300"
+                  onKeyDown={(e) => { if (e.key === "Enter") handleExecuteSearch() }}
+                  className="pl-8 text-xs bg-white dark:bg-slate-900 border-slate-300 h-7"
                 />
-                <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2 top-2.5" />
               </div>
-              <select
-                value={criteriaVendorType}
-                onChange={(e) => {
-                  setCriteriaVendorType(e.target.value)
-                  setF1Page(1)
-                }}
-                className="h-8 text-xs border border-slate-300 rounded px-2 bg-white dark:bg-slate-800"
-              >
-                <option value="ALL">-- ทุกประเภทเจ้าหนี้ --</option>
-                <option value="01">01 ผู้ผลิต / จำหน่ายหลัก</option>
-                <option value="02">02 อะไหล่และอุปกรณ์</option>
-                <option value="03">03 อู่ซ่อมสีและตัวถัง</option>
-                <option value="04">04 บริการทั่วไป / อื่นๆ</option>
-              </select>
               <Button
                 type="button"
                 size="sm"
-                onClick={fetchF1Vendors}
-                className="h-8 px-3 text-xs bg-slate-800 hover:bg-slate-900 text-white font-medium"
+                onClick={handleExecuteSearch}
+                className="bg-blue-600 hover:bg-blue-700 text-white text-xs h-7 px-3 shrink-0 font-medium flex items-center gap-1 shadow-sm"
               >
-                กรองรายชื่อ
+                <Search className="w-3.5 h-3.5" />
+                <span>ค้นหา...</span>
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={handleClearCriteria}
+                className="text-xs h-7 px-2 border-slate-300 hover:bg-slate-100 shrink-0"
+                title="ล้างเงื่อนไข"
+              >
+                ล้าง
               </Button>
             </div>
-          )}
+          </div>
+
+          {/* Row 3: กรองรายชื่อเจ้าหนี้ F1: แทนที่ ทุกประเภทเจ้าหนี้ ด้วย ค้นหา เลขคัสซี / ตัวถัง (Frame No.) */}
+          <div className="pt-2 border-t border-slate-200 dark:border-slate-800 flex flex-wrap items-center gap-2.5">
+            <button
+              type="button"
+              onClick={() => setActiveTab("F1")}
+              className={cn(
+                "font-semibold text-xs flex items-center gap-1.5 px-2 py-0.5 rounded transition-colors cursor-pointer select-none",
+                activeTab === "F1"
+                  ? "bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300 border border-blue-300"
+                  : "text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+              )}
+              title="คลิกเพื่อสลับมาแสดง F1 รายชื่อเจ้าหนี้การค้า"
+            >
+              <span className="font-bold text-blue-600 dark:text-blue-400">F1:</span>
+              <span>กรองรายชื่อเจ้าหนี้</span>
+            </button>
+
+            <div className="relative flex-1 min-w-[220px]">
+              <Input
+                value={criteriaGeneralSearch}
+                onChange={(e) => {
+                  setCriteriaGeneralSearch(e.target.value)
+                  setF1Page(1)
+                }}
+                onKeyDown={(e) => { if (e.key === "Enter") fetchF1Vendors() }}
+                placeholder="พิมพ์รหัสเจ้าหนี้, ชื่อบริษัท หรือ ที่อยู่..."
+                className="h-7 text-xs pl-7 bg-white dark:bg-slate-900 border-slate-300"
+              />
+              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2 top-2" />
+            </div>
+
+            {/* ค้นหา เลขคัสซี / ตัวถัง (Frame No.) มาแทน ทุกประเภทเจ้าหนี้ */}
+            <div className="relative flex-1 min-w-[220px]">
+              <Input
+                value={criteriaFrame}
+                onChange={(e) => {
+                  setCriteriaFrame(e.target.value.toUpperCase())
+                  setF1Page(1)
+                }}
+                onKeyDown={(e) => { if (e.key === "Enter") fetchF1Vendors() }}
+                onFocus={(e) => e.target.select()}
+                maxLength={20}
+                placeholder="ค้นหา เลขคัสซี / ตัวถัง (Frame No.)"
+                className="h-7 text-xs pl-7 font-mono font-bold uppercase bg-white dark:bg-slate-900 border-slate-300 text-indigo-700 dark:text-indigo-400"
+              />
+              <Car className="w-3.5 h-3.5 text-indigo-500 absolute left-2 top-2" />
+              {criteriaFrame && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCriteriaFrame("")
+                    fetchF1Vendors()
+                  }}
+                  className="absolute right-2 top-2 text-slate-400 hover:text-slate-600"
+                  title="ล้างเลขคัสซี"
+                >
+                  <X className="w-3 h-3" />
+                </button>
+              )}
+            </div>
+
+            <Button
+              type="button"
+              size="sm"
+              onClick={fetchF1Vendors}
+              className="h-7 px-3 text-xs bg-slate-800 hover:bg-slate-900 text-white font-medium"
+            >
+              กรองรายชื่อ
+            </Button>
+
+            {criteriaVendorCode && (
+              <div className="flex items-center gap-1.5 ml-auto text-[11px] bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 px-2 py-0.5 rounded border border-blue-200 dark:border-blue-900 font-medium">
+                <span>เจ้าหนี้ปัจจุบัน:</span>
+                <strong className="font-mono font-bold">{criteriaVendorCode}</strong>
+                {criteriaVendorName && <span className="truncate max-w-[180px]">{criteriaVendorName}</span>}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCriteriaVendorCode("")
+                    setCriteriaVendorName("")
+                  }}
+                  className="text-slate-400 hover:text-rose-500 ml-1"
+                  title="ล้างเจ้าหนี้ที่เลือก"
+                >
+                  <X className="w-3 h-3" />
+                </button>
+              </div>
+            )}
+          </div>
         </div>
 
         {/* ── 4. Main Inquiry Display Area ── */}
