@@ -499,6 +499,7 @@ def get_po_outstanding(
             item.vendor_code,
             item.serial_no,
             item.product_code,
+            COALESCE(NULLIF(TRIM(pm."TN1PM1"), ''), NULLIF(TRIM(pm."EN1PM1"), ''), NULLIF(TRIM(om5."NT1OM5"), ''), '') AS product_name,
             item.po_qty1,
             item.po_qty2,
             item.rec_qty1,
@@ -507,6 +508,12 @@ def get_po_outstanding(
             item.balance_qty2,
             item.unit_cost1
         FROM po_items item
+        LEFT JOIN iszdta."BIKPM1" pm ON TRIM(pm."ITNPM1") = TRIM(item.product_code)
+        LEFT JOIN (
+            SELECT DISTINCT ON (TRIM("FPDOM5")) TRIM("FPDOM5") AS fpd, TRIM("NT1OM5") AS "NT1OM5" 
+            FROM iszdta."BIKOM5" 
+            WHERE TRIM("NT1OM5") != ''
+        ) om5 ON om5.fpd = TRIM(item.product_code)
         WHERE {where_clause}
         ORDER BY item.po_date DESC, item.po_no DESC
         LIMIT 500
@@ -519,6 +526,11 @@ def get_po_outstanding(
         item["doc_code"] = str(item.get("doc_code") or "501").strip()
         item["po_no_formatted"] = str(int(item["po_no"] or 0)).zfill(6)
         item["po_date_formatted"] = format_as400_date(item["po_date"])
+        p_code = str(item.get("product_code") or "").strip()
+        p_name = str(item.get("product_name") or "").strip()
+        item["product_code"] = p_code
+        item["product_name"] = p_name
+        item["product_display"] = f"{p_code} - {p_name}" if (p_name and p_name != p_code) else p_code
         item["unit_cost1"] = float(item["unit_cost1"] or 0)
         item["po_qty1"] = int(item["po_qty1"] or 0)
         item["po_qty2"] = int(item["po_qty2"] or 0)

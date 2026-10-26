@@ -81,6 +81,8 @@ interface POOutstandingItem {
   vendor_code: string
   serial_no: string
   product_code: string
+  product_name?: string
+  product_display?: string
   po_qty1: number
   po_qty2: number
   balance_qty1: number
@@ -1595,7 +1597,7 @@ export default function APQ110CPage() {
                       <TableHead className="py-1 px-2.5 w-24 text-center">วันที่ P.O.</TableHead>
                       <TableHead className="py-1 px-2.5 w-24 text-center">รหัสเจ้าหนี้</TableHead>
                       <TableHead className="py-1 px-2.5 min-w-[160px]">เลขคัสซี / ตัวถัง</TableHead>
-                      <TableHead className="py-1 px-2.5 min-w-[160px]">รหัสสินค้า</TableHead>
+                      <TableHead className="py-1 px-2.5 min-w-[240px]">รหัสสินค้า - ชื่อสินค้า</TableHead>
                       <TableHead className="py-1 px-2 w-20 text-right">จำนวนสั่ง #1</TableHead>
                       <TableHead className="py-1 px-2 w-20 text-right">จำนวนสั่ง #2</TableHead>
                       <TableHead className="py-1 px-2 w-20 text-right">คงเหลือ #1</TableHead>
@@ -1648,7 +1650,9 @@ export default function APQ110CPage() {
                             <TableCell className="text-center">{it.po_date_formatted}</TableCell>
                             <TableCell className="text-center">{it.vendor_code}</TableCell>
                             <TableCell className="text-slate-800 dark:text-slate-200 font-medium">{it.serial_no || "-"}</TableCell>
-                            <TableCell className="text-slate-800 dark:text-slate-200 font-medium">{it.product_code}</TableCell>
+                            <TableCell className="text-slate-800 dark:text-slate-200 font-medium whitespace-nowrap">
+                              {it.product_display || (it.product_name && it.product_name !== it.product_code ? `${it.product_code} - ${it.product_name}` : it.product_code)}
+                            </TableCell>
                             <TableCell className="text-right">{it.po_qty1}</TableCell>
                             <TableCell className="text-right">{it.po_qty2}</TableCell>
                             <TableCell className="text-right font-bold text-blue-700 dark:text-blue-400">{it.balance_qty1}</TableCell>
