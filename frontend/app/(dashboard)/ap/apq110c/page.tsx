@@ -1631,7 +1631,7 @@ export default function APQ110CPage() {
                           }
                           const isOddGroup = currentGroup % 2 === 1
                           const groupBgClass = isOddGroup 
-                            ? "bg-slate-100/70 dark:bg-slate-800/50" 
+                            ? "bg-rose-50/70 dark:bg-rose-950/30" 
                             : "bg-white dark:bg-slate-900"
 
                           let badgeColor = "bg-blue-50 text-blue-700 border-blue-300 dark:bg-blue-950/40 dark:text-blue-400"
@@ -1652,7 +1652,7 @@ export default function APQ110CPage() {
                           return (
                             <TableRow
                               key={idx}
-                              className={`h-8 divide-x divide-slate-200 dark:divide-slate-800 font-mono transition-colors hover:bg-blue-50/60 dark:hover:bg-slate-700/50 ${groupBgClass} ${
+                              className={`h-8 divide-x divide-slate-200 dark:divide-slate-800 font-mono transition-colors hover:bg-rose-100/60 dark:hover:bg-rose-900/30 ${groupBgClass} ${
                                 isFirstInPO && idx > 0 ? "border-t-2 border-slate-300 dark:border-slate-600 shadow-xs" : ""
                               }`}
                             >
@@ -1663,12 +1663,7 @@ export default function APQ110CPage() {
                                 </span>
                               </TableCell>
                               <TableCell className="text-center font-bold text-blue-700 dark:text-blue-400">
-                                <div className="flex items-center justify-center gap-1">
-                                  {!isFirstInPO && (
-                                    <span className="text-slate-400 font-normal text-[11px] select-none">↳</span>
-                                  )}
-                                  <span>{poNoPadded}</span>
-                                </div>
+                                <span>{poNoPadded}</span>
                               </TableCell>
                               <TableCell className="text-center">{it.po_date_formatted}</TableCell>
                               <TableCell className="text-center">{it.vendor_code}</TableCell>
