@@ -471,25 +471,31 @@ def get_po_outstanding(
     sql = text(f"""
         WITH po_items AS (
             SELECT 
-                TRIM(om3."DCDOM3") AS doc_code,
-                TRIM(om3."CMPOM3") || TRIM(om3."DEPOM3") AS account_type,
-                TRIM(om3."CMPOM3") AS company_code,
-                TRIM(om3."BRNOM3") AS branch_code,
-                TRIM(om3."DEPOM3") AS dept_code,
-                om3."ORDOM3" AS po_no,
-                om3."SEQOM3" AS seq_no,
-                om3."ODTOM3" AS po_date,
-                TRIM(om3."VNOOM3") AS vendor_code,
-                TRIM(om3."SEROM3") AS serial_no,
-                TRIM(om3."PRDOM3") AS product_code,
-                COALESCE(om3."QO1OM3", 0) AS po_qty1,
-                COALESCE(om3."QO2OM3", 0) AS po_qty2,
-                (COALESCE(om3."QO1OM3", 0) - COALESCE(om3."QR1OM3", 0)) AS rec_qty1,
-                (COALESCE(om3."QO2OM3", 0) - COALESCE(om3."QR2OM3", 0)) AS rec_qty2,
-                COALESCE(om3."QR1OM3", 0) AS balance_qty1,
-                COALESCE(om3."QR2OM3", 0) AS balance_qty2,
-                COALESCE(om3."UC1OM3", 0) AS unit_cost1
+                COALESCE(NULLIF(TRIM(om3."DCDOM3"), ''), TRIM(ot3."DCDOT3"), '') AS doc_code,
+                COALESCE(NULLIF(TRIM(om3."CMPOM3"), ''), TRIM(ot3."CMPOT3"), '') || COALESCE(NULLIF(TRIM(om3."DEPOM3"), ''), TRIM(ot3."DEPOT3"), '') AS account_type,
+                COALESCE(NULLIF(TRIM(om3."CMPOM3"), ''), TRIM(ot3."CMPOT3"), '') AS company_code,
+                COALESCE(NULLIF(TRIM(om3."BRNOM3"), ''), TRIM(ot3."BRNOT3"), '') AS branch_code,
+                COALESCE(NULLIF(TRIM(om3."DEPOM3"), ''), TRIM(ot3."DEPOT3"), '') AS dept_code,
+                COALESCE(om3."ORDOM3", ot3."ORDOT3") AS po_no,
+                COALESCE(om3."SEQOM3", ot3."SEQOT3") AS seq_no,
+                COALESCE(om3."ODTOM3", ot3."ODTOT3") AS po_date,
+                COALESCE(NULLIF(TRIM(om3."VNOOM3"), ''), TRIM(ot3."VNOOT3"), '') AS vendor_code,
+                COALESCE(NULLIF(TRIM(om3."SEROM3"), ''), TRIM(ot3."SEROT3"), '') AS serial_no,
+                COALESCE(NULLIF(TRIM(om3."PRDOM3"), ''), TRIM(ot3."PRDOT3"), '') AS product_code,
+                COALESCE(om3."QO1OM3", ot3."QO1OT3", 0) AS po_qty1,
+                COALESCE(om3."QO2OM3", ot3."QO2OT3", 0) AS po_qty2,
+                (COALESCE(om3."QO1OM3", ot3."QO1OT3", 0) - COALESCE(om3."QR1OM3", ot3."QR1OT3", 0)) AS rec_qty1,
+                (COALESCE(om3."QO2OM3", ot3."QO2OT3", 0) - COALESCE(om3."QR2OM3", ot3."QR2OT3", 0)) AS rec_qty2,
+                COALESCE(om3."QR1OM3", ot3."QR1OT3", 0) AS balance_qty1,
+                COALESCE(om3."QR2OM3", ot3."QR2OT3", 0) AS balance_qty2,
+                COALESCE(om3."UC1OM3", ot3."UC1OT3", 0) AS unit_cost1
             FROM iszdta."BIKOM3" om3
+            LEFT JOIN iszdta."BIKOT3" ot3 
+              ON om3."CMPOM3" = ot3."CMPOT3"
+             AND om3."BRNOM3" = ot3."BRNOT3"
+             AND om3."DCDOM3" = ot3."DCDOT3"
+             AND om3."ORDOM3" = ot3."ORDOT3"
+             AND om3."SEQOM3" = ot3."SEQOT3"
         )
         SELECT 
             item.doc_code,
@@ -642,25 +648,31 @@ def get_po_statement(
     sql_po = text(f"""
         WITH po_items AS (
             SELECT 
-                TRIM(om3."DCDOM3") AS doc_code,
-                TRIM(om3."CMPOM3") || TRIM(om3."DEPOM3") AS account_type,
-                TRIM(om3."CMPOM3") AS company_code,
-                TRIM(om3."BRNOM3") AS branch_code,
-                TRIM(om3."DEPOM3") AS dept_code,
-                om3."ORDOM3" AS po_no,
-                om3."SEQOM3" AS seq_no,
-                om3."ODTOM3" AS po_date,
-                TRIM(om3."VNOOM3") AS vendor_code,
-                TRIM(om3."SEROM3") AS serial_no,
-                TRIM(om3."PRDOM3") AS product_code,
-                COALESCE(om3."QO1OM3", 0) AS po_qty1,
-                COALESCE(om3."QO2OM3", 0) AS po_qty2,
-                (COALESCE(om3."QO1OM3", 0) - COALESCE(om3."QR1OM3", 0)) AS rec_qty1,
-                (COALESCE(om3."QO2OM3", 0) - COALESCE(om3."QR2OM3", 0)) AS rec_qty2,
-                COALESCE(om3."QR1OM3", 0) AS balance_qty1,
-                COALESCE(om3."QR2OM3", 0) AS balance_qty2,
-                COALESCE(om3."UC1OM3", 0) AS unit_price
+                COALESCE(NULLIF(TRIM(om3."DCDOM3"), ''), TRIM(ot3."DCDOT3"), '') AS doc_code,
+                COALESCE(NULLIF(TRIM(om3."CMPOM3"), ''), TRIM(ot3."CMPOT3"), '') || COALESCE(NULLIF(TRIM(om3."DEPOM3"), ''), TRIM(ot3."DEPOT3"), '') AS account_type,
+                COALESCE(NULLIF(TRIM(om3."CMPOM3"), ''), TRIM(ot3."CMPOT3"), '') AS company_code,
+                COALESCE(NULLIF(TRIM(om3."BRNOM3"), ''), TRIM(ot3."BRNOT3"), '') AS branch_code,
+                COALESCE(NULLIF(TRIM(om3."DEPOM3"), ''), TRIM(ot3."DEPOT3"), '') AS dept_code,
+                COALESCE(om3."ORDOM3", ot3."ORDOT3") AS po_no,
+                COALESCE(om3."SEQOM3", ot3."SEQOT3") AS seq_no,
+                COALESCE(om3."ODTOM3", ot3."ODTOT3") AS po_date,
+                COALESCE(NULLIF(TRIM(om3."VNOOM3"), ''), TRIM(ot3."VNOOT3"), '') AS vendor_code,
+                COALESCE(NULLIF(TRIM(om3."SEROM3"), ''), TRIM(ot3."SEROT3"), '') AS serial_no,
+                COALESCE(NULLIF(TRIM(om3."PRDOM3"), ''), TRIM(ot3."PRDOT3"), '') AS product_code,
+                COALESCE(om3."QO1OM3", ot3."QO1OT3", 0) AS po_qty1,
+                COALESCE(om3."QO2OM3", ot3."QO2OT3", 0) AS po_qty2,
+                (COALESCE(om3."QO1OM3", ot3."QO1OT3", 0) - COALESCE(om3."QR1OM3", ot3."QR1OT3", 0)) AS rec_qty1,
+                (COALESCE(om3."QO2OM3", ot3."QO2OT3", 0) - COALESCE(om3."QR2OM3", ot3."QR2OT3", 0)) AS rec_qty2,
+                COALESCE(om3."QR1OM3", ot3."QR1OT3", 0) AS balance_qty1,
+                COALESCE(om3."QR2OM3", ot3."QR2OT3", 0) AS balance_qty2,
+                COALESCE(om3."UC1OM3", ot3."UC1OT3", 0) AS unit_price
             FROM iszdta."BIKOM3" om3
+            LEFT JOIN iszdta."BIKOT3" ot3 
+              ON om3."CMPOM3" = ot3."CMPOT3"
+             AND om3."BRNOM3" = ot3."BRNOT3"
+             AND om3."DCDOM3" = ot3."DCDOT3"
+             AND om3."ORDOM3" = ot3."ORDOT3"
+             AND om3."SEQOM3" = ot3."SEQOT3"
         )
         SELECT 
             item.doc_code,
