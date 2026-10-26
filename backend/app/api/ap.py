@@ -704,9 +704,11 @@ def get_po_statement(
                 TRIM(m4."CMPOM4" || COALESCE(m4."DEPOM4", '')) AS account_type,
                 TRIM(m4."DCDOM4") AS doc_code,
                 m4."DNOOM4" AS doc_no,
+                m4."SEQOM4" AS receipt_seq_no,
                 m4."DODOM4" AS doc_date,
                 m4."RDNOM4" AS ref_po_no,
                 m4."RSEOM4" AS ref_seq_no,
+                TRIM(m4."RDCOM4") AS ref_doc_code,
                 TRIM(m4."RCDOM4") AS ref_code,
                 TRIM(m4."RNOOM4") AS invoice_no,
                 TRIM(m4."VNOOM4") AS vendor_code,
@@ -739,6 +741,7 @@ def get_po_statement(
         p_code = str(po.get("product_code") or "").strip()
         p_name = str(po.get("product_name") or "").strip()
         p_ser = str(po.get("serial_no") or "").strip()
+        po_dcd = str(po.get("doc_code") or "").strip()
         p_display = f"{p_code} - {p_name}" if (p_name and p_name != p_code) else p_code
 
         # 1. แถวใบสั่งซื้อ (ORD)
@@ -773,7 +776,8 @@ def get_po_statement(
             "balance_qty2": None,
         })
 
-        # Match receipts for this specific PO item strictly (never cross-contaminate different products or duplicate)
+        # Match receipts for this specific PO item strictly using AS/400 relationship:
+        # m4.RDNOM4 == m3.ORDOM3 and m4.RSEOM4 == m3.SEQOM3 (with product and serial verification)
         matching_recs = []
         for r_idx, r in enumerate(rec_rows):
             if r_idx in matched_rec_indices:
@@ -784,6 +788,11 @@ def get_po_statement(
             r_code = str(r.get("product_code") or "").strip()
             r_ser = str(r.get("serial_no") or "").strip()
             r_seq = int(r["ref_seq_no"]) if r.get("ref_seq_no") is not None else None
+            r_ref_dcd = str(r.get("ref_doc_code") or "").strip()
+
+            # If ref_doc_code exists and doesn't match po doc_code, skip
+            if r_ref_dcd and po_dcd and r_ref_dcd != po_dcd:
+                continue
 
             # If both have product code, they MUST match
             if p_code and r_code and p_code != r_code:
@@ -792,11 +801,16 @@ def get_po_statement(
             if p_ser and r_ser and p_ser != r_ser:
                 continue
 
+            seq_match = bool(seq_val is not None and r_seq is not None and seq_val == r_seq)
             prd_match = bool(p_code and r_code and p_code == r_code)
             ser_match = bool(p_ser and r_ser and p_ser == r_ser)
-            seq_match = bool(seq_val is not None and r_seq is not None and seq_val == r_seq)
 
-            if prd_match or ser_match or seq_match:
+            # If sequence exists on both (standard AS/400 RSEOM4 == SEQOM3), it is authoritative
+            if seq_val is not None and r_seq is not None:
+                if seq_match:
+                    matching_recs.append(r)
+                    matched_rec_indices.add(r_idx)
+            elif prd_match or ser_match:
                 matching_recs.append(r)
                 matched_rec_indices.add(r_idx)
 
@@ -820,7 +834,9 @@ def get_po_statement(
                 "doc_po_no": int(rec["doc_no"]),
                 "po_no_formatted": str(int(rec["doc_no"])).zfill(6),
                 "ref_po_no": po_no_val,
-                "seq_no": rec.get("ref_seq_no"),
+                "seq_no": rec.get("receipt_seq_no") or rec.get("ref_seq_no"),
+                "ref_seq_no": rec.get("ref_seq_no"),
+                "receipt_seq_no": rec.get("receipt_seq_no"),
                 "doc_date": rec["doc_date"],
                 "doc_date_formatted": format_as400_date(rec["doc_date"]),
                 "vendor_code": rec.get("vendor_code") or po.get("vendor_code") or "",
