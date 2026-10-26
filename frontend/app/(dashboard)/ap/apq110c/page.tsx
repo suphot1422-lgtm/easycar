@@ -648,9 +648,6 @@ export default function APQ110CPage() {
     if (filterSearch.trim()) {
       setCriteriaPoNo(filterSearch.trim())
     }
-    if (filterDateTo.trim()) {
-      setCriteriaDate(filterDateTo.trim())
-    }
     if (filterBranch && filterBranch !== "ALL") {
       setCriteriaBranch(filterBranch)
     }
@@ -1077,10 +1074,10 @@ export default function APQ110CPage() {
             </div>
           </div>
 
-          {/* Row 2: ช่วงระหว่างวันที่, งวด (Period วัน) และ ประเภท/เลขที่เอกสาร (Image 4 + Date/Period from Image 3) */}
-          <div className="grid grid-cols-1 md:grid-cols-12 gap-2.5 pt-2 border-t border-slate-200 dark:border-slate-800 items-center">
+          {/* Row 2: ช่วงระหว่างวันที่, วันที่/งวด (Date / Period วัน) และ ประเภท/เลขที่เอกสาร (ตามภาพที่ 2 และ 4) */}
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2 pt-2 border-t border-slate-200 dark:border-slate-800">
             {/* ช่วงระหว่างวันที่ */}
-            <div className="md:col-span-5 flex items-center gap-1.5">
+            <div className="flex items-center gap-1.5 shrink-0">
               <span className="w-24 font-medium text-slate-600 dark:text-slate-300 text-right shrink-0 text-xs">
                 ช่วงระหว่างวันที่
               </span>
@@ -1095,34 +1092,49 @@ export default function APQ110CPage() {
               <div className="w-28 shrink-0">
                 <AS400DatePicker
                   value={filterDateTo}
-                  onChange={(d) => {
-                    setFilterDateTo(d)
-                    setCriteriaDate(d)
-                  }}
+                  onChange={setFilterDateTo}
                   className="w-full text-xs h-7"
                 />
               </div>
             </div>
 
-            {/* วันที่ / งวด (Date / Period) — งวด (Period วัน) ใส่ต่อช่วงระหว่างวันที่ */}
-            <div className="md:col-span-2 flex items-center gap-1.5">
-              <span className="font-medium text-slate-600 dark:text-slate-300 text-right shrink-0 text-xs">
-                งวด (วัน)
+            {/* วันที่ / งวด (Date / Period วัน) — ตามภาพที่ 2 สำหรับ ณ วันที่ใส่ และนับไปอีก x วันตาม งวด(วัน) วิเคราะห์อายุเจ้าหนี้ */}
+            <div className="flex items-center gap-1.5 shrink-0 pl-3 border-l border-slate-200 dark:border-slate-800">
+              <span
+                className="font-medium text-slate-600 dark:text-slate-300 text-right shrink-0 text-xs"
+                title="ณ วันที่สำหรับวิเคราะห์อายุเจ้าหนี้ (As-of Date)"
+              >
+                วันที่ (DD/MM/YY):
               </span>
-              <div className="w-16">
+              <div className="w-28 shrink-0">
+                <AS400DatePicker
+                  value={criteriaDate}
+                  onChange={setCriteriaDate}
+                  placeholder="DD/MM/YY"
+                  className="w-full text-xs h-7"
+                />
+              </div>
+              <span
+                className="font-medium text-slate-600 dark:text-slate-300 text-right shrink-0 text-xs ml-1"
+                title="งวดวันสำหรับวิเคราะห์อายุหนี้ (Period วัน)"
+              >
+                งวด (Period วัน):
+              </span>
+              <div className="w-14 shrink-0">
                 <Input
                   value={criteriaPeriod}
                   onChange={(e) => setCriteriaPeriod(e.target.value)}
                   onKeyDown={(e) => { if (e.key === "Enter") handleExecuteSearch() }}
                   onFocus={(e) => e.target.select()}
                   maxLength={3}
+                  placeholder="30"
                   className="h-7 text-xs font-mono font-bold text-center bg-white dark:bg-slate-900 border-slate-300"
                 />
               </div>
             </div>
 
             {/* ประเภท/เลขที่เอกสาร */}
-            <div className="md:col-span-5 flex items-center gap-2">
+            <div className="flex items-center gap-2 flex-1 min-w-[240px]">
               <span className="w-28 font-medium text-slate-600 dark:text-slate-300 text-right shrink-0 text-xs">
                 ประเภท/เลขที่เอกสาร
               </span>
