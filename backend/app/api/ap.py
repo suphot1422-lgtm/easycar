@@ -43,6 +43,51 @@ def parse_date_to_as400(date_str: Optional[Any]) -> Optional[int]:
     return None
 
 
+# ─── Lookup: Chassis / Frame Numbers (BIKSTY) ─────────────────────────────────
+@router.get("/lookup/chassis", summary="ค้นหาข้อมูลเลขคัสซี / ตัวถัง (BIKSTY)")
+def lookup_ap_chassis(
+    search: Optional[str] = Query(None, description="คำค้นหาเลขคัสซี/ลูกค้า/เครื่อง"),
+    limit: int = Query(100, ge=1, le=200),
+    db: Session = Depends(get_db),
+):
+    """
+    Lookup Vehicle Chassis / Frame Numbers from AS/400 BIKSTY
+    """
+    query_sql = '''
+        SELECT 
+            TRIM("SERSTY") AS chassis_no,
+            TRIM(COALESCE(NULLIF("TCUSTY", ''), "TATSTY", '')) AS customer_name,
+            TRIM(COALESCE("SNOSTY", '')) AS engine_no,
+            TRIM(COALESCE("STSSTY", 'A')) AS status
+        FROM iszdta."BIKSTY"
+        WHERE "SERSTY" IS NOT NULL AND TRIM("SERSTY") != ''
+    '''
+    params: Dict[str, Any] = {"limit": limit}
+    if search and search.strip():
+        s = f"%{search.strip()}%"
+        query_sql += '''
+            AND (
+                "SERSTY" ILIKE :s 
+                OR "TCUSTY" ILIKE :s 
+                OR "TATSTY" ILIKE :s 
+                OR "SNOSTY" ILIKE :s
+            )
+        '''
+        params["s"] = s
+    query_sql += ' ORDER BY "SERSTY" ASC LIMIT :limit'
+
+    rows = db.execute(text(query_sql), params).fetchall()
+    return [
+        {
+            "chassis_no": r[0],
+            "customer_name": r[1],
+            "engine_no": r[2],
+            "status": r[3],
+        }
+        for r in rows
+    ]
+
+
 # ─── 1. F1: Search Vendors / List Vendors (BIKVM1) ─────────────────────────────
 @router.get("/vendors")
 def list_vendors(

@@ -244,11 +244,18 @@ interface ChequeByDueItem {
   cheque_amount: number
 }
 
+interface ChassisItem {
+  chassis_no: string
+  customer_name: string
+  engine_no: string
+  status: string
+}
+
 export default function APQ110CPage() {
   const router = useRouter()
 
-  // ── 1. Active F-Key State ──
-  const [activeTab, setActiveTab] = useState<FKeyType>("F1")
+  // ── 1. Active F-Key State (ตอนแรกว่างทั้งหมด ยังไม่เลือก F2-F11) ──
+  const [activeTab, setActiveTab] = useState<FKeyType | null>(null)
 
   // ── 2. Filter Bar & Lookups State (Image 4 + Date/Period from Image 3) ──
   const [companies, setCompanies] = useState<LookupOption[]>([
@@ -375,12 +382,18 @@ export default function APQ110CPage() {
   const [chequesTotalAmount, setChequesTotalAmount] = useState(0)
   const [loadingF11, setLoadingF11] = useState(false)
 
-  // ── 4. Vendor Lookup Modal State (matching APM260) ──
+  // ── 4. Vendor Lookup Modal State (matching APM110 / BIKVM1) ──
   const [isLookupOpen, setIsLookupOpen] = useState(false)
   const [lookupQuery, setLookupQuery] = useState("")
   const [lookupList, setLookupList] = useState<VendorItem[]>([])
   const [loadingLookup, setLoadingLookup] = useState(false)
   const [highlightedIndex, setHighlightedIndex] = useState(0)
+
+  // ── Chassis Lookup Modal State (BIKSTY) ──
+  const [isChassisLookupOpen, setIsChassisLookupOpen] = useState(false)
+  const [chassisLookupQuery, setChassisLookupQuery] = useState("")
+  const [chassisLookupList, setChassisLookupList] = useState<ChassisItem[]>([])
+  const [loadingChassisLookup, setLoadingChassisLookup] = useState(false)
 
   // ── 5. Fetch Handlers per F-Key ──
 
@@ -722,15 +735,12 @@ export default function APQ110CPage() {
     setFilterDocCode("ALL")
   }
 
-  // Trigger search when activeTab changes
+  // Trigger search only when an activeTab is selected
   useEffect(() => {
-    handleExecuteSearch()
-  }, [handleExecuteSearch])
-
-  // Initial load of F1
-  useEffect(() => {
-    fetchF1Vendors()
-  }, [fetchF1Vendors])
+    if (activeTab) {
+      handleExecuteSearch()
+    }
+  }, [activeTab, handleExecuteSearch])
 
   // ── 6. Vendor Search Modal Functions (like APM110 / Image 3) ──
   const handleOpenVendorLookup = async () => {
@@ -785,6 +795,9 @@ export default function APQ110CPage() {
     setCriteriaVendorCode(vendor.vendor_code)
     setCriteriaVendorName(vendor.thai_name || vendor.eng_name || "")
     setIsLookupOpen(false)
+    if (activeTab) {
+      handleExecuteSearch()
+    }
   }
 
   const handleSelectVendorByCode = async (code: string) => {
@@ -816,6 +829,51 @@ export default function APQ110CPage() {
     }
   }
 
+  // ── Chassis Search Modal Functions (BIKSTY) ──
+  const handleOpenChassisLookup = async () => {
+    setIsChassisLookupOpen(true)
+    setChassisLookupQuery("")
+    setLoadingChassisLookup(true)
+    try {
+      const res = await fetch(`${API_BASE}/api/v1/ap/lookup/chassis?limit=100`)
+      if (res.ok) {
+        const data = await res.json()
+        setChassisLookupList(data || [])
+      }
+    } catch (err) {
+      console.error("Failed to load chassis lookup", err)
+    } finally {
+      setLoadingChassisLookup(false)
+    }
+  }
+
+  const handleSearchChassisLookup = async () => {
+    setLoadingChassisLookup(true)
+    try {
+      const q = chassisLookupQuery.trim()
+      const url = q
+        ? `${API_BASE}/api/v1/ap/lookup/chassis?search=${encodeURIComponent(q)}&limit=100`
+        : `${API_BASE}/api/v1/ap/lookup/chassis?limit=100`
+      const res = await fetch(url)
+      if (res.ok) {
+        const data = await res.json()
+        setChassisLookupList(data || [])
+      }
+    } catch (err) {
+      console.error("Failed to search chassis lookup", err)
+    } finally {
+      setLoadingChassisLookup(false)
+    }
+  }
+
+  const handleSelectChassis = (item: ChassisItem) => {
+    setCriteriaFrame(item.chassis_no)
+    setIsChassisLookupOpen(false)
+    if (activeTab) {
+      handleExecuteSearch()
+    }
+  }
+
   // ── 7. Global Keyboard Shortcuts (F1 - F12) ──
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -832,6 +890,13 @@ export default function APQ110CPage() {
         } else if (e.key === "Enter" && filteredLookupList[highlightedIndex]) {
           e.preventDefault()
           handleSelectVendor(filteredLookupList[highlightedIndex])
+        }
+        return
+      }
+
+      if (isChassisLookupOpen) {
+        if (e.key === "Escape") {
+          setIsChassisLookupOpen(false)
         }
         return
       }
@@ -882,7 +947,7 @@ export default function APQ110CPage() {
 
     window.addEventListener("keydown", handleKeyDown)
     return () => window.removeEventListener("keydown", handleKeyDown)
-  }, [activeTab, isLookupOpen, filteredLookupList, highlightedIndex, router])
+  }, [activeTab, isLookupOpen, isChassisLookupOpen, filteredLookupList, highlightedIndex, router])
 
   // Pagination for F1
   const totalF1Pages = Math.max(1, Math.ceil(vendors.length / PAGE_SIZE))
@@ -1293,16 +1358,30 @@ export default function APQ110CPage() {
 
             {/* ส่วนที่ 2: กรองคัสซี */}
             <div className="flex-1 min-w-[260px] max-w-[420px] flex flex-col gap-1">
-              <label className="font-semibold text-slate-700 dark:text-slate-300 text-xs">
-                เลขคัสซี / ตัวถัง (Frame No.)
-              </label>
+              <div className="flex items-center justify-between">
+                <label className="font-semibold text-slate-700 dark:text-slate-300 text-xs flex items-center gap-1">
+                  <span>เลขคัสซี / ตัวถัง (Frame No.)</span>
+                </label>
+                <button
+                  type="button"
+                  onClick={handleOpenChassisLookup}
+                  className="text-[11px] text-indigo-600 dark:text-indigo-400 hover:text-indigo-800 font-semibold hover:underline flex items-center gap-1"
+                  title="คลิกเพื่อค้นหาคัสซีจาก BIKSTY"
+                >
+                  <Search className="w-3 h-3" />
+                  <span>ค้นหาคัสซี</span>
+                </button>
+              </div>
               <div className="flex items-center gap-1.5">
                 <Button
                   type="button"
                   size="sm"
                   onClick={() => {
-                    setActiveTab("F1")
-                    fetchF1Vendors()
+                    if (activeTab) {
+                      handleExecuteSearch()
+                    } else {
+                      setActiveTab("F4")
+                    }
                   }}
                   className="h-8 px-3 text-xs bg-indigo-700 hover:bg-indigo-800 text-white font-medium shrink-0 flex items-center gap-1 shadow-sm"
                   title="คลิกเพื่อกรองตามเลขคัสซี / ตัวถัง"
@@ -1315,12 +1394,14 @@ export default function APQ110CPage() {
                     value={criteriaFrame}
                     onChange={(e) => {
                       setCriteriaFrame(e.target.value.toUpperCase())
-                      setF1Page(1)
                     }}
                     onKeyDown={(e) => {
                       if (e.key === "Enter") {
-                        setActiveTab("F1")
-                        fetchF1Vendors()
+                        if (activeTab) {
+                          handleExecuteSearch()
+                        } else {
+                          setActiveTab("F4")
+                        }
                       }
                     }}
                     onFocus={(e) => e.target.select()}
@@ -1332,7 +1413,7 @@ export default function APQ110CPage() {
                       type="button"
                       onClick={() => {
                         setCriteriaFrame("")
-                        fetchF1Vendors()
+                        if (activeTab) handleExecuteSearch()
                       }}
                       className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
                       title="ล้างเลขคัสซี"
@@ -1348,6 +1429,19 @@ export default function APQ110CPage() {
 
         {/* ── 4. Main Inquiry Display Area ── */}
         <div className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded shadow-sm overflow-hidden flex flex-col min-h-[460px]">
+
+          {/* ตอนแรกหน้าจอว่างทั้งหมด จนกว่าจะกด F2 - F11 */}
+          {activeTab === null && (
+            <div className="flex flex-col items-center justify-center py-28 text-slate-400 dark:text-slate-500">
+              <Layers className="w-12 h-12 mb-3 text-slate-300 dark:text-slate-600 stroke-[1.5]" />
+              <p className="text-sm font-medium text-slate-600 dark:text-slate-400">
+                กรุณาเลือกฟังก์ชันสอบถาม (F2 – F11) จากแถบด้านบน
+              </p>
+              <p className="text-xs text-slate-400 dark:text-slate-500 mt-1">
+                หรือระบุเงื่อนไขผู้จำหน่าย / เลขคัสซี แล้วกดเลือกเมนูสอบถามที่ต้องการ
+              </p>
+            </div>
+          )}
 
           {/* ═════════════════ F1: Search Name (SCRDA01 / Image 4) ═════════════════ */}
           {activeTab === "F1" && (
@@ -2528,6 +2622,109 @@ export default function APQ110CPage() {
               variant="outline"
               size="sm"
               onClick={() => setIsLookupOpen(false)}
+              className="text-xs"
+            >
+              ปิด
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* ── Modal ค้นหาเลขคัสซี / ตัวถัง (BIKSTY) ── */}
+      <Dialog open={isChassisLookupOpen} onOpenChange={setIsChassisLookupOpen}>
+        <DialogContent className="max-w-2xl">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-base">
+              <Car className="w-5 h-5 text-indigo-600" />
+              <span>ค้นหาข้อมูลเลขคัสซี / ตัวถัง (BIKSTY)</span>
+            </DialogTitle>
+          </DialogHeader>
+
+          <div className="flex flex-col gap-3 text-xs my-2">
+            <div className="flex items-center gap-2">
+              <div className="relative flex-1">
+                <Search className="w-4 h-4 absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
+                <Input
+                  autoFocus
+                  value={chassisLookupQuery}
+                  onChange={(e) => setChassisLookupQuery(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") handleSearchChassisLookup()
+                  }}
+                  className="pl-8 text-xs h-8 bg-white dark:bg-slate-800"
+                />
+              </div>
+              <Button
+                size="sm"
+                onClick={handleSearchChassisLookup}
+                className="h-8 text-xs bg-indigo-700 hover:bg-indigo-800 text-white px-3"
+              >
+                ค้นหา
+              </Button>
+            </div>
+
+            <div className="border border-slate-200 dark:border-slate-800 rounded max-h-72 overflow-y-auto">
+              <Table>
+                <TableHeader className="bg-slate-100 dark:bg-slate-800 text-[11px] sticky top-0 z-10">
+                  <TableRow>
+                    <TableHead className="w-40 text-center">เลขคัสซี / ตัวถัง</TableHead>
+                    <TableHead>ลูกค้า / รุ่นสินค้า</TableHead>
+                    <TableHead className="w-32 text-center">หมายเลขเครื่อง</TableHead>
+                    <TableHead className="w-20 text-center">เลือก</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {loadingChassisLookup ? (
+                    <TableRow>
+                      <TableCell colSpan={4} className="text-center py-6 text-slate-500">
+                        <RefreshCw className="w-4 h-4 animate-spin mx-auto mb-2 text-indigo-600" />
+                        กำลังค้นหา...
+                      </TableCell>
+                    </TableRow>
+                  ) : chassisLookupList.length === 0 ? (
+                    <TableRow>
+                      <TableCell colSpan={4} className="text-center py-6 text-slate-500">
+                        ไม่พบข้อมูลเลขคัสซี
+                      </TableCell>
+                    </TableRow>
+                  ) : (
+                    chassisLookupList.map((c) => (
+                      <TableRow
+                        key={c.chassis_no}
+                        onDoubleClick={() => handleSelectChassis(c)}
+                        className="cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800"
+                      >
+                        <TableCell className="text-center font-mono font-bold text-indigo-700 dark:text-indigo-400">
+                          {c.chassis_no}
+                        </TableCell>
+                        <TableCell className="font-medium">
+                          {c.customer_name || "-"}
+                        </TableCell>
+                        <TableCell className="text-center font-mono">
+                          {c.engine_no || "-"}
+                        </TableCell>
+                        <TableCell className="text-center">
+                          <Button
+                            size="sm"
+                            onClick={() => handleSelectChassis(c)}
+                            className="h-6 text-[10px] px-2 bg-indigo-700 hover:bg-indigo-800 text-white"
+                          >
+                            เลือก
+                          </Button>
+                        </TableCell>
+                      </TableRow>
+                    ))
+                  )}
+                </TableBody>
+              </Table>
+            </div>
+          </div>
+
+          <DialogFooter>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setIsChassisLookupOpen(false)}
               className="text-xs"
             >
               ปิด
