@@ -393,6 +393,7 @@ def get_po_outstanding(
     vdno: Optional[str] = None,
     vendor: Optional[str] = Query(None),
     po_no: Optional[int] = Query(None),
+    doc_code: Optional[str] = Query(None),
     account_type: Optional[str] = Query(None),
     company: Optional[str] = Query(None),
     branch: Optional[str] = Query(None),
@@ -407,7 +408,7 @@ def get_po_outstanding(
     """
     P.O. Outstanding & Status List (F2 - SCRDA02)
     Unified across BIKOT3 (PO Header) and BIKOM3 (PO Line Items)
-    Supports receipt status filter (ALL, OUTSTANDING, RECEIVED) and Date Range (date_from, date_to).
+    Supports receipt status filter (ALL, OUTSTANDING, RECEIVED), Doc Code (501-504), and Date Range (date_from, date_to).
     """
     target_vendor = (vdno or (vendor if isinstance(vendor, str) else "") or "").strip().upper()
     conditions = ["1=1"]
@@ -420,6 +421,10 @@ def get_po_outstanding(
     if isinstance(po_no, int):
         conditions.append('item.po_no = :po_no')
         params["po_no"] = po_no
+
+    if isinstance(doc_code, str) and doc_code.strip() and doc_code.strip() != "ALL":
+        conditions.append('TRIM(item.doc_code) = :doc_code')
+        params["doc_code"] = doc_code.strip()
 
     if isinstance(company, str) and company.strip() and company != "ALL":
         conditions.append('TRIM(item.company_code) = :cmp')
@@ -466,6 +471,7 @@ def get_po_outstanding(
     sql = text(f"""
         WITH po_items AS (
             SELECT 
+                COALESCE(NULLIF(TRIM(om3."DCDOM3"), ''), TRIM(ot3."DCDOT3"), '') AS doc_code,
                 COALESCE(NULLIF(TRIM(om3."CMPOM3"), ''), TRIM(ot3."CMPOT3"), '') || COALESCE(NULLIF(TRIM(om3."DEPOM3"), ''), TRIM(ot3."DEPOT3"), '') AS account_type,
                 COALESCE(NULLIF(TRIM(om3."CMPOM3"), ''), TRIM(ot3."CMPOT3"), '') AS company_code,
                 COALESCE(NULLIF(TRIM(om3."BRNOM3"), ''), TRIM(ot3."BRNOT3"), '') AS branch_code,
@@ -486,6 +492,7 @@ def get_po_outstanding(
             FULL OUTER JOIN iszdta."BIKOT3" ot3 ON om3."ORDOM3" = ot3."ORDOT3" AND om3."SEQOM3" = ot3."SEQOT3"
         )
         SELECT 
+            item.doc_code,
             item.account_type,
             item.po_no,
             item.po_date,
@@ -509,6 +516,8 @@ def get_po_outstanding(
     items = []
     for r in rows:
         item = dict(r)
+        item["doc_code"] = str(item.get("doc_code") or "501").strip()
+        item["po_no_formatted"] = str(int(item["po_no"] or 0)).zfill(6)
         item["po_date_formatted"] = format_as400_date(item["po_date"])
         item["unit_cost1"] = float(item["unit_cost1"] or 0)
         item["po_qty1"] = int(item["po_qty1"] or 0)
@@ -524,6 +533,7 @@ def get_po_outstanding(
         "count": len(items),
         "items": items,
     }
+
 
 
 

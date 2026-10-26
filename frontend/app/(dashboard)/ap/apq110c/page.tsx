@@ -73,8 +73,10 @@ interface VendorItem {
 }
 
 interface POOutstandingItem {
+  doc_code?: string
   account_type: string
   po_no: number
+  po_no_formatted?: string
   po_date_formatted: string
   vendor_code: string
   serial_no: string
@@ -341,6 +343,7 @@ export default function APQ110CPage() {
   // F2: PO Outstanding
   const [poOutstandingList, setPoOutstandingList] = useState<POOutstandingItem[]>([])
   const [loadingF2, setLoadingF2] = useState(false)
+  const [f2Page, setF2Page] = useState(1)
 
   // F3: PO Statement
   const [poStatementList, setPoStatementList] = useState<POStatementItem[]>([])
@@ -430,6 +433,7 @@ export default function APQ110CPage() {
       if (filterCompany.trim() && filterCompany.trim() !== "ALL") params.append("company", filterCompany.trim())
       if (filterBranch.trim() && filterBranch.trim() !== "ALL") params.append("branch", filterBranch.trim())
       if (filterDept.trim() && filterDept.trim() !== "ALL") params.append("dept", filterDept.trim())
+      if (filterDocCode.trim() && filterDocCode.trim() !== "ALL") params.append("doc_code", filterDocCode.trim())
       if (criteriaFrame.trim()) params.append("frame", criteriaFrame.trim())
       if (filterReceiptStatus) params.append("receipt_status", filterReceiptStatus)
       if (filterDateFrom.trim()) params.append("date_from", filterDateFrom.trim())
@@ -439,13 +443,14 @@ export default function APQ110CPage() {
       if (res.ok) {
         const data = await res.json()
         setPoOutstandingList(data.items || [])
+        setF2Page(1)
       }
     } catch (err) {
       console.error("Failed to fetch PO outstanding", err)
     } finally {
       setLoadingF2(false)
     }
-  }, [criteriaVendorCode, criteriaPoNo, filterCompany, filterBranch, filterDept, criteriaFrame, filterReceiptStatus, filterDateFrom, filterDateTo])
+  }, [criteriaVendorCode, criteriaPoNo, filterCompany, filterBranch, filterDept, filterDocCode, criteriaFrame, filterReceiptStatus, filterDateFrom, filterDateTo])
 
   // Fetch F3: PO Statement
   const fetchF3POStatement = useCallback(async () => {
@@ -741,6 +746,7 @@ export default function APQ110CPage() {
     setFilterDept("ALL")
     setFilterDocCode("ALL")
     setFilterReceiptStatus("ALL")
+    setF2Page(1)
   }
 
   // Trigger search only when an activeTab is selected
@@ -750,12 +756,12 @@ export default function APQ110CPage() {
     }
   }, [activeTab, handleExecuteSearch])
 
-  // Auto refetch when receipt status changes on F2 tab
+  // Auto refetch when receipt status or doc code changes on F2 tab
   useEffect(() => {
     if (activeTab === "F2") {
       fetchF2POOutstanding()
     }
-  }, [filterReceiptStatus, fetchF2POOutstanding, activeTab])
+  }, [filterReceiptStatus, filterDocCode, fetchF2POOutstanding, activeTab])
 
 
   // ── 6. Vendor Search Modal Functions (like APM110 / Image 3) ──
@@ -972,6 +978,13 @@ export default function APQ110CPage() {
     return vendors.slice(start, start + PAGE_SIZE)
   }, [vendors, f1Page])
 
+  // Pagination for F2 (Rule 12: PAGE_SIZE = 10)
+  const totalF2Pages = Math.max(1, Math.ceil(poOutstandingList.length / PAGE_SIZE))
+  const paginatedPOOutstanding = useMemo(() => {
+    const start = (f2Page - 1) * PAGE_SIZE
+    return poOutstandingList.slice(start, start + PAGE_SIZE)
+  }, [poOutstandingList, f2Page])
+
   // ── 8. Excel Export Handler ──
   const handleExportExcel = () => {
     if (activeTab === "F1") {
@@ -1177,7 +1190,10 @@ export default function APQ110CPage() {
               <span className="w-20 font-medium text-slate-600 dark:text-slate-300 text-right shrink-0 text-xs">ประเภทเอกสาร</span>
               <select
                 value={filterDocCode}
-                onChange={(e) => setFilterDocCode(e.target.value)}
+                onChange={(e) => {
+                  setFilterDocCode(e.target.value)
+                  setF2Page(1)
+                }}
                 className="flex-1 min-w-0 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded px-2 py-1 text-xs text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-blue-500 h-7 truncate"
               >
                 <option value="ALL">ทั้งหมด (501 - 504)</option>
@@ -1568,14 +1584,14 @@ export default function APQ110CPage() {
 
           {/* ═════════════════ F2: P.O. Outstanding (SCRDA02) ═════════════════ */}
           {activeTab === "F2" && (
-            <div className="flex-1 min-h-0 flex flex-col">
+            <div className="flex-1 min-h-0 flex flex-col justify-between">
               <div className="overflow-x-auto overflow-y-auto flex-1 min-h-0">
                 <Table>
                   <TableHeader className="sticky top-0 z-10 bg-slate-100 dark:bg-slate-800 border-b border-slate-300 dark:border-slate-700 shadow-sm">
                     <TableRow className="h-8 text-[11px] text-slate-700 dark:text-slate-300 font-semibold uppercase divide-x divide-slate-200 dark:divide-slate-700">
                       <TableHead className="py-1 px-2 w-12 text-center">#</TableHead>
-                      <TableHead className="py-1 px-2 w-20 text-center">สมุดบัญชี</TableHead>
-                      <TableHead className="py-1 px-2.5 w-24 text-center">เลขที่ P.O.</TableHead>
+                      <TableHead className="py-1 px-2 w-24 text-center">ประเภทสั่งซื้อ</TableHead>
+                      <TableHead className="py-1 px-2.5 w-28 text-center">เลขที่ P.O.</TableHead>
                       <TableHead className="py-1 px-2.5 w-24 text-center">วันที่ P.O.</TableHead>
                       <TableHead className="py-1 px-2.5 w-24 text-center">รหัสเจ้าหนี้</TableHead>
                       <TableHead className="py-1 px-2.5 min-w-[160px]">เลขคัสซี / ตัวถัง</TableHead>
@@ -1602,25 +1618,82 @@ export default function APQ110CPage() {
                         </TableCell>
                       </TableRow>
                     ) : (
-                      poOutstandingList.map((it, idx) => (
-                        <TableRow key={idx} className="h-8 hover:bg-slate-50 dark:hover:bg-slate-800/50 divide-x divide-slate-200 dark:divide-slate-800 font-mono">
-                          <TableCell className="text-center text-slate-500">{idx + 1}</TableCell>
-                          <TableCell className="text-center font-bold">{it.account_type}</TableCell>
-                          <TableCell className="text-center font-bold text-blue-700 dark:text-blue-400">{it.po_no}</TableCell>
-                          <TableCell className="text-center">{it.po_date_formatted}</TableCell>
-                          <TableCell className="text-center">{it.vendor_code}</TableCell>
-                          <TableCell className="text-slate-800 dark:text-slate-200 font-medium">{it.serial_no || "-"}</TableCell>
-                          <TableCell className="text-slate-800 dark:text-slate-200 font-medium">{it.product_code}</TableCell>
-                          <TableCell className="text-right">{it.po_qty1}</TableCell>
-                          <TableCell className="text-right">{it.po_qty2}</TableCell>
-                          <TableCell className="text-right font-bold text-blue-700 dark:text-blue-400">{it.balance_qty1}</TableCell>
-                          <TableCell className="text-right">{it.balance_qty2}</TableCell>
-                          <TableCell className="text-right font-semibold">{formatCurrency(it.unit_cost1)}</TableCell>
-                        </TableRow>
-                      ))
+                      paginatedPOOutstanding.map((it, idx) => {
+                        const globalIdx = (f2Page - 1) * PAGE_SIZE + idx + 1
+                        const poNoPadded = it.po_no_formatted || String(it.po_no || "").padStart(6, "0")
+                        const isFirstInPO = idx === 0 || paginatedPOOutstanding[idx - 1].po_no !== it.po_no
+                        const isSameAsNext = idx < paginatedPOOutstanding.length - 1 && paginatedPOOutstanding[idx + 1].po_no === it.po_no
+
+                        return (
+                          <TableRow
+                            key={idx}
+                            className={`h-8 hover:bg-blue-50/50 dark:hover:bg-slate-800/60 divide-x divide-slate-200 dark:divide-slate-800 font-mono transition-colors ${
+                              isFirstInPO && idx > 0 ? "border-t-2 border-slate-300 dark:border-slate-700" : ""
+                            }`}
+                          >
+                            <TableCell className="text-center text-slate-500 font-sans">{globalIdx}</TableCell>
+                            <TableCell className="text-center">
+                              <span className="bg-rose-50 text-rose-700 border-rose-300 dark:bg-rose-950/40 dark:text-rose-400 font-bold px-2 py-0.5 rounded text-[11px] border">
+                                {it.doc_code || "501"}
+                              </span>
+                            </TableCell>
+                            <TableCell className="text-center font-bold text-blue-700 dark:text-blue-400">
+                              <div className="flex items-center justify-center gap-1">
+                                {!isFirstInPO && (
+                                  <span className="text-slate-400 font-normal text-[11px] select-none">↳</span>
+                                )}
+                                <span>{poNoPadded}</span>
+                              </div>
+                            </TableCell>
+                            <TableCell className="text-center">{it.po_date_formatted}</TableCell>
+                            <TableCell className="text-center">{it.vendor_code}</TableCell>
+                            <TableCell className="text-slate-800 dark:text-slate-200 font-medium">{it.serial_no || "-"}</TableCell>
+                            <TableCell className="text-slate-800 dark:text-slate-200 font-medium">{it.product_code}</TableCell>
+                            <TableCell className="text-right">{it.po_qty1}</TableCell>
+                            <TableCell className="text-right">{it.po_qty2}</TableCell>
+                            <TableCell className="text-right font-bold text-blue-700 dark:text-blue-400">{it.balance_qty1}</TableCell>
+                            <TableCell className="text-right">{it.balance_qty2}</TableCell>
+                            <TableCell className="text-right font-semibold">{formatCurrency(it.unit_cost1)}</TableCell>
+                          </TableRow>
+                        )
+                      })
                     )}
                   </TableBody>
                 </Table>
+              </div>
+
+              {/* F2 Pagination — มาตรฐานขนาด 10 แถวต่อหน้า (Rule 12: PAGE_SIZE = 10) */}
+              <div className="px-3 py-1.5 border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/60 flex items-center justify-between text-xs shrink-0">
+                <span className="text-slate-500">
+                  แสดง {poOutstandingList.length > 0 ? (f2Page - 1) * PAGE_SIZE + 1 : 0} ถึง {Math.min(f2Page * PAGE_SIZE, poOutstandingList.length)} จากทั้งหมด {poOutstandingList.length} รายการ (แสดงหน้าละ 10 แถว)
+                </span>
+                <div className="flex items-center gap-1.5">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={f2Page <= 1}
+                    onClick={() => setF2Page(prev => Math.max(prev - 1, 1))}
+                    className="h-7 text-xs border-slate-300"
+                  >
+                    <ChevronLeft className="w-3.5 h-3.5 mr-1" />
+                    ก่อนหน้า
+                  </Button>
+                  <span className="px-2 font-mono text-slate-700 dark:text-slate-300 font-semibold">
+                    หน้า {f2Page} / {totalF2Pages}
+                  </span>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={f2Page >= totalF2Pages}
+                    onClick={() => setF2Page(prev => Math.min(prev + 1, totalF2Pages))}
+                    className="h-7 text-xs border-slate-300"
+                  >
+                    ถัดไป
+                    <ChevronRight className="w-3.5 h-3.5 ml-1" />
+                  </Button>
+                </div>
               </div>
             </div>
           )}
@@ -1665,7 +1738,7 @@ export default function APQ110CPage() {
                           <TableCell className="text-center text-slate-500">{idx + 1}</TableCell>
                           <TableCell className="text-center font-bold">{it.account_type}</TableCell>
                           <TableCell className="text-center font-bold text-indigo-700 dark:text-indigo-400">{it.doc_code}</TableCell>
-                          <TableCell className="text-center font-bold">{it.doc_po_no}</TableCell>
+                          <TableCell className="text-center font-bold">{String(it.doc_po_no || "").padStart(6, "0")}</TableCell>
                           <TableCell className="text-center">{it.doc_date_formatted}</TableCell>
                           <TableCell className="text-slate-800 dark:text-slate-200">{it.serial_no || "-"}</TableCell>
                           <TableCell className="text-slate-800 dark:text-slate-200">{it.product_code}</TableCell>
@@ -1722,7 +1795,7 @@ export default function APQ110CPage() {
                           <TableCell className="text-center text-slate-500">{idx + 1}</TableCell>
                           <TableCell className="text-center font-bold">{it.account_type}</TableCell>
                           <TableCell className="text-center font-bold text-violet-700">{it.doc_code}</TableCell>
-                          <TableCell className="text-center font-bold">{it.doc_po_no}</TableCell>
+                          <TableCell className="text-center font-bold">{String(it.doc_po_no || "").padStart(6, "0")}</TableCell>
                           <TableCell className="text-center">{it.doc_date_formatted}</TableCell>
                           <TableCell className="text-center">{it.vendor_code}</TableCell>
                           <TableCell className="text-slate-800 dark:text-slate-200">{it.product_code}</TableCell>
@@ -2248,7 +2321,7 @@ export default function APQ110CPage() {
                         <TableRow key={idx} className="h-8 hover:bg-slate-50 dark:hover:bg-slate-800/50 divide-x divide-slate-200 dark:divide-slate-800 font-mono">
                           <TableCell className="text-center text-slate-500">{idx + 1}</TableCell>
                           <TableCell className="text-center font-bold text-pink-700">{it.doc_code}</TableCell>
-                          <TableCell className="text-center font-bold">{it.doc_po_no}</TableCell>
+                          <TableCell className="text-center font-bold">{String(it.doc_po_no || "").padStart(6, "0")}</TableCell>
                           <TableCell className="text-center">{it.doc_date_formatted}</TableCell>
                           <TableCell className="font-sans text-slate-800 dark:text-slate-100 font-medium">{it.product_name}</TableCell>
                           <TableCell className="text-right">{it.po_qty1}</TableCell>
