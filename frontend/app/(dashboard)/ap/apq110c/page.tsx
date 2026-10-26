@@ -1320,9 +1320,9 @@ export default function APQ110CPage() {
                       <TableHead className="py-1 px-2.5 w-12 text-center">#</TableHead>
                       <TableHead className="py-1 px-2.5 min-w-[220px]">ชื่อภาษาไทย</TableHead>
                       <TableHead className="py-1 px-2.5 min-w-[200px]">ชื่อภาษาอังกฤษ</TableHead>
-                      <TableHead className="py-1 px-2.5 w-24 text-center">รหัสเจ้าหนี้</TableHead>
                       <TableHead className="py-1 px-2.5 min-w-[280px]">ที่อยู่เจ้าหนี้</TableHead>
                       <TableHead className="py-1 px-2 w-16 text-center">ประเภท</TableHead>
+                      <TableHead className="py-1 px-2.5 w-24 text-center">รหัสเจ้าหนี้</TableHead>
                       <TableHead className="py-1 px-2 w-16 text-center">สถานะ</TableHead>
                     </TableRow>
                   </TableHeader>
@@ -1364,14 +1364,14 @@ export default function APQ110CPage() {
                             <TableCell className="text-slate-600 dark:text-slate-300">
                               {v.eng_name || "-"}
                             </TableCell>
-                            <TableCell className="text-center font-mono font-bold text-blue-700 dark:text-blue-400">
-                              {v.vendor_code}
-                            </TableCell>
                             <TableCell className="text-slate-600 dark:text-slate-400 truncate max-w-[280px]">
                               {v.full_address || "-"}
                             </TableCell>
                             <TableCell className="text-center font-mono font-semibold">
                               {v.vendor_type || "-"}
+                            </TableCell>
+                            <TableCell className="text-center font-mono font-bold text-blue-700 dark:text-blue-400">
+                              {v.vendor_code}
                             </TableCell>
                             <TableCell className="text-center">
                               {v.status === "A" ? (
