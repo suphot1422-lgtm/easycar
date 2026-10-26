@@ -484,7 +484,7 @@ export default function APQ110CPage() {
     setLoadingF3(true)
     try {
       const params = new URLSearchParams()
-      const effectivePoNo = overridePoNo !== undefined ? overridePoNo : criteriaPoNo
+      const effectivePoNo = overridePoNo !== undefined ? overridePoNo : (criteriaPoNo.trim() || filterSearch.trim())
       if (criteriaVendorCode.trim()) params.append("vendor", criteriaVendorCode.trim())
       if (effectivePoNo.trim()) params.append("po_no", effectivePoNo.trim())
       if (filterCompany.trim() && filterCompany !== "ALL") params.append("company", filterCompany.trim())
@@ -513,7 +513,7 @@ export default function APQ110CPage() {
     } finally {
       setLoadingF3(false)
     }
-  }, [criteriaVendorCode, criteriaPoNo, criteriaYear, criteriaAccountType, criteriaBranch, criteriaFrame, filterCompany, filterBranch, filterDept, filterDocCode, filterDateFrom, filterDateTo])
+  }, [criteriaVendorCode, criteriaPoNo, filterSearch, criteriaYear, criteriaAccountType, criteriaBranch, criteriaFrame, filterCompany, filterBranch, filterDept, filterDocCode, filterDateFrom, filterDateTo])
 
   // Handler when selecting/double-clicking a PO row in F2 to jump directly to F3 (Image 1 -> Image 2 & 3)
   const handleSelectPOToF3 = useCallback((poNo: number | string) => {
@@ -716,9 +716,10 @@ export default function APQ110CPage() {
   }, [fetchLookups])
 
   // ── Unified Search Trigger ──
-  const handleExecuteSearch = useCallback(() => {
-    if (filterSearch.trim()) {
-      setCriteriaPoNo(filterSearch.trim())
+  const handleExecuteSearch = useCallback((targetPo?: string | React.MouseEvent | unknown) => {
+    const searchPo = typeof targetPo === "string" ? targetPo.trim() : (filterSearch.trim() || criteriaPoNo.trim())
+    if (searchPo) {
+      setCriteriaPoNo(searchPo)
     }
     if (filterBranch && filterBranch !== "ALL") {
       setCriteriaBranch(filterBranch)
@@ -732,7 +733,7 @@ export default function APQ110CPage() {
         fetchF2POOutstanding()
         break
       case "F3":
-        fetchF3POStatement()
+        fetchF3POStatement(searchPo || undefined)
         break
       case "F4":
         fetchF4POChassisBalance()
@@ -764,6 +765,7 @@ export default function APQ110CPage() {
   }, [
     activeTab,
     filterSearch,
+    criteriaPoNo,
     filterDateFrom,
     filterDateTo,
     filterReceiptStatus,
@@ -806,14 +808,15 @@ export default function APQ110CPage() {
     }
   }, [activeTab, handleExecuteSearch])
 
-  // Auto refetch when receipt status, doc code, or dates change on F2 or F3 tab
+  // Auto refetch when receipt status or doc code change on F2 or F3 tab
   useEffect(() => {
     if (activeTab === "F2") {
       fetchF2POOutstanding()
     } else if (activeTab === "F3") {
-      fetchF3POStatement()
+      fetchF3POStatement(criteriaPoNo || filterSearch || undefined)
     }
-  }, [filterReceiptStatus, filterDocCode, fetchF2POOutstanding, fetchF3POStatement, activeTab])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [filterReceiptStatus, filterDocCode])
 
 
   // ── 6. Vendor Search Modal Functions (like APM110 / Image 3) ──

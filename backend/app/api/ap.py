@@ -575,11 +575,13 @@ def get_po_statement(
     conditions = ["1=1"]
     params: Dict[str, Any] = {}
 
-    if target_vendor and target_vendor != "ALL":
+    has_po_filter = bool(po_no is not None and str(po_no).strip())
+
+    if target_vendor and target_vendor != "ALL" and not has_po_filter:
         conditions.append('TRIM(item.vendor_code) = :vendor')
         params["vendor"] = target_vendor
 
-    if po_no is not None and str(po_no).strip():
+    if has_po_filter:
         po_str = str(po_no).strip().lstrip("0")
         if po_str.isdigit():
             conditions.append('item.po_no = :po_no')
@@ -591,9 +593,36 @@ def get_po_statement(
             conditions.append('CAST(item.po_no AS TEXT) ILIKE :po_txt')
             params["po_txt"] = f"%{str(po_no).strip()}%"
 
-    if year is not None and str(year).strip() and str(year).strip() != "ALL":
-        conditions.append("CAST(item.po_date AS TEXT) LIKE :yr_prefix")
-        params["yr_prefix"] = f"{str(year).strip()}%"
+    if not has_po_filter:
+        if year is not None and str(year).strip() and str(year).strip() != "ALL":
+            conditions.append("CAST(item.po_date AS TEXT) LIKE :yr_prefix")
+            params["yr_prefix"] = f"{str(year).strip()}%"
+
+        if isinstance(dept, str) and dept.strip() and dept != "ALL":
+            conditions.append('TRIM(item.dept_code) = :dept')
+            params["dept"] = dept.strip()
+
+        if isinstance(doc_code, str) and doc_code.strip() and doc_code != "ALL":
+            conditions.append('TRIM(item.doc_code) = :doc_code')
+            params["doc_code"] = doc_code.strip()
+
+        if isinstance(account_type, str) and account_type.strip() and account_type != "ALL":
+            conditions.append('(TRIM(item.account_type) = :acct OR TRIM(item.dept_code) = :acct)')
+            params["acct"] = account_type.strip()
+
+        if isinstance(frame, str) and frame.strip():
+            conditions.append('item.serial_no ILIKE :frame')
+            params["frame"] = f"%{frame.strip()}%"
+
+        d_from = parse_date_to_as400(date_from)
+        if d_from is not None:
+            conditions.append('item.po_date >= :d_from')
+            params["d_from"] = d_from
+
+        d_to = parse_date_to_as400(date_to)
+        if d_to is not None:
+            conditions.append('item.po_date <= :d_to')
+            params["d_to"] = d_to
 
     if isinstance(company, str) and company.strip() and company != "ALL":
         conditions.append('TRIM(item.company_code) = :company')
@@ -602,32 +631,6 @@ def get_po_statement(
     if isinstance(branch, str) and branch.strip() and branch != "ALL":
         conditions.append('TRIM(item.branch_code) = :branch')
         params["branch"] = branch.strip()
-
-    if isinstance(dept, str) and dept.strip() and dept != "ALL":
-        conditions.append('TRIM(item.dept_code) = :dept')
-        params["dept"] = dept.strip()
-
-    if isinstance(doc_code, str) and doc_code.strip() and doc_code != "ALL":
-        conditions.append('TRIM(item.doc_code) = :doc_code')
-        params["doc_code"] = doc_code.strip()
-
-    if isinstance(account_type, str) and account_type.strip() and account_type != "ALL":
-        conditions.append('(TRIM(item.account_type) = :acct OR TRIM(item.dept_code) = :acct)')
-        params["acct"] = account_type.strip()
-
-    if isinstance(frame, str) and frame.strip():
-        conditions.append('item.serial_no ILIKE :frame')
-        params["frame"] = f"%{frame.strip()}%"
-
-    d_from = parse_date_to_as400(date_from)
-    if d_from is not None:
-        conditions.append('item.po_date >= :d_from')
-        params["d_from"] = d_from
-
-    d_to = parse_date_to_as400(date_to)
-    if d_to is not None:
-        conditions.append('item.po_date <= :d_to')
-        params["d_to"] = d_to
 
     where_clause = " AND ".join(conditions)
 
@@ -726,6 +729,8 @@ def get_po_statement(
         rec_rows = [dict(r) for r in db.execute(sql_rec, {"po_nos": tuple(po_nos)}).mappings().fetchall()]
 
     items = []
+    matched_rec_indices = set()
+
     for po in po_rows:
         po_no_val = int(po["doc_po_no"])
         seq_val = int(po["seq_no"]) if po.get("seq_no") is not None else None
@@ -733,6 +738,7 @@ def get_po_statement(
         po_unit_price = float(po.get("unit_price") or 0)
         p_code = str(po.get("product_code") or "").strip()
         p_name = str(po.get("product_name") or "").strip()
+        p_ser = str(po.get("serial_no") or "").strip()
         p_display = f"{p_code} - {p_name}" if (p_name and p_name != p_code) else p_code
 
         # 1. แถวใบสั่งซื้อ (ORD)
@@ -749,7 +755,7 @@ def get_po_statement(
             "doc_date": po["doc_date"],
             "doc_date_formatted": format_as400_date(po["doc_date"]),
             "vendor_code": po.get("vendor_code") or "",
-            "serial_no": po.get("serial_no") or "",
+            "serial_no": p_ser,
             "product_code": p_code,
             "product_name": p_name,
             "product_display": p_display,
@@ -767,13 +773,32 @@ def get_po_statement(
             "balance_qty2": None,
         })
 
-        matching_recs = [
-            r for r in rec_rows 
-            if int(r["ref_po_no"]) == po_no_val and (
-                (seq_val is not None and int(r.get("ref_seq_no") or 0) == seq_val) or
-                (str(r.get("product_code") or "").strip() == p_code)
-            )
-        ]
+        # Match receipts for this specific PO item strictly (never cross-contaminate different products or duplicate)
+        matching_recs = []
+        for r_idx, r in enumerate(rec_rows):
+            if r_idx in matched_rec_indices:
+                continue
+            if int(r["ref_po_no"]) != po_no_val:
+                continue
+
+            r_code = str(r.get("product_code") or "").strip()
+            r_ser = str(r.get("serial_no") or "").strip()
+            r_seq = int(r["ref_seq_no"]) if r.get("ref_seq_no") is not None else None
+
+            # If both have product code, they MUST match
+            if p_code and r_code and p_code != r_code:
+                continue
+            # If both have chassis/serial, they MUST match
+            if p_ser and r_ser and p_ser != r_ser:
+                continue
+
+            prd_match = bool(p_code and r_code and p_code == r_code)
+            ser_match = bool(p_ser and r_ser and p_ser == r_ser)
+            seq_match = bool(seq_val is not None and r_seq is not None and seq_val == r_seq)
+
+            if prd_match or ser_match or seq_match:
+                matching_recs.append(r)
+                matched_rec_indices.add(r_idx)
 
         running_bal = ordered_qty
         for rec in matching_recs:
@@ -799,7 +824,7 @@ def get_po_statement(
                 "doc_date": rec["doc_date"],
                 "doc_date_formatted": format_as400_date(rec["doc_date"]),
                 "vendor_code": rec.get("vendor_code") or po.get("vendor_code") or "",
-                "serial_no": rec.get("serial_no") or po.get("serial_no") or "",
+                "serial_no": rec.get("serial_no") or p_ser or "",
                 "product_code": rec_p_code,
                 "product_name": rec_p_name,
                 "product_display": rec_p_display,
