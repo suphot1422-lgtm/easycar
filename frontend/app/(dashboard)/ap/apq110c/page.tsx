@@ -1121,16 +1121,17 @@ export default function APQ110CPage() {
                 <Input
                   value={criteriaPeriod}
                   onChange={(e) => setCriteriaPeriod(e.target.value)}
-                  onKeyDown={(e) => { if (e.key === "Enter") handleExecuteSearch() }}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") handleExecuteSearch()
+                  }}
                   onFocus={(e) => e.target.select()}
                   maxLength={3}
-                  placeholder="30"
                   className="h-7 text-xs font-mono font-bold text-center bg-white dark:bg-slate-900 border-slate-300"
                 />
               </div>
             </div>
 
-            {/* เปลี่ยนชื่อเป็น เลขที่เอกสาร (ตามคำสั่งผู้ใช้และภาพที่ 1 & 2) */}
+            {/* เลขที่เอกสาร (PoNo / DocNo) */}
             <div className="flex items-center gap-2 flex-1 min-w-[220px]">
               <span className="font-medium text-slate-600 dark:text-slate-300 text-right shrink-0 text-xs">
                 เลขที่เอกสาร
@@ -1143,8 +1144,9 @@ export default function APQ110CPage() {
                     setFilterSearch(e.target.value)
                     setCriteriaPoNo(e.target.value)
                   }}
-                  onKeyDown={(e) => { if (e.key === "Enter") handleExecuteSearch() }}
-                  placeholder="ค้นหาเลขที่เอกสาร..."
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") handleExecuteSearch()
+                  }}
                   className="pl-8 text-xs bg-white dark:bg-slate-900 border-slate-300 h-7 w-full"
                 />
               </div>
@@ -1170,94 +1172,138 @@ export default function APQ110CPage() {
             </div>
           </div>
 
-          {/* Row 3: กรองรายชื่อเจ้าหนี้ F1: แทนที่ ทุกประเภทเจ้าหนี้ ด้วย ค้นหา เลขคัสซี / ตัวถัง (Frame No.) */}
-          <div className="pt-2 border-t border-slate-200 dark:border-slate-800 flex flex-wrap items-center gap-2.5">
-            <button
-              type="button"
-              onClick={() => setActiveTab("F1")}
-              className={cn(
-                "font-semibold text-xs flex items-center gap-1.5 px-2 py-0.5 rounded transition-colors cursor-pointer select-none",
-                activeTab === "F1"
-                  ? "bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300 border border-blue-300"
-                  : "text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
-              )}
-              title="คลิกเพื่อสลับมาแสดง F1 รายชื่อเจ้าหนี้การค้า"
-            >
-              <span className="font-bold text-blue-600 dark:text-blue-400">F1:</span>
-              <span>กรองรายชื่อเจ้าหนี้</span>
-            </button>
-
-            <div className="relative flex-1 min-w-[220px]">
-              <Input
-                value={criteriaGeneralSearch}
-                onChange={(e) => {
-                  setCriteriaGeneralSearch(e.target.value)
-                  setF1Page(1)
+          {/* Row 3: แบ่ง 3 ส่วนเท่าๆ กัน: 1. กรองรายชื่อเจ้าหนี้ | 2. กรองคัสซี | 3. ชื่อเจ้าหนี้ปัจจุบัน */}
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-3 items-center pt-2 border-t border-slate-200 dark:border-slate-800">
+            {/* ส่วนที่ 1 (1/3): กรองรายชื่อเจ้าหนี้ (ปุ่มกดกรองได้จริง + inbox ว่างสะอาด) */}
+            <div className="flex items-center gap-1.5 min-w-0 w-full">
+              <Button
+                type="button"
+                size="sm"
+                onClick={() => {
+                  setActiveTab("F1")
+                  fetchF1Vendors()
                 }}
-                onKeyDown={(e) => { if (e.key === "Enter") fetchF1Vendors() }}
-                placeholder="พิมพ์รหัสเจ้าหนี้, ชื่อบริษัท หรือ ที่อยู่..."
-                className="h-7 text-xs pl-7 bg-white dark:bg-slate-900 border-slate-300"
-              />
-              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2 top-2" />
-            </div>
-
-            {/* ค้นหา เลขคัสซี / ตัวถัง (Frame No.) มาแทน ทุกประเภทเจ้าหนี้ */}
-            <div className="relative flex-1 min-w-[220px]">
-              <Input
-                value={criteriaFrame}
-                onChange={(e) => {
-                  setCriteriaFrame(e.target.value.toUpperCase())
-                  setF1Page(1)
-                }}
-                onKeyDown={(e) => { if (e.key === "Enter") fetchF1Vendors() }}
-                onFocus={(e) => e.target.select()}
-                maxLength={20}
-                placeholder="ค้นหา เลขคัสซี / ตัวถัง (Frame No.)"
-                className="h-7 text-xs pl-7 font-mono font-bold uppercase bg-white dark:bg-slate-900 border-slate-300 text-indigo-700 dark:text-indigo-400"
-              />
-              <Car className="w-3.5 h-3.5 text-indigo-500 absolute left-2 top-2" />
-              {criteriaFrame && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setCriteriaFrame("")
-                    fetchF1Vendors()
+                className="h-8 px-3 text-xs bg-slate-800 hover:bg-slate-900 text-white font-medium shrink-0 flex items-center gap-1 shadow-sm"
+                title="คลิกเพื่อกรองรายชื่อเจ้าหนี้"
+              >
+                <Search className="w-3.5 h-3.5" />
+                <span className="font-bold text-blue-300">F1:</span>
+                <span>กรองรายชื่อเจ้าหนี้</span>
+              </Button>
+              <div className="relative flex-1 min-w-0">
+                <Input
+                  value={criteriaGeneralSearch}
+                  onChange={(e) => {
+                    setCriteriaGeneralSearch(e.target.value)
+                    setF1Page(1)
                   }}
-                  className="absolute right-2 top-2 text-slate-400 hover:text-slate-600"
-                  title="ล้างเลขคัสซี"
-                >
-                  <X className="w-3 h-3" />
-                </button>
-              )}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      setActiveTab("F1")
+                      fetchF1Vendors()
+                    }
+                  }}
+                  className="h-8 text-xs bg-white dark:bg-slate-900 border-slate-300 w-full"
+                />
+                {criteriaGeneralSearch && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCriteriaGeneralSearch("")
+                      fetchF1Vendors()
+                    }}
+                    className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                    title="ล้างคำค้นหา"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
             </div>
 
-            <Button
-              type="button"
-              size="sm"
-              onClick={fetchF1Vendors}
-              className="h-7 px-3 text-xs bg-slate-800 hover:bg-slate-900 text-white font-medium"
-            >
-              กรองรายชื่อ
-            </Button>
+            {/* ส่วนที่ 2 (1/3): กรองคัสซี (ปุ่ม กรองคัสซี อยู่หน้า inbox + inbox ว่างสะอาด) */}
+            <div className="flex items-center gap-1.5 min-w-0 w-full">
+              <Button
+                type="button"
+                size="sm"
+                onClick={() => {
+                  setActiveTab("F1")
+                  fetchF1Vendors()
+                }}
+                className="h-8 px-3 text-xs bg-indigo-700 hover:bg-indigo-800 text-white font-medium shrink-0 flex items-center gap-1 shadow-sm"
+                title="คลิกเพื่อกรองตามเลขคัสซี / ตัวถัง"
+              >
+                <Car className="w-3.5 h-3.5" />
+                <span>กรองคัสซี</span>
+              </Button>
+              <div className="relative flex-1 min-w-0">
+                <Input
+                  value={criteriaFrame}
+                  onChange={(e) => {
+                    setCriteriaFrame(e.target.value.toUpperCase())
+                    setF1Page(1)
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      setActiveTab("F1")
+                      fetchF1Vendors()
+                    }
+                  }}
+                  onFocus={(e) => e.target.select()}
+                  maxLength={20}
+                  className="h-8 text-xs font-mono font-bold uppercase bg-white dark:bg-slate-900 border-slate-300 text-indigo-700 dark:text-indigo-400 w-full"
+                />
+                {criteriaFrame && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCriteriaFrame("")
+                      fetchF1Vendors()
+                    }}
+                    className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                    title="ล้างเลขคัสซี"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
+            </div>
 
-            {criteriaVendorCode && (
-              <div className="flex items-center gap-1.5 ml-auto text-[11px] bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 px-2 py-0.5 rounded border border-blue-200 dark:border-blue-900 font-medium">
-                <span>เจ้าหนี้ปัจจุบัน:</span>
-                <strong className="font-mono font-bold">{criteriaVendorCode}</strong>
-                {criteriaVendorName && <span className="truncate max-w-[180px]">{criteriaVendorName}</span>}
+            {/* ส่วนที่ 3 (1/3): ชื่อเจ้าหนี้ปัจจุบัน (ขนาดใหญ่ เด่นชัด เต็ม 1/3 ส่วนเท่ากัน) */}
+            <div className="flex items-center justify-between min-w-0 w-full h-8 px-3 bg-blue-50/90 dark:bg-blue-950/70 border border-blue-300 dark:border-blue-800 rounded shadow-sm">
+              <div className="flex items-center gap-2 min-w-0 flex-1">
+                <span className="text-slate-600 dark:text-slate-300 shrink-0 font-medium text-xs">
+                  เจ้าหนี้ปัจจุบัน:
+                </span>
+                {criteriaVendorCode ? (
+                  <div className="flex items-center gap-2 min-w-0 flex-1 truncate">
+                    <span className="font-mono font-bold text-blue-700 dark:text-blue-300 text-sm shrink-0">
+                      {criteriaVendorCode}
+                    </span>
+                    <span className="font-bold text-slate-900 dark:text-white truncate text-sm" title={criteriaVendorName}>
+                      {criteriaVendorName || "-"}
+                    </span>
+                  </div>
+                ) : (
+                  <span className="text-slate-400 dark:text-slate-500 italic text-xs">
+                    -- ยังไม่ได้เลือกเจ้าหนี้ --
+                  </span>
+                )}
+              </div>
+              {criteriaVendorCode && (
                 <button
                   type="button"
                   onClick={() => {
                     setCriteriaVendorCode("")
                     setCriteriaVendorName("")
                   }}
-                  className="text-slate-400 hover:text-rose-500 ml-1"
+                  className="text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 p-0.5 ml-2 shrink-0 transition-colors"
                   title="ล้างเจ้าหนี้ที่เลือก"
                 >
-                  <X className="w-3 h-3" />
+                  <X className="w-4 h-4" />
                 </button>
-              </div>
-            )}
+              )}
+            </div>
           </div>
         </div>
 
