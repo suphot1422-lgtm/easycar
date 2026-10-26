@@ -515,7 +515,7 @@ def get_po_outstanding(
             WHERE TRIM("NT1OM5") != ''
         ) om5 ON om5.fpd = TRIM(item.product_code)
         WHERE {where_clause}
-        ORDER BY item.po_date DESC, item.po_no DESC
+        ORDER BY item.po_date ASC, item.po_no ASC
         LIMIT 500
     """)
 

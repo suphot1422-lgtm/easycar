@@ -1353,12 +1353,12 @@ export default function APQ110CPage() {
                   }}
                   onFocus={(e) => e.target.select()}
                   maxLength={10}
-                  className="text-xs h-8 w-28 shrink-0 font-mono font-bold bg-white dark:bg-slate-900 border-slate-300 text-blue-700 dark:text-blue-400"
+                  className="text-xs h-7 w-28 shrink-0 font-mono font-bold bg-white dark:bg-slate-900 border-slate-300 text-blue-700 dark:text-blue-400"
                 />
                 <Input
                   value={criteriaVendorName}
                   disabled
-                  className="text-xs h-8 flex-1 bg-slate-50 dark:bg-slate-800/80 border-slate-300 text-slate-900 dark:text-slate-100 font-medium [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                  className="text-xs h-7 flex-1 bg-slate-50 dark:bg-slate-800/80 border-slate-300 text-slate-900 dark:text-slate-100 font-medium [&:disabled]:[-webkit-text-fill-color:currentColor]"
                 />
                 {criteriaVendorCode && (
                   <button
@@ -1410,7 +1410,7 @@ export default function APQ110CPage() {
                   }}
                   onFocus={(e) => e.target.select()}
                   maxLength={20}
-                  className="h-8 text-xs font-mono font-bold uppercase bg-white dark:bg-slate-900 border-slate-300 text-indigo-700 dark:text-indigo-400 w-full"
+                  className="h-7 text-xs font-mono font-bold uppercase bg-white dark:bg-slate-900 border-slate-300 text-indigo-700 dark:text-indigo-400 w-full"
                 />
                 {criteriaFrame && (
                   <button
@@ -1440,7 +1440,7 @@ export default function APQ110CPage() {
                   const val = e.target.value as "ALL" | "OUTSTANDING" | "RECEIVED"
                   setFilterReceiptStatus(val)
                 }}
-                className="h-8 text-xs bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded px-2.5 text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-blue-500 font-semibold cursor-pointer shadow-sm"
+                className="h-7 text-xs bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded px-2.5 text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-blue-500 font-semibold cursor-pointer shadow-sm"
               >
                 <option value="ALL">ทั้งหมด (All)</option>
                 <option value="OUTSTANDING">ค้างรับ (Outstanding)</option>
@@ -1620,47 +1620,71 @@ export default function APQ110CPage() {
                         </TableCell>
                       </TableRow>
                     ) : (
-                      paginatedPOOutstanding.map((it, idx) => {
-                        const globalIdx = (f2Page - 1) * PAGE_SIZE + idx + 1
-                        const poNoPadded = it.po_no_formatted || String(it.po_no || "").padStart(6, "0")
-                        const isFirstInPO = idx === 0 || paginatedPOOutstanding[idx - 1].po_no !== it.po_no
-                        const isSameAsNext = idx < paginatedPOOutstanding.length - 1 && paginatedPOOutstanding[idx + 1].po_no === it.po_no
+                      (() => {
+                        let currentGroup = 0
+                        return paginatedPOOutstanding.map((it, idx) => {
+                          const globalIdx = (f2Page - 1) * PAGE_SIZE + idx + 1
+                          const poNoPadded = it.po_no_formatted || String(it.po_no || "").padStart(6, "0")
+                          const isFirstInPO = idx === 0 || paginatedPOOutstanding[idx - 1].po_no !== it.po_no
+                          if (idx > 0 && isFirstInPO) {
+                            currentGroup += 1
+                          }
+                          const isOddGroup = currentGroup % 2 === 1
+                          const groupBgClass = isOddGroup 
+                            ? "bg-slate-100/70 dark:bg-slate-800/50" 
+                            : "bg-white dark:bg-slate-900"
 
-                        return (
-                          <TableRow
-                            key={idx}
-                            className={`h-8 hover:bg-blue-50/50 dark:hover:bg-slate-800/60 divide-x divide-slate-200 dark:divide-slate-800 font-mono transition-colors ${
-                              isFirstInPO && idx > 0 ? "border-t-2 border-slate-300 dark:border-slate-700" : ""
-                            }`}
-                          >
-                            <TableCell className="text-center text-slate-500 font-sans">{globalIdx}</TableCell>
-                            <TableCell className="text-center">
-                              <span className="bg-rose-50 text-rose-700 border-rose-300 dark:bg-rose-950/40 dark:text-rose-400 font-bold px-2 py-0.5 rounded text-[11px] border">
-                                {it.doc_code || "501"}
-                              </span>
-                            </TableCell>
-                            <TableCell className="text-center font-bold text-blue-700 dark:text-blue-400">
-                              <div className="flex items-center justify-center gap-1">
-                                {!isFirstInPO && (
-                                  <span className="text-slate-400 font-normal text-[11px] select-none">↳</span>
-                                )}
-                                <span>{poNoPadded}</span>
-                              </div>
-                            </TableCell>
-                            <TableCell className="text-center">{it.po_date_formatted}</TableCell>
-                            <TableCell className="text-center">{it.vendor_code}</TableCell>
-                            <TableCell className="text-slate-800 dark:text-slate-200 font-medium">{it.serial_no || "-"}</TableCell>
-                            <TableCell className="text-slate-800 dark:text-slate-200 font-medium whitespace-nowrap">
-                              {it.product_display || (it.product_name && it.product_name !== it.product_code ? `${it.product_code} - ${it.product_name}` : it.product_code)}
-                            </TableCell>
-                            <TableCell className="text-right">{it.po_qty1}</TableCell>
-                            <TableCell className="text-right">{it.po_qty2}</TableCell>
-                            <TableCell className="text-right font-bold text-blue-700 dark:text-blue-400">{it.balance_qty1}</TableCell>
-                            <TableCell className="text-right">{it.balance_qty2}</TableCell>
-                            <TableCell className="text-right font-semibold">{formatCurrency(it.unit_cost1)}</TableCell>
-                          </TableRow>
-                        )
-                      })
+                          let badgeColor = "bg-blue-50 text-blue-700 border-blue-300 dark:bg-blue-950/40 dark:text-blue-400"
+                          let docTypeName = "รถยนต์"
+                          if (it.doc_code === "502") {
+                            docTypeName = "ทั่วไป"
+                            badgeColor = "bg-amber-50 text-amber-700 border-amber-300 dark:bg-amber-950/40 dark:text-amber-400"
+                          } else if (it.doc_code === "503") {
+                            docTypeName = "ของแถม"
+                            badgeColor = "bg-emerald-50 text-emerald-700 border-emerald-300 dark:bg-emerald-950/40 dark:text-emerald-400"
+                          } else if (it.doc_code === "504") {
+                            docTypeName = "แคมเปญ"
+                            badgeColor = "bg-purple-50 text-purple-700 border-purple-300 dark:bg-purple-950/40 dark:text-purple-400"
+                          } else if (it.doc_code && it.doc_code !== "501") {
+                            docTypeName = it.doc_code
+                          }
+
+                          return (
+                            <TableRow
+                              key={idx}
+                              className={`h-8 divide-x divide-slate-200 dark:divide-slate-800 font-mono transition-colors hover:bg-blue-50/60 dark:hover:bg-slate-700/50 ${groupBgClass} ${
+                                isFirstInPO && idx > 0 ? "border-t-2 border-slate-300 dark:border-slate-600 shadow-xs" : ""
+                              }`}
+                            >
+                              <TableCell className="text-center text-slate-500 font-sans">{globalIdx}</TableCell>
+                              <TableCell className="text-center">
+                                <span className={`font-semibold px-2 py-0.5 rounded text-[11px] border ${badgeColor}`}>
+                                  {docTypeName}
+                                </span>
+                              </TableCell>
+                              <TableCell className="text-center font-bold text-blue-700 dark:text-blue-400">
+                                <div className="flex items-center justify-center gap-1">
+                                  {!isFirstInPO && (
+                                    <span className="text-slate-400 font-normal text-[11px] select-none">↳</span>
+                                  )}
+                                  <span>{poNoPadded}</span>
+                                </div>
+                              </TableCell>
+                              <TableCell className="text-center">{it.po_date_formatted}</TableCell>
+                              <TableCell className="text-center">{it.vendor_code}</TableCell>
+                              <TableCell className="text-slate-800 dark:text-slate-200 font-medium">{it.serial_no || "-"}</TableCell>
+                              <TableCell className="text-slate-800 dark:text-slate-200 font-medium whitespace-nowrap">
+                                {it.product_display || (it.product_name && it.product_name !== it.product_code ? `${it.product_code} - ${it.product_name}` : it.product_code)}
+                              </TableCell>
+                              <TableCell className="text-right">{it.po_qty1 > 0 ? it.po_qty1 : ""}</TableCell>
+                              <TableCell className="text-right">{it.po_qty2 > 0 ? it.po_qty2 : ""}</TableCell>
+                              <TableCell className="text-right font-bold text-blue-700 dark:text-blue-400">{it.balance_qty1 > 0 ? it.balance_qty1 : ""}</TableCell>
+                              <TableCell className="text-right">{it.balance_qty2 > 0 ? it.balance_qty2 : ""}</TableCell>
+                              <TableCell className="text-right font-semibold">{formatCurrency(it.unit_cost1)}</TableCell>
+                            </TableRow>
+                          )
+                        })
+                      })()
                     )}
                   </TableBody>
                 </Table>
