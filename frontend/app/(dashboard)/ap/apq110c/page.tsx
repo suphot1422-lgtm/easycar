@@ -17,7 +17,7 @@ import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow
 } from "@/components/ui/table"
 import {
-  Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription
+  Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter
 } from "@/components/ui/dialog"
 import { AS400DatePicker } from "@/components/ui/as400-date-picker"
 import { formatCurrency, cn } from "@/lib/utils"
@@ -66,6 +66,7 @@ interface VendorItem {
   vendor_type: string
   contact_person: string
   order_type: string
+  credit_term?: number
   start_date: number
   start_date_formatted: string
   full_address: string
@@ -304,8 +305,8 @@ export default function APQ110CPage() {
   }, [branches, filterCompany])
 
   // ── AS/400 Unified Search Criteria Bar State ──
-  const [criteriaVendorCode, setCriteriaVendorCode] = useState("30001")
-  const [criteriaVendorName, setCriteriaVendorName] = useState("ตรีเพชรอีซูซุเซลส์ บจก.")
+  const [criteriaVendorCode, setCriteriaVendorCode] = useState("")
+  const [criteriaVendorName, setCriteriaVendorName] = useState("")
   const [criteriaAccountType, setCriteriaAccountType] = useState("9901")
   const [criteriaBranch, setCriteriaBranch] = useState("00")
   const [criteriaYear, setCriteriaYear] = useState("26")
@@ -715,6 +716,8 @@ export default function APQ110CPage() {
     setCriteriaPoNo("")
     setCriteriaFrame("")
     setCriteriaGeneralSearch("")
+    setCriteriaVendorCode("")
+    setCriteriaVendorName("")
     setFilterDept("ALL")
     setFilterDocCode("ALL")
   }
@@ -729,7 +732,7 @@ export default function APQ110CPage() {
     fetchF1Vendors()
   }, [fetchF1Vendors])
 
-  // ── 6. Vendor Search Modal Functions (like APM260) ──
+  // ── 6. Vendor Search Modal Functions (like APM110 / Image 3) ──
   const handleOpenVendorLookup = async () => {
     setIsLookupOpen(true)
     setLookupQuery("")
@@ -743,6 +746,25 @@ export default function APQ110CPage() {
       }
     } catch (err) {
       console.error("Failed to load lookup vendors", err)
+    } finally {
+      setLoadingLookup(false)
+    }
+  }
+
+  const handleSearchLookupVendors = async () => {
+    setLoadingLookup(true)
+    try {
+      const q = lookupQuery.trim()
+      const url = q
+        ? `${API_BASE}/api/v1/ap/vendors?search=${encodeURIComponent(q)}&limit=200`
+        : `${API_BASE}/api/v1/ap/vendors?limit=200`
+      const res = await fetch(url)
+      if (res.ok) {
+        const data = await res.json()
+        setLookupList(data.items || [])
+      }
+    } catch (err) {
+      console.error("Failed to search vendors", err)
     } finally {
       setLoadingLookup(false)
     }
@@ -763,6 +785,35 @@ export default function APQ110CPage() {
     setCriteriaVendorCode(vendor.vendor_code)
     setCriteriaVendorName(vendor.thai_name || vendor.eng_name || "")
     setIsLookupOpen(false)
+  }
+
+  const handleSelectVendorByCode = async (code: string) => {
+    if (!code || !code.trim()) {
+      setCriteriaVendorName("")
+      return
+    }
+    const cleanCode = code.trim().toUpperCase()
+    const existing = lookupList.find(v => v.vendor_code.toUpperCase() === cleanCode) || vendors.find(v => v.vendor_code.toUpperCase() === cleanCode)
+    if (existing) {
+      setCriteriaVendorCode(existing.vendor_code)
+      setCriteriaVendorName(existing.thai_name || existing.eng_name || "")
+      return
+    }
+    try {
+      const res = await fetch(`${API_BASE}/api/v1/ap/vendors?search=${encodeURIComponent(cleanCode)}&limit=1`)
+      if (res.ok) {
+        const data = await res.json()
+        const found = (data.items || []).find((v: VendorItem) => v.vendor_code.toUpperCase() === cleanCode) || data.items?.[0]
+        if (found) {
+          setCriteriaVendorCode(found.vendor_code)
+          setCriteriaVendorName(found.thai_name || found.eng_name || "")
+        } else {
+          setCriteriaVendorName("")
+        }
+      }
+    } catch (e) {
+      console.error("Error looking up vendor by code:", e)
+    }
   }
 
   // ── 7. Global Keyboard Shortcuts (F1 - F12) ──
@@ -1172,137 +1223,125 @@ export default function APQ110CPage() {
             </div>
           </div>
 
-          {/* Row 3: แบ่ง 3 ส่วนเท่าๆ กัน: 1. กรองรายชื่อเจ้าหนี้ | 2. กรองคัสซี | 3. ชื่อเจ้าหนี้ปัจจุบัน */}
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-3 items-center pt-2 border-t border-slate-200 dark:border-slate-800">
-            {/* ส่วนที่ 1 (1/3): กรองรายชื่อเจ้าหนี้ (ปุ่มกดกรองได้จริง + inbox ว่างสะอาด) */}
-            <div className="flex items-center gap-1.5 min-w-0 w-full">
-              <Button
-                type="button"
-                size="sm"
-                onClick={() => {
-                  setActiveTab("F1")
-                  fetchF1Vendors()
-                }}
-                className="h-8 px-3 text-xs bg-slate-800 hover:bg-slate-900 text-white font-medium shrink-0 flex items-center gap-1 shadow-sm"
-                title="คลิกเพื่อกรองรายชื่อเจ้าหนี้"
-              >
-                <Search className="w-3.5 h-3.5" />
-                <span className="font-bold text-blue-300">F1:</span>
-                <span>กรองรายชื่อเจ้าหนี้</span>
-              </Button>
-              <div className="relative flex-1 min-w-0">
+          {/* Row 3: 1. ผู้จำหน่าย / เจ้าหนี้ (ตามแบบ APM110 / ภาพที่ 2) | 2. กรองคัสซี */}
+          <div className="flex flex-wrap items-end gap-4 pt-2 border-t border-slate-200 dark:border-slate-800">
+            {/* ส่วนที่ 1: ผู้จำหน่าย / เจ้าหนี้ (ค้นหาผู้ขาย F2 + ช่องคู่รหัส/ชื่อ + ปล่อยว่างได้) */}
+            <div className="flex-1 min-w-[320px] max-w-[580px] flex flex-col gap-1">
+              <div className="flex items-center justify-between">
+                <label className="font-semibold text-slate-700 dark:text-slate-300 text-xs flex items-center gap-1">
+                  <span>ผู้จำหน่าย / เจ้าหนี้</span>
+                </label>
+                <button
+                  type="button"
+                  onClick={handleOpenVendorLookup}
+                  className="text-[11px] text-blue-600 dark:text-blue-400 hover:text-blue-800 font-semibold hover:underline flex items-center gap-1"
+                  title="คลิกเพื่อค้นหาผู้จำหน่าย (F2)"
+                >
+                  <Search className="w-3 h-3" />
+                  <span>ค้นหาผู้ขาย (F2)</span>
+                </button>
+              </div>
+              <div className="flex items-center gap-1.5">
                 <Input
-                  value={criteriaGeneralSearch}
+                  value={criteriaVendorCode}
                   onChange={(e) => {
-                    setCriteriaGeneralSearch(e.target.value)
-                    setF1Page(1)
-                  }}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") {
-                      setActiveTab("F1")
-                      fetchF1Vendors()
+                    const val = e.target.value
+                    setCriteriaVendorCode(val)
+                    if (!val.trim()) {
+                      setCriteriaVendorName("")
                     }
                   }}
-                  className="h-8 text-xs bg-white dark:bg-slate-900 border-slate-300 w-full"
-                />
-                {criteriaGeneralSearch && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setCriteriaGeneralSearch("")
-                      fetchF1Vendors()
-                    }}
-                    className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
-                    title="ล้างคำค้นหา"
-                  >
-                    <X className="w-3.5 h-3.5" />
-                  </button>
-                )}
-              </div>
-            </div>
-
-            {/* ส่วนที่ 2 (1/3): กรองคัสซี (ปุ่ม กรองคัสซี อยู่หน้า inbox + inbox ว่างสะอาด) */}
-            <div className="flex items-center gap-1.5 min-w-0 w-full">
-              <Button
-                type="button"
-                size="sm"
-                onClick={() => {
-                  setActiveTab("F1")
-                  fetchF1Vendors()
-                }}
-                className="h-8 px-3 text-xs bg-indigo-700 hover:bg-indigo-800 text-white font-medium shrink-0 flex items-center gap-1 shadow-sm"
-                title="คลิกเพื่อกรองตามเลขคัสซี / ตัวถัง"
-              >
-                <Car className="w-3.5 h-3.5" />
-                <span>กรองคัสซี</span>
-              </Button>
-              <div className="relative flex-1 min-w-0">
-                <Input
-                  value={criteriaFrame}
-                  onChange={(e) => {
-                    setCriteriaFrame(e.target.value.toUpperCase())
-                    setF1Page(1)
+                  onBlur={() => {
+                    if (criteriaVendorCode.trim()) {
+                      handleSelectVendorByCode(criteriaVendorCode.trim())
+                    }
                   }}
                   onKeyDown={(e) => {
                     if (e.key === "Enter") {
-                      setActiveTab("F1")
-                      fetchF1Vendors()
+                      e.preventDefault()
+                      if (criteriaVendorCode.trim()) {
+                        handleSelectVendorByCode(criteriaVendorCode.trim())
+                      }
+                      handleExecuteSearch()
                     }
                   }}
                   onFocus={(e) => e.target.select()}
-                  maxLength={20}
-                  className="h-8 text-xs font-mono font-bold uppercase bg-white dark:bg-slate-900 border-slate-300 text-indigo-700 dark:text-indigo-400 w-full"
+                  maxLength={10}
+                  className="text-xs h-8 w-28 shrink-0 font-mono font-bold bg-white dark:bg-slate-900 border-slate-300 text-blue-700 dark:text-blue-400"
                 />
-                {criteriaFrame && (
+                <Input
+                  value={criteriaVendorName}
+                  disabled
+                  className="text-xs h-8 flex-1 bg-slate-50 dark:bg-slate-800/80 border-slate-300 text-slate-900 dark:text-slate-100 font-medium [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                />
+                {criteriaVendorCode && (
                   <button
                     type="button"
                     onClick={() => {
-                      setCriteriaFrame("")
-                      fetchF1Vendors()
+                      setCriteriaVendorCode("")
+                      setCriteriaVendorName("")
+                      handleExecuteSearch()
                     }}
-                    className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
-                    title="ล้างเลขคัสซี"
+                    className="text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 p-1 shrink-0 transition-colors"
+                    title="ล้างผู้จำหน่าย / เจ้าหนี้"
                   >
-                    <X className="w-3.5 h-3.5" />
+                    <X className="w-4 h-4" />
                   </button>
                 )}
               </div>
             </div>
 
-            {/* ส่วนที่ 3 (1/3): ชื่อเจ้าหนี้ปัจจุบัน (ขนาดใหญ่ เด่นชัด เต็ม 1/3 ส่วนเท่ากัน) */}
-            <div className="flex items-center justify-between min-w-0 w-full h-8 px-3 bg-blue-50/90 dark:bg-blue-950/70 border border-blue-300 dark:border-blue-800 rounded shadow-sm">
-              <div className="flex items-center gap-2 min-w-0 flex-1">
-                <span className="text-slate-600 dark:text-slate-300 shrink-0 font-medium text-xs">
-                  เจ้าหนี้ปัจจุบัน:
-                </span>
-                {criteriaVendorCode ? (
-                  <div className="flex items-center gap-2 min-w-0 flex-1 truncate">
-                    <span className="font-mono font-bold text-blue-700 dark:text-blue-300 text-sm shrink-0">
-                      {criteriaVendorCode}
-                    </span>
-                    <span className="font-bold text-slate-900 dark:text-white truncate text-sm" title={criteriaVendorName}>
-                      {criteriaVendorName || "-"}
-                    </span>
-                  </div>
-                ) : (
-                  <span className="text-slate-400 dark:text-slate-500 italic text-xs">
-                    -- ยังไม่ได้เลือกเจ้าหนี้ --
-                  </span>
-                )}
-              </div>
-              {criteriaVendorCode && (
-                <button
+            {/* ส่วนที่ 2: กรองคัสซี */}
+            <div className="flex-1 min-w-[260px] max-w-[420px] flex flex-col gap-1">
+              <label className="font-semibold text-slate-700 dark:text-slate-300 text-xs">
+                เลขคัสซี / ตัวถัง (Frame No.)
+              </label>
+              <div className="flex items-center gap-1.5">
+                <Button
                   type="button"
+                  size="sm"
                   onClick={() => {
-                    setCriteriaVendorCode("")
-                    setCriteriaVendorName("")
+                    setActiveTab("F1")
+                    fetchF1Vendors()
                   }}
-                  className="text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 p-0.5 ml-2 shrink-0 transition-colors"
-                  title="ล้างเจ้าหนี้ที่เลือก"
+                  className="h-8 px-3 text-xs bg-indigo-700 hover:bg-indigo-800 text-white font-medium shrink-0 flex items-center gap-1 shadow-sm"
+                  title="คลิกเพื่อกรองตามเลขคัสซี / ตัวถัง"
                 >
-                  <X className="w-4 h-4" />
-                </button>
-              )}
+                  <Car className="w-3.5 h-3.5" />
+                  <span>กรองคัสซี</span>
+                </Button>
+                <div className="relative flex-1 min-w-0">
+                  <Input
+                    value={criteriaFrame}
+                    onChange={(e) => {
+                      setCriteriaFrame(e.target.value.toUpperCase())
+                      setF1Page(1)
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        setActiveTab("F1")
+                        fetchF1Vendors()
+                      }
+                    }}
+                    onFocus={(e) => e.target.select()}
+                    maxLength={20}
+                    className="h-8 text-xs font-mono font-bold uppercase bg-white dark:bg-slate-900 border-slate-300 text-indigo-700 dark:text-indigo-400 w-full"
+                  />
+                  {criteriaFrame && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCriteriaFrame("")
+                        fetchF1Vendors()
+                      }}
+                      className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                      title="ล้างเลขคัสซี"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </div>
+              </div>
             </div>
           </div>
         </div>
@@ -2394,142 +2433,106 @@ export default function APQ110CPage() {
 
       </div>
 
-      {/* ── 6. Vendor Search Modal Dialog (เหมือน APM260) ── */}
+      {/* ── 6. Vendor Search Modal Dialog (ค้นหาข้อมูลผู้แทนจำหน่าย / เจ้าหนี้ — BIKVM1 ตามภาพที่ 3) ── */}
       <Dialog open={isLookupOpen} onOpenChange={setIsLookupOpen}>
-        <DialogContent className="max-w-4xl max-h-[85vh] flex flex-col p-0 overflow-hidden bg-white dark:bg-slate-900">
-          <DialogHeader className="p-4 border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/60">
-            <div className="flex items-center justify-between">
-              <div>
-                <DialogTitle className="text-sm font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-                  <Search className="w-4 h-4 text-blue-600" />
-                  ค้นหารหัสผู้จำหน่าย / เจ้าหนี้การค้า (Vendor Search Modal — F2 / F4)
-                </DialogTitle>
-                <DialogDescription className="text-[11px] text-slate-500 mt-0.5">
-                  พิมพ์รหัสเจ้าหนี้, ชื่อภาษาไทย, ชื่อภาษาอังกฤษ หรือ ที่อยู่ เพื่อค้นหาด่วน
-                </DialogDescription>
-              </div>
-            </div>
-            {/* Live Search Input */}
-            <div className="relative mt-3">
-              <Input
-                autoFocus
-                value={lookupQuery}
-                onChange={(e) => {
-                  setLookupQuery(e.target.value)
-                  setHighlightedIndex(0)
-                }}
-                placeholder="พิมพ์ค้นหา เช่น 30001, ตรีเพชร, 01..."
-                className="h-9 text-xs pl-8 bg-white dark:bg-slate-800 border-slate-300 font-medium"
-              />
-              <Search className="w-4 h-4 text-slate-400 absolute left-2.5 top-2.5" />
-            </div>
+        <DialogContent className="max-w-2xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 text-slate-900 dark:text-slate-100">
+          <DialogHeader>
+            <DialogTitle className="text-base font-bold flex items-center gap-2">
+              <Building2 className="w-5 h-5 text-blue-600" />
+              <span>ค้นหาข้อมูลผู้แทนจำหน่าย / เจ้าหนี้ (BIKVM1)</span>
+            </DialogTitle>
           </DialogHeader>
 
-          {/* Modal Results Table */}
-          <div className="flex-1 overflow-auto p-4 max-h-[55vh]">
-            <Table>
-              <TableHeader className="bg-slate-100 dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 sticky top-0 z-10">
-                <TableRow className="h-8 text-[11px] font-semibold divide-x divide-slate-200 dark:divide-slate-700">
-                  <TableHead className="w-12 text-center">#</TableHead>
-                  <TableHead className="w-16 text-center">สถานะ</TableHead>
-                  <TableHead className="w-24 text-center">รหัสเจ้าหนี้</TableHead>
-                  <TableHead className="min-w-[200px]">ชื่อภาษาไทย</TableHead>
-                  <TableHead className="min-w-[180px]">ชื่อภาษาอังกฤษ</TableHead>
-                  <TableHead className="min-w-[220px]">ที่อยู่</TableHead>
-                  <TableHead className="w-16 text-center">เลือก</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody className="text-xs divide-y divide-slate-200 dark:divide-slate-800">
-                {loadingLookup ? (
+          <div className="flex flex-col gap-3 text-xs my-2">
+            <div className="flex items-center gap-2">
+              <div className="relative flex-1">
+                <Search className="w-4 h-4 absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
+                <Input
+                  autoFocus
+                  value={lookupQuery}
+                  onChange={(e) => setLookupQuery(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") handleSearchLookupVendors()
+                  }}
+                  className="pl-8 text-xs h-8 bg-white dark:bg-slate-800"
+                />
+              </div>
+              <Button
+                size="sm"
+                onClick={handleSearchLookupVendors}
+                className="h-8 text-xs bg-blue-600 text-white px-3"
+              >
+                ค้นหา
+              </Button>
+            </div>
+
+            <div className="border border-slate-200 dark:border-slate-800 rounded max-h-72 overflow-y-auto">
+              <Table>
+                <TableHeader className="bg-slate-100 dark:bg-slate-800 text-[11px] sticky top-0 z-10">
                   <TableRow>
-                    <TableCell colSpan={7} className="h-40 text-center text-slate-400">
-                      <RefreshCw className="w-5 h-5 animate-spin mx-auto mb-2 text-blue-600" />
-                      กำลังโหลดข้อมูลเจ้าหนี้...
-                    </TableCell>
+                    <TableHead className="w-24 text-center">รหัสผู้ขาย</TableHead>
+                    <TableHead>ชื่อผู้แทนจำหน่าย</TableHead>
+                    <TableHead className="w-28 text-center">เครดิตเทอม</TableHead>
+                    <TableHead className="w-20 text-center">เลือก</TableHead>
                   </TableRow>
-                ) : filteredLookupList.length === 0 ? (
-                  <TableRow>
-                    <TableCell colSpan={7} className="h-32 text-center text-slate-400">
-                      ไม่พบข้อมูลเจ้าหนี้ที่ตรงกับคำค้นหา &quot;{lookupQuery}&quot;
-                    </TableCell>
-                  </TableRow>
-                ) : (
-                  filteredLookupList.slice(0, 100).map((v, idx) => {
-                    const isHighlighted = idx === highlightedIndex
-                    return (
+                </TableHeader>
+                <TableBody>
+                  {loadingLookup ? (
+                    <TableRow>
+                      <TableCell colSpan={4} className="text-center py-6 text-slate-500">
+                        <RefreshCw className="w-4 h-4 animate-spin mx-auto mb-2 text-blue-600" />
+                        กำลังค้นหา...
+                      </TableCell>
+                    </TableRow>
+                  ) : filteredLookupList.length === 0 ? (
+                    <TableRow>
+                      <TableCell colSpan={4} className="text-center py-6 text-slate-500">
+                        ไม่พบข้อมูลผู้แทนจำหน่าย
+                      </TableCell>
+                    </TableRow>
+                  ) : (
+                    filteredLookupList.map((v) => (
                       <TableRow
                         key={v.vendor_code}
-                        onClick={() => handleSelectVendor(v)}
-                        onMouseEnter={() => setHighlightedIndex(idx)}
-                        className={cn(
-                          "h-9 cursor-pointer transition-colors divide-x divide-slate-200 dark:divide-slate-800",
-                          isHighlighted
-                            ? "bg-blue-100/70 dark:bg-blue-950/80 font-semibold"
-                            : "hover:bg-slate-50 dark:hover:bg-slate-800/50"
-                        )}
+                        onDoubleClick={() => handleSelectVendor(v)}
+                        className="cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800"
                       >
-                        <TableCell className="text-center font-mono text-[11px] text-slate-500">
-                          {idx + 1}
-                        </TableCell>
-                        <TableCell className="text-center">
-                          {v.status === "A" ? (
-                            <span className="bg-emerald-50 text-emerald-700 border-emerald-300 dark:bg-emerald-950/40 dark:text-emerald-400 font-medium px-2 py-0.5 rounded-full border text-[11px]">
-                              ปกติ
-                            </span>
-                          ) : (
-                            <span className="bg-rose-50 text-rose-700 border-rose-300 dark:bg-rose-950/40 dark:text-rose-400 font-medium px-2 py-0.5 rounded-full border text-[11px]">
-                              ยกเลิก
-                            </span>
-                          )}
-                        </TableCell>
-                        <TableCell className="text-center font-mono font-bold text-blue-700 dark:text-blue-400">
+                        <TableCell className="text-center font-mono font-bold text-red-700 dark:text-red-400">
                           {v.vendor_code}
                         </TableCell>
-                        <TableCell className="text-slate-800 dark:text-slate-100">
-                          {v.thai_name || "-"}
+                        <TableCell className="font-medium">
+                          {v.thai_name || v.eng_name || "-"}
                         </TableCell>
-                        <TableCell className="text-slate-600 dark:text-slate-300">
-                          {v.eng_name || "-"}
-                        </TableCell>
-                        <TableCell className="text-slate-600 dark:text-slate-400 truncate max-w-[220px]">
-                          {v.full_address || "-"}
+                        <TableCell className="text-center font-mono">
+                          {v.credit_term || 30} วัน
                         </TableCell>
                         <TableCell className="text-center">
                           <Button
-                            type="button"
                             size="sm"
-                            onClick={(e) => {
-                              e.stopPropagation()
-                              handleSelectVendor(v)
-                            }}
-                            className="h-6 px-2 text-[10px] bg-blue-600 hover:bg-blue-700 text-white"
+                            onClick={() => handleSelectVendor(v)}
+                            className="h-6 text-[10px] px-2 bg-blue-600 text-white"
                           >
                             เลือก
                           </Button>
                         </TableCell>
                       </TableRow>
-                    )
-                  })
-                )}
-              </TableBody>
-            </Table>
+                    ))
+                  )}
+                </TableBody>
+              </Table>
+            </div>
           </div>
 
-          {/* Modal Footer */}
-          <div className="p-3 border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/60 flex items-center justify-between text-xs">
-            <span className="text-slate-500 text-[11px]">
-              พบ {filteredLookupList.length} รายการ (แสดงสูงสุด 100 รายการ) • กด ↑ ↓ และ Enter เพื่อเลือก
-            </span>
+          <DialogFooter>
             <Button
-              type="button"
               variant="outline"
               size="sm"
               onClick={() => setIsLookupOpen(false)}
-              className="text-xs h-7"
+              className="text-xs"
             >
-              ปิดหน้าต่าง (Esc)
+              ปิด
             </Button>
-          </div>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
 
