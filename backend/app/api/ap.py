@@ -576,70 +576,100 @@ def get_po_statement(
     params: Dict[str, Any] = {}
 
     if target_vendor and target_vendor != "ALL":
-        conditions.append('TRIM(m3."VNOOM3") = :vendor')
+        conditions.append('TRIM(item.vendor_code) = :vendor')
         params["vendor"] = target_vendor
 
     if isinstance(po_no, int):
-        conditions.append('m3."ORDOM3" = :po_no')
+        conditions.append('item.po_no = :po_no')
         params["po_no"] = po_no
 
     if isinstance(company, str) and company.strip() and company != "ALL":
-        conditions.append('TRIM(m3."CMPOM3") = :company')
+        conditions.append('TRIM(item.company_code) = :company')
         params["company"] = company.strip()
 
     if isinstance(branch, str) and branch.strip() and branch != "ALL":
-        conditions.append('TRIM(m3."BRNOM3") = :branch')
+        conditions.append('TRIM(item.branch_code) = :branch')
         params["branch"] = branch.strip()
 
     if isinstance(dept, str) and dept.strip() and dept != "ALL":
-        conditions.append('TRIM(m3."DEPOM3") = :dept')
+        conditions.append('TRIM(item.dept_code) = :dept')
         params["dept"] = dept.strip()
 
     if isinstance(doc_code, str) and doc_code.strip() and doc_code != "ALL":
-        conditions.append('TRIM(m3."DCDOM3") = :doc_code')
+        conditions.append('TRIM(item.doc_code) = :doc_code')
         params["doc_code"] = doc_code.strip()
 
     if isinstance(account_type, str) and account_type.strip() and account_type != "ALL":
-        conditions.append('TRIM(m3."CMPOM3" || m3."DEPOM3") = :acct OR TRIM(m3."DEPOM3") = :acct')
+        conditions.append('(TRIM(item.account_type) = :acct OR TRIM(item.dept_code) = :acct)')
         params["acct"] = account_type.strip()
 
     if isinstance(frame, str) and frame.strip():
-        conditions.append('TRIM(m3."SEROM3") ILIKE :frame')
+        conditions.append('item.serial_no ILIKE :frame')
         params["frame"] = f"%{frame.strip()}%"
 
     d_from = parse_date_to_as400(date_from)
     if d_from is not None:
-        conditions.append('m3."ODTOM3" >= :d_from')
+        conditions.append('item.po_date >= :d_from')
         params["d_from"] = d_from
 
     d_to = parse_date_to_as400(date_to)
     if d_to is not None:
-        conditions.append('m3."ODTOM3" <= :d_to')
+        conditions.append('item.po_date <= :d_to')
         params["d_to"] = d_to
 
     where_clause = " AND ".join(conditions)
 
     sql_po = text(f"""
+        WITH po_items AS (
+            SELECT 
+                COALESCE(NULLIF(TRIM(om3."DCDOM3"), ''), TRIM(ot3."DCDOT3"), '') AS doc_code,
+                COALESCE(NULLIF(TRIM(om3."CMPOM3"), ''), TRIM(ot3."CMPOT3"), '') || COALESCE(NULLIF(TRIM(om3."DEPOM3"), ''), TRIM(ot3."DEPOT3"), '') AS account_type,
+                COALESCE(NULLIF(TRIM(om3."CMPOM3"), ''), TRIM(ot3."CMPOT3"), '') AS company_code,
+                COALESCE(NULLIF(TRIM(om3."BRNOM3"), ''), TRIM(ot3."BRNOT3"), '') AS branch_code,
+                COALESCE(NULLIF(TRIM(om3."DEPOM3"), ''), TRIM(ot3."DEPOT3"), '') AS dept_code,
+                COALESCE(om3."ORDOM3", ot3."ORDOT3") AS po_no,
+                COALESCE(om3."SEQOM3", ot3."SEQOT3") AS seq_no,
+                COALESCE(om3."ODTOM3", ot3."ODTOT3") AS po_date,
+                COALESCE(NULLIF(TRIM(om3."VNOOM3"), ''), TRIM(ot3."VNOOT3"), '') AS vendor_code,
+                COALESCE(NULLIF(TRIM(om3."SEROM3"), ''), TRIM(ot3."SEROT3"), '') AS serial_no,
+                COALESCE(NULLIF(TRIM(om3."PRDOM3"), ''), TRIM(ot3."PRDOT3"), '') AS product_code,
+                COALESCE(om3."QO1OM3", ot3."QO1OT3", 0) AS po_qty1,
+                COALESCE(om3."QO2OM3", ot3."QO2OT3", 0) AS po_qty2,
+                COALESCE(om3."QR1OM3", ot3."QR1OT3", 0) AS rec_qty1,
+                COALESCE(om3."QR2OM3", ot3."QR2OT3", 0) AS rec_qty2,
+                (COALESCE(om3."QO1OM3", ot3."QO1OT3", 0) - COALESCE(om3."QR1OM3", ot3."QR1OT3", 0)) AS balance_qty1,
+                (COALESCE(om3."QO2OM3", ot3."QO2OT3", 0) - COALESCE(om3."QR2OM3", ot3."QR2OT3", 0)) AS balance_qty2,
+                COALESCE(om3."UC1OM3", ot3."UC1OT3", 0) AS unit_price
+            FROM iszdta."BIKOM3" om3
+            FULL OUTER JOIN iszdta."BIKOT3" ot3 ON om3."ORDOM3" = ot3."ORDOT3" AND om3."SEQOM3" = ot3."SEQOT3"
+        )
         SELECT 
-            TRIM(m3."CMPOM3" || COALESCE(m3."DEPOM3", '')) AS account_type,
-            TRIM(m3."DCDOM3") AS doc_code,
-            m3."ORDOM3" AS doc_po_no,
-            m3."SEQOM3" AS seq_no,
-            m3."ODTOM3" AS doc_date,
-            TRIM(m3."SEROM3") AS serial_no,
-            TRIM(m3."PRDOM3") AS product_code,
-            COALESCE(TRIM(pm."TN1PM1"), '') AS product_name,
-            COALESCE(m3."QO1OM3", 0) AS qty1,
-            COALESCE(m3."QO2OM3", 0) AS qty2,
-            COALESCE(m3."QR1OM3", 0) AS received_qty1,
-            COALESCE(m3."QR2OM3", 0) AS received_qty2,
-            (COALESCE(m3."QO1OM3", 0) - COALESCE(m3."QR1OM3", 0)) AS balance_qty1,
-            (COALESCE(m3."QO2OM3", 0) - COALESCE(m3."QR2OM3", 0)) AS balance_qty2
-        FROM iszdta."BIKOM3" m3
-        LEFT JOIN iszdta."BIKPM1" pm ON TRIM(pm."ITNPM1") = TRIM(m3."PRDOM3")
+            item.doc_code,
+            item.account_type,
+            item.po_no AS doc_po_no,
+            item.seq_no,
+            item.po_date AS doc_date,
+            item.vendor_code,
+            item.serial_no,
+            item.product_code,
+            COALESCE(NULLIF(TRIM(pm."TN1PM1"), ''), NULLIF(TRIM(pm."EN1PM1"), ''), NULLIF(TRIM(om5."NT1OM5"), ''), '') AS product_name,
+            item.po_qty1 AS qty1,
+            item.po_qty2 AS qty2,
+            item.rec_qty1 AS received_qty1,
+            item.rec_qty2 AS received_qty2,
+            item.balance_qty1,
+            item.balance_qty2,
+            item.unit_price
+        FROM po_items item
+        LEFT JOIN iszdta."BIKPM1" pm ON TRIM(pm."ITNPM1") = TRIM(item.product_code)
+        LEFT JOIN (
+            SELECT DISTINCT ON (TRIM("FPDOM5")) TRIM("FPDOM5") AS fpd, TRIM("NT1OM5") AS "NT1OM5" 
+            FROM iszdta."BIKOM5" 
+            WHERE TRIM("NT1OM5") != ''
+        ) om5 ON om5.fpd = TRIM(item.product_code)
         WHERE {where_clause}
-        ORDER BY m3."ODTOM3" ASC, m3."ORDOM3" ASC, m3."SEQOM3" ASC
-        LIMIT 300
+        ORDER BY item.po_date ASC, item.po_no ASC, item.seq_no ASC
+        LIMIT 500
     """)
 
     po_rows = [dict(r) for r in db.execute(sql_po, params).mappings().fetchall()]
@@ -664,13 +694,20 @@ def get_po_statement(
                 m4."RSEOM4" AS ref_seq_no,
                 TRIM(m4."RCDOM4") AS ref_code,
                 TRIM(m4."RNOOM4") AS invoice_no,
+                TRIM(m4."VNOOM4") AS vendor_code,
                 TRIM(m4."SEROM4") AS serial_no,
                 TRIM(m4."PRDOM4") AS product_code,
-                COALESCE(TRIM(pm."TN1PM1"), '') AS product_name,
+                COALESCE(NULLIF(TRIM(pm."TN1PM1"), ''), NULLIF(TRIM(pm."EN1PM1"), ''), NULLIF(TRIM(om5."NT1OM5"), ''), '') AS product_name,
                 COALESCE(m4."QR1OM4", 0) AS qty1,
-                COALESCE(m4."QR2OM4", 0) AS qty2
+                COALESCE(m4."QR2OM4", 0) AS qty2,
+                COALESCE(m4."UC1OM4", 0) AS unit_price
             FROM iszdta."BIKOM4" m4
             LEFT JOIN iszdta."BIKPM1" pm ON TRIM(pm."ITNPM1") = TRIM(m4."PRDOM4")
+            LEFT JOIN (
+                SELECT DISTINCT ON (TRIM("FPDOM5")) TRIM("FPDOM5") AS fpd, TRIM("NT1OM5") AS "NT1OM5" 
+                FROM iszdta."BIKOM5" 
+                WHERE TRIM("NT1OM5") != ''
+            ) om5 ON om5.fpd = TRIM(m4."PRDOM4")
             WHERE m4."RDNOM4" IN :po_nos
             ORDER BY m4."RDNOM4" ASC, m4."RSEOM4" ASC, m4."DODOM4" ASC, m4."DNOOM4" ASC
         """)
@@ -678,53 +715,93 @@ def get_po_statement(
 
     items = []
     for po in po_rows:
-        po_no_val = po["doc_po_no"]
-        seq_val = po.get("seq_no")
+        po_no_val = int(po["doc_po_no"])
+        seq_val = int(po["seq_no"]) if po.get("seq_no") is not None else None
+        ordered_qty = float(po["qty1"])
+        po_unit_price = float(po.get("unit_price") or 0)
+        p_code = str(po.get("product_code") or "").strip()
+        p_name = str(po.get("product_name") or "").strip()
+        p_display = f"{p_code} - {p_name}" if (p_name and p_name != p_code) else p_code
+
+        # 1. แถวใบสั่งซื้อ (ORD)
         items.append({
             "row_type": "ORD",
+            "doc_label": "ใบสั่งซื้อ",
             "account_type": po["account_type"],
             "doc_code": "ORD",
             "order_type": po["doc_code"],
             "doc_po_no": po_no_val,
+            "po_no_formatted": str(po_no_val).zfill(6),
             "ref_po_no": po_no_val,
+            "seq_no": seq_val,
             "doc_date": po["doc_date"],
             "doc_date_formatted": format_as400_date(po["doc_date"]),
-            "serial_no": po["serial_no"] or "",
-            "product_code": po["product_code"] or "",
-            "product_name": po.get("product_name", ""),
+            "vendor_code": po.get("vendor_code") or "",
+            "serial_no": po.get("serial_no") or "",
+            "product_code": p_code,
+            "product_name": p_name,
+            "product_display": p_display,
             "invoice_no": "",
-            "qty1": int(po["qty1"]),
-            "qty2": int(po["qty2"]),
-            "received_qty1": int(po["received_qty1"]),
-            "received_qty2": int(po["received_qty2"]),
-            "balance_qty1": int(po["balance_qty1"]),
-            "balance_qty2": int(po["balance_qty2"]),
+            "order_qty": ordered_qty,
+            "received_qty": None,
+            "balance_qty": None,
+            "unit_price": po_unit_price,
+            # Backwards compatibility:
+            "qty1": int(ordered_qty),
+            "qty2": int(po.get("qty2") or 0),
+            "received_qty1": None,
+            "received_qty2": None,
+            "balance_qty1": None,
+            "balance_qty2": None,
         })
 
         matching_recs = [
             r for r in rec_rows 
-            if r["ref_po_no"] == po_no_val and (seq_val is None or r.get("ref_seq_no") == seq_val or len(po_rows) == 1)
+            if int(r["ref_po_no"]) == po_no_val and (
+                (seq_val is not None and int(r.get("ref_seq_no") or 0) == seq_val) or
+                (str(r.get("product_code") or "").strip() == p_code)
+            )
         ]
+
+        running_bal = ordered_qty
         for rec in matching_recs:
             inv = rec.get("invoice_no") or ""
+            rec_qty = float(rec["qty1"])
+            running_bal = max(0.0, running_bal - rec_qty)
+            rec_unit_price = float(rec.get("unit_price") or po_unit_price)
+            rec_p_code = str(rec.get("product_code") or p_code).strip()
+            rec_p_name = str(rec.get("product_name") or p_name).strip()
+            rec_p_display = f"{rec_p_code} - {rec_p_name}" if (rec_p_name and rec_p_name != rec_p_code) else rec_p_code
+
+            # 2. แถวใบรับสินค้า (REC) ที่รับสินค้าตัวนี้
             items.append({
                 "row_type": "REC",
-                "account_type": "",
+                "doc_label": "ใบรับ",
+                "account_type": rec["account_type"],
                 "doc_code": "REC",
                 "order_type": rec["doc_code"],
                 "doc_po_no": int(rec["doc_no"]),
-                "ref_po_no": int(rec["ref_po_no"]),
+                "po_no_formatted": str(int(rec["doc_no"])).zfill(6),
+                "ref_po_no": po_no_val,
+                "seq_no": rec.get("ref_seq_no"),
                 "doc_date": rec["doc_date"],
                 "doc_date_formatted": format_as400_date(rec["doc_date"]),
-                "serial_no": rec["serial_no"] or "",
-                "product_code": rec["product_code"] or "",
-                "product_name": rec.get("product_name") or (f"ใบกำกับ: {inv}" if inv else ""),
+                "vendor_code": rec.get("vendor_code") or po.get("vendor_code") or "",
+                "serial_no": rec.get("serial_no") or po.get("serial_no") or "",
+                "product_code": rec_p_code,
+                "product_name": rec_p_name,
+                "product_display": rec_p_display,
                 "invoice_no": inv,
+                "order_qty": None,
+                "received_qty": rec_qty,
+                "balance_qty": running_bal,
+                "unit_price": rec_unit_price,
+                # Backwards compatibility:
                 "qty1": 0,
                 "qty2": 0,
-                "received_qty1": int(rec["qty1"]),
-                "received_qty2": int(rec["qty2"]),
-                "balance_qty1": None,
+                "received_qty1": int(rec_qty),
+                "received_qty2": int(rec.get("qty2") or 0),
+                "balance_qty1": int(running_bal),
                 "balance_qty2": None,
             })
 

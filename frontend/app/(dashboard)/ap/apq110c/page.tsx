@@ -92,17 +92,26 @@ interface POOutstandingItem {
 
 interface POStatementItem {
   row_type?: "ORD" | "REC"
+  doc_label?: string
   account_type: string
   doc_code: string
   order_type?: string
   doc_po_no: number
+  po_no_formatted?: string
   ref_po_no?: number
+  seq_no?: number
   doc_date?: number
   doc_date_formatted: string
+  vendor_code?: string
   serial_no: string
   product_code: string
   product_name?: string
+  product_display?: string
   invoice_no?: string
+  order_qty?: number | null
+  received_qty?: number | null
+  balance_qty?: number | null
+  unit_price?: number
   qty1: number
   qty2: number
   received_qty1: number
@@ -462,12 +471,13 @@ export default function APQ110CPage() {
   }, [criteriaVendorCode, criteriaPoNo, filterCompany, filterBranch, filterDept, filterDocCode, criteriaFrame, filterReceiptStatus, filterDateFrom, filterDateTo])
 
   // Fetch F3: PO Statement
-  const fetchF3POStatement = useCallback(async () => {
+  const fetchF3POStatement = useCallback(async (overridePoNo?: string) => {
     setLoadingF3(true)
     try {
       const params = new URLSearchParams()
+      const effectivePoNo = overridePoNo !== undefined ? overridePoNo : criteriaPoNo
       if (criteriaVendorCode.trim()) params.append("vendor", criteriaVendorCode.trim())
-      if (criteriaPoNo.trim()) params.append("po_no", criteriaPoNo.trim())
+      if (effectivePoNo.trim()) params.append("po_no", effectivePoNo.trim())
       if (criteriaYear.trim()) params.append("year", criteriaYear.trim())
       if (criteriaAccountType.trim()) params.append("account_type", criteriaAccountType.trim())
       if (filterCompany.trim() && filterCompany !== "ALL") params.append("company", filterCompany.trim())
@@ -491,6 +501,15 @@ export default function APQ110CPage() {
       setLoadingF3(false)
     }
   }, [criteriaVendorCode, criteriaPoNo, criteriaYear, criteriaAccountType, criteriaBranch, criteriaFrame, filterCompany, filterBranch, filterDept, filterDocCode, filterDateFrom, filterDateTo])
+
+  // Handler when selecting/double-clicking a PO row in F2 to jump directly to F3 (Image 1 -> Image 2 & 3)
+  const handleSelectPOToF3 = useCallback((poNo: number | string) => {
+    const poStr = String(poNo).trim()
+    setCriteriaPoNo(poStr)
+    setFilterSearch(poStr)
+    setActiveTab("F3")
+    fetchF3POStatement(poStr)
+  }, [fetchF3POStatement])
 
   // Fetch F4: PO Chassis Balance
   const fetchF4POChassisBalance = useCallback(async () => {
@@ -1029,6 +1048,49 @@ export default function APQ110CPage() {
           v.status === "A" ? "ปกติ" : "ยกเลิก"
         ]),
         summary: { "จำนวนเจ้าหนี้ทั้งหมด": `${vendors.length} ราย` }
+      })
+    } else if (activeTab === "F2") {
+      exportReportToExcel({
+        reportCode: "APQ110_F2",
+        reportTitle: "ยอดค้างส่งตามใบสั่งซื้อ (P.O. Outstanding)",
+        params: { "เจ้าหนี้": criteriaVendorCode || "ทั้งหมด", "สาขา": criteriaBranch || "ทั้งหมด" },
+        headers: ["ลำดับ", "ประเภท", "เลขที่ P.O.", "วันที่ P.O.", "รหัสเจ้าหนี้", "เลขคัสซี / ตัวถัง", "รหัสสินค้า - ชื่อสินค้า", "จำนวนสั่ง #1", "จำนวนสั่ง #2", "คงเหลือ #1", "คงเหลือ #2", "ราคาต่อหน่วย"],
+        rows: poOutstandingList.map((it, idx) => [
+          idx + 1,
+          it.doc_code === "502" ? "ทั่วไป" : (it.doc_code === "503" ? "ของแถม" : (it.doc_code === "504" ? "แคมเปญ" : "รถยนต์")),
+          it.po_no_formatted || String(it.po_no || "").padStart(6, "0"),
+          it.po_date_formatted || "-",
+          it.vendor_code || "-",
+          it.serial_no || "-",
+          it.product_display || it.product_code || "-",
+          it.po_qty1 || 0,
+          it.po_qty2 || 0,
+          it.balance_qty1 || 0,
+          it.balance_qty2 || 0,
+          it.unit_cost1 || 0
+        ]),
+        summary: { "จำนวนรายการทั้งหมด": `${poOutstandingList.length} รายการ` }
+      })
+    } else if (activeTab === "F3") {
+      exportReportToExcel({
+        reportCode: "APQ110_F3",
+        reportTitle: `สเตทเมนท์ใบสั่งซื้อ (P.O. Statement) ${criteriaPoNo ? `เลขที่ ${criteriaPoNo}` : ""}`,
+        params: { "เจ้าหนี้": criteriaVendorCode || "ทั้งหมด", "ใบสั่งซื้อ": criteriaPoNo || "ทั้งหมด" },
+        headers: ["ลำดับ", "ประเภทเอกสาร", "เลขที่", "วันที่", "รหัสเจ้าหนี้", "เลขคัสซี / ตัวถัง", "รหัสสินค้า - ชื่อสินค้า", "จำนวนสั่ง", "รับแล้ว", "คงเหลือ", "ราคาต่อหน่วย"],
+        rows: poStatementList.map((it, idx) => [
+          idx + 1,
+          it.row_type === "REC" ? "ใบรับ" : "ใบสั่งซื้อ",
+          it.po_no_formatted || String(it.doc_po_no || "").padStart(6, "0"),
+          it.doc_date_formatted || "-",
+          it.vendor_code || criteriaVendorCode || "-",
+          it.serial_no || "-",
+          it.product_display || it.product_code || "-",
+          it.row_type === "ORD" ? (it.order_qty ?? it.qty1 ?? "-") : "-",
+          it.row_type === "REC" ? (it.received_qty ?? it.received_qty1 ?? "-") : "-",
+          it.row_type === "REC" ? (it.balance_qty ?? it.balance_qty1 ?? 0) : "-",
+          it.unit_price || 0
+        ]),
+        summary: { "จำนวนรายการทั้งหมด": `${poStatementList.length} รายการ` }
       })
     } else if (activeTab === "F6") {
       exportReportToExcel({
@@ -1676,7 +1738,9 @@ export default function APQ110CPage() {
                           return (
                             <TableRow
                               key={idx}
-                              className={`h-8 divide-x divide-slate-200 dark:divide-slate-800 font-mono transition-colors hover:bg-rose-100/60 dark:hover:bg-rose-900/30 ${groupBgClass} ${
+                              onDoubleClick={() => handleSelectPOToF3(it.po_no)}
+                              title="ดับเบิลคลิกเพื่อดูสเตทเมนท์ (F3)"
+                              className={`h-8 divide-x divide-slate-200 dark:divide-slate-800 font-mono transition-colors hover:bg-rose-100/60 dark:hover:bg-rose-900/30 cursor-pointer select-none ${groupBgClass} ${
                                 isFirstInPO && idx > 0 ? "border-t-2 border-slate-300 dark:border-slate-600 shadow-xs" : ""
                               }`}
                             >
@@ -1687,7 +1751,17 @@ export default function APQ110CPage() {
                                 </span>
                               </TableCell>
                               <TableCell className="text-center font-bold text-blue-700 dark:text-blue-400">
-                                <span>{poNoPadded}</span>
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation()
+                                    handleSelectPOToF3(it.po_no)
+                                  }}
+                                  className="underline hover:text-blue-900 dark:hover:text-blue-300 cursor-pointer"
+                                  title="คลิกเพื่อดูสเตทเมนท์ใบสั่งซื้อนี้ (F3)"
+                                >
+                                  {poNoPadded}
+                                </button>
                               </TableCell>
                               <TableCell className="text-center">{it.po_date_formatted}</TableCell>
                               <TableCell className="text-center">{it.vendor_code}</TableCell>
@@ -1748,21 +1822,47 @@ export default function APQ110CPage() {
           {/* ═════════════════ F3: P.O. Statement (SCRDA03 / Image 3) ═════════════════ */}
           {activeTab === "F3" && (
             <div className="flex-1 min-h-0 flex flex-col">
+              {/* Optional Active PO Filter Banner */}
+              {criteriaPoNo && (
+                <div className="px-3 py-1.5 bg-blue-50 dark:bg-blue-950/40 border-b border-blue-200 dark:border-blue-900 flex items-center justify-between text-xs shrink-0">
+                  <div className="flex items-center gap-2 text-blue-800 dark:text-blue-300">
+                    <span className="font-semibold">แสดงสเตทเมนท์เฉพาะใบสั่งซื้อเลขที่:</span>
+                    <span className="font-mono font-bold bg-white dark:bg-blue-900 px-2 py-0.5 rounded border border-blue-300 text-blue-700 dark:text-blue-300">
+                      {String(criteriaPoNo).padStart(6, "0")}
+                    </span>
+                  </div>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => {
+                      setCriteriaPoNo("")
+                      setFilterSearch("")
+                      fetchF3POStatement("")
+                    }}
+                    className="h-6 text-xs text-blue-700 hover:text-blue-900 hover:bg-blue-100 dark:hover:bg-blue-900"
+                  >
+                    <X className="w-3.5 h-3.5 mr-1" />
+                    แสดงทุกใบสั่งซื้อ (ดูทั้งหมด)
+                  </Button>
+                </div>
+              )}
+
               <div className="overflow-x-auto overflow-y-auto flex-1 min-h-0">
                 <Table>
                   <TableHeader className="sticky top-0 z-10 bg-slate-100 dark:bg-slate-800 border-b border-slate-300 dark:border-slate-700 shadow-sm">
                     <TableRow className="h-8 text-[11px] text-slate-700 dark:text-slate-300 font-semibold uppercase divide-x divide-slate-200 dark:divide-slate-700">
                       <TableHead className="py-1 px-2 w-12 text-center">#</TableHead>
-                      <TableHead className="py-1 px-2 w-20 text-center">สมุดบัญชี</TableHead>
-                      <TableHead className="py-1 px-2 w-20 text-center">ประเภท</TableHead>
-                      <TableHead className="py-1 px-2.5 w-24 text-center">เลขที่เอกสาร</TableHead>
+                      <TableHead className="py-1 px-2.5 w-24 text-center">ประเภทเอกสาร</TableHead>
+                      <TableHead className="py-1 px-2.5 w-24 text-center">เลขที่</TableHead>
                       <TableHead className="py-1 px-2.5 w-24 text-center">วันที่</TableHead>
+                      <TableHead className="py-1 px-2.5 w-24 text-center">รหัสเจ้าหนี้</TableHead>
                       <TableHead className="py-1 px-2.5 min-w-[160px]">เลขคัสซี / ตัวถัง</TableHead>
-                      <TableHead className="py-1 px-2.5 min-w-[200px]">รหัสสินค้า / รายการรับ</TableHead>
-                      <TableHead className="py-1 px-2 w-20 text-right">จำนวนสั่ง #1</TableHead>
-                      <TableHead className="py-1 px-2 w-20 text-right">ยอดรับ #1</TableHead>
-                      <TableHead className="py-1 px-2 w-20 text-right">คงเหลือ #1</TableHead>
-                      <TableHead className="py-1 px-2 w-20 text-right">คงเหลือ #2</TableHead>
+                      <TableHead className="py-1 px-2.5 min-w-[220px]">รหัสสินค้า - ชื่อสินค้า</TableHead>
+                      <TableHead className="py-1 px-2 w-20 text-right">จำนวนสั่ง</TableHead>
+                      <TableHead className="py-1 px-2 w-20 text-right">รับแล้ว</TableHead>
+                      <TableHead className="py-1 px-2 w-20 text-right">คงเหลือ</TableHead>
+                      <TableHead className="py-1 px-2.5 w-28 text-right">ราคาต่อหน่วย</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody className="text-xs divide-y divide-slate-200 dark:divide-slate-800">
@@ -1783,6 +1883,8 @@ export default function APQ110CPage() {
                       paginatedPOStatement.map((it, idx) => {
                         const globalIdx = (f3Page - 1) * PAGE_SIZE + idx + 1
                         const isRec = it.row_type === "REC"
+                        const poNoPadded = it.po_no_formatted || String(it.doc_po_no || "").padStart(6, "0")
+                        const pDisplay = it.product_display || (it.product_name && it.product_name !== it.product_code ? `${it.product_code} - ${it.product_name}` : it.product_code)
 
                         return (
                           <TableRow 
@@ -1794,53 +1896,68 @@ export default function APQ110CPage() {
                                 : "hover:bg-slate-50 dark:hover:bg-slate-800/50 bg-white dark:bg-slate-900"
                             )}
                           >
-                            <TableCell className="text-center text-slate-400 text-[11px]">{globalIdx}</TableCell>
-                            <TableCell className="text-center font-bold text-slate-700 dark:text-slate-300">
-                              {it.account_type || ""}
-                            </TableCell>
+                            <TableCell className="text-center text-slate-400 text-[11px] font-sans">{globalIdx}</TableCell>
+                            
+                            {/* 1. ประเภทเอกสาร */}
                             <TableCell className="text-center">
                               {isRec ? (
-                                <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[11px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-300 dark:bg-emerald-900/50 dark:text-emerald-300 shadow-xs">
-                                  REC
+                                <span className="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-300 dark:bg-emerald-900/50 dark:text-emerald-300 shadow-xs">
+                                  ใบรับ
                                 </span>
                               ) : (
-                                <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[11px] font-bold bg-blue-100 text-blue-800 border border-blue-300 dark:bg-blue-900/50 dark:text-blue-300 shadow-xs">
-                                  ORD
+                                <span className="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-bold bg-blue-100 text-blue-800 border border-blue-300 dark:bg-blue-900/50 dark:text-blue-300 shadow-xs">
+                                  ใบสั่งซื้อ
                                 </span>
                               )}
                             </TableCell>
-                            <TableCell className={cn("text-center font-bold", isRec ? "text-emerald-700 dark:text-emerald-400" : "text-slate-900 dark:text-slate-100")}>
-                              {String(it.doc_po_no || "").padStart(6, "0")}
+
+                            {/* 2. เลขที่ */}
+                            <TableCell className={cn("text-center font-bold", isRec ? "text-emerald-700 dark:text-emerald-400" : "text-blue-700 dark:text-blue-400")}>
+                              {poNoPadded}
                             </TableCell>
+
+                            {/* 3. วันที่ */}
                             <TableCell className="text-center">{it.doc_date_formatted}</TableCell>
-                            <TableCell className="text-slate-800 dark:text-slate-200">
+
+                            {/* 4. รหัสเจ้าหนี้ */}
+                            <TableCell className="text-center font-medium">{it.vendor_code || criteriaVendorCode || "-"}</TableCell>
+
+                            {/* 5. เลขคัสซี / ตัวถัง */}
+                            <TableCell className="text-slate-800 dark:text-slate-200 font-medium">
                               {it.serial_no || "-"}
                             </TableCell>
-                            <TableCell className="text-slate-800 dark:text-slate-200">
-                              {isRec ? (
-                                <span className="inline-flex items-center gap-1.5 text-emerald-700 dark:text-emerald-400 font-medium">
-                                  <span className="text-[11px] font-semibold bg-emerald-200/70 dark:bg-emerald-900/60 px-1.5 py-0.5 rounded border border-emerald-300/60">
-                                    {it.invoice_no ? `ใบรับสินค้า (ใบกำกับ: ${it.invoice_no})` : "ใบรับสินค้า"}
+
+                            {/* 6. รหัสสินค้า - ชื่อสินค้า */}
+                            <TableCell className="text-slate-800 dark:text-slate-200 font-medium whitespace-nowrap">
+                              <span className={cn(isRec ? "pl-2 flex items-center gap-1.5" : "")}>
+                                {isRec && <span className="text-emerald-500 font-bold">↳</span>}
+                                <span>{pDisplay}</span>
+                                {isRec && it.invoice_no && (
+                                  <span className="text-[10px] bg-emerald-200/80 text-emerald-800 dark:bg-emerald-900 dark:text-emerald-300 px-1 py-0.2 rounded font-sans font-medium border border-emerald-300">
+                                    ใบกำกับ: {it.invoice_no}
                                   </span>
-                                  {it.product_code && <span className="text-slate-500 text-[11px]">({it.product_code})</span>}
-                                </span>
-                              ) : (
-                                <span className="font-medium whitespace-nowrap">
-                                  {it.product_code}{it.product_name && it.product_name !== it.product_code ? ` - ${it.product_name}` : ""}
-                                </span>
-                              )}
+                                )}
+                              </span>
                             </TableCell>
+
+                            {/* 7. จำนวนสั่ง */}
                             <TableCell className="text-right">
-                              {!isRec && it.qty1 > 0 ? it.qty1 : ""}
+                              {!isRec ? (it.order_qty !== null && it.order_qty !== undefined ? (it.order_qty > 0 ? it.order_qty : "-") : (it.qty1 > 0 ? it.qty1 : "-")) : <span className="text-slate-400 font-sans">-</span>}
                             </TableCell>
+
+                            {/* 8. รับแล้ว */}
                             <TableCell className="text-right font-bold text-emerald-700 dark:text-emerald-400">
-                              {it.received_qty1 > 0 ? it.received_qty1 : ""}
+                              {isRec ? (it.received_qty !== null && it.received_qty !== undefined ? it.received_qty : (it.received_qty1 || 0)) : <span className="text-slate-400 font-sans font-normal">-</span>}
                             </TableCell>
+
+                            {/* 9. คงเหลือ */}
                             <TableCell className="text-right font-bold text-blue-700 dark:text-blue-400">
-                              {!isRec && it.balance_qty1 !== null && it.balance_qty1 > 0 ? it.balance_qty1 : ""}
+                              {isRec ? (it.balance_qty !== null && it.balance_qty !== undefined ? it.balance_qty : (it.balance_qty1 !== null ? it.balance_qty1 : 0)) : <span className="text-slate-400 font-sans font-normal">-</span>}
                             </TableCell>
-                            <TableCell className="text-right">
-                              {!isRec && it.balance_qty2 !== null && it.balance_qty2 > 0 ? it.balance_qty2 : ""}
+
+                            {/* 10. ราคาต่อหน่วย */}
+                            <TableCell className="text-right font-semibold text-slate-800 dark:text-slate-200">
+                              {formatCurrency(it.unit_price || 0)}
                             </TableCell>
                           </TableRow>
                         )
