@@ -91,18 +91,24 @@ interface POOutstandingItem {
 }
 
 interface POStatementItem {
+  row_type?: "ORD" | "REC"
   account_type: string
   doc_code: string
+  order_type?: string
   doc_po_no: number
+  ref_po_no?: number
+  doc_date?: number
   doc_date_formatted: string
   serial_no: string
   product_code: string
+  product_name?: string
+  invoice_no?: string
   qty1: number
   qty2: number
   received_qty1: number
   received_qty2: number
-  balance_qty1: number
-  balance_qty2: number
+  balance_qty1: number | null
+  balance_qty2: number | null
 }
 
 interface POChassisBalanceItem {
@@ -350,6 +356,7 @@ export default function APQ110CPage() {
   // F3: PO Statement
   const [poStatementList, setPoStatementList] = useState<POStatementItem[]>([])
   const [loadingF3, setLoadingF3] = useState(false)
+  const [f3Page, setF3Page] = useState(1)
 
   // F4: PO Chassis Balance
   const [poChassisBalanceList, setPoChassisBalanceList] = useState<POChassisBalanceItem[]>([])
@@ -463,20 +470,27 @@ export default function APQ110CPage() {
       if (criteriaPoNo.trim()) params.append("po_no", criteriaPoNo.trim())
       if (criteriaYear.trim()) params.append("year", criteriaYear.trim())
       if (criteriaAccountType.trim()) params.append("account_type", criteriaAccountType.trim())
-      if (criteriaBranch.trim()) params.append("branch", criteriaBranch.trim())
+      if (filterCompany.trim() && filterCompany !== "ALL") params.append("company", filterCompany.trim())
+      const effectiveBranch = criteriaBranch.trim() || (filterBranch !== "ALL" ? filterBranch.trim() : "")
+      if (effectiveBranch) params.append("branch", effectiveBranch)
+      if (filterDept.trim() && filterDept !== "ALL") params.append("dept", filterDept.trim())
+      if (filterDocCode.trim() && filterDocCode !== "ALL") params.append("doc_code", filterDocCode.trim())
       if (criteriaFrame.trim()) params.append("frame", criteriaFrame.trim())
+      if (filterDateFrom.trim()) params.append("date_from", filterDateFrom.trim())
+      if (filterDateTo.trim()) params.append("date_to", filterDateTo.trim())
 
       const res = await fetch(`${API_BASE}/api/v1/ap/po/statement?${params.toString()}`)
       if (res.ok) {
         const data = await res.json()
         setPoStatementList(data.items || [])
+        setF3Page(1)
       }
     } catch (err) {
       console.error("Failed to fetch PO statement", err)
     } finally {
       setLoadingF3(false)
     }
-  }, [criteriaVendorCode, criteriaPoNo, criteriaYear, criteriaAccountType, criteriaBranch, criteriaFrame])
+  }, [criteriaVendorCode, criteriaPoNo, criteriaYear, criteriaAccountType, criteriaBranch, criteriaFrame, filterCompany, filterBranch, filterDept, filterDocCode, filterDateFrom, filterDateTo])
 
   // Fetch F4: PO Chassis Balance
   const fetchF4POChassisBalance = useCallback(async () => {
@@ -749,6 +763,7 @@ export default function APQ110CPage() {
     setFilterDocCode("ALL")
     setFilterReceiptStatus("ALL")
     setF2Page(1)
+    setF3Page(1)
   }
 
   // Trigger search only when an activeTab is selected
@@ -758,12 +773,14 @@ export default function APQ110CPage() {
     }
   }, [activeTab, handleExecuteSearch])
 
-  // Auto refetch when receipt status or doc code changes on F2 tab
+  // Auto refetch when receipt status, doc code, or dates change on F2 or F3 tab
   useEffect(() => {
     if (activeTab === "F2") {
       fetchF2POOutstanding()
+    } else if (activeTab === "F3") {
+      fetchF3POStatement()
     }
-  }, [filterReceiptStatus, filterDocCode, fetchF2POOutstanding, activeTab])
+  }, [filterReceiptStatus, filterDocCode, fetchF2POOutstanding, fetchF3POStatement, activeTab])
 
 
   // ── 6. Vendor Search Modal Functions (like APM110 / Image 3) ──
@@ -986,6 +1003,13 @@ export default function APQ110CPage() {
     const start = (f2Page - 1) * PAGE_SIZE
     return poOutstandingList.slice(start, start + PAGE_SIZE)
   }, [poOutstandingList, f2Page])
+
+  // Pagination for F3 (Rule 12: PAGE_SIZE = 10)
+  const totalF3Pages = Math.max(1, Math.ceil(poStatementList.length / PAGE_SIZE))
+  const paginatedPOStatement = useMemo(() => {
+    const start = (f3Page - 1) * PAGE_SIZE
+    return poStatementList.slice(start, start + PAGE_SIZE)
+  }, [poStatementList, f3Page])
 
   // ── 8. Excel Export Handler ──
   const handleExportExcel = () => {
@@ -1730,11 +1754,11 @@ export default function APQ110CPage() {
                     <TableRow className="h-8 text-[11px] text-slate-700 dark:text-slate-300 font-semibold uppercase divide-x divide-slate-200 dark:divide-slate-700">
                       <TableHead className="py-1 px-2 w-12 text-center">#</TableHead>
                       <TableHead className="py-1 px-2 w-20 text-center">สมุดบัญชี</TableHead>
-                      <TableHead className="py-1 px-2 w-16 text-center">ประเภท</TableHead>
-                      <TableHead className="py-1 px-2.5 w-24 text-center">เลขที่ P.O.</TableHead>
+                      <TableHead className="py-1 px-2 w-20 text-center">ประเภท</TableHead>
+                      <TableHead className="py-1 px-2.5 w-24 text-center">เลขที่เอกสาร</TableHead>
                       <TableHead className="py-1 px-2.5 w-24 text-center">วันที่</TableHead>
                       <TableHead className="py-1 px-2.5 min-w-[160px]">เลขคัสซี / ตัวถัง</TableHead>
-                      <TableHead className="py-1 px-2.5 min-w-[160px]">รหัสสินค้า</TableHead>
+                      <TableHead className="py-1 px-2.5 min-w-[200px]">รหัสสินค้า / รายการรับ</TableHead>
                       <TableHead className="py-1 px-2 w-20 text-right">จำนวนสั่ง #1</TableHead>
                       <TableHead className="py-1 px-2 w-20 text-right">ยอดรับ #1</TableHead>
                       <TableHead className="py-1 px-2 w-20 text-right">คงเหลือ #1</TableHead>
@@ -1756,24 +1780,108 @@ export default function APQ110CPage() {
                         </TableCell>
                       </TableRow>
                     ) : (
-                      poStatementList.map((it, idx) => (
-                        <TableRow key={idx} className="h-8 hover:bg-slate-50 dark:hover:bg-slate-800/50 divide-x divide-slate-200 dark:divide-slate-800 font-mono">
-                          <TableCell className="text-center text-slate-500">{idx + 1}</TableCell>
-                          <TableCell className="text-center font-bold">{it.account_type}</TableCell>
-                          <TableCell className="text-center font-bold text-indigo-700 dark:text-indigo-400">{it.doc_code}</TableCell>
-                          <TableCell className="text-center font-bold">{String(it.doc_po_no || "").padStart(6, "0")}</TableCell>
-                          <TableCell className="text-center">{it.doc_date_formatted}</TableCell>
-                          <TableCell className="text-slate-800 dark:text-slate-200">{it.serial_no || "-"}</TableCell>
-                          <TableCell className="text-slate-800 dark:text-slate-200">{it.product_code}</TableCell>
-                          <TableCell className="text-right">{it.qty1}</TableCell>
-                          <TableCell className="text-right text-emerald-600 font-medium">{it.received_qty1}</TableCell>
-                          <TableCell className="text-right font-bold text-blue-700 dark:text-blue-400">{it.balance_qty1}</TableCell>
-                          <TableCell className="text-right">{it.balance_qty2}</TableCell>
-                        </TableRow>
-                      ))
+                      paginatedPOStatement.map((it, idx) => {
+                        const globalIdx = (f3Page - 1) * PAGE_SIZE + idx + 1
+                        const isRec = it.row_type === "REC"
+
+                        return (
+                          <TableRow 
+                            key={idx} 
+                            className={cn(
+                              "h-8 divide-x divide-slate-200 dark:divide-slate-800 font-mono transition-colors",
+                              isRec 
+                                ? "bg-emerald-50/70 hover:bg-emerald-100/70 dark:bg-emerald-950/30 dark:hover:bg-emerald-950/50 text-emerald-950 dark:text-emerald-200" 
+                                : "hover:bg-slate-50 dark:hover:bg-slate-800/50 bg-white dark:bg-slate-900"
+                            )}
+                          >
+                            <TableCell className="text-center text-slate-400 text-[11px]">{globalIdx}</TableCell>
+                            <TableCell className="text-center font-bold text-slate-700 dark:text-slate-300">
+                              {it.account_type || ""}
+                            </TableCell>
+                            <TableCell className="text-center">
+                              {isRec ? (
+                                <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[11px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-300 dark:bg-emerald-900/50 dark:text-emerald-300 shadow-xs">
+                                  REC
+                                </span>
+                              ) : (
+                                <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[11px] font-bold bg-blue-100 text-blue-800 border border-blue-300 dark:bg-blue-900/50 dark:text-blue-300 shadow-xs">
+                                  ORD
+                                </span>
+                              )}
+                            </TableCell>
+                            <TableCell className={cn("text-center font-bold", isRec ? "text-emerald-700 dark:text-emerald-400" : "text-slate-900 dark:text-slate-100")}>
+                              {String(it.doc_po_no || "").padStart(6, "0")}
+                            </TableCell>
+                            <TableCell className="text-center">{it.doc_date_formatted}</TableCell>
+                            <TableCell className="text-slate-800 dark:text-slate-200">
+                              {it.serial_no || "-"}
+                            </TableCell>
+                            <TableCell className="text-slate-800 dark:text-slate-200">
+                              {isRec ? (
+                                <span className="inline-flex items-center gap-1.5 text-emerald-700 dark:text-emerald-400 font-medium">
+                                  <span className="text-[11px] font-semibold bg-emerald-200/70 dark:bg-emerald-900/60 px-1.5 py-0.5 rounded border border-emerald-300/60">
+                                    {it.invoice_no ? `ใบรับสินค้า (ใบกำกับ: ${it.invoice_no})` : "ใบรับสินค้า"}
+                                  </span>
+                                  {it.product_code && <span className="text-slate-500 text-[11px]">({it.product_code})</span>}
+                                </span>
+                              ) : (
+                                <span className="font-medium whitespace-nowrap">
+                                  {it.product_code}{it.product_name && it.product_name !== it.product_code ? ` - ${it.product_name}` : ""}
+                                </span>
+                              )}
+                            </TableCell>
+                            <TableCell className="text-right">
+                              {!isRec && it.qty1 > 0 ? it.qty1 : ""}
+                            </TableCell>
+                            <TableCell className="text-right font-bold text-emerald-700 dark:text-emerald-400">
+                              {it.received_qty1 > 0 ? it.received_qty1 : ""}
+                            </TableCell>
+                            <TableCell className="text-right font-bold text-blue-700 dark:text-blue-400">
+                              {!isRec && it.balance_qty1 !== null && it.balance_qty1 > 0 ? it.balance_qty1 : ""}
+                            </TableCell>
+                            <TableCell className="text-right">
+                              {!isRec && it.balance_qty2 !== null && it.balance_qty2 > 0 ? it.balance_qty2 : ""}
+                            </TableCell>
+                          </TableRow>
+                        )
+                      })
                     )}
                   </TableBody>
                 </Table>
+              </div>
+
+              {/* F3 Pagination — มาตรฐานขนาด 10 แถวต่อหน้า (Rule 12: PAGE_SIZE = 10) */}
+              <div className="px-3 py-1.5 border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/60 flex items-center justify-between text-xs shrink-0">
+                <span className="text-slate-500">
+                  แสดง {poStatementList.length > 0 ? (f3Page - 1) * PAGE_SIZE + 1 : 0} ถึง {Math.min(f3Page * PAGE_SIZE, poStatementList.length)} จากทั้งหมด {poStatementList.length} รายการ (แสดงหน้าละ 10 แถว)
+                </span>
+                <div className="flex items-center gap-1.5">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={f3Page <= 1}
+                    onClick={() => setF3Page(prev => Math.max(prev - 1, 1))}
+                    className="h-7 text-xs border-slate-300"
+                  >
+                    <ChevronLeft className="w-3.5 h-3.5 mr-1" />
+                    ก่อนหน้า
+                  </Button>
+                  <span className="px-2 font-mono text-slate-700 dark:text-slate-300 font-semibold">
+                    หน้า {f3Page} / {totalF3Pages}
+                  </span>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={f3Page >= totalF3Pages}
+                    onClick={() => setF3Page(prev => Math.min(prev + 1, totalF3Pages))}
+                    className="h-7 text-xs border-slate-300"
+                  >
+                    ถัดไป
+                    <ChevronRight className="w-3.5 h-3.5 ml-1" />
+                  </Button>
+                </div>
               </div>
             </div>
           )}
