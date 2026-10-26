@@ -28,19 +28,25 @@ def format_as400_date(num_date: Optional[int]) -> str:
 
 
 def parse_date_to_as400(date_str: Optional[Any]) -> Optional[int]:
-    """Parse DD/MM/YY, DD/MM/YYYY, or YYMMDD into integer YYMMDD"""
+    """Parse DD/MM/YY, DD/MM/YYYY, YYYY-MM-DD, or YYMMDD into integer YYMMDD"""
     if not isinstance(date_str, str) or not date_str.strip():
         return None
-    s = date_str.strip().replace("-", "/").replace(".", "/")
+    s = date_str.strip().replace("-", "/")
     parts = s.split("/")
     if len(parts) == 3:
-        d, m, y = parts[0].zfill(2), parts[1].zfill(2), parts[2]
-        if len(y) == 4:
-            y = y[-2:]
-        return int(f"{y.zfill(2)}{m}{d}")
-    if s.isdigit() and len(s) == 6:
-        return int(s)
+        if len(parts[0]) == 4:  # YYYY/MM/DD
+            yyyy, mm, dd = parts[0], parts[1].zfill(2), parts[2].zfill(2)
+            return int(f"{yyyy[-2:]}{mm}{dd}")
+        else:  # DD/MM/YY or DD/MM/YYYY
+            dd, mm, y = parts[0].zfill(2), parts[1].zfill(2), parts[2]
+            if len(y) == 4:
+                y = y[-2:]
+            return int(f"{y.zfill(2)}{mm}{dd}")
+    clean = s.replace("/", "").replace(".", "")
+    if clean.isdigit() and len(clean) == 6:
+        return int(clean)
     return None
+
 
 
 # ─── Lookup: Chassis / Frame Numbers (BIKSTY) ─────────────────────────────────
@@ -388,57 +394,115 @@ def get_po_outstanding(
     vendor: Optional[str] = Query(None),
     po_no: Optional[int] = Query(None),
     account_type: Optional[str] = Query(None),
+    company: Optional[str] = Query(None),
     branch: Optional[str] = Query(None),
+    dept: Optional[str] = Query(None),
     car_flag: Optional[str] = Query(None),
     frame: Optional[str] = Query(None),
+    receipt_status: Optional[str] = Query("ALL", description="ALL, OUTSTANDING, RECEIVED"),
+    date_from: Optional[str] = Query(None),
+    date_to: Optional[str] = Query(None),
     db: Session = Depends(get_db),
 ):
     """
-    P.O. Outstanding List (F2 - SCRDA02)
+    P.O. Outstanding & Status List (F2 - SCRDA02)
+    Unified across BIKOT3 (PO Header) and BIKOM3 (PO Line Items)
+    Supports receipt status filter (ALL, OUTSTANDING, RECEIVED) and Date Range (date_from, date_to).
     """
     target_vendor = (vdno or (vendor if isinstance(vendor, str) else "") or "").strip().upper()
-    conditions = ['("QO1OM3" > COALESCE("QR1OM3", 0) OR "QO2OM3" > COALESCE("QR2OM3", 0))']
+    conditions = ["1=1"]
     params: Dict[str, Any] = {}
 
     if target_vendor and target_vendor != "ALL":
-        conditions.append('TRIM("VNOOM3") = :vendor')
+        conditions.append('TRIM(item.vendor_code) = :vendor')
         params["vendor"] = target_vendor
 
     if isinstance(po_no, int):
-        conditions.append('"ORDOM3" = :po_no')
+        conditions.append('item.po_no = :po_no')
         params["po_no"] = po_no
 
-    if isinstance(account_type, str) and account_type.strip() and account_type != "ALL":
-        conditions.append('TRIM("CMPOM3" || "DEPOM3") = :acct OR TRIM("DEPOM3") = :acct')
-        params["acct"] = account_type.strip()
+    if isinstance(company, str) and company.strip() and company != "ALL":
+        conditions.append('TRIM(item.company_code) = :cmp')
+        params["cmp"] = company.strip()
 
     if isinstance(branch, str) and branch.strip() and branch != "ALL":
-        conditions.append('TRIM("BRNOM3") = :branch')
+        conditions.append('TRIM(item.branch_code) = :branch')
         params["branch"] = branch.strip()
 
+    if isinstance(dept, str) and dept.strip() and dept != "ALL":
+        conditions.append('TRIM(item.dept_code) = :dep')
+        params["dep"] = dept.strip()
+
+    if isinstance(account_type, str) and account_type.strip() and account_type != "ALL":
+        conditions.append('(TRIM(item.account_type) = :acct OR TRIM(item.dept_code) = :acct)')
+        params["acct"] = account_type.strip()
+
     if isinstance(frame, str) and frame.strip():
-        conditions.append('TRIM("SEROM3") ILIKE :frame')
+        conditions.append('item.serial_no ILIKE :frame')
         params["frame"] = f"%{frame.strip()}%"
+
+    # Date range filters (AS/400 YYMMDD)
+    if isinstance(date_from, str) and date_from.strip():
+        df_num = parse_date_to_as400(date_from)
+        if df_num:
+            conditions.append('item.po_date >= :df_num')
+            params["df_num"] = df_num
+
+    if isinstance(date_to, str) and date_to.strip():
+        dt_num = parse_date_to_as400(date_to)
+        if dt_num:
+            conditions.append('item.po_date <= :dt_num')
+            params["dt_num"] = dt_num
+
+    # Receipt status filter: ALL (default), OUTSTANDING (ค้างรับ), RECEIVED (รับแล้ว)
+    status_mode = (receipt_status or "ALL").strip().upper()
+    if status_mode == "OUTSTANDING":
+        conditions.append('(item.balance_qty1 > 0 OR item.balance_qty2 > 0)')
+    elif status_mode == "RECEIVED":
+        conditions.append('(item.balance_qty1 <= 0 AND item.balance_qty2 <= 0 AND (item.po_qty1 > 0 OR item.rec_qty1 > 0))')
 
     where_clause = " AND ".join(conditions)
 
     sql = text(f"""
+        WITH po_items AS (
+            SELECT 
+                COALESCE(NULLIF(TRIM(om3."CMPOM3"), ''), TRIM(ot3."CMPOT3"), '') || COALESCE(NULLIF(TRIM(om3."DEPOM3"), ''), TRIM(ot3."DEPOT3"), '') AS account_type,
+                COALESCE(NULLIF(TRIM(om3."CMPOM3"), ''), TRIM(ot3."CMPOT3"), '') AS company_code,
+                COALESCE(NULLIF(TRIM(om3."BRNOM3"), ''), TRIM(ot3."BRNOT3"), '') AS branch_code,
+                COALESCE(NULLIF(TRIM(om3."DEPOM3"), ''), TRIM(ot3."DEPOT3"), '') AS dept_code,
+                COALESCE(om3."ORDOM3", ot3."ORDOT3") AS po_no,
+                COALESCE(om3."ODTOM3", ot3."ODTOT3") AS po_date,
+                COALESCE(NULLIF(TRIM(om3."VNOOM3"), ''), TRIM(ot3."VNOOT3"), '') AS vendor_code,
+                COALESCE(NULLIF(TRIM(om3."SEROM3"), ''), TRIM(ot3."SEROT3"), '') AS serial_no,
+                COALESCE(NULLIF(TRIM(om3."PRDOM3"), ''), TRIM(ot3."PRDOT3"), '') AS product_code,
+                COALESCE(om3."QO1OM3", ot3."QO1OT3", 0) AS po_qty1,
+                COALESCE(om3."QO2OM3", ot3."QO2OT3", 0) AS po_qty2,
+                COALESCE(om3."QR1OM3", ot3."QR1OT3", 0) AS rec_qty1,
+                COALESCE(om3."QR2OM3", ot3."QR2OT3", 0) AS rec_qty2,
+                (COALESCE(om3."QO1OM3", ot3."QO1OT3", 0) - COALESCE(om3."QR1OM3", ot3."QR1OT3", 0)) AS balance_qty1,
+                (COALESCE(om3."QO2OM3", ot3."QO2OT3", 0) - COALESCE(om3."QR2OM3", ot3."QR2OT3", 0)) AS balance_qty2,
+                COALESCE(om3."UC1OM3", ot3."UC1OT3", 0) AS unit_cost1
+            FROM iszdta."BIKOM3" om3
+            FULL OUTER JOIN iszdta."BIKOT3" ot3 ON om3."ORDOM3" = ot3."ORDOT3" AND om3."SEQOM3" = ot3."SEQOT3"
+        )
         SELECT 
-            TRIM("CMPOM3" || "DEPOM3") AS account_type,
-            "ORDOM3" AS po_no,
-            "ODTOM3" AS po_date,
-            TRIM("VNOOM3") AS vendor_code,
-            TRIM("SEROM3") AS serial_no,
-            TRIM("PRDOM3") AS product_code,
-            COALESCE("QO1OM3", 0) AS po_qty1,
-            COALESCE("QO2OM3", 0) AS po_qty2,
-            (COALESCE("QO1OM3", 0) - COALESCE("QR1OM3", 0)) AS balance_qty1,
-            (COALESCE("QO2OM3", 0) - COALESCE("QR2OM3", 0)) AS balance_qty2,
-            COALESCE("UC1OM3", 0) AS unit_cost1
-        FROM iszdta."BIKOM3"
+            item.account_type,
+            item.po_no,
+            item.po_date,
+            item.vendor_code,
+            item.serial_no,
+            item.product_code,
+            item.po_qty1,
+            item.po_qty2,
+            item.rec_qty1,
+            item.rec_qty2,
+            item.balance_qty1,
+            item.balance_qty2,
+            item.unit_cost1
+        FROM po_items item
         WHERE {where_clause}
-        ORDER BY "ODTOM3" DESC, "ORDOM3" DESC
-        LIMIT 200
+        ORDER BY item.po_date DESC, item.po_no DESC
+        LIMIT 500
     """)
 
     rows = db.execute(sql, params).mappings().fetchall()
@@ -446,7 +510,13 @@ def get_po_outstanding(
     for r in rows:
         item = dict(r)
         item["po_date_formatted"] = format_as400_date(item["po_date"])
-        item["unit_cost1"] = float(item["unit_cost1"])
+        item["unit_cost1"] = float(item["unit_cost1"] or 0)
+        item["po_qty1"] = int(item["po_qty1"] or 0)
+        item["po_qty2"] = int(item["po_qty2"] or 0)
+        item["rec_qty1"] = int(item["rec_qty1"] or 0)
+        item["rec_qty2"] = int(item["rec_qty2"] or 0)
+        item["balance_qty1"] = int(item["balance_qty1"] or 0)
+        item["balance_qty2"] = int(item["balance_qty2"] or 0)
         items.append(item)
 
     return {
@@ -454,6 +524,7 @@ def get_po_outstanding(
         "count": len(items),
         "items": items,
     }
+
 
 
 # ─── 6. F3: P.O. Statement (SCRDA03) ───────────────────────────────────────────

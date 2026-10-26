@@ -295,6 +295,7 @@ export default function APQ110CPage() {
     return `${d}/${m}/${y}`
   })
   const [filterSearch, setFilterSearch] = useState("")
+  const [filterReceiptStatus, setFilterReceiptStatus] = useState<"ALL" | "OUTSTANDING" | "RECEIVED">("ALL")
 
   const formBranches = useMemo(() => {
     let list = branches
@@ -419,16 +420,20 @@ export default function APQ110CPage() {
     }
   }, [criteriaGeneralSearch, criteriaFrame])
 
-  // Fetch F2: PO Outstanding
+  // Fetch F2: PO Outstanding & All Status
   const fetchF2POOutstanding = useCallback(async () => {
     setLoadingF2(true)
     try {
       const params = new URLSearchParams()
       if (criteriaVendorCode.trim()) params.append("vendor", criteriaVendorCode.trim())
       if (criteriaPoNo.trim()) params.append("po_no", criteriaPoNo.trim())
-      if (criteriaAccountType.trim()) params.append("account_type", criteriaAccountType.trim())
-      if (criteriaBranch.trim()) params.append("branch", criteriaBranch.trim())
+      if (filterCompany.trim() && filterCompany.trim() !== "ALL") params.append("company", filterCompany.trim())
+      if (filterBranch.trim() && filterBranch.trim() !== "ALL") params.append("branch", filterBranch.trim())
+      if (filterDept.trim() && filterDept.trim() !== "ALL") params.append("dept", filterDept.trim())
       if (criteriaFrame.trim()) params.append("frame", criteriaFrame.trim())
+      if (filterReceiptStatus) params.append("receipt_status", filterReceiptStatus)
+      if (filterDateFrom.trim()) params.append("date_from", filterDateFrom.trim())
+      if (filterDateTo.trim()) params.append("date_to", filterDateTo.trim())
 
       const res = await fetch(`${API_BASE}/api/v1/ap/po/outstanding?${params.toString()}`)
       if (res.ok) {
@@ -440,7 +445,7 @@ export default function APQ110CPage() {
     } finally {
       setLoadingF2(false)
     }
-  }, [criteriaVendorCode, criteriaPoNo, criteriaAccountType, criteriaBranch, criteriaFrame])
+  }, [criteriaVendorCode, criteriaPoNo, filterCompany, filterBranch, filterDept, criteriaFrame, filterReceiptStatus, filterDateFrom, filterDateTo])
 
   // Fetch F3: PO Statement
   const fetchF3POStatement = useCallback(async () => {
@@ -706,7 +711,9 @@ export default function APQ110CPage() {
   }, [
     activeTab,
     filterSearch,
+    filterDateFrom,
     filterDateTo,
+    filterReceiptStatus,
     filterBranch,
     fetchF1Vendors,
     fetchF2POOutstanding,
@@ -733,6 +740,7 @@ export default function APQ110CPage() {
     setCriteriaVendorName("")
     setFilterDept("ALL")
     setFilterDocCode("ALL")
+    setFilterReceiptStatus("ALL")
   }
 
   // Trigger search only when an activeTab is selected
@@ -741,6 +749,14 @@ export default function APQ110CPage() {
       handleExecuteSearch()
     }
   }, [activeTab, handleExecuteSearch])
+
+  // Auto refetch when receipt status changes on F2 tab
+  useEffect(() => {
+    if (activeTab === "F2") {
+      fetchF2POOutstanding()
+    }
+  }, [filterReceiptStatus, fetchF2POOutstanding, activeTab])
+
 
   // ── 6. Vendor Search Modal Functions (like APM110 / Image 3) ──
   const handleOpenVendorLookup = async () => {
@@ -1350,7 +1366,7 @@ export default function APQ110CPage() {
             </div>
 
             {/* ส่วนที่ 2: กรองคัสซี */}
-            <div className="flex-1 min-w-[260px] max-w-[420px] flex flex-col gap-1">
+            <div className="flex-1 min-w-[240px] max-w-[380px] flex flex-col gap-1">
               <div className="flex items-center justify-between">
                 <label className="font-semibold text-slate-700 dark:text-slate-300 text-xs flex items-center gap-1">
                   <span>เลขคัสซี / ตัวถัง (Frame No.)</span>
@@ -1398,6 +1414,26 @@ export default function APQ110CPage() {
                   </button>
                 )}
               </div>
+            </div>
+
+            {/* ส่วนที่ 3: สกรีนสถานะการรับของ (ต่อท้าย เลขคัสซี / ตัวถัง — ค่าเริ่มต้น: ทั้งหมด) */}
+            <div className="w-44 shrink-0 flex flex-col gap-1">
+              <label className="font-semibold text-slate-700 dark:text-slate-300 text-xs flex items-center justify-between">
+                <span>สถานะการรับของ</span>
+                <span className="text-[10px] text-slate-400 font-normal">P.O. Status</span>
+              </label>
+              <select
+                value={filterReceiptStatus}
+                onChange={(e) => {
+                  const val = e.target.value as "ALL" | "OUTSTANDING" | "RECEIVED"
+                  setFilterReceiptStatus(val)
+                }}
+                className="h-8 text-xs bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded px-2.5 text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-blue-500 font-semibold cursor-pointer shadow-sm"
+              >
+                <option value="ALL">ทั้งหมด (All)</option>
+                <option value="OUTSTANDING">ค้างรับ (Outstanding)</option>
+                <option value="RECEIVED">รับแล้ว (Received)</option>
+              </select>
             </div>
           </div>
         </div>
