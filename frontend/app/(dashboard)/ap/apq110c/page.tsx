@@ -904,8 +904,14 @@ export default function APQ110CPage() {
     setFilterDocCode("ALL")
     setFilterReceiptStatus("ALL")
     setCriteriaAccountType("")
+    setF1Page(1)
     setF2Page(1)
     setF3Page(1)
+    setF4Page(1)
+    setF6Page(1)
+    setF7Page(1)
+    setF10Page(1)
+    setF11Page(1)
   }
 
   // Trigger search only when an activeTab is selected
@@ -1166,6 +1172,13 @@ export default function APQ110CPage() {
     return poStatementList.slice(start, start + PAGE_SIZE)
   }, [poStatementList, f3Page])
 
+  // Pagination for F4 (Rule 12: PAGE_SIZE = 10)
+  const totalF4Pages = Math.max(1, Math.ceil(poChassisBalanceList.length / PAGE_SIZE))
+  const paginatedPOChassisBalance = useMemo(() => {
+    const start = (f4Page - 1) * PAGE_SIZE
+    return poChassisBalanceList.slice(start, start + PAGE_SIZE)
+  }, [poChassisBalanceList, f4Page])
+
   // Pagination for F6 (Rule 12: PAGE_SIZE = 10)
   const totalF6Pages = Math.max(1, Math.ceil(outstandingList.length / PAGE_SIZE))
   const paginatedOutstanding = useMemo(() => {
@@ -1179,6 +1192,20 @@ export default function APQ110CPage() {
     const start = (f7Page - 1) * PAGE_SIZE
     return statementList.slice(start, start + PAGE_SIZE)
   }, [statementList, f7Page])
+
+  // Pagination for F10 (Rule 12: PAGE_SIZE = 10)
+  const totalF10Pages = Math.max(1, Math.ceil(poChassisAmountList.length / PAGE_SIZE))
+  const paginatedPOChassisAmount = useMemo(() => {
+    const start = (f10Page - 1) * PAGE_SIZE
+    return poChassisAmountList.slice(start, start + PAGE_SIZE)
+  }, [poChassisAmountList, f10Page])
+
+  // Pagination for F11 (Rule 12: PAGE_SIZE = 10)
+  const totalF11Pages = Math.max(1, Math.ceil(chequesList.length / PAGE_SIZE))
+  const paginatedCheques = useMemo(() => {
+    const start = (f11Page - 1) * PAGE_SIZE
+    return chequesList.slice(start, start + PAGE_SIZE)
+  }, [chequesList, f11Page])
 
   // ── 8. Excel Export Handler ──
   const handleExportExcel = () => {
@@ -2209,31 +2236,68 @@ export default function APQ110CPage() {
                           กำลังค้นหายอดคงเหลือตามคัสซี...
                         </TableCell>
                       </TableRow>
-                    ) : poChassisBalanceList.length === 0 ? (
+                    ) : paginatedPOChassisBalance.length === 0 ? (
                       <TableRow>
                         <TableCell colSpan={11} className="h-32 text-center text-slate-400">
                           {criteriaFrame ? `ไม่พบข้อมูลสำหรับเลขคัสซี ${criteriaFrame}` : "กรุณากรอกเลขคัสซี (Frame No.) ในแถบค้นหาด้านบนเพื่อดูข้อมูล"}
                         </TableCell>
                       </TableRow>
                     ) : (
-                      poChassisBalanceList.map((it, idx) => (
-                        <TableRow key={idx} className="h-8 hover:bg-slate-50 dark:hover:bg-slate-800/50 divide-x divide-slate-200 dark:divide-slate-800 font-mono">
-                          <TableCell className="text-center text-slate-500">{idx + 1}</TableCell>
-                          <TableCell className="text-center font-bold">{it.account_type}</TableCell>
-                          <TableCell className="text-center font-bold text-violet-700">{it.doc_code}</TableCell>
-                          <TableCell className="text-center font-bold">{String(it.doc_po_no || "").padStart(6, "0")}</TableCell>
-                          <TableCell className="text-center">{it.doc_date_formatted}</TableCell>
-                          <TableCell className="text-center">{it.vendor_code}</TableCell>
-                          <TableCell className="text-slate-800 dark:text-slate-200">{it.product_code}</TableCell>
-                          <TableCell className="text-right">{it.po_qty1}</TableCell>
-                          <TableCell className="text-right">{it.po_qty2}</TableCell>
-                          <TableCell className="text-right font-bold text-blue-700 dark:text-blue-400">{it.balance_qty1}</TableCell>
-                          <TableCell className="text-right">{it.balance_qty2}</TableCell>
-                        </TableRow>
-                      ))
+                      paginatedPOChassisBalance.map((it, idx) => {
+                        const globalIdx = (f4Page - 1) * PAGE_SIZE + idx + 1
+                        return (
+                          <TableRow key={idx} className="h-8 hover:bg-slate-50 dark:hover:bg-slate-800/50 divide-x divide-slate-200 dark:divide-slate-800 font-mono">
+                            <TableCell className="text-center text-slate-500">{globalIdx}</TableCell>
+                            <TableCell className="text-center font-bold">{it.account_type}</TableCell>
+                            <TableCell className="text-center font-bold text-violet-700">{it.doc_code}</TableCell>
+                            <TableCell className="text-center font-bold">{String(it.doc_po_no || "").padStart(6, "0")}</TableCell>
+                            <TableCell className="text-center">{it.doc_date_formatted}</TableCell>
+                            <TableCell className="text-center">{it.vendor_code}</TableCell>
+                            <TableCell className="text-slate-800 dark:text-slate-200">{it.product_code}</TableCell>
+                            <TableCell className="text-right">{it.po_qty1}</TableCell>
+                            <TableCell className="text-right">{it.po_qty2}</TableCell>
+                            <TableCell className="text-right font-bold text-blue-700 dark:text-blue-400">{it.balance_qty1}</TableCell>
+                            <TableCell className="text-right">{it.balance_qty2}</TableCell>
+                          </TableRow>
+                        )
+                      })
                     )}
                   </TableBody>
                 </Table>
+              </div>
+
+              {/* F4 Pagination — มาตรฐานขนาด 10 แถวต่อหน้า (Rule 12: PAGE_SIZE = 10) */}
+              <div className="px-3 py-1.5 border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/60 flex items-center justify-between text-xs shrink-0">
+                <span className="text-slate-500">
+                  แสดง {poChassisBalanceList.length > 0 ? (f4Page - 1) * PAGE_SIZE + 1 : 0} ถึง {Math.min(f4Page * PAGE_SIZE, poChassisBalanceList.length)} จากทั้งหมด {poChassisBalanceList.length} รายการ (แสดงหน้าละ 10 แถว)
+                </span>
+                <div className="flex items-center gap-1.5">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={f4Page <= 1}
+                    onClick={() => setF4Page(prev => Math.max(prev - 1, 1))}
+                    className="h-7 text-xs border-slate-300"
+                  >
+                    <ChevronLeft className="w-3.5 h-3.5 mr-1" />
+                    ก่อนหน้า
+                  </Button>
+                  <span className="px-2 font-mono text-slate-700 dark:text-slate-300 font-semibold">
+                    หน้า {f4Page} / {totalF4Pages}
+                  </span>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={f4Page >= totalF4Pages}
+                    onClick={() => setF4Page(prev => Math.min(prev + 1, totalF4Pages))}
+                    className="h-7 text-xs border-slate-300"
+                  >
+                    ถัดไป
+                    <ChevronRight className="w-3.5 h-3.5 ml-1" />
+                  </Button>
+                </div>
               </div>
             </div>
           )}
@@ -2387,7 +2451,7 @@ export default function APQ110CPage() {
                       <TableHead className="py-1 px-2.5 w-24 text-center">วันครบกำหนด</TableHead>
                       <TableHead className="py-1 px-2 w-20 text-center">ประเภท</TableHead>
                       <TableHead className="py-1 px-2.5 w-28 text-center">เลขที่ใบรับ</TableHead>
-                      <TableHead className="py-1 px-2.5 w-24 text-center">วันที่รับสินค้า</TableHead>
+                      <TableHead className="py-1 px-2.5 w-24 text-center">วันที่</TableHead>
                       <TableHead className="py-1 px-2.5 w-28 text-right">ยอดหนี้</TableHead>
                       <TableHead className="py-1 px-2.5 w-28 text-right">ยอดคงค้าง</TableHead>
                     </TableRow>
@@ -2503,33 +2567,72 @@ export default function APQ110CPage() {
                           กำลังโหลดสเตทเมนต์บัญชีเจ้าหนี้...
                         </TableCell>
                       </TableRow>
-                    ) : statementList.length === 0 ? (
+                    ) : paginatedStatement.length === 0 ? (
                       <TableRow>
                         <TableCell colSpan={11} className="h-32 text-center text-slate-400">
-                          ไม่พบประวัติความเคลื่อนไหวบัญชีสำหรับเจ้าหนี้ {criteriaVendorCode}
+                          {statementList.length === 0
+                            ? `ไม่พบประวัติความเคลื่อนไหวบัญชีสำหรับเจ้าหนี้ ${criteriaVendorCode}`
+                            : "ไม่พบข้อมูลในหน้านี้"}
                         </TableCell>
                       </TableRow>
                     ) : (
-                      statementList.map((it, idx) => (
-                        <TableRow key={idx} className="h-8 hover:bg-slate-50 dark:hover:bg-slate-800/50 divide-x divide-slate-200 dark:divide-slate-800 font-mono">
-                          <TableCell className="text-center text-slate-500">{idx + 1}</TableCell>
-                          <TableCell className="text-center font-bold">{it.account_type}</TableCell>
-                          <TableCell className="text-center font-bold text-emerald-700">{it.doc_code}</TableCell>
-                          <TableCell className="font-bold text-slate-800 dark:text-slate-100">{it.doc_no}</TableCell>
-                          <TableCell className="text-center">{it.doc_date_formatted}</TableCell>
-                          <TableCell className="text-center">{it.bank_code || "-"}</TableCell>
-                          <TableCell className="text-center">{it.cheque_no || "-"}</TableCell>
-                          <TableCell className="text-center">{it.cheque_due_date_formatted || "-"}</TableCell>
-                          <TableCell className={cn("text-right font-semibold", it.dr_cr_amount < 0 ? "text-rose-600" : "text-emerald-700")}>
-                            {formatCurrency(it.dr_cr_amount)}
-                          </TableCell>
-                          <TableCell className="text-right">{formatCurrency(it.balance_amount)}</TableCell>
-                          <TableCell className="text-right font-bold text-blue-700 dark:text-blue-400">{formatCurrency(it.running_balance)}</TableCell>
-                        </TableRow>
-                      ))
+                      paginatedStatement.map((it, idx) => {
+                        const globalIdx = (f7Page - 1) * PAGE_SIZE + idx + 1
+                        return (
+                          <TableRow key={idx} className="h-8 hover:bg-slate-50 dark:hover:bg-slate-800/50 divide-x divide-slate-200 dark:divide-slate-800 font-mono">
+                            <TableCell className="text-center text-slate-500">{globalIdx}</TableCell>
+                            <TableCell className="text-center font-bold">{it.account_type}</TableCell>
+                            <TableCell className="text-center font-bold text-emerald-700">{it.doc_code}</TableCell>
+                            <TableCell className="font-bold text-slate-800 dark:text-slate-100">{it.doc_no}</TableCell>
+                            <TableCell className="text-center">{it.doc_date_formatted}</TableCell>
+                            <TableCell className="text-center">{it.bank_code || "-"}</TableCell>
+                            <TableCell className="text-center">{it.cheque_no || "-"}</TableCell>
+                            <TableCell className="text-center">{it.cheque_due_date_formatted || "-"}</TableCell>
+                            <TableCell className={cn("text-right font-semibold", it.dr_cr_amount < 0 ? "text-rose-600" : "text-emerald-700")}>
+                              {formatCurrency(it.dr_cr_amount)}
+                            </TableCell>
+                            <TableCell className="text-right">{formatCurrency(it.balance_amount)}</TableCell>
+                            <TableCell className="text-right font-bold text-blue-700 dark:text-blue-400">{formatCurrency(it.running_balance)}</TableCell>
+                          </TableRow>
+                        )
+                      })
                     )}
                   </TableBody>
                 </Table>
+              </div>
+
+              {/* F7 Pagination — มาตรฐานขนาด 10 แถวต่อหน้า (Rule 12: PAGE_SIZE = 10) */}
+              <div className="px-3 py-1.5 border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/60 flex items-center justify-between text-xs shrink-0">
+                <span className="text-slate-500">
+                  แสดง {statementList.length > 0 ? (f7Page - 1) * PAGE_SIZE + 1 : 0} ถึง {Math.min(f7Page * PAGE_SIZE, statementList.length)} จากทั้งหมด {statementList.length} รายการ (แสดงหน้าละ 10 แถว)
+                </span>
+                <div className="flex items-center gap-1.5">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={f7Page <= 1}
+                    onClick={() => setF7Page(prev => Math.max(prev - 1, 1))}
+                    className="h-7 text-xs border-slate-300"
+                  >
+                    <ChevronLeft className="w-3.5 h-3.5 mr-1" />
+                    ก่อนหน้า
+                  </Button>
+                  <span className="px-2 font-mono text-slate-700 dark:text-slate-300 font-semibold">
+                    หน้า {f7Page} / {totalF7Pages}
+                  </span>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={f7Page >= totalF7Pages}
+                    onClick={() => setF7Page(prev => Math.min(prev + 1, totalF7Pages))}
+                    className="h-7 text-xs border-slate-300"
+                  >
+                    ถัดไป
+                    <ChevronRight className="w-3.5 h-3.5 ml-1" />
+                  </Button>
+                </div>
               </div>
             </div>
           )}
@@ -2771,28 +2874,31 @@ export default function APQ110CPage() {
                           กำลังค้นหายอดเงินและต้นทุนตามคัสซี...
                         </TableCell>
                       </TableRow>
-                    ) : poChassisAmountList.length === 0 ? (
+                    ) : paginatedPOChassisAmount.length === 0 ? (
                       <TableRow>
                         <TableCell colSpan={11} className="h-32 text-center text-slate-400">
                           {criteriaFrame ? `ไม่พบข้อมูลสำหรับเลขคัสซี ${criteriaFrame}` : "กรุณากรอกเลขคัสซี (Frame No.) ในแถบค้นหาด้านบนเพื่อดูข้อมูล"}
                         </TableCell>
                       </TableRow>
                     ) : (
-                      poChassisAmountList.map((it, idx) => (
-                        <TableRow key={idx} className="h-8 hover:bg-slate-50 dark:hover:bg-slate-800/50 divide-x divide-slate-200 dark:divide-slate-800 font-mono">
-                          <TableCell className="text-center text-slate-500">{idx + 1}</TableCell>
-                          <TableCell className="text-center font-bold text-pink-700">{it.doc_code}</TableCell>
-                          <TableCell className="text-center font-bold">{String(it.doc_po_no || "").padStart(6, "0")}</TableCell>
-                          <TableCell className="text-center">{it.doc_date_formatted}</TableCell>
-                          <TableCell className="font-sans text-slate-800 dark:text-slate-100 font-medium">{it.product_name}</TableCell>
-                          <TableCell className="text-right">{it.po_qty1}</TableCell>
-                          <TableCell className="text-right">{it.po_qty2}</TableCell>
-                          <TableCell className="text-right">{formatCurrency(it.unit_cost)}</TableCell>
-                          <TableCell className="text-right font-bold text-slate-900 dark:text-slate-50">{formatCurrency(it.amount)}</TableCell>
-                          <TableCell className="text-right font-bold text-blue-700 dark:text-blue-400">{it.balance_qty1}</TableCell>
-                          <TableCell className="text-right">{it.balance_qty2}</TableCell>
-                        </TableRow>
-                      ))
+                      paginatedPOChassisAmount.map((it, idx) => {
+                        const globalIdx = (f10Page - 1) * PAGE_SIZE + idx + 1
+                        return (
+                          <TableRow key={idx} className="h-8 hover:bg-slate-50 dark:hover:bg-slate-800/50 divide-x divide-slate-200 dark:divide-slate-800 font-mono">
+                            <TableCell className="text-center text-slate-500">{globalIdx}</TableCell>
+                            <TableCell className="text-center font-bold text-pink-700">{it.doc_code}</TableCell>
+                            <TableCell className="text-center font-bold">{String(it.doc_po_no || "").padStart(6, "0")}</TableCell>
+                            <TableCell className="text-center">{it.doc_date_formatted}</TableCell>
+                            <TableCell className="font-sans text-slate-800 dark:text-slate-100 font-medium">{it.product_name}</TableCell>
+                            <TableCell className="text-right">{it.po_qty1}</TableCell>
+                            <TableCell className="text-right">{it.po_qty2}</TableCell>
+                            <TableCell className="text-right">{formatCurrency(it.unit_cost)}</TableCell>
+                            <TableCell className="text-right font-bold text-slate-900 dark:text-slate-50">{formatCurrency(it.amount)}</TableCell>
+                            <TableCell className="text-right font-bold text-blue-700 dark:text-blue-400">{it.balance_qty1}</TableCell>
+                            <TableCell className="text-right">{it.balance_qty2}</TableCell>
+                          </TableRow>
+                        )
+                      })
                     )}
                   </TableBody>
                   <TableFooter className="sticky bottom-0 bg-slate-100 dark:bg-slate-800 border-t-2 border-slate-300 dark:border-slate-700 font-mono font-bold text-xs">
@@ -2807,6 +2913,40 @@ export default function APQ110CPage() {
                     </TableRow>
                   </TableFooter>
                 </Table>
+              </div>
+
+              {/* F10 Pagination — มาตรฐานขนาด 10 แถวต่อหน้า (Rule 12: PAGE_SIZE = 10) */}
+              <div className="px-3 py-1.5 border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/60 flex items-center justify-between text-xs shrink-0">
+                <span className="text-slate-500">
+                  แสดง {poChassisAmountList.length > 0 ? (f10Page - 1) * PAGE_SIZE + 1 : 0} ถึง {Math.min(f10Page * PAGE_SIZE, poChassisAmountList.length)} จากทั้งหมด {poChassisAmountList.length} รายการ (แสดงหน้าละ 10 แถว)
+                </span>
+                <div className="flex items-center gap-1.5">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={f10Page <= 1}
+                    onClick={() => setF10Page(prev => Math.max(prev - 1, 1))}
+                    className="h-7 text-xs border-slate-300"
+                  >
+                    <ChevronLeft className="w-3.5 h-3.5 mr-1" />
+                    ก่อนหน้า
+                  </Button>
+                  <span className="px-2 font-mono text-slate-700 dark:text-slate-300 font-semibold">
+                    หน้า {f10Page} / {totalF10Pages}
+                  </span>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={f10Page >= totalF10Pages}
+                    onClick={() => setF10Page(prev => Math.min(prev + 1, totalF10Pages))}
+                    className="h-7 text-xs border-slate-300"
+                  >
+                    ถัดไป
+                    <ChevronRight className="w-3.5 h-3.5 ml-1" />
+                  </Button>
+                </div>
               </div>
             </div>
           )}
@@ -2839,32 +2979,35 @@ export default function APQ110CPage() {
                           กำลังโหลดรายการเช็คตามวันครบกำหนด...
                         </TableCell>
                       </TableRow>
-                    ) : chequesList.length === 0 ? (
+                    ) : paginatedCheques.length === 0 ? (
                       <TableRow>
                         <TableCell colSpan={11} className="h-32 text-center text-slate-400">
-                          ไม่พบรายการเช็คตามเงื่อนไขที่ระบุ
+                          {chequesList.length === 0 ? "ไม่พบรายการเช็คตามเงื่อนไขที่ระบุ" : "ไม่พบข้อมูลในหน้านี้"}
                         </TableCell>
                       </TableRow>
                     ) : (
-                      chequesList.map((it, idx) => (
-                        <TableRow key={idx} className="h-8 hover:bg-slate-50 dark:hover:bg-slate-800/50 divide-x divide-slate-200 dark:divide-slate-800 font-mono">
-                          <TableCell className="text-center text-slate-500">{idx + 1}</TableCell>
-                          <TableCell className="text-center font-bold text-teal-700 dark:text-teal-400">{it.due_date_formatted || "-"}</TableCell>
-                          <TableCell className="text-center">
-                            <span className="font-semibold text-slate-700 dark:text-slate-300">
-                              {it.status_code || it.process_code || "-"}
-                            </span>
-                          </TableCell>
-                          <TableCell className="text-center font-bold">{it.bank_code || "-"}</TableCell>
-                          <TableCell className="text-center font-bold text-blue-700 dark:text-blue-400">{it.cheque_no || "-"}</TableCell>
-                          <TableCell className="text-center">{it.doc_code}</TableCell>
-                          <TableCell className="font-bold text-slate-800 dark:text-slate-100">{it.doc_no}</TableCell>
-                          <TableCell className="text-center">{it.doc_date_formatted}</TableCell>
-                          <TableCell className="text-center">{it.account_type || "-"}</TableCell>
-                          <TableCell className="text-center">{it.vendor_code}</TableCell>
-                          <TableCell className="text-right font-bold text-slate-900 dark:text-slate-50">{formatCurrency(it.cheque_amount)}</TableCell>
-                        </TableRow>
-                      ))
+                      paginatedCheques.map((it, idx) => {
+                        const globalIdx = (f11Page - 1) * PAGE_SIZE + idx + 1
+                        return (
+                          <TableRow key={idx} className="h-8 hover:bg-slate-50 dark:hover:bg-slate-800/50 divide-x divide-slate-200 dark:divide-slate-800 font-mono">
+                            <TableCell className="text-center text-slate-500">{globalIdx}</TableCell>
+                            <TableCell className="text-center font-bold text-teal-700 dark:text-teal-400">{it.due_date_formatted || "-"}</TableCell>
+                            <TableCell className="text-center">
+                              <span className="font-semibold text-slate-700 dark:text-slate-300">
+                                {it.status_code || it.process_code || "-"}
+                              </span>
+                            </TableCell>
+                            <TableCell className="text-center font-bold">{it.bank_code || "-"}</TableCell>
+                            <TableCell className="text-center font-bold text-blue-700 dark:text-blue-400">{it.cheque_no || "-"}</TableCell>
+                            <TableCell className="text-center">{it.doc_code}</TableCell>
+                            <TableCell className="font-bold text-slate-800 dark:text-slate-100">{it.doc_no}</TableCell>
+                            <TableCell className="text-center">{it.doc_date_formatted}</TableCell>
+                            <TableCell className="text-center">{it.account_type || "-"}</TableCell>
+                            <TableCell className="text-center">{it.vendor_code}</TableCell>
+                            <TableCell className="text-right font-bold text-slate-900 dark:text-slate-50">{formatCurrency(it.cheque_amount)}</TableCell>
+                          </TableRow>
+                        )
+                      })
                     )}
                   </TableBody>
                   <TableFooter className="sticky bottom-0 bg-slate-100 dark:bg-slate-800 border-t-2 border-slate-300 dark:border-slate-700 font-mono font-bold text-xs">
@@ -2878,6 +3021,40 @@ export default function APQ110CPage() {
                     </TableRow>
                   </TableFooter>
                 </Table>
+              </div>
+
+              {/* F11 Pagination — มาตรฐานขนาด 10 แถวต่อหน้า (Rule 12: PAGE_SIZE = 10) */}
+              <div className="px-3 py-1.5 border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/60 flex items-center justify-between text-xs shrink-0">
+                <span className="text-slate-500">
+                  แสดง {chequesList.length > 0 ? (f11Page - 1) * PAGE_SIZE + 1 : 0} ถึง {Math.min(f11Page * PAGE_SIZE, chequesList.length)} จากทั้งหมด {chequesList.length} รายการ (แสดงหน้าละ 10 แถว)
+                </span>
+                <div className="flex items-center gap-1.5">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={f11Page <= 1}
+                    onClick={() => setF11Page(prev => Math.max(prev - 1, 1))}
+                    className="h-7 text-xs border-slate-300"
+                  >
+                    <ChevronLeft className="w-3.5 h-3.5 mr-1" />
+                    ก่อนหน้า
+                  </Button>
+                  <span className="px-2 font-mono text-slate-700 dark:text-slate-300 font-semibold">
+                    หน้า {f11Page} / {totalF11Pages}
+                  </span>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={f11Page >= totalF11Pages}
+                    onClick={() => setF11Page(prev => Math.min(prev + 1, totalF11Pages))}
+                    className="h-7 text-xs border-slate-300"
+                  >
+                    ถัดไป
+                    <ChevronRight className="w-3.5 h-3.5 ml-1" />
+                  </Button>
+                </div>
               </div>
             </div>
           )}
