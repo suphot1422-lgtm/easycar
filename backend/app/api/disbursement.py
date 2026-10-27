@@ -3553,8 +3553,22 @@ def create_apm270c_payment(req: APM270PaymentCreateRequest, db: Session = Depend
         elif req.voucher_no:
             ref_inv_no = str(req.voucher_no).strip()
 
-        # Clean up existing records and revert BIKRT3 if editing/updating an existing payment voucher
+        # Clean up existing records and revert BIKRT3 & BIKYM1 if editing/updating an existing payment voucher
         if p_no:
+            # Revert BIKYM1 balance for previously deducted invoices
+            prev_invs = db.execute(text("""
+                SELECT TRIM("RDNRT3") AS inv_no, COALESCE("AMTRT3", 0) AS amt, TRIM("VNORT3") AS vno
+                FROM iszdta."BIKRT3"
+                WHERE "RGDRT3" = :p_no AND "RDNRT3" IS NOT NULL AND TRIM("RDNRT3") != ''
+            """), {"p_no": p_no}).mappings().fetchall()
+            for pi in prev_invs:
+                if pi["inv_no"]:
+                    db.execute(text("""
+                        UPDATE iszdta."BIKYM1"
+                        SET "BALYM1" = LEAST(COALESCE("AMTYM1", 0), COALESCE("BALYM1", 0) + :amt)
+                        WHERE TRIM("VNOYM1") = :vno AND TRIM("DNOYM1") = :inv_no
+                    """), {"amt": float(pi["amt"]), "vno": pi["vno"], "inv_no": pi["inv_no"]})
+
             db.execute(text('DELETE FROM iszdta."BIKRT1" WHERE "DNORT1" = :p_no'), {"p_no": p_no})
             db.execute(text('DELETE FROM iszdta."BIKYM2" WHERE "DNOYM2" = :p_no'), {"p_no": p_no})
             db.execute(text('DELETE FROM iszdta."GSKGT1" WHERE "DCDGT1" = \'402\' AND "DNOGT1" = :p_no'), {"p_no": p_no})
@@ -3725,6 +3739,22 @@ def create_apm270c_payment(req: APM270PaymentCreateRequest, db: Session = Depend
                             "inv_no": inv.invoice_no.strip()
                         })
 
+        # 5. Update BIKYM1 (A/P Outstanding: deduct BALYM1 by payment amount per AS/400 APM270 line 1888-1893)
+        if req.invoices:
+            for inv in req.invoices:
+                if inv.invoice_no and getattr(inv, "selected", True):
+                    pay_amt = float(inv.amount_to_pay if inv.amount_to_pay > 0 else (inv.invoice_amount or 0))
+                    if pay_amt > 0:
+                        db.execute(text("""
+                            UPDATE iszdta."BIKYM1"
+                            SET "BALYM1" = GREATEST(0, COALESCE("BALYM1", 0) - :pay_amt)
+                            WHERE TRIM("VNOYM1") = :vno AND TRIM("DNOYM1") = :inv_no
+                        """), {
+                            "pay_amt": pay_amt,
+                            "vno": (req.vendor_code or "").strip(),
+                            "inv_no": inv.invoice_no.strip()
+                        })
+
         db.commit()
         return {"status": "success", "payment_no": p_no, "message": f"จัดทำใบจ่ายเงินเลขที่ {p_no} เรียบร้อยแล้ว"}
 
@@ -3776,6 +3806,20 @@ def cancel_apm270c_payment(
 
         db.execute(text("UPDATE iszdta.\"GSKGT1\" SET \"STSGT1\" = 'I' WHERE \"DCDGT1\" = '402' AND \"DNOGT1\" = :p_no"), {"p_no": payment_no})
         db.execute(text("UPDATE iszdta.\"BIKYM2\" SET \"STSYM2\" = 'I' WHERE \"DNOYM2\" = :p_no"), {"p_no": payment_no})
+        # Revert BIKYM1 balance for invoices tied to this payment voucher
+        tied_invs = db.execute(text("""
+            SELECT TRIM("RDNRT3") AS inv_no, COALESCE("AMTRT3", 0) AS amt, TRIM("VNORT3") AS vno
+            FROM iszdta."BIKRT3"
+            WHERE "RGDRT3" = :p_no AND "RDNRT3" IS NOT NULL AND TRIM("RDNRT3") != ''
+        """), {"p_no": payment_no}).mappings().fetchall()
+        for ti in tied_invs:
+            if ti["inv_no"]:
+                db.execute(text("""
+                    UPDATE iszdta."BIKYM1"
+                    SET "BALYM1" = LEAST(COALESCE("AMTYM1", 0), COALESCE("BALYM1", 0) + :amt)
+                    WHERE TRIM("VNOYM1") = :vno AND TRIM("DNOYM1") = :inv_no
+                """), {"amt": float(ti["amt"]), "vno": ti["vno"], "inv_no": ti["inv_no"]})
+
         db.execute(text("""
             UPDATE iszdta."BIKRT3"
             SET "TCFRT3" = 'N', "RGDRT3" = 0, "RGCRT3" = NULL, "RGSRT3" = 0, "NOTRT3" = '', "BAKRT3" = ''
