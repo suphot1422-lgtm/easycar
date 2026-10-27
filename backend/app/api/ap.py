@@ -478,6 +478,7 @@ def get_ap_statement(
         inv_no = inv["doc_no"]
         inv_amt = float(inv["dr_cr_amount"])
         inv_bal = float(inv["balance_amount"])
+        has_matched_pays = inv_no in payments_by_ref and len(payments_by_ref[inv_no]) > 0
 
         inv_formatted = {
             "status": inv.get("status") or "A",
@@ -493,20 +494,24 @@ def get_ap_statement(
             "cheque_no": inv.get("cheque_no"),
             "cheque_due_date_formatted": format_as400_date(inv.get("doc_due_date") or inv.get("cheque_due_date")),
             "dr_cr_amount": inv_amt,
-            "balance_amount": inv_bal,
+            "doc_amount": inv_amt,
+            "paid_amount": None,
+            "balance_amount": None if has_matched_pays else inv_bal,
         }
         running_balance += inv_amt
         inv_formatted["running_balance"] = round(running_balance, 2)
         items.append(inv_formatted)
 
         # Append matching payments immediately under this invoice (AS/400 APQ110 SCRDA05)
-        if inv_no in payments_by_ref:
+        if has_matched_pays:
             matched_pays = payments_by_ref.pop(inv_no)
             rem_bal = inv_amt
-            for pay in matched_pays:
+            for idx_p, pay in enumerate(matched_pays):
                 p_amt = float(pay["payment_amount"])
                 rem_bal = max(0.0, rem_bal - p_amt)
                 running_balance -= p_amt
+                is_last_pay = (idx_p == len(matched_pays) - 1)
+                final_bal = 0.0 if (inv_bal == 0.0 or is_last_pay and rem_bal == 0.0) else rem_bal
                 pay_formatted = {
                     "status": pay.get("status") or "A",
                     "vendor_code": pay.get("vendor_code") or code,
@@ -521,7 +526,9 @@ def get_ap_statement(
                     "cheque_no": pay.get("cheque_no"),
                     "cheque_due_date_formatted": format_as400_date(pay.get("cheque_due_date")),
                     "dr_cr_amount": -p_amt,
-                    "balance_amount": round(rem_bal if inv_bal == 0.0 else inv_bal, 2),
+                    "doc_amount": None,
+                    "paid_amount": p_amt,
+                    "balance_amount": round(final_bal, 2),
                     "running_balance": round(running_balance, 2),
                 }
                 items.append(pay_formatted)
@@ -549,6 +556,8 @@ def get_ap_statement(
             "cheque_no": pay.get("cheque_no"),
             "cheque_due_date_formatted": format_as400_date(pay.get("cheque_due_date")),
             "dr_cr_amount": -p_amt,
+            "doc_amount": None,
+            "paid_amount": p_amt,
             "balance_amount": 0.0,
             "running_balance": round(running_balance, 2),
         }

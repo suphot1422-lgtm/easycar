@@ -197,7 +197,9 @@ interface StatementItem {
   cheque_no: string | null
   cheque_due_date_formatted: string
   dr_cr_amount: number
-  balance_amount: number
+  doc_amount?: number | null
+  paid_amount?: number | null
+  balance_amount?: number | null
   running_balance: number
 }
 
@@ -2554,9 +2556,9 @@ export default function APQ110CPage() {
                       <TableHead className="py-1 px-2 w-16 text-center">ธนาคาร</TableHead>
                       <TableHead className="py-1 px-2.5 w-24 text-center">เลขที่เช็ค</TableHead>
                       <TableHead className="py-1 px-2.5 w-24 text-center">วันที่เช็ค</TableHead>
-                      <TableHead className="py-1 px-2.5 w-28 text-right">ยอดเงิน Dr./Cr.</TableHead>
+                      <TableHead className="py-1 px-2.5 w-28 text-right">ยอดเงิน</TableHead>
+                      <TableHead className="py-1 px-2.5 w-28 text-right">รับ/จ่าย</TableHead>
                       <TableHead className="py-1 px-2.5 w-28 text-right">ยอดคงเหลือ</TableHead>
-                      <TableHead className="py-1 px-2.5 w-28 text-right">ยอดสะสม (Running)</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody className="text-xs divide-y divide-slate-200 dark:divide-slate-800">
@@ -2600,13 +2602,15 @@ export default function APQ110CPage() {
                             <TableCell className="text-center font-semibold text-slate-700 dark:text-slate-300">{it.bank_code || "-"}</TableCell>
                             <TableCell className="text-center font-mono text-slate-700 dark:text-slate-300">{it.cheque_no || "-"}</TableCell>
                             <TableCell className="text-center text-slate-600 dark:text-slate-400">{it.cheque_due_date_formatted || "-"}</TableCell>
-                            <TableCell className={cn("text-right font-semibold", it.dr_cr_amount < 0 ? "text-rose-600 dark:text-rose-400" : "text-emerald-700 dark:text-emerald-400")}>
-                              {formatCurrency(it.dr_cr_amount)}
+                            <TableCell className="text-right font-semibold text-slate-800 dark:text-slate-100">
+                              {it.doc_amount != null ? formatCurrency(it.doc_amount) : ""}
+                            </TableCell>
+                            <TableCell className={cn("text-right font-semibold", it.paid_amount != null ? "text-blue-700 dark:text-blue-400" : "")}>
+                              {it.paid_amount != null ? formatCurrency(it.paid_amount) : ""}
                             </TableCell>
                             <TableCell className={cn("text-right font-semibold", it.balance_amount === 0 ? "text-emerald-600 dark:text-emerald-400 font-bold" : "text-slate-800 dark:text-slate-100")}>
-                              {formatCurrency(it.balance_amount)}
+                              {it.balance_amount != null ? formatCurrency(it.balance_amount) : ""}
                             </TableCell>
-                            <TableCell className="text-right font-bold text-blue-700 dark:text-blue-400">{formatCurrency(it.running_balance)}</TableCell>
                           </TableRow>
                         )
                       })
