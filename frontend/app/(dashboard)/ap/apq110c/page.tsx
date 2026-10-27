@@ -2549,9 +2549,8 @@ export default function APQ110CPage() {
                   <TableHeader className="sticky top-0 z-10 bg-slate-100 dark:bg-slate-800 border-b border-slate-300 dark:border-slate-700 shadow-sm">
                     <TableRow className="h-8 text-[11px] text-slate-700 dark:text-slate-300 font-semibold uppercase divide-x divide-slate-200 dark:divide-slate-700">
                       <TableHead className="py-1 px-2 w-12 text-center">#</TableHead>
-                      <TableHead className="py-1 px-2 w-20 text-center">สมุดบัญชี</TableHead>
                       <TableHead className="py-1 px-2 w-16 text-center">ประเภท</TableHead>
-                      <TableHead className="py-1 px-2.5 min-w-[140px]">เลขที่เอกสาร</TableHead>
+                      <TableHead className="py-1 px-2.5 min-w-[140px] text-center">เลขที่เอกสาร</TableHead>
                       <TableHead className="py-1 px-2.5 w-24 text-center">วันที่เอกสาร</TableHead>
                       <TableHead className="py-1 px-2 w-16 text-center">ธนาคาร</TableHead>
                       <TableHead className="py-1 px-2.5 w-24 text-center">เลขที่เช็ค</TableHead>
@@ -2564,14 +2563,14 @@ export default function APQ110CPage() {
                   <TableBody className="text-xs divide-y divide-slate-200 dark:divide-slate-800">
                     {loadingF7 ? (
                       <TableRow>
-                        <TableCell colSpan={11} className="h-32 text-center text-slate-400">
+                        <TableCell colSpan={10} className="h-32 text-center text-slate-400">
                           <RefreshCw className="w-5 h-5 animate-spin mx-auto mb-2 text-emerald-600" />
                           กำลังโหลดสเตทเมนต์บัญชีเจ้าหนี้...
                         </TableCell>
                       </TableRow>
                     ) : paginatedStatement.length === 0 ? (
                       <TableRow>
-                        <TableCell colSpan={11} className="h-32 text-center text-slate-400">
+                        <TableCell colSpan={10} className="h-32 text-center text-slate-400">
                           {statementList.length === 0
                             ? `ไม่พบประวัติความเคลื่อนไหวบัญชีสำหรับเจ้าหนี้ ${criteriaVendorCode}`
                             : "ไม่พบข้อมูลในหน้านี้"}
@@ -2590,7 +2589,6 @@ export default function APQ110CPage() {
                             )}
                           >
                             <TableCell className="text-center text-slate-500">{globalIdx}</TableCell>
-                            <TableCell className="text-center font-bold text-slate-700 dark:text-slate-300">{it.account_type}</TableCell>
                             <TableCell className={cn("text-center font-bold", isPay ? "text-blue-700 dark:text-blue-400" : "text-emerald-700 dark:text-emerald-400")}>
                               {it.doc_code}
                             </TableCell>
