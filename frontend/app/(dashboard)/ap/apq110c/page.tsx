@@ -2476,13 +2476,13 @@ export default function APQ110CPage() {
                         return (
                           <TableRow key={idx} className="h-8 hover:bg-slate-50 dark:hover:bg-slate-800/50 divide-x divide-slate-200 dark:divide-slate-800 font-mono">
                             <TableCell className="text-center text-slate-500">{globalIdx}</TableCell>
-                            <TableCell className="text-center font-bold text-blue-700 dark:text-blue-400">{it.doc_code_abbr || it.doc_code}</TableCell>
+                            <TableCell className="text-center font-bold text-slate-900 dark:text-slate-100">{it.doc_code_abbr || it.doc_code}</TableCell>
                             <TableCell className="font-bold text-slate-800 dark:text-slate-100">{it.doc_no}</TableCell>
                             <TableCell className="text-center">{it.doc_date_formatted}</TableCell>
                             <TableCell className="text-center font-medium text-slate-600 dark:text-slate-300">{it.doc_due_date_formatted || "-"}</TableCell>
-                            <TableCell className="text-center font-semibold text-slate-700 dark:text-slate-300">{it.receipt_type || "-"}</TableCell>
-                            <TableCell className="text-center">{it.receipt_no ? String(it.receipt_no).replace(/^\(/, "") : "-"}</TableCell>
-                            <TableCell className="text-center">{it.receipt_date_formatted || "-"}</TableCell>
+                            <TableCell className="text-center font-bold text-blue-700 dark:text-blue-400">{it.receipt_type || "-"}</TableCell>
+                            <TableCell className="text-center font-bold text-blue-700 dark:text-blue-400">{it.receipt_no ? String(it.receipt_no).replace(/^\(/, "") : "-"}</TableCell>
+                            <TableCell className="text-center font-medium text-blue-700 dark:text-blue-400">{it.receipt_date_formatted || "-"}</TableCell>
                             <TableCell className="text-right">{formatCurrency(it.doc_amount)}</TableCell>
                             <TableCell className="text-right font-bold text-red-600 dark:text-red-400">{formatCurrency(it.balance_amount)}</TableCell>
                           </TableRow>
