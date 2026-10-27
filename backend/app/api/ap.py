@@ -262,34 +262,62 @@ def get_ap_outstanding(
     A/P Outstanding List (F6 - SCRDA04)
     """
     code = vdno.strip().upper()
-    conditions = ['TRIM("VNOYM1") = :code', '"BALYM1" != 0']
+    conditions = ['TRIM(ym."VNOYM1") = :code', 'ym."BALYM1" != 0']
     params: Dict[str, Any] = {"code": code}
 
     if account_type:
-        conditions.append('TRIM("ABBYM1") = :acct')
+        conditions.append('TRIM(ym."ABBYM1") = :acct')
         params["acct"] = account_type.strip()
 
     where_clause = " AND ".join(conditions)
 
     sql = text(f"""
         SELECT 
-            "STSYM1" AS status,
-            TRIM("VNOYM1") AS vendor_code,
-            TRIM("ABBYM1") AS account_type,
-            TRIM("DCDYM1") AS doc_code,
-            TRIM("DNOYM1") AS doc_no,
-            "IDTYM1" AS doc_date,
-            "POYM1" AS po_no,
-            TRIM("CQPYM1") AS payment_type,
-            TRIM("BNKYM1") AS bank_code,
-            TRIM("NTEYM1") AS cheque_no,
-            "CQDYM1" AS cheque_due_date,
-            "DDTYM1" AS doc_due_date,
-            COALESCE("AMTYM1", 0) AS doc_amount,
-            COALESCE("BALYM1", 0) AS balance_amount
-        FROM iszdta."BIKYM1"
+            ym."STSYM1" AS status,
+            TRIM(ym."VNOYM1") AS vendor_code,
+            TRIM(ym."ABBYM1") AS account_type,
+            TRIM(ym."DCDYM1") AS doc_code,
+            COALESCE(NULLIF(TRIM(cde."ABBCDE"), ''), TRIM(ym."DCDYM1")) AS doc_code_abbr,
+            TRIM(ym."DNOYM1") AS doc_no,
+            ym."IDTYM1" AS doc_date,
+            ym."POYM1" AS po_no,
+            CASE 
+                WHEN TRIM(ym."DCDYM1") = '175' THEN TRIM(ym."BNKYM1")
+                WHEN pt."DNOPT1" IS NOT NULL THEN 'REC'
+                ELSE COALESCE(TRIM(ym."BNKYM1"), '-')
+            END AS receipt_type,
+            CASE 
+                WHEN TRIM(ym."DCDYM1") = '175' THEN TRIM(ym."NTEYM1")
+                WHEN pt."DNOPT1" IS NOT NULL THEN '(' || LPAD(TRIM(CAST(CAST(pt."DNOPT1" AS BIGINT) AS TEXT)), 6, '0')
+                ELSE COALESCE(TRIM(ym."NTEYM1"), '-')
+            END AS receipt_no,
+            CASE 
+                WHEN TRIM(ym."DCDYM1") = '175' THEN ym."CQDYM1"
+                WHEN pt."DDTPT1" IS NOT NULL AND pt."DDTPT1" > 0 THEN pt."DDTPT1"
+                ELSE ym."DDTYM1"
+            END AS receipt_date,
+            TRIM(ym."CQPYM1") AS payment_type,
+            TRIM(ym."BNKYM1") AS bank_code,
+            TRIM(ym."NTEYM1") AS cheque_no,
+            ym."CQDYM1" AS cheque_due_date,
+            ym."DDTYM1" AS doc_due_date,
+            COALESCE(ym."AMTYM1", 0) AS doc_amount,
+            COALESCE(ym."BALYM1", 0) AS balance_amount
+        FROM iszdta."BIKYM1" ym
+        LEFT JOIN iszdta."BIKCDE" cde 
+            ON TRIM(cde."CIDCDE") = 'DC' AND TRIM(cde."CNOCDE") = TRIM(ym."DCDYM1")
+        LEFT JOIN LATERAL (
+            SELECT pt."DNOPT1", pt."DDTPT1"
+            FROM iszdta."BIKPT1" pt
+            WHERE TRIM(pt."CMPPT1") = TRIM(ym."CMPYM1")
+              AND TRIM(pt."BRNPT1") = TRIM(ym."BRNYM1")
+              AND TRIM(pt."VNOPT1") = TRIM(ym."VNOYM1")
+              AND TRIM(pt."RNOPT1") = TRIM(ym."DNOYM1")
+            ORDER BY pt."DNOPT1" ASC
+            LIMIT 1
+        ) pt ON TRUE
         WHERE {where_clause}
-        ORDER BY "IDTYM1" ASC, "DNOYM1" ASC
+        ORDER BY ym."IDTYM1" ASC, ym."DNOYM1" ASC
     """)
 
     rows = db.execute(sql, params).mappings().fetchall()
@@ -302,6 +330,7 @@ def get_ap_outstanding(
         item["doc_date_formatted"] = format_as400_date(item["doc_date"])
         item["cheque_due_date_formatted"] = format_as400_date(item["cheque_due_date"])
         item["doc_due_date_formatted"] = format_as400_date(item["doc_due_date"])
+        item["receipt_date_formatted"] = format_as400_date(item.get("receipt_date"))
         item["doc_amount"] = float(item["doc_amount"])
         item["balance_amount"] = float(item["balance_amount"])
         total_doc_amount += item["doc_amount"]
