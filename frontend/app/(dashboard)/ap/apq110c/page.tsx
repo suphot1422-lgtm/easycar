@@ -674,7 +674,7 @@ export default function APQ110CPage() {
     }
   }, [criteriaVendorCode])
 
-  // Fetch F6: Outstanding Invoices
+  // Fetch F6: Outstanding Invoices (Real-time Balance from BIKYM1 - BIKYM2)
   const fetchF6Outstanding = useCallback(async () => {
     if (!criteriaVendorCode.trim()) return
     setLoadingF6(true)
@@ -682,6 +682,9 @@ export default function APQ110CPage() {
     try {
       const params = new URLSearchParams()
       if (criteriaAccountType.trim()) params.append("account_type", criteriaAccountType.trim())
+      if (filterReceiptStatus) params.append("status", filterReceiptStatus)
+      if (filterDateFrom.trim()) params.append("date_from", filterDateFrom.trim())
+      if (filterDateTo.trim()) params.append("date_to", filterDateTo.trim())
       const res = await fetch(`${API_BASE}/api/v1/ap/vendors/${criteriaVendorCode.trim()}/outstanding?${params.toString()}`)
       if (res.ok) {
         const data = await res.json()
@@ -694,7 +697,7 @@ export default function APQ110CPage() {
     } finally {
       setLoadingF6(false)
     }
-  }, [criteriaVendorCode, criteriaAccountType])
+  }, [criteriaVendorCode, criteriaAccountType, filterReceiptStatus, filterDateFrom, filterDateTo])
 
   // Fetch F7: Statement Ledger
   const fetchF7Statement = useCallback(async () => {
@@ -927,13 +930,15 @@ export default function APQ110CPage() {
     }
   }, [activeTab, handleExecuteSearch])
 
-  // Auto refetch when receipt status or doc code change on F2 or F3 tab
+  // Auto refetch when receipt/debt status or doc code change on F2, F3 or F6 tab
   useEffect(() => {
     if (isBackNavigatingRef.current) return
     if (activeTab === "F2") {
       fetchF2POOutstanding()
     } else if (activeTab === "F3") {
       fetchF3POStatement(criteriaPoNo || filterSearch || undefined)
+    } else if (activeTab === "F6") {
+      fetchF6Outstanding()
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [filterReceiptStatus, filterDocCode])
@@ -1720,11 +1725,11 @@ export default function APQ110CPage() {
               </div>
             </div>
 
-            {/* ส่วนที่ 3: สกรีนสถานะการรับของ (ต่อท้าย เลขคัสซี / ตัวถัง — ค่าเริ่มต้น: ทั้งหมด) */}
+            {/* ส่วนที่ 3: สกรีนสถานะการรับของ / สถานะหนี้ (Context-Aware: F2 = P.O. Status, F6 = A/P Status) */}
             <div className="w-44 shrink-0 flex flex-col gap-1">
               <label className="font-semibold text-slate-700 dark:text-slate-300 text-xs flex items-center justify-between">
-                <span>สถานะการรับของ</span>
-                <span className="text-[10px] text-slate-400 font-normal">P.O. Status</span>
+                <span>{activeTab === "F6" ? "สถานะหนี้" : "สถานะการรับของ"}</span>
+                <span className="text-[10px] text-slate-400 font-normal">{activeTab === "F6" ? "A/P Status" : "P.O. Status"}</span>
               </label>
               <select
                 value={filterReceiptStatus}
@@ -1735,8 +1740,8 @@ export default function APQ110CPage() {
                 className="h-7 text-xs bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded px-2.5 text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-blue-500 font-semibold cursor-pointer shadow-sm"
               >
                 <option value="ALL">ทั้งหมด (All)</option>
-                <option value="OUTSTANDING">ค้างรับ (Outstanding)</option>
-                <option value="RECEIVED">รับแล้ว (Received)</option>
+                <option value="OUTSTANDING">{activeTab === "F6" ? "ค้างชำระ (Outstanding)" : "ค้างรับ (Outstanding)"}</option>
+                <option value="RECEIVED">{activeTab === "F6" ? "ชำระแล้ว (Paid)" : "รับแล้ว (Received)"}</option>
               </select>
             </div>
           </div>
@@ -2501,7 +2506,7 @@ export default function APQ110CPage() {
                     ) : paginatedOutstanding.length === 0 ? (
                       <TableRow>
                         <TableCell colSpan={10} className="h-32 text-center text-slate-400">
-                          ไม่พบยอดหนี้คงค้างสำหรับเจ้าหนี้ {criteriaVendorCode}
+                          ไม่พบยอดหนี้คงค้างสำหรับเจ้าหนี้ {criteriaVendorCode} ({filterReceiptStatus === "OUTSTANDING" ? "สถานะ: ค้างชำระ" : filterReceiptStatus === "RECEIVED" ? "สถานะ: ชำระแล้ว" : "สถานะ: ทั้งหมด"})
                         </TableCell>
                       </TableRow>
                     ) : (
@@ -2518,7 +2523,9 @@ export default function APQ110CPage() {
                             <TableCell className="text-center font-bold text-blue-700 dark:text-blue-400">{it.receipt_no ? String(it.receipt_no).replace(/^\(/, "") : "-"}</TableCell>
                             <TableCell className="text-center font-medium text-blue-700 dark:text-blue-400">{it.receipt_date_formatted || "-"}</TableCell>
                             <TableCell className="text-right">{formatCurrency(it.doc_amount)}</TableCell>
-                            <TableCell className="text-right font-bold text-red-600 dark:text-red-400">{formatCurrency(it.balance_amount)}</TableCell>
+                            <TableCell className={`text-right font-bold ${it.balance_amount > 0 ? "text-red-600 dark:text-red-400" : "text-emerald-600 dark:text-emerald-400"}`}>
+                              {formatCurrency(it.balance_amount)}
+                            </TableCell>
                           </TableRow>
                         )
                       })

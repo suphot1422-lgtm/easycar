@@ -257,18 +257,49 @@ def get_vendor_fix_info(vdno: str, db: Session = Depends(get_db)):
 def get_ap_outstanding(
     vdno: str,
     account_type: Optional[str] = Query(None),
+    status: Optional[str] = Query("OUTSTANDING", description="Filter status: OUTSTANDING (ยอดคงค้าง > 0), ALL (ทั้งหมด), RECEIVED/PAID (ชำระแล้ว)"),
+    date_from: Optional[str] = Query(None),
+    date_to: Optional[str] = Query(None),
+    from_date: Optional[int] = Query(None),
+    to_date: Optional[int] = Query(None),
     db: Session = Depends(get_db),
 ):
     """
     A/P Outstanding List (F6 - SCRDA04)
+    Computes real-time outstanding balance by subtracting actual payments from BIKYM2.
     """
     code = vdno.strip().upper()
-    conditions = ['TRIM(ym."VNOYM1") = :code', 'ym."BALYM1" != 0']
+    conditions = ['TRIM(ym."VNOYM1") = :code']
     params: Dict[str, Any] = {"code": code}
 
-    if account_type:
-        conditions.append('TRIM(ym."ABBYM1") = :acct')
+    if account_type and account_type.strip():
+        if len(account_type.strip()) == 4:
+            conditions.append('(TRIM(COALESCE(ym."CMPYM1", \'\')) || TRIM(COALESCE(ym."DEPYM1", \'\'))) = :acct')
+        else:
+            conditions.append('TRIM(ym."ABBYM1") = :acct')
         params["acct"] = account_type.strip()
+
+    d_from = from_date
+    if not d_from and date_from:
+        d_from = parse_date_to_as400(date_from)
+    if d_from:
+        conditions.append('ym."IDTYM1" >= :from_date')
+        params["from_date"] = d_from
+
+    d_to = to_date
+    if not d_to and date_to:
+        d_to = parse_date_to_as400(date_to)
+    if d_to:
+        conditions.append('ym."IDTYM1" <= :to_date')
+        params["to_date"] = d_to
+
+    # Status filter logic
+    status_mode = (status or "OUTSTANDING").strip().upper()
+    if status_mode in ("OUTSTANDING", "UNPAID"):
+        conditions.append('(GREATEST(0, CASE WHEN ym."BALYM1" = 0 THEN 0 ELSE (COALESCE(ym."AMTYM1", 0) - COALESCE(ym2.total_paid, 0)) END) > 0)')
+    elif status_mode in ("PAID", "RECEIVED"):
+        conditions.append('(GREATEST(0, CASE WHEN ym."BALYM1" = 0 THEN 0 ELSE (COALESCE(ym."AMTYM1", 0) - COALESCE(ym2.total_paid, 0)) END) <= 0)')
+    # If "ALL", no balance filter applied
 
     where_clause = " AND ".join(conditions)
 
@@ -276,7 +307,7 @@ def get_ap_outstanding(
         SELECT 
             ym."STSYM1" AS status,
             TRIM(ym."VNOYM1") AS vendor_code,
-            TRIM(ym."ABBYM1") AS account_type,
+            TRIM(COALESCE(ym."CMPYM1", '')) || TRIM(COALESCE(ym."DEPYM1", '')) AS account_type,
             TRIM(ym."DCDYM1") AS doc_code,
             COALESCE(NULLIF(TRIM(cde."ABBCDE"), ''), TRIM(ym."DCDYM1")) AS doc_code_abbr,
             TRIM(ym."DNOYM1") AS doc_no,
@@ -303,10 +334,20 @@ def get_ap_outstanding(
             ym."CQDYM1" AS cheque_due_date,
             ym."DDTYM1" AS doc_due_date,
             COALESCE(ym."AMTYM1", 0) AS doc_amount,
-            COALESCE(ym."BALYM1", 0) AS balance_amount
+            COALESCE(ym2.total_paid, 0) AS paid_amount,
+            GREATEST(0, CASE WHEN ym."BALYM1" = 0 THEN 0 ELSE (COALESCE(ym."AMTYM1", 0) - COALESCE(ym2.total_paid, 0)) END) AS balance_amount
         FROM iszdta."BIKYM1" ym
         LEFT JOIN iszdta."BIKCDE" cde 
             ON TRIM(cde."CIDCDE") = 'DC' AND TRIM(cde."CNOCDE") = TRIM(ym."DCDYM1")
+        LEFT JOIN (
+            SELECT 
+                TRIM(ym2."RDNYM2") AS ref_doc_no,
+                TRIM(ym2."VNOYM2") AS vendor_code,
+                SUM(COALESCE(ym2."AMTYM2", 0)) AS total_paid
+            FROM iszdta."BIKYM2" ym2
+            WHERE COALESCE(ym2."STSYM2", 'A') != 'I'
+            GROUP BY TRIM(ym2."RDNYM2"), TRIM(ym2."VNOYM2")
+        ) ym2 ON ym2.ref_doc_no = TRIM(ym."DNOYM1") AND ym2.vendor_code = TRIM(ym."VNOYM1")
         LEFT JOIN LATERAL (
             SELECT pt."DNOPT1", pt."DDTPT1"
             FROM iszdta."BIKPT1" pt
@@ -335,6 +376,7 @@ def get_ap_outstanding(
         item["doc_due_date_formatted"] = format_as400_date(item["doc_due_date"])
         item["receipt_date_formatted"] = format_as400_date(item.get("receipt_date"))
         item["doc_amount"] = float(item["doc_amount"])
+        item["paid_amount"] = float(item.get("paid_amount") or 0)
         item["balance_amount"] = float(item["balance_amount"])
         total_doc_amount += item["doc_amount"]
         total_balance_amount += item["balance_amount"]
