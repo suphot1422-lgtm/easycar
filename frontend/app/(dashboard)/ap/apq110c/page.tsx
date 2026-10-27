@@ -375,6 +375,19 @@ export default function APQ110CPage() {
   const [loadingF2, setLoadingF2] = useState(false)
   const [f2Page, setF2Page] = useState(1)
 
+  // Saved state & page memory when navigating between F2 (P.O. Outstanding) and F3 (P.O. Statement)
+  const previousF2StateRef = React.useRef<{
+    page: number
+    filterSearch: string
+    criteriaPoNo: string
+    filterDocCode: string
+    filterBranch: string
+    filterCompany: string
+    list: POOutstandingItem[]
+  } | null>(null)
+  const preservedF2PageRef = React.useRef<number | null>(null)
+  const isBackNavigatingRef = React.useRef(false)
+
   // F3: PO Statement
   const [poStatementList, setPoStatementList] = useState<POStatementItem[]>([])
   const [loadingF3, setLoadingF3] = useState(false)
@@ -455,12 +468,16 @@ export default function APQ110CPage() {
   }, [criteriaGeneralSearch, criteriaFrame])
 
   // Fetch F2: PO Outstanding & All Status
-  const fetchF2POOutstanding = useCallback(async () => {
+  const fetchF2POOutstanding = useCallback(async (
+    targetPage?: number,
+    overridePoNo?: string
+  ) => {
     setLoadingF2(true)
     try {
       const params = new URLSearchParams()
       if (criteriaVendorCode.trim()) params.append("vendor", criteriaVendorCode.trim())
-      if (criteriaPoNo.trim()) params.append("po_no", criteriaPoNo.trim())
+      const poToUse = overridePoNo !== undefined ? overridePoNo : criteriaPoNo
+      if (poToUse.trim()) params.append("po_no", poToUse.trim())
       if (filterCompany.trim() && filterCompany.trim() !== "ALL") params.append("company", filterCompany.trim())
       if (filterBranch.trim() && filterBranch.trim() !== "ALL") params.append("branch", filterBranch.trim())
       if (filterDept.trim() && filterDept.trim() !== "ALL") params.append("dept", filterDept.trim())
@@ -473,8 +490,18 @@ export default function APQ110CPage() {
       const res = await fetch(`${API_BASE}/api/v1/ap/po/outstanding?${params.toString()}`)
       if (res.ok) {
         const data = await res.json()
-        setPoOutstandingList(data.items || [])
-        setF2Page(1)
+        const items = data.items || []
+        setPoOutstandingList(items)
+        const totalPages = Math.max(1, Math.ceil(items.length / PAGE_SIZE))
+        if (typeof targetPage === "number") {
+          setF2Page(Math.min(targetPage, totalPages))
+        } else if (preservedF2PageRef.current !== null) {
+          const target = preservedF2PageRef.current
+          preservedF2PageRef.current = null
+          setF2Page(Math.min(target, totalPages))
+        } else {
+          setF2Page(1)
+        }
       }
     } catch (err) {
       console.error("Failed to fetch PO outstanding", err)
@@ -529,7 +556,7 @@ export default function APQ110CPage() {
     }
   }, [criteriaVendorCode, criteriaPoNo, filterSearch, criteriaYear, criteriaAccountType, criteriaBranch, criteriaFrame, filterCompany, filterBranch, filterDept, filterDocCode, filterDateFrom, filterDateTo])
 
-  // Handler when selecting/double-clicking a PO row in F2 to jump directly to F3 (Image 1 -> Image 2 & 3)
+  // Handler when selecting/double-clicking a PO row in F2 to jump directly to F3 (Image 1 -> Image 2)
   const handleSelectPOToF3 = useCallback((row: POOutstandingItem | number | string) => {
     let poStr = ""
     let docCode = ""
@@ -543,6 +570,19 @@ export default function APQ110CPage() {
     } else {
       poStr = String(row).trim()
     }
+
+    // Save exact F2 state (page, search, filters, and list) so returning to F2 restores page perfectly
+    previousF2StateRef.current = {
+      page: f2Page,
+      filterSearch,
+      criteriaPoNo,
+      filterDocCode,
+      filterBranch,
+      filterCompany,
+      list: poOutstandingList,
+    }
+    preservedF2PageRef.current = f2Page
+
     setCriteriaPoNo(poStr)
     setFilterSearch(poStr)
     if (docCode) setFilterDocCode(docCode)
@@ -550,7 +590,33 @@ export default function APQ110CPage() {
     if (cmpCode) setFilterCompany(cmpCode)
     setActiveTab("F3")
     fetchF3POStatement(poStr, docCode, brnCode, cmpCode)
-  }, [fetchF3POStatement])
+  }, [f2Page, filterSearch, criteriaPoNo, filterDocCode, filterBranch, filterCompany, poOutstandingList, fetchF3POStatement])
+
+  // Centralized handler to return from F3 back to F2 (Image 2 -> Image 1)
+  const handleBackToF2 = useCallback(() => {
+    const saved = previousF2StateRef.current
+    if (saved) {
+      isBackNavigatingRef.current = true
+      preservedF2PageRef.current = saved.page
+      setFilterSearch(saved.filterSearch)
+      setCriteriaPoNo(saved.criteriaPoNo)
+      setFilterDocCode(saved.filterDocCode)
+      setFilterBranch(saved.filterBranch)
+      setFilterCompany(saved.filterCompany)
+      if (saved.list && saved.list.length > 0) {
+        setPoOutstandingList(saved.list)
+      }
+      setF2Page(saved.page)
+      previousF2StateRef.current = null
+      setActiveTab("F2")
+      fetchF2POOutstanding(saved.page, saved.criteriaPoNo)
+    } else {
+      setCriteriaPoNo("")
+      setFilterSearch("")
+      setActiveTab("F2")
+      fetchF2POOutstanding(1, "")
+    }
+  }, [fetchF2POOutstanding])
 
   // Fetch F4: PO Chassis Balance
   const fetchF4POChassisBalance = useCallback(async () => {
@@ -831,6 +897,10 @@ export default function APQ110CPage() {
 
   // Trigger search only when an activeTab is selected
   useEffect(() => {
+    if (isBackNavigatingRef.current) {
+      isBackNavigatingRef.current = false
+      return
+    }
     if (activeTab) {
       handleExecuteSearch()
     }
@@ -838,6 +908,7 @@ export default function APQ110CPage() {
 
   // Auto refetch when receipt status or doc code change on F2 or F3 tab
   useEffect(() => {
+    if (isBackNavigatingRef.current) return
     if (activeTab === "F2") {
       fetchF2POOutstanding()
     } else if (activeTab === "F3") {
@@ -1011,8 +1082,9 @@ export default function APQ110CPage() {
         setActiveTab("F1")
       } else if (e.key === "F2") {
         e.preventDefault()
-        // If already on F2, toggle vendor lookup or switch to F2
-        if (activeTab === "F2") {
+        if (activeTab === "F3") {
+          handleBackToF2()
+        } else if (activeTab === "F2") {
           handleOpenVendorLookup()
         } else {
           setActiveTab("F2")
@@ -1020,10 +1092,7 @@ export default function APQ110CPage() {
       } else if (e.key === "F3") {
         e.preventDefault()
         if (activeTab === "F3") {
-          setActiveTab("F2")
-          setCriteriaPoNo("")
-          setFilterSearch("")
-          fetchF2POOutstanding()
+          handleBackToF2()
         }
       } else if (e.key === "F4") {
         e.preventDefault()
@@ -1052,10 +1121,7 @@ export default function APQ110CPage() {
       } else if (e.key === "F12") {
         e.preventDefault()
         if (activeTab === "F3") {
-          setActiveTab("F2")
-          setCriteriaPoNo("")
-          setFilterSearch("")
-          fetchF2POOutstanding()
+          handleBackToF2()
         } else {
           router.push("/ap")
         }
@@ -1064,7 +1130,7 @@ export default function APQ110CPage() {
 
     window.addEventListener("keydown", handleKeyDown)
     return () => window.removeEventListener("keydown", handleKeyDown)
-  }, [activeTab, isLookupOpen, isChassisLookupOpen, filteredLookupList, highlightedIndex, router, fetchF2POOutstanding])
+  }, [activeTab, isLookupOpen, isChassisLookupOpen, filteredLookupList, highlightedIndex, router, handleBackToF2])
 
   // Pagination for F1
   const totalF1Pages = Math.max(1, Math.ceil(vendors.length / PAGE_SIZE))
@@ -1209,7 +1275,13 @@ export default function APQ110CPage() {
               type="button"
               variant="outline"
               size="sm"
-              onClick={handleExecuteSearch}
+              onClick={() => {
+                if (activeTab === "F2") {
+                  fetchF2POOutstanding(f2Page)
+                } else {
+                  handleExecuteSearch()
+                }
+              }}
               className="border-slate-300 dark:border-slate-700 text-xs h-7 px-2.5 flex items-center gap-1 hover:bg-slate-100 dark:hover:bg-slate-800"
             >
               <RefreshCw className={cn("w-3 h-3", (loadingF1 || loadingF2 || loadingF3 || loadingF4 || loadingF5 || loadingF6 || loadingF7 || loadingF8 || loadingF9 || loadingF10 || loadingF11) && "animate-spin")} />
@@ -1231,10 +1303,7 @@ export default function APQ110CPage() {
               size="sm"
               onClick={() => {
                 if (activeTab === "F3") {
-                  setActiveTab("F2")
-                  setCriteriaPoNo("")
-                  setFilterSearch("")
-                  fetchF2POOutstanding()
+                  handleBackToF2()
                 } else {
                   router.push("/ap")
                 }
@@ -1262,7 +1331,13 @@ export default function APQ110CPage() {
                 <button
                   key={t.key}
                   type="button"
-                  onClick={() => setActiveTab(t.key)}
+                  onClick={() => {
+                    if (activeTab === "F3" && t.key === "F2") {
+                      handleBackToF2()
+                    } else {
+                      setActiveTab(t.key)
+                    }
+                  }}
                   className={cn(
                     "px-2.5 py-1.5 text-left rounded border transition-all flex flex-col justify-between text-xs cursor-pointer select-none",
                     isActive
@@ -1902,12 +1977,7 @@ export default function APQ110CPage() {
                     type="button"
                     variant="ghost"
                     size="sm"
-                    onClick={() => {
-                      setActiveTab("F2")
-                      setCriteriaPoNo("")
-                      setFilterSearch("")
-                      fetchF2POOutstanding()
-                    }}
+                    onClick={handleBackToF2}
                     className="h-6 text-xs text-blue-700 hover:text-blue-900 hover:bg-blue-100 dark:hover:bg-blue-900 flex items-center gap-1 cursor-pointer"
                   >
                     <ArrowLeft className="w-3.5 h-3.5" />
@@ -2045,12 +2115,7 @@ export default function APQ110CPage() {
                     type="button"
                     variant="default"
                     size="sm"
-                    onClick={() => {
-                      setActiveTab("F2")
-                      setCriteriaPoNo("")
-                      setFilterSearch("")
-                      fetchF2POOutstanding()
-                    }}
+                    onClick={handleBackToF2}
                     className="h-7 text-xs bg-slate-800 hover:bg-slate-900 dark:bg-slate-700 dark:hover:bg-slate-600 text-white font-medium flex items-center gap-1 shadow-sm mr-2 cursor-pointer"
                     title="กลับไปยังหน้ารายการ P.O. ค้างรับ (F2)"
                   >
