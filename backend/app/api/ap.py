@@ -1449,7 +1449,7 @@ def get_ap_aging(
     rows = db.execute(sql, params).mappings().fetchall()
 
     # Determine reference date
-    period_days = period if isinstance(period, int) else 30
+    period_days = period if isinstance(period, int) and period > 0 else 30
     ref_dt = datetime.now().date()
     parsed_as_of = parse_date_to_as400(as_of_date)
     if parsed_as_of:
@@ -1461,7 +1461,14 @@ def get_ap_aging(
         except Exception:
             pass
 
-    # Buckets: 1-30, 31-60, 61-90, Over 91
+    # Dynamic Bucket Labels according to AS/400 SCRN04: 1-N, (N+1)-2N, (2N+1)-3N, Over (3N+1)
+    bucket_labels = [
+        f"1 - {period_days}",
+        f"{period_days + 1} - {2 * period_days}",
+        f"{2 * period_days + 1} - {3 * period_days}",
+        f"Over {3 * period_days + 1}",
+    ]
+
     rcv_nyd = [0.0, 0.0, 0.0, 0.0]
     rcv_ovd = [0.0, 0.0, 0.0, 0.0]
     chq_nyd = [0.0, 0.0, 0.0, 0.0]
@@ -1489,14 +1496,14 @@ def get_ap_aging(
         diff = (target_date - ref_dt).days
 
         if diff >= 0:
-            # Not yet due
-            idx = min(3, max(0, diff // period_days))
+            # Not yet due (diff days remaining until due date)
+            idx = 0 if diff == 0 else min(3, max(0, (diff - 1) // period_days))
             if is_cheque:
                 chq_nyd[idx] += amt
             else:
                 rcv_nyd[idx] += amt
         else:
-            # Overdue
+            # Overdue (over_days past due date)
             over_days = abs(diff)
             idx = min(3, max(0, (over_days - 1) // period_days))
             if is_cheque:
@@ -1509,6 +1516,7 @@ def get_ap_aging(
         "vendor_name": v_name,
         "as_of_date": ref_dt.strftime("%d/%m/%y"),
         "period": period_days,
+        "bucket_labels": bucket_labels,
         "receipt_voucher": {
             "not_yet_due": [round(x, 2) for x in rcv_nyd],
             "over_due": [round(x, 2) for x in rcv_ovd],

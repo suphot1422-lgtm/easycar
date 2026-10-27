@@ -228,6 +228,7 @@ interface AgingData {
   vendor_name: string
   as_of_date: string
   period: number
+  bucket_labels?: string[]
   receipt_voucher: {
     not_yet_due: number[]
     over_due: number[]
@@ -427,6 +428,25 @@ export default function APQ110CPage() {
   // F9: Aging
   const [agingData, setAgingData] = useState<AgingData | null>(null)
   const [loadingF9, setLoadingF9] = useState(false)
+
+  // Dynamic Aging Bucket Labels according to AS/400 SCRN04: 1-N, (N+1)-2N, (2N+1)-3N, Over (3N+1)
+  const agingPeriod = useMemo(() => {
+    const p = parseInt(criteriaPeriod, 10)
+    return isNaN(p) || p <= 0 ? 30 : p
+  }, [criteriaPeriod])
+
+  const agingBucketLabels = useMemo(() => {
+    if (agingData?.bucket_labels && agingData.bucket_labels.length === 4) {
+      return agingData.bucket_labels
+    }
+    const n = agingPeriod
+    return [
+      `1 - ${n}`,
+      `${n + 1} - ${2 * n}`,
+      `${2 * n + 1} - ${3 * n}`,
+      `Over ${3 * n + 1}`,
+    ]
+  }, [agingData, agingPeriod])
 
   // F10: PO Chassis Amount
   const [poChassisAmountList, setPoChassisAmountList] = useState<POChassisAmountItem[]>([])
@@ -943,6 +963,15 @@ export default function APQ110CPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [filterReceiptStatus, filterDocCode])
 
+  // Auto refetch when criteriaDate or criteriaPeriod change on F9 tab
+  useEffect(() => {
+    if (isBackNavigatingRef.current) return
+    if (activeTab === "F9") {
+      fetchF9Aging()
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [criteriaDate, criteriaPeriod])
+
 
   // ── 6. Vendor Search Modal Functions (like APM110 / Image 3) ──
   const handleOpenVendorLookup = async () => {
@@ -1301,6 +1330,33 @@ export default function APQ110CPage() {
           it.balance_amount
         ]),
         summary: { "ยอดคงค้างรวม": outstandingTotal }
+      })
+    } else if (activeTab === "F9" && agingData) {
+      exportReportToExcel({
+        reportCode: "APQ110_F9",
+        reportTitle: `รายงานวิเคราะห์อายุหนี้ (Aged By Vendor) ${criteriaVendorCode} ${criteriaVendorName}`,
+        params: {
+          "รหัสเจ้าหนี้": criteriaVendorCode,
+          "ณ วันที่": agingData.as_of_date || criteriaDate,
+          "งวด (วัน)": `${agingPeriod} วัน`
+        },
+        headers: ["หมวดรายการ", "ช่วงอายุ (วัน)", "ยังไม่ถึงกำหนด (Not Yet Due)", "เกินกำหนดชำระ (Over Due)"],
+        rows: [
+          ["ใบกำกับภาษี (Tax Invoice)", agingBucketLabels[0], agingData.receipt_voucher.not_yet_due[0], agingData.receipt_voucher.over_due[0]],
+          ["ใบกำกับภาษี (Tax Invoice)", agingBucketLabels[1], agingData.receipt_voucher.not_yet_due[1], agingData.receipt_voucher.over_due[1]],
+          ["ใบกำกับภาษี (Tax Invoice)", agingBucketLabels[2], agingData.receipt_voucher.not_yet_due[2], agingData.receipt_voucher.over_due[2]],
+          ["ใบกำกับภาษี (Tax Invoice)", agingBucketLabels[3], agingData.receipt_voucher.not_yet_due[3], agingData.receipt_voucher.over_due[3]],
+          ["ใบกำกับภาษี (Tax Invoice)", "*** รวม (Total) ***", agingData.receipt_voucher.total_not_yet_due, agingData.receipt_voucher.total_over_due],
+          ["เช็คจ่าย (Cheque)", agingBucketLabels[0], agingData.cheque.not_yet_due[0], agingData.cheque.over_due[0]],
+          ["เช็คจ่าย (Cheque)", agingBucketLabels[1], agingData.cheque.not_yet_due[1], agingData.cheque.over_due[1]],
+          ["เช็คจ่าย (Cheque)", agingBucketLabels[2], agingData.cheque.not_yet_due[2], agingData.cheque.over_due[2]],
+          ["เช็คจ่าย (Cheque)", agingBucketLabels[3], agingData.cheque.not_yet_due[3], agingData.cheque.over_due[3]],
+          ["เช็คจ่าย (Cheque)", "*** รวม (Total) ***", agingData.cheque.total_not_yet_due, agingData.cheque.total_over_due],
+        ],
+        summary: {
+          "ยอดรวมทั้งสิ้น ยังไม่ถึงกำหนด": agingData.receipt_voucher.total_not_yet_due + agingData.cheque.total_not_yet_due,
+          "ยอดรวมทั้งสิ้น เกินกำหนดชำระ": agingData.receipt_voucher.total_over_due + agingData.cheque.total_over_due
+        }
       })
     }
   }
@@ -2831,22 +2887,22 @@ export default function APQ110CPage() {
                           <td rowSpan={5} className="py-2 px-3 align-top font-bold text-slate-900 dark:text-slate-100 font-sans border-r border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-800/80">
                             ใบกำกับภาษี<br />(Tax Invoice)
                           </td>
-                          <td className="py-1.5 px-2 text-center text-slate-600 dark:text-slate-300">1 - 30</td>
+                          <td className="py-1.5 px-2 text-center text-slate-600 dark:text-slate-300 font-bold">{agingBucketLabels[0]}</td>
                           <td className="py-1.5 px-3 text-right text-slate-800 dark:text-slate-200 font-semibold">{formatCurrency(agingData.receipt_voucher.not_yet_due[0])}</td>
                           <td className="py-1.5 px-3 text-right text-red-600 dark:text-red-400 font-bold">{formatCurrency(agingData.receipt_voucher.over_due[0])}</td>
                         </tr>
                         <tr className="hover:bg-slate-50/80">
-                          <td className="py-1.5 px-2 text-center text-slate-600 dark:text-slate-300">31 - 60</td>
+                          <td className="py-1.5 px-2 text-center text-slate-600 dark:text-slate-300 font-bold">{agingBucketLabels[1]}</td>
                           <td className="py-1.5 px-3 text-right text-slate-800 dark:text-slate-200 font-semibold">{formatCurrency(agingData.receipt_voucher.not_yet_due[1])}</td>
                           <td className="py-1.5 px-3 text-right text-red-600 dark:text-red-400 font-bold">{formatCurrency(agingData.receipt_voucher.over_due[1])}</td>
                         </tr>
                         <tr className="hover:bg-slate-50/80">
-                          <td className="py-1.5 px-2 text-center text-slate-600 dark:text-slate-300">61 - 90</td>
+                          <td className="py-1.5 px-2 text-center text-slate-600 dark:text-slate-300 font-bold">{agingBucketLabels[2]}</td>
                           <td className="py-1.5 px-3 text-right text-slate-800 dark:text-slate-200 font-semibold">{formatCurrency(agingData.receipt_voucher.not_yet_due[2])}</td>
                           <td className="py-1.5 px-3 text-right text-red-600 dark:text-red-400 font-bold">{formatCurrency(agingData.receipt_voucher.over_due[2])}</td>
                         </tr>
                         <tr className="hover:bg-slate-50/80">
-                          <td className="py-1.5 px-2 text-center text-slate-600 dark:text-slate-300">Over 91</td>
+                          <td className="py-1.5 px-2 text-center text-slate-600 dark:text-slate-300 font-bold">{agingBucketLabels[3]}</td>
                           <td className="py-1.5 px-3 text-right text-slate-800 dark:text-slate-200 font-semibold">{formatCurrency(agingData.receipt_voucher.not_yet_due[3])}</td>
                           <td className="py-1.5 px-3 text-right text-red-600 dark:text-red-400 font-bold">{formatCurrency(agingData.receipt_voucher.over_due[3])}</td>
                         </tr>
@@ -2861,22 +2917,22 @@ export default function APQ110CPage() {
                           <td rowSpan={5} className="py-2 px-3 align-top font-bold text-slate-900 dark:text-slate-100 font-sans border-r border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-800/80">
                             เช็คจ่าย<br />(Cheque)
                           </td>
-                          <td className="py-1.5 px-2 text-center text-slate-600 dark:text-slate-300">1 - 30</td>
+                          <td className="py-1.5 px-2 text-center text-slate-600 dark:text-slate-300 font-bold">{agingBucketLabels[0]}</td>
                           <td className="py-1.5 px-3 text-right text-slate-800 dark:text-slate-200 font-semibold">{formatCurrency(agingData.cheque.not_yet_due[0])}</td>
                           <td className="py-1.5 px-3 text-right text-red-600 dark:text-red-400 font-bold">{formatCurrency(agingData.cheque.over_due[0])}</td>
                         </tr>
                         <tr className="hover:bg-slate-50/80">
-                          <td className="py-1.5 px-2 text-center text-slate-600 dark:text-slate-300">31 - 60</td>
+                          <td className="py-1.5 px-2 text-center text-slate-600 dark:text-slate-300 font-bold">{agingBucketLabels[1]}</td>
                           <td className="py-1.5 px-3 text-right text-slate-800 dark:text-slate-200 font-semibold">{formatCurrency(agingData.cheque.not_yet_due[1])}</td>
                           <td className="py-1.5 px-3 text-right text-red-600 dark:text-red-400 font-bold">{formatCurrency(agingData.cheque.over_due[1])}</td>
                         </tr>
                         <tr className="hover:bg-slate-50/80">
-                          <td className="py-1.5 px-2 text-center text-slate-600 dark:text-slate-300">61 - 90</td>
+                          <td className="py-1.5 px-2 text-center text-slate-600 dark:text-slate-300 font-bold">{agingBucketLabels[2]}</td>
                           <td className="py-1.5 px-3 text-right text-slate-800 dark:text-slate-200 font-semibold">{formatCurrency(agingData.cheque.not_yet_due[2])}</td>
                           <td className="py-1.5 px-3 text-right text-red-600 dark:text-red-400 font-bold">{formatCurrency(agingData.cheque.over_due[2])}</td>
                         </tr>
                         <tr className="hover:bg-slate-50/80">
-                          <td className="py-1.5 px-2 text-center text-slate-600 dark:text-slate-300">Over 91</td>
+                          <td className="py-1.5 px-2 text-center text-slate-600 dark:text-slate-300 font-bold">{agingBucketLabels[3]}</td>
                           <td className="py-1.5 px-3 text-right text-slate-800 dark:text-slate-200 font-semibold">{formatCurrency(agingData.cheque.not_yet_due[3])}</td>
                           <td className="py-1.5 px-3 text-right text-red-600 dark:text-red-400 font-bold">{formatCurrency(agingData.cheque.over_due[3])}</td>
                         </tr>
