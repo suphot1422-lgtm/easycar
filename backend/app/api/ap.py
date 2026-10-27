@@ -288,7 +288,7 @@ def get_ap_outstanding(
             END AS receipt_type,
             CASE 
                 WHEN TRIM(ym."DCDYM1") = '175' THEN TRIM(ym."NTEYM1")
-                WHEN pt."DNOPT1" IS NOT NULL THEN '(' || LPAD(TRIM(CAST(CAST(pt."DNOPT1" AS BIGINT) AS TEXT)), 6, '0')
+                WHEN pt."DNOPT1" IS NOT NULL THEN LPAD(TRIM(CAST(CAST(pt."DNOPT1" AS BIGINT) AS TEXT)), 6, '0')
                 ELSE COALESCE(TRIM(ym."NTEYM1"), '-')
             END AS receipt_no,
             CASE 
@@ -327,6 +327,8 @@ def get_ap_outstanding(
 
     for r in rows:
         item = dict(r)
+        if item.get("receipt_no"):
+            item["receipt_no"] = str(item["receipt_no"]).lstrip("(")
         item["doc_date_formatted"] = format_as400_date(item["doc_date"])
         item["cheque_due_date_formatted"] = format_as400_date(item["cheque_due_date"])
         item["doc_due_date_formatted"] = format_as400_date(item["doc_due_date"])

@@ -1282,7 +1282,7 @@ export default function APQ110CPage() {
           it.doc_date_formatted,
           it.doc_due_date_formatted || "-",
           it.receipt_type || "-",
-          it.receipt_no || "-",
+          it.receipt_no ? String(it.receipt_no).replace(/^\(/, "") : "-",
           it.receipt_date_formatted || "-",
           it.doc_amount,
           it.balance_amount
@@ -2481,7 +2481,7 @@ export default function APQ110CPage() {
                             <TableCell className="text-center">{it.doc_date_formatted}</TableCell>
                             <TableCell className="text-center font-medium text-slate-600 dark:text-slate-300">{it.doc_due_date_formatted || "-"}</TableCell>
                             <TableCell className="text-center font-semibold text-slate-700 dark:text-slate-300">{it.receipt_type || "-"}</TableCell>
-                            <TableCell className="text-center">{it.receipt_no || "-"}</TableCell>
+                            <TableCell className="text-center">{it.receipt_no ? String(it.receipt_no).replace(/^\(/, "") : "-"}</TableCell>
                             <TableCell className="text-center">{it.receipt_date_formatted || "-"}</TableCell>
                             <TableCell className="text-right">{formatCurrency(it.doc_amount)}</TableCell>
                             <TableCell className="text-right font-bold text-red-600 dark:text-red-400">{formatCurrency(it.balance_amount)}</TableCell>
