@@ -20,7 +20,7 @@ import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter
 } from "@/components/ui/dialog"
 import { AS400DatePicker } from "@/components/ui/as400-date-picker"
-import { formatCurrency, cn } from "@/lib/utils"
+import { formatCurrency, formatDocNo, cn } from "@/lib/utils"
 import { exportReportToExcel } from "@/lib/report-exporter"
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || "https://opensoft.aimar.cloud"
@@ -2592,14 +2592,19 @@ export default function APQ110CPage() {
                             <TableCell className={cn("text-center font-bold", isPay ? "text-blue-700 dark:text-blue-400" : "text-emerald-700 dark:text-emerald-400")}>
                               {it.doc_code}
                             </TableCell>
-                            <TableCell className={cn("font-bold", isPay ? "text-blue-800 dark:text-blue-300 pl-4" : "text-slate-800 dark:text-slate-100")}>
-                              {isPay && <span className="text-blue-500 dark:text-blue-400 mr-1.5 font-sans font-normal">↳</span>}
-                              {it.doc_no}
+                            <TableCell className={cn("font-bold text-center", isPay ? "text-blue-800 dark:text-blue-300" : "text-slate-800 dark:text-slate-100")}>
+                              {formatDocNo(it.doc_no)}
                             </TableCell>
                             <TableCell className="text-center text-slate-600 dark:text-slate-400">{it.doc_date_formatted}</TableCell>
-                            <TableCell className="text-center font-semibold text-slate-700 dark:text-slate-300">{it.bank_code || "-"}</TableCell>
-                            <TableCell className="text-center font-mono text-slate-700 dark:text-slate-300">{it.cheque_no || "-"}</TableCell>
-                            <TableCell className="text-center text-slate-600 dark:text-slate-400">{it.cheque_due_date_formatted || "-"}</TableCell>
+                            <TableCell className="text-center font-semibold text-slate-700 dark:text-slate-300">
+                              {isPay ? (it.bank_code || "-") : ""}
+                            </TableCell>
+                            <TableCell className="text-center font-mono text-slate-700 dark:text-slate-300">
+                              {isPay ? (it.cheque_no || "-") : ""}
+                            </TableCell>
+                            <TableCell className="text-center text-slate-600 dark:text-slate-400">
+                              {isPay ? (it.cheque_due_date_formatted || "-") : ""}
+                            </TableCell>
                             <TableCell className="text-right font-semibold text-slate-800 dark:text-slate-100">
                               {it.doc_amount != null ? formatCurrency(it.doc_amount) : ""}
                             </TableCell>

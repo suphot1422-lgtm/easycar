@@ -490,9 +490,9 @@ def get_ap_statement(
             "doc_date_formatted": format_as400_date(inv.get("doc_date")),
             "po_no": inv.get("po_no") or 0,
             "payment_type": inv.get("payment_type"),
-            "bank_code": inv.get("bank_code"),
-            "cheque_no": inv.get("cheque_no"),
-            "cheque_due_date_formatted": format_as400_date(inv.get("doc_due_date") or inv.get("cheque_due_date")),
+            "bank_code": "",
+            "cheque_no": "",
+            "cheque_due_date_formatted": "",
             "dr_cr_amount": inv_amt,
             "doc_amount": inv_amt,
             "paid_amount": None,
@@ -512,12 +512,15 @@ def get_ap_statement(
                 running_balance -= p_amt
                 is_last_pay = (idx_p == len(matched_pays) - 1)
                 final_bal = 0.0 if (inv_bal == 0.0 or is_last_pay and rem_bal == 0.0) else rem_bal
+                p_doc = str(pay.get("doc_no") or "").strip()
+                if p_doc.isdigit() and len(p_doc) < 6:
+                    p_doc = p_doc.zfill(6)
                 pay_formatted = {
                     "status": pay.get("status") or "A",
                     "vendor_code": pay.get("vendor_code") or code,
                     "account_type": "",
                     "doc_code": pay.get("doc_code") or "PAY",
-                    "doc_no": pay.get("doc_no") or "",
+                    "doc_no": p_doc,
                     "doc_date": pay.get("doc_date"),
                     "doc_date_formatted": format_as400_date(pay.get("doc_date")),
                     "po_no": 0,
@@ -542,12 +545,15 @@ def get_ap_statement(
     for pay in remaining_pays:
         p_amt = float(pay["payment_amount"])
         running_balance -= p_amt
+        p_doc = str(pay.get("doc_no") or "").strip()
+        if p_doc.isdigit() and len(p_doc) < 6:
+            p_doc = p_doc.zfill(6)
         pay_formatted = {
             "status": pay.get("status") or "A",
             "vendor_code": pay.get("vendor_code") or code,
             "account_type": "",
             "doc_code": pay.get("doc_code") or "PAY",
-            "doc_no": pay.get("doc_no") or "",
+            "doc_no": p_doc,
             "doc_date": pay.get("doc_date"),
             "doc_date_formatted": format_as400_date(pay.get("doc_date")),
             "po_no": 0,
