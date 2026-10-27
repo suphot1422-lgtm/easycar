@@ -2578,6 +2578,8 @@ export default function APM270CPage() {
                             const gross = (inv.amount_to_pay || 0) - (inv.discount || 0) - (inv.prepaid || 0)
                             const net = Math.max(0, gross - (inv.wht_amount || 0))
 
+                            const remainingBalance = Math.max(0, (inv.balance_amount || inv.invoice_amount || 0) - (isSelected ? (inv.amount_to_pay || 0) : 0))
+
                             return (
                               <TableRow
                                 key={`apm270-line-${inv.reserved_no}-${inv.invoice_no}-${idx}`}
@@ -2633,9 +2635,14 @@ export default function APM270CPage() {
                                   {formatCurrency(inv.invoice_amount)}
                                 </TableCell>
 
-                                {/* 9. ยอดหนี้คงเหลือ */}
-                                <TableCell className="text-right font-mono py-1 text-slate-700 dark:text-slate-300">
-                                  {formatCurrency(inv.balance_amount)}
+                                {/* 9. ยอดหนี้คงเหลือ (คำนวณแบบ Real-time: ก่อนตัด - ตัดจ่าย) */}
+                                <TableCell className={cn(
+                                  "text-right font-mono py-1",
+                                  remainingBalance === 0
+                                    ? "text-emerald-700 dark:text-emerald-400 font-bold"
+                                    : "text-slate-700 dark:text-slate-300"
+                                )}>
+                                  {formatCurrency(remainingBalance)}
                                 </TableCell>
 
                                 {/* 10. ยอดตัดจ่าย (Editable) */}
