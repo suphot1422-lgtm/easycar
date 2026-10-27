@@ -1255,7 +1255,10 @@ export default function APQ110CPage() {
         reportCode: "APQ110_F3",
         reportTitle: `สเตทเมนท์ใบสั่งซื้อ (P.O. Statement) ${criteriaPoNo ? `เลขที่ ${criteriaPoNo}` : ""}`,
         params: { "เจ้าหนี้": criteriaVendorCode || "ทั้งหมด", "ใบสั่งซื้อ": criteriaPoNo || "ทั้งหมด" },
-        headers: ["ลำดับ", "ประเภทเอกสาร", "เลขที่", "วันที่", "รหัสเจ้าหนี้", "เลขคัสซี / ตัวถัง", "รหัสสินค้า - ชื่อสินค้า", "จำนวนสั่ง", "รับแล้ว", "คงเหลือ", "ราคาต่อหน่วย"],
+        headers: [
+          "ลำดับ", "ประเภทเอกสาร", "เลขที่", "วันที่", "รหัสเจ้าหนี้", "เลขคัสซี / ตัวถัง", "รหัสสินค้า - ชื่อสินค้า",
+          "จำนวนสั่ง #1", "จำนวนสั่ง #2", "รับแล้ว #1", "รับแล้ว #2", "คงเหลือ #1", "คงเหลือ #2", "ราคาต่อหน่วย"
+        ],
         rows: poStatementList.map((it, idx) => [
           idx + 1,
           it.row_type === "REC" ? "ใบรับ" : "ใบสั่งซื้อ",
@@ -1265,8 +1268,11 @@ export default function APQ110CPage() {
           it.serial_no || "-",
           it.product_display || it.product_code || "-",
           it.row_type === "ORD" ? (it.order_qty ?? it.qty1 ?? "-") : "-",
+          it.row_type === "ORD" ? (it.qty2 > 0 ? it.qty2 : "-") : "-",
           it.row_type === "REC" ? (it.received_qty ?? it.received_qty1 ?? "-") : "-",
+          it.row_type === "REC" ? (it.received_qty2 > 0 ? it.received_qty2 : "-") : "-",
           it.row_type === "REC" ? (it.balance_qty ?? it.balance_qty1 ?? 0) : "-",
+          it.row_type === "REC" ? (it.balance_qty2 !== null && it.balance_qty2 !== undefined && it.balance_qty2 > 0 ? it.balance_qty2 : "-") : "-",
           it.unit_price || 0
         ]),
         summary: { "จำนวนรายการทั้งหมด": `${poStatementList.length} รายการ` }
@@ -1971,8 +1977,16 @@ export default function APQ110CPage() {
                               </TableCell>
                               <TableCell className="text-right">{it.po_qty1 > 0 ? it.po_qty1 : ""}</TableCell>
                               <TableCell className="text-right">{it.po_qty2 > 0 ? it.po_qty2 : ""}</TableCell>
-                              <TableCell className="text-right font-bold text-blue-700 dark:text-blue-400">{it.balance_qty1 > 0 ? it.balance_qty1 : ""}</TableCell>
-                              <TableCell className="text-right">{it.balance_qty2 > 0 ? it.balance_qty2 : ""}</TableCell>
+                              <TableCell className="text-right font-bold text-blue-700 dark:text-blue-400">
+                                {it.balance_qty1 !== null && it.balance_qty1 !== undefined 
+                                  ? (it.balance_qty1 > 0 ? it.balance_qty1 : (it.po_qty1 > 0 ? 0 : "")) 
+                                  : ""}
+                              </TableCell>
+                              <TableCell className="text-right">
+                                {it.balance_qty2 !== null && it.balance_qty2 !== undefined 
+                                  ? (it.balance_qty2 > 0 ? it.balance_qty2 : (it.po_qty2 > 0 ? 0 : "")) 
+                                  : ""}
+                              </TableCell>
                               <TableCell className="text-right font-semibold">{formatCurrency(it.unit_cost1)}</TableCell>
                             </TableRow>
                           )
@@ -2055,23 +2069,26 @@ export default function APQ110CPage() {
                       <TableHead className="py-1 px-2.5 w-24 text-center">รหัสเจ้าหนี้</TableHead>
                       <TableHead className="py-1 px-2.5 min-w-[160px]">เลขคัสซี / ตัวถัง</TableHead>
                       <TableHead className="py-1 px-2.5 min-w-[220px]">รหัสสินค้า - ชื่อสินค้า</TableHead>
-                      <TableHead className="py-1 px-2 w-20 text-right">จำนวนสั่ง</TableHead>
-                      <TableHead className="py-1 px-2 w-20 text-right">รับแล้ว</TableHead>
-                      <TableHead className="py-1 px-2 w-20 text-right">คงเหลือ</TableHead>
+                      <TableHead className="py-1 px-2 w-18 text-right">จำนวนสั่ง #1</TableHead>
+                      <TableHead className="py-1 px-2 w-18 text-right">จำนวนสั่ง #2</TableHead>
+                      <TableHead className="py-1 px-2 w-18 text-right">รับแล้ว #1</TableHead>
+                      <TableHead className="py-1 px-2 w-18 text-right">รับแล้ว #2</TableHead>
+                      <TableHead className="py-1 px-2 w-18 text-right">คงเหลือ #1</TableHead>
+                      <TableHead className="py-1 px-2 w-18 text-right">คงเหลือ #2</TableHead>
                       <TableHead className="py-1 px-2.5 w-28 text-right">ราคาต่อหน่วย</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody className="text-xs divide-y divide-slate-200 dark:divide-slate-800">
                     {loadingF3 ? (
                       <TableRow>
-                        <TableCell colSpan={11} className="h-32 text-center text-slate-400">
+                        <TableCell colSpan={14} className="h-32 text-center text-slate-400">
                           <RefreshCw className="w-5 h-5 animate-spin mx-auto mb-2 text-indigo-600" />
                           กำลังโหลดข้อมูลสเตทเมนต์ใบสั่งซื้อ...
                         </TableCell>
                       </TableRow>
                     ) : poStatementList.length === 0 ? (
                       <TableRow>
-                        <TableCell colSpan={11} className="h-32 text-center text-slate-400">
+                        <TableCell colSpan={14} className="h-32 text-center text-slate-400">
                           ไม่พบประวัติรายการเคลื่อนไหวใบสั่งซื้อ
                         </TableCell>
                       </TableRow>
@@ -2136,22 +2153,37 @@ export default function APQ110CPage() {
                               </span>
                             </TableCell>
 
-                            {/* 7. จำนวนสั่ง */}
+                            {/* 7. จำนวนสั่ง #1 */}
                             <TableCell className="text-right">
                               {!isRec ? (it.order_qty !== null && it.order_qty !== undefined ? (it.order_qty > 0 ? it.order_qty : "-") : (it.qty1 > 0 ? it.qty1 : "-")) : <span className="text-slate-400 font-sans">-</span>}
                             </TableCell>
 
-                            {/* 8. รับแล้ว */}
+                            {/* 8. จำนวนสั่ง #2 */}
+                            <TableCell className="text-right">
+                              {!isRec ? (it.qty2 > 0 ? it.qty2 : "-") : <span className="text-slate-400 font-sans">-</span>}
+                            </TableCell>
+
+                            {/* 9. รับแล้ว #1 */}
                             <TableCell className="text-right font-bold text-emerald-700 dark:text-emerald-400">
                               {isRec ? (it.received_qty !== null && it.received_qty !== undefined ? it.received_qty : (it.received_qty1 || 0)) : <span className="text-slate-400 font-sans font-normal">-</span>}
                             </TableCell>
 
-                            {/* 9. คงเหลือ */}
+                            {/* 10. รับแล้ว #2 */}
+                            <TableCell className="text-right font-bold text-emerald-700 dark:text-emerald-400">
+                              {isRec ? (it.received_qty2 > 0 ? it.received_qty2 : "-") : <span className="text-slate-400 font-sans font-normal">-</span>}
+                            </TableCell>
+
+                            {/* 11. คงเหลือ #1 */}
                             <TableCell className="text-right font-bold text-blue-700 dark:text-blue-400">
                               {isRec ? (it.balance_qty !== null && it.balance_qty !== undefined ? it.balance_qty : (it.balance_qty1 !== null ? it.balance_qty1 : 0)) : <span className="text-slate-400 font-sans font-normal">-</span>}
                             </TableCell>
 
-                            {/* 10. ราคาต่อหน่วย */}
+                            {/* 12. คงเหลือ #2 */}
+                            <TableCell className="text-right font-bold text-blue-700 dark:text-blue-400">
+                              {isRec ? (it.balance_qty2 !== null && it.balance_qty2 !== undefined && it.balance_qty2 > 0 ? it.balance_qty2 : "-") : <span className="text-slate-400 font-sans font-normal">-</span>}
+                            </TableCell>
+
+                            {/* 13. ราคาต่อหน่วย */}
                             <TableCell className="text-right font-semibold text-slate-800 dark:text-slate-200">
                               {formatCurrency(it.unit_price || 0)}
                             </TableCell>

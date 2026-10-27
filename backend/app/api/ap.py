@@ -661,7 +661,7 @@ def get_po_outstanding(
     where_clause = " AND ".join(conditions)
 
     sql = text(f"""
-        WITH po_items AS (
+        WITH po_base AS (
             SELECT 
                 COALESCE(NULLIF(TRIM(om3."DCDOM3"), ''), TRIM(ot3."DCDOT3"), '') AS doc_code,
                 COALESCE(NULLIF(TRIM(om3."CMPOM3"), ''), TRIM(ot3."CMPOT3"), '') || COALESCE(NULLIF(TRIM(om3."DEPOM3"), ''), TRIM(ot3."DEPOT3"), '') AS account_type,
@@ -676,18 +676,63 @@ def get_po_outstanding(
                 COALESCE(NULLIF(TRIM(om3."PRDOM3"), ''), TRIM(ot3."PRDOT3"), '') AS product_code,
                 COALESCE(om3."QO1OM3", ot3."QO1OT3", 0) AS po_qty1,
                 COALESCE(om3."QO2OM3", ot3."QO2OT3", 0) AS po_qty2,
-                (COALESCE(om3."QO1OM3", ot3."QO1OT3", 0) - COALESCE(om3."QR1OM3", ot3."QR1OT3", 0)) AS rec_qty1,
-                (COALESCE(om3."QO2OM3", ot3."QO2OT3", 0) - COALESCE(om3."QR2OM3", ot3."QR2OT3", 0)) AS rec_qty2,
-                COALESCE(om3."QR1OM3", ot3."QR1OT3", 0) AS balance_qty1,
-                COALESCE(om3."QR2OM3", ot3."QR2OT3", 0) AS balance_qty2,
+                COALESCE(om3."QR1OM3", ot3."QR1OT3", 0) AS legacy_bal1,
+                COALESCE(om3."QR2OM3", ot3."QR2OT3", 0) AS legacy_bal2,
                 COALESCE(om3."UC1OM3", ot3."UC1OT3", 0) AS unit_cost1
             FROM iszdta."BIKOM3" om3
-            LEFT JOIN iszdta."BIKOT3" ot3 
+            FULL OUTER JOIN iszdta."BIKOT3" ot3 
               ON om3."CMPOM3" = ot3."CMPOT3"
              AND om3."BRNOM3" = ot3."BRNOT3"
              AND om3."DCDOM3" = ot3."DCDOT3"
              AND om3."ORDOM3" = ot3."ORDOT3"
              AND om3."SEQOM3" = ot3."SEQOT3"
+        ),
+        rec_summary AS (
+            SELECT 
+                TRIM(m4."CMPOM4") AS cmp,
+                TRIM(m4."BRNOM4") AS brn,
+                TRIM(m4."RDCOM4") AS doc_code,
+                m4."RDNOM4" AS po_no,
+                m4."RSEOM4" AS seq_no,
+                SUM(COALESCE(m4."QR1OM4", 0)) AS tot_rec1,
+                SUM(COALESCE(m4."QR2OM4", 0)) AS tot_rec2
+            FROM iszdta."BIKOM4" m4
+            WHERE COALESCE(TRIM(m4."STSOM4"), '') != 'C'
+            GROUP BY TRIM(m4."CMPOM4"), TRIM(m4."BRNOM4"), TRIM(m4."RDCOM4"), m4."RDNOM4", m4."RSEOM4"
+        ),
+        po_items AS (
+            SELECT 
+                po.doc_code,
+                po.account_type,
+                po.company_code,
+                po.branch_code,
+                po.dept_code,
+                po.po_no,
+                po.seq_no,
+                po.po_date,
+                po.vendor_code,
+                po.serial_no,
+                po.product_code,
+                po.po_qty1,
+                po.po_qty2,
+                COALESCE(rec.tot_rec1, 0) AS rec_qty1,
+                COALESCE(rec.tot_rec2, 0) AS rec_qty2,
+                CASE 
+                    WHEN COALESCE(rec.tot_rec1, 0) > 0 THEN GREATEST(0, po.po_qty1 - rec.tot_rec1)
+                    ELSE GREATEST(0, LEAST(po.po_qty1, po.legacy_bal1))
+                END AS balance_qty1,
+                CASE 
+                    WHEN COALESCE(rec.tot_rec2, 0) > 0 THEN GREATEST(0, po.po_qty2 - rec.tot_rec2)
+                    ELSE GREATEST(0, LEAST(po.po_qty2, po.legacy_bal2))
+                END AS balance_qty2,
+                po.unit_cost1
+            FROM po_base po
+            LEFT JOIN rec_summary rec
+              ON rec.cmp = po.company_code
+             AND rec.brn = po.branch_code
+             AND (rec.doc_code = '' OR rec.doc_code = po.doc_code)
+             AND rec.po_no = po.po_no
+             AND rec.seq_no = po.seq_no
         )
         SELECT 
             item.doc_code,
@@ -1032,10 +1077,13 @@ def get_po_statement(
                 matched_rec_indices.add(r_idx)
 
         running_bal = ordered_qty
+        running_bal2 = float(po.get("qty2") or 0)
         for rec in matching_recs:
             inv = rec.get("invoice_no") or ""
             rec_qty = float(rec["qty1"])
+            rec_qty2 = float(rec.get("qty2") or 0)
             running_bal = max(0.0, running_bal - rec_qty)
+            running_bal2 = max(0.0, running_bal2 - rec_qty2)
             rec_unit_price = float(rec.get("unit_price") or po_unit_price)
             rec_p_code = str(rec.get("product_code") or p_code).strip()
             rec_p_name = str(rec.get("product_name") or p_name).strip()
@@ -1070,9 +1118,9 @@ def get_po_statement(
                 "qty1": 0,
                 "qty2": 0,
                 "received_qty1": int(rec_qty),
-                "received_qty2": int(rec.get("qty2") or 0),
+                "received_qty2": int(rec_qty2),
                 "balance_qty1": int(running_bal),
-                "balance_qty2": None,
+                "balance_qty2": int(running_bal2) if running_bal2 > 0 or float(po.get("qty2") or 0) > 0 else None,
             })
 
     return {
