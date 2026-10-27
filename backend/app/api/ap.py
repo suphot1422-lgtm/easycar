@@ -1541,83 +1541,140 @@ def get_cheques_by_due_date(
     from_date: Optional[str] = Query(None, description="Due date from DD/MM/YY or YYMMDD"),
     to_date: Optional[str] = Query(None, description="Due date to DD/MM/YY or YYMMDD"),
     account_type: Optional[str] = Query(None),
-    limit: int = Query(100, ge=1, le=500),
+    company: Optional[str] = Query(None),
+    branch: Optional[str] = Query(None),
+    limit: int = Query(200, ge=1, le=1000),
     offset: int = Query(0, ge=0),
     db: Session = Depends(get_db),
 ):
     """
     Cheques by Due Date (F11 - SCRDA06)
+    Unifies cheques from BIKYM2 (Disbursement / Payments) and BIKYM1 (Invoices / Direct charges).
     """
-    safe_limit = limit if isinstance(limit, int) else 100
+    safe_limit = limit if isinstance(limit, int) else 200
     safe_offset = offset if isinstance(offset, int) else 0
-    conditions = ['"NTEYM1" IS NOT NULL AND TRIM("NTEYM1") != \'\'']
+
+    cond_ym2 = ["ym2.\"NTEYM2\" IS NOT NULL AND TRIM(ym2.\"NTEYM2\") != ''", "COALESCE(ym2.\"STSYM2\", 'A') != 'I'"]
+    cond_ym1 = ["ym1.\"NTEYM1\" IS NOT NULL AND TRIM(ym1.\"NTEYM1\") != ''", "COALESCE(ym1.\"STSYM1\", 'A') != 'I'"]
     params: Dict[str, Any] = {"limit": safe_limit, "offset": safe_offset}
 
-    if isinstance(vendor, str) and vendor.strip() and vendor != "ALL":
-        conditions.append('TRIM("VNOYM1") = :vendor')
+    if isinstance(vendor, str) and vendor.strip() and vendor.strip().upper() != "ALL":
+        cond_ym2.append('TRIM(ym2."VNOYM2") = :vendor')
+        cond_ym1.append('TRIM(ym1."VNOYM1") = :vendor')
         params["vendor"] = vendor.strip().upper()
+
+    if isinstance(company, str) and company.strip() and company.strip() != "ALL":
+        cond_ym2.append('TRIM(ym2."CMPYM2") = :company')
+        cond_ym1.append('TRIM(ym1."CMPYM1") = :company')
+        params["company"] = company.strip()
+
+    if isinstance(branch, str) and branch.strip() and branch.strip() != "ALL":
+        cond_ym2.append('TRIM(ym2."BRNYM2") = :branch')
+        cond_ym1.append('TRIM(ym1."BRNYM1") = :branch')
+        params["branch"] = branch.strip()
+
+    if isinstance(bank_code, str) and bank_code.strip() and bank_code.strip() != "ALL":
+        cond_ym2.append('TRIM(ym2."BNKYM2") = :bank')
+        cond_ym1.append('TRIM(ym1."BNKYM1") = :bank')
+        params["bank"] = bank_code.strip()
+
+    if isinstance(account_type, str) and account_type.strip() and account_type.strip() != "ALL":
+        cond_ym2.append('(TRIM(COALESCE(ym2."CMPYM2", \'\')) || TRIM(COALESCE(ym2."DEPYM2", \'\'))) = :acct')
+        cond_ym1.append('(TRIM(COALESCE(ym1."CMPYM1", \'\')) || TRIM(COALESCE(ym1."DEPYM1", \'\'))) = :acct')
+        params["acct"] = account_type.strip()
 
     f_date = parse_date_to_as400(from_date if isinstance(from_date, str) else None)
     if f_date:
-        conditions.append('"CQDYM1" >= :from_date')
+        cond_ym2.append('COALESCE(NULLIF(ym2."CQDYM2", 0), ym2."IDTYM2", ym2."RDTYM2", ym2."DDTYM2") >= :from_date')
+        cond_ym1.append('COALESCE(NULLIF(ym1."CQDYM1", 0), ym1."DDTYM1", ym1."IDTYM1") >= :from_date')
         params["from_date"] = f_date
 
     t_date = parse_date_to_as400(to_date if isinstance(to_date, str) else None)
     if t_date:
-        conditions.append('"CQDYM1" <= :to_date')
+        cond_ym2.append('COALESCE(NULLIF(ym2."CQDYM2", 0), ym2."IDTYM2", ym2."RDTYM2", ym2."DDTYM2") <= :to_date')
+        cond_ym1.append('COALESCE(NULLIF(ym1."CQDYM1", 0), ym1."DDTYM1", ym1."IDTYM1") <= :to_date')
         params["to_date"] = t_date
 
-    if isinstance(bank_code, str) and bank_code.strip() and bank_code != "ALL":
-        conditions.append('TRIM("BNKYM1") = :bank')
-        params["bank"] = bank_code.strip()
+    where_ym2 = " AND ".join(cond_ym2)
+    where_ym1 = " AND ".join(cond_ym1)
 
-    if isinstance(account_type, str) and account_type.strip() and account_type != "ALL":
-        conditions.append('TRIM("ABBYM1") = :acct')
-        params["acct"] = account_type.strip()
+    cte = f"""
+        WITH all_cheques AS (
+            -- 1. Cheques from BIKYM2 (Disbursement / Payments)
+            SELECT 
+                COALESCE(NULLIF(ym2."CQDYM2", 0), ym2."IDTYM2", ym2."RDTYM2", ym2."DDTYM2") AS due_date,
+                COALESCE(ym2."ATPYM2", 'P') AS process_code,
+                COALESCE(ym2."STSYM2", 'A') AS status_code,
+                COALESCE(ym2."CPSYM2", ym2."PINYM2", '') AS payment_type,
+                TRIM(COALESCE(ym2."BNKYM2", '')) AS bank_code,
+                TRIM(COALESCE(ym2."NTEYM2", '')) AS cheque_no,
+                COALESCE(NULLIF(TRIM(cde2."ABBCDE"), ''), 'PAY') AS doc_code,
+                LPAD(CAST(ym2."DNOYM2" AS TEXT), 6, '0') AS doc_no,
+                ym2."IDTYM2" AS doc_date,
+                TRIM(COALESCE(ym2."CMPYM2", '')) || TRIM(COALESCE(ym2."DEPYM2", '')) AS account_type,
+                TRIM(ym2."CMPYM2") AS company,
+                TRIM(ym2."BRNYM2") AS branch,
+                TRIM(ym2."VNOYM2") AS vendor_code,
+                COALESCE(ym2."AMTYM2", 0) AS cheque_amount,
+                ym2."SEQYM2" AS seq_no
+            FROM iszdta."BIKYM2" ym2
+            LEFT JOIN iszdta."BIKCDE" cde2 
+                ON cde2."CIDCDE" = 'DC' AND TRIM(cde2."CNOCDE") = TRIM(ym2."DCDYM2")
+            WHERE {where_ym2}
 
-    where_clause = " AND ".join(conditions)
+            UNION ALL
 
-    sql_count = text(f'SELECT COUNT(*) FROM iszdta."BIKYM1" WHERE {where_clause}')
-    total = db.execute(sql_count, params).scalar() or 0
+            -- 2. Cheques from BIKYM1 (Invoices / Direct charges with cheques)
+            SELECT 
+                COALESCE(NULLIF(ym1."CQDYM1", 0), ym1."DDTYM1", ym1."IDTYM1") AS due_date,
+                COALESCE(ym1."PRCYM1", 'P') AS process_code,
+                COALESCE(ym1."CQSYM1", ym1."STSYM1", 'A') AS status_code,
+                COALESCE(ym1."PINYM1", ym1."CQPYM1", '') AS payment_type,
+                TRIM(COALESCE(ym1."BNKYM1", '')) AS bank_code,
+                TRIM(COALESCE(ym1."NTEYM1", '')) AS cheque_no,
+                COALESCE(NULLIF(TRIM(cde1."ABBCDE"), ''), 'INV') AS doc_code,
+                TRIM(ym1."DNOYM1") AS doc_no,
+                ym1."IDTYM1" AS doc_date,
+                TRIM(COALESCE(ym1."CMPYM1", '')) || TRIM(COALESCE(ym1."DEPYM1", '')) AS account_type,
+                TRIM(ym1."CMPYM1") AS company,
+                TRIM(ym1."BRNYM1") AS branch,
+                TRIM(ym1."VNOYM1") AS vendor_code,
+                COALESCE(ym1."AMTYM1", 0) AS cheque_amount,
+                1 AS seq_no
+            FROM iszdta."BIKYM1" ym1
+            LEFT JOIN iszdta."BIKCDE" cde1 
+                ON cde1."CIDCDE" = 'DC' AND TRIM(cde1."CNOCDE") = TRIM(ym1."DCDYM1")
+            WHERE {where_ym1}
+        )
+    """
 
-    sql = text(f"""
-        SELECT 
-            "CQDYM1" AS due_date,
-            TRIM("PRCYM1") AS process_code,
-            TRIM("CQSYM1") AS status_code,
-            TRIM("CQPYM1") AS payment_type,
-            TRIM("BNKYM1") AS bank_code,
-            TRIM("NTEYM1") AS cheque_no,
-            TRIM("DCDYM1") AS doc_code,
-            TRIM("DNOYM1") AS doc_no,
-            "IDTYM1" AS doc_date,
-            TRIM("ABBYM1") AS account_type,
-            TRIM("VNOYM1") AS vendor_code,
-            COALESCE("AMTYM1", 0) AS cheque_amount
-        FROM iszdta."BIKYM1"
-        WHERE {where_clause}
-        ORDER BY "CQDYM1" ASC, "NTEYM1" ASC
+    sql_count = text(f"{cte} SELECT COUNT(*), COALESCE(SUM(cheque_amount), 0) FROM all_cheques")
+    res_count = db.execute(sql_count, params).fetchone()
+    total = res_count[0] if res_count else 0
+    total_amount = float(res_count[1]) if res_count else 0.0
+
+    sql_data = text(f"""
+        {cte}
+        SELECT * FROM all_cheques
+        ORDER BY due_date ASC, doc_no ASC, seq_no ASC
         LIMIT :limit OFFSET :offset
     """)
 
-    rows = db.execute(sql, params).mappings().fetchall()
+    rows = db.execute(sql_data, params).mappings().fetchall()
     items = []
-    total_amount = 0.0
-
     for r in rows:
         item = dict(r)
         item["due_date_formatted"] = format_as400_date(item["due_date"])
         item["doc_date_formatted"] = format_as400_date(item["doc_date"])
         item["cheque_amount"] = float(item["cheque_amount"])
-        total_amount += item["cheque_amount"]
         items.append(item)
 
     return {
         "total": total,
         "total_amount": round(total_amount, 2),
         "items": items,
-        "limit": limit,
-        "offset": offset,
+        "limit": safe_limit,
+        "offset": safe_offset,
     }
 
 

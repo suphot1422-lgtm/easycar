@@ -810,8 +810,11 @@ export default function APQ110CPage() {
     try {
       const params = new URLSearchParams()
       if (criteriaVendorCode.trim()) params.append("vendor", criteriaVendorCode.trim())
-      if (criteriaDate.trim()) params.append("from_date", criteriaDate.trim())
+      if (filterDateFrom.trim()) params.append("from_date", filterDateFrom.trim())
+      if (filterDateTo.trim()) params.append("to_date", filterDateTo.trim())
       if (criteriaAccountType.trim()) params.append("account_type", criteriaAccountType.trim())
+      if (filterCompany && filterCompany !== "ALL") params.append("company", filterCompany)
+      if (filterBranch && filterBranch !== "ALL") params.append("branch", filterBranch)
       params.append("limit", "200")
 
       const res = await fetch(`${API_BASE}/api/v1/ap/cheques-by-due?${params.toString()}`)
@@ -825,7 +828,7 @@ export default function APQ110CPage() {
     } finally {
       setLoadingF11(false)
     }
-  }, [criteriaVendorCode, criteriaDate, criteriaAccountType])
+  }, [criteriaVendorCode, filterDateFrom, filterDateTo, criteriaAccountType, filterCompany, filterBranch])
 
   // ── Load Lookups on Mount ──
   const fetchLookups = useCallback(async () => {
@@ -971,6 +974,15 @@ export default function APQ110CPage() {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [criteriaDate, criteriaPeriod])
+
+  // Auto refetch when criteriaVendorCode, date range or company/branch change on F11 tab
+  useEffect(() => {
+    if (isBackNavigatingRef.current) return
+    if (activeTab === "F11") {
+      fetchF11Cheques()
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeTab, criteriaVendorCode, filterDateFrom, filterDateTo, filterCompany, filterBranch, criteriaAccountType])
 
 
   // ── 6. Vendor Search Modal Functions (like APM110 / Image 3) ──
@@ -1356,6 +1368,33 @@ export default function APQ110CPage() {
         summary: {
           "ยอดรวมทั้งสิ้น ยังไม่ถึงกำหนด": agingData.receipt_voucher.total_not_yet_due + agingData.cheque.total_not_yet_due,
           "ยอดรวมทั้งสิ้น เกินกำหนดชำระ": agingData.receipt_voucher.total_over_due + agingData.cheque.total_over_due
+        }
+      })
+    } else if (activeTab === "F11" && chequesList.length > 0) {
+      exportReportToExcel({
+        reportCode: "APQ110_F11",
+        reportTitle: `รายงานเช็คตามวันครบกำหนด (Cheques By Due Date) ${criteriaVendorCode ? `${criteriaVendorCode} ${criteriaVendorName}` : "ทุกเจ้าหนี้"}`,
+        params: {
+          "รหัสเจ้าหนี้": criteriaVendorCode || "ทั้งหมด",
+          "ช่วงระหว่างวันที่": `${filterDateFrom || "-"} ถึง ${filterDateTo || "-"}`,
+          "สมุดบัญชี": criteriaAccountType || "ทั้งหมด",
+        },
+        headers: ["#", "วันครบกำหนด", "สถานะ", "ธนาคาร", "เลขที่เช็ค", "ประเภท", "เลขที่เอกสาร", "วันที่เอกสาร", "สมุดบัญชี", "รหัสเจ้าหนี้", "จำนวนเงินเช็ค"],
+        rows: chequesList.map((it, idx) => [
+          idx + 1,
+          it.due_date_formatted || "-",
+          it.status_code || it.process_code || "-",
+          it.bank_code || "-",
+          it.cheque_no || "-",
+          it.doc_code || "-",
+          it.doc_no || "-",
+          it.doc_date_formatted || "-",
+          it.account_type || "-",
+          it.vendor_code || "-",
+          it.cheque_amount
+        ]),
+        summary: {
+          "ยอดเงินเช็ครวมทั้งหมด": chequesTotalAmount
         }
       })
     }
