@@ -1358,12 +1358,12 @@ export default function APQ110CPage() {
           ["ใบกำกับภาษี (Tax Invoice)", agingBucketLabels[1], agingData.receipt_voucher.not_yet_due[1], agingData.receipt_voucher.over_due[1]],
           ["ใบกำกับภาษี (Tax Invoice)", agingBucketLabels[2], agingData.receipt_voucher.not_yet_due[2], agingData.receipt_voucher.over_due[2]],
           ["ใบกำกับภาษี (Tax Invoice)", agingBucketLabels[3], agingData.receipt_voucher.not_yet_due[3], agingData.receipt_voucher.over_due[3]],
-          ["ใบกำกับภาษี (Tax Invoice)", "*** รวม (Total) ***", agingData.receipt_voucher.total_not_yet_due, agingData.receipt_voucher.total_over_due],
+          ["ใบกำกับภาษี (Tax Invoice)", "รวม (Total)", agingData.receipt_voucher.total_not_yet_due, agingData.receipt_voucher.total_over_due],
           ["เช็คจ่าย (Cheque)", agingBucketLabels[0], agingData.cheque.not_yet_due[0], agingData.cheque.over_due[0]],
           ["เช็คจ่าย (Cheque)", agingBucketLabels[1], agingData.cheque.not_yet_due[1], agingData.cheque.over_due[1]],
           ["เช็คจ่าย (Cheque)", agingBucketLabels[2], agingData.cheque.not_yet_due[2], agingData.cheque.over_due[2]],
           ["เช็คจ่าย (Cheque)", agingBucketLabels[3], agingData.cheque.not_yet_due[3], agingData.cheque.over_due[3]],
-          ["เช็คจ่าย (Cheque)", "*** รวม (Total) ***", agingData.cheque.total_not_yet_due, agingData.cheque.total_over_due],
+          ["เช็คจ่าย (Cheque)", "รวม (Total)", agingData.cheque.total_not_yet_due, agingData.cheque.total_over_due],
         ],
         summary: {
           "ยอดรวมทั้งสิ้น ยังไม่ถึงกำหนด": agingData.receipt_voucher.total_not_yet_due + agingData.cheque.total_not_yet_due,
@@ -2915,7 +2915,7 @@ export default function APQ110CPage() {
                       <thead className="sticky top-0 z-10 bg-slate-800 text-white shadow-sm">
                         <tr className="bg-slate-800 text-white border-b border-slate-700 text-center h-9">
                           <th className="py-1 px-3 text-left w-36 font-sans">หมวดรายการ</th>
-                          <th className="py-1 px-2 w-28 font-sans">ช่วงอายุ (วัน)</th>
+                          <th className="py-1 px-2 w-36 font-sans whitespace-nowrap">ช่วงอายุ (วัน)</th>
                           <th className="py-1 px-3 text-right font-sans text-emerald-400">ยังไม่ถึงกำหนด (Not Yet Due)</th>
                           <th className="py-1 px-3 text-right font-sans text-red-400">เกินกำหนดชำระ (Over Due)</th>
                         </tr>
@@ -2946,7 +2946,7 @@ export default function APQ110CPage() {
                           <td className="py-1.5 px-3 text-right text-red-600 dark:text-red-400 font-bold">{formatCurrency(agingData.receipt_voucher.over_due[3])}</td>
                         </tr>
                         <tr className="bg-amber-50 dark:bg-amber-950/30 font-bold border-b-2 border-slate-300 dark:border-slate-700">
-                          <td className="py-2 px-2 text-center font-sans text-slate-800 dark:text-slate-200">*** รวม (Total) ***</td>
+                          <td className="py-2 px-2 text-center font-sans text-slate-800 dark:text-slate-200 whitespace-nowrap">รวม (Total)</td>
                           <td className="py-2 px-3 text-right text-emerald-700 dark:text-emerald-400">{formatCurrency(agingData.receipt_voucher.total_not_yet_due)}</td>
                           <td className="py-2 px-3 text-right text-red-600 dark:text-red-400 font-bold">{formatCurrency(agingData.receipt_voucher.total_over_due)}</td>
                         </tr>
@@ -2976,7 +2976,7 @@ export default function APQ110CPage() {
                           <td className="py-1.5 px-3 text-right text-red-600 dark:text-red-400 font-bold">{formatCurrency(agingData.cheque.over_due[3])}</td>
                         </tr>
                         <tr className="bg-amber-50 dark:bg-amber-950/30 font-bold">
-                          <td className="py-2 px-2 text-center font-sans text-slate-800 dark:text-slate-200">*** รวม (Total) ***</td>
+                          <td className="py-2 px-2 text-center font-sans text-slate-800 dark:text-slate-200 whitespace-nowrap">รวม (Total)</td>
                           <td className="py-2 px-3 text-right text-emerald-700 dark:text-emerald-400">{formatCurrency(agingData.cheque.total_not_yet_due)}</td>
                           <td className="py-2 px-3 text-right text-red-600 dark:text-red-400 font-bold">{formatCurrency(agingData.cheque.total_over_due)}</td>
                         </tr>
