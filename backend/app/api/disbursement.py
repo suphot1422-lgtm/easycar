@@ -3612,17 +3612,54 @@ def create_apm270c_payment(req: APM270PaymentCreateRequest, db: Session = Depend
             "rsd": ref_app_num if ref_app_num > 0 else None,
         })
 
-        # 2. Insert into BIKYM2 (if cheque payment and cheque_no is present)
-        if chq_clean:
+        # 2. Insert into BIKYM2 (A/P Payment Distribution per invoice line matching AS/400 APM270 & APQ110)
+        db.execute(text('DELETE FROM iszdta."BIKYM2" WHERE "DNOYM2" = :p_no'), {"p_no": p_no})
+        inserted_ym2 = False
+        if req.invoices:
+            for idx, inv in enumerate(req.invoices, 1):
+                if getattr(inv, "selected", True) and inv.invoice_no:
+                    line_amt = float(inv.amount_to_pay if inv.amount_to_pay > 0 else (inv.invoice_amount or 0))
+                    ref_inv_clean = str(inv.invoice_no).strip()
+                    dept_clean = (getattr(inv, "dept_code", "") or getattr(inv, "department", "") or "01").strip()[:2]
+                    ins_ym2 = text("""
+                        INSERT INTO iszdta."BIKYM2" (
+                            "STSYM2", "YARYM2", "VNOYM2", "CMPYM2", "BRNYM2", "DEPYM2",
+                            "DCDYM2", "DNOYM2", "SEQYM2", "ATPYM2", "RDCYM2", "RDNYM2", "RSQYM2",
+                            "RDTYM2", "IDTYM2", "AMTYM2", "ACYYM2", "BNKYM2", "NTEYM2", "CQDYM2", "PRTYM2"
+                        ) VALUES (
+                            'A', :year, :vno, :cmp, :brn, :dept,
+                            '171', :p_no, :seq, 'C', '602', :ref_inv, 0,
+                            :chq_dt, :pay_dt, :amt, :amt, :bank, :chq_no, :chq_dt, 'N'
+                        )
+                    """)
+                    db.execute(ins_ym2, {
+                        "year": req.fiscal_year,
+                        "vno": (req.vendor_code or "").strip()[:5],
+                        "cmp": (req.company_code or "99").strip()[:2],
+                        "brn": (req.branch_code or "00").strip()[:2],
+                        "dept": dept_clean,
+                        "p_no": p_no,
+                        "seq": idx,
+                        "ref_inv": ref_inv_clean[:15],
+                        "chq_dt": chq_dt_num or pay_dt_num,
+                        "pay_dt": pay_dt_num,
+                        "amt": line_amt,
+                        "bank": bank_clean[:3],
+                        "chq_no": chq_clean[:8],
+                    })
+                    inserted_ym2 = True
+
+        if not inserted_ym2 and chq_clean:
+            # Fallback for standalone cheque payment voucher without invoice lines
             ins_ym2 = text("""
                 INSERT INTO iszdta."BIKYM2" (
                     "STSYM2", "YARYM2", "VNOYM2", "CMPYM2", "BRNYM2", "RDTYM2", "RDCYM2",
                     "RDNYM2", "RSQYM2", "DEPYM2", "PRTYM2", "IDTYM2", "DCDYM2", "DNOYM2",
-                    "SEQYM2", "AMTYM2", "ACYYM2", "BNKYM2", "NTEYM2"
+                    "SEQYM2", "AMTYM2", "ACYYM2", "BNKYM2", "NTEYM2", "CQDYM2", "ATPYM2"
                 ) VALUES (
                     'A', :year, :vno, :cmp, :brn, :chq_dt, '402',
                     :chq_no, 1, '00', 'N', :pay_dt, '402', :p_no,
-                    1, :amt, :amt, :bank, :chq_note
+                    1, :amt, :amt, :bank, :chq_note, :chq_dt, 'C'
                 )
             """)
             db.execute(ins_ym2, {
@@ -3630,13 +3667,13 @@ def create_apm270c_payment(req: APM270PaymentCreateRequest, db: Session = Depend
                 "vno": (req.vendor_code or "").strip()[:5],
                 "cmp": (req.company_code or "99").strip()[:2],
                 "brn": (req.branch_code or "00").strip()[:2],
-                "chq_dt": chq_dt_num,
+                "chq_dt": chq_dt_num or pay_dt_num,
                 "chq_no": chq_clean[:15],
                 "chq_note": chq_clean[:8],
                 "pay_dt": pay_dt_num,
                 "p_no": p_no,
                 "amt": req.net_amount or req.payment_amount,
-                "bank": bank_clean,
+                "bank": bank_clean[:3],
             })
 
         # 3. Insert into GSKGT1 (Payment Voucher GL lines with DCDGT1 = '402')

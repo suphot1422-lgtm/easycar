@@ -3,6 +3,7 @@ Accounts Payable (AP) API Router
 Blueprint: AS/400 Library ISZLIB/APSRC (APQ110 Inquiry A/P Information By Vendor)
 Database: PostgreSQL schema iszdta (BIKVM1, BIKYM1, BIKOM3, BIKPM1, BIKCDE, BIKSTY)
 """
+from collections import defaultdict
 from datetime import datetime
 from typing import Any, Dict, List, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -352,67 +353,212 @@ def get_ap_outstanding(
 @router.get("/vendors/{vdno}/statement")
 def get_ap_statement(
     vdno: str,
-    from_date: Optional[int] = Query(None, description="From YYMMDD"),
-    to_date: Optional[int] = Query(None, description="To YYMMDD"),
+    from_date: Optional[int] = Query(None, description="Start date (YYMMDD numeric)"),
+    to_date: Optional[int] = Query(None, description="End date (YYMMDD numeric)"),
+    account_type: Optional[str] = Query(None, description="Account Type (CMP+DEP e.g. 9901)"),
     db: Session = Depends(get_db),
 ):
     """
     A/P Statement (F7 - SCRDA05)
+    Merges BIKYM1 (Invoices) and BIKYM2 (Payments) matching AS/400 APQ110 SCRDA05.
     """
     code = vdno.strip().upper()
-    conditions = ['TRIM("VNOYM1") = :code']
-    params: Dict[str, Any] = {"code": code}
+
+    # 1. Fetch Invoices from BIKYM1
+    conditions_ym1 = ['TRIM(ym1."VNOYM1") = :code']
+    params_ym1: Dict[str, Any] = {"code": code}
 
     if from_date:
-        conditions.append('"IDTYM1" >= :from_date')
-        params["from_date"] = from_date
+        conditions_ym1.append('ym1."IDTYM1" >= :from_date')
+        params_ym1["from_date"] = from_date
     if to_date:
-        conditions.append('"IDTYM1" <= :to_date')
-        params["to_date"] = to_date
+        conditions_ym1.append('ym1."IDTYM1" <= :to_date')
+        params_ym1["to_date"] = to_date
+    if account_type and account_type.strip():
+        conditions_ym1.append('(TRIM(COALESCE(ym1."CMPYM1", \'\')) || TRIM(COALESCE(ym1."DEPYM1", \'\'))) = :account_type')
+        params_ym1["account_type"] = account_type.strip()
 
-    where_clause = " AND ".join(conditions)
+    where_ym1 = " AND ".join(conditions_ym1)
 
-    sql = text(f"""
+    sql_ym1 = text(f"""
         SELECT 
-            "STSYM1" AS status,
-            TRIM("VNOYM1") AS vendor_code,
-            TRIM("ABBYM1") AS account_type,
-            TRIM("DCDYM1") AS doc_code,
-            TRIM("DNOYM1") AS doc_no,
-            "IDTYM1" AS doc_date,
-            "POYM1" AS po_no,
-            TRIM("CQPYM1") AS payment_type,
-            TRIM("BNKYM1") AS bank_code,
-            TRIM("NTEYM1") AS cheque_no,
-            "CQDYM1" AS cheque_due_date,
-            "DDTYM1" AS doc_due_date,
-            COALESCE("AMTYM1", 0) AS dr_cr_amount,
-            COALESCE("BALYM1", 0) AS balance_amount
-        FROM iszdta."BIKYM1"
-        WHERE {where_clause}
-        ORDER BY "IDTYM1" ASC, "DNOYM1" ASC
+            ym1."STSYM1" AS status,
+            TRIM(ym1."VNOYM1") AS vendor_code,
+            TRIM(COALESCE(ym1."CMPYM1", '')) || TRIM(COALESCE(ym1."DEPYM1", '')) AS account_type,
+            COALESCE(NULLIF(TRIM(cde."ABBCDE"), ''), 'INV') AS doc_code,
+            TRIM(ym1."DNOYM1") AS doc_no,
+            ym1."IDTYM1" AS doc_date,
+            ym1."POYM1" AS po_no,
+            TRIM(COALESCE(ym1."CQPYM1", '')) AS payment_type,
+            CASE 
+                WHEN pt."DNOPT1" IS NOT NULL THEN 'REC'
+                ELSE TRIM(COALESCE(ym1."BNKYM1", ''))
+            END AS bank_code,
+            CASE 
+                WHEN pt."DNOPT1" IS NOT NULL THEN '(' || TRIM(CAST(pt."DNOPT1" AS TEXT))
+                ELSE TRIM(COALESCE(ym1."NTEYM1", ''))
+            END AS cheque_no,
+            ym1."CQDYM1" AS cheque_due_date,
+            ym1."DDTYM1" AS doc_due_date,
+            COALESCE(ym1."AMTYM1", 0) AS dr_cr_amount,
+            COALESCE(ym1."BALYM1", 0) AS balance_amount,
+            ym1."CMPYM1" AS company,
+            ym1."BRNYM1" AS branch,
+            ym1."DEPYM1" AS dept
+        FROM iszdta."BIKYM1" ym1
+        LEFT JOIN iszdta."BIKCDE" cde 
+            ON cde."CIDCDE" = 'DC' AND TRIM(cde."CNOCDE") = TRIM(ym1."DCDYM1")
+        LEFT JOIN iszdta."BIKPT1" pt
+            ON pt."CMPPT1" = ym1."CMPYM1"
+            AND pt."BRNPT1" = ym1."BRNYM1"
+            AND TRIM(pt."RNOPT1") = TRIM(ym1."DNOYM1")
+            AND TRIM(pt."RCDPT1") = '602'
+        WHERE {where_ym1}
+        ORDER BY ym1."IDTYM1" ASC, ym1."DNOYM1" ASC
     """)
 
-    rows = db.execute(sql, params).mappings().fetchall()
+    # 2. Fetch Payments from BIKYM2
+    conditions_ym2 = ['TRIM(ym2."VNOYM2") = :code', 'COALESCE(ym2."STSYM2", \'A\') != \'I\'']
+    params_ym2: Dict[str, Any] = {"code": code}
+    if from_date:
+        conditions_ym2.append('ym2."IDTYM2" >= :from_date')
+        params_ym2["from_date"] = from_date
+    if to_date:
+        conditions_ym2.append('ym2."IDTYM2" <= :to_date')
+        params_ym2["to_date"] = to_date
+    if account_type and account_type.strip():
+        conditions_ym2.append('(TRIM(COALESCE(ym2."CMPYM2", \'\')) || TRIM(COALESCE(ym2."DEPYM2", \'\'))) = :account_type')
+        params_ym2["account_type"] = account_type.strip()
+
+    where_ym2 = " AND ".join(conditions_ym2)
+
+    sql_ym2 = text(f"""
+        SELECT 
+            ym2."STSYM2" AS status,
+            TRIM(ym2."VNOYM2") AS vendor_code,
+            TRIM(COALESCE(ym2."CMPYM2", '')) || TRIM(COALESCE(ym2."DEPYM2", '')) AS account_type,
+            COALESCE(NULLIF(TRIM(cde."ABBCDE"), ''), 'PAY') AS doc_code,
+            CAST(ym2."DNOYM2" AS TEXT) AS doc_no,
+            ym2."IDTYM2" AS doc_date,
+            0 AS po_no,
+            TRIM(COALESCE(ym2."CPSYM2", '')) AS payment_type,
+            TRIM(COALESCE(ym2."BNKYM2", '')) AS bank_code,
+            TRIM(COALESCE(ym2."NTEYM2", '')) AS cheque_no,
+            COALESCE(NULLIF(ym2."CQDYM2", 0), ym2."RDTYM2", ym2."DDTYM2", ym2."IDTYM2") AS cheque_due_date,
+            COALESCE(NULLIF(ym2."DDTYM2", 0), ym2."IDTYM2") AS doc_due_date,
+            COALESCE(ym2."AMTYM2", 0) AS payment_amount,
+            TRIM(COALESCE(ym2."RDNYM2", '')) AS ref_doc_no,
+            TRIM(COALESCE(ym2."RDCYM2", '')) AS ref_doc_code,
+            ym2."ATPYM2" AS debit_credit,
+            ym2."SEQYM2" AS seq_no
+        FROM iszdta."BIKYM2" ym2
+        LEFT JOIN iszdta."BIKCDE" cde 
+            ON cde."CIDCDE" = 'DC' AND TRIM(cde."CNOCDE") = TRIM(ym2."DCDYM2")
+        WHERE {where_ym2}
+        ORDER BY ym2."IDTYM2" ASC, ym2."DNOYM2" ASC, ym2."SEQYM2" ASC
+    """)
+
+    rows_ym1 = [dict(r) for r in db.execute(sql_ym1, params_ym1).mappings().fetchall()]
+    rows_ym2 = [dict(r) for r in db.execute(sql_ym2, params_ym2).mappings().fetchall()]
+
+    payments_by_ref: Dict[str, List[Dict[str, Any]]] = defaultdict(list)
+    unmatched_payments: List[Dict[str, Any]] = []
+
+    for pay in rows_ym2:
+        ref_no = pay.get("ref_doc_no", "")
+        if ref_no:
+            payments_by_ref[ref_no].append(pay)
+        else:
+            unmatched_payments.append(pay)
+
     items = []
     running_balance = 0.0
 
-    for r in rows:
-        item = dict(r)
-        item["doc_date_formatted"] = format_as400_date(item["doc_date"])
-        item["cheque_due_date_formatted"] = format_as400_date(item["cheque_due_date"])
-        item["doc_due_date_formatted"] = format_as400_date(item["doc_due_date"])
-        item["dr_cr_amount"] = float(item["dr_cr_amount"])
-        item["balance_amount"] = float(item["balance_amount"])
-        running_balance += item["dr_cr_amount"]
-        item["running_balance"] = round(running_balance, 2)
-        items.append(item)
+    for inv in rows_ym1:
+        inv_no = inv["doc_no"]
+        inv_amt = float(inv["dr_cr_amount"])
+        inv_bal = float(inv["balance_amount"])
+
+        inv_formatted = {
+            "status": inv.get("status") or "A",
+            "vendor_code": inv.get("vendor_code") or code,
+            "account_type": inv.get("account_type") or "",
+            "doc_code": inv.get("doc_code") or "INV",
+            "doc_no": inv_no,
+            "doc_date": inv.get("doc_date"),
+            "doc_date_formatted": format_as400_date(inv.get("doc_date")),
+            "po_no": inv.get("po_no") or 0,
+            "payment_type": inv.get("payment_type"),
+            "bank_code": inv.get("bank_code"),
+            "cheque_no": inv.get("cheque_no"),
+            "cheque_due_date_formatted": format_as400_date(inv.get("doc_due_date") or inv.get("cheque_due_date")),
+            "dr_cr_amount": inv_amt,
+            "balance_amount": inv_bal,
+        }
+        running_balance += inv_amt
+        inv_formatted["running_balance"] = round(running_balance, 2)
+        items.append(inv_formatted)
+
+        # Append matching payments immediately under this invoice (AS/400 APQ110 SCRDA05)
+        if inv_no in payments_by_ref:
+            matched_pays = payments_by_ref.pop(inv_no)
+            rem_bal = inv_amt
+            for pay in matched_pays:
+                p_amt = float(pay["payment_amount"])
+                rem_bal = max(0.0, rem_bal - p_amt)
+                running_balance -= p_amt
+                pay_formatted = {
+                    "status": pay.get("status") or "A",
+                    "vendor_code": pay.get("vendor_code") or code,
+                    "account_type": "",
+                    "doc_code": pay.get("doc_code") or "PAY",
+                    "doc_no": pay.get("doc_no") or "",
+                    "doc_date": pay.get("doc_date"),
+                    "doc_date_formatted": format_as400_date(pay.get("doc_date")),
+                    "po_no": 0,
+                    "payment_type": pay.get("payment_type"),
+                    "bank_code": pay.get("bank_code"),
+                    "cheque_no": pay.get("cheque_no"),
+                    "cheque_due_date_formatted": format_as400_date(pay.get("cheque_due_date")),
+                    "dr_cr_amount": -p_amt,
+                    "balance_amount": round(rem_bal if inv_bal == 0.0 else inv_bal, 2),
+                    "running_balance": round(running_balance, 2),
+                }
+                items.append(pay_formatted)
+
+    # Any leftover payments not matching an invoice in BIKYM1
+    remaining_pays = unmatched_payments
+    for pays in payments_by_ref.values():
+        remaining_pays.extend(pays)
+    remaining_pays.sort(key=lambda x: (x.get("doc_date") or 0, x.get("doc_no") or ""))
+
+    for pay in remaining_pays:
+        p_amt = float(pay["payment_amount"])
+        running_balance -= p_amt
+        pay_formatted = {
+            "status": pay.get("status") or "A",
+            "vendor_code": pay.get("vendor_code") or code,
+            "account_type": "",
+            "doc_code": pay.get("doc_code") or "PAY",
+            "doc_no": pay.get("doc_no") or "",
+            "doc_date": pay.get("doc_date"),
+            "doc_date_formatted": format_as400_date(pay.get("doc_date")),
+            "po_no": 0,
+            "payment_type": pay.get("payment_type"),
+            "bank_code": pay.get("bank_code"),
+            "cheque_no": pay.get("cheque_no"),
+            "cheque_due_date_formatted": format_as400_date(pay.get("cheque_due_date")),
+            "dr_cr_amount": -p_amt,
+            "balance_amount": 0.0,
+            "running_balance": round(running_balance, 2),
+        }
+        items.append(pay_formatted)
 
     return {
         "vendor_code": code,
         "count": len(items),
         "total_dr_cr": round(sum(i["dr_cr_amount"] for i in items), 2),
-        "ending_balance": round(items[-1]["balance_amount"] if items else 0.0, 2),
+        "ending_balance": round(running_balance, 2),
         "items": items,
     }
 

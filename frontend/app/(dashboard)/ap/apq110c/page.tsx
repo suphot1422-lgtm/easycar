@@ -2578,20 +2578,34 @@ export default function APQ110CPage() {
                     ) : (
                       paginatedStatement.map((it, idx) => {
                         const globalIdx = (f7Page - 1) * PAGE_SIZE + idx + 1
+                        const isPay = it.doc_code === "PAY"
                         return (
-                          <TableRow key={idx} className="h-8 hover:bg-slate-50 dark:hover:bg-slate-800/50 divide-x divide-slate-200 dark:divide-slate-800 font-mono">
+                          <TableRow
+                            key={idx}
+                            className={cn(
+                              "h-8 hover:bg-slate-50 dark:hover:bg-slate-800/50 divide-x divide-slate-200 dark:divide-slate-800 font-mono transition-colors",
+                              isPay && "bg-blue-50/40 dark:bg-blue-950/20"
+                            )}
+                          >
                             <TableCell className="text-center text-slate-500">{globalIdx}</TableCell>
-                            <TableCell className="text-center font-bold">{it.account_type}</TableCell>
-                            <TableCell className="text-center font-bold text-emerald-700">{it.doc_code}</TableCell>
-                            <TableCell className="font-bold text-slate-800 dark:text-slate-100">{it.doc_no}</TableCell>
-                            <TableCell className="text-center">{it.doc_date_formatted}</TableCell>
-                            <TableCell className="text-center">{it.bank_code || "-"}</TableCell>
-                            <TableCell className="text-center">{it.cheque_no || "-"}</TableCell>
-                            <TableCell className="text-center">{it.cheque_due_date_formatted || "-"}</TableCell>
-                            <TableCell className={cn("text-right font-semibold", it.dr_cr_amount < 0 ? "text-rose-600" : "text-emerald-700")}>
+                            <TableCell className="text-center font-bold text-slate-700 dark:text-slate-300">{it.account_type}</TableCell>
+                            <TableCell className={cn("text-center font-bold", isPay ? "text-blue-700 dark:text-blue-400" : "text-emerald-700 dark:text-emerald-400")}>
+                              {it.doc_code}
+                            </TableCell>
+                            <TableCell className={cn("font-bold", isPay ? "text-blue-800 dark:text-blue-300 pl-4" : "text-slate-800 dark:text-slate-100")}>
+                              {isPay && <span className="text-blue-500 dark:text-blue-400 mr-1.5 font-sans font-normal">↳</span>}
+                              {it.doc_no}
+                            </TableCell>
+                            <TableCell className="text-center text-slate-600 dark:text-slate-400">{it.doc_date_formatted}</TableCell>
+                            <TableCell className="text-center font-semibold text-slate-700 dark:text-slate-300">{it.bank_code || "-"}</TableCell>
+                            <TableCell className="text-center font-mono text-slate-700 dark:text-slate-300">{it.cheque_no || "-"}</TableCell>
+                            <TableCell className="text-center text-slate-600 dark:text-slate-400">{it.cheque_due_date_formatted || "-"}</TableCell>
+                            <TableCell className={cn("text-right font-semibold", it.dr_cr_amount < 0 ? "text-rose-600 dark:text-rose-400" : "text-emerald-700 dark:text-emerald-400")}>
                               {formatCurrency(it.dr_cr_amount)}
                             </TableCell>
-                            <TableCell className="text-right">{formatCurrency(it.balance_amount)}</TableCell>
+                            <TableCell className={cn("text-right font-semibold", it.balance_amount === 0 ? "text-emerald-600 dark:text-emerald-400 font-bold" : "text-slate-800 dark:text-slate-100")}>
+                              {formatCurrency(it.balance_amount)}
+                            </TableCell>
                             <TableCell className="text-right font-bold text-blue-700 dark:text-blue-400">{formatCurrency(it.running_balance)}</TableCell>
                           </TableRow>
                         )
