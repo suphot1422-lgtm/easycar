@@ -1219,7 +1219,7 @@ def get_paq110_inquiry(
             ) ms ON TRIM(v."VNOVM1") = ms.vno
             WHERE {where_f1}
             ORDER BY CASE WHEN COALESCE(ms.receipt_count, 0) > 0 THEN 0 ELSE 1 END,
-                     TRIM(v."TNMVM1") ASC, TRIM(v."VNOVM1") ASC
+                     TRIM(v."VNOVM1") ASC, TRIM(v."TNMVM1") ASC
             LIMIT :limit OFFSET :offset
         """)
         rows = db.execute(sql, p_f1).mappings().fetchall()
@@ -1347,7 +1347,7 @@ def get_paq110_inquiry(
             LEFT JOIN iszdta."BIKPM1" p ON TRIM(m."PRDMP3") = TRIM(p."ITNPM1")
             LEFT JOIN iszdta."BIKCDE" ic ON TRIM(ic."CIDCDE") = 'IC' AND TRIM(ic."CNOCDE") = TRIM(m."COLMP3")
             WHERE {where_clause}
-            ORDER BY m."DODMP3" ASC, m."VNOMP3" ASC, m."PRDMP3" ASC, m."DNOMP3" ASC
+            ORDER BY m."DODMP3" ASC, m."DNOMP3" ASC, TRIM(m."DCDMP3") ASC, m."SEQMP3" ASC
             LIMIT :limit OFFSET :offset
         """)
         rows = db.execute(sql, p_f3).mappings().fetchall()
@@ -1409,6 +1409,7 @@ def get_paq110_inquiry(
                 COALESCE(NULLIF(TRIM(s."TCUSTY"), ''), '') AS customer_name,
                 TRIM(m."DCDMP3") AS doc_code,
                 m."DNOMP3" AS doc_no,
+                m."SEQMP3" AS seq_no,
                 m."DODMP3" AS doc_date,
                 TRIM(m."VNOMP3") AS vendor_code,
                 COALESCE(NULLIF(TRIM(v."TNMVM1"), ''), TRIM(m."VNOMP3")) AS vendor_name,
@@ -1428,7 +1429,7 @@ def get_paq110_inquiry(
             LEFT JOIN iszdta."BIKPM1" p ON TRIM(m."PRDMP3") = TRIM(p."ITNPM1")
             LEFT JOIN iszdta."BIKCDE" ic ON TRIM(ic."CIDCDE") = 'IC' AND TRIM(ic."CNOCDE") = TRIM(m."COLMP3")
             WHERE {where_clause}
-            ORDER BY m."DODMP3" ASC, m."SERMP3" ASC, m."PRDMP3" ASC
+            ORDER BY TRIM(m."SERMP3") ASC, m."DODMP3" ASC, m."DNOMP3" ASC, TRIM(m."DCDMP3") ASC, m."SEQMP3" ASC
             LIMIT :limit OFFSET :offset
         """)
         rows = db.execute(sql, p_f4).mappings().fetchall()
@@ -1507,7 +1508,7 @@ def get_paq110_inquiry(
             LEFT JOIN iszdta."BIKCDE" ic ON TRIM(ic."CIDCDE") = 'IC' AND TRIM(ic."CNOCDE") = TRIM(m."COLMP3")
             WHERE {where_clause}
             GROUP BY TRIM(m."VNOMP3"), TRIM(v."TNMVM1"), TRIM(p."ITCPM1"), TRIM(m."PRDMP3"), TRIM(m."COLMP3"), TRIM(ic."TNMCDE"), TRIM(p."TN1PM1")
-            ORDER BY TRIM(m."VNOMP3") ASC, TRIM(m."PRDMP3") ASC
+            ORDER BY TRIM(m."VNOMP3") ASC, TRIM(m."PRDMP3") ASC, TRIM(m."COLMP3") ASC
             LIMIT :limit OFFSET :offset
         """)
         rows = db.execute(sql, p_f5).mappings().fetchall()
@@ -1565,7 +1566,7 @@ def get_paq110_inquiry(
             LEFT JOIN iszdta."BIKCDE" ic ON TRIM(ic."CIDCDE") = 'IC' AND TRIM(ic."CNOCDE") = TRIM(m."COLMP3")
             WHERE {where_clause}
             GROUP BY TRIM(p."ITCPM1"), TRIM(m."PRDMP3"), TRIM(m."COLMP3"), TRIM(ic."TNMCDE"), TRIM(p."TN1PM1")
-            ORDER BY TRIM(p."ITCPM1") ASC, TRIM(m."PRDMP3") ASC, TRIM(m."COLMP3") ASC
+            ORDER BY TRIM(m."PRDMP3") ASC, TRIM(m."COLMP3") ASC, TRIM(p."ITCPM1") ASC
             LIMIT :limit OFFSET :offset
         """)
         rows = db.execute(sql, p_f6).mappings().fetchall()
@@ -1627,7 +1628,7 @@ def get_paq110_inquiry(
             LEFT JOIN iszdta."BIKCDE" ic ON TRIM(ic."CIDCDE") = 'IC' AND TRIM(ic."CNOCDE") = TRIM(m."COLMP3")
             WHERE {where_clause}
             GROUP BY TRIM(m."SERMP3"), TRIM(s."SNOSTY"), TRIM(p."ITCPM1"), TRIM(m."PRDMP3"), TRIM(m."COLMP3"), TRIM(ic."TNMCDE"), TRIM(p."TN1PM1"), TRIM(m."VNOMP3"), TRIM(v."TNMVM1")
-            ORDER BY TRIM(m."SERMP3") ASC, TRIM(m."PRDMP3") ASC
+            ORDER BY TRIM(m."SERMP3") ASC, TRIM(m."PRDMP3") ASC, TRIM(m."COLMP3") ASC
             LIMIT :limit OFFSET :offset
         """)
         rows = db.execute(sql, p_f7).mappings().fetchall()
@@ -1769,7 +1770,7 @@ def get_paq110_inquiry(
             LEFT JOIN iszdta."BIKPM1" p ON TRIM(m."PRDMP3") = TRIM(p."ITNPM1")
             WHERE {where_clause}
             GROUP BY TRIM(m."VNOMP3"), TRIM(v."TNMVM1")
-            ORDER BY cur_ytd_amount DESC, cur_month_amount DESC
+            ORDER BY cur_ytd_amount DESC, cur_month_amount DESC, TRIM(m."VNOMP3") ASC
             LIMIT :limit OFFSET :offset
         """)
         rows = db.execute(sql, p_f10).mappings().fetchall()
@@ -1849,7 +1850,7 @@ def get_paq110_inquiry(
             LEFT JOIN iszdta."BIKCDE" ic ON TRIM(ic."CIDCDE") = 'IC' AND TRIM(ic."CNOCDE") = TRIM(m."COLMP3")
             WHERE {where_clause}
             GROUP BY TRIM(p."ITCPM1"), TRIM(m."PRDMP3"), TRIM(m."COLMP3"), TRIM(ic."TNMCDE"), TRIM(p."TN1PM1")
-            ORDER BY cur_ytd_amount DESC, cur_month_amount DESC
+            ORDER BY cur_ytd_amount DESC, cur_month_amount DESC, TRIM(m."PRDMP3") ASC
             LIMIT :limit OFFSET :offset
         """)
         rows = db.execute(sql, p_f11).mappings().fetchall()
@@ -1918,7 +1919,7 @@ def get_paq110_inquiry(
             LEFT JOIN iszdta."BIKPM1" p ON TRIM(m."PRDMP3") = TRIM(p."ITNPM1")
             WHERE {where_clause}
             GROUP BY TRIM(m."SERMP3"), TRIM(s."SNOSTY"), TRIM(m."PRDMP3"), TRIM(p."TN1PM1"), TRIM(m."VNOMP3"), TRIM(v."TNMVM1")
-            ORDER BY cur_ytd_amount DESC, cur_month_amount DESC
+            ORDER BY cur_ytd_amount DESC, cur_month_amount DESC, TRIM(m."SERMP3") ASC
             LIMIT :limit OFFSET :offset
         """)
         rows = db.execute(sql, p_f13).mappings().fetchall()
@@ -1990,7 +1991,7 @@ def get_paq110_inquiry(
             LEFT JOIN iszdta."BIKCDE" ic ON TRIM(ic."CIDCDE") = 'IC' AND TRIM(ic."CNOCDE") = TRIM(m."COLMP3")
             WHERE {where_clause}
             GROUP BY TRIM(m."SERMP3"), TRIM(s."SNOSTY"), TRIM(p."ITCPM1"), TRIM(m."PRDMP3"), TRIM(m."COLMP3"), TRIM(ic."TNMCDE"), TRIM(p."TN1PM1"), TRIM(m."VNOMP3"), TRIM(v."TNMVM1"), month_year
-            ORDER BY TRIM(m."SERMP3") ASC, TRIM(m."PRDMP3") ASC, month_year ASC
+            ORDER BY TRIM(m."SERMP3") ASC, MIN(m."DODMP3") ASC, TRIM(m."PRDMP3") ASC, TRIM(m."COLMP3") ASC
             LIMIT :limit OFFSET :offset
         """)
         rows = db.execute(sql, p_f14).mappings().fetchall()
