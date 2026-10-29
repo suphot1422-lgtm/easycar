@@ -575,14 +575,79 @@ def get_next_biknb1_no(
         """)
         db.execute(update_sql, {"next_num": next_num, "cmp": company, "brn": branch, "dcd": doc_code, "yar": year_2d})
     else:
+        all_cols = [f'"N{str(m).zfill(2)}NB1"' for m in range(1, 13)]
+        all_vals = [":next_num" if m == month else "0" for m in range(1, 13)]
         insert_sql = text(f"""
-            INSERT INTO iszdta."BIKNB1" ("STSNB1", "CMPNB1", "BRNNB1", "DCDNB1", "YARNB1", "{col_name}")
-            VALUES ('A', :cmp, :brn, :dcd, :yar, :next_num)
+            INSERT INTO iszdta."BIKNB1" ("STSNB1", "CMPNB1", "BRNNB1", "DCDNB1", "YARNB1", {", ".join(all_cols)})
+            VALUES ('A', :cmp, :brn, :dcd, :yar, {", ".join(all_vals)})
         """)
         db.execute(insert_sql, {"cmp": company, "brn": branch, "dcd": doc_code, "yar": year_2d, "next_num": next_num})
 
     db.commit()
     return next_num
+
+
+def get_next_epn_gpn_from_biknb1(
+    db: Session,
+    company: str = "99",
+    branch: str = "00",
+    dcd: str = "EPN",
+    commit_update: bool = False,
+) -> int:
+    """
+    AS/400 CRM110.src (DCD='EPN') & CRM120.src (DCD='GPN') GENEPN / ADDEPN logic:
+    Reads BIKNB1 where CMPNB1=company, BRNNB1='', DCDNB1=dcd, YARNB1=0.
+    DIV# '00'..'09' maps to N01NB1..N10NB1 (WI = int(DIV#) + 1).
+    Loops +1 if record already exists in BIKMAS (for EPN) or BIKMS1 (for GPN).
+    """
+    brn_idx = 1
+    if branch and branch.strip().isdigit():
+        idx = int(branch.strip()) + 1
+        if 1 <= idx <= 12:
+            brn_idx = idx
+    col_name = f"N{str(brn_idx).zfill(2)}NB1"
+    cmp_val = (company or "99").strip()
+
+    row = db.execute(
+        text(f"""
+            SELECT "{col_name}"
+            FROM iszdta."BIKNB1"
+            WHERE TRIM("CMPNB1") = :cmp
+              AND TRIM("BRNNB1") = ''
+              AND TRIM("DCDNB1") = :dcd
+              AND "YARNB1" = 0
+        """),
+        {"cmp": cmp_val, "dcd": dcd},
+    ).fetchone()
+
+    wempno = int(row[0]) if (row and row[0] is not None) else (35000 if dcd == "EPN" else 0)
+    tbl_name = "BIKMAS" if dcd == "EPN" else "BIKMS1"
+    pk_col = "EPNMAS" if dcd == "EPN" else "EPNMS1"
+
+    while True:
+        wempno += 1
+        exists = db.execute(
+            text(f'SELECT 1 FROM iszdta."{tbl_name}" WHERE "{pk_col}" = :epn'),
+            {"epn": wempno},
+        ).scalar()
+        if not exists:
+            break
+
+    if commit_update and row:
+        db.execute(
+            text(f"""
+                UPDATE iszdta."BIKNB1"
+                SET "{col_name}" = :wempno
+                WHERE TRIM("CMPNB1") = :cmp
+                  AND TRIM("BRNNB1") = ''
+                  AND TRIM("DCDNB1") = :dcd
+                  AND "YARNB1" = 0
+            """),
+            {"wempno": wempno, "cmp": cmp_val, "dcd": dcd},
+        )
+        db.commit()
+
+    return wempno
 
 
 def get_next_car_order_no(db: Session, company: str = "99", branch: str = "00") -> int:
@@ -3052,13 +3117,13 @@ def generate_next_car_customer_code(
     branch_code: str = Query("00"),
     db: Session = Depends(get_db),
 ):
-    """AS/400 CRM110S ACPNO CF04(04 'GEN.') -> GENEPN from BIKNB1"""
-    cno = get_next_biknb1_no(
+    """AS/400 CRM110S ACPNO CF04(04 'GEN.') -> GENEPN from BIKNB1 (DCDNB1='EPN')"""
+    cno = get_next_epn_gpn_from_biknb1(
         db,
         company=company_code or "99",
         branch=branch_code or "00",
-        doc_code="MAS",
-        base_override=35200,
+        dcd="EPN",
+        commit_update=False,
     )
     return {"customer_no": cno, "customer_code": str(cno)}
 
@@ -3412,12 +3477,12 @@ def create_car_customer(
         if chk:
             raise HTTPException(status_code=400, detail=f"รหัสลูกค้า {cno} มีอยู่แล้วในระบบ")
     else:
-        cno = get_next_biknb1_no(
+        cno = get_next_epn_gpn_from_biknb1(
             db,
             company=req.company_code or "99",
             branch=req.branch_code or "00",
-            doc_code="MAS",
-            base_override=35200,
+            dcd="EPN",
+            commit_update=True,
         )
 
     b_num = parse_birth_date_to_as400(req.birth_date)
@@ -3752,13 +3817,13 @@ def generate_next_car_guarantor_code(
     branch_code: str = Query("00"),
     db: Session = Depends(get_db),
 ):
-    """AS/400 CRM120S ACPNO CF04(04 'GEN.') -> GENEPN from BIKNB1"""
-    epn = get_next_biknb1_no(
+    """AS/400 CRM120S ACPNO CF04(04 'GEN.') -> GENEPN from BIKNB1 (DCDNB1='GPN')"""
+    epn = get_next_epn_gpn_from_biknb1(
         db,
         company=company_code or "99",
         branch=branch_code or "00",
-        doc_code="MS1",
-        base_override=95005,
+        dcd="GPN",
+        commit_update=False,
     )
     return {"guarantor_no": epn, "guarantor_code": str(epn)}
 
@@ -4335,12 +4400,12 @@ def create_car_guarantor(
             if req.guarantor_code and req.guarantor_code.strip().isdigit():
                 epn = int(req.guarantor_code.strip())
             else:
-                epn = get_next_biknb1_no(
+                epn = get_next_epn_gpn_from_biknb1(
                     db,
                     company=req.company_code or "99",
                     branch=req.branch_code or "00",
-                    doc_code="MS1",
-                    base_override=95005,
+                    dcd="GPN",
+                    commit_update=True,
                 )
             db.execute(text("""
                 INSERT INTO iszdta."BIKMS1" (
