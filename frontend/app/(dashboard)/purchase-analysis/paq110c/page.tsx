@@ -569,12 +569,12 @@ export default function PAQ110CPage() {
 
     if (activeTab === "F3" || activeTab === "F4") {
       title = activeTab === "F3" ? "รายการรับสินค้าตามวันที่ (F3)" : "รายการรับตามคัสซีและวันที่ (F4)"
-      headers = ["#", "ประเภทการรับ", "เลขที่ใบรับ", "วันที่รับ", "รหัสเจ้าหนี้", "ชื่อเจ้าหนี้การค้า", "เลขคัสซี / ตัวถัง", "รหัสสินค้า - ชื่อสินค้า", "สี", "จำนวนรับ #1", "จำนวนรับ #2", "มูลค่าต้นทุน (บาท)"]
+      headers = ["#", "วันที่รับ", "ประเภทการรับ", "เลขที่ใบรับ", "รหัสเจ้าหนี้", "ชื่อเจ้าหนี้การค้า", "เลขคัสซี / ตัวถัง", "รหัสสินค้า - ชื่อสินค้า", "สี", "จำนวนรับ #1", "จำนวนรับ #2", "มูลค่าต้นทุน (บาท)"]
       rows = items.map((r, i) => [
         i + 1,
+        r.doc_date_formatted || "-",
         r.doc_type_label || r.doc_code,
         r.doc_no_formatted || r.doc_no,
-        r.doc_date_formatted || "-",
         r.vendor_code,
         r.vendor_name,
         r.frame_no || "-",
@@ -675,7 +675,6 @@ export default function PAQ110CPage() {
     { key: "F11", label: "จัดอันดับสินค้า", desc: "Rank/Item", as400Title: "F11 - Top Ranking By Product" },
     { key: "F13", label: "จัดอันดับคัสซี", desc: "Rank/Frame", as400Title: "F13 - Top Ranking By Engine" },
     { key: "F14", label: "ประวัติรับคัสซี", desc: "Rec/Frame", as400Title: "F14 - All Receipt By Engine" },
-    { key: "F1", label: "ทะเบียนเจ้าหนี้", desc: "Seach Vendor", as400Title: "F1 - Search Vendor Name" },
   ]
 
   const currentTabConfig = useMemo(() => {
@@ -813,8 +812,8 @@ export default function PAQ110CPage() {
             })}
           </div>
 
-          {/* Row 2: F9 - F14 + F1 Cards */}
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-1.5">
+          {/* Row 2: F9 - F14 Cards (5 Cards) */}
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-1.5">
             {secondaryFKeyTabs.map((t) => {
               const isActive = activeTab === t.key
               return (
@@ -1268,9 +1267,9 @@ export default function PAQ110CPage() {
                 <TableHeader className="sticky top-0 z-10 bg-slate-100 dark:bg-slate-800 border-b border-slate-300 dark:border-slate-700 shadow-sm">
                   <TableRow className="h-8 text-[11px] text-slate-700 dark:text-slate-300 font-semibold uppercase divide-x divide-slate-200 dark:divide-slate-700">
                     <TableHead className="py-1 px-2 w-12 text-center">#</TableHead>
+                    <TableHead className="py-1 px-2.5 w-24 text-center">วันที่รับ</TableHead>
                     <TableHead className="py-1 px-2 w-24 text-center">ประเภทการรับ</TableHead>
                     <TableHead className="py-1 px-2.5 w-24 text-center">เลขที่ใบรับ</TableHead>
-                    <TableHead className="py-1 px-2.5 w-24 text-center">วันที่รับ</TableHead>
                     <TableHead className="py-1 px-2.5 w-24 text-center">รหัสเจ้าหนี้</TableHead>
                     <TableHead className="py-1 px-2.5 min-w-[165px]">เลขคัสซี / ตัวถัง</TableHead>
                     <TableHead className="py-1 px-2.5 min-w-[220px]">รหัสสินค้า - ชื่อสินค้า</TableHead>
@@ -1321,6 +1320,7 @@ export default function PAQ110CPage() {
                             )}
                           >
                             <TableCell className="text-center text-slate-500 font-sans">{globalIdx}</TableCell>
+                            <TableCell className="text-center">{it.doc_date_formatted || "-"}</TableCell>
                             <TableCell className="text-center font-sans">
                               {renderDocTypeBadge(it.doc_code, it.doc_type_label)}
                             </TableCell>
@@ -1337,7 +1337,6 @@ export default function PAQ110CPage() {
                                 {it.doc_no_formatted || String(it.doc_no || "").padStart(6, "0")}
                               </button>
                             </TableCell>
-                            <TableCell className="text-center">{it.doc_date_formatted || "-"}</TableCell>
                             <TableCell className="text-center">
                               <button
                                 type="button"
