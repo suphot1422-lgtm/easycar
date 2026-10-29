@@ -3219,7 +3219,7 @@ def get_car_customer_detail(
 
             -- Screen 3: ACPACM (ข้อมูลเกี่ยวกับการงาน)
             TRIM(COALESCE(NULLIF(TRIM(m."HTPMAS"), ''), 'P')) AS employment_type,
-            TRIM(COALESCE(m."PBTMAS", '')) AS occupation_code,
+            CASE WHEN m."PBTMAS" IS NOT NULL AND m."PBTMAS" > 0 THEN LPAD(CAST(m."PBTMAS"::integer AS TEXT), 3, '0') ELSE '001' END AS occupation_code,
             TRIM(COALESCE(m."PSTMAS", '')) AS position,
             TRIM(COALESCE(m."BUSMAS", '')) AS occupation,
             TRIM(COALESCE(m."BUSMAS", '')) AS business_type,
@@ -3431,6 +3431,7 @@ def create_car_customer(
     sp_first = (req.spouse_first_name or req.spouse_name or "")[:15]
     sp_last = (req.spouse_last_name or "")[:25]
     bus_val = (req.business_type or req.occupation or "")[:3]
+    pbt_num = int(str(req.occupation_code).strip()) if req.occupation_code and str(req.occupation_code).strip().isdigit() else 0
 
     insert_mas_sql = text("""
         INSERT INTO iszdta."BIKMAS" (
@@ -3493,7 +3494,7 @@ def create_car_customer(
         "spouse_name": sp_first,
         "spouse_workplace": (req.spouse_workplace or "")[:30],
         "employment_type": (req.employment_type or "P")[:1],
-        "occupation_code": (req.occupation_code or "")[:3],
+        "occupation_code": pbt_num,
         "position": (req.position or "")[:3],
         "business_type": bus_val,
         "salary": req.salary or 0.0,
@@ -3573,6 +3574,7 @@ def update_car_customer(
     sp_first = (req.spouse_first_name or req.spouse_name or "")[:15]
     sp_last = (req.spouse_last_name or "")[:25]
     bus_val = (req.business_type or req.occupation or "")[:3]
+    pbt_num = int(str(req.occupation_code).strip()) if req.occupation_code and str(req.occupation_code).strip().isdigit() else 0
 
     update_mas_sql = text("""
         UPDATE iszdta."BIKMAS" SET
@@ -3668,7 +3670,7 @@ def update_car_customer(
         "spouse_name": sp_first,
         "spouse_workplace": (req.spouse_workplace or "")[:30],
         "employment_type": (req.employment_type or "P")[:1],
-        "occupation_code": (req.occupation_code or "")[:3],
+        "occupation_code": pbt_num,
         "position": (req.position or "")[:3],
         "business_type": bus_val,
         "salary": req.salary or 0.0,
@@ -3805,7 +3807,7 @@ def get_car_guarantor_detail(
 
                 -- Screen 3: ACPACM (ข้อมูลเกี่ยวกับการงาน)
                 TRIM(COALESCE(NULLIF(TRIM(m."HTPMS1"), ''), 'P')) AS employment_type,
-                TRIM(COALESCE(m."PBTMS1", '')) AS occupation_code,
+                CASE WHEN m."PBTMS1" IS NOT NULL AND m."PBTMS1" > 0 THEN LPAD(CAST(m."PBTMS1"::integer AS TEXT), 3, '0') ELSE '001' END AS occupation_code,
                 TRIM(COALESCE(m."PSTMS1", '')) AS position,
                 TRIM(COALESCE(m."BUSMS1", '')) AS occupation,
                 TRIM(COALESCE(m."BUSMS1", '')) AS business_type,
@@ -4189,6 +4191,7 @@ def create_car_guarantor(
         upd_date = int(now.strftime("%y%m%d"))
         upd_time = int(now.strftime("%H%M%S"))
         bus_val = (req.business_type or req.occupation or "")[:3]
+        pbt_num = int(str(req.occupation_code).strip()) if req.occupation_code and str(req.occupation_code).strip().isdigit() else 0
 
         existing_epn = None
         if req.guarantor_code and req.guarantor_code.strip().isdigit():
@@ -4290,7 +4293,7 @@ def create_car_guarantor(
                 "children_studying": req.children_studying or 0,
                 "children_not_studying": req.children_not_studying or 0,
                 "employment_type": (req.employment_type or "P")[:1],
-                "occupation_code": (req.occupation_code or "")[:3],
+                "occupation_code": pbt_num,
                 "position": (req.position or "")[:3],
                 "business_type": bus_val,
                 "salary": req.salary or 0.0,
@@ -4395,7 +4398,7 @@ def create_car_guarantor(
                 "children_studying": req.children_studying or 0,
                 "children_not_studying": req.children_not_studying or 0,
                 "employment_type": (req.employment_type or "P")[:1],
-                "occupation_code": (req.occupation_code or "")[:3],
+                "occupation_code": pbt_num,
                 "position": (req.position or "")[:3],
                 "business_type": bus_val,
                 "salary": req.salary or 0.0,
