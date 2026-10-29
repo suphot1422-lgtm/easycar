@@ -344,12 +344,40 @@ export default function APM110Page() {
     }
   }
 
+  const isCompleteOrEmptyDate = (val: string) => {
+    const v = (val || "").trim()
+    if (!v) return true
+    if (v.includes("/") || v.includes("-")) {
+      const parts = v.split(/[\/\-]/)
+      return (
+        parts.length === 3 &&
+        parts[0].length >= 1 &&
+        parts[1].length >= 1 &&
+        parts[2].length >= 2 &&
+        parseAS400Date(v) !== null
+      )
+    }
+    return v.length >= 6 && parseAS400Date(v) !== null
+  }
+
   useEffect(() => {
     if (viewMode === "list") {
+      if (!isCompleteOrEmptyDate(filterDateFrom) || !isCompleteOrEmptyDate(filterDateTo)) {
+        return
+      }
       setPage(1)
       fetchOrders()
     }
-  }, [viewMode, filterCompany, filterBranch, filterDept, filterDocCode, filterPoStatus])
+  }, [
+    viewMode,
+    filterCompany,
+    filterBranch,
+    filterDept,
+    filterDocCode,
+    filterPoStatus,
+    filterDateFrom,
+    filterDateTo,
+  ])
 
   // ── Global Keyboard Listener for AS/400 Function Keys (F3, F1, F5, F12) ──
   useEffect(() => {
@@ -1536,8 +1564,7 @@ export default function APM110Page() {
                   }}
                   className={cn(
                     "h-7 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded px-2 text-xs font-semibold text-slate-900 dark:text-slate-100 focus:ring-1 focus:ring-blue-500",
-                    (isReadOnly || isEditMode) && "bg-slate-50 dark:bg-slate-800/80 cursor-not-allowed text-slate-700 dark:text-slate-300",
-                    isReadOnly && "text-red-700 dark:text-red-400 font-bold [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                    (isReadOnly || isEditMode) && "bg-slate-50 dark:bg-slate-800/80 cursor-not-allowed text-slate-900 dark:text-slate-100 disabled:opacity-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
                   )}
                 >
                   <option value="Y">501 — รถยนต์ (Car)</option>
@@ -1554,8 +1581,7 @@ export default function APM110Page() {
                   onChange={(e) => setCompanyCode(e.target.value)}
                   className={cn(
                     "h-7 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded px-2 text-xs text-slate-900 dark:text-slate-100",
-                    (isReadOnly || isEditMode) && "bg-slate-50 dark:bg-slate-800/80 cursor-not-allowed text-slate-700 dark:text-slate-300",
-                    isReadOnly && "text-red-700 dark:text-red-400 font-bold [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                    (isReadOnly || isEditMode) && "bg-slate-50 dark:bg-slate-800/80 cursor-not-allowed text-slate-900 dark:text-slate-100 disabled:opacity-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
                   )}
                 >
                   {companies.map(c => (
@@ -1573,8 +1599,7 @@ export default function APM110Page() {
                   onChange={(e) => setBranchCode(e.target.value)}
                   className={cn(
                     "h-7 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded px-2 text-xs text-slate-900 dark:text-slate-100",
-                    (isReadOnly || isEditMode) && "bg-slate-50 dark:bg-slate-800/80 cursor-not-allowed text-slate-700 dark:text-slate-300",
-                    isReadOnly && "text-red-700 dark:text-red-400 font-bold [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                    (isReadOnly || isEditMode) && "bg-slate-50 dark:bg-slate-800/80 cursor-not-allowed text-slate-900 dark:text-slate-100 disabled:opacity-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
                   )}
                 >
                   {formBranches.map((b) => {
@@ -1597,8 +1622,7 @@ export default function APM110Page() {
                   onChange={(e) => setDeptCode(e.target.value)}
                   className={cn(
                     "h-7 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded px-2 text-xs text-slate-900 dark:text-slate-100",
-                    (isReadOnly || isEditMode) && "bg-slate-50 dark:bg-slate-800/80 cursor-not-allowed text-slate-700 dark:text-slate-300",
-                    isReadOnly && "text-red-700 dark:text-red-400 font-bold [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                    (isReadOnly || isEditMode) && "bg-slate-50 dark:bg-slate-800/80 cursor-not-allowed text-slate-900 dark:text-slate-100 disabled:opacity-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
                   )}
                 >
                   {departments.map(d => (
@@ -1633,7 +1657,11 @@ export default function APM110Page() {
                       setTxnMonth(`${mm}/${yy}`)
                     }
                   }}
-                  className={cn("text-xs", isReadOnly && "text-red-700 dark:text-red-400 font-bold [&:disabled]:[-webkit-text-fill-color:currentColor]")}
+                  className="text-xs"
+                  inputClassName={cn(
+                    "text-slate-900 dark:text-slate-100",
+                    isReadOnly && "bg-slate-50 dark:bg-slate-800/80 disabled:opacity-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                  )}
                 />
               </div>
             </div>
@@ -1676,17 +1704,14 @@ export default function APM110Page() {
                     }}
                     maxLength={10}
                     className={cn(
-                      "text-xs h-7 w-28 font-mono font-bold bg-white dark:bg-slate-800",
-                      isReadOnly && "bg-slate-50 dark:bg-slate-800/80 cursor-not-allowed text-red-700 dark:text-red-400 font-bold [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                      "text-xs h-7 w-28 font-mono font-bold bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100",
+                      isReadOnly && "bg-slate-50 dark:bg-slate-800/80 cursor-not-allowed disabled:opacity-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
                     )}
                   />
                   <Input
                     value={loadingVendor ? "กำลังดึงข้อมูล..." : vendorName}
                     disabled
-                    className={cn(
-                      "text-xs h-7 flex-1 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 font-medium [&:disabled]:[-webkit-text-fill-color:currentColor]",
-                      isReadOnly && "text-red-700 dark:text-red-400 font-bold"
-                    )}
+                    className="text-xs h-7 flex-1 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 font-medium disabled:opacity-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
                   />
                 </div>
               </div>
@@ -1699,8 +1724,8 @@ export default function APM110Page() {
                   disabled={isReadOnly}
                   onChange={(e) => setContactPerson(e.target.value)}
                   className={cn(
-                    "text-xs h-7 bg-white dark:bg-slate-800",
-                    isReadOnly && "bg-slate-50 dark:bg-slate-800/80 cursor-not-allowed text-red-700 dark:text-red-400 font-bold [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                    "text-xs h-7 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100",
+                    isReadOnly && "bg-slate-50 dark:bg-slate-800/80 cursor-not-allowed disabled:opacity-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
                   )}
                 />
               </div>
@@ -1719,8 +1744,8 @@ export default function APM110Page() {
                   }}
                   onFocus={(e) => e.target.select()}
                   className={cn(
-                    "text-xs h-7 font-mono bg-white dark:bg-slate-800",
-                    isReadOnly && "bg-slate-50 dark:bg-slate-800/80 cursor-not-allowed text-red-700 dark:text-red-400 font-bold [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                    "text-xs h-7 font-mono bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100",
+                    isReadOnly && "bg-slate-50 dark:bg-slate-800/80 cursor-not-allowed disabled:opacity-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
                   )}
                 />
               </div>
@@ -1732,7 +1757,11 @@ export default function APM110Page() {
                   value={deliveryDueDate}
                   disabled={isReadOnly}
                   onChange={setDeliveryDueDate}
-                  className={cn("text-xs", isReadOnly && "text-red-700 dark:text-red-400 font-bold [&:disabled]:[-webkit-text-fill-color:currentColor]")}
+                  className="text-xs"
+                  inputClassName={cn(
+                    "text-slate-900 dark:text-slate-100",
+                    isReadOnly && "bg-slate-50 dark:bg-slate-800/80 disabled:opacity-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                  )}
                 />
               </div>
 
@@ -1745,7 +1774,7 @@ export default function APM110Page() {
                   onChange={(e) => setVatType(e.target.value as "I" | "E" | "N")}
                   className={cn(
                     "h-7 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded px-2 text-xs font-medium text-slate-900 dark:text-slate-100",
-                    isReadOnly && "bg-slate-50 dark:bg-slate-800/80 cursor-not-allowed text-red-700 dark:text-red-400 font-bold [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                    isReadOnly && "bg-slate-50 dark:bg-slate-800/80 cursor-not-allowed disabled:opacity-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
                   )}
                 >
                   <option value="I">รวมภาษีมูลค่าเพิ่ม (Include)</option>
@@ -1766,7 +1795,7 @@ export default function APM110Page() {
                   onChange={(e) => setWarehouse(e.target.value)}
                   className={cn(
                     "h-7 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded px-2 text-xs text-slate-900 dark:text-slate-100",
-                    isReadOnly && "bg-slate-50 dark:bg-slate-800/80 cursor-not-allowed text-red-700 dark:text-red-400 font-bold [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                    isReadOnly && "bg-slate-50 dark:bg-slate-800/80 cursor-not-allowed disabled:opacity-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
                   )}
                 >
                   {warehouses.map(w => (
@@ -1784,7 +1813,7 @@ export default function APM110Page() {
                   onChange={(e) => setShipToBranch(e.target.value)}
                   className={cn(
                     "h-7 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded px-2 text-xs text-slate-900 dark:text-slate-100",
-                    isReadOnly && "bg-slate-50 dark:bg-slate-800/80 cursor-not-allowed text-red-700 dark:text-red-400 font-bold [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                    isReadOnly && "bg-slate-50 dark:bg-slate-800/80 cursor-not-allowed disabled:opacity-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
                   )}
                 >
                   {formBranches.map((b) => {
@@ -1807,8 +1836,8 @@ export default function APM110Page() {
                   onChange={(e) => setTxnMonth(e.target.value)}
                   maxLength={5}
                   className={cn(
-                    "text-xs h-7 font-mono bg-white dark:bg-slate-800",
-                    isReadOnly && "bg-slate-50 dark:bg-slate-800/80 cursor-not-allowed text-red-700 dark:text-red-400 font-bold [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                    "text-xs h-7 font-mono bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100",
+                    isReadOnly && "bg-slate-50 dark:bg-slate-800/80 cursor-not-allowed disabled:opacity-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
                   )}
                   onFocus={(e) => e.target.select()}
                 />
@@ -1822,8 +1851,8 @@ export default function APM110Page() {
                   disabled={isReadOnly}
                   onChange={(e) => setReqNo(e.target.value)}
                   className={cn(
-                    "text-xs h-7 font-mono bg-white dark:bg-slate-800",
-                    isReadOnly && "bg-slate-50 dark:bg-slate-800/80 cursor-not-allowed text-red-700 dark:text-red-400 font-bold [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                    "text-xs h-7 font-mono bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100",
+                    isReadOnly && "bg-slate-50 dark:bg-slate-800/80 cursor-not-allowed disabled:opacity-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
                   )}
                 />
               </div>
@@ -1836,8 +1865,8 @@ export default function APM110Page() {
                   disabled={isReadOnly}
                   onChange={(e) => setNoteDesc(e.target.value)}
                   className={cn(
-                    "text-xs h-7 bg-white dark:bg-slate-800",
-                    isReadOnly && "bg-slate-50 dark:bg-slate-800/80 cursor-not-allowed text-red-700 dark:text-red-400 font-bold [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                    "text-xs h-7 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100",
+                    isReadOnly && "bg-slate-50 dark:bg-slate-800/80 cursor-not-allowed disabled:opacity-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
                   )}
                 />
               </div>

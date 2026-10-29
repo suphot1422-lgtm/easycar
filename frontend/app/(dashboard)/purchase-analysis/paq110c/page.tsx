@@ -278,8 +278,34 @@ export default function PAQ110CPage() {
       isBackNavigatingRef.current = false
       return
     }
+    const isCompleteOrEmptyDate = (val: string) => {
+      const trimmed = val.trim()
+      if (!trimmed) return true
+      return /^\d{2}\/\d{2}\/\d{2,4}$/.test(trimmed) || /^\d{6,8}$/.test(trimmed)
+    }
+    const isCompleteOrEmptyMonthYear = (val: string) => {
+      const trimmed = val.trim()
+      if (!trimmed) return true
+      return /^\d{2}\/\d{2}$/.test(trimmed) || /^\d{4}$/.test(trimmed)
+    }
+    if (
+      !isCompleteOrEmptyDate(filterDateFrom) ||
+      !isCompleteOrEmptyDate(filterDateTo) ||
+      !isCompleteOrEmptyMonthYear(criteriaMonthYear)
+    ) {
+      return
+    }
     fetchInquiryData(activeTab)
-  }, [activeTab, filterCompany, filterBranch, filterDept, filterDocCode])
+  }, [
+    activeTab,
+    filterCompany,
+    filterBranch,
+    filterDept,
+    filterDocCode,
+    filterDateFrom,
+    filterDateTo,
+    criteriaMonthYear,
+  ])
 
   const handleExecuteSearch = () => {
     if (!activeTab) {
