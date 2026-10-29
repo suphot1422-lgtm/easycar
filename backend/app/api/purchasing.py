@@ -297,6 +297,8 @@ class APM110ItemSchema(BaseModel):
     item_name: Optional[str] = ""
     qty1: float = 0.0
     qty2: float = 0.0
+    qr1: Optional[float] = None
+    qr2: Optional[float] = None
     unit_cost1: float = 0.0
     unit_cost2: float = 0.0
     amount: float = 0.0
@@ -750,6 +752,7 @@ def list_apm110_orders(
     doc_code: Optional[str] = Query(None),
     order_type: Optional[str] = Query(None),
     status: Optional[str] = Query(None),
+    po_status: Optional[str] = Query(None),
     limit: int = Query(100, ge=1, le=500),
     offset: int = Query(0, ge=0),
     db: Session = Depends(get_db),
@@ -794,7 +797,18 @@ def list_apm110_orders(
                          AND COALESCE((SELECT COUNT(*) FROM iszdta."BIKOM3" om WHERE om."ORDOM3" = ot3."ORDOT3" AND COALESCE(om."STSOM3", 'A') = 'A'), 0) = 0
                     THEN 'I'
                     ELSE 'A'
-                END AS status
+                END AS status,
+                CASE
+                    WHEN (SELECT COUNT(*) FROM iszdta."BIKOM3" om WHERE om."ORDOM3" = ot3."ORDOT3") > 0 THEN
+                        CASE WHEN EXISTS (
+                            SELECT 1 FROM iszdta."BIKOM3" om 
+                            WHERE om."ORDOM3" = ot3."ORDOT3" 
+                              AND (COALESCE(om."QR1OM3", 0) != 0 OR COALESCE(om."QR2OM3", 0) != 0)
+                        ) THEN 'OUTSTANDING' ELSE 'RECEIVED' END
+                    ELSE
+                        CASE WHEN SUM(ABS(COALESCE(ot3."QR1OT3", 0)) + ABS(COALESCE(ot3."QR2OT3", 0))) > 0
+                        THEN 'OUTSTANDING' ELSE 'RECEIVED' END
+                END AS po_status
             FROM iszdta."BIKOT3" ot3
             GROUP BY ot3."ORDOT3"
         )
@@ -842,6 +856,12 @@ def list_apm110_orders(
         conditions.append('oh.status = :st')
         params["st"] = status.strip().upper()
 
+    if isinstance(po_status, str) and po_status.strip() and po_status.strip().upper() != "ALL":
+        ps_val = po_status.strip().upper()
+        if ps_val in ("OUTSTANDING", "RECEIVED"):
+            conditions.append('oh.po_status = :ps')
+            params["ps"] = ps_val
+
     if isinstance(search, str) and search.strip():
         s = f"%{search.strip()}%"
         conditions.append('''
@@ -873,6 +893,7 @@ def list_apm110_orders(
         {cte_query}
         SELECT 
             oh.status,
+            oh.po_status,
             oh.fiscal_year,
             oh.company_code,
             oh.branch_code,
@@ -1047,6 +1068,8 @@ def get_apm110_order_detail(order_no: int, db: Session = Depends(get_db)):
                 COALESCE(TRIM(p."TN1PM1"), TRIM(p."EN1PM1"), '') AS item_name,
                 COALESCE(om3."QO1OM3", 1) AS qty1,
                 COALESCE(om3."QO2OM3", 0) AS qty2,
+                COALESCE(om3."QR1OM3", 0) AS qr1,
+                COALESCE(om3."QR2OM3", 0) AS qr2,
                 COALESCE(om3."UC1OM3", 0) AS unit_cost1,
                 COALESCE(om3."UC2OM3", 0) AS unit_cost2,
                 TRIM(om3."STYOM3") AS frame_no,
@@ -1067,6 +1090,8 @@ def get_apm110_order_detail(order_no: int, db: Session = Depends(get_db)):
                 COALESCE(TRIM(p."TN1PM1"), TRIM(p."EN1PM1"), '') AS item_name,
                 COALESCE(ot3."QO1OT3", 1) AS qty1,
                 COALESCE(ot3."QO2OT3", 0) AS qty2,
+                COALESCE(ot3."QR1OT3", 0) AS qr1,
+                COALESCE(ot3."QR2OT3", 0) AS qr2,
                 COALESCE(ot3."UC1OT3", 0) AS unit_cost1,
                 COALESCE(ot3."UC2OT3", 0) AS unit_cost2,
                 TRIM(ot3."STYOT3") AS frame_no,
@@ -1086,9 +1111,14 @@ def get_apm110_order_detail(order_no: int, db: Session = Depends(get_db)):
         item = dict(r)
         q1 = float(item.get("qty1") or 0.0)
         q2 = float(item.get("qty2") or 0.0)
+        qr1 = float(item.get("qr1") if item.get("qr1") is not None else 0.0)
+        qr2 = float(item.get("qr2") if item.get("qr2") is not None else 0.0)
         u1 = float(item.get("unit_cost1") or 0.0)
         u2 = float(item.get("unit_cost2") or 0.0)
         amt = round((q1 * u1) + (q2 * u2), 2)
+        st = (item.get("status") or "A").strip().upper()
+        # A line is locked (non-editable) when QO1 != QR1 OR QO2 != QR2 (partially or fully received, per AS/400 APM110)
+        is_locked = (q1 != qr1) or (q2 != qr2)
         lines.append({
             "seq_no": int(item.get("seq_no") or 1),
             "item_code": (item.get("item_code") or "").strip(),
@@ -1099,13 +1129,18 @@ def get_apm110_order_detail(order_no: int, db: Session = Depends(get_db)):
             "engine_no": (item.get("engine_no") or "").strip(),
             "qty1": q1,
             "qty2": q2,
+            "qr1": qr1,
+            "qr2": qr2,
+            "is_locked": is_locked,
             "unit_cost1": u1,
             "unit_cost2": u2,
             "amount": amt,
-            "status": item.get("status") or "A",
+            "status": st,
             "branch_code": d_hdr.get("branch_code") or "00",
             "dept_code": d_hdr.get("dept_code") or "01",
         })
+
+    d_hdr["all_lines_locked"] = bool(lines and all(l["is_locked"] for l in lines))
 
     return {
         "header": d_hdr,
@@ -1289,7 +1324,7 @@ def create_apm110_order(req: APM110OrderCreate, db: Session = Depends(get_db)):
             ) VALUES (
                 :sts, :yar, :cmp, :brn, :dcd, :ord, :seq,
                 :odt, :dep, :vno, :crt, :prc, :prd,
-                :col, :sty, :ser, :q1, :q1, :q2, :q2, :u1,
+                :col, :sty, :ser, :q1, :qr1, :q2, :qr2, :u1,
                 :u2, :cur, :exg, :twh, :nte, :ort,
                 :are, :sub, :amp, :lc, :sdt, :cno, :rec,
                 :ds1, :ds2, :ds3
@@ -1302,6 +1337,14 @@ def create_apm110_order(req: APM110OrderCreate, db: Session = Depends(get_db)):
             item_sts = (item.status or "A").strip().upper()[:1]
             if item_sts not in ("A", "I"):
                 item_sts = "A"
+            is_locked_line = bool(
+                req.is_edit
+                and item.qr1 is not None
+                and item.qr2 is not None
+                and (item.qr1 != item.qty1 or item.qr2 != item.qty2)
+            )
+            qr1_val = float(item.qr1) if is_locked_line else item.qty1
+            qr2_val = float(item.qr2) if is_locked_line else item.qty2
             db.execute(sql_ins_om3, {
                 "sts": item_sts,
                 "yar": year_val, "cmp": clean_cmp, "brn": item_brn,
@@ -1312,7 +1355,7 @@ def create_apm110_order(req: APM110OrderCreate, db: Session = Depends(get_db)):
                 "col": (item.color_code.strip() if item.color_code else "")[:4],
                 "sty": (item.frame_no.strip() if item.frame_no else "")[:20],
                 "ser": (item.engine_no.strip() if item.engine_no else "")[:20],
-                "q1": item.qty1, "q2": item.qty2, "u1": item.unit_cost1, "u2": item.unit_cost2,
+                "q1": item.qty1, "qr1": qr1_val, "q2": item.qty2, "qr2": qr2_val, "u1": item.unit_cost1, "u2": item.unit_cost2,
                 "cur": clean_cur, "exg": req.exchange_rate,
                 "twh": clean_twh, "nte": (item.note or "").strip()[:25], "ort": clean_ort,
                 "are": clean_are, "sub": clean_sub,

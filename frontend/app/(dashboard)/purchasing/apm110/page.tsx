@@ -49,6 +49,7 @@ interface POHeader {
   vat_flag?: string
   remark?: string
   first_item_code?: string
+  po_status?: "OUTSTANDING" | "RECEIVED"
 }
 
 interface POLineItem {
@@ -60,6 +61,9 @@ interface POLineItem {
   engine_no?: string
   qty1: number
   qty2?: number
+  qr1?: number
+  qr2?: number
+  is_locked?: boolean
   unit_cost1: number
   unit_cost1_str?: string
   unit_cost2?: number
@@ -150,14 +154,26 @@ export default function APM110Page() {
   const [page, setPage] = useState(1)
   const pageSize = 10
 
-  // Filter Bar controls (Screen 1)
+  // Filter Bar controls (Screen 1) — Default to current month
   const [filterCompany, setFilterCompany] = useState("99")
   const [filterBranch, setFilterBranch] = useState("00")
   const [filterDept, setFilterDept] = useState("ALL")
-  const [filterDateFrom, setFilterDateFrom] = useState("")
-  const [filterDateTo, setFilterDateTo] = useState("")
+  const [filterDateFrom, setFilterDateFrom] = useState(() => {
+    const today = new Date()
+    const m = String(today.getMonth() + 1).padStart(2, "0")
+    const y = String(today.getFullYear()).slice(-2)
+    return `01/${m}/${y}`
+  })
+  const [filterDateTo, setFilterDateTo] = useState(() => {
+    const today = new Date()
+    const d = String(today.getDate()).padStart(2, "0")
+    const m = String(today.getMonth() + 1).padStart(2, "0")
+    const y = String(today.getFullYear()).slice(-2)
+    return `${d}/${m}/${y}`
+  })
   const [filterSearch, setFilterSearch] = useState("")
   const [filterDocCode, setFilterDocCode] = useState("ALL")
+  const [filterPoStatus, setFilterPoStatus] = useState<"ALL" | "OUTSTANDING" | "RECEIVED">("ALL")
 
   // ── Lookups ──
   const [companies, setCompanies] = useState<LookupOption[]>([])
@@ -307,6 +323,7 @@ export default function APM110Page() {
       if (filterDateTo) q.append("date_to", filterDateTo)
       if (filterSearch) q.append("search", filterSearch)
       if (filterDocCode && filterDocCode !== "ALL") q.append("doc_code", filterDocCode)
+      if (filterPoStatus && filterPoStatus !== "ALL") q.append("po_status", filterPoStatus)
       q.append("limit", "500")
 
       const res = await fetch(`${API_BASE}/api/purchasing/apm110/orders?${q.toString()}`)
@@ -329,9 +346,10 @@ export default function APM110Page() {
 
   useEffect(() => {
     if (viewMode === "list") {
+      setPage(1)
       fetchOrders()
     }
-  }, [viewMode, filterCompany, filterBranch, filterDept, filterDocCode])
+  }, [viewMode, filterCompany, filterBranch, filterDept, filterDocCode, filterPoStatus])
 
   // ── Global Keyboard Listener for AS/400 Function Keys (F3, F1, F5, F12) ──
   useEffect(() => {
@@ -395,15 +413,50 @@ export default function APM110Page() {
         const data = await res.json()
         const h = data.header || data
 
-        // Edit Guard (Rule 41 Standard): Cancelled or Closed orders cannot be edited
+        // Lines (AS/400 format: QO1 != QR1 or QO2 != QR2 -> locked in red, non-active)
+        const rawLines = data.lines || data.items || []
+        const lines: POLineItem[] = rawLines.map((l: any, idx: number) => {
+          const q1 = Number(l.qty1 !== undefined ? l.qty1 : (l.order_qty || 1))
+          const q2 = Number(l.qty2 || 0)
+          const qr1 = l.qr1 !== undefined && l.qr1 !== null ? Number(l.qr1) : q1
+          const qr2 = l.qr2 !== undefined && l.qr2 !== null ? Number(l.qr2) : q2
+          const u1 = Number(l.unit_cost1 !== undefined ? l.unit_cost1 : (l.unit_price || 0))
+          const u2 = Number(l.unit_cost2 || 0)
+          const amt = (q1 * u1 + q2 * u2 > 0) ? Math.round(((q1 * u1) + (q2 * u2)) * 100) / 100 : Number(l.amount || 0)
+          const iCode = (l.item_code || l.product_code || "").trim()
+          const iName = (l.item_name || l.product_name || iCode).trim()
+          const noteVal = (l.note || "").trim()
+          const lineStatus = (l.status || "A").trim().toUpperCase()
+          const isLineLocked = Boolean(l.is_locked) || (q1 !== qr1) || (q2 !== qr2) || lineStatus === "I"
+          return {
+            seq_no: Number(l.seq_no || idx + 1),
+            item_code: iCode,
+            item_name: iName,
+            color_code: (l.color_code || "").trim(),
+            chassis_no: (l.frame_no || l.chassis_no || "").trim(),
+            engine_no: (l.engine_no || "").trim(),
+            qty1: q1,
+            qty2: q2,
+            qr1: qr1,
+            qr2: qr2,
+            is_locked: isLineLocked,
+            unit_cost1: u1,
+            unit_cost1_str: formatCost(u1),
+            unit_cost2: u2,
+            unit_cost2_str: formatCost(u2),
+            note: noteVal,
+            amount: amt,
+            status: lineStatus,
+          }
+        })
+        setLineItems(lines)
+
         const currentStatus = (h.status || h.STSOT3 || "").trim().toUpperCase()
-        if (!readOnly && (currentStatus === "I" || currentStatus === "C")) {
-          alert(`ใบสั่งซื้อ #${formatDocNo(h.order_no || targetOrderNo)} นี้มีสถานะ [ยกเลิก/ปิดงวด] แล้ว ไม่สามารถแก้ไขข้อมูลได้ ระบบจะเปิดหน้าจอแบบดูรายละเอียดและสั่งพิมพ์ให้แทน`)
-          readOnly = true
-        }
+        const allLinesLocked = lines.length > 0 && lines.every((it) => it.is_locked)
+        const effectiveReadOnly = readOnly || currentStatus === "I" || currentStatus === "C" || allLinesLocked
 
         setIsEditMode(true)
-        setIsReadOnly(readOnly)
+        setIsReadOnly(effectiveReadOnly)
         setOrderNo(formatDocNo(h.order_no || targetOrderNo))
         const dtStr = h.order_date_formatted || getTodayAS400Date()
         setPoDate(dtStr)
@@ -442,37 +495,6 @@ export default function APM110Page() {
         } else {
           setPoType("N")
         }
-
-        // Lines (AS/400 format)
-        const rawLines = data.lines || data.items || []
-        const lines: POLineItem[] = rawLines.map((l: any, idx: number) => {
-          const q1 = Number(l.qty1 !== undefined ? l.qty1 : (l.order_qty || 1))
-          const q2 = Number(l.qty2 || 0)
-          const u1 = Number(l.unit_cost1 !== undefined ? l.unit_cost1 : (l.unit_price || 0))
-          const u2 = Number(l.unit_cost2 || 0)
-          const amt = (q1 * u1 + q2 * u2 > 0) ? Math.round(((q1 * u1) + (q2 * u2)) * 100) / 100 : Number(l.amount || 0)
-          const iCode = (l.item_code || l.product_code || "").trim()
-          const iName = (l.item_name || l.product_name || iCode).trim()
-          const noteVal = (l.note || "").trim()
-          return {
-            seq_no: Number(l.seq_no || idx + 1),
-            item_code: iCode,
-            item_name: iName,
-            color_code: (l.color_code || "").trim(),
-            chassis_no: (l.frame_no || l.chassis_no || "").trim(),
-            engine_no: (l.engine_no || "").trim(),
-            qty1: q1,
-            qty2: q2,
-            unit_cost1: u1,
-            unit_cost1_str: formatCost(u1),
-            unit_cost2: u2,
-            unit_cost2_str: formatCost(u2),
-            note: noteVal,
-            amount: amt,
-            status: l.status || "A",
-          }
-        })
-        setLineItems(lines)
 
         // Load vendor info directly from header first
         const vCode = (h.vendor_code || "").trim()
@@ -783,6 +805,7 @@ export default function APM110Page() {
   }
 
   const handleDeleteItem = (index: number) => {
+    if (lineItems[index]?.is_locked) return
     const updated = lineItems.filter((_, i) => i !== index).map((item, idx) => ({
       ...item,
       seq_no: idx + 1
@@ -791,6 +814,7 @@ export default function APM110Page() {
   }
 
   const handleUpdateItemField = (index: number, field: keyof POLineItem, value: any, displayStr?: string) => {
+    if (lineItems[index]?.is_locked) return
     const updated = [...lineItems]
     const item = { ...updated[index], [field]: value }
     if (field === "unit_cost1" && displayStr !== undefined) {
@@ -886,6 +910,8 @@ export default function APM110Page() {
           item_name: it.item_name || "",
           qty1: Number(it.qty1 || 0),
           qty2: Number(it.qty2 || 0),
+          qr1: it.qr1 !== undefined ? Number(it.qr1) : undefined,
+          qr2: it.qr2 !== undefined ? Number(it.qr2) : undefined,
           unit_cost1: Number(it.unit_cost1 || 0),
           unit_cost2: Number(it.unit_cost2 || 0),
           amount: Number(it.amount || 0),
@@ -1156,31 +1182,51 @@ export default function APM110Page() {
               </div>
             </div>
 
-            {/* Row 2: ช่วงวันที่ และ ประเภท/เลขที่เอกสาร */}
-            <div className="grid grid-cols-1 md:grid-cols-12 gap-2.5 pt-2 border-t border-border">
+            {/* Row 2: ช่วงระหว่างวันที่, ประเภท/เลขที่เอกสาร และ สถานะการรับของ (P.O. Status) */}
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2 pt-2 border-t border-border">
               {/* ช่วงระหว่างวันที่ */}
-              <div className="md:col-span-6 flex items-center gap-2">
+              <div className="flex items-center gap-2 shrink-0">
                 <span className="w-24 font-medium text-muted-foreground text-right shrink-0">ช่วงระหว่างวันที่</span>
-                <div className="w-32">
+                <div className="w-28">
                   <AS400DatePicker
                     value={filterDateFrom}
                     onChange={setFilterDateFrom}
-                    className="w-full text-xs"
+                    className="w-full text-xs h-7"
                   />
                 </div>
                 <span className="text-muted-foreground shrink-0">ถึง</span>
-                <div className="w-32">
+                <div className="w-28">
                   <AS400DatePicker
                     value={filterDateTo}
                     onChange={setFilterDateTo}
-                    className="w-full text-xs"
+                    className="w-full text-xs h-7"
                   />
                 </div>
               </div>
 
+              {/* สถานะการรับของ (P.O. Status) — ตามภาพที่ 1 และ 2 */}
+              <div className="flex items-center gap-2 shrink-0">
+                <span className="font-semibold text-slate-700 dark:text-slate-300 text-xs shrink-0 flex items-center gap-1">
+                  <span>สถานะการรับของ</span>
+                  <span className="text-[10px] text-slate-400 font-normal">(P.O. Status)</span>
+                </span>
+                <select
+                  value={filterPoStatus}
+                  onChange={(e) => {
+                    const val = e.target.value as "ALL" | "OUTSTANDING" | "RECEIVED"
+                    setFilterPoStatus(val)
+                  }}
+                  className="h-7 text-xs bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded px-2.5 text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-blue-500 font-semibold cursor-pointer shadow-xs"
+                >
+                  <option value="ALL">ทั้งหมด (All)</option>
+                  <option value="OUTSTANDING">ค้างรับ (Outstanding)</option>
+                  <option value="RECEIVED">รับแล้ว (Received)</option>
+                </select>
+              </div>
+
               {/* ประเภท / เลขที่เอกสาร */}
-              <div className="md:col-span-6 flex items-center gap-2">
-                <span className="w-28 font-medium text-muted-foreground text-right shrink-0">ประเภท/เลขที่เอกสาร</span>
+              <div className="flex items-center gap-2 flex-1 min-w-[260px]">
+                <span className="font-medium text-muted-foreground text-right shrink-0">ประเภท/เลขที่เอกสาร</span>
                 <div className="relative flex-1">
                   <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
                   <Input
@@ -1392,6 +1438,12 @@ export default function APM110Page() {
             {/* Function Keys Row */}
             <div className="flex items-center justify-between gap-2 px-3 py-2 overflow-x-auto whitespace-nowrap">
               <div className="flex items-center gap-1.5 shrink-0">
+                <span className="text-[11px] text-muted-foreground hidden sm:inline shrink-0">
+                  (ดับเบิลคลิกแถวในตารางเพื่อดูหรือแก้ไขข้อมูล)
+                </span>
+              </div>
+
+              <div className="flex items-center gap-2 shrink-0">
                 <Button
                   size="sm"
                   onClick={handleOpenNewPO}
@@ -1402,45 +1454,12 @@ export default function APM110Page() {
                 <Button
                   variant="outline"
                   size="sm"
-                  disabled={!selectedOrderNo}
-                  onClick={() => selectedOrderNo && handleOpenEditPO(selectedOrderNo)}
-                  className="h-7 text-[11px] px-2.5 shrink-0 text-blue-700 dark:text-blue-400 border-blue-200 hover:bg-blue-50/50 dark:hover:bg-blue-950/40 font-medium"
+                  className="h-7 text-xs shrink-0 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-300"
+                  onClick={() => router.push("/purchasing")}
                 >
-                  <Edit3 className="mr-1 h-3.5 w-3.5 text-blue-600" /> แก้ไข (F5)
+                  <ArrowLeft className="mr-1 h-3 w-3" /> ออก (F3)
                 </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  disabled={!selectedOrderNo}
-                  onClick={() => selectedOrderNo && handleOpenViewDetail(selectedOrderNo)}
-                  className="h-7 text-[11px] px-2.5 shrink-0 text-slate-700 dark:text-slate-200 border-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 font-medium"
-                >
-                  <Eye className="mr-1 h-3.5 w-3.5 text-indigo-600" />
-                  <Printer className="mr-1 h-3.5 w-3.5 text-slate-600" />
-                  ดูรายละเอียด/สั่งพิมพ์
-                </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={fetchOrders}
-                  className="h-7 text-[11px] px-2.5 shrink-0"
-                >
-                  <RefreshCw className={`mr-1 h-3 w-3 ${loading ? "animate-spin" : ""}`} /> รีเฟรช
-                </Button>
-
-                <span className="text-[11px] text-muted-foreground ml-2 hidden lg:inline shrink-0">
-                  (ดับเบิลคลิกแถวในตารางเพื่อดูหรือแก้ไขข้อมูล)
-                </span>
               </div>
-
-              <Button
-                variant="outline"
-                size="sm"
-                className="h-7 text-xs shrink-0 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-300"
-                onClick={() => router.push("/purchasing")}
-              >
-                <ArrowLeft className="mr-1 h-3 w-3" /> ออก (F3)
-              </Button>
             </div>
           </div>
 
@@ -1468,8 +1487,8 @@ export default function APM110Page() {
                 [APM110]
               </span>
               {isReadOnly && (
-                <Badge variant="outline" className="text-[11px] font-medium text-slate-700 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 border-slate-300">
-                  โหมดดูรายละเอียด / Read-Only
+                <Badge variant="outline" className="text-[11px] font-bold text-red-700 dark:text-red-400 bg-red-50 dark:bg-red-950/40 border-red-300">
+                  รับของแล้ว / แก้ไขไม่ได้ (No Active)
                 </Badge>
               )}
             </div>
@@ -1517,7 +1536,8 @@ export default function APM110Page() {
                   }}
                   className={cn(
                     "h-7 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded px-2 text-xs font-semibold text-slate-900 dark:text-slate-100 focus:ring-1 focus:ring-blue-500",
-                    (isReadOnly || isEditMode) && "bg-slate-50 dark:bg-slate-800/80 cursor-not-allowed text-slate-700 dark:text-slate-300"
+                    (isReadOnly || isEditMode) && "bg-slate-50 dark:bg-slate-800/80 cursor-not-allowed text-slate-700 dark:text-slate-300",
+                    isReadOnly && "text-red-700 dark:text-red-400 font-bold [&:disabled]:[-webkit-text-fill-color:currentColor]"
                   )}
                 >
                   <option value="Y">501 — รถยนต์ (Car)</option>
@@ -1534,7 +1554,8 @@ export default function APM110Page() {
                   onChange={(e) => setCompanyCode(e.target.value)}
                   className={cn(
                     "h-7 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded px-2 text-xs text-slate-900 dark:text-slate-100",
-                    (isReadOnly || isEditMode) && "bg-slate-50 dark:bg-slate-800/80 cursor-not-allowed text-slate-700 dark:text-slate-300"
+                    (isReadOnly || isEditMode) && "bg-slate-50 dark:bg-slate-800/80 cursor-not-allowed text-slate-700 dark:text-slate-300",
+                    isReadOnly && "text-red-700 dark:text-red-400 font-bold [&:disabled]:[-webkit-text-fill-color:currentColor]"
                   )}
                 >
                   {companies.map(c => (
@@ -1552,7 +1573,8 @@ export default function APM110Page() {
                   onChange={(e) => setBranchCode(e.target.value)}
                   className={cn(
                     "h-7 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded px-2 text-xs text-slate-900 dark:text-slate-100",
-                    (isReadOnly || isEditMode) && "bg-slate-50 dark:bg-slate-800/80 cursor-not-allowed text-slate-700 dark:text-slate-300"
+                    (isReadOnly || isEditMode) && "bg-slate-50 dark:bg-slate-800/80 cursor-not-allowed text-slate-700 dark:text-slate-300",
+                    isReadOnly && "text-red-700 dark:text-red-400 font-bold [&:disabled]:[-webkit-text-fill-color:currentColor]"
                   )}
                 >
                   {formBranches.map((b) => {
@@ -1575,7 +1597,8 @@ export default function APM110Page() {
                   onChange={(e) => setDeptCode(e.target.value)}
                   className={cn(
                     "h-7 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded px-2 text-xs text-slate-900 dark:text-slate-100",
-                    (isReadOnly || isEditMode) && "bg-slate-50 dark:bg-slate-800/80 cursor-not-allowed text-slate-700 dark:text-slate-300"
+                    (isReadOnly || isEditMode) && "bg-slate-50 dark:bg-slate-800/80 cursor-not-allowed text-slate-700 dark:text-slate-300",
+                    isReadOnly && "text-red-700 dark:text-red-400 font-bold [&:disabled]:[-webkit-text-fill-color:currentColor]"
                   )}
                 >
                   {departments.map(d => (
@@ -1610,7 +1633,7 @@ export default function APM110Page() {
                       setTxnMonth(`${mm}/${yy}`)
                     }
                   }}
-                  className="text-xs"
+                  className={cn("text-xs", isReadOnly && "text-red-700 dark:text-red-400 font-bold [&:disabled]:[-webkit-text-fill-color:currentColor]")}
                 />
               </div>
             </div>
@@ -1654,13 +1677,16 @@ export default function APM110Page() {
                     maxLength={10}
                     className={cn(
                       "text-xs h-7 w-28 font-mono font-bold bg-white dark:bg-slate-800",
-                      isReadOnly && "bg-slate-50 dark:bg-slate-800/80 cursor-not-allowed text-slate-700 dark:text-slate-300"
+                      isReadOnly && "bg-slate-50 dark:bg-slate-800/80 cursor-not-allowed text-red-700 dark:text-red-400 font-bold [&:disabled]:[-webkit-text-fill-color:currentColor]"
                     )}
                   />
                   <Input
                     value={loadingVendor ? "กำลังดึงข้อมูล..." : vendorName}
                     disabled
-                    className="text-xs h-7 flex-1 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 font-medium [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                    className={cn(
+                      "text-xs h-7 flex-1 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 font-medium [&:disabled]:[-webkit-text-fill-color:currentColor]",
+                      isReadOnly && "text-red-700 dark:text-red-400 font-bold"
+                    )}
                   />
                 </div>
               </div>
@@ -1674,7 +1700,7 @@ export default function APM110Page() {
                   onChange={(e) => setContactPerson(e.target.value)}
                   className={cn(
                     "text-xs h-7 bg-white dark:bg-slate-800",
-                    isReadOnly && "bg-slate-50 dark:bg-slate-800/80 cursor-not-allowed text-slate-700 dark:text-slate-300"
+                    isReadOnly && "bg-slate-50 dark:bg-slate-800/80 cursor-not-allowed text-red-700 dark:text-red-400 font-bold [&:disabled]:[-webkit-text-fill-color:currentColor]"
                   )}
                 />
               </div>
@@ -1694,7 +1720,7 @@ export default function APM110Page() {
                   onFocus={(e) => e.target.select()}
                   className={cn(
                     "text-xs h-7 font-mono bg-white dark:bg-slate-800",
-                    isReadOnly && "bg-slate-50 dark:bg-slate-800/80 cursor-not-allowed text-slate-700 dark:text-slate-300"
+                    isReadOnly && "bg-slate-50 dark:bg-slate-800/80 cursor-not-allowed text-red-700 dark:text-red-400 font-bold [&:disabled]:[-webkit-text-fill-color:currentColor]"
                   )}
                 />
               </div>
@@ -1706,7 +1732,7 @@ export default function APM110Page() {
                   value={deliveryDueDate}
                   disabled={isReadOnly}
                   onChange={setDeliveryDueDate}
-                  className="text-xs"
+                  className={cn("text-xs", isReadOnly && "text-red-700 dark:text-red-400 font-bold [&:disabled]:[-webkit-text-fill-color:currentColor]")}
                 />
               </div>
 
@@ -1719,7 +1745,7 @@ export default function APM110Page() {
                   onChange={(e) => setVatType(e.target.value as "I" | "E" | "N")}
                   className={cn(
                     "h-7 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded px-2 text-xs font-medium text-slate-900 dark:text-slate-100",
-                    isReadOnly && "bg-slate-50 dark:bg-slate-800/80 cursor-not-allowed text-slate-700 dark:text-slate-300"
+                    isReadOnly && "bg-slate-50 dark:bg-slate-800/80 cursor-not-allowed text-red-700 dark:text-red-400 font-bold [&:disabled]:[-webkit-text-fill-color:currentColor]"
                   )}
                 >
                   <option value="I">รวมภาษีมูลค่าเพิ่ม (Include)</option>
@@ -1740,7 +1766,7 @@ export default function APM110Page() {
                   onChange={(e) => setWarehouse(e.target.value)}
                   className={cn(
                     "h-7 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded px-2 text-xs text-slate-900 dark:text-slate-100",
-                    isReadOnly && "bg-slate-50 dark:bg-slate-800/80 cursor-not-allowed text-slate-700 dark:text-slate-300"
+                    isReadOnly && "bg-slate-50 dark:bg-slate-800/80 cursor-not-allowed text-red-700 dark:text-red-400 font-bold [&:disabled]:[-webkit-text-fill-color:currentColor]"
                   )}
                 >
                   {warehouses.map(w => (
@@ -1758,7 +1784,7 @@ export default function APM110Page() {
                   onChange={(e) => setShipToBranch(e.target.value)}
                   className={cn(
                     "h-7 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded px-2 text-xs text-slate-900 dark:text-slate-100",
-                    isReadOnly && "bg-slate-50 dark:bg-slate-800/80 cursor-not-allowed text-slate-700 dark:text-slate-300"
+                    isReadOnly && "bg-slate-50 dark:bg-slate-800/80 cursor-not-allowed text-red-700 dark:text-red-400 font-bold [&:disabled]:[-webkit-text-fill-color:currentColor]"
                   )}
                 >
                   {formBranches.map((b) => {
@@ -1782,7 +1808,7 @@ export default function APM110Page() {
                   maxLength={5}
                   className={cn(
                     "text-xs h-7 font-mono bg-white dark:bg-slate-800",
-                    isReadOnly && "bg-slate-50 dark:bg-slate-800/80 cursor-not-allowed text-slate-700 dark:text-slate-300"
+                    isReadOnly && "bg-slate-50 dark:bg-slate-800/80 cursor-not-allowed text-red-700 dark:text-red-400 font-bold [&:disabled]:[-webkit-text-fill-color:currentColor]"
                   )}
                   onFocus={(e) => e.target.select()}
                 />
@@ -1797,7 +1823,7 @@ export default function APM110Page() {
                   onChange={(e) => setReqNo(e.target.value)}
                   className={cn(
                     "text-xs h-7 font-mono bg-white dark:bg-slate-800",
-                    isReadOnly && "bg-slate-50 dark:bg-slate-800/80 cursor-not-allowed text-slate-700 dark:text-slate-300"
+                    isReadOnly && "bg-slate-50 dark:bg-slate-800/80 cursor-not-allowed text-red-700 dark:text-red-400 font-bold [&:disabled]:[-webkit-text-fill-color:currentColor]"
                   )}
                 />
               </div>
@@ -1811,7 +1837,7 @@ export default function APM110Page() {
                   onChange={(e) => setNoteDesc(e.target.value)}
                   className={cn(
                     "text-xs h-7 bg-white dark:bg-slate-800",
-                    isReadOnly && "bg-slate-50 dark:bg-slate-800/80 cursor-not-allowed text-slate-700 dark:text-slate-300"
+                    isReadOnly && "bg-slate-50 dark:bg-slate-800/80 cursor-not-allowed text-red-700 dark:text-red-400 font-bold [&:disabled]:[-webkit-text-fill-color:currentColor]"
                   )}
                 />
               </div>
@@ -1904,11 +1930,26 @@ export default function APM110Page() {
                       displayedLineItems.map((item, index) => {
                         const originalIndex = lineItems.findIndex(it => it.seq_no === item.seq_no)
                         const targetIndex = originalIndex >= 0 ? originalIndex : index
+                        const isRowLocked = isReadOnly || Boolean(item.is_locked)
 
                         return (
-                          <TableRow key={index} className="divide-x divide-slate-100 dark:divide-slate-800/60 hover:bg-slate-50/50">
+                          <TableRow
+                            key={index}
+                            className={cn(
+                              "divide-x divide-slate-100 dark:divide-slate-800/60 hover:bg-slate-50/50",
+                              isRowLocked && "bg-red-50/30 dark:bg-red-950/10"
+                            )}
+                            title={isRowLocked ? "รายการนี้มีการรับของแล้ว (QO1 ≠ QR1 หรือ QO2 ≠ QR2) หรือยกเลิก ไม่สามารถแก้ไขได้" : undefined}
+                          >
                             {/* 1. ลำดับ (SEQNO#) */}
-                            <TableCell className="text-center font-mono font-medium text-slate-600 dark:text-slate-400 px-0.5 py-1 text-[11px]">
+                            <TableCell
+                              className={cn(
+                                "text-center font-mono px-0.5 py-1 text-[11px]",
+                                isRowLocked
+                                  ? "text-red-700 dark:text-red-400 font-bold"
+                                  : "font-medium text-slate-600 dark:text-slate-400"
+                              )}
+                            >
                               {item.seq_no}
                             </TableCell>
 
@@ -1917,11 +1958,11 @@ export default function APM110Page() {
                               <div className="relative flex items-center">
                                 <Input
                                   value={item.item_code}
-                                  disabled={isReadOnly}
+                                  disabled={isRowLocked}
                                   onChange={(e) => handleUpdateItemField(targetIndex, "item_code", e.target.value)}
                                   onBlur={(e) => handleLookupProductCode(targetIndex, e.target.value)}
                                   onKeyDown={(e) => {
-                                    if (isReadOnly) return
+                                    if (isRowLocked) return
                                     if (e.key === "Enter") {
                                       e.preventDefault()
                                       handleLookupProductCode(targetIndex, (e.target as HTMLInputElement).value)
@@ -1932,10 +1973,10 @@ export default function APM110Page() {
                                   }}
                                   className={cn(
                                     "h-7 text-xs font-mono font-bold text-center px-1 pr-6 w-full bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100",
-                                    isReadOnly && "bg-slate-50 dark:bg-slate-800/80 cursor-not-allowed pr-1 text-slate-700 dark:text-slate-300"
+                                    isRowLocked && "bg-red-50/40 dark:bg-red-950/20 border-red-200 dark:border-red-900/50 cursor-not-allowed pr-1 text-red-700 dark:text-red-400 font-bold [&:disabled]:[-webkit-text-fill-color:currentColor]"
                                   )}
                                 />
-                                {!isReadOnly && (
+                                {!isRowLocked && (
                                   <button
                                     type="button"
                                     tabIndex={-1}
@@ -1966,11 +2007,11 @@ export default function APM110Page() {
                               <Input
                                 value={item.color_code || ""}
                                 maxLength={4}
-                                disabled={isReadOnly}
+                                disabled={isRowLocked}
                                 onChange={(e) => handleUpdateItemField(targetIndex, "color_code", e.target.value)}
                                 className={cn(
                                   "h-7 text-xs font-mono text-center px-0.5 w-full bg-white dark:bg-slate-800",
-                                  isReadOnly && "bg-slate-50 dark:bg-slate-800/80 cursor-not-allowed text-slate-700 dark:text-slate-300"
+                                  isRowLocked && "bg-red-50/40 dark:bg-red-950/20 border-red-200 dark:border-red-900/50 cursor-not-allowed text-red-700 dark:text-red-400 font-bold [&:disabled]:[-webkit-text-fill-color:currentColor]"
                                 )}
                               />
                             </TableCell>
@@ -1980,11 +2021,11 @@ export default function APM110Page() {
                               <Input
                                 value={item.engine_no || ""}
                                 maxLength={20}
-                                disabled={isReadOnly}
+                                disabled={isRowLocked}
                                 onChange={(e) => handleUpdateItemField(targetIndex, "engine_no", e.target.value)}
                                 className={cn(
                                   "h-7 text-xs font-mono text-center px-1 w-full bg-white dark:bg-slate-800",
-                                  isReadOnly && "bg-slate-50 dark:bg-slate-800/80 cursor-not-allowed text-slate-700 dark:text-slate-300"
+                                  isRowLocked && "bg-red-50/40 dark:bg-red-950/20 border-red-200 dark:border-red-900/50 cursor-not-allowed text-red-700 dark:text-red-400 font-bold [&:disabled]:[-webkit-text-fill-color:currentColor]"
                                 )}
                               />
                             </TableCell>
@@ -1994,11 +2035,11 @@ export default function APM110Page() {
                               <Input
                                 value={item.chassis_no || ""}
                                 maxLength={20}
-                                disabled={isReadOnly}
+                                disabled={isRowLocked}
                                 onChange={(e) => handleUpdateItemField(targetIndex, "chassis_no", e.target.value)}
                                 className={cn(
                                   "h-7 text-xs font-mono text-center px-1 w-full bg-white dark:bg-slate-800",
-                                  isReadOnly && "bg-slate-50 dark:bg-slate-800/80 cursor-not-allowed text-slate-700 dark:text-slate-300"
+                                  isRowLocked && "bg-red-50/40 dark:bg-red-950/20 border-red-200 dark:border-red-900/50 cursor-not-allowed text-red-700 dark:text-red-400 font-bold [&:disabled]:[-webkit-text-fill-color:currentColor]"
                                 )}
                               />
                             </TableCell>
@@ -2008,12 +2049,12 @@ export default function APM110Page() {
                               <Input
                                 type="number"
                                 value={item.qty1}
-                                disabled={isReadOnly}
+                                disabled={isRowLocked}
                                 onChange={(e) => handleUpdateItemField(targetIndex, "qty1", Number(e.target.value) || 0)}
                                 onFocus={(e) => e.target.select()}
                                 className={cn(
                                   "h-7 text-xs text-right font-mono font-bold px-1 w-full bg-white dark:bg-slate-800 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none",
-                                  isReadOnly && "bg-slate-50 dark:bg-slate-800/80 cursor-not-allowed text-slate-700 dark:text-slate-300"
+                                  isRowLocked && "bg-red-50/40 dark:bg-red-950/20 border-red-200 dark:border-red-900/50 cursor-not-allowed text-red-700 dark:text-red-400 font-bold [&:disabled]:[-webkit-text-fill-color:currentColor]"
                                 )}
                               />
                             </TableCell>
@@ -2023,12 +2064,12 @@ export default function APM110Page() {
                               <Input
                                 type="number"
                                 value={item.qty2 || 0}
-                                disabled={isReadOnly}
+                                disabled={isRowLocked}
                                 onChange={(e) => handleUpdateItemField(targetIndex, "qty2", Number(e.target.value) || 0)}
                                 onFocus={(e) => e.target.select()}
                                 className={cn(
                                   "h-7 text-xs text-right font-mono px-1 w-full bg-white dark:bg-slate-800 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none",
-                                  isReadOnly && "bg-slate-50 dark:bg-slate-800/80 cursor-not-allowed text-slate-700 dark:text-slate-300"
+                                  isRowLocked && "bg-red-50/40 dark:bg-red-950/20 border-red-200 dark:border-red-900/50 cursor-not-allowed text-red-700 dark:text-red-400 font-bold [&:disabled]:[-webkit-text-fill-color:currentColor]"
                                 )}
                               />
                             </TableCell>
@@ -2038,7 +2079,7 @@ export default function APM110Page() {
                               <Input
                                 type="text"
                                 value={item.unit_cost1_str ?? formatCost(item.unit_cost1)}
-                                disabled={isReadOnly}
+                                disabled={isRowLocked}
                                 onChange={(e) => {
                                   const raw = e.target.value
                                   const num = parseFloat(raw.replace(/,/g, "")) || 0
@@ -2051,7 +2092,7 @@ export default function APM110Page() {
                                 onFocus={(e) => e.target.select()}
                                 className={cn(
                                   "h-7 text-xs text-right font-mono font-bold px-1.5 w-full bg-white dark:bg-slate-800",
-                                  isReadOnly && "bg-slate-50 dark:bg-slate-800/80 cursor-not-allowed text-slate-700 dark:text-slate-300"
+                                  isRowLocked && "bg-red-50/40 dark:bg-red-950/20 border-red-200 dark:border-red-900/50 cursor-not-allowed text-red-700 dark:text-red-400 font-bold [&:disabled]:[-webkit-text-fill-color:currentColor]"
                                 )}
                               />
                             </TableCell>
@@ -2061,7 +2102,7 @@ export default function APM110Page() {
                               <Input
                                 type="text"
                                 value={item.unit_cost2_str ?? formatCost(item.unit_cost2 || 0)}
-                                disabled={isReadOnly}
+                                disabled={isRowLocked}
                                 onChange={(e) => {
                                   const raw = e.target.value
                                   const num = parseFloat(raw.replace(/,/g, "")) || 0
@@ -2074,13 +2115,20 @@ export default function APM110Page() {
                                 onFocus={(e) => e.target.select()}
                                 className={cn(
                                   "h-7 text-xs text-right font-mono px-1 w-full bg-white dark:bg-slate-800",
-                                  isReadOnly && "bg-slate-50 dark:bg-slate-800/80 cursor-not-allowed text-slate-700 dark:text-slate-300"
+                                  isRowLocked && "bg-red-50/40 dark:bg-red-950/20 border-red-200 dark:border-red-900/50 cursor-not-allowed text-red-700 dark:text-red-400 font-bold [&:disabled]:[-webkit-text-fill-color:currentColor]"
                                 )}
                               />
                             </TableCell>
 
                             {/* 11. จำนวนเงิน (AMT#) - สลับมาอยู่ก่อนคำอธิบายรายการ */}
-                            <TableCell className="text-right font-mono font-bold text-slate-900 dark:text-slate-100 px-1.5 py-1 whitespace-nowrap text-xs">
+                            <TableCell
+                              className={cn(
+                                "text-right font-mono font-bold px-1.5 py-1 whitespace-nowrap text-xs",
+                                isRowLocked
+                                  ? "text-red-700 dark:text-red-400 font-bold"
+                                  : "text-slate-900 dark:text-slate-100"
+                              )}
+                            >
                               {formatCurrency(item.amount)}
                             </TableCell>
 
@@ -2089,11 +2137,11 @@ export default function APM110Page() {
                               <Input
                                 value={item.note || ""}
                                 maxLength={25}
-                                disabled={isReadOnly}
+                                disabled={isRowLocked}
                                 onChange={(e) => handleUpdateItemField(targetIndex, "note", e.target.value)}
                                 className={cn(
                                   "h-7 text-xs px-1.5 w-full bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100",
-                                  isReadOnly && "bg-slate-50 dark:bg-slate-800/80 cursor-not-allowed text-slate-700 dark:text-slate-300"
+                                  isRowLocked && "bg-red-50/40 dark:bg-red-950/20 border-red-200 dark:border-red-900/50 cursor-not-allowed text-red-700 dark:text-red-400 font-bold [&:disabled]:[-webkit-text-fill-color:currentColor]"
                                 )}
                               />
                             </TableCell>
@@ -2102,14 +2150,14 @@ export default function APM110Page() {
                             <TableCell className="text-center px-1 py-1">
                               <select
                                 value={item.status || "A"}
-                                disabled={isReadOnly}
+                                disabled={isRowLocked}
                                 onChange={(e) => handleUpdateItemField(targetIndex, "status", e.target.value)}
                                 className={cn(
                                   "h-7 text-xs font-semibold rounded border px-1.5 py-0 w-full focus:outline-none focus:ring-1 focus:ring-blue-500 cursor-pointer transition-colors",
                                   item.status === "I"
                                     ? "bg-rose-50 text-rose-700 border-rose-300 dark:bg-rose-950/40 dark:text-rose-400 dark:border-rose-800"
                                     : "bg-emerald-50 text-emerald-700 border-emerald-300 dark:bg-emerald-950/40 dark:text-emerald-400 dark:border-emerald-800",
-                                  isReadOnly && "cursor-not-allowed opacity-90"
+                                  isRowLocked && "bg-red-50 border-red-300 text-red-700 dark:text-red-400 font-bold cursor-not-allowed [&:disabled]:[-webkit-text-fill-color:currentColor]"
                                 )}
                               >
                                 <option value="A" className="text-emerald-700 bg-white dark:bg-slate-900 font-medium">ปกติ</option>
@@ -2124,8 +2172,12 @@ export default function APM110Page() {
                                   type="button"
                                   variant="ghost"
                                   size="sm"
+                                  disabled={isRowLocked}
                                   onClick={() => handleDeleteItem(targetIndex)}
-                                  className="h-6 w-6 p-0 mx-auto text-red-600 hover:text-red-700 hover:bg-red-50 flex items-center justify-center"
+                                  className={cn(
+                                    "h-6 w-6 p-0 mx-auto text-red-600 hover:text-red-700 hover:bg-red-50 flex items-center justify-center",
+                                    isRowLocked && "opacity-30 cursor-not-allowed pointer-events-none"
+                                  )}
                                 >
                                   <Trash2 className="w-3.5 h-3.5" />
                                 </Button>
