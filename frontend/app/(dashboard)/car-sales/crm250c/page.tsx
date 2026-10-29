@@ -145,7 +145,7 @@ export default function CRM250CPage() {
     },
     {
       item_code: "ACC-02",
-      item_name: "พื้นปูกระบะท้าย (Bed Liner)",
+      item_name: "พื้นปูกระบะท้าย",
       qty: 1,
       unit_cost: 4500,
       amount: 4500,
@@ -328,7 +328,7 @@ export default function CRM250CPage() {
       },
       {
         item_code: "ACC-02",
-        item_name: "พื้นปูกระบะท้าย (Bed Liner)",
+        item_name: "พื้นปูกระบะท้าย",
         qty: 1,
         unit_cost: 4500,
         amount: 4500,
@@ -544,7 +544,7 @@ export default function CRM250CPage() {
   // Submit new entry
   const handleSubmitEntry = async () => {
     if (!entryForm.booking_order_no) {
-      alert("กรุณาระบุเลขที่ใบขอซื้อรถยนต์ (Driver Key)")
+      alert("กรุณาระบุเลขที่ใบขอซื้อรถยนต์")
       return
     }
 
@@ -896,7 +896,27 @@ export default function CRM250CPage() {
       <div className="shrink-0 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-6 py-2.5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           {/* Search and Date Range */}
-          <div className="flex items-center gap-3 flex-1 min-w-[320px]">
+          <div className="flex items-center gap-3 flex-1 min-w-[320px] flex-wrap">
+            <div className="flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-400 shrink-0">
+              <span className="font-medium">บริษัท:</span>
+              <select
+                defaultValue="99"
+                className="h-8 text-xs px-2.5 rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 font-medium"
+              >
+                <option value="99">99 — บ.ระยองอีซูซุเซลส์ จก.</option>
+              </select>
+            </div>
+
+            <div className="flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-400 shrink-0">
+              <span className="font-medium">สาขา:</span>
+              <select
+                defaultValue="00"
+                className="h-8 text-xs px-2.5 rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 font-medium"
+              >
+                <option value="00">00 — สำนักงานใหญ่</option>
+              </select>
+            </div>
+
             <div className="relative flex-1 max-w-md">
               <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400" />
               <Input
@@ -1196,7 +1216,7 @@ export default function CRM250CPage() {
         </div>
       </div>
 
-      {/* ─── 4. Modal: บันทึกสร้างใบสั่งซื้อ/ติดตั้งอุปกรณ์ตกแต่ง (SCRN01 - SCRN04) ─── */}
+      {/* ─── 4. Modal: บันทึกสร้างใบสั่งซื้อ/ติดตั้งอุปกรณ์ตกแต่ง ─── */}
       <Dialog open={openEntryModal} onOpenChange={setOpenEntryModal}>
         <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto p-0 [&>button]:hidden">
           <DialogHeader className="px-6 py-4 border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900 sticky top-0 z-10">
@@ -1209,8 +1229,8 @@ export default function CRM250CPage() {
                   <div className="flex items-center gap-2 flex-wrap">
                     <DialogTitle className="text-base font-bold text-slate-900 dark:text-slate-100">
                       {isEditMode
-                        ? `ดูและแก้ไข ใบติดตั้ง/ใบสั่งซื้อ อุปกรณ์ตกแต่ง (CRM250)`
-                        : `บันทึกสร้าง ใบสั่งซื้อ/ใบสั่งติดตั้ง อุปกรณ์ตกแต่ง (CRM250)`}
+                        ? `ดูและแก้ไข ใบติดตั้ง/ใบสั่งซื้อ อุปกรณ์ตกแต่ง`
+                        : `บันทึกสร้าง ใบสั่งซื้อ/ใบสั่งติดตั้ง อุปกรณ์ตกแต่ง`}
                     </DialogTitle>
                     {isEditMode && editingDocNo && (
                       <Badge className="bg-red-100 text-red-700 dark:bg-red-900/60 dark:text-red-400 font-mono font-bold">
@@ -1220,8 +1240,8 @@ export default function CRM250CPage() {
                     {isReadOnly && (
                       <Badge className="bg-red-100 text-red-700 border-red-300 dark:bg-red-950/60 dark:text-red-400 font-bold">
                         {editingStatus === "C"
-                          ? "ยกเลิกแล้ว / แก้ไขไม่ได้ (No Active)"
-                          : "อนุมัติแล้ว / แก้ไขไม่ได้ (No Active)"}
+                          ? "ยกเลิกแล้ว / แก้ไขไม่ได้"
+                          : "อนุมัติแล้ว / แก้ไขไม่ได้"}
                       </Badge>
                     )}
                   </div>
@@ -1236,12 +1256,12 @@ export default function CRM250CPage() {
           </DialogHeader>
 
           <div className="p-6 space-y-6">
-            {/* Step 1: หัวเอกสารและ Driver Key (SCRN01 & SCRN02) */}
+            {/* Step 1: หัวเอกสาร */}
             <div className="bg-slate-50 dark:bg-slate-900/50 p-4 rounded-lg border border-slate-200 dark:border-slate-800 space-y-4">
               <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-2">
                 <span className="text-xs font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
                   <Building2 className="h-3.5 w-3.5 text-blue-600" />
-                  ข้อมูลหัวเอกสาร & อ้างอิงใบขอซื้อรถยนต์ (Driver Key)
+                  ข้อมูลหัวเอกสาร & อ้างอิงใบขอซื้อรถยนต์
                 </span>
               </div>
 
@@ -1306,16 +1326,16 @@ export default function CRM250CPage() {
                     }
                     className="w-full h-8 text-xs px-2.5 rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 font-medium"
                   >
-                    <option value="1">1 — ใบสั่งซื้ออุปกรณ์ตกแต่ง (P.O. DCD 503)</option>
-                    <option value="2">2 — ใบสั่งติดตั้งอุปกรณ์ตกแต่ง (DCD 502)</option>
-                    <option value="3">3 — ใบเบิกของแถม TIS (Campaign DCD 504)</option>
+                    <option value="1">1 — ใบสั่งซื้ออุปกรณ์ตกแต่ง</option>
+                    <option value="2">2 — ใบสั่งติดตั้งอุปกรณ์ตกแต่ง</option>
+                    <option value="3">3 — ใบเบิกของแถมแคมเปญ</option>
                   </select>
                 </div>
 
                 {/* Driver Key: Booking Order No. */}
                 <div>
                   <label className="block text-slate-700 dark:text-slate-300 font-bold mb-1 flex items-center justify-between">
-                    <span>เลขที่ใบขอซื้อรถยนต์ (Driver Key) *</span>
+                    <span>เลขที่ใบขอซื้อรถยนต์ *</span>
                     {!isEditMode && (
                       <button
                         type="button"
@@ -1369,7 +1389,7 @@ export default function CRM250CPage() {
                 {/* Install Date */}
                 <div>
                   <label className="block text-slate-600 dark:text-slate-400 mb-1">
-                    วันที่ติดตั้ง / วันที่เอกสาร (DD/MM/YY)
+                    วันที่ติดตั้ง / วันที่เอกสาร
                   </label>
                   <AS400DatePicker
                     value={entryForm.install_date}
@@ -1440,12 +1460,12 @@ export default function CRM250CPage() {
               </div>
             </div>
 
-            {/* Step 2: รายการอุปกรณ์ตกแต่ง (Subfile SFL03) */}
+            {/* Step 2: รายการอุปกรณ์ตกแต่ง */}
             <div className="space-y-3">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
                   <Layers className="h-3.5 w-3.5 text-blue-600" />
-                  รายการอุปกรณ์ตกแต่ง & ของแถมที่ต้องติดตั้ง (Line Items)
+                  รายการอุปกรณ์ตกแต่ง & ของแถมที่ต้องติดตั้ง
                 </span>
                 {!isReadOnly && (
                   <Button
@@ -1598,7 +1618,7 @@ export default function CRM250CPage() {
               </div>
             </div>
 
-            {/* Step 3: ข้อมูลผู้จำหน่าย/ผู้รับเหมา & สรุปต้นทุน (SCRN03) */}
+            {/* Step 3: ข้อมูลผู้จำหน่าย/ผู้รับเหมา & สรุปต้นทุน */}
             <div className="bg-slate-50 dark:bg-slate-900/50 p-4 rounded-lg border border-slate-200 dark:border-slate-800 space-y-4">
               <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-2">
                 <span className="text-xs font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
@@ -1753,13 +1773,13 @@ export default function CRM250CPage() {
         </DialogContent>
       </Dialog>
 
-      {/* ─── 5. Modal: ค้นหาใบขอซื้อรถยนต์ (F4 Booking Order Lookup) ─── */}
+      {/* ─── 5. Modal: ค้นหาใบขอซื้อรถยนต์ ─── */}
       <Dialog open={openBookingLookupModal} onOpenChange={setOpenBookingLookupModal}>
         <DialogContent className="max-w-3xl max-h-[80vh] overflow-y-auto [&>button]:hidden">
           <DialogHeader>
             <DialogTitle className="text-sm font-bold flex items-center gap-2">
               <Search className="h-4 w-4 text-blue-600" />
-              ค้นหาใบขอซื้อรถยนต์ (Car Booking Order - BIKOT5)
+              ค้นหาใบขอซื้อรถยนต์
             </DialogTitle>
           </DialogHeader>
 
@@ -1841,13 +1861,13 @@ export default function CRM250CPage() {
         </DialogContent>
       </Dialog>
 
-      {/* ─── 6. Modal: ค้นหาผู้จำหน่าย/ผู้รับเหมา (F4 Vendor Lookup) ─── */}
+      {/* ─── 6. Modal: ค้นหาผู้จำหน่าย/ผู้รับเหมา ─── */}
       <Dialog open={openVendorLookupModal} onOpenChange={setOpenVendorLookupModal}>
         <DialogContent className="max-w-2xl max-h-[80vh] overflow-y-auto [&>button]:hidden">
           <DialogHeader>
             <DialogTitle className="text-sm font-bold flex items-center gap-2">
               <Search className="h-4 w-4 text-blue-600" />
-              ค้นหาผู้จำหน่าย / ผู้รับเหมาติดตั้ง (BIKVM1)
+              ค้นหาผู้จำหน่าย / ผู้รับเหมาติดตั้ง
             </DialogTitle>
           </DialogHeader>
 
@@ -1914,7 +1934,7 @@ export default function CRM250CPage() {
         </DialogContent>
       </Dialog>
 
-      {/* ─── 7. Print Preview Modal (CRM251P / CRM252P) ─── */}
+      {/* ─── 7. Print Preview Modal ─── */}
       <Dialog open={openPrintModal} onOpenChange={setOpenPrintModal}>
         <DialogContent className="max-w-4xl max-h-[92vh] overflow-y-auto p-0 [&>button]:hidden">
           <DialogHeader className="px-6 py-3.5 border-b border-slate-200 bg-slate-50 sticky top-0 z-10">
@@ -1922,11 +1942,11 @@ export default function CRM250CPage() {
               <div className="flex items-center gap-2">
                 <Printer className="h-4 w-4 text-blue-600" />
                 <DialogTitle className="text-sm font-bold text-slate-900">
-                  ตัวอย่างพิมพ์: {printDoc?.doc_type_name || "ใบสั่งซื้อ/ติดตั้งอุปกรณ์ตกแต่ง (CRM251P)"}
+                  ตัวอย่างพิมพ์: {printDoc?.doc_type_name || "ใบสั่งซื้อ/ติดตั้งอุปกรณ์ตกแต่ง"}
                 </DialogTitle>
               </div>
               <Badge variant="outline" className="font-mono text-xs">
-                Voucher #{printDoc?.doc_no}
+                เลขที่ #{printDoc?.doc_no}
               </Badge>
             </div>
           </DialogHeader>
@@ -1955,9 +1975,6 @@ export default function CRM250CPage() {
                   <h3 className="text-sm font-bold mt-2 uppercase tracking-wider text-blue-900">
                     {printDoc.doc_type_name}
                   </h3>
-                  <p className="text-[10px] text-slate-500 font-mono">
-                    ISZLIB/CARSRC/CRM251P | FORM NO. CRM250
-                  </p>
                 </div>
 
                 {/* Voucher Meta Grid */}
@@ -2113,8 +2130,8 @@ export default function CRM250CPage() {
           ) : null}
 
           <DialogFooter className="px-6 py-3 bg-slate-50 border-t border-slate-200 flex items-center justify-between sticky bottom-0 z-10">
-            <span className="text-xs text-slate-500 font-mono">
-              กดพิมพ์เพื่อสั่งพิมพ์ผ่านระบบ Isolated Print Engine
+            <span className="text-xs text-slate-500">
+              กดปุ่มพิมพ์เพื่อสั่งพิมพ์ใบสั่งติดตั้ง
             </span>
             <div className="flex items-center gap-2">
               <Button
@@ -2132,7 +2149,7 @@ export default function CRM250CPage() {
                 className="h-8 text-xs px-4 bg-blue-600 hover:bg-blue-700 text-white font-medium gap-1.5 shadow-sm"
               >
                 <Printer className="h-3.5 w-3.5" />
-                พิมพ์ใบสั่งนี้ (Print CRM251P)
+                พิมพ์ใบสั่งนี้
               </Button>
               <Button
                 variant="outline"

@@ -677,7 +677,7 @@ export default function CRM280CPage() {
     if (!receipts.length) return
     exportReportToExcel({
       reportCode: "CRM280C",
-      reportTitle: "บันทึก/แก้ไข รับเงินอื่นๆ (Customer Other Receipts)",
+      reportTitle: "บันทึก/แก้ไข รับเงินอื่นๆ",
       params: {
         "วิธีชำระเงิน": paymentTypeFilter,
         "สถานะ": statusFilter,
@@ -741,9 +741,30 @@ export default function CRM280CPage() {
         </div>
 
         {/* Filters Row */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-5 gap-2.5 items-center pt-1 text-xs">
+        <div className="flex flex-wrap items-center gap-2.5 pt-1 text-xs">
+          {/* Company & Branch Selectors */}
+          <div className="flex items-center gap-1.5">
+            <span className="text-slate-500 font-medium shrink-0">บริษัท:</span>
+            <select
+              defaultValue="99"
+              className="h-8 rounded-md border border-slate-200 bg-slate-50 dark:bg-slate-800/60 px-2 py-1 text-xs font-medium"
+            >
+              <option value="99">99 — บ.ระยองอีซูซุเซลส์ จก.</option>
+            </select>
+          </div>
+
+          <div className="flex items-center gap-1.5">
+            <span className="text-slate-500 font-medium shrink-0">สาขา:</span>
+            <select
+              defaultValue="00"
+              className="h-8 rounded-md border border-slate-200 bg-slate-50 dark:bg-slate-800/60 px-2 py-1 text-xs font-medium"
+            >
+              <option value="00">00 — สำนักงานใหญ่</option>
+            </select>
+          </div>
+
           {/* Search Box */}
-          <div className="relative md:col-span-2">
+          <div className="relative flex-1 min-w-[200px] max-w-sm">
             <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-slate-400" />
             <Input
               type="text"
@@ -1023,7 +1044,7 @@ export default function CRM280CPage() {
                 </span>
                 {isReadOnly && (
                   <span className="bg-rose-50 text-rose-700 border-rose-300 dark:bg-rose-950/40 dark:text-rose-400 font-semibold px-2.5 py-0.5 rounded-full border text-xs">
-                    ยกเลิกแล้ว / แก้ไขไม่ได้ (No Active)
+                    ยกเลิกแล้ว / แก้ไขไม่ได้
                   </span>
                 )}
               </DialogTitle>
@@ -1071,7 +1092,7 @@ export default function CRM280CPage() {
               </div>
               <div>
                 <label className="block text-slate-500 mb-1 font-medium">
-                  เลขที่ใบรับเงิน {formMode === "edit" ? "(ล็อก)" : "(Auto)"}
+                  เลขที่ใบรับเงิน
                 </label>
                 <Input
                   disabled
@@ -1450,9 +1471,9 @@ export default function CRM280CPage() {
               <strong className="text-red-700 font-mono text-sm">{cancelTargetDocNo}</strong> ใช่หรือไม่?
             </p>
             <div className="p-3 bg-red-50 dark:bg-red-950/40 rounded-md border border-red-200 text-red-800 dark:text-red-300 space-y-1">
-              <p className="font-semibold">ผลกระทบตามระบบ AS/400 CRM280:</p>
+              <p className="font-semibold">ผลกระทบจากการยกเลิกใบเสร็จ:</p>
               <ul className="list-disc pl-4 space-y-0.5 text-[11px]">
-                <li>สถานะใน BIKRT4 จะถูกเปลี่ยนเป็น 'C' (Cancelled)</li>
+                <li>สถานะเอกสารจะถูกเปลี่ยนเป็น ยกเลิก</li>
                 <li>เอกสารจะไม่สามารถแก้ไขหรือพิมพ์ซ้ำได้อีก</li>
               </ul>
             </div>
@@ -1572,19 +1593,19 @@ export default function CRM280CPage() {
               onClick={() => setIsOrderLookupOpen(false)}
               className="h-7 text-xs text-slate-600"
             >
-              ปิด (Close)
+              ปิด
             </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
 
-      {/* ─── Print Preview Modal (CRM281PT) ─────────────────────────────────── */}
+      {/* ─── Print Preview Modal ─────────────────────────────────── */}
       <Dialog open={isPrintModalOpen} onOpenChange={setIsPrintModalOpen}>
         <DialogContent className="max-w-4xl max-h-[95vh] flex flex-col p-0 overflow-hidden bg-white dark:bg-slate-900 border-slate-200">
           <DialogHeader className="px-6 py-3 bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 flex flex-row items-center justify-between">
             <DialogTitle className="text-sm font-bold text-slate-900 flex items-center gap-2">
               <Printer className="h-4 w-4 text-emerald-600" />
-              พิมพ์ใบเสร็จรับเงินอื่นๆ (CRM281PT)
+              พิมพ์ใบเสร็จรับเงินอื่นๆ
             </DialogTitle>
           </DialogHeader>
 
@@ -1675,7 +1696,7 @@ export default function CRM280CPage() {
                   <tfoot>
                     <tr className="bg-slate-50 font-bold">
                       <td colSpan={2} className="border border-slate-300 p-2 text-right">
-                        จำนวนเงินรวมทั้งสิ้น (Total)
+                        จำนวนเงินรวมทั้งสิ้น
                       </td>
                       <td className="border border-slate-300 p-2 text-right font-mono text-sm">
                         {formatCurrency(printDetail.amount)}
@@ -1693,17 +1714,17 @@ export default function CRM280CPage() {
                 <div className="grid grid-cols-3 gap-6 pt-8 text-center text-xs">
                   <div>
                     <div className="border-b border-slate-400 h-12 mb-1"></div>
-                    <p>ผู้รับเงิน (Cashier)</p>
+                    <p>ผู้รับเงิน</p>
                     <p className="text-[10px] text-slate-400 mt-1">วันที่: ____/____/____</p>
                   </div>
                   <div>
                     <div className="border-b border-slate-400 h-12 mb-1"></div>
-                    <p>ผู้ตรวจสอบ (Checker)</p>
+                    <p>ผู้ตรวจสอบ</p>
                     <p className="text-[10px] text-slate-400 mt-1">วันที่: ____/____/____</p>
                   </div>
                   <div>
                     <div className="border-b border-slate-400 h-12 mb-1"></div>
-                    <p>ผู้จัดการ (Manager)</p>
+                    <p>ผู้จัดการ</p>
                     <p className="text-[10px] text-slate-400 mt-1">วันที่: ____/____/____</p>
                   </div>
                 </div>

@@ -637,6 +637,28 @@ export default function CRM260CPage() {
         {/* Filters Toolbar */}
         <div className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-4 shadow-xs space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-3">
+            {/* Company & Branch Selectors */}
+            <div className="flex items-center gap-2 text-xs">
+              <div className="flex items-center gap-1.5">
+                <span className="text-slate-600 font-medium">บริษัท:</span>
+                <select
+                  defaultValue="99"
+                  className="h-9 px-2.5 border border-slate-200 rounded-xl bg-slate-50/50 text-slate-800 text-xs font-medium"
+                >
+                  <option value="99">99 — บ.ระยองอีซูซุเซลส์ จก.</option>
+                </select>
+              </div>
+              <div className="flex items-center gap-1.5">
+                <span className="text-slate-600 font-medium">สาขา:</span>
+                <select
+                  defaultValue="00"
+                  className="h-9 px-2.5 border border-slate-200 rounded-xl bg-slate-50/50 text-slate-800 text-xs font-medium"
+                >
+                  <option value="00">00 — สำนักงานใหญ่</option>
+                </select>
+              </div>
+            </div>
+
             {/* Search Input */}
             <div className="relative flex-1 min-w-[260px] max-w-md">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
@@ -652,9 +674,9 @@ export default function CRM260CPage() {
             <div className="flex flex-wrap items-center gap-1.5 bg-slate-100 dark:bg-slate-800/60 p-1 rounded-xl">
               {[
                 { id: "ALL", label: "ทั้งหมด" },
-                { id: "503", label: "ใบสั่งซื้อ (P.O.)" },
+                { id: "503", label: "ใบสั่งซื้อ" },
                 { id: "502", label: "ใบสั่งติดตั้ง" },
-                { id: "504", label: "ของแถม TIS" },
+                { id: "504", label: "ของแถมแคมเปญ" },
               ].map((t) => (
                 <button
                   key={t.id}
@@ -981,7 +1003,7 @@ export default function CRM260CPage() {
                     รายละเอียดและอนุมัติติดตั้งอุปกรณ์ตกแต่ง
                   </DialogTitle>
                   <p className="text-xs text-slate-500 mt-0.5">
-                    AS/400 CRM260: SCRN04 Approval & Installation Line Items
+                    ตรวจสอบและอนุมัติรายการติดตั้งอุปกรณ์ตกแต่ง
                   </p>
                 </div>
               </div>
@@ -1107,12 +1129,12 @@ export default function CRM260CPage() {
                 </div>
               </div>
 
-              {/* Items Subfile (OM3SFL / DSPSFL) */}
+              {/* Items Subfile */}
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
                   <h3 className="text-xs font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
                     <Layers className="w-3.5 h-3.5 text-blue-600" />
-                    <span>รายการอุปกรณ์ตกแต่ง (BIKOM3 Subfile)</span>
+                    <span>รายการอุปกรณ์ตกแต่ง</span>
                   </h3>
                   <span className="text-xs text-slate-500">
                     จำนวน {currentDetail.items.length} รายการ
@@ -1195,18 +1217,18 @@ export default function CRM260CPage() {
                 </div>
               </div>
 
-              {/* Approval & Reject Section (SCRN04 Form) */}
+              {/* Approval & Reject Section */}
               <div className="p-4 bg-blue-50/40 border border-blue-100 rounded-xl space-y-3">
                 <div className="flex items-center gap-1.5 text-xs font-bold text-blue-900">
                   <ShieldCheck className="w-4 h-4 text-blue-600" />
-                  <span>ผลการพิจารณาอนุมัติ (SCRN04 Input Controls)</span>
+                  <span>ผลการพิจารณาอนุมัติ</span>
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  {/* Approve Code (APP#4) */}
+                  {/* Approve Code */}
                   <div className="space-y-1.5">
                     <label className="text-xs font-semibold text-slate-700">
-                      รหัสการอนุมัติ (Y - อนุมัติ / N - ปฏิเสธ)
+                      ผลการพิจารณา
                     </label>
                     <div className="flex items-center gap-4 pt-1">
                       <label className="flex items-center gap-2 cursor-pointer text-xs font-medium text-slate-800">
@@ -1218,7 +1240,7 @@ export default function CRM260CPage() {
                           className="text-emerald-600 focus:ring-emerald-500"
                         />
                         <span className="flex items-center gap-1 text-emerald-700 font-semibold">
-                          <CheckCircle2 className="w-3.5 h-3.5" /> อนุมัติดำเนินการ (Y)
+                          <CheckCircle2 className="w-3.5 h-3.5" /> อนุมัติดำเนินการ
                         </span>
                       </label>
 
@@ -1231,16 +1253,16 @@ export default function CRM260CPage() {
                           className="text-rose-600 focus:ring-rose-500"
                         />
                         <span className="flex items-center gap-1 text-rose-700 font-semibold">
-                          <XCircle className="w-3.5 h-3.5" /> ไม่อนุมัติ / รอตรวจสอบ (N)
+                          <XCircle className="w-3.5 h-3.5" /> ไม่อนุมัติ / รอตรวจสอบ
                         </span>
                       </label>
                     </div>
                   </div>
 
-                  {/* Reject Reason (REJ#4 from BIKCDE CID='RS') */}
+                  {/* Reject Reason */}
                   <div className="space-y-1.5">
                     <label className="text-xs font-semibold text-slate-700">
-                      รหัสเหตุผลการปฏิเสธ / หมายเหตุผล (Reject Reason)
+                      รหัสเหตุผลการปฏิเสธ / หมายเหตุ
                     </label>
                     <select
                       value={rejectReason}
@@ -1355,14 +1377,14 @@ export default function CRM260CPage() {
         </DialogContent>
       </Dialog>
 
-      {/* Cancel Order Confirmation Dialog (SCRN06) */}
+      {/* Cancel Order Confirmation Dialog */}
       <Dialog open={openCancelConfirm} onOpenChange={setOpenCancelConfirm}>
         <DialogContent className="max-w-md p-6 rounded-2xl border-slate-200 shadow-2xl [&>button]:hidden">
           <DialogHeader>
             <div className="flex items-center gap-2.5 text-red-600">
               <AlertTriangle className="w-5 h-5" />
               <DialogTitle className="text-base font-bold text-slate-900">
-                ยืนยันการยกเลิกใบสั่งติดตั้ง (SCRN06)
+                ยืนยันการยกเลิกใบสั่งติดตั้ง
               </DialogTitle>
             </div>
           </DialogHeader>
@@ -1371,7 +1393,7 @@ export default function CRM260CPage() {
             <p>
               คุณต้องการยกเลิกใบสั่งเลขที่{" "}
               <strong className="text-slate-900 font-mono text-sm">{cancelTargetNo}</strong>{" "}
-              ใช่หรือไม่? เมื่อยกเลิกแล้วระบบจะปรับสถานะเป็น Cancelled และถอนรายการออกจากระบบ
+              ใช่หรือไม่? เมื่อยกเลิกแล้วระบบจะปรับสถานะเป็น ยกเลิก และถอนรายการออกจากระบบ
             </p>
 
             <div className="space-y-1">
@@ -1416,7 +1438,7 @@ export default function CRM260CPage() {
             <div className="flex items-center gap-2">
               <Printer className="w-5 h-5 text-blue-600" />
               <DialogTitle className="text-base font-bold text-slate-900">
-                พิมพ์ใบสั่งซื้อ/ติดตั้งอุปกรณ์ตกแต่ง (CRM251P / CRM260)
+                พิมพ์ใบสั่งซื้อ/ติดตั้งอุปกรณ์ตกแต่ง
               </DialogTitle>
             </div>
             <div className="flex items-center gap-2">

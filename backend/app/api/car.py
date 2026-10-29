@@ -182,10 +182,21 @@ class FinanceCalcRequest(BaseModel):
     terms_months: int     # e.g. 48, 60, 72, 84
 
 
+class CarIdCardItem(BaseModel):
+    seq: int = 1
+    card_code: str = "001"  # CR in BIKCDE: 001=บัตรประชาชน, 002=บัตรผู้เสียภาษี, 003=บัตรประกันสังคม
+    card_no: str = ""
+    issue_date: Optional[str] = ""
+    expire_date: Optional[str] = ""
+    issue_place: Optional[str] = ""
+    status: str = "A"
+
+
 class CarCustomerSaveRequest(BaseModel):
+    # Screen 1 (ACPNO + ACPNAM + ACPDET): ข้อมูลทั่วไปและที่อยู่ตามบัตรประชาชน
     customer_no: Optional[int] = None
     entity_type: str = "1"  # 1: บุคคลทั่วไป, 2: นิติบุคคล
-    prefix: str = "1"  # 1: นาย, 2: นาง, 3: น.ส., 4: บจก./หจก.
+    prefix: str = "1"  # PE in BIKCDE: 1=นาย, 2=นาง, 3=น.ส., 4=บจก., 5=หจก.
     first_name: str
     last_name: str = ""
     company_code: str = "99"
@@ -194,32 +205,37 @@ class CarCustomerSaveRequest(BaseModel):
     gender: Optional[str] = "M"
     marital_status: Optional[str] = "S"
     birth_date: Optional[str] = None
-    nationality: Optional[str] = "THA"
+    nationality: Optional[str] = "001"
+    race: Optional[str] = "001"
     religion: Optional[str] = "001"
+    customer_status: Optional[str] = "01"  # ST in BIKCDE: 01=ปกติ, 02=ติดตาม
     id_card: Optional[str] = None
     phone: Optional[str] = None
-
-    # Registered Address
     reg_address1: Optional[str] = None
     reg_address2: Optional[str] = None
     reg_zipcode: Optional[str] = None
 
-    # Current Address
-    cur_address1: Optional[str] = None
-    cur_address2: Optional[str] = None
-    cur_zipcode: Optional[str] = None
-    cur_phone: Optional[str] = None
+    # Screen 2 (ACPFML - Option 1): ข้อมูลด้านครอบครัว
+    spouse_first_name: Optional[str] = None
+    spouse_last_name: Optional[str] = None
+    spouse_birth_date: Optional[str] = None
+    spouse_working: Optional[str] = "Y"  # Y=ทำงาน, N=ไม่ทำงาน
+    spouse_income: float = 0.0
+    children_studying: int = 0
+    children_not_studying: int = 0
+    # Legacy aliases
+    spouse_name: Optional[str] = None
+    spouse_workplace: Optional[str] = None
+    spouse_phone: Optional[str] = None
 
-    # Document Delivery Address
-    doc_address1: Optional[str] = None
-    doc_address2: Optional[str] = None
-    doc_zipcode: Optional[str] = None
-    doc_phone: Optional[str] = None
-
-    # Career & Financial Profile
-    occupation: Optional[str] = None
-    position: Optional[str] = None
+    # Screen 3 (ACPACM - Option 2): ข้อมูลเกี่ยวกับการงาน
+    employment_type: Optional[str] = "P"  # P=ประจำ, C=สัญญา, T=ชั่วคราว
+    occupation_code: Optional[str] = None  # PBTMAS (OC in BIKCDE)
+    position: Optional[str] = None  # PSTMAS (PS in BIKCDE)
+    occupation: Optional[str] = None  # BUSMAS (BU in BIKCDE - ประเภทธุรกิจ)
+    business_type: Optional[str] = None  # BUSMAS alias
     salary: float = 0.0
+    bonus: float = 0.0
     other_income: float = 0.0
     expenses: float = 0.0
     workplace_name: Optional[str] = None
@@ -227,11 +243,35 @@ class CarCustomerSaveRequest(BaseModel):
     workplace_address2: Optional[str] = None
     workplace_zipcode: Optional[str] = None
     workplace_phone: Optional[str] = None
+    hire_date: Optional[str] = None
 
-    # Spouse
-    spouse_name: Optional[str] = None
-    spouse_workplace: Optional[str] = None
-    spouse_phone: Optional[str] = None
+    # Screen 4 (ACPIDF / IDFSFL - Option 3): ข้อมูลบัตรประจำตัว (BIKECI)
+    id_cards: List[CarIdCardItem] = []
+
+    # Screen 5 (ACPGRP - Option 4): ข้อมูลบ้านและที่พักอาศัย
+    cur_address1: Optional[str] = None
+    cur_address2: Optional[str] = None
+    cur_zipcode: Optional[str] = None
+    cur_phone: Optional[str] = None
+    residence_start_date: Optional[str] = None
+    residence_status: Optional[str] = "1"  # 1=เจ้าของบ้าน, 2=ผู้อาศัย, 3=ผู้เช่า
+    monthly_rent: float = 0.0
+    doc_address1: Optional[str] = None
+    doc_address2: Optional[str] = None
+    doc_zipcode: Optional[str] = None
+    doc_phone: Optional[str] = None
+
+    # Screen 6 (ACPEDT - Option 5): รถยนต์ที่ใช้และบุคคลอ้างอิง
+    vehicle_purpose: Optional[str] = None  # VUSMAS (OB in BIKCDE)
+    vehicle_brand: Optional[str] = None  # BRDMAS (BD in BIKCDE)
+    leasing_company: Optional[str] = None  # LESMAS
+    monthly_installment: float = 0.0  # LATMAS
+    credit_card_code: Optional[str] = None  # CCDMAS (BK in BIKCDE)
+    reference_person: Optional[str] = None  # GPSMAS
+    reference_relation: Optional[str] = None  # RPSMAS (RT in BIKCDE)
+    reference_address1: Optional[str] = None  # VA1MAS
+    reference_address2: Optional[str] = None  # VA2MAS
+    reference_phone: Optional[str] = None  # VPHMAS
 
 
 def parse_birth_date_to_as400(b_str: Optional[str]) -> int:
@@ -252,6 +292,10 @@ def parse_birth_date_to_as400(b_str: Optional[str]) -> int:
             if val < 2400:
                 val += 543
             return int(f"{val}{mm}{dd}")
+    elif len(s) == 6 and s.isdigit():
+        dd, mm, yy = s[0:2], s[2:4], s[4:6]
+        yyyy = 2500 + int(yy)
+        return int(f"{yyyy}{mm}{dd}")
     try:
         return int(b_str)
     except Exception:
@@ -275,17 +319,81 @@ def format_birth_date_as400(num: Optional[Any]) -> str:
 class CarGuarantorSaveRequest(BaseModel):
     guarantor_code: Optional[str] = None
     original_name: Optional[str] = None
-    guarantor_name: str
+    guarantor_name: Optional[str] = ""
     guarantor_name_eng: Optional[str] = None
     company_code: str = "99"
     branch_code: str = "00"
     guarantor_type: str = "1"  # 1: บุคคลทั่วไป, 2: นิติบุคคล
+    prefix: Optional[str] = "1"
+    first_name: Optional[str] = ""
+    last_name: Optional[str] = ""
+    status: str = "A"
+    gender: Optional[str] = "M"
+    marital_status: Optional[str] = "S"
+    birth_date: Optional[str] = None
+    nationality: Optional[str] = "001"
+    race: Optional[str] = "001"
+    religion: Optional[str] = "001"
+    customer_status: Optional[str] = "01"
     id_card_tax_no: Optional[str] = None
     telephone: Optional[str] = None
     address_line1: Optional[str] = None
     address_line2: Optional[str] = None
+    reg_zipcode: Optional[str] = None
+
+    # Screen 2 (ACPFML - Option 1): ข้อมูลด้านครอบครัว
+    spouse_first_name: Optional[str] = None
+    spouse_last_name: Optional[str] = None
+    spouse_birth_date: Optional[str] = None
+    spouse_working: Optional[str] = "Y"
+    spouse_income: float = 0.0
+    children_studying: int = 0
+    children_not_studying: int = 0
+
+    # Screen 3 (ACPACM - Option 2): ข้อมูลเกี่ยวกับการงาน
+    employment_type: Optional[str] = "P"
+    occupation_code: Optional[str] = None
+    position: Optional[str] = None
     occupation: Optional[str] = None
-    status: str = "A"
+    business_type: Optional[str] = None
+    salary: float = 0.0
+    bonus: float = 0.0
+    other_income: float = 0.0
+    expenses: float = 0.0
+    workplace_name: Optional[str] = None
+    workplace_address1: Optional[str] = None
+    workplace_address2: Optional[str] = None
+    workplace_zipcode: Optional[str] = None
+    workplace_phone: Optional[str] = None
+    hire_date: Optional[str] = None
+
+    # Screen 4 (ACPIDF / IDFSFL - Option 3): ข้อมูลบัตรประจำตัว (BIKEC1)
+    id_cards: List[CarIdCardItem] = []
+
+    # Screen 5 (ACPGRP - Option 4): ข้อมูลบ้านและที่พักอาศัย
+    cur_address1: Optional[str] = None
+    cur_address2: Optional[str] = None
+    cur_zipcode: Optional[str] = None
+    cur_phone: Optional[str] = None
+    residence_start_date: Optional[str] = None
+    residence_status: Optional[str] = "1"
+    monthly_rent: float = 0.0
+    doc_address1: Optional[str] = None
+    doc_address2: Optional[str] = None
+    doc_zipcode: Optional[str] = None
+    doc_phone: Optional[str] = None
+
+    # Screen 6 (ACPEDT - Option 5): รถยนต์ที่ใช้และบุคคลอ้างอิง
+    vehicle_purpose: Optional[str] = None
+    vehicle_brand: Optional[str] = None
+    leasing_company: Optional[str] = None
+    monthly_installment: float = 0.0
+    credit_card_code: Optional[str] = None
+    reference_person: Optional[str] = None
+    reference_relation: Optional[str] = None
+    reference_address1: Optional[str] = None
+    reference_address2: Optional[str] = None
+    reference_phone: Optional[str] = None
 
 
 class CarFreeGiftSaveRequest(BaseModel):
@@ -2900,11 +3008,68 @@ def list_deposit_types(db: Session = Depends(get_db)):
     return [{"code": r["code"], "name": r["name"]} for r in rows if r["code"]]
 
 
+@router.get("/master-lookups")
+def get_car_master_lookups(db: Session = Depends(get_db)):
+    """
+    Fetch all BIKCDE lookup categories required by CRM110 (BIKMAS/BIKECI) and CRM120 (BIKMS1/BIKEC1):
+    CM (บริษัท), BN (สาขา), PE (คำนำหน้า), NA (สัญชาติ), NT (เชื้อชาติ), RL (ศาสนา),
+    ST (สถานะลูกค้า), OC (อาชีพ), PS (ตำแหน่ง), BU (ประเภทธุรกิจ), CR (ประเภทบัตร),
+    OB (วัตถุประสงค์การใช้รถ), BD (ยี่ห้อ/รูปแบบรถ), BK (ธนาคาร/บัตรเครดิต), RT (ความสัมพันธ์)
+    """
+    cids = ('CM', 'BN', 'PE', 'NA', 'NT', 'RL', 'ST', 'OC', 'PS', 'BU', 'CR', 'OB', 'BD', 'BK', 'RT')
+    sql = text("""
+        SELECT
+            TRIM("CIDCDE") AS cid,
+            TRIM("CNOCDE") AS code,
+            TRIM(COALESCE("TNMCDE", '')) AS name_th,
+            TRIM(COALESCE("ENMCDE", '')) AS name_en,
+            COALESCE("VA1CDE", 0) AS val1,
+            COALESCE("VA2CDE", 0) AS val2
+        FROM iszdta."BIKCDE"
+        WHERE TRIM("CIDCDE") IN ('CM', 'BN', 'PE', 'NA', 'NT', 'RL', 'ST', 'OC', 'PS', 'BU', 'CR', 'OB', 'BD', 'BK', 'RT')
+          AND ("STSCDE" IS NULL OR TRIM("STSCDE") != 'I')
+        ORDER BY "CIDCDE" ASC, "CNOCDE" ASC
+    """)
+    rows = db.execute(sql).mappings().fetchall()
+    grouped: Dict[str, List[Dict[str, Any]]] = {cid: [] for cid in cids}
+    for r in rows:
+        cid = r["cid"]
+        code = r["code"]
+        if cid in grouped and code:
+            grouped[cid].append({
+                "code": code,
+                "name": r["name_th"] or r["name_en"] or code,
+                "name_en": r["name_en"] or "",
+                "val1": float(r["val1"] or 0),
+                "val2": float(r["val2"] or 0),
+            })
+    return grouped
+
+
+@router.get("/customers/next-code")
+def generate_next_car_customer_code(
+    company_code: str = Query("99"),
+    branch_code: str = Query("00"),
+    db: Session = Depends(get_db),
+):
+    """AS/400 CRM110S ACPNO CF04(04 'GEN.') -> GENEPN from BIKNB1"""
+    cno = get_next_biknb1_no(
+        db,
+        company=company_code or "99",
+        branch=branch_code or "00",
+        doc_code="MAS",
+        base_override=35200,
+    )
+    return {"customer_no": cno, "customer_code": str(cno)}
+
+
 @router.get("/customers")
 def list_car_customers(
     search: Optional[str] = Query(None, description="Search Customer Code, Name, Tax ID, Phone"),
     customer_type: Optional[str] = Query(None, description="Customer type prefix (1=Individual, 2=Corporate)"),
     status: Optional[str] = Query("ALL", description="Status filter (ALL, A, I)"),
+    company_code: str = Query("99", description="Company code (CMPMAS)"),
+    branch_code: str = Query("00", description="Branch code (DIVMAS)"),
     limit: int = Query(200, ge=1, le=1000),
     offset: int = Query(0, ge=0),
     db: Session = Depends(get_db),
@@ -2912,6 +3077,14 @@ def list_car_customers(
     """List Customers for Car Sales (CRM110, CRR110, CRR130 - BIKMAS + BIKECI)"""
     conditions = ["1=1"]
     params: Dict[str, Any] = {"limit": limit, "offset": offset}
+
+    if company_code and company_code != "ALL":
+        conditions.append("(TRIM(m.\"CMPMAS\") = :cmp OR m.\"CMPMAS\" IS NULL OR TRIM(m.\"CMPMAS\") = '')")
+        params["cmp"] = company_code.strip()
+
+    if branch_code and branch_code != "ALL":
+        conditions.append("(TRIM(m.\"DIVMAS\") = :brn OR m.\"DIVMAS\" IS NULL OR TRIM(m.\"DIVMAS\") = '')")
+        params["brn"] = branch_code.strip()
 
     if search:
         s = f"%{search.strip()}%"
@@ -2960,8 +3133,10 @@ def list_car_customers(
             TRIM(COALESCE(m."SEXMAS", 'M')) AS gender,
             TRIM(COALESCE(m."SSMMAS", 'S')) AS marital_status,
             m."BRNMAS" AS birth_date_raw,
-            TRIM(COALESCE(m."NTNMAS", 'THA')) AS nationality,
+            TRIM(COALESCE(m."NTNMAS", '001')) AS nationality,
+            TRIM(COALESCE(m."NTVMAS", '001')) AS race,
             TRIM(COALESCE(m."RELMAS", '001')) AS religion,
+            TRIM(COALESCE(m."STAMAS", '01')) AS customer_status,
             TRIM(COALESCE(m."AD1MAS", '')) AS reg_address1,
             TRIM(COALESCE(m."AD2MAS", '')) AS reg_address2,
             TRIM(COALESCE(m."ZIPMAS", '')) AS reg_zipcode,
@@ -2979,7 +3154,7 @@ def list_car_customers(
 
     rows = db.execute(sql, params).mappings().fetchall()
     items = []
-    prefix_map = {"1": "นาย", "2": "นาง", "3": "น.ส.", "4": "บจก./หจก."}
+    prefix_map = {"1": "นาย", "2": "นาง", "3": "น.ส.", "4": "บจก.", "5": "หจก."}
     for r in rows:
         item = dict(r)
         p_label = prefix_map.get(item["prefix"], "")
@@ -3007,7 +3182,7 @@ def get_car_customer_detail(
     customer_no: int,
     db: Session = Depends(get_db),
 ):
-    """Retrieve Complete Customer Profile for Car Sales (CRM110 - BIKMAS + BIKECI)"""
+    """Retrieve Complete Customer Profile for Car Sales (CRM110 - All 6 Screens of BIKMAS + BIKECI)"""
     sql = text("""
         SELECT 
             COALESCE(NULLIF(TRIM(m."STSMAS"), ''), 'A') AS status,
@@ -3021,33 +3196,69 @@ def get_car_customer_detail(
             TRIM(COALESCE(m."SEXMAS", 'M')) AS gender,
             TRIM(COALESCE(m."SSMMAS", 'S')) AS marital_status,
             m."BRNMAS" AS birth_date_raw,
-            TRIM(COALESCE(m."NTNMAS", 'THA')) AS nationality,
+            TRIM(COALESCE(m."NTNMAS", '001')) AS nationality,
+            TRIM(COALESCE(m."NTVMAS", '001')) AS race,
             TRIM(COALESCE(m."RELMAS", '001')) AS religion,
+            TRIM(COALESCE(m."STAMAS", '01')) AS customer_status,
             TRIM(COALESCE(m."AD1MAS", '')) AS reg_address1,
             TRIM(COALESCE(m."AD2MAS", '')) AS reg_address2,
             TRIM(COALESCE(m."ZIPMAS", '')) AS reg_zipcode,
             TRIM(COALESCE(m."PHNMAS", '')) AS phone,
-            TRIM(COALESCE(m."RA1MAS", '')) AS cur_address1,
-            TRIM(COALESCE(m."RA2MAS", '')) AS cur_address2,
-            TRIM(COALESCE(m."RZPMAS", '')) AS cur_zipcode,
-            TRIM(COALESCE(m."RTLMAS", '')) AS cur_phone,
-            TRIM(COALESCE(m."DA1MAS", '')) AS doc_address1,
-            TRIM(COALESCE(m."DA2MAS", '')) AS doc_address2,
-            TRIM(COALESCE(m."DZPMAS", '')) AS doc_zipcode,
-            TRIM(COALESCE(m."DTLMAS", '')) AS doc_phone,
-            TRIM(COALESCE(m."BUSMAS", '')) AS occupation,
+
+            -- Screen 2: ACPFML (ข้อมูลด้านครอบครัว)
+            TRIM(COALESCE(m."CPNMAS", m."FSTMAS", '')) AS spouse_first_name,
+            TRIM(COALESCE(m."CPSMAS", '')) AS spouse_last_name,
+            m."CBNMAS" AS spouse_birth_date_raw,
+            TRIM(COALESCE(NULLIF(TRIM(m."CPWMAS"), ''), 'Y')) AS spouse_working,
+            COALESCE(m."CINMAS", 0) AS spouse_income,
+            COALESCE(m."ECHMAS", 0)::integer AS children_studying,
+            COALESCE(m."ENCMAS", 0)::integer AS children_not_studying,
+            TRIM(COALESCE(m."FSTMAS", m."CPNMAS", '')) AS spouse_name,
+            TRIM(COALESCE(m."FCMMAS", '')) AS spouse_workplace,
+            m."FNOMAS" AS spouse_phone_raw,
+
+            -- Screen 3: ACPACM (ข้อมูลเกี่ยวกับการงาน)
+            TRIM(COALESCE(NULLIF(TRIM(m."HTPMAS"), ''), 'P')) AS employment_type,
+            TRIM(COALESCE(m."PBTMAS", '')) AS occupation_code,
             TRIM(COALESCE(m."PSTMAS", '')) AS position,
+            TRIM(COALESCE(m."BUSMAS", '')) AS occupation,
+            TRIM(COALESCE(m."BUSMAS", '')) AS business_type,
             COALESCE(m."SALMAS", 0) AS salary,
-            COALESCE(m."BONMAS", 0) AS other_income,
+            COALESCE(m."BONMAS", 0) AS bonus,
+            COALESCE(m."OTHMAS", 0) AS other_income,
             COALESCE(m."EXPMAS", 0) AS expenses,
             TRIM(COALESCE(m."PCMMAS", '')) AS workplace_name,
             TRIM(COALESCE(m."PA1MAS", '')) AS workplace_address1,
             TRIM(COALESCE(m."PA2MAS", '')) AS workplace_address2,
             TRIM(COALESCE(m."PZPMAS", '')) AS workplace_zipcode,
             TRIM(COALESCE(m."PTLMAS", '')) AS workplace_phone,
-            TRIM(COALESCE(m."FSTMAS", '')) AS spouse_name,
-            TRIM(COALESCE(m."FCMMAS", '')) AS spouse_workplace,
-            m."FNOMAS" AS spouse_phone_raw,
+            m."HDTMAS" AS hire_date_raw,
+
+            -- Screen 5: ACPGRP (ข้อมูลบ้านและที่พักอาศัย)
+            TRIM(COALESCE(m."RA1MAS", '')) AS cur_address1,
+            TRIM(COALESCE(m."RA2MAS", '')) AS cur_address2,
+            TRIM(COALESCE(m."RZPMAS", '')) AS cur_zipcode,
+            TRIM(COALESCE(m."RTLMAS", '')) AS cur_phone,
+            m."RDTMAS" AS residence_start_date_raw,
+            TRIM(COALESCE(NULLIF(TRIM(m."RTPMAS"), ''), '1')) AS residence_status,
+            COALESCE(m."RATMAS", 0) AS monthly_rent,
+            TRIM(COALESCE(m."DA1MAS", '')) AS doc_address1,
+            TRIM(COALESCE(m."DA2MAS", '')) AS doc_address2,
+            TRIM(COALESCE(m."DZPMAS", '')) AS doc_zipcode,
+            TRIM(COALESCE(m."DTLMAS", '')) AS doc_phone,
+
+            -- Screen 6: ACPEDT (รถยนต์ที่ใช้และบุคคลอ้างอิง)
+            TRIM(COALESCE(m."VUSMAS", '')) AS vehicle_purpose,
+            TRIM(COALESCE(m."BRDMAS", '')) AS vehicle_brand,
+            TRIM(COALESCE(m."LESMAS", '')) AS leasing_company,
+            COALESCE(m."LATMAS", 0) AS monthly_installment,
+            TRIM(COALESCE(m."CCDMAS", '')) AS credit_card_code,
+            TRIM(COALESCE(m."GPSMAS", '')) AS reference_person,
+            TRIM(COALESCE(m."RPSMAS", '')) AS reference_relation,
+            TRIM(COALESCE(m."VA1MAS", '')) AS reference_address1,
+            TRIM(COALESCE(m."VA2MAS", '')) AS reference_address2,
+            TRIM(COALESCE(m."VPHMAS", '')) AS reference_phone,
+
             TRIM(COALESCE(e."CDNECI", '')) AS id_card
         FROM iszdta."BIKMAS" m
         LEFT JOIN iszdta."BIKECI" e ON e."EPNECI" = m."EPNMAS" AND (e."CDCECI" = '001' OR e."CDCECI" IS NULL)
@@ -3058,11 +3269,46 @@ def get_car_customer_detail(
         raise HTTPException(status_code=404, detail=f"ไม่พบข้อมูลลูกค้ารหัส {customer_no}")
 
     data = dict(row)
-    prefix_map = {"1": "นาย", "2": "นาง", "3": "น.ส.", "4": "บจก./หจก."}
+    prefix_map = {"1": "นาย", "2": "นาง", "3": "น.ส.", "4": "บจก.", "5": "หจก."}
     p_label = prefix_map.get(data["prefix"], "")
     data["customer_name_thai"] = f"{p_label}{data['first_name']} {data['last_name']}".strip()
     data["birth_date"] = format_birth_date_as400(data["birth_date_raw"])
+    data["spouse_birth_date"] = format_birth_date_as400(data["spouse_birth_date_raw"])
+    data["hire_date"] = format_birth_date_as400(data["hire_date_raw"])
+    data["residence_start_date"] = format_birth_date_as400(data["residence_start_date_raw"])
     data["spouse_phone"] = str(int(data["spouse_phone_raw"])) if data["spouse_phone_raw"] else ""
+    for f_col in ("salary", "bonus", "other_income", "expenses", "spouse_income", "monthly_rent", "monthly_installment"):
+        data[f_col] = float(data.get(f_col) or 0.0)
+
+    # Screen 4: ACPIDF / IDFSFL (ข้อมูลบัตรประจำตัวจาก BIKECI)
+    cards_sql = text("""
+        SELECT
+            COALESCE(NULLIF(TRIM(e."STSECI"), ''), 'A') AS status,
+            TRIM(COALESCE(e."CDCECI", '001')) AS card_code,
+            COALESCE(TRIM(c."TNMCDE"), 'บัตรประจำตัวประชาชน') AS card_type_name,
+            TRIM(COALESCE(e."CDNECI", '')) AS card_no,
+            e."ISDECI" AS issue_date_raw,
+            e."EPDECI" AS expire_date_raw,
+            TRIM(COALESCE(e."ISWECI", '')) AS issue_place
+        FROM iszdta."BIKECI" e
+        LEFT JOIN iszdta."BIKCDE" c ON c."CIDCDE" = 'CR' AND TRIM(c."CNOCDE") = TRIM(e."CDCECI")
+        WHERE e."EPNECI" = :cno
+        ORDER BY e."CDCECI" ASC
+    """)
+    card_rows = db.execute(cards_sql, {"cno": customer_no}).mappings().fetchall()
+    data["id_cards"] = [
+        {
+            "seq": idx + 1,
+            "status": cr["status"],
+            "card_code": cr["card_code"],
+            "card_type_name": cr["card_type_name"],
+            "card_no": cr["card_no"],
+            "issue_date": format_birth_date_as400(cr["issue_date_raw"]),
+            "expire_date": format_birth_date_as400(cr["expire_date_raw"]),
+            "issue_place": cr["issue_place"],
+        }
+        for idx, cr in enumerate(card_rows)
+    ]
 
     # Booking orders history from BIKOT5
     order_sql = text("""
@@ -3074,11 +3320,15 @@ def get_car_customer_detail(
             COALESCE(o."NETOT5", 0) AS net_price,
             COALESCE(NULLIF(TRIM(o."STSOT5"), ''), 'O') AS status
         FROM iszdta."BIKOT5" o
-        WHERE (o."CNOOT5" = :cno_str OR o."CNOOT5" = :cno_raw) AND o."SEQOT5" = 0
+        WHERE (o."CNOOT5" = :cno_str OR o."CNOOT5" = :cno_raw OR o."CNOOT5" = :cno_ety) AND o."SEQOT5" = 0
         ORDER BY o."ODTOT5" DESC
         LIMIT 10
     """)
-    orders = db.execute(order_sql, {"cno_str": str(customer_no), "cno_raw": str(customer_no).zfill(7)}).mappings().fetchall()
+    cno_ety = f"{data['entity_type']}{str(customer_no).zfill(6)}"
+    orders = db.execute(
+        order_sql,
+        {"cno_str": str(customer_no), "cno_raw": str(customer_no).zfill(7), "cno_ety": cno_ety},
+    ).mappings().fetchall()
     data["orders_history"] = [
         {
             "order_no": o["order_no"],
@@ -3093,12 +3343,69 @@ def get_car_customer_detail(
     return data
 
 
+def _save_customer_id_cards(
+    db: Session,
+    cno: int,
+    entity_type: str,
+    company_code: str,
+    branch_code: str,
+    primary_id_card: Optional[str],
+    id_cards: List[CarIdCardItem],
+    upd_date: int,
+    upd_time: int,
+):
+    """Save or replace BIKECI records for CRM110 Screen 4 (ACPIDF / IDFSFL)"""
+    cards_to_save: List[CarIdCardItem] = list(id_cards or [])
+    if primary_id_card and primary_id_card.strip():
+        has_001 = any(c.card_code == "001" for c in cards_to_save)
+        if not has_001:
+            cards_to_save.insert(0, CarIdCardItem(
+                seq=1,
+                card_code="001",
+                card_no=primary_id_card.strip(),
+            ))
+        else:
+            for c in cards_to_save:
+                if c.card_code == "001" and not c.card_no:
+                    c.card_no = primary_id_card.strip()
+
+    if id_cards is not None and len(cards_to_save) > 0:
+        db.execute(text('DELETE FROM iszdta."BIKECI" WHERE "EPNECI" = :cno'), {"cno": cno})
+        for c in cards_to_save:
+            if not c.card_no or not c.card_no.strip():
+                continue
+            db.execute(text("""
+                INSERT INTO iszdta."BIKECI" (
+                    "STSECI", "ETYECI", "EPNECI", "CDCECI", "CDNECI",
+                    "ISDECI", "EPDECI", "ISWECI",
+                    "CMPECI", "DIVECI", "UPDECI", "UPTECI", "USRECI"
+                ) VALUES (
+                    :status, :ety, :cno, :cdc, :cdn,
+                    :isd, :epd, :isw,
+                    :cmp, :div, :upd_date, :upd_time, 'WEBUSER'
+                )
+            """), {
+                "status": (c.status or "A")[:1],
+                "ety": (entity_type or "1")[:1],
+                "cno": cno,
+                "cdc": (c.card_code or "001")[:3],
+                "cdn": c.card_no.strip()[:15],
+                "isd": parse_birth_date_to_as400(c.issue_date),
+                "epd": parse_birth_date_to_as400(c.expire_date),
+                "isw": (c.issue_place or "")[:40],
+                "cmp": (company_code or "99")[:2],
+                "div": (branch_code or "00")[:2],
+                "upd_date": upd_date,
+                "upd_time": upd_time,
+            })
+
+
 @router.post("/customers")
 def create_car_customer(
     req: CarCustomerSaveRequest,
     db: Session = Depends(get_db),
 ):
-    """Create Customer Profile for Car Sales (CRM110 - BIKMAS + BIKECI)"""
+    """Create Customer Profile for Car Sales (CRM110 - All 6 Screens of BIKMAS + BIKECI)"""
     if req.customer_no and req.customer_no > 0:
         cno = req.customer_no
         chk = db.execute(text('SELECT 1 FROM iszdta."BIKMAS" WHERE "EPNMAS" = :cno'), {"cno": cno}).scalar()
@@ -3114,92 +3421,127 @@ def create_car_customer(
         )
 
     b_num = parse_birth_date_to_as400(req.birth_date)
+    cbn_num = parse_birth_date_to_as400(req.spouse_birth_date)
+    hdt_num = parse_birth_date_to_as400(req.hire_date)
+    rdt_num = parse_birth_date_to_as400(req.residence_start_date)
     now = datetime.datetime.now()
     upd_date = int(now.strftime("%y%m%d"))
     upd_time = int(now.strftime("%H%M%S"))
 
+    sp_first = (req.spouse_first_name or req.spouse_name or "")[:15]
+    sp_last = (req.spouse_last_name or "")[:25]
+    bus_val = (req.business_type or req.occupation or "")[:3]
+
     insert_mas_sql = text("""
         INSERT INTO iszdta."BIKMAS" (
             "STSMAS", "ETYMAS", "EPNMAS", "PREMAS", "FNMMAS", "LNMMAS",
-            "CMPMAS", "DIVMAS", "SEXMAS", "SSMMAS", "BRNMAS", "NTNMAS", "NTVMAS", "RELMAS",
+            "CMPMAS", "DIVMAS", "SEXMAS", "SSMMAS", "BRNMAS", "NTNMAS", "NTVMAS", "RELMAS", "STAMAS",
             "AD1MAS", "AD2MAS", "ZIPMAS", "PHNMAS",
-            "RA1MAS", "RA2MAS", "RTLMAS",
-            "DA1MAS", "DA2MAS", "DTLMAS",
-            "BUSMAS", "PSTMAS", "SALMAS", "BONMAS", "EXPMAS",
-            "PCMMAS", "PA1MAS", "PA2MAS", "PTLMAS",
+            "CPNMAS", "CPSMAS", "CBNMAS", "CPWMAS", "CINMAS", "ECHMAS", "ENCMAS",
             "FSTMAS", "FCMMAS",
+            "HTPMAS", "PBTMAS", "PSTMAS", "BUSMAS",
+            "SALMAS", "BONMAS", "OTHMAS", "EXPMAS",
+            "PCMMAS", "PA1MAS", "PA2MAS", "PZPMAS", "PTLMAS", "HDTMAS",
+            "RA1MAS", "RA2MAS", "RZPMAS", "RTLMAS", "RDTMAS", "RTPMAS", "RATMAS",
+            "DA1MAS", "DA2MAS", "DZPMAS", "DTLMAS",
+            "VUSMAS", "BRDMAS", "LESMAS", "LATMAS", "CCDMAS",
+            "GPSMAS", "RPSMAS", "VA1MAS", "VA2MAS", "VPHMAS",
             "UPDMAS", "UPTMAS", "USRMAS"
         ) VALUES (
             :status, :entity_type, :cno, :prefix, :first_name, :last_name,
-            :company_code, :branch_code, :gender, :marital_status, :birth_date, :nationality, :nationality, :religion,
+            :company_code, :branch_code, :gender, :marital_status, :birth_date, :nationality, :race, :religion, :customer_status,
             :reg_address1, :reg_address2, :reg_zipcode, :phone,
-            :cur_address1, :cur_address2, :cur_phone,
-            :doc_address1, :doc_address2, :doc_phone,
-            :occupation, :position, :salary, :other_income, :expenses,
-            :workplace_name, :workplace_address1, :workplace_address2, :workplace_phone,
+            :spouse_first_name, :spouse_last_name, :spouse_birth_date, :spouse_working, :spouse_income, :children_studying, :children_not_studying,
             :spouse_name, :spouse_workplace,
+            :employment_type, :occupation_code, :position, :business_type,
+            :salary, :bonus, :other_income, :expenses,
+            :workplace_name, :workplace_address1, :workplace_address2, :workplace_zipcode, :workplace_phone, :hire_date,
+            :cur_address1, :cur_address2, :cur_zipcode, :cur_phone, :residence_start_date, :residence_status, :monthly_rent,
+            :doc_address1, :doc_address2, :doc_zipcode, :doc_phone,
+            :vehicle_purpose, :vehicle_brand, :leasing_company, :monthly_installment, :credit_card_code,
+            :reference_person, :reference_relation, :reference_address1, :reference_address2, :reference_phone,
             :upd_date, :upd_time, 'WEBUSER'
         )
     """)
     db.execute(insert_mas_sql, {
-        "status": req.status,
-        "entity_type": req.entity_type,
+        "status": (req.status or "A")[:1],
+        "entity_type": (req.entity_type or "1")[:1],
         "cno": cno,
-        "prefix": req.prefix,
-        "first_name": req.first_name,
-        "last_name": req.last_name,
-        "company_code": req.company_code or "99",
-        "branch_code": req.branch_code or "00",
-        "gender": req.gender or "M",
-        "marital_status": req.marital_status or "S",
+        "prefix": (req.prefix or "1")[:3],
+        "first_name": (req.first_name or "")[:15],
+        "last_name": (req.last_name or "")[:25],
+        "company_code": (req.company_code or "99")[:2],
+        "branch_code": (req.branch_code or "00")[:2],
+        "gender": (req.gender or "M")[:1],
+        "marital_status": (req.marital_status or "S")[:1],
         "birth_date": b_num,
-        "nationality": req.nationality or "THA",
-        "religion": req.religion or "001",
-        "reg_address1": req.reg_address1 or "",
-        "reg_address2": req.reg_address2 or "",
-        "reg_zipcode": req.reg_zipcode or "",
-        "phone": req.phone or "",
-        "cur_address1": req.cur_address1 or "",
-        "cur_address2": req.cur_address2 or "",
-        "cur_phone": req.cur_phone or "",
-        "doc_address1": req.doc_address1 or "",
-        "doc_address2": req.doc_address2 or "",
-        "doc_phone": req.doc_phone or "",
-        "occupation": req.occupation or "",
-        "position": req.position or "",
+        "nationality": (req.nationality or "001")[:3],
+        "race": (req.race or req.nationality or "001")[:3],
+        "religion": (req.religion or "001")[:3],
+        "customer_status": (req.customer_status or "01")[:3],
+        "reg_address1": (req.reg_address1 or "")[:35],
+        "reg_address2": (req.reg_address2 or "")[:35],
+        "reg_zipcode": (req.reg_zipcode or "")[:5],
+        "phone": (req.phone or "")[:15],
+        "spouse_first_name": sp_first,
+        "spouse_last_name": sp_last,
+        "spouse_birth_date": cbn_num,
+        "spouse_working": (req.spouse_working or "Y")[:1],
+        "spouse_income": req.spouse_income or 0.0,
+        "children_studying": req.children_studying or 0,
+        "children_not_studying": req.children_not_studying or 0,
+        "spouse_name": sp_first,
+        "spouse_workplace": (req.spouse_workplace or "")[:30],
+        "employment_type": (req.employment_type or "P")[:1],
+        "occupation_code": (req.occupation_code or "")[:3],
+        "position": (req.position or "")[:3],
+        "business_type": bus_val,
         "salary": req.salary or 0.0,
+        "bonus": req.bonus or 0.0,
         "other_income": req.other_income or 0.0,
         "expenses": req.expenses or 0.0,
-        "workplace_name": req.workplace_name or "",
-        "workplace_address1": req.workplace_address1 or "",
-        "workplace_address2": req.workplace_address2 or "",
-        "workplace_phone": req.workplace_phone or "",
-        "spouse_name": req.spouse_name or "",
-        "spouse_workplace": req.spouse_workplace or "",
+        "workplace_name": (req.workplace_name or "")[:30],
+        "workplace_address1": (req.workplace_address1 or "")[:35],
+        "workplace_address2": (req.workplace_address2 or "")[:35],
+        "workplace_zipcode": (req.workplace_zipcode or "")[:5],
+        "workplace_phone": (req.workplace_phone or "")[:15],
+        "hire_date": hdt_num,
+        "cur_address1": (req.cur_address1 or "")[:35],
+        "cur_address2": (req.cur_address2 or "")[:35],
+        "cur_zipcode": (req.cur_zipcode or "")[:5],
+        "cur_phone": (req.cur_phone or "")[:15],
+        "residence_start_date": rdt_num,
+        "residence_status": (req.residence_status or "1")[:1],
+        "monthly_rent": req.monthly_rent or 0.0,
+        "doc_address1": (req.doc_address1 or "")[:35],
+        "doc_address2": (req.doc_address2 or "")[:35],
+        "doc_zipcode": (req.doc_zipcode or "")[:5],
+        "doc_phone": (req.doc_phone or "")[:15],
+        "vehicle_purpose": (req.vehicle_purpose or "")[:3],
+        "vehicle_brand": (req.vehicle_brand or "")[:3],
+        "leasing_company": (req.leasing_company or "")[:30],
+        "monthly_installment": req.monthly_installment or 0.0,
+        "credit_card_code": (req.credit_card_code or "")[:3],
+        "reference_person": (req.reference_person or "")[:40],
+        "reference_relation": (req.reference_relation or "")[:3],
+        "reference_address1": (req.reference_address1 or "")[:35],
+        "reference_address2": (req.reference_address2 or "")[:35],
+        "reference_phone": (req.reference_phone or "")[:15],
         "upd_date": upd_date,
         "upd_time": upd_time,
     })
 
-    if req.id_card and req.id_card.strip():
-        id_c = req.id_card.strip()
-        insert_eci_sql = text("""
-            INSERT INTO iszdta."BIKECI" (
-                "STSECI", "ETYECI", "EPNECI", "CDCECI", "CDNECI",
-                "CMPECI", "DIVECI", "UPDECI", "UPTECI", "USRECI"
-            ) VALUES (
-                'A', :entity_type, :cno, '001', :id_card,
-                :company_code, :branch_code, :upd_date, :upd_time, 'WEBUSER'
-            )
-        """)
-        db.execute(insert_eci_sql, {
-            "entity_type": req.entity_type,
-            "cno": cno,
-            "id_card": id_c,
-            "company_code": req.company_code or "99",
-            "branch_code": req.branch_code or "00",
-            "upd_date": upd_date,
-            "upd_time": upd_time,
-        })
+    _save_customer_id_cards(
+        db=db,
+        cno=cno,
+        entity_type=req.entity_type,
+        company_code=req.company_code,
+        branch_code=req.branch_code,
+        primary_id_card=req.id_card,
+        id_cards=req.id_cards,
+        upd_date=upd_date,
+        upd_time=upd_time,
+    )
 
     db.commit()
     return {
@@ -3215,15 +3557,22 @@ def update_car_customer(
     req: CarCustomerSaveRequest,
     db: Session = Depends(get_db),
 ):
-    """Update Customer Profile for Car Sales (CRM110 - BIKMAS + BIKECI)"""
+    """Update Customer Profile for Car Sales (CRM110 - All 6 Screens of BIKMAS + BIKECI)"""
     chk = db.execute(text('SELECT 1 FROM iszdta."BIKMAS" WHERE "EPNMAS" = :cno'), {"cno": customer_no}).scalar()
     if not chk:
         raise HTTPException(status_code=404, detail=f"ไม่พบข้อมูลลูกค้ารหัส {customer_no}")
 
     b_num = parse_birth_date_to_as400(req.birth_date)
+    cbn_num = parse_birth_date_to_as400(req.spouse_birth_date)
+    hdt_num = parse_birth_date_to_as400(req.hire_date)
+    rdt_num = parse_birth_date_to_as400(req.residence_start_date)
     now = datetime.datetime.now()
     upd_date = int(now.strftime("%y%m%d"))
     upd_time = int(now.strftime("%H%M%S"))
+
+    sp_first = (req.spouse_first_name or req.spouse_name or "")[:15]
+    sp_last = (req.spouse_last_name or "")[:25]
+    bus_val = (req.business_type or req.occupation or "")[:3]
 
     update_mas_sql = text("""
         UPDATE iszdta."BIKMAS" SET
@@ -3236,100 +3585,139 @@ def update_car_customer(
             "SSMMAS" = :marital_status,
             "BRNMAS" = :birth_date,
             "NTNMAS" = :nationality,
+            "NTVMAS" = :race,
             "RELMAS" = :religion,
+            "STAMAS" = :customer_status,
             "AD1MAS" = :reg_address1,
             "AD2MAS" = :reg_address2,
             "ZIPMAS" = :reg_zipcode,
             "PHNMAS" = :phone,
-            "RA1MAS" = :cur_address1,
-            "RA2MAS" = :cur_address2,
-            "RTLMAS" = :cur_phone,
-            "DA1MAS" = :doc_address1,
-            "DA2MAS" = :doc_address2,
-            "DTLMAS" = :doc_phone,
-            "BUSMAS" = :occupation,
+            "CPNMAS" = :spouse_first_name,
+            "CPSMAS" = :spouse_last_name,
+            "CBNMAS" = :spouse_birth_date,
+            "CPWMAS" = :spouse_working,
+            "CINMAS" = :spouse_income,
+            "ECHMAS" = :children_studying,
+            "ENCMAS" = :children_not_studying,
+            "FSTMAS" = :spouse_name,
+            "FCMMAS" = :spouse_workplace,
+            "HTPMAS" = :employment_type,
+            "PBTMAS" = :occupation_code,
             "PSTMAS" = :position,
+            "BUSMAS" = :business_type,
             "SALMAS" = :salary,
-            "BONMAS" = :other_income,
+            "BONMAS" = :bonus,
+            "OTHMAS" = :other_income,
             "EXPMAS" = :expenses,
             "PCMMAS" = :workplace_name,
             "PA1MAS" = :workplace_address1,
             "PA2MAS" = :workplace_address2,
+            "PZPMAS" = :workplace_zipcode,
             "PTLMAS" = :workplace_phone,
-            "FSTMAS" = :spouse_name,
-            "FCMMAS" = :spouse_workplace,
+            "HDTMAS" = :hire_date,
+            "RA1MAS" = :cur_address1,
+            "RA2MAS" = :cur_address2,
+            "RZPMAS" = :cur_zipcode,
+            "RTLMAS" = :cur_phone,
+            "RDTMAS" = :residence_start_date,
+            "RTPMAS" = :residence_status,
+            "RATMAS" = :monthly_rent,
+            "DA1MAS" = :doc_address1,
+            "DA2MAS" = :doc_address2,
+            "DZPMAS" = :doc_zipcode,
+            "DTLMAS" = :doc_phone,
+            "VUSMAS" = :vehicle_purpose,
+            "BRDMAS" = :vehicle_brand,
+            "LESMAS" = :leasing_company,
+            "LATMAS" = :monthly_installment,
+            "CCDMAS" = :credit_card_code,
+            "GPSMAS" = :reference_person,
+            "RPSMAS" = :reference_relation,
+            "VA1MAS" = :reference_address1,
+            "VA2MAS" = :reference_address2,
+            "VPHMAS" = :reference_phone,
             "UPDMAS" = :upd_date,
             "UPTMAS" = :upd_time,
             "USRMAS" = 'WEBUSER'
         WHERE "EPNMAS" = :cno
     """)
     db.execute(update_mas_sql, {
-        "status": req.status,
-        "entity_type": req.entity_type,
-        "prefix": req.prefix,
-        "first_name": req.first_name,
-        "last_name": req.last_name,
-        "gender": req.gender or "M",
-        "marital_status": req.marital_status or "S",
+        "status": (req.status or "A")[:1],
+        "entity_type": (req.entity_type or "1")[:1],
+        "prefix": (req.prefix or "1")[:3],
+        "first_name": (req.first_name or "")[:15],
+        "last_name": (req.last_name or "")[:25],
+        "gender": (req.gender or "M")[:1],
+        "marital_status": (req.marital_status or "S")[:1],
         "birth_date": b_num,
-        "nationality": req.nationality or "THA",
-        "religion": req.religion or "001",
-        "reg_address1": req.reg_address1 or "",
-        "reg_address2": req.reg_address2 or "",
-        "reg_zipcode": req.reg_zipcode or "",
-        "phone": req.phone or "",
-        "cur_address1": req.cur_address1 or "",
-        "cur_address2": req.cur_address2 or "",
-        "cur_phone": req.cur_phone or "",
-        "doc_address1": req.doc_address1 or "",
-        "doc_address2": req.doc_address2 or "",
-        "doc_phone": req.doc_phone or "",
-        "occupation": req.occupation or "",
-        "position": req.position or "",
+        "nationality": (req.nationality or "001")[:3],
+        "race": (req.race or req.nationality or "001")[:3],
+        "religion": (req.religion or "001")[:3],
+        "customer_status": (req.customer_status or "01")[:3],
+        "reg_address1": (req.reg_address1 or "")[:35],
+        "reg_address2": (req.reg_address2 or "")[:35],
+        "reg_zipcode": (req.reg_zipcode or "")[:5],
+        "phone": (req.phone or "")[:15],
+        "spouse_first_name": sp_first,
+        "spouse_last_name": sp_last,
+        "spouse_birth_date": cbn_num,
+        "spouse_working": (req.spouse_working or "Y")[:1],
+        "spouse_income": req.spouse_income or 0.0,
+        "children_studying": req.children_studying or 0,
+        "children_not_studying": req.children_not_studying or 0,
+        "spouse_name": sp_first,
+        "spouse_workplace": (req.spouse_workplace or "")[:30],
+        "employment_type": (req.employment_type or "P")[:1],
+        "occupation_code": (req.occupation_code or "")[:3],
+        "position": (req.position or "")[:3],
+        "business_type": bus_val,
         "salary": req.salary or 0.0,
+        "bonus": req.bonus or 0.0,
         "other_income": req.other_income or 0.0,
         "expenses": req.expenses or 0.0,
-        "workplace_name": req.workplace_name or "",
-        "workplace_address1": req.workplace_address1 or "",
-        "workplace_address2": req.workplace_address2 or "",
-        "workplace_phone": req.workplace_phone or "",
-        "spouse_name": req.spouse_name or "",
-        "spouse_workplace": req.spouse_workplace or "",
+        "workplace_name": (req.workplace_name or "")[:30],
+        "workplace_address1": (req.workplace_address1 or "")[:35],
+        "workplace_address2": (req.workplace_address2 or "")[:35],
+        "workplace_zipcode": (req.workplace_zipcode or "")[:5],
+        "workplace_phone": (req.workplace_phone or "")[:15],
+        "hire_date": hdt_num,
+        "cur_address1": (req.cur_address1 or "")[:35],
+        "cur_address2": (req.cur_address2 or "")[:35],
+        "cur_zipcode": (req.cur_zipcode or "")[:5],
+        "cur_phone": (req.cur_phone or "")[:15],
+        "residence_start_date": rdt_num,
+        "residence_status": (req.residence_status or "1")[:1],
+        "monthly_rent": req.monthly_rent or 0.0,
+        "doc_address1": (req.doc_address1 or "")[:35],
+        "doc_address2": (req.doc_address2 or "")[:35],
+        "doc_zipcode": (req.doc_zipcode or "")[:5],
+        "doc_phone": (req.doc_phone or "")[:15],
+        "vehicle_purpose": (req.vehicle_purpose or "")[:3],
+        "vehicle_brand": (req.vehicle_brand or "")[:3],
+        "leasing_company": (req.leasing_company or "")[:30],
+        "monthly_installment": req.monthly_installment or 0.0,
+        "credit_card_code": (req.credit_card_code or "")[:3],
+        "reference_person": (req.reference_person or "")[:40],
+        "reference_relation": (req.reference_relation or "")[:3],
+        "reference_address1": (req.reference_address1 or "")[:35],
+        "reference_address2": (req.reference_address2 or "")[:35],
+        "reference_phone": (req.reference_phone or "")[:15],
         "upd_date": upd_date,
         "upd_time": upd_time,
         "cno": customer_no,
     })
 
-    if req.id_card is not None:
-        id_c = req.id_card.strip()
-        chk_eci = db.execute(text('SELECT 1 FROM iszdta."BIKECI" WHERE "EPNECI" = :cno AND "CDCECI" = \'001\''), {"cno": customer_no}).scalar()
-        if chk_eci:
-            db.execute(text("""
-                UPDATE iszdta."BIKECI" SET
-                    "CDNECI" = :id_card,
-                    "UPDECI" = :upd_date,
-                    "UPTECI" = :upd_time,
-                    "USRECI" = 'WEBUSER'
-                WHERE "EPNECI" = :cno AND "CDCECI" = '001'
-            """), {"cno": customer_no, "id_card": id_c, "upd_date": upd_date, "upd_time": upd_time})
-        elif id_c:
-            db.execute(text("""
-                INSERT INTO iszdta."BIKECI" (
-                    "STSECI", "ETYECI", "EPNECI", "CDCECI", "CDNECI",
-                    "CMPECI", "DIVECI", "UPDECI", "UPTECI", "USRECI"
-                ) VALUES (
-                    'A', :entity_type, :cno, '001', :id_card,
-                    :company_code, :branch_code, :upd_date, :upd_time, 'WEBUSER'
-                )
-            """), {
-                "entity_type": req.entity_type,
-                "cno": customer_no,
-                "id_card": id_c,
-                "company_code": req.company_code or "99",
-                "branch_code": req.branch_code or "00",
-                "upd_date": upd_date,
-                "upd_time": upd_time,
-            })
+    _save_customer_id_cards(
+        db=db,
+        cno=customer_no,
+        entity_type=req.entity_type,
+        company_code=req.company_code,
+        branch_code=req.branch_code,
+        primary_id_card=req.id_card,
+        id_cards=req.id_cards,
+        upd_date=upd_date,
+        upd_time=upd_time,
+    )
 
     db.commit()
     return {
@@ -3356,24 +3744,216 @@ def delete_car_customer(
     return {"success": True, "message": msg, "new_status": new_st}
 
 
+@router.get("/guarantors/next-code")
+def generate_next_car_guarantor_code(
+    company_code: str = Query("99"),
+    branch_code: str = Query("00"),
+    db: Session = Depends(get_db),
+):
+    """AS/400 CRM120S ACPNO CF04(04 'GEN.') -> GENEPN from BIKNB1"""
+    epn = get_next_biknb1_no(
+        db,
+        company=company_code or "99",
+        branch=branch_code or "00",
+        doc_code="MS1",
+        base_override=95005,
+    )
+    return {"guarantor_no": epn, "guarantor_code": str(epn)}
+
+
+@router.get("/guarantors/detail")
+def get_car_guarantor_detail(
+    code: Optional[str] = Query(None, description="Guarantor Code (EPNMS1)"),
+    name: Optional[str] = Query(None, description="Corporate Guarantor Name (TNMCM3)"),
+    guarantor_type: str = Query("1", description="1=Individual (BIKMS1), 2=Corporate (BIKCM3)"),
+    db: Session = Depends(get_db),
+):
+    """Retrieve Complete Guarantor Profile for Car Sales (CRM120 - All 6 Screens of BIKMS1 + BIKEC1 or BIKCM3)"""
+    if guarantor_type == "1" and code and code.strip().isdigit():
+        epn = int(code.strip())
+        sql = text("""
+            SELECT 
+                COALESCE(NULLIF(TRIM(m."STSMS1"), ''), 'A') AS status,
+                COALESCE(TRIM(m."ETYMS1"), '1') AS guarantor_type,
+                m."EPNMS1"::integer AS guarantor_no,
+                CAST(m."EPNMS1" AS INTEGER)::text AS guarantor_code,
+                COALESCE(TRIM(m."PREMS1"), '1') AS prefix,
+                TRIM(COALESCE(m."FNMMS1", '')) AS first_name,
+                TRIM(COALESCE(m."LNMMS1", '')) AS last_name,
+                TRIM(COALESCE(m."CMPMS1", '99')) AS company_code,
+                TRIM(COALESCE(m."DIVMS1", '00')) AS branch_code,
+                TRIM(COALESCE(m."SEXMS1", 'M')) AS gender,
+                TRIM(COALESCE(m."SSMMS1", 'S')) AS marital_status,
+                m."BRNMS1" AS birth_date_raw,
+                TRIM(COALESCE(m."NTNMS1", '001')) AS nationality,
+                TRIM(COALESCE(m."NTVMS1", '001')) AS race,
+                TRIM(COALESCE(m."RELMS1", '001')) AS religion,
+                TRIM(COALESCE(m."CUSMS1", '01')) AS customer_status,
+                TRIM(COALESCE(m."AD1MS1", '')) AS address_line1,
+                TRIM(COALESCE(m."AD2MS1", '')) AS address_line2,
+                TRIM(COALESCE(m."ZIPMS1", '')) AS reg_zipcode,
+                TRIM(COALESCE(m."PHNMS1", '')) AS telephone,
+
+                -- Screen 2: ACPFML (ข้อมูลด้านครอบครัว)
+                TRIM(COALESCE(m."CPNMS1", m."FSTMS1", '')) AS spouse_first_name,
+                TRIM(COALESCE(m."CPSMS1", '')) AS spouse_last_name,
+                m."CBNMS1" AS spouse_birth_date_raw,
+                TRIM(COALESCE(NULLIF(TRIM(m."CPWMS1"), ''), 'Y')) AS spouse_working,
+                COALESCE(m."CINMS1", 0) AS spouse_income,
+                COALESCE(m."ECHMS1", 0)::integer AS children_studying,
+                COALESCE(m."ENCMS1", 0)::integer AS children_not_studying,
+
+                -- Screen 3: ACPACM (ข้อมูลเกี่ยวกับการงาน)
+                TRIM(COALESCE(NULLIF(TRIM(m."HTPMS1"), ''), 'P')) AS employment_type,
+                TRIM(COALESCE(m."PBTMS1", '')) AS occupation_code,
+                TRIM(COALESCE(m."PSTMS1", '')) AS position,
+                TRIM(COALESCE(m."BUSMS1", '')) AS occupation,
+                TRIM(COALESCE(m."BUSMS1", '')) AS business_type,
+                COALESCE(m."SALMS1", 0) AS salary,
+                COALESCE(m."BONMS1", 0) AS bonus,
+                COALESCE(m."OTHMS1", 0) AS other_income,
+                COALESCE(m."EXPMS1", 0) AS expenses,
+                TRIM(COALESCE(m."PCMMS1", '')) AS workplace_name,
+                TRIM(COALESCE(m."PA1MS1", '')) AS workplace_address1,
+                TRIM(COALESCE(m."PA2MS1", '')) AS workplace_address2,
+                TRIM(COALESCE(m."PZPMS1", '')) AS workplace_zipcode,
+                TRIM(COALESCE(m."PTLMS1", '')) AS workplace_phone,
+                m."HDTMS1" AS hire_date_raw,
+
+                -- Screen 5: ACPGRP (ข้อมูลบ้านและที่พักอาศัย)
+                TRIM(COALESCE(m."RA1MS1", '')) AS cur_address1,
+                TRIM(COALESCE(m."RA2MS1", '')) AS cur_address2,
+                TRIM(COALESCE(m."RZPMS1", '')) AS cur_zipcode,
+                TRIM(COALESCE(m."RTLMS1", '')) AS cur_phone,
+                m."RDTMS1" AS residence_start_date_raw,
+                TRIM(COALESCE(NULLIF(TRIM(m."RTPMS1"), ''), '1')) AS residence_status,
+                COALESCE(m."RATMS1", 0) AS monthly_rent,
+                TRIM(COALESCE(m."DA1MS1", '')) AS doc_address1,
+                TRIM(COALESCE(m."DA2MS1", '')) AS doc_address2,
+                TRIM(COALESCE(m."DZPMS1", '')) AS doc_zipcode,
+                TRIM(COALESCE(m."DTLMS1", '')) AS doc_phone,
+
+                -- Screen 6: ACPEDT (รถยนต์ที่ใช้และบุคคลอ้างอิง)
+                TRIM(COALESCE(m."VUSMS1", '')) AS vehicle_purpose,
+                TRIM(COALESCE(m."BRDMS1", '')) AS vehicle_brand,
+                TRIM(COALESCE(m."LESMS1", '')) AS leasing_company,
+                COALESCE(m."LATMS1", 0) AS monthly_installment,
+                TRIM(COALESCE(m."CCDMS1", '')) AS credit_card_code,
+                TRIM(COALESCE(m."GPSMS1", '')) AS reference_person,
+                TRIM(COALESCE(m."RPSMS1", '')) AS reference_relation,
+                TRIM(COALESCE(m."VA1MS1", '')) AS reference_address1,
+                TRIM(COALESCE(m."VA2MS1", '')) AS reference_address2,
+                TRIM(COALESCE(m."VPHMS1", '')) AS reference_phone,
+
+                TRIM(COALESCE(e."CDNEC1", '')) AS id_card_tax_no
+            FROM iszdta."BIKMS1" m
+            LEFT JOIN iszdta."BIKEC1" e ON e."EPNEC1" = m."EPNMS1" AND (e."CDCEC1" = '001' OR e."CDCEC1" IS NULL)
+            WHERE m."EPNMS1" = :epn
+        """)
+        row = db.execute(sql, {"epn": epn}).mappings().first()
+        if row:
+            data = dict(row)
+            prefix_map = {"1": "นาย", "2": "นาง", "3": "น.ส.", "4": "บจก.", "5": "หจก."}
+            p_label = prefix_map.get(data["prefix"], "")
+            data["guarantor_name"] = f"{p_label}{data['first_name']} {data['last_name']}".strip()
+            data["guarantor_name_eng"] = ""
+            data["birth_date"] = format_birth_date_as400(data["birth_date_raw"])
+            data["spouse_birth_date"] = format_birth_date_as400(data["spouse_birth_date_raw"])
+            data["hire_date"] = format_birth_date_as400(data["hire_date_raw"])
+            data["residence_start_date"] = format_birth_date_as400(data["residence_start_date_raw"])
+            for f_col in ("salary", "bonus", "other_income", "expenses", "spouse_income", "monthly_rent", "monthly_installment"):
+                data[f_col] = float(data.get(f_col) or 0.0)
+
+            cards_sql = text("""
+                SELECT
+                    COALESCE(NULLIF(TRIM(e."STSEC1"), ''), 'A') AS status,
+                    TRIM(COALESCE(e."CDCEC1", '001')) AS card_code,
+                    COALESCE(TRIM(c."TNMCDE"), 'บัตรประจำตัวประชาชน') AS card_type_name,
+                    TRIM(COALESCE(e."CDNEC1", '')) AS card_no,
+                    e."ISDEC1" AS issue_date_raw,
+                    e."EPDEC1" AS expire_date_raw,
+                    TRIM(COALESCE(e."ISWEC1", '')) AS issue_place
+                FROM iszdta."BIKEC1" e
+                LEFT JOIN iszdta."BIKCDE" c ON c."CIDCDE" = 'CR' AND TRIM(c."CNOCDE") = TRIM(e."CDCEC1")
+                WHERE e."EPNEC1" = :epn
+                ORDER BY e."CDCEC1" ASC
+            """)
+            card_rows = db.execute(cards_sql, {"epn": epn}).mappings().fetchall()
+            data["id_cards"] = [
+                {
+                    "seq": idx + 1,
+                    "status": cr["status"],
+                    "card_code": cr["card_code"],
+                    "card_type_name": cr["card_type_name"],
+                    "card_no": cr["card_no"],
+                    "issue_date": format_birth_date_as400(cr["issue_date_raw"]),
+                    "expire_date": format_birth_date_as400(cr["expire_date_raw"]),
+                    "issue_place": cr["issue_place"],
+                }
+                for idx, cr in enumerate(card_rows)
+            ]
+            return data
+
+    # Fallback Corporate Guarantor from BIKCM3
+    if name:
+        sql_cm3 = text("""
+            SELECT 
+                COALESCE(NULLIF(TRIM(g."STSCM3"), ''), 'A') AS status,
+                '2' AS guarantor_type,
+                TRIM(COALESCE(g."TIDCM3", g."TNMCM3")) AS guarantor_code,
+                TRIM(COALESCE(g."CMPCM3", '99')) AS company_code,
+                TRIM(COALESCE(g."BRNCM3", '00')) AS branch_code,
+                '4' AS prefix,
+                TRIM(g."TNMCM3") AS first_name,
+                '' AS last_name,
+                TRIM(g."TNMCM3") AS guarantor_name,
+                TRIM(COALESCE(g."ENMCM3", '')) AS guarantor_name_eng,
+                TRIM(COALESCE(g."TA1CM3", '')) AS address_line1,
+                TRIM(COALESCE(g."TA2CM3", '')) AS address_line2,
+                TRIM(COALESCE(g."TIDCM3", '')) AS id_card_tax_no,
+                '' AS telephone,
+                '' AS occupation
+            FROM iszdta."BIKCM3" g
+            WHERE TRIM(g."TNMCM3") = :name
+            LIMIT 1
+        """)
+        row_cm3 = db.execute(sql_cm3, {"name": name.strip()}).mappings().first()
+        if row_cm3:
+            d = dict(row_cm3)
+            d["id_cards"] = []
+            return d
+
+    raise HTTPException(status_code=404, detail="ไม่พบข้อมูลผู้ค้ำประกัน")
+
 
 @router.get("/guarantors")
 def list_car_guarantors(
     search: Optional[str] = Query(None, description="Search Guarantor Name, Address, Tax ID"),
     guarantor_type: Optional[str] = Query("ALL", description="Guarantor type (1=Individual, 2=Corporate)"),
     status: Optional[str] = Query("ALL", description="Status filter (ALL, A, I)"),
+    company_code: str = Query("99", description="Company code"),
+    branch_code: str = Query("00", description="Branch code"),
     limit: int = Query(200, ge=1, le=1000),
     offset: int = Query(0, ge=0),
     db: Session = Depends(get_db),
 ):
-    """List Guarantors for Car Sales (CRM120, CRR120 - BIKCM3 + BIKMS1)"""
+    """List Guarantors for Car Sales (CRM120, CRR120 - BIKCM3 + BIKMS1 + BIKEC1)"""
     conditions = ["1=1"]
     params: Dict[str, Any] = {"limit": limit, "offset": offset}
+
+    if company_code and company_code != "ALL":
+        conditions.append("(sub.company_code = :cmp OR sub.company_code = '')")
+        params["cmp"] = company_code.strip()
+
+    if branch_code and branch_code != "ALL":
+        conditions.append("(sub.branch_code = :brn OR sub.branch_code = '')")
+        params["brn"] = branch_code.strip()
 
     if search:
         s = f"%{search.strip()}%"
         conditions.append("""
-            (sub.guarantor_name ILIKE :s 
+            (sub.guarantor_code ILIKE :s
+             OR sub.guarantor_name ILIKE :s 
              OR sub.guarantor_name_eng ILIKE :s 
              OR sub.address_line1 ILIKE :s 
              OR sub.id_card_tax_no ILIKE :s 
@@ -3391,14 +3971,45 @@ def list_car_guarantors(
 
     where_clause = " AND ".join(conditions)
 
-    sql_count = text(f"""
+    cte_sql = """
         WITH all_guar AS (
+            SELECT 
+                COALESCE(NULLIF(TRIM(m."STSMS1"), ''), 'A') AS status,
+                COALESCE(NULLIF(TRIM(m."ETYMS1"), ''), '1') AS guarantor_type,
+                CAST(m."EPNMS1" AS INTEGER)::text AS guarantor_code,
+                TRIM(COALESCE(m."CMPMS1", '99')) AS company_code,
+                TRIM(COALESCE(m."DIVMS1", '00')) AS branch_code,
+                TRIM(COALESCE(m."PREMS1", '1')) AS prefix,
+                TRIM(COALESCE(m."FNMMS1", '')) AS first_name,
+                TRIM(COALESCE(m."LNMMS1", '')) AS last_name,
+                CONCAT(
+                    CASE WHEN TRIM(m."PREMS1") = '1' THEN 'นาย' 
+                         WHEN TRIM(m."PREMS1") = '2' THEN 'นาง' 
+                         WHEN TRIM(m."PREMS1") = '3' THEN 'น.ส.' 
+                         ELSE '' END,
+                    TRIM(COALESCE(m."FNMMS1", '')), ' ', TRIM(COALESCE(m."LNMMS1", ''))
+                ) AS guarantor_name,
+                '' AS guarantor_name_eng,
+                TRIM(COALESCE(m."AD1MS1", '')) AS address_line1,
+                TRIM(COALESCE(m."AD2MS1", '')) AS address_line2,
+                TRIM(COALESCE(e."CDNEC1", '')) AS id_card_tax_no,
+                TRIM(COALESCE(m."PHNMS1", '')) AS telephone,
+                TRIM(COALESCE(m."BUSMS1", '')) AS occupation
+            FROM iszdta."BIKMS1" m
+            LEFT JOIN iszdta."BIKEC1" e ON e."EPNEC1" = m."EPNMS1" AND (e."CDCEC1" = '001' OR e."CDCEC1" IS NULL)
+            WHERE m."FNMMS1" IS NOT NULL
+
+            UNION ALL
+
             SELECT 
                 COALESCE(NULLIF(TRIM(g."STSCM3"), ''), 'A') AS status,
                 '2' AS guarantor_type,
-                TRIM(COALESCE(g."TIDCM3", g."TNMCM3")) AS guarantor_code,
+                TRIM(COALESCE(NULLIF(TRIM(g."TIDCM3"), ''), g."TNMCM3")) AS guarantor_code,
                 TRIM(COALESCE(g."CMPCM3", '99')) AS company_code,
                 TRIM(COALESCE(g."BRNCM3", '00')) AS branch_code,
+                '4' AS prefix,
+                TRIM(g."TNMCM3") AS first_name,
+                '' AS last_name,
                 TRIM(g."TNMCM3") AS guarantor_name,
                 TRIM(COALESCE(g."ENMCM3", '')) AS guarantor_name_eng,
                 TRIM(COALESCE(g."TA1CM3", '')) AS address_line1,
@@ -3408,80 +4019,17 @@ def list_car_guarantors(
                 '' AS occupation
             FROM iszdta."BIKCM3" g
             WHERE g."TNMCM3" IS NOT NULL
-
-            UNION ALL
-
-            SELECT 
-                COALESCE(NULLIF(TRIM(m."STSMS1"), ''), 'A') AS status,
-                '1' AS guarantor_type,
-                CAST(m."EPNMS1" AS INTEGER)::text AS guarantor_code,
-                TRIM(COALESCE(m."CMPMS1", '99')) AS company_code,
-                TRIM(COALESCE(m."DIVMS1", '00')) AS branch_code,
-                CONCAT(
-                    CASE WHEN m."PREMS1" = '1' THEN 'นาย' 
-                         WHEN m."PREMS1" = '2' THEN 'นาง' 
-                         WHEN m."PREMS1" = '3' THEN 'น.ส.' 
-                         ELSE '' END,
-                    TRIM(COALESCE(m."FNMMS1", '')), ' ', TRIM(COALESCE(m."LNMMS1", ''))
-                ) AS guarantor_name,
-                '' AS guarantor_name_eng,
-                TRIM(COALESCE(m."AD1MS1", '')) AS address_line1,
-                TRIM(COALESCE(m."AD2MS1", '')) AS address_line2,
-                '' AS id_card_tax_no,
-                TRIM(COALESCE(m."PHNMS1", '')) AS telephone,
-                TRIM(COALESCE(m."BUSMS1", '')) AS occupation
-            FROM iszdta."BIKMS1" m
-            WHERE m."FNMMS1" IS NOT NULL
         )
-        SELECT COUNT(*) FROM all_guar sub WHERE {where_clause}
-    """)
+    """
+
+    sql_count = text(f"{cte_sql} SELECT COUNT(*) FROM all_guar sub WHERE {where_clause}")
     total = db.execute(sql_count, params).scalar() or 0
 
     sql = text(f"""
-        WITH all_guar AS (
-            SELECT 
-                COALESCE(NULLIF(TRIM(g."STSCM3"), ''), 'A') AS status,
-                '2' AS guarantor_type,
-                TRIM(COALESCE(g."TIDCM3", g."TNMCM3")) AS guarantor_code,
-                TRIM(COALESCE(g."CMPCM3", '99')) AS company_code,
-                TRIM(COALESCE(g."BRNCM3", '00')) AS branch_code,
-                TRIM(g."TNMCM3") AS guarantor_name,
-                TRIM(COALESCE(g."ENMCM3", '')) AS guarantor_name_eng,
-                TRIM(COALESCE(g."TA1CM3", '')) AS address_line1,
-                TRIM(COALESCE(g."TA2CM3", '')) AS address_line2,
-                TRIM(COALESCE(g."TIDCM3", '')) AS id_card_tax_no,
-                '' AS telephone,
-                '' AS occupation
-            FROM iszdta."BIKCM3" g
-            WHERE g."TNMCM3" IS NOT NULL
-
-            UNION ALL
-
-            SELECT 
-                COALESCE(NULLIF(TRIM(m."STSMS1"), ''), 'A') AS status,
-                '1' AS guarantor_type,
-                CAST(m."EPNMS1" AS INTEGER)::text AS guarantor_code,
-                TRIM(COALESCE(m."CMPMS1", '99')) AS company_code,
-                TRIM(COALESCE(m."DIVMS1", '00')) AS branch_code,
-                CONCAT(
-                    CASE WHEN m."PREMS1" = '1' THEN 'นาย' 
-                         WHEN m."PREMS1" = '2' THEN 'นาง' 
-                         WHEN m."PREMS1" = '3' THEN 'น.ส.' 
-                         ELSE '' END,
-                    TRIM(COALESCE(m."FNMMS1", '')), ' ', TRIM(COALESCE(m."LNMMS1", ''))
-                ) AS guarantor_name,
-                '' AS guarantor_name_eng,
-                TRIM(COALESCE(m."AD1MS1", '')) AS address_line1,
-                TRIM(COALESCE(m."AD2MS1", '')) AS address_line2,
-                '' AS id_card_tax_no,
-                TRIM(COALESCE(m."PHNMS1", '')) AS telephone,
-                TRIM(COALESCE(m."BUSMS1", '')) AS occupation
-            FROM iszdta."BIKMS1" m
-            WHERE m."FNMMS1" IS NOT NULL
-        )
+        {cte_sql}
         SELECT * FROM all_guar sub
         WHERE {where_clause}
-        ORDER BY sub.guarantor_name ASC
+        ORDER BY sub.guarantor_type ASC, sub.guarantor_code ASC
         LIMIT :limit OFFSET :offset
     """)
 
@@ -3500,19 +4048,84 @@ def list_car_guarantors(
     }
 
 
+def _save_guarantor_id_cards(
+    db: Session,
+    epn: int,
+    entity_type: str,
+    company_code: str,
+    branch_code: str,
+    primary_id_card: Optional[str],
+    id_cards: List[CarIdCardItem],
+    upd_date: int,
+    upd_time: int,
+):
+    """Save or replace BIKEC1 records for CRM120 Screen 4 (ACPIDF / IDFSFL)"""
+    cards_to_save: List[CarIdCardItem] = list(id_cards or [])
+    if primary_id_card and primary_id_card.strip():
+        has_001 = any(c.card_code == "001" for c in cards_to_save)
+        if not has_001:
+            cards_to_save.insert(0, CarIdCardItem(
+                seq=1,
+                card_code="001",
+                card_no=primary_id_card.strip(),
+            ))
+        else:
+            for c in cards_to_save:
+                if c.card_code == "001" and not c.card_no:
+                    c.card_no = primary_id_card.strip()
+
+    if id_cards is not None and len(cards_to_save) > 0:
+        db.execute(text('DELETE FROM iszdta."BIKEC1" WHERE "EPNEC1" = :epn'), {"epn": epn})
+        for c in cards_to_save:
+            if not c.card_no or not c.card_no.strip():
+                continue
+            db.execute(text("""
+                INSERT INTO iszdta."BIKEC1" (
+                    "STSEC1", "ETYEC1", "EPNEC1", "CDCEC1", "CDNEC1",
+                    "ISDEC1", "EPDEC1", "ISWEC1",
+                    "CMPEC1", "DIVEC1", "UPDEC1", "UPTEC1", "USREC1"
+                ) VALUES (
+                    :status, :ety, :epn, :cdc, :cdn,
+                    :isd, :epd, :isw,
+                    :cmp, :div, :upd_date, :upd_time, 'WEBUSER'
+                )
+            """), {
+                "status": (c.status or "A")[:1],
+                "ety": (entity_type or "1")[:1],
+                "epn": epn,
+                "cdc": (c.card_code or "001")[:3],
+                "cdn": c.card_no.strip()[:15],
+                "isd": parse_birth_date_to_as400(c.issue_date),
+                "epd": parse_birth_date_to_as400(c.expire_date),
+                "isw": (c.issue_place or "")[:40],
+                "cmp": (company_code or "99")[:2],
+                "div": (branch_code or "00")[:2],
+                "upd_date": upd_date,
+                "upd_time": upd_time,
+            })
+
+
 @router.post("/guarantors")
 def create_car_guarantor(
     req: CarGuarantorSaveRequest,
     db: Session = Depends(get_db),
 ):
-    """Create or Update Guarantor Profile (CRM120 - BIKCM3 or BIKMS1)"""
-    if not req.guarantor_name.strip():
+    """Create or Update Guarantor Profile (CRM120 - All 6 Screens of BIKMS1 + BIKEC1 or BIKCM3)"""
+    fname = (req.first_name or "").strip()
+    lname = (req.last_name or "").strip()
+    full_gname = (req.guarantor_name or f"{fname} {lname}").strip()
+    if not full_gname and not fname:
         raise HTTPException(status_code=400, detail="กรุณาระบุชื่อผู้ค้ำประกัน")
 
-    target_name = (req.original_name or req.guarantor_name).strip()
+    target_name = (req.original_name or full_gname).strip()
 
-    if req.guarantor_type == "2":
-        # Corporate Guarantor -> BIKCM3
+    # Check if this is an existing corporate record in BIKCM3 and no numeric EPNMS1 is used
+    is_cm3_only = (
+        req.guarantor_type == "2"
+        and not (req.guarantor_code and req.guarantor_code.strip().isdigit() and len(req.guarantor_code.strip()) <= 6)
+    )
+
+    if is_cm3_only:
         chk = db.execute(text('SELECT 1 FROM iszdta."BIKCM3" WHERE TRIM("TNMCM3") = :name'), {"name": target_name}).scalar()
         if chk:
             db.execute(text("""
@@ -3530,7 +4143,7 @@ def create_car_guarantor(
                 "status": req.status,
                 "cmp": req.company_code or "99",
                 "brn": req.branch_code or "00",
-                "name": req.guarantor_name.strip(),
+                "name": full_gname,
                 "eng": req.guarantor_name_eng or "",
                 "addr1": req.address_line1 or "",
                 "addr2": req.address_line2 or "",
@@ -3550,26 +4163,32 @@ def create_car_guarantor(
                 "status": req.status,
                 "cmp": req.company_code or "99",
                 "brn": req.branch_code or "00",
-                "name": req.guarantor_name.strip(),
+                "name": full_gname,
                 "eng": req.guarantor_name_eng or "",
                 "addr1": req.address_line1 or "",
                 "addr2": req.address_line2 or "",
                 "tid": req.id_card_tax_no or "",
             })
     else:
-        # Individual Guarantor -> BIKMS1
-        clean_name = req.guarantor_name.strip()
-        for pfx in ("นาย", "นางสาว", "น.ส.", "นาง"):
-            if clean_name.startswith(pfx):
-                clean_name = clean_name[len(pfx):].strip()
-                break
-        name_parts = clean_name.split(" ", 1)
-        fname = name_parts[0]
-        lname = name_parts[1] if len(name_parts) > 1 else ""
+        # BIKMS1 + BIKEC1 (AS/400 CRM120 6-Screen Architecture)
+        if not fname:
+            clean_name = full_gname
+            for pfx in ("นาย", "นางสาว", "น.ส.", "นาง"):
+                if clean_name.startswith(pfx):
+                    clean_name = clean_name[len(pfx):].strip()
+                    break
+            name_parts = clean_name.split(" ", 1)
+            fname = name_parts[0]
+            lname = name_parts[1] if len(name_parts) > 1 else ""
 
+        b_num = parse_birth_date_to_as400(req.birth_date)
+        cbn_num = parse_birth_date_to_as400(req.spouse_birth_date)
+        hdt_num = parse_birth_date_to_as400(req.hire_date)
+        rdt_num = parse_birth_date_to_as400(req.residence_start_date)
         now = datetime.datetime.now()
         upd_date = int(now.strftime("%y%m%d"))
         upd_time = int(now.strftime("%H%M%S"))
+        bus_val = (req.business_type or req.occupation or "")[:3]
 
         existing_epn = None
         if req.guarantor_code and req.guarantor_code.strip().isdigit():
@@ -3581,66 +4200,253 @@ def create_car_guarantor(
                 existing_epn = int(chk_ms1)
 
         if existing_epn is not None:
+            epn = existing_epn
             db.execute(text("""
                 UPDATE iszdta."BIKMS1" SET
                     "STSMS1" = :status,
+                    "ETYMS1" = :guarantor_type,
+                    "PREMS1" = :prefix,
                     "FNMMS1" = :fname,
                     "LNMMS1" = :lname,
+                    "SEXMS1" = :gender,
+                    "SSMMS1" = :marital_status,
+                    "BRNMS1" = :birth_date,
+                    "NTNMS1" = :nationality,
+                    "NTVMS1" = :race,
+                    "RELMS1" = :religion,
+                    "CUSMS1" = :customer_status,
                     "AD1MS1" = :addr1,
                     "AD2MS1" = :addr2,
+                    "ZIPMS1" = :reg_zipcode,
                     "PHNMS1" = :phone,
-                    "BUSMS1" = :occ,
+                    "CPNMS1" = :spouse_first_name,
+                    "CPSMS1" = :spouse_last_name,
+                    "CBNMS1" = :spouse_birth_date,
+                    "CPWMS1" = :spouse_working,
+                    "CINMS1" = :spouse_income,
+                    "ECHMS1" = :children_studying,
+                    "ENCMS1" = :children_not_studying,
+                    "HTPMS1" = :employment_type,
+                    "PBTMS1" = :occupation_code,
+                    "PSTMS1" = :position,
+                    "BUSMS1" = :business_type,
+                    "SALMS1" = :salary,
+                    "BONMS1" = :bonus,
+                    "OTHMS1" = :other_income,
+                    "EXPMS1" = :expenses,
+                    "PCMMS1" = :workplace_name,
+                    "PA1MS1" = :workplace_address1,
+                    "PA2MS1" = :workplace_address2,
+                    "PZPMS1" = :workplace_zipcode,
+                    "PTLMS1" = :workplace_phone,
+                    "HDTMS1" = :hire_date,
+                    "RA1MS1" = :cur_address1,
+                    "RA2MS1" = :cur_address2,
+                    "RZPMS1" = :cur_zipcode,
+                    "RTLMS1" = :cur_phone,
+                    "RDTMS1" = :residence_start_date,
+                    "RTPMS1" = :residence_status,
+                    "RATMS1" = :monthly_rent,
+                    "DA1MS1" = :doc_address1,
+                    "DA2MS1" = :doc_address2,
+                    "DZPMS1" = :doc_zipcode,
+                    "DTLMS1" = :doc_phone,
+                    "VUSMS1" = :vehicle_purpose,
+                    "BRDMS1" = :vehicle_brand,
+                    "LESMS1" = :leasing_company,
+                    "LATMS1" = :monthly_installment,
+                    "CCDMS1" = :credit_card_code,
+                    "GPSMS1" = :reference_person,
+                    "RPSMS1" = :reference_relation,
+                    "VA1MS1" = :reference_address1,
+                    "VA2MS1" = :reference_address2,
+                    "VPHMS1" = :reference_phone,
                     "UPDMS1" = :upd_date,
                     "UPTMS1" = :upd_time,
                     "USRMS1" = 'WEBUSER'
                 WHERE "EPNMS1" = :epn
             """), {
-                "status": req.status,
-                "fname": fname,
-                "lname": lname,
-                "addr1": req.address_line1 or "",
-                "addr2": req.address_line2 or "",
-                "phone": req.telephone or "",
-                "occ": req.occupation or "",
+                "status": (req.status or "A")[:1],
+                "guarantor_type": (req.guarantor_type or "1")[:1],
+                "prefix": (req.prefix or "1")[:3],
+                "fname": fname[:15],
+                "lname": lname[:25],
+                "gender": (req.gender or "M")[:1],
+                "marital_status": (req.marital_status or "S")[:1],
+                "birth_date": b_num,
+                "nationality": (req.nationality or "001")[:3],
+                "race": (req.race or req.nationality or "001")[:3],
+                "religion": (req.religion or "001")[:3],
+                "customer_status": (req.customer_status or "01")[:3],
+                "addr1": (req.address_line1 or "")[:35],
+                "addr2": (req.address_line2 or "")[:35],
+                "reg_zipcode": (req.reg_zipcode or "")[:5],
+                "phone": (req.telephone or "")[:15],
+                "spouse_first_name": (req.spouse_first_name or "")[:15],
+                "spouse_last_name": (req.spouse_last_name or "")[:25],
+                "spouse_birth_date": cbn_num,
+                "spouse_working": (req.spouse_working or "Y")[:1],
+                "spouse_income": req.spouse_income or 0.0,
+                "children_studying": req.children_studying or 0,
+                "children_not_studying": req.children_not_studying or 0,
+                "employment_type": (req.employment_type or "P")[:1],
+                "occupation_code": (req.occupation_code or "")[:3],
+                "position": (req.position or "")[:3],
+                "business_type": bus_val,
+                "salary": req.salary or 0.0,
+                "bonus": req.bonus or 0.0,
+                "other_income": req.other_income or 0.0,
+                "expenses": req.expenses or 0.0,
+                "workplace_name": (req.workplace_name or "")[:30],
+                "workplace_address1": (req.workplace_address1 or "")[:35],
+                "workplace_address2": (req.workplace_address2 or "")[:35],
+                "workplace_zipcode": (req.workplace_zipcode or "")[:5],
+                "workplace_phone": (req.workplace_phone or "")[:15],
+                "hire_date": hdt_num,
+                "cur_address1": (req.cur_address1 or "")[:35],
+                "cur_address2": (req.cur_address2 or "")[:35],
+                "cur_zipcode": (req.cur_zipcode or "")[:5],
+                "cur_phone": (req.cur_phone or "")[:15],
+                "residence_start_date": rdt_num,
+                "residence_status": (req.residence_status or "1")[:1],
+                "monthly_rent": req.monthly_rent or 0.0,
+                "doc_address1": (req.doc_address1 or "")[:35],
+                "doc_address2": (req.doc_address2 or "")[:35],
+                "doc_zipcode": (req.doc_zipcode or "")[:5],
+                "doc_phone": (req.doc_phone or "")[:15],
+                "vehicle_purpose": (req.vehicle_purpose or "")[:3],
+                "vehicle_brand": (req.vehicle_brand or "")[:3],
+                "leasing_company": (req.leasing_company or "")[:30],
+                "monthly_installment": req.monthly_installment or 0.0,
+                "credit_card_code": (req.credit_card_code or "")[:3],
+                "reference_person": (req.reference_person or "")[:40],
+                "reference_relation": (req.reference_relation or "")[:3],
+                "reference_address1": (req.reference_address1 or "")[:35],
+                "reference_address2": (req.reference_address2 or "")[:35],
+                "reference_phone": (req.reference_phone or "")[:15],
                 "upd_date": upd_date,
                 "upd_time": upd_time,
-                "epn": existing_epn,
+                "epn": epn,
             })
         else:
-            next_epn = get_next_biknb1_no(
-                db,
-                company=req.company_code or "99",
-                branch=req.branch_code or "00",
-                doc_code="MS1",
-                base_override=95000,
-            )
+            if req.guarantor_code and req.guarantor_code.strip().isdigit():
+                epn = int(req.guarantor_code.strip())
+            else:
+                epn = get_next_biknb1_no(
+                    db,
+                    company=req.company_code or "99",
+                    branch=req.branch_code or "00",
+                    doc_code="MS1",
+                    base_override=95005,
+                )
             db.execute(text("""
                 INSERT INTO iszdta."BIKMS1" (
                     "STSMS1", "ETYMS1", "EPNMS1", "PREMS1", "FNMMS1", "LNMMS1",
-                    "CMPMS1", "DIVMS1", "AD1MS1", "AD2MS1", "PHNMS1", "BUSMS1",
+                    "CMPMS1", "DIVMS1", "SEXMS1", "SSMMS1", "BRNMS1", "NTNMS1", "NTVMS1", "RELMS1", "CUSMS1",
+                    "AD1MS1", "AD2MS1", "ZIPMS1", "PHNMS1",
+                    "CPNMS1", "CPSMS1", "CBNMS1", "CPWMS1", "CINMS1", "ECHMS1", "ENCMS1",
+                    "HTPMS1", "PBTMS1", "PSTMS1", "BUSMS1",
+                    "SALMS1", "BONMS1", "OTHMS1", "EXPMS1",
+                    "PCMMS1", "PA1MS1", "PA2MS1", "PZPMS1", "PTLMS1", "HDTMS1",
+                    "RA1MS1", "RA2MS1", "RZPMS1", "RTLMS1", "RDTMS1", "RTPMS1", "RATMS1",
+                    "DA1MS1", "DA2MS1", "DZPMS1", "DTLMS1",
+                    "VUSMS1", "BRDMS1", "LESMS1", "LATMS1", "CCDMS1",
+                    "GPSMS1", "RPSMS1", "VA1MS1", "VA2MS1", "VPHMS1",
                     "UPDMS1", "UPTMS1", "USRMS1"
                 ) VALUES (
-                    :status, '1', :epn, '1', :fname, :lname,
-                    :cmp, :brn, :addr1, :addr2, :phone, :occ,
+                    :status, :guarantor_type, :epn, :prefix, :fname, :lname,
+                    :cmp, :brn, :gender, :marital_status, :birth_date, :nationality, :race, :religion, :customer_status,
+                    :addr1, :addr2, :reg_zipcode, :phone,
+                    :spouse_first_name, :spouse_last_name, :spouse_birth_date, :spouse_working, :spouse_income, :children_studying, :children_not_studying,
+                    :employment_type, :occupation_code, :position, :business_type,
+                    :salary, :bonus, :other_income, :expenses,
+                    :workplace_name, :workplace_address1, :workplace_address2, :workplace_zipcode, :workplace_phone, :hire_date,
+                    :cur_address1, :cur_address2, :cur_zipcode, :cur_phone, :residence_start_date, :residence_status, :monthly_rent,
+                    :doc_address1, :doc_address2, :doc_zipcode, :doc_phone,
+                    :vehicle_purpose, :vehicle_brand, :leasing_company, :monthly_installment, :credit_card_code,
+                    :reference_person, :reference_relation, :reference_address1, :reference_address2, :reference_phone,
                     :upd_date, :upd_time, 'WEBUSER'
                 )
             """), {
-                "status": req.status,
-                "epn": next_epn,
-                "fname": fname,
-                "lname": lname,
-                "cmp": req.company_code or "99",
-                "brn": req.branch_code or "00",
-                "addr1": req.address_line1 or "",
-                "addr2": req.address_line2 or "",
-                "phone": req.telephone or "",
-                "occ": req.occupation or "",
+                "status": (req.status or "A")[:1],
+                "guarantor_type": (req.guarantor_type or "1")[:1],
+                "epn": epn,
+                "prefix": (req.prefix or "1")[:3],
+                "fname": fname[:15],
+                "lname": lname[:25],
+                "cmp": (req.company_code or "99")[:2],
+                "brn": (req.branch_code or "00")[:2],
+                "gender": (req.gender or "M")[:1],
+                "marital_status": (req.marital_status or "S")[:1],
+                "birth_date": b_num,
+                "nationality": (req.nationality or "001")[:3],
+                "race": (req.race or req.nationality or "001")[:3],
+                "religion": (req.religion or "001")[:3],
+                "customer_status": (req.customer_status or "01")[:3],
+                "addr1": (req.address_line1 or "")[:35],
+                "addr2": (req.address_line2 or "")[:35],
+                "reg_zipcode": (req.reg_zipcode or "")[:5],
+                "phone": (req.telephone or "")[:15],
+                "spouse_first_name": (req.spouse_first_name or "")[:15],
+                "spouse_last_name": (req.spouse_last_name or "")[:25],
+                "spouse_birth_date": cbn_num,
+                "spouse_working": (req.spouse_working or "Y")[:1],
+                "spouse_income": req.spouse_income or 0.0,
+                "children_studying": req.children_studying or 0,
+                "children_not_studying": req.children_not_studying or 0,
+                "employment_type": (req.employment_type or "P")[:1],
+                "occupation_code": (req.occupation_code or "")[:3],
+                "position": (req.position or "")[:3],
+                "business_type": bus_val,
+                "salary": req.salary or 0.0,
+                "bonus": req.bonus or 0.0,
+                "other_income": req.other_income or 0.0,
+                "expenses": req.expenses or 0.0,
+                "workplace_name": (req.workplace_name or "")[:30],
+                "workplace_address1": (req.workplace_address1 or "")[:35],
+                "workplace_address2": (req.workplace_address2 or "")[:35],
+                "workplace_zipcode": (req.workplace_zipcode or "")[:5],
+                "workplace_phone": (req.workplace_phone or "")[:15],
+                "hire_date": hdt_num,
+                "cur_address1": (req.cur_address1 or "")[:35],
+                "cur_address2": (req.cur_address2 or "")[:35],
+                "cur_zipcode": (req.cur_zipcode or "")[:5],
+                "cur_phone": (req.cur_phone or "")[:15],
+                "residence_start_date": rdt_num,
+                "residence_status": (req.residence_status or "1")[:1],
+                "monthly_rent": req.monthly_rent or 0.0,
+                "doc_address1": (req.doc_address1 or "")[:35],
+                "doc_address2": (req.doc_address2 or "")[:35],
+                "doc_zipcode": (req.doc_zipcode or "")[:5],
+                "doc_phone": (req.doc_phone or "")[:15],
+                "vehicle_purpose": (req.vehicle_purpose or "")[:3],
+                "vehicle_brand": (req.vehicle_brand or "")[:3],
+                "leasing_company": (req.leasing_company or "")[:30],
+                "monthly_installment": req.monthly_installment or 0.0,
+                "credit_card_code": (req.credit_card_code or "")[:3],
+                "reference_person": (req.reference_person or "")[:40],
+                "reference_relation": (req.reference_relation or "")[:3],
+                "reference_address1": (req.reference_address1 or "")[:35],
+                "reference_address2": (req.reference_address2 or "")[:35],
+                "reference_phone": (req.reference_phone or "")[:15],
                 "upd_date": upd_date,
                 "upd_time": upd_time,
             })
 
+        _save_guarantor_id_cards(
+            db=db,
+            epn=epn,
+            entity_type=req.guarantor_type,
+            company_code=req.company_code,
+            branch_code=req.branch_code,
+            primary_id_card=req.id_card_tax_no,
+            id_cards=req.id_cards,
+            upd_date=upd_date,
+            upd_time=upd_time,
+        )
+
     db.commit()
-    return {"success": True, "message": f"บันทึกผู้ค้ำประกัน {req.guarantor_name} เรียบร้อยแล้ว"}
+    return {"success": True, "message": f"บันทึกผู้ค้ำประกัน {full_gname} เรียบร้อยแล้ว"}
 
 
 @router.put("/guarantors")

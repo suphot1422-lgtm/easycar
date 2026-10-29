@@ -684,12 +684,12 @@ export default function CRM210CPage() {
   // ── 9. Save Order (POST / PUT) ──
   const handleSaveOrder = async () => {
     if (!formData.customer_code.trim()) {
-      alert("กรุณาระบุรหัสลูกค้า (Customer Code)")
+      alert("กรุณาระบุรหัสลูกค้า")
       setWizardStep(1)
       return
     }
     if (!formData.model_code.trim()) {
-      alert("กรุณาเลือกรุ่นรถยนต์ (Model Code)")
+      alert("กรุณาเลือกรุ่นรถยนต์")
       setWizardStep(2)
       return
     }
@@ -813,7 +813,7 @@ export default function CRM210CPage() {
       <html>
       <head>
         <meta charset="utf-8">
-        <title>CRM211P_ใบสั่งจองรถยนต์_${formatDocNo(d.order_no)}</title>
+        <title>ใบสั่งจองรถยนต์_${formatDocNo(d.order_no)}</title>
         <style>
           @page { size: A4 portrait; margin: 10mm; }
           body { font-family: 'Sarabun', 'Cordia New', sans-serif; font-size: 13px; color: #0f172a; margin: 0; padding: 0; line-height: 1.35; }
@@ -835,10 +835,9 @@ export default function CRM210CPage() {
         <!-- Header -->
         <div class="header-box">
           <div>
-            <div style="font-size: 16px; font-weight: bold;">บริษัท ระยองอีซูซุเซลส์ จำกัด (RAYONG ISUZU SALES CO., LTD.)</div>
+            <div style="font-size: 16px; font-weight: bold;">บริษัท ระยองอีซูซุเซลส์ จำกัด (สำนักงานใหญ่)</div>
             <div style="font-size: 11px; color: #475569;">สำนักงานใหญ่: 99 หมู่ 1 ต.เชิงเนิน อ.เมืองระยอง จ.ระยอง 21000 โทร. 038-611111</div>
             <div class="title-th" style="margin-top: 4px;">ใบสั่งจองรถยนต์ / สัญญาจองรถยนต์</div>
-            <div class="title-en">VEHICLE BOOKING AGREEMENT (CRM211P / AS-400 STANDARD)</div>
           </div>
           <div style="text-align: right;">
             <div style="font-size: 16px; font-weight: bold; color: #b91c1c;">เลขที่ใบจอง: ${formatDocNo(d.order_no)}</div>
@@ -851,31 +850,31 @@ export default function CRM210CPage() {
         <!-- Section 1 & 2: Customer & Vehicle -->
         <div class="grid-2">
           <div class="box">
-            <div class="box-title">1. ข้อมูลผู้สั่งจอง (Customer Information)</div>
+            <div class="box-title">1. ข้อมูลผู้สั่งจอง</div>
             <div>ชื่อผู้สั่งจอง: <strong>${d.customer_name || "-"}</strong> (รหัส: ${d.customer_code})</div>
             <div>เลขประจำตัวประชาชน/ผู้เสียภาษี: <strong>${d.customer_tax_id || "-"}</strong></div>
             <div>ที่อยู่: ${d.customer_address1 || "-"} ${d.customer_address2 || ""}</div>
             <div>เบอร์โทรศัพท์: <strong>${d.customer_phone || "-"}</strong></div>
           </div>
           <div class="box">
-            <div class="box-title">2. รายละเอียดรถยนต์ที่สั่งจอง (Vehicle Specification)</div>
+            <div class="box-title">2. รายละเอียดรถยนต์ที่สั่งจอง</div>
             <div>ยี่ห้อ: <strong>ISUZU</strong> | รุ่น: <strong>${d.model_name || d.model_code || "-"}</strong></div>
             <div>สี: <strong>${d.color_name || d.color_code || "-"}</strong> | สภาพ: <strong>${d.product_type === "O" ? "รถใช้แล้ว" : "รถใหม่"}</strong></div>
-            <div>เลขคัสซี (Chassis): <strong style="color: #b91c1c;">${d.chassis_no || "-"}</strong></div>
-            <div>เลขเครื่องยนต์ (Engine): <strong>${d.engine_no || "-"}</strong> | คลัง: <strong>${d.warehouse || "GD1"}</strong></div>
+            <div>เลขคัสซี: <strong style="color: #b91c1c;">${d.chassis_no || "-"}</strong></div>
+            <div>เลขเครื่องยนต์: <strong>${d.engine_no || "-"}</strong> | คลัง: <strong>${d.warehouse || "GD1"}</strong></div>
             <div>กำหนดส่งมอบโดยประมาณ: <strong>${d.delivery_date_formatted || "ตามตกลง"}</strong></div>
           </div>
         </div>
 
         <!-- Section 3: Financial & Payment Terms -->
         <div class="box" style="margin-bottom: 8px;">
-          <div class="box-title">3. เงื่อนไขทางการเงินและการชำระเงิน (Financial & Payment Terms)</div>
+          <div class="box-title">3. เงื่อนไขทางการเงินและการชำระเงิน</div>
           <table style="margin-top: 4px;">
             <tr>
               <td style="width: 50%; vertical-align: top;">
                 <div>ราคารถยนต์มาตรฐาน: <strong>${Number(d.unit_price).toLocaleString("en-US", { minimumFractionDigits: 2 })} บาท</strong></div>
                 <div>ส่วนลดเงินสดพิเศษ: <span style="color: #15803d;">-${Number(d.discount_amount).toLocaleString("en-US", { minimumFractionDigits: 2 })} บาท</span> (${d.discount_pct}%)</div>
-                <div>ราคาสุทธิ: <strong style="font-size: 14px; color: #b91c1c;">${Number(d.net_amount).toLocaleString("en-US", { minimumFractionDigits: 2 })} บาท</strong> (รวม VAT 7%)</div>
+                <div>ราคาสุทธิ: <strong style="font-size: 14px; color: #b91c1c;">${Number(d.net_amount).toLocaleString("en-US", { minimumFractionDigits: 2 })} บาท</strong> (รวมภาษี 7%)</div>
                 <div style="margin-top: 4px;">ประเภทการขาย: <strong>${d.sale_type === "F" ? "เช่าซื้อ / สถาบันการเงิน" : "เงินสด"}</strong></div>
                 ${
                   d.sale_type === "F"
@@ -903,7 +902,7 @@ export default function CRM210CPage() {
 
         <!-- Section 4: Free Goods & Accessories -->
         <div class="box" style="margin-bottom: 8px;">
-          <div class="box-title">4. รายการของแถมและอุปกรณ์ตกแต่ง (Free Goods & Accessories)</div>
+          <div class="box-title">4. รายการของแถมและอุปกรณ์ตกแต่ง</div>
           <table>
             <thead>
               <tr>
@@ -1018,7 +1017,7 @@ export default function CRM210CPage() {
   const handleExportExcel = () => {
     exportReportToExcel({
       reportCode: "CRM210C",
-      reportTitle: "รายงานใบสั่งจองรถยนต์ (Car Booking Orders)",
+      reportTitle: "รายงานใบสั่งจองรถยนต์",
       params: {
         "บริษัท": companyFilter === "99" ? "99 — บ.ระยองอีซูซุเซลส์ จก." : companyFilter,
         "สาขา": branchFilter === "00" ? "00 — สำนักงานใหญ่" : branchFilter,
@@ -1184,9 +1183,9 @@ export default function CRM210CPage() {
               }}
               className="h-7 px-2 border rounded bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200 border-slate-300 text-xs font-medium"
             >
-              <option value="ALL">ทั้งหมด (All)</option>
-              <option value="EDITABLE">ค้างอนุมัติ / แก้ไขได้ (Editable)</option>
-              <option value="APPROVED">อนุมัติแล้ว (Approved)</option>
+              <option value="ALL">ทั้งหมด</option>
+              <option value="EDITABLE">ค้างอนุมัติ / แก้ไขได้</option>
+              <option value="APPROVED">อนุมัติแล้ว</option>
             </select>
           </div>
 
@@ -1279,7 +1278,7 @@ export default function CRM210CPage() {
               <TableHead className="w-48 font-bold text-slate-700">ลูกค้า / ผู้สั่งจอง</TableHead>
               <TableHead className="w-40 font-bold text-slate-700">รุ่นรถยนต์</TableHead>
               <TableHead className="w-24 font-bold text-slate-700">สี</TableHead>
-              <TableHead className="w-36 font-bold text-slate-700">เลขคัสซี (Chassis)</TableHead>
+              <TableHead className="w-36 font-bold text-slate-700">เลขคัสซี</TableHead>
               <TableHead className="w-16 text-center font-bold text-slate-700">ประเภท</TableHead>
               <TableHead className="w-28 text-right font-bold text-slate-700">ราคาสุทธิ</TableHead>
               <TableHead className="w-24 text-right font-bold text-slate-700">เงินดาวน์</TableHead>
@@ -1293,7 +1292,7 @@ export default function CRM210CPage() {
               <TableRow>
                 <TableCell colSpan={14} className="h-48 text-center text-slate-500">
                   <RefreshCw className="h-5 w-5 animate-spin mx-auto mb-2 text-slate-400" />
-                  กำลังโหลดข้อมูลใบขอซื้อรถยนต์ (CRM210C)...
+                  กำลังโหลดข้อมูลใบขอซื้อรถยนต์...
                 </TableCell>
               </TableRow>
             ) : displayedOrders.length === 0 ? (
@@ -1487,8 +1486,8 @@ export default function CRM210CPage() {
                 {isReadOnlyOrder && (
                   <Badge className="bg-red-600 text-white border border-red-400 text-[11px] font-bold px-2 py-0.5">
                     {editingOrderState.status === "C"
-                      ? "ยกเลิกแล้ว / แก้ไขไม่ได้ (No Active)"
-                      : "อนุมัติแล้ว / แก้ไขไม่ได้ (No Active)"}
+                      ? "ยกเลิกแล้ว / แก้ไขไม่ได้"
+                      : "อนุมัติแล้ว / แก้ไขไม่ได้"}
                   </Badge>
                 )}
               </div>
@@ -1564,7 +1563,7 @@ export default function CRM210CPage() {
 
           {/* Wizard Body (Internal Scroll) */}
           <div className="flex-1 overflow-y-auto p-5 text-xs space-y-4">
-            {/* ── STEP 1: ข้อมูลลูกค้าและผู้ขาย (SCRN02) ── */}
+            {/* ── STEP 1: ข้อมูลลูกค้าและผู้ขาย ── */}
             {wizardStep === 1 && (
               <div className="space-y-4">
                 <div className="grid grid-cols-1 md:grid-cols-4 gap-3 bg-slate-50 dark:bg-slate-800/40 p-3 rounded-lg border border-slate-200">
@@ -1590,7 +1589,7 @@ export default function CRM210CPage() {
                   </div>
                   <div>
                     <label className="font-semibold text-slate-700 dark:text-slate-300 block mb-1">
-                      บริษัท (Company)
+                      บริษัท
                     </label>
                     <Input
                       disabled
@@ -1600,7 +1599,7 @@ export default function CRM210CPage() {
                   </div>
                   <div>
                     <label className="font-semibold text-slate-700 dark:text-slate-300 block mb-1">
-                      สาขา (Branch)
+                      สาขา
                     </label>
                     <Input
                       disabled
@@ -1613,7 +1612,7 @@ export default function CRM210CPage() {
                 <div className="border border-slate-200 rounded-lg p-4 space-y-3 bg-white dark:bg-slate-900 shadow-xs">
                   <h3 className="font-bold text-slate-900 dark:text-slate-100 flex items-center gap-1.5 border-b pb-2">
                     <User className="h-4 w-4 text-red-600" />
-                    ข้อมูลผู้สั่งจอง / ลูกค้า (Customer Profile)
+                    ข้อมูลผู้สั่งจอง / ลูกค้า
                   </h3>
 
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
@@ -1651,7 +1650,7 @@ export default function CRM210CPage() {
 
                     <div className="md:col-span-2">
                       <label className="font-medium text-slate-700 dark:text-slate-300 block mb-1">
-                        รหัสลูกค้า (Customer Code 7 หลัก)
+                        รหัสลูกค้า
                       </label>
                       <div className="flex gap-2">
                         <Input
@@ -1739,13 +1738,13 @@ export default function CRM210CPage() {
                 <div className="border border-slate-200 rounded-lg p-4 space-y-3 bg-white dark:bg-slate-900 shadow-xs">
                   <h3 className="font-bold text-slate-900 dark:text-slate-100 flex items-center gap-1.5 border-b pb-2">
                     <User className="h-4 w-4 text-slate-600" />
-                    ข้อมูลที่ปรึกษาการขายและผู้แนะนำ (Sales Consultant)
+                    ข้อมูลที่ปรึกษาการขายและผู้แนะนำ
                   </h3>
 
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                     <div>
                       <label className="font-medium text-slate-700 dark:text-slate-300 block mb-1">
-                        ที่ปรึกษาการขาย (Salesman)
+                        ที่ปรึกษาการขาย
                       </label>
                       <select
                         value={formData.salesman_code ? String(formData.salesman_code) : ""}
@@ -1771,7 +1770,7 @@ export default function CRM210CPage() {
 
                     <div>
                       <label className="font-medium text-slate-700 dark:text-slate-300 block mb-1">
-                        ผู้แนะนำ / นายหน้า (Broker)
+                        ผู้แนะนำ / นายหน้า
                       </label>
                       <Input
                         maxLength={30}
@@ -1785,7 +1784,7 @@ export default function CRM210CPage() {
               </div>
             )}
 
-            {/* ── STEP 2: รถยนต์และเงื่อนไขการเงิน (SCRN04) ── */}
+            {/* ── STEP 2: รถยนต์และเงื่อนไขการเงิน ── */}
             {wizardStep === 2 && (
               <div className="space-y-4">
                 {/* Vehicle Selection Box */}
@@ -1793,7 +1792,7 @@ export default function CRM210CPage() {
                   <div className="flex items-center justify-between border-b pb-2">
                     <h3 className="font-bold text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
                       <Car className="h-4 w-4 text-red-600" />
-                      เลือกรถยนต์และเลขคัสซี (Vehicle & Chassis Driver Key)
+                      เลือกรถยนต์และเลขคัสซี
                     </h3>
                     <Button
                       type="button"
@@ -1812,7 +1811,7 @@ export default function CRM210CPage() {
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                     <div>
                       <label className="font-medium text-slate-700 dark:text-slate-300 block mb-1">
-                        เลขคัสซี (Chassis / Frame No)
+                        เลขคัสซี
                       </label>
                       <div className="relative">
                         <Input
@@ -1834,7 +1833,7 @@ export default function CRM210CPage() {
 
                     <div>
                       <label className="font-medium text-slate-700 dark:text-slate-300 block mb-1">
-                        เลขเครื่องยนต์ (Engine No)
+                        เลขเครื่องยนต์
                       </label>
                       <Input
                         disabled
@@ -1858,7 +1857,7 @@ export default function CRM210CPage() {
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                     <div>
                       <label className="font-medium text-slate-700 dark:text-slate-300 block mb-1">
-                        รหัสรุ่นรถยนต์ (Model Code)
+                        รหัสรุ่นรถยนต์
                       </label>
                       <Input
                         disabled
@@ -1869,7 +1868,7 @@ export default function CRM210CPage() {
 
                     <div>
                       <label className="font-medium text-slate-700 dark:text-slate-300 block mb-1">
-                        ชื่อรุ่นรถยนต์ (Model Name)
+                        ชื่อรุ่นรถยนต์
                       </label>
                       <Input
                         disabled
@@ -1880,7 +1879,7 @@ export default function CRM210CPage() {
 
                     <div>
                       <label className="font-medium text-slate-700 dark:text-slate-300 block mb-1">
-                        สีรถยนต์ (Color)
+                        สีรถยนต์
                       </label>
                       <Input
                         disabled
@@ -1935,7 +1934,7 @@ export default function CRM210CPage() {
                 <div className="border border-slate-200 rounded-lg p-4 space-y-3 bg-white dark:bg-slate-900 shadow-xs">
                   <h3 className="font-bold text-slate-900 dark:text-slate-100 flex items-center gap-1.5 border-b pb-2">
                     <DollarSign className="h-4 w-4 text-emerald-600" />
-                    เงื่อนไขทางการเงินและการชำระเงิน (Financial & Terms)
+                    เงื่อนไขทางการเงินและการชำระเงิน
                   </h3>
 
                   <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
@@ -1978,7 +1977,7 @@ export default function CRM210CPage() {
 
                     <div>
                       <label className="font-medium text-slate-700 dark:text-slate-300 block mb-1">
-                        ราคาสุทธิรวม VAT (บาท)
+                        ราคาสุทธิรวมภาษี (บาท)
                       </label>
                       <Input
                         disabled
@@ -1991,7 +1990,7 @@ export default function CRM210CPage() {
                   {/* Sale Type Selector */}
                   <div className="pt-2">
                     <label className="font-medium text-slate-700 dark:text-slate-300 block mb-1">
-                      ประเภทการซื้อขาย (Sale Type)
+                      ประเภทการซื้อขาย
                     </label>
                     <div className="flex gap-3">
                       <label className="flex items-center gap-2 p-2 border rounded cursor-pointer hover:bg-slate-50 flex-1">
@@ -2004,7 +2003,7 @@ export default function CRM210CPage() {
                           className="h-4 w-4 text-red-600"
                         />
                         <div>
-                          <div className="font-bold text-slate-900">S — เงินสด (Cash)</div>
+                          <div className="font-bold text-slate-900">S — เงินสด</div>
                           <div className="text-[11px] text-slate-500">ชำระยอดเต็มในวันรับรถยนต์</div>
                         </div>
                       </label>
@@ -2019,7 +2018,7 @@ export default function CRM210CPage() {
                           className="h-4 w-4 text-red-600"
                         />
                         <div>
-                          <div className="font-bold text-slate-900">F — เช่าซื้อ / ไฟแนนซ์ (Hire Purchase)</div>
+                          <div className="font-bold text-slate-900">F — เช่าซื้อ / ไฟแนนซ์</div>
                           <div className="text-[11px] text-slate-500">ผ่านสถาบันการเงินหรือลีสซิ่ง</div>
                         </div>
                       </label>
@@ -2199,7 +2198,7 @@ export default function CRM210CPage() {
               </div>
             )}
 
-            {/* ── STEP 3: ของแถมและอุปกรณ์ (SCRN05) ── */}
+            {/* ── STEP 3: ของแถมและอุปกรณ์ ── */}
             {wizardStep === 3 && (
               <div className="space-y-4">
                 {!isReadOnlyOrder && (
@@ -2397,7 +2396,7 @@ export default function CRM210CPage() {
               </div>
             )}
 
-            {/* ── STEP 4: สรุปและยืนยัน (SCRN07) ── */}
+            {/* ── STEP 4: สรุปและยืนยัน ── */}
             {wizardStep === 4 && (
               <div className="space-y-4">
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -2483,7 +2482,7 @@ export default function CRM210CPage() {
                 <div className="border border-slate-200 rounded-lg p-3 bg-white dark:bg-slate-900 space-y-2">
                   <div className="flex items-center justify-between">
                     <label className="font-semibold text-slate-700 dark:text-slate-300">
-                      บันทึกช่วยจำ / เงื่อนไขเพิ่มเติม (Remarks)
+                      บันทึกช่วยจำ / เงื่อนไขเพิ่มเติม
                     </label>
                     <div className="flex gap-1">
                       {[
@@ -2517,7 +2516,7 @@ export default function CRM210CPage() {
                         onChange={(e) => setPrintImmediately(e.target.checked)}
                         className="h-4 w-4 text-red-600 rounded"
                       />
-                      เปิดหน้าต่างพิมพ์ใบสั่งจองรถยนต์ (CRM211P) ทันทีหลังบันทึก
+                      เปิดหน้าต่างพิมพ์ใบสั่งจองรถยนต์ทันทีหลังบันทึก
                     </label>
                   </div>
                 </div>
@@ -2527,7 +2526,7 @@ export default function CRM210CPage() {
 
           {/* Wizard Footer Navigation (Rule 26) */}
           <div className="bg-slate-100 dark:bg-slate-800 border-t border-slate-200 dark:border-slate-700 px-5 py-3 flex items-center justify-between shrink-0">
-            <span className="text-xs text-slate-500 font-mono">CRM210C Wizard Standard</span>
+            <span className="text-xs text-slate-500">กรุณาตรวจสอบข้อมูลให้ครบถ้วนก่อนบันทึก</span>
             <div className="flex items-center gap-2">
               {wizardStep > 1 && (
                 <Button
@@ -2584,8 +2583,8 @@ export default function CRM210CPage() {
         <DialogContent className="max-w-3xl max-h-[85vh] flex flex-col p-0 overflow-hidden bg-white border-slate-300 shadow-2xl [&>button]:hidden">
           <div className="bg-slate-900 text-white px-4 py-2.5 flex items-center justify-between border-b shrink-0">
             <div className="flex items-center gap-2">
-              <Badge className="bg-red-700 text-white text-xs font-mono">SFLSER</Badge>
-              <h3 className="font-bold text-sm">ค้นหาเลขคัสซีรถยนต์ในสต็อก (Vehicle Stock Chassis Lookup)</h3>
+              <Car className="h-4 w-4 text-red-400" />
+              <h3 className="font-bold text-sm">ค้นหาเลขคัสซีรถยนต์ในสต็อก</h3>
             </div>
             <span className="text-xs text-slate-400">คลัง: GD1 / ทั้งหมด</span>
           </div>
@@ -2608,7 +2607,7 @@ export default function CRM210CPage() {
             <Table className="text-xs">
               <TableHeader className="sticky top-0 bg-slate-100 z-10">
                 <TableRow className="h-7">
-                  <TableHead className="font-bold">เลขคัสซี (Chassis No)</TableHead>
+                  <TableHead className="font-bold">เลขคัสซี</TableHead>
                   <TableHead className="font-bold">เลขเครื่องยนต์</TableHead>
                   <TableHead className="font-bold">รุ่นรถยนต์</TableHead>
                   <TableHead className="font-bold">สี</TableHead>
@@ -2665,10 +2664,10 @@ export default function CRM210CPage() {
         <DialogContent className="max-w-3xl max-h-[85vh] flex flex-col p-0 overflow-hidden bg-white border-slate-300 shadow-2xl [&>button]:hidden">
           <div className="bg-slate-900 text-white px-4 py-2.5 flex items-center justify-between border-b shrink-0">
             <div className="flex items-center gap-2">
-              <Badge className="bg-blue-700 text-white text-xs font-mono">SFLCNO</Badge>
-              <h3 className="font-bold text-sm">ค้นหาข้อมูลลูกค้า (Customer Profile Lookup)</h3>
+              <User className="h-4 w-4 text-blue-400" />
+              <h3 className="font-bold text-sm">ค้นหาข้อมูลลูกค้า</h3>
             </div>
-            <span className="text-xs text-slate-400">ฐานข้อมูล BIKCM1</span>
+            <span className="text-xs text-slate-400">คลิกเลือกแถวเพื่อดึงข้อมูลลูกค้า</span>
           </div>
 
           <div className="p-3 border-b bg-slate-50 flex items-center gap-2 shrink-0">
@@ -2748,8 +2747,8 @@ export default function CRM210CPage() {
         <DialogContent className="max-w-4xl max-h-[92vh] flex flex-col p-0 overflow-hidden bg-white border-slate-300 shadow-2xl [&>button]:hidden">
           <div className="bg-slate-900 text-white px-5 py-3 flex items-center justify-between border-b shrink-0">
             <div className="flex items-center gap-2">
-              <Badge className="bg-red-700 text-white text-xs font-mono">CRM211P</Badge>
-              <h3 className="font-bold text-sm">ตัวอย่างแบบฟอร์มใบสั่งจองรถยนต์ (Voucher Print Preview)</h3>
+              <Printer className="h-4 w-4 text-red-400" />
+              <h3 className="font-bold text-sm">ตัวอย่างแบบฟอร์มใบสั่งจองรถยนต์</h3>
             </div>
             <div className="flex items-center gap-2">
               <Button
@@ -2782,16 +2781,12 @@ export default function CRM210CPage() {
                   {/* Print Document Header */}
                   <div className="border-b-2 border-slate-900 pb-3 mb-4 flex justify-between items-start">
                     <div>
-                      <div className="text-base font-bold">บริษัท ระยองอีซูซุเซลส์ จำกัด</div>
-                      <div className="text-[11px] text-slate-500">RAYONG ISUZU SALES CO., LTD.</div>
+                      <div className="text-base font-bold">บริษัท ระยองอีซูซุเซลส์ จำกัด (สำนักงานใหญ่)</div>
                       <div className="text-[11px] text-slate-600">
                         สำนักงานใหญ่: 99 หมู่ 1 ต.เชิงเนิน อ.เมืองระยอง จ.ระยอง 21000 โทร. 038-611111
                       </div>
                       <div className="text-lg font-bold text-red-700 mt-2">
                         ใบสั่งจองรถยนต์ / สัญญาการจองรถยนต์
-                      </div>
-                      <div className="text-[10px] text-slate-500 uppercase tracking-wider font-mono">
-                        Vehicle Booking Agreement (CRM211P / AS-400 Standard)
                       </div>
                     </div>
                     <div className="text-right">
@@ -2812,7 +2807,7 @@ export default function CRM210CPage() {
                   <div className="grid grid-cols-2 gap-3 mb-3">
                     <div className="border border-slate-400 rounded p-2.5">
                       <div className="font-bold border-b pb-1 mb-1.5 text-slate-800 bg-slate-50 px-1">
-                        1. ข้อมูลผู้สั่งจอง (Customer Information)
+                        1. ข้อมูลผู้สั่งจอง
                       </div>
                       <div>
                         ชื่อผู้สั่งจอง: <strong>{printOrderData.customer_name || "-"}</strong>
@@ -2827,7 +2822,7 @@ export default function CRM210CPage() {
 
                     <div className="border border-slate-400 rounded p-2.5">
                       <div className="font-bold border-b pb-1 mb-1.5 text-slate-800 bg-slate-50 px-1">
-                        2. รายละเอียดรถยนต์ที่สั่งจอง (Vehicle Specification)
+                        2. รายละเอียดรถยนต์ที่สั่งจอง
                       </div>
                       <div>
                         ยี่ห้อ: <strong>ISUZU</strong> | รุ่น: <strong>{printOrderData.model_name || printOrderData.model_code}</strong>
@@ -2836,10 +2831,10 @@ export default function CRM210CPage() {
                         สี: <strong>{printOrderData.color_name || printOrderData.color_code || "-"}</strong> | สภาพ: {printOrderData.product_type === "O" ? "รถใช้แล้ว" : "รถใหม่"}
                       </div>
                       <div>
-                        เลขคัสซี (Chassis): <strong className="font-mono text-red-700">{printOrderData.chassis_no || "-"}</strong>
+                        เลขคัสซี: <strong className="font-mono text-red-700">{printOrderData.chassis_no || "-"}</strong>
                       </div>
                       <div>
-                        เลขเครื่องยนต์ (Engine): <span className="font-mono">{printOrderData.engine_no || "-"}</span> | คลัง: {printOrderData.warehouse || "GD1"}
+                        เลขเครื่องยนต์: <span className="font-mono">{printOrderData.engine_no || "-"}</span> | คลัง: {printOrderData.warehouse || "GD1"}
                       </div>
                       <div>
                         กำหนดส่งมอบโดยประมาณ: <strong>{printOrderData.delivery_date_formatted || "ตามตกลง"}</strong>
@@ -2850,7 +2845,7 @@ export default function CRM210CPage() {
                   {/* Section 3: Financial & Terms */}
                   <div className="border border-slate-400 rounded p-2.5 mb-3">
                     <div className="font-bold border-b pb-1 mb-1.5 text-slate-800 bg-slate-50 px-1">
-                      3. เงื่อนไขทางการเงินและการชำระเงิน (Financial & Payment Terms)
+                      3. เงื่อนไขทางการเงินและการชำระเงิน
                     </div>
                     <div className="grid grid-cols-2 gap-4">
                       <div>
@@ -2863,7 +2858,7 @@ export default function CRM210CPage() {
                           <span className="font-mono">-{formatCurrency(printOrderData.discount_amount)} บาท</span>
                         </div>
                         <div className="flex justify-between py-0.5 font-bold border-t text-red-700">
-                          <span>ราคาสุทธิรวมภาษี (Net Price):</span>
+                          <span>ราคาสุทธิรวมภาษี:</span>
                           <span className="font-mono">{formatCurrency(printOrderData.net_amount)} บาท</span>
                         </div>
                         <div className="mt-1 text-[11px]">
@@ -2912,7 +2907,7 @@ export default function CRM210CPage() {
                   {/* Section 4: Accessories Table */}
                   <div className="border border-slate-400 rounded p-2.5 mb-3">
                     <div className="font-bold border-b pb-1 mb-1.5 text-slate-800 bg-slate-50 px-1">
-                      4. รายการของแถมและอุปกรณ์ตกแต่ง (Free Goods & Accessories)
+                      4. รายการของแถมและอุปกรณ์ตกแต่ง
                     </div>
                     <table className="w-full text-xs border-collapse">
                       <thead>
@@ -2987,7 +2982,7 @@ export default function CRM210CPage() {
           </div>
 
           <div className="bg-slate-100 px-5 py-2.5 flex items-center justify-between border-t shrink-0">
-            <span className="text-xs text-slate-500 font-mono">AS/400 Direct Print Isolation Standard</span>
+            <span className="text-xs text-slate-500">ตรวจสอบความถูกต้องของแบบฟอร์มก่อนสั่งพิมพ์</span>
             <Button
               variant="outline"
               size="sm"

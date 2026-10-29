@@ -713,6 +713,28 @@ export default function CRM220CPage() {
         {/* Filters Toolbar */}
         <div className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-4 shadow-xs space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-3">
+            {/* Company & Branch Selectors */}
+            <div className="flex items-center gap-2 text-xs">
+              <div className="flex items-center gap-1.5">
+                <span className="text-slate-600 font-medium">บริษัท:</span>
+                <select
+                  defaultValue="99"
+                  className="h-9 px-2.5 border border-slate-200 rounded-xl bg-slate-50/50 text-slate-800 text-xs font-medium"
+                >
+                  <option value="99">99 — บ.ระยองอีซูซุเซลส์ จก.</option>
+                </select>
+              </div>
+              <div className="flex items-center gap-1.5">
+                <span className="text-slate-600 font-medium">สาขา:</span>
+                <select
+                  defaultValue="00"
+                  className="h-9 px-2.5 border border-slate-200 rounded-xl bg-slate-50/50 text-slate-800 text-xs font-medium"
+                >
+                  <option value="00">00 — สำนักงานใหญ่</option>
+                </select>
+              </div>
+            </div>
+
             {/* Search Input (No placeholder per AGENTS.md) */}
             <div className="relative flex-1 min-w-[260px] max-w-md">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
@@ -753,9 +775,9 @@ export default function CRM220CPage() {
             <div className="flex flex-wrap items-center gap-1.5 bg-slate-100 dark:bg-slate-800/60 p-1 rounded-xl">
               {[
                 { id: "ALL", label: "ทุกวิธีชำระ" },
-                { id: "C", label: "เงินสด (Cash)" },
-                { id: "Q", label: "เช็ค (Cheque)" },
-                { id: "T", label: "โอนเงิน (Transfer)" },
+                { id: "C", label: "เงินสด" },
+                { id: "Q", label: "เช็ค" },
+                { id: "T", label: "โอนเงิน" },
               ].map((t) => (
                 <button
                   key={t.id}
@@ -1013,11 +1035,11 @@ export default function CRM220CPage() {
                     <DialogTitle className="text-base font-bold text-slate-900 dark:text-white">
                       {isEditing
                         ? `แก้ไขใบรับเงินแทนล่วงหน้า เลขที่ ${modalForm.doc_no}`
-                        : "บันทึกใบรับเงินแทนล่วงหน้า / เงินมัดจำ (CRM220)"}
+                        : "บันทึกใบรับเงินแทนล่วงหน้า / เงินมัดจำ"}
                     </DialogTitle>
                     {isReadOnlyModal && (
                       <Badge className="bg-red-100 text-red-700 border-red-300 dark:bg-red-950/60 dark:text-red-400 font-bold">
-                        ยกเลิกแล้ว / แก้ไขไม่ได้ (No Active)
+                        ยกเลิกแล้ว / แก้ไขไม่ได้
                       </Badge>
                     )}
                   </div>
@@ -1178,9 +1200,9 @@ export default function CRM220CPage() {
                   </label>
                   <div className="flex items-center gap-3 pt-1">
                     {[
-                      { id: "C", label: "เงินสด (Cash)" },
-                      { id: "T", label: "โอนเงิน (Transfer)" },
-                      { id: "Q", label: "เช็ค (Cheque)" },
+                      { id: "C", label: "เงินสด" },
+                      { id: "T", label: "โอนเงิน" },
+                      { id: "Q", label: "เช็ค" },
                     ].map((pt) => (
                       <label key={pt.id} className="flex items-center gap-1.5 cursor-pointer text-xs font-medium text-slate-800">
                         <input
@@ -1562,7 +1584,7 @@ export default function CRM220CPage() {
             <div className="flex items-center gap-2">
               <Printer className="w-5 h-5 text-blue-600" />
               <DialogTitle className="text-base font-bold text-slate-900">
-                พิมพ์ใบรับเงินแทนล่วงหน้า / ใบเสร็จเงินมัดจำ (CRM220P)
+                พิมพ์ใบรับเงินแทนล่วงหน้า / ใบเสร็จเงินมัดจำ
               </DialogTitle>
             </div>
             <div className="flex items-center gap-2">

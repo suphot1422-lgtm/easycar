@@ -1518,7 +1518,7 @@ export default function CRM290CPage() {
                       </span>
                     </div>
                     <div className="grid grid-cols-3 gap-1">
-                      <span className="text-slate-400">เลขคัสซี (Chassis):</span>
+                      <span className="text-slate-400">เลขคัสซี:</span>
                       <span className="col-span-2 font-mono font-bold text-rose-700 dark:text-rose-400">
                         {detailOrder.chassis_no || "-"}
                       </span>
@@ -1557,7 +1557,7 @@ export default function CRM290CPage() {
                       <span className="font-mono text-red-600 font-medium">-{formatCurrency(detailOrder.discount_amount)} บาท</span>
                     </div>
                     <div className="flex justify-between py-1 border-b border-slate-100 dark:border-slate-800">
-                      <span className="text-slate-500">ราคาสุทธิ (Net Amount):</span>
+                      <span className="text-slate-500">ราคาสุทธิ:</span>
                       <span className="font-mono font-bold text-emerald-600 text-sm">{formatCurrency(detailOrder.net_amount)} บาท</span>
                     </div>
                     <div className="flex justify-between py-1">
@@ -1575,7 +1575,7 @@ export default function CRM290CPage() {
                     <div className="flex justify-between py-1 border-b border-slate-100 dark:border-slate-800">
                       <span className="text-slate-500">ประเภทการขาย:</span>
                       <span className="font-bold text-slate-800 dark:text-slate-200">
-                        {detailOrder.sale_type === "S" ? "เงินสด (Cash)" : "จัดไฟแนนซ์ (Finance)"}
+                        {detailOrder.sale_type === "S" ? "เงินสด" : "จัดไฟแนนซ์"}
                       </span>
                     </div>
                     {detailOrder.sale_type !== "S" && (
@@ -1738,7 +1738,7 @@ export default function CRM290CPage() {
       </Dialog>
 
       {/* ─────────────────────────────────────────────────────────────
-          MODAL 4: ใบอนุมัติ/ใบสั่งจองรถยนต์ฉบับพิมพ์ (Print Preview Voucher)
+          MODAL 4: ใบอนุมัติ/ใบสั่งจองรถยนต์ฉบับพิมพ์
       ───────────────────────────────────────────────────────────── */}
       <Dialog open={printModalOpen} onOpenChange={setPrintModalOpen}>
         <DialogContent className="max-w-3xl bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 p-0 overflow-hidden shadow-2xl">
@@ -1758,7 +1758,7 @@ export default function CRM290CPage() {
               {/* Header */}
               <div className="text-center border-b-2 border-slate-900 pb-3 mb-4">
                 <div className="font-bold text-base">บริษัท ระยองอีซูซุเซลส์ จำกัด (สำนักงานใหญ่)</div>
-                <div className="font-bold text-lg mt-0.5">ใบอนุมัติการขายรถยนต์ (Car Sales Approval)</div>
+                <div className="font-bold text-lg mt-0.5">ใบอนุมัติการขายรถยนต์</div>
                 <div className="text-[11px] text-slate-500 font-mono mt-0.5">เลขที่ใบขอซื้อ: #{printDetail?.order_no} | วันที่: {printDetail?.order_date_formatted}</div>
               </div>
 
@@ -1771,7 +1771,7 @@ export default function CRM290CPage() {
                 </div>
                 <div>
                   <div><strong>พนักงานขาย:</strong> {printDetail?.salesman_name || printDetail?.salesman_code}</div>
-                  <div><strong>ประเภทการขาย:</strong> {printDetail?.sale_type === "S" ? "เงินสด (Cash)" : `จัดไฟแนนซ์ (${printDetail?.finance_name || "-"})`}</div>
+                  <div><strong>ประเภทการขาย:</strong> {printDetail?.sale_type === "S" ? "เงินสด" : `จัดไฟแนนซ์ (${printDetail?.finance_name || "-"})`}</div>
                   <div><strong>สถานะอนุมัติ:</strong> {printDetail?.is_approved ? `อนุมัติแล้ว (${printDetail.approved_date_formatted})` : "รอการอนุมัติ / ปล่อยอนุมัติ"}</div>
                 </div>
               </div>

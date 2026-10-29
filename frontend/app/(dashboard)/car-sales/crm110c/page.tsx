@@ -1,1456 +1,2667 @@
-"use client"
+'use client';
 
-import React, { useState, useEffect, useCallback, useMemo } from "react"
-import Link from "next/link"
-import { useRouter } from "next/navigation"
+import React, { useState, useEffect, useCallback } from 'react';
+import { useRouter } from 'next/navigation';
 import {
   Users,
   Search,
   Plus,
   Edit,
-  Trash2,
-  RefreshCw,
-  FileText,
-  CheckCircle2,
-  XCircle,
-  ArrowLeft,
-  Download,
-  Home,
-  Briefcase,
-  DollarSign,
-  Car,
+  X,
   Phone,
   MapPin,
+  Briefcase,
   CreditCard,
-  Building,
-  User,
-  Heart,
+  Car,
+  CheckCircle2,
+  AlertCircle,
+  Copy,
   Save,
-  X,
-} from "lucide-react"
-import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
-import { Badge } from "@/components/ui/badge"
-import { AS400DatePicker } from "@/components/ui/as400-date-picker"
+  UserCheck,
+  HeartHandshake,
+  Home,
+  Trash2,
+  Sparkles,
+} from 'lucide-react';
+import { AS400DatePicker } from '@/components/ui/as400-date-picker';
 
-interface CustomerListItem {
-  customer_no: number
-  customer_code: string
-  customer_name_thai: string
-  entity_type: string
-  customer_type: string
-  prefix: string
-  first_name: string
-  last_name: string
-  tax_id: string
-  telephone: string
-  address_line1: string
-  birth_date: string
-  occupation: string
-  salary: number
-  status: string
+const API_BASE = process.env.NEXT_PUBLIC_API_URL || '';
+const PAGE_SIZE = 10;
+
+interface LookupItem {
+  code: string;
+  name: string;
+  name_en?: string;
+  val1?: number;
+  val2?: number;
+}
+
+interface MasterLookups {
+  CM: LookupItem[];
+  BN: LookupItem[];
+  PE: LookupItem[];
+  NA: LookupItem[];
+  NT: LookupItem[];
+  RL: LookupItem[];
+  ST: LookupItem[];
+  OC: LookupItem[];
+  PS: LookupItem[];
+  BU: LookupItem[];
+  CR: LookupItem[];
+  OB: LookupItem[];
+  BD: LookupItem[];
+  BK: LookupItem[];
+  RT: LookupItem[];
+}
+
+interface CarIdCardItem {
+  seq: number;
+  status: string;
+  card_code: string;
+  card_type_name?: string;
+  card_no: string;
+  issue_date: string;
+  expire_date: string;
+  issue_place: string;
+}
+
+interface CarCustomerItem {
+  status: string;
+  entity_type: string;
+  customer_no: number;
+  customer_code: string;
+  prefix: string;
+  first_name: string;
+  last_name: string;
+  customer_name_thai: string;
+  customer_type: string;
+  company_code: string;
+  branch_code: string;
+  gender: string;
+  marital_status: string;
+  birth_date: string;
+  nationality: string;
+  race?: string;
+  religion: string;
+  customer_status?: string;
+  reg_address1: string;
+  reg_address2: string;
+  reg_zipcode: string;
+  phone: string;
+  id_card: string;
+  occupation: string;
+  position: string;
+  salary: number;
 }
 
 interface OrderHistoryItem {
-  order_no: number
-  order_date: string
-  chassis_no: string
-  model_code: string
-  net_price: number
-  status: string
+  order_no: number;
+  order_date: string;
+  chassis_no: string;
+  model_code: string;
+  net_price: number;
+  status: string;
 }
 
-interface CustomerDetail {
-  customer_no: number
-  customer_code?: string
-  entity_type: string
-  prefix: string
-  first_name: string
-  last_name: string
-  company_code: string
-  branch_code: string
-  status: string
-  gender: string
-  marital_status: string
-  birth_date: string
-  nationality: string
-  religion: string
-  id_card: string
-  phone: string
+interface CustomerFormData {
+  // Screen 1: ACPNO + ACPNAM + ACPDET
+  customer_no: string;
+  entity_type: string;
+  prefix: string;
+  first_name: string;
+  last_name: string;
+  company_code: string;
+  branch_code: string;
+  status: string;
+  gender: string;
+  marital_status: string;
+  birth_date: string;
+  nationality: string;
+  race: string;
+  religion: string;
+  customer_status: string;
+  id_card: string;
+  phone: string;
+  reg_address1: string;
+  reg_address2: string;
+  reg_zipcode: string;
 
-  reg_address1: string
-  reg_address2: string
-  reg_zipcode: string
+  // Screen 2: ACPFML (ข้อมูลด้านครอบครัว)
+  spouse_first_name: string;
+  spouse_last_name: string;
+  spouse_birth_date: string;
+  spouse_working: string;
+  spouse_income: number;
+  children_studying: number;
+  children_not_studying: number;
 
-  cur_address1: string
-  cur_address2: string
-  cur_zipcode: string
-  cur_phone: string
+  // Screen 3: ACPACM (ข้อมูลเกี่ยวกับการงาน)
+  employment_type: string;
+  occupation_code: string;
+  position: string;
+  business_type: string;
+  salary: number;
+  bonus: number;
+  other_income: number;
+  expenses: number;
+  workplace_name: string;
+  workplace_address1: string;
+  workplace_address2: string;
+  workplace_zipcode: string;
+  workplace_phone: string;
+  hire_date: string;
 
-  doc_address1: string
-  doc_address2: string
-  doc_zipcode: string
-  doc_phone: string
+  // Screen 4: ACPIDF / IDFSFL (ข้อมูลบัตรประจำตัว BIKECI)
+  id_cards: CarIdCardItem[];
 
-  occupation: string
-  position: string
-  salary: number
-  other_income: number
-  expenses: number
-  workplace_name: string
-  workplace_address1: string
-  workplace_address2: string
-  workplace_zipcode: string
-  workplace_phone: string
+  // Screen 5: ACPGRP (ข้อมูลบ้านและที่พักอาศัย)
+  cur_address1: string;
+  cur_address2: string;
+  cur_zipcode: string;
+  cur_phone: string;
+  residence_start_date: string;
+  residence_status: string;
+  monthly_rent: number;
+  doc_address1: string;
+  doc_address2: string;
+  doc_zipcode: string;
+  doc_phone: string;
 
-  spouse_name: string
-  spouse_workplace: string
-  spouse_phone: string
-
-  customer_name_thai: string
-  orders_history: OrderHistoryItem[]
+  // Screen 6: ACPEDT (รถยนต์ที่ใช้และบุคคลอ้างอิง)
+  vehicle_purpose: string;
+  vehicle_brand: string;
+  leasing_company: string;
+  monthly_installment: number;
+  credit_card_code: string;
+  reference_person: string;
+  reference_relation: string;
+  reference_address1: string;
+  reference_address2: string;
+  reference_phone: string;
 }
 
-const EMPTY_FORM: CustomerDetail = {
-  customer_no: 0,
-  entity_type: "1",
-  prefix: "1",
-  first_name: "",
-  last_name: "",
-  company_code: "99",
-  branch_code: "00",
-  status: "A",
-  gender: "M",
-  marital_status: "S",
-  birth_date: "",
-  nationality: "THA",
-  religion: "001",
-  id_card: "",
-  phone: "",
+const DEFAULT_LOOKUPS: MasterLookups = {
+  CM: [{ code: '99', name: 'บ.ระยองอีซูซุเซลส์ จก.' }],
+  BN: [
+    { code: '00', name: 'สำนักงานใหญ่' },
+    { code: '01', name: 'สาขาแกลง' },
+    { code: '02', name: 'สาขาปลวกแดง' },
+  ],
+  PE: [
+    { code: '1', name: 'นาย' },
+    { code: '2', name: 'นาง' },
+    { code: '3', name: 'น.ส.' },
+    { code: '4', name: 'บจก.' },
+    { code: '5', name: 'หจก.' },
+  ],
+  NA: [
+    { code: '001', name: 'ไทย' },
+    { code: '002', name: 'จีน' },
+  ],
+  NT: [
+    { code: '001', name: 'ไทย' },
+    { code: '002', name: 'จีน' },
+  ],
+  RL: [
+    { code: '001', name: 'พุทธ' },
+    { code: '002', name: 'คริสต์' },
+    { code: '003', name: 'อิสลาม' },
+  ],
+  ST: [
+    { code: '01', name: 'ปกติ' },
+    { code: '02', name: 'ติดตาม' },
+  ],
+  OC: [
+    { code: '001', name: 'รับราชการ/รัฐวิสาหกิจ' },
+    { code: '002', name: 'พนักงานบริษัทเอกชน' },
+    { code: '003', name: 'ค้าขาย/ธุรกิจส่วนตัว' },
+    { code: '004', name: 'เกษตรกรรม/ประมง' },
+    { code: '005', name: 'รับจ้างทั่วไป' },
+  ],
+  PS: [
+    { code: '001', name: 'เจ้าของกิจการ' },
+    { code: '002', name: 'ผู้จัดการ' },
+    { code: '003', name: 'พนักงาน' },
+  ],
+  BU: [
+    { code: '001', name: 'เกษตรกรรม' },
+    { code: '002', name: 'การประมง' },
+    { code: '003', name: 'อุตสาหกรรม/โรงงาน' },
+    { code: '004', name: 'พาณิชยกรรม/ค้าขาย' },
+    { code: '005', name: 'ขนส่ง/โลจิสติกส์' },
+    { code: '006', name: 'รับเหมาก่อสร้าง' },
+    { code: '007', name: 'บริการ' },
+  ],
+  CR: [
+    { code: '001', name: 'บัตรประจำตัวประชาชน' },
+    { code: '002', name: 'บัตรประจำตัวผู้เสียภาษี' },
+    { code: '003', name: 'บัตรประกันสังคม' },
+  ],
+  OB: [
+    { code: '001', name: 'ใช้ส่วนตัว' },
+    { code: '002', name: 'ใช้ในกิจการค้าขาย' },
+    { code: '003', name: 'ใช้รับจ้างขนส่ง' },
+    { code: '004', name: 'ใช้ในการเกษตร' },
+  ],
+  BD: [
+    { code: '001', name: 'อีซูซุ' },
+    { code: '002', name: 'โตโยต้า' },
+    { code: '003', name: 'นิสสัน' },
+    { code: '004', name: 'มิตซูบิชิ' },
+    { code: '005', name: 'ฮอนด้า' },
+    { code: '006', name: 'มาสด้า' },
+    { code: '007', name: 'ฟอร์ด' },
+  ],
+  BK: [],
+  RT: [
+    { code: '001', name: 'บิดา-มารดา' },
+    { code: '002', name: 'พี่-น้อง' },
+    { code: '003', name: 'ญาติ' },
+    { code: '004', name: 'เพื่อน' },
+  ],
+};
 
-  reg_address1: "",
-  reg_address2: "",
-  reg_zipcode: "",
+const EMPTY_FORM: CustomerFormData = {
+  customer_no: '',
+  entity_type: '1',
+  prefix: '1',
+  first_name: '',
+  last_name: '',
+  company_code: '99',
+  branch_code: '00',
+  status: 'A',
+  gender: 'M',
+  marital_status: 'S',
+  birth_date: '',
+  nationality: '001',
+  race: '001',
+  religion: '001',
+  customer_status: '01',
+  id_card: '',
+  phone: '',
+  reg_address1: '',
+  reg_address2: '',
+  reg_zipcode: '',
 
-  cur_address1: "",
-  cur_address2: "",
-  cur_zipcode: "",
-  cur_phone: "",
+  spouse_first_name: '',
+  spouse_last_name: '',
+  spouse_birth_date: '',
+  spouse_working: 'Y',
+  spouse_income: 0,
+  children_studying: 0,
+  children_not_studying: 0,
 
-  doc_address1: "",
-  doc_address2: "",
-  doc_zipcode: "",
-  doc_phone: "",
+  employment_type: 'P',
+  occupation_code: '001',
+  position: '001',
+  business_type: '001',
+  salary: 0,
+  bonus: 0,
+  other_income: 0,
+  expenses: 0,
+  workplace_name: '',
+  workplace_address1: '',
+  workplace_address2: '',
+  workplace_zipcode: '',
+  workplace_phone: '',
+  hire_date: '',
 
-  occupation: "",
-  position: "",
-  salary: 0.0,
-  other_income: 0.0,
-  expenses: 0.0,
-  workplace_name: "",
-  workplace_address1: "",
-  workplace_address2: "",
-  workplace_zipcode: "",
-  workplace_phone: "",
+  id_cards: [],
 
-  spouse_name: "",
-  spouse_workplace: "",
-  spouse_phone: "",
+  cur_address1: '',
+  cur_address2: '',
+  cur_zipcode: '',
+  cur_phone: '',
+  residence_start_date: '',
+  residence_status: '1',
+  monthly_rent: 0,
+  doc_address1: '',
+  doc_address2: '',
+  doc_zipcode: '',
+  doc_phone: '',
 
-  customer_name_thai: "",
-  orders_history: [],
+  vehicle_purpose: '001',
+  vehicle_brand: '001',
+  leasing_company: '',
+  monthly_installment: 0,
+  credit_card_code: '',
+  reference_person: '',
+  reference_relation: '001',
+  reference_address1: '',
+  reference_address2: '',
+  reference_phone: '',
+};
+
+function calcDurationText(dmyStr: string): { years: number; months: number; days: number } | null {
+  if (!dmyStr) return null;
+  const clean = dmyStr.trim().replace(/-/g, '/').replace(/\./g, '/');
+  const parts = clean.split('/');
+  if (parts.length !== 3) return null;
+  const dd = parseInt(parts[0], 10);
+  const mm = parseInt(parts[1], 10);
+  let yy = parseInt(parts[2], 10);
+  if (isNaN(dd) || isNaN(mm) || isNaN(yy)) return null;
+
+  const now = new Date();
+  const currentCE = now.getFullYear();
+  const currentBE = currentCE + 543;
+
+  let birthYearBE = yy;
+  if (yy < 100) {
+    const cur2d = currentBE % 100;
+    birthYearBE = yy <= cur2d ? 2500 + yy : 2400 + yy;
+  } else if (yy < 2400) {
+    birthYearBE = yy + 543;
+  }
+  const birthYearCE = birthYearBE - 543;
+  const birthDate = new Date(birthYearCE, mm - 1, dd);
+  if (isNaN(birthDate.getTime()) || birthDate > now) return null;
+
+  let years = now.getFullYear() - birthDate.getFullYear();
+  let months = now.getMonth() - birthDate.getMonth();
+  let days = now.getDate() - birthDate.getDate();
+
+  if (days < 0) {
+    months -= 1;
+    const prevMonth = new Date(now.getFullYear(), now.getMonth(), 0);
+    days += prevMonth.getDate();
+  }
+  if (months < 0) {
+    years -= 1;
+    months += 12;
+  }
+  return { years: Math.max(0, years), months: Math.max(0, months), days: Math.max(0, days) };
 }
 
-export default function CRM110CPage() {
-  const router = useRouter()
+export default function CRM110CCustomerMasterPage() {
+  const router = useRouter();
+  const [items, setItems] = useState<CarCustomerItem[]>([]);
+  const [total, setTotal] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const [lookups, setLookups] = useState<MasterLookups>(DEFAULT_LOOKUPS);
 
-  // Data & State
-  const [customers, setCustomers] = useState<CustomerListItem[]>([])
-  const [totalRecords, setTotalRecords] = useState(0)
-  const [isLoading, setIsLoading] = useState(true)
-  const [errorMsg, setErrorMsg] = useState<string | null>(null)
-  const [successMsg, setSuccessMsg] = useState<string | null>(null)
-
-  // Filters
-  const [searchQuery, setSearchQuery] = useState("")
-  const [filterType, setFilterType] = useState<string>("ALL")
-  const [filterStatus, setFilterStatus] = useState<string>("ALL")
-
-  // Selected Row & Pagination (PAGE_SIZE = 10 per Rule 12)
-  const PAGE_SIZE = 10
-  const [currentPage, setCurrentPage] = useState<number>(1)
-  const [selectedIndex, setSelectedIndex] = useState<number>(0)
-
-  const totalPages = Math.max(1, Math.ceil(customers.length / PAGE_SIZE))
-  const paginatedCustomers = useMemo(() => {
-    const start = (currentPage - 1) * PAGE_SIZE
-    return customers.slice(start, start + PAGE_SIZE)
-  }, [customers, currentPage])
+  // Screen 1 Filters
+  const [companyFilter, setCompanyFilter] = useState('99');
+  const [branchFilter, setBranchFilter] = useState('00');
+  const [search, setSearch] = useState('');
+  const [customerType, setCustomerType] = useState('ALL');
+  const [statusFilter, setStatusFilter] = useState('ALL');
+  const [selectedIndex, setSelectedIndex] = useState(0);
+  const [page, setPage] = useState(1);
 
   // Modal State
-  const [isModalOpen, setIsModalOpen] = useState(false)
-  const [modalMode, setModalMode] = useState<"CREATE" | "EDIT">("CREATE")
-  const [activeTab, setActiveTab] = useState<number>(1)
-  const [formData, setFormData] = useState<CustomerDetail>(EMPTY_FORM)
-  const [isSaving, setIsSaving] = useState(false)
-  const [modalError, setModalError] = useState<string | null>(null)
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [modalMode, setModalMode] = useState<'create' | 'edit'>('create');
+  const [activeTab, setActiveTab] = useState<1 | 2 | 3 | 4 | 5 | 6 | 7>(1);
+  const [formData, setFormData] = useState<CustomerFormData>(EMPTY_FORM);
+  const [ordersHistory, setOrdersHistory] = useState<OrderHistoryItem[]>([]);
+  const [saving, setSaving] = useState(false);
+  const [generatingCode, setGeneratingCode] = useState(false);
+  const [toast, setToast] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
-  // Fetch Customers List
-  const fetchCustomers = useCallback(async () => {
-    setIsLoading(true)
-    setErrorMsg(null)
-    try {
-      const params = new URLSearchParams()
-      if (searchQuery.trim()) params.append("search", searchQuery.trim())
-      if (filterType !== "ALL") params.append("customer_type", filterType)
-      if (filterStatus !== "ALL") params.append("status", filterStatus)
-      params.append("limit", "500")
+  // Subfile Form State for Tab 4 (BIKECI ID Cards)
+  const [newCard, setNewCard] = useState<CarIdCardItem>({
+    seq: 1,
+    status: 'A',
+    card_code: '001',
+    card_no: '',
+    issue_date: '',
+    expire_date: '',
+    issue_place: '',
+  });
+  const [editingCardIdx, setEditingCardIdx] = useState<number | null>(null);
 
-      const res = await fetch(`/api/v1/car/customers?${params.toString()}`)
-      if (!res.ok) throw new Error(`HTTP Error ${res.status}`)
-      const json = await res.json()
-      setCustomers(json.items || [])
-      setTotalRecords(json.total || 0)
-      setCurrentPage(1)
-      setSelectedIndex(0)
-    } catch (err: any) {
-      console.error(err)
-      setErrorMsg("ไม่สามารถดึงข้อมูลประวัติลูกค้าได้: " + (err.message || "เกิดข้อผิดพลาด"))
-    } finally {
-      setIsLoading(false)
-    }
-  }, [searchQuery, filterType, filterStatus])
+  const showToast = (type: 'success' | 'error', text: string) => {
+    setToast({ type, text });
+    setTimeout(() => setToast(null), 3500);
+  };
 
   useEffect(() => {
-    fetchCustomers()
-  }, [fetchCustomers])
-
-  // Open Create Modal
-  const handleOpenCreateModal = () => {
-    setModalMode("CREATE")
-    setFormData(EMPTY_FORM)
-    setActiveTab(1)
-    setModalError(null)
-    setIsModalOpen(true)
-  }
-
-  // Open Edit Modal
-  const handleOpenEditModal = async (cno: number) => {
-    setModalMode("EDIT")
-    setActiveTab(1)
-    setModalError(null)
-    setIsLoading(true)
-    try {
-      const res = await fetch(`/api/v1/car/customers/${cno}`)
-      if (!res.ok) throw new Error("ไม่สามารถโหลดรายละเอียดลูกค้าได้")
-      const data = await res.json()
-      setFormData(data)
-      setIsModalOpen(true)
-    } catch (err: any) {
-      setErrorMsg(err.message || "เกิดข้อผิดพลาดในการโหลดข้อมูลลูกค้า")
-    } finally {
-      setIsLoading(false)
-    }
-  }
-
-  // Save Customer (Create or Update)
-  const handleSaveCustomer = async () => {
-    setModalError(null)
-    if (!formData.first_name.trim()) {
-      setModalError("กรุณาระบุชื่อลูกค้า")
-      setActiveTab(1)
-      return
-    }
-
-    setIsSaving(true)
-    try {
-      const isEdit = modalMode === "EDIT"
-      const url = isEdit ? `/api/v1/car/customers/${formData.customer_no}` : "/api/v1/car/customers"
-      const method = isEdit ? "PUT" : "POST"
-
-      const res = await fetch(url, {
-        method,
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(formData),
+    fetch(`${API_BASE}/api/v1/car/master-lookups`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data) {
+          setLookups((prev) => ({
+            CM: data.CM?.length ? data.CM : prev.CM,
+            BN: data.BN?.length ? data.BN : prev.BN,
+            PE: data.PE?.length ? data.PE : prev.PE,
+            NA: data.NA?.length ? data.NA : prev.NA,
+            NT: data.NT?.length ? data.NT : prev.NT,
+            RL: data.RL?.length ? data.RL : prev.RL,
+            ST: data.ST?.length ? data.ST : prev.ST,
+            OC: data.OC?.length ? data.OC : prev.OC,
+            PS: data.PS?.length ? data.PS : prev.PS,
+            BU: data.BU?.length ? data.BU : prev.BU,
+            CR: data.CR?.length ? data.CR : prev.CR,
+            OB: data.OB?.length ? data.OB : prev.OB,
+            BD: data.BD?.length ? data.BD : prev.BD,
+            BK: data.BK?.length ? data.BK : prev.BK,
+            RT: data.RT?.length ? data.RT : prev.RT,
+          }));
+        }
       })
+      .catch(() => {});
+  }, []);
 
-      const json = await res.json()
-      if (!res.ok) throw new Error(json.detail || "เกิดข้อผิดพลาดในการบันทึกข้อมูล")
-
-      setIsModalOpen(false)
-      setSuccessMsg(json.message || "บันทึกข้อมูลลูกค้าเรียบร้อยแล้ว")
-      setTimeout(() => setSuccessMsg(null), 4000)
-      fetchCustomers()
-    } catch (err: any) {
-      setModalError(err.message || "เกิดข้อผิดพลาดในการบันทึก")
-    } finally {
-      setIsSaving(false)
-    }
-  }
-
-  // Toggle status (Active / Inactive)
-  const handleToggleStatus = async (cno: number) => {
+  const fetchCustomers = useCallback(async () => {
+    setLoading(true);
     try {
-      const res = await fetch(`/api/v1/car/customers/${cno}`, { method: "DELETE" })
-      const json = await res.json()
-      if (!res.ok) throw new Error(json.detail || "ไม่สามารถเปลี่ยนสถานะได้")
-      setSuccessMsg(json.message)
-      setTimeout(() => setSuccessMsg(null), 3000)
-      fetchCustomers()
-    } catch (err: any) {
-      setErrorMsg(err.message || "เกิดข้อผิดพลาดในการเปลี่ยนสถานะ")
-    }
-  }
+      const params = new URLSearchParams();
+      if (companyFilter) params.set('company_code', companyFilter);
+      if (branchFilter) params.set('branch_code', branchFilter);
+      if (search.trim()) params.set('search', search.trim());
+      if (customerType !== 'ALL') params.set('customer_type', customerType);
+      if (statusFilter !== 'ALL') params.set('status', statusFilter);
+      params.set('limit', '500');
 
-  // Copy Registered Address to Current Address
-  const copyRegToCurrent = () => {
+      const res = await fetch(`${API_BASE}/api/v1/car/customers?${params.toString()}`);
+      if (!res.ok) throw new Error('Failed to load customers');
+      const data = await res.json();
+      setItems(data.items || []);
+      setTotal(data.total || 0);
+      setSelectedIndex(0);
+      setPage(1);
+    } catch (err) {
+      console.error(err);
+      showToast('error', 'ไม่สามารถโหลดข้อมูลทะเบียนลูกค้าได้');
+    } finally {
+      setLoading(false);
+    }
+  }, [companyFilter, branchFilter, search, customerType, statusFilter]);
+
+  useEffect(() => {
+    fetchCustomers();
+  }, [fetchCustomers]);
+
+  const totalPages = Math.max(1, Math.ceil(items.length / PAGE_SIZE));
+  const pagedItems = items.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+
+  const openCreateModal = () => {
+    setModalMode('create');
+    setFormData({
+      ...EMPTY_FORM,
+      company_code: companyFilter || '99',
+      branch_code: branchFilter || '00',
+    });
+    setOrdersHistory([]);
+    setNewCard({
+      seq: 1,
+      status: 'A',
+      card_code: '001',
+      card_no: '',
+      issue_date: '',
+      expire_date: '',
+      issue_place: '',
+    });
+    setEditingCardIdx(null);
+    setActiveTab(1);
+    setIsModalOpen(true);
+  };
+
+  const handleGenerateNextCode = async () => {
+    if (modalMode === 'edit') return;
+    setGeneratingCode(true);
+    try {
+      const params = new URLSearchParams({
+        company_code: formData.company_code || '99',
+        branch_code: formData.branch_code || '00',
+      });
+      const res = await fetch(`${API_BASE}/api/v1/car/customers/next-code?${params.toString()}`);
+      if (!res.ok) throw new Error('Failed to generate next customer code');
+      const d = await res.json();
+      if (d.customer_no) {
+        setFormData((prev) => ({ ...prev, customer_no: String(d.customer_no) }));
+        showToast('success', `สร้างรหัสลูกค้าอัตโนมัติ: ${d.customer_no}`);
+      }
+    } catch (err) {
+      console.error(err);
+      showToast('error', 'ไม่สามารถสร้างรหัสลูกค้าอัตโนมัติได้');
+    } finally {
+      setGeneratingCode(false);
+    }
+  };
+
+  const openEditModal = async (customer: CarCustomerItem) => {
+    setModalMode('edit');
+    setActiveTab(1);
+    setEditingCardIdx(null);
+    try {
+      const res = await fetch(`${API_BASE}/api/v1/car/customers/${customer.customer_no}`);
+      if (!res.ok) throw new Error('Failed to fetch detail');
+      const d = await res.json();
+      setFormData({
+        customer_no: String(d.customer_no || customer.customer_no),
+        entity_type: d.entity_type || '1',
+        prefix: d.prefix || '1',
+        first_name: d.first_name || '',
+        last_name: d.last_name || '',
+        company_code: d.company_code || '99',
+        branch_code: d.branch_code || '00',
+        status: d.status || 'A',
+        gender: d.gender || 'M',
+        marital_status: d.marital_status || 'S',
+        birth_date: d.birth_date || '',
+        nationality: d.nationality === 'THA' ? '001' : d.nationality || '001',
+        race: d.race === 'THA' ? '001' : d.race || '001',
+        religion: d.religion || '001',
+        customer_status: d.customer_status || '01',
+        id_card: d.id_card || '',
+        phone: d.phone || '',
+        reg_address1: d.reg_address1 || '',
+        reg_address2: d.reg_address2 || '',
+        reg_zipcode: d.reg_zipcode || '',
+
+        spouse_first_name: d.spouse_first_name || d.spouse_name || '',
+        spouse_last_name: d.spouse_last_name || '',
+        spouse_birth_date: d.spouse_birth_date || '',
+        spouse_working: d.spouse_working || 'Y',
+        spouse_income: Number(d.spouse_income || 0),
+        children_studying: Number(d.children_studying || 0),
+        children_not_studying: Number(d.children_not_studying || 0),
+
+        employment_type: d.employment_type || 'P',
+        occupation_code: d.occupation_code || '001',
+        position: d.position || '001',
+        business_type: d.business_type || d.occupation || '001',
+        salary: Number(d.salary || 0),
+        bonus: Number(d.bonus || 0),
+        other_income: Number(d.other_income || 0),
+        expenses: Number(d.expenses || 0),
+        workplace_name: d.workplace_name || '',
+        workplace_address1: d.workplace_address1 || '',
+        workplace_address2: d.workplace_address2 || '',
+        workplace_zipcode: d.workplace_zipcode || '',
+        workplace_phone: d.workplace_phone || '',
+        hire_date: d.hire_date || '',
+
+        id_cards: Array.isArray(d.id_cards) ? d.id_cards : [],
+
+        cur_address1: d.cur_address1 || '',
+        cur_address2: d.cur_address2 || '',
+        cur_zipcode: d.cur_zipcode || '',
+        cur_phone: d.cur_phone || '',
+        residence_start_date: d.residence_start_date || '',
+        residence_status: d.residence_status || '1',
+        monthly_rent: Number(d.monthly_rent || 0),
+        doc_address1: d.doc_address1 || '',
+        doc_address2: d.doc_address2 || '',
+        doc_zipcode: d.doc_zipcode || '',
+        doc_phone: d.doc_phone || '',
+
+        vehicle_purpose: d.vehicle_purpose || '001',
+        vehicle_brand: d.vehicle_brand || '001',
+        leasing_company: d.leasing_company || '',
+        monthly_installment: Number(d.monthly_installment || 0),
+        credit_card_code: d.credit_card_code || '',
+        reference_person: d.reference_person || '',
+        reference_relation: d.reference_relation || '001',
+        reference_address1: d.reference_address1 || '',
+        reference_address2: d.reference_address2 || '',
+        reference_phone: d.reference_phone || '',
+      });
+      setOrdersHistory(d.orders_history || []);
+      setIsModalOpen(true);
+    } catch (err) {
+      console.error(err);
+      showToast('error', 'ไม่สามารถดึงรายละเอียดข้อมูลลูกค้าได้');
+    }
+  };
+
+  // Keyboard navigation
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (isModalOpen) {
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          setIsModalOpen(false);
+        } else if (e.key === 'F4' && modalMode === 'create') {
+          e.preventDefault();
+          handleGenerateNextCode();
+        }
+        return;
+      }
+
+      if (e.key === 'F1') {
+        e.preventDefault();
+        openCreateModal();
+      } else if (e.key === 'F3') {
+        e.preventDefault();
+        router.push('/car-sales');
+      } else if (e.key === 'F5') {
+        e.preventDefault();
+        if (pagedItems[selectedIndex]) openEditModal(pagedItems[selectedIndex]);
+      } else if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        setSelectedIndex((prev) => Math.min(prev + 1, Math.max(0, pagedItems.length - 1)));
+      } else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        setSelectedIndex((prev) => Math.max(prev - 1, 0));
+      } else if (
+        e.key === 'Enter' &&
+        document.activeElement?.tagName !== 'INPUT' &&
+        document.activeElement?.tagName !== 'SELECT'
+      ) {
+        e.preventDefault();
+        if (pagedItems[selectedIndex]) openEditModal(pagedItems[selectedIndex]);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isModalOpen, pagedItems, selectedIndex, modalMode, router]);
+
+  const handleCopyRegToCur = () => {
     setFormData((prev) => ({
       ...prev,
       cur_address1: prev.reg_address1,
       cur_address2: prev.reg_address2,
       cur_zipcode: prev.reg_zipcode,
       cur_phone: prev.phone,
-    }))
-  }
+    }));
+    showToast('success', 'คัดลอกที่อยู่ตามบัตรประชาชนมายังที่อยู่ปัจจุบันแล้ว');
+  };
 
-  // Copy Registered Address to Delivery Address
-  const copyRegToDelivery = () => {
+  const handleCopyCurToDoc = () => {
     setFormData((prev) => ({
       ...prev,
-      doc_address1: prev.reg_address1,
-      doc_address2: prev.reg_address2,
-      doc_zipcode: prev.reg_zipcode,
-      doc_phone: prev.phone,
-    }))
-  }
+      doc_address1: prev.cur_address1 || prev.reg_address1,
+      doc_address2: prev.cur_address2 || prev.reg_address2,
+      doc_zipcode: prev.cur_zipcode || prev.reg_zipcode,
+      doc_phone: prev.cur_phone || prev.phone,
+    }));
+    showToast('success', 'คัดลอกที่อยู่ปัจจุบันมายังที่อยู่จัดส่งเอกสารแล้ว');
+  };
 
-  // Keyboard Shortcuts (F1, F3, F5, F9, Esc, Enter)
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      // If modal is open
-      if (isModalOpen) {
-        if (e.key === "Escape") {
-          e.preventDefault()
-          setIsModalOpen(false)
-        }
-        return
-      }
+  const handleSaveCardRow = () => {
+    if (!newCard.card_no.trim()) {
+      showToast('error', 'กรุณาระบุหมายเลขบัตร');
+      return;
+    }
+    const cardTypeObj = lookups.CR.find((c) => c.code === newCard.card_code);
+    const cardEntry: CarIdCardItem = {
+      ...newCard,
+      card_no: newCard.card_no.trim(),
+      card_type_name: cardTypeObj?.name || 'บัตรประจำตัว',
+    };
 
-      if (e.key === "F1") {
-        e.preventDefault()
-        handleOpenCreateModal()
-      } else if (e.key === "F3") {
-        e.preventDefault()
-        router.push("/car-sales")
-      } else if (e.key === "F5") {
-        e.preventDefault()
-        const target = customers[selectedIndex] || customers[0]
-        if (target) handleOpenEditModal(target.customer_no)
-      } else if (e.key === "F9") {
-        e.preventDefault()
-        const target = customers[selectedIndex] || customers[0]
-        if (target) handleToggleStatus(target.customer_no)
-      } else if (e.key === "ArrowDown") {
-        e.preventDefault()
-        setSelectedIndex((prev) => (prev < customers.length - 1 ? prev + 1 : prev))
-      } else if (e.key === "ArrowUp") {
-        e.preventDefault()
-        setSelectedIndex((prev) => (prev > 0 ? prev - 1 : 0))
-      } else if (e.key === "Enter") {
-        const target = customers[selectedIndex]
-        if (target) {
-          e.preventDefault()
-          handleOpenEditModal(target.customer_no)
+    setFormData((prev) => {
+      const updated = [...prev.id_cards];
+      if (editingCardIdx !== null && editingCardIdx >= 0 && editingCardIdx < updated.length) {
+        updated[editingCardIdx] = { ...cardEntry, seq: editingCardIdx + 1 };
+      } else {
+        const existingIdx = updated.findIndex((c) => c.card_code === cardEntry.card_code);
+        if (existingIdx >= 0) {
+          updated[existingIdx] = { ...cardEntry, seq: existingIdx + 1 };
+        } else {
+          updated.push({ ...cardEntry, seq: updated.length + 1 });
         }
       }
+      const primary001 = updated.find((c) => c.card_code === '001');
+      return {
+        ...prev,
+        id_cards: updated,
+        id_card: primary001 ? primary001.card_no : prev.id_card,
+      };
+    });
+
+    setNewCard({
+      seq: 1,
+      status: 'A',
+      card_code: '001',
+      card_no: '',
+      issue_date: '',
+      expire_date: '',
+      issue_place: '',
+    });
+    setEditingCardIdx(null);
+  };
+
+  const handleEditCardRow = (idx: number) => {
+    const target = formData.id_cards[idx];
+    if (!target) return;
+    setNewCard({ ...target });
+    setEditingCardIdx(idx);
+  };
+
+  const handleDeleteCardRow = (idx: number) => {
+    setFormData((prev) => {
+      const updated = prev.id_cards
+        .filter((_, i) => i !== idx)
+        .map((c, i) => ({ ...c, seq: i + 1 }));
+      const primary001 = updated.find((c) => c.card_code === '001');
+      return {
+        ...prev,
+        id_cards: updated,
+        id_card: primary001 ? primary001.card_no : '',
+      };
+    });
+    if (editingCardIdx === idx) setEditingCardIdx(null);
+  };
+
+  const handleSave = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!formData.first_name.trim()) {
+      showToast('error', 'กรุณาระบุชื่อลูกค้า');
+      return;
     }
 
-    window.addEventListener("keydown", handleKeyDown)
-    return () => window.removeEventListener("keydown", handleKeyDown)
-  }, [isModalOpen, customers, selectedIndex, router])
+    setSaving(true);
+    try {
+      const payload = {
+        ...formData,
+        customer_no: formData.customer_no ? parseInt(formData.customer_no, 10) : null,
+        occupation: formData.business_type,
+      };
 
-  // Export CSV
-  const handleExportCSV = () => {
-    if (!customers.length) return
-    const headers = ["รหัสลูกค้า,ประเภท,ชื่อ-นามสกุล,เลขบัตรประชาชน,เบอร์โทร,ที่อยู่,อาชีพ,สถานะ"]
-    const rows = customers.map((c) =>
-      [
-        `"${c.customer_code}"`,
-        `"${c.customer_type}"`,
-        `"${c.customer_name_thai}"`,
-        `"${c.tax_id}"`,
-        `"${c.telephone}"`,
-        `"${c.address_line1.replace(/"/g, '""')}"`,
-        `"${c.occupation}"`,
-        `"${c.status === "A" ? "ใช้งาน" : "ยกเลิก"}"`,
-      ].join(",")
-    )
-    const blob = new Blob(["\uFEFF" + headers.concat(rows).join("\n")], { type: "text/csv;charset=utf-8;" })
-    const link = document.createElement("a")
-    link.href = URL.createObjectURL(blob)
-    link.download = `customer_profile_crm110_${new Date().toISOString().slice(0, 10)}.csv`
-    link.click()
-  }
+      const url =
+        modalMode === 'create'
+          ? `${API_BASE}/api/v1/car/customers`
+          : `${API_BASE}/api/v1/car/customers/${formData.customer_no}`;
+      const method = modalMode === 'create' ? 'POST' : 'PUT';
+
+      const res = await fetch(url, {
+        method,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.detail || 'บันทึกข้อมูลไม่สำเร็จ');
+
+      showToast('success', data.message || 'บันทึกข้อมูลลูกค้าเรียบร้อยแล้ว');
+      setIsModalOpen(false);
+      fetchCustomers();
+    } catch (err: any) {
+      showToast('error', err.message || 'เกิดข้อผิดพลาดในการบันทึกข้อมูล');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const birthAge = calcDurationText(formData.birth_date);
+  const spouseAge = calcDurationText(formData.spouse_birth_date);
+  const workTenure = calcDurationText(formData.hire_date);
+
+  const selectedCompanyObj = lookups.CM.find((c) => c.code === formData.company_code) || {
+    code: '99',
+    name: 'บ.ระยองอีซูซุเซลส์ จก.',
+  };
+  const selectedBranchObj = lookups.BN.find((b) => b.code === formData.branch_code) || {
+    code: '00',
+    name: 'สำนักงานใหญ่',
+  };
 
   return (
-    <div className="h-[calc(100vh-3.25rem)] flex flex-col bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-100 overflow-hidden text-xs">
-      {/* ── TOP HEADER (Zero-Action Clean Header) ── */}
-      <header className="bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-4 py-2 flex items-center justify-between shrink-0 shadow-xs">
-        <div className="flex items-center gap-2.5">
-          <div className="bg-red-700 text-white px-2 py-1 rounded font-mono font-bold text-[11px] leading-none">
+    <div className="flex flex-col min-h-[calc(100vh-4rem)] bg-slate-50/50 dark:bg-slate-950 p-4 md:p-6 space-y-4">
+      {/* Toast Notification */}
+      {toast && (
+        <div
+          className={`fixed top-5 right-5 z-[9999] flex items-center gap-2.5 px-4 py-3 rounded-xl shadow-lg border text-sm font-medium transition-all ${
+            toast.type === 'success'
+              ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+              : 'bg-rose-50 border-rose-200 text-rose-800'
+          }`}
+        >
+          {toast.type === 'success' ? (
+            <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+          ) : (
+            <AlertCircle className="w-4 h-4 text-rose-600" />
+          )}
+          <span>{toast.text}</span>
+        </div>
+      )}
+
+      {/* Top Header Bar (APM110 / SSM120 Standard) */}
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-5 py-3.5 shadow-sm flex items-center justify-between">
+        <div className="flex items-center gap-3">
+          <span className="bg-red-600 text-white text-xs font-bold px-2.5 py-1 rounded shadow-sm tracking-wide">
             CRM110C
-          </div>
+          </span>
           <div>
-            <h1 className="font-bold text-sm text-slate-900 dark:text-slate-100 leading-tight">
+            <h1 className="text-base md:text-lg font-bold text-slate-900 dark:text-white leading-tight">
               บันทึก/แก้ไข ประวัติลูกค้า
             </h1>
-            <p className="text-[11px] text-slate-500">
-              ทั้งหมด <span className="font-mono font-bold text-slate-800 dark:text-slate-200">{totalRecords}</span> รายการ
+            <p className="text-xs text-slate-500 mt-0.5">
+              ทั้งหมด <strong className="text-slate-800 dark:text-slate-200">{total.toLocaleString()}</strong> รายการ
             </p>
           </div>
         </div>
-      </header>
-
-      {/* ── ALERT NOTIFICATIONS ── */}
-      {successMsg && (
-        <div className="bg-emerald-50 border-b border-emerald-200 text-emerald-800 px-4 py-1.5 flex items-center justify-between shrink-0">
-          <div className="flex items-center gap-2 text-xs font-semibold">
-            <CheckCircle2 className="h-4 w-4 text-emerald-600" />
-            {successMsg}
-          </div>
-          <button onClick={() => setSuccessMsg(null)}>
-            <X className="h-3.5 w-3.5" />
-          </button>
-        </div>
-      )}
-      {errorMsg && (
-        <div className="bg-red-50 border-b border-red-200 text-red-800 px-4 py-1.5 flex items-center justify-between shrink-0">
-          <div className="flex items-center gap-2 text-xs font-semibold">
-            <XCircle className="h-4 w-4 text-red-600" />
-            {errorMsg}
-          </div>
-          <button onClick={() => setErrorMsg(null)}>
-            <X className="h-3.5 w-3.5" />
-          </button>
-        </div>
-      )}
-
-      {/* ── FILTER & SEARCH BAR (SCRN01 Header) ── */}
-      <div className="bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-4 py-2 flex flex-wrap items-center justify-between gap-3 shrink-0">
-        <div className="flex items-center gap-2 flex-1 max-w-xl">
-          <span className="text-xs font-medium text-slate-600 dark:text-slate-400 shrink-0">ค้นหาลูกค้า:</span>
-          <div className="relative flex-1">
-            <Search className="h-3.5 w-3.5 text-slate-400 absolute left-2.5 top-2.5" />
-            <Input
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              maxLength={40}
-              className="h-8 pl-8 text-xs"
-            />
-          </div>
-          {searchQuery && (
-            <Button size="sm" variant="ghost" onClick={() => setSearchQuery("")} className="h-8 text-xs px-2">
-              ล้าง
-            </Button>
-          )}
-        </div>
-
-        <div className="flex items-center gap-2">
-          {/* Entity Type Filter */}
-          <div className="flex items-center gap-1 border border-slate-300 dark:border-slate-700 rounded-md p-0.5 bg-slate-100 dark:bg-slate-800">
-            <button
-              onClick={() => setFilterType("ALL")}
-              className={`px-2 py-1 rounded text-[11px] font-medium transition ${
-                filterType === "ALL" ? "bg-white dark:bg-slate-700 shadow-xs text-red-700 font-bold" : "text-slate-600"
-              }`}
-            >
-              ทั้งหมด
-            </button>
-            <button
-              onClick={() => setFilterType("1")}
-              className={`px-2 py-1 rounded text-[11px] font-medium transition ${
-                filterType === "1" ? "bg-white dark:bg-slate-700 shadow-xs text-red-700 font-bold" : "text-slate-600"
-              }`}
-            >
-              1 — บุคคลทั่วไป
-            </button>
-            <button
-              onClick={() => setFilterType("2")}
-              className={`px-2 py-1 rounded text-[11px] font-medium transition ${
-                filterType === "2" ? "bg-white dark:bg-slate-700 shadow-xs text-red-700 font-bold" : "text-slate-600"
-              }`}
-            >
-              2 — นิติบุคคล
-            </button>
-          </div>
-
-          {/* Status Filter */}
-          <select
-            value={filterStatus}
-            onChange={(e) => setFilterStatus(e.target.value)}
-            className="h-8 text-xs border border-slate-300 dark:border-slate-700 rounded px-2 bg-white dark:bg-slate-800"
-          >
-            <option value="ALL">สถานะ: ทั้งหมด</option>
-            <option value="A">สถานะ: ปกติ</option>
-            <option value="I">สถานะ: ยกเลิก</option>
-          </select>
-        </div>
       </div>
 
-      {/* ── DATA GRID TABLE (TABSFL / Subfile) ── */}
-      <div className="flex-1 overflow-auto bg-white dark:bg-slate-900">
-        <table className="w-full text-left border-collapse border-b border-slate-200 dark:border-slate-800">
-          <thead className="bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-[11px] uppercase tracking-wider sticky top-0 z-10 border-b border-slate-200 dark:border-slate-700">
-            <tr>
-              <th className="py-2 px-2.5 w-12 text-center">#</th>
-              <th className="py-2 px-3 w-24 text-center">สถานะ</th>
-              <th className="py-2 px-3 w-28">รหัสลูกค้า</th>
-              <th className="py-2 px-3 w-28 text-center">ประเภท</th>
-              <th className="py-2 px-4">ชื่อลูกค้า</th>
-              <th className="py-2 px-3 w-36">เลขบัตรประชาชน</th>
-              <th className="py-2 px-3 w-32">เบอร์โทรศัพท์</th>
-              <th className="py-2 px-4">ที่อยู่ตามทะเบียนบ้าน</th>
-              <th className="py-2 px-3 w-28 text-center">วันเกิด</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-100 dark:divide-slate-800 font-sans">
-            {isLoading ? (
-              <tr>
-                <td colSpan={9} className="py-12 text-center text-slate-500">
-                  <RefreshCw className="h-6 w-6 animate-spin mx-auto mb-2 text-slate-400" />
-                  กำลังโหลดข้อมูลทะเบียนลูกค้า...
-                </td>
-              </tr>
-            ) : paginatedCustomers.length === 0 ? (
-              <tr>
-                <td colSpan={9} className="py-12 text-center text-slate-400">
-                  ไม่พบข้อมูลลูกค้าตรงกับเงื่อนไขการค้นหา
-                </td>
-              </tr>
-            ) : (
-              paginatedCustomers.map((c, idx) => {
-                const absIdx = (currentPage - 1) * PAGE_SIZE + idx
-                const isSelected = absIdx === selectedIndex
-                return (
-                  <tr
-                    key={c.customer_no}
-                    onClick={() => setSelectedIndex(absIdx)}
-                    onDoubleClick={() => handleOpenEditModal(c.customer_no)}
-                    title="ดับเบิลคลิกเพื่อดูหรือแก้ไขข้อมูล (F5)"
-                    className={`cursor-pointer transition-colors ${
-                      isSelected
-                        ? "bg-amber-100/90 dark:bg-amber-950/40 border-l-4 border-l-red-600"
-                        : "hover:bg-slate-50/80 dark:hover:bg-slate-800/50"
-                    }`}
-                  >
-                    <td className="py-1.5 px-2.5 text-center text-slate-400 font-mono text-[11px]">
-                      {isSelected ? <span className="text-red-600 font-bold">▶</span> : absIdx + 1}
-                    </td>
-                    <td className="py-1.5 px-3 text-center">
-                      <span
-                        className={
-                          c.status === "A"
-                            ? "bg-emerald-50 text-emerald-700 border-emerald-300 dark:bg-emerald-950/40 dark:text-emerald-400 font-medium px-2 py-0.5 rounded-full border text-[11px]"
-                            : "bg-rose-50 text-rose-700 border-rose-300 dark:bg-rose-950/40 dark:text-rose-400 font-medium px-2 py-0.5 rounded-full border text-[11px]"
-                        }
-                      >
-                        {c.status === "A" ? "ปกติ" : "ยกเลิก"}
-                      </span>
-                    </td>
-                    <td className="py-1.5 px-3 font-mono font-bold text-red-700 dark:text-red-400">
-                      {c.customer_code}
-                    </td>
-                    <td className="py-1.5 px-3 text-center">
-                      <Badge
-                        variant="secondary"
-                        className={`text-[10px] ${
-                          c.entity_type === "2"
-                            ? "bg-purple-50 text-purple-700 border-purple-200"
-                            : "bg-blue-50 text-blue-700 border-blue-200"
-                        }`}
-                      >
-                        {c.customer_type}
-                      </Badge>
-                    </td>
-                    <td className="py-1.5 px-4 font-semibold text-slate-900 dark:text-slate-100">
-                      {c.customer_name_thai}
-                    </td>
-                    <td className="py-1.5 px-3 font-mono text-slate-600 dark:text-slate-300">
-                      {c.tax_id || "-"}
-                    </td>
-                    <td className="py-1.5 px-3 font-mono text-slate-600 dark:text-slate-300">
-                      {c.telephone || "-"}
-                    </td>
-                    <td className="py-1.5 px-4 truncate max-w-[240px] text-slate-500">
-                      {c.address_line1 || "-"}
-                    </td>
-                    <td className="py-1.5 px-3 font-mono text-slate-500 text-center">
-                      {c.birth_date || "-"}
-                    </td>
-                  </tr>
-                )
-              })
-            )}
-          </tbody>
-        </table>
-      </div>
+      {/* Filter Bar (Screen 1 — Company, Branch, Entity Type, Status & Search) */}
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-3.5 shadow-sm space-y-3">
+        {/* Row 1: บริษัท, สาขา, ประเภทบุคคล, สถานะ */}
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="flex items-center gap-2">
+            <span className="text-xs font-medium text-slate-600 dark:text-slate-400 whitespace-nowrap">บริษัท</span>
+            <select
+              value={companyFilter}
+              onChange={(e) => setCompanyFilter(e.target.value)}
+              className="px-3 py-1.5 text-xs font-semibold border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-red-500/20"
+            >
+              {lookups.CM.map((c) => (
+                <option key={c.code} value={c.code}>
+                  {c.code} — {c.name}
+                </option>
+              ))}
+            </select>
+          </div>
 
-      {/* ── PAGINATION BAR (10 rows per page) ── */}
-      <div className="bg-slate-50 dark:bg-slate-900/80 border-t border-slate-200 dark:border-slate-800 px-4 py-1.5 flex items-center justify-between text-xs text-slate-600 dark:text-slate-400 shrink-0">
-        <div>
-          ทั้งหมด <span className="font-mono font-bold text-slate-900 dark:text-slate-100">{customers.length}</span> รายการ (แสดงหน้าละ 10 แถว)
+          <div className="flex items-center gap-2">
+            <span className="text-xs font-medium text-slate-600 dark:text-slate-400 whitespace-nowrap">สาขา</span>
+            <select
+              value={branchFilter}
+              onChange={(e) => setBranchFilter(e.target.value)}
+              className="px-3 py-1.5 text-xs font-semibold border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-red-500/20"
+            >
+              {lookups.BN.map((b) => (
+                <option key={b.code} value={b.code}>
+                  {b.code} — {b.name}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="flex items-center gap-1 bg-slate-100 dark:bg-slate-800 p-1 rounded-lg border border-slate-200 dark:border-slate-700">
+            {[
+              { key: 'ALL', label: 'ทั้งหมด' },
+              { key: '1', label: '1 — บุคคลทั่วไป' },
+              { key: '2', label: '2 — นิติบุคคล' },
+            ].map((tab) => (
+              <button
+                key={tab.key}
+                type="button"
+                onClick={() => setCustomerType(tab.key)}
+                className={`px-3 py-1 text-xs font-semibold rounded-md transition-all ${
+                  customerType === tab.key
+                    ? 'bg-white dark:bg-slate-900 text-red-600 shadow-sm'
+                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900'
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+
+          <div className="flex items-center gap-2 ml-auto">
+            <span className="text-xs font-medium text-slate-600 dark:text-slate-400 whitespace-nowrap">สถานะ</span>
+            <select
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value)}
+              className="px-3 py-1.5 text-xs font-semibold border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-red-500/20"
+            >
+              <option value="ALL">ทั้งหมด</option>
+              <option value="A">ปกติ</option>
+              <option value="I">ยกเลิก</option>
+            </select>
+          </div>
         </div>
-        <div className="flex items-center gap-2">
-          <span>
-            หน้า <span className="font-mono font-bold text-slate-900 dark:text-slate-100">{currentPage}</span> / {totalPages}
-          </span>
-          <div className="flex items-center gap-1">
-            <Button
+
+        {/* Row 2: ค้นหาลูกค้า */}
+        <div className="flex flex-wrap items-center gap-3 pt-2 border-t border-slate-100 dark:border-slate-800">
+          <div className="flex items-center gap-2 flex-1 min-w-[260px]">
+            <span className="text-xs font-medium text-slate-600 dark:text-slate-400 whitespace-nowrap">
+              ค้นหาลูกค้า:
+            </span>
+            <div className="relative flex-1 max-w-md">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                value={search}
+                maxLength={40}
+                onChange={(e) => setSearch(e.target.value)}
+                className="w-full pl-9 pr-4 py-1.5 text-sm border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-red-500/30 focus:border-red-500"
+              />
+            </div>
+            <button
               type="button"
-              variant="outline"
-              size="sm"
-              disabled={currentPage <= 1}
-              onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-              className="h-6 px-2 text-xs"
+              onClick={fetchCustomers}
+              className="px-4 py-1.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-lg shadow-sm transition-colors"
+            >
+              ค้นหา...
+            </button>
+            {(search || customerType !== 'ALL' || statusFilter !== 'ALL') && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSearch('');
+                  setCustomerType('ALL');
+                  setStatusFilter('ALL');
+                }}
+                className="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-semibold rounded-lg transition-colors"
+              >
+                ล้างตัวกรอง
+              </button>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* Main Data Table */}
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-sm overflow-hidden flex-1 flex flex-col">
+        <div className="overflow-x-auto flex-1">
+          <table className="w-full text-left border-collapse">
+            <thead>
+              <tr className="bg-slate-100/80 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-700 text-[11px] font-bold text-slate-600 dark:text-slate-300">
+                <th className="py-2.5 px-3 w-12 text-center">#</th>
+                <th className="py-2.5 px-3 w-24 text-center">สถานะ</th>
+                <th className="py-2.5 px-3 w-28">รหัสลูกค้า</th>
+                <th className="py-2.5 px-3 w-28">ประเภท</th>
+                <th className="py-2.5 px-3 min-w-[180px]">ชื่อ - นามสกุล</th>
+                <th className="py-2.5 px-3 w-36">เลขบัตรประชาชน</th>
+                <th className="py-2.5 px-3 w-32">เบอร์โทรศัพท์</th>
+                <th className="py-2.5 px-3 min-w-[220px]">ที่อยู่ตามบัตรประชาชน</th>
+                <th className="py-2.5 px-3 w-24 text-center">วันเกิด</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-xs">
+              {loading ? (
+                <tr>
+                  <td colSpan={9} className="py-16 text-center text-slate-400">
+                    กำลังโหลดข้อมูลทะเบียนลูกค้า...
+                  </td>
+                </tr>
+              ) : pagedItems.length === 0 ? (
+                <tr>
+                  <td colSpan={9} className="py-16 text-center text-slate-400">
+                    ไม่พบข้อมูลลูกค้าตามเงื่อนไขที่ค้นหา
+                  </td>
+                </tr>
+              ) : (
+                pagedItems.map((item, idx) => {
+                  const isSelected = idx === selectedIndex;
+                  const rowNum = (page - 1) * PAGE_SIZE + idx + 1;
+                  return (
+                    <tr
+                      key={item.customer_no}
+                      onClick={() => setSelectedIndex(idx)}
+                      onDoubleClick={() => openEditModal(item)}
+                      title="ดับเบิลคลิกเพื่อดูหรือแก้ไขข้อมูล (F5)"
+                      className={`cursor-pointer transition-colors ${
+                        isSelected
+                          ? 'bg-red-50/70 dark:bg-red-950/30 text-slate-900 dark:text-white'
+                          : 'hover:bg-slate-50 dark:hover:bg-slate-800/50 text-slate-700 dark:text-slate-300'
+                      }`}
+                    >
+                      <td className="py-2.5 px-3 text-center font-mono text-slate-400">
+                        {isSelected ? <span className="text-red-600 font-bold">▶</span> : rowNum}
+                      </td>
+                      <td className="py-2.5 px-3 text-center">
+                        <span
+                          className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium border ${
+                            item.status === 'A'
+                              ? 'bg-emerald-50 text-emerald-700 border-emerald-300 dark:bg-emerald-950/40 dark:text-emerald-400'
+                              : 'bg-rose-50 text-rose-700 border-rose-300 dark:bg-rose-950/40 dark:text-rose-400'
+                          }`}
+                        >
+                          {item.status === 'A' ? 'ปกติ' : 'ยกเลิก'}
+                        </span>
+                      </td>
+                      <td className="py-2.5 px-3 font-mono font-bold text-red-700 dark:text-red-400">
+                        {item.customer_no}
+                      </td>
+                      <td className="py-2.5 px-3">
+                        <span
+                          className={`inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold border ${
+                            item.entity_type === '2'
+                              ? 'bg-purple-50 text-purple-700 border-purple-200 dark:bg-purple-950/40 dark:text-purple-300'
+                              : 'bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/40 dark:text-blue-300'
+                          }`}
+                        >
+                          {item.customer_type}
+                        </span>
+                      </td>
+                      <td className="py-2.5 px-3 font-semibold text-slate-900 dark:text-white">
+                        {item.customer_name_thai}
+                      </td>
+                      <td className="py-2.5 px-3 font-mono text-slate-600 dark:text-slate-400">
+                        {item.id_card || '—'}
+                      </td>
+                      <td className="py-2.5 px-3 font-mono text-slate-600 dark:text-slate-400">
+                        {item.phone || '—'}
+                      </td>
+                      <td className="py-2.5 px-3 text-slate-600 dark:text-slate-400 truncate max-w-[260px]">
+                        {[item.reg_address1, item.reg_address2].filter(Boolean).join(' ') || '—'}
+                      </td>
+                      <td className="py-2.5 px-3 text-center font-mono text-slate-500">
+                        {item.birth_date || '—'}
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
+
+        {/* Pagination Footer */}
+        <div className="px-4 py-2.5 bg-slate-50 dark:bg-slate-800/60 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between text-xs text-slate-500">
+          <div>
+            ทั้งหมด <strong className="text-slate-800 dark:text-slate-200">{items.length.toLocaleString()}</strong> รายการ (แสดงหน้าละ {PAGE_SIZE} แถว)
+          </div>
+          <div className="flex items-center gap-2">
+            <span>
+              หน้า <strong className="text-slate-800 dark:text-slate-200">{page}</strong> / {totalPages}
+            </span>
+            <button
+              type="button"
+              disabled={page <= 1}
+              onClick={() => {
+                setPage((p) => Math.max(1, p - 1));
+                setSelectedIndex(0);
+              }}
+              className="px-2 py-1 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 disabled:opacity-40"
             >
               &lt;
-            </Button>
-            <Button
+            </button>
+            <button
               type="button"
-              variant="outline"
-              size="sm"
-              disabled={currentPage >= totalPages}
-              onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
-              className="h-6 px-2 text-xs"
+              disabled={page >= totalPages}
+              onClick={() => {
+                setPage((p) => Math.min(totalPages, p + 1));
+                setSelectedIndex(0);
+              }}
+              className="px-2 py-1 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 disabled:opacity-40"
             >
               &gt;
-            </Button>
+            </button>
+          </div>
+        </div>
+
+        {/* Bottom Function Key Bar (APM110 Standard) */}
+        <div className="bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs">
+          <div className="flex items-center gap-3 text-slate-500">
+            <span>(ดับเบิลคลิกแถวในตารางเพื่อดูหรือแก้ไขข้อมูล)</span>
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={openCreateModal}
+              className="flex items-center gap-1.5 px-4 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-lg shadow-sm transition-colors"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>เพิ่มลูกค้าใหม่ (F1)</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => router.push('/car-sales')}
+              className="flex items-center gap-1.5 px-4 py-1.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-semibold rounded-lg border border-slate-200 dark:border-slate-700 transition-colors"
+            >
+              <span>← ออก (F3)</span>
+            </button>
           </div>
         </div>
       </div>
 
-      {/* ── FOOTER BAR (APM110 Standard) ── */}
-      <footer className="bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 shadow-[0_-2px_10px_rgba(0,0,0,0.06)] px-4 py-2 flex items-center justify-between gap-3 text-xs shrink-0 select-none">
-        <div className="flex items-center gap-3 mr-4 min-w-0">
-          <span className="text-slate-500 text-[11px]">
-            (ดับเบิลคลิกแถวในตารางเพื่อดูหรือแก้ไขข้อมูล)
-          </span>
-        </div>
-
-        <div className="flex items-center gap-2 shrink-0">
-          <Button
-            type="button"
-            size="sm"
-            onClick={handleOpenCreateModal}
-            className="bg-emerald-700 hover:bg-emerald-800 text-white text-xs h-8 px-3.5 font-medium shadow-sm flex items-center gap-1.5"
-          >
-            <Plus className="w-3.5 h-3.5" />
-            <span>เพิ่มลูกค้าใหม่ (F1)</span>
-          </Button>
-
-          {/* Global Exit Button on Far Right */}
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => router.push("/car-sales")}
-            className="border-slate-300 text-slate-700 dark:text-slate-300 h-8 px-4 text-xs hover:bg-slate-100"
-          >
-            ← ออก (F3)
-          </Button>
-        </div>
-      </footer>
-
-      {/* ── TABBED MASTER DATA MODAL (CRM110S: ACPNAM, ACPDET, ACPACM, ACPEDT) ── */}
+      {/* 6-Tab Modal (AS/400 CRM110S Complete Blueprint: ACPDET, ACPFML, ACPACM, ACPIDF, ACPGRP, ACPEDT) */}
       {isModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4">
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-2xl w-full max-w-4xl max-h-[90vh] flex flex-col overflow-hidden animate-in fade-in-50 zoom-in-95">
-            {/* Modal Header */}
-            <div className="bg-slate-900 text-white px-5 py-3 flex items-center justify-between shrink-0">
-              <div className="flex items-center gap-2.5">
-                <div className="p-1 bg-red-600 rounded text-white font-mono font-bold text-xs">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-xs p-3 md:p-6 overflow-y-auto">
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl w-full max-w-5xl max-h-[94vh] flex flex-col overflow-hidden">
+            {/* Clean White Modal Header (SSM120 / APM110 Standard) */}
+            <div className="bg-white dark:bg-slate-900 px-5 py-3.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+              <div className="flex items-center gap-2.5 flex-wrap">
+                <span className="bg-red-600 text-white text-xs font-bold px-2.5 py-0.5 rounded">
                   CRM110C
-                </div>
-                <div>
-                  <h2 className="font-bold text-sm text-slate-100 flex items-center gap-2">
-                    {modalMode === "CREATE" ? "เพิ่มทะเบียนลูกค้าใหม่" : `แก้ไขทะเบียนลูกค้า: ${formData.customer_code || formData.customer_no}`}
-                    {modalMode === "EDIT" && (
-                      <Badge className="bg-amber-500/20 text-amber-300 border-amber-400/40 text-[10px]">
-                        โหมดแก้ไข
-                      </Badge>
-                    )}
-                  </h2>
-                </div>
-              </div>
-            </div>
-
-            {/* Modal Error Banner */}
-            {modalError && (
-              <div className="bg-red-50 border-b border-red-200 text-red-800 px-5 py-2 text-xs font-semibold flex items-center gap-2 shrink-0">
-                <XCircle className="h-4 w-4 text-red-600" />
-                {modalError}
-              </div>
-            )}
-
-            {/* ── TABS NAVIGATION BAR ── */}
-            <div className="bg-slate-100 dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 px-5 flex items-center gap-2 shrink-0">
-              <button
-                onClick={() => setActiveTab(1)}
-                className={`flex items-center gap-1.5 py-2.5 px-3 text-xs font-semibold border-b-2 transition ${
-                  activeTab === 1
-                    ? "border-red-600 text-red-700 dark:text-red-400 bg-white dark:bg-slate-900 rounded-t"
-                    : "border-transparent text-slate-500 hover:text-slate-800"
-                }`}
-              >
-                <User className="h-3.5 w-3.5" />
-                แท็บ 1: ข้อมูลทั่วไปและทะเบียนบ้าน
-              </button>
-              <button
-                onClick={() => setActiveTab(2)}
-                className={`flex items-center gap-1.5 py-2.5 px-3 text-xs font-semibold border-b-2 transition ${
-                  activeTab === 2
-                    ? "border-red-600 text-red-700 dark:text-red-400 bg-white dark:bg-slate-900 rounded-t"
-                    : "border-transparent text-slate-500 hover:text-slate-800"
-                }`}
-              >
-                <MapPin className="h-3.5 w-3.5" />
-                แท็บ 2: ที่อยู่ปัจจุบันและจัดส่งเอกสาร
-              </button>
-              <button
-                onClick={() => setActiveTab(3)}
-                className={`flex items-center gap-1.5 py-2.5 px-3 text-xs font-semibold border-b-2 transition ${
-                  activeTab === 3
-                    ? "border-red-600 text-red-700 dark:text-red-400 bg-white dark:bg-slate-900 rounded-t"
-                    : "border-transparent text-slate-500 hover:text-slate-800"
-                }`}
-              >
-                <Briefcase className="h-3.5 w-3.5" />
-                แท็บ 3: อาชีพ การเงิน และคู่สมรส
-              </button>
-              {modalMode === "EDIT" && (
-                <button
-                  onClick={() => setActiveTab(4)}
-                  className={`flex items-center gap-1.5 py-2.5 px-3 text-xs font-semibold border-b-2 transition ${
-                    activeTab === 4
-                      ? "border-red-600 text-red-700 dark:text-red-400 bg-white dark:bg-slate-900 rounded-t"
-                      : "border-transparent text-slate-500 hover:text-slate-800"
+                </span>
+                <h2 className="text-base font-bold text-slate-900 dark:text-white">
+                  {modalMode === 'create'
+                    ? 'เพิ่มประวัติลูกค้าใหม่'
+                    : `แก้ไขประวัติลูกค้า: ${formData.customer_no}`}
+                </h2>
+                <span
+                  className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full border ${
+                    modalMode === 'create'
+                      ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                      : 'bg-amber-50 text-amber-700 border-amber-200'
                   }`}
                 >
-                  <Car className="h-3.5 w-3.5" />
-                  แท็บ 4: ประวัติสั่งจองรถยนต์ ({formData.orders_history?.length || 0})
-                </button>
-              )}
+                  {modalMode === 'create' ? 'โหมดเพิ่มข้อมูล' : 'โหมดแก้ไข'}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsModalOpen(false)}
+                className="text-slate-400 hover:text-slate-700 dark:hover:text-white p-1 rounded-lg transition-colors"
+              >
+                <X className="w-5 h-5" />
+              </button>
             </div>
 
-            {/* ── MODAL TAB CONTENT BODY ── */}
-            <div className="flex-1 overflow-y-auto p-5 space-y-4">
-              {/* ──────── TAB 1: ข้อมูลทั่วไปและทะเบียนบ้าน (ACPNAM, ACPDET) ──────── */}
-              {activeTab === 1 && (
-                <div className="space-y-4">
-                  {/* Primary Key & Identification Box */}
-                  <div className="border border-slate-200 rounded-lg p-4 bg-slate-50/50 dark:bg-slate-800/40 space-y-3">
-                    <h3 className="font-bold text-slate-900 dark:text-slate-100 flex items-center gap-1.5 border-b pb-2">
-                      <CreditCard className="h-4 w-4 text-red-600" />
-                      รหัสลูกค้าและประเภทบุคคล (Customer Classification)
-                    </h3>
+            {/* Persistent Customer Identity Header (AS/400 ACPNO + ACPNAM) */}
+            <div className="bg-slate-50/90 dark:bg-slate-800/60 px-5 py-3 border-b border-slate-200 dark:border-slate-800 space-y-2.5">
+              {/* Row 1: บริษัท, สาขา, ประเภทบุคคล, รหัสลูกค้า, สถานะรายการ */}
+              <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
+                <div className="md:col-span-3">
+                  <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
+                    บริษัท
+                  </label>
+                  {modalMode === 'edit' ? (
+                    <input
+                      type="text"
+                      disabled
+                      value={`${selectedCompanyObj.code} — ${selectedCompanyObj.name}`}
+                      className="w-full px-3 py-1.5 text-xs border border-slate-300 dark:border-slate-700 rounded-lg bg-slate-100 dark:bg-slate-800 text-red-700 dark:text-red-400 font-bold [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                    />
+                  ) : (
+                    <select
+                      value={formData.company_code}
+                      onChange={(e) => setFormData({ ...formData, company_code: e.target.value })}
+                      className="w-full px-3 py-1.5 text-xs font-semibold border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800"
+                    >
+                      {lookups.CM.map((c) => (
+                        <option key={c.code} value={c.code}>
+                          {c.code} — {c.name}
+                        </option>
+                      ))}
+                    </select>
+                  )}
+                </div>
 
-                    <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
-                      <div>
-                        <label className="font-medium text-slate-700 dark:text-slate-300 block mb-1">
-                          รหัสลูกค้า
-                        </label>
-                        {modalMode === "EDIT" ? (
-                          <Input
-                            disabled
-                            value={formData.customer_code || formData.customer_no}
-                            className="h-8 font-mono font-bold text-red-700 dark:text-red-400 bg-slate-100 border-slate-300 [&:disabled]:[-webkit-text-fill-color:currentColor]"
-                          />
-                        ) : (
-                          <Input
-                            maxLength={5}
-                            value={formData.customer_no > 0 ? String(formData.customer_no) : ""}
-                            onChange={(e) => {
-                              const digits = e.target.value.replace(/\D/g, "")
-                              setFormData((prev) => ({ ...prev, customer_no: digits ? parseInt(digits, 10) : 0 }))
-                            }}
-                            className="h-8 font-mono font-bold"
-                          />
-                        )}
-                      </div>
+                <div className="md:col-span-3">
+                  <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
+                    สาขา
+                  </label>
+                  {modalMode === 'edit' ? (
+                    <input
+                      type="text"
+                      disabled
+                      value={`${selectedBranchObj.code} — ${selectedBranchObj.name}`}
+                      className="w-full px-3 py-1.5 text-xs border border-slate-300 dark:border-slate-700 rounded-lg bg-slate-100 dark:bg-slate-800 text-red-700 dark:text-red-400 font-bold [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                    />
+                  ) : (
+                    <select
+                      value={formData.branch_code}
+                      onChange={(e) => setFormData({ ...formData, branch_code: e.target.value })}
+                      className="w-full px-3 py-1.5 text-xs font-semibold border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800"
+                    >
+                      {lookups.BN.map((b) => (
+                        <option key={b.code} value={b.code}>
+                          {b.code} — {b.name}
+                        </option>
+                      ))}
+                    </select>
+                  )}
+                </div>
 
-                      <div>
-                        <label className="font-medium text-slate-700 dark:text-slate-300 block mb-1">
-                          ประเภทลูกค้า
-                        </label>
-                        <div className="flex rounded-md border border-slate-300 p-0.5 bg-white">
-                          <button
-                            type="button"
-                            onClick={() => setFormData((prev) => ({ ...prev, entity_type: "1" }))}
-                            className={`flex-1 py-1 rounded text-xs font-semibold transition ${
-                              formData.entity_type === "1" ? "bg-red-700 text-white" : "text-slate-600"
-                            }`}
-                          >
-                            1 — บุคคลทั่วไป
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setFormData((prev) => ({ ...prev, entity_type: "2" }))}
-                            className={`flex-1 py-1 rounded text-xs font-semibold transition ${
-                              formData.entity_type === "2" ? "bg-red-700 text-white" : "text-slate-600"
-                            }`}
-                          >
-                            2 — นิติบุคคล
-                          </button>
-                        </div>
-                      </div>
-
-                      <div>
-                        <label className="font-medium text-slate-700 dark:text-slate-300 block mb-1">
-                          คำนำหน้าชื่อ
-                        </label>
-                        <select
-                          value={formData.prefix}
-                          onChange={(e) => setFormData((prev) => ({ ...prev, prefix: e.target.value }))}
-                          className="h-8 w-full border border-slate-300 rounded px-2 text-xs bg-white dark:bg-slate-800"
+                <div className="md:col-span-3">
+                  <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
+                    ประเภทบุคคล
+                  </label>
+                  {modalMode === 'edit' ? (
+                    <input
+                      type="text"
+                      disabled
+                      value={
+                        formData.entity_type === '2' ? '2 — นิติบุคคล' : '1 — บุคคลทั่วไป'
+                      }
+                      className="w-full px-3 py-1.5 text-xs border border-slate-300 dark:border-slate-700 rounded-lg bg-slate-100 dark:bg-slate-800 text-red-700 dark:text-red-400 font-bold [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                    />
+                  ) : (
+                    <div className="flex rounded-lg border border-slate-300 dark:border-slate-700 overflow-hidden bg-white dark:bg-slate-800">
+                      {[
+                        { val: '1', label: '1 — บุคคลทั่วไป' },
+                        { val: '2', label: '2 — นิติบุคคล' },
+                      ].map((t) => (
+                        <button
+                          key={t.val}
+                          type="button"
+                          onClick={() =>
+                            setFormData({
+                              ...formData,
+                              entity_type: t.val,
+                              prefix: t.val === '2' ? '4' : '1',
+                            })
+                          }
+                          className={`flex-1 py-1.5 text-xs font-semibold transition-colors ${
+                            formData.entity_type === t.val
+                              ? 'bg-red-600 text-white'
+                              : 'text-slate-600 hover:bg-slate-100'
+                          }`}
                         >
-                          <option value="1">1 — นาย</option>
-                          <option value="2">2 — นาง</option>
-                          <option value="3">3 — นางสาว</option>
-                          <option value="4">4 — บริษัท / ห้างหุ้นส่วน</option>
-                        </select>
-                      </div>
-
-                      <div>
-                        <label className="font-medium text-slate-700 dark:text-slate-300 block mb-1">
-                          สถานะการใช้งาน
-                        </label>
-                        <div className="flex items-center gap-2 pt-1">
-                          <label className="flex items-center gap-1.5 cursor-pointer">
-                            <input
-                              type="radio"
-                              name="customer_status"
-                              value="A"
-                              checked={formData.status === "A"}
-                              onChange={() => setFormData((prev) => ({ ...prev, status: "A" }))}
-                              className="text-emerald-600"
-                            />
-                            <span className="font-medium text-emerald-700">ปกติ</span>
-                          </label>
-                          <label className="flex items-center gap-1.5 cursor-pointer ml-3">
-                            <input
-                              type="radio"
-                              name="customer_status"
-                              value="I"
-                              checked={formData.status === "I"}
-                              onChange={() => setFormData((prev) => ({ ...prev, status: "I" }))}
-                              className="text-rose-600"
-                            />
-                            <span className="font-medium text-rose-700">ยกเลิก</span>
-                          </label>
-                        </div>
-                      </div>
+                          {t.label}
+                        </button>
+                      ))}
                     </div>
+                  )}
+                </div>
 
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-1">
-                      <div>
-                        <label className="font-medium text-slate-700 dark:text-slate-300 block mb-1">
-                          ชื่อจริง / ชื่อองค์กร <span className="text-red-600">*</span>
-                        </label>
-                        <Input
-                          maxLength={30}
-                          value={formData.first_name}
-                          onChange={(e) => setFormData((prev) => ({ ...prev, first_name: e.target.value }))}
-                          className="h-8 font-semibold"
-                        />
-                      </div>
-                      <div>
-                        <label className="font-medium text-slate-700 dark:text-slate-300 block mb-1">
-                          นามสกุล (ถ้ามี)
-                        </label>
-                        <Input
-                          maxLength={30}
-                          value={formData.last_name}
-                          onChange={(e) => setFormData((prev) => ({ ...prev, last_name: e.target.value }))}
-                          className="h-8"
-                        />
-                      </div>
-                    </div>
+                <div className="md:col-span-3">
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400">
+                      รหัสลูกค้า
+                    </label>
+                    {modalMode === 'create' && (
+                      <button
+                        type="button"
+                        disabled={generatingCode}
+                        onClick={handleGenerateNextCode}
+                        className="inline-flex items-center gap-1 text-[11px] font-bold text-blue-600 hover:text-blue-700"
+                      >
+                        <Sparkles className="w-3 h-3" />
+                        <span>สร้างรหัสอัตโนมัติ (F4)</span>
+                      </button>
+                    )}
                   </div>
+                  <input
+                    type="text"
+                    maxLength={6}
+                    disabled={modalMode === 'edit'}
+                    value={formData.customer_no}
+                    onChange={(e) =>
+                      setFormData({ ...formData, customer_no: e.target.value.replace(/\D/g, '') })
+                    }
+                    className={`w-full px-3 py-1.5 text-xs border border-slate-300 dark:border-slate-700 rounded-lg font-mono ${
+                      modalMode === 'edit'
+                        ? 'bg-slate-100 dark:bg-slate-800 text-red-700 dark:text-red-400 font-bold [&:disabled]:[-webkit-text-fill-color:currentColor]'
+                        : 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white'
+                    }`}
+                  />
+                </div>
+              </div>
 
-                  {/* Identification & Civil Status */}
-                  <div className="border border-slate-200 rounded-lg p-4 bg-white dark:bg-slate-900 space-y-3">
-                    <h3 className="font-bold text-slate-900 dark:text-slate-100 flex items-center gap-1.5 border-b pb-2">
-                      <User className="h-4 w-4 text-blue-600" />
-                      ข้อมูลประวัติส่วนบุคคล (Personal Details — ACPDET)
+              {/* Row 2: คำนำหน้าชื่อ, ชื่อ, นามสกุล, สถานะ */}
+              <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
+                <div className="md:col-span-3">
+                  <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
+                    คำนำหน้าชื่อ
+                  </label>
+                  <select
+                    value={formData.prefix}
+                    onChange={(e) => setFormData({ ...formData, prefix: e.target.value })}
+                    className="w-full px-3 py-1.5 text-xs font-semibold border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800"
+                  >
+                    {lookups.PE.map((p) => (
+                      <option key={p.code} value={p.code}>
+                        {p.code} — {p.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="md:col-span-4">
+                  <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
+                    ชื่อ <span className="text-red-500">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    maxLength={15}
+                    value={formData.first_name}
+                    onChange={(e) => setFormData({ ...formData, first_name: e.target.value })}
+                    className="w-full px-3 py-1.5 text-xs border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 font-semibold"
+                  />
+                </div>
+
+                <div className="md:col-span-3">
+                  <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
+                    นามสกุล
+                  </label>
+                  <input
+                    type="text"
+                    maxLength={25}
+                    value={formData.last_name}
+                    onChange={(e) => setFormData({ ...formData, last_name: e.target.value })}
+                    className="w-full px-3 py-1.5 text-xs border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 font-semibold"
+                  />
+                </div>
+
+                <div className="md:col-span-2">
+                  <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
+                    สถานะรายการ
+                  </label>
+                  <div className="flex items-center gap-3 pt-1">
+                    {[
+                      { val: 'A', label: 'ปกติ' },
+                      { val: 'I', label: 'ยกเลิก' },
+                    ].map((s) => (
+                      <label key={s.val} className="inline-flex items-center gap-1.5 cursor-pointer text-xs">
+                        <input
+                          type="radio"
+                          name="status"
+                          value={s.val}
+                          checked={formData.status === s.val}
+                          onChange={(e) => setFormData({ ...formData, status: e.target.value })}
+                          className="accent-red-600"
+                        />
+                        <span
+                          className={
+                            formData.status === s.val
+                              ? s.val === 'A'
+                                ? 'font-bold text-emerald-700'
+                                : 'font-bold text-rose-700'
+                              : 'text-slate-500'
+                          }
+                        >
+                          {s.label}
+                        </span>
+                      </label>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* 6-Tab Navigation Bar (Matching AS/400 CRM110S ACPDET + ACPCON Options 1-5) */}
+            <div className="flex border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-3 overflow-x-auto">
+              {[
+                { id: 1, label: '1. ข้อมูลทั่วไปและที่อยู่ตามบัตร', icon: UserCheck },
+                { id: 2, label: '2. ข้อมูลด้านครอบครัว', icon: HeartHandshake },
+                { id: 3, label: '3. ข้อมูลเกี่ยวกับการงาน', icon: Briefcase },
+                { id: 4, label: `4. ข้อมูลบัตรประจำตัว (${formData.id_cards.length})`, icon: CreditCard },
+                { id: 5, label: '5. ข้อมูลบ้านและที่พักอาศัย', icon: Home },
+                { id: 6, label: '6. รถยนต์ที่ใช้และบุคคลอ้างอิง', icon: Car },
+                ...(modalMode === 'edit'
+                  ? [{ id: 7, label: `7. ประวัติสั่งจองรถยนต์ (${ordersHistory.length})`, icon: Users }]
+                  : []),
+              ].map((tab) => {
+                const Icon = tab.icon;
+                const isActive = activeTab === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => setActiveTab(tab.id as any)}
+                    className={`flex items-center gap-1.5 px-3.5 py-2.5 text-xs font-bold border-b-2 transition-colors whitespace-nowrap ${
+                      isActive
+                        ? 'border-red-600 text-red-600 bg-red-50/40 dark:bg-red-950/20'
+                        : 'border-transparent text-slate-500 hover:text-slate-800'
+                    }`}
+                  >
+                    <Icon className="w-3.5 h-3.5" />
+                    <span>{tab.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Modal Form Content */}
+            <form onSubmit={handleSave} className="flex-1 overflow-y-auto p-5 space-y-5">
+              {/* TAB 1: ACPDET — ข้อมูลทั่วไปและที่อยู่ตามบัตรประชาชน */}
+              {activeTab === 1 && (
+                <div className="space-y-5">
+                  <div className="border border-slate-200 dark:border-slate-800 rounded-xl p-4 space-y-4">
+                    <h3 className="text-xs font-bold text-slate-800 dark:text-slate-200 flex items-center gap-2 border-b border-slate-100 dark:border-slate-800 pb-2">
+                      <UserCheck className="w-4 h-4 text-red-600" />
+                      ข้อมูลส่วนบุคคลและสถานภาพ
                     </h3>
 
-                    <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
+                    <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
                       <div>
-                        <label className="font-medium text-slate-700 dark:text-slate-300 block mb-1">
-                          เลขประจำตัวประชาชน 13 หลัก
-                        </label>
-                        <Input
-                          maxLength={13}
-                          value={formData.id_card}
-                          onChange={(e) => setFormData((prev) => ({ ...prev, id_card: e.target.value }))}
-                          className="h-8 font-mono"
-                        />
-                      </div>
-
-                      <div>
-                        <label className="font-medium text-slate-700 dark:text-slate-300 block mb-1">
-                          เบอร์โทรศัพท์ติดต่อ
-                        </label>
-                        <Input
-                          maxLength={20}
-                          value={formData.phone}
-                          onChange={(e) => setFormData((prev) => ({ ...prev, phone: e.target.value }))}
-                          className="h-8 font-mono"
-                        />
-                      </div>
-
-                      <div>
-                        <label className="font-medium text-slate-700 dark:text-slate-300 block mb-1">
-                          วัน/เดือน/ปี เกิด
-                        </label>
-                        <AS400DatePicker
-                          value={formData.birth_date}
-                          onChange={(v) => setFormData((prev) => ({ ...prev, birth_date: v }))}
-                        />
-                      </div>
-
-                      <div>
-                        <label className="font-medium text-slate-700 dark:text-slate-300 block mb-1">
+                        <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
                           เพศ
                         </label>
                         <select
                           value={formData.gender}
-                          onChange={(e) => setFormData((prev) => ({ ...prev, gender: e.target.value }))}
-                          className="h-8 w-full border border-slate-300 rounded px-2 text-xs bg-white dark:bg-slate-800"
+                          onChange={(e) => setFormData({ ...formData, gender: e.target.value })}
+                          className="w-full px-3 py-2 text-sm border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800"
                         >
-                          <option value="M">ชาย (Male)</option>
-                          <option value="F">หญิง (Female)</option>
+                          <option value="M">ชาย</option>
+                          <option value="F">หญิง</option>
                         </select>
                       </div>
-                    </div>
 
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                       <div>
-                        <label className="font-medium text-slate-700 dark:text-slate-300 block mb-1">
+                        <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
                           สถานภาพสมรส
                         </label>
                         <select
                           value={formData.marital_status}
-                          onChange={(e) => setFormData((prev) => ({ ...prev, marital_status: e.target.value }))}
-                          className="h-8 w-full border border-slate-300 rounded px-2 text-xs bg-white dark:bg-slate-800"
+                          onChange={(e) => setFormData({ ...formData, marital_status: e.target.value })}
+                          className="w-full px-3 py-2 text-sm border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800"
                         >
-                          <option value="S">โสด (Single)</option>
-                          <option value="M">สมรส (Married)</option>
-                          <option value="D">หย่าร้าง (Divorced)</option>
-                          <option value="W">หม้าย (Widowed)</option>
+                          <option value="S">โสด</option>
+                          <option value="M">สมรส</option>
                         </select>
                       </div>
 
                       <div>
-                        <label className="font-medium text-slate-700 dark:text-slate-300 block mb-1">
-                          สัญชาติ
+                        <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                          วัน/เดือน/ปี เกิด
                         </label>
-                        <Input
-                          maxLength={3}
-                          value={formData.nationality}
-                          onChange={(e) => setFormData((prev) => ({ ...prev, nationality: e.target.value.toUpperCase() }))}
-                          className="h-8 font-mono"
+                        <AS400DatePicker
+                          value={formData.birth_date}
+                          onChange={(val) => setFormData({ ...formData, birth_date: val })}
                         />
                       </div>
 
                       <div>
-                        <label className="font-medium text-slate-700 dark:text-slate-300 block mb-1">
+                        <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                          อายุ (คำนวณอัตโนมัติ)
+                        </label>
+                        <div className="grid grid-cols-3 gap-1.5">
+                          <div className="px-2 py-2 text-xs text-center font-bold border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-800 text-red-700 dark:text-red-400">
+                            {birthAge ? birthAge.years : 0} ปี
+                          </div>
+                          <div className="px-2 py-2 text-xs text-center font-bold border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-800 text-red-700 dark:text-red-400">
+                            {birthAge ? birthAge.months : 0} เดือน
+                          </div>
+                          <div className="px-2 py-2 text-xs text-center font-bold border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-800 text-red-700 dark:text-red-400">
+                            {birthAge ? birthAge.days : 0} วัน
+                          </div>
+                        </div>
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                          สัญชาติ
+                        </label>
+                        <select
+                          value={formData.nationality}
+                          onChange={(e) => setFormData({ ...formData, nationality: e.target.value })}
+                          className="w-full px-3 py-2 text-sm border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800"
+                        >
+                          {lookups.NA.map((n) => (
+                            <option key={n.code} value={n.code}>
+                              {n.code} — {n.name}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                          เชื้อชาติ
+                        </label>
+                        <select
+                          value={formData.race}
+                          onChange={(e) => setFormData({ ...formData, race: e.target.value })}
+                          className="w-full px-3 py-2 text-sm border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800"
+                        >
+                          {lookups.NT.map((n) => (
+                            <option key={n.code} value={n.code}>
+                              {n.code} — {n.name}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
                           ศาสนา
                         </label>
                         <select
                           value={formData.religion}
-                          onChange={(e) => setFormData((prev) => ({ ...prev, religion: e.target.value }))}
-                          className="h-8 w-full border border-slate-300 rounded px-2 text-xs bg-white dark:bg-slate-800"
+                          onChange={(e) => setFormData({ ...formData, religion: e.target.value })}
+                          className="w-full px-3 py-2 text-sm border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800"
                         >
-                          <option value="001">001 — พุทธ</option>
-                          <option value="002">002 — คริสต์</option>
-                          <option value="003">003 — อิสลาม</option>
-                          <option value="999">999 — อื่นๆ</option>
+                          {lookups.RL.map((r) => (
+                            <option key={r.code} value={r.code}>
+                              {r.code} — {r.name}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                          สถานะลูกค้า
+                        </label>
+                        <select
+                          value={formData.customer_status}
+                          onChange={(e) => setFormData({ ...formData, customer_status: e.target.value })}
+                          className="w-full px-3 py-2 text-sm border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800"
+                        >
+                          {lookups.ST.map((st) => (
+                            <option key={st.code} value={st.code}>
+                              {st.code} — {st.name}
+                            </option>
+                          ))}
                         </select>
                       </div>
                     </div>
                   </div>
 
-                  {/* Registered Address */}
-                  <div className="border border-slate-200 rounded-lg p-4 bg-white dark:bg-slate-900 space-y-3">
-                    <h3 className="font-bold text-slate-900 dark:text-slate-100 flex items-center gap-1.5 border-b pb-2">
-                      <Home className="h-4 w-4 text-emerald-600" />
-                      ที่อยู่ตามทะเบียนบ้าน (Registered Home Address)
+                  {/* ที่อยู่ตามบัตรประชาชน */}
+                  <div className="border border-slate-200 dark:border-slate-800 rounded-xl p-4 space-y-4">
+                    <h3 className="text-xs font-bold text-slate-800 dark:text-slate-200 flex items-center gap-2 border-b border-slate-100 dark:border-slate-800 pb-2">
+                      <MapPin className="w-4 h-4 text-red-600" />
+                      ที่อยู่ตามบัตรประชาชนและข้อมูลติดต่อหลัก
                     </h3>
 
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                       <div>
-                        <label className="font-medium text-slate-700 dark:text-slate-300 block mb-1">
-                          ที่อยู่ บรรทัดที่ 1 (เลขที่, หมู่บ้าน, ซอย, ถนน)
+                        <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                          ที่อยู่ตามบัตรประชาชน บรรทัดที่ 1
                         </label>
-                        <Input
-                          maxLength={40}
+                        <input
+                          type="text"
+                          maxLength={35}
                           value={formData.reg_address1}
-                          onChange={(e) => setFormData((prev) => ({ ...prev, reg_address1: e.target.value }))}
-                          className="h-8"
+                          onChange={(e) => setFormData({ ...formData, reg_address1: e.target.value })}
+                          className="w-full px-3 py-2 text-sm border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800"
                         />
                       </div>
+
                       <div>
-                        <label className="font-medium text-slate-700 dark:text-slate-300 block mb-1">
-                          ที่อยู่ บรรทัดที่ 2 (ตำบล, อำเภอ, จังหวัด)
+                        <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                          ที่อยู่ตามบัตรประชาชน บรรทัดที่ 2
                         </label>
-                        <Input
-                          maxLength={40}
+                        <input
+                          type="text"
+                          maxLength={35}
                           value={formData.reg_address2}
-                          onChange={(e) => setFormData((prev) => ({ ...prev, reg_address2: e.target.value }))}
-                          className="h-8"
+                          onChange={(e) => setFormData({ ...formData, reg_address2: e.target.value })}
+                          className="w-full px-3 py-2 text-sm border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800"
                         />
                       </div>
-                    </div>
 
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                      <div>
-                        <label className="font-medium text-slate-700 dark:text-slate-300 block mb-1">
-                          รหัสไปรษณีย์
-                        </label>
-                        <Input
-                          maxLength={10}
-                          value={formData.reg_zipcode}
-                          onChange={(e) => setFormData((prev) => ({ ...prev, reg_zipcode: e.target.value }))}
-                          className="h-8 font-mono"
-                        />
-                      </div>
-                      <div>
-                        <label className="font-medium text-slate-700 dark:text-slate-300 block mb-1">
-                          บริษัท
-                        </label>
-                        <Input
-                          disabled
-                          value="99 — บ.ระยองอีซูซุเซลส์ จก."
-                          className="h-8 bg-slate-100 border-slate-300 text-red-700 dark:text-red-400 font-bold [&:disabled]:[-webkit-text-fill-color:currentColor]"
-                        />
-                      </div>
-                      <div>
-                        <label className="font-medium text-slate-700 dark:text-slate-300 block mb-1">
-                          สาขา
-                        </label>
-                        <Input
-                          disabled
-                          value="00 — สำนักงานใหญ่"
-                          className="h-8 bg-slate-100 border-slate-300 text-red-700 dark:text-red-400 font-bold [&:disabled]:[-webkit-text-fill-color:currentColor]"
-                        />
+                      <div className="grid grid-cols-1 md:grid-cols-3 gap-4 md:col-span-2">
+                        <div>
+                          <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                            รหัสไปรษณีย์
+                          </label>
+                          <input
+                            type="text"
+                            maxLength={5}
+                            value={formData.reg_zipcode}
+                            onChange={(e) =>
+                              setFormData({ ...formData, reg_zipcode: e.target.value.replace(/\D/g, '') })
+                            }
+                            className="w-full px-3 py-2 text-sm border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 font-mono"
+                          />
+                        </div>
+
+                        <div>
+                          <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                            เบอร์โทรศัพท์
+                          </label>
+                          <input
+                            type="text"
+                            maxLength={15}
+                            value={formData.phone}
+                            onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
+                            className="w-full px-3 py-2 text-sm border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 font-mono"
+                          />
+                        </div>
+
+                        <div>
+                          <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                            เลขบัตรประชาชน / เลขผู้เสียภาษี
+                          </label>
+                          <input
+                            type="text"
+                            maxLength={15}
+                            value={formData.id_card}
+                            onChange={(e) => setFormData({ ...formData, id_card: e.target.value })}
+                            className="w-full px-3 py-2 text-sm border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 font-mono"
+                          />
+                        </div>
                       </div>
                     </div>
                   </div>
                 </div>
               )}
 
-              {/* ──────── TAB 2: ที่อยู่ปัจจุบันและจัดส่งเอกสาร (ACPACM) ──────── */}
+              {/* TAB 2: ACPFML — ข้อมูลด้านครอบครัว */}
               {activeTab === 2 && (
-                <div className="space-y-4">
-                  {/* Current Address */}
-                  <div className="border border-slate-200 rounded-lg p-4 bg-white dark:bg-slate-900 space-y-3">
-                    <div className="flex items-center justify-between border-b pb-2">
-                      <h3 className="font-bold text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
-                        <MapPin className="h-4 w-4 text-red-600" />
-                        ที่อยู่ปัจจุบันสำหรับติดต่อ (Current Residence Address)
-                      </h3>
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        onClick={copyRegToCurrent}
-                        className="h-7 text-xs text-blue-700 border-blue-300 hover:bg-blue-50"
-                      >
-                        คัดลอกจากทะเบียนบ้าน
-                      </Button>
-                    </div>
-
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                      <div>
-                        <label className="font-medium text-slate-700 dark:text-slate-300 block mb-1">
-                          ที่อยู่ปัจจุบัน บรรทัดที่ 1
-                        </label>
-                        <Input
-                          maxLength={40}
-                          value={formData.cur_address1}
-                          onChange={(e) => setFormData((prev) => ({ ...prev, cur_address1: e.target.value }))}
-                          className="h-8"
-                        />
-                      </div>
-                      <div>
-                        <label className="font-medium text-slate-700 dark:text-slate-300 block mb-1">
-                          ที่อยู่ปัจจุบัน บรรทัดที่ 2
-                        </label>
-                        <Input
-                          maxLength={40}
-                          value={formData.cur_address2}
-                          onChange={(e) => setFormData((prev) => ({ ...prev, cur_address2: e.target.value }))}
-                          className="h-8"
-                        />
-                      </div>
-                    </div>
-
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                      <div>
-                        <label className="font-medium text-slate-700 dark:text-slate-300 block mb-1">
-                          รหัสไปรษณีย์
-                        </label>
-                        <Input
-                          maxLength={10}
-                          value={formData.cur_zipcode}
-                          onChange={(e) => setFormData((prev) => ({ ...prev, cur_zipcode: e.target.value }))}
-                          className="h-8 font-mono"
-                        />
-                      </div>
-                      <div>
-                        <label className="font-medium text-slate-700 dark:text-slate-300 block mb-1">
-                          เบอร์โทรศัพท์ที่อยู่ปัจจุบัน
-                        </label>
-                        <Input
-                          maxLength={20}
-                          value={formData.cur_phone}
-                          onChange={(e) => setFormData((prev) => ({ ...prev, cur_phone: e.target.value }))}
-                          className="h-8 font-mono"
-                        />
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Document Delivery Address */}
-                  <div className="border border-slate-200 rounded-lg p-4 bg-white dark:bg-slate-900 space-y-3">
-                    <div className="flex items-center justify-between border-b pb-2">
-                      <h3 className="font-bold text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
-                        <FileText className="h-4 w-4 text-indigo-600" />
-                        สถานที่จัดส่งเอกสารและใบเสร็จ (Mailing & Document Delivery)
-                      </h3>
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        onClick={copyRegToDelivery}
-                        className="h-7 text-xs text-blue-700 border-blue-300 hover:bg-blue-50"
-                      >
-                        คัดลอกจากทะเบียนบ้าน
-                      </Button>
-                    </div>
-
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                      <div>
-                        <label className="font-medium text-slate-700 dark:text-slate-300 block mb-1">
-                          สถานที่จัดส่งเอกสาร บรรทัดที่ 1
-                        </label>
-                        <Input
-                          maxLength={40}
-                          value={formData.doc_address1}
-                          onChange={(e) => setFormData((prev) => ({ ...prev, doc_address1: e.target.value }))}
-                          className="h-8"
-                        />
-                      </div>
-                      <div>
-                        <label className="font-medium text-slate-700 dark:text-slate-300 block mb-1">
-                          สถานที่จัดส่งเอกสาร บรรทัดที่ 2
-                        </label>
-                        <Input
-                          maxLength={40}
-                          value={formData.doc_address2}
-                          onChange={(e) => setFormData((prev) => ({ ...prev, doc_address2: e.target.value }))}
-                          className="h-8"
-                        />
-                      </div>
-                    </div>
-
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                      <div>
-                        <label className="font-medium text-slate-700 dark:text-slate-300 block mb-1">
-                          รหัสไปรษณีย์
-                        </label>
-                        <Input
-                          maxLength={10}
-                          value={formData.doc_zipcode}
-                          onChange={(e) => setFormData((prev) => ({ ...prev, doc_zipcode: e.target.value }))}
-                          className="h-8 font-mono"
-                        />
-                      </div>
-                      <div>
-                        <label className="font-medium text-slate-700 dark:text-slate-300 block mb-1">
-                          เบอร์โทรศัพท์ผู้รับเอกสาร
-                        </label>
-                        <Input
-                          maxLength={20}
-                          value={formData.doc_phone}
-                          onChange={(e) => setFormData((prev) => ({ ...prev, doc_phone: e.target.value }))}
-                          className="h-8 font-mono"
-                        />
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              {/* ──────── TAB 3: ข้อมูลอาชีพ การเงิน และคู่สมรส (ACPEDT, ACPFML) ──────── */}
-              {activeTab === 3 && (
-                <div className="space-y-4">
-                  {/* Career & Financial Profile */}
-                  <div className="border border-slate-200 rounded-lg p-4 bg-white dark:bg-slate-900 space-y-3">
-                    <h3 className="font-bold text-slate-900 dark:text-slate-100 flex items-center gap-1.5 border-b pb-2">
-                      <Briefcase className="h-4 w-4 text-emerald-600" />
-                      ข้อมูลอาชีพและสถานะทางการเงิน (Career & Financial Profile)
+                <div className="space-y-5">
+                  <div className="border border-slate-200 dark:border-slate-800 rounded-xl p-4 space-y-4">
+                    <h3 className="text-xs font-bold text-slate-800 dark:text-slate-200 flex items-center gap-2 border-b border-slate-100 dark:border-slate-800 pb-2">
+                      <HeartHandshake className="w-4 h-4 text-red-600" />
+                      ข้อมูลด้านครอบครัวและคู่สมรส
                     </h3>
 
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                       <div>
-                        <label className="font-medium text-slate-700 dark:text-slate-300 block mb-1">
-                          อาชีพ / ประเภทธุรกิจ
+                        <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                          ชื่อคู่สมรส
                         </label>
-                        <Input
-                          maxLength={30}
-                          value={formData.occupation}
-                          onChange={(e) => setFormData((prev) => ({ ...prev, occupation: e.target.value }))}
-                          className="h-8"
+                        <input
+                          type="text"
+                          maxLength={15}
+                          value={formData.spouse_first_name}
+                          onChange={(e) => setFormData({ ...formData, spouse_first_name: e.target.value })}
+                          className="w-full px-3 py-2 text-sm border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800"
+                        />
+                      </div>
+
+                      <div className="md:col-span-2">
+                        <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                          นามสกุลคู่สมรส
+                        </label>
+                        <input
+                          type="text"
+                          maxLength={25}
+                          value={formData.spouse_last_name}
+                          onChange={(e) => setFormData({ ...formData, spouse_last_name: e.target.value })}
+                          className="w-full px-3 py-2 text-sm border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800"
                         />
                       </div>
 
                       <div>
-                        <label className="font-medium text-slate-700 dark:text-slate-300 block mb-1">
-                          ตำแหน่งงาน
+                        <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                          วัน/เดือน/ปี เกิดคู่สมรส
                         </label>
-                        <Input
-                          maxLength={30}
+                        <AS400DatePicker
+                          value={formData.spouse_birth_date}
+                          onChange={(val) => setFormData({ ...formData, spouse_birth_date: val })}
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                          อายุคู่สมรส (คำนวณอัตโนมัติ)
+                        </label>
+                        <div className="grid grid-cols-3 gap-1.5">
+                          <div className="px-2 py-2 text-xs text-center font-bold border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-800 text-red-700 dark:text-red-400">
+                            {spouseAge ? spouseAge.years : 0} ปี
+                          </div>
+                          <div className="px-2 py-2 text-xs text-center font-bold border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-800 text-red-700 dark:text-red-400">
+                            {spouseAge ? spouseAge.months : 0} เดือน
+                          </div>
+                          <div className="px-2 py-2 text-xs text-center font-bold border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-800 text-red-700 dark:text-red-400">
+                            {spouseAge ? spouseAge.days : 0} วัน
+                          </div>
+                        </div>
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                          สถานภาพการทำงานคู่สมรส
+                        </label>
+                        <div className="flex rounded-lg border border-slate-300 dark:border-slate-700 overflow-hidden bg-white dark:bg-slate-800">
+                          {[
+                            { val: 'Y', label: 'ทำงาน' },
+                            { val: 'N', label: 'ไม่ทำงาน' },
+                          ].map((opt) => (
+                            <button
+                              key={opt.val}
+                              type="button"
+                              onClick={() => setFormData({ ...formData, spouse_working: opt.val })}
+                              className={`flex-1 py-2 text-xs font-semibold transition-colors ${
+                                formData.spouse_working === opt.val
+                                  ? 'bg-red-600 text-white'
+                                  : 'text-slate-600 hover:bg-slate-100'
+                              }`}
+                            >
+                              {opt.label}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                          รายได้คู่สมรสต่อเดือน (บาท)
+                        </label>
+                        <input
+                          type="number"
+                          step="0.01"
+                          value={formData.spouse_income}
+                          onFocus={(e) => e.target.select()}
+                          onChange={(e) =>
+                            setFormData({ ...formData, spouse_income: parseFloat(e.target.value) || 0 })
+                          }
+                          className="w-full px-3 py-2 text-sm text-right font-mono border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                          จำนวนบุตรที่กำลังศึกษา (คน)
+                        </label>
+                        <input
+                          type="number"
+                          min={0}
+                          max={99}
+                          value={formData.children_studying}
+                          onFocus={(e) => e.target.select()}
+                          onChange={(e) =>
+                            setFormData({ ...formData, children_studying: parseInt(e.target.value, 10) || 0 })
+                          }
+                          className="w-full px-3 py-2 text-sm text-right font-mono border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                          จำนวนบุตรที่ไม่ศึกษา (คน)
+                        </label>
+                        <input
+                          type="number"
+                          min={0}
+                          max={99}
+                          value={formData.children_not_studying}
+                          onFocus={(e) => e.target.select()}
+                          onChange={(e) =>
+                            setFormData({
+                              ...formData,
+                              children_not_studying: parseInt(e.target.value, 10) || 0,
+                            })
+                          }
+                          className="w-full px-3 py-2 text-sm text-right font-mono border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800"
+                        />
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* TAB 3: ACPACM — ข้อมูลเกี่ยวกับการงาน */}
+              {activeTab === 3 && (
+                <div className="space-y-5">
+                  <div className="border border-slate-200 dark:border-slate-800 rounded-xl p-4 space-y-4">
+                    <h3 className="text-xs font-bold text-slate-800 dark:text-slate-200 flex items-center gap-2 border-b border-slate-100 dark:border-slate-800 pb-2">
+                      <Briefcase className="w-4 h-4 text-red-600" />
+                      ข้อมูลเกี่ยวกับการงานและรายได้
+                    </h3>
+
+                    <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                          ประเภทการจ้าง
+                        </label>
+                        <div className="flex rounded-lg border border-slate-300 dark:border-slate-700 overflow-hidden bg-white dark:bg-slate-800">
+                          {[
+                            { val: 'P', label: 'ประจำ' },
+                            { val: 'C', label: 'สัญญา' },
+                            { val: 'T', label: 'ชั่วคราว' },
+                          ].map((opt) => (
+                            <button
+                              key={opt.val}
+                              type="button"
+                              onClick={() => setFormData({ ...formData, employment_type: opt.val })}
+                              className={`flex-1 py-2 text-xs font-semibold transition-colors ${
+                                formData.employment_type === opt.val
+                                  ? 'bg-red-600 text-white'
+                                  : 'text-slate-600 hover:bg-slate-100'
+                              }`}
+                            >
+                              {opt.label}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                          อาชีพ
+                        </label>
+                        <select
+                          value={formData.occupation_code}
+                          onChange={(e) => setFormData({ ...formData, occupation_code: e.target.value })}
+                          className="w-full px-3 py-2 text-sm border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800"
+                        >
+                          <option value="">— เลือกอาชีพ —</option>
+                          {lookups.OC.map((o) => (
+                            <option key={o.code} value={o.code}>
+                              {o.code} — {o.name}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                          ตำแหน่ง
+                        </label>
+                        <select
                           value={formData.position}
-                          onChange={(e) => setFormData((prev) => ({ ...prev, position: e.target.value }))}
-                          className="h-8"
-                        />
+                          onChange={(e) => setFormData({ ...formData, position: e.target.value })}
+                          className="w-full px-3 py-2 text-sm border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800"
+                        >
+                          <option value="">— เลือกตำแหน่ง —</option>
+                          {lookups.PS.map((p) => (
+                            <option key={p.code} value={p.code}>
+                              {p.code} — {p.name}
+                            </option>
+                          ))}
+                        </select>
                       </div>
 
                       <div>
-                        <label className="font-medium text-slate-700 dark:text-slate-300 block mb-1">
-                          เงินเดือนประจำ (บาท/เดือน)
+                        <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                          ประเภทธุรกิจ
                         </label>
-                        <Input
+                        <select
+                          value={formData.business_type}
+                          onChange={(e) => setFormData({ ...formData, business_type: e.target.value })}
+                          className="w-full px-3 py-2 text-sm border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800"
+                        >
+                          <option value="">— เลือกประเภทธุรกิจ —</option>
+                          {lookups.BU.map((b) => (
+                            <option key={b.code} value={b.code}>
+                              {b.code} — {b.name}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                          เงินเดือน (บาท)
+                        </label>
+                        <input
                           type="number"
                           step="0.01"
                           value={formData.salary}
                           onFocus={(e) => e.target.select()}
-                          onChange={(e) => setFormData((prev) => ({ ...prev, salary: parseFloat(e.target.value) || 0 }))}
-                          className="h-8 font-mono text-right"
+                          onChange={(e) =>
+                            setFormData({ ...formData, salary: parseFloat(e.target.value) || 0 })
+                          }
+                          className="w-full px-3 py-2 text-sm text-right font-mono border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800"
                         />
                       </div>
-                    </div>
 
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                       <div>
-                        <label className="font-medium text-slate-700 dark:text-slate-300 block mb-1">
-                          รายได้อื่นๆ / โบนัส (บาท/เดือน)
+                        <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                          โบนัสต่อปี (บาท)
                         </label>
-                        <Input
+                        <input
+                          type="number"
+                          step="0.01"
+                          value={formData.bonus}
+                          onFocus={(e) => e.target.select()}
+                          onChange={(e) =>
+                            setFormData({ ...formData, bonus: parseFloat(e.target.value) || 0 })
+                          }
+                          className="w-full px-3 py-2 text-sm text-right font-mono border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                          รายได้อื่น (บาท)
+                        </label>
+                        <input
                           type="number"
                           step="0.01"
                           value={formData.other_income}
                           onFocus={(e) => e.target.select()}
-                          onChange={(e) => setFormData((prev) => ({ ...prev, other_income: parseFloat(e.target.value) || 0 }))}
-                          className="h-8 font-mono text-right"
+                          onChange={(e) =>
+                            setFormData({ ...formData, other_income: parseFloat(e.target.value) || 0 })
+                          }
+                          className="w-full px-3 py-2 text-sm text-right font-mono border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800"
                         />
                       </div>
 
                       <div>
-                        <label className="font-medium text-slate-700 dark:text-slate-300 block mb-1">
-                          ค่าใช้จ่ายโดยประมาณ (บาท/เดือน)
+                        <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                          รายจ่ายต่อเดือน (บาท)
                         </label>
-                        <Input
+                        <input
                           type="number"
                           step="0.01"
                           value={formData.expenses}
                           onFocus={(e) => e.target.select()}
-                          onChange={(e) => setFormData((prev) => ({ ...prev, expenses: parseFloat(e.target.value) || 0 }))}
-                          className="h-8 font-mono text-right text-red-600"
+                          onChange={(e) =>
+                            setFormData({ ...formData, expenses: parseFloat(e.target.value) || 0 })
+                          }
+                          className="w-full px-3 py-2 text-sm text-right font-mono border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800"
                         />
                       </div>
                     </div>
 
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-3 pt-1">
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-3 border-t border-slate-100 dark:border-slate-800">
                       <div>
-                        <label className="font-medium text-slate-700 dark:text-slate-300 block mb-1">
-                          ชื่อสถานที่ทำงาน / บริษัท
+                        <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                          ชื่อสถานที่ทำงาน
                         </label>
-                        <Input
-                          maxLength={40}
+                        <input
+                          type="text"
+                          maxLength={30}
                           value={formData.workplace_name}
-                          onChange={(e) => setFormData((prev) => ({ ...prev, workplace_name: e.target.value }))}
-                          className="h-8"
+                          onChange={(e) => setFormData({ ...formData, workplace_name: e.target.value })}
+                          className="w-full px-3 py-2 text-sm border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800"
                         />
                       </div>
 
                       <div>
-                        <label className="font-medium text-slate-700 dark:text-slate-300 block mb-1">
-                          ที่อยู่สถานที่ทำงาน
-                        </label>
-                        <Input
-                          maxLength={40}
-                          value={formData.workplace_address1}
-                          onChange={(e) => setFormData((prev) => ({ ...prev, workplace_address1: e.target.value }))}
-                          className="h-8"
-                        />
-                      </div>
-
-                      <div>
-                        <label className="font-medium text-slate-700 dark:text-slate-300 block mb-1">
+                        <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
                           เบอร์โทรศัพท์ที่ทำงาน
                         </label>
-                        <Input
-                          maxLength={20}
+                        <input
+                          type="text"
+                          maxLength={15}
                           value={formData.workplace_phone}
-                          onChange={(e) => setFormData((prev) => ({ ...prev, workplace_phone: e.target.value }))}
-                          className="h-8 font-mono"
-                        />
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Spouse & Family Information */}
-                  <div className="border border-slate-200 rounded-lg p-4 bg-white dark:bg-slate-900 space-y-3">
-                    <h3 className="font-bold text-slate-900 dark:text-slate-100 flex items-center gap-1.5 border-b pb-2">
-                      <Heart className="h-4 w-4 text-pink-600" />
-                      ข้อมูลคู่สมรสและบุคคลอ้างอิง (Spouse Information — ACPFML)
-                    </h3>
-
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                      <div>
-                        <label className="font-medium text-slate-700 dark:text-slate-300 block mb-1">
-                          ชื่อ-นามสกุล คู่สมรส
-                        </label>
-                        <Input
-                          maxLength={40}
-                          value={formData.spouse_name}
-                          onChange={(e) => setFormData((prev) => ({ ...prev, spouse_name: e.target.value }))}
-                          className="h-8"
+                          onChange={(e) => setFormData({ ...formData, workplace_phone: e.target.value })}
+                          className="w-full px-3 py-2 text-sm border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 font-mono"
                         />
                       </div>
 
                       <div>
-                        <label className="font-medium text-slate-700 dark:text-slate-300 block mb-1">
-                          สถานที่ทำงานของคู่สมรส
+                        <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                          ที่อยู่ที่ทำงาน บรรทัดที่ 1
                         </label>
-                        <Input
-                          maxLength={40}
-                          value={formData.spouse_workplace}
-                          onChange={(e) => setFormData((prev) => ({ ...prev, spouse_workplace: e.target.value }))}
-                          className="h-8"
+                        <input
+                          type="text"
+                          maxLength={35}
+                          value={formData.workplace_address1}
+                          onChange={(e) => setFormData({ ...formData, workplace_address1: e.target.value })}
+                          className="w-full px-3 py-2 text-sm border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800"
                         />
                       </div>
 
                       <div>
-                        <label className="font-medium text-slate-700 dark:text-slate-300 block mb-1">
-                          เบอร์โทรศัพท์คู่สมรส
+                        <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                          ที่อยู่ที่ทำงาน บรรทัดที่ 2
                         </label>
-                        <Input
-                          maxLength={20}
-                          value={formData.spouse_phone}
-                          onChange={(e) => setFormData((prev) => ({ ...prev, spouse_phone: e.target.value }))}
-                          className="h-8 font-mono"
+                        <input
+                          type="text"
+                          maxLength={35}
+                          value={formData.workplace_address2}
+                          onChange={(e) => setFormData({ ...formData, workplace_address2: e.target.value })}
+                          className="w-full px-3 py-2 text-sm border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800"
                         />
+                      </div>
+
+                      <div className="grid grid-cols-1 md:grid-cols-3 gap-4 md:col-span-2">
+                        <div>
+                          <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                            รหัสไปรษณีย์ที่ทำงาน
+                          </label>
+                          <input
+                            type="text"
+                            maxLength={5}
+                            value={formData.workplace_zipcode}
+                            onChange={(e) =>
+                              setFormData({
+                                ...formData,
+                                workplace_zipcode: e.target.value.replace(/\D/g, ''),
+                              })
+                            }
+                            className="w-full px-3 py-2 text-sm border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 font-mono"
+                          />
+                        </div>
+
+                        <div>
+                          <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                            วันที่เริ่มทำงาน
+                          </label>
+                          <AS400DatePicker
+                            value={formData.hire_date}
+                            onChange={(val) => setFormData({ ...formData, hire_date: val })}
+                          />
+                        </div>
+
+                        <div>
+                          <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                            อายุการทำงาน (คำนวณอัตโนมัติ)
+                          </label>
+                          <div className="grid grid-cols-3 gap-1.5">
+                            <div className="px-2 py-2 text-xs text-center font-bold border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-800 text-red-700 dark:text-red-400">
+                              {workTenure ? workTenure.years : 0} ปี
+                            </div>
+                            <div className="px-2 py-2 text-xs text-center font-bold border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-800 text-red-700 dark:text-red-400">
+                              {workTenure ? workTenure.months : 0} เดือน
+                            </div>
+                            <div className="px-2 py-2 text-xs text-center font-bold border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-800 text-red-700 dark:text-red-400">
+                              {workTenure ? workTenure.days : 0} วัน
+                            </div>
+                          </div>
+                        </div>
                       </div>
                     </div>
                   </div>
                 </div>
               )}
 
-              {/* ──────── TAB 4: ประวัติสั่งจองรถยนต์ (BIKOT5 Orders History) ──────── */}
-              {activeTab === 4 && modalMode === "EDIT" && (
-                <div className="space-y-4">
-                  <div className="border border-slate-200 rounded-lg p-4 bg-white dark:bg-slate-900 space-y-3">
-                    <h3 className="font-bold text-slate-900 dark:text-slate-100 flex items-center gap-1.5 border-b pb-2">
-                      <Car className="h-4 w-4 text-red-600" />
-                      ประวัติการสั่งจองและซื้อรถยนต์ (Car Booking History from BIKOT5)
+              {/* TAB 4: ACPIDF / IDFSFL — ข้อมูลบัตรประจำตัว (BIKECI) */}
+              {activeTab === 4 && (
+                <div className="space-y-5">
+                  <div className="border border-slate-200 dark:border-slate-800 rounded-xl p-4 space-y-4">
+                    <h3 className="text-xs font-bold text-slate-800 dark:text-slate-200 flex items-center gap-2 border-b border-slate-100 dark:border-slate-800 pb-2">
+                      <CreditCard className="w-4 h-4 text-red-600" />
+                      เพิ่ม / แก้ไขข้อมูลบัตรประจำตัว
                     </h3>
 
-                    {(!formData.orders_history || formData.orders_history.length === 0) ? (
-                      <p className="text-slate-400 py-8 text-center text-xs">
-                        ยังไม่มีประวัติการสั่งจองรถยนต์ในระบบ BIKOT5
-                      </p>
-                    ) : (
-                      <table className="w-full text-left border-collapse text-xs">
-                        <thead className="bg-slate-100 dark:bg-slate-800 text-[11px] text-slate-600 uppercase">
-                          <tr>
-                            <th className="py-2 px-3">เลขที่ใบสั่งจอง</th>
-                            <th className="py-2 px-3">วันที่จอง</th>
-                            <th className="py-2 px-3">เลขคัสซี</th>
-                            <th className="py-2 px-3">แบบรุ่น</th>
-                            <th className="py-2 px-3 text-right">ยอดสุทธิ (บาท)</th>
-                            <th className="py-2 px-3 text-center">สถานะ</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                          {formData.orders_history.map((ord) => (
-                            <tr key={ord.order_no} className="hover:bg-slate-50">
-                              <td className="py-2 px-3 font-mono font-bold text-red-700">
-                                {ord.order_no}
-                              </td>
-                              <td className="py-2 px-3 font-mono">{ord.order_date}</td>
-                              <td className="py-2 px-3 font-mono font-semibold">{ord.chassis_no}</td>
-                              <td className="py-2 px-3">{ord.model_code}</td>
-                              <td className="py-2 px-3 text-right font-mono font-bold">
-                                {ord.net_price.toLocaleString("th-TH", { minimumFractionDigits: 2 })}
-                              </td>
-                              <td className="py-2 px-3 text-center">
-                                <Badge
-                                  className={`text-[10px] ${
-                                    ord.status === "I"
-                                      ? "bg-emerald-100 text-emerald-800"
-                                      : ord.status === "A"
-                                      ? "bg-blue-100 text-blue-800"
-                                      : "bg-amber-100 text-amber-800"
-                                  }`}
-                                >
-                                  {ord.status === "I" ? "ส่งมอบแล้ว" : ord.status === "A" ? "อนุมัติแล้ว" : "จองใหม่"}
-                                </Badge>
-                              </td>
-                            </tr>
+                    <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
+                      <div className="md:col-span-3">
+                        <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                          ประเภทบัตร
+                        </label>
+                        <select
+                          value={newCard.card_code}
+                          onChange={(e) => setNewCard({ ...newCard, card_code: e.target.value })}
+                          className="w-full px-3 py-2 text-xs font-semibold border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800"
+                        >
+                          {lookups.CR.map((cr) => (
+                            <option key={cr.code} value={cr.code}>
+                              {cr.code} — {cr.name}
+                            </option>
                           ))}
-                        </tbody>
-                      </table>
-                    )}
+                        </select>
+                      </div>
+
+                      <div className="md:col-span-3">
+                        <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                          หมายเลขบัตร
+                        </label>
+                        <input
+                          type="text"
+                          maxLength={15}
+                          value={newCard.card_no}
+                          onChange={(e) => setNewCard({ ...newCard, card_no: e.target.value })}
+                          className="w-full px-3 py-2 text-xs font-mono border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800"
+                        />
+                      </div>
+
+                      <div className="md:col-span-2">
+                        <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                          วันที่ออกบัตร
+                        </label>
+                        <AS400DatePicker
+                          value={newCard.issue_date}
+                          onChange={(val) => setNewCard({ ...newCard, issue_date: val })}
+                        />
+                      </div>
+
+                      <div className="md:col-span-2">
+                        <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                          วันหมดอายุ
+                        </label>
+                        <AS400DatePicker
+                          value={newCard.expire_date}
+                          onChange={(val) => setNewCard({ ...newCard, expire_date: val })}
+                        />
+                      </div>
+
+                      <div className="md:col-span-2">
+                        <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                          สถานะบัตร
+                        </label>
+                        <select
+                          value={newCard.status}
+                          onChange={(e) => setNewCard({ ...newCard, status: e.target.value })}
+                          className="w-full px-3 py-2 text-xs font-semibold border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800"
+                        >
+                          <option value="A">ปกติ</option>
+                          <option value="I">ยกเลิก</option>
+                        </select>
+                      </div>
+
+                      <div className="md:col-span-8">
+                        <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                          สถานที่ออกบัตร
+                        </label>
+                        <input
+                          type="text"
+                          maxLength={40}
+                          value={newCard.issue_place}
+                          onChange={(e) => setNewCard({ ...newCard, issue_place: e.target.value })}
+                          className="w-full px-3 py-2 text-xs border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800"
+                        />
+                      </div>
+
+                      <div className="md:col-span-4 flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={handleSaveCardRow}
+                          className="flex-1 inline-flex items-center justify-center gap-1.5 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-lg shadow-sm transition-colors"
+                        >
+                          <Plus className="w-3.5 h-3.5" />
+                          <span>{editingCardIdx !== null ? 'อัปเดตรายการบัตร' : 'เพิ่มรายการบัตร'}</span>
+                        </button>
+                        {editingCardIdx !== null && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEditingCardIdx(null);
+                              setNewCard({
+                                seq: 1,
+                                status: 'A',
+                                card_code: '001',
+                                card_no: '',
+                                issue_date: '',
+                                expire_date: '',
+                                issue_place: '',
+                              });
+                            }}
+                            className="px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-lg"
+                          >
+                            ยกเลิก
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* ตารางรายการบัตรประจำตัว */}
+                  <div className="border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
+                    <table className="w-full text-left border-collapse text-xs">
+                      <thead>
+                        <tr className="bg-slate-100 dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 text-[11px] font-bold text-slate-600 dark:text-slate-300">
+                          <th className="py-2.5 px-3 w-12 text-center">#</th>
+                          <th className="py-2.5 px-3 w-20 text-center">สถานะ</th>
+                          <th className="py-2.5 px-3 w-52">ประเภทบัตร</th>
+                          <th className="py-2.5 px-3 w-40">หมายเลขบัตร</th>
+                          <th className="py-2.5 px-3 w-28 text-center">วันที่ออกบัตร</th>
+                          <th className="py-2.5 px-3 w-28 text-center">วันหมดอายุ</th>
+                          <th className="py-2.5 px-3">สถานที่ออกบัตร</th>
+                          <th className="py-2.5 px-3 w-20 text-center">จัดการ</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                        {formData.id_cards.length === 0 ? (
+                          <tr>
+                            <td colSpan={8} className="py-8 text-center text-slate-400">
+                              ยังไม่มีรายการบัตรประจำตัว
+                            </td>
+                          </tr>
+                        ) : (
+                          formData.id_cards.map((c, idx) => {
+                            const cType =
+                              lookups.CR.find((cr) => cr.code === c.card_code)?.name ||
+                              c.card_type_name ||
+                              'บัตรประจำตัว';
+                            return (
+                              <tr key={`${c.card_code}-${idx}`} className="hover:bg-slate-50 dark:hover:bg-slate-800/50">
+                                <td className="py-2 px-3 text-center font-mono text-slate-500">{idx + 1}</td>
+                                <td className="py-2 px-3 text-center">
+                                  <span
+                                    className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium border ${
+                                      c.status === 'A'
+                                        ? 'bg-emerald-50 text-emerald-700 border-emerald-300'
+                                        : 'bg-rose-50 text-rose-700 border-rose-300'
+                                    }`}
+                                  >
+                                    {c.status === 'A' ? 'ปกติ' : 'ยกเลิก'}
+                                  </span>
+                                </td>
+                                <td className="py-2 px-3 font-semibold text-slate-800 dark:text-slate-200">
+                                  {c.card_code} — {cType}
+                                </td>
+                                <td className="py-2 px-3 font-mono font-bold text-red-700 dark:text-red-400">
+                                  {c.card_no}
+                                </td>
+                                <td className="py-2 px-3 text-center font-mono">{c.issue_date || '—'}</td>
+                                <td className="py-2 px-3 text-center font-mono">{c.expire_date || '—'}</td>
+                                <td className="py-2 px-3 text-slate-600 dark:text-slate-400">
+                                  {c.issue_place || '—'}
+                                </td>
+                                <td className="py-2 px-3 text-center">
+                                  <div className="inline-flex items-center gap-1">
+                                    <button
+                                      type="button"
+                                      onClick={() => handleEditCardRow(idx)}
+                                      className="p-1 text-blue-600 hover:bg-blue-50 rounded"
+                                    >
+                                      <Edit className="w-3.5 h-3.5" />
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => handleDeleteCardRow(idx)}
+                                      className="p-1 text-rose-600 hover:bg-rose-50 rounded"
+                                    >
+                                      <Trash2 className="w-3.5 h-3.5" />
+                                    </button>
+                                  </div>
+                                </td>
+                              </tr>
+                            );
+                          })
+                        )}
+                      </tbody>
+                    </table>
                   </div>
                 </div>
               )}
-            </div>
 
-            {/* ── MODAL FOOTER ── */}
-            <div className="bg-slate-100 dark:bg-slate-800 px-5 py-3 border-t border-slate-200 dark:border-slate-700 flex items-center justify-between shrink-0">
-              <div className="text-[11px] text-slate-500 font-mono">
-                {modalMode === "CREATE"
-                  ? "กดบันทึกเพื่อบันทึกข้อมูลและสร้างรหัสลูกค้า 5 หลักอัตโนมัติ"
-                  : `กำลังแก้ไขข้อมูลลูกค้ารหัส ${formData.customer_code || formData.customer_no}`}
-              </div>
+              {/* TAB 5: ACPGRP — ข้อมูลบ้านและที่พักอาศัย */}
+              {activeTab === 5 && (
+                <div className="space-y-5">
+                  <div className="border border-slate-200 dark:border-slate-800 rounded-xl p-4 space-y-4">
+                    <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-2">
+                      <h3 className="text-xs font-bold text-slate-800 dark:text-slate-200 flex items-center gap-2">
+                        <Home className="w-4 h-4 text-red-600" />
+                        ที่อยู่ปัจจุบันและสถานะที่พักอาศัย
+                      </h3>
+                      <button
+                        type="button"
+                        onClick={handleCopyRegToCur}
+                        className="inline-flex items-center gap-1.5 px-3 py-1 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 rounded-lg text-xs font-semibold transition-colors"
+                      >
+                        <Copy className="w-3.5 h-3.5" />
+                        <span>คัดลอกจากที่อยู่ตามบัตรประชาชน</span>
+                      </button>
+                    </div>
 
-              <div className="flex items-center gap-2">
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => setIsModalOpen(false)}
-                  className="h-8 text-xs border-slate-300"
-                >
-                  ยกเลิก (Esc)
-                </Button>
-                <Button
-                  type="button"
-                  onClick={handleSaveCustomer}
-                  disabled={isSaving}
-                  className="h-8 text-xs bg-red-700 hover:bg-red-800 text-white font-medium"
-                >
-                  <Save className="h-3.5 w-3.5 mr-1" />
-                  {isSaving ? "กำลังบันทึก..." : "บันทึกข้อมูล (Enter)"}
-                </Button>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                          ที่อยู่ปัจจุบัน บรรทัดที่ 1
+                        </label>
+                        <input
+                          type="text"
+                          maxLength={35}
+                          value={formData.cur_address1}
+                          onChange={(e) => setFormData({ ...formData, cur_address1: e.target.value })}
+                          className="w-full px-3 py-2 text-sm border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                          ที่อยู่ปัจจุบัน บรรทัดที่ 2
+                        </label>
+                        <input
+                          type="text"
+                          maxLength={35}
+                          value={formData.cur_address2}
+                          onChange={(e) => setFormData({ ...formData, cur_address2: e.target.value })}
+                          className="w-full px-3 py-2 text-sm border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800"
+                        />
+                      </div>
+
+                      <div className="grid grid-cols-1 md:grid-cols-4 gap-4 md:col-span-2">
+                        <div>
+                          <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                            รหัสไปรษณีย์ปัจจุบัน
+                          </label>
+                          <input
+                            type="text"
+                            maxLength={5}
+                            value={formData.cur_zipcode}
+                            onChange={(e) =>
+                              setFormData({ ...formData, cur_zipcode: e.target.value.replace(/\D/g, '') })
+                            }
+                            className="w-full px-3 py-2 text-sm border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 font-mono"
+                          />
+                        </div>
+
+                        <div>
+                          <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                            เบอร์โทรศัพท์ปัจจุบัน
+                          </label>
+                          <input
+                            type="text"
+                            maxLength={15}
+                            value={formData.cur_phone}
+                            onChange={(e) => setFormData({ ...formData, cur_phone: e.target.value })}
+                            className="w-full px-3 py-2 text-sm border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 font-mono"
+                          />
+                        </div>
+
+                        <div>
+                          <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                            วันที่เริ่มพักอาศัย
+                          </label>
+                          <AS400DatePicker
+                            value={formData.residence_start_date}
+                            onChange={(val) => setFormData({ ...formData, residence_start_date: val })}
+                          />
+                        </div>
+
+                        <div>
+                          <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                            ค่าเช่าต่อเดือน (บาท)
+                          </label>
+                          <input
+                            type="number"
+                            step="0.01"
+                            value={formData.monthly_rent}
+                            onFocus={(e) => e.target.select()}
+                            onChange={(e) =>
+                              setFormData({ ...formData, monthly_rent: parseFloat(e.target.value) || 0 })
+                            }
+                            className="w-full px-3 py-2 text-sm text-right font-mono border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800"
+                          />
+                        </div>
+                      </div>
+
+                      <div className="md:col-span-2">
+                        <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                          ฐานะที่พักอาศัย
+                        </label>
+                        <div className="grid grid-cols-3 gap-2 max-w-lg">
+                          {[
+                            { val: '1', label: '1 — เจ้าของบ้าน' },
+                            { val: '2', label: '2 — ผู้อาศัย' },
+                            { val: '3', label: '3 — ผู้เช่า' },
+                          ].map((opt) => (
+                            <button
+                              key={opt.val}
+                              type="button"
+                              onClick={() => setFormData({ ...formData, residence_status: opt.val })}
+                              className={`py-2 px-3 rounded-lg border text-xs font-semibold transition-colors ${
+                                formData.residence_status === opt.val
+                                  ? 'bg-red-600 text-white border-red-600'
+                                  : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-300 dark:border-slate-700'
+                              }`}
+                            >
+                              {opt.label}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* ที่อยู่จัดส่งเอกสาร */}
+                  <div className="border border-slate-200 dark:border-slate-800 rounded-xl p-4 space-y-4">
+                    <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-2">
+                      <h3 className="text-xs font-bold text-slate-800 dark:text-slate-200 flex items-center gap-2">
+                        <Phone className="w-4 h-4 text-red-600" />
+                        ที่อยู่สำหรับจัดส่งเอกสาร
+                      </h3>
+                      <button
+                        type="button"
+                        onClick={handleCopyCurToDoc}
+                        className="inline-flex items-center gap-1.5 px-3 py-1 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 rounded-lg text-xs font-semibold transition-colors"
+                      >
+                        <Copy className="w-3.5 h-3.5" />
+                        <span>คัดลอกจากที่อยู่ปัจจุบัน</span>
+                      </button>
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                          ที่อยู่จัดส่งเอกสาร บรรทัดที่ 1
+                        </label>
+                        <input
+                          type="text"
+                          maxLength={35}
+                          value={formData.doc_address1}
+                          onChange={(e) => setFormData({ ...formData, doc_address1: e.target.value })}
+                          className="w-full px-3 py-2 text-sm border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                          ที่อยู่จัดส่งเอกสาร บรรทัดที่ 2
+                        </label>
+                        <input
+                          type="text"
+                          maxLength={35}
+                          value={formData.doc_address2}
+                          onChange={(e) => setFormData({ ...formData, doc_address2: e.target.value })}
+                          className="w-full px-3 py-2 text-sm border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                          รหัสไปรษณีย์จัดส่งเอกสาร
+                        </label>
+                        <input
+                          type="text"
+                          maxLength={5}
+                          value={formData.doc_zipcode}
+                          onChange={(e) =>
+                            setFormData({ ...formData, doc_zipcode: e.target.value.replace(/\D/g, '') })
+                          }
+                          className="w-full px-3 py-2 text-sm border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 font-mono"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                          เบอร์โทรศัพท์จัดส่งเอกสาร
+                        </label>
+                        <input
+                          type="text"
+                          maxLength={15}
+                          value={formData.doc_phone}
+                          onChange={(e) => setFormData({ ...formData, doc_phone: e.target.value })}
+                          className="w-full px-3 py-2 text-sm border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 font-mono"
+                        />
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* TAB 6: ACPEDT — รถยนต์ที่ใช้และบุคคลอ้างอิง */}
+              {activeTab === 6 && (
+                <div className="space-y-5">
+                  <div className="border border-slate-200 dark:border-slate-800 rounded-xl p-4 space-y-4">
+                    <h3 className="text-xs font-bold text-slate-800 dark:text-slate-200 flex items-center gap-2 border-b border-slate-100 dark:border-slate-800 pb-2">
+                      <Car className="w-4 h-4 text-red-600" />
+                      ข้อมูลรถยนต์ที่ใช้และบัตรเครดิต
+                    </h3>
+
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                          วัตถุประสงค์ในการใช้รถ
+                        </label>
+                        <select
+                          value={formData.vehicle_purpose}
+                          onChange={(e) => setFormData({ ...formData, vehicle_purpose: e.target.value })}
+                          className="w-full px-3 py-2 text-sm border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800"
+                        >
+                          <option value="">— เลือกวัตถุประสงค์ —</option>
+                          {lookups.OB.map((ob) => (
+                            <option key={ob.code} value={ob.code}>
+                              {ob.code} — {ob.name}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                          ยี่ห้อ / รูปแบบรถยนต์ที่ใช้
+                        </label>
+                        <select
+                          value={formData.vehicle_brand}
+                          onChange={(e) => setFormData({ ...formData, vehicle_brand: e.target.value })}
+                          className="w-full px-3 py-2 text-sm border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800"
+                        >
+                          <option value="">— เลือกยี่ห้อ/รูปแบบรถ —</option>
+                          {lookups.BD.map((bd) => (
+                            <option key={bd.code} value={bd.code}>
+                              {bd.code} — {bd.name}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                          บัตรเครดิตที่ใช้
+                        </label>
+                        <select
+                          value={formData.credit_card_code}
+                          onChange={(e) => setFormData({ ...formData, credit_card_code: e.target.value })}
+                          className="w-full px-3 py-2 text-sm border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800"
+                        >
+                          <option value="">— ไม่ระบุ —</option>
+                          {lookups.BK.map((bk) => (
+                            <option key={bk.code} value={bk.code}>
+                              {bk.code} — {bk.name}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+
+                      <div className="md:col-span-2">
+                        <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                          บริษัทไฟแนนซ์ / ลีสซิ่ง
+                        </label>
+                        <input
+                          type="text"
+                          maxLength={30}
+                          value={formData.leasing_company}
+                          onChange={(e) => setFormData({ ...formData, leasing_company: e.target.value })}
+                          className="w-full px-3 py-2 text-sm border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                          ผ่อนชำระเดือนละ (บาท)
+                        </label>
+                        <input
+                          type="number"
+                          step="0.01"
+                          value={formData.monthly_installment}
+                          onFocus={(e) => e.target.select()}
+                          onChange={(e) =>
+                            setFormData({
+                              ...formData,
+                              monthly_installment: parseFloat(e.target.value) || 0,
+                            })
+                          }
+                          className="w-full px-3 py-2 text-sm text-right font-mono border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800"
+                        />
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="border border-slate-200 dark:border-slate-800 rounded-xl p-4 space-y-4">
+                    <h3 className="text-xs font-bold text-slate-800 dark:text-slate-200 flex items-center gap-2 border-b border-slate-100 dark:border-slate-800 pb-2">
+                      <Users className="w-4 h-4 text-red-600" />
+                      บุคคลอ้างอิง / ผู้ติดต่อกรณีฉุกเฉิน
+                    </h3>
+
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                      <div className="md:col-span-2">
+                        <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                          ชื่อ - นามสกุล บุคคลอ้างอิง
+                        </label>
+                        <input
+                          type="text"
+                          maxLength={40}
+                          value={formData.reference_person}
+                          onChange={(e) => setFormData({ ...formData, reference_person: e.target.value })}
+                          className="w-full px-3 py-2 text-sm border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                          ความสัมพันธ์
+                        </label>
+                        <select
+                          value={formData.reference_relation}
+                          onChange={(e) => setFormData({ ...formData, reference_relation: e.target.value })}
+                          className="w-full px-3 py-2 text-sm border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800"
+                        >
+                          <option value="">— เลือกความสัมพันธ์ —</option>
+                          {lookups.RT.map((rt) => (
+                            <option key={rt.code} value={rt.code}>
+                              {rt.code} — {rt.name}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                          ที่อยู่บุคคลอ้างอิง บรรทัดที่ 1
+                        </label>
+                        <input
+                          type="text"
+                          maxLength={35}
+                          value={formData.reference_address1}
+                          onChange={(e) => setFormData({ ...formData, reference_address1: e.target.value })}
+                          className="w-full px-3 py-2 text-sm border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                          ที่อยู่บุคคลอ้างอิง บรรทัดที่ 2
+                        </label>
+                        <input
+                          type="text"
+                          maxLength={35}
+                          value={formData.reference_address2}
+                          onChange={(e) => setFormData({ ...formData, reference_address2: e.target.value })}
+                          className="w-full px-3 py-2 text-sm border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                          เบอร์โทรศัพท์บุคคลอ้างอิง
+                        </label>
+                        <input
+                          type="text"
+                          maxLength={15}
+                          value={formData.reference_phone}
+                          onChange={(e) => setFormData({ ...formData, reference_phone: e.target.value })}
+                          className="w-full px-3 py-2 text-sm border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 font-mono"
+                        />
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* TAB 7: ประวัติสั่งจองรถยนต์ */}
+              {activeTab === 7 && (
+                <div className="border border-slate-200 dark:border-slate-800 rounded-xl p-4 space-y-3">
+                  <h3 className="text-xs font-bold text-slate-800 dark:text-slate-200 flex items-center gap-2 border-b border-slate-100 dark:border-slate-800 pb-2">
+                    <Car className="w-4 h-4 text-red-600" />
+                    ประวัติการสั่งจองและซื้อรถยนต์ของลูกค้า
+                  </h3>
+
+                  {ordersHistory.length === 0 ? (
+                    <div className="py-12 text-center text-xs text-slate-400">
+                      ยังไม่มีประวัติใบสั่งจองรถยนต์สำหรับลูกค้ารายนี้
+                    </div>
+                  ) : (
+                    <table className="w-full text-left border-collapse text-xs">
+                      <thead>
+                        <tr className="bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-bold">
+                          <th className="py-2 px-3">เลขที่ใบจอง</th>
+                          <th className="py-2 px-3">วันที่จอง</th>
+                          <th className="py-2 px-3">แบบรุ่นรถยนต์</th>
+                          <th className="py-2 px-3">เลขตัวถัง / คัสซี</th>
+                          <th className="py-2 px-3 text-right">ราคาสุทธิ (บาท)</th>
+                          <th className="py-2 px-3 text-center">สถานะ</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                        {ordersHistory.map((o) => (
+                          <tr key={o.order_no}>
+                            <td className="py-2 px-3 font-mono font-bold text-red-600">{o.order_no}</td>
+                            <td className="py-2 px-3 font-mono">{o.order_date}</td>
+                            <td className="py-2 px-3 font-semibold">{o.model_code || '—'}</td>
+                            <td className="py-2 px-3 font-mono">{o.chassis_no || '—'}</td>
+                            <td className="py-2 px-3 text-right font-mono font-semibold">
+                              {o.net_price.toLocaleString('th-TH', { minimumFractionDigits: 2 })}
+                            </td>
+                            <td className="py-2 px-3 text-center">
+                              <span
+                                className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium border ${
+                                  o.status === 'C'
+                                    ? 'bg-rose-50 text-rose-700 border-rose-300'
+                                    : 'bg-emerald-50 text-emerald-700 border-emerald-300'
+                                }`}
+                              >
+                                {o.status === 'C' ? 'ยกเลิก' : 'ปกติ'}
+                              </span>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  )}
+                </div>
+              )}
+
+              {/* Modal Footer */}
+              <div className="pt-4 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between">
+                <div className="text-xs text-slate-400">
+                  {modalMode === 'edit'
+                    ? `กำลังแก้ไขข้อมูลลูกค้ารหัส ${formData.customer_no}`
+                    : 'กรอกข้อมูลลูกค้าให้ครบถ้วนแล้วกดบันทึก'}
+                </div>
+                <div className="flex items-center gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => setIsModalOpen(false)}
+                    className="px-4 py-2 text-xs font-semibold rounded-lg border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                  >
+                    ยกเลิก (Esc)
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={saving}
+                    className="flex items-center gap-1.5 px-5 py-2 text-xs font-bold rounded-lg bg-red-600 hover:bg-red-700 text-white shadow-sm transition-colors disabled:opacity-50"
+                  >
+                    <Save className="w-3.5 h-3.5" />
+                    <span>{saving ? 'กำลังบันทึก...' : 'บันทึกข้อมูล (Enter)'}</span>
+                  </button>
+                </div>
               </div>
-            </div>
+            </form>
           </div>
         </div>
       )}
     </div>
-  )
+  );
 }

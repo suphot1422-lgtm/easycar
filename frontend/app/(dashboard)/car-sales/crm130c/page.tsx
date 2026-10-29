@@ -362,7 +362,7 @@ export default function CRM130CPage() {
         it.qty2,
         it.unit_price1,
         it.line_amount,
-        it.status === "A" ? "ใช้งาน" : "ยกเลิก",
+        it.status === "A" ? "ปกติ" : "ยกเลิก",
       ]),
       summary: {
         "จำนวนรายการ": `${filteredItems.length} รายการ`,
@@ -473,10 +473,33 @@ export default function CRM130CPage() {
       {/* ───────────────────────────────────────────────────────────────────────── */}
       {/* Section 2: Filter & Model Selector Bar                                    */}
       {/* ───────────────────────────────────────────────────────────────────────── */}
-      <div className="mx-3 mt-3 p-3 bg-white border border-slate-200 rounded shadow-xs flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-3 flex-1 min-w-[300px]">
+      <div className="mx-3 mt-3 p-3 bg-white border border-slate-200 rounded shadow-xs space-y-2.5">
+        {/* Row 1: บริษัท, สาขา, รุ่นรถยนต์ */}
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="flex items-center gap-2">
+            <span className="text-xs font-medium text-slate-600 whitespace-nowrap">บริษัท</span>
+            <select
+              defaultValue="99"
+              className="px-3 py-1.5 text-xs font-semibold border border-slate-200 rounded-lg bg-slate-50 text-slate-800 focus:outline-none"
+            >
+              <option value="99">99 — บ.ระยองอีซูซุเซลส์ จก.</option>
+            </select>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <span className="text-xs font-medium text-slate-600 whitespace-nowrap">สาขา</span>
+            <select
+              defaultValue="00"
+              className="px-3 py-1.5 text-xs font-semibold border border-slate-200 rounded-lg bg-slate-50 text-slate-800 focus:outline-none"
+            >
+              <option value="00">00 — สำนักงานใหญ่</option>
+              <option value="01">01 — สาขาแกลง</option>
+              <option value="02">02 — สาขาปลวกแดง</option>
+            </select>
+          </div>
+
           {/* Model Selector Dropdown */}
-          <div className="flex items-center gap-2 bg-slate-50 border border-slate-200 rounded px-2.5 py-1 text-xs">
+          <div className="flex items-center gap-2 bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs">
             <Car className="w-4 h-4 text-blue-600 flex-shrink-0" />
             <span className="text-slate-600 font-semibold whitespace-nowrap">รุ่นรถยนต์:</span>
             <select
@@ -492,32 +515,36 @@ export default function CRM130CPage() {
             </select>
           </div>
 
-          {/* Model Info Badge */}
-          <span className="text-xs font-mono font-bold bg-blue-50 text-blue-700 px-2 py-1 rounded border border-blue-200">
-            รหัส: {currentModelInfo.model_code}
-          </span>
-          <span className="text-xs text-slate-600 hidden sm:inline">
-            {currentModelInfo.model_name_thai}
-          </span>
-
-          {/* Search Box */}
-          <div className="relative flex-1 min-w-[200px] max-w-sm ml-auto">
-            <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400" />
-            <Input
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="h-8 pl-8 text-xs bg-slate-50 border-slate-200"
-              maxLength={40}
-            />
+          {/* Quick Amount Summary */}
+          <div className="flex items-center gap-3 text-xs bg-slate-50 px-3 py-1.5 rounded-lg border border-slate-200 ml-auto">
+            <span className="text-slate-500 font-medium">มูลค่ารวมมาตรฐาน:</span>
+            <span className="font-mono font-bold text-emerald-700 text-sm">
+              ฿{totalAmount.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+            </span>
           </div>
         </div>
 
-        {/* Quick Amount Summary */}
-        <div className="flex items-center gap-3 text-xs bg-slate-50 px-3 py-1.5 rounded border border-slate-200">
-          <span className="text-slate-500 font-medium">มูลค่ารวมมาตรฐาน:</span>
-          <span className="font-mono font-bold text-emerald-700 text-sm">
-            ฿{totalAmount.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+        {/* Row 2: ค้นหารายการของแถม */}
+        <div className="flex flex-wrap items-center gap-3 pt-2 border-t border-slate-100">
+          <span className="text-xs font-mono font-bold bg-blue-50 text-blue-700 px-2.5 py-1 rounded border border-blue-200">
+            รหัสรุ่น: {currentModelInfo.model_code}
           </span>
+          <span className="text-xs font-medium text-slate-600 hidden sm:inline">
+            {currentModelInfo.model_name_thai}
+          </span>
+
+          <div className="flex items-center gap-2 flex-1 min-w-[220px] max-w-md ml-auto">
+            <span className="text-xs font-medium text-slate-600 whitespace-nowrap">ค้นหาของแถม:</span>
+            <div className="relative flex-1">
+              <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400" />
+              <Input
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="h-8 pl-8 text-xs bg-slate-50 border-slate-200"
+                maxLength={40}
+              />
+            </div>
+          </div>
         </div>
       </div>
 

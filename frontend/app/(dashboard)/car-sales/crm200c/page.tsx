@@ -339,7 +339,7 @@ export default function CRM200CPage() {
       <!DOCTYPE html>
       <html>
         <head>
-          <title>CRR200PT - รายงานการตัดคูปองน้ำมัน/แคมเปญ</title>
+          <title>รายงานการตัดคูปองน้ำมัน/แคมเปญ</title>
           <style>
             @page { size: A4 landscape; margin: 12mm; }
             body { font-family: 'Sarabun', -apple-system, sans-serif; font-size: 12px; color: #1e293b; margin: 0; padding: 15px; }
@@ -379,7 +379,7 @@ export default function CRM200CPage() {
     if (!coupons.length) return
     exportReportToExcel({
       reportCode: "CRM200C",
-      reportTitle: "รายงานการตัดคูปองน้ำมันจากใบขอซื้อรถยนต์ (Fuel Coupon Deduction)",
+      reportTitle: "รายงานการตัดคูปองน้ำมันจากใบขอซื้อรถยนต์",
       params: {
         "สถานะ": statusFilter === "ALL" ? "ทั้งหมด" : statusFilter === "PENDING" ? "รอตัดคูปอง" : "ตัดคูปองแล้ว",
         "ค้นหา": searchTerm || "ทั้งหมด",
@@ -549,6 +549,26 @@ export default function CRM200CPage() {
 
       {/* ─── Filter Row (Compact Single Line - AS/400 Standard) ───────────── */}
       <div className="flex items-center gap-2 px-3 py-1.5 border-b border-border/40 bg-muted/10 shrink-0 text-xs flex-wrap">
+        <div className="flex items-center gap-1.5">
+          <span className="text-muted-foreground font-medium">บริษัท:</span>
+          <select
+            defaultValue="99"
+            className="h-7 px-2 border border-border rounded text-xs bg-background outline-none font-medium"
+          >
+            <option value="99">99 — บ.ระยองอีซูซุเซลส์ จก.</option>
+          </select>
+        </div>
+
+        <div className="flex items-center gap-1.5">
+          <span className="text-muted-foreground font-medium">สาขา:</span>
+          <select
+            defaultValue="00"
+            className="h-7 px-2 border border-border rounded text-xs bg-background outline-none font-medium"
+          >
+            <option value="00">00 — สำนักงานใหญ่</option>
+          </select>
+        </div>
+
         <div className="relative flex-1 min-w-[200px] max-w-sm">
           <Search className="absolute left-2.5 top-2 h-3.5 w-3.5 text-muted-foreground" />
           <Input
@@ -1033,7 +1053,7 @@ export default function CRM200CPage() {
                 </div>
               </div>
               <p className="text-[11px] text-slate-500 italic">
-                * เมื่อยกเลิกแล้ว ข้อมูลในตาราง BIKCPN จะถูกลบออก และสถานะใน BIKOM5 จะถูกเปลี่ยนกลับเป็น &quot;รอตัดคูปอง&quot; ทันที
+                * เมื่อยกเลิกแล้ว ข้อมูลการตัดคูปองจะถูกลบออก และสถานะจะถูกเปลี่ยนกลับเป็น &quot;รอตัดคูปอง&quot; ทันที
               </p>
             </div>
           )}
@@ -1061,13 +1081,13 @@ export default function CRM200CPage() {
         </DialogContent>
       </Dialog>
 
-      {/* ─── Print Preview Modal (F8 / CRR200PT) ────────────────────────────── */}
+      {/* ─── Print Preview Modal (F8) ────────────────────────────── */}
       <Dialog open={isPrintModalOpen} onOpenChange={setIsPrintModalOpen}>
         <DialogContent className="max-w-3xl p-0 overflow-hidden bg-white text-slate-900">
           <DialogHeader className="px-6 py-3.5 bg-slate-100 border-b border-slate-200 flex flex-row items-center justify-between">
             <DialogTitle className="text-sm font-bold flex items-center gap-2">
               <Printer className="h-4 w-4 text-slate-700" />
-              พิมพ์รายงาน / ใบตัดคูปองน้ำมัน (CRR200PT)
+              พิมพ์รายงาน / ใบตัดคูปองน้ำมัน
             </DialogTitle>
           </DialogHeader>
 
@@ -1080,10 +1100,10 @@ export default function CRM200CPage() {
               {/* Document Header */}
               <div className="header text-center border-b-2 border-slate-900 pb-2.5 mb-3">
                 <h1 className="text-base font-bold text-slate-900 m-0 mb-1">
-                  บริษัท ระยองอีซูซุเซลส์ จำกัด (RAYONG ISUZU SALES CO., LTD.)
+                  บริษัท ระยองอีซูซุเซลส์ จำกัด (สำนักงานใหญ่)
                 </h1>
                 <h2 className="text-xs font-semibold text-slate-700 m-0">
-                  รายงานการตัดคูปองน้ำมันและแคมเปญจากใบขอซื้อรถยนต์ (CRR200PT)
+                  รายงานการตัดคูปองน้ำมันและแคมเปญจากใบขอซื้อรถยนต์
                 </h2>
                 <div className="text-[10px] text-slate-500 mt-1">
                   พิมพ์เมื่อวันที่: {getTodayDMY()} | เวลา: {new Date().toLocaleTimeString("th-TH")}
@@ -1135,7 +1155,7 @@ export default function CRM200CPage() {
                       <tr className="bg-slate-100">
                         <th className="border border-slate-300 p-2 text-center font-semibold text-[10px] w-10">ลำดับ</th>
                         <th className="border border-slate-300 p-2 text-left font-semibold text-[10px]">รหัสแคมเปญ / คูปอง</th>
-                        <th className="border border-slate-300 p-2 text-left font-semibold text-[10px]">เลขที่คูปอง (Coupon No.)</th>
+                        <th className="border border-slate-300 p-2 text-left font-semibold text-[10px]">เลขที่คูปอง</th>
                         <th className="border border-slate-300 p-2 text-center font-semibold text-[10px] w-24">วันที่ตัดคูปอง</th>
                         <th className="border border-slate-300 p-2 text-center font-semibold text-[10px] w-16">จำนวน</th>
                         <th className="border border-slate-300 p-2 text-right font-semibold text-[10px] w-28">มูลค่า (บาท)</th>
@@ -1158,7 +1178,7 @@ export default function CRM200CPage() {
                         </td>
                       </tr>
                       <tr className="bg-slate-50 font-bold border-t-2 border-slate-300">
-                        <td colSpan={5} className="border border-slate-300 p-2 text-right">จำนวนเงินรวมทั้งสิ้น (Total Amount):</td>
+                        <td colSpan={5} className="border border-slate-300 p-2 text-right">จำนวนเงินรวมทั้งสิ้น:</td>
                         <td className="border border-slate-300 p-2 text-right font-mono text-emerald-700 font-bold">
                           {formatCurrency(printTarget.amount)}
                         </td>
