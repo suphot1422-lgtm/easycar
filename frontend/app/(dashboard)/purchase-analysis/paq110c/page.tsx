@@ -553,13 +553,47 @@ export default function PAQ110CPage() {
     router,
   ])
 
-  // ── 10. Pagination Slice (Rule 12: PAGE_SIZE = 10, except F8/F9 which show all 12 months) ──
+  // ── 10. Enrich F3/F4 Items with Daily Grouping & Daily Total on Last Row of Each Date ──
+  const enrichedItems = useMemo(() => {
+    if (activeTab !== "F3" && activeTab !== "F4") return items
+    const dailyCostMap: Record<string, number> = {}
+    const dailyQty1Map: Record<string, number> = {}
+    const dailyCountMap: Record<string, number> = {}
+    for (const it of items) {
+      const dKey = String(it.doc_date || it.doc_date_formatted || "")
+      dailyCostMap[dKey] = (dailyCostMap[dKey] || 0) + Number(it.cost_amount || 0)
+      dailyQty1Map[dKey] = (dailyQty1Map[dKey] || 0) + Number(it.qty1 || 0)
+      dailyCountMap[dKey] = (dailyCountMap[dKey] || 0) + 1
+    }
+    let dateGroupIdx = 0
+    return items.map((it, idx) => {
+      const dKey = String(it.doc_date || it.doc_date_formatted || "")
+      const prevKey = idx > 0 ? String(items[idx - 1].doc_date || items[idx - 1].doc_date_formatted || "") : null
+      const nextKey = idx < items.length - 1 ? String(items[idx + 1].doc_date || items[idx + 1].doc_date_formatted || "") : null
+      const isFirstOfDate = idx === 0 || dKey !== prevKey
+      const isLastOfDate = idx === items.length - 1 || dKey !== nextKey
+      if (idx > 0 && isFirstOfDate) {
+        dateGroupIdx += 1
+      }
+      return {
+        ...it,
+        is_first_of_date: isFirstOfDate,
+        is_last_of_date: isLastOfDate,
+        date_group_index: dateGroupIdx,
+        daily_cost_amount: dailyCostMap[dKey] || 0,
+        daily_qty1: dailyQty1Map[dKey] || 0,
+        daily_count: dailyCountMap[dKey] || 0,
+      }
+    })
+  }, [items, activeTab])
+
+  // ── Pagination Slice (Rule 12: PAGE_SIZE = 10, except F8/F9 which show all 12 months) ──
   const effectivePageSize = activeTab === "F8" || activeTab === "F9" ? 12 : PAGE_SIZE
-  const totalPages = Math.max(1, Math.ceil(items.length / effectivePageSize))
+  const totalPages = Math.max(1, Math.ceil(enrichedItems.length / effectivePageSize))
   const paginatedItems = useMemo(() => {
     const start = (page - 1) * effectivePageSize
-    return items.slice(start, start + effectivePageSize)
-  }, [items, page, effectivePageSize])
+    return enrichedItems.slice(start, start + effectivePageSize)
+  }, [enrichedItems, page, effectivePageSize])
 
   // ── 11. Excel Export ──
   const handleExportExcel = () => {
@@ -569,10 +603,10 @@ export default function PAQ110CPage() {
 
     if (activeTab === "F3" || activeTab === "F4") {
       title = activeTab === "F3" ? "รายการรับสินค้าตามวันที่ (F3)" : "รายการรับตามคัสซีและวันที่ (F4)"
-      headers = ["#", "วันที่รับ", "ประเภทการรับ", "เลขที่ใบรับ", "รหัสเจ้าหนี้", "ชื่อเจ้าหนี้การค้า", "เลขคัสซี / ตัวถัง", "รหัสสินค้า - ชื่อสินค้า", "สี", "จำนวนรับ #1", "จำนวนรับ #2", "มูลค่าต้นทุน (บาท)"]
-      rows = items.map((r, i) => [
+      headers = ["#", "วันที่รับ", "ประเภทการรับ", "เลขที่ใบรับ", "รหัสเจ้าหนี้", "ชื่อเจ้าหนี้การค้า", "เลขคัสซี / ตัวถัง", "รหัสสินค้า - ชื่อสินค้า", "สี", "จำนวนรับ #1", "จำนวนรับ #2", "มูลค่าต้นทุน (บาท)", "ยอดสะสมรายวัน (บาท)"]
+      rows = enrichedItems.map((r, i) => [
         i + 1,
-        r.doc_date_formatted || "-",
+        r.is_first_of_date ? r.doc_date_formatted || "-" : "",
         r.doc_type_label || r.doc_code,
         r.doc_no_formatted || r.doc_no,
         r.vendor_code,
@@ -583,6 +617,7 @@ export default function PAQ110CPage() {
         r.qty1 || 0,
         r.qty2 || 0,
         r.cost_amount || 0,
+        r.is_last_of_date ? r.daily_cost_amount || 0 : "",
       ])
     } else if (activeTab === "F5" || activeTab === "F6" || activeTab === "F7") {
       title = `ยอดรับสินค้ารายเดือนและสะสม YTD (${activeTab} - งวด ${criteriaMonthYear})`
@@ -1188,12 +1223,22 @@ export default function PAQ110CPage() {
                     <span className="font-mono font-bold text-slate-900 dark:text-slate-100">
                       {filterCompany === "ALL" ? "ALL" : filterCompany}
                     </span>
+                    {filterCompany !== "ALL" && (
+                      <span className="font-semibold text-slate-800 dark:text-slate-200">
+                        {companies.find((c) => c.code === filterCompany)?.name || "บ.ระยองอีซูซุเซลส์ จก."}
+                      </span>
+                    )}
                   </div>
                   <div className="flex items-center gap-1.5">
                     <span className="text-slate-500 font-medium">Branch</span>
                     <span className="font-mono font-bold text-slate-900 dark:text-slate-100">
                       {filterBranch === "ALL" ? "ALL" : filterBranch}
                     </span>
+                    {filterBranch !== "ALL" && (
+                      <span className="font-semibold text-slate-800 dark:text-slate-200">
+                        {filteredBranches.find((b) => b.code === filterBranch)?.name || "สำนักงานใหญ่"}
+                      </span>
+                    )}
                   </div>
                   {(activeTab === "F5" || activeTab === "F8" || criteriaVendorCode) && (
                     <div className="flex items-center gap-1.5">
@@ -1277,124 +1322,139 @@ export default function PAQ110CPage() {
                     <TableHead className="py-1 px-2 w-20 text-right">จำนวนรับ #1</TableHead>
                     <TableHead className="py-1 px-2 w-20 text-right">จำนวนรับ #2</TableHead>
                     <TableHead className="py-1 px-2.5 w-32 text-right">มูลค่าต้นทุน</TableHead>
+                    <TableHead className="py-1 px-2.5 w-36 text-right bg-emerald-50/70 dark:bg-emerald-950/30 text-emerald-900 dark:text-emerald-300">
+                      ยอดสะสม
+                    </TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody className="text-xs divide-y divide-slate-200 dark:divide-slate-800">
                   {loading ? (
                     <TableRow>
-                      <TableCell colSpan={11} className="h-36 text-center text-slate-400">
+                      <TableCell colSpan={12} className="h-36 text-center text-slate-400">
                         <RefreshCw className="w-5 h-5 animate-spin mx-auto mb-2 text-blue-600" />
                         กำลังดึงข้อมูลใบรับสินค้าจาก AS/400 (BIKMP3)...
                       </TableCell>
                     </TableRow>
                   ) : paginatedItems.length === 0 ? (
                     <TableRow>
-                      <TableCell colSpan={11} className="h-32 text-center text-slate-400">
+                      <TableCell colSpan={12} className="h-32 text-center text-slate-400">
                         ไม่พบข้อมูลรายการรับสินค้าตามเงื่อนไขที่ระบุ
                       </TableCell>
                     </TableRow>
                   ) : (
-                    (() => {
-                      let currentGroup = 0
-                      return paginatedItems.map((it, idx) => {
-                        const globalIdx = (page - 1) * effectivePageSize + idx + 1
-                        const isFirstInGroup =
-                          idx === 0 ||
-                          paginatedItems[idx - 1].doc_date !== it.doc_date ||
-                          paginatedItems[idx - 1].vendor_code !== it.vendor_code
-                        if (idx > 0 && isFirstInGroup) currentGroup += 1
-                        const isOddGroup = currentGroup % 2 === 1
-                        const groupBgClass = isOddGroup
-                          ? "bg-rose-50/70 dark:bg-rose-950/30"
-                          : "bg-white dark:bg-slate-900"
+                    paginatedItems.map((it, idx) => {
+                      const globalIdx = (page - 1) * effectivePageSize + idx + 1
+                      const isFirstInDateGroup = Boolean(it.is_first_of_date)
+                      const isLastInDateGroup = Boolean(it.is_last_of_date)
+                      const showDateText = isFirstInDateGroup || idx === 0
+                      const isOddGroup = (it.date_group_index || 0) % 2 === 1
+                      const groupBgClass = isOddGroup
+                        ? "bg-rose-50/70 dark:bg-rose-950/30"
+                        : "bg-white dark:bg-slate-900"
 
-                        return (
-                          <TableRow
-                            key={`${it.doc_code}-${it.doc_no}-${it.seq_no}-${idx}`}
-                            onDoubleClick={() => handleOpenReceiptDetail(it)}
-                            title="ดับเบิลคลิกเพื่อดูรายละเอียดใบรับสินค้า"
-                            className={cn(
-                              "h-8 divide-x divide-slate-200 dark:divide-slate-800 font-mono transition-colors hover:bg-rose-100/60 dark:hover:bg-rose-900/30 cursor-pointer select-none",
-                              groupBgClass,
-                              isFirstInGroup && idx > 0 && "border-t-2 border-slate-300 dark:border-slate-600"
+                      return (
+                        <TableRow
+                          key={`${it.doc_code}-${it.doc_no}-${it.seq_no}-${idx}`}
+                          onDoubleClick={() => handleOpenReceiptDetail(it)}
+                          title="ดับเบิลคลิกเพื่อดูรายละเอียดใบรับสินค้า"
+                          className={cn(
+                            "h-8 divide-x divide-slate-200 dark:divide-slate-800 font-mono transition-colors hover:bg-rose-100/60 dark:hover:bg-rose-900/30 cursor-pointer select-none",
+                            groupBgClass,
+                            isFirstInDateGroup && idx > 0 && "border-t-2 border-slate-300 dark:border-slate-600"
+                          )}
+                        >
+                          <TableCell className="text-center text-slate-500 font-sans">{globalIdx}</TableCell>
+                          <TableCell className="text-center font-bold text-slate-900 dark:text-slate-100">
+                            {showDateText ? it.doc_date_formatted || "-" : ""}
+                          </TableCell>
+                          <TableCell className="text-center font-sans">
+                            {renderDocTypeBadge(it.doc_code, it.doc_type_label)}
+                          </TableCell>
+                          <TableCell className="text-center font-bold text-blue-700 dark:text-blue-400">
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation()
+                                handleOpenReceiptDetail(it)
+                              }}
+                              className="underline hover:text-blue-900 dark:hover:text-blue-300 cursor-pointer"
+                              title="คลิกเพื่อดูรายละเอียดใบรับสินค้า"
+                            >
+                              {it.doc_no_formatted || String(it.doc_no || "").padStart(6, "0")}
+                            </button>
+                          </TableCell>
+                          <TableCell className="text-center">
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation()
+                                handleDrillDownVendor(it.vendor_code, it.vendor_name, "F5")
+                              }}
+                              className="font-bold text-blue-700 dark:text-blue-400 hover:underline cursor-pointer"
+                              title={`คลิกดูยอดรับสะสมเจ้าหนี้ ${it.vendor_code} (${it.vendor_name}) ในหน้า F5`}
+                            >
+                              {it.vendor_code}
+                            </button>
+                          </TableCell>
+                          <TableCell className="text-slate-800 dark:text-slate-200 font-medium">
+                            {it.frame_no ? (
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation()
+                                  handleDrillDownChassis(it.frame_no, "F14")
+                                }}
+                                className="text-indigo-700 dark:text-indigo-400 hover:underline font-semibold cursor-pointer"
+                                title="คลิกดูประวัติรับคัสซีนี้ทั้งหมด (F14)"
+                              >
+                                {it.frame_no}
+                              </button>
+                            ) : (
+                              "-"
                             )}
+                          </TableCell>
+                          <TableCell className="text-slate-800 dark:text-slate-200 font-medium whitespace-nowrap font-sans">
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation()
+                                handleDrillDownProduct(it.item_code, it.item_name, "F6")
+                              }}
+                              className="hover:underline text-left cursor-pointer"
+                              title="คลิกดูยอดรับตามรหัสสินค้านี้ (F6)"
+                            >
+                              <span className="font-mono font-bold text-slate-900 dark:text-slate-100">{it.item_code}</span>
+                              {it.item_name && it.item_name !== it.item_code ? ` — ${it.item_name}` : ""}
+                            </button>
+                          </TableCell>
+                          <TableCell className="text-center text-slate-600">{it.color_code || "-"}</TableCell>
+                          <TableCell className="text-right font-bold text-slate-800">
+                            {it.qty1 ? it.qty1.toLocaleString() : ""}
+                          </TableCell>
+                          <TableCell className="text-right text-slate-600">
+                            {it.qty2 ? it.qty2.toLocaleString() : ""}
+                          </TableCell>
+                          <TableCell className="text-right font-bold text-slate-900 dark:text-slate-50">
+                            {formatCurrency(it.cost_amount)}
+                          </TableCell>
+                          <TableCell
+                            className={cn(
+                              "text-right font-bold",
+                              isLastInDateGroup
+                                ? "text-emerald-700 dark:text-emerald-400 bg-emerald-50/70 dark:bg-emerald-950/30"
+                                : "text-slate-400"
+                            )}
+                            title={
+                              isLastInDateGroup
+                                ? `ยอดรวมประจำวันที่ ${it.doc_date_formatted} (${it.daily_count || 1} รายการ)`
+                                : undefined
+                            }
                           >
-                            <TableCell className="text-center text-slate-500 font-sans">{globalIdx}</TableCell>
-                            <TableCell className="text-center">{it.doc_date_formatted || "-"}</TableCell>
-                            <TableCell className="text-center font-sans">
-                              {renderDocTypeBadge(it.doc_code, it.doc_type_label)}
-                            </TableCell>
-                            <TableCell className="text-center font-bold text-blue-700 dark:text-blue-400">
-                              <button
-                                type="button"
-                                onClick={(e) => {
-                                  e.stopPropagation()
-                                  handleOpenReceiptDetail(it)
-                                }}
-                                className="underline hover:text-blue-900 dark:hover:text-blue-300 cursor-pointer"
-                                title="คลิกเพื่อดูรายละเอียดใบรับสินค้า"
-                              >
-                                {it.doc_no_formatted || String(it.doc_no || "").padStart(6, "0")}
-                              </button>
-                            </TableCell>
-                            <TableCell className="text-center">
-                              <button
-                                type="button"
-                                onClick={(e) => {
-                                  e.stopPropagation()
-                                  handleDrillDownVendor(it.vendor_code, it.vendor_name, "F5")
-                                }}
-                                className="font-bold text-blue-700 dark:text-blue-400 hover:underline cursor-pointer"
-                                title={`คลิกดูยอดรับสะสมเจ้าหนี้ ${it.vendor_code} (${it.vendor_name}) ในหน้า F5`}
-                              >
-                                {it.vendor_code}
-                              </button>
-                            </TableCell>
-                            <TableCell className="text-slate-800 dark:text-slate-200 font-medium">
-                              {it.frame_no ? (
-                                <button
-                                  type="button"
-                                  onClick={(e) => {
-                                    e.stopPropagation()
-                                    handleDrillDownChassis(it.frame_no, "F14")
-                                  }}
-                                  className="text-indigo-700 dark:text-indigo-400 hover:underline font-semibold cursor-pointer"
-                                  title="คลิกดูประวัติรับคัสซีนี้ทั้งหมด (F14)"
-                                >
-                                  {it.frame_no}
-                                </button>
-                              ) : (
-                                "-"
-                              )}
-                            </TableCell>
-                            <TableCell className="text-slate-800 dark:text-slate-200 font-medium whitespace-nowrap font-sans">
-                              <button
-                                type="button"
-                                onClick={(e) => {
-                                  e.stopPropagation()
-                                  handleDrillDownProduct(it.item_code, it.item_name, "F6")
-                                }}
-                                className="hover:underline text-left cursor-pointer"
-                                title="คลิกดูยอดรับตามรหัสสินค้านี้ (F6)"
-                              >
-                                <span className="font-mono font-bold text-slate-900 dark:text-slate-100">{it.item_code}</span>
-                                {it.item_name && it.item_name !== it.item_code ? ` — ${it.item_name}` : ""}
-                              </button>
-                            </TableCell>
-                            <TableCell className="text-center text-slate-600">{it.color_code || "-"}</TableCell>
-                            <TableCell className="text-right font-bold text-slate-800">
-                              {it.qty1 ? it.qty1.toLocaleString() : ""}
-                            </TableCell>
-                            <TableCell className="text-right text-slate-600">
-                              {it.qty2 ? it.qty2.toLocaleString() : ""}
-                            </TableCell>
-                            <TableCell className="text-right font-bold text-slate-900 dark:text-slate-50">
-                              {formatCurrency(it.cost_amount)}
-                            </TableCell>
-                          </TableRow>
-                        )
-                      })
-                    })()
+                            {isLastInDateGroup ? formatCurrency(it.daily_cost_amount) : ""}
+                          </TableCell>
+                        </TableRow>
+                      )
+                    })
                   )}
                 </TableBody>
                 {items.length > 0 && (
@@ -1410,6 +1470,9 @@ export default function PAQ110CPage() {
                         {Number(summaryMeta.total_qty2 || 0) > 0 ? Number(summaryMeta.total_qty2).toLocaleString() : ""}
                       </TableCell>
                       <TableCell className="text-right text-rose-700 dark:text-rose-400">
+                        {formatCurrency(summaryMeta.total_cost_amount || 0)}
+                      </TableCell>
+                      <TableCell className="text-right text-emerald-700 dark:text-emerald-400 bg-emerald-50/80 dark:bg-emerald-950/40">
                         {formatCurrency(summaryMeta.total_cost_amount || 0)}
                       </TableCell>
                     </TableRow>
