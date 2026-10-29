@@ -119,7 +119,7 @@ interface BookingOrderLookup {
   color_name: string
 }
 
-const PAGE_SIZE = 12
+const PAGE_SIZE = 10
 
 const COMMON_DEPOSIT_CHIPS = [
   "เงินมัดจำ/เงินจองรถยนต์",
@@ -139,6 +139,7 @@ export default function CRM220CPage() {
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState("")
   const [paymentTypeFilter, setPaymentTypeFilter] = useState("ALL") // ALL, C, Q, T
+  const [statusFilter, setStatusFilter] = useState<"ALL" | "A" | "C">("ALL") // ALL, A (ปกติ), C (ยกเลิก)
   const [fromDate, setFromDate] = useState("")
   const [toDate, setToDate] = useState("")
   const [page, setPage] = useState(1)
@@ -156,6 +157,7 @@ export default function CRM220CPage() {
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [modalForm, setModalForm] = useState({
     doc_no: 0,
+    status: "A",
     company_code: "99",
     branch_code: "00",
     deposit_date: "",
@@ -171,6 +173,7 @@ export default function CRM220CPage() {
     due_date: "",
     narration: "",
   })
+  const isReadOnlyModal = isEditing && modalForm.status === "C"
   const [modalItems, setModalItems] = useState<DepositLineItem[]>([
     { seq: 1, item_name: "เงินมัดจำ/เงินจองรถยนต์", amount: 1000 },
   ])
@@ -244,7 +247,15 @@ export default function CRM220CPage() {
   }, [fetchData])
 
   // Filtered & Paginated items
-  const filteredItems = useMemo(() => items, [items])
+  const filteredItems = useMemo(() => {
+    if (statusFilter === "A") {
+      return items.filter((i) => i.status !== "C")
+    }
+    if (statusFilter === "C") {
+      return items.filter((i) => i.status === "C")
+    }
+    return items
+  }, [items, statusFilter])
   const totalPages = Math.ceil(filteredItems.length / PAGE_SIZE) || 1
   const paginatedItems = useMemo(() => {
     const start = (page - 1) * PAGE_SIZE
@@ -288,6 +299,7 @@ export default function CRM220CPage() {
 
     setModalForm({
       doc_no: 0,
+      status: "A",
       company_code: "99",
       branch_code: "00",
       deposit_date: todayAs400,
@@ -308,7 +320,7 @@ export default function CRM220CPage() {
   }
 
   // Open Edit / Review Modal (Double click row)
-  const handleOpenEditModal = async (docNo: number) => {
+  const handleOpenEditModal = async (docNo: number, rowStatus?: string) => {
     try {
       const res = await fetch(`/api/v1/car/deposits/${docNo}`)
       if (!res.ok) throw new Error("Failed to load deposit detail")
@@ -317,6 +329,7 @@ export default function CRM220CPage() {
       setIsEditing(true)
       setModalForm({
         doc_no: data.deposit_doc_no,
+        status: (data as any).status || rowStatus || "A",
         company_code: data.company_code || "99",
         branch_code: data.branch_code || "00",
         deposit_date: data.deposit_date_formatted || "",
@@ -616,8 +629,8 @@ export default function CRM220CPage() {
   // Keyboard shortcut listener
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      // F6 = Create
-      if (e.key === "F6" && !openModal && !openBookingLookup) {
+      // F1 / F6 = Create
+      if ((e.key === "F1" || e.key === "F6") && !openModal && !openBookingLookup) {
         e.preventDefault()
         handleOpenCreateModal()
       }
@@ -625,7 +638,7 @@ export default function CRM220CPage() {
       else if (e.key === "F2" && !openModal) {
         e.preventDefault()
         const target = activeRow || (paginatedItems.length > 0 ? paginatedItems[0] : null)
-        if (target) handleOpenEditModal(target.deposit_doc_no)
+        if (target) handleOpenEditModal(target.deposit_doc_no, target.status)
       }
       // F4 = Cancel
       else if (e.key === "F4" && !openModal) {
@@ -650,7 +663,7 @@ export default function CRM220CPage() {
       // Enter = Edit active row
       else if (e.key === "Enter" && activeRow && !openModal && !openPrintModal && !openCancelConfirm && !openBookingLookup) {
         e.preventDefault()
-        handleOpenEditModal(activeRow.deposit_doc_no)
+        handleOpenEditModal(activeRow.deposit_doc_no, activeRow.status)
       }
       // Escape = Close modals
       else if (e.key === "Escape") {
@@ -688,61 +701,12 @@ export default function CRM220CPage() {
 
       {/* Main Container */}
       <div className="p-4 sm:p-6 space-y-4 max-w-[1700px] mx-auto w-full">
-        {/* Header Card */}
-        <div className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-5 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div className="flex items-start gap-3.5">
-            <div className="p-2.5 bg-gradient-to-br from-emerald-600 to-teal-700 text-white rounded-xl shadow-md">
-              <Coins className="w-6 h-6" />
-            </div>
-            <div>
-              <div className="flex flex-wrap items-center gap-2">
-                <h1 className="text-xl font-bold tracking-tight text-slate-900 dark:text-white">
-                  CRM220C: บันทึก/แก้ไข เงินรับแทนล่วงหน้าและมัดจำ
-                </h1>
-                <Badge
-                  variant="outline"
-                  className="font-mono text-xs bg-emerald-50 text-emerald-700 border-emerald-200 font-bold"
-                >
-                  CRM220C
-                </Badge>
-                <Badge
-                  variant="outline"
-                  className="font-mono text-xs bg-slate-100 text-slate-700 border-slate-300"
-                >
-                  ISZLIB/CARSRC/CRM220
-                </Badge>
-                <Badge
-                  variant="secondary"
-                  className="text-xs bg-slate-100 text-slate-600 border-slate-200 font-medium"
-                >
-                  {items.length} รายการ
-                </Badge>
-              </div>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                ระบบขายรถยนต์ — บันทึกเงินมัดจำ/เงินรับแทนล่วงหน้า เช่น เงินจอง, มัดจำป้ายแดง, ค่าจดทะเบียน, พ.ร.บ., ประกันภัย (DSPF: CRM220S | Table: BIKRT4, BIKAM5)
-              </p>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2 self-end md:self-auto">
-            <Button
-              onClick={handleOpenCreateModal}
-              size="sm"
-              className="h-9 px-3.5 gap-1.5 text-xs bg-blue-600 hover:bg-blue-700 text-white shadow-xs rounded-xl font-semibold"
-            >
-              <Plus className="w-4 h-4" />
-              <span>สร้างใบรับเงิน (F6)</span>
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={fetchData}
-              disabled={loading}
-              className="h-9 px-3 gap-1.5 text-xs text-slate-700 dark:text-slate-200 hover:bg-slate-100 rounded-xl"
-            >
-              <RefreshCw className={cn("w-3.5 h-3.5", loading && "animate-spin text-blue-600")} />
-              <span>รีเฟรช</span>
-            </Button>
+        {/* Header Card (Zero-Action Clean Top Header) */}
+        <div className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-5 shadow-xs flex items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <h1 className="text-base font-bold tracking-tight text-slate-900 dark:text-white">
+              CRM220C — เงินรับแทนล่วงหน้า
+            </h1>
           </div>
         </div>
 
@@ -758,6 +722,31 @@ export default function CRM220CPage() {
                 onFocus={(e) => e.target.select()}
                 className="pl-9 h-9.5 text-xs rounded-xl border-slate-200 bg-slate-50/50 focus:bg-white transition-colors"
               />
+            </div>
+
+            {/* Status Filter Pills */}
+            <div className="flex flex-wrap items-center gap-1.5 bg-slate-100 dark:bg-slate-800/60 p-1 rounded-xl">
+              {[
+                { id: "ALL", label: "ทั้งหมด" },
+                { id: "A", label: "ปกติ" },
+                { id: "C", label: "ยกเลิก" },
+              ].map((s) => (
+                <button
+                  key={s.id}
+                  onClick={() => {
+                    setStatusFilter(s.id as "ALL" | "A" | "C")
+                    setPage(1)
+                  }}
+                  className={cn(
+                    "px-3 py-1.5 text-xs font-semibold rounded-lg transition-all",
+                    statusFilter === s.id
+                      ? "bg-white dark:bg-slate-900 text-blue-700 dark:text-blue-400 shadow-xs"
+                      : "text-slate-600 dark:text-slate-400 hover:text-slate-900"
+                  )}
+                >
+                  {s.label}
+                </button>
+              ))}
             </div>
 
             {/* Payment Type Pills */}
@@ -830,6 +819,12 @@ export default function CRM220CPage() {
                       onChange={handleToggleSelectAll}
                     />
                   </TableHead>
+                  <TableHead className="w-10 text-center font-semibold text-slate-700 dark:text-slate-300 text-xs">
+                    #
+                  </TableHead>
+                  <TableHead className="w-20 text-center font-semibold text-slate-700 dark:text-slate-300 text-xs">
+                    สถานะ
+                  </TableHead>
                   <TableHead className="w-28 font-semibold text-slate-700 dark:text-slate-300 text-xs">
                     เลขที่ใบรับเงิน
                   </TableHead>
@@ -860,12 +855,6 @@ export default function CRM220CPage() {
                   <TableHead className="min-w-[180px] font-semibold text-slate-700 dark:text-slate-300 text-xs">
                     หมายเหตุ/วัตถุประสงค์
                   </TableHead>
-                  <TableHead className="w-20 text-center font-semibold text-slate-700 dark:text-slate-300 text-xs">
-                    สถานะ
-                  </TableHead>
-                  <TableHead className="w-24 text-center font-semibold text-slate-700 dark:text-slate-300 text-xs">
-                    จัดการ
-                  </TableHead>
                 </TableRow>
               </TableHeader>
 
@@ -889,7 +878,8 @@ export default function CRM220CPage() {
                     </TableCell>
                   </TableRow>
                 ) : (
-                  paginatedItems.map((row) => {
+                  paginatedItems.map((row, idx) => {
+                    const globalIdx = (page - 1) * PAGE_SIZE + idx + 1
                     const isSelected = selectedIds.has(row.deposit_doc_no)
                     const isActive = activeRow?.deposit_doc_no === row.deposit_doc_no
 
@@ -897,7 +887,7 @@ export default function CRM220CPage() {
                       <TableRow
                         key={row.deposit_doc_no}
                         onClick={() => setActiveRow(row)}
-                        onDoubleClick={() => handleOpenEditModal(row.deposit_doc_no)}
+                        onDoubleClick={() => handleOpenEditModal(row.deposit_doc_no, row.status)}
                         className={cn(
                           "cursor-pointer transition-colors text-xs border-b border-slate-100 dark:border-slate-800/60 select-none",
                           isActive
@@ -918,6 +908,24 @@ export default function CRM220CPage() {
                             checked={isSelected}
                             onChange={() => {}}
                           />
+                        </TableCell>
+
+                        {/* Row Index */}
+                        <TableCell className="text-center font-mono text-[11px] text-slate-500">
+                          {globalIdx}
+                        </TableCell>
+
+                        {/* Column #2: สถานะ (ปกติ / ยกเลิก) */}
+                        <TableCell className="text-center">
+                          {row.status === "C" ? (
+                            <span className="bg-rose-50 text-rose-700 border-rose-300 dark:bg-rose-950/40 dark:text-rose-400 font-medium px-2 py-0.5 rounded-full border text-[11px]">
+                              ยกเลิก
+                            </span>
+                          ) : (
+                            <span className="bg-emerald-50 text-emerald-700 border-emerald-300 dark:bg-emerald-950/40 dark:text-emerald-400 font-medium px-2 py-0.5 rounded-full border text-[11px]">
+                              ปกติ
+                            </span>
+                          )}
                         </TableCell>
 
                         {/* Doc No */}
@@ -981,45 +989,6 @@ export default function CRM220CPage() {
                         <TableCell className="text-slate-600 dark:text-slate-300 max-w-[220px] truncate">
                           {row.narration || "-"}
                         </TableCell>
-
-                        {/* Status */}
-                        <TableCell className="text-center">
-                          <Badge
-                            variant="outline"
-                            className={cn(
-                              "text-[10px] font-semibold border",
-                              row.status === "C"
-                                ? "bg-rose-50 text-rose-700 border-rose-200"
-                                : "bg-emerald-50 text-emerald-700 border-emerald-200"
-                            )}
-                          >
-                            {row.status === "C" ? "ยกเลิก" : "ปกติ"}
-                          </Badge>
-                        </TableCell>
-
-                        {/* Actions */}
-                        <TableCell className="text-center" onClick={(e) => e.stopPropagation()}>
-                          <div className="flex items-center justify-center gap-1">
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              className="w-7 h-7 text-blue-600 hover:bg-blue-50"
-                              onClick={() => handleOpenEditModal(row.deposit_doc_no)}
-                              title="ดูและแก้ไข (F2 / Enter)"
-                            >
-                              <Edit3 className="w-3.5 h-3.5" />
-                            </Button>
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              className="w-7 h-7 text-slate-600 hover:bg-slate-100"
-                              onClick={() => handleOpenPrintModal(row.deposit_doc_no)}
-                              title="พิมพ์ใบรับเงิน (F8)"
-                            >
-                              <Printer className="w-3.5 h-3.5" />
-                            </Button>
-                          </div>
-                        </TableCell>
                       </TableRow>
                     )
                   })
@@ -1032,7 +1001,7 @@ export default function CRM220CPage() {
 
       {/* Master-Detail Create / Edit Modal (SCRN01 - SCRN04) */}
       <Dialog open={openModal} onOpenChange={setOpenModal}>
-        <DialogContent className="max-w-4xl max-h-[92vh] overflow-y-auto p-0 rounded-2xl border-slate-200 shadow-2xl">
+        <DialogContent className="max-w-4xl max-h-[92vh] overflow-y-auto p-0 rounded-2xl border-slate-200 shadow-2xl [&>button]:hidden">
           <DialogHeader className="px-6 py-4 border-b border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40 sticky top-0 z-10 backdrop-blur-md">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2.5">
@@ -1040,13 +1009,20 @@ export default function CRM220CPage() {
                   <Coins className="w-5 h-5" />
                 </div>
                 <div>
-                  <DialogTitle className="text-base font-bold text-slate-900 dark:text-white">
-                    {isEditing
-                      ? `แก้ไขใบรับเงินแทนล่วงหน้า เลขที่ ${modalForm.doc_no}`
-                      : "บันทึกใบรับเงินแทนล่วงหน้า / เงินมัดจำ (CRM220)"}
-                  </DialogTitle>
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <DialogTitle className="text-base font-bold text-slate-900 dark:text-white">
+                      {isEditing
+                        ? `แก้ไขใบรับเงินแทนล่วงหน้า เลขที่ ${modalForm.doc_no}`
+                        : "บันทึกใบรับเงินแทนล่วงหน้า / เงินมัดจำ (CRM220)"}
+                    </DialogTitle>
+                    {isReadOnlyModal && (
+                      <Badge className="bg-red-100 text-red-700 border-red-300 dark:bg-red-950/60 dark:text-red-400 font-bold">
+                        ยกเลิกแล้ว / แก้ไขไม่ได้ (No Active)
+                      </Badge>
+                    )}
+                  </div>
                   <p className="text-xs text-slate-500 mt-0.5">
-                    AS/400 CRM220: SCRN01 Header | SCRN02 Subfile | SCRN04 Payment
+                    บันทึกและตรวจสอบใบรับเงินแทนล่วงหน้า / เงินมัดจำ
                   </p>
                 </div>
               </div>
@@ -1054,7 +1030,7 @@ export default function CRM220CPage() {
               {isEditing && (
                 <Badge
                   variant="outline"
-                  className="font-mono text-xs bg-emerald-50 text-emerald-700 border-emerald-200 font-bold"
+                  className="font-mono text-xs bg-red-50 text-red-700 border-red-200 font-bold"
                 >
                   เลขที่ {modalForm.doc_no}
                 </Badge>
@@ -1068,23 +1044,39 @@ export default function CRM220CPage() {
               <div className="flex items-center justify-between">
                 <h3 className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
                   <User className="w-4 h-4 text-blue-600" />
-                  <span>ข้อมูลลูกค้าและการอ้างอิงใบขอซื้อ (SCRN01 / SCRN02)</span>
+                  <span>ข้อมูลลูกค้าและการอ้างอิงใบขอซื้อ</span>
                 </h3>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => {
-                    setOpenBookingLookup(true)
-                    fetchBookingOrders()
-                  }}
-                  className="h-7.5 px-2.5 text-xs text-blue-700 border-blue-200 hover:bg-blue-50 gap-1 rounded-lg"
-                >
-                  <Search className="w-3.5 h-3.5" />
-                  <span>ค้นหาจากใบขอซื้อรถยนต์ (F4)</span>
-                </Button>
+                {!isReadOnlyModal && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      setOpenBookingLookup(true)
+                      fetchBookingOrders()
+                    }}
+                    className="h-7.5 px-2.5 text-xs text-blue-700 border-blue-200 hover:bg-blue-50 gap-1 rounded-lg"
+                  >
+                    <Search className="w-3.5 h-3.5" />
+                    <span>ค้นหาจากใบขอซื้อรถยนต์ (F4)</span>
+                  </Button>
+                )}
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3">
+                {/* เลขที่ใบรับเงิน (แสดงเฉพาะโหมดแก้ไข ด้วยสีแดงเข้มตัวหนา) */}
+                {isEditing && (
+                  <div className="space-y-1">
+                    <label className="text-[11px] font-semibold text-slate-700">
+                      เลขที่ใบรับเงิน
+                    </label>
+                    <Input
+                      value={String(modalForm.doc_no)}
+                      disabled
+                      className="h-8.5 text-xs font-mono text-red-700 font-bold bg-slate-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                    />
+                  </div>
+                )}
+
                 {/* Date */}
                 <div className="space-y-1">
                   <label className="text-[11px] font-semibold text-slate-700">
@@ -1092,8 +1084,9 @@ export default function CRM220CPage() {
                   </label>
                   <AS400DatePicker
                     value={modalForm.deposit_date}
+                    disabled={isReadOnlyModal}
                     onChange={(val) => setModalForm((p) => ({ ...p, deposit_date: val }))}
-                    className="w-full h-8.5 text-xs bg-white"
+                    className="w-full h-8.5 text-xs bg-white text-slate-900"
                   />
                 </div>
 
@@ -1108,21 +1101,24 @@ export default function CRM220CPage() {
                     disabled={isEditing}
                     maxLength={7}
                     className={cn(
-                      "h-8.5 text-xs font-mono bg-white",
-                      isEditing && "text-red-700 font-bold bg-slate-100"
+                      "h-8.5 text-xs font-mono bg-white [&:disabled]:[-webkit-text-fill-color:currentColor]",
+                      isReadOnlyModal
+                        ? "text-slate-900 font-medium bg-slate-100"
+                        : isEditing && "text-red-700 font-bold bg-slate-100"
                     )}
                   />
                 </div>
 
                 {/* Customer Name */}
-                <div className="space-y-1 sm:col-span-2">
+                <div className={cn("space-y-1", isEditing ? "sm:col-span-1" : "sm:col-span-2")}>
                   <label className="text-[11px] font-semibold text-slate-700">
                     ชื่อลูกค้า
                   </label>
                   <Input
                     value={modalForm.customer_name}
+                    disabled={isReadOnlyModal}
                     onChange={(e) => setModalForm((p) => ({ ...p, customer_name: e.target.value }))}
-                    className="h-8.5 text-xs bg-white"
+                    className="h-8.5 text-xs bg-white text-slate-900 [&:disabled]:[-webkit-text-fill-color:currentColor]"
                   />
                 </div>
 
@@ -1133,8 +1129,9 @@ export default function CRM220CPage() {
                   </label>
                   <Input
                     value={modalForm.booking_order_no}
+                    disabled={isReadOnlyModal}
                     onChange={(e) => setModalForm((p) => ({ ...p, booking_order_no: e.target.value }))}
-                    className="h-8.5 text-xs font-mono bg-white"
+                    className="h-8.5 text-xs font-mono bg-white text-slate-900 [&:disabled]:[-webkit-text-fill-color:currentColor]"
                   />
                 </div>
 
@@ -1145,8 +1142,9 @@ export default function CRM220CPage() {
                   </label>
                   <Input
                     value={modalForm.chassis_no}
+                    disabled={isReadOnlyModal}
                     onChange={(e) => setModalForm((p) => ({ ...p, chassis_no: e.target.value }))}
-                    className="h-8.5 text-xs font-mono bg-white"
+                    className="h-8.5 text-xs font-mono bg-white text-slate-900 [&:disabled]:[-webkit-text-fill-color:currentColor]"
                   />
                 </div>
 
@@ -1157,8 +1155,9 @@ export default function CRM220CPage() {
                   </label>
                   <Input
                     value={modalForm.model_name}
+                    disabled={isReadOnlyModal}
                     onChange={(e) => setModalForm((p) => ({ ...p, model_name: e.target.value }))}
-                    className="h-8.5 text-xs bg-white"
+                    className="h-8.5 text-xs bg-white text-slate-900 [&:disabled]:[-webkit-text-fill-color:currentColor]"
                   />
                 </div>
               </div>
@@ -1168,7 +1167,7 @@ export default function CRM220CPage() {
             <div className="p-4 bg-blue-50/40 border border-blue-100 rounded-xl space-y-3">
               <h3 className="text-xs font-bold text-blue-900 flex items-center gap-1.5">
                 <CreditCard className="w-4 h-4 text-blue-600" />
-                <span>วิธีการชำระเงิน (SCRN04 Payment Information)</span>
+                <span>วิธีการชำระเงิน</span>
               </h3>
 
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -1187,6 +1186,7 @@ export default function CRM220CPage() {
                         <input
                           type="radio"
                           name="paymentType"
+                          disabled={isReadOnlyModal}
                           checked={modalForm.payment_type === pt.id}
                           onChange={() => setModalForm((p) => ({ ...p, payment_type: pt.id }))}
                           className="text-blue-600 focus:ring-blue-500"
@@ -1200,12 +1200,13 @@ export default function CRM220CPage() {
                 {/* Bank Dropdown */}
                 <div className="space-y-1">
                   <label className="text-xs font-semibold text-slate-700">
-                    ธนาคาร (Bank Code - BIKCDE)
+                    ธนาคาร
                   </label>
                   <select
                     value={modalForm.bank_code}
+                    disabled={isReadOnlyModal}
                     onChange={(e) => setModalForm((p) => ({ ...p, bank_code: e.target.value }))}
-                    className="w-full h-8.5 text-xs border border-slate-200 rounded-lg px-2 bg-white text-slate-800"
+                    className="w-full h-8.5 text-xs border border-slate-200 rounded-lg px-2 bg-white text-slate-900"
                   >
                     <option value="">-- ไม่ระบุธนาคาร (เงินสด) --</option>
                     {banks.map((b) => (
@@ -1223,9 +1224,10 @@ export default function CRM220CPage() {
                   </label>
                   <Input
                     value={modalForm.cheque_no}
+                    disabled={isReadOnlyModal}
                     onChange={(e) => setModalForm((p) => ({ ...p, cheque_no: e.target.value }))}
                     maxLength={20}
-                    className="h-8.5 text-xs font-mono bg-white"
+                    className="h-8.5 text-xs font-mono bg-white text-slate-900 [&:disabled]:[-webkit-text-fill-color:currentColor]"
                   />
                 </div>
               </div>
@@ -1236,33 +1238,37 @@ export default function CRM220CPage() {
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h3 className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
                   <Layers className="w-4 h-4 text-emerald-600" />
-                  <span>รายการรับเงินแทนล่วงหน้า (BIKAM5 Line Items)</span>
+                  <span>รายการรับเงินแทนล่วงหน้า</span>
                 </h3>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => handleAddItem()}
-                  className="h-7.5 px-2.5 text-xs text-emerald-700 border-emerald-200 hover:bg-emerald-50 gap-1 rounded-lg"
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                  <span>เพิ่มรายการ</span>
-                </Button>
+                {!isReadOnlyModal && (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => handleAddItem()}
+                    className="h-7.5 px-2.5 text-xs text-emerald-700 border-emerald-200 hover:bg-emerald-50 gap-1 rounded-lg"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>เพิ่มรายการ</span>
+                  </Button>
+                )}
               </div>
 
               {/* Quick Preset Chips */}
-              <div className="flex flex-wrap items-center gap-1.5">
-                <span className="text-[11px] text-slate-400">รายการด่วน:</span>
-                {COMMON_DEPOSIT_CHIPS.map((chip) => (
-                  <button
-                    key={chip}
-                    type="button"
-                    onClick={() => handleAddItem(chip)}
-                    className="px-2 py-0.5 text-[11px] bg-slate-100 hover:bg-emerald-100 text-slate-600 hover:text-emerald-800 rounded-md transition-colors"
-                  >
-                    + {chip}
-                  </button>
-                ))}
-              </div>
+              {!isReadOnlyModal && (
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="text-[11px] text-slate-400">รายการด่วน:</span>
+                  {COMMON_DEPOSIT_CHIPS.map((chip) => (
+                    <button
+                      key={chip}
+                      type="button"
+                      onClick={() => handleAddItem(chip)}
+                      className="px-2 py-0.5 text-[11px] bg-slate-100 hover:bg-emerald-100 text-slate-600 hover:text-emerald-800 rounded-md transition-colors"
+                    >
+                      + {chip}
+                    </button>
+                  ))}
+                </div>
+              )}
 
               {/* Table of items */}
               <div className="border border-slate-200 rounded-xl overflow-hidden">
@@ -1277,26 +1283,44 @@ export default function CRM220CPage() {
                   </thead>
                   <tbody className="divide-y divide-slate-100">
                     {modalItems.map((it, idx) => (
-                      <tr key={idx} className="hover:bg-slate-50/50">
-                        <td className="py-2 px-3 text-center font-mono text-slate-500">
+                      <tr
+                        key={idx}
+                        className={cn(
+                          isReadOnlyModal
+                            ? "text-red-700 font-bold bg-red-50/20 hover:bg-red-50/30"
+                            : "hover:bg-slate-50/50"
+                        )}
+                      >
+                        <td
+                          className={cn(
+                            "py-2 px-3 text-center font-mono",
+                            isReadOnlyModal ? "text-red-700 font-bold" : "text-slate-500"
+                          )}
+                        >
                           {idx + 1}
                         </td>
                         <td className="py-1 px-3">
                           <Input
                             value={it.item_name}
+                            disabled={isReadOnlyModal}
                             onChange={(e) => {
                               const val = e.target.value
                               setModalItems((prev) =>
                                 prev.map((item, i) => (i === idx ? { ...item, item_name: val } : item))
                               )
                             }}
-                            className="h-8 text-xs bg-white"
+                            className={cn(
+                              "h-8 text-xs bg-white",
+                              isReadOnlyModal &&
+                                "text-red-700 font-bold bg-red-50/20 border-red-200 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                            )}
                           />
                         </td>
                         <td className="py-1 px-3 text-right">
                           <Input
                             type="number"
                             value={it.amount}
+                            disabled={isReadOnlyModal}
                             onChange={(e) => {
                               const val = parseFloat(e.target.value) || 0
                               setModalItems((prev) =>
@@ -1304,18 +1328,24 @@ export default function CRM220CPage() {
                               )
                             }}
                             onFocus={(e) => e.target.select()}
-                            className="h-8 text-xs font-mono text-right bg-white"
+                            className={cn(
+                              "h-8 text-xs font-mono text-right bg-white",
+                              isReadOnlyModal &&
+                                "text-red-700 font-bold bg-red-50/20 border-red-200 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                            )}
                           />
                         </td>
                         <td className="py-1 px-2 text-center">
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            onClick={() => handleRemoveItem(idx)}
-                            className="w-7 h-7 text-slate-400 hover:text-red-600"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </Button>
+                          {!isReadOnlyModal && (
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              onClick={() => handleRemoveItem(idx)}
+                              className="w-7 h-7 text-slate-400 hover:text-red-600"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </Button>
+                          )}
                         </td>
                       </tr>
                     ))}
@@ -1342,13 +1372,14 @@ export default function CRM220CPage() {
               {/* Remarks Narration */}
               <div className="space-y-1">
                 <label className="text-[11px] font-semibold text-slate-700">
-                  หมายเหตุ / วัตถุประสงค์การรับเงิน (NARRT4)
+                  หมายเหตุ / วัตถุประสงค์การรับเงิน
                 </label>
                 <Input
                   value={modalForm.narration}
+                  disabled={isReadOnlyModal}
                   onChange={(e) => setModalForm((p) => ({ ...p, narration: e.target.value }))}
                   maxLength={50}
-                  className="h-8.5 text-xs bg-white"
+                  className="h-8.5 text-xs bg-white text-slate-900 [&:disabled]:[-webkit-text-fill-color:currentColor]"
                 />
               </div>
             </div>
@@ -1370,7 +1401,7 @@ export default function CRM220CPage() {
             </div>
 
             <div className="flex items-center gap-2">
-              {isEditing && (
+              {isEditing && !isReadOnlyModal && (
                 <Button
                   variant="outline"
                   size="sm"
@@ -1386,15 +1417,17 @@ export default function CRM220CPage() {
                 </Button>
               )}
 
-              <Button
-                size="sm"
-                onClick={handleSubmitDeposit}
-                disabled={isSubmitting}
-                className="h-8.5 text-xs bg-emerald-600 hover:bg-emerald-700 text-white gap-1.5 font-semibold px-4"
-              >
-                <CheckCircle2 className="w-3.5 h-3.5" />
-                <span>{isEditing ? "บันทึกการแก้ไข (F6)" : "บันทึกใบรับเงิน (F6)"}</span>
-              </Button>
+              {!isReadOnlyModal && (
+                <Button
+                  size="sm"
+                  onClick={handleSubmitDeposit}
+                  disabled={isSubmitting}
+                  className="h-8.5 text-xs bg-emerald-600 hover:bg-emerald-700 text-white gap-1.5 font-semibold px-4"
+                >
+                  <CheckCircle2 className="w-3.5 h-3.5" />
+                  <span>{isEditing ? "บันทึกการแก้ไข (F6)" : "บันทึกใบรับเงิน (F6)"}</span>
+                </Button>
+              )}
 
               <Button
                 variant="ghost"
@@ -1411,10 +1444,10 @@ export default function CRM220CPage() {
 
       {/* Booking Order Lookup Modal */}
       <Dialog open={openBookingLookup} onOpenChange={setOpenBookingLookup}>
-        <DialogContent className="max-w-2xl p-6 rounded-2xl border-slate-200 shadow-2xl">
+        <DialogContent className="max-w-2xl p-6 rounded-2xl border-slate-200 shadow-2xl [&>button]:hidden">
           <DialogHeader>
             <DialogTitle className="text-base font-bold text-slate-900">
-              เลือกใบขอซื้อรถยนต์ (BIKOT5 Booking Lookup)
+              เลือกใบขอซื้อรถยนต์
             </DialogTitle>
           </DialogHeader>
 
@@ -1484,12 +1517,12 @@ export default function CRM220CPage() {
 
       {/* Cancel Confirmation Dialog */}
       <Dialog open={openCancelConfirm} onOpenChange={setOpenCancelConfirm}>
-        <DialogContent className="max-w-md p-6 rounded-2xl border-slate-200 shadow-2xl">
+        <DialogContent className="max-w-md p-6 rounded-2xl border-slate-200 shadow-2xl [&>button]:hidden">
           <DialogHeader>
             <div className="flex items-center gap-2.5 text-red-600">
               <AlertTriangle className="w-5 h-5" />
               <DialogTitle className="text-base font-bold text-slate-900">
-                ยืนยันการยกเลิกใบรับเงิน (CRM220 / SCRN01 F4)
+                ยืนยันการยกเลิกใบรับเงิน
               </DialogTitle>
             </div>
           </DialogHeader>
@@ -1497,7 +1530,7 @@ export default function CRM220CPage() {
           <p className="text-xs text-slate-600 py-2">
             คุณต้องการยกเลิกใบรับเงินเลขที่{" "}
             <strong className="text-slate-900 font-mono text-sm">{cancelTargetNo}</strong>{" "}
-            ใช่หรือไม่? ระบบจะเปลี่ยนสถานะเป็น Cancelled ทันที
+            ใช่หรือไม่? ระบบจะเปลี่ยนสถานะเป็นยกเลิกทันที
           </p>
 
           <DialogFooter className="gap-2 pt-2">
@@ -1524,7 +1557,7 @@ export default function CRM220CPage() {
 
       {/* Print Voucher Modal & Isolated Print Preview */}
       <Dialog open={openPrintModal} onOpenChange={setOpenPrintModal}>
-        <DialogContent className="max-w-3xl max-h-[92vh] overflow-y-auto p-0 rounded-2xl border-slate-200 shadow-2xl">
+        <DialogContent className="max-w-3xl max-h-[92vh] overflow-y-auto p-0 rounded-2xl border-slate-200 shadow-2xl [&>button]:hidden">
           <DialogHeader className="px-6 py-4 border-b border-slate-200 bg-slate-50 flex items-center justify-between sticky top-0 z-10">
             <div className="flex items-center gap-2">
               <Printer className="w-5 h-5 text-blue-600" />
@@ -1650,11 +1683,15 @@ export default function CRM220CPage() {
         </DialogContent>
       </Dialog>
 
-      {/* Sticky Bottom Footer (Strictly Adheres to Image 1 / ICM210C Standard) */}
+      {/* Sticky Bottom Footer (APM110 Standard) */}
       <footer className="fixed bottom-0 left-0 right-0 z-40 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 px-4 py-2.5 shadow-lg">
         <div className="max-w-[1700px] mx-auto flex flex-col sm:flex-row items-center justify-between gap-3">
-          {/* Left Metrics */}
+          {/* Left Metrics & Hint */}
           <div className="flex items-center gap-3 text-xs text-slate-600 dark:text-slate-400">
+            <span className="text-slate-500 dark:text-slate-400">
+              (ดับเบิลคลิกแถวในตารางเพื่อดูหรือแก้ไขข้อมูล)
+            </span>
+            <span className="text-slate-300 dark:text-slate-700">|</span>
             <span>
               รวมทั้งสิ้น <strong className="text-slate-900 dark:text-white font-mono">{filteredItems.length}</strong> รายการ
             </span>
@@ -1676,8 +1713,11 @@ export default function CRM220CPage() {
             )}
           </div>
 
-          {/* Center Pagination (NO redundant function key text!) */}
-          <div className="flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-400">
+          {/* Center Pagination */}
+          <div className="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-400">
+            <span className="text-slate-500 dark:text-slate-400 text-[11px]">
+              แสดงหน้าละ 10 แถว
+            </span>
             <span>
               หน้า <strong className="text-slate-900 dark:text-white">{page}</strong> จาก{" "}
               <strong className="text-slate-900 dark:text-white">{totalPages}</strong>
@@ -1702,81 +1742,37 @@ export default function CRM220CPage() {
             </Button>
           </div>
 
-          {/* Right Action Buttons */}
+          {/* Right Action Buttons in APM110 Standard Order */}
           <div className="flex items-center gap-2">
-            <Button
-              size="sm"
-              onClick={handleOpenCreateModal}
-              className="h-8.5 px-3.5 text-xs bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-xl shadow-xs gap-1.5"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              <span>สร้างใบรับเงิน (F6)</span>
-            </Button>
-
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => {
-                const target = activeRow || (paginatedItems.length > 0 ? paginatedItems[0] : null)
-                if (target) handleOpenEditModal(target.deposit_doc_no)
-                else showToast("กรุณาเลือกรายการที่ต้องการแก้ไข", "error")
-              }}
-              className="h-8.5 px-3 text-xs text-slate-700 dark:text-slate-200 hover:bg-slate-100 rounded-xl gap-1.5"
-            >
-              <Edit3 className="w-3.5 h-3.5" />
-              <span>แก้ไข (F2)</span>
-            </Button>
-
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => {
-                const target = activeRow || (paginatedItems.length > 0 ? paginatedItems[0] : null)
-                if (target) {
-                  setCancelTargetNo(target.deposit_doc_no)
-                  setOpenCancelConfirm(true)
-                } else {
-                  showToast("กรุณาเลือกรายการที่ต้องการยกเลิก", "error")
-                }
-              }}
-              className="h-8.5 px-3 text-xs border-red-200 text-red-700 hover:bg-red-50 rounded-xl gap-1.5"
-            >
-              <XCircle className="w-3.5 h-3.5" />
-              <span>ยกเลิก (F4)</span>
-            </Button>
-
             <Button
               size="sm"
               variant="outline"
               onClick={() => {
                 const target = activeRow || (paginatedItems.length > 0 ? paginatedItems[0] : null)
                 if (target) handleOpenPrintModal(target.deposit_doc_no)
-                else showToast("กรุณาเลือกรายการที่ต้องการพิมพ์", "error")
+                else showToast("กรุณาเลือกรายการที่ต้องการดูรายละเอียด/สั่งพิมพ์", "error")
               }}
               className="h-8.5 px-3 text-xs text-slate-700 dark:text-slate-200 hover:bg-slate-100 rounded-xl gap-1.5"
             >
               <Printer className="w-3.5 h-3.5" />
-              <span>พิมพ์ (F8)</span>
+              <span>ดูรายละเอียด/สั่งพิมพ์</span>
             </Button>
 
             <Button
               size="sm"
-              variant="outline"
-              onClick={handleExportExcel}
-              className="h-8.5 px-3 text-xs text-slate-700 dark:text-slate-200 hover:bg-slate-100 rounded-xl gap-1.5"
+              onClick={handleOpenCreateModal}
+              className="h-8.5 px-3.5 text-xs bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-xl shadow-xs gap-1.5"
             >
-              <FileSpreadsheet className="w-3.5 h-3.5" />
-              <span>ส่งออก Excel</span>
+              <span>+ เพิ่มใบรับเงินล่วงหน้า (F1)</span>
             </Button>
 
             <Button
               size="sm"
               variant="outline"
               onClick={() => router.push("/car-sales")}
-              className="h-8.5 px-3 text-xs text-slate-700 dark:text-slate-200 hover:bg-red-50 hover:text-red-700 rounded-xl gap-1.5 ml-1"
+              className="h-8.5 px-3 text-xs text-slate-700 dark:text-slate-200 hover:bg-red-50 hover:text-red-700 rounded-xl gap-1.5"
             >
-              <LogOut className="w-3.5 h-3.5" />
-              <span>ออก (F3)</span>
+              <span>← ออก (F3)</span>
             </Button>
           </div>
         </div>

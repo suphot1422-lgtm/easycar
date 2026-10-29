@@ -133,7 +133,7 @@ interface RejectReason {
   name: string
 }
 
-const PAGE_SIZE = 12
+const PAGE_SIZE = 10
 
 export default function CRM260CPage() {
   const router = useRouter()
@@ -564,8 +564,8 @@ export default function CRM260CPage() {
   // Keyboard shortcut listener
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      // F1 = Approve
-      if (e.key === "F1") {
+      // F1 / F5 = Approve
+      if (e.key === "F1" || e.key === "F5") {
         e.preventDefault()
         handleBatchApprove()
       }
@@ -625,53 +625,12 @@ export default function CRM260CPage() {
 
       {/* Main Container */}
       <div className="p-4 sm:p-6 space-y-4 max-w-[1700px] mx-auto w-full">
-        {/* Header Card */}
-        <div className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-5 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div className="flex items-start gap-3.5">
-            <div className="p-2.5 bg-gradient-to-br from-blue-600 to-indigo-700 text-white rounded-xl shadow-md">
-              <ShieldCheck className="w-6 h-6" />
-            </div>
-            <div>
-              <div className="flex flex-wrap items-center gap-2">
-                <h1 className="text-xl font-bold tracking-tight text-slate-900 dark:text-white">
-                  CRM260C: บันทึก/แก้ไข อนุมัติติดตั้งอุปกรณ์ตกแต่ง
-                </h1>
-                <Badge
-                  variant="outline"
-                  className="font-mono text-xs bg-blue-50 text-blue-700 border-blue-200 font-bold"
-                >
-                  CRM260C
-                </Badge>
-                <Badge
-                  variant="outline"
-                  className="font-mono text-xs bg-slate-100 text-slate-700 border-slate-300"
-                >
-                  ISZLIB/CARSRC/CRM260
-                </Badge>
-                <Badge
-                  variant="secondary"
-                  className="text-xs bg-slate-100 text-slate-600 border-slate-200 font-medium"
-                >
-                  {items.length} รายการ
-                </Badge>
-              </div>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                ระบบขายรถยนต์ — ตรวจสอบ อนุมัติ และยกเลิกใบสั่งซื้อ/ใบสั่งติดตั้งอุปกรณ์ตกแต่งรถยนต์ (DSPF: CRM260S | Table: BIKAM4, BIKOM3)
-              </p>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2 self-end md:self-auto">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={fetchData}
-              disabled={loading}
-              className="h-9 px-3 gap-1.5 text-xs text-slate-700 dark:text-slate-200 hover:bg-slate-100"
-            >
-              <RefreshCw className={cn("w-3.5 h-3.5", loading && "animate-spin text-blue-600")} />
-              <span>รีเฟรช</span>
-            </Button>
+        {/* Header Card (Zero-Action Clean Top Header) */}
+        <div className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-5 shadow-xs flex items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <h1 className="text-base font-bold tracking-tight text-slate-900 dark:text-white">
+              CRM260C — อนุมัติติดตั้งอุปกรณ์ตกแต่ง
+            </h1>
           </div>
         </div>
 
@@ -823,6 +782,12 @@ export default function CRM260CPage() {
                       onChange={handleToggleSelectAll}
                     />
                   </TableHead>
+                  <TableHead className="w-10 text-center font-semibold text-slate-700 dark:text-slate-300 text-xs">
+                    #
+                  </TableHead>
+                  <TableHead className="w-20 text-center font-semibold text-slate-700 dark:text-slate-300 text-xs">
+                    สถานะ
+                  </TableHead>
                   <TableHead className="w-28 font-semibold text-slate-700 dark:text-slate-300 text-xs">
                     เลขที่เอกสาร
                   </TableHead>
@@ -850,16 +815,13 @@ export default function CRM260CPage() {
                   <TableHead className="w-28 text-center font-semibold text-slate-700 dark:text-slate-300 text-xs">
                     สถานะอนุมัติ
                   </TableHead>
-                  <TableHead className="w-28 text-center font-semibold text-slate-700 dark:text-slate-300 text-xs">
-                    จัดการ
-                  </TableHead>
                 </TableRow>
               </TableHeader>
 
               <TableBody>
                 {loading ? (
                   <TableRow>
-                    <TableCell colSpan={11} className="h-44 text-center">
+                    <TableCell colSpan={12} className="h-44 text-center">
                       <div className="flex flex-col items-center justify-center gap-2">
                         <RefreshCw className="w-6 h-6 animate-spin text-blue-600" />
                         <span className="text-xs text-slate-500">กำลังโหลดข้อมูล...</span>
@@ -868,7 +830,7 @@ export default function CRM260CPage() {
                   </TableRow>
                 ) : paginatedItems.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={11} className="h-40 text-center">
+                    <TableCell colSpan={12} className="h-40 text-center">
                       <div className="flex flex-col items-center justify-center gap-1.5 text-slate-400">
                         <FileText className="w-8 h-8 opacity-40" />
                         <span className="text-xs">ไม่พบข้อมูลตามเงื่อนไขที่เลือก</span>
@@ -876,7 +838,8 @@ export default function CRM260CPage() {
                     </TableCell>
                   </TableRow>
                 ) : (
-                  paginatedItems.map((row) => {
+                  paginatedItems.map((row, idx) => {
+                    const globalIdx = (page - 1) * PAGE_SIZE + idx + 1
                     const isSelected = selectedIds.has(row.doc_no)
                     const isActive = activeRow?.doc_no === row.doc_no
 
@@ -893,7 +856,7 @@ export default function CRM260CPage() {
                             ? "bg-slate-50/90 dark:bg-slate-800/40"
                             : "hover:bg-slate-50/60 dark:hover:bg-slate-800/30"
                         )}
-                        title="ดับเบิลคลิกเพื่อดูรายละเอียดและอนุมัติ (F1 / Enter)"
+                        title="ดับเบิลคลิกเพื่อดูรายละเอียดและอนุมัติ (F5 / Enter)"
                       >
                         <TableCell className="text-center" onClick={(e) => handleToggleSelectRow(row.doc_no, e)}>
                           <input
@@ -902,6 +865,24 @@ export default function CRM260CPage() {
                             checked={isSelected}
                             onChange={() => {}}
                           />
+                        </TableCell>
+
+                        {/* Row Index */}
+                        <TableCell className="text-center font-mono text-[11px] text-slate-500">
+                          {globalIdx}
+                        </TableCell>
+
+                        {/* Column #2: สถานะ (ปกติ / ยกเลิก) */}
+                        <TableCell className="text-center">
+                          {row.status === "C" ? (
+                            <span className="bg-rose-50 text-rose-700 border-rose-300 dark:bg-rose-950/40 dark:text-rose-400 font-medium px-2 py-0.5 rounded-full border text-[11px]">
+                              ยกเลิก
+                            </span>
+                          ) : (
+                            <span className="bg-emerald-50 text-emerald-700 border-emerald-300 dark:bg-emerald-950/40 dark:text-emerald-400 font-medium px-2 py-0.5 rounded-full border text-[11px]">
+                              ปกติ
+                            </span>
+                          )}
                         </TableCell>
 
                         {/* Order No */}
@@ -956,7 +937,7 @@ export default function CRM260CPage() {
                           {formatCurrency(row.amount)}
                         </TableCell>
 
-                        {/* Status Badge */}
+                        {/* Approval Status Badge */}
                         <TableCell className="text-center">
                           <Badge
                             variant="outline"
@@ -976,30 +957,6 @@ export default function CRM260CPage() {
                               : "รออนุมัติ"}
                           </Badge>
                         </TableCell>
-
-                        {/* Actions */}
-                        <TableCell className="text-center" onClick={(e) => e.stopPropagation()}>
-                          <div className="flex items-center justify-center gap-1">
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              className="w-7 h-7 text-blue-600 hover:bg-blue-50"
-                              onClick={() => handleOpenDetailModal(row.doc_no)}
-                              title="ดูรายละเอียดและอนุมัติ (F1 / Enter)"
-                            >
-                              <Eye className="w-3.5 h-3.5" />
-                            </Button>
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              className="w-7 h-7 text-slate-600 hover:bg-slate-100"
-                              onClick={() => handleOpenPrintModal(row.doc_no)}
-                              title="พิมพ์ใบสั่ง (F8)"
-                            >
-                              <Printer className="w-3.5 h-3.5" />
-                            </Button>
-                          </div>
-                        </TableCell>
                       </TableRow>
                     )
                   })
@@ -1012,7 +969,7 @@ export default function CRM260CPage() {
 
       {/* Detail & Approval Modal (SCRN04 / SCRN06 / SCRN07) */}
       <Dialog open={openDetailModal} onOpenChange={setOpenDetailModal}>
-        <DialogContent className="max-w-4xl max-h-[92vh] overflow-y-auto p-0 rounded-2xl border-slate-200 shadow-2xl">
+        <DialogContent className="max-w-4xl max-h-[92vh] overflow-y-auto p-0 rounded-2xl border-slate-200 shadow-2xl [&>button]:hidden">
           <DialogHeader className="px-6 py-4 border-b border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40 sticky top-0 z-10 backdrop-blur-md">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2.5">
@@ -1400,7 +1357,7 @@ export default function CRM260CPage() {
 
       {/* Cancel Order Confirmation Dialog (SCRN06) */}
       <Dialog open={openCancelConfirm} onOpenChange={setOpenCancelConfirm}>
-        <DialogContent className="max-w-md p-6 rounded-2xl border-slate-200 shadow-2xl">
+        <DialogContent className="max-w-md p-6 rounded-2xl border-slate-200 shadow-2xl [&>button]:hidden">
           <DialogHeader>
             <div className="flex items-center gap-2.5 text-red-600">
               <AlertTriangle className="w-5 h-5" />
@@ -1454,7 +1411,7 @@ export default function CRM260CPage() {
 
       {/* Print Voucher Modal & Isolated Print Preview */}
       <Dialog open={openPrintModal} onOpenChange={setOpenPrintModal}>
-        <DialogContent className="max-w-3xl max-h-[92vh] overflow-y-auto p-0 rounded-2xl border-slate-200 shadow-2xl">
+        <DialogContent className="max-w-3xl max-h-[92vh] overflow-y-auto p-0 rounded-2xl border-slate-200 shadow-2xl [&>button]:hidden">
           <DialogHeader className="px-6 py-4 border-b border-slate-200 bg-slate-50 flex items-center justify-between sticky top-0 z-10">
             <div className="flex items-center gap-2">
               <Printer className="w-5 h-5 text-blue-600" />
@@ -1585,11 +1542,15 @@ export default function CRM260CPage() {
         </DialogContent>
       </Dialog>
 
-      {/* Sticky Bottom Footer (Strictly Adheres to Image 1 / ICM210C Standard) */}
+      {/* Sticky Bottom Footer (APM110 Standard) */}
       <footer className="fixed bottom-0 left-0 right-0 z-40 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 px-4 py-2.5 shadow-lg">
         <div className="max-w-[1700px] mx-auto flex flex-col sm:flex-row items-center justify-between gap-3">
-          {/* Left Metrics */}
+          {/* Left Metrics & Hint */}
           <div className="flex items-center gap-3 text-xs text-slate-600 dark:text-slate-400">
+            <span className="text-slate-500 dark:text-slate-400">
+              (ดับเบิลคลิกแถวในตารางเพื่อดูหรืออนุมัติรายการ)
+            </span>
+            <span className="text-slate-300 dark:text-slate-700">|</span>
             <span>
               รวมทั้งสิ้น <strong className="text-slate-900 dark:text-white font-mono">{filteredItems.length}</strong> รายการ
             </span>
@@ -1611,8 +1572,11 @@ export default function CRM260CPage() {
             )}
           </div>
 
-          {/* Center Pagination (NO redundant function key text!) */}
-          <div className="flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-400">
+          {/* Center Pagination */}
+          <div className="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-400">
+            <span className="text-slate-500 dark:text-slate-400 text-[11px]">
+              แสดงหน้าละ 10 แถว
+            </span>
             <span>
               หน้า <strong className="text-slate-900 dark:text-white">{page}</strong> จาก{" "}
               <strong className="text-slate-900 dark:text-white">{totalPages}</strong>
@@ -1637,8 +1601,22 @@ export default function CRM260CPage() {
             </Button>
           </div>
 
-          {/* Right Action Buttons */}
+          {/* Right Action Buttons in APM110 Standard Order */}
           <div className="flex items-center gap-2">
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => {
+                const target = activeRow || (paginatedItems.length > 0 ? paginatedItems[0] : null)
+                if (target) handleOpenPrintModal(target.doc_no)
+                else showToast("กรุณาเลือกรายการที่ต้องการดูรายละเอียด/สั่งพิมพ์", "error")
+              }}
+              className="h-8.5 px-3 text-xs text-slate-700 dark:text-slate-200 hover:bg-slate-100 rounded-xl gap-1.5"
+            >
+              <Printer className="w-3.5 h-3.5" />
+              <span>ดูรายละเอียด/สั่งพิมพ์</span>
+            </Button>
+
             <Button
               size="sm"
               onClick={handleBatchApprove}
@@ -1646,52 +1624,16 @@ export default function CRM260CPage() {
               className="h-8.5 px-3.5 text-xs bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-xl shadow-xs gap-1.5"
             >
               <CheckCircle2 className="w-3.5 h-3.5" />
-              <span>อนุมัติติดตั้ง (F1)</span>
-            </Button>
-
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={handleBatchCancel}
-              disabled={isProcessing}
-              className="h-8.5 px-3 text-xs border-red-200 text-red-700 hover:bg-red-50 font-medium rounded-xl gap-1.5"
-            >
-              <XCircle className="w-3.5 h-3.5" />
-              <span>ยกเลิกใบสั่ง (F4)</span>
-            </Button>
-
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => {
-                const target = activeRow || (paginatedItems.length > 0 ? paginatedItems[0] : null)
-                if (target) handleOpenPrintModal(target.doc_no)
-                else showToast("กรุณาเลือกรายการที่ต้องการพิมพ์", "error")
-              }}
-              className="h-8.5 px-3 text-xs text-slate-700 dark:text-slate-200 hover:bg-slate-100 rounded-xl gap-1.5"
-            >
-              <Printer className="w-3.5 h-3.5" />
-              <span>พิมพ์ (F8)</span>
-            </Button>
-
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={handleExportExcel}
-              className="h-8.5 px-3 text-xs text-slate-700 dark:text-slate-200 hover:bg-slate-100 rounded-xl gap-1.5"
-            >
-              <FileSpreadsheet className="w-3.5 h-3.5" />
-              <span>ส่งออก Excel</span>
+              <span>อนุมัติรายการ (F5)</span>
             </Button>
 
             <Button
               size="sm"
               variant="outline"
               onClick={() => router.push("/car-sales")}
-              className="h-8.5 px-3 text-xs text-slate-700 dark:text-slate-200 hover:bg-red-50 hover:text-red-700 rounded-xl gap-1.5 ml-1"
+              className="h-8.5 px-3 text-xs text-slate-700 dark:text-slate-200 hover:bg-red-50 hover:text-red-700 rounded-xl gap-1.5"
             >
-              <LogOut className="w-3.5 h-3.5" />
-              <span>ออก (F3)</span>
+              <span>← ออก (F3)</span>
             </Button>
           </div>
         </div>

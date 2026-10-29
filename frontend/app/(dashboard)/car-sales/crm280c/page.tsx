@@ -125,7 +125,7 @@ export default function CRM280CPage() {
   const [totalAmount, setTotalAmount] = useState(0)
   const [page, setPage] = useState(1)
   const [totalPages, setTotalPages] = useState(1)
-  const [limit, setLimit] = useState(50)
+  const [limit, setLimit] = useState(10)
 
   // Filters
   const [searchTerm, setSearchTerm] = useState("")
@@ -150,6 +150,7 @@ export default function CRM280CPage() {
   const [formMode, setFormMode] = useState<"create" | "edit">("create")
   const [formData, setFormData] = useState<{
     doc_no?: number
+    status?: string
     company_code: string
     branch_code: string
     receipt_date: string
@@ -170,6 +171,7 @@ export default function CRM280CPage() {
     cheque_date: string
     narration: string
   }>({
+    status: "A",
     company_code: "99",
     branch_code: "00",
     receipt_date: "",
@@ -251,15 +253,15 @@ export default function CRM280CPage() {
       setTotalPages(data.total_pages || 1)
 
       // Auto-select first row if none selected
-      if (data.items && data.items.length > 0 && !selectedDocNo) {
-        setSelectedDocNo(data.items[0].doc_no)
+      if (data.items && data.items.length > 0) {
+        setSelectedDocNo((prev) => (prev === null ? data.items[0].doc_no : prev))
       }
     } catch (err) {
       console.error("Error fetching receipts:", err)
     } finally {
       setLoading(false)
     }
-  }, [debouncedSearch, paymentTypeFilter, statusFilter, fromDate, toDate, page, limit, selectedDocNo])
+  }, [debouncedSearch, paymentTypeFilter, statusFilter, fromDate, toDate, page, limit])
 
   useEffect(() => {
     fetchReceipts()
@@ -289,6 +291,7 @@ export default function CRM280CPage() {
 
     setFormData({
       doc_no: nextNo,
+      status: "A",
       company_code: "99",
       branch_code: "00",
       receipt_date: formattedToday,
@@ -326,6 +329,7 @@ export default function CRM280CPage() {
       const cType = detail.customer_code?.startsWith("2") ? "2" : "1"
       setFormData({
         doc_no: detail.doc_no,
+        status: detail.status || item.status || "A",
         company_code: detail.company_code || "99",
         branch_code: detail.branch_code || "00",
         receipt_date: detail.receipt_date || "",
@@ -418,6 +422,7 @@ export default function CRM280CPage() {
   // Handle Form Submit
   const handleSaveReceipt = async (e: React.FormEvent) => {
     e.preventDefault()
+    if (formMode === "edit" && formData.status === "C") return
     setFormError("")
 
     if (!formData.receipt_date) {
@@ -612,9 +617,12 @@ export default function CRM280CPage() {
         return
       }
 
-      if (e.key === "F6") {
+      if (e.key === "F1" || e.key === "F6") {
         e.preventDefault()
         handleOpenCreateModal()
+      } else if (e.key === "F3") {
+        e.preventDefault()
+        router.push("/car-sales")
       } else if (e.key === "F5") {
         e.preventDefault()
         if (selectedReceipt) handleOpenEditModal(selectedReceipt)
@@ -710,58 +718,25 @@ export default function CRM280CPage() {
     })
   }
 
+  const isReadOnly = formMode === "edit" && formData.status === "C"
+
   return (
     <div className="flex flex-col h-[calc(100vh-3.5rem)] bg-slate-50 dark:bg-slate-950 select-none overflow-hidden">
-      {/* ─── Top Header & Filter Bar ────────────────────────────────────────── */}
+      {/* ─── Zero-Action Clean Top Header & Filter Bar ───────────────────────── */}
       <div className="bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-4 py-2.5 shadow-xs shrink-0">
         <div className="flex flex-wrap items-center justify-between gap-3 mb-2.5">
           <div className="flex items-center gap-2.5">
             <div className="p-1.5 bg-blue-100 dark:bg-blue-950/60 rounded-md border border-blue-200 dark:border-blue-900 text-blue-700 dark:text-blue-400">
               <Receipt className="h-5 w-5" />
             </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h1 className="text-base font-bold text-slate-900 dark:text-slate-100 tracking-tight">
-                  CRM280C : บันทึก/แก้ไข รับเงินอื่นๆ
-                </h1>
-                <Badge variant="outline" className="text-[10px] h-4 px-1.5 bg-blue-50 text-blue-700 border-blue-200">
-                  AS/400 BIKRT4
-                </Badge>
-              </div>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                Customer Other Receipts & Daily Collections Entry (ISZLIB/CARSRC — BIKRT4 DCD 176)
-              </p>
+            <div className="flex items-center gap-2">
+              <Badge className="font-mono text-xs bg-slate-800 text-white hover:bg-slate-700">
+                CRM280C
+              </Badge>
+              <h1 className="text-base font-bold text-slate-900 dark:text-slate-100 tracking-tight">
+                รับเงินอื่นๆ
+              </h1>
             </div>
-          </div>
-
-          {/* Quick Action Buttons */}
-          <div className="flex items-center gap-2">
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={handleExportExcel}
-              className="h-8 text-xs text-slate-700 border-slate-300 hover:bg-slate-50"
-            >
-              <FileSpreadsheet className="h-3.5 w-3.5 mr-1 text-emerald-600" />
-              Excel
-            </Button>
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={fetchReceipts}
-              className="h-8 text-xs text-slate-700 border-slate-300 hover:bg-slate-50"
-            >
-              <RefreshCw className={cn("h-3.5 w-3.5 mr-1 text-slate-600", loading && "animate-spin")} />
-              รีเฟรช
-            </Button>
-            <Button
-              size="sm"
-              onClick={handleOpenCreateModal}
-              className="h-8 px-3 text-xs bg-blue-700 hover:bg-blue-800 text-white font-medium shadow-xs"
-            >
-              <Plus className="h-3.5 w-3.5 mr-1" />
-              บันทึกรับเงินใหม่ (F6)
-            </Button>
           </div>
         </div>
 
@@ -772,7 +747,6 @@ export default function CRM280CPage() {
             <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-slate-400" />
             <Input
               type="text"
-              placeholder="ค้นหา เลขที่ใบเสร็จ, รหัสลูกค้า, ชื่อ, เลขที่เช็ค, หมายเหตุ..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               className="h-8 pl-8 pr-3 text-xs bg-slate-50 dark:bg-slate-800/60 border-slate-200"
@@ -799,10 +773,10 @@ export default function CRM280CPage() {
               className="h-8 w-full rounded-md border border-slate-200 bg-slate-50 dark:bg-slate-800/60 px-2 py-1 text-xs focus:ring-1 focus:ring-blue-500"
             >
               <option value="ALL">ทั้งหมดทุกวิธี</option>
-              <option value="1">1 — เงินสด (Cash)</option>
-              <option value="2">2 — โอนเงิน (Bank Transfer)</option>
-              <option value="3">3 — เช็ค (Cheque)</option>
-              <option value="4">4 — บัตรเครดิต (Credit Card)</option>
+              <option value="1">1 — เงินสด</option>
+              <option value="2">2 — โอนเงิน</option>
+              <option value="3">3 — เช็ค</option>
+              <option value="4">4 — บัตรเครดิต</option>
             </select>
           </div>
 
@@ -818,8 +792,8 @@ export default function CRM280CPage() {
               className="h-8 w-full rounded-md border border-slate-200 bg-slate-50 dark:bg-slate-800/60 px-2 py-1 text-xs focus:ring-1 focus:ring-blue-500"
             >
               <option value="ALL">ทั้งหมด</option>
-              <option value="A">ปกติ (Active)</option>
-              <option value="C">ยกเลิก (Cancelled)</option>
+              <option value="A">ปกติ</option>
+              <option value="C">ยกเลิก</option>
             </select>
           </div>
 
@@ -829,13 +803,19 @@ export default function CRM280CPage() {
             <div className="flex items-center gap-1 w-full">
               <AS400DatePicker
                 value={fromDate}
-                onChange={setFromDate}
+                onChange={(val) => {
+                  setFromDate(val)
+                  setPage(1)
+                }}
                 className="h-8 text-xs bg-slate-50 dark:bg-slate-800/60"
               />
               <span className="text-slate-400">-</span>
               <AS400DatePicker
                 value={toDate}
-                onChange={setToDate}
+                onChange={(val) => {
+                  setToDate(val)
+                  setPage(1)
+                }}
                 className="h-8 text-xs bg-slate-50 dark:bg-slate-800/60"
               />
             </div>
@@ -850,6 +830,7 @@ export default function CRM280CPage() {
             <TableHeader className="bg-slate-100 dark:bg-slate-800 sticky top-0 z-10 shadow-xs">
               <TableRow className="border-b border-slate-200 dark:border-slate-700 hover:bg-transparent">
                 <TableHead className="w-10 text-center font-semibold text-slate-700 text-xs">#</TableHead>
+                <TableHead className="w-20 text-center font-semibold text-slate-700 text-xs">สถานะ</TableHead>
                 <TableHead className="w-24 text-center font-semibold text-slate-700 text-xs">เลขที่ใบเสร็จ</TableHead>
                 <TableHead className="w-24 text-center font-semibold text-slate-700 text-xs">วันที่รับเงิน</TableHead>
                 <TableHead className="w-24 font-semibold text-slate-700 text-xs">รหัสลูกค้า</TableHead>
@@ -859,29 +840,27 @@ export default function CRM280CPage() {
                 <TableHead className="w-28 font-semibold text-slate-700 text-xs">ธนาคาร</TableHead>
                 <TableHead className="w-28 font-semibold text-slate-700 text-xs">เลขที่เช็ค/สลิป</TableHead>
                 <TableHead className="w-32 text-right font-semibold text-slate-700 text-xs">จำนวนเงิน (บาท)</TableHead>
-                <TableHead className="w-20 text-center font-semibold text-slate-700 text-xs">สถานะ</TableHead>
                 <TableHead className="min-w-[160px] font-semibold text-slate-700 text-xs">หมายเหตุ</TableHead>
-                <TableHead className="w-28 text-center font-semibold text-slate-700 text-xs">การจัดการ</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {loading ? (
                 <TableRow>
-                  <TableCell colSpan={13} className="h-32 text-center text-slate-400">
+                  <TableCell colSpan={12} className="h-32 text-center text-slate-400">
                     <RefreshCw className="h-5 w-5 animate-spin mx-auto mb-2 text-blue-600" />
                     กำลังโหลดข้อมูลใบเสร็จรับเงินอื่นๆ...
                   </TableCell>
                 </TableRow>
               ) : receipts.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={13} className="h-32 text-center text-slate-400">
+                  <TableCell colSpan={12} className="h-32 text-center text-slate-400">
                     ไม่พบข้อมูลใบเสร็จรับเงินอื่นๆ ตามเงื่อนไขที่เลือก
                   </TableCell>
                 </TableRow>
               ) : (
                 receipts.map((row, idx) => {
                   const isSelected = selectedDocNo === row.doc_no
-                  const isCancelled = row.status === "C"
+                  const isCancelled = row.status === "C" || row.status === "I"
 
                   return (
                     <TableRow
@@ -892,14 +871,23 @@ export default function CRM280CPage() {
                         "cursor-pointer text-xs transition-colors border-b border-slate-100 dark:border-slate-800",
                         isSelected
                           ? "bg-blue-50/90 dark:bg-blue-950/40 ring-1 ring-inset ring-blue-500 font-medium"
-                          : isCancelled
-                          ? "bg-red-50/40 dark:bg-red-950/20 text-slate-400 line-through"
                           : "hover:bg-slate-50/80 dark:hover:bg-slate-800/50"
                       )}
                       title="ดับเบิลคลิกเพื่อดู/แก้ไขข้อมูล (Enter)"
                     >
                       <TableCell className="text-center text-slate-400 font-mono">
                         {(page - 1) * limit + idx + 1}
+                      </TableCell>
+                      <TableCell className="text-center">
+                        {isCancelled ? (
+                          <span className="bg-rose-50 text-rose-700 border-rose-300 dark:bg-rose-950/40 dark:text-rose-400 font-medium px-2 py-0.5 rounded-full border text-[11px]">
+                            ยกเลิก
+                          </span>
+                        ) : (
+                          <span className="bg-emerald-50 text-emerald-700 border-emerald-300 dark:bg-emerald-950/40 dark:text-emerald-400 font-medium px-2 py-0.5 rounded-full border text-[11px]">
+                            ปกติ
+                          </span>
+                        )}
                       </TableCell>
                       <TableCell className="text-center font-mono font-bold text-blue-700 dark:text-blue-400">
                         {row.doc_no}
@@ -936,64 +924,8 @@ export default function CRM280CPage() {
                       <TableCell className="text-right font-mono font-bold text-emerald-700 dark:text-emerald-400">
                         {formatCurrency(row.amount)}
                       </TableCell>
-                      <TableCell className="text-center">
-                        <Badge
-                          variant="outline"
-                          className={cn(
-                            "text-[10px] px-1.5 py-0 h-4 font-normal",
-                            isCancelled
-                              ? "bg-red-50 text-red-700 border-red-200"
-                              : "bg-emerald-50 text-emerald-700 border-emerald-200"
-                          )}
-                        >
-                          {row.status_name}
-                        </Badge>
-                      </TableCell>
                       <TableCell className="truncate max-w-[200px] text-slate-500">
                         {row.narration || "-"}
-                      </TableCell>
-                      <TableCell className="text-center">
-                        <div className="flex items-center justify-center gap-1">
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={(e) => {
-                              e.stopPropagation()
-                              handleOpenEditModal(row)
-                            }}
-                            className="h-6 w-6 p-0 text-slate-500 hover:text-blue-700 hover:bg-blue-50"
-                            title="ดู/แก้ไขข้อมูล (F5)"
-                          >
-                            <Edit3 className="h-3.5 w-3.5" />
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={(e) => {
-                              e.stopPropagation()
-                              handleOpenPrintPreview(row)
-                            }}
-                            className="h-6 w-6 p-0 text-slate-500 hover:text-emerald-700 hover:bg-emerald-50"
-                            title="พิมพ์เอกสาร (F8)"
-                          >
-                            <Printer className="h-3.5 w-3.5" />
-                          </Button>
-                          {!isCancelled && (
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              onClick={(e) => {
-                                e.stopPropagation()
-                                setCancelTargetDocNo(row.doc_no)
-                                setIsCancelDialogOpen(true)
-                              }}
-                              className="h-6 w-6 p-0 text-slate-500 hover:text-red-700 hover:bg-red-50"
-                              title="ยกเลิกใบเสร็จ (F4)"
-                            >
-                              <XCircle className="h-3.5 w-3.5 text-red-500" />
-                            </Button>
-                          )}
-                        </div>
                       </TableCell>
                     </TableRow>
                   )
@@ -1004,25 +936,23 @@ export default function CRM280CPage() {
         </div>
       </div>
 
-      {/* ─── Sticky Footer (Image 1 / ICM210C Golden Standard) ───────────────── */}
+      {/* ─── Bottom Action Bar (APM110 Standard) ────────────────────────────── */}
       <div className="sticky bottom-0 z-20 bg-background/95 backdrop-blur border-t border-border/80 px-3 py-1.5 flex items-center justify-between shadow-sm shrink-0">
-        {/* Left: Summary totals */}
-        <div className="flex items-center gap-4 text-xs font-mono">
-          <span className="text-slate-600 dark:text-slate-400">
-            จำนวน: <strong className="text-slate-900 dark:text-slate-100">{totalCount}</strong> รายการ
+        {/* Left: Helper text & Summary totals */}
+        <div className="flex items-center gap-3 text-xs">
+          <span className="text-slate-500">
+            (ดับเบิลคลิกแถวในตารางเพื่อดู/แก้ไขใบรับเงินอื่นๆ)
           </span>
-          <span className="text-slate-600 dark:text-slate-400">
-            ปกติ: <strong className="text-emerald-700 dark:text-emerald-400">{activeCount}</strong>
+          <span className="text-slate-300 hidden md:inline">•</span>
+          <span className="text-slate-600 dark:text-slate-400 font-mono hidden md:inline">
+            แสดงหน้าละ {limit} แถว | จำนวน: <strong className="text-slate-900 dark:text-slate-100">{totalCount}</strong> รายการ
           </span>
-          <span className="text-slate-600 dark:text-slate-400">
-            ยกเลิก: <strong className="text-red-700 dark:text-red-400">{cancelledCount}</strong>
-          </span>
-          <span className="text-slate-600 dark:text-slate-400 hidden sm:inline">
+          <span className="text-slate-600 dark:text-slate-400 font-mono hidden xl:inline">
             มูลค่าสุทธิรวม: <strong className="text-emerald-700 dark:text-emerald-400">{formatCurrency(totalAmount)}</strong> บาท
           </span>
         </div>
 
-        {/* Center: Pagination controls — STRICTLY NO keyboard text in center! */}
+        {/* Center: Pagination controls */}
         <div className="flex items-center gap-1.5">
           <Button
             variant="outline"
@@ -1047,54 +977,27 @@ export default function CRM280CPage() {
           </Button>
         </div>
 
-        {/* Right: Action Buttons */}
+        {/* Right: Action Buttons in exact APM110 order */}
         <div className="flex items-center gap-1.5">
-          {selectedReceipt && (
-            <>
-              {selectedReceipt.status === "A" && (
-                <Button
-                  size="sm"
-                  variant="outline"
-                  className="h-7 px-3 text-xs text-red-700 border-red-300 hover:bg-red-50 font-medium"
-                  onClick={() => {
-                    setCancelTargetDocNo(selectedReceipt.doc_no)
-                    setIsCancelDialogOpen(true)
-                  }}
-                >
-                  <XCircle className="h-3.5 w-3.5 mr-1 text-red-600" />
-                  ยกเลิก (F4)
-                </Button>
-              )}
-
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => handleOpenPrintPreview(selectedReceipt)}
-                className="h-7 px-3 text-xs text-slate-700 border-slate-300 hover:bg-slate-100"
-              >
-                <Printer className="h-3.5 w-3.5 mr-1 text-slate-500" />
-                พิมพ์ (F8)
-              </Button>
-
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => handleOpenEditModal(selectedReceipt)}
-                className="h-7 px-3 text-xs text-slate-700 border-slate-300 hover:bg-slate-100 font-medium"
-              >
-                <Edit3 className="h-3.5 w-3.5 mr-1 text-blue-600" />
-                ดู/แก้ไข (F5)
-              </Button>
-            </>
-          )}
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={!selectedReceipt}
+            onClick={() => {
+              if (selectedReceipt) handleOpenPrintPreview(selectedReceipt)
+            }}
+            className="h-7 px-3 text-xs text-slate-700 border-slate-300 hover:bg-slate-100"
+          >
+            <Printer className="h-3.5 w-3.5 mr-1 text-slate-500" />
+            ดูรายละเอียด/สั่งพิมพ์
+          </Button>
 
           <Button
             size="sm"
             onClick={handleOpenCreateModal}
             className="h-7 px-3 text-xs bg-blue-700 hover:bg-blue-800 text-white font-medium shadow-xs"
           >
-            <Plus className="h-3.5 w-3.5 mr-1" />
-            บันทึกรับเงิน (F6)
+            + เพิ่มใบรับเงินอื่นๆ (F1)
           </Button>
 
           <Button
@@ -1103,22 +1006,29 @@ export default function CRM280CPage() {
             onClick={() => router.push("/car-sales")}
             className="h-7 px-2.5 text-xs text-slate-600 border-slate-300 hover:bg-slate-100"
           >
-            ปิด (F3)
+            ← ออก (F3)
           </Button>
         </div>
       </div>
 
-      {/* ─── Create / Edit Modal (SCRN00 / SCRN01) ─────────────────────────── */}
+      {/* ─── Create / Edit Modal ─────────────────────────────────────────── */}
       <Dialog open={isFormModalOpen} onOpenChange={setIsFormModalOpen}>
         <DialogContent className="max-w-3xl max-h-[90vh] flex flex-col p-0 overflow-hidden bg-white dark:bg-slate-900 border-slate-200">
           <DialogHeader className="px-6 py-3.5 bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800 flex flex-row items-center justify-between">
             <div>
-              <DialogTitle className="text-base font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
+              <DialogTitle className="text-base font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2 flex-wrap">
                 <Receipt className="h-5 w-5 text-blue-600" />
-                {formMode === "create" ? "บันทึกรับเงินอื่นๆ ใหม่ (SCRN01)" : `แก้ไขใบเสร็จรับเงินอื่นๆ เลขที่ ${formData.doc_no}`}
+                <span>
+                  {formMode === "create" ? "บันทึกรับเงินอื่นๆ ใหม่" : `แก้ไขใบเสร็จรับเงินอื่นๆ เลขที่ ${formData.doc_no}`}
+                </span>
+                {isReadOnly && (
+                  <span className="bg-rose-50 text-rose-700 border-rose-300 dark:bg-rose-950/40 dark:text-rose-400 font-semibold px-2.5 py-0.5 rounded-full border text-xs">
+                    ยกเลิกแล้ว / แก้ไขไม่ได้ (No Active)
+                  </span>
+                )}
               </DialogTitle>
               <p className="text-xs text-slate-500 mt-0.5">
-                โปรแกรมบันทึกรับเงินอื่นๆ ประจำวัน บัญชีแยกประเภทลูกหนี้/เงินสด (CRM280 - BIKRT4)
+                โปรแกรมบันทึกรับเงินอื่นๆ ประจำวัน บัญชีแยกประเภทลูกหนี้/เงินสด
               </p>
             </div>
           </DialogHeader>
@@ -1134,24 +1044,34 @@ export default function CRM280CPage() {
             {/* Section 1: Header / Company / Voucher Info */}
             <div className="grid grid-cols-1 md:grid-cols-3 gap-3 p-3 bg-slate-50 dark:bg-slate-800/40 rounded-lg border border-slate-200 dark:border-slate-800">
               <div>
-                <label className="block text-slate-500 mb-1 font-medium">บริษัท (Company)</label>
+                <label className="block text-slate-500 mb-1 font-medium">บริษัท</label>
                 <Input
                   disabled
                   value="99 — บ.ระยองอีซูซุเซลส์ จก."
-                  className="h-8 bg-slate-100 dark:bg-slate-800 text-red-700 dark:text-red-400 font-bold border-slate-200 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                  className={cn(
+                    "h-8 bg-slate-100 dark:bg-slate-800 border-slate-200 [&:disabled]:[-webkit-text-fill-color:currentColor]",
+                    isReadOnly
+                      ? "text-slate-900 dark:text-slate-100 font-medium"
+                      : "text-red-700 dark:text-red-400 font-bold"
+                  )}
                 />
               </div>
               <div>
-                <label className="block text-slate-500 mb-1 font-medium">สาขา (Branch)</label>
+                <label className="block text-slate-500 mb-1 font-medium">สาขา</label>
                 <Input
                   disabled
                   value="00 — สำนักงานใหญ่"
-                  className="h-8 bg-slate-100 dark:bg-slate-800 text-red-700 dark:text-red-400 font-bold border-slate-200 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                  className={cn(
+                    "h-8 bg-slate-100 dark:bg-slate-800 border-slate-200 [&:disabled]:[-webkit-text-fill-color:currentColor]",
+                    isReadOnly
+                      ? "text-slate-900 dark:text-slate-100 font-medium"
+                      : "text-red-700 dark:text-red-400 font-bold"
+                  )}
                 />
               </div>
               <div>
                 <label className="block text-slate-500 mb-1 font-medium">
-                  เลขที่ใบเสร็จรับเงิน {formMode === "edit" ? "(ล็อก)" : "(Auto)"}
+                  เลขที่ใบรับเงิน {formMode === "edit" ? "(ล็อก)" : "(Auto)"}
                 </label>
                 <Input
                   disabled
@@ -1166,30 +1086,30 @@ export default function CRM280CPage() {
               <div className="flex items-center justify-between">
                 <span className="font-semibold text-blue-900 dark:text-blue-300 flex items-center gap-1.5">
                   <Car className="h-4 w-4 text-blue-600" />
-                  อ้างอิงใบขอซื้อ/จองรถยนต์ & ข้อมูลลูกค้า (Driver Key Lookup)
+                  อ้างอิงใบขอซื้อ/จองรถยนต์ & ข้อมูลลูกค้า
                 </span>
-                <span className="text-[11px] text-blue-600 font-mono">AS/400 BIKOT5 / BIKOM5</span>
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                 {/* Booking Order Lookup */}
                 <div>
                   <label className="block text-slate-700 dark:text-slate-300 mb-1 font-medium">
-                    เลขที่ใบขอซื้อ/จองรถยนต์ (RRNO#)
+                    เลขที่ใบขอซื้อ/จองรถยนต์
                   </label>
                   <div className="flex items-center gap-1">
                     <Input
                       type="number"
+                      disabled={isReadOnly}
                       value={formData.order_no || ""}
                       onChange={(e) => {
                         const val = e.target.value ? parseInt(e.target.value, 10) : null
                         setFormData((prev) => ({ ...prev, order_no: val }))
                       }}
                       onBlur={() => {
-                        if (formData.order_no) handleLookupBookingOrder(formData.order_no)
+                        if (formData.order_no && !isReadOnly) handleLookupBookingOrder(formData.order_no)
                       }}
                       onKeyDown={(e) => {
-                        if (e.key === "Enter" && formData.order_no) {
+                        if (e.key === "Enter" && formData.order_no && !isReadOnly) {
                           e.preventDefault()
                           handleLookupBookingOrder(formData.order_no)
                         }
@@ -1199,6 +1119,7 @@ export default function CRM280CPage() {
                     <Button
                       type="button"
                       variant="outline"
+                      disabled={isReadOnly}
                       onClick={handleOpenOrderLookup}
                       className="h-8 px-2 text-blue-700 border-blue-300 hover:bg-blue-50 shrink-0"
                       title="ค้นหาใบขอซื้อ (F4)"
@@ -1211,9 +1132,10 @@ export default function CRM280CPage() {
                 {/* Receipt Date */}
                 <div>
                   <label className="block text-slate-700 dark:text-slate-300 mb-1 font-medium">
-                    วันที่รับเงิน (PVCDT#) *
+                    วันที่รับเงิน *
                   </label>
                   <AS400DatePicker
+                    disabled={isReadOnly}
                     value={formData.receipt_date}
                     onChange={(val) => setFormData((prev) => ({ ...prev, receipt_date: val }))}
                     className="h-8"
@@ -1223,12 +1145,13 @@ export default function CRM280CPage() {
                 {/* Customer Category */}
                 <div>
                   <label className="block text-slate-700 dark:text-slate-300 mb-1 font-medium">
-                    ประเภทลูกค้า (PAYTP#)
+                    ประเภทลูกค้า
                   </label>
                   <select
+                    disabled={isReadOnly}
                     value={formData.customer_category}
                     onChange={(e) => setFormData((prev) => ({ ...prev, customer_category: e.target.value }))}
-                    className="h-8 w-full rounded-md border border-slate-300 bg-white px-2 py-1 text-xs"
+                    className="h-8 w-full rounded-md border border-slate-300 bg-white px-2 py-1 text-xs disabled:opacity-70"
                   >
                     <option value="1">1 — ลูกค้าทั่วไป</option>
                     <option value="2">2 — เครือญาติ / รถในเครือ</option>
@@ -1241,14 +1164,14 @@ export default function CRM280CPage() {
               <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                 <div>
                   <label className="block text-slate-700 dark:text-slate-300 mb-1 font-medium">
-                    รหัสลูกค้า (PVNO#)
+                    รหัสลูกค้า
                   </label>
                   <div className="flex items-center gap-1">
                     <span className="h-8 px-2.5 bg-slate-100 border border-slate-200 rounded-md flex items-center font-bold text-slate-600">
                       {formData.customer_type === "2" ? "2-นิติบุคคล" : "1-บุคคล"}
                     </span>
                     <Input
-                      disabled={formMode === "edit"}
+                      disabled={formMode === "edit" || isReadOnly}
                       value={formData.customer_code}
                       onChange={(e) => setFormData((prev) => ({ ...prev, customer_code: e.target.value }))}
                       className={cn(
@@ -1261,9 +1184,10 @@ export default function CRM280CPage() {
 
                 <div className="md:col-span-2">
                   <label className="block text-slate-700 dark:text-slate-300 mb-1 font-medium">
-                    ชื่อลูกค้า / ผู้ชำระเงิน (VDNM1$) *
+                    ชื่อลูกค้า / ผู้ชำระเงิน *
                   </label>
                   <Input
+                    disabled={isReadOnly}
                     value={formData.customer_name}
                     onChange={(e) => setFormData((prev) => ({ ...prev, customer_name: e.target.value }))}
                     maxLength={50}
@@ -1276,7 +1200,7 @@ export default function CRM280CPage() {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-1">
                 <div>
                   <label className="block text-slate-500 mb-1 font-medium">
-                    เลขคัสซีรถยนต์ (Chassis No)
+                    เลขคัสซีรถยนต์
                   </label>
                   <Input
                     disabled
@@ -1286,7 +1210,7 @@ export default function CRM280CPage() {
                 </div>
                 <div>
                   <label className="block text-slate-500 mb-1 font-medium">
-                    รุ่นรถยนต์ (Model Name)
+                    รุ่นรถยนต์
                   </label>
                   <Input
                     disabled
@@ -1301,20 +1225,20 @@ export default function CRM280CPage() {
             <div className="p-3 bg-white dark:bg-slate-800/40 rounded-lg border border-slate-200 dark:border-slate-800 space-y-3">
               <span className="font-semibold text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
                 <CreditCard className="h-4 w-4 text-emerald-600" />
-                วิธีการรับชำระเงิน & จำนวนเงิน (Payment & Amount)
+                วิธีการรับชำระเงิน & จำนวนเงิน
               </span>
 
               {/* Payment Type Selection */}
               <div>
                 <label className="block text-slate-700 dark:text-slate-300 mb-1.5 font-medium">
-                  วิธีการชำระเงิน (PTP#)
+                  วิธีการชำระเงิน
                 </label>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                   {[
-                    { id: "1", label: "1 — เงินสด (Cash)", icon: Banknote },
-                    { id: "2", label: "2 — โอนเงิน (Bank Transfer)", icon: Building2 },
-                    { id: "3", label: "3 — เช็ค (Cheque)", icon: FileText },
-                    { id: "4", label: "4 — บัตรเครดิต (Credit Card)", icon: CreditCard },
+                    { id: "1", label: "1 — เงินสด", icon: Banknote },
+                    { id: "2", label: "2 — โอนเงิน", icon: Building2 },
+                    { id: "3", label: "3 — เช็ค", icon: FileText },
+                    { id: "4", label: "4 — บัตรเครดิต", icon: CreditCard },
                   ].map((pt) => {
                     const Icon = pt.icon
                     const isSelected = formData.payment_type === pt.id
@@ -1322,9 +1246,10 @@ export default function CRM280CPage() {
                       <button
                         key={pt.id}
                         type="button"
+                        disabled={isReadOnly}
                         onClick={() => setFormData((prev) => ({ ...prev, payment_type: pt.id }))}
                         className={cn(
-                          "flex items-center gap-2 p-2 rounded-md border text-left transition-all",
+                          "flex items-center gap-2 p-2 rounded-md border text-left transition-all disabled:opacity-60",
                           isSelected
                             ? "bg-blue-50 dark:bg-blue-950/40 border-blue-500 text-blue-900 dark:text-blue-200 font-semibold ring-1 ring-blue-500"
                             : "bg-slate-50 dark:bg-slate-800/60 border-slate-200 text-slate-700 hover:bg-slate-100"
@@ -1349,6 +1274,7 @@ export default function CRM280CPage() {
                       type="number"
                       step="0.01"
                       min="0"
+                      disabled={isReadOnly}
                       value={formData.amount}
                       onFocus={(e) => e.target.select()}
                       onChange={(e) => {
@@ -1372,12 +1298,13 @@ export default function CRM280CPage() {
                 <div className="grid grid-cols-1 md:grid-cols-4 gap-3 p-3 bg-slate-50 dark:bg-slate-800/40 rounded-md border border-slate-200 dark:border-slate-700">
                   <div className="md:col-span-2">
                     <label className="block text-slate-700 dark:text-slate-300 mb-1 font-medium">
-                      ธนาคาร (BKCD#) *
+                      ธนาคาร *
                     </label>
                     <select
+                      disabled={isReadOnly}
                       value={formData.bank_code}
                       onChange={(e) => setFormData((prev) => ({ ...prev, bank_code: e.target.value }))}
-                      className="h-8 w-full rounded-md border border-slate-300 bg-white px-2 py-1 text-xs"
+                      className="h-8 w-full rounded-md border border-slate-300 bg-white px-2 py-1 text-xs disabled:opacity-70"
                     >
                       <option value="">-- เลือกธนาคาร --</option>
                       {banks.map((b) => (
@@ -1390,9 +1317,10 @@ export default function CRM280CPage() {
 
                   <div>
                     <label className="block text-slate-700 dark:text-slate-300 mb-1 font-medium">
-                      เลขที่เช็ค/เลขที่สลิป (CQNO#)
+                      เลขที่เช็ค/เลขที่สลิป
                     </label>
                     <Input
+                      disabled={isReadOnly}
                       value={formData.cheque_no}
                       onChange={(e) => setFormData((prev) => ({ ...prev, cheque_no: e.target.value }))}
                       maxLength={15}
@@ -1402,9 +1330,10 @@ export default function CRM280CPage() {
 
                   <div>
                     <label className="block text-slate-700 dark:text-slate-300 mb-1 font-medium">
-                      วันที่เช็ค/วันที่โอน (CQDTE#)
+                      วันที่เช็ค/วันที่โอน
                     </label>
                     <AS400DatePicker
+                      disabled={isReadOnly}
                       value={formData.cheque_date}
                       onChange={(val) => setFormData((prev) => ({ ...prev, cheque_date: val }))}
                       className="h-8"
@@ -1414,28 +1343,30 @@ export default function CRM280CPage() {
                   {formData.payment_type === "3" && (
                     <div className="md:col-span-2">
                       <label className="block text-slate-700 dark:text-slate-300 mb-1 font-medium">
-                        การเคลียริ่งเช็ค (PINTP#)
+                        การเคลียริ่งเช็ค
                       </label>
                       <div className="flex items-center gap-3 h-8">
                         <label className="flex items-center gap-1.5 cursor-pointer">
                           <input
                             type="radio"
                             name="clearing"
+                            disabled={isReadOnly}
                             checked={formData.clearing_type === "L"}
                             onChange={() => setFormData((prev) => ({ ...prev, clearing_type: "L" }))}
                             className="text-blue-600"
                           />
-                          <span>L — ในเขต (Local)</span>
+                          <span>L — ในเขต</span>
                         </label>
                         <label className="flex items-center gap-1.5 cursor-pointer">
                           <input
                             type="radio"
                             name="clearing"
+                            disabled={isReadOnly}
                             checked={formData.clearing_type === "U"}
                             onChange={() => setFormData((prev) => ({ ...prev, clearing_type: "U" }))}
                             className="text-blue-600"
                           />
-                          <span>U — นอกเขต (Upcountry)</span>
+                          <span>U — นอกเขต</span>
                         </label>
                       </div>
                     </div>
@@ -1447,9 +1378,10 @@ export default function CRM280CPage() {
             {/* Section 4: Narration & Common Remarks Chips */}
             <div className="p-3 bg-white dark:bg-slate-800/40 rounded-lg border border-slate-200 dark:border-slate-800 space-y-2">
               <label className="block text-slate-700 dark:text-slate-300 font-medium">
-                รายละเอียด / หมายเหตุ GL (NTE# / NARRT4)
+                รายละเอียด / หมายเหตุ
               </label>
               <Input
+                disabled={isReadOnly}
                 value={formData.narration}
                 onChange={(e) => setFormData((prev) => ({ ...prev, narration: e.target.value }))}
                 maxLength={60}
@@ -1457,22 +1389,24 @@ export default function CRM280CPage() {
               />
 
               {/* Quick Remark Chips */}
-              <div className="flex flex-wrap items-center gap-1.5 pt-1">
-                <span className="text-[11px] text-slate-500 mr-1">ข้อความที่ใช้บ่อย:</span>
-                {COMMON_REMARKS.map((chip) => (
-                  <button
-                    key={chip}
-                    type="button"
-                    onClick={() => {
-                      const suffix = formData.customer_name ? ` ${formData.customer_name}` : ""
-                      setFormData((prev) => ({ ...prev, narration: `${chip}${suffix}` }))
-                    }}
-                    className="text-[11px] px-2 py-0.5 rounded-full bg-slate-100 hover:bg-blue-50 hover:text-blue-700 border border-slate-200 transition-colors"
-                  >
-                    + {chip}
-                  </button>
-                ))}
-              </div>
+              {!isReadOnly && (
+                <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                  <span className="text-[11px] text-slate-500 mr-1">ข้อความที่ใช้บ่อย:</span>
+                  {COMMON_REMARKS.map((chip) => (
+                    <button
+                      key={chip}
+                      type="button"
+                      onClick={() => {
+                        const suffix = formData.customer_name ? ` ${formData.customer_name}` : ""
+                        setFormData((prev) => ({ ...prev, narration: `${chip}${suffix}` }))
+                      }}
+                      className="text-[11px] px-2 py-0.5 rounded-full bg-slate-100 hover:bg-blue-50 hover:text-blue-700 border border-slate-200 transition-colors"
+                    >
+                      + {chip}
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
 
             {/* Modal Footer Buttons */}
@@ -1483,16 +1417,18 @@ export default function CRM280CPage() {
                 onClick={() => setIsFormModalOpen(false)}
                 className="h-8 text-xs text-slate-600 border-slate-300"
               >
-                ยกเลิก / ปิด (F12)
+                ยกเลิก (ESC)
               </Button>
-              <Button
-                type="submit"
-                disabled={formSubmitting}
-                className="h-8 px-4 text-xs bg-blue-700 hover:bg-blue-800 text-white font-medium"
-              >
-                {formSubmitting && <RefreshCw className="h-3.5 w-3.5 mr-1.5 animate-spin" />}
-                บันทึกข้อมูล (F5)
-              </Button>
+              {!isReadOnly && (
+                <Button
+                  type="submit"
+                  disabled={formSubmitting}
+                  className="h-8 px-4 text-xs bg-blue-700 hover:bg-blue-800 text-white font-medium"
+                >
+                  {formSubmitting && <RefreshCw className="h-3.5 w-3.5 mr-1.5 animate-spin" />}
+                  บันทึกข้อมูล (F5)
+                </Button>
+              )}
             </DialogFooter>
           </form>
         </DialogContent>
@@ -1550,7 +1486,7 @@ export default function CRM280CPage() {
           <DialogHeader className="px-5 py-3 bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 flex flex-row items-center justify-between">
             <DialogTitle className="text-sm font-bold text-slate-900 flex items-center gap-2">
               <Search className="h-4 w-4 text-blue-600" />
-              ค้นหาและเลือกใบขอซื้อ/จองรถยนต์ (AS/400 BIKOT5 Lookup)
+              ค้นหาและเลือกใบขอซื้อ/จองรถยนต์
             </DialogTitle>
           </DialogHeader>
 
@@ -1559,7 +1495,6 @@ export default function CRM280CPage() {
               <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-slate-400" />
               <Input
                 type="text"
-                placeholder="ค้นหา เลขที่ใบขอซื้อ, รหัสลูกค้า, ชื่อลูกค้า, เลขคัสซี..."
                 value={orderSearchTerm}
                 onChange={(e) => {
                   setOrderSearchTerm(e.target.value)
@@ -1649,26 +1584,8 @@ export default function CRM280CPage() {
           <DialogHeader className="px-6 py-3 bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 flex flex-row items-center justify-between">
             <DialogTitle className="text-sm font-bold text-slate-900 flex items-center gap-2">
               <Printer className="h-4 w-4 text-emerald-600" />
-              พิมพ์ใบเสร็จรับเงินอื่นๆ (CRM281PT Voucher)
+              พิมพ์ใบเสร็จรับเงินอื่นๆ (CRM281PT)
             </DialogTitle>
-            <div className="flex items-center gap-2">
-              <Button
-                size="sm"
-                onClick={handleTriggerIsolatedPrint}
-                className="h-8 px-3 text-xs bg-emerald-700 hover:bg-emerald-800 text-white font-medium"
-              >
-                <Printer className="h-3.5 w-3.5 mr-1" />
-                สั่งพิมพ์ (Print)
-              </Button>
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() => setIsPrintModalOpen(false)}
-                className="h-8 px-2.5 text-xs text-slate-600"
-              >
-                ปิด
-              </Button>
-            </div>
           </DialogHeader>
 
           <div className="flex-1 overflow-y-auto p-6 bg-slate-200/50 flex justify-center">
@@ -1793,6 +1710,25 @@ export default function CRM280CPage() {
               </div>
             ) : null}
           </div>
+
+          <DialogFooter className="px-6 py-3 bg-slate-50 border-t border-slate-200 flex items-center justify-end gap-2">
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => setIsPrintModalOpen(false)}
+              className="h-8 px-3 text-xs text-slate-600"
+            >
+              ยกเลิก (ESC)
+            </Button>
+            <Button
+              size="sm"
+              onClick={handleTriggerIsolatedPrint}
+              className="h-8 px-3 text-xs bg-emerald-700 hover:bg-emerald-800 text-white font-medium"
+            >
+              <Printer className="h-3.5 w-3.5 mr-1" />
+              สั่งพิมพ์เอกสาร
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
     </div>

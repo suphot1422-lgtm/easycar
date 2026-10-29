@@ -273,6 +273,8 @@ def format_birth_date_as400(num: Optional[Any]) -> str:
 
 
 class CarGuarantorSaveRequest(BaseModel):
+    guarantor_code: Optional[str] = None
+    original_name: Optional[str] = None
     guarantor_name: str
     guarantor_name_eng: Optional[str] = None
     company_code: str = "99"
@@ -396,11 +398,45 @@ class OtherReceiptCreateRequest(BaseModel):
 
 # ─── Helper: BIKNB1 Running Number ──────────────────────────────────────────
 
-def get_next_car_order_no(db: Session, company: str = "99", branch: str = "00") -> int:
-    """Retrieve and increment the monthly partitioned running number from BIKNB1 (Doc Code 102)."""
+def get_next_biknb1_no(
+    db: Session,
+    company: str = "99",
+    branch: str = "00",
+    doc_code: str = "102",
+    date_str: Optional[Any] = None,
+    base_override: Optional[int] = None,
+) -> int:
+    """Retrieve and increment the monthly partitioned running number from BIKNB1."""
     now = datetime.datetime.now()
-    year_2d = int(now.strftime("%y"))  # e.g. 26
-    month = now.month  # 1 to 12
+    year_2d = int(now.strftime("%y"))
+    month = now.month
+
+    if date_str and not hasattr(date_str, "default"):
+        s = str(date_str).strip().replace("-", "/").replace(".", "/")
+        parts = s.split("/")
+        if len(parts) == 3:
+            try:
+                month = int(parts[1])
+                y_part = parts[2] if len(parts[0]) != 4 else parts[0]
+                year_2d = int(str(y_part)[-2:])
+            except ValueError:
+                pass
+        elif len(s) == 6 and s.isdigit():
+            try:
+                month = int(s[2:4])
+                year_2d = int(s[0:2])
+            except ValueError:
+                pass
+        elif len(s) == 8 and s.isdigit():
+            try:
+                month = int(s[4:6])
+                year_2d = int(s[2:4])
+            except ValueError:
+                pass
+
+    if month < 1 or month > 12:
+        month = now.month
+
     col_name = f"N{str(month).zfill(2)}NB1"
 
     sql = text(f"""
@@ -408,12 +444,12 @@ def get_next_car_order_no(db: Session, company: str = "99", branch: str = "00") 
         FROM iszdta."BIKNB1"
         WHERE TRIM("CMPNB1") = :cmp
           AND TRIM("BRNNB1") = :brn
-          AND TRIM("DCDNB1") = '102'
+          AND TRIM("DCDNB1") = :dcd
           AND "YARNB1" = :yar
     """)
-    row = db.execute(sql, {"cmp": company, "brn": branch, "yar": year_2d}).fetchone()
-    base_val = month * 10000
-    if not row or row[0] is None or row[0] < base_val:
+    row = db.execute(sql, {"cmp": company, "brn": branch, "dcd": doc_code, "yar": year_2d}).fetchone()
+    base_val = base_override if base_override is not None else (month * 10000)
+    if not row or row[0] is None or int(row[0]) < base_val:
         current_num = base_val
     else:
         current_num = int(row[0])
@@ -426,19 +462,24 @@ def get_next_car_order_no(db: Session, company: str = "99", branch: str = "00") 
             SET "{col_name}" = :next_num
             WHERE TRIM("CMPNB1") = :cmp
               AND TRIM("BRNNB1") = :brn
-              AND TRIM("DCDNB1") = '102'
+              AND TRIM("DCDNB1") = :dcd
               AND "YARNB1" = :yar
         """)
-        db.execute(update_sql, {"next_num": next_num, "cmp": company, "brn": branch, "yar": year_2d})
+        db.execute(update_sql, {"next_num": next_num, "cmp": company, "brn": branch, "dcd": doc_code, "yar": year_2d})
     else:
         insert_sql = text(f"""
             INSERT INTO iszdta."BIKNB1" ("STSNB1", "CMPNB1", "BRNNB1", "DCDNB1", "YARNB1", "{col_name}")
-            VALUES ('A', :cmp, :brn, '102', :yar, :next_num)
+            VALUES ('A', :cmp, :brn, :dcd, :yar, :next_num)
         """)
-        db.execute(insert_sql, {"cmp": company, "brn": branch, "yar": year_2d, "next_num": next_num})
+        db.execute(insert_sql, {"cmp": company, "brn": branch, "dcd": doc_code, "yar": year_2d, "next_num": next_num})
 
     db.commit()
     return next_num
+
+
+def get_next_car_order_no(db: Session, company: str = "99", branch: str = "00") -> int:
+    """Retrieve and increment the monthly partitioned running number from BIKNB1 (Doc Code 102)."""
+    return get_next_biknb1_no(db, company=company, branch=branch, doc_code="102")
 
 
 # ─── 1. CRM210C: Car Booking Orders Hub ─────────────────────────────────────
@@ -2188,8 +2229,13 @@ def get_car_deposit_detail(doc_no: int, db: Session = Depends(get_db)):
 @router.post("/deposits")
 def create_car_deposit(req: DepositCreateRequest, db: Session = Depends(get_db)):
     """Create Advance Deposit Voucher (AS/400 CRM220 - BIKRT4 + BIKAM5)"""
-    next_dno = db.execute(text('SELECT COALESCE(MAX("RDNRT4"), 10000) + 1 FROM iszdta."BIKRT4"')).scalar()
-    new_doc_no = int(next_dno)
+    new_doc_no = get_next_biknb1_no(
+        db,
+        company=req.company_code or "99",
+        branch=req.branch_code or "00",
+        doc_code="175",
+        date_str=req.deposit_date,
+    )
 
     dep_date = parse_date_to_as400(req.deposit_date)
     if not dep_date:
@@ -3059,8 +3105,13 @@ def create_car_customer(
         if chk:
             raise HTTPException(status_code=400, detail=f"รหัสลูกค้า {cno} มีอยู่แล้วในระบบ")
     else:
-        max_cno = db.execute(text('SELECT COALESCE(MAX("EPNMAS"), 35000) FROM iszdta."BIKMAS"')).scalar()
-        cno = int(max_cno) + 1
+        cno = get_next_biknb1_no(
+            db,
+            company=req.company_code or "99",
+            branch=req.branch_code or "00",
+            doc_code="MAS",
+            base_override=35200,
+        )
 
     b_num = parse_birth_date_to_as400(req.birth_date)
     now = datetime.datetime.now()
@@ -3345,6 +3396,7 @@ def list_car_guarantors(
             SELECT 
                 COALESCE(NULLIF(TRIM(g."STSCM3"), ''), 'A') AS status,
                 '2' AS guarantor_type,
+                TRIM(COALESCE(g."TIDCM3", g."TNMCM3")) AS guarantor_code,
                 TRIM(COALESCE(g."CMPCM3", '99')) AS company_code,
                 TRIM(COALESCE(g."BRNCM3", '00')) AS branch_code,
                 TRIM(g."TNMCM3") AS guarantor_name,
@@ -3362,6 +3414,7 @@ def list_car_guarantors(
             SELECT 
                 COALESCE(NULLIF(TRIM(m."STSMS1"), ''), 'A') AS status,
                 '1' AS guarantor_type,
+                CAST(m."EPNMS1" AS INTEGER)::text AS guarantor_code,
                 TRIM(COALESCE(m."CMPMS1", '99')) AS company_code,
                 TRIM(COALESCE(m."DIVMS1", '00')) AS branch_code,
                 CONCAT(
@@ -3389,6 +3442,7 @@ def list_car_guarantors(
             SELECT 
                 COALESCE(NULLIF(TRIM(g."STSCM3"), ''), 'A') AS status,
                 '2' AS guarantor_type,
+                TRIM(COALESCE(g."TIDCM3", g."TNMCM3")) AS guarantor_code,
                 TRIM(COALESCE(g."CMPCM3", '99')) AS company_code,
                 TRIM(COALESCE(g."BRNCM3", '00')) AS branch_code,
                 TRIM(g."TNMCM3") AS guarantor_name,
@@ -3406,6 +3460,7 @@ def list_car_guarantors(
             SELECT 
                 COALESCE(NULLIF(TRIM(m."STSMS1"), ''), 'A') AS status,
                 '1' AS guarantor_type,
+                CAST(m."EPNMS1" AS INTEGER)::text AS guarantor_code,
                 TRIM(COALESCE(m."CMPMS1", '99')) AS company_code,
                 TRIM(COALESCE(m."DIVMS1", '00')) AS branch_code,
                 CONCAT(
@@ -3450,38 +3505,65 @@ def create_car_guarantor(
     req: CarGuarantorSaveRequest,
     db: Session = Depends(get_db),
 ):
-    """Create Guarantor Profile (CRM120 - BIKCM3 or BIKMS1)"""
+    """Create or Update Guarantor Profile (CRM120 - BIKCM3 or BIKMS1)"""
     if not req.guarantor_name.strip():
         raise HTTPException(status_code=400, detail="กรุณาระบุชื่อผู้ค้ำประกัน")
 
+    target_name = (req.original_name or req.guarantor_name).strip()
+
     if req.guarantor_type == "2":
         # Corporate Guarantor -> BIKCM3
-        chk = db.execute(text('SELECT 1 FROM iszdta."BIKCM3" WHERE "TNMCM3" = :name'), {"name": req.guarantor_name}).scalar()
+        chk = db.execute(text('SELECT 1 FROM iszdta."BIKCM3" WHERE TRIM("TNMCM3") = :name'), {"name": target_name}).scalar()
         if chk:
-            raise HTTPException(status_code=400, detail=f"ผู้ค้ำประกันชื่อ {req.guarantor_name} มีอยู่แล้วในระบบ")
-        db.execute(text("""
-            INSERT INTO iszdta."BIKCM3" (
-                "STSCM3", "CMPCM3", "BRNCM3", "TNMCM3", "ENMCM3",
-                "TA1CM3", "TA2CM3", "TIDCM3"
-            ) VALUES (
-                :status, :cmp, :brn, :name, :eng,
-                :addr1, :addr2, :tid
-            )
-        """), {
-            "status": req.status,
-            "cmp": req.company_code or "99",
-            "brn": req.branch_code or "00",
-            "name": req.guarantor_name.strip(),
-            "eng": req.guarantor_name_eng or "",
-            "addr1": req.address_line1 or "",
-            "addr2": req.address_line2 or "",
-            "tid": req.id_card_tax_no or "",
-        })
+            db.execute(text("""
+                UPDATE iszdta."BIKCM3" SET
+                    "STSCM3" = :status,
+                    "CMPCM3" = :cmp,
+                    "BRNCM3" = :brn,
+                    "TNMCM3" = :name,
+                    "ENMCM3" = :eng,
+                    "TA1CM3" = :addr1,
+                    "TA2CM3" = :addr2,
+                    "TIDCM3" = :tid
+                WHERE TRIM("TNMCM3") = :target_name
+            """), {
+                "status": req.status,
+                "cmp": req.company_code or "99",
+                "brn": req.branch_code or "00",
+                "name": req.guarantor_name.strip(),
+                "eng": req.guarantor_name_eng or "",
+                "addr1": req.address_line1 or "",
+                "addr2": req.address_line2 or "",
+                "tid": req.id_card_tax_no or "",
+                "target_name": target_name,
+            })
+        else:
+            db.execute(text("""
+                INSERT INTO iszdta."BIKCM3" (
+                    "STSCM3", "CMPCM3", "BRNCM3", "TNMCM3", "ENMCM3",
+                    "TA1CM3", "TA2CM3", "TIDCM3"
+                ) VALUES (
+                    :status, :cmp, :brn, :name, :eng,
+                    :addr1, :addr2, :tid
+                )
+            """), {
+                "status": req.status,
+                "cmp": req.company_code or "99",
+                "brn": req.branch_code or "00",
+                "name": req.guarantor_name.strip(),
+                "eng": req.guarantor_name_eng or "",
+                "addr1": req.address_line1 or "",
+                "addr2": req.address_line2 or "",
+                "tid": req.id_card_tax_no or "",
+            })
     else:
         # Individual Guarantor -> BIKMS1
-        max_epn = db.execute(text('SELECT COALESCE(MAX("EPNMS1"), 0) FROM iszdta."BIKMS1"')).scalar()
-        next_epn = int(max_epn) + 1
-        name_parts = req.guarantor_name.strip().split(" ", 1)
+        clean_name = req.guarantor_name.strip()
+        for pfx in ("นาย", "นางสาว", "น.ส.", "นาง"):
+            if clean_name.startswith(pfx):
+                clean_name = clean_name[len(pfx):].strip()
+                break
+        name_parts = clean_name.split(" ", 1)
         fname = name_parts[0]
         lname = name_parts[1] if len(name_parts) > 1 else ""
 
@@ -3489,46 +3571,109 @@ def create_car_guarantor(
         upd_date = int(now.strftime("%y%m%d"))
         upd_time = int(now.strftime("%H%M%S"))
 
-        db.execute(text("""
-            INSERT INTO iszdta."BIKMS1" (
-                "STSMS1", "ETYMS1", "EPNMS1", "PREMS1", "FNMMS1", "LNMMS1",
-                "CMPMS1", "DIVMS1", "AD1MS1", "AD2MS1", "PHNMS1",
-                "UPDMS1", "UPTMS1", "USRMS1"
-            ) VALUES (
-                :status, '1', :epn, '1', :fname, :lname,
-                :cmp, :brn, :addr1, :addr2, :phone,
-                :upd_date, :upd_time, 'WEBUSER'
+        existing_epn = None
+        if req.guarantor_code and req.guarantor_code.strip().isdigit():
+            chk_ms1 = db.execute(
+                text('SELECT "EPNMS1" FROM iszdta."BIKMS1" WHERE "EPNMS1" = :epn'),
+                {"epn": int(req.guarantor_code.strip())},
+            ).scalar()
+            if chk_ms1 is not None:
+                existing_epn = int(chk_ms1)
+
+        if existing_epn is not None:
+            db.execute(text("""
+                UPDATE iszdta."BIKMS1" SET
+                    "STSMS1" = :status,
+                    "FNMMS1" = :fname,
+                    "LNMMS1" = :lname,
+                    "AD1MS1" = :addr1,
+                    "AD2MS1" = :addr2,
+                    "PHNMS1" = :phone,
+                    "BUSMS1" = :occ,
+                    "UPDMS1" = :upd_date,
+                    "UPTMS1" = :upd_time,
+                    "USRMS1" = 'WEBUSER'
+                WHERE "EPNMS1" = :epn
+            """), {
+                "status": req.status,
+                "fname": fname,
+                "lname": lname,
+                "addr1": req.address_line1 or "",
+                "addr2": req.address_line2 or "",
+                "phone": req.telephone or "",
+                "occ": req.occupation or "",
+                "upd_date": upd_date,
+                "upd_time": upd_time,
+                "epn": existing_epn,
+            })
+        else:
+            next_epn = get_next_biknb1_no(
+                db,
+                company=req.company_code or "99",
+                branch=req.branch_code or "00",
+                doc_code="MS1",
+                base_override=95000,
             )
-        """), {
-            "status": req.status,
-            "epn": next_epn,
-            "fname": fname,
-            "lname": lname,
-            "cmp": req.company_code or "99",
-            "brn": req.branch_code or "00",
-            "addr1": req.address_line1 or "",
-            "addr2": req.address_line2 or "",
-            "phone": req.telephone or "",
-            "upd_date": upd_date,
-            "upd_time": upd_time,
-        })
+            db.execute(text("""
+                INSERT INTO iszdta."BIKMS1" (
+                    "STSMS1", "ETYMS1", "EPNMS1", "PREMS1", "FNMMS1", "LNMMS1",
+                    "CMPMS1", "DIVMS1", "AD1MS1", "AD2MS1", "PHNMS1", "BUSMS1",
+                    "UPDMS1", "UPTMS1", "USRMS1"
+                ) VALUES (
+                    :status, '1', :epn, '1', :fname, :lname,
+                    :cmp, :brn, :addr1, :addr2, :phone, :occ,
+                    :upd_date, :upd_time, 'WEBUSER'
+                )
+            """), {
+                "status": req.status,
+                "epn": next_epn,
+                "fname": fname,
+                "lname": lname,
+                "cmp": req.company_code or "99",
+                "brn": req.branch_code or "00",
+                "addr1": req.address_line1 or "",
+                "addr2": req.address_line2 or "",
+                "phone": req.telephone or "",
+                "occ": req.occupation or "",
+                "upd_date": upd_date,
+                "upd_time": upd_time,
+            })
 
     db.commit()
     return {"success": True, "message": f"บันทึกผู้ค้ำประกัน {req.guarantor_name} เรียบร้อยแล้ว"}
 
 
+@router.put("/guarantors")
+def update_car_guarantor(
+    req: CarGuarantorSaveRequest,
+    db: Session = Depends(get_db),
+):
+    """Update Guarantor Profile (CRM120 - BIKCM3 or BIKMS1)"""
+    return create_car_guarantor(req, db)
+
+
 @router.delete("/guarantors")
 def delete_car_guarantor(
-    name: str = Query(..., description="Guarantor Name to toggle status"),
+    name: str = Query(..., description="Guarantor Name or Code to toggle status"),
+    code: Optional[str] = Query(None, description="Guarantor Code (EPNMS1)"),
     db: Session = Depends(get_db),
 ):
     """Toggle status of Guarantor (CRM120)"""
-    chk_cm3 = db.execute(text('SELECT "STSCM3" FROM iszdta."BIKCM3" WHERE "TNMCM3" = :name'), {"name": name}).scalar()
+    chk_cm3 = db.execute(text('SELECT "STSCM3" FROM iszdta."BIKCM3" WHERE TRIM("TNMCM3") = :name'), {"name": name.strip()}).scalar()
     if chk_cm3 is not None:
         new_st = "I" if chk_cm3 == "A" else "A"
-        db.execute(text('UPDATE iszdta."BIKCM3" SET "STSCM3" = :st WHERE "TNMCM3" = :name'), {"st": new_st, "name": name})
+        db.execute(text('UPDATE iszdta."BIKCM3" SET "STSCM3" = :st WHERE TRIM("TNMCM3") = :name'), {"st": new_st, "name": name.strip()})
         db.commit()
-        return {"success": True, "message": f"ปรับปรุงสถานะผู้ค้ำประกันเรียบร้อยแล้ว"}
+        return {"success": True, "message": "ปรับปรุงสถานะผู้ค้ำประกันเรียบร้อยแล้ว", "new_status": new_st}
+
+    if code and code.strip().isdigit():
+        epn = int(code.strip())
+        chk_ms1 = db.execute(text('SELECT "STSMS1" FROM iszdta."BIKMS1" WHERE "EPNMS1" = :epn'), {"epn": epn}).scalar()
+        if chk_ms1 is not None:
+            new_st = "I" if (chk_ms1 or "A").strip() == "A" else "A"
+            db.execute(text('UPDATE iszdta."BIKMS1" SET "STSMS1" = :st WHERE "EPNMS1" = :epn'), {"st": new_st, "epn": epn})
+            db.commit()
+            return {"success": True, "message": "ปรับปรุงสถานะผู้ค้ำประกันเรียบร้อยแล้ว", "new_status": new_st}
 
     return {"success": True, "message": "ปรับปรุงสถานะเรียบร้อยแล้ว"}
 
@@ -3882,16 +4027,21 @@ def create_car_accessory_order(req: AccessoryOrderCreateRequest, db: Session = D
     customer_code = (booking_header["CNOOT5"] or "").strip()
     chassis_no = (booking_header["SEROT5"] or "").strip()
 
-    # 2. Compute next Voucher No (DNOAM4)
-    next_dno = db.execute(text('SELECT COALESCE(MAX("DNOAM4"), 10000) + 1 FROM iszdta."BIKAM4"')).scalar()
-    new_doc_no = int(next_dno)
-
-    # 3. Document code from issue_type
+    # 2. Document code from issue_type
     doc_code = "503"
     if req.issue_type == "2":
         doc_code = "502"
     elif req.issue_type == "3":
         doc_code = "504"
+
+    # 3. Compute next Voucher No (DNOAM4) from BIKNB1
+    new_doc_no = get_next_biknb1_no(
+        db,
+        company=req.company_code or "99",
+        branch=req.branch_code or "00",
+        doc_code=doc_code,
+        date_str=req.install_date,
+    )
 
     # 4. Parse install date
     id_date = parse_date_to_as400(req.install_date)
@@ -5915,7 +6065,7 @@ def list_free_gifts_models(db: Session = Depends(get_db)):
         SELECT 
             TRIM(f."PRDFQT") AS model_code,
             COUNT(*) AS items_count,
-            COALESCE(SUM(f."FQ1FQT" * f."FU1FQT"), 0) AS total_standard_amount,
+            COALESCE(SUM(COALESCE(f."FQ1FQT", 0) * COALESCE(f."FU1FQT", 0) + COALESCE(f."FQ2FQT", 0) * COALESCE(f."FU2FQT", 0)), 0) AS total_standard_amount,
             MAX(TRIM(p."TN1PM1")) AS model_name_thai,
             MAX(TRIM(p."EN1PM1")) AS model_name_eng
         FROM iszdta."BIKFQT" f
@@ -5961,7 +6111,7 @@ def get_free_gifts_by_model(
             COALESCE(f."FQ2FQT", 0) AS qty2,
             COALESCE(f."FU1FQT", 0) AS unit_price1,
             COALESCE(f."FU2FQT", 0) AS unit_price2,
-            COALESCE(f."FQ1FQT" * f."FU1FQT", 0) AS line_amount,
+            COALESCE(f."FQ1FQT" * f."FU1FQT", 0) + COALESCE(f."FQ2FQT" * f."FU2FQT", 0) AS line_amount,
             TRIM(COALESCE(p."TN1PM1", f."FPDFQT")) AS item_name_thai,
             TRIM(COALESCE(p."EN1PM1", '')) AS item_name_eng
         FROM iszdta."BIKFQT" f
@@ -6027,10 +6177,10 @@ def save_free_gift_item(
         })
     else:
         # Insert new
-        max_seq = db.execute(text("""
-            SELECT COALESCE(MAX("SEQFQT"), 0) FROM iszdta."BIKFQT" WHERE TRIM("PRDFQT") = :model
+        last_seq = db.execute(text("""
+            SELECT COALESCE("SEQFQT", 0) FROM iszdta."BIKFQT" WHERE TRIM("PRDFQT") = :model ORDER BY "SEQFQT" DESC LIMIT 1
         """), {"model": model}).scalar() or 0
-        next_seq = int(max_seq) + 1
+        next_seq = int(last_seq) + 1
 
         db.execute(text("""
             INSERT INTO iszdta."BIKFQT" (
@@ -6097,11 +6247,11 @@ def copy_free_gifts(
     if req.overwrite:
         db.execute(text('DELETE FROM iszdta."BIKFQT" WHERE TRIM("PRDFQT") = :tgt'), {"tgt": tgt})
 
-    max_seq = 0
+    last_seq = 0
     if not req.overwrite:
-        max_seq = db.execute(text('SELECT COALESCE(MAX("SEQFQT"), 0) FROM iszdta."BIKFQT" WHERE TRIM("PRDFQT") = :tgt'), {"tgt": tgt}).scalar() or 0
+        last_seq = db.execute(text('SELECT COALESCE("SEQFQT", 0) FROM iszdta."BIKFQT" WHERE TRIM("PRDFQT") = :tgt ORDER BY "SEQFQT" DESC LIMIT 1'), {"tgt": tgt}).scalar() or 0
 
-    cur_seq = int(max_seq)
+    cur_seq = int(last_seq)
     for r in src_rows:
         cur_seq += 1
         db.execute(text("""
@@ -6131,47 +6281,14 @@ def copy_free_gifts(
 # ─── 8. CRM280C: Other Receipts Hub (บันทึก/แก้ไข รับเงินอื่นๆ) ──────────────────────
 
 def get_next_other_receipt_no(db: Session, receipt_date_str: Optional[Any] = None) -> int:
-    """Generate next running number for Other Receipts (CRM280 - BIKRT4 DCD 176/171) partitioned by month."""
-    month = datetime.datetime.now().month
-    if receipt_date_str and not hasattr(receipt_date_str, "default"):
-        s = str(receipt_date_str).strip().replace("-", "/").replace(".", "/")
-        parts = s.split("/")
-        if len(parts) == 3:
-            if len(parts[0]) == 4:  # YYYY/MM/DD
-                try:
-                    month = int(parts[1])
-                except ValueError:
-                    pass
-            else:  # DD/MM/YY
-                try:
-                    month = int(parts[1])
-                except ValueError:
-                    pass
-        elif len(s) == 6 and s.isdigit():  # YYMMDD
-            try:
-                month = int(s[2:4])
-            except ValueError:
-                pass
-        elif len(s) == 8 and s.isdigit():  # YYYYMMDD
-            try:
-                month = int(s[4:6])
-            except ValueError:
-                pass
-
-    if month < 1 or month > 12:
-        month = datetime.datetime.now().month
-
-    min_val = month * 10000
-    max_val = (month + 1) * 10000 - 1
-
-    sql = text("""
-        SELECT COALESCE(MAX("DNORT4"), :min_val)
-        FROM iszdta."BIKRT4"
-        WHERE "DCDRT4" IN ('176', '171')
-          AND "DNORT4" BETWEEN :min_val AND :max_val
-    """)
-    current_max = db.execute(sql, {"min_val": min_val, "max_val": max_val}).scalar() or min_val
-    return int(current_max) + 1
+    """Generate next running number for Other Receipts (CRM280 - BIKNB1 DCD 176) partitioned by month."""
+    return get_next_biknb1_no(
+        db,
+        company="99",
+        branch="00",
+        doc_code="176",
+        date_str=receipt_date_str,
+    )
 
 
 @router.get("/other-receipts")

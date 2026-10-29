@@ -72,6 +72,7 @@ interface CouponItem {
   cut_date_raw: number | null
   seq_no: number
   doc_code: string
+  status?: string
 }
 
 export default function CRM200CPage() {
@@ -171,16 +172,16 @@ export default function CRM200CPage() {
       setTotalAmount(data.total_amount || 0)
 
       // Retain selected key only if still valid; DO NOT auto-select on load
-      if (selectedKey && !data.items?.some((it: CouponItem) => getRowKey(it) === selectedKey)) {
-        setSelectedKey(null)
-      }
+      setSelectedKey((prev) =>
+        prev && data.items?.some((it: CouponItem) => getRowKey(it) === prev) ? prev : null
+      )
     } catch (err: any) {
       console.error(err)
       showToast(err.message || "เกิดข้อผิดพลาดในการโหลดข้อมูล", "error")
     } finally {
       setLoading(false)
     }
-  }, [debouncedSearch, statusFilter, fromDate, toDate, page, limit, selectedKey])
+  }, [debouncedSearch, statusFilter, fromDate, toDate, page, limit])
 
   useEffect(() => {
     fetchCoupons()
@@ -451,7 +452,7 @@ export default function CRM200CPage() {
 
       const isInput = ["INPUT", "TEXTAREA", "SELECT"].includes((e.target as HTMLElement)?.tagName)
 
-      if (e.key === "F6") {
+      if (e.key === "F5" || e.key === "F6") {
         e.preventDefault()
         handleOpenCutModal()
       } else if (e.key === "F2") {
@@ -467,7 +468,7 @@ export default function CRM200CPage() {
       } else if (e.key === "F8") {
         e.preventDefault()
         handleOpenPrintPreview()
-      } else if (e.key === "F5") {
+      } else if (e.key === "F10") {
         e.preventDefault()
         fetchCoupons()
       } else if (e.key === "F3") {
@@ -526,17 +527,14 @@ export default function CRM200CPage() {
         </div>
       )}
 
-      {/* ─── Top Header Banner (Exact AS/400 Standard - ARM120C / ARM150C Blueprint) ─── */}
+      {/* ─── Zero-Action Clean Top Header ────────────────────────────────── */}
       <div className="flex items-center justify-between px-3 py-1.5 border-b border-border/60 bg-muted/20 shrink-0">
         <div className="flex items-center gap-2">
           <Badge className="font-mono text-xs bg-slate-900 text-white hover:bg-slate-800 shadow-sm">
             CRM200C
           </Badge>
           <span className="font-bold text-sm text-slate-800 dark:text-slate-200">
-            บันทึก/แก้ไข ตัดคูปองน้ำมันจากใบขอซื้อรถยนต์ (Process Fuel Coupon Deduction)
-          </span>
-          <span className="text-xs text-muted-foreground hidden md:inline">
-            [AS/400: CRM200 / BIKOM5, BIKCPN]
+            ตัดคูปองน้ำมันจากใบขอซื้อรถยนต์
           </span>
         </div>
 
@@ -545,20 +543,7 @@ export default function CRM200CPage() {
           <div className="hidden sm:flex items-center gap-1.5 px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 border border-slate-200 text-slate-700 dark:text-slate-300">
             <Building2 className="h-3 w-3 text-slate-500" />
             <span>99 — บ.ระยองอีซูซุเซลส์ จก. (00 — สำนักงานใหญ่)</span>
-            <span className="font-mono text-[10px] text-slate-400">งวด 01/26 (ปี 2569)</span>
           </div>
-
-          <Button
-            size="sm"
-            variant="outline"
-            className="h-7 text-xs px-2.5 text-slate-600 gap-1 border-slate-300 cursor-pointer"
-            onClick={fetchCoupons}
-            disabled={loading}
-            title="รีเฟรชข้อมูล (F5)"
-          >
-            <RefreshCw className={cn("h-3.5 w-3.5", loading && "animate-spin text-blue-600")} />
-            <span className="hidden sm:inline">รีเฟรช (F5)</span>
-          </Button>
         </div>
       </div>
 
@@ -567,7 +552,6 @@ export default function CRM200CPage() {
         <div className="relative flex-1 min-w-[200px] max-w-sm">
           <Search className="absolute left-2.5 top-2 h-3.5 w-3.5 text-muted-foreground" />
           <Input
-            placeholder="ค้นหาเลขที่ใบขอซื้อ, ลูกค้า, คัสซี, คูปอง..."
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
             className="h-7 pl-8 text-xs bg-background"
@@ -649,7 +633,7 @@ export default function CRM200CPage() {
         </div>
       </div>
 
-      {/* ─── Main Subfile Table (SFL03 / SFL04) ───────────────────────────── */}
+      {/* ─── Main Subfile Table ───────────────────────────────────────────── */}
       <div className="flex-1 overflow-auto p-2">
         <div className="border border-border rounded overflow-hidden bg-card shadow-sm">
           <Table>
@@ -657,6 +641,9 @@ export default function CRM200CPage() {
               <TableRow className="h-7 border-b border-border/80">
                 <TableHead className="h-7 py-1 px-2.5 text-[11px] font-semibold text-slate-700 w-12 text-center">
                   #
+                </TableHead>
+                <TableHead className="h-7 py-1 px-2 text-[11px] font-semibold text-slate-700 w-20 text-center">
+                  สถานะ
                 </TableHead>
                 <TableHead className="h-7 py-1 px-2.5 text-[11px] font-semibold text-slate-700 w-28 font-mono">
                   เลขที่ใบขอซื้อ
@@ -689,14 +676,14 @@ export default function CRM200CPage() {
                   มูลค่า (บาท)
                 </TableHead>
                 <TableHead className="h-7 py-1 px-2.5 text-[11px] font-semibold text-slate-700 w-24 text-center">
-                  สถานะ
+                  สถานะคูปอง
                 </TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {loading ? (
                 <TableRow>
-                  <TableCell colSpan={12} className="h-40 text-center text-muted-foreground">
+                  <TableCell colSpan={13} className="h-40 text-center text-muted-foreground">
                     <div className="flex flex-col items-center justify-center gap-2">
                       <RefreshCw className="h-5 w-5 animate-spin text-blue-600" />
                       <span className="text-xs">กำลังโหลดข้อมูลคูปองน้ำมัน...</span>
@@ -705,7 +692,7 @@ export default function CRM200CPage() {
                 </TableRow>
               ) : coupons.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={12} className="h-40 text-center text-muted-foreground">
+                  <TableCell colSpan={13} className="h-40 text-center text-muted-foreground">
                     <div className="flex flex-col items-center justify-center gap-1.5">
                       <Fuel className="h-8 w-8 text-slate-300" />
                       <span className="text-sm font-medium">ไม่พบรายการคูปองน้ำมันตามเงื่อนไข</span>
@@ -717,6 +704,7 @@ export default function CRM200CPage() {
                 coupons.map((item, idx) => {
                   const rowKey = getRowKey(item)
                   const isSelected = rowKey === selectedKey
+                  const isCancelled = item.status === "C" || item.status === "I"
                   return (
                     <TableRow
                       key={rowKey}
@@ -730,6 +718,17 @@ export default function CRM200CPage() {
                     >
                       <TableCell className="h-8 py-1 px-2.5 text-center font-mono text-[11px] text-muted-foreground">
                         {(page - 1) * limit + idx + 1}
+                      </TableCell>
+                      <TableCell className="h-8 py-1 px-2 text-center">
+                        {isCancelled ? (
+                          <span className="bg-rose-50 text-rose-700 border-rose-300 dark:bg-rose-950/40 dark:text-rose-400 font-medium px-2 py-0.5 rounded-full border text-[11px]">
+                            ยกเลิก
+                          </span>
+                        ) : (
+                          <span className="bg-emerald-50 text-emerald-700 border-emerald-300 dark:bg-emerald-950/40 dark:text-emerald-400 font-medium px-2 py-0.5 rounded-full border text-[11px]">
+                            ปกติ
+                          </span>
+                        )}
                       </TableCell>
                       <TableCell className="h-8 py-1 px-2.5 font-mono font-bold text-blue-700 dark:text-blue-400">
                         {item.order_no}
@@ -793,23 +792,19 @@ export default function CRM200CPage() {
         </div>
       </div>
 
-      {/* ─── Bottom Sticky Footer (Exact AS/400 Standard - ARM120C / ARM150C Blueprint) ─── */}
+      {/* ─── Bottom Action Bar (APM110 Standard) ──────────────────────────── */}
       <div className="flex items-center justify-between px-3 py-1.5 border-t border-border/80 bg-muted/40 shrink-0 text-xs select-none">
-        {/* Left: Summary Metrics */}
+        {/* Left: Helper Text & Summary Metrics */}
         <div className="flex items-center gap-3 text-muted-foreground flex-wrap">
           <span>
-            รวมทั้งหมด: <strong className="text-foreground font-mono">{totalCount}</strong> รายการ
+            (ดับเบิลคลิกแถวในตารางเพื่อบันทึก/แก้ไขการตัดคูปอง)
           </span>
-          <span>•</span>
-          <span className="text-amber-700">
-            รอตัดคูปอง: <strong className="font-mono">{pendingCount}</strong>
+          <span className="hidden md:inline">•</span>
+          <span className="hidden md:inline">
+            แสดงหน้าละ {PAGE_SIZE} แถว | รวมทั้งหมด: <strong className="text-foreground font-mono">{totalCount}</strong> รายการ
           </span>
-          <span>•</span>
-          <span className="text-emerald-700">
-            ตัดแล้ว: <strong className="font-mono">{cutCount}</strong>
-          </span>
-          <span>•</span>
-          <span>
+          <span className="hidden lg:inline">•</span>
+          <span className="hidden lg:inline">
             ยอดเงินรวม:{" "}
             <strong className="text-emerald-800 font-mono font-semibold">
               {formatCurrency(totalAmount)}
@@ -843,86 +838,48 @@ export default function CRM200CPage() {
           </Button>
         </div>
 
-        {/* Right: Action Buttons */}
+        {/* Right: Action Buttons in exact APM110 order */}
         <div className="flex items-center gap-2">
-          {selectedCoupon?.is_cut ? (
-            <>
-              <Button
-                size="sm"
-                variant="outline"
-                className="h-7 text-xs px-2.5 gap-1 border-blue-300 text-blue-700 hover:bg-blue-50 cursor-pointer"
-                onClick={() => handleOpenCutModal(selectedCoupon)}
-                title="แก้ไขข้อมูลคูปอง (F2)"
-              >
-                <Edit3 className="h-3.5 w-3.5 text-blue-600" />
-                แก้ไข (F2)
-              </Button>
-              <Button
-                size="sm"
-                variant="outline"
-                className="h-7 text-xs px-2.5 gap-1 border-red-300 text-red-700 hover:bg-red-50 cursor-pointer"
-                onClick={() => handleOpenCancelDialog(selectedCoupon)}
-                title="ยกเลิกการตัดคูปอง (F4)"
-              >
-                <XCircle className="h-3.5 w-3.5 text-red-600" />
-                ยกเลิก (F4)
-              </Button>
-            </>
-          ) : (
-            <Button
-              size="sm"
-              className="h-7 text-xs px-2.5 gap-1 bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer"
-              onClick={() => handleOpenCutModal()}
-              title="ตัดคูปอง (F6)"
-            >
-              <Plus className="h-3.5 w-3.5" />
-              ตัดคูปอง (F6)
-            </Button>
-          )}
-
           <Button
             size="sm"
             variant="outline"
             className="h-7 text-xs px-2.5 gap-1.5 border-slate-300 cursor-pointer"
             onClick={() => handleOpenPrintPreview()}
-            title="พิมพ์รายงาน / ใบตัดคูปอง (F8)"
           >
             <Printer className="h-3.5 w-3.5 text-slate-600" />
-            พิมพ์เอกสาร (F8)
+            ดูรายละเอียด/สั่งพิมพ์
+          </Button>
+
+          <Button
+            size="sm"
+            className="h-7 text-xs px-2.5 gap-1 bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer"
+            onClick={() => handleOpenCutModal()}
+          >
+            <CheckCircle2 className="h-3.5 w-3.5" />
+            บันทึกตัดคูปอง (F5)
           </Button>
 
           <Button
             size="sm"
             variant="outline"
-            className="h-7 text-xs px-2.5 gap-1.5 border-emerald-300 text-emerald-800 hover:bg-emerald-50 cursor-pointer"
-            onClick={handleExportExcel}
-          >
-            <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-600" />
-            ส่งออก Excel (.xlsx)
-          </Button>
-
-          <Button
-            size="sm"
-            variant="default"
-            className="h-7 text-xs px-3 gap-1 bg-slate-900 hover:bg-slate-800 text-white cursor-pointer"
+            className="h-7 text-xs px-3 gap-1 border-slate-300 text-slate-700 hover:bg-slate-100 cursor-pointer"
             onClick={() => router.push("/car-sales")}
           >
-            <LogOut className="h-3.5 w-3.5" />
-            ออก (F3)
+            ← ออก (F3)
           </Button>
         </div>
       </div>
 
-      {/* ─── Cut / Edit Modal (SCRN03 - AS/400 Direct Blueprint) ───────────── */}
+      {/* ─── Cut / Edit Modal ──────────────────────────────────────────────── */}
       <Dialog open={isModalOpen} onOpenChange={setIsModalOpen}>
         <DialogContent className="max-w-xl p-0 overflow-hidden bg-white dark:bg-slate-900 border-slate-200">
           <DialogHeader className="px-6 py-4 bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800">
             <DialogTitle className="text-base font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
               <Ticket className="h-5 w-5 text-blue-600" />
-              {modalMode === "cut" ? "ตัดคูปองน้ำมัน / แคมเปญ (SCRN03)" : "แก้ไขข้อมูลคูปองน้ำมัน / แคมเปญ (SCRN03)"}
+              {modalMode === "cut" ? "ตัดคูปองน้ำมัน / แคมเปญ" : "แก้ไขข้อมูลคูปองน้ำมัน / แคมเปญ"}
             </DialogTitle>
             <p className="text-xs text-muted-foreground mt-0.5">
-              บันทึกเลขที่คูปองและวันที่ตัดจ่ายเข้าระบบ (Table: BIKCPN / BIKOM5)
+              บันทึกเลขที่คูปองและวันที่ตัดจ่ายเข้าระบบ
             </p>
           </DialogHeader>
 
@@ -945,7 +902,7 @@ export default function CRM200CPage() {
                     </strong>
                   </div>
                   <div>
-                    <span className="text-[11px] text-muted-foreground block">เลขที่ใบขอซื้อ (Order No):</span>
+                    <span className="text-[11px] text-muted-foreground block">เลขที่ใบขอซื้อ:</span>
                     <strong className="text-red-700 dark:text-red-400 font-mono text-sm font-bold [&:disabled]:[-webkit-text-fill-color:currentColor]">
                       {modalItem.order_no}
                     </strong>
@@ -990,7 +947,7 @@ export default function CRM200CPage() {
                 </div>
               </div>
 
-              {/* Form Input Fields (AS/400 SCRN03) */}
+              {/* Form Input Fields */}
               <div className="space-y-3 pt-1">
                 <div>
                   <label className="block text-slate-700 dark:text-slate-300 mb-1 font-semibold">
@@ -1001,13 +958,9 @@ export default function CRM200CPage() {
                     value={inputCouponNo}
                     onChange={(e) => setInputCouponNo(e.target.value)}
                     maxLength={13}
-                    placeholder=""
                     onFocus={(e) => e.target.select()}
                     className="h-9 font-mono text-sm font-semibold tracking-wider text-slate-900 border-slate-300 focus-visible:ring-blue-500"
                   />
-                  <p className="text-[10px] text-muted-foreground mt-1">
-                    ความยาวสูงสุด 13 ตัวอักษรตามมาตรฐาน AS/400
-                  </p>
                 </div>
 
                 <div>
@@ -1019,9 +972,6 @@ export default function CRM200CPage() {
                     onChange={(val) => setInputCutDate(val)}
                     className="h-9 text-xs"
                   />
-                  <p className="text-[10px] text-muted-foreground mt-1">
-                    รูปแบบ วว/ดด/ปป (ปี 2 หลักตามมาตรฐาน AS/400)
-                  </p>
                 </div>
               </div>
 
@@ -1034,7 +984,7 @@ export default function CRM200CPage() {
                   disabled={submitting}
                   className="h-8 text-xs border-slate-300 cursor-pointer"
                 >
-                  ยกเลิก (F12)
+                  ยกเลิก (ESC)
                 </Button>
                 <Button
                   type="submit"
@@ -1119,14 +1069,6 @@ export default function CRM200CPage() {
               <Printer className="h-4 w-4 text-slate-700" />
               พิมพ์รายงาน / ใบตัดคูปองน้ำมัน (CRR200PT)
             </DialogTitle>
-            <Button
-              size="sm"
-              onClick={handlePrintDocument}
-              className="h-7 text-xs bg-blue-700 hover:bg-blue-800 text-white font-medium cursor-pointer"
-            >
-              <Printer className="h-3.5 w-3.5 mr-1" />
-              สั่งพิมพ์เอกสาร
-            </Button>
           </DialogHeader>
 
           <div className="p-6 overflow-y-auto max-h-[75vh] bg-slate-100 dark:bg-slate-900/60 flex justify-center">
@@ -1251,6 +1193,25 @@ export default function CRM200CPage() {
               )}
             </div>
           </div>
+
+          <DialogFooter className="px-6 py-3 bg-slate-100 border-t border-slate-200 flex items-center justify-end gap-2">
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => setIsPrintModalOpen(false)}
+              className="h-8 text-xs text-slate-700 border-slate-300 cursor-pointer"
+            >
+              ยกเลิก (ESC)
+            </Button>
+            <Button
+              size="sm"
+              onClick={handlePrintDocument}
+              className="h-8 text-xs bg-blue-700 hover:bg-blue-800 text-white font-medium cursor-pointer"
+            >
+              <Printer className="h-3.5 w-3.5 mr-1" />
+              สั่งพิมพ์เอกสาร
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
     </div>

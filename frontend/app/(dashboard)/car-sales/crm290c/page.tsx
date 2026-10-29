@@ -54,7 +54,7 @@ import { formatCurrency, cn, thaiBahtText } from "@/lib/utils"
 import { exportReportToExcel } from "@/lib/report-exporter"
 import { AS400DatePicker } from "@/components/ui/as400-date-picker"
 
-const PAGE_SIZE = 12
+const PAGE_SIZE = 10
 
 // Standard quick chips for AS/400 CRM290 release remarks (NAR#1, NAR#2, NAR#3)
 const RELEASE_REMARK_CHIPS = [
@@ -121,6 +121,7 @@ interface CarOrder {
   note1: string | null
   note2: string | null
   accessories_count: number
+  status?: string
 }
 
 interface OrderDetail extends CarOrder {
@@ -637,17 +638,9 @@ export default function CRM290CPage() {
       } else if (e.key === "F3") {
         e.preventDefault()
         router.push("/car-sales")
-      } else if (e.key === "F4") {
+      } else if (e.key === "F4" || e.key === "F5") {
         e.preventDefault()
         handleOpenReleaseModal()
-      } else if (e.key === "F5") {
-        e.preventDefault()
-        if (selectedOrderNo) {
-          const item = orders.find((o) => o.order_no === selectedOrderNo)
-          if (item) handleOpenDetailModal(item)
-        } else if (paginatedOrders.length > 0) {
-          handleOpenDetailModal(paginatedOrders[0])
-        }
       } else if (e.key === "F10") {
         e.preventDefault()
         fetchOrders()
@@ -684,50 +677,27 @@ export default function CRM290CPage() {
   return (
     <div className="flex flex-col min-h-screen pb-24 bg-slate-50 dark:bg-slate-950">
       {/* ─────────────────────────────────────────────────────────────
-          1. Header Section adhering to Golden Standard Image 1 & AS/400
+          1. Zero-Action Clean Top Header
       ───────────────────────────────────────────────────────────── */}
       <div className="bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-6 py-4 shadow-sm">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="flex items-center gap-3">
-            <div className="w-12 h-12 rounded-xl bg-gradient-to-tr from-rose-600 via-rose-500 to-amber-500 flex items-center justify-center shadow-md shadow-rose-500/20 text-white">
-              <Unlock className="w-6 h-6 animate-pulse" />
+            <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-rose-600 via-rose-500 to-amber-500 flex items-center justify-center shadow-md shadow-rose-500/20 text-white">
+              <Unlock className="w-5 h-5" />
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h1 className="text-xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
-                  CRM290C: บันทึก การปล่อยอนุมัติขายรถยนต์
-                </h1>
                 <Badge variant="outline" className="font-mono text-xs bg-rose-50 text-rose-700 border-rose-300 dark:bg-rose-950/40 dark:text-rose-400">
                   CRM290C
                 </Badge>
-                <Badge variant="secondary" className="font-mono text-xs hidden sm:inline-flex">
-                  ISZLIB / CARSRC / CRM290
-                </Badge>
+                <h1 className="text-lg font-bold tracking-tight text-slate-900 dark:text-slate-100">
+                  การปล่อยอนุมัติขายรถยนต์ ที่ไม่ผ่านเงื่อนไข
+                </h1>
               </div>
               <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                ระบบขายรถยนต์ — ปล่อยการอนุมัติและจัดการสถานะการอนุมัติใบขอซื้อรถยนต์ เพื่อเปิดให้แก้ไขข้อมูลและสัญญา (DSPF: CRM290S | Table: BIKOM5, BIKOT5)
+                ระบบขายรถยนต์ — ปล่อยการอนุมัติและจัดการสถานะการอนุมัติใบขอซื้อรถยนต์ เพื่อเปิดให้แก้ไขข้อมูลและสัญญา
               </p>
             </div>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={fetchOrders}
-              className="gap-1.5 text-xs text-slate-600 dark:text-slate-300 hover:bg-slate-100"
-            >
-              <RefreshCw className={cn("w-3.5 h-3.5", loading && "animate-spin")} />
-              <span>รีเฟรช (F10)</span>
-            </Button>
-            <Button
-              size="sm"
-              onClick={() => handleOpenReleaseModal()}
-              className="gap-1.5 text-xs bg-gradient-to-r from-rose-600 to-red-600 hover:from-rose-700 hover:to-red-700 text-white shadow-sm font-semibold"
-            >
-              <Unlock className="w-3.5 h-3.5" />
-              <span>ปล่อยอนุมัติ (F4)</span>
-            </Button>
           </div>
         </div>
       </div>
@@ -746,7 +716,6 @@ export default function CRM290CPage() {
                 setSearchQuery(e.target.value)
                 setPage(1)
               }}
-              placeholder="ค้นหาเลขที่ใบขอซื้อ, รหัส/ชื่อลูกค้า, เลขคัสซี, เลขเครื่องยนต์, พนักงานขาย, รุ่นรถ..."
               className="pl-9 text-xs h-9 bg-slate-50 dark:bg-slate-800/60 border-slate-200 dark:border-slate-700"
             />
             {searchQuery && (
@@ -862,6 +831,12 @@ export default function CRM290CPage() {
                       className="rounded border-slate-300 text-rose-600 focus:ring-rose-500 w-4 h-4 cursor-pointer"
                     />
                   </TableHead>
+                  <TableHead className="w-10 text-center font-bold text-slate-700 dark:text-slate-200 text-xs">
+                    #
+                  </TableHead>
+                  <TableHead className="w-20 text-center font-bold text-slate-700 dark:text-slate-200 text-xs">
+                    สถานะ
+                  </TableHead>
                   <TableHead className="w-24 text-center font-bold text-slate-700 dark:text-slate-200 text-xs">
                     เลขที่ใบขอซื้อ
                   </TableHead>
@@ -900,7 +875,7 @@ export default function CRM290CPage() {
               <TableBody>
                 {loading ? (
                   <TableRow>
-                    <TableCell colSpan={12} className="h-48 text-center text-slate-400">
+                    <TableCell colSpan={14} className="h-48 text-center text-slate-400">
                       <div className="flex flex-col items-center justify-center gap-2">
                         <RefreshCw className="w-6 h-6 animate-spin text-rose-500" />
                         <span className="text-xs">กำลังโหลดข้อมูลใบขอซื้อรถยนต์...</span>
@@ -909,7 +884,7 @@ export default function CRM290CPage() {
                   </TableRow>
                 ) : paginatedOrders.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={12} className="h-48 text-center text-slate-400">
+                    <TableCell colSpan={14} className="h-48 text-center text-slate-400">
                       <div className="flex flex-col items-center justify-center gap-2">
                         <Car className="w-8 h-8 text-slate-300" />
                         <span className="text-sm font-medium">ไม่พบรายการใบขอซื้อรถยนต์ตามเงื่อนไข</span>
@@ -918,9 +893,10 @@ export default function CRM290CPage() {
                     </TableCell>
                   </TableRow>
                 ) : (
-                  paginatedOrders.map((order) => {
+                  paginatedOrders.map((order, idx) => {
                     const isSelected = selectedOrderNo === order.order_no
                     const isChecked = selectedMulti.has(order.order_no)
+                    const isCancelled = order.status === "C" || order.status === "I"
                     return (
                       <TableRow
                         key={order.order_no}
@@ -943,6 +919,20 @@ export default function CRM290CPage() {
                             onChange={() => handleToggleRowSelect(order.order_no)}
                             className="rounded border-slate-300 text-rose-600 focus:ring-rose-500 w-4 h-4 cursor-pointer"
                           />
+                        </TableCell>
+                        <TableCell className="text-center font-mono text-slate-400 text-[11px]">
+                          {(page - 1) * PAGE_SIZE + idx + 1}
+                        </TableCell>
+                        <TableCell className="text-center">
+                          {isCancelled ? (
+                            <span className="bg-rose-50 text-rose-700 border-rose-300 dark:bg-rose-950/40 dark:text-rose-400 font-medium px-2 py-0.5 rounded-full border text-[11px]">
+                              ยกเลิก
+                            </span>
+                          ) : (
+                            <span className="bg-emerald-50 text-emerald-700 border-emerald-300 dark:bg-emerald-950/40 dark:text-emerald-400 font-medium px-2 py-0.5 rounded-full border text-[11px]">
+                              ปกติ
+                            </span>
+                          )}
                         </TableCell>
                         <TableCell className="text-center font-mono font-bold text-blue-600 dark:text-blue-400 hover:underline">
                           <button
@@ -985,7 +975,7 @@ export default function CRM290CPage() {
                                 : "bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/40 dark:text-blue-400"
                             )}
                           >
-                            {order.sale_type === "S" ? "เงินสด (Cash)" : "ไฟแนนซ์"}
+                            {order.sale_type === "S" ? "เงินสด" : "ไฟแนนซ์"}
                           </Badge>
                         </TableCell>
                         <TableCell className="text-right font-mono font-bold text-slate-900 dark:text-slate-100">
@@ -1031,22 +1021,21 @@ export default function CRM290CPage() {
       </div>
 
       {/* ─────────────────────────────────────────────────────────────
-          4. Sticky Floating Footer adhering strictly to Golden Standard Image 1
-             NO redundant text below buttons!
+          4. Bottom Action Bar (APM110 Standard)
       ───────────────────────────────────────────────────────────── */}
       <footer className="fixed bottom-0 left-0 right-0 z-30 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 px-6 py-2.5 shadow-lg flex flex-col sm:flex-row items-center justify-between gap-3 text-xs">
-        {/* Left Side: Summary Metrics */}
-        <div className="flex items-center gap-3 text-slate-600 dark:text-slate-300 whitespace-nowrap">
-          <span>
-            รวมทั้งสิ้น <strong className="font-bold text-slate-900 dark:text-slate-100">{summaryStats.totalCount}</strong> รายการ
-          </span>
-          <span className="text-slate-300 dark:text-slate-700">|</span>
-          <span>
-            ยอดเงินรวม <strong className="font-bold text-emerald-600 dark:text-emerald-400">{formatCurrency(summaryStats.totalAmount)}</strong> บาท
+        {/* Left Side: Helper text & Summary Metrics */}
+        <div className="flex items-center gap-3 text-slate-600 dark:text-slate-300 whitespace-nowrap flex-wrap">
+          <span className="text-slate-500">
+            (ดับเบิลคลิกแถวในตารางเพื่อดูรายละเอียด/ปล่อยการอนุมัติ)
           </span>
           <span className="text-slate-300 dark:text-slate-700 hidden md:inline">|</span>
-          <span className="hidden md:inline text-slate-500">
-            (อนุมัติแล้ว: <span className="font-semibold text-emerald-600">{summaryStats.approvedCount}</span> | รออนุมัติ: <span className="font-semibold text-amber-600">{summaryStats.pendingCount}</span>)
+          <span className="hidden md:inline">
+            แสดงหน้าละ {PAGE_SIZE} แถว | รวมทั้งสิ้น <strong className="font-bold text-slate-900 dark:text-slate-100">{summaryStats.totalCount}</strong> รายการ
+          </span>
+          <span className="text-slate-300 dark:text-slate-700 hidden lg:inline">|</span>
+          <span className="hidden lg:inline">
+            ยอดเงินรวม <strong className="font-bold text-emerald-600 dark:text-emerald-400">{formatCurrency(summaryStats.totalAmount)}</strong> บาท
           </span>
         </div>
 
@@ -1078,90 +1067,30 @@ export default function CRM290CPage() {
           </div>
         </div>
 
-        {/* Right Side: Action Buttons matching AS/400 Function Keys */}
+        {/* Right Side: Action Buttons in exact APM110 order */}
         <div className="flex items-center gap-2 flex-wrap">
-          {/* F4: ปล่อยอนุมัติ (Primary AS/400 CRM290 action) */}
           <Button
             size="sm"
             onClick={() => handleOpenReleaseModal()}
             className="gap-1.5 text-xs bg-rose-600 hover:bg-rose-700 text-white shadow-xs font-semibold"
           >
             <Unlock className="w-3.5 h-3.5" />
-            <span>ปล่อยอนุมัติ (F4)</span>
+            <span>ปล่อยการอนุมัติ (F5)</span>
           </Button>
 
-          {/* F1: อนุมัติ */}
-          <Button
-            size="sm"
-            onClick={() => handleOpenApproveModal()}
-            className="gap-1.5 text-xs bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs font-semibold"
-          >
-            <CheckCircle2 className="w-3.5 h-3.5" />
-            <span>อนุมัติ (F1)</span>
-          </Button>
-
-          {/* F5: ดูรายละเอียด */}
           <Button
             variant="outline"
-            size="sm"
-            onClick={() => {
-              if (selectedOrderNo) {
-                const item = orders.find((o) => o.order_no === selectedOrderNo)
-                if (item) handleOpenDetailModal(item)
-              } else if (paginatedOrders.length > 0) {
-                handleOpenDetailModal(paginatedOrders[0])
-              }
-            }}
-            className="gap-1.5 text-xs text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
-          >
-            <Eye className="w-3.5 h-3.5" />
-            <span>ดูรายละเอียด (F5)</span>
-          </Button>
-
-          {/* F2 / F8: พิมพ์เอกสาร */}
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => {
-              if (selectedOrderNo) {
-                const item = orders.find((o) => o.order_no === selectedOrderNo)
-                if (item) handleOpenPrintPreview(item)
-              } else if (paginatedOrders.length > 0) {
-                handleOpenPrintPreview(paginatedOrders[0])
-              }
-            }}
-            className="gap-1.5 text-xs text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
-          >
-            <Printer className="w-3.5 h-3.5" />
-            <span>พิมพ์ (F2)</span>
-          </Button>
-
-          {/* ส่งออก Excel */}
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={handleExportExcel}
-            className="gap-1.5 text-xs text-emerald-700 border-emerald-300 hover:bg-emerald-50 dark:border-emerald-800 dark:text-emerald-400"
-          >
-            <FileSpreadsheet className="w-3.5 h-3.5" />
-            <span>ส่งออก Excel</span>
-          </Button>
-
-          {/* F3: ออก */}
-          <Button
-            variant="ghost"
             size="sm"
             onClick={() => router.push("/car-sales")}
-            className="gap-1.5 text-xs text-slate-600 dark:text-slate-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/30"
+            className="gap-1.5 text-xs text-slate-700 border-slate-300 hover:bg-slate-100 dark:text-slate-300"
           >
-            <LogOut className="w-3.5 h-3.5" />
-            <span>ออก (F3)</span>
+            <span>← ออก (F3)</span>
           </Button>
         </div>
       </footer>
 
       {/* ─────────────────────────────────────────────────────────────
-          MODAL 1: ปล่อยการอนุมัติใบขอซื้อรถยนต์ (AS/400 CRM290 F4 / SCRN04 / SCRN07)
+          MODAL 1: ปล่อยการอนุมัติใบขอซื้อรถยนต์
       ───────────────────────────────────────────────────────────── */}
       <Dialog open={isReleaseModalOpen} onOpenChange={setIsReleaseModalOpen}>
         <DialogContent className="max-w-xl bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 p-0 overflow-hidden shadow-2xl">
@@ -1172,11 +1101,8 @@ export default function CRM290CPage() {
               </div>
               <div>
                 <DialogTitle className="text-base font-bold text-white">
-                  บันทึก การปล่อยอนุมัติขายรถยนต์ (Release Approval)
+                  บันทึก การปล่อยอนุมัติขายรถยนต์
                 </DialogTitle>
-                <p className="text-xs text-rose-100 mt-0.5 font-mono">
-                  DSPF: CRM290S / Format: SCRN04, SCRN07 | Table: BIKOM5, BIKOT5
-                </p>
               </div>
             </div>
           </DialogHeader>
@@ -1186,9 +1112,9 @@ export default function CRM290CPage() {
             <div className="p-3 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 rounded-lg flex items-start gap-2.5 text-amber-800 dark:text-amber-300 text-xs">
               <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
               <div>
-                <span className="font-bold">คำเตือนการปล่อยอนุมัติ (Release Confirmation):</span>
+                <span className="font-bold">คำเตือนการปล่อยอนุมัติ:</span>
                 <p className="mt-0.5 leading-relaxed text-slate-700 dark:text-slate-300">
-                  ระบบจะทำการยกเลิกสถานะอนุมัติของใบขอซื้อ (เปลี่ยนเป็น <code className="font-mono text-amber-700 bg-amber-100/80 px-1 rounded">APPOM5 = 'N'</code>) เพื่อเปิดให้พนักงานขายหรือฝ่ายสินเชื่อสามารถเข้าไปแก้ไขรายละเอียดของใบขอซื้อ, สัญญาไฟแนนซ์ หรืออุปกรณ์ตกแต่งได้อีกครั้ง
+                  ระบบจะทำการยกเลิกสถานะอนุมัติของใบขอซื้อ เพื่อเปิดให้พนักงานขายหรือฝ่ายสินเชื่อสามารถเข้าไปแก้ไขรายละเอียดของใบขอซื้อ, สัญญาไฟแนนซ์ หรืออุปกรณ์ตกแต่งได้อีกครั้ง
                 </p>
               </div>
             </div>
@@ -1236,10 +1162,10 @@ export default function CRM290CPage() {
               </div>
             </div>
 
-            {/* Remarks Lines 1, 2, 3 (AS/400 NAR#1, NAR#2, NAR#3 max 30 chars each) */}
+            {/* Remarks Lines 1, 2, 3 */}
             <div className="space-y-2 pt-2 border-t border-slate-100 dark:border-slate-800">
               <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block">
-                เหตุผลการปล่อยอนุมัติ (บันทึกหมายเหตุ 3 บรรทัดตามแบบ AS/400):
+                เหตุผลการปล่อยอนุมัติ:
               </label>
 
               {/* Quick Chips */}
@@ -1264,21 +1190,18 @@ export default function CRM290CPage() {
                 <Input
                   value={releaseNote1}
                   onChange={(e) => setReleaseNote1(e.target.value.slice(0, 30))}
-                  placeholder="หมายเหตุบรรทัดที่ 1 (เช่น ขอเปลี่ยนเงื่อนไขสัญญาไฟแนนซ์)"
                   maxLength={30}
                   className="text-xs h-8"
                 />
                 <Input
                   value={releaseNote2}
                   onChange={(e) => setReleaseNote2(e.target.value.slice(0, 30))}
-                  placeholder="หมายเหตุบรรทัดที่ 2 (เพิ่มเติม)"
                   maxLength={30}
                   className="text-xs h-8"
                 />
                 <Input
                   value={releaseNote3}
                   onChange={(e) => setReleaseNote3(e.target.value.slice(0, 30))}
-                  placeholder="หมายเหตุบรรทัดที่ 3 (เพิ่มเติม)"
                   maxLength={30}
                   className="text-xs h-8"
                 />
@@ -1294,7 +1217,7 @@ export default function CRM290CPage() {
               className="text-xs"
               disabled={submittingRelease}
             >
-              ยกเลิก (Esc)
+              ยกเลิก (ESC)
             </Button>
             <Button
               size="sm"
@@ -1303,14 +1226,14 @@ export default function CRM290CPage() {
               className="gap-1.5 text-xs bg-rose-600 hover:bg-rose-700 text-white font-semibold"
             >
               <Unlock className={cn("w-3.5 h-3.5", submittingRelease && "animate-spin")} />
-              <span>ยืนยันปล่อยอนุมัติ (F4)</span>
+              <span>ยืนยันปล่อยอนุมัติ (F5)</span>
             </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
 
       {/* ─────────────────────────────────────────────────────────────
-          MODAL 2: บันทึกการอนุมัติใบขอซื้อรถยนต์ (AS/400 CRM290 F1 / SCRN04)
+          MODAL 2: บันทึกการอนุมัติใบขอซื้อรถยนต์
       ───────────────────────────────────────────────────────────── */}
       <Dialog open={isApproveModalOpen} onOpenChange={setIsApproveModalOpen}>
         <DialogContent className="max-w-xl bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 p-0 overflow-hidden shadow-2xl">
@@ -1321,11 +1244,8 @@ export default function CRM290CPage() {
               </div>
               <div>
                 <DialogTitle className="text-base font-bold text-white">
-                  บันทึก การอนุมัติขายรถยนต์ (Approve Order)
+                  บันทึก การอนุมัติขายรถยนต์
                 </DialogTitle>
-                <p className="text-xs text-emerald-100 mt-0.5 font-mono">
-                  DSPF: CRM290S / Format: SCRN04 | Table: BIKOM5, BIKOT5
-                </p>
               </div>
             </div>
           </DialogHeader>
@@ -1377,7 +1297,7 @@ export default function CRM290CPage() {
             {/* Remarks Lines 1, 2, 3 */}
             <div className="space-y-2 pt-2 border-t border-slate-100 dark:border-slate-800">
               <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block">
-                บันทึกหมายเหตุการอนุมัติ (NAR#1, NAR#2, NAR#3):
+                บันทึกหมายเหตุการอนุมัติ:
               </label>
 
               {/* Quick Chips */}
@@ -1402,21 +1322,18 @@ export default function CRM290CPage() {
                 <Input
                   value={approveNote1}
                   onChange={(e) => setApproveNote1(e.target.value.slice(0, 30))}
-                  placeholder="หมายเหตุบรรทัดที่ 1 (เช่น ตรวจสอบเอกสารสินเชื่อผ่านแล้ว)"
                   maxLength={30}
                   className="text-xs h-8"
                 />
                 <Input
                   value={approveNote2}
                   onChange={(e) => setApproveNote2(e.target.value.slice(0, 30))}
-                  placeholder="หมายเหตุบรรทัดที่ 2"
                   maxLength={30}
                   className="text-xs h-8"
                 />
                 <Input
                   value={approveNote3}
                   onChange={(e) => setApproveNote3(e.target.value.slice(0, 30))}
-                  placeholder="หมายเหตุบรรทัดที่ 3"
                   maxLength={30}
                   className="text-xs h-8"
                 />
@@ -1432,7 +1349,7 @@ export default function CRM290CPage() {
               className="text-xs"
               disabled={submittingApprove}
             >
-              ยกเลิก (Esc)
+              ยกเลิก (ESC)
             </Button>
             <Button
               size="sm"
@@ -1448,7 +1365,7 @@ export default function CRM290CPage() {
       </Dialog>
 
       {/* ─────────────────────────────────────────────────────────────
-          MODAL 3: รายละเอียดใบขอซื้อรถยนต์ฉบับเต็ม (AS/400 CRM290 F5 / SCRN03)
+          MODAL 3: รายละเอียดใบขอซื้อรถยนต์ฉบับเต็ม
       ───────────────────────────────────────────────────────────── */}
       <Dialog open={isDetailModalOpen} onOpenChange={setIsDetailModalOpen}>
         <DialogContent className="max-w-4xl bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 p-0 overflow-hidden shadow-2xl">
@@ -1466,9 +1383,6 @@ export default function CRM290CPage() {
                     <Badge className="bg-amber-500 text-white text-[10px]">รออนุมัติ / ปล่อยแล้ว</Badge>
                   )}
                 </DialogTitle>
-                <p className="text-xs text-slate-300 font-mono mt-0.5">
-                  DSPF: CRM290S / Format: SCRN03, SCRDA01, IDFSFL | Table: BIKOM5, BIKOT5
-                </p>
               </div>
             </div>
           </DialogHeader>
@@ -1516,7 +1430,7 @@ export default function CRM290CPage() {
                       : "border-transparent text-slate-500 hover:text-slate-800"
                   )}
                 >
-                  <span>3. ของแถมและอุปกรณ์ (SCRDA01)</span>
+                  <span>3. ของแถมและอุปกรณ์</span>
                   <Badge variant="secondary" className="text-[10px] px-1 py-0 h-4">
                     {detailOrder.accessories?.length || 0}
                   </Badge>
@@ -1531,7 +1445,7 @@ export default function CRM290CPage() {
                       : "border-transparent text-slate-500 hover:text-slate-800"
                   )}
                 >
-                  <span>4. เงินรับล่วงหน้า / มัดจำ (IDFSFL)</span>
+                  <span>4. เงินรับล่วงหน้า / มัดจำ</span>
                   <Badge variant="secondary" className="text-[10px] px-1 py-0 h-4">
                     {detailOrder.deposits?.length || 0}
                   </Badge>
@@ -1833,15 +1747,6 @@ export default function CRM290CPage() {
               <Printer className="w-4 h-4" />
               พิมพ์เอกสารใบอนุมัติการขายรถยนต์ #{printDetail?.order_no}
             </DialogTitle>
-            <Button
-              size="sm"
-              onClick={triggerIframePrint}
-              disabled={isPrinting}
-              className="gap-1 text-xs bg-blue-600 hover:bg-blue-700 text-white"
-            >
-              <Printer className={cn("w-3.5 h-3.5", isPrinting && "animate-spin")} />
-              <span>พิมพ์ออกเครื่องพิมพ์</span>
-            </Button>
           </DialogHeader>
 
           <div className="p-6 max-h-[75vh] overflow-y-auto bg-slate-100 dark:bg-slate-950 flex justify-center">

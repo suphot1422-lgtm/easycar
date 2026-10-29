@@ -95,7 +95,7 @@ interface BookingOrderLookup {
   color_name: string
 }
 
-const PAGE_SIZE = 12
+const PAGE_SIZE = 10
 
 export default function CRM250CPage() {
   const router = useRouter()
@@ -105,6 +105,7 @@ export default function CRM250CPage() {
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState("")
   const [docTypeFilter, setDocTypeFilter] = useState("ALL") // ALL, 503, 502, 504
+  const [statusFilter, setStatusFilter] = useState<"ALL" | "EDITABLE" | "APPROVED" | "CANCELLED">("ALL")
   const [fromDate, setFromDate] = useState("")
   const [toDate, setToDate] = useState("")
   const [page, setPage] = useState(1)
@@ -198,8 +199,17 @@ export default function CRM250CPage() {
 
   // Filter & Pagination calculations
   const filteredItems = useMemo(() => {
+    if (statusFilter === "EDITABLE") {
+      return items.filter((i) => i.status !== "P" && i.status !== "C")
+    }
+    if (statusFilter === "APPROVED") {
+      return items.filter((i) => i.status === "P")
+    }
+    if (statusFilter === "CANCELLED") {
+      return items.filter((i) => i.status === "C")
+    }
     return items
-  }, [items])
+  }, [items, statusFilter])
 
   const totalPages = Math.max(1, Math.ceil(filteredItems.length / PAGE_SIZE))
   const paginatedItems = useMemo(() => {
@@ -208,8 +218,8 @@ export default function CRM250CPage() {
   }, [filteredItems, page])
 
   const grandTotalAmount = useMemo(() => {
-    return items.reduce((sum, item) => sum + (item.amount || 0), 0)
-  }, [items])
+    return filteredItems.reduce((sum, item) => sum + (item.amount || 0), 0)
+  }, [filteredItems])
 
   // Counts by Type
   const countsByType = useMemo(() => {
@@ -242,6 +252,8 @@ export default function CRM250CPage() {
 
   const [isEditMode, setIsEditMode] = useState(false)
   const [editingDocNo, setEditingDocNo] = useState<number | null>(null)
+  const [editingStatus, setEditingStatus] = useState<string>("A")
+  const isReadOnly = isEditMode && (editingStatus === "P" || editingStatus === "C")
 
   const handleToggleSelect = (docNo: number) => {
     const next = new Set(selectedIds)
@@ -258,9 +270,9 @@ export default function CRM250CPage() {
         router.push("/car-sales")
       } else if (e.key === "F2") {
         e.preventDefault()
-        if (activeRow) handleOpenEdit(activeRow.doc_no)
-        else if (items.length > 0) handleOpenEdit(items[0].doc_no)
-      } else if (e.key === "F6") {
+        if (activeRow) handleOpenEdit(activeRow.doc_no, activeRow.status)
+        else if (items.length > 0) handleOpenEdit(items[0].doc_no, items[0].status)
+      } else if (e.key === "F1" || e.key === "F6") {
         e.preventDefault()
         handleOpenCreate()
       } else if (e.key === "F8") {
@@ -280,6 +292,7 @@ export default function CRM250CPage() {
   const handleOpenCreate = () => {
     setIsEditMode(false)
     setEditingDocNo(null)
+    setEditingStatus("A")
     const today = new Date()
     const dd = String(today.getDate()).padStart(2, "0")
     const mm = String(today.getMonth() + 1).padStart(2, "0")
@@ -326,7 +339,7 @@ export default function CRM250CPage() {
   }
 
   // Open Edit Modal (View & Edit existing order)
-  const handleOpenEdit = async (docNo: number) => {
+  const handleOpenEdit = async (docNo: number, rowStatus?: string) => {
     try {
       const res = await fetch(`/api/v1/car/accessories/${docNo}`)
       if (!res.ok) throw new Error("HTTP " + res.status)
@@ -334,6 +347,7 @@ export default function CRM250CPage() {
 
       setIsEditMode(true)
       setEditingDocNo(docNo)
+      setEditingStatus(data.status || rowStatus || "A")
 
       let it = "1"
       if (data.doc_code === "502") it = "2"
@@ -867,44 +881,13 @@ export default function CRM250CPage() {
 
   return (
     <div className="flex flex-col h-[calc(100vh-4rem)] bg-slate-50 dark:bg-slate-950">
-      {/* ─── 1. Header Card (Gold Standard - Pure White) ─── */}
+      {/* ─── 1. Header Card (Zero-Action Clean Top Header) ─── */}
       <div className="shrink-0 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-6 py-3.5 shadow-sm">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <span className="font-mono text-xs font-bold px-2 py-0.5 rounded bg-blue-100 text-blue-800 dark:bg-blue-900/60 dark:text-blue-300">
-              CRM250C
-            </span>
-            <h1 className="text-base font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-              <span>บันทึก/แก้ไข ใบติดตั้ง/ใบสั่งซื้อ อุปกรณ์ตกแต่ง</span>
-              <span className="text-xs font-normal text-slate-500 dark:text-slate-400">
-                (Accessory Installation & P.O. Orders)
-              </span>
+            <h1 className="text-base font-bold text-slate-900 dark:text-slate-100">
+              CRM250C — ใบติดตั้ง/ใบสั่งซื้อ อุปกรณ์ตกแต่ง
             </h1>
-            <Badge
-              variant="outline"
-              className="text-[11px] font-mono border-slate-300 text-emerald-700 bg-emerald-50 dark:bg-emerald-950/40 dark:text-emerald-400"
-            >
-              ISZLIB/CARSRC/CRM250
-            </Badge>
-            <Badge
-              variant="secondary"
-              className="text-[11px] font-mono bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300"
-            >
-              Table: BIKAM4 / BIKOM3 ({items.length} rows)
-            </Badge>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={fetchData}
-              disabled={loading}
-              className="h-8 text-xs gap-1.5 border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200"
-            >
-              <RefreshCw className={cn("h-3.5 w-3.5", loading && "animate-spin")} />
-              รีเฟรช (F12)
-            </Button>
           </div>
         </div>
       </div>
@@ -953,6 +936,24 @@ export default function CRM250CPage() {
                 }}
                 className="w-28 h-8 text-xs"
               />
+            </div>
+
+            {/* Editability / Status Filter */}
+            <div className="flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-400 shrink-0">
+              <span>สถานะ:</span>
+              <select
+                value={statusFilter}
+                onChange={(e) => {
+                  setStatusFilter(e.target.value as any)
+                  setPage(1)
+                }}
+                className="h-8 text-xs px-2.5 rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 font-medium"
+              >
+                <option value="ALL">ทั้งหมด</option>
+                <option value="EDITABLE">ค้างอนุมัติ / แก้ไขได้</option>
+                <option value="APPROVED">อนุมัติแล้ว</option>
+                <option value="CANCELLED">ยกเลิก</option>
+              </select>
             </div>
           </div>
 
@@ -1038,6 +1039,9 @@ export default function CRM250CPage() {
                 <TableHead className="w-10 text-center py-2 px-2 text-xs font-semibold text-slate-600 dark:text-slate-300">
                   #
                 </TableHead>
+                <TableHead className="w-20 text-center py-2 px-2 text-xs font-semibold text-slate-600 dark:text-slate-300">
+                  สถานะ
+                </TableHead>
                 <TableHead className="w-24 text-center py-2 px-2 text-xs font-semibold text-slate-600 dark:text-slate-300">
                   เลขที่เอกสาร
                 </TableHead>
@@ -1066,10 +1070,7 @@ export default function CRM250CPage() {
                   มูลค่า (บาท)
                 </TableHead>
                 <TableHead className="w-28 text-center py-2 px-2 text-xs font-semibold text-slate-600 dark:text-slate-300">
-                  สถานะ
-                </TableHead>
-                <TableHead className="w-16 text-center py-2 px-2 text-xs font-semibold text-slate-600 dark:text-slate-300">
-                  พิมพ์
+                  สถานะอนุมัติ
                 </TableHead>
               </TableRow>
             </TableHeader>
@@ -1103,7 +1104,7 @@ export default function CRM250CPage() {
                     <TableRow
                       key={item.doc_no}
                       onClick={() => setActiveRow(item)}
-                      onDoubleClick={() => handleOpenEdit(item.doc_no)}
+                      onDoubleClick={() => handleOpenEdit(item.doc_no, item.status)}
                       className={cn(
                         "h-8 border-b border-slate-100 dark:border-slate-800 text-xs transition-colors cursor-pointer",
                         isChecked && "bg-blue-50/70 dark:bg-blue-950/30",
@@ -1126,6 +1127,17 @@ export default function CRM250CPage() {
                       </TableCell>
                       <TableCell className="py-1 px-2 text-center font-mono text-[11px] text-slate-500">
                         {globalIdx}
+                      </TableCell>
+                      <TableCell className="py-1 px-2 text-center">
+                        {item.status === "C" ? (
+                          <span className="bg-rose-50 text-rose-700 border-rose-300 dark:bg-rose-950/40 dark:text-rose-400 font-medium px-2 py-0.5 rounded-full border text-[11px]">
+                            ยกเลิก
+                          </span>
+                        ) : (
+                          <span className="bg-emerald-50 text-emerald-700 border-emerald-300 dark:bg-emerald-950/40 dark:text-emerald-400 font-medium px-2 py-0.5 rounded-full border text-[11px]">
+                            ปกติ
+                          </span>
+                        )}
                       </TableCell>
                       <TableCell className="py-1 px-2 text-center font-mono font-bold text-blue-700 dark:text-blue-400">
                         #{item.doc_no}
@@ -1175,20 +1187,6 @@ export default function CRM250CPage() {
                           {item.status_name}
                         </Badge>
                       </TableCell>
-                      <TableCell
-                        className="py-1 px-2 text-center"
-                        onClick={(e) => e.stopPropagation()}
-                      >
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => handleOpenPrintPreview(item.doc_no)}
-                          className="h-7 w-7 p-0 text-slate-500 hover:text-blue-600 hover:bg-blue-50"
-                          title="พิมพ์ใบสั่งซื้อ/ติดตั้ง (F8)"
-                        >
-                          <Printer className="h-3.5 w-3.5" />
-                        </Button>
-                      </TableCell>
                     </TableRow>
                   )
                 })
@@ -1200,7 +1198,7 @@ export default function CRM250CPage() {
 
       {/* ─── 4. Modal: บันทึกสร้างใบสั่งซื้อ/ติดตั้งอุปกรณ์ตกแต่ง (SCRN01 - SCRN04) ─── */}
       <Dialog open={openEntryModal} onOpenChange={setOpenEntryModal}>
-        <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto p-0">
+        <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto p-0 [&>button]:hidden">
           <DialogHeader className="px-6 py-4 border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900 sticky top-0 z-10">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2.5">
@@ -1208,22 +1206,29 @@ export default function CRM250CPage() {
                   <Wrench className="h-4 w-4" />
                 </div>
                 <div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-2 flex-wrap">
                     <DialogTitle className="text-base font-bold text-slate-900 dark:text-slate-100">
                       {isEditMode
                         ? `ดูและแก้ไข ใบติดตั้ง/ใบสั่งซื้อ อุปกรณ์ตกแต่ง (CRM250)`
                         : `บันทึกสร้าง ใบสั่งซื้อ/ใบสั่งติดตั้ง อุปกรณ์ตกแต่ง (CRM250)`}
                     </DialogTitle>
                     {isEditMode && editingDocNo && (
-                      <Badge className="bg-red-100 text-red-800 dark:bg-red-900/60 dark:text-red-300 font-mono font-bold">
+                      <Badge className="bg-red-100 text-red-700 dark:bg-red-900/60 dark:text-red-400 font-mono font-bold">
                         เลขที่เอกสาร #{editingDocNo}
+                      </Badge>
+                    )}
+                    {isReadOnly && (
+                      <Badge className="bg-red-100 text-red-700 border-red-300 dark:bg-red-950/60 dark:text-red-400 font-bold">
+                        {editingStatus === "C"
+                          ? "ยกเลิกแล้ว / แก้ไขไม่ได้ (No Active)"
+                          : "อนุมัติแล้ว / แก้ไขไม่ได้ (No Active)"}
                       </Badge>
                     )}
                   </div>
                   <p className="text-xs text-slate-500">
                     {isEditMode
-                      ? `แก้ไขรายการอุปกรณ์ตกแต่งและเงื่อนไขเอกสาร — Physical File: BIKAM4 + BIKOM3`
-                      : `ระบบบันทึกอุปกรณ์ตกแต่งและของแถมตามใบขอซื้อรถยนต์ — Physical File: BIKAM4 + BIKOM3`}
+                      ? `แก้ไขรายการอุปกรณ์ตกแต่งและเงื่อนไขเอกสาร`
+                      : `ระบบบันทึกอุปกรณ์ตกแต่งและของแถมตามใบขอซื้อรถยนต์`}
                   </p>
                 </div>
               </div>
@@ -1238,10 +1243,23 @@ export default function CRM250CPage() {
                   <Building2 className="h-3.5 w-3.5 text-blue-600" />
                   ข้อมูลหัวเอกสาร & อ้างอิงใบขอซื้อรถยนต์ (Driver Key)
                 </span>
-                <span className="text-[11px] text-slate-500 font-mono">AS/400 Formats: SCRN01 & SCRN02</span>
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
+                {/* เลขที่เอกสาร (แสดงเฉพาะโหมดแก้ไข ด้วยสีแดงเข้มตัวหนา) */}
+                {isEditMode && editingDocNo && (
+                  <div>
+                    <label className="block text-slate-600 dark:text-slate-400 mb-1">
+                      เลขที่เอกสาร
+                    </label>
+                    <Input
+                      value={String(editingDocNo)}
+                      disabled
+                      className="h-8 text-xs font-mono font-bold text-red-700 dark:text-red-400 bg-slate-100 border-slate-200 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                    />
+                  </div>
+                )}
+
                 {/* Company & Branch (Rule 5: full Thai names, locked) */}
                 <div>
                   <label className="block text-slate-600 dark:text-slate-400 mb-1">
@@ -1250,7 +1268,12 @@ export default function CRM250CPage() {
                   <Input
                     value="99 — บ.ระยองอีซูซุเซลส์ จก."
                     disabled
-                    className="h-8 text-xs font-bold text-red-700 dark:text-red-400 bg-slate-100 border-slate-200 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                    className={cn(
+                      "h-8 text-xs bg-slate-100 border-slate-200 [&:disabled]:[-webkit-text-fill-color:currentColor]",
+                      isReadOnly
+                        ? "text-slate-900 dark:text-slate-100 font-medium"
+                        : "font-bold text-red-700 dark:text-red-400"
+                    )}
                   />
                 </div>
 
@@ -1261,7 +1284,12 @@ export default function CRM250CPage() {
                   <Input
                     value="00 — สำนักงานใหญ่"
                     disabled
-                    className="h-8 text-xs font-bold text-red-700 dark:text-red-400 bg-slate-100 border-slate-200 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                    className={cn(
+                      "h-8 text-xs bg-slate-100 border-slate-200 [&:disabled]:[-webkit-text-fill-color:currentColor]",
+                      isReadOnly
+                        ? "text-slate-900 dark:text-slate-100 font-medium"
+                        : "font-bold text-red-700 dark:text-red-400"
+                    )}
                   />
                 </div>
 
@@ -1272,10 +1300,11 @@ export default function CRM250CPage() {
                   </label>
                   <select
                     value={entryForm.issue_type}
+                    disabled={isReadOnly}
                     onChange={(e) =>
                       setEntryForm((prev) => ({ ...prev, issue_type: e.target.value }))
                     }
-                    className="w-full h-8 text-xs px-2.5 rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-medium"
+                    className="w-full h-8 text-xs px-2.5 rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 font-medium"
                   >
                     <option value="1">1 — ใบสั่งซื้ออุปกรณ์ตกแต่ง (P.O. DCD 503)</option>
                     <option value="2">2 — ใบสั่งติดตั้งอุปกรณ์ตกแต่ง (DCD 502)</option>
@@ -1317,8 +1346,10 @@ export default function CRM250CPage() {
                       maxLength={6}
                       className={cn(
                         "h-8 text-xs font-mono font-bold",
-                        isEditMode &&
-                          "text-red-700 dark:text-red-400 bg-slate-100 dark:bg-slate-800 border-slate-200 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                        isReadOnly
+                          ? "text-slate-900 dark:text-slate-100 bg-slate-100 dark:bg-slate-800 border-slate-200 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                          : isEditMode &&
+                              "text-red-700 dark:text-red-400 bg-slate-100 dark:bg-slate-800 border-slate-200 [&:disabled]:[-webkit-text-fill-color:currentColor]"
                       )}
                     />
                     {!isEditMode && (
@@ -1342,10 +1373,11 @@ export default function CRM250CPage() {
                   </label>
                   <AS400DatePicker
                     value={entryForm.install_date}
+                    disabled={isReadOnly}
                     onChange={(val) =>
                       setEntryForm((prev) => ({ ...prev, install_date: val }))
                     }
-                    className="w-full h-8 text-xs"
+                    className="w-full h-8 text-xs text-slate-900 dark:text-slate-100"
                   />
                 </div>
 
@@ -1357,7 +1389,12 @@ export default function CRM250CPage() {
                   <Input
                     value={entryForm.chassis_no || "-"}
                     disabled
-                    className="h-8 text-xs font-mono font-bold text-red-700 dark:text-red-400 bg-slate-100 border-slate-200 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                    className={cn(
+                      "h-8 text-xs font-mono bg-slate-100 border-slate-200 [&:disabled]:[-webkit-text-fill-color:currentColor]",
+                      isReadOnly
+                        ? "text-slate-900 dark:text-slate-100 font-medium"
+                        : "font-bold text-red-700 dark:text-red-400"
+                    )}
                   />
                 </div>
 
@@ -1370,7 +1407,12 @@ export default function CRM250CPage() {
                     <Input
                       value={entryForm.customer_code || "-"}
                       disabled
-                      className="w-28 h-8 text-xs font-mono font-bold text-red-700 dark:text-red-400 bg-slate-100 border-slate-200 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                      className={cn(
+                        "w-28 h-8 text-xs font-mono bg-slate-100 border-slate-200 [&:disabled]:[-webkit-text-fill-color:currentColor]",
+                        isReadOnly
+                          ? "text-slate-900 dark:text-slate-100 font-medium"
+                          : "font-bold text-red-700 dark:text-red-400"
+                      )}
                     />
                     <Input
                       value={entryForm.customer_name || "-"}
@@ -1392,7 +1434,7 @@ export default function CRM250CPage() {
                         : "-"
                     }
                     disabled
-                    className="h-8 text-xs text-slate-700 bg-slate-100 border-slate-200 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                    className="h-8 text-xs text-slate-900 bg-slate-100 border-slate-200 [&:disabled]:[-webkit-text-fill-color:currentColor]"
                   />
                 </div>
               </div>
@@ -1405,15 +1447,17 @@ export default function CRM250CPage() {
                   <Layers className="h-3.5 w-3.5 text-blue-600" />
                   รายการอุปกรณ์ตกแต่ง & ของแถมที่ต้องติดตั้ง (Line Items)
                 </span>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={handleAddItem}
-                  className="h-7 text-xs px-2.5 gap-1 border-blue-300 text-blue-700 hover:bg-blue-50"
-                >
-                  <Plus className="h-3 w-3" /> เพิ่มรายการ
-                </Button>
+                {!isReadOnly && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={handleAddItem}
+                    className="h-7 text-xs px-2.5 gap-1 border-blue-300 text-blue-700 hover:bg-blue-50"
+                  >
+                    <Plus className="h-3 w-3" /> เพิ่มรายการ
+                  </Button>
+                )}
               </div>
 
               <div className="border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden">
@@ -1438,34 +1482,58 @@ export default function CRM250CPage() {
                       </TableRow>
                     ) : (
                       entryItems.map((item, idx) => (
-                        <TableRow key={idx} className="h-9 hover:bg-slate-50/50">
-                          <TableCell className="text-center font-mono text-slate-500 py-1">
+                        <TableRow
+                          key={idx}
+                          className={cn(
+                            "h-9",
+                            isReadOnly
+                              ? "text-red-700 font-bold bg-red-50/20 hover:bg-red-50/30"
+                              : "hover:bg-slate-50/50"
+                          )}
+                        >
+                          <TableCell
+                            className={cn(
+                              "text-center font-mono py-1",
+                              isReadOnly ? "text-red-700 font-bold" : "text-slate-500"
+                            )}
+                          >
                             {idx + 1}
                           </TableCell>
                           <TableCell className="py-1">
                             <Input
                               value={item.item_code}
+                              disabled={isReadOnly}
                               onChange={(e) =>
                                 handleItemChange(idx, "item_code", e.target.value)
                               }
                               maxLength={20}
-                              className="h-7 text-xs font-mono"
+                              className={cn(
+                                "h-7 text-xs font-mono",
+                                isReadOnly &&
+                                  "text-red-700 font-bold bg-red-50/20 border-red-200 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                              )}
                             />
                           </TableCell>
                           <TableCell className="py-1">
                             <Input
                               value={item.item_name}
+                              disabled={isReadOnly}
                               onChange={(e) =>
                                 handleItemChange(idx, "item_name", e.target.value)
                               }
                               maxLength={60}
-                              className="h-7 text-xs font-medium"
+                              className={cn(
+                                "h-7 text-xs font-medium",
+                                isReadOnly &&
+                                  "text-red-700 font-bold bg-red-50/20 border-red-200 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                              )}
                             />
                           </TableCell>
                           <TableCell className="py-1">
                             <Input
                               type="number"
                               value={item.qty}
+                              disabled={isReadOnly}
                               onChange={(e) =>
                                 handleItemChange(
                                   idx,
@@ -1474,13 +1542,18 @@ export default function CRM250CPage() {
                                 )
                               }
                               onFocus={(e) => e.target.select()}
-                              className="h-7 text-xs text-center font-mono"
+                              className={cn(
+                                "h-7 text-xs text-center font-mono",
+                                isReadOnly &&
+                                  "text-red-700 font-bold bg-red-50/20 border-red-200 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                              )}
                             />
                           </TableCell>
                           <TableCell className="py-1">
                             <Input
                               type="number"
                               value={item.unit_cost}
+                              disabled={isReadOnly}
                               onChange={(e) =>
                                 handleItemChange(
                                   idx,
@@ -1489,22 +1562,33 @@ export default function CRM250CPage() {
                                 )
                               }
                               onFocus={(e) => e.target.select()}
-                              className="h-7 text-xs text-right font-mono"
+                              className={cn(
+                                "h-7 text-xs text-right font-mono",
+                                isReadOnly &&
+                                  "text-red-700 font-bold bg-red-50/20 border-red-200 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                              )}
                             />
                           </TableCell>
-                          <TableCell className="text-right font-mono font-bold text-slate-900 py-1 px-3">
+                          <TableCell
+                            className={cn(
+                              "text-right font-mono font-bold py-1 px-3",
+                              isReadOnly ? "text-red-700" : "text-slate-900"
+                            )}
+                          >
                             {formatCurrency(item.amount)}
                           </TableCell>
                           <TableCell className="text-center py-1">
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="sm"
-                              onClick={() => handleRemoveItem(idx)}
-                              className="h-6 w-6 p-0 text-slate-400 hover:text-red-600 hover:bg-red-50"
-                            >
-                              <Trash2 className="h-3.5 w-3.5" />
-                            </Button>
+                            {!isReadOnly && (
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => handleRemoveItem(idx)}
+                                className="h-6 w-6 p-0 text-slate-400 hover:text-red-600 hover:bg-red-50"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </Button>
+                            )}
                           </TableCell>
                         </TableRow>
                       ))
@@ -1519,15 +1603,17 @@ export default function CRM250CPage() {
               <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-2">
                 <span className="text-xs font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
                   <User className="h-3.5 w-3.5 text-blue-600" />
-                  ผู้จำหน่าย / ผู้รับเหมาติดตั้ง & สรุปยอดเงิน (SCRN03)
+                  ผู้จำหน่าย / ผู้รับเหมาติดตั้ง & สรุปยอดเงิน
                 </span>
-                <button
-                  type="button"
-                  onClick={handleOpenVendorLookup}
-                  className="text-[11px] text-blue-600 hover:underline flex items-center gap-0.5"
-                >
-                  <Search className="h-3 w-3" /> F4 ค้นหาผู้รับเหมา (BIKVM1)
-                </button>
+                {!isReadOnly && (
+                  <button
+                    type="button"
+                    onClick={handleOpenVendorLookup}
+                    className="text-[11px] text-blue-600 hover:underline flex items-center gap-0.5"
+                  >
+                    <Search className="h-3 w-3" /> F4 ค้นหาผู้รับเหมา
+                  </button>
+                )}
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
@@ -1539,21 +1625,24 @@ export default function CRM250CPage() {
                   <div className="flex gap-1.5">
                     <Input
                       value={entryForm.vendor_code}
+                      disabled={isReadOnly}
                       onChange={(e) =>
                         setEntryForm((prev) => ({ ...prev, vendor_code: e.target.value }))
                       }
                       maxLength={5}
-                      className="h-8 text-xs font-mono font-bold"
+                      className="h-8 text-xs font-mono font-bold text-slate-900 dark:text-slate-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
                     />
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={handleOpenVendorLookup}
-                      className="h-8 px-2 border-slate-300"
-                    >
-                      <Search className="h-3.5 w-3.5" />
-                    </Button>
+                    {!isReadOnly && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={handleOpenVendorLookup}
+                        className="h-8 px-2 border-slate-300"
+                      >
+                        <Search className="h-3.5 w-3.5" />
+                      </Button>
+                    )}
                   </div>
                 </div>
 
@@ -1564,10 +1653,11 @@ export default function CRM250CPage() {
                   </label>
                   <Input
                     value={entryForm.vendor_name}
+                    disabled={isReadOnly}
                     onChange={(e) =>
                       setEntryForm((prev) => ({ ...prev, vendor_name: e.target.value }))
                     }
-                    className="h-8 text-xs font-medium"
+                    className="h-8 text-xs font-medium text-slate-900 dark:text-slate-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
                   />
                 </div>
 
@@ -1578,11 +1668,12 @@ export default function CRM250CPage() {
                   </label>
                   <Input
                     value={entryForm.remarks}
+                    disabled={isReadOnly}
                     onChange={(e) =>
                       setEntryForm((prev) => ({ ...prev, remarks: e.target.value }))
                     }
                     maxLength={100}
-                    className="h-8 text-xs"
+                    className="h-8 text-xs text-slate-900 dark:text-slate-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
                   />
                 </div>
 
@@ -1593,10 +1684,11 @@ export default function CRM250CPage() {
                   </label>
                   <select
                     value={entryForm.has_vat}
+                    disabled={isReadOnly}
                     onChange={(e) =>
                       setEntryForm((prev) => ({ ...prev, has_vat: e.target.value }))
                     }
-                    className="w-full h-8 text-xs px-2.5 rounded-md border border-slate-300 dark:border-slate-700 bg-white font-medium"
+                    className="w-full h-8 text-xs px-2.5 rounded-md border border-slate-300 dark:border-slate-700 bg-white text-slate-900 font-medium"
                   >
                     <option value="Y">คิด VAT 7%</option>
                     <option value="N">ไม่คิด VAT</option>
@@ -1626,7 +1718,9 @@ export default function CRM250CPage() {
 
           <DialogFooter className="px-6 py-3.5 bg-slate-50 dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between sticky bottom-0 z-10">
             <span className="text-xs text-slate-500 font-mono">
-              [Enter] บันทึกข้อมูล | [ESC] ยกเลิก
+              {isReadOnly
+                ? "[ESC] ปิดหน้าต่าง (เอกสารอนุมัติหรือยกเลิกแล้ว แก้ไขไม่ได้)"
+                : "[Enter] บันทึกข้อมูล | [ESC] ยกเลิก"}
             </span>
             <div className="flex items-center gap-2">
               <Button
@@ -1636,22 +1730,24 @@ export default function CRM250CPage() {
                 onClick={() => setOpenEntryModal(false)}
                 className="h-8 text-xs px-3 border-slate-300"
               >
-                ยกเลิก (ESC)
+                ปิดหน้าต่าง (ESC)
               </Button>
-              <Button
-                type="button"
-                size="sm"
-                onClick={handleSubmitEntry}
-                disabled={isSubmitting}
-                className="h-8 text-xs px-4 bg-blue-600 hover:bg-blue-700 text-white font-medium gap-1.5 shadow-sm"
-              >
-                {isSubmitting ? (
-                  <RefreshCw className="h-3.5 w-3.5 animate-spin" />
-                ) : (
-                  <CheckCircle2 className="h-3.5 w-3.5" />
-                )}
-                {isEditMode ? "บันทึกแก้ไขเอกสาร (Enter)" : "บันทึกสร้างใบสั่งซื้อ/ติดตั้ง (F6)"}
-              </Button>
+              {!isReadOnly && (
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={handleSubmitEntry}
+                  disabled={isSubmitting}
+                  className="h-8 text-xs px-4 bg-blue-600 hover:bg-blue-700 text-white font-medium gap-1.5 shadow-sm"
+                >
+                  {isSubmitting ? (
+                    <RefreshCw className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <CheckCircle2 className="h-3.5 w-3.5" />
+                  )}
+                  {isEditMode ? "บันทึกแก้ไขเอกสาร (Enter)" : "บันทึกสร้างใบสั่งซื้อ/ติดตั้ง (F6)"}
+                </Button>
+              )}
             </div>
           </DialogFooter>
         </DialogContent>
@@ -1659,7 +1755,7 @@ export default function CRM250CPage() {
 
       {/* ─── 5. Modal: ค้นหาใบขอซื้อรถยนต์ (F4 Booking Order Lookup) ─── */}
       <Dialog open={openBookingLookupModal} onOpenChange={setOpenBookingLookupModal}>
-        <DialogContent className="max-w-3xl max-h-[80vh] overflow-y-auto">
+        <DialogContent className="max-w-3xl max-h-[80vh] overflow-y-auto [&>button]:hidden">
           <DialogHeader>
             <DialogTitle className="text-sm font-bold flex items-center gap-2">
               <Search className="h-4 w-4 text-blue-600" />
@@ -1747,7 +1843,7 @@ export default function CRM250CPage() {
 
       {/* ─── 6. Modal: ค้นหาผู้จำหน่าย/ผู้รับเหมา (F4 Vendor Lookup) ─── */}
       <Dialog open={openVendorLookupModal} onOpenChange={setOpenVendorLookupModal}>
-        <DialogContent className="max-w-2xl max-h-[80vh] overflow-y-auto">
+        <DialogContent className="max-w-2xl max-h-[80vh] overflow-y-auto [&>button]:hidden">
           <DialogHeader>
             <DialogTitle className="text-sm font-bold flex items-center gap-2">
               <Search className="h-4 w-4 text-blue-600" />
@@ -1820,7 +1916,7 @@ export default function CRM250CPage() {
 
       {/* ─── 7. Print Preview Modal (CRM251P / CRM252P) ─── */}
       <Dialog open={openPrintModal} onOpenChange={setOpenPrintModal}>
-        <DialogContent className="max-w-4xl max-h-[92vh] overflow-y-auto p-0">
+        <DialogContent className="max-w-4xl max-h-[92vh] overflow-y-auto p-0 [&>button]:hidden">
           <DialogHeader className="px-6 py-3.5 border-b border-slate-200 bg-slate-50 sticky top-0 z-10">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
@@ -2051,10 +2147,13 @@ export default function CRM250CPage() {
         </DialogContent>
       </Dialog>
 
-      {/* ─── 8. Sticky Bottom Summary Footer (Gold Standard Image 1 ICM210C) ─── */}
+      {/* ─── 8. Sticky Bottom Summary Footer (APM110 Standard) ─── */}
       <div className="shrink-0 border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-[0_-2px_10px_rgba(0,0,0,0.05)] px-6 py-2.5 flex items-center justify-between text-xs gap-4 z-20">
-        {/* Left: Summary Metrics */}
+        {/* Left: Summary Metrics & Hint */}
         <div className="flex items-center gap-4">
+          <span className="text-slate-500 dark:text-slate-400">
+            (ดับเบิลคลิกแถวในตารางเพื่อดูหรือแก้ไขข้อมูล)
+          </span>
           <span className="text-slate-600 dark:text-slate-400">
             รวมทั้งหมด:{" "}
             <strong className="text-slate-900 dark:text-slate-100 font-mono">
@@ -2077,77 +2176,57 @@ export default function CRM250CPage() {
         </div>
 
         {/* Center-Right: Pagination */}
-        <div className="flex items-center gap-1.5">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => setPage((p) => Math.max(1, p - 1))}
-            disabled={page === 1}
-            className="h-7 w-7 p-0 border-slate-200 dark:border-slate-700"
-          >
-            <ChevronLeft className="h-3.5 w-3.5" />
-          </Button>
-          <span className="text-slate-600 dark:text-slate-400 text-[11px] font-mono px-1">
-            {page} / {totalPages}
+        <div className="flex items-center gap-2">
+          <span className="text-slate-500 dark:text-slate-400 text-[11px]">
+            แสดงหน้าละ 10 แถว
           </span>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-            disabled={page === totalPages}
-            className="h-7 w-7 p-0 border-slate-200 dark:border-slate-700"
-          >
-            <ChevronRight className="h-3.5 w-3.5" />
-          </Button>
+          <div className="flex items-center gap-1.5">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setPage((p) => Math.max(1, p - 1))}
+              disabled={page === 1}
+              className="h-7 w-7 p-0 border-slate-200 dark:border-slate-700"
+            >
+              <ChevronLeft className="h-3.5 w-3.5" />
+            </Button>
+            <span className="text-slate-600 dark:text-slate-400 text-[11px] font-mono px-1">
+              {page} / {totalPages}
+            </span>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+              disabled={page === totalPages}
+              className="h-7 w-7 p-0 border-slate-200 dark:border-slate-700"
+            >
+              <ChevronRight className="h-3.5 w-3.5" />
+            </Button>
+          </div>
         </div>
 
-        {/* Right: Action Buttons with Exit (F3) on Far Right */}
+        {/* Right: Action Buttons in APM110 Standard Order */}
         <div className="flex items-center gap-2">
-          <Button
-            size="sm"
-            onClick={handleOpenCreate}
-            className="h-8 text-xs px-3 bg-blue-600 hover:bg-blue-700 text-white font-medium gap-1.5 shadow-sm"
-          >
-            <Plus className="h-3.5 w-3.5" />
-            <span>สร้างใบสั่ง (F6)</span>
-          </Button>
-
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => {
-              if (activeRow) handleOpenEdit(activeRow.doc_no)
-              else if (items.length > 0) handleOpenEdit(items[0].doc_no)
-              else alert("กรุณาเลือกรายการที่ต้องการแก้ไข")
-            }}
-            className="h-8 text-xs px-3 border-slate-300 hover:bg-slate-50 text-slate-700 font-medium gap-1.5"
-          >
-            <Edit3 className="h-3.5 w-3.5 text-blue-600" />
-            <span>แก้ไข (F2)</span>
-          </Button>
-
           <Button
             variant="outline"
             size="sm"
             onClick={() => {
               if (activeRow) handleOpenPrintPreview(activeRow.doc_no)
               else if (items.length > 0) handleOpenPrintPreview(items[0].doc_no)
-              else alert("ไม่มีรายการสำหรับพิมพ์")
+              else alert("ไม่มีรายการสำหรับดูรายละเอียด/สั่งพิมพ์")
             }}
-            className="h-8 text-xs px-2.5 border-slate-300 hover:bg-slate-50 text-slate-700 gap-1.5"
+            className="h-8 text-xs px-3 border-slate-300 hover:bg-slate-50 text-slate-700 gap-1.5"
           >
             <Printer className="h-3.5 w-3.5 text-slate-600" />
-            <span>พิมพ์ (F8)</span>
+            <span>ดูรายละเอียด/สั่งพิมพ์</span>
           </Button>
 
           <Button
-            variant="outline"
             size="sm"
-            onClick={handleExportExcel}
-            className="h-8 text-xs px-2.5 border-slate-300 hover:bg-slate-50 text-slate-700 gap-1.5"
+            onClick={handleOpenCreate}
+            className="h-8 text-xs px-3 bg-blue-600 hover:bg-blue-700 text-white font-medium gap-1.5 shadow-sm"
           >
-            <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-600" />
-            <span>ส่งออก Excel</span>
+            <span>+ เพิ่มใบสั่งซื้อ/ติดตั้ง (F1)</span>
           </Button>
 
           <Button
@@ -2156,8 +2235,7 @@ export default function CRM250CPage() {
             onClick={() => router.push("/car-sales")}
             className="h-8 text-xs px-3 border-slate-300 hover:bg-slate-100 text-slate-700 font-medium gap-1"
           >
-            <LogOut className="h-3.5 w-3.5 text-slate-600" />
-            <span>ออก (F3)</span>
+            <span>← ออก (F3)</span>
           </Button>
         </div>
       </div>

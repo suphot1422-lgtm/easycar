@@ -1,6 +1,6 @@
 "use client"
 
-import React, { useState, useEffect, useCallback } from "react"
+import React, { useState, useEffect, useCallback, useMemo } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import {
@@ -29,6 +29,8 @@ import { Badge } from "@/components/ui/badge"
 
 interface GuarantorItem {
   status: string
+  guarantor_code?: string
+  original_name?: string
   guarantor_type: string
   guarantor_type_label: string
   company_code: string
@@ -44,6 +46,8 @@ interface GuarantorItem {
 
 const EMPTY_FORM: GuarantorItem = {
   status: "A",
+  guarantor_code: "",
+  original_name: "",
   guarantor_type: "1",
   guarantor_type_label: "บุคคลทั่วไป",
   company_code: "99",
@@ -72,8 +76,16 @@ export default function CRM120CPage() {
   const [filterType, setFilterType] = useState<string>("ALL")
   const [filterStatus, setFilterStatus] = useState<string>("ALL")
 
-  // Selected Row
+  // Selected Row & Pagination (PAGE_SIZE = 10 per Rule 12)
+  const PAGE_SIZE = 10
+  const [currentPage, setCurrentPage] = useState<number>(1)
   const [selectedIndex, setSelectedIndex] = useState<number>(0)
+
+  const totalPages = Math.max(1, Math.ceil(guarantors.length / PAGE_SIZE))
+  const paginatedGuarantors = useMemo(() => {
+    const start = (currentPage - 1) * PAGE_SIZE
+    return guarantors.slice(start, start + PAGE_SIZE)
+  }, [guarantors, currentPage])
 
   // Modal State
   const [isModalOpen, setIsModalOpen] = useState(false)
@@ -99,6 +111,7 @@ export default function CRM120CPage() {
       const json = await res.json()
       setGuarantors(json.items || [])
       setTotalRecords(json.total || 0)
+      setCurrentPage(1)
       setSelectedIndex(0)
     } catch (err: any) {
       console.error(err)
@@ -124,7 +137,7 @@ export default function CRM120CPage() {
   // Open Edit Modal
   const handleOpenEditModal = (item: GuarantorItem) => {
     setModalMode("EDIT")
-    setFormData({ ...item })
+    setFormData({ ...item, original_name: item.guarantor_name })
     setActiveTab(1)
     setModalError(null)
     setIsModalOpen(true)
@@ -141,7 +154,7 @@ export default function CRM120CPage() {
     setIsSaving(true)
     try {
       const res = await fetch("/api/v1/car/guarantors", {
-        method: "POST",
+        method: modalMode === "EDIT" ? "PUT" : "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(formData),
       })
@@ -165,6 +178,7 @@ export default function CRM120CPage() {
     try {
       const params = new URLSearchParams()
       params.append("name", item.guarantor_name)
+      if (item.guarantor_code) params.append("code", item.guarantor_code)
       const res = await fetch(`/api/v1/car/guarantors?${params.toString()}`, { method: "DELETE" })
       const json = await res.json()
       if (!res.ok) throw new Error(json.detail || "ไม่สามารถเปลี่ยนสถานะได้")
@@ -243,47 +257,21 @@ export default function CRM120CPage() {
   }
 
   return (
-    <div className="h-screen flex flex-col bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-100 overflow-hidden text-xs">
-      {/* ── TOP HEADER ── */}
-      <header className="bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-4 py-2.5 flex items-center justify-between shrink-0 shadow-xs">
-        <div className="flex items-center gap-3">
-          <Link
-            href="/car-sales"
-            className="p-1.5 rounded-md hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 hover:text-slate-700 transition"
-            title="กลับสู่เมนูระบบขายรถยนต์ (F3)"
-          >
-            <ArrowLeft className="h-4 w-4" />
-          </Link>
-          <div className="h-4 w-px bg-slate-300 dark:bg-slate-700" />
-          <div className="flex items-center gap-2">
-            <div className="bg-red-700 text-white p-1 rounded font-mono font-bold text-[11px] leading-none">
-              CRM120
-            </div>
-            <div>
-              <h1 className="font-bold text-sm text-slate-900 dark:text-slate-100 leading-tight">
-                บันทึก/แก้ไข ประวัติผู้ค้ำประกัน (Customer Guarantor Profile)
-              </h1>
-              <p className="text-[11px] text-slate-500 font-mono">
-                Blueprint: CARSRC/CRM120, CRM120S — BIKCM3, BIKMS1 (PostgreSQL schema iszdta)
-              </p>
-            </div>
+    <div className="h-[calc(100vh-3.25rem)] flex flex-col bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-100 overflow-hidden text-xs">
+      {/* ── TOP HEADER (Zero-Action Clean Header) ── */}
+      <header className="bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-4 py-2 flex items-center justify-between shrink-0 shadow-xs">
+        <div className="flex items-center gap-2.5">
+          <div className="bg-red-700 text-white px-2 py-1 rounded font-mono font-bold text-[11px] leading-none">
+            CRM120C
           </div>
-        </div>
-
-        <div className="flex items-center gap-2">
-          <Badge variant="outline" className="bg-emerald-50 text-emerald-700 border-emerald-300 font-mono">
-            {totalRecords} รายชื่อในระบบ
-          </Badge>
-          <Button
-            size="sm"
-            onClick={fetchGuarantors}
-            disabled={isLoading}
-            variant="outline"
-            className="h-8 text-xs border-slate-200 hover:bg-slate-50 flex items-center gap-1 text-slate-700"
-          >
-            <RefreshCw className={`h-3.5 w-3.5 ${isLoading ? "animate-spin" : ""}`} />
-            <span>รีเฟรช (F12)</span>
-          </Button>
+          <div>
+            <h1 className="font-bold text-sm text-slate-900 dark:text-slate-100 leading-tight">
+              บันทึก/แก้ไข ประวัติผู้ค้ำประกัน
+            </h1>
+            <p className="text-[11px] text-slate-500">
+              ทั้งหมด <span className="font-mono font-bold text-slate-800 dark:text-slate-200">{totalRecords}</span> รายการ
+            </p>
+          </div>
         </div>
       </header>
 
@@ -314,12 +302,13 @@ export default function CRM120CPage() {
       {/* ── FILTER BAR ── */}
       <div className="bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-4 py-2 flex flex-wrap items-center justify-between gap-3 shrink-0">
         <div className="flex items-center gap-2 flex-1 max-w-xl">
+          <span className="text-xs font-medium text-slate-600 dark:text-slate-400 shrink-0">ค้นหาผู้ค้ำประกัน:</span>
           <div className="relative flex-1">
             <Search className="h-3.5 w-3.5 text-slate-400 absolute left-2.5 top-2.5" />
             <Input
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="ค้นหาชื่อผู้ค้ำประกัน, เลขบัตรประชาชน, เบอร์โทร, ที่อยู่..."
+              maxLength={40}
               className="h-8 pl-8 text-xs"
             />
           </div>
@@ -366,8 +355,8 @@ export default function CRM120CPage() {
             className="h-8 text-xs border border-slate-300 dark:border-slate-700 rounded px-2 bg-white dark:bg-slate-800"
           >
             <option value="ALL">สถานะ: ทั้งหมด</option>
-            <option value="A">สถานะ: ใช้งาน (Active)</option>
-            <option value="I">สถานะ: ยกเลิก (Inactive)</option>
+            <option value="A">สถานะ: ปกติ</option>
+            <option value="I">สถานะ: ยกเลิก</option>
           </select>
         </div>
       </div>
@@ -378,14 +367,14 @@ export default function CRM120CPage() {
           <thead className="bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-[11px] uppercase tracking-wider sticky top-0 z-10 border-b border-slate-200 dark:border-slate-700">
             <tr>
               <th className="py-2 px-2.5 w-12 text-center">#</th>
+              <th className="py-2 px-3 w-24 text-center">สถานะ</th>
+              <th className="py-2 px-3 w-28">รหัสผู้ค้ำประกัน</th>
               <th className="py-2 px-3 w-28 text-center">ประเภท</th>
               <th className="py-2 px-4">ชื่อผู้ค้ำประกัน (ไทย)</th>
               <th className="py-2 px-3">ชื่อภาษาอังกฤษ</th>
               <th className="py-2 px-3 w-36">เลขประจำตัว/บัตรประชาชน</th>
               <th className="py-2 px-3 w-32">เบอร์โทรศัพท์</th>
               <th className="py-2 px-4">ที่อยู่ผู้ค้ำประกัน</th>
-              <th className="py-2 px-3 w-24 text-center">สถานะ</th>
-              <th className="py-2 px-3 w-24 text-center">การกระทำ</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100 dark:divide-slate-800 font-sans">
@@ -393,23 +382,25 @@ export default function CRM120CPage() {
               <tr>
                 <td colSpan={9} className="py-12 text-center text-slate-500">
                   <RefreshCw className="h-6 w-6 animate-spin mx-auto mb-2 text-slate-400" />
-                  กำลังโหลดข้อมูลทะเบียนผู้ค้ำประกัน AS/400 BIKCM3 / BIKMS1...
+                  กำลังโหลดข้อมูลทะเบียนผู้ค้ำประกัน...
                 </td>
               </tr>
-            ) : guarantors.length === 0 ? (
+            ) : paginatedGuarantors.length === 0 ? (
               <tr>
                 <td colSpan={9} className="py-12 text-center text-slate-400">
                   ไม่พบข้อมูลผู้ค้ำประกันตรงกับเงื่อนไขการค้นหา
                 </td>
               </tr>
             ) : (
-              guarantors.map((g, idx) => {
-                const isSelected = idx === selectedIndex
+              paginatedGuarantors.map((g, idx) => {
+                const absIdx = (currentPage - 1) * PAGE_SIZE + idx
+                const isSelected = absIdx === selectedIndex
                 return (
                   <tr
-                    key={idx}
-                    onClick={() => setSelectedIndex(idx)}
+                    key={`${g.guarantor_code || g.guarantor_name}-${absIdx}`}
+                    onClick={() => setSelectedIndex(absIdx)}
                     onDoubleClick={() => handleOpenEditModal(g)}
+                    title="ดับเบิลคลิกเพื่อดูหรือแก้ไขข้อมูล (F5)"
                     className={`cursor-pointer transition-colors ${
                       isSelected
                         ? "bg-amber-100/90 dark:bg-amber-950/40 border-l-4 border-l-red-600"
@@ -417,7 +408,21 @@ export default function CRM120CPage() {
                     }`}
                   >
                     <td className="py-1.5 px-2.5 text-center text-slate-400 font-mono text-[11px]">
-                      {isSelected ? <span className="text-red-600 font-bold">▶</span> : idx + 1}
+                      {isSelected ? <span className="text-red-600 font-bold">▶</span> : absIdx + 1}
+                    </td>
+                    <td className="py-1.5 px-3 text-center">
+                      <span
+                        className={
+                          g.status === "A"
+                            ? "bg-emerald-50 text-emerald-700 border-emerald-300 dark:bg-emerald-950/40 dark:text-emerald-400 font-medium px-2 py-0.5 rounded-full border text-[11px]"
+                            : "bg-rose-50 text-rose-700 border-rose-300 dark:bg-rose-950/40 dark:text-rose-400 font-medium px-2 py-0.5 rounded-full border text-[11px]"
+                        }
+                      >
+                        {g.status === "A" ? "ปกติ" : "ยกเลิก"}
+                      </span>
+                    </td>
+                    <td className="py-1.5 px-3 font-mono font-bold text-red-700 dark:text-red-400">
+                      {g.guarantor_code || "-"}
                     </td>
                     <td className="py-1.5 px-3 text-center">
                       <Badge
@@ -446,49 +451,6 @@ export default function CRM120CPage() {
                     <td className="py-1.5 px-4 truncate max-w-[260px] text-slate-500">
                       {g.address_line1 || "-"}
                     </td>
-                    <td className="py-1.5 px-3 text-center">
-                      <Badge
-                        className={`text-[10px] font-normal ${
-                          g.status === "A"
-                            ? "bg-emerald-100 text-emerald-800 hover:bg-emerald-100"
-                            : "bg-slate-200 text-slate-700 hover:bg-slate-200"
-                        }`}
-                      >
-                        {g.status === "A" ? "ใช้งาน" : "ยกเลิก"}
-                      </Badge>
-                    </td>
-                    <td className="py-1.5 px-3 text-center">
-                      <div className="flex items-center justify-center gap-1">
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          onClick={(e) => {
-                            e.stopPropagation()
-                            handleOpenEditModal(g)
-                          }}
-                          className="h-6 w-6 p-0 text-slate-500 hover:text-blue-600"
-                          title="แก้ไขข้อมูล (F5)"
-                        >
-                          <Edit className="h-3.5 w-3.5" />
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          onClick={(e) => {
-                            e.stopPropagation()
-                            handleToggleStatus(g)
-                          }}
-                          className={`h-6 w-6 p-0 ${
-                            g.status === "A"
-                              ? "text-slate-400 hover:text-red-600"
-                              : "text-slate-400 hover:text-emerald-600"
-                          }`}
-                          title={g.status === "A" ? "ยกเลิกการใช้งาน" : "เปิดใช้งาน"}
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </Button>
-                      </div>
-                    </td>
                   </tr>
                 )
               })
@@ -497,15 +459,45 @@ export default function CRM120CPage() {
         </table>
       </div>
 
-      {/* ── FOOTER (Image 1 Standard: Solid White, Actions on Right, Exit Far Right) ── */}
+      {/* ── PAGINATION BAR (10 rows per page) ── */}
+      <div className="bg-slate-50 dark:bg-slate-900/80 border-t border-slate-200 dark:border-slate-800 px-4 py-1.5 flex items-center justify-between text-xs text-slate-600 dark:text-slate-400 shrink-0">
+        <div>
+          ทั้งหมด <span className="font-mono font-bold text-slate-900 dark:text-slate-100">{guarantors.length}</span> รายการ (แสดงหน้าละ 10 แถว)
+        </div>
+        <div className="flex items-center gap-2">
+          <span>
+            หน้า <span className="font-mono font-bold text-slate-900 dark:text-slate-100">{currentPage}</span> / {totalPages}
+          </span>
+          <div className="flex items-center gap-1">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={currentPage <= 1}
+              onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+              className="h-6 px-2 text-xs"
+            >
+              &lt;
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={currentPage >= totalPages}
+              onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+              className="h-6 px-2 text-xs"
+            >
+              &gt;
+            </Button>
+          </div>
+        </div>
+      </div>
+
+      {/* ── FOOTER (APM110 Standard) ── */}
       <footer className="bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 shadow-[0_-2px_10px_rgba(0,0,0,0.06)] px-4 py-2 flex items-center justify-between gap-3 text-xs shrink-0 select-none">
         <div className="flex items-center gap-3 mr-4 min-w-0">
-          <span className="text-slate-600 dark:text-slate-400">
-            รวมจำนวนผู้ค้ำประกัน: <span className="font-mono font-bold text-slate-900 dark:text-slate-100">{totalRecords}</span> ราย
-          </span>
-          <span className="text-slate-300 hidden md:inline">|</span>
-          <span className="text-slate-400 font-mono text-[11px] hidden md:inline">
-            [F1] เพิ่มผู้ค้ำประกัน | [F5] แก้ไข | [F9] สลับสถานะ | [F3] ออก
+          <span className="text-slate-500 text-[11px]">
+            (ดับเบิลคลิกแถวในตารางเพื่อดูหรือแก้ไขข้อมูล)
           </span>
         </div>
 
@@ -514,35 +506,10 @@ export default function CRM120CPage() {
             type="button"
             size="sm"
             onClick={handleOpenCreateModal}
-            className="bg-indigo-600 hover:bg-indigo-700 text-white text-xs h-8 px-3.5 font-medium shadow-sm flex items-center gap-1.5"
+            className="bg-emerald-700 hover:bg-emerald-800 text-white text-xs h-8 px-3.5 font-medium shadow-sm flex items-center gap-1.5"
           >
             <Plus className="w-3.5 h-3.5" />
             <span>เพิ่มผู้ค้ำประกันใหม่ (F1)</span>
-          </Button>
-
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => {
-              const target = guarantors[selectedIndex] || guarantors[0]
-              if (target) handleOpenEditModal(target)
-            }}
-            className="border-slate-300 text-slate-700 dark:text-slate-300 h-8 px-3 text-xs flex items-center gap-1.5 hover:bg-slate-50"
-          >
-            <Edit className="w-3.5 h-3.5 text-indigo-600" />
-            <span>แก้ไข (F5)</span>
-          </Button>
-
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={handleExportCSV}
-            className="border-slate-300 text-slate-700 dark:text-slate-300 h-8 px-3 text-xs flex items-center gap-1.5 hover:bg-slate-50"
-          >
-            <Download className="w-3.5 h-3.5 text-emerald-600" />
-            <span>ส่งออก Excel</span>
           </Button>
 
           {/* Global Exit Button on Far Right */}
@@ -553,7 +520,7 @@ export default function CRM120CPage() {
             onClick={() => router.push("/car-sales")}
             className="border-slate-300 text-slate-700 dark:text-slate-300 h-8 px-4 text-xs hover:bg-slate-100"
           >
-            ออก (F3)
+            ← ออก (F3)
           </Button>
         </div>
       </footer>
@@ -566,21 +533,14 @@ export default function CRM120CPage() {
             <div className="bg-slate-900 text-white px-5 py-3 flex items-center justify-between shrink-0">
               <div className="flex items-center gap-2.5">
                 <div className="p-1 bg-red-600 rounded text-white font-mono font-bold text-xs">
-                  CRM120S
+                  CRM120C
                 </div>
                 <div>
                   <h2 className="font-bold text-sm text-slate-100 flex items-center gap-2">
                     {modalMode === "CREATE" ? "เพิ่มทะเบียนผู้ค้ำประกันใหม่" : `แก้ไขผู้ค้ำประกัน: ${formData.guarantor_name}`}
                   </h2>
-                  <p className="text-[11px] text-slate-400 font-mono">
-                    ฐานข้อมูลผู้ค้ำประกันสินเชื่อรถยนต์ — Physical File: BIKCM3 / BIKMS1
-                  </p>
                 </div>
               </div>
-
-              <button onClick={() => setIsModalOpen(false)} className="text-slate-400 hover:text-white p-1 rounded">
-                <X className="h-5 w-5" />
-              </button>
             </div>
 
             {/* Error Banner */}
@@ -669,7 +629,7 @@ export default function CRM120CPage() {
                               onChange={() => setFormData((prev) => ({ ...prev, status: "A" }))}
                               className="text-emerald-600"
                             />
-                            <span className="font-medium text-emerald-700">ใช้งาน (Active)</span>
+                            <span className="font-medium text-emerald-700">ปกติ</span>
                           </label>
                           <label className="flex items-center gap-1.5 cursor-pointer ml-3">
                             <input
@@ -678,9 +638,9 @@ export default function CRM120CPage() {
                               value="I"
                               checked={formData.status === "I"}
                               onChange={() => setFormData((prev) => ({ ...prev, status: "I" }))}
-                              className="text-slate-600"
+                              className="text-rose-600"
                             />
-                            <span className="font-medium text-slate-600">ยกเลิก (Inactive)</span>
+                            <span className="font-medium text-rose-700">ยกเลิก</span>
                           </label>
                         </div>
                       </div>
@@ -775,7 +735,7 @@ export default function CRM120CPage() {
                         <Input
                           disabled
                           value="99 — บ.ระยองอีซูซุเซลส์ จก."
-                          className="h-8 bg-slate-100 border-slate-300 text-slate-700 font-semibold"
+                          className="h-8 bg-slate-100 border-slate-300 text-red-700 dark:text-red-400 font-bold [&:disabled]:[-webkit-text-fill-color:currentColor]"
                         />
                       </div>
                       <div>
@@ -785,7 +745,7 @@ export default function CRM120CPage() {
                         <Input
                           disabled
                           value="00 — สำนักงานใหญ่"
-                          className="h-8 bg-slate-100 border-slate-300 text-slate-700 font-semibold"
+                          className="h-8 bg-slate-100 border-slate-300 text-red-700 dark:text-red-400 font-bold [&:disabled]:[-webkit-text-fill-color:currentColor]"
                         />
                       </div>
                     </div>
