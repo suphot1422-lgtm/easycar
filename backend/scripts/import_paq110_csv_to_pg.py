@@ -9,8 +9,14 @@ import os
 import sys
 import csv
 import json
-import psycopg2
-import psycopg2.extras
+
+try:
+    import psycopg2
+    import psycopg2.extras
+    USE_PSYCOPG2 = True
+except ImportError:
+    import psycopg
+    USE_PSYCOPG2 = False
 
 sys.stdout.reconfigure(encoding="utf-8")
 
@@ -34,7 +40,10 @@ TABLES = [
 
 def main():
     print(f"Connecting to PostgreSQL: {PG_URL}")
-    conn = psycopg2.connect(PG_URL)
+    if USE_PSYCOPG2:
+        conn = psycopg2.connect(PG_URL)
+    else:
+        conn = psycopg.connect(PG_URL)
     cur = conn.cursor()
 
     for tbl in TABLES:
@@ -55,7 +64,10 @@ def main():
             cols_sql = ", ".join(f'"{h}"' for h in headers)
             ph = ", ".join(["%s"] * len(headers))
             sql = f'INSERT INTO iszdta."{tbl}" ({cols_sql}) VALUES ({ph})'
-            psycopg2.extras.execute_batch(cur, sql, rows, page_size=500)
+            if USE_PSYCOPG2:
+                psycopg2.extras.execute_batch(cur, sql, rows, page_size=500)
+            else:
+                cur.executemany(sql, rows)
 
         conn.commit()
 
