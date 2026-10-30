@@ -753,6 +753,7 @@ def list_apm110_orders(
     order_type: Optional[str] = Query(None),
     status: Optional[str] = Query(None),
     po_status: Optional[str] = Query(None),
+    action_mode: Optional[str] = Query(None),
     limit: int = Query(100, ge=1, le=500),
     offset: int = Query(0, ge=0),
     db: Session = Depends(get_db),
@@ -808,7 +809,22 @@ def list_apm110_orders(
                     ELSE
                         CASE WHEN SUM(ABS(COALESCE(ot3."QR1OT3", 0)) + ABS(COALESCE(ot3."QR2OT3", 0))) > 0
                         THEN 'OUTSTANDING' ELSE 'RECEIVED' END
-                END AS po_status
+                END AS po_status,
+                CASE
+                    WHEN (SELECT COUNT(*) FROM iszdta."BIKOM3" om WHERE om."ORDOM3" = ot3."ORDOT3") > 0 THEN
+                        CASE WHEN NOT EXISTS (
+                            SELECT 1 FROM iszdta."BIKOM3" om 
+                            WHERE om."ORDOM3" = ot3."ORDOT3" 
+                              AND (COALESCE(om."QO1OM3", 0) != COALESCE(om."QR1OM3", 0) 
+                                OR COALESCE(om."QO2OM3", 0) != COALESCE(om."QR2OM3", 0))
+                        ) AND COUNT(CASE WHEN COALESCE(ot3."STSOT3", 'A') = 'A' THEN 1 END) > 0
+                        THEN true ELSE false END
+                    ELSE
+                        CASE WHEN (COALESCE(MAX(ot3."QO1OT3"), 0) = COALESCE(MAX(ot3."QR1OT3"), 0)
+                              AND COALESCE(MAX(ot3."QO2OT3"), 0) = COALESCE(MAX(ot3."QR2OT3"), 0))
+                              AND COUNT(CASE WHEN COALESCE(ot3."STSOT3", 'A') = 'A' THEN 1 END) > 0
+                        THEN true ELSE false END
+                END AS is_cancellable
             FROM iszdta."BIKOT3" ot3
             GROUP BY ot3."ORDOT3"
         )
@@ -856,6 +872,12 @@ def list_apm110_orders(
         conditions.append('oh.status = :st')
         params["st"] = status.strip().upper()
 
+    if isinstance(action_mode, str) and action_mode.strip():
+        am_val = action_mode.strip().upper()
+        if am_val == "CANCEL":
+            conditions.append('oh.is_cancellable = true')
+            conditions.append("oh.status = 'A'")
+
     if isinstance(po_status, str) and po_status.strip() and po_status.strip().upper() != "ALL":
         ps_val = po_status.strip().upper()
         if ps_val in ("OUTSTANDING", "RECEIVED"):
@@ -894,6 +916,7 @@ def list_apm110_orders(
         SELECT 
             oh.status,
             oh.po_status,
+            oh.is_cancellable,
             oh.fiscal_year,
             oh.company_code,
             oh.branch_code,
@@ -928,6 +951,7 @@ def list_apm110_orders(
         d["order_date_formatted"] = format_yymmdd_to_dmy(d.get("order_date"))
         d["delivery_date_formatted"] = format_yymmdd_to_dmy(d.get("delivery_date"))
         gross_amount = float(d.get("total_amount") or 0.0)
+        d["is_cancellable"] = bool(d.get("is_cancellable"))
         d["total_qty"] = int(d.get("total_qty") or 0)
         d["item_count"] = int(d.get("item_count") or 0)
         d["credit_term"] = int(d.get("credit_term") or 0)
@@ -1141,6 +1165,18 @@ def get_apm110_order_detail(order_no: int, db: Session = Depends(get_db)):
         })
 
     d_hdr["all_lines_locked"] = bool(lines and all(l["is_locked"] for l in lines))
+    if lines:
+        d_hdr["is_cancellable"] = bool(
+            d_hdr.get("status") != "I" and all((l["qty1"] == l["qr1"] and l["qty2"] == l["qr2"]) for l in lines)
+        )
+    else:
+        q1_ot = float(d_hdr.get("QO1OT3") or 0.0)
+        qr1_ot = float(d_hdr.get("QR1OT3") or 0.0)
+        q2_ot = float(d_hdr.get("QO2OT3") or 0.0)
+        qr2_ot = float(d_hdr.get("QR2OT3") or 0.0)
+        d_hdr["is_cancellable"] = bool(
+            d_hdr.get("status") != "I" and (q1_ot == qr1_ot and q2_ot == qr2_ot)
+        )
 
     return {
         "header": d_hdr,
@@ -1410,6 +1446,7 @@ def get_apm120_orders(
     doc_code: Optional[str] = Query(None),
     order_type: Optional[str] = Query(None),
     status: Optional[str] = Query(None),
+    action_mode: Optional[str] = Query(None),
     search: Optional[str] = Query(None),
     limit: int = Query(20, ge=1, le=500),
     offset: int = Query(0, ge=0),
@@ -1424,6 +1461,7 @@ def get_apm120_orders(
         doc_code=doc_code,
         order_type=order_type,
         status=status,
+        action_mode=action_mode,
         search=search,
         limit=limit,
         offset=offset,
@@ -1443,11 +1481,46 @@ def cancel_order_as400(order_no: int, db: Session = Depends(get_db)):
     """
     Cancel Purchase Order (AS/400 APM120 UPDOT3 & UPDOM3):
     Set STSOT3 = 'I' in BIKOT3 and STSOM3 = 'I' in BIKOM3
+    Enforce rule: A PO can only be cancelled if EVERY record in BIKOM3 has QO1OM3 = QR1OM3 and QO2OM3 = QR2OM3
     """
     # Check if order exists
     hdr = db.execute(text('SELECT "ORDOT3", "STSOT3" FROM iszdta."BIKOT3" WHERE "ORDOT3" = :ord LIMIT 1'), {"ord": order_no}).mappings().fetchone()
     if not hdr:
         raise HTTPException(status_code=404, detail=f"ไม่พบใบสั่งซื้อ #{order_no}")
+
+    curr_sts = (hdr.get("STSOT3") or "").strip().upper()
+    if curr_sts == "I":
+        raise HTTPException(status_code=400, detail=f"ใบสั่งซื้อ #{order_no} ได้ถูกยกเลิกไปแล้ว")
+
+    # AS/400 APM120 rule: Every line in BIKOM3 must have QO1OM3 = QR1OM3 and QO2OM3 = QR2OM3
+    received_items = db.execute(text('''
+        SELECT "SEQOM3", "PRDOM3", "QO1OM3", "QR1OM3", "QO2OM3", "QR2OM3"
+        FROM iszdta."BIKOM3"
+        WHERE "ORDOM3" = :ord
+          AND (COALESCE("QO1OM3", 0) != COALESCE("QR1OM3", 0) 
+            OR COALESCE("QO2OM3", 0) != COALESCE("QR2OM3", 0))
+    '''), {"ord": order_no}).mappings().fetchall()
+
+    if received_items:
+        raise HTTPException(
+            status_code=400,
+            detail=f"ไม่สามารถยกเลิกใบสั่งซื้อ #{order_no} ได้ เนื่องจากมีการรับสินค้าไปแล้วบางส่วนหรือทั้งหมด (เงื่อนไขการยกเลิกคือทุกรายการต้อง QO1=QR1 และ QO2=QR2)"
+        )
+
+    # Fallback check if order only exists in BIKOT3
+    lines_count = db.execute(text('SELECT COUNT(*) FROM iszdta."BIKOM3" WHERE "ORDOM3" = :ord'), {"ord": order_no}).scalar() or 0
+    if lines_count == 0:
+        hdr_diff = db.execute(text('''
+            SELECT 1 FROM iszdta."BIKOT3"
+            WHERE "ORDOT3" = :ord
+              AND (COALESCE("QO1OT3", 0) != COALESCE("QR1OT3", 0) 
+                OR COALESCE("QO2OT3", 0) != COALESCE("QR2OT3", 0))
+        '''), {"ord": order_no}).fetchone()
+        if hdr_diff:
+            raise HTTPException(
+                status_code=400,
+                detail=f"ไม่สามารถยกเลิกใบสั่งซื้อ #{order_no} ได้ เนื่องจากมีการรับสินค้าไปแล้วบางส่วนหรือทั้งหมด"
+            )
 
     db.execute(text('UPDATE iszdta."BIKOT3" SET "STSOT3" = \'I\' WHERE "ORDOT3" = :ord'), {"ord": order_no})
     db.execute(text('UPDATE iszdta."BIKOM3" SET "STSOM3" = \'I\' WHERE "ORDOM3" = :ord'), {"ord": order_no})

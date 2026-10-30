@@ -24,6 +24,7 @@ const API_BASE = process.env.NEXT_PUBLIC_API_URL || "https://opensoft.aimar.clou
 
 interface POHeader {
   status: string
+  is_cancellable?: boolean
   fiscal_year: number
   company_code: string
   branch_code: string
@@ -60,6 +61,9 @@ interface POLineItem {
   engine_no?: string
   qty1: number
   qty2?: number
+  qr1?: number
+  qr2?: number
+  is_locked?: boolean
   unit_cost1: number
   unit_cost1_str?: string
   unit_cost2?: number
@@ -204,6 +208,7 @@ export default function APM120Page() {
       if (filterDateFrom) params.append("date_from", filterDateFrom)
       if (filterDateTo) params.append("date_to", filterDateTo)
       if (filterSearch) params.append("search", filterSearch)
+      if (filterAction) params.append("action_mode", filterAction)
       params.append("limit", String(pageSize))
       params.append("offset", String((page - 1) * pageSize))
 
@@ -290,6 +295,8 @@ export default function APM120Page() {
         const lines: POLineItem[] = rawLines.map((l: any, idx: number) => {
           const q1 = Number(l.qty1 !== undefined ? l.qty1 : (l.order_qty || 1))
           const q2 = Number(l.qty2 || 0)
+          const qr1 = Number(l.qr1 !== undefined ? l.qr1 : q1)
+          const qr2 = Number(l.qr2 !== undefined ? l.qr2 : q2)
           const u1 = Number(l.unit_cost1 !== undefined ? l.unit_cost1 : (l.unit_price || 0))
           const u2 = Number(l.unit_cost2 || 0)
           const amt = (q1 * u1 + q2 * u2 > 0) ? Math.round(((q1 * u1) + (q2 * u2)) * 100) / 100 : Number(l.amount || 0)
@@ -305,6 +312,9 @@ export default function APM120Page() {
             engine_no: (l.engine_no || "").trim(),
             qty1: q1,
             qty2: q2,
+            qr1: qr1,
+            qr2: qr2,
+            is_locked: l.is_locked,
             unit_cost1: u1,
             unit_cost1_str: formatCost(u1),
             unit_cost2: u2,
@@ -464,6 +474,13 @@ export default function APM120Page() {
     }
   }
 
+  // ── Condition Check for Cancellation (AS/400 APM120: Every item QO1=QR1 and QO2=QR2) ──
+  const isOrderCancellable = useMemo(() => {
+    if (orderStatus === "I") return false
+    if (lineItems.length === 0) return true
+    return lineItems.every(l => Number(l.qty1) === Number(l.qr1) && Number(l.qty2) === Number(l.qr2))
+  }, [orderStatus, lineItems])
+
   // ── Handle Action: Cancel Order (F4) ──
   const handleOpenCancelDialog = (targetPO?: POHeader) => {
     if (viewMode === "list") {
@@ -476,12 +493,20 @@ export default function APM120Page() {
         alert(`ใบสั่งซื้อ #${formatDocNo(poToCancel.order_no)} ได้ถูกยกเลิกไปแล้ว`)
         return
       }
+      if (poToCancel.is_cancellable === false) {
+        alert(`ไม่สามารถยกเลิกใบสั่งซื้อ #${formatDocNo(poToCancel.order_no)} ได้ เนื่องจากมีการรับสินค้าไปแล้วบางส่วนหรือทั้งหมด (เงื่อนไขการยกเลิกคือทุกรายการต้อง QO1=QR1 และ QO2=QR2)`)
+        return
+      }
       setTargetCancelOrder(poToCancel)
       setCancelModalOpen(true)
     } else {
       // Screen 2
       if (orderStatus === "I") {
         alert(`ใบสั่งซื้อ #${formatDocNo(orderNo)} ได้ถูกยกเลิกไปแล้ว`)
+        return
+      }
+      if (!isOrderCancellable) {
+        alert(`ไม่สามารถยกเลิกใบสั่งซื้อ #${formatDocNo(orderNo)} ได้ เนื่องจากมีการรับสินค้าไปแล้วบางส่วนหรือทั้งหมด (เงื่อนไขการยกเลิกคือทุกรายการต้อง QO1=QR1 และ QO2=QR2)`)
         return
       }
       setTargetCancelOrder({
@@ -1057,11 +1082,12 @@ export default function APM120Page() {
                   type="button"
                   variant="outline"
                   size="sm"
-                  disabled={orderStatus === "I"}
+                  disabled={orderStatus === "I" || !isOrderCancellable}
+                  title={!isOrderCancellable ? "ไม่สามารถยกเลิกได้ เนื่องจากมีการรับสินค้าไปแล้วบางส่วนหรือทั้งหมด (เงื่อนไขการยกเลิกคือทุกรายการต้อง QO1=QR1 และ QO2=QR2)" : "ขอยกเลิก (F4)"}
                   onClick={() => handleOpenCancelDialog()}
                   className={cn(
                     "text-xs h-8 px-4 flex items-center gap-1.5 font-medium",
-                    orderStatus === "I"
+                    orderStatus === "I" || !isOrderCancellable
                       ? "text-slate-400 border-slate-200 cursor-not-allowed"
                       : "text-rose-600 border-rose-300 hover:bg-rose-50"
                   )}
@@ -1552,11 +1578,12 @@ export default function APM120Page() {
                   type="button"
                   variant="outline"
                   size="sm"
-                  disabled={orderStatus === "I"}
+                  disabled={orderStatus === "I" || !isOrderCancellable}
+                  title={!isOrderCancellable ? "ไม่สามารถยกเลิกได้ เนื่องจากมีการรับสินค้าไปแล้วบางส่วนหรือทั้งหมด (เงื่อนไขการยกเลิกคือทุกรายการต้อง QO1=QR1 และ QO2=QR2)" : "ขอยกเลิก (F4)"}
                   onClick={() => handleOpenCancelDialog()}
                   className={cn(
                     "text-xs h-8 px-4 flex items-center gap-1.5 font-bold",
-                    orderStatus === "I"
+                    orderStatus === "I" || !isOrderCancellable
                       ? "text-slate-400 border-slate-200 cursor-not-allowed"
                       : "text-rose-600 border-rose-300 hover:bg-rose-50"
                   )}
