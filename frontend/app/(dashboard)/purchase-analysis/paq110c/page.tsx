@@ -582,10 +582,12 @@ export default function PAQ110CPage() {
   // ── 10. Enrich F3/F4 Items with Primary-Key Grouping & Cumulative Total on Last Row of Group ──
   const enrichedItems = useMemo(() => {
     if (activeTab !== "F3" && activeTab !== "F4") return items
+    // F3: Group by Product (Item Code within Vendor) so cumulative total sums at last row of each product
+    // F4: Group by Chassis / Frame No.
     const getGroupKey = (row: any) =>
       activeTab === "F4"
         ? String(row.frame_no || "").trim()
-        : String(row.vendor_code || "").trim()
+        : `${String(row.vendor_code || "").trim()}__${String(row.item_code || "").trim()}`
 
     const groupCostMap: Record<string, number> = {}
     const groupQty1Map: Record<string, number> = {}
@@ -634,7 +636,7 @@ export default function PAQ110CPage() {
 
     if (activeTab === "F3") {
       title = "รายการรับสินค้าตามเจ้าหนี้และสินค้า (F3)"
-      headers = ["#", "รหัสเจ้าหนี้", "ชื่อเจ้าหนี้การค้า", "รหัสสินค้า", "ชื่อสินค้า", "วันที่รับ", "ประเภทการรับ", "เลขที่ใบรับ", "เลขคัสซี / ตัวถัง", "สี", "จำนวนรับ #1", "จำนวนรับ #2", "มูลค่าต้นทุน (บาท)", "ยอดสะสมเจ้าหนี้ (บาท)"]
+      headers = ["#", "รหัสเจ้าหนี้", "ชื่อเจ้าหนี้การค้า", "รหัสสินค้า", "ชื่อสินค้า", "วันที่รับ", "ประเภทการรับ", "เลขที่ใบรับ", "เลขคัสซี / ตัวถัง", "สี", "จำนวนรับ #1", "จำนวนรับ #2", "มูลค่าต้นทุน (บาท)", "ยอดสะสมสินค้า (บาท)"]
       rows = enrichedItems.map((r, i) => [
         i + 1,
         r.is_first_of_date ? r.vendor_code : "",
@@ -1389,7 +1391,7 @@ export default function PAQ110CPage() {
               >
             {/* ═════════════════ F3 & F4: Received By Date / By Engine & Date (SFL03 / SFL04) ═════════════════ */}
             {(activeTab === "F3" || activeTab === "F4") && (
-              <Table className="w-full">
+              <Table containerClassName="overflow-visible" className="w-full">
                 <TableHeader className="sticky top-0 z-10 bg-slate-100 dark:bg-slate-800 border-b border-slate-300 dark:border-slate-700 shadow-sm">
                   <TableRow className="h-8 text-[11px] text-slate-700 dark:text-slate-300 font-semibold uppercase divide-x divide-slate-200 dark:divide-slate-700">
                     <TableHead className="py-1 px-1.5 w-10 text-center">#</TableHead>
@@ -1440,7 +1442,8 @@ export default function PAQ110CPage() {
                       const globalIdx = (page - 1) * effectivePageSize + idx + 1
                       const isFirstInGroup = Boolean(it.is_first_of_date)
                       const isLastInGroup = Boolean(it.is_last_of_date)
-                      const showGroupHeaderText = isFirstInGroup || idx === 0
+                      const isFirstOfVendor = idx === 0 || it.vendor_code !== paginatedItems[idx - 1]?.vendor_code
+                      const showGroupHeaderText = activeTab === "F4" ? (isFirstInGroup || idx === 0) : isFirstOfVendor
                       const isOddGroup = (it.date_group_index || 0) % 2 === 1
                       const groupBgClass = isOddGroup
                         ? "bg-rose-50/70 dark:bg-rose-950/30"
@@ -1622,7 +1625,7 @@ export default function PAQ110CPage() {
                               isLastInGroup
                                 ? activeTab === "F4"
                                   ? `ยอดรวมคัสซี ${it.frame_no} (${it.daily_count || 1} รายการ)`
-                                  : `ยอดรวมเจ้าหนี้ ${it.vendor_code} ${it.vendor_name || ""} (${it.daily_count || 1} รายการ)`
+                                  : `ยอดรวมสินค้า ${it.item_code} (${it.daily_count || 1} รายการ)`
                                 : undefined
                             }
                           >
@@ -1634,21 +1637,21 @@ export default function PAQ110CPage() {
                   )}
                 </TableBody>
                 {items.length > 0 && (
-                  <TableFooter className="sticky bottom-0 bg-slate-100 dark:bg-slate-800 border-t-2 border-slate-300 dark:border-slate-700 font-mono font-bold text-xs">
-                    <TableRow className="divide-x divide-slate-200 dark:divide-slate-700">
-                      <TableCell colSpan={8} className="text-right pr-4 font-sans text-slate-700 dark:text-slate-300">
+                  <TableFooter className="sticky bottom-0 z-20 shadow-md">
+                    <TableRow className="divide-x divide-slate-200 dark:divide-slate-700 bg-slate-100 dark:bg-slate-800 font-mono font-bold text-xs">
+                      <TableCell colSpan={8} className="sticky bottom-0 z-20 bg-slate-100 dark:bg-slate-800 border-t-2 border-slate-300 dark:border-slate-700 text-right pr-4 font-sans text-slate-700 dark:text-slate-300">
                         รวม (Total):
                       </TableCell>
-                      <TableCell className="text-right text-blue-700">
+                      <TableCell className="sticky bottom-0 z-20 bg-slate-100 dark:bg-slate-800 border-t-2 border-slate-300 dark:border-slate-700 text-right text-blue-700">
                         {Number(summaryMeta.total_qty1 || 0).toLocaleString()}
                       </TableCell>
-                      <TableCell className="text-right text-slate-600">
+                      <TableCell className="sticky bottom-0 z-20 bg-slate-100 dark:bg-slate-800 border-t-2 border-slate-300 dark:border-slate-700 text-right text-slate-600">
                         {Number(summaryMeta.total_qty2 || 0) > 0 ? Number(summaryMeta.total_qty2).toLocaleString() : ""}
                       </TableCell>
-                      <TableCell className="text-right text-rose-700 dark:text-rose-400">
+                      <TableCell className="sticky bottom-0 z-20 bg-slate-100 dark:bg-slate-800 border-t-2 border-slate-300 dark:border-slate-700 text-right text-rose-700 dark:text-rose-400">
                         {formatCurrency(summaryMeta.total_cost_amount || 0)}
                       </TableCell>
-                      <TableCell className="text-right text-emerald-700 dark:text-emerald-400 bg-emerald-50/80 dark:bg-emerald-950/40">
+                      <TableCell className="sticky bottom-0 z-20 bg-emerald-50 dark:bg-emerald-950/70 border-t-2 border-slate-300 dark:border-slate-700 text-right text-emerald-700 dark:text-emerald-400">
                         {formatCurrency(summaryMeta.total_cost_amount || 0)}
                       </TableCell>
                     </TableRow>
@@ -1659,7 +1662,7 @@ export default function PAQ110CPage() {
 
             {/* ═════════════════ F5, F6, F7: Monthly & Cumulative YTD Receipt (SFL05 / SFL06 / SFL07) ═════════════════ */}
             {(activeTab === "F5" || activeTab === "F6" || activeTab === "F7") && (
-              <Table>
+              <Table containerClassName="overflow-visible">
                 <TableHeader className="sticky top-0 z-10 bg-slate-100 dark:bg-slate-800 border-b border-slate-300 dark:border-slate-700 shadow-sm">
                   <TableRow className="h-8 text-[11px] text-slate-700 dark:text-slate-300 font-semibold uppercase divide-x divide-slate-200 dark:divide-slate-700">
                     <TableHead className="py-1 px-2 w-12 text-center">#</TableHead>
@@ -1774,24 +1777,24 @@ export default function PAQ110CPage() {
                   )}
                 </TableBody>
                 {items.length > 0 && (
-                  <TableFooter className="sticky bottom-0 bg-slate-100 dark:bg-slate-800 border-t-2 border-slate-300 font-mono font-bold text-xs">
-                    <TableRow className="divide-x divide-slate-200">
+                  <TableFooter className="sticky bottom-0 z-20 shadow-md">
+                    <TableRow className="divide-x divide-slate-200 dark:divide-slate-700 bg-slate-100 dark:bg-slate-800 font-mono font-bold text-xs">
                       <TableCell
                         colSpan={activeTab === "F5" || activeTab === "F7" ? 6 : 5}
-                        className="text-right pr-4 font-sans text-slate-700"
+                        className="sticky bottom-0 z-20 bg-slate-100 dark:bg-slate-800 border-t-2 border-slate-300 dark:border-slate-700 text-right pr-4 font-sans text-slate-700 dark:text-slate-300"
                       >
                         {activeTab === "F5" ? "รวมเจ้าหนี้ (Total/Vendor):" : activeTab === "F6" ? "รวมสินค้า (Total/Material):" : "รวมคัสซี (Total/Engine):"}
                       </TableCell>
-                      <TableCell className="text-right text-blue-700">
+                      <TableCell className="sticky bottom-0 z-20 bg-slate-100 dark:bg-slate-800 border-t-2 border-slate-300 dark:border-slate-700 text-right text-blue-700">
                         {Number(summaryMeta.total_mtd_qty1 || 0).toLocaleString()}
                       </TableCell>
-                      <TableCell className="text-right text-slate-600">
+                      <TableCell className="sticky bottom-0 z-20 bg-slate-100 dark:bg-slate-800 border-t-2 border-slate-300 dark:border-slate-700 text-right text-slate-600">
                         {Number(summaryMeta.total_mtd_qty2 || 0) > 0 ? Number(summaryMeta.total_mtd_qty2).toLocaleString() : ""}
                       </TableCell>
-                      <TableCell className="text-right text-slate-900">
+                      <TableCell className="sticky bottom-0 z-20 bg-slate-100 dark:bg-slate-800 border-t-2 border-slate-300 dark:border-slate-700 text-right text-slate-900 dark:text-slate-100">
                         {formatCurrency(summaryMeta.total_mtd_amount || 0)}
                       </TableCell>
-                      <TableCell className="text-right text-rose-700">
+                      <TableCell className="sticky bottom-0 z-20 bg-emerald-50 dark:bg-emerald-950/70 border-t-2 border-slate-300 dark:border-slate-700 text-right text-emerald-700 dark:text-emerald-400">
                         {formatCurrency(summaryMeta.total_ytd_amount || 0)}
                       </TableCell>
                     </TableRow>
