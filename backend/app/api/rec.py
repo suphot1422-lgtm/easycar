@@ -1347,7 +1347,7 @@ def get_paq110_inquiry(
             LEFT JOIN iszdta."BIKPM1" p ON TRIM(m."PRDMP3") = TRIM(p."ITNPM1")
             LEFT JOIN iszdta."BIKCDE" ic ON TRIM(ic."CIDCDE") = 'IC' AND TRIM(ic."CNOCDE") = TRIM(m."COLMP3")
             WHERE {where_clause}
-            ORDER BY TRIM(m."VNOMP3") ASC, m."DODMP3" ASC, m."DNOMP3" ASC, TRIM(m."DCDMP3") ASC, m."SEQMP3" ASC
+            ORDER BY TRIM(m."VNOMP3") ASC, TRIM(m."PRDMP3") ASC, m."DODMP3" ASC, m."DNOMP3" ASC, TRIM(m."DCDMP3") ASC, m."SEQMP3" ASC
             LIMIT :limit OFFSET :offset
         """)
         rows = db.execute(sql, p_f3).mappings().fetchall()
