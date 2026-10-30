@@ -1510,8 +1510,8 @@ def get_paq110_inquiry(
                 TRIM(m."ITNMP1") AS item_code,
                 COALESCE(NULLIF(TRIM(p."TN1PM1"), ''), TRIM(m."ITNMP1")) AS item_name,
                 COALESCE(NULLIF(TRIM(p."ITCPM1"), ''), '-') AS item_class,
-                COALESCE(NULLIF(TRIM(m."COLMP1"), ''), '-') AS color_code,
-                COALESCE(NULLIF(TRIM(ic."TNMCDE"), ''), TRIM(COALESCE(m."COLMP1", ''))) AS color_name,
+                '-' AS color_code,
+                '-' AS color_name,
                 SUM({m_q1}) AS mtd_qty1,
                 SUM({m_q2}) AS mtd_qty2,
                 SUM({m_c}) AS mtd_amount,
@@ -1521,9 +1521,8 @@ def get_paq110_inquiry(
             FROM iszdta."BIKMP1" m
             LEFT JOIN iszdta."BIKVM1" v ON TRIM(m."VNOMP1") = TRIM(v."VNOVM1")
             LEFT JOIN iszdta."BIKPM1" p ON TRIM(m."ITNMP1") = TRIM(p."ITNPM1")
-            LEFT JOIN iszdta."BIKCDE" ic ON TRIM(ic."CIDCDE") = 'IC' AND TRIM(ic."CNOCDE") = TRIM(m."COLMP1")
             WHERE {where_clause}
-            GROUP BY TRIM(m."VNOMP1"), TRIM(v."TNMVM1"), TRIM(m."ITNMP1"), TRIM(p."TN1PM1"), TRIM(p."ITCPM1"), TRIM(m."COLMP1"), TRIM(ic."TNMCDE")
+            GROUP BY TRIM(m."VNOMP1"), TRIM(v."TNMVM1"), TRIM(m."ITNMP1"), TRIM(p."TN1PM1"), TRIM(p."ITCPM1")
             HAVING SUM({y_c}) != 0 OR SUM({m_c}) != 0 OR SUM({m_q1}) != 0
             ORDER BY TRIM(m."VNOMP1") ASC, TRIM(m."ITNMP1") ASC
             LIMIT :limit OFFSET :offset
@@ -1587,8 +1586,8 @@ def get_paq110_inquiry(
                 TRIM(m."ITNMP1") AS item_code,
                 COALESCE(NULLIF(TRIM(p."TN1PM1"), ''), TRIM(m."ITNMP1")) AS item_name,
                 COALESCE(NULLIF(TRIM(p."ITCPM1"), ''), '-') AS item_class,
-                COALESCE(NULLIF(TRIM(m."COLMP1"), ''), '-') AS color_code,
-                COALESCE(NULLIF(TRIM(ic."TNMCDE"), ''), TRIM(COALESCE(m."COLMP1", ''))) AS color_name,
+                '-' AS color_code,
+                '-' AS color_name,
                 SUM({m_q1}) AS mtd_qty1,
                 SUM({m_q2}) AS mtd_qty2,
                 SUM({m_c}) AS mtd_amount,
@@ -1597,9 +1596,8 @@ def get_paq110_inquiry(
                 SUM({y_c}) AS ytd_amount
             FROM iszdta."BIKMP1" m
             LEFT JOIN iszdta."BIKPM1" p ON TRIM(m."ITNMP1") = TRIM(p."ITNPM1")
-            LEFT JOIN iszdta."BIKCDE" ic ON TRIM(ic."CIDCDE") = 'IC' AND TRIM(ic."CNOCDE") = TRIM(m."COLMP1")
             WHERE {where_clause}
-            GROUP BY TRIM(m."ITNMP1"), TRIM(p."TN1PM1"), TRIM(p."ITCPM1"), TRIM(m."COLMP1"), TRIM(ic."TNMCDE")
+            GROUP BY TRIM(m."ITNMP1"), TRIM(p."TN1PM1"), TRIM(p."ITCPM1")
             HAVING SUM({y_c}) != 0 OR SUM({m_c}) != 0 OR SUM({m_q1}) != 0
             ORDER BY TRIM(m."ITNMP1") ASC
             LIMIT :limit OFFSET :offset
@@ -1630,7 +1628,7 @@ def get_paq110_inquiry(
     # ══════════════════════════════════════════════════════════════════════════
     elif tab_upper == "F7":
         mm, yy = parse_paq_month_year(month_year)
-        conds = ['m."YARMP1" = :yy', 'm."SERMP1" IS NOT NULL', 'TRIM(m."SERMP1") != ''']
+        conds = ['m."YARMP1" = :yy', 'm."SERMP1" IS NOT NULL', "TRIM(m.\"SERMP1\") != ''"]
         p_f7: Dict[str, Any] = {"yy": yy, "limit": limit, "offset": offset}
         if company_code and company_code.strip() and company_code.strip().upper() != "ALL":
             conds.append('TRIM(m."CMPMP1") = :cmp')
@@ -1671,8 +1669,8 @@ def get_paq110_inquiry(
                 TRIM(m."ITNMP1") AS item_code,
                 COALESCE(NULLIF(TRIM(p."TN1PM1"), ''), TRIM(m."ITNMP1")) AS item_name,
                 COALESCE(NULLIF(TRIM(p."ITCPM1"), ''), '-') AS item_class,
-                COALESCE(NULLIF(TRIM(m."COLMP1"), ''), '-') AS color_code,
-                COALESCE(NULLIF(TRIM(ic."TNMCDE"), ''), TRIM(COALESCE(m."COLMP1", ''))) AS color_name,
+                '-' AS color_code,
+                '-' AS color_name,
                 TRIM(m."VNOMP1") AS vendor_code,
                 COALESCE(NULLIF(TRIM(v."TNMVM1"), ''), TRIM(m."VNOMP1")) AS vendor_name,
                 SUM({m_q1}) AS mtd_qty1,
@@ -1685,9 +1683,8 @@ def get_paq110_inquiry(
             LEFT JOIN iszdta."BIKSTY" s ON TRIM(m."SERMP1") = TRIM(s."SERSTY")
             LEFT JOIN iszdta."BIKVM1" v ON TRIM(m."VNOMP1") = TRIM(v."VNOVM1")
             LEFT JOIN iszdta."BIKPM1" p ON TRIM(m."ITNMP1") = TRIM(p."ITNPM1")
-            LEFT JOIN iszdta."BIKCDE" ic ON TRIM(ic."CIDCDE") = 'IC' AND TRIM(ic."CNOCDE") = TRIM(m."COLMP1")
             WHERE {where_clause}
-            GROUP BY TRIM(m."SERMP1"), TRIM(s."SNOSTY"), TRIM(m."ITNMP1"), TRIM(p."TN1PM1"), TRIM(p."ITCPM1"), TRIM(m."COLMP1"), TRIM(ic."TNMCDE"), TRIM(m."VNOMP1"), TRIM(v."TNMVM1")
+            GROUP BY TRIM(m."SERMP1"), TRIM(s."SNOSTY"), TRIM(m."ITNMP1"), TRIM(p."TN1PM1"), TRIM(p."ITCPM1"), TRIM(m."VNOMP1"), TRIM(v."TNMVM1")
             HAVING SUM({y_c}) != 0 OR SUM({m_c}) != 0 OR SUM({m_q1}) != 0
             ORDER BY TRIM(m."SERMP1") ASC, TRIM(m."ITNMP1") ASC
             LIMIT :limit OFFSET :offset
@@ -1803,11 +1800,11 @@ def get_paq110_inquiry(
             "last_year": f"20{last_yy:02d}",
             "total": 12,
             "tot_cur_qty1": tot_cur_q1,
-            "tot_cur_qty2": tot_cur_qty2,
+            "tot_cur_qty2": tot_cur_q2,
             "tot_cur_cost": round(tot_cur_cost, 2),
             "tot_last_qty1": tot_las_q1,
             "tot_last_qty2": tot_las_q2,
-            "tot_last_cost": round(tot_last_cost, 2),
+            "tot_last_cost": round(tot_las_cost, 2),
             "items": items,
         }
 
