@@ -585,7 +585,7 @@ export default function PAQ110CPage() {
     const getGroupKey = (row: any) =>
       activeTab === "F4"
         ? String(row.frame_no || "").trim()
-        : String(row.doc_date || row.doc_date_formatted || "")
+        : String(row.vendor_code || "").trim()
 
     const groupCostMap: Record<string, number> = {}
     const groupQty1Map: Record<string, number> = {}
@@ -633,15 +633,15 @@ export default function PAQ110CPage() {
     let title = `สอบถามข้อมูลระบบวิเคราะห์การรับสินค้า (${activeTab})`
 
     if (activeTab === "F3") {
-      title = "รายการรับสินค้าตามวันที่ (F3)"
-      headers = ["#", "วันที่รับ", "ประเภทการรับ", "เลขที่ใบรับ", "รหัสเจ้าหนี้", "ชื่อเจ้าหนี้การค้า", "เลขคัสซี / ตัวถัง", "รหัสสินค้า - ชื่อสินค้า", "สี", "จำนวนรับ #1", "จำนวนรับ #2", "มูลค่าต้นทุน (บาท)", "ยอดสะสมรายวัน (บาท)"]
+      title = "รายการรับสินค้าตามเจ้าหนี้และวันที่ (F3)"
+      headers = ["#", "รหัสเจ้าหนี้", "ชื่อเจ้าหนี้การค้า", "วันที่รับ", "ประเภทการรับ", "เลขที่ใบรับ", "เลขคัสซี / ตัวถัง", "รหัสสินค้า - ชื่อสินค้า", "สี", "จำนวนรับ #1", "จำนวนรับ #2", "มูลค่าต้นทุน (บาท)", "ยอดสะสมเจ้าหนี้ (บาท)"]
       rows = enrichedItems.map((r, i) => [
         i + 1,
-        r.is_first_of_date ? r.doc_date_formatted || "-" : "",
+        r.is_first_of_date ? r.vendor_code : "",
+        r.is_first_of_date ? r.vendor_name : "",
+        r.doc_date_formatted || "-",
         r.doc_type_label || r.doc_code,
         r.doc_no_formatted || r.doc_no,
-        r.vendor_code,
-        r.vendor_name,
         r.frame_no || "-",
         `${r.item_code} - ${r.item_name}`,
         r.color_name || r.color_code || "-",
@@ -1402,10 +1402,10 @@ export default function PAQ110CPage() {
                       </>
                     ) : (
                       <>
+                        <TableHead className="py-1 px-2.5 min-w-[180px]">เจ้าหนี้ / ผู้จำหน่าย</TableHead>
                         <TableHead className="py-1 px-2.5 w-24 text-center">วันที่รับ</TableHead>
                         <TableHead className="py-1 px-2 w-24 text-center">ประเภทการรับ</TableHead>
                         <TableHead className="py-1 px-2.5 w-24 text-center">เลขที่ใบรับ</TableHead>
-                        <TableHead className="py-1 px-2.5 w-24 text-center">รหัสเจ้าหนี้</TableHead>
                         <TableHead className="py-1 px-2.5 min-w-[165px]">เลขคัสซี / ตัวถัง</TableHead>
                       </>
                     )}
@@ -1512,8 +1512,26 @@ export default function PAQ110CPage() {
                             </>
                           ) : (
                             <>
-                              <TableCell className="text-center font-bold text-slate-900 dark:text-slate-100">
-                                {showGroupHeaderText ? it.doc_date_formatted || "-" : ""}
+                              <TableCell className="font-bold text-slate-900 dark:text-slate-100 whitespace-nowrap">
+                                {showGroupHeaderText ? (
+                                  <button
+                                    type="button"
+                                    onClick={(e) => {
+                                      e.stopPropagation()
+                                      handleDrillDownVendor(it.vendor_code, it.vendor_name, "F5")
+                                    }}
+                                    className="text-blue-700 dark:text-blue-400 hover:underline cursor-pointer text-left"
+                                    title={`คลิกดูยอดรับสะสมเจ้าหนี้ ${it.vendor_code} (${it.vendor_name}) ในหน้า F5`}
+                                  >
+                                    <span className="font-mono">{it.vendor_code}</span>
+                                    {it.vendor_name ? ` — ${it.vendor_name}` : ""}
+                                  </button>
+                                ) : (
+                                  ""
+                                )}
+                              </TableCell>
+                              <TableCell className="text-center font-medium text-slate-800 dark:text-slate-200">
+                                {it.doc_date_formatted || "-"}
                               </TableCell>
                               <TableCell className="text-center font-sans">
                                 {renderDocTypeBadge(it.doc_code, it.doc_type_label)}
@@ -1529,19 +1547,6 @@ export default function PAQ110CPage() {
                                   title="คลิกเพื่อดูรายละเอียดใบรับสินค้า"
                                 >
                                   {it.doc_no_formatted || String(it.doc_no || "").padStart(6, "0")}
-                                </button>
-                              </TableCell>
-                              <TableCell className="text-center">
-                                <button
-                                  type="button"
-                                  onClick={(e) => {
-                                    e.stopPropagation()
-                                    handleDrillDownVendor(it.vendor_code, it.vendor_name, "F5")
-                                  }}
-                                  className="font-bold text-blue-700 dark:text-blue-400 hover:underline cursor-pointer"
-                                  title={`คลิกดูยอดรับสะสมเจ้าหนี้ ${it.vendor_code} (${it.vendor_name}) ในหน้า F5`}
-                                >
-                                  {it.vendor_code}
                                 </button>
                               </TableCell>
                               <TableCell className="text-slate-800 dark:text-slate-200 font-medium">
@@ -1598,7 +1603,7 @@ export default function PAQ110CPage() {
                               isLastInGroup
                                 ? activeTab === "F4"
                                   ? `ยอดรวมคัสซี ${it.frame_no} (${it.daily_count || 1} รายการ)`
-                                  : `ยอดรวมประจำวันที่ ${it.doc_date_formatted} (${it.daily_count || 1} รายการ)`
+                                  : `ยอดรวมเจ้าหนี้ ${it.vendor_code} ${it.vendor_name || ""} (${it.daily_count || 1} รายการ)`
                                 : undefined
                             }
                           >
