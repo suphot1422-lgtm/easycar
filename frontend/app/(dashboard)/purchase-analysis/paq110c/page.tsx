@@ -156,6 +156,10 @@ export default function PAQ110CPage() {
   const [criteriaProductName, setCriteriaProductName] = useState("")
   const [criteriaFrame, setCriteriaFrame] = useState("")
 
+  const lastSearchedVendorRef = useRef<string>("")
+  const lastSearchedProductRef = useRef<string>("")
+  const lastSearchedFrameRef = useRef<string>("")
+
   // ── 4. Data & Pagination States ──
   const [loading, setLoading] = useState(false)
   const [items, setItems] = useState<any[]>([])
@@ -338,6 +342,9 @@ export default function PAQ110CPage() {
     setCriteriaProductCode("")
     setCriteriaProductName("")
     setCriteriaFrame("")
+    lastSearchedVendorRef.current = ""
+    lastSearchedProductRef.current = ""
+    lastSearchedFrameRef.current = ""
     setPreviousTab(null)
     setActiveTab(null)
     setItems([])
@@ -411,31 +418,43 @@ export default function PAQ110CPage() {
   const handleSelectVendorFromModal = (v: VendorLookupItem) => {
     setCriteriaVendorCode(v.vendor_code)
     setCriteriaVendorName(v.vendor_name)
+    lastSearchedVendorRef.current = v.vendor_code.trim().toUpperCase()
     setIsVendorModalOpen(false)
     if (activeTab) {
       fetchInquiryData(activeTab, { vendorCode: v.vendor_code })
     }
   }
 
-  const handleLookupVendorByCode = async (code: string) => {
-    if (!code.trim()) {
+  const handleLookupVendorByCode = async (code: string, executeSearch = true) => {
+    const cleanCode = code.trim().toUpperCase()
+    if (!cleanCode) {
       setCriteriaVendorName("")
+      if (executeSearch && activeTab) {
+        fetchInquiryData(activeTab, { vendorCode: "" })
+      }
       return
     }
     try {
-      const res = await fetch(`${API_BASE}/api/v1/rec/paq110?tab=F1&search=${encodeURIComponent(code.trim())}&limit=5`)
+      const res = await fetch(`${API_BASE}/api/v1/rec/paq110?tab=F1&search=${encodeURIComponent(cleanCode)}&limit=5`)
       if (res.ok) {
         const data = await res.json()
         const exact = (data.items || []).find(
-          (v: VendorLookupItem) => v.vendor_code.toUpperCase() === code.trim().toUpperCase()
+          (v: VendorLookupItem) => v.vendor_code.toUpperCase() === cleanCode
         ) || data.items?.[0]
         if (exact) {
           setCriteriaVendorCode(exact.vendor_code)
-          setCriteriaVendorName(exact.vendor_name)
+          setCriteriaVendorName(exact.vendor_name || "")
+        } else {
+          setCriteriaVendorName("")
         }
       }
     } catch (e) {
       console.error("Vendor code lookup failed", e)
+    }
+    if (executeSearch) {
+      const targetTab = activeTab || "F3"
+      if (!activeTab) setActiveTab(targetTab)
+      fetchInquiryData(targetTab, { vendorCode: cleanCode })
     }
   }
 
@@ -460,31 +479,43 @@ export default function PAQ110CPage() {
   const handleSelectProductFromModal = (p: ProductLookupItem) => {
     setCriteriaProductCode(p.item_code)
     setCriteriaProductName(p.item_name)
+    lastSearchedProductRef.current = p.item_code.trim().toUpperCase()
     setIsProductModalOpen(false)
     if (activeTab) {
       fetchInquiryData(activeTab, { productCode: p.item_code })
     }
   }
 
-  const handleLookupProductByCode = async (code: string) => {
-    if (!code.trim()) {
+  const handleLookupProductByCode = async (code: string, executeSearch = true) => {
+    const cleanCode = code.trim().toUpperCase()
+    if (!cleanCode) {
       setCriteriaProductName("")
+      if (executeSearch && activeTab) {
+        fetchInquiryData(activeTab, { productCode: "" })
+      }
       return
     }
     try {
-      const res = await fetch(`${API_BASE}/api/v1/rec/paq110?tab=F2&search=${encodeURIComponent(code.trim())}&limit=5`)
+      const res = await fetch(`${API_BASE}/api/v1/rec/paq110?tab=F2&search=${encodeURIComponent(cleanCode)}&limit=5`)
       if (res.ok) {
         const data = await res.json()
         const exact = (data.items || []).find(
-          (p: ProductLookupItem) => p.item_code.toUpperCase() === code.trim().toUpperCase()
+          (p: ProductLookupItem) => p.item_code.toUpperCase() === cleanCode
         ) || data.items?.[0]
         if (exact) {
           setCriteriaProductCode(exact.item_code)
-          setCriteriaProductName(exact.item_name)
+          setCriteriaProductName(exact.item_name || "")
+        } else {
+          setCriteriaProductName("")
         }
       }
     } catch (e) {
       console.error("Product code lookup failed", e)
+    }
+    if (executeSearch) {
+      const targetTab = activeTab || "F3"
+      if (!activeTab) setActiveTab(targetTab)
+      fetchInquiryData(targetTab, { productCode: cleanCode })
     }
   }
 
@@ -508,11 +539,46 @@ export default function PAQ110CPage() {
 
   const handleSelectChassisFromModal = (c: ChassisLookupItem) => {
     setCriteriaFrame(c.frame_no)
+    lastSearchedFrameRef.current = c.frame_no.trim().toUpperCase()
     setIsChassisModalOpen(false)
     if (activeTab) {
       fetchInquiryData(activeTab, { frameNo: c.frame_no })
     }
   }
+
+  // ── Auto-search on typing complete (450ms debounce) for Vendor, Product, and Chassis ──
+  useEffect(() => {
+    if (!activeTab) return
+    const clean = criteriaProductCode.trim().toUpperCase()
+    if (clean === lastSearchedProductRef.current) return
+    const timer = setTimeout(() => {
+      lastSearchedProductRef.current = clean
+      handleLookupProductByCode(clean, true)
+    }, 450)
+    return () => clearTimeout(timer)
+  }, [criteriaProductCode, activeTab])
+
+  useEffect(() => {
+    if (!activeTab) return
+    const clean = criteriaVendorCode.trim().toUpperCase()
+    if (clean === lastSearchedVendorRef.current) return
+    const timer = setTimeout(() => {
+      lastSearchedVendorRef.current = clean
+      handleLookupVendorByCode(clean, true)
+    }, 450)
+    return () => clearTimeout(timer)
+  }, [criteriaVendorCode, activeTab])
+
+  useEffect(() => {
+    if (!activeTab) return
+    const clean = criteriaFrame.trim().toUpperCase()
+    if (clean === lastSearchedFrameRef.current) return
+    const timer = setTimeout(() => {
+      lastSearchedFrameRef.current = clean
+      fetchInquiryData(activeTab, { frameNo: clean })
+    }, 450)
+    return () => clearTimeout(timer)
+  }, [criteriaFrame, activeTab])
 
   // ── 9. Global Keyboard Shortcuts (F1 - F14) ──
   useEffect(() => {
@@ -1140,16 +1206,27 @@ export default function PAQ110CPage() {
                   onChange={(e) => {
                     const val = e.target.value.toUpperCase()
                     setCriteriaVendorCode(val)
-                    if (!val.trim()) setCriteriaVendorName("")
+                    if (!val.trim()) {
+                      setCriteriaVendorName("")
+                      if (lastSearchedVendorRef.current !== "") {
+                        lastSearchedVendorRef.current = ""
+                        fetchInquiryData(activeTab, { vendorCode: "" })
+                      }
+                    }
                   }}
                   onBlur={() => {
-                    if (criteriaVendorCode.trim()) handleLookupVendorByCode(criteriaVendorCode)
+                    const clean = criteriaVendorCode.trim().toUpperCase()
+                    if (clean !== lastSearchedVendorRef.current) {
+                      lastSearchedVendorRef.current = clean
+                      handleLookupVendorByCode(clean, true)
+                    }
                   }}
                   onKeyDown={(e) => {
                     if (e.key === "Enter") {
                       e.preventDefault()
-                      if (criteriaVendorCode.trim()) handleLookupVendorByCode(criteriaVendorCode)
-                      handleExecuteSearch()
+                      const clean = criteriaVendorCode.trim().toUpperCase()
+                      lastSearchedVendorRef.current = clean
+                      handleLookupVendorByCode(clean, true)
                     }
                   }}
                   onFocus={(e) => e.target.select()}
@@ -1167,6 +1244,7 @@ export default function PAQ110CPage() {
                     onClick={() => {
                       setCriteriaVendorCode("")
                       setCriteriaVendorName("")
+                      lastSearchedVendorRef.current = ""
                       fetchInquiryData(activeTab, { vendorCode: "" })
                     }}
                     className="text-slate-400 hover:text-rose-600 p-1 shrink-0"
@@ -1200,16 +1278,27 @@ export default function PAQ110CPage() {
                   onChange={(e) => {
                     const val = e.target.value.toUpperCase()
                     setCriteriaProductCode(val)
-                    if (!val.trim()) setCriteriaProductName("")
+                    if (!val.trim()) {
+                      setCriteriaProductName("")
+                      if (lastSearchedProductRef.current !== "") {
+                        lastSearchedProductRef.current = ""
+                        fetchInquiryData(activeTab, { productCode: "" })
+                      }
+                    }
                   }}
                   onBlur={() => {
-                    if (criteriaProductCode.trim()) handleLookupProductByCode(criteriaProductCode)
+                    const clean = criteriaProductCode.trim().toUpperCase()
+                    if (clean !== lastSearchedProductRef.current) {
+                      lastSearchedProductRef.current = clean
+                      handleLookupProductByCode(clean, true)
+                    }
                   }}
                   onKeyDown={(e) => {
                     if (e.key === "Enter") {
                       e.preventDefault()
-                      if (criteriaProductCode.trim()) handleLookupProductByCode(criteriaProductCode)
-                      handleExecuteSearch()
+                      const clean = criteriaProductCode.trim().toUpperCase()
+                      lastSearchedProductRef.current = clean
+                      handleLookupProductByCode(clean, true)
                     }
                   }}
                   onFocus={(e) => e.target.select()}
@@ -1227,6 +1316,7 @@ export default function PAQ110CPage() {
                     onClick={() => {
                       setCriteriaProductCode("")
                       setCriteriaProductName("")
+                      lastSearchedProductRef.current = ""
                       fetchInquiryData(activeTab, { productCode: "" })
                     }}
                     className="text-slate-400 hover:text-rose-600 p-1 shrink-0"
@@ -1257,9 +1347,28 @@ export default function PAQ110CPage() {
               <div className="relative w-full">
                 <Input
                   value={criteriaFrame}
-                  onChange={(e) => setCriteriaFrame(e.target.value.toUpperCase())}
+                  onChange={(e) => {
+                    const val = e.target.value.toUpperCase()
+                    setCriteriaFrame(val)
+                    if (!val.trim() && lastSearchedFrameRef.current !== "") {
+                      lastSearchedFrameRef.current = ""
+                      fetchInquiryData(activeTab, { frameNo: "" })
+                    }
+                  }}
+                  onBlur={() => {
+                    const clean = criteriaFrame.trim().toUpperCase()
+                    if (clean !== lastSearchedFrameRef.current) {
+                      lastSearchedFrameRef.current = clean
+                      fetchInquiryData(activeTab, { frameNo: clean })
+                    }
+                  }}
                   onKeyDown={(e) => {
-                    if (e.key === "Enter") handleExecuteSearch()
+                    if (e.key === "Enter") {
+                      e.preventDefault()
+                      const clean = criteriaFrame.trim().toUpperCase()
+                      lastSearchedFrameRef.current = clean
+                      fetchInquiryData(activeTab, { frameNo: clean })
+                    }
                   }}
                   onFocus={(e) => e.target.select()}
                   maxLength={20}
@@ -1270,6 +1379,7 @@ export default function PAQ110CPage() {
                     type="button"
                     onClick={() => {
                       setCriteriaFrame("")
+                      lastSearchedFrameRef.current = ""
                       fetchInquiryData(activeTab, { frameNo: "" })
                     }}
                     className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-rose-600"
