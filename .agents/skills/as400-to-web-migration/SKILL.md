@@ -162,3 +162,39 @@ graph TD
 | **15** | กำหนดวันที่บันทึกข้อมูล | `SSM110C`<br>`SSM110`<br>`SSM110S` | CL: `ISZLIB/QCLSRC(SSM110C)`<br>RPG: `ISZLIB/RPGSRC(SSM110)`<br>DSPF: `ISZLIB/SETSRC(SSM110S)` | PF: `BIKCDE`<br>PG: `iszdta.BIKCDE` | **Key fields:** `CDECDE` = 'DA' (Lock Date config category), `CODCDE` = Branch/Sub Code, `DESCDE` = Lock Date value | กำหนดวันล็อกโพสต์/ปิดบันทึกระบบย่อย (ใช้ตรรกะร่วมกับ SSM110) |
 | **22** | ไปหน้าจอพิมพ์รายงาน | - | PRTFs: `ISZLIB/SETSRC(SSR110P)` ถึง `SETSRC(SSR230P)` | PF: ตารางต่างๆ<br>PG: schema `iszdta` | **Key fields:** พารามิเตอร์เงื่อนไขรายงาน (Company, Branch, Year, etc.) ดึงข้อมูลจากตารางตั้งค่าระบบที่เกี่ยวข้องมาออกรายงาน | หน้ารวมสำหรับเลือกพรีวิวพิมพ์และส่งออกรายงานทั้งหมดในโมดูล |
 | **99** | กลับสู่หน้าจอหลัก | - | - | - | - | ย้อนกลับสู่เมนูหลักภายนอกระบบงาน |
+
+---
+
+## 🏛️ 7. พิมพ์เขียวธุรกรรมมาตรฐาน 5 เสาหลัก (Universal AS/400 Transaction Master Blueprint)
+
+เมื่อสร้างหรือแก้ไขโมดูลธุรกรรม (Transaction / Voucher / Order Entry) เช่น APM110, APM130, CRM, ICM, APM ต้องปฏิบัติตาม 5 เสาหลักนี้อย่างเคร่งครัด:
+
+1. **Detail Table is Single Source of Truth**:
+   - ตารางรายการย่อย (`BIKOM3`, `BIKMP3`, `BIKAP2`, `BIKRT4`) คือแหล่งข้อมูลจริงเพียงหนึ่งเดียวของยอดเงินรวม, จำนวนรวม, สถานะค้างรับ/ตัดรับ, และสิทธิ์ยกเลิก
+   - ตารางหัวเอกสาร (`BIKOT3`, `BIKMP4`, `BIKAP1`, `BIKRT1`) เป็นเพียง Snapshot / Backup Header ห้ามนำยอด `QR` หรือสถานะจากหัวเอกสารมาตัดสินทางตรรกะ
+2. **Strict Single-Case QO/QR Guard**:
+   - ใช้กฎเคสเดียวตัดสิทธิ์แบบ AS/400 RPG Early Exit:
+     > **"ถ้าเจอรายการใดในตารางย่อยที่มี `QO1 != QR1` หรือ `QO2 != QR2` แม้แต่รายการเดียว $\rightarrow$ ถือว่าตกสิทธิ์ (ยกเลิกไม่ได้ / รับสินค้าไปแล้ว)"**
+   - ใน SQL:
+     ```sql
+     NOT EXISTS (
+         SELECT 1 FROM [item_table] item
+         WHERE item.doc_no = header.doc_no
+           AND (COALESCE(item.QO1, 0) != COALESCE(item.QR1, 0) 
+             OR COALESCE(item.QO2, 0) != COALESCE(item.QR2, 0))
+     )
+     ```
+   - ตอนสร้างเอกสารใหม่ (`Create / F1`): บันทึกค่าเริ่มต้น `QR1 = QO1` และ `QR2 = QO2` เสมอ (ค้างรับ 100%)
+3. **Monthly Numbering via BIKNB1**:
+   - ห้ามใช้ `SELECT MAX + 1` จากตารางธุรกรรมเด็ดขาด
+   - ดึงจากตารางคุมเลข `iszdta."BIKNB1"` ตามคอลัมน์ของเดือนนั้น (`N01NB1`..`N12NB1`) ตามเงื่อนไข `CMPNB1`, `BRNNB1`, `DCDNB1`, `YARNB1`
+   - จัดรูปแบบ 6 หลัก เช่น เอกสารเดือน 10 เป็น `100001` - `109999` และอัปเดตกลับเข้า `BIKNB1` ทันที
+4. **Standard 4-Endpoint Backend Architecture**:
+   - `GET /orders` — หน้ารายการหลัก (`GROUP BY` 1 เอกสาร = 1 แถว, `po_status` OUTSTANDING / RECEIVED, `is_cancellable`)
+   - `GET /orders/{doc_no}` — ดึงหัวเอกสาร + รายการย่อยทั้งหมด พร้อมเช็ค `is_locked` รายบรรทัด (`QO != QR`)
+   - `POST /orders` — บันทึกสร้างใหม่/แก้ไข (Insert หัวเอกสาร + Insert รายการย่อยทั้งหมดใน `db.begin()`)
+   - `POST /orders/{doc_no}/cancel` — กดยกเลิก (ตรวจสอบกฎเคสเดียวจากตารางย่อย ถ้าผ่านให้อัปเดต `STS = 'I'`)
+5. **Screen-Fit UI & Line Locking**:
+   - หน้าตารางหลัก (`Screen 1`): คอลัมน์ลำดับ `#` ➔ `สถานะ (ปกติ/ยกเลิก)` ➔ `เลขที่เอกสาร` ➔ `วันที่` ➔ `แผนก` ➔ `คู่ค้า` ➔ `ยอดเงิน` ➔ `การจัดการ`. ปุ่ม `+ เพิ่มเอกสาร (F1)` อยู่หน้า `ออก (F3)` ทางขวาล่างเสมอ. รองรับ Double-Click.
+   - หน้าฟอร์มบันทึก (`Screen 2`): ช่องกรอกสูง `h-7 / 28px`. ตารางรายการมีแถวว่างบรรทัดที่ 1 รอเสมอ (ห้ามมี empty state คั่น). บรรทัดที่รับของแล้ว (`QO != QR`) แสดงตัวหนังสือสีแดงเข้มและล็อก No Active (`disabled`). สรุปยอดก่อน VAT, VAT 7%, ยอดสุทธิชัดเจน.
+
