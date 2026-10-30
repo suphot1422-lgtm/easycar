@@ -1468,51 +1468,71 @@ def get_paq110_inquiry(
         }
 
     # ══════════════════════════════════════════════════════════════════════════
-    # F5: SFL05 — Receipt By Vendor (ยอดรับตามเจ้าหนี้: เดือนนี้ vs สะสม YTD)
+    # F5: SFL05 — Receipt By Vendor (ยอดรับตามเจ้าหนี้: BIKMP1)
     # ══════════════════════════════════════════════════════════════════════════
     elif tab_upper == "F5":
         mm, yy = parse_paq_month_year(month_year)
-        where_clause, p_f5 = build_mp3_filters(use_date_range=False)
-        p_f5["m_start"] = int(f"{yy:02d}{mm:02d}01")
-        p_f5["m_end"] = int(f"{yy:02d}{mm:02d}31")
-        p_f5["y_start"] = int(f"{yy:02d}0101")
-        p_f5["y_end"] = int(f"{yy:02d}{mm:02d}31")
+        conds = ['m."YARMP1" = :yy']
+        p_f5: Dict[str, Any] = {"yy": yy, "limit": limit, "offset": offset}
+        if company_code and company_code.strip() and company_code.strip().upper() != "ALL":
+            conds.append('TRIM(m."CMPMP1") = :cmp')
+            p_f5["cmp"] = company_code.strip()
+        if branch_code and branch_code.strip() and branch_code.strip().upper() != "ALL":
+            conds.append('TRIM(m."BRNMP1") = :brn')
+            p_f5["brn"] = branch_code.strip()
+        if vendor_code and vendor_code.strip():
+            conds.append('TRIM(m."VNOMP1") ILIKE :vno')
+            p_f5["vno"] = f"%{vendor_code.strip()}%"
+        if product_code and product_code.strip():
+            conds.append('TRIM(m."ITNMP1") ILIKE :prd')
+            p_f5["prd"] = f"%{product_code.strip()}%"
+        if search and search.strip():
+            conds.append('(TRIM(m."VNOMP1") ILIKE :s OR TRIM(COALESCE(v."TNMVM1", '')) ILIKE :s OR TRIM(m."ITNMP1") ILIKE :s OR TRIM(COALESCE(p."TN1PM1", '')) ILIKE :s)')
+            p_f5["s"] = f"%{search.strip()}%"
+
+        where_clause = " AND ".join(conds)
+
+        m_q1 = f'COALESCE(m."Q{mm:02d}MP1", 0) - COALESCE(m."R{mm:02d}MP1", 0)'
+        m_q2 = f'COALESCE(m."Q{mm+12:02d}MP1", 0) - COALESCE(m."R{mm+12:02d}MP1", 0)'
+        m_c = f'COALESCE(m."C{mm:02d}MP1", 0) - COALESCE(m."T{mm:02d}MP1", 0)'
+
+        y_q1_terms = [f'(COALESCE(m."Q{i:02d}MP1", 0) - COALESCE(m."R{i:02d}MP1", 0))' for i in range(1, mm + 1)]
+        y_q1 = " + ".join(y_q1_terms)
+        y_q2_terms = [f'(COALESCE(m."Q{i+12:02d}MP1", 0) - COALESCE(m."R{i+12:02d}MP1", 0))' for i in range(1, mm + 1)]
+        y_q2 = " + ".join(y_q2_terms)
+        y_c_terms = [f'(COALESCE(m."C{i:02d}MP1", 0) - COALESCE(m."T{i:02d}MP1", 0))' for i in range(1, mm + 1)]
+        y_c = " + ".join(y_c_terms)
 
         sql = text(f"""
             SELECT
-                TRIM(m."VNOMP3") AS vendor_code,
-                COALESCE(NULLIF(TRIM(v."TNMVM1"), ''), TRIM(m."VNOMP3")) AS vendor_name,
+                TRIM(m."VNOMP1") AS vendor_code,
+                COALESCE(NULLIF(TRIM(v."TNMVM1"), ''), TRIM(m."VNOMP1")) AS vendor_name,
+                TRIM(m."ITNMP1") AS item_code,
+                COALESCE(NULLIF(TRIM(p."TN1PM1"), ''), TRIM(m."ITNMP1")) AS item_name,
                 COALESCE(NULLIF(TRIM(p."ITCPM1"), ''), '-') AS item_class,
-                TRIM(m."PRDMP3") AS item_code,
-                TRIM(COALESCE(m."COLMP3", '')) AS color_code,
-                COALESCE(NULLIF(TRIM(ic."TNMCDE"), ''), TRIM(COALESCE(m."COLMP3", ''))) AS color_name,
-                COALESCE(NULLIF(TRIM(p."TN1PM1"), ''), TRIM(m."PRDMP3")) AS item_name,
-                COALESCE(SUM(CASE WHEN m."DODMP3" BETWEEN :m_start AND :m_end
-                    THEN (CASE WHEN TRIM(m."DCDMP3") IN ('251','253','254') THEN -1 ELSE 1 END) * COALESCE(m."QR1MP3", 0)
-                    ELSE 0 END), 0) AS mtd_qty1,
-                COALESCE(SUM(CASE WHEN m."DODMP3" BETWEEN :m_start AND :m_end
-                    THEN (CASE WHEN TRIM(m."DCDMP3") IN ('251','253','254') THEN -1 ELSE 1 END) * COALESCE(m."QR2MP3", 0)
-                    ELSE 0 END), 0) AS mtd_qty2,
-                COALESCE(SUM(CASE WHEN m."DODMP3" BETWEEN :m_start AND :m_end
-                    THEN (CASE WHEN TRIM(m."DCDMP3") IN ('251','253','254') THEN -1 ELSE 1 END) * (COALESCE(m."AT1MP3", 0) + COALESCE(m."AT2MP3", 0))
-                    ELSE 0 END), 0) AS mtd_amount,
-                COALESCE(SUM(CASE WHEN m."DODMP3" BETWEEN :y_start AND :y_end
-                    THEN (CASE WHEN TRIM(m."DCDMP3") IN ('251','253','254') THEN -1 ELSE 1 END) * COALESCE(m."QR1MP3", 0)
-                    ELSE 0 END), 0) AS ytd_qty1,
-                COALESCE(SUM(CASE WHEN m."DODMP3" BETWEEN :y_start AND :y_end
-                    THEN (CASE WHEN TRIM(m."DCDMP3") IN ('251','253','254') THEN -1 ELSE 1 END) * (COALESCE(m."AT1MP3", 0) + COALESCE(m."AT2MP3", 0))
-                    ELSE 0 END), 0) AS ytd_amount
-            FROM iszdta."BIKMP3" m
-            LEFT JOIN iszdta."BIKVM1" v ON TRIM(m."VNOMP3") = TRIM(v."VNOVM1")
-            LEFT JOIN iszdta."BIKPM1" p ON TRIM(m."PRDMP3") = TRIM(p."ITNPM1")
-            LEFT JOIN iszdta."BIKCDE" ic ON TRIM(ic."CIDCDE") = 'IC' AND TRIM(ic."CNOCDE") = TRIM(m."COLMP3")
+                COALESCE(NULLIF(TRIM(m."COLMP1"), ''), '-') AS color_code,
+                COALESCE(NULLIF(TRIM(ic."TNMCDE"), ''), TRIM(COALESCE(m."COLMP1", ''))) AS color_name,
+                SUM({m_q1}) AS mtd_qty1,
+                SUM({m_q2}) AS mtd_qty2,
+                SUM({m_c}) AS mtd_amount,
+                SUM({y_q1}) AS ytd_qty1,
+                SUM({y_q2}) AS ytd_qty2,
+                SUM({y_c}) AS ytd_amount
+            FROM iszdta."BIKMP1" m
+            LEFT JOIN iszdta."BIKVM1" v ON TRIM(m."VNOMP1") = TRIM(v."VNOVM1")
+            LEFT JOIN iszdta."BIKPM1" p ON TRIM(m."ITNMP1") = TRIM(p."ITNPM1")
+            LEFT JOIN iszdta."BIKCDE" ic ON TRIM(ic."CIDCDE") = 'IC' AND TRIM(ic."CNOCDE") = TRIM(m."COLMP1")
             WHERE {where_clause}
-            GROUP BY TRIM(m."VNOMP3"), TRIM(v."TNMVM1"), TRIM(p."ITCPM1"), TRIM(m."PRDMP3"), TRIM(m."COLMP3"), TRIM(ic."TNMCDE"), TRIM(p."TN1PM1")
-            ORDER BY TRIM(m."VNOMP3") ASC, TRIM(m."PRDMP3") ASC, TRIM(m."COLMP3") ASC
+            GROUP BY TRIM(m."VNOMP1"), TRIM(v."TNMVM1"), TRIM(m."ITNMP1"), TRIM(p."TN1PM1"), TRIM(p."ITCPM1"), TRIM(m."COLMP1"), TRIM(ic."TNMCDE")
+            HAVING SUM({y_c}) != 0 OR SUM({m_c}) != 0 OR SUM({m_q1}) != 0
+            ORDER BY TRIM(m."VNOMP1") ASC, TRIM(m."ITNMP1") ASC
             LIMIT :limit OFFSET :offset
         """)
         rows = db.execute(sql, p_f5).mappings().fetchall()
         items = [dict(r) for r in rows]
+        for it in items:
+            it["mtd_amount"] = round(float(it.get("mtd_amount") or 0.0), 2)
+            it["ytd_amount"] = round(float(it.get("ytd_amount") or 0.0), 2)
         total_mtd_qty1 = sum(int(i["mtd_qty1"] or 0) for i in items)
         total_mtd_qty2 = sum(int(i["mtd_qty2"] or 0) for i in items)
         total_mtd_amount = sum(float(i["mtd_amount"] or 0.0) for i in items)
@@ -1530,47 +1550,65 @@ def get_paq110_inquiry(
         }
 
     # ══════════════════════════════════════════════════════════════════════════
-    # F6: SFL06 — Receipt By Product (ยอดรับตามรหัสสินค้า: เดือนนี้ vs สะสม YTD)
+    # F6: SFL06 — Receipt By Product (ยอดรับตามรหัสสินค้า: BIKMP1)
     # ══════════════════════════════════════════════════════════════════════════
     elif tab_upper == "F6":
         mm, yy = parse_paq_month_year(month_year)
-        where_clause, p_f6 = build_mp3_filters(use_date_range=False)
-        p_f6["m_start"] = int(f"{yy:02d}{mm:02d}01")
-        p_f6["m_end"] = int(f"{yy:02d}{mm:02d}31")
-        p_f6["y_start"] = int(f"{yy:02d}0101")
-        p_f6["y_end"] = int(f"{yy:02d}{mm:02d}31")
+        conds = ['m."YARMP1" = :yy']
+        p_f6: Dict[str, Any] = {"yy": yy, "limit": limit, "offset": offset}
+        if company_code and company_code.strip() and company_code.strip().upper() != "ALL":
+            conds.append('TRIM(m."CMPMP1") = :cmp')
+            p_f6["cmp"] = company_code.strip()
+        if branch_code and branch_code.strip() and branch_code.strip().upper() != "ALL":
+            conds.append('TRIM(m."BRNMP1") = :brn')
+            p_f6["brn"] = branch_code.strip()
+        if product_code and product_code.strip():
+            conds.append('TRIM(m."ITNMP1") ILIKE :prd')
+            p_f6["prd"] = f"%{product_code.strip()}%"
+        if search and search.strip():
+            conds.append('(TRIM(m."ITNMP1") ILIKE :s OR TRIM(COALESCE(p."TN1PM1", '')) ILIKE :s)')
+            p_f6["s"] = f"%{search.strip()}%"
+
+        where_clause = " AND ".join(conds)
+
+        m_q1 = f'COALESCE(m."Q{mm:02d}MP1", 0) - COALESCE(m."R{mm:02d}MP1", 0)'
+        m_q2 = f'COALESCE(m."Q{mm+12:02d}MP1", 0) - COALESCE(m."R{mm+12:02d}MP1", 0)'
+        m_c = f'COALESCE(m."C{mm:02d}MP1", 0) - COALESCE(m."T{mm:02d}MP1", 0)'
+
+        y_q1_terms = [f'(COALESCE(m."Q{i:02d}MP1", 0) - COALESCE(m."R{i:02d}MP1", 0))' for i in range(1, mm + 1)]
+        y_q1 = " + ".join(y_q1_terms)
+        y_q2_terms = [f'(COALESCE(m."Q{i+12:02d}MP1", 0) - COALESCE(m."R{i+12:02d}MP1", 0))' for i in range(1, mm + 1)]
+        y_q2 = " + ".join(y_q2_terms)
+        y_c_terms = [f'(COALESCE(m."C{i:02d}MP1", 0) - COALESCE(m."T{i:02d}MP1", 0))' for i in range(1, mm + 1)]
+        y_c = " + ".join(y_c_terms)
 
         sql = text(f"""
             SELECT
+                TRIM(m."ITNMP1") AS item_code,
+                COALESCE(NULLIF(TRIM(p."TN1PM1"), ''), TRIM(m."ITNMP1")) AS item_name,
                 COALESCE(NULLIF(TRIM(p."ITCPM1"), ''), '-') AS item_class,
-                TRIM(m."PRDMP3") AS item_code,
-                TRIM(COALESCE(m."COLMP3", '')) AS color_code,
-                COALESCE(NULLIF(TRIM(ic."TNMCDE"), ''), TRIM(COALESCE(m."COLMP3", ''))) AS color_name,
-                COALESCE(NULLIF(TRIM(p."TN1PM1"), ''), TRIM(m."PRDMP3")) AS item_name,
-                COUNT(DISTINCT m."DNOMP3") AS receipt_count,
-                COALESCE(SUM(CASE WHEN m."DODMP3" BETWEEN :m_start AND :m_end
-                    THEN (CASE WHEN TRIM(m."DCDMP3") IN ('251','253','254') THEN -1 ELSE 1 END) * COALESCE(m."QR1MP3", 0)
-                    ELSE 0 END), 0) AS mtd_qty1,
-                COALESCE(SUM(CASE WHEN m."DODMP3" BETWEEN :m_start AND :m_end
-                    THEN (CASE WHEN TRIM(m."DCDMP3") IN ('251','253','254') THEN -1 ELSE 1 END) * COALESCE(m."QR2MP3", 0)
-                    ELSE 0 END), 0) AS mtd_qty2,
-                COALESCE(SUM(CASE WHEN m."DODMP3" BETWEEN :m_start AND :m_end
-                    THEN (CASE WHEN TRIM(m."DCDMP3") IN ('251','253','254') THEN -1 ELSE 1 END) * (COALESCE(m."AT1MP3", 0) + COALESCE(m."AT2MP3", 0))
-                    ELSE 0 END), 0) AS mtd_amount,
-                COALESCE(SUM(CASE WHEN m."DODMP3" BETWEEN :y_start AND :y_end
-                    THEN (CASE WHEN TRIM(m."DCDMP3") IN ('251','253','254') THEN -1 ELSE 1 END) * (COALESCE(m."AT1MP3", 0) + COALESCE(m."AT2MP3", 0))
-                    ELSE 0 END), 0) AS ytd_amount
-            FROM iszdta."BIKMP3" m
-            LEFT JOIN iszdta."BIKVM1" v ON TRIM(m."VNOMP3") = TRIM(v."VNOVM1")
-            LEFT JOIN iszdta."BIKPM1" p ON TRIM(m."PRDMP3") = TRIM(p."ITNPM1")
-            LEFT JOIN iszdta."BIKCDE" ic ON TRIM(ic."CIDCDE") = 'IC' AND TRIM(ic."CNOCDE") = TRIM(m."COLMP3")
+                COALESCE(NULLIF(TRIM(m."COLMP1"), ''), '-') AS color_code,
+                COALESCE(NULLIF(TRIM(ic."TNMCDE"), ''), TRIM(COALESCE(m."COLMP1", ''))) AS color_name,
+                SUM({m_q1}) AS mtd_qty1,
+                SUM({m_q2}) AS mtd_qty2,
+                SUM({m_c}) AS mtd_amount,
+                SUM({y_q1}) AS ytd_qty1,
+                SUM({y_q2}) AS ytd_qty2,
+                SUM({y_c}) AS ytd_amount
+            FROM iszdta."BIKMP1" m
+            LEFT JOIN iszdta."BIKPM1" p ON TRIM(m."ITNMP1") = TRIM(p."ITNPM1")
+            LEFT JOIN iszdta."BIKCDE" ic ON TRIM(ic."CIDCDE") = 'IC' AND TRIM(ic."CNOCDE") = TRIM(m."COLMP1")
             WHERE {where_clause}
-            GROUP BY TRIM(p."ITCPM1"), TRIM(m."PRDMP3"), TRIM(m."COLMP3"), TRIM(ic."TNMCDE"), TRIM(p."TN1PM1")
-            ORDER BY TRIM(m."PRDMP3") ASC, TRIM(m."COLMP3") ASC, TRIM(p."ITCPM1") ASC
+            GROUP BY TRIM(m."ITNMP1"), TRIM(p."TN1PM1"), TRIM(p."ITCPM1"), TRIM(m."COLMP1"), TRIM(ic."TNMCDE")
+            HAVING SUM({y_c}) != 0 OR SUM({m_c}) != 0 OR SUM({m_q1}) != 0
+            ORDER BY TRIM(m."ITNMP1") ASC
             LIMIT :limit OFFSET :offset
         """)
         rows = db.execute(sql, p_f6).mappings().fetchall()
         items = [dict(r) for r in rows]
+        for it in items:
+            it["mtd_amount"] = round(float(it.get("mtd_amount") or 0.0), 2)
+            it["ytd_amount"] = round(float(it.get("ytd_amount") or 0.0), 2)
         total_mtd_qty1 = sum(int(i["mtd_qty1"] or 0) for i in items)
         total_mtd_qty2 = sum(int(i["mtd_qty2"] or 0) for i in items)
         total_mtd_amount = sum(float(i["mtd_amount"] or 0.0) for i in items)
@@ -1588,51 +1626,77 @@ def get_paq110_inquiry(
         }
 
     # ══════════════════════════════════════════════════════════════════════════
-    # F7: SFL07 — Receipt By Engine (ยอดรับตามเลขคัสซี: เดือนนี้ vs สะสม YTD)
+    # F7: SFL07 — Receipt By Engine/Chassis (ยอดรับตามเลขคัสซี: BIKMP1)
     # ══════════════════════════════════════════════════════════════════════════
     elif tab_upper == "F7":
         mm, yy = parse_paq_month_year(month_year)
-        where_clause, p_f7 = build_mp3_filters(use_date_range=False, require_frame=True)
-        p_f7["m_start"] = int(f"{yy:02d}{mm:02d}01")
-        p_f7["m_end"] = int(f"{yy:02d}{mm:02d}31")
-        p_f7["y_start"] = int(f"{yy:02d}0101")
-        p_f7["y_end"] = int(f"{yy:02d}{mm:02d}31")
+        conds = ['m."YARMP1" = :yy', 'm."SERMP1" IS NOT NULL', 'TRIM(m."SERMP1") != ''']
+        p_f7: Dict[str, Any] = {"yy": yy, "limit": limit, "offset": offset}
+        if company_code and company_code.strip() and company_code.strip().upper() != "ALL":
+            conds.append('TRIM(m."CMPMP1") = :cmp')
+            p_f7["cmp"] = company_code.strip()
+        if branch_code and branch_code.strip() and branch_code.strip().upper() != "ALL":
+            conds.append('TRIM(m."BRNMP1") = :brn')
+            p_f7["brn"] = branch_code.strip()
+        if frame_no and frame_no.strip():
+            conds.append('TRIM(m."SERMP1") ILIKE :ser')
+            p_f7["ser"] = f"%{frame_no.strip()}%"
+        if product_code and product_code.strip():
+            conds.append('TRIM(m."ITNMP1") ILIKE :prd')
+            p_f7["prd"] = f"%{product_code.strip()}%"
+        if vendor_code and vendor_code.strip():
+            conds.append('TRIM(m."VNOMP1") ILIKE :vno')
+            p_f7["vno"] = f"%{vendor_code.strip()}%"
+        if search and search.strip():
+            conds.append('(TRIM(m."SERMP1") ILIKE :s OR TRIM(m."ITNMP1") ILIKE :s OR TRIM(m."VNOMP1") ILIKE :s OR TRIM(COALESCE(p."TN1PM1", '')) ILIKE :s)')
+            p_f7["s"] = f"%{search.strip()}%"
+
+        where_clause = " AND ".join(conds)
+
+        m_q1 = f'COALESCE(m."Q{mm:02d}MP1", 0) - COALESCE(m."R{mm:02d}MP1", 0)'
+        m_q2 = f'COALESCE(m."Q{mm+12:02d}MP1", 0) - COALESCE(m."R{mm+12:02d}MP1", 0)'
+        m_c = f'COALESCE(m."C{mm:02d}MP1", 0) - COALESCE(m."T{mm:02d}MP1", 0)'
+
+        y_q1_terms = [f'(COALESCE(m."Q{i:02d}MP1", 0) - COALESCE(m."R{i:02d}MP1", 0))' for i in range(1, mm + 1)]
+        y_q1 = " + ".join(y_q1_terms)
+        y_q2_terms = [f'(COALESCE(m."Q{i+12:02d}MP1", 0) - COALESCE(m."R{i+12:02d}MP1", 0))' for i in range(1, mm + 1)]
+        y_q2 = " + ".join(y_q2_terms)
+        y_c_terms = [f'(COALESCE(m."C{i:02d}MP1", 0) - COALESCE(m."T{i:02d}MP1", 0))' for i in range(1, mm + 1)]
+        y_c = " + ".join(y_c_terms)
 
         sql = text(f"""
             SELECT
-                TRIM(m."SERMP3") AS frame_no,
+                TRIM(m."SERMP1") AS frame_no,
                 COALESCE(NULLIF(TRIM(s."SNOSTY"), ''), '-') AS engine_no,
+                TRIM(m."ITNMP1") AS item_code,
+                COALESCE(NULLIF(TRIM(p."TN1PM1"), ''), TRIM(m."ITNMP1")) AS item_name,
                 COALESCE(NULLIF(TRIM(p."ITCPM1"), ''), '-') AS item_class,
-                TRIM(m."PRDMP3") AS item_code,
-                TRIM(COALESCE(m."COLMP3", '')) AS color_code,
-                COALESCE(NULLIF(TRIM(ic."TNMCDE"), ''), TRIM(COALESCE(m."COLMP3", ''))) AS color_name,
-                COALESCE(NULLIF(TRIM(p."TN1PM1"), ''), TRIM(m."PRDMP3")) AS item_name,
-                TRIM(m."VNOMP3") AS vendor_code,
-                COALESCE(NULLIF(TRIM(v."TNMVM1"), ''), TRIM(m."VNOMP3")) AS vendor_name,
-                COALESCE(SUM(CASE WHEN m."DODMP3" BETWEEN :m_start AND :m_end
-                    THEN (CASE WHEN TRIM(m."DCDMP3") IN ('251','253','254') THEN -1 ELSE 1 END) * COALESCE(m."QR1MP3", 0)
-                    ELSE 0 END), 0) AS mtd_qty1,
-                COALESCE(SUM(CASE WHEN m."DODMP3" BETWEEN :m_start AND :m_end
-                    THEN (CASE WHEN TRIM(m."DCDMP3") IN ('251','253','254') THEN -1 ELSE 1 END) * COALESCE(m."QR2MP3", 0)
-                    ELSE 0 END), 0) AS mtd_qty2,
-                COALESCE(SUM(CASE WHEN m."DODMP3" BETWEEN :m_start AND :m_end
-                    THEN (CASE WHEN TRIM(m."DCDMP3") IN ('251','253','254') THEN -1 ELSE 1 END) * (COALESCE(m."AT1MP3", 0) + COALESCE(m."AT2MP3", 0))
-                    ELSE 0 END), 0) AS mtd_amount,
-                COALESCE(SUM(CASE WHEN m."DODMP3" BETWEEN :y_start AND :y_end
-                    THEN (CASE WHEN TRIM(m."DCDMP3") IN ('251','253','254') THEN -1 ELSE 1 END) * (COALESCE(m."AT1MP3", 0) + COALESCE(m."AT2MP3", 0))
-                    ELSE 0 END), 0) AS ytd_amount
-            FROM iszdta."BIKMP3" m
-            LEFT JOIN iszdta."BIKSTY" s ON TRIM(m."SERMP3") = TRIM(s."SERSTY")
-            LEFT JOIN iszdta."BIKVM1" v ON TRIM(m."VNOMP3") = TRIM(v."VNOVM1")
-            LEFT JOIN iszdta."BIKPM1" p ON TRIM(m."PRDMP3") = TRIM(p."ITNPM1")
-            LEFT JOIN iszdta."BIKCDE" ic ON TRIM(ic."CIDCDE") = 'IC' AND TRIM(ic."CNOCDE") = TRIM(m."COLMP3")
+                COALESCE(NULLIF(TRIM(m."COLMP1"), ''), '-') AS color_code,
+                COALESCE(NULLIF(TRIM(ic."TNMCDE"), ''), TRIM(COALESCE(m."COLMP1", ''))) AS color_name,
+                TRIM(m."VNOMP1") AS vendor_code,
+                COALESCE(NULLIF(TRIM(v."TNMVM1"), ''), TRIM(m."VNOMP1")) AS vendor_name,
+                SUM({m_q1}) AS mtd_qty1,
+                SUM({m_q2}) AS mtd_qty2,
+                SUM({m_c}) AS mtd_amount,
+                SUM({y_q1}) AS ytd_qty1,
+                SUM({y_q2}) AS ytd_qty2,
+                SUM({y_c}) AS ytd_amount
+            FROM iszdta."BIKMP1" m
+            LEFT JOIN iszdta."BIKSTY" s ON TRIM(m."SERMP1") = TRIM(s."SERSTY")
+            LEFT JOIN iszdta."BIKVM1" v ON TRIM(m."VNOMP1") = TRIM(v."VNOVM1")
+            LEFT JOIN iszdta."BIKPM1" p ON TRIM(m."ITNMP1") = TRIM(p."ITNPM1")
+            LEFT JOIN iszdta."BIKCDE" ic ON TRIM(ic."CIDCDE") = 'IC' AND TRIM(ic."CNOCDE") = TRIM(m."COLMP1")
             WHERE {where_clause}
-            GROUP BY TRIM(m."SERMP3"), TRIM(s."SNOSTY"), TRIM(p."ITCPM1"), TRIM(m."PRDMP3"), TRIM(m."COLMP3"), TRIM(ic."TNMCDE"), TRIM(p."TN1PM1"), TRIM(m."VNOMP3"), TRIM(v."TNMVM1")
-            ORDER BY TRIM(m."SERMP3") ASC, TRIM(m."PRDMP3") ASC, TRIM(m."COLMP3") ASC
+            GROUP BY TRIM(m."SERMP1"), TRIM(s."SNOSTY"), TRIM(m."ITNMP1"), TRIM(p."TN1PM1"), TRIM(p."ITCPM1"), TRIM(m."COLMP1"), TRIM(ic."TNMCDE"), TRIM(m."VNOMP1"), TRIM(v."TNMVM1")
+            HAVING SUM({y_c}) != 0 OR SUM({m_c}) != 0 OR SUM({m_q1}) != 0
+            ORDER BY TRIM(m."SERMP1") ASC, TRIM(m."ITNMP1") ASC
             LIMIT :limit OFFSET :offset
         """)
         rows = db.execute(sql, p_f7).mappings().fetchall()
         items = [dict(r) for r in rows]
+        for it in items:
+            it["mtd_amount"] = round(float(it.get("mtd_amount") or 0.0), 2)
+            it["ytd_amount"] = round(float(it.get("ytd_amount") or 0.0), 2)
         total_mtd_qty1 = sum(int(i["mtd_qty1"] or 0) for i in items)
         total_mtd_qty2 = sum(int(i["mtd_qty2"] or 0) for i in items)
         total_mtd_amount = sum(float(i["mtd_amount"] or 0.0) for i in items)
@@ -1650,34 +1714,53 @@ def get_paq110_inquiry(
         }
 
     # ══════════════════════════════════════════════════════════════════════════
-    # F8 & F9: SFL08 / SFL09 — 12-Month Summary (By Vendor F8 / By Product F9)
+    # F8 & F9: SFL08 / SFL09 — 12-Month Summary (BIKMP1)
     # Current Year vs Last Year (12 Months Jan..Dec + Total)
     # ══════════════════════════════════════════════════════════════════════════
     elif tab_upper in ("F8", "F9"):
         mm, yy = parse_paq_month_year(month_year)
         last_yy = (yy - 1) % 100
-        where_clause, p_f89 = build_mp3_filters(use_date_range=False)
-        p_f89["cur_yy"] = yy
-        p_f89["last_yy"] = last_yy
+        conds = ['m."YARMP1" IN (:cur_yy, :last_yy)']
+        p_f89: Dict[str, Any] = {"cur_yy": yy, "last_yy": last_yy}
+        if company_code and company_code.strip() and company_code.strip().upper() != "ALL":
+            conds.append('TRIM(m."CMPMP1") = :cmp')
+            p_f89["cmp"] = company_code.strip()
+        if branch_code and branch_code.strip() and branch_code.strip().upper() != "ALL":
+            conds.append('TRIM(m."BRNMP1") = :brn')
+            p_f89["brn"] = branch_code.strip()
+
+        if tab_upper == "F8":
+            if vendor_code and vendor_code.strip():
+                conds.append('TRIM(m."VNOMP1") ILIKE :vno')
+                p_f89["vno"] = f"%{vendor_code.strip()}%"
+        else:
+            if product_code and product_code.strip():
+                conds.append('TRIM(m."ITNMP1") ILIKE :prd')
+                p_f89["prd"] = f"%{product_code.strip()}%"
+
+        where_clause = " AND ".join(conds)
+
+        col_selects = []
+        for i in range(1, 13):
+            col_selects.append(f'SUM(COALESCE(m."Q{i:02d}MP1", 0) - COALESCE(m."R{i:02d}MP1", 0)) AS q_{i:02d}')
+            col_selects.append(f'SUM(COALESCE(m."Q{i+12:02d}MP1", 0) - COALESCE(m."R{i+12:02d}MP1", 0)) AS q_{i+12:02d}')
+            col_selects.append(f'SUM(COALESCE(m."C{i:02d}MP1", 0) - COALESCE(m."T{i:02d}MP1", 0)) AS c_{i:02d}')
+
+        cols_sql = ",\n                ".join(col_selects)
 
         sql = text(f"""
             SELECT
-                CAST(SUBSTRING(LPAD(CAST(m."DODMP3" AS TEXT), 6, '0'), 1, 2) AS INT) AS doc_yy,
-                CAST(SUBSTRING(LPAD(CAST(m."DODMP3" AS TEXT), 6, '0'), 3, 2) AS INT) AS doc_mm,
-                COALESCE(SUM((CASE WHEN TRIM(m."DCDMP3") IN ('251','253','254') THEN -1 ELSE 1 END) * COALESCE(m."QR1MP3", 0)), 0) AS qty1,
-                COALESCE(SUM((CASE WHEN TRIM(m."DCDMP3") IN ('251','253','254') THEN -1 ELSE 1 END) * COALESCE(m."QR2MP3", 0)), 0) AS qty2,
-                COALESCE(SUM((CASE WHEN TRIM(m."DCDMP3") IN ('251','253','254') THEN -1 ELSE 1 END) * (COALESCE(m."AT1MP3", 0) + COALESCE(m."AT2MP3", 0))), 0) AS cost_amount
-            FROM iszdta."BIKMP3" m
-            LEFT JOIN iszdta."BIKVM1" v ON TRIM(m."VNOMP3") = TRIM(v."VNOVM1")
-            LEFT JOIN iszdta."BIKPM1" p ON TRIM(m."PRDMP3") = TRIM(p."ITNPM1")
+                m."YARMP1" AS yar,
+                {cols_sql}
+            FROM iszdta."BIKMP1" m
             WHERE {where_clause}
-              AND CAST(SUBSTRING(LPAD(CAST(m."DODMP3" AS TEXT), 6, '0'), 1, 2) AS INT) IN (:cur_yy, :last_yy)
-            GROUP BY doc_yy, doc_mm
+            GROUP BY m."YARMP1"
         """)
         rows = db.execute(sql, p_f89).mappings().fetchall()
-        by_ym: Dict[tuple[int, int], Dict[str, Any]] = {}
-        for r in rows:
-            by_ym[(int(r["doc_yy"]), int(r["doc_mm"]))] = dict(r)
+        by_yar = {int(r["yar"]): dict(r) for r in rows}
+
+        cur_row = by_yar.get(yy, {})
+        las_row = by_yar.get(last_yy, {})
 
         items = []
         tot_cur_q1 = 0
@@ -1688,14 +1771,13 @@ def get_paq110_inquiry(
         tot_las_cost = 0.0
 
         for m_idx in range(1, 13):
-            c_row = by_ym.get((yy, m_idx), {})
-            l_row = by_ym.get((last_yy, m_idx), {})
-            cq1 = int(c_row.get("qty1") or 0)
-            cq2 = int(c_row.get("qty2") or 0)
-            ccost = float(c_row.get("cost_amount") or 0.0)
-            lq1 = int(l_row.get("qty1") or 0)
-            lq2 = int(l_row.get("qty2") or 0)
-            lcost = float(l_row.get("cost_amount") or 0.0)
+            cq1 = int(cur_row.get(f"q_{m_idx:02d}") or 0)
+            cq2 = int(cur_row.get(f"q_{m_idx+12:02d}") or 0)
+            ccost = float(cur_row.get(f"c_{m_idx:02d}") or 0.0)
+
+            lq1 = int(las_row.get(f"q_{m_idx:02d}") or 0)
+            lq2 = int(las_row.get(f"q_{m_idx+12:02d}") or 0)
+            lcost = float(las_row.get(f"c_{m_idx:02d}") or 0.0)
 
             tot_cur_q1 += cq1
             tot_cur_q2 += cq2
@@ -1721,89 +1803,77 @@ def get_paq110_inquiry(
             "last_year": f"20{last_yy:02d}",
             "total": 12,
             "tot_cur_qty1": tot_cur_q1,
-            "tot_cur_qty2": tot_cur_q2,
+            "tot_cur_qty2": tot_cur_qty2,
             "tot_cur_cost": round(tot_cur_cost, 2),
             "tot_last_qty1": tot_las_q1,
             "tot_last_qty2": tot_las_q2,
-            "tot_last_cost": round(tot_las_cost, 2),
+            "tot_last_cost": round(tot_last_cost, 2),
             "items": items,
         }
 
     # ══════════════════════════════════════════════════════════════════════════
-    # F10: SFL10 — Top Ranking By Vendor (จัดอันดับยอดรับตามเจ้าหนี้ ปีนี้ vs ปีก่อน)
+    # F10: SFL10 — Top Ranking By Vendor (BIKPW1)
     # ══════════════════════════════════════════════════════════════════════════
     elif tab_upper == "F10":
         mm, yy = parse_paq_month_year(month_year)
-        last_yy = (yy - 1) % 100
-        where_clause, p_f10 = build_mp3_filters(use_date_range=False)
-        p_f10["cur_m_start"] = int(f"{yy:02d}{mm:02d}01")
-        p_f10["cur_m_end"] = int(f"{yy:02d}{mm:02d}31")
-        p_f10["cur_y_start"] = int(f"{yy:02d}0101")
-        p_f10["cur_y_end"] = int(f"{yy:02d}{mm:02d}31")
-        p_f10["las_m_start"] = int(f"{last_yy:02d}{mm:02d}01")
-        p_f10["las_m_end"] = int(f"{last_yy:02d}{mm:02d}31")
-        p_f10["las_y_start"] = int(f"{last_yy:02d}0101")
-        p_f10["las_y_end"] = int(f"{last_yy:02d}{mm:02d}31")
+        conds = ['w."YARPW1" = :yy', 'w."CYMPW1" = :mm']
+        p_f10: Dict[str, Any] = {"yy": yy, "mm": mm, "limit": limit, "offset": offset}
+        if company_code and company_code.strip() and company_code.strip().upper() != "ALL":
+            conds.append('TRIM(w."CMPPW1") = :cmp')
+            p_f10["cmp"] = company_code.strip()
+        if branch_code and branch_code.strip() and branch_code.strip().upper() != "ALL":
+            conds.append('TRIM(w."BRNPW1") = :brn')
+            p_f10["brn"] = branch_code.strip()
+        if vendor_code and vendor_code.strip():
+            conds.append('TRIM(w."VNOPW1") ILIKE :vno')
+            p_f10["vno"] = f"%{vendor_code.strip()}%"
+        if search and search.strip():
+            conds.append('(TRIM(w."VNOPW1") ILIKE :s OR TRIM(COALESCE(v."TNMVM1", '')) ILIKE :s)')
+            p_f10["s"] = f"%{search.strip()}%"
+
+        where_clause = " AND ".join(conds)
 
         sql = text(f"""
             SELECT
-                TRIM(m."VNOMP3") AS vendor_code,
-                COALESCE(NULLIF(TRIM(v."TNMVM1"), ''), TRIM(m."VNOMP3")) AS vendor_name,
-                COUNT(DISTINCT m."DNOMP3") AS receipt_count,
-                COALESCE(SUM(CASE WHEN m."DODMP3" BETWEEN :cur_y_start AND :cur_y_end
-                    THEN (CASE WHEN TRIM(m."DCDMP3") IN ('251','253','254') THEN -1 ELSE 1 END) * COALESCE(m."QR1MP3", 0)
-                    ELSE 0 END), 0) AS cur_qty1,
-                COALESCE(SUM(CASE WHEN m."DODMP3" BETWEEN :cur_m_start AND :cur_m_end
-                    THEN (CASE WHEN TRIM(m."DCDMP3") IN ('251','253','254') THEN -1 ELSE 1 END) * (COALESCE(m."AT1MP3", 0) + COALESCE(m."AT2MP3", 0))
-                    ELSE 0 END), 0) AS cur_month_amount,
-                COALESCE(SUM(CASE WHEN m."DODMP3" BETWEEN :cur_y_start AND :cur_y_end
-                    THEN (CASE WHEN TRIM(m."DCDMP3") IN ('251','253','254') THEN -1 ELSE 1 END) * (COALESCE(m."AT1MP3", 0) + COALESCE(m."AT2MP3", 0))
-                    ELSE 0 END), 0) AS cur_ytd_amount,
-                COALESCE(SUM(CASE WHEN m."DODMP3" BETWEEN :las_m_start AND :las_m_end
-                    THEN (CASE WHEN TRIM(m."DCDMP3") IN ('251','253','254') THEN -1 ELSE 1 END) * (COALESCE(m."AT1MP3", 0) + COALESCE(m."AT2MP3", 0))
-                    ELSE 0 END), 0) AS last_month_amount,
-                COALESCE(SUM(CASE WHEN m."DODMP3" BETWEEN :las_y_start AND :las_y_end
-                    THEN (CASE WHEN TRIM(m."DCDMP3") IN ('251','253','254') THEN -1 ELSE 1 END) * (COALESCE(m."AT1MP3", 0) + COALESCE(m."AT2MP3", 0))
-                    ELSE 0 END), 0) AS last_ytd_amount
-            FROM iszdta."BIKMP3" m
-            LEFT JOIN iszdta."BIKVM1" v ON TRIM(m."VNOMP3") = TRIM(v."VNOVM1")
-            LEFT JOIN iszdta."BIKPM1" p ON TRIM(m."PRDMP3") = TRIM(p."ITNPM1")
+                w."RK1PW1" AS cur_rank,
+                TRIM(w."VNOPW1") AS vendor_code,
+                COALESCE(NULLIF(TRIM(v."TNMVM1"), ''), TRIM(w."VNOPW1")) AS vendor_name,
+                COALESCE(w."QT1PW1", 0) AS cur_qty1,
+                COALESCE(w."QT2PW1", 0) AS cur_qty2,
+                COALESCE(w."CSTPW1", 0) AS cur_month_amount,
+                COALESCE(w."TCTPW1", 0) AS cur_ytd_amount,
+                COALESCE(w."RK2PW1", 0) AS last_rank,
+                COALESCE(w."LCTPW1", 0) AS last_month_amount,
+                COALESCE(w."LTCPW1", 0) AS last_ytd_amount
+            FROM iszdta."BIKPW1" w
+            LEFT JOIN iszdta."BIKVM1" v ON TRIM(w."VNOPW1") = TRIM(v."VNOVM1")
             WHERE {where_clause}
-            GROUP BY TRIM(m."VNOMP3"), TRIM(v."TNMVM1")
-            ORDER BY cur_ytd_amount DESC, cur_month_amount DESC, TRIM(m."VNOMP3") ASC
+            ORDER BY w."RK1PW1" ASC
             LIMIT :limit OFFSET :offset
         """)
         rows = db.execute(sql, p_f10).mappings().fetchall()
-        raw_list = [dict(r) for r in rows]
+        items = [dict(r) for r in rows]
 
-        # Compute Last Year Rank
-        last_sorted = sorted(raw_list, key=lambda x: float(x["last_ytd_amount"] or 0.0), reverse=True)
-        last_rank_map = {
-            item["vendor_code"]: (idx + 1 if float(item["last_ytd_amount"] or 0.0) > 0 else 0)
-            for idx, item in enumerate(last_sorted)
-        }
-
-        items = []
         tot_cur_month = 0.0
         tot_cur_ytd = 0.0
         tot_las_month = 0.0
         tot_las_ytd = 0.0
-        for idx, d in enumerate(raw_list, start=1):
-            cm = float(d["cur_month_amount"] or 0.0)
-            cy = float(d["cur_ytd_amount"] or 0.0)
-            lm = float(d["last_month_amount"] or 0.0)
-            ly = float(d["last_ytd_amount"] or 0.0)
-            d["cur_rank"] = idx
-            d["last_rank"] = last_rank_map.get(d["vendor_code"], 0)
-            d["cur_month_amount"] = round(cm, 2)
-            d["cur_ytd_amount"] = round(cy, 2)
-            d["last_month_amount"] = round(lm, 2)
-            d["last_ytd_amount"] = round(ly, 2)
+        for it in items:
+            cm = float(it["cur_month_amount"] or 0.0)
+            cy = float(it["cur_ytd_amount"] or 0.0)
+            lm = float(it["last_month_amount"] or 0.0)
+            ly = float(it["last_ytd_amount"] or 0.0)
+            it["cur_rank"] = int(it.get("cur_rank") or 0)
+            it["last_rank"] = int(it.get("last_rank") or 0)
+            it["cur_qty1"] = int(it.get("cur_qty1") or 0)
+            it["cur_month_amount"] = round(cm, 2)
+            it["cur_ytd_amount"] = round(cy, 2)
+            it["last_month_amount"] = round(lm, 2)
+            it["last_ytd_amount"] = round(ly, 2)
             tot_cur_month += cm
             tot_cur_ytd += cy
             tot_las_month += lm
             tot_las_ytd += ly
-            items.append(d)
 
         return {
             "tab": "F10",
@@ -1817,56 +1887,62 @@ def get_paq110_inquiry(
         }
 
     # ══════════════════════════════════════════════════════════════════════════
-    # F11: SFL11 — Top Ranking By Product (จัดอันดับยอดรับตามสินค้า)
+    # F11: SFL11 — Top Ranking By Product (BIKPW2)
     # ══════════════════════════════════════════════════════════════════════════
     elif tab_upper == "F11":
         mm, yy = parse_paq_month_year(month_year)
-        where_clause, p_f11 = build_mp3_filters(use_date_range=False)
-        p_f11["cur_m_start"] = int(f"{yy:02d}{mm:02d}01")
-        p_f11["cur_m_end"] = int(f"{yy:02d}{mm:02d}31")
-        p_f11["cur_y_start"] = int(f"{yy:02d}0101")
-        p_f11["cur_y_end"] = int(f"{yy:02d}{mm:02d}31")
+        conds = ['w."YARPW2" = :yy', 'w."CYMPW2" = :mm']
+        p_f11: Dict[str, Any] = {"yy": yy, "mm": mm, "limit": limit, "offset": offset}
+        if company_code and company_code.strip() and company_code.strip().upper() != "ALL":
+            conds.append('TRIM(w."CMPPW2") = :cmp')
+            p_f11["cmp"] = company_code.strip()
+        if branch_code and branch_code.strip() and branch_code.strip().upper() != "ALL":
+            conds.append('TRIM(w."BRNPW2") = :brn')
+            p_f11["brn"] = branch_code.strip()
+        if product_code and product_code.strip():
+            conds.append('TRIM(w."ITNPW2") ILIKE :prd')
+            p_f11["prd"] = f"%{product_code.strip()}%"
+        if search and search.strip():
+            conds.append('(TRIM(w."ITNPW2") ILIKE :s OR TRIM(COALESCE(p."TN1PM1", '')) ILIKE :s)')
+            p_f11["s"] = f"%{search.strip()}%"
+
+        where_clause = " AND ".join(conds)
 
         sql = text(f"""
             SELECT
+                w."RK1PW2" AS cur_rank,
+                TRIM(w."ITNPW2") AS item_code,
+                COALESCE(NULLIF(TRIM(p."TN1PM1"), ''), TRIM(w."ITNPW2")) AS item_name,
                 COALESCE(NULLIF(TRIM(p."ITCPM1"), ''), '-') AS item_class,
-                TRIM(m."PRDMP3") AS item_code,
-                TRIM(COALESCE(m."COLMP3", '')) AS color_code,
-                COALESCE(NULLIF(TRIM(ic."TNMCDE"), ''), TRIM(COALESCE(m."COLMP3", ''))) AS color_name,
-                COALESCE(NULLIF(TRIM(p."TN1PM1"), ''), TRIM(m."PRDMP3")) AS item_name,
-                COUNT(DISTINCT m."DNOMP3") AS receipt_count,
-                COALESCE(SUM(CASE WHEN m."DODMP3" BETWEEN :cur_y_start AND :cur_y_end
-                    THEN (CASE WHEN TRIM(m."DCDMP3") IN ('251','253','254') THEN -1 ELSE 1 END) * COALESCE(m."QR1MP3", 0)
-                    ELSE 0 END), 0) AS cur_qty1,
-                COALESCE(SUM(CASE WHEN m."DODMP3" BETWEEN :cur_m_start AND :cur_m_end
-                    THEN (CASE WHEN TRIM(m."DCDMP3") IN ('251','253','254') THEN -1 ELSE 1 END) * (COALESCE(m."AT1MP3", 0) + COALESCE(m."AT2MP3", 0))
-                    ELSE 0 END), 0) AS cur_month_amount,
-                COALESCE(SUM(CASE WHEN m."DODMP3" BETWEEN :cur_y_start AND :cur_y_end
-                    THEN (CASE WHEN TRIM(m."DCDMP3") IN ('251','253','254') THEN -1 ELSE 1 END) * (COALESCE(m."AT1MP3", 0) + COALESCE(m."AT2MP3", 0))
-                    ELSE 0 END), 0) AS cur_ytd_amount
-            FROM iszdta."BIKMP3" m
-            LEFT JOIN iszdta."BIKVM1" v ON TRIM(m."VNOMP3") = TRIM(v."VNOVM1")
-            LEFT JOIN iszdta."BIKPM1" p ON TRIM(m."PRDMP3") = TRIM(p."ITNPM1")
-            LEFT JOIN iszdta."BIKCDE" ic ON TRIM(ic."CIDCDE") = 'IC' AND TRIM(ic."CNOCDE") = TRIM(m."COLMP3")
+                '-' AS color_code,
+                COALESCE(w."QT1PW2", 0) AS cur_qty1,
+                COALESCE(w."QT2PW2", 0) AS cur_qty2,
+                COALESCE(w."CSTPW2", 0) AS cur_month_amount,
+                COALESCE(w."TCTPW2", 0) AS cur_ytd_amount,
+                COALESCE(w."RK2PW2", 0) AS last_rank,
+                COALESCE(w."LCTPW2", 0) AS last_month_amount,
+                COALESCE(w."LTCPW2", 0) AS last_ytd_amount
+            FROM iszdta."BIKPW2" w
+            LEFT JOIN iszdta."BIKPM1" p ON TRIM(w."ITNPW2") = TRIM(p."ITNPM1")
             WHERE {where_clause}
-            GROUP BY TRIM(p."ITCPM1"), TRIM(m."PRDMP3"), TRIM(m."COLMP3"), TRIM(ic."TNMCDE"), TRIM(p."TN1PM1")
-            ORDER BY cur_ytd_amount DESC, cur_month_amount DESC, TRIM(m."PRDMP3") ASC
+            ORDER BY w."RK1PW2" ASC
             LIMIT :limit OFFSET :offset
         """)
         rows = db.execute(sql, p_f11).mappings().fetchall()
-        items = []
+        items = [dict(r) for r in rows]
+
         tot_cur_month = 0.0
         tot_cur_ytd = 0.0
-        for idx, r in enumerate(rows, start=1):
-            d = dict(r)
-            cm = float(d["cur_month_amount"] or 0.0)
-            cy = float(d["cur_ytd_amount"] or 0.0)
-            d["cur_rank"] = idx
-            d["cur_month_amount"] = round(cm, 2)
-            d["cur_ytd_amount"] = round(cy, 2)
+        for it in items:
+            cm = float(it["cur_month_amount"] or 0.0)
+            cy = float(it["cur_ytd_amount"] or 0.0)
+            it["cur_rank"] = int(it.get("cur_rank") or 0)
+            it["last_rank"] = int(it.get("last_rank") or 0)
+            it["cur_qty1"] = int(it.get("cur_qty1") or 0)
+            it["cur_month_amount"] = round(cm, 2)
+            it["cur_ytd_amount"] = round(cy, 2)
             tot_cur_month += cm
             tot_cur_ytd += cy
-            items.append(d)
 
         return {
             "tab": "F11",
@@ -1878,80 +1954,77 @@ def get_paq110_inquiry(
         }
 
     # ══════════════════════════════════════════════════════════════════════════
-    # F13: SFL13 — Top Ranking By Engine (จัดอันดับยอดรับตามเลขคัสซี ปีนี้ vs ปีก่อน)
+    # F13: SFL13 — Top Ranking By Chassis (BIKPW4)
     # ══════════════════════════════════════════════════════════════════════════
     elif tab_upper == "F13":
         mm, yy = parse_paq_month_year(month_year)
-        last_yy = (yy - 1) % 100
-        where_clause, p_f13 = build_mp3_filters(use_date_range=False, require_frame=True)
-        p_f13["cur_m_start"] = int(f"{yy:02d}{mm:02d}01")
-        p_f13["cur_m_end"] = int(f"{yy:02d}{mm:02d}31")
-        p_f13["cur_y_start"] = int(f"{yy:02d}0101")
-        p_f13["cur_y_end"] = int(f"{yy:02d}{mm:02d}31")
-        p_f13["las_m_start"] = int(f"{last_yy:02d}{mm:02d}01")
-        p_f13["las_m_end"] = int(f"{last_yy:02d}{mm:02d}31")
-        p_f13["las_y_start"] = int(f"{last_yy:02d}0101")
-        p_f13["las_y_end"] = int(f"{last_yy:02d}{mm:02d}31")
+        conds = ['w."YARPW4" = :yy', 'w."CYMPW4" = :mm']
+        p_f13: Dict[str, Any] = {"yy": yy, "mm": mm, "limit": limit, "offset": offset}
+        if company_code and company_code.strip() and company_code.strip().upper() != "ALL":
+            conds.append('TRIM(w."CMPPW4") = :cmp')
+            p_f13["cmp"] = company_code.strip()
+        if branch_code and branch_code.strip() and branch_code.strip().upper() != "ALL":
+            conds.append('TRIM(w."BRNPW4") = :brn')
+            p_f13["brn"] = branch_code.strip()
+        if frame_no and frame_no.strip():
+            conds.append('TRIM(w."SERPW4") ILIKE :ser')
+            p_f13["ser"] = f"%{frame_no.strip()}%"
+        if search and search.strip():
+            conds.append('(TRIM(w."SERPW4") ILIKE :s OR TRIM(COALESCE(s."SNOSTY", '')) ILIKE :s OR TRIM(COALESCE(s."TATSTY", '')) ILIKE :s)')
+            p_f13["s"] = f"%{search.strip()}%"
+
+        where_clause = " AND ".join(conds)
 
         sql = text(f"""
             SELECT
-                TRIM(m."SERMP3") AS frame_no,
+                w."RK1PW4" AS cur_rank,
+                COALESCE(NULLIF(TRIM(w."SERPW4"), ''), '-') AS frame_no,
                 COALESCE(NULLIF(TRIM(s."SNOSTY"), ''), '-') AS engine_no,
-                TRIM(m."PRDMP3") AS item_code,
-                COALESCE(NULLIF(TRIM(p."TN1PM1"), ''), TRIM(m."PRDMP3")) AS item_name,
-                TRIM(m."VNOMP3") AS vendor_code,
-                COALESCE(NULLIF(TRIM(v."TNMVM1"), ''), TRIM(m."VNOMP3")) AS vendor_name,
-                COALESCE(SUM(CASE WHEN m."DODMP3" BETWEEN :cur_m_start AND :cur_m_end
-                    THEN (CASE WHEN TRIM(m."DCDMP3") IN ('251','253','254') THEN -1 ELSE 1 END) * (COALESCE(m."AT1MP3", 0) + COALESCE(m."AT2MP3", 0))
-                    ELSE 0 END), 0) AS cur_month_amount,
-                COALESCE(SUM(CASE WHEN m."DODMP3" BETWEEN :cur_y_start AND :cur_y_end
-                    THEN (CASE WHEN TRIM(m."DCDMP3") IN ('251','253','254') THEN -1 ELSE 1 END) * (COALESCE(m."AT1MP3", 0) + COALESCE(m."AT2MP3", 0))
-                    ELSE 0 END), 0) AS cur_ytd_amount,
-                COALESCE(SUM(CASE WHEN m."DODMP3" BETWEEN :las_m_start AND :las_m_end
-                    THEN (CASE WHEN TRIM(m."DCDMP3") IN ('251','253','254') THEN -1 ELSE 1 END) * (COALESCE(m."AT1MP3", 0) + COALESCE(m."AT2MP3", 0))
-                    ELSE 0 END), 0) AS last_month_amount,
-                COALESCE(SUM(CASE WHEN m."DODMP3" BETWEEN :las_y_start AND :las_y_end
-                    THEN (CASE WHEN TRIM(m."DCDMP3") IN ('251','253','254') THEN -1 ELSE 1 END) * (COALESCE(m."AT1MP3", 0) + COALESCE(m."AT2MP3", 0))
-                    ELSE 0 END), 0) AS last_ytd_amount
-            FROM iszdta."BIKMP3" m
-            LEFT JOIN iszdta."BIKSTY" s ON TRIM(m."SERMP3") = TRIM(s."SERSTY")
-            LEFT JOIN iszdta."BIKVM1" v ON TRIM(m."VNOMP3") = TRIM(v."VNOVM1")
-            LEFT JOIN iszdta."BIKPM1" p ON TRIM(m."PRDMP3") = TRIM(p."ITNPM1")
+                COALESCE(NULLIF(TRIM(mp4."ITNMP4"), ''), NULLIF(TRIM(s."TATSTY"), ''), '-') AS item_code,
+                COALESCE(NULLIF(TRIM(p."TN1PM1"), ''), NULLIF(TRIM(s."TATSTY"), ''), '-') AS item_name,
+                COALESCE(NULLIF(TRIM(s."TCUSTY"), ''), '-') AS vendor_name,
+                COALESCE(w."QT1PW4", 0) AS cur_qty1,
+                COALESCE(w."QT2PW4", 0) AS cur_qty2,
+                COALESCE(w."CSTPW4", 0) AS cur_month_amount,
+                COALESCE(w."TCTPW4", 0) AS cur_ytd_amount,
+                COALESCE(w."RK2PW4", 0) AS last_rank,
+                COALESCE(w."LCTPW4", 0) AS last_month_amount,
+                COALESCE(w."LTCPW4", 0) AS last_ytd_amount
+            FROM iszdta."BIKPW4" w
+            LEFT JOIN iszdta."BIKSTY" s ON TRIM(w."SERPW4") = TRIM(s."SERSTY")
+            LEFT JOIN (
+                SELECT DISTINCT ON (TRIM("SERMP4")) TRIM("SERMP4") as ser, TRIM("ITNMP4") as "ITNMP4"
+                FROM iszdta."BIKMP4"
+                WHERE "SERMP4" IS NOT NULL AND TRIM("SERMP4") != ''
+            ) mp4 ON TRIM(w."SERPW4") = mp4.ser
+            LEFT JOIN iszdta."BIKPM1" p ON mp4."ITNMP4" = TRIM(p."ITNPM1")
             WHERE {where_clause}
-            GROUP BY TRIM(m."SERMP3"), TRIM(s."SNOSTY"), TRIM(m."PRDMP3"), TRIM(p."TN1PM1"), TRIM(m."VNOMP3"), TRIM(v."TNMVM1")
-            ORDER BY cur_ytd_amount DESC, cur_month_amount DESC, TRIM(m."SERMP3") ASC
+            ORDER BY w."RK1PW4" ASC
             LIMIT :limit OFFSET :offset
         """)
         rows = db.execute(sql, p_f13).mappings().fetchall()
-        raw_list = [dict(r) for r in rows]
+        items = [dict(r) for r in rows]
 
-        last_sorted = sorted(raw_list, key=lambda x: float(x["last_ytd_amount"] or 0.0), reverse=True)
-        last_rank_map = {
-            item["frame_no"]: (idx + 1 if float(item["last_ytd_amount"] or 0.0) > 0 else 0)
-            for idx, item in enumerate(last_sorted)
-        }
-
-        items = []
         tot_cur_month = 0.0
         tot_cur_ytd = 0.0
         tot_las_month = 0.0
         tot_las_ytd = 0.0
-        for idx, d in enumerate(raw_list, start=1):
-            cm = float(d["cur_month_amount"] or 0.0)
-            cy = float(d["cur_ytd_amount"] or 0.0)
-            lm = float(d["last_month_amount"] or 0.0)
-            ly = float(d["last_ytd_amount"] or 0.0)
-            d["cur_rank"] = idx
-            d["last_rank"] = last_rank_map.get(d["frame_no"], 0)
-            d["cur_month_amount"] = round(cm, 2)
-            d["cur_ytd_amount"] = round(cy, 2)
-            d["last_month_amount"] = round(lm, 2)
-            d["last_ytd_amount"] = round(ly, 2)
+        for it in items:
+            cm = float(it["cur_month_amount"] or 0.0)
+            cy = float(it["cur_ytd_amount"] or 0.0)
+            lm = float(it["last_month_amount"] or 0.0)
+            ly = float(it["last_ytd_amount"] or 0.0)
+            it["cur_rank"] = int(it.get("cur_rank") or 0)
+            it["last_rank"] = int(it.get("last_rank") or 0)
+            it["cur_qty1"] = int(it.get("cur_qty1") or 0)
+            it["cur_month_amount"] = round(cm, 2)
+            it["cur_ytd_amount"] = round(cy, 2)
+            it["last_month_amount"] = round(lm, 2)
+            it["last_ytd_amount"] = round(ly, 2)
             tot_cur_month += cm
             tot_cur_ytd += cy
             tot_las_month += lm
             tot_las_ytd += ly
-            items.append(d)
 
         return {
             "tab": "F13",
@@ -1965,40 +2038,77 @@ def get_paq110_inquiry(
         }
 
     # ══════════════════════════════════════════════════════════════════════════
-    # F14: SFL14 — All Receipt By Engine (ประวัติรับตามคัสซีทั้งหมด แยกสี/งวดเดือน)
+    # F14: SFL14 — All Receipt By Chassis (BIKMP2)
     # ══════════════════════════════════════════════════════════════════════════
     elif tab_upper == "F14":
-        where_clause, p_f14 = build_mp3_filters(use_date_range=False, require_frame=True)
+        conds = ["1=1"]
+        p_f14: Dict[str, Any] = {"limit": limit, "offset": offset}
+        if company_code and company_code.strip() and company_code.strip().upper() != "ALL":
+            conds.append('TRIM(m."CMPMP2") = :cmp')
+            p_f14["cmp"] = company_code.strip()
+        if branch_code and branch_code.strip() and branch_code.strip().upper() != "ALL":
+            conds.append('TRIM(m."BRNMP2") = :brn')
+            p_f14["brn"] = branch_code.strip()
+        if frame_no and frame_no.strip():
+            conds.append('TRIM(m."SERMP2") ILIKE :ser')
+            p_f14["ser"] = f"%{frame_no.strip()}%"
+        if product_code and product_code.strip():
+            conds.append('TRIM(m."ITNMP2") ILIKE :prd')
+            p_f14["prd"] = f"%{product_code.strip()}%"
+        if vendor_code and vendor_code.strip():
+            conds.append('TRIM(m."VNOMP2") ILIKE :vno')
+            p_f14["vno"] = f"%{vendor_code.strip()}%"
+        if search and search.strip():
+            conds.append('(TRIM(m."SERMP2") ILIKE :s OR TRIM(m."ITNMP2") ILIKE :s OR TRIM(m."VNOMP2") ILIKE :s OR TRIM(COALESCE(p."TN1PM1", '')) ILIKE :s)')
+            p_f14["s"] = f"%{search.strip()}%"
+
+        where_clause = " AND ".join(conds)
+
         sql = text(f"""
             SELECT
-                TRIM(m."SERMP3") AS frame_no,
+                COALESCE(NULLIF(TRIM(m."SERMP2"), ''), '-') AS frame_no,
                 COALESCE(NULLIF(TRIM(s."SNOSTY"), ''), '-') AS engine_no,
+                TRIM(m."ITNMP2") AS item_code,
+                COALESCE(NULLIF(TRIM(p."TN1PM1"), ''), TRIM(m."ITNMP2")) AS item_name,
                 COALESCE(NULLIF(TRIM(p."ITCPM1"), ''), '-') AS item_class,
-                TRIM(m."PRDMP3") AS item_code,
-                TRIM(COALESCE(m."COLMP3", '')) AS color_code,
-                COALESCE(NULLIF(TRIM(ic."TNMCDE"), ''), TRIM(COALESCE(m."COLMP3", ''))) AS color_name,
-                COALESCE(NULLIF(TRIM(p."TN1PM1"), ''), TRIM(m."PRDMP3")) AS item_name,
-                TRIM(m."VNOMP3") AS vendor_code,
-                COALESCE(NULLIF(TRIM(v."TNMVM1"), ''), TRIM(m."VNOMP3")) AS vendor_name,
-                SUBSTRING(LPAD(CAST(m."DODMP3" AS TEXT), 6, '0'), 3, 2) || '/' || SUBSTRING(LPAD(CAST(m."DODMP3" AS TEXT), 6, '0'), 1, 2) AS month_year,
-                COALESCE(SUM((CASE WHEN TRIM(m."DCDMP3") IN ('251','253','254') THEN -1 ELSE 1 END) * COALESCE(m."QR1MP3", 0)), 0) AS qty1,
-                COALESCE(SUM((CASE WHEN TRIM(m."DCDMP3") IN ('251','253','254') THEN -1 ELSE 1 END) * COALESCE(m."QR2MP3", 0)), 0) AS qty2,
-                COALESCE(SUM((CASE WHEN TRIM(m."DCDMP3") IN ('251','253','254') THEN -1 ELSE 1 END) * (COALESCE(m."AT1MP3", 0) + COALESCE(m."AT2MP3", 0))), 0) AS cost_amount
-            FROM iszdta."BIKMP3" m
-            LEFT JOIN iszdta."BIKSTY" s ON TRIM(m."SERMP3") = TRIM(s."SERSTY")
-            LEFT JOIN iszdta."BIKVM1" v ON TRIM(m."VNOMP3") = TRIM(v."VNOVM1")
-            LEFT JOIN iszdta."BIKPM1" p ON TRIM(m."PRDMP3") = TRIM(p."ITNPM1")
-            LEFT JOIN iszdta."BIKCDE" ic ON TRIM(ic."CIDCDE") = 'IC' AND TRIM(ic."CNOCDE") = TRIM(m."COLMP3")
+                '-' AS color_code,
+                '-' AS color_name,
+                TRIM(m."VNOMP2") AS vendor_code,
+                COALESCE(NULLIF(TRIM(v."TNMVM1"), ''), TRIM(m."VNOMP2")) AS vendor_name,
+                LPAD(CAST(m."PDTMP2" AS TEXT), 6, '0') AS pdt_raw,
+                (COALESCE(m."QT1MP2", 0) - COALESCE(m."RT1MP2", 0)) AS qty1,
+                (COALESCE(m."QT2MP2", 0) - COALESCE(m."RT2MP2", 0)) AS qty2,
+                (COALESCE(m."CSTMP2", 0) - COALESCE(m."RCTMP2", 0)) AS cost_amount
+            FROM iszdta."BIKMP2" m
+            LEFT JOIN iszdta."BIKSTY" s ON TRIM(m."SERMP2") = TRIM(s."SERSTY")
+            LEFT JOIN iszdta."BIKVM1" v ON TRIM(m."VNOMP2") = TRIM(v."VNOVM1")
+            LEFT JOIN iszdta."BIKPM1" p ON TRIM(m."ITNMP2") = TRIM(p."ITNPM1")
             WHERE {where_clause}
-            GROUP BY TRIM(m."SERMP3"), TRIM(s."SNOSTY"), TRIM(p."ITCPM1"), TRIM(m."PRDMP3"), TRIM(m."COLMP3"), TRIM(ic."TNMCDE"), TRIM(p."TN1PM1"), TRIM(m."VNOMP3"), TRIM(v."TNMVM1"), month_year
-            ORDER BY TRIM(m."SERMP3") ASC, MIN(m."DODMP3") ASC, TRIM(m."PRDMP3") ASC, TRIM(m."COLMP3") ASC
+            ORDER BY TRIM(m."SERMP2") ASC, m."PDTMP2" DESC, TRIM(m."ITNMP2") ASC
             LIMIT :limit OFFSET :offset
         """)
         rows = db.execute(sql, p_f14).mappings().fetchall()
-        items = [dict(r) for r in rows]
-        total_qty1 = sum(int(i["qty1"] or 0) for i in items)
-        total_qty2 = sum(int(i["qty2"] or 0) for i in items)
-        total_cost_amount = sum(float(i["cost_amount"] or 0.0) for i in items)
+        items = []
+        total_qty1 = 0
+        total_qty2 = 0
+        total_cost_amount = 0.0
+        for r in rows:
+            d = dict(r)
+            pdt = str(d.get("pdt_raw") or "")
+            if len(pdt) == 6:
+                d["month_year"] = f"{pdt[2:4]}/{pdt[:2]}"
+            else:
+                d["month_year"] = "-"
+            q1 = int(d.get("qty1") or 0)
+            q2 = int(d.get("qty2") or 0)
+            cost = round(float(d.get("cost_amount") or 0.0), 2)
+            d["qty1"] = q1
+            d["qty2"] = q2
+            d["cost_amount"] = cost
+            total_qty1 += q1
+            total_qty2 += q2
+            total_cost_amount += cost
+            items.append(d)
 
         return {
             "tab": "F14",
