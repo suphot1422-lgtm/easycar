@@ -811,7 +811,7 @@ export default function PAQ110CPage() {
       text = "ของแถม"
       badgeClass = "bg-emerald-50 text-emerald-700 border-emerald-300 dark:bg-emerald-950/40 dark:text-emerald-400"
     } else if (code === "614") {
-      text = "แคมเปญ/อื่นๆ"
+      text = "อื่นๆ"
       badgeClass = "bg-purple-50 text-purple-700 border-purple-300 dark:bg-purple-950/40 dark:text-purple-400"
     } else if (["251", "252", "253", "254"].includes(code)) {
       text = "ลดหนี้/ส่งคืน"
@@ -1389,34 +1389,34 @@ export default function PAQ110CPage() {
               >
             {/* ═════════════════ F3 & F4: Received By Date / By Engine & Date (SFL03 / SFL04) ═════════════════ */}
             {(activeTab === "F3" || activeTab === "F4") && (
-              <Table>
+              <Table className="w-full">
                 <TableHeader className="sticky top-0 z-10 bg-slate-100 dark:bg-slate-800 border-b border-slate-300 dark:border-slate-700 shadow-sm">
                   <TableRow className="h-8 text-[11px] text-slate-700 dark:text-slate-300 font-semibold uppercase divide-x divide-slate-200 dark:divide-slate-700">
-                    <TableHead className="py-1 px-2 w-12 text-center">#</TableHead>
+                    <TableHead className="py-1 px-1.5 w-10 text-center">#</TableHead>
                     {activeTab === "F4" ? (
                       <>
-                        <TableHead className="py-1 px-2.5 min-w-[165px]">เลขคัสซี / ตัวถัง</TableHead>
-                        <TableHead className="py-1 px-2.5 w-24 text-center">วันที่รับ</TableHead>
-                        <TableHead className="py-1 px-2 w-24 text-center">ประเภทการรับ</TableHead>
-                        <TableHead className="py-1 px-2.5 w-24 text-center">เลขที่ใบรับ</TableHead>
-                        <TableHead className="py-1 px-2.5 w-24 text-center">รหัสเจ้าหนี้</TableHead>
-                        <TableHead className="py-1 px-2.5 min-w-[220px]">รหัสสินค้า - ชื่อสินค้า</TableHead>
+                        <TableHead className="py-1 px-2 w-[150px]">เลขคัสซี / ตัวถัง</TableHead>
+                        <TableHead className="py-1 px-1.5 w-[75px] text-center">วันที่รับ</TableHead>
+                        <TableHead className="py-1 px-1.5 w-[70px] text-center">ประเภทการรับ</TableHead>
+                        <TableHead className="py-1 px-1.5 w-[75px] text-center">เลขที่ใบรับ</TableHead>
+                        <TableHead className="py-1 px-1.5 w-20 text-center">รหัสเจ้าหนี้</TableHead>
+                        <TableHead className="py-1 px-2 min-w-[170px]">รหัสสินค้า - ชื่อสินค้า</TableHead>
                       </>
                     ) : (
                       <>
-                        <TableHead className="py-1 px-2.5 min-w-[180px]">รหัสเจ้าหนี้ / ผู้จำหน่าย</TableHead>
-                        <TableHead className="py-1 px-2.5 min-w-[220px]">รหัสสินค้า - ชื่อสินค้า</TableHead>
-                        <TableHead className="py-1 px-2.5 w-24 text-center">วันที่รับ</TableHead>
-                        <TableHead className="py-1 px-2 w-24 text-center">ประเภทการรับ</TableHead>
-                        <TableHead className="py-1 px-2.5 w-24 text-center">เลขที่ใบรับ</TableHead>
-                        <TableHead className="py-1 px-2.5 min-w-[165px]">เลขคัสซี / ตัวถัง</TableHead>
+                        <TableHead className="py-1 px-1.5 w-20 text-center">รหัสเจ้าหนี้</TableHead>
+                        <TableHead className="py-1 px-2 min-w-[170px] max-w-[200px]">รหัสสินค้า - ชื่อสินค้า</TableHead>
+                        <TableHead className="py-1 px-1.5 w-[75px] text-center">วันที่รับ</TableHead>
+                        <TableHead className="py-1 px-1.5 w-[70px] text-center">ประเภทการรับ</TableHead>
+                        <TableHead className="py-1 px-1.5 w-[75px] text-center">เลขที่ใบรับ</TableHead>
+                        <TableHead className="py-1 px-2 w-[150px]">เลขคัสซี / ตัวถัง</TableHead>
                       </>
                     )}
-                    <TableHead className="py-1 px-2 w-16 text-center">สี</TableHead>
-                    <TableHead className="py-1 px-2 w-20 text-right">จำนวนรับ #1</TableHead>
-                    <TableHead className="py-1 px-2 w-20 text-right">จำนวนรับ #2</TableHead>
-                    <TableHead className="py-1 px-2.5 w-32 text-right">มูลค่าต้นทุน</TableHead>
-                    <TableHead className="py-1 px-2.5 w-36 text-right bg-emerald-50/70 dark:bg-emerald-950/30 text-emerald-900 dark:text-emerald-300">
+                    <TableHead className="py-1 px-1 w-12 text-center">สี</TableHead>
+                    <TableHead className="py-1 px-1.5 w-16 text-right">จำนวนรับ #1</TableHead>
+                    <TableHead className="py-1 px-1.5 w-16 text-right">จำนวนรับ #2</TableHead>
+                    <TableHead className="py-1 px-2 w-[110px] text-right">มูลค่าต้นทุน</TableHead>
+                    <TableHead className="py-1 px-2 w-[120px] text-right bg-emerald-50/70 dark:bg-emerald-950/30 text-emerald-900 dark:text-emerald-300">
                       ยอดสะสม
                     </TableHead>
                   </TableRow>
@@ -1528,7 +1528,7 @@ export default function PAQ110CPage() {
                             </>
                           ) : (
                             <>
-                              <TableCell className="font-bold text-slate-900 dark:text-slate-100 whitespace-nowrap">
+                              <TableCell className="text-center font-bold font-mono">
                                 {showGroupHeaderText ? (
                                   <button
                                     type="button"
@@ -1536,28 +1536,31 @@ export default function PAQ110CPage() {
                                       e.stopPropagation()
                                       handleDrillDownVendor(it.vendor_code, it.vendor_name, "F5")
                                     }}
-                                    className="text-blue-700 dark:text-blue-400 hover:underline cursor-pointer text-left"
-                                    title={`คลิกดูยอดรับสะสมเจ้าหนี้ ${it.vendor_code} (${it.vendor_name}) ในหน้า F5`}
+                                    className="text-blue-700 dark:text-blue-400 hover:underline cursor-pointer"
+                                    title={`เจ้าหนี้: ${it.vendor_code} — ${it.vendor_name || ""} (คลิกดูยอดรับสะสมในหน้า F5)`}
                                   >
-                                    <span className="font-mono">{it.vendor_code}</span>
-                                    {it.vendor_name ? ` — ${it.vendor_name}` : ""}
+                                    {it.vendor_code}
                                   </button>
                                 ) : (
                                   ""
                                 )}
                               </TableCell>
-                              <TableCell className="text-slate-800 dark:text-slate-200 font-medium whitespace-nowrap font-sans">
+                              <TableCell className="text-slate-800 dark:text-slate-200 font-medium font-sans truncate max-w-[200px]" title={`${it.item_code} - ${it.item_name || ""}`}>
                                 <button
                                   type="button"
                                   onClick={(e) => {
                                     e.stopPropagation()
                                     handleDrillDownProduct(it.item_code, it.item_name, "F6")
                                   }}
-                                  className="hover:underline text-left cursor-pointer"
-                                  title="คลิกดูยอดรับตามรหัสสินค้านี้ (F6)"
+                                  className="hover:underline text-left cursor-pointer truncate max-w-full block"
+                                  title={`คลิกดูยอดรับตามรหัสสินค้านี้ (F6): ${it.item_code} - ${it.item_name || ""}`}
                                 >
-                                  <span className="font-mono font-bold text-slate-900 dark:text-slate-100">{it.item_code}</span>
-                                  {it.item_name && it.item_name !== it.item_code ? ` — ${it.item_name}` : ""}
+                                  <span className="font-mono font-bold text-slate-900 dark:text-slate-100 mr-1">{it.item_code}</span>
+                                  {it.item_name && it.item_name !== it.item_code ? (
+                                    <span className="text-slate-600 dark:text-slate-300"> — {it.item_name}</span>
+                                  ) : (
+                                    ""
+                                  )}
                                 </button>
                               </TableCell>
                               <TableCell className="text-center font-medium text-slate-800 dark:text-slate-200">
@@ -1566,7 +1569,7 @@ export default function PAQ110CPage() {
                               <TableCell className="text-center font-sans">
                                 {renderDocTypeBadge(it.doc_code, it.doc_type_label)}
                               </TableCell>
-                              <TableCell className="text-center font-bold text-blue-700 dark:text-blue-400">
+                              <TableCell className="text-center font-bold text-blue-700 dark:text-blue-400 font-mono">
                                 <button
                                   type="button"
                                   onClick={(e) => {
@@ -1579,7 +1582,7 @@ export default function PAQ110CPage() {
                                   {it.doc_no_formatted || String(it.doc_no || "").padStart(6, "0")}
                                 </button>
                               </TableCell>
-                              <TableCell className="text-slate-800 dark:text-slate-200 font-medium">
+                              <TableCell className="text-slate-800 dark:text-slate-200 font-medium font-mono text-[11px] truncate max-w-[150px]">
                                 {it.frame_no ? (
                                   <button
                                     type="button"
