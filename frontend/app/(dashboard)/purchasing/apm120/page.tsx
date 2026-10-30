@@ -103,9 +103,22 @@ export default function APM120Page() {
   const [filterDept, setFilterDept] = useState("ALL")
   const [filterStatus, setFilterStatus] = useState("ALL") // ALL, A, I
   const [filterDocCode, setFilterDocCode] = useState("ALL")
-  const [filterDateFrom, setFilterDateFrom] = useState("")
-  const [filterDateTo, setFilterDateTo] = useState("")
+  const [filterDateFrom, setFilterDateFrom] = useState(() => {
+    const today = new Date()
+    const m = String(today.getMonth() + 1).padStart(2, "0")
+    const y = String(today.getFullYear()).slice(-2)
+    return `01/${m}/${y}`
+  })
+  const [filterDateTo, setFilterDateTo] = useState(() => {
+    const today = new Date()
+    const d = String(today.getDate()).padStart(2, "0")
+    const m = String(today.getMonth() + 1).padStart(2, "0")
+    const y = String(today.getFullYear()).slice(-2)
+    return `${d}/${m}/${y}`
+  })
   const [filterSearch, setFilterSearch] = useState("")
+  const [filterAction, setFilterAction] = useState<"REPRINT" | "CANCEL">("REPRINT")
+  const [actionTargetMode, setActionTargetMode] = useState<"reprint" | "cancel">("reprint")
 
   // ── Lookups ──
   const [companies, setCompanies] = useState<LookupOption[]>([])
@@ -215,11 +228,16 @@ export default function APM120Page() {
 
   useEffect(() => {
     fetchOrders()
-  }, [page, filterCompany, filterBranch, filterDept, filterDocCode, filterStatus, filterDateFrom, filterDateTo])
+  }, [page, filterCompany, filterBranch, filterDept, filterDocCode, filterStatus, filterDateFrom, filterDateTo, filterAction])
 
   // ── Open Screen 2 to View/Reprint/Cancel Detail ──
-  const handleOpenOrderDetail = async (targetOrderNo: number | string) => {
+  const handleOpenOrderDetail = async (targetOrderNo: number | string, mode?: "reprint" | "cancel") => {
     if (!targetOrderNo || targetOrderNo === "undefined") return
+    if (mode) {
+      setActionTargetMode(mode)
+    } else {
+      setActionTargetMode(filterAction === "CANCEL" ? "cancel" : "reprint")
+    }
     setLoading(true)
     try {
       const res = await fetch(`${API_BASE}/api/purchasing/apm120/orders/${targetOrderNo}`)
@@ -528,19 +546,22 @@ export default function APM120Page() {
       }
       // F4: Cancel selected PO
       if (e.key === "F4") {
+        if (viewMode === "detail" && actionTargetMode === "reprint") {
+          return
+        }
         e.preventDefault()
         handleOpenCancelDialog()
       }
       // Enter in list view: Open detail
       if (e.key === "Enter" && viewMode === "list" && selectedOrderNo && !cancelModalOpen && !printModalOpen) {
         e.preventDefault()
-        handleOpenOrderDetail(selectedOrderNo)
+        handleOpenOrderDetail(selectedOrderNo, filterAction === "CANCEL" ? "cancel" : "reprint")
       }
     }
 
     window.addEventListener("keydown", handleKeyDown)
     return () => window.removeEventListener("keydown", handleKeyDown)
-  }, [viewMode, selectedOrderNo, router, cancelModalOpen, printModalOpen, orderStatus, orderNo])
+  }, [viewMode, selectedOrderNo, router, cancelModalOpen, printModalOpen, orderStatus, orderNo, filterAction, actionTargetMode])
 
   // Filtered line items by search box in Items Table
   const displayedLineItems = useMemo(() => {
@@ -588,18 +609,8 @@ export default function APM120Page() {
               </div>
             </div>
 
-            <div className="flex items-center gap-2">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={fetchOrders}
-                disabled={loading}
-                className="flex items-center gap-1 text-slate-600 dark:text-slate-300 text-xs h-7"
-              >
-                <RefreshCw className={`w-3 h-3 ${loading ? "animate-spin" : ""}`} />
-                <span>รีเฟรช (F12)</span>
-              </Button>
-            </div>
+            {/* Zero-Action Clean Top Right */}
+            <div className="flex items-center gap-2" />
           </div>
 
           {/* Filter Panel (shrink-0 - Fixed Dropdown Options from apm110/lookups) */}
@@ -722,25 +733,20 @@ export default function APM120Page() {
                 </div>
               </div>
 
-              {/* ค้นหาเลขที่/ผู้ขาย */}
-              <div className="md:col-span-4 flex items-center gap-2">
-                <span className="w-28 font-medium text-muted-foreground text-right shrink-0">ค้นหาเลขที่/ผู้ขาย:</span>
-                <div className="relative flex-1">
-                  <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
-                  <Input
-                    value={filterSearch}
-                    onChange={(e) => { setFilterSearch(e.target.value); setPage(1); }}
-                    onKeyDown={(e) => { if (e.key === "Enter") fetchOrders() }}
-                    className="pl-8 text-xs bg-background border-border h-7"
-                  />
-                </div>
-                <Button
-                  size="sm"
-                  onClick={fetchOrders}
-                  className="bg-blue-600 hover:bg-blue-700 text-white text-xs h-7 px-3 shrink-0 font-medium"
+              {/* การจัดการ (Action Mode Dropdown) */}
+              <div className="md:col-span-4 flex items-center justify-end gap-2">
+                <span className="font-medium text-muted-foreground shrink-0">การจัดการ:</span>
+                <select
+                  value={filterAction}
+                  onChange={(e) => {
+                    setFilterAction(e.target.value as "REPRINT" | "CANCEL")
+                    setPage(1)
+                  }}
+                  className="w-48 bg-background border border-border rounded px-2.5 py-1 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-blue-500 font-medium h-7"
                 >
-                  ค้นหา...
-                </Button>
+                  <option value="REPRINT">พิมพ์ซ้ำ</option>
+                  <option value="CANCEL">ยกเลิก</option>
+                </select>
               </div>
             </div>
           </div>
@@ -791,7 +797,7 @@ export default function APM120Page() {
                       <TableRow
                         key={po.order_no}
                         onClick={() => setSelectedOrderNo(po.order_no)}
-                        onDoubleClick={() => handleOpenOrderDetail(po.order_no)}
+                        onDoubleClick={() => handleOpenOrderDetail(po.order_no, filterAction === "CANCEL" ? "cancel" : "reprint")}
                         className={cn(
                           "h-8 py-1 px-2.5 cursor-pointer text-xs transition-colors border-b border-border/50",
                           isSelected
@@ -800,7 +806,7 @@ export default function APM120Page() {
                           index % 2 === 1 && !isSelected && "bg-muted/15",
                           isCancelled && "opacity-75"
                         )}
-                        title="ดับเบิลคลิกเพื่อดูรายละเอียด / พิมพ์ซ้ำ (Enter)"
+                        title={filterAction === "CANCEL" ? "ดับเบิลคลิกเพื่อดูรายละเอียด / ขอยกเลิก (Enter)" : "ดับเบิลคลิกเพื่อดูรายละเอียด / พิมพ์ซ้ำ (Enter)"}
                       >
                         <TableCell className="font-mono text-center text-muted-foreground text-[10px] py-1 px-2">
                           {(page - 1) * pageSize + index + 1}
@@ -885,46 +891,44 @@ export default function APM120Page() {
 
                         {/* Action Buttons */}
                         <TableCell className="text-center" onClick={(e) => e.stopPropagation()}>
-                          <div className="flex items-center justify-center gap-1.5">
-                            <Button
-                              type="button"
-                              size="sm"
-                              variant="outline"
-                              title="พิมพ์ซ้ำ (Reprint)"
-                              onClick={() => handleReprintOrder(po)}
-                              className="h-6 px-2 text-[11px] text-blue-600 border-blue-200 hover:bg-blue-50 flex items-center gap-1"
-                            >
-                              <Printer className="w-3 h-3" />
-                              <span>พิมพ์ซ้ำ</span>
-                            </Button>
-
-                            <Button
-                              type="button"
-                              size="sm"
-                              variant="outline"
-                              title="ขอยกเลิก (F4)"
-                              disabled={isCancelled}
-                              onClick={() => handleOpenCancelDialog(po)}
-                              className={`h-6 px-2 text-[11px] flex items-center gap-1 ${
-                                isCancelled
-                                  ? "text-slate-400 border-slate-200 cursor-not-allowed"
-                                  : "text-rose-600 border-rose-200 hover:bg-rose-50"
-                              }`}
-                            >
-                              <XCircle className="w-3 h-3" />
-                              <span>ยกเลิก</span>
-                            </Button>
-
-                            <Button
-                              type="button"
-                              size="sm"
-                              variant="ghost"
-                              title="ดูรายละเอียด"
-                              onClick={() => handleOpenOrderDetail(po.order_no)}
-                              className="h-6 w-6 p-0 text-slate-600 hover:text-slate-900"
-                            >
-                              <Eye className="w-3.5 h-3.5" />
-                            </Button>
+                          <div className="flex items-center justify-center">
+                            {filterAction === "REPRINT" ? (
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="outline"
+                                title="พิมพ์ซ้ำ (Reprint)"
+                                onClick={() => handleOpenOrderDetail(po.order_no, "reprint")}
+                                className="h-6 px-2 text-[11px] text-blue-600 border-blue-200 hover:bg-blue-50 flex items-center gap-1 font-medium"
+                              >
+                                <Printer className="w-3 h-3" />
+                                <span>พิมพ์ซ้ำ</span>
+                              </Button>
+                            ) : (
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="outline"
+                                title="ยกเลิก (Cancel)"
+                                disabled={isCancelled}
+                                onClick={() => {
+                                  if (isCancelled) {
+                                    alert(`ใบสั่งซื้อ #${formatDocNo(po.order_no)} ได้ถูกยกเลิกไปแล้ว`)
+                                    return
+                                  }
+                                  handleOpenOrderDetail(po.order_no, "cancel")
+                                }}
+                                className={cn(
+                                  "h-6 px-2 text-[11px] flex items-center gap-1 font-medium",
+                                  isCancelled
+                                    ? "text-slate-400 border-slate-200 cursor-not-allowed"
+                                    : "text-rose-600 border-rose-200 hover:bg-rose-50"
+                                )}
+                              >
+                                <XCircle className="w-3 h-3" />
+                                <span>ยกเลิก</span>
+                              </Button>
+                            )}
                           </div>
                         </TableCell>
                       </TableRow>
@@ -976,57 +980,13 @@ export default function APM120Page() {
               </div>
             </div>
 
-            {/* Function Keys Row */}
-            <div className="flex items-center gap-2 px-3 py-2">
-              <Button
-                size="sm"
-                disabled={!selectedOrderNo}
-                onClick={() => selectedOrderNo && handleOpenOrderDetail(selectedOrderNo)}
-                className="h-7 text-[11px] px-2.5 bg-blue-600 hover:bg-blue-700 text-white font-medium shadow-xs"
-              >
-                <Eye className="mr-1 h-3.5 w-3.5" /> ดูรายละเอียด (Enter)
-              </Button>
-
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={!selectedOrderNo}
-                onClick={() => {
-                  const po = orders.find(o => o.order_no === selectedOrderNo)
-                  if (po) handleReprintOrder(po)
-                }}
-                className="h-7 text-[11px] px-2.5 text-blue-600 border-blue-200 hover:bg-blue-50"
-              >
-                <Printer className="mr-1 h-3.5 w-3.5" /> พิมพ์ซ้ำ (Reprint)
-              </Button>
-
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={!selectedOrderNo || orders.find(o => o.order_no === selectedOrderNo)?.status === "I"}
-                onClick={() => {
-                  const po = orders.find(o => o.order_no === selectedOrderNo)
-                  if (po) handleOpenCancelDialog(po)
-                }}
-                className="h-7 text-[11px] px-2.5 text-rose-600 border-rose-200 hover:bg-rose-50"
-              >
-                <XCircle className="mr-1 h-3.5 w-3.5" /> ขอยกเลิก (F4)
-              </Button>
-
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={fetchOrders}
-                className="h-7 text-[11px] px-2.5"
-              >
-                <RefreshCw className={`mr-1 h-3 w-3 ${loading ? "animate-spin" : ""}`} /> รีเฟรช (F12)
-              </Button>
-
-              <span className="text-[11px] text-muted-foreground ml-2 hidden lg:inline">
-                (ดับเบิลคลิกแถวในตารางเพื่อดูข้อมูลหรือพิมพ์ซ้ำ)
+            {/* Function Keys Row (เหลือ ออก F3 ปุ่มเดียว) */}
+            <div className="flex items-center justify-between px-3 py-2">
+              <span className="text-[11px] text-muted-foreground">
+                {filterAction === "CANCEL"
+                  ? "(ดับเบิลคลิกแถวในตารางเพื่อดูข้อมูลหรือขอยกเลิก)"
+                  : "(ดับเบิลคลิกแถวในตารางเพื่อดูข้อมูลหรือพิมพ์ซ้ำ)"}
               </span>
-
-              <div className="flex-1" />
 
               <Button
                 variant="outline"
@@ -1081,39 +1041,42 @@ export default function APM120Page() {
             </div>
 
             <div className="flex items-center gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => handleReprintOrder()}
-                className="text-xs h-8 px-3 flex items-center gap-1.5 border-blue-400 text-blue-700 hover:bg-blue-50"
-              >
-                <Printer className="w-3.5 h-3.5" />
-                <span>พิมพ์เอกสาร</span>
-              </Button>
-
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={orderStatus === "I"}
-                onClick={() => handleOpenCancelDialog()}
-                className={`text-xs h-8 px-4 flex items-center gap-1.5 font-medium ${
-                  orderStatus === "I"
-                    ? "text-slate-400 border-slate-200 cursor-not-allowed"
-                    : "text-rose-600 border-rose-300 hover:bg-rose-50"
-                }`}
-              >
-                <XCircle className="w-3.5 h-3.5" />
-                <span>ขอยกเลิก (F4)</span>
-              </Button>
+              {actionTargetMode === "reprint" ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => handleReprintOrder()}
+                  className="text-xs h-8 px-3 flex items-center gap-1.5 border-blue-400 text-blue-700 hover:bg-blue-50 font-medium"
+                >
+                  <Printer className="w-3.5 h-3.5" />
+                  <span>พิมพ์เอกสาร</span>
+                </Button>
+              ) : (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={orderStatus === "I"}
+                  onClick={() => handleOpenCancelDialog()}
+                  className={cn(
+                    "text-xs h-8 px-4 flex items-center gap-1.5 font-medium",
+                    orderStatus === "I"
+                      ? "text-slate-400 border-slate-200 cursor-not-allowed"
+                      : "text-rose-600 border-rose-300 hover:bg-rose-50"
+                  )}
+                >
+                  <XCircle className="w-3.5 h-3.5" />
+                  <span>ขอยกเลิก (F4)</span>
+                </Button>
+              )}
 
               <Button
                 type="button"
                 variant="outline"
                 size="sm"
                 onClick={() => setViewMode("list")}
-                className="text-xs h-8 px-3 border-slate-300 text-slate-600"
+                className="text-xs h-8 px-3 border-slate-300 text-slate-600 hover:bg-slate-100 dark:hover:bg-slate-800"
               >
                 ออก (F3)
               </Button>
@@ -1573,32 +1536,35 @@ export default function APM120Page() {
             </div>
 
             <div className="flex items-center gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => handleReprintOrder()}
-                className="text-xs h-8 px-3 flex items-center gap-1.5 border-blue-400 text-blue-700 hover:bg-blue-50"
-              >
-                <Printer className="w-3.5 h-3.5" />
-                <span>พิมพ์เอกสาร</span>
-              </Button>
-
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={orderStatus === "I"}
-                onClick={() => handleOpenCancelDialog()}
-                className={`text-xs h-8 px-4 flex items-center gap-1.5 font-bold ${
-                  orderStatus === "I"
-                    ? "text-slate-400 border-slate-200 cursor-not-allowed"
-                    : "text-rose-600 border-rose-300 hover:bg-rose-50"
-                }`}
-              >
-                <XCircle className="w-3.5 h-3.5" />
-                <span>ขอยกเลิก (F4)</span>
-              </Button>
+              {actionTargetMode === "reprint" ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => handleReprintOrder()}
+                  className="text-xs h-8 px-3 flex items-center gap-1.5 border-blue-400 text-blue-700 hover:bg-blue-50 font-medium"
+                >
+                  <Printer className="w-3.5 h-3.5" />
+                  <span>พิมพ์เอกสาร</span>
+                </Button>
+              ) : (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={orderStatus === "I"}
+                  onClick={() => handleOpenCancelDialog()}
+                  className={cn(
+                    "text-xs h-8 px-4 flex items-center gap-1.5 font-bold",
+                    orderStatus === "I"
+                      ? "text-slate-400 border-slate-200 cursor-not-allowed"
+                      : "text-rose-600 border-rose-300 hover:bg-rose-50"
+                  )}
+                >
+                  <XCircle className="w-3.5 h-3.5" />
+                  <span>ขอยกเลิก (F4)</span>
+                </Button>
+              )}
 
               <Button
                 type="button"
