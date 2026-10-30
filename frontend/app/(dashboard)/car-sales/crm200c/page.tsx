@@ -501,7 +501,7 @@ export default function CRM200CPage() {
   }, [coupons, selectedKey, selectedCoupon, isModalOpen, isCancelDialogOpen, isPrintModalOpen, router, fetchCoupons])
 
   return (
-    <div className="flex flex-col min-h-[calc(100vh-4rem)] bg-background text-foreground">
+    <div className="flex flex-col h-full bg-background overflow-hidden text-xs rounded-lg border border-border shadow-xs text-foreground">
       {/* Toast Notification */}
       {toastMessage && (
         <div
@@ -968,9 +968,9 @@ export default function CRM200CPage() {
               </div>
 
               {/* Form Input Fields */}
-              <div className="space-y-3 pt-1">
+              <div className="grid grid-cols-2 gap-3 pt-1">
                 <div>
-                  <label className="block text-slate-700 dark:text-slate-300 mb-1 font-semibold">
+                  <label className="block text-[11px] text-slate-700 dark:text-slate-300 mb-0.5 font-semibold">
                     เลขที่คูปอง *
                   </label>
                   <Input
@@ -979,30 +979,30 @@ export default function CRM200CPage() {
                     onChange={(e) => setInputCouponNo(e.target.value)}
                     maxLength={13}
                     onFocus={(e) => e.target.select()}
-                    className="h-9 font-mono text-sm font-semibold tracking-wider text-slate-900 border-slate-300 focus-visible:ring-blue-500"
+                    className="h-7 font-mono text-xs font-semibold tracking-wider text-slate-900 border-slate-300 focus-visible:ring-blue-500"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-slate-700 dark:text-slate-300 mb-1 font-semibold">
+                  <label className="block text-[11px] text-slate-700 dark:text-slate-300 mb-0.5 font-semibold">
                     วันที่ตัด / จ่ายคูปอง *
                   </label>
                   <AS400DatePicker
                     value={inputCutDate}
                     onChange={(val) => setInputCutDate(val)}
-                    className="h-9 text-xs"
+                    className="h-7 text-xs"
                   />
                 </div>
               </div>
 
-              <DialogFooter className="pt-4 border-t border-slate-200 dark:border-slate-800 flex items-center justify-end gap-2">
+              <DialogFooter className="pt-3 border-t border-slate-200 dark:border-slate-800 flex items-center justify-end gap-2">
                 <Button
                   type="button"
                   variant="outline"
                   size="sm"
                   onClick={() => setIsModalOpen(false)}
                   disabled={submitting}
-                  className="h-8 text-xs border-slate-300 cursor-pointer"
+                  className="h-7 text-xs border-slate-300 cursor-pointer"
                 >
                   ยกเลิก (ESC)
                 </Button>
@@ -1010,7 +1010,7 @@ export default function CRM200CPage() {
                   type="submit"
                   size="sm"
                   disabled={submitting}
-                  className="h-8 text-xs bg-emerald-600 hover:bg-emerald-700 text-white font-medium cursor-pointer"
+                  className="h-7 text-xs bg-emerald-600 hover:bg-emerald-700 text-white font-medium cursor-pointer"
                 >
                   {submitting && <RefreshCw className="h-3 w-3 mr-1 animate-spin" />}
                   {modalMode === "cut" ? "บันทึกตัดคูปอง (Enter)" : "บันทึกแก้ไข (Enter)"}

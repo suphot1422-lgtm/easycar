@@ -436,467 +436,279 @@ export default function CRM130CPage() {
   }, [models, selectedModel, items.length, totalAmount])
 
   return (
-    <div className="min-h-screen bg-slate-50 pb-16 font-sans text-slate-800">
+    <div className="flex flex-col h-full bg-background overflow-hidden text-xs rounded-lg border border-border shadow-xs">
       {/* Toast Notification */}
       {notification && (
         <div
-          className={`fixed top-4 right-4 z-[9999] flex items-center gap-2 px-4 py-3 rounded-lg shadow-xl text-white text-sm font-medium transition-all transform animate-in fade-in slide-in-from-top-2 ${
-            notification.type === "success" ? "bg-emerald-600 border border-emerald-500" : "bg-red-600 border border-red-500"
+          className={`fixed top-4 right-4 z-[9999] flex items-center gap-2 px-3.5 py-2 rounded-lg shadow-lg text-xs font-medium border animate-in fade-in slide-in-from-top-2 ${
+            notification.type === "success"
+              ? "bg-emerald-50 text-emerald-800 border-emerald-200"
+              : "bg-rose-50 text-rose-800 border-rose-200"
           }`}
         >
-          {notification.type === "success" ? <CheckCircle2 className="w-5 h-5" /> : <AlertCircle className="w-5 h-5" />}
+          {notification.type === "success" ? (
+            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+          ) : (
+            <AlertCircle className="w-3.5 h-3.5 text-rose-600" />
+          )}
           <span>{notification.message}</span>
         </div>
       )}
 
-      {/* ───────────────────────────────────────────────────────────────────────── */}
-      {/* Section 1: Top Navigation Bar & Action Header (Zero-Action Clean Header)   */}
-      {/* ───────────────────────────────────────────────────────────────────────── */}
-      <div className="p-3 bg-white border-b border-slate-200 shadow-xs">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <div className="flex items-center gap-2">
-              <Badge variant="outline" className="px-2 py-0.5 text-xs font-mono font-bold bg-blue-50 text-blue-700 border-blue-300">
-                CRM130C
-              </Badge>
-              <h1 className="text-base font-bold text-slate-800">
-                บันทึก/แก้ไข การจัดของแถมตามสินค้ารถยนต์
-              </h1>
-              <Badge className="bg-emerald-100 text-emerald-800 border-emerald-300 text-[10px]">
-                {items.length} รายการมาตรฐาน
-              </Badge>
-            </div>
-          </div>
+      {/* 1. Header Bar */}
+      <div className="shrink-0 px-4 py-2 border-b border-slate-200 bg-slate-50/80 flex items-center justify-between">
+        <div className="flex items-center gap-2.5">
+          <span className="px-2 py-0.5 text-[11px] font-bold bg-red-600 text-white rounded font-mono shadow-xs">
+            CRM130C
+          </span>
+          <h1 className="text-sm font-bold text-slate-900">
+            บันทึก/แก้ไข การจัดของแถมตามสินค้ารถยนต์
+          </h1>
+          <span className="text-[11px] text-slate-500">
+            ทั้งหมด <strong className="text-slate-700">{items.length}</strong> รายการมาตรฐาน
+          </span>
+        </div>
+        <div className="hidden sm:flex items-center gap-2 text-[11px] text-slate-600">
+          <span className="px-2 py-0.5 rounded bg-white border border-slate-200 font-medium">
+            99 — บ.ระยองอีซูซุเซลส์ จก. (00 — สำนักงานใหญ่)
+          </span>
         </div>
       </div>
 
-      {/* ───────────────────────────────────────────────────────────────────────── */}
-      {/* Section 2: Filter & Model Selector Bar                                    */}
-      {/* ───────────────────────────────────────────────────────────────────────── */}
-      <div className="mx-3 mt-3 p-3 bg-white border border-slate-200 rounded shadow-xs space-y-2.5">
-        {/* Row 1: บริษัท, สาขา, รุ่นรถยนต์ */}
-        <div className="flex flex-wrap items-center gap-3">
-          <div className="flex items-center gap-2">
-            <span className="text-xs font-medium text-slate-600 whitespace-nowrap">บริษัท</span>
-            <select
-              defaultValue="99"
-              className="px-3 py-1.5 text-xs font-semibold border border-slate-200 rounded-lg bg-slate-50 text-slate-800 focus:outline-none"
-            >
-              <option value="99">99 — บ.ระยองอีซูซุเซลส์ จก.</option>
-            </select>
-          </div>
+      {/* 2. Filter & Model Selector Bar (All inputs/selects strictly h-7 / 28px) */}
+      <div className="shrink-0 px-4 py-2 bg-white border-b border-slate-200 flex flex-wrap items-center gap-2.5">
+        <div className="flex items-center gap-1.5">
+          <span className="text-xs font-medium text-slate-600 whitespace-nowrap">บริษัท:</span>
+          <select
+            defaultValue="99"
+            className="h-7 px-2 text-xs font-semibold border border-slate-300 rounded bg-slate-50 text-slate-800 focus:outline-none"
+          >
+            <option value="99">99 — บ.ระยองอีซูซุเซลส์ จก.</option>
+          </select>
+        </div>
 
-          <div className="flex items-center gap-2">
-            <span className="text-xs font-medium text-slate-600 whitespace-nowrap">สาขา</span>
-            <select
-              defaultValue="00"
-              className="px-3 py-1.5 text-xs font-semibold border border-slate-200 rounded-lg bg-slate-50 text-slate-800 focus:outline-none"
-            >
-              <option value="00">00 — สำนักงานใหญ่</option>
-              <option value="01">01 — สาขาแกลง</option>
-              <option value="02">02 — สาขาปลวกแดง</option>
-            </select>
-          </div>
+        <div className="flex items-center gap-1.5">
+          <span className="text-xs font-medium text-slate-600 whitespace-nowrap">สาขา:</span>
+          <select
+            defaultValue="00"
+            className="h-7 px-2 text-xs font-semibold border border-slate-300 rounded bg-slate-50 text-slate-800 focus:outline-none"
+          >
+            <option value="00">00 — สำนักงานใหญ่</option>
+          </select>
+        </div>
 
-          {/* Model Selector Dropdown */}
-          <div className="flex items-center gap-2 bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs">
-            <Car className="w-4 h-4 text-blue-600 flex-shrink-0" />
-            <span className="text-slate-600 font-semibold whitespace-nowrap">รุ่นรถยนต์:</span>
-            <select
-              value={selectedModel}
-              onChange={(e) => setSelectedModel(e.target.value)}
-              className="bg-transparent font-bold text-slate-800 focus:outline-none cursor-pointer text-xs"
-            >
-              {models.map((m) => (
-                <option key={m.model_code} value={m.model_code}>
-                  {m.model_code} — {m.model_name_thai} ({m.items_count} รายการ)
-                </option>
-              ))}
-            </select>
-          </div>
+        <div className="flex items-center gap-1.5">
+          <Car className="w-3.5 h-3.5 text-red-600 shrink-0" />
+          <span className="text-slate-600 font-semibold whitespace-nowrap">รุ่นรถยนต์:</span>
+          <select
+            value={selectedModel}
+            onChange={(e) => setSelectedModel(e.target.value)}
+            className="h-7 px-2 bg-white border border-slate-300 rounded font-semibold text-slate-800 focus:outline-none cursor-pointer text-xs"
+          >
+            {models.map((m) => (
+              <option key={m.model_code} value={m.model_code}>
+                {m.model_code} — {m.model_name_thai} ({m.items_count} รายการ)
+              </option>
+            ))}
+          </select>
+        </div>
 
-          {/* Quick Amount Summary */}
-          <div className="flex items-center gap-3 text-xs bg-slate-50 px-3 py-1.5 rounded-lg border border-slate-200 ml-auto">
-            <span className="text-slate-500 font-medium">มูลค่ารวมมาตรฐาน:</span>
-            <span className="font-mono font-bold text-emerald-700 text-sm">
-              ฿{totalAmount.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-            </span>
+        <div className="flex items-center gap-1.5 flex-1 min-w-[200px] max-w-xs">
+          <span className="text-xs font-medium text-slate-600 whitespace-nowrap">ค้นหาของแถม:</span>
+          <div className="relative flex-1">
+            <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              maxLength={40}
+              className="h-7 w-full pl-8 pr-2 text-xs bg-slate-50 border border-slate-300 rounded focus:outline-none focus:ring-1 focus:ring-red-500"
+            />
           </div>
         </div>
 
-        {/* Row 2: ค้นหารายการของแถม */}
-        <div className="flex flex-wrap items-center gap-3 pt-2 border-t border-slate-100">
-          <span className="text-xs font-mono font-bold bg-blue-50 text-blue-700 px-2.5 py-1 rounded border border-blue-200">
-            รหัสรุ่น: {currentModelInfo.model_code}
+        <div className="flex items-center gap-2 text-xs bg-slate-50 px-2.5 h-7 rounded border border-slate-200 ml-auto">
+          <span className="text-slate-500 font-medium">มูลค่ารวมมาตรฐาน:</span>
+          <span className="font-mono font-bold text-emerald-700">
+            ฿{totalAmount.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
           </span>
-          <span className="text-xs font-medium text-slate-600 hidden sm:inline">
-            {currentModelInfo.model_name_thai}
-          </span>
-
-          <div className="flex items-center gap-2 flex-1 min-w-[220px] max-w-md ml-auto">
-            <span className="text-xs font-medium text-slate-600 whitespace-nowrap">ค้นหาของแถม:</span>
-            <div className="relative flex-1">
-              <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400" />
-              <Input
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="h-8 pl-8 text-xs bg-slate-50 border-slate-200"
-                maxLength={40}
-              />
-            </div>
-          </div>
         </div>
       </div>
 
-      {/* ───────────────────────────────────────────────────────────────────────── */}
-      {/* Section 3: Subfile Data Table                                             */}
-      {/* ───────────────────────────────────────────────────────────────────────── */}
-      <div className="mx-3 mt-3 bg-white border border-slate-200 rounded shadow-xs overflow-hidden flex flex-col">
-        <div className="overflow-x-auto">
-          <table className="w-full border-collapse text-left text-xs">
-            <thead className="bg-slate-100 border-b border-slate-200 font-semibold text-slate-700">
+      {/* 3. Subfile Data Table (Scrollable flex-1 min-h-0) */}
+      <div className="flex-1 min-h-0 overflow-auto bg-white">
+        <table className="w-full border-collapse text-left text-xs">
+          <thead className="sticky top-0 z-10 bg-slate-100 border-b border-slate-200 text-[11px] font-semibold text-slate-600">
+            <tr>
+              <th className="py-2 px-3 w-10 text-center">#</th>
+              <th className="py-2 px-3 w-20 text-center">สถานะ</th>
+              <th className="py-2 px-3 w-16 text-center">ลำดับ</th>
+              <th className="py-2 px-3 w-36">รหัสของแถม/อุปกรณ์</th>
+              <th className="py-2 px-3">ชื่อรายการของแถม / อุปกรณ์ตกแต่ง</th>
+              <th className="py-2 px-3 w-20 text-right">จำนวน 1</th>
+              <th className="py-2 px-3 w-28 text-right">ราคา/หน่วย 1 (บาท)</th>
+              <th className="py-2 px-3 w-20 text-right">จำนวน 2</th>
+              <th className="py-2 px-3 w-28 text-right">ราคา/หน่วย 2 (บาท)</th>
+              <th className="py-2 px-3 w-32 text-right">รวมเป็นเงิน (บาท)</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-100">
+            {loading ? (
               <tr>
-                <th className="py-2 px-3 w-12 text-center">#</th>
-                <th className="py-2 px-3 w-24 text-center">สถานะ</th>
-                <th className="py-2 px-3 w-16 text-center">ลำดับ</th>
-                <th className="py-2 px-3 w-36">รหัสของแถม/อุปกรณ์</th>
-                <th className="py-2 px-3">ชื่อรายการของแถม / อุปกรณ์ตกแต่ง</th>
-                <th className="py-2 px-3 w-20 text-right">จำนวน 1</th>
-                <th className="py-2 px-3 w-28 text-right">ราคา/หน่วย 1 (บาท)</th>
-                <th className="py-2 px-3 w-20 text-right">จำนวน 2</th>
-                <th className="py-2 px-3 w-28 text-right">ราคา/หน่วย 2 (บาท)</th>
-                <th className="py-2 px-3 w-36 text-right">รวมเป็นเงิน (บาท)</th>
+                <td colSpan={10} className="py-12 text-center text-slate-500">
+                  <RefreshCw className="w-5 h-5 animate-spin mx-auto mb-1.5 text-red-600" />
+                  กำลังโหลดรายการของแถมของรุ่น {selectedModel}...
+                </td>
               </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {loading ? (
-                <tr>
-                  <td colSpan={10} className="py-12 text-center text-slate-500">
-                    <RefreshCw className="w-5 h-5 animate-spin mx-auto mb-2 text-blue-500" />
-                    กำลังโหลดรายการของแถมของรุ่น {selectedModel}...
-                  </td>
-                </tr>
-              ) : currentPageItems.length === 0 ? (
-                <tr>
-                  <td colSpan={10} className="py-14 text-center text-slate-400">
-                    <Gift className="w-8 h-8 mx-auto mb-2 text-slate-300" />
-                    ไม่พบรายการของแถมสำหรับรุ่น {selectedModel}
-                  </td>
-                </tr>
-              ) : (
-                currentPageItems.map((item, idx) => {
-                  const isSelected = idx === selectedRowIndex
-                  return (
-                    <tr
-                      key={`${item.model_code}-${item.seq_no}`}
-                      onClick={() => setSelectedRowIndex(idx)}
-                      onDoubleClick={() => handleOpenEdit(item)}
-                      title="ดับเบิลคลิกเพื่อดูหรือแก้ไขข้อมูล"
-                      className={`cursor-pointer transition-colors ${
-                        isSelected
-                          ? "bg-amber-100/90 font-medium text-slate-900 border-l-4 border-l-red-600"
-                          : idx % 2 === 0
-                          ? "bg-white hover:bg-slate-50"
-                          : "bg-slate-50/50 hover:bg-slate-50"
-                      }`}
-                    >
-                      <td className="py-2 px-3 text-center text-slate-400 font-mono text-[11px]">
-                        {isSelected ? <span className="text-red-600 font-bold">▶</span> : (page - 1) * PAGE_SIZE + idx + 1}
-                      </td>
-                      <td className="py-2 px-3 text-center">
-                        {item.status === "A" ? (
-                          <span className="bg-emerald-50 text-emerald-700 border-emerald-300 font-medium px-2 py-0.5 rounded-full border text-[11px]">
-                            ปกติ
-                          </span>
-                        ) : (
-                          <span className="bg-rose-50 text-rose-700 border-rose-300 font-medium px-2 py-0.5 rounded-full border text-[11px]">
-                            ยกเลิก
-                          </span>
-                        )}
-                      </td>
-                      <td className="py-2 px-3 text-center font-mono text-slate-600">
-                        {item.seq_no}
-                      </td>
-                      <td className="py-2 px-3 font-mono font-bold text-red-700">
-                        {item.item_code}
-                      </td>
-                      <td className="py-2 px-3 text-slate-900 font-medium">
-                        {item.item_name_thai || item.item_code}
-                      </td>
-                      <td className="py-2 px-3 text-right font-mono text-slate-800">
-                        {item.qty1.toLocaleString()}
-                      </td>
-                      <td className="py-2 px-3 text-right font-mono text-slate-700">
-                        {item.unit_price1.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                      </td>
-                      <td className="py-2 px-3 text-right font-mono text-slate-500">
-                        {item.qty2 || 0}
-                      </td>
-                      <td className="py-2 px-3 text-right font-mono text-slate-500">
-                        {(item.unit_price2 || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                      </td>
-                      <td className="py-2 px-3 text-right font-mono font-bold text-emerald-700">
-                        {item.line_amount.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                      </td>
-                    </tr>
-                  )
-                })
-              )}
-            </tbody>
-          </table>
-        </div>
+            ) : currentPageItems.length === 0 ? (
+              <tr>
+                <td colSpan={10} className="py-12 text-center text-slate-400">
+                  ไม่พบรายการของแถมสำหรับรุ่น {selectedModel}
+                </td>
+              </tr>
+            ) : (
+              currentPageItems.map((item, idx) => {
+                const isSelected = idx === selectedRowIndex
+                return (
+                  <tr
+                    key={`${item.model_code}-${item.seq_no}`}
+                    onClick={() => setSelectedRowIndex(idx)}
+                    onDoubleClick={() => handleOpenEdit(item)}
+                    title="ดับเบิลคลิกเพื่อดูหรือแก้ไขข้อมูล"
+                    className={`cursor-pointer transition-colors select-none ${
+                      isSelected
+                        ? "bg-amber-50/90 font-medium text-slate-900"
+                        : "hover:bg-slate-50/80"
+                    }`}
+                  >
+                    <td className="py-2 px-3 text-center text-slate-400 font-mono text-[11px]">
+                      {isSelected ? <span className="text-red-600 font-bold">▶</span> : (page - 1) * PAGE_SIZE + idx + 1}
+                    </td>
+                    <td className="py-2 px-3 text-center">
+                      {item.status === "A" ? (
+                        <span className="bg-emerald-50 text-emerald-700 border-emerald-300 font-medium px-2 py-0.5 rounded-full border text-[11px]">
+                          ปกติ
+                        </span>
+                      ) : (
+                        <span className="bg-rose-50 text-rose-700 border-rose-300 font-medium px-2 py-0.5 rounded-full border text-[11px]">
+                          ยกเลิก
+                        </span>
+                      )}
+                    </td>
+                    <td className="py-2 px-3 text-center font-mono text-slate-600">
+                      {item.seq_no}
+                    </td>
+                    <td className="py-2 px-3 font-mono font-bold text-red-700">
+                      {item.item_code}
+                    </td>
+                    <td className="py-2 px-3 text-slate-900 font-medium">
+                      {item.item_name_thai || item.item_code}
+                    </td>
+                    <td className="py-2 px-3 text-right font-mono text-slate-800">
+                      {item.qty1.toLocaleString()}
+                    </td>
+                    <td className="py-2 px-3 text-right font-mono text-slate-700">
+                      {item.unit_price1.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                    </td>
+                    <td className="py-2 px-3 text-right font-mono text-slate-500">
+                      {item.qty2 || 0}
+                    </td>
+                    <td className="py-2 px-3 text-right font-mono text-slate-500">
+                      {(item.unit_price2 || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                    </td>
+                    <td className="py-2 px-3 text-right font-mono font-bold text-emerald-700">
+                      {item.line_amount.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                    </td>
+                  </tr>
+                )
+              })
+            )}
+          </tbody>
+        </table>
+      </div>
 
-        {/* Pagination Bar */}
-        <div className="p-2.5 bg-slate-50/80 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs">
-          <span className="text-slate-600">
-            ทั้งหมด <span className="font-bold text-slate-900">{filteredItems.length}</span> รายการ (แสดงหน้าละ {PAGE_SIZE} แถว)
+      {/* 4. Bottom Pagination & Action Bar */}
+      <div className="shrink-0 border-t border-slate-200 bg-slate-50">
+        <div className="px-4 py-1.5 flex items-center justify-between text-[11px] text-slate-500 border-b border-slate-200/70">
+          <span>
+            ทั้งหมด <strong className="text-slate-700">{filteredItems.length}</strong> รายการ (แสดงหน้าละ {PAGE_SIZE} แถว)
           </span>
-
           <div className="flex items-center gap-1.5">
-            <Button
-              size="sm"
-              variant="outline"
+            <span>
+              หน้า <strong className="text-slate-700">{page}</strong> / {totalPages}
+            </span>
+            <button
+              type="button"
               disabled={page <= 1}
               onClick={() => { setPage((p) => Math.max(1, p - 1)); setSelectedRowIndex(0); }}
-              className="h-7 text-xs border-slate-300"
+              className="h-6 w-6 inline-flex items-center justify-center rounded border border-slate-300 bg-white disabled:opacity-40 cursor-pointer"
             >
               <ChevronLeft className="w-3.5 h-3.5" />
-              <span>ก่อนหน้า</span>
-            </Button>
-            <span className="px-2 font-medium font-mono text-slate-700">
-              หน้า {page} / {totalPages}
-            </span>
-            <Button
-              size="sm"
-              variant="outline"
+            </button>
+            <button
+              type="button"
               disabled={page >= totalPages}
               onClick={() => { setPage((p) => Math.min(totalPages, p + 1)); setSelectedRowIndex(0); }}
-              className="h-7 text-xs border-slate-300"
+              className="h-6 w-6 inline-flex items-center justify-center rounded border border-slate-300 bg-white disabled:opacity-40 cursor-pointer"
             >
-              <span>ถัดไป</span>
               <ChevronRight className="w-3.5 h-3.5" />
-            </Button>
+            </button>
+          </div>
+        </div>
+
+        <div className="px-4 py-2 bg-slate-100/90 flex items-center justify-between">
+          <div className="text-[11px] text-slate-500">
+            (ดับเบิลคลิกแถวในตารางเพื่อดูหรือแก้ไขข้อมูล)
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setIsCopyModalOpen(true)}
+              className="h-7 px-3 rounded border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+            >
+              <Copy className="w-3.5 h-3.5 text-indigo-600" />
+              <span>คัดลอกจากรุ่นอื่น (F5)</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleOpenAdd}
+              className="h-7 px-3 rounded bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-xs flex items-center gap-1.5 cursor-pointer"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>+ เพิ่มรายการของแถม (F1)</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => router.push("/car-sales")}
+              className="h-7 px-3 rounded border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 text-xs font-semibold cursor-pointer"
+            >
+              ← ออก (F3)
+            </button>
           </div>
         </div>
       </div>
 
-      {/* ───────────────────────────────────────────────────────────────────────── */}
-      {/* Section 4: Locked Sticky Footer Bar (APM110 Standard - Solid White)       */}
-      {/* ───────────────────────────────────────────────────────────────────────── */}
-      <div className="fixed bottom-0 left-0 right-0 z-20 bg-white border-t border-slate-200 shadow-[0_-2px_10px_rgba(0,0,0,0.06)] px-4 py-2 flex items-center justify-between gap-3 text-xs select-none">
-        <div className="flex items-center gap-3 mr-4 min-w-0">
-          <span className="text-slate-500">
-            (ดับเบิลคลิกแถวในตารางเพื่อดูหรือแก้ไขข้อมูล)
-          </span>
-        </div>
-
-        <div className="flex items-center gap-2 shrink-0">
-          {/* Copy From Other Model Button (F5) */}
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => setIsCopyModalOpen(true)}
-            className="border-slate-300 text-slate-700 h-8 px-3 text-xs flex items-center gap-1.5 hover:bg-slate-50"
-          >
-            <Copy className="w-3.5 h-3.5 text-indigo-600" />
-            <span>คัดลอกจากรุ่นอื่น (F5)</span>
-          </Button>
-
-          {/* Primary Action Button */}
-          <Button
-            type="button"
-            size="sm"
-            onClick={handleOpenAdd}
-            className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs h-8 px-3.5 font-medium shadow-sm flex items-center gap-1.5"
-          >
-            <Plus className="w-3.5 h-3.5" />
-            <span>เพิ่มรายการของแถม (F1)</span>
-          </Button>
-
-          {/* Global Exit Button on Far Right */}
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => router.push("/car-sales")}
-            className="border-slate-300 text-slate-700 h-8 px-4 text-xs hover:bg-slate-100"
-          >
-            ← ออก (F3)
-          </Button>
-        </div>
-      </div>
-
-      {/* ───────────────────────────────────────────────────────────────────────── */}
-      {/* Modal 1: Add / Edit Line Modal                                            */}
-      {/* ───────────────────────────────────────────────────────────────────────── */}
+      {/* Modal 1: Add / Edit Line Modal (Compact 28px h-7 Inputs, Zero Scrollbars, No X Button) */}
       {isModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white border border-slate-300 rounded-xl shadow-2xl w-full max-w-lg overflow-hidden animate-in fade-in zoom-in-95">
-            {/* Modal Header */}
-            <div className="bg-slate-900 text-white px-5 py-3.5 flex items-center justify-between border-b border-slate-800">
+        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-3">
+          <div className="bg-white border border-slate-200 rounded-lg shadow-2xl w-full max-w-lg overflow-hidden animate-in fade-in zoom-in-95 text-xs">
+            <div className="bg-slate-50 px-4 py-2.5 flex items-center justify-between border-b border-slate-200">
               <div className="flex items-center gap-2">
-                <Gift className="w-5 h-5 text-amber-400" />
-                <h2 className="text-sm font-bold">
+                <span className="px-2 py-0.5 text-[11px] font-bold bg-red-600 text-white rounded font-mono">
+                  CRM130C
+                </span>
+                <h2 className="text-sm font-bold text-slate-900">
                   {modalMode === "add" ? "เพิ่มรายการของแถม/อุปกรณ์" : `แก้ไขรายการของแถมลำดับที่ ${editForm.seq_no}`}
                 </h2>
               </div>
-            </div>
-
-            {/* Modal Body */}
-            <div className="p-6 space-y-4 text-xs">
-              {/* Model & Seq (Locked) */}
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-slate-700 font-semibold mb-1">
-                    รหัสรุ่นรถยนต์
-                  </label>
-                  <input
-                    type="text"
-                    value={editForm.model_code}
-                    disabled
-                    className="w-full bg-slate-100 border border-slate-300 rounded-md px-3 py-2 font-mono font-bold text-red-700 [&:disabled]:[-webkit-text-fill-color:currentColor]"
-                  />
-                </div>
-                <div>
-                  <label className="block text-slate-700 font-semibold mb-1">
-                    ลำดับรายการ
-                  </label>
-                  <input
-                    type="text"
-                    value={editForm.seq_no !== null ? String(editForm.seq_no) : "อัตโนมัติ (ถัดไป)"}
-                    disabled
-                    className="w-full bg-slate-100 border border-slate-300 rounded-md px-3 py-2 font-mono font-bold text-red-700 [&:disabled]:[-webkit-text-fill-color:currentColor]"
-                  />
-                </div>
-              </div>
-
-              {/* Item Code & Lookup */}
-              <div>
-                <label className="block text-slate-700 font-semibold mb-1">
-                  รหัสของแถม / อุปกรณ์ตกแต่ง <span className="text-red-500">*</span>
-                </label>
-                <div className="flex gap-2">
-                  <input
-                    type="text"
-                    value={editForm.item_code}
-                    onChange={(e) => setEditForm({ ...editForm, item_code: e.target.value })}
-                    maxLength={20}
-                    autoFocus
-                    className="flex-1 bg-white border border-slate-300 rounded-md px-3 py-2 font-mono font-bold text-blue-700 focus:outline-none focus:ring-1 focus:ring-blue-500"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setIsLookupOpen(true)
-                      handleSearchLookup("")
-                    }}
-                    className="flex items-center gap-1 px-3 py-2 bg-slate-200 hover:bg-slate-300 text-slate-800 rounded-md font-semibold"
-                    title="ค้นหารายการอุปกรณ์ [F4]"
-                  >
-                    <Search className="w-4 h-4" />
-                    <span>ค้นหา [F4]</span>
-                  </button>
-                </div>
-              </div>
-
-              {/* Item Name */}
-              <div>
-                <label className="block text-slate-700 font-semibold mb-1">
-                  ชื่อรายการของแถม / อุปกรณ์
-                </label>
-                <input
-                  type="text"
-                  value={editForm.item_name_thai}
-                  onChange={(e) => setEditForm({ ...editForm, item_name_thai: e.target.value })}
-                  maxLength={40}
-                  className="w-full bg-white border border-slate-300 rounded-md px-3 py-2 text-slate-900 focus:outline-none focus:ring-1 focus:ring-blue-500"
-                />
-              </div>
-
-              {/* Quantities & Prices */}
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-slate-700 font-semibold mb-1">
-                    จำนวน 1
-                  </label>
-                  <input
-                    type="number"
-                    value={editForm.qty1}
-                    onChange={(e) => setEditForm({ ...editForm, qty1: Number(e.target.value) })}
-                    onFocus={(e) => e.target.select()}
-                    className="w-full bg-white border border-slate-300 rounded-md px-3 py-2 font-mono text-right text-slate-900 focus:outline-none focus:ring-1 focus:ring-blue-500"
-                  />
-                </div>
-                <div>
-                  <label className="block text-slate-700 font-semibold mb-1">
-                    ราคาต่อหน่วย 1 (บาท)
-                  </label>
-                  <input
-                    type="number"
-                    step="0.01"
-                    value={editForm.unit_price1}
-                    onChange={(e) => setEditForm({ ...editForm, unit_price1: Number(e.target.value) })}
-                    onFocus={(e) => e.target.select()}
-                    className="w-full bg-white border border-slate-300 rounded-md px-3 py-2 font-mono text-right text-slate-900 focus:outline-none focus:ring-1 focus:ring-blue-500"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-slate-700 font-semibold mb-1">
-                    จำนวน 2
-                  </label>
-                  <input
-                    type="number"
-                    value={editForm.qty2}
-                    onChange={(e) => setEditForm({ ...editForm, qty2: Number(e.target.value) })}
-                    onFocus={(e) => e.target.select()}
-                    className="w-full bg-white border border-slate-300 rounded-md px-3 py-2 font-mono text-right text-slate-900 focus:outline-none focus:ring-1 focus:ring-blue-500"
-                  />
-                </div>
-                <div>
-                  <label className="block text-slate-700 font-semibold mb-1">
-                    ราคาต่อหน่วย 2 (บาท)
-                  </label>
-                  <input
-                    type="number"
-                    step="0.001"
-                    value={editForm.unit_price2}
-                    onChange={(e) => setEditForm({ ...editForm, unit_price2: Number(e.target.value) })}
-                    onFocus={(e) => e.target.select()}
-                    className="w-full bg-white border border-slate-300 rounded-md px-3 py-2 font-mono text-right text-slate-900 focus:outline-none focus:ring-1 focus:ring-blue-500"
-                  />
-                </div>
-              </div>
-
-              {/* Total Calculation Preview */}
-              <div className="bg-slate-50 border border-slate-200 rounded-lg p-3 flex items-center justify-between">
-                <span className="font-semibold text-slate-700">
-                  รวมมูลค่ารายการนี้:
-                </span>
-                <span className="font-mono font-bold text-base text-emerald-600">
-                  ฿{((editForm.qty1 * editForm.unit_price1) + (editForm.qty2 * editForm.unit_price2)).toLocaleString("en-US", {
-                    minimumFractionDigits: 2,
-                    maximumFractionDigits: 2,
-                  })}
-                </span>
-              </div>
-
-              {/* Status Toggle */}
-              <div>
-                <label className="block text-slate-700 font-semibold mb-1">
-                  สถานะการใช้งาน
-                </label>
-                <div className="flex gap-2">
+              <div className="flex items-center gap-1.5">
+                <span className="text-[11px] font-semibold text-slate-600">สถานะ:</span>
+                <div className="flex items-center bg-white p-0.5 rounded border border-slate-300 h-7">
                   <button
                     type="button"
                     onClick={() => setEditForm({ ...editForm, status: "A" })}
-                    className={`flex-1 py-1.5 rounded-md font-semibold text-xs border transition-colors ${
-                      editForm.status === "A"
-                        ? "bg-emerald-600 text-white border-emerald-600"
-                        : "bg-slate-100 text-slate-700 border-slate-300"
+                    className={`h-5 px-2.5 text-[11px] font-semibold rounded-xs cursor-pointer ${
+                      editForm.status === "A" ? "bg-emerald-600 text-white" : "text-slate-600"
                     }`}
                   >
                     ปกติ
@@ -904,10 +716,8 @@ export default function CRM130CPage() {
                   <button
                     type="button"
                     onClick={() => setEditForm({ ...editForm, status: "I" })}
-                    className={`flex-1 py-1.5 rounded-md font-semibold text-xs border transition-colors ${
-                      editForm.status === "I"
-                        ? "bg-red-600 text-white border-red-600"
-                        : "bg-slate-100 text-slate-700 border-slate-300"
+                    className={`h-5 px-2.5 text-[11px] font-semibold rounded-xs cursor-pointer ${
+                      editForm.status === "I" ? "bg-rose-600 text-white" : "text-slate-600"
                     }`}
                   >
                     ยกเลิก
@@ -916,14 +726,140 @@ export default function CRM130CPage() {
               </div>
             </div>
 
-            {/* Modal Footer */}
-            <div className="bg-slate-100 px-5 py-3 border-t border-slate-200 flex items-center justify-between gap-2">
+            <div className="p-4 space-y-2.5 text-xs bg-slate-50/50">
+              <div className="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label className="block text-[11px] font-medium text-slate-600 mb-0.5">
+                    รหัสรุ่นรถยนต์
+                  </label>
+                  <input
+                    type="text"
+                    value={editForm.model_code}
+                    disabled
+                    className="h-7 w-full bg-slate-100 border border-slate-300 rounded px-2 font-mono font-bold text-red-700 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-medium text-slate-600 mb-0.5">
+                    ลำดับรายการ
+                  </label>
+                  <input
+                    type="text"
+                    value={editForm.seq_no !== null ? String(editForm.seq_no) : "อัตโนมัติ (ถัดไป)"}
+                    disabled
+                    className="h-7 w-full bg-slate-100 border border-slate-300 rounded px-2 font-mono font-bold text-red-700 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-medium text-slate-600 mb-0.5">
+                  รหัสของแถม / อุปกรณ์ตกแต่ง <span className="text-red-500">*</span>
+                </label>
+                <div className="flex gap-1.5">
+                  <input
+                    type="text"
+                    value={editForm.item_code}
+                    onChange={(e) => setEditForm({ ...editForm, item_code: e.target.value })}
+                    maxLength={20}
+                    autoFocus
+                    className="h-7 flex-1 bg-white border border-slate-300 rounded px-2 font-mono font-bold text-slate-900 focus:outline-none focus:ring-1 focus:ring-red-500"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsLookupOpen(true)
+                      handleSearchLookup("")
+                    }}
+                    className="h-7 flex items-center gap-1 px-2.5 bg-slate-200 hover:bg-slate-300 text-slate-800 rounded text-[11px] font-semibold cursor-pointer"
+                  >
+                    <Search className="w-3.5 h-3.5" />
+                    <span>ค้นหา (F4)</span>
+                  </button>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-medium text-slate-600 mb-0.5">
+                  ชื่อรายการของแถม / อุปกรณ์
+                </label>
+                <input
+                  type="text"
+                  value={editForm.item_name_thai}
+                  onChange={(e) => setEditForm({ ...editForm, item_name_thai: e.target.value })}
+                  maxLength={40}
+                  className="h-7 w-full bg-white border border-slate-300 rounded px-2 text-slate-900 focus:outline-none focus:ring-1 focus:ring-red-500"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label className="block text-[11px] font-medium text-slate-600 mb-0.5">จำนวน 1</label>
+                  <input
+                    type="number"
+                    value={editForm.qty1}
+                    onChange={(e) => setEditForm({ ...editForm, qty1: Number(e.target.value) })}
+                    onFocus={(e) => e.target.select()}
+                    className="h-7 w-full bg-white border border-slate-300 rounded px-2 font-mono text-right text-slate-900 focus:outline-none focus:ring-1 focus:ring-red-500"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-medium text-slate-600 mb-0.5">
+                    ราคาต่อหน่วย 1 (บาท)
+                  </label>
+                  <input
+                    type="number"
+                    step="0.01"
+                    value={editForm.unit_price1}
+                    onChange={(e) => setEditForm({ ...editForm, unit_price1: Number(e.target.value) })}
+                    onFocus={(e) => e.target.select()}
+                    className="h-7 w-full bg-white border border-slate-300 rounded px-2 font-mono text-right text-slate-900 focus:outline-none focus:ring-1 focus:ring-red-500"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label className="block text-[11px] font-medium text-slate-600 mb-0.5">จำนวน 2</label>
+                  <input
+                    type="number"
+                    value={editForm.qty2}
+                    onChange={(e) => setEditForm({ ...editForm, qty2: Number(e.target.value) })}
+                    onFocus={(e) => e.target.select()}
+                    className="h-7 w-full bg-white border border-slate-300 rounded px-2 font-mono text-right text-slate-900 focus:outline-none focus:ring-1 focus:ring-red-500"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-medium text-slate-600 mb-0.5">
+                    ราคาต่อหน่วย 2 (บาท)
+                  </label>
+                  <input
+                    type="number"
+                    step="0.001"
+                    value={editForm.unit_price2}
+                    onChange={(e) => setEditForm({ ...editForm, unit_price2: Number(e.target.value) })}
+                    onFocus={(e) => e.target.select()}
+                    className="h-7 w-full bg-white border border-slate-300 rounded px-2 font-mono text-right text-slate-900 focus:outline-none focus:ring-1 focus:ring-red-500"
+                  />
+                </div>
+              </div>
+
+              <div className="bg-white border border-slate-200 rounded px-3 py-2 flex items-center justify-between">
+                <span className="font-semibold text-slate-700">รวมมูลค่ารายการนี้:</span>
+                <span className="font-mono font-bold text-sm text-emerald-600">
+                  ฿{((editForm.qty1 * editForm.unit_price1) + (editForm.qty2 * editForm.unit_price2)).toLocaleString("en-US", {
+                    minimumFractionDigits: 2,
+                    maximumFractionDigits: 2,
+                  })}
+                </span>
+              </div>
+            </div>
+
+            <div className="bg-slate-50 px-4 py-2.5 border-t border-slate-200 flex items-center justify-between gap-2">
               <div>
                 {modalMode === "edit" && editForm.seq_no !== null && (
-                  <Button
+                  <button
                     type="button"
-                    variant="outline"
-                    size="sm"
                     onClick={() => {
                       const targetItem = items.find((i) => i.seq_no === editForm.seq_no)
                       if (targetItem) {
@@ -931,74 +867,69 @@ export default function CRM130CPage() {
                         handleDeleteItem(targetItem)
                       }
                     }}
-                    className="h-8 text-xs border-rose-200 text-rose-700 hover:bg-rose-50 flex items-center gap-1"
+                    className="h-7 px-2.5 rounded border border-rose-200 text-rose-700 hover:bg-rose-50 text-xs font-semibold flex items-center gap-1 cursor-pointer"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                     <span>ลบรายการ</span>
-                  </Button>
+                  </button>
                 )}
               </div>
               <div className="flex items-center gap-2">
-                <Button
+                <button
                   type="button"
-                  variant="outline"
-                  size="sm"
                   onClick={() => setIsModalOpen(false)}
-                  className="h-8 text-xs border-slate-300 text-slate-700"
+                  className="h-7 px-3 rounded border border-slate-300 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-100 cursor-pointer"
                 >
-                  ยกเลิก (ESC)
-                </Button>
-                <Button
+                  ยกเลิก (Esc)
+                </button>
+                <button
                   type="button"
-                  size="sm"
                   onClick={handleSaveItem}
-                  className="bg-indigo-600 hover:bg-indigo-700 text-white text-xs h-8 px-4 font-semibold shadow-sm flex items-center gap-1.5"
+                  className="h-7 px-3.5 rounded bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-xs flex items-center gap-1.5 cursor-pointer"
                 >
                   <Save className="w-3.5 h-3.5" />
-                  <span>บันทึก (Enter)</span>
-                </Button>
+                  <span>บันทึกข้อมูล (Enter)</span>
+                </button>
               </div>
             </div>
           </div>
         </div>
       )}
 
-      {/* ───────────────────────────────────────────────────────────────────────── */}
-      {/* Modal 2: Copy From Other Model Modal (F5)                                */}
-      {/* ───────────────────────────────────────────────────────────────────────── */}
+      {/* Modal 2: Copy From Other Model Modal (F5) */}
       {isCopyModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white border border-slate-300 rounded-xl shadow-2xl w-full max-w-md overflow-hidden animate-in fade-in zoom-in-95">
-            <div className="bg-slate-900 text-white px-5 py-3.5 flex items-center justify-between border-b border-slate-800">
+        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-3">
+          <div className="bg-white border border-slate-200 rounded-lg shadow-2xl w-full max-w-md overflow-hidden animate-in fade-in zoom-in-95 text-xs">
+            <div className="bg-slate-50 px-4 py-2.5 flex items-center justify-between border-b border-slate-200">
               <div className="flex items-center gap-2">
-                <Copy className="w-5 h-5 text-amber-400" />
-                <h2 className="text-sm font-bold">คัดลอกชุดของแถมจากรุ่นอื่น</h2>
+                <Copy className="w-4 h-4 text-indigo-600" />
+                <h2 className="text-sm font-bold text-slate-900">คัดลอกชุดของแถมจากรุ่นอื่น</h2>
               </div>
             </div>
 
-            <div className="p-6 space-y-4 text-xs">
+            <div className="p-4 space-y-3 text-xs bg-slate-50/50">
               <div>
-                <label className="block text-slate-700 font-semibold mb-1">
+                <label className="block text-[11px] font-medium text-slate-600 mb-0.5">
                   รุ่นปลายทางที่จะรับข้อมูล
                 </label>
                 <input
                   type="text"
                   value={`${selectedModel} — ${currentModelInfo.model_name_thai}`}
                   disabled
-                  className="w-full bg-slate-100 border border-slate-300 rounded-md px-3 py-2 font-mono font-bold text-red-700 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                  className="h-7 w-full bg-slate-100 border border-slate-300 rounded px-2 font-mono font-bold text-red-700 [&:disabled]:[-webkit-text-fill-color:currentColor]"
                 />
               </div>
 
               <div>
-                <label className="block text-slate-700 font-semibold mb-1">
+                <label className="block text-[11px] font-medium text-slate-600 mb-0.5">
                   เลือกรุ่นต้นทางที่ต้องการคัดลอก <span className="text-red-500">*</span>
                 </label>
                 <select
                   value={copySourceModel}
                   onChange={(e) => setCopySourceModel(e.target.value)}
-                  className="w-full bg-white border border-slate-300 rounded-md px-3 py-2 text-slate-900 focus:outline-none focus:ring-1 focus:ring-blue-500"
+                  className="h-7 w-full bg-white border border-slate-300 rounded px-2 text-slate-900 focus:outline-none focus:ring-1 focus:ring-red-500"
                 >
-                  <option value="">-- เลือกรุ่นต้นทาง --</option>
+                  <option value="">— เลือกรุ่นต้นทาง —</option>
                   {models
                     .filter((m) => m.model_code !== selectedModel)
                     .map((m) => (
@@ -1010,13 +941,13 @@ export default function CRM130CPage() {
                 </select>
               </div>
 
-              <div className="pt-2">
+              <div className="pt-1">
                 <label className="flex items-center gap-2 cursor-pointer select-none">
                   <input
                     type="checkbox"
                     checked={copyOverwrite}
                     onChange={(e) => setCopyOverwrite(e.target.checked)}
-                    className="w-4 h-4 text-blue-600 rounded border-slate-300 focus:ring-blue-500"
+                    className="w-3.5 h-3.5 text-red-600 rounded border-slate-300"
                   />
                   <span className="text-slate-700 font-medium">
                     เขียนทับรายการเดิมทั้งหมดในรุ่น {selectedModel}
@@ -1025,46 +956,41 @@ export default function CRM130CPage() {
               </div>
             </div>
 
-            <div className="bg-slate-100 px-5 py-3 border-t border-slate-200 flex items-center justify-end gap-2">
-              <Button
+            <div className="bg-slate-50 px-4 py-2.5 border-t border-slate-200 flex items-center justify-end gap-2">
+              <button
                 type="button"
-                variant="outline"
-                size="sm"
                 onClick={() => setIsCopyModalOpen(false)}
-                className="h-8 text-xs border-slate-300 text-slate-700"
+                className="h-7 px-3 rounded border border-slate-300 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-100 cursor-pointer"
               >
-                ยกเลิก (ESC)
-              </Button>
-              <Button
+                ยกเลิก (Esc)
+              </button>
+              <button
                 type="button"
-                size="sm"
                 onClick={handleCopyModel}
-                className="bg-amber-600 hover:bg-amber-700 text-white text-xs h-8 px-4 font-semibold shadow-sm flex items-center gap-1.5"
+                className="h-7 px-3.5 rounded bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-xs flex items-center gap-1.5 cursor-pointer"
               >
                 <Copy className="w-3.5 h-3.5" />
                 <span>ยืนยันคัดลอก (Enter)</span>
-              </Button>
+              </button>
             </div>
           </div>
         </div>
       )}
 
-      {/* ───────────────────────────────────────────────────────────────────────── */}
-      {/* Modal 3: Item Lookup Dialog Modal (F4)                                    */}
-      {/* ───────────────────────────────────────────────────────────────────────── */}
+      {/* Modal 3: Item Lookup Dialog Modal (F4) */}
       {isLookupOpen && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white border border-slate-300 rounded-xl shadow-2xl w-full max-w-2xl max-h-[80vh] flex flex-col overflow-hidden animate-in fade-in zoom-in-95">
-            <div className="bg-slate-900 text-white px-5 py-3.5 flex items-center justify-between border-b border-slate-800">
+        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-3">
+          <div className="bg-white border border-slate-200 rounded-lg shadow-2xl w-full max-w-xl flex flex-col overflow-hidden animate-in fade-in zoom-in-95 text-xs">
+            <div className="bg-slate-50 px-4 py-2.5 flex items-center justify-between border-b border-slate-200">
               <div className="flex items-center gap-2">
-                <Search className="w-5 h-5 text-blue-400" />
-                <h2 className="text-sm font-bold">ค้นหารายการของแถม / อุปกรณ์จากคลังสินค้า</h2>
+                <Search className="w-4 h-4 text-red-600" />
+                <h2 className="text-sm font-bold text-slate-900">ค้นหารายการของแถม / อุปกรณ์จากคลังสินค้า</h2>
               </div>
             </div>
 
-            <div className="p-4 border-b border-slate-200 bg-slate-50">
+            <div className="p-3 border-b border-slate-200 bg-white">
               <div className="relative">
-                <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
                 <input
                   type="text"
                   value={lookupQuery}
@@ -1074,19 +1000,19 @@ export default function CRM130CPage() {
                   }}
                   autoFocus
                   maxLength={30}
-                  className="w-full bg-white border border-slate-300 rounded-md pl-9 pr-3 py-2 text-xs text-slate-900 focus:outline-none focus:ring-1 focus:ring-blue-500"
+                  className="h-7 w-full bg-slate-50 border border-slate-300 rounded pl-8 pr-3 text-xs text-slate-900 focus:outline-none focus:ring-1 focus:ring-red-500"
                 />
               </div>
             </div>
 
-            <div className="flex-1 overflow-auto p-2">
+            <div className="max-h-[260px] overflow-y-auto p-2">
               <table className="w-full border-collapse text-left text-xs">
                 <thead className="sticky top-0 bg-slate-100 border-b border-slate-200 font-semibold text-slate-700">
                   <tr>
-                    <th className="py-2 px-3 w-36">รหัสสินค้า</th>
-                    <th className="py-2 px-3">ชื่อรายการสินค้า / อุปกรณ์</th>
-                    <th className="py-2 px-3 w-28 text-right">ราคาต่อหน่วย</th>
-                    <th className="py-2 px-3 w-20 text-center">เลือก</th>
+                    <th className="py-1.5 px-3 w-32">รหัสสินค้า</th>
+                    <th className="py-1.5 px-3">ชื่อรายการสินค้า / อุปกรณ์</th>
+                    <th className="py-1.5 px-3 w-28 text-right">ราคาต่อหน่วย</th>
+                    <th className="py-1.5 px-3 w-16 text-center">เลือก</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
@@ -1107,25 +1033,25 @@ export default function CRM130CPage() {
                       <tr
                         key={item.item_code}
                         onClick={() => handleSelectItem(item)}
-                        className="hover:bg-blue-50 cursor-pointer transition-colors"
+                        className="hover:bg-slate-50 cursor-pointer transition-colors"
                       >
-                        <td className="py-2 px-3 font-mono font-bold text-blue-700">
+                        <td className="py-1.5 px-3 font-mono font-bold text-red-700">
                           {item.item_code}
                         </td>
-                        <td className="py-2 px-3 text-slate-900">
+                        <td className="py-1.5 px-3 text-slate-900">
                           {item.item_name_thai || item.item_code}
                         </td>
-                        <td className="py-2 px-3 text-right font-mono text-slate-700">
+                        <td className="py-1.5 px-3 text-right font-mono text-slate-700">
                           ฿{item.unit_price.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                         </td>
-                        <td className="py-2 px-3 text-center">
+                        <td className="py-1.5 px-3 text-center">
                           <button
                             type="button"
                             onClick={(e) => {
                               e.stopPropagation()
                               handleSelectItem(item)
                             }}
-                            className="px-2.5 py-1 bg-blue-600 hover:bg-blue-700 text-white rounded text-[11px] font-semibold"
+                            className="h-6 px-2 bg-red-600 hover:bg-red-700 text-white rounded text-[11px] font-semibold cursor-pointer"
                           >
                             เลือก
                           </button>
@@ -1137,17 +1063,15 @@ export default function CRM130CPage() {
               </table>
             </div>
 
-            <div className="bg-slate-100 px-5 py-2.5 border-t border-slate-200 flex items-center justify-between text-xs text-slate-500">
+            <div className="bg-slate-50 px-4 py-2 border-t border-slate-200 flex items-center justify-between text-xs text-slate-500">
               <span>แสดง {lookupResults.length} รายการ</span>
-              <Button
+              <button
                 type="button"
-                variant="outline"
-                size="sm"
                 onClick={() => setIsLookupOpen(false)}
-                className="h-7 text-xs border-slate-300 text-slate-700"
+                className="h-7 px-3 rounded border border-slate-300 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-100 cursor-pointer"
               >
-                ปิด (ESC)
-              </Button>
+                ปิด (Esc)
+              </button>
             </div>
           </div>
         </div>

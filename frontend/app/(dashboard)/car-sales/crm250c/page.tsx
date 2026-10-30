@@ -880,28 +880,32 @@ export default function CRM250CPage() {
 
 
   return (
-    <div className="flex flex-col h-[calc(100vh-4rem)] bg-slate-50 dark:bg-slate-950">
+    <div className="flex flex-col h-full bg-background overflow-hidden text-xs rounded-lg border border-border shadow-xs">
       {/* ─── 1. Header Card (Zero-Action Clean Top Header) ─── */}
-      <div className="shrink-0 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-6 py-3.5 shadow-sm">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <h1 className="text-base font-bold text-slate-900 dark:text-slate-100">
-              CRM250C — ใบติดตั้ง/ใบสั่งซื้อ อุปกรณ์ตกแต่ง
-            </h1>
-          </div>
+      <div className="shrink-0 bg-muted/30 border-b border-border px-4 py-2 flex items-center justify-between">
+        <div className="flex items-center gap-2.5">
+          <Badge className="bg-red-700 hover:bg-red-700 text-white font-mono text-[11px] px-2 py-0.5 rounded">
+            CRM250C
+          </Badge>
+          <h1 className="text-sm font-bold text-slate-900 dark:text-slate-100">
+            ใบติดตั้ง/ใบสั่งซื้อ อุปกรณ์ตกแต่ง
+          </h1>
+          <span className="text-[11px] text-slate-500">
+            ทั้งหมด <strong className="text-slate-900 dark:text-slate-100">{filteredItems.length}</strong> รายการ
+          </span>
         </div>
       </div>
 
-      {/* ─── 2. Filter Toolbar ─── */}
-      <div className="shrink-0 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-6 py-2.5">
-        <div className="flex flex-wrap items-center justify-between gap-3">
+      {/* ─── 2. Filter Toolbar (All controls 28px = h-7) ─── */}
+      <div className="shrink-0 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-4 py-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           {/* Search and Date Range */}
-          <div className="flex items-center gap-3 flex-1 min-w-[320px] flex-wrap">
+          <div className="flex items-center gap-2 flex-1 min-w-[320px] flex-wrap">
             <div className="flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-400 shrink-0">
               <span className="font-medium">บริษัท:</span>
               <select
                 defaultValue="99"
-                className="h-8 text-xs px-2.5 rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 font-medium"
+                className="h-7 text-xs px-2 rounded border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 font-medium"
               >
                 <option value="99">99 — บ.ระยองอีซูซุเซลส์ จก.</option>
               </select>
@@ -911,13 +915,13 @@ export default function CRM250CPage() {
               <span className="font-medium">สาขา:</span>
               <select
                 defaultValue="00"
-                className="h-8 text-xs px-2.5 rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 font-medium"
+                className="h-7 text-xs px-2 rounded border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 font-medium"
               >
                 <option value="00">00 — สำนักงานใหญ่</option>
               </select>
             </div>
 
-            <div className="relative flex-1 max-w-md">
+            <div className="relative flex-1 max-w-xs">
               <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400" />
               <Input
                 value={search}
@@ -925,7 +929,7 @@ export default function CRM250CPage() {
                   setSearch(e.target.value)
                   setPage(1)
                 }}
-                className="h-8 pl-8 text-xs bg-slate-50 dark:bg-slate-950 border-slate-200 dark:border-slate-700 w-full"
+                className="h-7 pl-8 text-xs bg-slate-50 dark:bg-slate-950 border-slate-200 dark:border-slate-700 w-full"
               />
               {search && (
                 <button
@@ -945,7 +949,7 @@ export default function CRM250CPage() {
                   setFromDate(val)
                   setPage(1)
                 }}
-                className="w-28 h-8 text-xs"
+                className="w-28 h-7 text-xs"
               />
               <span>ถึง</span>
               <AS400DatePicker
@@ -954,7 +958,7 @@ export default function CRM250CPage() {
                   setToDate(val)
                   setPage(1)
                 }}
-                className="w-28 h-8 text-xs"
+                className="w-28 h-7 text-xs"
               />
             </div>
 
@@ -967,7 +971,7 @@ export default function CRM250CPage() {
                   setStatusFilter(e.target.value as any)
                   setPage(1)
                 }}
-                className="h-8 text-xs px-2.5 rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 font-medium"
+                className="h-7 text-xs px-2 rounded border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 font-medium"
               >
                 <option value="ALL">ทั้งหมด</option>
                 <option value="EDITABLE">ค้างอนุมัติ / แก้ไขได้</option>
@@ -978,16 +982,16 @@ export default function CRM250CPage() {
           </div>
 
           {/* Issue Type Filter Tabs (AS/400 TYP#) */}
-          <div className="flex items-center bg-slate-100 dark:bg-slate-800 p-0.5 rounded-lg text-xs shrink-0">
+          <div className="flex items-center bg-slate-100 dark:bg-slate-800 p-0.5 rounded h-7 text-xs shrink-0">
             <button
               onClick={() => {
                 setDocTypeFilter("ALL")
                 setPage(1)
               }}
               className={cn(
-                "px-3 py-1 rounded-md font-medium transition-colors",
+                "h-6 px-2.5 rounded-xs font-medium transition-colors",
                 docTypeFilter === "ALL"
-                  ? "bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-sm"
+                  ? "bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-xs"
                   : "text-slate-600 dark:text-slate-400 hover:text-slate-900"
               )}
             >
@@ -999,9 +1003,9 @@ export default function CRM250CPage() {
                 setPage(1)
               }}
               className={cn(
-                "px-3 py-1 rounded-md font-medium transition-colors",
+                "h-6 px-2.5 rounded-xs font-medium transition-colors",
                 docTypeFilter === "503"
-                  ? "bg-white dark:bg-slate-900 text-blue-700 dark:text-blue-400 shadow-sm"
+                  ? "bg-white dark:bg-slate-900 text-blue-700 dark:text-blue-400 shadow-xs"
                   : "text-slate-600 dark:text-slate-400 hover:text-slate-900"
               )}
             >
@@ -1013,9 +1017,9 @@ export default function CRM250CPage() {
                 setPage(1)
               }}
               className={cn(
-                "px-3 py-1 rounded-md font-medium transition-colors",
+                "h-6 px-2.5 rounded-xs font-medium transition-colors",
                 docTypeFilter === "502"
-                  ? "bg-white dark:bg-slate-900 text-emerald-700 dark:text-emerald-400 shadow-sm"
+                  ? "bg-white dark:bg-slate-900 text-emerald-700 dark:text-emerald-400 shadow-xs"
                   : "text-slate-600 dark:text-slate-400 hover:text-slate-900"
               )}
             >
@@ -1027,9 +1031,9 @@ export default function CRM250CPage() {
                 setPage(1)
               }}
               className={cn(
-                "px-3 py-1 rounded-md font-medium transition-colors",
+                "h-6 px-2.5 rounded-xs font-medium transition-colors",
                 docTypeFilter === "504"
-                  ? "bg-white dark:bg-slate-900 text-purple-700 dark:text-purple-400 shadow-sm"
+                  ? "bg-white dark:bg-slate-900 text-purple-700 dark:text-purple-400 shadow-xs"
                   : "text-slate-600 dark:text-slate-400 hover:text-slate-900"
               )}
             >
@@ -1040,11 +1044,10 @@ export default function CRM250CPage() {
       </div>
 
       {/* ─── 3. Main Data Table ─── */}
-      <div className="flex-1 overflow-auto p-4">
-        <div className="bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
-          <Table>
-            <TableHeader className="bg-slate-50 dark:bg-slate-800/60 sticky top-0 z-10 border-b border-slate-200 dark:border-slate-800">
-              <TableRow className="h-9 hover:bg-transparent">
+      <div className="flex-1 min-h-0 overflow-auto bg-white dark:bg-slate-900">
+        <Table>
+          <TableHeader className="bg-slate-100 dark:bg-slate-800 sticky top-0 z-10 border-b border-slate-200 dark:border-slate-800">
+            <TableRow className="h-8 hover:bg-transparent">
                 <TableHead className="w-10 text-center py-2 px-2">
                   <input
                     type="checkbox"
@@ -1213,83 +1216,71 @@ export default function CRM250CPage() {
               )}
             </TableBody>
           </Table>
-        </div>
       </div>
 
-      {/* ─── 4. Modal: บันทึกสร้างใบสั่งซื้อ/ติดตั้งอุปกรณ์ตกแต่ง ─── */}
+      {/* ─── 4. Modal: บันทึกสร้างใบสั่งซื้อ/ติดตั้งอุปกรณ์ตกแต่ง (Zero Outer Scrollbar, 28px Controls) ─── */}
       <Dialog open={openEntryModal} onOpenChange={setOpenEntryModal}>
-        <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto p-0 [&>button]:hidden">
-          <DialogHeader className="px-6 py-4 border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900 sticky top-0 z-10">
+        <DialogContent className="max-w-4xl flex flex-col p-0 overflow-hidden [&>button]:hidden">
+          <DialogHeader className="px-4 py-2.5 border-b border-slate-200 dark:border-slate-800 bg-slate-900 text-white shrink-0">
             <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2.5">
-                <div className="h-8 w-8 rounded-lg bg-blue-100 dark:bg-blue-900/60 text-blue-700 dark:text-blue-300 flex items-center justify-center">
-                  <Wrench className="h-4 w-4" />
-                </div>
-                <div>
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <DialogTitle className="text-base font-bold text-slate-900 dark:text-slate-100">
-                      {isEditMode
-                        ? `ดูและแก้ไข ใบติดตั้ง/ใบสั่งซื้อ อุปกรณ์ตกแต่ง`
-                        : `บันทึกสร้าง ใบสั่งซื้อ/ใบสั่งติดตั้ง อุปกรณ์ตกแต่ง`}
-                    </DialogTitle>
-                    {isEditMode && editingDocNo && (
-                      <Badge className="bg-red-100 text-red-700 dark:bg-red-900/60 dark:text-red-400 font-mono font-bold">
-                        เลขที่เอกสาร #{editingDocNo}
-                      </Badge>
-                    )}
-                    {isReadOnly && (
-                      <Badge className="bg-red-100 text-red-700 border-red-300 dark:bg-red-950/60 dark:text-red-400 font-bold">
-                        {editingStatus === "C"
-                          ? "ยกเลิกแล้ว / แก้ไขไม่ได้"
-                          : "อนุมัติแล้ว / แก้ไขไม่ได้"}
-                      </Badge>
-                    )}
-                  </div>
-                  <p className="text-xs text-slate-500">
-                    {isEditMode
-                      ? `แก้ไขรายการอุปกรณ์ตกแต่งและเงื่อนไขเอกสาร`
-                      : `ระบบบันทึกอุปกรณ์ตกแต่งและของแถมตามใบขอซื้อรถยนต์`}
-                  </p>
-                </div>
+              <div className="flex items-center gap-2">
+                <Badge className="bg-blue-600 text-white font-mono text-[11px] px-2 py-0.5">
+                  CRM250C
+                </Badge>
+                <DialogTitle className="text-sm font-bold text-white">
+                  {isEditMode
+                    ? `ดูและแก้ไข ใบติดตั้ง/ใบสั่งซื้อ อุปกรณ์ตกแต่ง`
+                    : `บันทึกสร้าง ใบสั่งซื้อ/ใบสั่งติดตั้ง อุปกรณ์ตกแต่ง`}
+                </DialogTitle>
+                {isEditMode && editingDocNo && (
+                  <Badge className="bg-red-700 text-white font-mono font-bold text-[11px]">
+                    เลขที่เอกสาร #{editingDocNo}
+                  </Badge>
+                )}
+                {isReadOnly && (
+                  <Badge className="bg-red-600 text-white border-red-400 font-bold text-[11px]">
+                    {editingStatus === "C"
+                      ? "ยกเลิกแล้ว / แก้ไขไม่ได้"
+                      : "อนุมัติแล้ว / แก้ไขไม่ได้"}
+                  </Badge>
+                )}
               </div>
             </div>
           </DialogHeader>
 
-          <div className="p-6 space-y-6">
+          <div className="p-3.5 space-y-2.5 overflow-hidden text-xs">
             {/* Step 1: หัวเอกสาร */}
-            <div className="bg-slate-50 dark:bg-slate-900/50 p-4 rounded-lg border border-slate-200 dark:border-slate-800 space-y-4">
-              <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-2">
+            <div className="bg-slate-50 dark:bg-slate-900/50 p-3 rounded-lg border border-slate-200 dark:border-slate-800 space-y-2">
+              <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-1.5">
                 <span className="text-xs font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
                   <Building2 className="h-3.5 w-3.5 text-blue-600" />
                   ข้อมูลหัวเอกสาร & อ้างอิงใบขอซื้อรถยนต์
                 </span>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
-                {/* เลขที่เอกสาร (แสดงเฉพาะโหมดแก้ไข ด้วยสีแดงเข้มตัวหนา) */}
+              <div className="grid grid-cols-1 md:grid-cols-4 gap-2 text-xs">
                 {isEditMode && editingDocNo && (
                   <div>
-                    <label className="block text-slate-600 dark:text-slate-400 mb-1">
+                    <label className="block text-slate-600 dark:text-slate-400 mb-0.5 text-[11px]">
                       เลขที่เอกสาร
                     </label>
                     <Input
                       value={String(editingDocNo)}
                       disabled
-                      className="h-8 text-xs font-mono font-bold text-red-700 dark:text-red-400 bg-slate-100 border-slate-200 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                      className="h-7 text-xs font-mono font-bold text-red-700 dark:text-red-400 bg-slate-100 border-slate-200 [&:disabled]:[-webkit-text-fill-color:currentColor]"
                     />
                   </div>
                 )}
 
-                {/* Company & Branch (Rule 5: full Thai names, locked) */}
                 <div>
-                  <label className="block text-slate-600 dark:text-slate-400 mb-1">
+                  <label className="block text-slate-600 dark:text-slate-400 mb-0.5 text-[11px]">
                     บริษัท
                   </label>
                   <Input
                     value="99 — บ.ระยองอีซูซุเซลส์ จก."
                     disabled
                     className={cn(
-                      "h-8 text-xs bg-slate-100 border-slate-200 [&:disabled]:[-webkit-text-fill-color:currentColor]",
+                      "h-7 text-xs bg-slate-100 border-slate-200 [&:disabled]:[-webkit-text-fill-color:currentColor]",
                       isReadOnly
                         ? "text-slate-900 dark:text-slate-100 font-medium"
                         : "font-bold text-red-700 dark:text-red-400"
@@ -1298,14 +1289,14 @@ export default function CRM250CPage() {
                 </div>
 
                 <div>
-                  <label className="block text-slate-600 dark:text-slate-400 mb-1">
+                  <label className="block text-slate-600 dark:text-slate-400 mb-0.5 text-[11px]">
                     สาขา
                   </label>
                   <Input
                     value="00 — สำนักงานใหญ่"
                     disabled
                     className={cn(
-                      "h-8 text-xs bg-slate-100 border-slate-200 [&:disabled]:[-webkit-text-fill-color:currentColor]",
+                      "h-7 text-xs bg-slate-100 border-slate-200 [&:disabled]:[-webkit-text-fill-color:currentColor]",
                       isReadOnly
                         ? "text-slate-900 dark:text-slate-100 font-medium"
                         : "font-bold text-red-700 dark:text-red-400"
@@ -1313,9 +1304,8 @@ export default function CRM250CPage() {
                   />
                 </div>
 
-                {/* Issue Type (AS/400 TYP#) */}
                 <div>
-                  <label className="block text-slate-600 dark:text-slate-400 mb-1 font-semibold">
+                  <label className="block text-slate-600 dark:text-slate-400 mb-0.5 font-semibold text-[11px]">
                     ประเภทเอกสาร
                   </label>
                   <select
@@ -1324,7 +1314,7 @@ export default function CRM250CPage() {
                     onChange={(e) =>
                       setEntryForm((prev) => ({ ...prev, issue_type: e.target.value }))
                     }
-                    className="w-full h-8 text-xs px-2.5 rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 font-medium"
+                    className="w-full h-7 text-xs px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 font-medium"
                   >
                     <option value="1">1 — ใบสั่งซื้ออุปกรณ์ตกแต่ง</option>
                     <option value="2">2 — ใบสั่งติดตั้งอุปกรณ์ตกแต่ง</option>
@@ -1332,17 +1322,16 @@ export default function CRM250CPage() {
                   </select>
                 </div>
 
-                {/* Driver Key: Booking Order No. */}
                 <div>
-                  <label className="block text-slate-700 dark:text-slate-300 font-bold mb-1 flex items-center justify-between">
+                  <label className="block text-slate-700 dark:text-slate-300 font-bold mb-0.5 text-[11px] flex items-center justify-between">
                     <span>เลขที่ใบขอซื้อรถยนต์ *</span>
                     {!isEditMode && (
                       <button
                         type="button"
                         onClick={handleOpenBookingLookup}
-                        className="text-[11px] text-blue-600 hover:underline flex items-center gap-0.5"
+                        className="text-[10px] text-blue-600 hover:underline flex items-center gap-0.5"
                       >
-                        <Search className="h-3 w-3" /> F4 ค้นหาใบจอง
+                        <Search className="h-3 w-3" /> F4 ค้นหา
                       </button>
                     )}
                   </label>
@@ -1365,7 +1354,7 @@ export default function CRM250CPage() {
                       }}
                       maxLength={6}
                       className={cn(
-                        "h-8 text-xs font-mono font-bold",
+                        "h-7 text-xs font-mono font-bold",
                         isReadOnly
                           ? "text-slate-900 dark:text-slate-100 bg-slate-100 dark:bg-slate-800 border-slate-200 [&:disabled]:[-webkit-text-fill-color:currentColor]"
                           : isEditMode &&
@@ -1378,7 +1367,7 @@ export default function CRM250CPage() {
                         variant="outline"
                         size="sm"
                         onClick={handleOpenBookingLookup}
-                        className="h-8 px-2 text-xs border-slate-300"
+                        className="h-7 px-2 text-xs border-slate-300"
                       >
                         <Search className="h-3.5 w-3.5" />
                       </Button>
@@ -1386,9 +1375,8 @@ export default function CRM250CPage() {
                   </div>
                 </div>
 
-                {/* Install Date */}
                 <div>
-                  <label className="block text-slate-600 dark:text-slate-400 mb-1">
+                  <label className="block text-slate-600 dark:text-slate-400 mb-0.5 text-[11px]">
                     วันที่ติดตั้ง / วันที่เอกสาร
                   </label>
                   <AS400DatePicker
@@ -1397,20 +1385,19 @@ export default function CRM250CPage() {
                     onChange={(val) =>
                       setEntryForm((prev) => ({ ...prev, install_date: val }))
                     }
-                    className="w-full h-8 text-xs text-slate-900 dark:text-slate-100"
+                    className="w-full h-7 text-xs text-slate-900 dark:text-slate-100"
                   />
                 </div>
 
-                {/* Locked Chassis No */}
                 <div>
-                  <label className="block text-slate-600 dark:text-slate-400 mb-1">
+                  <label className="block text-slate-600 dark:text-slate-400 mb-0.5 text-[11px]">
                     เลขตัวถัง (คัสซี)
                   </label>
                   <Input
                     value={entryForm.chassis_no || "-"}
                     disabled
                     className={cn(
-                      "h-8 text-xs font-mono bg-slate-100 border-slate-200 [&:disabled]:[-webkit-text-fill-color:currentColor]",
+                      "h-7 text-xs font-mono bg-slate-100 border-slate-200 [&:disabled]:[-webkit-text-fill-color:currentColor]",
                       isReadOnly
                         ? "text-slate-900 dark:text-slate-100 font-medium"
                         : "font-bold text-red-700 dark:text-red-400"
@@ -1418,33 +1405,8 @@ export default function CRM250CPage() {
                   />
                 </div>
 
-                {/* Locked Customer Code & Name */}
-                <div className="md:col-span-2">
-                  <label className="block text-slate-600 dark:text-slate-400 mb-1">
-                    ลูกค้า
-                  </label>
-                  <div className="flex gap-2">
-                    <Input
-                      value={entryForm.customer_code || "-"}
-                      disabled
-                      className={cn(
-                        "w-28 h-8 text-xs font-mono bg-slate-100 border-slate-200 [&:disabled]:[-webkit-text-fill-color:currentColor]",
-                        isReadOnly
-                          ? "text-slate-900 dark:text-slate-100 font-medium"
-                          : "font-bold text-red-700 dark:text-red-400"
-                      )}
-                    />
-                    <Input
-                      value={entryForm.customer_name || "-"}
-                      disabled
-                      className="flex-1 h-8 text-xs font-medium text-slate-900 bg-slate-100 border-slate-200 [&:disabled]:[-webkit-text-fill-color:currentColor]"
-                    />
-                  </div>
-                </div>
-
-                {/* Locked Model / Color */}
                 <div>
-                  <label className="block text-slate-600 dark:text-slate-400 mb-1">
+                  <label className="block text-slate-600 dark:text-slate-400 mb-0.5 text-[11px]">
                     รุ่นรถยนต์ / สี
                   </label>
                   <Input
@@ -1454,14 +1416,37 @@ export default function CRM250CPage() {
                         : "-"
                     }
                     disabled
-                    className="h-8 text-xs text-slate-900 bg-slate-100 border-slate-200 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                    className="h-7 text-xs text-slate-900 bg-slate-100 border-slate-200 [&:disabled]:[-webkit-text-fill-color:currentColor]"
                   />
+                </div>
+
+                <div className="md:col-span-2">
+                  <label className="block text-slate-600 dark:text-slate-400 mb-0.5 text-[11px]">
+                    ลูกค้า
+                  </label>
+                  <div className="flex gap-1.5">
+                    <Input
+                      value={entryForm.customer_code || "-"}
+                      disabled
+                      className={cn(
+                        "w-28 h-7 text-xs font-mono bg-slate-100 border-slate-200 [&:disabled]:[-webkit-text-fill-color:currentColor]",
+                        isReadOnly
+                          ? "text-slate-900 dark:text-slate-100 font-medium"
+                          : "font-bold text-red-700 dark:text-red-400"
+                      )}
+                    />
+                    <Input
+                      value={entryForm.customer_name || "-"}
+                      disabled
+                      className="flex-1 h-7 text-xs font-medium text-slate-900 bg-slate-100 border-slate-200 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                    />
+                  </div>
                 </div>
               </div>
             </div>
 
             {/* Step 2: รายการอุปกรณ์ตกแต่ง */}
-            <div className="space-y-3">
+            <div className="space-y-1.5">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
                   <Layers className="h-3.5 w-3.5 text-blue-600" />
@@ -1480,23 +1465,23 @@ export default function CRM250CPage() {
                 )}
               </div>
 
-              <div className="border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden">
+              <div className="border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden max-h-[140px] overflow-y-auto">
                 <Table>
-                  <TableHeader className="bg-slate-100 dark:bg-slate-800 text-xs">
-                    <TableRow className="h-8">
+                  <TableHeader className="bg-slate-100 dark:bg-slate-800 text-xs sticky top-0 z-10">
+                    <TableRow className="h-7">
                       <TableHead className="w-10 text-center py-1">#</TableHead>
                       <TableHead className="w-28 py-1">รหัสอุปกรณ์</TableHead>
                       <TableHead className="py-1">รายละเอียดรายการอุปกรณ์</TableHead>
                       <TableHead className="w-20 text-center py-1">จำนวน</TableHead>
                       <TableHead className="w-28 text-right py-1">ราคา/หน่วย</TableHead>
                       <TableHead className="w-28 text-right py-1">มูลค่า (บาท)</TableHead>
-                      <TableHead className="w-12 text-center py-1"></TableHead>
+                      <TableHead className="w-10 text-center py-1"></TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody className="text-xs">
                     {entryItems.length === 0 ? (
                       <TableRow>
-                        <TableCell colSpan={7} className="text-center py-6 text-slate-400">
+                        <TableCell colSpan={7} className="text-center py-4 text-slate-400">
                           ยังไม่มีรายการอุปกรณ์ตกแต่ง กรุณากดปุ่ม "+ เพิ่มรายการ"
                         </TableCell>
                       </TableRow>
@@ -1505,7 +1490,7 @@ export default function CRM250CPage() {
                         <TableRow
                           key={idx}
                           className={cn(
-                            "h-9",
+                            "h-8",
                             isReadOnly
                               ? "text-red-700 font-bold bg-red-50/20 hover:bg-red-50/30"
                               : "hover:bg-slate-50/50"
@@ -1513,13 +1498,13 @@ export default function CRM250CPage() {
                         >
                           <TableCell
                             className={cn(
-                              "text-center font-mono py-1",
+                              "text-center font-mono py-0.5",
                               isReadOnly ? "text-red-700 font-bold" : "text-slate-500"
                             )}
                           >
                             {idx + 1}
                           </TableCell>
-                          <TableCell className="py-1">
+                          <TableCell className="py-0.5">
                             <Input
                               value={item.item_code}
                               disabled={isReadOnly}
@@ -1534,7 +1519,7 @@ export default function CRM250CPage() {
                               )}
                             />
                           </TableCell>
-                          <TableCell className="py-1">
+                          <TableCell className="py-0.5">
                             <Input
                               value={item.item_name}
                               disabled={isReadOnly}
@@ -1549,7 +1534,7 @@ export default function CRM250CPage() {
                               )}
                             />
                           </TableCell>
-                          <TableCell className="py-1">
+                          <TableCell className="py-0.5">
                             <Input
                               type="number"
                               value={item.qty}
@@ -1569,7 +1554,7 @@ export default function CRM250CPage() {
                               )}
                             />
                           </TableCell>
-                          <TableCell className="py-1">
+                          <TableCell className="py-0.5">
                             <Input
                               type="number"
                               value={item.unit_cost}
@@ -1591,13 +1576,13 @@ export default function CRM250CPage() {
                           </TableCell>
                           <TableCell
                             className={cn(
-                              "text-right font-mono font-bold py-1 px-3",
+                              "text-right font-mono font-bold py-0.5 px-3",
                               isReadOnly ? "text-red-700" : "text-slate-900"
                             )}
                           >
                             {formatCurrency(item.amount)}
                           </TableCell>
-                          <TableCell className="text-center py-1">
+                          <TableCell className="text-center py-0.5">
                             {!isReadOnly && (
                               <Button
                                 type="button"
@@ -1619,30 +1604,23 @@ export default function CRM250CPage() {
             </div>
 
             {/* Step 3: ข้อมูลผู้จำหน่าย/ผู้รับเหมา & สรุปต้นทุน */}
-            <div className="bg-slate-50 dark:bg-slate-900/50 p-4 rounded-lg border border-slate-200 dark:border-slate-800 space-y-4">
-              <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-2">
-                <span className="text-xs font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
-                  <User className="h-3.5 w-3.5 text-blue-600" />
-                  ผู้จำหน่าย / ผู้รับเหมาติดตั้ง & สรุปยอดเงิน
-                </span>
-                {!isReadOnly && (
-                  <button
-                    type="button"
-                    onClick={handleOpenVendorLookup}
-                    className="text-[11px] text-blue-600 hover:underline flex items-center gap-0.5"
-                  >
-                    <Search className="h-3 w-3" /> F4 ค้นหาผู้รับเหมา
-                  </button>
-                )}
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
+            <div className="bg-slate-50 dark:bg-slate-900/50 p-3 rounded-lg border border-slate-200 dark:border-slate-800 space-y-2">
+              <div className="grid grid-cols-1 md:grid-cols-6 gap-2 text-xs items-end">
                 {/* Vendor Code */}
                 <div>
-                  <label className="block text-slate-600 dark:text-slate-400 mb-1">
-                    รหัสผู้จำหน่าย/ผู้รับเหมา
+                  <label className="block text-slate-600 dark:text-slate-400 mb-0.5 text-[11px] flex items-center justify-between">
+                    <span>รหัสผู้รับเหมา</span>
+                    {!isReadOnly && (
+                      <button
+                        type="button"
+                        onClick={handleOpenVendorLookup}
+                        className="text-[10px] text-blue-600 hover:underline"
+                      >
+                        F4
+                      </button>
+                    )}
                   </label>
-                  <div className="flex gap-1.5">
+                  <div className="flex gap-1">
                     <Input
                       value={entryForm.vendor_code}
                       disabled={isReadOnly}
@@ -1650,7 +1628,7 @@ export default function CRM250CPage() {
                         setEntryForm((prev) => ({ ...prev, vendor_code: e.target.value }))
                       }
                       maxLength={5}
-                      className="h-8 text-xs font-mono font-bold text-slate-900 dark:text-slate-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                      className="h-7 text-xs font-mono font-bold text-slate-900 dark:text-slate-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
                     />
                     {!isReadOnly && (
                       <Button
@@ -1658,9 +1636,9 @@ export default function CRM250CPage() {
                         variant="outline"
                         size="sm"
                         onClick={handleOpenVendorLookup}
-                        className="h-8 px-2 border-slate-300"
+                        className="h-7 px-2 border-slate-300"
                       >
-                        <Search className="h-3.5 w-3.5" />
+                        <Search className="h-3 w-3" />
                       </Button>
                     )}
                   </div>
@@ -1668,7 +1646,7 @@ export default function CRM250CPage() {
 
                 {/* Vendor Name */}
                 <div className="md:col-span-2">
-                  <label className="block text-slate-600 dark:text-slate-400 mb-1">
+                  <label className="block text-slate-600 dark:text-slate-400 mb-0.5 text-[11px]">
                     ชื่อผู้จำหน่าย/ผู้รับเหมาติดตั้ง
                   </label>
                   <Input
@@ -1677,13 +1655,13 @@ export default function CRM250CPage() {
                     onChange={(e) =>
                       setEntryForm((prev) => ({ ...prev, vendor_name: e.target.value }))
                     }
-                    className="h-8 text-xs font-medium text-slate-900 dark:text-slate-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                    className="h-7 text-xs font-medium text-slate-900 dark:text-slate-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
                   />
                 </div>
 
                 {/* Remarks */}
-                <div className="md:col-span-2">
-                  <label className="block text-slate-600 dark:text-slate-400 mb-1">
+                <div>
+                  <label className="block text-slate-600 dark:text-slate-400 mb-0.5 text-[11px]">
                     หมายเหตุเพิ่มเติม
                   </label>
                   <Input
@@ -1693,14 +1671,14 @@ export default function CRM250CPage() {
                       setEntryForm((prev) => ({ ...prev, remarks: e.target.value }))
                     }
                     maxLength={100}
-                    className="h-8 text-xs text-slate-900 dark:text-slate-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                    className="h-7 text-xs text-slate-900 dark:text-slate-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
                   />
                 </div>
 
                 {/* VAT Toggle */}
                 <div>
-                  <label className="block text-slate-600 dark:text-slate-400 mb-1 font-semibold">
-                    คิดภาษีมูลค่าเพิ่ม (VAT 7%)
+                  <label className="block text-slate-600 dark:text-slate-400 mb-0.5 font-semibold text-[11px]">
+                    คิดภาษี (VAT 7%)
                   </label>
                   <select
                     value={entryForm.has_vat}
@@ -1708,35 +1686,27 @@ export default function CRM250CPage() {
                     onChange={(e) =>
                       setEntryForm((prev) => ({ ...prev, has_vat: e.target.value }))
                     }
-                    className="w-full h-8 text-xs px-2.5 rounded-md border border-slate-300 dark:border-slate-700 bg-white text-slate-900 font-medium"
+                    className="w-full h-7 text-xs px-2 rounded border border-slate-300 dark:border-slate-700 bg-white text-slate-900 font-medium"
                   >
                     <option value="Y">คิด VAT 7%</option>
                     <option value="N">ไม่คิด VAT</option>
                   </select>
                 </div>
-              </div>
 
-              {/* Totals Summary */}
-              <div className="border-t border-slate-200 dark:border-slate-800 pt-3 flex flex-col items-end gap-1 text-xs">
-                <div className="flex justify-between w-64 text-slate-600">
-                  <span>มูลค่ารวมก่อนภาษี:</span>
-                  <span className="font-mono font-medium">{formatCurrency(entrySubtotal)} บาท</span>
-                </div>
-                <div className="flex justify-between w-64 text-slate-600">
-                  <span>ภาษีมูลค่าเพิ่ม (7%):</span>
-                  <span className="font-mono font-medium">{formatCurrency(entryVat)} บาท</span>
-                </div>
-                <div className="flex justify-between w-64 text-slate-900 dark:text-slate-100 font-bold text-sm border-t border-slate-200 pt-1">
-                  <span>ยอดสุทธิทั้งสิ้น:</span>
-                  <span className="font-mono text-emerald-700 dark:text-emerald-400">
-                    ฿{formatCurrency(entryGrandTotal)} บาท
-                  </span>
+                {/* Totals Summary */}
+                <div className="bg-white dark:bg-slate-900 border border-slate-200 rounded px-2.5 py-1 text-right">
+                  <div className="text-[10px] text-slate-500">
+                    ก่อนภาษี: {formatCurrency(entrySubtotal)} | VAT: {formatCurrency(entryVat)}
+                  </div>
+                  <div className="font-mono font-bold text-xs text-emerald-700 dark:text-emerald-400">
+                    สุทธิ: ฿{formatCurrency(entryGrandTotal)}
+                  </div>
                 </div>
               </div>
             </div>
           </div>
 
-          <DialogFooter className="px-6 py-3.5 bg-slate-50 dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between sticky bottom-0 z-10">
+          <DialogFooter className="px-4 py-2.5 bg-slate-50 dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between shrink-0">
             <span className="text-xs text-slate-500 font-mono">
               {isReadOnly
                 ? "[ESC] ปิดหน้าต่าง (เอกสารอนุมัติหรือยกเลิกแล้ว แก้ไขไม่ได้)"
@@ -1748,7 +1718,7 @@ export default function CRM250CPage() {
                 variant="outline"
                 size="sm"
                 onClick={() => setOpenEntryModal(false)}
-                className="h-8 text-xs px-3 border-slate-300"
+                className="h-7 text-xs px-3 border-slate-300"
               >
                 ปิดหน้าต่าง (ESC)
               </Button>
@@ -1758,7 +1728,7 @@ export default function CRM250CPage() {
                   size="sm"
                   onClick={handleSubmitEntry}
                   disabled={isSubmitting}
-                  className="h-8 text-xs px-4 bg-blue-600 hover:bg-blue-700 text-white font-medium gap-1.5 shadow-sm"
+                  className="h-7 text-xs px-3.5 bg-blue-600 hover:bg-blue-700 text-white font-medium gap-1.5 shadow-xs"
                 >
                   {isSubmitting ? (
                     <RefreshCw className="h-3.5 w-3.5 animate-spin" />

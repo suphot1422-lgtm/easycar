@@ -205,8 +205,8 @@ class CarCustomerSaveRequest(BaseModel):
     gender: Optional[str] = "M"
     marital_status: Optional[str] = "S"
     birth_date: Optional[str] = None
-    nationality: Optional[str] = "001"
-    race: Optional[str] = "001"
+    nationality: Optional[str] = "THA"
+    race: Optional[str] = "THA"
     religion: Optional[str] = "001"
     customer_status: Optional[str] = "01"  # ST in BIKCDE: 01=ปกติ, 02=ติดตาม
     id_card: Optional[str] = None
@@ -331,8 +331,8 @@ class CarGuarantorSaveRequest(BaseModel):
     gender: Optional[str] = "M"
     marital_status: Optional[str] = "S"
     birth_date: Optional[str] = None
-    nationality: Optional[str] = "001"
-    race: Optional[str] = "001"
+    nationality: Optional[str] = "THA"
+    race: Optional[str] = "THA"
     religion: Optional[str] = "001"
     customer_status: Optional[str] = "01"
     id_card_tax_no: Optional[str] = None
@@ -3097,10 +3097,20 @@ def get_car_master_lookups(db: Session = Depends(get_db)):
     """)
     rows = db.execute(sql).mappings().fetchall()
     grouped: Dict[str, List[Dict[str, Any]]] = {cid: [] for cid in cids}
+    seen_bn = set()
     for r in rows:
         cid = r["cid"]
         code = r["code"]
         if cid in grouped and code:
+            if cid == "BN":
+                # BIKCDE stores 4-char CNOCDE = CMP(2) + BRN(2), e.g. '9900', '9901', '1100'
+                if len(code) == 4:
+                    if not code.startswith("99"):
+                        continue
+                    code = code[2:]
+                if code in seen_bn:
+                    continue
+                seen_bn.add(code)
             grouped[cid].append({
                 "code": code,
                 "name": r["name_th"] or r["name_en"] or code,
@@ -3108,6 +3118,10 @@ def get_car_master_lookups(db: Session = Depends(get_db)):
                 "val1": float(r["val1"] or 0),
                 "val2": float(r["val2"] or 0),
             })
+    if not grouped["BN"]:
+        grouped["BN"] = [{"code": "00", "name": "สำนักงานใหญ่", "name_en": "HEAD OFFICE", "val1": 0.0, "val2": 0.0}]
+    for nat_cid in ("NA", "NT"):
+        grouped[nat_cid].sort(key=lambda x: (0 if x["code"] in ("THA", "001") else 1, x["code"]))
     return grouped
 
 
@@ -3198,9 +3212,9 @@ def list_car_customers(
             TRIM(COALESCE(m."SEXMAS", 'M')) AS gender,
             TRIM(COALESCE(m."SSMMAS", 'S')) AS marital_status,
             m."BRNMAS" AS birth_date_raw,
-            TRIM(COALESCE(m."NTNMAS", '001')) AS nationality,
-            TRIM(COALESCE(m."NTVMAS", '001')) AS race,
-            TRIM(COALESCE(m."RELMAS", '001')) AS religion,
+            CASE WHEN TRIM(COALESCE(m."NTNMAS", '')) IN ('', '001') THEN 'THA' ELSE TRIM(m."NTNMAS") END AS nationality,
+            CASE WHEN TRIM(COALESCE(m."NTVMAS", '')) IN ('', '001') THEN 'THA' ELSE TRIM(m."NTVMAS") END AS race,
+            TRIM(COALESCE(NULLIF(TRIM(m."RELMAS"), ''), '001')) AS religion,
             TRIM(COALESCE(m."STAMAS", '01')) AS customer_status,
             TRIM(COALESCE(m."AD1MAS", '')) AS reg_address1,
             TRIM(COALESCE(m."AD2MAS", '')) AS reg_address2,
@@ -3261,9 +3275,9 @@ def get_car_customer_detail(
             TRIM(COALESCE(m."SEXMAS", 'M')) AS gender,
             TRIM(COALESCE(m."SSMMAS", 'S')) AS marital_status,
             m."BRNMAS" AS birth_date_raw,
-            TRIM(COALESCE(m."NTNMAS", '001')) AS nationality,
-            TRIM(COALESCE(m."NTVMAS", '001')) AS race,
-            TRIM(COALESCE(m."RELMAS", '001')) AS religion,
+            CASE WHEN TRIM(COALESCE(m."NTNMAS", '')) IN ('', '001') THEN 'THA' ELSE TRIM(m."NTNMAS") END AS nationality,
+            CASE WHEN TRIM(COALESCE(m."NTVMAS", '')) IN ('', '001') THEN 'THA' ELSE TRIM(m."NTVMAS") END AS race,
+            TRIM(COALESCE(NULLIF(TRIM(m."RELMAS"), ''), '001')) AS religion,
             TRIM(COALESCE(m."STAMAS", '01')) AS customer_status,
             TRIM(COALESCE(m."AD1MAS", '')) AS reg_address1,
             TRIM(COALESCE(m."AD2MAS", '')) AS reg_address2,
@@ -3541,8 +3555,8 @@ def create_car_customer(
         "gender": (req.gender or "M")[:1],
         "marital_status": (req.marital_status or "S")[:1],
         "birth_date": b_num,
-        "nationality": (req.nationality or "001")[:3],
-        "race": (req.race or req.nationality or "001")[:3],
+        "nationality": (req.nationality or "THA")[:3],
+        "race": (req.race or req.nationality or "THA")[:3],
         "religion": (req.religion or "001")[:3],
         "customer_status": (req.customer_status or "01")[:3],
         "reg_address1": (req.reg_address1 or "")[:35],
@@ -3717,8 +3731,8 @@ def update_car_customer(
         "gender": (req.gender or "M")[:1],
         "marital_status": (req.marital_status or "S")[:1],
         "birth_date": b_num,
-        "nationality": (req.nationality or "001")[:3],
-        "race": (req.race or req.nationality or "001")[:3],
+        "nationality": (req.nationality or "THA")[:3],
+        "race": (req.race or req.nationality or "THA")[:3],
         "religion": (req.religion or "001")[:3],
         "customer_status": (req.customer_status or "01")[:3],
         "reg_address1": (req.reg_address1 or "")[:35],
@@ -3852,9 +3866,9 @@ def get_car_guarantor_detail(
                 TRIM(COALESCE(m."SEXMS1", 'M')) AS gender,
                 TRIM(COALESCE(m."SSMMS1", 'S')) AS marital_status,
                 m."BRNMS1" AS birth_date_raw,
-                TRIM(COALESCE(m."NTNMS1", '001')) AS nationality,
-                TRIM(COALESCE(m."NTVMS1", '001')) AS race,
-                TRIM(COALESCE(m."RELMS1", '001')) AS religion,
+                CASE WHEN TRIM(COALESCE(m."NTNMS1", '')) IN ('', '001') THEN 'THA' ELSE TRIM(m."NTNMS1") END AS nationality,
+                CASE WHEN TRIM(COALESCE(m."NTVMS1", '')) IN ('', '001') THEN 'THA' ELSE TRIM(m."NTVMS1") END AS race,
+                TRIM(COALESCE(NULLIF(TRIM(m."RELMS1"), ''), '001')) AS religion,
                 TRIM(COALESCE(m."CUSMS1", '01')) AS customer_status,
                 TRIM(COALESCE(m."AD1MS1", '')) AS address_line1,
                 TRIM(COALESCE(m."AD2MS1", '')) AS address_line2,
@@ -4342,8 +4356,8 @@ def create_car_guarantor(
                 "gender": (req.gender or "M")[:1],
                 "marital_status": (req.marital_status or "S")[:1],
                 "birth_date": b_num,
-                "nationality": (req.nationality or "001")[:3],
-                "race": (req.race or req.nationality or "001")[:3],
+                "nationality": (req.nationality or "THA")[:3],
+                "race": (req.race or req.nationality or "THA")[:3],
                 "religion": (req.religion or "001")[:3],
                 "customer_status": (req.customer_status or "01")[:3],
                 "addr1": (req.address_line1 or "")[:35],
@@ -4447,8 +4461,8 @@ def create_car_guarantor(
                 "gender": (req.gender or "M")[:1],
                 "marital_status": (req.marital_status or "S")[:1],
                 "birth_date": b_num,
-                "nationality": (req.nationality or "001")[:3],
-                "race": (req.race or req.nationality or "001")[:3],
+                "nationality": (req.nationality or "THA")[:3],
+                "race": (req.race or req.nationality or "THA")[:3],
                 "religion": (req.religion or "001")[:3],
                 "customer_status": (req.customer_status or "01")[:3],
                 "addr1": (req.address_line1 or "")[:35],

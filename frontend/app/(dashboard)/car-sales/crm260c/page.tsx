@@ -603,7 +603,7 @@ export default function CRM260CPage() {
   }, [activeRow, paginatedItems, openDetailModal, openPrintModal, openCancelConfirm, router])
 
   return (
-    <div className="flex flex-col min-h-screen bg-slate-50/50 dark:bg-slate-950 pb-20">
+    <div className="flex flex-col h-full bg-background overflow-hidden text-xs rounded-lg border border-border shadow-xs">
       {/* Toast Notification */}
       {toastMessage && (
         <div
@@ -623,27 +623,29 @@ export default function CRM260CPage() {
         </div>
       )}
 
-      {/* Main Container */}
-      <div className="p-4 sm:p-6 space-y-4 max-w-[1700px] mx-auto w-full">
-        {/* Header Card (Zero-Action Clean Top Header) */}
-        <div className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-5 shadow-xs flex items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <h1 className="text-base font-bold tracking-tight text-slate-900 dark:text-white">
-              CRM260C — อนุมัติติดตั้งอุปกรณ์ตกแต่ง
+      {/* Header & Filters Toolbar */}
+      <div className="px-4 py-2 border-b border-border/80 bg-card shrink-0 space-y-2">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <Badge className="bg-red-600 hover:bg-red-600 text-white font-mono text-[11px] px-2 py-0.5 rounded">
+              CRM260C
+            </Badge>
+            <h1 className="text-sm font-bold tracking-tight text-slate-900 dark:text-white">
+              อนุมัติติดตั้งอุปกรณ์ตกแต่ง
             </h1>
           </div>
         </div>
 
         {/* Filters Toolbar */}
-        <div className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-4 shadow-xs space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             {/* Company & Branch Selectors */}
             <div className="flex items-center gap-2 text-xs">
               <div className="flex items-center gap-1.5">
                 <span className="text-slate-600 font-medium">บริษัท:</span>
                 <select
                   defaultValue="99"
-                  className="h-9 px-2.5 border border-slate-200 rounded-xl bg-slate-50/50 text-slate-800 text-xs font-medium"
+                  className="h-7 px-2 border border-slate-300 rounded-md bg-white text-slate-800 text-xs font-medium"
                 >
                   <option value="99">99 — บ.ระยองอีซูซุเซลส์ จก.</option>
                 </select>
@@ -652,7 +654,7 @@ export default function CRM260CPage() {
                 <span className="text-slate-600 font-medium">สาขา:</span>
                 <select
                   defaultValue="00"
-                  className="h-9 px-2.5 border border-slate-200 rounded-xl bg-slate-50/50 text-slate-800 text-xs font-medium"
+                  className="h-7 px-2 border border-slate-300 rounded-md bg-white text-slate-800 text-xs font-medium"
                 >
                   <option value="00">00 — สำนักงานใหญ่</option>
                 </select>
@@ -660,18 +662,18 @@ export default function CRM260CPage() {
             </div>
 
             {/* Search Input */}
-            <div className="relative flex-1 min-w-[260px] max-w-md">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+            <div className="relative flex-1 min-w-[220px] max-w-sm">
+              <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400" />
               <Input
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 onFocus={(e) => e.target.select()}
-                className="pl-9 h-9.5 text-xs rounded-xl border-slate-200 bg-slate-50/50 focus:bg-white transition-colors"
+                className="pl-8 h-7 text-xs rounded-md border-slate-300 bg-white"
               />
             </div>
 
             {/* Document Type Pills */}
-            <div className="flex flex-wrap items-center gap-1.5 bg-slate-100 dark:bg-slate-800/60 p-1 rounded-xl">
+            <div className="flex flex-wrap items-center gap-1 bg-slate-100 dark:bg-slate-800/60 p-0.5 rounded-md">
               {[
                 { id: "ALL", label: "ทั้งหมด" },
                 { id: "503", label: "ใบสั่งซื้อ" },
@@ -682,7 +684,7 @@ export default function CRM260CPage() {
                   key={t.id}
                   onClick={() => setDocTypeFilter(t.id)}
                   className={cn(
-                    "px-3 py-1.5 text-xs font-semibold rounded-lg transition-all",
+                    "h-6 px-2.5 text-[11px] font-semibold rounded transition-all",
                     docTypeFilter === t.id
                       ? "bg-white dark:bg-slate-900 text-blue-700 dark:text-blue-400 shadow-xs"
                       : "text-slate-600 dark:text-slate-400 hover:text-slate-900"
@@ -694,7 +696,7 @@ export default function CRM260CPage() {
             </div>
 
             {/* Status Pills */}
-            <div className="flex flex-wrap items-center gap-1.5 bg-slate-100 dark:bg-slate-800/60 p-1 rounded-xl">
+            <div className="flex flex-wrap items-center gap-1 bg-slate-100 dark:bg-slate-800/60 p-0.5 rounded-md">
               {[
                 { id: "ALL", label: "ทุกสถานะ" },
                 { id: "A", label: "รออนุมัติ", badgeColor: "bg-amber-100 text-amber-800" },
@@ -705,7 +707,7 @@ export default function CRM260CPage() {
                   key={s.id}
                   onClick={() => setStatusFilter(s.id)}
                   className={cn(
-                    "px-3 py-1.5 text-xs font-semibold rounded-lg transition-all",
+                    "h-6 px-2.5 text-[11px] font-semibold rounded transition-all",
                     statusFilter === s.id
                       ? "bg-white dark:bg-slate-900 text-blue-700 dark:text-blue-400 shadow-xs"
                       : "text-slate-600 dark:text-slate-400 hover:text-slate-900"
@@ -717,18 +719,18 @@ export default function CRM260CPage() {
             </div>
 
             {/* Date Filters */}
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1.5">
               <span className="text-xs text-slate-500 font-medium">วันที่:</span>
               <AS400DatePicker
                 value={fromDate}
                 onChange={setFromDate}
-                className="w-32 h-9 text-xs"
+                className="w-28 h-7 text-xs"
               />
               <span className="text-xs text-slate-400">-</span>
               <AS400DatePicker
                 value={toDate}
                 onChange={setToDate}
-                className="w-32 h-9 text-xs"
+                className="w-28 h-7 text-xs"
               />
               {(fromDate || toDate) && (
                 <Button
@@ -738,7 +740,7 @@ export default function CRM260CPage() {
                     setFromDate("")
                     setToDate("")
                   }}
-                  className="h-8 px-2 text-xs text-slate-500 hover:text-red-600"
+                  className="h-7 px-2 text-xs text-slate-500 hover:text-red-600"
                 >
                   <X className="w-3.5 h-3.5" />
                 </Button>
@@ -748,19 +750,19 @@ export default function CRM260CPage() {
 
           {/* Selection Banner if multiple rows checked */}
           {selectedIds.size > 0 && (
-            <div className="flex items-center justify-between px-3.5 py-2 bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-900/50 rounded-xl text-xs text-blue-900 dark:text-blue-200 animate-in fade-in duration-200">
+            <div className="flex items-center justify-between px-3 py-1 bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-900/50 rounded-md text-xs text-blue-900 dark:text-blue-200 animate-in fade-in duration-200">
               <div className="flex items-center gap-2">
-                <Check className="w-4 h-4 text-blue-600" />
+                <Check className="w-3.5 h-3.5 text-blue-600" />
                 <span>
                   เลือกไว้ <strong>{selectedIds.size}</strong> รายการ
                 </span>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-1.5">
                 <Button
                   size="sm"
                   onClick={handleBatchApprove}
                   disabled={isProcessing}
-                  className="h-7.5 px-3 text-xs bg-emerald-600 hover:bg-emerald-700 text-white gap-1 rounded-lg"
+                  className="h-7 px-2.5 text-xs bg-emerald-600 hover:bg-emerald-700 text-white gap-1 rounded"
                 >
                   <CheckCircle2 className="w-3.5 h-3.5" />
                   <span>อนุมัติที่เลือก</span>
@@ -770,7 +772,7 @@ export default function CRM260CPage() {
                   variant="outline"
                   onClick={handleBatchCancel}
                   disabled={isProcessing}
-                  className="h-7.5 px-3 text-xs border-red-300 text-red-700 hover:bg-red-50 gap-1 rounded-lg"
+                  className="h-7 px-2.5 text-xs border-red-300 text-red-700 hover:bg-red-50 gap-1 rounded"
                 >
                   <XCircle className="w-3.5 h-3.5" />
                   <span>ยกเลิกที่เลือก</span>
@@ -779,7 +781,7 @@ export default function CRM260CPage() {
                   size="sm"
                   variant="ghost"
                   onClick={() => setSelectedIds(new Set())}
-                  className="h-7.5 px-2 text-xs text-slate-500 hover:text-slate-800"
+                  className="h-7 px-2 text-xs text-slate-500 hover:text-slate-800"
                 >
                   ล้าง
                 </Button>
@@ -787,11 +789,12 @@ export default function CRM260CPage() {
             </div>
           )}
         </div>
+      </div>
 
-        {/* Main Data Table */}
-        <div className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-2xl shadow-xs overflow-hidden">
-          <div className="overflow-x-auto">
-            <Table>
+      {/* Main Data Table */}
+      <div className="flex-1 overflow-auto min-h-0">
+        <div className="overflow-x-auto">
+          <Table>
               <TableHeader className="bg-slate-50/80 dark:bg-slate-800/50 border-b border-slate-200 dark:border-slate-800">
                 <TableRow className="hover:bg-transparent">
                   <TableHead className="w-10 text-center">
@@ -987,24 +990,20 @@ export default function CRM260CPage() {
             </Table>
           </div>
         </div>
-      </div>
 
       {/* Detail & Approval Modal (SCRN04 / SCRN06 / SCRN07) */}
       <Dialog open={openDetailModal} onOpenChange={setOpenDetailModal}>
-        <DialogContent className="max-w-4xl max-h-[92vh] overflow-y-auto p-0 rounded-2xl border-slate-200 shadow-2xl [&>button]:hidden">
-          <DialogHeader className="px-6 py-4 border-b border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40 sticky top-0 z-10 backdrop-blur-md">
+        <DialogContent className="max-w-4xl p-0 overflow-hidden rounded-xl border-slate-200 shadow-2xl [&>button]:hidden">
+          <DialogHeader className="px-4 py-2.5 border-b border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40 shrink-0">
             <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2.5">
-                <div className="p-2 bg-blue-600 text-white rounded-lg">
-                  <ShieldCheck className="w-5 h-5" />
+              <div className="flex items-center gap-2">
+                <div className="p-1.5 bg-blue-600 text-white rounded-md">
+                  <ShieldCheck className="w-4 h-4" />
                 </div>
                 <div>
-                  <DialogTitle className="text-base font-bold text-slate-900 dark:text-white">
+                  <DialogTitle className="text-sm font-bold text-slate-900 dark:text-white">
                     รายละเอียดและอนุมัติติดตั้งอุปกรณ์ตกแต่ง
                   </DialogTitle>
-                  <p className="text-xs text-slate-500 mt-0.5">
-                    ตรวจสอบและอนุมัติรายการติดตั้งอุปกรณ์ตกแต่ง
-                  </p>
                 </div>
               </div>
 
@@ -1039,21 +1038,21 @@ export default function CRM260CPage() {
           </DialogHeader>
 
           {loadingDetail || !currentDetail ? (
-            <div className="p-12 text-center flex flex-col items-center justify-center gap-2">
-              <RefreshCw className="w-6 h-6 animate-spin text-blue-600" />
+            <div className="p-8 text-center flex flex-col items-center justify-center gap-2">
+              <RefreshCw className="w-5 h-5 animate-spin text-blue-600" />
               <span className="text-xs text-slate-500">กำลังดึงข้อมูลรายละเอียด...</span>
             </div>
           ) : (
-            <div className="p-6 space-y-5">
+            <div className="p-3.5 space-y-2.5">
               {/* Header Info Cards */}
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
                 {/* Card 1: Customer */}
-                <div className="p-3.5 bg-slate-50/80 dark:bg-slate-800/40 border border-slate-200/80 rounded-xl space-y-1.5">
+                <div className="p-2.5 bg-slate-50/80 dark:bg-slate-800/40 border border-slate-200/80 rounded-lg space-y-1">
                   <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-700 dark:text-slate-300">
                     <User className="w-3.5 h-3.5 text-blue-600" />
                     <span>ข้อมูลลูกค้า</span>
                   </div>
-                  <div className="text-xs space-y-1">
+                  <div className="text-xs space-y-0.5">
                     <div className="flex justify-between">
                       <span className="text-slate-500">รหัสลูกค้า:</span>
                       <span className="font-mono font-bold text-red-700 dark:text-red-400">
@@ -1073,12 +1072,12 @@ export default function CRM260CPage() {
                 </div>
 
                 {/* Card 2: Vehicle */}
-                <div className="p-3.5 bg-slate-50/80 dark:bg-slate-800/40 border border-slate-200/80 rounded-xl space-y-1.5">
+                <div className="p-2.5 bg-slate-50/80 dark:bg-slate-800/40 border border-slate-200/80 rounded-lg space-y-1">
                   <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-700 dark:text-slate-300">
                     <Car className="w-3.5 h-3.5 text-indigo-600" />
                     <span>ข้อมูลรถยนต์</span>
                   </div>
-                  <div className="text-xs space-y-1">
+                  <div className="text-xs space-y-0.5">
                     <div className="flex justify-between">
                       <span className="text-slate-500">เลขตัวถัง:</span>
                       <span className="font-mono font-bold text-slate-900 dark:text-white">
@@ -1101,12 +1100,12 @@ export default function CRM260CPage() {
                 </div>
 
                 {/* Card 3: Vendor & Order Type */}
-                <div className="p-3.5 bg-slate-50/80 dark:bg-slate-800/40 border border-slate-200/80 rounded-xl space-y-1.5">
+                <div className="p-2.5 bg-slate-50/80 dark:bg-slate-800/40 border border-slate-200/80 rounded-lg space-y-1">
                   <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-700 dark:text-slate-300">
                     <Building2 className="w-3.5 h-3.5 text-emerald-600" />
                     <span>ผู้รับงาน / อู่ติดตั้ง</span>
                   </div>
-                  <div className="text-xs space-y-1">
+                  <div className="text-xs space-y-0.5">
                     <div className="flex justify-between">
                       <span className="text-slate-500">ประเภท:</span>
                       <span className="font-semibold text-slate-900 dark:text-white">
@@ -1130,7 +1129,7 @@ export default function CRM260CPage() {
               </div>
 
               {/* Items Subfile */}
-              <div className="space-y-2">
+              <div className="space-y-1.5">
                 <div className="flex items-center justify-between">
                   <h3 className="text-xs font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
                     <Layers className="w-3.5 h-3.5 text-blue-600" />
@@ -1141,41 +1140,41 @@ export default function CRM260CPage() {
                   </span>
                 </div>
 
-                <div className="border border-slate-200 rounded-xl overflow-hidden">
+                <div className="border border-slate-200 rounded-lg overflow-hidden max-h-[140px] overflow-y-auto">
                   <table className="w-full text-xs">
-                    <thead className="bg-slate-100/80 text-slate-700 font-semibold border-b border-slate-200">
+                    <thead className="bg-slate-100/80 text-slate-700 font-semibold border-b border-slate-200 sticky top-0">
                       <tr>
-                        <th className="py-2 px-3 text-center w-12">ลำดับ</th>
-                        <th className="py-2 px-3 text-left w-28">รหัสอุปกรณ์</th>
-                        <th className="py-2 px-3 text-left">รายละเอียดอุปกรณ์ตกแต่ง</th>
-                        <th className="py-2 px-3 text-right w-20">จำนวน</th>
-                        <th className="py-2 px-3 text-right w-28">ทุน/หน่วย</th>
-                        <th className="py-2 px-3 text-right w-32">รวมเป็นเงิน</th>
-                        <th className="py-2 px-3 text-center w-20">สถานะ</th>
+                        <th className="py-1.5 px-2.5 text-center w-12">ลำดับ</th>
+                        <th className="py-1.5 px-2.5 text-left w-28">รหัสอุปกรณ์</th>
+                        <th className="py-1.5 px-2.5 text-left">รายละเอียดอุปกรณ์ตกแต่ง</th>
+                        <th className="py-1.5 px-2.5 text-right w-20">จำนวน</th>
+                        <th className="py-1.5 px-2.5 text-right w-28">ทุน/หน่วย</th>
+                        <th className="py-1.5 px-2.5 text-right w-32">รวมเป็นเงิน</th>
+                        <th className="py-1.5 px-2.5 text-center w-20">สถานะ</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100">
                       {currentDetail.items.map((it) => (
                         <tr key={it.seq} className="hover:bg-slate-50/60">
-                          <td className="py-2 px-3 text-center font-mono text-slate-500">
+                          <td className="py-1.5 px-2.5 text-center font-mono text-slate-500">
                             {it.seq}
                           </td>
-                          <td className="py-2 px-3 font-mono font-semibold text-blue-700">
+                          <td className="py-1.5 px-2.5 font-mono font-semibold text-blue-700">
                             {it.item_code}
                           </td>
-                          <td className="py-2 px-3 text-slate-800 font-medium">
+                          <td className="py-1.5 px-2.5 text-slate-800 font-medium">
                             {it.item_name}
                           </td>
-                          <td className="py-2 px-3 text-right font-mono">
+                          <td className="py-1.5 px-2.5 text-right font-mono">
                             {it.qty}
                           </td>
-                          <td className="py-2 px-3 text-right font-mono text-slate-600">
+                          <td className="py-1.5 px-2.5 text-right font-mono text-slate-600">
                             {formatCurrency(it.unit_cost)}
                           </td>
-                          <td className="py-2 px-3 text-right font-mono font-bold text-emerald-700">
+                          <td className="py-1.5 px-2.5 text-right font-mono font-bold text-emerald-700">
                             {formatCurrency(it.line_amount)}
                           </td>
-                          <td className="py-2 px-3 text-center">
+                          <td className="py-1.5 px-2.5 text-center">
                             <Badge
                               variant="outline"
                               className={cn(
@@ -1201,37 +1200,32 @@ export default function CRM260CPage() {
                 </div>
 
                 {/* Amount Box with Thai Text (AMTNAM / AM0N1) */}
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 bg-slate-50 border border-slate-200 rounded-xl">
-                  <div>
+                <div className="flex items-center justify-between gap-3 px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg">
+                  <div className="flex items-center gap-2">
                     <span className="text-[11px] text-slate-500">จำนวนเงินตัวอักษร:</span>
-                    <p className="text-xs font-semibold text-slate-800 italic mt-0.5">
+                    <span className="text-xs font-semibold text-slate-800 italic">
                       ( {thaiBahtText(currentDetail.amount)} )
-                    </p>
+                    </span>
                   </div>
-                  <div className="text-right">
+                  <div className="flex items-center gap-2">
                     <span className="text-[11px] text-slate-500">ยอดรวมทั้งสิ้น:</span>
-                    <p className="text-base font-bold font-mono text-emerald-700">
+                    <span className="text-sm font-bold font-mono text-emerald-700">
                       {formatCurrency(currentDetail.amount)} บาท
-                    </p>
+                    </span>
                   </div>
                 </div>
               </div>
 
               {/* Approval & Reject Section */}
-              <div className="p-4 bg-blue-50/40 border border-blue-100 rounded-xl space-y-3">
-                <div className="flex items-center gap-1.5 text-xs font-bold text-blue-900">
-                  <ShieldCheck className="w-4 h-4 text-blue-600" />
-                  <span>ผลการพิจารณาอนุมัติ</span>
-                </div>
-
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="p-2.5 bg-blue-50/40 border border-blue-100 rounded-lg space-y-2">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3 items-center">
                   {/* Approve Code */}
-                  <div className="space-y-1.5">
-                    <label className="text-xs font-semibold text-slate-700">
-                      ผลการพิจารณา
+                  <div className="flex items-center gap-3">
+                    <label className="text-xs font-semibold text-slate-700 shrink-0">
+                      ผลการพิจารณา:
                     </label>
-                    <div className="flex items-center gap-4 pt-1">
-                      <label className="flex items-center gap-2 cursor-pointer text-xs font-medium text-slate-800">
+                    <div className="flex items-center gap-3">
+                      <label className="flex items-center gap-1.5 cursor-pointer text-xs font-medium text-slate-800">
                         <input
                           type="radio"
                           name="approveCode"
@@ -1244,7 +1238,7 @@ export default function CRM260CPage() {
                         </span>
                       </label>
 
-                      <label className="flex items-center gap-2 cursor-pointer text-xs font-medium text-slate-800">
+                      <label className="flex items-center gap-1.5 cursor-pointer text-xs font-medium text-slate-800">
                         <input
                           type="radio"
                           name="approveCode"
@@ -1260,14 +1254,14 @@ export default function CRM260CPage() {
                   </div>
 
                   {/* Reject Reason */}
-                  <div className="space-y-1.5">
-                    <label className="text-xs font-semibold text-slate-700">
-                      รหัสเหตุผลการปฏิเสธ / หมายเหตุ
+                  <div className="flex items-center gap-2">
+                    <label className="text-xs font-semibold text-slate-700 shrink-0">
+                      เหตุผล/หมายเหตุ:
                     </label>
                     <select
                       value={rejectReason}
                       onChange={(e) => setRejectReason(e.target.value)}
-                      className="w-full h-9 text-xs border border-slate-200 rounded-lg px-2.5 bg-white text-slate-800 focus:ring-1 focus:ring-blue-500"
+                      className="flex-1 h-7 text-xs border border-slate-300 rounded-md px-2 bg-white text-slate-800 focus:ring-1 focus:ring-blue-500"
                     >
                       <option value="">-- ไม่ระบุเหตุผล --</option>
                       {rejectReasons.map((r) => (
@@ -1280,38 +1274,38 @@ export default function CRM260CPage() {
                 </div>
 
                 {/* Notes Description (NT1#4, NT2#4, NT3#4) */}
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5 pt-1">
-                  <div className="space-y-1">
-                    <label className="text-[11px] text-slate-600 font-medium">
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
+                  <div>
+                    <label className="text-[11px] text-slate-600 font-medium block mb-0.5">
                       บันทึกเพิ่มเติม 1
                     </label>
                     <Input
                       value={note1}
                       onChange={(e) => setNote1(e.target.value)}
                       maxLength={30}
-                      className="h-8.5 text-xs bg-white"
+                      className="h-7 text-xs bg-white"
                     />
                   </div>
-                  <div className="space-y-1">
-                    <label className="text-[11px] text-slate-600 font-medium">
+                  <div>
+                    <label className="text-[11px] text-slate-600 font-medium block mb-0.5">
                       บันทึกเพิ่มเติม 2
                     </label>
                     <Input
                       value={note2}
                       onChange={(e) => setNote2(e.target.value)}
                       maxLength={30}
-                      className="h-8.5 text-xs bg-white"
+                      className="h-7 text-xs bg-white"
                     />
                   </div>
-                  <div className="space-y-1">
-                    <label className="text-[11px] text-slate-600 font-medium">
+                  <div>
+                    <label className="text-[11px] text-slate-600 font-medium block mb-0.5">
                       บันทึกเพิ่มเติม 3
                     </label>
                     <Input
                       value={note3}
                       onChange={(e) => setNote3(e.target.value)}
                       maxLength={30}
-                      className="h-8.5 text-xs bg-white"
+                      className="h-7 text-xs bg-white"
                     />
                   </div>
                 </div>
@@ -1319,14 +1313,14 @@ export default function CRM260CPage() {
             </div>
           )}
 
-          <DialogFooter className="px-6 py-3.5 bg-slate-50 dark:bg-slate-800/40 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between sm:justify-between sticky bottom-0">
+          <DialogFooter className="px-4 py-2 bg-slate-50 dark:bg-slate-800/40 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between sm:justify-between shrink-0">
             <div className="flex items-center gap-2">
               {currentDetail && (
                 <Button
                   variant="outline"
                   size="sm"
                   onClick={() => handleOpenPrintModal(currentDetail.doc_no)}
-                  className="h-8.5 text-xs gap-1.5 text-slate-700"
+                  className="h-7 text-xs gap-1.5 text-slate-700"
                 >
                   <Printer className="w-3.5 h-3.5" />
                   <span>พิมพ์ใบสั่ง (F8)</span>
@@ -1345,7 +1339,7 @@ export default function CRM260CPage() {
                     setOpenCancelConfirm(true)
                   }}
                   disabled={isProcessing}
-                  className="h-8.5 text-xs border-red-200 text-red-700 hover:bg-red-50 gap-1.5"
+                  className="h-7 text-xs border-red-200 text-red-700 hover:bg-red-50 gap-1.5"
                 >
                   <XCircle className="w-3.5 h-3.5" />
                   <span>ยกเลิกใบสั่ง (F4)</span>
@@ -1357,7 +1351,7 @@ export default function CRM260CPage() {
                   size="sm"
                   onClick={() => handleApproveOrder(currentDetail.doc_no)}
                   disabled={isProcessing}
-                  className="h-8.5 text-xs bg-emerald-600 hover:bg-emerald-700 text-white gap-1.5 font-semibold px-4"
+                  className="h-7 text-xs bg-emerald-600 hover:bg-emerald-700 text-white gap-1.5 font-semibold px-3"
                 >
                   <CheckCircle2 className="w-3.5 h-3.5" />
                   <span>บันทึกผลอนุมัติ (F1)</span>
@@ -1368,7 +1362,7 @@ export default function CRM260CPage() {
                 variant="ghost"
                 size="sm"
                 onClick={() => setOpenDetailModal(false)}
-                className="h-8.5 text-xs text-slate-500"
+                className="h-7 text-xs text-slate-500"
               >
                 ปิด
               </Button>
@@ -1379,17 +1373,17 @@ export default function CRM260CPage() {
 
       {/* Cancel Order Confirmation Dialog */}
       <Dialog open={openCancelConfirm} onOpenChange={setOpenCancelConfirm}>
-        <DialogContent className="max-w-md p-6 rounded-2xl border-slate-200 shadow-2xl [&>button]:hidden">
+        <DialogContent className="max-w-md p-4 rounded-xl border-slate-200 shadow-2xl [&>button]:hidden">
           <DialogHeader>
-            <div className="flex items-center gap-2.5 text-red-600">
-              <AlertTriangle className="w-5 h-5" />
-              <DialogTitle className="text-base font-bold text-slate-900">
+            <div className="flex items-center gap-2 text-red-600">
+              <AlertTriangle className="w-4 h-4" />
+              <DialogTitle className="text-sm font-bold text-slate-900">
                 ยืนยันการยกเลิกใบสั่งติดตั้ง
               </DialogTitle>
             </div>
           </DialogHeader>
 
-          <div className="space-y-3 py-2 text-xs text-slate-600">
+          <div className="space-y-2.5 py-2 text-xs text-slate-600">
             <p>
               คุณต้องการยกเลิกใบสั่งเลขที่{" "}
               <strong className="text-slate-900 font-mono text-sm">{cancelTargetNo}</strong>{" "}
@@ -1404,17 +1398,17 @@ export default function CRM260CPage() {
                 value={cancelRemarks}
                 onChange={(e) => setCancelRemarks(e.target.value)}
                 maxLength={30}
-                className="h-9 text-xs"
+                className="h-7 text-xs"
               />
             </div>
           </div>
 
-          <DialogFooter className="gap-2 pt-2">
+          <DialogFooter className="gap-2 pt-1">
             <Button
               variant="outline"
               size="sm"
               onClick={() => setOpenCancelConfirm(false)}
-              className="h-8.5 text-xs"
+              className="h-7 text-xs"
             >
               กลับ
             </Button>
@@ -1422,7 +1416,7 @@ export default function CRM260CPage() {
               size="sm"
               onClick={handleCancelOrder}
               disabled={isProcessing}
-              className="h-8.5 text-xs bg-red-600 hover:bg-red-700 text-white font-semibold gap-1.5"
+              className="h-7 text-xs bg-red-600 hover:bg-red-700 text-white font-semibold gap-1.5"
             >
               <XCircle className="w-3.5 h-3.5" />
               <span>ยืนยันยกเลิกใบสั่ง</span>
@@ -1565,8 +1559,8 @@ export default function CRM260CPage() {
       </Dialog>
 
       {/* Sticky Bottom Footer (APM110 Standard) */}
-      <footer className="fixed bottom-0 left-0 right-0 z-40 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 px-4 py-2.5 shadow-lg">
-        <div className="max-w-[1700px] mx-auto flex flex-col sm:flex-row items-center justify-between gap-3">
+      <footer className="px-4 py-1.5 border-t border-border/80 bg-card shrink-0">
+        <div className="flex flex-col sm:flex-row items-center justify-between gap-2">
           {/* Left Metrics & Hint */}
           <div className="flex items-center gap-3 text-xs text-slate-600 dark:text-slate-400">
             <span className="text-slate-500 dark:text-slate-400">
@@ -1579,7 +1573,7 @@ export default function CRM260CPage() {
             <span className="text-slate-300 dark:text-slate-700">|</span>
             <span>
               มูลค่ารวม{" "}
-              <strong className="text-emerald-700 dark:text-emerald-400 font-mono text-sm font-bold">
+              <strong className="text-emerald-700 dark:text-emerald-400 font-mono font-bold">
                 {formatCurrency(totalAmount)}
               </strong>{" "}
               บาท
@@ -1595,7 +1589,7 @@ export default function CRM260CPage() {
           </div>
 
           {/* Center Pagination */}
-          <div className="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-400">
+          <div className="flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-400">
             <span className="text-slate-500 dark:text-slate-400 text-[11px]">
               แสดงหน้าละ 10 แถว
             </span>
@@ -1606,7 +1600,7 @@ export default function CRM260CPage() {
             <Button
               variant="outline"
               size="icon"
-              className="h-7 w-7 rounded-lg"
+              className="h-7 w-7 rounded-md"
               disabled={page <= 1}
               onClick={() => setPage((p) => Math.max(1, p - 1))}
             >
@@ -1615,7 +1609,7 @@ export default function CRM260CPage() {
             <Button
               variant="outline"
               size="icon"
-              className="h-7 w-7 rounded-lg"
+              className="h-7 w-7 rounded-md"
               disabled={page >= totalPages}
               onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
             >
@@ -1624,7 +1618,7 @@ export default function CRM260CPage() {
           </div>
 
           {/* Right Action Buttons in APM110 Standard Order */}
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5">
             <Button
               size="sm"
               variant="outline"
@@ -1633,7 +1627,7 @@ export default function CRM260CPage() {
                 if (target) handleOpenPrintModal(target.doc_no)
                 else showToast("กรุณาเลือกรายการที่ต้องการดูรายละเอียด/สั่งพิมพ์", "error")
               }}
-              className="h-8.5 px-3 text-xs text-slate-700 dark:text-slate-200 hover:bg-slate-100 rounded-xl gap-1.5"
+              className="h-7 px-3 text-xs text-slate-700 dark:text-slate-200 hover:bg-slate-100 rounded-md gap-1.5"
             >
               <Printer className="w-3.5 h-3.5" />
               <span>ดูรายละเอียด/สั่งพิมพ์</span>
@@ -1643,7 +1637,7 @@ export default function CRM260CPage() {
               size="sm"
               onClick={handleBatchApprove}
               disabled={isProcessing}
-              className="h-8.5 px-3.5 text-xs bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-xl shadow-xs gap-1.5"
+              className="h-7 px-3 text-xs bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-md shadow-xs gap-1.5"
             >
               <CheckCircle2 className="w-3.5 h-3.5" />
               <span>อนุมัติรายการ (F5)</span>
@@ -1653,7 +1647,7 @@ export default function CRM260CPage() {
               size="sm"
               variant="outline"
               onClick={() => router.push("/car-sales")}
-              className="h-8.5 px-3 text-xs text-slate-700 dark:text-slate-200 hover:bg-red-50 hover:text-red-700 rounded-xl gap-1.5"
+              className="h-7 px-3 text-xs text-slate-700 dark:text-slate-200 hover:bg-red-50 hover:text-red-700 rounded-md gap-1.5"
             >
               <span>← ออก (F3)</span>
             </Button>

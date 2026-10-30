@@ -574,7 +574,7 @@ export default function CRM230CPage() {
   }
 
   return (
-    <div className="flex flex-col min-h-[calc(100vh-4rem)] bg-background text-foreground">
+    <div className="flex flex-col h-full bg-background overflow-hidden text-xs rounded-lg border border-border shadow-xs text-foreground">
       {/* ─── 1. Zero-Action Clean Top Header ────────────────── */}
       <div className="flex items-center justify-between px-3 py-1.5 border-b border-border/60 bg-muted/20 shrink-0">
         <div className="flex items-center gap-2">
@@ -1064,7 +1064,7 @@ export default function CRM230CPage() {
             </div>
 
             {/* Modal Content Body */}
-            <div className="flex-1 overflow-y-auto p-4 space-y-4">
+            <div className="flex-1 overflow-hidden p-3.5 space-y-2.5">
               {detailLoading ? (
                 <div className="py-20 text-center text-xs text-muted-foreground flex flex-col items-center justify-center gap-2">
                   <RefreshCw className="h-6 w-6 animate-spin text-blue-600" />
@@ -1074,16 +1074,16 @@ export default function CRM230CPage() {
                 <>
                   {/* TAB 1: พิจารณาอนุมัติ */}
                   {activeTab === "approval" && (
-                    <div className="space-y-4">
+                    <div className="space-y-2.5">
                       {selectedDetail.is_approved ? (
                         /* Already Approved View */
-                        <div className="rounded-lg border border-emerald-300 bg-emerald-50/70 dark:bg-emerald-950/30 p-4 space-y-3">
-                          <div className="flex items-center gap-2 text-emerald-800 dark:text-emerald-300 font-bold text-sm">
-                            <CheckCircle2 className="h-5 w-5 text-emerald-600" />
+                        <div className="rounded-lg border border-emerald-300 bg-emerald-50/70 dark:bg-emerald-950/30 p-3 space-y-2.5">
+                          <div className="flex items-center gap-2 text-emerald-800 dark:text-emerald-300 font-bold text-xs">
+                            <CheckCircle2 className="h-4 w-4 text-emerald-600" />
                             <span>เอกสารนี้ได้รับการอนุมัติการขายรถยนต์เรียบร้อยแล้ว</span>
                           </div>
 
-                          <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs bg-white dark:bg-slate-900 p-3 rounded border border-emerald-200">
+                          <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5 text-xs bg-white dark:bg-slate-900 p-2.5 rounded border border-emerald-200">
                             <div>
                               <span className="text-slate-500">วันที่อนุมัติขาย:</span>
                               <p className="font-mono font-bold text-slate-800 dark:text-slate-200">
@@ -1105,7 +1105,7 @@ export default function CRM230CPage() {
                           </div>
 
                           {(selectedDetail.note1 || selectedDetail.note2) && (
-                            <div className="text-xs bg-white dark:bg-slate-900 p-3 rounded border border-emerald-200 space-y-1">
+                            <div className="text-xs bg-white dark:bg-slate-900 p-2.5 rounded border border-emerald-200 space-y-1">
                               <span className="text-slate-500 font-medium">บันทึกข้อความ / หมายเหตุการอนุมัติ:</span>
                               {selectedDetail.note1 && <p className="font-mono text-slate-800 dark:text-slate-200">• {selectedDetail.note1}</p>}
                               {selectedDetail.note2 && <p className="font-mono text-slate-800 dark:text-slate-200">• {selectedDetail.note2}</p>}
@@ -1119,21 +1119,21 @@ export default function CRM230CPage() {
                             <Button
                               size="sm"
                               variant="outline"
-                              className="h-8 text-xs text-red-700 border-red-300 hover:bg-red-100 dark:hover:bg-red-950/60 font-semibold"
+                              className="h-7 text-xs text-red-700 border-red-300 hover:bg-red-100 dark:hover:bg-red-950/60 font-semibold"
                               onClick={() => handleCancelApproval(selectedDetail.order_no)}
                               disabled={submittingAction}
                             >
-                              <XCircle className="h-4 w-4 mr-1 text-red-600" />
+                              <XCircle className="h-3.5 w-3.5 mr-1 text-red-600" />
                               ยกเลิกการอนุมัติการขาย (F4)
                             </Button>
                           </div>
                         </div>
                       ) : (
                         /* Pending Approval Form */
-                        <div className="rounded-lg border border-amber-300 bg-amber-50/50 dark:bg-amber-950/20 p-4 space-y-4">
+                        <div className="rounded-lg border border-amber-300 bg-amber-50/50 dark:bg-amber-950/20 p-3 space-y-2.5">
                           <div className="flex items-center justify-between">
-                            <div className="flex items-center gap-2 text-amber-900 dark:text-amber-300 font-bold text-sm">
-                              <Clock className="h-5 w-5 text-amber-600" />
+                            <div className="flex items-center gap-2 text-amber-900 dark:text-amber-300 font-bold text-xs">
+                              <Clock className="h-4 w-4 text-amber-600" />
                               <span>แบบฟอร์มบันทึกการอนุมัติขายรถยนต์</span>
                             </div>
                             <span className="text-xs font-mono text-slate-500">
@@ -1141,100 +1141,104 @@ export default function CRM230CPage() {
                             </span>
                           </div>
 
-                          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
-                            <div className="space-y-1">
-                              <label className="font-medium text-slate-700 dark:text-slate-300">
+                          <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5 text-xs">
+                            <div>
+                              <label className="font-medium text-slate-700 dark:text-slate-300 block mb-0.5 text-[11px]">
                                 วันที่อนุมัติ
                               </label>
                               <AS400DatePicker
                                 value={approvalForm.approval_date}
                                 onChange={(val) => setApprovalForm((prev) => ({ ...prev, approval_date: val }))}
-                                className="h-8 text-xs bg-white dark:bg-slate-900"
+                                className="h-7 text-xs bg-white dark:bg-slate-900"
                               />
                             </div>
 
-                            <div className="space-y-1">
-                              <label className="font-medium text-slate-700 dark:text-slate-300">
+                            <div>
+                              <label className="font-medium text-slate-700 dark:text-slate-300 block mb-0.5 text-[11px]">
                                 เลขที่เอกสารอนุมัติ
                               </label>
                               <Input
                                 value={approvalForm.approval_no}
                                 onChange={(e) => setApprovalForm((prev) => ({ ...prev, approval_no: e.target.value }))}
                                 maxLength={10}
-                                className="h-8 text-xs font-mono bg-white dark:bg-slate-900"
+                                className="h-7 text-xs font-mono bg-white dark:bg-slate-900"
                               />
                             </div>
 
-                            <div className="space-y-1">
-                              <label className="font-medium text-slate-700 dark:text-slate-300">
+                            <div>
+                              <label className="font-medium text-slate-700 dark:text-slate-300 block mb-0.5 text-[11px]">
                                 ผู้อนุมัติ
                               </label>
                               <Input
                                 value={approvalForm.approved_by}
                                 onChange={(e) => setApprovalForm((prev) => ({ ...prev, approved_by: e.target.value }))}
                                 maxLength={12}
-                                className="h-8 text-xs bg-white dark:bg-slate-900"
+                                className="h-7 text-xs bg-white dark:bg-slate-900"
                               />
                             </div>
                           </div>
 
                           {/* Narration 1 & 2 */}
-                          <div className="space-y-2 text-xs">
-                            <label className="font-medium text-slate-700 dark:text-slate-300">
-                              บันทึกหมายเหตุการอนุมัติ 1
-                            </label>
-                            <Input
-                              value={approvalForm.note1}
-                              onChange={(e) => setApprovalForm((prev) => ({ ...prev, note1: e.target.value }))}
-                              maxLength={30}
-                              className="h-8 text-xs bg-white dark:bg-slate-900 font-mono"
-                            />
+                          <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 text-xs">
+                            <div>
+                              <label className="font-medium text-slate-700 dark:text-slate-300 block mb-0.5 text-[11px]">
+                                บันทึกหมายเหตุการอนุมัติ 1
+                              </label>
+                              <Input
+                                value={approvalForm.note1}
+                                onChange={(e) => setApprovalForm((prev) => ({ ...prev, note1: e.target.value }))}
+                                maxLength={30}
+                                className="h-7 text-xs bg-white dark:bg-slate-900 font-mono"
+                              />
+                            </div>
 
-                            <label className="font-medium text-slate-700 dark:text-slate-300">
-                              บันทึกหมายเหตุการอนุมัติ 2
-                            </label>
-                            <Input
-                              value={approvalForm.note2}
-                              onChange={(e) => setApprovalForm((prev) => ({ ...prev, note2: e.target.value }))}
-                              maxLength={30}
-                              className="h-8 text-xs bg-white dark:bg-slate-900 font-mono"
-                            />
-
-                            {/* Quick Remark Chips */}
-                            <div className="flex flex-wrap gap-1.5 pt-1">
-                              <span className="text-[11px] text-muted-foreground py-0.5">ข้อความด่วน:</span>
-                              {REMARK_CHIPS.map((chip, idx) => (
-                                <button
-                                  key={idx}
-                                  type="button"
-                                  onClick={() => {
-                                    if (!approvalForm.note1) {
-                                      setApprovalForm((prev) => ({ ...prev, note1: chip }))
-                                    } else if (!approvalForm.note2) {
-                                      setApprovalForm((prev) => ({ ...prev, note2: chip }))
-                                    }
-                                  }}
-                                  className="text-[11px] px-2 py-0.5 rounded bg-white dark:bg-slate-800 border border-slate-300 hover:bg-slate-100 text-slate-700 dark:text-slate-300 shadow-2xs"
-                                >
-                                  + {chip}
-                                </button>
-                              ))}
+                            <div>
+                              <label className="font-medium text-slate-700 dark:text-slate-300 block mb-0.5 text-[11px]">
+                                บันทึกหมายเหตุการอนุมัติ 2
+                              </label>
+                              <Input
+                                value={approvalForm.note2}
+                                onChange={(e) => setApprovalForm((prev) => ({ ...prev, note2: e.target.value }))}
+                                maxLength={30}
+                                className="h-7 text-xs bg-white dark:bg-slate-900 font-mono"
+                              />
                             </div>
                           </div>
 
-                          {/* Big Approve Button */}
-                          <div className="pt-3 border-t border-amber-200 flex items-center justify-end gap-3">
+                          {/* Quick Remark Chips */}
+                          <div className="flex flex-wrap gap-1.5">
+                            <span className="text-[11px] text-muted-foreground py-0.5">ข้อความด่วน:</span>
+                            {REMARK_CHIPS.map((chip, idx) => (
+                              <button
+                                key={idx}
+                                type="button"
+                                onClick={() => {
+                                  if (!approvalForm.note1) {
+                                    setApprovalForm((prev) => ({ ...prev, note1: chip }))
+                                  } else if (!approvalForm.note2) {
+                                    setApprovalForm((prev) => ({ ...prev, note2: chip }))
+                                  }
+                                }}
+                                className="text-[11px] px-2 py-0.5 rounded bg-white dark:bg-slate-800 border border-slate-300 hover:bg-slate-100 text-slate-700 dark:text-slate-300 shadow-2xs"
+                              >
+                                + {chip}
+                              </button>
+                            ))}
+                          </div>
+
+                          {/* Approve Button */}
+                          <div className="pt-2 border-t border-amber-200 flex items-center justify-end gap-3">
                             <span className="text-xs text-slate-500">
                               ยอดเงินสุทธิที่ขออนุมัติ: <strong className="text-emerald-700 font-mono text-sm">{formatCurrency(selectedDetail.net_amount)}</strong> บาท
                             </span>
 
                             <Button
-                              size="default"
-                              className="h-9 px-5 bg-emerald-700 hover:bg-emerald-800 text-white font-bold shadow-md text-xs flex items-center gap-1.5"
+                              size="sm"
+                              className="h-7 px-4 bg-emerald-700 hover:bg-emerald-800 text-white font-bold shadow-xs text-xs flex items-center gap-1.5"
                               onClick={() => handleApproveOrder(selectedDetail.order_no)}
                               disabled={submittingAction}
                             >
-                              <CheckCircle2 className="h-4 w-4" />
+                              <CheckCircle2 className="h-3.5 w-3.5" />
                               อนุมัติการขายรถยนต์ (F1)
                             </Button>
                           </div>
