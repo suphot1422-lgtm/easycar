@@ -1,7 +1,7 @@
 [
   {
     "column_name": "STSPW4",
-    "data_type": "CHAR",
+    "data_type": "CHAR    ",
     "length": 1,
     "scale": null,
     "nullable": "N",
@@ -9,7 +9,7 @@
   },
   {
     "column_name": "CMPPW4",
-    "data_type": "CHAR",
+    "data_type": "CHAR    ",
     "length": 2,
     "scale": null,
     "nullable": "N",
@@ -17,7 +17,7 @@
   },
   {
     "column_name": "BRNPW4",
-    "data_type": "CHAR",
+    "data_type": "CHAR    ",
     "length": 2,
     "scale": null,
     "nullable": "N",
@@ -25,7 +25,7 @@
   },
   {
     "column_name": "SERPW4",
-    "data_type": "CHAR",
+    "data_type": "CHAR    ",
     "length": 20,
     "scale": null,
     "nullable": "N",
@@ -33,7 +33,7 @@
   },
   {
     "column_name": "YARPW4",
-    "data_type": "NUMERIC",
+    "data_type": "NUMERIC ",
     "length": 2,
     "scale": 0,
     "nullable": "N",
@@ -41,7 +41,7 @@
   },
   {
     "column_name": "CYMPW4",
-    "data_type": "NUMERIC",
+    "data_type": "NUMERIC ",
     "length": 2,
     "scale": 0,
     "nullable": "N",
@@ -49,7 +49,7 @@
   },
   {
     "column_name": "RK1PW4",
-    "data_type": "NUMERIC",
+    "data_type": "NUMERIC ",
     "length": 4,
     "scale": 0,
     "nullable": "N",
@@ -57,7 +57,7 @@
   },
   {
     "column_name": "QT1PW4",
-    "data_type": "DECIMAL",
+    "data_type": "DECIMAL ",
     "length": 7,
     "scale": 0,
     "nullable": "N",
@@ -65,7 +65,7 @@
   },
   {
     "column_name": "QT2PW4",
-    "data_type": "DECIMAL",
+    "data_type": "DECIMAL ",
     "length": 4,
     "scale": 0,
     "nullable": "N",
@@ -73,7 +73,7 @@
   },
   {
     "column_name": "TQ1PW4",
-    "data_type": "DECIMAL",
+    "data_type": "DECIMAL ",
     "length": 7,
     "scale": 0,
     "nullable": "N",
@@ -81,7 +81,7 @@
   },
   {
     "column_name": "TQ2PW4",
-    "data_type": "DECIMAL",
+    "data_type": "DECIMAL ",
     "length": 4,
     "scale": 0,
     "nullable": "N",
@@ -89,7 +89,7 @@
   },
   {
     "column_name": "CSTPW4",
-    "data_type": "DECIMAL",
+    "data_type": "DECIMAL ",
     "length": 11,
     "scale": 2,
     "nullable": "N",
@@ -97,7 +97,7 @@
   },
   {
     "column_name": "TCTPW4",
-    "data_type": "DECIMAL",
+    "data_type": "DECIMAL ",
     "length": 11,
     "scale": 2,
     "nullable": "N",
@@ -105,7 +105,7 @@
   },
   {
     "column_name": "RK2PW4",
-    "data_type": "NUMERIC",
+    "data_type": "NUMERIC ",
     "length": 4,
     "scale": 0,
     "nullable": "N",
@@ -113,7 +113,7 @@
   },
   {
     "column_name": "LQ1PW4",
-    "data_type": "DECIMAL",
+    "data_type": "DECIMAL ",
     "length": 7,
     "scale": 0,
     "nullable": "N",
@@ -121,7 +121,7 @@
   },
   {
     "column_name": "LQ2PW4",
-    "data_type": "DECIMAL",
+    "data_type": "DECIMAL ",
     "length": 4,
     "scale": 0,
     "nullable": "N",
@@ -129,7 +129,7 @@
   },
   {
     "column_name": "LT1PW4",
-    "data_type": "DECIMAL",
+    "data_type": "DECIMAL ",
     "length": 7,
     "scale": 0,
     "nullable": "N",
@@ -137,7 +137,7 @@
   },
   {
     "column_name": "LT2PW4",
-    "data_type": "DECIMAL",
+    "data_type": "DECIMAL ",
     "length": 4,
     "scale": 0,
     "nullable": "N",
@@ -145,7 +145,7 @@
   },
   {
     "column_name": "LCTPW4",
-    "data_type": "DECIMAL",
+    "data_type": "DECIMAL ",
     "length": 9,
     "scale": 2,
     "nullable": "N",
@@ -153,7 +153,7 @@
   },
   {
     "column_name": "LTCPW4",
-    "data_type": "DECIMAL",
+    "data_type": "DECIMAL ",
     "length": 11,
     "scale": 2,
     "nullable": "N",

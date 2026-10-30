@@ -1,7 +1,7 @@
 [
   {
     "column_name": "STSMP2",
-    "data_type": "CHAR",
+    "data_type": "CHAR    ",
     "length": 1,
     "scale": null,
     "nullable": "N",
@@ -9,7 +9,7 @@
   },
   {
     "column_name": "CMPMP2",
-    "data_type": "CHAR",
+    "data_type": "CHAR    ",
     "length": 2,
     "scale": null,
     "nullable": "N",
@@ -17,7 +17,7 @@
   },
   {
     "column_name": "BRNMP2",
-    "data_type": "CHAR",
+    "data_type": "CHAR    ",
     "length": 2,
     "scale": null,
     "nullable": "N",
@@ -25,7 +25,7 @@
   },
   {
     "column_name": "VNOMP2",
-    "data_type": "CHAR",
+    "data_type": "CHAR    ",
     "length": 5,
     "scale": null,
     "nullable": "N",
@@ -33,7 +33,7 @@
   },
   {
     "column_name": "ITNMP2",
-    "data_type": "CHAR",
+    "data_type": "CHAR    ",
     "length": 20,
     "scale": null,
     "nullable": "N",
@@ -41,7 +41,7 @@
   },
   {
     "column_name": "SERMP2",
-    "data_type": "CHAR",
+    "data_type": "CHAR    ",
     "length": 20,
     "scale": null,
     "nullable": "N",
@@ -49,7 +49,7 @@
   },
   {
     "column_name": "PDTMP2",
-    "data_type": "DECIMAL",
+    "data_type": "DECIMAL ",
     "length": 6,
     "scale": 0,
     "nullable": "N",
@@ -57,7 +57,7 @@
   },
   {
     "column_name": "QT1MP2",
-    "data_type": "DECIMAL",
+    "data_type": "DECIMAL ",
     "length": 7,
     "scale": 0,
     "nullable": "N",
@@ -65,7 +65,7 @@
   },
   {
     "column_name": "QT2MP2",
-    "data_type": "DECIMAL",
+    "data_type": "DECIMAL ",
     "length": 4,
     "scale": 0,
     "nullable": "N",
@@ -73,7 +73,7 @@
   },
   {
     "column_name": "CSTMP2",
-    "data_type": "DECIMAL",
+    "data_type": "DECIMAL ",
     "length": 11,
     "scale": 2,
     "nullable": "N",
@@ -81,7 +81,7 @@
   },
   {
     "column_name": "RT1MP2",
-    "data_type": "DECIMAL",
+    "data_type": "DECIMAL ",
     "length": 7,
     "scale": 0,
     "nullable": "N",
@@ -89,7 +89,7 @@
   },
   {
     "column_name": "RT2MP2",
-    "data_type": "DECIMAL",
+    "data_type": "DECIMAL ",
     "length": 4,
     "scale": 0,
     "nullable": "N",
@@ -97,7 +97,7 @@
   },
   {
     "column_name": "RCTMP2",
-    "data_type": "DECIMAL",
+    "data_type": "DECIMAL ",
     "length": 11,
     "scale": 2,
     "nullable": "N",
