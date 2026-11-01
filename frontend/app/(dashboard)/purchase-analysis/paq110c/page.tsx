@@ -1878,21 +1878,21 @@ export default function PAQ110CPage() {
             </div>
           ) : (
             <>
-              {/* ── AS/400 Subfile Control Header Bar (CTL03-CTL14 Style from Image 2) ── */}
-              <div className="px-3 py-1.5 bg-slate-50 dark:bg-slate-800/70 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 text-xs shrink-0">
-                <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-                  <div className="flex items-center gap-1.5">
+              {/* ── AS/400 Subfile Control Header Bar (Single-Line Layout per User Spec) ── */}
+              <div className="px-3 py-1 bg-slate-50 dark:bg-slate-800/70 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2 text-[11px] shrink-0 whitespace-nowrap overflow-hidden">
+                <div className="flex items-center gap-x-2.5 min-w-0 overflow-hidden">
+                  <div className="flex items-center gap-1 shrink-0">
                     <span className="text-slate-500 font-medium">Company</span>
                     <span className="font-mono font-bold text-slate-900 dark:text-slate-100">
                       {filterCompany === "ALL" ? "ALL" : filterCompany}
                     </span>
                     {filterCompany !== "ALL" && (
-                      <span className="font-semibold text-slate-800 dark:text-slate-200">
+                      <span className="font-semibold text-slate-800 dark:text-slate-200 truncate max-w-[135px]">
                         {companies.find((c) => c.code === filterCompany)?.name || "บ.ระยองอีซูซุเซลส์ จก."}
                       </span>
                     )}
                   </div>
-                  <div className="flex items-center gap-1.5">
+                  <div className="flex items-center gap-1 shrink-0">
                     <span className="text-slate-500 font-medium">Branch</span>
                     <span className="font-mono font-bold text-slate-900 dark:text-slate-100">
                       {filterBranch === "ALL" ? "ALL" : filterBranch}
@@ -1904,29 +1904,29 @@ export default function PAQ110CPage() {
                     )}
                   </div>
                   {(activeTab === "F5" || activeTab === "F8" || criteriaVendorCode) && (
-                    <div className="flex items-center gap-1.5">
-                      <span className="text-slate-500 font-medium">Vendor</span>
-                      <span className="font-mono font-bold text-blue-700 dark:text-blue-400">
+                    <div className="flex items-center gap-1 min-w-0">
+                      <span className="text-slate-500 font-medium shrink-0">Vendor</span>
+                      <span className="font-mono font-bold text-blue-700 dark:text-blue-400 shrink-0">
                         {criteriaVendorCode || summaryMeta.vendor_code || "ALL"}
                       </span>
-                      <span className="font-semibold text-slate-800 dark:text-slate-200">
+                      <span className="font-semibold text-slate-800 dark:text-slate-200 truncate max-w-[140px]">
                         {criteriaVendorName || summaryMeta.vendor_name || "ทุกเจ้าหนี้การค้า"}
                       </span>
                     </div>
                   )}
                   {(activeTab === "F6" || activeTab === "F9" || criteriaProductCode) && (
-                    <div className="flex items-center gap-1.5">
-                      <span className="text-slate-500 font-medium">Item No</span>
-                      <span className="font-mono font-bold text-emerald-700 dark:text-emerald-400">
+                    <div className="flex items-center gap-1 min-w-0">
+                      <span className="text-slate-500 font-medium shrink-0">Item No</span>
+                      <span className="font-mono font-bold text-emerald-700 dark:text-emerald-400 shrink-0">
                         {criteriaProductCode || summaryMeta.product_code || "ALL"}
                       </span>
-                      <span className="font-semibold text-slate-800 dark:text-slate-200">
+                      <span className="font-semibold text-slate-800 dark:text-slate-200 truncate max-w-[130px]">
                         {criteriaProductName || summaryMeta.product_name || "ทุกสินค้า"}
                       </span>
                     </div>
                   )}
                   {(activeTab === "F4" || activeTab === "F7" || activeTab === "F13" || activeTab === "F14" || criteriaFrame) && (
-                    <div className="flex items-center gap-1.5">
+                    <div className="flex items-center gap-1 shrink-0">
                       <span className="text-slate-500 font-medium">Frame No.</span>
                       <span className="font-mono font-bold text-indigo-700 dark:text-indigo-400">
                         {criteriaFrame || "ALL"}
@@ -1934,40 +1934,40 @@ export default function PAQ110CPage() {
                     </div>
                   )}
                   {activeTab !== "F3" && activeTab !== "F1" && activeTab !== "F2" && (
-                    <div className="flex items-center gap-1.5">
+                    <div className="flex items-center gap-1 shrink-0">
                       <span className="text-slate-500 font-medium">
                         {activeTab === "F8" || activeTab === "F9" ? "Year" : "Month"}
                       </span>
-                      <span className="font-mono font-bold px-1.5 py-0.5 rounded bg-blue-50 dark:bg-blue-950/60 border border-blue-200 dark:border-blue-800 text-blue-700 dark:text-blue-300">
+                      <span className="font-mono font-bold px-1.5 py-0 rounded bg-blue-50 dark:bg-blue-950/60 border border-blue-200 dark:border-blue-800 text-blue-700 dark:text-blue-300">
                         {criteriaMonthYear || "01/26"}
                       </span>
                     </div>
                   )}
                 </div>
 
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-1.5 shrink-0">
                   <Button
                     type="button"
                     size="sm"
                     disabled={items.length === 0 || loading}
                     onClick={() => setIsChartModalOpen(true)}
-                    className="h-6 px-2.5 text-[11px] font-semibold bg-gradient-to-r from-indigo-600 to-blue-600 hover:from-indigo-700 hover:to-blue-700 text-white shadow-xs flex items-center gap-1.5 cursor-pointer"
+                    className="h-6 px-2 text-[11px] font-semibold bg-gradient-to-r from-indigo-600 to-blue-600 hover:from-indigo-700 hover:to-blue-700 text-white shadow-xs flex items-center gap-1 cursor-pointer shrink-0"
                     title="คลิกเพื่อเปิดกราฟวิเคราะห์สำหรับผู้บริหาร"
                   >
-                    <BarChart3 className="w-3.5 h-3.5" />
-                    <span>ดูกราฟวิเคราะห์ ({activeTab})</span>
+                    <BarChart3 className="w-3 h-3" />
+                    <span>กราฟ</span>
                   </Button>
-                  <span className="font-mono font-bold text-xs px-2 py-0.5 rounded bg-slate-200/80 dark:bg-slate-800 text-slate-800 dark:text-slate-200 border border-slate-300 dark:border-slate-700">
+                  <span className="font-mono font-bold text-[11px] px-2 py-0.5 rounded bg-slate-200/80 dark:bg-slate-800 text-slate-800 dark:text-slate-200 border border-slate-300 dark:border-slate-700 shrink-0">
                     {currentTabConfig?.as400Title || activeTab} ({currentTabConfig?.label})
                   </span>
                   {previousTab && (
                     <button
                       type="button"
                       onClick={handleBackToPreviousTab}
-                      className="text-xs font-semibold text-blue-700 hover:text-blue-900 flex items-center gap-1 cursor-pointer"
+                      className="text-[11px] font-semibold text-blue-700 hover:text-blue-900 flex items-center gap-1 cursor-pointer shrink-0"
                     >
-                      <ArrowLeft className="w-3.5 h-3.5" />
-                      <span>ย้อนกลับหน้า {previousTab}</span>
+                      <ArrowLeft className="w-3 h-3" />
+                      <span>ย้อนกลับ {previousTab}</span>
                     </button>
                   )}
                 </div>
@@ -3211,17 +3211,17 @@ export default function PAQ110CPage() {
         </DialogContent>
       </Dialog>
 
-      {/* ── Modal: กราฟวิเคราะห์สำหรับผู้บริหาร (Executive Analytics Chart Pop-up) ── */}
+      {/* ── Modal: กราฟวิเคราะห์สำหรับผู้บริหาร (Executive Analytics Chart Pop-up — Zero Scrollbar Layout) ── */}
       <Dialog open={isChartModalOpen} onOpenChange={setIsChartModalOpen}>
-        <DialogContent className="max-w-5xl max-h-[92vh] overflow-y-auto bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 text-slate-900 dark:text-slate-100 p-5">
-          <DialogHeader className="border-b border-slate-200 dark:border-slate-800 pb-3">
-            <div className="flex flex-wrap items-center justify-between gap-3 pr-6">
+        <DialogContent className="max-w-5xl overflow-hidden bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 text-slate-900 dark:text-slate-100 p-4 gap-3 [&>button]:hidden">
+          <DialogHeader className="border-b border-slate-200 dark:border-slate-800 pb-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2.5">
-                <div className="w-9 h-9 rounded-lg bg-gradient-to-br from-indigo-600 to-blue-600 text-white flex items-center justify-center shadow-xs">
-                  <BarChart3 className="w-5 h-5" />
+                <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-indigo-600 to-blue-600 text-white flex items-center justify-center shadow-xs shrink-0">
+                  <BarChart3 className="w-4 h-4" />
                 </div>
                 <div>
-                  <DialogTitle className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                  <DialogTitle className="text-sm font-bold text-slate-900 dark:text-white flex flex-wrap items-center gap-2">
                     <span>{executiveChartData.chartTitle}</span>
                     <Badge
                       variant="outline"
@@ -3229,8 +3229,17 @@ export default function PAQ110CPage() {
                     >
                       {activeTab} — {currentTabConfig?.label}
                     </Badge>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setIsChartModalOpen(false)}
+                      className="h-6 px-2.5 text-xs font-semibold border-rose-300 text-rose-600 hover:bg-rose-50 hover:text-rose-700 cursor-pointer"
+                    >
+                      ปิด
+                    </Button>
                   </DialogTitle>
-                  <p className="text-xs text-slate-500 mt-0.5">
+                  <p className="text-[11px] text-slate-500 mt-0.5">
                     บริษัท {filterCompany} · สาขา {filterBranch} · งวดเดือน/ปี {criteriaMonthYear}
                     {criteriaVendorCode ? ` · เจ้าหนี้ ${criteriaVendorCode} ${criteriaVendorName}` : ""}
                     {criteriaProductCode ? ` · สินค้า ${criteriaProductCode} ${criteriaProductName}` : ""}
@@ -3239,12 +3248,12 @@ export default function PAQ110CPage() {
               </div>
 
               {/* Metric Switcher: มูลค่าต้นทุน vs จำนวนรับ */}
-              <div className="flex items-center bg-slate-100 dark:bg-slate-800 p-1 rounded-lg border border-slate-200 dark:border-slate-700">
+              <div className="flex items-center bg-slate-100 dark:bg-slate-800 p-0.5 rounded-lg border border-slate-200 dark:border-slate-700">
                 <button
                   type="button"
                   onClick={() => setChartMetric("amount")}
                   className={cn(
-                    "px-3 py-1 rounded-md text-xs font-semibold transition-all cursor-pointer",
+                    "px-2.5 py-1 rounded-md text-xs font-semibold transition-all cursor-pointer",
                     chartMetric === "amount"
                       ? "bg-white dark:bg-slate-900 text-blue-700 dark:text-blue-400 shadow-xs"
                       : "text-slate-600 dark:text-slate-400 hover:text-slate-900"
@@ -3256,7 +3265,7 @@ export default function PAQ110CPage() {
                   type="button"
                   onClick={() => setChartMetric("qty")}
                   className={cn(
-                    "px-3 py-1 rounded-md text-xs font-semibold transition-all cursor-pointer",
+                    "px-2.5 py-1 rounded-md text-xs font-semibold transition-all cursor-pointer",
                     chartMetric === "qty"
                       ? "bg-white dark:bg-slate-900 text-emerald-700 dark:text-emerald-400 shadow-xs"
                       : "text-slate-600 dark:text-slate-400 hover:text-slate-900"
@@ -3269,58 +3278,58 @@ export default function PAQ110CPage() {
           </DialogHeader>
 
           {/* 1. 4 Executive KPI Summary Cards */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 my-2">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
             {executiveChartData.kpis.map((kpi, idx) => (
               <div
                 key={idx}
                 className={cn(
-                  "rounded-xl border p-3 flex flex-col justify-between shadow-2xs",
+                  "rounded-xl border px-3 py-2 flex flex-col justify-between shadow-2xs",
                   kpi.accent
                 )}
               >
                 <span className="text-[11px] font-medium opacity-80">{kpi.label}</span>
-                <span className="text-base font-bold font-mono mt-1 truncate" title={kpi.value}>
+                <span className="text-sm font-bold font-mono mt-0.5 truncate" title={kpi.value}>
                   {kpi.value}
                 </span>
-                <span className="text-[11px] opacity-75 mt-0.5 truncate" title={kpi.sub}>
+                <span className="text-[10px] opacity-75 truncate" title={kpi.sub}>
                   {kpi.sub}
                 </span>
               </div>
             ))}
           </div>
 
-          {/* 2. Main Chart (Left 65%) + Donut Breakdown Chart (Right 35%) */}
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+          {/* 2. Main Chart (Left 65%) + Donut Breakdown Chart (Right 35%) — Fitted with Zero Scrollbar */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-3">
             {/* LEFT: Main Bar / Trend Chart */}
-            <div className="lg:col-span-8 bg-slate-50/70 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800 rounded-xl p-4 flex flex-col justify-between">
+            <div className="lg:col-span-8 bg-slate-50/70 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800 rounded-xl p-3 flex flex-col justify-between">
               {executiveChartData.mode === "YOY_12M" ? (
                 /* ── 12-Month YoY Grouped Vertical Bar Chart (F8 / F9) ── */
-                <div className="space-y-3">
+                <div className="space-y-2.5">
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-bold text-slate-800 dark:text-slate-200">
                       เปรียบเทียบรายเดือน (ม.ค. – ธ.ค.) ปีนี้ vs ปีก่อน
                     </span>
                     <div className="flex items-center gap-4 text-[11px]">
                       <span className="flex items-center gap-1.5 font-semibold text-blue-700">
-                        <span className="w-3 h-3 rounded-xs bg-blue-600 inline-block" />
+                        <span className="w-2.5 h-2.5 rounded-xs bg-blue-600 inline-block" />
                         ปีนี้ (Current Year)
                       </span>
                       <span className="flex items-center gap-1.5 font-semibold text-slate-500">
-                        <span className="w-3 h-3 rounded-xs bg-slate-300 dark:bg-slate-600 inline-block" />
+                        <span className="w-2.5 h-2.5 rounded-xs bg-slate-300 dark:bg-slate-600 inline-block" />
                         ปีก่อน (Last Year)
                       </span>
                     </div>
                   </div>
 
-                  <div className="h-64 pt-6 pb-2 px-2 border-b border-slate-200 dark:border-slate-700 grid grid-cols-12 gap-1.5 items-end">
+                  <div className="h-56 pt-4 pb-1 px-2 border-b border-slate-200 dark:border-slate-700 grid grid-cols-12 gap-1.5 items-end">
                     {executiveChartData.monthlyBars.map((m) => {
                       const curH = Math.max(
                         m.curVal > 0 ? 6 : 2,
-                        Math.round((m.curVal / executiveChartData.maxVal) * 185)
+                        Math.round((m.curVal / executiveChartData.maxVal) * 165)
                       )
                       const lastH = Math.max(
                         m.lastVal > 0 ? 6 : 2,
-                        Math.round((m.lastVal / executiveChartData.maxVal) * 185)
+                        Math.round((m.lastVal / executiveChartData.maxVal) * 165)
                       )
                       return (
                         <div
@@ -3328,7 +3337,7 @@ export default function PAQ110CPage() {
                           className="flex flex-col items-center justify-end h-full group relative"
                         >
                           {/* Hover Tooltip */}
-                          <div className="opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none absolute -top-14 left-1/2 -translate-x-1/2 z-20 bg-slate-900 text-white text-[10px] rounded px-2 py-1 whitespace-nowrap shadow-lg">
+                          <div className="opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none absolute -top-12 left-1/2 -translate-x-1/2 z-20 bg-slate-900 text-white text-[10px] rounded px-2 py-1 whitespace-nowrap shadow-lg">
                             <div className="font-bold">{m.label}</div>
                             <div className="text-blue-300">
                               ปีนี้:{" "}
@@ -3354,7 +3363,7 @@ export default function PAQ110CPage() {
                               className="w-3 sm:w-3.5 rounded-t bg-slate-300 dark:bg-slate-600 transition-all"
                             />
                           </div>
-                          <span className="text-[10px] font-medium text-slate-600 dark:text-slate-400 mt-1.5 truncate max-w-full">
+                          <span className="text-[10px] font-medium text-slate-600 dark:text-slate-400 mt-1 truncate max-w-full">
                             {m.label}
                           </span>
                         </div>
@@ -3363,7 +3372,7 @@ export default function PAQ110CPage() {
                   </div>
 
                   {/* Compact 12-Month Difference Summary */}
-                  <div className="grid grid-cols-4 sm:grid-cols-6 gap-1.5 pt-1">
+                  <div className="grid grid-cols-6 gap-1.5">
                     {executiveChartData.monthlyBars
                       .filter((m) => m.curVal > 0 || m.lastVal > 0)
                       .slice(0, 6)
@@ -3385,8 +3394,8 @@ export default function PAQ110CPage() {
                   </div>
                 </div>
               ) : (
-                /* ── Horizontal Leaderboard Bar Chart (F3-F7, F10-F14) ── */
-                <div className="space-y-2.5">
+                /* ── 2-Column Top 10 Leaderboard Bar Chart (Zero Scrollbar) ── */
+                <div className="space-y-2">
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-bold text-slate-800 dark:text-slate-200">
                       จัดอันดับสูงสุด 10 อันดับแรก (Top 10 Leaderboard)
@@ -3405,7 +3414,7 @@ export default function PAQ110CPage() {
                     </div>
                   </div>
 
-                  <div className="space-y-2 max-h-[340px] overflow-y-auto pr-1">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
                     {executiveChartData.rankBars.map((row, idx) => {
                       const pctWidth = Math.max(
                         4,
@@ -3422,13 +3431,13 @@ export default function PAQ110CPage() {
                       return (
                         <div
                           key={`${row.code}-${idx}`}
-                          className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-lg px-3 py-2 space-y-1 shadow-2xs"
+                          className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-lg px-2.5 py-1.5 space-y-1 shadow-2xs"
                         >
-                          <div className="flex items-center justify-between gap-2 text-xs">
-                            <div className="flex items-center gap-2 min-w-0">
+                          <div className="flex items-center justify-between gap-1.5 text-[11px]">
+                            <div className="flex items-center gap-1.5 min-w-0">
                               <span
                                 className={cn(
-                                  "w-5 h-5 rounded-full text-[10px] font-bold flex items-center justify-center shrink-0",
+                                  "w-4 h-4 rounded-full text-[10px] font-bold flex items-center justify-center shrink-0",
                                   idx === 0
                                     ? "bg-amber-400 text-slate-950"
                                     : idx === 1
@@ -3448,15 +3457,15 @@ export default function PAQ110CPage() {
                               </span>
                             </div>
 
-                            <div className="flex items-center gap-2 shrink-0 font-mono">
+                            <div className="flex items-center gap-1 shrink-0 font-mono">
                               <span className="font-bold text-slate-900 dark:text-white">
                                 {chartMetric === "qty"
-                                  ? `${row.primaryVal.toLocaleString("en-US")} หน่วย`
+                                  ? `${row.primaryVal.toLocaleString("en-US")}`
                                   : `${formatCurrency(row.primaryVal)}`}
                               </span>
                               <Badge
                                 variant="outline"
-                                className="text-[10px] px-1.5 py-0 bg-blue-50 text-blue-700 border-blue-200"
+                                className="text-[10px] px-1 py-0 bg-blue-50 text-blue-700 border-blue-200"
                               >
                                 {row.sharePct.toFixed(1)}%
                               </Badge>
@@ -3464,7 +3473,7 @@ export default function PAQ110CPage() {
                           </div>
 
                           {/* Primary Progress Bar */}
-                          <div className="w-full h-2.5 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
+                          <div className="w-full h-2 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
                             <div
                               style={{ width: `${pctWidth}%` }}
                               className="h-full rounded-full bg-gradient-to-r from-blue-600 to-indigo-500 transition-all"
@@ -3473,15 +3482,14 @@ export default function PAQ110CPage() {
 
                           {/* Secondary Comparison Bar (if applicable) */}
                           {row.secondaryLabel && row.secondaryVal > 0 && (
-                            <div className="flex items-center gap-2 pt-0.5">
+                            <div className="flex items-center gap-1.5">
                               <div className="flex-1 h-1.5 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
                                 <div
                                   style={{ width: `${secWidth}%` }}
                                   className="h-full rounded-full bg-emerald-500"
                                 />
                               </div>
-                              <span className="text-[10px] font-mono text-emerald-700 shrink-0">
-                                {row.secondaryLabel}:{" "}
+                              <span className="text-[9px] font-mono text-emerald-700 shrink-0">
                                 {chartMetric === "qty"
                                   ? row.secondaryVal.toLocaleString("en-US")
                                   : formatCurrency(row.secondaryVal)}
@@ -3497,15 +3505,15 @@ export default function PAQ110CPage() {
             </div>
 
             {/* RIGHT: SVG Donut Share Breakdown Chart */}
-            <div className="lg:col-span-4 bg-slate-50/70 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800 rounded-xl p-4 flex flex-col justify-between">
+            <div className="lg:col-span-4 bg-slate-50/70 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800 rounded-xl p-3 flex flex-col justify-between">
               <div>
-                <h3 className="text-xs font-bold text-slate-800 dark:text-slate-200 mb-3">
+                <h3 className="text-xs font-bold text-slate-800 dark:text-slate-200 mb-2">
                   {executiveChartData.donutTitle}
                 </h3>
 
                 {/* Multi-Segment SVG Donut */}
-                <div className="flex items-center justify-center my-3">
-                  <div className="relative w-44 h-44 flex items-center justify-center">
+                <div className="flex items-center justify-center my-1.5">
+                  <div className="relative w-36 h-36 flex items-center justify-center">
                     <svg viewBox="0 0 42 42" className="w-full h-full -rotate-90">
                       <circle
                         cx="21"
@@ -3539,9 +3547,9 @@ export default function PAQ110CPage() {
                         })
                       })()}
                     </svg>
-                    <div className="absolute inset-0 flex flex-col items-center justify-center text-center px-4">
+                    <div className="absolute inset-0 flex flex-col items-center justify-center text-center px-3">
                       <span className="text-[10px] text-slate-500 font-medium">สัดส่วนรวม</span>
-                      <span className="text-xs font-bold font-mono text-slate-900 dark:text-white truncate max-w-[110px]">
+                      <span className="text-xs font-bold font-mono text-slate-900 dark:text-white">
                         100.0%
                       </span>
                       <span className="text-[10px] text-blue-600 font-semibold">
@@ -3552,28 +3560,28 @@ export default function PAQ110CPage() {
                 </div>
 
                 {/* Donut Legend List */}
-                <div className="space-y-1.5 mt-3">
+                <div className="space-y-1 mt-2">
                   {executiveChartData.donutSegments.map((seg, idx) => (
                     <div
                       key={idx}
-                      className="flex items-center justify-between gap-2 text-xs bg-white dark:bg-slate-900 border border-slate-200/70 dark:border-slate-800 rounded-md px-2.5 py-1.5"
+                      className="flex items-center justify-between gap-2 text-[11px] bg-white dark:bg-slate-900 border border-slate-200/70 dark:border-slate-800 rounded-md px-2 py-1"
                     >
-                      <div className="flex items-center gap-2 min-w-0">
+                      <div className="flex items-center gap-1.5 min-w-0">
                         <span
-                          className="w-3 h-3 rounded-xs shrink-0"
+                          className="w-2.5 h-2.5 rounded-xs shrink-0"
                           style={{ backgroundColor: seg.color }}
                         />
                         <span className="truncate font-medium text-slate-700 dark:text-slate-200">
                           {seg.label}
                         </span>
                       </div>
-                      <div className="flex items-center gap-2 shrink-0 font-mono">
-                        <span className="text-[11px] text-slate-600 dark:text-slate-400">
+                      <div className="flex items-center gap-1.5 shrink-0 font-mono">
+                        <span className="text-[10px] text-slate-600 dark:text-slate-400">
                           {chartMetric === "qty"
                             ? seg.value.toLocaleString("en-US")
                             : formatCurrency(seg.value)}
                         </span>
-                        <span className="font-bold text-slate-900 dark:text-white w-12 text-right">
+                        <span className="font-bold text-slate-900 dark:text-white w-11 text-right">
                           {seg.pct.toFixed(1)}%
                         </span>
                       </div>
@@ -3583,20 +3591,6 @@ export default function PAQ110CPage() {
               </div>
             </div>
           </div>
-
-          <DialogFooter className="border-t border-slate-200 dark:border-slate-800 pt-3 flex items-center justify-between sm:justify-between">
-            <span className="text-[11px] text-slate-500">
-              ข้อมูลคำนวณแบบ Real-time จากรายการในตาราง {activeTab} ({items.length} รายการ)
-            </span>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setIsChartModalOpen(false)}
-              className="h-8 text-xs font-semibold"
-            >
-              ปิดหน้าต่างกราฟ
-            </Button>
-          </DialogFooter>
         </DialogContent>
       </Dialog>
     </div>
