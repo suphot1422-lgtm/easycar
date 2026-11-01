@@ -185,6 +185,10 @@ export default function PAQ110CPage() {
   const [selectedReceiptDoc, setSelectedReceiptDoc] = useState<any | null>(null)
   const [isReceiptModalOpen, setIsReceiptModalOpen] = useState(false)
 
+  // ── Executive Analytics Chart Modal State ──
+  const [isChartModalOpen, setIsChartModalOpen] = useState(false)
+  const [chartMetric, setChartMetric] = useState<"amount" | "qty">("amount")
+
   // Filter branches by selected company
   const filteredBranches = useMemo(() => {
     if (!filterCompany || filterCompany === "ALL") return branches
@@ -583,7 +587,7 @@ export default function PAQ110CPage() {
   // ── 9. Global Keyboard Shortcuts (F1 - F14) ──
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (isVendorModalOpen || isProductModalOpen || isChassisModalOpen || isReceiptModalOpen) {
+      if (isVendorModalOpen || isProductModalOpen || isChassisModalOpen || isReceiptModalOpen || isChartModalOpen) {
         return
       }
       if (e.key === "F1" && e.shiftKey) {
@@ -864,6 +868,472 @@ export default function PAQ110CPage() {
   const currentTabConfig = useMemo(() => {
     return [...primaryFKeyTabs, ...secondaryFKeyTabs].find((t) => t.key === activeTab) || null
   }, [activeTab])
+
+  // ── Executive Analytics Chart Data Computation (Supports F3 - F14) ──
+  const executiveChartData = useMemo(() => {
+    const palette = [
+      "#2563eb", // blue-600
+      "#4f46e5", // indigo-600
+      "#059669", // emerald-600
+      "#d97706", // amber-600
+      "#e11d48", // rose-600
+      "#64748b", // slate-500
+    ]
+
+    if (!activeTab || items.length === 0) {
+      return {
+        mode: "EMPTY" as const,
+        chartTitle: "กราฟวิเคราะห์สำหรับผู้บริหาร",
+        donutTitle: "สัดส่วนการรับสินค้า",
+        kpis: [] as { label: string; value: string; sub: string; accent: string }[],
+        monthlyBars: [] as {
+          monthNo: number
+          label: string
+          curVal: number
+          lastVal: number
+        }[],
+        rankBars: [] as {
+          rank: number
+          code: string
+          name: string
+          primaryVal: number
+          secondaryVal: number
+          sharePct: number
+          primaryLabel: string
+          secondaryLabel: string
+        }[],
+        donutSegments: [] as {
+          label: string
+          value: number
+          pct: number
+          color: string
+        }[],
+        maxVal: 1,
+        totalPrimary: 0,
+      }
+    }
+
+    const isQty = chartMetric === "qty"
+    const fmtVal = (v: number) =>
+      isQty ? `${ v.toLocaleString("en-US") } หน่วย` : `${ formatCurrency(v) } บาท`
+
+    // ── MODE 1: F8 / F9 (12-Month YoY Comparison) ──
+    if (activeTab === "F8" || activeTab === "F9") {
+      const monthlyBars = items.map((r, i) => ({
+        monthNo: Number(r.month_no || i + 1),
+        label: String(r.month_name || `เดือน ${i + 1}`).replace("คม", "").replace("ยน", ""),
+        curVal: Number(isQty ? r.cur_qty1 || 0 : r.cur_cost || 0),
+        lastVal: Number(isQty ? r.last_qty1 || 0 : r.last_cost || 0),
+      }))
+      const totalCur = monthlyBars.reduce((s, m) => s + m.curVal, 0)
+      const totalLast = monthlyBars.reduce((s, m) => s + m.lastVal, 0)
+      const yoyPct =
+        totalLast > 0 ? ((totalCur - totalLast) / totalLast) * 100 : totalCur > 0 ? 100 : 0
+      const peakMonth = [...monthlyBars].sort((a, b) => b.curVal - a.curVal)[0]
+      const maxVal = Math.max(
+        1,
+        ...monthlyBars.map((m) => Math.max(m.curVal, m.lastVal))
+      )
+
+      // Quarterly Donut Breakdown (Q1 - Q4 of Current Year)
+      const qTotals = [
+        {
+          label: "ไตรมาส 1 (ม.ค.–มี.ค.)",
+          value: monthlyBars.slice(0, 3).reduce((s, m) => s + m.curVal, 0),
+        },
+        {
+          label: "ไตรมาส 2 (เม.ย.–มิ.ย.)",
+          value: monthlyBars.slice(3, 6).reduce((s, m) => s + m.curVal, 0),
+        },
+        {
+          label: "ไตรมาส 3 (ก.ค.–ก.ย.)",
+          value: monthlyBars.slice(6, 9).reduce((s, m) => s + m.curVal, 0),
+        },
+        {
+          label: "ไตรมาส 4 (ต.ค.–ธ.ค.)",
+          value: monthlyBars.slice(9, 12).reduce((s, m) => s + m.curVal, 0),
+        },
+      ]
+      const donutSegments = qTotals.map((q, idx) => ({
+        label: q.label,
+        value: q.value,
+        pct: totalCur > 0 ? (q.value / totalCur) * 100 : 0,
+        color: palette[idx % palette.length],
+      }))
+
+      return {
+        mode: "YOY_12M" as const,
+        chartTitle:
+          activeTab === "F8"
+            ? "กราฟเปรียบเทียบยอดรับตามเจ้าหนี้ 12 เดือน (ปีนี้ vs ปีก่อน)"
+            : "กราฟเปรียบเทียบยอดรับตามสินค้า 12 เดือน (ปีนี้ vs ปีก่อน)",
+        donutTitle: "สัดส่วนยอดรับปีนี้แยกตามไตรมาส (Q1–Q4)",
+        kpis: [
+          {
+            label: "ยอดรับรวมปีนี้ (Current Year)",
+            value: fmtVal(totalCur),
+            sub: "สะสมทั้ง 12 งวดเดือน",
+            accent: "text-blue-700 bg-blue-50 border-blue-200",
+          },
+          {
+            label: "ยอดรับรวมปีก่อน (Last Year)",
+            value: fmtVal(totalLast),
+            sub: "ฐานเปรียบเทียบปีก่อน",
+            accent: "text-slate-700 bg-slate-50 border-slate-200",
+          },
+          {
+            label: "อัตราเติบโต (YoY Growth)",
+            value: `${yoyPct >= 0 ? "+" : ""}${yoyPct.toFixed(1)}%`,
+            sub: yoyPct >= 0 ? "เพิ่มขึ้นจากปีก่อน" : "ลดลงจากปีก่อน",
+            accent:
+              yoyPct >= 0
+                ? "text-emerald-700 bg-emerald-50 border-emerald-200"
+                : "text-rose-700 bg-rose-50 border-rose-200",
+          },
+          {
+            label: "เดือนที่รับสูงสุด (Peak Month)",
+            value: peakMonth && peakMonth.curVal > 0 ? peakMonth.label : "-",
+            sub: peakMonth ? fmtVal(peakMonth.curVal) : "-",
+            accent: "text-indigo-700 bg-indigo-50 border-indigo-200",
+          },
+        ],
+        monthlyBars,
+        rankBars: [],
+        donutSegments,
+        maxVal,
+        totalPrimary: totalCur,
+      }
+    }
+
+    // ── MODE 2: F10 / F11 / F13 (Top Ranking Leaderboard: Current YTD vs Last YTD) ──
+    if (activeTab === "F10" || activeTab === "F11" || activeTab === "F13") {
+      const mapped = items.map((r, i) => {
+        const code = String(r.vendor_code || r.item_code || r.frame_no || `#${i + 1}`)
+        const name = String(r.vendor_name || r.item_name || r.engine_no || code)
+        const primaryVal = Number(
+          isQty
+            ? r.cur_ytd_qty1 ?? r.cur_month_qty1 ?? r.cur_ytd_amount ?? 0
+            : r.cur_ytd_amount ?? 0
+        )
+        const secondaryVal = Number(
+          isQty
+            ? r.last_ytd_qty1 ?? r.cur_month_qty1 ?? r.last_ytd_amount ?? 0
+            : r.last_ytd_amount ?? r.cur_month_amount ?? 0
+        )
+        return {
+          rank: Number(r.cur_rank || i + 1),
+          code,
+          name,
+          primaryVal,
+          secondaryVal,
+          mtdVal: Number(r.cur_month_amount || 0),
+        }
+      })
+      const totalPrimary = mapped.reduce((s, r) => s + r.primaryVal, 0)
+      const totalSecondary = mapped.reduce((s, r) => s + r.secondaryVal, 0)
+      const totalMtd = mapped.reduce((s, r) => s + r.mtdVal, 0)
+      const top10 = mapped.slice(0, 10).map((r) => ({
+        rank: r.rank,
+        code: r.code,
+        name: r.name,
+        primaryVal: r.primaryVal,
+        secondaryVal: r.secondaryVal,
+        sharePct: totalPrimary > 0 ? (r.primaryVal / totalPrimary) * 100 : 0,
+        primaryLabel: "สะสมปีนี้ (YTD)",
+        secondaryLabel: "สะสมปีก่อน",
+      }))
+      const maxVal = Math.max(
+        1,
+        ...top10.map((r) => Math.max(r.primaryVal, r.secondaryVal))
+      )
+
+      const top5 = mapped.slice(0, 5)
+      const othersVal = mapped.slice(5).reduce((s, r) => s + r.primaryVal, 0)
+      const donutSegments = [
+        ...top5.map((r, idx) => ({
+          label: `${r.code} ${r.name}`.slice(0, 26),
+          value: r.primaryVal,
+          pct: totalPrimary > 0 ? (r.primaryVal / totalPrimary) * 100 : 0,
+          color: palette[idx % palette.length],
+        })),
+        ...(othersVal > 0
+          ? [
+              {
+                label: "อื่นๆ รวมกัน (Others)",
+                value: othersVal,
+                pct: totalPrimary > 0 ? (othersVal / totalPrimary) * 100 : 0,
+                color: palette[5],
+              },
+            ]
+          : []),
+      ]
+
+      const top1 = top10[0]
+      const yoyPct =
+        totalSecondary > 0
+          ? ((totalPrimary - totalSecondary) / totalSecondary) * 100
+          : 0
+
+      return {
+        mode: "RANKING" as const,
+        chartTitle:
+          activeTab === "F10"
+            ? "กราฟจัดอันดับเจ้าหนี้สูงสุด Top 10 (เทียบยอดสะสมปีนี้ vs ปีก่อน)"
+            : activeTab === "F11"
+            ? "กราฟจัดอันดับสินค้าสูงสุด Top 10 (เทียบยอดสะสมปีนี้ vs ปีก่อน)"
+            : "กราฟจัดอันดับคัสซีสูงสุด Top 10 (เทียบยอดสะสมปีนี้ vs ปีก่อน)",
+        donutTitle: "สัดส่วนการพึ่งพิง 5 อันดับแรก (Top 5 Concentration)",
+        kpis: [
+          {
+            label: "ยอดสะสมรวมปีนี้ (Total YTD)",
+            value: fmtVal(totalPrimary),
+            sub: `จากทั้งหมด ${items.length} อันดับ`,
+            accent: "text-blue-700 bg-blue-50 border-blue-200",
+          },
+          {
+            label: "ยอดรับงวดเดือนนี้ (Total MTD)",
+            value: `${formatCurrency(totalMtd)} บาท`,
+            sub: `งวดเดือน ${criteriaMonthYear}`,
+            accent: "text-indigo-700 bg-indigo-50 border-indigo-200",
+          },
+          {
+            label: "อันดับ 1 สูงสุด (Top #1)",
+            value: top1 ? `${top1.code} (${top1.sharePct.toFixed(1)}%)` : "-",
+            sub: top1 ? top1.name : "-",
+            accent: "text-amber-700 bg-amber-50 border-amber-200",
+          },
+          {
+            label: "เทียบยอดสะสมปีก่อน (YoY)",
+            value: `${yoyPct >= 0 ? "+" : ""}${yoyPct.toFixed(1)}%`,
+            sub: `ปีก่อน ${fmtVal(totalSecondary)}`,
+            accent:
+              yoyPct >= 0
+                ? "text-emerald-700 bg-emerald-50 border-emerald-200"
+                : "text-rose-700 bg-rose-50 border-rose-200",
+          },
+        ],
+        monthlyBars: [],
+        rankBars: top10,
+        donutSegments,
+        maxVal,
+        totalPrimary,
+      }
+    }
+
+    // ── MODE 3: F5 / F6 / F7 (Monthly MTD vs Cumulative YTD by Item & Color) ──
+    if (activeTab === "F5" || activeTab === "F6" || activeTab === "F7") {
+      const groupMap: Record<
+        string,
+        { code: string; name: string; mtd: number; ytd: number }
+      > = {}
+      const colorMap: Record<string, number> = {}
+
+      for (const r of items) {
+        const key = String(r.item_code || r.frame_no || "UNKNOWN").trim()
+        const name = String(r.item_name || key).trim()
+        const mtd = Number(isQty ? r.mtd_qty1 || 0 : r.mtd_amount || 0)
+        const ytd = Number(isQty ? r.ytd_qty1 ?? r.mtd_qty1 ?? 0 : r.ytd_amount || 0)
+        if (!groupMap[key]) {
+          groupMap[key] = { code: key, name, mtd: 0, ytd: 0 }
+        }
+        groupMap[key].mtd += mtd
+        groupMap[key].ytd += ytd
+
+        const colKey =
+          String(r.color_name || r.color_code || r.item_class || "มาตรฐาน").trim() ||
+          "มาตรฐาน"
+        colorMap[colKey] = (colorMap[colKey] || 0) + (ytd > 0 ? ytd : mtd)
+      }
+
+      const sorted = Object.values(groupMap).sort((a, b) => b.ytd - a.ytd)
+      const totalYtd = sorted.reduce((s, r) => s + r.ytd, 0)
+      const totalMtd = sorted.reduce((s, r) => s + r.mtd, 0)
+
+      const top10 = sorted.slice(0, 10).map((r, idx) => ({
+        rank: idx + 1,
+        code: r.code,
+        name: r.name,
+        primaryVal: r.ytd,
+        secondaryVal: r.mtd,
+        sharePct: totalYtd > 0 ? (r.ytd / totalYtd) * 100 : 0,
+        primaryLabel: "สะสมทั้งปี (YTD)",
+        secondaryLabel: "เดือนนี้ (MTD)",
+      }))
+      const maxVal = Math.max(1, ...top10.map((r) => Math.max(r.primaryVal, r.secondaryVal)))
+
+      const sortedColors = Object.entries(colorMap).sort((a, b) => b[1] - a[1])
+      const topColors = sortedColors.slice(0, 5)
+      const otherColorsVal = sortedColors.slice(5).reduce((s, c) => s + c[1], 0)
+      const totalCol = sortedColors.reduce((s, c) => s + c[1], 0)
+      const donutSegments = [
+        ...topColors.map(([lbl, val], idx) => ({
+          label: `สี/หมวด: ${lbl}`,
+          value: val,
+          pct: totalCol > 0 ? (val / totalCol) * 100 : 0,
+          color: palette[idx % palette.length],
+        })),
+        ...(otherColorsVal > 0
+          ? [
+              {
+                label: "สี/หมวดอื่นๆ",
+                value: otherColorsVal,
+                pct: totalCol > 0 ? (otherColorsVal / totalCol) * 100 : 0,
+                color: palette[5],
+              },
+            ]
+          : []),
+      ]
+
+      const top1 = top10[0]
+      const mtdRatio = totalYtd > 0 ? (totalMtd / totalYtd) * 100 : 0
+
+      return {
+        mode: "MTD_YTD" as const,
+        chartTitle: `กราฟเปรียบเทียบยอดรับสะสมทั้งปี (YTD) vs ยอดเดือนนี้ (${criteriaMonthYear})`,
+        donutTitle: "สัดส่วนแยกตามสีรถ / หมวดหมู่สินค้า",
+        kpis: [
+          {
+            label: "ยอดสะสมทั้งปี (Total YTD)",
+            value: fmtVal(totalYtd),
+            sub: `รวม ${sorted.length} รุ่นสินค้า`,
+            accent: "text-blue-700 bg-blue-50 border-blue-200",
+          },
+          {
+            label: "ยอดรับเดือนนี้ (Total MTD)",
+            value: fmtVal(totalMtd),
+            sub: `งวดเดือน ${criteriaMonthYear}`,
+            accent: "text-emerald-700 bg-emerald-50 border-emerald-200",
+          },
+          {
+            label: "สัดส่วนเดือนนี้ต่อทั้งปี",
+            value: `${mtdRatio.toFixed(1)}%`,
+            sub: "MTD / YTD Ratio",
+            accent: "text-indigo-700 bg-indigo-50 border-indigo-200",
+          },
+          {
+            label: "สินค้ารับสูงสุดอันดับ 1",
+            value: top1 ? `${top1.code} (${top1.sharePct.toFixed(1)}%)` : "-",
+            sub: top1 ? top1.name : "-",
+            accent: "text-amber-700 bg-amber-50 border-amber-200",
+          },
+        ],
+        monthlyBars: [],
+        rankBars: top10,
+        donutSegments,
+        maxVal,
+        totalPrimary: totalYtd,
+      }
+    }
+
+    // ── MODE 4: F3 / F4 / F14 (Daily / Model / Color Executive Summary) ──
+    const modelMap: Record<
+      string,
+      { code: string; name: string; cost: number; qty: number }
+    > = {}
+    const colorOrTypeMap: Record<string, number> = {}
+
+    for (const r of items) {
+      const code = String(r.item_code || "ITEM").trim()
+      const name = String(r.item_name || code).trim()
+      const cost = Number(r.cost_amount || 0)
+      const qty = Number(r.qty1 || 0)
+      if (!modelMap[code]) {
+        modelMap[code] = { code, name, cost: 0, qty: 0 }
+      }
+      modelMap[code].cost += cost
+      modelMap[code].qty += qty
+
+      const groupLabel =
+        String(r.color_name || r.color_code || r.doc_type_label || "ปกติ").trim() ||
+        "ปกติ"
+      colorOrTypeMap[groupLabel] =
+        (colorOrTypeMap[groupLabel] || 0) + (isQty ? qty : cost)
+    }
+
+    const sortedModels = Object.values(modelMap).sort((a, b) =>
+      isQty ? b.qty - a.qty : b.cost - a.cost
+    )
+    const totalCost = sortedModels.reduce((s, m) => s + m.cost, 0)
+    const totalQty = sortedModels.reduce((s, m) => s + m.qty, 0)
+    const totalPrimary = isQty ? totalQty : totalCost
+
+    const top10 = sortedModels.slice(0, 10).map((m, idx) => {
+      const pVal = isQty ? m.qty : m.cost
+      return {
+        rank: idx + 1,
+        code: m.code,
+        name: m.name,
+        primaryVal: pVal,
+        secondaryVal: 0,
+        sharePct: totalPrimary > 0 ? (pVal / totalPrimary) * 100 : 0,
+        primaryLabel: isQty ? "จำนวนรับ (หน่วย)" : "มูลค่าต้นทุน (บาท)",
+        secondaryLabel: "",
+      }
+    })
+    const maxVal = Math.max(1, ...top10.map((r) => r.primaryVal))
+
+    const sortedGroups = Object.entries(colorOrTypeMap).sort((a, b) => b[1] - a[1])
+    const topGroups = sortedGroups.slice(0, 5)
+    const otherGroupVal = sortedGroups.slice(5).reduce((s, g) => s + g[1], 0)
+    const donutSegments = [
+      ...topGroups.map(([lbl, val], idx) => ({
+        label: `สี/ประเภท: ${lbl}`,
+        value: val,
+        pct: totalPrimary > 0 ? (val / totalPrimary) * 100 : 0,
+        color: palette[idx % palette.length],
+      })),
+      ...(otherGroupVal > 0
+        ? [
+            {
+              label: "อื่นๆ (Others)",
+              value: otherGroupVal,
+              pct: totalPrimary > 0 ? (otherGroupVal / totalPrimary) * 100 : 0,
+              color: palette[5],
+            },
+          ]
+        : []),
+    ]
+
+    const top1 = top10[0]
+    const avgCostPerUnit = totalQty > 0 ? totalCost / totalQty : 0
+
+    return {
+      mode: "MODEL_SUMMARY" as const,
+      chartTitle: "กราฟสรุปยอดรับสินค้าสูงสุด 10 อันดับรุ่นสินค้า (Top 10 Models)",
+      donutTitle: "สัดส่วนการรับแยกตามสีรถ / ประเภทใบรับ",
+      kpis: [
+        {
+          label: "มูลค่าต้นทุนรวมทั้งสิ้น",
+          value: `${formatCurrency(totalCost)} บาท`,
+          sub: `จากใบรับทั้งหมด ${items.length} รายการ`,
+          accent: "text-blue-700 bg-blue-50 border-blue-200",
+        },
+        {
+          label: "จำนวนรับรวมทั้งสิ้น (#1)",
+          value: `${totalQty.toLocaleString("en-US")} หน่วย`,
+          sub: `ครอบคลุม ${sortedModels.length} รุ่นสินค้า`,
+          accent: "text-emerald-700 bg-emerald-50 border-emerald-200",
+        },
+        {
+          label: "ต้นทุนเฉลี่ยต่อหน่วย",
+          value: `${formatCurrency(avgCostPerUnit)} บาท`,
+          sub: "Average Unit Cost",
+          accent: "text-indigo-700 bg-indigo-50 border-indigo-200",
+        },
+        {
+          label: "รุ่นที่รับสูงสุดอันดับ 1",
+          value: top1 ? `${top1.code} (${top1.sharePct.toFixed(1)}%)` : "-",
+          sub: top1 ? top1.name : "-",
+          accent: "text-amber-700 bg-amber-50 border-amber-200",
+        },
+      ],
+      monthlyBars: [],
+      rankBars: top10,
+      donutSegments,
+      maxVal,
+      totalPrimary,
+    }
+  }, [activeTab, items, chartMetric, criteriaMonthYear])
 
   const renderDocTypeBadge = (docCode: string, label?: string) => {
     const code = (docCode || "").trim()
@@ -1476,6 +1946,17 @@ export default function PAQ110CPage() {
                 </div>
 
                 <div className="flex items-center gap-2">
+                  <Button
+                    type="button"
+                    size="sm"
+                    disabled={items.length === 0 || loading}
+                    onClick={() => setIsChartModalOpen(true)}
+                    className="h-6 px-2.5 text-[11px] font-semibold bg-gradient-to-r from-indigo-600 to-blue-600 hover:from-indigo-700 hover:to-blue-700 text-white shadow-xs flex items-center gap-1.5 cursor-pointer"
+                    title="คลิกเพื่อเปิดกราฟวิเคราะห์สำหรับผู้บริหาร"
+                  >
+                    <BarChart3 className="w-3.5 h-3.5" />
+                    <span>ดูกราฟวิเคราะห์ ({activeTab})</span>
+                  </Button>
                   <span className="font-mono font-bold text-xs px-2 py-0.5 rounded bg-slate-200/80 dark:bg-slate-800 text-slate-800 dark:text-slate-200 border border-slate-300 dark:border-slate-700">
                     {currentTabConfig?.as400Title || activeTab} ({currentTabConfig?.label})
                   </span>
@@ -2725,6 +3206,395 @@ export default function PAQ110CPage() {
             </div>
             <Button variant="outline" size="sm" onClick={() => setIsReceiptModalOpen(false)} className="text-xs h-7">
               ปิดหน้าต่าง
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* ── Modal: กราฟวิเคราะห์สำหรับผู้บริหาร (Executive Analytics Chart Pop-up) ── */}
+      <Dialog open={isChartModalOpen} onOpenChange={setIsChartModalOpen}>
+        <DialogContent className="max-w-5xl max-h-[92vh] overflow-y-auto bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 text-slate-900 dark:text-slate-100 p-5">
+          <DialogHeader className="border-b border-slate-200 dark:border-slate-800 pb-3">
+            <div className="flex flex-wrap items-center justify-between gap-3 pr-6">
+              <div className="flex items-center gap-2.5">
+                <div className="w-9 h-9 rounded-lg bg-gradient-to-br from-indigo-600 to-blue-600 text-white flex items-center justify-center shadow-xs">
+                  <BarChart3 className="w-5 h-5" />
+                </div>
+                <div>
+                  <DialogTitle className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                    <span>{executiveChartData.chartTitle}</span>
+                    <Badge
+                      variant="outline"
+                      className="font-mono text-[11px] bg-indigo-50 text-indigo-700 border-indigo-200"
+                    >
+                      {activeTab} — {currentTabConfig?.label}
+                    </Badge>
+                  </DialogTitle>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    บริษัท {filterCompany} · สาขา {filterBranch} · งวดเดือน/ปี {criteriaMonthYear}
+                    {criteriaVendorCode ? ` · เจ้าหนี้ ${criteriaVendorCode} ${criteriaVendorName}` : ""}
+                    {criteriaProductCode ? ` · สินค้า ${criteriaProductCode} ${criteriaProductName}` : ""}
+                  </p>
+                </div>
+              </div>
+
+              {/* Metric Switcher: มูลค่าต้นทุน vs จำนวนรับ */}
+              <div className="flex items-center bg-slate-100 dark:bg-slate-800 p-1 rounded-lg border border-slate-200 dark:border-slate-700">
+                <button
+                  type="button"
+                  onClick={() => setChartMetric("amount")}
+                  className={cn(
+                    "px-3 py-1 rounded-md text-xs font-semibold transition-all cursor-pointer",
+                    chartMetric === "amount"
+                      ? "bg-white dark:bg-slate-900 text-blue-700 dark:text-blue-400 shadow-xs"
+                      : "text-slate-600 dark:text-slate-400 hover:text-slate-900"
+                  )}
+                >
+                  มูลค่าต้นทุน (บาท)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setChartMetric("qty")}
+                  className={cn(
+                    "px-3 py-1 rounded-md text-xs font-semibold transition-all cursor-pointer",
+                    chartMetric === "qty"
+                      ? "bg-white dark:bg-slate-900 text-emerald-700 dark:text-emerald-400 shadow-xs"
+                      : "text-slate-600 dark:text-slate-400 hover:text-slate-900"
+                  )}
+                >
+                  จำนวนรับ (หน่วย)
+                </button>
+              </div>
+            </div>
+          </DialogHeader>
+
+          {/* 1. 4 Executive KPI Summary Cards */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 my-2">
+            {executiveChartData.kpis.map((kpi, idx) => (
+              <div
+                key={idx}
+                className={cn(
+                  "rounded-xl border p-3 flex flex-col justify-between shadow-2xs",
+                  kpi.accent
+                )}
+              >
+                <span className="text-[11px] font-medium opacity-80">{kpi.label}</span>
+                <span className="text-base font-bold font-mono mt-1 truncate" title={kpi.value}>
+                  {kpi.value}
+                </span>
+                <span className="text-[11px] opacity-75 mt-0.5 truncate" title={kpi.sub}>
+                  {kpi.sub}
+                </span>
+              </div>
+            ))}
+          </div>
+
+          {/* 2. Main Chart (Left 65%) + Donut Breakdown Chart (Right 35%) */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+            {/* LEFT: Main Bar / Trend Chart */}
+            <div className="lg:col-span-8 bg-slate-50/70 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800 rounded-xl p-4 flex flex-col justify-between">
+              {executiveChartData.mode === "YOY_12M" ? (
+                /* ── 12-Month YoY Grouped Vertical Bar Chart (F8 / F9) ── */
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold text-slate-800 dark:text-slate-200">
+                      เปรียบเทียบรายเดือน (ม.ค. – ธ.ค.) ปีนี้ vs ปีก่อน
+                    </span>
+                    <div className="flex items-center gap-4 text-[11px]">
+                      <span className="flex items-center gap-1.5 font-semibold text-blue-700">
+                        <span className="w-3 h-3 rounded-xs bg-blue-600 inline-block" />
+                        ปีนี้ (Current Year)
+                      </span>
+                      <span className="flex items-center gap-1.5 font-semibold text-slate-500">
+                        <span className="w-3 h-3 rounded-xs bg-slate-300 dark:bg-slate-600 inline-block" />
+                        ปีก่อน (Last Year)
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="h-64 pt-6 pb-2 px-2 border-b border-slate-200 dark:border-slate-700 grid grid-cols-12 gap-1.5 items-end">
+                    {executiveChartData.monthlyBars.map((m) => {
+                      const curH = Math.max(
+                        m.curVal > 0 ? 6 : 2,
+                        Math.round((m.curVal / executiveChartData.maxVal) * 185)
+                      )
+                      const lastH = Math.max(
+                        m.lastVal > 0 ? 6 : 2,
+                        Math.round((m.lastVal / executiveChartData.maxVal) * 185)
+                      )
+                      return (
+                        <div
+                          key={m.monthNo}
+                          className="flex flex-col items-center justify-end h-full group relative"
+                        >
+                          {/* Hover Tooltip */}
+                          <div className="opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none absolute -top-14 left-1/2 -translate-x-1/2 z-20 bg-slate-900 text-white text-[10px] rounded px-2 py-1 whitespace-nowrap shadow-lg">
+                            <div className="font-bold">{m.label}</div>
+                            <div className="text-blue-300">
+                              ปีนี้:{" "}
+                              {chartMetric === "qty"
+                                ? m.curVal.toLocaleString()
+                                : formatCurrency(m.curVal)}
+                            </div>
+                            <div className="text-slate-300">
+                              ปีก่อน:{" "}
+                              {chartMetric === "qty"
+                                ? m.lastVal.toLocaleString()
+                                : formatCurrency(m.lastVal)}
+                            </div>
+                          </div>
+
+                          <div className="flex items-end justify-center gap-1 w-full">
+                            <div
+                              style={{ height: `${curH}px` }}
+                              className="w-3 sm:w-3.5 rounded-t bg-gradient-to-t from-blue-700 to-blue-500 transition-all group-hover:brightness-110"
+                            />
+                            <div
+                              style={{ height: `${lastH}px` }}
+                              className="w-3 sm:w-3.5 rounded-t bg-slate-300 dark:bg-slate-600 transition-all"
+                            />
+                          </div>
+                          <span className="text-[10px] font-medium text-slate-600 dark:text-slate-400 mt-1.5 truncate max-w-full">
+                            {m.label}
+                          </span>
+                        </div>
+                      )
+                    })}
+                  </div>
+
+                  {/* Compact 12-Month Difference Summary */}
+                  <div className="grid grid-cols-4 sm:grid-cols-6 gap-1.5 pt-1">
+                    {executiveChartData.monthlyBars
+                      .filter((m) => m.curVal > 0 || m.lastVal > 0)
+                      .slice(0, 6)
+                      .map((m) => (
+                        <div
+                          key={m.monthNo}
+                          className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded px-2 py-1 text-[10px]"
+                        >
+                          <div className="font-bold text-slate-700 dark:text-slate-300">
+                            {m.label}
+                          </div>
+                          <div className="font-mono font-bold text-blue-700 truncate">
+                            {chartMetric === "qty"
+                              ? m.curVal.toLocaleString()
+                              : formatCurrency(m.curVal)}
+                          </div>
+                        </div>
+                      ))}
+                  </div>
+                </div>
+              ) : (
+                /* ── Horizontal Leaderboard Bar Chart (F3-F7, F10-F14) ── */
+                <div className="space-y-2.5">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold text-slate-800 dark:text-slate-200">
+                      จัดอันดับสูงสุด 10 อันดับแรก (Top 10 Leaderboard)
+                    </span>
+                    <div className="flex items-center gap-3 text-[11px]">
+                      <span className="flex items-center gap-1.5 font-semibold text-blue-700">
+                        <span className="w-2.5 h-2.5 rounded-xs bg-blue-600 inline-block" />
+                        {executiveChartData.rankBars[0]?.primaryLabel || "ยอดหลัก"}
+                      </span>
+                      {executiveChartData.rankBars[0]?.secondaryLabel && (
+                        <span className="flex items-center gap-1.5 font-semibold text-emerald-700">
+                          <span className="w-2.5 h-2.5 rounded-xs bg-emerald-500 inline-block" />
+                          {executiveChartData.rankBars[0]?.secondaryLabel}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="space-y-2 max-h-[340px] overflow-y-auto pr-1">
+                    {executiveChartData.rankBars.map((row, idx) => {
+                      const pctWidth = Math.max(
+                        4,
+                        Math.round((row.primaryVal / executiveChartData.maxVal) * 100)
+                      )
+                      const secWidth =
+                        row.secondaryVal > 0
+                          ? Math.max(
+                              3,
+                              Math.round((row.secondaryVal / executiveChartData.maxVal) * 100)
+                            )
+                          : 0
+
+                      return (
+                        <div
+                          key={`${row.code}-${idx}`}
+                          className="bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-lg px-3 py-2 space-y-1 shadow-2xs"
+                        >
+                          <div className="flex items-center justify-between gap-2 text-xs">
+                            <div className="flex items-center gap-2 min-w-0">
+                              <span
+                                className={cn(
+                                  "w-5 h-5 rounded-full text-[10px] font-bold flex items-center justify-center shrink-0",
+                                  idx === 0
+                                    ? "bg-amber-400 text-slate-950"
+                                    : idx === 1
+                                    ? "bg-slate-300 text-slate-900"
+                                    : idx === 2
+                                    ? "bg-amber-700 text-white"
+                                    : "bg-slate-100 text-slate-600"
+                                )}
+                              >
+                                {row.rank}
+                              </span>
+                              <span className="font-mono font-bold text-blue-700 dark:text-blue-400 shrink-0">
+                                {row.code}
+                              </span>
+                              <span className="font-medium text-slate-800 dark:text-slate-200 truncate">
+                                {row.name}
+                              </span>
+                            </div>
+
+                            <div className="flex items-center gap-2 shrink-0 font-mono">
+                              <span className="font-bold text-slate-900 dark:text-white">
+                                {chartMetric === "qty"
+                                  ? `${row.primaryVal.toLocaleString("en-US")} หน่วย`
+                                  : `${formatCurrency(row.primaryVal)}`}
+                              </span>
+                              <Badge
+                                variant="outline"
+                                className="text-[10px] px-1.5 py-0 bg-blue-50 text-blue-700 border-blue-200"
+                              >
+                                {row.sharePct.toFixed(1)}%
+                              </Badge>
+                            </div>
+                          </div>
+
+                          {/* Primary Progress Bar */}
+                          <div className="w-full h-2.5 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
+                            <div
+                              style={{ width: `${pctWidth}%` }}
+                              className="h-full rounded-full bg-gradient-to-r from-blue-600 to-indigo-500 transition-all"
+                            />
+                          </div>
+
+                          {/* Secondary Comparison Bar (if applicable) */}
+                          {row.secondaryLabel && row.secondaryVal > 0 && (
+                            <div className="flex items-center gap-2 pt-0.5">
+                              <div className="flex-1 h-1.5 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
+                                <div
+                                  style={{ width: `${secWidth}%` }}
+                                  className="h-full rounded-full bg-emerald-500"
+                                />
+                              </div>
+                              <span className="text-[10px] font-mono text-emerald-700 shrink-0">
+                                {row.secondaryLabel}:{" "}
+                                {chartMetric === "qty"
+                                  ? row.secondaryVal.toLocaleString("en-US")
+                                  : formatCurrency(row.secondaryVal)}
+                              </span>
+                            </div>
+                          )}
+                        </div>
+                      )
+                    })}
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* RIGHT: SVG Donut Share Breakdown Chart */}
+            <div className="lg:col-span-4 bg-slate-50/70 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800 rounded-xl p-4 flex flex-col justify-between">
+              <div>
+                <h3 className="text-xs font-bold text-slate-800 dark:text-slate-200 mb-3">
+                  {executiveChartData.donutTitle}
+                </h3>
+
+                {/* Multi-Segment SVG Donut */}
+                <div className="flex items-center justify-center my-3">
+                  <div className="relative w-44 h-44 flex items-center justify-center">
+                    <svg viewBox="0 0 42 42" className="w-full h-full -rotate-90">
+                      <circle
+                        cx="21"
+                        cy="21"
+                        r="15.91549431"
+                        fill="transparent"
+                        stroke="#e2e8f0"
+                        strokeWidth="5.5"
+                      />
+                      {(() => {
+                        let cumulativePct = 0
+                        return executiveChartData.donutSegments.map((seg, i) => {
+                          const dash = Math.max(0, seg.pct)
+                          const gap = Math.max(0, 100 - dash)
+                          const offset = 100 - cumulativePct
+                          cumulativePct += dash
+                          if (dash <= 0) return null
+                          return (
+                            <circle
+                              key={i}
+                              cx="21"
+                              cy="21"
+                              r="15.91549431"
+                              fill="transparent"
+                              stroke={seg.color}
+                              strokeWidth="5.5"
+                              strokeDasharray={`${dash} ${gap}`}
+                              strokeDashoffset={offset}
+                            />
+                          )
+                        })
+                      })()}
+                    </svg>
+                    <div className="absolute inset-0 flex flex-col items-center justify-center text-center px-4">
+                      <span className="text-[10px] text-slate-500 font-medium">สัดส่วนรวม</span>
+                      <span className="text-xs font-bold font-mono text-slate-900 dark:text-white truncate max-w-[110px]">
+                        100.0%
+                      </span>
+                      <span className="text-[10px] text-blue-600 font-semibold">
+                        {executiveChartData.donutSegments.length} กลุ่มหลัก
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Donut Legend List */}
+                <div className="space-y-1.5 mt-3">
+                  {executiveChartData.donutSegments.map((seg, idx) => (
+                    <div
+                      key={idx}
+                      className="flex items-center justify-between gap-2 text-xs bg-white dark:bg-slate-900 border border-slate-200/70 dark:border-slate-800 rounded-md px-2.5 py-1.5"
+                    >
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span
+                          className="w-3 h-3 rounded-xs shrink-0"
+                          style={{ backgroundColor: seg.color }}
+                        />
+                        <span className="truncate font-medium text-slate-700 dark:text-slate-200">
+                          {seg.label}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-2 shrink-0 font-mono">
+                        <span className="text-[11px] text-slate-600 dark:text-slate-400">
+                          {chartMetric === "qty"
+                            ? seg.value.toLocaleString("en-US")
+                            : formatCurrency(seg.value)}
+                        </span>
+                        <span className="font-bold text-slate-900 dark:text-white w-12 text-right">
+                          {seg.pct.toFixed(1)}%
+                        </span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <DialogFooter className="border-t border-slate-200 dark:border-slate-800 pt-3 flex items-center justify-between sm:justify-between">
+            <span className="text-[11px] text-slate-500">
+              ข้อมูลคำนวณแบบ Real-time จากรายการในตาราง {activeTab} ({items.length} รายการ)
+            </span>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setIsChartModalOpen(false)}
+              className="h-8 text-xs font-semibold"
+            >
+              ปิดหน้าต่างกราฟ
             </Button>
           </DialogFooter>
         </DialogContent>

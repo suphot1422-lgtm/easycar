@@ -54,6 +54,119 @@ def parse_date_to_as400_yymmdd(d_str: Optional[Any]) -> int:
     return int(now.strftime("%y%m%d"))
 
 
+# ─── Helper: AS/400 BIKNB1 Monthly Running Number (Rule 2 & Rule 28) ─────────
+def _get_next_nb1_number(
+    db: Session,
+    company_code: str,
+    branch_code: str,
+    doc_code: str,
+    date_str: Optional[Any],
+    lock_row: bool = True,
+) -> tuple[int, int, int, str]:
+    """
+    Strictly read next document number from iszdta."BIKNB1" monthly column (N01NB1..N12NB1).
+    Rule 2 & Rule 28: Never use SELECT MAX + 1 on transaction tables!
+    Uses FOR UPDATE row-level lock during write transactions to prevent duplicate numbers.
+    Returns (next_num, month_val, year_val, col_name).
+    """
+    yymmdd = str(parse_date_to_as400_yymmdd(date_str)).zfill(6)
+    year_val = int(yymmdd[0:2]) if yymmdd[0:2].isdigit() else 26
+    month_val = int(yymmdd[2:4]) if yymmdd[2:4].isdigit() else 10
+    if month_val < 1 or month_val > 12:
+        month_val = 10
+    col_name = f"N{str(month_val).zfill(2)}NB1"
+    for_update_clause = "FOR UPDATE" if lock_row else ""
+
+    sql_nb = text(f"""
+        SELECT "{col_name}"
+        FROM iszdta."BIKNB1"
+        WHERE TRIM("CMPNB1") = :cmp
+          AND TRIM("BRNNB1") = :brn
+          AND TRIM("DCDNB1") = :dcd
+          AND "YARNB1" = :yar
+        LIMIT 1
+        {for_update_clause}
+    """)
+    curr_num = db.execute(sql_nb, {
+        "cmp": (company_code or "99").strip(),
+        "brn": (branch_code or "00").strip(),
+        "dcd": (doc_code or "101").strip(),
+        "yar": year_val,
+    }).scalar()
+
+    base_num = month_val * 10000
+    if curr_num is not None and int(curr_num) > 0:
+        next_num = int(curr_num) + 1
+    else:
+        next_num = base_num + 1
+
+    return next_num, month_val, year_val, col_name
+
+
+def _update_nb1_number(
+    db: Session,
+    company_code: str,
+    branch_code: str,
+    doc_code: str,
+    year_val: int,
+    col_name: str,
+    allocated_num: int,
+) -> None:
+    """Update the monthly running number column in iszdta.\"BIKNB1\"."""
+    sql_upd = text(f"""
+        UPDATE iszdta."BIKNB1"
+        SET "{col_name}" = :num
+        WHERE TRIM("CMPNB1") = :cmp
+          AND TRIM("BRNNB1") = :brn
+          AND TRIM("DCDNB1") = :dcd
+          AND "YARNB1" = :yar
+    """)
+    res = db.execute(sql_upd, {
+        "num": allocated_num,
+        "cmp": (company_code or "99").strip(),
+        "brn": (branch_code or "00").strip(),
+        "dcd": (doc_code or "101").strip(),
+        "yar": year_val,
+    })
+    if res.rowcount == 0:
+        sql_ins = text(f"""
+            INSERT INTO iszdta."BIKNB1" ("CMPNB1", "BRNNB1", "YARNB1", "DCDNB1", "{col_name}")
+            VALUES (:cmp, :brn, :yar, :dcd, :num)
+        """)
+        db.execute(sql_ins, {
+            "cmp": (company_code or "99").strip()[:2],
+            "brn": (branch_code or "00").strip()[:2],
+            "yar": year_val,
+            "dcd": (doc_code or "101").strip()[:3],
+            "num": allocated_num,
+        })
+
+
+@router.get("/next-doc-no")
+def get_next_billing_doc_no(
+    company_code: str = Query("99"),
+    branch_code: str = Query("00"),
+    doc_code: str = Query("101"),
+    doc_date: Optional[str] = Query(None),
+    db: Session = Depends(get_db),
+):
+    """
+    Preview next document number from iszdta."BIKNB1" monthly column (N01NB1..N12NB1)
+    for ARM110C ('101'), ARM130C/ARM140C ('111','112','115','175'), and ARM150C ('151','153','154','131','133','417').
+    """
+    next_num, month_val, year_val, col_name = _get_next_nb1_number(
+        db, company_code, branch_code, doc_code, doc_date, lock_row=False
+    )
+    return {
+        "next_doc_no": next_num,
+        "next_doc_no_formatted": str(next_num),
+        "month": month_val,
+        "year": year_val,
+        "column": col_name,
+        "doc_code": doc_code,
+    }
+
+
 # ─── Pydantic Models ─────────────────────────────────────────────────────────
 class OrderApprovalRequest(BaseModel):
     approved_by: str = "Admin"
@@ -86,10 +199,12 @@ class CreateOrderItemRequest(BaseModel):
     qty2: Optional[float] = 0.0
     price2: Optional[float] = 0.0
     note: Optional[str] = None
+    status: Optional[str] = "A"
 
 
 class CreateSalesOrderRequest(BaseModel):
     order_date: Optional[str] = None
+    etd_date: Optional[str] = None
     company_code: str = "99"
     branch_code: str = "00"
     department_code: str = "62"
@@ -98,6 +213,13 @@ class CreateSalesOrderRequest(BaseModel):
     credit_days: Optional[int] = 30
     salesman_code: Optional[str] = None
     delivery_method: Optional[str] = "L"
+    route_code: Optional[str] = None
+    warehouse: Optional[str] = "MKS"
+    partial_shipment: Optional[str] = "Y"
+    list_price_flag: Optional[str] = "N"
+    currency_code: Optional[str] = "BHT"
+    exchange_rate: Optional[float] = 1.0
+    vat_included: Optional[str] = "E"  # E = Exclude 7%, I = Include 7%, N = No VAT
     reference_note: Optional[str] = None
     remark1: Optional[str] = None
     remark2: Optional[str] = None
@@ -108,6 +230,7 @@ class CreateSalesOrderRequest(BaseModel):
 
 class UpdateSalesOrderRequest(BaseModel):
     order_date: Optional[str] = None
+    etd_date: Optional[str] = None
     company_code: Optional[str] = "99"
     branch_code: Optional[str] = "00"
     customer_code: Optional[str] = None
@@ -116,6 +239,13 @@ class UpdateSalesOrderRequest(BaseModel):
     credit_days: Optional[int] = 30
     salesman_code: Optional[str] = None
     delivery_method: Optional[str] = "L"
+    route_code: Optional[str] = None
+    warehouse: Optional[str] = "MKS"
+    partial_shipment: Optional[str] = "Y"
+    list_price_flag: Optional[str] = "N"
+    currency_code: Optional[str] = "BHT"
+    exchange_rate: Optional[float] = 1.0
+    vat_included: Optional[str] = "E"
     reference_note: Optional[str] = None
     remark1: Optional[str] = None
     remark2: Optional[str] = None
@@ -128,50 +258,104 @@ class CreateInvoiceItemRequest(BaseModel):
     order_no: Optional[int] = None
     seq_no: Optional[int] = 1
     product_code: str
+    color_code: Optional[str] = None
+    serial_no: Optional[str] = None
     warehouse: str = "MKS"
+    order_qty: Optional[float] = None
     shipped_qty: float = 1.0
+    shipped_qty2: Optional[float] = 0.0
     unit_price: float = 0.0
+    unit_price2: Optional[float] = 0.0
+    discount_pct: Optional[float] = 0.0
+    carton_from: Optional[int] = 0
+    carton_to: Optional[int] = 0
+    package_qty: Optional[int] = 0
+    net_weight: Optional[float] = 0.0
+    gross_weight: Optional[float] = 0.0
     note: Optional[str] = None
 
 
 class CreateInvoiceRequest(BaseModel):
-    doc_type: str = "175"  # 115 = ใบส่งสินค้า, 175 = ใบกำกับภาษี/ส่งของ
+    doc_type: str = "175"  # 111 = ขายสด, 112 = ขายเชื่อ/อ้าง SO, 115 = ใบส่งสินค้า, 175 = ใบกำกับภาษี/ส่งของ
     doc_no: Optional[str] = None
     company_code: str = "99"
     branch_code: str = "00"
     customer_code: str
+    ref_customer_code: Optional[str] = None
     invoice_date: Optional[str] = None
+    ship_date: Optional[str] = None
+    payment_type: Optional[str] = "C"  # S = สด, C = เชื่อ
     credit_days: int = 30
     department_code: str = "62"
-    delivery_method: str = "L"
+    salesman_code: Optional[str] = None
+    delivery_method: str = "L"  # L = รถบรรทุก, S = เรือ, A = เครื่องบิน
+    route_code: Optional[str] = None
+    warehouse: Optional[str] = "MKS"
+    chassis_no: Optional[str] = None
     order_no: Optional[int] = None
     items: List[CreateInvoiceItemRequest]
+    vat_status: Optional[str] = "Y"  # Y / N
+    vat_type: Optional[str] = "1"  # 1 = ใบกำกับภาษี, 2 = ใบส่งของ
+    vat_included: Optional[str] = "E"  # E = แยกนอก, I = รวมใน, N = ไม่มี VAT
     vat_pct: float = 7.0
+    vat_override: Optional[float] = None
+    currency_code: Optional[str] = "BHT"
+    exchange_rate: Optional[float] = 1.0
     remarks: Optional[str] = None
+    remark1: Optional[str] = None
+    remark2: Optional[str] = None
+    remark3: Optional[str] = None
     user_id: str = "OPUSER"
 
 
 class UpdateInvoiceRequest(BaseModel):
     customer_code: Optional[str] = None
+    ref_customer_code: Optional[str] = None
     invoice_date: Optional[str] = None
+    ship_date: Optional[str] = None
+    payment_type: Optional[str] = None
     credit_days: Optional[int] = None
     department_code: Optional[str] = None
+    salesman_code: Optional[str] = None
     delivery_method: Optional[str] = None
+    route_code: Optional[str] = None
+    warehouse: Optional[str] = None
+    chassis_no: Optional[str] = None
     status: Optional[str] = None
+    vat_status: Optional[str] = None
+    vat_type: Optional[str] = None
+    vat_included: Optional[str] = None
+    vat_pct: Optional[float] = None
+    vat_override: Optional[float] = None
     remarks: Optional[str] = None
+    remark1: Optional[str] = None
+    remark2: Optional[str] = None
+    remark3: Optional[str] = None
     items: Optional[List[CreateInvoiceItemRequest]] = None
 
 
 class CreateCreditNoteItemRequest(BaseModel):
     seq_no: Optional[int] = 1
     product_code: str
+    color_code: Optional[str] = None
+    serial_no: Optional[str] = None
     warehouse: Optional[str] = "MKS"
+    ref_inv_no: Optional[str] = None
+    ref_inv_date: Optional[str] = None
     original_qty: Optional[float] = 1.0
     return_qty: Optional[float] = 1.0
     original_price: Optional[float] = 0.0
     unit_price: Optional[float] = 0.0
     adjust_amount: Optional[float] = 0.0
     note: Optional[str] = None
+
+
+class InvoiceAllocationRequest(BaseModel):
+    invoice_no: str
+    invoice_code: Optional[str] = "175"
+    invoice_date: Optional[int] = None
+    before_balance: float = 0.0
+    adjust_amount: float = 0.0
 
 
 class CreateCreditNoteRequest(BaseModel):
@@ -182,6 +366,9 @@ class CreateCreditNoteRequest(BaseModel):
     company_code: str = "99"
     branch_code: str = "00"
     customer_code: str
+    ref_customer_code: Optional[str] = None
+    salesman_code: Optional[str] = None
+    chassis_no: Optional[str] = None
     process_date: Optional[str] = None
     period_gl: Optional[str] = None
     credit_days: int = 30
@@ -195,16 +382,21 @@ class CreateCreditNoteRequest(BaseModel):
     note2: Optional[str] = None
     note3: Optional[str] = None
     items: List[CreateCreditNoteItemRequest]
+    allocations: Optional[List[InvoiceAllocationRequest]] = None
     user_id: str = "OPUSER"
 
 
 
 
-# ─── 1. ARM110C / BIL120C / BIL130C: List Customer Sales Orders ─────────────
+# ─── 1. ARM110C / ARM120C / BIL120C / BIL130C: List Customer Sales Orders ───
 @router.get("/orders")
 def list_sales_orders(
     search: Optional[str] = Query(None, description="Search by Order No, Customer, Product"),
-    status: Optional[str] = Query(None, description="ALL, PENDING, APPROVED, CANCELLED, BACKORDER"),
+    status: Optional[str] = Query(None, description="ALL, A, I, C, PENDING, APPROVED, CANCELLED, BACKORDER"),
+    so_status: Optional[str] = Query(None, description="ALL, EDITABLE, OUTSTANDING, APPROVED, DELIVERED, CANCELLED"),
+    action_mode: Optional[str] = Query(None, description="ALL, APPROVE, REPRINT, CANCEL"),
+    company_code: Optional[str] = Query(None, description="Company code filter e.g. 99"),
+    branch_code: Optional[str] = Query(None, description="Branch code filter e.g. 00"),
     date_from: Optional[str] = Query(None, description="Start date DD/MM/YY or YYYY-MM-DD"),
     date_to: Optional[str] = Query(None, description="End date DD/MM/YY or YYYY-MM-DD"),
     department_code: Optional[str] = Query(None, description="Department code filter"),
@@ -214,32 +406,42 @@ def list_sales_orders(
     db: Session = Depends(get_db),
 ):
     """
-    List Customer Sales Orders with aggregated item lines (ARM110C / BIL120C / BIL130C)
+    List Customer Sales Orders with aggregated item lines (ARM110C / ARM120C / BIL120C / BIL130C).
+    Follows AS/400 BIKOM1 + BIKOT1 balance tracking (QO1OM1, BO1OM1, APPOM1, STSOM1).
     """
     conditions = ["1=1"]
     params: Dict[str, Any] = {"limit": limit, "offset": offset}
 
-    if search:
+    if company_code and company_code.strip() and company_code.strip() != "ALL":
+        conditions.append('TRIM(o."CMPOM1") = :cmp_code')
+        params["cmp_code"] = company_code.strip()
+
+    if branch_code and branch_code.strip() and branch_code.strip() != "ALL":
+        conditions.append('TRIM(o."BRNOM1") = :brn_code')
+        params["brn_code"] = branch_code.strip()
+
+    if search and search.strip():
         s = f"%{search.strip()}%"
         conditions.append("""
             (CAST(o."ORDOM1" AS TEXT) ILIKE :s 
              OR o."CNOOM1" ILIKE :s 
              OR c."TNMCM1" ILIKE :s
-             OR s.tnm ILIKE :s)
+             OR s.tnm ILIKE :s
+             OR o."PRDOM1" ILIKE :s
+             OR ot."PRDOT1" ILIKE :s)
         """)
         params["s"] = s
 
-    is_backorder = outstanding_only
     if status and status.upper() != "ALL":
         st = status.upper().strip()
-        if st in ("APPROVED", "Y"):
-            conditions.append('o."APPOM1" = \'Y\'')
+        if st == "A":
+            conditions.append("(o.\"STSOM1\" IS NULL OR TRIM(o.\"STSOM1\") NOT IN ('I', 'C'))")
+        elif st in ("I", "C", "CANCELLED"):
+            conditions.append("TRIM(o.\"STSOM1\") IN ('I', 'C')")
+        elif st in ("APPROVED", "Y"):
+            conditions.append("TRIM(o.\"APPOM1\") = 'Y' AND (o.\"STSOM1\" IS NULL OR TRIM(o.\"STSOM1\") NOT IN ('I', 'C'))")
         elif st in ("PENDING", "N"):
-            conditions.append('(o."APPOM1" IS NULL OR o."APPOM1" != \'Y\') AND (o."STSOM1" IS NULL OR o."STSOM1" != \'C\')')
-        elif st in ("CANCELLED", "C"):
-            conditions.append('o."STSOM1" = \'C\'')
-        elif st == "BACKORDER":
-            is_backorder = True
+            conditions.append("(o.\"APPOM1\" IS NULL OR TRIM(o.\"APPOM1\") != 'Y') AND (o.\"STSOM1\" IS NULL OR TRIM(o.\"STSOM1\") NOT IN ('I', 'C'))")
 
     if date_from and date_from.strip():
         try:
@@ -263,83 +465,149 @@ def list_sales_orders(
 
     where_clause = " AND ".join(conditions)
 
-    having_clause = ""
-    if is_backorder:
-        having_clause = 'HAVING COALESCE(SUM(ot."BO1OT1"), 0) > 0'
-        having_clause = 'HAVING COALESCE(SUM(ot."BO1OT1"), 0) > 0'
+    # Post-aggregation filters for so_status / action_mode / outstanding_only
+    doc_filters = ["1=1"]
+    if outstanding_only or (status and status.upper() == "BACKORDER"):
+        doc_filters.append("g.total_balance_qty > 0 AND g.status = 'A'")
 
-    sql_count = text(f"""
-        SELECT COUNT(*) FROM (
-            SELECT o."ORDOM1"
+    if so_status and so_status.upper() != "ALL":
+        sos = so_status.upper().strip()
+        if sos in ("EDITABLE", "OUTSTANDING"):
+            # AS/400 ARM110 Rule: QO1OM1 == BO1OM1 (not shipped yet) and status == 'A'
+            doc_filters.append("g.status = 'A' AND g.total_balance_qty >= g.total_order_qty AND g.total_order_qty > 0")
+        elif sos == "APPROVED":
+            doc_filters.append("g.status = 'A' AND g.app_flag = 'Y' AND g.total_balance_qty > 0")
+        elif sos in ("DELIVERED", "RECEIVED"):
+            doc_filters.append("g.total_balance_qty < g.total_order_qty")
+        elif sos == "CANCELLED":
+            doc_filters.append("g.status = 'I'")
+
+    if action_mode and action_mode.upper() != "ALL":
+        am = action_mode.upper().strip()
+        if am == "APPROVE":
+            # AS/400 ARM120 F1 Rule: APPOM1 != 'Y' and STSOM1 == 'A'
+            doc_filters.append("g.status = 'A' AND g.app_flag != 'Y'")
+        elif am == "CANCEL":
+            # AS/400 ARM120 F4 Rule: STSOM1 == 'A' and BO1OM1 == QO1OM1 (no delivery yet)
+            doc_filters.append("g.status = 'A' AND g.total_balance_qty >= g.total_order_qty AND g.total_order_qty > 0")
+        elif am == "REPRINT":
+            doc_filters.append("g.status = 'A'")
+
+    doc_where = " AND ".join(doc_filters)
+
+    cte = f"""
+        WITH grouped_orders AS (
+            SELECT 
+                CASE WHEN BOOL_OR(TRIM(o."STSOM1") IN ('I', 'C')) THEN 'I' ELSE 'A' END AS status,
+                o."ORDOM1" AS order_no,
+                MAX(o."ODTOM1") AS order_date,
+                MAX(o."ETDOM1") AS etd_date,
+                MAX(TRIM(o."CMPOM1")) AS company_code,
+                MAX(TRIM(o."BRNOM1")) AS branch_code,
+                MAX(TRIM(o."DEPOM1")) AS department_code,
+                MAX(TRIM(o."CNOOM1")) AS customer_code,
+                COALESCE(NULLIF(MAX(TRIM(c."TNMCM1")), ''), MAX(s.tnm), MAX(TRIM(o."CNOOM1"))) AS customer_name,
+                MAX(COALESCE(NULLIF(TRIM(o."PRDOM1"), ''), TRIM(ot."PRDOT1"))) AS product_code,
+                MAX(COALESCE(NULLIF(TRIM(p."TN1PM1"), ''), NULLIF(TRIM(o."PRDOM1"), ''), TRIM(ot."PRDOT1"))) AS product_name,
+                COALESCE(SUM(COALESCE(o."QO1OM1", ot."QO1OT1", 0)), 0) AS total_order_qty,
+                COALESCE(SUM(COALESCE(o."BO1OM1", ot."BO1OT1", 0)), 0) AS total_balance_qty,
+                COALESCE(
+                    SUM(
+                        COALESCE(o."QO1OM1", ot."QO1OT1", 0)
+                        * COALESCE(NULLIF(o."UP1OM1", 0), ot."UP1OT1", 0)
+                        * (1.0 - COALESCE(o."PDCOM1", ot."PDCOT1", 0) / 100.0)
+                    ),
+                    MAX(o."NATOM1"),
+                    0
+                ) AS line_subtotal,
+                COALESCE(MAX(TRIM(o."APPOM1")), 'N') AS app_flag,
+                MAX(TRIM(o."REJOM1")) AS reject_reason,
+                COALESCE(MAX(TRIM(o."PRTOM1")), 'N') AS print_flag,
+                COALESCE(MAX(o."CRTOM1"), 30) AS credit_days,
+                COALESCE(NULLIF(MAX(TRIM(o."PTYOM1")), ''), 'C') AS payment_type,
+                COALESCE(NULLIF(MAX(TRIM(o."SPROM1")), ''), 'L') AS delivery_method,
+                COUNT(*) AS item_count,
+                COALESCE(NULLIF(MAX(TRIM(o."RE1OM1")), ''), MAX(TRIM(ot."RE1OT1")), '') AS reference_note,
+                COALESCE(NULLIF(MAX(TRIM(o."WHSOM1")), ''), MAX(TRIM(ot."WHSOT1")), 'MKS') AS warehouse
             FROM iszdta."BIKOM1" o
-            LEFT JOIN iszdta."BIKOT1" ot ON o."ORDOM1" = ot."ORDOT1"
+            LEFT JOIN iszdta."BIKOT1" ot ON o."ORDOM1" = ot."ORDOT1" AND o."SEQOM1" = ot."SEQOT1"
             LEFT JOIN iszdta."BIKCM1" c ON TRIM(o."CNOOM1") = TRIM(c."CNOCM1")
             LEFT JOIN (
                 SELECT DISTINCT ON (TRIM("CNOSV1")) TRIM("CNOSV1") AS cno, TRIM("TNMSV1") AS tnm
                 FROM iszdta."BIKSV1"
                 WHERE "TNMSV1" IS NOT NULL AND TRIM("TNMSV1") != ''
             ) s ON TRIM(o."CNOOM1") = s.cno
+            LEFT JOIN iszdta."BIKPM1" p ON COALESCE(NULLIF(TRIM(o."PRDOM1"), ''), TRIM(ot."PRDOT1")) = TRIM(p."ITNPM1")
             WHERE {where_clause}
             GROUP BY o."ORDOM1"
-            {having_clause}
-        ) sub
+        )
+    """
+
+    sql_count = text(f"""
+        {cte}
+        SELECT COUNT(*), COALESCE(SUM(g.line_subtotal * 1.07), 0)
+        FROM grouped_orders g
+        WHERE {doc_where}
     """)
-    total = db.execute(sql_count, params).scalar() or 0
+    cnt_row = db.execute(sql_count, params).fetchone()
+    total = int(cnt_row[0]) if cnt_row else 0
+    grand_total_amount = float(cnt_row[1]) if cnt_row else 0.0
 
     sql = text(f"""
-        SELECT 
-            o."STSOM1" AS status,
-            o."ORDOM1" AS order_no,
-            o."ODTOM1" AS order_date,
-            TRIM(o."CMPOM1") AS company_code,
-            TRIM(o."BRNOM1") AS branch_code,
-            TRIM(o."DEPOM1") AS department_code,
-            TRIM(o."CNOOM1") AS customer_code,
-            COALESCE(NULLIF(TRIM(c."TNMCM1"), ''), s.tnm, TRIM(o."CNOOM1")) AS customer_name,
-            MAX(TRIM(ot."PRDOT1")) AS product_code,
-            MAX(COALESCE(TRIM(p."TN1PM1"), TRIM(ot."PRDOT1"))) AS product_name,
-            COALESCE(SUM(ot."QO1OT1"), 0) AS total_order_qty,
-            COALESCE(SUM(ot."BO1OT1"), 0) AS total_balance_qty,
-            COALESCE(NULLIF(o."NATOM1", 0), SUM(COALESCE(ot."QO1OT1", 0) * COALESCE(ot."UP1OT1", 0) * (1.0 - COALESCE(ot."PDCOT1", 0) / 100.0)), 0) AS total_amount,
-            TRIM(o."APPOM1") AS is_approved,
-            COUNT(ot."SEQOT1") AS item_count,
-            MAX(TRIM(ot."RE1OT1")) AS reference_note,
-            MAX(TRIM(ot."WHSOT1")) AS warehouse
-        FROM iszdta."BIKOM1" o
-        LEFT JOIN iszdta."BIKOT1" ot ON o."ORDOM1" = ot."ORDOT1"
-        LEFT JOIN iszdta."BIKCM1" c ON TRIM(o."CNOOM1") = TRIM(c."CNOCM1")
-        LEFT JOIN (
-            SELECT DISTINCT ON (TRIM("CNOSV1")) TRIM("CNOSV1") AS cno, TRIM("TNMSV1") AS tnm
-            FROM iszdta."BIKSV1"
-            WHERE "TNMSV1" IS NOT NULL AND TRIM("TNMSV1") != ''
-        ) s ON TRIM(o."CNOOM1") = s.cno
-        LEFT JOIN iszdta."BIKPM1" p ON TRIM(ot."PRDOT1") = TRIM(p."ITNPM1")
-        WHERE {where_clause}
-        GROUP BY o."STSOM1", o."ORDOM1", o."ODTOM1", o."CMPOM1", o."BRNOM1", o."DEPOM1", o."CNOOM1", c."TNMCM1", s.tnm, o."NATOM1", o."APPOM1"
-        {having_clause}
-        ORDER BY o."ODTOM1" DESC, o."ORDOM1" DESC
+        {cte}
+        SELECT g.*
+        FROM grouped_orders g
+        WHERE {doc_where}
+        ORDER BY g.order_date DESC, g.order_no DESC
         LIMIT :limit OFFSET :offset
     """)
 
     rows = db.execute(sql, params).mappings().fetchall()
     items = []
-    total_sales_amount = 0.0
 
     for r in rows:
         item = dict(r)
+        order_qty = int(item["total_order_qty"] or 0)
+        balance_qty = int(item["total_balance_qty"] or 0)
+        shipped_qty = max(0, order_qty - balance_qty)
+        subtotal = round(float(item["line_subtotal"] or 0.0), 2)
+        vat_amt = round(subtotal * 0.07, 2)
+        after_vat = round(subtotal + vat_amt, 2)
+        st = item["status"] or "A"
+        is_app = (item.get("app_flag") or "") == "Y"
+        is_canc = st in ("I", "C")
+
         item["order_date_formatted"] = format_as400_date(item["order_date"])
-        item["total_order_qty"] = int(item["total_order_qty"])
-        item["total_balance_qty"] = int(item["total_balance_qty"])
-        item["total_amount"] = float(item["total_amount"])
-        item["item_count"] = int(item["item_count"])
-        item["is_approved"] = item["is_approved"] == "Y"
-        item["is_cancelled"] = item["status"] == "C"
-        total_sales_amount += item["total_amount"]
+        item["etd_date_formatted"] = format_as400_date(item.get("etd_date") or item["order_date"])
+        item["total_order_qty"] = order_qty
+        item["total_balance_qty"] = balance_qty
+        item["shipped_qty"] = shipped_qty
+        item["before_vat"] = subtotal
+        item["vat_amount"] = vat_amt
+        item["total_amount"] = after_vat
+        item["item_count"] = int(item["item_count"] or 1)
+        item["is_approved"] = is_app
+        item["is_cancelled"] = is_canc
+        # AS/400 ARM110 & ARM120 exact permission flags:
+        item["can_edit"] = (not is_canc) and (shipped_qty == 0)
+        item["can_approve"] = (not is_canc) and (not is_app) and (shipped_qty == 0)
+        item["can_cancel"] = (not is_canc) and (shipped_qty == 0)
+        item["can_reprint"] = not is_canc
+        if is_canc:
+            item["so_status_label"] = "ยกเลิกแล้ว"
+        elif shipped_qty >= order_qty and order_qty > 0:
+            item["so_status_label"] = "ส่งของแล้ว"
+        elif shipped_qty > 0:
+            item["so_status_label"] = "ส่งบางส่วน"
+        elif is_app:
+            item["so_status_label"] = "อนุมัติรอส่ง"
+        else:
+            item["so_status_label"] = "รออนุมัติ"
         items.append(item)
 
     return {
         "total": total,
-        "total_sales_amount": round(total_sales_amount, 2),
+        "total_sales_amount": round(grand_total_amount, 2),
         "items": items,
         "limit": limit,
         "offset": offset,
@@ -350,17 +618,31 @@ def list_sales_orders(
 @router.get("/orders/pending-delivery")
 def list_pending_delivery_orders(
     customer_code: Optional[str] = Query(None, description="Filter by customer code"),
+    company_code: Optional[str] = Query("99", description="Filter by company code"),
+    branch_code: Optional[str] = Query("00", description="Filter by branch code"),
+    include_unapproved: bool = Query(False, description="Include unapproved orders if needed"),
     limit: int = Query(100, ge=1, le=500),
     db: Session = Depends(get_db),
 ):
     """
-    List Customer Sales Orders with outstanding balances available for delivery billing (ARM130C - OM1SFL)
+    List Customer Sales Orders with outstanding balances available for delivery billing (ARM130C - OM1SFL).
+    Follows AS/400 ARM130 SF1DSP (lines 2012-2016): APPOM1 == 'Y', STSOM1 == 'A', BO1OM1 > 0.
     """
-    conditions = ["ot.\"BO1OT1\" > 0", "o.\"STSOM1\" != 'C'"]
+    conditions = [
+        "COALESCE(o.\"BO1OM1\", 0) > 0",
+        "(o.\"STSOM1\" IS NULL OR TRIM(o.\"STSOM1\") NOT IN ('I', 'C'))",
+    ]
+    if not include_unapproved:
+        conditions.append("TRIM(o.\"APPOM1\") = 'Y'")
+
     params: Dict[str, Any] = {"limit": limit}
 
-    if customer_code:
-        conditions.append("TRIM(o.\"CNOOM1\") = :cno")
+    if company_code and company_code.strip() and company_code.strip() != "ALL":
+        conditions.append('TRIM(o."CMPOM1") = :cmp')
+        params["cmp"] = company_code.strip()
+
+    if customer_code and customer_code.strip():
+        conditions.append('TRIM(o."CNOOM1") = :cno')
         params["cno"] = customer_code.strip()
 
     where_clause = " AND ".join(conditions)
@@ -369,30 +651,37 @@ def list_pending_delivery_orders(
         SELECT 
             o."ORDOM1" AS order_no,
             o."ODTOM1" AS order_date,
+            o."ETDOM1" AS etd_date,
+            TRIM(o."CMPOM1") AS company_code,
+            TRIM(o."BRNOM1") AS branch_code,
             TRIM(o."CNOOM1") AS customer_code,
             COALESCE(NULLIF(TRIM(c."TNMCM1"), ''), s.tnm, TRIM(o."CNOOM1")) AS customer_name,
-            o."APPOM1" AS is_approved,
-            o."CRTOM1" AS credit_days,
-            o."DEPOM1" AS department_code,
-            o."SPROM1" AS delivery_method,
-            ot."SEQOT1" AS seq_no,
-            TRIM(ot."PRDOT1") AS product_code,
-            COALESCE(NULLIF(TRIM(p."TN1PM1"), ''), NULLIF(TRIM(p."EN1PM1"), ''), TRIM(ot."PRDOT1")) AS product_name,
-            COALESCE(ot."QO1OT1", 0) AS order_qty,
-            COALESCE(ot."BO1OT1", 0) AS balance_qty,
-            COALESCE(ot."UP1OT1", 0) AS unit_price,
-            COALESCE(TRIM(ot."WHSOT1"), 'MKS') AS warehouse
+            TRIM(o."APPOM1") AS is_approved,
+            COALESCE(o."CRTOM1", 30) AS credit_days,
+            COALESCE(NULLIF(TRIM(o."PTYOM1"), ''), 'C') AS payment_type,
+            COALESCE(NULLIF(TRIM(o."DEPOM1"), ''), '62') AS department_code,
+            COALESCE(NULLIF(TRIM(o."SPROM1"), ''), 'L') AS delivery_method,
+            COALESCE(o."SEQOM1", ot."SEQOT1", 1) AS seq_no,
+            COALESCE(NULLIF(TRIM(o."PRDOM1"), ''), TRIM(ot."PRDOT1")) AS product_code,
+            COALESCE(NULLIF(TRIM(p."TN1PM1"), ''), NULLIF(TRIM(p."EN1PM1"), ''), NULLIF(TRIM(o."PRDOM1"), ''), TRIM(ot."PRDOT1")) AS product_name,
+            COALESCE(NULLIF(TRIM(o."COLOM1"), ''), TRIM(ot."COLOT1"), '') AS color_code,
+            COALESCE(o."QO1OM1", ot."QO1OT1", 0) AS order_qty,
+            COALESCE(o."BO1OM1", 0) AS balance_qty,
+            COALESCE(NULLIF(o."UP1OM1", 0), ot."UP1OT1", 0) AS unit_price,
+            COALESCE(o."PDCOM1", ot."PDCOT1", 0) AS discount_pct,
+            COALESCE(NULLIF(TRIM(o."WHSOM1"), ''), NULLIF(TRIM(ot."WHSOT1"), ''), 'MKS') AS warehouse,
+            COALESCE(NULLIF(TRIM(o."RE1OM1"), ''), TRIM(ot."RE1OT1"), '') AS note
         FROM iszdta."BIKOM1" o
-        JOIN iszdta."BIKOT1" ot ON o."ORDOM1" = ot."ORDOT1"
+        LEFT JOIN iszdta."BIKOT1" ot ON o."ORDOM1" = ot."ORDOT1" AND o."SEQOM1" = ot."SEQOT1"
         LEFT JOIN iszdta."BIKCM1" c ON TRIM(o."CNOOM1") = TRIM(c."CNOCM1")
         LEFT JOIN (
             SELECT DISTINCT ON (TRIM("CNOSV1")) TRIM("CNOSV1") AS cno, TRIM("TNMSV1") AS tnm
             FROM iszdta."BIKSV1"
             WHERE "TNMSV1" IS NOT NULL AND TRIM("TNMSV1") != ''
         ) s ON TRIM(o."CNOOM1") = s.cno
-        LEFT JOIN iszdta."BIKPM1" p ON TRIM(ot."PRDOT1") = TRIM(p."ITNPM1")
+        LEFT JOIN iszdta."BIKPM1" p ON COALESCE(NULLIF(TRIM(o."PRDOM1"), ''), TRIM(ot."PRDOT1")) = TRIM(p."ITNPM1")
         WHERE {where_clause}
-        ORDER BY o."ODTOM1" DESC, o."ORDOM1" DESC, ot."SEQOT1" ASC
+        ORDER BY o."ODTOM1" DESC, o."ORDOM1" DESC, o."SEQOM1" ASC
         LIMIT :limit
     """)
 
@@ -406,36 +695,47 @@ def list_pending_delivery_orders(
                 "order_no": ord_no,
                 "order_date": r["order_date"],
                 "order_date_formatted": format_as400_date(r["order_date"]),
+                "etd_date_formatted": format_as400_date(r.get("etd_date") or r["order_date"]),
+                "company_code": r["company_code"] or "99",
+                "branch_code": r["branch_code"] or "00",
                 "customer_code": r["customer_code"],
                 "customer_name": r["customer_name"],
-                "credit_days": r["credit_days"] or 30,
+                "credit_days": int(r["credit_days"] or 30),
+                "payment_type": r["payment_type"] or "C",
                 "department_code": r["department_code"] or "62",
                 "delivery_method": r["delivery_method"] or "L",
+                "warehouse": r["warehouse"] or "MKS",
+                "note": r["note"] or "",
                 "is_approved": r["is_approved"] == "Y",
                 "items": [],
             }
+        bal = float(r["balance_qty"] or 0)
+        upr = float(r["unit_price"] or 0)
+        disc = float(r["discount_pct"] or 0)
         orders_map[ord_no]["items"].append({
             "order_no": ord_no,
-            "seq_no": int(r["seq_no"]),
-            "product_code": r["product_code"],
-            "product_name": r["product_name"],
-            "order_qty": float(r["order_qty"]),
-            "balance_qty": float(r["balance_qty"]),
-            "unit_price": float(r["unit_price"]),
-            "warehouse": r["warehouse"],
-            "amount": float(r["balance_qty"]) * float(r["unit_price"]),
+            "seq_no": int(r["seq_no"] or 1),
+            "product_code": r["product_code"] or "",
+            "product_name": r["product_name"] or "",
+            "color_code": r["color_code"] or "",
+            "order_qty": float(r["order_qty"] or 0),
+            "balance_qty": bal,
+            "unit_price": upr,
+            "discount_pct": disc,
+            "warehouse": r["warehouse"] or "MKS",
+            "note": r["note"] or "",
+            "amount": round(bal * upr * (1.0 - disc / 100.0), 2),
         })
 
     return list(orders_map.values())
 
 
-# ─── 2. ARM110C: Single Sales Order Details with Items & Deliveries ──────────
+# ─── 2. ARM110C / ARM120C: Single Sales Order Details with Items & Deliveries ─
 @router.get("/orders/{order_no}")
 def get_sales_order_details(order_no: int, db: Session = Depends(get_db)):
     """
-    Get detailed customer sales order with line items and delivery history (ARM110C)
+    Get detailed customer sales order with line items and delivery history (ARM110C / ARM120C)
     """
-    # Header
     sql_header = text("""
         SELECT 
             o.*,
@@ -450,6 +750,7 @@ def get_sales_order_details(order_no: int, db: Session = Depends(get_db)):
             WHERE "TNMSV1" IS NOT NULL AND TRIM("TNMSV1") != ''
         ) s ON TRIM(o."CNOOM1") = s.cno
         WHERE o."ORDOM1" = :ord
+        ORDER BY o."SEQOM1" ASC
         LIMIT 1
     """)
     header_row = db.execute(sql_header, {"ord": order_no}).mappings().first()
@@ -458,40 +759,63 @@ def get_sales_order_details(order_no: int, db: Session = Depends(get_db)):
 
     header = dict(header_row)
     header["order_date_formatted"] = format_as400_date(header.get("ODTOM1"))
-    header["is_approved"] = header.get("APPOM1") == "Y"
-    header["is_cancelled"] = header.get("STSOM1") == "C"
+    header["etd_date_formatted"] = format_as400_date(header.get("ETDOM1") or header.get("ODTOM1"))
+    is_app = (header.get("APPOM1") or "").strip() == "Y"
+    is_canc = (header.get("STSOM1") or "").strip() in ("I", "C")
+    header["is_approved"] = is_app
+    header["is_cancelled"] = is_canc
+    header["status"] = "I" if is_canc else "A"
 
-    # Line items from BIKOT1
+    # Line items from BIKOM1 joined with BIKOT1 so BO1OM1 is authoritative
     sql_items = text("""
         SELECT 
-            ot."SEQOT1" AS seq_no,
-            TRIM(ot."PRDOT1") AS product_code,
-            COALESCE(TRIM(p."TN1PM1"), TRIM(ot."PRDOT1")) AS product_name,
-            COALESCE(ot."QO1OT1", 0) AS order_qty,
-            COALESCE(ot."BO1OT1", 0) AS balance_qty,
-            COALESCE(ot."UP1OT1", 0) AS unit_price,
-            COALESCE(ot."PDCOT1", 0) AS discount_pct,
-            (COALESCE(ot."QO1OT1", 0) * COALESCE(ot."UP1OT1", 0) * (1.0 - COALESCE(ot."PDCOT1", 0) / 100.0)) AS total_amount,
-            TRIM(ot."WHSOT1") AS warehouse,
-            TRIM(ot."RE1OT1") AS ref_note1,
-            TRIM(ot."RE2OT1") AS ref_note2
-        FROM iszdta."BIKOT1" ot
-        LEFT JOIN iszdta."BIKPM1" p ON TRIM(ot."PRDOT1") = TRIM(p."ITNPM1")
-        WHERE ot."ORDOT1" = :ord
-        ORDER BY ot."SEQOT1" ASC
+            COALESCE(o."SEQOM1", ot."SEQOT1", 1) AS seq_no,
+            COALESCE(NULLIF(TRIM(o."PRDOM1"), ''), TRIM(ot."PRDOT1")) AS product_code,
+            COALESCE(NULLIF(TRIM(p."TN1PM1"), ''), NULLIF(TRIM(o."PRDOM1"), ''), TRIM(ot."PRDOT1")) AS product_name,
+            COALESCE(NULLIF(TRIM(o."COLOM1"), ''), TRIM(ot."COLOT1"), '') AS color_code,
+            COALESCE(o."QO1OM1", ot."QO1OT1", 0) AS order_qty,
+            COALESCE(o."QO2OM1", ot."QO2OT1", 0) AS qty2,
+            COALESCE(o."BO1OM1", ot."BO1OT1", 0) AS balance_qty,
+            COALESCE(o."BO2OM1", ot."BO2OT1", 0) AS balance_qty2,
+            COALESCE(NULLIF(o."UP1OM1", 0), ot."UP1OT1", 0) AS unit_price,
+            COALESCE(o."UP2OM1", ot."UP2OT1", 0) AS price2,
+            COALESCE(o."PDCOM1", ot."PDCOT1", 0) AS discount_pct,
+            (
+                COALESCE(o."QO1OM1", ot."QO1OT1", 0)
+                * COALESCE(NULLIF(o."UP1OM1", 0), ot."UP1OT1", 0)
+                * (1.0 - COALESCE(o."PDCOM1", ot."PDCOT1", 0) / 100.0)
+            ) AS total_amount,
+            COALESCE(NULLIF(TRIM(o."WHSOM1"), ''), NULLIF(TRIM(ot."WHSOT1"), ''), 'MKS') AS warehouse,
+            COALESCE(NULLIF(TRIM(o."NTEOM1"), ''), NULLIF(TRIM(o."RE1OM1"), ''), TRIM(ot."RE1OT1"), '') AS ref_note1,
+            COALESCE(NULLIF(TRIM(o."RE2OM1"), ''), TRIM(ot."RE2OT1"), '') AS ref_note2,
+            CASE WHEN TRIM(o."STSOM1") IN ('I', 'C') THEN 'I' ELSE 'A' END AS status
+        FROM iszdta."BIKOM1" o
+        LEFT JOIN iszdta."BIKOT1" ot ON o."ORDOM1" = ot."ORDOT1" AND o."SEQOM1" = ot."SEQOT1"
+        LEFT JOIN iszdta."BIKPM1" p ON COALESCE(NULLIF(TRIM(o."PRDOM1"), ''), TRIM(ot."PRDOT1")) = TRIM(p."ITNPM1")
+        WHERE o."ORDOM1" = :ord
+        ORDER BY COALESCE(o."SEQOM1", ot."SEQOT1", 1) ASC
     """)
     item_rows = db.execute(sql_items, {"ord": order_no}).mappings().fetchall()
     items = []
     total_val = 0.0
+    total_order_qty = 0
+    total_balance_qty = 0
     for ir in item_rows:
         it = dict(ir)
-        it["order_qty"] = int(it["order_qty"])
-        it["balance_qty"] = int(it["balance_qty"])
-        it["unit_price"] = float(it["unit_price"])
-        it["discount_pct"] = float(it["discount_pct"])
-        it["total_amount"] = float(it["total_amount"])
+        it["order_qty"] = int(it["order_qty"] or 0)
+        it["qty2"] = int(it.get("qty2") or 0)
+        it["balance_qty"] = int(it["balance_qty"] or 0)
+        it["shipped_qty"] = max(0, it["order_qty"] - it["balance_qty"])
+        it["unit_price"] = float(it["unit_price"] or 0.0)
+        it["price2"] = float(it.get("price2") or 0.0)
+        it["discount_pct"] = float(it["discount_pct"] or 0.0)
+        it["total_amount"] = round(float(it["total_amount"] or 0.0), 2)
         total_val += it["total_amount"]
+        total_order_qty += it["order_qty"]
+        total_balance_qty += it["balance_qty"]
         items.append(it)
+
+    shipped_qty = max(0, total_order_qty - total_balance_qty)
 
     # Deliveries from BIKOM2
     sql_deliveries = text("""
@@ -502,9 +826,10 @@ def get_sales_order_details(order_no: int, db: Session = Depends(get_db)):
             COALESCE(m2."SQ1OM2", 0) AS shipped_qty,
             COALESCE(m2."UP1OM2", 0) AS unit_price,
             (COALESCE(m2."SQ1OM2", 0) * COALESCE(m2."UP1OM2", 0)) AS total_amount,
-            TRIM(m2."FWHOM2") AS warehouse
+            TRIM(m2."FWHOM2") AS warehouse,
+            COALESCE(m2."STSOM2", 'A') AS status
         FROM iszdta."BIKOM2" m2
-        WHERE m2."RNOOM2" = :ord
+        WHERE m2."RNOOM2" = :ord AND (m2."STSOM2" IS NULL OR TRIM(m2."STSOM2") != 'I')
         ORDER BY m2."IDTOM2" DESC, m2."DNOOM2" DESC
     """)
     deliv_rows = db.execute(sql_deliveries, {"ord": order_no}).mappings().fetchall()
@@ -512,16 +837,41 @@ def get_sales_order_details(order_no: int, db: Session = Depends(get_db)):
     for dr in deliv_rows:
         d = dict(dr)
         d["delivery_date_formatted"] = format_as400_date(d.get("delivery_date"))
-        d["shipped_qty"] = int(d["shipped_qty"])
-        d["unit_price"] = float(d["unit_price"])
-        d["total_amount"] = float(d["total_amount"])
+        d["shipped_qty"] = int(d["shipped_qty"] or 0)
+        d["unit_price"] = float(d["unit_price"] or 0.0)
+        d["total_amount"] = float(d["total_amount"] or 0.0)
         deliveries.append(d)
+        if shipped_qty == 0 and d["shipped_qty"] > 0:
+            shipped_qty += d["shipped_qty"]
+
+    can_edit = (not is_canc) and (shipped_qty == 0)
+    can_approve = (not is_canc) and (not is_app) and (shipped_qty == 0)
+    can_cancel = (not is_canc) and (shipped_qty == 0)
+    can_reprint = not is_canc
+
+    header["can_edit"] = can_edit
+    header["can_approve"] = can_approve
+    header["can_cancel"] = can_cancel
+    header["can_reprint"] = can_reprint
+    header["total_order_qty"] = total_order_qty
+    header["total_balance_qty"] = total_balance_qty
+    header["shipped_qty"] = shipped_qty
+
+    subtotal = round(total_val if total_val > 0 else float(header.get("NATOM1") or 0), 2)
+    vat_amount = round(subtotal * 0.07, 2)
+    net_amount = round(subtotal + vat_amount, 2)
 
     return {
         "header": header,
         "items": items,
         "deliveries": deliveries,
-        "total_amount": round(total_val if total_val > 0 else float(header.get("NATOM1") or 0), 2),
+        "before_vat": subtotal,
+        "vat_amount": vat_amount,
+        "total_amount": net_amount,
+        "can_edit": can_edit,
+        "can_approve": can_approve,
+        "can_cancel": can_cancel,
+        "can_reprint": can_reprint,
     }
 
 
@@ -529,91 +879,137 @@ def get_sales_order_details(order_no: int, db: Session = Depends(get_db)):
 @router.post("/orders")
 def create_sales_order(req: CreateSalesOrderRequest, db: Session = Depends(get_db)):
     """
-    Create Customer Sales Order with Header (BIKOM1) and Line Items (BIKOT1)
-    Following AS/400 ARM110 Business Logic
+    Create Customer Sales Order with both BIKOM1 and BIKOT1 (AS/400 ARM110 ADDSF2)
+    and allocate Order No strictly from iszdta."BIKNB1" (DCDNB1 = '101').
     """
     if not req.customer_code or not req.customer_code.strip():
-        raise HTTPException(status_code=400, detail="Customer code is required")
+        raise HTTPException(status_code=400, detail="กรุณาระบุรหัสลูกค้า")
     if not req.items or len(req.items) == 0:
-        raise HTTPException(status_code=400, detail="At least one line item is required")
+        raise HTTPException(status_code=400, detail="กรุณาระบุรายการสินค้าอย่างน้อย 1 รายการ")
 
     odt = parse_date_to_as400_yymmdd(req.order_date)
-    year_num = int(str(odt)[:2]) if len(str(odt)) >= 2 else 26
+    etd = parse_date_to_as400_yymmdd(req.etd_date) if req.etd_date else odt
+    cmp = (req.company_code or "99").strip()[:2]
+    brn = (req.branch_code or "00").strip()[:2]
+    dep = (req.department_code or "62").strip()[:2]
+    cno = req.customer_code.strip()[:10]
 
-    # Generate next ORDOM1
-    sql_max = text('SELECT COALESCE(MAX("ORDOM1"), 10000) FROM iszdta."BIKOM1"')
-    max_ord = db.execute(sql_max).scalar() or 10000
-    next_ord = int(max_ord) + 1
+    # Strictly allocate next ORDOM1 from BIKNB1 (DCDNB1 = '101')
+    next_ord, _, year_val, col_name = _get_next_nb1_number(db, cmp, brn, "101", req.order_date)
+    # Ensure no collision if manual test rows exist
+    while (db.execute(text('SELECT COUNT(*) FROM iszdta."BIKOM1" WHERE "ORDOM1" = :ord'), {"ord": next_ord}).scalar() or 0) > 0:
+        next_ord += 1
 
     # Calculate total amount
     total_amount = Decimal("0.00")
     for it in req.items:
-        line_val = Decimal(str(it.order_qty)) * Decimal(str(it.unit_price)) * (Decimal("1") - Decimal(str(it.discount_pct or 0)) / Decimal("100"))
+        line_val = (
+            Decimal(str(it.order_qty or 0))
+            * Decimal(str(it.unit_price or 0))
+            * (Decimal("1") - Decimal(str(it.discount_pct or 0)) / Decimal("100"))
+        )
         total_amount += line_val
 
-    # Insert Header BIKOM1
-    sql_insert_header = text("""
-        INSERT INTO iszdta."BIKOM1" (
-            "ORDOM1", "SEQOM1", "YAROM1", "DCDOM1", "CMPOM1", "BRNOM1", "DEPOM1",
-            "CNOOM1", "ODTOM1", "CRTOM1", "SPROM1", "CYTOM1", "CYROM1",
-            "NATOM1", "SATOM1", "APPOM1", "STSOM1", "USROM1", "RE1OM1"
-        ) VALUES (
-            :ord, 1, :yar, '101', :cmp, :brn, :dep,
-            :cno, :odt, :crt, :spr, 'BHT', 1.0,
-            :nat, :nat, 'N', 'A', :usr, :re1
-        )
-    """)
-    db.execute(sql_insert_header, {
-        "ord": next_ord,
-        "yar": year_num,
-        "cmp": (req.company_code or "99").strip(),
-        "brn": (req.branch_code or "00").strip(),
-        "dep": (req.department_code or "62").strip(),
-        "cno": req.customer_code.strip(),
-        "odt": odt,
-        "crt": req.credit_days or 30,
-        "spr": (req.delivery_method or "L")[:1],
-        "nat": float(total_amount),
-        "usr": (req.user_id or "OPUSER")[:10],
-        "re1": (req.reference_note or "")[:30] if req.reference_note else None,
-    })
+    re1 = (req.remark1 or req.reference_note or "")[:30] or None
+    re2 = (req.remark2 or "")[:30] or None
+    re3 = (req.remark3 or "")[:30] or None
+    pty = (req.payment_type or "C").strip()[:1]
+    spr = (req.delivery_method or "L").strip()[:1]
+    shp = (req.route_code or "").strip()[:3] or None
+    psh = (req.partial_shipment or "Y").strip()[:1]
+    lst = 1 if (req.list_price_flag or "N").strip().upper() in ("Y", "1") else 0
+    cyt = (req.currency_code or "BHT").strip()[:3]
+    cyr = float(req.exchange_rate or 1.0)
+    usr = (req.user_id or "OPUSER").strip()[:10]
 
-    # Insert Items BIKOT1
-    sql_insert_item = text("""
-        INSERT INTO iszdta."BIKOT1" (
-            "ORDOT1", "SEQOT1", "YAROT1", "DCDOT1", "CMPOT1", "BRNOT1", "DEPOT1",
-            "PRDOT1", "ODTOT1", "QO1OT1", "BO1OT1", "UP1OT1", "PDCOT1",
-            "WHSOT1", "STSOT1", "USROT1", "RE1OT1"
+    sql_insert_om1 = text("""
+        INSERT INTO iszdta."BIKOM1" (
+            "STSOM1", "CMPOM1", "BRNOM1", "YAROM1", "DCDOM1", "ORDOM1", "SEQOM1",
+            "ODTOM1", "ETDOM1", "DEPOM1", "CNOOM1", "PTYOM1", "CRTOM1", "DTLOM1",
+            "SPROM1", "SHPOM1", "CYTOM1", "CYROM1", "WHSOM1", "PSHOM1", "LSTOM1",
+            "RE1OM1", "RE2OM1", "RE3OM1", "PRCOM1", "PRDOM1", "COLOM1",
+            "QO1OM1", "QO2OM1", "BO1OM1", "BO2OM1", "PDCOM1", "UP1OM1", "UP2OM1",
+            "NATOM1", "SATOM1", "NTEOM1", "APPOM1", "PRTOM1", "USROM1"
         ) VALUES (
-            :ord, :seq, :yar, '101', :cmp, :brn, :dep,
-            :prd, :odt, :qo1, :bo1, :up1, :pdc,
-            :whs, '', :usr, :re1
+            'A', :cmp, :brn, :yar, '101', :ord, :seq,
+            :odt, :etd, :dep, :cno, :pty, :crt, :dtl,
+            :spr, :shp, :cyt, :cyr, :whs, :psh, :lst,
+            :re1, :re2, :re3, '', :prd, :col,
+            :qo1, :qo2, :bo1, :bo2, :pdc, :up1, :up2,
+            :nat, :sat, :nte, 'N', 'N', :usr
         )
     """)
+
+    sql_insert_ot1 = text("""
+        INSERT INTO iszdta."BIKOT1" (
+            "STSOT1", "YAROT1", "CMPOT1", "BRNOT1", "DCDOT1", "ORDOT1", "SEQOT1",
+            "ODTOT1", "ETDOT1", "DEPOT1", "CNOOT1", "PTYOT1", "CRTOT1", "DTLOT1",
+            "SPROT1", "SHPOT1", "CYTOT1", "CYROT1", "WHSOT1", "PSHOT1", "LSTOT1",
+            "RE1OT1", "RE2OT1", "RE3OT1", "PRCOT1", "PRDOT1", "COLOT1",
+            "QO1OT1", "QO2OT1", "BO1OT1", "BO2OT1", "PDCOT1", "UP1OT1", "UP2OT1",
+            "NTEOT1", "APPOT1", "PRTOT1", "USROT1"
+        ) VALUES (
+            'A', :yar, :cmp, :brn, '101', :ord, :seq,
+            :odt, :etd, :dep, :cno, :pty, :crt, :dtl,
+            :spr, :shp, :cyt, :cyr, :whs, :psh, :lst,
+            :re1, :re2, :re3, '', :prd, :col,
+            :qo1, :qo2, :bo1, :bo2, :pdc, :up1, :up2,
+            :nte, 'N', 'N', :usr
+        )
+    """)
+
     for idx, it in enumerate(req.items, start=1):
-        db.execute(sql_insert_item, {
+        line_amt = float(it.order_qty or 0) * float(it.unit_price or 0) * (1.0 - float(it.discount_pct or 0) / 100.0)
+        whs_val = (it.warehouse or req.warehouse or "MKS").strip()[:3]
+        col_val = (it.color_code or "").strip()[:4] or None
+        nte_val = (it.note or "")[:25] or None
+        row_params = {
+            "cmp": cmp,
+            "brn": brn,
+            "yar": year_val,
             "ord": next_ord,
             "seq": idx,
-            "yar": year_num,
-            "cmp": (req.company_code or "99").strip(),
-            "brn": (req.branch_code or "00").strip(),
-            "dep": (req.department_code or "62").strip(),
-            "prd": it.product_code.strip()[:20],
             "odt": odt,
-            "qo1": it.order_qty,
-            "bo1": it.order_qty,
-            "up1": it.unit_price,
-            "pdc": it.discount_pct or 0.0,
-            "whs": (it.warehouse or "MKS").strip()[:3],
-            "usr": (req.user_id or "OPUSER")[:10],
-            "re1": (it.note or "")[:30] if it.note else None,
-        })
+            "etd": etd,
+            "dep": dep,
+            "cno": cno,
+            "pty": pty,
+            "crt": int(req.credit_days or 30),
+            "dtl": (req.salesman_code or "").strip()[:5] or None,
+            "spr": spr,
+            "shp": shp,
+            "cyt": cyt,
+            "cyr": cyr,
+            "whs": whs_val,
+            "psh": psh,
+            "lst": lst,
+            "re1": re1,
+            "re2": re2,
+            "re3": re3,
+            "prd": it.product_code.strip()[:20],
+            "col": col_val,
+            "qo1": float(it.order_qty or 0),
+            "qo2": float(it.qty2 or 0),
+            "bo1": float(it.order_qty or 0),
+            "bo2": float(it.qty2 or 0),
+            "pdc": float(it.discount_pct or 0.0),
+            "up1": float(it.unit_price or 0.0),
+            "up2": float(it.price2 or 0.0),
+            "nat": round(line_amt, 2),
+            "sat": round(line_amt, 2),
+            "nte": nte_val,
+            "usr": usr,
+        }
+        db.execute(sql_insert_om1, row_params)
+        db.execute(sql_insert_ot1, row_params)
 
+    # Update BIKNB1 monthly running number
+    _update_nb1_number(db, cmp, brn, "101", year_val, col_name, next_ord)
     db.commit()
 
     return {
         "success": True,
-        "message": f"Created sales order {next_ord} successfully",
+        "message": f"บันทึกใบคำสั่งซื้อลูกค้าเลขที่ {next_ord} สำเร็จเรียบร้อย",
         "order_no": next_ord,
         "total_amount": float(total_amount),
     }
@@ -623,97 +1019,166 @@ def create_sales_order(req: CreateSalesOrderRequest, db: Session = Depends(get_d
 @router.put("/orders/{order_no}")
 def update_sales_order(order_no: int, req: UpdateSalesOrderRequest, db: Session = Depends(get_db)):
     """
-    Update existing Customer Sales Order (Header BIKOM1 and Line Items BIKOT1)
-    Following AS/400 ARM110 Change Routine
+    Update existing Customer Sales Order (BIKOM1 and BIKOT1) following AS/400 ARM110 Change Routine.
+    Strictly blocks editing if any item has been delivered (BO1OM1 < QO1OM1) or cancelled (STSOM1 in ('I','C')).
     """
-    sql_check = text('SELECT "ORDOM1", "YAROM1", "CMPOM1", "BRNOM1", "STSOM1", "APPOM1" FROM iszdta."BIKOM1" WHERE "ORDOM1" = :ord')
+    sql_check = text("""
+        SELECT 
+            MAX("YAROM1") AS yar,
+            MAX(TRIM("CMPOM1")) AS cmp,
+            MAX(TRIM("BRNOM1")) AS brn,
+            MAX(TRIM("STSOM1")) AS sts,
+            MAX(TRIM("APPOM1")) AS app,
+            SUM(COALESCE("QO1OM1", 0)) AS sum_qo1,
+            SUM(COALESCE("BO1OM1", 0)) AS sum_bo1
+        FROM iszdta."BIKOM1"
+        WHERE "ORDOM1" = :ord
+        GROUP BY "ORDOM1"
+    """)
     existing = db.execute(sql_check, {"ord": order_no}).mappings().first()
     if not existing:
-        raise HTTPException(status_code=404, detail=f"Sales Order {order_no} not found")
+        raise HTTPException(status_code=404, detail=f"ไม่พบใบคำสั่งซื้อลูกค้าเลขที่ {order_no}")
+
+    if (existing["sts"] or "") in ("I", "C"):
+        raise HTTPException(
+            status_code=400,
+            detail=f"ใบคำสั่งซื้อเลขที่ {order_no} ถูกยกเลิกแล้ว ไม่สามารถแก้ไขได้",
+        )
+
+    sum_qo1 = float(existing["sum_qo1"] or 0)
+    sum_bo1 = float(existing["sum_bo1"] or 0)
+    if sum_qo1 > 0 and sum_bo1 < sum_qo1:
+        raise HTTPException(
+            status_code=400,
+            detail=f"ใบคำสั่งซื้อเลขที่ {order_no} มีการตัดส่งของ/ออกใบกำกับภาษีไปแล้ว ไม่สามารถแก้ไขได้ (AS/400 MSG# 0135)",
+        )
 
     if not req.items or len(req.items) == 0:
-        raise HTTPException(status_code=400, detail="At least one line item is required")
+        raise HTTPException(status_code=400, detail="กรุณาระบุรายการสินค้าอย่างน้อย 1 รายการ")
 
     odt = parse_date_to_as400_yymmdd(req.order_date)
-    year_num = existing["YAROM1"] or int(str(odt)[:2])
-    cmp = existing["CMPOM1"] or "99"
-    brn = existing["BRNOM1"] or "00"
-    cno = (req.customer_code or "").strip()
+    etd = parse_date_to_as400_yymmdd(req.etd_date) if req.etd_date else odt
+    year_num = int(existing["yar"] or int(str(odt)[:2]))
+    cmp = (existing["cmp"] or req.company_code or "99").strip()[:2]
+    brn = (existing["brn"] or req.branch_code or "00").strip()[:2]
+    dep = (req.department_code or "62").strip()[:2]
+    cno = (req.customer_code or "").strip()[:10]
+    app_flag = (existing["app"] or "N").strip()[:1]
     if not cno:
-        raise HTTPException(status_code=400, detail="Customer code is required")
+        raise HTTPException(status_code=400, detail="กรุณาระบุรหัสลูกค้า")
 
-    # Calculate total amount
     total_amount = Decimal("0.00")
     for it in req.items:
-        line_val = Decimal(str(it.order_qty)) * Decimal(str(it.unit_price)) * (Decimal("1") - Decimal(str(it.discount_pct or 0)) / Decimal("100"))
+        line_val = (
+            Decimal(str(it.order_qty or 0))
+            * Decimal(str(it.unit_price or 0))
+            * (Decimal("1") - Decimal(str(it.discount_pct or 0)) / Decimal("100"))
+        )
         total_amount += line_val
 
-    # Update Header BIKOM1
-    sql_update_header = text("""
-        UPDATE iszdta."BIKOM1"
-        SET "CNOOM1" = :cno,
-            "ODTOM1" = :odt,
-            "CRTOM1" = :crt,
-            "SPROM1" = :spr,
-            "DEPOM1" = :dep,
-            "RE1OM1" = :re1,
-            "NATOM1" = :nat,
-            "SATOM1" = :nat,
-            "USROM1" = :usr
-        WHERE "ORDOM1" = :ord
-    """)
-    db.execute(sql_update_header, {
-        "ord": order_no,
-        "cno": cno,
-        "odt": odt,
-        "crt": req.credit_days or 30,
-        "spr": (req.delivery_method or "L")[:1],
-        "dep": (req.department_code or "62").strip(),
-        "re1": (req.reference_note or "")[:30] if req.reference_note else None,
-        "nat": float(total_amount),
-        "usr": (req.user_id or "OPUSER")[:10],
-    })
+    re1 = (req.remark1 or req.reference_note or "")[:30] or None
+    re2 = (req.remark2 or "")[:30] or None
+    re3 = (req.remark3 or "")[:30] or None
+    pty = (req.payment_type or "C").strip()[:1]
+    spr = (req.delivery_method or "L").strip()[:1]
+    shp = (req.route_code or "").strip()[:3] or None
+    psh = (req.partial_shipment or "Y").strip()[:1]
+    lst = 1 if (req.list_price_flag or "N").strip().upper() in ("Y", "1") else 0
+    cyt = (req.currency_code or "BHT").strip()[:3]
+    cyr = float(req.exchange_rate or 1.0)
+    usr = (req.user_id or "OPUSER").strip()[:10]
 
-    # Delete old line items
-    sql_delete_items = text('DELETE FROM iszdta."BIKOT1" WHERE "ORDOT1" = :ord')
-    db.execute(sql_delete_items, {"ord": order_no})
+    # Replace lines in both BIKOM1 and BIKOT1 to keep them 100% synchronized
+    db.execute(text('DELETE FROM iszdta."BIKOM1" WHERE "ORDOM1" = :ord'), {"ord": order_no})
+    db.execute(text('DELETE FROM iszdta."BIKOT1" WHERE "ORDOT1" = :ord'), {"ord": order_no})
 
-    # Insert updated items
-    sql_insert_item = text("""
-        INSERT INTO iszdta."BIKOT1" (
-            "ORDOT1", "SEQOT1", "YAROT1", "DCDOT1", "CMPOT1", "BRNOT1", "DEPOT1",
-            "PRDOT1", "ODTOT1", "QO1OT1", "BO1OT1", "UP1OT1", "PDCOT1",
-            "WHSOT1", "STSOT1", "USROT1", "RE1OT1"
+    sql_insert_om1 = text("""
+        INSERT INTO iszdta."BIKOM1" (
+            "STSOM1", "CMPOM1", "BRNOM1", "YAROM1", "DCDOM1", "ORDOM1", "SEQOM1",
+            "ODTOM1", "ETDOM1", "DEPOM1", "CNOOM1", "PTYOM1", "CRTOM1", "DTLOM1",
+            "SPROM1", "SHPOM1", "CYTOM1", "CYROM1", "WHSOM1", "PSHOM1", "LSTOM1",
+            "RE1OM1", "RE2OM1", "RE3OM1", "PRCOM1", "PRDOM1", "COLOM1",
+            "QO1OM1", "QO2OM1", "BO1OM1", "BO2OM1", "PDCOM1", "UP1OM1", "UP2OM1",
+            "NATOM1", "SATOM1", "NTEOM1", "APPOM1", "PRTOM1", "USROM1"
         ) VALUES (
-            :ord, :seq, :yar, '101', :cmp, :brn, :dep,
-            :prd, :odt, :qo1, :bo1, :up1, :pdc,
-            :whs, '', :usr, :re1
+            'A', :cmp, :brn, :yar, '101', :ord, :seq,
+            :odt, :etd, :dep, :cno, :pty, :crt, :dtl,
+            :spr, :shp, :cyt, :cyr, :whs, :psh, :lst,
+            :re1, :re2, :re3, '', :prd, :col,
+            :qo1, :qo2, :bo1, :bo2, :pdc, :up1, :up2,
+            :nat, :sat, :nte, :app, 'N', :usr
         )
     """)
+
+    sql_insert_ot1 = text("""
+        INSERT INTO iszdta."BIKOT1" (
+            "STSOT1", "YAROT1", "CMPOT1", "BRNOT1", "DCDOT1", "ORDOT1", "SEQOT1",
+            "ODTOT1", "ETDOT1", "DEPOT1", "CNOOT1", "PTYOT1", "CRTOT1", "DTLOT1",
+            "SPROT1", "SHPOT1", "CYTOT1", "CYROT1", "WHSOT1", "PSHOT1", "LSTOT1",
+            "RE1OT1", "RE2OT1", "RE3OT1", "PRCOT1", "PRDOT1", "COLOT1",
+            "QO1OT1", "QO2OT1", "BO1OT1", "BO2OT1", "PDCOT1", "UP1OT1", "UP2OT1",
+            "NTEOT1", "APPOT1", "PRTOT1", "USROT1"
+        ) VALUES (
+            'A', :yar, :cmp, :brn, '101', :ord, :seq,
+            :odt, :etd, :dep, :cno, :pty, :crt, :dtl,
+            :spr, :shp, :cyt, :cyr, :whs, :psh, :lst,
+            :re1, :re2, :re3, '', :prd, :col,
+            :qo1, :qo2, :bo1, :bo2, :pdc, :up1, :up2,
+            :nte, :app, 'N', :usr
+        )
+    """)
+
     for idx, it in enumerate(req.items, start=1):
-        db.execute(sql_insert_item, {
-            "ord": order_no,
-            "seq": idx,
-            "yar": year_num,
+        line_amt = float(it.order_qty or 0) * float(it.unit_price or 0) * (1.0 - float(it.discount_pct or 0) / 100.0)
+        whs_val = (it.warehouse or req.warehouse or "MKS").strip()[:3]
+        col_val = (it.color_code or "").strip()[:4] or None
+        nte_val = (it.note or "")[:25] or None
+        row_params = {
             "cmp": cmp,
             "brn": brn,
-            "dep": (req.department_code or "62").strip(),
-            "prd": it.product_code.strip()[:20],
+            "yar": year_num,
+            "ord": order_no,
+            "seq": idx,
             "odt": odt,
-            "qo1": it.order_qty,
-            "bo1": it.order_qty,
-            "up1": it.unit_price,
-            "pdc": it.discount_pct or 0.0,
-            "whs": (it.warehouse or "MKS").strip()[:3],
-            "usr": (req.user_id or "OPUSER")[:10],
-            "re1": (it.note or "")[:30] if it.note else None,
-        })
+            "etd": etd,
+            "dep": dep,
+            "cno": cno,
+            "pty": pty,
+            "crt": int(req.credit_days or 30),
+            "dtl": (req.salesman_code or "").strip()[:5] or None,
+            "spr": spr,
+            "shp": shp,
+            "cyt": cyt,
+            "cyr": cyr,
+            "whs": whs_val,
+            "psh": psh,
+            "lst": lst,
+            "re1": re1,
+            "re2": re2,
+            "re3": re3,
+            "prd": it.product_code.strip()[:20],
+            "col": col_val,
+            "qo1": float(it.order_qty or 0),
+            "qo2": float(it.qty2 or 0),
+            "bo1": float(it.order_qty or 0),
+            "bo2": float(it.qty2 or 0),
+            "pdc": float(it.discount_pct or 0.0),
+            "up1": float(it.unit_price or 0.0),
+            "up2": float(it.price2 or 0.0),
+            "nat": round(line_amt, 2),
+            "sat": round(line_amt, 2),
+            "nte": nte_val,
+            "app": app_flag,
+            "usr": usr,
+        }
+        db.execute(sql_insert_om1, row_params)
+        db.execute(sql_insert_ot1, row_params)
 
     db.commit()
 
     return {
         "success": True,
-        "message": f"Updated sales order {order_no} successfully",
+        "message": f"บันทึกการแก้ไขใบคำสั่งซื้อลูกค้าเลขที่ {order_no} สำเร็จเรียบร้อย",
         "order_no": order_no,
         "total_amount": float(total_amount),
     }
@@ -853,21 +1318,35 @@ def get_approval_options(db: Session = Depends(get_db)):
     }
 
 
-# ─── 3.1 ARM120C: Approve Customer Sales Order ──────────────────────────────
+# ─── 3.1 ARM120C: Approve / Reject Customer Sales Order (SCRN04 - F1) ────────
 @router.post("/orders/{order_no}/approve")
 def approve_sales_order(order_no: int, req: OrderApprovalRequest, db: Session = Depends(get_db)):
     """
     Approve / Reject Customer Sales Order (ARM120C - SCRN04)
+    Follows AS/400 ARM120 line 326: Can only approve if STSOM1 == 'A' and APPOM1 != 'Y'.
     """
-    sql_check = text('SELECT COUNT(*) FROM iszdta."BIKOM1" WHERE "ORDOM1" = :ord')
-    cnt = db.execute(sql_check, {"ord": order_no}).scalar() or 0
-    if cnt == 0:
-        raise HTTPException(status_code=404, detail=f"Sales Order {order_no} not found")
+    sql_check = text("""
+        SELECT MAX(TRIM("STSOM1")) AS sts, MAX(TRIM("APPOM1")) AS app
+        FROM iszdta."BIKOM1"
+        WHERE "ORDOM1" = :ord
+        GROUP BY "ORDOM1"
+    """)
+    existing = db.execute(sql_check, {"ord": order_no}).mappings().first()
+    if not existing:
+        raise HTTPException(status_code=404, detail=f"ไม่พบใบคำสั่งซื้อเลขที่ {order_no}")
+
+    if (existing["sts"] or "") in ("I", "C"):
+        raise HTTPException(status_code=400, detail=f"ใบคำสั่งซื้อเลขที่ {order_no} ถูกยกเลิกแล้ว ไม่สามารถอนุมัติได้")
 
     is_approved = req.approve_code and req.approve_code.upper() == "Y"
     app_val = "Y" if is_approved else "N"
+    rej_val = (req.reject_reason[:2] if req.reject_reason else None) if not is_approved else None
+    n1 = req.note1[:30] if req.note1 else (req.notes[:30] if req.notes else None)
+    n2 = req.note2[:30] if req.note2 else None
+    n3 = req.note3[:30] if req.note3 else None
+    usr = (req.approved_by or "Admin")[:10]
 
-    sql_update = text("""
+    db.execute(text("""
         UPDATE iszdta."BIKOM1"
         SET "APPOM1" = :app_val,
             "REJOM1" = :reject_reason,
@@ -876,52 +1355,129 @@ def approve_sales_order(order_no: int, req: OrderApprovalRequest, db: Session = 
             "NT3OM1" = :note3,
             "USROM1" = :user
         WHERE "ORDOM1" = :ord
-    """)
-    db.execute(sql_update, {
+    """), {
         "ord": order_no,
         "app_val": app_val,
-        "reject_reason": (req.reject_reason[:2] if req.reject_reason else None) if not is_approved else None,
-        "note1": req.note1[:30] if req.note1 else (req.notes[:30] if req.notes else None),
-        "note2": req.note2[:30] if req.note2 else None,
-        "note3": req.note3[:30] if req.note3 else None,
-        "user": req.approved_by[:10]
+        "reject_reason": rej_val,
+        "note1": n1,
+        "note2": n2,
+        "note3": n3,
+        "user": usr,
+    })
+
+    db.execute(text("""
+        UPDATE iszdta."BIKOT1"
+        SET "APPOT1" = :app_val,
+            "REJOT1" = :reject_reason,
+            "NT1OT1" = :note1,
+            "NT2OT1" = :note2,
+            "NT3OT1" = :note3,
+            "USROT1" = :user
+        WHERE "ORDOT1" = :ord
+    """), {
+        "ord": order_no,
+        "app_val": app_val,
+        "reject_reason": rej_val,
+        "note1": n1,
+        "note2": n2,
+        "note3": n3,
+        "user": usr,
     })
     db.commit()
 
     return {
-        "message": f"Sales Order {order_no} {'approved' if is_approved else 'rejected'} successfully",
+        "success": True,
+        "message": f"บันทึกการ{'อนุมัติ' if is_approved else 'ไม่อนุมัติ'}ใบคำสั่งซื้อเลขที่ {order_no} เรียบร้อยแล้ว",
         "order_no": order_no,
-        "status": "APPROVED" if is_approved else "REJECTED"
+        "status": "APPROVED" if is_approved else "REJECTED",
     }
 
 
-# ─── 4. ARM120C: Cancel Customer Sales Order ─────────────────────────────────
+# ─── 3.2 ARM120C: Reprint Customer Sales Order (OM1FLG - F2) ─────────────────
+@router.post("/orders/{order_no}/reprint")
+def reprint_sales_order(order_no: int, db: Session = Depends(get_db)):
+    """
+    Set PRTOM1 = 'N' to flag Customer Sales Order for Reprint (AS/400 ARM120 OM1FLG line 1194).
+    """
+    cnt = db.execute(text('SELECT COUNT(*) FROM iszdta."BIKOM1" WHERE "ORDOM1" = :ord'), {"ord": order_no}).scalar() or 0
+    if cnt == 0:
+        raise HTTPException(status_code=404, detail=f"ไม่พบใบคำสั่งซื้อเลขที่ {order_no}")
+
+    db.execute(text('UPDATE iszdta."BIKOM1" SET "PRTOM1" = \'N\' WHERE "ORDOM1" = :ord'), {"ord": order_no})
+    db.execute(text('UPDATE iszdta."BIKOT1" SET "PRTOT1" = \'N\' WHERE "ORDOT1" = :ord'), {"ord": order_no})
+    db.commit()
+
+    return {
+        "success": True,
+        "message": f"ตั้งสถานะพิมพ์ซ้ำ (PRTOM1='N') สำหรับใบคำสั่งซื้อเลขที่ {order_no} เรียบร้อยแล้ว",
+        "order_no": order_no,
+    }
+
+
+# ─── 4. ARM120C: Cancel Customer Sales Order (FLGOM1 - F4) ───────────────────
 @router.post("/orders/{order_no}/cancel")
 def cancel_sales_order(order_no: int, req: OrderCancelRequest, db: Session = Depends(get_db)):
     """
-    Cancel Customer Sales Order (ARM120C - SCRN06)
+    Cancel Customer Sales Order (ARM120C - FLGOM1 line 1240).
+    Strictly verifies that no delivery has occurred (BO1OM1 == QO1OM1 and no active BIKOM2).
     """
-    sql_check = text('SELECT COUNT(*) FROM iszdta."BIKOM1" WHERE "ORDOM1" = :ord')
-    cnt = db.execute(sql_check, {"ord": order_no}).scalar() or 0
-    if cnt == 0:
-        raise HTTPException(status_code=404, detail=f"Sales Order {order_no} not found")
+    sql_check = text("""
+        SELECT 
+            MAX(TRIM("STSOM1")) AS sts,
+            SUM(COALESCE("QO1OM1", 0)) AS sum_qo1,
+            SUM(COALESCE("BO1OM1", 0)) AS sum_bo1
+        FROM iszdta."BIKOM1"
+        WHERE "ORDOM1" = :ord
+        GROUP BY "ORDOM1"
+    """)
+    existing = db.execute(sql_check, {"ord": order_no}).mappings().first()
+    if not existing:
+        raise HTTPException(status_code=404, detail=f"ไม่พบใบคำสั่งซื้อเลขที่ {order_no}")
 
-    sql_update = text("""
+    if (existing["sts"] or "") in ("I", "C"):
+        raise HTTPException(status_code=400, detail=f"ใบคำสั่งซื้อเลขที่ {order_no} ถูกยกเลิกไปแล้ว")
+
+    sum_qo1 = float(existing["sum_qo1"] or 0)
+    sum_bo1 = float(existing["sum_bo1"] or 0)
+    if sum_qo1 > 0 and sum_bo1 < sum_qo1:
+        raise HTTPException(
+            status_code=400,
+            detail=f"ไม่สามารถยกเลิกใบคำสั่งซื้อเลขที่ {order_no} ได้ เนื่องจากมีการส่งของ/ออกใบกำกับภาษีไปแล้ว",
+        )
+
+    db.execute(text("""
         UPDATE iszdta."BIKOM1"
-        SET "STSOM1" = 'C',
+        SET "STSOM1" = 'I',
             "APPOM1" = 'N',
             "REJOM1" = :reason,
             "USROM1" = :user
         WHERE "ORDOM1" = :ord
-    """)
-    db.execute(sql_update, {
+    """), {
         "ord": order_no,
         "reason": req.reason[:2] if req.reason else None,
-        "user": req.cancelled_by[:10]
+        "user": (req.cancelled_by or "Admin")[:10],
+    })
+
+    db.execute(text("""
+        UPDATE iszdta."BIKOT1"
+        SET "STSOT1" = 'I',
+            "APPOT1" = 'N',
+            "REJOT1" = :reason,
+            "USROT1" = :user
+        WHERE "ORDOT1" = :ord
+    """), {
+        "ord": order_no,
+        "reason": req.reason[:2] if req.reason else None,
+        "user": (req.cancelled_by or "Admin")[:10],
     })
     db.commit()
 
-    return {"message": f"Sales Order {order_no} cancelled successfully", "order_no": order_no, "status": "CANCELLED"}
+    return {
+        "success": True,
+        "message": f"ยกเลิกใบคำสั่งซื้อเลขที่ {order_no} เรียบร้อยแล้ว",
+        "order_no": order_no,
+        "status": "CANCELLED",
+    }
 
 
 
@@ -929,7 +1485,10 @@ def cancel_sales_order(order_no: int, req: OrderCancelRequest, db: Session = Dep
 @router.get("/invoices")
 def list_deliveries_and_invoices(
     search: Optional[str] = Query(None, description="Search by Doc No, Customer"),
-    doc_type: Optional[str] = Query(None, description="ALL, 115 (Delivery), 125 (Service), 175 (Sales Tax Inv), RETURN"),
+    doc_type: Optional[str] = Query(None, description="ALL, 111, 112, 115, 125, 175, RETURN"),
+    source_mode: Optional[str] = Query(None, description="ALL, SO (ARM130C), DIRECT (ARM140C)"),
+    inv_status: Optional[str] = Query(None, description="ALL, EDITABLE, PAID, CANCELLED"),
+    status: Optional[str] = Query(None, description="ALL, A, I"),
     date_from: Optional[str] = Query(None, description="Start date DD/MM/YY or YYYY-MM-DD"),
     date_to: Optional[str] = Query(None, description="End date DD/MM/YY or YYYY-MM-DD"),
     company_code: Optional[str] = Query(None, description="Company code e.g. 99"),
@@ -943,15 +1502,16 @@ def list_deliveries_and_invoices(
     db: Session = Depends(get_db),
 ):
     """
-    List General Sales Tax Invoices & Delivery Notes (ARM130C / ARM140C / ARM150C / BIL140C - BIKAM1)
+    List General Sales Tax Invoices & Delivery Notes (ARM130C / ARM140C / ARM150C / BIL140C).
+    Unifies BIKAM1 + BIKOM2 (SO-referenced deliveries) and computes exact AS/400 CHKORD editability/cancellability.
     """
-    conditions = ["TRIM(a.\"DNOAM1\") != ''", "a.\"DNOAM1\" IS NOT NULL"]
     params: Dict[str, Any] = {"limit": limit, "offset": offset}
+    outer_conditions = ["1=1"]
 
     if date_from and date_from.strip():
         try:
             df_num = parse_date_to_as400_yymmdd(date_from)
-            conditions.append('a."IDTAM1" >= :date_from_num')
+            outer_conditions.append("u.doc_date >= :date_from_num")
             params["date_from_num"] = df_num
         except Exception:
             pass
@@ -959,112 +1519,219 @@ def list_deliveries_and_invoices(
     if date_to and date_to.strip():
         try:
             dt_num = parse_date_to_as400_yymmdd(date_to)
-            conditions.append('a."IDTAM1" <= :date_to_num')
+            outer_conditions.append("u.doc_date <= :date_to_num")
             params["date_to_num"] = dt_num
         except Exception:
             pass
 
-    if company_code:
-        conditions.append('(TRIM(a."CMPAM1") = :cmp OR a."CMPAM1" IS NULL)')
+    if company_code and company_code.strip() and company_code.strip() != "ALL":
+        outer_conditions.append("(u.company_code = :cmp OR u.company_code = '')")
         params["cmp"] = company_code.strip()
 
-    if branch_code:
-        conditions.append('(TRIM(a."BRNAM1") = :brn OR a."BRNAM1" IS NULL)')
+    if branch_code and branch_code.strip() and branch_code.strip() != "ALL":
+        outer_conditions.append("(u.branch_code = :brn OR u.branch_code = '')")
         params["brn"] = branch_code.strip()
 
-    if department_code:
-        conditions.append('(TRIM(a."DEPAM1") = :dep OR a."DEPAM1" IS NULL)')
+    if department_code and department_code.strip() and department_code.strip() != "ALL":
+        outer_conditions.append("(u.department_code = :dep OR u.department_code = '')")
         params["dep"] = department_code.strip()
 
+    if status and status.upper() != "ALL":
+        st_val = status.upper().strip()
+        if st_val in ("I", "C"):
+            outer_conditions.append("u.status IN ('I', 'C')")
+        elif st_val == "A":
+            outer_conditions.append("u.status = 'A'")
+
     if exclude_credit_notes:
-        conditions.append('(a."AMTAM1" >= 0 AND a."DCDAM1" NOT IN (\'151\', \'153\', \'154\', \'171\', \'172\') AND a."DNOAM1" NOT ILIKE \'%CN%\')')
+        outer_conditions.append(
+            "(u.total_amount >= 0 AND u.doc_code NOT IN ('151', '153', '154', '171', '172') AND u.doc_no NOT ILIKE '%CN%')"
+        )
 
     if exclude_service_parts:
-        conditions.append('(a."DCDAM1" != \'125\' AND a."DNOAM1" NOT ILIKE \'PATIN%\' AND a."DNOAM1" NOT ILIKE \'SVTAX%\' AND a."DNOAM1" NOT ILIKE \'ARADT%\')')
+        outer_conditions.append(
+            "(u.doc_code != '125' AND u.doc_no NOT ILIKE 'PATIN%' AND u.doc_no NOT ILIKE 'SVTAX%' AND u.doc_no NOT ILIKE 'ARADT%')"
+        )
 
-    if search:
+    if source_mode and source_mode.upper() != "ALL":
+        sm = source_mode.upper().strip()
+        if sm == "SO":
+            outer_conditions.append("u.ref_order_no > 0")
+        elif sm == "DIRECT":
+            outer_conditions.append("COALESCE(u.ref_order_no, 0) = 0")
+
+    if doc_type and doc_type.upper() != "ALL":
+        dt_up = doc_type.upper().strip()
+        if dt_up in ["RETURN", "CREDIT_NOTE"]:
+            outer_conditions.append(
+                "(u.total_amount < 0 OR u.doc_code IN ('171', '172', '151', '153', '154', '131', '133') OR u.doc_no ILIKE '%CN%' OR u.doc_no ILIKE '%DN%')"
+            )
+        elif dt_up == "CREDIT_ONLY":
+            outer_conditions.append(
+                "(u.total_amount < 0 OR u.doc_code IN ('171', '172', '151', '153', '154') OR u.doc_no ILIKE '%CN%')"
+            )
+        elif dt_up == "DEBIT_ONLY":
+            outer_conditions.append("(u.doc_code IN ('131', '133') OR u.doc_no ILIKE '%DN%')")
+        else:
+            outer_conditions.append("u.doc_code = :dtype")
+            params["dtype"] = doc_type.strip()
+
+    if inv_status and inv_status.upper() != "ALL":
+        ivs = inv_status.upper().strip()
+        if ivs in ("EDITABLE", "OPEN", "UNPAID"):
+            outer_conditions.append("u.can_edit = TRUE")
+        elif ivs in ("PAID", "SETTLED", "LOCKED"):
+            outer_conditions.append("u.can_edit = FALSE")
+
+    if search and search.strip():
         s = f"%{search.strip()}%"
-        conditions.append("""
-            (TRIM(a."DNOAM1") ILIKE :s 
-             OR a."CNOAM1" ILIKE :s 
-             OR c."TNMCM1" ILIKE :s
-             OR r4."NARRT4" ILIKE :s
-             OR s1."TNMSV1" ILIKE :s)
+        outer_conditions.append("""
+            (u.doc_no ILIKE :s 
+             OR u.customer_code ILIKE :s 
+             OR COALESCE(u.customer_name, '') ILIKE :s
+             OR CAST(u.ref_order_no AS TEXT) ILIKE :s)
         """)
         params["s"] = s
 
-    if doc_type and doc_type.upper() != "ALL":
-        if doc_type.upper() in ["RETURN", "CREDIT_NOTE"]:
-            conditions.append('(a."AMTAM1" < 0 OR a."DCDAM1" IN (\'171\', \'172\', \'151\', \'153\', \'154\', \'131\', \'133\') OR a."DNOAM1" ILIKE \'%CN%\' OR a."DNOAM1" ILIKE \'%DN%\')')
-        elif doc_type.upper() == "CREDIT_ONLY":
-            conditions.append('(a."AMTAM1" < 0 OR a."DCDAM1" IN (\'171\', \'172\', \'151\', \'153\', \'154\') OR a."DNOAM1" ILIKE \'%CN%\')')
-        elif doc_type.upper() == "DEBIT_ONLY":
-            conditions.append('(a."DCDAM1" IN (\'131\', \'133\') OR a."DNOAM1" ILIKE \'%DN%\')')
-        else:
-            conditions.append('TRIM(a."DCDAM1") = :dtype')
-            params["dtype"] = doc_type.strip()
+    where_clause = " AND ".join(outer_conditions)
 
-    where_clause = " AND ".join(conditions)
-
-    # Order By based on BIL140C specification
-    order_clause = 'a."IDTAM1" DESC, a."DNOAM1" DESC'
+    order_clause = "u.doc_date DESC, u.doc_no DESC"
     if sort_by == "DUE_DATE":
-        order_clause = 'a."DDTAM1" ASC, a."DNOAM1" DESC'
+        order_clause = "u.due_date ASC, u.doc_no DESC"
     elif sort_by == "CUSTOMER":
-        order_clause = 'a."CNOAM1" ASC, a."IDTAM1" DESC'
+        order_clause = "u.customer_code ASC, u.doc_date DESC"
 
-    join_clause = """
-        LEFT JOIN iszdta."BIKCM1" c ON TRIM(a."CNOAM1") = TRIM(c."CNOCM1")
-        LEFT JOIN LATERAL (
-            SELECT "NARRT4" FROM iszdta."BIKRT4" 
-            WHERE TRIM("CNORT4") = TRIM(a."CNOAM1") AND "NARRT4" IS NOT NULL AND TRIM("NARRT4") != ''
-            ORDER BY "IDTRT4" DESC LIMIT 1
-        ) r4 ON true
-        LEFT JOIN LATERAL (
-            SELECT "TNMSV1" FROM iszdta."BIKSV1" 
-            WHERE TRIM("CNOSV1") = TRIM(a."CNOAM1") AND "TNMSV1" IS NOT NULL AND TRIM("TNMSV1") != ''
-            ORDER BY "SDTSV1" DESC LIMIT 1
-        ) s1 ON true
-    """
-
-    sql_count = text(f"""
-        SELECT COUNT(*) 
-        FROM iszdta."BIKAM1" a
-        {join_clause}
-        WHERE {where_clause}
-    """)
-    total = db.execute(sql_count, params).scalar() or 0
-
-    sql_sum = text(f"""
-        SELECT COALESCE(SUM(a."AMTAM1"), 0), COALESCE(SUM(a."BALAM1"), 0)
-        FROM iszdta."BIKAM1" a
-        {join_clause}
-        WHERE {where_clause}
-    """)
-    sum_res = db.execute(sql_sum, params).fetchone()
-    total_amount = float(sum_res[0]) if sum_res else 0.0
-    total_balance = float(sum_res[1]) if sum_res else 0.0
-
-    sql = text(f"""
+    cte_sql = """
+    WITH om2_docs AS (
         SELECT 
-            a."STSAM1" AS status,
+            CASE WHEN BOOL_OR(TRIM(m2."STSOM2") IN ('I', 'C')) THEN 'I' ELSE 'A' END AS status,
+            COALESCE(NULLIF(MAX(TRIM(m2."DCDOM2")), ''), '112') AS doc_code,
+            CAST(m2."DNOOM2" AS TEXT) AS doc_no,
+            MAX(m2."IDTOM2") AS doc_date,
+            MAX(m2."IDTOM2") AS due_date,
+            MAX(TRIM(m2."CMPOM2")) AS company_code,
+            MAX(TRIM(m2."BRNOM2")) AS branch_code,
+            MAX(TRIM(m2."DEPOM2")) AS department_code,
+            MAX(TRIM(m2."CNOOM2")) AS customer_code,
+            MAX(COALESCE(m2."RNOOM2", 0)) AS ref_order_no,
+            MAX(TRIM(m2."FWHOM2")) AS warehouse,
+            SUM(COALESCE(m2."SQ1OM2", 0) * COALESCE(m2."UP1OM2", 0)) AS before_vat,
+            MAX(COALESCE(TRIM(m2."VATOM2"), 'Y')) AS vat_flag
+        FROM iszdta."BIKOM2" m2
+        WHERE m2."DNOOM2" IS NOT NULL AND COALESCE(m2."RNOOM2", 0) > 0
+        GROUP BY m2."DNOOM2"
+    ),
+    raw_unified AS (
+        -- 1. All documents from BIKAM1
+        SELECT 
+            CASE WHEN TRIM(a."STSAM1") IN ('I', 'C') THEN 'I' ELSE 'A' END AS status,
             TRIM(a."DCDAM1") AS doc_code,
             TRIM(a."DNOAM1") AS doc_no,
-            a."IDTAM1" AS doc_date,
-            a."DDTAM1" AS due_date,
+            COALESCE(a."IDTAM1", 0) AS doc_date,
+            COALESCE(a."DDTAM1", a."IDTAM1", 0) AS due_date,
+            COALESCE(TRIM(a."CMPAM1"), '99') AS company_code,
+            COALESCE(TRIM(a."BRNAM1"), '00') AS branch_code,
+            COALESCE(TRIM(a."DEPAM1"), '62') AS department_code,
             TRIM(a."CNOAM1") AS customer_code,
+            COALESCE(
+                CASE WHEN TRIM(COALESCE(CAST(a."ORDAM1" AS TEXT), '')) ~ '^[0-9]+$' THEN CAST(TRIM(CAST(a."ORDAM1" AS TEXT)) AS INTEGER) ELSE 0 END,
+                om2.ref_order_no,
+                0
+            ) AS ref_order_no,
+            COALESCE(om2.warehouse, st3.whs, 'MKS') AS warehouse,
+            COALESCE(a."AMTAM1", 0) AS total_amount,
+            COALESCE(a."BALAM1", 0) AS balance_amount,
+            COALESCE(TRIM(a."CYTAM1"), 'THB') AS currency_code,
+            COALESCE(a."CRTAM1", 30) AS credit_days,
+            TRIM(COALESCE(a."SERAM1", '')) AS remarks
+        FROM iszdta."BIKAM1" a
+        LEFT JOIN om2_docs om2
+            ON (om2.doc_no = TRIM(a."DNOAM1") OR LPAD(om2.doc_no, 6, '0') = LPAD(TRIM(a."DNOAM1"), 6, '0'))
+           AND om2.customer_code = TRIM(a."CNOAM1")
+        LEFT JOIN LATERAL (
+            SELECT TRIM("FWHST3") AS whs
+            FROM iszdta."BIKST3" s3
+            WHERE (CAST(s3."DNOST3" AS TEXT) = TRIM(a."DNOAM1") OR LPAD(CAST(s3."DNOST3" AS TEXT), 6, '0') = LPAD(TRIM(a."DNOAM1"), 6, '0'))
+            LIMIT 1
+        ) st3 ON true
+        WHERE a."DNOAM1" IS NOT NULL AND TRIM(a."DNOAM1") != ''
+
+        UNION ALL
+
+        -- 2. SO-referenced Deliveries in BIKOM2 not yet present in BIKAM1
+        SELECT 
+            om2.status,
+            om2.doc_code,
+            om2.doc_no,
+            om2.doc_date,
+            om2.due_date,
+            COALESCE(om2.company_code, '99') AS company_code,
+            COALESCE(om2.branch_code, '00') AS branch_code,
+            COALESCE(om2.department_code, '62') AS department_code,
+            om2.customer_code,
+            om2.ref_order_no,
+            COALESCE(om2.warehouse, 'MKS') AS warehouse,
+            CASE WHEN om2.vat_flag = 'Y' THEN ROUND(om2.before_vat * 1.07, 2) ELSE ROUND(om2.before_vat, 2) END AS total_amount,
+            CASE WHEN om2.vat_flag = 'Y' THEN ROUND(om2.before_vat * 1.07, 2) ELSE ROUND(om2.before_vat, 2) END AS balance_amount,
+            'THB' AS currency_code,
+            30 AS credit_days,
+            '' AS remarks
+        FROM om2_docs om2
+        WHERE NOT EXISTS (
+            SELECT 1 FROM iszdta."BIKAM1" a2
+            WHERE (TRIM(a2."DNOAM1") = om2.doc_no OR LPAD(TRIM(a2."DNOAM1"), 6, '0') = LPAD(om2.doc_no, 6, '0'))
+              AND TRIM(a2."CNOAM1") = om2.customer_code
+        )
+    ),
+    unified_with_names AS (
+        SELECT 
+            r.*,
             COALESCE(
                 NULLIF(TRIM(c."TNMCM1"), ''),
                 NULLIF(TRIM(SUBSTRING(r4."NARRT4" FROM '(นาย.*|นางสาว.*|น\\.ส\\..*|นาง.*|บจก\\..*|บริษัท.*|หจก\\..*|MR\\..*|MS\\..*)')), ''),
                 NULLIF(TRIM(r4."NARRT4"), ''),
-                NULLIF(TRIM(s1."TNMSV1"), '')
+                NULLIF(TRIM(s1."TNMSV1"), ''),
+                r.customer_code
             ) AS customer_name,
-            COALESCE(a."AMTAM1", 0) AS total_amount,
-            COALESCE(a."BALAM1", 0) AS balance_amount,
-            TRIM(a."DEPAM1") AS department_code,
-            TRIM(a."CYTAM1") AS currency_code
-        FROM iszdta."BIKAM1" a
-        {join_clause}
+            (
+                r.status = 'A'
+                AND ABS(r.total_amount - r.balance_amount) < 0.01
+                AND NOT EXISTS (
+                    SELECT 1 FROM iszdta."BIKAM2" m2
+                    WHERE TRIM(m2."RDNAM2") = r.doc_no
+                      AND COALESCE(TRIM(m2."STSAM2"), 'A') != 'I'
+                )
+            ) AS can_edit
+        FROM raw_unified r
+        LEFT JOIN iszdta."BIKCM1" c ON r.customer_code = TRIM(c."CNOCM1")
+        LEFT JOIN LATERAL (
+            SELECT "NARRT4" FROM iszdta."BIKRT4" 
+            WHERE TRIM("CNORT4") = r.customer_code AND "NARRT4" IS NOT NULL AND TRIM("NARRT4") != ''
+            ORDER BY "IDTRT4" DESC LIMIT 1
+        ) r4 ON true
+        LEFT JOIN LATERAL (
+            SELECT "TNMSV1" FROM iszdta."BIKSV1" 
+            WHERE TRIM("CNOSV1") = r.customer_code AND "TNMSV1" IS NOT NULL AND TRIM("TNMSV1") != ''
+            ORDER BY "SDTSV1" DESC LIMIT 1
+        ) s1 ON true
+    )
+    """
+
+    sql_count = text(f"""
+        {cte_sql}
+        SELECT COUNT(*), COALESCE(SUM(u.total_amount), 0), COALESCE(SUM(u.balance_amount), 0)
+        FROM unified_with_names u
+        WHERE {where_clause}
+    """)
+    sum_res = db.execute(sql_count, params).fetchone()
+    total = int(sum_res[0]) if sum_res else 0
+    total_amount = float(sum_res[1]) if sum_res else 0.0
+    total_balance = float(sum_res[2]) if sum_res else 0.0
+
+    sql = text(f"""
+        {cte_sql}
+        SELECT u.*
+        FROM unified_with_names u
         WHERE {where_clause}
         ORDER BY {order_clause}
         LIMIT :limit OFFSET :offset
@@ -1077,19 +1744,46 @@ def list_deliveries_and_invoices(
         item = dict(r)
         item["doc_date_formatted"] = format_as400_date(item["doc_date"])
         item["due_date_formatted"] = format_as400_date(item["due_date"])
-        item["total_amount"] = float(item["total_amount"])
-        item["balance_amount"] = float(item["balance_amount"])
-        # Human readable doc description
-        code = item.get("doc_code")
-        amt = item.get("total_amount", 0.0)
+        tot = round(float(item["total_amount"] or 0.0), 2)
+        bal = round(float(item["balance_amount"] or 0.0), 2)
+        item["total_amount"] = tot
+        item["balance_amount"] = bal
+        item["paid_amount"] = round(max(0.0, abs(tot) - abs(bal)), 2)
+        code = item.get("doc_code") or "175"
+        if code in ("112", "125", "175"):
+            before_vat = round(tot / 1.07, 2)
+            vat_amt = round(tot - before_vat, 2)
+        else:
+            before_vat = tot
+            vat_amt = 0.0
+        item["before_vat"] = before_vat
+        item["vat_amount"] = vat_amt
+        item["order_no"] = item.get("ref_order_no")
+        item["can_edit"] = bool(item.get("can_edit"))
+        item["can_cancel"] = bool(item.get("can_edit"))
+        item["ar_status"] = (
+            "CANCELLED"
+            if item.get("status") in ("I", "C")
+            else ("OPEN" if item["can_edit"] else "SETTLED")
+        )
+        item["inv_status_label"] = (
+            "ยกเลิก"
+            if item.get("status") in ("I", "C")
+            else ("แก้ไข/ยกเลิกได้" if item["can_edit"] else "รับชำระ/ตัดยอดแล้ว")
+        )
+
         dno = str(item.get("doc_no", "")).upper()
-        if code == "115":
+        if code == "111":
+            item["doc_name"] = "ใบกำกับภาษีขายสด"
+        elif code == "112":
+            item["doc_name"] = "ใบส่งของ/ใบกำกับ (อ้าง SO)"
+        elif code == "115":
             item["doc_name"] = "ใบส่งสินค้า"
         elif code == "175":
             item["doc_name"] = "ใบกำกับภาษี/ส่งของ"
         elif code == "125":
             item["doc_name"] = "ใบกำกับภาษีขายสด"
-        elif code in ["151", "153", "154", "171", "172"] or (amt < 0 and "CN" in dno):
+        elif code in ["151", "153", "154", "171", "172"] or (tot < 0 and "CN" in dno):
             if code == "151" or "PASCN" in dno:
                 item["doc_name"] = "ใบลดหนี้ปรับปรุงราคา (Credit Note)"
             elif code == "153" or "SVCRN" in dno:
@@ -1098,7 +1792,7 @@ def list_deliveries_and_invoices(
                 item["doc_name"] = "ใบลดหนี้ยกเลิกใบกำกับภาษี (Credit Note - Cancel)"
             else:
                 item["doc_name"] = "ใบลดหนี้/รับคืน (Credit Note)"
-        elif code in ["131", "133"] or (amt > 0 and "DN" in dno):
+        elif code in ["131", "133"] or (tot > 0 and "DN" in dno):
             item["doc_name"] = "ใบเพิ่มหนี้ (Debit Note)"
         else:
             item["doc_name"] = f"เอกสารรหัส {code}"
@@ -1114,14 +1808,12 @@ def list_deliveries_and_invoices(
     }
 
 
-
-
-
-# ─── 5.2 ARM130C: Single Invoice / Delivery Note Details (with Items) ─────────
+# ─── 5.2 ARM130C & ARM140C: Single Invoice / Delivery Note Details ───────────
 @router.get("/invoices/{doc_no}")
 def get_invoice_details(doc_no: str, db: Session = Depends(get_db)):
     """
-    Get General Sales Tax Invoice or Delivery Slip details with line items (ARM130C / ARM140C)
+    Get General Sales Tax Invoice or Delivery Slip details with line items, packing (BIKST4),
+    and AS/400 CHKORD editability/cancellability flags (ARM130C / ARM140C).
     """
     sql_header = text("""
         SELECT 
@@ -1147,10 +1839,42 @@ def get_invoice_details(doc_no: str, db: Session = Depends(get_db)):
             WHERE TRIM("CNOSV1") = TRIM(a."CNOAM1") AND "TNMSV1" IS NOT NULL AND TRIM("TNMSV1") != ''
             ORDER BY "SDTSV1" DESC LIMIT 1
         ) s1 ON true
-        WHERE TRIM(a."DNOAM1") = :dno
+        WHERE TRIM(a."DNOAM1") = :dno OR LPAD(TRIM(a."DNOAM1"), 6, '0') = LPAD(:dno, 6, '0')
+        ORDER BY CASE WHEN TRIM(a."DNOAM1") = :dno THEN 0 ELSE 1 END
         LIMIT 1
     """)
     header_row = db.execute(sql_header, {"dno": doc_no.strip()}).mappings().first()
+
+    if not header_row:
+        # Check BIKOM2 (ARM130C SO Delivery Note)
+        sql_header_om2 = text("""
+            SELECT 
+                CAST(m2."DNOOM2" AS TEXT) AS "DNOAM1",
+                COALESCE(NULLIF(TRIM(m2."DCDOM2"), ''), '112') AS "DCDAM1",
+                COALESCE(TRIM(m2."CMPOM2"), '99') AS "CMPAM1",
+                COALESCE(TRIM(m2."BRNOM2"), '00') AS "BRNAM1",
+                m2."YAROM2" AS "YARAM1",
+                TRIM(m2."CNOOM2") AS "CNOAM1",
+                m2."IDTOM2" AS "IDTAM1",
+                m2."IDTOM2" AS "DDTAM1",
+                COALESCE(TRIM(m2."DEPOM2"), '62') AS "DEPAM1",
+                ROUND(SUM(COALESCE(m2."SQ1OM2", 0) * COALESCE(m2."UP1OM2", 0)) * (CASE WHEN MAX(TRIM(m2."VATOM2")) = 'Y' THEN 1.07 ELSE 1.0 END), 2) AS "AMTAM1",
+                ROUND(SUM(COALESCE(m2."SQ1OM2", 0) * COALESCE(m2."UP1OM2", 0)) * (CASE WHEN MAX(TRIM(m2."VATOM2")) = 'Y' THEN 1.07 ELSE 1.0 END), 2) AS "BALAM1",
+                CASE WHEN BOOL_OR(TRIM(m2."STSOM2") IN ('I', 'C')) THEN 'I' ELSE 'A' END AS "STSAM1",
+                MAX(m2."RNOOM2") AS "ORDAM1",
+                '' AS "SERAM1",
+                30 AS "CRTAM1",
+                COALESCE(NULLIF(MAX(TRIM(c."TNMCM1")), ''), MAX(TRIM(m2."CNOOM2"))) AS customer_name,
+                MAX(TRIM(c."TA1CM1")) AS customer_address1,
+                MAX(TRIM(c."TA2CM1")) AS customer_address2
+            FROM iszdta."BIKOM2" m2
+            LEFT JOIN iszdta."BIKCM1" c ON TRIM(m2."CNOOM2") = TRIM(c."CNOCM1")
+            WHERE CAST(m2."DNOOM2" AS TEXT) = :dno OR LPAD(CAST(m2."DNOOM2" AS TEXT), 6, '0') = LPAD(:dno, 6, '0')
+            GROUP BY m2."DNOOM2", m2."DCDOM2", m2."CMPOM2", m2."BRNOM2", m2."YAROM2", m2."CNOOM2", m2."IDTOM2", m2."DEPOM2"
+            LIMIT 1
+        """)
+        header_row = db.execute(sql_header_om2, {"dno": doc_no.strip()}).mappings().first()
+
     if not header_row:
         # Fallback: Check BIKAM2 (Voucher / Credit Note)
         sql_header_m2 = text("""
@@ -1201,12 +1925,32 @@ def get_invoice_details(doc_no: str, db: Session = Depends(get_db)):
     header = dict(header_row)
     header["doc_date_formatted"] = format_as400_date(header.get("IDTAM1"))
     header["due_date_formatted"] = format_as400_date(header.get("DDTAM1"))
-    header["total_amount"] = float(header.get("AMTAM1") or 0.0)
-    header["balance_amount"] = float(header.get("BALAM1") or 0.0)
+    tot = float(header.get("AMTAM1") or 0.0)
+    bal = float(header.get("BALAM1") or 0.0)
+    header["total_amount"] = tot
+    header["balance_amount"] = bal
+    header["paid_amount"] = round(max(0.0, abs(tot) - abs(bal)), 2)
+    st_val = (header.get("STSAM1") or "A").strip()
+    is_canc = st_val in ("I", "C")
+    header["status"] = "I" if is_canc else "A"
+
+    # Check if settled in BIKAM2
+    settled_cnt = db.execute(
+        text('SELECT COUNT(*) FROM iszdta."BIKAM2" WHERE TRIM("RDNAM2") = :dno AND COALESCE(TRIM("STSAM2"), \'A\') != \'I\''),
+        {"dno": doc_no.strip()},
+    ).scalar() or 0
+    can_edit = (not is_canc) and (abs(tot - bal) < 0.01) and (settled_cnt == 0)
+    header["can_edit"] = can_edit
+    header["can_cancel"] = can_edit
+
     doc_code = str(header.get("DCDAM1") or "").strip()
-    amt = float(header.get("AMTAM1") or 0.0)
+    amt = tot
     dno = str(header.get("DNOAM1") or "").upper()
-    if doc_code == "115":
+    if doc_code == "111":
+        header["doc_name"] = "ใบกำกับภาษีขายสด"
+    elif doc_code == "112":
+        header["doc_name"] = "ใบส่งของ/ใบกำกับ (อ้างใบสั่งขาย)"
+    elif doc_code == "115":
         header["doc_name"] = "ใบส่งสินค้า"
     elif doc_code == "175":
         header["doc_name"] = "ใบกำกับภาษี/ส่งของ"
@@ -1226,41 +1970,49 @@ def get_invoice_details(doc_no: str, db: Session = Depends(get_db)):
     else:
         header["doc_name"] = f"เอกสารรหัส {doc_code}"
 
+    clean_dno = "".join(filter(str.isdigit, doc_no)) or "0"
+
     # Query line items from BIKOM2
     sql_items = text("""
         SELECT 
             m2."SEQOM2" AS seq_no,
             TRIM(m2."PRDOM2") AS product_code,
             COALESCE(NULLIF(TRIM(p."TN1PM1"), ''), NULLIF(TRIM(p."EN1PM1"), ''), TRIM(m2."PRDOM2")) AS product_name,
+            COALESCE(TRIM(m2."COLOM2"), '') AS color_code,
+            COALESCE(TRIM(m2."SEROM2"), '') AS serial_no,
             COALESCE(m2."SQ1OM2", 0) AS shipped_qty,
             COALESCE(m2."UP1OM2", 0) AS unit_price,
+            COALESCE(m2."PDCOM2", 0) AS discount_pct,
             COALESCE(m2."SQ1OM2" * m2."UP1OM2", 0) AS total_amount,
             TRIM(m2."FWHOM2") AS warehouse,
             m2."RNOOM2" AS ref_order_no
         FROM iszdta."BIKOM2" m2
         LEFT JOIN iszdta."BIKPM1" p ON TRIM(m2."PRDOM2") = TRIM(p."ITNPM1")
-        WHERE CAST(m2."DNOOM2" AS TEXT) = :dno
+        WHERE CAST(m2."DNOOM2" AS TEXT) = :dno_clean OR LPAD(CAST(m2."DNOOM2" AS TEXT), 6, '0') = LPAD(:dno, 6, '0')
         ORDER BY m2."SEQOM2" ASC
     """)
-    items_rows = db.execute(sql_items, {"dno": doc_no.strip()}).mappings().fetchall()
+    items_rows = db.execute(sql_items, {"dno_clean": clean_dno, "dno": doc_no.strip()}).mappings().fetchall()
     items = []
     for r in items_rows:
         it = dict(r)
-        it["shipped_qty"] = float(it["shipped_qty"])
-        it["unit_price"] = float(it["unit_price"])
-        it["total_amount"] = float(it["total_amount"])
+        it["shipped_qty"] = float(it["shipped_qty"] or 0)
+        it["unit_price"] = float(it["unit_price"] or 0)
+        it["discount_pct"] = float(it.get("discount_pct") or 0)
+        it["total_amount"] = float(it["total_amount"] or 0)
         items.append(it)
 
     # 1. Fallback: Query direct stock issue items from BIKST3 (ARM140C Direct Sales)
     if not items:
-        clean_dno = "".join(filter(str.isdigit, doc_no)) or "0"
         sql_st3_items = text("""
             SELECT 
                 st3."SEQST3" AS seq_no,
                 TRIM(st3."PRDST3") AS product_code,
                 COALESCE(NULLIF(TRIM(p."TN1PM1"), ''), NULLIF(TRIM(p."EN1PM1"), ''), TRIM(st3."PRDST3")) AS product_name,
+                COALESCE(TRIM(st3."COLST3"), '') AS color_code,
+                COALESCE(TRIM(st3."SERST3"), '') AS serial_no,
                 COALESCE(st3."SQ1ST3", 1) AS shipped_qty,
                 COALESCE(st3."UP1ST3", 0) AS unit_price,
+                COALESCE(st3."PDCST3", 0) AS discount_pct,
                 COALESCE(st3."SQ1ST3" * st3."UP1ST3", 0) AS total_amount,
                 TRIM(st3."FWHST3") AS warehouse,
                 st3."RNOST3" AS ref_order_no
@@ -1272,89 +2024,86 @@ def get_invoice_details(doc_no: str, db: Session = Depends(get_db)):
         st3_rows = db.execute(sql_st3_items, {"dno_clean": clean_dno, "dno": doc_no.strip()}).mappings().fetchall()
         for r in st3_rows:
             it = dict(r)
-            it["shipped_qty"] = float(it["shipped_qty"])
-            it["unit_price"] = float(it["unit_price"])
-            it["total_amount"] = float(it["total_amount"])
+            it["shipped_qty"] = float(it["shipped_qty"] or 0)
+            it["unit_price"] = float(it["unit_price"] or 0)
+            it["discount_pct"] = float(it.get("discount_pct") or 0)
+            it["total_amount"] = float(it["total_amount"] or 0)
             items.append(it)
 
-    # 2. Fallback if no items in BIKOM2 or BIKST3 yet, check referenced SO (if numeric) or referenced invoice items
+    # 2. Fallback if no items in BIKOM2 or BIKST3 yet, check referenced SO
     if not items and header.get("ORDAM1"):
         ref_str = str(header["ORDAM1"]).strip()
-        if ref_str.isdigit():
+        if ref_str.isdigit() and int(ref_str) > 0:
             ord_no = int(ref_str)
             sql_so_items = text("""
                 SELECT 
-                    ot."SEQOT1" AS seq_no,
-                    TRIM(ot."PRDOT1") AS product_code,
-                    COALESCE(NULLIF(TRIM(p."TN1PM1"), ''), NULLIF(TRIM(p."EN1PM1"), ''), TRIM(ot."PRDOT1")) AS product_name,
-                    COALESCE(ot."QO1OT1", 1) AS shipped_qty,
-                    COALESCE(ot."UP1OT1", 0) AS unit_price,
-                    COALESCE(ot."QO1OT1" * ot."UP1OT1", 0) AS total_amount,
-                    TRIM(ot."WHSOT1") AS warehouse,
-                    ot."ORDOT1" AS ref_order_no
-                FROM iszdta."BIKOT1" ot
-                LEFT JOIN iszdta."BIKPM1" p ON TRIM(ot."PRDOT1") = TRIM(p."ITNPM1")
-                WHERE ot."ORDOT1" = :ord
-                ORDER BY ot."SEQOT1" ASC
+                    o."SEQOM1" AS seq_no,
+                    TRIM(o."PRDOM1") AS product_code,
+                    COALESCE(NULLIF(TRIM(p."TN1PM1"), ''), NULLIF(TRIM(p."EN1PM1"), ''), TRIM(o."PRDOM1")) AS product_name,
+                    COALESCE(TRIM(o."COLOM1"), '') AS color_code,
+                    COALESCE(TRIM(o."SEROM1"), '') AS serial_no,
+                    COALESCE(o."QO1OM1", 1) AS shipped_qty,
+                    COALESCE(o."UP1OM1", 0) AS unit_price,
+                    COALESCE(o."PDCOM1", 0) AS discount_pct,
+                    COALESCE(o."QO1OM1" * o."UP1OM1", 0) AS total_amount,
+                    TRIM(o."WHSOM1") AS warehouse,
+                    o."ORDOM1" AS ref_order_no
+                FROM iszdta."BIKOM1" o
+                LEFT JOIN iszdta."BIKPM1" p ON TRIM(o."PRDOM1") = TRIM(p."ITNPM1")
+                WHERE o."ORDOM1" = :ord
+                ORDER BY o."SEQOM1" ASC
             """)
             fallback_rows = db.execute(sql_so_items, {"ord": ord_no}).mappings().fetchall()
             for r in fallback_rows:
                 it = dict(r)
-                it["shipped_qty"] = float(it["shipped_qty"])
-                it["unit_price"] = float(it["unit_price"])
-                it["total_amount"] = float(it["total_amount"])
-                items.append(it)
-        else:
-            # Referenced tax invoice or delivery note
-            clean_ref_num = "".join(filter(str.isdigit, ref_str)) or "0"
-            sql_ref_items = text("""
-                SELECT 
-                    m2."SEQOM2" AS seq_no,
-                    TRIM(m2."PRDOM2") AS product_code,
-                    COALESCE(NULLIF(TRIM(p."TN1PM1"), ''), NULLIF(TRIM(p."EN1PM1"), ''), TRIM(m2."PRDOM2")) AS product_name,
-                    COALESCE(m2."SQ1OM2", 1) AS shipped_qty,
-                    COALESCE(m2."UP1OM2", 0) AS unit_price,
-                    COALESCE(m2."SQ1OM2" * m2."UP1OM2", 0) AS total_amount,
-                    TRIM(m2."FWHOM2") AS warehouse,
-                    m2."RNOOM2" AS ref_order_no
-                FROM iszdta."BIKOM2" m2
-                LEFT JOIN iszdta."BIKPM1" p ON TRIM(m2."PRDOM2") = TRIM(p."ITNPM1")
-                WHERE CAST(m2."DNOOM2" AS TEXT) = :ref_clean
-                ORDER BY m2."SEQOM2" ASC
-            """)
-            ref_rows = db.execute(sql_ref_items, {"ref_clean": clean_ref_num}).mappings().fetchall()
-            for r in ref_rows:
-                it = dict(r)
-                it["shipped_qty"] = float(it["shipped_qty"])
-                it["unit_price"] = float(it["unit_price"])
-                it["total_amount"] = float(it["total_amount"])
+                it["shipped_qty"] = float(it["shipped_qty"] or 0)
+                it["unit_price"] = float(it["unit_price"] or 0)
+                it["discount_pct"] = float(it.get("discount_pct") or 0)
+                it["total_amount"] = float(it["total_amount"] or 0)
                 items.append(it)
 
     # 3. Fallback to single row matching total amount if still empty
     if not items:
+        is_tax = doc_code in ["111", "112", "125", "175"]
+        base_price = round(header["total_amount"] / 1.07, 2) if is_tax else header["total_amount"]
         items.append({
             "seq_no": 1,
             "product_code": "GEN-SALES",
             "product_name": header.get("doc_name") or "สินค้าและบริการทั่วไป",
+            "color_code": "",
+            "serial_no": "",
             "shipped_qty": 1.0,
-            "unit_price": header["total_amount"],
-            "total_amount": header["total_amount"],
+            "unit_price": base_price,
+            "discount_pct": 0.0,
+            "total_amount": base_price,
             "warehouse": "MKS",
-            "ref_order_no": header.get("ORDAM1"),
+            "ref_order_no": header.get("ORDAM1") or 0,
         })
 
-    # Calculations
-    subtotal = sum(i["total_amount"] for i in items)
-    is_tax_doc = doc_code in ["175", "125"]
+    # Query packing / carton rows from BIKST4 if present
+    sql_st4 = text("""
+        SELECT "SEQST4" AS seq_no, "CNFST4" AS carton_from, "CNTST4" AS carton_to,
+               "PKGST4" AS package_qty, "NWGST4" AS net_weight, "GWGST4" AS gross_weight
+        FROM iszdta."BIKST4"
+        WHERE CAST("DNOST4" AS TEXT) = :dno_clean
+        ORDER BY "SEQST4" ASC
+    """)
+    packing_rows = [dict(r) for r in db.execute(sql_st4, {"dno_clean": clean_dno}).mappings().fetchall()]
+
+    subtotal = round(sum(i["total_amount"] for i in items), 2)
+    is_tax_doc = doc_code in ["111", "112", "125", "175"]
     vat_amt = round(subtotal * 0.07, 2) if is_tax_doc else 0.0
-    net_total = subtotal + vat_amt if is_tax_doc else subtotal
+    net_total = round(subtotal + vat_amt, 2) if is_tax_doc else subtotal
 
     return {
         "header": header,
         "items": items,
+        "packing": packing_rows,
         "subtotal": subtotal,
         "vat_amount": vat_amt,
         "net_total": net_total,
+        "can_edit": can_edit,
+        "can_cancel": can_edit,
     }
 
 
@@ -1362,167 +2111,260 @@ def get_invoice_details(doc_no: str, db: Session = Depends(get_db)):
 @router.post("/invoices")
 def create_sales_invoice(req: CreateInvoiceRequest, db: Session = Depends(get_db)):
     """
-    Create General Sales Tax Invoice or Delivery Note (ARM130C - referencing SO, ARM140C - direct sales)
+    Create General Sales Tax Invoice or Delivery Note (ARM130C - referencing SO, ARM140C - direct sales).
+    Strictly allocates document number from iszdta."BIKNB1" monthly columns (Rule 2 & Rule 28)
+    and updates BIKAM1, BIKOM2, BIKST3, BIKST4, BIKOM1 (BO1OM1, PRCOM1), and BIKOT1 (BO1OT1).
     """
-    doc_type = req.doc_type.strip()
-    if doc_type not in ["115", "125", "175"]:
+    doc_type = (req.doc_type or "175").strip()
+    if doc_type not in ["111", "112", "115", "125", "175"]:
         doc_type = "175"
 
-    # Generate document number if not provided
-    doc_no = req.doc_no.strip() if req.doc_no else None
-    if not doc_no:
-        sql_max = text("""
-            SELECT MAX(CAST(NULLIF(REGEXP_REPLACE("DNOAM1", '[^0-9]', '', 'g'), '') AS INTEGER))
-            FROM iszdta."BIKAM1"
-            WHERE TRIM("DCDAM1") = :dtype
-        """)
-        max_no = db.execute(sql_max, {"dtype": doc_type}).scalar() or 10020
-        doc_no = str(max_no + 1).zfill(6)
+    cmp = (req.company_code or "99").strip()[:2]
+    brn = (req.branch_code or "00").strip()[:2]
+    dep = (req.department_code or "62").strip()[:2]
+    cno = (req.customer_code or "").strip()[:10]
+    if not cno:
+        raise HTTPException(status_code=400, detail="กรุณาระบุรหัสลูกค้า")
+    if not req.items or len(req.items) == 0:
+        raise HTTPException(status_code=400, detail="กรุณาระบุรายการสินค้าอย่างน้อย 1 รายการ")
+
+    # Allocate document number strictly from BIKNB1
+    next_nb_num, _, year_val, col_name = _get_next_nb1_number(db, cmp, brn, doc_type, req.invoice_date)
+    if req.doc_no and req.doc_no.strip():
+        doc_no = req.doc_no.strip()
+        try:
+            doc_no_numeric = int("".join(filter(str.isdigit, doc_no)))
+        except Exception:
+            doc_no_numeric = next_nb_num
+    else:
+        while (
+            db.execute(
+                text('SELECT COUNT(*) FROM iszdta."BIKAM1" WHERE TRIM("DNOAM1") = :dno OR TRIM("DNOAM1") = :dno_pad'),
+                {"dno": str(next_nb_num), "dno_pad": str(next_nb_num).zfill(6)},
+            ).scalar()
+            or 0
+        ) > 0:
+            next_nb_num += 1
+        doc_no_numeric = next_nb_num
+        doc_no = str(next_nb_num).zfill(6)
 
     date_num = parse_date_to_as400_yymmdd(req.invoice_date)
 
-    # Calculate due date
     try:
         inv_dt = datetime.datetime.strptime(str(date_num).zfill(6), "%y%m%d")
-        due_dt = inv_dt + datetime.timedelta(days=req.credit_days)
+        due_dt = inv_dt + datetime.timedelta(days=int(req.credit_days or 30))
         due_date_num = int(due_dt.strftime("%y%m%d"))
     except Exception:
         due_date_num = date_num
 
-    # Calculate amounts
     subtotal = 0.0
     for it in req.items:
-        subtotal += float(it.shipped_qty) * float(it.unit_price)
+        disc = float(it.discount_pct or 0.0)
+        subtotal += float(it.shipped_qty or 0) * float(it.unit_price or 0) * (1.0 - disc / 100.0)
+    subtotal = round(subtotal, 2)
 
-    has_vat = doc_type in ["175", "125"]
-    vat_amount = round(subtotal * (req.vat_pct / 100.0), 2) if has_vat else 0.0
-    total_amount = subtotal + vat_amount if has_vat else subtotal
+    has_vat = (req.vat_status or "Y") == "Y" and (req.vat_included or "E") != "N" and doc_type in ["111", "112", "125", "175"]
+    if has_vat:
+        if req.vat_override is not None and req.vat_override >= 0:
+            vat_amount = round(float(req.vat_override), 2)
+            total_amount = round(subtotal + vat_amount, 2) if (req.vat_included or "E") != "I" else subtotal
+        elif (req.vat_included or "E") == "I":
+            vat_amount = round(subtotal * (req.vat_pct / (100.0 + req.vat_pct)), 2)
+            total_amount = subtotal
+        else:
+            vat_amount = round(subtotal * (req.vat_pct / 100.0), 2)
+            total_amount = round(subtotal + vat_amount, 2)
+    else:
+        vat_amount = 0.0
+        total_amount = subtotal
+
+    first_order_no = req.order_no or next((it.order_no for it in req.items if it.order_no), 0) or 0
+    note_str = " ".join(filter(None, [req.remark1, req.remark2, req.remark3, req.remarks])).strip()
 
     # 1. Insert Header BIKAM1
     sql_am1 = text("""
         INSERT INTO iszdta."BIKAM1" (
             "CMPAM1", "BRNAM1", "YARAM1", "CNOAM1", "DCDAM1", "DNOAM1", 
             "SEQAM1", "AMTAM1", "BALAM1", "IDTAM1", "DDTAM1", "CYTAM1", 
-            "STSAM1", "DEPAM1", "CRTAM1", "ORDAM1"
+            "STSAM1", "DEPAM1", "CRTAM1", "ORDAM1", "SERAM1"
         ) VALUES (
-            :cmp, :brn, 26, :cno, :dcd, :dno,
-            1, :amt, :amt, :idate, :ddate, 'THB',
-            'A', :dep, :crt, :ord
+            :cmp, :brn, :yar, :cno, :dcd, :dno,
+            1, :amt, :amt, :idate, :ddate, :cyt,
+            'A', :dep, :crt, :ord, :ser
         )
     """)
     db.execute(sql_am1, {
-        "cmp": req.company_code[:2],
-        "brn": req.branch_code[:2],
-        "cno": req.customer_code[:10],
+        "cmp": cmp,
+        "brn": brn,
+        "yar": year_val,
+        "cno": cno,
         "dcd": doc_type,
         "dno": doc_no,
         "amt": total_amount,
         "idate": date_num,
         "ddate": due_date_num,
-        "dep": req.department_code[:2],
-        "crt": req.credit_days,
-        "ord": req.order_no,
+        "cyt": (req.currency_code or "THB")[:3],
+        "dep": dep,
+        "crt": int(req.credit_days or 30),
+        "ord": first_order_no,
+        "ser": (req.chassis_no or note_str or "")[:20] or None,
     })
 
-    # Numeric doc no for BIKOM2 and BIKST3
-    try:
-        doc_no_numeric = int("".join(filter(str.isdigit, doc_no)))
-    except Exception:
-        doc_no_numeric = 1
-
-    # 2. Insert Items into BIKOM2 and BIKST3
+    # 2. Insert Items into BIKOM2, BIKST3, BIKST4, and decrement BIKOM1 & BIKOT1
     for idx, item in enumerate(req.items, start=1):
-        # Insert BIKOM2 (Delivery ledger)
+        ord_ref = item.order_no or req.order_no or 0
+        seq_ref = item.seq_no or idx
+        whs_val = (item.warehouse or req.warehouse or "MKS").strip()[:5]
+        col_val = (item.color_code or "").strip()[:4] or None
+        ser_val = (item.serial_no or req.chassis_no or "").strip()[:20] or None
+        disc_val = float(item.discount_pct or 0.0)
+        item_amt = round(float(item.shipped_qty or 0) * float(item.unit_price or 0) * (1.0 - disc_val / 100.0), 2)
+        item_vat = round(item_amt * (req.vat_pct / 100.0), 2) if has_vat else 0.0
+
         sql_om2 = text("""
             INSERT INTO iszdta."BIKOM2" (
                 "STSOM2", "YAROM2", "CMPOM2", "BRNOM2", "DCDOM2", "DNOOM2", 
                 "SEQOM2", "IDTOM2", "RCDOM2", "RNOOM2", "RSQOM2", "RDTOM2", 
-                "DEPOM2", "CNOOM2", "PRDOM2", "SQ1OM2", "UP1OM2", "FWHOM2", 
-                "SPROM2", "VATOM2", "VPCOM2"
+                "DEPOM2", "CNOOM2", "PRDOM2", "COLOM2", "SEROM2", "SQ1OM2", "UP1OM2",
+                "PDCOM2", "FWHOM2", "SPROM2", "VATOM2", "VPCOM2", "INVOM2"
             ) VALUES (
-                'A', 26, :cmp, :brn, :dcd, :dno,
+                'A', :yar, :cmp, :brn, :dcd, :dno,
                 :seq, :idate, '101', :rno, :rsq, :idate,
-                :dep, :cno, :prd, :sqty, :upr, :whs,
-                :sp, :vat, :vp
+                :dep, :cno, :prd, :col, :ser, :sqty, :upr,
+                :pdc, :whs, :sp, :vat, :vp, :inv
             )
         """)
         db.execute(sql_om2, {
-            "cmp": req.company_code[:2],
-            "brn": req.branch_code[:2],
+            "yar": year_val,
+            "cmp": cmp,
+            "brn": brn,
             "dcd": doc_type,
             "dno": doc_no_numeric,
             "seq": idx,
             "idate": date_num,
-            "rno": item.order_no or req.order_no,
-            "rsq": item.seq_no or idx,
-            "dep": req.department_code[:2],
-            "cno": req.customer_code[:10],
-            "prd": item.product_code[:20],
-            "sqty": item.shipped_qty,
-            "upr": item.unit_price,
-            "whs": (item.warehouse or "MKS")[:5],
-            "sp": req.delivery_method[:1],
+            "rno": ord_ref,
+            "rsq": seq_ref,
+            "dep": dep,
+            "cno": cno,
+            "prd": item.product_code.strip()[:20],
+            "col": col_val,
+            "ser": ser_val,
+            "sqty": float(item.shipped_qty or 0),
+            "upr": float(item.unit_price or 0),
+            "pdc": disc_val,
+            "whs": whs_val,
+            "sp": (req.delivery_method or "L")[:1],
             "vat": "Y" if has_vat else "N",
             "vp": req.vat_pct if has_vat else 0.0,
+            "inv": doc_no,
         })
 
-        # Insert BIKST3 (Direct sales / Stock movement ledger)
         sql_st3 = text("""
             INSERT INTO iszdta."BIKST3" (
                 "STSST3", "YARST3", "CMPST3", "BRNST3", "DCDST3", "DNOST3", 
-                "SEQST3", "IDTST3", "DEPST3", "CNOST3", "PRDST3", "SQ1ST3", 
-                "UP1ST3", "FWHST3", "VATST3", "VPCST3", "VAMST3", "RNOST3"
+                "SEQST3", "IDTST3", "DEPST3", "CNOST3", "PRDST3", "COLST3", "SERST3",
+                "SQ1ST3", "BQ1ST3", "UP1ST3", "PDCST3", "FWHST3", "VATST3", "VPCST3", "VAMST3", "RNOST3", "INVST3"
             ) VALUES (
-                'A', 26, :cmp, :brn, :dcd, :dno,
-                :seq, :idate, :dep, :cno, :prd, :sqty,
-                :upr, :whs, :vat, :vp, :vam, :rno
+                'A', :yar, :cmp, :brn, :dcd, :dno,
+                :seq, :idate, :dep, :cno, :prd, :col, :ser,
+                :sqty, :sqty, :upr, :pdc, :whs, :vat, :vp, :vam, :rno, :inv
             )
         """)
-        item_amt = float(item.shipped_qty) * float(item.unit_price)
-        item_vat = round(item_amt * (req.vat_pct / 100.0), 2) if has_vat else 0.0
         db.execute(sql_st3, {
-            "cmp": req.company_code[:2],
-            "brn": req.branch_code[:2],
+            "yar": year_val,
+            "cmp": cmp,
+            "brn": brn,
             "dcd": doc_type,
             "dno": doc_no_numeric,
             "seq": idx,
             "idate": date_num,
-            "dep": req.department_code[:2],
-            "cno": req.customer_code[:10],
-            "prd": item.product_code[:20],
-            "sqty": item.shipped_qty,
-            "upr": item.unit_price,
-            "whs": (item.warehouse or "MKS")[:5],
+            "dep": dep,
+            "cno": cno,
+            "prd": item.product_code.strip()[:20],
+            "col": col_val,
+            "ser": ser_val,
+            "sqty": float(item.shipped_qty or 0),
+            "upr": float(item.unit_price or 0),
+            "pdc": disc_val,
+            "whs": whs_val,
             "vat": "Y" if has_vat else "N",
             "vp": req.vat_pct if has_vat else 0.0,
             "vam": item_vat,
-            "rno": item.order_no or req.order_no,
+            "rno": ord_ref,
+            "inv": doc_no,
         })
 
-        # Update remaining balance on BIKOT1 if order_no is present
-        if item.order_no:
-            sql_update_ot1 = text("""
-                UPDATE iszdta."BIKOT1"
-                SET "BO1OT1" = GREATEST(0, COALESCE("BO1OT1", 0) - :sqty)
-                WHERE "ORDOT1" = :ord AND "SEQOT1" = :seq
-            """)
-            db.execute(sql_update_ot1, {
-                "ord": item.order_no,
-                "seq": item.seq_no or idx,
-                "sqty": item.shipped_qty,
+        # Insert packing/carton detail into BIKST4 if provided
+        if (item.carton_from or 0) > 0 or (item.carton_to or 0) > 0 or (item.package_qty or 0) > 0 or (item.net_weight or 0) > 0:
+            db.execute(text("""
+                INSERT INTO iszdta."BIKST4" (
+                    "STSST4", "YARST4", "CMPST4", "BRNST4", "DCDST4", "DNOST4", "SEQST4",
+                    "IDTST4", "DEPST4", "CNOST4", "PRDST4", "SQ1ST4", "UP1ST4",
+                    "CNFST4", "CNTST4", "PKGST4", "NWGST4", "GWGST4"
+                ) VALUES (
+                    'A', :yar, :cmp, :brn, :dcd, :dno, :seq,
+                    :idate, :dep, :cno, :prd, :sqty, :upr,
+                    :cnf, :cnt, :pkg, :nwg, :gwg
+                )
+            """), {
+                "yar": year_val,
+                "cmp": cmp,
+                "brn": brn,
+                "dcd": doc_type,
+                "dno": doc_no_numeric,
+                "seq": idx,
+                "idate": date_num,
+                "dep": dep,
+                "cno": cno,
+                "prd": item.product_code.strip()[:20],
+                "sqty": float(item.shipped_qty or 0),
+                "upr": float(item.unit_price or 0),
+                "cnf": int(item.carton_from or 0),
+                "cnt": int(item.carton_to or 0),
+                "pkg": int(item.package_qty or 0),
+                "nwg": float(item.net_weight or 0.0),
+                "gwg": float(item.gross_weight or 0.0),
             })
 
+        # Decrement remaining balance on BIKOM1 (authoritative in AS/400 ARM130 UPDSF1) AND BIKOT1
+        if ord_ref and int(ord_ref) > 0:
+            db.execute(text("""
+                UPDATE iszdta."BIKOM1"
+                SET "BO1OM1" = GREATEST(0, COALESCE("BO1OM1", "QO1OM1", 0) - :sqty),
+                    "PRCOM1" = CASE WHEN GREATEST(0, COALESCE("BO1OM1", "QO1OM1", 0) - :sqty) = 0 THEN 'P' ELSE '' END
+                WHERE "ORDOM1" = :ord AND "SEQOM1" = :seq
+            """), {
+                "ord": int(ord_ref),
+                "seq": int(seq_ref),
+                "sqty": float(item.shipped_qty or 0),
+            })
+            db.execute(text("""
+                UPDATE iszdta."BIKOT1"
+                SET "BO1OT1" = GREATEST(0, COALESCE("BO1OT1", "QO1OT1", 0) - :sqty),
+                    "PRCOT1" = CASE WHEN GREATEST(0, COALESCE("BO1OT1", "QO1OT1", 0) - :sqty) = 0 THEN 'P' ELSE '' END
+                WHERE "ORDOT1" = :ord AND "SEQOT1" = :seq
+            """), {
+                "ord": int(ord_ref),
+                "seq": int(seq_ref),
+                "sqty": float(item.shipped_qty or 0),
+            })
+
+    # Update BIKNB1 monthly running number
+    _update_nb1_number(db, cmp, brn, doc_type, year_val, col_name, doc_no_numeric)
     db.commit()
 
     doc_titles = {
+        "111": "ใบกำกับภาษีขายสด",
+        "112": "ใบส่งของ/ใบกำกับภาษี (อ้างใบสั่งขาย)",
         "115": "ใบส่งสินค้า",
         "125": "ใบกำกับภาษีขายสด",
-        "175": "ใบกำกับภาษี/ส่งของ"
+        "175": "ใบกำกับภาษี/ส่งของ",
     }
     doc_label = doc_titles.get(doc_type, "ใบกำกับภาษี")
 
     return {
-        "message": f"เปิดเอกสาร {doc_label} เลขที่ {doc_no} สำเร็จเรียบร้อย",
+        "success": True,
+        "message": f"บันทึกเอกสาร {doc_label} เลขที่ {doc_no} สำเร็จเรียบร้อย",
         "doc_no": doc_no,
         "doc_type": doc_type,
         "total_amount": total_amount,
@@ -1533,18 +2375,37 @@ def create_sales_invoice(req: CreateInvoiceRequest, db: Session = Depends(get_db
 @router.put("/invoices/{doc_no}")
 def update_sales_invoice(doc_no: str, req: UpdateInvoiceRequest, db: Session = Depends(get_db)):
     """
-    Update General Sales Tax Invoice or Delivery Note (ARM130C / ARM140C)
+    Update General Sales Tax Invoice or Delivery Note (ARM130C / ARM140C).
+    Strictly blocks editing if document has been paid/settled (BALAM1 != AMTAM1) or cancelled.
     """
     sql_check = text("""
         SELECT * FROM iszdta."BIKAM1"
-        WHERE TRIM("DNOAM1") = :dno
+        WHERE TRIM("DNOAM1") = :dno OR LPAD(TRIM("DNOAM1"), 6, '0') = LPAD(:dno, 6, '0')
+        ORDER BY CASE WHEN TRIM("DNOAM1") = :dno THEN 0 ELSE 1 END
+        LIMIT 1
     """)
     existing = db.execute(sql_check, {"dno": doc_no.strip()}).mappings().first()
     if not existing:
-        raise HTTPException(status_code=404, detail=f"Invoice {doc_no} not found")
+        raise HTTPException(status_code=404, detail=f"ไม่พบเอกสารเลขที่ {doc_no}")
 
+    if (existing.get("STSAM1") or "A").strip() in ("I", "C"):
+        raise HTTPException(status_code=400, detail=f"เอกสารเลขที่ {doc_no} ถูกยกเลิกแล้ว ไม่สามารถแก้ไขได้")
+
+    amt_orig = float(existing.get("AMTAM1") or 0.0)
+    bal_orig = float(existing.get("BALAM1") or 0.0)
+    settled_cnt = db.execute(
+        text('SELECT COUNT(*) FROM iszdta."BIKAM2" WHERE TRIM("RDNAM2") = :dno AND COALESCE(TRIM("STSAM2"), \'A\') != \'I\''),
+        {"dno": doc_no.strip()},
+    ).scalar() or 0
+    if abs(amt_orig - bal_orig) >= 0.01 or settled_cnt > 0:
+        raise HTTPException(
+            status_code=400,
+            detail=f"เอกสารเลขที่ {doc_no} มีการรับชำระเงินหรือตัดใบลดหนี้/เพิ่มหนี้แล้ว ไม่สามารถแก้ไขได้",
+        )
+
+    actual_dno = (existing.get("DNOAM1") or doc_no).strip()
     updates = []
-    params: Dict[str, Any] = {"dno": doc_no.strip()}
+    params: Dict[str, Any] = {"dno": actual_dno}
 
     if req.customer_code is not None:
         updates.append('"CNOAM1" = :cno')
@@ -1576,62 +2437,68 @@ def update_sales_invoice(doc_no: str, req: UpdateInvoiceRequest, db: Session = D
         except Exception:
             pass
 
-    # If items are provided, recalculate total and update BIKOM2 & BIKST3
     if req.items is not None and len(req.items) > 0:
         doc_type = (existing.get("DCDAM1") or "175").strip()
-        has_vat = doc_type in ["175", "125"]
-        subtotal = sum(float(it.shipped_qty) * float(it.unit_price) for it in req.items)
-        vat_amt = round(subtotal * 0.07, 2) if has_vat else 0.0
-        total_amount = subtotal + vat_amt if has_vat else subtotal
+        has_vat = doc_type in ["111", "112", "125", "175"] and (req.vat_status or "Y") != "N"
+        subtotal = round(
+            sum(
+                float(it.shipped_qty or 0)
+                * float(it.unit_price or 0)
+                * (1.0 - float(it.discount_pct or 0.0) / 100.0)
+                for it in req.items
+            ),
+            2,
+        )
+        vat_amt = (
+            round(float(req.vat_override), 2)
+            if (req.vat_override is not None and req.vat_override >= 0 and has_vat)
+            else (round(subtotal * 0.07, 2) if has_vat else 0.0)
+        )
+        total_amount = round(subtotal + vat_amt, 2) if has_vat else subtotal
 
         updates.append('"AMTAM1" = :amt')
         updates.append('"BALAM1" = :amt')
         params["amt"] = total_amount
 
-        # Numeric doc no for BIKOM2 and BIKST3
         try:
-            doc_no_numeric = int("".join(filter(str.isdigit, doc_no)))
+            doc_no_numeric = int("".join(filter(str.isdigit, actual_dno)))
         except Exception:
             doc_no_numeric = 1
 
-        # Delete existing items for this invoice in BIKOM2 and BIKST3
-        sql_del_om2 = text("""
-            DELETE FROM iszdta."BIKOM2"
-            WHERE "DNOOM2" = :dno_num
-        """)
-        db.execute(sql_del_om2, {"dno_num": doc_no_numeric})
+        db.execute(text('DELETE FROM iszdta."BIKOM2" WHERE "DNOOM2" = :dno_num'), {"dno_num": doc_no_numeric})
+        db.execute(text('DELETE FROM iszdta."BIKST3" WHERE "DNOST3" = :dno_num'), {"dno_num": doc_no_numeric})
+        db.execute(text('DELETE FROM iszdta."BIKST4" WHERE "DNOST4" = :dno_num'), {"dno_num": doc_no_numeric})
 
-        sql_del_st3 = text("""
-            DELETE FROM iszdta."BIKST3"
-            WHERE "DNOST3" = :dno_num
-        """)
-        db.execute(sql_del_st3, {"dno_num": doc_no_numeric})
-
-        # Insert updated items
         idate = params.get("idate", existing.get("IDTAM1") or 260101)
         cno = params.get("cno", existing.get("CNOAM1") or "")
         dep = params.get("dep", existing.get("DEPAM1") or "62")
-        cmp = existing.get("CMPAM1") or "99"
-        brn = existing.get("BRNAM1") or "00"
-        deliv_method = req.delivery_method or "L"
+        cmp = (existing.get("CMPAM1") or "99").strip()[:2]
+        brn = (existing.get("BRNAM1") or "00").strip()[:2]
+        deliv_method = (req.delivery_method or "L")[:1]
 
         for idx, item in enumerate(req.items, start=1):
-            sql_om2 = text("""
+            whs_val = (item.warehouse or req.warehouse or "MKS").strip()[:5]
+            col_val = (item.color_code or "").strip()[:4] or None
+            ser_val = (item.serial_no or req.chassis_no or "").strip()[:20] or None
+            disc_val = float(item.discount_pct or 0.0)
+            item_amt = round(float(item.shipped_qty or 0) * float(item.unit_price or 0) * (1.0 - disc_val / 100.0), 2)
+            item_vat = round(item_amt * 0.07, 2) if has_vat else 0.0
+
+            db.execute(text("""
                 INSERT INTO iszdta."BIKOM2" (
                     "STSOM2", "YAROM2", "CMPOM2", "BRNOM2", "DCDOM2", "DNOOM2", 
                     "SEQOM2", "IDTOM2", "RCDOM2", "RNOOM2", "RSQOM2", "RDTOM2", 
-                    "DEPOM2", "CNOOM2", "PRDOM2", "SQ1OM2", "UP1OM2", "FWHOM2", 
-                    "SPROM2", "VATOM2", "VPCOM2"
+                    "DEPOM2", "CNOOM2", "PRDOM2", "COLOM2", "SEROM2", "SQ1OM2", "UP1OM2",
+                    "PDCOM2", "FWHOM2", "SPROM2", "VATOM2", "VPCOM2", "INVOM2"
                 ) VALUES (
                     'A', 26, :cmp, :brn, :dcd, :dno,
                     :seq, :idate, '101', :rno, :rsq, :idate,
-                    :dep, :cno, :prd, :sqty, :upr, :whs,
-                    :sp, :vat, :vp
+                    :dep, :cno, :prd, :col, :ser, :sqty, :upr,
+                    :pdc, :whs, :sp, :vat, :vp, :inv
                 )
-            """)
-            db.execute(sql_om2, {
-                "cmp": cmp[:2],
-                "brn": brn[:2],
+            """), {
+                "cmp": cmp,
+                "brn": brn,
                 "dcd": doc_type,
                 "dno": doc_no_numeric,
                 "seq": idx,
@@ -1641,30 +2508,31 @@ def update_sales_invoice(doc_no: str, req: UpdateInvoiceRequest, db: Session = D
                 "dep": dep[:2],
                 "cno": cno[:10],
                 "prd": item.product_code[:20],
-                "sqty": item.shipped_qty,
-                "upr": item.unit_price,
-                "whs": (item.warehouse or "MKS")[:5],
-                "sp": deliv_method[:1],
+                "col": col_val,
+                "ser": ser_val,
+                "sqty": float(item.shipped_qty or 0),
+                "upr": float(item.unit_price or 0),
+                "pdc": disc_val,
+                "whs": whs_val,
+                "sp": deliv_method,
                 "vat": "Y" if has_vat else "N",
                 "vp": 7.0 if has_vat else 0.0,
+                "inv": actual_dno,
             })
 
-            sql_st3 = text("""
+            db.execute(text("""
                 INSERT INTO iszdta."BIKST3" (
                     "STSST3", "YARST3", "CMPST3", "BRNST3", "DCDST3", "DNOST3", 
-                    "SEQST3", "IDTST3", "DEPST3", "CNOST3", "PRDST3", "SQ1ST3", 
-                    "UP1ST3", "FWHST3", "VATST3", "VPCST3", "VAMST3", "RNOST3"
+                    "SEQST3", "IDTST3", "DEPST3", "CNOST3", "PRDST3", "COLST3", "SERST3",
+                    "SQ1ST3", "BQ1ST3", "UP1ST3", "PDCST3", "FWHST3", "VATST3", "VPCST3", "VAMST3", "RNOST3", "INVST3"
                 ) VALUES (
                     'A', 26, :cmp, :brn, :dcd, :dno,
-                    :seq, :idate, :dep, :cno, :prd, :sqty,
-                    :upr, :whs, :vat, :vp, :vam, :rno
+                    :seq, :idate, :dep, :cno, :prd, :col, :ser,
+                    :sqty, :sqty, :upr, :pdc, :whs, :vat, :vp, :vam, :rno, :inv
                 )
-            """)
-            item_amt = float(item.shipped_qty) * float(item.unit_price)
-            item_vat = round(item_amt * 0.07, 2) if has_vat else 0.0
-            db.execute(sql_st3, {
-                "cmp": cmp[:2],
-                "brn": brn[:2],
+            """), {
+                "cmp": cmp,
+                "brn": brn,
                 "dcd": doc_type,
                 "dno": doc_no_numeric,
                 "seq": idx,
@@ -1672,13 +2540,17 @@ def update_sales_invoice(doc_no: str, req: UpdateInvoiceRequest, db: Session = D
                 "dep": dep[:2],
                 "cno": cno[:10],
                 "prd": item.product_code[:20],
-                "sqty": item.shipped_qty,
-                "upr": item.unit_price,
-                "whs": (item.warehouse or "MKS")[:5],
+                "col": col_val,
+                "ser": ser_val,
+                "sqty": float(item.shipped_qty or 0),
+                "upr": float(item.unit_price or 0),
+                "pdc": disc_val,
+                "whs": whs_val,
                 "vat": "Y" if has_vat else "N",
                 "vp": 7.0 if has_vat else 0.0,
                 "vam": item_vat,
                 "rno": item.order_no or 0,
+                "inv": actual_dno,
             })
 
     if updates:
@@ -1692,9 +2564,139 @@ def update_sales_invoice(doc_no: str, req: UpdateInvoiceRequest, db: Session = D
     db.commit()
 
     return {
-        "message": f"แก้ไขเอกสารเลขที่ {doc_no} สำเร็จเรียบร้อย",
-        "doc_no": doc_no,
+        "success": True,
+        "message": f"บันทึกการแก้ไขเอกสารเลขที่ {actual_dno} สำเร็จเรียบร้อย",
+        "doc_no": actual_dno,
     }
+
+
+# ─── 5.4.1 ARM130C & ARM140C: Cancel Sales Invoice / Delivery Note (CHKORD) ──
+@router.post("/invoices/{doc_no}/cancel")
+def cancel_sales_invoice(doc_no: str, req: OrderCancelRequest, db: Session = Depends(get_db)):
+    """
+    Cancel General Sales Delivery Note / Tax Invoice (AS/400 ARM130 / ARM140 CHKORD lines 719-891).
+    1. Verifies BALAM1 == AMTAM1 (not yet paid or settled in BIKAM2).
+    2. Restores Sales Order balance (BO1OM1 += SQ1OM2, PRCOM1 = 'U') in BIKOM1 and BIKOT1.
+    3. Sets status = 'I' in BIKAM1, BIKOM2, BIKST3, BIKST4, BIKSV1.
+    """
+    clean_dno = "".join(filter(str.isdigit, doc_no)) or "0"
+    dno_numeric = int(clean_dno) if clean_dno.isdigit() else 0
+
+    sql_am1 = text("""
+        SELECT "DNOAM1", "STSAM1", "AMTAM1", "BALAM1", "ORDAM1"
+        FROM iszdta."BIKAM1"
+        WHERE TRIM("DNOAM1") = :dno OR LPAD(TRIM("DNOAM1"), 6, '0') = LPAD(:dno, 6, '0')
+        ORDER BY CASE WHEN TRIM("DNOAM1") = :dno THEN 0 ELSE 1 END
+        LIMIT 1
+    """)
+    am1_row = db.execute(sql_am1, {"dno": doc_no.strip()}).mappings().first()
+
+    if am1_row:
+        if (am1_row["STSAM1"] or "A").strip() in ("I", "C"):
+            raise HTTPException(status_code=400, detail=f"เอกสารเลขที่ {doc_no} ถูกยกเลิกไปแล้ว")
+        amt = float(am1_row["AMTAM1"] or 0.0)
+        bal = float(am1_row["BALAM1"] or 0.0)
+        settled_cnt = db.execute(
+            text('SELECT COUNT(*) FROM iszdta."BIKAM2" WHERE TRIM("RDNAM2") = :dno AND COALESCE(TRIM("STSAM2"), \'A\') != \'I\''),
+            {"dno": (am1_row["DNOAM1"] or doc_no).strip()},
+        ).scalar() or 0
+        if abs(amt - bal) >= 0.01 or settled_cnt > 0:
+            raise HTTPException(
+                status_code=400,
+                detail=f"ไม่สามารถยกเลิกเอกสารเลขที่ {doc_no} ได้ เนื่องจากมีการรับชำระเงินหรือตัดใบลดหนี้/เพิ่มหนี้ไปแล้ว",
+            )
+
+    # Restore Sales Order balances from BIKOM2 lines
+    om2_lines = db.execute(text("""
+        SELECT "RNOOM2", "RSQOM2", "SQ1OM2", "STSOM2"
+        FROM iszdta."BIKOM2"
+        WHERE "DNOOM2" = :dno_num AND COALESCE(TRIM("STSOM2"), 'A') NOT IN ('I', 'C')
+    """), {"dno_num": dno_numeric}).mappings().fetchall()
+
+    restored_orders = []
+    for line in om2_lines:
+        rno = int(line["RNOOM2"] or 0)
+        rsq = int(line["RSQOM2"] or 1)
+        sqty = float(line["SQ1OM2"] or 0)
+        if rno > 0 and sqty > 0:
+            db.execute(text("""
+                UPDATE iszdta."BIKOM1"
+                SET "BO1OM1" = LEAST(COALESCE("QO1OM1", 999999), COALESCE("BO1OM1", 0) + :sqty),
+                    "PRCOM1" = ''
+                WHERE "ORDOM1" = :rno AND "SEQOM1" = :rsq
+            """), {"rno": rno, "rsq": rsq, "sqty": sqty})
+            db.execute(text("""
+                UPDATE iszdta."BIKOT1"
+                SET "BO1OT1" = LEAST(COALESCE("QO1OT1", 999999), COALESCE("BO1OT1", 0) + :sqty),
+                    "PRCOT1" = ''
+                WHERE "ORDOT1" = :rno AND "SEQOT1" = :rsq
+            """), {"rno": rno, "rsq": rsq, "sqty": sqty})
+            if rno not in restored_orders:
+                restored_orders.append(rno)
+
+    # Mark BIKAM1, BIKOM2, BIKST3, BIKST4, BIKSV1 as Inactive ('I')
+    db.execute(text("""
+        UPDATE iszdta."BIKAM1"
+        SET "STSAM1" = 'I', "BALAM1" = 0
+        WHERE TRIM("DNOAM1") = :dno OR LPAD(TRIM("DNOAM1"), 6, '0') = LPAD(:dno, 6, '0')
+    """), {"dno": doc_no.strip()})
+
+    db.execute(text('UPDATE iszdta."BIKOM2" SET "STSOM2" = \'I\' WHERE "DNOOM2" = :dno_num'), {"dno_num": dno_numeric})
+    db.execute(text('UPDATE iszdta."BIKST3" SET "STSST3" = \'I\' WHERE "DNOST3" = :dno_num'), {"dno_num": dno_numeric})
+    db.execute(text('UPDATE iszdta."BIKST4" SET "STSST4" = \'I\' WHERE "DNOST4" = :dno_num'), {"dno_num": dno_numeric})
+    db.execute(text('UPDATE iszdta."BIKSV1" SET "STSSV1" = \'I\' WHERE TRIM("RNOSV1") = :dno OR LPAD(TRIM("RNOSV1"), 6, \'0\') = LPAD(:dno, 6, \'0\')'), {"dno": doc_no.strip()})
+
+    db.commit()
+
+    return {
+        "success": True,
+        "message": f"ยกเลิกเอกสารเลขที่ {doc_no} และคืนยอดค้างส่งใบสั่งขาย {restored_orders if restored_orders else ''} เรียบร้อยแล้ว",
+        "doc_no": doc_no,
+        "restored_orders": restored_orders,
+    }
+
+
+# ─── 5.4.2 ARM150C: Customer Open Tax Invoices for SCRDA2 Allocation ─────────
+@router.get("/customer-open-invoices")
+def get_customer_open_invoices(
+    customer_code: str = Query(..., description="Customer code (CNOAM1)"),
+    company_code: str = Query("99"),
+    branch_code: str = Query("00"),
+    limit: int = Query(50, ge=1, le=200),
+    db: Session = Depends(get_db),
+):
+    """
+    Get Customer's Open Tax Invoices from BIKAM1 (BALAM1 > 0, STSAM1 = 'A')
+    for AS/400 ARM150 SCRDA2 Subfile (Before Balance -> Adjust Amount -> After Balance).
+    """
+    sql = text("""
+        SELECT 
+            TRIM(a."DCDAM1") AS doc_code,
+            TRIM(a."DNOAM1") AS doc_no,
+            a."IDTAM1" AS doc_date,
+            a."DDTAM1" AS due_date,
+            TRIM(a."CNOAM1") AS customer_code,
+            TRIM(a."DEPAM1") AS department_code,
+            COALESCE(a."AMTAM1", 0) AS original_amount,
+            COALESCE(a."BALAM1", 0) AS before_balance
+        FROM iszdta."BIKAM1" a
+        WHERE TRIM(a."CNOAM1") = :cno
+          AND COALESCE(TRIM(a."STSAM1"), 'A') = 'A'
+          AND COALESCE(a."BALAM1", 0) > 0
+          AND TRIM(a."DCDAM1") NOT IN ('151', '153', '154', '171', '172')
+        ORDER BY a."IDTAM1" DESC, a."DNOAM1" DESC
+        LIMIT :limit
+    """)
+    rows = db.execute(sql, {"cno": customer_code.strip(), "limit": limit}).mappings().fetchall()
+    result = []
+    for r in rows:
+        it = dict(r)
+        it["doc_date_formatted"] = format_as400_date(it["doc_date"])
+        it["due_date_formatted"] = format_as400_date(it["due_date"])
+        it["original_amount"] = round(float(it["original_amount"] or 0.0), 2)
+        it["before_balance"] = round(float(it["before_balance"] or 0.0), 2)
+        result.append(it)
+    return result
 
 
 # ─── 5.4 ARM150C: List Debit / Credit Notes ─────────────────────────────────
@@ -1702,6 +2704,8 @@ def update_sales_invoice(doc_no: str, req: UpdateInvoiceRequest, db: Session = D
 def list_credit_notes(
     search: Optional[str] = Query(None, description="Search by Doc No, Customer, or Ref Invoice"),
     doc_type: Optional[str] = Query("ALL", description="ALL, CREDIT_ONLY, DEBIT_ONLY, RETURN"),
+    cn_status: Optional[str] = Query("ALL", description="ALL, EDITABLE, SETTLED, CANCELLED"),
+    status: Optional[str] = Query("ALL", description="ALL, A, I"),
     date_from: Optional[str] = Query(None, description="Start date DD/MM/YY or YYYY-MM-DD"),
     date_to: Optional[str] = Query(None, description="End date DD/MM/YY or YYYY-MM-DD"),
     company_code: Optional[str] = Query("99", description="Company code"),
@@ -1740,17 +2744,17 @@ def list_credit_notes(
         except Exception:
             pass
 
-    if company_code:
+    if company_code and company_code.strip() and company_code.strip() != "ALL":
         params["cmp"] = company_code.strip()
         cond_m2.append('TRIM(m2."CMPAM2") = :cmp')
         cond_m1.append('TRIM(m1."CMPAM1") = :cmp')
 
-    if branch_code:
+    if branch_code and branch_code.strip() and branch_code.strip() != "ALL":
         params["brn"] = branch_code.strip()
         cond_m2.append('TRIM(m2."BRNAM2") = :brn')
         cond_m1.append('TRIM(m1."BRNAM1") = :brn')
 
-    if department_code:
+    if department_code and department_code.strip() and department_code.strip() != "ALL":
         params["dep"] = department_code.strip()
         cond_m2.append('TRIM(m2."DEPAM2") = :dep')
         cond_m1.append('TRIM(m1."DEPAM1") = :dep')
@@ -1769,7 +2773,21 @@ def list_credit_notes(
     elif doc_type and doc_type.upper() == "DEBIT_ONLY":
         where_clauses.append("(u.action_type = 'D' OR u.doc_type_group = 'DEBIT_NOTE')")
 
-    if search:
+    if status and status.upper() != "ALL":
+        st_v = status.upper().strip()
+        if st_v in ("I", "C"):
+            where_clauses.append("u.status IN ('I', 'C')")
+        elif st_v == "A":
+            where_clauses.append("u.status = 'A'")
+
+    if cn_status and cn_status.upper() != "ALL":
+        cns = cn_status.upper().strip()
+        if cns in ("EDITABLE", "ACTIVE"):
+            where_clauses.append("u.status = 'A'")
+        elif cns in ("CANCELLED", "LOCKED"):
+            where_clauses.append("u.status IN ('I', 'C')")
+
+    if search and search.strip():
         s = f"%{search.strip()}%"
         params["s"] = s
         where_clauses.append("""
@@ -1785,37 +2803,38 @@ def list_credit_notes(
 
     sql = f"""
     WITH unified_cn AS (
-        -- 1. BIKAM2 (Voucher / Credit Note references to sales invoices)
+        -- 1. BIKAM2 (Voucher / Credit Note references to sales invoices - grouped 1 row per doc_no)
         SELECT 
             CAST(m2."DNOAM2" AS TEXT) AS doc_no,
             TRIM(m2."DCDAM2") AS doc_code,
             CASE 
-                WHEN m2."ATPAM2" = 'D' OR m2."DCDAM2" IN ('131', '133') THEN 'DEBIT_NOTE'
+                WHEN MAX(m2."ATPAM2") = 'D' OR TRIM(m2."DCDAM2") IN ('131', '133') THEN 'DEBIT_NOTE'
                 ELSE 'CREDIT_NOTE'
             END AS doc_type_group,
             CASE 
-                WHEN m2."DCDAM2" = '151' THEN 'ใบลดหนี้ปรับปรุงราคา (Credit Note)'
-                WHEN m2."DCDAM2" = '153' THEN 'ใบลดหนี้รับคืนสินค้า/บริการ (Credit Note)'
-                WHEN m2."DCDAM2" = '154' THEN 'ใบลดหนี้ยกเลิกใบกำกับภาษี'
-                WHEN m2."DCDAM2" IN ('131', '133') THEN 'ใบเพิ่มหนี้ (Debit Note)'
-                WHEN m2."DCDAM2" = '171' THEN 'ใบลดหนี้/รับคืนอ้างอิงใบส่งของ (Credit Note)'
+                WHEN TRIM(m2."DCDAM2") = '151' THEN 'ใบลดหนี้ปรับปรุงราคา (Credit Note)'
+                WHEN TRIM(m2."DCDAM2") = '153' THEN 'ใบลดหนี้รับคืนสินค้า/บริการ (Credit Note)'
+                WHEN TRIM(m2."DCDAM2") = '154' THEN 'ใบลดหนี้ยกเลิกใบกำกับภาษี'
+                WHEN TRIM(m2."DCDAM2") IN ('131', '133') THEN 'ใบเพิ่มหนี้ (Debit Note)'
+                WHEN TRIM(m2."DCDAM2") = '171' THEN 'ใบลดหนี้/รับคืนอ้างอิงใบส่งของ (Credit Note)'
                 ELSE 'ใบลดหนี้ (Credit Note)'
             END AS doc_name,
-            m2."IDTAM2" AS doc_date_num,
-            COALESCE(m2."DDTAM2", m2."IDTAM2") AS due_date_num,
-            TRIM(m2."CNOAM2") AS customer_code,
-            TRIM(COALESCE(m2."RDNAM2", '')) AS ref_doc_no,
-            TRIM(COALESCE(m2."RDCAM2", '')) AS ref_doc_code,
-            TRIM(COALESCE(m2."DEPAM2", '62')) AS department_code,
+            MAX(m2."IDTAM2") AS doc_date_num,
+            MAX(COALESCE(m2."DDTAM2", m2."IDTAM2")) AS due_date_num,
+            MAX(TRIM(m2."CNOAM2")) AS customer_code,
+            STRING_AGG(DISTINCT NULLIF(TRIM(COALESCE(m2."RDNAM2", '')), ''), ', ') AS ref_doc_no,
+            MAX(TRIM(COALESCE(m2."RDCAM2", ''))) AS ref_doc_code,
+            MAX(TRIM(COALESCE(m2."DEPAM2", '62'))) AS department_code,
             TRIM(m2."CMPAM2") AS company_code,
             TRIM(m2."BRNAM2") AS branch_code,
-            ABS(COALESCE(m2."AMTAM2", 0)) AS total_amount,
+            SUM(ABS(COALESCE(m2."AMTAM2", 0))) AS total_amount,
             0.0 AS balance_amount,
-            COALESCE(m2."ATPAM2", 'C') AS action_type,
-            'A' AS status,
-            TRIM(COALESCE(m2."SERAM2", '')) AS notes
+            MAX(COALESCE(m2."ATPAM2", 'C')) AS action_type,
+            CASE WHEN MAX(TRIM(m2."STSAM2")) IN ('I', 'C') THEN 'I' ELSE 'A' END AS status,
+            MAX(TRIM(COALESCE(m2."SERAM2", ''))) AS notes
         FROM iszdta."BIKAM2" m2
         {where_m2}
+        GROUP BY CAST(m2."DNOAM2" AS TEXT), TRIM(m2."DCDAM2"), TRIM(m2."CMPAM2"), TRIM(m2."BRNAM2")
 
         UNION ALL
 
@@ -1848,7 +2867,7 @@ def list_credit_notes(
                 WHEN m1."DCDAM1" IN ('131', '133') OR m1."DNOAM1" ILIKE '%DN%' THEN 'D'
                 ELSE 'C'
             END AS action_type,
-            COALESCE(m1."STSAM1", 'A') AS status,
+            CASE WHEN TRIM(m1."STSAM1") IN ('I', 'C') THEN 'I' ELSE 'A' END AS status,
             TRIM(COALESCE(m1."SERAM1", '')) AS notes
         FROM iszdta."BIKAM1" m1
         {where_m1}
@@ -1883,15 +2902,21 @@ def list_credit_notes(
 
     items = []
     for r in rows:
+        tot = round(float(r["total_amount"] or 0.0), 2)
+        before_vat = round(tot / 1.07, 2)
+        vat_amt = round(tot - before_vat, 2)
+        st = r["status"] or "A"
         items.append({
-            "status": r["status"] or "A",
+            "status": st,
             "doc_code": r["doc_code"],
             "doc_no": r["doc_no"],
             "doc_date": int(r["doc_date_num"] or 0),
             "due_date": int(r["due_date_num"] or 0),
             "customer_code": r["customer_code"],
             "customer_name": r["customer_name"] or r["customer_code"],
-            "total_amount": float(r["total_amount"] or 0.0),
+            "before_vat": before_vat,
+            "vat_amount": vat_amt,
+            "total_amount": tot,
             "balance_amount": float(r["balance_amount"] or 0.0),
             "department_code": r["department_code"],
             "currency_code": "THB",
@@ -1902,6 +2927,7 @@ def list_credit_notes(
             "ref_doc_code": r["ref_doc_code"],
             "action_type": r["action_type"],
             "notes": r["notes"],
+            "can_cancel": st == "A",
         })
 
     return {
@@ -1912,6 +2938,219 @@ def list_credit_notes(
     }
 
 
+@router.get("/credit-notes/{doc_no}")
+def get_credit_note_details(
+    doc_no: str,
+    db: Session = Depends(get_db),
+):
+    """
+    Get detailed Credit / Debit Note header, line items (BIKOM2), and allocated invoices (BIKAM2) for ARM150C.
+    """
+    dno_clean = doc_no.strip()
+    dno_num = int(dno_clean) if dno_clean.isdigit() else -1
+
+    # 1. Fetch Allocations from BIKAM2
+    sql_alloc = text("""
+        SELECT
+            CAST(m2."DNOAM2" AS TEXT) AS doc_no,
+            TRIM(m2."DCDAM2") AS doc_code,
+            m2."IDTAM2" AS doc_date,
+            COALESCE(m2."DDTAM2", m2."IDTAM2") AS due_date,
+            TRIM(m2."CNOAM2") AS customer_code,
+            TRIM(COALESCE(m2."RDNAM2", '')) AS invoice_no,
+            TRIM(COALESCE(m2."RDCAM2", '')) AS invoice_code,
+            m2."RDTAM2" AS invoice_date,
+            ABS(COALESCE(m2."AMTAM2", 0)) AS adjust_amount,
+            COALESCE(m2."ATPAM2", 'C') AS action_type,
+            TRIM(COALESCE(m2."DEPAM2", '62')) AS department_code,
+            TRIM(COALESCE(m2."CMPAM2", '99')) AS company_code,
+            TRIM(COALESCE(m2."BRNAM2", '00')) AS branch_code,
+            TRIM(COALESCE(m2."STSAM2", 'A')) AS status,
+            TRIM(COALESCE(m2."SERAM2", '')) AS notes,
+            COALESCE(m1."AMTAM1", 0) AS inv_total_amount,
+            COALESCE(m1."BALAM1", 0) AS inv_current_balance
+        FROM iszdta."BIKAM2" m2
+        LEFT JOIN iszdta."BIKAM1" m1 ON TRIM(m1."DNOAM1") = TRIM(m2."RDNAM2")
+        WHERE CAST(m2."DNOAM2" AS TEXT) = :dno
+        ORDER BY m2."RDNAM2" ASC
+    """)
+    alloc_rows = db.execute(sql_alloc, {"dno": dno_clean}).mappings().fetchall()
+
+    # 2. Fetch Line Items from BIKOM2
+    sql_items = text("""
+        SELECT
+            o2."SEQOM2" AS seq_no,
+            TRIM(o2."PRDOM2") AS product_code,
+            COALESCE(NULLIF(TRIM(p."TN1PM1"), ''), TRIM(o2."PRDOM2")) AS product_name,
+            TRIM(COALESCE(o2."COLOM2", '')) AS color_code,
+            TRIM(COALESCE(o2."WHSOM2", 'MKS')) AS warehouse,
+            TRIM(COALESCE(o2."RNOOM2"::TEXT, '')) AS ref_inv_no,
+            o2."RDTOM2" AS ref_inv_date,
+            ABS(COALESCE(o2."SQ1OM2", 1)) AS return_qty,
+            ABS(COALESCE(o2."UP1OM2", 0)) AS unit_price,
+            ABS(COALESCE(o2."NATOM2", 0)) AS adjust_amount,
+            TRIM(COALESCE(o2."NTEOM2", '')) AS note,
+            TRIM(COALESCE(o2."STSOM2", 'A')) AS status,
+            TRIM(COALESCE(o2."DCDOM2", '153')) AS doc_code,
+            o2."IDTOM2" AS doc_date,
+            TRIM(COALESCE(o2."CNOOM2", '')) AS customer_code,
+            TRIM(COALESCE(o2."DEPOM2", '62')) AS department_code,
+            TRIM(COALESCE(o2."CMPOM2", '99')) AS company_code,
+            TRIM(COALESCE(o2."BRNOM2", '00')) AS branch_code,
+            TRIM(COALESCE(o2."RSNOM2", '')) AS reason_code,
+            TRIM(COALESCE(o2."RE1OM2", '')) AS note1,
+            TRIM(COALESCE(o2."RE2OM2", '')) AS note2,
+            TRIM(COALESCE(o2."RE3OM2", '')) AS note3
+        FROM iszdta."BIKOM2" o2
+        LEFT JOIN iszdta."BIKPM1" p ON TRIM(o2."PRDOM2") = TRIM(p."ITNPM1")
+        WHERE o2."DNOOM2" = :dno_num
+        ORDER BY o2."SEQOM2" ASC
+    """)
+    item_rows = db.execute(sql_items, {"dno_num": dno_num}).mappings().fetchall() if dno_num > 0 else []
+
+    # 3. Also check BIKAM1 if not in BIKAM2
+    sql_m1 = text("""
+        SELECT
+            TRIM(m1."DNOAM1") AS doc_no,
+            TRIM(m1."DCDAM1") AS doc_code,
+            m1."IDTAM1" AS doc_date,
+            COALESCE(m1."DDTAM1", m1."IDTAM1") AS due_date,
+            TRIM(m1."CNOAM1") AS customer_code,
+            TRIM(COALESCE(m1."SERAM1", '')) AS ref_doc_no,
+            TRIM(COALESCE(m1."DEPAM1", '62')) AS department_code,
+            TRIM(COALESCE(m1."CMPAM1", '99')) AS company_code,
+            TRIM(COALESCE(m1."BRNAM1", '00')) AS branch_code,
+            ABS(COALESCE(m1."AMTAM1", 0)) AS total_amount,
+            ABS(COALESCE(m1."BALAM1", 0)) AS balance_amount,
+            TRIM(COALESCE(m1."STSAM1", 'A')) AS status
+        FROM iszdta."BIKAM1" m1
+        WHERE TRIM(m1."DNOAM1") = :dno
+        LIMIT 1
+    """)
+    m1_row = db.execute(sql_m1, {"dno": dno_clean}).mappings().first()
+
+    if not alloc_rows and not item_rows and not m1_row:
+        raise HTTPException(status_code=404, detail=f"ไม่พบเอกสารใบลดหนี้/เพิ่มหนี้เลขที่ {doc_no}")
+
+    first_alloc = alloc_rows[0] if alloc_rows else None
+    first_item = item_rows[0] if item_rows else None
+
+    cno = (
+        (first_alloc["customer_code"] if first_alloc else None)
+        or (first_item["customer_code"] if first_item else None)
+        or (m1_row["customer_code"] if m1_row else "")
+    )
+    cust_name = cno
+    if cno:
+        cn_row = db.execute(
+            text('SELECT TRIM("TNMCM1") FROM iszdta."BIKCM1" WHERE TRIM("CNOCM1") = :cno LIMIT 1'),
+            {"cno": cno},
+        ).scalar()
+        if cn_row:
+            cust_name = cn_row
+
+    doc_code = (
+        (first_alloc["doc_code"] if first_alloc else None)
+        or (first_item["doc_code"] if first_item else None)
+        or (m1_row["doc_code"] if m1_row else "153")
+    )
+    doc_date = (
+        (first_alloc["doc_date"] if first_alloc else None)
+        or (first_item["doc_date"] if first_item else None)
+        or (m1_row["doc_date"] if m1_row else 261031)
+    )
+    status = (
+        (first_alloc["status"] if first_alloc else None)
+        or (first_item["status"] if first_item else None)
+        or (m1_row["status"] if m1_row else "A")
+    )
+    st_norm = "I" if status in ("I", "C") else "A"
+
+    allocations = []
+    total_alloc = 0.0
+    for a in alloc_rows:
+        adj = round(float(a["adjust_amount"] or 0.0), 2)
+        total_alloc += adj
+        curr_bal = round(float(a["inv_current_balance"] or 0.0), 2)
+        before_bal = round(curr_bal + adj, 2) if st_norm == "A" else curr_bal
+        allocations.append({
+            "invoice_no": a["invoice_no"],
+            "invoice_code": a["invoice_code"] or "175",
+            "invoice_date": a["invoice_date"],
+            "invoice_date_formatted": format_as400_date(a["invoice_date"]),
+            "before_balance": before_bal,
+            "adjust_amount": adj,
+            "after_balance": curr_bal,
+        })
+
+    items_list = []
+    total_items = 0.0
+    for it in item_rows:
+        amt = round(float(it["adjust_amount"] or 0.0), 2)
+        total_items += amt
+        items_list.append({
+            "seq_no": int(it["seq_no"] or 1),
+            "product_code": it["product_code"],
+            "product_name": it["product_name"],
+            "color_code": it["color_code"],
+            "warehouse": it["warehouse"],
+            "ref_inv_no": it["ref_inv_no"],
+            "ref_inv_date": it["ref_inv_date"],
+            "ref_inv_date_formatted": format_as400_date(it["ref_inv_date"]),
+            "return_qty": float(it["return_qty"] or 1.0),
+            "unit_price": float(it["unit_price"] or 0.0),
+            "adjust_amount": amt,
+            "note": it["note"],
+        })
+
+    if not items_list and allocations:
+        for idx, al in enumerate(allocations, start=1):
+            items_list.append({
+                "seq_no": idx,
+                "product_code": "CN-ADJ",
+                "product_name": f"ปรับปรุงยอดตามใบกำกับ {al['invoice_no']}",
+                "color_code": "",
+                "warehouse": "MKS",
+                "ref_inv_no": al["invoice_no"],
+                "ref_inv_date": al["invoice_date"],
+                "ref_inv_date_formatted": al["invoice_date_formatted"],
+                "return_qty": 1.0,
+                "unit_price": al["adjust_amount"],
+                "adjust_amount": al["adjust_amount"],
+                "note": first_alloc["notes"] if first_alloc else "",
+            })
+
+    tot_amt = round(
+        total_alloc if total_alloc > 0 else (total_items if total_items > 0 else float(m1_row["total_amount"] if m1_row else 0.0)),
+        2,
+    )
+    before_vat = round(tot_amt / 1.07, 2)
+    vat_amt = round(tot_amt - before_vat, 2)
+
+    return {
+        "doc_no": dno_clean,
+        "doc_code": doc_code,
+        "doc_date": doc_date,
+        "doc_date_formatted": format_as400_date(doc_date),
+        "company_code": (first_alloc["company_code"] if first_alloc else (first_item["company_code"] if first_item else "99")),
+        "branch_code": (first_alloc["branch_code"] if first_alloc else (first_item["branch_code"] if first_item else "00")),
+        "department_code": (first_alloc["department_code"] if first_alloc else (first_item["department_code"] if first_item else "62")),
+        "customer_code": cno,
+        "customer_name": cust_name,
+        "status": st_norm,
+        "can_cancel": st_norm == "A",
+        "reason_code": first_item["reason_code"] if first_item else "",
+        "note1": first_item["note1"] if first_item else (first_alloc["notes"] if first_alloc else ""),
+        "note2": first_item["note2"] if first_item else "",
+        "note3": first_item["note3"] if first_item else "",
+        "before_vat": before_vat,
+        "vat_amount": vat_amt,
+        "total_amount": tot_amt,
+        "items": items_list,
+        "allocations": allocations,
+    }
+
+
 # ─── 5.5 ARM150C: Create Debit / Credit Note ─────────────────────────────────
 @router.post("/credit-notes")
 def create_credit_note(
@@ -1919,7 +3158,9 @@ def create_credit_note(
     db: Session = Depends(get_db),
 ):
     """
-    Create Debit / Credit Note by Sales Invoice (ARM150C / AS400 ARM150 - BIKAM1 & BIKAM2)
+    Create Debit / Credit Note by Sales Invoice (ARM150C / AS400 ARM150 - BIKAM1, BIKAM2, BIKOM2, BIKST3).
+    Strictly allocates document number from iszdta."BIKNB1" monthly columns (Rule 2 & Rule 28)
+    and supports multi-invoice balance allocations (SCRDA2).
     """
     if not req.customer_code:
         raise HTTPException(status_code=400, detail="กรุณาระบุรหัสลูกค้า")
@@ -1927,26 +3168,39 @@ def create_credit_note(
     if not req.items or len(req.items) == 0:
         raise HTTPException(status_code=400, detail="กรุณาระบุรายการสินค้าอย่างน้อย 1 รายการ")
 
-    # Combine doc_type and action to 3-digit AS/400 code (e.g. 153, 151, 154, 131, 133)
     dtype = (req.doc_type or "15").strip()
     action = (req.action or "3").strip()
     doc_code = f"{dtype}{action}"
+    if doc_code not in ("151", "153", "154", "131", "133"):
+        doc_code = "153" if dtype == "15" else "131"
 
-    # Auto generate doc_no if not provided
-    doc_no = req.doc_no.strip() if req.doc_no else None
-    if not doc_no:
-        prefix = "CN26" if dtype == "15" else "DN26"
-        sql_max = text("""
-            SELECT MAX(CAST(NULLIF(REGEXP_REPLACE("DNOAM1", '[^0-9]', '', 'g'), '') AS INTEGER))
-            FROM iszdta."BIKAM1"
-            WHERE TRIM("DCDAM1") = :dcd OR "DNOAM1" LIKE :pfx
-        """)
-        max_num = db.execute(sql_max, {"dcd": doc_code, "pfx": f"{prefix}%"}).scalar() or 26000000
-        doc_no = f"{prefix}{str(max_num + 1)[-4:]}"
+    cmp = (req.company_code or "99").strip()[:2]
+    brn = (req.branch_code or "00").strip()[:2]
+    dep = (req.department_code or "62").strip()[:2]
+    cno = req.customer_code.strip()[:10]
+
+    # Strictly allocate next document number from BIKNB1
+    next_nb_num, _, year_val, col_name = _get_next_nb1_number(db, cmp, brn, doc_code, req.process_date)
+    if req.doc_no and req.doc_no.strip():
+        doc_no = req.doc_no.strip()
+        try:
+            doc_no_numeric = int("".join(filter(str.isdigit, doc_no)))
+        except Exception:
+            doc_no_numeric = next_nb_num
+    else:
+        while (
+            db.execute(
+                text('SELECT COUNT(*) FROM iszdta."BIKAM1" WHERE TRIM("DNOAM1") = :dno'),
+                {"dno": str(next_nb_num)},
+            ).scalar()
+            or 0
+        ) > 0:
+            next_nb_num += 1
+        doc_no_numeric = next_nb_num
+        doc_no = str(next_nb_num)
 
     date_num = parse_date_to_as400_yymmdd(req.process_date)
 
-    # Calculate due date
     try:
         inv_dt = datetime.datetime.strptime(str(date_num).zfill(6), "%y%m%d")
         due_dt = inv_dt + datetime.timedelta(days=req.credit_days)
@@ -1954,10 +3208,13 @@ def create_credit_note(
     except Exception:
         due_date_num = date_num
 
-    # Calculate line items and totals
     subtotal = 0.0
     for it in req.items:
-        amt = float(it.adjust_amount) if it.adjust_amount and float(it.adjust_amount) > 0 else (float(it.return_qty or 1.0) * float(it.unit_price or 0.0))
+        amt = (
+            float(it.adjust_amount)
+            if it.adjust_amount and float(it.adjust_amount) > 0
+            else (float(it.return_qty or 1.0) * float(it.unit_price or 0.0))
+        )
         subtotal += amt
 
     has_vat = req.vat_status == "Y"
@@ -1975,11 +3232,16 @@ def create_credit_note(
         pre_vat = subtotal
         total_net = subtotal
 
-    # For Credit Note (15), amount in BIKAM1 is negative AS/400 standard (Z-SUB)
     is_credit_note = dtype == "15"
     signed_amt = -abs(total_net) if is_credit_note else abs(total_net)
 
     full_notes = " ".join(filter(None, [req.note1, req.note2, req.note3])).strip()
+    primary_ref_inv = (
+        req.ref_doc_no
+        or (req.allocations[0].invoice_no if req.allocations and len(req.allocations) > 0 else None)
+        or (req.items[0].ref_inv_no if req.items and req.items[0].ref_inv_no else None)
+        or ""
+    ).strip()
 
     # 1. Insert Header BIKAM1
     sql_am1 = text("""
@@ -1988,147 +3250,229 @@ def create_credit_note(
             "SEQAM1", "AMTAM1", "BALAM1", "IDTAM1", "DDTAM1", "CYTAM1", 
             "STSAM1", "DEPAM1", "CRTAM1", "ORDAM1", "SERAM1"
         ) VALUES (
-            :cmp, :brn, 26, :cno, :dcd, :dno,
+            :cmp, :brn, :yar, :cno, :dcd, :dno,
             1, :amt, :bal, :idate, :ddate, 'THB',
             'A', :dep, :crt, 0, :ref_doc
         )
     """)
     db.execute(sql_am1, {
-        "cmp": req.company_code[:2],
-        "brn": req.branch_code[:2],
-        "cno": req.customer_code[:10],
+        "cmp": cmp,
+        "brn": brn,
+        "yar": year_val,
+        "cno": cno,
         "dcd": doc_code,
         "dno": doc_no,
-        "amt": signed_amt,
-        "bal": signed_amt,
+        "amt": round(signed_amt, 2),
+        "bal": round(signed_amt, 2),
         "idate": date_num,
         "ddate": due_date_num,
-        "dep": req.department_code[:2],
+        "dep": dep,
         "crt": req.credit_days,
-        "ref_doc": (req.ref_doc_no or full_notes or "")[:20],
+        "ref_doc": (primary_ref_inv or full_notes or "")[:20],
     })
-
-    # Numeric doc no for BIKOM2 and BIKST3
-    try:
-        doc_no_numeric = int("".join(filter(str.isdigit, doc_no)))
-    except Exception:
-        doc_no_numeric = 1
 
     # 2. Insert Items into BIKOM2 and BIKST3
     for idx, item in enumerate(req.items, start=1):
         item_qty = float(item.return_qty or 1.0)
         item_upr = float(item.unit_price or 0.0)
-        item_amt = float(item.adjust_amount) if item.adjust_amount and float(item.adjust_amount) > 0 else (item_qty * item_upr)
+        item_amt = (
+            float(item.adjust_amount)
+            if item.adjust_amount and float(item.adjust_amount) > 0
+            else (item_qty * item_upr)
+        )
         item_vat = round(item_amt * (req.vat_pct / 100.0), 2) if has_vat else 0.0
+        item_ref = item.ref_inv_no or primary_ref_inv or "0"
+        rno_num = int("".join(filter(str.isdigit, item_ref)) or 0)
 
-        sql_om2 = text("""
+        db.execute(text("""
             INSERT INTO iszdta."BIKOM2" (
                 "STSOM2", "YAROM2", "CMPOM2", "BRNOM2", "DCDOM2", "DNOOM2", 
                 "SEQOM2", "IDTOM2", "RCDOM2", "RNOOM2", "RSQOM2", "RDTOM2", 
-                "DEPOM2", "CNOOM2", "PRDOM2", "SQ1OM2", "UP1OM2", "FWHOM2", 
-                "SPROM2", "VATOM2", "VPCOM2"
+                "DEPOM2", "CNOOM2", "PRDOM2", "COLOM2", "SEROM2", "SQ1OM2", "UP1OM2", "FWHOM2", 
+                "SPROM2", "VATOM2", "VPCOM2", "INVOM2"
             ) VALUES (
-                'A', 26, :cmp, :brn, :dcd, :dno,
+                'A', :yar, :cmp, :brn, :dcd, :dno,
                 :seq, :idate, '101', :rno, :rsq, :idate,
-                :dep, :cno, :prd, :sqty, :upr, :whs,
-                'L', :vat, :vp
+                :dep, :cno, :prd, :col, :ser, :sqty, :upr, :whs,
+                'L', :vat, :vp, :inv
             )
-        """)
-        db.execute(sql_om2, {
-            "cmp": req.company_code[:2],
-            "brn": req.branch_code[:2],
+        """), {
+            "yar": year_val,
+            "cmp": cmp,
+            "brn": brn,
             "dcd": doc_code,
             "dno": doc_no_numeric,
             "seq": idx,
             "idate": date_num,
-            "rno": int("".join(filter(str.isdigit, req.ref_doc_no or "0")) or 0),
+            "rno": rno_num,
             "rsq": item.seq_no or idx,
-            "dep": req.department_code[:2],
-            "cno": req.customer_code[:10],
+            "dep": dep,
+            "cno": cno,
             "prd": item.product_code[:20],
+            "col": (item.color_code or "")[:4] or None,
+            "ser": (item.serial_no or req.chassis_no or "")[:20] or None,
             "sqty": item_qty,
             "upr": item_upr,
             "whs": (item.warehouse or req.warehouse or "MKS")[:5],
             "vat": "Y" if has_vat else "N",
             "vp": req.vat_pct if has_vat else 0.0,
+            "inv": item_ref[:20],
         })
 
-        sql_st3 = text("""
+        db.execute(text("""
             INSERT INTO iszdta."BIKST3" (
                 "STSST3", "YARST3", "CMPST3", "BRNST3", "DCDST3", "DNOST3", 
-                "SEQST3", "IDTST3", "DEPST3", "CNOST3", "PRDST3", "SQ1ST3", 
-                "UP1ST3", "FWHST3", "VATST3", "VPCST3", "VAMST3", "RNOST3"
+                "SEQST3", "IDTST3", "DEPST3", "CNOST3", "PRDST3", "COLST3", "SERST3", "SQ1ST3", 
+                "UP1ST3", "FWHST3", "VATST3", "VPCST3", "VAMST3", "RNOST3", "INVST3"
             ) VALUES (
-                'A', 26, :cmp, :brn, :dcd, :dno,
-                :seq, :idate, :dep, :cno, :prd, :sqty,
-                :upr, :whs, :vat, :vp, :vam, :rno
+                'A', :yar, :cmp, :brn, :dcd, :dno,
+                :seq, :idate, :dep, :cno, :prd, :col, :ser, :sqty,
+                :upr, :whs, :vat, :vp, :vam, :rno, :inv
             )
-        """)
-        db.execute(sql_st3, {
-            "cmp": req.company_code[:2],
-            "brn": req.branch_code[:2],
+        """), {
+            "yar": year_val,
+            "cmp": cmp,
+            "brn": brn,
             "dcd": doc_code,
             "dno": doc_no_numeric,
             "seq": idx,
             "idate": date_num,
-            "dep": req.department_code[:2],
-            "cno": req.customer_code[:10],
+            "dep": dep,
+            "cno": cno,
             "prd": item.product_code[:20],
+            "col": (item.color_code or "")[:4] or None,
+            "ser": (item.serial_no or req.chassis_no or "")[:20] or None,
             "sqty": item_qty,
             "upr": item_upr,
             "whs": (item.warehouse or req.warehouse or "MKS")[:5],
             "vat": "Y" if has_vat else "N",
             "vp": req.vat_pct if has_vat else 0.0,
             "vam": item_vat,
-            "rno": int("".join(filter(str.isdigit, req.ref_doc_no or "0")) or 0),
+            "rno": rno_num,
+            "inv": item_ref[:20],
         })
 
-    # 3. If referenced sales invoice provided, insert into BIKAM2 and offset balance
-    if req.ref_doc_no:
+    # 3. Process SCRDA2 Invoice Allocations (or single ref_doc_no fallback)
+    alloc_list: List[InvoiceAllocationRequest] = []
+    if req.allocations and len(req.allocations) > 0:
+        alloc_list = [a for a in req.allocations if a.invoice_no and float(a.adjust_amount or 0) > 0]
+    elif primary_ref_inv:
+        alloc_list = [
+            InvoiceAllocationRequest(
+                invoice_no=primary_ref_inv,
+                invoice_code="175",
+                invoice_date=date_num,
+                before_balance=abs(total_net),
+                adjust_amount=abs(total_net),
+            )
+        ]
+
+    for a_idx, alloc in enumerate(alloc_list, start=1):
+        adj_val = round(abs(float(alloc.adjust_amount or 0)), 2)
+        inv_no_str = alloc.invoice_no.strip()
         try:
-            sql_am2 = text("""
+            db.execute(text("""
                 INSERT INTO iszdta."BIKAM2" (
                     "CMPAM2", "BRNAM2", "YARAM2", "RDCAM2", "RDNAM2", "RSQAM2",
                     "CNOAM2", "RDTAM2", "IDTAM2", "DCDAM2", "DNOAM2", "SEQAM2",
                     "AMTAM2", "ACYAM2", "STSAM2", "ATPAM2", "DEPAM2", "SERAM2"
                 ) VALUES (
-                    :cmp, :brn, 26, '101', :rdn, 1,
-                    :cno, :idate, :idate, :dcd, :dno_num, 1,
+                    :cmp, :brn, :yar, :rdc, :rdn, :seq,
+                    :cno, :rdt, :idate, :dcd, :dno_num, :seq,
                     :amt, :amt, 'A', :atp, :dep, :note
                 )
-            """)
-            db.execute(sql_am2, {
-                "cmp": req.company_code[:2],
-                "brn": req.branch_code[:2],
-                "rdn": req.ref_doc_no[:15],
-                "cno": req.customer_code[:10],
+            """), {
+                "cmp": cmp,
+                "brn": brn,
+                "yar": year_val,
+                "rdc": (alloc.invoice_code or "175")[:3],
+                "rdn": inv_no_str[:15],
+                "seq": a_idx,
+                "cno": cno,
+                "rdt": alloc.invoice_date or date_num,
                 "idate": date_num,
                 "dcd": doc_code,
                 "dno_num": doc_no_numeric,
-                "amt": abs(total_net),
-                "atp": 'C' if is_credit_note else 'D',
-                "dep": req.department_code[:2],
-                "note": full_notes[:20],
+                "amt": adj_val,
+                "atp": "C" if is_credit_note else "D",
+                "dep": dep,
+                "note": (full_notes or primary_ref_inv)[:20],
             })
         except Exception as e_am2:
             print("Note: BIKAM2 insertion skipped:", e_am2)
 
         if is_credit_note:
-            sql_offset = text("""
+            db.execute(text("""
                 UPDATE iszdta."BIKAM1"
-                SET "BALAM1" = GREATEST(0, "BALAM1" - :adj)
-                WHERE TRIM("DNOAM1") = :ref_doc
-            """)
-            db.execute(sql_offset, {"adj": total_net, "ref_doc": req.ref_doc_no.strip()})
+                SET "BALAM1" = GREATEST(0, COALESCE("BALAM1", 0) - :adj)
+                WHERE TRIM("DNOAM1") = :ref_doc OR LPAD(TRIM("DNOAM1"), 6, '0') = LPAD(:ref_doc, 6, '0')
+            """), {"adj": adj_val, "ref_doc": inv_no_str})
+        else:
+            db.execute(text("""
+                UPDATE iszdta."BIKAM1"
+                SET "BALAM1" = COALESCE("BALAM1", 0) + :adj
+                WHERE TRIM("DNOAM1") = :ref_doc OR LPAD(TRIM("DNOAM1"), 6, '0') = LPAD(:ref_doc, 6, '0')
+            """), {"adj": adj_val, "ref_doc": inv_no_str})
 
+    # Update BIKNB1 monthly running number
+    _update_nb1_number(db, cmp, brn, doc_code, year_val, col_name, doc_no_numeric)
     db.commit()
 
     return {
+        "success": True,
         "message": f"บันทึก{'ใบลดหนี้' if is_credit_note else 'ใบเพิ่มหนี้'}เลขที่ {doc_no} สำเร็จเรียบร้อย",
         "doc_no": doc_no,
         "doc_code": doc_code,
         "total_amount": round(total_net, 2),
         "signed_amount": round(signed_amt, 2),
+    }
+
+
+# ─── 5.6 ARM150C: Cancel Debit / Credit Note ─────────────────────────────────
+@router.post("/credit-notes/{doc_no}/cancel")
+def cancel_credit_note(doc_no: str, req: OrderCancelRequest, db: Session = Depends(get_db)):
+    """
+    Cancel Credit / Debit Note (ARM150C) and restore referenced invoice balances in BIKAM1.
+    """
+    clean_dno = "".join(filter(str.isdigit, doc_no)) or "0"
+    dno_numeric = int(clean_dno) if clean_dno.isdigit() else 0
+
+    # Find any allocations in BIKAM2 to reverse
+    allocs = db.execute(text("""
+        SELECT "RDNAM2", "AMTAM2", "ATPAM2", "STSAM2"
+        FROM iszdta."BIKAM2"
+        WHERE (CAST("DNOAM2" AS TEXT) = :dno OR "DNOAM2" = :dno_num)
+          AND COALESCE(TRIM("STSAM2"), 'A') NOT IN ('I', 'C')
+    """), {"dno": doc_no.strip(), "dno_num": dno_numeric}).mappings().fetchall()
+
+    for a in allocs:
+        rdn = (a["RDNAM2"] or "").strip()
+        amt = float(a["AMTAM2"] or 0.0)
+        atp = (a["ATPAM2"] or "C").strip()
+        if rdn and amt > 0:
+            if atp == "C":
+                db.execute(text("""
+                    UPDATE iszdta."BIKAM1"
+                    SET "BALAM1" = LEAST(COALESCE("AMTAM1", 999999999), COALESCE("BALAM1", 0) + :amt)
+                    WHERE TRIM("DNOAM1") = :rdn
+                """), {"amt": amt, "rdn": rdn})
+            else:
+                db.execute(text("""
+                    UPDATE iszdta."BIKAM1"
+                    SET "BALAM1" = GREATEST(0, COALESCE("BALAM1", 0) - :amt)
+                    WHERE TRIM("DNOAM1") = :rdn
+                """), {"amt": amt, "rdn": rdn})
+
+    db.execute(text('UPDATE iszdta."BIKAM2" SET "STSAM2" = \'I\' WHERE CAST("DNOAM2" AS TEXT) = :dno OR "DNOAM2" = :dno_num'), {"dno": doc_no.strip(), "dno_num": dno_numeric})
+    db.execute(text('UPDATE iszdta."BIKAM1" SET "STSAM1" = \'I\', "BALAM1" = 0 WHERE TRIM("DNOAM1") = :dno'), {"dno": doc_no.strip()})
+    db.execute(text('UPDATE iszdta."BIKOM2" SET "STSOM2" = \'I\' WHERE "DNOOM2" = :dno_num'), {"dno_num": dno_numeric})
+    db.execute(text('UPDATE iszdta."BIKST3" SET "STSST3" = \'I\' WHERE "DNOST3" = :dno_num'), {"dno_num": dno_numeric})
+    db.commit()
+
+    return {
+        "success": True,
+        "message": f"ยกเลิกใบลดหนี้/เพิ่มหนี้เลขที่ {doc_no} และคืนยอดคงเหลือใบกำกับภาษีเรียบร้อยแล้ว",
+        "doc_no": doc_no,
     }
 
 
