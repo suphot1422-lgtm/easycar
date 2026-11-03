@@ -224,6 +224,7 @@ export default function PAQ110CPage() {
         productCode?: string
         frameNo?: string
         docNo?: string
+        monthYear?: string
       }
     ) => {
       const targetTab = overrideTab !== undefined ? overrideTab : activeTab
@@ -238,7 +239,9 @@ export default function PAQ110CPage() {
         if (filterDocCode && filterDocCode !== "ALL") q.set("doc_code", filterDocCode)
         if (filterDateFrom.trim()) q.set("from_date", filterDateFrom.trim())
         if (filterDateTo.trim()) q.set("to_date", filterDateTo.trim())
-        if (criteriaMonthYear.trim()) q.set("month_year", criteriaMonthYear.trim())
+
+        const my = overrides?.monthYear !== undefined ? overrides.monthYear : criteriaMonthYear
+        if (my.trim()) q.set("month_year", my.trim())
 
         const vCode = overrides?.vendorCode !== undefined ? overrides.vendorCode : criteriaVendorCode
         const pCode = overrides?.productCode !== undefined ? overrides.productCode : criteriaProductCode
@@ -414,6 +417,25 @@ export default function PAQ110CPage() {
     isBackNavigatingRef.current = true
     setActiveTab(targetFKey)
     fetchInquiryData(targetFKey, { frameNo: cleanFrame, vendorCode: "", productCode: "" })
+  }
+
+  const handleDrillDownMonth = (monthNo: string | number) => {
+    const mm = String(monthNo).padStart(2, "0")
+    let yy = "26"
+    if (criteriaMonthYear && criteriaMonthYear.includes("/")) {
+      yy = criteriaMonthYear.split("/")[1]
+    } else if (summaryMeta.current_year) {
+      yy = String(summaryMeta.current_year).slice(-2)
+    }
+    const targetMY = `${mm}/${yy}`
+    setPreviousTab(activeTab)
+    setCriteriaMonthYear(targetMY)
+    isBackNavigatingRef.current = true
+    setActiveTab("F10")
+    fetchInquiryData("F10", {
+      monthYear: targetMY,
+      vendorCode: criteriaVendorCode, // preserves current vendor selection (e.g. 30001 or ALL)
+    })
   }
 
   const handleBackToPreviousTab = () => {
@@ -879,14 +901,13 @@ export default function PAQ110CPage() {
     })
   }
 
-  // ── 12. All 12 Inquiry F-Key Cards in 2 Uniform Rows (Matching Image 1 & Image 2) ──
+  // ── 12. All 10 Inquiry F-Key Cards in 2 Uniform Rows (5 Cards Each Row) ──
   const primaryFKeyTabs: { key: FKeyType; label: string; desc: string; as400Title: string }[] = [
     { key: "F3", label: "ใบรับตามวันที่", desc: "Rec.By Date", as400Title: "F3 - Received By Date" },
     { key: "F4", label: "รับตามคัสซี/วันที่", desc: "By Engine/Date", as400Title: "F4 - Receipt By Engine/Date" },
     { key: "F5", label: "รับตามเจ้าหนี้", desc: "Rec.By Vendor", as400Title: "F5 - Receipt By Vendor" },
     { key: "F6", label: "รับตามรหัสสินค้า", desc: "By Item No.", as400Title: "F6 - Receipt By Product" },
     { key: "F7", label: "รับตามเลขคัสซี", desc: "By Engine No.", as400Title: "F7 - Receipt By Engine" },
-    { key: "F8", label: "สรุปยอดเจ้าหนี้", desc: "Sum By Vend.", as400Title: "F8 - Summary By Vendor" },
   ]
 
   const secondaryFKeyTabs: { key: FKeyType; label: string; desc: string; as400Title: string }[] = [
@@ -894,6 +915,7 @@ export default function PAQ110CPage() {
     { key: "F10", label: "จัดอันดับเจ้าหนี้", desc: "Rank/Vend.", as400Title: "F10 - Top Ranking By Vendor" },
     { key: "F11", label: "จัดอันดับสินค้า", desc: "Rank/Item", as400Title: "F11 - Top Ranking By Product" },
     { key: "F14", label: "ประวัติรับคัสซี", desc: "Rec/Frame", as400Title: "F14 - All Receipt By Engine" },
+    { key: "F8", label: "สรุปยอดเจ้าหนี้", desc: "Sum By Vend.", as400Title: "F8 - Summary By Vendor" },
   ]
 
   const currentTabConfig = useMemo(() => {
@@ -1462,8 +1484,8 @@ export default function PAQ110CPage() {
 
         {/* ── 2. Top Ribbon: Interactive Function Keys Cards (Image 1 & Image 2 Style) ── */}
         <div className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded shadow-sm p-1.5 space-y-1.5 shrink-0">
-          {/* Row 1: F3 - F8 Cards */}
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-1.5">
+          {/* Row 1: F3 - F7 Cards (5 Cards) */}
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-1.5">
             {primaryFKeyTabs.map((t) => {
               const isActive = activeTab === t.key
               return (
@@ -1497,8 +1519,8 @@ export default function PAQ110CPage() {
             })}
           </div>
 
-          {/* Row 2: F9 - F14 Cards (4 Cards) */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-4 gap-1.5">
+          {/* Row 2: F9 - F8 Cards (5 Cards ending with F8 Annual Summary) */}
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-1.5">
             {secondaryFKeyTabs.map((t) => {
               const isActive = activeTab === t.key
               return (
@@ -2442,7 +2464,7 @@ export default function PAQ110CPage() {
 
             {/* ═════════════════ F8 & F9: 12-Month Summary Comparison Current Year vs Last Year (SFL08 / SFL09) ═════════════════ */}
             {(activeTab === "F8" || activeTab === "F9") && (
-              <Table>
+              <Table containerClassName="overflow-visible" className="w-full">
                 <TableHeader className="sticky top-0 z-10 bg-slate-100 dark:bg-slate-800 border-b border-slate-300 shadow-sm">
                   <TableRow className="h-7 text-[11px] text-slate-700 font-bold divide-x divide-slate-200 bg-slate-200/70">
                     <TableHead rowSpan={2} className="w-16 text-center">งวดที่</TableHead>
@@ -2469,13 +2491,52 @@ export default function PAQ110CPage() {
                     return (
                       <TableRow
                         key={mRow.month_no || idx}
+                        onClick={() => {
+                          if (activeTab === "F8") {
+                            handleDrillDownMonth(mRow.month_no)
+                          }
+                        }}
                         className={cn(
-                          "h-8 divide-x divide-slate-200 font-mono",
+                          "h-8 divide-x divide-slate-200 font-mono transition-colors",
+                          activeTab === "F8" && "cursor-pointer hover:bg-blue-50/80 dark:hover:bg-slate-800/80",
                           hasValue ? "bg-rose-50/60 font-semibold" : "bg-white text-slate-500"
                         )}
+                        title={activeTab === "F8" ? `คลิกเพื่อดูการจัดอันดับเจ้าหนี้งวดเดือน ${mRow.month_name} (F10)` : undefined}
                       >
-                        <TableCell className="text-center">{mRow.month_no}</TableCell>
-                        <TableCell className="font-sans font-semibold text-slate-800">{mRow.month_name}</TableCell>
+                        <TableCell className="text-center">
+                          {activeTab === "F8" ? (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation()
+                                handleDrillDownMonth(mRow.month_no)
+                              }}
+                              className="font-bold text-blue-600 dark:text-blue-400 hover:text-blue-800 underline cursor-pointer"
+                              title={`คลิกดูการจัดอันดับเจ้าหนี้งวดเดือน ${mRow.month_name} (F10)`}
+                            >
+                              {String(mRow.month_no).padStart(2, "0")}
+                            </button>
+                          ) : (
+                            mRow.month_no
+                          )}
+                        </TableCell>
+                        <TableCell className="font-sans font-semibold text-slate-800">
+                          {activeTab === "F8" ? (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation()
+                                handleDrillDownMonth(mRow.month_no)
+                              }}
+                              className="font-bold text-slate-800 hover:text-blue-700 hover:underline cursor-pointer text-left"
+                              title={`คลิกดูการจัดอันดับเจ้าหนี้งวดเดือน ${mRow.month_name} (F10)`}
+                            >
+                              {mRow.month_name}
+                            </button>
+                          ) : (
+                            mRow.month_name
+                          )}
+                        </TableCell>
                         <TableCell className="text-right text-blue-700">
                           {mRow.cur_qty1 ? Number(mRow.cur_qty1).toLocaleString() : "0"}
                         </TableCell>
@@ -2498,27 +2559,27 @@ export default function PAQ110CPage() {
                     )
                   })}
                 </TableBody>
-                <TableFooter className="sticky bottom-0 bg-slate-100 border-t-2 border-slate-300 font-mono font-bold text-xs">
+                <TableFooter className="sticky bottom-0 z-20 bg-slate-100 border-t-2 border-slate-300 font-mono font-bold text-xs shadow-md">
                   <TableRow className="divide-x divide-slate-200">
-                    <TableCell colSpan={2} className="text-right pr-4 font-sans text-slate-800">
+                    <TableCell colSpan={2} className="sticky bottom-0 z-20 bg-slate-100 dark:bg-slate-800 border-t-2 border-slate-300 dark:border-slate-700 shadow-xs text-right pr-4 font-sans text-slate-800 dark:text-slate-200">
                       รวม (Total):
                     </TableCell>
-                    <TableCell className="text-right text-blue-700">
+                    <TableCell className="sticky bottom-0 z-20 bg-slate-100 dark:bg-slate-800 border-t-2 border-slate-300 dark:border-slate-700 shadow-xs text-right text-blue-700 dark:text-blue-400">
                       {Number(summaryMeta.tot_cur_qty1 || 0).toLocaleString()}
                     </TableCell>
-                    <TableCell className="text-right">
+                    <TableCell className="sticky bottom-0 z-20 bg-slate-100 dark:bg-slate-800 border-t-2 border-slate-300 dark:border-slate-700 shadow-xs text-right">
                       {Number(summaryMeta.tot_cur_qty2 || 0).toLocaleString()}
                     </TableCell>
-                    <TableCell className="text-right text-rose-700">
+                    <TableCell className="sticky bottom-0 z-20 bg-slate-100 dark:bg-slate-800 border-t-2 border-slate-300 dark:border-slate-700 shadow-xs text-right text-rose-700 dark:text-rose-400">
                       {formatCurrency(summaryMeta.tot_cur_cost || 0)}
                     </TableCell>
-                    <TableCell className="text-right">
+                    <TableCell className="sticky bottom-0 z-20 bg-slate-100 dark:bg-slate-800 border-t-2 border-slate-300 dark:border-slate-700 shadow-xs text-right">
                       {Number(summaryMeta.tot_last_qty1 || 0).toLocaleString()}
                     </TableCell>
-                    <TableCell className="text-right">
+                    <TableCell className="sticky bottom-0 z-20 bg-slate-100 dark:bg-slate-800 border-t-2 border-slate-300 dark:border-slate-700 shadow-xs text-right">
                       {Number(summaryMeta.tot_last_qty2 || 0).toLocaleString()}
                     </TableCell>
-                    <TableCell className="text-right">
+                    <TableCell className="sticky bottom-0 z-20 bg-slate-100 dark:bg-slate-800 border-t-2 border-slate-300 dark:border-slate-700 shadow-xs text-right">
                       {formatCurrency(summaryMeta.tot_last_cost || 0)}
                     </TableCell>
                   </TableRow>
@@ -2528,7 +2589,7 @@ export default function PAQ110CPage() {
 
             {/* ═════════════════ F10, F11, F13: Top Ranking By Vendor / Product / Engine (SFL10 / SFL11 / SFL13) ═════════════════ */}
             {(activeTab === "F10" || activeTab === "F11" || activeTab === "F13") && (
-              <Table>
+              <Table containerClassName="overflow-visible" className="w-full">
                 <TableHeader className="sticky top-0 z-10 bg-slate-100 dark:bg-slate-800 border-b border-slate-300 shadow-sm">
                   <TableRow className="h-8 text-[11px] text-slate-700 font-semibold uppercase divide-x divide-slate-200">
                     <TableHead className="py-1 px-2 w-16 text-center">อันดับ</TableHead>
@@ -2673,21 +2734,21 @@ export default function PAQ110CPage() {
                   )}
                 </TableBody>
                 {items.length > 0 && (
-                  <TableFooter className="sticky bottom-0 bg-slate-100 border-t-2 border-slate-300 font-mono font-bold text-xs">
+                  <TableFooter className="sticky bottom-0 z-20 bg-slate-100 border-t-2 border-slate-300 font-mono font-bold text-xs shadow-md">
                     <TableRow className="divide-x divide-slate-200">
-                      <TableCell colSpan={activeTab === "F11" ? 5 : 4} className="text-right pr-4 font-sans text-slate-700">
+                      <TableCell colSpan={activeTab === "F11" ? 5 : 4} className="sticky bottom-0 z-20 bg-slate-100 dark:bg-slate-800 border-t-2 border-slate-300 dark:border-slate-700 shadow-xs text-right pr-4 font-sans text-slate-700 dark:text-slate-200">
                         รวม (Total):
                       </TableCell>
-                      <TableCell className="text-right text-slate-900">
+                      <TableCell className="sticky bottom-0 z-20 bg-slate-100 dark:bg-slate-800 border-t-2 border-slate-300 dark:border-slate-700 shadow-xs text-right text-slate-900 dark:text-slate-100">
                         {formatCurrency(summaryMeta.tot_cur_month || 0)}
                       </TableCell>
-                      <TableCell className="text-right text-rose-700">
+                      <TableCell className="sticky bottom-0 z-20 bg-slate-100 dark:bg-slate-800 border-t-2 border-slate-300 dark:border-slate-700 shadow-xs text-right text-rose-700 dark:text-rose-400">
                         {formatCurrency(summaryMeta.tot_cur_ytd || 0)}
                       </TableCell>
                       {activeTab !== "F11" && (
                         <>
-                          <TableCell />
-                          <TableCell className="text-right text-slate-600">
+                          <TableCell className="sticky bottom-0 z-20 bg-slate-100 dark:bg-slate-800 border-t-2 border-slate-300 dark:border-slate-700 shadow-xs" />
+                          <TableCell className="sticky bottom-0 z-20 bg-slate-100 dark:bg-slate-800 border-t-2 border-slate-300 dark:border-slate-700 shadow-xs text-right text-slate-600 dark:text-slate-300">
                             {formatCurrency(summaryMeta.tot_last_ytd || 0)}
                           </TableCell>
                         </>
@@ -2700,7 +2761,7 @@ export default function PAQ110CPage() {
 
             {/* ═════════════════ F14: All Receipt By Engine (SFL14) ═════════════════ */}
             {activeTab === "F14" && (
-              <Table>
+              <Table containerClassName="overflow-visible" className="w-full">
                 <TableHeader className="sticky top-0 z-10 bg-slate-100 border-b border-slate-300 shadow-sm">
                   <TableRow className="h-8 text-[11px] text-slate-700 font-semibold uppercase divide-x divide-slate-200">
                     <TableHead className="py-1 px-2 w-12 text-center">#</TableHead>
@@ -2770,18 +2831,18 @@ export default function PAQ110CPage() {
                   )}
                 </TableBody>
                 {items.length > 0 && (
-                  <TableFooter className="sticky bottom-0 bg-slate-100 border-t-2 border-slate-300 font-mono font-bold text-xs">
+                  <TableFooter className="sticky bottom-0 z-20 bg-slate-100 border-t-2 border-slate-300 font-mono font-bold text-xs shadow-md">
                     <TableRow className="divide-x divide-slate-200">
-                      <TableCell colSpan={8} className="text-right pr-4 font-sans text-slate-700">
+                      <TableCell colSpan={8} className="sticky bottom-0 z-20 bg-slate-100 dark:bg-slate-800 border-t-2 border-slate-300 dark:border-slate-700 shadow-xs text-right pr-4 font-sans text-slate-700 dark:text-slate-200">
                         รวม (Total/Engine):
                       </TableCell>
-                      <TableCell className="text-right text-blue-700">
+                      <TableCell className="sticky bottom-0 z-20 bg-slate-100 dark:bg-slate-800 border-t-2 border-slate-300 dark:border-slate-700 shadow-xs text-right text-blue-700 dark:text-blue-400">
                         {Number(summaryMeta.total_qty1 || 0).toLocaleString()}
                       </TableCell>
-                      <TableCell className="text-right">
+                      <TableCell className="sticky bottom-0 z-20 bg-slate-100 dark:bg-slate-800 border-t-2 border-slate-300 dark:border-slate-700 shadow-xs text-right">
                         {Number(summaryMeta.total_qty2 || 0) > 0 ? Number(summaryMeta.total_qty2).toLocaleString() : ""}
                       </TableCell>
-                      <TableCell className="text-right text-rose-700">
+                      <TableCell className="sticky bottom-0 z-20 bg-slate-100 dark:bg-slate-800 border-t-2 border-slate-300 dark:border-slate-700 shadow-xs text-right text-rose-700 dark:text-rose-400">
                         {formatCurrency(summaryMeta.total_cost_amount || 0)}
                       </TableCell>
                     </TableRow>
