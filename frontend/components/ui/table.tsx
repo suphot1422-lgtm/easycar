@@ -21,14 +21,28 @@ TableHeader.displayName = "TableHeader"
 
 const TableBody = React.forwardRef<HTMLTableSectionElement, React.HTMLAttributes<HTMLTableSectionElement>>(
   ({ className, ...props }, ref) => (
-    <tbody ref={ref} className={cn("[&_tr:last-child]:border-0", className)} {...props} />
+    <tbody
+      ref={ref}
+      className={cn(
+        "border-b border-slate-300 dark:border-slate-700 [&_tr:last-child]:border-b [&_tr:last-child]:border-slate-300 dark:[&_tr:last-child]:border-slate-700 [&_tr:last-child>td]:border-b [&_tr:last-child>td]:border-slate-300 dark:[&_tr:last-child>td]:border-slate-700",
+        className
+      )}
+      {...props}
+    />
   )
 )
 TableBody.displayName = "TableBody"
 
 const TableFooter = React.forwardRef<HTMLTableSectionElement, React.HTMLAttributes<HTMLTableSectionElement>>(
   ({ className, ...props }, ref) => (
-    <tfoot ref={ref} className={cn("border-t bg-muted/50 font-medium [&>tr]:last:border-b-0", className)} {...props} />
+    <tfoot
+      ref={ref}
+      className={cn(
+        "border-t-2 border-b-2 border-slate-300 dark:border-slate-700 bg-muted/50 font-medium [&>tr]:border-b-2 [&>tr]:border-slate-300 dark:[&>tr]:border-slate-700 [&>tr>td]:border-b-2 [&>tr>td]:border-slate-300 dark:[&>tr>td]:border-slate-700",
+        className
+      )}
+      {...props}
+    />
   )
 )
 TableFooter.displayName = "TableFooter"

@@ -69,6 +69,51 @@
   box-sizing: border-box;
 }
 
+/* ── Global Table Bottom Border (ตีเส้นปิดท้ายตารางทุกตารางทั้งระบบ) ──── */
+table {
+  border-collapse: collapse;
+}
+
+/* ปิดเส้นขอบล่างของแถวข้อมูลสุดท้ายใน tbody */
+table tbody tr:last-child {
+  border-bottom: 1px solid #cbd5e1 !important; /* slate-300 */
+}
+table tbody tr:last-child > td,
+table tbody tr:last-child > th {
+  border-bottom: 1px solid #cbd5e1 !important;
+}
+
+.dark table tbody tr:last-child {
+  border-bottom-color: #334155 !important; /* slate-700 */
+}
+.dark table tbody tr:last-child > td,
+.dark table tbody tr:last-child > th {
+  border-bottom-color: #334155 !important;
+}
+
+/* ปิดเส้นขอบล่างของแถวสรุปยอดใน tfoot */
+table tfoot {
+  border-bottom: 2px solid #cbd5e1 !important; /* slate-300 */
+}
+table tfoot tr:last-child {
+  border-bottom: 2px solid #cbd5e1 !important;
+}
+table tfoot tr:last-child > td,
+table tfoot tr:last-child > th {
+  border-bottom: 2px solid #cbd5e1 !important;
+}
+
+.dark table tfoot {
+  border-bottom-color: #334155 !important; /* slate-700 */
+}
+.dark table tfoot tr:last-child {
+  border-bottom-color: #334155 !important;
+}
+.dark table tfoot tr:last-child > td,
+.dark table tfoot tr:last-child > th {
+  border-bottom-color: #334155 !important;
+}
+
 body {
   background-color: var(--background);
   color: var(--foreground);

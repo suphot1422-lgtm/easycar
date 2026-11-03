@@ -399,6 +399,19 @@ export default function APQ110CPage() {
   const preservedF2PageRef = React.useRef<number | null>(null)
   const isBackNavigatingRef = React.useRef(false)
 
+  // Saved state & page memory when navigating between F6 (A/P Outstanding) and F7 (A/P Statement)
+  const previousF6StateRef = React.useRef<{
+    page: number
+    filterSearch: string
+    criteriaPoNo: string
+    filterReceiptStatus: "ALL" | "OUTSTANDING" | "RECEIVED"
+    filterDateFrom: string
+    filterDateTo: string
+    criteriaAccountType: string
+    list: OutstandingItem[]
+    total: number
+  } | null>(null)
+
   // F3: PO Statement
   const [poStatementList, setPoStatementList] = useState<POStatementItem[]>([])
   const [loadingF3, setLoadingF3] = useState(false)
@@ -754,11 +767,49 @@ export default function APQ110CPage() {
   // Drilldown from F6 (Invoice click) to F7 (Statement)
   const handleDrilldownToStatement = (docNo: string) => {
     const cleanDoc = docNo.trim()
+    previousF6StateRef.current = {
+      page: f6Page,
+      filterSearch,
+      criteriaPoNo,
+      filterReceiptStatus,
+      filterDateFrom,
+      filterDateTo,
+      criteriaAccountType,
+      list: outstandingList,
+      total: outstandingTotal,
+    }
     setFilterSearch(cleanDoc)
     setCriteriaPoNo(cleanDoc)
     setActiveTab("F7")
     fetchF7Statement(cleanDoc)
   }
+
+  // Centralized handler to return from F7 back to F6 (Image 2 -> Image 1)
+  const handleBackToF6 = useCallback(() => {
+    const saved = previousF6StateRef.current
+    if (saved) {
+      isBackNavigatingRef.current = true
+      setFilterSearch(saved.filterSearch)
+      setCriteriaPoNo(saved.criteriaPoNo)
+      setFilterReceiptStatus(saved.filterReceiptStatus)
+      setFilterDateFrom(saved.filterDateFrom)
+      setFilterDateTo(saved.filterDateTo)
+      setCriteriaAccountType(saved.criteriaAccountType)
+      if (saved.list && saved.list.length > 0) {
+        setOutstandingList(saved.list)
+        setOutstandingTotal(saved.total)
+      }
+      setF6Page(saved.page)
+      previousF6StateRef.current = null
+      setActiveTab("F6")
+      fetchF6Outstanding(saved.filterSearch || saved.criteriaPoNo || "")
+    } else {
+      setCriteriaPoNo("")
+      setFilterSearch("")
+      setActiveTab("F6")
+      fetchF6Outstanding("")
+    }
+  }, [fetchF6Outstanding])
 
   // Fetch F8: Summary
   const fetchF8Summary = useCallback(async () => {
@@ -1192,10 +1243,18 @@ export default function APQ110CPage() {
         setActiveTab("F5")
       } else if (e.key === "F6") {
         e.preventDefault()
-        setActiveTab("F6")
+        if (activeTab === "F7") {
+          handleBackToF6()
+        } else {
+          setActiveTab("F6")
+        }
       } else if (e.key === "F7") {
         e.preventDefault()
-        setActiveTab("F7")
+        if (activeTab === "F7" && previousF6StateRef.current) {
+          handleBackToF6()
+        } else {
+          setActiveTab("F7")
+        }
       } else if (e.key === "F8") {
         e.preventDefault()
         setActiveTab("F8")
@@ -1212,6 +1271,8 @@ export default function APQ110CPage() {
         e.preventDefault()
         if (activeTab === "F3") {
           handleBackToF2()
+        } else if (activeTab === "F7" && previousF6StateRef.current) {
+          handleBackToF6()
         } else {
           router.push("/ap")
         }
@@ -1220,7 +1281,7 @@ export default function APQ110CPage() {
 
     window.addEventListener("keydown", handleKeyDown)
     return () => window.removeEventListener("keydown", handleKeyDown)
-  }, [activeTab, isLookupOpen, isChassisLookupOpen, filteredLookupList, highlightedIndex, router, handleBackToF2])
+  }, [activeTab, isLookupOpen, isChassisLookupOpen, filteredLookupList, highlightedIndex, router, handleBackToF2, handleBackToF6])
 
   // Pagination for F1
   const totalF1Pages = Math.max(1, Math.ceil(vendors.length / PAGE_SIZE))
@@ -1508,25 +1569,43 @@ export default function APQ110CPage() {
             </Button>
             <Button
               type="button"
-              variant={activeTab === "F3" ? "outline" : "destructive"}
+              variant={activeTab === "F3" || (activeTab === "F7" && Boolean(previousF6StateRef.current)) ? "outline" : "destructive"}
               size="sm"
               onClick={() => {
                 if (activeTab === "F3") {
                   handleBackToF2()
+                } else if (activeTab === "F7" && previousF6StateRef.current) {
+                  handleBackToF6()
                 } else {
                   router.push("/ap")
                 }
               }}
               className={cn(
                 "text-xs h-7 px-2.5 flex items-center gap-1 shadow-sm cursor-pointer",
-                activeTab === "F3"
+                activeTab === "F3" || (activeTab === "F7" && Boolean(previousF6StateRef.current))
                   ? "border-slate-300 dark:border-slate-700 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-200"
                   : ""
               )}
-              title={activeTab === "F3" ? "กลับหน้ารายการ P.O. ค้างรับ (F2)" : "จบการทำงาน / ออกสู่เมนูหลัก (F12)"}
+              title={
+                activeTab === "F3"
+                  ? "กลับหน้ารายการ P.O. ค้างรับ (F2)"
+                  : activeTab === "F7" && Boolean(previousF6StateRef.current)
+                  ? "กลับหน้ารายการหนี้คงค้าง (F6)"
+                  : "จบการทำงาน / ออกสู่เมนูหลัก (F12)"
+              }
             >
-              {activeTab === "F3" ? <ArrowLeft className="w-3 h-3" /> : <LogOut className="w-3 h-3" />}
-              <span>{activeTab === "F3" ? "กลับหน้า F2" : "ออก (F12)"}</span>
+              {activeTab === "F3" || (activeTab === "F7" && Boolean(previousF6StateRef.current)) ? (
+                <ArrowLeft className="w-3 h-3" />
+              ) : (
+                <LogOut className="w-3 h-3" />
+              )}
+              <span>
+                {activeTab === "F3"
+                  ? "กลับหน้า F2"
+                  : activeTab === "F7" && Boolean(previousF6StateRef.current)
+                  ? "กลับหน้า F6"
+                  : "ออก (F12)"}
+              </span>
             </Button>
           </div>
         </div>
@@ -1543,7 +1622,15 @@ export default function APQ110CPage() {
                   onClick={() => {
                     if (activeTab === "F3" && t.key === "F2") {
                       handleBackToF2()
+                    } else if (t.key === "F6" && (activeTab === "F7" || previousF6StateRef.current)) {
+                      handleBackToF6()
                     } else {
+                      if (activeTab === "F7" && previousF6StateRef.current) {
+                        const saved = previousF6StateRef.current
+                        setFilterSearch(saved.filterSearch)
+                        setCriteriaPoNo(saved.criteriaPoNo)
+                        previousF6StateRef.current = null
+                      }
                       setActiveTab(t.key)
                     }
                   }}
