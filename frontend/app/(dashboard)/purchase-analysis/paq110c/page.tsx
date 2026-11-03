@@ -180,7 +180,12 @@ export default function PAQ110CPage() {
     const y = String(today.getFullYear()).slice(-2)
     return `${d}/${m}/${y}`
   })
-  const [criteriaMonthYear, setCriteriaMonthYear] = useState("01/26")
+  const [criteriaMonthYear, setCriteriaMonthYear] = useState(() => {
+    const today = new Date()
+    const m = String(today.getMonth() + 1).padStart(2, "0")
+    const y = String(today.getFullYear()).slice(-2)
+    return `${m}/${y}`
+  })
   const [filterDocNo, setFilterDocNo] = useState("")
 
   // 3 Driver Lookups (VNO#, PRD#, SER#)
@@ -404,7 +409,7 @@ export default function PAQ110CPage() {
     setFilterDocCode("ALL")
     setFilterDateFrom(`01/${m}/${y}`)
     setFilterDateTo(`${d}/${m}/${y}`)
-    setCriteriaMonthYear("01/26")
+    setCriteriaMonthYear(`${m}/${y}`)
     setFilterDocNo("")
     setCriteriaVendorCode("")
     setCriteriaVendorName("")
@@ -556,24 +561,58 @@ export default function PAQ110CPage() {
     )
   }
 
+  const computeDateRangeForMonthYear = (mmStr: string, yyStr: string) => {
+    const cleanMM = mmStr.padStart(2, "0")
+    const cleanYY = yyStr.padStart(2, "0")
+    const today = new Date()
+    const curMM = String(today.getMonth() + 1).padStart(2, "0")
+    const curYY = String(today.getFullYear()).slice(-2)
+    const curDD = String(today.getDate()).padStart(2, "0")
+    const dateFrom = `01/${cleanMM}/${cleanYY}`
+    let endDay = curDD
+    if (cleanMM !== curMM || cleanYY !== curYY) {
+      const fullYear = 2000 + (parseInt(cleanYY, 10) || 26)
+      const monthNum = parseInt(cleanMM, 10) || 1
+      const lastDay = new Date(fullYear, monthNum, 0).getDate()
+      endDay = String(lastDay).padStart(2, "0")
+    }
+    const dateTo = `${endDay}/${cleanMM}/${cleanYY}`
+    return { dateFrom, dateTo }
+  }
+
+  const handleMonthYearSelectChange = (newMM: string, newYY: string) => {
+    const cleanMM = newMM.padStart(2, "0")
+    const cleanYY = newYY.padStart(2, "0")
+    const nextMY = `${cleanMM}/${cleanYY}`
+    const { dateFrom, dateTo } = computeDateRangeForMonthYear(cleanMM, cleanYY)
+    setCriteriaMonthYear(nextMY)
+    setFilterDateFrom(dateFrom)
+    setFilterDateTo(dateTo)
+  }
+
   const handleDrillDownMonth = (monthNo: string | number, explicitTargetTab?: FKeyType) => {
     const mm = String(monthNo).padStart(2, "0")
-    let yy = "26"
+    let yy = String(new Date().getFullYear()).slice(-2)
     if (criteriaMonthYear && criteriaMonthYear.includes("/")) {
       yy = criteriaMonthYear.split("/")[1]
     } else if (summaryMeta.current_year) {
       yy = String(summaryMeta.current_year).slice(-2)
     }
     const targetMY = `${mm}/${yy}`
+    const { dateFrom: drillDateFrom, dateTo: drillDateTo } = computeDateRangeForMonthYear(mm, yy)
     const targetTab: FKeyType = explicitTargetTab || (activeTab === "F9" ? "F11" : "F10")
     pushCurrentSnapshot()
     setCriteriaMonthYear(targetMY)
+    setFilterDateFrom(drillDateFrom)
+    setFilterDateTo(drillDateTo)
     isBackNavigatingRef.current = true
     setActiveTab(targetTab)
     fetchInquiryData(
       targetTab,
       {
         monthYear: targetMY,
+        dateFrom: drillDateFrom,
+        dateTo: drillDateTo,
         vendorCode: criteriaVendorCode,
         productCode: criteriaProductCode,
       },
@@ -1885,21 +1924,50 @@ export default function PAQ110CPage() {
             <div className="flex items-center gap-1.5 shrink-0 pl-3 border-l border-slate-200 dark:border-slate-800">
               <span
                 className="font-medium text-slate-600 dark:text-slate-300 text-right shrink-0 text-xs"
-                title="งวดเดือน/ปี (MM/YY) ตามฟิลด์ MTH# ใน AS/400 สำหรับ F5 - F13"
+                title="งวดเดือน/ปี (MM/YY) ตามฟิลด์ MTH# ใน AS/400 สำหรับ F5 - F14 (เลือกเดือน/ปีแล้วปรับช่วงระหว่างวันที่อัตโนมัติ)"
               >
                 งวดเดือน/ปี (MM/YY):
               </span>
-              <div className="w-20 shrink-0">
-                <Input
-                  value={criteriaMonthYear}
-                  onChange={(e) => setCriteriaMonthYear(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") handleExecuteSearch()
+              <div className="flex items-center gap-1 shrink-0">
+                <select
+                  value={(criteriaMonthYear.split("/")[0] || "01").padStart(2, "0")}
+                  onChange={(e) => {
+                    const curYY = (criteriaMonthYear.split("/")[1] || String(new Date().getFullYear()).slice(-2)).padStart(2, "0")
+                    handleMonthYearSelectChange(e.target.value, curYY)
                   }}
-                  onFocus={(e) => e.target.select()}
-                  maxLength={5}
-                  className="h-7 text-xs font-mono font-bold text-center bg-white dark:bg-slate-900 border-slate-300"
-                />
+                  className="h-7 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-1.5 text-xs font-mono font-bold text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer"
+                  title="เลือกเดือน (Month)"
+                >
+                  <option value="01">01 - ม.ค.</option>
+                  <option value="02">02 - ก.พ.</option>
+                  <option value="03">03 - มี.ค.</option>
+                  <option value="04">04 - เม.ย.</option>
+                  <option value="05">05 - พ.ค.</option>
+                  <option value="06">06 - มิ.ย.</option>
+                  <option value="07">07 - ก.ค.</option>
+                  <option value="08">08 - ส.ค.</option>
+                  <option value="09">09 - ก.ย.</option>
+                  <option value="10">10 - ต.ค.</option>
+                  <option value="11">11 - พ.ย.</option>
+                  <option value="12">12 - ธ.ค.</option>
+                </select>
+                <span className="text-slate-400 font-bold text-xs">/</span>
+                <select
+                  value={(criteriaMonthYear.split("/")[1] || String(new Date().getFullYear()).slice(-2)).padStart(2, "0")}
+                  onChange={(e) => {
+                    const curMM = (criteriaMonthYear.split("/")[0] || String(new Date().getMonth() + 1).padStart(2, "0")).padStart(2, "0")
+                    handleMonthYearSelectChange(curMM, e.target.value)
+                  }}
+                  className="h-7 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-1.5 text-xs font-mono font-bold text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer"
+                  title="เลือกปี ค.ศ. 2 หลัก (Year)"
+                >
+                  <option value="27">27 (2570)</option>
+                  <option value="26">26 (2569)</option>
+                  <option value="25">25 (2568)</option>
+                  <option value="24">24 (2567)</option>
+                  <option value="23">23 (2566)</option>
+                  <option value="22">22 (2565)</option>
+                </select>
               </div>
             </div>
 
