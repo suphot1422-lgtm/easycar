@@ -1762,8 +1762,8 @@ export default function PAQ110CPage() {
           </div>
         </div>
 
-        {/* ── 2. Top Ribbon: Interactive Function Keys Cards (Image 1 & Image 2 Style) ── */}
-        <div className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded shadow-sm p-1.5 space-y-1.5 shrink-0">
+        {/* ── 2. Top Ribbon: Interactive Function Keys Cards (Compact Single-Line Style) ── */}
+        <div className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded shadow-sm p-1.5 space-y-1 shrink-0">
           {/* Row 1: F3 - F7 Cards (5 Cards) */}
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-1.5">
             {primaryFKeyTabs.map((t) => {
@@ -1773,22 +1773,15 @@ export default function PAQ110CPage() {
                   key={t.key}
                   type="button"
                   onClick={() => handleSelectRibbonTab(t.key)}
+                  title={`${t.key} — ${t.label} (${t.desc})`}
                   className={cn(
-                    "px-2.5 py-1.5 text-left rounded border transition-all flex flex-col justify-between text-xs cursor-pointer select-none",
+                    "px-2.5 py-1 text-center rounded border transition-all flex items-center justify-center text-xs cursor-pointer select-none",
                     isActive
                       ? "bg-blue-600 text-white border-blue-700 shadow-sm ring-1 ring-blue-500 font-semibold"
                       : "bg-slate-50 dark:bg-slate-800/60 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700/60"
                   )}
                 >
-                  <div className="flex items-center justify-between w-full">
-                    <span className={cn("font-bold text-[11px]", isActive ? "text-white" : "text-blue-600 dark:text-blue-400")}>
-                      {t.key}
-                    </span>
-                    <span className={cn("text-[10px] font-mono", isActive ? "text-blue-100" : "text-slate-400")}>
-                      {t.desc}
-                    </span>
-                  </div>
-                  <span className="text-[11px] truncate mt-0.5 leading-tight font-medium">
+                  <span className="text-xs truncate leading-tight font-semibold">
                     {t.label}
                   </span>
                 </button>
@@ -1796,7 +1789,7 @@ export default function PAQ110CPage() {
             })}
           </div>
 
-          {/* Row 2: F9 - F8 Cards (5 Cards ending with F8 Annual Summary) */}
+          {/* Row 2: F10 - F14 Cards (5 Cards) */}
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-1.5">
             {secondaryFKeyTabs.map((t) => {
               const isActive = activeTab === t.key
@@ -1805,22 +1798,15 @@ export default function PAQ110CPage() {
                   key={t.key}
                   type="button"
                   onClick={() => handleSelectRibbonTab(t.key)}
+                  title={`${t.key} — ${t.label} (${t.desc})`}
                   className={cn(
-                    "px-2.5 py-1.5 text-left rounded border transition-all flex flex-col justify-between text-xs cursor-pointer select-none",
+                    "px-2.5 py-1 text-center rounded border transition-all flex items-center justify-center text-xs cursor-pointer select-none",
                     isActive
                       ? "bg-blue-600 text-white border-blue-700 shadow-sm ring-1 ring-blue-500 font-semibold"
                       : "bg-slate-50 dark:bg-slate-800/60 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700/60"
                   )}
                 >
-                  <div className="flex items-center justify-between w-full">
-                    <span className={cn("font-bold text-[11px]", isActive ? "text-white" : "text-blue-600 dark:text-blue-400")}>
-                      {t.key}
-                    </span>
-                    <span className={cn("text-[10px] font-mono", isActive ? "text-blue-100" : "text-slate-400")}>
-                      {t.desc}
-                    </span>
-                  </div>
-                  <span className="text-[11px] truncate mt-0.5 leading-tight font-medium">
+                  <span className="text-xs truncate leading-tight font-semibold">
                     {t.label}
                   </span>
                 </button>
