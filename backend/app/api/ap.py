@@ -258,6 +258,7 @@ def get_ap_outstanding(
     vdno: str,
     account_type: Optional[str] = Query(None),
     status: Optional[str] = Query("OUTSTANDING", description="Filter status: OUTSTANDING (ยอดคงค้าง > 0), ALL (ทั้งหมด), RECEIVED/PAID (ชำระแล้ว)"),
+    doc_no: Optional[str] = Query(None, description="Document No. filter"),
     date_from: Optional[str] = Query(None),
     date_to: Optional[str] = Query(None),
     from_date: Optional[int] = Query(None),
@@ -278,6 +279,11 @@ def get_ap_outstanding(
         else:
             conditions.append('TRIM(ym."ABBYM1") = :acct')
         params["acct"] = account_type.strip()
+
+    if doc_no and doc_no.strip():
+        clean_doc = doc_no.strip()
+        conditions.append('(TRIM(ym."DNOYM1") ILIKE :doc_no OR TRIM(ym."NTEYM1") ILIKE :doc_no OR CAST(ym."POYM1" AS TEXT) ILIKE :doc_no)')
+        params["doc_no"] = f"%{clean_doc}%"
 
     d_from = from_date
     if not d_from and date_from:
@@ -308,6 +314,8 @@ def get_ap_outstanding(
             ym."STSYM1" AS status,
             TRIM(ym."VNOYM1") AS vendor_code,
             TRIM(COALESCE(ym."CMPYM1", '')) || TRIM(COALESCE(ym."DEPYM1", '')) AS account_type,
+            TRIM(ym."DEPYM1") AS dept_code,
+            COALESCE(NULLIF(TRIM(dp."TNMCDE"), ''), TRIM(ym."DEPYM1")) AS dept_name,
             TRIM(ym."DCDYM1") AS doc_code,
             COALESCE(NULLIF(TRIM(cde."ABBCDE"), ''), TRIM(ym."DCDYM1")) AS doc_code_abbr,
             TRIM(ym."DNOYM1") AS doc_no,
@@ -339,6 +347,8 @@ def get_ap_outstanding(
         FROM iszdta."BIKYM1" ym
         LEFT JOIN iszdta."BIKCDE" cde 
             ON TRIM(cde."CIDCDE") = 'DC' AND TRIM(cde."CNOCDE") = TRIM(ym."DCDYM1")
+        LEFT JOIN iszdta."BIKCDE" dp
+            ON TRIM(dp."CIDCDE") = 'DP' AND TRIM(dp."CNOCDE") = TRIM(ym."DEPYM1")
         LEFT JOIN (
             SELECT 
                 TRIM(ym2."RDNYM2") AS ref_doc_no,
@@ -371,6 +381,8 @@ def get_ap_outstanding(
         item = dict(r)
         if item.get("receipt_no"):
             item["receipt_no"] = str(item["receipt_no"]).lstrip("(")
+        item["dept_code"] = item.get("dept_code") or ""
+        item["dept_name"] = item.get("dept_name") or ""
         item["doc_date_formatted"] = format_as400_date(item["doc_date"])
         item["cheque_due_date_formatted"] = format_as400_date(item["cheque_due_date"])
         item["doc_due_date_formatted"] = format_as400_date(item["doc_due_date"])
@@ -395,6 +407,9 @@ def get_ap_outstanding(
 @router.get("/vendors/{vdno}/statement")
 def get_ap_statement(
     vdno: str,
+    doc_no: Optional[str] = Query(None, description="Document No. filter"),
+    date_from: Optional[str] = Query(None, description="Start date (DD/MM/YY or DD/MM/YYYY)"),
+    date_to: Optional[str] = Query(None, description="End date (DD/MM/YY or DD/MM/YYYY)"),
     from_date: Optional[int] = Query(None, description="Start date (YYMMDD numeric)"),
     to_date: Optional[int] = Query(None, description="End date (YYMMDD numeric)"),
     account_type: Optional[str] = Query(None, description="Account Type (CMP+DEP e.g. 9901)"),
@@ -410,15 +425,57 @@ def get_ap_statement(
     conditions_ym1 = ['TRIM(ym1."VNOYM1") = :code']
     params_ym1: Dict[str, Any] = {"code": code}
 
-    if from_date:
+    conditions_ym2 = ['TRIM(ym2."VNOYM2") = :code', 'COALESCE(ym2."STSYM2", \'A\') != \'I\'']
+    params_ym2: Dict[str, Any] = {"code": code}
+
+    d_from = from_date
+    if not d_from and date_from:
+        d_from = parse_date_to_as400(date_from)
+    if d_from:
         conditions_ym1.append('ym1."IDTYM1" >= :from_date')
-        params_ym1["from_date"] = from_date
-    if to_date:
+        conditions_ym2.append('ym2."IDTYM2" >= :from_date')
+        params_ym1["from_date"] = d_from
+        params_ym2["from_date"] = d_from
+
+    d_to = to_date
+    if not d_to and date_to:
+        d_to = parse_date_to_as400(date_to)
+    if d_to:
         conditions_ym1.append('ym1."IDTYM1" <= :to_date')
-        params_ym1["to_date"] = to_date
+        conditions_ym2.append('ym2."IDTYM2" <= :to_date')
+        params_ym1["to_date"] = d_to
+        params_ym2["to_date"] = d_to
+
     if account_type and account_type.strip():
         conditions_ym1.append('(TRIM(COALESCE(ym1."CMPYM1", \'\')) || TRIM(COALESCE(ym1."DEPYM1", \'\'))) = :account_type')
+        conditions_ym2.append('(TRIM(COALESCE(ym2."CMPYM2", \'\')) || TRIM(COALESCE(ym2."DEPYM2", \'\'))) = :account_type')
         params_ym1["account_type"] = account_type.strip()
+        params_ym2["account_type"] = account_type.strip()
+
+    clean_doc = doc_no.strip() if doc_no else ""
+    if clean_doc:
+        conditions_ym1.append("""(
+            TRIM(ym1."DNOYM1") ILIKE :doc_no
+            OR EXISTS (
+                SELECT 1 FROM iszdta."BIKYM2" py
+                WHERE py."VNOYM2" = ym1."VNOYM1"
+                  AND TRIM(py."RDNYM2") = TRIM(ym1."DNOYM1")
+                  AND (
+                      CAST(py."DNOYM2" AS TEXT) ILIKE :doc_no
+                      OR LPAD(CAST(COALESCE(py."DNOYM2", 0) AS BIGINT)::TEXT, 6, '0') ILIKE :doc_no
+                      OR TRIM(py."NTEYM2") ILIKE :doc_no
+                  )
+            )
+        )""")
+        params_ym1["doc_no"] = f"%{clean_doc}%"
+
+        conditions_ym2.append("""(
+            TRIM(ym2."RDNYM2") ILIKE :doc_no
+            OR CAST(ym2."DNOYM2" AS TEXT) ILIKE :doc_no
+            OR LPAD(CAST(COALESCE(ym2."DNOYM2", 0) AS BIGINT)::TEXT, 6, '0') ILIKE :doc_no
+            OR TRIM(ym2."NTEYM2") ILIKE :doc_no
+        )""")
+        params_ym2["doc_no"] = f"%{clean_doc}%"
 
     where_ym1 = " AND ".join(conditions_ym1)
 
@@ -427,6 +484,8 @@ def get_ap_statement(
             ym1."STSYM1" AS status,
             TRIM(ym1."VNOYM1") AS vendor_code,
             TRIM(COALESCE(ym1."CMPYM1", '')) || TRIM(COALESCE(ym1."DEPYM1", '')) AS account_type,
+            TRIM(ym1."DEPYM1") AS dept_code,
+            COALESCE(NULLIF(TRIM(dp."TNMCDE"), ''), TRIM(ym1."DEPYM1")) AS dept_name,
             COALESCE(NULLIF(TRIM(cde."ABBCDE"), ''), 'INV') AS doc_code,
             TRIM(ym1."DNOYM1") AS doc_no,
             ym1."IDTYM1" AS doc_date,
@@ -450,6 +509,8 @@ def get_ap_statement(
         FROM iszdta."BIKYM1" ym1
         LEFT JOIN iszdta."BIKCDE" cde 
             ON cde."CIDCDE" = 'DC' AND TRIM(cde."CNOCDE") = TRIM(ym1."DCDYM1")
+        LEFT JOIN iszdta."BIKCDE" dp
+            ON dp."CIDCDE" = 'DP' AND TRIM(dp."CNOCDE") = TRIM(ym1."DEPYM1")
         LEFT JOIN iszdta."BIKPT1" pt
             ON pt."CMPPT1" = ym1."CMPYM1"
             AND pt."BRNPT1" = ym1."BRNYM1"
@@ -460,18 +521,6 @@ def get_ap_statement(
     """)
 
     # 2. Fetch Payments from BIKYM2
-    conditions_ym2 = ['TRIM(ym2."VNOYM2") = :code', 'COALESCE(ym2."STSYM2", \'A\') != \'I\'']
-    params_ym2: Dict[str, Any] = {"code": code}
-    if from_date:
-        conditions_ym2.append('ym2."IDTYM2" >= :from_date')
-        params_ym2["from_date"] = from_date
-    if to_date:
-        conditions_ym2.append('ym2."IDTYM2" <= :to_date')
-        params_ym2["to_date"] = to_date
-    if account_type and account_type.strip():
-        conditions_ym2.append('(TRIM(COALESCE(ym2."CMPYM2", \'\')) || TRIM(COALESCE(ym2."DEPYM2", \'\'))) = :account_type')
-        params_ym2["account_type"] = account_type.strip()
-
     where_ym2 = " AND ".join(conditions_ym2)
 
     sql_ym2 = text(f"""
@@ -479,6 +528,8 @@ def get_ap_statement(
             ym2."STSYM2" AS status,
             TRIM(ym2."VNOYM2") AS vendor_code,
             TRIM(COALESCE(ym2."CMPYM2", '')) || TRIM(COALESCE(ym2."DEPYM2", '')) AS account_type,
+            TRIM(ym2."DEPYM2") AS dept_code,
+            COALESCE(NULLIF(TRIM(dp."TNMCDE"), ''), TRIM(ym2."DEPYM2")) AS dept_name,
             COALESCE(NULLIF(TRIM(cde."ABBCDE"), ''), 'PAY') AS doc_code,
             CAST(ym2."DNOYM2" AS TEXT) AS doc_no,
             ym2."IDTYM2" AS doc_date,
@@ -496,6 +547,8 @@ def get_ap_statement(
         FROM iszdta."BIKYM2" ym2
         LEFT JOIN iszdta."BIKCDE" cde 
             ON cde."CIDCDE" = 'DC' AND TRIM(cde."CNOCDE") = TRIM(ym2."DCDYM2")
+        LEFT JOIN iszdta."BIKCDE" dp
+            ON dp."CIDCDE" = 'DP' AND TRIM(dp."CNOCDE") = TRIM(ym2."DEPYM2")
         WHERE {where_ym2}
         ORDER BY ym2."IDTYM2" ASC, ym2."DNOYM2" ASC, ym2."SEQYM2" ASC
     """)
@@ -526,6 +579,8 @@ def get_ap_statement(
             "status": inv.get("status") or "A",
             "vendor_code": inv.get("vendor_code") or code,
             "account_type": inv.get("account_type") or "",
+            "dept_code": inv.get("dept_code") or "",
+            "dept_name": inv.get("dept_name") or "",
             "doc_code": inv.get("doc_code") or "INV",
             "doc_no": inv_no,
             "doc_date": inv.get("doc_date"),
@@ -561,6 +616,8 @@ def get_ap_statement(
                     "status": pay.get("status") or "A",
                     "vendor_code": pay.get("vendor_code") or code,
                     "account_type": "",
+                    "dept_code": pay.get("dept_code") or inv.get("dept_code") or "",
+                    "dept_name": pay.get("dept_name") or inv.get("dept_name") or "",
                     "doc_code": pay.get("doc_code") or "PAY",
                     "doc_no": p_doc,
                     "doc_date": pay.get("doc_date"),
@@ -594,6 +651,8 @@ def get_ap_statement(
             "status": pay.get("status") or "A",
             "vendor_code": pay.get("vendor_code") or code,
             "account_type": "",
+            "dept_code": pay.get("dept_code") or "",
+            "dept_name": pay.get("dept_name") or "",
             "doc_code": pay.get("doc_code") or "PAY",
             "doc_no": p_doc,
             "doc_date": pay.get("doc_date"),

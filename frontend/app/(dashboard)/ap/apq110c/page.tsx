@@ -167,6 +167,8 @@ interface OutstandingItem {
   status: string
   vendor_code: string
   account_type: string
+  dept_code?: string
+  dept_name?: string
   doc_code: string
   doc_code_abbr?: string
   doc_no: string
@@ -188,6 +190,8 @@ interface StatementItem {
   status: string
   vendor_code: string
   account_type: string
+  dept_code?: string
+  dept_name?: string
   doc_code: string
   doc_no: string
   doc_date_formatted: string
@@ -695,12 +699,14 @@ export default function APQ110CPage() {
   }, [criteriaVendorCode])
 
   // Fetch F6: Outstanding Invoices (Real-time Balance from BIKYM1 - BIKYM2)
-  const fetchF6Outstanding = useCallback(async () => {
+  const fetchF6Outstanding = useCallback(async (overrideDocNo?: string) => {
     if (!criteriaVendorCode.trim()) return
     setLoadingF6(true)
     setF6Page(1)
     try {
       const params = new URLSearchParams()
+      const docToFilter = typeof overrideDocNo === "string" ? overrideDocNo.trim() : (filterSearch.trim() || criteriaPoNo.trim())
+      if (docToFilter) params.append("doc_no", docToFilter)
       if (criteriaAccountType.trim()) params.append("account_type", criteriaAccountType.trim())
       if (filterReceiptStatus) params.append("status", filterReceiptStatus)
       if (filterDateFrom.trim()) params.append("date_from", filterDateFrom.trim())
@@ -717,25 +723,42 @@ export default function APQ110CPage() {
     } finally {
       setLoadingF6(false)
     }
-  }, [criteriaVendorCode, criteriaAccountType, filterReceiptStatus, filterDateFrom, filterDateTo])
+  }, [criteriaVendorCode, criteriaAccountType, filterReceiptStatus, filterDateFrom, filterDateTo, filterSearch, criteriaPoNo])
 
   // Fetch F7: Statement Ledger
-  const fetchF7Statement = useCallback(async () => {
+  const fetchF7Statement = useCallback(async (overrideDocNo?: string) => {
     if (!criteriaVendorCode.trim()) return
     setLoadingF7(true)
     setF7Page(1)
     try {
-      const res = await fetch(`${API_BASE}/api/v1/ap/vendors/${criteriaVendorCode.trim()}/statement`)
+      const params = new URLSearchParams()
+      const docToFilter = typeof overrideDocNo === "string" ? overrideDocNo.trim() : (filterSearch.trim() || criteriaPoNo.trim())
+      if (docToFilter) params.append("doc_no", docToFilter)
+      if (criteriaAccountType.trim()) params.append("account_type", criteriaAccountType.trim())
+      if (filterDateFrom.trim()) params.append("date_from", filterDateFrom.trim())
+      if (filterDateTo.trim()) params.append("date_to", filterDateTo.trim())
+      const query = params.toString() ? `?${params.toString()}` : ""
+      const res = await fetch(`${API_BASE}/api/v1/ap/vendors/${criteriaVendorCode.trim()}/statement${query}`)
       if (res.ok) {
         const data = await res.json()
         setStatementList(data.items || [])
+        setF7Page(1)
       }
     } catch (err) {
       console.error("Failed to fetch statement", err)
     } finally {
       setLoadingF7(false)
     }
-  }, [criteriaVendorCode])
+  }, [criteriaVendorCode, criteriaAccountType, filterDateFrom, filterDateTo, filterSearch, criteriaPoNo])
+
+  // Drilldown from F6 (Invoice click) to F7 (Statement)
+  const handleDrilldownToStatement = (docNo: string) => {
+    const cleanDoc = docNo.trim()
+    setFilterSearch(cleanDoc)
+    setCriteriaPoNo(cleanDoc)
+    setActiveTab("F7")
+    fetchF7Statement(cleanDoc)
+  }
 
   // Fetch F8: Summary
   const fetchF8Summary = useCallback(async () => {
@@ -877,10 +900,10 @@ export default function APQ110CPage() {
         fetchF5FixInfo()
         break
       case "F6":
-        fetchF6Outstanding()
+        fetchF6Outstanding(searchPo || undefined)
         break
       case "F7":
-        fetchF7Statement()
+        fetchF7Statement(searchPo || undefined)
         break
       case "F8":
         fetchF8Summary()
@@ -1327,12 +1350,13 @@ export default function APQ110CPage() {
       exportReportToExcel({
         reportCode: "APQ110_F6",
         reportTitle: `ยอดหนี้คงค้างเจ้าหนี้ ${criteriaVendorCode} ${criteriaVendorName}`,
-        params: { "รหัสเจ้าหนี้": criteriaVendorCode },
-        headers: ["ลำดับ", "รหัสเอกสาร", "เลขที่ใบกำกับภาษี", "วันที่เอกสาร", "วันครบกำหนด", "ประเภท", "เลขที่ใบรับ", "วันที่รับสินค้า", "ยอดหนี้", "ยอดคงค้าง"],
+        params: { "รหัสเจ้าหนี้": criteriaVendorCode, "เลขที่เอกสาร": filterSearch || "ทั้งหมด" },
+        headers: ["ลำดับ", "รหัสเอกสาร", "เลขที่ใบกำกับภาษี", "แผนก", "วันที่เอกสาร", "วันครบกำหนด", "ประเภท", "เลขที่ใบรับ", "วันที่รับสินค้า", "ยอดหนี้", "ยอดคงค้าง"],
         rows: outstandingList.map((it, idx) => [
           idx + 1,
           it.doc_code_abbr || it.doc_code,
           it.doc_no,
+          it.dept_name ? `${it.dept_code} ${it.dept_name}` : (it.dept_code || "-"),
           it.doc_date_formatted,
           it.doc_due_date_formatted || "-",
           it.receipt_type || "-",
@@ -1342,6 +1366,27 @@ export default function APQ110CPage() {
           it.balance_amount
         ]),
         summary: { "ยอดคงค้างรวม": outstandingTotal }
+      })
+    } else if (activeTab === "F7") {
+      exportReportToExcel({
+        reportCode: "APQ110_F7",
+        reportTitle: `สเตทเมนต์บัญชีเจ้าหนี้ ${criteriaVendorCode} ${criteriaVendorName}`,
+        params: { "รหัสเจ้าหนี้": criteriaVendorCode, "เลขที่เอกสาร": filterSearch || "ทั้งหมด" },
+        headers: ["ลำดับ", "ประเภท", "เลขที่เอกสาร", "แผนก", "วันที่เอกสาร", "ธนาคาร", "เลขที่เช็ค", "วันที่เช็ค", "ยอดเงิน", "รับ/จ่าย", "ยอดคงเหลือ"],
+        rows: statementList.map((it, idx) => [
+          idx + 1,
+          it.doc_code,
+          it.doc_no,
+          it.dept_name ? `${it.dept_code} ${it.dept_name}` : (it.dept_code || "-"),
+          it.doc_date_formatted,
+          it.bank_code || "-",
+          it.cheque_no || "-",
+          it.cheque_due_date_formatted || "-",
+          it.doc_amount != null ? it.doc_amount : "-",
+          it.paid_amount != null ? it.paid_amount : "-",
+          it.balance_amount != null ? it.balance_amount : "-"
+        ]),
+        summary: { "จำนวนรายการทั้งหมด": `${statementList.length} รายการ` }
       })
     } else if (activeTab === "F9" && agingData) {
       exportReportToExcel({
@@ -2581,6 +2626,7 @@ export default function APQ110CPage() {
                       <TableHead className="py-1 px-2 w-12 text-center">#</TableHead>
                       <TableHead className="py-1 px-2 w-20 text-center">รหัสเอกสาร</TableHead>
                       <TableHead className="py-1 px-2.5 min-w-[140px]">เลขที่ใบกำกับภาษี</TableHead>
+                      <TableHead className="py-1 px-2.5 w-28 text-center">แผนก</TableHead>
                       <TableHead className="py-1 px-2.5 w-24 text-center">วันที่เอกสาร</TableHead>
                       <TableHead className="py-1 px-2.5 w-24 text-center">วันครบกำหนด</TableHead>
                       <TableHead className="py-1 px-2 w-20 text-center">ประเภท</TableHead>
@@ -2593,14 +2639,14 @@ export default function APQ110CPage() {
                   <TableBody className="text-xs divide-y divide-slate-200 dark:divide-slate-800">
                     {loadingF6 ? (
                       <TableRow>
-                        <TableCell colSpan={10} className="h-32 text-center text-slate-400">
+                        <TableCell colSpan={11} className="h-32 text-center text-slate-400">
                           <RefreshCw className="w-5 h-5 animate-spin mx-auto mb-2 text-blue-600" />
                           กำลังโหลดยอดหนี้คงค้าง...
                         </TableCell>
                       </TableRow>
                     ) : paginatedOutstanding.length === 0 ? (
                       <TableRow>
-                        <TableCell colSpan={10} className="h-32 text-center text-slate-400">
+                        <TableCell colSpan={11} className="h-32 text-center text-slate-400">
                           ไม่พบยอดหนี้คงค้างสำหรับเจ้าหนี้ {criteriaVendorCode} ({filterReceiptStatus === "OUTSTANDING" ? "สถานะ: ค้างชำระ" : filterReceiptStatus === "RECEIVED" ? "สถานะ: ชำระแล้ว" : "สถานะ: ทั้งหมด"})
                         </TableCell>
                       </TableRow>
@@ -2611,7 +2657,19 @@ export default function APQ110CPage() {
                           <TableRow key={idx} className="h-8 hover:bg-slate-50 dark:hover:bg-slate-800/50 divide-x divide-slate-200 dark:divide-slate-800 font-mono">
                             <TableCell className="text-center text-slate-500">{globalIdx}</TableCell>
                             <TableCell className="text-center font-bold text-slate-900 dark:text-slate-100">{it.doc_code_abbr || it.doc_code}</TableCell>
-                            <TableCell className="font-bold text-slate-800 dark:text-slate-100">{it.doc_no}</TableCell>
+                            <TableCell className="font-bold text-slate-800 dark:text-slate-100">
+                              <button
+                                type="button"
+                                onClick={() => handleDrilldownToStatement(it.doc_no)}
+                                className="text-blue-600 dark:text-blue-400 hover:text-blue-800 dark:hover:text-blue-300 hover:underline font-bold font-mono text-left cursor-pointer transition-colors"
+                                title={`คลิกเพื่อดูสเตทเมนต์ (F7) สำหรับใบกำกับภาษี ${it.doc_no}`}
+                              >
+                                {it.doc_no}
+                              </button>
+                            </TableCell>
+                            <TableCell className="text-center font-medium text-slate-700 dark:text-slate-300">
+                              {it.dept_name ? `${it.dept_code} ${it.dept_name}` : (it.dept_code || "-")}
+                            </TableCell>
                             <TableCell className="text-center">{it.doc_date_formatted}</TableCell>
                             <TableCell className="text-center font-medium text-slate-600 dark:text-slate-300">{it.doc_due_date_formatted || "-"}</TableCell>
                             <TableCell className="text-center font-bold text-blue-700 dark:text-blue-400">{it.receipt_type || "-"}</TableCell>
@@ -2628,7 +2686,7 @@ export default function APQ110CPage() {
                   </TableBody>
                   <TableFooter className="sticky bottom-0 bg-slate-100 dark:bg-slate-800 border-t-2 border-slate-300 dark:border-slate-700 font-mono font-bold text-xs">
                     <TableRow>
-                      <TableCell colSpan={9} className="text-right pr-4 font-sans text-slate-700 dark:text-slate-300">
+                      <TableCell colSpan={10} className="text-right pr-4 font-sans text-slate-700 dark:text-slate-300">
                         ยอดคงค้างรวมทั้งหมด:
                       </TableCell>
                       <TableCell className="text-right font-bold text-red-600 dark:text-red-400">
@@ -2685,6 +2743,7 @@ export default function APQ110CPage() {
                       <TableHead className="py-1 px-2 w-12 text-center">#</TableHead>
                       <TableHead className="py-1 px-2 w-16 text-center">ประเภท</TableHead>
                       <TableHead className="py-1 px-2.5 min-w-[140px] text-center">เลขที่เอกสาร</TableHead>
+                      <TableHead className="py-1 px-2.5 w-28 text-center">แผนก</TableHead>
                       <TableHead className="py-1 px-2.5 w-24 text-center">วันที่เอกสาร</TableHead>
                       <TableHead className="py-1 px-2 w-16 text-center">ธนาคาร</TableHead>
                       <TableHead className="py-1 px-2.5 w-24 text-center">เลขที่เช็ค</TableHead>
@@ -2697,14 +2756,14 @@ export default function APQ110CPage() {
                   <TableBody className="text-xs divide-y divide-slate-200 dark:divide-slate-800">
                     {loadingF7 ? (
                       <TableRow>
-                        <TableCell colSpan={10} className="h-32 text-center text-slate-400">
+                        <TableCell colSpan={11} className="h-32 text-center text-slate-400">
                           <RefreshCw className="w-5 h-5 animate-spin mx-auto mb-2 text-emerald-600" />
                           กำลังโหลดสเตทเมนต์บัญชีเจ้าหนี้...
                         </TableCell>
                       </TableRow>
                     ) : paginatedStatement.length === 0 ? (
                       <TableRow>
-                        <TableCell colSpan={10} className="h-32 text-center text-slate-400">
+                        <TableCell colSpan={11} className="h-32 text-center text-slate-400">
                           {statementList.length === 0
                             ? `ไม่พบประวัติความเคลื่อนไหวบัญชีสำหรับเจ้าหนี้ ${criteriaVendorCode}`
                             : "ไม่พบข้อมูลในหน้านี้"}
@@ -2728,6 +2787,9 @@ export default function APQ110CPage() {
                             </TableCell>
                             <TableCell className={cn("font-bold text-center", isPay ? "text-blue-800 dark:text-blue-300" : "text-slate-800 dark:text-slate-100")}>
                               {formatDocNo(it.doc_no)}
+                            </TableCell>
+                            <TableCell className="text-center font-medium text-slate-700 dark:text-slate-300">
+                              {it.dept_name ? `${it.dept_code} ${it.dept_name}` : (it.dept_code || "-")}
                             </TableCell>
                             <TableCell className="text-center text-slate-600 dark:text-slate-400">{it.doc_date_formatted}</TableCell>
                             <TableCell className="text-center font-semibold text-slate-700 dark:text-slate-300">
