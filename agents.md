@@ -1612,3 +1612,31 @@ export default function StandardProgramPage() {
    - ห้ามใช้ `SELECT MAX("DNOPT1") + 1` เด็ดขาด ต้องอ่านและอัปเดตเลขที่เอกสารรายเดือน (`N01NB1`–`N12NB1`) จาก `iszdta."BIKNB1"` (เล่ม `611` / `614`)
    - เมื่อเพิ่ม/แก้ไข/ยกเลิก ต้องอัปเดตตารางที่เกี่ยวข้องให้ครบตาม RPG Source: `BIKPT1` (ใบรับของ), `BIKIT1` (สต็อกอะไหล่/วัสดุทั่วไป สำหรับ `APM140`) หรือ `BIKOT3`/`BIKOM3`/`BIKOM4` (สำหรับ `APM130`), `BIKYM1` (ตั้งหนี้เจ้าหนี้ `602`), และ `GSKGT1` (คู่บัญชี G/L เล่ม `404`/`405`)
 
+---
+
+### 58. มาตรฐานการเจาะลึกข้อมูลหลายระดับและปุ่มย้อนกลับ (Multi-Level Navigation History Stack & F12 Inquiry Reset Standard)
+ในหน้าจอสอบถามข้อมูลที่มีหลายฟังก์ชัน (`F-Keys`) และมีการคลิกเจาะลึกข้ามหน้าจอหลายระดับ (เช่น `PAQ110C`, `APQ110C`, `SAQ110C`, `ARQ110C`, `ICQ110C`) ต้องใช้สถาปัตยกรรม **`Multi-Level Navigation History Stack (NavSnapshot[])`** เป็นมาตรฐานเดียวกันทั้งระบบดังนี้:
+
+1. **โครงสร้าง `NavSnapshot[]` Stack (ห้ามเก็บแค่ `previousTab` ชั้นเดียว)**:
+   - ทุกครั้งที่ผู้ใช้คลิก Drill-down ข้ามแท็บ (เช่น `F8` $\rightarrow$ `F10` $\rightarrow$ `F5` $\rightarrow$ `F3`, หรือ `F9` $\rightarrow$ `F11` $\rightarrow$ `F6` $\rightarrow$ `F3`, หรือ `F14` $\rightarrow$ `F7` $\rightarrow$ `F4`) ระบบต้อง Push Snapshot ของหน้าจอปัจจุบันลงใน `navHistory` Stack เสมอ
+   - ใน 1 Snapshot ต้องเก็บครบทั้ง:
+     - `tab` (`FKeyType` ของหน้าก่อนหน้า)
+     - `page` (เลขหน้า Pagination ปัจจุบัน เช่น หน้า `3 / 27` เพื่อเวลาถอยกลับมาจะได้อยู่ที่หน้า `3` เหมือนเดิม ไม่รีเซ็ตกลับไปหน้า `1`)
+     - ค่าตัวกรองทั้งหมด (`criteriaVendorCode`, `criteriaVendorName`, `criteriaProductCode`, `criteriaProductName`, `criteriaFrame`, `criteriaMonthYear`, `filterDocNo`, `filterCompany`, `filterBranch`, `filterDept`, `filterDocCode`, `filterDateFrom`, `filterDateTo`)
+     - `items` และ `summaryMeta` ของหน้านั้น
+
+2. **การคงค่าตัวกรองหลักเมื่อคลิกเจาะลึก (Context-Preserving Drill-Down)**:
+   - เมื่อกรองหรือคลิกเจาะลึกจากหน้าที่มีบริบทหลัก ต้องคงตัวกรองบริบทนั้นค้างไว้ในหน้าปลายทางเสมอ:
+     - จาก **`F5 (รับตามเจ้าหนี้)` $\rightarrow$ คลิกสินค้าไป `F3 (ใบรับตามวันที่)`**: ต้องคงค่า `ผู้จำหน่าย / เจ้าหนี้` (`criteriaVendorCode` & `criteriaVendorName`) ค้างไว้คู่กับ `รหัสสินค้า`
+     - จาก **`F14 (สรุปยอดคัสซี)` $\rightarrow$ คลิกเลขคัสซีไป `F7 (รับตามเลขคัสซี)` $\rightarrow$ คลิกต่อไป `F4 (รับตามคัสซี/วันที่)`**: ต้องคงค่า `เลขคัสซี / ตัวถัง (Frame No.)` (`criteriaFrame`) ค้างไว้ตลอดสายการเจาะลึก
+     - จาก **`F8 (สรุปยอดเจ้าหนี้)` $\rightarrow$ คลิกเดือนไป `F10 (จัดอันดับเจ้าหนี้)`** และ **`F9 (สรุปยอดสินค้า)` $\rightarrow$ คลิกเดือนไป `F11 (จัดอันดับสินค้า)`**: ต้องอัปเดต `งวดเดือน/ปี (MM/YY)` ตามเดือนที่คลิก พร้อมคงตัวกรองเจ้าหนี้/สินค้าเดิม (ถ้ามี)
+
+3. **การกดย้อนกลับทีละขั้น (LIFO Pop & Exact Page Restoration)**:
+   - เมื่อกดปุ่ม **`กลับหน้า F...`** / **`ย้อนกลับ F...`** (ทั้งที่มุมขวาบน, แถบหัวตาราง, แถบ Pagination ด้านล่าง, การคลิกการ์ด `F-Key` ที่อยู่ใน History Stack, หรือการกดปุ่มคีย์บอร์ด `F12`):
+   - ระบบต้อง Pop Snapshot ชั้นบนสุดออกจาก `navHistory` Stack แล้วคืนค่าตัวกรองทั้งหมด, รายการข้อมูล (`items`), และ **เลขหน้าเดิม (`snapshot.page`)** กลับมา 100% โดยใช้ `isBackNavigatingRef.current = true` และ `preservedPageRef.current = snapshot.page` เพื่อป้องกันไม่ให้ `useEffect` รีเซ็ตเลขหน้ากลับเป็นหน้า `1`
+
+4. **มาตรฐานปุ่ม `ออก (F12)` และการรักษาตำแหน่งเมนูด้านซ้าย (`Sidebar.tsx`)**:
+   - ในหน้าสอบถามข้อมูล (`PAQ110C`, `APQ110C` ฯลฯ) เมื่อไม่มีประวัติการเจาะลึกค้างอยู่ใน Stack (`previousTab === null`) การกดปุ่ม **`ออก (F12)`** (หรือกดคีย์บอร์ด `F12`) **ต้องรีเซ็ตหน้าจอกลับสู่สถานะเริ่มต้นของหน้าสอบถามนั้น (`activeTab = null`, `handleClearCriteria()`) โดยห้าม `router.push` เด้งหนีออกไปหน้าโครงสร้างระบบงานรวม** เพื่อให้ตำแหน่งเมนูด้านซ้ายยังคงไฮไลต์อยู่ที่เมนูสอบถามข้อมูลเดิม
+   - ใน `frontend/components/Sidebar.tsx`: เมื่อเปลี่ยนหน้าภายในระบบเดียวกัน (`expandedSystemId === sys.id`) ต้องรักษาค่าหมวดหมู่ย่อยที่เปิดอยู่ (`expandedCategoryId` เช่น `สอบถามข้อมูล`) ไว้ที่เดิม ห้ามรีเซ็ตกลับไปเปิดหมวดหมู่แรก (`sys.categories[0].id` เช่น `รายงาน`) เองโดยพลการ
+
+
