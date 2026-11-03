@@ -167,8 +167,19 @@ export default function PAQ110CPage() {
   const [filterBranch, setFilterBranch] = useState("00")
   const [filterDept, setFilterDept] = useState("ALL")
   const [filterDocCode, setFilterDocCode] = useState("ALL")
-  const [filterDateFrom, setFilterDateFrom] = useState("01/01/26")
-  const [filterDateTo, setFilterDateTo] = useState("29/10/26")
+  const [filterDateFrom, setFilterDateFrom] = useState(() => {
+    const today = new Date()
+    const m = String(today.getMonth() + 1).padStart(2, "0")
+    const y = String(today.getFullYear()).slice(-2)
+    return `01/${m}/${y}`
+  })
+  const [filterDateTo, setFilterDateTo] = useState(() => {
+    const today = new Date()
+    const d = String(today.getDate()).padStart(2, "0")
+    const m = String(today.getMonth() + 1).padStart(2, "0")
+    const y = String(today.getFullYear()).slice(-2)
+    return `${d}/${m}/${y}`
+  })
   const [criteriaMonthYear, setCriteriaMonthYear] = useState("01/26")
   const [filterDocNo, setFilterDocNo] = useState("")
 
@@ -383,12 +394,16 @@ export default function PAQ110CPage() {
   }
 
   const handleClearCriteria = () => {
+    const today = new Date()
+    const d = String(today.getDate()).padStart(2, "0")
+    const m = String(today.getMonth() + 1).padStart(2, "0")
+    const y = String(today.getFullYear()).slice(-2)
     setFilterCompany("99")
     setFilterBranch("00")
     setFilterDept("ALL")
     setFilterDocCode("ALL")
-    setFilterDateFrom("01/01/26")
-    setFilterDateTo("29/10/26")
+    setFilterDateFrom(`01/${m}/${y}`)
+    setFilterDateTo(`${d}/${m}/${y}`)
     setCriteriaMonthYear("01/26")
     setFilterDocNo("")
     setCriteriaVendorCode("")
@@ -503,11 +518,17 @@ export default function PAQ110CPage() {
     const effectiveTarget: FKeyType =
       explicitTargetFKey ||
       (activeTab === "F7" ? "F4" : activeTab === "F5" || activeTab === "F6" ? "F3" : "F6")
+    const yy = criteriaMonthYear && criteriaMonthYear.includes("/") ? criteriaMonthYear.split("/")[1] : "26"
+    const drillDateFrom =
+      (effectiveTarget === "F3" || effectiveTarget === "F4") && activeTab && activeTab !== "F3" && activeTab !== "F4"
+        ? `01/01/${yy}`
+        : filterDateFrom
+    setFilterDateFrom(drillDateFrom)
     isBackNavigatingRef.current = true
     setActiveTab(effectiveTarget)
     fetchInquiryData(
       effectiveTarget,
-      { productCode: cleanCode, vendorCode: keepVendorCode, frameNo: keepFrameNo },
+      { productCode: cleanCode, vendorCode: keepVendorCode, frameNo: keepFrameNo, dateFrom: drillDateFrom },
       1
     )
   }
@@ -518,13 +539,19 @@ export default function PAQ110CPage() {
     pushCurrentSnapshot()
     const keepVendorCode = criteriaVendorCode.trim().toUpperCase()
     const keepProductCode = criteriaProductCode.trim().toUpperCase()
+    const yy = criteriaMonthYear && criteriaMonthYear.includes("/") ? criteriaMonthYear.split("/")[1] : "26"
+    const drillDateFrom =
+      (targetFKey === "F3" || targetFKey === "F4") && activeTab && activeTab !== "F3" && activeTab !== "F4"
+        ? `01/01/${yy}`
+        : filterDateFrom
+    setFilterDateFrom(drillDateFrom)
     setCriteriaFrame(cleanFrame)
     lastSearchedFrameRef.current = cleanFrame
     isBackNavigatingRef.current = true
     setActiveTab(targetFKey)
     fetchInquiryData(
       targetFKey,
-      { frameNo: cleanFrame, vendorCode: keepVendorCode, productCode: keepProductCode },
+      { frameNo: cleanFrame, vendorCode: keepVendorCode, productCode: keepProductCode, dateFrom: drillDateFrom },
       1
     )
   }
@@ -632,6 +659,8 @@ export default function PAQ110CPage() {
         setCriteriaFrame(root.criteriaFrame)
         setCriteriaMonthYear(root.criteriaMonthYear)
         setFilterDocNo(root.filterDocNo)
+        setFilterDateFrom(root.filterDateFrom)
+        setFilterDateTo(root.filterDateTo)
         setNavHistory([])
         isBackNavigatingRef.current = true
         setActiveTab(targetKey)
@@ -643,6 +672,8 @@ export default function PAQ110CPage() {
             frameNo: root.criteriaFrame,
             docNo: root.filterDocNo,
             monthYear: root.criteriaMonthYear,
+            dateFrom: root.filterDateFrom,
+            dateTo: root.filterDateTo,
           },
           1
         )
