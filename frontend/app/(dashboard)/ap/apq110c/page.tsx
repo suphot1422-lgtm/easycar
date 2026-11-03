@@ -411,6 +411,7 @@ export default function APQ110CPage() {
     list: OutstandingItem[]
     total: number
   } | null>(null)
+  const preservedF6PageRef = React.useRef<number | null>(null)
 
   // F3: PO Statement
   const [poStatementList, setPoStatementList] = useState<POStatementItem[]>([])
@@ -712,10 +713,9 @@ export default function APQ110CPage() {
   }, [criteriaVendorCode])
 
   // Fetch F6: Outstanding Invoices (Real-time Balance from BIKYM1 - BIKYM2)
-  const fetchF6Outstanding = useCallback(async (overrideDocNo?: string) => {
+  const fetchF6Outstanding = useCallback(async (overrideDocNo?: string, targetPage?: number) => {
     if (!criteriaVendorCode.trim()) return
     setLoadingF6(true)
-    setF6Page(1)
     try {
       const params = new URLSearchParams()
       const docToFilter = typeof overrideDocNo === "string" ? overrideDocNo.trim() : (filterSearch.trim() || criteriaPoNo.trim())
@@ -727,9 +727,19 @@ export default function APQ110CPage() {
       const res = await fetch(`${API_BASE}/api/v1/ap/vendors/${criteriaVendorCode.trim()}/outstanding?${params.toString()}`)
       if (res.ok) {
         const data = await res.json()
-        setOutstandingList(data.items || [])
+        const items = data.items || []
+        setOutstandingList(items)
         setOutstandingTotal(data.total_balance_amount || 0)
-        setF6Page(1)
+        const totalPages = Math.max(1, Math.ceil(items.length / PAGE_SIZE))
+        if (typeof targetPage === "number") {
+          setF6Page(Math.min(targetPage, totalPages))
+        } else if (preservedF6PageRef.current !== null) {
+          const target = preservedF6PageRef.current
+          preservedF6PageRef.current = null
+          setF6Page(Math.min(target, totalPages))
+        } else {
+          setF6Page(1)
+        }
       }
     } catch (err) {
       console.error("Failed to fetch outstanding", err)
@@ -778,6 +788,7 @@ export default function APQ110CPage() {
       list: outstandingList,
       total: outstandingTotal,
     }
+    preservedF6PageRef.current = f6Page
     setFilterSearch(cleanDoc)
     setCriteriaPoNo(cleanDoc)
     setActiveTab("F7")
@@ -789,6 +800,7 @@ export default function APQ110CPage() {
     const saved = previousF6StateRef.current
     if (saved) {
       isBackNavigatingRef.current = true
+      preservedF6PageRef.current = saved.page
       setFilterSearch(saved.filterSearch)
       setCriteriaPoNo(saved.criteriaPoNo)
       setFilterReceiptStatus(saved.filterReceiptStatus)
@@ -802,7 +814,7 @@ export default function APQ110CPage() {
       setF6Page(saved.page)
       previousF6StateRef.current = null
       setActiveTab("F6")
-      fetchF6Outstanding(saved.filterSearch || saved.criteriaPoNo || "")
+      fetchF6Outstanding(saved.filterSearch || saved.criteriaPoNo || "", saved.page)
     } else {
       setCriteriaPoNo("")
       setFilterSearch("")
@@ -2911,6 +2923,17 @@ export default function APQ110CPage() {
                   แสดง {statementList.length > 0 ? (f7Page - 1) * PAGE_SIZE + 1 : 0} ถึง {Math.min(f7Page * PAGE_SIZE, statementList.length)} จากทั้งหมด {statementList.length} รายการ (แสดงหน้าละ 10 แถว)
                 </span>
                 <div className="flex items-center gap-1.5">
+                  <Button
+                    type="button"
+                    variant="default"
+                    size="sm"
+                    onClick={handleBackToF6}
+                    className="h-7 text-xs bg-slate-800 hover:bg-slate-900 dark:bg-slate-700 dark:hover:bg-slate-600 text-white font-medium flex items-center gap-1 shadow-sm mr-2 cursor-pointer"
+                    title="กลับไปยังหน้ารายการหนี้คงค้าง (F6)"
+                  >
+                    <ArrowLeft className="w-3.5 h-3.5" />
+                    <span>กลับหน้า F6</span>
+                  </Button>
                   <Button
                     type="button"
                     variant="outline"
