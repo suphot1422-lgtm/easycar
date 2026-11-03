@@ -457,7 +457,8 @@ export default function PAQ110CPage() {
     itemName?: string,
     explicitTargetFKey?: FKeyType,
     rowVendorCode?: string,
-    rowVendorName?: string
+    rowVendorName?: string,
+    rowFrameNo?: string
   ) => {
     if (!itemCode) return
     const cleanCode = itemCode.trim().toUpperCase()
@@ -472,14 +473,19 @@ export default function PAQ110CPage() {
       : activeTab === "F5" && rowVendorName
         ? rowVendorName.trim()
         : ""
+    // Preserve existing Frame filter when drilling down from F7 (Receipt By Engine)
+    const keepFrameNo =
+      activeTab === "F7"
+        ? criteriaFrame.trim().toUpperCase() || (rowFrameNo ? rowFrameNo.trim().toUpperCase() : "")
+        : ""
 
     setCriteriaProductCode(cleanCode)
     setCriteriaVendorCode(keepVendorCode)
     setCriteriaVendorName(keepVendorName)
-    setCriteriaFrame("")
+    setCriteriaFrame(keepFrameNo)
     lastSearchedProductRef.current = cleanCode
     lastSearchedVendorRef.current = keepVendorCode
-    lastSearchedFrameRef.current = ""
+    lastSearchedFrameRef.current = keepFrameNo
 
     if (itemName && itemName.trim() && itemName.trim() !== cleanCode) {
       setCriteriaProductName(itemName.trim())
@@ -491,15 +497,17 @@ export default function PAQ110CPage() {
     }
 
     // Dynamic drilldown flow:
+    // If from F7 -> go to F4 (Receipt by Engine/Date)
     // If from F5 or F6 -> go to F3 (Receipt by Date)
     // If from F11 -> go to F6 (Receipt by Product)
     const effectiveTarget: FKeyType =
-      explicitTargetFKey || (activeTab === "F5" || activeTab === "F6" ? "F3" : "F6")
+      explicitTargetFKey ||
+      (activeTab === "F7" ? "F4" : activeTab === "F5" || activeTab === "F6" ? "F3" : "F6")
     isBackNavigatingRef.current = true
     setActiveTab(effectiveTarget)
     fetchInquiryData(
       effectiveTarget,
-      { productCode: cleanCode, vendorCode: keepVendorCode, frameNo: "" },
+      { productCode: cleanCode, vendorCode: keepVendorCode, frameNo: keepFrameNo },
       1
     )
   }
@@ -2549,13 +2557,15 @@ export default function PAQ110CPage() {
                             <TableRow
                               key={`${it.vendor_code || ""}-${it.frame_no || ""}-${it.item_code}-${it.color_code}-${idx}`}
                               onDoubleClick={() => {
-                                if (it.item_code) {
-                                  handleDrillDownProduct(it.item_code, it.item_name, undefined, it.vendor_code, it.vendor_name)
+                                if (activeTab === "F7" && (it.frame_no || criteriaFrame)) {
+                                  handleDrillDownChassis(it.frame_no || criteriaFrame, "F4")
+                                } else if (it.item_code) {
+                                  handleDrillDownProduct(it.item_code, it.item_name, undefined, it.vendor_code, it.vendor_name, it.frame_no)
                                 } else if (it.frame_no) {
                                   handleDrillDownChassis(it.frame_no, "F4")
                                 }
                               }}
-                              title={(activeTab === "F5" || activeTab === "F6") ? "ดับเบิลคลิกเพื่อดูรายละเอียดใบรับสินค้านี้ (F3)" : "ดับเบิลคลิกเพื่อดูรายละเอียด"}
+                              title={(activeTab === "F5" || activeTab === "F6") ? "ดับเบิลคลิกเพื่อดูรายละเอียดใบรับสินค้านี้ (F3)" : "ดับเบิลคลิกเพื่อดูรายละเอียดใบรับตามคัสซี/วันที่ (F4)"}
                               className={cn(
                                 "h-8 divide-x divide-slate-200 dark:divide-slate-800 font-mono transition-colors hover:bg-rose-100/60 cursor-pointer",
                                 isOdd ? "bg-rose-50/50 dark:bg-rose-950/20" : "bg-white dark:bg-slate-900"
@@ -2573,8 +2583,8 @@ export default function PAQ110CPage() {
                                   <button
                                     type="button"
                                     onClick={() => handleDrillDownChassis(it.frame_no, "F4")}
-                                    className="hover:underline cursor-pointer"
-                                    title={`คลิกดูยอดรับตามเลขคัสซีนี้ (F4): ${it.frame_no}`}
+                                    className="underline hover:text-indigo-900 cursor-pointer"
+                                    title={`คลิกดูยอดรับตามคัสซี/วันที่ (F4): ${it.frame_no}`}
                                   >
                                     {it.frame_no}
                                   </button>
@@ -2583,9 +2593,9 @@ export default function PAQ110CPage() {
                               <TableCell className="font-bold text-blue-700">
                                 <button
                                   type="button"
-                                  onClick={() => handleDrillDownProduct(it.item_code, it.item_name, undefined, it.vendor_code, it.vendor_name)}
+                                  onClick={() => handleDrillDownProduct(it.item_code, it.item_name, undefined, it.vendor_code, it.vendor_name, it.frame_no)}
                                   className="underline hover:text-blue-900 cursor-pointer"
-                                  title="คลิกดูรายละเอียดใบรับสินค้านี้ (F3)"
+                                  title={activeTab === "F7" ? "คลิกดูรายละเอียดใบรับตามคัสซี/วันที่ (F4)" : "คลิกดูรายละเอียดใบรับสินค้านี้ (F3)"}
                                 >
                                   {it.item_code}
                                 </button>
@@ -2593,9 +2603,9 @@ export default function PAQ110CPage() {
                               <TableCell className="font-sans font-medium text-slate-800 truncate max-w-[220px]">
                                 <button
                                   type="button"
-                                  onClick={() => handleDrillDownProduct(it.item_code, it.item_name, undefined, it.vendor_code, it.vendor_name)}
+                                  onClick={() => handleDrillDownProduct(it.item_code, it.item_name, undefined, it.vendor_code, it.vendor_name, it.frame_no)}
                                   className="hover:underline text-left cursor-pointer truncate max-w-full block"
-                                  title="คลิกดูรายละเอียดใบรับสินค้านี้ (F3)"
+                                  title={activeTab === "F7" ? "คลิกดูรายละเอียดใบรับตามคัสซี/วันที่ (F4)" : "คลิกดูรายละเอียดใบรับสินค้านี้ (F3)"}
                                 >
                                   {it.item_name}
                                 </button>
@@ -2985,8 +2995,14 @@ export default function PAQ110CPage() {
                           return (
                             <TableRow
                               key={idx}
+                              onDoubleClick={() => {
+                                if (it.frame_no) {
+                                  handleDrillDownChassis(it.frame_no, "F7")
+                                }
+                              }}
+                              title="ดับเบิลคลิกเพื่อดูยอดรับตามเลขคัสซีนี้ (F7)"
                               className={cn(
-                                "h-8 divide-x divide-slate-200 font-mono transition-colors hover:bg-rose-100/60",
+                                "h-8 divide-x divide-slate-200 font-mono transition-colors hover:bg-rose-100/60 cursor-pointer",
                                 idx % 2 === 1 ? "bg-rose-50/50" : "bg-white"
                               )}
                             >
@@ -2994,8 +3010,9 @@ export default function PAQ110CPage() {
                               <TableCell className="font-bold text-indigo-700">
                                 <button
                                   type="button"
-                                  onClick={() => handleDrillDownChassis(it.frame_no, "F4")}
+                                  onClick={() => handleDrillDownChassis(it.frame_no, "F7")}
                                   className="underline hover:text-indigo-900 cursor-pointer"
+                                  title={`คลิกดูยอดรับตามเลขคัสซีนี้ (F7): ${it.frame_no}`}
                                 >
                                   {it.frame_no}
                                 </button>
