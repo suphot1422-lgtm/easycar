@@ -1351,13 +1351,13 @@ export default function APQ110CPage() {
         reportCode: "APQ110_F6",
         reportTitle: `ยอดหนี้คงค้างเจ้าหนี้ ${criteriaVendorCode} ${criteriaVendorName}`,
         params: { "รหัสเจ้าหนี้": criteriaVendorCode, "เลขที่เอกสาร": filterSearch || "ทั้งหมด" },
-        headers: ["ลำดับ", "รหัสเอกสาร", "เลขที่ใบกำกับภาษี", "แผนก", "วันที่เอกสาร", "วันครบกำหนด", "ประเภท", "เลขที่ใบรับ", "วันที่รับสินค้า", "ยอดหนี้", "ยอดคงค้าง"],
+        headers: ["ลำดับ", "รหัสเอกสาร", "เลขที่ใบกำกับภาษี", "วันที่เอกสาร", "แผนก", "วันครบกำหนด", "ประเภท", "เลขที่ใบรับ", "วันที่รับสินค้า", "ยอดหนี้", "ยอดคงค้าง"],
         rows: outstandingList.map((it, idx) => [
           idx + 1,
           it.doc_code_abbr || it.doc_code,
           it.doc_no,
-          it.dept_name ? `${it.dept_code} ${it.dept_name}` : (it.dept_code || "-"),
           it.doc_date_formatted,
+          it.dept_name ? `${it.dept_code} ${it.dept_name}` : (it.dept_code || "-"),
           it.doc_due_date_formatted || "-",
           it.receipt_type || "-",
           it.receipt_no ? String(it.receipt_no).replace(/^\(/, "") : "-",
@@ -1372,13 +1372,13 @@ export default function APQ110CPage() {
         reportCode: "APQ110_F7",
         reportTitle: `สเตทเมนต์บัญชีเจ้าหนี้ ${criteriaVendorCode} ${criteriaVendorName}`,
         params: { "รหัสเจ้าหนี้": criteriaVendorCode, "เลขที่เอกสาร": filterSearch || "ทั้งหมด" },
-        headers: ["ลำดับ", "ประเภท", "เลขที่เอกสาร", "แผนก", "วันที่เอกสาร", "ธนาคาร", "เลขที่เช็ค", "วันที่เช็ค", "ยอดเงิน", "รับ/จ่าย", "ยอดคงเหลือ"],
+        headers: ["ลำดับ", "ประเภท", "เลขที่เอกสาร", "วันที่เอกสาร", "แผนก", "ธนาคาร", "เลขที่เช็ค", "วันที่เช็ค", "ยอดเงิน", "รับ/จ่าย", "ยอดคงเหลือ"],
         rows: statementList.map((it, idx) => [
           idx + 1,
           it.doc_code,
           it.doc_no,
-          it.dept_name ? `${it.dept_code} ${it.dept_name}` : (it.dept_code || "-"),
           it.doc_date_formatted,
+          it.dept_name ? `${it.dept_code} ${it.dept_name}` : (it.dept_code || "-"),
           it.bank_code || "-",
           it.cheque_no || "-",
           it.cheque_due_date_formatted || "-",
@@ -2626,8 +2626,8 @@ export default function APQ110CPage() {
                       <TableHead className="py-1 px-2 w-12 text-center">#</TableHead>
                       <TableHead className="py-1 px-2 w-20 text-center">รหัสเอกสาร</TableHead>
                       <TableHead className="py-1 px-2.5 min-w-[140px]">เลขที่ใบกำกับภาษี</TableHead>
-                      <TableHead className="py-1 px-2.5 w-28 text-center">แผนก</TableHead>
                       <TableHead className="py-1 px-2.5 w-24 text-center">วันที่เอกสาร</TableHead>
+                      <TableHead className="py-1 px-2.5 w-28 text-center">แผนก</TableHead>
                       <TableHead className="py-1 px-2.5 w-24 text-center">วันครบกำหนด</TableHead>
                       <TableHead className="py-1 px-2 w-20 text-center">ประเภท</TableHead>
                       <TableHead className="py-1 px-2.5 w-28 text-center">เลขที่ใบรับ</TableHead>
@@ -2667,10 +2667,10 @@ export default function APQ110CPage() {
                                 {it.doc_no}
                               </button>
                             </TableCell>
+                            <TableCell className="text-center">{it.doc_date_formatted}</TableCell>
                             <TableCell className="text-center font-medium text-slate-700 dark:text-slate-300">
                               {it.dept_name ? `${it.dept_code} ${it.dept_name}` : (it.dept_code || "-")}
                             </TableCell>
-                            <TableCell className="text-center">{it.doc_date_formatted}</TableCell>
                             <TableCell className="text-center font-medium text-slate-600 dark:text-slate-300">{it.doc_due_date_formatted || "-"}</TableCell>
                             <TableCell className="text-center font-bold text-blue-700 dark:text-blue-400">{it.receipt_type || "-"}</TableCell>
                             <TableCell className="text-center font-bold text-blue-700 dark:text-blue-400">{it.receipt_no ? String(it.receipt_no).replace(/^\(/, "") : "-"}</TableCell>
@@ -2743,8 +2743,8 @@ export default function APQ110CPage() {
                       <TableHead className="py-1 px-2 w-12 text-center">#</TableHead>
                       <TableHead className="py-1 px-2 w-16 text-center">ประเภท</TableHead>
                       <TableHead className="py-1 px-2.5 min-w-[140px] text-center">เลขที่เอกสาร</TableHead>
-                      <TableHead className="py-1 px-2.5 w-28 text-center">แผนก</TableHead>
                       <TableHead className="py-1 px-2.5 w-24 text-center">วันที่เอกสาร</TableHead>
+                      <TableHead className="py-1 px-2.5 w-28 text-center">แผนก</TableHead>
                       <TableHead className="py-1 px-2 w-16 text-center">ธนาคาร</TableHead>
                       <TableHead className="py-1 px-2.5 w-24 text-center">เลขที่เช็ค</TableHead>
                       <TableHead className="py-1 px-2.5 w-24 text-center">วันที่เช็ค</TableHead>
@@ -2788,10 +2788,10 @@ export default function APQ110CPage() {
                             <TableCell className={cn("font-bold text-center", isPay ? "text-blue-800 dark:text-blue-300" : "text-slate-800 dark:text-slate-100")}>
                               {formatDocNo(it.doc_no)}
                             </TableCell>
+                            <TableCell className="text-center text-slate-600 dark:text-slate-400">{it.doc_date_formatted}</TableCell>
                             <TableCell className="text-center font-medium text-slate-700 dark:text-slate-300">
                               {it.dept_name ? `${it.dept_code} ${it.dept_name}` : (it.dept_code || "-")}
                             </TableCell>
-                            <TableCell className="text-center text-slate-600 dark:text-slate-400">{it.doc_date_formatted}</TableCell>
                             <TableCell className="text-center font-semibold text-slate-700 dark:text-slate-300">
                               {isPay ? (it.bank_code || "-") : ""}
                             </TableCell>
