@@ -1292,7 +1292,7 @@ export default function APQ110CPage() {
         } else if (activeTab === "F7" && previousF6StateRef.current) {
           handleBackToF6()
         } else {
-          handleClearCriteria()
+          router.push("/ap")
         }
       }
     }
@@ -1595,7 +1595,7 @@ export default function APQ110CPage() {
                 } else if (activeTab === "F7" && previousF6StateRef.current) {
                   handleBackToF6()
                 } else {
-                  handleClearCriteria()
+                  router.push("/ap")
                 }
               }}
               className={cn(
@@ -1609,7 +1609,7 @@ export default function APQ110CPage() {
                   ? "กลับหน้ารายการ P.O. ค้างรับ (F2)"
                   : activeTab === "F7" && Boolean(previousF6StateRef.current)
                   ? "กลับหน้ารายการหนี้คงค้าง (F6)"
-                  : "จบการทำงาน / กลับหน้าเริ่มต้นสอบถามข้อมูล (F12)"
+                  : "จบการทำงาน / ออกสู่เมนูหลัก (F12)"
               }
             >
               {activeTab === "F3" || (activeTab === "F7" && Boolean(previousF6StateRef.current)) ? (
@@ -3418,7 +3418,7 @@ export default function APQ110CPage() {
                   type="button"
                   variant="destructive"
                   size="sm"
-                  onClick={() => handleClearCriteria()}
+                  onClick={() => router.push("/ap")}
                   className="text-xs h-8"
                 >
                   ยืนยันออกจากโปรแกรม (F12)
