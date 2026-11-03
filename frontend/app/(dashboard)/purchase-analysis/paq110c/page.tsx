@@ -1117,7 +1117,7 @@ export default function PAQ110CPage() {
     { key: "F11", label: "จัดอันดับสินค้า", desc: "Rank/Item", as400Title: "F11 - Top Ranking By Product" },
     { key: "F8", label: "สรุปยอดเจ้าหนี้", desc: "Sum By Vend.", as400Title: "F8 - Summary By Vendor" },
     { key: "F9", label: "สรุปยอดสินค้า", desc: "Sum By Item", as400Title: "F9 - Summary By Product" },
-    { key: "F14", label: "ประวัติรับคัสซี", desc: "Rec/Frame", as400Title: "F14 - All Receipt By Engine" },
+    { key: "F14", label: "สรุปยอดคัสซี", desc: "Rec/Frame", as400Title: "F14 - All Receipt By Engine" },
   ]
 
   const currentTabConfig = useMemo(() => {
