@@ -1584,6 +1584,8 @@ def get_paq110_inquiry(
         sql = text(f"""
             SELECT
                 TRIM(m."ITNMP1") AS item_code,
+                TRIM(m."VNOMP1") AS vendor_code,
+                COALESCE(NULLIF(TRIM(v."TNMVM1"), ''), TRIM(m."VNOMP1")) AS vendor_name,
                 COALESCE(NULLIF(TRIM(p."TN1PM1"), ''), TRIM(m."ITNMP1")) AS item_name,
                 COALESCE(NULLIF(TRIM(p."ITCPM1"), ''), '-') AS item_class,
                 '-' AS color_code,
@@ -1596,8 +1598,9 @@ def get_paq110_inquiry(
                 SUM({y_c}) AS ytd_amount
             FROM iszdta."BIKMP1" m
             LEFT JOIN iszdta."BIKPM1" p ON TRIM(m."ITNMP1") = TRIM(p."ITNPM1")
+            LEFT JOIN iszdta."BIKVM1" v ON TRIM(m."VNOMP1") = TRIM(v."VNOVM1")
             WHERE {where_clause}
-            GROUP BY TRIM(m."ITNMP1"), TRIM(p."TN1PM1"), TRIM(p."ITCPM1")
+            GROUP BY TRIM(m."ITNMP1"), TRIM(m."VNOMP1"), TRIM(v."TNMVM1"), TRIM(p."TN1PM1"), TRIM(p."ITCPM1")
             HAVING SUM({y_c}) != 0 OR SUM({m_c}) != 0 OR SUM({m_q1}) != 0
             ORDER BY TRIM(m."ITNMP1") ASC
             LIMIT :limit OFFSET :offset
