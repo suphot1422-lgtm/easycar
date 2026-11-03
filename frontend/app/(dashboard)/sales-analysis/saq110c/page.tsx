@@ -15,6 +15,7 @@ import {
   BarChart3,
   ChevronLeft,
   ChevronRight,
+  ArrowLeft,
   Eye,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
@@ -39,10 +40,27 @@ import {
 type TabType = "by_date" | "by_customer" | "by_product" | "ranking"
 const PAGE_SIZE = 10
 
+interface SaqNavSnapshot {
+  tab: TabType
+  page: number
+  search: string
+  customerFilter: string
+  productFilter: string
+}
+
+const TAB_FKEY_LABEL: Record<TabType, string> = {
+  by_date: "F3",
+  by_customer: "F5",
+  by_product: "F2",
+  ranking: "F9",
+}
+
 export default function SAQ110CPage() {
   const router = useRouter()
 
   const [activeTab, setActiveTab] = useState<TabType>("by_date")
+  const [navHistory, setNavHistory] = useState<SaqNavSnapshot[]>([])
+  const previousSnapshot = navHistory.length > 0 ? navHistory[navHistory.length - 1] : null
   const [search, setSearch] = useState("")
   const [customerFilter, setCustomerFilter] = useState("")
   const [productFilter, setProductFilter] = useState("")
@@ -73,6 +91,71 @@ export default function SAQ110CPage() {
     setSelectedVoucher(row)
     setVoucherModalOpen(true)
   }
+
+  const pushSnapshot = () => {
+    setNavHistory((prev) => [
+      ...prev,
+      {
+        tab: activeTab,
+        page,
+        search,
+        customerFilter,
+        productFilter,
+      },
+    ])
+  }
+
+  const handleDrillDownCustomer = (custCode: string) => {
+    if (!custCode) return
+    pushSnapshot()
+    setCustomerFilter(custCode.trim())
+    setActiveTab("by_date")
+    setPage(1)
+  }
+
+  const handleDrillDownProduct = (prodCode: string) => {
+    if (!prodCode) return
+    pushSnapshot()
+    setProductFilter(prodCode.trim())
+    setActiveTab("by_date")
+    setPage(1)
+  }
+
+  const handleBackToPreviousTab = useCallback(
+    (targetIdx?: number) => {
+      if (navHistory.length === 0) return
+      const idx = typeof targetIdx === "number" ? targetIdx : navHistory.length - 1
+      const snap = navHistory[idx]
+      if (!snap) return
+      setNavHistory((prev) => prev.slice(0, idx))
+      setSearch(snap.search)
+      setCustomerFilter(snap.customerFilter)
+      setProductFilter(snap.productFilter)
+      setActiveTab(snap.tab)
+      setPage(snap.page)
+    },
+    [navHistory]
+  )
+
+  const handleSelectTab = useCallback(
+    (targetTab: TabType) => {
+      const histIdx = navHistory.map((h) => h.tab).lastIndexOf(targetTab)
+      if (histIdx !== -1) {
+        handleBackToPreviousTab(histIdx)
+        return
+      }
+      if (navHistory.length > 0) {
+        const root = navHistory[0]
+        setSearch(root.search)
+        setCustomerFilter(root.customerFilter)
+        setProductFilter(root.productFilter)
+        setNavHistory([])
+      }
+      setActiveTab(targetTab)
+      setPage(1)
+    },
+    [navHistory, handleBackToPreviousTab]
+  )
 
   // 1. Fetch KPIs
   const fetchKpis = useCallback(async () => {
@@ -339,86 +422,88 @@ export default function SAQ110CPage() {
         </div>
 
         {/* ── 3. Inquiry Tabs (AS/400 Function Keys) ── */}
-        <div className="flex items-center gap-1 border-b border-slate-300 dark:border-slate-800 px-1 overflow-x-auto">
-          <button
-            type="button"
-            onClick={() => {
-              setActiveTab("by_date")
-              setPage(1)
-            }}
-            className={cn(
-              "px-3.5 py-2 text-xs font-semibold rounded-t border-t border-x transition-colors flex items-center gap-1.5 whitespace-nowrap",
-              activeTab === "by_date"
-                ? "bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700 text-blue-700 dark:text-blue-400 border-b-white dark:border-b-slate-900 -mb-px z-10"
-                : "bg-slate-100 dark:bg-slate-800/60 border-transparent text-slate-600 dark:text-slate-400 hover:bg-slate-200/60"
-            )}
-          >
-            <Calendar className="w-3.5 h-3.5" />
-            <span>[F3] ยอดขายตามวันที่ (Sale by Date)</span>
-            <span className="text-[10px] font-mono px-1 py-0.2 bg-slate-200 dark:bg-slate-700 rounded ml-1">
-              {dailyItems.length}
-            </span>
-          </button>
+        <div className="flex items-center justify-between gap-2 border-b border-slate-300 dark:border-slate-800 px-1 overflow-x-auto">
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              onClick={() => handleSelectTab("by_date")}
+              className={cn(
+                "px-3.5 py-2 text-xs font-semibold rounded-t border-t border-x transition-colors flex items-center gap-1.5 whitespace-nowrap",
+                activeTab === "by_date"
+                  ? "bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700 text-blue-700 dark:text-blue-400 border-b-white dark:border-b-slate-900 -mb-px z-10"
+                  : "bg-slate-100 dark:bg-slate-800/60 border-transparent text-slate-600 dark:text-slate-400 hover:bg-slate-200/60"
+              )}
+            >
+              <Calendar className="w-3.5 h-3.5" />
+              <span>[F3] ยอดขายตามวันที่ (Sale by Date)</span>
+              <span className="text-[10px] font-mono px-1 py-0.2 bg-slate-200 dark:bg-slate-700 rounded ml-1">
+                {dailyItems.length}
+              </span>
+            </button>
 
-          <button
-            type="button"
-            onClick={() => {
-              setActiveTab("by_customer")
-              setPage(1)
-            }}
-            className={cn(
-              "px-3.5 py-2 text-xs font-semibold rounded-t border-t border-x transition-colors flex items-center gap-1.5 whitespace-nowrap",
-              activeTab === "by_customer"
-                ? "bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700 text-blue-700 dark:text-blue-400 border-b-white dark:border-b-slate-900 -mb-px z-10"
-                : "bg-slate-100 dark:bg-slate-800/60 border-transparent text-slate-600 dark:text-slate-400 hover:bg-slate-200/60"
-            )}
-          >
-            <Building2 className="w-3.5 h-3.5" />
-            <span>[F5] วิเคราะห์ตามลูกค้า (Sale by Cust)</span>
-            <span className="text-[10px] font-mono px-1 py-0.2 bg-slate-200 dark:bg-slate-700 rounded ml-1">
-              {customerItems.length}
-            </span>
-          </button>
+            <button
+              type="button"
+              onClick={() => handleSelectTab("by_customer")}
+              className={cn(
+                "px-3.5 py-2 text-xs font-semibold rounded-t border-t border-x transition-colors flex items-center gap-1.5 whitespace-nowrap",
+                activeTab === "by_customer"
+                  ? "bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700 text-blue-700 dark:text-blue-400 border-b-white dark:border-b-slate-900 -mb-px z-10"
+                  : "bg-slate-100 dark:bg-slate-800/60 border-transparent text-slate-600 dark:text-slate-400 hover:bg-slate-200/60"
+              )}
+            >
+              <Building2 className="w-3.5 h-3.5" />
+              <span>[F5] วิเคราะห์ตามลูกค้า (Sale by Cust)</span>
+              <span className="text-[10px] font-mono px-1 py-0.2 bg-slate-200 dark:bg-slate-700 rounded ml-1">
+                {customerItems.length}
+              </span>
+            </button>
 
-          <button
-            type="button"
-            onClick={() => {
-              setActiveTab("by_product")
-              setPage(1)
-            }}
-            className={cn(
-              "px-3.5 py-2 text-xs font-semibold rounded-t border-t border-x transition-colors flex items-center gap-1.5 whitespace-nowrap",
-              activeTab === "by_product"
-                ? "bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700 text-blue-700 dark:text-blue-400 border-b-white dark:border-b-slate-900 -mb-px z-10"
-                : "bg-slate-100 dark:bg-slate-800/60 border-transparent text-slate-600 dark:text-slate-400 hover:bg-slate-200/60"
-            )}
-          >
-            <Package className="w-3.5 h-3.5" />
-            <span>[F2] ยอดขายตามสินค้า (Sale by Prod)</span>
-            <span className="text-[10px] font-mono px-1 py-0.2 bg-slate-200 dark:bg-slate-700 rounded ml-1">
-              {productItems.length}
-            </span>
-          </button>
+            <button
+              type="button"
+              onClick={() => handleSelectTab("by_product")}
+              className={cn(
+                "px-3.5 py-2 text-xs font-semibold rounded-t border-t border-x transition-colors flex items-center gap-1.5 whitespace-nowrap",
+                activeTab === "by_product"
+                  ? "bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700 text-blue-700 dark:text-blue-400 border-b-white dark:border-b-slate-900 -mb-px z-10"
+                  : "bg-slate-100 dark:bg-slate-800/60 border-transparent text-slate-600 dark:text-slate-400 hover:bg-slate-200/60"
+              )}
+            >
+              <Package className="w-3.5 h-3.5" />
+              <span>[F2] ยอดขายตามสินค้า (Sale by Prod)</span>
+              <span className="text-[10px] font-mono px-1 py-0.2 bg-slate-200 dark:bg-slate-700 rounded ml-1">
+                {productItems.length}
+              </span>
+            </button>
 
-          <button
-            type="button"
-            onClick={() => {
-              setActiveTab("ranking")
-              setPage(1)
-            }}
-            className={cn(
-              "px-3.5 py-2 text-xs font-semibold rounded-t border-t border-x transition-colors flex items-center gap-1.5 whitespace-nowrap",
-              activeTab === "ranking"
-                ? "bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700 text-blue-700 dark:text-blue-400 border-b-white dark:border-b-slate-900 -mb-px z-10"
-                : "bg-slate-100 dark:bg-slate-800/60 border-transparent text-slate-600 dark:text-slate-400 hover:bg-slate-200/60"
-            )}
-          >
-            <TrendingUp className="w-3.5 h-3.5" />
-            <span>[F9] อันดับยอดขาย (Ranking Analysis)</span>
-            <span className="text-[10px] font-mono px-1 py-0.2 bg-slate-200 dark:bg-slate-700 rounded ml-1">
-              {rankingItems.length}
-            </span>
-          </button>
+            <button
+              type="button"
+              onClick={() => handleSelectTab("ranking")}
+              className={cn(
+                "px-3.5 py-2 text-xs font-semibold rounded-t border-t border-x transition-colors flex items-center gap-1.5 whitespace-nowrap",
+                activeTab === "ranking"
+                  ? "bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700 text-blue-700 dark:text-blue-400 border-b-white dark:border-b-slate-900 -mb-px z-10"
+                  : "bg-slate-100 dark:bg-slate-800/60 border-transparent text-slate-600 dark:text-slate-400 hover:bg-slate-200/60"
+              )}
+            >
+              <TrendingUp className="w-3.5 h-3.5" />
+              <span>[F9] อันดับยอดขาย (Ranking Analysis)</span>
+              <span className="text-[10px] font-mono px-1 py-0.2 bg-slate-200 dark:bg-slate-700 rounded ml-1">
+                {rankingItems.length}
+              </span>
+            </button>
+          </div>
+          {previousSnapshot && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => handleBackToPreviousTab()}
+              className="h-7 text-xs border-blue-300 bg-blue-50/70 hover:bg-blue-100 text-blue-700 font-semibold flex items-center gap-1 shrink-0 mb-1"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" />
+              <span>กลับหน้า {TAB_FKEY_LABEL[previousSnapshot.tab]}</span>
+            </Button>
+          )}
         </div>
 
         {/* ── 3.1 Filters Bar with F4 Lookups ── */}
@@ -656,8 +741,18 @@ export default function SAQ110CPage() {
 
                         {activeTab === "by_customer" && (
                           <>
-                            <TableCell className="text-center font-mono font-bold text-red-700 dark:text-red-400 py-1">
-                              {it.customer_code}
+                            <TableCell className="text-center font-mono font-bold text-blue-700 dark:text-blue-400 py-1">
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation()
+                                  handleDrillDownCustomer(it.customer_code)
+                                }}
+                                className="underline hover:text-blue-900 cursor-pointer"
+                                title="คลิกเพื่อดูรายการขายของลูกค้ารายนี้ (F3)"
+                              >
+                                {it.customer_code}
+                              </button>
                             </TableCell>
                             <TableCell className="font-medium py-1">{it.customer_name}</TableCell>
                             <TableCell className="text-center font-mono py-1">{it.deal_count}</TableCell>
@@ -674,8 +769,18 @@ export default function SAQ110CPage() {
 
                         {activeTab === "by_product" && (
                           <>
-                            <TableCell className="text-center font-mono font-bold text-red-700 dark:text-red-400 py-1">
-                              {it.product_code}
+                            <TableCell className="text-center font-mono font-bold text-blue-700 dark:text-blue-400 py-1">
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation()
+                                  handleDrillDownProduct(it.product_code)
+                                }}
+                                className="underline hover:text-blue-900 cursor-pointer"
+                                title="คลิกเพื่อดูรายการขายของสินค้ารุ่นนี้ (F3)"
+                              >
+                                {it.product_code}
+                              </button>
                             </TableCell>
                             <TableCell className="font-medium py-1">{it.product_name}</TableCell>
                             <TableCell className="text-center font-mono py-1">{it.unit_count}</TableCell>
