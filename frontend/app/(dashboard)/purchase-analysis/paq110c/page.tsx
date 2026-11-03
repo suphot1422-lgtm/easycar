@@ -2292,8 +2292,8 @@ export default function PAQ110CPage() {
                     {activeTab === "F5" && <TableHead className="py-1 px-2.5 w-48">เจ้าหนี้การค้า</TableHead>}
                     {activeTab === "F7" && <TableHead className="py-1 px-2.5 w-44">เลขคัสซี / ตัวถัง</TableHead>}
                     <TableHead className="py-1 px-2.5 w-28">รหัสสินค้า</TableHead>
-                    {activeTab === "F6" && <TableHead className="py-1 px-2.5 w-48">เจ้าหนี้การค้า</TableHead>}
                     <TableHead className="py-1 px-2.5 min-w-[200px]">รายละเอียดสินค้า</TableHead>
+                    {activeTab === "F6" && <TableHead className="py-1 px-2.5 w-48">เจ้าหนี้การค้า</TableHead>}
                     <TableHead className="py-1 px-2 w-14 text-center">หมวด</TableHead>
                     <TableHead className="py-1 px-2 w-16 text-center">สี</TableHead>
                     <TableHead className="py-1 px-2 w-24 text-right bg-blue-50/60 dark:bg-blue-950/30">
@@ -2382,6 +2382,16 @@ export default function PAQ110CPage() {
                               {it.item_code}
                             </button>
                           </TableCell>
+                          <TableCell className="font-sans font-medium text-slate-800 truncate max-w-[220px]">
+                            <button
+                              type="button"
+                              onClick={() => handleDrillDownProduct(it.item_code, it.item_name)}
+                              className="hover:underline text-left cursor-pointer truncate max-w-full block"
+                              title={activeTab === "F6" ? "คลิกดูรายละเอียดใบรับสินค้านี้ (F3)" : "คลิกดูยอดรับตามรหัสสินค้านี้ (F6)"}
+                            >
+                              {it.item_name}
+                            </button>
+                          </TableCell>
                           {activeTab === "F6" && (
                             <TableCell className="font-sans truncate max-w-[200px]" title={`${it.vendor_code || ""} ${it.vendor_name || ""}`}>
                               {it.vendor_code ? (
@@ -2399,16 +2409,6 @@ export default function PAQ110CPage() {
                               )}
                             </TableCell>
                           )}
-                          <TableCell className="font-sans font-medium text-slate-800 truncate max-w-[220px]">
-                            <button
-                              type="button"
-                              onClick={() => handleDrillDownProduct(it.item_code, it.item_name)}
-                              className="hover:underline text-left cursor-pointer truncate max-w-full block"
-                              title={activeTab === "F6" ? "คลิกดูรายละเอียดใบรับสินค้านี้ (F3)" : "คลิกดูยอดรับตามรหัสสินค้านี้ (F6)"}
-                            >
-                              {it.item_name}
-                            </button>
-                          </TableCell>
                           <TableCell className="text-center text-slate-600">{it.item_class || "-"}</TableCell>
                           <TableCell className="text-center text-slate-600">{it.color_code || "-"}</TableCell>
                           <TableCell className="text-right font-bold text-blue-700">
@@ -2590,6 +2590,15 @@ export default function PAQ110CPage() {
                       return (
                         <TableRow
                           key={idx}
+                          onDoubleClick={() => {
+                            if (activeTab === "F11" && it.item_code) {
+                              handleDrillDownProduct(it.item_code, it.item_name, "F6")
+                            } else if (activeTab === "F10" && it.vendor_code) {
+                              handleDrillDownVendor(it.vendor_code, it.vendor_name, "F5")
+                            } else if (activeTab === "F13" && it.frame_no) {
+                              handleDrillDownChassis(it.frame_no, "F4")
+                            }
+                          }}
                           className={cn(
                             "h-8 divide-x divide-slate-200 font-mono transition-colors hover:bg-rose-100/60 cursor-pointer",
                             idx % 2 === 1 ? "bg-rose-50/50" : "bg-white"
@@ -2600,8 +2609,8 @@ export default function PAQ110CPage() {
                               className={cn(
                                 "inline-flex items-center justify-center px-2 py-0.5 rounded-full text-[11px]",
                                 isTop3
-                                  ? "bg-amber-100 text-amber-800 border border-amber-300 font-bold"
-                                  : "text-slate-600"
+                              ? "bg-amber-100 text-amber-800 border border-amber-300 font-bold"
+                              : "text-slate-600"
                               )}
                             >
                               #{rank}
@@ -2619,9 +2628,9 @@ export default function PAQ110CPage() {
                             ) : activeTab === "F11" ? (
                               <button
                                 type="button"
-                                onClick={() => handleDrillDownProduct(it.item_code, it.item_name, "F3")}
+                                onClick={() => handleDrillDownProduct(it.item_code, it.item_name, "F6")}
                                 className="underline hover:text-blue-900 cursor-pointer"
-                                title="คลิกดูรายละเอียดใบรับสินค้านี้ (F3)"
+                                title="คลิกดูยอดรับตามรหัสสินค้านี้ (F6)"
                               >
                                 {it.item_code}
                               </button>
@@ -2636,11 +2645,20 @@ export default function PAQ110CPage() {
                             )}
                           </TableCell>
                           <TableCell className="font-sans font-medium text-slate-800 truncate max-w-[260px]">
-                            {activeTab === "F10"
-                              ? it.vendor_name
-                              : activeTab === "F11"
-                              ? it.item_name
-                              : `${it.item_code} — ${it.item_name} (${it.vendor_name})`}
+                            {activeTab === "F10" ? (
+                              it.vendor_name
+                            ) : activeTab === "F11" ? (
+                              <button
+                                type="button"
+                                onClick={() => handleDrillDownProduct(it.item_code, it.item_name, "F6")}
+                                className="hover:underline text-left cursor-pointer truncate max-w-full block"
+                                title="คลิกดูยอดรับตามรหัสสินค้านี้ (F6)"
+                              >
+                                {it.item_name}
+                              </button>
+                            ) : (
+                              `${it.item_code} — ${it.item_name} (${it.vendor_name})`
+                            )}
                           </TableCell>
                           {activeTab === "F11" && (
                             <TableCell className="text-center text-slate-600">{it.color_code || "-"}</TableCell>
