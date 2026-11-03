@@ -1922,20 +1922,13 @@ export default function PAQ110CPage() {
                     handleMonthYearSelectChange(e.target.value, curYY)
                   }}
                   className="h-7 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-1.5 text-xs font-mono font-bold text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer"
-                  title="เลือกเดือน (Month)"
+                  title="เลือกเดือน (01 - 12)"
                 >
-                  <option value="01">01 - ม.ค.</option>
-                  <option value="02">02 - ก.พ.</option>
-                  <option value="03">03 - มี.ค.</option>
-                  <option value="04">04 - เม.ย.</option>
-                  <option value="05">05 - พ.ค.</option>
-                  <option value="06">06 - มิ.ย.</option>
-                  <option value="07">07 - ก.ค.</option>
-                  <option value="08">08 - ส.ค.</option>
-                  <option value="09">09 - ก.ย.</option>
-                  <option value="10">10 - ต.ค.</option>
-                  <option value="11">11 - พ.ย.</option>
-                  <option value="12">12 - ธ.ค.</option>
+                  {Array.from({ length: 12 }, (_, i) => String(i + 1).padStart(2, "0")).map((mm) => (
+                    <option key={mm} value={mm}>
+                      {mm}
+                    </option>
+                  ))}
                 </select>
                 <span className="text-slate-400 font-bold text-xs">/</span>
                 <select
@@ -1945,14 +1938,16 @@ export default function PAQ110CPage() {
                     handleMonthYearSelectChange(curMM, e.target.value)
                   }}
                   className="h-7 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-1.5 text-xs font-mono font-bold text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer"
-                  title="เลือกปี ค.ศ. 2 หลัก (Year)"
+                  title="เลือกปี ค.ศ. (ย้อนหลัง 10 ปี)"
                 >
-                  <option value="27">27 (2570)</option>
-                  <option value="26">26 (2569)</option>
-                  <option value="25">25 (2568)</option>
-                  <option value="24">24 (2567)</option>
-                  <option value="23">23 (2566)</option>
-                  <option value="22">22 (2565)</option>
+                  {Array.from({ length: 11 }, (_, i) => new Date().getFullYear() - i).map((fullYr) => {
+                    const yy = String(fullYr).slice(-2)
+                    return (
+                      <option key={yy} value={yy}>
+                        {fullYr}
+                      </option>
+                    )
+                  })}
                 </select>
               </div>
             </div>
