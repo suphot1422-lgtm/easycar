@@ -893,7 +893,6 @@ export default function PAQ110CPage() {
     { key: "F9", label: "สรุปยอดสินค้า", desc: "Sum By Item", as400Title: "F9 - Summary By Product" },
     { key: "F10", label: "จัดอันดับเจ้าหนี้", desc: "Rank/Vend.", as400Title: "F10 - Top Ranking By Vendor" },
     { key: "F11", label: "จัดอันดับสินค้า", desc: "Rank/Item", as400Title: "F11 - Top Ranking By Product" },
-    { key: "F13", label: "จัดอันดับคัสซี", desc: "Rank/Frame", as400Title: "F13 - Top Ranking By Engine" },
     { key: "F14", label: "ประวัติรับคัสซี", desc: "Rec/Frame", as400Title: "F14 - All Receipt By Engine" },
   ]
 
@@ -1498,8 +1497,8 @@ export default function PAQ110CPage() {
             })}
           </div>
 
-          {/* Row 2: F9 - F14 Cards (5 Cards) */}
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-1.5">
+          {/* Row 2: F9 - F14 Cards (4 Cards) */}
+          <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-4 gap-1.5">
             {secondaryFKeyTabs.map((t) => {
               const isActive = activeTab === t.key
               return (
