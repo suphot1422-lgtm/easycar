@@ -1006,8 +1006,12 @@ export default function APQ110CPage() {
 
   // Clear filter criteria
   const handleClearCriteria = () => {
-    setFilterDateFrom("")
-    setFilterDateTo("")
+    const today = new Date()
+    const d = String(today.getDate()).padStart(2, "0")
+    const m = String(today.getMonth() + 1).padStart(2, "0")
+    const y = String(today.getFullYear()).slice(-2)
+    setFilterDateFrom(`01/${m}/${y}`)
+    setFilterDateTo(`${d}/${m}/${y}`)
     setFilterSearch("")
     setCriteriaPoNo("")
     setCriteriaFrame("")
@@ -1016,8 +1020,10 @@ export default function APQ110CPage() {
     setCriteriaVendorName("")
     setFilterDept("ALL")
     setFilterDocCode("ALL")
-    setFilterReceiptStatus("ALL")
+    setFilterReceiptStatus("OUTSTANDING")
     setCriteriaAccountType("")
+    previousF6StateRef.current = null
+    setActiveTab(null)
     setF1Page(1)
     setF2Page(1)
     setF3Page(1)
@@ -1286,7 +1292,7 @@ export default function APQ110CPage() {
         } else if (activeTab === "F7" && previousF6StateRef.current) {
           handleBackToF6()
         } else {
-          router.push("/ap")
+          handleClearCriteria()
         }
       }
     }
@@ -1589,7 +1595,7 @@ export default function APQ110CPage() {
                 } else if (activeTab === "F7" && previousF6StateRef.current) {
                   handleBackToF6()
                 } else {
-                  router.push("/ap")
+                  handleClearCriteria()
                 }
               }}
               className={cn(
@@ -1603,7 +1609,7 @@ export default function APQ110CPage() {
                   ? "กลับหน้ารายการ P.O. ค้างรับ (F2)"
                   : activeTab === "F7" && Boolean(previousF6StateRef.current)
                   ? "กลับหน้ารายการหนี้คงค้าง (F6)"
-                  : "จบการทำงาน / ออกสู่เมนูหลัก (F12)"
+                  : "จบการทำงาน / กลับหน้าเริ่มต้นสอบถามข้อมูล (F12)"
               }
             >
               {activeTab === "F3" || (activeTab === "F7" && Boolean(previousF6StateRef.current)) ? (
@@ -3412,7 +3418,7 @@ export default function APQ110CPage() {
                   type="button"
                   variant="destructive"
                   size="sm"
-                  onClick={() => router.push("/ap")}
+                  onClick={() => handleClearCriteria()}
                   className="text-xs h-8"
                 >
                   ยืนยันออกจากโปรแกรม (F12)

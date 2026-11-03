@@ -893,7 +893,7 @@ export default function PAQ110CPage() {
         if (previousTab) {
           handleBackToPreviousTab()
         } else {
-          router.push("/purchase-analysis")
+          handleClearCriteria()
         }
       }
     }
@@ -1675,7 +1675,7 @@ export default function PAQ110CPage() {
                 if (previousTab) {
                   handleBackToPreviousTab()
                 } else {
-                  router.push("/purchase-analysis")
+                  handleClearCriteria()
                 }
               }}
               className={cn(
@@ -1684,7 +1684,7 @@ export default function PAQ110CPage() {
                   ? "border-slate-300 dark:border-slate-700 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-200"
                   : ""
               )}
-              title={previousTab ? `กลับหน้า ${previousTab}` : "จบการทำงาน / ออกสู่เมนูหลัก (F12)"}
+              title={previousTab ? `กลับหน้า ${previousTab}` : "จบการทำงาน / กลับหน้าเริ่มต้นสอบถามข้อมูล (F12)"}
             >
               {previousTab ? <ArrowLeft className="w-3 h-3" /> : <LogOut className="w-3 h-3" />}
               <span>{previousTab ? `กลับหน้า ${previousTab}` : "ออก (F12)"}</span>

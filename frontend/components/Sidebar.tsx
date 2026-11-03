@@ -123,12 +123,17 @@ export function Sidebar() {
       }
     }
 
-    // 2. Fallback: match by system href prefix
+    // 2. Fallback: match by system href prefix (preserve current category if already within this system)
     for (const sys of MENU_SYSTEMS) {
       if (pathname === sys.href || pathname.startsWith(sys.href + "/")) {
         setExpandedSystemId(sys.id)
         if (sys.categories && sys.categories.length > 0) {
-          setExpandedCategoryId(sys.categories[0].id)
+          setExpandedCategoryId((prevCatId) => {
+            if (prevCatId && sys.categories.some((c) => c.id === prevCatId)) {
+              return prevCatId
+            }
+            return sys.categories[0].id
+          })
         }
         return
       }
