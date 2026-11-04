@@ -854,6 +854,12 @@ export default function APM110Page() {
     if (lineItems[index]?.is_locked) return
     const updated = [...lineItems]
     const item = { ...updated[index], [field]: value }
+    // Keep QR1/QR2 in sync with QO1/QO2 on editable (unlocked) lines per AS/400 APM110
+    if (field === "qty1") {
+      item.qr1 = Number(value || 0)
+    } else if (field === "qty2") {
+      item.qr2 = Number(value || 0)
+    }
     if (field === "unit_cost1" && displayStr !== undefined) {
       item.unit_cost1_str = displayStr
     } else if (field === "unit_cost2" && displayStr !== undefined) {
@@ -947,8 +953,9 @@ export default function APM110Page() {
           item_name: it.item_name || "",
           qty1: Number(it.qty1 || 0),
           qty2: Number(it.qty2 || 0),
-          qr1: it.qr1 !== undefined ? Number(it.qr1) : undefined,
-          qr2: it.qr2 !== undefined ? Number(it.qr2) : undefined,
+          qr1: it.is_locked && it.qr1 !== undefined ? Number(it.qr1) : Number(it.qty1 || 0),
+          qr2: it.is_locked && it.qr2 !== undefined ? Number(it.qr2) : Number(it.qty2 || 0),
+          is_locked: Boolean(it.is_locked),
           unit_cost1: Number(it.unit_cost1 || 0),
           unit_cost2: Number(it.unit_cost2 || 0),
           amount: Number(it.amount || 0),

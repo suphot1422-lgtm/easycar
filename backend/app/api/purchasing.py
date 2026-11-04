@@ -299,6 +299,7 @@ class APM110ItemSchema(BaseModel):
     qty2: float = 0.0
     qr1: Optional[float] = None
     qr2: Optional[float] = None
+    is_locked: Optional[bool] = False
     unit_cost1: float = 0.0
     unit_cost2: float = 0.0
     amount: float = 0.0
@@ -1348,10 +1349,11 @@ def create_apm110_order(req: APM110OrderCreate, db: Session = Depends(get_db)):
     try:
         if req.is_edit and po_num:
             # Update existing BIKOT3 scoped by (ORDOT3, DCDOT3, CMPOT3, BRNOT3)
+            # In AS/400 APM110, QO1 and QR1 (and QO2 and QR2) must be written together when unreceived
             sql_upd_ot3 = text("""
                 UPDATE iszdta."BIKOT3"
                 SET "STSOT3" = :sts, "ODTOT3" = :odt, "DEPOT3" = :dep, "VNOOT3" = :vno, "CRTOT3" = :crt,
-                    "QO1OT3" = :qty, "QO2OT3" = :qty2, "QR1OT3" = COALESCE("QR1OT3", :qty), "QR2OT3" = COALESCE("QR2OT3", :qty2),
+                    "QO1OT3" = :qty, "QO2OT3" = :qty2, "QR1OT3" = :qty, "QR2OT3" = :qty2,
                     "UC1OT3" = :amt, "UC2OT3" = :amt2, "CYTOT3" = :cur, "CYROT3" = :exg,
                     "TWHOT3" = :twh, "STOOT3" = :sto, "SBNOT3" = :sbn, "ORTOT3" = :ort,
                     "AREOT3" = :are, "SUBOT3" = :sub, "AMPOT3" = :amp, "LCOT3" = :lc,
@@ -1443,9 +1445,9 @@ def create_apm110_order(req: APM110OrderCreate, db: Session = Depends(get_db)):
                 item_sts = "A"
             is_locked_line = bool(
                 req.is_edit
+                and item.is_locked
                 and item.qr1 is not None
                 and item.qr2 is not None
-                and (item.qr1 != item.qty1 or item.qr2 != item.qty2)
             )
             qr1_val = float(item.qr1) if is_locked_line else item.qty1
             qr2_val = float(item.qr2) if is_locked_line else item.qty2
