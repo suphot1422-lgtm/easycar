@@ -175,7 +175,6 @@ export default function APM140Page() {
   const [filterDateFrom, setFilterDateFrom] = useState<string>(defaultMonth.from)
   const [filterDateTo, setFilterDateTo] = useState<string>(defaultMonth.to)
   const [filterRvStatus, setFilterRvStatus] = useState<"ALL" | "EDITABLE" | "LOCKED">("ALL")
-  const [actionMode, setActionMode] = useState<"EDIT" | "REPRINT" | "CANCEL">("EDIT")
   const [filterSearch, setFilterSearch] = useState<string>("")
 
   // Pagination (Rule 12 Standard: 10 rows per page)
@@ -283,7 +282,6 @@ export default function APM140Page() {
       if (filterBranch !== "ALL") params.append("branch_code", filterBranch)
       if (filterDepartment !== "ALL") params.append("department", filterDepartment)
       params.append("rv_status", filterRvStatus)
-      params.append("action_mode", actionMode)
 
       const dFrom = overrideFrom !== undefined ? overrideFrom : filterDateFrom
       const dTo = overrideTo !== undefined ? overrideTo : filterDateTo
@@ -317,12 +315,12 @@ export default function APM140Page() {
 
   useEffect(() => {
     fetchReceipts()
-  }, [filterDocCode, filterCompany, filterBranch, filterDepartment, filterRvStatus, actionMode, filterDateFrom, filterDateTo])
+  }, [filterDocCode, filterCompany, filterBranch, filterDepartment, filterRvStatus, filterDateFrom, filterDateTo])
 
   // Reset page to 1 when search or filters change
   useEffect(() => {
     setPage(1)
-  }, [filterSearch, filterDocCode, filterRvStatus, actionMode])
+  }, [filterSearch, filterDocCode, filterRvStatus])
 
   // Client-side Filtered Receipts & Pagination (Rule 12)
   const filteredReceipts = useMemo(() => {
@@ -442,11 +440,7 @@ export default function APM140Page() {
 
     const targetMode =
       forcedMode ||
-      (actionMode === "REPRINT"
-        ? "REPRINT"
-        : actionMode === "CANCEL"
-        ? "CANCEL"
-        : receipt.is_editable !== false && receipt.status === "A"
+      (receipt.is_editable !== false && receipt.status === "A"
         ? "EDIT"
         : "VIEW")
     setDetailMode(targetMode)
@@ -1206,10 +1200,10 @@ export default function APM140Page() {
                 </div>
               </div>
 
-              {/* 2. สถานะตั้งเบิก/แก้ไข (R.V. Status — BIKYM1 CHKVAL) */}
+              {/* 2. สถานะตั้งเบิก/แก้ไข (BIKYM1 CHKVAL) */}
               <div className="flex items-center gap-1.5">
-                <span className="font-medium text-muted-foreground shrink-0">
-                  สถานะตั้งเบิก <span className="text-[10px] opacity-75">(R.V. Status)</span>
+                <span className="font-semibold text-slate-700 dark:text-slate-300 text-xs shrink-0">
+                  สถานะตั้งเบิก/แก้ไข:
                 </span>
                 <select
                   value={filterRvStatus}
@@ -1217,41 +1211,15 @@ export default function APM140Page() {
                     setFilterRvStatus(e.target.value as "ALL" | "EDITABLE" | "LOCKED")
                     setPage(1)
                   }}
-                  className="h-7 bg-background border border-border rounded px-2 text-xs font-medium text-foreground focus:outline-none focus:ring-1 focus:ring-blue-500"
+                  className="h-7 bg-background border border-border rounded px-2 text-xs font-semibold text-foreground focus:outline-none focus:ring-1 focus:ring-blue-500"
                 >
-                  <option value="ALL">ทั้งหมด (All)</option>
-                  <option value="EDITABLE">ยังไม่ตั้งเบิก / แก้ไขได้ (Editable)</option>
-                  <option value="LOCKED">ตั้งเบิก/ตัดจ่ายแล้ว (Locked)</option>
+                  <option value="ALL">ทั้งหมด</option>
+                  <option value="EDITABLE">แก้ไข/ยกเลิก</option>
+                  <option value="LOCKED">ข้อมูล/พิมพ์ซ้ำ</option>
                 </select>
               </div>
 
-              {/* 3. การจัดการ (Action Mode — matching APM120 / APM130) */}
-              <div className="flex items-center gap-1.5">
-                <span className="font-medium text-muted-foreground shrink-0">การจัดการ:</span>
-                <select
-                  value={actionMode}
-                  onChange={(e) => {
-                    const mode = e.target.value as "EDIT" | "REPRINT" | "CANCEL"
-                    setActionMode(mode)
-                    if (mode === "CANCEL") {
-                      setFilterRvStatus("EDITABLE")
-                    }
-                    setPage(1)
-                  }}
-                  className={cn(
-                    "h-7 border rounded px-2 text-xs font-semibold focus:outline-none focus:ring-1",
-                    actionMode === "CANCEL"
-                      ? "bg-rose-50 text-rose-700 border-rose-300 dark:bg-rose-950/40 dark:text-rose-400"
-                      : "bg-background text-foreground border-border"
-                  )}
-                >
-                  <option value="EDIT">แก้ไข / ดูข้อมูล</option>
-                  <option value="REPRINT">พิมพ์ซ้ำ</option>
-                  <option value="CANCEL">ยกเลิก</option>
-                </select>
-              </div>
-
-              {/* 4. ค้นหา */}
+              {/* 3. ค้นหา */}
               <div className="flex items-center gap-1.5 flex-1 min-w-[200px]">
                 <span className="font-medium text-muted-foreground shrink-0">เลขที่/ผู้ขาย</span>
                 <div className="relative flex-1">
@@ -1277,7 +1245,6 @@ export default function APM140Page() {
                     onClick={() => {
                       setFilterDocCode("ALL")
                       setFilterRvStatus("ALL")
-                      setActionMode("EDIT")
                       setFilterDateFrom("")
                       setFilterDateTo("")
                       setFilterSearch("")
@@ -1342,13 +1309,9 @@ export default function APM140Page() {
                         }}
                         onDoubleClick={() => handleOpenDetail(item)}
                         title={
-                          actionMode === "CANCEL"
-                            ? "ดับเบิลคลิกเพื่อดูรายละเอียด / ขอยกเลิก (Enter)"
-                            : actionMode === "REPRINT"
-                            ? "ดับเบิลคลิกเพื่อดูข้อมูลหรือพิมพ์ซ้ำ"
-                            : isEditableRow
-                            ? "ดับเบิลคลิกเพื่อดูหรือแก้ไขข้อมูล"
-                            : "ดับเบิลคลิกเพื่อดูข้อมูล (ตั้งเบิก/ตัดจ่ายแล้ว ห้ามแก้ไข)"
+                          isEditableRow
+                            ? "ดับเบิลคลิกเพื่อแก้ไข / ยกเลิก / พิมพ์ซ้ำ"
+                            : "ดับเบิลคลิกเพื่อดูข้อมูล / พิมพ์ซ้ำ (ตั้งเบิก/ตัดจ่ายแล้ว ห้ามแก้ไข)"
                         }
                         className={cn(
                           "h-8 cursor-pointer transition-colors border-b border-border/50",
@@ -1436,31 +1399,7 @@ export default function APM140Page() {
                           className="text-center py-1"
                           onClick={(e) => e.stopPropagation()}
                         >
-                          {actionMode === "REPRINT" ? (
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              onClick={() => handleOpenDetail(item, "REPRINT")}
-                              className="h-6 px-2.5 text-[11px] font-medium text-blue-600 border-blue-200 hover:bg-blue-50 dark:text-blue-400 dark:border-blue-800 gap-1"
-                            >
-                              <Printer className="w-3 h-3" /> พิมพ์ซ้ำ
-                            </Button>
-                          ) : actionMode === "CANCEL" ? (
-                            isCancellableRow ? (
-                              <Button
-                                variant="outline"
-                                size="sm"
-                                onClick={() => handleOpenDetail(item, "CANCEL")}
-                                className="h-6 px-2.5 text-[11px] font-medium text-rose-600 border-rose-200 hover:bg-rose-50 dark:text-rose-400 dark:border-rose-800 gap-1"
-                              >
-                                <XCircle className="w-3 h-3" /> ยกเลิก
-                              </Button>
-                            ) : (
-                              <span className="text-[11px] text-slate-400 flex items-center justify-center gap-1">
-                                <Lock className="w-3 h-3" /> ล็อก
-                              </span>
-                            )
-                          ) : isEditableRow ? (
+                          {isEditableRow ? (
                             <Button
                               variant="outline"
                               size="sm"
@@ -1531,11 +1470,7 @@ export default function APM140Page() {
             {/* Pinned Bottom Bar: Left Helper Hint + Right [+ เพิ่มใบรับสินค้า (F1)] & [← ออก (F3)] */}
             <div className="flex items-center justify-between gap-2 px-3 py-2">
               <span className="text-[11px] text-muted-foreground">
-                {actionMode === "CANCEL"
-                  ? "(ดับเบิลคลิกแถวในตารางเพื่อดูข้อมูลหรือขอยกเลิก)"
-                  : actionMode === "REPRINT"
-                  ? "(ดับเบิลคลิกแถวในตารางเพื่อดูข้อมูลหรือพิมพ์ซ้ำ)"
-                  : "(ดับเบิลคลิกแถวในตารางเพื่อดูหรือแก้ไขข้อมูล)"}
+                (ดับเบิลคลิกแถวในตารางเพื่อดูหรือแก้ไขข้อมูล)
               </span>
 
               <div className="flex items-center gap-2 shrink-0">
