@@ -98,6 +98,7 @@ export default function APM120Page() {
   const [totalCount, setTotalCount] = useState(0)
   const [totalAmountSum, setTotalAmountSum] = useState(0)
   const [selectedOrderNo, setSelectedOrderNo] = useState<number | null>(null)
+  const [selectedDocCode, setSelectedDocCode] = useState<string | null>(null)
   const [page, setPage] = useState(1)
   const pageSize = 10
 
@@ -220,8 +221,10 @@ export default function APM120Page() {
         setTotalAmountSum(data.total_amount_sum || 0)
         if (data.items && data.items.length > 0) {
           setSelectedOrderNo(data.items[0].order_no)
+          setSelectedDocCode(data.items[0].doc_code || null)
         } else {
           setSelectedOrderNo(null)
+          setSelectedDocCode(null)
         }
       }
     } catch (e) {
@@ -236,7 +239,7 @@ export default function APM120Page() {
   }, [page, filterCompany, filterBranch, filterDept, filterDocCode, filterStatus, filterDateFrom, filterDateTo, filterAction])
 
   // ── Open Screen 2 to View/Reprint/Cancel Detail ──
-  const handleOpenOrderDetail = async (targetOrderNo: number | string, mode?: "reprint" | "cancel") => {
+  const handleOpenOrderDetail = async (targetOrderNo: number | string, mode?: "reprint" | "cancel", targetDocCode?: string) => {
     if (!targetOrderNo || targetOrderNo === "undefined") return
     if (mode) {
       setActionTargetMode(mode)
@@ -245,7 +248,13 @@ export default function APM120Page() {
     }
     setLoading(true)
     try {
-      const res = await fetch(`${API_BASE}/api/purchasing/apm120/orders/${targetOrderNo}`)
+      const q = new URLSearchParams()
+      const dcd = targetDocCode || selectedDocCode || (filterDocCode !== "ALL" ? filterDocCode : "")
+      if (dcd) q.append("doc_code", dcd)
+      if (filterCompany && filterCompany !== "ALL") q.append("company_code", filterCompany)
+      if (filterBranch && filterBranch !== "ALL") q.append("branch_code", filterBranch)
+      const qs = q.toString() ? `?${q.toString()}` : ""
+      const res = await fetch(`${API_BASE}/api/purchasing/apm120/orders/${targetOrderNo}${qs}`)
       if (res.ok) {
         const data = await res.json()
         const h = data.header || {}
@@ -373,12 +382,17 @@ export default function APM120Page() {
   // ── Handle Action: Reprint PO (Enter) ──
   const handleReprintOrder = (targetPO?: POHeader) => {
     if (viewMode === "list") {
-      const poToPrint = targetPO || orders.find(o => o.order_no === selectedOrderNo)
+      const poToPrint = targetPO || orders.find(o => o.order_no === selectedOrderNo && (!selectedDocCode || o.doc_code === selectedDocCode))
       if (!poToPrint) {
         alert("กรุณาเลือกใบสั่งซื้อที่ต้องการพิมพ์ซ้ำ")
         return
       }
-      fetch(`${API_BASE}/api/purchasing/apm120/orders/${poToPrint.order_no}`)
+      const q = new URLSearchParams()
+      if (poToPrint.doc_code) q.append("doc_code", poToPrint.doc_code)
+      if (poToPrint.company_code) q.append("company_code", poToPrint.company_code)
+      if (poToPrint.branch_code) q.append("branch_code", poToPrint.branch_code)
+      const qs = q.toString() ? `?${q.toString()}` : ""
+      fetch(`${API_BASE}/api/purchasing/apm120/orders/${poToPrint.order_no}${qs}`)
         .then(r => r.json())
         .then(data => {
           const rawLines = data.lines || []
@@ -484,7 +498,7 @@ export default function APM120Page() {
   // ── Handle Action: Cancel Order (F4) ──
   const handleOpenCancelDialog = (targetPO?: POHeader) => {
     if (viewMode === "list") {
-      const poToCancel = targetPO || orders.find(o => o.order_no === selectedOrderNo)
+      const poToCancel = targetPO || orders.find(o => o.order_no === selectedOrderNo && (!selectedDocCode || o.doc_code === selectedDocCode))
       if (!poToCancel) {
         alert("กรุณาเลือกใบสั่งซื้อที่ต้องการยกเลิก")
         return
@@ -511,6 +525,9 @@ export default function APM120Page() {
       }
       setTargetCancelOrder({
         order_no: Number(orderNo),
+        doc_code: docCode,
+        company_code: companyCode,
+        branch_code: branchCode,
         order_date_formatted: poDate,
         vendor_name: vendorName,
         total_amount: grandTotal,
@@ -524,7 +541,12 @@ export default function APM120Page() {
     if (!targetCancelOrder) return
     setCancelling(true)
     try {
-      const res = await fetch(`${API_BASE}/api/purchasing/apm120/orders/${targetCancelOrder.order_no}/cancel`, {
+      const q = new URLSearchParams()
+      if (targetCancelOrder.doc_code) q.append("doc_code", targetCancelOrder.doc_code)
+      if (targetCancelOrder.company_code) q.append("company_code", targetCancelOrder.company_code)
+      if (targetCancelOrder.branch_code) q.append("branch_code", targetCancelOrder.branch_code)
+      const qs = q.toString() ? `?${q.toString()}` : ""
+      const res = await fetch(`${API_BASE}/api/purchasing/apm120/orders/${targetCancelOrder.order_no}/cancel${qs}`, {
         method: "POST"
       })
       if (res.ok) {
@@ -580,13 +602,13 @@ export default function APM120Page() {
       // Enter in list view: Open detail
       if (e.key === "Enter" && viewMode === "list" && selectedOrderNo && !cancelModalOpen && !printModalOpen) {
         e.preventDefault()
-        handleOpenOrderDetail(selectedOrderNo, filterAction === "CANCEL" ? "cancel" : "reprint")
+        handleOpenOrderDetail(selectedOrderNo, filterAction === "CANCEL" ? "cancel" : "reprint", selectedDocCode || undefined)
       }
     }
 
     window.addEventListener("keydown", handleKeyDown)
     return () => window.removeEventListener("keydown", handleKeyDown)
-  }, [viewMode, selectedOrderNo, router, cancelModalOpen, printModalOpen, orderStatus, orderNo, filterAction, actionTargetMode])
+  }, [viewMode, selectedOrderNo, selectedDocCode, router, cancelModalOpen, printModalOpen, orderStatus, orderNo, filterAction, actionTargetMode])
 
   // Filtered line items by search box in Items Table
   const displayedLineItems = useMemo(() => {
@@ -815,14 +837,17 @@ export default function APM120Page() {
                   </TableRow>
                 ) : (
                   orders.map((po, index) => {
-                    const isSelected = selectedOrderNo === po.order_no
+                    const isSelected = selectedOrderNo === po.order_no && (!selectedDocCode || selectedDocCode === po.doc_code)
                     const isCancelled = po.status === "I"
                     const isCar = po.po_type_code === "Y" || po.doc_code === "501"
                     return (
                       <TableRow
-                        key={po.order_no}
-                        onClick={() => setSelectedOrderNo(po.order_no)}
-                        onDoubleClick={() => handleOpenOrderDetail(po.order_no, filterAction === "CANCEL" ? "cancel" : "reprint")}
+                        key={`${po.doc_code}-${po.order_no}`}
+                        onClick={() => {
+                          setSelectedOrderNo(po.order_no)
+                          setSelectedDocCode(po.doc_code || null)
+                        }}
+                        onDoubleClick={() => handleOpenOrderDetail(po.order_no, filterAction === "CANCEL" ? "cancel" : "reprint", po.doc_code)}
                         className={cn(
                           "h-8 py-1 px-2.5 cursor-pointer text-xs transition-colors border-b border-border/50",
                           isSelected
@@ -923,7 +948,7 @@ export default function APM120Page() {
                                 size="sm"
                                 variant="outline"
                                 title="พิมพ์ซ้ำ (Reprint)"
-                                onClick={() => handleOpenOrderDetail(po.order_no, "reprint")}
+                                onClick={() => handleOpenOrderDetail(po.order_no, "reprint", po.doc_code)}
                                 className="h-6 px-2 text-[11px] text-blue-600 border-blue-200 hover:bg-blue-50 flex items-center gap-1 font-medium"
                               >
                                 <Printer className="w-3 h-3" />
@@ -941,7 +966,7 @@ export default function APM120Page() {
                                     alert(`ใบสั่งซื้อ #${formatDocNo(po.order_no)} ได้ถูกยกเลิกไปแล้ว`)
                                     return
                                   }
-                                  handleOpenOrderDetail(po.order_no, "cancel")
+                                  handleOpenOrderDetail(po.order_no, "cancel", po.doc_code)
                                 }}
                                 className={cn(
                                   "h-6 px-2 text-[11px] flex items-center gap-1 font-medium",

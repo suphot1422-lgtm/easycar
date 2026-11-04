@@ -151,6 +151,7 @@ export default function APM110Page() {
   const [totalCount, setTotalCount] = useState(0)
   const [totalAmountSum, setTotalAmountSum] = useState(0)
   const [selectedOrderNo, setSelectedOrderNo] = useState<number | null>(null)
+  const [selectedDocCode, setSelectedDocCode] = useState<string | null>(null)
   const [page, setPage] = useState(1)
   const pageSize = 10
 
@@ -335,6 +336,7 @@ export default function APM110Page() {
         setTotalAmountSum(data.total_amount_sum || 0)
         if (items.length > 0 && !selectedOrderNo) {
           setSelectedOrderNo(items[0].order_no)
+          setSelectedDocCode(items[0].doc_code || null)
         }
       }
     } catch (e) {
@@ -410,13 +412,13 @@ export default function APM110Page() {
       } else if (e.key === "F5") {
         if (viewMode === "list" && selectedOrderNo) {
           e.preventDefault()
-          handleOpenEditPO(selectedOrderNo)
+          handleOpenEditPO(selectedOrderNo, selectedDocCode || undefined)
         }
       }
     }
     window.addEventListener("keydown", handleKeyDown)
     return () => window.removeEventListener("keydown", handleKeyDown)
-  }, [viewMode, selectedOrderNo, router])
+  }, [viewMode, selectedOrderNo, selectedDocCode, router])
 
   const handleApplyFilter = () => {
     setPage(1)
@@ -432,11 +434,17 @@ export default function APM110Page() {
   const totalPages = Math.max(1, Math.ceil(orders.length / pageSize))
 
   // ── Unified Order Loader for Edit Mode & Read-Only View/Print Mode (Rule 41 Standard) ──
-  const loadOrderData = async (targetOrderNo: number | string, readOnly: boolean) => {
+  const loadOrderData = async (targetOrderNo: number | string, readOnly: boolean, targetDocCode?: string) => {
     if (!targetOrderNo || targetOrderNo === "undefined") return
     setLoading(true)
     try {
-      const res = await fetch(`${API_BASE}/api/purchasing/apm110/orders/${targetOrderNo}`)
+      const q = new URLSearchParams()
+      const dcd = targetDocCode || selectedDocCode || (filterDocCode !== "ALL" ? filterDocCode : "")
+      if (dcd) q.append("doc_code", dcd)
+      if (filterCompany && filterCompany !== "ALL") q.append("company_code", filterCompany)
+      if (filterBranch && filterBranch !== "ALL") q.append("branch_code", filterBranch)
+      const qs = q.toString() ? `?${q.toString()}` : ""
+      const res = await fetch(`${API_BASE}/api/purchasing/apm110/orders/${targetOrderNo}${qs}`)
       if (res.ok) {
         const data = await res.json()
         const h = data.header || data
@@ -606,19 +614,20 @@ export default function APM110Page() {
     }
   }
 
-  const handleOpenEditPO = (targetOrderNo: number | string) => {
-    loadOrderData(targetOrderNo, false)
+  const handleOpenEditPO = (targetOrderNo: number | string, targetDocCode?: string) => {
+    loadOrderData(targetOrderNo, false, targetDocCode)
   }
 
-  const handleOpenViewDetail = (targetOrderNo?: number | string) => {
+  const handleOpenViewDetail = (targetOrderNo?: number | string, targetDocCode?: string) => {
     const oNo = targetOrderNo || selectedOrderNo
+    const dcd = targetDocCode || selectedDocCode || undefined
     if (oNo) {
-      loadOrderData(oNo, true)
+      loadOrderData(oNo, true, dcd)
     }
   }
 
-  const handlePrintSelectedOrder = (targetOrderNo?: number) => {
-    handleOpenViewDetail(targetOrderNo)
+  const handlePrintSelectedOrder = (targetOrderNo?: number, targetDocCode?: string) => {
+    handleOpenViewDetail(targetOrderNo, targetDocCode)
   }
 
   // ── Vendor Info Fetcher (ดึงข้อมูลผู้จำหน่ายจาก BIKVM1: VNOVM1 -> TNMVM1) ──
@@ -1314,13 +1323,16 @@ export default function APM110Page() {
                 ) : (
                   paginatedOrders.map((ord, rIdx) => {
                     const globalIdx = (page - 1) * pageSize + rIdx
-                    const isSelected = selectedOrderNo === ord.order_no
+                    const isSelected = selectedOrderNo === ord.order_no && (!selectedDocCode || selectedDocCode === ord.doc_code)
                     const isCar = ord.po_type_code === "Y" || ord.doc_code === "501"
                     return (
                       <TableRow
                         key={`${ord.doc_code}-${ord.order_no}`}
-                        onClick={() => setSelectedOrderNo(ord.order_no)}
-                        onDoubleClick={() => handleOpenEditPO(ord.order_no)}
+                        onClick={() => {
+                          setSelectedOrderNo(ord.order_no)
+                          setSelectedDocCode(ord.doc_code || null)
+                        }}
+                        onDoubleClick={() => handleOpenEditPO(ord.order_no, ord.doc_code)}
                         className={cn(
                           "h-8 py-1 px-2.5 cursor-pointer text-xs transition-colors border-b border-border/50",
                           isSelected

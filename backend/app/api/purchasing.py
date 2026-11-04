@@ -802,9 +802,9 @@ def list_apm110_orders(
                 ot3."ORDOT3" AS order_no,
                 MAX(ot3."ODTOT3") AS order_date,
                 MAX(ot3."SDTOT3") AS delivery_date,
-                TRIM(MAX(ot3."DCDOT3")) AS doc_code,
-                TRIM(MAX(ot3."CMPOT3")) AS company_code,
-                TRIM(MAX(ot3."BRNOT3")) AS branch_code,
+                TRIM(ot3."DCDOT3") AS doc_code,
+                TRIM(ot3."CMPOT3") AS company_code,
+                TRIM(ot3."BRNOT3") AS branch_code,
                 TRIM(MAX(ot3."DEPOT3")) AS dept_code,
                 TRIM(MAX(ot3."VNOOT3")) AS vendor_code,
                 TRIM(MAX(ot3."TWHOT3")) AS warehouse_code,
@@ -814,37 +814,43 @@ def list_apm110_orders(
                 TRIM(MAX(ot3."RECOT3")) AS vat_flag,
                 TRIM(MAX(ot3."DS1OT3")) AS remark,
                 COALESCE(
-                    NULLIF((SELECT SUM(COALESCE(om."QO1OM3", 0)) FROM iszdta."BIKOM3" om WHERE om."ORDOM3" = ot3."ORDOT3" AND COALESCE(om."STSOM3", 'A') = 'A'), 0),
+                    NULLIF((SELECT SUM(COALESCE(om."QO1OM3", 0)) FROM iszdta."BIKOM3" om WHERE om."ORDOM3" = ot3."ORDOT3" AND TRIM(om."DCDOM3") = TRIM(ot3."DCDOT3") AND TRIM(om."CMPOM3") = TRIM(ot3."CMPOT3") AND TRIM(om."BRNOM3") = TRIM(ot3."BRNOT3") AND COALESCE(om."STSOM3", 'A') = 'A'), 0),
                     MAX(COALESCE(ot3."QO1OT3", 0))
                 ) AS total_qty,
                 CASE
-                    WHEN COALESCE((SELECT COUNT(*) FROM iszdta."BIKOM3" om WHERE om."ORDOM3" = ot3."ORDOT3" AND COALESCE(om."STSOM3", 'A') = 'A'), 0) > 0
-                    THEN (SELECT SUM(COALESCE(om."QO1OM3", 1) * COALESCE(om."UC1OM3", 0)) FROM iszdta."BIKOM3" om WHERE om."ORDOM3" = ot3."ORDOT3" AND COALESCE(om."STSOM3", 'A') = 'A')
-                    WHEN (SELECT COUNT(*) FROM iszdta."BIKOM3" om WHERE om."ORDOM3" = ot3."ORDOT3") > 0
-                    THEN COALESCE((SELECT SUM(COALESCE(om."QO1OM3", 1) * COALESCE(om."UC1OM3", 0)) FROM iszdta."BIKOM3" om WHERE om."ORDOM3" = ot3."ORDOT3"), 0)
+                    WHEN COALESCE((SELECT COUNT(*) FROM iszdta."BIKOM3" om WHERE om."ORDOM3" = ot3."ORDOT3" AND TRIM(om."DCDOM3") = TRIM(ot3."DCDOT3") AND TRIM(om."CMPOM3") = TRIM(ot3."CMPOT3") AND TRIM(om."BRNOM3") = TRIM(ot3."BRNOT3") AND COALESCE(om."STSOM3", 'A') = 'A'), 0) > 0
+                    THEN (SELECT SUM(COALESCE(om."QO1OM3", 1) * COALESCE(om."UC1OM3", 0)) FROM iszdta."BIKOM3" om WHERE om."ORDOM3" = ot3."ORDOT3" AND TRIM(om."DCDOM3") = TRIM(ot3."DCDOT3") AND TRIM(om."CMPOM3") = TRIM(ot3."CMPOT3") AND TRIM(om."BRNOM3") = TRIM(ot3."BRNOT3") AND COALESCE(om."STSOM3", 'A') = 'A')
+                    WHEN (SELECT COUNT(*) FROM iszdta."BIKOM3" om WHERE om."ORDOM3" = ot3."ORDOT3" AND TRIM(om."DCDOM3") = TRIM(ot3."DCDOT3") AND TRIM(om."CMPOM3") = TRIM(ot3."CMPOT3") AND TRIM(om."BRNOM3") = TRIM(ot3."BRNOT3")) > 0
+                    THEN COALESCE((SELECT SUM(COALESCE(om."QO1OM3", 1) * COALESCE(om."UC1OM3", 0)) FROM iszdta."BIKOM3" om WHERE om."ORDOM3" = ot3."ORDOT3" AND TRIM(om."DCDOM3") = TRIM(ot3."DCDOT3") AND TRIM(om."CMPOM3") = TRIM(ot3."CMPOT3") AND TRIM(om."BRNOM3") = TRIM(ot3."BRNOT3")), 0)
                     ELSE MAX(COALESCE(ot3."UC1OT3", 0))
                 END AS total_amount,
                 CASE 
                     WHEN COUNT(CASE WHEN COALESCE(ot3."STSOT3", 'A') = 'A' THEN 1 END) = 0 
-                         AND COALESCE((SELECT COUNT(*) FROM iszdta."BIKOM3" om WHERE om."ORDOM3" = ot3."ORDOT3" AND COALESCE(om."STSOM3", 'A') = 'A'), 0) = 0
+                         AND COALESCE((SELECT COUNT(*) FROM iszdta."BIKOM3" om WHERE om."ORDOM3" = ot3."ORDOT3" AND TRIM(om."DCDOM3") = TRIM(ot3."DCDOT3") AND TRIM(om."CMPOM3") = TRIM(ot3."CMPOT3") AND TRIM(om."BRNOM3") = TRIM(ot3."BRNOT3") AND COALESCE(om."STSOM3", 'A') = 'A'), 0) = 0
                     THEN 'I'
                     ELSE 'A'
                 END AS status,
                 CASE
-                    WHEN (SELECT COUNT(*) FROM iszdta."BIKOM3" om WHERE om."ORDOM3" = ot3."ORDOT3") = 0 THEN 'RECEIVED'
+                    WHEN (SELECT COUNT(*) FROM iszdta."BIKOM3" om WHERE om."ORDOM3" = ot3."ORDOT3" AND TRIM(om."DCDOM3") = TRIM(ot3."DCDOT3") AND TRIM(om."CMPOM3") = TRIM(ot3."CMPOT3") AND TRIM(om."BRNOM3") = TRIM(ot3."BRNOT3")) = 0 THEN 'RECEIVED'
                     WHEN EXISTS (
                         SELECT 1 FROM iszdta."BIKOM3" om 
                         WHERE om."ORDOM3" = ot3."ORDOT3" 
+                          AND TRIM(om."DCDOM3") = TRIM(ot3."DCDOT3")
+                          AND TRIM(om."CMPOM3") = TRIM(ot3."CMPOT3")
+                          AND TRIM(om."BRNOM3") = TRIM(ot3."BRNOT3")
                           AND (COALESCE(om."QO1OM3", 0) != COALESCE(om."QR1OM3", 0) 
                             OR COALESCE(om."QO2OM3", 0) != COALESCE(om."QR2OM3", 0))
                     ) THEN 'RECEIVED'
                     ELSE 'OUTSTANDING'
                 END AS po_status,
                 CASE
-                    WHEN (SELECT COUNT(*) FROM iszdta."BIKOM3" om WHERE om."ORDOM3" = ot3."ORDOT3") = 0 THEN false
+                    WHEN (SELECT COUNT(*) FROM iszdta."BIKOM3" om WHERE om."ORDOM3" = ot3."ORDOT3" AND TRIM(om."DCDOM3") = TRIM(ot3."DCDOT3") AND TRIM(om."CMPOM3") = TRIM(ot3."CMPOT3") AND TRIM(om."BRNOM3") = TRIM(ot3."BRNOT3")) = 0 THEN false
                     WHEN EXISTS (
                         SELECT 1 FROM iszdta."BIKOM3" om 
                         WHERE om."ORDOM3" = ot3."ORDOT3" 
+                          AND TRIM(om."DCDOM3") = TRIM(ot3."DCDOT3")
+                          AND TRIM(om."CMPOM3") = TRIM(ot3."CMPOT3")
+                          AND TRIM(om."BRNOM3") = TRIM(ot3."BRNOT3")
                           AND (COALESCE(om."QO1OM3", 0) != COALESCE(om."QR1OM3", 0) 
                             OR COALESCE(om."QO2OM3", 0) != COALESCE(om."QR2OM3", 0))
                     ) THEN false
@@ -852,7 +858,7 @@ def list_apm110_orders(
                     ELSE true
                 END AS is_cancellable
             FROM iszdta."BIKOT3" ot3
-            GROUP BY ot3."ORDOT3"
+            GROUP BY TRIM(ot3."CMPOT3"), TRIM(ot3."BRNOT3"), TRIM(ot3."DCDOT3"), ot3."ORDOT3"
         )
     """
 
@@ -919,7 +925,7 @@ def list_apm110_orders(
              OR TRIM(v."TNMVM1") ILIKE :s 
              OR oh.dept_code ILIKE :s 
              OR oh.remark ILIKE :s
-             OR EXISTS (SELECT 1 FROM iszdta."BIKOM3" om3 WHERE om3."ORDOM3" = oh.order_no AND (TRIM(om3."PRDOM3") ILIKE :s OR TRIM(om3."NTEOM3") ILIKE :s))
+             OR EXISTS (SELECT 1 FROM iszdta."BIKOM3" om3 WHERE om3."ORDOM3" = oh.order_no AND TRIM(om3."DCDOM3") = oh.doc_code AND TRIM(om3."CMPOM3") = oh.company_code AND TRIM(om3."BRNOM3") = oh.branch_code AND (TRIM(om3."PRDOM3") ILIKE :s OR TRIM(om3."NTEOM3") ILIKE :s))
             )
         ''')
         params["s"] = s
@@ -960,13 +966,13 @@ def list_apm110_orders(
             oh.total_amount,
             oh.vat_flag,
             oh.remark,
-            (SELECT TRIM(om3."PRDOM3") FROM iszdta."BIKOM3" om3 WHERE om3."ORDOM3" = oh.order_no ORDER BY om3."SEQOM3" ASC LIMIT 1) AS first_item_code,
-            (SELECT COUNT(*) FROM iszdta."BIKOM3" om3 WHERE om3."ORDOM3" = oh.order_no) AS item_count
+            (SELECT TRIM(om3."PRDOM3") FROM iszdta."BIKOM3" om3 WHERE om3."ORDOM3" = oh.order_no AND TRIM(om3."DCDOM3") = oh.doc_code AND TRIM(om3."CMPOM3") = oh.company_code AND TRIM(om3."BRNOM3") = oh.branch_code ORDER BY om3."SEQOM3" ASC LIMIT 1) AS first_item_code,
+            (SELECT COUNT(*) FROM iszdta."BIKOM3" om3 WHERE om3."ORDOM3" = oh.order_no AND TRIM(om3."DCDOM3") = oh.doc_code AND TRIM(om3."CMPOM3") = oh.company_code AND TRIM(om3."BRNOM3") = oh.branch_code) AS item_count
         FROM order_headers oh
         LEFT JOIN iszdta."BIKVM1" v ON oh.vendor_code = TRIM(v."VNOVM1")
         LEFT JOIN iszdta."BIKCDE" dp ON dp."CIDCDE" = 'DP' AND TRIM(dp."CNOCDE") = oh.dept_code
         WHERE {where_clause}
-        ORDER BY oh.order_date DESC, oh.order_no DESC
+        ORDER BY oh.order_date DESC, oh.order_no DESC, oh.doc_code ASC
         LIMIT :lim OFFSET :off
     """)
     rows = db.execute(sql, params).mappings().fetchall()
@@ -1034,11 +1040,30 @@ def list_apm110_orders(
 
 
 @router.get("/apm110/orders/{order_no}")
-def get_apm110_order_detail(order_no: int, db: Session = Depends(get_db)):
+def get_apm110_order_detail(
+    order_no: int,
+    doc_code: Optional[str] = Query(None),
+    company_code: Optional[str] = Query(None),
+    branch_code: Optional[str] = Query(None),
+    db: Session = Depends(get_db),
+):
     """
     Get Full Purchase Order Details and Line Items (BIKOT3 + BIKOM3)
     """
-    sql_hdr = text("""
+    hdr_conds = ['ot3."ORDOT3" = :ord']
+    hdr_params: Dict[str, Any] = {"ord": order_no}
+    if isinstance(doc_code, str) and doc_code.strip() and doc_code.strip() != "ALL":
+        hdr_conds.append('TRIM(ot3."DCDOT3") = :dcd')
+        hdr_params["dcd"] = doc_code.strip()
+    if isinstance(company_code, str) and company_code.strip() and company_code.strip() != "ALL":
+        hdr_conds.append('TRIM(ot3."CMPOT3") = :cmp')
+        hdr_params["cmp"] = company_code.strip()
+    if isinstance(branch_code, str) and branch_code.strip() and branch_code.strip() != "ALL":
+        hdr_conds.append('TRIM(ot3."BRNOT3") = :brn')
+        hdr_params["brn"] = branch_code.strip()
+
+    hdr_where = " AND ".join(hdr_conds)
+    sql_hdr = text(f"""
         SELECT 
             ot3.*,
             TRIM(v."TNMVM1") AS vendor_name,
@@ -1053,10 +1078,11 @@ def get_apm110_order_detail(order_no: int, db: Session = Depends(get_db)):
         LEFT JOIN iszdta."BIKCDE" dp ON dp."CIDCDE" = 'DP' AND TRIM(dp."CNOCDE") = TRIM(ot3."DEPOT3")
         LEFT JOIN iszdta."BIKCDE" cmp ON cmp."CIDCDE" = 'CM' AND TRIM(cmp."CNOCDE") = TRIM(ot3."CMPOT3")
         LEFT JOIN iszdta."BIKCDE" brn ON brn."CIDCDE" = 'BN' AND TRIM(brn."CNOCDE") = CONCAT(TRIM(ot3."CMPOT3"), TRIM(ot3."BRNOT3"))
-        WHERE ot3."ORDOT3" = :ord
+        WHERE {hdr_where}
+        ORDER BY ot3."ODTOT3" DESC
         LIMIT 1
     """)
-    hdr = db.execute(sql_hdr, {"ord": order_no}).mappings().fetchone()
+    hdr = db.execute(sql_hdr, hdr_params).mappings().fetchone()
     if not hdr:
         raise HTTPException(status_code=404, detail=f"ไม่พบใบสั่งซื้อ #{order_no}")
 
@@ -1107,8 +1133,18 @@ def get_apm110_order_detail(order_no: int, db: Session = Depends(get_db)):
             cust_name = c_val.strip()
     d_hdr["customer_name"] = cust_name
 
+    line_params = {
+        "ord": order_no,
+        "dcd": d_hdr["doc_code"],
+        "cmp": d_hdr["company_code"],
+        "brn": d_hdr["branch_code"],
+    }
+
     # Check if lines exist in BIKOM3 first (line items table), fallback to BIKOT3
-    has_om3 = db.execute(text('SELECT COUNT(*) FROM iszdta."BIKOM3" WHERE "ORDOM3" = :ord'), {"ord": order_no}).scalar() or 0
+    has_om3 = db.execute(
+        text('SELECT COUNT(*) FROM iszdta."BIKOM3" WHERE "ORDOM3" = :ord AND TRIM("DCDOM3") = :dcd AND TRIM("CMPOM3") = :cmp AND TRIM("BRNOM3") = :brn'),
+        line_params
+    ).scalar() or 0
 
     if has_om3 > 0:
         sql_lines = text("""
@@ -1130,6 +1166,9 @@ def get_apm110_order_detail(order_no: int, db: Session = Depends(get_db)):
             FROM iszdta."BIKOM3" om3
             LEFT JOIN iszdta."BIKPM1" p ON TRIM(p."ITNPM1") = TRIM(om3."PRDOM3")
             WHERE om3."ORDOM3" = :ord
+              AND TRIM(om3."DCDOM3") = :dcd
+              AND TRIM(om3."CMPOM3") = :cmp
+              AND TRIM(om3."BRNOM3") = :brn
             ORDER BY om3."SEQOM3" ASC
         """)
     else:
@@ -1152,10 +1191,13 @@ def get_apm110_order_detail(order_no: int, db: Session = Depends(get_db)):
             FROM iszdta."BIKOT3" ot3
             LEFT JOIN iszdta."BIKPM1" p ON TRIM(p."ITNPM1") = TRIM(ot3."PRDOT3")
             WHERE ot3."ORDOT3" = :ord
+              AND TRIM(ot3."DCDOT3") = :dcd
+              AND TRIM(ot3."CMPOT3") = :cmp
+              AND TRIM(ot3."BRNOT3") = :brn
             ORDER BY ot3."SEQOT3" ASC
         """)
 
-    lines_raw = db.execute(sql_lines, {"ord": order_no}).mappings().fetchall()
+    lines_raw = db.execute(sql_lines, line_params).mappings().fetchall()
     lines = []
     for r in lines_raw:
         item = dict(r)
@@ -1305,7 +1347,7 @@ def create_apm110_order(req: APM110OrderCreate, db: Session = Depends(get_db)):
 
     try:
         if req.is_edit and po_num:
-            # Update existing BIKOT3
+            # Update existing BIKOT3 scoped by (ORDOT3, DCDOT3, CMPOT3, BRNOT3)
             sql_upd_ot3 = text("""
                 UPDATE iszdta."BIKOT3"
                 SET "STSOT3" = :sts, "ODTOT3" = :odt, "DEPOT3" = :dep, "VNOOT3" = :vno, "CRTOT3" = :crt,
@@ -1318,9 +1360,13 @@ def create_apm110_order(req: APM110OrderCreate, db: Session = Depends(get_db)):
                     "PRDOT3" = :prd, "COLOT3" = :col, "STYOT3" = :sty, "SEROT3" = :ser,
                     "NTEOT3" = :nte
                 WHERE "ORDOT3" = :ord
+                  AND TRIM("DCDOT3") = :dcd
+                  AND TRIM("CMPOT3") = :cmp
+                  AND TRIM("BRNOT3") = :brn
             """)
             db.execute(sql_upd_ot3, {
-                "ord": po_num, "sts": header_status, "odt": order_date_num, "dep": clean_dep,
+                "ord": po_num, "dcd": clean_dcd, "cmp": clean_cmp, "brn": clean_brn,
+                "sts": header_status, "odt": order_date_num, "dep": clean_dep,
                 "vno": clean_vno, "crt": req.credit_term, "qty": total_qty, "qty2": total_qty2,
                 "amt": total_amount, "amt2": clean_amt2, "cur": clean_cur, "exg": req.exchange_rate,
                 "twh": clean_twh, "sto": clean_sto, "sbn": clean_sbn, "ort": clean_ort,
@@ -1331,8 +1377,11 @@ def create_apm110_order(req: APM110OrderCreate, db: Session = Depends(get_db)):
                 "ds1": clean_ds1, "ds2": clean_ds2, "ds3": clean_ds3,
                 "prd": clean_prd, "col": clean_col, "sty": clean_sty, "ser": clean_ser, "nte": clean_nte
             })
-            # Delete old lines in BIKOM3 to replace
-            db.execute(text('DELETE FROM iszdta."BIKOM3" WHERE "ORDOM3" = :ord'), {"ord": po_num})
+            # Delete old lines in BIKOM3 to replace (scoped by ORDOM3, DCDOM3, CMPOM3, BRNOM3)
+            db.execute(
+                text('DELETE FROM iszdta."BIKOM3" WHERE "ORDOM3" = :ord AND TRIM("DCDOM3") = :dcd AND TRIM("CMPOM3") = :cmp AND TRIM("BRNOM3") = :brn'),
+                {"ord": po_num, "dcd": clean_dcd, "cmp": clean_cmp, "brn": clean_brn}
+            )
         else:
             # Insert BIKOT3 Header
             sql_ins_ot3 = text("""
@@ -1489,21 +1538,54 @@ def get_apm120_orders(
 
 
 @router.get("/apm120/orders/{order_no}")
-def get_apm120_order_detail(order_no: int, db: Session = Depends(get_db)):
-    return get_apm110_order_detail(order_no=order_no, db=db)
+def get_apm120_order_detail(
+    order_no: int,
+    doc_code: Optional[str] = Query(None),
+    company_code: Optional[str] = Query(None),
+    branch_code: Optional[str] = Query(None),
+    db: Session = Depends(get_db),
+):
+    return get_apm110_order_detail(
+        order_no=order_no,
+        doc_code=doc_code,
+        company_code=company_code,
+        branch_code=branch_code,
+        db=db,
+    )
 
 
 @router.post("/apm120/orders/{order_no}/cancel")
 @router.put("/apm120/orders/{order_no}/cancel")
 @router.put("/apm110/orders/{order_no}/cancel")
-def cancel_order_as400(order_no: int, db: Session = Depends(get_db)):
+def cancel_order_as400(
+    order_no: int,
+    doc_code: Optional[str] = Query(None),
+    company_code: Optional[str] = Query(None),
+    branch_code: Optional[str] = Query(None),
+    db: Session = Depends(get_db),
+):
     """
     Cancel Purchase Order (AS/400 APM120 UPDOT3 & UPDOM3):
     Set STSOT3 = 'I' in BIKOT3 and STSOM3 = 'I' in BIKOM3
     Enforce rule: A PO can only be cancelled if EVERY record in BIKOM3 has QO1OM3 = QR1OM3 and QO2OM3 = QR2OM3
     """
-    # Check if order exists
-    hdr = db.execute(text('SELECT "ORDOT3", "STSOT3" FROM iszdta."BIKOT3" WHERE "ORDOT3" = :ord LIMIT 1'), {"ord": order_no}).mappings().fetchone()
+    hdr_conds = ['"ORDOT3" = :ord']
+    hdr_params: Dict[str, Any] = {"ord": order_no}
+    if isinstance(doc_code, str) and doc_code.strip() and doc_code.strip() != "ALL":
+        hdr_conds.append('TRIM("DCDOT3") = :dcd')
+        hdr_params["dcd"] = doc_code.strip()
+    if isinstance(company_code, str) and company_code.strip() and company_code.strip() != "ALL":
+        hdr_conds.append('TRIM("CMPOT3") = :cmp')
+        hdr_params["cmp"] = company_code.strip()
+    if isinstance(branch_code, str) and branch_code.strip() and branch_code.strip() != "ALL":
+        hdr_conds.append('TRIM("BRNOT3") = :brn')
+        hdr_params["brn"] = branch_code.strip()
+
+    hdr_where = " AND ".join(hdr_conds)
+    hdr = db.execute(
+        text(f'SELECT "ORDOT3", "STSOT3", TRIM("DCDOT3") AS dcd, TRIM("CMPOT3") AS cmp, TRIM("BRNOT3") AS brn FROM iszdta."BIKOT3" WHERE {hdr_where} LIMIT 1'),
+        hdr_params,
+    ).mappings().fetchone()
     if not hdr:
         raise HTTPException(status_code=404, detail=f"ไม่พบใบสั่งซื้อ #{order_no}")
 
@@ -1511,14 +1593,24 @@ def cancel_order_as400(order_no: int, db: Session = Depends(get_db)):
     if curr_sts == "I":
         raise HTTPException(status_code=400, detail=f"ใบสั่งซื้อ #{order_no} ได้ถูกยกเลิกไปแล้ว")
 
+    target_params = {
+        "ord": order_no,
+        "dcd": hdr["dcd"],
+        "cmp": hdr["cmp"],
+        "brn": hdr["brn"],
+    }
+
     # AS/400 APM120 rule: Every line in BIKOM3 must have QO1OM3 = QR1OM3 and QO2OM3 = QR2OM3
     received_items = db.execute(text('''
         SELECT "SEQOM3", "PRDOM3", "QO1OM3", "QR1OM3", "QO2OM3", "QR2OM3"
         FROM iszdta."BIKOM3"
         WHERE "ORDOM3" = :ord
+          AND TRIM("DCDOM3") = :dcd
+          AND TRIM("CMPOM3") = :cmp
+          AND TRIM("BRNOM3") = :brn
           AND (COALESCE("QO1OM3", 0) != COALESCE("QR1OM3", 0) 
             OR COALESCE("QO2OM3", 0) != COALESCE("QR2OM3", 0))
-    '''), {"ord": order_no}).mappings().fetchall()
+    '''), target_params).mappings().fetchall()
 
     if received_items:
         raise HTTPException(
@@ -1527,15 +1619,24 @@ def cancel_order_as400(order_no: int, db: Session = Depends(get_db)):
         )
 
     # Verify order has lines in BIKOM3
-    lines_count = db.execute(text('SELECT COUNT(*) FROM iszdta."BIKOM3" WHERE "ORDOM3" = :ord'), {"ord": order_no}).scalar() or 0
+    lines_count = db.execute(
+        text('SELECT COUNT(*) FROM iszdta."BIKOM3" WHERE "ORDOM3" = :ord AND TRIM("DCDOM3") = :dcd AND TRIM("CMPOM3") = :cmp AND TRIM("BRNOM3") = :brn'),
+        target_params
+    ).scalar() or 0
     if lines_count == 0:
         raise HTTPException(
             status_code=400,
             detail=f"ไม่พบรายการสินค้าของใบสั่งซื้อ #{order_no} ในไฟล์ BIKOM3 จึงไม่สามารถยกเลิกได้"
         )
 
-    db.execute(text('UPDATE iszdta."BIKOT3" SET "STSOT3" = \'I\' WHERE "ORDOT3" = :ord'), {"ord": order_no})
-    db.execute(text('UPDATE iszdta."BIKOM3" SET "STSOM3" = \'I\' WHERE "ORDOM3" = :ord'), {"ord": order_no})
+    db.execute(
+        text('UPDATE iszdta."BIKOT3" SET "STSOT3" = \'I\' WHERE "ORDOT3" = :ord AND TRIM("DCDOT3") = :dcd AND TRIM("CMPOT3") = :cmp AND TRIM("BRNOT3") = :brn'),
+        target_params
+    )
+    db.execute(
+        text('UPDATE iszdta."BIKOM3" SET "STSOM3" = \'I\' WHERE "ORDOM3" = :ord AND TRIM("DCDOM3") = :dcd AND TRIM("CMPOM3") = :cmp AND TRIM("BRNOM3") = :brn'),
+        target_params
+    )
     db.commit()
 
     return {
@@ -1757,7 +1858,7 @@ def list_apm130_receipts(
                 v."TNMVM1", p."TN1PM1",
                 dp."TNMCDE" AS dept_name,
                 COALESCE(NULLIF(TRIM(pt1."VTEPT1"), ''), NULLIF(TRIM(m4."VTPOM4"), ''), '1') AS vat_type,
-                COALESCE(NULLIF(TRIM(m4."VTPOM4"), ''), (SELECT TRIM(ot."RECOT3") FROM iszdta."BIKOT3" ot WHERE ot."ORDOT3" = m4."RDNOM4" LIMIT 1), 'Y') AS vat_flag,
+                COALESCE(NULLIF(TRIM(m4."VTPOM4"), ''), (SELECT TRIM(ot."RECOT3") FROM iszdta."BIKOT3" ot WHERE ot."ORDOT3" = m4."RDNOM4" AND TRIM(ot."DCDOT3") = TRIM(m4."RDCOM4") AND TRIM(ot."CMPOT3") = TRIM(m4."CMPOM4") LIMIT 1), 'Y') AS vat_flag,
                 COALESCE(m4."AC1OM4", m4."UC1OM4" * m4."QR1OM4", 0) AS line_ac1,
                 ROUND(COALESCE(m4."UC1OM4", 0) * COALESCE(m4."QR1OM4", 0), 2) AS line_uc1_total,
                 COALESCE(TRIM(pt1."STSPT1"), 'A') AS pt1_status,
@@ -2048,17 +2149,21 @@ def get_apm130_pending_orders(
             TRIM(m3."NTEOM3") AS note,
             COALESCE(TRIM(o3."RECOT3"), 'Y') AS vat_flag
         FROM iszdta."BIKOM3" m3
-        JOIN iszdta."BIKOT3" o3 ON m3."ORDOM3" = o3."ORDOT3"
+        JOIN iszdta."BIKOT3" o3
+          ON m3."ORDOM3" = o3."ORDOT3"
+         AND TRIM(m3."DCDOM3") = TRIM(o3."DCDOT3")
+         AND TRIM(m3."CMPOM3") = TRIM(o3."CMPOT3")
+         AND TRIM(m3."BRNOM3") = TRIM(o3."BRNOT3")
         LEFT JOIN iszdta."BIKVM1" v ON TRIM(o3."VNOOT3") = TRIM(v."VNOVM1")
         LEFT JOIN iszdta."BIKPM1" p ON TRIM(m3."PRDOM3") = TRIM(p."ITNPM1")
         LEFT JOIN (
-            SELECT "RDNOM4" AS po_no, "RSEOM4" AS po_seq, TRIM("CMPOM4") AS cmp,
+            SELECT TRIM("RDCOM4") AS po_dcd, "RDNOM4" AS po_no, "RSEOM4" AS po_seq, TRIM("CMPOM4") AS cmp,
                    SUM(COALESCE("QR1OM4", 0)) AS rec1,
                    SUM(COALESCE("QR2OM4", 0)) AS rec2
             FROM iszdta."BIKOM4"
             WHERE "DNOOM4" = :receipt_no AND "STSOM4" != 'I'
-            GROUP BY "RDNOM4", "RSEOM4", TRIM("CMPOM4")
-        ) curr_m4 ON m3."ORDOM3" = curr_m4.po_no AND m3."SEQOM3" = curr_m4.po_seq AND TRIM(o3."CMPOT3") = curr_m4.cmp
+            GROUP BY TRIM("RDCOM4"), "RDNOM4", "RSEOM4", TRIM("CMPOM4")
+        ) curr_m4 ON m3."ORDOM3" = curr_m4.po_no AND m3."SEQOM3" = curr_m4.po_seq AND TRIM(m3."DCDOM3") = curr_m4.po_dcd AND TRIM(o3."CMPOT3") = curr_m4.cmp
         WHERE {where_clause}
         ORDER BY o3."ODTOT3" DESC, m3."ORDOM3" DESC, m3."SEQOM3" ASC
         LIMIT 100
@@ -2150,11 +2255,12 @@ def get_apm130_receipt_detail(
             TRIM(m4."TWHOM4") AS warehouse_code,
             TRIM(m4."USROM4") AS created_by,
             COALESCE(NULLIF(TRIM(pt1."VTEPT1"), ''), NULLIF(TRIM(m4."VTPOM4"), ''), '1') AS vat_type,
-            COALESCE(NULLIF(TRIM(m4."VTPOM4"), ''), (SELECT TRIM(ot."RECOT3") FROM iszdta."BIKOT3" ot WHERE ot."ORDOT3" = m4."RDNOM4" LIMIT 1), 'Y') AS vat_flag
+            COALESCE(NULLIF(TRIM(m4."VTPOM4"), ''), (SELECT TRIM(ot."RECOT3") FROM iszdta."BIKOT3" ot WHERE ot."ORDOT3" = m4."RDNOM4" AND TRIM(ot."DCDOT3") = TRIM(m4."RDCOM4") AND TRIM(ot."CMPOT3") = TRIM(m4."CMPOM4") LIMIT 1), 'Y') AS vat_flag
         FROM iszdta."BIKOM4" m4
         LEFT JOIN iszdta."BIKOM3" m3
           ON m3."ORDOM3" = m4."RDNOM4"
          AND m3."SEQOM3" = COALESCE(m4."RSEOM4", 1)
+         AND TRIM(m3."DCDOM3") = TRIM(m4."RDCOM4")
          AND TRIM(m3."CMPOM3") = TRIM(m4."CMPOM4")
         LEFT JOIN iszdta."BIKPT1" pt1 
           ON TRIM(pt1."CMPPT1") = TRIM(m4."CMPOM4") 
@@ -2599,6 +2705,7 @@ def create_apm130_receipt(req: APM130ReceiptCreate, db: Session = Depends(get_db
             "PRCOM3" = (CASE WHEN (GREATEST(0, COALESCE("QR1OM3", "QO1OM3", 0) - :rec_qty1) = 0 AND GREATEST(0, COALESCE("QR2OM3", "QO2OM3", 0) - :rec_qty2) = 0) THEN 'U' ELSE 'P' END)
         WHERE "ORDOM3" = :po_no 
           AND "SEQOM3" = :po_seq 
+          AND TRIM("DCDOM3") = :po_dcd
           AND TRIM("CMPOM3") = :cmp
     """)
 
@@ -2609,10 +2716,12 @@ def create_apm130_receipt(req: APM130ReceiptCreate, db: Session = Depends(get_db
             "QR1OT3" = GREATEST(0, COALESCE("QR1OT3", "QO1OT3", 0) - :rec_qty1),
             "QR2OT3" = GREATEST(0, COALESCE("QR2OT3", "QO2OT3", 0) - :rec_qty2)
         WHERE "ORDOT3" = :po_no 
+          AND TRIM("DCDOT3") = :po_dcd
           AND TRIM("CMPOT3") = :cmp
     """)
 
     total_rec_amt = 0.0
+    po_dcd_val = "501" if req.doc_code.strip() == "611" else "502"
 
     for idx, item in enumerate(req.items, start=1):
         q1 = float(item.received_qty1 if item.received_qty1 is not None else item.received_qty)
@@ -2642,7 +2751,7 @@ def create_apm130_receipt(req: APM130ReceiptCreate, db: Session = Depends(get_db
             "vtp": (req.vat_flag if req.vat_flag in ("I", "N", "Y") else req.vat_type).strip()[:2],
             "sdt": del_date_num,
             "crt": int(req.credit_term or 30),
-            "rdc": "501" if req.doc_code == "611" else "502",
+            "rdc": po_dcd_val,
             "rdn": item.po_no,
             "rse": item.po_seq_no,
             "rdt": rec_date_num,
@@ -2670,6 +2779,7 @@ def create_apm130_receipt(req: APM130ReceiptCreate, db: Session = Depends(get_db
             "rec_qty2": q2,
             "po_no": item.po_no,
             "po_seq": item.po_seq_no,
+            "po_dcd": po_dcd_val,
             "cmp": req.company_code.strip(),
         })
 
@@ -2678,6 +2788,7 @@ def create_apm130_receipt(req: APM130ReceiptCreate, db: Session = Depends(get_db
             "rec_qty1": q1,
             "rec_qty2": q2,
             "po_no": item.po_no,
+            "po_dcd": po_dcd_val,
             "cmp": req.company_code.strip(),
         })
 
@@ -2869,7 +2980,7 @@ def update_apm130_receipt(
     # Check if receipt exists
     sql_check = text("""
         SELECT "STSOM4", TRIM("VNOOM4") AS vno, TRIM("RNOOM4") AS rno,
-               "RDNOM4" AS po_no, "RSEOM4" AS po_seq, "QR1OM4" AS rec_qty1, "QR2OM4" AS rec_qty2
+               TRIM("RDCOM4") AS po_dcd, "RDNOM4" AS po_no, "RSEOM4" AS po_seq, "QR1OM4" AS rec_qty1, "QR2OM4" AS rec_qty2
         FROM iszdta."BIKOM4"
         WHERE "DNOOM4" = :rvno 
           AND TRIM("CMPOM4") = :cmp 
@@ -2912,27 +3023,30 @@ def update_apm130_receipt(
             "QR1OM3" = COALESCE("QR1OM3", 0) + :rec_qty1,
             "QR2OM3" = COALESCE("QR2OM3", 0) + :rec_qty2,
             "PRCOM3" = 'P'
-        WHERE "ORDOM3" = :po_no AND "SEQOM3" = :po_seq AND TRIM("CMPOM3") = :cmp
+        WHERE "ORDOM3" = :po_no AND "SEQOM3" = :po_seq AND TRIM("DCDOM3") = :po_dcd AND TRIM("CMPOM3") = :cmp
     """)
     sql_revert_ot3 = text("""
         UPDATE iszdta."BIKOT3"
         SET 
             "QR1OT3" = COALESCE("QR1OT3", 0) + :rec_qty1,
             "QR2OT3" = COALESCE("QR2OT3", 0) + :rec_qty2
-        WHERE "ORDOT3" = :po_no AND TRIM("CMPOT3") = :cmp
+        WHERE "ORDOT3" = :po_no AND TRIM("DCDOT3") = :po_dcd AND TRIM("CMPOT3") = :cmp
     """)
     for line in old_lines:
+        po_dcd_old = (line["po_dcd"] or ("501" if req.doc_code.strip() == "611" else "502")).strip()
         db.execute(sql_revert_om3, {
             "rec_qty1": float(line["rec_qty1"] or 0),
             "rec_qty2": float(line["rec_qty2"] or 0),
             "po_no": line["po_no"],
             "po_seq": line["po_seq"],
+            "po_dcd": po_dcd_old,
             "cmp": req.company_code.strip(),
         })
         db.execute(sql_revert_ot3, {
             "rec_qty1": float(line["rec_qty1"] or 0),
             "rec_qty2": float(line["rec_qty2"] or 0),
             "po_no": line["po_no"],
+            "po_dcd": po_dcd_old,
             "cmp": req.company_code.strip(),
         })
 
@@ -2995,6 +3109,7 @@ def update_apm130_receipt(
             "PRCOM3" = (CASE WHEN (GREATEST(0, COALESCE("QR1OM3", "QO1OM3", 0) - :rec_qty1) = 0 AND GREATEST(0, COALESCE("QR2OM3", "QO2OM3", 0) - :rec_qty2) = 0) THEN 'U' ELSE 'P' END)
         WHERE "ORDOM3" = :po_no 
           AND "SEQOM3" = :po_seq 
+          AND TRIM("DCDOM3") = :po_dcd
           AND TRIM("CMPOM3") = :cmp
     """)
     sql_upd_ot3 = text("""
@@ -3003,10 +3118,12 @@ def update_apm130_receipt(
             "QR1OT3" = GREATEST(0, COALESCE("QR1OT3", "QO1OT3", 0) - :rec_qty1),
             "QR2OT3" = GREATEST(0, COALESCE("QR2OT3", "QO2OT3", 0) - :rec_qty2)
         WHERE "ORDOT3" = :po_no 
+          AND TRIM("DCDOT3") = :po_dcd
           AND TRIM("CMPOT3") = :cmp
     """)
 
     total_rec_amt = 0.0
+    po_dcd_val = "501" if req.doc_code.strip() == "611" else "502"
 
     for idx, item in enumerate(req.items, start=1):
         q1 = float(item.received_qty1 if item.received_qty1 is not None else item.received_qty)
@@ -3036,7 +3153,7 @@ def update_apm130_receipt(
             "vtp": (req.vat_flag if req.vat_flag in ("I", "N", "Y") else req.vat_type).strip()[:2],
             "sdt": del_date_num,
             "crt": int(req.credit_term or 30),
-            "rdc": "501" if req.doc_code == "611" else "502",
+            "rdc": po_dcd_val,
             "rdn": item.po_no,
             "rse": item.po_seq_no,
             "rdt": rec_date_num,
@@ -3063,6 +3180,7 @@ def update_apm130_receipt(
             "rec_qty2": q2,
             "po_no": item.po_no,
             "po_seq": item.po_seq_no,
+            "po_dcd": po_dcd_val,
             "cmp": req.company_code.strip(),
         })
 
@@ -3070,6 +3188,7 @@ def update_apm130_receipt(
             "rec_qty1": q1,
             "rec_qty2": q2,
             "po_no": item.po_no,
+            "po_dcd": po_dcd_val,
             "cmp": req.company_code.strip(),
         })
 
@@ -3260,7 +3379,7 @@ def cancel_apm130_receipt(
     sql_get = text(f"""
         SELECT TRIM(m4."STSOM4") AS sts, TRIM(m4."DCDOM4") AS dcd,
                TRIM(m4."VNOOM4") AS vno, TRIM(m4."RNOOM4") AS rno,
-               m4."RDNOM4" AS po_no, COALESCE(m4."RSEOM4", 1) AS po_seq,
+               TRIM(m4."RDCOM4") AS po_dcd, m4."RDNOM4" AS po_no, COALESCE(m4."RSEOM4", 1) AS po_seq,
                COALESCE(m4."QR1OM4", 0) AS rec_qty1, COALESCE(m4."QR2OM4", 0) AS rec_qty2
         FROM iszdta."BIKOM4" m4
         WHERE {where_clause}
@@ -3299,27 +3418,30 @@ def cancel_apm130_receipt(
             "QR1OM3" = COALESCE("QR1OM3", 0) + :rec_qty1,
             "QR2OM3" = COALESCE("QR2OM3", 0) + :rec_qty2,
             "PRCOM3" = 'P'
-        WHERE "ORDOM3" = :po_no AND "SEQOM3" = :po_seq AND TRIM("CMPOM3") = :cmp
+        WHERE "ORDOM3" = :po_no AND "SEQOM3" = :po_seq AND TRIM("DCDOM3") = :po_dcd AND TRIM("CMPOM3") = :cmp
     """)
     sql_revert_ot3 = text("""
         UPDATE iszdta."BIKOT3"
         SET 
             "QR1OT3" = COALESCE("QR1OT3", 0) + :rec_qty1,
             "QR2OT3" = COALESCE("QR2OT3", 0) + :rec_qty2
-        WHERE "ORDOT3" = :po_no AND TRIM("CMPOT3") = :cmp
+        WHERE "ORDOT3" = :po_no AND TRIM("DCDOT3") = :po_dcd AND TRIM("CMPOT3") = :cmp
     """)
     for line in lines:
+        po_dcd_val = (line["po_dcd"] or ("501" if dcd_val == "611" else "502")).strip()
         db.execute(sql_revert_om3, {
             "rec_qty1": float(line["rec_qty1"] or 0),
             "rec_qty2": float(line["rec_qty2"] or 0),
             "po_no": line["po_no"],
             "po_seq": line["po_seq"],
+            "po_dcd": po_dcd_val,
             "cmp": company_code.strip(),
         })
         db.execute(sql_revert_ot3, {
             "rec_qty1": float(line["rec_qty1"] or 0),
             "rec_qty2": float(line["rec_qty2"] or 0),
             "po_no": line["po_no"],
+            "po_dcd": po_dcd_val,
             "cmp": company_code.strip(),
         })
 
