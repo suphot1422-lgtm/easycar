@@ -2494,6 +2494,194 @@ def get_apm130_receipt_detail(
     }
 
 
+def _check_duplicate_vendor_invoice(
+    db: Session,
+    company_code: str,
+    vendor_code: str,
+    invoice_no: str,
+    year_val: int,
+    exclude_receipt_no: Optional[int] = None,
+) -> Dict[str, Any]:
+    """
+    AS/400 APM130.src (lines 2693-2715) & APM140.src (lines 2258-2279) Duplicate Delivery Note / Tax Invoice Check:
+    Checks KYM1 (BIKYM1), KPV1 (BIKPV1), BIKOM4, and BIKPT1 for the same:
+      - Company (CMPYM1)
+      - Vendor (VNOYM1)
+      - Fiscal Year (YARYM1, 2-digit e.g. 26)
+      - Delivery Note / Tax Invoice No. (DNOYM1 / RNOOM4 / RNOPT1 / RNOPV1)
+    Excludes cancelled records (STS != 'I') and, when editing, excludes `exclude_receipt_no`.
+    """
+    cmp_val = (company_code or "99").strip()[:2]
+    vno_val = (vendor_code or "").strip()[:5]
+    dno_val = (invoice_no or "").strip()[:15]
+
+    if not vno_val or not dno_val:
+        return {"is_duplicate": False, "message": ""}
+
+    excl_no = int(exclude_receipt_no) if exclude_receipt_no and int(exclude_receipt_no) > 0 else 0
+    excl_str = str(excl_no) if excl_no > 0 else ""
+    excl_pad = str(excl_no).zfill(6) if excl_no > 0 else ""
+
+    # 1. Check BIKYM1 (Primary A/P Open Invoice Master — KYM1 CHAIN RYM1)
+    sql_ym1 = text("""
+        SELECT TRIM("DNOYM1") AS dno, TRIM(COALESCE("INVYM1", '')) AS inv_no, "POYM1" AS po_no, "IDTYM1" AS doc_date
+        FROM iszdta."BIKYM1"
+        WHERE TRIM("CMPYM1") = :cmp
+          AND TRIM("VNOYM1") = :vno
+          AND "YARYM1" = :yar
+          AND UPPER(TRIM("DNOYM1")) = UPPER(:dno)
+          AND COALESCE(TRIM("STSYM1"), 'A') != 'I'
+          AND (:excl_no = 0 OR TRIM(COALESCE("INVYM1", '')) NOT IN (:excl_str, :excl_pad))
+        LIMIT 1
+    """)
+    ym_row = db.execute(sql_ym1, {
+        "cmp": cmp_val,
+        "vno": vno_val,
+        "yar": year_val,
+        "dno": dno_val,
+        "excl_no": excl_no,
+        "excl_str": excl_str,
+        "excl_pad": excl_pad,
+    }).mappings().first()
+
+    if ym_row:
+        ref_rv = ym_row["inv_no"] or ""
+        ref_info = f" (ใบรับสินค้า #{ref_rv.zfill(6)})" if ref_rv and ref_rv != "0" else ""
+        return {
+            "is_duplicate": True,
+            "source": "BIKYM1",
+            "existing_receipt_no": ref_rv,
+            "message": f"เลขที่ใบส่งของ/ใบกำกับ '{dno_val}' ของผู้จำหน่ายรหัส {vno_val} ในปี {year_val} ซ้ำกับข้อมูลในระบบ (BIKYM1){ref_info} ไม่สามารถบันทึกซ้ำได้",
+        }
+
+    # 2. Check BIKOM4 (PO Goods Receipt File)
+    sql_om4 = text("""
+        SELECT "DNOOM4" AS rv_no, "DODOM4" AS doc_date
+        FROM iszdta."BIKOM4"
+        WHERE TRIM("CMPOM4") = :cmp
+          AND TRIM("VNOOM4") = :vno
+          AND "YAROM4" = :yar
+          AND UPPER(TRIM("RNOOM4")) = UPPER(:dno)
+          AND COALESCE(TRIM("STSOM4"), 'A') != 'I'
+          AND (:excl_no = 0 OR "DNOOM4" != :excl_no)
+        LIMIT 1
+    """)
+    om4_row = db.execute(sql_om4, {
+        "cmp": cmp_val,
+        "vno": vno_val,
+        "yar": year_val,
+        "dno": dno_val,
+        "excl_no": excl_no,
+    }).mappings().first()
+
+    if om4_row:
+        ref_rv = str(om4_row["rv_no"]).zfill(6)
+        return {
+            "is_duplicate": True,
+            "source": "BIKOM4",
+            "existing_receipt_no": ref_rv,
+            "message": f"เลขที่ใบส่งของ/ใบกำกับ '{dno_val}' ของผู้จำหน่ายรหัส {vno_val} ในปี {year_val} ซ้ำกับใบรับสินค้า #{ref_rv} ไม่สามารถบันทึกซ้ำได้",
+        }
+
+    # 3. Check BIKPT1 (Purchase Transaction File — Non-PO & PO Receipts)
+    sql_pt1 = text("""
+        SELECT "DNOPT1" AS rv_no, "DODPT1" AS doc_date
+        FROM iszdta."BIKPT1"
+        WHERE TRIM("CMPPT1") = :cmp
+          AND TRIM("VNOPT1") = :vno
+          AND "YARPT1" = :yar
+          AND UPPER(TRIM("RNOPT1")) = UPPER(:dno)
+          AND COALESCE(TRIM("STSPT1"), 'A') != 'I'
+          AND (:excl_no = 0 OR "DNOPT1" != :excl_no)
+        LIMIT 1
+    """)
+    pt1_row = db.execute(sql_pt1, {
+        "cmp": cmp_val,
+        "vno": vno_val,
+        "yar": year_val,
+        "dno": dno_val,
+        "excl_no": excl_no,
+    }).mappings().first()
+
+    if pt1_row:
+        ref_rv = str(pt1_row["rv_no"]).zfill(6)
+        return {
+            "is_duplicate": True,
+            "source": "BIKPT1",
+            "existing_receipt_no": ref_rv,
+            "message": f"เลขที่ใบส่งของ/ใบกำกับ '{dno_val}' ของผู้จำหน่ายรหัส {vno_val} ในปี {year_val} ซ้ำกับใบรับสินค้า #{ref_rv} ไม่สามารถบันทึกซ้ำได้",
+        }
+
+    # 4. Check BIKPV1 (Purchase VAT File — KPV1 CHAIN RPV156)
+    sql_pv1 = text("""
+        SELECT COALESCE("RDNPV1", 0) AS rv_no
+        FROM iszdta."BIKPV1"
+        WHERE TRIM("CMPPV1") = :cmp
+          AND TRIM("VNOPV1") = :vno
+          AND "YARPV1" = :yar
+          AND UPPER(TRIM("RNOPV1")) = UPPER(:dno)
+          AND COALESCE(TRIM("STSPV1"), 'A') != 'I'
+          AND (:excl_no = 0 OR COALESCE("RDNPV1", 0) != :excl_no)
+        LIMIT 1
+    """)
+    pv1_row = db.execute(sql_pv1, {
+        "cmp": cmp_val,
+        "vno": vno_val,
+        "yar": year_val,
+        "dno": dno_val,
+        "excl_no": excl_no,
+    }).mappings().first()
+
+    if pv1_row:
+        ref_rv = str(pv1_row["rv_no"]).zfill(6) if pv1_row["rv_no"] else ""
+        ref_info = f" (ใบรับสินค้า #{ref_rv})" if ref_rv else ""
+        return {
+            "is_duplicate": True,
+            "source": "BIKPV1",
+            "existing_receipt_no": ref_rv,
+            "message": f"เลขที่ใบส่งของ/ใบกำกับ '{dno_val}' ของผู้จำหน่ายรหัส {vno_val} ในปี {year_val} ซ้ำกับข้อมูลภาษีซื้อ (BIKPV1){ref_info} ไม่สามารถบันทึกซ้ำได้",
+        }
+
+    return {"is_duplicate": False, "message": ""}
+
+
+@router.get("/check-duplicate-invoice")
+def check_duplicate_vendor_invoice_api(
+    company_code: str = Query("99"),
+    vendor_code: str = Query(...),
+    invoice_no: str = Query(...),
+    receipt_date: Optional[str] = Query(None, description="DD/MM/YY"),
+    year: Optional[int] = Query(None, description="2-digit year e.g. 26"),
+    exclude_receipt_no: Optional[int] = Query(None),
+    db: Session = Depends(get_db),
+):
+    """
+    Real-time validation endpoint for APM130 / APM140 / APM136:
+    Checks whether `invoice_no` (เลขที่ใบส่งของ / ใบกำกับ) is already used by `vendor_code` in the same year (`BIKYM1`).
+    """
+    year_val = year
+    if not year_val and receipt_date:
+        clean_d = receipt_date.strip().replace("/", "").replace("-", "")
+        if len(clean_d) >= 6 and clean_d[4:6].isdigit():
+            year_val = int(clean_d[4:6])
+    if not year_val:
+        year_val = int(datetime.now().strftime("%y"))
+
+    res = _check_duplicate_vendor_invoice(
+        db=db,
+        company_code=company_code,
+        vendor_code=vendor_code,
+        invoice_no=invoice_no,
+        year_val=year_val,
+        exclude_receipt_no=exclude_receipt_no,
+    )
+    return {
+        "success": True,
+        "year": year_val,
+        **res,
+    }
+
+
 def _sync_pt1_and_ym1(
     db: Session,
     req: APM130ReceiptCreate,
@@ -2602,13 +2790,19 @@ def _sync_pt1_and_ym1(
         })
 
     # 2. Upsert BIKYM1 (A/P Open Invoice Master — UPDYM1)
+    # Only delete the BIKYM1 record belonging to this specific receipt (INVYM1 = rv_num)
+    # or a previously cancelled ('I') record with the same key
+    dno_str = str(rv_num)
+    dno_pad = str(rv_num).zfill(6)
     db.execute(text("""
         DELETE FROM iszdta."BIKYM1"
         WHERE TRIM("CMPYM1") = :cmp
-          AND TRIM("VNOYM1") = :vno
           AND TRIM("DCDYM1") = '602'
-          AND TRIM("DNOYM1") = :dno
-    """), {"cmp": cmp_val, "vno": vno_val, "dno": rno_val})
+          AND (
+              TRIM(COALESCE("INVYM1", '')) IN (:dno_str, :dno_pad)
+              OR (TRIM("VNOYM1") = :vno AND TRIM("DNOYM1") = :dno AND COALESCE(TRIM("STSYM1"), 'A') = 'I')
+          )
+    """), {"cmp": cmp_val, "vno": vno_val, "dno": rno_val, "dno_str": dno_str, "dno_pad": dno_pad})
 
     first_item = req.items[0] if req.items else None
     first_po = first_item.po_no if first_item else 0
@@ -2676,6 +2870,18 @@ def create_apm130_receipt(req: APM130ReceiptCreate, db: Session = Depends(get_db
         db, req.company_code, req.branch_code, req.doc_code, req.receipt_date
     )
     rv_num = req.receipt_no if (req.receipt_no and req.receipt_no > 0) else next_nb_num
+
+    # AS/400 KYM1 / KPV1 Duplicate Delivery Note / Tax Invoice Check
+    dup_chk = _check_duplicate_vendor_invoice(
+        db=db,
+        company_code=req.company_code,
+        vendor_code=req.vendor_code,
+        invoice_no=req.delivery_note_no,
+        year_val=year_val,
+        exclude_receipt_no=None,
+    )
+    if dup_chk["is_duplicate"]:
+        raise HTTPException(status_code=400, detail=dup_chk["message"])
 
     # Insert into BIKOM4
     sql_ins_m4 = text("""
@@ -3018,6 +3224,20 @@ def update_apm130_receipt(
                 detail=f"ไม่สามารถแก้ไขใบรับสินค้า #{str(receipt_no).zfill(6)} ได้ เนื่องจากถูกนำไปตั้งเบิกอนุมัติจ่ายหรือตัดจ่ายชำระหนี้แล้ว",
             )
 
+    # Check duplicate delivery note / tax invoice in BIKYM1 / BIKOM4 / BIKPT1 (excluding this receipt)
+    clean_date_chk = req.receipt_date.strip().replace("/", "").replace("-", "")
+    year_val_chk = int(clean_date_chk[4:6]) if len(clean_date_chk) >= 6 and clean_date_chk[4:6].isdigit() else 26
+    dup_chk = _check_duplicate_vendor_invoice(
+        db=db,
+        company_code=req.company_code,
+        vendor_code=req.vendor_code,
+        invoice_no=req.delivery_note_no,
+        year_val=year_val_chk,
+        exclude_receipt_no=receipt_no,
+    )
+    if dup_chk["is_duplicate"]:
+        raise HTTPException(status_code=400, detail=dup_chk["message"])
+
     # 1. Revert previous received quantities on BIKOM3 and BIKOT3
     sql_revert_om3 = text("""
         UPDATE iszdta."BIKOM3"
@@ -3052,12 +3272,15 @@ def update_apm130_receipt(
             "cmp": req.company_code.strip(),
         })
 
-    # If vendor or delivery note changed, clean up old BIKYM1 record first
+    # If vendor or delivery note changed, clean up old BIKYM1 record belonging to this receipt
+    dno_str = str(receipt_no)
+    dno_pad = str(receipt_no).zfill(6)
     if old_vno != req.vendor_code.strip() or old_rno != req.delivery_note_no.strip():
         db.execute(text("""
             DELETE FROM iszdta."BIKYM1"
-            WHERE TRIM("CMPYM1") = :cmp AND TRIM("VNOYM1") = :vno AND TRIM("DCDYM1") = '602' AND TRIM("DNOYM1") = :rno
-        """), {"cmp": req.company_code.strip(), "vno": old_vno, "rno": old_rno})
+            WHERE TRIM("CMPYM1") = :cmp AND TRIM("VNOYM1") = :vno AND TRIM("DCDYM1") = '602'
+              AND TRIM(COALESCE("INVYM1", '')) IN (:dno_str, :dno_pad)
+        """), {"cmp": req.company_code.strip(), "vno": old_vno, "dno_str": dno_str, "dno_pad": dno_pad})
 
     # 2. Delete old items in BIKOM4
     sql_del_m4 = text("""
@@ -5782,12 +6005,16 @@ def _sync_apm140_tables(
     dno_pad = str(receipt_no).zfill(6)
 
     # 3. Upsert A/P Invoice in BIKYM1 (DCDYM1 = '602', DNOYM1 = rno_str, AMTYM1 = BALYM1 = AVBYM1 = net_val)
+    # Only delete the BIKYM1 record belonging to this specific receipt (INVYM1 = receipt_no)
+    # or a previously cancelled ('I') record with the same key
     db.execute(text("""
         DELETE FROM iszdta."BIKYM1"
         WHERE TRIM("CMPYM1") = :cmp
-          AND TRIM("VNOYM1") = :vno
           AND TRIM("DCDYM1") = '602'
-          AND (TRIM("DNOYM1") = :rno OR TRIM(COALESCE("INVYM1", '')) IN (:dno_str, :dno_pad))
+          AND (
+              TRIM(COALESCE("INVYM1", '')) IN (:dno_str, :dno_pad)
+              OR (TRIM("VNOYM1") = :vno AND TRIM("DNOYM1") = :rno AND COALESCE(TRIM("STSYM1"), 'A') = 'I')
+          )
     """), {"cmp": cmp_code, "vno": vno_code, "rno": rno_str, "dno_str": dno_str, "dno_pad": dno_pad})
 
     db.execute(text("""
@@ -5983,6 +6210,18 @@ def create_apm140_receipt(
         req.receipt_date,
     )
 
+    # AS/400 KYM1 / KPV1 Duplicate Tax Invoice / Delivery Note Check
+    dup_chk = _check_duplicate_vendor_invoice(
+        db=db,
+        company_code=req.company_code,
+        vendor_code=req.vendor_code,
+        invoice_no=req.tax_invoice_no or "",
+        year_val=year_val,
+        exclude_receipt_no=None,
+    )
+    if dup_chk["is_duplicate"]:
+        raise HTTPException(status_code=400, detail=dup_chk["message"])
+
     # Update BIKNB1
     db.execute(text(f"""
         UPDATE iszdta."BIKNB1"
@@ -6098,6 +6337,20 @@ def update_apm140_receipt(
                 status_code=400,
                 detail=f"ไม่สามารถแก้ไขใบรับสินค้า #{str(receipt_no).zfill(6)} ได้ เนื่องจากถูกนำไปตั้งเบิกอนุมัติจ่ายหรือตัดจ่ายชำระหนี้แล้ว",
             )
+
+    # Check duplicate delivery note / tax invoice in BIKYM1 / BIKOM4 / BIKPT1 (excluding this receipt)
+    clean_date_chk = req.receipt_date.strip().replace("/", "").replace("-", "")
+    year_val_chk = int(clean_date_chk[4:6]) if len(clean_date_chk) >= 6 and clean_date_chk[4:6].isdigit() else 26
+    dup_chk = _check_duplicate_vendor_invoice(
+        db=db,
+        company_code=req.company_code,
+        vendor_code=req.vendor_code,
+        invoice_no=req.tax_invoice_no or "",
+        year_val=year_val_chk,
+        exclude_receipt_no=receipt_no,
+    )
+    if dup_chk["is_duplicate"]:
+        raise HTTPException(status_code=400, detail=dup_chk["message"])
 
     # 2. Enforce Stock shortage guard (BIKPM1 STKPM1='Y' -> BIKIM1)
     stk_chk = db.execute(text("""

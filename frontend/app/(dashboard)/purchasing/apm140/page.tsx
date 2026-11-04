@@ -1,11 +1,11 @@
 "use client"
 
-import React, { useState, useEffect, useMemo, useRef } from "react"
+import React, { useState, useEffect, useMemo, useRef, useCallback } from "react"
 import { useRouter } from "next/navigation"
 import {
   Search, RefreshCw, ArrowLeft,
   ChevronLeft, ChevronRight, Check, XCircle,
-  Printer, AlertTriangle, Eye, Plus,
+  Printer, AlertTriangle, AlertCircle, Eye, Plus,
   Truck, PackageCheck, FileText, Trash2, Building2, Layers, Edit3, Lock
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
@@ -196,6 +196,7 @@ export default function APM140Page() {
   const [formContactPerson, setFormContactPerson] = useState("")
   const [formDeptCode, setFormDeptCode] = useState("01")
   const [formTaxInvoiceNo, setFormTaxInvoiceNo] = useState("")
+  const [duplicateInvoiceError, setDuplicateInvoiceError] = useState<string | null>(null)
   const [formTaxInvoiceDate, setFormTaxInvoiceDate] = useState("")
   const [formNotes, setFormNotes] = useState("")
   const [formPaymentType, setFormPaymentType] = useState("C") // C=Credit, S=Cash
@@ -1070,6 +1071,79 @@ export default function APM140Page() {
     calculatedNetAmount,
   ])
 
+  // ── Real-time Duplicate Tax Invoice / Delivery Note Check (BIKYM1 / BIKOM4 / BIKPT1) ──
+  const checkDuplicateTaxInvoice = useCallback(async (
+    vendorCode: string,
+    invoiceNo: string,
+    companyCode: string,
+    receiptDate: string,
+    editMode: boolean,
+    receiptNoVal: number | null,
+  ): Promise<string | null> => {
+    const vno = vendorCode.trim()
+    const dno = invoiceNo.trim()
+    if (!vno || !dno) {
+      setDuplicateInvoiceError(null)
+      return null
+    }
+    try {
+      const params = new URLSearchParams({
+        company_code: companyCode || "99",
+        vendor_code: vno,
+        invoice_no: dno,
+        receipt_date: receiptDate || "",
+      })
+      if (editMode && receiptNoVal && receiptNoVal > 0) {
+        params.set("exclude_receipt_no", String(receiptNoVal))
+      }
+      const res = await fetch(`${API_BASE}/api/purchasing/check-duplicate-invoice?${params.toString()}`)
+      if (res.ok) {
+        const data = await res.json()
+        if (data.is_duplicate) {
+          const msg = data.message || `เลขที่ใบส่งของ/ใบกำกับ '${dno}' ซ้ำในระบบ (BIKYM1)`
+          setDuplicateInvoiceError(msg)
+          return msg
+        }
+      }
+      setDuplicateInvoiceError(null)
+      return null
+    } catch {
+      return null
+    }
+  }, [])
+
+  useEffect(() => {
+    if (viewMode !== "detail" || !canEditFields) {
+      setDuplicateInvoiceError(null)
+      return
+    }
+    if (!formVendorCode.trim() || !formTaxInvoiceNo.trim()) {
+      setDuplicateInvoiceError(null)
+      return
+    }
+    const timer = setTimeout(() => {
+      checkDuplicateTaxInvoice(
+        formVendorCode,
+        formTaxInvoiceNo,
+        formCompany,
+        formReceiptDate,
+        isEditMode,
+        formReceiptNo,
+      )
+    }, 250)
+    return () => clearTimeout(timer)
+  }, [
+    viewMode,
+    canEditFields,
+    formVendorCode,
+    formTaxInvoiceNo,
+    formCompany,
+    formReceiptDate,
+    isEditMode,
+    formReceiptNo,
+    checkDuplicateTaxInvoice,
+  ])
+
   // Submit Create / Update Receipt
   const handleSaveReceipt = async () => {
     if (!canEditFields) return
@@ -1079,6 +1153,29 @@ export default function APM140Page() {
     }
     if (!formReceiptDate.trim()) {
       setFeedbackMsg({ type: "error", text: "กรุณาระบุวันที่รับของ (DD/MM/YY)" })
+      return
+    }
+    if (!formTaxInvoiceNo.trim()) {
+      setFeedbackMsg({ type: "error", text: "กรุณาระบุเลขที่ใบส่งของ / ใบกำกับภาษี" })
+      alert("กรุณาระบุเลขที่ใบส่งของ / ใบกำกับภาษีของผู้จำหน่าย")
+      return
+    }
+    if (duplicateInvoiceError) {
+      setFeedbackMsg({ type: "error", text: duplicateInvoiceError })
+      alert(`ไม่สามารถบันทึกได้: ${duplicateInvoiceError}`)
+      return
+    }
+    const dupMsg = await checkDuplicateTaxInvoice(
+      formVendorCode,
+      formTaxInvoiceNo,
+      formCompany,
+      formReceiptDate,
+      isEditMode,
+      formReceiptNo,
+    )
+    if (dupMsg) {
+      setFeedbackMsg({ type: "error", text: dupMsg })
+      alert(`ไม่สามารถบันทึกได้: ${dupMsg}`)
       return
     }
     const validLines = formLines.filter(
@@ -2054,9 +2151,16 @@ export default function APM140Page() {
 
                 {/* 13. เลขที่ใบส่งของ / ใบกำกับภาษี */}
                 <div>
-                  <label className="block text-slate-600 dark:text-slate-400 mb-1 font-medium text-xs">
-                    เลขที่ใบส่งของ / ใบกำกับ <span className="text-rose-500">*</span>
-                  </label>
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="block text-slate-600 dark:text-slate-400 font-medium text-xs">
+                      เลขที่ใบส่งของ / ใบกำกับ <span className="text-rose-500">*</span>
+                    </label>
+                    {duplicateInvoiceError && (
+                      <span className="text-[10px] font-bold text-rose-600 dark:text-rose-400 flex items-center gap-0.5 animate-pulse">
+                        <AlertCircle className="w-3 h-3" /> ซ้ำในระบบ!
+                      </span>
+                    )}
+                  </div>
                   <Input
                     disabled={!canEditFields}
                     maxLength={15}
@@ -2065,7 +2169,22 @@ export default function APM140Page() {
                       setHasLoadedGlFromDb(false)
                       setFormTaxInvoiceNo(e.target.value)
                     }}
-                    className="h-7 font-mono text-xs font-semibold"
+                    onBlur={() => {
+                      if (canEditFields && formVendorCode.trim() && formTaxInvoiceNo.trim()) {
+                        checkDuplicateTaxInvoice(
+                          formVendorCode,
+                          formTaxInvoiceNo,
+                          formCompany,
+                          formReceiptDate,
+                          isEditMode,
+                          formReceiptNo,
+                        )
+                      }
+                    }}
+                    className={cn(
+                      "h-7 font-mono text-xs font-semibold",
+                      duplicateInvoiceError && "border-rose-500 ring-1 ring-rose-500 bg-rose-50/60 text-rose-700 dark:text-rose-300"
+                    )}
                   />
                 </div>
 
@@ -2107,6 +2226,13 @@ export default function APM140Page() {
                   />
                 </div>
               </div>
+
+              {duplicateInvoiceError && (
+                <div className="mt-1.5 rounded border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/50 px-3 py-1.5 text-xs text-rose-700 dark:text-rose-300 font-semibold flex items-center gap-2">
+                  <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+                  <span>{duplicateInvoiceError}</span>
+                </div>
+              )}
             </div>
 
             {/* CARD 2: 2. รายการสินค้าในใบรับสินค้าทั่วไป + G/L Tab */}
@@ -2600,9 +2726,13 @@ export default function APM140Page() {
               {canEditFields && (
                 <Button
                   size="sm"
-                  disabled={submitting || formLines.length === 0}
+                  disabled={submitting || formLines.length === 0 || Boolean(duplicateInvoiceError)}
+                  title={duplicateInvoiceError || "บันทึกข้อมูลใบรับสินค้า"}
                   onClick={handleSaveReceipt}
-                  className="h-7 px-3 bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs gap-1.5 shadow-xs"
+                  className={cn(
+                    "h-7 px-3 bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs gap-1.5 shadow-xs",
+                    duplicateInvoiceError && "opacity-60 cursor-not-allowed bg-rose-600 hover:bg-rose-600"
+                  )}
                 >
                   <Check className="h-3.5 w-3.5" />
                   {submitting ? "กำลังบันทึก..." : "บันทึก"}
