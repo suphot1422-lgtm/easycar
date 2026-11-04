@@ -2119,6 +2119,7 @@ export default function APM130Page() {
                           <TableHead className="w-36 text-center px-1 py-1.5 text-[11px]">คัสซี / เลขตัวถัง</TableHead>
                           <TableHead className="w-24 text-center px-1 py-1.5 text-[11px]">เลขเครื่อง</TableHead>
                           <TableHead className="w-16 text-right px-1 py-1.5 text-[11px]">ค้างรับ (#1)</TableHead>
+                          <TableHead className="w-16 text-right px-1 py-1.5 text-[11px]">ค้างรับ (#2)</TableHead>
                           <TableHead className="w-14 text-right px-0.5 py-1.5 text-[11px]">จำนวนรับ (#1)</TableHead>
                           <TableHead className="w-14 text-right px-0.5 py-1.5 text-[11px]">จำนวนรับ (#2)</TableHead>
                           <TableHead className="w-24 text-right px-1 py-1.5 text-[11px]">ราคา/หน่วย (#1)</TableHead>
@@ -2134,7 +2135,7 @@ export default function APM130Page() {
                       <TableBody className="text-xs divide-y divide-slate-200 dark:divide-slate-800">
                         {displayedReceiveLines.length === 0 ? (
                           <TableRow>
-                            <TableCell colSpan={isReadOnly ? 14 : 15} className="text-center py-10 text-slate-500">
+                            <TableCell colSpan={isReadOnly ? 15 : 16} className="text-center py-10 text-slate-500">
                               <div className="flex flex-col items-center justify-center gap-2">
                                 <span>ยังไม่มีรายการสินค้าในใบรับสินค้านี้</span>
                                 {!isReadOnly && (
@@ -2264,6 +2265,16 @@ export default function APM130Page() {
                                   )}
                                 >
                                   {line.balance_qty1 ?? line.balance_qty}
+                                </TableCell>
+
+                                {/* 8.5 ค้างรับ (#2) */}
+                                <TableCell
+                                  className={cn(
+                                    "text-right px-1 py-1 font-mono font-bold",
+                                    isRowLocked ? "text-red-700 dark:text-red-400" : "text-amber-600"
+                                  )}
+                                >
+                                  {line.balance_qty2 ?? 0}
                                 </TableCell>
 
                                 {/* 9. จำนวนรับ (#1) */}
