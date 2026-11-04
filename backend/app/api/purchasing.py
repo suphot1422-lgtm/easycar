@@ -858,7 +858,7 @@ def list_apm110_orders(
                     ELSE true
                 END AS is_cancellable
             FROM iszdta."BIKOT3" ot3
-            GROUP BY TRIM(ot3."CMPOT3"), TRIM(ot3."BRNOT3"), TRIM(ot3."DCDOT3"), ot3."ORDOT3"
+            GROUP BY ot3."CMPOT3", ot3."BRNOT3", ot3."DCDOT3", ot3."ORDOT3"
         )
     """
 
