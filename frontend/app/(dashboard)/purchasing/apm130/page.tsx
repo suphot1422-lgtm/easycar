@@ -1029,7 +1029,7 @@ export default function APM130Page() {
       if (res.ok) {
         const data = await res.json()
         if (data.is_duplicate) {
-          const msg = data.message || `เลขที่ใบส่งของ/ใบกำกับ '${dno}' ซ้ำในระบบ (BIKYM1)`
+          const msg = data.message || `เลขที่ใบส่งของ/ใบกำกับ ของผู้จำหน่ายรหัส ${vno} ซ้ำกับข้อมูลในระบบ ไม่สามารถบันทึกซ้ำได้`
           setDuplicateInvoiceError(msg)
           return msg
         }

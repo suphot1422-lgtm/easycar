@@ -627,7 +627,7 @@ def get_apm110_vendor_info(
     """)
     row = db.execute(sql, {"vno": vno}).mappings().fetchone()
     if not row:
-        raise HTTPException(status_code=404, detail=f"ไม่พบข้อมูลผู้ขายรหัส {vno} ใน BIKVM1")
+        raise HTTPException(status_code=404, detail=f"ไม่พบข้อมูลผู้ขายรหัส {vno} ในระบบ")
 
     d = dict(row)
     branch_name = d.get("branch_head_name") or ("สำนักงานใหญ่" if d.get("changwat_code") == "00" else "สำนักงานใหญ่")
@@ -1628,7 +1628,7 @@ def cancel_order_as400(
     if lines_count == 0:
         raise HTTPException(
             status_code=400,
-            detail=f"ไม่พบรายการสินค้าของใบสั่งซื้อ #{order_no} ในไฟล์ BIKOM3 จึงไม่สามารถยกเลิกได้"
+            detail=f"ไม่พบรายการสินค้าของใบสั่งซื้อ #{order_no} ในระบบ จึงไม่สามารถยกเลิกได้"
         )
 
     db.execute(
@@ -2551,7 +2551,7 @@ def _check_duplicate_vendor_invoice(
             "is_duplicate": True,
             "source": "BIKYM1",
             "existing_receipt_no": ref_rv,
-            "message": f"เลขที่ใบส่งของ/ใบกำกับ '{dno_val}' ของผู้จำหน่ายรหัส {vno_val} ในปี {year_val} ซ้ำกับข้อมูลในระบบ (BIKYM1){ref_info} ไม่สามารถบันทึกซ้ำได้",
+            "message": f"เลขที่ใบส่งของ/ใบกำกับ ของผู้จำหน่ายรหัส {vno_val} ในปี {year_val} ซ้ำกับข้อมูลในระบบ{ref_info} ไม่สามารถบันทึกซ้ำได้",
         }
 
     # 2. Check BIKOM4 (PO Goods Receipt File)
@@ -2580,7 +2580,7 @@ def _check_duplicate_vendor_invoice(
             "is_duplicate": True,
             "source": "BIKOM4",
             "existing_receipt_no": ref_rv,
-            "message": f"เลขที่ใบส่งของ/ใบกำกับ '{dno_val}' ของผู้จำหน่ายรหัส {vno_val} ในปี {year_val} ซ้ำกับใบรับสินค้า #{ref_rv} ไม่สามารถบันทึกซ้ำได้",
+            "message": f"เลขที่ใบส่งของ/ใบกำกับ ของผู้จำหน่ายรหัส {vno_val} ในปี {year_val} ซ้ำกับข้อมูลในระบบ (ใบรับสินค้า #{ref_rv}) ไม่สามารถบันทึกซ้ำได้",
         }
 
     # 3. Check BIKPT1 (Purchase Transaction File — Non-PO & PO Receipts)
@@ -2609,7 +2609,7 @@ def _check_duplicate_vendor_invoice(
             "is_duplicate": True,
             "source": "BIKPT1",
             "existing_receipt_no": ref_rv,
-            "message": f"เลขที่ใบส่งของ/ใบกำกับ '{dno_val}' ของผู้จำหน่ายรหัส {vno_val} ในปี {year_val} ซ้ำกับใบรับสินค้า #{ref_rv} ไม่สามารถบันทึกซ้ำได้",
+            "message": f"เลขที่ใบส่งของ/ใบกำกับ ของผู้จำหน่ายรหัส {vno_val} ในปี {year_val} ซ้ำกับข้อมูลในระบบ (ใบรับสินค้า #{ref_rv}) ไม่สามารถบันทึกซ้ำได้",
         }
 
     # 4. Check BIKPV1 (Purchase VAT File — KPV1 CHAIN RPV156)
@@ -2639,7 +2639,7 @@ def _check_duplicate_vendor_invoice(
             "is_duplicate": True,
             "source": "BIKPV1",
             "existing_receipt_no": ref_rv,
-            "message": f"เลขที่ใบส่งของ/ใบกำกับ '{dno_val}' ของผู้จำหน่ายรหัส {vno_val} ในปี {year_val} ซ้ำกับข้อมูลภาษีซื้อ (BIKPV1){ref_info} ไม่สามารถบันทึกซ้ำได้",
+            "message": f"เลขที่ใบส่งของ/ใบกำกับ ของผู้จำหน่ายรหัส {vno_val} ในปี {year_val} ซ้ำกับข้อมูลภาษีซื้อในระบบ{ref_info} ไม่สามารถบันทึกซ้ำได้",
         }
 
     return {"is_duplicate": False, "message": ""}
@@ -8757,7 +8757,7 @@ def process_app110c_batch(req: APP110CProcessRequest, db: Session = Depends(get_
         "success": True,
         "processed_count": processed_count,
         "total_amount": round(total_amount, 2),
-        "message": f"ประมวลผลโอนรายการรับสินค้าเข้าสู่ระบบวิเคราะห์จัดซื้อ (BIKMP3) สำเร็จ {processed_count} รายการ (ยอดเงินรวม {total_amount:,.2f} บาท)"
+        "message": f"ประมวลผลโอนรายการรับสินค้าเข้าสู่ระบบวิเคราะห์จัดซื้อสำเร็จ {processed_count} รายการ (ยอดเงินรวม {total_amount:,.2f} บาท)"
     }
 
 
