@@ -1060,6 +1060,7 @@ export default function APM130Page() {
         const data = await res.json()
         const savedNo = data.receipt_no || formReceiptNo
         setFormReceiptNo(String(savedNo))
+        setIsEditMode(true)
         alert(data.message || `บันทึกใบรับสินค้า #${formatDocNo(savedNo)} สำเร็จ`)
         await fetchReceipts()
         setIsPrintModalOpen(true)

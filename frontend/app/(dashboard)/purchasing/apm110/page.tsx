@@ -979,17 +979,33 @@ export default function APM110Page() {
         const result = await res.json()
         const savedOrderNo = result.order_no || orderNo
         setOrderNo(String(savedOrderNo))
+        setIsEditMode(true)
         
+        const compObj = companies.find(c => c.code === companyCode)
+        const branchObj = branches.find(b => (b.code || b.branch_code) === branchCode)
+        const deptObj = departments.find(d => d.code === deptCode)
+
         // Setup print data (Active items only)
         setPrintPOData({
           order_no: savedOrderNo,
           order_date: poDate,
+          doc_code: docCode,
+          po_type_desc: docCode === "501" ? "501 — ใบสั่งซื้อรถยนต์" : "502 — ใบสั่งซื้อทั่วไป",
+          company_code: companyCode,
+          company_name: compObj ? `${compObj.code} — ${compObj.name}` : "99 — บ.ระยองอีซูซุเซลส์ จก.",
+          branch_code: branchCode,
+          branch_name: branchObj ? `${branchObj.code || branchObj.branch_code} — ${branchObj.name}` : "00 — สำนักงานใหญ่",
+          dept_code: deptCode,
+          dept_name: deptObj ? `${deptObj.code} — ${deptObj.name}` : `แผนก ${deptCode}`,
+          warehouse_code: warehouse,
+          delivery_date: deliveryDueDate || "-",
+          credit_term: creditTerm,
+          vat_flag: vatType,
+          status: "A",
           vendor_code: vendorCode,
           vendor_name: vendorName,
           tax_branch: taxBranchLine,
           address: `${vendorAddress1} ${vendorAddress2}`.trim() || "-",
-          dept_name: departments.find(d => d.code === deptCode)?.name || `แผนก ${deptCode}`,
-          credit_term: creditTerm,
           items: activeLineItems,
           note_desc: noteDesc,
           subtotal: vatType === "I" ? netBeforeVat : subTotal,
@@ -999,6 +1015,7 @@ export default function APM110Page() {
           th_baht: thaiBahtText(grandTotal)
         })
 
+        fetchOrders()
         setPrintModalOpen(true)
       } else {
         const err = await res.json().catch(() => null)
@@ -1013,15 +1030,31 @@ export default function APM110Page() {
   }
 
   const handleOpenPrintPreviewCurrent = () => {
+    const docCode = poType === "Y" ? "501" : "502"
+    const compObj = companies.find(c => c.code === companyCode)
+    const branchObj = branches.find(b => (b.code || b.branch_code) === branchCode)
+    const deptObj = departments.find(d => d.code === deptCode)
+
     setPrintPOData({
       order_no: orderNo,
       order_date: poDate,
+      doc_code: docCode,
+      po_type_desc: docCode === "501" ? "501 — ใบสั่งซื้อรถยนต์" : "502 — ใบสั่งซื้อทั่วไป",
+      company_code: companyCode,
+      company_name: compObj ? `${compObj.code} — ${compObj.name}` : "99 — บ.ระยองอีซูซุเซลส์ จก.",
+      branch_code: branchCode,
+      branch_name: branchObj ? `${branchObj.code || branchObj.branch_code} — ${branchObj.name}` : "00 — สำนักงานใหญ่",
+      dept_code: deptCode,
+      dept_name: deptObj ? `${deptObj.code} — ${deptObj.name}` : `แผนก ${deptCode}`,
+      warehouse_code: warehouse,
+      delivery_date: deliveryDueDate || "-",
+      credit_term: creditTerm,
+      vat_flag: vatType,
+      status: "A",
       vendor_code: vendorCode,
       vendor_name: vendorName,
       tax_branch: taxBranchLine,
       address: `${vendorAddress1} ${vendorAddress2}`.trim() || "-",
-      dept_name: departments.find(d => d.code === deptCode)?.name || `แผนก ${deptCode}`,
-      credit_term: creditTerm,
       items: activeLineItems,
       note_desc: noteDesc,
       subtotal: vatType === "I" ? netBeforeVat : subTotal,
@@ -3010,7 +3043,7 @@ export default function APM110Page() {
                   size="sm"
                   onClick={() => {
                     setPrintModalOpen(false)
-                    handleOpenEditPO(printPOData.order_no)
+                    handleOpenEditPO(printPOData.order_no, printPOData.doc_code)
                   }}
                   className="text-xs h-8 text-blue-700 dark:text-blue-400 border-blue-300 hover:bg-blue-50 dark:hover:bg-blue-950/40"
                 >
