@@ -74,8 +74,19 @@ export default function APM135Page() {
   const [filterReceiptStatus, setFilterReceiptStatus] = useState<string>("ALL")
   const [filterCompany, setFilterCompany] = useState<string>("99")
   const [filterBranch, setFilterBranch] = useState<string>("00")
-  const [filterDateFrom, setFilterDateFrom] = useState<string>("")
-  const [filterDateTo, setFilterDateTo] = useState<string>("")
+  const [filterDateFrom, setFilterDateFrom] = useState<string>(() => {
+    const today = new Date()
+    const m = String(today.getMonth() + 1).padStart(2, "0")
+    const y = String(today.getFullYear()).slice(-2)
+    return `01/${m}/${y}`
+  })
+  const [filterDateTo, setFilterDateTo] = useState<string>(() => {
+    const today = new Date()
+    const d = String(today.getDate()).padStart(2, "0")
+    const m = String(today.getMonth() + 1).padStart(2, "0")
+    const y = String(today.getFullYear()).slice(-2)
+    return `${d}/${m}/${y}`
+  })
   const [filterSearch, setFilterSearch] = useState<string>("")
 
   // Pagination (Rule 12 Standard: 10 rows per page)

@@ -224,7 +224,6 @@ export default function APM130Page() {
   const [selectedReceiptItem, setSelectedReceiptItem] = useState<ReceiptItem | null>(null)
   const [page, setPage] = useState(1)
   const pageSize = 10
-  const didInitialFallback = useRef(false)
 
   // Filter Bar controls (Screen 1) — Default to current month matching APM110 & APM120
   const [filterCompany, setFilterCompany] = useState("99")
@@ -373,22 +372,6 @@ export default function APM130Page() {
       if (res.ok) {
         const data = await res.json()
         const items: ReceiptItem[] = data.items || []
-
-        // If initial current-month filter has 0 records in local DB, fallback once to show all dates
-        if (
-          items.length === 0 &&
-          !didInitialFallback.current &&
-          dFrom &&
-          dTo &&
-          filterRvStatus === "ALL" &&
-          !filterSearch.trim()
-        ) {
-          didInitialFallback.current = true
-          setFilterDateFrom("")
-          setFilterDateTo("")
-          return
-        }
-        didInitialFallback.current = true
 
         setReceipts(items)
         setTotalCount(data.total ?? items.length)
@@ -1305,10 +1288,10 @@ export default function APM130Page() {
                 </div>
               </div>
 
-              {/* สถานะตั้งเบิก/แก้ไข (AS/400 CHKVAL) */}
+              {/* สถานะ (AS/400 CHKVAL) */}
               <div className="flex items-center gap-1.5 shrink-0">
                 <span className="font-semibold text-slate-700 dark:text-slate-300 text-xs shrink-0">
-                  สถานะตั้งเบิก/แก้ไข:
+                  สถานะ:
                 </span>
                 <select
                   value={filterRvStatus}
@@ -1320,7 +1303,7 @@ export default function APM130Page() {
                 >
                   <option value="ALL">ทั้งหมด</option>
                   <option value="EDITABLE">แก้ไข/ยกเลิก</option>
-                  <option value="LOCKED">ข้อมูล/พิมพ์ซ้ำ</option>
+                  <option value="LOCKED">พิมพ์ซ้ำ</option>
                 </select>
               </div>
 

@@ -156,7 +156,6 @@ const createDefaultBlankLine = (warehouse: string = "W00"): FormLineItem => ({
 export default function APM140Page() {
   const router = useRouter()
   const defaultMonth = useMemo(() => getCurrentMonthRange(), [])
-  const didFallbackDateRef = useRef(false)
 
   // ─── STATE MANAGEMENT ───────────────────────────────────────────────
   const [viewMode, setViewMode] = useState<"list" | "detail">("list")
@@ -214,6 +213,59 @@ export default function APM140Page() {
   // 2-Tab Workflow & GL Distribution (AS/400 GSKGT1)
   const [formTab, setFormTab] = useState<"items" | "gl">("items")
   const [glLines, setGlLines] = useState<GLLine[]>([])
+  const [hasLoadedGlFromDb, setHasLoadedGlFromDb] = useState(false)
+
+  // Dynamic Lookups (Companies, Branches, Departments, Warehouses from BIKCDE)
+  const [lookups, setLookups] = useState<{
+    companies: { code: string; name_th: string }[]
+    branches: { code: string; name_th: string }[]
+    departments: { code: string; name_th: string }[]
+    warehouses: { code: string; name_th: string }[]
+  }>({
+    companies: [{ code: "99", name_th: "บ.ระยองอีซูซุเซลส์ จก." }],
+    branches: [
+      { code: "00", name_th: "สำนักงานใหญ่" },
+      { code: "01", name_th: "สาขาแกลง" },
+    ],
+    departments: [
+      { code: "01", name_th: "รถยนต์" },
+      { code: "10", name_th: "ขาย" },
+      { code: "11", name_th: "ขายรถยนต์" },
+      { code: "20", name_th: "บริการ" },
+      { code: "30", name_th: "อะไหล่" },
+      { code: "40", name_th: "บริหาร / ทั่วไป" },
+      { code: "41", name_th: "บัญชีและการเงิน" },
+      { code: "77", name_th: "การตลาด" },
+      { code: "90", name_th: "บริหารงานทั่วไป" },
+    ],
+    warehouses: [
+      { code: "W00", name_th: "คลังกลางสำนักงานใหญ่" },
+      { code: "GD1", name_th: "คลังรถยนต์/ทั่วไป" },
+      { code: "W01", name_th: "คลังสินค้าหลัก" },
+      { code: "W02", name_th: "คลังอะไหล่" },
+      { code: "EXP", name_th: "ค่าใช้จ่าย" },
+    ],
+  })
+
+  useEffect(() => {
+    const fetchLookups = async () => {
+      try {
+        const res = await fetch(`${API_BASE}/api/purchasing/apm110/lookups`)
+        if (res.ok) {
+          const data = await res.json()
+          setLookups(prev => ({
+            companies: data.companies?.length ? data.companies : prev.companies,
+            branches: data.branches?.length ? data.branches : prev.branches,
+            departments: data.departments?.length ? data.departments : prev.departments,
+            warehouses: data.warehouses?.length ? data.warehouses : prev.warehouses,
+          }))
+        }
+      } catch (e) {
+        console.error("Failed to load APM140 lookups", e)
+      }
+    }
+    fetchLookups()
+  }, [])
 
   // Quick Table Search inside Detail
   const [itemSearchText, setItemSearchText] = useState("")
@@ -295,13 +347,6 @@ export default function APM140Page() {
       const json = await res.json()
       if (json.success) {
         const list: NonPoReceiptItem[] = json.receipts || []
-        // Auto-fallback once if current month has 0 records so historical AS/400 data is visible immediately
-        if (list.length === 0 && !didFallbackDateRef.current && (dFrom || dTo)) {
-          didFallbackDateRef.current = true
-          setFilterDateFrom("")
-          setFilterDateTo("")
-          return
-        }
         setReceipts(list)
         setTotalAmountSum(json.total_amount_sum || 0)
       }
@@ -425,6 +470,7 @@ export default function APM140Page() {
     setFormLines([createDefaultBlankLine("W00")])
     setFormTab("items")
     setGlLines([])
+    setHasLoadedGlFromDb(false)
     setFeedbackMsg(null)
     setViewMode("detail")
   }
@@ -506,6 +552,24 @@ export default function APM140Page() {
               status: it.status === "I" ? "I" : "A",
             }))
           )
+          if (Array.isArray(rec.gl_entries) && rec.gl_entries.length > 0) {
+            setGlLines(
+              rec.gl_entries.map((g: any, idx: number) => ({
+                rc_no: g.rc_no || g.seq || idx + 1,
+                sq_no: g.sq_no || 1,
+                prefix_code: g.prefix_code || `${rec.branch_code || "00"}-${rec.department_code || "01"}`,
+                account_code: g.account_code || "1-1-20-00",
+                account_name: g.account_name || g.description || "",
+                description: g.description || "",
+                debit: Number(g.debit) || 0,
+                credit: Number(g.credit) || 0,
+                status: g.status || "ปกติ",
+              }))
+            )
+            setHasLoadedGlFromDb(true)
+          } else {
+            setHasLoadedGlFromDb(false)
+          }
         }
       }
     } catch (err) {
@@ -519,11 +583,13 @@ export default function APM140Page() {
 
   const handleAddLine = () => {
     if (!canEditFields) return
+    setHasLoadedGlFromDb(false)
     setFormLines(prev => [...prev, createDefaultBlankLine(formWarehouse)])
   }
 
   const handleRemoveLine = (index: number) => {
     if (!canEditFields) return
+    setHasLoadedGlFromDb(false)
     setFormLines(prev => {
       const filtered = prev.filter((_, idx) => idx !== index)
       if (filtered.length === 0) {
@@ -535,6 +601,7 @@ export default function APM140Page() {
 
   const handleLineChange = (index: number, field: keyof FormLineItem, val: any) => {
     if (!canEditFields) return
+    setHasLoadedGlFromDb(false)
     setFormLines(prev => {
       const updated = [...prev]
       updated[index] = { ...updated[index], [field]: val }
@@ -785,6 +852,7 @@ export default function APM140Page() {
   // ── Auto-generate G/L Distribution (AS/400 GSKGT1) ──
   useEffect(() => {
     if (viewMode !== "detail") return
+    if (hasLoadedGlFromDb) return
 
     const prefix = `${formBranch}-${formDeptCode}`
     const vendorShort = (formVendorName || "").split(" ")[0] || formVendorCode || ""
@@ -875,13 +943,23 @@ export default function APM140Page() {
       }
       setGlLines(lines)
     } else {
+      // Check if first item code is an expense account code (e.g. OX-924310, MK-930100, SX-931113)
+      const codeStr = (firstLine?.item_code || "").trim()
+      let drAccCode = "1-1-20-00"
+      let drAccName = firstLine?.item_name || "สินค้าคงคลังอะไหล่และอุปกรณ์"
+      if (codeStr.length >= 9 && codeStr[2] === "-" && /^\d{6}$/.test(codeStr.slice(3, 9))) {
+        const d6 = codeStr.slice(3, 9)
+        drAccCode = `${d6[0]}-${d6[1]}-${d6.slice(2, 4)}-${d6.slice(4, 6)}`
+        drAccName = firstLine?.item_name || `ค่าใช้จ่าย (${codeStr})`
+      }
+
       const lines: GLLine[] = [
         {
           rc_no: 1,
           sq_no: 1,
           prefix_code: prefix,
-          account_code: "1-1-20-00",
-          account_name: "สินค้าคงคลังอะไหล่และอุปกรณ์",
+          account_code: drAccCode,
+          account_name: drAccName,
           description: narrative,
           debit: beforeVat,
           credit: 0,
@@ -929,6 +1007,7 @@ export default function APM140Page() {
     }
   }, [
     viewMode,
+    hasLoadedGlFromDb,
     formLines,
     formDocCode,
     formBranch,
@@ -1130,7 +1209,11 @@ export default function APM140Page() {
                   onChange={(e) => { setFilterCompany(e.target.value); setPage(1) }}
                   className="flex-1 h-7 bg-background border border-border rounded px-2 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-blue-500"
                 >
-                  <option value="99">99 — บ.ระยองอีซูซุเซลส์ จก.</option>
+                  {lookups.companies.map(c => (
+                    <option key={c.code} value={c.code}>
+                      {c.code} — {c.name_th}
+                    </option>
+                  ))}
                 </select>
               </div>
 
@@ -1142,8 +1225,11 @@ export default function APM140Page() {
                   onChange={(e) => { setFilterBranch(e.target.value); setPage(1) }}
                   className="flex-1 h-7 bg-background border border-border rounded px-2 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-blue-500"
                 >
-                  <option value="00">00 — สำนักงานใหญ่</option>
-                  <option value="01">01 — สาขาแกลง</option>
+                  {lookups.branches.map(b => (
+                    <option key={b.code} value={b.code}>
+                      {b.code} — {b.name_th}
+                    </option>
+                  ))}
                   <option value="ALL">ทุกสาขา (ALL)</option>
                 </select>
               </div>
@@ -1157,11 +1243,11 @@ export default function APM140Page() {
                   className="flex-1 h-7 bg-background border border-border rounded px-2 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-blue-500"
                 >
                   <option value="ALL">ทุกแผนก (ALL)</option>
-                  <option value="01">01 — รถยนต์</option>
-                  <option value="10">10 — ขาย</option>
-                  <option value="20">20 — บริการ</option>
-                  <option value="30">30 — อะไหล่</option>
-                  <option value="40">40 — บริหาร / ทั่วไป</option>
+                  {lookups.departments.map(d => (
+                    <option key={d.code} value={d.code}>
+                      {d.code} — {d.name_th}
+                    </option>
+                  ))}
                 </select>
               </div>
 
@@ -1200,10 +1286,10 @@ export default function APM140Page() {
                 </div>
               </div>
 
-              {/* 2. สถานะตั้งเบิก/แก้ไข (BIKYM1 CHKVAL) */}
+              {/* 2. สถานะ (BIKYM1 CHKVAL) */}
               <div className="flex items-center gap-1.5">
                 <span className="font-semibold text-slate-700 dark:text-slate-300 text-xs shrink-0">
-                  สถานะตั้งเบิก/แก้ไข:
+                  สถานะ:
                 </span>
                 <select
                   value={filterRvStatus}
@@ -1215,7 +1301,7 @@ export default function APM140Page() {
                 >
                   <option value="ALL">ทั้งหมด</option>
                   <option value="EDITABLE">แก้ไข/ยกเลิก</option>
-                  <option value="LOCKED">ข้อมูล/พิมพ์ซ้ำ</option>
+                  <option value="LOCKED">พิมพ์ซ้ำ</option>
                 </select>
               </div>
 
@@ -1353,8 +1439,8 @@ export default function APM140Page() {
                           </span>
                         </TableCell>
 
-                        {/* 4. เลขที่ใบรับของ (6 digits) */}
-                        <TableCell className="text-center font-mono font-bold text-blue-700 dark:text-blue-400 py-1">
+                        {/* 4. เลขที่ใบรับของ (6 digits - Dark Red Bold per Rule 5) */}
+                        <TableCell className="text-center font-mono font-bold text-red-700 dark:text-red-400 py-1">
                           {formatDocNo(item.receipt_no)}
                         </TableCell>
 
@@ -1373,10 +1459,18 @@ export default function APM140Page() {
                           {item.dept_name || item.department_code || "ทั่วไป"}
                         </TableCell>
 
-                        {/* 8. ผู้จำหน่าย / เจ้าหนี้ */}
-                        <TableCell className="py-1 text-foreground truncate max-w-[220px]">
-                          <span className="font-mono text-muted-foreground mr-1.5">{item.vendor_code}</span>
-                          <span className="font-medium">{item.vendor_name}</span>
+                        {/* 8. ผู้จำหน่าย / เจ้าหนี้ + รหัสสินค้า */}
+                        <TableCell className="py-1 text-foreground max-w-[240px]">
+                          <div className="truncate">
+                            <span className="font-mono text-muted-foreground mr-1.5">{item.vendor_code}</span>
+                            <span className="font-medium">{item.vendor_name}</span>
+                          </div>
+                          {item.item_code && (
+                            <div className="text-[11px] text-muted-foreground font-mono truncate">
+                              รหัสสินค้า: {item.item_code}
+                              {item.item_name && item.item_name !== item.item_code ? ` (${item.item_name})` : ""}
+                            </div>
+                          )}
                         </TableCell>
 
                         {/* 9. คลัง */}
@@ -1558,7 +1652,7 @@ export default function APM140Page() {
                   <Printer className="h-3.5 w-3.5" /> พิมพ์เอกสาร
                 </Button>
               )}
-              {isEditMode && detailMode === "CANCEL" && formIsCancellable && (
+              {isEditMode && (detailMode === "EDIT" || detailMode === "CANCEL") && formIsCancellable && (
                 <Button
                   variant="outline"
                   size="sm"
@@ -1643,7 +1737,11 @@ export default function APM140Page() {
                       (isEditMode || !canEditFields) && "text-red-700 dark:text-red-400 font-bold bg-slate-50 dark:bg-slate-800/60 [&:disabled]:[-webkit-text-fill-color:currentColor]"
                     )}
                   >
-                    <option value="99">99 — บ.ระยองอีซูซุเซลส์ จก.</option>
+                    {lookups.companies.map(c => (
+                      <option key={c.code} value={c.code}>
+                        {c.code} — {c.name_th}
+                      </option>
+                    ))}
                   </select>
                 </div>
 
@@ -1661,8 +1759,11 @@ export default function APM140Page() {
                       (isEditMode || !canEditFields) && "text-red-700 dark:text-red-400 font-bold bg-slate-50 dark:bg-slate-800/60 [&:disabled]:[-webkit-text-fill-color:currentColor]"
                     )}
                   >
-                    <option value="00">00 — สำนักงานใหญ่</option>
-                    <option value="01">01 — สาขาแกลง</option>
+                    {lookups.branches.map(b => (
+                      <option key={b.code} value={b.code}>
+                        {b.code} — {b.name_th}
+                      </option>
+                    ))}
                   </select>
                 </div>
 
@@ -1674,14 +1775,17 @@ export default function APM140Page() {
                   <select
                     disabled={!canEditFields}
                     value={formDeptCode}
-                    onChange={(e) => setFormDeptCode(e.target.value)}
+                    onChange={(e) => {
+                      setHasLoadedGlFromDb(false)
+                      setFormDeptCode(e.target.value)
+                    }}
                     className="w-full h-7 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-blue-500 disabled:bg-slate-50"
                   >
-                    <option value="01">01 — รถยนต์</option>
-                    <option value="10">10 — ขาย</option>
-                    <option value="20">20 — บริการ</option>
-                    <option value="30">30 — อะไหล่</option>
-                    <option value="40">40 — บริหาร / ทั่วไป</option>
+                    {lookups.departments.map(d => (
+                      <option key={d.code} value={d.code}>
+                        {d.code} — {d.name_th}
+                      </option>
+                    ))}
                   </select>
                 </div>
 
@@ -1763,18 +1867,44 @@ export default function APM140Page() {
                   </div>
                 </div>
 
-                {/* 8. บุคคลติดต่อ */}
-                <div>
-                  <label className="block text-slate-600 dark:text-slate-400 mb-1 font-medium text-xs">
-                    บุคคลติดต่อ
-                  </label>
-                  <Input
-                    disabled={!canEditFields}
-                    maxLength={20}
-                    value={formContactPerson}
-                    onChange={(e) => setFormContactPerson(e.target.value)}
-                    className="h-7 text-xs bg-white dark:bg-slate-800"
-                  />
+                {/* 8. ประเภทการชำระ & บุคคลติดต่อ */}
+                <div className="grid grid-cols-2 gap-1.5">
+                  <div>
+                    <label className="block text-slate-600 dark:text-slate-400 mb-1 font-medium text-xs">
+                      ประเภทการชำระ
+                    </label>
+                    <select
+                      disabled={!canEditFields}
+                      value={formPaymentType}
+                      onChange={(e) => {
+                        const pt = e.target.value
+                        setFormPaymentType(pt)
+                        if (pt === "S") {
+                          setFormCreditTerm(0)
+                          setFormDueDate(formReceiptDate)
+                        } else if (formCreditTerm === 0) {
+                          setFormCreditTerm(30)
+                          setFormDueDate(calculateDueDate(formReceiptDate, 30))
+                        }
+                      }}
+                      className="w-full h-7 px-1.5 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs focus:outline-none focus:ring-1 focus:ring-blue-500"
+                    >
+                      <option value="C">C — เงินเชื่อ</option>
+                      <option value="S">S — เงินสด</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-slate-600 dark:text-slate-400 mb-1 font-medium text-xs">
+                      บุคคลติดต่อ
+                    </label>
+                    <Input
+                      disabled={!canEditFields}
+                      maxLength={20}
+                      value={formContactPerson}
+                      onChange={(e) => setFormContactPerson(e.target.value)}
+                      className="h-7 text-xs bg-white dark:bg-slate-800"
+                    />
+                  </div>
                 </div>
 
                 {/* 9. เงื่อนไขชำระ (วัน) */}
@@ -1864,11 +1994,11 @@ export default function APM140Page() {
                     onChange={(e) => setFormWarehouse(e.target.value)}
                     className="w-full h-7 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs focus:outline-none focus:ring-1 focus:ring-blue-500"
                   >
-                    <option value="W00">W00 — คลังกลางสำนักงานใหญ่</option>
-                    <option value="GD1">GD1 — คลังรถยนต์/ทั่วไป</option>
-                    <option value="W01">W01 — คลังสินค้าหลัก</option>
-                    <option value="W02">W02 — คลังอะไหล่</option>
-                    <option value="EXP">EXP — ค่าใช้จ่าย</option>
+                    {lookups.warehouses.map(w => (
+                      <option key={w.code} value={w.code}>
+                        {w.code} — {w.name_th}
+                      </option>
+                    ))}
                   </select>
                 </div>
 
@@ -1881,7 +2011,10 @@ export default function APM140Page() {
                     disabled={!canEditFields}
                     maxLength={15}
                     value={formTaxInvoiceNo}
-                    onChange={(e) => setFormTaxInvoiceNo(e.target.value)}
+                    onChange={(e) => {
+                      setHasLoadedGlFromDb(false)
+                      setFormTaxInvoiceNo(e.target.value)
+                    }}
                     className="h-7 font-mono text-xs font-semibold"
                   />
                 </div>
@@ -1910,10 +2043,10 @@ export default function APM140Page() {
                   />
                 </div>
 
-                {/* 16. หมายเหตุ (Note Description) */}
+                {/* 16. หมายเหตุ */}
                 <div className="sm:col-span-2 md:col-span-2 lg:col-span-2">
                   <label className="block text-slate-600 dark:text-slate-400 mb-1 font-medium text-xs">
-                    หมายเหตุ (Note Description)
+                    หมายเหตุ
                   </label>
                   <Input
                     disabled={!canEditFields}
@@ -1926,7 +2059,7 @@ export default function APM140Page() {
               </div>
             </div>
 
-            {/* CARD 2: 2. รายการสินค้าในใบรับสินค้าทั่วไป (Items in Non-PO Goods Receipt) + G/L Tab */}
+            {/* CARD 2: 2. รายการสินค้าในใบรับสินค้าทั่วไป + G/L Tab */}
             <div className="flex-1 min-h-0 flex flex-col bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 shadow-xs overflow-hidden">
               {/* Card 2 Header Bar matching APM110 / APM120 / APM130 */}
               <div className="px-3 py-2 bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-700 flex flex-wrap items-center justify-between gap-2 shrink-0">
@@ -1942,7 +2075,7 @@ export default function APM140Page() {
                     )}
                   >
                     <PackageCheck className="w-3.5 h-3.5" />
-                    <span>2. รายการสินค้าในใบรับสินค้าทั่วไป (Items in Receipt)</span>
+                    <span>2. รายการสินค้าในใบรับสินค้าทั่วไป</span>
                     <span className="ml-1 px-1.5 py-0.2 rounded-full bg-white/20 text-[10px] font-mono">
                       {formLines.length} รายการ
                     </span>
@@ -1959,7 +2092,7 @@ export default function APM140Page() {
                     )}
                   >
                     <Layers className="w-3.5 h-3.5" />
-                    <span>การลงบัญชีแยกประเภท (G/L — GSKGT1)</span>
+                    <span>การลงบัญชีแยกประเภท</span>
                     <span className="ml-1 px-1.5 py-0.2 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-mono">
                       {glLines.length}
                     </span>

@@ -115,8 +115,19 @@ export default function APM170Page() {
   const [statusFilter, setStatusFilter] = useState<string>("PENDING")
   const [searchTerm, setSearchTerm] = useState<string>("")
   const [vendorFilter, setVendorFilter] = useState<string>("")
-  const [dateFrom, setDateFrom] = useState<string>("")
-  const [dateTo, setDateTo] = useState<string>("")
+  const [dateFrom, setDateFrom] = useState<string>(() => {
+    const today = new Date()
+    const m = String(today.getMonth() + 1).padStart(2, "0")
+    const y = String(today.getFullYear()).slice(-2)
+    return `01/${m}/${y}`
+  })
+  const [dateTo, setDateTo] = useState<string>(() => {
+    const today = new Date()
+    const d = String(today.getDate()).padStart(2, "0")
+    const m = String(today.getMonth() + 1).padStart(2, "0")
+    const y = String(today.getFullYear()).slice(-2)
+    return `${d}/${m}/${y}`
+  })
 
   // Screen state: 'list' (SFL03) or 'confirm' (SFL04 / HLP04)
   const [currentScreen, setCurrentScreen] = useState<"list" | "confirm">("list")

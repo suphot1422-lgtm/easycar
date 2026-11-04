@@ -718,25 +718,56 @@ def search_apm110_products(
         params["s"] = s
 
     sql = text(f"""
-        SELECT 
-            TRIM(p."ITNPM1") AS product_code,
-            TRIM(p."TN1PM1") AS name_th,
-            TRIM(p."EN1PM1") AS name_en,
-            TRIM(p."ITCPM1") AS item_type,
-            COALESCE(TRIM(itc."TNMCDE"), '') AS item_type_name,
-            TRIM(p."UT1PM1") AS unit1,
-            TRIM(p."UT2PM1") AS unit2,
-            COALESCE(p."UC1PM1", 0) AS cost1,
-            COALESCE(p."UC2PM1", 0) AS cost2,
-            COALESCE(p."UP1PM1", 0) AS price1,
-            COALESCE(p."UP2PM1", 0) AS price2,
-            TRIM(p."WHSPM1") AS default_warehouse
-        FROM iszdta."BIKPM1" p
-        LEFT JOIN iszdta."BIKCDE" itc ON itc."CIDCDE" = 'IT' AND TRIM(itc."CNOCDE") = TRIM(p."ITCPM1")
-        {where_cond}
-        ORDER BY TRIM(p."ITNPM1") ASC
+        SELECT * FROM (
+            SELECT 
+                TRIM(p."ITNPM1") AS product_code,
+                TRIM(p."TN1PM1") AS name_th,
+                TRIM(p."EN1PM1") AS name_en,
+                TRIM(p."ITCPM1") AS item_type,
+                COALESCE(TRIM(itc."TNMCDE"), '') AS item_type_name,
+                TRIM(p."UT1PM1") AS unit1,
+                TRIM(p."UT2PM1") AS unit2,
+                COALESCE(p."UC1PM1", 0) AS cost1,
+                COALESCE(p."UC2PM1", 0) AS cost2,
+                COALESCE(p."UP1PM1", 0) AS price1,
+                COALESCE(p."UP2PM1", 0) AS price2,
+                TRIM(p."WHSPM1") AS default_warehouse
+            FROM iszdta."BIKPM1" p
+            LEFT JOIN iszdta."BIKCDE" itc ON itc."CIDCDE" = 'IT' AND TRIM(itc."CNOCDE") = TRIM(p."ITCPM1")
+            {where_cond}
+            UNION ALL
+            SELECT
+                'OX-' || TRIM(ac."AGPAC1") || TRIM(ac."ASGAC1") || TRIM(ac."ATPAC1") || TRIM(ac."ARNAC1") AS product_code,
+                TRIM(ac."TNMAC1") AS name_th,
+                TRIM(COALESCE(ac."ENMAC1", '')) AS name_en,
+                'X' AS item_type,
+                'ค่าใช้จ่าย/บัญชี' AS item_type_name,
+                'รายการ' AS unit1,
+                '' AS unit2,
+                0 AS cost1,
+                0 AS cost2,
+                0 AS price1,
+                0 AS price2,
+                'W00' AS default_warehouse
+            FROM iszdta."GSKAC1" ac
+            WHERE COALESCE(:po_type_flag, 'N') != 'Y'
+              AND TRIM(ac."STSAC1") != 'I'
+              AND TRIM(ac."AGPAC1") IN ('9', '0', '1', '5')
+              AND (
+                  :has_search = 0
+                  OR ('OX-' || TRIM(ac."AGPAC1") || TRIM(ac."ASGAC1") || TRIM(ac."ATPAC1") || TRIM(ac."ARNAC1")) ILIKE :s_val
+                  OR ('MK-' || TRIM(ac."AGPAC1") || TRIM(ac."ASGAC1") || TRIM(ac."ATPAC1") || TRIM(ac."ARNAC1")) ILIKE :s_val
+                  OR ('SX-' || TRIM(ac."AGPAC1") || TRIM(ac."ASGAC1") || TRIM(ac."ATPAC1") || TRIM(ac."ARNAC1")) ILIKE :s_val
+                  OR (TRIM(ac."AGPAC1") || TRIM(ac."ASGAC1") || TRIM(ac."ATPAC1") || TRIM(ac."ARNAC1")) ILIKE :s_val
+                  OR TRIM(ac."TNMAC1") ILIKE :s_val
+              )
+        ) combined
+        ORDER BY CASE WHEN combined.item_type = 'X' THEN 1 ELSE 0 END, combined.product_code ASC
         LIMIT :lim
     """)
+    params["po_type_flag"] = (po_type or "N").strip().upper()
+    params["has_search"] = 1 if (isinstance(search, str) and search.strip()) else 0
+    params["s_val"] = f"%{search.strip()}%" if (isinstance(search, str) and search.strip()) else "%"
     rows = db.execute(sql, params).mappings().fetchall()
     return [dict(r) for r in rows]
 
@@ -2507,7 +2538,7 @@ def _sync_pt1_and_ym1(
         "nte": (req.remark or "").strip()[:25],
         "po": first_po,
         "ddt": due_date_num,
-        "inv": rv_num,
+        "inv": str(rv_num).zfill(6),
         "itp": "1" if dcd_val == "611" else "2",
         "ser": first_ser,
     })
@@ -4872,7 +4903,7 @@ def list_apm140_receipts(
                 MAX(TRIM(pt1."VNOPT1")) AS vendor_code,
                 COALESCE(MAX(TRIM(v."TNMVM1")), 'ผู้จำหน่าย ' || MAX(TRIM(pt1."VNOPT1"))) AS vendor_name,
                 MAX(TRIM(pt1."PRDPT1")) AS item_code,
-                COALESCE(MAX(TRIM(p."TN1PM1")), MAX(TRIM(pt1."PRDPT1"))) AS item_name,
+                COALESCE(NULLIF(MAX(TRIM(p."TN1PM1")), ''), NULLIF(MAX(TRIM(ac."TNMAC1")), ''), MAX(TRIM(pt1."PRDPT1"))) AS item_name,
                 MAX(TRIM(pt1."SERPT1")) AS chassis_no,
                 MAX(TRIM(pt1."COLPT1")) AS color_code,
                 MAX(COALESCE(NULLIF(TRIM(pt1."TWHPT1"), ''), NULLIF(TRIM(pt1."FWHPT1"), ''), 'W00')) AS warehouse_code,
@@ -4906,6 +4937,14 @@ def list_apm140_receipts(
             FROM iszdta."BIKPT1" pt1
             LEFT JOIN iszdta."BIKVM1" v ON TRIM(pt1."VNOPT1") = TRIM(v."VNOVM1")
             LEFT JOIN iszdta."BIKPM1" p ON TRIM(pt1."PRDPT1") = TRIM(p."ITNPM1")
+            LEFT JOIN LATERAL (
+                SELECT ac1."TNMAC1"
+                FROM iszdta."GSKAC1" ac1
+                WHERE LENGTH(TRIM(pt1."PRDPT1")) >= 9
+                  AND SUBSTRING(TRIM(pt1."PRDPT1") FROM 3 FOR 1) = '-'
+                  AND TRIM(ac1."AGPAC1") || TRIM(ac1."ASGAC1") || TRIM(ac1."ATPAC1") || TRIM(ac1."ARNAC1") = SUBSTRING(TRIM(pt1."PRDPT1") FROM 4 FOR 6)
+                LIMIT 1
+            ) ac ON TRUE
             LEFT JOIN iszdta."BIKCDE" dp ON TRIM(dp."CIDCDE") = 'DP' AND TRIM(dp."CNOCDE") = TRIM(pt1."DEPPT1")
             LEFT JOIN iszdta."BIKIM1" im
                 ON TRIM(im."CMPIM1") = TRIM(pt1."CMPPT1")
@@ -4920,7 +4959,7 @@ def list_apm140_receipts(
                   AND TRIM(pv1."VNOPV1") = TRIM(pt1."VNOPT1")
                   AND (
                       (TRIM(COALESCE(pt1."RNOPT1", '')) != '' AND TRIM(pv1."RNOPV1") = TRIM(pt1."RNOPT1"))
-                      OR pv1."DNOPV1" = pt1."DNOPT1"
+                      OR pv1."RDNPV1" = pt1."DNOPT1"
                   )
                 ORDER BY CASE WHEN COALESCE(TRIM(pv1."STSPV1"), 'A') != 'I' THEN 0 ELSE 1 END, pv1."RDTPV1" DESC
                 LIMIT 1
@@ -4975,7 +5014,8 @@ def list_apm140_receipts(
                   AND TRIM(ym."VNOYM1") = d.vendor_code
                   AND (
                       (d.tax_invoice_no != '' AND TRIM(ym."DNOYM1") = d.tax_invoice_no)
-                      OR ym."INVYM1" = d.receipt_no
+                      OR TRIM(COALESCE(ym."INVYM1", '')) = CAST(d.receipt_no AS TEXT)
+                      OR TRIM(COALESCE(ym."INVYM1", '')) = LPAD(CAST(d.receipt_no AS TEXT), 6, '0')
                   )
                 ORDER BY CASE WHEN COALESCE(TRIM(ym."STSYM1"), 'A') != 'I' THEN 0 ELSE 1 END, ym."IDTYM1" DESC
                 LIMIT 1
@@ -5149,7 +5189,7 @@ def get_apm140_receipt_detail(
             TRIM(COALESCE(pt1."CPSPT1", '')) AS contact_person,
             pt1."DDTPT1" AS due_date,
             TRIM(pt1."PRDPT1") AS item_code,
-            COALESCE(TRIM(p."TN1PM1"), TRIM(pt1."PRDPT1")) AS item_name,
+            COALESCE(NULLIF(TRIM(p."TN1PM1"), ''), NULLIF(TRIM(ac."TNMAC1"), ''), TRIM(pt1."PRDPT1")) AS item_name,
             TRIM(pt1."SERPT1") AS chassis_no,
             TRIM(pt1."COLPT1") AS color_code,
             COALESCE(NULLIF(TRIM(pt1."TWHPT1"), ''), NULLIF(TRIM(pt1."FWHPT1"), ''), 'W00') AS warehouse_code,
@@ -5172,6 +5212,14 @@ def get_apm140_receipt_detail(
         FROM iszdta."BIKPT1" pt1
         LEFT JOIN iszdta."BIKVM1" v ON TRIM(pt1."VNOPT1") = TRIM(v."VNOVM1")
         LEFT JOIN iszdta."BIKPM1" p ON TRIM(pt1."PRDPT1") = TRIM(p."ITNPM1")
+        LEFT JOIN LATERAL (
+            SELECT ac1."TNMAC1"
+            FROM iszdta."GSKAC1" ac1
+            WHERE LENGTH(TRIM(pt1."PRDPT1")) >= 9
+              AND SUBSTRING(TRIM(pt1."PRDPT1") FROM 3 FOR 1) = '-'
+              AND TRIM(ac1."AGPAC1") || TRIM(ac1."ASGAC1") || TRIM(ac1."ATPAC1") || TRIM(ac1."ARNAC1") = SUBSTRING(TRIM(pt1."PRDPT1") FROM 4 FOR 6)
+            LIMIT 1
+        ) ac ON TRUE
         LEFT JOIN iszdta."BIKCDE" dp ON TRIM(dp."CIDCDE") = 'DP' AND TRIM(dp."CNOCDE") = TRIM(pt1."DEPPT1")
         WHERE {where_clause}
         ORDER BY pt1."SEQPT1" ASC
@@ -5226,6 +5274,9 @@ def get_apm140_receipt_detail(
         vat_val = header_vat if header_vat > 0 else round(total_amount * 0.07, 2)
         net_val = round(before_vat + vat_val, 2)
 
+    dno_str = str(receipt_no)
+    dno_pad = str(receipt_no).zfill(6)
+
     # Check BIKYM1 (AS/400 EDIT13 / CHKVAL guard)
     ym_row = db.execute(text("""
         SELECT
@@ -5238,7 +5289,7 @@ def get_apm140_receipt_detail(
           AND TRIM("VNOYM1") = :vno
           AND (
               (:rno != '' AND TRIM("DNOYM1") = :rno)
-              OR "INVYM1" = :dno
+              OR TRIM(COALESCE("INVYM1", '')) IN (:dno_str, :dno_pad)
           )
         ORDER BY CASE WHEN COALESCE(TRIM("STSYM1"), 'A') != 'I' THEN 0 ELSE 1 END, "IDTYM1" DESC
         LIMIT 1
@@ -5246,7 +5297,8 @@ def get_apm140_receipt_detail(
         "cmp": first["company_code"],
         "vno": first["vendor_code"],
         "rno": (first["tax_invoice_no"] or "").strip(),
-        "dno": receipt_no,
+        "dno_str": dno_str,
+        "dno_pad": dno_pad,
     }).mappings().first()
 
     doc_status = "I" if any(r["status"] == "I" for r in rows) else "A"
@@ -5327,7 +5379,7 @@ def get_apm140_receipt_detail(
                   AND TRIM("VNOPV1") = :vno
                   AND (
                       (:rno != '' AND TRIM("RNOPV1") = :rno)
-                      OR "DNOPV1" = :dno
+                      OR "RDNPV1" = :dno
                   )
                   AND (
                       COALESCE(TRIM("VUPPV1"), 'N') = 'Y'
@@ -5355,23 +5407,32 @@ def get_apm140_receipt_detail(
     gl_dcd = "405" if first["doc_code"] == "611" else "404"
     gl_rows = db.execute(text("""
         SELECT
-            "SEQGT1" AS seq_no,
-            TRIM(COALESCE("PFXGT1", '')) AS prefix_code,
-            TRIM(COALESCE("AGPGT1", '0')) || '-' || TRIM(COALESCE("ASGGT1", '0')) || '-' ||
-            LPAD(TRIM(COALESCE("ATPGT1", '00')), 2, '0') || '-' || LPAD(TRIM(COALESCE("ARNGT1", '00')), 2, '0') AS account_code,
-            TRIM(COALESCE("NARGT1", '')) AS description,
-            TRIM(COALESCE("DCRGT1", 'D')) AS dcr,
-            COALESCE("AMTGT1", 0.0) AS amount,
-            TRIM(COALESCE("VATGT1", 'N')) AS vat_flag
-        FROM iszdta."GSKGT1"
-        WHERE TRIM("CMPGT1") = :cmp
-          AND TRIM("DCDGT1") = :dcd
-          AND "DNOGT1" = :dno
-        ORDER BY "SEQGT1" ASC
+            gt."SEQGT1" AS seq_no,
+            TRIM(COALESCE(gt."PFXGT1", '')) AS prefix_code,
+            TRIM(COALESCE(gt."AGPGT1", '0')) || '-' || TRIM(COALESCE(gt."ASGGT1", '0')) || '-' ||
+            LPAD(TRIM(COALESCE(gt."ATPGT1", '00')), 2, '0') || '-' || LPAD(TRIM(COALESCE(gt."ARNGT1", '00')), 2, '0') AS account_code,
+            COALESCE(NULLIF(TRIM(ac."TNMAC1"), ''), TRIM(COALESCE(gt."NARGT1", ''))) AS account_name,
+            TRIM(COALESCE(gt."NARGT1", '')) AS description,
+            TRIM(COALESCE(gt."DCRGT1", 'D')) AS dcr,
+            COALESCE(gt."AMTGT1", 0.0) AS amount,
+            TRIM(COALESCE(gt."VATGT1", 'N')) AS vat_flag,
+            TRIM(COALESCE(gt."STSGT1", 'A')) AS status
+        FROM iszdta."GSKGT1" gt
+        LEFT JOIN iszdta."GSKAC1" ac
+            ON TRIM(ac."AGPAC1") = TRIM(gt."AGPGT1")
+            AND TRIM(ac."ASGAC1") = TRIM(gt."ASGGT1")
+            AND TRIM(ac."ATPAC1") = LPAD(TRIM(COALESCE(gt."ATPGT1", '00')), 2, '0')
+            AND TRIM(ac."ARNAC1") = LPAD(TRIM(COALESCE(gt."ARNGT1", '00')), 2, '0')
+        WHERE TRIM(gt."CMPGT1") = :cmp
+          AND TRIM(gt."DCDGT1") = :dcd
+          AND gt."DNOGT1" = :dno
+          AND TRIM(gt."BRNGT1") = :brn
+        ORDER BY gt."SEQGT1" ASC
     """), {
         "cmp": first["company_code"],
         "dcd": gl_dcd,
         "dno": receipt_no,
+        "brn": first["branch_code"],
     }).mappings().fetchall()
 
     gl_entries = []
@@ -5380,11 +5441,15 @@ def get_apm140_receipt_detail(
         dcr_g = (g["dcr"] or "D").upper()
         gl_entries.append({
             "seq": int(g["seq_no"] or 1),
-            "prefix_code": g["prefix_code"] or f"{first['branch_code']}{first['department_code']}",
+            "rc_no": int(g["seq_no"] or 1),
+            "sq_no": 1,
+            "prefix_code": g["prefix_code"] or f"{first['branch_code']}-{first['department_code']}",
             "account_code": g["account_code"],
+            "account_name": g["account_name"] or g["description"],
             "description": g["description"],
             "debit": amt_g if dcr_g == "D" else 0.0,
             "credit": amt_g if dcr_g == "C" else 0.0,
+            "status": "ยกเลิก" if g["status"] == "I" else "ปกติ",
         })
 
     return {
@@ -5589,14 +5654,17 @@ def _sync_apm140_tables(
         db.execute(sql_insert_pt1, params_line)
         db.execute(sql_insert_it1, params_line)
 
+    dno_str = str(receipt_no)
+    dno_pad = str(receipt_no).zfill(6)
+
     # 3. Upsert A/P Invoice in BIKYM1 (DCDYM1 = '602', DNOYM1 = rno_str, AMTYM1 = BALYM1 = AVBYM1 = net_val)
     db.execute(text("""
         DELETE FROM iszdta."BIKYM1"
         WHERE TRIM("CMPYM1") = :cmp
           AND TRIM("VNOYM1") = :vno
           AND TRIM("DCDYM1") = '602'
-          AND (TRIM("DNOYM1") = :rno OR "INVYM1" = :dno)
-    """), {"cmp": cmp_code, "vno": vno_code, "rno": rno_str, "dno": receipt_no})
+          AND (TRIM("DNOYM1") = :rno OR TRIM(COALESCE("INVYM1", '')) IN (:dno_str, :dno_pad))
+    """), {"cmp": cmp_code, "vno": vno_code, "rno": rno_str, "dno_str": dno_str, "dno_pad": dno_pad})
 
     db.execute(text("""
         INSERT INTO iszdta."BIKYM1" (
@@ -5613,7 +5681,7 @@ def _sync_apm140_tables(
             'Y', ' ', 'D', :cyt, :cyr,
             0.0, :net_val, 0.0, :net_val, 0.0,
             :net_val, 'NN', :vte, :cps, :dod,
-            :crt, :ddt, :dno, :nte, 'N',
+            :crt, :ddt, :dno_pad, :nte, 'N',
             0, 'REV'
         )
     """), {
@@ -5632,7 +5700,7 @@ def _sync_apm140_tables(
         "dod": rec_date_num,
         "crt": int(req.credit_term or 0),
         "ddt": due_date_num or rec_date_num,
-        "dno": receipt_no,
+        "dno_pad": dno_pad,
         "nte": (req.notes or "").strip()[:25],
     })
 
@@ -5886,17 +5954,19 @@ def update_apm140_receipt(
 
     old_vno = existing[0]["vno"]
     old_rno = existing[0]["rno"]
+    dno_str = str(receipt_no)
+    dno_pad = str(receipt_no).zfill(6)
 
-    # Enforce AS/400 EDIT13 / CHKVAL guard on BIKYM1
+    # 1. Enforce AS/400 EDIT13 / CHKVAL guard on BIKYM1
     ym_chk = db.execute(text("""
         SELECT COALESCE("AMTYM1", 0.0) AS amt, COALESCE("BALYM1", 0.0) AS bal, COALESCE("AVBYM1", 0.0) AS avb
         FROM iszdta."BIKYM1"
         WHERE TRIM("CMPYM1") = :cmp
           AND TRIM("VNOYM1") = :vno
-          AND ((:rno != '' AND TRIM("DNOYM1") = :rno) OR "INVYM1" = :dno)
+          AND ((:rno != '' AND TRIM("DNOYM1") = :rno) OR TRIM(COALESCE("INVYM1", '')) IN (:dno_str, :dno_pad))
           AND COALESCE(TRIM("STSYM1"), 'A') != 'I'
         ORDER BY "IDTYM1" DESC LIMIT 1
-    """), {"cmp": cmp_code, "vno": old_vno, "rno": old_rno, "dno": receipt_no}).mappings().first()
+    """), {"cmp": cmp_code, "vno": old_vno, "rno": old_rno, "dno_str": dno_str, "dno_pad": dno_pad}).mappings().first()
 
     if ym_chk is not None:
         if abs(float(ym_chk["amt"]) - float(ym_chk["bal"])) > 0.01 or abs(float(ym_chk["amt"]) - float(ym_chk["avb"])) > 0.01:
@@ -5905,13 +5975,60 @@ def update_apm140_receipt(
                 detail=f"ไม่สามารถแก้ไขใบรับสินค้า #{str(receipt_no).zfill(6)} ได้ เนื่องจากถูกนำไปตั้งเบิกอนุมัติจ่ายหรือตัดจ่ายชำระหนี้แล้ว",
             )
 
+    # 2. Enforce Stock shortage guard (BIKPM1 STKPM1='Y' -> BIKIM1)
+    stk_chk = db.execute(text("""
+        SELECT TRIM(pt1."PRDPT1") AS item_code
+        FROM iszdta."BIKPT1" pt1
+        INNER JOIN iszdta."BIKPM1" p ON TRIM(p."ITNPM1") = TRIM(pt1."PRDPT1")
+        INNER JOIN iszdta."BIKIM1" im
+            ON TRIM(im."CMPIM1") = TRIM(pt1."CMPPT1")
+            AND TRIM(im."ITNIM1") = TRIM(pt1."PRDPT1")
+            AND TRIM(COALESCE(im."COLIM1", '')) = TRIM(COALESCE(pt1."COLPT1", ''))
+            AND TRIM(COALESCE(im."SERIM1", '')) = TRIM(COALESCE(pt1."SERPT1", ''))
+            AND TRIM(COALESCE(im."WHSIM1", '')) = TRIM(COALESCE(NULLIF(TRIM(pt1."TWHPT1"), ''), NULLIF(TRIM(pt1."FWHPT1"), ''), 'W00'))
+        WHERE TRIM(pt1."CMPPT1") = :cmp
+          AND TRIM(pt1."DCDPT1") = :dcd
+          AND pt1."DNOPT1" = :dno
+          AND COALESCE(TRIM(p."STKPM1"), 'N') = 'Y'
+          AND (
+              COALESCE(TRIM(im."STSIM1"), 'A') != 'A'
+              OR (COALESCE(pt1."QR1PT1", 0) + COALESCE(pt1."QR2PT1", 0)) > (COALESCE(im."QT1IM1", 0) + COALESCE(im."QT2IM1", 0))
+          )
+        LIMIT 1
+    """), {"cmp": cmp_code, "dcd": dcd_code, "dno": receipt_no}).mappings().first()
+    if stk_chk is not None:
+        raise HTTPException(
+            status_code=400,
+            detail=f"ไม่สามารถแก้ไขใบรับสินค้า #{str(receipt_no).zfill(6)} ได้ เนื่องจากสต็อกสินค้า {stk_chk['item_code']} ไม่พอคืนกลับ",
+        )
+
+    # 3. Enforce Tax filed guard (BIKPV1: VUPPV1='Y' / VPRPV1!=0 / VDNPV1!=0)
+    pv_chk = db.execute(text("""
+        SELECT 1
+        FROM iszdta."BIKPV1"
+        WHERE TRIM("CMPPV1") = :cmp
+          AND TRIM("VNOPV1") = :vno
+          AND ((:rno != '' AND TRIM("RNOPV1") = :rno) OR "RDNPV1" = :dno)
+          AND (
+              COALESCE(TRIM("VUPPV1"), 'N') = 'Y'
+              OR COALESCE("VPRPV1", 0) != 0
+              OR COALESCE("VDNPV1", 0) != 0
+          )
+        LIMIT 1
+    """), {"cmp": cmp_code, "vno": old_vno, "rno": old_rno, "dno": receipt_no}).mappings().first()
+    if pv_chk is not None:
+        raise HTTPException(
+            status_code=400,
+            detail=f"ไม่สามารถแก้ไขใบรับสินค้า #{str(receipt_no).zfill(6)} ได้ เนื่องจากภาษีซื้อถูกยื่นไปแล้วในระบบบัญชี",
+        )
+
     # Clean up old BIKYM1 if vendor or tax invoice changed
     if old_vno != req.vendor_code.strip()[:5] or old_rno != (req.tax_invoice_no or "").strip()[:15]:
         db.execute(text("""
             DELETE FROM iszdta."BIKYM1"
             WHERE TRIM("CMPYM1") = :cmp AND TRIM("VNOYM1") = :vno AND TRIM("DCDYM1") = '602'
-              AND ((:rno != '' AND TRIM("DNOYM1") = :rno) OR "INVYM1" = :dno)
-        """), {"cmp": cmp_code, "vno": old_vno, "rno": old_rno, "dno": receipt_no})
+              AND ((:rno != '' AND TRIM("DNOYM1") = :rno) OR TRIM(COALESCE("INVYM1", '')) IN (:dno_str, :dno_pad))
+        """), {"cmp": cmp_code, "vno": old_vno, "rno": old_rno, "dno_str": dno_str, "dno_pad": dno_pad})
 
     # Delete existing lines in BIKPT1 for this receipt
     db.execute(text("""
@@ -5995,17 +6112,19 @@ def cancel_apm140_receipt(
     dcd_val = first["dcd"]
     vno_val = first["vno"]
     rno_val = first["rno"]
+    dno_str = str(receipt_no)
+    dno_pad = str(receipt_no).zfill(6)
 
-    # Check BIKYM1 guard (AMTYM1 == BALYM1 == AVBYM1)
+    # 1. Check BIKYM1 guard (AMTYM1 == BALYM1 == AVBYM1)
     ym_chk = db.execute(text("""
         SELECT COALESCE("AMTYM1", 0.0) AS amt, COALESCE("BALYM1", 0.0) AS bal, COALESCE("AVBYM1", 0.0) AS avb
         FROM iszdta."BIKYM1"
         WHERE TRIM("CMPYM1") = :cmp
           AND TRIM("VNOYM1") = :vno
-          AND ((:rno != '' AND TRIM("DNOYM1") = :rno) OR "INVYM1" = :dno)
+          AND ((:rno != '' AND TRIM("DNOYM1") = :rno) OR TRIM(COALESCE("INVYM1", '')) IN (:dno_str, :dno_pad))
           AND COALESCE(TRIM("STSYM1"), 'A') != 'I'
         ORDER BY "IDTYM1" DESC LIMIT 1
-    """), {"cmp": cmp_val, "vno": vno_val, "rno": rno_val, "dno": receipt_no}).mappings().first()
+    """), {"cmp": cmp_val, "vno": vno_val, "rno": rno_val, "dno_str": dno_str, "dno_pad": dno_pad}).mappings().first()
 
     if ym_chk is not None:
         if abs(float(ym_chk["amt"]) - float(ym_chk["bal"])) > 0.01 or abs(float(ym_chk["amt"]) - float(ym_chk["avb"])) > 0.01:
@@ -6013,6 +6132,53 @@ def cancel_apm140_receipt(
                 status_code=400,
                 detail=f"ไม่สามารถยกเลิกใบรับสินค้า #{str(receipt_no).zfill(6)} ได้ เนื่องจากถูกนำไปตั้งเบิกอนุมัติจ่ายหรือตัดจ่ายชำระหนี้แล้ว",
             )
+
+    # 2. Enforce Stock shortage guard (BIKPM1 STKPM1='Y' -> BIKIM1)
+    stk_chk = db.execute(text("""
+        SELECT TRIM(pt1."PRDPT1") AS item_code
+        FROM iszdta."BIKPT1" pt1
+        INNER JOIN iszdta."BIKPM1" p ON TRIM(p."ITNPM1") = TRIM(pt1."PRDPT1")
+        INNER JOIN iszdta."BIKIM1" im
+            ON TRIM(im."CMPIM1") = TRIM(pt1."CMPPT1")
+            AND TRIM(im."ITNIM1") = TRIM(pt1."PRDPT1")
+            AND TRIM(COALESCE(im."COLIM1", '')) = TRIM(COALESCE(pt1."COLPT1", ''))
+            AND TRIM(COALESCE(im."SERIM1", '')) = TRIM(COALESCE(pt1."SERPT1", ''))
+            AND TRIM(COALESCE(im."WHSIM1", '')) = TRIM(COALESCE(NULLIF(TRIM(pt1."TWHPT1"), ''), NULLIF(TRIM(pt1."FWHPT1"), ''), 'W00'))
+        WHERE TRIM(pt1."CMPPT1") = :cmp
+          AND TRIM(pt1."DCDPT1") = :dcd
+          AND pt1."DNOPT1" = :dno
+          AND COALESCE(TRIM(p."STKPM1"), 'N') = 'Y'
+          AND (
+              COALESCE(TRIM(im."STSIM1"), 'A') != 'A'
+              OR (COALESCE(pt1."QR1PT1", 0) + COALESCE(pt1."QR2PT1", 0)) > (COALESCE(im."QT1IM1", 0) + COALESCE(im."QT2IM1", 0))
+          )
+        LIMIT 1
+    """), {"cmp": cmp_val, "dcd": dcd_val, "dno": receipt_no}).mappings().first()
+    if stk_chk is not None:
+        raise HTTPException(
+            status_code=400,
+            detail=f"ไม่สามารถยกเลิกใบรับสินค้า #{str(receipt_no).zfill(6)} ได้ เนื่องจากสต็อกสินค้า {stk_chk['item_code']} ไม่พอคืนกลับ",
+        )
+
+    # 3. Enforce Tax filed guard (BIKPV1: VUPPV1='Y' / VPRPV1!=0 / VDNPV1!=0)
+    pv_chk = db.execute(text("""
+        SELECT 1
+        FROM iszdta."BIKPV1"
+        WHERE TRIM("CMPPV1") = :cmp
+          AND TRIM("VNOPV1") = :vno
+          AND ((:rno != '' AND TRIM("RNOPV1") = :rno) OR "RDNPV1" = :dno)
+          AND (
+              COALESCE(TRIM("VUPPV1"), 'N') = 'Y'
+              OR COALESCE("VPRPV1", 0) != 0
+              OR COALESCE("VDNPV1", 0) != 0
+          )
+        LIMIT 1
+    """), {"cmp": cmp_val, "vno": vno_val, "rno": rno_val, "dno": receipt_no}).mappings().first()
+    if pv_chk is not None:
+        raise HTTPException(
+            status_code=400,
+            detail=f"ไม่สามารถยกเลิกใบรับสินค้า #{str(receipt_no).zfill(6)} ได้ เนื่องจากภาษีซื้อถูกยื่นไปแล้วในระบบบัญชี",
+        )
 
     # 1. Cancel BIKPT1
     db.execute(text(f"""
@@ -6033,8 +6199,8 @@ def cancel_apm140_receipt(
         UPDATE iszdta."BIKYM1"
         SET "STSYM1" = 'I', "BALYM1" = 0.0, "AVBYM1" = 0.0
         WHERE TRIM("CMPYM1") = :cmp AND TRIM("VNOYM1") = :vno
-          AND ((:rno != '' AND TRIM("DNOYM1") = :rno) OR "INVYM1" = :dno)
-    """), {"cmp": cmp_val, "vno": vno_val, "rno": rno_val, "dno": receipt_no})
+          AND ((:rno != '' AND TRIM("DNOYM1") = :rno) OR TRIM(COALESCE("INVYM1", '')) IN (:dno_str, :dno_pad))
+    """), {"cmp": cmp_val, "vno": vno_val, "rno": rno_val, "dno_str": dno_str, "dno_pad": dno_pad})
 
     # 4. Cancel GSKGT1
     gl_dcd = "405" if dcd_val == "611" else "404"
