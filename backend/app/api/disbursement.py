@@ -1567,6 +1567,20 @@ def update_apm260c_voucher(voucher_no: int, req: APM260VoucherSaveRequest, db: S
 @router.delete("/apm260c/{voucher_no}")
 def cancel_apm260c_voucher(voucher_no: int, db: Session = Depends(get_db)):
     """Cancel payment voucher by setting status to 'I' (Inactive/Cancelled) and restoring AVBYM1 & AVCYM1 in BIKYM1 (AS/400 RTNY1C)"""
+    hdr_row = db.execute(text("""
+        SELECT TRIM("STSRT3") AS sts, TRIM("TCFRT3") AS tcf
+        FROM iszdta."BIKRT3"
+        WHERE "DNORT3" = :v_no AND "DCDRT3" IN ('176', '177')
+        LIMIT 1
+    """), {"v_no": voucher_no}).mappings().fetchone()
+    if not hdr_row:
+        raise HTTPException(status_code=404, detail=f"ไม่พบใบอนุมัติการจ่ายเงินเลขที่ {voucher_no}")
+    if (hdr_row["tcf"] or "") == "Y":
+        raise HTTPException(
+            status_code=400,
+            detail=f"ใบอนุมัติการจ่ายเงินเลขที่ {voucher_no} ถูกตัดจ่ายเงินแล้ว ไม่สามารถยกเลิกได้"
+        )
+
     prev_rows = db.execute(text("""
         SELECT DISTINCT TRIM("RDNRT3") AS inv_no, TRIM("CMPRT3") AS cmp, TRIM("VNORT3") AS vno
         FROM iszdta."BIKRT3"
@@ -1578,9 +1592,7 @@ def cancel_apm260c_voucher(voucher_no: int, db: Session = Depends(get_db)):
         SET "STSRT3" = 'I'
         WHERE "DNORT3" = :v_no
     """)
-    res = db.execute(cancel_sql, {"v_no": voucher_no})
-    if res.rowcount == 0:
-        raise HTTPException(status_code=404, detail=f"ไม่พบใบอนุมัติการจ่ายเงินเลขที่ {voucher_no}")
+    db.execute(cancel_sql, {"v_no": voucher_no})
 
     db.execute(text("""
         UPDATE iszdta."GSKGT2"

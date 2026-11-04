@@ -186,9 +186,10 @@ interface EditCodeAmountInputProps {
   value: number
   onChange: (val: number) => void
   className?: string
+  disabled?: boolean
 }
 
-function EditCodeAmountInput({ value, onChange, className }: EditCodeAmountInputProps) {
+function EditCodeAmountInput({ value, onChange, className, disabled }: EditCodeAmountInputProps) {
   const [isFocused, setIsFocused] = useState(false)
   const [text, setText] = useState("")
 
@@ -198,12 +199,14 @@ function EditCodeAmountInput({ value, onChange, className }: EditCodeAmountInput
     : "0.00"
 
   const handleFocus = (e: React.FocusEvent<HTMLInputElement>) => {
+    if (disabled) return
     setIsFocused(true)
     setText(value === 0 ? "0.00" : (value ? value.toFixed(2) : "0.00"))
     e.target.select()
   }
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (disabled) return
     const raw = e.target.value
     setText(raw)
     const cleaned = raw.replace(/,/g, "")
@@ -216,6 +219,7 @@ function EditCodeAmountInput({ value, onChange, className }: EditCodeAmountInput
   }
 
   const handleBlur = () => {
+    if (disabled) return
     setIsFocused(false)
     const cleaned = text.replace(/,/g, "")
     const parsed = parseFloat(cleaned)
@@ -232,6 +236,7 @@ function EditCodeAmountInput({ value, onChange, className }: EditCodeAmountInput
   return (
     <Input
       type="text"
+      disabled={disabled}
       value={isFocused ? text : formattedValue}
       onFocus={handleFocus}
       onChange={handleChange}
@@ -316,6 +321,8 @@ export default function APM260CPage() {
     link_code: "N",
     status: "A"
   })
+
+  const isCancelledDoc = isEditMode && (formHeader.status === "I" || formHeader.status === "C")
 
 
 
@@ -661,8 +668,18 @@ export default function APM260CPage() {
     }))
   }
 
-  // ── Handle Delete Invoice Row in Edit Mode (คืนค่าเพื่อให้เพิ่มใหม่ได้) ──
-  const handleDeleteInvoiceRow = (invNo: string) => {
+  // ── Handle Delete Invoice Row in Edit Mode (คืนค่าเพื่อให้เพิ่มใหม่ได้ หรือถ้ารายการสุดท้ายให้ถามยกเลิกใบอนุมัติ) ──
+  const handleDeleteInvoiceRow = async (invNo: string) => {
+    if (isCancelledDoc) return
+    if (isEditMode && subfileInvoices.length === 1) {
+      if (confirm(
+        `ใบขออนุมัติการจ่ายเงินเลขที่ ${formatDocNo6(formHeader.voucher_no)} เหลือใบกำกับภาษีเพียง 1 รายการ (${invNo})\n\n` +
+        `ระบบไม่อนุญาตให้ลบจนเป็นหน้าว่าง คุณต้องการยกเลิกใบขออนุมัติการจ่ายเงินใบนี้ (สถานะ: ยกเลิก) และคืนยอดหนี้คงเหลือกลับเข้าระบบใช่หรือไม่?`
+      )) {
+        await handleCancelFromForm(true)
+      }
+      return
+    }
     const targetInv = subfileInvoices.find(i => i.invoice_no === invNo)
     if (targetInv) {
       // 1. นำออกจากรายการที่จะตัดจ่ายในตารางทันที
@@ -1090,8 +1107,18 @@ export default function APM260CPage() {
 
   // ─── F1: WRITE ลงบัญชีแยกประเภท & บันทึกเอกสาร (AS/400 F1 WRITE G/L) ──
   const handleF1WriteGLAndSave = async () => {
+    if (isCancelledDoc) return
     const selectedInvoices = subfileInvoices.filter(i => i.selected && (i.amount_to_pay || 0) > 0)
     if (selectedInvoices.length === 0) {
+      if (isEditMode && formHeader.voucher_no > 0) {
+        if (confirm(
+          `ไม่มีรายการใบกำกับภาษีที่เลือกตัดจ่ายในใบขออนุมัติการจ่ายเงินเลขที่ ${formatDocNo6(formHeader.voucher_no)}\n\n` +
+          `คุณต้องการยกเลิกใบขออนุมัติการจ่ายเงินใบนี้ (สถานะ: ยกเลิก) และคืนยอดหนี้คงเหลือกลับเข้าระบบใช่หรือไม่?`
+        )) {
+          await handleCancelFromForm(true)
+        }
+        return
+      }
       alert("กรุณาระบุยอดตัดจ่ายของใบกำกับภาษีอย่างน้อย 1 รายการเพื่อดำเนินการต่อ")
       return
     }
@@ -1556,17 +1583,57 @@ export default function APM260CPage() {
   // ─── CANCEL / DELETE VOUCHER ─────────────────────────────────────────
   const handleDeleteVoucher = async () => {
     if (!selectedVoucher) return
-    if (!confirm(`คุณต้องการยกเลิกใบขออนุมัติการจ่ายเงินเลขที่ ${formatDocNo6(selectedVoucher.voucher_no)} ใช่หรือไม่?`)) return
+    if (selectedVoucher.status === "I" || selectedVoucher.status === "C") {
+      alert(`ใบขออนุมัติการจ่ายเงินเลขที่ ${formatDocNo6(selectedVoucher.voucher_no)} ถูกยกเลิกไปแล้ว`)
+      return
+    }
+    if (!confirm(`คุณต้องการยกเลิกใบขออนุมัติการจ่ายเงินเลขที่ ${formatDocNo6(selectedVoucher.voucher_no)} และคืนยอดหนี้คงเหลือกลับเข้าระบบใช่หรือไม่?`)) return
 
     try {
       const res = await fetch(`${API_BASE}/api/v1/disbursement/apm260c/vouchers/${selectedVoucher.voucher_no}`, {
         method: "DELETE"
       })
-      if (!res.ok) throw new Error("ไม่สามารถยกเลิกเอกสารได้")
-      alert(`ยกเลิกใบขออนุมัติการจ่ายเงินเลขที่ ${formatDocNo6(selectedVoucher.voucher_no)} สำเร็จ`)
+      if (!res.ok) {
+        const errJson = await res.json().catch(() => ({}))
+        throw new Error(errJson.detail || errJson.message || "ไม่สามารถยกเลิกเอกสารได้")
+      }
+      alert(`ยกเลิกใบขออนุมัติการจ่ายเงินเลขที่ ${formatDocNo6(selectedVoucher.voucher_no)} และคืนยอดหนี้คงเหลือเรียบร้อยแล้ว`)
       fetchVouchers()
     } catch (e: any) {
       alert(e.message || "เกิดข้อผิดพลาดในการยกเลิกเอกสาร")
+    }
+  }
+
+  const handleCancelFromForm = async (skipConfirm: boolean = false) => {
+    if (!isEditMode || !formHeader.voucher_no || isCancelledDoc) return
+    if (!skipConfirm) {
+      if (!confirm(`คุณต้องการยกเลิกใบขออนุมัติการจ่ายเงินเลขที่ ${formatDocNo6(formHeader.voucher_no)} และคืนยอดหนี้คงเหลือกลับเข้าระบบใช่หรือไม่?`)) return
+    }
+
+    setSaving(true)
+    try {
+      const res = await fetch(`${API_BASE}/api/v1/disbursement/apm260c/vouchers/${formHeader.voucher_no}`, {
+        method: "DELETE"
+      })
+      if (!res.ok) {
+        const errJson = await res.json().catch(() => ({}))
+        throw new Error(errJson.detail || errJson.message || "ไม่สามารถยกเลิกเอกสารได้")
+      }
+      // Restore selected state on original invoice rows so the cancelled voucher never looks blank
+      setSubfileInvoices(prev => prev.map(inv => ({
+        ...inv,
+        selected: true,
+        amount_to_pay: inv.amount_to_pay > 0 ? inv.amount_to_pay : (inv.balance || inv.amount)
+      })))
+      setGlLines(prev => prev.map(g => ({ ...g, status: "I" })))
+      setFormHeader(prev => ({ ...prev, status: "I" }))
+      alert(`ยกเลิกใบขออนุมัติการจ่ายเงินเลขที่ ${formatDocNo6(formHeader.voucher_no)} และคืนยอดหนี้คงเหลือเรียบร้อยแล้ว`)
+      fetchVouchers()
+      setViewMode("list")
+    } catch (e: any) {
+      alert(e.message || "เกิดข้อผิดพลาดในการยกเลิกเอกสาร")
+    } finally {
+      setSaving(false)
     }
   }
 
@@ -1692,6 +1759,13 @@ export default function APM260CPage() {
           setViewMode("list")
         } else {
           fetchVouchers()
+        }
+      } else if (e.key === "F21") {
+        e.preventDefault()
+        if (viewMode === "form" && isEditMode && !isCancelledDoc) {
+          handleCancelFromForm()
+        } else if (viewMode === "list" && selectedVoucher) {
+          handleDeleteVoucher()
         }
       }
     }
@@ -2208,7 +2282,7 @@ export default function APM260CPage() {
       {viewMode === "form" && (
         <div className="flex flex-col h-full bg-background overflow-hidden text-xs">
           {/* Top Form Header / Breadcrumbs (shrink-0) */}
-          <div className="bg-card border-b border-border px-4 py-2 flex items-center justify-between shrink-0">
+          <div className="bg-card border-b border-border px-4 py-2 flex items-center justify-between shrink-0 gap-2 flex-wrap">
             <div className="flex items-center gap-3">
               <Button
                 variant="outline"
@@ -2219,14 +2293,63 @@ export default function APM260CPage() {
                 <ArrowLeft className="w-3.5 h-3.5" /> ย้อนกลับหน้ารายการ (F12)
               </Button>
               <div className="h-4 w-px bg-slate-300 dark:bg-slate-700" />
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 flex-wrap">
                 <h2 className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white">
-                  จัดทำใบอนุมัติการจ่ายเงินอ้างถึงใบกำกับภาษี (Online Issue Payment Approval Voucher)
+                  {isEditMode
+                    ? `แก้ไขข้อมูลใบอนุมัติการจ่ายเงิน #${formatDocNo6(formHeader.voucher_no)}`
+                    : "จัดทำใบอนุมัติการจ่ายเงินอ้างถึงใบกำกับภาษี (Online Issue Payment Approval Voucher)"}
                 </h2>
                 <Badge variant="outline" className="text-[10px] font-mono text-rose-600 bg-rose-50 border-rose-300">
                   APM260
                 </Badge>
+                {isEditMode && (
+                  isCancelledDoc ? (
+                    <span className="bg-rose-50 text-rose-700 border-rose-300 dark:bg-rose-950/40 dark:text-rose-400 font-medium px-2 py-0.5 rounded-full border text-[11px]">
+                      ยกเลิก
+                    </span>
+                  ) : (
+                    <span className="bg-emerald-50 text-emerald-700 border-emerald-300 dark:bg-emerald-950/40 dark:text-emerald-400 font-medium px-2 py-0.5 rounded-full border text-[11px]">
+                      ปกติ
+                    </span>
+                  )
+                )}
               </div>
+            </div>
+
+            {/* Right Top Actions (Print F8 & Cancel F21 matching APM130) */}
+            <div className="flex items-center gap-2">
+              {isEditMode && formHeader.voucher_no > 0 && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => handleOpenPrintVoucher(formHeader.voucher_no)}
+                  className="h-7 px-2.5 text-xs text-blue-700 dark:text-blue-400 border-blue-200 dark:border-blue-800 hover:bg-blue-50 dark:hover:bg-blue-950/40 gap-1.5"
+                >
+                  <Printer className="w-3.5 h-3.5" /> พิมพ์เอกสาร
+                </Button>
+              )}
+              {isEditMode && !isCancelledDoc && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={saving}
+                  onClick={() => handleCancelFromForm()}
+                  className="h-7 px-2.5 text-xs text-rose-700 dark:text-rose-400 border-rose-200 dark:border-rose-800 hover:bg-rose-50 dark:hover:bg-rose-950/40 gap-1.5 font-semibold"
+                >
+                  <X className="w-3.5 h-3.5" /> ขอยกเลิก (F21)
+                </Button>
+              )}
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => router.push("/disbursement")}
+                className="h-7 px-2.5 text-xs text-slate-700 dark:text-slate-300 border-slate-300"
+              >
+                ออก (F3)
+              </Button>
             </div>
           </div>
 
@@ -2255,9 +2378,12 @@ export default function APM260CPage() {
                     รหัสสาขา <span className="text-rose-500">*</span>
                   </label>
                   <select
+                    disabled={isCancelledDoc}
                     value={formHeader.branch_code}
                     onChange={(e) => setFormHeader(p => ({ ...p, branch_code: e.target.value }))}
-                    className="w-full h-7 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-rose-500"
+                    className={`w-full h-7 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-rose-500 ${
+                      isCancelledDoc ? "text-red-700 dark:text-red-400 font-bold bg-slate-50 dark:bg-slate-800 [&:disabled]:[-webkit-text-fill-color:currentColor]" : "text-slate-800 dark:text-slate-200"
+                    }`}
                   >
                     <option value="00">00 — สำนักงานใหญ่</option>
                     <option value="01">01 — สาขา 1</option>
@@ -2292,6 +2418,7 @@ export default function APM260CPage() {
                     วันที่ใบอนุมัติ (DD/MM/YY)
                   </label>
                   <AS400DatePicker
+                    disabled={isCancelledDoc}
                     value={formHeader.voucher_date}
                     onChange={(v) => setFormHeader(p => ({ ...p, voucher_date: v }))}
                     placeholder="DD/MM/YY"
@@ -2312,16 +2439,19 @@ export default function APM260CPage() {
                         </span>
                       )}
                     </label>
-                    <button
-                      type="button"
-                      onClick={() => openLookup("vendor")}
-                      className="text-[11px] text-blue-600 dark:text-blue-400 hover:text-blue-800 font-semibold hover:underline flex items-center gap-0.5 cursor-pointer"
-                    >
-                      <Search className="w-3 h-3" /> ค้นหาผู้ขาย (F2)
-                    </button>
+                    {!isCancelledDoc && (
+                      <button
+                        type="button"
+                        onClick={() => openLookup("vendor")}
+                        className="text-[11px] text-blue-600 dark:text-blue-400 hover:text-blue-800 font-semibold hover:underline flex items-center gap-0.5 cursor-pointer"
+                      >
+                        <Search className="w-3 h-3" /> ค้นหาผู้ขาย (F2)
+                      </button>
+                    )}
                   </div>
                   <div className="flex gap-2">
                     <Input
+                      disabled={isCancelledDoc}
                       value={formHeader.payee_code}
                       onChange={(e) => setFormHeader(p => ({ ...p, payee_code: e.target.value }))}
                       onBlur={(e) => handleVendorCodeBlur(e.target.value)}
@@ -2332,12 +2462,16 @@ export default function APM260CPage() {
                         }
                       }}
                       maxLength={5}
-                      className="w-24 h-7 font-mono text-xs font-bold bg-white dark:bg-slate-800"
+                      className={`w-24 h-7 font-mono text-xs font-bold bg-white dark:bg-slate-800 ${
+                        isCancelledDoc ? "text-red-700 dark:text-red-400 [&:disabled]:[-webkit-text-fill-color:currentColor]" : ""
+                      }`}
                     />
                     <Input
                       disabled
                       value={formHeader.payee_name}
-                      className="flex-1 h-7 bg-slate-50 dark:bg-slate-800 text-xs text-slate-900 dark:text-slate-100 font-medium [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                      className={`flex-1 h-7 bg-slate-50 dark:bg-slate-800 text-xs font-medium [&:disabled]:[-webkit-text-fill-color:currentColor] ${
+                        isCancelledDoc ? "text-red-700 dark:text-red-400 font-bold" : "text-slate-900 dark:text-slate-100"
+                      }`}
                     />
                   </div>
                 </div>
@@ -2348,6 +2482,7 @@ export default function APM260CPage() {
                     วันครบกำหนดชำระ
                   </label>
                   <AS400DatePicker
+                    disabled={isCancelledDoc}
                     value={formHeader.due_date}
                     onChange={(v) => setFormHeader(p => ({ ...p, due_date: v }))}
                     placeholder="DD/MM/YY"
@@ -2365,10 +2500,13 @@ export default function APM260CPage() {
                     </span>
                   </div>
                   <Input
+                    disabled={isCancelledDoc}
                     maxLength={60}
                     value={formHeader.gl_description}
                     onChange={(e) => setFormHeader(p => ({ ...p, gl_description: e.target.value }))}
-                    className="h-7 text-xs bg-white dark:bg-slate-800"
+                    className={`h-7 text-xs bg-white dark:bg-slate-800 ${
+                      isCancelledDoc ? "text-red-700 dark:text-red-400 font-bold [&:disabled]:[-webkit-text-fill-color:currentColor]" : ""
+                    }`}
                   />
                 </div>
               </div>
@@ -2381,9 +2519,12 @@ export default function APM260CPage() {
                     ภาษีหัก ณ ที่จ่าย (Withholding Tax)
                   </label>
                   <select
+                    disabled={isCancelledDoc}
                     value={formHeader.withholding_tax_flag}
                     onChange={(e) => handleWithholdingTaxFlagChange(e.target.value as "Y" | "N")}
-                    className="w-full h-7 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-rose-500"
+                    className={`w-full h-7 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-rose-500 ${
+                      isCancelledDoc ? "text-red-700 dark:text-red-400 font-bold bg-slate-50 dark:bg-slate-800 [&:disabled]:[-webkit-text-fill-color:currentColor]" : "text-slate-800 dark:text-slate-200"
+                    }`}
                   >
                     <option value="N">N — ไม่หักภาษี ณ ที่จ่าย</option>
                     <option value="Y">Y — มีการหักภาษี ณ ที่จ่าย</option>
@@ -2397,9 +2538,12 @@ export default function APM260CPage() {
                       ประเภทเงินได้ (Type ภ.ง.ด.)
                     </label>
                     <select
+                      disabled={isCancelledDoc}
                       value={formHeader.tax_model}
                       onChange={(e) => handleTaxModelChange(e.target.value as any)}
-                      className="w-full h-7 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-rose-500"
+                      className={`w-full h-7 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-rose-500 ${
+                        isCancelledDoc ? "text-red-700 dark:text-red-400 font-bold bg-slate-50 dark:bg-slate-800 [&:disabled]:[-webkit-text-fill-color:currentColor]" : "text-slate-800 dark:text-slate-200"
+                      }`}
                     >
                       <option value="B">B — ภ.ง.ด. 53 (นิติบุคคล)</option>
                       <option value="A">A — ภ.ง.ด. 3 (บุคคลธรรมดา)</option>
@@ -2415,9 +2559,12 @@ export default function APM260CPage() {
                     ประเภทการโอน (Payin Type)
                   </label>
                   <select
+                    disabled={isCancelledDoc}
                     value={formHeader.payin_type}
                     onChange={(e) => setFormHeader(p => ({ ...p, payin_type: e.target.value as any }))}
-                    className="w-full h-7 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-rose-500"
+                    className={`w-full h-7 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-rose-500 ${
+                      isCancelledDoc ? "text-red-700 dark:text-red-400 font-bold bg-slate-50 dark:bg-slate-800 [&:disabled]:[-webkit-text-fill-color:currentColor]" : "text-slate-800 dark:text-slate-200"
+                    }`}
                   >
                     <option value="L">L — โอนในเขต (Local)</option>
                     <option value="U">U — โอนข้ามเขต (Upcountry)</option>
@@ -2430,21 +2577,26 @@ export default function APM260CPage() {
                     <label className="text-slate-600 dark:text-slate-400 font-medium text-xs">
                       ธนาคารตัดจ่าย <span className="text-rose-500">*</span>
                     </label>
-                    <button
-                      type="button"
-                      onClick={() => openLookup("bank")}
-                      className="text-[10px] text-blue-600 hover:underline"
-                    >
-                      F4
-                    </button>
+                    {!isCancelledDoc && (
+                      <button
+                        type="button"
+                        onClick={() => openLookup("bank")}
+                        className="text-[10px] text-blue-600 hover:underline"
+                      >
+                        F4
+                      </button>
+                    )}
                   </div>
                   <select
+                    disabled={isCancelledDoc}
                     value={formHeader.bank_code}
                     onChange={(e) => {
                       const b = lookups.banks.find(x => x.code === e.target.value)
                       setFormHeader(p => ({ ...p, bank_code: e.target.value, bank_name: b?.name || e.target.value }))
                     }}
-                    className="w-full h-7 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-rose-500"
+                    className={`w-full h-7 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-rose-500 ${
+                      isCancelledDoc ? "text-red-700 dark:text-red-400 font-bold bg-slate-50 dark:bg-slate-800 [&:disabled]:[-webkit-text-fill-color:currentColor]" : "text-slate-800 dark:text-slate-200"
+                    }`}
                   >
                     {lookups.banks.map(b => (
                       <option key={b.code} value={b.code}>{b.full_label || `${b.code} — ${b.name}`}</option>
@@ -2503,7 +2655,7 @@ export default function APM260CPage() {
 
                 {/* Subfile Toolbar & Quick totals badge on Tab bar */}
                 <div className="flex items-center gap-2 pb-1.5">
-                  {formTab === "invoices" && (
+                  {formTab === "invoices" && !isCancelledDoc && (
                     <div className="flex items-center gap-1.5 mr-2">
                       {isEditMode && (
                         <Button
@@ -2574,7 +2726,7 @@ export default function APM260CPage() {
                           <TableHead className="w-10 text-right px-1 py-1.5 text-[11px] text-slate-700 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 whitespace-nowrap">(%)</TableHead>
                           <TableHead className="w-16 text-right px-1.5 py-1.5 text-[11px] text-amber-700 font-semibold bg-slate-100 dark:bg-slate-800 whitespace-nowrap">ภ.ง.ด.</TableHead>
                           <TableHead className="w-22 text-right px-1.5 py-1.5 text-[11px] font-bold text-emerald-700 bg-slate-100 dark:bg-slate-800 whitespace-nowrap">ยอดจ่ายสุทธิ</TableHead>
-                          {isEditMode && (
+                          {isEditMode && !isCancelledDoc && (
                             <TableHead className="w-8 text-center px-0.5 py-1.5 text-[11px] font-bold text-slate-700 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 whitespace-nowrap">ลบ</TableHead>
                           )}
                         </TableRow>
@@ -2583,14 +2735,14 @@ export default function APM260CPage() {
                       <TableBody className="text-xs divide-y divide-slate-200 dark:divide-slate-800">
                         {loadingSubfile ? (
                           <TableRow>
-                            <TableCell colSpan={isEditMode ? 15 : 14} className="text-center py-12 text-slate-400">
+                            <TableCell colSpan={isEditMode && !isCancelledDoc ? 15 : 14} className="text-center py-12 text-slate-400">
                               <RefreshCw className="h-5 w-5 animate-spin mx-auto text-blue-500 mb-2" />
-                              <span>กำลังดึงรายการใบกำกับภาษีจาก BIKYM1...</span>
+                              <span>กำลังดึงรายการใบกำกับภาษี...</span>
                             </TableCell>
                           </TableRow>
                         ) : subfileInvoices.length === 0 ? (
                           <TableRow>
-                            <TableCell colSpan={isEditMode ? 15 : 14} className="text-center py-12 text-slate-400">
+                            <TableCell colSpan={isEditMode && !isCancelledDoc ? 15 : 14} className="text-center py-12 text-slate-400">
                               <div className="flex flex-col items-center justify-center gap-2">
                                 <ShoppingCart className="w-7 h-7 text-slate-300 dark:text-slate-600" />
                                 <span className="font-medium text-slate-500">
@@ -2598,7 +2750,7 @@ export default function APM260CPage() {
                                     ? `ไม่พบรายการหนี้คงค้างสำหรับผู้จำหน่าย ${formHeader.payee_code} (${formHeader.payee_name || ""})`
                                     : "ยังไม่มีรายการ — กรุณาเลือกผู้จำหน่าย / เจ้าหนี้ เพื่อโหลดรายการใบกำกับภาษี"}
                                 </span>
-                                {formHeader.payee_code.trim() && (
+                                {formHeader.payee_code.trim() && !isCancelledDoc && (
                                   <Button
                                     type="button"
                                     size="sm"
@@ -2627,9 +2779,10 @@ export default function APM260CPage() {
                                 <TableCell className="text-center py-1 px-0.5">
                                   <input
                                     type="checkbox"
+                                    disabled={isCancelledDoc}
                                     checked={inv.selected}
-                                    onChange={() => toggleSelectInvoice(inv.invoice_no)}
-                                    className="w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer align-middle"
+                                    onChange={() => !isCancelledDoc && toggleSelectInvoice(inv.invoice_no)}
+                                    className="w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer align-middle disabled:opacity-60 disabled:cursor-not-allowed"
                                   />
                                 </TableCell>
 
@@ -2644,7 +2797,7 @@ export default function APM260CPage() {
                                 </TableCell>
 
                                 {/* 5. เลขที่ใบกำกับ */}
-                                <TableCell className="text-center font-mono font-bold text-blue-700 dark:text-blue-400 py-1 px-1">
+                                <TableCell className={`text-center font-mono font-bold py-1 px-1 ${isCancelledDoc ? "text-red-700 dark:text-red-400" : "text-blue-700 dark:text-blue-400"}`}>
                                   {inv.invoice_no}
                                 </TableCell>
 
@@ -2661,27 +2814,36 @@ export default function APM260CPage() {
                                 {/* 8. ยอดตัดจ่าย (Amount To Pay with AS/400 Edit Code) */}
                                 <TableCell className="text-right py-1 px-1">
                                   <EditCodeAmountInput
+                                    disabled={isCancelledDoc}
                                     value={inv.amount_to_pay}
                                     onChange={(val) => handleUpdateRowAmount(inv.invoice_no, val, inv.discount, inv.prepaid)}
-                                    className="h-6 font-mono font-bold text-right text-xs text-blue-700 dark:text-blue-400 w-full"
+                                    className={`h-6 font-mono font-bold text-right text-xs w-full ${
+                                      isCancelledDoc ? "text-red-700 dark:text-red-400 [&:disabled]:[-webkit-text-fill-color:currentColor]" : "text-blue-700 dark:text-blue-400"
+                                    }`}
                                   />
                                 </TableCell>
 
                                 {/* 9. ส่วนลด (with Edit Code) */}
                                 <TableCell className="text-right py-1 px-1">
                                   <EditCodeAmountInput
+                                    disabled={isCancelledDoc}
                                     value={inv.discount || 0}
                                     onChange={(val) => handleUpdateRowAmount(inv.invoice_no, inv.amount_to_pay, val, inv.prepaid)}
-                                    className="h-6 font-mono text-right text-xs w-full"
+                                    className={`h-6 font-mono text-right text-xs w-full ${
+                                      isCancelledDoc ? "text-red-700 dark:text-red-400 font-bold [&:disabled]:[-webkit-text-fill-color:currentColor]" : ""
+                                    }`}
                                   />
                                 </TableCell>
 
                                 {/* 10. มัดจำ (with Edit Code) */}
                                 <TableCell className="text-right py-1 px-1">
                                   <EditCodeAmountInput
+                                    disabled={isCancelledDoc}
                                     value={inv.prepaid || 0}
                                     onChange={(val) => handleUpdateRowAmount(inv.invoice_no, inv.amount_to_pay, inv.discount, val)}
-                                    className="h-6 font-mono text-right text-xs w-full"
+                                    className={`h-6 font-mono text-right text-xs w-full ${
+                                      isCancelledDoc ? "text-red-700 dark:text-red-400 font-bold [&:disabled]:[-webkit-text-fill-color:currentColor]" : ""
+                                    }`}
                                   />
                                 </TableCell>
 
@@ -2694,9 +2856,12 @@ export default function APM260CPage() {
                                 <TableCell className="text-center py-1 px-1">
                                   {formHeader.withholding_tax_flag === "Y" ? (
                                     <select
+                                      disabled={isCancelledDoc}
                                       value={inv.wht_type_code || ""}
                                       onChange={(e) => handleUpdateRowWhtType(inv.invoice_no, e.target.value)}
-                                      className="h-6 w-full text-left font-sans text-[11px] rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-blue-700 dark:text-blue-300 cursor-pointer focus:ring-1 focus:ring-blue-500 px-1 truncate"
+                                      className={`h-6 w-full text-left font-sans text-[11px] rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 cursor-pointer focus:ring-1 focus:ring-blue-500 px-1 truncate ${
+                                        isCancelledDoc ? "text-red-700 dark:text-red-400 font-bold [&:disabled]:[-webkit-text-fill-color:currentColor]" : "text-blue-700 dark:text-blue-300"
+                                      }`}
                                       title={inv.wht_type_name || "— เลือกประเภทเงินได้ —"}
                                     >
                                       <option value="">— เลือกประเภทเงินได้ —</option>
@@ -2741,8 +2906,8 @@ export default function APM260CPage() {
                                   {formatCurrency(inv.net_amount)}
                                 </TableCell>
 
-                                {/* 17. ลบ (มีเฉพาะตอนแก้ไข) */}
-                                {isEditMode && (
+                                {/* 17. ลบ (มีเฉพาะตอนแก้ไขและยังไม่ยกเลิก) */}
+                                {isEditMode && !isCancelledDoc && (
                                   <TableCell className="text-center py-1 px-0.5">
                                     <Button
                                       type="button"
@@ -2846,19 +3011,21 @@ export default function APM260CPage() {
                       </div>
 
                       {/* เพิ่มรายการบัญชี (F2/F4 ค้นหาผังบัญชีเพื่อเพิ่มรายการ) */}
-                      <Button
-                        size="sm"
-                        type="button"
-                        onClick={() => openAccountLookupForLine()}
-                        className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs h-7 px-3 flex items-center gap-1 font-medium shadow-xs cursor-pointer"
-                        title="ค้นหาผังบัญชีเพื่อเพิ่มรายการบัญชีใหม่ (F2/F4 Lookups)"
-                      >
-                        <Plus className="w-3.5 h-3.5" />
-                        <span>เพิ่มรายการบัญชี</span>
-                      </Button>
+                      {!isCancelledDoc && (
+                        <Button
+                          size="sm"
+                          type="button"
+                          onClick={() => openAccountLookupForLine()}
+                          className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs h-7 px-3 flex items-center gap-1 font-medium shadow-xs cursor-pointer"
+                          title="ค้นหาผังบัญชีเพื่อเพิ่มรายการบัญชีใหม่ (F2/F4 Lookups)"
+                        >
+                          <Plus className="w-3.5 h-3.5" />
+                          <span>เพิ่มรายการบัญชี</span>
+                        </Button>
+                      )}
 
                       {/* Reset to Auto GL if customized */}
-                      {isGlCustomized && (
+                      {isGlCustomized && !isCancelledDoc && (
                         <Button
                           size="sm"
                           type="button"
@@ -2887,24 +3054,28 @@ export default function APM260CPage() {
                           <TableHead className="w-32 text-right px-2 py-1.5 text-[11px] font-bold text-slate-800 dark:text-slate-100 bg-slate-100 dark:bg-slate-800">เดบิต (บาท)</TableHead>
                           <TableHead className="w-32 text-right px-2 py-1.5 text-[11px] font-bold text-slate-800 dark:text-slate-100 bg-slate-100 dark:bg-slate-800">เครดิต (บาท)</TableHead>
                           <TableHead className="w-24 text-center px-1 py-1.5 text-[11px] bg-slate-100 dark:bg-slate-800">สถานะ</TableHead>
-                          <TableHead className="w-10 text-center px-0.5 py-1.5 text-[11px] bg-slate-100 dark:bg-slate-800">ลบ</TableHead>
+                          {!isCancelledDoc && (
+                            <TableHead className="w-10 text-center px-0.5 py-1.5 text-[11px] bg-slate-100 dark:bg-slate-800">ลบ</TableHead>
+                          )}
                         </TableRow>
                       </TableHeader>
 
                       <TableBody className="text-xs divide-y divide-slate-200 dark:divide-slate-800">
                         {displayedGlLines.length === 0 ? (
                           <TableRow>
-                            <TableCell colSpan={9} className="text-center py-8 text-slate-400">
+                            <TableCell colSpan={isCancelledDoc ? 8 : 9} className="text-center py-8 text-slate-400">
                               <div className="flex flex-col items-center justify-center gap-2">
                                 <span>{glLines.length === 0 ? "ยังไม่มีรายการลงบัญชี" : "ไม่พบรายการตามคำค้นหา"}</span>
-                                <Button
-                                  type="button"
-                                  size="sm"
-                                  onClick={() => openAccountLookupForLine()}
-                                  className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs h-7 px-3 cursor-pointer"
-                                >
-                                  + เพิ่มรายการบัญชี
-                                </Button>
+                                {!isCancelledDoc && (
+                                  <Button
+                                    type="button"
+                                    size="sm"
+                                    onClick={() => openAccountLookupForLine()}
+                                    className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs h-7 px-3 cursor-pointer"
+                                  >
+                                    + เพิ่มรายการบัญชี
+                                  </Button>
+                                )}
                               </div>
                             </TableCell>
                           </TableRow>
@@ -2921,10 +3092,13 @@ export default function APM260CPage() {
                                 {/* 2. รหัสสาขา/แผนก (Prefix Code) */}
                                 <TableCell className="text-center px-1 py-1">
                                   <Input
+                                    disabled={isCancelledDoc}
                                     value={g.prefix_code || ""}
                                     maxLength={5}
                                     onChange={(e) => handleUpdateGlField(g.id!, "prefix_code", e.target.value)}
-                                    className="h-7 text-xs font-mono font-semibold text-center px-1 w-full bg-white dark:bg-slate-800"
+                                    className={`h-7 text-xs font-mono font-semibold text-center px-1 w-full bg-white dark:bg-slate-800 ${
+                                      isCancelledDoc ? "text-red-700 dark:text-red-400 font-bold [&:disabled]:[-webkit-text-fill-color:currentColor]" : ""
+                                    }`}
                                   />
                                 </TableCell>
 
@@ -2932,6 +3106,7 @@ export default function APM260CPage() {
                                 <TableCell className="text-center px-1 py-1">
                                   <div className="relative flex items-center">
                                     <Input
+                                      disabled={isCancelledDoc}
                                       value={g.account_code || ""}
                                       maxLength={12}
                                       onChange={(e) => handleUpdateGlField(g.id!, "account_code", e.target.value)}
@@ -2944,37 +3119,46 @@ export default function APM260CPage() {
                                           openAccountLookupForLine(g.id!)
                                         }
                                       }}
-                                      className="h-7 text-xs font-mono font-bold text-center pr-7 w-full bg-white dark:bg-slate-800 text-blue-700 dark:text-blue-400"
+                                      className={`h-7 text-xs font-mono font-bold text-center pr-7 w-full bg-white dark:bg-slate-800 ${
+                                        isCancelledDoc ? "text-red-700 dark:text-red-400 [&:disabled]:[-webkit-text-fill-color:currentColor]" : "text-blue-700 dark:text-blue-400"
+                                      }`}
                                     />
-                                    <button
-                                      type="button"
-                                      onClick={() => openAccountLookupForLine(g.id!)}
-                                      className="absolute right-1 text-blue-600 hover:text-blue-800 p-0.5 rounded cursor-pointer"
-                                      title="F2/F4 ค้นหารหัสผังบัญชี"
-                                    >
-                                      <Search className="w-3.5 h-3.5" />
-                                    </button>
+                                    {!isCancelledDoc && (
+                                      <button
+                                        type="button"
+                                        onClick={() => openAccountLookupForLine(g.id!)}
+                                        className="absolute right-1 text-blue-600 hover:text-blue-800 p-0.5 rounded cursor-pointer"
+                                        title="F2/F4 ค้นหารหัสผังบัญชี"
+                                      >
+                                        <Search className="w-3.5 h-3.5" />
+                                      </button>
+                                    )}
                                   </div>
                                 </TableCell>
 
                                 {/* 4. ชื่อบัญชี / คำอธิบาย */}
                                 <TableCell className="py-1 px-1.5 font-medium">
                                   <Input
+                                    disabled={isCancelledDoc}
                                     value={g.description || g.account_name || ""}
                                     maxLength={40}
                                     onChange={(e) => handleUpdateGlField(g.id!, "description", e.target.value)}
-                                    className="h-7 text-xs px-2 w-full bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+                                    className={`h-7 text-xs px-2 w-full bg-white dark:bg-slate-800 ${
+                                      isCancelledDoc ? "text-red-700 dark:text-red-400 font-bold [&:disabled]:[-webkit-text-fill-color:currentColor]" : "text-slate-900 dark:text-slate-100"
+                                    }`}
                                   />
                                 </TableCell>
 
                                 {/* 5. เลขที่เช็ค */}
                                 <TableCell className="text-center px-1 py-1">
                                   <Input
+                                    disabled={isCancelledDoc}
                                     value={g.cheque_no || ""}
                                     maxLength={10}
-                                    placeholder="-"
                                     onChange={(e) => handleUpdateGlField(g.id!, "cheque_no", e.target.value)}
-                                    className="h-7 text-xs font-mono text-center px-1 w-full bg-white dark:bg-slate-800"
+                                    className={`h-7 text-xs font-mono text-center px-1 w-full bg-white dark:bg-slate-800 ${
+                                      isCancelledDoc ? "text-red-700 dark:text-red-400 font-bold [&:disabled]:[-webkit-text-fill-color:currentColor]" : ""
+                                    }`}
                                   />
                                 </TableCell>
 
@@ -2982,6 +3166,7 @@ export default function APM260CPage() {
                                 <TableCell className="text-right px-1 py-1">
                                   <Input
                                     type="text"
+                                    disabled={isCancelledDoc}
                                     value={g.debit_str !== undefined ? g.debit_str : (g.debit > 0 ? formatCurrency(g.debit) : "")}
                                     onChange={(e) => {
                                       const raw = e.target.value
@@ -3002,7 +3187,9 @@ export default function APM260CPage() {
                                     onKeyDown={(e) => {
                                       if (e.key === "Enter") e.currentTarget.blur()
                                     }}
-                                    className="h-7 text-xs text-right font-mono font-bold px-2 w-full bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+                                    className={`h-7 text-xs text-right font-mono font-bold px-2 w-full bg-white dark:bg-slate-800 ${
+                                      isCancelledDoc ? "text-red-700 dark:text-red-400 [&:disabled]:[-webkit-text-fill-color:currentColor]" : "text-slate-900 dark:text-slate-100"
+                                    }`}
                                   />
                                 </TableCell>
 
@@ -3010,6 +3197,7 @@ export default function APM260CPage() {
                                 <TableCell className="text-right px-1 py-1">
                                   <Input
                                     type="text"
+                                    disabled={isCancelledDoc}
                                     value={g.credit_str !== undefined ? g.credit_str : (g.credit > 0 ? formatCurrency(g.credit) : "")}
                                     onChange={(e) => {
                                       const raw = e.target.value
@@ -3030,18 +3218,21 @@ export default function APM260CPage() {
                                     onKeyDown={(e) => {
                                       if (e.key === "Enter") e.currentTarget.blur()
                                     }}
-                                    className="h-7 text-xs text-right font-mono font-bold px-2 w-full bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+                                    className={`h-7 text-xs text-right font-mono font-bold px-2 w-full bg-white dark:bg-slate-800 ${
+                                      isCancelledDoc ? "text-red-700 dark:text-red-400 [&:disabled]:[-webkit-text-fill-color:currentColor]" : "text-slate-900 dark:text-slate-100"
+                                    }`}
                                   />
                                 </TableCell>
 
                                 {/* 8. สถานะ (ปกติ / ยกเลิก) */}
                                 <TableCell className="text-center px-1 py-1">
                                   <select
-                                    value={g.status || "A"}
+                                    disabled={isCancelledDoc}
+                                    value={isCancelledDoc ? "I" : (g.status || "A")}
                                     onChange={(e) => handleUpdateGlField(g.id!, "status", e.target.value)}
                                     className={cn(
                                       "h-7 text-xs font-semibold rounded border px-1.5 py-0 w-full focus:outline-none focus:ring-1 focus:ring-blue-500 cursor-pointer transition-colors",
-                                      g.status === "I" || g.status === "C"
+                                      isCancelledDoc || g.status === "I" || g.status === "C"
                                         ? "bg-rose-50 text-rose-700 border-rose-300 dark:bg-rose-950/40 dark:text-rose-400 dark:border-rose-800"
                                         : "bg-emerald-50 text-emerald-700 border-emerald-300 dark:bg-emerald-950/40 dark:text-emerald-400 dark:border-emerald-800"
                                     )}
@@ -3052,18 +3243,20 @@ export default function APM260CPage() {
                                 </TableCell>
 
                                 {/* 9. ลบ */}
-                                <TableCell className="text-center px-0.5 py-1">
-                                  <Button
-                                    type="button"
-                                    variant="ghost"
-                                    size="sm"
-                                    onClick={() => handleDeleteGlLine(g.id!)}
-                                    className="h-6 w-6 p-0 mx-auto text-red-600 hover:text-red-700 hover:bg-red-50 dark:hover:bg-red-950/40 flex items-center justify-center cursor-pointer"
-                                    title="ลบรายการ"
-                                  >
-                                    <Trash2 className="w-3.5 h-3.5" />
-                                  </Button>
-                                </TableCell>
+                                {!isCancelledDoc && (
+                                  <TableCell className="text-center px-0.5 py-1">
+                                    <Button
+                                      type="button"
+                                      variant="ghost"
+                                      size="sm"
+                                      onClick={() => handleDeleteGlLine(g.id!)}
+                                      className="h-6 w-6 p-0 mx-auto text-red-600 hover:text-red-700 hover:bg-red-50 dark:hover:bg-red-950/40 flex items-center justify-center cursor-pointer"
+                                      title="ลบรายการ"
+                                    >
+                                      <Trash2 className="w-3.5 h-3.5" />
+                                    </Button>
+                                  </TableCell>
+                                )}
                               </TableRow>
                             )
                           })
@@ -3103,14 +3296,48 @@ export default function APM260CPage() {
                 <ArrowLeft className="w-3.5 h-3.5" /> กลับหน้าเดิม
               </Button>
               <span className="text-slate-600 dark:text-slate-400 font-mono text-[11px] hidden sm:inline">
-                Entry User : Admin : {formHeader.voucher_date || getTodayAS400Date()} | Edit User : - - - : -
+                ผู้บันทึก : Admin : {formHeader.voucher_date || getTodayAS400Date()} | สถานะ :{" "}
+                <strong className={isCancelledDoc ? "text-rose-600 dark:text-rose-400" : "text-emerald-600 dark:text-emerald-400"}>
+                  {isCancelledDoc ? "ยกเลิก" : "ปกติ"}
+                </strong>
               </span>
             </div>
 
-            {/* Right Action Buttons with F1 Write GL & F5 Revert Invoice */}
+            {/* Right Action Buttons with Print F8, Cancel F21, F1 Write GL & F5 Revert Invoice */}
             <div className="flex items-center gap-2">
-              {/* F5 คืนค่าใบอนุมัติจ่ายอ้างถึง invoice (เฉพาะฝั่งใบกำกับภาษี) */}
-              {formTab === "invoices" && (
+              {/* พิมพ์เอกสาร (F8) ในโหมดแก้ไข */}
+              {isEditMode && formHeader.voucher_no > 0 && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => handleOpenPrintVoucher(formHeader.voucher_no)}
+                  className="h-7 text-xs text-blue-700 border-blue-200 hover:bg-blue-50 gap-1.5"
+                  title="พิมพ์ใบขออนุมัติการจ่ายเงิน (F8)"
+                >
+                  <Printer className="w-3.5 h-3.5 text-blue-600" />
+                  พิมพ์เอกสาร
+                </Button>
+              )}
+
+              {/* ขอยกเลิก (F21) ในโหมดแก้ไขที่ยังไม่ยกเลิก */}
+              {isEditMode && !isCancelledDoc && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={saving}
+                  onClick={() => handleCancelFromForm()}
+                  className="h-7 text-xs text-rose-700 border-rose-200 hover:bg-rose-50 gap-1.5 font-semibold"
+                  title="ยกเลิกใบขออนุมัติการจ่ายเงินและคืนยอดหนี้คงเหลือ (F21)"
+                >
+                  <X className="w-3.5 h-3.5 text-rose-600" />
+                  ขอยกเลิก (F21)
+                </Button>
+              )}
+
+              {/* F5 คืนค่าใบอนุมัติจ่ายอ้างถึง invoice (เฉพาะฝั่งใบกำกับภาษีและยังไม่ยกเลิก) */}
+              {formTab === "invoices" && !isCancelledDoc && (
                 <Button
                   type="button"
                   variant="outline"
@@ -3124,27 +3351,31 @@ export default function APM260CPage() {
                 </Button>
               )}
 
-              {/* F1 Write ลงบัญชี & บันทึก (Enter) */}
-              <Button
-                type="button"
-                size="sm"
-                disabled={saving}
-                onClick={handleF1WriteGLAndSave}
-                className="h-7 bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs gap-1.5 shadow-xs"
-                title="F1 Write ลงบัญชีแยกประเภทและบันทึกใบอนุมัติจ่าย (AS/400 F1 Write GL)"
-              >
-                <Check className="h-3.5 w-3.5" />
-                {saving ? "กำลัง Write ลงบัญชี..." : "F1 Write ลงบัญชี / บันทึก (Enter)"}
-              </Button>
+              {/* F1 Write ลงบัญชี & บันทึก (Enter) - ซ่อนเมื่อเอกสารสถานะยกเลิก */}
+              {!isCancelledDoc && (
+                <>
+                  <Button
+                    type="button"
+                    size="sm"
+                    disabled={saving}
+                    onClick={handleF1WriteGLAndSave}
+                    className="h-7 bg-blue-600 hover:bg-blue-700 text-white font-semibold text-xs gap-1.5 shadow-xs"
+                    title="F1 Write ลงบัญชีแยกประเภทและบันทึกใบอนุมัติจ่าย (AS/400 F1 Write GL)"
+                  >
+                    <Check className="h-3.5 w-3.5" />
+                    {saving ? "กำลัง Write ลงบัญชี..." : "F1 Write ลงบัญชี / บันทึก (Enter)"}
+                  </Button>
 
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setViewMode("list")}
-                className="h-7 text-xs"
-              >
-                ยกเลิก
-              </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setViewMode("list")}
+                    className="h-7 text-xs"
+                  >
+                    ยกเลิก
+                  </Button>
+                </>
+              )}
 
               <Button
                 variant="outline"
