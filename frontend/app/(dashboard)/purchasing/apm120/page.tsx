@@ -1370,9 +1370,9 @@ export default function APM120Page() {
                   ) : (
                     displayedLineItems.map((item, index) => {
                       return (
-                        <TableRow key={index} className="divide-x divide-slate-100 dark:divide-slate-800/60 hover:bg-slate-50/50">
+                        <TableRow key={index} className="divide-x divide-slate-100 dark:divide-slate-800/60 hover:bg-slate-50/50 bg-red-50/30 dark:bg-red-950/10">
                           {/* 1. ลำดับ */}
-                          <TableCell className="text-center font-mono font-medium text-slate-600 dark:text-slate-400 px-0.5 py-1 text-[11px]">
+                          <TableCell className="text-center font-mono font-bold text-red-700 dark:text-red-400 px-0.5 py-1 text-[11px]">
                             {item.seq_no}
                           </TableCell>
 
@@ -1381,7 +1381,7 @@ export default function APM120Page() {
                             <Input
                               value={item.item_code}
                               disabled
-                              className="h-7 text-xs font-mono font-bold text-center px-1 w-full bg-slate-50 dark:bg-slate-800 text-red-700 dark:text-red-400 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                              className="h-7 text-xs font-mono font-bold text-center px-1 w-full bg-red-50/40 dark:bg-red-950/20 border-red-200 dark:border-red-900/50 cursor-not-allowed text-red-700 dark:text-red-400 [&:disabled]:[-webkit-text-fill-color:currentColor]"
                             />
                           </TableCell>
 
@@ -1391,7 +1391,7 @@ export default function APM120Page() {
                               disabled
                               value={item.item_name || ""}
                               title={item.item_name || ""}
-                              className="h-7 text-xs font-bold px-1.5 w-full bg-slate-50 dark:bg-slate-800/60 border-slate-200 dark:border-slate-700 text-red-700 dark:text-red-400 truncate [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                              className="h-7 text-xs font-bold px-1.5 w-full bg-red-50/40 dark:bg-red-950/20 border-red-200 dark:border-red-900/50 cursor-not-allowed text-red-700 dark:text-red-400 truncate [&:disabled]:[-webkit-text-fill-color:currentColor]"
                             />
                           </TableCell>
 
@@ -1400,7 +1400,7 @@ export default function APM120Page() {
                             <Input
                               value={item.color_code || ""}
                               disabled
-                              className="h-7 text-xs font-mono text-center px-0.5 w-full bg-slate-50 dark:bg-slate-800 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                              className="h-7 text-xs font-mono font-bold text-center px-0.5 w-full bg-red-50/40 dark:bg-red-950/20 border-red-200 dark:border-red-900/50 cursor-not-allowed text-red-700 dark:text-red-400 [&:disabled]:[-webkit-text-fill-color:currentColor]"
                             />
                           </TableCell>
 
@@ -1409,7 +1409,7 @@ export default function APM120Page() {
                             <Input
                               value={item.engine_no || ""}
                               disabled
-                              className="h-7 text-xs font-mono text-center px-1 w-full bg-slate-50 dark:bg-slate-800 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                              className="h-7 text-xs font-mono font-bold text-center px-1 w-full bg-red-50/40 dark:bg-red-950/20 border-red-200 dark:border-red-900/50 cursor-not-allowed text-red-700 dark:text-red-400 [&:disabled]:[-webkit-text-fill-color:currentColor]"
                             />
                           </TableCell>
 
@@ -1418,7 +1418,7 @@ export default function APM120Page() {
                             <Input
                               value={item.chassis_no || ""}
                               disabled
-                              className="h-7 text-xs font-mono text-center px-1 w-full bg-slate-50 dark:bg-slate-800 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                              className="h-7 text-xs font-mono font-bold text-center px-1 w-full bg-red-50/40 dark:bg-red-950/20 border-red-200 dark:border-red-900/50 cursor-not-allowed text-red-700 dark:text-red-400 [&:disabled]:[-webkit-text-fill-color:currentColor]"
                             />
                           </TableCell>
 
@@ -1428,7 +1428,7 @@ export default function APM120Page() {
                               type="number"
                               value={item.qty1}
                               disabled
-                              className="h-7 text-xs text-right font-mono font-bold px-1 w-full bg-slate-50 dark:bg-slate-800 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                              className="h-7 text-xs text-right font-mono font-bold px-1 w-full bg-red-50/40 dark:bg-red-950/20 border-red-200 dark:border-red-900/50 cursor-not-allowed text-red-700 dark:text-red-400 [&:disabled]:[-webkit-text-fill-color:currentColor]"
                             />
                           </TableCell>
 
@@ -1438,7 +1438,7 @@ export default function APM120Page() {
                               type="number"
                               value={item.qty2 || 0}
                               disabled
-                              className="h-7 text-xs text-right font-mono px-1 w-full bg-slate-50 dark:bg-slate-800 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                              className="h-7 text-xs text-right font-mono font-bold px-1 w-full bg-red-50/40 dark:bg-red-950/20 border-red-200 dark:border-red-900/50 cursor-not-allowed text-red-700 dark:text-red-400 [&:disabled]:[-webkit-text-fill-color:currentColor]"
                             />
                           </TableCell>
 
@@ -1448,7 +1448,7 @@ export default function APM120Page() {
                               type="text"
                               value={item.unit_cost1_str ?? formatCost(item.unit_cost1)}
                               disabled
-                              className="h-7 text-xs text-right font-mono font-bold px-1.5 w-full bg-slate-50 dark:bg-slate-800 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                              className="h-7 text-xs text-right font-mono font-bold px-1.5 w-full bg-red-50/40 dark:bg-red-950/20 border-red-200 dark:border-red-900/50 cursor-not-allowed text-red-700 dark:text-red-400 [&:disabled]:[-webkit-text-fill-color:currentColor]"
                             />
                           </TableCell>
 
@@ -1458,12 +1458,12 @@ export default function APM120Page() {
                               type="text"
                               value={item.unit_cost2_str ?? formatCost(item.unit_cost2 || 0)}
                               disabled
-                              className="h-7 text-xs text-right font-mono px-1 w-full bg-slate-50 dark:bg-slate-800 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                              className="h-7 text-xs text-right font-mono font-bold px-1 w-full bg-red-50/40 dark:bg-red-950/20 border-red-200 dark:border-red-900/50 cursor-not-allowed text-red-700 dark:text-red-400 [&:disabled]:[-webkit-text-fill-color:currentColor]"
                             />
                           </TableCell>
 
                           {/* 11. จำนวนเงิน (บาท) */}
-                          <TableCell className="text-right font-mono font-bold text-slate-900 dark:text-slate-100 px-1.5 py-1 whitespace-nowrap text-xs">
+                          <TableCell className="text-right font-mono font-bold text-red-700 dark:text-red-400 px-1.5 py-1 whitespace-nowrap text-xs">
                             {formatCurrency(item.amount)}
                           </TableCell>
 
@@ -1472,18 +1472,18 @@ export default function APM120Page() {
                             <Input
                               value={item.note || ""}
                               disabled
-                              className="h-7 text-xs px-1.5 w-full bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                              className="h-7 text-xs px-1.5 w-full bg-red-50/40 dark:bg-red-950/20 border-red-200 dark:border-red-900/50 cursor-not-allowed text-red-700 dark:text-red-400 font-bold [&:disabled]:[-webkit-text-fill-color:currentColor]"
                             />
                           </TableCell>
 
                           {/* 13. สถานะ */}
                           <TableCell className="text-center px-1 py-1">
                             {item.status === "I" ? (
-                              <Badge variant="destructive" className="text-[10px] px-2 py-0.5 bg-rose-100 text-rose-800 border-rose-300 font-medium">
+                              <Badge variant="destructive" className="text-[10px] px-2 py-0.5 bg-rose-100 text-rose-800 border-rose-300 font-bold">
                                 ยกเลิก
                               </Badge>
                             ) : (
-                              <Badge variant="outline" className="text-[10px] px-2 py-0.5 bg-emerald-50 text-emerald-700 border-emerald-300 font-medium">
+                              <Badge variant="outline" className="text-[10px] px-2 py-0.5 bg-red-50 text-red-700 border-red-300 dark:bg-red-950/40 dark:text-red-400 font-bold">
                                 ปกติ
                               </Badge>
                             )}

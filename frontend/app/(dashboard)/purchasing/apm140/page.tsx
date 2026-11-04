@@ -2201,11 +2201,25 @@ export default function APM140Page() {
                         {displayedLines.map((line, index) => {
                           const originalIndex = line.originalIndex ?? index
                           const lineAmount = (Number(line.received_qty) || 0) * (Number(line.unit_cost) || 0)
+                          const isRowLocked = !canEditFields || line.status === "I"
 
                           return (
-                            <TableRow key={`line-${originalIndex}`} className="divide-x divide-slate-100 dark:divide-slate-800/60 hover:bg-slate-50/50">
+                            <TableRow
+                              key={`line-${originalIndex}`}
+                              className={cn(
+                                "divide-x divide-slate-100 dark:divide-slate-800/60 hover:bg-slate-50/50",
+                                isRowLocked && "bg-red-50/30 dark:bg-red-950/10"
+                              )}
+                            >
                               {/* 1. ลำดับ */}
-                              <TableCell className="text-center font-mono font-medium text-slate-600 dark:text-slate-400 px-1 py-1">
+                              <TableCell
+                                className={cn(
+                                  "text-center font-mono px-1 py-1",
+                                  isRowLocked
+                                    ? "text-red-700 dark:text-red-400 font-bold"
+                                    : "font-medium text-slate-600 dark:text-slate-400"
+                                )}
+                              >
                                 {originalIndex + 1}
                               </TableCell>
 
@@ -2213,11 +2227,12 @@ export default function APM140Page() {
                               <TableCell className="text-center px-1 py-1">
                                 <div className="relative flex items-center">
                                   <Input
-                                    disabled={!canEditFields}
+                                    disabled={isRowLocked}
                                     value={line.item_code}
                                     onChange={(e) => handleLineChange(originalIndex, "item_code", e.target.value)}
                                     onBlur={() => handleItemCodeBlur(originalIndex)}
                                     onKeyDown={(e) => {
+                                      if (isRowLocked) return
                                       if (e.key === "Enter") {
                                         e.preventDefault()
                                         handleItemCodeBlur(originalIndex)
@@ -2226,9 +2241,12 @@ export default function APM140Page() {
                                         handleOpenItemModal(originalIndex)
                                       }
                                     }}
-                                    className="h-7 text-xs font-mono font-bold text-center px-1 pr-6 w-full bg-white dark:bg-slate-800"
+                                    className={cn(
+                                      "h-7 text-xs font-mono font-bold text-center px-1 pr-6 w-full bg-white dark:bg-slate-800",
+                                      isRowLocked && "bg-red-50/40 dark:bg-red-950/20 border-red-200 dark:border-red-900/50 cursor-not-allowed pr-1 text-red-700 dark:text-red-400 font-bold [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                                    )}
                                   />
-                                  {canEditFields && (
+                                  {!isRowLocked && (
                                     <button
                                       type="button"
                                       tabIndex={-1}
@@ -2250,40 +2268,52 @@ export default function APM140Page() {
                                   tabIndex={-1}
                                   value={line.item_name || ""}
                                   title={line.item_name || ""}
-                                  className="h-7 text-xs font-bold px-1.5 w-full bg-slate-50 dark:bg-slate-800/60 border-slate-200 dark:border-slate-700 text-red-700 dark:text-red-400 truncate [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                                  className={cn(
+                                    "h-7 text-xs font-bold px-1.5 w-full bg-slate-50 dark:bg-slate-800/60 border-slate-200 dark:border-slate-700 text-red-700 dark:text-red-400 truncate [&:disabled]:[-webkit-text-fill-color:currentColor]",
+                                    isRowLocked && "bg-red-50/40 dark:bg-red-950/20 border-red-200 dark:border-red-900/50 cursor-not-allowed"
+                                  )}
                                 />
                               </TableCell>
 
                               {/* 4. รหัสสี */}
                               <TableCell className="text-center px-1 py-1">
                                 <Input
-                                  disabled={!canEditFields}
+                                  disabled={isRowLocked}
                                   value={line.color_code || ""}
                                   maxLength={4}
                                   onChange={(e) => handleLineChange(originalIndex, "color_code", e.target.value)}
-                                  className="h-7 text-xs font-mono text-center px-0.5 w-full bg-white dark:bg-slate-800"
+                                  className={cn(
+                                    "h-7 text-xs font-mono text-center px-0.5 w-full bg-white dark:bg-slate-800",
+                                    isRowLocked && "bg-red-50/40 dark:bg-red-950/20 border-red-200 dark:border-red-900/50 cursor-not-allowed text-red-700 dark:text-red-400 font-bold [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                                  )}
                                 />
                               </TableCell>
 
                               {/* 5. คัสซี / เลขตัวถัง */}
                               <TableCell className="text-center px-1 py-1">
                                 <Input
-                                  disabled={!canEditFields}
+                                  disabled={isRowLocked}
                                   value={line.chassis_no || ""}
                                   maxLength={20}
                                   onChange={(e) => handleLineChange(originalIndex, "chassis_no", e.target.value)}
-                                  className="h-7 text-xs font-mono text-center px-1 w-full bg-white dark:bg-slate-800"
+                                  className={cn(
+                                    "h-7 text-xs font-mono text-center px-1 w-full bg-white dark:bg-slate-800",
+                                    isRowLocked && "bg-red-50/40 dark:bg-red-950/20 border-red-200 dark:border-red-900/50 cursor-not-allowed text-red-700 dark:text-red-400 font-bold [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                                  )}
                                 />
                               </TableCell>
 
                               {/* 6. เลขเครื่อง */}
                               <TableCell className="text-center px-1 py-1">
                                 <Input
-                                  disabled={!canEditFields}
+                                  disabled={isRowLocked}
                                   value={line.engine_no || ""}
                                   maxLength={20}
                                   onChange={(e) => handleLineChange(originalIndex, "engine_no", e.target.value)}
-                                  className="h-7 text-xs font-mono text-center px-1 w-full bg-white dark:bg-slate-800"
+                                  className={cn(
+                                    "h-7 text-xs font-mono text-center px-1 w-full bg-white dark:bg-slate-800",
+                                    isRowLocked && "bg-red-50/40 dark:bg-red-950/20 border-red-200 dark:border-red-900/50 cursor-not-allowed text-red-700 dark:text-red-400 font-bold [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                                  )}
                                 />
                               </TableCell>
 
@@ -2291,12 +2321,15 @@ export default function APM140Page() {
                               <TableCell className="text-right px-1 py-1">
                                 <Input
                                   type="number"
-                                  disabled={!canEditFields}
+                                  disabled={isRowLocked}
                                   min={1}
                                   value={line.received_qty}
                                   onChange={(e) => handleLineChange(originalIndex, "received_qty", Number(e.target.value) || 0)}
                                   onFocus={(e) => e.target.select()}
-                                  className="h-7 text-xs font-mono text-right px-1 w-full bg-white dark:bg-slate-800"
+                                  className={cn(
+                                    "h-7 text-xs font-mono text-right px-1 w-full bg-white dark:bg-slate-800",
+                                    isRowLocked && "bg-red-50/40 dark:bg-red-950/20 border-red-200 dark:border-red-900/50 cursor-not-allowed text-red-700 dark:text-red-400 font-bold [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                                  )}
                                 />
                               </TableCell>
 
@@ -2304,12 +2337,15 @@ export default function APM140Page() {
                               <TableCell className="text-right px-1 py-1">
                                 <Input
                                   type="number"
-                                  disabled={!canEditFields}
+                                  disabled={isRowLocked}
                                   min={0}
                                   value={line.received_qty2 || 0}
                                   onChange={(e) => handleLineChange(originalIndex, "received_qty2", Number(e.target.value) || 0)}
                                   onFocus={(e) => e.target.select()}
-                                  className="h-7 text-xs font-mono text-right px-1 w-full bg-white dark:bg-slate-800"
+                                  className={cn(
+                                    "h-7 text-xs font-mono text-right px-1 w-full bg-white dark:bg-slate-800",
+                                    isRowLocked && "bg-red-50/40 dark:bg-red-950/20 border-red-200 dark:border-red-900/50 cursor-not-allowed text-red-700 dark:text-red-400 font-bold [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                                  )}
                                 />
                               </TableCell>
 
@@ -2317,13 +2353,16 @@ export default function APM140Page() {
                               <TableCell className="text-right px-1 py-1">
                                 <Input
                                   type="number"
-                                  disabled={!canEditFields}
+                                  disabled={isRowLocked}
                                   step="0.01"
                                   min={0}
                                   value={line.unit_cost}
                                   onChange={(e) => handleLineChange(originalIndex, "unit_cost", Number(e.target.value) || 0)}
                                   onFocus={(e) => e.target.select()}
-                                  className="h-7 text-xs font-mono text-right px-1 w-full bg-white dark:bg-slate-800"
+                                  className={cn(
+                                    "h-7 text-xs font-mono text-right px-1 w-full bg-white dark:bg-slate-800",
+                                    isRowLocked && "bg-red-50/40 dark:bg-red-950/20 border-red-200 dark:border-red-900/50 cursor-not-allowed text-red-700 dark:text-red-400 font-bold [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                                  )}
                                 />
                               </TableCell>
 
@@ -2331,35 +2370,48 @@ export default function APM140Page() {
                               <TableCell className="text-right px-1 py-1">
                                 <Input
                                   type="number"
-                                  disabled={!canEditFields}
+                                  disabled={isRowLocked}
                                   step="0.01"
                                   min={0}
                                   value={line.unit_cost2 || 0}
                                   onChange={(e) => handleLineChange(originalIndex, "unit_cost2", Number(e.target.value) || 0)}
                                   onFocus={(e) => e.target.select()}
-                                  className="h-7 text-xs font-mono text-right px-1 w-full bg-white dark:bg-slate-800"
+                                  className={cn(
+                                    "h-7 text-xs font-mono text-right px-1 w-full bg-white dark:bg-slate-800",
+                                    isRowLocked && "bg-red-50/40 dark:bg-red-950/20 border-red-200 dark:border-red-900/50 cursor-not-allowed text-red-700 dark:text-red-400 font-bold [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                                  )}
                                 />
                               </TableCell>
 
                               {/* 11. จำนวนเงิน (บาท) */}
-                              <TableCell className="text-right px-1.5 py-1 font-mono font-bold text-slate-900 dark:text-slate-100">
+                              <TableCell
+                                className={cn(
+                                  "text-right px-1.5 py-1 font-mono font-bold",
+                                  isRowLocked
+                                    ? "text-red-700 dark:text-red-400 font-bold"
+                                    : "text-slate-900 dark:text-slate-100"
+                                )}
+                              >
                                 {formatCurrency(lineAmount)}
                               </TableCell>
 
                               {/* 12. คำอธิบายรายการ */}
                               <TableCell className="text-left px-1.5 py-1">
                                 <Input
-                                  disabled={!canEditFields}
+                                  disabled={isRowLocked}
                                   value={line.notes || ""}
                                   maxLength={25}
                                   onChange={(e) => handleLineChange(originalIndex, "notes", e.target.value)}
-                                  className="h-7 text-xs px-1.5 w-full bg-white dark:bg-slate-800"
+                                  className={cn(
+                                    "h-7 text-xs px-1.5 w-full bg-white dark:bg-slate-800",
+                                    isRowLocked && "bg-red-50/40 dark:bg-red-950/20 border-red-200 dark:border-red-900/50 cursor-not-allowed text-red-700 dark:text-red-400 font-bold [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                                  )}
                                 />
                               </TableCell>
 
                               {/* 13. สถานะ */}
                               <TableCell className="text-center px-1 py-1">
-                                {canEditFields ? (
+                                {canEditFields && !isRowLocked ? (
                                   <select
                                     value={line.status === "I" ? "I" : "A"}
                                     onChange={(e) => handleLineChange(originalIndex, "status", e.target.value)}
@@ -2376,10 +2428,8 @@ export default function APM140Page() {
                                 ) : (
                                   <span
                                     className={cn(
-                                      "inline-block text-[11px] font-medium px-2 py-0.5 rounded-full border",
-                                      line.status === "I"
-                                        ? "bg-rose-50 text-rose-700 border-rose-300"
-                                        : "bg-emerald-50 text-emerald-700 border-emerald-300"
+                                      "inline-block text-[11px] font-bold px-2 py-0.5 rounded-full border",
+                                      "bg-red-50 text-red-700 border-red-300 dark:bg-red-950/40 dark:text-red-400"
                                     )}
                                   >
                                     {line.status === "I" ? "ยกเลิก" : "ปกติ"}

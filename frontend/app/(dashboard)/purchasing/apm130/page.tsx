@@ -2156,11 +2156,25 @@ export default function APM130Page() {
                               x => x.po_no === line.po_no && x.po_seq_no === line.po_seq_no
                             )
                             const targetIdx = origIdx >= 0 ? origIdx : idx
+                            const isRowLocked = isReadOnly || formStatus === "I" || line.status === "I"
 
                             return (
-                              <TableRow key={`rec-${line.po_no}-${line.po_seq_no}-${idx}`} className="divide-x divide-slate-100 dark:divide-slate-800/60 hover:bg-slate-50/50">
+                              <TableRow
+                                key={`rec-${line.po_no}-${line.po_seq_no}-${idx}`}
+                                className={cn(
+                                  "divide-x divide-slate-100 dark:divide-slate-800/60 hover:bg-slate-50/50",
+                                  isRowLocked && "bg-red-50/30 dark:bg-red-950/10"
+                                )}
+                              >
                                 {/* 1. ลำดับ */}
-                                <TableCell className="text-center font-mono font-medium text-slate-600 dark:text-slate-400 px-0.5 py-1 text-[11px]">
+                                <TableCell
+                                  className={cn(
+                                    "text-center font-mono px-0.5 py-1 text-[11px]",
+                                    isRowLocked
+                                      ? "text-red-700 dark:text-red-400 font-bold"
+                                      : "font-medium text-slate-600 dark:text-slate-400"
+                                  )}
+                                >
                                   {idx + 1}
                                 </TableCell>
 
@@ -2169,7 +2183,10 @@ export default function APM130Page() {
                                   <Input
                                     value={formatDocNo(line.po_no)}
                                     disabled
-                                    className="h-7 text-xs font-mono font-bold text-center px-1 w-full bg-slate-50 dark:bg-slate-800 text-red-700 dark:text-red-400 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                                    className={cn(
+                                      "h-7 text-xs font-mono font-bold text-center px-1 w-full bg-slate-50 dark:bg-slate-800 text-red-700 dark:text-red-400 [&:disabled]:[-webkit-text-fill-color:currentColor]",
+                                      isRowLocked && "bg-red-50/40 dark:bg-red-950/20 border-red-200 dark:border-red-900/50 cursor-not-allowed"
+                                    )}
                                   />
                                 </TableCell>
 
@@ -2178,7 +2195,10 @@ export default function APM130Page() {
                                   <Input
                                     value={line.item_code}
                                     disabled
-                                    className="h-7 text-xs font-mono font-bold text-center px-1 w-full bg-slate-50 dark:bg-slate-800 text-red-700 dark:text-red-400 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                                    className={cn(
+                                      "h-7 text-xs font-mono font-bold text-center px-1 w-full bg-slate-50 dark:bg-slate-800 text-red-700 dark:text-red-400 [&:disabled]:[-webkit-text-fill-color:currentColor]",
+                                      isRowLocked && "bg-red-50/40 dark:bg-red-950/20 border-red-200 dark:border-red-900/50 cursor-not-allowed"
+                                    )}
                                   />
                                 </TableCell>
 
@@ -2188,7 +2208,10 @@ export default function APM130Page() {
                                     value={line.item_name || ""}
                                     disabled
                                     title={line.item_name || ""}
-                                    className="h-7 text-xs font-bold px-1.5 w-full bg-slate-50 dark:bg-slate-800/60 border-slate-200 dark:border-slate-700 text-red-700 dark:text-red-400 truncate [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                                    className={cn(
+                                      "h-7 text-xs font-bold px-1.5 w-full bg-slate-50 dark:bg-slate-800/60 border-slate-200 dark:border-slate-700 text-red-700 dark:text-red-400 truncate [&:disabled]:[-webkit-text-fill-color:currentColor]",
+                                      isRowLocked && "bg-red-50/40 dark:bg-red-950/20 border-red-200 dark:border-red-900/50 cursor-not-allowed"
+                                    )}
                                   />
                                 </TableCell>
 
@@ -2197,7 +2220,10 @@ export default function APM130Page() {
                                   <Input
                                     value={line.color_code || ""}
                                     disabled
-                                    className="h-7 text-xs font-mono text-center px-0.5 w-full bg-slate-50 dark:bg-slate-800 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                                    className={cn(
+                                      "h-7 text-xs font-mono text-center px-0.5 w-full bg-slate-50 dark:bg-slate-800 [&:disabled]:[-webkit-text-fill-color:currentColor]",
+                                      isRowLocked && "bg-red-50/40 dark:bg-red-950/20 border-red-200 dark:border-red-900/50 cursor-not-allowed text-red-700 dark:text-red-400 font-bold"
+                                    )}
                                   />
                                 </TableCell>
 
@@ -2205,7 +2231,7 @@ export default function APM130Page() {
                                 <TableCell className="text-center px-1 py-1">
                                   <Input
                                     value={line.chassis_no || ""}
-                                    disabled={isReadOnly}
+                                    disabled={isRowLocked}
                                     maxLength={20}
                                     onChange={(e) => {
                                       const val = e.target.value
@@ -2213,7 +2239,7 @@ export default function APM130Page() {
                                     }}
                                     className={cn(
                                       "h-7 text-xs font-mono text-center px-1 w-full bg-white dark:bg-slate-800",
-                                      isReadOnly && "bg-slate-50 dark:bg-slate-800 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                                      isRowLocked && "bg-red-50/40 dark:bg-red-950/20 border-red-200 dark:border-red-900/50 cursor-not-allowed text-red-700 dark:text-red-400 font-bold [&:disabled]:[-webkit-text-fill-color:currentColor]"
                                     )}
                                   />
                                 </TableCell>
@@ -2223,12 +2249,20 @@ export default function APM130Page() {
                                   <Input
                                     value={line.engine_no || ""}
                                     disabled
-                                    className="h-7 text-xs font-mono text-center px-1 w-full bg-slate-50 dark:bg-slate-800 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                                    className={cn(
+                                      "h-7 text-xs font-mono text-center px-1 w-full bg-slate-50 dark:bg-slate-800 [&:disabled]:[-webkit-text-fill-color:currentColor]",
+                                      isRowLocked && "bg-red-50/40 dark:bg-red-950/20 border-red-200 dark:border-red-900/50 cursor-not-allowed text-red-700 dark:text-red-400 font-bold"
+                                    )}
                                   />
                                 </TableCell>
 
                                 {/* 8. ค้างรับ (#1) */}
-                                <TableCell className="text-right px-1 py-1 font-mono font-bold text-amber-600">
+                                <TableCell
+                                  className={cn(
+                                    "text-right px-1 py-1 font-mono font-bold",
+                                    isRowLocked ? "text-red-700 dark:text-red-400" : "text-amber-600"
+                                  )}
+                                >
                                   {line.balance_qty1 ?? line.balance_qty}
                                 </TableCell>
 
@@ -2239,7 +2273,7 @@ export default function APM130Page() {
                                     min={1}
                                     max={line.balance_qty1 ?? line.balance_qty}
                                     value={line.received_qty1 ?? line.received_qty}
-                                    disabled={isReadOnly}
+                                    disabled={isRowLocked}
                                     onFocus={(e) => e.target.select()}
                                     onChange={(e) => {
                                       const maxBal = line.balance_qty1 ?? line.balance_qty ?? 1
@@ -2259,7 +2293,7 @@ export default function APM130Page() {
                                     }}
                                     className={cn(
                                       "h-7 text-xs text-right font-mono font-bold px-1 w-full bg-white dark:bg-slate-800 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none",
-                                      isReadOnly && "bg-slate-50 dark:bg-slate-800 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                                      isRowLocked && "bg-red-50/40 dark:bg-red-950/20 border-red-200 dark:border-red-900/50 cursor-not-allowed text-red-700 dark:text-red-400 font-bold [&:disabled]:[-webkit-text-fill-color:currentColor]"
                                     )}
                                   />
                                 </TableCell>
@@ -2270,7 +2304,7 @@ export default function APM130Page() {
                                     type="number"
                                     min={0}
                                     value={line.received_qty2 ?? 0}
-                                    disabled={isReadOnly}
+                                    disabled={isRowLocked}
                                     onFocus={(e) => e.target.select()}
                                     onChange={(e) => {
                                       const val = Math.max(0, parseInt(e.target.value, 10) || 0)
@@ -2288,7 +2322,7 @@ export default function APM130Page() {
                                     }}
                                     className={cn(
                                       "h-7 text-xs text-right font-mono px-1 w-full bg-white dark:bg-slate-800 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none",
-                                      isReadOnly && "bg-slate-50 dark:bg-slate-800 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                                      isRowLocked && "bg-red-50/40 dark:bg-red-950/20 border-red-200 dark:border-red-900/50 cursor-not-allowed text-red-700 dark:text-red-400 font-bold [&:disabled]:[-webkit-text-fill-color:currentColor]"
                                     )}
                                   />
                                 </TableCell>
@@ -2298,7 +2332,7 @@ export default function APM130Page() {
                                   <Input
                                     type="text"
                                     value={line.unit_cost1_str ?? formatCost(line.unit_cost1 ?? line.unit_cost)}
-                                    disabled={isReadOnly}
+                                    disabled={isRowLocked}
                                     onFocus={(e) => e.target.select()}
                                     onChange={(e) => {
                                       const raw = e.target.value
@@ -2326,13 +2360,20 @@ export default function APM130Page() {
                                     }}
                                     className={cn(
                                       "h-7 text-xs text-right font-mono font-bold px-1.5 w-full bg-white dark:bg-slate-800",
-                                      isReadOnly && "bg-slate-50 dark:bg-slate-800 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                                      isRowLocked && "bg-red-50/40 dark:bg-red-950/20 border-red-200 dark:border-red-900/50 cursor-not-allowed text-red-700 dark:text-red-400 font-bold [&:disabled]:[-webkit-text-fill-color:currentColor]"
                                     )}
                                   />
                                 </TableCell>
 
                                 {/* 12. จำนวนเงิน (บาท) */}
-                                <TableCell className="text-right font-mono tabular-nums font-bold text-slate-900 dark:text-slate-100 px-1.5 py-1 whitespace-nowrap text-xs">
+                                <TableCell
+                                  className={cn(
+                                    "text-right font-mono tabular-nums font-bold px-1.5 py-1 whitespace-nowrap text-xs",
+                                    isRowLocked
+                                      ? "text-red-700 dark:text-red-400 font-bold"
+                                      : "text-slate-900 dark:text-slate-100"
+                                  )}
+                                >
                                   {formatCurrency(line.adjusted_amount || ((line.received_qty1 ?? line.received_qty) * (line.unit_cost1 ?? line.unit_cost)))}
                                 </TableCell>
 
@@ -2340,7 +2381,7 @@ export default function APM130Page() {
                                 <TableCell className="text-left px-1 py-1">
                                   <Input
                                     value={line.note || ""}
-                                    disabled={isReadOnly}
+                                    disabled={isRowLocked}
                                     maxLength={25}
                                     onChange={(e) => {
                                       const val = e.target.value
@@ -2348,7 +2389,7 @@ export default function APM130Page() {
                                     }}
                                     className={cn(
                                       "h-7 text-xs px-1.5 w-full bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100",
-                                      isReadOnly && "bg-slate-50 dark:bg-slate-800 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                                      isRowLocked && "bg-red-50/40 dark:bg-red-950/20 border-red-200 dark:border-red-900/50 cursor-not-allowed text-red-700 dark:text-red-400 font-bold [&:disabled]:[-webkit-text-fill-color:currentColor]"
                                     )}
                                   />
                                 </TableCell>
@@ -2356,11 +2397,19 @@ export default function APM130Page() {
                                 {/* 14. สถานะ */}
                                 <TableCell className="text-center px-1 py-1">
                                   {formStatus === "I" || line.status === "I" ? (
-                                    <Badge variant="destructive" className="text-[10px] px-2 py-0.5 bg-rose-50 text-rose-700 border-rose-300 font-medium rounded-full border">
+                                    <Badge variant="destructive" className="text-[10px] px-2 py-0.5 bg-rose-50 text-rose-700 border-rose-300 font-bold rounded-full border">
                                       ยกเลิก
                                     </Badge>
                                   ) : (
-                                    <Badge variant="outline" className="text-[10px] px-2 py-0.5 bg-emerald-50 text-emerald-700 border-emerald-300 font-medium rounded-full border">
+                                    <Badge
+                                      variant="outline"
+                                      className={cn(
+                                        "text-[10px] px-2 py-0.5 rounded-full border",
+                                        isRowLocked
+                                          ? "bg-red-50 text-red-700 border-red-300 dark:bg-red-950/40 dark:text-red-400 font-bold"
+                                          : "bg-emerald-50 text-emerald-700 border-emerald-300 font-medium"
+                                      )}
+                                    >
                                       ปกติ
                                     </Badge>
                                   )}
