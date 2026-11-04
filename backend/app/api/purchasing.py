@@ -1731,8 +1731,16 @@ def list_apm130_receipts(
                 ROUND(COALESCE(m4."UC1OM4", 0) * COALESCE(m4."QR1OM4", 0), 2) AS line_uc1_total,
                 COALESCE(TRIM(pt1."STSPT1"), 'A') AS pt1_status,
                 COALESCE(TRIM(pt1."PUPPT1"), 'Y') AS pt1_pup,
+                COALESCE(pt1."QR1PT1", m4."QR1OM4", 0) AS rec_qr1,
+                COALESCE(pt1."QR2PT1", m4."QR2OM4", 0) AS rec_qr2,
                 COALESCE(TRIM(p."STKPM1"), 'N') AS stk_flag,
+                im."ITNIM1" AS im_exists,
                 COALESCE(TRIM(im."STSIM1"), 'A') AS im_status,
+                COALESCE(im."QT1IM1", 0) AS im_qt1,
+                COALESCE(im."QT2IM1", 0) AS im_qt2,
+                COALESCE(TRIM(pv.pv_vup), 'N') AS pv_vup,
+                COALESCE(pv.pv_vpr, 0) AS pv_vpr,
+                COALESCE(pv.pv_vdn, 0) AS pv_vdn,
                 ym.ym_amt,
                 ym.ym_bal,
                 ym.ym_avb
@@ -1752,6 +1760,19 @@ def list_apm130_receipts(
              AND TRIM(im."SERIM1") = TRIM(m4."SEROM4")
              AND TRIM(im."WHSIM1") = TRIM(m4."TWHOM4")
             LEFT JOIN iszdta."BIKCDE" dp ON TRIM(dp."CIDCDE") = 'DP' AND TRIM(dp."CNOCDE") = TRIM(m4."DEPOM4")
+            LEFT JOIN LATERAL (
+                SELECT 
+                    pv1."VUPPV1" AS pv_vup,
+                    pv1."VPRPV1" AS pv_vpr,
+                    pv1."VDNPV1" AS pv_vdn
+                FROM iszdta."BIKPV1" pv1
+                WHERE TRIM(pv1."CMPPV1") = TRIM(m4."CMPOM4")
+                  AND TRIM(pv1."VNOPV1") = TRIM(m4."VNOOM4")
+                  AND TRIM(pv1."RNOPV1") = TRIM(m4."RNOOM4")
+                  AND COALESCE(TRIM(pv1."STSPV1"), 'A') != 'I'
+                ORDER BY pv1."RDTPV1" DESC
+                LIMIT 1
+            ) pv ON TRUE
             LEFT JOIN LATERAL (
                 SELECT 
                     COALESCE(y."AMTYM1", 0) AS ym_amt,
@@ -1823,21 +1844,28 @@ def list_apm130_receipts(
                 MAX(vat_type) AS vat_type,
                 MAX(vat_flag) AS vat_flag,
                 CASE 
+                    -- ขั้นตั้งต้น: BIKPT1 / BIKOM4 ต้องปกติ ('A') และเป็นใบรับอ้าง PO (PUPPT1 = 'Y')
                     WHEN BOOL_OR(TRIM("STSOM4") = 'I' OR pt1_status = 'I' OR pt1_pup = 'N') THEN FALSE
-                    WHEN MAX(ym_amt) IS NOT NULL AND (ABS(MAX(ym_amt) - MAX(ym_bal)) > 0.01 OR ABS(MAX(ym_amt) - MAX(ym_avb)) > 0.01) THEN FALSE
-                    WHEN BOOL_OR(stk_flag = 'Y' AND im_status != 'A') THEN FALSE
+                    -- เงื่อนไขที่ 1: เบิกอนุมัติจ่าย / ตัดจ่ายแล้วใน BIKYM1 (AMTYM1 ≠ AVBYM1 หรือ AMTYM1 ≠ BALYM1)
+                    WHEN MAX(ym_amt) IS NOT NULL AND (ABS(MAX(ym_amt) - MAX(ym_avb)) > 0.01 OR ABS(MAX(ym_amt) - MAX(ym_bal)) > 0.01) THEN FALSE
+                    -- เงื่อนไขที่ 2: สินค้าควบคุมสต็อก (STKPM1 = 'Y') แต่ Stock ไม่พอคืนกลับ (QR1PT1 + QR2PT1 > QT1IM1 + QT2IM1)
+                    WHEN BOOL_OR(stk_flag = 'Y' AND im_exists IS NOT NULL AND (im_status != 'A' OR (rec_qr1 + rec_qr2) > (im_qt1 + im_qt2))) THEN FALSE
+                    -- เงื่อนไขที่ 3: ภาษีซื้อถูกยื่นไปแล้วใน BIKPV1 (VUPPV1 = 'Y' หรือ VPRPV1 ≠ 0 หรือ VDNPV1 ≠ 0)
+                    WHEN BOOL_OR(pv_vup = 'Y' OR pv_vpr != 0 OR pv_vdn != 0) THEN FALSE
                     ELSE TRUE
                 END AS is_editable,
                 CASE 
                     WHEN BOOL_OR(TRIM("STSOM4") = 'I' OR pt1_status = 'I' OR pt1_pup = 'N') THEN FALSE
-                    WHEN MAX(ym_amt) IS NOT NULL AND (ABS(MAX(ym_amt) - MAX(ym_bal)) > 0.01 OR ABS(MAX(ym_amt) - MAX(ym_avb)) > 0.01) THEN FALSE
-                    WHEN BOOL_OR(stk_flag = 'Y' AND im_status != 'A') THEN FALSE
+                    WHEN MAX(ym_amt) IS NOT NULL AND (ABS(MAX(ym_amt) - MAX(ym_avb)) > 0.01 OR ABS(MAX(ym_amt) - MAX(ym_bal)) > 0.01) THEN FALSE
+                    WHEN BOOL_OR(stk_flag = 'Y' AND im_exists IS NOT NULL AND (im_status != 'A' OR (rec_qr1 + rec_qr2) > (im_qt1 + im_qt2))) THEN FALSE
+                    WHEN BOOL_OR(pv_vup = 'Y' OR pv_vpr != 0 OR pv_vdn != 0) THEN FALSE
                     ELSE TRUE
                 END AS is_cancellable,
                 CASE 
                     WHEN BOOL_OR(TRIM("STSOM4") = 'I' OR pt1_status = 'I') THEN 'CANCELLED'
-                    WHEN MAX(ym_amt) IS NOT NULL AND (ABS(MAX(ym_amt) - MAX(ym_bal)) > 0.01 OR ABS(MAX(ym_amt) - MAX(ym_avb)) > 0.01) THEN 'SETTLED'
-                    WHEN BOOL_OR(stk_flag = 'Y' AND im_status != 'A') THEN 'STOCK_LOCKED'
+                    WHEN MAX(ym_amt) IS NOT NULL AND (ABS(MAX(ym_amt) - MAX(ym_avb)) > 0.01 OR ABS(MAX(ym_amt) - MAX(ym_bal)) > 0.01) THEN 'SETTLED'
+                    WHEN BOOL_OR(stk_flag = 'Y' AND im_exists IS NOT NULL AND (im_status != 'A' OR (rec_qr1 + rec_qr2) > (im_qt1 + im_qt2))) THEN 'STOCK_LOCKED'
+                    WHEN BOOL_OR(pv_vup = 'Y' OR pv_vpr != 0 OR pv_vdn != 0) THEN 'TAX_FILED'
                     ELSE 'OPEN'
                 END AS ap_status
             FROM calculated_lines
@@ -2192,17 +2220,20 @@ def get_apm130_receipt_detail(
         amt_y = float(ym_row["amt"] or 0.0)
         bal_y = float(ym_row["bal"] or 0.0)
         avb_y = float(ym_row["avb"] or 0.0)
-        if abs(amt_y - bal_y) > 0.01 or abs(amt_y - avb_y) > 0.01:
+        if abs(amt_y - avb_y) > 0.01 or abs(amt_y - bal_y) > 0.01:
             is_editable = False
             ap_status = "SETTLED"
-            lock_reason = "ใบรับสินค้านี้ถูกนำไปตั้งเบิกอนุมัติจ่ายหรือตัดจ่ายชำระหนี้แล้ว (BIKYM1: AMTYM1 <> BALYM1 / AVBYM1)"
+            lock_reason = "ใบรับสินค้านี้ถูกนำไปตั้งเบิกอนุมัติจ่ายหรือตัดจ่ายชำระหนี้แล้ว (BIKYM1: AMTYM1 ≠ AVBYM1)"
 
-    # Also check BIKPM1 (STKPM1 = 'Y') & BIKIM1 (STSIM1 = 'A') per AS/400 CHKVAL lines 1361-1386
+    # เงื่อนไขที่ 2: ตรวจสอบ BIKPM1 (STKPM1 = 'Y') -> BIKIM1 (QR1PT1 + QR2PT1 <= QT1IM1 + QT2IM1)
     if is_editable:
         for it in items:
             sql_im = text("""
                 SELECT COALESCE(TRIM(p."STKPM1"), 'N') AS stk_flag,
-                       COALESCE(TRIM(im."STSIM1"), 'A') AS im_status
+                       im."ITNIM1" AS im_exists,
+                       COALESCE(TRIM(im."STSIM1"), 'A') AS im_status,
+                       COALESCE(im."QT1IM1", 0) AS qt1,
+                       COALESCE(im."QT2IM1", 0) AS qt2
                 FROM iszdta."BIKPM1" p
                 LEFT JOIN iszdta."BIKIM1" im
                   ON TRIM(im."CMPIM1") = :cmp
@@ -2220,11 +2251,38 @@ def get_apm130_receipt_detail(
                 "ser": str(it.get("chassis_no", "")).strip(),
                 "whs": str(it.get("warehouse_code", "")).strip(),
             }).mappings().first()
-            if im_row and im_row["stk_flag"] == "Y" and im_row["im_status"] != "A":
-                is_editable = False
-                ap_status = "STOCK_LOCKED"
-                lock_reason = f"สินค้าควบคุมสต็อก ({it.get('item_code')}) ไม่อยู่ในสถานะปกติในคลังสินค้า (BIKIM1: STSIM1 <> 'A')"
-                break
+            if im_row and im_row["stk_flag"] == "Y" and im_row["im_exists"] is not None:
+                rec_qty_total = float(it.get("received_qty1") or it.get("received_qty") or 0) + float(it.get("received_qty2") or 0)
+                stk_qty_total = float(im_row["qt1"] or 0) + float(im_row["qt2"] or 0)
+                if im_row["im_status"] != "A" or rec_qty_total > stk_qty_total:
+                    is_editable = False
+                    ap_status = "STOCK_LOCKED"
+                    lock_reason = f"สินค้าควบคุมสต็อก ({it.get('item_code')}) มีสต็อกคงเหลือไม่พอคืนกลับ (รับ {rec_qty_total:g} > คงเหลือ {stk_qty_total:g} ใน BIKIM1)"
+                    break
+
+    # เงื่อนไขที่ 3: ตรวจสอบภาษีซื้อถูกยื่นไปแล้วใน BIKPV1 (VUPPV1 = 'Y' / VPRPV1 != 0 / VDNPV1 != 0)
+    if is_editable:
+        sql_pv = text("""
+            SELECT COALESCE(TRIM("VUPPV1"), 'N') AS vup,
+                   COALESCE("VPRPV1", 0) AS vpr,
+                   COALESCE("VDNPV1", 0) AS vdn
+            FROM iszdta."BIKPV1"
+            WHERE TRIM("CMPPV1") = :cmp
+              AND TRIM("VNOPV1") = :vno
+              AND TRIM("RNOPV1") = :rno
+              AND COALESCE(TRIM("STSPV1"), 'A') != 'I'
+            ORDER BY "RDTPV1" DESC
+            LIMIT 1
+        """)
+        pv_row = db.execute(sql_pv, {
+            "cmp": str(first.get("company_code", "99")).strip(),
+            "vno": str(first.get("vendor_code", "")).strip(),
+            "rno": str(first.get("invoice_no", "")).strip(),
+        }).mappings().first()
+        if pv_row and (pv_row["vup"] == "Y" or float(pv_row["vpr"] or 0) != 0 or float(pv_row["vdn"] or 0) != 0):
+            is_editable = False
+            ap_status = "TAX_FILED"
+            lock_reason = "ใบรับสินค้านี้ถูกยื่นภาษีซื้อไปแล้ว (BIKPV1: VUPPV1 = 'Y')"
 
     # Fetch G/L distribution from iszdta."GSKGT1"
     gl_dcd = "405" if str(first.get("doc_code", "")).strip() == "611" else "404"
@@ -4831,11 +4889,42 @@ def list_apm140_receipts(
                 MAX(COALESCE(pt1."VPCPT1", 7.0)) AS vat_rate,
                 MAX(COALESCE(pt1."VAMPT1", 0.0)) AS max_vam,
                 MAX(TRIM(pt1."NTEPT1")) AS notes,
-                MAX(TRIM(pt1."USRPT1")) AS created_by
+                MAX(TRIM(pt1."USRPT1")) AS created_by,
+                BOOL_OR(
+                    COALESCE(TRIM(p."STKPM1"), 'N') = 'Y'
+                    AND im."ITNIM1" IS NOT NULL
+                    AND (
+                        COALESCE(TRIM(im."STSIM1"), 'A') != 'A'
+                        OR (COALESCE(pt1."QR1PT1", 0) + COALESCE(pt1."QR2PT1", 0)) > (COALESCE(im."QT1IM1", 0) + COALESCE(im."QT2IM1", 0))
+                    )
+                ) AS has_stock_shortage,
+                BOOL_OR(
+                    COALESCE(TRIM(pv."VUPPV1"), 'N') = 'Y'
+                    OR COALESCE(pv."VPRPV1", 0) != 0
+                    OR COALESCE(pv."VDNPV1", 0) != 0
+                ) AS has_tax_filed
             FROM iszdta."BIKPT1" pt1
             LEFT JOIN iszdta."BIKVM1" v ON TRIM(pt1."VNOPT1") = TRIM(v."VNOVM1")
             LEFT JOIN iszdta."BIKPM1" p ON TRIM(pt1."PRDPT1") = TRIM(p."ITNPM1")
             LEFT JOIN iszdta."BIKCDE" dp ON TRIM(dp."CIDCDE") = 'DP' AND TRIM(dp."CNOCDE") = TRIM(pt1."DEPPT1")
+            LEFT JOIN iszdta."BIKIM1" im
+                ON TRIM(im."CMPIM1") = TRIM(pt1."CMPPT1")
+                AND TRIM(im."ITNIM1") = TRIM(pt1."PRDPT1")
+                AND TRIM(COALESCE(im."COLIM1", '')) = TRIM(COALESCE(pt1."COLPT1", ''))
+                AND TRIM(COALESCE(im."SERIM1", '')) = TRIM(COALESCE(pt1."SERPT1", ''))
+                AND TRIM(COALESCE(im."WHSIM1", '')) = TRIM(COALESCE(NULLIF(TRIM(pt1."TWHPT1"), ''), NULLIF(TRIM(pt1."FWHPT1"), ''), 'W00'))
+            LEFT JOIN LATERAL (
+                SELECT pv1."VUPPV1", pv1."VPRPV1", pv1."VDNPV1"
+                FROM iszdta."BIKPV1" pv1
+                WHERE TRIM(pv1."CMPPV1") = TRIM(pt1."CMPPT1")
+                  AND TRIM(pv1."VNOPV1") = TRIM(pt1."VNOPT1")
+                  AND (
+                      (TRIM(COALESCE(pt1."RNOPT1", '')) != '' AND TRIM(pv1."RNOPV1") = TRIM(pt1."RNOPT1"))
+                      OR pv1."DNOPV1" = pt1."DNOPT1"
+                  )
+                ORDER BY CASE WHEN COALESCE(TRIM(pv1."STSPV1"), 'A') != 'I' THEN 0 ELSE 1 END, pv1."RDTPV1" DESC
+                LIMIT 1
+            ) pv ON TRUE
             WHERE {where_clause}
             GROUP BY TRIM(pt1."CMPPT1"), TRIM(pt1."BRNPT1"), TRIM(pt1."DCDPT1"), pt1."DNOPT1"
         ),
@@ -4851,6 +4940,8 @@ def list_apm140_receipts(
                         ABS(ym_lat.ym_amt - ym_lat.ym_bal) > 0.01
                         OR ABS(ym_lat.ym_amt - ym_lat.ym_avb) > 0.01
                     ) THEN FALSE
+                    WHEN COALESCE(d.has_stock_shortage, FALSE) = TRUE THEN FALSE
+                    WHEN COALESCE(d.has_tax_filed, FALSE) = TRUE THEN FALSE
                     ELSE TRUE
                 END AS is_editable,
                 CASE
@@ -4859,6 +4950,8 @@ def list_apm140_receipts(
                         ABS(ym_lat.ym_amt - ym_lat.ym_bal) > 0.01
                         OR ABS(ym_lat.ym_amt - ym_lat.ym_avb) > 0.01
                     ) THEN FALSE
+                    WHEN COALESCE(d.has_stock_shortage, FALSE) = TRUE THEN FALSE
+                    WHEN COALESCE(d.has_tax_filed, FALSE) = TRUE THEN FALSE
                     ELSE TRUE
                 END AS is_cancellable,
                 CASE
@@ -4867,6 +4960,8 @@ def list_apm140_receipts(
                         ABS(ym_lat.ym_amt - ym_lat.ym_bal) > 0.01
                         OR ABS(ym_lat.ym_amt - ym_lat.ym_avb) > 0.01
                     ) THEN 'SETTLED'
+                    WHEN COALESCE(d.has_stock_shortage, FALSE) = TRUE THEN 'STOCK_LOCKED'
+                    WHEN COALESCE(d.has_tax_filed, FALSE) = TRUE THEN 'TAX_LOCKED'
                     ELSE 'OPEN'
                 END AS ap_status
             FROM doc_summary d
@@ -5165,18 +5260,96 @@ def get_apm140_receipt_detail(
         is_cancellable = False
         ap_status = "CANCELLED"
         lock_reason = "เอกสารใบรับสินค้านี้ถูกยกเลิกไปแล้ว (สถานะ: ยกเลิก)"
-    elif ym_row is not None:
+    elif ym_row is not None and (
+        abs(float(ym_row["ym_amt"]) - float(ym_row["ym_bal"])) > 0.01
+        or abs(float(ym_row["ym_amt"]) - float(ym_row["ym_avb"])) > 0.01
+    ):
         ym_amt = float(ym_row["ym_amt"])
         ym_bal = float(ym_row["ym_bal"])
         ym_avb = float(ym_row["ym_avb"])
-        if abs(ym_amt - ym_bal) > 0.01 or abs(ym_amt - ym_avb) > 0.01:
+        is_editable = False
+        is_cancellable = False
+        ap_status = "SETTLED"
+        lock_reason = (
+            f"เอกสารถูกนำไปเบิกอนุมัติจ่ายหรือตัดจ่ายในระบบเจ้าหนี้แล้ว (BIKYM1: AMTYM1 ≠ AVBYM1) "
+            f"(ยอดตั้งหนี้ {ym_amt:,.2f} บาท / คงเหลือ {ym_bal:,.2f} บาท / พร้อมตั้งเบิก {ym_avb:,.2f} บาท)"
+        )
+    else:
+        # Condition 2: Stock shortage check (STKPM1 = 'Y' -> QR1PT1 + QR2PT1 <= QT1IM1 + QT2IM1)
+        stk_check = db.execute(text("""
+            SELECT
+                TRIM(pt1."PRDPT1") AS item_code,
+                TRIM(COALESCE(pt1."SERPT1", '')) AS ser_no,
+                (COALESCE(pt1."QR1PT1", 0) + COALESCE(pt1."QR2PT1", 0)) AS rec_qty,
+                (COALESCE(im."QT1IM1", 0) + COALESCE(im."QT2IM1", 0)) AS stk_qty
+            FROM iszdta."BIKPT1" pt1
+            INNER JOIN iszdta."BIKPM1" p ON TRIM(p."ITNPM1") = TRIM(pt1."PRDPT1")
+            INNER JOIN iszdta."BIKIM1" im
+                ON TRIM(im."CMPIM1") = TRIM(pt1."CMPPT1")
+                AND TRIM(im."ITNIM1") = TRIM(pt1."PRDPT1")
+                AND TRIM(COALESCE(im."COLIM1", '')) = TRIM(COALESCE(pt1."COLPT1", ''))
+                AND TRIM(COALESCE(im."SERIM1", '')) = TRIM(COALESCE(pt1."SERPT1", ''))
+                AND TRIM(COALESCE(im."WHSIM1", '')) = TRIM(COALESCE(NULLIF(TRIM(pt1."TWHPT1"), ''), NULLIF(TRIM(pt1."FWHPT1"), ''), 'W00'))
+            WHERE TRIM(pt1."CMPPT1") = :cmp
+              AND TRIM(pt1."BRNPT1") = :brn
+              AND TRIM(pt1."DCDPT1") = :dcd
+              AND pt1."DNOPT1" = :dno
+              AND COALESCE(TRIM(p."STKPM1"), 'N') = 'Y'
+              AND (
+                  COALESCE(TRIM(im."STSIM1"), 'A') != 'A'
+                  OR (COALESCE(pt1."QR1PT1", 0) + COALESCE(pt1."QR2PT1", 0)) > (COALESCE(im."QT1IM1", 0) + COALESCE(im."QT2IM1", 0))
+              )
+            LIMIT 1
+        """), {
+            "cmp": first["company_code"],
+            "brn": first["branch_code"],
+            "dcd": first["doc_code"],
+            "dno": receipt_no,
+        }).mappings().first()
+
+        if stk_check is not None:
             is_editable = False
             is_cancellable = False
-            ap_status = "SETTLED"
+            ap_status = "STOCK_LOCKED"
             lock_reason = (
-                f"เอกสารถูกนำไปตั้งเบิกหรือตัดจ่ายในระบบเจ้าหนี้แล้ว "
-                f"(ยอดตั้งหนี้ {ym_amt:,.2f} บาท / คงเหลือ {ym_bal:,.2f} บาท / พร้อมตั้งเบิก {ym_avb:,.2f} บาท)"
+                f"สต็อกไม่พอคืนกลับ (BIKPM1 STKPM1='Y': QR1PT1+QR2PT1 > QT1IM1+QT2IM1 สำหรับสินค้า {stk_check['item_code']} "
+                f"รับเข้า {float(stk_check['rec_qty']):,.0f} / คงเหลือในคลัง {float(stk_check['stk_qty']):,.0f})"
             )
+        else:
+            # Condition 3: Tax filed check (BIKPV1: VUPPV1 = 'Y' or VPRPV1 != 0 or VDNPV1 != 0)
+            pv_check = db.execute(text("""
+                SELECT
+                    COALESCE(TRIM("VUPPV1"), 'N') AS vup,
+                    COALESCE("VPRPV1", 0) AS vpr,
+                    COALESCE("VDNPV1", 0) AS vdn
+                FROM iszdta."BIKPV1"
+                WHERE TRIM("CMPPV1") = :cmp
+                  AND TRIM("VNOPV1") = :vno
+                  AND (
+                      (:rno != '' AND TRIM("RNOPV1") = :rno)
+                      OR "DNOPV1" = :dno
+                  )
+                  AND (
+                      COALESCE(TRIM("VUPPV1"), 'N') = 'Y'
+                      OR COALESCE("VPRPV1", 0) != 0
+                      OR COALESCE("VDNPV1", 0) != 0
+                  )
+                LIMIT 1
+            """), {
+                "cmp": first["company_code"],
+                "vno": first["vendor_code"],
+                "rno": (first["tax_invoice_no"] or "").strip(),
+                "dno": receipt_no,
+            }).mappings().first()
+
+            if pv_check is not None:
+                is_editable = False
+                is_cancellable = False
+                ap_status = "TAX_LOCKED"
+                lock_reason = (
+                    f"ภาษีซื้อของใบรับนี้ถูกยื่นภาษีไปแล้วในระบบบัญชี (BIKPV1: VUPPV1='{pv_check['vup']}', "
+                    f"งวดภาษี {pv_check['vpr']}, เลขที่ใบสำคัญภาษี {pv_check['vdn']})"
+                )
 
     # Load G/L Entries from GSKGT1 (Book 405 for 611, Book 404 for 614)
     gl_dcd = "405" if first["doc_code"] == "611" else "404"
