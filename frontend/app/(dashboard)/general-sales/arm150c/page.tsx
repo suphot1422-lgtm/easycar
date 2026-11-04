@@ -42,13 +42,28 @@ import {
   Package,
   Receipt,
 } from "lucide-react"
-import { formatCurrency, cn, as400SortCompare, thaiBahtText } from "@/lib/utils"
+import { formatCurrency, formatDocNo, cn, as400SortCompare, thaiBahtText } from "@/lib/utils"
 import { exportReportToExcel } from "@/lib/report-exporter"
 import { printElement } from "@/lib/print-utils"
 import { AS400DatePicker } from "@/components/ui/as400-date-picker"
 
 // AGENTS.md Rule: PAGE_SIZE = 10 according to AS/400 screen standard
 const PAGE_SIZE = 10
+
+function getTodayAS400Date(): string {
+  const d = new Date()
+  const dd = String(d.getDate()).padStart(2, "0")
+  const mm = String(d.getMonth() + 1).padStart(2, "0")
+  const yy = String(d.getFullYear()).slice(-2)
+  return `${dd}/${mm}/${yy}`
+}
+
+function getFirstDayOfMonthAS400Date(): string {
+  const d = new Date()
+  const mm = String(d.getMonth() + 1).padStart(2, "0")
+  const yy = String(d.getFullYear()).slice(-2)
+  return `01/${mm}/${yy}`
+}
 
 interface MasterCreditNoteRow {
   status: string
@@ -154,8 +169,8 @@ export default function ARM150CPage() {
   const [branchFilter, setBranchFilter] = useState("00")
   const [depFilter, setDepFilter] = useState("ALL")
   const [docTypeFilter, setDocTypeFilter] = useState("ALL") // ALL | CREDIT_ONLY | DEBIT_ONLY
-  const [dateFrom, setDateFrom] = useState("")
-  const [dateTo, setDateTo] = useState("")
+  const [dateFrom, setDateFrom] = useState(getFirstDayOfMonthAS400Date)
+  const [dateTo, setDateTo] = useState(getTodayAS400Date)
   const [statusFilter, setStatusFilter] = useState("ALL") // ALL | A | I
   const [actionMode, setActionMode] = useState<"ALL" | "REPRINT" | "CANCEL">("ALL")
   const [searchTerm, setSearchTerm] = useState("")
@@ -1245,9 +1260,9 @@ export default function ARM150CPage() {
                   onChange={(e) => setStatusFilter(e.target.value)}
                   className="h-8 w-full rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2 text-xs font-medium text-slate-800 dark:text-slate-200"
                 >
-                  <option value="ALL">ทั้งหมด (All)</option>
-                  <option value="A">ปกติ (Active)</option>
-                  <option value="I">ยกเลิก (Cancelled)</option>
+                  <option value="ALL">ทั้งหมด</option>
+                  <option value="A">ปกติ</option>
+                  <option value="I">ยกเลิก</option>
                 </select>
               </div>
 
@@ -1328,7 +1343,7 @@ export default function ARM150CPage() {
                   {loading ? (
                     <TableRow>
                       <TableCell colSpan={10} className="h-56 text-center text-xs text-slate-500">
-                        กำลังโหลดข้อมูลใบลดหนี้/ใบเพิ่มหนี้จากฐานข้อมูล AS/400 (BIKAM2 / BIKAM1)...
+                        กำลังโหลดข้อมูลใบลดหนี้/ใบเพิ่มหนี้...
                       </TableCell>
                     </TableRow>
                   ) : error ? (
@@ -1404,7 +1419,7 @@ export default function ARM150CPage() {
 
                           {/* #4: Document Number */}
                           <TableCell className="text-center font-mono font-bold text-blue-700 dark:text-blue-400 py-2">
-                            {row.doc_no}
+                            {formatDocNo(row.doc_no)}
                           </TableCell>
 
                           {/* #5: Document Date */}
@@ -1416,7 +1431,7 @@ export default function ARM150CPage() {
                           <TableCell className="text-center font-mono text-slate-800 dark:text-slate-200 py-2">
                             {row.ref_doc_no ? (
                               <span className="font-semibold text-slate-800 dark:text-slate-200">
-                                {row.ref_doc_no}
+                                {formatDocNo(row.ref_doc_no)}
                               </span>
                             ) : (
                               <span className="text-slate-400">-</span>
@@ -1594,7 +1609,7 @@ export default function ARM150CPage() {
               <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100">
                 {formMode === "create"
                   ? "บันทึกออกใบลดหนี้ / ใบเพิ่มหนี้ตามใบกำกับภาษีใหม่"
-                  : `รายละเอียด${wDocType === "15" ? "ใบลดหนี้" : "ใบเพิ่มหนี้"} #${wDocNo}`}
+                  : `รายละเอียด${wDocType === "15" ? "ใบลดหนี้" : "ใบเพิ่มหนี้"} #${formatDocNo(wDocNo)}`}
               </h2>
               <Badge variant="outline" className="font-mono text-[11px]">
                 [ARM150C]
@@ -1665,7 +1680,7 @@ export default function ARM150CPage() {
               <div className="flex items-center gap-2">
                 <Building2 className="w-4 h-4 text-blue-600" />
                 <span className="text-xs font-bold text-slate-900 dark:text-slate-100">
-                  1. ข้อมูลหัวเอกสารและเงื่อนไขใบลดหนี้/เพิ่มหนี้ (Header & Conditions)
+                  1. ข้อมูลหัวข้อเอกสารและเงื่อนไขใบลดหนี้/เพิ่มหนี้
                 </span>
               </div>
               <div className="flex items-center gap-2">
@@ -1736,7 +1751,7 @@ export default function ARM150CPage() {
                 <Input
                   disabled
                   value="99 — บ.ระยองอีซูซุเซลส์ จก."
-                  className="h-8 text-xs font-bold text-red-700 dark:text-red-400 [&:disabled]:[-webkit-text-fill-color:currentColor] bg-slate-50"
+                  className="h-8 text-xs font-bold text-red-700 dark:text-red-400 disabled:opacity-100 [&:disabled]:[-webkit-text-fill-color:currentColor] bg-slate-50"
                 />
               </div>
 
@@ -1747,7 +1762,7 @@ export default function ARM150CPage() {
                 <Input
                   disabled
                   value="00 — สำนักงานใหญ่"
-                  className="h-8 text-xs font-bold text-red-700 dark:text-red-400 [&:disabled]:[-webkit-text-fill-color:currentColor] bg-slate-50"
+                  className="h-8 text-xs font-bold text-red-700 dark:text-red-400 disabled:opacity-100 [&:disabled]:[-webkit-text-fill-color:currentColor] bg-slate-50"
                 />
               </div>
 
@@ -1757,8 +1772,8 @@ export default function ARM150CPage() {
                 </label>
                 <Input
                   disabled
-                  value={wDocNo}
-                  className="h-8 text-xs font-mono font-bold text-red-700 dark:text-red-400 [&:disabled]:[-webkit-text-fill-color:currentColor] bg-slate-50"
+                  value={wDocNo ? formatDocNo(wDocNo) : ""}
+                  className="h-8 text-xs font-mono font-bold text-red-700 dark:text-red-400 disabled:opacity-100 [&:disabled]:[-webkit-text-fill-color:currentColor] bg-slate-50"
                 />
               </div>
 
@@ -1883,7 +1898,7 @@ export default function ARM150CPage() {
             <div className="space-y-1.5 pt-1">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400">
-                  สาเหตุและหมายเหตุการออกใบลดหนี้/เพิ่มหนี้ (Reason & Remarks)
+                  สาเหตุและหมายเหตุการออกใบลดหนี้/เพิ่มหนี้
                 </label>
                 {formMode === "create" && (
                   <div className="flex flex-wrap items-center gap-1">
@@ -1932,7 +1947,7 @@ export default function ARM150CPage() {
               <div className="flex items-center gap-2">
                 <Package className="w-4 h-4 text-emerald-600" />
                 <span className="text-xs font-bold text-slate-900 dark:text-slate-100">
-                  2. รายการสินค้าที่รับคืน / ปรับปรุงราคา (SCRDA1 — Product Return & Price Adjustment Lines)
+                  2. รายการสินค้าที่รับคืน / ปรับปรุงราคา
                 </span>
                 <Badge variant="outline" className="text-[11px]">
                   {wLineItems.length} รายการ
@@ -2082,7 +2097,7 @@ export default function ARM150CPage() {
               <div className="flex items-center gap-2">
                 <Calculator className="w-4 h-4 text-indigo-600" />
                 <span className="text-xs font-bold text-slate-900 dark:text-slate-100">
-                  3. ตารางตัดยอดใบกำกับภาษีคงค้างของลูกค้า (SCRDA2 — Invoice Balance Allocation / BIKAM2)
+                  3. ตารางตัดยอดใบกำกับภาษีคงค้างของลูกค้า
                 </span>
                 <Badge variant="outline" className="text-[11px]">
                   {wAllocations.length} ใบกำกับ
@@ -2139,7 +2154,7 @@ export default function ARM150CPage() {
                       <TableCell colSpan={7} className="h-20 text-center text-xs text-slate-500">
                         {wCustomerCode
                           ? "ไม่พบใบกำกับภาษีคงค้าง หรือยังไม่ได้เลือกใบกำกับภาษีอ้างอิง"
-                          : "กรุณาเลือกลูกค้าหรือใบกำกับภาษีอ้างอิงเพื่อแสดงตารางตัดยอดหนี้ (SCRDA2)"}
+                          : "กรุณาเลือกลูกค้าหรือใบกำกับภาษีอ้างอิงเพื่อแสดงตารางตัดยอดหนี้"}
                       </TableCell>
                     </TableRow>
                   ) : (
@@ -2154,7 +2169,7 @@ export default function ARM150CPage() {
                           </Badge>
                         </TableCell>
                         <TableCell className="text-center font-mono font-bold text-blue-700 dark:text-blue-400">
-                          {alloc.invoice_no}
+                          {formatDocNo(alloc.invoice_no)}
                         </TableCell>
                         <TableCell className="text-center font-mono">
                           {alloc.invoice_date_formatted}
@@ -2214,7 +2229,7 @@ export default function ARM150CPage() {
                 </div>
                 <div className="px-3 py-1.5 rounded-lg border border-indigo-200 dark:border-indigo-800 bg-indigo-50/50 text-right min-w-[140px]">
                   <div className="text-[10px] text-indigo-600 font-medium">
-                    รวมยอดตัดใบกำกับ (SCRDA2)
+                    รวมยอดตัดใบกำกับ
                   </div>
                   <div className="font-mono font-bold text-sm text-indigo-700 dark:text-indigo-300">
                     {formatCurrency(totalAllocatedAmount)}
@@ -2340,12 +2355,12 @@ export default function ARM150CPage() {
             {wAllocations.length > 0 && (
               <div className="border border-slate-300 rounded p-2.5 space-y-1">
                 <div className="font-bold text-[11px]">
-                  รายการใบกำกับภาษีที่นำมาตัดยอด (SCRDA2 / BIKAM2):
+                  รายการใบกำกับภาษีที่นำมาตัดยอด:
                 </div>
                 {wAllocations.map((a, idx) => (
                   <div key={idx} className="flex justify-between font-mono text-[11px]">
                     <span>
-                      ใบกำกับเลขที่ #{a.invoice_no} (วันที่ {a.invoice_date_formatted})
+                      ใบกำกับเลขที่ #{formatDocNo(a.invoice_no)} (วันที่ {a.invoice_date_formatted})
                     </span>
                     <span>
                       ยอดเดิม {formatCurrency(a.before_balance)} | ปรับปรุง{" "}
@@ -2386,10 +2401,10 @@ export default function ARM150CPage() {
           <DialogHeader>
             <DialogTitle className="text-base text-rose-600 flex items-center gap-2">
               <AlertCircle className="w-5 h-5" />
-              ยืนยันการยกเลิกใบลดหนี้/เพิ่มหนี้ #{wDocNo}
+              ยืนยันการยกเลิกใบลดหนี้/เพิ่มหนี้ #{formatDocNo(wDocNo)}
             </DialogTitle>
             <DialogDescription className="text-xs text-slate-600">
-              ระบบจะทำการปรับสถานะเอกสารเป็น ยกเลิก (I) และคืนยอดคงเหลือกลับเข้าใบกำกับภาษีอ้างอิงใน BIKAM1 ทันที
+              ระบบจะทำการปรับสถานะเอกสารเป็น ยกเลิก และคืนยอดคงเหลือกลับเข้าใบกำกับภาษีอ้างอิงทันที
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-2 py-2">
@@ -2429,7 +2444,7 @@ export default function ARM150CPage() {
         <DialogContent className="max-w-2xl bg-white text-slate-900">
           <DialogHeader>
             <DialogTitle className="text-sm font-bold">
-              ค้นหารหัสลูกค้า / ลูกหนี้ (BIKCM1 Lookup)
+              ค้นหารหัสลูกค้า / ลูกหนี้ (F4)
             </DialogTitle>
           </DialogHeader>
           <div className="flex gap-2">
@@ -2488,7 +2503,7 @@ export default function ARM150CPage() {
         <DialogContent className="max-w-3xl bg-white text-slate-900">
           <DialogHeader>
             <DialogTitle className="text-sm font-bold">
-              เลือกใบกำกับภาษีอ้างอิง (BIKAM1 Sales Tax Invoices)
+              เลือกใบกำกับภาษีอ้างอิง (F4)
             </DialogTitle>
           </DialogHeader>
           <div className="flex gap-2">
@@ -2566,7 +2581,7 @@ export default function ARM150CPage() {
         <DialogContent className="max-w-2xl bg-white text-slate-900">
           <DialogHeader>
             <DialogTitle className="text-sm font-bold">
-              เลือกรหัสสินค้า / อะไหล่ (BIKPM1 Product Lookup)
+              เลือกรหัสสินค้า / อะไหล่ (F4)
             </DialogTitle>
           </DialogHeader>
           <Input

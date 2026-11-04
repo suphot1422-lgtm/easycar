@@ -39,7 +39,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
-import { formatCurrency, cn, thaiBahtText } from "@/lib/utils"
+import { formatCurrency, formatDocNo, cn, thaiBahtText } from "@/lib/utils"
 import { exportReportToExcel } from "@/lib/report-exporter"
 import { AS400DatePicker, parseAS400Date } from "@/components/ui/as400-date-picker"
 import { printElement } from "@/lib/print-utils"
@@ -145,6 +145,13 @@ function getTodayAS400Date(): string {
   return `${dd}/${mm}/${yy}`
 }
 
+function getFirstDayOfMonthAS400Date(): string {
+  const d = new Date()
+  const mm = String(d.getMonth() + 1).padStart(2, "0")
+  const yy = String(d.getFullYear()).slice(-2)
+  return `01/${mm}/${yy}`
+}
+
 function calculateDueDate(dateStr: string, days: number): string {
   if (!dateStr) return ""
   const parts = parseAS400Date(dateStr)
@@ -191,8 +198,8 @@ export default function ARM110CPage() {
   const [filterBranch, setFilterBranch] = useState("00")
   const [departmentFilter, setDepartmentFilter] = useState("ALL")
   const [filterDocCode, setFilterDocCode] = useState("101")
-  const [dateFrom, setDateFrom] = useState("")
-  const [dateTo, setDateTo] = useState("")
+  const [dateFrom, setDateFrom] = useState(getFirstDayOfMonthAS400Date)
+  const [dateTo, setDateTo] = useState(getTodayAS400Date)
   const [soStatusFilter, setSoStatusFilter] = useState("ALL")
   const [searchQuery, setSearchQuery] = useState("")
   const [departments, setDepartments] = useState<DepartmentItem[]>(DEFAULT_DEPARTMENTS)
@@ -220,7 +227,7 @@ export default function ARM110CPage() {
   const [formWarehouse, setFormWarehouse] = useState("MKS")
   const [formDeliveryMethod, setFormDeliveryMethod] = useState("L") // L = รถบรรทุก, S = เรือ, A = อากาศ
   const [formPartialShipment, setFormPartialShipment] = useState("Y")
-  const [formSalesmanCode, setFormSalesmanCode] = useState("1001")
+  const [formSalesmanCode, setFormSalesmanCode] = useState("")
   const [formRefNote, setFormRefNote] = useState("")
   const [formEntryUser, setFormEntryUser] = useState("Admin")
   const [formItems, setFormItems] = useState<OrderLineItem[]>([makeEmptyLine(1)])
@@ -342,7 +349,7 @@ export default function ARM110CPage() {
     setFormWarehouse("MKS")
     setFormDeliveryMethod("L")
     setFormPartialShipment("Y")
-    setFormSalesmanCode("1001")
+    setFormSalesmanCode("")
     setFormRefNote("")
     setFormEntryUser("Admin")
     setFormItems([makeEmptyLine(1)])
@@ -836,30 +843,6 @@ export default function ARM110CPage() {
                 </div>
               </div>
             </div>
-
-            {/* Quick-Filter Status Pills */}
-            <div className="flex flex-wrap items-center gap-1.5">
-              {[
-                { key: "ALL", label: "ทั้งหมด" },
-                { key: "EDITABLE", label: "ค้างส่ง / แก้ไขได้" },
-                { key: "APPROVED", label: "อนุมัติรอส่ง" },
-                { key: "DELIVERED", label: "ส่งของแล้ว (ล็อก)" },
-              ].map((pill) => (
-                <button
-                  key={pill.key}
-                  type="button"
-                  onClick={() => setSoStatusFilter(pill.key)}
-                  className={cn(
-                    "px-2.5 py-1 rounded-full text-[11px] font-semibold border transition-colors cursor-pointer",
-                    soStatusFilter === pill.key
-                      ? "bg-blue-600 text-white border-blue-600 shadow-xs"
-                      : "bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-blue-50 hover:text-blue-700"
-                  )}
-                >
-                  {pill.label}
-                </button>
-              ))}
-            </div>
           </div>
 
           {/* 2-Row Filter Bar (APM110 Gold Standard) */}
@@ -873,7 +856,7 @@ export default function ARM110CPage() {
                   onChange={(e) => setFilterCompany(e.target.value)}
                   className="flex-1 h-7 bg-background border border-border rounded px-2 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-red-500"
                 >
-                  <option value="99">99 บ.ระยองอีซูซุเซลส์ จก.</option>
+                  <option value="99">99 — บ.ระยองอีซูซุเซลส์ จก.</option>
                   <option value="ALL">ทุกบริษัท (ALL)</option>
                 </select>
               </div>
@@ -1054,7 +1037,7 @@ export default function ARM110CPage() {
                         </TableCell>
 
                         <TableCell className="text-center font-mono font-bold text-red-700 dark:text-red-400">
-                          {ord.order_no}
+                          {formatDocNo(ord.order_no)}
                         </TableCell>
 
                         <TableCell className="text-center font-mono text-slate-700 dark:text-slate-300">
@@ -1230,9 +1213,9 @@ export default function ARM110CPage() {
             <div className="flex items-center gap-2">
               <span className="text-sm font-bold text-slate-900 dark:text-slate-100">
                 {isReadOnly
-                  ? `ดูรายละเอียดใบคำสั่งซื้อลูกค้า #${editingOrderNo || nextOrderNoPreview}`
+                  ? `ดูรายละเอียดใบคำสั่งซื้อลูกค้า #${formatDocNo(editingOrderNo || nextOrderNoPreview)}`
                   : isEditMode && editingOrderNo
-                  ? `แก้ไขข้อมูลใบคำสั่งซื้อลูกค้า #${editingOrderNo}`
+                  ? `แก้ไขข้อมูลใบคำสั่งซื้อลูกค้า #${formatDocNo(editingOrderNo)}`
                   : "บันทึกข้อมูลใบคำสั่งซื้อลูกค้าใหม่ (Sales Order Entry)"}
               </span>
               <span className="text-xs text-slate-500 font-mono">[ARM110C]</span>
@@ -1241,19 +1224,19 @@ export default function ARM110CPage() {
                   variant="outline"
                   className="text-[11px] font-bold text-red-700 dark:text-red-400 bg-red-50 dark:bg-red-950/40 border-red-300"
                 >
-                  ส่งของแล้ว / แก้ไขไม่ได้ (No Active)
+                  ส่งของแล้ว / แก้ไขไม่ได้
                 </Badge>
               )}
             </div>
           </div>
 
-          {/* Card 1: ข้อมูลหัวเอกสารและเงื่อนไขการสั่งขาย (SCRN03 & SCRN05) */}
+          {/* Card 1: ข้อมูลหัวข้อเอกสารและเงื่อนไขการสั่งขาย */}
           <div className="px-3 sm:px-4 pt-2 pb-1 shrink-0">
             <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg shadow-xs p-3 space-y-2 text-xs">
               <div className="flex items-center justify-between pb-1.5 border-b border-slate-200 dark:border-slate-800">
                 <div className="font-bold text-slate-800 dark:text-slate-200 flex items-center gap-2">
                   <Building2 className="w-4 h-4 text-blue-600" />
-                  <span>1. ข้อมูลหัวเอกสารและเงื่อนไขการสั่งขาย (SCRN03 / SCRN05)</span>
+                  <span>1. ข้อมูลหัวข้อเอกสารและเงื่อนไขการสั่งขาย</span>
                 </div>
                 <div className="flex items-center gap-2">
                   <Badge
@@ -1272,7 +1255,7 @@ export default function ARM110CPage() {
                   <Input
                     disabled
                     value="101 — ใบคำสั่งซื้อลูกค้า"
-                    className="h-7 text-xs font-semibold bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                    className="h-7 text-xs font-bold bg-slate-50 dark:bg-slate-800 text-red-700 dark:text-red-400 disabled:opacity-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
                   />
                 </div>
 
@@ -1281,7 +1264,7 @@ export default function ARM110CPage() {
                   <Input
                     disabled
                     value="99 — บ.ระยองอีซูซุเซลส์ จก."
-                    className="h-7 text-xs bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                    className="h-7 text-xs font-bold bg-slate-50 dark:bg-slate-800 text-red-700 dark:text-red-400 disabled:opacity-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
                   />
                 </div>
 
@@ -1290,7 +1273,7 @@ export default function ARM110CPage() {
                   <Input
                     disabled
                     value="00 — สำนักงานใหญ่"
-                    className="h-7 text-xs bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                    className="h-7 text-xs font-bold bg-slate-50 dark:bg-slate-800 text-red-700 dark:text-red-400 disabled:opacity-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
                   />
                 </div>
 
@@ -1301,8 +1284,8 @@ export default function ARM110CPage() {
                     disabled={isReadOnly}
                     onChange={(e) => setFormDepartmentCode(e.target.value)}
                     className={cn(
-                      "h-7 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded px-2 text-xs text-slate-900 dark:text-slate-100",
-                      isReadOnly && "bg-slate-50 cursor-not-allowed text-red-700 font-bold"
+                      "h-7 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded px-2 text-xs text-slate-900 dark:text-slate-100 disabled:opacity-100",
+                      isReadOnly && "bg-slate-50 cursor-not-allowed text-red-700 dark:text-red-400 font-bold"
                     )}
                   >
                     {departments.map((d) => (
@@ -1317,8 +1300,12 @@ export default function ARM110CPage() {
                   <label className="font-medium text-slate-600 dark:text-slate-400">เลขที่เอกสาร</label>
                   <Input
                     disabled
-                    value={editingOrderNo || nextOrderNoPreview || "(รันเลขอัตโนมัติ)"}
-                    className="h-7 text-xs font-mono font-bold text-red-700 dark:text-red-400 bg-slate-50 dark:bg-slate-800 border-slate-300 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                    value={
+                      editingOrderNo || nextOrderNoPreview
+                        ? formatDocNo(editingOrderNo || nextOrderNoPreview)
+                        : "(รันเลขอัตโนมัติ)"
+                    }
+                    className="h-7 text-xs font-mono font-bold text-red-700 dark:text-red-400 bg-slate-50 dark:bg-slate-800 border-slate-300 disabled:opacity-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
                   />
                 </div>
 
@@ -1329,7 +1316,7 @@ export default function ARM110CPage() {
                     disabled={isReadOnly}
                     onChange={(v) => {
                       setFormDate(v)
-                      setFormEtdDate(calculateDueDate(v, formCreditDays))
+                      setFormEtdDate(calculateDueDate(v, formPaymentType === "S" ? 0 : formCreditDays))
                       if (!isEditMode) fetchNextDocNo(formCompanyCode, formBranchCode, v)
                     }}
                     className="text-xs"
@@ -1371,14 +1358,14 @@ export default function ARM110CPage() {
                         }
                       }}
                       className={cn(
-                        "h-7 w-28 text-xs font-mono font-bold uppercase bg-white dark:bg-slate-800",
+                        "h-7 w-28 text-xs font-mono font-bold uppercase bg-white dark:bg-slate-800 disabled:opacity-100",
                         isReadOnly && "text-red-700 dark:text-red-400 bg-slate-50 [&:disabled]:[-webkit-text-fill-color:currentColor]"
                       )}
                     />
                     <Input
                       disabled
                       value={formCustomerName}
-                      className="h-7 flex-1 text-xs font-bold text-red-700 dark:text-red-400 bg-slate-50 dark:bg-slate-800 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                      className="h-7 flex-1 text-xs font-bold text-red-700 dark:text-red-400 bg-slate-50 dark:bg-slate-800 disabled:opacity-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
                     />
                   </div>
                 </div>
@@ -1388,8 +1375,18 @@ export default function ARM110CPage() {
                   <select
                     value={formPaymentType}
                     disabled={isReadOnly}
-                    onChange={(e) => setFormPaymentType(e.target.value)}
-                    className="h-7 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded px-2 text-xs"
+                    onChange={(e) => {
+                      const pt = e.target.value
+                      setFormPaymentType(pt)
+                      if (pt === "S") {
+                        setFormCreditDays(0)
+                        setFormEtdDate(formDate)
+                      } else if (formCreditDays === 0) {
+                        setFormCreditDays(30)
+                        setFormEtdDate(calculateDueDate(formDate, 30))
+                      }
+                    }}
+                    className="h-7 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded px-2 text-xs disabled:opacity-100"
                   >
                     <option value="C">C — เงินเชื่อ (Credit)</option>
                     <option value="S">S — เงินสด (Cash)</option>
@@ -1400,15 +1397,19 @@ export default function ARM110CPage() {
                   <label className="font-medium text-slate-600 dark:text-slate-400">เงื่อนไขชำระ (วัน)</label>
                   <Input
                     type="number"
-                    disabled={isReadOnly}
-                    value={formCreditDays}
+                    disabled={isReadOnly || formPaymentType === "S"}
+                    value={formPaymentType === "S" ? 0 : formCreditDays}
                     onFocus={(e) => e.target.select()}
                     onChange={(e) => {
                       const val = parseInt(e.target.value) || 0
                       setFormCreditDays(val)
                       setFormEtdDate(calculateDueDate(formDate, val))
                     }}
-                    className="h-7 text-xs font-mono text-right bg-white dark:bg-slate-800"
+                    className={cn(
+                      "h-7 text-xs font-mono text-right bg-white dark:bg-slate-800 disabled:opacity-100",
+                      (isReadOnly || formPaymentType === "S") &&
+                        "text-red-700 dark:text-red-400 font-bold bg-slate-50 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                    )}
                   />
                 </div>
 
@@ -1428,7 +1429,7 @@ export default function ARM110CPage() {
                     value={formVatType}
                     disabled={isReadOnly}
                     onChange={(e) => setFormVatType(e.target.value as "I" | "E" | "N")}
-                    className="h-7 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded px-2 text-xs font-medium"
+                    className="h-7 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded px-2 text-xs font-medium disabled:opacity-100"
                   >
                     <option value="E">แยกภาษีมูลค่าเพิ่ม (Exclude)</option>
                     <option value="I">รวมภาษีมูลค่าเพิ่ม (Include)</option>
@@ -1446,7 +1447,7 @@ export default function ARM110CPage() {
                     disabled={isReadOnly}
                     value={formWarehouse}
                     onChange={(e) => setFormWarehouse(e.target.value.toUpperCase())}
-                    className="h-7 text-xs font-mono uppercase bg-white dark:bg-slate-800"
+                    className="h-7 text-xs font-mono uppercase bg-white dark:bg-slate-800 disabled:opacity-100"
                   />
                 </div>
 
@@ -1456,7 +1457,7 @@ export default function ARM110CPage() {
                     value={formDeliveryMethod}
                     disabled={isReadOnly}
                     onChange={(e) => setFormDeliveryMethod(e.target.value)}
-                    className="h-7 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded px-2 text-xs"
+                    className="h-7 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded px-2 text-xs disabled:opacity-100"
                   >
                     <option value="L">L — รถยนต์ขนส่ง (Land)</option>
                     <option value="S">S — ทางเรือ (Sea)</option>
@@ -1471,34 +1472,34 @@ export default function ARM110CPage() {
                     disabled={isReadOnly}
                     value={formSalesmanCode}
                     onChange={(e) => setFormSalesmanCode(e.target.value)}
-                    className="h-7 text-xs font-mono bg-white dark:bg-slate-800"
+                    className="h-7 text-xs font-mono bg-white dark:bg-slate-800 disabled:opacity-100"
                   />
                 </div>
 
                 <div className="md:col-span-3 flex flex-col gap-0.5">
                   <label className="font-medium text-slate-600 dark:text-slate-400">
-                    หมายเหตุ (Note Description)
+                    หมายเหตุ
                   </label>
                   <Input
                     maxLength={30}
                     disabled={isReadOnly}
                     value={formRefNote}
                     onChange={(e) => setFormRefNote(e.target.value)}
-                    className="h-7 text-xs bg-white dark:bg-slate-800"
+                    className="h-7 text-xs bg-white dark:bg-slate-800 disabled:opacity-100"
                   />
                 </div>
               </div>
             </div>
           </div>
 
-          {/* Card 2: รายการสินค้าในใบสั่งขาย (BIKOM1 / BIKOT1) */}
+          {/* Card 2: รายการสินค้าในใบสั่งขาย */}
           <div className="flex-1 min-h-0 flex flex-col px-3 sm:px-4 pb-2">
             <div className="flex-1 min-h-0 flex flex-col bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg shadow-xs overflow-hidden">
               <div className="px-4 py-2 bg-slate-50 dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 flex flex-wrap items-center justify-between gap-3 text-xs shrink-0">
                 <div className="flex items-center gap-2">
                   <ShoppingCart className="w-4 h-4 text-blue-600" />
                   <span className="font-bold text-slate-800 dark:text-slate-200">
-                    2. รายการสินค้าในใบสั่งขาย (Items in Sales Order — BIKOT1)
+                    2. รายการสินค้าในใบสั่งขาย
                   </span>
                   <Badge variant="outline" className="font-mono text-xs">
                     {formItems.length} รายการ
@@ -1601,7 +1602,7 @@ export default function ARM110CPage() {
                             <Input
                               disabled
                               value={item.product_name}
-                              className="h-7 text-xs font-bold text-red-700 dark:text-red-400 bg-slate-50 dark:bg-slate-800 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                              className="h-7 text-xs font-bold text-red-700 dark:text-red-400 bg-slate-50 dark:bg-slate-800 disabled:opacity-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
                             />
                           </TableCell>
 
@@ -1613,7 +1614,7 @@ export default function ARM110CPage() {
                               onChange={(e) =>
                                 handleUpdateItemLine(item.id, "color_code", e.target.value.toUpperCase())
                               }
-                              className="h-7 text-xs font-mono text-center uppercase bg-white dark:bg-slate-800"
+                              className="h-7 text-xs font-mono text-center uppercase bg-white dark:bg-slate-800 disabled:opacity-100"
                             />
                           </TableCell>
 
@@ -1625,7 +1626,7 @@ export default function ARM110CPage() {
                               onChange={(e) =>
                                 handleUpdateItemLine(item.id, "warehouse", e.target.value.toUpperCase())
                               }
-                              className="h-7 text-xs font-mono text-center uppercase bg-white dark:bg-slate-800"
+                              className="h-7 text-xs font-mono text-center uppercase bg-white dark:bg-slate-800 disabled:opacity-100"
                             />
                           </TableCell>
 
@@ -1644,7 +1645,7 @@ export default function ARM110CPage() {
                                 )
                               }
                               className={cn(
-                                "h-7 text-xs font-mono font-bold text-right bg-white dark:bg-slate-800",
+                                "h-7 text-xs font-mono font-bold text-right bg-white dark:bg-slate-800 disabled:opacity-100",
                                 isRowLocked &&
                                   "text-red-700 dark:text-red-400 [&:disabled]:[-webkit-text-fill-color:currentColor]"
                               )}
@@ -1655,7 +1656,7 @@ export default function ARM110CPage() {
                             <Input
                               disabled
                               value={item.balance_qty}
-                              className="h-7 text-xs font-mono font-bold text-right text-red-700 dark:text-red-400 bg-slate-50 dark:bg-slate-800 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                              className="h-7 text-xs font-mono font-bold text-right text-red-700 dark:text-red-400 bg-slate-50 dark:bg-slate-800 disabled:opacity-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
                             />
                           </TableCell>
 
@@ -1675,7 +1676,7 @@ export default function ARM110CPage() {
                                 handleUpdateItemLine(item.id, "unit_price", num, formatPriceInput(num))
                               }}
                               className={cn(
-                                "h-7 text-xs font-mono font-bold text-right bg-white dark:bg-slate-800",
+                                "h-7 text-xs font-mono font-bold text-right bg-white dark:bg-slate-800 disabled:opacity-100",
                                 isRowLocked &&
                                   "text-red-700 dark:text-red-400 [&:disabled]:[-webkit-text-fill-color:currentColor]"
                               )}
@@ -1697,7 +1698,7 @@ export default function ARM110CPage() {
                                   parseFloat(e.target.value) || 0
                                 )
                               }
-                              className="h-7 text-xs font-mono text-right bg-white dark:bg-slate-800"
+                              className="h-7 text-xs font-mono text-right bg-white dark:bg-slate-800 disabled:opacity-100"
                             />
                           </TableCell>
 
@@ -1718,7 +1719,7 @@ export default function ARM110CPage() {
                               disabled={isRowLocked}
                               value={item.note}
                               onChange={(e) => handleUpdateItemLine(item.id, "note", e.target.value)}
-                              className="h-7 text-xs bg-white dark:bg-slate-800"
+                              className="h-7 text-xs bg-white dark:bg-slate-800 disabled:opacity-100"
                             />
                           </TableCell>
 
@@ -1728,7 +1729,7 @@ export default function ARM110CPage() {
                               disabled={isRowLocked}
                               onChange={(e) => handleUpdateItemLine(item.id, "status", e.target.value)}
                               className={cn(
-                                "h-7 text-xs font-semibold rounded border px-1.5 w-full",
+                                "h-7 text-xs font-semibold rounded border px-1.5 w-full disabled:opacity-100",
                                 item.status === "I"
                                   ? "bg-rose-50 text-rose-700 border-rose-300"
                                   : "bg-emerald-50 text-emerald-700 border-emerald-300"
@@ -1821,7 +1822,7 @@ export default function ARM110CPage() {
             </Button>
 
             <div className="text-[11px] text-muted-foreground font-mono hidden sm:block">
-              Entry User : {formEntryUser} : {formDate} | Status : {isReadOnly ? "ส่งของแล้ว (Locked)" : "ปกติ (Active)"}
+              ผู้บันทึก : {formEntryUser} ({formDate}) | สถานะ : {isReadOnly ? "ส่งของแล้ว" : "ปกติ"}
             </div>
 
             <div className="flex items-center gap-2">
@@ -1837,26 +1838,28 @@ export default function ARM110CPage() {
                 </Button>
               )}
               {!isReadOnly && (
-                <Button
-                  type="button"
-                  size="sm"
-                  disabled={submittingOrder}
-                  onClick={handleSaveSalesOrder}
-                  className="h-7 text-xs px-3 bg-blue-600 hover:bg-blue-700 text-white gap-1 font-medium"
-                >
-                  <Check className="w-3.5 h-3.5" />
-                  {submittingOrder ? "กำลังบันทึก..." : "บันทึก"}
-                </Button>
+                <>
+                  <Button
+                    type="button"
+                    size="sm"
+                    disabled={submittingOrder}
+                    onClick={handleSaveSalesOrder}
+                    className="h-7 text-xs px-3 bg-blue-600 hover:bg-blue-700 text-white gap-1 font-medium"
+                  >
+                    <Check className="w-3.5 h-3.5" />
+                    {submittingOrder ? "กำลังบันทึก..." : "บันทึก"}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setViewMode("list")}
+                    className="h-7 text-xs border-slate-300"
+                  >
+                    ยกเลิก
+                  </Button>
+                </>
               )}
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => setViewMode("list")}
-                className="h-7 text-xs border-slate-300"
-              >
-                ยกเลิก
-              </Button>
               <Button
                 type="button"
                 variant="outline"
@@ -1883,7 +1886,7 @@ export default function ARM110CPage() {
                 <FileText className="h-4 w-4 text-blue-600" />
                 แบบพิมพ์ใบคำสั่งซื้อจากลูกค้าเลขที่:{" "}
                 <strong className="font-mono text-blue-700 text-base">
-                  {selectedOrder?.header?.ORDOM1}
+                  {formatDocNo(selectedOrder?.header?.ORDOM1)}
                 </strong>
                 <Badge variant="outline" className="font-mono text-[10px]">
                   ARM110P
@@ -1897,7 +1900,7 @@ export default function ARM110CPage() {
                   onClick={() =>
                     printElement(
                       "printable-area",
-                      `ใบคำสั่งซื้อจากลูกค้า - เลขที่ ${selectedOrder?.header?.ORDOM1}`
+                      `ใบคำสั่งซื้อจากลูกค้า - เลขที่ ${formatDocNo(selectedOrder?.header?.ORDOM1)}`
                     )
                   }
                 >
@@ -1939,7 +1942,7 @@ export default function ARM110CPage() {
                   <div className="space-y-1">
                     <div>
                       <span className="inline-block w-24 text-slate-600">เลขที่คำสั่งซื้อ:</span>
-                      <strong className="font-mono text-blue-800">{selectedOrder.header?.ORDOM1}</strong>
+                      <strong className="font-mono text-blue-800">{formatDocNo(selectedOrder.header?.ORDOM1)}</strong>
                     </div>
                     <div>
                       <span className="inline-block w-24 text-slate-600">วันที่สั่งซื้อ:</span>
@@ -2025,7 +2028,7 @@ export default function ARM110CPage() {
         </DialogContent>
       </Dialog>
 
-      {/* ── Customer F4 Search Dialog (SFLCNO) ── */}
+      {/* ── Customer F4 Search Dialog ── */}
       <Dialog open={customerLookupOpen} onOpenChange={setCustomerLookupOpen}>
         <DialogContent
           showClose={false}
@@ -2033,8 +2036,7 @@ export default function ARM110CPage() {
         >
           <DialogHeader className="pb-2 border-b shrink-0">
             <DialogTitle className="text-sm font-semibold flex items-center justify-between">
-              <span>ค้นหาและเลือกลูกค้า (Customer Lookup - F4)</span>
-              <Badge className="font-mono text-xs">SFLCNO</Badge>
+              <span>ค้นหาและเลือกลูกค้า (F4)</span>
             </DialogTitle>
           </DialogHeader>
           <div className="space-y-3 py-2 text-xs flex-1 overflow-hidden flex flex-col">
@@ -2079,10 +2081,15 @@ export default function ARM110CPage() {
               </Table>
             </div>
           </div>
+          <div className="flex justify-end pt-2 border-t">
+            <Button variant="outline" size="sm" className="h-7 text-xs" onClick={() => setCustomerLookupOpen(false)}>
+              ปิดหน้าต่าง (Esc)
+            </Button>
+          </div>
         </DialogContent>
       </Dialog>
 
-      {/* ── Product F4 Search Dialog (SFLPRD) ── */}
+      {/* ── Product F4 Search Dialog ── */}
       <Dialog open={productLookupOpen} onOpenChange={setProductLookupOpen}>
         <DialogContent
           showClose={false}
@@ -2090,8 +2097,7 @@ export default function ARM110CPage() {
         >
           <DialogHeader className="pb-2 border-b shrink-0">
             <DialogTitle className="text-sm font-semibold flex items-center justify-between">
-              <span>ค้นหาและเลือกสินค้า (Product Lookup - F4)</span>
-              <Badge className="font-mono text-xs">SFLPRD</Badge>
+              <span>ค้นหาและเลือกสินค้า (F4)</span>
             </DialogTitle>
           </DialogHeader>
           <div className="space-y-3 py-2 text-xs flex-1 overflow-hidden flex flex-col">
@@ -2137,6 +2143,11 @@ export default function ARM110CPage() {
                 </TableBody>
               </Table>
             </div>
+          </div>
+          <div className="flex justify-end pt-2 border-t">
+            <Button variant="outline" size="sm" className="h-7 text-xs" onClick={() => setProductLookupOpen(false)}>
+              ปิดหน้าต่าง (Esc)
+            </Button>
           </div>
         </DialogContent>
       </Dialog>

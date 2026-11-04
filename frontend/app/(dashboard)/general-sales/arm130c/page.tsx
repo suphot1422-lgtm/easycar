@@ -37,7 +37,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
-import { formatCurrency, cn, thaiBahtText } from "@/lib/utils"
+import { formatCurrency, formatDocNo, cn, thaiBahtText } from "@/lib/utils"
 import { printElement } from "@/lib/print-utils"
 import { AS400DatePicker } from "@/components/ui/as400-date-picker"
 
@@ -100,6 +100,13 @@ function getTodayAS400Date(): string {
   return `${dd}/${mm}/${yy}`
 }
 
+function getFirstDayOfMonthAS400Date(): string {
+  const d = new Date()
+  const mm = String(d.getMonth() + 1).padStart(2, "0")
+  const yy = String(d.getFullYear()).slice(-2)
+  return `01/${mm}/${yy}`
+}
+
 export default function ARM130CPage() {
   const router = useRouter()
 
@@ -115,8 +122,8 @@ export default function ARM130CPage() {
   const [filterBranch, setFilterBranch] = useState("00")
   const [departmentFilter, setDepartmentFilter] = useState("ALL")
   const [docTypeFilter, setDocTypeFilter] = useState("ALL")
-  const [dateFrom, setDateFrom] = useState("")
-  const [dateTo, setDateTo] = useState("")
+  const [dateFrom, setDateFrom] = useState(getFirstDayOfMonthAS400Date)
+  const [dateTo, setDateTo] = useState(getTodayAS400Date)
   const [invStatusFilter, setInvStatusFilter] = useState("ALL") // ALL, EDITABLE, PAID, CANCELLED
   const [actionModeFilter, setActionModeFilter] = useState<"EDIT_VIEW" | "REPRINT" | "CANCEL">("EDIT_VIEW")
   const [searchQuery, setSearchQuery] = useState("")
@@ -728,30 +735,6 @@ export default function ARM130CPage() {
                 </div>
               </div>
             </div>
-
-            {/* Quick-Filter AR Status Pills */}
-            <div className="flex flex-wrap items-center gap-1.5">
-              {[
-                { key: "ALL", label: "ทั้งหมด" },
-                { key: "EDITABLE", label: "แก้ไข/ยกเลิกได้" },
-                { key: "PAID", label: "รับชำระแล้ว (ล็อก)" },
-                { key: "CANCELLED", label: "ยกเลิกแล้ว" },
-              ].map((pill) => (
-                <button
-                  key={pill.key}
-                  type="button"
-                  onClick={() => setInvStatusFilter(pill.key)}
-                  className={cn(
-                    "px-2.5 py-1 rounded-full text-[11px] font-semibold border transition-colors cursor-pointer",
-                    invStatusFilter === pill.key
-                      ? "bg-blue-600 text-white border-blue-600 shadow-xs"
-                      : "bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-blue-50 hover:text-blue-700"
-                  )}
-                >
-                  {pill.label}
-                </button>
-              ))}
-            </div>
           </div>
 
           {/* 2-Row Filter Panel (APM130 Gold Standard) */}
@@ -951,7 +934,7 @@ export default function ARM130CPage() {
                         </TableCell>
 
                         <TableCell className="text-center font-mono font-bold text-blue-700 dark:text-blue-400">
-                          {inv.doc_no}
+                          {formatDocNo(inv.doc_no)}
                         </TableCell>
 
                         <TableCell className="text-center font-mono">
@@ -959,7 +942,7 @@ export default function ARM130CPage() {
                         </TableCell>
 
                         <TableCell className="text-center font-mono font-bold text-slate-900 dark:text-slate-100">
-                          {inv.order_no || inv.ref_order_no || "-"}
+                          {inv.order_no || inv.ref_order_no ? formatDocNo(inv.order_no || inv.ref_order_no) : "-"}
                         </TableCell>
 
                         <TableCell className="text-center font-mono text-slate-600">
@@ -1153,9 +1136,9 @@ export default function ARM130CPage() {
             <div className="flex items-center gap-2">
               <span className="text-sm font-bold text-slate-900 dark:text-slate-100">
                 {isReadOnly
-                  ? `ดูรายละเอียดใบส่งของ/ใบกำกับอ้าง SO #${editingDocNo}`
+                  ? `ดูรายละเอียดใบส่งของ/ใบกำกับอ้าง SO #${formatDocNo(editingDocNo)}`
                   : isEditMode && editingDocNo
-                  ? `แก้ไขใบส่งของ/ใบกำกับอ้าง SO #${editingDocNo}`
+                  ? `แก้ไขใบส่งของ/ใบกำกับอ้าง SO #${formatDocNo(editingDocNo)}`
                   : "ออกใบส่งของ/ใบกำกับภาษีอ้างใบคำสั่งซื้อใหม่ (SO Delivery Entry)"}
               </span>
               <span className="text-xs text-slate-500 font-mono">[ARM130C]</span>
@@ -1164,7 +1147,7 @@ export default function ARM130CPage() {
                   variant="outline"
                   className="text-[11px] font-bold text-red-700 bg-red-50 border-red-300"
                 >
-                  รับชำระแล้ว / แก้ไขไม่ได้ (No Active)
+                  รับชำระแล้ว / แก้ไขไม่ได้
                 </Badge>
               )}
             </div>
@@ -1175,22 +1158,22 @@ export default function ARM130CPage() {
                 onClick={() => handleOpenPendingSOLookup()}
                 className="h-7 text-xs px-3 bg-indigo-600 hover:bg-indigo-700 text-white gap-1.5 font-semibold"
               >
-                <PackageCheck className="w-3.5 h-3.5" /> ดึงใบสั่งขายค้างส่ง (OM1SFL - F4)
+                <PackageCheck className="w-3.5 h-3.5" /> ดึงใบสั่งขายค้างส่ง (F4)
               </Button>
             )}
           </div>
 
-          {/* Card 1: ข้อมูลหัวเอกสารใบส่งของ/ใบกำกับ (SCRN04) */}
+          {/* Card 1: ข้อมูลหัวข้อเอกสารใบส่งของ/ใบกำกับ */}
           <div className="px-3 sm:px-4 pt-2 pb-1 shrink-0">
             <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg shadow-xs p-3 space-y-2 text-xs">
               <div className="flex items-center justify-between pb-1.5 border-b border-slate-200 dark:border-slate-800">
                 <div className="font-bold text-slate-800 dark:text-slate-200 flex items-center gap-2">
                   <Building2 className="w-4 h-4 text-blue-600" />
-                  <span>1. ข้อมูลหัวเอกสารใบส่งของ/ใบกำกับอ้างใบสั่งซื้อ (SCRN04)</span>
+                  <span>1. ข้อมูลหัวข้อเอกสารใบส่งของ/ใบกำกับอ้างใบสั่งซื้อ</span>
                 </div>
                 {formRefOrderNo && (
                   <Badge className="bg-blue-600 text-white font-mono text-xs">
-                    อ้างอิงใบสั่งขาย SO #{formRefOrderNo}
+                    อ้างอิงใบสั่งขาย SO #{formatDocNo(formRefOrderNo)}
                   </Badge>
                 )}
               </div>
@@ -1206,7 +1189,7 @@ export default function ARM130CPage() {
                       setFormDocType(dcd)
                       if (!isEditMode) fetchNextDocNo(formCompanyCode, formBranchCode, dcd, formInvoiceDate)
                     }}
-                    className="h-7 bg-white dark:bg-slate-800 border border-slate-300 rounded px-2 text-xs font-semibold"
+                    className="h-7 bg-white dark:bg-slate-800 border border-slate-300 rounded px-2 text-xs font-semibold disabled:opacity-100"
                   >
                     <option value="175">175 — ใบกำกับภาษี/ใบส่งของ</option>
                     <option value="112">112 — ใบส่งของอ้างใบสั่งขาย</option>
@@ -1219,7 +1202,7 @@ export default function ARM130CPage() {
                   <Input
                     disabled
                     value="99 — บ.ระยองอีซูซุเซลส์ จก."
-                    className="h-7 text-xs bg-slate-50 text-slate-900 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                    className="h-7 text-xs bg-slate-50 font-bold text-red-700 disabled:opacity-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
                   />
                 </div>
 
@@ -1228,7 +1211,7 @@ export default function ARM130CPage() {
                   <Input
                     disabled
                     value="00 — สำนักงานใหญ่"
-                    className="h-7 text-xs bg-slate-50 text-slate-900 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                    className="h-7 text-xs bg-slate-50 font-bold text-red-700 disabled:opacity-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
                   />
                 </div>
 
@@ -1238,7 +1221,7 @@ export default function ARM130CPage() {
                     value={formDepartment}
                     disabled={isReadOnly}
                     onChange={(e) => setFormDepartment(e.target.value)}
-                    className="h-7 bg-white dark:bg-slate-800 border border-slate-300 rounded px-2 text-xs"
+                    className="h-7 bg-white dark:bg-slate-800 border border-slate-300 rounded px-2 text-xs disabled:opacity-100"
                   >
                     {departments.map((d) => (
                       <option key={d.code} value={d.code}>
@@ -1252,8 +1235,12 @@ export default function ARM130CPage() {
                   <label className="font-medium text-slate-600">เลขที่ใบส่งของ</label>
                   <Input
                     disabled
-                    value={editingDocNo || nextDocNoPreview || "(รันเลขอัตโนมัติ)"}
-                    className="h-7 text-xs font-mono font-bold text-red-700 bg-slate-50 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                    value={
+                      editingDocNo || nextDocNoPreview
+                        ? formatDocNo(editingDocNo || nextDocNoPreview)
+                        : "(รันเลขอัตโนมัติ)"
+                    }
+                    className="h-7 text-xs font-mono font-bold text-red-700 bg-slate-50 disabled:opacity-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
                   />
                 </div>
 
@@ -1293,12 +1280,12 @@ export default function ARM130CPage() {
                       disabled={isReadOnly}
                       value={formCustomerCode}
                       onChange={(e) => setFormCustomerCode(e.target.value.toUpperCase())}
-                      className="h-7 w-28 text-xs font-mono font-bold uppercase"
+                      className="h-7 w-28 text-xs font-mono font-bold uppercase disabled:opacity-100"
                     />
                     <Input
                       disabled
                       value={formCustomerName}
-                      className="h-7 flex-1 text-xs font-bold text-red-700 bg-slate-50 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                      className="h-7 flex-1 text-xs font-bold text-red-700 bg-slate-50 disabled:opacity-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
                     />
                   </div>
                 </div>
@@ -1308,8 +1295,8 @@ export default function ARM130CPage() {
                   <div className="flex gap-1">
                     <Input
                       disabled
-                      value={formRefOrderNo || ""}
-                      className="h-7 text-xs font-mono font-bold text-red-700 bg-slate-50 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                      value={formRefOrderNo ? formatDocNo(formRefOrderNo) : ""}
+                      className="h-7 text-xs font-mono font-bold text-red-700 bg-slate-50 disabled:opacity-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
                     />
                     {!isReadOnly && (
                       <Button
@@ -1334,32 +1321,32 @@ export default function ARM130CPage() {
                     value={formCreditDays}
                     onFocus={(e) => e.target.select()}
                     onChange={(e) => setFormCreditDays(parseInt(e.target.value) || 0)}
-                    className="h-7 text-xs font-mono text-right"
+                    className="h-7 text-xs font-mono text-right disabled:opacity-100"
                   />
                 </div>
 
                 <div className="md:col-span-2 flex flex-col gap-0.5">
-                  <label className="font-medium text-slate-600">หมายเหตุการจัดส่ง (RE1#4)</label>
+                  <label className="font-medium text-slate-600">หมายเหตุการจัดส่ง</label>
                   <Input
                     maxLength={30}
                     disabled={isReadOnly}
                     value={formRemarks}
                     onChange={(e) => setFormRemarks(e.target.value)}
-                    className="h-7 text-xs"
+                    className="h-7 text-xs disabled:opacity-100"
                   />
                 </div>
               </div>
             </div>
           </div>
 
-          {/* Card 2: รายการสินค้าตัดส่งตามใบสั่งขาย & หีบห่อ (OM2SFL + BIKST4) */}
+          {/* Card 2: รายการสินค้าตัดส่งตามใบสั่งขาย & หีบห่อ */}
           <div className="flex-1 min-h-0 flex flex-col px-3 sm:px-4 pb-2">
             <div className="flex-1 min-h-0 flex flex-col bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg shadow-xs overflow-hidden">
               <div className="px-4 py-2 bg-slate-50 dark:bg-slate-800 border-b flex items-center justify-between text-xs shrink-0">
                 <div className="flex items-center gap-2">
                   <Truck className="w-4 h-4 text-blue-600" />
                   <span className="font-bold text-slate-800 dark:text-slate-200">
-                    2. รายการสินค้าที่ตัดส่งจากใบสั่งขาย และข้อมูลหีบห่อ (OM2SFL & BIKST4)
+                    2. รายการสินค้าที่ตัดส่งจากใบสั่งขาย และข้อมูลหีบห่อ
                   </span>
                   <Badge variant="outline" className="font-mono text-xs">
                     {formItems.length} รายการ
@@ -1414,7 +1401,7 @@ export default function ARM130CPage() {
                               {idx + 1}
                             </TableCell>
                             <TableCell className="text-center font-mono font-bold text-blue-700">
-                              {it.order_no || formRefOrderNo || "-"}
+                              {it.order_no || formRefOrderNo ? formatDocNo(it.order_no || formRefOrderNo) : "-"}
                             </TableCell>
                             <TableCell className="font-mono font-bold text-red-700">
                               {it.product_code}
@@ -1545,7 +1532,7 @@ export default function ARM130CPage() {
                       </span>
                     </div>
                     <div className="flex flex-col gap-0.5 px-2.5 py-1 rounded bg-white dark:bg-slate-900 border text-right">
-                      <span className="text-[10px] text-slate-500">ภาษีมูลค่าเพิ่ม 7% (VAMT#8)</span>
+                      <span className="text-[10px] text-slate-500">ภาษีมูลค่าเพิ่ม 7%</span>
                       <span className="font-mono font-bold text-xs">
                         {formatCurrency(formTotals.vat)}
                       </span>
@@ -1574,8 +1561,8 @@ export default function ARM130CPage() {
             </Button>
 
             <div className="text-[11px] text-muted-foreground font-mono hidden sm:block">
-              Entry User : Admin : {formInvoiceDate} | Status :{" "}
-              {isReadOnly ? "รับชำระแล้ว/ล็อก (Locked)" : "ปกติ (Active)"}
+              ผู้บันทึก : Admin ({formInvoiceDate}) | สถานะ :{" "}
+              {isReadOnly ? "รับชำระแล้ว" : "ปกติ"}
             </div>
 
             <div className="flex items-center gap-2">
@@ -1625,7 +1612,7 @@ export default function ARM130CPage() {
         </div>
       )}
 
-      {/* ── Pending Sales Orders Lookup Dialog (AS/400 OM1SFL) ── */}
+      {/* ── Pending Sales Orders Lookup Dialog ── */}
       <Dialog open={soLookupOpen} onOpenChange={setSoLookupOpen}>
         <DialogContent
           showClose={false}
@@ -1633,8 +1620,7 @@ export default function ARM130CPage() {
         >
           <DialogHeader className="pb-2 border-b shrink-0">
             <DialogTitle className="text-sm font-semibold flex items-center justify-between">
-              <span>เลือกใบคำสั่งซื้อลูกค้าที่อนุมัติแล้วและค้างส่ง (Pending Sales Orders — OM1SFL)</span>
-              <Badge className="font-mono text-xs">OM1SFL</Badge>
+              <span>เลือกใบคำสั่งซื้อลูกค้าที่อนุมัติแล้วและค้างส่ง (F4)</span>
             </DialogTitle>
           </DialogHeader>
 
@@ -1667,7 +1653,7 @@ export default function ARM130CPage() {
                   ) : filteredPendingOrders.length === 0 ? (
                     <TableRow>
                       <TableCell colSpan={6} className="text-center py-8 text-muted-foreground">
-                        ไม่พบใบคำสั่งซื้อที่อนุมัติแล้วและมีสินค้าค้างส่ง (อนุมัติแล้วและมียอดค้างส่ง)
+                        ไม่พบใบคำสั่งซื้อที่อนุมัติแล้วและมีสินค้าค้างส่ง
                       </TableCell>
                     </TableRow>
                   ) : (
@@ -1678,7 +1664,7 @@ export default function ARM130CPage() {
                         onClick={() => handleSelectPendingOrder(po)}
                       >
                         <TableCell className="font-mono font-bold text-blue-700">
-                          {po.order_no}
+                          {formatDocNo(po.order_no)}
                         </TableCell>
                         <TableCell className="text-center font-mono">
                           {po.order_date_formatted}
@@ -1716,7 +1702,7 @@ export default function ARM130CPage() {
           className="max-w-2xl max-h-[80vh] flex flex-col p-4 bg-background border shadow-2xl rounded-lg text-xs"
         >
           <DialogHeader className="pb-2 border-b">
-            <DialogTitle className="text-sm font-semibold">ค้นหาเลือกลูกค้า (SFLCNO)</DialogTitle>
+            <DialogTitle className="text-sm font-semibold">ค้นหาเลือกลูกค้า (F4)</DialogTitle>
           </DialogHeader>
           <div className="space-y-2 py-2 flex-1 overflow-y-auto">
             <Input
@@ -1758,6 +1744,11 @@ export default function ARM130CPage() {
               </TableBody>
             </Table>
           </div>
+          <div className="flex justify-end pt-2 border-t">
+            <Button variant="outline" size="sm" className="h-7 text-xs" onClick={() => setCustomerLookupOpen(false)}>
+              ปิดหน้าต่าง (Esc)
+            </Button>
+          </div>
         </DialogContent>
       </Dialog>
 
@@ -1773,7 +1764,7 @@ export default function ARM130CPage() {
                 <FileText className="h-4 w-4 text-blue-600" />
                 ใบส่งของ/ใบกำกับภาษีอ้างใบสั่งซื้อเลขที่:{" "}
                 <strong className="font-mono text-blue-700 text-base">
-                  {selectedInvoice?.header?.DNOAM1}
+                  {formatDocNo(selectedInvoice?.header?.DNOAM1)}
                 </strong>
                 <Badge variant="outline" className="font-mono text-[10px]">
                   ARM130P
@@ -1787,7 +1778,7 @@ export default function ARM130CPage() {
                   onClick={() =>
                     printElement(
                       "printable-area-130",
-                      `ใบส่งของ_ใบกำกับภาษี_${selectedInvoice?.header?.DNOAM1}`
+                      `ใบส่งของ_ใบกำกับภาษี_${formatDocNo(selectedInvoice?.header?.DNOAM1)}`
                     )
                   }
                 >
@@ -1813,13 +1804,13 @@ export default function ARM130CPage() {
                 </div>
                 <div className="grid grid-cols-2 gap-4 border border-slate-300 p-3 rounded mb-3">
                   <div>
-                    <div>เลขที่เอกสาร: <strong>{selectedInvoice.header?.DNOAM1}</strong></div>
+                    <div>เลขที่เอกสาร: <strong>{formatDocNo(selectedInvoice.header?.DNOAM1)}</strong></div>
                     <div>วันที่เอกสาร: {selectedInvoice.header?.doc_date_formatted}</div>
                     <div>รหัสลูกค้า: <strong>{selectedInvoice.header?.CNOAM1}</strong></div>
                     <div>ชื่อลูกค้า: <strong>{selectedInvoice.header?.customer_name}</strong></div>
                   </div>
                   <div>
-                    <div>อ้างอิงใบสั่งซื้อ (SO#): <strong>{selectedInvoice.header?.ORDAM1 || "-"}</strong></div>
+                    <div>อ้างอิงใบสั่งซื้อ (SO#): <strong>{selectedInvoice.header?.ORDAM1 ? formatDocNo(selectedInvoice.header?.ORDAM1) : "-"}</strong></div>
                     <div>เครดิตเทอม: {selectedInvoice.header?.CRTAM1 || 30} วัน</div>
                   </div>
                 </div>

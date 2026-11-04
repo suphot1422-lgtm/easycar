@@ -36,7 +36,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
-import { formatCurrency, cn, thaiBahtText } from "@/lib/utils"
+import { formatCurrency, formatDocNo, cn, thaiBahtText } from "@/lib/utils"
 import { printElement } from "@/lib/print-utils"
 import { AS400DatePicker } from "@/components/ui/as400-date-picker"
 
@@ -78,6 +78,13 @@ function getTodayAS400Date(): string {
   return `${dd}/${mm}/${yy}`
 }
 
+function getFirstDayOfMonthAS400Date(): string {
+  const d = new Date()
+  const mm = String(d.getMonth() + 1).padStart(2, "0")
+  const yy = String(d.getFullYear()).slice(-2)
+  return `01/${mm}/${yy}`
+}
+
 function makeEmptyDirectLine(seq: number): DirectInvoiceLine {
   return {
     id: `dir-line-${seq}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
@@ -115,8 +122,8 @@ export default function ARM140CPage() {
   const [filterCompany, setFilterCompany] = useState("99")
   const [filterBranch, setFilterBranch] = useState("00")
   const [departmentFilter, setDepartmentFilter] = useState("ALL")
-  const [dateFrom, setDateFrom] = useState("")
-  const [dateTo, setDateTo] = useState("")
+  const [dateFrom, setDateFrom] = useState(getFirstDayOfMonthAS400Date)
+  const [dateTo, setDateTo] = useState(getTodayAS400Date)
   const [invStatusFilter, setInvStatusFilter] = useState("ALL")
   const [actionModeFilter, setActionModeFilter] = useState<"EDIT_VIEW" | "REPRINT" | "CANCEL">("EDIT_VIEW")
   const [searchQuery, setSearchQuery] = useState("")
@@ -735,30 +742,6 @@ export default function ARM140CPage() {
                 </div>
               </div>
             </div>
-
-            {/* Quick-Filter AR Status Pills */}
-            <div className="flex flex-wrap items-center gap-1.5">
-              {[
-                { key: "ALL", label: "ทั้งหมด" },
-                { key: "EDITABLE", label: "แก้ไข/ยกเลิกได้" },
-                { key: "PAID", label: "รับชำระแล้ว (ล็อก)" },
-                { key: "CANCELLED", label: "ยกเลิกแล้ว" },
-              ].map((pill) => (
-                <button
-                  key={pill.key}
-                  type="button"
-                  onClick={() => setInvStatusFilter(pill.key)}
-                  className={cn(
-                    "px-2.5 py-1 rounded-full text-[11px] font-semibold border transition-colors cursor-pointer",
-                    invStatusFilter === pill.key
-                      ? "bg-blue-600 text-white border-blue-600 shadow-xs"
-                      : "bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-blue-50 hover:text-blue-700"
-                  )}
-                >
-                  {pill.label}
-                </button>
-              ))}
-            </div>
           </div>
 
           {/* 2-Row Filter Bar (APM140 Gold Standard) */}
@@ -954,7 +937,7 @@ export default function ARM140CPage() {
                         </TableCell>
 
                         <TableCell className="text-center font-mono font-bold text-blue-700 dark:text-blue-400">
-                          {inv.doc_no}
+                          {formatDocNo(inv.doc_no)}
                         </TableCell>
 
                         <TableCell className="text-center font-mono">
@@ -1154,10 +1137,10 @@ export default function ARM140CPage() {
             <div className="flex items-center gap-2">
               <span className="text-sm font-bold text-slate-900 dark:text-slate-100">
                 {isReadOnly
-                  ? `ดูรายละเอียดใบส่งของ/ใบกำกับทั่วไป #${editingDocNo}`
+                  ? `ดูรายละเอียดใบส่งของ/ใบกำกับทั่วไป #${formatDocNo(editingDocNo)}`
                   : isEditMode && editingDocNo
-                  ? `แก้ไขใบส่งของ/ใบกำกับทั่วไป #${editingDocNo}`
-                  : "ออกใบส่งของ/ใบกำกับภาษีทั่วไปไม่อ้างใบสั่งซื้อ (Direct Invoice Entry)"}
+                  ? `แก้ไขใบส่งของ/ใบกำกับทั่วไป #${formatDocNo(editingDocNo)}`
+                  : "ออกใบส่งของ/ใบกำกับภาษีทั่วไปไม่อ้างใบสั่งซื้อ"}
               </span>
               <span className="text-xs text-slate-500 font-mono">[ARM140C]</span>
               {isReadOnly && (
@@ -1165,22 +1148,22 @@ export default function ARM140CPage() {
                   variant="outline"
                   className="text-[11px] font-bold text-red-700 bg-red-50 border-red-300"
                 >
-                  รับชำระแล้ว / แก้ไขไม่ได้ (No Active)
+                  รับชำระแล้ว / แก้ไขไม่ได้
                 </Badge>
               )}
             </div>
           </div>
 
-          {/* Card 1: ข้อมูลหัวเอกสาร (SCRN04) */}
+          {/* Card 1: ข้อมูลหัวข้อเอกสาร */}
           <div className="px-3 sm:px-4 pt-2 pb-1 shrink-0">
             <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg shadow-xs p-3 space-y-2 text-xs">
               <div className="flex items-center justify-between pb-1.5 border-b border-slate-200 dark:border-slate-800">
                 <div className="font-bold text-slate-800 dark:text-slate-200 flex items-center gap-2">
                   <Building2 className="w-4 h-4 text-blue-600" />
-                  <span>1. ข้อมูลหัวเอกสารใบส่งของ/ใบกำกับไม่อ้างใบสั่งซื้อ (SCRN04)</span>
+                  <span>1. ข้อมูลหัวข้อเอกสารใบส่งของ/ใบกำกับไม่อ้างใบสั่งซื้อ</span>
                 </div>
                 <Badge variant="outline" className="font-mono text-xs text-blue-600 border-blue-300">
-                  Direct Billing (Non-SO)
+                  ส่งของไม่อ้างใบสั่งซื้อ
                 </Badge>
               </div>
 
@@ -1195,7 +1178,7 @@ export default function ARM140CPage() {
                       setFormDocType(dcd)
                       if (!isEditMode) fetchNextDocNo(formCompanyCode, formBranchCode, dcd, formInvoiceDate)
                     }}
-                    className="h-7 bg-white dark:bg-slate-800 border border-slate-300 rounded px-2 text-xs font-semibold"
+                    className="h-7 bg-white dark:bg-slate-800 border border-slate-300 rounded px-2 text-xs font-semibold disabled:opacity-100"
                   >
                     <option value="175">175 — ใบกำกับภาษี/ใบส่งของ</option>
                     <option value="111">111 — ใบกำกับภาษีขายสด</option>
@@ -1209,7 +1192,7 @@ export default function ARM140CPage() {
                   <Input
                     disabled
                     value="99 — บ.ระยองอีซูซุเซลส์ จก."
-                    className="h-7 text-xs bg-slate-50 text-slate-900 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                    className="h-7 text-xs bg-slate-50 font-bold text-red-700 dark:text-red-400 disabled:opacity-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
                   />
                 </div>
 
@@ -1218,7 +1201,7 @@ export default function ARM140CPage() {
                   <Input
                     disabled
                     value="00 — สำนักงานใหญ่"
-                    className="h-7 text-xs bg-slate-50 text-slate-900 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                    className="h-7 text-xs bg-slate-50 font-bold text-red-700 dark:text-red-400 disabled:opacity-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
                   />
                 </div>
 
@@ -1242,8 +1225,8 @@ export default function ARM140CPage() {
                   <label className="font-medium text-slate-600">เลขที่ใบกำกับ</label>
                   <Input
                     disabled
-                    value={editingDocNo || nextDocNoPreview || "(รันเลขอัตโนมัติ)"}
-                    className="h-7 text-xs font-mono font-bold text-red-700 bg-slate-50 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                    value={editingDocNo ? formatDocNo(editingDocNo) : nextDocNoPreview ? formatDocNo(nextDocNoPreview) : "(รันเลขอัตโนมัติ)"}
+                    className="h-7 text-xs font-mono font-bold text-red-700 dark:text-red-400 bg-slate-50 disabled:opacity-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
                   />
                 </div>
 
@@ -1289,7 +1272,7 @@ export default function ARM140CPage() {
                     <Input
                       disabled
                       value={formCustomerName}
-                      className="h-7 flex-1 text-xs font-bold text-red-700 bg-slate-50 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                      className="h-7 flex-1 text-xs font-bold text-red-700 dark:text-red-400 bg-slate-50 disabled:opacity-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
                     />
                   </div>
                 </div>
@@ -1302,7 +1285,7 @@ export default function ARM140CPage() {
                     value={formDocType === "111" ? 0 : formCreditDays}
                     onFocus={(e) => e.target.select()}
                     onChange={(e) => setFormCreditDays(parseInt(e.target.value) || 0)}
-                    className="h-7 text-xs font-mono text-right"
+                    className="h-7 text-xs font-mono text-right disabled:opacity-100"
                   />
                 </div>
 
@@ -1318,7 +1301,7 @@ export default function ARM140CPage() {
                 </div>
 
                 <div className="md:col-span-2 flex flex-col gap-0.5">
-                  <label className="font-medium text-slate-600">หมายเหตุ (RE1#4)</label>
+                  <label className="font-medium text-slate-600">หมายเหตุ</label>
                   <Input
                     maxLength={30}
                     disabled={isReadOnly}
@@ -1331,14 +1314,14 @@ export default function ARM140CPage() {
             </div>
           </div>
 
-          {/* Card 2: รายการสินค้าและข้อมูลหีบห่อ (OM2SFL + BIKST4) */}
+          {/* Card 2: รายการสินค้าและข้อมูลหีบห่อ */}
           <div className="flex-1 min-h-0 flex flex-col px-3 sm:px-4 pb-2">
             <div className="flex-1 min-h-0 flex flex-col bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg shadow-xs overflow-hidden">
               <div className="px-4 py-2 bg-slate-50 dark:bg-slate-800 border-b flex items-center justify-between text-xs shrink-0">
                 <div className="flex items-center gap-2">
                   <Truck className="w-4 h-4 text-blue-600" />
                   <span className="font-bold text-slate-800 dark:text-slate-200">
-                    2. รายการสินค้าในใบส่งของ/ใบกำกับทั่วไป และข้อมูลหีบห่อ (OM2SFL & BIKST4)
+                    2. รายการสินค้าในใบส่งของ/ใบกำกับทั่วไป และข้อมูลหีบห่อ
                   </span>
                   <Badge variant="outline" className="font-mono text-xs">
                     {formItems.length} รายการ
@@ -1619,8 +1602,8 @@ export default function ARM140CPage() {
             </Button>
 
             <div className="text-[11px] text-muted-foreground font-mono hidden sm:block">
-              Entry User : Admin : {formInvoiceDate} | Status :{" "}
-              {isReadOnly ? "รับชำระแล้ว/ล็อก (Locked)" : "ปกติ (Active)"}
+              ผู้บันทึก : Admin ({formInvoiceDate}) | สถานะ :{" "}
+              {isReadOnly ? "รับชำระแล้ว" : "ปกติ"}
             </div>
 
             <div className="flex items-center gap-2">
@@ -1677,7 +1660,7 @@ export default function ARM140CPage() {
           className="max-w-2xl max-h-[80vh] flex flex-col p-4 bg-background border shadow-2xl rounded-lg text-xs"
         >
           <DialogHeader className="pb-2 border-b">
-            <DialogTitle className="text-sm font-semibold">ค้นหาเลือกลูกค้า (SFLCNO)</DialogTitle>
+            <DialogTitle className="text-sm font-semibold">ค้นหาเลือกลูกค้า (F4)</DialogTitle>
           </DialogHeader>
           <div className="space-y-2 py-2 flex-1 overflow-y-auto">
             <Input
@@ -1731,7 +1714,7 @@ export default function ARM140CPage() {
           className="max-w-2xl max-h-[80vh] flex flex-col p-4 bg-background border shadow-2xl rounded-lg text-xs"
         >
           <DialogHeader className="pb-2 border-b">
-            <DialogTitle className="text-sm font-semibold">ค้นหาและเลือกสินค้า (SFLPRD)</DialogTitle>
+            <DialogTitle className="text-sm font-semibold">ค้นหาและเลือกสินค้า (F4)</DialogTitle>
           </DialogHeader>
           <div className="space-y-2 py-2 flex-1 overflow-y-auto">
             <Input
@@ -1789,7 +1772,7 @@ export default function ARM140CPage() {
                 <FileText className="h-4 w-4 text-blue-600" />
                 ใบส่งของ/ใบกำกับภาษีทั่วไปเลขที่:{" "}
                 <strong className="font-mono text-blue-700 text-base">
-                  {selectedInvoice?.header?.DNOAM1}
+                  {formatDocNo(selectedInvoice?.header?.DNOAM1)}
                 </strong>
                 <Badge variant="outline" className="font-mono text-[10px]">
                   ARM140P
@@ -1829,7 +1812,7 @@ export default function ARM140CPage() {
                 </div>
                 <div className="grid grid-cols-2 gap-4 border border-slate-300 p-3 rounded mb-3">
                   <div>
-                    <div>เลขที่เอกสาร: <strong>{selectedInvoice.header?.DNOAM1}</strong></div>
+                    <div>เลขที่เอกสาร: <strong>{formatDocNo(selectedInvoice.header?.DNOAM1)}</strong></div>
                     <div>วันที่เอกสาร: {selectedInvoice.header?.doc_date_formatted}</div>
                     <div>รหัสลูกค้า: <strong>{selectedInvoice.header?.CNOAM1}</strong></div>
                     <div>ชื่อลูกค้า: <strong>{selectedInvoice.header?.customer_name}</strong></div>

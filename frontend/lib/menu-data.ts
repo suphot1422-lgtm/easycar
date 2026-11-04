@@ -1119,35 +1119,35 @@ export const MENU_SYSTEMS: SystemSection[] = [
         "items": [
           {
             "id": "general_sales-cat-1-item-1",
-            "label": "ARM110C ใบคำสั่งซื้อลูกค้า",
+            "label": "ใบคำสั่งซื้อลูกค้า",
             "fullLabel": "เปิดและพิมพ์ใบคำสั่งซื้อจากลูกค้า (ARM110C)",
             "code": "ARM110C",
             "href": "/general-sales/arm110c"
           },
           {
             "id": "general_sales-cat-1-item-2",
-            "label": "ARM120C อนุมัติ/ยกเลิกคำสั่งซื้อ",
+            "label": "อนุมัติ/ยกเลิกคำสั่งซื้อ",
             "fullLabel": "อนุมัติหรือพิมพ์ใหม่หรือยกเลิกใบคำสั่งซื้อจากลูกค้า (ARM120C)",
             "code": "ARM120C",
             "href": "/general-sales/arm120c"
           },
           {
             "id": "general_sales-cat-1-item-3",
-            "label": "ARM130C ส่งของ/ใบกำกับ (อ้าง SO)",
+            "label": "ส่งของ/ใบกำกับ (อ้าง SO)",
             "fullLabel": "เปิดใบส่งสินค้า/ใบกำกับภาษี อ้างถึงใบคำสั่งซื้อจากลูกค้า (ARM130C)",
             "code": "ARM130C",
             "href": "/general-sales/arm130c"
           },
           {
             "id": "general_sales-cat-1-item-4",
-            "label": "ARM140C ส่งของ/ใบกำกับ (ไม่อ้าง SO)",
+            "label": "ส่งของ/ใบกำกับ (ไม่อ้าง SO)",
             "fullLabel": "เปิดใบส่งสินค้า/ใบกำกับภาษี ไม่อ้างถึงใบคำสั่งซื้อจากลูกค้า (ARM140C)",
             "code": "ARM140C",
             "href": "/general-sales/arm140c"
           },
           {
             "id": "general_sales-cat-1-item-5",
-            "label": "ARM150C ใบลดหนี้/เพิ่มหนี้",
+            "label": "ใบลดหนี้/เพิ่มหนี้",
             "fullLabel": "เปิดใบรับคืน/ส่งคืนสินค้า อ้างถึงเลขที่ใบกำกับภาษี (ARM150C)",
             "code": "ARM150C",
             "href": "/general-sales/arm150c"
