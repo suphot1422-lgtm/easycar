@@ -1374,14 +1374,16 @@ export default function APM260CPage() {
 
       // Map invoices to subfile
       const mappedInvs = invs.map((i: any) => {
-        const gross = i.gross_amount || i.invoice_amount || 0
+        const payAmt = i.amount_to_pay ?? i.gross_amount ?? i.invoice_amount ?? 0
+        const invAmt = i.invoice_amount ?? payAmt
+        const balAmt = i.balance_amount ?? invAmt
         const whtAmt = i.tax_amount || i.wht_amount || 0
         let whtCode = i.wht_type_code || ""
         let whtRate = i.wht_rate || 0
         let whtName = i.wht_type_name || ""
 
         if (!whtCode && whtAmt > 0) {
-          const calcRate = gross > 0 ? Math.round(whtAmt / gross * 100) : 0
+          const calcRate = payAmt > 0 ? Math.round(whtAmt / payAmt * 100) : 0
           whtRate = calcRate
           const matched = lookups.wht_types?.find(t => t.rate === calcRate)
           if (matched) {
@@ -1405,9 +1407,9 @@ export default function APM260CPage() {
           po_no: i.po_no,
           tax_date: i.invoice_date || h.approval_date || "19/10/26",
           currency: "BHT",
-          amount: gross,
-          balance: gross,
-          amount_to_pay: gross,
+          amount: invAmt,
+          balance: balAmt,
+          amount_to_pay: payAmt,
           discount: i.discount || 0,
           prepaid: i.prepaid || 0,
           vat_flag: (i.vat_flag === "N" ? "N" : "Y") as "Y" | "N",
@@ -1417,7 +1419,7 @@ export default function APM260CPage() {
           wht_type_name: whtName,
           wht_rate: whtRate,
           wht_amount: whtAmt,
-          net_amount: i.net_amount || (gross - whtAmt),
+          net_amount: i.net_amount || (payAmt - whtAmt),
           selected: true
         }
       })

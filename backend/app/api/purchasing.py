@@ -2808,6 +2808,32 @@ def _sync_pt1_and_ym1(
     first_po = first_item.po_no if first_item else 0
     first_ser = (first_item.chassis_no or "").strip()[:20] if first_item else ""
 
+    # Calculate any already-approved amount in BIKRT3 (APM260) or paid amount in BIKYM2 (APM270)
+    # so editing a receipt preserves the remaining BALYM1 / AVBYM1 / AVCYM1
+    rt3_app_amt = float(db.execute(text("""
+        SELECT COALESCE(SUM(COALESCE("AMTRT3", 0) + COALESCE("CATRT3", 0)), 0)
+        FROM iszdta."BIKRT3"
+        WHERE "DCDRT3" = '171'
+          AND COALESCE(TRIM("STSRT3"), 'A') = 'A'
+          AND TRIM("CMPRT3") = :cmp
+          AND TRIM("VNORT3") = :vno
+          AND TRIM("RDNRT3") = :dno
+    """), {"cmp": cmp_val, "vno": vno_val, "dno": rno_val}).scalar() or 0.0)
+
+    ym2_paid_amt = float(db.execute(text("""
+        SELECT COALESCE(SUM(COALESCE("AMTYM2", 0)), 0)
+        FROM iszdta."BIKYM2"
+        WHERE "DCDYM2" = '171'
+          AND COALESCE(TRIM("STSYM2"), 'A') = 'A'
+          AND TRIM("CMPYM2") = :cmp
+          AND TRIM("VNOYM2") = :vno
+          AND TRIM("RDNYM2") = :dno
+    """), {"cmp": cmp_val, "vno": vno_val, "dno": rno_val}).scalar() or 0.0)
+
+    amt_val = round(net_val, 2)
+    bal_val = round(max(0.0, amt_val - ym2_paid_amt), 2)
+    avb_val = round(max(0.0, min(bal_val, amt_val - rt3_app_amt)), 2)
+
     sql_ins_ym1 = text("""
         INSERT INTO iszdta."BIKYM1" (
             "STSYM1", "YARYM1", "VNOYM1", "CMPYM1", "BRNYM1", "IDTYM1",
@@ -2820,7 +2846,7 @@ def _sync_pt1_and_ym1(
             'A', :yar, :vno, :cmp, :brn, :idt,
             '602', :dno, 0, :dep, 'N', ' ',
             'N', ' ', 'T', 'BHT', 1.0,
-            :amt, :amt, :amt, :amt, :amt, :amt,
+            :amt, :bal, :bal, :amt, :avb, :avb,
             :vtp, :rdt, :crt, :nte, :po, :ddt,
             :inv, :itp, 'REC', :ser
         )
@@ -2833,7 +2859,9 @@ def _sync_pt1_and_ym1(
         "idt": del_date_num,
         "dno": rno_val,
         "dep": dep_val,
-        "amt": round(net_val, 2),
+        "amt": amt_val,
+        "bal": bal_val,
+        "avb": avb_val,
         "vtp": req.vat_type.strip()[:2],
         "rdt": rec_date_num,
         "crt": int(req.credit_term or 30),
@@ -6017,6 +6045,29 @@ def _sync_apm140_tables(
           )
     """), {"cmp": cmp_code, "vno": vno_code, "rno": rno_str, "dno_str": dno_str, "dno_pad": dno_pad})
 
+    rt3_app_amt = float(db.execute(text("""
+        SELECT COALESCE(SUM(COALESCE("AMTRT3", 0) + COALESCE("CATRT3", 0)), 0)
+        FROM iszdta."BIKRT3"
+        WHERE "DCDRT3" = '171'
+          AND COALESCE(TRIM("STSRT3"), 'A') = 'A'
+          AND TRIM("CMPRT3") = :cmp
+          AND TRIM("VNORT3") = :vno
+          AND TRIM("RDNRT3") = :rno
+    """), {"cmp": cmp_code, "vno": vno_code, "rno": rno_str}).scalar() or 0.0)
+
+    ym2_paid_amt = float(db.execute(text("""
+        SELECT COALESCE(SUM(COALESCE("AMTYM2", 0)), 0)
+        FROM iszdta."BIKYM2"
+        WHERE "DCDYM2" = '171'
+          AND COALESCE(TRIM("STSYM2"), 'A') = 'A'
+          AND TRIM("CMPYM2") = :cmp
+          AND TRIM("VNOYM2") = :vno
+          AND TRIM("RDNYM2") = :rno
+    """), {"cmp": cmp_code, "vno": vno_code, "rno": rno_str}).scalar() or 0.0)
+
+    bal_val = round(max(0.0, net_val - ym2_paid_amt), 2)
+    avb_val = round(max(0.0, min(bal_val, net_val - rt3_app_amt)), 2)
+
     db.execute(text("""
         INSERT INTO iszdta."BIKYM1" (
             "STSYM1", "YARYM1", "VNOYM1", "CMPYM1", "BRNYM1",
@@ -6030,8 +6081,8 @@ def _sync_apm140_tables(
             'A', :yar, :vno, :cmp, :brn,
             :idt, '602', :rno, 0, :dep,
             'Y', ' ', 'D', :cyt, :cyr,
-            0.0, :net_val, 0.0, :net_val, 0.0,
-            :net_val, 'NN', :vte, :cps, :dod,
+            :net_val, :bal_val, :bal_val, :net_val, :avb_val,
+            :avb_val, 'NN', :vte, :cps, :dod,
             :crt, :ddt, :dno_pad, :nte, 'N',
             0, 'REV'
         )
@@ -6046,6 +6097,8 @@ def _sync_apm140_tables(
         "cyt": (req.currency_type or "BHT").strip()[:3],
         "cyr": float(req.exchange_rate or 1.0),
         "net_val": net_val,
+        "bal_val": bal_val,
+        "avb_val": avb_val,
         "vte": vte_val,
         "cps": (req.contact_person or "").strip()[:4],
         "dod": rec_date_num,

@@ -509,9 +509,12 @@ def get_vendor_pending_invoices(
 
         # Determine effective balance available for approval
         # In AS/400 (APM260.src line 2130: AVBYM1 IFEQ *ZEROS GOTO RD#A7)
-        # If invoice was already approved in active vouchers, subtract approved_amt
-        base_bal = bal if bal > 0 else (avb if avb > 0 else amt)
-        effective_balance = round(base_bal - approved_amt, 2)
+        # If BALYM1 <= 0, the invoice has already been paid/settled.
+        if bal <= 0:
+            continue
+        effective_balance = round(min(bal, amt - approved_amt), 2)
+        if exclude_voucher_no is None and avb <= 0 and approved_amt <= 0:
+            continue
 
         # Invoices with zero or negative remaining balance MUST NOT be shown
         if effective_balance <= 0:
@@ -922,14 +925,22 @@ def get_apm260c_voucher_detail(
             r."RDTRT3" AS invoice_date_num,
             TRIM(r."DEPRT3") AS department,
             COALESCE(r."AMTRT3", 0) AS invoice_amount,
+            COALESCE(r."CATRT3", 0) AS discount_prepaid_amount,
             COALESCE(r."VAMRT3", 0) AS wht_amount,
             COALESCE(r."AMTRT3", 0) - COALESCE(r."VAMRT3", 0) AS net_amount,
             COALESCE(TRIM(r."VATRT3"), 'Y') AS vat_flag,
             COALESCE(r."VPTRT3", 7) AS vat_rate,
             COALESCE(TRIM(r."VTPRT3"), '') AS wht_type_code,
             COALESCE(r."VPCRT3", 0) AS wht_rate,
-            TRIM(r."NARRT3") AS narrative
+            TRIM(r."NARRT3") AS narrative,
+            COALESCE(y."AMTYM1", r."AMTRT3", 0) AS orig_invoice_amt,
+            COALESCE(y."BALYM1", y."AMTYM1", r."AMTRT3", 0) AS orig_balance_amt
         FROM iszdta."BIKRT3" r
+        LEFT JOIN iszdta."BIKYM1" y
+          ON TRIM(y."CMPYM1") = TRIM(r."CMPRT3")
+         AND TRIM(y."VNOYM1") = TRIM(r."VNORT3")
+         AND TRIM(y."DNOYM1") = TRIM(r."RDNRT3")
+         AND y."DCDYM1" != '175'
         WHERE r."DNORT3" = :v_no AND r."DCDRT3" = '171'
           AND TRIM(r."CMPRT3") = :cmp AND TRIM(r."BRNRT3") = :brn
         ORDER BY r."SEQRT3" ASC
@@ -939,6 +950,8 @@ def get_apm260c_voucher_detail(
     for r in inv_rows:
         wht_amt = float(r["wht_amount"])
         inv_amt = float(r["invoice_amount"])
+        orig_amt = float(r["orig_invoice_amt"] or inv_amt)
+        orig_bal = float(r["orig_balance_amt"] or orig_amt)
         w_code = (r["wht_type_code"] or "").strip()
         w_rate = float(r["wht_rate"] or 0)
 
@@ -961,7 +974,9 @@ def get_apm260c_voucher_detail(
             "invoice_no": r["invoice_no"] or "",
             "invoice_date": _format_as400_dmy(r["invoice_date_num"]),
             "department": r["department"] or "00",
-            "invoice_amount": inv_amt,
+            "invoice_amount": orig_amt,
+            "balance_amount": orig_bal,
+            "amount_to_pay": inv_amt,
             "gross_amount": inv_amt,
             "wht_amount": wht_amt,
             "tax_amount": wht_amt,
@@ -1061,6 +1076,63 @@ def get_apm260c_voucher_detail(
         "invoices": invoices,
         "gl_entries": gl_entries,
     }
+
+
+def _sync_bikym1_avb_balance(
+    db: Session,
+    company_code: str,
+    vendor_code: str,
+    invoice_nos: Optional[List[str]] = None,
+) -> None:
+    """
+    Sync AVBYM1 and AVCYM1 in iszdta."BIKYM1" per AS/400 APM260 (UPDYM1 lines 3207-3222 & RTNY1C lines 1706-1724).
+    When an invoice is approved in APM260 (BIKRT3 DCDRT3 = '171', STSRT3 = 'A'),
+    its approved amount (AMTRT3 + CATRT3) is deducted from AVBYM1 and AVCYM1.
+    When a voucher is edited or cancelled (STSRT3 = 'I'), AVBYM1 and AVCYM1 are restored accordingly.
+    """
+    cmp_clean = (company_code or "99").strip()
+    vno_clean = (vendor_code or "").strip()
+    if not vno_clean:
+        return
+
+    inv_filter = ""
+    params: Dict[str, Any] = {"cmp": cmp_clean, "vno": vno_clean}
+    clean_invs = [str(x).strip() for x in (invoice_nos or []) if x and str(x).strip()]
+    if clean_invs:
+        inv_filter = 'AND TRIM(y."DNOYM1") = ANY(:inv_list)'
+        params["inv_list"] = clean_invs
+
+    db.execute(text(f"""
+        UPDATE iszdta."BIKYM1" y
+        SET "AVBYM1" = GREATEST(0, LEAST(
+                COALESCE(y."BALYM1", y."AMTYM1", 0),
+                COALESCE(y."AMTYM1", 0) - COALESCE((
+                    SELECT SUM(COALESCE(r."AMTRT3", 0) + COALESCE(r."CATRT3", 0))
+                    FROM iszdta."BIKRT3" r
+                    WHERE r."DCDRT3" = '171'
+                      AND COALESCE(TRIM(r."STSRT3"), 'A') = 'A'
+                      AND TRIM(r."CMPRT3") = TRIM(y."CMPYM1")
+                      AND TRIM(r."VNORT3") = TRIM(y."VNOYM1")
+                      AND TRIM(r."RDNRT3") = TRIM(y."DNOYM1")
+                ), 0)
+            )),
+            "AVCYM1" = GREATEST(0, LEAST(
+                COALESCE(y."BALYM1", y."AMTYM1", 0),
+                COALESCE(y."AMTYM1", 0) - COALESCE((
+                    SELECT SUM(COALESCE(r."AMTRT3", 0) + COALESCE(r."CATRT3", 0))
+                    FROM iszdta."BIKRT3" r
+                    WHERE r."DCDRT3" = '171'
+                      AND COALESCE(TRIM(r."STSRT3"), 'A') = 'A'
+                      AND TRIM(r."CMPRT3") = TRIM(y."CMPYM1")
+                      AND TRIM(r."VNORT3") = TRIM(y."VNOYM1")
+                      AND TRIM(r."RDNRT3") = TRIM(y."DNOYM1")
+                ), 0)
+            ))
+        WHERE TRIM(y."CMPYM1") = :cmp
+          AND TRIM(y."VNOYM1") = :vno
+          AND y."DCDYM1" != '175'
+          {inv_filter}
+    """), params)
 
 
 @router.post("/apm260c/vouchers")
@@ -1176,23 +1248,27 @@ def create_apm260c_voucher(req: APM260VoucherSaveRequest, db: Session = Depends(
         "addr2": addr2,
     })
 
+    affected_invs: List[str] = []
     if req.invoices:
         for idx, inv in enumerate(req.invoices, 1):
             inv_dt_num = _parse_dmy_to_yymmdd(inv.invoice_date) or app_dt_num
-            inv_amt = inv.gross_amount if inv.gross_amount is not None else (inv.invoice_amount or 0.0)
+            inv_amt = inv.gross_amount if inv.gross_amount is not None else (inv.amount_to_pay if inv.amount_to_pay else (inv.invoice_amount or 0.0))
+            inv_cat = float(inv.discount or 0.0) + float(inv.prepaid or 0.0)
             inv_wht = inv.tax_amount if inv.tax_amount is not None else (inv.wht_amount or 0.0)
             inv_vrate = inv.tax_rate if inv.tax_rate is not None else (inv.vat_rate or 7.0)
             inv_narr = inv.remark or inv.narrative or narr
             inv_wtype = (inv.wht_type_code or "").strip()
             inv_wrate = float(inv.wht_rate or 0)
+            if inv.invoice_no:
+                affected_invs.append(inv.invoice_no)
             insert_line_sql = text("""
                 INSERT INTO iszdta."BIKRT3" (
                     "STSRT3", "YARRT3", "CMPRT3", "BRNRT3", "DCDRT3", "DNORT3", "SEQRT3",
-                    "RDCRT3", "RDNRT3", "RDTRT3", "DEPRT3", "VNORT3", "AMTRT3", "VAMRT3",
+                    "RDCRT3", "RDNRT3", "RDTRT3", "DEPRT3", "VNORT3", "AMTRT3", "CATRT3", "VAMRT3",
                     "VATRT3", "VPTRT3", "VTPRT3", "VPCRT3", "NARRT3", "TCFRT3", "RRCRT3", "RGDRT3", "RGSRT3"
                 ) VALUES (
                     :status, :year, :cmp, :brn, '171', :v_no, :seq,
-                    '602', :inv_no, :inv_dt, :dep, :vno, :amt, :wht,
+                    '602', :inv_no, :inv_dt, :dep, :vno, :amt, :cat, :wht,
                     :vat, :vat_rate, :wht_type, :wht_rate, :narrative, 'N', '', 0, 0
                 )
             """)
@@ -1208,6 +1284,7 @@ def create_apm260c_voucher(req: APM260VoucherSaveRequest, db: Session = Depends(
                 "dep": inv.department or "00",
                 "vno": v_code,
                 "amt": inv_amt,
+                "cat": inv_cat,
                 "wht": inv_wht,
                 "vat": inv.vat_flag or "Y",
                 "vat_rate": inv_vrate,
@@ -1215,6 +1292,9 @@ def create_apm260c_voucher(req: APM260VoucherSaveRequest, db: Session = Depends(
                 "wht_rate": inv_wrate,
                 "narrative": inv_narr,
             })
+
+    # Deduct/sync AVBYM1 & AVCYM1 in BIKYM1 per AS/400 APM260 UPDYM1 (lines 3207-3222)
+    _sync_bikym1_avb_balance(db, cmp_code, v_code, affected_invs)
 
     if req.gl_entries:
         for idx, gl in enumerate(req.gl_entries, 1):
@@ -1365,6 +1445,14 @@ def update_apm260c_voucher(voucher_no: int, req: APM260VoucherSaveRequest, db: S
             "addr2": addr2,
         })
 
+    # Collect previously linked invoices on this voucher before deleting so RTNY1C can restore AVBYM1 if any line is removed
+    prev_rows = db.execute(text("""
+        SELECT DISTINCT TRIM("RDNRT3") AS inv_no, TRIM("CMPRT3") AS cmp, TRIM("VNORT3") AS vno
+        FROM iszdta."BIKRT3"
+        WHERE "DNORT3" = :v_no AND "DCDRT3" = '171' AND "RDNRT3" IS NOT NULL
+    """), {"v_no": voucher_no}).mappings().fetchall()
+    affected_invs: List[str] = [r["inv_no"] for r in prev_rows if r["inv_no"]]
+
     if req.invoices is not None and len(req.invoices) > 0:
         del_lines_sql = text("""
             DELETE FROM iszdta."BIKRT3"
@@ -1374,20 +1462,23 @@ def update_apm260c_voucher(voucher_no: int, req: APM260VoucherSaveRequest, db: S
 
         for idx, inv in enumerate(req.invoices, 1):
             inv_dt_num = _parse_dmy_to_yymmdd(inv.invoice_date) or app_dt_num
-            inv_amt = inv.gross_amount if inv.gross_amount is not None else (inv.invoice_amount or 0.0)
+            inv_amt = inv.gross_amount if inv.gross_amount is not None else (inv.amount_to_pay if inv.amount_to_pay else (inv.invoice_amount or 0.0))
+            inv_cat = float(inv.discount or 0.0) + float(inv.prepaid or 0.0)
             inv_wht = inv.tax_amount if inv.tax_amount is not None else (inv.wht_amount or 0.0)
             inv_vrate = inv.tax_rate if inv.tax_rate is not None else (inv.vat_rate or 7.0)
             inv_narr = inv.remark or inv.narrative or narr
             inv_wtype = (inv.wht_type_code or "").strip()
             inv_wrate = float(inv.wht_rate or 0)
+            if inv.invoice_no:
+                affected_invs.append(inv.invoice_no)
             insert_line_sql = text("""
                 INSERT INTO iszdta."BIKRT3" (
                     "STSRT3", "YARRT3", "CMPRT3", "BRNRT3", "DCDRT3", "DNORT3", "SEQRT3",
-                    "RDCRT3", "RDNRT3", "RDTRT3", "DEPRT3", "VNORT3", "AMTRT3", "VAMRT3",
+                    "RDCRT3", "RDNRT3", "RDTRT3", "DEPRT3", "VNORT3", "AMTRT3", "CATRT3", "VAMRT3",
                     "VATRT3", "VPTRT3", "VTPRT3", "VPCRT3", "NARRT3", "TCFRT3", "RRCRT3", "RGDRT3", "RGSRT3"
                 ) VALUES (
                     :status, :year, :cmp, :brn, '171', :v_no, :seq,
-                    '602', :inv_no, :inv_dt, :dep, :vno, :amt, :wht,
+                    '602', :inv_no, :inv_dt, :dep, :vno, :amt, :cat, :wht,
                     :vat, :vat_rate, :wht_type, :wht_rate, :narrative, 'N', '', 0, 0
                 )
             """)
@@ -1403,6 +1494,7 @@ def update_apm260c_voucher(voucher_no: int, req: APM260VoucherSaveRequest, db: S
                 "dep": inv.department or "00",
                 "vno": v_code,
                 "amt": inv_amt,
+                "cat": inv_cat,
                 "wht": inv_wht,
                 "vat": inv.vat_flag or "Y",
                 "vat_rate": inv_vrate,
@@ -1410,6 +1502,12 @@ def update_apm260c_voucher(voucher_no: int, req: APM260VoucherSaveRequest, db: S
                 "wht_rate": inv_wrate,
                 "narrative": inv_narr,
             })
+
+    # Sync AVBYM1 & AVCYM1 in BIKYM1 per AS/400 APM260 RTNY1C & UPDYM1
+    _sync_bikym1_avb_balance(db, cmp_code, v_code, affected_invs)
+    for pr in prev_rows:
+        if pr["vno"] and pr["vno"] != v_code.strip():
+            _sync_bikym1_avb_balance(db, pr["cmp"] or cmp_code, pr["vno"], [pr["inv_no"]])
 
     if req.gl_entries is not None and len(req.gl_entries) > 0:
         del_gl_sql = text("""
@@ -1468,7 +1566,13 @@ def update_apm260c_voucher(voucher_no: int, req: APM260VoucherSaveRequest, db: S
 @router.delete("/apm260c/vouchers/{voucher_no}")
 @router.delete("/apm260c/{voucher_no}")
 def cancel_apm260c_voucher(voucher_no: int, db: Session = Depends(get_db)):
-    """Cancel payment voucher by setting status to 'I' (Inactive/Cancelled)"""
+    """Cancel payment voucher by setting status to 'I' (Inactive/Cancelled) and restoring AVBYM1 & AVCYM1 in BIKYM1 (AS/400 RTNY1C)"""
+    prev_rows = db.execute(text("""
+        SELECT DISTINCT TRIM("RDNRT3") AS inv_no, TRIM("CMPRT3") AS cmp, TRIM("VNORT3") AS vno
+        FROM iszdta."BIKRT3"
+        WHERE "DNORT3" = :v_no AND "DCDRT3" = '171' AND "RDNRT3" IS NOT NULL
+    """), {"v_no": voucher_no}).mappings().fetchall()
+
     cancel_sql = text("""
         UPDATE iszdta."BIKRT3"
         SET "STSRT3" = 'I'
@@ -1477,6 +1581,22 @@ def cancel_apm260c_voucher(voucher_no: int, db: Session = Depends(get_db)):
     res = db.execute(cancel_sql, {"v_no": voucher_no})
     if res.rowcount == 0:
         raise HTTPException(status_code=404, detail=f"ไม่พบใบอนุมัติการจ่ายเงินเลขที่ {voucher_no}")
+
+    db.execute(text("""
+        UPDATE iszdta."GSKGT2"
+        SET "STSGT2" = 'I'
+        WHERE "DNOGT2" = :v_no AND "DCDGT2" = '400'
+    """), {"v_no": voucher_no})
+
+    # Restore AVBYM1 & AVCYM1 in BIKYM1 per AS/400 APM260 RTNY1C (lines 1706-1724)
+    by_vendor: Dict[tuple[str, str], List[str]] = {}
+    for r in prev_rows:
+        if r["vno"] and r["inv_no"]:
+            key = (r["cmp"] or "99", r["vno"])
+            by_vendor.setdefault(key, []).append(r["inv_no"])
+    for (cmp_val, vno_val), inv_list in by_vendor.items():
+        _sync_bikym1_avb_balance(db, cmp_val, vno_val, inv_list)
+
     db.commit()
     return {"status": "success", "message": f"ยกเลิกใบอนุมัติการจ่ายเงินเลขที่ {voucher_no} เรียบร้อยแล้ว"}
 
