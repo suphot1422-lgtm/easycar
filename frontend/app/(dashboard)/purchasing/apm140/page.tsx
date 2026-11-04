@@ -65,12 +65,12 @@ function getTodayAS400Date(): string {
 
 function getCurrentMonthRange(): { from: string; to: string } {
   const now = new Date()
-  const yy = String(now.getFullYear()).slice(-2)
+  const dd = String(now.getDate()).padStart(2, "0")
   const mm = String(now.getMonth() + 1).padStart(2, "0")
-  const lastDay = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate()
+  const yy = String(now.getFullYear()).slice(-2)
   return {
     from: `01/${mm}/${yy}`,
-    to: `${String(lastDay).padStart(2, "0")}/${mm}/${yy}`,
+    to: `${dd}/${mm}/${yy}`,
   }
 }
 
@@ -218,14 +218,14 @@ export default function APM140Page() {
   // Dynamic Lookups (Companies, Branches, Departments, Warehouses from BIKCDE)
   const [lookups, setLookups] = useState<{
     companies: { code: string; name_th: string }[]
-    branches: { code: string; name_th: string }[]
+    branches: { code: string; name_th: string; company_code?: string }[]
     departments: { code: string; name_th: string }[]
     warehouses: { code: string; name_th: string }[]
   }>({
     companies: [{ code: "99", name_th: "บ.ระยองอีซูซุเซลส์ จก." }],
     branches: [
-      { code: "00", name_th: "สำนักงานใหญ่" },
-      { code: "01", name_th: "สาขาแกลง" },
+      { code: "00", name_th: "สำนักงานใหญ่", company_code: "99" },
+      { code: "01", name_th: "สาขาแกลง", company_code: "99" },
     ],
     departments: [
       { code: "01", name_th: "รถยนต์" },
@@ -254,10 +254,31 @@ export default function APM140Page() {
         if (res.ok) {
           const data = await res.json()
           setLookups(prev => ({
-            companies: data.companies?.length ? data.companies : prev.companies,
-            branches: data.branches?.length ? data.branches : prev.branches,
-            departments: data.departments?.length ? data.departments : prev.departments,
-            warehouses: data.warehouses?.length ? data.warehouses : prev.warehouses,
+            companies: data.companies?.length
+              ? data.companies.map((c: any) => ({
+                  code: c.code,
+                  name_th: c.name_th || c.name || "",
+                }))
+              : prev.companies,
+            branches: data.branches?.length
+              ? data.branches.map((b: any) => ({
+                  code: b.code || b.branch_code,
+                  name_th: b.name_th || b.name || "",
+                  company_code: b.company_code,
+                }))
+              : prev.branches,
+            departments: data.departments?.length
+              ? data.departments.map((d: any) => ({
+                  code: d.code,
+                  name_th: d.name_th || d.name || "",
+                }))
+              : prev.departments,
+            warehouses: data.warehouses?.length
+              ? data.warehouses.map((w: any) => ({
+                  code: w.code,
+                  name_th: w.name_th || w.name || "",
+                }))
+              : prev.warehouses,
           }))
         }
       } catch (e) {
@@ -266,6 +287,35 @@ export default function APM140Page() {
     }
     fetchLookups()
   }, [])
+
+  // Deduplicated branches filtered by selected company (matching APM130)
+  const filterBranches = useMemo(() => {
+    let list = lookups.branches
+    if (filterCompany && filterCompany !== "ALL") {
+      const filtered = list.filter(b => !b.company_code || b.company_code === filterCompany)
+      if (filtered.length > 0) list = filtered
+    }
+    const seen = new Set<string>()
+    return list.filter(b => {
+      if (!b.code || seen.has(b.code)) return false
+      seen.add(b.code)
+      return true
+    })
+  }, [lookups.branches, filterCompany])
+
+  const formBranches = useMemo(() => {
+    let list = lookups.branches
+    if (formCompany) {
+      const filtered = list.filter(b => !b.company_code || b.company_code === formCompany)
+      if (filtered.length > 0) list = filtered
+    }
+    const seen = new Set<string>()
+    return list.filter(b => {
+      if (!b.code || seen.has(b.code)) return false
+      seen.add(b.code)
+      return true
+    })
+  }, [lookups.branches, formCompany])
 
   // Quick Table Search inside Detail
   const [itemSearchText, setItemSearchText] = useState("")
@@ -1225,12 +1275,12 @@ export default function APM140Page() {
                   onChange={(e) => { setFilterBranch(e.target.value); setPage(1) }}
                   className="flex-1 h-7 bg-background border border-border rounded px-2 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-blue-500"
                 >
-                  {lookups.branches.map(b => (
+                  <option value="ALL">ทุกสาขา (ALL)</option>
+                  {filterBranches.map(b => (
                     <option key={b.code} value={b.code}>
                       {b.code} — {b.name_th}
                     </option>
                   ))}
-                  <option value="ALL">ทุกสาขา (ALL)</option>
                 </select>
               </div>
 
@@ -1759,7 +1809,7 @@ export default function APM140Page() {
                       (isEditMode || !canEditFields) && "text-red-700 dark:text-red-400 font-bold bg-slate-50 dark:bg-slate-800/60 [&:disabled]:[-webkit-text-fill-color:currentColor]"
                     )}
                   >
-                    {lookups.branches.map(b => (
+                    {formBranches.map(b => (
                       <option key={b.code} value={b.code}>
                         {b.code} — {b.name_th}
                       </option>
