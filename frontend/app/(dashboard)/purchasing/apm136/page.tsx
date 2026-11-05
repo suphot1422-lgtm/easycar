@@ -1173,9 +1173,18 @@ export default function APM136Page() {
                   <div className="flex gap-2">
                     <Input
                       value={formVendorCode}
-                      onChange={(e) => setFormVendorCode(e.target.value)}
+                      onChange={(e) => {
+                        setFormVendorCode(e.target.value)
+                        if (formError && (formError.includes("ผู้จำหน่าย") || formError.includes("เจ้าหนี้"))) {
+                          setFormError(null)
+                        }
+                      }}
                       maxLength={5}
-                      className="w-20 h-7 font-mono text-xs font-bold bg-white dark:bg-slate-800"
+                      className={cn(
+                        "w-20 h-7 font-mono text-xs font-bold bg-white dark:bg-slate-800",
+                        formError && (formError.includes("ผู้จำหน่าย") || formError.includes("เจ้าหนี้")) && !formError.includes("ใบส่งของ") && !formError.includes("ใบกำกับ") &&
+                          "!bg-rose-50 dark:!bg-rose-950/50 !border-rose-400 dark:!border-rose-700 ring-1 ring-rose-300 dark:ring-rose-800 text-rose-700 dark:text-rose-300"
+                      )}
                     />
                     <Input
                       disabled
@@ -1193,14 +1202,23 @@ export default function APM136Page() {
                   <Input
                     maxLength={15}
                     value={formTaxInvoiceNo}
-                    onChange={(e) => setFormTaxInvoiceNo(e.target.value)}
+                    onChange={(e) => {
+                      setFormTaxInvoiceNo(e.target.value)
+                      if (formError && (formError.includes("ใบส่งของ") || formError.includes("ใบกำกับ"))) {
+                        setFormError(null)
+                      }
+                    }}
                     onKeyDown={(e) => {
                       if (e.key === "Enter") {
                         e.preventDefault()
                         fetchSubfileOrders()
                       }
                     }}
-                    className="h-7 font-mono text-xs"
+                    className={cn(
+                      "h-7 font-mono text-xs font-bold bg-white dark:bg-slate-800",
+                      formError && (formError.includes("ใบส่งของ") || formError.includes("ใบกำกับ")) &&
+                        "!bg-rose-50 dark:!bg-rose-950/50 !border-rose-400 dark:!border-rose-700 ring-1 ring-rose-300 dark:ring-rose-800 text-rose-700 dark:text-rose-300"
+                    )}
                   />
                 </div>
 

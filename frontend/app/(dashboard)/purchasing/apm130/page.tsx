@@ -1981,7 +1981,10 @@ export default function APM130Page() {
                   <Input
                     value={receiveLines[0]?.po_no ? formatDocNo(receiveLines[0].po_no) : ""}
                     disabled
-                    className="text-xs h-7 font-mono font-bold text-red-700 dark:text-red-400 bg-slate-50 dark:bg-slate-800 border-slate-300 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                    className={cn(
+                      "text-xs h-7 font-mono font-bold text-red-700 dark:text-red-400 bg-slate-50 dark:bg-slate-800 border-slate-300 [&:disabled]:[-webkit-text-fill-color:currentColor]",
+                      formError && formError.includes("เลือกรายการสินค้า") && "!bg-rose-50 dark:!bg-rose-950/50 !border-rose-400 dark:!border-rose-700 ring-1 ring-rose-300 dark:ring-rose-800"
+                    )}
                   />
                 </div>
 
@@ -2006,7 +2009,12 @@ export default function APM130Page() {
                       value={formVendorCode}
                       disabled={isReadOnly}
                       maxLength={5}
-                      onChange={(e) => setFormVendorCode(e.target.value)}
+                      onChange={(e) => {
+                        setFormVendorCode(e.target.value)
+                        if (formError && (formError.includes("ผู้จำหน่าย") || formError.includes("เจ้าหนี้"))) {
+                          setFormError(null)
+                        }
+                      }}
                       onBlur={() => {
                         if (formVendorCode && formVendorCode.trim()) {
                           handleSelectVendor(formVendorCode)
@@ -2022,6 +2030,8 @@ export default function APM130Page() {
                       }}
                       className={cn(
                         "text-xs h-7 w-24 font-mono font-bold bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100",
+                        formError && (formError.includes("ผู้จำหน่าย") || formError.includes("เจ้าหนี้")) && !formError.includes("ใบส่งของ") && !formError.includes("ใบกำกับ") &&
+                          "!bg-rose-50 dark:!bg-rose-950/50 !border-rose-400 dark:!border-rose-700 ring-1 ring-rose-300 dark:ring-rose-800 text-rose-700 dark:text-rose-300",
                         isReadOnly && "bg-slate-50 dark:bg-slate-800/80 cursor-not-allowed disabled:opacity-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
                       )}
                     />
@@ -2049,7 +2059,12 @@ export default function APM130Page() {
                     value={formDeliveryNoteNo}
                     disabled={isReadOnly}
                     maxLength={15}
-                    onChange={(e) => setFormDeliveryNoteNo(e.target.value)}
+                    onChange={(e) => {
+                      setFormDeliveryNoteNo(e.target.value)
+                      if (formError && (formError.includes("ใบส่งของ") || formError.includes("ใบกำกับ"))) {
+                        setFormError(null)
+                      }
+                    }}
                     onBlur={() => {
                       if (!isReadOnly && formVendorCode.trim() && formDeliveryNoteNo.trim()) {
                         checkDuplicateDeliveryNote(
@@ -2064,7 +2079,8 @@ export default function APM130Page() {
                     }}
                     className={cn(
                       "text-xs h-7 font-mono font-bold bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100",
-                      duplicateInvoiceError && "border-rose-500 ring-1 ring-rose-500 bg-rose-50/60 text-rose-700 dark:text-rose-300",
+                      (duplicateInvoiceError || (formError && (formError.includes("ใบส่งของ") || formError.includes("ใบกำกับ")))) &&
+                        "!bg-rose-50 dark:!bg-rose-950/50 !border-rose-400 dark:!border-rose-700 ring-1 ring-rose-300 dark:ring-rose-800 text-rose-700 dark:text-rose-300",
                       isReadOnly && "bg-slate-50 dark:bg-slate-800/80 cursor-not-allowed disabled:opacity-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
                     )}
                   />

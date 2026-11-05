@@ -1994,7 +1994,12 @@ export default function APM140Page() {
                     <Input
                       disabled={!canEditFields}
                       value={formVendorCode}
-                      onChange={(e) => setFormVendorCode(e.target.value)}
+                      onChange={(e) => {
+                        setFormVendorCode(e.target.value)
+                        if (feedbackMsg?.type === "error" && (feedbackMsg.text.includes("ผู้ขาย") || feedbackMsg.text.includes("ผู้จำหน่าย") || feedbackMsg.text.includes("เจ้าหนี้"))) {
+                          setFeedbackMsg(null)
+                        }
+                      }}
                       onBlur={handleVendorCodeBlur}
                       onKeyDown={(e) => {
                         if (e.key === "Enter") {
@@ -2006,7 +2011,11 @@ export default function APM140Page() {
                         }
                       }}
                       maxLength={5}
-                      className="w-24 h-7 font-mono text-xs font-bold bg-white dark:bg-slate-800"
+                      className={cn(
+                        "w-24 h-7 font-mono text-xs font-bold bg-white dark:bg-slate-800",
+                        feedbackMsg?.type === "error" && (feedbackMsg.text.includes("ผู้ขาย") || feedbackMsg.text.includes("ผู้จำหน่าย") || feedbackMsg.text.includes("เจ้าหนี้")) && !feedbackMsg.text.includes("ใบส่งของ") && !feedbackMsg.text.includes("ใบกำกับ") &&
+                          "!bg-rose-50 dark:!bg-rose-950/50 !border-rose-400 dark:!border-rose-700 ring-1 ring-rose-300 dark:ring-rose-800 text-rose-700 dark:text-rose-300"
+                      )}
                     />
                     <Input
                       disabled
@@ -2170,6 +2179,9 @@ export default function APM140Page() {
                     onChange={(e) => {
                       setHasLoadedGlFromDb(false)
                       setFormTaxInvoiceNo(e.target.value)
+                      if (feedbackMsg?.type === "error" && (feedbackMsg.text.includes("ใบส่งของ") || feedbackMsg.text.includes("ใบกำกับ"))) {
+                        setFeedbackMsg(null)
+                      }
                     }}
                     onBlur={() => {
                       if (canEditFields && formVendorCode.trim() && formTaxInvoiceNo.trim()) {
@@ -2184,8 +2196,9 @@ export default function APM140Page() {
                       }
                     }}
                     className={cn(
-                      "h-7 font-mono text-xs font-semibold",
-                      duplicateInvoiceError && "border-rose-500 ring-1 ring-rose-500 bg-rose-50/60 text-rose-700 dark:text-rose-300"
+                      "h-7 font-mono text-xs font-semibold bg-white dark:bg-slate-800",
+                      (duplicateInvoiceError || (feedbackMsg?.type === "error" && (feedbackMsg.text.includes("ใบส่งของ") || feedbackMsg.text.includes("ใบกำกับ")))) &&
+                        "!bg-rose-50 dark:!bg-rose-950/50 !border-rose-400 dark:!border-rose-700 ring-1 ring-rose-300 dark:ring-rose-800 text-rose-700 dark:text-rose-300"
                     )}
                   />
                 </div>

@@ -1750,7 +1750,12 @@ export default function APM110Page() {
                   <Input
                     value={vendorCode}
                     disabled={isReadOnly}
-                    onChange={(e) => setVendorCode(e.target.value)}
+                    onChange={(e) => {
+                      setVendorCode(e.target.value)
+                      if (formError && (formError.includes("ผู้จำหน่าย") || formError.includes("เจ้าหนี้"))) {
+                        setFormError(null)
+                      }
+                    }}
                     onBlur={() => {
                       if (vendorCode && vendorCode.trim()) {
                         handleSelectVendor(vendorCode)
@@ -1767,6 +1772,8 @@ export default function APM110Page() {
                     maxLength={10}
                     className={cn(
                       "text-xs h-7 w-28 font-mono font-bold bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100",
+                      formError && (formError.includes("ผู้จำหน่าย") || formError.includes("เจ้าหนี้")) &&
+                        "!bg-rose-50 dark:!bg-rose-950/50 !border-rose-400 dark:!border-rose-700 ring-1 ring-rose-300 dark:ring-rose-800 text-rose-700 dark:text-rose-300",
                       isReadOnly && "bg-slate-50 dark:bg-slate-800/80 cursor-not-allowed disabled:opacity-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
                     )}
                   />
