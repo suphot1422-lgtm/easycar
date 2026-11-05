@@ -5353,6 +5353,7 @@ def inquiry_inventory_stock_hub(
         total_qty1 = 0.0
         total_qty2 = 0.0
         total_cost = 0.0
+        prev_itn = None
 
         for idx, r in enumerate(rows):
             it = dict(r)
@@ -5368,9 +5369,11 @@ def inquiry_inventory_stock_hub(
             has_ord = bool(it.get("ord_no") and int(it["ord_no"]) > 0)
             it["is_reserved"] = has_ord
             it["order_no"] = f"{int(it['ord_year'] or 0):02d}-{int(it['ord_no']):06d}" if has_ord else ""
-            # Match ICQ110 SFL04: show Cm Cd and Cl/Item No. on first row of group
-            it["display_company"] = it["company_code"] if idx == 0 else ""
-            it["display_item_code"] = f"{it['item_class']} {it['item_code']}".strip() if idx == 0 else ""
+            # Match ICQ110 SFL04: show Cm Cd and Cl/Item No. on first row of each item group
+            is_first_of_item = prev_itn != it["item_code"]
+            prev_itn = it["item_code"]
+            it["display_company"] = it["company_code"] if is_first_of_item else ""
+            it["display_item_code"] = f"{it['item_class']} {it['item_code']}".strip() if is_first_of_item else ""
             total_qty1 += it["qty1"]
             total_qty2 += it["qty2"]
             total_cost += it["cost_amount"]

@@ -1712,7 +1712,7 @@ export default function PAQ110CPage() {
               variant="outline"
               className="text-[10px] px-1.5 py-0 bg-emerald-50 text-emerald-700 border-emerald-300 dark:bg-emerald-950/40 dark:text-emerald-400 font-semibold"
             >
-              14 F-KEYS AS/400
+              14 ฟังก์ชันสอบถาม
             </Badge>
           </div>
 
@@ -1910,7 +1910,7 @@ export default function PAQ110CPage() {
             <div className="flex items-center gap-1.5 shrink-0 pl-3 border-l border-slate-200 dark:border-slate-800">
               <span
                 className="font-medium text-slate-600 dark:text-slate-300 text-right shrink-0 text-xs"
-                title="งวดเดือน/ปี (MM/YY) ตามฟิลด์ MTH# ใน AS/400 สำหรับ F5 - F14 (เลือกเดือน/ปีแล้วปรับช่วงระหว่างวันที่อัตโนมัติ)"
+                title="งวดเดือน/ปี (MM/YY) สำหรับ F5 - F14 (เลือกเดือน/ปีแล้วปรับช่วงระหว่างวันที่อัตโนมัติ)"
               >
                 งวดเดือน/ปี (MM/YY):
               </span>
