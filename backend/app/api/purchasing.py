@@ -2231,7 +2231,7 @@ def get_apm130_receipt_detail(
             COALESCE(TRIM(dp."TNMCDE"), TRIM(m4."DEPOM4")) AS dept_name,
             TRIM(m4."RNOOM4") AS invoice_no,
             TRIM(m4."SEROM4") AS chassis_no,
-            TRIM(COALESCE(m3."STYOM3", '')) AS engine_no,
+            COALESCE(NULLIF(TRIM(sty."SNOSTY"), ''), TRIM(COALESCE(m3."STYOM3", ''))) AS engine_no,
             TRIM(m4."VNOOM4") AS vendor_code,
             COALESCE(TRIM(v."TNMVM1"), 'ผู้จำหน่าย ' || TRIM(m4."VNOOM4")) AS vendor_name,
             TRIM(m4."RDCOM4") AS po_doc_code,
@@ -2273,6 +2273,7 @@ def get_apm130_receipt_detail(
          AND pt1."SEQPT1" = m4."SEQOM4"
         LEFT JOIN iszdta."BIKVM1" v ON TRIM(m4."VNOOM4") = TRIM(v."VNOVM1")
         LEFT JOIN iszdta."BIKPM1" p ON TRIM(m4."PRDOM4") = TRIM(p."ITNPM1")
+        LEFT JOIN iszdta."BIKSTY" sty ON NULLIF(TRIM(m4."SEROM4"), '') IS NOT NULL AND TRIM(sty."SERSTY") = TRIM(m4."SEROM4")
         LEFT JOIN iszdta."BIKCDE" dp ON TRIM(dp."CIDCDE") = 'DP' AND TRIM(dp."CNOCDE") = TRIM(m4."DEPOM4")
         WHERE {where_clause}
         ORDER BY m4."SEQOM4" ASC
@@ -2950,7 +2951,7 @@ def _upsert_im3_im4_and_sty(
                     "TCUSTY" = :tnm,
                     "CNOSTY" = :vno,
                     "ACCSTY" = :acc,
-                    "SNOSTY" = CASE WHEN :eng != '' THEN :eng ELSE "SNOSTY" END
+                    "SNOSTY" = :eng
                 WHERE TRIM("SERSTY") = :ser
             """), {"ser": ser, "enm": enm_str, "tnm": tnm_str, "vno": vno_val, "acc": acc_sty, "eng": eng})
         else:
@@ -6480,6 +6481,7 @@ def get_apm140_receipt_detail(
             TRIM(pt1."PRDPT1") AS item_code,
             COALESCE(NULLIF(TRIM(p."TN1PM1"), ''), NULLIF(TRIM(ac."TNMAC1"), ''), TRIM(pt1."PRDPT1")) AS item_name,
             TRIM(pt1."SERPT1") AS chassis_no,
+            TRIM(COALESCE(sty."SNOSTY", '')) AS engine_no,
             TRIM(pt1."COLPT1") AS color_code,
             COALESCE(NULLIF(TRIM(pt1."TWHPT1"), ''), NULLIF(TRIM(pt1."FWHPT1"), ''), 'W00') AS warehouse_code,
             COALESCE(pt1."QR1PT1", 0) AS received_qty,
@@ -6501,6 +6503,7 @@ def get_apm140_receipt_detail(
         FROM iszdta."BIKPT1" pt1
         LEFT JOIN iszdta."BIKVM1" v ON TRIM(pt1."VNOPT1") = TRIM(v."VNOVM1")
         LEFT JOIN iszdta."BIKPM1" p ON TRIM(pt1."PRDPT1") = TRIM(p."ITNPM1")
+        LEFT JOIN iszdta."BIKSTY" sty ON NULLIF(TRIM(pt1."SERPT1"), '') IS NOT NULL AND TRIM(sty."SERSTY") = TRIM(pt1."SERPT1")
         LEFT JOIN LATERAL (
             SELECT ac1."TNMAC1"
             FROM iszdta."GSKAC1" ac1
@@ -6528,7 +6531,7 @@ def get_apm140_receipt_detail(
             "item_code": r["item_code"],
             "item_name": r["item_name"],
             "chassis_no": r["chassis_no"] or "",
-            "engine_no": "",
+            "engine_no": r["engine_no"] or "",
             "color_code": r["color_code"] or "",
             "warehouse_code": r["warehouse_code"],
             "received_qty": float(r["received_qty"]),
