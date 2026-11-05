@@ -1469,23 +1469,6 @@ export default function APM140Page() {
                 >
                   ค้นหา...
                 </Button>
-                {(filterDateFrom || filterDateTo || filterRvStatus !== "ALL" || filterDocCode !== "ALL" || filterSearch) && (
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => {
-                      setFilterDocCode("ALL")
-                      setFilterRvStatus("ALL")
-                      setFilterDateFrom("")
-                      setFilterDateTo("")
-                      setFilterSearch("")
-                      setPage(1)
-                    }}
-                    className="h-7 text-xs text-rose-600 hover:text-rose-700 px-2 shrink-0"
-                  >
-                    ล้างตัวกรอง
-                  </Button>
-                )}
               </div>
             </div>
           </div>

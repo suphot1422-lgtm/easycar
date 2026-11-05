@@ -479,23 +479,6 @@ export default function APM135Page() {
                     className="pl-8 text-xs bg-background border-border h-7"
                   />
                 </div>
-                {(filterWarehouse !== "GD1" || filterReceiptStatus !== "ALL" || filterDateFrom || filterDateTo || filterSearch) && (
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => {
-                      setFilterWarehouse("GD1")
-                      setFilterReceiptStatus("ALL")
-                      setFilterDateFrom("")
-                      setFilterDateTo("")
-                      setFilterSearch("")
-                      setPage(1)
-                    }}
-                    className="h-7 text-xs text-rose-600 hover:text-rose-700 px-2"
-                  >
-                    ล้างตัวกรอง
-                  </Button>
-                )}
               </div>
             </div>
           </div>
