@@ -9,59 +9,44 @@
                       GOTO      FINAL
                       ENDDO
         /* */
-            CLRPFM    FILE(BIKMP1)
-            CLRPFM    FILE(BIKMP2)
-            CLRPFM    FILE(BIKMP3)
-            CLRPFM    FILE(BIKMP4)
-            CLRPFM    FILE(BIKPW1)
-            CLRPFM    FILE(BIKPW2)
-            CLRPFM    FILE(BIKPW3)
-            CLRPFM    FILE(BIKPW4)
-        /* */
-            CHGVAR    VAR(&STS) VALUE('0')
-            CALL      PGM(APP11A)
-            MONMSG    MSGID(CPF0000)
+        /*  CHGVAR    VAR(&STS) VALUE('0')   */
+        /*  CALL      PGM(APP11A)            */
+        /*  MONMSG    MSGID(CPF0000)         */
         /* */
             CHGVAR    VAR(&STS) VALUE('0')
             CALL      PGM(APP110)
             MONMSG    MSGID(CPF0000)
         /* */
-        /*  CHGVAR    VAR(&STS) VALUE('0')  **/
-        /*  CALL      PGM(APP111)           **/
-        /*  MONMSG    MSGID(CPF0000)        **/
+            CHGVAR    VAR(&STS) VALUE('0')
+            CALL      PGM(APP111)
+            MONMSG    MSGID(CPF0000)
         /* */
-        /*  CHGVAR    VAR(&STS) VALUE('0')  **/
-        /*  CALL      PGM(APP112)           **/
-        /*  MONMSG    MSGID(CPF0000)        **/
+            CHGVAR    VAR(&STS) VALUE('0')
+            CALL      PGM(APP112)
+            MONMSG    MSGID(CPF0000)
         /* */
-        /*  CHGVAR    VAR(&STS) VALUE('0')  **/
-        /*  CALL      PGM(APP113)           **/
-        /*  MONMSG    MSGID(CPF0000)        **/
+            CHGVAR    VAR(&STS) VALUE('0')
+            CALL      PGM(APP113)
+            MONMSG    MSGID(CPF0000)
         /* */
-        /*  CHGVAR    VAR(&STS) VALUE('0')  **/
-        /*  CALL      PGM(APP117)           **/
-        /*  MONMSG    MSGID(CPF0000)        **/
+            CHGVAR    VAR(&STS) VALUE('0')
+            CALL      PGM(APP117)
+            MONMSG    MSGID(CPF0000)
         /* */
-        /*  CHGVAR    VAR(&STS) VALUE('0')  **/
-        /*  CALL      PGM(APP114)           **/
-        /*  MONMSG    MSGID(CPF0000)        **/
+            CHGVAR    VAR(&STS) VALUE('0')
+            CALL      PGM(APP114)
+            MONMSG    MSGID(CPF0000)
         /* */
-        /*  CHGVAR    VAR(&STS) VALUE('0')  **/
-        /*  CALL      PGM(APP115)           **/
-        /*  MONMSG    MSGID(CPF0000)        **/
+            CHGVAR    VAR(&STS) VALUE('0')
+            CALL      PGM(APP115)
+            MONMSG    MSGID(CPF0000)
         /* */
-        /*  CHGVAR    VAR(&STS) VALUE('0')  **/
-        /*  CALL      PGM(APP116)           **/
-        /*  MONMSG    MSGID(CPF0000)        **/
+            CHGVAR    VAR(&STS) VALUE('0')
+            CALL      PGM(APP116)
+            MONMSG    MSGID(CPF0000)
         /* */
-        /*  CHGVAR    VAR(&STS) VALUE('0')  **/
-        /*  CALL      PGM(APP118)           **/
-        /*  MONMSG    MSGID(CPF0000)        **/
+            CHGVAR    VAR(&STS) VALUE('0')
+            CALL      PGM(APP118)
+            MONMSG    MSGID(CPF0000)
         /* */
-        /*  CLRPFM    FILE(BIKPT1)          **/
-        /*  CLRPFM    FILE(BIKPT2)          **/
-        /*  CLRPFM    FILE(BIKIT1)          **/
-        /*  CLRPFM    FILE(BIKIT2)          **/
-        /*  CLRPFM    FILE(BIKOT3)          **/
-        /*  CLRPFM    FILE(BIKRT1)          **/
        FINAL:  ENDPGM
