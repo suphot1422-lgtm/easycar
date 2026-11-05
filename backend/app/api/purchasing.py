@@ -2749,8 +2749,24 @@ def _reverse_im1_for_receipt(
           AND TRIM(COALESCE("WHSIM1", '')) = :wh
     """)
 
+    sql_rev_im3 = text("""
+        DELETE FROM iszdta."BIKIM3"
+        WHERE ctid IN (
+            SELECT ctid FROM iszdta."BIKIM3"
+            WHERE TRIM("CMPIM3") = :cmp
+              AND TRIM("ITNIM3") = :prd
+              AND TRIM(COALESCE("COLIM3", '')) = :col
+              AND TRIM(COALESCE("SERIM3", '')) = :ser
+              AND TRIM(COALESCE("WHSIM3", '')) = :wh
+              AND COALESCE("QT1IM3", 0) = :q1
+              AND COALESCE("QT2IM3", 0) = :q2
+            ORDER BY "LOTIM3" DESC
+            LIMIT 1
+        )
+    """)
+
     for r in im2_rows:
-        db.execute(sql_rev_im1, {
+        p_rev = {
             "cmp": cmp_val,
             "prd": r["prd"],
             "col": r["col"],
@@ -2760,6 +2776,361 @@ def _reverse_im1_for_receipt(
             "q2": float(r["q2"] or 0.0),
             "ct1": float(r["ct1"] or 0.0),
             "ct2": float(r["ct2"] or 0.0),
+        }
+        db.execute(sql_rev_im1, p_rev)
+        db.execute(sql_rev_im3, p_rev)
+
+    # Also reverse old MINYM3 on BIKYM3 (AS/400 RTNYM3) before updating/cancelling
+    dno_str = str(rv_num)
+    dno_pad = str(rv_num).zfill(6)
+    old_ym1 = db.execute(text("""
+        SELECT TRIM("VNOYM1") AS vno, COALESCE("AMTYM1", 0) AS amt
+        FROM iszdta."BIKYM1"
+        WHERE TRIM("CMPYM1") = :cmp
+          AND TRIM("DCDYM1") = '602'
+          AND TRIM(COALESCE("INVYM1", '')) IN (:dno_str, :dno_pad)
+          AND COALESCE(TRIM("STSYM1"), 'A') = 'A'
+        LIMIT 1
+    """), {"cmp": cmp_val, "dno_str": dno_str, "dno_pad": dno_pad}).mappings().first()
+    if old_ym1 and float(old_ym1["amt"] or 0) > 0:
+        db.execute(text("""
+            UPDATE iszdta."BIKYM3"
+            SET "MINYM3" = GREATEST(0, COALESCE("MINYM3", 0) - :amt)
+            WHERE TRIM("VNOYM3") = :vno
+        """), {"vno": old_ym1["vno"], "amt": float(old_ym1["amt"])})
+
+
+def _upsert_im3_im4_and_sty(
+    db: Session,
+    cmp_val: str,
+    brn_val: str,
+    dcd_val: str,
+    rv_num: int,
+    seq_no: int,
+    dep_val: str,
+    vno_val: str,
+    prd: str,
+    col: str,
+    ser: str,
+    eng: str,
+    wh: str,
+    q1: float,
+    q2: float,
+    u1: float,
+    u2: float,
+    wl1_amt: float,
+    wl2_amt: float,
+    line_amt1: float,
+    line_amt2: float,
+    rec_date_num: int,
+    cdt_num: int,
+    note_str: str,
+    ord_str: str,
+    crt_val: int,
+    abb_str: str,
+):
+    """
+    Execute AS/400 UPDIM3 (BIKIM3 Lot Stock), UPDIM4 (BIKIM4 Lot Movement),
+    and BIKSTY (Serial / Chassis Master Registry when SER is present).
+    """
+    # 1. UPDIM3: Find next LOTIM3 for (CMPIM3, ITNIM3, COLIM3, SERIM3, WHSIM3)
+    max_lot = int(db.execute(text("""
+        SELECT COALESCE(MAX("LOTIM3"), 0)
+        FROM iszdta."BIKIM3"
+        WHERE TRIM("CMPIM3") = :cmp
+          AND TRIM("ITNIM3") = :prd
+          AND TRIM(COALESCE("COLIM3", '')) = :col
+          AND TRIM(COALESCE("SERIM3", '')) = :ser
+          AND TRIM(COALESCE("WHSIM3", '')) = :wh
+    """), {"cmp": cmp_val, "prd": prd, "col": col, "ser": ser, "wh": wh}).scalar() or 0)
+
+    db.execute(text("""
+        INSERT INTO iszdta."BIKIM3" (
+            "STSIM3", "CMPIM3", "ITNIM3", "COLIM3", "SERIM3", "WHSIM3",
+            "LOTIM3", "QT1IM3", "QT2IM3", "CT1IM3", "CT2IM3", "CDTIM3"
+        ) VALUES (
+            'A', :cmp, :prd, :col, :ser, :wh,
+            :lot, :qt1, :qt2, :ct1, :ct2, :cdt
+        )
+    """), {
+        "cmp": cmp_val,
+        "prd": prd,
+        "col": col,
+        "ser": ser,
+        "wh": wh,
+        "lot": max_lot + 1,
+        "qt1": round(q1, 2),
+        "qt2": round(q2, 2),
+        "ct1": round(wl1_amt, 2),
+        "ct2": round(wl2_amt, 2),
+        "cdt": cdt_num,
+    })
+
+    # 2. UPDIM4: Insert Lot Movement record
+    db.execute(text("""
+        INSERT INTO iszdta."BIKIM4" (
+            "STSIM4", "CMPIM4", "BRNIM4", "ITNIM4", "COLIM4", "SERIM4",
+            "IDTIM4", "MOVIM4", "DCDIM4", "DNOIM4", "SEQIM4", "DEPIM4",
+            "DESIM4", "FWHIM4", "TWHIM4", "QT1IM4", "QT2IM4", "CT1IM4",
+            "CT2IM4", "AT1IM4", "AT2IM4", "UC1IM4", "UC2IM4", "UP1IM4",
+            "UP2IM4", "ORDIM4", "VNOIM4", "VCTIM4", "ABBIM4"
+        ) VALUES (
+            'A', :cmp, :brn, :prd, :col, :ser,
+            :idt, '11', :dcd, :dno, :seq, :dep,
+            :des, :fwh, :twh, :qt1, :qt2, :ct1,
+            :ct2, :at1, :at2, :uc1, :uc2, 0.0,
+            0.0, :ord, :vno, :vct, :abb
+        )
+    """), {
+        "cmp": cmp_val,
+        "brn": brn_val,
+        "prd": prd,
+        "col": col,
+        "ser": ser,
+        "idt": rec_date_num,
+        "dcd": dcd_val,
+        "dno": rv_num,
+        "seq": seq_no,
+        "dep": dep_val,
+        "des": note_str,
+        "fwh": wh,
+        "twh": wh,
+        "qt1": round(q1, 2),
+        "qt2": round(q2, 2),
+        "ct1": round(wl1_amt, 2),
+        "ct2": round(wl2_amt, 2),
+        "at1": round(line_amt1, 2),
+        "at2": round(line_amt2, 2),
+        "uc1": u1,
+        "uc2": u2,
+        "ord": ord_str,
+        "vno": vno_val,
+        "vct": crt_val,
+        "abb": abb_str,
+    })
+
+    # 3. BIKSTY: Upsert Serial / Chassis Registry when SER is non-blank (APM140 lines 3261-3279)
+    if ser:
+        vm1_row = db.execute(text("""
+            SELECT TRIM(COALESCE("ENMVM1", '')) AS enm,
+                   TRIM(COALESCE("TNMVM1", '')) AS tnm
+            FROM iszdta."BIKVM1"
+            WHERE TRIM("VNOVM1") = :vno
+            LIMIT 1
+        """), {"vno": vno_val}).mappings().first()
+        enm_str = (vm1_row["enm"] if vm1_row else "")[:40]
+        tnm_str = (vm1_row["tnm"] if vm1_row else "")[:40]
+        acc_sty = f"{cmp_val}{dep_val}"[:4]
+
+        sty_exists = db.execute(text("""
+            SELECT 1 FROM iszdta."BIKSTY" WHERE TRIM("SERSTY") = :ser LIMIT 1
+        """), {"ser": ser}).first()
+
+        if sty_exists:
+            db.execute(text("""
+                UPDATE iszdta."BIKSTY"
+                SET "STSSTY" = 'A',
+                    "ECUSTY" = :enm,
+                    "TCUSTY" = :tnm,
+                    "CNOSTY" = :vno,
+                    "ACCSTY" = :acc,
+                    "SNOSTY" = CASE WHEN :eng != '' THEN :eng ELSE "SNOSTY" END
+                WHERE TRIM("SERSTY") = :ser
+            """), {"ser": ser, "enm": enm_str, "tnm": tnm_str, "vno": vno_val, "acc": acc_sty, "eng": eng})
+        else:
+            db.execute(text("""
+                INSERT INTO iszdta."BIKSTY" (
+                    "SERSTY", "STSSTY", "EATSTY", "TATSTY",
+                    "ECUSTY", "TCUSTY", "CNOSTY", "ACCSTY", "SNOSTY"
+                ) VALUES (
+                    :ser, 'A', '', '',
+                    :enm, :tnm, :vno, :acc, :eng
+                )
+            """), {"ser": ser, "enm": enm_str, "tnm": tnm_str, "vno": vno_val, "acc": acc_sty, "eng": eng})
+
+
+def _upsert_pv1_and_ym3(
+    db: Session,
+    year_val: int,
+    cmp_val: str,
+    brn_val: str,
+    dep_val: str,
+    dcd_val: str,
+    rv_num: int,
+    rno_val: str,
+    vno_val: str,
+    rec_date_num: int,
+    del_date_num: int,
+    due_date_num: int,
+    crt_val: int,
+    first_prd: str,
+    first_col: str,
+    first_ser: str,
+    before_vat: float,
+    vat_val: float,
+    net_val: float,
+    vat_flag_str: str,
+    vte_val: str,
+    vat_pct_val: float,
+    abb_str: str,
+):
+    """
+    Execute AS/400 UPDPV1 (iszdta."BIKPV1" Purchase VAT Tax Register)
+    and UPDYM3 (iszdta."BIKYM3" Vendor Credit Balance MINYM3).
+    """
+    gl_dcd = "405" if dcd_val == "611" else "404"
+    rcd_pv1 = "602" if vte_val in ("1", "3") else "600"
+
+    db.execute(text("""
+        DELETE FROM iszdta."BIKPV1"
+        WHERE TRIM("CMPPV1") = :cmp
+          AND ("RDNPV1" = :dno OR (TRIM("VNOPV1") = :vno AND TRIM("RNOPV1") = :rno AND COALESCE(TRIM("STSPV1"), 'A') = 'I'))
+    """), {"cmp": cmp_val, "dno": rv_num, "vno": vno_val, "rno": rno_val})
+
+    vm1_info = db.execute(text("""
+        SELECT TRIM(COALESCE("TNMVM1", '')) AS tnm,
+               TRIM(COALESCE("REGVM1", '')) AS reg,
+               TRIM(COALESCE("AREVM1", '')) AS are
+        FROM iszdta."BIKVM1"
+        WHERE TRIM("VNOVM1") = :vno
+        LIMIT 1
+    """), {"vno": vno_val}).mappings().first()
+    tnm_pv1 = (vm1_info["tnm"] if vm1_info else "")[:40]
+    reg_pv1 = (vm1_info["reg"] if vm1_info else "")[:1]
+    are_pv1 = (vm1_info["are"] if vm1_info else "")[:1]
+
+    db.execute(text("""
+        INSERT INTO iszdta."BIKPV1" (
+            "STSPV1", "YARPV1", "CMPPV1", "BRNPV1", "DEPPV1",
+            "RCDPV1", "RNOPV1", "RSQPV1", "RDVPV1", "SERPV1",
+            "VNOPV1", "REGPV1", "AREPV1", "SUBPV1", "AMPPV1",
+            "VTPPV1", "AGPPV1", "ASGPV1", "ATPPV1", "ARNPV1",
+            "TNMPV1", "ORTPV1", "CPSPV1", "SDTPV1", "CRTPV1",
+            "TTPPV1", "RDCPV1", "RDNPV1", "RSEPV1", "RDTPV1",
+            "DDTPV1", "SHPPV1", "SBNPV1", "PRDPV1", "COLPV1",
+            "CYTPV1", "CYRPV1", "AC1PV1", "AC2PV1", "AT1PV1",
+            "AT2PV1", "VATPV1", "VTEPV1", "VPCPV1", "VAMPV1",
+            "VDNPV1", "VUPPV1", "VTMPV1", "PRTPV1", "ABBPV1",
+            "VPRPV1"
+        ) VALUES (
+            'A', :yar, :cmp, :brn, :dep,
+            :rcd, :rno, 1, :rdv, :ser,
+            :vno, :reg, :are, ' ', ' ',
+            :vte, '5', '4', '10', '00',
+            :tnm, 'P', ' ', :rdv, :crt,
+            'C', :rdc, :dno, 1, :rdt,
+            :ddt, ' ', :brn, :prd, :col,
+            'BHT', 1.0, :bvat, 0.0, :bvat,
+            0.0, :vat_flag, :vte, :vpc, :vam,
+            0, :vup, 0, 'N', :abb,
+            :vpr
+        )
+    """), {
+        "yar": year_val,
+        "cmp": cmp_val,
+        "brn": brn_val,
+        "dep": dep_val,
+        "rcd": rcd_pv1,
+        "rno": rno_val,
+        "rdv": del_date_num,
+        "ser": first_ser,
+        "vno": vno_val,
+        "reg": reg_pv1,
+        "are": are_pv1,
+        "vte": vte_val,
+        "tnm": tnm_pv1,
+        "crt": crt_val,
+        "rdc": gl_dcd,
+        "dno": rv_num,
+        "rdt": rec_date_num,
+        "ddt": due_date_num,
+        "prd": first_prd,
+        "col": first_col,
+        "bvat": round(before_vat, 2),
+        "vat_flag": vat_flag_str,
+        "vpc": vat_pct_val,
+        "vam": round(vat_val, 2),
+        "vup": "Y" if vte_val == "3" else "N",
+        "abb": abb_str,
+        "vpr": (del_date_num // 100) if vte_val == "3" else 0,
+    })
+
+    # UPDYM3: Add net_val to MINYM3 in BIKYM3
+    db.execute(text("""
+        UPDATE iszdta."BIKYM3"
+        SET "MINYM3" = COALESCE("MINYM3", 0) + :amt
+        WHERE TRIM("VNOYM3") = :vno
+    """), {"vno": vno_val, "amt": round(net_val, 2)})
+
+
+def _insert_gmm_mirror_entries(
+    db: Session,
+    cmp_val: str,
+    brn_val: str,
+    year_val: int,
+    month_val: int,
+    gl_dcd: str,
+    rv_num: int,
+    net_val: float,
+    rec_date_num: int,
+    vno_val: str,
+    rcd_val: str,
+    rno_val: str,
+    today_num: int,
+    time_num: int,
+    entries_to_save: list,
+):
+    """
+    Mirror GSKGT1 G/L entries into iszdta."GSKGMM" (AS/400 FSTCG1/UPDGT1..UPDGT6).
+    """
+    db.execute(text("""
+        DELETE FROM iszdta."GSKGMM"
+        WHERE TRIM("CMPGMM") = :cmp AND TRIM("DCDGMM") = :dcd AND "DNOGMM" = :dno
+    """), {"cmp": cmp_val, "dcd": gl_dcd, "dno": rv_num})
+
+    sql_ins_gmm = text("""
+        INSERT INTO iszdta."GSKGMM" (
+            "STSGMM", "YARGMM", "CMPGMM", "BRNGMM", "PRDGMM",
+            "DCDGMM", "DNOGMM", "SEQGMM", "BATGMM", "DDTGMM",
+            "NARGMM", "RVCGMM", "RCDGMM", "RNOGMM", "RSQGMM",
+            "RDTGMM", "PFXGMM", "AGPGMM", "ASGGMM", "ATPGMM",
+            "ARNGMM", "DCRGMM", "AMTGMM", "CHQGMM", "BNOGMM",
+            "VATGMM", "LNKGMM", "USRGMM", "UDTGMM", "TIMGMM"
+        ) VALUES (
+            'A', :yar, :cmp, :brn, :prd,
+            :dcd, :dno, :seq, :bat, :ddt,
+            :nar, :rvc, :rcd, :rno, 1,
+            :rdt, :pfx, :agp, :asg, :atp,
+            :arn, :dcr, :amt, ' ', 0,
+            :vat, ' ', 'ADMIN', :udt, :tim
+        )
+    """)
+    for entry in entries_to_save:
+        db.execute(sql_ins_gmm, {
+            "yar": year_val,
+            "cmp": cmp_val,
+            "brn": brn_val,
+            "prd": month_val,
+            "dcd": gl_dcd,
+            "dno": rv_num,
+            "seq": entry["seq"],
+            "bat": round(net_val, 2),
+            "ddt": rec_date_num,
+            "nar": entry["nar"],
+            "rvc": vno_val,
+            "rcd": rcd_val,
+            "rno": rno_val,
+            "rdt": rec_date_num,
+            "pfx": entry["pfx"],
+            "agp": entry["agp"],
+            "asg": entry["asg"],
+            "atp": entry["atp"],
+            "arn": entry["arn"],
+            "dcr": entry["dcr"],
+            "amt": round(entry["amt"], 2),
+            "vat": entry["vat"],
+            "udt": today_num,
+            "tim": time_num,
         })
 
 
@@ -2946,6 +3317,11 @@ def _sync_pt1_and_ym1(
     """), {"cmp": cmp_val, "dcd": dcd_val, "dno": rv_num})
 
     db.execute(text("""
+        DELETE FROM iszdta."BIKIM4"
+        WHERE TRIM("CMPIM4") = :cmp AND TRIM("DCDIM4") = :dcd AND "DNOIM4" = :dno
+    """), {"cmp": cmp_val, "dcd": dcd_val, "dno": rv_num})
+
+    db.execute(text("""
         DELETE FROM iszdta."BIKIT1"
         WHERE TRIM("CMPIT1") = :cmp AND TRIM("DCDIT1") = :dcd AND "DNOIT1" = :dno
     """), {"cmp": cmp_val, "dcd": dcd_val, "dno": rv_num})
@@ -3126,6 +3502,36 @@ def _sync_pt1_and_ym1(
                 "vct": crt_val,
             })
 
+            _upsert_im3_im4_and_sty(
+                db=db,
+                cmp_val=cmp_val,
+                brn_val=brn_val,
+                dcd_val=dcd_val,
+                rv_num=rv_num,
+                seq_no=idx,
+                dep_val=dep_val,
+                vno_val=vno_val,
+                prd=prd_str,
+                col=col_str,
+                ser=ser_str,
+                eng=(getattr(item, "engine_no", None) or "").strip()[:20],
+                wh=wh_val,
+                q1=q1,
+                q2=q2,
+                u1=u1,
+                u2=u2,
+                wl1_amt=wl1_amt,
+                wl2_amt=wl2_amt,
+                line_amt1=line_amt1,
+                line_amt2=line_amt2,
+                rec_date_num=rec_date_num,
+                cdt_num=del_date_num,
+                note_str=note_str,
+                ord_str=po_str,
+                crt_val=crt_val,
+                abb_str="REC",
+            )
+
         # UPDIT1 runs for all items
         db.execute(sql_ins_it1, {
             "yar": year_val,
@@ -3245,6 +3651,35 @@ def _sync_pt1_and_ym1(
         "itp": "1" if dcd_val == "611" else "2",
         "ser": first_ser,
     })
+
+    # 3. Upsert BIKPV1 (UPDPV1) and BIKYM3 (UPDYM3)
+    first_prd = (first_item.item_code or "").strip()[:20] if first_item else ""
+    first_col = (first_item.color_code or "").strip()[:4] if first_item else ""
+    _upsert_pv1_and_ym3(
+        db=db,
+        year_val=year_val,
+        cmp_val=cmp_val,
+        brn_val=brn_val,
+        dep_val=dep_val,
+        dcd_val=dcd_val,
+        rv_num=rv_num,
+        rno_val=rno_val,
+        vno_val=vno_val,
+        rec_date_num=rec_date_num,
+        del_date_num=del_date_num,
+        due_date_num=due_date_num,
+        crt_val=crt_val,
+        first_prd=first_prd,
+        first_col=first_col,
+        first_ser=first_ser,
+        before_vat=before_vat,
+        vat_val=vat_val,
+        net_val=net_val,
+        vat_flag_str=vat_flag_str,
+        vte_val=(req.vat_type or "1").strip()[:1],
+        vat_pct_val=vat_pct_val,
+        abb_str="REC",
+    )
 
 
 @router.post("/apm130/receipts")
@@ -3556,6 +3991,24 @@ def create_apm130_receipt(req: APM130ReceiptCreate, db: Session = Depends(get_db
             "udt": today_num,
             "tim": time_num,
         })
+
+    _insert_gmm_mirror_entries(
+        db=db,
+        cmp_val=req.company_code.strip()[:2],
+        brn_val=req.branch_code.strip()[:2],
+        year_val=year_val,
+        month_val=month_val,
+        gl_dcd=gl_dcd,
+        rv_num=rv_num,
+        net_val=net_val,
+        rec_date_num=rec_date_num,
+        vno_val=req.vendor_code.strip()[:7],
+        rcd_val=req.doc_code.strip()[:3],
+        rno_val=req.delivery_note_no.strip()[:15],
+        today_num=today_num,
+        time_num=time_num,
+        entries_to_save=entries_to_save,
+    )
 
     db.commit()
 
@@ -3977,6 +4430,24 @@ def update_apm130_receipt(
             "tim": time_num,
         })
 
+    _insert_gmm_mirror_entries(
+        db=db,
+        cmp_val=req.company_code.strip()[:2],
+        brn_val=req.branch_code.strip()[:2],
+        year_val=year_val,
+        month_val=month_val,
+        gl_dcd=gl_dcd,
+        rv_num=receipt_no,
+        net_val=net_val,
+        rec_date_num=rec_date_num,
+        vno_val=req.vendor_code.strip()[:7],
+        rcd_val=req.doc_code.strip()[:3],
+        rno_val=req.delivery_note_no.strip()[:15],
+        today_num=today_num,
+        time_num=time_num,
+        entries_to_save=entries_to_save,
+    )
+
     db.commit()
 
     return {
@@ -4109,6 +4580,13 @@ def cancel_apm130_receipt(
         WHERE TRIM("CMPIM2") = :cmp AND "DNOIM2" = :dno AND TRIM("DCDIM2") = :dcd
     """), {"cmp": company_code.strip()[:2], "dno": receipt_no, "dcd": dcd_val})
 
+    # Set BIKIM4 status = 'I' (AS/400 RTNIM4)
+    db.execute(text("""
+        UPDATE iszdta."BIKIM4"
+        SET "STSIM4" = 'I'
+        WHERE TRIM("CMPIM4") = :cmp AND "DNOIM4" = :dno AND TRIM("DCDIM4") = :dcd
+    """), {"cmp": company_code.strip()[:2], "dno": receipt_no, "dcd": dcd_val})
+
     # Set BIKIT1 status = 'I' (AS/400 RTNIT1)
     db.execute(text("""
         UPDATE iszdta."BIKIT1"
@@ -4123,12 +4601,29 @@ def cancel_apm130_receipt(
         WHERE TRIM("CMPYM1") = :cmp AND TRIM("VNOYM1") = :vno AND TRIM("DNOYM1") = :rno
     """), {"cmp": company_code.strip(), "vno": vno_val, "rno": rno_val})
 
-    # Set GSKGT1 status = 'I'
+    # Set BIKPV1 status = 'I' (AS/400 RTNPV1)
+    db.execute(text("""
+        UPDATE iszdta."BIKPV1"
+        SET "STSPV1" = 'I'
+        WHERE TRIM("CMPPV1") = :cmp AND ("RDNPV1" = :dno OR (TRIM("VNOPV1") = :vno AND TRIM("RNOPV1") = :rno))
+    """), {"cmp": company_code.strip()[:2], "dno": receipt_no, "vno": vno_val, "rno": rno_val})
+
+    # Set GSKGT1 & GSKGMM status = 'I'
     db.execute(text("""
         UPDATE iszdta."GSKGT1"
         SET "STSGT1" = 'I'
         WHERE TRIM("CMPGT1") = :cmp
           AND "DNOGT1" = :dno
+    """), {
+        "cmp": company_code.strip()[:2],
+        "dno": receipt_no,
+    })
+
+    db.execute(text("""
+        UPDATE iszdta."GSKGMM"
+        SET "STSGMM" = 'I'
+        WHERE TRIM("CMPGMM") = :cmp
+          AND "DNOGMM" = :dno
     """), {
         "cmp": company_code.strip()[:2],
         "dno": receipt_no,
@@ -6360,10 +6855,15 @@ def _sync_apm140_tables(
         )
     """)
 
-    # 2. Insert stock lines into BIKIM2 (UPDIM2) and BIKIT1 (UPDIT1)
+    # 2. Insert stock lines into BIKIM2 (UPDIM2), BIKIM4 (UPDIM4), and BIKIT1 (UPDIT1)
     db.execute(text("""
         DELETE FROM iszdta."BIKIM2"
         WHERE TRIM("CMPIM2") = :cmp AND TRIM("DCDIM2") = :dcd AND "DNOIM2" = :dno
+    """), {"cmp": cmp_code, "dcd": dcd_code, "dno": receipt_no})
+
+    db.execute(text("""
+        DELETE FROM iszdta."BIKIM4"
+        WHERE TRIM("CMPIM4") = :cmp AND TRIM("DCDIM4") = :dcd AND "DNOIM4" = :dno
     """), {"cmp": cmp_code, "dcd": dcd_code, "dno": receipt_no})
 
     db.execute(text("""
@@ -6496,6 +6996,35 @@ def _sync_apm140_tables(
                 cdt_num=tax_date_num or rec_date_num,
             )
             db.execute(sql_insert_im2, params_line)
+            _upsert_im3_im4_and_sty(
+                db=db,
+                cmp_val=cmp_code,
+                brn_val=brn_code,
+                dcd_val=dcd_code,
+                rv_num=receipt_no,
+                seq_no=idx,
+                dep_val=dep_code,
+                vno_val=vno_code,
+                prd=prd_str,
+                col=col_str,
+                ser=ser_str,
+                eng=(getattr(item, "engine_no", None) or "").strip()[:20],
+                wh=wh,
+                q1=q1,
+                q2=q2,
+                u1=u1,
+                u2=u2,
+                wl1_amt=wl1_amt,
+                wl2_amt=wl2_amt,
+                line_amt1=line_amt,
+                line_amt2=0.0,
+                rec_date_num=rec_date_num,
+                cdt_num=tax_date_num or rec_date_num,
+                note_str=note_str,
+                ord_str="",
+                crt_val=int(req.credit_term or 0),
+                abb_str="REV",
+            )
 
         db.execute(sql_insert_it1, params_line)
 
@@ -6577,6 +7106,34 @@ def _sync_apm140_tables(
         "dno_pad": dno_pad,
         "nte": (req.notes or "").strip()[:25],
     })
+
+    # 3b. Upsert BIKPV1 (UPDPV1) and BIKYM3 (UPDYM3)
+    first_item_140 = req.items[0] if req.items else None
+    _upsert_pv1_and_ym3(
+        db=db,
+        year_val=fiscal_year,
+        cmp_val=cmp_code,
+        brn_val=brn_code,
+        dep_val=dep_code,
+        dcd_val=dcd_code,
+        rv_num=receipt_no,
+        rno_val=rno_str,
+        vno_val=vno_code,
+        rec_date_num=rec_date_num,
+        del_date_num=tax_date_num or rec_date_num,
+        due_date_num=due_date_num or rec_date_num,
+        crt_val=int(req.credit_term or 0),
+        first_prd=(first_item_140.item_code or "").strip()[:20] if first_item_140 else "",
+        first_col=(first_item_140.color_code or "").strip()[:4] if first_item_140 else "",
+        first_ser=(first_item_140.chassis_no or "").strip()[:20] if first_item_140 else "",
+        before_vat=before_vat,
+        vat_val=vat_val,
+        net_val=net_val,
+        vat_flag_str=vat_flag_db,
+        vte_val=vte_val,
+        vat_pct_val=vat_pct,
+        abb_str="REV",
+    )
 
     # 4. Sync G/L Entries in GSKGT1 (Book 405 for 611, Book 404 for 614)
     gl_dcd = "405" if dcd_code == "611" else "404"
@@ -6689,6 +7246,24 @@ def _sync_apm140_tables(
             "udt": today_num,
             "tim": time_num,
         })
+
+    _insert_gmm_mirror_entries(
+        db=db,
+        cmp_val=cmp_code,
+        brn_val=brn_code,
+        year_val=fiscal_year,
+        month_val=period_month,
+        gl_dcd=gl_dcd,
+        rv_num=receipt_no,
+        net_val=net_val,
+        rec_date_num=rec_date_num,
+        vno_val=vno_code,
+        rcd_val=dcd_code,
+        rno_val=rno_str,
+        today_num=today_num,
+        time_num=time_num,
+        entries_to_save=entries_to_save,
+    )
 
     return before_vat, vat_val, net_val
 
@@ -7103,11 +7678,17 @@ def cancel_apm140_receipt(
         WHERE {where_clause}
     """), params)
 
-    # 2. Cancel BIKIM2 & BIKIT1
+    # 2. Cancel BIKIM2, BIKIM4 & BIKIT1
     db.execute(text("""
         UPDATE iszdta."BIKIM2"
         SET "STSIM2" = 'I'
         WHERE TRIM("CMPIM2") = :cmp AND TRIM("DCDIM2") = :dcd AND "DNOIM2" = :dno
+    """), {"cmp": cmp_val, "dcd": dcd_val, "dno": receipt_no})
+
+    db.execute(text("""
+        UPDATE iszdta."BIKIM4"
+        SET "STSIM4" = 'I'
+        WHERE TRIM("CMPIM4") = :cmp AND TRIM("DCDIM4") = :dcd AND "DNOIM4" = :dno
     """), {"cmp": cmp_val, "dcd": dcd_val, "dno": receipt_no})
 
     db.execute(text("""
@@ -7116,7 +7697,7 @@ def cancel_apm140_receipt(
         WHERE TRIM("CMPIT1") = :cmp AND TRIM("DCDIT1") = :dcd AND "DNOIT1" = :dno
     """), {"cmp": cmp_val, "dcd": dcd_val, "dno": receipt_no})
 
-    # 3. Cancel BIKYM1
+    # 3. Cancel BIKYM1 & BIKPV1
     db.execute(text("""
         UPDATE iszdta."BIKYM1"
         SET "STSYM1" = 'I', "BALYM1" = 0.0, "AVBYM1" = 0.0
@@ -7124,12 +7705,24 @@ def cancel_apm140_receipt(
           AND ((:rno != '' AND TRIM("DNOYM1") = :rno) OR TRIM(COALESCE("INVYM1", '')) IN (:dno_str, :dno_pad))
     """), {"cmp": cmp_val, "vno": vno_val, "rno": rno_val, "dno_str": dno_str, "dno_pad": dno_pad})
 
-    # 4. Cancel GSKGT1
+    db.execute(text("""
+        UPDATE iszdta."BIKPV1"
+        SET "STSPV1" = 'I'
+        WHERE TRIM("CMPPV1") = :cmp AND ("RDNPV1" = :dno OR (:rno != '' AND TRIM("VNOPV1") = :vno AND TRIM("RNOPV1") = :rno))
+    """), {"cmp": cmp_val, "dno": receipt_no, "vno": vno_val, "rno": rno_val})
+
+    # 4. Cancel GSKGT1 & GSKGMM
     gl_dcd = "405" if dcd_val == "611" else "404"
     db.execute(text("""
         UPDATE iszdta."GSKGT1"
         SET "STSGT1" = 'I'
         WHERE TRIM("CMPGT1") = :cmp AND TRIM("DCDGT1") = :dcd AND "DNOGT1" = :dno
+    """), {"cmp": cmp_val, "dcd": gl_dcd, "dno": receipt_no})
+
+    db.execute(text("""
+        UPDATE iszdta."GSKGMM"
+        SET "STSGMM" = 'I'
+        WHERE TRIM("CMPGMM") = :cmp AND TRIM("DCDGMM") = :dcd AND "DNOGMM" = :dno
     """), {"cmp": cmp_val, "dcd": gl_dcd, "dno": receipt_no})
 
     db.commit()
