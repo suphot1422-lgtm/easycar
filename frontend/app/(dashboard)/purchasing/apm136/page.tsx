@@ -194,6 +194,7 @@ export default function APM136Page() {
   const [loadingOrders, setLoadingOrders] = useState<boolean>(false)
   const [itemSearchText, setItemSearchText] = useState<string>("")
   const [submitting, setSubmitting] = useState<boolean>(false)
+  const [formError, setFormError] = useState<string | null>(null)
 
   // ── Available Pending Orders Pool & Dialog (โหมดแก้ไข: คืนค่าเมื่อลบ & เพิ่มใหม่) ──
   const [availablePendingOrders, setAvailablePendingOrders] = useState<SubfileOrderItem[]>([])
@@ -289,9 +290,10 @@ export default function APM136Page() {
   // ── Fetch Subfile Pending POs (Only requires invoice no per new workflow) ──
   const fetchSubfileOrders = useCallback(async () => {
     if (!formTaxInvoiceNo.trim()) {
-      alert("กรุณาระบุเลขที่ใบส่งของ / ใบกำกับภาษี ก่อนดึงรายการ")
+      setFormError("กรุณาระบุเลขที่ใบส่งของ / ใบกำกับภาษี ก่อนดึงรายการ")
       return
     }
+    setFormError(null)
 
     setLoadingOrders(true)
     try {
@@ -637,15 +639,16 @@ export default function APM136Page() {
 
   // ── Save Issue R.V. / Update Receipt ──
   const handleSaveIssueRV = async () => {
+    setFormError(null)
     if (!formTaxInvoiceNo.trim()) {
-      alert("กรุณาระบุเลขที่ใบส่งของ / ใบกำกับภาษี")
+      setFormError("กรุณาระบุเลขที่ใบส่งของ / ใบกำกับภาษีของผู้จำหน่าย")
       return
     }
 
     if (isEditMode) {
       const selectedInvs = subfileOrders.filter(o => selectedRRNs[o.po_no])
       if (selectedInvs.length === 0) {
-        alert("กรุณาเลือกรายการใบสั่งซื้ออย่างน้อย 1 รายการ")
+        setFormError("กรุณาเลือกรายการใบสั่งซื้ออย่างน้อย 1 รายการ")
         return
       }
 
@@ -677,21 +680,20 @@ export default function APM136Page() {
         if (res.ok) {
           const json = await res.json()
           if (json.success) {
-            alert(`บันทึกการแก้ไขใบรับของ #${formReceiptNo} เรียบร้อยแล้ว`)
             handleReturnToList()
             return
           } else {
-            alert(`เกิดข้อผิดพลาด: ${json.detail || "ไม่สามารถบันทึกได้"}`)
+            setFormError(json.detail || "ไม่สามารถบันทึกได้")
             return
           }
         } else {
           const errJson = await res.json()
-          alert(`เกิดข้อผิดพลาด: ${errJson.detail || "ไม่สามารถบันทึกได้"}`)
+          setFormError(errJson.detail || "ไม่สามารถบันทึกได้")
           return
         }
       } catch (err) {
         console.error("Error updating receipt:", err)
-        alert("เกิดข้อผิดพลาดในการเชื่อมต่อเซิร์ฟเวอร์")
+        setFormError("เกิดข้อผิดพลาดในการเชื่อมต่อเซิร์ฟเวอร์")
       } finally {
         setSubmitting(false)
       }
@@ -699,7 +701,7 @@ export default function APM136Page() {
     }
 
     if (selectedCount === 0 || costAmountSum <= 0) {
-      alert("กรุณาเลือกรายการใบสั่งซื้ออย่างน้อย 1 รายการเพื่อออกใบรับของ")
+      setFormError("กรุณาเลือกรายการใบสั่งซื้ออย่างน้อย 1 รายการเพื่อออกใบรับของ")
       return
     }
 
@@ -776,15 +778,15 @@ export default function APM136Page() {
           setIsVoucherModalOpen(true)
           handleReturnToList()
         } else {
-          alert(`เกิดข้อผิดพลาด: ${json.detail || "ไม่สามารถบันทึกได้"}`)
+          setFormError(json.detail || "ไม่สามารถบันทึกได้")
         }
       } else {
         const errJson = await res.json()
-        alert(`เกิดข้อผิดพลาด: ${errJson.detail || "ไม่สามารถบันทึกได้"}`)
+        setFormError(errJson.detail || "ไม่สามารถบันทึกได้")
       }
     } catch (err) {
       console.error("Error issuing R.V.:", err)
-      alert("เกิดข้อผิดพลาดในการเชื่อมต่อเซิร์ฟเวอร์")
+      setFormError("เกิดข้อผิดพลาดในการเชื่อมต่อเซิร์ฟเวอร์")
     } finally {
       setSubmitting(false)
     }
@@ -1249,6 +1251,13 @@ export default function APM136Page() {
                   </select>
                 </div>
               </div>
+
+              {formError && (
+                <div className="mt-2 rounded border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/50 px-3 py-1.5 text-xs text-rose-700 dark:text-rose-300 font-semibold flex items-center gap-2">
+                  <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+                  <span>{formError}</span>
+                </div>
+              )}
             </div>
 
             {/* CARD 2: 2-TAB WORKFLOW (1. รายการใบสั่งซื้อที่เลือกตัดรับ / 2. การลงบัญชีแยกประเภท G/L) */}
