@@ -123,14 +123,9 @@ export function Sidebar() {
       }
     }
 
-    // 2. Fallback: match by system sub-route prefix (do NOT auto-expand on hub root like /purchasing)
+    // 2. Fallback: match by system route or sub-route prefix (keep current system & category expanded on hub root like /purchasing)
     for (const sys of MENU_SYSTEMS) {
-      if (pathname === sys.href) {
-        setExpandedSystemId(null)
-        setExpandedCategoryId(null)
-        return
-      }
-      if (pathname.startsWith(sys.href + "/")) {
+      if (pathname === sys.href || pathname.startsWith(sys.href + "/")) {
         setExpandedSystemId(sys.id)
         if (sys.categories && sys.categories.length > 0) {
           setExpandedCategoryId((prevCatId) => {
