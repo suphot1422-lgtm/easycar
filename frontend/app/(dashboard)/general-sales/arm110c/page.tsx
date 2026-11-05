@@ -6,21 +6,18 @@ import {
   Search,
   RefreshCw,
   Printer,
-  FileSpreadsheet,
   ArrowLeft,
   ChevronLeft,
   ChevronRight,
   FileText,
-  Package,
-  Truck,
   Plus,
   Trash2,
-  Tag,
   Check,
   Edit3,
   Building2,
   ShoppingCart,
   Eye,
+  XCircle,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -40,7 +37,6 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 import { formatCurrency, formatDocNo, cn, thaiBahtText } from "@/lib/utils"
-import { exportReportToExcel } from "@/lib/report-exporter"
 import { AS400DatePicker, parseAS400Date } from "@/components/ui/as400-date-picker"
 import { printElement } from "@/lib/print-utils"
 
@@ -88,9 +84,12 @@ interface OrderLineItem {
   color_code: string
   warehouse: string
   order_qty: number
+  qty2: number
   balance_qty: number
   unit_price: number
   unit_price_str: string
+  price2: number
+  price2_str: string
   discount_pct: number
   note: string
   status: string
@@ -99,8 +98,15 @@ interface OrderLineItem {
 
 interface CustomerLookupItem {
   customer_code: string
+  customer_code_formatted?: string
   customer_name: string
+  address1?: string
+  address2?: string
   address: string
+  salesman_code?: string
+  currency_code?: string
+  route_code?: string
+  delivery_method?: string
   credit_days: number
 }
 
@@ -112,22 +118,84 @@ interface ProductLookupItem {
   warehouse: string
 }
 
-interface DepartmentItem {
+interface CodeOptionItem {
   code: string
   name: string
+  val1?: number
+  val2?: number
 }
 
-const DEFAULT_DEPARTMENTS: DepartmentItem[] = [
-  { code: "62", name: "ฝ่ายขายทั่วไป" },
+interface FrameLookupItem {
+  frame_no: string
+  model_code: string
+  job_description: string
+  customer_code: string
+  customer_name: string
+}
+
+const DEFAULT_DEPARTMENTS: CodeOptionItem[] = [
   { code: "01", name: "รถยนต์" },
   { code: "02", name: "อะไหล่" },
   { code: "03", name: "บริการรถเล็ก" },
   { code: "04", name: "รถใหญ่" },
   { code: "05", name: "บริการรถใหญ่" },
-  { code: "12", name: "แผนกรถใหม่" },
-  { code: "19", name: "แผนกอะไหล่" },
+  { code: "11", name: "ฝ่ายขาย" },
+  { code: "12", name: "ฝ่ายการตลาด" },
+  { code: "19", name: "ฝ่ายขายรถใหญ่" },
+  { code: "61", name: "สนับสนุนงานขายรถใหญ่ SSA" },
+  { code: "62", name: "สนับสนุนงานขายรถเล็ก SSB" },
   { code: "00", name: "ส่วนกลาง" },
 ]
+
+const DEFAULT_ACCOUNT_TYPES: CodeOptionItem[] = [
+  { code: "9900", name: "แผนกส่วนกลาง" },
+  { code: "9901", name: "แผนกรถยนต์" },
+  { code: "9902", name: "แผนกอะไหล่" },
+  { code: "9903", name: "แผนกบริการ" },
+  { code: "9905", name: "บริการรถใหญ่" },
+  { code: "9911", name: "ส่วนกลาง-ฝ่ายขาย" },
+  { code: "9912", name: "ส่วนกลาง-ฝ่ายการตลาด" },
+  { code: "9919", name: "ฝ่ายขายรถใหญ่" },
+  { code: "9961", name: "สนับสนุนงานขายรถใหญ่ SSA" },
+  { code: "9962", name: "สนับสนุนงานขายรถเล็ก SSB" },
+]
+
+const DEFAULT_SALESMEN: CodeOptionItem[] = [
+  { code: "1001", name: "ฝ่ายการตลาด" },
+]
+
+const DEFAULT_ROUTES: CodeOptionItem[] = [
+  { code: "01", name: "ระยอง" },
+  { code: "02", name: "ชลบุรี" },
+  { code: "03", name: "กทม." },
+]
+
+const DEFAULT_WAREHOUSES: CodeOptionItem[] = [
+  { code: "W00", name: "ระยอง" },
+  { code: "W01", name: "ปลวกแดง" },
+  { code: "W02", name: "อ.เมือง" },
+  { code: "MKS", name: "ฝ่ายการตลาด" },
+  { code: "SLS", name: "ฝ่ายขายรถยนต์" },
+  { code: "PTS", name: "ฝ่ายอะไหล่" },
+  { code: "SVC", name: "ฝ่ายศูนย์บริการ" },
+  { code: "GD1", name: "บจก.ยานสยามขนส่ง" },
+]
+
+const DEFAULT_CURRENCIES: CodeOptionItem[] = [
+  { code: "BHT", name: "บาท", val2: 1.0 },
+]
+
+function formatCustomerCodeWithHyphen(code: string | undefined | null): string {
+  const c = (code || "").trim()
+  if (c.length === 7 && !c.includes("-")) {
+    return `${c[0]}-${c.slice(1)}`
+  }
+  return c
+}
+
+function normalizeCustomerCode(code: string | undefined | null): string {
+  return (code || "").replace(/-/g, "").trim().toUpperCase()
+}
 
 function formatPriceInput(val: number | undefined | null): string {
   if (val === undefined || val === null || isNaN(Number(val))) return "0.00"
@@ -164,18 +232,21 @@ function calculateDueDate(dateStr: string, days: number): string {
   return `${dd}/${mm}/${yy}`
 }
 
-function makeEmptyLine(seq: number): OrderLineItem {
+function makeEmptyLine(seq: number, defaultWhs = "W00"): OrderLineItem {
   return {
     id: `line-${seq}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
     seq_no: seq,
     product_code: "",
     product_name: "",
     color_code: "",
-    warehouse: "MKS",
+    warehouse: defaultWhs,
     order_qty: 1,
+    qty2: 0,
     balance_qty: 1,
     unit_price: 0,
     unit_price_str: "0.00",
+    price2: 0,
+    price2_str: "0.00",
     discount_pct: 0,
     note: "",
     status: "A",
@@ -190,6 +261,7 @@ export default function ARM110CPage() {
   const [viewMode, setViewMode] = useState<"list" | "form">("list")
   const [isEditMode, setIsEditMode] = useState(false)
   const [isReadOnly, setIsReadOnly] = useState(false)
+  const [isOrderCancelled, setIsOrderCancelled] = useState(false)
 
   // ── Screen 1: List & 2-Row Filter State ──
   const [orders, setOrders] = useState<SalesOrder[]>([])
@@ -202,7 +274,15 @@ export default function ARM110CPage() {
   const [dateTo, setDateTo] = useState(getTodayAS400Date)
   const [soStatusFilter, setSoStatusFilter] = useState("ALL")
   const [searchQuery, setSearchQuery] = useState("")
-  const [departments, setDepartments] = useState<DepartmentItem[]>(DEFAULT_DEPARTMENTS)
+
+  // Master Lookups from BIKCDE
+  const [departments, setDepartments] = useState<CodeOptionItem[]>(DEFAULT_DEPARTMENTS)
+  const [accountTypes, setAccountTypes] = useState<CodeOptionItem[]>(DEFAULT_ACCOUNT_TYPES)
+  const [salesmen, setSalesmen] = useState<CodeOptionItem[]>(DEFAULT_SALESMEN)
+  const [routes, setRoutes] = useState<CodeOptionItem[]>(DEFAULT_ROUTES)
+  const [warehouses, setWarehouses] = useState<CodeOptionItem[]>(DEFAULT_WAREHOUSES)
+  const [currencies, setCurrencies] = useState<CodeOptionItem[]>(DEFAULT_CURRENCIES)
+  const [colors, setColors] = useState<CodeOptionItem[]>([])
 
   // Pagination & Subfile Traversal
   const [page, setPage] = useState(1)
@@ -215,22 +295,32 @@ export default function ARM110CPage() {
 
   const [formCompanyCode, setFormCompanyCode] = useState("99")
   const [formBranchCode, setFormBranchCode] = useState("00")
-  const [formDepartmentCode, setFormDepartmentCode] = useState("62")
+  const [formDepartmentCode, setFormDepartmentCode] = useState("01")
   const [formDate, setFormDate] = useState(getTodayAS400Date)
-  const [formEtdDate, setFormEtdDate] = useState(() => calculateDueDate(getTodayAS400Date(), 30))
+  const [formEtdDate, setFormEtdDate] = useState(getTodayAS400Date)
   const [formCustomerCode, setFormCustomerCode] = useState("")
   const [formCustomerName, setFormCustomerName] = useState("")
-  const [formCustomerAddress, setFormCustomerAddress] = useState("")
-  const [formPaymentType, setFormPaymentType] = useState("C") // C = เงินเชื่อ, S = เงินสด
+  const [formCustomerAddress1, setFormCustomerAddress1] = useState("")
+  const [formCustomerAddress2, setFormCustomerAddress2] = useState("")
+  const [formPaymentType, setFormPaymentType] = useState("S") // S = เงินสด (Cash), C = เงินเชื่อ (Credit)
   const [formCreditDays, setFormCreditDays] = useState(30)
-  const [formVatType, setFormVatType] = useState<"I" | "E" | "N">("E")
-  const [formWarehouse, setFormWarehouse] = useState("MKS")
+  const [formSalesmanCode, setFormSalesmanCode] = useState("1001")
+  const [formFrameNo, setFormFrameNo] = useState("")
+  const [formModelCode, setFormModelCode] = useState("")
+  const [formJobDescription, setFormJobDescription] = useState("")
   const [formDeliveryMethod, setFormDeliveryMethod] = useState("L") // L = รถบรรทุก, S = เรือ, A = อากาศ
-  const [formPartialShipment, setFormPartialShipment] = useState("Y")
-  const [formSalesmanCode, setFormSalesmanCode] = useState("")
-  const [formRefNote, setFormRefNote] = useState("")
+  const [formRouteCode, setFormRouteCode] = useState("01")
+  const [formWarehouse, setFormWarehouse] = useState("W00")
+  const [formVatFlag, setFormVatFlag] = useState<"Y" | "N">("Y")
+  const [formVatType, setFormVatType] = useState<"I" | "E" | "N">("E")
+  const [formCurrencyCode, setFormCurrencyCode] = useState("BHT")
+  const [formExchangeRate, setFormExchangeRate] = useState<number>(1.0)
+  const [formProductLostPct, setFormProductLostPct] = useState<number>(0.0)
+  const [formRemark1, setFormRemark1] = useState("")
+  const [formRemark2, setFormRemark2] = useState("")
+  const [formRemark3, setFormRemark3] = useState("")
   const [formEntryUser, setFormEntryUser] = useState("Admin")
-  const [formItems, setFormItems] = useState<OrderLineItem[]>([makeEmptyLine(1)])
+  const [formItems, setFormItems] = useState<OrderLineItem[]>([makeEmptyLine(1, "W00")])
   const [itemSearchText, setItemSearchText] = useState("")
 
   // ── Print Preview Modal (ARM110P) ──
@@ -238,7 +328,7 @@ export default function ARM110CPage() {
   const [printModalOpen, setPrintModalOpen] = useState(false)
   const [modalLoading, setModalLoading] = useState(false)
 
-  // ── F4 Lookup Dialogs (SFLCNO & SFLPRD) ──
+  // ── F2 / F4 Lookup Dialogs (SFLCNO, SFLPRD, SFLDET, SFLSER, SFLCTY, SFLWHS, SFLCOL) ──
   const [customerLookupOpen, setCustomerLookupOpen] = useState(false)
   const [customerLookupList, setCustomerLookupList] = useState<CustomerLookupItem[]>([])
   const [customerSearch, setCustomerSearch] = useState("")
@@ -250,15 +340,72 @@ export default function ARM110CPage() {
   const [loadingProducts, setLoadingProducts] = useState(false)
   const [activeItemLineId, setActiveItemLineId] = useState<string | null>(null)
 
-  // Load department lookups
+  const [frameLookupOpen, setFrameLookupOpen] = useState(false)
+  const [frameLookupList, setFrameLookupList] = useState<FrameLookupItem[]>([])
+  const [frameSearch, setFrameSearch] = useState("")
+  const [loadingFrames, setLoadingFrames] = useState(false)
+
+  // Generic Code Lookup Modal (Salesman DT, Route AC, Warehouse WH, Color IC, Currency CU)
+  const [codeLookupType, setCodeLookupType] = useState<
+    "SALESMAN" | "ROUTE" | "WAREHOUSE" | "COLOR" | "CURRENCY" | null
+  >(null)
+  const [codeLookupSearch, setCodeLookupSearch] = useState("")
+  const [activeColorLineId, setActiveColorLineId] = useState<string | null>(null)
+
+  // Load ARM110 master lookups from BIKCDE
   useEffect(() => {
-    fetch("/api/v1/general-sales/lookups/departments")
-      .then((res) => (res.ok ? res.json() : []))
-      .then((data: DepartmentItem[]) => {
-        if (data && data.length > 0) setDepartments(data)
+    fetch("/api/v1/general-sales/lookups/arm110-options")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!data) return
+        if (data.departments?.length > 0) setDepartments(data.departments)
+        if (data.account_types?.length > 0) setAccountTypes(data.account_types)
+        if (data.salesmen?.length > 0) setSalesmen(data.salesmen)
+        if (data.routes?.length > 0) setRoutes(data.routes)
+        if (data.warehouses?.length > 0) setWarehouses(data.warehouses)
+        if (data.currencies?.length > 0) setCurrencies(data.currencies)
+        if (data.colors?.length > 0) setColors(data.colors)
       })
       .catch(() => {})
   }, [])
+
+  // Derived Names for Display Fields (AS/400 SCRN05)
+  const accountTypeDisplay = useMemo(() => {
+    const key = `${formCompanyCode}${formDepartmentCode}`
+    const hyphenKey = `${formCompanyCode}-${formDepartmentCode}`
+    const foundAt = accountTypes.find((a) => a.code === key)
+    if (foundAt) return `${hyphenKey} — ${foundAt.name}`
+    const foundDep = departments.find((d) => d.code === formDepartmentCode)
+    return foundDep ? `${hyphenKey} — แผนก${foundDep.name}` : hyphenKey
+  }, [formCompanyCode, formDepartmentCode, accountTypes, departments])
+
+  const salesmanNameDisplay = useMemo(() => {
+    const code = formSalesmanCode.trim()
+    if (!code) return ""
+    const found = salesmen.find((s) => s.code.toUpperCase() === code.toUpperCase())
+    return found ? found.name : ""
+  }, [formSalesmanCode, salesmen])
+
+  const routeNameDisplay = useMemo(() => {
+    const code = formRouteCode.trim()
+    if (!code) return ""
+    const found = routes.find((r) => r.code.toUpperCase() === code.toUpperCase())
+    return found ? found.name : ""
+  }, [formRouteCode, routes])
+
+  const warehouseNameDisplay = useMemo(() => {
+    const code = formWarehouse.trim()
+    if (!code) return ""
+    const found = warehouses.find((w) => w.code.toUpperCase() === code.toUpperCase())
+    return found ? found.name : ""
+  }, [formWarehouse, warehouses])
+
+  const currencyNameDisplay = useMemo(() => {
+    const code = formCurrencyCode.trim()
+    if (!code) return "บาท"
+    const found = currencies.find((c) => c.code.toUpperCase() === code.toUpperCase())
+    return found ? found.name : "บาท"
+  }, [formCurrencyCode, currencies])
 
   // Fetch Sales Orders from API
   const fetchOrders = useCallback(async () => {
@@ -334,25 +481,36 @@ export default function ARM110CPage() {
     const today = getTodayAS400Date()
     setIsEditMode(false)
     setIsReadOnly(false)
+    setIsOrderCancelled(false)
     setEditingOrderNo(null)
     setFormCompanyCode("99")
     setFormBranchCode("00")
-    setFormDepartmentCode(departmentFilter !== "ALL" ? departmentFilter : "62")
+    setFormDepartmentCode(departmentFilter !== "ALL" ? departmentFilter : "01")
     setFormDate(today)
-    setFormEtdDate(calculateDueDate(today, 30))
+    setFormEtdDate(today)
     setFormCustomerCode("")
     setFormCustomerName("")
-    setFormCustomerAddress("")
-    setFormPaymentType("C")
+    setFormCustomerAddress1("")
+    setFormCustomerAddress2("")
+    setFormPaymentType("S")
     setFormCreditDays(30)
-    setFormVatType("E")
-    setFormWarehouse("MKS")
+    setFormSalesmanCode("1001")
+    setFormFrameNo("")
+    setFormModelCode("")
+    setFormJobDescription("")
     setFormDeliveryMethod("L")
-    setFormPartialShipment("Y")
-    setFormSalesmanCode("")
-    setFormRefNote("")
+    setFormRouteCode("01")
+    setFormWarehouse("W00")
+    setFormVatFlag("Y")
+    setFormVatType("E")
+    setFormCurrencyCode("BHT")
+    setFormExchangeRate(1.0)
+    setFormProductLostPct(0.0)
+    setFormRemark1("")
+    setFormRemark2("")
+    setFormRemark3("")
     setFormEntryUser("Admin")
-    setFormItems([makeEmptyLine(1)])
+    setFormItems([makeEmptyLine(1, "W00")])
     setItemSearchText("")
     await fetchNextDocNo("99", "00", today)
     setViewMode("form")
@@ -366,57 +524,74 @@ export default function ARM110CPage() {
       const data = await res.json()
       const h = data.header || {}
       const canEditOrder = Boolean(data.can_edit)
+      const cancelledFlag = Boolean(h.is_cancelled || h.STSOM1 === "I" || h.STSOM1 === "C")
 
       setIsEditMode(true)
       setIsReadOnly(!canEditOrder)
+      setIsOrderCancelled(cancelledFlag)
       setEditingOrderNo(Number(h.ORDOM1 || orderNo))
       setNextOrderNoPreview(String(h.ORDOM1 || orderNo))
       setFormCompanyCode((h.CMPOM1 || "99").trim())
       setFormBranchCode((h.BRNOM1 || "00").trim())
-      setFormDepartmentCode((h.DEPOM1 || "62").trim())
+      setFormDepartmentCode((h.DEPOM1 || "01").trim())
       setFormDate(h.order_date_formatted || getTodayAS400Date())
       setFormEtdDate(h.etd_date_formatted || h.order_date_formatted || getTodayAS400Date())
-      setFormCustomerCode((h.CNOOM1 || "").trim())
+      setFormCustomerCode(formatCustomerCodeWithHyphen(h.CNOOM1))
       setFormCustomerName(h.customer_name || "")
-      setFormCustomerAddress(
-        [h.customer_address1, h.customer_address2].filter(Boolean).join(" ")
-      )
+      setFormCustomerAddress1((h.customer_address1 || "").trim())
+      setFormCustomerAddress2((h.customer_address2 || "").trim())
       setFormPaymentType((h.PTYOM1 || "C").trim() || "C")
-      setFormCreditDays(Number(h.CRTOM1) || 30)
-      setFormVatType("E")
-      setFormWarehouse((h.WHSOM1 || "MKS").trim() || "MKS")
-      setFormDeliveryMethod((h.SPROM1 || "L").trim() || "L")
-      setFormPartialShipment((h.PSHOM1 || "Y").trim() || "Y")
+      setFormCreditDays(h.CRTOM1 !== undefined && h.CRTOM1 !== null ? Number(h.CRTOM1) : 30)
       setFormSalesmanCode((h.DTLOM1 || "1001").trim() || "1001")
-      setFormRefNote((h.RE1OM1 || "").trim())
+      setFormFrameNo((h.SEROM1 || "").trim())
+      setFormModelCode((h.STYOM1 || "").trim())
+      setFormJobDescription((h.job_description || "").trim())
+      setFormDeliveryMethod((h.SPROM1 || "L").trim() || "L")
+      setFormRouteCode((h.STOOM1 || h.SHPOM1 || "01").trim() || "01")
+      const hdrWhs = (h.WHSOM1 || "W00").trim() || "W00"
+      setFormWarehouse(hdrWhs)
+      const pshFlag = ((h.PSHOM1 || "Y").trim().toUpperCase() === "N" ? "N" : "Y") as "Y" | "N"
+      setFormVatFlag(pshFlag)
+      setFormVatType(pshFlag === "N" ? "N" : "E")
+      setFormCurrencyCode((h.CYTOM1 || "BHT").trim() || "BHT")
+      setFormExchangeRate(Number(h.CYROM1) || 1.0)
+      setFormProductLostPct(Number(h.LSTOM1) || 0.0)
+      setFormRemark1((h.RE1OM1 || "").trim())
+      setFormRemark2((h.RE2OM1 || "").trim())
+      setFormRemark3((h.RE3OM1 || "").trim())
       setFormEntryUser((h.USROM1 || "Admin").trim())
 
       if (data.items && data.items.length > 0) {
         setFormItems(
           data.items.map((it: any, idx: number) => {
             const oq = Number(it.order_qty) || 1
+            const q2 = Number(it.qty2) || 0
             const bq = it.balance_qty !== undefined ? Number(it.balance_qty) : oq
             const up = Number(it.unit_price) || 0
+            const up2 = Number(it.price2) || 0
             return {
               id: `line-${idx + 1}-${Date.now()}`,
               seq_no: Number(it.seq_no) || idx + 1,
               product_code: it.product_code || "",
               product_name: it.product_name || "",
               color_code: it.color_code || "",
-              warehouse: it.warehouse || "MKS",
+              warehouse: it.warehouse || hdrWhs,
               order_qty: oq,
+              qty2: q2,
               balance_qty: bq,
               unit_price: up,
               unit_price_str: formatPriceInput(up),
+              price2: up2,
+              price2_str: formatPriceInput(up2),
               discount_pct: Number(it.discount_pct) || 0,
               note: it.ref_note1 || "",
-              status: "A",
+              status: it.status || "A",
               is_locked: !canEditOrder || bq < oq,
             }
           })
         )
       } else {
-        setFormItems([makeEmptyLine(1)])
+        setFormItems([makeEmptyLine(1, hdrWhs)])
       }
       setItemSearchText("")
       setSelectedOrder(data)
@@ -426,6 +601,38 @@ export default function ARM110CPage() {
       alert("ไม่สามารถดึงรายละเอียดใบคำสั่งซื้อได้")
     }
   }
+
+  // Cancel Current Order from Form View (F21 or deleting the last item row)
+  const handleCancelCurrentOrder = useCallback(async () => {
+    if (!editingOrderNo || isReadOnly) return
+    const confirmed = window.confirm(
+      `ยืนยันการขอยกเลิกใบคำสั่งซื้อลูกค้าเลขที่ #${formatDocNo(editingOrderNo)} ใช่หรือไม่?\n(เมื่อยกเลิกแล้ว เอกสารจะเปลี่ยนสถานะเป็น "ยกเลิก" และยังคงเปิดดูข้อมูลได้)`
+    )
+    if (!confirmed) return
+
+    setSubmittingOrder(true)
+    try {
+      const res = await fetch(`/api/v1/general-sales/orders/${editingOrderNo}/cancel`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          cancelled_by: "Admin",
+          reason: "01",
+        }),
+      })
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}))
+        throw new Error(errData.detail || "ไม่สามารถยกเลิกใบคำสั่งซื้อได้")
+      }
+      await fetchOrders()
+      await handleOpenOrderForm(editingOrderNo)
+    } catch (err: any) {
+      console.error(err)
+      alert(`เกิดข้อผิดพลาด: ${err.message}`)
+    } finally {
+      setSubmittingOrder(false)
+    }
+  }, [editingOrderNo, isReadOnly, fetchOrders])
 
   // Open Print Preview Modal (ARM110P)
   const handleOpenPrintPreview = async (orderNo: number) => {
@@ -444,13 +651,13 @@ export default function ARM110CPage() {
     }
   }
 
-  // Customer Lookup (F4)
+  // Customer Lookup (F2 / F4 — SFLCNO)
   const handleOpenCustomerLookup = async () => {
     if (isReadOnly) return
     setCustomerLookupOpen(true)
     setLoadingCustomers(true)
     try {
-      const res = await fetch("/api/v1/general-sales/lookups/customers?limit=150")
+      const res = await fetch("/api/v1/general-sales/lookups/customers?limit=200")
       if (res.ok) {
         const data = await res.json()
         setCustomerLookupList(data)
@@ -463,35 +670,50 @@ export default function ARM110CPage() {
   }
 
   const handleSelectCustomer = (c: CustomerLookupItem) => {
-    setFormCustomerCode(c.customer_code)
+    setFormCustomerCode(c.customer_code_formatted || formatCustomerCodeWithHyphen(c.customer_code))
     setFormCustomerName(c.customer_name)
-    setFormCustomerAddress(c.address || "")
-    const crDays = c.credit_days || 30
+    setFormCustomerAddress1(c.address1 || c.address || "")
+    setFormCustomerAddress2(c.address2 || "")
+    const crDays = c.credit_days !== undefined ? c.credit_days : 30
     setFormCreditDays(crDays)
-    setFormEtdDate(calculateDueDate(formDate, crDays))
+    if (c.salesman_code) setFormSalesmanCode(c.salesman_code)
+    if (c.delivery_method) setFormDeliveryMethod(c.delivery_method)
+    if (c.route_code) setFormRouteCode(c.route_code.padStart(2, "0"))
+    if (c.currency_code) setFormCurrencyCode(c.currency_code)
     setCustomerLookupOpen(false)
   }
 
   const handleCustomerCodeBlur = async () => {
     if (isReadOnly) return
-    const code = formCustomerCode.trim()
-    if (!code) {
+    const rawCode = formCustomerCode.trim()
+    const cleanCode = normalizeCustomerCode(rawCode)
+    if (!cleanCode) {
       setFormCustomerName("")
-      setFormCustomerAddress("")
+      setFormCustomerAddress1("")
+      setFormCustomerAddress2("")
       return
     }
     try {
-      const res = await fetch(`/api/v1/general-sales/lookups/customers?search=${encodeURIComponent(code)}&limit=5`)
+      const res = await fetch(`/api/v1/general-sales/lookups/customers?search=${encodeURIComponent(cleanCode)}&limit=10`)
       if (res.ok) {
         const data: CustomerLookupItem[] = await res.json()
         if (data && data.length > 0) {
-          const match = data.find((item) => item.customer_code.toUpperCase() === code.toUpperCase()) || data[0]
-          setFormCustomerCode(match.customer_code)
+          const match =
+            data.find(
+              (item) =>
+                normalizeCustomerCode(item.customer_code) === cleanCode ||
+                (item.customer_code_formatted || "").toUpperCase() === rawCode.toUpperCase()
+            ) || data[0]
+          setFormCustomerCode(match.customer_code_formatted || formatCustomerCodeWithHyphen(match.customer_code))
           setFormCustomerName(match.customer_name)
-          setFormCustomerAddress(match.address || "")
-          const crDays = match.credit_days || 30
+          setFormCustomerAddress1(match.address1 || match.address || "")
+          setFormCustomerAddress2(match.address2 || "")
+          const crDays = match.credit_days !== undefined ? match.credit_days : 30
           setFormCreditDays(crDays)
-          setFormEtdDate(calculateDueDate(formDate, crDays))
+          if (match.salesman_code) setFormSalesmanCode(match.salesman_code)
+          if (match.delivery_method) setFormDeliveryMethod(match.delivery_method)
+          if (match.route_code) setFormRouteCode(match.route_code.padStart(2, "0"))
+          if (match.currency_code) setFormCurrencyCode(match.currency_code)
         }
       }
     } catch (e) {
@@ -499,14 +721,63 @@ export default function ARM110CPage() {
     }
   }
 
-  // Product Lookup (F4)
+  // Frame No. Lookup (F2 — SFLSER from BIKSTY)
+  const handleOpenFrameLookup = async () => {
+    if (isReadOnly) return
+    setFrameLookupOpen(true)
+    setLoadingFrames(true)
+    try {
+      const res = await fetch("/api/v1/general-sales/lookups/frames?limit=200")
+      if (res.ok) {
+        const data = await res.json()
+        setFrameLookupList(data)
+      }
+    } catch (e) {
+      console.error(e)
+    } finally {
+      setLoadingFrames(false)
+    }
+  }
+
+  const handleSelectFrame = (f: FrameLookupItem) => {
+    setFormFrameNo(f.frame_no)
+    if (f.model_code) setFormModelCode(f.model_code)
+    if (f.job_description) setFormJobDescription(f.job_description)
+    setFrameLookupOpen(false)
+  }
+
+  const handleFrameNoBlur = async () => {
+    if (isReadOnly) return
+    const ser = formFrameNo.trim()
+    if (!ser) return
+    try {
+      const res = await fetch(`/api/v1/general-sales/lookups/frames?search=${encodeURIComponent(ser)}&limit=5`)
+      if (res.ok) {
+        const data: FrameLookupItem[] = await res.json()
+        if (data && data.length > 0) {
+          const match = data.find((x) => x.frame_no.toUpperCase() === ser.toUpperCase())
+          if (match) {
+            setFormFrameNo(match.frame_no)
+            if (match.model_code) setFormModelCode(match.model_code)
+            if (match.job_description && !formJobDescription.trim()) {
+              setFormJobDescription(match.job_description)
+            }
+          }
+        }
+      }
+    } catch (e) {
+      console.error(e)
+    }
+  }
+
+  // Product Lookup (F2 / F4 — SFLPRD)
   const handleOpenProductLookup = async (lineId: string) => {
     if (isReadOnly) return
     setActiveItemLineId(lineId)
     setProductLookupOpen(true)
     setLoadingProducts(true)
     try {
-      const res = await fetch("/api/v1/general-sales/lookups/products?limit=150")
+      const res = await fetch("/api/v1/general-sales/lookups/products?limit=200")
       if (res.ok) {
         const data = await res.json()
         setProductLookupList(data)
@@ -528,7 +799,7 @@ export default function ARM110CPage() {
             ...item,
             product_code: p.product_code,
             product_name: p.product_name,
-            warehouse: p.warehouse || formWarehouse || "MKS",
+            warehouse: formWarehouse || p.warehouse || "W00",
             unit_price: up,
             unit_price_str: formatPriceInput(up),
           }
@@ -558,7 +829,7 @@ export default function ARM110CPage() {
                   ...item,
                   product_code: match.product_code,
                   product_name: match.product_name,
-                  warehouse: match.warehouse || item.warehouse || "MKS",
+                  warehouse: item.warehouse || formWarehouse || match.warehouse || "W00",
                   unit_price: up,
                   unit_price_str: formatPriceInput(up),
                 }
@@ -575,11 +846,19 @@ export default function ARM110CPage() {
 
   const handleAddLineItem = () => {
     if (isReadOnly) return
-    setFormItems((prev) => [...prev, makeEmptyLine(prev.length + 1)])
+    setFormItems((prev) => [...prev, makeEmptyLine(prev.length + 1, formWarehouse || "W00")])
   }
 
   const handleRemoveLineItem = (id: string) => {
-    if (isReadOnly || formItems.length <= 1) return
+    if (isReadOnly) return
+    if (formItems.length <= 1) {
+      if (isEditMode && editingOrderNo) {
+        handleCancelCurrentOrder()
+      } else {
+        setFormItems([makeEmptyLine(1, formWarehouse || "W00")])
+      }
+      return
+    }
     setFormItems((prev) =>
       prev
         .filter((item) => item.id !== id)
@@ -600,6 +879,9 @@ export default function ARM110CPage() {
           if (field === "unit_price" && priceStr !== undefined) {
             next.unit_price_str = priceStr
           }
+          if (field === "price2" && priceStr !== undefined) {
+            next.price2_str = priceStr
+          }
           return next
         }
         return item
@@ -607,36 +889,40 @@ export default function ARM110CPage() {
     )
   }
 
-  // Form Totals
+  // Form Totals (Supports Qty #1 * Price #1 + Qty #2 * Price #2, Discount %, Currency Rate, and VAT Y/N)
   const calculatedTotals = useMemo(() => {
     let grossSum = 0
     let discountTotal = 0
+    const rate = Number(formExchangeRate) > 0 ? Number(formExchangeRate) : 1.0
     formItems
       .filter((it) => (it.status || "A") !== "I")
       .forEach((it) => {
-        const gross = (Number(it.order_qty) || 0) * (Number(it.unit_price) || 0)
+        const gross1 = (Number(it.order_qty) || 0) * (Number(it.unit_price) || 0)
+        const gross2 = (Number(it.qty2) || 0) * (Number(it.price2) || 0)
+        const gross = (gross1 + gross2) * rate
         const disc = gross * ((Number(it.discount_pct) || 0) / 100)
         grossSum += gross
         discountTotal += disc
       })
     const afterDiscount = Math.max(0, grossSum - discountTotal)
-    if (formVatType === "I") {
+    if (formVatFlag === "N" || formVatType === "N") {
+      return { beforeVat: afterDiscount, discountTotal, vat: 0, grandTotal: afterDiscount }
+    } else if (formVatType === "I") {
       const vat = Math.round(((afterDiscount * 7) / 107) * 100) / 100
       const beforeVat = Math.round((afterDiscount - vat) * 100) / 100
       return { beforeVat, discountTotal, vat, grandTotal: afterDiscount }
-    } else if (formVatType === "E") {
+    } else {
       const vat = Math.round(afterDiscount * 0.07 * 100) / 100
       const grandTotal = Math.round((afterDiscount + vat) * 100) / 100
       return { beforeVat: afterDiscount, discountTotal, vat, grandTotal }
-    } else {
-      return { beforeVat: afterDiscount, discountTotal, vat: 0, grandTotal: afterDiscount }
     }
-  }, [formItems, formVatType])
+  }, [formItems, formVatFlag, formVatType, formExchangeRate])
 
   // Save Order (POST or PUT)
   const handleSaveSalesOrder = async () => {
     if (isReadOnly) return
-    if (!formCustomerCode.trim()) {
+    const cleanCustCode = normalizeCustomerCode(formCustomerCode)
+    if (!cleanCustCode) {
       alert("กรุณาระบุรหัสลูกค้า")
       return
     }
@@ -653,29 +939,44 @@ export default function ARM110CPage() {
       const payload = {
         order_date: formDate,
         etd_date: formEtdDate || formDate,
+        eta_date: formEtdDate || formDate,
         company_code: formCompanyCode,
         branch_code: formBranchCode,
         department_code: formDepartmentCode,
-        customer_code: formCustomerCode.trim(),
+        customer_code: cleanCustCode,
         payment_type: formPaymentType,
-        credit_days: Number(formCreditDays) || 30,
-        salesman_code: formSalesmanCode.trim() || undefined,
+        credit_days: Number(formCreditDays) || 0,
+        salesman_code: formSalesmanCode.trim() || "1001",
+        frame_no: formFrameNo.trim() || undefined,
+        model_code: formModelCode.trim() || undefined,
+        job_description: formJobDescription.trim() || undefined,
         delivery_method: formDeliveryMethod,
-        warehouse: formWarehouse,
-        partial_shipment: formPartialShipment,
-        vat_included: formVatType,
-        reference_note: formRefNote.trim() || undefined,
-        remark1: formRefNote.trim() || undefined,
-        items: validItems.map((it) => ({
-          product_code: it.product_code.trim(),
-          color_code: it.color_code.trim() || undefined,
-          warehouse: it.warehouse.trim() || formWarehouse || "MKS",
-          order_qty: Number(it.order_qty) || 1,
-          unit_price: Number(it.unit_price) || 0,
-          discount_pct: Number(it.discount_pct) || 0,
-          note: it.note.trim() || undefined,
-          status: it.status || "A",
-        })),
+        route_code: formRouteCode.trim() || "01",
+        warehouse: formWarehouse.trim() || "W00",
+        partial_shipment: formVatFlag,
+        vat_flag: formVatFlag,
+        vat_included: formVatFlag === "N" ? "N" : formVatType,
+        currency_code: formCurrencyCode.trim() || "BHT",
+        exchange_rate: Number(formExchangeRate) || 1.0,
+        product_lost_pct: Number(formProductLostPct) || 0.0,
+        reference_note: formRemark1.trim() || undefined,
+        remark1: formRemark1.trim() || undefined,
+        remark2: formRemark2.trim() || undefined,
+        remark3: formRemark3.trim() || undefined,
+        items: formItems
+          .filter((it) => it.product_code.trim())
+          .map((it) => ({
+            product_code: it.product_code.trim(),
+            color_code: it.color_code.trim() || undefined,
+            warehouse: it.warehouse.trim() || formWarehouse || "W00",
+            order_qty: Number(it.order_qty) || 0,
+            qty2: Number(it.qty2) || 0,
+            unit_price: Number(it.unit_price) || 0,
+            price2: Number(it.price2) || 0,
+            discount_pct: Number(it.discount_pct) || 0,
+            note: it.note.trim() || undefined,
+            status: it.status || "A",
+          })),
         user_id: "Admin",
       }
 
@@ -721,6 +1022,8 @@ export default function ARM110CPage() {
         e.preventDefault()
         if (customerLookupOpen) setCustomerLookupOpen(false)
         else if (productLookupOpen) setProductLookupOpen(false)
+        else if (frameLookupOpen) setFrameLookupOpen(false)
+        else if (codeLookupType) setCodeLookupType(null)
         else if (printModalOpen) setPrintModalOpen(false)
         else if (viewMode === "form") setViewMode("list")
         else router.push("/general-sales")
@@ -729,17 +1032,29 @@ export default function ARM110CPage() {
       if (e.key === "Escape") {
         if (customerLookupOpen) setCustomerLookupOpen(false)
         else if (productLookupOpen) setProductLookupOpen(false)
+        else if (frameLookupOpen) setFrameLookupOpen(false)
+        else if (codeLookupType) setCodeLookupType(null)
         else if (printModalOpen) setPrintModalOpen(false)
         else if (viewMode === "form") setViewMode("list")
         return
       }
 
-      if (customerLookupOpen || productLookupOpen || printModalOpen) return
+      if (
+        customerLookupOpen ||
+        productLookupOpen ||
+        frameLookupOpen ||
+        codeLookupType ||
+        printModalOpen
+      )
+        return
 
       if (viewMode === "form") {
         if (e.key === "F2" && !isReadOnly) {
           e.preventDefault()
           handleOpenCustomerLookup()
+        } else if (e.key === "F21" && isEditMode && !isReadOnly && editingOrderNo) {
+          e.preventDefault()
+          handleCancelCurrentOrder()
         }
         return
       }
@@ -771,22 +1086,30 @@ export default function ARM110CPage() {
     return () => window.removeEventListener("keydown", handleKeyDown)
   }, [
     viewMode,
+    isEditMode,
     isReadOnly,
+    editingOrderNo,
     customerLookupOpen,
     productLookupOpen,
+    frameLookupOpen,
+    codeLookupType,
     printModalOpen,
     paginatedOrders,
     selectedOrderRow,
     fetchOrders,
+    handleCancelCurrentOrder,
     router,
   ])
 
   const filteredCustomers = useMemo(() => {
     if (!customerSearch.trim()) return customerLookupList
     const q = customerSearch.trim().toLowerCase()
+    const qClean = q.replace(/-/g, "")
     return customerLookupList.filter(
       (c) =>
         c.customer_code.toLowerCase().includes(q) ||
+        c.customer_code.toLowerCase().includes(qClean) ||
+        (c.customer_code_formatted || "").toLowerCase().includes(q) ||
         c.customer_name.toLowerCase().includes(q)
     )
   }, [customerLookupList, customerSearch])
@@ -800,6 +1123,32 @@ export default function ARM110CPage() {
         p.product_name.toLowerCase().includes(q)
     )
   }, [productLookupList, productSearch])
+
+  const filteredFrames = useMemo(() => {
+    if (!frameSearch.trim()) return frameLookupList
+    const q = frameSearch.trim().toLowerCase()
+    return frameLookupList.filter(
+      (f) =>
+        f.frame_no.toLowerCase().includes(q) ||
+        f.model_code.toLowerCase().includes(q) ||
+        f.job_description.toLowerCase().includes(q) ||
+        f.customer_name.toLowerCase().includes(q)
+    )
+  }, [frameLookupList, frameSearch])
+
+  const activeCodeLookupItems = useMemo(() => {
+    let list: CodeOptionItem[] = []
+    if (codeLookupType === "SALESMAN") list = salesmen
+    else if (codeLookupType === "ROUTE") list = routes
+    else if (codeLookupType === "WAREHOUSE") list = warehouses
+    else if (codeLookupType === "COLOR") list = colors
+    else if (codeLookupType === "CURRENCY") list = currencies
+    if (!codeLookupSearch.trim()) return list
+    const q = codeLookupSearch.trim().toLowerCase()
+    return list.filter(
+      (x) => x.code.toLowerCase().includes(q) || x.name.toLowerCase().includes(q)
+    )
+  }, [codeLookupType, codeLookupSearch, salesmen, routes, warehouses, colors, currencies])
 
   const displayedFormItems = useMemo(() => {
     if (!itemSearchText.trim()) return formItems
@@ -1051,7 +1400,7 @@ export default function ARM110CPage() {
                         <TableCell className="py-1">
                           <div className="font-semibold text-slate-900 dark:text-slate-100 truncate max-w-[280px]">
                             <span className="font-mono text-slate-600 dark:text-slate-400 mr-1.5">
-                              {ord.customer_code}
+                              {formatCustomerCodeWithHyphen(ord.customer_code)}
                             </span>
                             {ord.customer_name}
                           </div>
@@ -1072,7 +1421,7 @@ export default function ARM110CPage() {
                                 ? "bg-slate-100 text-slate-700 border-slate-300"
                                 : ord.so_status_label === "อนุมัติรอส่ง"
                                 ? "bg-blue-50 text-blue-700 border-blue-200"
-                                : ord.so_status_label === "ยกเลิก"
+                                : ord.so_status_label === "ยกเลิก" || ord.so_status_label === "ยกเลิกแล้ว"
                                 ? "bg-rose-50 text-rose-700 border-rose-200"
                                 : "bg-amber-50 text-amber-800 border-amber-300"
                             )}
@@ -1209,31 +1558,83 @@ export default function ARM110CPage() {
       {viewMode === "form" && (
         <div className="flex flex-col h-full bg-background overflow-hidden text-xs">
           {/* Form Title Bar */}
-          <div className="bg-card border-b border-border px-4 py-2 flex items-center justify-between shrink-0">
-            <div className="flex items-center gap-2">
+          <div className="bg-card border-b border-border px-4 py-1.5 flex items-center justify-between shrink-0">
+            <div className="flex items-center gap-2.5">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setViewMode("list")}
+                className="h-7 text-xs gap-1 border-slate-300"
+              >
+                <ArrowLeft className="w-3.5 h-3.5" /> กลับหน้าเดิม
+              </Button>
               <span className="text-sm font-bold text-slate-900 dark:text-slate-100">
                 {isReadOnly
                   ? `ดูรายละเอียดใบคำสั่งซื้อลูกค้า #${formatDocNo(editingOrderNo || nextOrderNoPreview)}`
                   : isEditMode && editingOrderNo
                   ? `แก้ไขข้อมูลใบคำสั่งซื้อลูกค้า #${formatDocNo(editingOrderNo)}`
-                  : "บันทึกข้อมูลใบคำสั่งซื้อลูกค้าใหม่ (Sales Order Entry)"}
+                  : "บันทึกข้อมูลใบคำสั่งซื้อลูกค้าใหม่ (Issue Customer Order As Request)"}
               </span>
               <span className="text-xs text-slate-500 font-mono">[ARM110C]</span>
-              {isReadOnly && (
+              {isOrderCancelled ? (
+                <span className="bg-rose-50 text-rose-700 border-rose-300 dark:bg-rose-950/40 dark:text-rose-400 font-medium px-2 py-0.5 rounded-full border text-[11px]">
+                  ยกเลิก
+                </span>
+              ) : isReadOnly ? (
                 <Badge
                   variant="outline"
                   className="text-[11px] font-bold text-red-700 dark:text-red-400 bg-red-50 dark:bg-red-950/40 border-red-300"
                 >
                   ส่งของแล้ว / แก้ไขไม่ได้
                 </Badge>
+              ) : (
+                <span className="bg-emerald-50 text-emerald-700 border-emerald-300 dark:bg-emerald-950/40 dark:text-emerald-400 font-medium px-2 py-0.5 rounded-full border text-[11px]">
+                  ปกติ
+                </span>
               )}
+            </div>
+
+            <div className="flex items-center gap-2">
+              {editingOrderNo && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => handleOpenPrintPreview(editingOrderNo)}
+                  className="h-7 text-xs gap-1 border-blue-300 text-blue-700 hover:bg-blue-50"
+                >
+                  <Printer className="w-3.5 h-3.5" /> พิมพ์เอกสาร
+                </Button>
+              )}
+              {isEditMode && !isReadOnly && editingOrderNo && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={submittingOrder}
+                  onClick={handleCancelCurrentOrder}
+                  className="h-7 text-xs gap-1 border-rose-300 text-rose-700 hover:bg-rose-50 font-semibold"
+                >
+                  <XCircle className="w-3.5 h-3.5" /> ขอยกเลิก (F21)
+                </Button>
+              )}
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => router.push("/general-sales")}
+                className="h-7 text-xs bg-slate-100 hover:bg-slate-200 border-slate-300"
+              >
+                ออก (F3)
+              </Button>
             </div>
           </div>
 
-          {/* Card 1: ข้อมูลหัวข้อเอกสารและเงื่อนไขการสั่งขาย */}
+          {/* Card 1: ข้อมูลหัวข้อเอกสารและเงื่อนไขการสั่งขาย (AS/400 SCRN03 & SCRN05) */}
           <div className="px-3 sm:px-4 pt-2 pb-1 shrink-0">
-            <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg shadow-xs p-3 space-y-2 text-xs">
-              <div className="flex items-center justify-between pb-1.5 border-b border-slate-200 dark:border-slate-800">
+            <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg shadow-xs p-2.5 space-y-2 text-xs">
+              <div className="flex items-center justify-between pb-1 border-b border-slate-200 dark:border-slate-800">
                 <div className="font-bold text-slate-800 dark:text-slate-200 flex items-center gap-2">
                   <Building2 className="w-4 h-4 text-blue-600" />
                   <span>1. ข้อมูลหัวข้อเอกสารและเงื่อนไขการสั่งขาย</span>
@@ -1248,17 +1649,8 @@ export default function ARM110CPage() {
                 </div>
               </div>
 
-              {/* Row 1 (6 columns) */}
-              <div className="grid grid-cols-1 md:grid-cols-6 gap-2.5">
-                <div className="flex flex-col gap-0.5">
-                  <label className="font-medium text-slate-600 dark:text-slate-400">ประเภทใบสั่งขาย</label>
-                  <Input
-                    disabled
-                    value="101 — ใบคำสั่งซื้อลูกค้า"
-                    className="h-7 text-xs font-bold bg-slate-50 dark:bg-slate-800 text-red-700 dark:text-red-400 disabled:opacity-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
-                  />
-                </div>
-
+              {/* Row 1: บริษัท, สาขา, แผนก, ประเภทการขาย (Account Type), เลขที่ใบสั่งซื้อ, วันที่สั่งซื้อ */}
+              <div className="grid grid-cols-1 md:grid-cols-6 gap-2">
                 <div className="flex flex-col gap-0.5">
                   <label className="font-medium text-slate-600 dark:text-slate-400">รหัสบริษัท</label>
                   <Input
@@ -1278,7 +1670,7 @@ export default function ARM110CPage() {
                 </div>
 
                 <div className="flex flex-col gap-0.5">
-                  <label className="font-medium text-slate-600 dark:text-slate-400">แผนก</label>
+                  <label className="font-medium text-slate-600 dark:text-slate-400">แผนก (Department)</label>
                   <select
                     value={formDepartmentCode}
                     disabled={isReadOnly}
@@ -1297,26 +1689,34 @@ export default function ARM110CPage() {
                 </div>
 
                 <div className="flex flex-col gap-0.5">
-                  <label className="font-medium text-slate-600 dark:text-slate-400">เลขที่เอกสาร</label>
+                  <label className="font-medium text-slate-600 dark:text-slate-400">ประเภทการขาย (Account Type)</label>
+                  <Input
+                    disabled
+                    value={accountTypeDisplay}
+                    className="h-7 text-xs font-bold bg-slate-50 dark:bg-slate-800 text-red-700 dark:text-red-400 disabled:opacity-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                  />
+                </div>
+
+                <div className="flex flex-col gap-0.5">
+                  <label className="font-medium text-slate-600 dark:text-slate-400">เลขที่ใบสั่งซื้อ</label>
                   <Input
                     disabled
                     value={
                       editingOrderNo || nextOrderNoPreview
                         ? formatDocNo(editingOrderNo || nextOrderNoPreview)
-                        : "(รันเลขอัตโนมัติ)"
+                        : "110001"
                     }
                     className="h-7 text-xs font-mono font-bold text-red-700 dark:text-red-400 bg-slate-50 dark:bg-slate-800 border-slate-300 disabled:opacity-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
                   />
                 </div>
 
                 <div className="flex flex-col gap-0.5">
-                  <label className="font-medium text-slate-600 dark:text-slate-400">วันที่ (DD/MM/YY)</label>
+                  <label className="font-medium text-slate-600 dark:text-slate-400">วันที่สั่งซื้อ (DD/MM/YY)</label>
                   <AS400DatePicker
                     value={formDate}
                     disabled={isReadOnly}
                     onChange={(v) => {
                       setFormDate(v)
-                      setFormEtdDate(calculateDueDate(v, formPaymentType === "S" ? 0 : formCreditDays))
                       if (!isEditMode) fetchNextDocNo(formCompanyCode, formBranchCode, v)
                     }}
                     className="text-xs"
@@ -1324,9 +1724,9 @@ export default function ARM110CPage() {
                 </div>
               </div>
 
-              {/* Row 2: ลูกค้า & เงื่อนไขชำระเงิน (6 columns) */}
-              <div className="grid grid-cols-1 md:grid-cols-6 gap-2.5 items-end">
-                <div className="md:col-span-2 flex flex-col gap-0.5">
+              {/* Row 2: รหัสลูกค้า / ชื่อลูกค้า, ที่อยู่ลูกค้า (2 บรรทัด), ประเภทการชำระ (S/C), เครดิต (วัน), พนักงานขาย (F2) */}
+              <div className="grid grid-cols-1 md:grid-cols-12 gap-2 items-end">
+                <div className="md:col-span-4 flex flex-col gap-0.5">
                   <div className="flex items-center justify-between">
                     <label className="font-medium text-slate-600 dark:text-slate-400">
                       รหัสลูกค้า / ชื่อลูกค้า <span className="text-rose-500">*</span>
@@ -1343,7 +1743,7 @@ export default function ARM110CPage() {
                   </div>
                   <div className="flex gap-1.5">
                     <Input
-                      maxLength={7}
+                      maxLength={8}
                       disabled={isReadOnly}
                       value={formCustomerCode}
                       onChange={(e) => setFormCustomerCode(e.target.value.toUpperCase())}
@@ -1352,13 +1752,13 @@ export default function ARM110CPage() {
                         if (e.key === "Enter") {
                           e.preventDefault()
                           handleCustomerCodeBlur()
-                        } else if (e.key === "F4") {
+                        } else if (e.key === "F2" || e.key === "F4") {
                           e.preventDefault()
                           handleOpenCustomerLookup()
                         }
                       }}
                       className={cn(
-                        "h-7 w-28 text-xs font-mono font-bold uppercase bg-white dark:bg-slate-800 disabled:opacity-100",
+                        "h-7 w-24 text-xs font-mono font-bold uppercase bg-white dark:bg-slate-800 disabled:opacity-100",
                         isReadOnly && "text-red-700 dark:text-red-400 bg-slate-50 [&:disabled]:[-webkit-text-fill-color:currentColor]"
                       )}
                     />
@@ -1370,94 +1770,157 @@ export default function ARM110CPage() {
                   </div>
                 </div>
 
-                <div className="flex flex-col gap-0.5">
-                  <label className="font-medium text-slate-600 dark:text-slate-400">ประเภทการชำระ</label>
+                <div className="md:col-span-3 flex flex-col gap-0.5">
+                  <label className="font-medium text-slate-600 dark:text-slate-400">ที่อยู่ลูกค้า</label>
+                  <Input
+                    disabled
+                    value={
+                      [formCustomerAddress1, formCustomerAddress2].filter(Boolean).join(" ") || "-"
+                    }
+                    title={[formCustomerAddress1, formCustomerAddress2].filter(Boolean).join(" ")}
+                    className="h-7 text-xs font-bold text-red-700 dark:text-red-400 bg-slate-50 dark:bg-slate-800 disabled:opacity-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                  />
+                </div>
+
+                <div className="md:col-span-2 flex flex-col gap-0.5">
+                  <label className="font-medium text-slate-600 dark:text-slate-400">ประเภทการชำระ (S/C)</label>
                   <select
                     value={formPaymentType}
                     disabled={isReadOnly}
-                    onChange={(e) => {
-                      const pt = e.target.value
-                      setFormPaymentType(pt)
-                      if (pt === "S") {
-                        setFormCreditDays(0)
-                        setFormEtdDate(formDate)
-                      } else if (formCreditDays === 0) {
-                        setFormCreditDays(30)
-                        setFormEtdDate(calculateDueDate(formDate, 30))
-                      }
-                    }}
-                    className="h-7 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded px-2 text-xs disabled:opacity-100"
+                    onChange={(e) => setFormPaymentType(e.target.value)}
+                    className={cn(
+                      "h-7 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded px-2 text-xs disabled:opacity-100",
+                      isReadOnly && "bg-slate-50 text-red-700 dark:text-red-400 font-bold"
+                    )}
                   >
-                    <option value="C">C — เงินเชื่อ (Credit)</option>
                     <option value="S">S — เงินสด (Cash)</option>
+                    <option value="C">C — เงินเชื่อ (Credit)</option>
                   </select>
                 </div>
 
-                <div className="flex flex-col gap-0.5">
-                  <label className="font-medium text-slate-600 dark:text-slate-400">เงื่อนไขชำระ (วัน)</label>
+                <div className="md:col-span-1 flex flex-col gap-0.5">
+                  <label className="font-medium text-slate-600 dark:text-slate-400">เครดิต (วัน)</label>
                   <Input
                     type="number"
-                    disabled={isReadOnly || formPaymentType === "S"}
-                    value={formPaymentType === "S" ? 0 : formCreditDays}
+                    disabled={isReadOnly}
+                    value={formCreditDays}
                     onFocus={(e) => e.target.select()}
                     onChange={(e) => {
                       const val = parseInt(e.target.value) || 0
                       setFormCreditDays(val)
-                      setFormEtdDate(calculateDueDate(formDate, val))
                     }}
                     className={cn(
                       "h-7 text-xs font-mono text-right bg-white dark:bg-slate-800 disabled:opacity-100",
-                      (isReadOnly || formPaymentType === "S") &&
+                      isReadOnly &&
                         "text-red-700 dark:text-red-400 font-bold bg-slate-50 [&:disabled]:[-webkit-text-fill-color:currentColor]"
                     )}
                   />
                 </div>
 
-                <div className="flex flex-col gap-0.5">
-                  <label className="font-medium text-slate-600 dark:text-slate-400">วันครบกำหนดส่ง</label>
-                  <AS400DatePicker
-                    value={formEtdDate}
-                    disabled={isReadOnly}
-                    onChange={setFormEtdDate}
-                    className="text-xs"
-                  />
-                </div>
-
-                <div className="flex flex-col gap-0.5">
-                  <label className="font-medium text-slate-600 dark:text-slate-400">การคิดภาษี (VAT)</label>
-                  <select
-                    value={formVatType}
-                    disabled={isReadOnly}
-                    onChange={(e) => setFormVatType(e.target.value as "I" | "E" | "N")}
-                    className="h-7 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded px-2 text-xs font-medium disabled:opacity-100"
-                  >
-                    <option value="E">แยกภาษีมูลค่าเพิ่ม (Exclude)</option>
-                    <option value="I">รวมภาษีมูลค่าเพิ่ม (Include)</option>
-                    <option value="N">ไม่มีภาษี (No VAT)</option>
-                  </select>
+                <div className="md:col-span-2 flex flex-col gap-0.5">
+                  <div className="flex items-center justify-between">
+                    <label className="font-medium text-slate-600 dark:text-slate-400">พนักงานขาย</label>
+                    {!isReadOnly && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setCodeLookupSearch("")
+                          setCodeLookupType("SALESMAN")
+                        }}
+                        className="text-[11px] text-blue-600 dark:text-blue-400 hover:underline font-semibold"
+                      >
+                        ค้นหา (F2)
+                      </button>
+                    )}
+                  </div>
+                  <div className="flex gap-1">
+                    <Input
+                      maxLength={5}
+                      disabled={isReadOnly}
+                      value={formSalesmanCode}
+                      onChange={(e) => setFormSalesmanCode(e.target.value.toUpperCase())}
+                      className={cn(
+                        "h-7 w-16 text-xs font-mono font-bold uppercase bg-white dark:bg-slate-800 disabled:opacity-100",
+                        isReadOnly && "text-red-700 dark:text-red-400 bg-slate-50 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                      )}
+                    />
+                    <Input
+                      disabled
+                      value={salesmanNameDisplay}
+                      className="h-7 flex-1 text-xs font-bold text-red-700 dark:text-red-400 bg-slate-50 dark:bg-slate-800 disabled:opacity-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                    />
+                  </div>
                 </div>
               </div>
 
-              {/* Row 3: คลังสินค้า, วิธีการขนส่ง, พนักงานขาย, หมายเหตุ */}
-              <div className="grid grid-cols-1 md:grid-cols-6 gap-2.5 items-end">
-                <div className="flex flex-col gap-0.5">
-                  <label className="font-medium text-slate-600 dark:text-slate-400">คลังสินค้า</label>
+              {/* Row 3: เลขตัวถัง (Frame No.) + รุ่น (Model) + รายละเอียดงาน (Job Description) + วิธีการขนส่ง + เส้นทางขนส่ง (Route) + วันกำหนดส่ง */}
+              <div className="grid grid-cols-1 md:grid-cols-12 gap-2 items-end">
+                <div className="md:col-span-3 flex flex-col gap-0.5">
+                  <div className="flex items-center justify-between">
+                    <label className="font-medium text-slate-600 dark:text-slate-400">
+                      เลขตัวถัง (Frame No.) / รุ่น (Model)
+                    </label>
+                    {!isReadOnly && (
+                      <button
+                        type="button"
+                        onClick={handleOpenFrameLookup}
+                        className="text-[11px] text-blue-600 dark:text-blue-400 hover:underline font-semibold"
+                      >
+                        ค้นหาคัสซี (F2)
+                      </button>
+                    )}
+                  </div>
+                  <div className="flex gap-1">
+                    <Input
+                      maxLength={20}
+                      disabled={isReadOnly}
+                      value={formFrameNo}
+                      onChange={(e) => setFormFrameNo(e.target.value.toUpperCase())}
+                      onBlur={handleFrameNoBlur}
+                      className={cn(
+                        "h-7 flex-1 text-xs font-mono uppercase bg-white dark:bg-slate-800 disabled:opacity-100",
+                        isReadOnly && "text-red-700 dark:text-red-400 font-bold bg-slate-50 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                      )}
+                    />
+                    <Input
+                      maxLength={20}
+                      disabled={isReadOnly}
+                      value={formModelCode}
+                      onChange={(e) => setFormModelCode(e.target.value.toUpperCase())}
+                      className={cn(
+                        "h-7 w-24 text-xs font-mono uppercase bg-white dark:bg-slate-800 disabled:opacity-100",
+                        isReadOnly && "text-red-700 dark:text-red-400 font-bold bg-slate-50 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                      )}
+                    />
+                  </div>
+                </div>
+
+                <div className="md:col-span-3 flex flex-col gap-0.5">
+                  <label className="font-medium text-slate-600 dark:text-slate-400">
+                    รายละเอียดงาน (Job Description)
+                  </label>
                   <Input
-                    maxLength={3}
+                    maxLength={40}
                     disabled={isReadOnly}
-                    value={formWarehouse}
-                    onChange={(e) => setFormWarehouse(e.target.value.toUpperCase())}
-                    className="h-7 text-xs font-mono uppercase bg-white dark:bg-slate-800 disabled:opacity-100"
+                    value={formJobDescription}
+                    onChange={(e) => setFormJobDescription(e.target.value)}
+                    className={cn(
+                      "h-7 text-xs bg-white dark:bg-slate-800 disabled:opacity-100",
+                      isReadOnly && "text-red-700 dark:text-red-400 font-bold bg-slate-50 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                    )}
                   />
                 </div>
 
-                <div className="flex flex-col gap-0.5">
-                  <label className="font-medium text-slate-600 dark:text-slate-400">วิธีการส่งของ</label>
+                <div className="md:col-span-2 flex flex-col gap-0.5">
+                  <label className="font-medium text-slate-600 dark:text-slate-400">วิธีการส่งของ (Ship Per)</label>
                   <select
                     value={formDeliveryMethod}
                     disabled={isReadOnly}
                     onChange={(e) => setFormDeliveryMethod(e.target.value)}
-                    className="h-7 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded px-2 text-xs disabled:opacity-100"
+                    className={cn(
+                      "h-7 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded px-2 text-xs disabled:opacity-100",
+                      isReadOnly && "bg-slate-50 text-red-700 dark:text-red-400 font-bold"
+                    )}
                   >
                     <option value="L">L — รถยนต์ขนส่ง (Land)</option>
                     <option value="S">S — ทางเรือ (Sea)</option>
@@ -1465,37 +1928,227 @@ export default function ARM110CPage() {
                   </select>
                 </div>
 
-                <div className="flex flex-col gap-0.5">
-                  <label className="font-medium text-slate-600 dark:text-slate-400">พนักงานขาย</label>
-                  <Input
-                    maxLength={5}
+                <div className="md:col-span-2 flex flex-col gap-0.5">
+                  <div className="flex items-center justify-between">
+                    <label className="font-medium text-slate-600 dark:text-slate-400">เส้นทางขนส่ง</label>
+                    {!isReadOnly && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setCodeLookupSearch("")
+                          setCodeLookupType("ROUTE")
+                        }}
+                        className="text-[11px] text-blue-600 dark:text-blue-400 hover:underline font-semibold"
+                      >
+                        ค้นหา (F2)
+                      </button>
+                    )}
+                  </div>
+                  <div className="flex gap-1">
+                    <Input
+                      maxLength={4}
+                      disabled={isReadOnly}
+                      value={formRouteCode}
+                      onChange={(e) => setFormRouteCode(e.target.value.toUpperCase())}
+                      className={cn(
+                        "h-7 w-14 text-xs font-mono font-bold uppercase bg-white dark:bg-slate-800 disabled:opacity-100",
+                        isReadOnly && "text-red-700 dark:text-red-400 bg-slate-50 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                      )}
+                    />
+                    <Input
+                      disabled
+                      value={routeNameDisplay}
+                      className="h-7 flex-1 text-xs font-bold text-red-700 dark:text-red-400 bg-slate-50 dark:bg-slate-800 disabled:opacity-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                    />
+                  </div>
+                </div>
+
+                <div className="md:col-span-2 flex flex-col gap-0.5">
+                  <label className="font-medium text-slate-600 dark:text-slate-400">วันกำหนดส่ง (Ship Date)</label>
+                  <AS400DatePicker
+                    value={formEtdDate}
                     disabled={isReadOnly}
-                    value={formSalesmanCode}
-                    onChange={(e) => setFormSalesmanCode(e.target.value)}
-                    className="h-7 text-xs font-mono bg-white dark:bg-slate-800 disabled:opacity-100"
+                    onChange={setFormEtdDate}
+                    className="text-xs"
+                  />
+                </div>
+              </div>
+
+              {/* Row 4: คลังสินค้า (F2), คิดภาษี (VAT Y/N), สกุลเงิน/อัตราแลกเปลี่ยน, % สูญเสีย, หมายเหตุ 1, 2, 3 */}
+              <div className="grid grid-cols-1 md:grid-cols-12 gap-2 items-end">
+                <div className="md:col-span-2 flex flex-col gap-0.5">
+                  <div className="flex items-center justify-between">
+                    <label className="font-medium text-slate-600 dark:text-slate-400">คลังสินค้า</label>
+                    {!isReadOnly && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setCodeLookupSearch("")
+                          setCodeLookupType("WAREHOUSE")
+                        }}
+                        className="text-[11px] text-blue-600 dark:text-blue-400 hover:underline font-semibold"
+                      >
+                        ค้นหา (F2)
+                      </button>
+                    )}
+                  </div>
+                  <div className="flex gap-1">
+                    <Input
+                      maxLength={3}
+                      disabled={isReadOnly}
+                      value={formWarehouse}
+                      onChange={(e) => setFormWarehouse(e.target.value.toUpperCase())}
+                      className={cn(
+                        "h-7 w-14 text-xs font-mono font-bold uppercase bg-white dark:bg-slate-800 disabled:opacity-100",
+                        isReadOnly && "text-red-700 dark:text-red-400 bg-slate-50 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                      )}
+                    />
+                    <Input
+                      disabled
+                      value={warehouseNameDisplay}
+                      className="h-7 flex-1 text-xs font-bold text-red-700 dark:text-red-400 bg-slate-50 dark:bg-slate-800 disabled:opacity-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                    />
+                  </div>
+                </div>
+
+                <div className="md:col-span-2 flex flex-col gap-0.5">
+                  <label className="font-medium text-slate-600 dark:text-slate-400">การคิดภาษี (VAT)</label>
+                  <select
+                    value={formVatFlag === "N" ? "N" : formVatType}
+                    disabled={isReadOnly}
+                    onChange={(e) => {
+                      const v = e.target.value as "I" | "E" | "N"
+                      if (v === "N") {
+                        setFormVatFlag("N")
+                        setFormVatType("N")
+                      } else {
+                        setFormVatFlag("Y")
+                        setFormVatType(v)
+                      }
+                    }}
+                    className={cn(
+                      "h-7 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded px-2 text-xs font-medium disabled:opacity-100",
+                      isReadOnly && "bg-slate-50 text-red-700 dark:text-red-400 font-bold"
+                    )}
+                  >
+                    <option value="E">Y — คิดภาษี 7% (แยกนอก)</option>
+                    <option value="I">Y — คิดภาษี 7% (รวมใน)</option>
+                    <option value="N">N — ไม่คิดภาษี (No VAT)</option>
+                  </select>
+                </div>
+
+                <div className="md:col-span-2 flex flex-col gap-0.5">
+                  <div className="flex items-center justify-between">
+                    <label className="font-medium text-slate-600 dark:text-slate-400">สกุลเงิน / อัตรา</label>
+                    {!isReadOnly && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setCodeLookupSearch("")
+                          setCodeLookupType("CURRENCY")
+                        }}
+                        className="text-[11px] text-blue-600 dark:text-blue-400 hover:underline font-semibold"
+                      >
+                        F2
+                      </button>
+                    )}
+                  </div>
+                  <div className="flex gap-1">
+                    <Input
+                      maxLength={3}
+                      disabled={isReadOnly}
+                      value={formCurrencyCode}
+                      onChange={(e) => setFormCurrencyCode(e.target.value.toUpperCase())}
+                      className={cn(
+                        "h-7 w-12 text-xs font-mono font-bold uppercase bg-white dark:bg-slate-800 disabled:opacity-100",
+                        isReadOnly && "text-red-700 dark:text-red-400 bg-slate-50 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                      )}
+                    />
+                    <Input
+                      type="number"
+                      step="0.0001"
+                      disabled={isReadOnly}
+                      value={formExchangeRate}
+                      onFocus={(e) => e.target.select()}
+                      onChange={(e) => setFormExchangeRate(parseFloat(e.target.value) || 1.0)}
+                      className={cn(
+                        "h-7 w-16 text-xs font-mono text-right bg-white dark:bg-slate-800 disabled:opacity-100",
+                        isReadOnly && "text-red-700 dark:text-red-400 font-bold bg-slate-50 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                      )}
+                    />
+                    <Input
+                      disabled
+                      value={currencyNameDisplay}
+                      className="h-7 flex-1 text-xs font-bold text-red-700 dark:text-red-400 bg-slate-50 dark:bg-slate-800 disabled:opacity-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                    />
+                  </div>
+                </div>
+
+                <div className="md:col-span-1 flex flex-col gap-0.5">
+                  <label className="font-medium text-slate-600 dark:text-slate-400">% สูญเสีย</label>
+                  <Input
+                    type="number"
+                    step="0.01"
+                    disabled={isReadOnly}
+                    value={formProductLostPct}
+                    onFocus={(e) => e.target.select()}
+                    onChange={(e) => setFormProductLostPct(parseFloat(e.target.value) || 0)}
+                    className={cn(
+                      "h-7 text-xs font-mono text-right bg-white dark:bg-slate-800 disabled:opacity-100",
+                      isReadOnly && "text-red-700 dark:text-red-400 font-bold bg-slate-50 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                    )}
                   />
                 </div>
 
-                <div className="md:col-span-3 flex flex-col gap-0.5">
-                  <label className="font-medium text-slate-600 dark:text-slate-400">
-                    หมายเหตุ
-                  </label>
-                  <Input
-                    maxLength={30}
-                    disabled={isReadOnly}
-                    value={formRefNote}
-                    onChange={(e) => setFormRefNote(e.target.value)}
-                    className="h-7 text-xs bg-white dark:bg-slate-800 disabled:opacity-100"
-                  />
+                <div className="md:col-span-5 grid grid-cols-3 gap-1.5">
+                  <div className="flex flex-col gap-0.5">
+                    <label className="font-medium text-slate-600 dark:text-slate-400">หมายเหตุ 1</label>
+                    <Input
+                      maxLength={30}
+                      disabled={isReadOnly}
+                      value={formRemark1}
+                      onChange={(e) => setFormRemark1(e.target.value)}
+                      className={cn(
+                        "h-7 text-xs bg-white dark:bg-slate-800 disabled:opacity-100",
+                        isReadOnly && "text-red-700 dark:text-red-400 font-bold bg-slate-50 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                      )}
+                    />
+                  </div>
+                  <div className="flex flex-col gap-0.5">
+                    <label className="font-medium text-slate-600 dark:text-slate-400">หมายเหตุ 2</label>
+                    <Input
+                      maxLength={30}
+                      disabled={isReadOnly}
+                      value={formRemark2}
+                      onChange={(e) => setFormRemark2(e.target.value)}
+                      className={cn(
+                        "h-7 text-xs bg-white dark:bg-slate-800 disabled:opacity-100",
+                        isReadOnly && "text-red-700 dark:text-red-400 font-bold bg-slate-50 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                      )}
+                    />
+                  </div>
+                  <div className="flex flex-col gap-0.5">
+                    <label className="font-medium text-slate-600 dark:text-slate-400">หมายเหตุ 3</label>
+                    <Input
+                      maxLength={30}
+                      disabled={isReadOnly}
+                      value={formRemark3}
+                      onChange={(e) => setFormRemark3(e.target.value)}
+                      className={cn(
+                        "h-7 text-xs bg-white dark:bg-slate-800 disabled:opacity-100",
+                        isReadOnly && "text-red-700 dark:text-red-400 font-bold bg-slate-50 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                      )}
+                    />
+                  </div>
                 </div>
               </div>
             </div>
           </div>
 
-          {/* Card 2: รายการสินค้าในใบสั่งขาย */}
+          {/* Card 2: รายการสินค้าในใบสั่งขาย (AS/400 OT1SFL & SCRN06/SCRN07) */}
           <div className="flex-1 min-h-0 flex flex-col px-3 sm:px-4 pb-2">
             <div className="flex-1 min-h-0 flex flex-col bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg shadow-xs overflow-hidden">
-              <div className="px-4 py-2 bg-slate-50 dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 flex flex-wrap items-center justify-between gap-3 text-xs shrink-0">
+              <div className="px-4 py-1.5 bg-slate-50 dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 flex flex-wrap items-center justify-between gap-3 text-xs shrink-0">
                 <div className="flex items-center gap-2">
                   <ShoppingCart className="w-4 h-4 text-blue-600" />
                   <span className="font-bold text-slate-800 dark:text-slate-200">
@@ -1532,25 +2185,29 @@ export default function ARM110CPage() {
                 <Table className="text-xs border-collapse">
                   <TableHeader className="sticky top-0 z-10 bg-slate-100 dark:bg-slate-800 border-b">
                     <TableRow className="h-8 hover:bg-transparent">
-                      <TableHead className="w-12 text-center font-semibold">ลำดับ</TableHead>
-                      <TableHead className="w-36 font-semibold">รหัสสินค้า</TableHead>
+                      <TableHead className="w-10 text-center font-semibold">ลำดับ</TableHead>
+                      <TableHead className="w-32 font-semibold">รหัสสินค้า</TableHead>
                       <TableHead className="font-semibold">ชื่อสินค้า</TableHead>
-                      <TableHead className="w-16 text-center font-semibold">รหัสสี</TableHead>
-                      <TableHead className="w-16 text-center font-semibold">คลัง</TableHead>
-                      <TableHead className="w-20 text-right font-semibold">จำนวนสั่ง</TableHead>
-                      <TableHead className="w-20 text-right font-semibold">ค้างส่ง (BO)</TableHead>
-                      <TableHead className="w-28 text-right font-semibold">ราคา/หน่วย</TableHead>
+                      <TableHead className="w-20 text-center font-semibold">รหัสสี</TableHead>
+                      <TableHead className="w-14 text-center font-semibold">คลัง</TableHead>
+                      <TableHead className="w-18 text-right font-semibold">จำนวน (#1)</TableHead>
+                      <TableHead className="w-18 text-right font-semibold">จำนวน (#2)</TableHead>
+                      <TableHead className="w-16 text-right font-semibold">ค้างส่ง</TableHead>
+                      <TableHead className="w-24 text-right font-semibold">ราคา/หน่วย (#1)</TableHead>
+                      <TableHead className="w-24 text-right font-semibold">ราคา/หน่วย (#2)</TableHead>
                       <TableHead className="w-16 text-right font-semibold">ส่วนลด%</TableHead>
                       <TableHead className="w-28 text-right font-semibold">จำนวนเงิน (บาท)</TableHead>
-                      <TableHead className="w-36 font-semibold">คำอธิบายรายการ</TableHead>
-                      <TableHead className="w-20 text-center font-semibold">สถานะ</TableHead>
+                      <TableHead className="w-32 font-semibold">คำอธิบายรายการ</TableHead>
+                      <TableHead className="w-18 text-center font-semibold">สถานะ</TableHead>
                       {!isReadOnly && <TableHead className="w-10 text-center font-semibold">ลบ</TableHead>}
                     </TableRow>
                   </TableHeader>
                   <TableBody>
                     {displayedFormItems.map((item, idx) => {
                       const isRowLocked = Boolean(isReadOnly || item.is_locked)
-                      const gross = (Number(item.order_qty) || 0) * (Number(item.unit_price) || 0)
+                      const gross =
+                        (Number(item.order_qty) || 0) * (Number(item.unit_price) || 0) +
+                        (Number(item.qty2) || 0) * (Number(item.price2) || 0)
                       const lineTotal = gross * (1 - (Number(item.discount_pct) || 0) / 100)
 
                       return (
@@ -1579,6 +2236,12 @@ export default function ARM110CPage() {
                                   )
                                 }
                                 onBlur={(e) => handleProductCodeBlur(item.id, e.target.value)}
+                                onKeyDown={(e) => {
+                                  if (e.key === "F2" || e.key === "F4") {
+                                    e.preventDefault()
+                                    handleOpenProductLookup(item.id)
+                                  }
+                                }}
                                 className={cn(
                                   "h-7 text-xs font-mono font-bold uppercase pr-6 bg-white dark:bg-slate-800",
                                   isRowLocked &&
@@ -1590,7 +2253,7 @@ export default function ARM110CPage() {
                                   type="button"
                                   onClick={() => handleOpenProductLookup(item.id)}
                                   className="absolute right-1.5 text-slate-400 hover:text-blue-600"
-                                  title="ค้นหาสินค้า (F4)"
+                                  title="ค้นหาสินค้า (F2)"
                                 >
                                   <Search className="w-3.5 h-3.5" />
                                 </button>
@@ -1607,15 +2270,43 @@ export default function ARM110CPage() {
                           </TableCell>
 
                           <TableCell className="px-1 py-1">
-                            <Input
-                              maxLength={4}
-                              disabled={isRowLocked}
-                              value={item.color_code}
-                              onChange={(e) =>
-                                handleUpdateItemLine(item.id, "color_code", e.target.value.toUpperCase())
-                              }
-                              className="h-7 text-xs font-mono text-center uppercase bg-white dark:bg-slate-800 disabled:opacity-100"
-                            />
+                            <div className="relative flex items-center">
+                              <Input
+                                maxLength={4}
+                                disabled={isRowLocked}
+                                value={item.color_code}
+                                onChange={(e) =>
+                                  handleUpdateItemLine(item.id, "color_code", e.target.value.toUpperCase())
+                                }
+                                onKeyDown={(e) => {
+                                  if (e.key === "F2" || e.key === "F4") {
+                                    e.preventDefault()
+                                    setActiveColorLineId(item.id)
+                                    setCodeLookupSearch("")
+                                    setCodeLookupType("COLOR")
+                                  }
+                                }}
+                                className={cn(
+                                  "h-7 text-xs font-mono text-center uppercase pr-5 bg-white dark:bg-slate-800 disabled:opacity-100",
+                                  isRowLocked &&
+                                    "text-red-700 dark:text-red-400 font-bold [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                                )}
+                              />
+                              {!isRowLocked && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setActiveColorLineId(item.id)
+                                    setCodeLookupSearch("")
+                                    setCodeLookupType("COLOR")
+                                  }}
+                                  className="absolute right-1 text-slate-400 hover:text-blue-600"
+                                  title="ค้นหารหัสสี (F2)"
+                                >
+                                  <Search className="w-3 h-3" />
+                                </button>
+                              )}
+                            </div>
                           </TableCell>
 
                           <TableCell className="px-1 py-1">
@@ -1626,14 +2317,18 @@ export default function ARM110CPage() {
                               onChange={(e) =>
                                 handleUpdateItemLine(item.id, "warehouse", e.target.value.toUpperCase())
                               }
-                              className="h-7 text-xs font-mono text-center uppercase bg-white dark:bg-slate-800 disabled:opacity-100"
+                              className={cn(
+                                "h-7 text-xs font-mono text-center uppercase bg-white dark:bg-slate-800 disabled:opacity-100",
+                                isRowLocked &&
+                                  "text-red-700 dark:text-red-400 font-bold [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                              )}
                             />
                           </TableCell>
 
                           <TableCell className="px-1 py-1">
                             <Input
                               type="number"
-                              min="1"
+                              min="0"
                               disabled={isRowLocked}
                               value={item.order_qty}
                               onFocus={(e) => e.target.select()}
@@ -1648,6 +2343,28 @@ export default function ARM110CPage() {
                                 "h-7 text-xs font-mono font-bold text-right bg-white dark:bg-slate-800 disabled:opacity-100",
                                 isRowLocked &&
                                   "text-red-700 dark:text-red-400 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                              )}
+                            />
+                          </TableCell>
+
+                          <TableCell className="px-1 py-1">
+                            <Input
+                              type="number"
+                              min="0"
+                              disabled={isRowLocked}
+                              value={item.qty2}
+                              onFocus={(e) => e.target.select()}
+                              onChange={(e) =>
+                                handleUpdateItemLine(
+                                  item.id,
+                                  "qty2",
+                                  parseFloat(e.target.value) || 0
+                                )
+                              }
+                              className={cn(
+                                "h-7 text-xs font-mono text-right bg-white dark:bg-slate-800 disabled:opacity-100",
+                                isRowLocked &&
+                                  "text-red-700 dark:text-red-400 font-bold [&:disabled]:[-webkit-text-fill-color:currentColor]"
                               )}
                             />
                           </TableCell>
@@ -1685,6 +2402,29 @@ export default function ARM110CPage() {
 
                           <TableCell className="px-1 py-1">
                             <Input
+                              type="text"
+                              disabled={isRowLocked}
+                              value={item.price2_str ?? formatPriceInput(item.price2)}
+                              onFocus={(e) => e.target.select()}
+                              onChange={(e) => {
+                                const raw = e.target.value
+                                const num = parseFloat(raw.replace(/,/g, "")) || 0
+                                handleUpdateItemLine(item.id, "price2", num, raw)
+                              }}
+                              onBlur={() => {
+                                const num = Number(item.price2 || 0)
+                                handleUpdateItemLine(item.id, "price2", num, formatPriceInput(num))
+                              }}
+                              className={cn(
+                                "h-7 text-xs font-mono text-right bg-white dark:bg-slate-800 disabled:opacity-100",
+                                isRowLocked &&
+                                  "text-red-700 dark:text-red-400 font-bold [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                              )}
+                            />
+                          </TableCell>
+
+                          <TableCell className="px-1 py-1">
+                            <Input
                               type="number"
                               min="0"
                               max="100"
@@ -1698,7 +2438,11 @@ export default function ARM110CPage() {
                                   parseFloat(e.target.value) || 0
                                 )
                               }
-                              className="h-7 text-xs font-mono text-right bg-white dark:bg-slate-800 disabled:opacity-100"
+                              className={cn(
+                                "h-7 text-xs font-mono text-right bg-white dark:bg-slate-800 disabled:opacity-100",
+                                isRowLocked &&
+                                  "text-red-700 dark:text-red-400 font-bold [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                              )}
                             />
                           </TableCell>
 
@@ -1719,7 +2463,11 @@ export default function ARM110CPage() {
                               disabled={isRowLocked}
                               value={item.note}
                               onChange={(e) => handleUpdateItemLine(item.id, "note", e.target.value)}
-                              className="h-7 text-xs bg-white dark:bg-slate-800 disabled:opacity-100"
+                              className={cn(
+                                "h-7 text-xs bg-white dark:bg-slate-800 disabled:opacity-100",
+                                isRowLocked &&
+                                  "text-red-700 dark:text-red-400 font-bold [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                              )}
                             />
                           </TableCell>
 
@@ -1746,8 +2494,13 @@ export default function ARM110CPage() {
                                 type="button"
                                 variant="ghost"
                                 size="sm"
-                                disabled={isRowLocked || formItems.length <= 1}
+                                disabled={isRowLocked}
                                 onClick={() => handleRemoveLineItem(item.id)}
+                                title={
+                                  formItems.length <= 1 && isEditMode
+                                    ? "ลบรายการสุดท้ายเพื่อขอยกเลิกใบคำสั่งซื้อนี้"
+                                    : "ลบรายการสินค้า"
+                                }
                                 className="h-6 w-6 p-0 text-red-600 hover:bg-red-50"
                               >
                                 <Trash2 className="w-3.5 h-3.5" />
@@ -1789,7 +2542,9 @@ export default function ARM110CPage() {
                     </div>
 
                     <div className="flex flex-col gap-0.5 px-2.5 py-1 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-right">
-                      <span className="text-[10px] text-slate-500">ภาษีมูลค่าเพิ่ม (7%)</span>
+                      <span className="text-[10px] text-slate-500">
+                        ภาษีมูลค่าเพิ่ม ({formVatFlag === "N" ? "0%" : "7%"})
+                      </span>
                       <span className="font-mono font-bold text-xs text-slate-900 dark:text-slate-100">
                         {formatCurrency(calculatedTotals.vat)}
                       </span>
@@ -1822,7 +2577,8 @@ export default function ARM110CPage() {
             </Button>
 
             <div className="text-[11px] text-muted-foreground font-mono hidden sm:block">
-              ผู้บันทึก : {formEntryUser} ({formDate}) | สถานะ : {isReadOnly ? "ส่งของแล้ว" : "ปกติ"}
+              ผู้บันทึก : {formEntryUser} ({formDate}) | สถานะ :{" "}
+              {isOrderCancelled ? "ยกเลิก" : isReadOnly ? "ส่งของแล้ว" : "ปกติ"}
             </div>
 
             <div className="flex items-center gap-2">
@@ -1835,6 +2591,18 @@ export default function ARM110CPage() {
                   className="h-7 text-xs gap-1 border-blue-300 text-blue-700 hover:bg-blue-50"
                 >
                   <Printer className="w-3.5 h-3.5" /> พิมพ์เอกสาร
+                </Button>
+              )}
+              {isEditMode && !isReadOnly && editingOrderNo && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={submittingOrder}
+                  onClick={handleCancelCurrentOrder}
+                  className="h-7 text-xs gap-1 border-rose-300 text-rose-700 hover:bg-rose-50 font-semibold"
+                >
+                  <XCircle className="w-3.5 h-3.5" /> ขอยกเลิก (F21)
                 </Button>
               )}
               {!isReadOnly && (
@@ -1950,12 +2718,24 @@ export default function ARM110CPage() {
                     </div>
                     <div>
                       <span className="inline-block w-24 text-slate-600">รหัสลูกค้า:</span>
-                      <strong className="font-mono text-red-700">{selectedOrder.header?.CNOOM1}</strong>
+                      <strong className="font-mono text-red-700">
+                        {formatCustomerCodeWithHyphen(selectedOrder.header?.CNOOM1)}
+                      </strong>
                     </div>
                     <div>
                       <span className="inline-block w-24 text-slate-600">ชื่อลูกค้า:</span>
                       <strong className="text-slate-900">{selectedOrder.header?.customer_name}</strong>
                     </div>
+                    {(selectedOrder.header?.customer_address1 || selectedOrder.header?.customer_address2) && (
+                      <div>
+                        <span className="inline-block w-24 text-slate-600">ที่อยู่:</span>
+                        <span className="text-slate-700">
+                          {[selectedOrder.header?.customer_address1, selectedOrder.header?.customer_address2]
+                            .filter(Boolean)
+                            .join(" ")}
+                        </span>
+                      </div>
+                    )}
                   </div>
                   <div className="space-y-1">
                     <div>
@@ -1964,15 +2744,26 @@ export default function ARM110CPage() {
                     </div>
                     <div>
                       <span className="inline-block w-28 text-slate-600">แผนกงาน:</span>
-                      <span>{selectedOrder.header?.DEPOM1 || "62"}</span>
+                      <span>{selectedOrder.header?.DEPOM1 || "01"}</span>
                     </div>
                     <div>
                       <span className="inline-block w-28 text-slate-600">เงื่อนไขชำระเงิน:</span>
-                      <span>เครดิต {selectedOrder.header?.CRTOM1 || 30} วัน</span>
+                      <span>
+                        {selectedOrder.header?.PTYOM1 === "S" ? "เงินสด (S)" : "เงินเชื่อ (C)"} · เครดิต{" "}
+                        {selectedOrder.header?.CRTOM1 ?? 30} วัน
+                      </span>
                     </div>
+                    {selectedOrder.header?.SEROM1 && (
+                      <div>
+                        <span className="inline-block w-28 text-slate-600">เลขตัวถัง / รุ่น:</span>
+                        <span className="font-mono">
+                          {selectedOrder.header?.SEROM1} {selectedOrder.header?.STYOM1 || ""}
+                        </span>
+                      </div>
+                    )}
                     <div>
                       <span className="inline-block w-28 text-slate-600">สถานะใบสั่งขาย:</span>
-                      <strong>{selectedOrder.header?.so_status_label || "ปกติ"}</strong>
+                      <strong>{selectedOrder.header?.is_cancelled ? "ยกเลิก" : "ปกติ"}</strong>
                     </div>
                   </div>
                 </div>
@@ -1997,7 +2788,7 @@ export default function ARM110CPage() {
                           <td className="py-1 px-2 text-center font-mono">{it.seq_no}</td>
                           <td className="py-1 px-2 font-mono font-medium">{it.product_code}</td>
                           <td className="py-1 px-2">{it.product_name}</td>
-                          <td className="py-1 px-2 text-center font-mono">{it.warehouse || "MKS"}</td>
+                          <td className="py-1 px-2 text-center font-mono">{it.warehouse || "W00"}</td>
                           <td className="py-1 px-2 text-right font-mono">{it.order_qty}</td>
                           <td className="py-1 px-2 text-right font-mono">{it.balance_qty}</td>
                           <td className="py-1 px-2 text-right font-mono">{formatCurrency(it.unit_price)}</td>
@@ -2009,6 +2800,23 @@ export default function ARM110CPage() {
                     </tbody>
                   </table>
                 </div>
+
+                {(selectedOrder.header?.RE1OM1 ||
+                  selectedOrder.header?.RE2OM1 ||
+                  selectedOrder.header?.RE3OM1) && (
+                  <div className="border border-slate-300 p-2.5 rounded mb-3 bg-slate-50/30 text-[11px]">
+                    <span className="font-semibold text-slate-600 mr-2">หมายเหตุ:</span>
+                    <span>
+                      {[
+                        selectedOrder.header?.RE1OM1,
+                        selectedOrder.header?.RE2OM1,
+                        selectedOrder.header?.RE3OM1,
+                      ]
+                        .filter(Boolean)
+                        .join(" / ")}
+                    </span>
+                  </div>
+                )}
 
                 <div className="grid grid-cols-2 gap-4 border border-slate-300 p-3 rounded mb-4 bg-slate-50/50">
                   <div>
@@ -2028,15 +2836,15 @@ export default function ARM110CPage() {
         </DialogContent>
       </Dialog>
 
-      {/* ── Customer F4 Search Dialog ── */}
+      {/* ── Customer F2 Search Dialog (SFLCNO) ── */}
       <Dialog open={customerLookupOpen} onOpenChange={setCustomerLookupOpen}>
         <DialogContent
           showClose={false}
-          className="max-w-2xl max-h-[80vh] flex flex-col p-4 bg-background border shadow-2xl rounded-lg"
+          className="max-w-3xl max-h-[82vh] flex flex-col p-4 bg-background border shadow-2xl rounded-lg"
         >
           <DialogHeader className="pb-2 border-b shrink-0">
             <DialogTitle className="text-sm font-semibold flex items-center justify-between">
-              <span>ค้นหาและเลือกลูกค้า (F4)</span>
+              <span>ค้นหาและเลือกลูกค้า (F2)</span>
             </DialogTitle>
           </DialogHeader>
           <div className="space-y-3 py-2 text-xs flex-1 overflow-hidden flex flex-col">
@@ -2050,15 +2858,16 @@ export default function ARM110CPage() {
               <Table>
                 <TableHeader className="bg-muted/70 sticky top-0">
                   <TableRow className="h-7 border-b">
-                    <TableHead className="h-7 py-1 px-2 text-[11px] w-24 font-mono">รหัสลูกค้า</TableHead>
+                    <TableHead className="h-7 py-1 px-2 text-[11px] w-28 font-mono">รหัสลูกค้า</TableHead>
                     <TableHead className="h-7 py-1 px-2 text-[11px]">ชื่อลูกค้า</TableHead>
+                    <TableHead className="h-7 py-1 px-2 text-[11px]">ที่อยู่</TableHead>
                     <TableHead className="h-7 py-1 px-2 text-[11px] w-16 text-right">เครดิต</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {loadingCustomers ? (
                     <TableRow>
-                      <TableCell colSpan={3} className="text-center py-8 text-xs text-muted-foreground">
+                      <TableCell colSpan={4} className="text-center py-8 text-xs text-muted-foreground">
                         กำลังค้นหาลูกค้า...
                       </TableCell>
                     </TableRow>
@@ -2070,9 +2879,12 @@ export default function ARM110CPage() {
                         onClick={() => handleSelectCustomer(c)}
                       >
                         <TableCell className="h-8 py-1 px-2 font-mono font-bold text-blue-700">
-                          {c.customer_code}
+                          {c.customer_code_formatted || formatCustomerCodeWithHyphen(c.customer_code)}
                         </TableCell>
                         <TableCell className="h-8 py-1 px-2 font-medium">{c.customer_name}</TableCell>
+                        <TableCell className="h-8 py-1 px-2 text-muted-foreground truncate max-w-[240px]">
+                          {c.address || "-"}
+                        </TableCell>
                         <TableCell className="h-8 py-1 px-2 text-right font-mono">{c.credit_days} วัน</TableCell>
                       </TableRow>
                     ))
@@ -2089,7 +2901,148 @@ export default function ARM110CPage() {
         </DialogContent>
       </Dialog>
 
-      {/* ── Product F4 Search Dialog ── */}
+      {/* ── Frame No. F2 Search Dialog (SFLSER) ── */}
+      <Dialog open={frameLookupOpen} onOpenChange={setFrameLookupOpen}>
+        <DialogContent
+          showClose={false}
+          className="max-w-3xl max-h-[80vh] flex flex-col p-4 bg-background border shadow-2xl rounded-lg"
+        >
+          <DialogHeader className="pb-2 border-b shrink-0">
+            <DialogTitle className="text-sm font-semibold flex items-center justify-between">
+              <span>ค้นหาเลขตัวถัง / คัสซี และรุ่นรถ (F2)</span>
+            </DialogTitle>
+          </DialogHeader>
+          <div className="space-y-3 py-2 text-xs flex-1 overflow-hidden flex flex-col">
+            <Input
+              value={frameSearch}
+              onChange={(e) => setFrameSearch(e.target.value)}
+              className="h-7 text-xs bg-background"
+              autoFocus
+            />
+            <div className="border border-border rounded overflow-hidden flex-1 overflow-y-auto">
+              <Table>
+                <TableHeader className="bg-muted/70 sticky top-0">
+                  <TableRow className="h-7 border-b">
+                    <TableHead className="h-7 py-1 px-2 text-[11px] w-44 font-mono">เลขตัวถัง (Frame No.)</TableHead>
+                    <TableHead className="h-7 py-1 px-2 text-[11px] w-28 font-mono">รุ่น (Model)</TableHead>
+                    <TableHead className="h-7 py-1 px-2 text-[11px]">รายละเอียดงาน / ลูกค้า</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {loadingFrames ? (
+                    <TableRow>
+                      <TableCell colSpan={3} className="text-center py-8 text-xs text-muted-foreground">
+                        กำลังค้นหาเลขตัวถัง...
+                      </TableCell>
+                    </TableRow>
+                  ) : filteredFrames.length === 0 ? (
+                    <TableRow>
+                      <TableCell colSpan={3} className="text-center py-8 text-xs text-muted-foreground">
+                        ไม่พบข้อมูลเลขตัวถังที่ค้นหา
+                      </TableCell>
+                    </TableRow>
+                  ) : (
+                    filteredFrames.map((f) => (
+                      <TableRow
+                        key={f.frame_no}
+                        className="h-8 border-b hover:bg-muted/50 cursor-pointer"
+                        onClick={() => handleSelectFrame(f)}
+                      >
+                        <TableCell className="h-8 py-1 px-2 font-mono font-bold text-blue-700">
+                          {f.frame_no}
+                        </TableCell>
+                        <TableCell className="h-8 py-1 px-2 font-mono font-semibold">
+                          {f.model_code || "-"}
+                        </TableCell>
+                        <TableCell className="h-8 py-1 px-2">
+                          {f.job_description || f.customer_name || "-"}
+                        </TableCell>
+                      </TableRow>
+                    ))
+                  )}
+                </TableBody>
+              </Table>
+            </div>
+          </div>
+          <div className="flex justify-end pt-2 border-t">
+            <Button variant="outline" size="sm" className="h-7 text-xs" onClick={() => setFrameLookupOpen(false)}>
+              ปิดหน้าต่าง (Esc)
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* ── Generic Code F2 Search Dialog (Salesman, Route, Warehouse, Color, Currency) ── */}
+      <Dialog open={codeLookupType !== null} onOpenChange={(open) => !open && setCodeLookupType(null)}>
+        <DialogContent
+          showClose={false}
+          className="max-w-lg max-h-[80vh] flex flex-col p-4 bg-background border shadow-2xl rounded-lg"
+        >
+          <DialogHeader className="pb-2 border-b shrink-0">
+            <DialogTitle className="text-sm font-semibold">
+              {codeLookupType === "SALESMAN" && "ค้นหารหัสพนักงานขาย (F2)"}
+              {codeLookupType === "ROUTE" && "ค้นหาเส้นทางขนส่ง (F2)"}
+              {codeLookupType === "WAREHOUSE" && "ค้นหารหัสคลังสินค้า (F2)"}
+              {codeLookupType === "COLOR" && "ค้นหารหัสสี (F2)"}
+              {codeLookupType === "CURRENCY" && "ค้นหารหัสสกุลเงิน (F2)"}
+            </DialogTitle>
+          </DialogHeader>
+          <div className="space-y-3 py-2 text-xs flex-1 overflow-hidden flex flex-col">
+            <Input
+              value={codeLookupSearch}
+              onChange={(e) => setCodeLookupSearch(e.target.value)}
+              className="h-7 text-xs bg-background"
+              autoFocus
+            />
+            <div className="border border-border rounded overflow-hidden flex-1 overflow-y-auto">
+              <Table>
+                <TableHeader className="bg-muted/70 sticky top-0">
+                  <TableRow className="h-7 border-b">
+                    <TableHead className="h-7 py-1 px-2 text-[11px] w-24 font-mono">รหัส</TableHead>
+                    <TableHead className="h-7 py-1 px-2 text-[11px]">คำอธิบาย</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {activeCodeLookupItems.map((item) => (
+                    <TableRow
+                      key={item.code}
+                      className="h-8 border-b hover:bg-muted/50 cursor-pointer"
+                      onClick={() => {
+                        if (codeLookupType === "SALESMAN") {
+                          setFormSalesmanCode(item.code)
+                        } else if (codeLookupType === "ROUTE") {
+                          setFormRouteCode(item.code)
+                        } else if (codeLookupType === "WAREHOUSE") {
+                          setFormWarehouse(item.code)
+                        } else if (codeLookupType === "CURRENCY") {
+                          setFormCurrencyCode(item.code)
+                          if (item.val2 && item.val2 > 0) setFormExchangeRate(item.val2)
+                        } else if (codeLookupType === "COLOR" && activeColorLineId) {
+                          handleUpdateItemLine(activeColorLineId, "color_code", item.code)
+                          setActiveColorLineId(null)
+                        }
+                        setCodeLookupType(null)
+                      }}
+                    >
+                      <TableCell className="h-8 py-1 px-2 font-mono font-bold text-blue-700">
+                        {item.code}
+                      </TableCell>
+                      <TableCell className="h-8 py-1 px-2 font-medium">{item.name}</TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+          </div>
+          <div className="flex justify-end pt-2 border-t">
+            <Button variant="outline" size="sm" className="h-7 text-xs" onClick={() => setCodeLookupType(null)}>
+              ปิดหน้าต่าง (Esc)
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* ── Product F2/F4 Search Dialog (SFLPRD) ── */}
       <Dialog open={productLookupOpen} onOpenChange={setProductLookupOpen}>
         <DialogContent
           showClose={false}
@@ -2097,7 +3050,7 @@ export default function ARM110CPage() {
         >
           <DialogHeader className="pb-2 border-b shrink-0">
             <DialogTitle className="text-sm font-semibold flex items-center justify-between">
-              <span>ค้นหาและเลือกสินค้า (F4)</span>
+              <span>ค้นหาและเลือกสินค้า (F2)</span>
             </DialogTitle>
           </DialogHeader>
           <div className="space-y-3 py-2 text-xs flex-1 overflow-hidden flex flex-col">
