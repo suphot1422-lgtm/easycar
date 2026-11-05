@@ -324,6 +324,12 @@ export default function APM260CPage() {
 
   const isCancelledDoc = isEditMode && (formHeader.status === "I" || formHeader.status === "C")
 
+  // ── Inline Soft-Red Alert Banner & Input Highlight States (No Browser alert/confirm) ──
+  const [formError, setFormError] = useState<string | null>(null)
+  const [errorField, setErrorField] = useState<string | null>(null)
+  const [cancelConfirmOpen, setCancelConfirmOpen] = useState(false)
+  const [cancelTargetVoucherNo, setCancelTargetVoucherNo] = useState<number | null>(null)
+
 
 
   // ── Form State: Card 2 รายการใบกำกับภาษีที่จะตัดจ่าย (AS/400 SCRDA01) ──
@@ -668,23 +674,16 @@ export default function APM260CPage() {
     }))
   }
 
-  // ── Handle Delete Invoice Row in Edit Mode (คืนค่าเพื่อให้เพิ่มใหม่ได้ หรือถ้ารายการสุดท้ายให้ถามยกเลิกใบอนุมัติ) ──
-  const handleDeleteInvoiceRow = async (invNo: string) => {
+  // ── Handle Delete Invoice Row in Edit Mode (ลบออกจากตารางทันทีและคืนค่าไปที่ปุ่ม "+ เพิ่มใหม่" โดยไม่มีหน้าต่างคำเตือนบล็อก) ──
+  const handleDeleteInvoiceRow = (invNo: string) => {
     if (isCancelledDoc) return
-    if (isEditMode && subfileInvoices.length === 1) {
-      if (confirm(
-        `ใบขออนุมัติการจ่ายเงินเลขที่ ${formatDocNo6(formHeader.voucher_no)} เหลือใบกำกับภาษีเพียง 1 รายการ (${invNo})\n\n` +
-        `ระบบไม่อนุญาตให้ลบจนเป็นหน้าว่าง คุณต้องการยกเลิกใบขออนุมัติการจ่ายเงินใบนี้ (สถานะ: ยกเลิก) และคืนยอดหนี้คงเหลือกลับเข้าระบบใช่หรือไม่?`
-      )) {
-        await handleCancelFromForm(true)
-      }
-      return
-    }
+    setFormError(null)
+    setErrorField(null)
     const targetInv = subfileInvoices.find(i => i.invoice_no === invNo)
     if (targetInv) {
       // 1. นำออกจากรายการที่จะตัดจ่ายในตารางทันที
       setSubfileInvoices(prev => prev.filter(i => i.invoice_no !== invNo))
-      // 2. คืนค่ากลับไปที่ pool โดยจัดเรียงตามลำดับเดิม (เพื่อให้กดปุ่ม "เพิ่มใหม่" เรียกกลับมาตามลำดับเดิม ไม่ใช่ไปต่อท้าย)
+      // 2. คืนค่ากลับไปที่ pool โดยจัดเรียงตามลำดับเดิม (เพื่อให้กดปุ่ม "+ เพิ่มใหม่" เรียกกลับมาตามลำดับเดิมได้ทันที)
       setAvailablePendingInvoices(prev => {
         const filtered = prev.filter(p => p.invoice_no !== invNo)
         const updated = [
@@ -787,9 +786,10 @@ export default function APM260CPage() {
 
   const handleConfirmAddInvoices = () => {
     if (dialogSelectedInvNos.size === 0) {
-      alert("กรุณาเลือกใบกำกับภาษีอย่างน้อย 1 รายการเพื่อเพิ่มในใบอนุมัติจ่าย")
       return
     }
+    setFormError(null)
+    setErrorField(null)
 
     const newlyAdded: InvoiceSubfileRow[] = []
     availablePendingInvoices.forEach(inv => {
@@ -1084,10 +1084,10 @@ export default function APM260CPage() {
 
   // ─── F5: คืนค่าใบอนุมัติจ่ายอ้างถึง INVOICE (AS/400 F5 CORRECT PAYMENT VOUCHER) ──
   const handleF5RevertInvoice = () => {
+    setFormError(null)
+    setErrorField(null)
     if (subfileInvoices.length === 0) {
-      // Re-fetch invoices from archive/ledger
       fetchSubfileInvoices()
-      alert("F5: คืนค่าใบอนุมัติจ่ายอ้างถึง invoice — ทำการดึงรายการใบกำกับภาษีต้นทางกลับมาให้แก้ไขใหม่เรียบร้อยแล้ว")
       return
     }
 
@@ -1102,24 +1102,28 @@ export default function APM260CPage() {
       net_amount: inv.balance - (Math.round(inv.balance * inv.wht_rate / 100 * 100) / 100),
       selected: true
     })))
-    alert(`F5: คืนค่าใบอนุมัติจ่ายอ้างถึง invoice สำเร็จ! รีเซ็ตยอดตัดจ่ายของใบกำกับภาษี ${subfileInvoices.length} รายการกลับสู่ยอดเต็มเรียบร้อยแล้ว`)
   }
 
   // ─── F1: WRITE ลงบัญชีแยกประเภท & บันทึกเอกสาร (AS/400 F1 WRITE G/L) ──
   const handleF1WriteGLAndSave = async () => {
     if (isCancelledDoc) return
+    setFormError(null)
+    setErrorField(null)
+
+    if (!formHeader.payee_code.trim()) {
+      setFormError("กรุณาระบุรหัสผู้จำหน่าย / เจ้าหนี้")
+      setErrorField("payee_code")
+      return
+    }
+
     const selectedInvoices = subfileInvoices.filter(i => i.selected && (i.amount_to_pay || 0) > 0)
     if (selectedInvoices.length === 0) {
-      if (isEditMode && formHeader.voucher_no > 0) {
-        if (confirm(
-          `ไม่มีรายการใบกำกับภาษีที่เลือกตัดจ่ายในใบขออนุมัติการจ่ายเงินเลขที่ ${formatDocNo6(formHeader.voucher_no)}\n\n` +
-          `คุณต้องการยกเลิกใบขออนุมัติการจ่ายเงินใบนี้ (สถานะ: ยกเลิก) และคืนยอดหนี้คงเหลือกลับเข้าระบบใช่หรือไม่?`
-        )) {
-          await handleCancelFromForm(true)
-        }
-        return
-      }
-      alert("กรุณาระบุยอดตัดจ่ายของใบกำกับภาษีอย่างน้อย 1 รายการเพื่อดำเนินการต่อ")
+      setFormError(
+        isEditMode
+          ? "กรุณาเลือกรายการใบกำกับภาษีที่จะตัดจ่ายอย่างน้อย 1 รายการ (สามารถกดปุ่ม '+ เพิ่มใหม่' เพื่อเลือกรายการใบกำกับภาษี หรือกด 'ขอยกเลิก (F21)' หากต้องการยกเลิกเอกสารนี้)"
+          : "กรุณาระบุยอดตัดจ่ายของใบกำกับภาษีอย่างน้อย 1 รายการเพื่อดำเนินการต่อ"
+      )
+      setErrorField("invoices")
       return
     }
 
@@ -1208,15 +1212,13 @@ export default function APM260CPage() {
       const result = await res.json()
       const savedDocNo = result.voucher_no || formHeader.voucher_no
 
-      alert(`F1: Write ลงบัญชีแยกประเภทและบันทึกใบขออนุมัติการจ่ายเงินสำเร็จ!\nเลขที่ใบอนุมัติ: ${formatDocNo6(savedDocNo)}\nยอดจ่ายสุทธิ: ${formatCurrency(totals.net)} บาท`)
-
       // Open print voucher preview immediately
       handleOpenPrintVoucher(savedDocNo)
 
       setViewMode("list")
       fetchVouchers()
     } catch (e: any) {
-      alert(e.message || "เกิดข้อผิดพลาดในการบันทึกข้อมูล")
+      setFormError(e.message || "เกิดข้อผิดพลาดในการบันทึกข้อมูล")
     } finally {
       setSaving(false)
     }
@@ -1355,6 +1357,8 @@ export default function APM260CPage() {
     setGlLines([])
     setIsGlCustomized(false)
     setGlSearchText("")
+    setFormError(null)
+    setErrorField(null)
     setViewMode("form")
   }
 
@@ -1515,10 +1519,12 @@ export default function APM260CPage() {
       }
       setIsGlCustomized(false)
       setGlSearchText("")
+      setFormError(null)
+      setErrorField(null)
 
       setViewMode("form")
     } catch (e: any) {
-      alert(e.message || "เกิดข้อผิดพลาดในการโหลดข้อมูลเอกสาร")
+      setError(e.message || "เกิดข้อผิดพลาดในการโหลดข้อมูลเอกสาร")
     }
   }
 
@@ -1576,7 +1582,11 @@ export default function APM260CPage() {
       setPrintData(printObj)
       setPrintOpen(true)
     } catch (e: any) {
-      alert(e.message || "เกิดข้อผิดพลาดในการโหลดข้อมูลสำหรับพิมพ์")
+      if (viewMode === "form") {
+        setFormError(e.message || "เกิดข้อผิดพลาดในการโหลดข้อมูลสำหรับพิมพ์")
+      } else {
+        setError(e.message || "เกิดข้อผิดพลาดในการโหลดข้อมูลสำหรับพิมพ์")
+      }
     }
   }
 
@@ -1584,54 +1594,51 @@ export default function APM260CPage() {
   const handleDeleteVoucher = async () => {
     if (!selectedVoucher) return
     if (selectedVoucher.status === "I" || selectedVoucher.status === "C") {
-      alert(`ใบขออนุมัติการจ่ายเงินเลขที่ ${formatDocNo6(selectedVoucher.voucher_no)} ถูกยกเลิกไปแล้ว`)
+      setError(`ใบขออนุมัติการจ่ายเงินเลขที่ ${formatDocNo6(selectedVoucher.voucher_no)} ถูกยกเลิกไปแล้ว`)
       return
     }
-    if (!confirm(`คุณต้องการยกเลิกใบขออนุมัติการจ่ายเงินเลขที่ ${formatDocNo6(selectedVoucher.voucher_no)} และคืนยอดหนี้คงเหลือกลับเข้าระบบใช่หรือไม่?`)) return
-
-    try {
-      const res = await fetch(`${API_BASE}/api/v1/disbursement/apm260c/vouchers/${selectedVoucher.voucher_no}`, {
-        method: "DELETE"
-      })
-      if (!res.ok) {
-        const errJson = await res.json().catch(() => ({}))
-        throw new Error(errJson.detail || errJson.message || "ไม่สามารถยกเลิกเอกสารได้")
-      }
-      alert(`ยกเลิกใบขออนุมัติการจ่ายเงินเลขที่ ${formatDocNo6(selectedVoucher.voucher_no)} และคืนยอดหนี้คงเหลือเรียบร้อยแล้ว`)
-      fetchVouchers()
-    } catch (e: any) {
-      alert(e.message || "เกิดข้อผิดพลาดในการยกเลิกเอกสาร")
-    }
+    setCancelTargetVoucherNo(selectedVoucher.voucher_no)
+    setCancelConfirmOpen(true)
   }
 
   const handleCancelFromForm = async (skipConfirm: boolean = false) => {
     if (!isEditMode || !formHeader.voucher_no || isCancelledDoc) return
     if (!skipConfirm) {
-      if (!confirm(`คุณต้องการยกเลิกใบขออนุมัติการจ่ายเงินเลขที่ ${formatDocNo6(formHeader.voucher_no)} และคืนยอดหนี้คงเหลือกลับเข้าระบบใช่หรือไม่?`)) return
+      setCancelTargetVoucherNo(formHeader.voucher_no)
+      setCancelConfirmOpen(true)
+      return
     }
+    await executeCancelVoucher(formHeader.voucher_no)
+  }
 
+  const executeCancelVoucher = async (targetNo: number) => {
+    setCancelConfirmOpen(false)
     setSaving(true)
     try {
-      const res = await fetch(`${API_BASE}/api/v1/disbursement/apm260c/vouchers/${formHeader.voucher_no}`, {
+      const res = await fetch(`${API_BASE}/api/v1/disbursement/apm260c/vouchers/${targetNo}`, {
         method: "DELETE"
       })
       if (!res.ok) {
         const errJson = await res.json().catch(() => ({}))
         throw new Error(errJson.detail || errJson.message || "ไม่สามารถยกเลิกเอกสารได้")
       }
-      // Restore selected state on original invoice rows so the cancelled voucher never looks blank
-      setSubfileInvoices(prev => prev.map(inv => ({
-        ...inv,
-        selected: true,
-        amount_to_pay: inv.amount_to_pay > 0 ? inv.amount_to_pay : (inv.balance || inv.amount)
-      })))
-      setGlLines(prev => prev.map(g => ({ ...g, status: "I" })))
-      setFormHeader(prev => ({ ...prev, status: "I" }))
-      alert(`ยกเลิกใบขออนุมัติการจ่ายเงินเลขที่ ${formatDocNo6(formHeader.voucher_no)} และคืนยอดหนี้คงเหลือเรียบร้อยแล้ว`)
+      if (viewMode === "form") {
+        setSubfileInvoices(prev => prev.map(inv => ({
+          ...inv,
+          selected: true,
+          amount_to_pay: inv.amount_to_pay > 0 ? inv.amount_to_pay : (inv.balance || inv.amount)
+        })))
+        setGlLines(prev => prev.map(g => ({ ...g, status: "I" })))
+        setFormHeader(prev => ({ ...prev, status: "I" }))
+        setViewMode("list")
+      }
       fetchVouchers()
-      setViewMode("list")
     } catch (e: any) {
-      alert(e.message || "เกิดข้อผิดพลาดในการยกเลิกเอกสาร")
+      if (viewMode === "form") {
+        setFormError(e.message || "เกิดข้อผิดพลาดในการยกเลิกเอกสาร")
+      } else {
+        setError(e.message || "เกิดข้อผิดพลาดในการยกเลิกเอกสาร")
+      }
     } finally {
       setSaving(false)
     }
@@ -2453,7 +2460,13 @@ export default function APM260CPage() {
                     <Input
                       disabled={isCancelledDoc}
                       value={formHeader.payee_code}
-                      onChange={(e) => setFormHeader(p => ({ ...p, payee_code: e.target.value }))}
+                      onChange={(e) => {
+                        setFormHeader(p => ({ ...p, payee_code: e.target.value }))
+                        if (errorField === "payee_code") {
+                          setErrorField(null)
+                          setFormError(null)
+                        }
+                      }}
                       onBlur={(e) => handleVendorCodeBlur(e.target.value)}
                       onKeyDown={(e) => {
                         if (e.key === "Enter") {
@@ -2464,6 +2477,10 @@ export default function APM260CPage() {
                       maxLength={5}
                       className={`w-24 h-7 font-mono text-xs font-bold bg-white dark:bg-slate-800 ${
                         isCancelledDoc ? "text-red-700 dark:text-red-400 [&:disabled]:[-webkit-text-fill-color:currentColor]" : ""
+                      } ${
+                        errorField === "payee_code"
+                          ? "!bg-rose-50 dark:!bg-rose-950/50 !border-rose-400 dark:!border-rose-700 ring-1 ring-rose-300 dark:ring-rose-800 text-rose-700 dark:text-rose-300"
+                          : ""
                       }`}
                     />
                     <Input
@@ -2604,6 +2621,14 @@ export default function APM260CPage() {
                   </select>
                 </div>
               </div>
+
+              {/* Inline Soft-Red Alert Banner (Global Standard — No Browser alert/confirm) */}
+              {formError && (
+                <div className="mt-1.5 rounded border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/50 px-3 py-1.5 text-xs text-rose-700 dark:text-rose-300 font-semibold flex items-center gap-2">
+                  <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+                  <span>{formError}</span>
+                </div>
+              )}
             </div>
           </div>
 
@@ -3537,6 +3562,43 @@ export default function APM260CPage() {
                 <Plus className="w-3.5 h-3.5" /> เพิ่มเข้ารายการ ({dialogSelectedInvNos.size})
               </Button>
             </div>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Dialog ยืนยันการยกเลิกใบขออนุมัติการจ่ายเงิน (F4 / F21 — แทน Browser confirm) */}
+      <Dialog open={cancelConfirmOpen} onOpenChange={setCancelConfirmOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="text-sm font-bold text-rose-700 dark:text-rose-400 flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 text-rose-600" />
+              ยืนยันการยกเลิกใบขออนุมัติการจ่ายเงิน
+            </DialogTitle>
+            <DialogDescription className="text-xs text-slate-600 dark:text-slate-300 pt-1">
+              คุณต้องการยกเลิกใบขออนุมัติการจ่ายเงินเลขที่{" "}
+              <span className="font-mono font-bold text-rose-600">{formatDocNo6(cancelTargetVoucherNo)}</span>{" "}
+              และคืนยอดหนี้คงเหลือกลับเข้าระบบใช่หรือไม่?
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="gap-2 sm:gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setCancelConfirmOpen(false)}
+              className="h-7 text-xs"
+            >
+              ไม่ใช่ (กลับไปหน้าเดิม)
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              disabled={saving}
+              onClick={() => cancelTargetVoucherNo && executeCancelVoucher(cancelTargetVoucherNo)}
+              className="h-7 text-xs bg-rose-600 hover:bg-rose-700 text-white font-semibold"
+            >
+              {saving ? "กำลังยกเลิก..." : "ยืนยันยกเลิกเอกสาร"}
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
