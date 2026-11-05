@@ -9416,12 +9416,33 @@ class APP110CResetRequest(BaseModel):
 
 
 @router.get("/app110c/status")
-def get_app110c_status(db: Session = Depends(get_db)):
+def get_app110c_status(
+    company_code: Optional[str] = Query(None),
+    branch_code: Optional[str] = Query(None),
+    db: Session = Depends(get_db),
+):
     """
     Get current Batch Processing status for APP110C:
-    Counts pending goods receipts in BIKPT1 (CNVPT1 != 'P') and processed records in BIKMP3.
+    Counts active pending goods receipts in BIKPT1 (CNVPT1 != 'P') and processed records in BIKMP3.
     """
-    sql_status = text("""
+    pt_conds = ["COALESCE(TRIM(\"STSPT1\"), '') NOT IN ('I', 'C')"]
+    mp3_conds = ["COALESCE(TRIM(\"STSMP3\"), '') NOT IN ('I', 'C')"]
+    params: Dict[str, Any] = {}
+
+    if company_code and company_code.strip():
+        pt_conds.append('TRIM("CMPPT1") = :cmp')
+        mp3_conds.append('TRIM("CMPMP3") = :cmp')
+        params["cmp"] = company_code.strip()
+
+    if branch_code and branch_code.strip():
+        pt_conds.append('TRIM("BRNPT1") = :brn')
+        mp3_conds.append('TRIM("BRNMP3") = :brn')
+        params["brn"] = branch_code.strip()
+
+    pt_where = " AND ".join(pt_conds)
+    mp3_where = " AND ".join(mp3_conds)
+
+    sql_status = text(f"""
         SELECT 
             COUNT(*) FILTER (WHERE "CNVPT1" IS NULL OR TRIM("CNVPT1") = '' OR "CNVPT1" != 'P') AS pending_count,
             COALESCE(SUM("AT1PT1") FILTER (WHERE "CNVPT1" IS NULL OR TRIM("CNVPT1") = '' OR "CNVPT1" != 'P'), 0) AS pending_amount,
@@ -9429,22 +9450,23 @@ def get_app110c_status(db: Session = Depends(get_db)):
             COALESCE(SUM("AT1PT1") FILTER (WHERE "CNVPT1" = 'P'), 0) AS processed_amount,
             COUNT(*) AS total_receipts
         FROM iszdta."BIKPT1"
+        WHERE {pt_where}
     """)
-    res = db.execute(sql_status).fetchone()
+    res = db.execute(sql_status, params).fetchone()
     pending_cnt = res.pending_count or 0
     pending_amt = float(res.pending_amount or 0)
     processed_cnt = res.processed_count or 0
     processed_amt = float(res.processed_amount or 0)
     total_cnt = res.total_receipts or 0
 
-    sql_mp3 = text('SELECT COUNT(*) AS cnt, COALESCE(SUM("AT1MP3"), 0) AS amt FROM iszdta."BIKMP3"')
-    res_mp3 = db.execute(sql_mp3).fetchone()
+    sql_mp3 = text(f'SELECT COUNT(*) AS cnt, COALESCE(SUM("AT1MP3"), 0) AS amt FROM iszdta."BIKMP3" WHERE {mp3_where}')
+    res_mp3 = db.execute(sql_mp3, params).fetchone()
     mp3_cnt = res_mp3.cnt or 0
     mp3_amt = float(res_mp3.amt or 0)
 
     # Get max date from BIKMP3
-    sql_max_date = text('SELECT MAX("DODMP3") FROM iszdta."BIKMP3"')
-    max_d = db.execute(sql_max_date).scalar()
+    sql_max_date = text(f'SELECT MAX("DODMP3") FROM iszdta."BIKMP3" WHERE {mp3_where}')
+    max_d = db.execute(sql_max_date, params).scalar()
 
     return {
         "success": True,
@@ -9469,9 +9491,12 @@ def list_app110c_pending(
     db: Session = Depends(get_db),
 ):
     """
-    List Goods Receipts pending transfer to Purchase Analysis (BIKPT1 where CNVPT1 != 'P')
+    List active Goods Receipts pending transfer to Purchase Analysis (BIKPT1 where CNVPT1 != 'P')
     """
-    conditions = ["(pt.\"CNVPT1\" IS NULL OR TRIM(pt.\"CNVPT1\") = '' OR pt.\"CNVPT1\" != 'P')"]
+    conditions = [
+        "(pt.\"CNVPT1\" IS NULL OR TRIM(pt.\"CNVPT1\") = '' OR pt.\"CNVPT1\" != 'P')",
+        "COALESCE(TRIM(pt.\"STSPT1\"), '') NOT IN ('I', 'C')"
+    ]
     params: Dict[str, Any] = {}
 
     if company_code and company_code.strip():
@@ -9568,9 +9593,9 @@ def list_app110c_processed(
     db: Session = Depends(get_db),
 ):
     """
-    List Goods Receipts that have been transferred to Purchase Analysis Master (BIKMP3)
+    List active Goods Receipts that have been transferred to Purchase Analysis Master (BIKMP3)
     """
-    conditions = ["1=1"]
+    conditions = ["COALESCE(TRIM(mp.\"STSMP3\"), '') NOT IN ('I', 'C')"]
     params: Dict[str, Any] = {"limit": limit, "offset": offset}
 
     if company_code and company_code.strip():
@@ -9671,15 +9696,370 @@ def list_app110c_processed(
     }
 
 
+def _rebuild_app110c_summaries_and_rankings(
+    db: Session,
+    yar: int = 26,
+    target_months: Optional[List[int]] = None,
+):
+    """
+    Execute AS/400 APP110 (BIKMP1, BIKMP4, BIKMP2 monthly accumulations)
+    and APP111-APP118 (BIKPW1-BIKPW4 monthly & YTD summaries and rankings)
+    for the specified months (defaults to Months 10 and 11).
+    """
+    if not target_months:
+        target_months = [10, 11]
+
+    for m in sorted(set(target_months)):
+        if m < 1 or m > 12:
+            continue
+        mm_str = f"{m:02d}"
+        ym_prefix = f"{yar:02d}{mm_str}"
+        q1_col = f"Q{m:02d}"
+        q2_col = f"Q{m+12:02d}"
+        c_col = f"C{m:02d}"
+        r1_col = f"R{m:02d}"
+        r2_col = f"R{m+12:02d}"
+        t_col = f"T{m:02d}"
+
+        # 1. Zero out Month m columns in BIKMP1 and BIKMP4 before re-accumulating from BIKMP3
+        db.execute(text(f"""
+            UPDATE iszdta."BIKMP1"
+            SET "{q1_col}MP1" = 0, "{q2_col}MP1" = 0, "{c_col}MP1" = 0,
+                "{r1_col}MP1" = 0, "{r2_col}MP1" = 0, "{t_col}MP1" = 0
+            WHERE "YARMP1" = :yar
+        """), {"yar": yar})
+
+        db.execute(text(f"""
+            UPDATE iszdta."BIKMP4"
+            SET "{q1_col}MP4" = 0, "{q2_col}MP4" = 0, "{c_col}MP4" = 0,
+                "{r1_col}MP4" = 0, "{r2_col}MP4" = 0, "{t_col}MP4" = 0
+            WHERE "YARMP4" = :yar
+        """), {"yar": yar})
+
+        # Delete Month m rows in BIKMP2
+        db.execute(text("""
+            DELETE FROM iszdta."BIKMP2"
+            WHERE SUBSTRING(LPAD(CAST("PDTMP2" AS TEXT), 6, '0'), 1, 4) = :ym_prefix
+        """), {"ym_prefix": ym_prefix})
+
+        # 2. Fetch active processed rows in BIKMP3 for Year yar & Month m
+        mp3_rows = db.execute(text("""
+            SELECT
+                TRIM(mp."CMPMP3") AS cmp,
+                TRIM(mp."BRNMP3") AS brn,
+                TRIM(mp."DCDMP3") AS dcd,
+                mp."DODMP3" AS dod,
+                TRIM(mp."VNOMP3") AS vno,
+                TRIM(mp."PRDMP3") AS itn,
+                COALESCE(mp."SERMP3", '') AS ser,
+                COALESCE(NULLIF(TRIM(mp."FWHMP3"), ''), NULLIF(TRIM(mp."TWHMP3"), ''), 'W00') AS fwh,
+                COALESCE(v."REGVM1", mp."REGMP3", '') AS reg,
+                COALESCE(v."AREVM1", mp."AREMP3", '') AS are,
+                COALESCE(v."SUBVM1", mp."SUBMP3", '') AS sub,
+                COALESCE(v."AMPVM1", mp."AMPMP3", '') AS amp,
+                COALESCE(NULLIF(mp."QR1MP3", 0), mp."QT1MP3", 0) AS qty1,
+                COALESCE(NULLIF(mp."QR2MP3", 0), mp."QT2MP3", 0) AS qty2,
+                COALESCE(NULLIF(mp."AC1MP3", 0), mp."AT1MP3", 0) AS cost_amt
+            FROM iszdta."BIKMP3" mp
+            LEFT JOIN iszdta."BIKVM1" v ON TRIM(mp."VNOMP3") = TRIM(v."VNOVM1")
+            WHERE mp."YARMP3" = :yar
+              AND SUBSTRING(LPAD(CAST(mp."DODMP3" AS TEXT), 6, '0'), 3, 2) = :mm_str
+              AND COALESCE(TRIM(mp."STSMP3"), '') NOT IN ('I', 'C')
+        """), {"yar": yar, "mm_str": mm_str}).mappings().all()
+
+        # 3. Accumulate into BIKMP1, BIKMP4, BIKMP2 (APP110 logic)
+        for r in mp3_rows:
+            cmp = r["cmp"] or "99"
+            brn = r["brn"] or "00"
+            vno = r["vno"] or ""
+            itn = r["itn"] or ""
+            ser = (r["ser"] or "").strip()
+            fwh = (r["fwh"] or "W00").strip()
+            dod = int(r["dod"] or 0)
+            dcd = r["dcd"] or ""
+            qty1 = float(r["qty1"] or 0)
+            qty2 = float(r["qty2"] or 0)
+            cost_amt = float(r["cost_amt"] or 0)
+            is_return = dcd.startswith("25")
+
+            # --- BIKMP1 (by CMP, BRN, VNO, ITN, SER, YAR) ---
+            upd_mp1 = db.execute(text(f"""
+                UPDATE iszdta."BIKMP1"
+                SET "{q1_col}MP1" = COALESCE("{q1_col}MP1", 0) + :q1,
+                    "{q2_col}MP1" = COALESCE("{q2_col}MP1", 0) + :q2,
+                    "{c_col}MP1"  = COALESCE("{c_col}MP1", 0) + :c1,
+                    "CRMMP1"      = GREATEST(COALESCE("CRMMP1", 0), :m)
+                WHERE TRIM("CMPMP1") = :cmp AND TRIM("BRNMP1") = :brn
+                  AND TRIM("VNOMP1") = :vno AND TRIM("ITNMP1") = :itn
+                  AND TRIM(COALESCE("SERMP1", '')) = :ser AND "YARMP1" = :yar
+            """), {
+                "q1": qty1, "q2": qty2, "c1": cost_amt, "m": m,
+                "cmp": cmp, "brn": brn, "vno": vno, "itn": itn, "ser": ser, "yar": yar
+            })
+            if upd_mp1.rowcount == 0:
+                cols_zero = ", ".join([
+                    f'"Q{i:02d}MP1", "Q{i+12:02d}MP1", "C{i:02d}MP1", "R{i:02d}MP1", "R{i+12:02d}MP1", "T{i:02d}MP1"'
+                    for i in range(1, 13)
+                ])
+                vals_zero = ", ".join([
+                    f":q1, :q2, :c1, 0, 0, 0" if i == m else "0, 0, 0, 0, 0, 0"
+                    for i in range(1, 13)
+                ])
+                db.execute(text(f"""
+                    INSERT INTO iszdta."BIKMP1" (
+                        "STSMP1", "CMPMP1", "BRNMP1", "VNOMP1", "ITNMP1", "SERMP1",
+                        "REGMP1", "AREMP1", "SUBMP1", "AMPMP1", "YARMP1", "CRMMP1",
+                        {cols_zero}
+                    ) VALUES (
+                        'A', :cmp, :brn, :vno, :itn, :ser,
+                        :reg, :are, :sub, :amp, :yar, :m,
+                        {vals_zero}
+                    )
+                """), {
+                    "cmp": cmp, "brn": brn, "vno": vno, "itn": itn, "ser": ser,
+                    "reg": r["reg"], "are": r["are"], "sub": r["sub"], "amp": r["amp"],
+                    "yar": yar, "m": m, "q1": qty1, "q2": qty2, "c1": cost_amt
+                })
+
+            # --- BIKMP4 (by CMP, BRN, FWH, ITN, SER, YAR) ---
+            upd_mp4 = db.execute(text(f"""
+                UPDATE iszdta."BIKMP4"
+                SET "{q1_col}MP4" = COALESCE("{q1_col}MP4", 0) + :q1,
+                    "{q2_col}MP4" = COALESCE("{q2_col}MP4", 0) + :q2,
+                    "{c_col}MP4"  = COALESCE("{c_col}MP4", 0) + :c1,
+                    "CRMMP4"      = GREATEST(COALESCE("CRMMP4", 0), :m)
+                WHERE TRIM("CMPMP4") = :cmp AND TRIM("BRNMP4") = :brn
+                  AND TRIM("FWHMP4") = :fwh AND TRIM("ITNMP4") = :itn
+                  AND TRIM(COALESCE("SERMP4", '')) = :ser AND "YARMP4" = :yar
+            """), {
+                "q1": qty1, "q2": qty2, "c1": cost_amt, "m": m,
+                "cmp": cmp, "brn": brn, "fwh": fwh, "itn": itn, "ser": ser, "yar": yar
+            })
+            if upd_mp4.rowcount == 0:
+                cols_zero4 = ", ".join([
+                    f'"Q{i:02d}MP4", "Q{i+12:02d}MP4", "C{i:02d}MP4", "R{i:02d}MP4", "R{i+12:02d}MP4", "T{i:02d}MP4"'
+                    for i in range(1, 13)
+                ])
+                vals_zero4 = ", ".join([
+                    f":q1, :q2, :c1, 0, 0, 0" if i == m else "0, 0, 0, 0, 0, 0"
+                    for i in range(1, 13)
+                ])
+                db.execute(text(f"""
+                    INSERT INTO iszdta."BIKMP4" (
+                        "STSMP4", "CMPMP4", "BRNMP4", "FWHMP4", "ITNMP4", "SERMP4",
+                        "REGMP4", "AREMP4", "SUBMP4", "AMPMP4", "YARMP4", "CRMMP4",
+                        {cols_zero4}
+                    ) VALUES (
+                        'A', :cmp, :brn, :fwh, :itn, :ser,
+                        :reg, :are, :sub, :amp, :yar, :m,
+                        {vals_zero4}
+                    )
+                """), {
+                    "cmp": cmp, "brn": brn, "fwh": fwh, "itn": itn, "ser": ser,
+                    "reg": r["reg"], "are": r["are"], "sub": r["sub"], "amp": r["amp"],
+                    "yar": yar, "m": m, "q1": qty1, "q2": qty2, "c1": cost_amt
+                })
+
+            # --- BIKMP2 (by CMP, BRN, VNO, ITN, SER, PDT) ---
+            qt1_mp2 = 0.0 if is_return else qty1
+            qt2_mp2 = 0.0 if is_return else qty2
+            cst_mp2 = 0.0 if is_return else cost_amt
+            rt1_mp2 = qty1 if is_return else 0.0
+            rt2_mp2 = qty2 if is_return else 0.0
+            rct_mp2 = cost_amt if is_return else 0.0
+
+            upd_mp2 = db.execute(text("""
+                UPDATE iszdta."BIKMP2"
+                SET "QT1MP2" = COALESCE("QT1MP2", 0) + :qt1,
+                    "QT2MP2" = COALESCE("QT2MP2", 0) + :qt2,
+                    "CSTMP2" = COALESCE("CSTMP2", 0) + :cst,
+                    "RT1MP2" = COALESCE("RT1MP2", 0) + :rt1,
+                    "RT2MP2" = COALESCE("RT2MP2", 0) + :rt2,
+                    "RCTMP2" = COALESCE("RCTMP2", 0) + :rct
+                WHERE TRIM("CMPMP2") = :cmp AND TRIM("BRNMP2") = :brn
+                  AND TRIM("VNOMP2") = :vno AND TRIM("ITNMP2") = :itn
+                  AND TRIM(COALESCE("SERMP2", '')) = :ser AND "PDTMP2" = :pdt
+            """), {
+                "qt1": qt1_mp2, "qt2": qt2_mp2, "cst": cst_mp2,
+                "rt1": rt1_mp2, "rt2": rt2_mp2, "rct": rct_mp2,
+                "cmp": cmp, "brn": brn, "vno": vno, "itn": itn, "ser": ser, "pdt": dod
+            })
+            if upd_mp2.rowcount == 0:
+                db.execute(text("""
+                    INSERT INTO iszdta."BIKMP2" (
+                        "STSMP2", "CMPMP2", "BRNMP2", "VNOMP2", "ITNMP2", "SERMP2", "PDTMP2",
+                        "QT1MP2", "QT2MP2", "CSTMP2", "RT1MP2", "RT2MP2", "RCTMP2"
+                    ) VALUES (
+                        'A', :cmp, :brn, :vno, :itn, :ser, :pdt,
+                        :qt1, :qt2, :cst, :rt1, :rt2, :rct
+                    )
+                """), {
+                    "cmp": cmp, "brn": brn, "vno": vno, "itn": itn, "ser": ser, "pdt": dod,
+                    "qt1": qt1_mp2, "qt2": qt2_mp2, "cst": cst_mp2,
+                    "rt1": rt1_mp2, "rt2": rt2_mp2, "rct": rct_mp2
+                })
+
+    # Clean up any BIKMP1 / BIKMP4 rows where all 12 months are 0
+    zero_check_mp1 = " AND ".join([f'COALESCE("C{i:02d}MP1", 0) = 0 AND COALESCE("Q{i:02d}MP1", 0) = 0 AND COALESCE("T{i:02d}MP1", 0) = 0' for i in range(1, 13)])
+    db.execute(text(f'DELETE FROM iszdta."BIKMP1" WHERE "YARMP1" = :yar AND {zero_check_mp1}'), {"yar": yar})
+
+    zero_check_mp4 = " AND ".join([f'COALESCE("C{i:02d}MP4", 0) = 0 AND COALESCE("Q{i:02d}MP4", 0) = 0 AND COALESCE("T{i:02d}MP4", 0) = 0' for i in range(1, 13)])
+    db.execute(text(f'DELETE FROM iszdta."BIKMP4" WHERE "YARMP4" = :yar AND {zero_check_mp4}'), {"yar": yar})
+
+    # 4. Recompute BIKPW1 - BIKPW4 for target_months (APP111-APP118)
+    sorted_months = sorted(set(m for m in target_months if 1 <= m <= 12))
+    for m in sorted_months:
+        for pw_idx in range(1, 5):
+            db.execute(text(f"""
+                DELETE FROM iszdta."BIKPW{pw_idx}"
+                WHERE "YARPW{pw_idx}" = :yar AND "CYMPW{pw_idx}" = :m
+            """), {"yar": yar, "m": m})
+
+        # Cumulative range within target_months up to month m (e.g. Month 10 -> [10], Month 11 -> [10, 11])
+        ytd_months = [x for x in sorted_months if x <= m]
+        tq1_expr = " + ".join([f'COALESCE("Q{x:02d}MP1", 0)' for x in ytd_months])
+        tq2_expr = " + ".join([f'COALESCE("Q{x+12:02d}MP1", 0)' for x in ytd_months])
+        tct_expr = " + ".join([f'COALESCE("C{x:02d}MP1", 0)' for x in ytd_months])
+        mq1_expr = f'COALESCE("Q{m:02d}MP1", 0)'
+        mq2_expr = f'COALESCE("Q{m+12:02d}MP1", 0)'
+        mct_expr = f'COALESCE("C{m:02d}MP1", 0)'
+
+        # APP111 + APP114: BIKPW1 (Vendor Ranking)
+        db.execute(text(f"""
+            INSERT INTO iszdta."BIKPW1" (
+                "STSPW1", "CMPPW1", "BRNPW1", "VNOPW1", "YARPW1", "CYMPW1",
+                "RK1PW1", "QT1PW1", "QT2PW1", "TQ1PW1", "TQ2PW1", "CSTPW1", "TCTPW1",
+                "RK2PW1", "LQ1PW1", "LQ2PW1", "LT1PW1", "LT2PW1", "LCTPW1", "LTCPW1"
+            )
+            SELECT
+                'A', cmp, brn, vno, :yar, :m,
+                ROW_NUMBER() OVER (PARTITION BY cmp, brn ORDER BY cst DESC, tct DESC, vno ASC),
+                qt1, qt2, tq1, tq2, cst, tct,
+                0, 0, 0, 0, 0, 0, 0
+            FROM (
+                SELECT
+                    TRIM("CMPMP1") AS cmp,
+                    TRIM("BRNMP1") AS brn,
+                    TRIM("VNOMP1") AS vno,
+                    SUM({mq1_expr}) AS qt1,
+                    SUM({mq2_expr}) AS qt2,
+                    SUM({tq1_expr}) AS tq1,
+                    SUM({tq2_expr}) AS tq2,
+                    SUM({mct_expr}) AS cst,
+                    SUM({tct_expr}) AS tct
+                FROM iszdta."BIKMP1"
+                WHERE "YARMP1" = :yar
+                GROUP BY TRIM("CMPMP1"), TRIM("BRNMP1"), TRIM("VNOMP1")
+                HAVING SUM({tct_expr}) != 0 OR SUM({mct_expr}) != 0 OR SUM({tq1_expr}) != 0
+            ) sub
+        """), {"yar": yar, "m": m})
+
+        # APP112 + APP115: BIKPW2 (Product Ranking)
+        db.execute(text(f"""
+            INSERT INTO iszdta."BIKPW2" (
+                "STSPW2", "CMPPW2", "BRNPW2", "ITNPW2", "YARPW2", "CYMPW2",
+                "RK1PW2", "QT1PW2", "QT2PW2", "TQ1PW2", "TQ2PW2", "CSTPW2", "TCTPW2",
+                "RK2PW2", "LQ1PW2", "LQ2PW2", "LT1PW2", "LT2PW2", "LCTPW2", "LTCPW2"
+            )
+            SELECT
+                'A', cmp, brn, itn, :yar, :m,
+                ROW_NUMBER() OVER (PARTITION BY cmp, brn ORDER BY cst DESC, tct DESC, itn ASC),
+                qt1, qt2, tq1, tq2, cst, tct,
+                0, 0, 0, 0, 0, 0, 0
+            FROM (
+                SELECT
+                    TRIM("CMPMP1") AS cmp,
+                    TRIM("BRNMP1") AS brn,
+                    TRIM("ITNMP1") AS itn,
+                    SUM({mq1_expr}) AS qt1,
+                    SUM({mq2_expr}) AS qt2,
+                    SUM({tq1_expr}) AS tq1,
+                    SUM({tq2_expr}) AS tq2,
+                    SUM({mct_expr}) AS cst,
+                    SUM({tct_expr}) AS tct
+                FROM iszdta."BIKMP1"
+                WHERE "YARMP1" = :yar
+                GROUP BY TRIM("CMPMP1"), TRIM("BRNMP1"), TRIM("ITNMP1")
+                HAVING SUM({tct_expr}) != 0 OR SUM({mct_expr}) != 0 OR SUM({tq1_expr}) != 0
+            ) sub
+        """), {"yar": yar, "m": m})
+
+        # APP113 + APP116: BIKPW3 (Vendor + Product Ranking)
+        db.execute(text(f"""
+            INSERT INTO iszdta."BIKPW3" (
+                "STSPW3", "CMPPW3", "BRNPW3", "VNOPW3", "ITNPW3", "YARPW3", "CYMPW3",
+                "RK1PW3", "QT1PW3", "QT2PW3", "TQ1PW3", "TQ2PW3", "CSTPW3", "TCTPW3",
+                "RK2PW3", "LQ1PW3", "LQ2PW3", "LT1PW3", "LT2PW3", "LCTPW3", "LTCPW3"
+            )
+            SELECT
+                'A', cmp, brn, vno, itn, :yar, :m,
+                ROW_NUMBER() OVER (PARTITION BY cmp, brn, vno ORDER BY cst DESC, tct DESC, itn ASC),
+                qt1, qt2, tq1, tq2, cst, tct,
+                0, 0, 0, 0, 0, 0, 0
+            FROM (
+                SELECT
+                    TRIM("CMPMP1") AS cmp,
+                    TRIM("BRNMP1") AS brn,
+                    TRIM("VNOMP1") AS vno,
+                    TRIM("ITNMP1") AS itn,
+                    SUM({mq1_expr}) AS qt1,
+                    SUM({mq2_expr}) AS qt2,
+                    SUM({tq1_expr}) AS tq1,
+                    SUM({tq2_expr}) AS tq2,
+                    SUM({mct_expr}) AS cst,
+                    SUM({tct_expr}) AS tct
+                FROM iszdta."BIKMP1"
+                WHERE "YARMP1" = :yar
+                GROUP BY TRIM("CMPMP1"), TRIM("BRNMP1"), TRIM("VNOMP1"), TRIM("ITNMP1")
+                HAVING SUM({tct_expr}) != 0 OR SUM({mct_expr}) != 0 OR SUM({tq1_expr}) != 0
+            ) sub
+        """), {"yar": yar, "m": m})
+
+        # APP117 + APP118: BIKPW4 (Chassis / Serial Ranking)
+        db.execute(text(f"""
+            INSERT INTO iszdta."BIKPW4" (
+                "STSPW4", "CMPPW4", "BRNPW4", "SERPW4", "YARPW4", "CYMPW4",
+                "RK1PW4", "QT1PW4", "QT2PW4", "TQ1PW4", "TQ2PW4", "CSTPW4", "TCTPW4",
+                "RK2PW4", "LQ1PW4", "LQ2PW4", "LT1PW4", "LT2PW4", "LCTPW4", "LTCPW4"
+            )
+            SELECT
+                'A', cmp, brn, ser, :yar, :m,
+                ROW_NUMBER() OVER (PARTITION BY cmp, brn ORDER BY cst DESC, tct DESC, ser ASC),
+                qt1, qt2, tq1, tq2, cst, tct,
+                0, 0, 0, 0, 0, 0, 0
+            FROM (
+                SELECT
+                    TRIM("CMPMP1") AS cmp,
+                    TRIM("BRNMP1") AS brn,
+                    COALESCE(TRIM("SERMP1"), '') AS ser,
+                    SUM({mq1_expr}) AS qt1,
+                    SUM({mq2_expr}) AS qt2,
+                    SUM({tq1_expr}) AS tq1,
+                    SUM({tq2_expr}) AS tq2,
+                    SUM({mct_expr}) AS cst,
+                    SUM({tct_expr}) AS tct
+                FROM iszdta."BIKMP1"
+                WHERE "YARMP1" = :yar
+                GROUP BY TRIM("CMPMP1"), TRIM("BRNMP1"), COALESCE(TRIM("SERMP1"), '')
+                HAVING SUM({tct_expr}) != 0 OR SUM({mct_expr}) != 0 OR SUM({tq1_expr}) != 0
+            ) sub
+        """), {"yar": yar, "m": m})
+
+
 @router.post("/app110c/process")
 def process_app110c_batch(req: APP110CProcessRequest, db: Session = Depends(get_db)):
     """
-    Execute AS/400 APP110 CLP Batch Processing:
-    Transfers pending Goods Receipts (BIKPT1) into Purchase Analysis Master (BIKMP3)
-    and updates CNVPT1 = 'P'.
+    Execute AS/400 APP110C CLP Batch Processing (APP110 + APP111-APP118):
+    1. Transfers active pending Goods Receipts (BIKPT1) into Purchase Analysis Master (BIKMP3)
+       and updates CNVPT1 = 'P'.
+    2. Accumulates monthly totals in BIKMP1, BIKMP4, BIKMP2.
+    3. Recomputes monthly & YTD summaries and rankings in BIKPW1, BIKPW2, BIKPW3, BIKPW4.
     """
-    # 1. Build selection filter
-    conditions = ["(pt.\"CNVPT1\" IS NULL OR TRIM(pt.\"CNVPT1\") = '' OR pt.\"CNVPT1\" != 'P')"]
+    # 1. Build selection filter (active records only)
+    conditions = [
+        "(pt.\"CNVPT1\" IS NULL OR TRIM(pt.\"CNVPT1\") = '' OR pt.\"CNVPT1\" != 'P')",
+        "COALESCE(TRIM(pt.\"STSPT1\"), '') NOT IN ('I', 'C')"
+    ]
     params: Dict[str, Any] = {}
 
     if req.company_code and req.company_code.strip():
@@ -9727,6 +10107,8 @@ def process_app110c_batch(req: APP110CProcessRequest, db: Session = Depends(get_
 
     processed_count = 0
     total_amount = 0.0
+    affected_months = set([10, 11])
+    target_yar = int(req.fiscal_year or 26)
 
     sql_insert_mp3 = text("""
         INSERT INTO iszdta."BIKMP3" (
@@ -9766,12 +10148,14 @@ def process_app110c_batch(req: APP110CProcessRequest, db: Session = Depends(get_
     """)
 
     for row in rows:
-        yar = int(row["YARPT1"] or 0)
+        yar = int(row["YARPT1"] or 26)
+        target_yar = yar
         cmp = (row["CMPPT1"] or "").strip()
         brn = (row["BRNPT1"] or "").strip()
         dcd = (row["DCDPT1"] or "").strip()
         dno = int(row["DNOPT1"] or 0)
         seq = int(row["SEQPT1"] or 0)
+        dod = int(row["DODPT1"] or 0)
 
         # Check filter if specific selected_keys were given
         if req.selected_keys and len(req.selected_keys) > 0:
@@ -9779,7 +10163,16 @@ def process_app110c_batch(req: APP110CProcessRequest, db: Session = Depends(get_
             if k not in req.selected_keys:
                 continue
 
+        dod_str = f"{dod:06d}"
+        if len(dod_str) == 6 and dod_str[2:4].isdigit():
+            m_val = int(dod_str[2:4])
+            if 1 <= m_val <= 12:
+                affected_months.add(m_val)
+
         amt = float(row["AT1PT1"] or 0)
+        ac1_val = float(row["AC1PT1"] if row["AC1PT1"] is not None else amt)
+        qr1_val = float(row["QR1PT1"] if row["QR1PT1"] is not None else (row["QO1PT1"] or 0))
+        qo1_val = float(row["QO1PT1"] if row["QO1PT1"] is not None else qr1_val)
         total_amount += amt
 
         # Delete any existing record in BIKMP3 to avoid duplicates
@@ -9789,13 +10182,13 @@ def process_app110c_batch(req: APP110CProcessRequest, db: Session = Depends(get_
 
         # Insert into BIKMP3
         db.execute(sql_insert_mp3, {
-            "sts": row["STSPT1"] or "A",
+            "sts": "A",
             "yar": yar,
             "cmp": cmp,
             "dcd": dcd,
             "dno": dno,
             "seq": seq,
-            "dod": int(row["DODPT1"] or 0),
+            "dod": dod,
             "brn": brn,
             "dep": row["DEPPT1"] or "",
             "rrc": row["RRCPT1"] or "",
@@ -9835,21 +10228,21 @@ def process_app110c_batch(req: APP110CProcessRequest, db: Session = Depends(get_
             "pur": row["PURPT1"] or "",
             "stk": row["STKPT1"] or "",
             "qtp": row["QTPPT1"] or "",
-            "qt1": float(row["QO1PT1"] or 0),
+            "qt1": qo1_val,
             "qt2": float(row["QO2PT1"] or 0),
-            "qr1": float(row["QR1PT1"] or 0),
+            "qr1": qr1_val,
             "qr2": float(row["QR2PT1"] or 0),
             "cyt": row["CYTPT1"] or "",
             "cyr": float(row["CYRPT1"] or 0),
             "uc1": float(row["UC1PT1"] or 0),
             "uc2": float(row["UC2PT1"] or 0),
-            "ac1": float(row["AC1PT1"] or 0),
+            "ac1": ac1_val,
             "ac2": float(row["AC2PT1"] or 0),
             "at1": amt,
             "at2": float(row["AT2PT1"] or 0),
             "mov": row["MOVPT1"] or "",
-            "fwh": row["FWHPT1"] or "",
-            "twh": row["TWHPT1"] or "",
+            "fwh": row["FWHPT1"] or row["TWHPT1"] or "W00",
+            "twh": row["TWHPT1"] or row["FWHPT1"] or "W00",
             "nte": row["NTEPT1"] or "",
             "vat": row["VATPT1"] or "",
             "vte": row["VTEPT1"] or "",
@@ -9869,54 +10262,76 @@ def process_app110c_batch(req: APP110CProcessRequest, db: Session = Depends(get_
 
         processed_count += 1
 
+    # 3. Rebuild monthly accumulations (BIKMP1, BIKMP4, BIKMP2) and rankings (BIKPW1-BIKPW4)
+    _rebuild_app110c_summaries_and_rankings(db, yar=target_yar, target_months=sorted(affected_months))
+
     db.commit()
 
     return {
         "success": True,
         "processed_count": processed_count,
         "total_amount": round(total_amount, 2),
-        "message": f"ประมวลผลโอนรายการรับสินค้าเข้าสู่ระบบวิเคราะห์จัดซื้อสำเร็จ {processed_count} รายการ (ยอดเงินรวม {total_amount:,.2f} บาท)"
+        "message": f"ประมวลผลโอนรายการรับสินค้าและคำนวณข้อมูลระบบวิเคราะห์จัดซื้อสำเร็จ {processed_count} รายการ (ยอดเงินรวม {total_amount:,.2f} บาท)"
     }
 
 
 @router.post("/app110c/reset")
 def reset_app110c_status(req: APP110CResetRequest, db: Session = Depends(get_db)):
     """
-    Reset CNVPT1 = '' for testing or re-processing (Option corresponding to APP11A in AS/400).
+    Reset Month 10 & Month 11 (Year 26) receipt transfer status (CNVPT1 = '')
+    and clean up Month 10 & 11 Purchase Analysis tables (BIKMP3, BIKMP1, BIKMP2, BIKMP4, BIKPW1-BIKPW4)
+    for re-processing.
     """
-    if req.reset_all:
-        sql = text('UPDATE iszdta."BIKPT1" SET "CNVPT1" = \'\'')
-        res = db.execute(sql)
-        reset_count = res.rowcount
-    elif req.selected_keys and len(req.selected_keys) > 0:
+    if req.selected_keys and len(req.selected_keys) > 0:
         reset_count = 0
         for k in req.selected_keys:
             parts = k.split("|")
             if len(parts) == 3:
                 dcd, dno, seq = parts[0], int(parts[1]), int(parts[2])
-                sql = text("""
+                res = db.execute(text("""
                     UPDATE iszdta."BIKPT1"
                     SET "CNVPT1" = ''
                     WHERE TRIM("DCDPT1") = :dcd AND "DNOPT1" = :dno AND "SEQPT1" = :seq
-                """)
-                db.execute(sql, {"dcd": dcd, "dno": dno, "seq": seq})
-                reset_count += 1
+                      AND COALESCE(TRIM("STSPT1"), '') NOT IN ('I', 'C')
+                """), {"dcd": dcd, "dno": dno, "seq": seq})
+                db.execute(text("""
+                    DELETE FROM iszdta."BIKMP3"
+                    WHERE TRIM("DCDMP3") = :dcd AND "DNOMP3" = :dno AND "SEQMP3" = :seq
+                """), {"dcd": dcd, "dno": dno, "seq": seq})
+                reset_count += res.rowcount
     else:
-        # Reset only the 5 sample items
-        sql = text("""
+        # Ensure Month 01..09 rows stay marked 'P' so only Month 10 & 11 are pending
+        db.execute(text("""
+            UPDATE iszdta."BIKPT1"
+            SET "CNVPT1" = 'P'
+            WHERE "YARPT1" = 26
+              AND SUBSTRING(LPAD(CAST("DODPT1" AS TEXT), 6, '0'), 3, 2) NOT IN ('10', '11')
+              AND COALESCE(TRIM("CNVPT1"), '') != 'P'
+        """))
+        # Reset active Month 10 & Month 11 (Year 26) items to pending
+        res = db.execute(text("""
             UPDATE iszdta."BIKPT1"
             SET "CNVPT1" = ''
-            WHERE ("DNOPT1", "SEQPT1") IN ((10011, 1), (10013, 1), (10043, 2), (10043, 3))
-        """)
-        res = db.execute(sql)
+            WHERE "YARPT1" = 26
+              AND SUBSTRING(LPAD(CAST("DODPT1" AS TEXT), 6, '0'), 3, 2) IN ('10', '11')
+              AND COALESCE(TRIM("STSPT1"), '') NOT IN ('I', 'C')
+        """))
         reset_count = res.rowcount
+        # Remove Month 10 & Month 11 records from BIKMP3
+        db.execute(text("""
+            DELETE FROM iszdta."BIKMP3"
+            WHERE "YARMP3" = 26
+              AND SUBSTRING(LPAD(CAST("DODMP3" AS TEXT), 6, '0'), 3, 2) IN ('10', '11')
+        """))
 
+    # Recompute/clear Month 10 & Month 11 summaries and rankings
+    _rebuild_app110c_summaries_and_rankings(db, yar=26, target_months=[10, 11])
     db.commit()
 
     return {
         "success": True,
         "reset_count": reset_count,
-        "message": f"รีเซ็ตสถานะการโอนข้อมูลกลับเป็น 'รอประมวลผล' เรียบร้อยแล้ว {reset_count} รายการ"
+        "message": f"ย้อนสถานะรายการรับสินค้า (เดือน 10 และ 11) กลับเป็น 'รอประมวลผล' เรียบร้อยแล้ว {reset_count} รายการ"
     }
 
 

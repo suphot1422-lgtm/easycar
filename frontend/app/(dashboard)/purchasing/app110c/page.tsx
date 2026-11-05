@@ -144,7 +144,10 @@ export default function APP110CPage() {
   // ─────────────────────────────────────────────────────────────
   const fetchStatus = useCallback(async () => {
     try {
-      const res = await fetch(`${API_BASE}/api/purchasing/app110c/status`)
+      const queryParams = new URLSearchParams()
+      if (companyCode.trim()) queryParams.set("company_code", companyCode.trim())
+      if (branchCode.trim()) queryParams.set("branch_code", branchCode.trim())
+      const res = await fetch(`${API_BASE}/api/purchasing/app110c/status?${queryParams.toString()}`)
       if (res.ok) {
         const data = await res.json()
         setStatus(data)
@@ -152,10 +155,10 @@ export default function APP110CPage() {
     } catch (err) {
       console.error("Failed to fetch APP110C status:", err)
     }
-  }, [])
+  }, [companyCode, branchCode])
 
   // ─────────────────────────────────────────────────────────────
-  // Fetch Pending Receipts (BIKPT1)
+  // Fetch Pending Receipts
   // ─────────────────────────────────────────────────────────────
   const fetchPending = useCallback(async () => {
     try {
@@ -168,9 +171,10 @@ export default function APP110CPage() {
       const res = await fetch(`${API_BASE}/api/purchasing/app110c/pending?${queryParams.toString()}`)
       if (res.ok) {
         const data = await res.json()
-        setPendingItems(data.items || [])
+        const items: ReceiptItem[] = data.items || []
+        setPendingItems(items)
         // Default select all pending items
-        const allK = new Set<string>((data.items || []).map((x: ReceiptItem) => x.key))
+        const allK = new Set<string>(items.map((x: ReceiptItem) => x.key))
         setSelectedKeys(allK)
       }
     } catch (err) {
@@ -248,11 +252,11 @@ export default function APP110CPage() {
   const handleExecuteBatch = async () => {
     try {
       setProcessing(true)
-      setProcessStep("กำลังเตรียมความพร้อมแฟ้มข้อมูลวิเคราะห์จัดซื้อ (APP11A)...")
+      setProcessStep("กำลังเตรียมความพร้อมแฟ้มข้อมูลวิเคราะห์จัดซื้อ...")
       setProcessProgress(20)
 
       await new Promise((r) => setTimeout(r, 600))
-      setProcessStep("กำลังประมวลผลโอนรายการรับสินค้าเข้าสู่ BIKMP3 (APP110)...")
+      setProcessStep("กำลังประมวลผลโอนรายการรับสินค้าเข้าสู่แฟ้มข้อมูลวิเคราะห์จัดซื้อ...")
       setProcessProgress(50)
 
       let numericCutoff: number | null = null
@@ -281,7 +285,7 @@ export default function APP110CPage() {
         body: JSON.stringify(payload),
       })
 
-      setProcessStep("กำลังปรับปรุงสรุปยอดรายเดือนและแฟ้มสถิติ (APP111-APP118)...")
+      setProcessStep("กำลังปรับปรุงสรุปยอดรายเดือนและจัดอันดับสถิติจัดซื้อ...")
       setProcessProgress(80)
       await new Promise((r) => setTimeout(r, 500))
 
@@ -423,13 +427,7 @@ export default function APP110CPage() {
             </span>
             <span className="text-slate-300 dark:text-slate-700">|</span>
             <h1 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white flex items-center gap-2">
-              <span>รายการรับสินค้าเข้าแฟ้มข้อมูลระบบวิเคราะห์จัดซื้อ</span>
-              <Badge variant="outline" className="text-[10px] font-mono py-0 h-5 border-blue-300 text-blue-700 bg-blue-50 dark:bg-blue-950/50 dark:text-blue-300">
-                CLP Batch
-              </Badge>
-              <Badge variant="outline" className="text-[10px] font-mono py-0 h-5 border-slate-300 text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800">
-                BIKPT1 → BIKMP3
-              </Badge>
+              <span>ข้อมูลระบบวิเคราะห์จัดซื้อ</span>
             </h1>
           </div>
 
@@ -1023,22 +1021,22 @@ export default function APP110CPage() {
               ยืนยันการประมวลผลโอนข้อมูล (APP110C)
             </DialogTitle>
             <DialogDescription className="text-xs text-slate-500">
-              โอนรายการรับสินค้าจากแฟ้มข้อมูลตรวจรับเข้าสู่ระบบวิเคราะห์จัดซื้อ
+              โอนรายการรับสินค้าเข้าสู่ระบบวิเคราะห์จัดซื้อ พร้อมคำนวณสรุปยอดรายเดือนและจัดอันดับสถิติ
             </DialogDescription>
           </DialogHeader>
 
           <div className="py-2.5 flex flex-col gap-2.5">
             <div className="bg-slate-50 dark:bg-slate-800/60 p-3 rounded-lg border border-slate-200 dark:border-slate-700 text-xs flex flex-col gap-2">
               <div className="flex justify-between">
-                <span className="text-slate-500">แฟ้มข้อมูลต้นทาง:</span>
-                <span className="font-mono font-bold text-slate-800 dark:text-slate-200">
-                  iszdta.BIKPT1 (รายการรับสินค้า)
+                <span className="text-slate-500">ข้อมูลต้นทาง:</span>
+                <span className="font-bold text-slate-800 dark:text-slate-200">
+                  รายการรับสินค้าและตรวจรับ
                 </span>
               </div>
               <div className="flex justify-between">
-                <span className="text-slate-500">แฟ้มข้อมูลปลายทาง:</span>
-                <span className="font-mono font-bold text-blue-700 dark:text-blue-400">
-                  iszdta.BIKMP3 (ประวัติวิเคราะห์จัดซื้อ)
+                <span className="text-slate-500">ข้อมูลปลายทาง:</span>
+                <span className="font-bold text-blue-700 dark:text-blue-400">
+                  แฟ้มประวัติ สรุปยอดรายเดือน และจัดอันดับวิเคราะห์จัดซื้อ
                 </span>
               </div>
               <div className="flex justify-between border-t border-slate-200 dark:border-slate-700 pt-2">
@@ -1112,15 +1110,15 @@ export default function APP110CPage() {
           <DialogHeader>
             <DialogTitle className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
               <RotateCcw className="w-4 h-4 text-amber-600" />
-              รีเซ็ตสถานะการโอนข้อมูล (APP11A Option)
+              รีเซ็ตสถานะการโอนข้อมูล (เดือน 10 และ 11)
             </DialogTitle>
             <DialogDescription className="text-xs text-slate-500">
-              รีเซ็ตสถานะ CNVPT1 = &apos;&apos; ในตาราง BIKPT1 เพื่อทดสอบหรือรันซ้ำตามกระบวนการ AS/400
+              ย้อนสถานะรายการรับสินค้าเฉพาะงวดเดือน 10 และ 11 กลับเป็นรอประมวลผล เพื่อคำนวณระบบวิเคราะห์จัดซื้อใหม่
             </DialogDescription>
           </DialogHeader>
 
           <div className="py-2 text-xs text-slate-600 dark:text-slate-300">
-            ต้องการรีเซ็ตสถานะรายการรับสินค้ากลับเป็น <strong>&quot;รอประมวลผล&quot;</strong> ใช่หรือไม่?
+            ต้องการย้อนสถานะรายการรับสินค้า (งวดเดือน 10 และ 11) กลับเป็น <strong>&quot;รอประมวลผล&quot;</strong> ใช่หรือไม่?
           </div>
 
           <DialogFooter className="gap-2 sm:gap-0">

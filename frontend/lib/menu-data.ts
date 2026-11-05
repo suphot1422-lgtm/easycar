@@ -305,19 +305,6 @@ export const MENU_SYSTEMS: SystemSection[] = [
         ]
       },
       {
-        "id": "purchasing-cat-2",
-        "name": "ประมวลผล",
-        "items": [
-          {
-            "id": "purchasing-cat-2-item-1",
-            "label": "รายการรับสินค้าเข้าแฟ้มข้อมูลระบบวิเคราะห์จัดซื้อ",
-            "fullLabel": "รายการรับสินค้าเข้าแฟ้มข้อมูลระบบวิเคราะห์จัดซื้อ (APP110C)",
-            "code": "APP110C",
-            "href": "/purchasing/app110c"
-          }
-        ]
-      },
-      {
         "id": "purchasing-cat-3",
         "name": "รายงานตรวจสอบประจำวัน",
         "items": [
@@ -402,6 +389,19 @@ export const MENU_SYSTEMS: SystemSection[] = [
             "code": "VTQ120C",
             "href": "/purchasing/vtq120c",
             "hidden": true
+          }
+        ]
+      },
+      {
+        "id": "purchasing-cat-2",
+        "name": "ประมวลผล",
+        "items": [
+          {
+            "id": "purchasing-cat-2-item-1",
+            "label": "ข้อมูลระบบวิเคราะห์จัดซื้อ",
+            "fullLabel": "ข้อมูลระบบวิเคราะห์จัดซื้อ (APP110C)",
+            "code": "APP110C",
+            "href": "/purchasing/app110c"
           }
         ]
       }
