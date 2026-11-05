@@ -752,6 +752,7 @@ def search_apm110_products(
                 'W00' AS default_warehouse
             FROM iszdta."GSKAC1" ac
             WHERE COALESCE(:po_type_flag, 'N') != 'Y'
+              AND TRIM(ac."CMPAC1") = '99'
               AND TRIM(ac."STSAC1") != 'I'
               AND TRIM(ac."AGPAC1") IN ('9', '0', '1', '5')
               AND (
@@ -2427,22 +2428,32 @@ def get_apm130_receipt_detail(
     gl_dcd = "405" if str(first.get("doc_code", "")).strip() == "611" else "404"
     sql_gl = text("""
         SELECT 
-            "SEQGT1" AS seq_no,
-            "SEQGT1" AS rc_no,
+            gt."SEQGT1" AS seq_no,
+            gt."SEQGT1" AS rc_no,
             1 AS sq_no,
-            TRIM("PFXGT1") AS prefix_code,
-            TRIM("AGPGT1") || '-' || TRIM("ASGGT1") || '-' || TRIM("ATPGT1") || '-' || TRIM("ARNGT1") AS account_code,
-            TRIM("NARGT1") AS description,
-            TRIM("NARGT1") AS account_name,
-            TRIM("CHQGT1") AS cheque_no,
-            CASE WHEN "DCRGT1" = 'D' THEN "AMTGT1" ELSE 0.0 END AS debit,
-            CASE WHEN "DCRGT1" = 'C' THEN "AMTGT1" ELSE 0.0 END AS credit,
-            TRIM("STSGT1") AS status
-        FROM iszdta."GSKGT1"
-        WHERE TRIM("CMPGT1") = :cmp
-          AND TRIM("DCDGT1") = :dcd
-          AND "DNOGT1" = :dno
-        ORDER BY "SEQGT1" ASC
+            TRIM(COALESCE(gt."PFXGT1", '')) AS prefix_code,
+            TRIM(gt."AGPGT1") || '-' || TRIM(gt."ASGGT1") || '-' || LPAD(TRIM(COALESCE(gt."ATPGT1", '00')), 2, '0') || '-' || LPAD(TRIM(COALESCE(gt."ARNGT1", '00')), 2, '0') AS account_code,
+            TRIM(COALESCE(gt."NARGT1", '')) AS description,
+            COALESCE(NULLIF(TRIM(ac."TNMAC1"), ''), TRIM(COALESCE(gt."NARGT1", ''))) AS account_name,
+            TRIM(COALESCE(gt."CHQGT1", '')) AS cheque_no,
+            CASE WHEN TRIM(gt."DCRGT1") = 'D' THEN COALESCE(gt."AMTGT1", 0.0) ELSE 0.0 END AS debit,
+            CASE WHEN TRIM(gt."DCRGT1") = 'C' THEN COALESCE(gt."AMTGT1", 0.0) ELSE 0.0 END AS credit,
+            TRIM(COALESCE(gt."STSGT1", 'A')) AS status
+        FROM iszdta."GSKGT1" gt
+        LEFT JOIN LATERAL (
+            SELECT ac1."TNMAC1"
+            FROM iszdta."GSKAC1" ac1
+            WHERE TRIM(ac1."AGPAC1") = TRIM(gt."AGPGT1")
+              AND TRIM(ac1."ASGAC1") = TRIM(gt."ASGGT1")
+              AND TRIM(ac1."ATPAC1") = LPAD(TRIM(COALESCE(gt."ATPGT1", '00')), 2, '0')
+              AND TRIM(ac1."ARNAC1") = LPAD(TRIM(COALESCE(gt."ARNGT1", '00')), 2, '0')
+            ORDER BY CASE WHEN TRIM(ac1."CMPAC1") = TRIM(gt."CMPGT1") THEN 0 ELSE 1 END
+            LIMIT 1
+        ) ac ON TRUE
+        WHERE TRIM(gt."CMPGT1") = :cmp
+          AND TRIM(gt."DCDGT1") = :dcd
+          AND gt."DNOGT1" = :dno
+        ORDER BY gt."SEQGT1" ASC
     """)
     gl_rows = db.execute(sql_gl, {
         "cmp": str(first.get("company_code", "")).strip(),
@@ -2452,6 +2463,11 @@ def get_apm130_receipt_detail(
     gl_entries = []
     for r in gl_rows:
         g = dict(r)
+        raw_pfx = (g.get("prefix_code") or "").strip()
+        if len(raw_pfx) == 4 and "-" not in raw_pfx:
+            g["prefix_code"] = f"{raw_pfx[:2]}-{raw_pfx[2:]}"
+        elif not raw_pfx:
+            g["prefix_code"] = f"{first['branch_code']}-{first['dept_code']}"
         g["debit"] = float(g.get("debit") or 0.0)
         g["credit"] = float(g.get("credit") or 0.0)
         gl_entries.append(g)
@@ -6691,11 +6707,16 @@ def get_apm140_receipt_detail(
             TRIM(COALESCE(gt."VATGT1", 'N')) AS vat_flag,
             TRIM(COALESCE(gt."STSGT1", 'A')) AS status
         FROM iszdta."GSKGT1" gt
-        LEFT JOIN iszdta."GSKAC1" ac
-            ON TRIM(ac."AGPAC1") = TRIM(gt."AGPGT1")
-            AND TRIM(ac."ASGAC1") = TRIM(gt."ASGGT1")
-            AND TRIM(ac."ATPAC1") = LPAD(TRIM(COALESCE(gt."ATPGT1", '00')), 2, '0')
-            AND TRIM(ac."ARNAC1") = LPAD(TRIM(COALESCE(gt."ARNGT1", '00')), 2, '0')
+        LEFT JOIN LATERAL (
+            SELECT ac1."TNMAC1"
+            FROM iszdta."GSKAC1" ac1
+            WHERE TRIM(ac1."AGPAC1") = TRIM(gt."AGPGT1")
+              AND TRIM(ac1."ASGAC1") = TRIM(gt."ASGGT1")
+              AND TRIM(ac1."ATPAC1") = LPAD(TRIM(COALESCE(gt."ATPGT1", '00')), 2, '0')
+              AND TRIM(ac1."ARNAC1") = LPAD(TRIM(COALESCE(gt."ARNGT1", '00')), 2, '0')
+            ORDER BY CASE WHEN TRIM(ac1."CMPAC1") = TRIM(gt."CMPGT1") THEN 0 ELSE 1 END
+            LIMIT 1
+        ) ac ON TRUE
         WHERE TRIM(gt."CMPGT1") = :cmp
           AND TRIM(gt."DCDGT1") = :dcd
           AND gt."DNOGT1" = :dno
@@ -6712,11 +6733,18 @@ def get_apm140_receipt_detail(
     for g in gl_rows:
         amt_g = float(g["amount"] or 0.0)
         dcr_g = (g["dcr"] or "D").upper()
+        raw_pfx = (g["prefix_code"] or "").strip()
+        if len(raw_pfx) == 4 and "-" not in raw_pfx:
+            formatted_pfx = f"{raw_pfx[:2]}-{raw_pfx[2:]}"
+        elif raw_pfx:
+            formatted_pfx = raw_pfx
+        else:
+            formatted_pfx = f"{first['branch_code']}-{first['department_code']}"
         gl_entries.append({
             "seq": int(g["seq_no"] or 1),
             "rc_no": int(g["seq_no"] or 1),
             "sq_no": 1,
-            "prefix_code": g["prefix_code"] or f"{first['branch_code']}-{first['department_code']}",
+            "prefix_code": formatted_pfx,
             "account_code": g["account_code"],
             "account_name": g["account_name"] or g["description"],
             "description": g["description"],
@@ -7203,12 +7231,14 @@ def _sync_apm140_tables(
         if gl_dcd == "405":
             entries_to_save = [
                 {"seq": 1, "agp": "0", "asg": "7", "atp": "21", "arn": "01", "dcr": "D", "amt": before_vat, "vat": "N", "pfx": pfx, "nar": nar},
+                {"seq": 2, "agp": "9", "asg": "1", "atp": "21", "arn": "01", "dcr": "C", "amt": before_vat, "vat": "N", "pfx": pfx, "nar": nar},
+                {"seq": 3, "agp": "9", "asg": "1", "atp": "11", "arn": "01", "dcr": "D", "amt": before_vat, "vat": "N", "pfx": pfx, "nar": nar},
             ]
             if vat_val > 0:
-                entries_to_save.append({"seq": 2, "agp": "5", "asg": "4", "atp": "10", "arn": "00", "dcr": "D", "amt": vat_val, "vat": "Y", "pfx": pfx, "nar": nar})
-                entries_to_save.append({"seq": 3, "agp": "5", "asg": "3", "atp": "01", "arn": "00", "dcr": "C", "amt": net_val, "vat": "N", "pfx": pfx, "nar": nar})
+                entries_to_save.append({"seq": 4, "agp": "5", "asg": "4", "atp": "10", "arn": "00", "dcr": "D", "amt": vat_val, "vat": "Y", "pfx": pfx, "nar": nar})
+                entries_to_save.append({"seq": 5, "agp": "5", "asg": "3", "atp": "01", "arn": "00", "dcr": "C", "amt": net_val, "vat": "N", "pfx": pfx, "nar": nar})
             else:
-                entries_to_save.append({"seq": 2, "agp": "5", "asg": "3", "atp": "01", "arn": "00", "dcr": "C", "amt": net_val, "vat": "N", "pfx": pfx, "nar": nar})
+                entries_to_save.append({"seq": 4, "agp": "5", "asg": "3", "atp": "01", "arn": "00", "dcr": "C", "amt": net_val, "vat": "N", "pfx": pfx, "nar": nar})
         else:
             entries_to_save = [
                 {"seq": 1, "agp": "1", "asg": "1", "atp": "20", "arn": "00", "dcr": "D", "amt": before_vat, "vat": "N", "pfx": pfx, "nar": nar},

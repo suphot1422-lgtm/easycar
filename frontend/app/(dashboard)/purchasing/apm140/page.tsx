@@ -606,17 +606,24 @@ export default function APM140Page() {
           )
           if (Array.isArray(rec.gl_entries) && rec.gl_entries.length > 0) {
             setGlLines(
-              rec.gl_entries.map((g: any, idx: number) => ({
-                rc_no: g.rc_no || g.seq || idx + 1,
-                sq_no: g.sq_no || 1,
-                prefix_code: g.prefix_code || `${rec.branch_code || "00"}-${rec.department_code || "01"}`,
-                account_code: g.account_code || "1-1-20-00",
-                account_name: g.account_name || g.description || "",
-                description: g.description || "",
-                debit: Number(g.debit) || 0,
-                credit: Number(g.credit) || 0,
-                status: g.status || "ปกติ",
-              }))
+              rec.gl_entries.map((g: any, idx: number) => {
+                const rawPfx = String(g.prefix_code || "").trim()
+                const formattedPfx =
+                  rawPfx.length === 4 && !rawPfx.includes("-")
+                    ? `${rawPfx.slice(0, 2)}-${rawPfx.slice(2, 4)}`
+                    : rawPfx || `${rec.branch_code || "00"}-${rec.department_code || "01"}`
+                return {
+                  rc_no: g.rc_no || g.seq || idx + 1,
+                  sq_no: g.sq_no || 1,
+                  prefix_code: formattedPfx,
+                  account_code: g.account_code || "1-1-20-00",
+                  account_name: g.account_name || g.description || "",
+                  description: g.description || "",
+                  debit: Number(g.debit) || 0,
+                  credit: Number(g.credit) || 0,
+                  status: g.status || "ปกติ",
+                }
+              })
             )
             setHasLoadedGlFromDb(true)
           } else {
@@ -696,6 +703,7 @@ export default function APM140Page() {
   }
 
   const handleSelectVendor = (v: any) => {
+    setHasLoadedGlFromDb(false)
     setFormVendorCode(v.vendor_code)
     setFormVendorName(v.vendor_name_th || v.vendor_name_en || "")
     if (v.contact_person) {
@@ -710,6 +718,7 @@ export default function APM140Page() {
 
   const handleVendorCodeBlur = async () => {
     if (!canEditFields) return
+    setHasLoadedGlFromDb(false)
     const code = formVendorCode.trim()
     if (!code) {
       setFormVendorName("")
@@ -791,6 +800,7 @@ export default function APM140Page() {
   }
 
   const handleSelectItem = (item: any) => {
+    setHasLoadedGlFromDb(false)
     let targetIdx = activeLineIndex
     if (targetIdx === null || targetIdx >= formLines.length) {
       const emptyIdx = formLines.findIndex(l => !l.item_code.trim())
@@ -2089,6 +2099,7 @@ export default function APM140Page() {
                       disabled={!canEditFields}
                       value={formVatIncluded}
                       onChange={(e) => {
+                        setHasLoadedGlFromDb(false)
                         const val = e.target.value
                         setFormVatIncluded(val)
                         if (val === "N") {
