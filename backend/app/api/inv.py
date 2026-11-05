@@ -4999,87 +4999,213 @@ def list_icr270_monthly_receipts_issues(
 # ─────────────────────────────────────────────────────────────────────────────
 @router.get("/icq110")
 def inquiry_inventory_stock_hub(
-    inquiry_type: str = Query("f1_name", description="f1_name, f2_cost, f3_engine, f4_product, f5_warehouse, f6_frame, f7_lot, f10_movement, f11_summary, warehouses, chassis, items"),
+    inquiry_type: str = Query(
+        "f1_name",
+        description="f1_name, f2_cost, f3_engine, f4_product, f5_warehouse, f6_frame, f7_lot, f8_wh_lot, f9_year_detail, f10_movement, f11_summary, warehouses",
+    ),
     company: str = Query("99"),
+    branch: str = Query("00"),
     warehouse: Optional[str] = Query(None),
     item_code: Optional[str] = Query(None),
     frame_no: Optional[str] = Query(None),
+    name_prefix: Optional[str] = Query(None),
     search: Optional[str] = Query(None),
-    limit: int = Query(500, ge=1, le=2000),
+    limit: int = Query(1000, ge=1, le=5000),
     offset: int = Query(0, ge=0),
     db: Session = Depends(get_db),
 ):
     """
-    Comprehensive Inquiry Hub matching AS/400 ICQ110C (SFL01 - SFL11)
+    Comprehensive Inquiry Hub matching ICQ110 (SFL01 - SFL11 & CTL01 - CTL11)
     """
-    wh_sql = text("""SELECT TRIM("CNOCDE") AS code, TRIM("TNMCDE") AS name FROM iszdta."BIKCDE" WHERE TRIM("CIDCDE") = 'WH'""")
-    wh_map = {r["code"]: r["name"] for r in db.execute(wh_sql).mappings().fetchall() if r["code"]}
+    cmp_val = (company or "99").strip() or "99"
+    brn_val = (branch or "00").strip() or "00"
+    whs_val = (warehouse or "").strip()
+    if whs_val == "ALL":
+        whs_val = ""
+    itn_val = (item_code or "").strip().upper()
+    frm_val = (frame_no or "").strip().upper()
+    sch_val = (name_prefix or "").strip()
+    q_val = (search or "").strip()
 
-    mv_sql = text("""SELECT TRIM("CNOCDE") AS code, TRIM("TNMCDE") AS name FROM iszdta."BIKCDE" WHERE TRIM("CIDCDE") = 'MV'""")
-    mv_map = {r["code"]: r["name"] for r in db.execute(mv_sql).mappings().fetchall() if r["code"]}
+    # Load lookup maps from BIKCDE (CM, BN, WH, DC, MV, IC)
+    cde_sql = text("""
+        SELECT TRIM("CIDCDE") AS cid, TRIM("CNOCDE") AS code, TRIM("ABBCDE") AS abb, TRIM("TNMCDE") AS name
+        FROM iszdta."BIKCDE"
+        WHERE TRIM("CIDCDE") IN ('CM', 'BN', 'WH', 'DC', 'MV', 'IC')
+    """)
+    cm_map: Dict[str, str] = {}
+    bn_map: Dict[str, str] = {}
+    wh_map: Dict[str, str] = {}
+    dc_abb_map: Dict[str, str] = {}
+    dc_name_map: Dict[str, str] = {}
+    mv_map: Dict[str, str] = {}
+    ic_map: Dict[str, str] = {}
 
-    # Mode 1: f1_name (SFL01 - ค้นหาตามชื่อสินค้า)
+    for r in db.execute(cde_sql).mappings().fetchall():
+        cid = r["cid"]
+        code = r["code"]
+        if not code:
+            continue
+        if cid == "CM":
+            cm_map[code] = r["name"] or code
+        elif cid == "BN":
+            bn_map[code] = r["name"] or code
+        elif cid == "WH":
+            wh_map[code] = r["name"] or code
+        elif cid == "DC":
+            dc_abb_map[code] = (r["abb"] or "").strip() or code
+            dc_name_map[code] = r["name"] or code
+        elif cid == "MV":
+            mv_map[code] = r["name"] or code
+        elif cid == "IC":
+            ic_map[code] = r["name"] or code
+
+    cmp_name = cm_map.get(cmp_val, "บ.ระยองอีซูซุเซลส์ จก.")
+    brn_name = bn_map.get(f"{cmp_val}{brn_val}") or bn_map.get(brn_val, "สำนักงานใหญ่")
+    whs_name = wh_map.get(whs_val, "") if whs_val else ""
+
+    def get_product_header(prd_code: str) -> Dict[str, Any]:
+        """Match HD1SFL in ICQ110.src: lookup BIKPM1 by ITNPM1"""
+        if not prd_code:
+            return {
+                "item_code": "",
+                "item_class": "",
+                "item_name": "",
+                "convt_qty": 1,
+                "unit_1": "",
+                "unit_2": "",
+            }
+        pm_sql = text("""
+            SELECT TRIM("ITCPM1") AS item_class, TRIM("ITNPM1") AS item_code,
+                   TRIM("TN1PM1") AS item_name, COALESCE("CVTPM1", 1) AS convt_qty,
+                   TRIM("UT1PM1") AS unit_1, TRIM("UT2PM1") AS unit_2
+            FROM iszdta."BIKPM1"
+            WHERE UPPER(TRIM("ITNPM1")) = :itn OR UPPER(TRIM("ITNPM1")) ILIKE :itn_like
+            ORDER BY CASE WHEN UPPER(TRIM("ITNPM1")) = :itn THEN 0 ELSE 1 END, "ITNPM1" ASC
+            LIMIT 1
+        """)
+        pm = db.execute(pm_sql, {"itn": prd_code, "itn_like": f"{prd_code}%"}).mappings().first()
+        if pm:
+            return {
+                "item_code": pm["item_code"],
+                "item_class": pm["item_class"] or "",
+                "item_name": pm["item_name"] or "",
+                "convt_qty": int(pm["convt_qty"] or 1),
+                "unit_1": pm["unit_1"] or "",
+                "unit_2": pm["unit_2"] or "",
+            }
+        return {
+            "item_code": prd_code,
+            "item_class": "",
+            "item_name": "",
+            "convt_qty": 1,
+            "unit_1": "",
+            "unit_2": "",
+        }
+
+    def get_frame_header(ser_code: str) -> Dict[str, Any]:
+        """Match HD3SFL in ICQ110.src: lookup BIKSTY by SERSTY"""
+        if not ser_code:
+            return {"frame_no": "", "engine_no": "", "customer_name": ""}
+        sty_sql = text("""
+            SELECT TRIM("SERSTY") AS frame_no, TRIM("SNOSTY") AS engine_no, TRIM("TCUSTY") AS customer_name
+            FROM iszdta."BIKSTY"
+            WHERE UPPER(TRIM("SERSTY")) = :ser OR UPPER(TRIM("SERSTY")) ILIKE :ser_like
+            ORDER BY CASE WHEN UPPER(TRIM("SERSTY")) = :ser THEN 0 ELSE 1 END, "SERSTY" ASC
+            LIMIT 1
+        """)
+        st = db.execute(sty_sql, {"ser": ser_code, "ser_like": f"{ser_code}%"}).mappings().first()
+        if st:
+            return {
+                "frame_no": st["frame_no"] or ser_code,
+                "engine_no": st["engine_no"] or "",
+                "customer_name": st["customer_name"] or "",
+            }
+        return {"frame_no": ser_code, "engine_no": "", "customer_name": ""}
+
+    base_header = {
+        "company_code": cmp_val,
+        "company_name": cmp_name,
+        "branch_code": brn_val,
+        "branch_name": brn_name,
+        "warehouse": whs_val,
+        "warehouse_name": whs_name,
+    }
+
+    # ─────────────────────────────────────────────────────────────────────────
+    # Mode 1: f1_name (RTN001 / CTL01 / SFL01 - F1 Search Name)
+    # Columns: Product Thai Name (TN1PM1), Convt Qty (CVTPM1), Unit #1 (UT1PM1), Unit #2 (UT2PM1), Product Code (ITNPM1)
+    # ─────────────────────────────────────────────────────────────────────────
     if inquiry_type == "f1_name":
         conditions = ["1=1"]
         params: Dict[str, Any] = {"limit": limit, "offset": offset}
-        if item_code:
-            conditions.append('TRIM(p."ITNPM1") ILIKE :itn')
-            params["itn"] = f"%{item_code.strip()}%"
-        if search:
-            s = f"%{search.strip()}%"
-            conditions.append('(TRIM(p."ITNPM1") ILIKE :s OR TRIM(p."TN1PM1") ILIKE :s OR TRIM(p."TN2PM1") ILIKE :s)')
-            params["s"] = s
+        if sch_val:
+            conditions.append('(TRIM(p."TN1PM1") ILIKE :sch OR TRIM(p."TN1PM1") >= :sch_exact)')
+            params["sch"] = f"%{sch_val}%"
+            params["sch_exact"] = sch_val
+        if itn_val:
+            conditions.append('UPPER(TRIM(p."ITNPM1")) ILIKE :itn')
+            params["itn"] = f"%{itn_val}%"
+        if q_val:
+            conditions.append('(TRIM(p."TN1PM1") ILIKE :q OR TRIM(p."ITNPM1") ILIKE :q OR TRIM(p."EN1PM1") ILIKE :q)')
+            params["q"] = f"%{q_val}%"
         where_clause = " AND ".join(conditions)
 
         sql = text(f"""
             SELECT 
-                TRIM(p."ITNPM1") AS item_code,
                 TRIM(p."TN1PM1") AS thai_name,
-                TRIM(p."TN2PM1") AS eng_name,
-                TRIM(p."UT1PM1") AS unit_thai,
-                COALESCE(p."UC1PM1", 0) AS standard_cost,
-                COALESCE(p."UP1PM1", 0) AS retail_price,
-                COALESCE(stk.on_hand_qty, 0) AS on_hand_qty,
-                (COALESCE(stk.on_hand_qty, 0) * COALESCE(p."UC1PM1", 0)) AS total_cost
+                COALESCE(p."CVTPM1", 1) AS convt_qty,
+                TRIM(p."UT1PM1") AS unit_1,
+                TRIM(p."UT2PM1") AS unit_2,
+                TRIM(p."ITCPM1") AS item_class,
+                TRIM(p."ITNPM1") AS item_code
             FROM iszdta."BIKPM1" p
-            LEFT JOIN (
-                SELECT TRIM("ITNIM1") AS item_code, SUM(COALESCE("QT1IM1", 0)) AS on_hand_qty
-                FROM iszdta."BIKIM1"
-                GROUP BY TRIM("ITNIM1")
-            ) stk ON TRIM(p."ITNPM1") = stk.item_code
             WHERE {where_clause}
-            ORDER BY p."ITNPM1" ASC
+            ORDER BY p."TN1PM1" ASC, p."ITNPM1" ASC
             LIMIT :limit OFFSET :offset
         """)
         rows = db.execute(sql, params).mappings().fetchall()
         items = []
         for r in rows:
             it = dict(r)
-            it["standard_cost"] = float(it["standard_cost"])
-            it["retail_price"] = float(it["retail_price"])
-            it["on_hand_qty"] = float(it["on_hand_qty"])
-            it["total_cost"] = float(it["total_cost"])
+            it["row_type"] = "detail"
+            it["convt_qty"] = int(it["convt_qty"] or 1)
+            it["unit_thai"] = it["unit_1"]
             items.append(it)
-        return {"type": "f1_name", "total": len(items), "items": items}
+        return {
+            "type": "f1_name",
+            "header": base_header,
+            "total": len(items),
+            "items": items,
+        }
 
-    # Mode 2: f2_cost (SFL02 - ต้นทุนและราคา)
+    # ─────────────────────────────────────────────────────────────────────────
+    # Mode 2: f2_cost (RTN002 / CTL02 / SFL02 - F2 Production Fixed Infor.)
+    # Columns: Product Code (ITNPM1), Thai Name (TN1PM1), Unit Cost #1 (UC1PM1), Unit Cost #2 (UC2PM1), Unit Price #1 (UP1PM1), Unit Price #2 (UP2PM1)
+    # ─────────────────────────────────────────────────────────────────────────
     elif inquiry_type == "f2_cost":
         conditions = ["1=1"]
-        params: Dict[str, Any] = {"limit": limit, "offset": offset}
-        if item_code:
-            conditions.append('TRIM(p."ITNPM1") ILIKE :itn')
-            params["itn"] = f"%{item_code.strip()}%"
-        if search:
-            s = f"%{search.strip()}%"
-            conditions.append('(TRIM(p."ITNPM1") ILIKE :s OR TRIM(p."TN1PM1") ILIKE :s)')
-            params["s"] = s
+        params = {"limit": limit, "offset": offset}
+        if itn_val:
+            conditions.append('(UPPER(TRIM(p."ITNPM1")) ILIKE :itn OR UPPER(TRIM(p."ITNPM1")) >= :itn_exact)')
+            params["itn"] = f"%{itn_val}%"
+            params["itn_exact"] = itn_val
+        if sch_val:
+            conditions.append('TRIM(p."TN1PM1") ILIKE :sch')
+            params["sch"] = f"%{sch_val}%"
+        if q_val:
+            conditions.append('(TRIM(p."ITNPM1") ILIKE :q OR TRIM(p."TN1PM1") ILIKE :q)')
+            params["q"] = f"%{q_val}%"
         where_clause = " AND ".join(conditions)
 
         sql = text(f"""
             SELECT 
+                TRIM(p."ITCPM1") AS item_class,
                 TRIM(p."ITNPM1") AS item_code,
                 TRIM(p."TN1PM1") AS thai_name,
-                TRIM(p."UT1PM1") AS unit_thai,
+                COALESCE(p."CVTPM1", 1) AS convt_qty,
+                TRIM(p."UT1PM1") AS unit_1,
+                TRIM(p."UT2PM1") AS unit_2,
                 COALESCE(p."UC1PM1", 0) AS unit_cost_1,
                 COALESCE(p."UC2PM1", 0) AS unit_cost_2,
                 COALESCE(p."UP1PM1", 0) AS unit_price_1,
@@ -5093,273 +5219,988 @@ def inquiry_inventory_stock_hub(
         items = []
         for r in rows:
             it = dict(r)
+            it["row_type"] = "detail"
+            it["convt_qty"] = int(it["convt_qty"] or 1)
+            it["unit_thai"] = it["unit_1"]
             it["unit_cost_1"] = float(it["unit_cost_1"])
             it["unit_cost_2"] = float(it["unit_cost_2"])
             it["unit_price_1"] = float(it["unit_price_1"])
             it["unit_price_2"] = float(it["unit_price_2"])
             items.append(it)
-        return {"type": "f2_cost", "total": len(items), "items": items}
+        return {
+            "type": "f2_cost",
+            "header": base_header,
+            "total": len(items),
+            "items": items,
+        }
 
-    # Mode 3: f3_engine (SFL03 - เครื่องยนต์และลูกค้า)
+    # ─────────────────────────────────────────────────────────────────────────
+    # Mode 3: f3_engine (RTN003 / CTL03 / SFL03 - F3 Engine Fixed Infor.)
+    # Source: BIKSTY (KSTY51) ordered by SERSTY ASC
+    # Columns: Frame Code (SERSTY), Engine No. (SNOSTY), Customer Thai Name (TCUSTY)
+    # ─────────────────────────────────────────────────────────────────────────
     elif inquiry_type == "f3_engine":
-        conditions = ["TRIM(i.\"SERIM1\") != ''"]
-        params: Dict[str, Any] = {"limit": limit, "offset": offset}
-        if frame_no:
-            conditions.append('TRIM(i."SERIM1") ILIKE :frm')
-            params["frm"] = f"%{frame_no.strip()}%"
-        if search:
-            s = f"%{search.strip()}%"
-            conditions.append('(TRIM(i."SERIM1") ILIKE :s OR TRIM(p."TN1PM1") ILIKE :s OR TRIM(i."ITNIM1") ILIKE :s)')
-            params["s"] = s
+        conditions = ['TRIM(s."SERSTY") != \'\'']
+        params = {"limit": limit, "offset": offset}
+        if frm_val:
+            conditions.append('(UPPER(TRIM(s."SERSTY")) ILIKE :frm OR UPPER(TRIM(s."SNOSTY")) ILIKE :frm)')
+            params["frm"] = f"%{frm_val}%"
+        if q_val:
+            conditions.append('(TRIM(s."SERSTY") ILIKE :q OR TRIM(s."SNOSTY") ILIKE :q OR TRIM(s."TCUSTY") ILIKE :q OR TRIM(s."TATSTY") ILIKE :q)')
+            params["q"] = f"%{q_val}%"
         where_clause = " AND ".join(conditions)
 
         sql = text(f"""
             SELECT 
-                TRIM(i."SERIM1") AS frame_no,
-                '' AS engine_no,
-                '' AS customer_code,
-                '' AS customer_name,
-                TRIM(p."TN1PM1") AS model_desc
-            FROM iszdta."BIKIM1" i
-            LEFT JOIN iszdta."BIKPM1" p ON TRIM(i."ITNIM1") = TRIM(p."ITNPM1")
+                TRIM(s."SERSTY") AS frame_no,
+                TRIM(s."SNOSTY") AS engine_no,
+                TRIM(s."CNOSTY") AS customer_code,
+                TRIM(s."TCUSTY") AS customer_name,
+                TRIM(s."TATSTY") AS model_desc,
+                TRIM(s."STSSTY") AS status
+            FROM iszdta."BIKSTY" s
             WHERE {where_clause}
-            ORDER BY i."SERIM1" ASC
-            LIMIT :limit OFFSET :offset
-        """)
-        rows = db.execute(sql, params).mappings().fetchall()
-        items = [dict(r) for r in rows]
-        return {"type": "f3_engine", "total": len(items), "items": items}
-
-    # Mode 4 & 5: f4_product & f5_warehouse (SFL04, SFL05)
-    elif inquiry_type in ("f4_product", "f5_warehouse"):
-        conditions = ['COALESCE(i."QT1IM1", 0) > 0']
-        params: Dict[str, Any] = {"limit": limit, "offset": offset}
-        if warehouse and warehouse != "ALL":
-            conditions.append('TRIM(i."WHSIM1") = :whs')
-            params["whs"] = warehouse.strip()
-        if item_code:
-            conditions.append('TRIM(i."ITNIM1") ILIKE :itn')
-            params["itn"] = f"%{item_code.strip()}%"
-        if frame_no:
-            conditions.append('TRIM(i."SERIM1") ILIKE :frm')
-            params["frm"] = f"%{frame_no.strip()}%"
-        if search:
-            s = f"%{search.strip()}%"
-            conditions.append('(TRIM(i."ITNIM1") ILIKE :s OR TRIM(p."TN1PM1") ILIKE :s OR TRIM(i."SERIM1") ILIKE :s OR TRIM(i."WHSIM1") ILIKE :s)')
-            params["s"] = s
-        where_clause = " AND ".join(conditions)
-
-        order_by = 'i."ITNIM1" ASC, i."WHSIM1" ASC' if inquiry_type == "f4_product" else 'i."WHSIM1" ASC, i."ITNIM1" ASC'
-
-        sql = text(f"""
-            SELECT 
-                TRIM(i."ITNIM1") AS item_code,
-                TRIM(p."TN1PM1") AS item_name,
-                TRIM(i."WHSIM1") AS warehouse,
-                TRIM(i."COLIM1") AS color_code,
-                TRIM(i."SERIM1") AS chassis_no,
-                '' AS engine_no,
-                COALESCE(i."QT1IM1", 0) AS qty1,
-                COALESCE(i."CT1IM1", 0) AS unit_cost,
-                (COALESCE(i."QT1IM1", 0) * COALESCE(i."CT1IM1", 0)) AS total_cost,
-                i."CDTIM1" AS receive_date_raw
-            FROM iszdta."BIKIM1" i
-            LEFT JOIN iszdta."BIKPM1" p ON TRIM(i."ITNIM1") = TRIM(p."ITNPM1")
-            WHERE {where_clause}
-            ORDER BY {order_by}
+            ORDER BY s."SERSTY" ASC
             LIMIT :limit OFFSET :offset
         """)
         rows = db.execute(sql, params).mappings().fetchall()
         items = []
         for r in rows:
             it = dict(r)
-            it["warehouse_name"] = wh_map.get(it["warehouse"], it["warehouse"])
-            it["qty1"] = float(it["qty1"])
-            it["unit_cost"] = float(it["unit_cost"])
-            it["total_cost"] = float(it["total_cost"])
-            raw = str(it.get("receive_date_raw") or "").zfill(6)
-            it["receive_date"] = f"{raw[0:2]}/{raw[2:4]}/{raw[4:6]}" if len(raw) == 6 and raw != "000000" else "-"
+            it["row_type"] = "detail"
             items.append(it)
-        return {"type": inquiry_type, "total": len(items), "items": items}
+        return {
+            "type": "f3_engine",
+            "header": base_header,
+            "total": len(items),
+            "items": items,
+        }
 
-    # Mode 6: f6_frame (SFL06 - สต็อกตามเลขคัสซี)
+    # ─────────────────────────────────────────────────────────────────────────
+    # Mode 4: f4_product (RTN004 / CTL04 / SFL04 - F4 Stock By Product)
+    # Header: Prod.Code, Product Name, Convt, Unit #1, Unit #2
+    # Columns: Cm Cd, Cl, Item No., Color, Chassis No., Engine, Whs Cde, Stock Qty1, Stock Qty2, Receive Date
+    # Summary Row: ** Total (TQTY@)
+    # ─────────────────────────────────────────────────────────────────────────
+    elif inquiry_type == "f4_product":
+        prd_hdr = get_product_header(itn_val)
+        header = {**base_header, **prd_hdr}
+
+        conditions = [
+            'TRIM(i."CMPIM1") = :cmp',
+            '(COALESCE(i."QT1IM1", 0) * COALESCE(p."CVTPM1", 1) + COALESCE(i."QT2IM1", 0) != 0 OR COALESCE(i."CT1IM1", 0) + COALESCE(i."CT2IM1", 0) != 0)',
+        ]
+        params = {"cmp": cmp_val, "limit": limit, "offset": offset}
+        if itn_val:
+            conditions.append('UPPER(TRIM(i."ITNIM1")) = :itn')
+            params["itn"] = prd_hdr["item_code"] or itn_val
+        if whs_val:
+            conditions.append('TRIM(i."WHSIM1") = :whs')
+            params["whs"] = whs_val
+        if frm_val:
+            conditions.append('UPPER(TRIM(i."SERIM1")) ILIKE :frm')
+            params["frm"] = f"%{frm_val}%"
+        if q_val:
+            conditions.append('(TRIM(i."SERIM1") ILIKE :q OR TRIM(i."WHSIM1") ILIKE :q OR TRIM(i."COLIM1") ILIKE :q)')
+            params["q"] = f"%{q_val}%"
+        where_clause = " AND ".join(conditions)
+
+        sql = text(f"""
+            SELECT 
+                TRIM(i."CMPIM1") AS company_code,
+                COALESCE(NULLIF(TRIM(i."ITCIM1"), ''), TRIM(p."ITCPM1")) AS item_class,
+                TRIM(i."ITNIM1") AS item_code,
+                TRIM(p."TN1PM1") AS item_name,
+                TRIM(i."COLIM1") AS color_code,
+                TRIM(i."SERIM1") AS chassis_no,
+                COALESCE(NULLIF(sty.engine_no, ''), om3.engine_no, '') AS engine_no,
+                TRIM(i."WHSIM1") AS warehouse,
+                COALESCE(i."QT1IM1", 0) AS qty1,
+                COALESCE(i."QT2IM1", 0) AS qty2,
+                (COALESCE(i."CT1IM1", 0) + COALESCE(i."CT2IM1", 0)) AS cost_amount,
+                i."CDTIM1" AS receive_date_raw,
+                om5."YAROM5" AS ord_year,
+                om5."ORDOM5" AS ord_no
+            FROM iszdta."BIKIM1" i
+            LEFT JOIN iszdta."BIKPM1" p ON TRIM(i."ITNIM1") = TRIM(p."ITNPM1")
+            LEFT JOIN LATERAL (
+                SELECT TRIM("SNOSTY") AS engine_no
+                FROM iszdta."BIKSTY"
+                WHERE TRIM("SERSTY") = TRIM(i."SERIM1") AND TRIM("SERSTY") != '' AND TRIM("SNOSTY") != ''
+                LIMIT 1
+            ) sty ON true
+            LEFT JOIN LATERAL (
+                SELECT TRIM("STYOM3") AS engine_no
+                FROM iszdta."BIKOM3"
+                WHERE TRIM("CMPOM3") = TRIM(i."CMPIM1") AND TRIM("SEROM3") = TRIM(i."SERIM1") AND TRIM("SEROM3") != '' AND TRIM("STYOM3") != ''
+                ORDER BY "YAROM3" DESC, "ORDOM3" DESC
+                LIMIT 1
+            ) om3 ON true
+            LEFT JOIN LATERAL (
+                SELECT "YAROM5", "ORDOM5"
+                FROM iszdta."BIKOM5"
+                WHERE TRIM("SEROM5") = TRIM(i."SERIM1") AND TRIM("SEROM5") != ''
+                ORDER BY "YAROM5" DESC, "ORDOM5" DESC
+                LIMIT 1
+            ) om5 ON true
+            WHERE {where_clause}
+            ORDER BY i."CMPIM1" ASC, i."ITNIM1" ASC, i."COLIM1" ASC, i."SERIM1" ASC, i."WHSIM1" ASC
+            LIMIT :limit OFFSET :offset
+        """)
+        rows = db.execute(sql, params).mappings().fetchall()
+        items = []
+        total_qty1 = 0.0
+        total_qty2 = 0.0
+        total_cost = 0.0
+
+        for idx, r in enumerate(rows):
+            it = dict(r)
+            it["row_type"] = "detail"
+            it["warehouse_name"] = wh_map.get(it["warehouse"], it["warehouse"])
+            it["color_name"] = ic_map.get(it["color_code"], "")
+            it["qty1"] = float(it["qty1"] or 0)
+            it["qty2"] = float(it["qty2"] or 0)
+            it["cost_amount"] = float(it["cost_amount"] or 0)
+            it["unit_cost"] = it["cost_amount"]
+            it["total_cost"] = it["cost_amount"]
+            it["receive_date"] = format_as400_date(it.get("receive_date_raw")) or "-"
+            has_ord = bool(it.get("ord_no") and int(it["ord_no"]) > 0)
+            it["is_reserved"] = has_ord
+            it["order_no"] = f"{int(it['ord_year'] or 0):02d}-{int(it['ord_no']):06d}" if has_ord else ""
+            # Match ICQ110 SFL04: show Cm Cd and Cl/Item No. on first row of group
+            it["display_company"] = it["company_code"] if idx == 0 else ""
+            it["display_item_code"] = f"{it['item_class']} {it['item_code']}".strip() if idx == 0 else ""
+            total_qty1 += it["qty1"]
+            total_qty2 += it["qty2"]
+            total_cost += it["cost_amount"]
+            items.append(it)
+
+        if items:
+            items.append({
+                "row_type": "total",
+                "company_code": "",
+                "display_company": "",
+                "item_class": "",
+                "item_code": "",
+                "display_item_code": "",
+                "item_name": "",
+                "color_code": "",
+                "chassis_no": "** Total",
+                "engine_no": "",
+                "warehouse": "",
+                "warehouse_name": "",
+                "qty1": total_qty1,
+                "qty2": total_qty2,
+                "cost_amount": total_cost,
+                "unit_cost": total_cost,
+                "total_cost": total_cost,
+                "receive_date": "",
+                "is_reserved": False,
+                "order_no": "",
+            })
+
+        return {
+            "type": "f4_product",
+            "header": header,
+            "total": len([x for x in items if x["row_type"] == "detail"]),
+            "summary": {"total_qty1": total_qty1, "total_qty2": total_qty2, "total_cost": round(total_cost, 2)},
+            "items": items,
+        }
+
+    # ─────────────────────────────────────────────────────────────────────────
+    # Mode 5: f5_warehouse (RTN005 / CTL05 / SFL05 - F5 Stock By Warehouse)
+    # Header: Company Code + Name, Warehouse + Name
+    # Columns: Product Code, Col, Chassis No., Engine, Qty1, Qty2, Cost Amount, Order#
+    # Group Subtotal Row: ** Total By Item No. (green)
+    # ─────────────────────────────────────────────────────────────────────────
+    elif inquiry_type == "f5_warehouse":
+        header = {**base_header}
+        conditions = [
+            'TRIM(i."CMPIM1") = :cmp',
+            '(COALESCE(i."QT1IM1", 0) * COALESCE(p."CVTPM1", 1) + COALESCE(i."QT2IM1", 0) != 0 OR COALESCE(i."CT1IM1", 0) + COALESCE(i."CT2IM1", 0) != 0)',
+        ]
+        params = {"cmp": cmp_val, "limit": limit, "offset": offset}
+        if whs_val:
+            conditions.append('TRIM(i."WHSIM1") = :whs')
+            params["whs"] = whs_val
+        if itn_val:
+            conditions.append('UPPER(TRIM(i."ITNIM1")) ILIKE :itn')
+            params["itn"] = f"%{itn_val}%"
+        if frm_val:
+            conditions.append('UPPER(TRIM(i."SERIM1")) ILIKE :frm')
+            params["frm"] = f"%{frm_val}%"
+        if q_val:
+            conditions.append('(TRIM(i."ITNIM1") ILIKE :q OR TRIM(p."TN1PM1") ILIKE :q OR TRIM(i."SERIM1") ILIKE :q OR TRIM(i."COLIM1") ILIKE :q)')
+            params["q"] = f"%{q_val}%"
+        where_clause = " AND ".join(conditions)
+
+        sql = text(f"""
+            SELECT 
+                TRIM(i."CMPIM1") AS company_code,
+                TRIM(i."WHSIM1") AS warehouse,
+                TRIM(i."ITNIM1") AS item_code,
+                TRIM(p."TN1PM1") AS item_name,
+                TRIM(i."COLIM1") AS color_code,
+                TRIM(i."SERIM1") AS chassis_no,
+                COALESCE(NULLIF(sty.engine_no, ''), om3.engine_no, '') AS engine_no,
+                COALESCE(i."QT1IM1", 0) AS qty1,
+                COALESCE(i."QT2IM1", 0) AS qty2,
+                (COALESCE(i."CT1IM1", 0) + COALESCE(i."CT2IM1", 0)) AS cost_amount,
+                i."CDTIM1" AS receive_date_raw,
+                om5."YAROM5" AS ord_year,
+                om5."ORDOM5" AS ord_no
+            FROM iszdta."BIKIM1" i
+            LEFT JOIN iszdta."BIKPM1" p ON TRIM(i."ITNIM1") = TRIM(p."ITNPM1")
+            LEFT JOIN LATERAL (
+                SELECT TRIM("SNOSTY") AS engine_no
+                FROM iszdta."BIKSTY"
+                WHERE TRIM("SERSTY") = TRIM(i."SERIM1") AND TRIM("SERSTY") != '' AND TRIM("SNOSTY") != ''
+                LIMIT 1
+            ) sty ON true
+            LEFT JOIN LATERAL (
+                SELECT TRIM("STYOM3") AS engine_no
+                FROM iszdta."BIKOM3"
+                WHERE TRIM("CMPOM3") = TRIM(i."CMPIM1") AND TRIM("SEROM3") = TRIM(i."SERIM1") AND TRIM("SEROM3") != '' AND TRIM("STYOM3") != ''
+                ORDER BY "YAROM3" DESC, "ORDOM3" DESC
+                LIMIT 1
+            ) om3 ON true
+            LEFT JOIN LATERAL (
+                SELECT "YAROM5", "ORDOM5"
+                FROM iszdta."BIKOM5"
+                WHERE TRIM("SEROM5") = TRIM(i."SERIM1") AND TRIM("SEROM5") != ''
+                ORDER BY "YAROM5" DESC, "ORDOM5" DESC
+                LIMIT 1
+            ) om5 ON true
+            WHERE {where_clause}
+            ORDER BY i."WHSIM1" ASC, i."ITNIM1" ASC, i."COLIM1" ASC, i."SERIM1" ASC
+            LIMIT :limit OFFSET :offset
+        """)
+        rows = db.execute(sql, params).mappings().fetchall()
+        items = []
+        grp_itn: Optional[str] = None
+        grp_qty1 = 0.0
+        grp_qty2 = 0.0
+        grp_cost = 0.0
+        grand_qty1 = 0.0
+        grand_qty2 = 0.0
+        grand_cost = 0.0
+
+        def flush_f5_group(itn_code: str, gq1: float, gq2: float, gcst: float):
+            items.append({
+                "row_type": "subtotal",
+                "warehouse": whs_val,
+                "warehouse_name": whs_name,
+                "item_code": "",
+                "item_name": "",
+                "color_code": "",
+                "chassis_no": "** Total By Item No.",
+                "engine_no": "",
+                "qty1": gq1,
+                "qty2": gq2,
+                "cost_amount": round(gcst, 2),
+                "unit_cost": round(gcst, 2),
+                "total_cost": round(gcst, 2),
+                "receive_date": "",
+                "is_reserved": False,
+                "order_no": "",
+            })
+
+        for r in rows:
+            it = dict(r)
+            cur_itn = it["item_code"]
+            if grp_itn is not None and cur_itn != grp_itn:
+                flush_f5_group(grp_itn, grp_qty1, grp_qty2, grp_cost)
+                grp_qty1 = 0.0
+                grp_qty2 = 0.0
+                grp_cost = 0.0
+            grp_itn = cur_itn
+
+            it["row_type"] = "detail"
+            it["warehouse_name"] = wh_map.get(it["warehouse"], it["warehouse"])
+            it["qty1"] = float(it["qty1"] or 0)
+            it["qty2"] = float(it["qty2"] or 0)
+            it["cost_amount"] = float(it["cost_amount"] or 0)
+            it["unit_cost"] = it["cost_amount"]
+            it["total_cost"] = it["cost_amount"]
+            it["receive_date"] = format_as400_date(it.get("receive_date_raw")) or "-"
+            has_ord = bool(it.get("ord_no") and int(it["ord_no"]) > 0)
+            it["is_reserved"] = has_ord
+            it["order_no"] = f"{int(it['ord_year'] or 0):02d}-{int(it['ord_no']):06d}" if has_ord else ""
+
+            grp_qty1 += it["qty1"]
+            grp_qty2 += it["qty2"]
+            grp_cost += it["cost_amount"]
+            grand_qty1 += it["qty1"]
+            grand_qty2 += it["qty2"]
+            grand_cost += it["cost_amount"]
+            items.append(it)
+
+        if grp_itn is not None:
+            flush_f5_group(grp_itn, grp_qty1, grp_qty2, grp_cost)
+
+        return {
+            "type": "f5_warehouse",
+            "header": header,
+            "total": len([x for x in items if x["row_type"] == "detail"]),
+            "summary": {"total_qty1": grand_qty1, "total_qty2": grand_qty2, "total_cost": round(grand_cost, 2)},
+            "items": items,
+        }
+
+    # ─────────────────────────────────────────────────────────────────────────
+    # Mode 6: f6_frame (RTN006 / CTL06 / SFL06 - F6 Stock By Frame No.)
+    # Header: Company Code + Name, Frame/Serial + Engine No. (SNOSTY)
+    # Columns: Product Code (Cl / Item No. / Color), Product Name, Whs Cde, Qty1, Qty2, Cost Amount
+    # Subtotals: Total By Item No., ** Total By Frame
+    # ─────────────────────────────────────────────────────────────────────────
     elif inquiry_type == "f6_frame":
-        conditions = ['COALESCE(i."QT1IM1", 0) > 0', "TRIM(i.\"SERIM1\") != ''"]
-        params: Dict[str, Any] = {"limit": limit, "offset": offset}
-        if warehouse and warehouse != "ALL":
+        frm_hdr = get_frame_header(frm_val)
+        header = {**base_header, **frm_hdr}
+
+        conditions = [
+            'TRIM(i."CMPIM1") = :cmp',
+            'TRIM(i."SERIM1") != \'\'',
+            '(COALESCE(i."QT1IM1", 0) * COALESCE(p."CVTPM1", 1) + COALESCE(i."QT2IM1", 0) != 0 OR COALESCE(i."CT1IM1", 0) + COALESCE(i."CT2IM1", 0) != 0)',
+        ]
+        params = {"cmp": cmp_val, "limit": limit, "offset": offset}
+        if frm_val:
+            conditions.append('UPPER(TRIM(i."SERIM1")) ILIKE :frm')
+            params["frm"] = f"%{frm_val}%"
+        if whs_val:
             conditions.append('TRIM(i."WHSIM1") = :whs')
-            params["whs"] = warehouse.strip()
-        if frame_no:
-            conditions.append('TRIM(i."SERIM1") ILIKE :frm')
-            params["frm"] = f"%{frame_no.strip()}%"
-        if search:
-            s = f"%{search.strip()}%"
-            conditions.append('(TRIM(i."SERIM1") ILIKE :s OR TRIM(i."ITNIM1") ILIKE :s OR TRIM(p."TN1PM1") ILIKE :s)')
-            params["s"] = s
+            params["whs"] = whs_val
+        if itn_val:
+            conditions.append('UPPER(TRIM(i."ITNIM1")) ILIKE :itn')
+            params["itn"] = f"%{itn_val}%"
+        if q_val:
+            conditions.append('(TRIM(i."SERIM1") ILIKE :q OR TRIM(i."ITNIM1") ILIKE :q OR TRIM(p."TN1PM1") ILIKE :q)')
+            params["q"] = f"%{q_val}%"
         where_clause = " AND ".join(conditions)
 
         sql = text(f"""
             SELECT 
                 TRIM(i."SERIM1") AS frame_no,
+                COALESCE(NULLIF(TRIM(i."ITCIM1"), ''), TRIM(p."ITCPM1")) AS item_class,
                 TRIM(i."ITNIM1") AS item_code,
-                TRIM(p."TN1PM1") AS item_name,
                 TRIM(i."COLIM1") AS color_code,
+                TRIM(p."TN1PM1") AS item_name,
                 TRIM(i."WHSIM1") AS warehouse,
                 COALESCE(i."QT1IM1", 0) AS qty1,
-                COALESCE(i."QT1IM1", 0) AS on_hand_qty,
-                COALESCE(i."CT1IM1", 0) AS unit_cost,
-                (COALESCE(i."QT1IM1", 0) * COALESCE(i."CT1IM1", 0)) AS total_cost,
-                (COALESCE(i."QT1IM1", 0) * COALESCE(i."CT1IM1", 0)) AS total_amount
+                COALESCE(i."QT2IM1", 0) AS qty2,
+                (COALESCE(i."CT1IM1", 0) + COALESCE(i."CT2IM1", 0)) AS cost_amount
             FROM iszdta."BIKIM1" i
             LEFT JOIN iszdta."BIKPM1" p ON TRIM(i."ITNIM1") = TRIM(p."ITNPM1")
             WHERE {where_clause}
-            ORDER BY i."SERIM1" ASC
+            ORDER BY i."SERIM1" ASC, i."ITNIM1" ASC, i."WHSIM1" ASC
             LIMIT :limit OFFSET :offset
         """)
         rows = db.execute(sql, params).mappings().fetchall()
         items = []
+        grp_itn = None
+        grp_q1 = 0.0
+        grp_q2 = 0.0
+        grp_cst = 0.0
+        tot_q1 = 0.0
+        tot_q2 = 0.0
+        tot_cst = 0.0
+
+        def flush_f6_item(gq1: float, gq2: float, gcst: float):
+            items.append({
+                "row_type": "subtotal",
+                "frame_no": "",
+                "item_class": "",
+                "item_code": "",
+                "color_code": "",
+                "item_name": "Total By Item No.",
+                "warehouse": "",
+                "warehouse_name": "",
+                "qty1": gq1,
+                "qty2": gq2,
+                "cost_amount": round(gcst, 2),
+                "unit_cost": round(gcst, 2),
+                "total_cost": round(gcst, 2),
+            })
+
         for r in rows:
             it = dict(r)
-            it["warehouse_name"] = wh_map.get(it["warehouse"], it["warehouse"])
-            it["qty1"] = float(it["qty1"])
-            it["on_hand_qty"] = it["qty1"]
-            it["unit_cost"] = float(it["unit_cost"])
-            it["total_cost"] = float(it["total_cost"])
-            it["total_amount"] = it["total_cost"]
-            items.append(it)
-        return {"type": "f6_frame", "total": len(items), "items": items}
+            cur_itn = it["item_code"]
+            if grp_itn is not None and cur_itn != grp_itn:
+                flush_f6_item(grp_q1, grp_q2, grp_cst)
+                grp_q1 = 0.0
+                grp_q2 = 0.0
+                grp_cst = 0.0
+            grp_itn = cur_itn
 
-    # Mode 7: f7_lot (SFL07 - สต็อกตาม Lot)
+            it["row_type"] = "detail"
+            it["warehouse_name"] = wh_map.get(it["warehouse"], it["warehouse"])
+            it["qty1"] = float(it["qty1"] or 0)
+            it["qty2"] = float(it["qty2"] or 0)
+            it["cost_amount"] = float(it["cost_amount"] or 0)
+            it["unit_cost"] = it["cost_amount"]
+            it["total_cost"] = it["cost_amount"]
+
+            grp_q1 += it["qty1"]
+            grp_q2 += it["qty2"]
+            grp_cst += it["cost_amount"]
+            tot_q1 += it["qty1"]
+            tot_q2 += it["qty2"]
+            tot_cst += it["cost_amount"]
+            items.append(it)
+
+        if grp_itn is not None:
+            flush_f6_item(grp_q1, grp_q2, grp_cst)
+            items.append({
+                "row_type": "total",
+                "frame_no": "",
+                "item_class": "",
+                "item_code": "",
+                "color_code": "",
+                "item_name": "** Total By Frame",
+                "warehouse": "",
+                "warehouse_name": "",
+                "qty1": tot_q1,
+                "qty2": tot_q2,
+                "cost_amount": round(tot_cst, 2),
+                "unit_cost": round(tot_cst, 2),
+                "total_cost": round(tot_cst, 2),
+            })
+
+        return {
+            "type": "f6_frame",
+            "header": header,
+            "total": len([x for x in items if x["row_type"] == "detail"]),
+            "summary": {"total_qty1": tot_q1, "total_qty2": tot_q2, "total_cost": round(tot_cst, 2)},
+            "items": items,
+        }
+
+    # ─────────────────────────────────────────────────────────────────────────
+    # Mode 7: f7_lot (RTN007 / CTL07 / SFL07 - F7 Stock By Product/Lot)
+    # Source: BIKIM3 (KIM352)
+    # Columns: Cm Cd, Prod.Code (Cl / Item No. / Color), Frame No., Whs Cde, Lot No., Qty1, Qty2, Cost Amount
+    # ─────────────────────────────────────────────────────────────────────────
     elif inquiry_type == "f7_lot":
-        conditions = ['COALESCE(i."QT1IM1", 0) > 0']
-        params: Dict[str, Any] = {"limit": limit, "offset": offset}
-        if warehouse and warehouse != "ALL":
-            conditions.append('TRIM(i."WHSIM1") = :whs')
-            params["whs"] = warehouse.strip()
-        if search:
-            s = f"%{search.strip()}%"
-            conditions.append('(TRIM(i."ITNIM1") ILIKE :s OR TRIM(i."SERIM1") ILIKE :s)')
-            params["s"] = s
+        prd_hdr = get_product_header(itn_val)
+        header = {**base_header, **prd_hdr}
+
+        conditions = ['TRIM(i."CMPIM3") = :cmp']
+        params = {"cmp": cmp_val, "limit": limit, "offset": offset}
+        if itn_val:
+            conditions.append('UPPER(TRIM(i."ITNIM3")) = :itn')
+            params["itn"] = prd_hdr["item_code"] or itn_val
+        if whs_val:
+            conditions.append('TRIM(i."WHSIM3") = :whs')
+            params["whs"] = whs_val
+        if frm_val:
+            conditions.append('UPPER(TRIM(i."SERIM3")) ILIKE :frm')
+            params["frm"] = f"%{frm_val}%"
+        if q_val:
+            conditions.append('(TRIM(i."ITNIM3") ILIKE :q OR TRIM(i."SERIM3") ILIKE :q OR TRIM(i."WHSIM3") ILIKE :q)')
+            params["q"] = f"%{q_val}%"
         where_clause = " AND ".join(conditions)
 
         sql = text(f"""
             SELECT 
-                TRIM(i."WHSIM1") AS warehouse,
-                TRIM(i."ITNIM1") AS item_code,
+                TRIM(i."CMPIM3") AS company_code,
+                TRIM(p."ITCPM1") AS item_class,
+                TRIM(i."ITNIM3") AS item_code,
                 TRIM(p."TN1PM1") AS item_name,
-                TRIM(i."COLIM1") AS color_code,
-                TRIM(i."SERIM1") AS chassis_no,
-                '' AS lot_no,
-                COALESCE(i."QT1IM1", 0) AS qty1,
-                COALESCE(i."CT1IM1", 0) AS unit_cost,
-                (COALESCE(i."QT1IM1", 0) * COALESCE(i."CT1IM1", 0)) AS total_cost
-            FROM iszdta."BIKIM1" i
-            LEFT JOIN iszdta."BIKPM1" p ON TRIM(i."ITNIM1") = TRIM(p."ITNPM1")
+                TRIM(i."COLIM3") AS color_code,
+                TRIM(i."SERIM3") AS chassis_no,
+                TRIM(i."WHSIM3") AS warehouse,
+                COALESCE(i."LOTIM3", 0) AS lot_no,
+                COALESCE(i."QT1IM3", 0) AS qty1,
+                COALESCE(i."QT2IM3", 0) AS qty2,
+                (COALESCE(i."CT1IM3", 0) + COALESCE(i."CT2IM3", 0)) AS cost_amount
+            FROM iszdta."BIKIM3" i
+            LEFT JOIN iszdta."BIKPM1" p ON TRIM(i."ITNIM3") = TRIM(p."ITNPM1")
             WHERE {where_clause}
-            ORDER BY i."WHSIM1" ASC, i."ITNIM1" ASC
+            ORDER BY i."CMPIM3" ASC, i."ITNIM3" ASC, i."SERIM3" ASC, i."WHSIM3" ASC, i."LOTIM3" ASC
             LIMIT :limit OFFSET :offset
         """)
         rows = db.execute(sql, params).mappings().fetchall()
         items = []
+        tot_q1 = 0.0
+        tot_q2 = 0.0
+        tot_cst = 0.0
+
         for r in rows:
             it = dict(r)
+            it["row_type"] = "detail"
             it["warehouse_name"] = wh_map.get(it["warehouse"], it["warehouse"])
-            it["qty1"] = float(it["qty1"])
-            it["unit_cost"] = float(it["unit_cost"])
-            it["total_cost"] = float(it["total_cost"])
+            it["lot_no"] = int(it["lot_no"] or 0)
+            it["qty1"] = float(it["qty1"] or 0)
+            it["qty2"] = float(it["qty2"] or 0)
+            it["cost_amount"] = float(it["cost_amount"] or 0)
+            it["unit_cost"] = it["cost_amount"]
+            it["total_cost"] = it["cost_amount"]
+            tot_q1 += it["qty1"]
+            tot_q2 += it["qty2"]
+            tot_cst += it["cost_amount"]
             items.append(it)
-        return {"type": "f7_lot", "total": len(items), "items": items}
 
-    # Mode 10: f10_movement (SFL10 - การเคลื่อนไหวละเอียด)
-    elif inquiry_type == "f10_movement":
-        conditions = ["1=1"]
-        params: Dict[str, Any] = {"limit": limit, "offset": offset}
-        if item_code:
-            conditions.append('TRIM(m."ITNIM2") ILIKE :itn')
-            params["itn"] = f"%{item_code.strip()}%"
-        if warehouse and warehouse != "ALL":
-            conditions.append('(TRIM(m."FWHIM2") = :whs OR TRIM(m."TWHIM2") = :whs)')
-            params["whs"] = warehouse.strip()
-        if search:
-            s = f"%{search.strip()}%"
-            conditions.append('(TRIM(m."ITNIM2") ILIKE :s OR TRIM(m."SERIM2") ILIKE :s OR TRIM(m."DCDIM2") ILIKE :s)')
-            params["s"] = s
+        if items:
+            items.append({
+                "row_type": "subtotal",
+                "company_code": "",
+                "item_class": "",
+                "item_code": "**",
+                "item_name": "Total By Lot",
+                "color_code": "",
+                "chassis_no": "Total By Lot",
+                "warehouse": "",
+                "warehouse_name": "",
+                "lot_no": "",
+                "qty1": tot_q1,
+                "qty2": tot_q2,
+                "cost_amount": round(tot_cst, 2),
+                "unit_cost": round(tot_cst, 2),
+                "total_cost": round(tot_cst, 2),
+            })
+            items.append({
+                "row_type": "total",
+                "company_code": "",
+                "item_class": "",
+                "item_code": "**",
+                "item_name": "Total By Company",
+                "color_code": "",
+                "chassis_no": "Total By Company",
+                "warehouse": "",
+                "warehouse_name": "",
+                "lot_no": "",
+                "qty1": tot_q1,
+                "qty2": tot_q2,
+                "cost_amount": round(tot_cst, 2),
+                "unit_cost": round(tot_cst, 2),
+                "total_cost": round(tot_cst, 2),
+            })
+
+        return {
+            "type": "f7_lot",
+            "header": header,
+            "total": len([x for x in items if x["row_type"] == "detail"]),
+            "summary": {"total_qty1": tot_q1, "total_qty2": tot_q2, "total_cost": round(tot_cst, 2)},
+            "items": items,
+        }
+
+    # ─────────────────────────────────────────────────────────────────────────
+    # Mode 8: f8_wh_lot (RTN008 / CTL08 / SFL08 - F8 Stock By W.H / Lot)
+    # Source: BIKIM3 (KIM354)
+    # Columns: Prod.Code (Cl / Item No. / Color), Frame No., Lot No., Qty #1, Qty #2, Cost Amount
+    # ─────────────────────────────────────────────────────────────────────────
+    elif inquiry_type in ("f8_wh_lot", "warehouses"):
+        header = {**base_header}
+        conditions = ['TRIM(i."CMPIM3") = :cmp']
+        params = {"cmp": cmp_val, "limit": limit, "offset": offset}
+        if whs_val:
+            conditions.append('TRIM(i."WHSIM3") = :whs')
+            params["whs"] = whs_val
+        if itn_val:
+            conditions.append('UPPER(TRIM(i."ITNIM3")) ILIKE :itn')
+            params["itn"] = f"%{itn_val}%"
+        if frm_val:
+            conditions.append('UPPER(TRIM(i."SERIM3")) ILIKE :frm')
+            params["frm"] = f"%{frm_val}%"
+        if q_val:
+            conditions.append('(TRIM(i."ITNIM3") ILIKE :q OR TRIM(i."SERIM3") ILIKE :q OR TRIM(p."TN1PM1") ILIKE :q)')
+            params["q"] = f"%{q_val}%"
         where_clause = " AND ".join(conditions)
 
         sql = text(f"""
             SELECT 
-                m."IDTIM2" AS doc_date_raw,
-                TRIM(m."DCDIM2") AS doc_code,
-                m."DNOIM2" AS doc_no,
-                TRIM(m."MOVIM2") AS mov_code,
-                TRIM(m."ITNIM2") AS item_code,
-                TRIM(m."FWHIM2") AS from_wh,
-                TRIM(m."TWHIM2") AS to_wh,
-                COALESCE(m."QT1IM2", 0) AS qty1,
-                COALESCE(m."CT1IM2", 0) AS unit_cost,
-                (COALESCE(m."QT1IM2", 0) * COALESCE(m."CT1IM2", 0)) AS total_cost
-            FROM iszdta."BIKIM2" m
+                TRIM(i."CMPIM3") AS company_code,
+                TRIM(i."WHSIM3") AS warehouse,
+                TRIM(p."ITCPM1") AS item_class,
+                TRIM(i."ITNIM3") AS item_code,
+                TRIM(p."TN1PM1") AS item_name,
+                TRIM(i."COLIM3") AS color_code,
+                TRIM(i."SERIM3") AS chassis_no,
+                COALESCE(i."LOTIM3", 0) AS lot_no,
+                COALESCE(i."QT1IM3", 0) AS qty1,
+                COALESCE(i."QT2IM3", 0) AS qty2,
+                (COALESCE(i."CT1IM3", 0) + COALESCE(i."CT2IM3", 0)) AS cost_amount
+            FROM iszdta."BIKIM3" i
+            LEFT JOIN iszdta."BIKPM1" p ON TRIM(i."ITNIM3") = TRIM(p."ITNPM1")
             WHERE {where_clause}
-            ORDER BY m."IDTIM2" DESC, m."DNOIM2" DESC
+            ORDER BY i."WHSIM3" ASC, i."ITNIM3" ASC, i."SERIM3" ASC, i."LOTIM3" ASC
             LIMIT :limit OFFSET :offset
         """)
         rows = db.execute(sql, params).mappings().fetchall()
         items = []
-        for r in rows:
-            it = dict(r)
-            it["doc_date"] = format_as400_date(it["doc_date_raw"])
-            it["mov_name"] = mv_map.get(it["mov_code"], it["mov_code"])
-            it["doc_no"] = int(it["doc_no"]) if it["doc_no"] is not None else 0
-            it["qty1"] = float(it["qty1"])
-            it["unit_cost"] = float(it["unit_cost"])
-            it["total_cost"] = float(it["total_cost"])
-            items.append(it)
-        return {"type": "f10_movement", "total": len(items), "items": items}
+        tot_q1 = 0.0
+        tot_q2 = 0.0
+        tot_cst = 0.0
 
-    # Mode 11: f11_summary (SFL11 - สรุปการเคลื่อนไหวตามประเภท)
-    elif inquiry_type == "f11_summary":
-        sql = text("""
-            SELECT 
-                TRIM(m."MOVIM2") AS mov_code,
-                SUM(COALESCE(m."QT1IM2", 0)) AS total_qty1,
-                SUM(COALESCE(m."QT1IM2", 0) * COALESCE(m."CT1IM2", 0)) AS total_cost
-            FROM iszdta."BIKIM2" m
-            GROUP BY TRIM(m."MOVIM2")
-            ORDER BY total_cost DESC
-        """)
-        rows = db.execute(sql).mappings().fetchall()
-        items = []
         for r in rows:
             it = dict(r)
-            it["mov_name"] = mv_map.get(it["mov_code"], it["mov_code"])
-            it["total_qty1"] = float(it["total_qty1"])
-            it["total_cost"] = float(it["total_cost"])
-            items.append(it)
-        return {"type": "f11_summary", "total": len(items), "items": items}
-
-    # Mode Warehouses Overview (CTL05)
-    elif inquiry_type == "warehouses":
-        sql = text("""
-            SELECT 
-                TRIM(i."WHSIM1") AS warehouse,
-                COUNT(DISTINCT i."ITNIM1") AS distinct_items,
-                SUM(COALESCE(i."QT1IM1", 0)) AS total_qty,
-                SUM(COALESCE(i."QT1IM1", 0) * COALESCE(i."CT1IM1", 0)) AS total_amount
-            FROM iszdta."BIKIM1" i
-            WHERE COALESCE(i."QT1IM1", 0) > 0
-            GROUP BY TRIM(i."WHSIM1")
-            ORDER BY total_amount DESC
-        """)
-        rows = db.execute(sql).mappings().fetchall()
-        items = []
-        for r in rows:
-            it = dict(r)
+            it["row_type"] = "detail"
             it["warehouse_name"] = wh_map.get(it["warehouse"], it["warehouse"])
-            it["distinct_items"] = int(it["distinct_items"])
-            it["total_qty"] = float(it["total_qty"])
-            it["total_amount"] = float(it["total_amount"])
+            it["lot_no"] = int(it["lot_no"] or 0)
+            it["qty1"] = float(it["qty1"] or 0)
+            it["qty2"] = float(it["qty2"] or 0)
+            it["cost_amount"] = float(it["cost_amount"] or 0)
+            it["unit_cost"] = it["cost_amount"]
+            it["total_cost"] = it["cost_amount"]
+            tot_q1 += it["qty1"]
+            tot_q2 += it["qty2"]
+            tot_cst += it["cost_amount"]
             items.append(it)
-        return {"type": "warehouses", "total": len(items), "items": items}
+
+        if items:
+            items.append({
+                "row_type": "subtotal",
+                "warehouse": whs_val,
+                "warehouse_name": whs_name,
+                "item_class": "",
+                "item_code": "",
+                "item_name": "Total By Lot",
+                "color_code": "",
+                "chassis_no": "Total By Lot",
+                "lot_no": "",
+                "qty1": tot_q1,
+                "qty2": tot_q2,
+                "cost_amount": round(tot_cst, 2),
+                "unit_cost": round(tot_cst, 2),
+                "total_cost": round(tot_cst, 2),
+            })
+            items.append({
+                "row_type": "total",
+                "warehouse": whs_val,
+                "warehouse_name": whs_name,
+                "item_class": "",
+                "item_code": "",
+                "item_name": "** Total By Warehouse",
+                "color_code": "",
+                "chassis_no": "** Total By Warehouse",
+                "lot_no": "",
+                "qty1": tot_q1,
+                "qty2": tot_q2,
+                "cost_amount": round(tot_cst, 2),
+                "unit_cost": round(tot_cst, 2),
+                "total_cost": round(tot_cst, 2),
+            })
+
+        return {
+            "type": "f8_wh_lot",
+            "header": header,
+            "total": len([x for x in items if x["row_type"] == "detail"]),
+            "summary": {"total_qty1": tot_q1, "total_qty2": tot_q2, "total_cost": round(tot_cst, 2)},
+            "items": items,
+        }
+
+    # ─────────────────────────────────────────────────────────────────────────
+    # Mode 9 & 10: f9_year_detail (RTN09 -> BIKIT2) & f10_movement (RTN010 -> BIKIM2)
+    # CTL10 / SFL10 - Movement In Detail
+    # Header: Company, Warehouse, Item Code + Name + Convt + Unit1 + Unit2, ** Balance Forward
+    # Columns: Document Date, Doc Cde (ABBCDE), Doc No., Mv Cd, Mv Name, Job No./Serial, Whs Frm, Whs To, Qty#1, Qty#2, Cost Amount
+    # Bottom Row: ** Balance Left (via BALANL / BALAN@)
+    # ─────────────────────────────────────────────────────────────────────────
+    elif inquiry_type in ("f9_year_detail", "f10_movement"):
+        prd_hdr = get_product_header(itn_val)
+        cvt = int(prd_hdr.get("convt_qty") or 1)
+        is_year = inquiry_type == "f9_year_detail"
+        tbl = 'iszdta."BIKIT2"' if is_year else 'iszdta."BIKIM2"'
+        sfx = "IT2" if is_year else "IM2"
+
+        conditions = [f'TRIM(m."CMP{sfx}") = :cmp']
+        params = {"cmp": cmp_val, "limit": limit, "offset": offset}
+        if itn_val:
+            conditions.append(f'UPPER(TRIM(m."ITN{sfx}")) = :itn')
+            params["itn"] = prd_hdr["item_code"] or itn_val
+        if whs_val:
+            conditions.append(f'(TRIM(m."FWH{sfx}") = :whs OR (TRIM(m."FWH{sfx}") = \'\' AND TRIM(m."TWH{sfx}") = :whs))')
+            params["whs"] = whs_val
+        if frm_val:
+            conditions.append(f'UPPER(TRIM(m."SER{sfx}")) ILIKE :frm')
+            params["frm"] = f"%{frm_val}%"
+        if q_val:
+            conditions.append(f'(TRIM(m."SER{sfx}") ILIKE :q OR TRIM(m."DCD{sfx}") ILIKE :q OR CAST(m."DNO{sfx}" AS TEXT) ILIKE :q)')
+            params["q"] = f"%{q_val}%"
+        where_clause = " AND ".join(conditions)
+
+        sql = text(f"""
+            SELECT 
+                m."IDT{sfx}" AS doc_date_raw,
+                TRIM(m."DCD{sfx}") AS doc_code_raw,
+                m."DNO{sfx}" AS doc_no,
+                TRIM(m."MOV{sfx}") AS mov_code,
+                TRIM(m."ITN{sfx}") AS item_code,
+                TRIM(m."SER{sfx}") AS chassis_no,
+                TRIM(m."FWH{sfx}") AS from_wh,
+                TRIM(m."TWH{sfx}") AS to_wh,
+                COALESCE(m."QT1{sfx}", 0) AS qty1,
+                COALESCE(m."QT2{sfx}", 0) AS qty2,
+                (COALESCE(m."CT1{sfx}", 0) + COALESCE(m."CT2{sfx}", 0)) AS cost_amount
+            FROM {tbl} m
+            WHERE {where_clause}
+            ORDER BY m."IDT{sfx}" ASC, m."DCD{sfx}" ASC, m."DNO{sfx}" ASC, m."MOV{sfx}" ASC, m."SEQ{sfx}" ASC
+            LIMIT :limit OFFSET :offset
+        """)
+        rows = db.execute(sql, params).mappings().fetchall()
+
+        fqt1 = 0.0
+        fqt2 = 0.0
+        fcst = 0.0
+        tqt1 = 0.0
+        tqt2 = 0.0
+        ttcst = 0.0
+        detail_rows: List[Dict[str, Any]] = []
+
+        for r in rows:
+            mov = (r["mov_code"] or "").strip()
+            qt1 = float(r["qty1"] or 0)
+            qt2 = float(r["qty2"] or 0)
+            cst = float(r["cost_amount"] or 0)
+            fwh = (r["from_wh"] or "").strip()
+            twh = (r["to_wh"] or "").strip()
+
+            if mov == "00":
+                fqt1 += qt1
+                fqt2 += qt2
+                fcst += cst
+                continue
+
+            # BALANL / BALAN@ logic in ICQ110.src (lines 3009-3127)
+            chkmov = mov[:1] if mov else ""
+            fwh_disp = fwh
+            twh_disp = twh
+            if chkmov == "1" or mov == "31":
+                tqt1 += qt1
+                tqt2 += qt2
+                ttcst += cst
+                fwh_disp = ""
+            elif mov in ("02", "04"):
+                tqt1 += qt1
+                tqt2 += qt2
+                ttcst += cst
+            elif chkmov == "2" or mov == "32":
+                tqt1 -= qt1
+                tqt2 -= qt2
+                ttcst -= cst
+                twh_disp = ""
+            elif mov in ("01", "03"):
+                tqt1 -= qt1
+                tqt2 -= qt2
+                ttcst -= cst
+
+            if cvt > 0:
+                amt1 = tqt1 * cvt + tqt2
+                tqt1 = float(int(amt1 // cvt))
+                tqt2 = float(amt1 % cvt)
+
+            dcd_raw = (r["doc_code_raw"] or "").strip()
+            dcd_abb = dc_abb_map.get(dcd_raw) or dcd_raw
+            detail_rows.append({
+                "row_type": "detail",
+                "doc_date": format_as400_date(r["doc_date_raw"]) or "-",
+                "doc_code_raw": dcd_raw,
+                "doc_code": dcd_abb,
+                "doc_no": int(r["doc_no"] or 0),
+                "mov_code": mov,
+                "mov_name": mv_map.get(mov, mov),
+                "item_code": r["item_code"] or "",
+                "chassis_no": r["chassis_no"] or "",
+                "from_wh": fwh_disp,
+                "to_wh": twh_disp,
+                "qty1": qt1,
+                "qty2": qt2,
+                "cost_amount": round(cst, 2),
+                "unit_cost": round(cst, 2),
+                "total_cost": round(cst, 2),
+            })
+
+        bal_left_q1 = fqt1 + tqt1
+        bal_left_q2 = fqt2 + tqt2
+        bal_left_cst = round(fcst + ttcst, 2)
+
+        items = []
+        if rows:
+            items.append({
+                "row_type": "balance_forward",
+                "doc_date": "",
+                "doc_code_raw": "",
+                "doc_code": "",
+                "doc_no": "",
+                "mov_code": "",
+                "mov_name": "** Balance Forward",
+                "item_code": prd_hdr["item_code"],
+                "chassis_no": "",
+                "from_wh": "",
+                "to_wh": "",
+                "qty1": fqt1,
+                "qty2": fqt2,
+                "cost_amount": round(fcst, 2),
+                "unit_cost": round(fcst, 2),
+                "total_cost": round(fcst, 2),
+            })
+            items.extend(detail_rows)
+            items.append({
+                "row_type": "balance_left",
+                "doc_date": "",
+                "doc_code_raw": "",
+                "doc_code": "",
+                "doc_no": "",
+                "mov_code": "",
+                "mov_name": "** Balance Left",
+                "item_code": prd_hdr["item_code"],
+                "chassis_no": "",
+                "from_wh": "",
+                "to_wh": "",
+                "qty1": bal_left_q1,
+                "qty2": bal_left_q2,
+                "cost_amount": bal_left_cst,
+                "unit_cost": bal_left_cst,
+                "total_cost": bal_left_cst,
+            })
+
+        header = {
+            **base_header,
+            **prd_hdr,
+            "balance_forward": {"qty1": fqt1, "qty2": fqt2, "cost_amount": round(fcst, 2)},
+            "balance_left": {"qty1": bal_left_q1, "qty2": bal_left_q2, "cost_amount": bal_left_cst},
+        }
+        return {
+            "type": inquiry_type,
+            "header": header,
+            "total": len(detail_rows),
+            "summary": {"total_qty1": bal_left_q1, "total_qty2": bal_left_q2, "total_cost": bal_left_cst},
+            "items": items,
+        }
+
+    # ─────────────────────────────────────────────────────────────────────────
+    # Mode 11: f11_summary (RTN011 / CTL11 / SFL11 - F11 Movement In Summary)
+    # Header: Company, Warehouse, Item Code + Name + Convt + Unit1 + Unit2
+    # Rows:
+    #   1. ** Balance Forward (from MOVIM2 = '00')
+    #   2. Grouped by (DCDIM2, MOVIM2) -> Code: ABBCDE-MOV (e.g. INV-21), Name: TNMCDE (e.g. ขายสินค้า), Qty#1, Qty#2, Cost Amount
+    #   3. ** Balance Left (FQT + net TQT, FCST + net TTCST)
+    # ─────────────────────────────────────────────────────────────────────────
+    elif inquiry_type == "f11_summary":
+        prd_hdr = get_product_header(itn_val)
+        cvt = int(prd_hdr.get("convt_qty") or 1)
+
+        conditions = ['TRIM(m."CMPIM2") = :cmp']
+        params = {"cmp": cmp_val}
+        if itn_val:
+            conditions.append('UPPER(TRIM(m."ITNIM2")) = :itn')
+            params["itn"] = prd_hdr["item_code"] or itn_val
+        if whs_val:
+            conditions.append('(TRIM(m."FWHIM2") = :whs OR (TRIM(m."FWHIM2") = \'\' AND TRIM(m."TWHIM2") = :whs))')
+            params["whs"] = whs_val
+        if frm_val:
+            conditions.append('UPPER(TRIM(m."SERIM2")) ILIKE :frm')
+            params["frm"] = f"%{frm_val}%"
+        where_clause = " AND ".join(conditions)
+
+        sql = text(f"""
+            SELECT 
+                TRIM(m."DCDIM2") AS doc_code_raw,
+                TRIM(m."MOVIM2") AS mov_code,
+                COALESCE(m."QT1IM2", 0) AS qty1,
+                COALESCE(m."QT2IM2", 0) AS qty2,
+                (COALESCE(m."CT1IM2", 0) + COALESCE(m."CT2IM2", 0)) AS cost_amount
+            FROM iszdta."BIKIM2" m
+            WHERE {where_clause}
+            ORDER BY m."DCDIM2" ASC, m."MOVIM2" ASC
+        """)
+        rows = db.execute(sql, params).mappings().fetchall()
+
+        fqt1 = 0.0
+        fqt2 = 0.0
+        fcst = 0.0
+        tqt1 = 0.0
+        tqt2 = 0.0
+        ttcst = 0.0
+
+        grouped: Dict[str, Dict[str, Any]] = {}
+        for r in rows:
+            dcd_raw = (r["doc_code_raw"] or "").strip()
+            mov = (r["mov_code"] or "").strip()
+            qt1 = float(r["qty1"] or 0)
+            qt2 = float(r["qty2"] or 0)
+            cst = float(r["cost_amount"] or 0)
+
+            if mov == "00":
+                fqt1 += qt1
+                fqt2 += qt2
+                fcst += cst
+                continue
+
+            # BALANL net calculation
+            chkmov = mov[:1] if mov else ""
+            if chkmov == "1" or mov == "31" or mov in ("02", "04"):
+                tqt1 += qt1
+                tqt2 += qt2
+                ttcst += cst
+            elif chkmov == "2" or mov == "32" or mov in ("01", "03"):
+                tqt1 -= qt1
+                tqt2 -= qt2
+                ttcst -= cst
+
+            if cvt > 0:
+                amt1 = tqt1 * cvt + tqt2
+                tqt1 = float(int(amt1 // cvt))
+                tqt2 = float(amt1 % cvt)
+
+            dcd_abb = dc_abb_map.get(dcd_raw) or dcd_raw
+            mov_cde_str = f"{dcd_abb}-{mov}" if dcd_abb else mov
+            gkey = f"{dcd_raw}|{mov}"
+            if gkey not in grouped:
+                grouped[gkey] = {
+                    "row_type": "detail",
+                    "mov_code": mov_cde_str,
+                    "mov_name": mv_map.get(mov, mov),
+                    "qty1": 0.0,
+                    "qty2": 0.0,
+                    "cost_amount": 0.0,
+                    "total_qty1": 0.0,
+                    "total_cost": 0.0,
+                }
+            grouped[gkey]["qty1"] += qt1
+            grouped[gkey]["qty2"] += qt2
+            grouped[gkey]["cost_amount"] = round(grouped[gkey]["cost_amount"] + cst, 2)
+            grouped[gkey]["total_qty1"] = grouped[gkey]["qty1"]
+            grouped[gkey]["total_cost"] = grouped[gkey]["cost_amount"]
+
+        bal_left_q1 = fqt1 + tqt1
+        bal_left_q2 = fqt2 + tqt2
+        bal_left_cst = round(fcst + ttcst, 2)
+
+        items = []
+        if rows:
+            items.append({
+                "row_type": "balance_forward",
+                "mov_code": "",
+                "mov_name": "** Balance Forward",
+                "qty1": fqt1,
+                "qty2": fqt2,
+                "cost_amount": round(fcst, 2),
+                "total_qty1": fqt1,
+                "total_cost": round(fcst, 2),
+            })
+            items.extend(list(grouped.values()))
+            items.append({
+                "row_type": "balance_left",
+                "mov_code": "",
+                "mov_name": "** Balance Left",
+                "qty1": bal_left_q1,
+                "qty2": bal_left_q2,
+                "cost_amount": bal_left_cst,
+                "total_qty1": bal_left_q1,
+                "total_cost": bal_left_cst,
+            })
+
+        header = {
+            **base_header,
+            **prd_hdr,
+            "balance_forward": {"qty1": fqt1, "qty2": fqt2, "cost_amount": round(fcst, 2)},
+            "balance_left": {"qty1": bal_left_q1, "qty2": bal_left_q2, "cost_amount": bal_left_cst},
+        }
+        return {
+            "type": "f11_summary",
+            "header": header,
+            "total": len(grouped),
+            "summary": {"total_qty1": bal_left_q1, "total_qty2": bal_left_q2, "total_cost": bal_left_cst},
+            "items": items,
+        }
 
     # Default fallback to items
     else:
