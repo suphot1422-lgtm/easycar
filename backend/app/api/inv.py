@@ -5288,6 +5288,7 @@ def inquiry_inventory_stock_hub(
 
         conditions = [
             'TRIM(i."CMPIM1") = :cmp',
+            'COALESCE(TRIM(i."STSIM1"), \'\') NOT IN (\'I\', \'C\')',
             '(COALESCE(i."QT1IM1", 0) * COALESCE(p."CVTPM1", 1) + COALESCE(i."QT2IM1", 0) != 0 OR COALESCE(i."CT1IM1", 0) + COALESCE(i."CT2IM1", 0) != 0)',
         ]
         params = {"cmp": cmp_val, "limit": limit, "offset": offset}
@@ -5417,6 +5418,7 @@ def inquiry_inventory_stock_hub(
         header = {**base_header}
         conditions = [
             'TRIM(i."CMPIM1") = :cmp',
+            'COALESCE(TRIM(i."STSIM1"), \'\') NOT IN (\'I\', \'C\')',
             '(COALESCE(i."QT1IM1", 0) * COALESCE(p."CVTPM1", 1) + COALESCE(i."QT2IM1", 0) != 0 OR COALESCE(i."CT1IM1", 0) + COALESCE(i."CT2IM1", 0) != 0)',
         ]
         params = {"cmp": cmp_val, "limit": limit, "offset": offset}
@@ -5559,6 +5561,7 @@ def inquiry_inventory_stock_hub(
         conditions = [
             'TRIM(i."CMPIM1") = :cmp',
             'TRIM(i."SERIM1") != \'\'',
+            'COALESCE(TRIM(i."STSIM1"), \'\') NOT IN (\'I\', \'C\')',
             '(COALESCE(i."QT1IM1", 0) * COALESCE(p."CVTPM1", 1) + COALESCE(i."QT2IM1", 0) != 0 OR COALESCE(i."CT1IM1", 0) + COALESCE(i."CT2IM1", 0) != 0)',
         ]
         params = {"cmp": cmp_val, "limit": limit, "offset": offset}
@@ -5681,7 +5684,7 @@ def inquiry_inventory_stock_hub(
         prd_hdr = get_product_header(itn_val)
         header = {**base_header, **prd_hdr}
 
-        conditions = ['TRIM(i."CMPIM3") = :cmp']
+        conditions = ['TRIM(i."CMPIM3") = :cmp', 'COALESCE(TRIM(i."STSIM3"), \'\') NOT IN (\'I\', \'C\')']
         params = {"cmp": cmp_val, "limit": limit, "offset": offset}
         if itn_val:
             conditions.append('UPPER(TRIM(i."ITNIM3")) = :itn')
@@ -5788,7 +5791,7 @@ def inquiry_inventory_stock_hub(
     # ─────────────────────────────────────────────────────────────────────────
     elif inquiry_type in ("f8_wh_lot", "warehouses"):
         header = {**base_header}
-        conditions = ['TRIM(i."CMPIM3") = :cmp']
+        conditions = ['TRIM(i."CMPIM3") = :cmp', 'COALESCE(TRIM(i."STSIM3"), \'\') NOT IN (\'I\', \'C\')']
         params = {"cmp": cmp_val, "limit": limit, "offset": offset}
         if whs_val:
             conditions.append('TRIM(i."WHSIM3") = :whs')
@@ -5900,7 +5903,7 @@ def inquiry_inventory_stock_hub(
         tbl = 'iszdta."BIKIT2"' if is_year else 'iszdta."BIKIM2"'
         sfx = "IT2" if is_year else "IM2"
 
-        conditions = [f'TRIM(m."CMP{sfx}") = :cmp']
+        conditions = [f'TRIM(m."CMP{sfx}") = :cmp', f'COALESCE(TRIM(m."STS{sfx}"), \'\') NOT IN (\'I\', \'C\')']
         params = {"cmp": cmp_val, "limit": limit, "offset": offset}
         if itn_val:
             conditions.append(f'UPPER(TRIM(m."ITN{sfx}")) = :itn')
@@ -6077,7 +6080,7 @@ def inquiry_inventory_stock_hub(
         prd_hdr = get_product_header(itn_val)
         cvt = int(prd_hdr.get("convt_qty") or 1)
 
-        conditions = ['TRIM(m."CMPIM2") = :cmp']
+        conditions = ['TRIM(m."CMPIM2") = :cmp', 'COALESCE(TRIM(m."STSIM2"), \'\') NOT IN (\'I\', \'C\')']
         params = {"cmp": cmp_val}
         if itn_val:
             conditions.append('UPPER(TRIM(m."ITNIM2")) = :itn')
