@@ -18,6 +18,7 @@ import {
   ShoppingCart,
   Eye,
   XCircle,
+  AlertCircle,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -292,6 +293,7 @@ export default function ARM110CPage() {
   const [editingOrderNo, setEditingOrderNo] = useState<number | null>(null)
   const [nextOrderNoPreview, setNextOrderNoPreview] = useState<string>("")
   const [submittingOrder, setSubmittingOrder] = useState(false)
+  const [formError, setFormError] = useState<string | null>(null)
 
   const [formCompanyCode, setFormCompanyCode] = useState("99")
   const [formBranchCode, setFormBranchCode] = useState("00")
@@ -628,7 +630,7 @@ export default function ARM110CPage() {
       await handleOpenOrderForm(editingOrderNo)
     } catch (err: any) {
       console.error(err)
-      alert(`เกิดข้อผิดพลาด: ${err.message}`)
+      setFormError(`เกิดข้อผิดพลาด: ${err.message}`)
     } finally {
       setSubmittingOrder(false)
     }
@@ -921,16 +923,17 @@ export default function ARM110CPage() {
   // Save Order (POST or PUT)
   const handleSaveSalesOrder = async () => {
     if (isReadOnly) return
+    setFormError(null)
     const cleanCustCode = normalizeCustomerCode(formCustomerCode)
     if (!cleanCustCode) {
-      alert("กรุณาระบุรหัสลูกค้า")
+      setFormError("กรุณาระบุรหัสลูกค้า / ชื่อลูกค้า")
       return
     }
     const validItems = formItems.filter(
       (it) => it.product_code.trim() && (it.status || "A") !== "I"
     )
     if (validItems.length === 0) {
-      alert("กรุณาระบุรายการสินค้าอย่างน้อย 1 รายการ")
+      setFormError("กรุณาระบุรายการสินค้าในใบสั่งขายอย่างน้อย 1 รายการ")
       return
     }
 
@@ -1009,7 +1012,7 @@ export default function ARM110CPage() {
       }
     } catch (err: any) {
       console.error(err)
-      alert(`เกิดข้อผิดพลาด: ${err.message}`)
+      setFormError(`เกิดข้อผิดพลาด: ${err.message}`)
     } finally {
       setSubmittingOrder(false)
     }
@@ -2142,6 +2145,13 @@ export default function ARM110CPage() {
                   </div>
                 </div>
               </div>
+
+              {formError && (
+                <div className="mt-1.5 rounded border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/50 px-3 py-1.5 text-xs text-rose-700 dark:text-rose-300 font-semibold flex items-center gap-2">
+                  <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+                  <span>{formError}</span>
+                </div>
+              )}
             </div>
           </div>
 

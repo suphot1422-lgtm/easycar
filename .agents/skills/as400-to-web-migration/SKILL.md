@@ -82,12 +82,21 @@ graph TD
 | **`DELET` [Record]** | ลบข้อมูล | `db.delete(record)` -> `db.commit()` |
 | **`SETLL` + `READE`** | ตั้งต้นและอ่านวนลูปกลุ่มข้อมูล | `db.query(Model).filter(...).offset(...).limit(...).all()` (ทำ Pagination) |
 
-### 3.2 ระบบข้อความแจ้งเตือนความผิดพลาด (Error Handling & System Messages)
+### 3.2 ระบบข้อความแจ้งเตือนความผิดพลาด (Error Handling & Inline Soft-Red Alert Banner Standard)
 *   ในโค้ด RPG มักพบการเซต Indicator และรหัสข้อความข้อผิดพลาด เช่น `MOVE '0017' MSG#`
 *   ให้ตรวจสอบความหมายของรหัสข้อความจากไฟล์ `all_main_codes_details.txt` หรือ `document_text.txt` หรือโฟลเดอร์ข้อความระบบ เพื่อแปลงเป็นข้อความภาษาไทยที่ชัดเจน เช่น:
     *   `0017` -> รหัสซ้ำในระบบ หรือข้อมูลไม่ถูกต้อง
     *   `0139` -> ตัวเลขไม่ถูกต้อง หรือไม่อยู่ในเงื่อนไข
-*   ส่งกลับฝั่ง Frontend ในรูปแบบ HTTP 400 Bad Request พร้อมระบุรายละเอียดข้อผิดพลาดที่เข้าใจง่ายในภาษาไทย
+*   ส่งกลับฝั่ง Frontend ในรูปแบบ HTTP 400 Bad Request พร้อมระบุรายละเอียดข้อผิดพลาดที่เข้าใจง่ายในภาษาไทย (ห้ามแสดงคำว่า `AS/400`, `'as400'`, หรือชื่อตารางเทคนิค เช่น `(BIKYM1)`, `BIKVM1` ในข้อความที่แสดงต่อผู้ใช้เด็ดขาด)
+*   **มาตรฐานการแสดงผลฝั่ง Frontend (Inline Soft-Red Alert Banner — ห้ามใช้ Browser `alert()`)**:
+    *   🚫 **ห้ามใช้ `window.alert(...)` หรือ `alert(...)` ของบราวเซอร์ (`opensoft.aimar.cloud says ...`) เด็ดขาด**
+    *   ✅ ให้แสดงเป็นแถบคำเตือนสีแดงอ่อนภายในฟอร์ม (วางไว้ด้านล่างของการ์ด `1. ข้อมูลหัวเอกสาร...`):
+        ```tsx
+        <div className="mt-1.5 rounded border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/50 px-3 py-1.5 text-xs text-rose-700 dark:text-rose-300 font-semibold flex items-center gap-2">
+          <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+          <span>{errorMessage}</span>
+        </div>
+        ```
 
 ---
 

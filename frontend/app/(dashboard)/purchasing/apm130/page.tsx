@@ -275,6 +275,7 @@ export default function APM130Page() {
   const [formVendorName, setFormVendorName] = useState("")
   const [formDeliveryNoteNo, setFormDeliveryNoteNo] = useState("")
   const [duplicateInvoiceError, setDuplicateInvoiceError] = useState<string | null>(null)
+  const [formError, setFormError] = useState<string | null>(null)
   const [checkingDuplicateInvoice, setCheckingDuplicateInvoice] = useState(false)
   const [formDeliveryDate, setFormDeliveryDate] = useState(getTodayAS400Date())
   const [formCreditTerm, setFormCreditTerm] = useState<number>(30)
@@ -556,6 +557,7 @@ export default function APM130Page() {
       )
       if (res.ok) {
         const vInfo = await res.json()
+        setFormError(null)
         setFormVendorCode(vInfo.vendor_code || cleanVno)
         setFormVendorName(vInfo.vendor_name_th || "")
         if (vInfo.credit_term) {
@@ -565,12 +567,12 @@ export default function APM130Page() {
         fetchPendingPOs(vInfo.vendor_code || cleanVno)
       } else {
         const err = await res.json().catch(() => ({}))
-        alert(err.detail || `ไม่พบข้อมูลผู้จำหน่ายรหัส ${cleanVno} ในระบบ BIKVM1`)
+        setFormError(err.detail || `ไม่พบข้อมูลผู้จำหน่ายรหัส ${cleanVno} ในระบบ`)
         setFormVendorName("")
       }
     } catch (e) {
       console.error("Error loading vendor info", e)
-      alert(`ไม่สามารถดึงข้อมูลผู้จำหน่ายรหัส ${cleanVno} ได้`)
+      setFormError(`ไม่สามารถดึงข้อมูลผู้จำหน่ายรหัส ${cleanVno} ได้`)
     } finally {
       setLoadingVendor(false)
     }
@@ -582,6 +584,8 @@ export default function APM130Page() {
     setIsReadOnly(false)
     setFormIsEditable(true)
     setFormLockReason("")
+    setFormError(null)
+    setDuplicateInvoiceError(null)
     setActionTargetMode("edit")
     setFormStatus("A")
     const todayStr = getTodayAS400Date()
@@ -633,6 +637,8 @@ export default function APM130Page() {
         setActionTargetMode(docEditable ? mode : "reprint")
         setFormIsEditable(docEditable)
         setFormLockReason(data.lock_reason || "")
+        setFormError(null)
+        setDuplicateInvoiceError(null)
         setIsReadOnly(mode === "reprint" || mode === "cancel" || !docEditable)
 
         setFormStatus(data.status || target.status || "A")
@@ -732,9 +738,11 @@ export default function APM130Page() {
   const handleSelectPOItem = (po: PendingPOItem) => {
     const exists = receiveLines.find(x => x.po_no === po.po_no && x.po_seq_no === po.seq_no)
     if (exists) {
-      alert(`รายการ PO #${formatDocNo(po.po_no)} ลำดับ ${po.seq_no} ถูกเลือกอยู่ในตารางแล้ว`)
+      setFormError(`รายการ PO #${formatDocNo(po.po_no)} ลำดับ ${po.seq_no} ถูกเลือกอยู่ในตารางแล้ว`)
+      setIsPOSelectModalOpen(false)
       return
     }
+    setFormError(null)
 
     if (!formVendorCode) {
       setFormVendorCode(po.vendor_code)
@@ -1079,21 +1087,18 @@ export default function APM130Page() {
   // ── Save Goods Receipt (POST / PUT to Backend) ──
   const handleSaveReceipt = async () => {
     if (isReadOnly) return
-    if (receiveLines.length === 0) {
-      alert("กรุณาเลือกรายการสินค้าจากใบสั่งซื้อที่จะรับเข้าอย่างน้อย 1 รายการ")
-      return
-    }
+    setFormError(null)
     if (!formVendorCode.trim()) {
-      alert("กรุณาระบุรหัสผู้จำหน่าย / เจ้าหนี้")
+      setFormError("กรุณาระบุรหัสผู้จำหน่าย / เจ้าหนี้")
       return
     }
     if (!formDeliveryNoteNo.trim()) {
-      alert("กรุณาระบุเลขที่ใบส่งของ / ใบกำกับภาษีของผู้จำหน่าย")
+      setFormError("กรุณาระบุเลขที่ใบส่งของ / ใบกำกับภาษีของผู้จำหน่าย")
       return
     }
 
     if (duplicateInvoiceError) {
-      alert(`ไม่สามารถบันทึกได้: ${duplicateInvoiceError}`)
+      setFormError(duplicateInvoiceError)
       return
     }
 
@@ -1106,7 +1111,12 @@ export default function APM130Page() {
       formReceiptNo,
     )
     if (dupMsg) {
-      alert(`ไม่สามารถบันทึกได้: ${dupMsg}`)
+      setFormError(dupMsg)
+      return
+    }
+
+    if (receiveLines.length === 0) {
+      setFormError("กรุณาเลือกรายการสินค้าจากใบสั่งซื้อที่จะรับเข้าอย่างน้อย 1 รายการ")
       return
     }
 
@@ -1158,16 +1168,16 @@ export default function APM130Page() {
         const savedNo = data.receipt_no || formReceiptNo
         setFormReceiptNo(String(savedNo))
         setIsEditMode(true)
-        alert(data.message || `บันทึกใบรับสินค้า #${formatDocNo(savedNo)} สำเร็จ`)
+        setFormError(null)
         await fetchReceipts()
         setIsPrintModalOpen(true)
       } else {
         const err = await res.json().catch(() => ({}))
-        alert(`เกิดข้อผิดพลาด: ${err.detail || "ไม่สามารถบันทึกข้อมูลได้"}`)
+        setFormError(err.detail || "ไม่สามารถบันทึกข้อมูลได้")
       }
     } catch (err) {
       console.error("Error saving receipt", err)
-      alert("เกิดข้อผิดพลาดในการเชื่อมต่อเซิร์ฟเวอร์")
+      setFormError("เกิดข้อผิดพลาดในการเชื่อมต่อเซิร์ฟเวอร์")
     } finally {
       setSubmitting(false)
     }
@@ -1187,23 +1197,24 @@ export default function APM130Page() {
         { method: "POST" }
       )
       if (res.ok) {
-        const data = await res.json()
-        alert(data.message || `ยกเลิกใบรับสินค้า #${formatDocNo(targetNo)} เรียบร้อยแล้ว`)
         setIsCancelModalOpen(false)
         setFormStatus("I")
         setFormIsEditable(false)
         setIsReadOnly(true)
+        setFormError(null)
         await fetchReceipts()
         if (viewMode === "detail") {
           setViewMode("list")
         }
       } else {
         const err = await res.json().catch(() => ({}))
-        alert(`ไม่สามารถยกเลิกได้: ${err.detail || "เกิดข้อผิดพลาด"}`)
+        setIsCancelModalOpen(false)
+        setFormError(`ไม่สามารถยกเลิกได้: ${err.detail || "เกิดข้อผิดพลาด"}`)
       }
     } catch (err) {
       console.error("Failed to cancel receipt", err)
-      alert("เกิดข้อผิดพลาดในการเชื่อมต่อเซิร์ฟเวอร์")
+      setIsCancelModalOpen(false)
+      setFormError("เกิดข้อผิดพลาดในการเชื่อมต่อเซิร์ฟเวอร์")
     }
   }
 
@@ -2182,10 +2193,10 @@ export default function APM130Page() {
                 </div>
               </div>
 
-              {duplicateInvoiceError && (
+              {(duplicateInvoiceError || formError) && (
                 <div className="mt-1.5 rounded border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/50 px-3 py-1.5 text-xs text-rose-700 dark:text-rose-300 font-semibold flex items-center gap-2">
                   <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
-                  <span>{duplicateInvoiceError}</span>
+                  <span>{duplicateInvoiceError || formError}</span>
                 </div>
               )}
             </div>

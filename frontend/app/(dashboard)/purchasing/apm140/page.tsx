@@ -1157,13 +1157,11 @@ export default function APM140Page() {
       return
     }
     if (!formTaxInvoiceNo.trim()) {
-      setFeedbackMsg({ type: "error", text: "กรุณาระบุเลขที่ใบส่งของ / ใบกำกับภาษี" })
-      alert("กรุณาระบุเลขที่ใบส่งของ / ใบกำกับภาษีของผู้จำหน่าย")
+      setFeedbackMsg({ type: "error", text: "กรุณาระบุเลขที่ใบส่งของ / ใบกำกับภาษีของผู้จำหน่าย" })
       return
     }
     if (duplicateInvoiceError) {
       setFeedbackMsg({ type: "error", text: duplicateInvoiceError })
-      alert(`ไม่สามารถบันทึกได้: ${duplicateInvoiceError}`)
       return
     }
     const dupMsg = await checkDuplicateTaxInvoice(
@@ -1176,7 +1174,6 @@ export default function APM140Page() {
     )
     if (dupMsg) {
       setFeedbackMsg({ type: "error", text: dupMsg })
-      alert(`ไม่สามารถบันทึกได้: ${dupMsg}`)
       return
     }
     const validLines = formLines.filter(
@@ -2232,10 +2229,10 @@ export default function APM140Page() {
                 </div>
               </div>
 
-              {duplicateInvoiceError && (
+              {(duplicateInvoiceError || (feedbackMsg && feedbackMsg.type === "error")) && (
                 <div className="mt-1.5 rounded border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/50 px-3 py-1.5 text-xs text-rose-700 dark:text-rose-300 font-semibold flex items-center gap-2">
                   <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
-                  <span>{duplicateInvoiceError}</span>
+                  <span>{duplicateInvoiceError || feedbackMsg?.text}</span>
                 </div>
               )}
             </div>

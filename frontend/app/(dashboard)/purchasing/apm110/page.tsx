@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation"
 import {
   Search, RefreshCw, Plus, ArrowLeft,
   ChevronLeft, ChevronRight, Check,
-  ShoppingCart, FileText, Building2, Trash2, Edit3, Printer, Eye
+  ShoppingCart, FileText, Building2, Trash2, Edit3, Printer, Eye, AlertCircle
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -187,6 +187,7 @@ export default function APM110Page() {
   const [isEditMode, setIsEditMode] = useState(false)
   const [isReadOnly, setIsReadOnly] = useState(false)
   const [saving, setSaving] = useState(false)
+  const [formError, setFormError] = useState<string | null>(null)
 
   // Header State
   const [poType, setPoType] = useState<"N" | "Y">("N") // N - Other, Y - Car
@@ -493,6 +494,7 @@ export default function APM110Page() {
 
         setIsEditMode(true)
         setIsReadOnly(effectiveReadOnly)
+        setFormError(null)
         setOrderNo(formatDocNo(h.order_no || targetOrderNo))
         const dtStr = h.order_date_formatted || getTodayAS400Date()
         setPoDate(dtStr)
@@ -641,6 +643,7 @@ export default function APM110Page() {
       )
       if (res.ok) {
         const vInfo = await res.json()
+        setFormError(null)
         setVendorCode(vInfo.vendor_code || cleanVno)
         setVendorName(vInfo.vendor_name_th || "")
         setVendorAddress1(vInfo.address1 || "")
@@ -657,12 +660,12 @@ export default function APM110Page() {
         setNoteDesc(`${vInfo.vendor_name_th || ""}\n${vInfo.address1 || ""}\n${vInfo.address2 || ""}`.trim())
       } else {
         const err = await res.json().catch(() => ({}))
-        alert(err.detail || `ไม่พบข้อมูลผู้จำหน่ายรหัส ${cleanVno} ในระบบ BIKVM1`)
+        setFormError(err.detail || `ไม่พบข้อมูลผู้จำหน่ายรหัส ${cleanVno} ในระบบ`)
         setVendorName("")
       }
     } catch (e) {
       console.error("Error loading vendor info", e)
-      alert(`ไม่สามารถดึงข้อมูลผู้จำหน่ายรหัส ${cleanVno} ได้`)
+      setFormError(`ไม่สามารถดึงข้อมูลผู้จำหน่ายรหัส ${cleanVno} ได้`)
     } finally {
       setLoadingVendor(false)
     }
@@ -672,6 +675,7 @@ export default function APM110Page() {
   const handleOpenNewPO = async () => {
     setIsEditMode(false)
     setIsReadOnly(false)
+    setFormError(null)
 
     // กำหนดประเภทใบสั่งซื้อตามตัวกรองที่เลือกไว้ในหน้ารายการ (ดีฟอลต์ 501 รถยนต์ หรือถ้าเลือกกรอง 502-504 ให้เป็นทั่วไป)
     const isCarDoc = filterDocCode === "501" || filterDocCode === "ALL"
@@ -758,6 +762,7 @@ export default function APM110Page() {
 
   // ── Add Item to Subfile (AS/400 BIKPM1) ──
   const handleAddItem = (prod: ProductItem) => {
+    setFormError(null)
     const cost = prod.cost1 || 0
     if (activeLineIndex !== null && activeLineIndex >= 0 && activeLineIndex < lineItems.length) {
       const updated = [...lineItems]
@@ -817,6 +822,7 @@ export default function APM110Page() {
         const list: ProductItem[] = await res.json()
         const exact = list.find((p) => p.product_code.trim().toUpperCase() === cleanCode) || list[0]
         if (exact) {
+          setFormError(null)
           const updated = [...lineItems]
           const cur = updated[index]
           if (cur) {
@@ -832,8 +838,8 @@ export default function APM110Page() {
             setLineItems(updated)
           }
         } else {
-          alert(poType === "Y"
-            ? `รหัสสินค้า "${cleanCode}" ไม่ใช่สินค้าหมวดรถยนต์ (ประเภท 1-7 ตาม AS/400)`
+          setFormError(poType === "Y"
+            ? `รหัสสินค้า "${cleanCode}" ไม่ใช่สินค้าหมวดรถยนต์ (ประเภท 1-7)`
             : `รหัสสินค้า "${cleanCode}" เป็นสินค้าหมวดรถยนต์ ไม่สามารถสั่งซื้อในหมวดทั่วไปได้`)
         }
       }
@@ -885,12 +891,13 @@ export default function APM110Page() {
 
   // ── Save Order ──
   const handleSaveOrder = async () => {
+    setFormError(null)
     if (!vendorCode) {
-      alert("กรุณาระบุรหัสผู้แทนจำหน่าย")
+      setFormError("กรุณาระบุรหัสผู้แทนจำหน่าย / เจ้าหนี้")
       return
     }
     if (lineItems.length === 0) {
-      alert("กรุณาระบุรายการสินค้าอย่างน้อย 1 รายการ")
+      setFormError("กรุณาเลือกรายการสินค้าในใบสั่งซื้ออย่างน้อย 1 รายการ")
       return
     }
 
@@ -1020,11 +1027,11 @@ export default function APM110Page() {
         setPrintModalOpen(true)
       } else {
         const err = await res.json().catch(() => null)
-        alert(`เกิดข้อผิดพลาดในการบันทึก: ${err?.detail || err?.message || res.statusText || "ไม่สามารถบันทึกได้"}`)
+        setFormError(`เกิดข้อผิดพลาดในการบันทึก: ${err?.detail || err?.message || res.statusText || "ไม่สามารถบันทึกได้"}`)
       }
     } catch (e: any) {
       console.error("Save error", e)
-      alert(`เกิดข้อผิดพลาดในการเชื่อมต่อเซิร์ฟเวอร์: ${e?.message || e}`)
+      setFormError(`เกิดข้อผิดพลาดในการเชื่อมต่อเซิร์ฟเวอร์: ${e?.message || e}`)
     } finally {
       setSaving(false)
     }
@@ -1926,6 +1933,13 @@ export default function APM110Page() {
                 />
               </div>
             </div>
+
+            {formError && (
+              <div className="mt-1.5 rounded border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/50 px-3 py-1.5 text-xs text-rose-700 dark:text-rose-300 font-semibold flex items-center gap-2">
+                <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+                <span>{formError}</span>
+              </div>
+            )}
           </div>
         </div>
 
