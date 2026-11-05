@@ -673,8 +673,8 @@ export default function APM110Page() {
     setIsEditMode(false)
     setIsReadOnly(false)
 
-    // กำหนดประเภทใบสั่งซื้อตามตัวกรองที่เลือกไว้ในหน้ารายการ (ถ้าเลือก 501 ให้เป็น Y - รถยนต์, นอกนั้นเป็น N - ทั่วไป)
-    const isCarDoc = filterDocCode === "501"
+    // กำหนดประเภทใบสั่งซื้อตามตัวกรองที่เลือกไว้ในหน้ารายการ (ดีฟอลต์ 501 รถยนต์ หรือถ้าเลือกกรอง 502-504 ให้เป็นทั่วไป)
+    const isCarDoc = filterDocCode === "501" || filterDocCode === "ALL"
     const currentDocCode = isCarDoc ? "501" : (filterDocCode && filterDocCode !== "ALL" ? filterDocCode : "502")
     setPoType(isCarDoc ? "Y" : "N")
 
@@ -689,7 +689,8 @@ export default function APM110Page() {
     setBranchCode("00")
     setDeptCode("01")
     setCreditTerm(30)
-    setVatType("I")
+    // ดีฟอลต์การคิดภาษี (VAT): 501 รถยนต์ = รวมภาษี (I), 502 ทั่วไป = แยกภาษีมูลค่าเพิ่ม (E)
+    setVatType(isCarDoc ? "I" : "E")
     setOrderType("P")
     setReqNo("")
     setShipToBranch("00")
@@ -1603,6 +1604,8 @@ export default function APM110Page() {
                   onChange={async (e) => {
                     const newType = e.target.value as "N" | "Y"
                     setPoType(newType)
+                    // ดีฟอลต์การคิดภาษี (VAT): รถยนต์ (Y/501) = รวมภาษี (I), ทั่วไป (N/502) = แยกภาษีมูลค่าเพิ่ม (E)
+                    setVatType(newType === "Y" ? "I" : "E")
                     if (!isEditMode) {
                       const newDoc = newType === "Y" ? "501" : "502"
                       try {

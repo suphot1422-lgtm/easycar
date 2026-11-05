@@ -495,7 +495,8 @@ export default function APM140Page() {
     setFormLockReason("")
     setFormCompany(filterCompany !== "ALL" ? filterCompany : "99")
     setFormBranch(filterBranch !== "ALL" ? filterBranch : "00")
-    setFormDocCode(filterDocCode !== "ALL" ? filterDocCode : "614")
+    const initDocCode = filterDocCode !== "ALL" ? filterDocCode : "614"
+    setFormDocCode(initDocCode)
     setFormReceiptNo(null)
     const todayStr = getTodayAS400Date()
     setFormReceiptDate(todayStr)
@@ -509,7 +510,7 @@ export default function APM140Page() {
     setFormPaymentType("C")
     setFormCreditTerm(30)
     setFormDueDate(calculateDueDate(todayStr, 30))
-    setFormVatIncluded("E")
+    setFormVatIncluded(initDocCode === "611" ? "I" : "E")
     setFormVatType("1")
     setFormVatFlag("Y")
     setFormVatRate(7.0)
@@ -1859,7 +1860,11 @@ export default function APM140Page() {
                   <select
                     disabled={isEditMode || !canEditFields}
                     value={formDocCode}
-                    onChange={(e) => setFormDocCode(e.target.value)}
+                    onChange={(e) => {
+                      const val = e.target.value
+                      setFormDocCode(val)
+                      setFormVatIncluded(val === "611" ? "I" : "E")
+                    }}
                     className={cn(
                       "w-full h-7 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-blue-500",
                       (isEditMode || !canEditFields) && "text-red-700 dark:text-red-400 font-bold bg-slate-50 dark:bg-slate-800/60 [&:disabled]:[-webkit-text-fill-color:currentColor]"

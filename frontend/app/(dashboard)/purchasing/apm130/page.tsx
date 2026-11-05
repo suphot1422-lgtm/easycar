@@ -586,7 +586,8 @@ export default function APM130Page() {
     setFormStatus("A")
     const todayStr = getTodayAS400Date()
     const periodStr = getCurrentTxnMonth()
-    setFormDocCode("611")
+    const initDocCode = filterDocCode === "614" ? "614" : "611"
+    setFormDocCode(initDocCode)
     setFormCompany(filterCompany !== "ALL" ? filterCompany : "99")
     setFormBranch(filterBranch !== "ALL" ? filterBranch : "00")
     setFormDept(filterDept !== "ALL" ? filterDept : "01")
@@ -601,7 +602,7 @@ export default function APM130Page() {
     setFormVendorName("")
     setFormDeliveryNoteNo("")
     setFormRemark("")
-    setFormVatIncluded("I")
+    setFormVatIncluded(initDocCode === "611" ? "I" : "E")
     setReceiveLines([])
     setGlLines([])
     setItemSearchText("")
@@ -610,8 +611,8 @@ export default function APM130Page() {
 
     const cmp = filterCompany !== "ALL" ? filterCompany : "99"
     const brn = filterBranch !== "ALL" ? filterBranch : "00"
-    fetchNextReceiptNumber("611", cmp, brn, todayStr)
-    fetchPendingPOs("", "", cmp, brn, "611")
+    fetchNextReceiptNumber(initDocCode, cmp, brn, todayStr)
+    fetchPendingPOs("", "", cmp, brn, initDocCode)
   }
 
   // ── Open Screen 2 for View / Edit / Reprint / Cancel Detail ──
@@ -1832,6 +1833,7 @@ export default function APM130Page() {
                     onChange={(e) => {
                       const val = e.target.value
                       setFormDocCode(val)
+                      setFormVatIncluded(val === "611" ? "I" : "E")
                       setReceiveLines([])
                       fetchNextReceiptNumber(val, formCompany, formBranch, formReceiptDate)
                       fetchPendingPOs(formVendorCode, "", formCompany, formBranch, val)
