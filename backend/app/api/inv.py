@@ -5159,11 +5159,10 @@ def inquiry_inventory_stock_hub(
                    TRIM("TN1PM1") AS item_name, COALESCE("CVTPM1", 1) AS convt_qty,
                    TRIM("UT1PM1") AS unit_1, TRIM("UT2PM1") AS unit_2
             FROM iszdta."BIKPM1"
-            WHERE UPPER(TRIM("ITNPM1")) = :itn OR UPPER(TRIM("ITNPM1")) ILIKE :itn_like
-            ORDER BY CASE WHEN UPPER(TRIM("ITNPM1")) = :itn THEN 0 ELSE 1 END, "ITNPM1" ASC
+            WHERE UPPER(TRIM("ITNPM1")) = :itn
             LIMIT 1
         """)
-        pm = db.execute(pm_sql, {"itn": prd_code, "itn_like": f"{prd_code}%"}).mappings().first()
+        pm = db.execute(pm_sql, {"itn": prd_code}).mappings().first()
         if pm:
             return {
                 "item_code": pm["item_code"],
@@ -5372,8 +5371,8 @@ def inquiry_inventory_stock_hub(
         ]
         params = {"cmp": cmp_val, "limit": limit, "offset": offset}
         if itn_val:
-            conditions.append('UPPER(TRIM(i."ITNIM1")) = :itn')
-            params["itn"] = prd_hdr["item_code"] or itn_val
+            conditions.append('UPPER(TRIM(i."ITNIM1")) ILIKE :itn')
+            params["itn"] = f"%{itn_val}%"
         if whs_val:
             conditions.append('TRIM(i."WHSIM1") = :whs')
             params["whs"] = whs_val
@@ -5867,8 +5866,8 @@ def inquiry_inventory_stock_hub(
         conditions = ['TRIM(i."CMPIM3") = :cmp', 'COALESCE(TRIM(i."STSIM3"), \'\') NOT IN (\'I\', \'C\')']
         params = {"cmp": cmp_val, "limit": limit, "offset": offset}
         if itn_val:
-            conditions.append('UPPER(TRIM(i."ITNIM3")) = :itn')
-            params["itn"] = prd_hdr["item_code"] or itn_val
+            conditions.append('UPPER(TRIM(i."ITNIM3")) ILIKE :itn')
+            params["itn"] = f"%{itn_val}%"
         if whs_val:
             conditions.append('TRIM(i."WHSIM3") = :whs')
             params["whs"] = whs_val
@@ -6098,8 +6097,8 @@ def inquiry_inventory_stock_hub(
         conditions = [f'TRIM(m."CMP{sfx}") = :cmp', f'COALESCE(TRIM(m."STS{sfx}"), \'\') NOT IN (\'I\', \'C\')']
         params = {"cmp": cmp_val, "limit": limit, "offset": offset}
         if itn_val:
-            conditions.append(f'UPPER(TRIM(m."ITN{sfx}")) = :itn')
-            params["itn"] = prd_hdr["item_code"] or itn_val
+            conditions.append(f'UPPER(TRIM(m."ITN{sfx}")) ILIKE :itn')
+            params["itn"] = f"%{itn_val}%"
         if whs_val:
             conditions.append(f'(TRIM(m."FWH{sfx}") = :whs OR (TRIM(m."FWH{sfx}") = \'\' AND TRIM(m."TWH{sfx}") = :whs))')
             params["whs"] = whs_val
@@ -6298,8 +6297,8 @@ def inquiry_inventory_stock_hub(
         conditions = ['TRIM(m."CMPIM2") = :cmp', 'COALESCE(TRIM(m."STSIM2"), \'\') NOT IN (\'I\', \'C\')']
         params = {"cmp": cmp_val}
         if itn_val:
-            conditions.append('UPPER(TRIM(m."ITNIM2")) = :itn')
-            params["itn"] = prd_hdr["item_code"] or itn_val
+            conditions.append('UPPER(TRIM(m."ITNIM2")) ILIKE :itn')
+            params["itn"] = f"%{itn_val}%"
         if whs_val:
             conditions.append('(TRIM(m."FWHIM2") = :whs OR (TRIM(m."FWHIM2") = \'\' AND TRIM(m."TWHIM2") = :whs))')
             params["whs"] = whs_val

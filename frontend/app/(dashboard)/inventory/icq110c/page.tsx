@@ -462,6 +462,12 @@ export default function ICQ110CPage() {
         }
         return
       }
+      const targetTab = activeTab || "F4"
+      if (!activeTab) setActiveTab("F4")
+      if (shouldFetch) {
+        setPage(1)
+        fetchInquiryData(targetTab, { productCode: clean })
+      }
       try {
         const url = new URL("/api/v1/inv/icq110", window.location.origin)
         url.searchParams.set("inquiry_type", "f2_cost")
@@ -469,7 +475,7 @@ export default function ICQ110CPage() {
         url.searchParams.set("limit", "10")
         const res = await fetch(url.toString())
         const data = await res.json()
-        const exact = (data.items || []).find((x: any) => String(x.item_code).toUpperCase() === clean) || (data.items || [])[0]
+        const exact = (data.items || []).find((x: any) => String(x.item_code).trim().toUpperCase() === clean)
         if (exact) {
           setCriteriaProductName(exact.thai_name || exact.item_name || "")
         } else {
@@ -478,39 +484,33 @@ export default function ICQ110CPage() {
       } catch {
         // ignore
       }
-      const targetTab = activeTab || "F4"
-      if (!activeTab) setActiveTab("F4")
-      if (shouldFetch) {
-        setPage(1)
-        fetchInquiryData(targetTab, { productCode: clean })
-      }
     },
     [activeTab, fetchInquiryData]
   )
 
-  // Debounce Warehouse Input (450ms)
+  // Debounce Warehouse Input (250ms)
   useEffect(() => {
     const clean = criteriaWarehouseCode.trim().toUpperCase()
     if (clean === lastSearchedWarehouseRef.current) return
     const timer = setTimeout(() => {
       lastSearchedWarehouseRef.current = clean
       handleLookupWarehouseByCode(clean, true)
-    }, 450)
+    }, 250)
     return () => clearTimeout(timer)
   }, [criteriaWarehouseCode, handleLookupWarehouseByCode])
 
-  // Debounce Product Input (450ms)
+  // Debounce Product Input (250ms)
   useEffect(() => {
     const clean = criteriaProductCode.trim().toUpperCase()
     if (clean === lastSearchedProductRef.current) return
     const timer = setTimeout(() => {
       lastSearchedProductRef.current = clean
       handleLookupProductByCode(clean, true)
-    }, 450)
+    }, 250)
     return () => clearTimeout(timer)
   }, [criteriaProductCode, handleLookupProductByCode])
 
-  // Debounce Frame Input (450ms)
+  // Debounce Frame Input (250ms)
   useEffect(() => {
     const clean = criteriaFrame.trim().toUpperCase()
     if (clean === lastSearchedFrameRef.current) return
@@ -522,7 +522,7 @@ export default function ICQ110CPage() {
         setPage(1)
         fetchInquiryData(targetTab, { frameNo: clean })
       }
-    }, 450)
+    }, 250)
     return () => clearTimeout(timer)
   }, [criteriaFrame, activeTab, fetchInquiryData])
 
@@ -1052,7 +1052,6 @@ export default function ICQ110CPage() {
       rows = items.map((r, i) => [i + 1, r.frame_no, r.engine_no, r.customer_name])
     } else if (activeTab === "F4") {
       headers = [
-        "บริษัท",
         "รหัสสินค้า",
         "สี",
         "เลขคัสซี",
@@ -1062,10 +1061,9 @@ export default function ICQ110CPage() {
         "คงเหลือ #2",
         "เลขที่ใบรับ",
         "วันที่รับเข้า",
-        "ใบกำกับภาษี",
+        "มูลค่าสินค้า",
       ]
       rows = items.map((r) => [
-        r.company_code,
         r.item_code,
         r.color_code,
         r.chassis_no,
@@ -1075,7 +1073,7 @@ export default function ICQ110CPage() {
         r.qty2,
         r.receipt_no,
         r.receive_date,
-        r.tax_invoice_no,
+        r.cost_amount,
       ])
     } else if (activeTab === "F5") {
       headers = ["รหัสสินค้า", "สี", "เลขคัสซี", "เลขเครื่องยนต์", "คงเหลือ #1", "คงเหลือ #2", "มูลค่าทุนคงเหลือ", "เลขที่ใบสั่งขาย"]
@@ -1858,7 +1856,6 @@ export default function ICQ110CPage() {
                     {activeTab === "F4" && (
                       <TableRow className="h-8 text-[11px] text-slate-700 dark:text-slate-300 font-semibold divide-x divide-slate-200 dark:divide-slate-700">
                         <TableHead className="w-12 text-center">#</TableHead>
-                        <TableHead className="w-16 text-center">บริษัท</TableHead>
                         <TableHead className="w-36">รหัสสินค้า</TableHead>
                         <TableHead className="w-16 text-center">สี</TableHead>
                         <TableHead className="min-w-[190px]">เลขคัสซี / ตัวถัง</TableHead>
@@ -1868,7 +1865,9 @@ export default function ICQ110CPage() {
                         <TableHead className="w-24 text-right">คงเหลือ #2</TableHead>
                         <TableHead className="w-28 text-center">เลขที่ใบรับ</TableHead>
                         <TableHead className="w-28 text-center">วันที่รับเข้า</TableHead>
-                        <TableHead className="w-32 text-center">ใบกำกับภาษี</TableHead>
+                        <TableHead className="w-36 text-right bg-emerald-50/70 dark:bg-emerald-950/30 text-emerald-900 dark:text-emerald-300">
+                          มูลค่าสินค้า
+                        </TableHead>
                       </TableRow>
                     )}
 
@@ -2106,7 +2105,6 @@ export default function ICQ110CPage() {
                             {/* F4: Stock By Product */}
                             {activeTab === "F4" && (
                               <>
-                                <TableCell className="text-center">{r.company_code}</TableCell>
                                 <TableCell>
                                   {r.item_code ? (
                                     <button
@@ -2170,8 +2168,8 @@ export default function ICQ110CPage() {
                                   {r.receipt_no || "-"}
                                 </TableCell>
                                 <TableCell className="text-center">{r.receive_date}</TableCell>
-                                <TableCell className="text-center font-semibold text-slate-700 dark:text-slate-300">
-                                  {r.tax_invoice_no || "-"}
+                                <TableCell className="text-right font-bold bg-emerald-50/40 dark:bg-emerald-950/20">
+                                  {formatSignedCost(r.cost_amount)}
                                 </TableCell>
                               </>
                             )}
@@ -2469,7 +2467,7 @@ export default function ICQ110CPage() {
                         <TableCell
                           colSpan={
                             activeTab === "F4"
-                              ? 7
+                              ? 6
                               : activeTab === "F5"
                               ? 5
                               : activeTab === "F6"
@@ -2492,17 +2490,15 @@ export default function ICQ110CPage() {
                         <TableCell className="sticky bottom-0 z-20 bg-slate-100 dark:bg-slate-800 border-t-2 border-slate-300 dark:border-slate-700 text-right text-slate-600">
                           {Number(summaryInfo.total_qty2 || 0).toLocaleString()}
                         </TableCell>
-                        {activeTab !== "F4" && (
-                          <TableCell className="sticky bottom-0 z-20 bg-emerald-50 dark:bg-emerald-950/60 border-t-2 border-slate-300 dark:border-slate-700 text-right text-emerald-700 dark:text-emerald-400">
-                            {formatSignedCost(totalAmount)}
-                          </TableCell>
-                        )}
                         {activeTab === "F4" && (
                           <TableCell
-                            colSpan={3}
+                            colSpan={2}
                             className="sticky bottom-0 z-20 bg-slate-100 dark:bg-slate-800 border-t-2 border-slate-300 dark:border-slate-700"
                           />
                         )}
+                        <TableCell className="sticky bottom-0 z-20 bg-emerald-50 dark:bg-emerald-950/60 border-t-2 border-slate-300 dark:border-slate-700 text-right text-emerald-700 dark:text-emerald-400">
+                          {formatSignedCost(totalAmount)}
+                        </TableCell>
                         {activeTab === "F5" && (
                           <TableCell className="sticky bottom-0 z-20 bg-slate-100 dark:bg-slate-800 border-t-2 border-slate-300 dark:border-slate-700" />
                         )}
