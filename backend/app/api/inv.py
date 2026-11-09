@@ -5535,8 +5535,8 @@ def inquiry_inventory_stock_hub(
             # Match ICQ110 SFL04: show Cm Cd and Cl/Item No. on first row of each item group
             is_first_of_item = prev_itn != it["item_code"]
             prev_itn = it["item_code"]
-            it["display_company"] = it["company_code"] if is_first_of_item else ""
-            it["display_item_code"] = f"{it['item_class']} {it['item_code']}".strip() if is_first_of_item else ""
+            it["display_company"] = it["company_code"]
+            it["display_item_code"] = it["item_code"]
             total_qty1 += it["qty1"]
             total_qty2 += it["qty2"]
             total_cost += it["cost_amount"]

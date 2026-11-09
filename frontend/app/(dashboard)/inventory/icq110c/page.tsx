@@ -167,6 +167,8 @@ export default function ICQ110CPage() {
   const [loading, setLoading] = useState<boolean>(false)
   const [page, setPage] = useState<number>(1)
   const [formError, setFormError] = useState<string>("")
+  const [errorField, setErrorField] = useState<"warehouse" | "product" | "frame" | null>(null)
+  const warehouseInputRef = useRef<HTMLInputElement | null>(null)
 
   // ── 5. Lookup Modals & Executive Chart Modal States ──
   const [isWarehouseModalOpen, setIsWarehouseModalOpen] = useState<boolean>(false)
@@ -295,7 +297,19 @@ export default function ICQ110CPage() {
       const dTo = (overrides?.dateTo !== undefined ? overrides.dateTo : filterDateTo).trim()
       const useDate = overrides?.dateFilterActive !== undefined ? overrides.dateFilterActive : isDateFilterActive
 
+      if (targetTab === "F5" && !whs) {
+        setFormError("กรุณาระบุรหัสคลังสินค้าก่อนสอบถามข้อมูลสต็อกตามคลังสินค้า")
+        setErrorField("warehouse")
+        setItems([])
+        setHeaderInfo({})
+        setSummaryInfo({})
+        setLoading(false)
+        setTimeout(() => warehouseInputRef.current?.focus(), 0)
+        return
+      }
+
       setFormError("")
+      setErrorField(null)
       setLoading(true)
 
       try {
@@ -515,6 +529,18 @@ export default function ICQ110CPage() {
   // ── 8. Ribbon Tab Selection, Drill-Downs & Back Navigation ──
   const handleSelectRibbonTab = (tab: FKeyType) => {
     setPage(1)
+    if (tab === "F5" && !criteriaWarehouseCode.trim()) {
+      setActiveTab("F5")
+      setFormError("กรุณาระบุรหัสคลังสินค้าก่อนสอบถามข้อมูลสต็อกตามคลังสินค้า")
+      setErrorField("warehouse")
+      setItems([])
+      setHeaderInfo({})
+      setSummaryInfo({})
+      setTimeout(() => warehouseInputRef.current?.focus(), 0)
+      return
+    }
+    setFormError("")
+    setErrorField(null)
     if (tab === activeTab) {
       fetchInquiryData(tab)
     } else {
@@ -697,6 +723,7 @@ export default function ICQ110CPage() {
     setFilterDateTo(`${curDD}/${curMM}/${curYY}`)
     setCriteriaMonthYear(`${curMM}/${curYY}`)
     setFormError("")
+    setErrorField(null)
     setPage(1)
     if (activeTab) {
       fetchInquiryData(activeTab, {
@@ -724,6 +751,8 @@ export default function ICQ110CPage() {
     lastSearchedWarehouseRef.current = w.code
     setCriteriaWarehouseCode(w.code)
     setCriteriaWarehouseName(w.name)
+    setFormError("")
+    setErrorField(null)
     setIsWarehouseModalOpen(false)
     const targetTab = activeTab || "F5"
     if (!activeTab) setActiveTab("F5")
@@ -1529,11 +1558,17 @@ export default function ICQ110CPage() {
               </div>
               <div className="flex items-center gap-1.5">
                 <Input
+                  ref={warehouseInputRef}
                   value={criteriaWarehouseCode}
                   onChange={(e) => {
                     const val = e.target.value.toUpperCase()
                     setCriteriaWarehouseCode(val)
-                    if (!val.trim()) {
+                    if (val.trim()) {
+                      if (errorField === "warehouse") {
+                        setErrorField(null)
+                        setFormError("")
+                      }
+                    } else {
                       setCriteriaWarehouseName("")
                       if (lastSearchedWarehouseRef.current !== "") {
                         lastSearchedWarehouseRef.current = ""
@@ -1558,7 +1593,11 @@ export default function ICQ110CPage() {
                   }}
                   onFocus={(e) => e.target.select()}
                   maxLength={5}
-                  className="text-xs h-7 w-24 shrink-0 font-mono font-bold bg-white dark:bg-slate-900 border-slate-300 text-blue-700 dark:text-blue-400"
+                  className={cn(
+                    "text-xs h-7 w-24 shrink-0 font-mono font-bold bg-white dark:bg-slate-900 border-slate-300 text-blue-700 dark:text-blue-400",
+                    errorField === "warehouse" &&
+                      "!bg-rose-50 dark:!bg-rose-950/50 !border-rose-400 dark:!border-rose-700 ring-1 ring-rose-300 dark:ring-rose-800 text-rose-700 dark:text-rose-300"
+                  )}
                 />
                 <Input
                   value={criteriaWarehouseName}
@@ -2067,7 +2106,7 @@ export default function ICQ110CPage() {
                             {/* F4: Stock By Product */}
                             {activeTab === "F4" && (
                               <>
-                                <TableCell className="text-center">{r.display_company ?? r.company_code}</TableCell>
+                                <TableCell className="text-center">{r.company_code}</TableCell>
                                 <TableCell>
                                   {r.item_code ? (
                                     <button
@@ -2079,7 +2118,7 @@ export default function ICQ110CPage() {
                                       className="font-bold text-emerald-700 dark:text-emerald-400 hover:underline cursor-pointer"
                                       title="คลิกดูเคลื่อนไหวละเอียดของสินค้านี้ (F10)"
                                     >
-                                      {r.display_item_code || r.item_code}
+                                      {r.item_code}
                                     </button>
                                   ) : (
                                     ""
@@ -2203,7 +2242,7 @@ export default function ICQ110CPage() {
                                       className="font-bold text-emerald-700 dark:text-emerald-400 hover:underline cursor-pointer"
                                       title="คลิกดูสต็อกตามรหัสสินค้านี้ (F4)"
                                     >
-                                      {`${r.item_class || ""} ${r.item_code} ${r.color_code || ""}`.trim()}
+                                      {`${r.item_code} ${r.color_code || ""}`.trim()}
                                     </button>
                                   ) : (
                                     ""
@@ -2295,7 +2334,7 @@ export default function ICQ110CPage() {
                                       className="font-bold text-emerald-700 dark:text-emerald-400 hover:underline cursor-pointer"
                                       title="คลิกดูสต็อกตามสินค้า/Lot (F7)"
                                     >
-                                      {`${r.item_class || ""} ${r.item_code} ${r.color_code || ""}`.trim()}
+                                      {`${r.item_code} ${r.color_code || ""}`.trim()}
                                     </button>
                                   ) : (
                                     ""
