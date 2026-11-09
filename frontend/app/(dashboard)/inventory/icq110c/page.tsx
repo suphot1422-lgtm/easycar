@@ -85,11 +85,9 @@ interface RibbonTabConfig {
   screenTitle: string
 }
 
-// 6 Inquiry Buttons: 3 Stock Inquiry (F4 - F6) + 3 Movement Inquiry (F9 - F11)
+// 4 Inquiry Buttons: 1 Stock Inquiry (F4) + 3 Movement Inquiry (F9 - F11)
 const primaryFKeyTabs: RibbonTabConfig[] = [
   { key: "F4", label: "สต็อกตามรหัสสินค้า", desc: "By Item No.", screenTitle: "F4 - สต็อกตามรหัสสินค้า" },
-  { key: "F5", label: "สต็อกตามคลังสินค้า", desc: "By Warehouse", screenTitle: "F5 - สต็อกตามคลังสินค้า" },
-  { key: "F6", label: "สต็อกตามเลขคัสซี", desc: "By Frame No.", screenTitle: "F6 - สต็อกตามเลขคัสซี" },
   { key: "F9", label: "เคลื่อนไหวสะสมรายปี", desc: "Year Detail", screenTitle: "F9 - เคลื่อนไหวสะสมรายปี" },
   { key: "F10", label: "เคลื่อนไหวละเอียด", desc: "Move Detail", screenTitle: "F10 - รายละเอียดการเคลื่อนไหว" },
   { key: "F11", label: "สรุปการเคลื่อนไหว", desc: "Move Summary", screenTitle: "F11 - สรุปการเคลื่อนไหวสินค้า" },
@@ -442,8 +440,8 @@ export default function ICQ110CPage() {
       }
       const found = warehouses.find((w) => w.code.toUpperCase() === clean)
       setCriteriaWarehouseName(found ? found.name : "")
-      const targetTab = activeTab || "F5"
-      if (!activeTab) setActiveTab("F5")
+      const targetTab = activeTab || "F4"
+      if (!activeTab) setActiveTab("F4")
       if (shouldFetch) {
         setPage(1)
         fetchInquiryData(targetTab, { warehouseCode: clean })
@@ -516,8 +514,8 @@ export default function ICQ110CPage() {
     if (clean === lastSearchedFrameRef.current) return
     const timer = setTimeout(() => {
       lastSearchedFrameRef.current = clean
-      const targetTab = activeTab || "F6"
-      if (!activeTab && clean) setActiveTab("F6")
+      const targetTab = activeTab || "F4"
+      if (!activeTab && clean) setActiveTab("F4")
       if (activeTab || clean) {
         setPage(1)
         fetchInquiryData(targetTab, { frameNo: clean })
@@ -754,8 +752,8 @@ export default function ICQ110CPage() {
     setFormError("")
     setErrorField(null)
     setIsWarehouseModalOpen(false)
-    const targetTab = activeTab || "F5"
-    if (!activeTab) setActiveTab("F5")
+    const targetTab = activeTab || "F4"
+    if (!activeTab) setActiveTab("F4")
     setPage(1)
     fetchInquiryData(targetTab, { warehouseCode: w.code })
   }
@@ -820,8 +818,8 @@ export default function ICQ110CPage() {
     lastSearchedFrameRef.current = frm
     setCriteriaFrame(frm)
     setIsChassisModalOpen(false)
-    const targetTab = activeTab || "F6"
-    if (!activeTab) setActiveTab("F6")
+    const targetTab = activeTab || "F4"
+    if (!activeTab) setActiveTab("F4")
     setPage(1)
     fetchInquiryData(targetTab, { frameNo: frm })
   }
@@ -848,10 +846,13 @@ export default function ICQ110CPage() {
         handleOpenChassisModal(criteriaFrame)
         return
       }
+      if (e.key === "F5") {
+        e.preventDefault()
+        handleOpenWarehouseModal(criteriaWarehouseCode)
+        return
+      }
       const fMap: Record<string, FKeyType> = {
         F4: "F4",
-        F5: "F5",
-        F6: "F6",
         F9: "F9",
         F10: "F10",
         F11: "F11",
@@ -1169,7 +1170,7 @@ export default function ICQ110CPage() {
               variant="outline"
               className="text-[10px] px-1.5 py-0 bg-emerald-50 text-emerald-700 border-emerald-300 dark:bg-emerald-950/40 dark:text-emerald-400 font-semibold"
             >
-              6 ฟังก์ชันสอบถาม
+              4 ฟังก์ชันสอบถาม
             </Badge>
           </div>
 
@@ -1219,9 +1220,9 @@ export default function ICQ110CPage() {
           </div>
         </div>
 
-        {/* ── 2. Top Ribbon: Interactive Function Keys Cards (6 Balanced Cards in 1 Uniform Row) ── */}
+        {/* ── 2. Top Ribbon: Interactive Function Keys Cards (4 Balanced Cards in 1 Uniform Row) ── */}
         <div className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded shadow-sm p-1.5 shrink-0">
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
             {primaryFKeyTabs.map((t) => {
               const isActive = activeTab === t.key
               return (
@@ -1651,8 +1652,8 @@ export default function ICQ110CPage() {
                     const clean = criteriaFrame.trim().toUpperCase()
                     if (clean !== lastSearchedFrameRef.current) {
                       lastSearchedFrameRef.current = clean
-                      const targetTab = activeTab || "F6"
-                      if (!activeTab && clean) setActiveTab("F6")
+                      const targetTab = activeTab || "F4"
+                      if (!activeTab && clean) setActiveTab("F4")
                       fetchInquiryData(targetTab, { frameNo: clean })
                     }
                   }}
@@ -1661,8 +1662,8 @@ export default function ICQ110CPage() {
                       e.preventDefault()
                       const clean = criteriaFrame.trim().toUpperCase()
                       lastSearchedFrameRef.current = clean
-                      const targetTab = activeTab || "F6"
-                      if (!activeTab && clean) setActiveTab("F6")
+                      const targetTab = activeTab || "F4"
+                      if (!activeTab && clean) setActiveTab("F4")
                       fetchInquiryData(targetTab, { frameNo: clean })
                     }
                   }}
@@ -2129,10 +2130,10 @@ export default function ICQ110CPage() {
                                       type="button"
                                       onClick={(e) => {
                                         e.stopPropagation()
-                                        handleDrillDownChassis(r.chassis_no, "F6")
+                                        handleDrillDownChassis(r.chassis_no, "F4")
                                       }}
                                       className="font-bold text-indigo-700 dark:text-indigo-400 hover:underline cursor-pointer"
-                                      title="คลิกดูสต็อกตามเลขคัสซีนี้ (F6)"
+                                      title="คลิกกรองข้อมูลตามเลขคัสซีนี้"
                                     >
                                       {r.chassis_no}
                                     </button>
@@ -2147,10 +2148,10 @@ export default function ICQ110CPage() {
                                       type="button"
                                       onClick={(e) => {
                                         e.stopPropagation()
-                                        handleDrillDownWarehouse(r.warehouse, r.warehouse_name, "F5")
+                                        handleDrillDownWarehouse(r.warehouse, r.warehouse_name, "F4")
                                       }}
                                       className="font-bold text-blue-700 dark:text-blue-400 hover:underline cursor-pointer"
-                                      title={`คลิกดูสต็อกคลัง ${r.warehouse} (${r.warehouse_name || ""}) ในหน้า F5`}
+                                      title={`คลิกกรองข้อมูลเฉพาะคลัง ${r.warehouse} (${r.warehouse_name || ""})`}
                                     >
                                       {r.warehouse}
                                     </button>
