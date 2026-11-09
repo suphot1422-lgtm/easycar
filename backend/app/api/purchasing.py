@@ -9272,7 +9272,7 @@ def list_apm136_orders(
             LEFT JOIN iszdta."BIKOT3" ot3 ON ot3."ORDOT3" = m3."ORDOM3" AND ot3."SEQOT3" = m3."SEQOM3" AND TRIM(ot3."VNOOT3") = TRIM(m3."VNOOM3")
             LEFT JOIN iszdta."BIKVM1" v ON TRIM(m3."VNOOM3") = TRIM(v."VNOVM1")
             LEFT JOIN iszdta."BIKPM1" p ON TRIM(COALESCE(ot3."PRDOT3", m3."PRDOM3", '')) = TRIM(p."ITNPM1")
-            LEFT JOIN iszdta."BIKOM4" m4 ON m4."RDCOM4" = m3."DCDOM3" AND m4."RDNOM4" = m3."ORDOM3" AND m4."RSEOM4" = m3."SEQOM3" AND m4."CMPOM4" = m3."CMPOM3" AND m4."BRNOM4" = m3."BRNOM3" AND m4."DCDOM4" = '614'
+            LEFT JOIN iszdta."BIKOM4" m4 ON m4."RDCOM4" = m3."DCDOM3" AND m4."RDNOM4" = m3."ORDOM3" AND m4."RSEOM4" = m3."SEQOM3" AND TRIM(m4."CMPOM4") = TRIM(m3."CMPOM3") AND TRIM(m4."BRNOM4") = TRIM(m3."BRNOM3") AND m4."DCDOM4" = '614' AND COALESCE(TRIM(m4."STSOM4"), 'A') != 'I'
             WHERE {where_clause}
         ),
         grouped AS (
@@ -9461,8 +9461,8 @@ def receive_expense_order(
 ):
     """
     Process Goods Receipt for Special Expense / Rust Proofing / Car Wash (AS/400 APM136 SCRN03 / BIKOM4 doc code 614)
+    Delegates to issue_apm136_rv for full 14-table persistence and BIKNB1 running number.
     """
-    # 1. Check PO in BIKOM3
     sql_check = text("""
         SELECT m3.*, ot3."SEROT3", ot3."PRDOT3" as ot3_prd
         FROM iszdta."BIKOM3" m3
@@ -9473,85 +9473,49 @@ def receive_expense_order(
     if not order:
         raise HTTPException(status_code=404, detail=f"ไม่พบรายการสั่งซื้อ PO #{req.po_no} ลำดับ {req.seq_no}")
 
-    receipt_date_int = parse_date_to_yymmdd(req.receipt_date)
-    if not receipt_date_int:
-        receipt_date_int = int(datetime.now().strftime("%y%m%d"))
-
-    invoice_date_int = parse_date_to_yymmdd(req.invoice_date) if req.invoice_date else receipt_date_int
-
-    # 2. Next receipt no for doc code 614
-    sql_max = text("""
-        SELECT COALESCE(MAX("DNOOM4"), 10000) as max_dno
-        FROM iszdta."BIKOM4"
-        WHERE "DCDOM4" = '614'
-    """)
-    max_dno = db.execute(sql_max).scalar() or 10000
-    next_receipt_no = int(max_dno) + 1
-
     chassis_no = (order.get("SEROT3") or order.get("SEROM3") or "").strip()
     prd_code = (order.get("ot3_prd") or order.get("PRDOM3") or "CP105001").strip()
-    vendor_code = (order.get("VNOOM3") or "").strip()
+    vendor_code = (order.get("VNOOM3") or "74194").strip()
     unit_cost = float(order.get("UC1OM3") or 0)
     company_code = (order.get("CMPOM3") or req.company_code or "99").strip()
     branch_code = (order.get("BRNOM3") or req.branch_code or "00").strip()
     department_code = (req.department_code or order.get("DEPOM3") or "01").strip()
 
-    # 3. Insert into BIKOM4
-    sql_insert_m4 = text("""
-        INSERT INTO iszdta."BIKOM4" (
-            "STSOM4", "YAROM4", "CMPOM4", "BRNOM4", "DCDOM4", "DNOOM4", "SEQOM4",
-            "DODOM4", "DEPOM4", "RCDOM4", "RNOOM4", "RSQOM4", "SEROM4", "VNOOM4",
-            "PRDOM4", "QO1OM4", "QR1OM4", "UC1OM4", "AC1OM4", "TWHOM4",
-            "RDCOM4", "RDNOM4", "RSEOM4", "RDTOM4", "DDTOM4", "USROM4"
-        ) VALUES (
-            'A', 26, :cmp, :brn, '614', :receipt_no, 1,
-            :dod, :dep, '502', :inv_no, 1, :ser, :vno,
-            :prd, 1, 1, :uc1, :ac1, :twh,
-            '502', :po_no, :seq_no, :podt, :ddt, 'ADMIN'
-        )
-    """)
-    db.execute(sql_insert_m4, {
-        "cmp": company_code,
-        "brn": branch_code,
-        "receipt_no": next_receipt_no,
-        "dod": receipt_date_int,
-        "dep": department_code,
-        "inv_no": (req.invoice_no or str(req.po_no))[:15],
-        "ser": chassis_no[:20],
-        "vno": vendor_code[:5],
-        "prd": prd_code[:20],
-        "uc1": unit_cost,
-        "ac1": unit_cost,
-        "twh": (req.warehouse_code or "GD1")[:3],
-        "po_no": req.po_no,
-        "seq_no": req.seq_no,
-        "podt": int(order.get("ODTOM3") or receipt_date_int),
-        "ddt": invoice_date_int,
-    })
-
-    # 4. Update BIKOM3
-    sql_update_om3 = text("""
-        UPDATE iszdta."BIKOM3"
-        SET "QR1OM3" = COALESCE("QO1OM3", 1),
-            "RECOM3" = 'R',
-            "RDTOM3" = :rdt
-        WHERE "DCDOM3" = '502' AND "ORDOM3" = :po_no AND "SEQOM3" = :seq_no
-    """)
-    db.execute(sql_update_om3, {
-        "rdt": receipt_date_int,
-        "po_no": req.po_no,
-        "seq_no": req.seq_no,
-    })
-
-    db.commit()
-
+    rv_res = issue_apm136_rv(
+        APM136IssueRvRequest(
+            company_code=company_code,
+            branch_code=branch_code,
+            department_code=department_code,
+            service_type="2" if vendor_code == "74284" else "1",
+            vendor_code=vendor_code,
+            invoice_no=(req.invoice_no or str(req.po_no))[:15],
+            invoice_date=req.invoice_date or req.receipt_date,
+            invoice_amount=unit_cost,
+            vat_amount=round(unit_cost * 0.07, 2),
+            receipt_no=0,
+            receipt_date=req.receipt_date,
+            items=[
+                APM136IssueRvItem(
+                    po_no=req.po_no,
+                    seq_no=req.seq_no,
+                    product_code=prd_code,
+                    chassis_no=chassis_no,
+                    unit_cost=unit_cost,
+                    whs=(req.warehouse_code or "W00")[:3],
+                    doc_code="502",
+                    po_date=int(order.get("ODTOM3") or 0),
+                )
+            ],
+        ),
+        db=db,
+    )
     return {
         "success": True,
-        "receipt_no": next_receipt_no,
+        "receipt_no": rv_res["receipt_no"],
         "po_no": req.po_no,
         "vendor_code": vendor_code,
         "chassis_no": chassis_no,
-        "message": f"บันทึกรับค่าบริการ/พ่นกันสนิม/ล้างรถ เรียบร้อยแล้ว (ใบรับเลขที่ #{next_receipt_no})"
+        "message": rv_res["message"],
     }
 
 
@@ -9561,12 +9525,13 @@ class APM136IssueRvItem(BaseModel):
     po_no: int
     seq_no: int = 1
     product_code: Optional[str] = ""
-    chassis_no: str
+    chassis_no: str = ""
     engine_no: Optional[str] = ""
     unit_cost: float
     whs: Optional[str] = "W00"
     doc_code: Optional[str] = "502"
     po_date: Optional[int] = None
+    note: Optional[str] = ""
 
 
 class APM136IssueRvRequest(BaseModel):
@@ -9578,49 +9543,37 @@ class APM136IssueRvRequest(BaseModel):
     vendor_code: str = "74194"
     invoice_no: str
     invoice_date: str  # DD/MM/YY
-    invoice_amount: float
-    vat_amount: float
-    receipt_no: int
+    invoice_amount: float = 0.0
+    vat_amount: float = 0.0
+    receipt_no: int = 0
     receipt_date: str  # DD/MM/YY
+    due_date: Optional[str] = None
+    credit_term: Optional[int] = 30
+    vat_type: Optional[str] = "2"
+    vat_flag: Optional[str] = "Y"
+    notes: Optional[str] = ""
     period_gl: Optional[str] = None
     items: Optional[List[APM136IssueRvItem]] = None
     selected_orders: Optional[List[APM136IssueRvItem]] = None
+    gl_entries: Optional[List[Dict[str, Any]]] = None
 
 
 @router.get("/apm136/next-receipt-no")
 def get_apm136_next_receipt_no(
     company_code: str = Query("99"),
     branch_code: str = Query("00"),
-    month: int = Query(10),
+    month: int = Query(11),
     year: int = Query(26),
+    receipt_date: Optional[str] = Query(None),
     db: Session = Depends(get_db),
 ):
     """
     Retrieve Next Receipt No for Document Code 614 from iszdta."BIKNB1"
     AS/400 Blueprint: lines 743-750 in APM136.src (KNB1 CHAIN RNB1 / NB1(WI) + 1)
+    Strictly uses _get_next_nb1_number (Rule 28 — no SELECT MAX + 1).
     """
-    col_name = f"N{month:02d}NB1"
-    sql = text(f"""
-        SELECT "{col_name}" as curr_num
-        FROM iszdta."BIKNB1"
-        WHERE "DCDNB1" = '614' 
-          AND TRIM("CMPNB1") = :cmp 
-          AND TRIM("BRNNB1") = :brn 
-          AND "YARNB1" = :yr
-        LIMIT 1
-    """)
-    row = db.execute(sql, {"cmp": company_code.strip(), "brn": branch_code.strip(), "yr": year}).mappings().fetchone()
-    if row and row.get("curr_num") is not None:
-        next_val = int(row["curr_num"]) + 1
-    else:
-        # Fallback to MAX(DNOOM4)
-        sql_fallback = text("""
-            SELECT COALESCE(MAX("DNOOM4"), 100000) as max_dno
-            FROM iszdta."BIKOM4"
-            WHERE "DCDOM4" = '614'
-        """)
-        next_val = int(db.execute(sql_fallback).scalar() or 100000) + 1
-
+    dt_str = receipt_date if receipt_date else f"01/{month:02d}/{year:02d}"
+    next_val, _, _, _ = _get_next_nb1_number(db, company_code.strip(), branch_code.strip(), "614", dt_str)
     return {"success": True, "next_receipt_no": next_val}
 
 
@@ -9635,30 +9588,18 @@ def get_apm136_subfile_orders(
 ):
     """
     Subfile of P/O orders available for R.V. issue (AS/400 APM136 CTL03 / SFL03)
-    Images 4 & 5 blueprint:
-    Columns: S, Purchase No, Date, Product Code, Chassie, Engine, Unit Cost, Whs
-    Filters: DCDOM3 = '502', Company, Branch, Dept, Vendor, not yet received in BIKOM4 doc 614.
+    Matches pending POs in BIKOM3 (DCDOM3 = '502') that have not been received in an active BIKOM4 (DCDOM4 = '614').
     """
-    # Vendor mapping if not provided
     eff_vendor = vendor_code.strip() if vendor_code and vendor_code.strip() else ("74194" if service_type == "1" else "74284")
-
-    # Product code filtering according to Type 1 / 2 (AS/400 lines 720-729)
-    # Only restrict to CP105001/CP105004 or CP120015/CP109829 if vendor is 74194 / 74284
-    if eff_vendor == "74194" or (service_type == "1" and not vendor_code):
-        prod_filter = "('CP105001', 'CP105004')"
-    elif eff_vendor == "74284" or (service_type == "2" and not vendor_code):
-        prod_filter = "('CP120015', 'CP109829')"
-    else:
-        prod_filter = None
 
     where_clauses = [
         "m3.\"DCDOM3\" IN ('502', '503')",
+        "COALESCE(TRIM(m3.\"STSOM3\"), 'A') != 'I'",
         "TRIM(m3.\"CMPOM3\") = :cmp",
         "TRIM(m3.\"BRNOM3\") = :brn",
-        "TRIM(m3.\"VNOOM3\") = :vno",
         "m4.\"DNOOM4\" IS NULL",
         "(m3.\"RECOM3\" IS NULL OR TRIM(m3.\"RECOM3\") != 'R')",
-        "COALESCE(m3.\"UC1OM3\", 0) > 0"
+        "COALESCE(m3.\"UC1OM3\", 0) > 0",
     ]
     params: Dict[str, Any] = {
         "cmp": company_code.strip(),
@@ -9666,8 +9607,12 @@ def get_apm136_subfile_orders(
         "vno": eff_vendor,
     }
 
-    if prod_filter:
-        where_clauses.append(f"TRIM(COALESCE(NULLIF(TRIM(ot3.\"PRDOT3\"), ''), NULLIF(TRIM(m3.\"PRDOM3\"), ''), 'CP105001')) IN {prod_filter}")
+    if eff_vendor == "74194":
+        where_clauses.append("(TRIM(m3.\"VNOOM3\") = :vno OR TRIM(COALESCE(ot3.\"PRDOT3\", m3.\"PRDOM3\", '')) IN ('CP105001', 'CP105004'))")
+    elif eff_vendor == "74284":
+        where_clauses.append("(TRIM(m3.\"VNOOM3\") = :vno OR TRIM(COALESCE(ot3.\"PRDOT3\", m3.\"PRDOM3\", '')) IN ('CP120015', 'CP109829'))")
+    else:
+        where_clauses.append("TRIM(m3.\"VNOOM3\") = :vno")
 
     where_sql = " AND ".join(where_clauses)
 
@@ -9678,21 +9623,29 @@ def get_apm136_subfile_orders(
             TRIM(m3."DCDOM3") as doc_code,
             m3."ODTOM3" as po_date,
             TRIM(COALESCE(NULLIF(TRIM(ot3."PRDOT3"), ''), NULLIF(TRIM(m3."PRDOM3"), ''), 'CP105001')) as product_code,
+            TRIM(COALESCE(p."TN1PM1", '')) as product_name,
             TRIM(COALESCE(NULLIF(TRIM(ot3."SEROT3"), ''), NULLIF(TRIM(m3."SEROM3"), ''), '')) as chassis_no,
             TRIM(COALESCE(sty."SNOSTY", ot3."STYOT3", m3."STYOM3", '')) as engine_no,
+            COALESCE(m3."QO1OM3", 1) as ordered_qty,
+            COALESCE(m3."QR1OM3", m3."QO1OM3", 1) as remaining_qty,
             COALESCE(m3."UC1OM3", 0) as unit_cost,
             TRIM(COALESCE(m3."TWHOM3", 'W00')) as whs,
             TRIM(m3."VNOOM3") as vendor_code,
             TRIM(COALESCE(v."TNMVM1", '')) as vendor_name
         FROM iszdta."BIKOM3" m3
-        LEFT JOIN iszdta."BIKOT3" ot3 ON ot3."ORDOT3" = m3."ORDOM3" AND ot3."SEQOT3" = m3."SEQOM3"
+        LEFT JOIN iszdta."BIKOT3" ot3 ON ot3."ORDOT3" = m3."ORDOM3" AND ot3."SEQOT3" = m3."SEQOM3" AND TRIM(ot3."VNOOT3") = TRIM(m3."VNOOM3")
+        LEFT JOIN iszdta."BIKPM1" p ON TRIM(COALESCE(NULLIF(TRIM(ot3."PRDOT3"), ''), NULLIF(TRIM(m3."PRDOM3"), ''), 'CP105001')) = TRIM(p."ITNPM1")
         LEFT JOIN iszdta."BIKSTY" sty ON TRIM(sty."SERSTY") = TRIM(COALESCE(NULLIF(TRIM(ot3."SEROT3"), ''), NULLIF(TRIM(m3."SEROM3"), ''), ''))
         LEFT JOIN iszdta."BIKVM1" v ON TRIM(m3."VNOOM3") = TRIM(v."VNOVM1")
-        LEFT JOIN iszdta."BIKOM4" m4 ON m4."RDNOM4" = m3."ORDOM3" 
+        LEFT JOIN iszdta."BIKOM4" m4 ON m4."RDCOM4" = m3."DCDOM3"
+                                       AND m4."RDNOM4" = m3."ORDOM3" 
                                        AND m4."RSEOM4" = m3."SEQOM3" 
+                                       AND TRIM(m4."CMPOM4") = TRIM(m3."CMPOM3")
+                                       AND TRIM(m4."BRNOM4") = TRIM(m3."BRNOM3")
                                        AND m4."DCDOM4" = '614'
+                                       AND COALESCE(TRIM(m4."STSOM4"), 'A') != 'I'
         WHERE {where_sql}
-        ORDER BY m3."ORDOM3" ASC, m3."SEQOM3" ASC
+        ORDER BY m3."ODTOM3" DESC, m3."ORDOM3" DESC, m3."SEQOM3" ASC
     """)
 
     rows = db.execute(sql, params).mappings().fetchall()
@@ -9700,15 +9653,7 @@ def get_apm136_subfile_orders(
     for r in rows:
         po_int = int(r["po_no"])
         po_date_int = int(r["po_date"]) if r["po_date"] else 0
-        dt_str = str(po_date_int).zfill(6)
-        # Format as D/MM/YY or DD/MM/YY per AS/400 (e.g. 6/01/26)
-        if len(dt_str) == 6:
-            yy = dt_str[0:2]
-            mm = dt_str[2:4]
-            dd = str(int(dt_str[4:6]))
-            po_date_disp = f"{dd}/{mm}/{yy}"
-        else:
-            po_date_disp = str(po_date_int)
+        po_date_disp = format_as400_date_2digit(po_date_int)
 
         orders.append({
             "po_no": po_int,
@@ -9718,15 +9663,606 @@ def get_apm136_subfile_orders(
             "po_date": po_date_int,
             "po_date_formatted": po_date_disp,
             "product_code": r["product_code"],
+            "product_name": r["product_name"] or "",
             "chassis_no": r["chassis_no"],
             "engine_no": r["engine_no"] or "",
+            "ordered_qty": float(r["ordered_qty"] or 1),
+            "remaining_qty": float(r["remaining_qty"] or 1),
             "unit_cost": float(r["unit_cost"]),
             "whs": r["whs"],
             "vendor_code": r["vendor_code"],
-            "vendor_name": r["vendor_name"]
+            "vendor_name": r["vendor_name"],
         })
 
     return {"success": True, "orders": orders, "count": len(orders)}
+
+
+def _lookup_apm136_gl_accounts(
+    db: Session,
+    cmp_val: str,
+    brn_val: str,
+    vno_val: str,
+    prd_val: str,
+    vte_val: str,
+) -> Dict[str, Any]:
+    """
+    Look up exact G/L accounts for APM136 from GSKPM3 (SCHACT), BIKCDE ('AV'), GSKVM2, and GSKAC1.
+    """
+    pm3_row = db.execute(text("""
+        SELECT TRIM(COALESCE("AGPPM3", '9')) AS agp,
+               TRIM(COALESCE("ASGPM3", '3')) AS asg,
+               TRIM(COALESCE("ATPPM3", '12')) AS atp,
+               TRIM(COALESCE("ARNPM3", '50')) AS arn
+        FROM iszdta."GSKPM3"
+        WHERE TRIM("CMPPM3") = :cmp
+          AND TRIM("BRNPM3") = :brn
+          AND TRIM("TYPPM3") = '5'
+          AND :prd BETWEEN TRIM("FTNPM3") AND TRIM("TTNPM3")
+        LIMIT 1
+    """), {"cmp": cmp_val, "brn": brn_val, "prd": prd_val or "CP105001"}).mappings().first()
+
+    if not pm3_row:
+        exp_agp, exp_asg, exp_atp, exp_arn = "9", "3", "12", "50"
+    else:
+        exp_agp = (pm3_row["agp"] or "9")[:1]
+        exp_asg = (pm3_row["asg"] or "3")[:1]
+        exp_atp = (pm3_row["atp"] or "12")[:2]
+        exp_arn = (pm3_row["arn"] or "50")[:2]
+
+    exp_ac1 = db.execute(text("""
+        SELECT TRIM(COALESCE("TNMAC1", '')) AS tnm
+        FROM iszdta."GSKAC1"
+        WHERE TRIM("CMPAC1") = :cmp AND TRIM("AGPAC1") = :agp AND TRIM("ASGAC1") = :asg
+          AND TRIM("ATPAC1") = :atp AND TRIM("ARNAC1") = :arn
+        LIMIT 1
+    """), {"cmp": cmp_val, "agp": exp_agp, "asg": exp_asg, "atp": exp_atp, "arn": exp_arn}).mappings().first()
+    exp_name = (exp_ac1["tnm"] if exp_ac1 and exp_ac1["tnm"] else "ของแถมรถใหม่-จากร้านนอก")[:40]
+
+    if str(vte_val or "2").strip() in ("2", "0"):
+        vat_agp, vat_asg, vat_atp, vat_arn = "0", "9", "30", "00"
+        vat_name = "ภาษีมูลค่าเพิ่ม-ซื้อที่ยังไม่ครบกำหนด"
+    else:
+        vat_agp, vat_asg, vat_atp, vat_arn = "5", "4", "10", "00"
+        vat_name = "ภาษีซื้อ"
+
+    vm2_row = db.execute(text("""
+        SELECT TRIM(COALESCE("AGPVM2", '5')) AS agp,
+               TRIM(COALESCE("ASGVM2", '3')) AS asg,
+               TRIM(COALESCE("ATPVM2", '56')) AS atp,
+               TRIM(COALESCE("ARNVM2", '00')) AS arn
+        FROM iszdta."GSKVM2"
+        WHERE TRIM("CMPVM2") = :cmp
+          AND TRIM("BRNVM2") = :brn
+          AND :vno BETWEEN TRIM("VN1VM2") AND TRIM("VN2VM2")
+        LIMIT 1
+    """), {"cmp": cmp_val, "brn": brn_val, "vno": vno_val}).mappings().first()
+
+    if vm2_row:
+        ap_agp = (vm2_row["agp"] or "5")[:1]
+        ap_asg = (vm2_row["asg"] or "3")[:1]
+        ap_atp = (vm2_row["atp"] or "56")[:2]
+        ap_arn = (vm2_row["arn"] or "00")[:2]
+    else:
+        ap_agp, ap_asg, ap_atp, ap_arn = "5", "3", "56", "00"
+
+    ap_ac1 = db.execute(text("""
+        SELECT TRIM(COALESCE("TNMAC1", '')) AS tnm
+        FROM iszdta."GSKAC1"
+        WHERE TRIM("CMPAC1") = :cmp AND TRIM("AGPAC1") = :agp AND TRIM("ASGAC1") = :asg
+          AND TRIM("ATPAC1") = :atp AND TRIM("ARNAC1") = :arn
+        LIMIT 1
+    """), {"cmp": cmp_val, "agp": ap_agp, "asg": ap_asg, "atp": ap_atp, "arn": ap_arn}).mappings().first()
+    ap_name = (ap_ac1["tnm"] if ap_ac1 and ap_ac1["tnm"] else "เจ้าหนี้อื่น ๆ-ค่าใช้จ่ายในการขาย")[:40]
+
+    return {
+        "exp": {"agp": exp_agp, "asg": exp_asg, "atp": exp_atp, "arn": exp_arn, "code": f"{exp_agp}-{exp_asg}-{exp_atp}-{exp_arn}", "name": exp_name},
+        "vat": {"agp": vat_agp, "asg": vat_asg, "atp": vat_atp, "arn": vat_arn, "code": f"{vat_agp}-{vat_asg}-{vat_atp}-{vat_arn}", "name": vat_name},
+        "ap": {"agp": ap_agp, "asg": ap_asg, "atp": ap_atp, "arn": ap_arn, "code": f"{ap_agp}-{ap_asg}-{ap_atp}-{ap_arn}", "name": ap_name},
+    }
+
+
+def _sync_apm136_all_tables(
+    db: Session,
+    cmp_val: str,
+    brn_val: str,
+    dep_val: str,
+    vno_val: str,
+    rno_val: str,
+    rv_num: int,
+    rec_year: int,
+    rec_month: int,
+    receipt_date_int: int,
+    invoice_date_int: int,
+    due_date_int: int,
+    crt_val: int,
+    vat_flag_str: str,
+    vte_val: str,
+    before_vat: float,
+    vat_val: float,
+    net_val: float,
+    notes_str: str,
+    order_items: List[Dict[str, Any]],
+    gl_entries: Optional[List[Dict[str, Any]]] = None,
+):
+    """
+    Full 14-table persistence for APM136 per AS/400 APM136.src:
+    BIKOM4, BIKOM3, BIKOT3, BIKPT1, BIKIT1, BIKIM1..4, BIKYM1, BIKYM3, BIKPV1, GSKGT1, GSKGMM.
+    """
+    _reverse_im1_for_receipt(db=db, cmp_val=cmp_val, dcd_val="614", rv_num=rv_num)
+
+    db.execute(text("""
+        DELETE FROM iszdta."BIKPT1"
+        WHERE TRIM("CMPPT1") = :cmp AND TRIM("DCDPT1") = '614' AND "DNOPT1" = :dno
+    """), {"cmp": cmp_val, "dno": rv_num})
+
+    db.execute(text("""
+        DELETE FROM iszdta."BIKIM2"
+        WHERE TRIM("CMPIM2") = :cmp AND TRIM("DCDIM2") = '614' AND "DNOIM2" = :dno
+    """), {"cmp": cmp_val, "dno": rv_num})
+
+    db.execute(text("""
+        DELETE FROM iszdta."BIKIM4"
+        WHERE TRIM("CMPIM4") = :cmp AND TRIM("DCDIM4") = '614' AND "DNOIM4" = :dno
+    """), {"cmp": cmp_val, "dno": rv_num})
+
+    db.execute(text("""
+        DELETE FROM iszdta."BIKIT1"
+        WHERE TRIM("CMPIT1") = :cmp AND TRIM("DCDIT1") = '614' AND "DNOIT1" = :dno
+    """), {"cmp": cmp_val, "dno": rv_num})
+
+    first_prd = (order_items[0].get("product_code") or "CP105001").strip()[:20] if order_items else "CP105001"
+    first_ser = (order_items[0].get("chassis_no") or "").strip()[:20] if order_items else ""
+    first_po = int(order_items[0].get("po_no") or 0) if order_items else 0
+    accts = _lookup_apm136_gl_accounts(db, cmp_val, brn_val, vno_val, first_prd, vte_val)
+
+    sql_ins_pt1 = text("""
+        INSERT INTO iszdta."BIKPT1" (
+            "STSPT1", "YARPT1", "CMPPT1", "BRNPT1", "DCDPT1", "DNOPT1", "SEQPT1",
+            "DODPT1", "DEPPT1", "RCDPT1", "RNOPT1", "RSQPT1", "RDVPT1", "RATPT1",
+            "SERPT1", "VNOPT1", "VTPPT1", "AGPPT1", "ASGPT1", "ATPPT1", "ARNPT1",
+            "ORTPT1", "SDTPT1", "CRTPT1", "TTPPT1", "RDCPT1", "RDNPT1", "RSEPT1",
+            "RDTPT1", "DDTPT1", "SHPPT1", "SBNPT1", "PRDPT1", "COLPT1", "PURPT1",
+            "STKPT1", "QTPPT1", "PUPPT1", "QO1PT1", "QO2PT1", "QR1PT1", "QR2PT1",
+            "CYTPT1", "CYRPT1", "UC1PT1", "UC2PT1", "AC1PT1", "AC2PT1", "AT1PT1",
+            "AT2PT1", "MOVPT1", "FWHPT1", "TWHPT1", "NTEPT1", "VATPT1", "VTEPT1",
+            "VPCPT1", "VAMPT1", "PRTPT1", "ABBPT1", "USRPT1"
+        ) VALUES (
+            'A', :yar, :cmp, :brn, '614', :dno, :seq,
+            :dod, :dep, '602', :rno, :seq, :rdv, :rat,
+            :ser, :vno, :vtp, :agp, :asg, :atp, :arn,
+            'P', :rdv, :crt, 'C', :rdc, :rdn, :rse,
+            :rdt, :ddt, :brn, :dep, :prd, '', 'B',
+            'B', '1', 'Y', 1, 0, 1, 0,
+            'BHT', 1.0, :uc1, 0.0, :ac1, 0.0, :ac1,
+            0.0, '11', :whs, :whs, :nte, :vat_flag, :vte,
+            7.0, :vam, 'N', 'REV', 'ADMIN'
+        )
+    """)
+
+    sql_ins_it1 = text("""
+        INSERT INTO iszdta."BIKIT1" (
+            "STSIT1", "CMPIT1", "BRNIT1", "DCDIT1", "DNOIT1", "SEQIT1",
+            "IDTIT1", "RCDIT1", "RNOIT1", "RSQIT1", "RDCIT1", "RDNIT1", "RDSIT1",
+            "RDDIT1", "RATIT1", "DEPIT1", "ITNIT1", "COLIT1", "SERIT1", "MOVIT1",
+            "DESIT1", "FWHIT1", "TWHIT1", "STKIT1", "QT1IT1", "QT2IT1", "CYTIT1",
+            "CYRIT1", "CC1IT1", "CC2IT1", "CT1IT1", "CT2IT1", "AT1IT1", "AT2IT1",
+            "UC1IT1", "UC2IT1", "UP1IT1", "UP2IT1", "RORIT1", "ORDIT1", "VNOIT1",
+            "VCRIT1", "VATIT1", "VPCIT1", "VAMIT1", "ABBIT1", "LOTIT1"
+        ) VALUES (
+            'A', :cmp, :brn, '614', :dno, :seq,
+            :idt, '602', :dno, :seq, '602', :rno, :seq,
+            :rdd, :rat, :dep, :prd, '', :ser, '11',
+            :des, :whs, :whs, 'B', 1, 0, 'BHT',
+            1.0, :uc1, 0.0, :uc1, 0.0, :uc1, 0.0,
+            :uc1, 0.0, 0.0, 0.0, :ord, :ord, :vno,
+            :crt, :vat_flag, 7.0, :vam, 'REV', 0
+        )
+    """)
+
+    for idx, itm in enumerate(order_items, start=1):
+        u1 = float(itm.get("unit_cost") or 0.0)
+        prd_str = (itm.get("product_code") or "CP105001").strip()[:20]
+        ser_str = (itm.get("chassis_no") or "").strip()[:20]
+        wh_str = (itm.get("whs") or "W00").strip()[:3]
+        po_no_int = int(itm.get("po_no") or 0)
+        po_seq_int = int(itm.get("seq_no") or 1)
+        po_dt_int = int(itm.get("po_date") or receipt_date_int)
+        doc_code_str = (itm.get("doc_code") or "502").strip()[:3]
+        item_accts = _lookup_apm136_gl_accounts(db, cmp_val, brn_val, vno_val, prd_str, vte_val)
+
+        db.execute(sql_ins_pt1, {
+            "yar": rec_year,
+            "cmp": cmp_val,
+            "brn": brn_val,
+            "dno": rv_num,
+            "seq": idx,
+            "dod": receipt_date_int,
+            "dep": dep_val,
+            "rno": rno_val,
+            "rdv": invoice_date_int,
+            "rat": round(net_val, 2),
+            "ser": ser_str,
+            "vno": vno_val,
+            "vtp": vte_val[:2],
+            "agp": item_accts["exp"]["agp"],
+            "asg": item_accts["exp"]["asg"],
+            "atp": item_accts["exp"]["atp"],
+            "arn": item_accts["exp"]["arn"],
+            "crt": crt_val,
+            "rdc": doc_code_str,
+            "rdn": po_no_int,
+            "rse": po_seq_int,
+            "rdt": po_dt_int,
+            "ddt": due_date_int,
+            "prd": prd_str,
+            "uc1": round(u1, 2),
+            "ac1": round(u1, 2),
+            "whs": wh_str,
+            "nte": notes_str[:25],
+            "vat_flag": vat_flag_str,
+            "vte": vte_val[:1],
+            "vam": round(vat_val, 2),
+        })
+
+        db.execute(sql_ins_it1, {
+            "cmp": cmp_val,
+            "brn": brn_val,
+            "dno": rv_num,
+            "seq": idx,
+            "idt": receipt_date_int,
+            "rno": rno_val,
+            "rdd": invoice_date_int,
+            "rat": round(net_val, 2),
+            "dep": dep_val,
+            "prd": prd_str,
+            "ser": ser_str,
+            "des": notes_str[:25],
+            "whs": wh_str,
+            "uc1": round(u1, 2),
+            "ord": str(po_no_int)[:10],
+            "vno": vno_val,
+            "crt": crt_val,
+            "vat_flag": vat_flag_str,
+            "vam": round(vat_val, 2),
+        })
+
+        pm1_row = db.execute(text("""
+            SELECT COALESCE(TRIM("STKPM1"), 'N') AS stk,
+                   TRIM(COALESCE("ITCPM1", '')) AS itc,
+                   TRIM(COALESCE("BRDPM1", '')) AS brd,
+                   TRIM(COALESCE("SRSPM1", '')) AS srs
+            FROM iszdta."BIKPM1"
+            WHERE TRIM("ITNPM1") = :prd
+            LIMIT 1
+        """), {"prd": prd_str}).mappings().first()
+
+        if pm1_row and pm1_row["stk"] == "Y":
+            _upsert_im1_stock_row(
+                db=db,
+                cmp_val=cmp_val,
+                prd=prd_str,
+                col="",
+                ser=ser_str,
+                wh=wh_str,
+                q1=1.0,
+                q2=0.0,
+                wl1_amt=round(u1, 2),
+                wl2_amt=0.0,
+                itc=(pm1_row["itc"] or "")[:4],
+                brd=(pm1_row["brd"] or "")[:3],
+                srs=(pm1_row["srs"] or "")[:3],
+                cdt_num=invoice_date_int,
+            )
+
+    # Upsert BIKYM1 (UPDYM1)
+    dno_str = str(rv_num)
+    dno_pad = str(rv_num).zfill(6)
+    db.execute(text("""
+        DELETE FROM iszdta."BIKYM1"
+        WHERE TRIM("CMPYM1") = :cmp
+          AND TRIM("DCDYM1") = '602'
+          AND (
+              TRIM(COALESCE("INVYM1", '')) IN (:dno_str, :dno_pad)
+              OR (TRIM("VNOYM1") = :vno AND TRIM("DNOYM1") = :dno AND COALESCE(TRIM("STSYM1"), 'A') = 'I')
+          )
+    """), {"cmp": cmp_val, "vno": vno_val, "dno": rno_val, "dno_str": dno_str, "dno_pad": dno_pad})
+
+    rt3_app_amt = float(db.execute(text("""
+        SELECT COALESCE(SUM(COALESCE("AMTRT3", 0) + COALESCE("CATRT3", 0)), 0)
+        FROM iszdta."BIKRT3"
+        WHERE "DCDRT3" = '171'
+          AND COALESCE(TRIM("STSRT3"), 'A') = 'A'
+          AND TRIM("CMPRT3") = :cmp
+          AND TRIM("VNORT3") = :vno
+          AND TRIM("RDNRT3") = :dno
+    """), {"cmp": cmp_val, "vno": vno_val, "dno": rno_val}).scalar() or 0.0)
+
+    ym2_paid_amt = float(db.execute(text("""
+        SELECT COALESCE(SUM(COALESCE("AMTYM2", 0)), 0)
+        FROM iszdta."BIKYM2"
+        WHERE "DCDYM2" IN ('171', '253', '254')
+          AND COALESCE(TRIM("STSYM2"), 'A') = 'A'
+          AND TRIM("CMPYM2") = :cmp
+          AND TRIM("VNOYM2") = :vno
+          AND TRIM("RDNYM2") = :dno
+    """), {"cmp": cmp_val, "vno": vno_val, "dno": rno_val}).scalar() or 0.0)
+
+    amt_val = round(net_val, 2)
+    bal_val = round(max(0.0, amt_val - ym2_paid_amt), 2)
+    avb_val = round(max(0.0, min(bal_val, amt_val - rt3_app_amt)), 2)
+
+    db.execute(text("""
+        INSERT INTO iszdta."BIKYM1" (
+            "STSYM1", "YARYM1", "VNOYM1", "CMPYM1", "BRNYM1", "IDTYM1",
+            "DCDYM1", "DNOYM1", "SEQYM1", "DEPYM1", "PRTYM1", "PRCYM1",
+            "CQPYM1", "CQSYM1", "ATPYM1", "CYTYM1", "CYRYM1",
+            "ACYYM1", "BALYM1", "BCYYM1", "AMTYM1", "AVCYM1", "AVBYM1",
+            "VTPYM1", "RDTYM1", "CRTYM1", "NTEYM1", "POYM1", "DDTYM1",
+            "INVYM1", "ITPYM1", "ABBYM1", "SERYM1"
+        ) VALUES (
+            'A', :yar, :vno, :cmp, :brn, :idt,
+            '602', :dno, 0, :dep, 'N', ' ',
+            'N', ' ', 'D', 'BHT', 1.0,
+            :amt, :bal, :bal, :amt, :avb, :avb,
+            :vtp, :rdt, :crt, :nte, :po, :ddt,
+            :inv, '2', 'REV', :ser
+        )
+    """), {
+        "yar": rec_year,
+        "vno": vno_val,
+        "cmp": cmp_val,
+        "brn": brn_val,
+        "idt": invoice_date_int,
+        "dno": rno_val,
+        "dep": dep_val,
+        "amt": amt_val,
+        "bal": bal_val,
+        "avb": avb_val,
+        "vtp": vte_val[:2],
+        "rdt": receipt_date_int,
+        "crt": crt_val,
+        "nte": notes_str[:25],
+        "po": first_po,
+        "ddt": due_date_int,
+        "inv": dno_pad,
+        "ser": first_ser,
+    })
+
+    # Upsert BIKPV1 (UPDPV1) & BIKYM3 (UPDYM3)
+    rcd_pv1 = "600" if str(vte_val).strip() in ("2", "0") else "602"
+    vte_pv1 = "0" if str(vte_val).strip() in ("2", "0") else "1"
+    db.execute(text("""
+        DELETE FROM iszdta."BIKPV1"
+        WHERE TRIM("CMPPV1") = :cmp
+          AND ("RDNPV1" = :dno OR (TRIM("VNOPV1") = :vno AND TRIM("RNOPV1") = :rno AND COALESCE(TRIM("STSPV1"), 'A') = 'I'))
+    """), {"cmp": cmp_val, "dno": rv_num, "vno": vno_val, "rno": rno_val})
+
+    vm1_info = db.execute(text("""
+        SELECT TRIM(COALESCE("TNMVM1", '')) AS tnm,
+               TRIM(COALESCE("REGVM1", '')) AS reg,
+               TRIM(COALESCE("AREVM1", '')) AS are
+        FROM iszdta."BIKVM1"
+        WHERE TRIM("VNOVM1") = :vno
+        LIMIT 1
+    """), {"vno": vno_val}).mappings().first()
+    vendor_name_str = (vm1_info["tnm"] if vm1_info else "")[:40]
+    reg_pv1 = (vm1_info["reg"] if vm1_info else "")[:1]
+    are_pv1 = (vm1_info["are"] if vm1_info else "")[:1]
+
+    db.execute(text("""
+        INSERT INTO iszdta."BIKPV1" (
+            "STSPV1", "YARPV1", "CMPPV1", "BRNPV1", "DEPPV1",
+            "RCDPV1", "RNOPV1", "RSQPV1", "RDVPV1", "SERPV1",
+            "VNOPV1", "REGPV1", "AREPV1", "SUBPV1", "AMPPV1",
+            "VTPPV1", "AGPPV1", "ASGPV1", "ATPPV1", "ARNPV1",
+            "TNMPV1", "ORTPV1", "CPSPV1", "SDTPV1", "CRTPV1",
+            "TTPPV1", "RDCPV1", "RDNPV1", "RSEPV1", "RDTPV1",
+            "DDTPV1", "SHPPV1", "SBNPV1", "PRDPV1", "COLPV1",
+            "CYTPV1", "CYRPV1", "AC1PV1", "AC2PV1", "AT1PV1",
+            "AT2PV1", "VATPV1", "VTEPV1", "VPCPV1", "VAMPV1",
+            "VDNPV1", "VUPPV1", "VTMPV1", "PRTPV1", "ABBPV1",
+            "VPRPV1"
+        ) VALUES (
+            'A', :yar, :cmp, :brn, :dep,
+            :rcd, :rno, 1, :rdv, :ser,
+            :vno, :reg, :are, ' ', ' ',
+            :vte, :agp, :asg, :atp, :arn,
+            :tnm, 'P', ' ', :rdv, :crt,
+            'C', '404', :dno, 1, :rdt,
+            :ddt, :brn, :dep, :prd, '',
+            'BHT', 1.0, :bvat, 0.0, :bvat,
+            0.0, :vat_flag, :vte, 7.0, :vam,
+            0, 'N', 0, 'N', 'REV',
+            0
+        )
+    """), {
+        "yar": rec_year,
+        "cmp": cmp_val,
+        "brn": brn_val,
+        "dep": dep_val,
+        "rcd": rcd_pv1,
+        "rno": rno_val,
+        "rdv": invoice_date_int,
+        "ser": first_ser,
+        "vno": vno_val,
+        "reg": reg_pv1,
+        "are": are_pv1,
+        "vte": vte_pv1,
+        "agp": accts["exp"]["agp"],
+        "asg": accts["exp"]["asg"],
+        "atp": accts["exp"]["atp"],
+        "arn": accts["exp"]["arn"],
+        "tnm": accts["exp"]["name"],
+        "crt": crt_val,
+        "dno": rv_num,
+        "rdt": receipt_date_int,
+        "ddt": due_date_int,
+        "prd": first_prd,
+        "bvat": round(before_vat, 2),
+        "vat_flag": vat_flag_str,
+        "vam": round(vat_val, 2),
+    })
+
+    ym3_exists = db.execute(text("""
+        SELECT 1 FROM iszdta."BIKYM3" WHERE TRIM("VNOYM3") = :vno LIMIT 1
+    """), {"vno": vno_val}).first()
+    if ym3_exists:
+        db.execute(text("""
+            UPDATE iszdta."BIKYM3"
+            SET "MINYM3" = COALESCE("MINYM3", 0) + :amt
+            WHERE TRIM("VNOYM3") = :vno
+        """), {"vno": vno_val, "amt": round(net_val, 2)})
+    else:
+        db.execute(text("""
+            INSERT INTO iszdta."BIKYM3" ("STSYM3", "CMPYM3", "VNOYM3", "MINYM3")
+            VALUES ('A', :cmp, :vno, :amt)
+        """), {"cmp": cmp_val, "vno": vno_val, "amt": round(net_val, 2)})
+
+    # Upsert GSKGT1 & GSKGMM (UPDGT1..UPDGT4 in Book '404')
+    db.execute(text("""
+        DELETE FROM iszdta."GSKGT1"
+        WHERE TRIM("CMPGT1") = :cmp AND TRIM("DCDGT1") = '404' AND "DNOGT1" = :dno
+    """), {"cmp": cmp_val, "dno": rv_num})
+
+    pfx = f"{brn_val}{dep_val}"[:6]
+    chassis_or_item = (first_ser if first_ser else first_prd)[:10]
+    nar = f"INV.{rno_val[:15]:<15},{chassis_or_item:<10},{(vendor_name_str or vno_val)[:20]}"[:60]
+
+    entries_to_save = []
+    if gl_entries and len(gl_entries) > 0:
+        for idx, entry in enumerate(gl_entries, start=1):
+            acc_raw = (entry.get("account_code") or "0-0-00-00").replace(" ", "").split("-")
+            agp = acc_raw[0][:1] if len(acc_raw) > 0 else "0"
+            asg = acc_raw[1][:1] if len(acc_raw) > 1 else "0"
+            atp = acc_raw[2][:2] if len(acc_raw) > 2 else "00"
+            arn = acc_raw[3][:3] if len(acc_raw) > 3 else "00"
+            deb = float(entry.get("debit") or 0.0)
+            crd = float(entry.get("credit") or 0.0)
+            dcr = "D" if deb > 0 else "C"
+            amt = deb if deb > 0 else crd
+            acc_str = entry.get("account_code") or ""
+            is_vat = "Y" if ("5-4-10-00" in acc_str or "0-9-30-00" in acc_str) else "N"
+            epfx = (entry.get("prefix_code") or pfx).replace("-", "").strip()[:6]
+            enar = (entry.get("description") or nar)[:60]
+            entries_to_save.append({
+                "seq": idx, "agp": agp, "asg": asg, "atp": atp, "arn": arn,
+                "dcr": dcr, "amt": amt, "vat": is_vat, "pfx": epfx, "nar": enar,
+            })
+    else:
+        entries_to_save.append({
+            "seq": 1,
+            "agp": accts["exp"]["agp"],
+            "asg": accts["exp"]["asg"],
+            "atp": accts["exp"]["atp"],
+            "arn": accts["exp"]["arn"],
+            "dcr": "D",
+            "amt": round(before_vat, 2),
+            "vat": "N",
+            "pfx": pfx,
+            "nar": nar,
+        })
+        if vat_val > 0:
+            entries_to_save.append({
+                "seq": 2,
+                "agp": accts["vat"]["agp"],
+                "asg": accts["vat"]["asg"],
+                "atp": accts["vat"]["atp"],
+                "arn": accts["vat"]["arn"],
+                "dcr": "D",
+                "amt": round(vat_val, 2),
+                "vat": "Y",
+                "pfx": f"{brn_val}01"[:6],
+                "nar": nar,
+            })
+            entries_to_save.append({
+                "seq": 3,
+                "agp": accts["ap"]["agp"],
+                "asg": accts["ap"]["asg"],
+                "atp": accts["ap"]["atp"],
+                "arn": accts["ap"]["arn"],
+                "dcr": "C",
+                "amt": round(net_val, 2),
+                "vat": "N",
+                "pfx": f"{brn_val}00"[:6],
+                "nar": nar,
+            })
+        else:
+            entries_to_save.append({
+                "seq": 2,
+                "agp": accts["ap"]["agp"],
+                "asg": accts["ap"]["asg"],
+                "atp": accts["ap"]["atp"],
+                "arn": accts["ap"]["arn"],
+                "dcr": "C",
+                "amt": round(net_val, 2),
+                "vat": "N",
+                "pfx": f"{brn_val}00"[:6],
+                "nar": nar,
+            })
+
+    today_num = int(datetime.now().strftime("%y%m%d"))
+    time_num = int(datetime.now().strftime("%H%M%S"))
+    sql_ins_gt1 = text("""
+        INSERT INTO iszdta."GSKGT1" (
+            "STSGT1", "YARGT1", "CMPGT1", "BRNGT1", "PRDGT1",
+            "DCDGT1", "DNOGT1", "SEQGT1", "BATGT1", "DDTGT1",
+            "NARGT1", "RVCGT1", "RCDGT1", "RNOGT1", "RSQGT1",
+            "RDTGT1", "PFXGT1", "AGPGT1", "ASGGT1", "ATPGT1",
+            "ARNGT1", "DCRGT1", "AMTGT1", "CHQGT1", "BNOGT1",
+            "VATGT1", "LNKGT1", "USRGT1", "UDTGT1", "TIMGT1"
+        ) VALUES (
+            'A', :yar, :cmp, :brn, :prd,
+            '404', :dno, :seq, :bat, :ddt,
+            :nar, :rvc, '602', :rno, :seq,
+            :rdt, :pfx, :agp, :asg, :atp,
+            :arn, :dcr, :amt, ' ', 0,
+            :vat, :lnk, 'ADMIN', :udt, :tim
+        )
+    """)
+    for entry in entries_to_save:
+        db.execute(sql_ins_gt1, {
+            "yar": rec_year,
+            "cmp": cmp_val,
+            "brn": brn_val,
+            "prd": rec_month,
+            "dno": rv_num,
+            "seq": entry["seq"],
+            "bat": round(net_val, 2),
+            "ddt": receipt_date_int,
+            "nar": entry["nar"],
+            "rvc": vno_val,
+            "rno": rno_val,
+            "rdt": receipt_date_int,
+            "pfx": entry["pfx"],
+            "agp": entry["agp"],
+            "asg": entry["asg"],
+            "atp": entry["atp"],
+            "arn": entry["arn"],
+            "dcr": entry["dcr"],
+            "amt": round(entry["amt"], 2),
+            "vat": entry["vat"],
+            "lnk": "1" if entry["vat"] == "Y" else "N",
+            "udt": today_num,
+            "tim": time_num,
+        })
+
+    _insert_gmm_mirror_entries(
+        db=db,
+        cmp_val=cmp_val,
+        brn_val=brn_val,
+        year_val=rec_year,
+        month_val=rec_month,
+        gl_dcd="404",
+        rv_num=rv_num,
+        net_val=net_val,
+        rec_date_num=receipt_date_int,
+        vno_val=vno_val,
+        rcd_val="602",
+        rno_val=rno_val,
+        today_num=today_num,
+        time_num=time_num,
+        entries_to_save=entries_to_save,
+    )
 
 
 @router.post("/apm136/issue-rv")
@@ -9735,80 +10271,161 @@ def issue_apm136_rv(
     db: Session = Depends(get_db),
 ):
     """
-    Process Batch Goods Receipt Issue for Special Expense (AS/400 APM136 SCRN03 / BIKOM4 doc code 614)
-    Inserts into BIKOM4 with DCDOM4 = '614', updates BIKOM3, and increments BIKNB1 running number.
+    Process Batch Goods Receipt Issue for Special Expense (AS/400 APM136 SCRN03 / BIKOM4 doc code 614).
+    Persists all 14 AS/400 tables: BIKNB1, BIKOM4, BIKOM3, BIKOT3, BIKPT1, BIKIT1, BIKIM1..4, BIKYM1, BIKYM3, BIKPV1, GSKGT1, GSKGMM.
     """
     order_items = req.items or req.selected_orders or []
     if not order_items or len(order_items) == 0:
         raise HTTPException(status_code=400, detail="กรุณาเลือกรายการใบสั่งซื้ออย่างน้อย 1 รายการ")
+
+    if not req.invoice_no or not req.invoice_no.strip():
+        raise HTTPException(status_code=400, detail="กรุณาระบุเลขที่ใบส่งของ / ใบกำกับภาษีของผู้จำหน่าย")
 
     receipt_date_int = parse_date_to_yymmdd(req.receipt_date)
     if not receipt_date_int:
         receipt_date_int = int(datetime.now().strftime("%y%m%d"))
 
     invoice_date_int = parse_date_to_yymmdd(req.invoice_date) if req.invoice_date else receipt_date_int
+    due_date_int = parse_date_to_yymmdd(req.due_date) if req.due_date else invoice_date_int
     dept = (req.department_code or req.dept_code or "01").strip()[:2]
+    cmp_val = req.company_code.strip()[:2]
+    brn_val = req.branch_code.strip()[:2]
+    vno_val = req.vendor_code.strip()[:5]
+    inv_no_val = req.invoice_no.strip()[:15]
+    crt_val = int(req.credit_term or 30)
+    vte_val = (req.vat_type or "2").strip()[:1]
+    vat_flag_str = (req.vat_flag or "Y").strip()[:1]
+    notes_str = (req.notes or "").strip()[:25]
 
-    # Calculate month and year for BIKNB1
-    rd_str = str(receipt_date_int).zfill(6)
-    rec_year = int(rd_str[0:2])
-    rec_month = int(rd_str[2:4])
+    next_nb_num, rec_month, rec_year, col_name = _get_next_nb1_number(
+        db, cmp_val, brn_val, "614", req.receipt_date
+    )
+    rv_num = req.receipt_no if (req.receipt_no and req.receipt_no > 0) else next_nb_num
 
-    # Insert into BIKOM4 for each selected item
+    # Duplicate invoice validation per APM136.src RTN002 (lines 824-841)
+    dup_chk = _check_duplicate_vendor_invoice(
+        db=db,
+        company_code=cmp_val,
+        vendor_code=vno_val,
+        invoice_no=inv_no_val,
+        year_val=rec_year,
+        exclude_receipt_no=None,
+    )
+    if dup_chk["is_duplicate"]:
+        raise HTTPException(status_code=400, detail=dup_chk["message"])
+
+    total_cost = 0.0
+    normalized_items = []
     for idx, itm in enumerate(order_items, start=1):
         po_dt = int(itm.po_date) if itm.po_date else receipt_date_int
         doc_code = (itm.doc_code or "502").strip()[:3]
+        uc1 = float(itm.unit_cost or 0.0)
+        total_cost += uc1
+
         sql_insert_m4 = text("""
             INSERT INTO iszdta."BIKOM4" (
                 "STSOM4", "YAROM4", "CMPOM4", "BRNOM4", "DCDOM4", "DNOOM4", "SEQOM4",
-                "DODOM4", "DEPOM4", "RCDOM4", "RNOOM4", "RSQOM4", "SEROM4", "VNOOM4",
-                "PRDOM4", "QO1OM4", "QR1OM4", "UC1OM4", "AC1OM4", "TWHOM4",
-                "RDCOM4", "RDNOM4", "RSEOM4", "RDTOM4", "DDTOM4", "USROM4"
+                "DODOM4", "DEPOM4", "RCDOM4", "RNOOM4", "RSQOM4", "RDVOM4", "SEROM4",
+                "VNOOM4", "VTPOM4", "ORTOM4", "SDTOM4", "CRTOM4", "TTPOM4", "RDCOM4",
+                "RDNOM4", "RSEOM4", "RDTOM4", "DDTOM4", "PRDOM4", "COLOM4", "PUROM4",
+                "STKOM4", "QTPOM4", "QO1OM4", "QO2OM4", "QR1OM4", "QR2OM4", "CYTOM4",
+                "CYROM4", "UC1OM4", "UC2OM4", "AC1OM4", "AC2OM4", "AT1OM4", "AT2OM4",
+                "MOVOM4", "FWHOM4", "TWHOM4", "NTEOM4", "PRTOM4", "ABBOM4", "USROM4"
             ) VALUES (
                 'A', :yr, :cmp, :brn, '614', :receipt_no, :seq,
-                :dod, :dep, :dcd, :inv_no, 1, :ser, :vno,
-                :prd, 1, 1, :uc1, :ac1, :twh,
-                :dcd, :po_no, :po_seq, :podt, :ddt, 'ADMIN'
+                :dod, :dep, '602', :inv_no, :seq, :rdv, :ser,
+                :vno, :vtp, 'P', :rdv, :crt, 'C', :dcd,
+                :po_no, :po_seq, :podt, :ddt, :prd, '', 'B',
+                'B', '1', 1, 0, 1, 0, 'BHT',
+                1.0, :uc1, 0.0, :ac1, 0.0, :ac1, 0.0,
+                '11', :twh, :twh, :nte, 'N', 'REV', 'ADMIN'
             )
         """)
         db.execute(sql_insert_m4, {
             "yr": rec_year,
-            "cmp": req.company_code.strip()[:2],
-            "brn": req.branch_code.strip()[:2],
-            "receipt_no": req.receipt_no,
+            "cmp": cmp_val,
+            "brn": brn_val,
+            "receipt_no": rv_num,
             "seq": idx,
             "dod": receipt_date_int,
             "dep": dept,
+            "inv_no": inv_no_val,
+            "rdv": invoice_date_int,
+            "ser": (itm.chassis_no or "").strip()[:20],
+            "vno": vno_val,
+            "vtp": vte_val[:2],
+            "crt": crt_val,
             "dcd": doc_code,
-            "inv_no": req.invoice_no.strip()[:15],
-            "ser": itm.chassis_no.strip()[:20],
-            "vno": req.vendor_code.strip()[:5],
-            "prd": (itm.product_code or "").strip()[:20],
-            "uc1": itm.unit_cost,
-            "ac1": itm.unit_cost,
-            "twh": (itm.whs or "W00").strip()[:3],
             "po_no": itm.po_no,
             "po_seq": itm.seq_no,
             "podt": po_dt,
-            "ddt": invoice_date_int,
+            "ddt": due_date_int,
+            "prd": (itm.product_code or "CP105001").strip()[:20],
+            "uc1": round(uc1, 2),
+            "ac1": round(uc1, 2),
+            "twh": (itm.whs or "W00").strip()[:3],
+            "nte": (itm.note or notes_str)[:25],
         })
 
-        # Update BIKOM3
-        sql_update_om3 = text("""
+        # Update BIKOM3 & BIKOT3 per UPDOM3 (lines 3277-3287)
+        db.execute(text("""
             UPDATE iszdta."BIKOM3"
-            SET "QR1OM3" = COALESCE("QO1OM3", 1),
+            SET "QR1OM3" = 0,
+                "PRCOM3" = 'P',
                 "RECOM3" = 'R',
                 "RDTOM3" = :rdt
-            WHERE "ORDOM3" = :po_no AND "SEQOM3" = :seq_no
-        """)
-        db.execute(sql_update_om3, {
-            "rdt": receipt_date_int,
+            WHERE "ORDOM3" = :po_no AND "SEQOM3" = :seq_no AND TRIM("CMPOM3") = :cmp
+        """), {"rdt": receipt_date_int, "po_no": itm.po_no, "seq_no": itm.seq_no, "cmp": cmp_val})
+
+        db.execute(text("""
+            UPDATE iszdta."BIKOT3"
+            SET "QR1OT3" = 0
+            WHERE "ORDOT3" = :po_no AND "SEQOT3" = :seq_no AND TRIM("CMPOT3") = :cmp
+        """), {"po_no": itm.po_no, "seq_no": itm.seq_no, "cmp": cmp_val})
+
+        normalized_items.append({
             "po_no": itm.po_no,
             "seq_no": itm.seq_no,
+            "doc_code": doc_code,
+            "po_date": po_dt,
+            "product_code": (itm.product_code or "CP105001").strip()[:20],
+            "chassis_no": (itm.chassis_no or "").strip()[:20],
+            "engine_no": (itm.engine_no or "").strip()[:20],
+            "unit_cost": uc1,
+            "whs": (itm.whs or "W00").strip()[:3],
         })
 
+    before_vat = round(total_cost, 2)
+    vat_val = round(float(req.vat_amount) if (req.vat_amount and req.vat_amount > 0) else round(before_vat * 0.07, 2), 2)
+    if vat_flag_str == "N":
+        vat_val = 0.0
+    net_val = round(before_vat + vat_val, 2)
+
+    _sync_apm136_all_tables(
+        db=db,
+        cmp_val=cmp_val,
+        brn_val=brn_val,
+        dep_val=dept,
+        vno_val=vno_val,
+        rno_val=inv_no_val,
+        rv_num=rv_num,
+        rec_year=rec_year,
+        rec_month=rec_month,
+        receipt_date_int=receipt_date_int,
+        invoice_date_int=invoice_date_int,
+        due_date_int=due_date_int,
+        crt_val=crt_val,
+        vat_flag_str=vat_flag_str,
+        vte_val=vte_val,
+        before_vat=before_vat,
+        vat_val=vat_val,
+        net_val=net_val,
+        notes_str=notes_str,
+        order_items=normalized_items,
+        gl_entries=req.gl_entries,
+    )
+
     # Update BIKNB1 running number
-    col_name = f"N{rec_month:02d}NB1"
     sql_upd_nb1 = text(f"""
         UPDATE iszdta."BIKNB1"
         SET "{col_name}" = :receipt_no
@@ -9818,9 +10435,9 @@ def issue_apm136_rv(
           AND "YARNB1" = :yr
     """)
     db.execute(sql_upd_nb1, {
-        "receipt_no": req.receipt_no,
-        "cmp": req.company_code.strip()[:2],
-        "brn": req.branch_code.strip()[:2],
+        "receipt_no": rv_num,
+        "cmp": cmp_val,
+        "brn": brn_val,
         "yr": rec_year,
     })
 
@@ -9828,10 +10445,13 @@ def issue_apm136_rv(
 
     return {
         "success": True,
-        "receipt_no": req.receipt_no,
+        "receipt_no": rv_num,
         "item_count": len(order_items),
-        "invoice_no": req.invoice_no,
-        "message": f"ออกใบรับของค่าพ่นกันสนิม/ล้างรถ เรียบร้อยแล้ว (เลขที่ใบรับ #{req.receipt_no})"
+        "invoice_no": inv_no_val,
+        "total_cost": before_vat,
+        "vat_amount": vat_val,
+        "net_amount": net_val,
+        "message": f"ออกใบรับของค่าพ่นกันสนิม/ล้างรถ เรียบร้อยแล้ว (เลขที่ใบรับ #{rv_num})",
     }
 
 
@@ -9844,10 +10464,13 @@ def reprint_apm136_receipt(
     db: Session = Depends(get_db),
 ):
     """
-    Reprint Receipt Voucher for Document Code 614 (AS/400 APM136 F5 function)
+    Reprint / Get Receipt Voucher Detail for Document Code 614 (AS/400 APM136)
+    Includes lock status (BIKYM1 / BIKPV1) and saved G/L distribution rows from GSKGT1.
     """
     sql = text("""
         SELECT 
+            COALESCE(TRIM(m4."STSOM4"), 'A') as status,
+            m4."YAROM4" as fiscal_year,
             m4."DNOOM4" as receipt_no,
             m4."SEQOM4" as seq_no,
             m4."DODOM4" as receipt_date,
@@ -9855,10 +10478,17 @@ def reprint_apm136_receipt(
             TRIM(m4."BRNOM4") as branch_code,
             TRIM(m4."DEPOM4") as department_code,
             TRIM(m4."RNOOM4") as invoice_no,
-            m4."DDTOM4" as invoice_date,
+            COALESCE(NULLIF(m4."RDVOM4", 0), m4."DDTOM4", m4."DODOM4") as invoice_date,
+            COALESCE(NULLIF(m4."DDTOM4", 0), m4."DODOM4") as due_date,
+            COALESCE(m4."CRTOM4", 30) as credit_term,
+            TRIM(COALESCE(m4."VTPOM4", '2')) as vat_type,
+            TRIM(COALESCE(m4."NTEOM4", '')) as notes,
+            TRIM(COALESCE(m4."USROM4", 'ADMIN')) as created_by,
             TRIM(m4."VNOOM4") as vendor_code,
             TRIM(COALESCE(v."TNMVM1", '')) as vendor_name,
+            TRIM(COALESCE(m4."RDCOM4", '502')) as po_doc_code,
             m4."RDNOM4" as po_no,
+            COALESCE(m4."RSEOM4", 1) as po_seq_no,
             m4."RDTOM4" as po_date,
             TRIM(m4."PRDOM4") as product_code,
             TRIM(COALESCE(p."TN1PM1", '')) as product_name,
@@ -9887,9 +10517,12 @@ def reprint_apm136_receipt(
         total_cost += c
         po_num = int(r["po_no"]) if r["po_no"] else 0
         items.append({
-            "seq_no": int(r["seq_no"]),
+            "seq_no": int(r["po_seq_no"] or r["seq_no"] or 1),
+            "line_seq": int(r["seq_no"]),
+            "doc_code": r["po_doc_code"] or "502",
             "po_no": po_num,
             "po_no_display": f"{po_num:06d}" if po_num > 0 else "-",
+            "po_date": int(r["po_date"] or 0),
             "po_date_formatted": format_as400_date_2digit(r["po_date"]),
             "product_code": r["product_code"],
             "product_name": r["product_name"],
@@ -9899,11 +10532,106 @@ def reprint_apm136_receipt(
             "whs": r["whs"],
         })
 
-    vat_amt = round(total_cost * 0.07, 2)
-    net_amt = total_cost + vat_amt
+    # Check BIKPT1 / BIKPV1 for saved VAT amount & type
+    pv1_row = db.execute(text("""
+        SELECT COALESCE("VAMPV1", 0) AS vam,
+               TRIM(COALESCE("VTEPV1", '0')) AS vte,
+               TRIM(COALESCE("VATPV1", 'Y')) AS vat_flag,
+               TRIM(COALESCE("VUPPV1", 'N')) AS vup
+        FROM iszdta."BIKPV1"
+        WHERE TRIM("CMPPV1") = :cmp AND "RDNPV1" = :dno AND COALESCE(TRIM("STSPV1"), 'A') != 'I'
+        LIMIT 1
+    """), {"cmp": company_code.strip()[:2], "dno": receipt_no}).mappings().first()
+
+    vat_flag = pv1_row["vat_flag"] if pv1_row else "Y"
+    vte_type = ("2" if pv1_row["vte"] == "0" else "1") if pv1_row else (first.get("vat_type") or "2")
+    vat_amt = float(pv1_row["vam"]) if (pv1_row and float(pv1_row["vam"] or 0) > 0) else (0.0 if vat_flag == "N" else round(total_cost * 0.07, 2))
+    net_amt = round(total_cost + vat_amt, 2)
+
+    # Check A/P lock status in BIKYM1
+    vno_val = (first.get("vendor_code") or "").strip()
+    rno_val = (first.get("invoice_no") or "").strip()
+    doc_status = first.get("status") or "A"
+    is_editable = (doc_status != "I")
+    is_cancellable = (doc_status != "I")
+    ap_status = "OPEN"
+    lock_reason = ""
+
+    ym1_row = db.execute(text("""
+        SELECT COALESCE("AMTYM1", 0) AS amt, COALESCE("BALYM1", 0) AS bal, COALESCE("AVBYM1", 0) AS avb
+        FROM iszdta."BIKYM1"
+        WHERE TRIM("CMPYM1") = :cmp AND TRIM("VNOYM1") = :vno AND TRIM("DNOYM1") = :rno
+          AND COALESCE(TRIM("STSYM1"), 'A') != 'I'
+        ORDER BY "IDTYM1" DESC LIMIT 1
+    """), {"cmp": company_code.strip()[:2], "vno": vno_val, "rno": rno_val}).mappings().first()
+
+    if ym1_row:
+        amt_y = float(ym1_row["amt"] or 0)
+        bal_y = float(ym1_row["bal"] or 0)
+        avb_y = float(ym1_row["avb"] or 0)
+        if amt_y > 0 and (abs(amt_y - bal_y) > 0.01 or abs(amt_y - avb_y) > 0.01):
+            is_editable = False
+            is_cancellable = False
+            ap_status = "PAID_OR_APPROVED"
+            lock_reason = "ตั้งเบิกอนุมัติจ่ายหรือตัดจ่ายชำระหนี้แล้ว"
+
+    if pv1_row and pv1_row["vup"] == "Y":
+        is_editable = False
+        is_cancellable = False
+        lock_reason = "ยื่นภาษีซื้อแล้ว"
+
+    # Fetch G/L entries from GSKGT1 (Book 404)
+    gl_rows = db.execute(text("""
+        SELECT g."SEQGT1" as seq_no,
+               TRIM(COALESCE(g."PFXGT1", '')) as prefix_code,
+               TRIM(COALESCE(g."AGPGT1", '')) as agp,
+               TRIM(COALESCE(g."ASGGT1", '')) as asg,
+               TRIM(COALESCE(g."ATPGT1", '')) as atp,
+               TRIM(COALESCE(g."ARNGT1", '')) as arn,
+               TRIM(COALESCE(g."DCRGT1", 'D')) as dcr,
+               COALESCE(g."AMTGT1", 0) as amt,
+               TRIM(COALESCE(g."NARGT1", '')) as nar,
+               COALESCE(TRIM(g."STSGT1"), 'A') as status,
+               TRIM(COALESCE(ac."TNMAC1", '')) as account_name
+        FROM iszdta."GSKGT1" g
+        LEFT JOIN iszdta."GSKAC1" ac
+          ON TRIM(ac."CMPAC1") = TRIM(g."CMPGT1")
+         AND TRIM(ac."AGPAC1") = TRIM(g."AGPGT1")
+         AND TRIM(ac."ASGAC1") = TRIM(g."ASGGT1")
+         AND TRIM(ac."ATPAC1") = TRIM(g."ATPGT1")
+         AND TRIM(ac."ARNAC1") = TRIM(g."ARNGT1")
+        WHERE TRIM(g."CMPGT1") = :cmp
+          AND TRIM(g."DCDGT1") = '404'
+          AND g."DNOGT1" = :dno
+        ORDER BY g."SEQGT1" ASC
+    """), {"cmp": company_code.strip()[:2], "dno": receipt_no}).mappings().fetchall()
+
+    gl_entries = []
+    for gr in gl_rows:
+        pfx_raw = gr["prefix_code"] or "0001"
+        pfx_fmt = f"{pfx_raw[:2]}-{pfx_raw[2:4]}" if len(pfx_raw) >= 4 and "-" not in pfx_raw else pfx_raw
+        acc_code = f"{gr['agp']}-{gr['asg']}-{gr['atp']}-{gr['arn']}"
+        amt_g = float(gr["amt"] or 0.0)
+        gl_entries.append({
+            "seq_no": int(gr["seq_no"]),
+            "rc_no": int(gr["seq_no"]),
+            "sq_no": 1,
+            "prefix_code": pfx_fmt,
+            "account_code": acc_code,
+            "account_name": gr["account_name"] or gr["nar"],
+            "description": gr["nar"],
+            "debit": amt_g if gr["dcr"] == "D" else 0.0,
+            "credit": amt_g if gr["dcr"] == "C" else 0.0,
+            "status": "ยกเลิก" if gr["status"] == "I" else "ปกติ",
+        })
 
     return {
         "success": True,
+        "status": doc_status,
+        "is_editable": is_editable,
+        "is_cancellable": is_cancellable,
+        "ap_status": ap_status,
+        "lock_reason": lock_reason,
         "receipt_no": receipt_no,
         "receipt_date_formatted": format_as400_date_2digit(first.get("receipt_date")),
         "company_code": first.get("company_code"),
@@ -9913,21 +10641,36 @@ def reprint_apm136_receipt(
         "vendor_name": first.get("vendor_name"),
         "invoice_no": first.get("invoice_no"),
         "invoice_date_formatted": format_as400_date_2digit(first.get("invoice_date")),
-        "total_cost": total_cost,
-        "vat_amount": vat_amt,
-        "net_amount": net_amt,
+        "due_date_formatted": format_as400_date_2digit(first.get("due_date")),
+        "credit_term": int(first.get("credit_term") or 30),
+        "vat_type": vte_type,
+        "vat_flag": vat_flag,
+        "notes": first.get("notes") or "",
+        "created_by": first.get("created_by") or "ADMIN",
+        "total_cost": round(total_cost, 2),
+        "vat_amount": round(vat_amt, 2),
+        "net_amount": round(net_amt, 2),
         "items": items,
+        "gl_entries": gl_entries,
     }
 
 
 class APM136UpdateReceiptRequest(BaseModel):
     company_code: str = "99"
     branch_code: str = "00"
+    department_code: Optional[str] = "01"
+    vendor_code: Optional[str] = None
     invoice_no: Optional[str] = None
     invoice_date: Optional[str] = None
     receipt_date: Optional[str] = None
+    due_date: Optional[str] = None
+    credit_term: Optional[int] = 30
+    vat_type: Optional[str] = "2"
+    vat_flag: Optional[str] = "Y"
+    vat_amount: Optional[float] = None
     notes: Optional[str] = None
     items: Optional[List[Dict[str, Any]]] = None
+    gl_entries: Optional[List[Dict[str, Any]]] = None
 
 
 @router.put("/apm136/receipts/{receipt_no}")
@@ -9937,142 +10680,380 @@ def update_apm136_receipt(
     db: Session = Depends(get_db),
 ):
     """
-    Update receipt details in BIKOM4 and sync line items
+    Update receipt details in BIKOM4 and re-synchronize all 14 AS/400 tables
+    (BIKOM4, BIKOM3, BIKOT3, BIKPT1, BIKIT1, BIKIM1..4, BIKYM1, BIKYM3, BIKPV1, GSKGT1, GSKGMM).
     """
     cmp = req.company_code.strip()[:2]
     brn = req.branch_code.strip()[:2]
-    updates = []
-    params = {"receipt_no": receipt_no, "cmp": cmp}
-    inv_no = req.invoice_no.strip()[:15] if req.invoice_no is not None else None
-    if inv_no is not None:
-        updates.append('"RNOOM4" = :inv_no')
-        params["inv_no"] = inv_no
 
-    invoice_date_int = None
-    if req.invoice_date:
-        d_int = parse_date_to_yymmdd(req.invoice_date)
-        if d_int:
-            updates.append('"DDTOM4" = :ddt')
-            params["ddt"] = d_int
-            invoice_date_int = d_int
+    existing_rows = db.execute(text("""
+        SELECT "STSOM4" as sts, "RDNOM4" as po_no, COALESCE("RSEOM4", 1) as seq_no, "SEQOM4" as seq,
+               "DODOM4" as dod, "RDVOM4" as rdv, "DDTOM4" as ddt, "CRTOM4" as crt,
+               "DEPOM4" as dep, "VNOOM4" as vno, "YAROM4" as yr, "RNOOM4" as inv_no,
+               "PRDOM4" as prd, "SEROM4" as ser, "UC1OM4" as uc1, "TWHOM4" as whs,
+               "RDCOM4" as doc_code, "RDTOM4" as po_date, "NTEOM4" as nte, "VTPOM4" as vtp
+        FROM iszdta."BIKOM4"
+        WHERE "DCDOM4" = '614' AND "DNOOM4" = :receipt_no AND TRIM("CMPOM4") = :cmp
+        ORDER BY "SEQOM4" ASC
+    """), {"receipt_no": receipt_no, "cmp": cmp}).mappings().fetchall()
 
-    receipt_date_int = None
-    if req.receipt_date:
-        r_int = parse_date_to_yymmdd(req.receipt_date)
-        if r_int:
-            updates.append('"DODOM4" = :dod')
-            params["dod"] = r_int
-            receipt_date_int = r_int
+    if not existing_rows:
+        raise HTTPException(status_code=404, detail=f"ไม่พบใบรับสินค้าเลขที่ #{receipt_no}")
 
-    if updates:
-        sql = f"""
-            UPDATE iszdta."BIKOM4"
-            SET {', '.join(updates)}
-            WHERE "DCDOM4" = '614' AND "DNOOM4" = :receipt_no AND TRIM("CMPOM4") = :cmp
-        """
-        db.execute(text(sql), params)
+    if any((r["sts"] or "").strip() == "I" for r in existing_rows):
+        raise HTTPException(status_code=400, detail=f"ใบรับสินค้า #{receipt_no} ถูกยกเลิกไปแล้ว ไม่สามารถแก้ไขได้")
 
-    # Line item synchronization if items is provided
-    if req.items is not None:
-        existing_sql = text("""
-            SELECT "RDNOM4" as po_no, "RSEOM4" as seq_no, "SEQOM4" as seq, "DODOM4" as dod, "DEPOM4" as dep, "VNOOM4" as vno, "YAROM4" as yr, "RNOOM4" as inv_no
-            FROM iszdta."BIKOM4"
-            WHERE "DCDOM4" = '614' AND "DNOOM4" = :receipt_no AND TRIM("CMPOM4") = :cmp
-        """)
-        existing_rows = db.execute(existing_sql, {"receipt_no": receipt_no, "cmp": cmp}).mappings().fetchall()
+    base_row = existing_rows[0]
+    base_vno = (req.vendor_code or base_row["vno"] or "74194").strip()[:5]
+    old_inv_no = (base_row["inv_no"] or "").strip()[:15]
+    new_inv_no = (req.invoice_no.strip()[:15] if req.invoice_no is not None else old_inv_no)
 
-        existing_keys = {(int(r["po_no"]), int(r["seq_no"])) for r in existing_rows if r["po_no"] is not None}
-        new_keys = {(int(itm["po_no"]), int(itm.get("seq_no", 1))) for itm in req.items if itm.get("po_no")}
+    # Check if locked in BIKYM1
+    ym_chk = db.execute(text("""
+        SELECT COALESCE("AMTYM1", 0) AS amt, COALESCE("BALYM1", 0) AS bal, COALESCE("AVBYM1", 0) AS avb
+        FROM iszdta."BIKYM1"
+        WHERE TRIM("CMPYM1") = :cmp AND TRIM("VNOYM1") = :vno AND TRIM("DNOYM1") = :rno
+          AND COALESCE(TRIM("STSYM1"), 'A') != 'I'
+        ORDER BY "IDTYM1" DESC LIMIT 1
+    """), {"cmp": cmp, "vno": base_vno, "rno": old_inv_no}).mappings().first()
+    if ym_chk and (abs(float(ym_chk["amt"]) - float(ym_chk["bal"])) > 0.01 or abs(float(ym_chk["amt"]) - float(ym_chk["avb"])) > 0.01):
+        raise HTTPException(
+            status_code=400,
+            detail=f"ไม่สามารถแก้ไขใบรับสินค้า #{receipt_no} ได้ เนื่องจากถูกนำไปตั้งเบิกอนุมัติจ่ายหรือตัดจ่ายชำระหนี้แล้ว",
+        )
 
-        # Deleted items: in existing but not in new
-        deleted_keys = existing_keys - new_keys
-        for po_no, seq_no in deleted_keys:
-            db.execute(text("""
-                DELETE FROM iszdta."BIKOM4"
-                WHERE "DCDOM4" = '614' AND "DNOOM4" = :receipt_no AND TRIM("CMPOM4") = :cmp
-                  AND "RDNOM4" = :po_no AND "RSEOM4" = :seq_no
-            """), {"receipt_no": receipt_no, "cmp": cmp, "po_no": po_no, "seq_no": seq_no})
+    base_dod = parse_date_to_yymmdd(req.receipt_date) if req.receipt_date else int(base_row["dod"] or int(datetime.now().strftime("%y%m%d")))
+    base_rdv = parse_date_to_yymmdd(req.invoice_date) if req.invoice_date else int(base_row["rdv"] or base_row["ddt"] or base_dod)
+    base_ddt = parse_date_to_yymmdd(req.due_date) if req.due_date else int(base_row["ddt"] or base_rdv)
+    base_crt = int(req.credit_term if req.credit_term is not None else (base_row["crt"] or 30))
+    base_dep = (req.department_code or base_row["dep"] or "01").strip()[:2]
+    base_nte = (req.notes if req.notes is not None else (base_row["nte"] or "")).strip()[:25]
+    vte_val = (req.vat_type or base_row["vtp"] or "2").strip()[:1]
+    vat_flag_str = (req.vat_flag or "Y").strip()[:1]
 
-            db.execute(text("""
-                UPDATE iszdta."BIKOM3"
-                SET "QR1OM3" = 0, "RECOM3" = NULL, "RDTOM3" = 0
-                WHERE "ORDOM3" = :po_no AND "SEQOM3" = :seq_no
-            """), {"po_no": po_no, "seq_no": seq_no})
+    rd_str = str(base_dod).zfill(6)
+    rec_year = int(rd_str[0:2])
+    rec_month = int(rd_str[2:4])
 
-        # Added items: in new but not in existing
-        added_items = [itm for itm in req.items if (int(itm.get("po_no", 0)), int(itm.get("seq_no", 1))) not in existing_keys]
+    # Duplicate invoice check excluding this receipt
+    dup_chk = _check_duplicate_vendor_invoice(
+        db=db,
+        company_code=cmp,
+        vendor_code=base_vno,
+        invoice_no=new_inv_no,
+        year_val=rec_year,
+        exclude_receipt_no=receipt_no,
+    )
+    if dup_chk["is_duplicate"]:
+        raise HTTPException(status_code=400, detail=dup_chk["message"])
 
-        base_dod = receipt_date_int or (existing_rows[0]["dod"] if existing_rows else int(datetime.now().strftime("%y%m%d")))
-        base_dep = (existing_rows[0]["dep"] if existing_rows else "01").strip()[:2]
-        base_vno = (existing_rows[0]["vno"] if existing_rows else "").strip()[:5]
-        base_yr = existing_rows[0]["yr"] if existing_rows else int(str(base_dod).zfill(6)[:2])
-        base_ddt = invoice_date_int or base_dod
-        base_inv = inv_no or (existing_rows[0]["inv_no"].strip() if existing_rows and existing_rows[0]["inv_no"] else "")
-
-        max_seq_res = db.execute(text("""
-            SELECT COALESCE(MAX("SEQOM4"), 0) as max_seq
-            FROM iszdta."BIKOM4"
-            WHERE "DCDOM4" = '614' AND "DNOOM4" = :receipt_no AND TRIM("CMPOM4") = :cmp
-        """), {"receipt_no": receipt_no, "cmp": cmp}).scalar() or 0
-
-        next_seq = max_seq_res + 1
-        for itm in added_items:
-            po_no = int(itm["po_no"])
-            seq_no = int(itm.get("seq_no", 1))
-            po_dt = int(itm["po_date"]) if itm.get("po_date") else base_dod
-            doc_code = (itm.get("doc_code") or "502").strip()[:3]
-            vno = (itm.get("vendor_code") or base_vno).strip()[:5]
-
-            sql_insert_m4 = text("""
-                INSERT INTO iszdta."BIKOM4" (
-                    "STSOM4", "YAROM4", "CMPOM4", "BRNOM4", "DCDOM4", "DNOOM4", "SEQOM4",
-                    "DODOM4", "DEPOM4", "RCDOM4", "RNOOM4", "RSQOM4", "SEROM4", "VNOOM4",
-                    "PRDOM4", "QO1OM4", "QR1OM4", "UC1OM4", "AC1OM4", "TWHOM4",
-                    "RDCOM4", "RDNOM4", "RSEOM4", "RDTOM4", "DDTOM4", "USROM4"
-                ) VALUES (
-                    'A', :yr, :cmp, :brn, '614', :receipt_no, :seq,
-                    :dod, :dep, :dcd, :inv_no, 1, :ser, :vno,
-                    :prd, 1, 1, :uc1, :ac1, :twh,
-                    :dcd, :po_no, :po_seq, :podt, :ddt, 'ADMIN'
-                )
-            """)
-            db.execute(sql_insert_m4, {
-                "yr": base_yr,
-                "cmp": cmp,
-                "brn": brn,
-                "receipt_no": receipt_no,
-                "seq": next_seq,
-                "dod": base_dod,
-                "dep": base_dep,
-                "dcd": doc_code,
-                "inv_no": base_inv[:15],
-                "ser": (itm.get("chassis_no") or "").strip()[:20],
-                "vno": vno,
-                "prd": (itm.get("product_code") or "").strip()[:20],
-                "uc1": float(itm.get("unit_cost", 0)),
-                "ac1": float(itm.get("unit_cost", 0)),
-                "twh": (itm.get("whs") or "W00").strip()[:3],
-                "po_no": po_no,
-                "po_seq": seq_no,
-                "podt": po_dt,
-                "ddt": base_ddt,
-            })
-            next_seq += 1
-
+    # Restore previous BIKOM3 & BIKOT3 quantities before applying new items
+    for r in existing_rows:
+        if r["po_no"]:
             db.execute(text("""
                 UPDATE iszdta."BIKOM3"
                 SET "QR1OM3" = COALESCE("QO1OM3", 1),
-                    "RECOM3" = 'R',
-                    "RDTOM3" = :rdt
-                WHERE "ORDOM3" = :po_no AND "SEQOM3" = :seq_no
-            """), {
-                "rdt": base_dod,
-                "po_no": po_no,
-                "seq_no": seq_no,
-            })
+                    "PRCOM3" = '',
+                    "RECOM3" = NULL,
+                    "RDTOM3" = 0
+                WHERE "ORDOM3" = :po_no AND "SEQOM3" = :seq_no AND TRIM("CMPOM3") = :cmp
+            """), {"po_no": int(r["po_no"]), "seq_no": int(r["seq_no"] or 1), "cmp": cmp})
+            db.execute(text("""
+                UPDATE iszdta."BIKOT3"
+                SET "QR1OT3" = COALESCE("QO1OT3", 1)
+                WHERE "ORDOT3" = :po_no AND "SEQOT3" = :seq_no AND TRIM("CMPOT3") = :cmp
+            """), {"po_no": int(r["po_no"]), "seq_no": int(r["seq_no"] or 1), "cmp": cmp})
+
+    db.execute(text("""
+        DELETE FROM iszdta."BIKOM4"
+        WHERE "DCDOM4" = '614' AND "DNOOM4" = :receipt_no AND TRIM("CMPOM4") = :cmp
+    """), {"receipt_no": receipt_no, "cmp": cmp})
+
+    items_source = req.items if req.items is not None else [
+        {
+            "po_no": int(r["po_no"] or 0),
+            "seq_no": int(r["seq_no"] or 1),
+            "doc_code": (r["doc_code"] or "502").strip(),
+            "po_date": int(r["po_date"] or base_dod),
+            "product_code": (r["prd"] or "CP105001").strip(),
+            "chassis_no": (r["ser"] or "").strip(),
+            "unit_cost": float(r["uc1"] or 0.0),
+            "whs": (r["whs"] or "W00").strip(),
+        }
+        for r in existing_rows
+    ]
+
+    total_cost = 0.0
+    normalized_items = []
+    for idx, itm in enumerate(items_source, start=1):
+        po_no = int(itm.get("po_no") or 0)
+        seq_no = int(itm.get("seq_no") or 1)
+        po_dt = int(itm.get("po_date") or base_dod)
+        doc_code = (itm.get("doc_code") or "502").strip()[:3]
+        uc1 = float(itm.get("unit_cost") or 0.0)
+        prd_str = (itm.get("product_code") or "CP105001").strip()[:20]
+        ser_str = (itm.get("chassis_no") or "").strip()[:20]
+        wh_str = (itm.get("whs") or "W00").strip()[:3]
+        total_cost += uc1
+
+        db.execute(text("""
+            INSERT INTO iszdta."BIKOM4" (
+                "STSOM4", "YAROM4", "CMPOM4", "BRNOM4", "DCDOM4", "DNOOM4", "SEQOM4",
+                "DODOM4", "DEPOM4", "RCDOM4", "RNOOM4", "RSQOM4", "RDVOM4", "SEROM4",
+                "VNOOM4", "VTPOM4", "ORTOM4", "SDTOM4", "CRTOM4", "TTPOM4", "RDCOM4",
+                "RDNOM4", "RSEOM4", "RDTOM4", "DDTOM4", "PRDOM4", "COLOM4", "PUROM4",
+                "STKOM4", "QTPOM4", "QO1OM4", "QO2OM4", "QR1OM4", "QR2OM4", "CYTOM4",
+                "CYROM4", "UC1OM4", "UC2OM4", "AC1OM4", "AC2OM4", "AT1OM4", "AT2OM4",
+                "MOVOM4", "FWHOM4", "TWHOM4", "NTEOM4", "PRTOM4", "ABBOM4", "USROM4"
+            ) VALUES (
+                'A', :yr, :cmp, :brn, '614', :receipt_no, :seq,
+                :dod, :dep, '602', :inv_no, :seq, :rdv, :ser,
+                :vno, :vtp, 'P', :rdv, :crt, 'C', :dcd,
+                :po_no, :po_seq, :podt, :ddt, :prd, '', 'B',
+                'B', '1', 1, 0, 1, 0, 'BHT',
+                1.0, :uc1, 0.0, :ac1, 0.0, :ac1, 0.0,
+                '11', :twh, :twh, :nte, 'N', 'REV', 'ADMIN'
+            )
+        """), {
+            "yr": rec_year,
+            "cmp": cmp,
+            "brn": brn,
+            "receipt_no": receipt_no,
+            "seq": idx,
+            "dod": base_dod,
+            "dep": base_dep,
+            "inv_no": new_inv_no,
+            "rdv": base_rdv,
+            "ser": ser_str,
+            "vno": base_vno,
+            "vtp": vte_val[:2],
+            "crt": base_crt,
+            "dcd": doc_code,
+            "po_no": po_no,
+            "po_seq": seq_no,
+            "podt": po_dt,
+            "ddt": base_ddt,
+            "prd": prd_str,
+            "uc1": round(uc1, 2),
+            "ac1": round(uc1, 2),
+            "twh": wh_str,
+            "nte": base_nte,
+        })
+
+        db.execute(text("""
+            UPDATE iszdta."BIKOM3"
+            SET "QR1OM3" = 0,
+                "PRCOM3" = 'P',
+                "RECOM3" = 'R',
+                "RDTOM3" = :rdt
+            WHERE "ORDOM3" = :po_no AND "SEQOM3" = :seq_no AND TRIM("CMPOM3") = :cmp
+        """), {"rdt": base_dod, "po_no": po_no, "seq_no": seq_no, "cmp": cmp})
+
+        db.execute(text("""
+            UPDATE iszdta."BIKOT3"
+            SET "QR1OT3" = 0
+            WHERE "ORDOT3" = :po_no AND "SEQOT3" = :seq_no AND TRIM("CMPOT3") = :cmp
+        """), {"po_no": po_no, "seq_no": seq_no, "cmp": cmp})
+
+        normalized_items.append({
+            "po_no": po_no,
+            "seq_no": seq_no,
+            "doc_code": doc_code,
+            "po_date": po_dt,
+            "product_code": prd_str,
+            "chassis_no": ser_str,
+            "unit_cost": uc1,
+            "whs": wh_str,
+        })
+
+    before_vat = round(total_cost, 2)
+    vat_val = round(float(req.vat_amount) if (req.vat_amount is not None and req.vat_amount >= 0) else round(before_vat * 0.07, 2), 2)
+    if vat_flag_str == "N":
+        vat_val = 0.0
+    net_val = round(before_vat + vat_val, 2)
+
+    # If invoice_no changed, remove old BIKYM1 row for this receipt
+    if old_inv_no and old_inv_no != new_inv_no:
+        db.execute(text("""
+            DELETE FROM iszdta."BIKYM1"
+            WHERE TRIM("CMPYM1") = :cmp AND TRIM("VNOYM1") = :vno AND TRIM("DNOYM1") = :old_inv
+        """), {"cmp": cmp, "vno": base_vno, "old_inv": old_inv_no})
+
+    _sync_apm136_all_tables(
+        db=db,
+        cmp_val=cmp,
+        brn_val=brn,
+        dep_val=base_dep,
+        vno_val=base_vno,
+        rno_val=new_inv_no,
+        rv_num=receipt_no,
+        rec_year=rec_year,
+        rec_month=rec_month,
+        receipt_date_int=base_dod,
+        invoice_date_int=base_rdv,
+        due_date_int=base_ddt,
+        crt_val=base_crt,
+        vat_flag_str=vat_flag_str,
+        vte_val=vte_val,
+        before_vat=before_vat,
+        vat_val=vat_val,
+        net_val=net_val,
+        notes_str=base_nte,
+        order_items=normalized_items,
+        gl_entries=req.gl_entries,
+    )
 
     db.commit()
-    return {"success": True, "message": f"ปรับปรุงข้อมูลใบรับสินค้า #{receipt_no} เรียบร้อยแล้ว"}
+    return {
+        "success": True,
+        "receipt_no": receipt_no,
+        "total_cost": before_vat,
+        "vat_amount": vat_val,
+        "net_amount": net_val,
+        "message": f"ปรับปรุงข้อมูลใบรับสินค้า #{receipt_no} เรียบร้อยแล้ว",
+    }
+
+
+@router.post("/apm136/receipts/{receipt_no}/cancel")
+def cancel_apm136_receipt(
+    receipt_no: int,
+    company_code: str = Query("99"),
+    branch_code: str = Query("00"),
+    db: Session = Depends(get_db),
+):
+    """
+    Cancel Special Expense Goods Receipt (F21 ขอยกเลิกใบรับของ):
+    1. Enforces lock check on BIKYM1 (cannot cancel if paid/approved) and BIKPV1 (cannot cancel if tax filed)
+    2. Restores PO pending quantity in BIKOM3 & BIKOT3
+    3. Reverses BIKIM1..3 stock and BIKYM3 vendor balance
+    4. Marks STS = 'I' across BIKOM4, BIKPT1, BIKIM2, BIKIM4, BIKIT1, BIKYM1, BIKPV1, GSKGT1, GSKGMM
+    """
+    cmp = company_code.strip()[:2]
+    lines = db.execute(text("""
+        SELECT TRIM(m4."STSOM4") AS sts,
+               TRIM(m4."VNOOM4") AS vno,
+               TRIM(m4."RNOOM4") AS rno,
+               TRIM(COALESCE(m4."RDCOM4", '502')) AS po_dcd,
+               m4."RDNOM4" AS po_no,
+               COALESCE(m4."RSEOM4", 1) AS po_seq
+        FROM iszdta."BIKOM4" m4
+        WHERE m4."DCDOM4" = '614' AND m4."DNOOM4" = :rvno AND TRIM(m4."CMPOM4") = :cmp
+    """), {"rvno": receipt_no, "cmp": cmp}).mappings().fetchall()
+
+    if not lines:
+        raise HTTPException(status_code=404, detail=f"ไม่พบใบรับสินค้า #{receipt_no}")
+
+    if any(line["sts"] == "I" for line in lines):
+        raise HTTPException(status_code=400, detail=f"ใบรับสินค้า #{receipt_no} ถูกยกเลิกไปแล้ว")
+
+    vno_val = lines[0]["vno"]
+    rno_val = lines[0]["rno"]
+
+    # 1. Check BIKYM1 paid/approved lock
+    ym_chk = db.execute(text("""
+        SELECT COALESCE("AMTYM1", 0) AS amt, COALESCE("BALYM1", 0) AS bal, COALESCE("AVBYM1", 0) AS avb
+        FROM iszdta."BIKYM1"
+        WHERE TRIM("CMPYM1") = :cmp AND TRIM("VNOYM1") = :vno AND TRIM("DNOYM1") = :rno
+          AND COALESCE(TRIM("STSYM1"), 'A') != 'I'
+        ORDER BY "IDTYM1" DESC LIMIT 1
+    """), {"cmp": cmp, "vno": vno_val, "rno": rno_val}).mappings().first()
+
+    if ym_chk is not None:
+        if abs(float(ym_chk["amt"]) - float(ym_chk["bal"])) > 0.01 or abs(float(ym_chk["amt"]) - float(ym_chk["avb"])) > 0.01:
+            raise HTTPException(
+                status_code=400,
+                detail=f"ไม่สามารถยกเลิกใบรับสินค้า #{receipt_no} ได้ เนื่องจากถูกนำไปตั้งเบิกอนุมัติจ่ายหรือตัดจ่ายชำระหนี้แล้ว",
+            )
+
+    # 2. Check BIKPV1 tax filed lock
+    pv_chk = db.execute(text("""
+        SELECT TRIM(COALESCE("VUPPV1", 'N')) AS vup
+        FROM iszdta."BIKPV1"
+        WHERE TRIM("CMPPV1") = :cmp AND "RDNPV1" = :dno AND COALESCE(TRIM("STSPV1"), 'A') != 'I'
+        LIMIT 1
+    """), {"cmp": cmp, "dno": receipt_no}).mappings().first()
+    if pv_chk and pv_chk["vup"] == "Y":
+        raise HTTPException(
+            status_code=400,
+            detail=f"ไม่สามารถยกเลิกใบรับสินค้า #{receipt_no} ได้ เนื่องจากยื่นภาษีซื้อแล้ว",
+        )
+
+    # 3. Restore BIKOM3 & BIKOT3
+    for line in lines:
+        if line["po_no"]:
+            db.execute(text("""
+                UPDATE iszdta."BIKOM3"
+                SET "QR1OM3" = COALESCE("QO1OM3", 1),
+                    "PRCOM3" = '',
+                    "RECOM3" = NULL,
+                    "RDTOM3" = 0
+                WHERE "ORDOM3" = :po_no AND "SEQOM3" = :po_seq AND TRIM("CMPOM3") = :cmp
+            """), {"po_no": line["po_no"], "po_seq": line["po_seq"], "cmp": cmp})
+            db.execute(text("""
+                UPDATE iszdta."BIKOT3"
+                SET "QR1OT3" = COALESCE("QO1OT3", 1)
+                WHERE "ORDOT3" = :po_no AND "SEQOT3" = :po_seq AND TRIM("CMPOT3") = :cmp
+            """), {"po_no": line["po_no"], "po_seq": line["po_seq"], "cmp": cmp})
+
+    # 4. Reverse BIKIM1..3 and BIKYM3 MINYM3
+    _reverse_im1_for_receipt(db=db, cmp_val=cmp, dcd_val="614", rv_num=receipt_no)
+
+    # 5. Mark STS = 'I' across all transaction tables
+    db.execute(text("""
+        UPDATE iszdta."BIKOM4" SET "STSOM4" = 'I'
+        WHERE "DCDOM4" = '614' AND "DNOOM4" = :dno AND TRIM("CMPOM4") = :cmp
+    """), {"dno": receipt_no, "cmp": cmp})
+
+    db.execute(text("""
+        UPDATE iszdta."BIKPT1" SET "STSPT1" = 'I'
+        WHERE "DCDPT1" = '614' AND "DNOPT1" = :dno AND TRIM("CMPPT1") = :cmp
+    """), {"dno": receipt_no, "cmp": cmp})
+
+    db.execute(text("""
+        UPDATE iszdta."BIKIM2" SET "STSIM2" = 'I'
+        WHERE "DCDIM2" = '614' AND "DNOIM2" = :dno AND TRIM("CMPIM2") = :cmp
+    """), {"dno": receipt_no, "cmp": cmp})
+
+    db.execute(text("""
+        UPDATE iszdta."BIKIM4" SET "STSIM4" = 'I'
+        WHERE "DCDIM4" = '614' AND "DNOIM4" = :dno AND TRIM("CMPIM4") = :cmp
+    """), {"dno": receipt_no, "cmp": cmp})
+
+    db.execute(text("""
+        UPDATE iszdta."BIKIT1" SET "STSIT1" = 'I'
+        WHERE "DCDIT1" = '614' AND "DNOIT1" = :dno AND TRIM("CMPIT1") = :cmp
+    """), {"dno": receipt_no, "cmp": cmp})
+
+    dno_str = str(receipt_no)
+    dno_pad = str(receipt_no).zfill(6)
+    db.execute(text("""
+        UPDATE iszdta."BIKYM1" SET "STSYM1" = 'I'
+        WHERE TRIM("CMPYM1") = :cmp
+          AND (TRIM(COALESCE("INVYM1", '')) IN (:dno_str, :dno_pad)
+               OR (TRIM("VNOYM1") = :vno AND TRIM("DNOYM1") = :rno))
+    """), {"cmp": cmp, "vno": vno_val, "rno": rno_val, "dno_str": dno_str, "dno_pad": dno_pad})
+
+    db.execute(text("""
+        UPDATE iszdta."BIKPV1" SET "STSPV1" = 'I'
+        WHERE TRIM("CMPPV1") = :cmp AND ("RDNPV1" = :dno OR (TRIM("VNOPV1") = :vno AND TRIM("RNOPV1") = :rno))
+    """), {"cmp": cmp, "dno": receipt_no, "vno": vno_val, "rno": rno_val})
+
+    db.execute(text("""
+        UPDATE iszdta."GSKGT1" SET "STSGT1" = 'I'
+        WHERE TRIM("CMPGT1") = :cmp AND "DCDGT1" = '404' AND "DNOGT1" = :dno
+    """), {"cmp": cmp, "dno": receipt_no})
+
+    db.execute(text("""
+        UPDATE iszdta."GSKGMM" SET "STSGMM" = 'I'
+        WHERE TRIM("CMPGMM") = :cmp AND "DCDGMM" = '404' AND "DNOGMM" = :dno
+    """), {"cmp": cmp, "dno": receipt_no})
+
+    db.commit()
+    return {
+        "success": True,
+        "receipt_no": receipt_no,
+        "message": f"ยกเลิกใบรับสินค้า #{receipt_no} เรียบร้อยแล้ว",
+    }
 
 
 

@@ -119,6 +119,7 @@ interface SubfileOrderItem {
   po_date: number
   po_date_formatted: string
   product_code: string
+  product_name?: string
   chassis_no: string
   engine_no: string
   unit_cost: number
@@ -126,6 +127,29 @@ interface SubfileOrderItem {
   vendor_code: string
   vendor_name: string
   selected?: boolean
+}
+
+function getOrderKey(o: { po_no: number; seq_no?: number }): string {
+  return `${o.po_no}-${o.seq_no || 1}`
+}
+
+function addDaysToAS400Date(dateStr: string, days: number): string {
+  const parts = (dateStr || "").split("/")
+  let base = new Date()
+  if (parts.length === 3) {
+    const d = parseInt(parts[0], 10)
+    const m = parseInt(parts[1], 10)
+    const yRaw = parseInt(parts[2], 10)
+    if (!isNaN(d) && !isNaN(m) && !isNaN(yRaw)) {
+      const fullYear = yRaw < 100 ? 2000 + yRaw : yRaw
+      base = new Date(fullYear, m - 1, d)
+    }
+  }
+  const target = new Date(base.getTime() + (days || 0) * 86400000)
+  const dd = String(target.getDate()).padStart(2, "0")
+  const mm = String(target.getMonth() + 1).padStart(2, "0")
+  const yy = String(target.getFullYear()).slice(-2)
+  return `${dd}/${mm}/${yy}`
 }
 
 interface VoucherDetail {
@@ -161,6 +185,11 @@ export default function APM136Page() {
   // ── Mode: Default to "list" as the first screen (ภาพที่ 1) ──
   const [viewMode, setViewMode] = useState<"detail" | "list">("list")
   const [isEditMode, setIsEditMode] = useState<boolean>(false)
+  const [isEditable, setIsEditable] = useState<boolean>(true)
+  const [isCancellable, setIsCancellable] = useState<boolean>(false)
+  const [lockReason, setLockReason] = useState<string>("")
+  const [docStatus, setDocStatus] = useState<string>("A")
+  const [cancelDialogOpen, setCancelDialogOpen] = useState<boolean>(false)
 
   // ── Detail / Issue R.V. Form State (ภาพที่ 2) ──
   const [periodGL, setPeriodGL] = useState<string>(getCurrentPeriodGL())
@@ -176,21 +205,25 @@ export default function APM136Page() {
   const [formTaxInvoiceNo, setFormTaxInvoiceNo] = useState<string>("")
   const [formTaxInvoiceDate, setFormTaxInvoiceDate] = useState<string>(getTodayAS400Date())
   const [formWarehouse, setFormWarehouse] = useState<string>("W01")
+  const [formCreditTerm, setFormCreditTerm] = useState<number>(30)
+  const [formDueDate, setFormDueDate] = useState<string>(() => addDaysToAS400Date(getTodayAS400Date(), 30))
   const [formInvoiceAmount, setFormInvoiceAmount] = useState<number>(0.0)
   const [formVatIncluded, setFormVatIncluded] = useState<string>("E") // E: Exclude, I: Include, N: No VAT
-  const [formVatType, setFormVatType] = useState<string>("1") // 1: ปกติ, 2: ไม่ถึงกำหนด, 3: ต้องห้าม
+  const [formVatType, setFormVatType] = useState<string>("2") // 2: ภาษีซื้อยังไม่ครบกำหนด (0-9-30-00), 1: ภาษีซื้อปกติ (5-4-10-00), N: ไม่มีภาษี
   const [formVatRate, setFormVatRate] = useState<number>(7.0)
   const [formVatAmount, setFormVatAmount] = useState<number>(0.0)
   const [formNotes, setFormNotes] = useState<string>("")
   const [isVatAutoCalculated, setIsVatAutoCalculated] = useState<boolean>(true)
+  const [isInvoiceAmountManual, setIsInvoiceAmountManual] = useState<boolean>(false)
 
-  // 2-Tab Workflow & GL Distribution (AS/400 GSKGT1 matching APM130 ภาพที่ 2-3)
+  // 2-Tab Workflow & GL Distribution
   const [formTab, setFormTab] = useState<"items" | "gl">("items")
   const [glLines, setGlLines] = useState<GLLine[]>([])
+  const [savedGlLines, setSavedGlLines] = useState<GLLine[]>([])
 
-  // Subfile Orders (SCRN03 / SFL03) — Starts completely empty on create per user requirement
+  // Subfile Orders — keyed by composite `${po_no}-${seq_no || 1}`
   const [subfileOrders, setSubfileOrders] = useState<SubfileOrderItem[]>([])
-  const [selectedRRNs, setSelectedRRNs] = useState<Record<number, boolean>>({}) // key: po_no
+  const [selectedRRNs, setSelectedRRNs] = useState<Record<string, boolean>>({})
   const [loadingOrders, setLoadingOrders] = useState<boolean>(false)
   const [itemSearchText, setItemSearchText] = useState<string>("")
   const [submitting, setSubmitting] = useState<boolean>(false)
@@ -199,8 +232,9 @@ export default function APM136Page() {
   // ── Available Pending Orders Pool & Dialog (โหมดแก้ไข: คืนค่าเมื่อลบ & เพิ่มใหม่) ──
   const [availablePendingOrders, setAvailablePendingOrders] = useState<SubfileOrderItem[]>([])
   const [addOrderDialogOpen, setAddOrderDialogOpen] = useState<boolean>(false)
-  const [dialogSelectedPoNos, setDialogSelectedPoNos] = useState<Set<number>>(new Set())
+  const [dialogSelectedKeys, setDialogSelectedKeys] = useState<Set<string>>(new Set())
   const [dialogSearchText, setDialogSearchText] = useState<string>("")
+  const [dialogError, setDialogError] = useState<string | null>(null)
 
   // ── List View States (ภาพที่ 1) ──
   const [loadingList, setLoadingList] = useState(false)
@@ -246,36 +280,61 @@ export default function APM136Page() {
   const [activeVoucher, setActiveVoucher] = useState<VoucherDetail | null>(null)
   const [isVendorModalOpen, setIsVendorModalOpen] = useState<boolean>(false)
   const [vendorSearch, setVendorSearch] = useState<string>("")
-  const [vendorList, setVendorList] = useState<Array<{ vendor_code: string; vendor_name_th: string }>>([
-    { vendor_code: "74194", vendor_name_th: "พัฒน์ยศ อินเตอร์เทรด บจก." },
-    { vendor_code: "74284", vendor_name_th: "สหชัย คาร์แคร์ บจก." },
-    { vendor_code: "40003", vendor_name_th: "วิริยะประกันภัย บมจ." },
-    { vendor_code: "74326", vendor_name_th: "เอ็น.เอ.ที.ที. โฮลดิ้ง บจก." },
-    { vendor_code: "84077", vendor_name_th: "อีซูซุระยอง บจก." }
+  const [vendorList, setVendorList] = useState<Array<{ vendor_code: string; vendor_name_th: string; credit_term?: number }>>([
+    { vendor_code: "74194", vendor_name_th: "พัฒน์ยศ อินเตอร์เทรด บจก.", credit_term: 30 },
+    { vendor_code: "74284", vendor_name_th: "คาร์แลค (ไทย-เยอรมัน) บจก.", credit_term: 30 },
+    { vendor_code: "40003", vendor_name_th: "วิริยะประกันภัย บมจ.", credit_term: 30 },
+    { vendor_code: "74326", vendor_name_th: "เอ็น.เอ.ที.ที. โฮลดิ้ง บจก.", credit_term: 30 },
+    { vendor_code: "84077", vendor_name_th: "อีซูซุระยอง บจก.", credit_term: 30 }
   ])
 
-  // ── Auto-Vendor defaulting according to Service Type (AS/400 logic) ──
+  // Load real vendors from BIKVM1 for F2 Lookup
   useEffect(() => {
-    if (!isEditMode) {
-      if (formServiceType === "1") {
-        setFormVendorCode("74194")
-        setFormVendorName("พัฒน์ยศ อินเตอร์เทรด บจก.")
-      } else {
-        setFormVendorCode("74284")
-        setFormVendorName("สหชัย คาร์แคร์ บจก.")
+    fetch(`${API_BASE}/api/purchasing/vendors?limit=500`)
+      .then(r => (r.ok ? r.json() : null))
+      .then(d => {
+        const list = d?.vendors || d?.items || d?.data
+        if (Array.isArray(list) && list.length > 0) {
+          const mapped = list.map((v: any) => ({
+            vendor_code: String(v.vendor_code || v.VNOVM1 || "").trim(),
+            vendor_name_th: String(v.vendor_name_th || v.vendor_name || v.TNMWM1 || "").trim(),
+            credit_term: Number(v.credit_days || v.credit_term || 30)
+          })).filter((v: any) => v.vendor_code)
+          if (mapped.length > 0) {
+            setVendorList(mapped)
+          }
+        }
+      })
+      .catch(() => {})
+  }, [])
+
+  // Sync Period G/L when Receipt Date changes in Create Mode
+  useEffect(() => {
+    if (!isEditMode && formReceiptDate) {
+      const parts = formReceiptDate.split("/")
+      if (parts.length === 3 && parts[1] && parts[2]) {
+        setPeriodGL(`${parts[1].padStart(2, "0")}/${parts[2].slice(-2)}`)
       }
     }
-  }, [formServiceType, isEditMode])
+  }, [formReceiptDate, isEditMode])
 
-
+  // Sync Due Date when Invoice Date or Credit Term changes in Create Mode
+  useEffect(() => {
+    if (!isEditMode && formTaxInvoiceDate) {
+      setFormDueDate(addDaysToAS400Date(formTaxInvoiceDate, formCreditTerm))
+    }
+  }, [formTaxInvoiceDate, formCreditTerm, isEditMode])
 
   // ── Fetch Next Receipt No for Create Mode ──
-  const fetchNextReceiptNo = useCallback(async () => {
+  const fetchNextReceiptNo = useCallback(async (overrideCompany?: string, overrideBranch?: string, overridePeriod?: string) => {
     try {
-      const parts = periodGL.split("/")
+      const p = overridePeriod || periodGL
+      const parts = p.split("/")
       const m = parts.length === 2 ? parseInt(parts[0], 10) : 10
       const y = parts.length === 2 ? parseInt(parts[1], 10) : 26
-      const res = await fetch(`${API_BASE}/api/purchasing/apm136/next-receipt-no?company_code=${formCompany}&branch_code=${formBranch}&month=${m}&year=${y}`)
+      const cmp = overrideCompany || formCompany
+      const brn = overrideBranch || formBranch
+      const res = await fetch(`${API_BASE}/api/purchasing/apm136/next-receipt-no?company_code=${cmp}&branch_code=${brn}&month=${m}&year=${y}`)
       if (res.ok) {
         const json = await res.json()
         if (json.success && json.next_receipt_no) {
@@ -287,30 +346,41 @@ export default function APM136Page() {
     }
   }, [formCompany, formBranch, periodGL])
 
-  // ── Fetch Subfile Pending POs (Only requires invoice no per new workflow) ──
-  const fetchSubfileOrders = useCallback(async () => {
-    if (!formTaxInvoiceNo.trim()) {
-      setFormError("กรุณาระบุเลขที่ใบส่งของ / ใบกำกับภาษี ก่อนดึงรายการ")
-      return
-    }
+  // ── Fetch Subfile Pending POs (Does NOT block on empty invoice no!) ──
+  const fetchSubfileOrders = useCallback(async (overrides?: {
+    company?: string
+    branch?: string
+    dept?: string
+    serviceType?: "1" | "2"
+    vendorCode?: string
+    preselectKey?: string
+  }) => {
     setFormError(null)
-
     setLoadingOrders(true)
     try {
+      const cmp = overrides?.company ?? formCompany
+      const brn = overrides?.branch ?? formBranch
+      const dep = overrides?.dept ?? formDeptCode
+      const stype = overrides?.serviceType ?? formServiceType
+      const vcode = overrides?.vendorCode ?? formVendorCode
+
       const params = new URLSearchParams()
-      params.append("company_code", formCompany)
-      params.append("branch_code", formBranch)
-      params.append("dept_code", formDeptCode)
-      params.append("service_type", formServiceType)
-      if (formVendorCode) params.append("vendor_code", formVendorCode)
+      params.append("company_code", cmp)
+      params.append("branch_code", brn)
+      params.append("dept_code", dep)
+      params.append("service_type", stype)
+      if (vcode) params.append("vendor_code", vcode)
 
       const res = await fetch(`${API_BASE}/api/purchasing/apm136/subfile-orders?${params.toString()}`)
       if (res.ok) {
         const json = await res.json()
         if (json.success && Array.isArray(json.orders)) {
           setSubfileOrders(json.orders)
-          // Do NOT auto select all! User chooses which cars are on this invoice per AS/400 SFL03
-          setSelectedRRNs({})
+          if (overrides?.preselectKey) {
+            setSelectedRRNs({ [overrides.preselectKey]: true })
+          } else {
+            setSelectedRRNs({})
+          }
         }
       }
     } catch (err) {
@@ -318,7 +388,21 @@ export default function APM136Page() {
     } finally {
       setLoadingOrders(false)
     }
-  }, [formCompany, formBranch, formDeptCode, formServiceType, formVendorCode, formTaxInvoiceNo])
+  }, [formCompany, formBranch, formDeptCode, formServiceType, formVendorCode])
+
+  // ── Auto-Vendor defaulting according to Service Type ──
+  const handleServiceTypeChange = (newType: "1" | "2") => {
+    setFormServiceType(newType)
+    if (!isEditMode) {
+      const nextVendorCode = newType === "1" ? "74194" : "74284"
+      const foundVendor = vendorList.find(v => v.vendor_code === nextVendorCode)
+      const nextVendorName = foundVendor?.vendor_name_th || (newType === "1" ? "พัฒน์ยศ อินเตอร์เทรด บจก." : "คาร์แลค (ไทย-เยอรมัน) บจก.")
+      setFormVendorCode(nextVendorCode)
+      setFormVendorName(nextVendorName)
+      setIsInvoiceAmountManual(false)
+      fetchSubfileOrders({ serviceType: newType, vendorCode: nextVendorCode })
+    }
+  }
 
   // ── Fetch List of Orders / Receipts ──
   const fetchOrdersList = useCallback(async () => {
@@ -356,102 +440,155 @@ export default function APM136Page() {
     fetchOrdersList()
   }, [fetchOrdersList])
 
-  // ── Open Create Form (F1): Clean blank form, NO items preloaded in bottom section ──
+  // ── Open Create Form (F1): Load pending POs ready for selection ──
   const handleOpenCreate = () => {
     setIsEditMode(false)
-    fetchNextReceiptNo()
+    setIsEditable(true)
+    setIsCancellable(false)
+    setLockReason("")
+    setDocStatus("A")
+    setFormError(null)
+    const defaultServiceType: "1" | "2" = filterExpenseType === "2" ? "2" : "1"
+    const defaultVendorCode = defaultServiceType === "2" ? "74284" : "74194"
+    const defaultVendorName = defaultServiceType === "2" ? "คาร์แลค (ไทย-เยอรมัน) บจก." : "พัฒน์ยศ อินเตอร์เทรด บจก."
+    setFormServiceType(defaultServiceType)
+    setFormVendorCode(defaultVendorCode)
+    setFormVendorName(defaultVendorName)
+    setFormReceiptDate(getTodayAS400Date())
     setFormTaxInvoiceNo("")
     setFormTaxInvoiceDate(getTodayAS400Date())
+    setFormCreditTerm(30)
+    setFormDueDate(addDaysToAS400Date(getTodayAS400Date(), 30))
+    setFormVatType("2")
     setFormInvoiceAmount(0.0)
     setFormVatAmount(0.0)
+    setIsInvoiceAmountManual(false)
+    setIsVatAutoCalculated(true)
     setFormContactPerson("")
     setFormNotes("")
     setSelectedRRNs({})
-    setSubfileOrders([]) // CRITICAL: Table starts completely empty per user requirement
-    setFormTab("items")
+    setSavedGlLines([])
     setGlLines([])
+    setFormTab("items")
     setViewMode("detail")
+    fetchNextReceiptNo(formCompany, formBranch, getCurrentPeriodGL())
+    fetchSubfileOrders({
+      company: formCompany,
+      branch: formBranch,
+      dept: formDeptCode,
+      serviceType: defaultServiceType,
+      vendorCode: defaultVendorCode,
+    })
   }
 
   // ── Return to List View (ภาพที่ 1) ──
   const handleReturnToList = () => {
     fetchOrdersList()
+    setFormError(null)
     setFormTab("items")
     setGlLines([])
+    setSavedGlLines([])
     setViewMode("list")
   }
 
-  // ── Calculations for Detail View (ยึดตามช่อง ราคารวมตัดจ่ายจากการคลิกเลือกเป็นหลัก) ──
+  // ── Calculations for Detail View ──
   const costAmountSum = useMemo(() => {
     let sum = 0
     subfileOrders.forEach(o => {
-      if (selectedRRNs[o.po_no]) {
+      if (selectedRRNs[getOrderKey(o)]) {
         sum += o.unit_cost
       }
     })
-    return sum
+    return Math.round(sum * 100) / 100
   }, [subfileOrders, selectedRRNs])
 
   const vatAmountSum = useMemo(() => {
+    if (formVatType === "N") return 0
     let vat = 0
     subfileOrders.forEach(o => {
-      if (selectedRRNs[o.po_no]) {
+      if (selectedRRNs[getOrderKey(o)]) {
         vat += Math.round(o.unit_cost * 0.07 * 100) / 100
       }
     })
-    return vat
-  }, [subfileOrders, selectedRRNs])
+    return Math.round(vat * 100) / 100
+  }, [subfileOrders, selectedRRNs, formVatType])
 
-  // ยอดรวมเงินทั้งสิ้นยึดตามช่อง ราคารวมตัดจ่าย (Cost Amount) + VAT
-  const totalNetAmount = useMemo(() => {
-    return Math.round((costAmountSum + vatAmountSum) * 100) / 100
-  }, [costAmountSum, vatAmountSum])
-
-  // Sync formInvoiceAmount and formVatAmount with selected items
+  // Sync formInvoiceAmount and formVatAmount with selected items when not manually overridden
   useEffect(() => {
-    setFormInvoiceAmount(costAmountSum)
-    setFormVatAmount(vatAmountSum)
-  }, [costAmountSum, vatAmountSum])
+    if (!isEditMode) {
+      if (!isInvoiceAmountManual) {
+        setFormInvoiceAmount(costAmountSum)
+      }
+      if (isVatAutoCalculated) {
+        setFormVatAmount(vatAmountSum)
+      }
+    } else {
+      setFormInvoiceAmount(costAmountSum)
+      setFormVatAmount(vatAmountSum)
+    }
+  }, [costAmountSum, vatAmountSum, isEditMode, isInvoiceAmountManual, isVatAutoCalculated])
+
+  // Diff Amount (ผลต่างค้างตัด = ยอดใบกำกับก่อนภาษี - ราคารวมตัดจ่ายที่เลือก)
+  const diffAmount = useMemo(() => {
+    return Math.round(((formInvoiceAmount || 0) - costAmountSum) * 100) / 100
+  }, [formInvoiceAmount, costAmountSum])
+
+  // ยอดรวมเงินสุทธิทั้งสิ้น
+  const totalNetAmount = useMemo(() => {
+    const base = costAmountSum > 0 ? costAmountSum : formInvoiceAmount
+    return Math.round((base + formVatAmount) * 100) / 100
+  }, [costAmountSum, formInvoiceAmount, formVatAmount])
 
   const selectedCount = useMemo(() => {
     return Object.values(selectedRRNs).filter(Boolean).length
   }, [selectedRRNs])
 
-  // ── Auto-generate G/L Distribution (AS/400 GSKGT1 matching APM130 ภาพที่ 2-3) ──
+  // ── Auto-generate G/L Distribution (Book 404: 9-3-12-50 / 0-9-30-00 or 5-4-10-00 / 5-3-56-00) ──
   useEffect(() => {
     if (viewMode !== "detail") return
 
+    // If in Edit Mode and savedGlLines match the unchanged receipt total, use savedGlLines directly
+    if (isEditMode && savedGlLines.length > 0) {
+      const savedDr = Math.round(savedGlLines.reduce((s, g) => s + (g.debit || 0), 0) * 100) / 100
+      if (Math.abs(savedDr - totalNetAmount) < 0.05) {
+        setGlLines(savedGlLines)
+        return
+      }
+    }
+
     const prefix = `${formBranch}-${formDeptCode}`
     const vendorShort = (formVendorName || "").split(" ")[0] || formVendorCode || ""
-    const firstSelected = subfileOrders.find(o => selectedRRNs[o.po_no]) || subfileOrders[0]
+    const firstSelected = subfileOrders.find(o => selectedRRNs[getOrderKey(o)]) || subfileOrders[0]
     const narrative = `INV.${formTaxInvoiceNo || "-"} ,${firstSelected?.chassis_no || firstSelected?.product_code || "-"},${vendorShort}`
 
-    const beforeVat = isEditMode ? formInvoiceAmount : costAmountSum
-    const vat = isEditMode ? formVatAmount : vatAmountSum
-    const net = totalNetAmount
+    const beforeVat = costAmountSum > 0 ? costAmountSum : formInvoiceAmount
+    const vat = formVatType === "N" ? 0 : formVatAmount
+    const net = Math.round((beforeVat + vat) * 100) / 100
 
     if (beforeVat <= 0 && net <= 0) {
       setGlLines([])
       return
     }
 
-    // APM136: Doc 614 (ค่าพ่นกันสนิม / ล้างรถ หรือรับอุปกรณ์พิเศษ)
-    const accountCode = formServiceType === "2" ? "1-1-20-06" : "1-1-20-05"
-    const accountName = formServiceType === "2"
-      ? "ค่าบริการล้างรถและทำความสะอาด"
-      : "ค่าพ่นกันสนิมและบริการตกแต่งรถ"
+    const statusLabel = docStatus === "I" ? "ยกเลิก" : "ปกติ"
+    const expenseAccCode = "9-3-12-50"
+    const expenseAccName = "ของแถมรถใหม่-จากร้านนอก"
+    const vatAccCode = formVatType === "1" ? "5-4-10-00" : "0-9-30-00"
+    const vatAccName = formVatType === "1" ? "ภาษีซื้อ" : "ภาษีมูลค่าเพิ่ม-ซื้อที่ยังไม่ครบกำหนด"
+    const apAccCode = "5-3-56-00"
+    const apAccName = "เจ้าหนี้อื่น ๆ-ค่าใช้จ่ายในการขาย"
 
     const lines: GLLine[] = [
       {
         rc_no: 1,
         sq_no: 1,
         prefix_code: prefix,
-        account_code: accountCode,
-        account_name: accountName,
+        account_code: expenseAccCode,
+        account_name: expenseAccName,
         description: narrative,
         debit: beforeVat,
         credit: 0,
-        status: "ปกติ",
+        status: statusLabel,
       },
     ]
 
@@ -460,95 +597,105 @@ export default function APM136Page() {
         rc_no: 2,
         sq_no: 1,
         prefix_code: prefix,
-        account_code: "0-9-30-00",
-        account_name: "ภาษีซื้อ 7%",
+        account_code: vatAccCode,
+        account_name: vatAccName,
         description: narrative,
         debit: vat,
         credit: 0,
-        status: "ปกติ",
+        status: statusLabel,
       })
       lines.push({
         rc_no: 3,
         sq_no: 1,
         prefix_code: prefix,
-        account_code: "5-3-55-00",
-        account_name: `เจ้าหนี้การค้าทั่วไป ${vendorShort}`,
+        account_code: apAccCode,
+        account_name: apAccName,
         description: narrative,
         debit: 0,
         credit: net,
-        status: "ปกติ",
+        status: statusLabel,
       })
     } else {
       lines.push({
         rc_no: 2,
         sq_no: 1,
         prefix_code: prefix,
-        account_code: "5-3-55-00",
-        account_name: `เจ้าหนี้การค้าทั่วไป ${vendorShort}`,
+        account_code: apAccCode,
+        account_name: apAccName,
         description: narrative,
         debit: 0,
         credit: net,
-        status: "ปกติ",
+        status: statusLabel,
       })
     }
     setGlLines(lines)
-  }, [viewMode, formBranch, formDeptCode, formVendorName, formVendorCode, formTaxInvoiceNo, subfileOrders, selectedRRNs, isEditMode, formInvoiceAmount, costAmountSum, formVatAmount, vatAmountSum, totalNetAmount, formServiceType])
+  }, [viewMode, formBranch, formDeptCode, formVendorName, formVendorCode, formTaxInvoiceNo, subfileOrders, selectedRRNs, isEditMode, savedGlLines, formInvoiceAmount, costAmountSum, formVatAmount, totalNetAmount, formVatType, docStatus])
 
   const displayedSubfileOrders = useMemo(() => {
     if (!itemSearchText.trim()) return subfileOrders
     const q = itemSearchText.toLowerCase()
     return subfileOrders.filter(o =>
       String(o.po_no).includes(q) ||
-      o.po_no_display.toLowerCase().includes(q) ||
-      o.chassis_no.toLowerCase().includes(q) ||
-      o.product_code.toLowerCase().includes(q) ||
-      o.engine_no.toLowerCase().includes(q)
+      (o.po_no_display || "").toLowerCase().includes(q) ||
+      (o.chassis_no || "").toLowerCase().includes(q) ||
+      (o.product_code || "").toLowerCase().includes(q) ||
+      (o.engine_no || "").toLowerCase().includes(q)
     )
   }, [subfileOrders, itemSearchText])
 
-  const toggleSelectOrder = (poNo: number) => {
+  const toggleSelectOrder = (ord: SubfileOrderItem) => {
+    if (isEditMode && !isEditable) return
+    const key = getOrderKey(ord)
     setSelectedRRNs(prev => ({
       ...prev,
-      [poNo]: !prev[poNo]
+      [key]: !prev[key]
     }))
+    if (formError && formError.includes("เลือกรายการ")) {
+      setFormError(null)
+    }
   }
 
   const handleSelectAllSubfile = () => {
-    const next: Record<number, boolean> = {}
+    if (isEditMode && !isEditable) return
+    const next: Record<string, boolean> = {}
     displayedSubfileOrders.forEach(o => {
-      next[o.po_no] = true
+      next[getOrderKey(o)] = true
     })
     setSelectedRRNs(next)
+    if (formError && formError.includes("เลือกรายการ")) {
+      setFormError(null)
+    }
   }
 
   const handleDeselectAllSubfile = () => {
+    if (isEditMode && !isEditable) return
     setSelectedRRNs({})
   }
 
-  const handleApplyQuickMatch = () => {}
-
   // ── Handle Delete Order Row in Edit Mode (คืนค่าเพื่อให้เพิ่มใหม่ได้) ──
-  const handleDeleteOrderItem = (poNo: number) => {
-    const targetOrder = subfileOrders.find(o => o.po_no === poNo)
+  const handleDeleteOrderItem = (ord: SubfileOrderItem) => {
+    if (!isEditable) return
+    const key = getOrderKey(ord)
+    const targetOrder = subfileOrders.find(o => getOrderKey(o) === key)
     if (targetOrder) {
-      setSubfileOrders(prev => prev.filter(o => o.po_no !== poNo))
+      setSubfileOrders(prev => prev.filter(o => getOrderKey(o) !== key))
       setSelectedRRNs(prev => {
         const next = { ...prev }
-        delete next[poNo]
+        delete next[key]
         return next
       })
       setAvailablePendingOrders(prev => {
-        const filtered = prev.filter(p => p.po_no !== poNo)
-        return [...filtered, { ...targetOrder, selected: false }].sort((a, b) => a.po_no - b.po_no)
+        const filtered = prev.filter(p => getOrderKey(p) !== key)
+        return [...filtered, { ...targetOrder, selected: false }].sort((a, b) => a.po_no - b.po_no || (a.seq_no || 1) - (b.seq_no || 1))
       })
     }
   }
 
   // ── Filtered Available Orders for Add Dialog ──
   const filteredAvailableOrders = useMemo(() => {
-    const currentPoNos = new Set(subfileOrders.map(s => s.po_no))
-    const eligible = availablePendingOrders.filter(a => !currentPoNos.has(a.po_no))
-    const sorted = [...eligible].sort((a, b) => a.po_no - b.po_no)
+    const currentKeys = new Set(subfileOrders.map(s => getOrderKey(s)))
+    const eligible = availablePendingOrders.filter(a => !currentKeys.has(getOrderKey(a)))
+    const sorted = [...eligible].sort((a, b) => a.po_no - b.po_no || (a.seq_no || 1) - (b.seq_no || 1))
     if (!dialogSearchText.trim()) return sorted
     const q = dialogSearchText.trim().toLowerCase()
     return sorted.filter(ord =>
@@ -561,8 +708,9 @@ export default function APM136Page() {
   }, [availablePendingOrders, subfileOrders, dialogSearchText])
 
   const handleOpenAddOrdersDialog = async () => {
-    setDialogSelectedPoNos(new Set())
+    setDialogSelectedKeys(new Set())
     setDialogSearchText("")
+    setDialogError(null)
 
     const vendorCode = formVendorCode.trim()
     if (vendorCode && availablePendingOrders.length === 0) {
@@ -571,8 +719,8 @@ export default function APM136Page() {
         if (res.ok) {
           const data = await res.json()
           if (data && data.orders) {
-            const currentPoNos = new Set(subfileOrders.map(s => s.po_no))
-            const unlinked = (data.orders || []).filter((o: any) => !currentPoNos.has(o.po_no))
+            const currentKeys = new Set(subfileOrders.map(s => getOrderKey(s)))
+            const unlinked = (data.orders || []).filter((o: any) => !currentKeys.has(getOrderKey(o)))
             setAvailablePendingOrders(unlinked.map((o: any) => ({
               ...o,
               selected: false
@@ -586,35 +734,38 @@ export default function APM136Page() {
     setAddOrderDialogOpen(true)
   }
 
-  const handleToggleDialogOrder = (poNo: number) => {
-    setDialogSelectedPoNos(prev => {
+  const handleToggleDialogOrder = (ord: SubfileOrderItem) => {
+    const key = getOrderKey(ord)
+    setDialogError(null)
+    setDialogSelectedKeys(prev => {
       const next = new Set(prev)
-      if (next.has(poNo)) {
-        next.delete(poNo)
+      if (next.has(key)) {
+        next.delete(key)
       } else {
-        next.add(poNo)
+        next.add(key)
       }
       return next
     })
   }
 
   const handleSelectAllDialogOrders = (list: SubfileOrderItem[]) => {
-    setDialogSelectedPoNos(new Set(list.map(e => e.po_no)))
+    setDialogError(null)
+    setDialogSelectedKeys(new Set(list.map(e => getOrderKey(e))))
   }
 
   const handleDeselectAllDialogOrders = () => {
-    setDialogSelectedPoNos(new Set())
+    setDialogSelectedKeys(new Set())
   }
 
   const handleConfirmAddOrders = () => {
-    if (dialogSelectedPoNos.size === 0) {
-      alert("กรุณาเลือกรายการใบสั่งซื้ออย่างน้อย 1 รายการเพื่อเพิ่มในใบรับของ")
+    if (dialogSelectedKeys.size === 0) {
+      setDialogError("กรุณาเลือกรายการใบสั่งซื้ออย่างน้อย 1 รายการเพื่อเพิ่มในใบรับของ")
       return
     }
 
     const newlyAdded: SubfileOrderItem[] = []
     availablePendingOrders.forEach(ord => {
-      if (dialogSelectedPoNos.has(ord.po_no)) {
+      if (dialogSelectedKeys.has(getOrderKey(ord))) {
         newlyAdded.push({
           ...ord,
           selected: true
@@ -624,31 +775,70 @@ export default function APM136Page() {
 
     setSubfileOrders(prev => {
       const combined = [...prev, ...newlyAdded]
-      return combined.sort((a, b) => a.po_no - b.po_no)
+      return combined.sort((a, b) => a.po_no - b.po_no || (a.seq_no || 1) - (b.seq_no || 1))
     })
     setSelectedRRNs(prev => {
       const next = { ...prev }
       newlyAdded.forEach(ord => {
-        next[ord.po_no] = true
+        next[getOrderKey(ord)] = true
       })
       return next
     })
-    setAvailablePendingOrders(prev => prev.filter(p => !dialogSelectedPoNos.has(p.po_no)))
+    setAvailablePendingOrders(prev => prev.filter(p => !dialogSelectedKeys.has(getOrderKey(p))))
     setAddOrderDialogOpen(false)
+  }
+
+  // ── Cancel Receipt (F21) ──
+  const handleConfirmCancelReceipt = async () => {
+    if (!isEditMode || !formReceiptNo) return
+    setSubmitting(true)
+    setFormError(null)
+    try {
+      const res = await fetch(`${API_BASE}/api/purchasing/apm136/receipts/${formReceiptNo}/cancel`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          company_code: formCompany,
+          branch_code: formBranch,
+        })
+      })
+      const json = await res.json().catch(() => ({}))
+      if (res.ok && json.success) {
+        setCancelDialogOpen(false)
+        handleReturnToList()
+      } else {
+        setCancelDialogOpen(false)
+        setFormError(json.detail || "ไม่สามารถยกเลิกใบรับสินค้าได้")
+      }
+    } catch (err) {
+      console.error("Error cancelling receipt:", err)
+      setCancelDialogOpen(false)
+      setFormError("เกิดข้อผิดพลาดในการเชื่อมต่อเซิร์ฟเวอร์")
+    } finally {
+      setSubmitting(false)
+    }
   }
 
   // ── Save Issue R.V. / Update Receipt ──
   const handleSaveIssueRV = async () => {
     setFormError(null)
+    if (isEditMode && !isEditable) {
+      setFormError(lockReason || "ใบรับสินค้านี้ไม่สามารถแก้ไขได้")
+      return
+    }
+    if (!formVendorCode.trim()) {
+      setFormError("กรุณาระบุรหัสผู้จำหน่าย / เจ้าหนี้")
+      return
+    }
     if (!formTaxInvoiceNo.trim()) {
       setFormError("กรุณาระบุเลขที่ใบส่งของ / ใบกำกับภาษีของผู้จำหน่าย")
       return
     }
 
     if (isEditMode) {
-      const selectedInvs = subfileOrders.filter(o => selectedRRNs[o.po_no])
+      const selectedInvs = subfileOrders.filter(o => selectedRRNs[getOrderKey(o)])
       if (selectedInvs.length === 0) {
-        setFormError("กรุณาเลือกรายการใบสั่งซื้ออย่างน้อย 1 รายการ")
+        setFormError("กรุณาเลือกรายการใบสั่งซื้อที่จะรับเข้าอย่างน้อย 1 รายการ")
         return
       }
 
@@ -660,9 +850,18 @@ export default function APM136Page() {
           body: JSON.stringify({
             company_code: formCompany,
             branch_code: formBranch,
+            dept_code: formDeptCode,
+            vendor_code: formVendorCode,
+            service_type: formServiceType,
             invoice_no: formTaxInvoiceNo,
             invoice_date: formTaxInvoiceDate,
             receipt_date: formReceiptDate,
+            due_date: formDueDate,
+            credit_term: formCreditTerm,
+            vat_type: formVatType,
+            invoice_amount: costAmountSum,
+            vat_amount: formVatAmount,
+            remark: formNotes,
             items: selectedInvs.map((o, idx) => ({
               po_no: o.po_no,
               seq_no: o.seq_no || idx + 1,
@@ -672,7 +871,7 @@ export default function APM136Page() {
               product_code: o.product_code,
               chassis_no: o.chassis_no,
               engine_no: o.engine_no,
-              whs: o.whs,
+              whs: o.whs || formWarehouse,
               vendor_code: o.vendor_code || formVendorCode
             }))
           })
@@ -687,7 +886,7 @@ export default function APM136Page() {
             return
           }
         } else {
-          const errJson = await res.json()
+          const errJson = await res.json().catch(() => ({}))
           setFormError(errJson.detail || "ไม่สามารถบันทึกได้")
           return
         }
@@ -701,24 +900,24 @@ export default function APM136Page() {
     }
 
     if (selectedCount === 0 || costAmountSum <= 0) {
-      setFormError("กรุณาเลือกรายการใบสั่งซื้ออย่างน้อย 1 รายการเพื่อออกใบรับของ")
+      setFormError("กรุณาเลือกรายการสินค้าจากใบสั่งซื้อที่จะรับเข้าอย่างน้อย 1 รายการ")
       return
     }
 
     setSubmitting(true)
     try {
       const selectedOrdersPayload = subfileOrders
-        .filter(o => selectedRRNs[o.po_no])
+        .filter(o => selectedRRNs[getOrderKey(o)])
         .map(o => ({
           po_no: o.po_no,
-          seq_no: o.seq_no,
+          seq_no: o.seq_no || 1,
           doc_code: o.doc_code || "502",
           po_date: o.po_date,
           unit_cost: o.unit_cost,
           product_code: o.product_code,
           chassis_no: o.chassis_no,
           engine_no: o.engine_no,
-          whs: o.whs
+          whs: o.whs || formWarehouse
         }))
 
       const payload = {
@@ -732,8 +931,12 @@ export default function APM136Page() {
         vendor_code: formVendorCode,
         invoice_no: formTaxInvoiceNo,
         invoice_date: formTaxInvoiceDate,
-        invoice_amount: formInvoiceAmount,
+        due_date: formDueDate,
+        credit_term: formCreditTerm,
+        vat_type: formVatType,
+        invoice_amount: costAmountSum,
         vat_amount: formVatAmount,
+        remark: formNotes,
         period_gl: periodGL,
         items: selectedOrdersPayload,
         selected_orders: selectedOrdersPayload
@@ -781,7 +984,7 @@ export default function APM136Page() {
           setFormError(json.detail || "ไม่สามารถบันทึกได้")
         }
       } else {
-        const errJson = await res.json()
+        const errJson = await res.json().catch(() => ({}))
         setFormError(errJson.detail || "ไม่สามารถบันทึกได้")
       }
     } catch (err) {
@@ -794,6 +997,7 @@ export default function APM136Page() {
 
   // ── Open Detail / Edit on Row Double-Click or F5 ──
   const handleOpenDetail = async (item: APM136OrderRow) => {
+    setFormError(null)
     if (item.receipt_no) {
       try {
         const res = await fetch(`${API_BASE}/api/purchasing/apm136/reprint?company_code=${item.company_code}&branch_code=${item.branch_code}&receipt_no=${item.receipt_no}`)
@@ -801,27 +1005,47 @@ export default function APM136Page() {
           const json = await res.json()
           if (json.success) {
             setIsEditMode(true)
+            setIsEditable(json.is_editable !== false)
+            setIsCancellable(json.is_cancellable !== false)
+            setLockReason(json.lock_reason || "")
+            setDocStatus(json.status || item.status || "A")
             setFormCompany(json.company_code || item.company_code || "99")
             setFormBranch(json.branch_code || item.branch_code || "00")
             setFormDeptCode(json.department_code || item.department_code || "01")
             setFormReceiptNo(json.receipt_no || item.receipt_no)
-            setFormReceiptDate(json.receipt_date_formatted || item.receipt_date_formatted || getTodayAS400Date())
+            const rDate = json.receipt_date_formatted || item.receipt_date_formatted || getTodayAS400Date()
+            setFormReceiptDate(rDate)
+            const rParts = rDate.split("/")
+            if (rParts.length === 3 && rParts[1] && rParts[2]) {
+              setPeriodGL(`${rParts[1].padStart(2, "0")}/${rParts[2].slice(-2)}`)
+            }
             setFormVendorCode(json.vendor_code || item.vendor_code)
             setFormVendorName(json.vendor_name || item.vendor_name)
             setFormTaxInvoiceNo(json.invoice_no || item.invoice_no || "")
-            setFormTaxInvoiceDate(json.invoice_date_formatted || getTodayAS400Date())
+            setFormTaxInvoiceDate(json.invoice_date_formatted || rDate)
+            setFormDueDate(json.due_date_formatted || addDaysToAS400Date(json.invoice_date_formatted || rDate, json.credit_term ?? 30))
+            setFormCreditTerm(json.credit_term ?? 30)
+            setFormVatType(json.vat_type || "2")
+            setFormNotes(json.remark || "")
             setFormInvoiceAmount(json.total_cost ?? item.unit_cost ?? 0.0)
             setFormVatAmount(json.vat_amount ?? (Math.round((item.unit_cost || 0) * 0.07 * 100) / 100))
-            setFormServiceType(item.vendor_code === "74284" ? "2" : "1")
+            setFormServiceType((json.vendor_code || item.vendor_code) === "74284" ? "2" : "1")
+
+            if (Array.isArray(json.gl_entries) && json.gl_entries.length > 0) {
+              setSavedGlLines(json.gl_entries)
+            } else {
+              setSavedGlLines([])
+            }
 
             const mappedItems: SubfileOrderItem[] = (json.items || []).map((it: any, idx: number) => ({
-              rrn: idx + 1,
               po_no: it.po_no,
               seq_no: it.seq_no || idx + 1,
+              doc_code: it.doc_code || "502",
               po_no_display: it.po_no_display || String(it.po_no),
-              po_date: 0,
+              po_date: it.po_date || 0,
               po_date_formatted: it.po_date_formatted || "-",
               product_code: it.product_code || "",
+              product_name: it.product_name || "",
               chassis_no: it.chassis_no || "",
               engine_no: it.engine_no || "",
               unit_cost: it.unit_cost || 0,
@@ -831,9 +1055,9 @@ export default function APM136Page() {
               selected: true
             }))
 
-            const sel: Record<number, boolean> = {}
+            const sel: Record<string, boolean> = {}
             mappedItems.forEach(mi => {
-              sel[mi.po_no] = true
+              sel[getOrderKey(mi)] = true
             })
             setSelectedRRNs(sel)
             setSubfileOrders(mappedItems)
@@ -846,8 +1070,8 @@ export default function APM136Page() {
                 .then(r => r.ok ? r.json() : null)
                 .then(d => {
                   if (d && d.orders) {
-                    const currentPoNos = new Set(mappedItems.map(m => m.po_no))
-                    const unlinked = (d.orders || []).filter((o: any) => !currentPoNos.has(o.po_no))
+                    const currentKeys = new Set(mappedItems.map(m => getOrderKey(m)))
+                    const unlinked = (d.orders || []).filter((o: any) => !currentKeys.has(getOrderKey(o)))
                     setAvailablePendingOrders(unlinked.map((o: any) => ({ ...o, selected: false })))
                   }
                 })
@@ -879,21 +1103,41 @@ export default function APM136Page() {
       }
     }
 
-    // If pending, load form pre-filtered
+    // If pending PO row clicked, open Create Mode with pending POs loaded and this row pre-selected
+    const targetServiceType: "1" | "2" = item.vendor_code === "74284" ? "2" : "1"
+    const targetCompany = item.company_code || "99"
+    const targetBranch = item.branch_code || "00"
+    const targetDept = item.department_code || "01"
     setIsEditMode(false)
-    setFormCompany(item.company_code || "99")
-    setFormBranch(item.branch_code || "00")
-    setFormDeptCode(item.department_code || "01")
-    setFormServiceType(item.vendor_code === "74284" ? "2" : "1")
+    setIsEditable(true)
+    setIsCancellable(false)
+    setLockReason("")
+    setDocStatus("A")
+    setFormCompany(targetCompany)
+    setFormBranch(targetBranch)
+    setFormDeptCode(targetDept)
+    setFormServiceType(targetServiceType)
     setFormVendorCode(item.vendor_code)
     setFormVendorName(item.vendor_name)
     setFormTaxInvoiceNo(item.invoice_no || "")
-    setFormInvoiceAmount(item.unit_cost || 0.0)
-    fetchNextReceiptNo()
-    setSubfileOrders([])
-    setSelectedRRNs({})
+    setFormTaxInvoiceDate(getTodayAS400Date())
+    setFormCreditTerm(30)
+    setFormDueDate(addDaysToAS400Date(getTodayAS400Date(), 30))
+    setFormVatType("2")
+    setIsInvoiceAmountManual(false)
+    setIsVatAutoCalculated(true)
+    setSavedGlLines([])
+    fetchNextReceiptNo(targetCompany, targetBranch, periodGL)
     setFormTab("items")
     setViewMode("detail")
+    fetchSubfileOrders({
+      company: targetCompany,
+      branch: targetBranch,
+      dept: targetDept,
+      serviceType: targetServiceType,
+      vendorCode: item.vendor_code,
+      preselectKey: getOrderKey(item),
+    })
   }
 
   // ── Export List to Excel (.csv) ──
@@ -946,7 +1190,7 @@ export default function APM136Page() {
     })
   }
 
-  // Keyboard Shortcuts: F1, F2, F3, F5, F9, F12, Enter
+  // Keyboard Shortcuts: F1, F2, F3, F5, F12, F21 (Shift+F9), Enter
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "F1") {
@@ -959,7 +1203,6 @@ export default function APM136Page() {
         }
       } else if (e.key === "F3") {
         e.preventDefault()
-        // CRITICAL: If in detail mode, F3 MUST return to List Screen (ภาพที่ 1) per user instruction!
         if (viewMode === "detail") {
           handleReturnToList()
         } else {
@@ -974,7 +1217,11 @@ export default function APM136Page() {
             fetchOrdersList()
           }
         }
-
+      } else if (e.key === "F21" || (e.shiftKey && e.key === "F9")) {
+        if (viewMode === "detail" && isEditMode && isCancellable) {
+          e.preventDefault()
+          setCancelDialogOpen(true)
+        }
       } else if (e.key === "F12") {
         e.preventDefault()
         if (viewMode === "detail") {
@@ -996,7 +1243,7 @@ export default function APM136Page() {
     }
     window.addEventListener("keydown", handleKeyDown)
     return () => window.removeEventListener("keydown", handleKeyDown)
-  }, [viewMode, selectedOrderItem, costAmountSum, formTaxInvoiceNo, formInvoiceAmount, subfileOrders.length, fetchOrdersList, fetchSubfileOrders, router])
+  }, [viewMode, isEditMode, isCancellable, selectedOrderItem, costAmountSum, formTaxInvoiceNo, formInvoiceAmount, subfileOrders.length, fetchOrdersList, fetchSubfileOrders, router])
 
   // Pagination Slice
   const totalPages = Math.max(1, Math.ceil(ordersList.length / pageSize))
@@ -1016,7 +1263,7 @@ export default function APM136Page() {
           
           {/* Top Bar with Return Action (shrink-0) */}
           <div className="bg-card border-b border-border px-4 py-2 flex items-center justify-between shrink-0">
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-3 flex-wrap">
               <Button
                 variant="outline"
                 size="sm"
@@ -1027,40 +1274,64 @@ export default function APM136Page() {
                 กลับหน้ารายการ (F12)
               </Button>
               <div className="h-4 w-px bg-slate-300 dark:bg-slate-700" />
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 flex-wrap">
                 <span className="font-bold text-slate-800 dark:text-slate-200 text-sm">
-                  {isEditMode ? `ดู/แก้ไขใบรับสินค้า #${formatDocNo(formReceiptNo)}` : "บันทึกรับสินค้าไม่อ้างอิงใบสั่งซื้อ / ตัดรับค่าพ่นกันสนิม-ล้างรถ (Non-PO Goods Receipt)"}
+                  {isEditMode ? `ดู/แก้ไขใบรับสินค้า #${formatDocNo(formReceiptNo)}` : "บันทึกรับสินค้าค่าพ่นกันสนิม/ล้างรถ (ตัดรับใบสั่งซื้อบริการ)"}
                 </span>
                 <Badge variant="outline" className="text-[11px] font-mono text-rose-600 bg-rose-500/10 border-rose-500/30">
                   APM136
                 </Badge>
                 {isEditMode && (
-                  <Badge variant="outline" className="text-[11px] font-semibold text-amber-700 bg-amber-50 border-amber-300 dark:bg-amber-950/40 dark:text-amber-400">
-                    โหมดดู/แก้ไขเอกสารเดิม #{formatDocNo(formReceiptNo)}
-                  </Badge>
+                  <>
+                    <Badge variant="outline" className="text-[11px] font-semibold text-amber-700 bg-amber-50 border-amber-300 dark:bg-amber-950/40 dark:text-amber-400">
+                      โหมดดู/แก้ไขเอกสารเดิม #{formatDocNo(formReceiptNo)}
+                    </Badge>
+                    {docStatus === "I" ? (
+                      <span className="bg-rose-50 text-rose-700 border-rose-300 dark:bg-rose-950/40 dark:text-rose-400 font-medium px-2 py-0.5 rounded-full border text-[11px]">
+                        ยกเลิก
+                      </span>
+                    ) : (
+                      <span className="bg-emerald-50 text-emerald-700 border-emerald-300 dark:bg-emerald-950/40 dark:text-emerald-400 font-medium px-2 py-0.5 rounded-full border text-[11px]">
+                        ปกติ
+                      </span>
+                    )}
+                    {!isEditable && (
+                      <Badge variant="outline" className="text-[11px] font-semibold text-rose-700 bg-rose-50 border-rose-300 dark:bg-rose-950/40 dark:text-rose-300">
+                        {lockReason || "ตั้งเบิก/ตัดจ่ายแล้ว — แก้ไขไม่ได้"}
+                      </Badge>
+                    )}
+                  </>
                 )}
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <div className="flex items-center gap-1.5 px-2.5 py-1 rounded bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs">
+                <Calendar className="w-3.5 h-3.5 text-blue-600" />
+                <span className="text-slate-500 font-medium">งวดบัญชี:</span>
+                <span className="font-mono font-bold text-blue-700 dark:text-blue-400">{periodGL}</span>
               </div>
             </div>
           </div>
 
           {/* Main Detail Body (flex-1 min-h-0 flex flex-col gap-2 p-3 overflow-hidden) */}
           <div className="flex-1 min-h-0 flex flex-col gap-2 p-3 overflow-hidden">
-            {/* Form Header Box 1: AS/400 BIKPT1 / BIKOM4 (shrink-0) */}
+            {/* Form Header Box 1 (shrink-0) */}
             <div className="shrink-0 bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 p-3 shadow-xs space-y-2 text-xs">
               <div className="font-semibold text-slate-800 dark:text-slate-200 border-b pb-1.5 flex items-center justify-between text-xs">
                 <div className="flex items-center gap-2">
                   <FileText className="h-4 w-4 text-rose-600" />
-                  <span>1. ข้อมูลหัวเอกสารและใบส่งของ / ใบกำกับภาษี (AS/400 BIKPT1)</span>
+                  <span>1. ข้อมูลหัวเอกสารและใบส่งของ / ใบกำกับภาษี</span>
                 </div>
                 <span className="text-slate-500 font-normal text-[11px]">
                   {isEditMode
-                    ? "* ข้อมูลจากใบรับสินค้าเดิมที่บันทึกแล้ว สามารถแก้ไขเลขที่/วันที่ใบส่งของ หรือพิมพ์เอกสารได้"
-                    : "* ระบุเลขที่ใบส่งของ / ใบกำกับ แล้วกด \"ดึงรายการที่จะตัด\" และคลิกเลือกรายการสั่งซื้อที่ต้องการตัดรับ"}
+                    ? "* ข้อมูลจากใบรับสินค้าเดิมที่บันทึกแล้ว สามารถแก้ไขใบส่งของ รายการสั่งซื้อ หรือขอยกเลิกเอกสารได้"
+                    : "* เลือกรายการใบสั่งซื้อที่ต้องการตัดรับด้านล่าง และระบุเลขที่ใบส่งของ / ใบกำกับภาษีของผู้จำหน่าย"}
                 </span>
               </div>
 
               {/* Row 1: Document / Company / Branch / Dept / Receipt No / Date */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-2.5">
                 {/* 1. รหัสเอกสารรับ */}
                 <div>
                   <label className="text-slate-600 dark:text-slate-400 font-medium block mb-1 text-xs">
@@ -1069,9 +1340,9 @@ export default function APM136Page() {
                   <select
                     disabled
                     value="614"
-                    className="w-full h-7 px-2 rounded border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-slate-200 text-xs font-semibold focus:outline-none"
+                    className="w-full h-7 px-2 rounded border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-red-700 dark:text-red-400 text-xs font-bold focus:outline-none [&:disabled]:[-webkit-text-fill-color:currentColor]"
                   >
-                    <option value="614">614 — รับอุปกรณ์/พิเศษ (Non-PO)</option>
+                    <option value="614">614 — ใบรับค่าพ่นกันสนิม/ล้างรถ</option>
                   </select>
                 </div>
 
@@ -1081,9 +1352,19 @@ export default function APM136Page() {
                     รหัสบริษัท <span className="text-rose-500">*</span>
                   </label>
                   <select
+                    disabled={isEditMode}
                     value={formCompany}
-                    onChange={(e) => setFormCompany(e.target.value)}
-                    className="w-full h-7 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-rose-500"
+                    onChange={(e) => {
+                      setFormCompany(e.target.value)
+                      fetchNextReceiptNo(e.target.value, formBranch, periodGL)
+                      fetchSubfileOrders({ company: e.target.value })
+                    }}
+                    className={cn(
+                      "w-full h-7 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-rose-500",
+                      isEditMode
+                        ? "text-red-700 dark:text-red-400 font-bold bg-slate-50 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                        : "text-slate-800 dark:text-slate-200"
+                    )}
                   >
                     <option value="99">99 — บ.ระยองอีซูซุเซลส์ จก.</option>
                     <option value="88">88 — บ.อีซูซุอันดามันเซลส์ จก.</option>
@@ -1096,9 +1377,19 @@ export default function APM136Page() {
                     รหัสสาขา <span className="text-rose-500">*</span>
                   </label>
                   <select
+                    disabled={isEditMode}
                     value={formBranch}
-                    onChange={(e) => setFormBranch(e.target.value)}
-                    className="w-full h-7 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-rose-500"
+                    onChange={(e) => {
+                      setFormBranch(e.target.value)
+                      fetchNextReceiptNo(formCompany, e.target.value, periodGL)
+                      fetchSubfileOrders({ branch: e.target.value })
+                    }}
+                    className={cn(
+                      "w-full h-7 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-rose-500",
+                      isEditMode
+                        ? "text-red-700 dark:text-red-400 font-bold bg-slate-50 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                        : "text-slate-800 dark:text-slate-200"
+                    )}
                   >
                     <option value="00">00 — สำนักงานใหญ่</option>
                     <option value="01">01 — สาขา 1</option>
@@ -1112,13 +1403,17 @@ export default function APM136Page() {
                     แผนก <span className="text-rose-500">*</span>
                   </label>
                   <select
+                    disabled={isEditMode && !isEditable}
                     value={formDeptCode}
-                    onChange={(e) => setFormDeptCode(e.target.value)}
+                    onChange={(e) => {
+                      setFormDeptCode(e.target.value)
+                      if (!isEditMode) fetchSubfileOrders({ dept: e.target.value })
+                    }}
                     className="w-full h-7 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-rose-500"
                   >
-                    <option value="01">01 — แผนกจัดซื้อ/คลัง</option>
-                    <option value="10">10 — แผนกขาย</option>
-                    <option value="20">20 — แผนกบริการ</option>
+                    <option value="01">01 — แผนกรถยนต์</option>
+                    <option value="02">02 — แผนกอะไหล่</option>
+                    <option value="03">03 — แผนกบริการ</option>
                   </select>
                 </div>
 
@@ -1128,18 +1423,14 @@ export default function APM136Page() {
                     <label className="text-slate-600 dark:text-slate-400 font-medium text-xs">
                       เลขที่ใบรับของ
                     </label>
-                    <span className={`text-[10px] font-normal ${isEditMode ? "text-amber-600 dark:text-amber-400 font-semibold" : "text-blue-600 dark:text-blue-400"}`}>
-                      {isEditMode ? "(เอกสารเดิม)" : "(ระบบรันอัตโนมัติ)"}
+                    <span className="text-[10px] font-semibold text-red-700 dark:text-red-400">
+                      {isEditMode ? "(เอกสารเดิม)" : "(รันอัตโนมัติ)"}
                     </span>
                   </div>
                   <Input
                     disabled
                     value={formReceiptNo ? formatDocNo(formReceiptNo) : "(ระบบรันอัตโนมัติ)"}
-                    className={`h-7 text-xs font-mono font-bold ${
-                      isEditMode
-                        ? "text-red-700 dark:text-red-400 bg-red-50/40 border-red-300 dark:border-red-800 [&:disabled]:[-webkit-text-fill-color:currentColor]"
-                        : "bg-slate-50 dark:bg-slate-800/60 text-blue-600 dark:text-blue-400 [&:disabled]:[-webkit-text-fill-color:currentColor]"
-                    }`}
+                    className="h-7 text-xs font-mono font-bold text-red-700 dark:text-red-400 bg-red-50/40 border-red-300 dark:border-red-800 [&:disabled]:[-webkit-text-fill-color:currentColor]"
                   />
                 </div>
 
@@ -1151,34 +1442,48 @@ export default function APM136Page() {
                   <AS400DatePicker
                     value={formReceiptDate}
                     onChange={(v) => setFormReceiptDate(v)}
-                    placeholder="DD/MM/YY"
                   />
                 </div>
               </div>
 
-              {/* Row 2: ผู้จำหน่าย / เลขที่ใบส่งของ / วันที่ใบส่งของ / ประเภทบริการ */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3 pt-2 border-t border-slate-100 dark:border-slate-800">
-                {/* 7. ผู้จำหน่าย / เจ้าหนี้ (ครอบคลุม 3 คอลัมน์) */}
-                <div className="sm:col-span-2 md:col-span-2 lg:col-span-3">
+              {/* Row 2: ผู้จำหน่าย / ประเภทบริการ / เลขที่ใบส่งของ / วันที่ใบส่งของ / การคิดภาษี */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-2.5 pt-1.5 border-t border-slate-100 dark:border-slate-800">
+                {/* 7. ผู้จำหน่าย / เจ้าหนี้ (2 คอลัมน์) */}
+                <div className="sm:col-span-2 md:col-span-2 lg:col-span-2">
                   <div className="flex items-center justify-between mb-1">
                     <label className="text-slate-600 dark:text-slate-400 font-medium text-xs">
                       ผู้จำหน่าย / เจ้าหนี้ <span className="text-rose-500">*</span>
                     </label>
-                    <button
-                      type="button"
-                      onClick={() => setIsVendorModalOpen(true)}
-                      className="text-[11px] text-blue-600 dark:text-blue-400 hover:text-blue-800 font-semibold hover:underline flex items-center gap-0.5 cursor-pointer"
-                    >
-                      <Search className="w-3 h-3" /> ค้นหาผู้ขาย (F2)
-                    </button>
+                    {(!isEditMode || isEditable) && (
+                      <button
+                        type="button"
+                        onClick={() => setIsVendorModalOpen(true)}
+                        className="text-[11px] text-blue-600 dark:text-blue-400 hover:text-blue-800 font-semibold hover:underline flex items-center gap-0.5 cursor-pointer"
+                      >
+                        <Search className="w-3 h-3" /> ค้นหาผู้ขาย (F2)
+                      </button>
+                    )}
                   </div>
-                  <div className="flex gap-2">
+                  <div className="flex gap-1.5">
                     <Input
+                      disabled={isEditMode && !isEditable}
                       value={formVendorCode}
                       onChange={(e) => {
-                        setFormVendorCode(e.target.value)
+                        const code = e.target.value
+                        setFormVendorCode(code)
+                        const matched = vendorList.find(v => v.vendor_code === code.trim())
+                        if (matched) {
+                          setFormVendorName(matched.vendor_name_th)
+                          if (matched.credit_term !== undefined) setFormCreditTerm(matched.credit_term)
+                        }
                         if (formError && (formError.includes("ผู้จำหน่าย") || formError.includes("เจ้าหนี้"))) {
                           setFormError(null)
+                        }
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" && !isEditMode) {
+                          e.preventDefault()
+                          fetchSubfileOrders({ vendorCode: formVendorCode })
                         }
                       }}
                       maxLength={5}
@@ -1191,17 +1496,34 @@ export default function APM136Page() {
                     <Input
                       disabled
                       value={formVendorName}
-                      className="flex-1 h-7 bg-slate-50 dark:bg-slate-800 text-xs text-slate-900 dark:text-slate-100 font-medium [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                      className="flex-1 h-7 bg-slate-50 dark:bg-slate-800 text-xs text-red-700 dark:text-red-400 font-bold [&:disabled]:[-webkit-text-fill-color:currentColor]"
                     />
                   </div>
                 </div>
 
-                {/* 8. เลขที่ใบส่งของ / ใบกำกับ (1 คอลัมน์) */}
+                {/* 8. ประเภทบริการ (1 คอลัมน์) */}
+                <div>
+                  <label className="block text-slate-600 dark:text-slate-400 mb-1 font-medium text-xs">
+                    ประเภทบริการ <span className="text-rose-500">*</span>
+                  </label>
+                  <select
+                    disabled={isEditMode && !isEditable}
+                    value={formServiceType}
+                    onChange={(e) => handleServiceTypeChange(e.target.value as "1" | "2")}
+                    className="w-full h-7 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-rose-500"
+                  >
+                    <option value="1">1 — ค่าพ่นกันสนิม (Rustproof)</option>
+                    <option value="2">2 — ค่าล้างรถ (Car Wash)</option>
+                  </select>
+                </div>
+
+                {/* 9. เลขที่ใบส่งของ / ใบกำกับ (1 คอลัมน์) */}
                 <div>
                   <label className="block text-slate-600 dark:text-slate-400 mb-1 font-medium text-xs">
                     เลขที่ใบส่งของ / ใบกำกับ <span className="text-rose-500">*</span>
                   </label>
                   <Input
+                    disabled={isEditMode && !isEditable}
                     maxLength={15}
                     value={formTaxInvoiceNo}
                     onChange={(e) => {
@@ -1224,36 +1546,137 @@ export default function APM136Page() {
                   />
                 </div>
 
-                {/* 9. วันที่ใบส่งของ (1 คอลัมน์) */}
+                {/* 10. วันที่ใบส่งของ (1 คอลัมน์) */}
                 <div>
                   <label className="block text-slate-600 dark:text-slate-400 mb-1 font-medium text-xs">
-                    วันที่ใบส่งของ
+                    วันที่ใบส่งของ (DD/MM/YY)
                   </label>
                   <AS400DatePicker
                     value={formTaxInvoiceDate}
                     onChange={(v) => setFormTaxInvoiceDate(v)}
-                    placeholder="DD/MM/YY"
                   />
                 </div>
 
-                {/* 10. ประเภทบริการ */}
+                {/* 11. การคิดภาษี (VAT) (1 คอลัมน์) */}
                 <div>
                   <label className="block text-slate-600 dark:text-slate-400 mb-1 font-medium text-xs">
-                    ประเภทบริการ <span className="text-rose-500">*</span>
+                    การคิดภาษี (VAT)
                   </label>
                   <select
-                    value={formServiceType}
-                    onChange={(e) => setFormServiceType(e.target.value as "1" | "2")}
+                    disabled={isEditMode && !isEditable}
+                    value={formVatType}
+                    onChange={(e) => {
+                      setFormVatType(e.target.value)
+                      setIsVatAutoCalculated(true)
+                    }}
                     className="w-full h-7 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-rose-500"
                   >
-                    <option value="1">1 — ค่าพ่นกันสนิม (Rustproof)</option>
-                    <option value="2">2 — ค่าล้างรถ (Car Wash)</option>
+                    <option value="2">2 — ภาษีซื้อยังไม่ครบกำหนด (7%)</option>
+                    <option value="1">1 — ภาษีซื้อปกติ (7%)</option>
+                    <option value="N">N — ไม่มีภาษีมูลค่าเพิ่ม (0%)</option>
                   </select>
                 </div>
               </div>
 
+              {/* Row 3: เงื่อนไขชำระ / วันครบกำหนดชำระ / ยอดใบกำกับก่อนภาษี / ภาษีมูลค่าเพิ่ม / คลัง / หมายเหตุ */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-2.5 pt-1.5 border-t border-slate-100 dark:border-slate-800">
+                {/* 12. เงื่อนไขชำระ (วัน) */}
+                <div>
+                  <label className="block text-slate-600 dark:text-slate-400 mb-1 font-medium text-xs">
+                    เงื่อนไขชำระ (วัน)
+                  </label>
+                  <Input
+                    type="number"
+                    disabled={isEditMode && !isEditable}
+                    value={formCreditTerm}
+                    onFocus={(e) => e.target.select()}
+                    onChange={(e) => setFormCreditTerm(Math.max(0, parseInt(e.target.value || "0", 10)))}
+                    className="h-7 font-mono text-xs text-right font-bold bg-white dark:bg-slate-800"
+                  />
+                </div>
+
+                {/* 13. วันครบกำหนดชำระ */}
+                <div>
+                  <label className="block text-slate-600 dark:text-slate-400 mb-1 font-medium text-xs">
+                    วันครบกำหนดชำระ
+                  </label>
+                  <AS400DatePicker
+                    value={formDueDate}
+                    onChange={(v) => setFormDueDate(v)}
+                  />
+                </div>
+
+                {/* 14. ยอดใบกำกับก่อนภาษี */}
+                <div>
+                  <label className="block text-slate-600 dark:text-slate-400 mb-1 font-medium text-xs">
+                    ยอดใบกำกับก่อนภาษี
+                  </label>
+                  <Input
+                    type="number"
+                    step="0.01"
+                    disabled={isEditMode && !isEditable}
+                    value={formInvoiceAmount}
+                    onFocus={(e) => e.target.select()}
+                    onChange={(e) => {
+                      const val = parseFloat(e.target.value || "0")
+                      setFormInvoiceAmount(isNaN(val) ? 0 : val)
+                      setIsInvoiceAmountManual(true)
+                    }}
+                    className="h-7 font-mono text-xs text-right font-bold bg-white dark:bg-slate-800"
+                  />
+                </div>
+
+                {/* 15. ภาษีมูลค่าเพิ่ม (7%) */}
+                <div>
+                  <label className="block text-slate-600 dark:text-slate-400 mb-1 font-medium text-xs">
+                    ภาษีมูลค่าเพิ่ม (7%)
+                  </label>
+                  <Input
+                    type="number"
+                    step="0.01"
+                    disabled={(isEditMode && !isEditable) || formVatType === "N"}
+                    value={formVatAmount}
+                    onFocus={(e) => e.target.select()}
+                    onChange={(e) => {
+                      const val = parseFloat(e.target.value || "0")
+                      setFormVatAmount(isNaN(val) ? 0 : val)
+                      setIsVatAutoCalculated(false)
+                    }}
+                    className="h-7 font-mono text-xs text-right font-bold bg-white dark:bg-slate-800"
+                  />
+                </div>
+
+                {/* 16. คลังสินค้ารับเข้า */}
+                <div>
+                  <label className="block text-slate-600 dark:text-slate-400 mb-1 font-medium text-xs">
+                    คลังสินค้ารับเข้า
+                  </label>
+                  <Input
+                    disabled={isEditMode && !isEditable}
+                    maxLength={3}
+                    value={formWarehouse}
+                    onChange={(e) => setFormWarehouse(e.target.value.toUpperCase())}
+                    className="h-7 font-mono text-xs font-bold bg-white dark:bg-slate-800"
+                  />
+                </div>
+
+                {/* 17. หมายเหตุ */}
+                <div>
+                  <label className="block text-slate-600 dark:text-slate-400 mb-1 font-medium text-xs">
+                    หมายเหตุ
+                  </label>
+                  <Input
+                    disabled={isEditMode && !isEditable}
+                    maxLength={50}
+                    value={formNotes}
+                    onChange={(e) => setFormNotes(e.target.value)}
+                    className="h-7 text-xs bg-white dark:bg-slate-800"
+                  />
+                </div>
+              </div>
+
               {formError && (
-                <div className="mt-2 rounded border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/50 px-3 py-1.5 text-xs text-rose-700 dark:text-rose-300 font-semibold flex items-center gap-2">
+                <div className="mt-1.5 rounded border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/50 px-3 py-1.5 text-xs text-rose-700 dark:text-rose-300 font-semibold flex items-center gap-2">
                   <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
                   <span>{formError}</span>
                 </div>
@@ -1319,7 +1742,7 @@ export default function APM136Page() {
                     <Button
                       type="button"
                       size="sm"
-                      onClick={fetchSubfileOrders}
+                      onClick={() => fetchSubfileOrders()}
                       disabled={loadingOrders}
                       className="h-7 text-xs bg-blue-600 hover:bg-blue-700 text-white gap-1.5 shadow-xs"
                     >
@@ -1337,7 +1760,7 @@ export default function APM136Page() {
                     <div className="flex items-center gap-2">
                       <ShoppingCart className="w-3.5 h-3.5 text-blue-600" />
                       <span className="text-[11px] text-slate-600 dark:text-slate-300 font-medium">
-                        เลือกรายการใบสั่งซื้อเพื่อออกใบรับของ (AS/400 SFL03)
+                        เลือกรายการใบสั่งซื้อค้างรับเพื่อออกใบรับของ
                       </span>
                     </div>
 
@@ -1350,7 +1773,7 @@ export default function APM136Page() {
                           className="h-6 w-32 md:w-44 text-xs font-mono bg-white dark:bg-slate-900 border-slate-300"
                         />
                       </div>
-                      {isEditMode && (
+                      {isEditMode && isEditable && (
                         <Button
                           type="button"
                           size="sm"
@@ -1365,6 +1788,7 @@ export default function APM136Page() {
                         type="button"
                         variant="outline"
                         size="sm"
+                        disabled={isEditMode && !isEditable}
                         onClick={handleSelectAllSubfile}
                         className="h-6 text-[11px] px-2"
                       >
@@ -1374,6 +1798,7 @@ export default function APM136Page() {
                         type="button"
                         variant="outline"
                         size="sm"
+                        disabled={isEditMode && !isEditable}
                         onClick={handleDeselectAllSubfile}
                         className="h-6 text-[11px] px-2"
                       >
@@ -1389,16 +1814,16 @@ export default function APM136Page() {
                         <TableRow className="text-[11px] text-slate-700 dark:text-slate-300 font-semibold uppercase tracking-wider divide-x divide-slate-200 dark:divide-slate-700">
                           <TableHead className="w-10 text-center px-1 py-1.5 text-[11px]">ลำดับ</TableHead>
                           <TableHead className="w-12 text-center px-1 py-1.5 text-[11px] font-bold text-slate-700 dark:text-slate-300 bg-slate-100 dark:bg-slate-800">เลือก</TableHead>
-                          <TableHead className="w-24 text-center px-1.5 py-1.5 text-[11px]">เลขที่ PO (P/O No.)</TableHead>
-                          <TableHead className="w-20 text-center px-1.5 py-1.5 text-[11px]">วันที่สั่งซื้อ (Date)</TableHead>
-                          <TableHead className="w-24 text-center px-1.5 py-1.5 text-[11px]">รหัสสินค้า (Product)</TableHead>
-                          <TableHead className="w-36 text-center px-2 py-1.5 text-[11px]">คัสซี / เลขตัวถัง (Chassis)</TableHead>
-                          <TableHead className="w-24 text-center px-2 py-1.5 text-[11px]">เลขเครื่องยนต์ (Engine)</TableHead>
+                          <TableHead className="w-28 text-center px-1.5 py-1.5 text-[11px]">เลขที่ PO</TableHead>
+                          <TableHead className="w-20 text-center px-1.5 py-1.5 text-[11px]">วันที่สั่งซื้อ</TableHead>
+                          <TableHead className="w-24 text-center px-1.5 py-1.5 text-[11px]">รหัสสินค้า</TableHead>
+                          <TableHead className="w-36 text-center px-2 py-1.5 text-[11px]">คัสซี / เลขตัวถัง</TableHead>
+                          <TableHead className="w-24 text-center px-2 py-1.5 text-[11px]">เลขเครื่องยนต์</TableHead>
                           <TableHead className="w-24 text-right px-2 py-1.5 text-[11px]">ราคา (Cost)</TableHead>
                           <TableHead className="w-24 text-right px-2 py-1.5 text-[11px]">ภาษี VAT (7%)</TableHead>
                           <TableHead className="w-28 text-right px-2 py-1.5 text-[11px]">ราคารวม VAT</TableHead>
-                          <TableHead className="w-16 text-center px-1 py-1.5 text-[11px]">คลัง (Whs)</TableHead>
-                          {isEditMode && (
+                          <TableHead className="w-16 text-center px-1 py-1.5 text-[11px]">คลัง</TableHead>
+                          {isEditMode && isEditable && (
                             <TableHead className="w-10 text-center px-1 py-1.5 text-[11px] font-bold text-slate-700 dark:text-slate-300 bg-slate-100 dark:bg-slate-800">ลบ</TableHead>
                           )}
                         </TableRow>
@@ -1407,23 +1832,23 @@ export default function APM136Page() {
                       <TableBody className="text-xs divide-y divide-slate-200 dark:divide-slate-800">
                         {loadingOrders ? (
                           <TableRow>
-                            <TableCell colSpan={isEditMode ? 12 : 11} className="text-center py-12 text-slate-400">
+                            <TableCell colSpan={isEditMode && isEditable ? 12 : 11} className="text-center py-12 text-slate-400">
                               <RefreshCw className="h-5 w-5 animate-spin mx-auto text-blue-500 mb-2" />
                               <span>กำลังโหลดรายการใบสั่งซื้อ...</span>
                             </TableCell>
                           </TableRow>
                         ) : subfileOrders.length === 0 ? (
                           <TableRow>
-                            <TableCell colSpan={isEditMode ? 12 : 11} className="text-center py-12 text-slate-400">
+                            <TableCell colSpan={isEditMode && isEditable ? 12 : 11} className="text-center py-12 text-slate-400">
                               <div className="flex flex-col items-center justify-center gap-2">
                                 <ShoppingCart className="w-7 h-7 text-slate-300 dark:text-slate-600" />
                                 <span className="font-medium text-slate-500">
-                                  ยังไม่มีรายการ — กรุณาระบุเลขที่ใบส่งของ / ใบกำกับ แล้วกดปุ่ม &quot;ดึงรายการที่จะตัด&quot;
+                                  ไม่พบรายการใบสั่งซื้อค้างรับสำหรับเงื่อนไขนี้ — กดปุ่ม &quot;ดึงรายการที่จะตัด&quot; เพื่อค้นหาใหม่
                                 </span>
                                 <Button
                                   type="button"
                                   size="sm"
-                                  onClick={fetchSubfileOrders}
+                                  onClick={() => fetchSubfileOrders()}
                                   className="mt-1 h-7 text-xs bg-blue-600 hover:bg-blue-700 text-white gap-1.5"
                                 >
                                   <Search className="w-3.5 h-3.5" /> ดึงรายการใบสั่งซื้อที่จะตัด
@@ -1433,20 +1858,21 @@ export default function APM136Page() {
                           </TableRow>
                         ) : displayedSubfileOrders.length === 0 ? (
                           <TableRow>
-                            <TableCell colSpan={isEditMode ? 12 : 11} className="text-center py-10 text-slate-400">
+                            <TableCell colSpan={isEditMode && isEditable ? 12 : 11} className="text-center py-10 text-slate-400">
                               ไม่พบรายการใบสั่งซื้อที่ตรงกับคำค้นหา
                             </TableCell>
                           </TableRow>
                         ) : (
                           displayedSubfileOrders.map((line, idx) => {
-                            const isChecked = !!selectedRRNs[line.po_no]
-                            const itemVat = Math.round(line.unit_cost * 0.07 * 100) / 100
+                            const rowKey = getOrderKey(line)
+                            const isChecked = !!selectedRRNs[rowKey]
+                            const itemVat = formVatType === "N" ? 0 : Math.round(line.unit_cost * 0.07 * 100) / 100
                             const itemTotal = Math.round((line.unit_cost + itemVat) * 100) / 100
 
                             return (
                               <TableRow
-                                key={`sfl-${line.po_no}`}
-                                onClick={() => toggleSelectOrder(line.po_no)}
+                                key={`sfl-${rowKey}`}
+                                onClick={() => toggleSelectOrder(line)}
                                 className={`cursor-pointer transition-colors divide-x divide-slate-100 dark:divide-slate-800/60 ${
                                   isChecked
                                     ? "bg-blue-50/80 dark:bg-blue-950/40 border-l-4 border-l-blue-600"
@@ -1458,12 +1884,13 @@ export default function APM136Page() {
                                   {idx + 1}
                                 </TableCell>
 
-                                {/* 2. S (Selection indicator) */}
+                                {/* 2. เลือก */}
                                 <TableCell className="text-center py-1 px-1">
                                   <input
                                     type="checkbox"
+                                    disabled={isEditMode && !isEditable}
                                     checked={isChecked}
-                                    onChange={() => toggleSelectOrder(line.po_no)}
+                                    onChange={() => toggleSelectOrder(line)}
                                     onClick={(e) => e.stopPropagation()}
                                     className="w-4 h-4 rounded text-blue-600 focus:ring-blue-500 cursor-pointer"
                                   />
@@ -1472,6 +1899,9 @@ export default function APM136Page() {
                                 {/* 3. เลขที่ PO */}
                                 <TableCell className="text-center font-mono font-bold text-blue-700 dark:text-blue-400 py-1">
                                   {formatDocNo(line.po_no_display || line.po_no)}
+                                  {line.seq_no && line.seq_no > 1 ? (
+                                    <span className="ml-1 text-[10px] text-slate-500 font-normal">#{line.seq_no}</span>
+                                  ) : null}
                                 </TableCell>
 
                                 {/* 4. วันที่สั่งซื้อ */}
@@ -1515,7 +1945,7 @@ export default function APM136Page() {
                                 </TableCell>
 
                                 {/* 12. ลบ (ในโหมดแก้ไข) */}
-                                {isEditMode && (
+                                {isEditMode && isEditable && (
                                   <TableCell className="text-center py-1">
                                     <Button
                                       type="button"
@@ -1523,7 +1953,7 @@ export default function APM136Page() {
                                       size="sm"
                                       onClick={(e) => {
                                         e.stopPropagation()
-                                        handleDeleteOrderItem(line.po_no)
+                                        handleDeleteOrderItem(line)
                                       }}
                                       className="h-6 w-6 p-0 text-rose-500 hover:text-rose-700 hover:bg-rose-50 dark:hover:bg-rose-950/40 mx-auto flex items-center justify-center font-bold"
                                       title="ลบรายการนี้ (สามารถกดปุ่มเพิ่มใหม่ด้านบนเพื่อเรียกคืนได้)"
@@ -1551,27 +1981,45 @@ export default function APM136Page() {
                         </span>
                       </div>
 
-                      {/* 3 Summary Boxes on Right */}
-                      <div className="grid grid-cols-3 gap-2.5 w-full md:w-auto text-xs">
+                      {/* 4 Summary Boxes on Right */}
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 w-full md:w-auto text-xs">
                         {/* 1. Cost Amount */}
-                        <div className="flex flex-col gap-0.5 p-2 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-right min-w-[130px]">
-                          <span className="text-[10px] text-slate-500 font-medium">ราคารวมตัดจ่าย (Cost Amount)</span>
+                        <div className="flex flex-col gap-0.5 p-2 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-right min-w-[125px]">
+                          <span className="text-[10px] text-slate-500 font-medium">ราคารวมตัดจ่าย</span>
                           <span className="font-mono font-bold text-xs text-slate-900 dark:text-slate-100">
                             {formatCurrency(costAmountSum)}
                           </span>
                         </div>
 
-                        {/* 2. VAT Amount */}
-                        <div className="flex flex-col gap-0.5 p-2 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-right min-w-[120px]">
-                          <span className="text-[10px] text-slate-500 font-medium">ภาษีมูลค่าเพิ่ม (7%)</span>
-                          <span className="font-mono font-bold text-xs text-slate-900 dark:text-slate-100">
-                            {formatCurrency(vatAmountSum)}
+                        {/* 2. Diff Amount */}
+                        <div className={cn(
+                          "flex flex-col gap-0.5 p-2 rounded border text-right min-w-[115px]",
+                          Math.abs(diffAmount) < 0.01
+                            ? "bg-emerald-50/60 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-800"
+                            : "bg-amber-50/70 dark:bg-amber-950/40 border-amber-300 dark:border-amber-800"
+                        )}>
+                          <span className="text-[10px] text-slate-500 font-medium">ผลต่างค้างตัด</span>
+                          <span className={cn(
+                            "font-mono font-bold text-xs",
+                            Math.abs(diffAmount) < 0.01
+                              ? "text-emerald-700 dark:text-emerald-400"
+                              : "text-amber-700 dark:text-amber-400"
+                          )}>
+                            {formatCurrency(diffAmount)}
                           </span>
                         </div>
 
-                        {/* 3. Total Net Amount */}
+                        {/* 3. VAT Amount */}
+                        <div className="flex flex-col gap-0.5 p-2 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-right min-w-[120px]">
+                          <span className="text-[10px] text-slate-500 font-medium">ภาษีมูลค่าเพิ่ม (7%)</span>
+                          <span className="font-mono font-bold text-xs text-slate-900 dark:text-slate-100">
+                            {formatCurrency(formVatAmount)}
+                          </span>
+                        </div>
+
+                        {/* 4. Total Net Amount */}
                         <div className="flex flex-col gap-0.5 p-2 rounded bg-blue-50 dark:bg-blue-950/50 border border-blue-200 dark:border-blue-800 text-right min-w-[130px]">
-                          <span className="text-[10px] font-bold text-blue-800 dark:text-blue-300">รวมเงินทั้งสิ้น</span>
+                          <span className="text-[10px] font-bold text-blue-800 dark:text-blue-300">รวมเงินสุทธิทั้งสิ้น</span>
                           <span className="font-mono font-black text-sm text-blue-700 dark:text-blue-300">
                             {formatCurrency(totalNetAmount)}
                           </span>
@@ -1582,7 +2030,7 @@ export default function APM136Page() {
                 </div>
               )}
 
-              {/* TAB 2: การลงบัญชีแยกประเภท (G/L - GSKGT1) */}
+              {/* TAB 2: การลงบัญชีแยกประเภท (G/L) */}
               {formTab === "gl" && (
                 <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
                   <div className="shrink-0 p-2.5 px-4 bg-slate-50 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-700 flex flex-wrap items-center justify-between gap-3">
@@ -1591,16 +2039,16 @@ export default function APM136Page() {
                         ✓ ยอดเดบิต/เครดิตสมดุล (Balanced Dr = Cr)
                       </Badge>
                       <span className="text-xs text-slate-500">
-                        บันทึกเข้าผังบัญชีอัตโนมัติ (AS/400 ตาราง <strong>GSKGT1</strong> รหัสเอกสาร <strong>404 (ค่าพ่นกันสนิม/ล้างรถ/อุปกรณ์)</strong>)
+                        บันทึกเข้าผังบัญชีแยกประเภทอัตโนมัติ (สมุดรายวันซื้อ รหัสเอกสาร <strong>404 — ค่าพ่นกันสนิม/ล้างรถ/อุปกรณ์</strong>)
                       </span>
                     </div>
 
                     <div className="flex items-center gap-3 text-xs font-mono">
-                      <span className="text-slate-500">รหัสเอกสาร G/L:</span>
+                      <span className="text-slate-500">รหัสสมุดรายวัน:</span>
                       <span className="font-bold text-blue-700 dark:text-blue-400">404</span>
                       <span className="text-slate-500 ml-2">เลขที่ใบรับ:</span>
                       <span className="font-bold text-slate-800 dark:text-slate-200">
-                        {formReceiptNo || "(ระบบรันอัตโนมัติ)"}
+                        {formReceiptNo ? formatDocNo(formReceiptNo) : "(ระบบรันอัตโนมัติ)"}
                       </span>
                     </div>
                   </div>
@@ -1611,13 +2059,13 @@ export default function APM136Page() {
                       <TableHeader className="bg-slate-100 dark:bg-slate-800 border-b border-slate-300 dark:border-slate-700 sticky top-0 z-10">
                         <TableRow className="text-[11px] text-slate-700 dark:text-slate-300 font-semibold uppercase tracking-wider divide-x divide-slate-200 dark:divide-slate-700">
                           <TableHead className="w-14 text-center px-1 py-1.5 text-[11px]">ลำดับ (RC)</TableHead>
+                          <TableHead className="w-16 text-center px-1 py-1.5 text-[11px]">สถานะ</TableHead>
                           <TableHead className="w-14 text-center px-1 py-1.5 text-[11px]">ข้อ (SQ)</TableHead>
                           <TableHead className="w-24 text-center px-1.5 py-1.5 text-[11px]">รหัสสาขา/แผนก</TableHead>
                           <TableHead className="w-28 text-center px-1.5 py-1.5 text-[11px]">รหัสบัญชี</TableHead>
-                          <TableHead className="min-w-[220px] text-left px-2 py-1.5 text-[11px]">ชื่อบัญชี / คำอธิบาย (G/L Narrative)</TableHead>
+                          <TableHead className="min-w-[220px] text-left px-2 py-1.5 text-[11px]">ชื่อบัญชี / คำอธิบายรายการ</TableHead>
                           <TableHead className="w-32 text-right px-2 py-1.5 text-[11px] font-bold text-slate-800 dark:text-slate-100">เดบิต (Dr)</TableHead>
                           <TableHead className="w-32 text-right px-2 py-1.5 text-[11px] font-bold text-slate-800 dark:text-slate-100">เครดิต (Cr)</TableHead>
-                          <TableHead className="w-16 text-center px-1 py-1.5 text-[11px]">สถานะ</TableHead>
                         </TableRow>
                       </TableHeader>
 
@@ -1625,13 +2073,24 @@ export default function APM136Page() {
                         {glLines.length === 0 ? (
                           <TableRow>
                             <TableCell colSpan={8} className="text-center py-12 text-slate-400">
-                              ยังไม่มีรายการลงบัญชี (ระบบจะคำนวณและแสดงอัตโนมัติเมื่อระบุรายการสั่งซื้อ)
+                              ยังไม่มีรายการลงบัญชี (ระบบจะคำนวณและแสดงอัตโนมัติเมื่อเลือกรายการใบสั่งซื้อ)
                             </TableCell>
                           </TableRow>
                         ) : (
                           glLines.map((g, idx) => (
                             <TableRow key={`gl-row-${idx}`} className="divide-x divide-slate-100 dark:divide-slate-800/60 hover:bg-slate-50/70">
                               <TableCell className="text-center font-mono py-1.5 px-1 text-slate-500">{g.rc_no}</TableCell>
+                              <TableCell className="text-center py-1.5 px-1">
+                                {g.status === "ยกเลิก" ? (
+                                  <span className="bg-rose-50 text-rose-700 border-rose-300 dark:bg-rose-950/40 dark:text-rose-400 font-medium px-2 py-0.5 rounded-full border text-[11px]">
+                                    ยกเลิก
+                                  </span>
+                                ) : (
+                                  <span className="bg-emerald-50 text-emerald-700 border-emerald-300 dark:bg-emerald-950/40 dark:text-emerald-400 font-medium px-2 py-0.5 rounded-full border text-[11px]">
+                                    ปกติ
+                                  </span>
+                                )}
+                              </TableCell>
                               <TableCell className="text-center font-mono py-1.5 px-1 text-slate-500">{g.sq_no}</TableCell>
                               <TableCell className="text-center font-mono font-semibold py-1.5">{g.prefix_code}</TableCell>
                               <TableCell className="text-center font-mono font-bold text-blue-700 dark:text-blue-400 py-1.5">{g.account_code}</TableCell>
@@ -1645,11 +2104,6 @@ export default function APM136Page() {
                               <TableCell className="text-right font-mono font-bold text-slate-900 dark:text-slate-100 py-1.5 px-2">
                                 {g.credit > 0 ? formatCurrency(g.credit) : ""}
                               </TableCell>
-                              <TableCell className="text-center py-1.5 px-1">
-                                <Badge variant="outline" className="bg-emerald-50 text-emerald-700 border-emerald-300 text-[10px] px-1.5 py-0">
-                                  ปกติ
-                                </Badge>
-                              </TableCell>
                             </TableRow>
                           ))
                         )}
@@ -1660,7 +2114,7 @@ export default function APM136Page() {
                   {/* GL Summary Footer */}
                   <div className="shrink-0 p-2.5 px-4 bg-slate-50 dark:bg-slate-800/60 border-t border-slate-200 dark:border-slate-700 flex flex-wrap justify-between items-center gap-2 text-xs">
                     <span className="text-slate-500 text-[11px]">
-                      * ระบบผูกผังบัญชีอัตโนมัติ: เดบิตค่าใช้จ่ายบริการ ({formServiceType === "2" ? "1-1-20-06" : "1-1-20-05"}) • ภาษีซื้อ 7% (0-9-30-00) • เครดิตเจ้าหนี้การค้าทั่วไป (5-3-55-00)
+                      * ระบบผูกผังบัญชีอัตโนมัติ: เดบิต ของแถมรถใหม่-จากร้านนอก (9-3-12-50) • {formVatType === "1" ? "ภาษีซื้อ (5-4-10-00)" : "ภาษีมูลค่าเพิ่ม-ซื้อที่ยังไม่ครบกำหนด (0-9-30-00)"} • เครดิต เจ้าหนี้อื่น ๆ-ค่าใช้จ่ายในการขาย (5-3-56-00)
                     </span>
                     <div className="flex items-center gap-4 font-mono font-bold text-xs">
                       <span>รวมเดบิต: <strong className="text-blue-700 dark:text-blue-400">{formatCurrency(glLines.reduce((s, g) => s + g.debit, 0))}</strong></span>
@@ -1674,10 +2128,10 @@ export default function APM136Page() {
 
           {/* Detail Action Footer — PINNED AT BOTTOM */}
           <div className="shrink-0 bg-card border-t border-border px-4 py-2 flex items-center justify-between shadow-xs">
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 flex-wrap">
               <Button
                 size="sm"
-                disabled={submitting || (!isEditMode && selectedCount === 0)}
+                disabled={submitting || (isEditMode ? !isEditable : selectedCount === 0)}
                 onClick={handleSaveIssueRV}
                 className="h-8 bg-emerald-600 hover:bg-emerald-700 text-white font-medium text-xs gap-1.5 shadow-xs"
               >
@@ -1703,6 +2157,19 @@ export default function APM136Page() {
                   className="h-8 text-xs gap-1.5 text-indigo-700 border-indigo-300 hover:bg-indigo-50"
                 >
                   <Printer className="h-3.5 w-3.5 text-indigo-600" /> พิมพ์ใบรับสินค้า (F2)
+                </Button>
+              )}
+
+              {isEditMode && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  type="button"
+                  disabled={submitting || !isCancellable}
+                  onClick={() => setCancelDialogOpen(true)}
+                  className="h-8 text-xs gap-1.5 text-rose-700 border-rose-300 hover:bg-rose-50 dark:text-rose-400 dark:border-rose-800 dark:hover:bg-rose-950/40"
+                >
+                  <Trash2 className="h-3.5 w-3.5 text-rose-600" /> ขอยกเลิก (F21)
                 </Button>
               )}
             </div>
@@ -2132,7 +2599,7 @@ export default function APM136Page() {
               </div>
             </div>
             <DialogDescription className="text-xs text-slate-500">
-              แบบฟอร์มใบรับสินค้าค่าพ่นกันสนิม/ล้างรถ ตามมาตรฐาน AS/400 (APM136 / APM136P)
+              แบบฟอร์มใบรับสินค้าค่าพ่นกันสนิม/ล้างรถ (APM136)
             </DialogDescription>
           </DialogHeader>
 
@@ -2329,7 +2796,11 @@ export default function APM136Page() {
                         onClick={() => {
                           setFormVendorCode(v.vendor_code)
                           setFormVendorName(v.vendor_name_th)
+                          if (v.credit_term !== undefined) setFormCreditTerm(v.credit_term)
                           setIsVendorModalOpen(false)
+                          if (!isEditMode) {
+                            fetchSubfileOrders({ vendorCode: v.vendor_code })
+                          }
                         }}
                       >
                         <TableCell className="font-mono font-bold text-center">{v.vendor_code}</TableCell>
@@ -2354,7 +2825,7 @@ export default function APM136Page() {
         </DialogContent>
       </Dialog>
 
-      {/* Dialog เลือกใบสั่งซื้อเพื่อเพิ่มในใบรับของ (โหมดแก้ไข - Matching APM260 ภาพที่ 4) */}
+      {/* Dialog เลือกใบสั่งซื้อเพื่อเพิ่มในใบรับของ (โหมดแก้ไข) */}
       <Dialog open={addOrderDialogOpen} onOpenChange={setAddOrderDialogOpen}>
         <DialogContent className="max-w-4xl max-h-[85vh] flex flex-col p-0 overflow-hidden">
           <DialogHeader className="px-6 py-4 bg-slate-50 dark:bg-slate-800/80 border-b border-slate-200 dark:border-slate-700">
@@ -2373,7 +2844,6 @@ export default function APM136Page() {
               <Search className="absolute left-2.5 top-2.5 h-3.5 w-3.5 text-slate-400" />
               <Input
                 type="text"
-                placeholder="ค้นหาเลขที่ PO, แชสซี, หรือสินค้า..."
                 value={dialogSearchText}
                 onChange={(e) => setDialogSearchText(e.target.value)}
                 className="pl-8 h-8 text-xs bg-slate-50 dark:bg-slate-800/50"
@@ -2401,6 +2871,13 @@ export default function APM136Page() {
             </div>
           </div>
 
+          {dialogError && (
+            <div className="mx-6 mt-2 rounded border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/50 px-3 py-1.5 text-xs text-rose-700 dark:text-rose-300 font-semibold flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+              <span>{dialogError}</span>
+            </div>
+          )}
+
           {/* Table Container */}
           <div className="flex-1 overflow-auto p-4 min-h-[250px] max-h-[420px]">
             {filteredAvailableOrders.length === 0 ? (
@@ -2427,13 +2904,14 @@ export default function APM136Page() {
                 </TableHeader>
                 <TableBody className="text-xs divide-y divide-slate-100 dark:divide-slate-800 font-mono">
                   {filteredAvailableOrders.map((ord) => {
-                    const isChecked = dialogSelectedPoNos.has(ord.po_no)
-                    const itemVat = Math.round(ord.unit_cost * 0.07 * 100) / 100
+                    const rowKey = getOrderKey(ord)
+                    const isChecked = dialogSelectedKeys.has(rowKey)
+                    const itemVat = formVatType === "N" ? 0 : Math.round(ord.unit_cost * 0.07 * 100) / 100
                     const itemTotal = Math.round((ord.unit_cost + itemVat) * 100) / 100
                     return (
                       <TableRow
-                        key={`dlg-po-${ord.po_no}`}
-                        onClick={() => handleToggleDialogOrder(ord.po_no)}
+                        key={`dlg-po-${rowKey}`}
+                        onClick={() => handleToggleDialogOrder(ord)}
                         className={cn(
                           "cursor-pointer transition-colors divide-x divide-slate-100 dark:divide-slate-800",
                           isChecked
@@ -2445,12 +2923,15 @@ export default function APM136Page() {
                           <input
                             type="checkbox"
                             checked={isChecked}
-                            onChange={() => handleToggleDialogOrder(ord.po_no)}
+                            onChange={() => handleToggleDialogOrder(ord)}
                             className="w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer align-middle"
                           />
                         </TableCell>
                         <TableCell className="text-center font-bold text-blue-700 dark:text-blue-400 py-1.5">
                           {formatDocNo(ord.po_no_display || ord.po_no)}
+                          {ord.seq_no && ord.seq_no > 1 ? (
+                            <span className="ml-1 text-[10px] text-slate-500 font-normal">#{ord.seq_no}</span>
+                          ) : null}
                         </TableCell>
                         <TableCell className="text-center text-slate-600 dark:text-slate-300 py-1.5">
                           {ord.po_date_formatted}
@@ -2487,7 +2968,7 @@ export default function APM136Page() {
           {/* Footer */}
           <DialogFooter className="px-6 py-3 bg-slate-50 dark:bg-slate-800/80 border-t border-slate-200 dark:border-slate-700 flex sm:justify-between items-center w-full">
             <div className="text-xs text-slate-600 dark:text-slate-400">
-              เลือกแล้ว <span className="font-bold text-blue-600 dark:text-blue-400">{dialogSelectedPoNos.size}</span> รายการ
+              เลือกแล้ว <span className="font-bold text-blue-600 dark:text-blue-400">{dialogSelectedKeys.size}</span> รายการ
             </div>
             <div className="flex items-center gap-2">
               <Button
@@ -2502,13 +2983,50 @@ export default function APM136Page() {
               <Button
                 type="button"
                 size="sm"
-                disabled={dialogSelectedPoNos.size === 0}
+                disabled={dialogSelectedKeys.size === 0}
                 onClick={handleConfirmAddOrders}
                 className="h-8 text-xs bg-emerald-600 hover:bg-emerald-700 text-white font-medium gap-1.5"
               >
-                <Plus className="w-3.5 h-3.5" /> เพิ่มเข้ารายการ ({dialogSelectedPoNos.size})
+                <Plus className="w-3.5 h-3.5" /> เพิ่มเข้ารายการ ({dialogSelectedKeys.size})
               </Button>
             </div>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Dialog ยืนยันการขอยกเลิกใบรับสินค้า (F21) */}
+      <Dialog open={cancelDialogOpen} onOpenChange={setCancelDialogOpen}>
+        <DialogContent className="max-w-md p-5 bg-white dark:bg-slate-900 border text-slate-800 dark:text-slate-100">
+          <DialogHeader>
+            <DialogTitle className="text-sm font-bold text-rose-600 flex items-center gap-2">
+              <AlertCircle className="w-4 h-4" />
+              ยืนยันการขอยกเลิกใบรับสินค้า #{formatDocNo(formReceiptNo)}
+            </DialogTitle>
+            <DialogDescription className="text-xs text-slate-600 dark:text-slate-400 mt-1.5">
+              เมื่อยกเลิกใบรับสินค้า ระบบจะคืนสถานะใบสั่งซื้อทั้งหมดในใบรับนี้กลับเป็นรอออกใบรับ ยกเลิกรายการตั้งหนี้เจ้าหนี้ และยกเลิกรายการลงบัญชีแยกประเภท
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="mt-4 flex justify-end gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={submitting}
+              onClick={() => setCancelDialogOpen(false)}
+              className="h-8 text-xs"
+            >
+              ไม่ยกเลิก
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              disabled={submitting}
+              onClick={handleConfirmCancelReceipt}
+              className="h-8 text-xs bg-rose-600 hover:bg-rose-700 text-white font-semibold gap-1.5"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+              {submitting ? "กำลังยกเลิก..." : "ยืนยันยกเลิกใบรับสินค้า (F21)"}
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
