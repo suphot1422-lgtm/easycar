@@ -5001,7 +5001,7 @@ def get_apm150_note_detail(
             COALESCE(it1."QT2IT1", 0) AS qty2,
             COALESCE(it1."UC1IT1", 0.0) AS unit_cost1,
             COALESCE(it1."UC2IT1", 0.0) AS unit_cost2,
-            COALESCE(it1."AT1IT1", it1."CT1IT1", 0.0) AS amount,
+            COALESCE(NULLIF(it1."CT1IT1", 0.0), it1."AT1IT1", 0.0) AS amount,
             COALESCE(it1."VAMIT1", 0.0) AS vat_amount,
             TRIM(it1."FWHIT1") AS warehouse_code,
             TRIM(it1."STSIT1") AS status,
@@ -5037,13 +5037,24 @@ def get_apm150_note_detail(
                 "tax_inv_no": it["it1_tax_inv_no"] or "",
             })
 
-    # Retrieve tax invoice number: priority: BIKRT1.RRCRT1 -> BIKIT1.RDNIT1 -> BIKPT1.RNOPT1
+    # Retrieve tax invoice number & VAT flag from BIKPT1
     tax_inv_no = (first["tax_inv_no"] or "").strip()
     if not tax_inv_no and workflow_items:
         tax_inv_no = (workflow_items[0].get("tax_inv_no") or "").strip()
-    if not tax_inv_no:
-        sql_pt = text('SELECT TRIM("RNOPT1") FROM iszdta."BIKPT1" WHERE "DNOPT1" = :dno AND TRIM("CMPPT1") = :cmp LIMIT 1')
-        tax_inv_no = db.execute(sql_pt, {"dno": doc_no, "cmp": company_code.strip()[:2]}).scalar() or ""
+    pt_row = db.execute(
+        text('SELECT TRIM("RNOPT1") AS rno, TRIM("VATPT1") AS vat_flag FROM iszdta."BIKPT1" WHERE "DNOPT1" = :dno AND TRIM("CMPPT1") = :cmp LIMIT 1'),
+        {"dno": doc_no, "cmp": company_code.strip()[:2]}
+    ).mappings().first()
+    if not tax_inv_no and pt_row and pt_row["rno"]:
+        tax_inv_no = pt_row["rno"]
+
+    raw_pt_vat = (pt_row["vat_flag"] if pt_row and pt_row["vat_flag"] else "").upper()
+    if raw_pt_vat in ("I", "E", "N"):
+        vat_flag_val = raw_pt_vat
+    elif v_rate <= 0:
+        vat_flag_val = "N"
+    else:
+        vat_flag_val = "I" if (first["department_code"] or "01").strip() == "01" else "E"
 
     tax_inv_date = first["tax_inv_date"] or first["process_date"]
 
@@ -5084,6 +5095,7 @@ def get_apm150_note_detail(
             "note_type": n_type,
             "note_type_label": n_label,
             "amount": total_pre_tax,
+            "vat_flag": vat_flag_val,
             "vat_rate": v_rate,
             "vat_amount": total_vat,
             "total_amount": total_net_amount,
@@ -5344,7 +5356,8 @@ def create_apm150_note(
     """)
 
     fiscal_year = int(str(proc_date_num)[:2])
-    vat_pct = req.vat_rate if req.vat_flag == "Y" else 0.0
+    raw_vat_flag = (req.vat_flag or "I").strip().upper()[:1]
+    vat_pct = float(req.vat_rate or 7.0) if raw_vat_flag in ("I", "E", "Y") else 0.0
 
     db.execute(sql_insert_rt1, {
         "fiscal_year": fiscal_year,
@@ -6143,12 +6156,24 @@ def save_apm150_workflow(
     fiscal_year = int(str(proc_date_num)[:2])
     doc_code = req.doc_code.strip() if req.doc_code else f"{req.doc_type}{req.action_type}"
     note_type = "C" if req.doc_type == "25" else "D"
-    vat_pct = req.vat_rate if req.vat_flag == "Y" else 0.0
+    raw_vat_flag = (req.vat_flag or "I").strip().upper()[:1]
+    vat_pct = float(req.vat_rate or 7.0) if raw_vat_flag in ("I", "E", "Y") else 0.0
 
     tax_inv_date_num = parse_date_to_yymmdd(req.tax_inv_date) if req.tax_inv_date else proc_date_num
 
     # 2. Insert Items into BIKIT1 & BIKPT1 (AS/400 APM150 standard)
     for idx, item in enumerate(req.items, start=1):
+        item_gross = round(float(item.amount or 0.0), 2)
+        if raw_vat_flag == "I" and vat_pct > 0:
+            item_vam = round((item_gross * vat_pct) / (100.0 + vat_pct), 2)
+            item_at1 = round(item_gross - item_vam, 2)
+        elif raw_vat_flag in ("E", "Y") and vat_pct > 0:
+            item_at1 = item_gross
+            item_vam = round(item_at1 * (vat_pct / 100.0), 2)
+        else:
+            item_at1 = item_gross
+            item_vam = 0.0
+
         sql_ins_it1 = text("""
             INSERT INTO iszdta."BIKIT1" (
                 "CMPIT1", "BRNIT1", "DCDIT1", "DNOIT1", "SEQIT1",
@@ -6180,12 +6205,12 @@ def save_apm150_workflow(
             "qt2": item.qty2,
             "uc1": item.unit_cost1,
             "uc2": item.unit_cost2,
-            "ct1": item.amount,
+            "ct1": item_gross,
             "ct2": 0.0,
             "vno": req.vendor_code.strip()[:5],
             "fwh": (req.warehouse_code or "GD1").strip()[:3],
-            "at1": item.amount,
-            "vam": round(item.amount * (vat_pct / 100.0), 2),
+            "at1": item_at1,
+            "vam": item_vam,
             "at2": 0.0,
             "vpc": int(vat_pct),
             "rdn": (req.tax_inv_no or "").strip()[:15],
@@ -6225,11 +6250,11 @@ def save_apm150_workflow(
             "qr2": item.qty2,
             "uc1": item.unit_cost1,
             "uc2": item.unit_cost2,
-            "at1": item.amount,
+            "at1": item_at1,
             "at2": 0.0,
-            "vat": req.vat_flag[:1] if req.vat_flag else "Y",
+            "vat": raw_vat_flag if raw_vat_flag in ("I", "E", "N") else "I",
             "vpc": vat_pct,
-            "vam": round(item.amount * (vat_pct / 100.0), 2),
+            "vam": item_vam,
             "sts": item.status[:1] if item.status else "A",
             "fwh": (req.warehouse_code or "GD1").strip()[:3],
             "twh": (req.warehouse_code or "GD1").strip()[:3],

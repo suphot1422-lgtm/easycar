@@ -204,7 +204,7 @@ export default function APM150Page() {
   const [formTaxInvNo, setFormTaxInvNo] = useState("")
   const [formTaxInvDate, setFormTaxInvDate] = useState("")
   const [formTaxInvAmt, setFormTaxInvAmt] = useState<number>(0)
-  const [formVatFlag, setFormVatFlag] = useState<"Y" | "N">("Y")
+  const [formVatFlag, setFormVatFlag] = useState<"I" | "E" | "N">("I")
   const [formVatRate, setFormVatRate] = useState<number>(7)
   const [formVatAmount, setFormVatAmount] = useState<number>(0)
   const [formTotalAdjustAmount, setFormTotalAdjustAmount] = useState<number>(0)
@@ -227,21 +227,30 @@ export default function APM150Page() {
   const [chassisList, setChassisList] = useState<any[]>([])
   const [loadingChassis, setLoadingChassis] = useState(false)
 
-  // Calculated totals from items
-  const calculatedSubtotal = useMemo(() => {
+  // Calculated totals from items (matching APM130 / APM140 Include / Exclude / No VAT standard)
+  const lineItemsSum = useMemo(() => {
     return items
       .filter((it) => it.status !== "I")
       .reduce((sum, it) => sum + (Number(it.amount) || 0), 0)
   }, [items])
 
-  const calculatedVatAmount = useMemo(() => {
-    if (formVatFlag !== "Y") return 0
-    return Math.round(calculatedSubtotal * (formVatRate / 100) * 100) / 100
-  }, [calculatedSubtotal, formVatFlag, formVatRate])
-
-  const calculatedGrandTotal = useMemo(() => {
-    return Math.round((calculatedSubtotal + calculatedVatAmount) * 100) / 100
-  }, [calculatedSubtotal, calculatedVatAmount])
+  const { calculatedSubtotal, calculatedVatAmount, calculatedGrandTotal } = useMemo(() => {
+    const gross = lineItemsSum
+    if (gross <= 0) {
+      return { calculatedSubtotal: 0, calculatedVatAmount: 0, calculatedGrandTotal: 0 }
+    }
+    if (formVatFlag === "I") {
+      const vat = Math.round(((gross * formVatRate) / (100 + formVatRate)) * 100) / 100
+      const beforeVat = Math.round((gross - vat) * 100) / 100
+      return { calculatedSubtotal: beforeVat, calculatedVatAmount: vat, calculatedGrandTotal: gross }
+    } else if (formVatFlag === "E") {
+      const vat = Math.round(gross * (formVatRate / 100) * 100) / 100
+      const total = Math.round((gross + vat) * 100) / 100
+      return { calculatedSubtotal: gross, calculatedVatAmount: vat, calculatedGrandTotal: total }
+    } else {
+      return { calculatedSubtotal: gross, calculatedVatAmount: 0, calculatedGrandTotal: gross }
+    }
+  }, [lineItemsSum, formVatFlag, formVatRate])
 
   // Synchronize totals with form states automatically
   useEffect(() => {
@@ -406,18 +415,6 @@ export default function APM150Page() {
   const totalPages = Math.max(1, Math.ceil(notes.length / pageSize))
 
   // ─── STEP 1 HANDLERS ────────────────────────────────────────────────
-  // Auto-calculate VAT
-  useEffect(() => {
-    if (formVatFlag === "Y") {
-      const vAmt = Math.round(formTaxInvAmt * (formVatRate / 100) * 100) / 100
-      setFormVatAmount(vAmt)
-      setFormTotalAdjustAmount(formTaxInvAmt + vAmt)
-    } else {
-      setFormVatAmount(0)
-      setFormTotalAdjustAmount(formTaxInvAmt)
-    }
-  }, [formTaxInvAmt, formVatFlag, formVatRate])
-
   // Next Doc No Preview (AS/400 GENVOU logic: 611 car vs 614 non-car from BIKNB1)
   useEffect(() => {
     if (viewMode === "wizard" && !isEditMode) {
@@ -473,7 +470,7 @@ export default function APM150Page() {
     setFormTaxInvNo("")
     setFormTaxInvDate(todayStr)
     setFormTaxInvAmt(0)
-    setFormVatFlag("Y")
+    setFormVatFlag("I")
     setFormVatRate(7)
     setFormVatAmount(0)
     setFormTotalAdjustAmount(0)
@@ -1296,7 +1293,16 @@ export default function APM150Page() {
           const vatAmt = n.vat_amount || Math.round(((n.total_amount || 0) - preTaxAmt) * 100) / 100
           const tot = n.total_amount || (preTaxAmt + vatAmt)
           setFormTaxInvAmt(preTaxAmt)
-          setFormVatFlag("Y")
+          const rawVat = String(n.vat_flag || "").toUpperCase()
+          if (rawVat === "I") {
+            setFormVatFlag("I")
+          } else if (rawVat === "N" || Number(n.vat_rate) === 0) {
+            setFormVatFlag("N")
+          } else if (rawVat === "E") {
+            setFormVatFlag("E")
+          } else {
+            setFormVatFlag(dept === "01" ? "I" : "E")
+          }
           setFormVatRate(n.vat_rate || 7)
           setFormVatAmount(vatAmt)
           setFormTotalAdjustAmount(tot)
@@ -2092,6 +2098,7 @@ export default function APM150Page() {
                           onClick={() => {
                             setFormProductType("CAR")
                             setFormDeptCode("01")
+                            setFormVatFlag("I")
                           }}
                           className={`h-7 px-2 rounded text-xs font-semibold flex items-center justify-center gap-1 border transition-all ${
                             formProductType === "CAR"
@@ -2109,6 +2116,7 @@ export default function APM150Page() {
                           onClick={() => {
                             setFormProductType("OTHER")
                             setFormDeptCode("02")
+                            setFormVatFlag("E")
                           }}
                           className={`h-7 px-2 rounded text-xs font-semibold flex items-center justify-center gap-1 border transition-all ${
                             formProductType === "OTHER"
@@ -2255,7 +2263,9 @@ export default function APM150Page() {
                         onChange={(e) => {
                           const val = e.target.value
                           setFormDeptCode(val)
-                          setFormProductType(val === "01" ? "CAR" : "OTHER")
+                          const isCar = val === "01"
+                          setFormProductType(isCar ? "CAR" : "OTHER")
+                          setFormVatFlag(isCar ? "I" : "E")
                         }}
                         className="w-full h-7 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 text-xs"
                       >
@@ -2325,15 +2335,16 @@ export default function APM150Page() {
 
                     <div>
                       <label className="text-slate-600 dark:text-slate-400 font-medium block mb-0.5 text-[11px]">
-                        การคิดภาษี:
+                        การคิดภาษี (VAT):
                       </label>
                       <select
                         value={formVatFlag}
-                        onChange={(e) => setFormVatFlag(e.target.value as "Y" | "N")}
+                        onChange={(e) => setFormVatFlag(e.target.value as "I" | "E" | "N")}
                         className="w-full h-7 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs"
                       >
-                        <option value="Y">Y — มีภาษีมูลค่าเพิ่ม (7%)</option>
-                        <option value="N">N — ไม่มีภาษีมูลค่าเพิ่ม (0%)</option>
+                        <option value="I">รวมภาษีมูลค่าเพิ่ม (Include)</option>
+                        <option value="E">แยกภาษีมูลค่าเพิ่ม (Exclude)</option>
+                        <option value="N">ไม่มีภาษี (No VAT)</option>
                       </select>
                     </div>
 
@@ -2691,7 +2702,7 @@ export default function APM150Page() {
 
                         <div className="flex flex-col gap-0.5 p-2 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-right">
                           <span className="text-[10px] text-slate-500">
-                            {formVatFlag === "Y" ? `ภาษีมูลค่าเพิ่ม (${formVatRate}%)` : "ภาษีมูลค่าเพิ่ม (0%)"}
+                            {formVatFlag !== "N" ? `ภาษีมูลค่าเพิ่ม (${formVatRate}%)` : "ภาษีมูลค่าเพิ่ม (0%)"}
                           </span>
                           <span className="font-mono font-bold text-xs text-slate-900 dark:text-slate-100">
                             {formatCurrency(calculatedVatAmount)}
