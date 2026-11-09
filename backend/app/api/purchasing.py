@@ -5577,6 +5577,12 @@ def cancel_apm150_note(
         SET "STSGMM" = 'I'
         WHERE "DNOGMM" = :doc_no AND TRIM("CMPGMM") = :cmp AND TRIM("RCDGMM") LIKE '2%'
     """), {"doc_no": doc_no, "cmp": cmp_clean})
+    # Cancel matching BIKPV1 Purchase VAT rows (AS/400 DELPV1 / UP#PV1)
+    db.execute(text("""
+        UPDATE iszdta."BIKPV1"
+        SET "STSPV1" = 'I'
+        WHERE "RDNPV1" = :doc_no AND TRIM("CMPPV1") = :cmp AND TRIM("RCDPV1") LIKE '2%'
+    """), {"doc_no": doc_no, "cmp": cmp_clean})
     _revert_apm150_stock(db=db, cmp_val=cmp_clean, doc_no=doc_no, mark_cancelled=True)
 
     sql_cancel = text(f"""
@@ -6346,6 +6352,10 @@ def save_apm150_workflow(
                 DELETE FROM iszdta."GSKGMM"
                 WHERE "DNOGMM" = :doc_no AND TRIM("CMPGMM") = :cmp AND TRIM("RCDGMM") LIKE '2%'
             """), {"doc_no": doc_no, "cmp": req.company_code.strip()[:2]})
+            db.execute(text("""
+                DELETE FROM iszdta."BIKPV1"
+                WHERE "RDNPV1" = :doc_no AND TRIM("CMPPV1") = :cmp AND TRIM("RCDPV1") LIKE '2%'
+            """), {"doc_no": doc_no, "cmp": req.company_code.strip()[:2]})
     else:
         is_car = (
             (getattr(req, "product_type", None) and req.product_type.upper() == "CAR")
@@ -6656,7 +6666,7 @@ def save_apm150_workflow(
                 "amt": float(s.adjust_amount),
                 "acy": float(s.adjust_amount),
                 "vtp": str(ref_year)[:2],
-                "nte": ((req.tax_inv_no or "").strip() or v_no_clean)[:15],
+                "nte": ((req.tax_inv_no or "").strip() or v_no_clean)[:8],
                 "ddt": tax_inv_date_num if tax_inv_date_num else proc_date_num,
             })
 
@@ -6873,6 +6883,107 @@ def save_apm150_workflow(
         time_num=time_num,
         entries_to_save=entries_to_save,
     )
+
+    # 5. Save Purchase VAT record into iszdta."BIKPV1" (AS/400 APM150 UPDPV1 lines 4000-4134)
+    vm1_pv = db.execute(text("""
+        SELECT TRIM(COALESCE("TNMVM1", '')) AS tnm,
+               TRIM(COALESCE("REGVM1", '')) AS reg,
+               TRIM(COALESCE("AREVM1", '')) AS are,
+               TRIM(COALESCE("VTPVM1", '')) AS vtp,
+               TRIM(COALESCE("OTPVM1", '')) AS otp,
+               TRIM(COALESCE("CPSVM1", '')) AS cps
+        FROM iszdta."BIKVM1"
+        WHERE TRIM("VNOVM1") = :vno
+        LIMIT 1
+    """), {"vno": req.vendor_code.strip()[:5]}).mappings().first()
+
+    tnm_pv1 = (vm1_pv["tnm"] if vm1_pv and vm1_pv["tnm"] else v_name_short)[:40]
+    reg_pv1 = (vm1_pv["reg"] if vm1_pv and vm1_pv["reg"] else " ")[:1]
+    are_pv1 = (vm1_pv["are"] if vm1_pv and vm1_pv["are"] else " ")[:1]
+    vtp_pv1 = (vm1_pv["vtp"] if vm1_pv and vm1_pv["vtp"] else "1")[:2]
+    ort_pv1 = (vm1_pv["otp"] if vm1_pv and vm1_pv["otp"] else "P")[:1]
+    cps_pv1 = (vm1_pv["cps"] if vm1_pv and vm1_pv["cps"] else " ")[:4]
+
+    first_col_pv1 = (req.items[0].color_code or "").strip()[:4] if req.items else ""
+    pv1_sign = -1.0 if note_type == "C" else 1.0
+    pv1_bvat = round(abs(before_vat_gl) * pv1_sign, 2)
+    pv1_vam = round(abs(vat_val_gl) * pv1_sign, 2)
+    pv1_rse = 3 if note_type == "C" else 2
+    pv1_vat_flag = "Y" if abs(vat_val_gl) > 0 else "N"
+    pv1_abb = "CN" if note_type == "C" else "DN"
+    pv1_agp = "5" if is_car_gl else "0"
+    pv1_asg = "4" if is_car_gl else "9"
+    pv1_atp = "10" if is_car_gl else "30"
+    pv1_arn = "00"
+
+    db.execute(text("""
+        DELETE FROM iszdta."BIKPV1"
+        WHERE "RDNPV1" = :dno AND TRIM("CMPPV1") = :cmp AND TRIM("RCDPV1") = :rcd
+    """), {
+        "dno": doc_no,
+        "cmp": req.company_code.strip()[:2],
+        "rcd": doc_code[:3],
+    })
+
+    db.execute(text("""
+        INSERT INTO iszdta."BIKPV1" (
+            "STSPV1", "YARPV1", "CMPPV1", "BRNPV1", "DEPPV1",
+            "RCDPV1", "RNOPV1", "RSQPV1", "RDVPV1", "SERPV1",
+            "VNOPV1", "REGPV1", "AREPV1", "SUBPV1", "AMPPV1",
+            "VTPPV1", "AGPPV1", "ASGPV1", "ATPPV1", "ARNPV1",
+            "TNMPV1", "ORTPV1", "CPSPV1", "SDTPV1", "CRTPV1",
+            "TTPPV1", "RDCPV1", "RDNPV1", "RSEPV1", "RDTPV1",
+            "DDTPV1", "SHPPV1", "SBNPV1", "PRDPV1", "COLPV1",
+            "CYTPV1", "CYRPV1", "AC1PV1", "AC2PV1", "AT1PV1",
+            "AT2PV1", "VATPV1", "VTEPV1", "VPCPV1", "VAMPV1",
+            "VDNPV1", "VUPPV1", "VTMPV1", "PRTPV1", "ABBPV1",
+            "VPRPV1"
+        ) VALUES (
+            'A', :yar, :cmp, :brn, :dep,
+            :rcd, :rno, 1, :rdv, :ser,
+            :vno, :reg, :are, ' ', ' ',
+            :vtp, :agp, :asg, :atp, :arn,
+            :tnm, :ort, :cps, :rdv, 30,
+            'C', :rdc, :dno, :rse, :rdt,
+            :ddt, ' ', :brn, :prd, :col,
+            'BHT', 1.0, :bvat, 0.0, :bvat,
+            0.0, :vat_flag, '1', :vpc, :vam,
+            0, 'N', 0, 'N', :abb,
+            0
+        )
+    """), {
+        "yar": fiscal_year,
+        "cmp": req.company_code.strip()[:2],
+        "brn": req.branch_code.strip()[:2],
+        "dep": req.department_code.strip()[:2],
+        "rcd": doc_code[:3],
+        "rno": ref_inv_str[:15],
+        "rdv": tax_inv_date_num if tax_inv_date_num else proc_date_num,
+        "ser": first_chassis[:20],
+        "vno": req.vendor_code.strip()[:5],
+        "reg": reg_pv1,
+        "are": are_pv1,
+        "vtp": vtp_pv1,
+        "agp": pv1_agp,
+        "asg": pv1_asg,
+        "atp": pv1_atp,
+        "arn": pv1_arn,
+        "tnm": tnm_pv1,
+        "ort": ort_pv1,
+        "cps": cps_pv1,
+        "rdc": gl_dcd,
+        "dno": doc_no,
+        "rse": pv1_rse,
+        "rdt": proc_date_num,
+        "ddt": tax_inv_date_num if tax_inv_date_num else proc_date_num,
+        "prd": first_prd[:20],
+        "col": first_col_pv1,
+        "bvat": pv1_bvat,
+        "vat_flag": pv1_vat_flag,
+        "vpc": vat_pct,
+        "vam": pv1_vam,
+        "abb": pv1_abb,
+    })
 
     db.commit()
 
