@@ -554,13 +554,47 @@ def get_warehouse_lookups(db: Session = Depends(get_db)):
     sql = text("""
         SELECT 
             TRIM("CNOCDE") AS code, 
-            COALESCE(TRIM("TNMCDE"), TRIM("ENMCDE"), TRIM("CNOCDE")) AS name
+            COALESCE(TRIM("TNMCDE"), TRIM("ENMCDE"), TRIM("CNOCDE")) AS name,
+            COALESCE(TRIM("ENMCDE"), '') AS eng_name,
+            COALESCE(TRIM("STSCDE"), 'A') AS status
         FROM iszdta."BIKCDE" 
-        WHERE "CIDCDE" = 'WH' AND "CNOCDE" IS NOT NULL AND TRIM("CNOCDE") != ''
+        WHERE TRIM("CIDCDE") = 'WH' AND "CNOCDE" IS NOT NULL AND TRIM("CNOCDE") != ''
         ORDER BY (CASE WHEN TRIM("CNOCDE") ~ '^[0-9]' THEN 2 ELSE 1 END), TRIM("CNOCDE") ASC
     """)
     rows = db.execute(sql).mappings().fetchall()
-    return [{"code": r["code"], "name": r["name"]} for r in rows]
+    return [
+        {
+            "code": r["code"],
+            "name": r["name"],
+            "eng_name": r["eng_name"],
+            "status": r["status"],
+        }
+        for r in rows
+    ]
+
+
+@router.get("/warehouses")
+def list_warehouses(db: Session = Depends(get_db)):
+    """List warehouses from BIKCDE (CIDCDE = 'WH') wrapped in items array"""
+    return {"items": get_warehouse_lookups(db)}
+
+
+@router.get("/options")
+def get_inventory_options(db: Session = Depends(get_db)):
+    """List departments (DP) and warehouses (WH) from BIKCDE"""
+    dp_sql = text("""
+        SELECT 
+            TRIM("CNOCDE") AS code, 
+            COALESCE(TRIM("TNMCDE"), TRIM("ENMCDE"), TRIM("CNOCDE")) AS name
+        FROM iszdta."BIKCDE" 
+        WHERE TRIM("CIDCDE") = 'DP' AND "CNOCDE" IS NOT NULL AND TRIM("CNOCDE") != ''
+        ORDER BY (CASE WHEN TRIM("CNOCDE") ~ '^[0-9]' THEN 2 ELSE 1 END), TRIM("CNOCDE") ASC
+    """)
+    dp_rows = db.execute(dp_sql).mappings().fetchall()
+    return {
+        "departments": [{"code": r["code"], "name": r["name"]} for r in dp_rows],
+        "warehouses": get_warehouse_lookups(db),
+    }
 
 
 @router.get("/lookups/colors")

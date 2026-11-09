@@ -166,7 +166,7 @@ export default function ICQ110CPage() {
     { code: "03", name: "สาขาปลวกแดง" },
   ])
   const [departments, setDepartments] = useState<{ code: string; name: string }[]>([])
-  const [warehouses, setWarehouses] = useState<{ code: string; name: string }[]>([])
+  const [warehouses, setWarehouses] = useState<{ code: string; name: string; eng_name?: string }[]>([])
 
   const [headerInfo, setHeaderInfo] = useState<any>({})
   const [items, setItems] = useState<any[]>([])
@@ -195,16 +195,49 @@ export default function ICQ110CPage() {
   const [isChartModalOpen, setIsChartModalOpen] = useState<boolean>(false)
   const [chartMetric, setChartMetric] = useState<"amount" | "qty">("amount")
 
+  const loadWarehouseList = useCallback(async () => {
+    try {
+      const res = await fetch("/api/v1/inv/lookups/warehouses")
+      if (res.ok) {
+        const data = await res.json()
+        const rawList = Array.isArray(data) ? data : data?.items || []
+        if (rawList.length > 0) {
+          setWarehouses(
+            rawList.map((w: any) => ({
+              code: String(w.code || "").trim(),
+              name: String(w.name || "").trim(),
+              eng_name: String(w.eng_name || "").trim(),
+            }))
+          )
+          return
+        }
+      }
+    } catch {
+      // ignore
+    }
+    try {
+      const res2 = await fetch("/api/v1/inv/warehouses")
+      if (res2.ok) {
+        const data2 = await res2.json()
+        const rawList2 = Array.isArray(data2) ? data2 : data2?.items || []
+        if (rawList2.length > 0) {
+          setWarehouses(
+            rawList2.map((w: any) => ({
+              code: String(w.code || "").trim(),
+              name: String(w.name || "").trim(),
+              eng_name: String(w.eng_name || "").trim(),
+            }))
+          )
+        }
+      }
+    } catch {
+      // ignore
+    }
+  }, [])
+
   // Load warehouses & departments on mount
   useEffect(() => {
-    fetch("/api/v1/inv/warehouses")
-      .then((res) => res.json())
-      .then((data) => {
-        if (data.items) {
-          setWarehouses(data.items.map((w: any) => ({ code: String(w.code).trim(), name: String(w.name).trim() })))
-        }
-      })
-      .catch(() => {})
+    loadWarehouseList()
 
     fetch("/api/v1/inv/options")
       .then((res) => res.json())
@@ -212,9 +245,18 @@ export default function ICQ110CPage() {
         if (data.departments) {
           setDepartments(data.departments)
         }
+        if (data.warehouses && Array.isArray(data.warehouses) && data.warehouses.length > 0) {
+          setWarehouses(
+            data.warehouses.map((w: any) => ({
+              code: String(w.code || "").trim(),
+              name: String(w.name || "").trim(),
+              eng_name: String(w.eng_name || "").trim(),
+            }))
+          )
+        }
       })
       .catch(() => {})
-  }, [])
+  }, [loadWarehouseList])
 
   const currentTabConfig = useMemo(() => {
     return [...primaryFKeyTabs, ...secondaryFKeyTabs].find((t) => t.key === activeTab) || null
@@ -680,6 +722,9 @@ export default function ICQ110CPage() {
   const handleOpenWarehouseModal = (initialQ = "") => {
     setWarehouseLookupQuery(initialQ)
     setIsWarehouseModalOpen(true)
+    if (warehouses.length === 0) {
+      loadWarehouseList()
+    }
   }
 
   const handleSelectWarehouseFromModal = (w: { code: string; name: string }) => {
@@ -1060,7 +1105,10 @@ export default function ICQ110CPage() {
     const q = warehouseLookupQuery.trim().toLowerCase()
     if (!q) return warehouses
     return warehouses.filter(
-      (w) => w.code.toLowerCase().includes(q) || w.name.toLowerCase().includes(q)
+      (w) =>
+        w.code.toLowerCase().includes(q) ||
+        w.name.toLowerCase().includes(q) ||
+        (w.eng_name || "").toLowerCase().includes(q)
     )
   }, [warehouses, warehouseLookupQuery])
 
@@ -1399,82 +1447,10 @@ export default function ICQ110CPage() {
             </div>
           </div>
 
-          {/* Row 3: 1. คลังสินค้า (แทนเจ้าหนี้) | 2. รหัสสินค้า (F2) | 3. เลขคัสซี / ตัวถัง (F3) */}
+          {/* Row 3: 1. รหัสสินค้า (F2) | 2. คลังสินค้า (F5) | 3. เลขคัสซี / ตัวถัง (F3) */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 pt-2 border-t border-slate-200 dark:border-slate-800">
-            {/* ส่วนที่ 1: คลังสินค้า (Warehouse) */}
+            {/* ส่วนที่ 1: รหัสสินค้า (Item Code) */}
             <div className="lg:col-span-5 flex flex-col gap-1">
-              <div className="flex items-center justify-between">
-                <label className="font-semibold text-slate-700 dark:text-slate-300 text-xs">
-                  คลังสินค้า
-                </label>
-                <button
-                  type="button"
-                  onClick={() => handleOpenWarehouseModal()}
-                  className="text-[11px] text-blue-600 dark:text-blue-400 hover:text-blue-800 font-semibold hover:underline flex items-center gap-1 cursor-pointer"
-                  title="คลิกเพื่อค้นหาคลังสินค้า (F5)"
-                >
-                  <Search className="w-3 h-3" />
-                  <span>ค้นหาคลังสินค้า (F5)</span>
-                </button>
-              </div>
-              <div className="flex items-center gap-1.5">
-                <Input
-                  value={criteriaWarehouseCode}
-                  onChange={(e) => {
-                    const val = e.target.value.toUpperCase()
-                    setCriteriaWarehouseCode(val)
-                    if (!val.trim()) {
-                      setCriteriaWarehouseName("")
-                      if (lastSearchedWarehouseRef.current !== "") {
-                        lastSearchedWarehouseRef.current = ""
-                        fetchInquiryData(activeTab, { warehouseCode: "" })
-                      }
-                    }
-                  }}
-                  onBlur={() => {
-                    const clean = criteriaWarehouseCode.trim().toUpperCase()
-                    if (clean !== lastSearchedWarehouseRef.current) {
-                      lastSearchedWarehouseRef.current = clean
-                      handleLookupWarehouseByCode(clean, true)
-                    }
-                  }}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") {
-                      e.preventDefault()
-                      const clean = criteriaWarehouseCode.trim().toUpperCase()
-                      lastSearchedWarehouseRef.current = clean
-                      handleLookupWarehouseByCode(clean, true)
-                    }
-                  }}
-                  onFocus={(e) => e.target.select()}
-                  maxLength={5}
-                  className="text-xs h-7 w-24 shrink-0 font-mono font-bold bg-white dark:bg-slate-900 border-slate-300 text-blue-700 dark:text-blue-400"
-                />
-                <Input
-                  value={criteriaWarehouseName}
-                  disabled
-                  className="text-xs h-7 flex-1 bg-slate-50 dark:bg-slate-800/80 border-slate-300 text-slate-900 dark:text-slate-100 font-medium [&:disabled]:[-webkit-text-fill-color:currentColor]"
-                />
-                {criteriaWarehouseCode && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setCriteriaWarehouseCode("")
-                      setCriteriaWarehouseName("")
-                      lastSearchedWarehouseRef.current = ""
-                      fetchInquiryData(activeTab, { warehouseCode: "" })
-                    }}
-                    className="text-slate-400 hover:text-rose-600 p-1 shrink-0"
-                    title="ล้างคลังสินค้า"
-                  >
-                    <X className="w-4 h-4" />
-                  </button>
-                )}
-              </div>
-            </div>
-
-            {/* ส่วนที่ 2: รหัสสินค้า (Item Code) */}
-            <div className="lg:col-span-4 flex flex-col gap-1">
               <div className="flex items-center justify-between">
                 <label className="font-semibold text-slate-700 dark:text-slate-300 text-xs">
                   รหัสสินค้า (Item Code)
@@ -1538,6 +1514,78 @@ export default function ICQ110CPage() {
                     }}
                     className="text-slate-400 hover:text-rose-600 p-1 shrink-0"
                     title="ล้างรหัสสินค้า"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {/* ส่วนที่ 2: คลังสินค้า (Warehouse) */}
+            <div className="lg:col-span-4 flex flex-col gap-1">
+              <div className="flex items-center justify-between">
+                <label className="font-semibold text-slate-700 dark:text-slate-300 text-xs">
+                  คลังสินค้า
+                </label>
+                <button
+                  type="button"
+                  onClick={() => handleOpenWarehouseModal()}
+                  className="text-[11px] text-blue-600 dark:text-blue-400 hover:text-blue-800 font-semibold hover:underline flex items-center gap-1 cursor-pointer"
+                  title="คลิกเพื่อค้นหาคลังสินค้า (F5)"
+                >
+                  <Search className="w-3 h-3" />
+                  <span>ค้นหาคลังสินค้า (F5)</span>
+                </button>
+              </div>
+              <div className="flex items-center gap-1.5">
+                <Input
+                  value={criteriaWarehouseCode}
+                  onChange={(e) => {
+                    const val = e.target.value.toUpperCase()
+                    setCriteriaWarehouseCode(val)
+                    if (!val.trim()) {
+                      setCriteriaWarehouseName("")
+                      if (lastSearchedWarehouseRef.current !== "") {
+                        lastSearchedWarehouseRef.current = ""
+                        fetchInquiryData(activeTab, { warehouseCode: "" })
+                      }
+                    }
+                  }}
+                  onBlur={() => {
+                    const clean = criteriaWarehouseCode.trim().toUpperCase()
+                    if (clean !== lastSearchedWarehouseRef.current) {
+                      lastSearchedWarehouseRef.current = clean
+                      handleLookupWarehouseByCode(clean, true)
+                    }
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault()
+                      const clean = criteriaWarehouseCode.trim().toUpperCase()
+                      lastSearchedWarehouseRef.current = clean
+                      handleLookupWarehouseByCode(clean, true)
+                    }
+                  }}
+                  onFocus={(e) => e.target.select()}
+                  maxLength={5}
+                  className="text-xs h-7 w-24 shrink-0 font-mono font-bold bg-white dark:bg-slate-900 border-slate-300 text-blue-700 dark:text-blue-400"
+                />
+                <Input
+                  value={criteriaWarehouseName}
+                  disabled
+                  className="text-xs h-7 flex-1 bg-slate-50 dark:bg-slate-800/80 border-slate-300 text-slate-900 dark:text-slate-100 font-medium [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                />
+                {criteriaWarehouseCode && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCriteriaWarehouseCode("")
+                      setCriteriaWarehouseName("")
+                      lastSearchedWarehouseRef.current = ""
+                      fetchInquiryData(activeTab, { warehouseCode: "" })
+                    }}
+                    className="text-slate-400 hover:text-rose-600 p-1 shrink-0"
+                    title="ล้างคลังสินค้า"
                   >
                     <X className="w-4 h-4" />
                   </button>
@@ -2477,7 +2525,7 @@ export default function ICQ110CPage() {
 
       {/* ── Modal F5: ค้นหาคลังสินค้า (Warehouse Lookup) ── */}
       <Dialog open={isWarehouseModalOpen} onOpenChange={setIsWarehouseModalOpen}>
-        <DialogContent className="max-w-xl bg-white dark:bg-slate-900 border border-slate-300 text-slate-900">
+        <DialogContent className="max-w-2xl bg-white dark:bg-slate-900 border border-slate-300 text-slate-900">
           <DialogHeader>
             <DialogTitle className="text-base font-bold flex items-center gap-2">
               <Building2 className="w-5 h-5 text-blue-600" />
@@ -2502,14 +2550,15 @@ export default function ICQ110CPage() {
                 <TableHeader className="bg-slate-100 text-[11px] sticky top-0 z-10">
                   <TableRow>
                     <TableHead className="w-28 text-center">รหัสคลังสินค้า</TableHead>
-                    <TableHead>ชื่อคลังสินค้า</TableHead>
+                    <TableHead>คำอธิบายภาษาไทย</TableHead>
+                    <TableHead>คำอธิบายภาษาอังกฤษ</TableHead>
                     <TableHead className="w-20 text-center">เลือก</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {filteredWarehouseModalList.length === 0 ? (
                     <TableRow>
-                      <TableCell colSpan={3} className="text-center py-6 text-slate-500">
+                      <TableCell colSpan={4} className="text-center py-6 text-slate-500">
                         ไม่พบข้อมูลคลังสินค้า
                       </TableCell>
                     </TableRow>
@@ -2524,6 +2573,7 @@ export default function ICQ110CPage() {
                           {w.code}
                         </TableCell>
                         <TableCell className="font-medium">{w.name}</TableCell>
+                        <TableCell className="text-slate-600 dark:text-slate-400">{w.eng_name || "-"}</TableCell>
                         <TableCell className="text-center">
                           <Button
                             size="sm"
