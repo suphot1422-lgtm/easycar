@@ -737,7 +737,7 @@ def search_apm110_products(
                     (SELECT ROUND(im."CT1IM1" / COALESCE(NULLIF(im."QT1IM1", 0), NULLIF(im."AQ1IM1", 0), 1), 2)
                      FROM iszdta."BIKIM1" im
                      WHERE TRIM(im."ITNIM1") = TRIM(p."ITNPM1")
-                       AND TRIM(im."STSIM1") != 'I'
+                       AND COALESCE(TRIM(im."STSIM1"), 'A') != 'I'
                        AND COALESCE(im."CT1IM1", 0) > 0
                        AND (COALESCE(im."QT1IM1", 0) > 0 OR COALESCE(im."AQ1IM1", 0) > 0)
                      ORDER BY CASE WHEN COALESCE(im."QT1IM1", 0) > 0 THEN 0 ELSE 1 END, im."CT1IM1" DESC
@@ -745,11 +745,19 @@ def search_apm110_products(
                     (SELECT ROUND(it1."CT1IT1" / COALESCE(NULLIF(it1."QT1IT1", 0), 1), 2)
                      FROM iszdta."BIKIT1" it1
                      WHERE TRIM(it1."ITNIT1") = TRIM(p."ITNPM1")
-                       AND TRIM(it1."STSIT1") != 'I'
+                       AND COALESCE(TRIM(it1."STSIT1"), 'A') != 'I'
                        AND TRIM(it1."DCDIT1") IN ('611', '614', '602')
                        AND COALESCE(it1."QT1IT1", 0) > 0
                        AND COALESCE(it1."CT1IT1", 0) > 0
                      ORDER BY it1."IDTIT1" DESC, it1."DNOIT1" DESC
+                     LIMIT 1),
+                    (SELECT ROUND(pt1."AT1PT1" / COALESCE(NULLIF(pt1."QR1PT1", 0), 1), 2)
+                     FROM iszdta."BIKPT1" pt1
+                     WHERE TRIM(pt1."PRDPT1") = TRIM(p."ITNPM1")
+                       AND COALESCE(TRIM(pt1."STSPT1"), 'A') != 'I'
+                       AND COALESCE(pt1."QR1PT1", 0) > 0
+                       AND COALESCE(pt1."AT1PT1", 0) > 0
+                     ORDER BY pt1."DODPT1" DESC, pt1."DNOPT1" DESC
                      LIMIT 1),
                     CASE
                         WHEN TRIM(p."ITCPM1") IN ('1', '2', '3', '4', '5', '6', '7')
@@ -5658,7 +5666,7 @@ def get_apm150_vehicles(
                 (SELECT ROUND(im."CT1IM1" / COALESCE(NULLIF(im."QT1IM1", 0), NULLIF(im."AQ1IM1", 0), 1), 2)
                  FROM iszdta."BIKIM1" im
                  WHERE TRIM(im."SERIM1") = TRIM(om4."SEROM4")
-                   AND TRIM(im."STSIM1") != 'I'
+                   AND COALESCE(TRIM(im."STSIM1"), 'A') != 'I'
                    AND COALESCE(im."CT1IM1", 0) > 0
                    AND (COALESCE(im."QT1IM1", 0) > 0 OR COALESCE(im."AQ1IM1", 0) > 0)
                  ORDER BY CASE WHEN COALESCE(im."QT1IM1", 0) > 0 THEN 0 ELSE 1 END, im."CT1IM1" DESC
@@ -5666,7 +5674,7 @@ def get_apm150_vehicles(
                 (SELECT ROUND(it1."CT1IT1" / COALESCE(NULLIF(it1."QT1IT1", 0), 1), 2)
                  FROM iszdta."BIKIT1" it1
                  WHERE TRIM(it1."SERIT1") = TRIM(om4."SEROM4")
-                   AND TRIM(it1."STSIT1") != 'I'
+                   AND COALESCE(TRIM(it1."STSIT1"), 'A') != 'I'
                    AND TRIM(it1."DCDIT1") IN ('611', '614', '602')
                    AND COALESCE(it1."QT1IT1", 0) > 0
                    AND COALESCE(it1."CT1IT1", 0) > 0
@@ -5744,7 +5752,7 @@ def lookup_apm150_chassis(
                 (SELECT ROUND(im."CT1IM1" / COALESCE(NULLIF(im."QT1IM1", 0), NULLIF(im."AQ1IM1", 0), 1), 2)
                  FROM iszdta."BIKIM1" im
                  WHERE TRIM(im."SERIM1") = TRIM(s."SERSTY")
-                   AND TRIM(im."STSIM1") != 'I'
+                   AND COALESCE(TRIM(im."STSIM1"), 'A') != 'I'
                    AND COALESCE(im."CT1IM1", 0) > 0
                    AND (COALESCE(im."QT1IM1", 0) > 0 OR COALESCE(im."AQ1IM1", 0) > 0)
                  ORDER BY CASE WHEN COALESCE(im."QT1IM1", 0) > 0 THEN 0 ELSE 1 END, im."CT1IM1" DESC
@@ -5752,7 +5760,7 @@ def lookup_apm150_chassis(
                 (SELECT ROUND(it1."CT1IT1" / COALESCE(NULLIF(it1."QT1IT1", 0), 1), 2)
                  FROM iszdta."BIKIT1" it1
                  WHERE TRIM(it1."SERIT1") = TRIM(s."SERSTY")
-                   AND TRIM(it1."STSIT1") != 'I'
+                   AND COALESCE(TRIM(it1."STSIT1"), 'A') != 'I'
                    AND TRIM(it1."DCDIT1") IN ('611', '614', '602')
                    AND COALESCE(it1."QT1IT1", 0) > 0
                    AND COALESCE(it1."CT1IT1", 0) > 0

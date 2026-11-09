@@ -3191,18 +3191,6 @@ export default function APM150Page() {
                 </Button>
 
                 <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => {
-                    fetchNotes()
-                    setViewMode("list")
-                  }}
-                  className="h-8 text-xs gap-1.5"
-                >
-                  ยกเลิก
-                </Button>
-
-                <Button
                   variant="ghost"
                   size="sm"
                   onClick={() => {

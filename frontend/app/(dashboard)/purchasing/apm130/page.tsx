@@ -2777,31 +2777,20 @@ export default function APM130Page() {
               )}
 
               {!isReadOnly && (
-                <>
-                  <Button
-                    type="button"
-                    size="sm"
-                    onClick={handleSaveReceipt}
-                    disabled={submitting || Boolean(duplicateInvoiceError)}
-                    title={duplicateInvoiceError || "บันทึกข้อมูลใบรับสินค้า"}
-                    className={cn(
-                      "bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs px-5 h-8 flex items-center gap-1.5 shadow-sm",
-                      duplicateInvoiceError && "opacity-60 cursor-not-allowed bg-rose-600 hover:bg-rose-600"
-                    )}
-                  >
-                    <Check className="w-4 h-4" />
-                    <span>{submitting ? "กำลังบันทึก..." : "บันทึก"}</span>
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() => setViewMode("list")}
-                    className="text-xs h-8 px-4 border-slate-300 text-slate-600"
-                  >
-                    ยกเลิก
-                  </Button>
-                </>
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={handleSaveReceipt}
+                  disabled={submitting || Boolean(duplicateInvoiceError)}
+                  title={duplicateInvoiceError || "บันทึกข้อมูลใบรับสินค้า"}
+                  className={cn(
+                    "bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs px-5 h-8 flex items-center gap-1.5 shadow-sm",
+                    duplicateInvoiceError && "opacity-60 cursor-not-allowed bg-rose-600 hover:bg-rose-600"
+                  )}
+                >
+                  <Check className="w-4 h-4" />
+                  <span>{submitting ? "กำลังบันทึก..." : "บันทึก"}</span>
+                </Button>
               )}
 
               <Button
