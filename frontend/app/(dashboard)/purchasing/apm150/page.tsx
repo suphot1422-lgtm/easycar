@@ -307,6 +307,52 @@ export default function APM150Page() {
 
   const [submitting, setSubmitting] = useState(false)
   const [feedbackMsg, setFeedbackMsg] = useState<{ type: "success" | "error"; text: string } | null>(null)
+  const [errorField, setErrorField] = useState<"vendor" | "warehouse" | null>(null)
+  const [errorRow, setErrorRow] = useState<{ index: number; field: string } | null>(null)
+  const [warehouseOptions, setWarehouseOptions] = useState<{ code: string; name: string }[]>([
+    { code: "GD1", name: "บจก.ยานสยามขนส่ง" },
+    { code: "W00", name: "ระยอง" },
+    { code: "C01", name: "คลังรถใหม่" },
+    { code: "001", name: "คลังสินค้าหลัก" },
+  ])
+
+  useEffect(() => {
+    const fetchWarehouses = async () => {
+      try {
+        const res = await fetch(`${API_BASE}/api/v1/inv/warehouses`)
+        if (res.ok) {
+          const data = await res.json()
+          if (Array.isArray(data) && data.length > 0) {
+            const seen = new Set<string>()
+            const list: { code: string; name: string }[] = []
+            const defaults = [
+              { code: "GD1", name: "บจก.ยานสยามขนส่ง" },
+              { code: "W00", name: "ระยอง" },
+              { code: "C01", name: "คลังรถใหม่" },
+              { code: "001", name: "คลังสินค้าหลัก" },
+            ]
+            for (const w of data) {
+              const code = String(w.code || "").trim()
+              if (code && !seen.has(code)) {
+                seen.add(code)
+                list.push({ code, name: String(w.name_th || w.name_en || code).trim() })
+              }
+            }
+            for (const d of defaults) {
+              if (!seen.has(d.code)) {
+                seen.add(d.code)
+                list.push(d)
+              }
+            }
+            setWarehouseOptions(list)
+          }
+        }
+      } catch (err) {
+        console.error("Failed to fetch warehouses:", err)
+      }
+    }
+    fetchWarehouses()
+  }, [])
 
   // ─── DATA FETCHING: LIST OF NOTES ──────────────────────────────────
   const fetchNotes = useCallback(async () => {
@@ -436,6 +482,9 @@ export default function APM150Page() {
 
     // Initialize with 1 clean blank row per Rule 38
     setItems([createDefaultBlankLine()])
+    setFeedbackMsg(null)
+    setErrorField(null)
+    setErrorRow(null)
 
     setWizardStep(1)
     setViewMode("wizard")
@@ -460,18 +509,81 @@ export default function APM150Page() {
     setFormVendorName(v.vendor_name_th)
     const addr = [v.vendor_name_en, v.address1, v.address2].filter(Boolean).join(" ")
     setFormVendorAddress(addr || `บจก. ${v.vendor_name_th}`)
+    if (errorField === "vendor") {
+      setErrorField(null)
+      setFeedbackMsg(null)
+    }
     setIsVendorModalOpen(false)
   }
 
   // Move Step 1 -> Step 2 (Voucher Allocation & Settlement)
   const handleProceedToStep2 = async () => {
+    setFeedbackMsg(null)
+    setErrorField(null)
+    setErrorRow(null)
+
     if (!formVendorCode.trim()) {
-      setFeedbackMsg({ type: "error", text: "กรุณาระบุรหัสผู้จำหน่าย" })
+      setErrorField("vendor")
+      setFeedbackMsg({ type: "error", text: "กรุณาระบุรหัสผู้จำหน่าย / เจ้าหนี้" })
       return
     }
-    if (items.length === 0 && formActionType === "3") {
-      setFeedbackMsg({ type: "error", text: "กรุณาระบุรายการรถหรือสินค้าที่ต้องการส่งคืนอย่างน้อย 1 รายการ" })
+    if (items.length === 0 && (formActionType === "3" || formActionType === "4")) {
+      setFeedbackMsg({ type: "error", text: "กรุณาระบุรายการรถหรือสินค้าที่ต้องการทำรายการอย่างน้อย 1 รายการ" })
       return
+    }
+
+    // Validate Product Existence & Warehouse Stock On-Hand (Credit Note 253 / 254 only)
+    try {
+      const valRes = await fetch(`${API_BASE}/api/purchasing/apm150/validate-items`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          company_code: formCompany,
+          warehouse_code: formWarehouse,
+          doc_type: formDocType,
+          action_type: formActionType,
+          product_type: formProductType,
+          edit_doc_no: isEditMode ? formDocNo : null,
+          items: items.map((it) => ({
+            seq_no: it.seq_no,
+            product_code: it.product_code,
+            chassis_no: it.chassis_no,
+            engine_no: it.engine_no,
+            color_code: it.color_code,
+            qty1: it.qty1,
+            qty2: it.qty2,
+            unit_cost1: it.unit_cost1,
+            unit_cost2: it.unit_cost2,
+            amount: it.amount,
+            status: it.status,
+          })),
+        }),
+      })
+      if (!valRes.ok) {
+        const errJson = await valRes.json().catch(() => ({}))
+        const detail = errJson?.detail
+        const msg =
+          typeof detail === "object" && detail !== null
+            ? detail.message || "ข้อมูลรายการสินค้าหรือสต๊อกไม่ถูกต้อง"
+            : typeof detail === "string"
+            ? detail
+            : "ข้อมูลรายการสินค้าหรือสต๊อกไม่ถูกต้อง"
+        setFeedbackMsg({ type: "error", text: msg })
+        if (typeof detail === "object" && detail !== null) {
+          if (detail.field === "warehouse") {
+            setErrorField("warehouse")
+          }
+          if (typeof detail.row_index === "number") {
+            setErrorRow({
+              index: detail.row_index,
+              field: detail.row_field || "product_code",
+            })
+          }
+        }
+        return
+      }
+    } catch (err) {
+      console.error("Error validating APM150 items:", err)
     }
 
     setWizardStep(2)
@@ -578,6 +690,8 @@ export default function APM150Page() {
     } else {
       setItems([...items, newItem])
     }
+    setErrorRow(null)
+    setFeedbackMsg(null)
     setIsVehicleModalOpen(false)
   }
 
@@ -660,6 +774,8 @@ export default function APM150Page() {
         },
       ])
     }
+    setErrorRow(null)
+    setFeedbackMsg(null)
     setItemModalOpen(false)
   }
 
@@ -674,6 +790,10 @@ export default function APM150Page() {
   }
 
   const handleLineChange = (index: number, field: keyof WorkflowItem, value: any) => {
+    if (errorRow && errorRow.index === index) {
+      setErrorRow(null)
+      setFeedbackMsg(null)
+    }
     setItems((prev) => {
       const updated = [...prev]
       const row = { ...updated[index], [field]: value }
@@ -788,6 +908,8 @@ export default function APM150Page() {
         }
       ])
     }
+    setErrorRow(null)
+    setFeedbackMsg(null)
     setChassisModalOpen(false)
   }
 
@@ -1033,7 +1155,26 @@ export default function APM150Page() {
         fetchNotes()
         setViewMode("list")
       } else {
-        setFeedbackMsg({ type: "error", text: json.detail || "เกิดข้อผิดพลาดในการบันทึกเอกสาร" })
+        const detail = json?.detail
+        const msg =
+          typeof detail === "object" && detail !== null
+            ? detail.message || "เกิดข้อผิดพลาดในการบันทึกเอกสาร"
+            : typeof detail === "string"
+            ? detail
+            : "เกิดข้อผิดพลาดในการบันทึกเอกสาร"
+        setFeedbackMsg({ type: "error", text: msg })
+        if (typeof detail === "object" && detail !== null) {
+          if (detail.field === "warehouse") {
+            setErrorField("warehouse")
+          }
+          if (typeof detail.row_index === "number") {
+            setErrorRow({
+              index: detail.row_index,
+              field: detail.row_field || "product_code",
+            })
+          }
+          setWizardStep(1)
+        }
       }
     } catch (err: any) {
       setFeedbackMsg({ type: "error", text: err.message || "เกิดข้อผิดพลาดในการเชื่อมต่อ" })
@@ -1187,14 +1328,16 @@ export default function APM150Page() {
           setViewMode("wizard")
           setWizardStep(1)
           setIsCorrectModalOpen(false)
+          setErrorField(null)
+          setErrorRow(null)
           setFeedbackMsg({ type: "success", text: `โหลดข้อมูลเอกสาร #${docNoToLoad} เพื่อแก้ไขเรียบร้อยแล้ว (F5 Correct Document)` })
           return
         }
       }
-      alert(`ไม่พบเอกสาร #${docNoToLoad} ในระบบ`)
+      setFeedbackMsg({ type: "error", text: `ไม่พบเอกสาร #${docNoToLoad} ในระบบ` })
     } catch (err) {
       console.error("Error loading document for correction:", err)
-      alert(`เกิดข้อผิดพลาดในการดึงข้อมูลเอกสาร #${docNoToLoad}`)
+      setFeedbackMsg({ type: "error", text: `เกิดข้อผิดพลาดในการดึงข้อมูลเอกสาร #${docNoToLoad}` })
     } finally {
       setLoading(false)
     }
@@ -2080,8 +2223,18 @@ export default function APM150Page() {
                       <div className="flex gap-2">
                         <Input
                           value={formVendorCode}
-                          onChange={(e) => setFormVendorCode(e.target.value)}
-                          className="h-7 w-24 text-xs font-mono font-bold"
+                          onChange={(e) => {
+                            setFormVendorCode(e.target.value)
+                            if (errorField === "vendor") {
+                              setErrorField(null)
+                              setFeedbackMsg(null)
+                            }
+                          }}
+                          className={cn(
+                            "h-7 w-24 text-xs font-mono font-bold",
+                            errorField === "vendor" &&
+                              "!bg-rose-50 dark:!bg-rose-950/50 !border-rose-400 dark:!border-rose-700 ring-1 ring-rose-300 dark:ring-rose-800 text-rose-700 dark:text-rose-300"
+                          )}
                           maxLength={5}
                         />
                         <Input
@@ -2121,14 +2274,27 @@ export default function APM150Page() {
                       <select
                         value={formWarehouse}
                         onChange={(e) => {
-                          setFormWarehouse(e.target.value)
-                          setFormWarehouseName(e.target.value === "GD1" ? "บจก.ยานสยามขนส่ง" : "คลังสินค้าหลัก")
+                          const val = e.target.value
+                          setFormWarehouse(val)
+                          const matched = warehouseOptions.find((w) => w.code === val)
+                          setFormWarehouseName(matched ? matched.name : "")
+                          if (errorField === "warehouse") {
+                            setErrorField(null)
+                            setErrorRow(null)
+                            setFeedbackMsg(null)
+                          }
                         }}
-                        className="w-full h-7 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 text-xs"
+                        className={cn(
+                          "w-full h-7 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 text-xs",
+                          errorField === "warehouse" &&
+                            "!bg-rose-50 dark:!bg-rose-950/50 !border-rose-400 dark:!border-rose-700 ring-1 ring-rose-300 dark:ring-rose-800 text-rose-700 dark:text-rose-300 font-semibold"
+                        )}
                       >
-                        <option value="GD1">GD1 — บจก.ยานสยามขนส่ง</option>
-                        <option value="C01">C01 — คลังรถใหม่</option>
-                        <option value="001">001 — คลังสินค้าหลัก</option>
+                        {warehouseOptions.map((wh) => (
+                          <option key={wh.code} value={wh.code}>
+                            {wh.code} — {wh.name}
+                          </option>
+                        ))}
                       </select>
                     </div>
                   </div>
@@ -2183,6 +2349,13 @@ export default function APM150Page() {
                       />
                     </div>
                   </div>
+
+                  {feedbackMsg && feedbackMsg.type === "error" && (
+                    <div className="mt-1.5 rounded border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/50 px-3 py-1.5 text-xs text-rose-700 dark:text-rose-300 font-semibold flex items-center gap-2">
+                      <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" />
+                      <span>{feedbackMsg.text}</span>
+                    </div>
+                  )}
                 </div>
 
                 {/* 2. รายการสินค้า / รถยนต์ที่ส่งคืน (Items in Credit/Debit Note) - APM140 Inline Table Standard */}
@@ -2292,7 +2465,11 @@ export default function APM150Page() {
                                           handleOpenItemModal(originalIndex)
                                         }
                                       }}
-                                      className="h-7 text-xs font-mono font-bold text-center px-1 pr-6 w-full bg-white dark:bg-slate-800"
+                                      className={cn(
+                                        "h-7 text-xs font-mono font-bold text-center px-1 pr-6 w-full bg-white dark:bg-slate-800",
+                                        errorRow?.index === originalIndex && errorRow?.field === "product_code" &&
+                                          "!bg-rose-50 dark:!bg-rose-950/50 !border-rose-400 dark:!border-rose-700 ring-1 ring-rose-300 dark:ring-rose-800 text-rose-700 dark:text-rose-300"
+                                      )}
                                     />
                                     <button
                                       type="button"
@@ -2324,7 +2501,11 @@ export default function APM150Page() {
                                     value={item.color_code || ""}
                                     maxLength={4}
                                     onChange={(e) => handleLineChange(originalIndex, "color_code", e.target.value)}
-                                    className="h-7 text-xs font-mono text-center px-0.5 w-full bg-white dark:bg-slate-800"
+                                    className={cn(
+                                      "h-7 text-xs font-mono text-center px-0.5 w-full bg-white dark:bg-slate-800",
+                                      errorRow?.index === originalIndex && errorRow?.field === "color_code" &&
+                                        "!bg-rose-50 dark:!bg-rose-950/50 !border-rose-400 dark:!border-rose-700 ring-1 ring-rose-300 dark:ring-rose-800 text-rose-700 dark:text-rose-300"
+                                    )}
                                   />
                                 </TableCell>
 
@@ -2345,13 +2526,17 @@ export default function APM150Page() {
                                           handleOpenChassisModal(originalIndex)
                                         }
                                       }}
-                                      className="h-7 text-xs font-mono font-bold text-center px-1 pr-6 w-full bg-white dark:bg-slate-800 text-blue-700 dark:text-blue-400"
+                                      className={cn(
+                                        "h-7 text-xs font-mono font-bold text-center px-1 pr-6 w-full bg-white dark:bg-slate-800 text-blue-700 dark:text-blue-400",
+                                        errorRow?.index === originalIndex && errorRow?.field === "chassis_no" &&
+                                          "!bg-rose-50 dark:!bg-rose-950/50 !border-rose-400 dark:!border-rose-700 ring-1 ring-rose-300 dark:ring-rose-800 !text-rose-700 dark:!text-rose-300"
+                                      )}
                                     />
                                     <button
                                       type="button"
                                       tabIndex={-1}
                                       onClick={() => handleOpenChassisModal(originalIndex)}
-                                      title="ค้นหาเลขคัสซีจาก BIKSTY (F4)"
+                                      title="ค้นหาเลขคัสซี (F4)"
                                       className="absolute right-1 text-slate-400 hover:text-blue-600 p-0.5"
                                     >
                                       <Search className="w-3.5 h-3.5" />
@@ -2377,7 +2562,11 @@ export default function APM150Page() {
                                     value={item.qty1}
                                     onChange={(e) => handleLineChange(originalIndex, "qty1", Number(e.target.value) || 0)}
                                     onFocus={(e) => e.target.select()}
-                                    className="h-7 text-xs font-mono text-right px-1 w-full bg-white dark:bg-slate-800"
+                                    className={cn(
+                                      "h-7 text-xs font-mono text-right px-1 w-full bg-white dark:bg-slate-800",
+                                      errorRow?.index === originalIndex && errorRow?.field === "qty1" &&
+                                        "!bg-rose-50 dark:!bg-rose-950/50 !border-rose-400 dark:!border-rose-700 ring-1 ring-rose-300 dark:ring-rose-800 text-rose-700 dark:text-rose-300 font-bold"
+                                    )}
                                   />
                                 </TableCell>
 

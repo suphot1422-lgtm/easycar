@@ -5427,6 +5427,9 @@ def cancel_apm150_note(
                 "dno_ym1": pr["RDNRT1"].strip(),
             })
 
+    cmp_clean = (company_code or "99").strip()[:2] if company_code and company_code != "ALL" else "99"
+    _revert_apm150_stock(db=db, cmp_val=cmp_clean, doc_no=doc_no, mark_cancelled=True)
+
     sql_cancel = text(f"""
         UPDATE iszdta."BIKRT1" rt1
         SET "STSRT1" = 'I'
@@ -5697,6 +5700,349 @@ def lookup_apm150_chassis(
     return {"success": True, "items": results, "count": len(results)}
 
 
+class APM150ValidateItemsRequest(BaseModel):
+    company_code: str = "99"
+    warehouse_code: str = "GD1"
+    doc_type: str = "25"
+    action_type: str = "3"
+    product_type: Optional[str] = "CAR"
+    edit_doc_no: Optional[int] = None
+    items: List[APM150WorkflowItem] = []
+
+
+def _revert_apm150_stock(
+    db: Session,
+    cmp_val: str,
+    doc_no: int,
+    mark_cancelled: bool = False,
+):
+    """
+    Revert inventory stock on-hand in BIKIM1 (AS/400 RTNIM1) for an existing APM150 Credit Note
+    (DCDIT1 IN ('253', '254')) before updating or cancelling it.
+    """
+    old_it1_rows = db.execute(text("""
+        SELECT TRIM(it1."DCDIT1") AS dcd,
+               TRIM(it1."ITNIT1") AS prd,
+               TRIM(COALESCE(it1."COLIT1", '')) AS col,
+               TRIM(COALESCE(it1."SERIT1", '')) AS ser,
+               TRIM(COALESCE(NULLIF(TRIM(it1."FWHIT1"), ''), 'GD1')) AS wh,
+               COALESCE(it1."QT1IT1", 0) AS q1,
+               COALESCE(it1."QT2IT1", 0) AS q2,
+               COALESCE(it1."CT1IT1", 0) AS ct1,
+               COALESCE(it1."CT2IT1", 0) AS ct2
+        FROM iszdta."BIKIT1" it1
+        INNER JOIN iszdta."BIKPM1" p ON UPPER(TRIM(p."ITNPM1")) = UPPER(TRIM(it1."ITNIT1"))
+        WHERE TRIM(it1."CMPIT1") = :cmp
+          AND it1."DNOIT1" = :dno
+          AND COALESCE(TRIM(it1."STSIT1"), 'A') = 'A'
+          AND TRIM(it1."DCDIT1") IN ('253', '254')
+          AND COALESCE(TRIM(p."STKPM1"), 'N') = 'Y'
+    """), {"cmp": cmp_val, "dno": doc_no}).mappings().fetchall()
+
+    for r in old_it1_rows:
+        db.execute(text("""
+            UPDATE iszdta."BIKIM1"
+            SET "QT1IM1" = COALESCE("QT1IM1", 0) + :q1,
+                "QT2IM1" = COALESCE("QT2IM1", 0) + :q2,
+                "CT1IM1" = COALESCE("CT1IM1", 0) + :ct1,
+                "CT2IM1" = COALESCE("CT2IM1", 0) + :ct2,
+                "AQ1IM1" = COALESCE("QT1IM1", 0) + :q1 - COALESCE("RQ1IM1", 0),
+                "AQ2IM1" = COALESCE("QT2IM1", 0) + :q2 - COALESCE("RQ2IM1", 0),
+                "AC1IM1" = COALESCE("CT1IM1", 0) + :ct1 - COALESCE("RC1IM1", 0),
+                "AC2IM1" = COALESCE("CT2IM1", 0) + :ct2 - COALESCE("RC2IM1", 0)
+            WHERE TRIM("CMPIM1") = :cmp
+              AND UPPER(TRIM("ITNIM1")) = UPPER(:prd)
+              AND UPPER(TRIM(COALESCE("COLIM1", ''))) = UPPER(:col)
+              AND UPPER(TRIM(COALESCE("SERIM1", ''))) = UPPER(:ser)
+              AND UPPER(TRIM(COALESCE("WHSIM1", ''))) = UPPER(:wh)
+        """), {
+            "cmp": cmp_val,
+            "prd": r["prd"],
+            "col": r["col"],
+            "ser": r["ser"],
+            "wh": r["wh"],
+            "q1": float(r["q1"] or 0.0),
+            "q2": float(r["q2"] or 0.0),
+            "ct1": float(r["ct1"] or 0.0),
+            "ct2": float(r["ct2"] or 0.0),
+        })
+
+    if mark_cancelled:
+        db.execute(text("""
+            UPDATE iszdta."BIKIT1"
+            SET "STSIT1" = 'I'
+            WHERE TRIM("CMPIT1") = :cmp AND "DNOIT1" = :dno
+        """), {"cmp": cmp_val, "dno": doc_no})
+        db.execute(text("""
+            UPDATE iszdta."BIKPT1"
+            SET "STSPT1" = 'I'
+            WHERE TRIM("CMPPT1") = :cmp AND "DNOPT1" = :dno
+        """), {"cmp": cmp_val, "dno": doc_no})
+        db.execute(text("""
+            UPDATE iszdta."BIKIM2"
+            SET "STSIM2" = 'I'
+            WHERE TRIM("CMPIM2") = :cmp AND "DNOIM2" = :dno
+        """), {"cmp": cmp_val, "dno": doc_no})
+
+
+def _validate_apm150_items_and_stock(
+    db: Session,
+    company_code: str,
+    warehouse_code: str,
+    doc_type: str,
+    action_type: str,
+    items: List[APM150WorkflowItem],
+    edit_doc_no: Optional[int] = None,
+) -> Dict[str, Any]:
+    """
+    Validate APM150 line items and stock on-hand (AS/400 EDTNEW & STKNLT):
+    - Only validates stock for Credit Note (`doc_type == '25'`) with Goods Return / Cancel RV (`action_type in ('3', '4')`).
+    - Debit Note (`doc_type == '23'`) skips stock checking completely.
+    - Checks product existence in BIKPM1 and if STKPM1 == 'Y', verifies available stock in BIKIM1
+      for the selected warehouse, color, and chassis >= return quantity.
+    """
+    cmp_val = (company_code or "99").strip()[:2]
+    wh_val = (warehouse_code or "").strip().upper()
+    d_type = (doc_type or "25").strip()
+    a_type = (action_type or "3").strip()
+
+    # Debit Note (23 - ใบเพิ่มหนี้) does not require stock check
+    if d_type != "25":
+        return {"valid": True}
+
+    active_items = [
+        (idx, it)
+        for idx, it in enumerate(items)
+        if (it.status or "A").strip().upper() not in ("I", "ยกเลิก")
+    ]
+
+    if a_type in ("3", "4") and not active_items:
+        return {
+            "valid": False,
+            "message": "กรุณาระบุรายการสินค้าหรือรถยนต์ที่ต้องการส่งคืนอย่างน้อย 1 รายการ",
+            "field": "product_code",
+            "row_index": 0,
+            "row_field": "product_code",
+        }
+
+    # Preload old quantities if editing an existing Credit Note
+    old_qty_map: Dict[tuple, tuple] = {}
+    if edit_doc_no and edit_doc_no > 0:
+        old_rows = db.execute(text("""
+            SELECT UPPER(TRIM("ITNIT1")) AS itn,
+                   UPPER(TRIM(COALESCE("COLIT1", ''))) AS col,
+                   UPPER(TRIM(COALESCE("SERIT1", ''))) AS ser,
+                   UPPER(TRIM(COALESCE(NULLIF(TRIM("FWHIT1"), ''), 'GD1'))) AS wh,
+                   SUM(COALESCE("QT1IT1", 0)) AS q1,
+                   SUM(COALESCE("QT2IT1", 0)) AS q2
+            FROM iszdta."BIKIT1"
+            WHERE TRIM("CMPIT1") = :cmp
+              AND "DNOIT1" = :dno
+              AND COALESCE(TRIM("STSIT1"), 'A') = 'A'
+              AND TRIM("DCDIT1") IN ('253', '254')
+            GROUP BY 1, 2, 3, 4
+        """), {"cmp": cmp_val, "dno": edit_doc_no}).mappings().fetchall()
+        for r in old_rows:
+            old_qty_map[(r["itn"], r["col"], r["ser"], r["wh"])] = (float(r["q1"] or 0.0), float(r["q2"] or 0.0))
+
+    cumulative_req_map: Dict[tuple, float] = {}
+
+    for row_idx, item in active_items:
+        seq_num = row_idx + 1
+        prd = (item.product_code or "").strip().upper()
+        if not prd:
+            if a_type in ("3", "4"):
+                return {
+                    "valid": False,
+                    "message": f"แถวที่ {seq_num}: กรุณาระบุรหัสสินค้าที่ต้องการทำรายการ",
+                    "field": "product_code",
+                    "row_index": row_idx,
+                    "row_field": "product_code",
+                }
+            continue
+
+        # Step 1: Check product existence and STKPM1 in BIKPM1
+        pm1 = db.execute(text("""
+            SELECT TRIM("ITNPM1") AS item_code,
+                   TRIM(COALESCE("TN1PM1", '')) AS item_name,
+                   COALESCE(TRIM("STSPM1"), 'A') AS status,
+                   COALESCE(TRIM("STKPM1"), 'N') AS stk_flag,
+                   COALESCE("CVTPM1", 1) AS conv_qty
+            FROM iszdta."BIKPM1"
+            WHERE UPPER(TRIM("ITNPM1")) = :prd
+            LIMIT 1
+        """), {"prd": prd}).mappings().first()
+
+        if pm1 is None:
+            return {
+                "valid": False,
+                "message": f"แถวที่ {seq_num}: ไม่พบรหัสสินค้า '{prd}' ในทะเบียนสินค้า กรุณาตรวจสอบรหัสสินค้า",
+                "field": "product_code",
+                "row_index": row_idx,
+                "row_field": "product_code",
+            }
+
+        if pm1["status"] == "I":
+            return {
+                "valid": False,
+                "message": f"แถวที่ {seq_num}: รหัสสินค้า '{prd}' มีสถานะยกเลิกในระบบ ไม่สามารถนำมาทำรายการได้",
+                "field": "product_code",
+                "row_index": row_idx,
+                "row_field": "product_code",
+            }
+
+        # Only check quantity and stock for Goods Return (3) or Cancel RV (4)
+        if a_type not in ("3", "4"):
+            continue
+
+        q1 = float(item.qty1 or 0.0)
+        q2 = float(item.qty2 or 0.0)
+        cvt = max(1.0, float(pm1["conv_qty"] or 1.0))
+        req_total_qty = (q1 * cvt) + q2
+
+        if req_total_qty <= 0:
+            return {
+                "valid": False,
+                "message": f"แถวที่ {seq_num}: กรุณาระบุจำนวน (#1) หรือจำนวน (#2) ของสินค้า '{prd}' ให้มากกว่า 0",
+                "field": "qty1",
+                "row_index": row_idx,
+                "row_field": "qty1",
+            }
+
+        # Step 2: Check if STKPM1 == 'Y'
+        if pm1["stk_flag"] != "Y":
+            continue
+
+        # Step 3: Check available stock in BIKIM1 for (cmp, prd, col, ser, wh)
+        col_val = (item.color_code or "").strip().upper()
+        ser_val = (item.chassis_no or "").strip().upper()
+        key = (prd, col_val, ser_val, wh_val)
+        cumulative_req_map[key] = cumulative_req_map.get(key, 0.0) + req_total_qty
+
+        im1 = db.execute(text("""
+            SELECT COALESCE(TRIM("STSIM1"), 'A') AS stsim1,
+                   COALESCE("QT1IM1", 0) AS qt1,
+                   COALESCE("QT2IM1", 0) AS qt2
+            FROM iszdta."BIKIM1"
+            WHERE TRIM("CMPIM1") = :cmp
+              AND UPPER(TRIM("ITNIM1")) = :itn
+              AND UPPER(TRIM(COALESCE("COLIM1", ''))) = :col
+              AND UPPER(TRIM(COALESCE("SERIM1", ''))) = :ser
+              AND UPPER(TRIM(COALESCE("WHSIM1", ''))) = :whs
+            LIMIT 1
+        """), {
+            "cmp": cmp_val,
+            "itn": prd,
+            "col": col_val,
+            "ser": ser_val,
+            "whs": wh_val,
+        }).mappings().first()
+
+        old_q1, old_q2 = old_qty_map.get(key, (0.0, 0.0))
+        avail_q1 = (float(im1["qt1"] or 0.0) if (im1 and im1["stsim1"] == "A") else 0.0) + old_q1
+        avail_q2 = (float(im1["qt2"] or 0.0) if (im1 and im1["stsim1"] == "A") else 0.0) + old_q2
+        avail_total_qty = (avail_q1 * cvt) + avail_q2
+
+        if im1 is None or im1["stsim1"] != "A" or avail_total_qty < cumulative_req_map[key]:
+            # Look up where stock of this item actually exists in BIKIM1
+            alt_rows = db.execute(text("""
+                SELECT TRIM(COALESCE("WHSIM1", '')) AS whs,
+                       TRIM(COALESCE("COLIM1", '')) AS col,
+                       TRIM(COALESCE("SERIM1", '')) AS ser,
+                       COALESCE("QT1IM1", 0) AS qt1,
+                       COALESCE("QT2IM1", 0) AS qt2
+                FROM iszdta."BIKIM1"
+                WHERE TRIM("CMPIM1") = :cmp
+                  AND UPPER(TRIM("ITNIM1")) = :itn
+                  AND COALESCE(TRIM("STSIM1"), 'A') = 'A'
+                  AND (COALESCE("QT1IM1", 0) * :cvt + COALESCE("QT2IM1", 0)) > 0
+                ORDER BY CASE WHEN UPPER(TRIM(COALESCE("WHSIM1", ''))) = :whs THEN 0 ELSE 1 END,
+                         "QT1IM1" DESC
+                LIMIT 5
+            """), {"cmp": cmp_val, "itn": prd, "cvt": cvt, "whs": wh_val}).mappings().fetchall()
+
+            same_wh_rows = [r for r in alt_rows if r["whs"].upper() == wh_val]
+            other_wh_rows = [r for r in alt_rows if r["whs"].upper() != wh_val]
+
+            # Case A: Stock exists in the selected warehouse, but color_code or chassis_no was not specified or mismatched
+            if avail_total_qty <= 0 and same_wh_rows:
+                s0 = same_wh_rows[0]
+                parts = []
+                if s0["col"]:
+                    parts.append(f"สี {s0['col']}")
+                if s0["ser"]:
+                    parts.append(f"เลขคัสซี {s0['ser']}")
+                detail_str = f" (ในคลัง {wh_val} มีสต็อก{': ' + ', '.join(parts) if parts else ''} คงเหลือ #1 = {float(s0['qt1']):g})"
+                target_row_field = "chassis_no" if (s0["ser"] and ser_val != s0["ser"].upper()) else ("color_code" if (s0["col"] and col_val != s0["col"].upper()) else "qty1")
+                return {
+                    "valid": False,
+                    "message": f"แถวที่ {seq_num}: ไม่พบสต็อกสินค้า {prd} ตามรหัสสีหรือเลขคัสซีที่ระบุในคลังสินค้า {wh_val}{detail_str} กรุณาระบุข้อมูลให้ตรงกับสต็อกที่มีอยู่",
+                    "field": target_row_field,
+                    "row_index": row_idx,
+                    "row_field": target_row_field,
+                }
+
+            # Case B: No stock in selected warehouse, but stock exists in another warehouse (e.g. W00 vs GD1)
+            if avail_total_qty <= 0 and other_wh_rows:
+                o0 = other_wh_rows[0]
+                parts = []
+                if o0["col"]:
+                    parts.append(f"สี {o0['col']}")
+                if o0["ser"]:
+                    parts.append(f"เลขคัสซี {o0['ser']}")
+                extra_str = f" ({', '.join(parts)})" if parts else ""
+                return {
+                    "valid": False,
+                    "message": f"แถวที่ {seq_num}: ไม่พบสต็อกสินค้า {prd} ในคลังสินค้า {wh_val} (พบสต็อกอยู่ในคลังสินค้า {o0['whs']}{extra_str} คงเหลือ #1 = {float(o0['qt1']):g}) ไม่สามารถส่งคืนสินค้าข้ามคลังได้",
+                    "field": "warehouse",
+                    "row_index": row_idx,
+                    "row_field": "qty1",
+                }
+
+            # Case C: Stock exists for this exact key in the selected warehouse, but quantity is less than return quantity
+            if avail_total_qty > 0 and avail_total_qty < cumulative_req_map[key]:
+                return {
+                    "valid": False,
+                    "message": f"แถวที่ {seq_num}: สต็อกสินค้า {prd} ในคลังสินค้า {wh_val} มีไม่พอสำหรับการส่งคืน (คงเหลือในคลัง #1 = {avail_q1:g}, จำนวนที่ต้องการคืน #1 = {q1:g})",
+                    "field": "qty1",
+                    "row_index": row_idx,
+                    "row_field": "qty1",
+                }
+
+            # Case D: 0 stock across all warehouses
+            return {
+                "valid": False,
+                "message": f"แถวที่ {seq_num}: ไม่พบสต็อกคงเหลือของสินค้า {prd} ในคลังสินค้า {wh_val} (คงเหลือ #1 = 0) ไม่สามารถทำใบลดหนี้ส่งคืนสินค้าได้",
+                "field": "qty1",
+                "row_index": row_idx,
+                "row_field": "qty1",
+            }
+
+    return {"valid": True}
+
+
+@router.post("/apm150/validate-items")
+def validate_apm150_items_endpoint(
+    req: APM150ValidateItemsRequest,
+    db: Session = Depends(get_db),
+):
+    """
+    Validate APM150 items & stock before advancing from Step 1 to Step 2.
+    """
+    res = _validate_apm150_items_and_stock(
+        db=db,
+        company_code=req.company_code,
+        warehouse_code=req.warehouse_code,
+        doc_type=req.doc_type,
+        action_type=req.action_type,
+        items=req.items,
+        edit_doc_no=req.edit_doc_no,
+    )
+    if not res.get("valid"):
+        raise HTTPException(status_code=400, detail=res)
+    return {"success": True, **res}
+
+
 @router.post("/apm150/workflow")
 def save_apm150_workflow(
     req: APM150WorkflowRequest,
@@ -5710,6 +6056,19 @@ def save_apm150_workflow(
     if not proc_date_num:
         raise HTTPException(status_code=400, detail="รูปแบบวันที่ทำรายการไม่ถูกต้อง (DD/MM/YY)")
     tax_inv_date_num = parse_date_to_yymmdd(req.tax_inv_date) if req.tax_inv_date else proc_date_num
+
+    # Validate items & stock for Credit Note (253 / 254) before modifying database
+    val_res = _validate_apm150_items_and_stock(
+        db=db,
+        company_code=req.company_code,
+        warehouse_code=req.warehouse_code or "GD1",
+        doc_type=req.doc_type,
+        action_type=req.action_type,
+        items=req.items,
+        edit_doc_no=req.doc_no if (req.doc_no and req.doc_no > 0) else None,
+    )
+    if not val_res.get("valid"):
+        raise HTTPException(status_code=400, detail=val_res.get("message") or "ข้อมูลรายการสินค้าไม่ผ่านการตรวจสอบสต็อก")
 
     # 1. Determine or validate doc_no
     doc_no = req.doc_no
@@ -5742,6 +6101,13 @@ def save_apm150_workflow(
                         "vno": req.vendor_code.strip()[:5],
                         "dno_ym1": pr["RDNRT1"].strip(),
                     })
+            # Revert previous stock deductions in BIKIM1 before deleting old BIKIT1 rows
+            _revert_apm150_stock(
+                db=db,
+                cmp_val=req.company_code.strip()[:2],
+                doc_no=doc_no,
+                mark_cancelled=False,
+            )
             # Delete old records before inserting updated ones (F5 Correct Document standard)
             db.execute(text("""
                 DELETE FROM iszdta."BIKRT1"
@@ -5754,6 +6120,10 @@ def save_apm150_workflow(
             db.execute(text("""
                 DELETE FROM iszdta."BIKPT1"
                 WHERE "DNOPT1" = :doc_no AND TRIM("CMPPT1") = :cmp
+            """), {"doc_no": doc_no, "cmp": req.company_code.strip()[:2]})
+            db.execute(text("""
+                DELETE FROM iszdta."BIKIM2"
+                WHERE "DNOIM2" = :doc_no AND TRIM("CMPIM2") = :cmp
             """), {"doc_no": doc_no, "cmp": req.company_code.strip()[:2]})
     else:
         is_car = (
@@ -5864,6 +6234,85 @@ def save_apm150_workflow(
             "fwh": (req.warehouse_code or "GD1").strip()[:3],
             "twh": (req.warehouse_code or "GD1").strip()[:3],
         })
+
+        # Update Stock On-Hand in BIKIM1 & Insert Movement in BIKIM2 for Credit Note Goods Return / Cancel RV (253 / 254)
+        item_sts = (item.status[:1] if item.status else "A").upper()
+        prd_clean = (item.product_code or "").strip()[:20]
+        if item_sts == "A" and prd_clean and doc_code[:3] in ("253", "254"):
+            pm1_stk = db.execute(text("""
+                SELECT COALESCE(TRIM("STKPM1"), 'N') AS stk
+                FROM iszdta."BIKPM1"
+                WHERE UPPER(TRIM("ITNPM1")) = UPPER(:prd)
+                LIMIT 1
+            """), {"prd": prd_clean}).mappings().first()
+            if pm1_stk and pm1_stk["stk"] == "Y":
+                wh_clean = (req.warehouse_code or "GD1").strip()[:3]
+                col_clean = (item.color_code or "").strip()[:4]
+                ser_clean = (item.chassis_no or "").strip()[:20]
+                q1_val = float(item.qty1 or 0.0)
+                q2_val = float(item.qty2 or 0.0)
+                amt_val = float(item.amount or 0.0)
+
+                db.execute(text("""
+                    UPDATE iszdta."BIKIM1"
+                    SET "QT1IM1" = GREATEST(0, COALESCE("QT1IM1", 0) - :q1),
+                        "QT2IM1" = GREATEST(0, COALESCE("QT2IM1", 0) - :q2),
+                        "CT1IM1" = GREATEST(0, COALESCE("CT1IM1", 0) - :ct1),
+                        "AQ1IM1" = GREATEST(0, COALESCE("QT1IM1", 0) - :q1 - COALESCE("RQ1IM1", 0)),
+                        "AQ2IM1" = GREATEST(0, COALESCE("QT2IM1", 0) - :q2 - COALESCE("RQ2IM1", 0)),
+                        "AC1IM1" = GREATEST(0, COALESCE("CT1IM1", 0) - :ct1 - COALESCE("RC1IM1", 0))
+                    WHERE TRIM("CMPIM1") = :cmp
+                      AND UPPER(TRIM("ITNIM1")) = UPPER(:prd)
+                      AND UPPER(TRIM(COALESCE("COLIM1", ''))) = UPPER(:col)
+                      AND UPPER(TRIM(COALESCE("SERIM1", ''))) = UPPER(:ser)
+                      AND UPPER(TRIM(COALESCE("WHSIM1", ''))) = UPPER(:wh)
+                """), {
+                    "cmp": req.company_code.strip()[:2],
+                    "prd": prd_clean,
+                    "col": col_clean,
+                    "ser": ser_clean,
+                    "wh": wh_clean,
+                    "q1": q1_val,
+                    "q2": q2_val,
+                    "ct1": amt_val,
+                })
+
+                db.execute(text("""
+                    INSERT INTO iszdta."BIKIM2" (
+                        "STSIM2", "CMPIM2", "BRNIM2", "ITNIM2", "COLIM2", "SERIM2",
+                        "IDTIM2", "MOVIM2", "DCDIM2", "DNOIM2", "SEQIM2", "DEPIM2",
+                        "DESIM2", "FWHIM2", "TWHIM2", "QT1IM2", "QT2IM2", "CT1IM2",
+                        "CT2IM2", "AT1IM2", "AT2IM2", "UC1IM2", "UC2IM2", "UP1IM2",
+                        "UP2IM2", "RORIM2", "ORDIM2", "VNOIM2", "VCTIM2", "ABBIM2"
+                    ) VALUES (
+                        'A', :cmp, :brn, :prd, :col, :ser,
+                        :idt, '24', :dcd, :dno, :seq, :dep,
+                        :nar, :fwh, :twh, :q1, :q2, :ct1,
+                        0.0, :at1, 0.0, :uc1, :uc2, 0.0,
+                        0.0, '', '', :vno, 0, 'RET'
+                    )
+                """), {
+                    "cmp": req.company_code.strip()[:2],
+                    "brn": req.branch_code.strip()[:2],
+                    "prd": prd_clean,
+                    "col": col_clean,
+                    "ser": ser_clean,
+                    "idt": proc_date_num,
+                    "dcd": doc_code[:3],
+                    "dno": doc_no,
+                    "seq": idx,
+                    "dep": req.department_code.strip()[:2],
+                    "nar": (req.narrative or "").strip()[:25],
+                    "fwh": wh_clean,
+                    "twh": wh_clean,
+                    "q1": q1_val,
+                    "q2": q2_val,
+                    "ct1": amt_val,
+                    "at1": amt_val,
+                    "uc1": float(item.unit_cost1 or 0.0),
+                    "uc2": float(item.unit_cost2 or 0.0),
+                    "vno": req.vendor_code.strip()[:5],
+                })
 
     # 3. Insert Settlements into BIKRT1 and update BIKYM1
     active_settlements = [s for s in (req.settlements or []) if s.adjust_amount > 0]
