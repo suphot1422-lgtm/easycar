@@ -1022,7 +1022,19 @@ export default function ICQ110CPage() {
       headers = ["#", "เลขคัสซี / ตัวถัง", "เลขเครื่องยนต์", "ชื่อลูกค้า"]
       rows = items.map((r, i) => [i + 1, r.frame_no, r.engine_no, r.customer_name])
     } else if (activeTab === "F4") {
-      headers = ["บริษัท", "รหัสสินค้า", "สี", "เลขคัสซี", "เลขเครื่องยนต์", "คลังสินค้า", "คงเหลือ #1", "คงเหลือ #2", "วันที่รับเข้า"]
+      headers = [
+        "บริษัท",
+        "รหัสสินค้า",
+        "สี",
+        "เลขคัสซี",
+        "เลขเครื่องยนต์",
+        "คลังสินค้า",
+        "คงเหลือ #1",
+        "คงเหลือ #2",
+        "เลขที่ใบรับ",
+        "วันที่รับเข้า",
+        "ใบกำกับภาษี",
+      ]
       rows = items.map((r) => [
         r.company_code,
         r.item_code,
@@ -1032,7 +1044,9 @@ export default function ICQ110CPage() {
         r.warehouse,
         r.qty1,
         r.qty2,
+        r.receipt_no,
         r.receive_date,
+        r.tax_invoice_no,
       ])
     } else if (activeTab === "F5") {
       headers = ["รหัสสินค้า", "สี", "เลขคัสซี", "เลขเครื่องยนต์", "คงเหลือ #1", "คงเหลือ #2", "มูลค่าทุนคงเหลือ", "เลขที่ใบสั่งขาย"]
@@ -1813,7 +1827,9 @@ export default function ICQ110CPage() {
                         <TableHead className="w-24 text-center">คลังสินค้า</TableHead>
                         <TableHead className="w-24 text-right">คงเหลือ #1</TableHead>
                         <TableHead className="w-24 text-right">คงเหลือ #2</TableHead>
+                        <TableHead className="w-28 text-center">เลขที่ใบรับ</TableHead>
                         <TableHead className="w-28 text-center">วันที่รับเข้า</TableHead>
+                        <TableHead className="w-32 text-center">ใบกำกับภาษี</TableHead>
                       </TableRow>
                     )}
 
@@ -2111,7 +2127,13 @@ export default function ICQ110CPage() {
                                 <TableCell className="text-right">
                                   {r.qty2 ? Number(r.qty2).toLocaleString() : ""}
                                 </TableCell>
+                                <TableCell className="text-center font-bold text-blue-700 dark:text-blue-400">
+                                  {r.receipt_no || "-"}
+                                </TableCell>
                                 <TableCell className="text-center">{r.receive_date}</TableCell>
+                                <TableCell className="text-center font-semibold text-slate-700 dark:text-slate-300">
+                                  {r.tax_invoice_no || "-"}
+                                </TableCell>
                               </>
                             )}
 
@@ -2436,7 +2458,13 @@ export default function ICQ110CPage() {
                             {formatSignedCost(totalAmount)}
                           </TableCell>
                         )}
-                        {(activeTab === "F4" || activeTab === "F5") && (
+                        {activeTab === "F4" && (
+                          <TableCell
+                            colSpan={3}
+                            className="sticky bottom-0 z-20 bg-slate-100 dark:bg-slate-800 border-t-2 border-slate-300 dark:border-slate-700"
+                          />
+                        )}
+                        {activeTab === "F5" && (
                           <TableCell className="sticky bottom-0 z-20 bg-slate-100 dark:bg-slate-800 border-t-2 border-slate-300 dark:border-slate-700" />
                         )}
                       </TableRow>
@@ -2800,6 +2828,22 @@ export default function ICQ110CPage() {
                   <div>
                     <span className="text-slate-500">วันที่เอกสาร:</span>{" "}
                     <strong className="font-mono text-slate-900">{selectedDetailRow.doc_date || "-"}</strong>
+                  </div>
+                </>
+              )}
+              {(selectedDetailRow.receipt_no || selectedDetailRow.receive_date || selectedDetailRow.tax_invoice_no) && (
+                <>
+                  <div>
+                    <span className="text-slate-500">เลขที่ใบรับ:</span>{" "}
+                    <strong className="font-mono text-blue-700">{selectedDetailRow.receipt_no || "-"}</strong>
+                  </div>
+                  <div>
+                    <span className="text-slate-500">วันที่รับเข้า:</span>{" "}
+                    <strong className="font-mono text-slate-900">{selectedDetailRow.receive_date || "-"}</strong>
+                  </div>
+                  <div>
+                    <span className="text-slate-500">ใบกำกับภาษี:</span>{" "}
+                    <strong className="font-mono text-slate-900">{selectedDetailRow.tax_invoice_no || "-"}</strong>
                   </div>
                 </>
               )}

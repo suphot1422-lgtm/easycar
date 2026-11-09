@@ -5387,7 +5387,13 @@ def inquiry_inventory_stock_hub(
             conditions.append('i."CDTIM1" <= :d_to AND i."CDTIM1" > 0')
             params["d_to"] = d_to
         if q_val:
-            conditions.append('(TRIM(i."SERIM1") ILIKE :q OR TRIM(i."WHSIM1") ILIKE :q OR TRIM(i."COLIM1") ILIKE :q OR TRIM(i."ITNIM1") ILIKE :q OR TRIM(p."TN1PM1") ILIKE :q)')
+            conditions.append(
+                '(TRIM(i."SERIM1") ILIKE :q OR TRIM(i."WHSIM1") ILIKE :q OR TRIM(i."COLIM1") ILIKE :q '
+                'OR TRIM(i."ITNIM1") ILIKE :q OR TRIM(p."TN1PM1") ILIKE :q '
+                'OR COALESCE(rec.receipt_no, \'\') ILIKE :q '
+                'OR LPAD(COALESCE(rec.receipt_no, \'\'), 6, \'0\') ILIKE :q '
+                'OR COALESCE(rec.tax_invoice_no, \'\') ILIKE :q)'
+            )
             params["q"] = f"%{q_val}%"
         where_clause = " AND ".join(conditions)
 
@@ -5405,6 +5411,8 @@ def inquiry_inventory_stock_hub(
                 COALESCE(i."QT2IM1", 0) AS qty2,
                 (COALESCE(i."CT1IM1", 0) + COALESCE(i."CT2IM1", 0)) AS cost_amount,
                 i."CDTIM1" AS receive_date_raw,
+                COALESCE(rec.receipt_no, '') AS receipt_no_raw,
+                COALESCE(rec.tax_invoice_no, '') AS tax_invoice_no,
                 om5."YAROM5" AS ord_year,
                 om5."ORDOM5" AS ord_no
             FROM iszdta."BIKIM1" i
@@ -5429,6 +5437,70 @@ def inquiry_inventory_stock_hub(
                 ORDER BY "YAROM5" DESC, "ORDOM5" DESC
                 LIMIT 1
             ) om5 ON true
+            LEFT JOIN LATERAL (
+                SELECT receipt_no, tax_invoice_no
+                FROM (
+                    SELECT CAST(pt1."DNOPT1" AS TEXT) AS receipt_no,
+                           TRIM(COALESCE(pt1."RNOPT1", '')) AS tax_invoice_no,
+                           1 AS prio,
+                           CASE WHEN pt1."DODPT1" = i."CDTIM1" OR pt1."RDVPT1" = i."CDTIM1" THEN 0 ELSE 1 END AS dt_match,
+                           COALESCE(pt1."DODPT1", 0) AS doc_date,
+                           COALESCE(pt1."DNOPT1", 0) AS doc_no
+                    FROM iszdta."BIKPT1" pt1
+                    WHERE TRIM(pt1."CMPPT1") = TRIM(i."CMPIM1")
+                      AND COALESCE(TRIM(pt1."STSPT1"), 'A') != 'I'
+                      AND (
+                          (TRIM(i."SERIM1") != '' AND TRIM(pt1."SERPT1") = TRIM(i."SERIM1"))
+                          OR (TRIM(i."SERIM1") = '' AND TRIM(pt1."PRDPT1") = TRIM(i."ITNIM1") AND TRIM(COALESCE(pt1."COLPT1", '')) = TRIM(COALESCE(i."COLIM1", '')))
+                      )
+                    UNION ALL
+                    SELECT CAST(om4."DNOOM4" AS TEXT) AS receipt_no,
+                           TRIM(COALESCE(om4."RNOOM4", '')) AS tax_invoice_no,
+                           2 AS prio,
+                           CASE WHEN om4."DODOM4" = i."CDTIM1" OR om4."RDVOM4" = i."CDTIM1" THEN 0 ELSE 1 END AS dt_match,
+                           COALESCE(om4."DODOM4", 0) AS doc_date,
+                           COALESCE(om4."DNOOM4", 0) AS doc_no
+                    FROM iszdta."BIKOM4" om4
+                    WHERE TRIM(om4."CMPOM4") = TRIM(i."CMPIM1")
+                      AND COALESCE(TRIM(om4."STSOM4"), 'A') != 'I'
+                      AND (
+                          (TRIM(i."SERIM1") != '' AND TRIM(om4."SEROM4") = TRIM(i."SERIM1"))
+                          OR (TRIM(i."SERIM1") = '' AND TRIM(om4."PRDOM4") = TRIM(i."ITNIM1") AND TRIM(COALESCE(om4."COLOM4", '')) = TRIM(COALESCE(i."COLIM1", '')))
+                      )
+                    UNION ALL
+                    SELECT CAST(mp3."DNOMP3" AS TEXT) AS receipt_no,
+                           TRIM(COALESCE(mp3."RNOMP3", '')) AS tax_invoice_no,
+                           3 AS prio,
+                           CASE WHEN mp3."DODMP3" = i."CDTIM1" OR mp3."RDVMP3" = i."CDTIM1" THEN 0 ELSE 1 END AS dt_match,
+                           COALESCE(mp3."DODMP3", 0) AS doc_date,
+                           COALESCE(mp3."DNOMP3", 0) AS doc_no
+                    FROM iszdta."BIKMP3" mp3
+                    WHERE TRIM(mp3."CMPMP3") = TRIM(i."CMPIM1")
+                      AND COALESCE(TRIM(mp3."STSMP3"), 'A') != 'I'
+                      AND (
+                          (TRIM(i."SERIM1") != '' AND TRIM(mp3."SERMP3") = TRIM(i."SERIM1"))
+                          OR (TRIM(i."SERIM1") = '' AND TRIM(mp3."PRDMP3") = TRIM(i."ITNIM1") AND TRIM(COALESCE(mp3."COLMP3", '')) = TRIM(COALESCE(i."COLIM1", '')))
+                      )
+                    UNION ALL
+                    SELECT CAST(it1."DNOIT1" AS TEXT) AS receipt_no,
+                           TRIM(COALESCE(it1."RDNIT1", '')) AS tax_invoice_no,
+                           4 AS prio,
+                           CASE WHEN it1."IDTIT1" = i."CDTIM1" THEN 0 ELSE 1 END AS dt_match,
+                           COALESCE(it1."IDTIT1", 0) AS doc_date,
+                           COALESCE(it1."DNOIT1", 0) AS doc_no
+                    FROM iszdta."BIKIT1" it1
+                    WHERE TRIM(it1."CMPIT1") = TRIM(i."CMPIM1")
+                      AND COALESCE(TRIM(it1."STSIT1"), 'A') != 'I'
+                      AND TRIM(COALESCE(it1."MOVIT1", '')) IN ('11', '12', '13', '15')
+                      AND (
+                          (TRIM(i."SERIM1") != '' AND TRIM(it1."SERIT1") = TRIM(i."SERIM1"))
+                          OR (TRIM(i."SERIM1") = '' AND TRIM(it1."ITNIT1") = TRIM(i."ITNIM1") AND TRIM(COALESCE(it1."COLIT1", '')) = TRIM(COALESCE(i."COLIM1", '')))
+                      )
+                ) u
+                WHERE u.receipt_no IS NOT NULL AND u.receipt_no != '' AND u.receipt_no != '0'
+                ORDER BY u.dt_match ASC, u.prio ASC, u.doc_date DESC, u.doc_no DESC
+                LIMIT 1
+            ) rec ON true
             WHERE {where_clause}
             ORDER BY i."CMPIM1" ASC, i."ITNIM1" ASC, i."COLIM1" ASC, i."SERIM1" ASC, i."WHSIM1" ASC
             LIMIT :limit OFFSET :offset
@@ -5450,6 +5522,12 @@ def inquiry_inventory_stock_hub(
             it["cost_amount"] = float(it["cost_amount"] or 0)
             it["unit_cost"] = it["cost_amount"]
             it["total_cost"] = it["cost_amount"]
+            raw_rno = str(it.get("receipt_no_raw") or "").strip()
+            if raw_rno and raw_rno != "0":
+                it["receipt_no"] = raw_rno.zfill(6) if raw_rno.isdigit() else raw_rno
+            else:
+                it["receipt_no"] = "-"
+            it["tax_invoice_no"] = str(it.get("tax_invoice_no") or "").strip() or "-"
             it["receive_date"] = format_as400_date(it.get("receive_date_raw")) or "-"
             has_ord = bool(it.get("ord_no") and int(it["ord_no"]) > 0)
             it["is_reserved"] = has_ord
@@ -5483,7 +5561,9 @@ def inquiry_inventory_stock_hub(
                 "cost_amount": total_cost,
                 "unit_cost": total_cost,
                 "total_cost": total_cost,
+                "receipt_no": "",
                 "receive_date": "",
+                "tax_invoice_no": "",
                 "is_reserved": False,
                 "order_no": "",
             })
