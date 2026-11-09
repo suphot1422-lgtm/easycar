@@ -6897,13 +6897,15 @@ def save_apm150_workflow(
         LIMIT 1
     """), {"vno": req.vendor_code.strip()[:5]}).mappings().first()
 
-    tnm_pv1 = (vm1_pv["tnm"] if vm1_pv and vm1_pv["tnm"] else v_name_short)[:40]
+    tnm_pv1 = (vm1_pv["tnm"] if vm1_pv and vm1_pv["tnm"] else vendor_short_gl)[:40]
     reg_pv1 = (vm1_pv["reg"] if vm1_pv and vm1_pv["reg"] else " ")[:1]
     are_pv1 = (vm1_pv["are"] if vm1_pv and vm1_pv["are"] else " ")[:1]
     vtp_pv1 = (vm1_pv["vtp"] if vm1_pv and vm1_pv["vtp"] else "1")[:2]
     ort_pv1 = (vm1_pv["otp"] if vm1_pv and vm1_pv["otp"] else "P")[:1]
     cps_pv1 = (vm1_pv["cps"] if vm1_pv and vm1_pv["cps"] else " ")[:4]
 
+    first_chassis_pv1 = ((first_item_gl.chassis_no or "") if first_item_gl else "").strip()[:20]
+    first_prd_pv1 = ((first_item_gl.product_code or "") if first_item_gl else "").strip()[:20]
     first_col_pv1 = (req.items[0].color_code or "").strip()[:4] if req.items else ""
     pv1_sign = -1.0 if note_type == "C" else 1.0
     pv1_bvat = round(abs(before_vat_gl) * pv1_sign, 2)
@@ -6959,7 +6961,7 @@ def save_apm150_workflow(
         "rcd": doc_code[:3],
         "rno": ref_inv_str[:15],
         "rdv": tax_inv_date_num if tax_inv_date_num else proc_date_num,
-        "ser": first_chassis[:20],
+        "ser": first_chassis_pv1,
         "vno": req.vendor_code.strip()[:5],
         "reg": reg_pv1,
         "are": are_pv1,
@@ -6976,7 +6978,7 @@ def save_apm150_workflow(
         "rse": pv1_rse,
         "rdt": proc_date_num,
         "ddt": tax_inv_date_num if tax_inv_date_num else proc_date_num,
-        "prd": first_prd[:20],
+        "prd": first_prd_pv1,
         "col": first_col_pv1,
         "bvat": pv1_bvat,
         "vat_flag": pv1_vat_flag,

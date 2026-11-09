@@ -3527,6 +3527,19 @@ export default function APM150Page() {
                     <span>{submitting ? "กำลังบันทึก..." : "ยืนยันบันทึกเอกสาร (Enter)"}</span>
                   </Button>
                 )}
+
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    fetchNotes()
+                    setViewMode("list")
+                  }}
+                  className="h-8 text-xs text-slate-600 hover:text-rose-600 gap-1.5"
+                >
+                  ออก (F3)
+                </Button>
               </>
             )}
           </div>
