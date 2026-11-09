@@ -1033,7 +1033,7 @@ export default function APM150Page() {
     })
   }
 
-  // F1: Process Amt.Bal With Advance (Auto-allocate sequentially)
+  // F1: Process Amt.Bal With Advance (Prioritize currently selected voucher first, then sequential)
   const handleAutoAllocateWithAdvance = () => {
     let remaining = balanceLeft
     if (remaining <= 0) {
@@ -1042,8 +1042,24 @@ export default function APM150Page() {
     }
 
     const updated = [...vouchers]
+    // 1. Allocate to the user's currently selected row (referRcNo) first if it has balance
+    const selIdx = updated.findIndex(v => Number(v.rc_no) === Number(referRcNo))
+    if (selIdx !== -1 && updated[selIdx].balance > 0 && remaining > 0) {
+      const canAllocSel = Math.min(remaining, updated[selIdx].balance)
+      if (canAllocSel > 0) {
+        updated[selIdx] = {
+          ...updated[selIdx],
+          allocated_amt: (updated[selIdx].allocated_amt || 0) + canAllocSel,
+          balance: Math.max(0, Math.round((updated[selIdx].balance - canAllocSel) * 100) / 100)
+        }
+        remaining = Math.max(0, Math.round((remaining - canAllocSel) * 100) / 100)
+      }
+    }
+
+    // 2. Allocate any leftover balance sequentially
     for (let i = 0; i < updated.length; i++) {
       if (remaining <= 0) break
+      if (i === selIdx) continue
       const canAlloc = Math.min(remaining, updated[i].balance)
       if (canAlloc > 0) {
         updated[i] = {
@@ -1057,7 +1073,11 @@ export default function APM150Page() {
 
     setVouchers(updated)
     setBalanceLeft(remaining)
-    updateAdjustAmount(0)
+    if (selIdx !== -1 && updated[selIdx].allocated_amt > 0) {
+      updateAdjustAmount(updated[selIdx].allocated_amt)
+    } else {
+      updateAdjustAmount(0)
+    }
     setFeedbackMsg(null)
   }
 
@@ -2793,7 +2813,7 @@ export default function APM150Page() {
                 <div className="flex items-center justify-between pb-1 border-b border-slate-200 dark:border-slate-800 shrink-0">
                   <div className="flex items-center gap-2 font-bold text-slate-800 dark:text-slate-200 text-xs">
                     <Layers className="h-3.5 w-3.5 text-blue-600" />
-                    <span>รายการใบรับของ / ใบกำกับภาษีที่ค้างชำระ (iszdta.BIKYM1)</span>
+                    <span>รายการใบรับของ / ใบกำกับภาษีที่ค้างชำระ</span>
                   </div>
                   <Badge variant="outline" className="text-[10px] font-mono text-blue-700 border-blue-300 bg-blue-50/50 py-0 h-4.5 px-2">
                     พบ {vouchers.length} ใบรับของ
@@ -2840,7 +2860,11 @@ export default function APM150Page() {
                               key={`voucher-row-${v.rc_no}`}
                               onClick={() => {
                                 setReferRcNo(v.rc_no)
-                                updateAdjustAmount(v.allocated_amt > 0 ? v.allocated_amt : Math.min(balanceLeft, v.balance))
+                                if ((v.allocated_amt || 0) === 0 && balanceLeft > 0 && v.balance > 0) {
+                                  handleAllocateVoucher(v.rc_no, Math.min(balanceLeft, v.balance))
+                                } else {
+                                  updateAdjustAmount(v.allocated_amt > 0 ? v.allocated_amt : Math.min(balanceLeft, v.balance))
+                                }
                               }}
                               onDoubleClick={() => {
                                 setReferRcNo(v.rc_no)
@@ -3083,6 +3107,22 @@ export default function APM150Page() {
                     className="h-6.5 text-xs text-right font-mono border-primary ring-1 ring-primary bg-primary/5 focus:bg-background font-bold text-blue-700 dark:text-blue-400"
                   />
                   <div className="flex items-center gap-3 text-xs">
+                    {balanceLeft > 0 && selectedVoucher && selectedVoucher.balance > 0 && (
+                      <Button
+                        type="button"
+                        size="sm"
+                        onClick={() => {
+                          const raw = adjustInputStr.replace(/,/g, "")
+                          const num = parseFloat(raw) || Math.min(balanceLeft, selectedVoucher.balance)
+                          updateAdjustAmount(num)
+                          handleAllocateVoucher(selectedVoucher.rc_no, num)
+                        }}
+                        className="h-6.5 px-2.5 bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-semibold gap-1 shadow-2xs"
+                      >
+                        <Check className="w-3 h-3" />
+                        <span>ตัดยอดใบนี้ (Enter)</span>
+                      </Button>
+                    )}
                     {selectedVoucher && (
                       <>
                         <span className="text-slate-500 text-[11px]">ยอดหนี้ยกไปหลังตัด:</span>
@@ -3266,7 +3306,7 @@ export default function APM150Page() {
           <DialogHeader>
             <DialogTitle className="text-sm font-bold flex items-center gap-2">
               <Search className="w-4 h-4 text-blue-600" />
-              <span>ค้นหาผู้จำหน่าย / เจ้าหนี้ (BIKVM1 Lookup)</span>
+              <span>ค้นหาผู้จำหน่าย / เจ้าหนี้</span>
             </DialogTitle>
           </DialogHeader>
 

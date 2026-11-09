@@ -353,7 +353,7 @@ def get_ap_outstanding(
             SELECT 
                 TRIM(ym2."RDNYM2") AS ref_doc_no,
                 TRIM(ym2."VNOYM2") AS vendor_code,
-                SUM(COALESCE(ym2."AMTYM2", 0)) AS total_paid
+                SUM(CASE WHEN TRIM(COALESCE(ym2."ATPYM2", 'C')) = 'D' AND TRIM(COALESCE(ym2."DCDYM2", '')) LIKE '23%' THEN -COALESCE(ym2."AMTYM2", 0) ELSE COALESCE(ym2."AMTYM2", 0) END) AS total_paid
             FROM iszdta."BIKYM2" ym2
             WHERE COALESCE(ym2."STSYM2", 'A') != 'I'
             GROUP BY TRIM(ym2."RDNYM2"), TRIM(ym2."VNOYM2")
@@ -530,7 +530,14 @@ def get_ap_statement(
             TRIM(COALESCE(ym2."CMPYM2", '')) || TRIM(COALESCE(ym2."DEPYM2", '')) AS account_type,
             TRIM(ym2."DEPYM2") AS dept_code,
             COALESCE(NULLIF(TRIM(dp."TNMCDE"), ''), TRIM(ym2."DEPYM2")) AS dept_name,
-            COALESCE(NULLIF(TRIM(cde."ABBCDE"), ''), 'PAY') AS doc_code,
+            COALESCE(
+                NULLIF(TRIM(cde."ABBCDE"), ''),
+                CASE
+                    WHEN TRIM(COALESCE(ym2."DCDYM2", '')) LIKE '25%' THEN 'CN'
+                    WHEN TRIM(COALESCE(ym2."DCDYM2", '')) LIKE '23%' THEN 'DN'
+                    ELSE 'PAY'
+                END
+            ) AS doc_code,
             CAST(ym2."DNOYM2" AS TEXT) AS doc_no,
             ym2."IDTYM2" AS doc_date,
             0 AS po_no,
@@ -542,6 +549,7 @@ def get_ap_statement(
             COALESCE(ym2."AMTYM2", 0) AS payment_amount,
             TRIM(COALESCE(ym2."RDNYM2", '')) AS ref_doc_no,
             TRIM(COALESCE(ym2."RDCYM2", '')) AS ref_doc_code,
+            TRIM(COALESCE(ym2."DCDYM2", '')) AS raw_doc_code,
             ym2."ATPYM2" AS debit_credit,
             ym2."SEQYM2" AS seq_no
         FROM iszdta."BIKYM2" ym2

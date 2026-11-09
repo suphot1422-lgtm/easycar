@@ -5462,28 +5462,58 @@ def cancel_apm150_note(
     if cnt == 0:
         raise HTTPException(status_code=404, detail=f"ไม่พบเอกสาร #{doc_no}")
 
-    # Revert previous BIKYM1 balance adjustments from existing BIKRT1 settlements
+    # Revert previous BIKYM1 balance adjustments from existing active BIKRT1 settlements (AS/400 RTNYM1 / RTNYM2 / RTNYM3)
     sql_prev_rt1 = text("""
-        SELECT "RDNRT1", "AMTRT1", "VNORT1", "CMPRT1" FROM iszdta."BIKRT1"
+        SELECT "RDNRT1", "AMTRT1", "VNORT1", "CMPRT1", "DEPRT1", "ATPRT1", "DCDRT1"
+        FROM iszdta."BIKRT1"
         WHERE "DNORT1" = :doc_no
+          AND COALESCE(TRIM("STSRT1"), 'A') = 'A'
     """)
     prev_rows = db.execute(sql_prev_rt1, {"doc_no": doc_no}).mappings().fetchall()
     for pr in prev_rows:
-        if pr["RDNRT1"] and pr["AMTRT1"]:
+        cmp_val = (pr["CMPRT1"] or "99").strip()[:2]
+        vno_val = (pr["VNORT1"] or "").strip()[:5]
+        dep_val = (pr["DEPRT1"] or "01").strip()[:2]
+        atp_val = (pr["ATPRT1"] or "C").strip().upper()[:1]
+        amt_val = float(pr["AMTRT1"] or 0.0)
+        if pr["RDNRT1"] and amt_val > 0:
+            delta_amt = amt_val if atp_val == "C" else -amt_val
             sql_revert_ym1 = text("""
                 UPDATE iszdta."BIKYM1"
-                SET "BALYM1" = COALESCE("BALYM1", 0.0) + :amt,
-                    "PRCYM1" = ' '
+                SET "BALYM1" = GREATEST(0.0, COALESCE("BALYM1", 0.0) + :delta_amt),
+                    "BCYYM1" = GREATEST(0.0, COALESCE("BCYYM1", 0.0) + :delta_amt),
+                    "AVBYM1" = GREATEST(0.0, COALESCE("AVBYM1", 0.0) + :delta_amt),
+                    "AVCYM1" = GREATEST(0.0, COALESCE("AVCYM1", 0.0) + :delta_amt),
+                    "PRCYM1" = CASE WHEN GREATEST(0.0, COALESCE("BALYM1", 0.0) + :delta_amt) <= 0.01 THEN 'P' ELSE ' ' END
                 WHERE TRIM("CMPYM1") = :cmp AND TRIM("VNOYM1") = :vno AND TRIM("DNOYM1") = :dno_ym1
             """)
             db.execute(sql_revert_ym1, {
-                "amt": float(pr["AMTRT1"]),
-                "cmp": (pr["CMPRT1"] or "99").strip()[:2],
-                "vno": (pr["VNORT1"] or "").strip()[:5],
+                "delta_amt": delta_amt,
+                "cmp": cmp_val,
+                "vno": vno_val,
                 "dno_ym1": pr["RDNRT1"].strip(),
             })
+        if amt_val > 0 and vno_val:
+            if atp_val == "C":
+                db.execute(text("""
+                    UPDATE iszdta."BIKYM3"
+                    SET "MCNYM3" = GREATEST(0.0, COALESCE("MCNYM3", 0.0) - :amt)
+                    WHERE TRIM("VNOYM3") = :vno AND TRIM("DEPYM3") = :dep
+                """), {"amt": amt_val, "vno": vno_val, "dep": dep_val})
+            else:
+                db.execute(text("""
+                    UPDATE iszdta."BIKYM3"
+                    SET "MDNYM3" = GREATEST(0.0, COALESCE("MDNYM3", 0.0) - :amt)
+                    WHERE TRIM("VNOYM3") = :vno AND TRIM("DEPYM3") = :dep
+                """), {"amt": amt_val, "vno": vno_val, "dep": dep_val})
 
     cmp_clean = (company_code or "99").strip()[:2] if company_code and company_code != "ALL" else "99"
+    # Cancel matching BIKYM2 A/P settlement rows (AS/400 RTNYM2)
+    db.execute(text("""
+        UPDATE iszdta."BIKYM2"
+        SET "STSYM2" = 'I'
+        WHERE "DNOYM2" = :doc_no AND TRIM("CMPYM2") = :cmp AND TRIM("DCDYM2") LIKE '2%'
+    """), {"doc_no": doc_no, "cmp": cmp_clean})
     _revert_apm150_stock(db=db, cmp_val=cmp_clean, doc_no=doc_no, mark_cancelled=True)
 
     sql_cancel = text(f"""
@@ -6175,26 +6205,48 @@ def save_apm150_workflow(
         exists_count = db.execute(sql_exists, {"doc_no": doc_no, "cmp": req.company_code.strip()[:2]}).scalar() or 0
         if exists_count > 0:
             is_edit_mode = True
-            # Revert previous BIKYM1 balance adjustments from existing BIKRT1 settlements
+            # Revert previous BIKYM1 balance adjustments from existing active BIKRT1 settlements (AS/400 RTNYM1 / RTNYM2 / RTNYM3)
             sql_prev_rt1 = text("""
-                SELECT "RDNRT1", "AMTRT1" FROM iszdta."BIKRT1"
+                SELECT "RDNRT1", "AMTRT1", "ATPRT1", "DEPRT1"
+                FROM iszdta."BIKRT1"
                 WHERE "DNORT1" = :doc_no AND TRIM("CMPRT1") = :cmp
+                  AND COALESCE(TRIM("STSRT1"), 'A') = 'A'
             """)
             prev_rows = db.execute(sql_prev_rt1, {"doc_no": doc_no, "cmp": req.company_code.strip()[:2]}).mappings().fetchall()
             for pr in prev_rows:
-                if pr["RDNRT1"] and pr["AMTRT1"]:
+                atp_val = (pr["ATPRT1"] or "C").strip().upper()[:1]
+                amt_val = float(pr["AMTRT1"] or 0.0)
+                dep_val = (pr["DEPRT1"] or req.department_code or "01").strip()[:2]
+                if pr["RDNRT1"] and amt_val > 0:
+                    delta_amt = amt_val if atp_val == "C" else -amt_val
                     sql_revert_ym1 = text("""
                         UPDATE iszdta."BIKYM1"
-                        SET "BALYM1" = COALESCE("BALYM1", 0.0) + :amt,
-                            "PRCYM1" = ' '
+                        SET "BALYM1" = GREATEST(0.0, COALESCE("BALYM1", 0.0) + :delta_amt),
+                            "BCYYM1" = GREATEST(0.0, COALESCE("BCYYM1", 0.0) + :delta_amt),
+                            "AVBYM1" = GREATEST(0.0, COALESCE("AVBYM1", 0.0) + :delta_amt),
+                            "AVCYM1" = GREATEST(0.0, COALESCE("AVCYM1", 0.0) + :delta_amt),
+                            "PRCYM1" = CASE WHEN GREATEST(0.0, COALESCE("BALYM1", 0.0) + :delta_amt) <= 0.01 THEN 'P' ELSE ' ' END
                         WHERE TRIM("CMPYM1") = :cmp AND TRIM("VNOYM1") = :vno AND TRIM("DNOYM1") = :dno_ym1
                     """)
                     db.execute(sql_revert_ym1, {
-                        "amt": float(pr["AMTRT1"]),
+                        "delta_amt": delta_amt,
                         "cmp": req.company_code.strip()[:2],
                         "vno": req.vendor_code.strip()[:5],
                         "dno_ym1": pr["RDNRT1"].strip(),
                     })
+                if amt_val > 0:
+                    if atp_val == "C":
+                        db.execute(text("""
+                            UPDATE iszdta."BIKYM3"
+                            SET "MCNYM3" = GREATEST(0.0, COALESCE("MCNYM3", 0.0) - :amt)
+                            WHERE TRIM("VNOYM3") = :vno AND TRIM("DEPYM3") = :dep
+                        """), {"amt": amt_val, "vno": req.vendor_code.strip()[:5], "dep": dep_val})
+                    else:
+                        db.execute(text("""
+                            UPDATE iszdta."BIKYM3"
+                            SET "MDNYM3" = GREATEST(0.0, COALESCE("MDNYM3", 0.0) - :amt)
+                            WHERE TRIM("VNOYM3") = :vno AND TRIM("DEPYM3") = :dep
+                        """), {"amt": amt_val, "vno": req.vendor_code.strip()[:5], "dep": dep_val})
             # Revert previous stock deductions in BIKIM1 before deleting old BIKIT1 rows
             _revert_apm150_stock(
                 db=db,
@@ -6206,6 +6258,10 @@ def save_apm150_workflow(
             db.execute(text("""
                 DELETE FROM iszdta."BIKRT1"
                 WHERE "DNORT1" = :doc_no AND TRIM("CMPRT1") = :cmp
+            """), {"doc_no": doc_no, "cmp": req.company_code.strip()[:2]})
+            db.execute(text("""
+                DELETE FROM iszdta."BIKYM2"
+                WHERE "DNOYM2" = :doc_no AND TRIM("CMPYM2") = :cmp AND TRIM("DCDYM2") LIKE '2%'
             """), {"doc_no": doc_no, "cmp": req.company_code.strip()[:2]})
             db.execute(text("""
                 DELETE FROM iszdta."BIKIT1"
@@ -6417,11 +6473,32 @@ def save_apm150_workflow(
                     "vno": req.vendor_code.strip()[:5],
                 })
 
-    # 3. Insert Settlements into BIKRT1 and update BIKYM1
+    # 3. Insert Settlements into BIKRT1, BIKYM2 and update BIKYM1, BIKYM3 (AS/400 EDIT07: UPDRT1, UPDYM1, UPDYM2, UPDYM3)
     active_settlements = [s for s in (req.settlements or []) if s.adjust_amount > 0]
     if active_settlements:
         for s_idx, s in enumerate(active_settlements, start=1):
             s_date_num = parse_date_to_yymmdd(s.voucher_date) if s.voucher_date else proc_date_num
+            v_no_clean = s.voucher_no.strip()[:15]
+
+            # Fetch target invoice row from BIKYM1 to get exact RDT, RDC, RSQ, YAR
+            ym1_row = db.execute(text("""
+                SELECT "YARYM1", "IDTYM1", "DCDYM1", "SEQYM1", "DEPYM1"
+                FROM iszdta."BIKYM1"
+                WHERE TRIM("CMPYM1") = :cmp AND TRIM("VNOYM1") = :vno AND TRIM("DNOYM1") = :dno_ym1
+                LIMIT 1
+            """), {
+                "cmp": req.company_code.strip()[:2],
+                "vno": req.vendor_code.strip()[:5],
+                "dno_ym1": v_no_clean,
+            }).mappings().fetchone()
+
+            ref_doc_code = (
+                (ym1_row["DCDYM1"].strip()[:3] if ym1_row and ym1_row["DCDYM1"] else None)
+                or (s.voucher_doc_code or "602").strip()[:3]
+            )
+            ref_date_num = int(ym1_row["IDTYM1"]) if (ym1_row and ym1_row["IDTYM1"]) else s_date_num
+            ref_seq_no = int(ym1_row["SEQYM1"] or 0) if ym1_row else 0
+            ref_year = int(ym1_row["YARYM1"]) if (ym1_row and ym1_row["YARYM1"]) else fiscal_year
 
             sql_ins_rt1 = text("""
                 INSERT INTO iszdta."BIKRT1" (
@@ -6449,28 +6526,90 @@ def save_apm150_workflow(
                 "atp": note_type,
                 "amt": s.adjust_amount,
                 "cat": s.adjust_amount,
-                "rdc": (s.voucher_doc_code or "602").strip()[:3],
-                "rdn": s.voucher_no.strip()[:15],
-                "rdt": s_date_num,
+                "rdc": ref_doc_code,
+                "rdn": v_no_clean,
+                "rdt": ref_date_num,
                 "rrc": (req.tax_inv_no or "").strip()[:15],
                 "ddt": tax_inv_date_num,
                 "nar": (req.narrative or "").strip()[:60],
                 "vpc": vat_pct,
             })
 
-            # Update BIKYM1 balance
+            # Update BIKYM1 balance (Credit Note 'C' subtracts from balance; Debit Note 'D' adds to balance)
+            delta_ym1 = -float(s.adjust_amount) if note_type == "C" else float(s.adjust_amount)
             sql_upd_ym1 = text("""
                 UPDATE iszdta."BIKYM1"
-                SET "BALYM1" = GREATEST(0.0, COALESCE("BALYM1", 0.0) - :amt),
-                    "PRCYM1" = CASE WHEN GREATEST(0.0, COALESCE("BALYM1", 0.0) - :amt) <= 0.01 THEN 'P' ELSE ' ' END
+                SET "BALYM1" = GREATEST(0.0, COALESCE("BALYM1", 0.0) + :delta_amt),
+                    "BCYYM1" = GREATEST(0.0, COALESCE("BCYYM1", COALESCE("BALYM1", 0.0)) + :delta_amt),
+                    "AVBYM1" = GREATEST(0.0, COALESCE("AVBYM1", COALESCE("BALYM1", 0.0)) + :delta_amt),
+                    "AVCYM1" = GREATEST(0.0, COALESCE("AVCYM1", COALESCE("BALYM1", 0.0)) + :delta_amt),
+                    "PRCYM1" = CASE WHEN GREATEST(0.0, COALESCE("BALYM1", 0.0) + :delta_amt) <= 0.01 THEN 'P' ELSE ' ' END
                 WHERE TRIM("CMPYM1") = :cmp AND TRIM("VNOYM1") = :vno AND TRIM("DNOYM1") = :dno_ym1
             """)
             db.execute(sql_upd_ym1, {
-                "amt": s.adjust_amount,
+                "delta_amt": delta_ym1,
                 "cmp": req.company_code.strip()[:2],
                 "vno": req.vendor_code.strip()[:5],
-                "dno_ym1": s.voucher_no.strip(),
+                "dno_ym1": v_no_clean,
             })
+
+            # Insert A/P transaction into BIKYM2 (AS/400 UPDYM2)
+            sql_ins_ym2 = text("""
+                INSERT INTO iszdta."BIKYM2" (
+                    "YARYM2", "CMPYM2", "BRNYM2", "DCDYM2", "DNOYM2", "SEQYM2",
+                    "STSYM2", "ATPYM2", "VNOYM2", "DEPYM2", "RDCYM2", "RDNYM2",
+                    "RSQYM2", "RDTYM2", "IDTYM2", "AMTYM2", "ACYYM2", "VTPYM2",
+                    "NTEYM2", "DDTYM2", "PRTYM2"
+                ) VALUES (
+                    :fiscal_year, :cmp, :brn, :dcd, :dno, :seq,
+                    'A', :atp, :vno, :dep, :rdc, :rdn,
+                    :rsq, :rdt, :idt, :amt, :acy, :vtp,
+                    :nte, :ddt, 'N'
+                )
+            """)
+            db.execute(sql_ins_ym2, {
+                "fiscal_year": fiscal_year,
+                "cmp": req.company_code.strip()[:2],
+                "brn": req.branch_code.strip()[:2],
+                "dcd": doc_code[:3],
+                "dno": doc_no,
+                "seq": s_idx,
+                "atp": note_type,
+                "vno": req.vendor_code.strip()[:5],
+                "dep": req.department_code.strip()[:2],
+                "rdc": ref_doc_code,
+                "rdn": v_no_clean,
+                "rsq": ref_seq_no,
+                "rdt": ref_date_num,
+                "idt": proc_date_num,
+                "amt": float(s.adjust_amount),
+                "acy": float(s.adjust_amount),
+                "vtp": str(ref_year)[:2],
+                "nte": ((req.tax_inv_no or "").strip() or v_no_clean)[:15],
+                "ddt": tax_inv_date_num if tax_inv_date_num else proc_date_num,
+            })
+
+            # Update vendor summary in BIKYM3 (AS/400 UPDYM3)
+            if note_type == "C":
+                db.execute(text("""
+                    UPDATE iszdta."BIKYM3"
+                    SET "MCNYM3" = COALESCE("MCNYM3", 0.0) + :amt
+                    WHERE TRIM("VNOYM3") = :vno AND TRIM("DEPYM3") = :dep
+                """), {
+                    "amt": float(s.adjust_amount),
+                    "vno": req.vendor_code.strip()[:5],
+                    "dep": req.department_code.strip()[:2],
+                })
+            else:
+                db.execute(text("""
+                    UPDATE iszdta."BIKYM3"
+                    SET "MDNYM3" = COALESCE("MDNYM3", 0.0) + :amt
+                    WHERE TRIM("VNOYM3") = :vno AND TRIM("DEPYM3") = :dep
+                """), {
+                    "amt": float(s.adjust_amount),
+                    "vno": req.vendor_code.strip()[:5],
+                    "dep": req.department_code.strip()[:2],
+                })
     else:
         # Fallback single row in BIKRT1 if no settlements selected
         sql_ins_rt1_single = text("""
