@@ -740,7 +740,7 @@ def search_apm110_products(
                        AND TRIM(im."STSIM1") != 'I'
                        AND COALESCE(im."CT1IM1", 0) > 0
                        AND (COALESCE(im."QT1IM1", 0) > 0 OR COALESCE(im."AQ1IM1", 0) > 0)
-                     ORDER BY CASE WHEN COALESCE(im."QT1IM1", 0) > 0 THEN 0 ELSE 1 END, im."LMDIM1" DESC, im."CT1IM1" DESC
+                     ORDER BY CASE WHEN COALESCE(im."QT1IM1", 0) > 0 THEN 0 ELSE 1 END, im."CT1IM1" DESC
                      LIMIT 1),
                     (SELECT ROUND(it1."CT1IT1" / COALESCE(NULLIF(it1."QT1IT1", 0), 1), 2)
                      FROM iszdta."BIKIT1" it1
@@ -5661,7 +5661,7 @@ def get_apm150_vehicles(
                    AND TRIM(im."STSIM1") != 'I'
                    AND COALESCE(im."CT1IM1", 0) > 0
                    AND (COALESCE(im."QT1IM1", 0) > 0 OR COALESCE(im."AQ1IM1", 0) > 0)
-                 ORDER BY CASE WHEN COALESCE(im."QT1IM1", 0) > 0 THEN 0 ELSE 1 END, im."LMDIM1" DESC, im."CT1IM1" DESC
+                 ORDER BY CASE WHEN COALESCE(im."QT1IM1", 0) > 0 THEN 0 ELSE 1 END, im."CT1IM1" DESC
                  LIMIT 1),
                 (SELECT ROUND(it1."CT1IT1" / COALESCE(NULLIF(it1."QT1IT1", 0), 1), 2)
                  FROM iszdta."BIKIT1" it1
@@ -5747,7 +5747,7 @@ def lookup_apm150_chassis(
                    AND TRIM(im."STSIM1") != 'I'
                    AND COALESCE(im."CT1IM1", 0) > 0
                    AND (COALESCE(im."QT1IM1", 0) > 0 OR COALESCE(im."AQ1IM1", 0) > 0)
-                 ORDER BY CASE WHEN COALESCE(im."QT1IM1", 0) > 0 THEN 0 ELSE 1 END, im."LMDIM1" DESC, im."CT1IM1" DESC
+                 ORDER BY CASE WHEN COALESCE(im."QT1IM1", 0) > 0 THEN 0 ELSE 1 END, im."CT1IM1" DESC
                  LIMIT 1),
                 (SELECT ROUND(it1."CT1IT1" / COALESCE(NULLIF(it1."QT1IT1", 0), 1), 2)
                  FROM iszdta."BIKIT1" it1
