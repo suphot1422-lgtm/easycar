@@ -85,24 +85,17 @@ interface RibbonTabConfig {
   screenTitle: string
 }
 
-// Row 1: 5 Stock Inquiry Buttons (F4 - F8)
+// 6 Inquiry Buttons: 3 Stock Inquiry (F4 - F6) + 3 Movement Inquiry (F9 - F11)
 const primaryFKeyTabs: RibbonTabConfig[] = [
   { key: "F4", label: "สต็อกตามรหัสสินค้า", desc: "By Item No.", screenTitle: "F4 - สต็อกตามรหัสสินค้า" },
   { key: "F5", label: "สต็อกตามคลังสินค้า", desc: "By Warehouse", screenTitle: "F5 - สต็อกตามคลังสินค้า" },
   { key: "F6", label: "สต็อกตามเลขคัสซี", desc: "By Frame No.", screenTitle: "F6 - สต็อกตามเลขคัสซี" },
-  { key: "F7", label: "สต็อกตามสินค้า/Lot", desc: "By Item /Lot", screenTitle: "F7 - สต็อกตามสินค้าและ Lot" },
-  { key: "F8", label: "สต็อกตามคลัง/Lot", desc: "By W.H /Lot", screenTitle: "F8 - สต็อกตามคลังสินค้าและ Lot" },
-]
-
-// Row 2: 6 Movement & Master Inquiry Buttons (F9 - F11, F1 - F3)
-const secondaryFKeyTabs: RibbonTabConfig[] = [
   { key: "F9", label: "เคลื่อนไหวสะสมรายปี", desc: "Year Detail", screenTitle: "F9 - เคลื่อนไหวสะสมรายปี" },
   { key: "F10", label: "เคลื่อนไหวละเอียด", desc: "Move Detail", screenTitle: "F10 - รายละเอียดการเคลื่อนไหว" },
   { key: "F11", label: "สรุปการเคลื่อนไหว", desc: "Move Summary", screenTitle: "F11 - สรุปการเคลื่อนไหวสินค้า" },
-  { key: "F1", label: "ค้นหาตามชื่อสินค้า", desc: "Search Name", screenTitle: "F1 - ค้นหาตามชื่อสินค้า" },
-  { key: "F2", label: "ข้อมูลสินค้า/ราคา", desc: "Item Infor.", screenTitle: "F2 - ข้อมูลต้นทุนและราคาสินค้า" },
-  { key: "F3", label: "ข้อมูลคัสซี/เครื่องยนต์", desc: "Frame Infor", screenTitle: "F3 - ข้อมูลคัสซีและเครื่องยนต์" },
 ]
+
+const secondaryFKeyTabs: RibbonTabConfig[] = []
 
 interface NavHistoryEntry {
   tab: FKeyType | null
@@ -816,15 +809,20 @@ export default function ICQ110CPage() {
       if (isWarehouseModalOpen || isProductModalOpen || isChassisModalOpen || isDetailModalOpen || isChartModalOpen) {
         return
       }
+      if (e.key === "F2") {
+        e.preventDefault()
+        handleOpenProductModal(criteriaProductCode)
+        return
+      }
+      if (e.key === "F3") {
+        e.preventDefault()
+        handleOpenChassisModal(criteriaFrame)
+        return
+      }
       const fMap: Record<string, FKeyType> = {
-        F1: "F1",
-        F2: "F2",
-        F3: "F3",
         F4: "F4",
         F5: "F5",
         F6: "F6",
-        F7: "F7",
-        F8: "F8",
         F9: "F9",
         F10: "F10",
         F11: "F11",
@@ -855,6 +853,8 @@ export default function ICQ110CPage() {
     isChassisModalOpen,
     isDetailModalOpen,
     isChartModalOpen,
+    criteriaProductCode,
+    criteriaFrame,
     previousTab,
     handleBackToPreviousTab,
     router,
@@ -1128,7 +1128,7 @@ export default function ICQ110CPage() {
               variant="outline"
               className="text-[10px] px-1.5 py-0 bg-emerald-50 text-emerald-700 border-emerald-300 dark:bg-emerald-950/40 dark:text-emerald-400 font-semibold"
             >
-              11 ฟังก์ชันสอบถาม
+              6 ฟังก์ชันสอบถาม
             </Badge>
           </div>
 
@@ -1178,10 +1178,9 @@ export default function ICQ110CPage() {
           </div>
         </div>
 
-        {/* ── 2. Top Ribbon: Interactive Function Keys Cards (2 Uniform Rows) ── */}
-        <div className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded shadow-sm p-1.5 space-y-1 shrink-0">
-          {/* Row 1: Stock Inquiry Cards (F4 - F8, 5 Cards) */}
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-1.5">
+        {/* ── 2. Top Ribbon: Interactive Function Keys Cards (6 Balanced Cards in 1 Uniform Row) ── */}
+        <div className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded shadow-sm p-1.5 shrink-0">
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
             {primaryFKeyTabs.map((t) => {
               const isActive = activeTab === t.key
               return (
@@ -1191,30 +1190,7 @@ export default function ICQ110CPage() {
                   onClick={() => handleSelectRibbonTab(t.key)}
                   title={`${t.key} — ${t.label} (${t.desc})`}
                   className={cn(
-                    "px-2.5 py-1 text-center rounded border transition-all flex items-center justify-center text-xs cursor-pointer select-none",
-                    isActive
-                      ? "bg-blue-600 text-white border-blue-700 shadow-sm ring-1 ring-blue-500 font-semibold"
-                      : "bg-slate-50 dark:bg-slate-800/60 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700/60"
-                  )}
-                >
-                  <span className="text-xs truncate leading-tight font-semibold">{t.label}</span>
-                </button>
-              )
-            })}
-          </div>
-
-          {/* Row 2: Movement & Master Inquiry Cards (F9 - F11, F1 - F3, 6 Cards) */}
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-1.5">
-            {secondaryFKeyTabs.map((t) => {
-              const isActive = activeTab === t.key
-              return (
-                <button
-                  key={t.key}
-                  type="button"
-                  onClick={() => handleSelectRibbonTab(t.key)}
-                  title={`${t.key} — ${t.label} (${t.desc})`}
-                  className={cn(
-                    "px-2.5 py-1 text-center rounded border transition-all flex items-center justify-center text-xs cursor-pointer select-none",
+                    "px-3 py-1.5 text-center rounded border transition-all flex items-center justify-center text-xs cursor-pointer select-none",
                     isActive
                       ? "bg-blue-600 text-white border-blue-700 shadow-sm ring-1 ring-blue-500 font-semibold"
                       : "bg-slate-50 dark:bg-slate-800/60 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700/60"
@@ -1677,10 +1653,10 @@ export default function ICQ110CPage() {
             <div className="flex-1 flex flex-col items-center justify-center p-12 text-center text-slate-400 dark:text-slate-600 select-none">
               <Layers className="w-12 h-12 mb-3 stroke-[1.5] text-slate-300 dark:text-slate-700" />
               <p className="text-sm font-medium text-slate-600 dark:text-slate-400">
-                กรุณาเลือกฟังก์ชันสอบถาม (F1 – F11) จากแถบด้านบน
+                กรุณาเลือกฟังก์ชันสอบถามจากแถบด้านบน
               </p>
               <p className="text-xs text-slate-400 dark:text-slate-500 mt-1">
-                หรือระบุเงื่อนไขคลังสินค้า / สินค้า / เลขคัสซี แล้วกดเลือกเมนูสอบถามที่ต้องการ
+                หรือระบุเงื่อนไขรหัสสินค้า / คลังสินค้า / เลขคัสซี แล้วกดเลือกเมนูสอบถามที่ต้องการ
               </p>
             </div>
           ) : (
