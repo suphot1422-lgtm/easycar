@@ -4769,6 +4769,7 @@ class APM150WorkflowRequest(BaseModel):
     narrative: Optional[str] = ""
     items: List[APM150WorkflowItem] = []
     settlements: List[APM150WorkflowSettlement] = []
+    gl_entries: Optional[List[Dict[str, Any]]] = None
 
 
 @router.get("/apm150/notes")
@@ -5112,6 +5113,55 @@ def get_apm150_note_detail(
     n_label = "ใบเครดิตโน้ต (Credit Note)" if n_type == "C" else "ใบเดบิตโน้ต (Debit Note)"
     status_val = first["status"] or "A"
     wh_code = workflow_items[0]["warehouse_code"] if workflow_items else "GD1"
+    is_car_doc = (first["department_code"] or "01").strip() == "01" or any(bool(it.get("chassis_no")) for it in workflow_items)
+    gl_dcd = "405" if is_car_doc else "404"
+
+    # Fetch G/L distribution from iszdta."GSKGT1"
+    sql_gl = text("""
+        SELECT
+            gt."SEQGT1" AS seq_no,
+            gt."SEQGT1" AS rc_no,
+            1 AS sq_no,
+            TRIM(COALESCE(gt."PFXGT1", '')) AS prefix_code,
+            TRIM(gt."AGPGT1") || '-' || TRIM(gt."ASGGT1") || '-' || LPAD(TRIM(COALESCE(gt."ATPGT1", '00')), 2, '0') || '-' || LPAD(TRIM(COALESCE(gt."ARNGT1", '00')), 2, '0') AS account_code,
+            TRIM(COALESCE(gt."NARGT1", '')) AS description,
+            COALESCE(NULLIF(TRIM(ac."TNMAC1"), ''), TRIM(COALESCE(gt."NARGT1", ''))) AS account_name,
+            CASE WHEN TRIM(gt."DCRGT1") = 'D' THEN COALESCE(gt."AMTGT1", 0.0) ELSE 0.0 END AS debit,
+            CASE WHEN TRIM(gt."DCRGT1") = 'C' THEN COALESCE(gt."AMTGT1", 0.0) ELSE 0.0 END AS credit,
+            TRIM(COALESCE(gt."STSGT1", 'A')) AS status
+        FROM iszdta."GSKGT1" gt
+        LEFT JOIN LATERAL (
+            SELECT ac1."TNMAC1"
+            FROM iszdta."GSKAC1" ac1
+            WHERE TRIM(ac1."AGPAC1") = TRIM(gt."AGPGT1")
+              AND TRIM(ac1."ASGAC1") = TRIM(gt."ASGGT1")
+              AND TRIM(ac1."ATPAC1") = LPAD(TRIM(COALESCE(gt."ATPGT1", '00')), 2, '0')
+              AND TRIM(ac1."ARNAC1") = LPAD(TRIM(COALESCE(gt."ARNGT1", '00')), 2, '0')
+            ORDER BY CASE WHEN TRIM(ac1."CMPAC1") = TRIM(gt."CMPGT1") THEN 0 ELSE 1 END
+            LIMIT 1
+        ) ac ON TRUE
+        WHERE TRIM(gt."CMPGT1") = :cmp
+          AND gt."DNOGT1" = :dno
+          AND TRIM(gt."RCDGT1") = :rcd
+        ORDER BY gt."SEQGT1" ASC
+    """)
+    gl_rows = db.execute(sql_gl, {
+        "cmp": (first["company_code"] or "99").strip()[:2],
+        "dno": doc_no,
+        "rcd": (first["doc_code"] or "253").strip()[:3],
+    }).mappings().fetchall()
+
+    gl_entries = []
+    for r in gl_rows:
+        g = dict(r)
+        raw_pfx = (g.get("prefix_code") or "").strip()
+        if len(raw_pfx) == 4 and "-" not in raw_pfx:
+            g["prefix_code"] = f"{raw_pfx[:2]}-{raw_pfx[2:]}"
+        elif not raw_pfx:
+            g["prefix_code"] = f"{first['branch_code']}-{first['department_code']}"
+        g["debit"] = float(g.get("debit") or 0.0)
+        g["credit"] = float(g.get("credit") or 0.0)
+        gl_entries.append(g)
 
     return {
         "success": True,
@@ -5142,6 +5192,8 @@ def get_apm150_note_detail(
             "vat_rate": v_rate,
             "vat_amount": total_vat,
             "total_amount": total_net_amount,
+            "gl_book": gl_dcd,
+            "gl_entries": gl_entries,
             "items": items,
             "workflow_items": workflow_items,
         }
@@ -5513,6 +5565,17 @@ def cancel_apm150_note(
         UPDATE iszdta."BIKYM2"
         SET "STSYM2" = 'I'
         WHERE "DNOYM2" = :doc_no AND TRIM("CMPYM2") = :cmp AND TRIM("DCDYM2") LIKE '2%'
+    """), {"doc_no": doc_no, "cmp": cmp_clean})
+    # Cancel matching GSKGT1 and GSKGMM G/L distribution rows (AS/400 FLGGT1 / FLGGMM)
+    db.execute(text("""
+        UPDATE iszdta."GSKGT1"
+        SET "STSGT1" = 'I'
+        WHERE "DNOGT1" = :doc_no AND TRIM("CMPGT1") = :cmp AND TRIM("RCDGT1") LIKE '2%'
+    """), {"doc_no": doc_no, "cmp": cmp_clean})
+    db.execute(text("""
+        UPDATE iszdta."GSKGMM"
+        SET "STSGMM" = 'I'
+        WHERE "DNOGMM" = :doc_no AND TRIM("CMPGMM") = :cmp AND TRIM("RCDGMM") LIKE '2%'
     """), {"doc_no": doc_no, "cmp": cmp_clean})
     _revert_apm150_stock(db=db, cmp_val=cmp_clean, doc_no=doc_no, mark_cancelled=True)
 
@@ -6275,6 +6338,14 @@ def save_apm150_workflow(
                 DELETE FROM iszdta."BIKIM2"
                 WHERE "DNOIM2" = :doc_no AND TRIM("CMPIM2") = :cmp
             """), {"doc_no": doc_no, "cmp": req.company_code.strip()[:2]})
+            db.execute(text("""
+                DELETE FROM iszdta."GSKGT1"
+                WHERE "DNOGT1" = :doc_no AND TRIM("CMPGT1") = :cmp AND TRIM("RCDGT1") LIKE '2%'
+            """), {"doc_no": doc_no, "cmp": req.company_code.strip()[:2]})
+            db.execute(text("""
+                DELETE FROM iszdta."GSKGMM"
+                WHERE "DNOGMM" = :doc_no AND TRIM("CMPGMM") = :cmp AND TRIM("RCDGMM") LIKE '2%'
+            """), {"doc_no": doc_no, "cmp": req.company_code.strip()[:2]})
     else:
         is_car = (
             (getattr(req, "product_type", None) and req.product_type.upper() == "CAR")
@@ -6642,6 +6713,166 @@ def save_apm150_workflow(
             "nar": (req.narrative or "").strip()[:60],
             "vpc": vat_pct,
         })
+
+    # 4. Save G/L Entries to iszdta."GSKGT1" and "GSKGMM" (AS/400 APM150 ALLGT1: FSTCG1..4, UPDGT1..4)
+    is_car_gl = (
+        (getattr(req, "product_type", None) and req.product_type.upper() == "CAR")
+        or req.department_code.strip() == "01"
+        or any(bool(item.chassis_no and item.chassis_no.strip()) for item in req.items)
+    )
+    gl_dcd = "405" if is_car_gl else "404"
+    s_proc = str(proc_date_num).zfill(6)
+    month_val = int(s_proc[2:4]) if len(s_proc) >= 4 and 1 <= int(s_proc[2:4]) <= 12 else 11
+    today_num = int(datetime.now().strftime("%y%m%d"))
+    time_num = int(datetime.now().strftime("%H%M%S"))
+
+    before_vat_gl = round(float(req.tax_inv_amount or 0.0), 2)
+    vat_val_gl = round(float(req.vat_amount or 0.0), 2)
+    net_val_gl = round(float(req.total_amount or (before_vat_gl + vat_val_gl)), 2)
+    if before_vat_gl <= 0 and net_val_gl > 0:
+        if vat_pct > 0:
+            before_vat_gl = round(net_val_gl / (1.0 + vat_pct / 100.0), 2)
+            vat_val_gl = round(net_val_gl - before_vat_gl, 2)
+        else:
+            before_vat_gl = net_val_gl
+            vat_val_gl = 0.0
+
+    ref_inv_str = (
+        (req.tax_inv_no or "").strip()
+        or (active_settlements[0].voucher_no.strip() if active_settlements else "")
+        or str(doc_no)
+    )[:15]
+    first_item_gl = req.items[0] if req.items else None
+    chassis_or_item_gl = (
+        (first_item_gl.chassis_no if first_item_gl and first_item_gl.chassis_no else (first_item_gl.product_code if first_item_gl else ""))
+        or ""
+    ).strip()[:10]
+    vendor_name_row = db.execute(
+        text('SELECT TRIM("TNMVM1") AS vname FROM iszdta."BIKVM1" WHERE TRIM("VNOVM1") = :vno LIMIT 1'),
+        {"vno": req.vendor_code.strip()[:5]}
+    ).mappings().first()
+    vendor_short_gl = ((vendor_name_row["vname"] if vendor_name_row and vendor_name_row["vname"] else req.vendor_code) or "")[:20]
+    default_nar_gl = f"INV.{ref_inv_str:<15},{chassis_or_item_gl:<10},{vendor_short_gl}"[:60]
+    pfx_gl = f"{req.branch_code.strip()[:2]}{req.department_code.strip()[:2]}"[:6]
+
+    entries_to_save = []
+    if req.gl_entries and len(req.gl_entries) > 0:
+        for idx, entry in enumerate(req.gl_entries, start=1):
+            acc_raw = (entry.get("account_code") or "0-0-00-00").replace(" ", "").split("-")
+            agp = acc_raw[0][:1] if len(acc_raw) > 0 else "0"
+            asg = acc_raw[1][:1] if len(acc_raw) > 1 else "0"
+            atp = acc_raw[2][:2] if len(acc_raw) > 2 else "00"
+            arn = acc_raw[3][:3] if len(acc_raw) > 3 else "00"
+            deb = float(entry.get("debit") or 0.0)
+            crd = float(entry.get("credit") or 0.0)
+            dcr = "D" if deb > 0 else "C"
+            amt = deb if deb > 0 else crd
+            acc_str = entry.get("account_code") or ""
+            desc_str = entry.get("description") or ""
+            is_vat = "Y" if ("5-4-10-00" in acc_str or "0-9-30-00" in acc_str or "ภาษี" in desc_str) else "N"
+            pfx = (entry.get("prefix_code") or pfx_gl).replace("-", "").strip()[:6]
+            nar = (entry.get("description") or default_nar_gl)[:60]
+            entries_to_save.append({
+                "seq": idx,
+                "agp": agp,
+                "asg": asg,
+                "atp": atp,
+                "arn": arn,
+                "dcr": dcr,
+                "amt": amt,
+                "vat": is_vat,
+                "pfx": pfx,
+                "nar": nar,
+            })
+    else:
+        # Credit Note ('C') reverses Dr/Cr; Debit Note ('D') uses standard receipt Dr/Cr
+        dr_stock = "C" if note_type == "C" else "D"
+        cr_stock = "D" if note_type == "C" else "C"
+        if gl_dcd == "405":
+            entries_to_save = [
+                {"seq": 1, "agp": "0", "asg": "7", "atp": "21", "arn": "01", "dcr": dr_stock, "amt": before_vat_gl, "vat": "N", "pfx": pfx_gl, "nar": default_nar_gl},
+                {"seq": 2, "agp": "9", "asg": "1", "atp": "21", "arn": "01", "dcr": cr_stock, "amt": before_vat_gl, "vat": "N", "pfx": pfx_gl, "nar": default_nar_gl},
+                {"seq": 3, "agp": "9", "asg": "1", "atp": "11", "arn": "01", "dcr": dr_stock, "amt": before_vat_gl, "vat": "N", "pfx": pfx_gl, "nar": default_nar_gl},
+            ]
+            if vat_val_gl > 0:
+                entries_to_save.append({"seq": 4, "agp": "5", "asg": "4", "atp": "10", "arn": "00", "dcr": dr_stock, "amt": vat_val_gl, "vat": "Y", "pfx": pfx_gl, "nar": default_nar_gl})
+                entries_to_save.append({"seq": 5, "agp": "5", "asg": "3", "atp": "01", "arn": "00", "dcr": cr_stock, "amt": net_val_gl, "vat": "N", "pfx": pfx_gl, "nar": default_nar_gl})
+            else:
+                entries_to_save.append({"seq": 4, "agp": "5", "asg": "3", "atp": "01", "arn": "00", "dcr": cr_stock, "amt": net_val_gl, "vat": "N", "pfx": pfx_gl, "nar": default_nar_gl})
+        else:
+            entries_to_save = [
+                {"seq": 1, "agp": "1", "asg": "1", "atp": "20", "arn": "00", "dcr": dr_stock, "amt": before_vat_gl, "vat": "N", "pfx": pfx_gl, "nar": default_nar_gl},
+            ]
+            if vat_val_gl > 0:
+                entries_to_save.append({"seq": 2, "agp": "0", "asg": "9", "atp": "30", "arn": "00", "dcr": dr_stock, "amt": vat_val_gl, "vat": "Y", "pfx": pfx_gl, "nar": default_nar_gl})
+                entries_to_save.append({"seq": 3, "agp": "5", "asg": "3", "atp": "55", "arn": "00", "dcr": cr_stock, "amt": net_val_gl, "vat": "N", "pfx": pfx_gl, "nar": default_nar_gl})
+            else:
+                entries_to_save.append({"seq": 2, "agp": "5", "asg": "3", "atp": "55", "arn": "00", "dcr": cr_stock, "amt": net_val_gl, "vat": "N", "pfx": pfx_gl, "nar": default_nar_gl})
+
+    sql_ins_gt1 = text("""
+        INSERT INTO iszdta."GSKGT1" (
+            "STSGT1", "YARGT1", "CMPGT1", "BRNGT1", "PRDGT1",
+            "DCDGT1", "DNOGT1", "SEQGT1", "BATGT1", "DDTGT1",
+            "NARGT1", "RVCGT1", "RCDGT1", "RNOGT1", "RSQGT1",
+            "RDTGT1", "PFXGT1", "AGPGT1", "ASGGT1", "ATPGT1",
+            "ARNGT1", "DCRGT1", "AMTGT1", "CHQGT1", "BNOGT1",
+            "VATGT1", "LNKGT1", "USRGT1", "UDTGT1", "TIMGT1"
+        ) VALUES (
+            'A', :yar, :cmp, :brn, :prd,
+            :dcd, :dno, :seq, :bat, :ddt,
+            :nar, :rvc, :rcd, :rno, :rsq,
+            :rdt, :pfx, :agp, :asg, :atp,
+            :arn, :dcr, :amt, ' ', 0,
+            :vat, ' ', 'ADMIN', :udt, :tim
+        )
+    """)
+
+    for entry in entries_to_save:
+        db.execute(sql_ins_gt1, {
+            "yar": fiscal_year,
+            "cmp": req.company_code.strip()[:2],
+            "brn": req.branch_code.strip()[:2],
+            "prd": month_val,
+            "dcd": gl_dcd,
+            "dno": doc_no,
+            "seq": entry["seq"],
+            "bat": net_val_gl,
+            "ddt": proc_date_num,
+            "nar": entry["nar"],
+            "rvc": req.vendor_code.strip()[:7],
+            "rcd": doc_code[:3],
+            "rno": ref_inv_str,
+            "rsq": 1,
+            "rdt": tax_inv_date_num if tax_inv_date_num else proc_date_num,
+            "pfx": entry["pfx"],
+            "agp": entry["agp"],
+            "asg": entry["asg"],
+            "atp": entry["atp"],
+            "arn": entry["arn"],
+            "dcr": entry["dcr"],
+            "amt": round(entry["amt"], 2),
+            "vat": entry["vat"],
+            "udt": today_num,
+            "tim": time_num,
+        })
+
+    _insert_gmm_mirror_entries(
+        db=db,
+        cmp_val=req.company_code.strip()[:2],
+        brn_val=req.branch_code.strip()[:2],
+        year_val=fiscal_year,
+        month_val=month_val,
+        gl_dcd=gl_dcd,
+        rv_num=doc_no,
+        net_val=net_val_gl,
+        rec_date_num=proc_date_num,
+        vno_val=req.vendor_code.strip()[:7],
+        rcd_val=doc_code[:3],
+        rno_val=ref_inv_str,
+        today_num=today_num,
+        time_num=time_num,
+        entries_to_save=entries_to_save,
+    )
 
     db.commit()
 
