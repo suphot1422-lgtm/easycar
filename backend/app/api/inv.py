@@ -5506,13 +5506,50 @@ def inquiry_inventory_stock_hub(
         """)
         rows = db.execute(sql, params).mappings().fetchall()
         items = []
+        grp_itn: Optional[str] = None
+        grp_qty1 = 0.0
+        grp_qty2 = 0.0
+        grp_cost = 0.0
         total_qty1 = 0.0
         total_qty2 = 0.0
         total_cost = 0.0
-        prev_itn = None
+
+        def flush_f4_group(gq1: float, gq2: float, gcst: float):
+            items.append({
+                "row_type": "subtotal",
+                "company_code": "",
+                "display_company": "",
+                "item_class": "",
+                "item_code": "",
+                "display_item_code": "",
+                "item_name": "",
+                "color_code": "",
+                "chassis_no": "** Total By Item No.",
+                "engine_no": "",
+                "warehouse": "",
+                "warehouse_name": "",
+                "qty1": gq1,
+                "qty2": gq2,
+                "cost_amount": round(gcst, 2),
+                "unit_cost": round(gcst, 2),
+                "total_cost": round(gcst, 2),
+                "receipt_no": "",
+                "receive_date": "",
+                "tax_invoice_no": "",
+                "is_reserved": False,
+                "order_no": "",
+            })
 
         for idx, r in enumerate(rows):
             it = dict(r)
+            cur_itn = it["item_code"]
+            if grp_itn is not None and cur_itn != grp_itn:
+                flush_f4_group(grp_qty1, grp_qty2, grp_cost)
+                grp_qty1 = 0.0
+                grp_qty2 = 0.0
+                grp_cost = 0.0
+            grp_itn = cur_itn
+
             it["row_type"] = "detail"
             it["warehouse_name"] = wh_map.get(it["warehouse"], it["warehouse"])
             it["color_name"] = ic_map.get(it["color_code"], "")
@@ -5531,41 +5568,19 @@ def inquiry_inventory_stock_hub(
             has_ord = bool(it.get("ord_no") and int(it["ord_no"]) > 0)
             it["is_reserved"] = has_ord
             it["order_no"] = f"{int(it['ord_year'] or 0):02d}-{int(it['ord_no']):06d}" if has_ord else ""
-            # Match ICQ110 SFL04: show Cm Cd and Cl/Item No. on first row of each item group
-            is_first_of_item = prev_itn != it["item_code"]
-            prev_itn = it["item_code"]
             it["display_company"] = it["company_code"]
             it["display_item_code"] = it["item_code"]
+
+            grp_qty1 += it["qty1"]
+            grp_qty2 += it["qty2"]
+            grp_cost += it["cost_amount"]
             total_qty1 += it["qty1"]
             total_qty2 += it["qty2"]
             total_cost += it["cost_amount"]
             items.append(it)
 
-        if items:
-            items.append({
-                "row_type": "total",
-                "company_code": "",
-                "display_company": "",
-                "item_class": "",
-                "item_code": "",
-                "display_item_code": "",
-                "item_name": "",
-                "color_code": "",
-                "chassis_no": "** Total",
-                "engine_no": "",
-                "warehouse": "",
-                "warehouse_name": "",
-                "qty1": total_qty1,
-                "qty2": total_qty2,
-                "cost_amount": total_cost,
-                "unit_cost": total_cost,
-                "total_cost": total_cost,
-                "receipt_no": "",
-                "receive_date": "",
-                "tax_invoice_no": "",
-                "is_reserved": False,
-                "order_no": "",
-            })
+        if grp_itn is not None:
+            flush_f4_group(grp_qty1, grp_qty2, grp_cost)
 
         return {
             "type": "f4_product",

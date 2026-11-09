@@ -250,7 +250,7 @@ export default function ICQ110CPage() {
           )
         }
       })
-      .catch(() => {})
+      .catch(() => { })
   }, [loadWarehouseList])
 
   const currentTabConfig = useMemo(() => {
@@ -654,7 +654,7 @@ export default function ICQ110CPage() {
       if (
         parsedTo &&
         new Date(parsedFrom.year, parsedFrom.month - 1, parsedFrom.day).getTime() >
-          new Date(parsedTo.year, parsedTo.month - 1, parsedTo.day).getTime()
+        new Date(parsedTo.year, parsedTo.month - 1, parsedTo.day).getTime()
       ) {
         const lastDay = new Date(parsedFrom.year, parsedFrom.month, 0).getDate()
         setFilterDateTo(`${String(lastDay).padStart(2, "0")}/${mm}/${yy}`)
@@ -674,7 +674,7 @@ export default function ICQ110CPage() {
       if (
         parsedFrom &&
         new Date(parsedTo.year, parsedTo.month - 1, parsedTo.day).getTime() <
-          new Date(parsedFrom.year, parsedFrom.month - 1, parsedFrom.day).getTime()
+        new Date(parsedFrom.year, parsedFrom.month - 1, parsedFrom.day).getTime()
       ) {
         setFilterDateFrom(`01/${mm}/${yy}`)
         setCriteriaMonthYear(`${mm}/${yy}`)
@@ -1059,9 +1059,9 @@ export default function ICQ110CPage() {
         "คลังสินค้า",
         "คงเหลือ #1",
         "คงเหลือ #2",
+        "มูลค่าสินค้า",
         "เลขที่ใบรับ",
         "วันที่รับเข้า",
-        "มูลค่าสินค้า",
       ]
       rows = items.map((r) => [
         r.item_code,
@@ -1071,9 +1071,9 @@ export default function ICQ110CPage() {
         r.warehouse,
         r.qty1,
         r.qty2,
+        r.cost_amount,
         r.receipt_no,
         r.receive_date,
-        r.cost_amount,
       ])
     } else if (activeTab === "F5") {
       headers = ["รหัสสินค้า", "สี", "เลขคัสซี", "เลขเครื่องยนต์", "คงเหลือ #1", "คงเหลือ #2", "มูลค่าทุนคงเหลือ", "เลขที่ใบสั่งขาย"]
@@ -1594,7 +1594,7 @@ export default function ICQ110CPage() {
                   className={cn(
                     "text-xs h-7 w-24 shrink-0 font-mono font-bold bg-white dark:bg-slate-900 border-slate-300 text-blue-700 dark:text-blue-400",
                     errorField === "warehouse" &&
-                      "!bg-rose-50 dark:!bg-rose-950/50 !border-rose-400 dark:!border-rose-700 ring-1 ring-rose-300 dark:ring-rose-800 text-rose-700 dark:text-rose-300"
+                    "!bg-rose-50 dark:!bg-rose-950/50 !border-rose-400 dark:!border-rose-700 ring-1 ring-rose-300 dark:ring-rose-800 text-rose-700 dark:text-rose-300"
                   )}
                 />
                 <Input
@@ -1863,11 +1863,11 @@ export default function ICQ110CPage() {
                         <TableHead className="w-24 text-center">คลังสินค้า</TableHead>
                         <TableHead className="w-24 text-right">คงเหลือ #1</TableHead>
                         <TableHead className="w-24 text-right">คงเหลือ #2</TableHead>
-                        <TableHead className="w-28 text-center">เลขที่ใบรับ</TableHead>
-                        <TableHead className="w-28 text-center">วันที่รับเข้า</TableHead>
                         <TableHead className="w-36 text-right bg-emerald-50/70 dark:bg-emerald-950/30 text-emerald-900 dark:text-emerald-300">
                           มูลค่าสินค้า
                         </TableHead>
+                        <TableHead className="w-28 text-center">เลขที่ใบรับ</TableHead>
+                        <TableHead className="w-28 text-center">วันที่รับเข้า</TableHead>
                       </TableRow>
                     )}
 
@@ -2012,10 +2012,10 @@ export default function ICQ110CPage() {
                               isTotal
                                 ? "bg-slate-100 dark:bg-slate-800 font-bold text-slate-900 dark:text-slate-100 border-t-2 border-slate-300"
                                 : isSubtotal
-                                ? "bg-emerald-50/70 dark:bg-emerald-950/30 font-bold text-emerald-700 dark:text-emerald-400"
-                                : isReserved
-                                ? "bg-rose-50/60 dark:bg-rose-950/30 font-semibold text-rose-600 hover:bg-rose-100/60"
-                                : "bg-white dark:bg-slate-900 hover:bg-blue-50/60 dark:hover:bg-slate-800/70 text-slate-800 dark:text-slate-200"
+                                  ? "bg-emerald-50/70 dark:bg-emerald-950/30 font-bold text-emerald-700 dark:text-emerald-400"
+                                  : isReserved
+                                    ? "bg-rose-50/60 dark:bg-rose-950/30 font-semibold text-rose-600 hover:bg-rose-100/60"
+                                    : "bg-white dark:bg-slate-900 hover:bg-blue-50/60 dark:hover:bg-slate-800/70 text-slate-800 dark:text-slate-200"
                             )}
                           >
                             <TableCell className="text-center text-slate-500 font-sans">
@@ -2123,7 +2123,7 @@ export default function ICQ110CPage() {
                                   )}
                                 </TableCell>
                                 <TableCell className="text-center">{r.color_code}</TableCell>
-                                <TableCell>
+                                <TableCell className={cn(isSubtotal && "text-emerald-700 pl-4")}>
                                   {r.chassis_no && !r.chassis_no.startsWith("**") ? (
                                     <button
                                       type="button"
@@ -2164,12 +2164,14 @@ export default function ICQ110CPage() {
                                 <TableCell className="text-right">
                                   {r.qty2 ? Number(r.qty2).toLocaleString() : ""}
                                 </TableCell>
-                                <TableCell className="text-center font-bold text-blue-700 dark:text-blue-400">
-                                  {r.receipt_no || "-"}
-                                </TableCell>
-                                <TableCell className="text-center">{r.receive_date}</TableCell>
                                 <TableCell className="text-right font-bold bg-emerald-50/40 dark:bg-emerald-950/20">
                                   {formatSignedCost(r.cost_amount)}
+                                </TableCell>
+                                <TableCell className="text-center font-bold text-blue-700 dark:text-blue-400">
+                                  {isSubtotal || isTotal ? "" : r.receipt_no || "-"}
+                                </TableCell>
+                                <TableCell className="text-center">
+                                  {isSubtotal || isTotal ? "" : r.receive_date}
                                 </TableCell>
                               </>
                             )}
@@ -2403,8 +2405,8 @@ export default function ICQ110CPage() {
                                   {r.qty1 !== undefined && r.qty1 !== 0
                                     ? Number(r.qty1).toLocaleString()
                                     : isSubtotal || isTotal
-                                    ? "0"
-                                    : ""}
+                                      ? "0"
+                                      : ""}
                                 </TableCell>
                                 <TableCell className="text-right">
                                   {r.qty2 ? Number(r.qty2).toLocaleString() : ""}
@@ -2469,16 +2471,16 @@ export default function ICQ110CPage() {
                             activeTab === "F4"
                               ? 6
                               : activeTab === "F5"
-                              ? 5
-                              : activeTab === "F6"
-                              ? 4
-                              : activeTab === "F7"
-                              ? 6
-                              : activeTab === "F8"
-                              ? 5
-                              : activeTab === "F9" || activeTab === "F10"
-                              ? 9
-                              : 3
+                                ? 5
+                                : activeTab === "F6"
+                                  ? 4
+                                  : activeTab === "F7"
+                                    ? 6
+                                    : activeTab === "F8"
+                                      ? 5
+                                      : activeTab === "F9" || activeTab === "F10"
+                                        ? 9
+                                        : 3
                           }
                           className="sticky bottom-0 z-20 bg-slate-100 dark:bg-slate-800 border-t-2 border-slate-300 dark:border-slate-700 text-right pr-4 font-sans text-slate-700 dark:text-slate-300"
                         >
@@ -2490,15 +2492,15 @@ export default function ICQ110CPage() {
                         <TableCell className="sticky bottom-0 z-20 bg-slate-100 dark:bg-slate-800 border-t-2 border-slate-300 dark:border-slate-700 text-right text-slate-600">
                           {Number(summaryInfo.total_qty2 || 0).toLocaleString()}
                         </TableCell>
+                        <TableCell className="sticky bottom-0 z-20 bg-emerald-50 dark:bg-emerald-950/60 border-t-2 border-slate-300 dark:border-slate-700 text-right text-emerald-700 dark:text-emerald-400">
+                          {formatSignedCost(totalAmount)}
+                        </TableCell>
                         {activeTab === "F4" && (
                           <TableCell
                             colSpan={2}
                             className="sticky bottom-0 z-20 bg-slate-100 dark:bg-slate-800 border-t-2 border-slate-300 dark:border-slate-700"
                           />
                         )}
-                        <TableCell className="sticky bottom-0 z-20 bg-emerald-50 dark:bg-emerald-950/60 border-t-2 border-slate-300 dark:border-slate-700 text-right text-emerald-700 dark:text-emerald-400">
-                          {formatSignedCost(totalAmount)}
-                        </TableCell>
                         {activeTab === "F5" && (
                           <TableCell className="sticky bottom-0 z-20 bg-slate-100 dark:bg-slate-800 border-t-2 border-slate-300 dark:border-slate-700" />
                         )}
@@ -3049,10 +3051,10 @@ export default function ICQ110CPage() {
                                 idx === 0
                                   ? "bg-amber-400 text-slate-950"
                                   : idx === 1
-                                  ? "bg-slate-300 text-slate-900"
-                                  : idx === 2
-                                  ? "bg-amber-700 text-white"
-                                  : "bg-slate-100 text-slate-600"
+                                    ? "bg-slate-300 text-slate-900"
+                                    : idx === 2
+                                      ? "bg-amber-700 text-white"
+                                      : "bg-slate-100 text-slate-600"
                               )}
                             >
                               {row.rank}
