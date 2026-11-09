@@ -696,16 +696,20 @@ def search_apm110_customers(
 def search_apm110_products(
     po_type: Optional[str] = Query(None),
     search: Optional[str] = Query(None),
+    pre_vat: bool = Query(False),
     limit: int = Query(50, ge=1, le=200),
     db: Session = Depends(get_db),
 ):
     """
-    Search Products for APM110 (BIKPM1) filtered by po_type:
+    Search Products for APM110 / APM150 (BIKPM1) filtered by po_type:
     - Y (Car): ITCPM1 IN ('1', '2', '3', '4', '5', '6', '7')
     - N (Other): ITCPM1 NOT IN ('1', '2', '3', '4', '5', '6', '7') or NULL
+    When pre_vat=True (used by APM150), cost1 returns the pre-VAT stock unit value
+    from BIKIM1 (CT1IM1 / QT1IM1) or BIKIT1, matching ICQ110C and AS/400 APM150.
     """
     where_cond = 'WHERE TRIM(p."ITNPM1") IS NOT NULL AND TRIM(p."ITNPM1") != \'\''
     lim = int(limit) if str(type(limit)).find("Query") == -1 else 50
+    is_pre_vat = bool(pre_vat) if str(type(pre_vat)).find("Query") == -1 else False
     params: Dict[str, Any] = {"lim": lim}
 
     if po_type and po_type.strip().upper() == "Y":
@@ -729,6 +733,30 @@ def search_apm110_products(
                 TRIM(p."UT1PM1") AS unit1,
                 TRIM(p."UT2PM1") AS unit2,
                 COALESCE(p."UC1PM1", 0) AS cost1,
+                COALESCE(
+                    (SELECT ROUND(im."CT1IM1" / COALESCE(NULLIF(im."QT1IM1", 0), NULLIF(im."AQ1IM1", 0), 1), 2)
+                     FROM iszdta."BIKIM1" im
+                     WHERE TRIM(im."ITNIM1") = TRIM(p."ITNPM1")
+                       AND TRIM(im."STSIM1") != 'I'
+                       AND COALESCE(im."CT1IM1", 0) > 0
+                       AND (COALESCE(im."QT1IM1", 0) > 0 OR COALESCE(im."AQ1IM1", 0) > 0)
+                     ORDER BY CASE WHEN COALESCE(im."QT1IM1", 0) > 0 THEN 0 ELSE 1 END, im."LMDIM1" DESC, im."CT1IM1" DESC
+                     LIMIT 1),
+                    (SELECT ROUND(it1."CT1IT1" / COALESCE(NULLIF(it1."QT1IT1", 0), 1), 2)
+                     FROM iszdta."BIKIT1" it1
+                     WHERE TRIM(it1."ITNIT1") = TRIM(p."ITNPM1")
+                       AND TRIM(it1."STSIT1") != 'I'
+                       AND TRIM(it1."DCDIT1") IN ('611', '614', '602')
+                       AND COALESCE(it1."QT1IT1", 0) > 0
+                       AND COALESCE(it1."CT1IT1", 0) > 0
+                     ORDER BY it1."IDTIT1" DESC, it1."DNOIT1" DESC
+                     LIMIT 1),
+                    CASE
+                        WHEN TRIM(p."ITCPM1") IN ('1', '2', '3', '4', '5', '6', '7')
+                        THEN ROUND(COALESCE(p."UC1PM1", 0) / 1.07, 2)
+                        ELSE ROUND(COALESCE(p."UC1PM1", 0), 2)
+                    END
+                ) AS cost1_before_vat,
                 COALESCE(p."UC2PM1", 0) AS cost2,
                 COALESCE(p."UP1PM1", 0) AS price1,
                 COALESCE(p."UP2PM1", 0) AS price2,
@@ -746,6 +774,7 @@ def search_apm110_products(
                 'รายการ' AS unit1,
                 '' AS unit2,
                 0 AS cost1,
+                0 AS cost1_before_vat,
                 0 AS cost2,
                 0 AS price1,
                 0 AS price2,
@@ -771,7 +800,13 @@ def search_apm110_products(
     params["has_search"] = 1 if (isinstance(search, str) and search.strip()) else 0
     params["s_val"] = f"%{search.strip()}%" if (isinstance(search, str) and search.strip()) else "%"
     rows = db.execute(sql, params).mappings().fetchall()
-    return [dict(r) for r in rows]
+    result = []
+    for r in rows:
+        d = dict(r)
+        d["cost1"] = float(d["cost1_before_vat"]) if is_pre_vat else float(d["cost1"])
+        d["cost1_before_vat"] = float(d["cost1_before_vat"])
+        result.append(d)
+    return result
 
 
 @router.get("/apm110/orders")
@@ -5619,7 +5654,26 @@ def get_apm150_vehicles(
             TRIM(om4."PRDOM4") AS product_code,
             COALESCE(TRIM(pm."TN1PM1"), '') AS product_name,
             TRIM(om4."COLOM4") AS color_code,
-            COALESCE(om4."UC1OM4", 0.0) AS unit_cost1,
+            COALESCE(
+                (SELECT ROUND(im."CT1IM1" / COALESCE(NULLIF(im."QT1IM1", 0), NULLIF(im."AQ1IM1", 0), 1), 2)
+                 FROM iszdta."BIKIM1" im
+                 WHERE TRIM(im."SERIM1") = TRIM(om4."SEROM4")
+                   AND TRIM(im."STSIM1") != 'I'
+                   AND COALESCE(im."CT1IM1", 0) > 0
+                   AND (COALESCE(im."QT1IM1", 0) > 0 OR COALESCE(im."AQ1IM1", 0) > 0)
+                 ORDER BY CASE WHEN COALESCE(im."QT1IM1", 0) > 0 THEN 0 ELSE 1 END, im."LMDIM1" DESC, im."CT1IM1" DESC
+                 LIMIT 1),
+                (SELECT ROUND(it1."CT1IT1" / COALESCE(NULLIF(it1."QT1IT1", 0), 1), 2)
+                 FROM iszdta."BIKIT1" it1
+                 WHERE TRIM(it1."SERIT1") = TRIM(om4."SEROM4")
+                   AND TRIM(it1."STSIT1") != 'I'
+                   AND TRIM(it1."DCDIT1") IN ('611', '614', '602')
+                   AND COALESCE(it1."QT1IT1", 0) > 0
+                   AND COALESCE(it1."CT1IT1", 0) > 0
+                 ORDER BY it1."IDTIT1" DESC, it1."DNOIT1" DESC
+                 LIMIT 1),
+                ROUND(COALESCE(om4."UC1OM4", 0.0) / 1.07, 2)
+            ) AS unit_cost1,
             COALESCE(om4."UC2OM4", 0.0) AS unit_cost2,
             om4."DNOOM4" AS receipt_doc_no,
             om4."RDTOM4" AS receipt_date
@@ -5686,7 +5740,26 @@ def lookup_apm150_chassis(
             TRIM(COALESCE(m4."PRDOM4", '')) AS product_code,
             TRIM(COALESCE(pm."TN1PM1", s."TATSTY", '')) AS product_name,
             TRIM(COALESCE(m4."COLOM4", '')) AS color_code,
-            COALESCE(m4."UC1OM4", 0.0) AS unit_cost1
+            COALESCE(
+                (SELECT ROUND(im."CT1IM1" / COALESCE(NULLIF(im."QT1IM1", 0), NULLIF(im."AQ1IM1", 0), 1), 2)
+                 FROM iszdta."BIKIM1" im
+                 WHERE TRIM(im."SERIM1") = TRIM(s."SERSTY")
+                   AND TRIM(im."STSIM1") != 'I'
+                   AND COALESCE(im."CT1IM1", 0) > 0
+                   AND (COALESCE(im."QT1IM1", 0) > 0 OR COALESCE(im."AQ1IM1", 0) > 0)
+                 ORDER BY CASE WHEN COALESCE(im."QT1IM1", 0) > 0 THEN 0 ELSE 1 END, im."LMDIM1" DESC, im."CT1IM1" DESC
+                 LIMIT 1),
+                (SELECT ROUND(it1."CT1IT1" / COALESCE(NULLIF(it1."QT1IT1", 0), 1), 2)
+                 FROM iszdta."BIKIT1" it1
+                 WHERE TRIM(it1."SERIT1") = TRIM(s."SERSTY")
+                   AND TRIM(it1."STSIT1") != 'I'
+                   AND TRIM(it1."DCDIT1") IN ('611', '614', '602')
+                   AND COALESCE(it1."QT1IT1", 0) > 0
+                   AND COALESCE(it1."CT1IT1", 0) > 0
+                 ORDER BY it1."IDTIT1" DESC, it1."DNOIT1" DESC
+                 LIMIT 1),
+                ROUND(COALESCE(m4."UC1OM4", 0.0) / 1.07, 2)
+            ) AS unit_cost1
         FROM iszdta."BIKSTY" s
         LEFT JOIN iszdta."BIKOM4" m4 ON TRIM(m4."SEROM4") = TRIM(s."SERSTY")
         LEFT JOIN iszdta."BIKPM1" pm ON TRIM(m4."PRDOM4") = TRIM(pm."ITNPM1")
@@ -6161,13 +6234,10 @@ def save_apm150_workflow(
 
     tax_inv_date_num = parse_date_to_yymmdd(req.tax_inv_date) if req.tax_inv_date else proc_date_num
 
-    # 2. Insert Items into BIKIT1 & BIKPT1 (AS/400 APM150 standard)
+    # 2. Insert Items into BIKIT1 & BIKPT1 (AS/400 APM150 standard: unit_cost1 & amount are pre-VAT stock cost)
     for idx, item in enumerate(req.items, start=1):
         item_gross = round(float(item.amount or 0.0), 2)
-        if raw_vat_flag == "I" and vat_pct > 0:
-            item_vam = round((item_gross * vat_pct) / (100.0 + vat_pct), 2)
-            item_at1 = round(item_gross - item_vam, 2)
-        elif raw_vat_flag in ("E", "Y") and vat_pct > 0:
+        if raw_vat_flag in ("I", "E", "Y") and vat_pct > 0:
             item_at1 = item_gross
             item_vam = round(item_at1 * (vat_pct / 100.0), 2)
         else:

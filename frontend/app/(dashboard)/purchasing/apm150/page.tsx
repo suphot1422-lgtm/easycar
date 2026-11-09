@@ -227,7 +227,7 @@ export default function APM150Page() {
   const [chassisList, setChassisList] = useState<any[]>([])
   const [loadingChassis, setLoadingChassis] = useState(false)
 
-  // Calculated totals from items (matching APM130 / APM140 Include / Exclude / No VAT standard)
+  // Calculated totals from items (in APM150, unit_cost1 & amount in table are always pre-VAT stock value per ICQ110C / AS/400 APM150)
   const lineItemsSum = useMemo(() => {
     return items
       .filter((it) => it.status !== "I")
@@ -235,20 +235,16 @@ export default function APM150Page() {
   }, [items])
 
   const { calculatedSubtotal, calculatedVatAmount, calculatedGrandTotal } = useMemo(() => {
-    const gross = lineItemsSum
-    if (gross <= 0) {
+    const beforeVat = Math.round(lineItemsSum * 100) / 100
+    if (beforeVat <= 0) {
       return { calculatedSubtotal: 0, calculatedVatAmount: 0, calculatedGrandTotal: 0 }
     }
-    if (formVatFlag === "I") {
-      const vat = Math.round(((gross * formVatRate) / (100 + formVatRate)) * 100) / 100
-      const beforeVat = Math.round((gross - vat) * 100) / 100
-      return { calculatedSubtotal: beforeVat, calculatedVatAmount: vat, calculatedGrandTotal: gross }
-    } else if (formVatFlag === "E") {
-      const vat = Math.round(gross * (formVatRate / 100) * 100) / 100
-      const total = Math.round((gross + vat) * 100) / 100
-      return { calculatedSubtotal: gross, calculatedVatAmount: vat, calculatedGrandTotal: total }
+    if (formVatFlag === "I" || formVatFlag === "E") {
+      const vat = Math.round(beforeVat * (formVatRate / 100) * 100) / 100
+      const total = Math.round((beforeVat + vat) * 100) / 100
+      return { calculatedSubtotal: beforeVat, calculatedVatAmount: vat, calculatedGrandTotal: total }
     } else {
-      return { calculatedSubtotal: gross, calculatedVatAmount: 0, calculatedGrandTotal: gross }
+      return { calculatedSubtotal: beforeVat, calculatedVatAmount: 0, calculatedGrandTotal: beforeVat }
     }
   }, [lineItemsSum, formVatFlag, formVatRate])
 
@@ -692,7 +688,7 @@ export default function APM150Page() {
     setIsVehicleModalOpen(false)
   }
 
-  // ── Item Lookup Modal & Auto-fill (For all products / parts) ──
+  // ── Item Lookup Modal & Auto-fill (For all products / parts — pre-VAT cost) ──
   const handleOpenItemModal = async (index: number) => {
     setActiveLineIndex(index)
     setItemModalOpen(true)
@@ -700,7 +696,7 @@ export default function APM150Page() {
     setLoadingItems(true)
     try {
       const poTypeParam = formProductType === "CAR" ? "&po_type=Y" : ""
-      const res = await fetch(`${API_BASE}/api/purchasing/apm110/products?search=${encodeURIComponent(items[index]?.product_code || "")}${poTypeParam}&limit=100`)
+      const res = await fetch(`${API_BASE}/api/purchasing/apm110/products?search=${encodeURIComponent(items[index]?.product_code || "")}${poTypeParam}&pre_vat=true&limit=100`)
       if (res.ok) {
         const data = await res.json()
         setItemList(data || [])
@@ -716,7 +712,7 @@ export default function APM150Page() {
     setLoadingItems(true)
     try {
       const poTypeParam = formProductType === "CAR" ? "&po_type=Y" : ""
-      const res = await fetch(`${API_BASE}/api/purchasing/apm110/products?search=${encodeURIComponent(itemSearch)}${poTypeParam}&limit=100`)
+      const res = await fetch(`${API_BASE}/api/purchasing/apm110/products?search=${encodeURIComponent(itemSearch)}${poTypeParam}&pre_vat=true&limit=100`)
       if (res.ok) {
         const data = await res.json()
         setItemList(data || [])
@@ -735,13 +731,13 @@ export default function APM150Page() {
       targetIdx = emptyIdx >= 0 ? emptyIdx : items.length
     }
 
-    const cost = Number(prod.cost1) || 0
+    const cost = Number(prod.cost1_before_vat ?? prod.cost1) || 0
     if (targetIdx < items.length) {
       const updated = [...items]
       const current = updated[targetIdx]
       const qty1 = current.qty1 || 1
       const qty2 = current.qty2 || 0
-      const unit_cost1 = current.unit_cost1 || cost
+      const unit_cost1 = cost > 0 ? cost : (current.unit_cost1 || 0)
       const unit_cost2 = current.unit_cost2 || 0
       updated[targetIdx] = {
         ...current,
@@ -810,15 +806,16 @@ export default function APM150Page() {
     const code = items[index]?.product_code?.trim()
     if (!code) return
     try {
-      const res = await fetch(`${API_BASE}/api/purchasing/apm110/products?search=${encodeURIComponent(code)}&limit=10`)
+      const res = await fetch(`${API_BASE}/api/purchasing/apm110/products?search=${encodeURIComponent(code)}&pre_vat=true&limit=10`)
       if (res.ok) {
         const data = await res.json()
         const found = data?.find((p: any) => p.product_code?.toUpperCase() === code.toUpperCase()) || data?.[0]
         if (found) {
+          const preVatCost = Number(found.cost1_before_vat ?? found.cost1) || 0
           handleLineChange(index, "product_code", found.product_code)
           handleLineChange(index, "product_name", found.name_th || found.name_en || found.product_code)
-          if ((!items[index].unit_cost1 || items[index].unit_cost1 === 0) && found.cost1) {
-            handleLineChange(index, "unit_cost1", Number(found.cost1) || 0)
+          if (preVatCost > 0) {
+            handleLineChange(index, "unit_cost1", preVatCost)
           }
         }
       }
@@ -3330,14 +3327,14 @@ export default function APM150Page() {
 
 
       {/* ─────────────────────────────────────────────────────────────
-          MODAL: F2 VEHICLE PICK MODAL (BIKOM4 / BIKSTY)
+          MODAL: F2 VEHICLE PICK MODAL
       ───────────────────────────────────────────────────────────── */}
       <Dialog open={isVehicleModalOpen} onOpenChange={setIsVehicleModalOpen}>
         <DialogContent className="max-w-4xl text-xs">
           <DialogHeader>
             <DialogTitle className="text-sm font-bold flex items-center gap-2">
               <Car className="w-4 h-4 text-blue-600" />
-              <span>เลือกรถยนต์จากประวัติการรับเข้าของผู้จำหน่าย {formVendorCode} (BIKOM4)</span>
+              <span>เลือกรถยนต์จากประวัติการรับเข้าของผู้จำหน่าย {formVendorCode}</span>
             </DialogTitle>
           </DialogHeader>
 
@@ -3415,7 +3412,7 @@ export default function APM150Page() {
           <DialogHeader>
             <DialogTitle className="text-base font-bold flex items-center gap-2">
               <PackageCheck className="w-5 h-5 text-emerald-600" />
-              <span>{formProductType === "CAR" ? "ค้นหาข้อมูลรถยนต์ (BIKPM1)" : "ค้นหาข้อมูลสินค้า / อะไหล่ (BIKPM1)"}</span>
+              <span>{formProductType === "CAR" ? "ค้นหาข้อมูลรถยนต์" : "ค้นหาข้อมูลสินค้า / อะไหล่"}</span>
             </DialogTitle>
           </DialogHeader>
 
@@ -3524,7 +3521,7 @@ export default function APM150Page() {
 
 
       {/* ─────────────────────────────────────────────────────────────
-          MODAL: CHASSIS / FRAME NO LOOKUP FROM BIKSTY (F4 Prompt)
+          MODAL: CHASSIS / FRAME NO LOOKUP (F4 Prompt)
       ───────────────────────────────────────────────────────────── */}
       <Dialog open={chassisModalOpen} onOpenChange={setChassisModalOpen}>
         <DialogContent className="max-w-4xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 text-slate-900 dark:text-slate-100 p-5">
@@ -3532,14 +3529,14 @@ export default function APM150Page() {
             <DialogTitle className="text-base font-bold flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <Car className="w-5 h-5 text-blue-600" />
-                <span>ค้นหาข้อมูลคัสซี / เลขตัวถัง (iszdta.BIKSTY)</span>
+                <span>ค้นหาข้อมูลคัสซี / เลขตัวถัง</span>
               </div>
               <Badge variant="outline" className="text-xs font-mono text-blue-700 border-blue-300 bg-blue-50/50">
                 พบ {chassisList.length} รายการในสต็อก
               </Badge>
             </DialogTitle>
             <DialogDescription className="text-xs text-slate-500">
-              ค้นหาและเลือกหมายเลขตัวถัง (Chassis No) / เลขเครื่องยนต์จากทะเบียนสต็อก AS/400 (BIKSTY)
+              ค้นหาและเลือกหมายเลขตัวถัง / เลขเครื่องยนต์จากทะเบียนสต็อกรถยนต์
             </DialogDescription>
           </DialogHeader>
 
@@ -3576,12 +3573,12 @@ export default function APM150Page() {
               <Table className="text-xs">
                 <TableHeader className="bg-slate-100 dark:bg-slate-800 font-mono sticky top-0 z-10 shadow-2xs">
                   <TableRow className="h-7 text-[11px]">
-                    <TableHead className="w-44 font-bold">คัสซี / เลขตัวถัง (SERSTY)</TableHead>
-                    <TableHead className="w-28 font-bold">เลขเครื่อง (SNOSTY)</TableHead>
+                    <TableHead className="w-44 font-bold">คัสซี / เลขตัวถัง</TableHead>
+                    <TableHead className="w-28 font-bold">เลขเครื่อง</TableHead>
                     <TableHead className="w-24 font-bold">รหัสสินค้า</TableHead>
                     <TableHead className="w-36 font-bold">ชื่อรุ่นสินค้า</TableHead>
                     <TableHead className="w-16 text-center font-bold">สี</TableHead>
-                    <TableHead className="w-28 text-right font-bold">ราคาทุน</TableHead>
+                    <TableHead className="w-28 text-right font-bold">ราคาทุน (ก่อน VAT)</TableHead>
                     <TableHead className="w-36 font-bold">ลูกค้า / เจ้าของ</TableHead>
                     <TableHead className="w-16 text-center font-bold">เลือก</TableHead>
                   </TableRow>
@@ -3592,7 +3589,7 @@ export default function APM150Page() {
                       <TableCell colSpan={8} className="text-center py-8 text-slate-500">
                         <div className="flex flex-col items-center justify-center gap-2">
                           <RefreshCw className="w-5 h-5 animate-spin text-blue-600" />
-                          <span>กำลังค้นหาข้อมูลคัสซีจาก BIKSTY...</span>
+                          <span>กำลังค้นหาข้อมูลคัสซี...</span>
                         </div>
                       </TableCell>
                     </TableRow>
