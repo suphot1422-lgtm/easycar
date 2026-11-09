@@ -382,6 +382,14 @@ export default function APM110Page() {
     filterDateTo,
   ])
 
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setPage(1)
+      fetchOrders()
+    }, 350)
+    return () => clearTimeout(timer)
+  }, [filterSearch])
+
   // ── Global Keyboard Listener for AS/400 Function Keys (F3, F1, F5, F12) ──
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {

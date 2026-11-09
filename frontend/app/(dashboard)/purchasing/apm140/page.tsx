@@ -413,6 +413,14 @@ export default function APM140Page() {
     fetchReceipts()
   }, [filterDocCode, filterCompany, filterBranch, filterDepartment, filterRvStatus, filterDateFrom, filterDateTo])
 
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setPage(1)
+      fetchReceipts()
+    }, 350)
+    return () => clearTimeout(timer)
+  }, [filterSearch])
+
   // Reset page to 1 when search or filters change
   useEffect(() => {
     setPage(1)

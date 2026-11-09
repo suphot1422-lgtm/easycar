@@ -47,7 +47,7 @@ import {
 } from "lucide-react"
 import { formatCurrency, cn } from "@/lib/utils"
 import { exportReportToExcel } from "@/lib/report-exporter"
-import { AS400DatePicker } from "@/components/ui/as400-date-picker"
+import { AS400DatePicker, parseAS400Date } from "@/components/ui/as400-date-picker"
 
 const PAGE_SIZE = 15
 
@@ -138,6 +138,7 @@ export default function ICQ110CPage() {
   const [filterDateTo, setFilterDateTo] = useState<string>(`${curDD}/${curMM}/${curYY}`)
   const [criteriaMonthYear, setCriteriaMonthYear] = useState<string>(`${curMM}/${curYY}`)
   const [filterDocNo, setFilterDocNo] = useState<string>("")
+  const [isDateFilterActive, setIsDateFilterActive] = useState<boolean>(false)
 
   // ── 3. Row 3 Driver Lookup Criteria (1. คลังสินค้า | 2. รหัสสินค้า | 3. เลขคัสซี) ──
   const [criteriaWarehouseCode, setCriteriaWarehouseCode] = useState<string>("")
@@ -149,6 +150,8 @@ export default function ICQ110CPage() {
   const lastSearchedWarehouseRef = useRef<string>("")
   const lastSearchedProductRef = useRef<string>("")
   const lastSearchedFrameRef = useRef<string>("")
+  const lastSearchedDocNoRef = useRef<string>("")
+  const isBackNavigatingRef = useRef<boolean>(false)
 
   // ── 4. Options & Data States ──
   const [companies] = useState([
@@ -236,6 +239,11 @@ export default function ICQ110CPage() {
         docNo?: string
         company?: string
         branch?: string
+        dept?: string
+        docType?: string
+        dateFrom?: string
+        dateTo?: string
+        dateFilterActive?: boolean
       }
     ) => {
       if (!targetTab) return
@@ -246,6 +254,11 @@ export default function ICQ110CPage() {
       const q = (overrides?.docNo !== undefined ? overrides.docNo : filterDocNo).trim()
       const cmp = overrides?.company !== undefined ? overrides.company : filterCompany
       const brn = overrides?.branch !== undefined ? overrides.branch : filterBranch
+      const dep = overrides?.dept !== undefined ? overrides.dept : filterDept
+      const dt = overrides?.docType !== undefined ? overrides.docType : filterDocType
+      const dFrom = (overrides?.dateFrom !== undefined ? overrides.dateFrom : filterDateFrom).trim()
+      const dTo = (overrides?.dateTo !== undefined ? overrides.dateTo : filterDateTo).trim()
+      const useDate = overrides?.dateFilterActive !== undefined ? overrides.dateFilterActive : isDateFilterActive
 
       setFormError("")
       setLoading(true)
@@ -257,6 +270,17 @@ export default function ICQ110CPage() {
         url.searchParams.set("company", cmp === "ALL" ? "99" : cmp)
         url.searchParams.set("branch", brn === "ALL" ? "00" : brn)
         url.searchParams.set("limit", "1500")
+
+        if (dep && dep !== "ALL") {
+          url.searchParams.set("dept", dep)
+        }
+        if (dt && dt !== "ALL") {
+          url.searchParams.set("doc_type", dt)
+        }
+        if (useDate || ["F9", "F10", "F11"].includes(targetTab)) {
+          if (dFrom) url.searchParams.set("from_date", dFrom)
+          if (dTo) url.searchParams.set("to_date", dTo)
+        }
 
         if (whs) {
           url.searchParams.set("warehouse", whs)
@@ -295,8 +319,66 @@ export default function ICQ110CPage() {
         setLoading(false)
       }
     },
-    [criteriaWarehouseCode, criteriaProductCode, criteriaFrame, filterDocNo, filterCompany, filterBranch]
+    [
+      criteriaWarehouseCode,
+      criteriaProductCode,
+      criteriaFrame,
+      filterDocNo,
+      filterCompany,
+      filterBranch,
+      filterDept,
+      filterDocType,
+      filterDateFrom,
+      filterDateTo,
+      isDateFilterActive,
+    ]
   )
+
+  // Reactive Auto-Update whenever any filter or activeTab changes
+  useEffect(() => {
+    if (!activeTab) return
+    if (isBackNavigatingRef.current) {
+      isBackNavigatingRef.current = false
+      return
+    }
+    const isCompleteOrEmptyDate = (val: string) => {
+      const trimmed = val.trim()
+      if (!trimmed) return true
+      return /^\d{2}\/\d{2}\/\d{2,4}$/.test(trimmed) || /^\d{6,8}$/.test(trimmed)
+    }
+    if (!isCompleteOrEmptyDate(filterDateFrom) || !isCompleteOrEmptyDate(filterDateTo)) {
+      return
+    }
+    setPage(1)
+    fetchInquiryData(activeTab)
+  }, [
+    activeTab,
+    filterCompany,
+    filterBranch,
+    filterDept,
+    filterDocType,
+    filterDateFrom,
+    filterDateTo,
+    criteriaMonthYear,
+    isDateFilterActive,
+  ])
+
+  // Debounce Document Number / Search Input (350ms)
+  useEffect(() => {
+    const clean = filterDocNo.trim()
+    if (clean === lastSearchedDocNoRef.current) return
+    const timer = setTimeout(() => {
+      lastSearchedDocNoRef.current = clean
+      const targetTab = activeTab || "F4"
+      if (!activeTab && clean) {
+        setActiveTab("F4")
+      } else if (activeTab) {
+        setPage(1)
+        fetchInquiryData(targetTab, { docNo: clean })
+      }
+    }, 350)
+    return () => clearTimeout(timer)
+  }, [filterDocNo, activeTab, fetchInquiryData])
 
   // ── 7. Lookup Resolvers & 450ms Auto-Search on Typing ──
   const handleLookupWarehouseByCode = useCallback(
@@ -397,9 +479,12 @@ export default function ICQ110CPage() {
 
   // ── 8. Ribbon Tab Selection, Drill-Downs & Back Navigation ──
   const handleSelectRibbonTab = (tab: FKeyType) => {
-    setActiveTab(tab)
     setPage(1)
-    fetchInquiryData(tab)
+    if (tab === activeTab) {
+      fetchInquiryData(tab)
+    } else {
+      setActiveTab(tab)
+    }
   }
 
   const pushCurrentToHistory = () => {
@@ -422,9 +507,11 @@ export default function ICQ110CPage() {
     setNavHistory((prev) => {
       if (prev.length === 0) return prev
       const last = prev[prev.length - 1]
+      isBackNavigatingRef.current = true
       lastSearchedWarehouseRef.current = last.warehouseCode
       lastSearchedProductRef.current = last.productCode
       lastSearchedFrameRef.current = last.frameNo
+      lastSearchedDocNoRef.current = last.docNo
       setCriteriaWarehouseCode(last.warehouseCode)
       setCriteriaWarehouseName(last.warehouseName)
       setCriteriaProductCode(last.productCode)
@@ -450,6 +537,7 @@ export default function ICQ110CPage() {
     pushCurrentToHistory()
     const clean = whCode.trim().toUpperCase()
     const resolvedName = whName || warehouses.find((w) => w.code === clean)?.name || ""
+    isBackNavigatingRef.current = true
     lastSearchedWarehouseRef.current = clean
     setCriteriaWarehouseCode(clean)
     setCriteriaWarehouseName(resolvedName)
@@ -462,6 +550,7 @@ export default function ICQ110CPage() {
     if (!itemCode || itemCode === "**") return
     pushCurrentToHistory()
     const clean = itemCode.trim().toUpperCase()
+    isBackNavigatingRef.current = true
     lastSearchedProductRef.current = clean
     setCriteriaProductCode(clean)
     if (itemName) setCriteriaProductName(itemName)
@@ -484,6 +573,7 @@ export default function ICQ110CPage() {
     if (!frameNo || frameNo.startsWith("**") || frameNo.startsWith("Total")) return
     pushCurrentToHistory()
     const clean = frameNo.trim().toUpperCase()
+    isBackNavigatingRef.current = true
     lastSearchedFrameRef.current = clean
     setCriteriaFrame(clean)
     setActiveTab(targetTab)
@@ -491,26 +581,74 @@ export default function ICQ110CPage() {
     fetchInquiryData(targetTab, { frameNo: clean })
   }
 
+  const handleDateFromChange = (newVal: string) => {
+    setIsDateFilterActive(true)
+    setFilterDateFrom(newVal)
+    const parsedFrom = parseAS400Date(newVal)
+    if (parsedFrom) {
+      const mm = String(parsedFrom.month).padStart(2, "0")
+      const yy = parsedFrom.yy
+      setCriteriaMonthYear(`${mm}/${yy}`)
+      const parsedTo = parseAS400Date(filterDateTo)
+      if (
+        parsedTo &&
+        new Date(parsedFrom.year, parsedFrom.month - 1, parsedFrom.day).getTime() >
+          new Date(parsedTo.year, parsedTo.month - 1, parsedTo.day).getTime()
+      ) {
+        const lastDay = new Date(parsedFrom.year, parsedFrom.month, 0).getDate()
+        setFilterDateTo(`${String(lastDay).padStart(2, "0")}/${mm}/${yy}`)
+      }
+    }
+    if (!activeTab) setActiveTab("F4")
+  }
+
+  const handleDateToChange = (newVal: string) => {
+    setIsDateFilterActive(true)
+    setFilterDateTo(newVal)
+    const parsedTo = parseAS400Date(newVal)
+    if (parsedTo) {
+      const mm = String(parsedTo.month).padStart(2, "0")
+      const yy = parsedTo.yy
+      const parsedFrom = parseAS400Date(filterDateFrom)
+      if (
+        parsedFrom &&
+        new Date(parsedTo.year, parsedTo.month - 1, parsedTo.day).getTime() <
+          new Date(parsedFrom.year, parsedFrom.month - 1, parsedFrom.day).getTime()
+      ) {
+        setFilterDateFrom(`01/${mm}/${yy}`)
+        setCriteriaMonthYear(`${mm}/${yy}`)
+      }
+    }
+    if (!activeTab) setActiveTab("F4")
+  }
+
   const handleMonthYearSelectChange = (mm: string, yy: string) => {
     const newMY = `${mm}/${yy}`
+    setIsDateFilterActive(true)
     setCriteriaMonthYear(newMY)
     const fullYear = 2000 + parseInt(yy, 10)
     const lastDay = new Date(fullYear, parseInt(mm, 10), 0).getDate()
     setFilterDateFrom(`01/${mm}/${yy}`)
     setFilterDateTo(`${String(lastDay).padStart(2, "0")}/${mm}/${yy}`)
+    if (!activeTab) setActiveTab("F4")
   }
 
   const handleExecuteSearch = () => {
     const targetTab = activeTab || "F4"
-    if (!activeTab) setActiveTab(targetTab)
+    if (!activeTab) {
+      setActiveTab(targetTab)
+      return
+    }
     setPage(1)
     fetchInquiryData(targetTab)
   }
 
   const handleClearCriteria = () => {
+    isBackNavigatingRef.current = true
     lastSearchedWarehouseRef.current = ""
     lastSearchedProductRef.current = ""
     lastSearchedFrameRef.current = ""
+    lastSearchedDocNoRef.current = ""
     setCriteriaWarehouseCode("")
     setCriteriaWarehouseName("")
     setCriteriaProductCode("")
@@ -519,6 +657,10 @@ export default function ICQ110CPage() {
     setFilterDocNo("")
     setFilterDept("ALL")
     setFilterDocType("ALL")
+    setIsDateFilterActive(false)
+    setFilterDateFrom(`01/${curMM}/${curYY}`)
+    setFilterDateTo(`${curDD}/${curMM}/${curYY}`)
+    setCriteriaMonthYear(`${curMM}/${curYY}`)
     setFormError("")
     setPage(1)
     if (activeTab) {
@@ -527,6 +669,9 @@ export default function ICQ110CPage() {
         productCode: "",
         frameNo: "",
         docNo: "",
+        dept: "ALL",
+        docType: "ALL",
+        dateFilterActive: false,
       })
     }
   }
@@ -1046,7 +1191,7 @@ export default function ICQ110CPage() {
                 value={filterCompany}
                 onValueChange={(val) => {
                   setFilterCompany(val)
-                  if (activeTab) fetchInquiryData(activeTab, { company: val })
+                  if (!activeTab) setActiveTab("F4")
                 }}
               >
                 <SelectTrigger className="w-full text-xs bg-white dark:bg-slate-900 border-slate-300 h-7">
@@ -1070,7 +1215,7 @@ export default function ICQ110CPage() {
                 value={filterBranch}
                 onValueChange={(val) => {
                   setFilterBranch(val)
-                  if (activeTab) fetchInquiryData(activeTab, { branch: val })
+                  if (!activeTab) setActiveTab("F4")
                 }}
               >
                 <SelectTrigger className="w-full text-xs bg-white dark:bg-slate-900 border-slate-300 h-7">
@@ -1090,7 +1235,13 @@ export default function ICQ110CPage() {
               <span className="font-medium text-slate-600 dark:text-slate-300 w-12 text-right shrink-0 text-xs">
                 แผนก
               </span>
-              <Select value={filterDept} onValueChange={setFilterDept}>
+              <Select
+                value={filterDept}
+                onValueChange={(val) => {
+                  setFilterDept(val)
+                  if (!activeTab) setActiveTab("F4")
+                }}
+              >
                 <SelectTrigger className="w-full text-xs bg-white dark:bg-slate-900 border-slate-300 h-7">
                   <SelectValue />
                 </SelectTrigger>
@@ -1111,7 +1262,13 @@ export default function ICQ110CPage() {
               <span className="font-medium text-slate-600 dark:text-slate-300 w-24 text-right shrink-0 text-xs">
                 ประเภทเอกสาร
               </span>
-              <Select value={filterDocType} onValueChange={setFilterDocType}>
+              <Select
+                value={filterDocType}
+                onValueChange={(val) => {
+                  setFilterDocType(val)
+                  if (!activeTab) setActiveTab("F4")
+                }}
+              >
                 <SelectTrigger className="w-full text-xs bg-white dark:bg-slate-900 border-slate-300 h-7">
                   <SelectValue />
                 </SelectTrigger>
@@ -1145,7 +1302,7 @@ export default function ICQ110CPage() {
               <div className="w-28 shrink-0">
                 <AS400DatePicker
                   value={filterDateFrom}
-                  onChange={setFilterDateFrom}
+                  onChange={handleDateFromChange}
                   className="w-full text-xs h-7"
                 />
               </div>
@@ -1153,7 +1310,7 @@ export default function ICQ110CPage() {
               <div className="w-28 shrink-0">
                 <AS400DatePicker
                   value={filterDateTo}
-                  onChange={setFilterDateTo}
+                  onChange={handleDateToChange}
                   className="w-full text-xs h-7"
                 />
               </div>

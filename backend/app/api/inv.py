@@ -4997,6 +4997,37 @@ def list_icr270_monthly_receipts_issues(
 # ─────────────────────────────────────────────────────────────────────────────
 # 18. ICQ110C: สอบถามข้อมูลระบบสินค้าคงคลัง (Inquiry Stock Information Hub)
 # ─────────────────────────────────────────────────────────────────────────────
+def _parse_icq_date_to_yymmdd(date_str: Optional[str]) -> Optional[int]:
+    if not date_str:
+        return None
+    s = date_str.strip()
+    if not s:
+        return None
+    if "/" in s or "-" in s:
+        sep = "/" if "/" in s else "-"
+        parts = [p.strip() for p in s.split(sep)]
+        if len(parts) == 3:
+            try:
+                if len(parts[0]) == 4:
+                    yy = int(parts[0][-2:])
+                    mm = int(parts[1])
+                    dd = int(parts[2])
+                else:
+                    dd = int(parts[0])
+                    mm = int(parts[1])
+                    yy = int(parts[2][-2:])
+                if 1 <= mm <= 12 and 1 <= dd <= 31:
+                    return yy * 10000 + mm * 100 + dd
+            except ValueError:
+                return None
+    digits = "".join(c for c in s if c.isdigit())
+    if len(digits) == 6:
+        return int(digits)
+    if len(digits) == 8:
+        return int(digits[2:])
+    return None
+
+
 @router.get("/icq110")
 def inquiry_inventory_stock_hub(
     inquiry_type: str = Query(
@@ -5010,6 +5041,10 @@ def inquiry_inventory_stock_hub(
     frame_no: Optional[str] = Query(None),
     name_prefix: Optional[str] = Query(None),
     search: Optional[str] = Query(None),
+    dept: Optional[str] = Query(None),
+    doc_type: Optional[str] = Query(None),
+    from_date: Optional[str] = Query(None),
+    to_date: Optional[str] = Query(None),
     limit: int = Query(1000, ge=1, le=5000),
     offset: int = Query(0, ge=0),
     db: Session = Depends(get_db),
@@ -5026,6 +5061,16 @@ def inquiry_inventory_stock_hub(
     frm_val = (frame_no or "").strip().upper()
     sch_val = (name_prefix or "").strip()
     q_val = (search or "").strip()
+    dept_val = (dept or "").strip()
+    if dept_val.upper() == "ALL":
+        dept_val = ""
+    doc_type_val = (doc_type or "").strip().upper()
+    if doc_type_val == "ALL":
+        doc_type_val = ""
+    d_from = _parse_icq_date_to_yymmdd(from_date)
+    d_to = _parse_icq_date_to_yymmdd(to_date)
+    if d_from is not None and d_to is not None and d_from > d_to:
+        d_from, d_to = d_to, d_from
 
     # Load lookup maps from BIKCDE (CM, BN, WH, DC, MV, IC)
     cde_sql = text("""
@@ -5301,8 +5346,14 @@ def inquiry_inventory_stock_hub(
         if frm_val:
             conditions.append('UPPER(TRIM(i."SERIM1")) ILIKE :frm')
             params["frm"] = f"%{frm_val}%"
+        if d_from is not None:
+            conditions.append('i."CDTIM1" >= :d_from')
+            params["d_from"] = d_from
+        if d_to is not None:
+            conditions.append('i."CDTIM1" <= :d_to AND i."CDTIM1" > 0')
+            params["d_to"] = d_to
         if q_val:
-            conditions.append('(TRIM(i."SERIM1") ILIKE :q OR TRIM(i."WHSIM1") ILIKE :q OR TRIM(i."COLIM1") ILIKE :q)')
+            conditions.append('(TRIM(i."SERIM1") ILIKE :q OR TRIM(i."WHSIM1") ILIKE :q OR TRIM(i."COLIM1") ILIKE :q OR TRIM(i."ITNIM1") ILIKE :q OR TRIM(p."TN1PM1") ILIKE :q)')
             params["q"] = f"%{q_val}%"
         where_clause = " AND ".join(conditions)
 
@@ -5434,6 +5485,12 @@ def inquiry_inventory_stock_hub(
         if frm_val:
             conditions.append('UPPER(TRIM(i."SERIM1")) ILIKE :frm')
             params["frm"] = f"%{frm_val}%"
+        if d_from is not None:
+            conditions.append('i."CDTIM1" >= :d_from')
+            params["d_from"] = d_from
+        if d_to is not None:
+            conditions.append('i."CDTIM1" <= :d_to AND i."CDTIM1" > 0')
+            params["d_to"] = d_to
         if q_val:
             conditions.append('(TRIM(i."ITNIM1") ILIKE :q OR TRIM(p."TN1PM1") ILIKE :q OR TRIM(i."SERIM1") ILIKE :q OR TRIM(i."COLIM1") ILIKE :q)')
             params["q"] = f"%{q_val}%"
@@ -5577,6 +5634,12 @@ def inquiry_inventory_stock_hub(
         if itn_val:
             conditions.append('UPPER(TRIM(i."ITNIM1")) ILIKE :itn')
             params["itn"] = f"%{itn_val}%"
+        if d_from is not None:
+            conditions.append('i."CDTIM1" >= :d_from')
+            params["d_from"] = d_from
+        if d_to is not None:
+            conditions.append('i."CDTIM1" <= :d_to AND i."CDTIM1" > 0')
+            params["d_to"] = d_to
         if q_val:
             conditions.append('(TRIM(i."SERIM1") ILIKE :q OR TRIM(i."ITNIM1") ILIKE :q OR TRIM(p."TN1PM1") ILIKE :q)')
             params["q"] = f"%{q_val}%"
@@ -5698,6 +5761,12 @@ def inquiry_inventory_stock_hub(
         if frm_val:
             conditions.append('UPPER(TRIM(i."SERIM3")) ILIKE :frm')
             params["frm"] = f"%{frm_val}%"
+        if d_from is not None:
+            conditions.append('i."CDTIM3" >= :d_from')
+            params["d_from"] = d_from
+        if d_to is not None:
+            conditions.append('i."CDTIM3" <= :d_to AND i."CDTIM3" > 0')
+            params["d_to"] = d_to
         if q_val:
             conditions.append('(TRIM(i."ITNIM3") ILIKE :q OR TRIM(i."SERIM3") ILIKE :q OR TRIM(i."WHSIM3") ILIKE :q)')
             params["q"] = f"%{q_val}%"
@@ -5808,6 +5877,12 @@ def inquiry_inventory_stock_hub(
         if q_val:
             conditions.append('(TRIM(i."ITNIM3") ILIKE :q OR TRIM(i."SERIM3") ILIKE :q OR TRIM(p."TN1PM1") ILIKE :q)')
             params["q"] = f"%{q_val}%"
+        if d_from > 0:
+            conditions.append('COALESCE(i."CDTIM3", 0) >= :d_from')
+            params["d_from"] = d_from
+        if d_to > 0:
+            conditions.append('COALESCE(i."CDTIM3", 0) <= :d_to')
+            params["d_to"] = d_to
         where_clause = " AND ".join(conditions)
 
         sql = text(f"""
@@ -5920,6 +5995,29 @@ def inquiry_inventory_stock_hub(
         if q_val:
             conditions.append(f'(TRIM(m."SER{sfx}") ILIKE :q OR TRIM(m."DCD{sfx}") ILIKE :q OR CAST(m."DNO{sfx}" AS TEXT) ILIKE :q)')
             params["q"] = f"%{q_val}%"
+        if dept_val:
+            conditions.append(f'(TRIM(m."MOV{sfx}") = \'00\' OR TRIM(m."DEP{sfx}") = :dept)')
+            params["dept"] = dept_val
+        if doc_type_val:
+            if doc_type_val == "REC":
+                conditions.append(f'(TRIM(m."MOV{sfx}") = \'00\' OR TRIM(m."MOV{sfx}") LIKE \'1%\' OR TRIM(m."MOV{sfx}") = \'31\' OR TRIM(m."DCD{sfx}") = :doc_type)')
+            elif doc_type_val == "ISS":
+                conditions.append(f'(TRIM(m."MOV{sfx}") = \'00\' OR TRIM(m."MOV{sfx}") IN (\'22\', \'23\', \'24\', \'32\') OR TRIM(m."DCD{sfx}") = :doc_type)')
+            elif doc_type_val == "INV":
+                conditions.append(f'(TRIM(m."MOV{sfx}") = \'00\' OR TRIM(m."MOV{sfx}") = \'21\' OR TRIM(m."DCD{sfx}") = :doc_type)')
+            elif doc_type_val in ("01", "TRN"):
+                conditions.append(f'(TRIM(m."MOV{sfx}") = \'00\' OR TRIM(m."MOV{sfx}") IN (\'01\', \'02\', \'03\', \'04\') OR TRIM(m."DCD{sfx}") = :doc_type)')
+            elif doc_type_val == "31":
+                conditions.append(f'(TRIM(m."MOV{sfx}") = \'00\' OR TRIM(m."MOV{sfx}") IN (\'31\', \'32\') OR TRIM(m."DCD{sfx}") = :doc_type)')
+            else:
+                conditions.append(f'(TRIM(m."MOV{sfx}") = \'00\' OR TRIM(m."MOV{sfx}") = :doc_type OR TRIM(m."DCD{sfx}") = :doc_type)')
+            params["doc_type"] = doc_type_val
+        if d_from > 0:
+            conditions.append(f'(TRIM(m."MOV{sfx}") = \'00\' OR COALESCE(m."IDT{sfx}", 0) >= :d_from)')
+            params["d_from"] = d_from
+        if d_to > 0:
+            conditions.append(f'(TRIM(m."MOV{sfx}") = \'00\' OR COALESCE(m."IDT{sfx}", 0) <= :d_to)')
+            params["d_to"] = d_to
         where_clause = " AND ".join(conditions)
 
         sql = text(f"""
@@ -6094,6 +6192,32 @@ def inquiry_inventory_stock_hub(
         if frm_val:
             conditions.append('UPPER(TRIM(m."SERIM2")) ILIKE :frm')
             params["frm"] = f"%{frm_val}%"
+        if q_val:
+            conditions.append('(TRIM(m."SERIM2") ILIKE :q OR TRIM(m."DCDIM2") ILIKE :q OR CAST(m."DNOIM2" AS TEXT) ILIKE :q)')
+            params["q"] = f"%{q_val}%"
+        if dept_val:
+            conditions.append('(TRIM(m."MOVIM2") = \'00\' OR TRIM(m."DEPIM2") = :dept)')
+            params["dept"] = dept_val
+        if doc_type_val:
+            if doc_type_val == "REC":
+                conditions.append('(TRIM(m."MOVIM2") = \'00\' OR TRIM(m."MOVIM2") LIKE \'1%\' OR TRIM(m."MOVIM2") = \'31\' OR TRIM(m."DCDIM2") = :doc_type)')
+            elif doc_type_val == "ISS":
+                conditions.append('(TRIM(m."MOVIM2") = \'00\' OR TRIM(m."MOVIM2") IN (\'22\', \'23\', \'24\', \'32\') OR TRIM(m."DCDIM2") = :doc_type)')
+            elif doc_type_val == "INV":
+                conditions.append('(TRIM(m."MOVIM2") = \'00\' OR TRIM(m."MOVIM2") = \'21\' OR TRIM(m."DCDIM2") = :doc_type)')
+            elif doc_type_val in ("01", "TRN"):
+                conditions.append('(TRIM(m."MOVIM2") = \'00\' OR TRIM(m."MOVIM2") IN (\'01\', \'02\', \'03\', \'04\') OR TRIM(m."DCDIM2") = :doc_type)')
+            elif doc_type_val == "31":
+                conditions.append('(TRIM(m."MOVIM2") = \'00\' OR TRIM(m."MOVIM2") IN (\'31\', \'32\') OR TRIM(m."DCDIM2") = :doc_type)')
+            else:
+                conditions.append('(TRIM(m."MOVIM2") = \'00\' OR TRIM(m."MOVIM2") = :doc_type OR TRIM(m."DCDIM2") = :doc_type)')
+            params["doc_type"] = doc_type_val
+        if d_from > 0:
+            conditions.append('(TRIM(m."MOVIM2") = \'00\' OR COALESCE(m."IDTIM2", 0) >= :d_from)')
+            params["d_from"] = d_from
+        if d_to > 0:
+            conditions.append('(TRIM(m."MOVIM2") = \'00\' OR COALESCE(m."IDTIM2", 0) <= :d_to)')
+            params["d_to"] = d_to
         where_clause = " AND ".join(conditions)
 
         sql = text(f"""

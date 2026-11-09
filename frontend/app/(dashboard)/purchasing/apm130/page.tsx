@@ -404,6 +404,14 @@ export default function APM130Page() {
     fetchReceipts()
   }, [filterCompany, filterBranch, filterDept, filterDocCode, filterRvStatus, filterDateFrom, filterDateTo])
 
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setPage(1)
+      fetchReceipts()
+    }, 350)
+    return () => clearTimeout(timer)
+  }, [filterSearch])
+
   // ── Fetch Pending POs for Screen 2 ──
   const fetchPendingPOs = async (
     vendor?: string,

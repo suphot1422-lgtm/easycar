@@ -39,7 +39,7 @@ import {
   DialogTitle,
   DialogFooter,
 } from "@/components/ui/dialog"
-import { AS400DatePicker } from "@/components/ui/as400-date-picker"
+import { AS400DatePicker, parseAS400Date } from "@/components/ui/as400-date-picker"
 import { formatCurrency, cn } from "@/lib/utils"
 import { exportReportToExcel } from "@/lib/report-exporter"
 
@@ -198,6 +198,7 @@ export default function PAQ110CPage() {
   const lastSearchedVendorRef = useRef<string>("")
   const lastSearchedProductRef = useRef<string>("")
   const lastSearchedFrameRef = useRef<string>("")
+  const lastSearchedDocNoRef = useRef<string>("")
 
   // ── 4. Data & Pagination States ──
   const [loading, setLoading] = useState(false)
@@ -580,6 +581,45 @@ export default function PAQ110CPage() {
     return { dateFrom, dateTo }
   }
 
+  const handleDateFromChange = (newVal: string) => {
+    setFilterDateFrom(newVal)
+    const parsedFrom = parseAS400Date(newVal)
+    if (parsedFrom) {
+      const mm = String(parsedFrom.month).padStart(2, "0")
+      const yy = parsedFrom.yy
+      setCriteriaMonthYear(`${mm}/${yy}`)
+      const parsedTo = parseAS400Date(filterDateTo)
+      if (
+        parsedTo &&
+        new Date(parsedFrom.year, parsedFrom.month - 1, parsedFrom.day).getTime() >
+          new Date(parsedTo.year, parsedTo.month - 1, parsedTo.day).getTime()
+      ) {
+        const lastDay = new Date(parsedFrom.year, parsedFrom.month, 0).getDate()
+        setFilterDateTo(`${String(lastDay).padStart(2, "0")}/${mm}/${yy}`)
+      }
+    }
+    if (!activeTab) setActiveTab("F3")
+  }
+
+  const handleDateToChange = (newVal: string) => {
+    setFilterDateTo(newVal)
+    const parsedTo = parseAS400Date(newVal)
+    if (parsedTo) {
+      const mm = String(parsedTo.month).padStart(2, "0")
+      const yy = parsedTo.yy
+      const parsedFrom = parseAS400Date(filterDateFrom)
+      if (
+        parsedFrom &&
+        new Date(parsedTo.year, parsedTo.month - 1, parsedTo.day).getTime() <
+          new Date(parsedFrom.year, parsedFrom.month - 1, parsedFrom.day).getTime()
+      ) {
+        setFilterDateFrom(`01/${mm}/${yy}`)
+        setCriteriaMonthYear(`${mm}/${yy}`)
+      }
+    }
+    if (!activeTab) setActiveTab("F3")
+  }
+
   const handleMonthYearSelectChange = (newMM: string, newYY: string) => {
     const cleanMM = newMM.padStart(2, "0")
     const cleanYY = newYY.padStart(2, "0")
@@ -588,6 +628,7 @@ export default function PAQ110CPage() {
     setCriteriaMonthYear(nextMY)
     setFilterDateFrom(dateFrom)
     setFilterDateTo(dateTo)
+    if (!activeTab) setActiveTab("F3")
   }
 
   const handleDrillDownMonth = (monthNo: string | number, explicitTargetTab?: FKeyType) => {
@@ -753,9 +794,9 @@ export default function PAQ110CPage() {
     setCriteriaVendorName(v.vendor_name)
     lastSearchedVendorRef.current = v.vendor_code.trim().toUpperCase()
     setIsVendorModalOpen(false)
-    if (activeTab) {
-      fetchInquiryData(activeTab, { vendorCode: v.vendor_code })
-    }
+    const targetTab = activeTab || "F3"
+    if (!activeTab) setActiveTab(targetTab)
+    fetchInquiryData(targetTab, { vendorCode: v.vendor_code })
   }
 
   const handleLookupVendorByCode = async (code: string, executeSearch = true) => {
@@ -814,9 +855,9 @@ export default function PAQ110CPage() {
     setCriteriaProductName(p.item_name)
     lastSearchedProductRef.current = p.item_code.trim().toUpperCase()
     setIsProductModalOpen(false)
-    if (activeTab) {
-      fetchInquiryData(activeTab, { productCode: p.item_code })
-    }
+    const targetTab = activeTab || "F3"
+    if (!activeTab) setActiveTab(targetTab)
+    fetchInquiryData(targetTab, { productCode: p.item_code })
   }
 
   const handleLookupProductByCode = async (code: string, executeSearch = true) => {
@@ -874,14 +915,13 @@ export default function PAQ110CPage() {
     setCriteriaFrame(c.frame_no)
     lastSearchedFrameRef.current = c.frame_no.trim().toUpperCase()
     setIsChassisModalOpen(false)
-    if (activeTab) {
-      fetchInquiryData(activeTab, { frameNo: c.frame_no })
-    }
+    const targetTab = activeTab || "F4"
+    if (!activeTab) setActiveTab(targetTab)
+    fetchInquiryData(targetTab, { frameNo: c.frame_no })
   }
 
-  // ── Auto-search on typing complete (450ms debounce) for Vendor, Product, and Chassis ──
+  // ── Auto-search on typing complete (450ms debounce) for Vendor, Product, Chassis, and DocNo ──
   useEffect(() => {
-    if (!activeTab) return
     const clean = criteriaProductCode.trim().toUpperCase()
     if (clean === lastSearchedProductRef.current) return
     const timer = setTimeout(() => {
@@ -892,7 +932,6 @@ export default function PAQ110CPage() {
   }, [criteriaProductCode, activeTab])
 
   useEffect(() => {
-    if (!activeTab) return
     const clean = criteriaVendorCode.trim().toUpperCase()
     if (clean === lastSearchedVendorRef.current) return
     const timer = setTimeout(() => {
@@ -903,15 +942,33 @@ export default function PAQ110CPage() {
   }, [criteriaVendorCode, activeTab])
 
   useEffect(() => {
-    if (!activeTab) return
     const clean = criteriaFrame.trim().toUpperCase()
     if (clean === lastSearchedFrameRef.current) return
     const timer = setTimeout(() => {
       lastSearchedFrameRef.current = clean
-      fetchInquiryData(activeTab, { frameNo: clean })
+      const targetTab = activeTab || "F4"
+      if (!activeTab && clean) setActiveTab("F4")
+      if (activeTab || clean) {
+        fetchInquiryData(targetTab, { frameNo: clean })
+      }
     }, 450)
     return () => clearTimeout(timer)
   }, [criteriaFrame, activeTab])
+
+  useEffect(() => {
+    const clean = filterDocNo.trim()
+    if (clean === lastSearchedDocNoRef.current) return
+    const timer = setTimeout(() => {
+      lastSearchedDocNoRef.current = clean
+      const targetTab = activeTab || "F3"
+      if (!activeTab && clean) {
+        setActiveTab("F3")
+      } else if (activeTab) {
+        fetchInquiryData(targetTab, { docNo: clean }, 1)
+      }
+    }, 350)
+    return () => clearTimeout(timer)
+  }, [filterDocNo, activeTab, fetchInquiryData])
 
   // ── 9. Global Keyboard Shortcuts (F1 - F14) ──
   useEffect(() => {
@@ -1823,7 +1880,10 @@ export default function PAQ110CPage() {
               <span className="w-14 font-medium text-slate-600 dark:text-slate-300 text-right shrink-0 text-xs">บริษัท</span>
               <select
                 value={filterCompany}
-                onChange={(e) => setFilterCompany(e.target.value)}
+                onChange={(e) => {
+                  setFilterCompany(e.target.value)
+                  if (!activeTab) setActiveTab("F3")
+                }}
                 className="flex-1 min-w-0 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded px-2 py-1 text-xs text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-blue-500 h-7 truncate"
               >
                 <option value="ALL">ทุกบริษัท (ALL)</option>
@@ -1839,7 +1899,10 @@ export default function PAQ110CPage() {
               <span className="w-12 font-medium text-slate-600 dark:text-slate-300 text-right shrink-0 text-xs">สาขา</span>
               <select
                 value={filterBranch}
-                onChange={(e) => setFilterBranch(e.target.value)}
+                onChange={(e) => {
+                  setFilterBranch(e.target.value)
+                  if (!activeTab) setActiveTab("F3")
+                }}
                 className="flex-1 min-w-0 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded px-2 py-1 text-xs text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-blue-500 h-7 truncate"
               >
                 <option value="ALL">ทุกสาขา (ALL)</option>
@@ -1855,7 +1918,10 @@ export default function PAQ110CPage() {
               <span className="w-12 font-medium text-slate-600 dark:text-slate-300 text-right shrink-0 text-xs">แผนก</span>
               <select
                 value={filterDept}
-                onChange={(e) => setFilterDept(e.target.value)}
+                onChange={(e) => {
+                  setFilterDept(e.target.value)
+                  if (!activeTab) setActiveTab("F3")
+                }}
                 className="flex-1 min-w-0 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded px-2 py-1 text-xs text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-blue-500 h-7 truncate"
               >
                 <option value="ALL">ทุกแผนก (ALL)</option>
@@ -1871,7 +1937,10 @@ export default function PAQ110CPage() {
               <span className="w-20 font-medium text-slate-600 dark:text-slate-300 text-right shrink-0 text-xs">ประเภทเอกสาร</span>
               <select
                 value={filterDocCode}
-                onChange={(e) => setFilterDocCode(e.target.value)}
+                onChange={(e) => {
+                  setFilterDocCode(e.target.value)
+                  if (!activeTab) setActiveTab("F3")
+                }}
                 className="flex-1 min-w-0 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded px-2 py-1 text-xs text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-blue-500 h-7 truncate"
               >
                 <option value="ALL">ทั้งหมด (611 - 614, 251 - 254)</option>
@@ -1893,7 +1962,7 @@ export default function PAQ110CPage() {
               <div className="w-28 shrink-0">
                 <AS400DatePicker
                   value={filterDateFrom}
-                  onChange={setFilterDateFrom}
+                  onChange={handleDateFromChange}
                   className="w-full text-xs h-7"
                 />
               </div>
@@ -1901,7 +1970,7 @@ export default function PAQ110CPage() {
               <div className="w-28 shrink-0">
                 <AS400DatePicker
                   value={filterDateTo}
-                  onChange={setFilterDateTo}
+                  onChange={handleDateToChange}
                   className="w-full text-xs h-7"
                 />
               </div>
