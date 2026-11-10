@@ -1,18 +1,25 @@
 #!/usr/bin/env python3
 """
-AS/400 Blueprint X-Ray Inspector (DSPF + RPG + CL + DB Mapping)
-Usage:
-    python3 scripts/inspect_as400_program.py ARM110
-    python3 scripts/inspect_as400_program.py CRM230
+AS/400 Blueprint X-Ray & 5-Part 100% Full-Read Inspector (CL + DSPF + RPG KLIST + BEGSR Chunks)
 
-Automatically parses:
-1. All active Record Formats (A          R ...) in the DSPF (*S.src), ignoring commented (A*) lines.
-2. Every active Input (B/I) and Output (O) field, length, decimals, row/col coordinates, and screen labels.
-3. All Function Keys (CA01..CF24) and Lookup Subfiles (SFL*).
-4. All F-Spec database tables (Input vs Update/Add) in the RPG (*.src).
-5. All BIKCDE lookup category codes (KCID / CIDCDE = 'XX'), MSG# error codes, and EXFMT screen flows.
-6. Field-to-Column mappings (MOVE / MOVEL / Z-ADD between screen fields and DB columns).
+Solves the <truncated> problem on 5,000-10,000 line RPG files by slicing a program into 5 structured parts:
+  1) CL + DSPF active screens & fields:
+     python3 scripts/inspect_as400_program.py <PROG> --dspf
+  2) F-Spec + KLIST/KFLD + Complete Subroutine Table of Contents (1..N):
+     python3 scripts/inspect_as400_program.py <PROG> --toc
+  3) Read Subroutines by Functional Group (1..5):
+     python3 scripts/inspect_as400_program.py <PROG> --group 1   # 1: MAIN & Screen Flow (MAIN, R001.., RTN001.., INIT*)
+     python3 scripts/inspect_as400_program.py <PROG> --group 2   # 2: Validation & Error Checks (CHK*, EDIT*, VAL*)
+     python3 scripts/inspect_as400_program.py <PROG> --group 3   # 3: Display, Calculation & Lookups (DSP*, SFL*, CAL*, SCH*)
+     python3 scripts/inspect_as400_program.py <PROG> --group 4   # 4: Write, Update & Doc Numbering (UPD*, UP#*, ADD*, GEN*, WRT*, SAV*)
+     python3 scripts/inspect_as400_program.py <PROG> --group 5   # 5: Cancel, Delete & Reverse (RTN*, RET*, CEL*, FLG*, *FLG, DEL*, CAN*)
+  4) Read Subroutines by Index Range (e.g., 1-8, 9-16) to guarantee zero <truncated>:
+     python3 scripts/inspect_as400_program.py <PROG> --range 1-8
+  5) Read specific Subroutines by name (or RPG line range for huge subroutines):
+     python3 scripts/inspect_as400_program.py <PROG> --sr MAIN,CHK01,UPDSF1
+     python3 scripts/inspect_as400_program.py <PROG> --lines 3008-3800
 """
+import argparse
 import glob
 import os
 import re
@@ -21,6 +28,28 @@ from collections import defaultdict
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 AS400_SRC_DIR = os.path.join(BASE_DIR, "as400", "iszlib_source")
+
+GROUP_NAMES = {
+    1: "Group 1 [FLOW]     : คุมการไหลของหน้าจอ (MAIN, R001-R011, RTN001-009, INIT*)",
+    2: "Group 2 [VALIDATE] : ตรวจสอบเงื่อนไขและดัก Error (CHK*, EDIT*, VAL*)",
+    3: "Group 3 [DSP/CALC] : ดึงข้อมูล แสดงผล คำนวณ และค้นหา F4 (DSP*, SFL*, CAL*, SCH*)",
+    4: "Group 4 [SAVE/UPD] : บันทึก แก้ไข และรันเลขเอกสาร (UPD*, ADD*, GEN*, WRT*, SAV*)",
+    5: "Group 5 [CANCEL]   : ยกเลิก ลบ และคืนค่า (RTN*, RET*, CEL*, FLG*, *FLG, DEL*)",
+}
+
+
+def classify_subroutine(sr_name: str) -> int:
+    name = sr_name.upper().strip()
+    # R001..R015 or RTN001..RTN015 are screen flow routines
+    if name == "MAIN" or re.match(r"^(R0\d+|RTN0\d+|MAIN.*|INIT.*|@.*|SCR.*)$", name):
+        return 1
+    if re.match(r"^(CHK.*|EDIT.*|VAL.*|ERR.*)$", name):
+        return 2
+    if re.match(r"^(UPD.*|UP#.*|ADD.*|GEN.*|WRT.*|SAV.*|INS.*|MOV.*|RUN.*|NB.*)$", name):
+        return 4
+    if re.match(r"^(RTN.*|RET.*|CEL.*|FLG.*|.*FLG|DEL.*|CAN.*|REV.*|CLS.*)$", name):
+        return 5
+    return 3
 
 
 def find_source_files(prog_name: str):
@@ -40,6 +69,21 @@ def find_source_files(prog_name: str):
     return files
 
 
+def parse_cl(cl_path: str):
+    with open(cl_path, "r", encoding="utf-8", errors="replace") as f:
+        lines = f.readlines()
+    active_lines = []
+    for idx, raw_line in enumerate(lines, start=1):
+        line = raw_line.rstrip("\r\n")
+        stripped = line.strip()
+        if not stripped:
+            continue
+        if stripped.startswith("/*") and stripped.endswith("*/"):
+            continue
+        active_lines.append((idx, line))
+    return active_lines
+
+
 def parse_dspf(dspf_path: str):
     with open(dspf_path, "r", encoding="utf-8", errors="replace") as f:
         lines = f.readlines()
@@ -52,21 +96,18 @@ def parse_dspf(dspf_path: str):
         line = raw_line.rstrip("\r\n")
         if len(line) < 7:
             continue
-        # Column 6 is 'A' for DDS, Column 7 is '*' for comments
         if line[5] == "A" and line[6] == "*":
             continue
         if line[5] != "A":
             continue
 
         content = line[6:]
-        # Check Function Keys CAxx / CFxx
         fk_match = re.search(r"\bC[AF](\d{2})\((?:\d{2}\s+)?'([^']*)'\)", content)
         if not fk_match:
             fk_match = re.search(r"\bC[AF](\d{2})\b", content)
         if fk_match:
             fkeys.add(f"F{int(fk_match.group(1))}")
 
-        # Record format: A          R FMTNAME
         rec_match = re.match(r"^\s*R\s+([A-Z0-9#@$]+)", content)
         if rec_match:
             current_fmt = {
@@ -84,15 +125,6 @@ def parse_dspf(dspf_path: str):
         if re.search(r"\bSFL\b", content):
             current_fmt["is_sfl"] = True
 
-        # Parse named field: columns 19-28 (in 1-based DDS) -> content[12:22]
-        # Standard DDS:
-        # col 19-28: Name (content[12:22])
-        # col 30-34: Length (content[23:28])
-        # col 35: Data Type (content[28:29])
-        # col 36-37: Decimal positions (content[29:31])
-        # col 38: Usage B/I/O/H (content[31:32])
-        # col 39-41: Line (content[32:35])
-        # col 42-44: Pos (content[35:38])
         if len(content) >= 38:
             name = content[12:22].strip()
             length = content[23:28].strip()
@@ -115,7 +147,6 @@ def parse_dspf(dspf_path: str):
                     "keywords": rest,
                 })
             elif not name and row_str.isdigit() and col_str.isdigit():
-                # Constant text label on screen
                 txt_match = re.search(r"'([^']+)'", rest)
                 if txt_match:
                     current_fmt["labels"].append({
@@ -133,13 +164,19 @@ def parse_rpg(rpg_path: str):
 
     tables = []
     exfmts = []
-    subroutines = []
+    klists = []
+    current_klist = None
     bikcde_cids = set()
     msg_codes = set()
     field_mappings = defaultdict(set)
-    last_kcid_literal = None
 
-    for raw_line in lines:
+    sr_blocks = []
+    main_c_lines = []
+    all_active_lines = []
+    first_begsr_seen = False
+    current_sr = None
+
+    for idx, raw_line in enumerate(lines, start=1):
         line = raw_line.rstrip("\r\n")
         if len(line) < 7:
             continue
@@ -148,20 +185,55 @@ def parse_rpg(rpg_path: str):
         if comment == "*":
             continue
 
+        all_active_lines.append((idx, line[5:]))
+
         # F-Spec: File definitions
         if spec == "F":
             f_content = line[6:]
             t_match = re.match(r"^\s*([A-Z0-9]+)\s+([IUF]+)", f_content)
             if t_match:
-                tables.append((t_match.group(1), t_match.group(2)))
+                tables.append((t_match.group(1), t_match.group(2), idx, line[5:]))
 
         # C-Spec: Calculations
         elif spec == "C":
             c_content = line[6:]
-            # Subroutine BEGSR
-            sr_match = re.search(r"^\s*([A-Z0-9#@$]+)\s+BEGSR", c_content)
-            if sr_match:
-                subroutines.append(sr_match.group(1))
+
+            # Check KLIST / KFLD
+            kl_match = re.search(r"^\s*([A-Z0-9#@$]+)\s+KLIST\b", c_content)
+            if kl_match:
+                current_klist = {"name": kl_match.group(1), "line": idx, "kflds": []}
+                klists.append(current_klist)
+            else:
+                kf_match = re.search(r"\bKFLD\s+([A-Z0-9#@$]+)", c_content)
+                if kf_match and current_klist is not None:
+                    current_klist["kflds"].append(kf_match.group(1))
+                elif re.search(
+                    r"\b(CHAIN|SETLL|READE|BEGSR|EXSR|MOVEL|MOVE|Z-ADD)\b", c_content
+                ):
+                    current_klist = None
+
+            # Subroutine BEGSR / ENDSR tracking
+            begsr_match = re.search(r"^\s*([A-Z0-9#@$]+)\s+BEGSR\b", c_content)
+            endsr_match = re.search(r"\bENDSR\b", c_content)
+
+            if begsr_match:
+                first_begsr_seen = True
+                sr_name = begsr_match.group(1)
+                current_sr = {
+                    "name": sr_name,
+                    "start_line": idx,
+                    "end_line": idx,
+                    "group": classify_subroutine(sr_name),
+                    "lines": [(idx, line[5:])],
+                }
+                sr_blocks.append(current_sr)
+            elif current_sr is not None:
+                current_sr["lines"].append((idx, line[5:]))
+                current_sr["end_line"] = idx
+                if endsr_match:
+                    current_sr = None
+            elif not first_begsr_seen:
+                main_c_lines.append((idx, line[5:]))
 
             # EXFMT
             ex_match = re.search(r"\bEXFMT\s+([A-Z0-9#@$]+)", c_content)
@@ -169,7 +241,9 @@ def parse_rpg(rpg_path: str):
                 exfmts.append(ex_match.group(1))
 
             # BIKCDE category code: MOVE/MOVEL 'XX' KCID or CIDCDE
-            cid_match = re.search(r"MOVE[L]?\s+'([A-Z0-9]{2})'\s+(?:KCID|CIDCDE|WK#CID)", c_content)
+            cid_match = re.search(
+                r"MOVE[L]?\s+'([A-Z0-9]{2})'\s+(?:KCID|CIDCDE|WK#CID)", c_content
+            )
             if cid_match:
                 bikcde_cids.add(cid_match.group(1))
 
@@ -186,84 +260,263 @@ def parse_rpg(rpg_path: str):
             if mv_match:
                 src, dst = mv_match.group(1), mv_match.group(2)
                 if ("#" in src or "@" in src) and not ("#" in dst or "@" in dst):
-                    field_mappings[src].add(f"-> {dst}")
+                    field_mappings[src].add(f"->{dst}")
                 elif ("#" in dst or "@" in dst) and not ("#" in src or "@" in src):
-                    field_mappings[dst].add(f"<- {src}")
+                    field_mappings[dst].add(f"<-{src}")
+
+    all_blocks = []
+    if main_c_lines:
+        all_blocks.append({
+            "name": "MAIN",
+            "start_line": main_c_lines[0][0],
+            "end_line": main_c_lines[-1][0],
+            "group": 1,
+            "lines": main_c_lines,
+        })
+    all_blocks.extend(sr_blocks)
+
+    for i, blk in enumerate(all_blocks, start=1):
+        blk["index"] = i
 
     return {
+        "total_lines": len(lines),
+        "all_active_lines": all_active_lines,
         "tables": tables,
+        "klists": klists,
         "exfmts": exfmts,
-        "subroutines": subroutines,
+        "sr_blocks": all_blocks,
         "bikcde_cids": sorted(bikcde_cids),
         "msg_codes": sorted(msg_codes),
         "field_mappings": field_mappings,
     }
 
 
-def main():
-    if len(sys.argv) < 2:
-        print("Usage: python3 scripts/inspect_as400_program.py <PROGRAM_NAME>")
-        sys.exit(1)
+def summarize_sr_ops(lines):
+    tables_touched = set()
+    msgs = set()
+    for _, text in lines:
+        c = text[1:] if len(text) > 1 else text
+        for op in ("EXFMT", "WRITE", "UPDAT", "DELET"):
+            m = re.search(rf"\b{op}\s+([A-Z0-9#@$]+)", c)
+            if m:
+                tables_touched.add(f"{op}:{m.group(1)}")
+        mm = re.search(r"MOVE[L]?\s+'(\d{4})'\s+MSG#", c)
+        if mm:
+            msgs.add(f"M:{mm.group(1)}")
+    summary_parts = sorted(tables_touched)[:4] + sorted(msgs)[:4]
+    return ",".join(summary_parts)
 
-    prog = sys.argv[1].upper()
-    files = find_source_files(prog)
-    print(f"================================================================================")
-    print(f"🔍 AS/400 BLUEPRINT X-RAY REPORT FOR: {prog}")
-    print(f"================================================================================")
-    print(f"  RPG Source : {files['rpg'] or 'NOT FOUND'}")
-    print(f"  DSPF Source: {files['dspf'] or 'NOT FOUND'}")
-    print(f"  CL Source  : {files['cl'] or 'NOT FOUND'}")
-    if files["other"]:
-        print(f"  Other Files: {', '.join(os.path.basename(p) for p in files['other'])}")
-    print()
 
-    rpg_info = {"field_mappings": {}}
+def print_sr_blocks(blocks, prog: str):
+    if not blocks:
+        print("No matching subroutines found.")
+        return
+    for blk in blocks:
+        print("=" * 80)
+        print(
+            f"📌 [{prog}] SR #{blk['index']:02d}: {blk['name']} "
+            f"(L{blk['start_line']}..{blk['end_line']} | {len(blk['lines'])} lines | Grp {blk['group']})"
+        )
+        print("=" * 80)
+        for line_no, code in blk["lines"]:
+            print(f"{line_no:5d}: {code}")
+        print()
+
+
+def print_toc_section(prog: str, files: dict, rpg_info: dict):
+    print("=" * 80)
+    print(f"🔍 AS/400 5-PART BLUEPRINT TOC FOR: {prog} (RPG: {rpg_info['total_lines']} lines)")
+    print("=" * 80)
+
+    if files["cl"]:
+        cl_lines = parse_cl(files["cl"])
+        print(f"📜 PART 1A. CL ACTIVE COMMANDS ({len(cl_lines)} lines):")
+        for lno, ltxt in cl_lines:
+            print(f"  {lno:4d}: {ltxt}")
+        print()
+
     if files["rpg"]:
-        rpg_info = parse_rpg(files["rpg"])
-        print("📂 1. DATABASE TABLES & FILES (F-SPEC):")
-        for tbl, mode in rpg_info["tables"]:
+        print("📂 PART 2A. DATABASE TABLES (F-SPEC):")
+        for tbl, mode, lno, _ in rpg_info["tables"]:
             role = "UPDATE/WRITE (U)" if "U" in mode or "O" in mode else "READ-ONLY (I)"
-            print(f"   - {tbl:<12} : {role}")
-        print()
-        print(f"🔄 2. SCREEN FLOW (EXFMT ORDER): {' -> '.join(rpg_info['exfmts'])}")
-        print(f"🗂️  3. BIKCDE LOOKUP CATEGORIES : {', '.join(rpg_info['bikcde_cids']) or 'None'}")
-        print(f"⚠️  4. VALIDATION MSG# CODES    : {', '.join(rpg_info['msg_codes']) or 'None'}")
-        print(f"⚙️  5. SUBROUTINES              : {', '.join(rpg_info['subroutines'])}")
+            print(f"  L{lno:<4d} {tbl:<10} : {role}")
         print()
 
-    if files["dspf"]:
-        formats, fkeys = parse_dspf(files["dspf"])
-        print(f"⌨️  6. ACTIVE FUNCTION KEYS     : {', '.join(fkeys)}")
+        print(f"🔑 PART 2B. ALL KLIST & KFLD ({len(rpg_info['klists'])} KLISTs):")
+        for kl in rpg_info["klists"]:
+            kfld_str = " + ".join(kl["kflds"]) if kl["kflds"] else "(no KFLD)"
+            print(f"  L{kl['line']:<4d} {kl['name']:<8} => {kfld_str}")
         print()
-        print("🖥️  7. DSPF RECORD FORMATS & ACTIVE FIELDS (EXCLUDING A* COMMENTS):")
-        for fmt in formats:
-            active_fields = [f for f in fmt["fields"] if f["usage"] in ("B", "I", "O")]
-            if not active_fields and not fmt["labels"]:
-                continue
-            sfl_tag = " [SUBFILE]" if fmt["is_sfl"] else ""
-            print(f"\n  ┌── Record Format: {fmt['name']}{sfl_tag} ({len(active_fields)} fields) ──")
-            for fld in active_fields:
-                # Find nearest label on the same row to the left
-                same_row_labels = [
-                    lb["text"]
-                    for lb in fmt["labels"]
-                    if lb["row"] == fld["row"] and lb["col"] < fld["col"]
-                ]
-                nearest_label = same_row_labels[-1] if same_row_labels else ""
-                maps = ", ".join(sorted(rpg_info["field_mappings"].get(fld["name"], [])))
-                dec_str = f",{fld['dec']}" if fld["dec"] else ""
-                len_type = f"{fld['length']}{fld['dtype']}{dec_str}"
-                usage_badge = (
-                    "INPUT/BOTH (B)"
-                    if fld["usage"] in ("B", "I")
-                    else "DISPLAY (O)   "
-                )
+
+        print(f"🔄 EXFMT FLOW : {' -> '.join(rpg_info['exfmts'])}")
+        print(f"🗂️  BIKCDE CID : {', '.join(rpg_info['bikcde_cids']) or 'None'}")
+        print(f"⚠️  MSG# CODES : {', '.join(rpg_info['msg_codes']) or 'None'}")
+        print()
+
+        total_sr = len(rpg_info["sr_blocks"])
+        print(f"📑 PART 3. SUBROUTINE TOC (1..{total_sr} of {total_sr} Subroutines):")
+        for grp_id in range(1, 6):
+            grp_blocks = [b for b in rpg_info["sr_blocks"] if b["group"] == grp_id]
+            print(f"\n  [{GROUP_NAMES[grp_id]}] ({len(grp_blocks)} SRs)")
+            for b in grp_blocks:
+                ops_info = summarize_sr_ops(b["lines"])
+                ops_suffix = f" | {ops_info}" if ops_info else ""
                 print(
-                    f"  │  Row {fld['row']:02d} Col {fld['col']:02d} | {fld['name']:<10} | {usage_badge} | Len: {len_type:<6} | Label: {nearest_label:<22} | RPG Map: {maps}"
+                    f"   #{b['index']:02d} {b['name']:<8} L{b['start_line']:4d}-{b['end_line']:4d} ({len(b['lines']):3d}L){ops_suffix}"
                 )
-            print("  └──────────────────────────────────────────────────────────────────────────")
+        print()
+        print("💡 COMMANDS TO READ 100% WITHOUT <truncated>:")
+        print(f"  • DSPF Screens & Fields : python3 scripts/inspect_as400_program.py {prog} --dspf")
+        print(f"  • Read by Group (1..5)  : python3 scripts/inspect_as400_program.py {prog} --group 1")
+        print(f"  • Read by Index Range   : python3 scripts/inspect_as400_program.py {prog} --range 1-8")
+        print(f"  • Read Specific SRs     : python3 scripts/inspect_as400_program.py {prog} --sr MAIN,CHK01")
+        print(f"  • Read RPG Line Range   : python3 scripts/inspect_as400_program.py {prog} --lines 1-500")
+        print()
+
+
+def print_dspf_section(prog: str, files: dict, rpg_info: dict):
+    if not files["dspf"]:
+        print(f"No DSPF found for {prog}")
+        return
+    formats, fkeys = parse_dspf(files["dspf"])
+    print("=" * 80)
+    print(f"🖥️  PART 1B. DSPF RECORD FORMATS & FIELDS FOR: {prog}")
+    print(f"⌨️  ACTIVE FUNCTION KEYS: {', '.join(fkeys)}")
+    print("=" * 80)
+    for fmt in formats:
+        active_fields = [f for f in fmt["fields"] if f["usage"] in ("B", "I", "O")]
+        if not active_fields and not fmt["labels"]:
+            continue
+        sfl_tag = " [SUBFILE]" if fmt["is_sfl"] else ""
+        print(f"\n┌── Format: {fmt['name']}{sfl_tag} ({len(active_fields)} fields) ──")
+        for fld in active_fields:
+            same_row_labels = [
+                lb["text"]
+                for lb in fmt["labels"]
+                if lb["row"] == fld["row"] and lb["col"] < fld["col"]
+            ]
+            nearest_label = same_row_labels[-1] if same_row_labels else ""
+            maps = ",".join(sorted(rpg_info["field_mappings"].get(fld["name"], [])))
+            dec_str = f",{fld['dec']}" if fld["dec"] else ""
+            len_type = f"{fld['length']}{fld['dtype']}{dec_str}"
+            usage_badge = "B" if fld["usage"] in ("B", "I") else "O"
+            print(
+                f"│ R{fld['row']:02d}C{fld['col']:02d} | {fld['name']:<8} | {usage_badge} | {len_type:<5} | {nearest_label:<20} | {maps}"
+            )
+        print("└" + "─" * 72)
+
+
+def main():
+    parser = argparse.ArgumentParser(
+        description="AS/400 Blueprint X-Ray & 5-Part 100% Full-Read Inspector"
+    )
+    parser.add_argument("program", help="Program code, e.g. ARM110, CRM230, APM110")
+    parser.add_argument(
+        "--toc",
+        action="store_true",
+        help="Show 5-Part Table of Contents (CL, F-Spec, KLIST/KFLD, and numbered BEGSR TOC)",
+    )
+    parser.add_argument(
+        "--dspf",
+        action="store_true",
+        help="Show DSPF Record Formats, Function Keys, and Active Fields with RPG mappings",
+    )
+    parser.add_argument(
+        "--sr",
+        type=str,
+        help="Comma-separated subroutine names to print in full (e.g. MAIN,CHK01,UPDSF1)",
+    )
+    parser.add_argument(
+        "--group",
+        type=str,
+        help="Print all subroutines in functional group 1, 2, 3, 4, 5, or 'all'",
+    )
+    parser.add_argument(
+        "--range",
+        type=str,
+        help="Print subroutines by 1-based index range, e.g. 1-8 or 9-16",
+    )
+    parser.add_argument(
+        "--lines",
+        type=str,
+        help="Print active non-comment RPG lines in line range, e.g. 3008-3800",
+    )
+
+    args = parser.parse_args()
+    prog = args.program.upper()
+    files = find_source_files(prog)
+
+    rpg_info = (
+        parse_rpg(files["rpg"])
+        if files["rpg"]
+        else {
+            "total_lines": 0,
+            "all_active_lines": [],
+            "tables": [],
+            "klists": [],
+            "exfmts": [],
+            "sr_blocks": [],
+            "bikcde_cids": [],
+            "msg_codes": [],
+            "field_mappings": {},
+        }
+    )
+
+    if args.lines:
+        m = re.match(r"^(\d+)-(\d+)$", args.lines.strip())
+        if not m:
+            print("Invalid --lines format. Use e.g. --lines 3008-3800")
+            sys.exit(1)
+        start_ln, end_ln = int(m.group(1)), int(m.group(2))
+        print(f"📌 [{prog}] ACTIVE RPG LINES {start_ln}..{end_ln}:")
+        print("=" * 80)
+        for line_no, code in rpg_info["all_active_lines"]:
+            if start_ln <= line_no <= end_ln:
+                print(f"{line_no:5d}: {code}")
+        return
+
+    if args.sr:
+        wanted = [s.strip().upper() for s in args.sr.split(",") if s.strip()]
+        blocks = [b for b in rpg_info["sr_blocks"] if b["name"].upper() in wanted]
+        print_sr_blocks(blocks, prog)
+        return
+
+    if args.group:
+        if args.group.lower() == "all":
+            print_sr_blocks(rpg_info["sr_blocks"], prog)
+            return
+        grp_id = int(args.group)
+        print(f"🔍 {GROUP_NAMES.get(grp_id, f'Group {grp_id}')}")
+        blocks = [b for b in rpg_info["sr_blocks"] if b["group"] == grp_id]
+        print_sr_blocks(blocks, prog)
+        return
+
+    if args.range:
+        m = re.match(r"^(\d+)-(\d+)$", args.range.strip())
+        if not m:
+            print("Invalid --range format. Use e.g. --range 1-8")
+            sys.exit(1)
+        start_idx, end_idx = int(m.group(1)), int(m.group(2))
+        blocks = [
+            b
+            for b in rpg_info["sr_blocks"]
+            if start_idx <= b["index"] <= end_idx
+        ]
+        print_sr_blocks(blocks, prog)
+        return
+
+    if args.dspf:
+        print_dspf_section(prog, files, rpg_info)
+        return
+
+    if args.toc:
+        print_toc_section(prog, files, rpg_info)
+        return
+
+    # Default mode: Print both TOC and DSPF
+    print_toc_section(prog, files, rpg_info)
+    print_dspf_section(prog, files, rpg_info)
 
 
 if __name__ == "__main__":
     main()
-

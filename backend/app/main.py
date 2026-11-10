@@ -103,6 +103,69 @@ async def lifespan(app: FastAPI):
     # Auto-seed BIKCM3 (Company Master) + BIKOM3 (AP Payments) if not yet in DB
     seed_missing_tables(engine)
 
+    # Self-heal BIKOM3 / BIKOT3 where cancelled receipts (STSOM4 = 'I') caused QR1 > QO1 or left PRCOM3 = 'P'
+    try:
+        with engine.begin() as conn:
+            conn.execute(text("""
+                UPDATE iszdta."BIKOM3"
+                SET "QR1OM3" = "QO1OM3",
+                    "QR2OM3" = COALESCE("QO2OM3", 0),
+                    "STSOM3" = COALESCE(NULLIF(TRIM("STSOM3"), ''), 'A'),
+                    "PRCOM3" = 'U'
+                WHERE COALESCE("QR1OM3", 0) > COALESCE("QO1OM3", 0)
+                   OR COALESCE("QR2OM3", 0) > COALESCE("QO2OM3", 0)
+            """))
+            conn.execute(text("""
+                UPDATE iszdta."BIKOT3"
+                SET "QR1OT3" = "QO1OT3",
+                    "QR2OT3" = COALESCE("QO2OT3", 0)
+                WHERE COALESCE("QR1OT3", 0) > COALESCE("QO1OT3", 0)
+                   OR COALESCE("QR2OT3", 0) > COALESCE("QO2OT3", 0)
+            """))
+            conn.execute(text("""
+                UPDATE iszdta."BIKOM3" m3
+                SET "PRCOM3" = 'U',
+                    "QR1OM3" = COALESCE(m3."QO1OM3", 0),
+                    "QR2OM3" = COALESCE(m3."QO2OM3", 0)
+                WHERE EXISTS (
+                    SELECT 1 FROM iszdta."BIKOM4" m4
+                    WHERE m4."RDNOM4" = m3."ORDOM3"
+                      AND COALESCE(m4."RSEOM4", 1) = COALESCE(m3."SEQOM3", 1)
+                      AND TRIM(m4."CMPOM4") = TRIM(m3."CMPOM3")
+                      AND TRIM(m4."STSOM4") = 'I'
+                )
+                AND NOT EXISTS (
+                    SELECT 1 FROM iszdta."BIKOM4" m4a
+                    WHERE m4a."RDNOM4" = m3."ORDOM3"
+                      AND COALESCE(m4a."RSEOM4", 1) = COALESCE(m3."SEQOM3", 1)
+                      AND TRIM(m4a."CMPOM4") = TRIM(m3."CMPOM3")
+                      AND COALESCE(TRIM(m4a."STSOM4"), 'A') NOT IN ('I', 'C')
+                )
+                AND (COALESCE(m3."QR1OM3", 0) != COALESCE(m3."QO1OM3", 0) OR TRIM(COALESCE(m3."PRCOM3", '')) = 'P')
+            """))
+            conn.execute(text("""
+                UPDATE iszdta."BIKOT3" ot3
+                SET "QR1OT3" = COALESCE(ot3."QO1OT3", 0),
+                    "QR2OT3" = COALESCE(ot3."QO2OT3", 0)
+                WHERE EXISTS (
+                    SELECT 1 FROM iszdta."BIKOM4" m4
+                    WHERE m4."RDNOM4" = ot3."ORDOT3"
+                      AND COALESCE(m4."RSEOM4", 1) = COALESCE(ot3."SEQOT3", 1)
+                      AND TRIM(m4."CMPOM4") = TRIM(ot3."CMPOT3")
+                      AND TRIM(m4."STSOM4") = 'I'
+                )
+                AND NOT EXISTS (
+                    SELECT 1 FROM iszdta."BIKOM4" m4a
+                    WHERE m4a."RDNOM4" = ot3."ORDOT3"
+                      AND COALESCE(m4a."RSEOM4", 1) = COALESCE(ot3."SEQOT3", 1)
+                      AND TRIM(m4a."CMPOM4") = TRIM(ot3."CMPOT3")
+                      AND COALESCE(TRIM(m4a."STSOM4"), 'A') NOT IN ('I', 'C')
+                )
+                AND COALESCE(ot3."QR1OT3", 0) != COALESCE(ot3."QO1OT3", 0)
+            """))
+    except Exception as heal_err:
+        logger.warning(f"Startup PO balance heal skipped: {heal_err}")
+
     yield
 
 

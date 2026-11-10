@@ -1420,8 +1420,8 @@ export default function APQ110CPage() {
           it.row_type === "ORD" ? (it.qty2 > 0 ? it.qty2 : "-") : "-",
           it.row_type === "REC" ? (it.received_qty ?? it.received_qty1 ?? "-") : "-",
           it.row_type === "REC" ? (it.received_qty2 > 0 ? it.received_qty2 : "-") : "-",
-          it.row_type === "REC" ? (it.balance_qty ?? it.balance_qty1 ?? 0) : "-",
-          it.row_type === "REC" ? (it.balance_qty2 !== null && it.balance_qty2 !== undefined && it.balance_qty2 > 0 ? it.balance_qty2 : "-") : "-",
+          (it.balance_qty !== null && it.balance_qty !== undefined) ? it.balance_qty : (it.balance_qty1 !== null && it.balance_qty1 !== undefined ? it.balance_qty1 : "-"),
+          (it.balance_qty2 !== null && it.balance_qty2 !== undefined && it.balance_qty2 > 0) ? it.balance_qty2 : "-",
           it.unit_price || 0
         ]),
         summary: { "จำนวนรายการทั้งหมด": `${poStatementList.length} รายการ` }
@@ -2425,12 +2425,16 @@ export default function APQ110CPage() {
 
                             {/* 11. คงเหลือ #1 */}
                             <TableCell className="text-right font-bold text-blue-700 dark:text-blue-400">
-                              {isRec ? (it.balance_qty !== null && it.balance_qty !== undefined ? it.balance_qty : (it.balance_qty1 !== null ? it.balance_qty1 : 0)) : <span className="text-slate-400 font-sans font-normal">-</span>}
+                              {(it.balance_qty !== null && it.balance_qty !== undefined)
+                                ? it.balance_qty
+                                : (it.balance_qty1 !== null && it.balance_qty1 !== undefined ? it.balance_qty1 : <span className="text-slate-400 font-sans font-normal">-</span>)}
                             </TableCell>
 
                             {/* 12. คงเหลือ #2 */}
                             <TableCell className="text-right font-bold text-blue-700 dark:text-blue-400">
-                              {isRec ? (it.balance_qty2 !== null && it.balance_qty2 !== undefined && it.balance_qty2 > 0 ? it.balance_qty2 : "-") : <span className="text-slate-400 font-sans font-normal">-</span>}
+                              {(it.balance_qty2 !== null && it.balance_qty2 !== undefined && it.balance_qty2 > 0)
+                                ? it.balance_qty2
+                                : <span className="text-slate-400 font-sans font-normal">-</span>}
                             </TableCell>
 
                             {/* 13. ราคาต่อหน่วย */}

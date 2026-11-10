@@ -817,6 +817,7 @@ def get_po_outstanding(
              AND om3."DCDOM3" = ot3."DCDOT3"
              AND om3."ORDOM3" = ot3."ORDOT3"
              AND om3."SEQOM3" = ot3."SEQOT3"
+            WHERE COALESCE(NULLIF(TRIM(om3."STSOM3"), ''), NULLIF(TRIM(ot3."STSOT3"), ''), 'A') NOT IN ('I', 'C')
         ),
         rec_summary AS (
             SELECT 
@@ -828,7 +829,7 @@ def get_po_outstanding(
                 SUM(COALESCE(m4."QR1OM4", 0)) AS tot_rec1,
                 SUM(COALESCE(m4."QR2OM4", 0)) AS tot_rec2
             FROM iszdta."BIKOM4" m4
-            WHERE COALESCE(TRIM(m4."STSOM4"), '') != 'C'
+            WHERE COALESCE(TRIM(m4."STSOM4"), 'A') NOT IN ('I', 'C')
             GROUP BY TRIM(m4."CMPOM4"), TRIM(m4."BRNOM4"), TRIM(m4."RDCOM4"), m4."RDNOM4", m4."RSEOM4"
         ),
         po_items AS (
@@ -1041,6 +1042,7 @@ def get_po_statement(
              AND om3."DCDOM3" = ot3."DCDOT3"
              AND om3."ORDOM3" = ot3."ORDOT3"
              AND om3."SEQOM3" = ot3."SEQOT3"
+            WHERE COALESCE(NULLIF(TRIM(om3."STSOM3"), ''), NULLIF(TRIM(ot3."STSOT3"), ''), 'A') NOT IN ('I', 'C')
         )
         SELECT 
             item.doc_code,
@@ -1115,6 +1117,7 @@ def get_po_statement(
                 WHERE TRIM("NT1OM5") != ''
             ) om5 ON om5.fpd = TRIM(m4."PRDOM4")
             WHERE m4."RDNOM4" IN :po_nos
+              AND COALESCE(TRIM(m4."STSOM4"), 'A') NOT IN ('I', 'C')
             ORDER BY m4."RDNOM4" ASC, m4."RSEOM4" ASC, m4."DODOM4" ASC, m4."DNOOM4" ASC
         """).bindparams(bindparam("po_nos", expanding=True))
         rec_rows = [dict(r) for r in db.execute(sql_rec, {"po_nos": po_nos}).mappings().fetchall()]
@@ -1134,7 +1137,7 @@ def get_po_statement(
         p_display = f"{p_code} - {p_name}" if (p_name and p_name != p_code) else p_code
 
         # 1. แถวใบสั่งซื้อ (ORD)
-        items.append({
+        ord_row = {
             "row_type": "ORD",
             "doc_label": "ใบสั่งซื้อ",
             "account_type": po["account_type"],
@@ -1163,7 +1166,8 @@ def get_po_statement(
             "received_qty2": None,
             "balance_qty1": None,
             "balance_qty2": None,
-        })
+        }
+        items.append(ord_row)
 
         # Match receipts for this specific PO item strictly using AS/400 relationship:
         # m4.RDNOM4 == m3.ORDOM3 and m4.RSEOM4 == m3.SEQOM3 (with product and serial verification)
@@ -1209,6 +1213,11 @@ def get_po_statement(
 
         running_bal = ordered_qty
         running_bal2 = float(po.get("qty2") or 0)
+        if not matching_recs:
+            # Per AS/400 APQ110 MVE4L3/MVE4L1 (*IN99 = '0'): when no active receipt exists, show full pending balance on the ORD row
+            ord_row["balance_qty"] = ordered_qty
+            ord_row["balance_qty1"] = int(ordered_qty)
+            ord_row["balance_qty2"] = int(running_bal2) if running_bal2 > 0 else None
         for rec in matching_recs:
             inv = rec.get("invoice_no") or ""
             rec_qty = float(rec["qty1"])

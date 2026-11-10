@@ -2292,8 +2292,8 @@ def get_apm130_receipt_detail(
             COALESCE(m4."QR1OM4", 0) AS received_qty1,
             COALESCE(m4."QR2OM4", 0) AS received_qty2,
             GREATEST(0, COALESCE(m4."QO1OM4", 0) - COALESCE(m4."QR1OM4", 0)) AS balance_qty,
-            COALESCE(m3."QR1OM3", 0) + COALESCE(m4."QR1OM4", 0) AS balance_qty1,
-            COALESCE(m3."QR2OM3", 0) + COALESCE(m4."QR2OM4", 0) AS balance_qty2,
+            CASE WHEN COALESCE(TRIM(m4."STSOM4"), 'A') = 'I' THEN COALESCE(m3."QR1OM3", 0) ELSE COALESCE(m3."QR1OM3", 0) + COALESCE(m4."QR1OM4", 0) END AS balance_qty1,
+            CASE WHEN COALESCE(TRIM(m4."STSOM4"), 'A') = 'I' THEN COALESCE(m3."QR2OM3", 0) ELSE COALESCE(m3."QR2OM3", 0) + COALESCE(m4."QR2OM4", 0) END AS balance_qty2,
             COALESCE(m4."UC1OM4", 0) AS unit_cost,
             COALESCE(m4."UC1OM4", 0) AS unit_cost1,
             COALESCE(m4."UC2OM4", 0) AS unit_cost2,
@@ -2859,7 +2859,7 @@ def _reverse_im1_for_receipt(
         FROM iszdta."BIKYM1"
         WHERE TRIM("CMPYM1") = :cmp
           AND TRIM("DCDYM1") = '602'
-          AND TRIM(COALESCE("INVYM1", '')) IN (:dno_str, :dno_pad)
+          AND TRIM(COALESCE(CAST("INVYM1" AS TEXT), '')) IN (:dno_str, :dno_pad)
           AND COALESCE(TRIM("STSYM1"), 'A') = 'A'
         LIMIT 1
     """), {"cmp": cmp_val, "dno_str": dno_str, "dno_pad": dno_pad}).mappings().first()
@@ -3649,7 +3649,7 @@ def _sync_pt1_and_ym1(
         WHERE TRIM("CMPYM1") = :cmp
           AND TRIM("DCDYM1") = '602'
           AND (
-              TRIM(COALESCE("INVYM1", '')) IN (:dno_str, :dno_pad)
+              TRIM(COALESCE(CAST("INVYM1" AS TEXT), '')) IN (:dno_str, :dno_pad)
               OR (TRIM("VNOYM1") = :vno AND TRIM("DNOYM1") = :dno AND COALESCE(TRIM("STSYM1"), 'A') = 'I')
           )
     """), {"cmp": cmp_val, "vno": vno_val, "dno": rno_val, "dno_str": dno_str, "dno_pad": dno_pad})
@@ -3811,13 +3811,13 @@ def create_apm130_receipt(req: APM130ReceiptCreate, db: Session = Depends(get_db
         )
     """)
 
-    # Update remaining balance on BIKOM3
+    # Update remaining balance on BIKOM3 (AS/400 UPDOM3 lines 6759-6769: QR1=0 & QR2=0 -> PRCOM3='P', else 'U')
     sql_upd_om3 = text("""
         UPDATE iszdta."BIKOM3"
         SET 
             "QR1OM3" = GREATEST(0, COALESCE("QR1OM3", "QO1OM3", 0) - :rec_qty1),
             "QR2OM3" = GREATEST(0, COALESCE("QR2OM3", "QO2OM3", 0) - :rec_qty2),
-            "PRCOM3" = (CASE WHEN (GREATEST(0, COALESCE("QR1OM3", "QO1OM3", 0) - :rec_qty1) = 0 AND GREATEST(0, COALESCE("QR2OM3", "QO2OM3", 0) - :rec_qty2) = 0) THEN 'U' ELSE 'P' END)
+            "PRCOM3" = (CASE WHEN (GREATEST(0, COALESCE("QR1OM3", "QO1OM3", 0) - :rec_qty1) = 0 AND GREATEST(0, COALESCE("QR2OM3", "QO2OM3", 0) - :rec_qty2) = 0) THEN 'P' ELSE 'U' END)
         WHERE "ORDOM3" = :po_no 
           AND "SEQOM3" = :po_seq 
           AND TRIM("DCDOM3") = :po_dcd
@@ -3831,6 +3831,7 @@ def create_apm130_receipt(req: APM130ReceiptCreate, db: Session = Depends(get_db
             "QR1OT3" = GREATEST(0, COALESCE("QR1OT3", "QO1OT3", 0) - :rec_qty1),
             "QR2OT3" = GREATEST(0, COALESCE("QR2OT3", "QO2OT3", 0) - :rec_qty2)
         WHERE "ORDOT3" = :po_no 
+          AND ("SEQOT3" = :po_seq OR "SEQOT3" IS NULL)
           AND TRIM("DCDOT3") = :po_dcd
           AND TRIM("CMPOT3") = :cmp
     """)
@@ -3903,6 +3904,7 @@ def create_apm130_receipt(req: APM130ReceiptCreate, db: Session = Depends(get_db
             "rec_qty1": q1,
             "rec_qty2": q2,
             "po_no": item.po_no,
+            "po_seq": item.po_seq_no,
             "po_dcd": po_dcd_val,
             "cmp": req.company_code.strip(),
         })
@@ -4163,21 +4165,23 @@ def update_apm130_receipt(
     if dup_chk["is_duplicate"]:
         raise HTTPException(status_code=400, detail=dup_chk["message"])
 
-    # 1. Revert previous received quantities on BIKOM3 and BIKOT3
+    # 1. Revert previous received quantities on BIKOM3 and BIKOT3 (AS/400 RTNOM3 lines 1476-1520)
     sql_revert_om3 = text("""
         UPDATE iszdta."BIKOM3"
         SET 
-            "QR1OM3" = COALESCE("QR1OM3", 0) + :rec_qty1,
-            "QR2OM3" = COALESCE("QR2OM3", 0) + :rec_qty2,
-            "PRCOM3" = 'P'
+            "QR1OM3" = LEAST(COALESCE("QO1OM3", 0), COALESCE("QR1OM3", 0) + :rec_qty1),
+            "QR2OM3" = LEAST(COALESCE("QO2OM3", 0), COALESCE("QR2OM3", 0) + :rec_qty2),
+            "STSOM3" = 'A',
+            "PRCOM3" = 'U'
         WHERE "ORDOM3" = :po_no AND "SEQOM3" = :po_seq AND TRIM("DCDOM3") = :po_dcd AND TRIM("CMPOM3") = :cmp
     """)
     sql_revert_ot3 = text("""
         UPDATE iszdta."BIKOT3"
         SET 
-            "QR1OT3" = COALESCE("QR1OT3", 0) + :rec_qty1,
-            "QR2OT3" = COALESCE("QR2OT3", 0) + :rec_qty2
-        WHERE "ORDOT3" = :po_no AND TRIM("DCDOT3") = :po_dcd AND TRIM("CMPOT3") = :cmp
+            "QR1OT3" = LEAST(COALESCE("QO1OT3", 0), COALESCE("QR1OT3", 0) + :rec_qty1),
+            "QR2OT3" = LEAST(COALESCE("QO2OT3", 0), COALESCE("QR2OT3", 0) + :rec_qty2),
+            "STSOT3" = 'A'
+        WHERE "ORDOT3" = :po_no AND ("SEQOT3" = :po_seq OR "SEQOT3" IS NULL) AND TRIM("DCDOT3") = :po_dcd AND TRIM("CMPOT3") = :cmp
     """)
     for line in old_lines:
         po_dcd_old = (line["po_dcd"] or ("501" if req.doc_code.strip() == "611" else "502")).strip()
@@ -4193,6 +4197,7 @@ def update_apm130_receipt(
             "rec_qty1": float(line["rec_qty1"] or 0),
             "rec_qty2": float(line["rec_qty2"] or 0),
             "po_no": line["po_no"],
+            "po_seq": line["po_seq"],
             "po_dcd": po_dcd_old,
             "cmp": req.company_code.strip(),
         })
@@ -4212,7 +4217,7 @@ def update_apm130_receipt(
         db.execute(text("""
             DELETE FROM iszdta."BIKYM1"
             WHERE TRIM("CMPYM1") = :cmp AND TRIM("VNOYM1") = :vno AND TRIM("DCDYM1") = '602'
-              AND TRIM(COALESCE("INVYM1", '')) IN (:dno_str, :dno_pad)
+              AND TRIM(COALESCE(CAST("INVYM1" AS TEXT), '')) IN (:dno_str, :dno_pad)
         """), {"cmp": req.company_code.strip(), "vno": old_vno, "dno_str": dno_str, "dno_pad": dno_pad})
 
     # 2. Delete old items in BIKOM4
@@ -4258,13 +4263,13 @@ def update_apm130_receipt(
         )
     """)
 
-    # 4. Update new balances on BIKOM3 & BIKOT3
+    # 4. Update new balances on BIKOM3 & BIKOT3 (AS/400 UPDOM3 lines 6759-6769: QR1=0 & QR2=0 -> PRCOM3='P', else 'U')
     sql_upd_om3 = text("""
         UPDATE iszdta."BIKOM3"
         SET 
             "QR1OM3" = GREATEST(0, COALESCE("QR1OM3", "QO1OM3", 0) - :rec_qty1),
             "QR2OM3" = GREATEST(0, COALESCE("QR2OM3", "QO2OM3", 0) - :rec_qty2),
-            "PRCOM3" = (CASE WHEN (GREATEST(0, COALESCE("QR1OM3", "QO1OM3", 0) - :rec_qty1) = 0 AND GREATEST(0, COALESCE("QR2OM3", "QO2OM3", 0) - :rec_qty2) = 0) THEN 'U' ELSE 'P' END)
+            "PRCOM3" = (CASE WHEN (GREATEST(0, COALESCE("QR1OM3", "QO1OM3", 0) - :rec_qty1) = 0 AND GREATEST(0, COALESCE("QR2OM3", "QO2OM3", 0) - :rec_qty2) = 0) THEN 'P' ELSE 'U' END)
         WHERE "ORDOM3" = :po_no 
           AND "SEQOM3" = :po_seq 
           AND TRIM("DCDOM3") = :po_dcd
@@ -4276,6 +4281,7 @@ def update_apm130_receipt(
             "QR1OT3" = GREATEST(0, COALESCE("QR1OT3", "QO1OT3", 0) - :rec_qty1),
             "QR2OT3" = GREATEST(0, COALESCE("QR2OT3", "QO2OT3", 0) - :rec_qty2)
         WHERE "ORDOT3" = :po_no 
+          AND ("SEQOT3" = :po_seq OR "SEQOT3" IS NULL)
           AND TRIM("DCDOT3") = :po_dcd
           AND TRIM("CMPOT3") = :cmp
     """)
@@ -4346,6 +4352,7 @@ def update_apm130_receipt(
             "rec_qty1": q1,
             "rec_qty2": q2,
             "po_no": item.po_no,
+            "po_seq": item.po_seq_no,
             "po_dcd": po_dcd_val,
             "cmp": req.company_code.strip(),
         })
@@ -4587,21 +4594,23 @@ def cancel_apm130_receipt(
                 detail=f"ไม่สามารถยกเลิกใบรับสินค้า #{str(receipt_no).zfill(6)} ได้ เนื่องจากถูกนำไปตั้งเบิกอนุมัติจ่ายหรือตัดจ่ายชำระหนี้แล้ว",
             )
 
-    # Revert BIKOM3 & BIKOT3 received qty
+    # Revert BIKOM3 & BIKOT3 received qty (AS/400 RTNOM3 lines 1476-1520: restore QR1/QR2 capped at QO1/QO2, STSOM3='A', PRCOM3='U')
     sql_revert_om3 = text("""
         UPDATE iszdta."BIKOM3"
         SET 
-            "QR1OM3" = COALESCE("QR1OM3", 0) + :rec_qty1,
-            "QR2OM3" = COALESCE("QR2OM3", 0) + :rec_qty2,
-            "PRCOM3" = 'P'
+            "QR1OM3" = LEAST(COALESCE("QO1OM3", 0), COALESCE("QR1OM3", 0) + :rec_qty1),
+            "QR2OM3" = LEAST(COALESCE("QO2OM3", 0), COALESCE("QR2OM3", 0) + :rec_qty2),
+            "STSOM3" = 'A',
+            "PRCOM3" = 'U'
         WHERE "ORDOM3" = :po_no AND "SEQOM3" = :po_seq AND TRIM("DCDOM3") = :po_dcd AND TRIM("CMPOM3") = :cmp
     """)
     sql_revert_ot3 = text("""
         UPDATE iszdta."BIKOT3"
         SET 
-            "QR1OT3" = COALESCE("QR1OT3", 0) + :rec_qty1,
-            "QR2OT3" = COALESCE("QR2OT3", 0) + :rec_qty2
-        WHERE "ORDOT3" = :po_no AND TRIM("DCDOT3") = :po_dcd AND TRIM("CMPOT3") = :cmp
+            "QR1OT3" = LEAST(COALESCE("QO1OT3", 0), COALESCE("QR1OT3", 0) + :rec_qty1),
+            "QR2OT3" = LEAST(COALESCE("QO2OT3", 0), COALESCE("QR2OT3", 0) + :rec_qty2),
+            "STSOT3" = 'A'
+        WHERE "ORDOT3" = :po_no AND ("SEQOT3" = :po_seq OR "SEQOT3" IS NULL) AND TRIM("DCDOT3") = :po_dcd AND TRIM("CMPOT3") = :cmp
     """)
     for line in lines:
         po_dcd_val = (line["po_dcd"] or ("501" if dcd_val == "611" else "502")).strip()
@@ -4617,6 +4626,7 @@ def cancel_apm130_receipt(
             "rec_qty1": float(line["rec_qty1"] or 0),
             "rec_qty2": float(line["rec_qty2"] or 0),
             "po_no": line["po_no"],
+            "po_seq": line["po_seq"],
             "po_dcd": po_dcd_val,
             "cmp": company_code.strip(),
         })
@@ -7582,8 +7592,8 @@ def list_apm140_receipts(
                   AND TRIM(ym."VNOYM1") = d.vendor_code
                   AND (
                       (d.tax_invoice_no != '' AND TRIM(ym."DNOYM1") = d.tax_invoice_no)
-                      OR TRIM(COALESCE(ym."INVYM1", '')) = CAST(d.receipt_no AS TEXT)
-                      OR TRIM(COALESCE(ym."INVYM1", '')) = LPAD(CAST(d.receipt_no AS TEXT), 6, '0')
+                      OR TRIM(COALESCE(CAST(ym."INVYM1" AS TEXT), '')) = CAST(d.receipt_no AS TEXT)
+                      OR TRIM(COALESCE(CAST(ym."INVYM1" AS TEXT), '')) = LPAD(CAST(d.receipt_no AS TEXT), 6, '0')
                   )
                 ORDER BY CASE WHEN COALESCE(TRIM(ym."STSYM1"), 'A') != 'I' THEN 0 ELSE 1 END, ym."IDTYM1" DESC
                 LIMIT 1
@@ -7859,7 +7869,7 @@ def get_apm140_receipt_detail(
           AND TRIM("VNOYM1") = :vno
           AND (
               (:rno != '' AND TRIM("DNOYM1") = :rno)
-              OR TRIM(COALESCE("INVYM1", '')) IN (:dno_str, :dno_pad)
+              OR TRIM(COALESCE(CAST("INVYM1" AS TEXT), '')) IN (:dno_str, :dno_pad)
           )
         ORDER BY CASE WHEN COALESCE(TRIM("STSYM1"), 'A') != 'I' THEN 0 ELSE 1 END, "IDTYM1" DESC
         LIMIT 1
@@ -8348,7 +8358,7 @@ def _sync_apm140_tables(
         WHERE TRIM("CMPYM1") = :cmp
           AND TRIM("DCDYM1") = '602'
           AND (
-              TRIM(COALESCE("INVYM1", '')) IN (:dno_str, :dno_pad)
+              TRIM(COALESCE(CAST("INVYM1" AS TEXT), '')) IN (:dno_str, :dno_pad)
               OR (TRIM("VNOYM1") = :vno AND TRIM("DNOYM1") = :rno AND COALESCE(TRIM("STSYM1"), 'A') = 'I')
           )
     """), {"cmp": cmp_code, "vno": vno_code, "rno": rno_str, "dno_str": dno_str, "dno_pad": dno_pad})
@@ -8735,7 +8745,7 @@ def update_apm140_receipt(
         FROM iszdta."BIKYM1"
         WHERE TRIM("CMPYM1") = :cmp
           AND TRIM("VNOYM1") = :vno
-          AND ((:rno != '' AND TRIM("DNOYM1") = :rno) OR TRIM(COALESCE("INVYM1", '')) IN (:dno_str, :dno_pad))
+          AND ((:rno != '' AND TRIM("DNOYM1") = :rno) OR TRIM(COALESCE(CAST("INVYM1" AS TEXT), '')) IN (:dno_str, :dno_pad))
           AND COALESCE(TRIM("STSYM1"), 'A') != 'I'
         ORDER BY "IDTYM1" DESC LIMIT 1
     """), {"cmp": cmp_code, "vno": old_vno, "rno": old_rno, "dno_str": dno_str, "dno_pad": dno_pad}).mappings().first()
@@ -8821,7 +8831,7 @@ def update_apm140_receipt(
         db.execute(text("""
             DELETE FROM iszdta."BIKYM1"
             WHERE TRIM("CMPYM1") = :cmp AND TRIM("VNOYM1") = :vno AND TRIM("DCDYM1") = '602'
-              AND ((:rno != '' AND TRIM("DNOYM1") = :rno) OR TRIM(COALESCE("INVYM1", '')) IN (:dno_str, :dno_pad))
+              AND ((:rno != '' AND TRIM("DNOYM1") = :rno) OR TRIM(COALESCE(CAST("INVYM1" AS TEXT), '')) IN (:dno_str, :dno_pad))
         """), {"cmp": cmp_code, "vno": old_vno, "rno": old_rno, "dno_str": dno_str, "dno_pad": dno_pad})
 
     # Delete existing lines in BIKPT1 for this receipt
@@ -8915,7 +8925,7 @@ def cancel_apm140_receipt(
         FROM iszdta."BIKYM1"
         WHERE TRIM("CMPYM1") = :cmp
           AND TRIM("VNOYM1") = :vno
-          AND ((:rno != '' AND TRIM("DNOYM1") = :rno) OR TRIM(COALESCE("INVYM1", '')) IN (:dno_str, :dno_pad))
+          AND ((:rno != '' AND TRIM("DNOYM1") = :rno) OR TRIM(COALESCE(CAST("INVYM1" AS TEXT), '')) IN (:dno_str, :dno_pad))
           AND COALESCE(TRIM("STSYM1"), 'A') != 'I'
         ORDER BY "IDTYM1" DESC LIMIT 1
     """), {"cmp": cmp_val, "vno": vno_val, "rno": rno_val, "dno_str": dno_str, "dno_pad": dno_pad}).mappings().first()
@@ -9043,7 +9053,7 @@ def cancel_apm140_receipt(
     db.execute(text("""
         DELETE FROM iszdta."BIKYM1"
         WHERE TRIM("CMPYM1") = :cmp AND TRIM("VNOYM1") = :vno
-          AND ((:rno != '' AND TRIM("DNOYM1") = :rno) OR TRIM(COALESCE("INVYM1", '')) IN (:dno_str, :dno_pad))
+          AND ((:rno != '' AND TRIM("DNOYM1") = :rno) OR TRIM(COALESCE(CAST("INVYM1" AS TEXT), '')) IN (:dno_str, :dno_pad))
     """), {"cmp": cmp_val, "vno": vno_val, "rno": rno_val, "dno_str": dno_str, "dno_pad": dno_pad})
 
     # Delete / Clear BIKPV1 (AS/400 line 9065: DELETE RPV1)
@@ -10235,7 +10245,7 @@ def _sync_apm136_all_tables(
         WHERE TRIM("CMPYM1") = :cmp
           AND TRIM("DCDYM1") = '602'
           AND (
-              TRIM(COALESCE("INVYM1", '')) IN (:dno_str, :dno_pad)
+              TRIM(COALESCE(CAST("INVYM1" AS TEXT), '')) IN (:dno_str, :dno_pad)
               OR (TRIM("VNOYM1") = :vno AND TRIM("DNOYM1") = :dno AND COALESCE(TRIM("STSYM1"), 'A') = 'I')
           )
     """), {"cmp": cmp_val, "vno": vno_val, "dno": rno_val, "dno_str": dno_str, "dno_pad": dno_pad})
@@ -11026,14 +11036,16 @@ def update_apm136_receipt(
             db.execute(text("""
                 UPDATE iszdta."BIKOM3"
                 SET "QR1OM3" = COALESCE("QO1OM3", 1),
-                    "PRCOM3" = '',
+                    "STSOM3" = 'A',
+                    "PRCOM3" = 'U',
                     "RECOM3" = NULL,
                     "RDTOM3" = 0
                 WHERE "ORDOM3" = :po_no AND "SEQOM3" = :seq_no AND TRIM("CMPOM3") = :cmp
             """), {"po_no": int(r["po_no"]), "seq_no": int(r["seq_no"] or 1), "cmp": cmp})
             db.execute(text("""
                 UPDATE iszdta."BIKOT3"
-                SET "QR1OT3" = COALESCE("QO1OT3", 1)
+                SET "QR1OT3" = COALESCE("QO1OT3", 1),
+                    "STSOT3" = 'A'
                 WHERE "ORDOT3" = :po_no AND "SEQOT3" = :seq_no AND TRIM("CMPOT3") = :cmp
             """), {"po_no": int(r["po_no"]), "seq_no": int(r["seq_no"] or 1), "cmp": cmp})
 
@@ -11257,14 +11269,16 @@ def cancel_apm136_receipt(
             db.execute(text("""
                 UPDATE iszdta."BIKOM3"
                 SET "QR1OM3" = COALESCE("QO1OM3", 1),
-                    "PRCOM3" = '',
+                    "STSOM3" = 'A',
+                    "PRCOM3" = 'U',
                     "RECOM3" = NULL,
                     "RDTOM3" = 0
                 WHERE "ORDOM3" = :po_no AND "SEQOM3" = :po_seq AND TRIM("CMPOM3") = :cmp
             """), {"po_no": line["po_no"], "po_seq": line["po_seq"], "cmp": cmp})
             db.execute(text("""
                 UPDATE iszdta."BIKOT3"
-                SET "QR1OT3" = COALESCE("QO1OT3", 1)
+                SET "QR1OT3" = COALESCE("QO1OT3", 1),
+                    "STSOT3" = 'A'
                 WHERE "ORDOT3" = :po_no AND "SEQOT3" = :po_seq AND TRIM("CMPOT3") = :cmp
             """), {"po_no": line["po_no"], "po_seq": line["po_seq"], "cmp": cmp})
 
@@ -11302,7 +11316,7 @@ def cancel_apm136_receipt(
     db.execute(text("""
         UPDATE iszdta."BIKYM1" SET "STSYM1" = 'I'
         WHERE TRIM("CMPYM1") = :cmp
-          AND (TRIM(COALESCE("INVYM1", '')) IN (:dno_str, :dno_pad)
+          AND (TRIM(COALESCE(CAST("INVYM1" AS TEXT), '')) IN (:dno_str, :dno_pad)
                OR (TRIM("VNOYM1") = :vno AND TRIM("DNOYM1") = :rno))
     """), {"cmp": cmp, "vno": vno_val, "rno": rno_val, "dno_str": dno_str, "dno_pad": dno_pad})
 

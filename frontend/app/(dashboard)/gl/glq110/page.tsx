@@ -1102,36 +1102,10 @@ export default function GLQ110InquiryPage() {
           </div>
         </div>
 
-        {/* Row 2: Document Date, Document No., Free-text Search */}
-        <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 pt-2 border-t border-slate-100 dark:border-slate-800">
-          <div className="sm:col-span-3">
-            <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
-              วันที่เอกสาร (Date)
-            </label>
-            <AS400DatePicker
-              value={docDate}
-              onChange={(val: string) => setDocDate(val)}
-              className="w-full h-9 text-xs"
-            />
-          </div>
-
-          <div className="sm:col-span-3">
-            <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
-              เลขที่ใบสำคัญ (Doc No.)
-            </label>
-            <input
-              type="text"
-              maxLength={6}
-              value={docNo}
-              onChange={(e) => {
-                setDocNo(e.target.value);
-                setPage(0);
-              }}
-              className="w-full h-9 px-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-mono text-slate-900 dark:text-white"
-            />
-          </div>
-
-          <div className="sm:col-span-6">
+        {/* Row 2: Reordered Filter Row (1. Free-text Search -> 2. Doc.Code -> 3. Prefix Code -> 4. Doc No. -> 5. Date) */}
+        <div className="flex flex-wrap items-end gap-3 pt-2.5 border-t border-slate-100 dark:border-slate-800">
+          {/* 1. ค้นหาคำอธิบายรายการ / ชื่อบัญชี / รหัส */}
+          <div className="flex-1 min-w-[240px]">
             <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
               ค้นหาคำอธิบายรายการ / ชื่อบัญชี / รหัส
             </label>
@@ -1155,7 +1129,7 @@ export default function GLQ110InquiryPage() {
                   setPage(0);
                   fetchData();
                 }}
-                className="h-9 px-3.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer shrink-0"
+                className="h-9 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer shrink-0 shadow-xs"
               >
                 <Search className="w-3.5 h-3.5" />
                 ค้นหา
@@ -1165,184 +1139,22 @@ export default function GLQ110InquiryPage() {
                 onClick={() => {
                   setSearchInput('');
                   setDocNo('');
+                  setDocDate('');
                   setPage(0);
                 }}
-                className="h-9 px-3 rounded-lg border border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 text-xs font-medium cursor-pointer shrink-0"
+                className="h-9 px-2.5 rounded-lg border border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-medium cursor-pointer shrink-0"
               >
                 ล้าง
               </button>
             </div>
           </div>
-        </div>
 
-        {/* Row 3: 3 Driver Prompts (Acct.Code, Prefix Code, Doc.Code) with F2/F4 Lookup Modals */}
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-3 pt-2 border-t border-slate-100 dark:border-slate-800">
-          {/* 1. Account Code Driver (F1 / F3) */}
-          <div
-            className={`p-2.5 rounded-lg border transition-all ${
-              mode === 'F3' || mode === 'F1'
-                ? 'bg-emerald-50/50 dark:bg-emerald-950/20 border-emerald-400 dark:border-emerald-700'
-                : 'bg-slate-50/60 dark:bg-slate-800/40 border-slate-200 dark:border-slate-700'
-            }`}
-          >
-            <div className="flex items-center justify-between mb-1">
-              <label className="text-[11px] font-bold text-slate-700 dark:text-slate-200 flex items-center gap-1.5">
-                <span className="w-2 h-2 rounded-full bg-emerald-500" />
-                รหัสบัญชี (Acct.Code — F1 / F3)
-              </label>
-              <div className="flex items-center gap-1">
-                {['072101', '010000', '020110', '530100'].map((preset) => (
-                  <button
-                    key={preset}
-                    type="button"
-                    onClick={() => {
-                      setAccountCode(preset);
-                      setPage(0);
-                    }}
-                    className={`px-1.5 py-0.5 rounded text-[10px] font-mono border cursor-pointer ${
-                      accountCode.replace(/-/g, '') === preset
-                        ? 'bg-emerald-600 text-white border-emerald-600 font-bold'
-                        : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-300 dark:border-slate-600 hover:bg-emerald-50'
-                    }`}
-                  >
-                    {formatAccountInputDisplay(preset)}
-                  </button>
-                ))}
-              </div>
-            </div>
-            <div className="flex items-center gap-1.5">
-              <input
-                type="text"
-                maxLength={10}
-                value={accountCode}
-                onChange={(e) => {
-                  setAccountCode(e.target.value);
-                  setPage(0);
-                }}
-                className="w-28 h-8 px-2 rounded border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-xs font-mono font-bold text-emerald-800 dark:text-emerald-300"
-              />
-              <button
-                type="button"
-                onClick={() => {
-                  setAccountModalSearch('');
-                  setShowAccountLookupModal(true);
-                }}
-                className="h-8 px-2.5 rounded bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold flex items-center gap-1 cursor-pointer shrink-0"
-                title="ค้นหารหัสบัญชี (F2/F4)"
-              >
-                <Search className="w-3.5 h-3.5" />
-                F4
-              </button>
-              <div className="flex-1 min-w-0 px-2 py-1 rounded bg-white/80 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 text-xs truncate text-slate-700 dark:text-slate-300 font-medium">
-                {resolvedAccountInfo
-                  ? `${resolvedAccountInfo.full_account_code} — ${resolvedAccountInfo.thai_name}`
-                  : summaryMeta.accountThaiName
-                  ? `${summaryMeta.formattedAccountCode} — ${summaryMeta.accountThaiName}`
-                  : formatAccountInputDisplay(accountCode)}
-              </div>
-            </div>
-          </div>
-
-          {/* 2. Prefix Code Driver (F4 / F5 / F3) */}
-          <div
-            className={`p-2.5 rounded-lg border transition-all ${
-              mode === 'F4'
-                ? 'bg-emerald-50/50 dark:bg-emerald-950/20 border-emerald-400 dark:border-emerald-700'
-                : 'bg-slate-50/60 dark:bg-slate-800/40 border-slate-200 dark:border-slate-700'
-            }`}
-          >
-            <div className="flex items-center justify-between mb-1">
-              <label className="text-[11px] font-bold text-slate-700 dark:text-slate-200 flex items-center gap-1.5">
-                <span className="w-2 h-2 rounded-full bg-indigo-500" />
-                รหัสส่วนงาน/แผนก (Prefix Code — F4)
-              </label>
-              <div className="flex items-center gap-1">
-                {['0000', '0001', '0002', '0003'].map((preset) => (
-                  <button
-                    key={preset}
-                    type="button"
-                    onClick={() => {
-                      setPrefixCode(preset);
-                      setPage(0);
-                    }}
-                    className={`px-1.5 py-0.5 rounded text-[10px] font-mono border cursor-pointer ${
-                      prefixCode.replace(/-/g, '') === preset
-                        ? 'bg-indigo-600 text-white border-indigo-600 font-bold'
-                        : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-300 dark:border-slate-600 hover:bg-indigo-50'
-                    }`}
-                  >
-                    {formatPrefixDisplay(preset)}
-                  </button>
-                ))}
-              </div>
-            </div>
-            <div className="flex items-center gap-1.5">
-              <input
-                type="text"
-                maxLength={6}
-                value={prefixCode}
-                onChange={(e) => {
-                  setPrefixCode(e.target.value);
-                  setPage(0);
-                }}
-                className="w-24 h-8 px-2 rounded border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-xs font-mono font-bold text-indigo-800 dark:text-indigo-300"
-              />
-              <button
-                type="button"
-                onClick={() => {
-                  setPrefixModalSearch('');
-                  setShowPrefixLookupModal(true);
-                }}
-                className="h-8 px-2.5 rounded bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold flex items-center gap-1 cursor-pointer shrink-0"
-                title="ค้นหารหัสส่วนงาน/แผนก (F2/F4)"
-              >
-                <Search className="w-3.5 h-3.5" />
-                F4
-              </button>
-              <div className="flex-1 min-w-0 px-2 py-1 rounded bg-white/80 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 text-xs truncate text-slate-700 dark:text-slate-300 font-medium">
-                {resolvedPrefixInfo
-                  ? `${resolvedPrefixInfo.formatted_code} — ${resolvedPrefixInfo.thai_name}`
-                  : prefixCode.replace(/-/g, '') === '0000'
-                  ? '00-00 — ส่วนกลาง'
-                  : formatPrefixDisplay(prefixCode)}
-              </div>
-            </div>
-          </div>
-
-          {/* 3. Document Code Driver (F2) */}
-          <div
-            className={`p-2.5 rounded-lg border transition-all ${
-              mode === 'F2'
-                ? 'bg-emerald-50/50 dark:bg-emerald-950/20 border-emerald-400 dark:border-emerald-700'
-                : 'bg-slate-50/60 dark:bg-slate-800/40 border-slate-200 dark:border-slate-700'
-            }`}
-          >
-            <div className="flex items-center justify-between mb-1">
-              <label className="text-[11px] font-bold text-slate-700 dark:text-slate-200 flex items-center gap-1.5">
-                <span className="w-2 h-2 rounded-full bg-amber-500" />
-                รหัสเอกสาร (Doc.Code — F2)
-              </label>
-              <div className="flex items-center gap-1">
-                {['405', 'C00', '401', '421', 'A00'].map((preset) => (
-                  <button
-                    key={preset}
-                    type="button"
-                    onClick={() => {
-                      setDocCode(preset);
-                      setPage(0);
-                    }}
-                    className={`px-1.5 py-0.5 rounded text-[10px] font-mono border cursor-pointer ${
-                      docCode.toUpperCase() === preset
-                        ? 'bg-amber-600 text-white border-amber-600 font-bold'
-                        : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-300 dark:border-slate-600 hover:bg-amber-50'
-                    }`}
-                  >
-                    {preset}
-                  </button>
-                ))}
-              </div>
-            </div>
-            <div className="flex items-center gap-1.5">
+          {/* 2. รหัสเอกสาร (Doc.Code — F2) */}
+          <div className="w-[125px] shrink-0">
+            <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
+              รหัสเอกสาร (Doc.Code)
+            </label>
+            <div className="flex items-center gap-1">
               <input
                 type="text"
                 maxLength={3}
@@ -1351,7 +1163,7 @@ export default function GLQ110InquiryPage() {
                   setDocCode(e.target.value.toUpperCase());
                   setPage(0);
                 }}
-                className="w-20 h-8 px-2 rounded border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-xs font-mono font-bold text-amber-800 dark:text-amber-300 uppercase"
+                className="w-16 h-9 px-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-mono font-bold text-amber-700 dark:text-amber-400 uppercase text-center"
               />
               <button
                 type="button"
@@ -1359,20 +1171,71 @@ export default function GLQ110InquiryPage() {
                   setDocCodeModalSearch('');
                   setShowDocCodeLookupModal(true);
                 }}
-                className="h-8 px-2.5 rounded bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold flex items-center gap-1 cursor-pointer shrink-0"
-                title="ค้นหารหัสเอกสาร (F2/F4)"
+                className="h-9 px-2 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold flex items-center justify-center cursor-pointer shrink-0"
+                title="ค้นหารหัสเอกสาร (F4)"
               >
-                <Search className="w-3.5 h-3.5" />
                 F4
               </button>
-              <div className="flex-1 min-w-0 px-2 py-1 rounded bg-white/80 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-700 text-xs truncate text-slate-700 dark:text-slate-300 font-medium">
-                {resolvedDocCodeInfo
-                  ? `${resolvedDocCodeInfo.doc_code} — ${resolvedDocCodeInfo.thai_name}`
-                  : summaryMeta.docCodeName
-                  ? `${docCode} — ${summaryMeta.docCodeName}`
-                  : docCode}
-              </div>
             </div>
+          </div>
+
+          {/* 3. รหัสส่วนงาน/แผนก (Prefix Code — F4) */}
+          <div className="w-[140px] shrink-0">
+            <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
+              รหัสส่วนงาน/แผนก (Prefix)
+            </label>
+            <div className="flex items-center gap-1">
+              <input
+                type="text"
+                maxLength={6}
+                value={prefixCode}
+                onChange={(e) => {
+                  setPrefixCode(e.target.value);
+                  setPage(0);
+                }}
+                className="w-20 h-9 px-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-mono font-bold text-indigo-700 dark:text-indigo-400 text-center"
+              />
+              <button
+                type="button"
+                onClick={() => {
+                  setPrefixModalSearch('');
+                  setShowPrefixLookupModal(true);
+                }}
+                className="h-9 px-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold flex items-center justify-center cursor-pointer shrink-0"
+                title="ค้นหารหัสส่วนงาน/แผนก (F4)"
+              >
+                F4
+              </button>
+            </div>
+          </div>
+
+          {/* 4. เลขที่ใบสำคัญ (Doc No.) */}
+          <div className="w-[110px] shrink-0">
+            <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
+              เลขที่ใบสำคัญ (Doc No.)
+            </label>
+            <input
+              type="text"
+              maxLength={6}
+              value={docNo}
+              onChange={(e) => {
+                setDocNo(e.target.value);
+                setPage(0);
+              }}
+              className="w-full h-9 px-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-mono text-slate-900 dark:text-white text-center"
+            />
+          </div>
+
+          {/* 5. วันที่เอกสาร (Date) */}
+          <div className="w-[140px] shrink-0">
+            <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
+              วันที่เอกสาร (Date)
+            </label>
+            <AS400DatePicker
+              value={docDate}
+              onChange={(val: string) => setDocDate(val)}
+              className="w-full h-9 text-xs"
+            />
           </div>
         </div>
 
