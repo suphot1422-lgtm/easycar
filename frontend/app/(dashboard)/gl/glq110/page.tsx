@@ -796,39 +796,29 @@ export default function GLQ110InquiryPage() {
   const totalPages = Math.max(1, Math.ceil(total / limit));
 
   return (
-    <div className="space-y-4 pb-10">
-      {/* ─── 1. Top Header Bar (ICQ110C Style) ────────────────────────────────── */}
-      <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm p-4">
-        <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
-          <div className="flex items-start gap-3">
-            <div className="w-10 h-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center shadow-sm shrink-0 mt-0.5">
-              <BookOpen className="w-5 h-5" />
+    <div className="space-y-2.5 pb-8">
+      {/* ─── 1. Top Header Bar & Function Keys (Compact Single-Line Layout) ───── */}
+      <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm px-3.5 py-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0">
+            <div className="w-7 h-7 rounded-lg bg-emerald-600 text-white flex items-center justify-center shadow-xs shrink-0">
+              <BookOpen className="w-4 h-4" />
             </div>
-            <div>
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="px-2 py-0.5 rounded bg-emerald-600 text-white text-xs font-bold tracking-wider">
-                  GLQ110
-                </span>
-                <h1 className="text-lg font-bold text-slate-900 dark:text-white">
-                  สอบถามข้อมูลระบบบัญชีแยกประเภท (Inquiry Monthly G/L Information)
-                </h1>
-                <span className="px-2.5 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 text-xs font-semibold">
-                  5 ฟังก์ชันสอบถาม
-                </span>
-              </div>
-              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                {MODE_CONFIG[mode].thaiTitle} — {MODE_CONFIG[mode].subtitle}
-              </p>
-            </div>
+            <span className="px-2 py-0.5 rounded bg-emerald-600 text-white text-xs font-bold tracking-wider shrink-0">
+              GLQ110
+            </span>
+            <h1 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white truncate">
+              สอบถามข้อมูลระบบบัญชีแยกประเภท
+            </h1>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex items-center gap-1.5 shrink-0">
             <button
               type="button"
               onClick={() => setShowChart((v) => !v)}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold border flex items-center gap-1.5 transition-all cursor-pointer ${
+              className={`px-2.5 py-1 rounded-lg text-xs font-semibold border flex items-center gap-1 transition-all cursor-pointer whitespace-nowrap ${
                 showChart
-                  ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm'
+                  ? 'bg-indigo-600 text-white border-indigo-600 shadow-xs'
                   : 'bg-indigo-50/70 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 border-indigo-200 dark:border-indigo-800 hover:bg-indigo-100'
               }`}
             >
@@ -839,7 +829,7 @@ export default function GLQ110InquiryPage() {
             <button
               type="button"
               onClick={fetchData}
-              className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 flex items-center gap-1.5 cursor-pointer"
+              className="px-2.5 py-1 rounded-lg text-xs font-semibold bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 flex items-center gap-1 cursor-pointer whitespace-nowrap"
               title="รีเฟรชข้อมูล (F6)"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin text-emerald-600' : ''}`} />
@@ -849,7 +839,7 @@ export default function GLQ110InquiryPage() {
             <button
               type="button"
               onClick={handleExportExcel}
-              className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white flex items-center gap-1.5 shadow-sm cursor-pointer"
+              className="px-2.5 py-1 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white flex items-center gap-1 shadow-xs cursor-pointer whitespace-nowrap"
             >
               <Download className="w-3.5 h-3.5" />
               ส่งออก Excel
@@ -859,7 +849,7 @@ export default function GLQ110InquiryPage() {
               <button
                 type="button"
                 onClick={handlePopHistory}
-                className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-700 hover:bg-amber-100 flex items-center gap-1.5 cursor-pointer"
+                className="px-2.5 py-1 rounded-lg text-xs font-semibold bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-700 hover:bg-amber-100 flex items-center gap-1 cursor-pointer whitespace-nowrap"
                 title="ย้อนกลับหน้าก่อนหน้า (F12)"
               >
                 <ArrowLeft className="w-3.5 h-3.5" />
@@ -868,7 +858,7 @@ export default function GLQ110InquiryPage() {
             ) : (
               <Link
                 href="/gl"
-                className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 flex items-center gap-1.5"
+                className="px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 flex items-center gap-1 whitespace-nowrap"
               >
                 <ArrowLeft className="w-3.5 h-3.5" />
                 ออก (F12)
@@ -877,8 +867,8 @@ export default function GLQ110InquiryPage() {
           </div>
         </div>
 
-        {/* ─── 2. 5 Function Key Cards (F1 - F5) ─────────────────────────────── */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5 mt-4 pt-3 border-t border-slate-100 dark:border-slate-800">
+        {/* ─── 2. 5 Function Key Buttons (Single-Line Compact Strip) ─────────── */}
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2 mt-2.5 pt-2 border-t border-slate-100 dark:border-slate-800">
           {(['F1', 'F2', 'F3', 'F4', 'F5'] as GLQMode[]).map((fKey) => {
             const cfg = MODE_CONFIG[fKey];
             const isActive = mode === fKey;
@@ -890,15 +880,15 @@ export default function GLQ110InquiryPage() {
                   setPage(0);
                   setMode(fKey);
                 }}
-                className={`text-left p-2.5 rounded-xl border transition-all cursor-pointer relative ${
+                className={`flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg border transition-all cursor-pointer ${
                   isActive
-                    ? 'bg-emerald-50/90 dark:bg-emerald-950/40 border-emerald-500 ring-1 ring-emerald-500/40 shadow-sm'
+                    ? 'bg-emerald-50/90 dark:bg-emerald-950/40 border-emerald-500 ring-1 ring-emerald-500/40 shadow-xs'
                     : 'bg-slate-50/60 dark:bg-slate-800/40 border-slate-200 dark:border-slate-700 hover:bg-slate-100/80 dark:hover:bg-slate-800'
                 }`}
               >
-                <div className="flex items-center justify-between mb-1">
+                <div className="flex items-center gap-2 min-w-0">
                   <span
-                    className={`px-2 py-0.5 rounded text-[11px] font-bold ${
+                    className={`px-1.5 py-0.5 rounded text-[11px] font-bold shrink-0 ${
                       isActive
                         ? 'bg-emerald-600 text-white'
                         : 'bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300'
@@ -906,16 +896,13 @@ export default function GLQ110InquiryPage() {
                   >
                     {fKey}
                   </span>
-                  {isActive && (
-                    <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-                  )}
+                  <span className="text-xs font-bold text-slate-900 dark:text-white truncate">
+                    {cfg.thaiTitle}
+                  </span>
                 </div>
-                <div className="text-xs font-bold text-slate-900 dark:text-white truncate">
-                  {cfg.thaiTitle}
-                </div>
-                <div className="text-[10px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
-                  {cfg.engTitle}
-                </div>
+                {isActive && (
+                  <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" />
+                )}
               </button>
             );
           })}
