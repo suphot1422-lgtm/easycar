@@ -185,6 +185,7 @@ export default function APM150Page() {
 
   // Doc Type & Action
   const [formDocType, setFormDocType] = useState<"25" | "23">("25") // 25=Credit Note, 23=Debit Note
+  const isDebitNote = formDocType === "23"
   const [formActionType, setFormActionType] = useState<"1" | "3" | "4">("3") // 1=Adj.Cost, 3=Goods Ret, 4=Cancel RV
 
   // Computed Document Code (e.g. 253, 251, 231...)
@@ -737,7 +738,9 @@ export default function APM150Page() {
             return {
               ...v,
               allocated_amt: alloc,
-              balance: Math.max(0, Math.round((Number(v.balance) - alloc) * 100) / 100),
+              balance: isDebitNote
+                ? Math.round((Number(v.balance) + alloc) * 100) / 100
+                : Math.max(0, Math.round((Number(v.balance) - alloc) * 100) / 100),
               previous_cut_amount: prevCut,
             }
           }
@@ -760,8 +763,11 @@ export default function APM150Page() {
           setAdjustInputStr(formatCurrency(prevCutVoucher.allocated_amt || 0))
         } else if (fetched.length > 0) {
           setReferRcNo(fetched[0].rc_no)
-          setAdjustInputAmt(Math.min(remainingLeft, fetched[0].balance))
-          setAdjustInputStr(formatCurrency(Math.min(remainingLeft, fetched[0].balance)))
+          const initialAlloc = isDebitNote
+            ? remainingLeft
+            : Math.min(remainingLeft, fetched[0].balance)
+          setAdjustInputAmt(initialAlloc)
+          setAdjustInputStr(formatCurrency(initialAlloc))
         }
       }
     } catch (err) {
@@ -1106,26 +1112,45 @@ export default function APM150Page() {
     let amtToApply = customAmt !== undefined ? customAmt : Number(adjustInputAmt)
     if (targetRcNo !== undefined && customAmt === undefined) {
       if (Number(referRcNo) !== Number(targetRcNo) || amtToApply <= 0) {
-        amtToApply = Math.min(balanceLeft, v.balance)
+        amtToApply = isDebitNote ? balanceLeft : Math.min(balanceLeft, v.balance)
       }
     }
 
     if (amtToApply <= 0) {
       if (balanceLeft <= 0) {
-        setFeedbackMsg({ type: "error", text: "ยอดเงินใบลดหนี้ถูกตัดครบถ้วนแล้ว ไม่มียอดคงค้างเหลือให้ตัด" })
+        setFeedbackMsg({
+          type: "error",
+          text: isDebitNote
+            ? "ยอดเงินใบเพิ่มหนี้ถูกจัดสรรครบถ้วนแล้ว ไม่มียอดคงค้างเหลือให้จัดสรร"
+            : "ยอดเงินใบลดหนี้ถูกตัดครบถ้วนแล้ว ไม่มียอดคงค้างเหลือให้ตัด"
+        })
       } else {
-        setFeedbackMsg({ type: "error", text: "ใบรับของนี้ถูกตัดยอดเต็มจำนวนแล้ว หรือกรุณาระบุจำนวนเงินที่ต้องการตัดยอดมากกว่า 0" })
+        setFeedbackMsg({
+          type: "error",
+          text: isDebitNote
+            ? "กรุณาระบุจำนวนเงินที่ต้องการเพิ่มหนี้มากกว่า 0"
+            : "ใบรับของนี้ถูกตัดยอดเต็มจำนวนแล้ว หรือกรุณาระบุจำนวนเงินที่ต้องการตัดยอดมากกว่า 0"
+        })
       }
       return
     }
 
     if (amtToApply > balanceLeft) {
-      setFeedbackMsg({ type: "error", text: `ยอดเงินตัด (${formatCurrency(amtToApply)}) เกินยอดคงเหลือที่ต้องตัด (คงเหลือ ${formatCurrency(balanceLeft)} บาท)` })
+      setFeedbackMsg({
+        type: "error",
+        text: isDebitNote
+          ? `ยอดเงินเพิ่มหนี้ (${formatCurrency(amtToApply)}) เกินยอดคงเหลือที่ต้องจัดสรร (คงเหลือ ${formatCurrency(balanceLeft)} บาท)`
+          : `ยอดเงินตัด (${formatCurrency(amtToApply)}) เกินยอดคงเหลือที่ต้องตัด (คงเหลือ ${formatCurrency(balanceLeft)} บาท)`
+      })
       return
     }
 
-    if (amtToApply > v.balance) {
-      setFeedbackMsg({ type: "error", text: `ยอดเงินตัด (${formatCurrency(amtToApply)}) เกินยอดคงเหลือของใบรับของ (คงเหลือ ${formatCurrency(v.balance)} บาท)` })
+    // Only validate against existing voucher balance for Credit Note (ใบลดหนี้ ห้ามตัดเกินยอดหนี้เดิม)
+    if (!isDebitNote && amtToApply > v.balance) {
+      setFeedbackMsg({
+        type: "error",
+        text: `ยอดเงินตัด (${formatCurrency(amtToApply)}) เกินยอดคงเหลือของใบรับของ (คงเหลือ ${formatCurrency(v.balance)} บาท)`
+      })
       return
     }
 
@@ -1133,7 +1158,9 @@ export default function APM150Page() {
     updated[targetIdx] = {
       ...v,
       allocated_amt: (v.allocated_amt || 0) + amtToApply,
-      balance: Math.max(0, Math.round((v.balance - amtToApply) * 100) / 100)
+      balance: isDebitNote
+        ? Math.round((v.balance + amtToApply) * 100) / 100
+        : Math.max(0, Math.round((v.balance - amtToApply) * 100) / 100)
     }
     setVouchers(updated)
 
@@ -1142,7 +1169,7 @@ export default function APM150Page() {
     setRunningNo(r => r + 1)
     setFeedbackMsg(null)
 
-    // Keep selection on the current voucher that was just cut (Do NOT advance to next row)
+    // Keep selection on the current voucher that was just adjusted (Do NOT advance to next row)
     setReferRcNo(v.rc_no)
     updateAdjustAmount(updated[targetIdx].allocated_amt)
   }
@@ -1158,7 +1185,9 @@ export default function APM150Page() {
     const updated = [...vouchers]
     updated[targetIdx] = {
       ...v,
-      balance: Math.round((v.balance + allocated) * 100) / 100,
+      balance: isDebitNote
+        ? Math.round((v.balance - allocated) * 100) / 100
+        : Math.round((v.balance + allocated) * 100) / 100,
       allocated_amt: 0,
       previous_cut_amount: 0,
     }
@@ -1166,10 +1195,12 @@ export default function APM150Page() {
     const newLeft = Math.round((balanceLeft + allocated) * 100) / 100
     setBalanceLeft(newLeft)
     setReferRcNo(v.rc_no)
-    updateAdjustAmount(Math.min(newLeft, v.balance + allocated))
+    updateAdjustAmount(isDebitNote ? newLeft : Math.min(newLeft, v.balance + allocated))
     setFeedbackMsg({
       type: "success",
-      text: `ยกเลิกการตัดยอดใบรับของ #${v.voucher_no} เรียบร้อยแล้ว (คืนค่ายอดตัด ${formatCurrency(allocated)} บาท พร้อมให้เลือกตัดใบใหม่)`
+      text: isDebitNote
+        ? `ยกเลิกการเพิ่มหนี้ใบรับของ #${v.voucher_no} เรียบร้อยแล้ว (คืนค่ายอดเพิ่มหนี้ ${formatCurrency(allocated)} บาท พร้อมให้เลือกใบใหม่)`
+        : `ยกเลิกการตัดยอดใบรับของ #${v.voucher_no} เรียบร้อยแล้ว (คืนค่ายอดตัด ${formatCurrency(allocated)} บาท พร้อมให้เลือกตัดใบใหม่)`
     })
   }
 
@@ -1177,37 +1208,46 @@ export default function APM150Page() {
   const handleAutoAllocateWithAdvance = () => {
     let remaining = balanceLeft
     if (remaining <= 0) {
-      setFeedbackMsg({ type: "error", text: "ตัดยอดครบจำนวนแล้ว ไม่มีเงินคงค้างที่ต้องจัดสรร" })
+      setFeedbackMsg({
+        type: "error",
+        text: isDebitNote
+          ? "จัดสรรยอดเพิ่มหนี้ครบจำนวนแล้ว ไม่มีเงินคงค้างที่ต้องจัดสรร"
+          : "ตัดยอดครบจำนวนแล้ว ไม่มีเงินคงค้างที่ต้องจัดสรร"
+      })
       return
     }
 
     const updated = [...vouchers]
-    // 1. Allocate to the user's currently selected row (referRcNo) first if it has balance
+    // 1. Allocate to the user's currently selected row (referRcNo) first
     const selIdx = updated.findIndex(v => Number(v.rc_no) === Number(referRcNo))
-    if (selIdx !== -1 && updated[selIdx].balance > 0 && remaining > 0) {
-      const canAllocSel = Math.min(remaining, updated[selIdx].balance)
+    if (selIdx !== -1 && remaining > 0) {
+      const canAllocSel = isDebitNote ? remaining : Math.min(remaining, updated[selIdx].balance)
       if (canAllocSel > 0) {
         updated[selIdx] = {
           ...updated[selIdx],
           allocated_amt: (updated[selIdx].allocated_amt || 0) + canAllocSel,
-          balance: Math.max(0, Math.round((updated[selIdx].balance - canAllocSel) * 100) / 100)
+          balance: isDebitNote
+            ? Math.round((updated[selIdx].balance + canAllocSel) * 100) / 100
+            : Math.max(0, Math.round((updated[selIdx].balance - canAllocSel) * 100) / 100)
         }
         remaining = Math.max(0, Math.round((remaining - canAllocSel) * 100) / 100)
       }
     }
 
-    // 2. Allocate any leftover balance sequentially
-    for (let i = 0; i < updated.length; i++) {
-      if (remaining <= 0) break
-      if (i === selIdx) continue
-      const canAlloc = Math.min(remaining, updated[i].balance)
-      if (canAlloc > 0) {
-        updated[i] = {
-          ...updated[i],
-          allocated_amt: (updated[i].allocated_amt || 0) + canAlloc,
-          balance: Math.max(0, Math.round((updated[i].balance - canAlloc) * 100) / 100)
+    // 2. Allocate any leftover balance sequentially (Credit Note)
+    if (!isDebitNote && remaining > 0) {
+      for (let i = 0; i < updated.length; i++) {
+        if (remaining <= 0) break
+        if (i === selIdx) continue
+        const canAlloc = Math.min(remaining, updated[i].balance)
+        if (canAlloc > 0) {
+          updated[i] = {
+            ...updated[i],
+            allocated_amt: (updated[i].allocated_amt || 0) + canAlloc,
+            balance: Math.max(0, Math.round((updated[i].balance - canAlloc) * 100) / 100)
+          }
+          remaining = Math.max(0, Math.round((remaining - canAlloc) * 100) / 100)
         }
-        remaining = Math.max(0, Math.round((remaining - canAlloc) * 100) / 100)
       }
     }
 
@@ -1225,7 +1265,9 @@ export default function APM150Page() {
   const handleResetAllocations = () => {
     const reset = vouchers.map(v => ({
       ...v,
-      balance: Math.round((v.balance + (v.allocated_amt || 0)) * 100) / 100,
+      balance: isDebitNote
+        ? Math.round((v.balance - (v.allocated_amt || 0)) * 100) / 100
+        : Math.round((v.balance + (v.allocated_amt || 0)) * 100) / 100,
       allocated_amt: 0,
       previous_cut_amount: 0,
     }))
@@ -1234,11 +1276,13 @@ export default function APM150Page() {
     setRunningNo(1)
     if (reset.length > 0) {
       setReferRcNo(reset[0].rc_no)
-      updateAdjustAmount(Math.min(formTotalAdjustAmount, reset[0].balance))
+      updateAdjustAmount(isDebitNote ? formTotalAdjustAmount : Math.min(formTotalAdjustAmount, reset[0].balance))
     }
     setFeedbackMsg({
       type: "success",
-      text: `ล้างยอดตัดเดิมทั้งหมดเรียบร้อยแล้ว (ยอด ${formatCurrency(formTotalAdjustAmount)} บาท พร้อมให้จัดสรรใหม่)`
+      text: isDebitNote
+        ? `ล้างยอดเพิ่มหนี้เดิมทั้งหมดเรียบร้อยแล้ว (ยอด ${formatCurrency(formTotalAdjustAmount)} บาท พร้อมให้จัดสรรใหม่)`
+        : `ล้างยอดตัดเดิมทั้งหมดเรียบร้อยแล้ว (ยอด ${formatCurrency(formTotalAdjustAmount)} บาท พร้อมให้จัดสรรใหม่)`
     })
   }
 
@@ -2131,7 +2175,7 @@ export default function APM150Page() {
                 </div>
                 <span className="text-muted-foreground text-[10px]">→</span>
                 <div className="flex items-center gap-1 px-2.5 py-1 rounded-full font-medium text-[11px] bg-muted text-muted-foreground">
-                  <span>2. ตัดยอดใบรับของ/ใบกำกับ</span>
+                  <span>{isDebitNote ? "2. ปรับเพิ่มหนี้ใบรับของ/ใบกำกับ" : "2. ตัดยอดใบรับของ/ใบกำกับ"}</span>
                 </div>
               </div>
             </div>
@@ -3012,8 +3056,11 @@ export default function APM150Page() {
                     <span>1. ข้อมูลหัวเอกสาร</span>
                   </div>
                   <span className="text-slate-400 text-[10px]">→</span>
-                  <div className="flex items-center gap-1 px-2.5 py-0.5 rounded-full font-semibold text-[11px] bg-blue-600 text-white shadow-2xs">
-                    <span>2. ตัดยอดใบรับของ/ใบกำกับ</span>
+                  <div className={cn(
+                    "flex items-center gap-1 px-2.5 py-0.5 rounded-full font-semibold text-[11px] text-white shadow-2xs",
+                    isDebitNote ? "bg-amber-600" : "bg-blue-600"
+                  )}>
+                    <span>{isDebitNote ? "2. ปรับเพิ่มหนี้ใบรับของ/ใบกำกับ" : "2. ตัดยอดใบรับของ/ใบกำกับ"}</span>
                   </div>
                 </div>
               </div>
@@ -3024,12 +3071,12 @@ export default function APM150Page() {
                   <div className="flex items-center gap-2 text-amber-950 dark:text-amber-200">
                     <AlertCircle className="w-4 h-4 shrink-0 text-amber-600" />
                     <span>
-                      <strong>โหมดแก้ไขเอกสาร #{formDocNo}:</strong> เอกสารนี้มีการตัดยอดเดิมไว้ที่ใบรับของ{" "}
+                      <strong>โหมดแก้ไขเอกสาร #{formDocNo}:</strong> เอกสารนี้มีการ{isDebitNote ? "เพิ่มหนี้เดิม" : "ตัดยอดเดิม"}ไว้ที่ใบรับของ{" "}
                       <strong className="font-mono text-blue-700 dark:text-blue-400 underline">
                         {vouchers.filter(v => (v.previous_cut_amount || 0) > 0).map(v => v.voucher_no).join(", ")}
                       </strong>
                       {" "}(ยอดรวม {formatCurrency(vouchers.reduce((acc, v) => acc + (v.previous_cut_amount || 0), 0))} บาท)
-                      {" "}— หากต้องการเปลี่ยนตัวตัด ให้กดปุ่ม <strong>[ยกเลิกตัด]</strong> ที่แถวเดิม หรือกดปุ่ม <strong>[ล้างยอดตัดเดิม (F4)]</strong> เพื่อคืนค่าแล้วเลือกใบใหม่
+                      {" "}— หากต้องการเปลี่ยน ให้กดปุ่ม <strong>[{isDebitNote ? "ยกเลิกเพิ่ม" : "ยกเลิกตัด"}]</strong> ที่แถวเดิม หรือกดปุ่ม <strong>[{isDebitNote ? "ล้างยอดเพิ่มหนี้ (F4)" : "ล้างยอดตัดเดิม (F4)"}]</strong> เพื่อคืนค่าแล้วเลือกใบใหม่
                     </span>
                   </div>
                   <Button
@@ -3039,7 +3086,7 @@ export default function APM150Page() {
                     className="h-6.5 px-2.5 text-[11px] font-semibold bg-white hover:bg-amber-100 text-amber-800 border-amber-300 shrink-0 shadow-2xs gap-1.5"
                   >
                     <RotateCcw className="w-3 h-3 text-amber-600" />
-                    ล้างยอดตัดเดิม (F4)
+                    {isDebitNote ? "ล้างยอดเพิ่มหนี้ (F4)" : "ล้างยอดตัดเดิม (F4)"}
                   </Button>
                 </div>
               )}
@@ -3049,10 +3096,13 @@ export default function APM150Page() {
                 
                 <div className="flex items-center justify-between pb-1 border-b border-slate-200 dark:border-slate-800 shrink-0">
                   <div className="flex items-center gap-2 font-bold text-slate-800 dark:text-slate-200 text-xs">
-                    <Layers className="h-3.5 w-3.5 text-blue-600" />
-                    <span>รายการใบรับของ / ใบกำกับภาษีที่ค้างชำระ</span>
+                    <Layers className={cn("h-3.5 w-3.5", isDebitNote ? "text-amber-600" : "text-blue-600")} />
+                    <span>{isDebitNote ? "รายการใบรับของ / ใบกำกับภาษีที่จะปรับเพิ่มหนี้" : "รายการใบรับของ / ใบกำกับภาษีที่ค้างชำระ"}</span>
                   </div>
-                  <Badge variant="outline" className="text-[10px] font-mono text-blue-700 border-blue-300 bg-blue-50/50 py-0 h-4.5 px-2">
+                  <Badge variant="outline" className={cn(
+                    "text-[10px] font-mono py-0 h-4.5 px-2",
+                    isDebitNote ? "text-amber-700 border-amber-300 bg-amber-50/50" : "text-blue-700 border-blue-300 bg-blue-50/50"
+                  )}>
                     พบ {vouchers.length} ใบรับของ
                   </Badge>
                 </div>
@@ -3069,8 +3119,8 @@ export default function APM150Page() {
                         <TableHead className="w-24 text-center font-bold py-0.5 px-1">Due Date</TableHead>
                         <TableHead className="w-32 text-right font-bold py-0.5 px-1.5">Tax Inv. Amount</TableHead>
                         <TableHead className="w-32 text-right font-bold py-0.5 px-1.5">Balance</TableHead>
-                        <TableHead className="w-32 text-right font-bold py-0.5 px-1.5">ตัดใบลดหนี้</TableHead>
-                        <TableHead className="w-24 text-center font-bold py-0.5 px-1">เลือกตัด</TableHead>
+                        <TableHead className="w-32 text-right font-bold py-0.5 px-1.5">{isDebitNote ? "จัดสรรเพิ่มหนี้" : "ตัดใบลดหนี้"}</TableHead>
+                        <TableHead className="w-24 text-center font-bold py-0.5 px-1">{isDebitNote ? "เลือกเพิ่ม" : "เลือกตัด"}</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -3097,10 +3147,13 @@ export default function APM150Page() {
                               key={`voucher-row-${v.rc_no}`}
                               onClick={() => {
                                 setReferRcNo(v.rc_no)
-                                if ((v.allocated_amt || 0) === 0 && balanceLeft > 0 && v.balance > 0) {
-                                  handleAllocateVoucher(v.rc_no, Math.min(balanceLeft, v.balance))
+                                if ((v.allocated_amt || 0) === 0 && balanceLeft > 0) {
+                                  const alloc = isDebitNote ? balanceLeft : Math.min(balanceLeft, v.balance)
+                                  if (alloc > 0) {
+                                    handleAllocateVoucher(v.rc_no, alloc)
+                                  }
                                 } else {
-                                  updateAdjustAmount(v.allocated_amt > 0 ? v.allocated_amt : Math.min(balanceLeft, v.balance))
+                                  updateAdjustAmount(v.allocated_amt > 0 ? v.allocated_amt : (isDebitNote ? balanceLeft : Math.min(balanceLeft, v.balance)))
                                 }
                               }}
                               onDoubleClick={() => {
@@ -3113,7 +3166,7 @@ export default function APM150Page() {
                                   ? "!bg-blue-600 hover:!bg-blue-600 !text-white font-medium"
                                   : "hover:!bg-transparent"
                               )}
-                              title="คลิกเพื่อเลือกรายการ หรือ ดับเบิลคลิกเพื่อตัดยอดทันที"
+                              title={isDebitNote ? "คลิกเพื่อเลือกรายการ หรือ ดับเบิลคลิกเพื่อเพิ่มหนี้ทันที" : "คลิกเพื่อเลือกรายการ หรือ ดับเบิลคลิกเพื่อตัดยอดทันที"}
                             >
                               <TableCell className={cn("text-center py-0.5 px-1 font-mono", isSelected ? "!text-white/80" : "text-slate-500")}>
                                 {String(v.rc_no).padStart(4, "0")}
@@ -3134,7 +3187,7 @@ export default function APM150Page() {
                                         ? "bg-amber-400 text-slate-900 border-amber-300"
                                         : "bg-amber-100 text-amber-800 dark:bg-amber-900/60 dark:text-amber-300 border-amber-300"
                                     )}>
-                                      ตัดเดิม
+                                      {isDebitNote ? "เพิ่มเดิม" : "ตัดเดิม"}
                                     </span>
                                   )}
                                 </div>
@@ -3169,9 +3222,9 @@ export default function APM150Page() {
                                         ? "bg-rose-500 text-white border-rose-400 hover:bg-rose-600"
                                         : "text-rose-600 border-rose-300 hover:bg-rose-50"
                                     )}
-                                    title="ยกเลิกการตัดยอดใบนี้ และคืนค่ายอดตัดเพื่อเลือกใหม่"
+                                    title={isDebitNote ? "ยกเลิกการเพิ่มหนี้ใบนี้ และคืนค่ายอดเพื่อเลือกใหม่" : "ยกเลิกการตัดยอดใบนี้ และคืนค่ายอดตัดเพื่อเลือกใหม่"}
                                   >
-                                    ยกเลิกตัด
+                                    {isDebitNote ? "ยกเลิกเพิ่ม" : "ยกเลิกตัด"}
                                   </Button>
                                 ) : (
                                   <Button
@@ -3181,27 +3234,37 @@ export default function APM150Page() {
                                       if (balanceLeft <= 0) {
                                         setFeedbackMsg({
                                           type: "error",
-                                          text: isEditMode && vouchers.some(item => item.allocated_amt > 0)
-                                            ? "ยอดตัดถูกจัดสรรไว้แล้ว หากต้องการเปลี่ยนตัวตัด กรุณากดปุ่ม [ยกเลิกตัด] ที่แถวเดิม หรือกดปุ่ม [ล้างยอดตัดเดิม (F4)] เพื่อคืนค่ายอดก่อน"
-                                            : "ยอดเงินใบลดหนี้ถูกตัดครบถ้วนแล้ว ไม่มียอดคงค้างเหลือให้ตัด"
+                                          text: isDebitNote
+                                            ? (isEditMode && vouchers.some(item => item.allocated_amt > 0)
+                                                ? "ยอดเพิ่มหนี้ถูกจัดสรรไว้แล้ว หากต้องการเปลี่ยนตัวรับ กรุณากดปุ่ม [ยกเลิกเพิ่ม] ที่แถวเดิม หรือกดปุ่ม [ล้างยอดเพิ่มหนี้ (F4)] เพื่อคืนค่ายอดก่อน"
+                                                : "ยอดเงินใบเพิ่มหนี้ถูกจัดสรรครบถ้วนแล้ว ไม่มียอดคงค้างเหลือให้จัดสรร")
+                                            : (isEditMode && vouchers.some(item => item.allocated_amt > 0)
+                                                ? "ยอดตัดถูกจัดสรรไว้แล้ว หากต้องการเปลี่ยนตัวตัด กรุณากดปุ่ม [ยกเลิกตัด] ที่แถวเดิม หรือกดปุ่ม [ล้างยอดตัดเดิม (F4)] เพื่อคืนค่ายอดก่อน"
+                                                : "ยอดเงินใบลดหนี้ถูกตัดครบถ้วนแล้ว ไม่มียอดคงค้างเหลือให้ตัด")
                                         })
                                         return
                                       }
                                       setReferRcNo(v.rc_no)
                                       handleAllocateVoucher(v.rc_no)
                                     }}
-                                    disabled={v.balance <= 0}
+                                    disabled={!isDebitNote && v.balance <= 0}
                                     className={cn(
                                       "h-5 px-2 text-[10px] font-semibold transition-all shadow-2xs",
                                       isSelected
                                         ? "bg-white text-blue-700 hover:bg-blue-50 border border-white"
                                         : balanceLeft <= 0
                                         ? "bg-slate-100 text-slate-400 border border-slate-200 hover:bg-slate-200"
+                                        : isDebitNote
+                                        ? "bg-amber-600 hover:bg-amber-700 text-white"
                                         : "bg-blue-600 hover:bg-blue-700 text-white"
                                     )}
-                                    title={balanceLeft <= 0 ? "ยอดเงินถูกตัดครบแล้ว (กดยกเลิกตัดที่แถวเดิมเพื่อเลือกใบนี้แทน)" : "คลิกเพื่อตัดยอดใบนี้ทันที"}
+                                    title={
+                                      balanceLeft <= 0
+                                        ? (isDebitNote ? "ยอดเงินถูกจัดสรรครบแล้ว (กดยกเลิกเพิ่มที่แถวเดิมเพื่อเลือกใบนี้แทน)" : "ยอดเงินถูกตัดครบแล้ว (กดยกเลิกตัดที่แถวเดิมเพื่อเลือกใบนี้แทน)")
+                                        : (isDebitNote ? "คลิกเพื่อเพิ่มหนี้ให้ใบรับของใบนี้ทันที" : "คลิกเพื่อตัดยอดใบนี้ทันที")
+                                    }
                                   >
-                                    ตัดยอด
+                                    {isDebitNote ? "+ เพิ่มหนี้" : "ตัดยอด"}
                                   </Button>
                                 )}
                               </TableCell>
@@ -3245,9 +3308,18 @@ export default function APM150Page() {
                     <strong className="text-slate-800 dark:text-slate-200 font-mono font-bold">{formProcessDate}</strong>
                   </div>
 
-                  <div className="bg-blue-50/60 dark:bg-blue-950/30 px-2 py-1 rounded border border-blue-200/80 dark:border-blue-800/50 flex items-center justify-between">
-                    <span className="text-blue-800 dark:text-blue-300 font-medium">ยอดตัดหนี้รวม:</span>
-                    <strong className="text-blue-700 dark:text-blue-300 font-mono font-bold">{formatCurrency(formTotalAdjustAmount)} บาท</strong>
+                  <div className={cn(
+                    "px-2 py-1 rounded border flex items-center justify-between",
+                    isDebitNote
+                      ? "bg-amber-50/60 dark:bg-amber-950/30 border-amber-200/80 dark:border-amber-800/50"
+                      : "bg-blue-50/60 dark:bg-blue-950/30 border-blue-200/80 dark:border-blue-800/50"
+                  )}>
+                    <span className={cn("font-medium", isDebitNote ? "text-amber-800 dark:text-amber-300" : "text-blue-800 dark:text-blue-300")}>
+                      {isDebitNote ? "ยอดเพิ่มหนี้รวม:" : "ยอดตัดหนี้รวม:"}
+                    </span>
+                    <strong className={cn("font-mono font-bold", isDebitNote ? "text-amber-700 dark:text-amber-300" : "text-blue-700 dark:text-blue-300")}>
+                      {formatCurrency(formTotalAdjustAmount)} บาท
+                    </strong>
                   </div>
 
                   <div className="bg-slate-50 dark:bg-slate-800/50 px-2 py-1 rounded border border-slate-200 dark:border-slate-700/60 flex items-center justify-between font-mono text-[10px]">
@@ -3274,7 +3346,7 @@ export default function APM150Page() {
                       setReferRcNo(val)
                       const found = vouchers.find(v => Number(v.rc_no) === val)
                       if (found) {
-                        updateAdjustAmount(found.allocated_amt > 0 ? found.allocated_amt : Math.min(balanceLeft, found.balance))
+                        updateAdjustAmount(found.allocated_amt > 0 ? found.allocated_amt : (isDebitNote ? balanceLeft : Math.min(balanceLeft, found.balance)))
                       }
                     }}
                     onKeyDown={(e) => {
@@ -3287,12 +3359,16 @@ export default function APM150Page() {
                   <div className="flex items-center gap-2 text-xs">
                     {selectedVoucher ? (
                       <>
-                        <span className="text-slate-500 text-[11px]">ยอดหนี้ก่อนตัด:</span>
+                        <span className="text-slate-500 text-[11px]">{isDebitNote ? "ยอดหนี้ก่อนเพิ่ม:" : "ยอดหนี้ก่อนตัด:"}</span>
                         <span className="font-mono font-bold text-slate-800 dark:text-slate-200">
-                          {formatCurrency(selectedVoucher.balance + (selectedVoucher.allocated_amt || 0))} บาท
+                          {formatCurrency(
+                            isDebitNote
+                              ? selectedVoucher.balance - (selectedVoucher.allocated_amt || 0)
+                              : selectedVoucher.balance + (selectedVoucher.allocated_amt || 0)
+                          )} บาท
                         </span>
                         <span className="text-slate-300 dark:text-slate-700">|</span>
-                        <span className="text-slate-500 text-[11px]">ใบรับเดิมที่ตัดยอด:</span>
+                        <span className="text-slate-500 text-[11px]">{isDebitNote ? "ใบรับที่เพิ่มหนี้:" : "ใบรับเดิมที่ตัดยอด:"}</span>
                         <span className="font-mono font-bold text-blue-700 dark:text-blue-400">
                           {selectedVoucher.voucher_no}
                         </span>
@@ -3315,7 +3391,7 @@ export default function APM150Page() {
 
                   {/* Row 2: Adjust Amount (AS/400 2D Edit Code with comma formatting) */}
                   <span className="text-left md:text-right font-semibold text-slate-700 dark:text-slate-300">
-                    จำนวนเงินตัดยอด:
+                    {isDebitNote ? "จำนวนเงินเพิ่มหนี้:" : "จำนวนเงินตัดยอด:"}
                   </span>
                   <Input
                     type="text"
@@ -3341,32 +3417,40 @@ export default function APM150Page() {
                         handleAllocateVoucher(undefined, num)
                       }
                     }}
-                    className="h-6.5 text-xs text-right font-mono border-primary ring-1 ring-primary bg-primary/5 focus:bg-background font-bold text-blue-700 dark:text-blue-400"
+                    className={cn(
+                      "h-6.5 text-xs text-right font-mono border-primary ring-1 ring-primary bg-primary/5 focus:bg-background font-bold",
+                      isDebitNote ? "text-amber-700 dark:text-amber-400" : "text-blue-700 dark:text-blue-400"
+                    )}
                   />
                   <div className="flex items-center gap-3 text-xs">
-                    {balanceLeft > 0 && selectedVoucher && selectedVoucher.balance > 0 && (
+                    {balanceLeft > 0 && selectedVoucher && (isDebitNote || selectedVoucher.balance > 0) && (
                       <Button
                         type="button"
                         size="sm"
                         onClick={() => {
                           const raw = adjustInputStr.replace(/,/g, "")
-                          const num = parseFloat(raw) || Math.min(balanceLeft, selectedVoucher.balance)
+                          const num = parseFloat(raw) || (isDebitNote ? balanceLeft : Math.min(balanceLeft, selectedVoucher.balance))
                           updateAdjustAmount(num)
                           handleAllocateVoucher(selectedVoucher.rc_no, num)
                         }}
-                        className="h-6.5 px-2.5 bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-semibold gap-1 shadow-2xs"
+                        className={cn(
+                          "h-6.5 px-2.5 text-white text-[11px] font-semibold gap-1 shadow-2xs",
+                          isDebitNote ? "bg-amber-600 hover:bg-amber-700" : "bg-blue-600 hover:bg-blue-700"
+                        )}
                       >
                         <Check className="w-3 h-3" />
-                        <span>ตัดยอดใบนี้ (Enter)</span>
+                        <span>{isDebitNote ? "เพิ่มหนี้ใบนี้ (Enter)" : "ตัดยอดใบนี้ (Enter)"}</span>
                       </Button>
                     )}
                     {selectedVoucher && (
                       <>
-                        <span className="text-slate-500 text-[11px]">ยอดหนี้ยกไปหลังตัด:</span>
+                        <span className="text-slate-500 text-[11px]">{isDebitNote ? "ยอดหนี้ยกไปหลังเพิ่มหนี้:" : "ยอดหนี้ยกไปหลังตัด:"}</span>
                         <span className="font-mono font-bold text-slate-800 dark:text-slate-200">
                           {formatCurrency(
                             selectedVoucher.allocated_amt > 0
                               ? selectedVoucher.balance
+                              : isDebitNote
+                              ? Math.round(((selectedVoucher.balance) + (Number(adjustInputAmt) || 0)) * 100) / 100
                               : Math.max(0, Math.round(((selectedVoucher.balance) - (Number(adjustInputAmt) || 0)) * 100) / 100)
                           )} บาท
                         </span>
@@ -3376,7 +3460,7 @@ export default function APM150Page() {
 
                   {/* Row 3: Balance Left (Moved underneath Adjust Amount for optimal UX flow) */}
                   <span className="text-left md:text-right font-semibold text-slate-700 dark:text-slate-300">
-                    ยอดคงเหลือที่ต้องตัดหนี้:
+                    {isDebitNote ? "ยอดคงเหลือที่ต้องเพิ่มหนี้:" : "ยอดคงเหลือที่ต้องตัดหนี้:"}
                   </span>
                   <div className={cn(
                     "h-6.5 px-2.5 flex items-center justify-end rounded font-mono font-bold text-xs border",
@@ -3392,18 +3476,18 @@ export default function APM150Page() {
                       <div className="flex items-center gap-2 flex-wrap">
                         <span className="text-emerald-700 dark:text-emerald-400 font-bold flex items-center gap-1 text-[11px] bg-emerald-50 dark:bg-emerald-950/40 px-2 py-0.5 rounded border border-emerald-200 dark:border-emerald-800/60">
                           <Check className="w-3.5 h-3.5 text-emerald-600" />
-                          <span>ตัดยอดครบถ้วน 100% พร้อมบันทึกข้อมูลสมบูรณ์</span>
+                          <span>{isDebitNote ? "จัดสรรเพิ่มหนี้ครบถ้วน 100% พร้อมบันทึกข้อมูลสมบูรณ์" : "ตัดยอดครบถ้วน 100% พร้อมบันทึกข้อมูลสมบูรณ์"}</span>
                         </span>
                         {isEditMode && vouchers.some(v => v.allocated_amt > 0) && (
                           <span className="text-[10px] text-slate-500">
-                            (หากต้องการเปลี่ยนตัวตัด ให้กดปุ่ม [ยกเลิกตัด] หรือกด [F4])
+                            ({isDebitNote ? "หากต้องการเปลี่ยน ให้กดปุ่ม [ยกเลิกเพิ่ม] หรือกด [F4]" : "หากต้องการเปลี่ยนตัวตัด ให้กดปุ่ม [ยกเลิกตัด] หรือกด [F4]"})
                           </span>
                         )}
                       </div>
                     ) : (
                       <span className="text-amber-700 dark:text-amber-400 font-bold text-[11px] bg-amber-50 dark:bg-amber-950/40 px-2 py-0.5 rounded border border-amber-200 dark:border-amber-800/60 flex items-center gap-1">
                         <AlertTriangle className="w-3.5 h-3.5 text-amber-600 shrink-0" />
-                        <span>ยังมียอดคงค้างที่ยังไม่ได้ตัดอีก {formatCurrency(balanceLeft)} บาท</span>
+                        <span>{isDebitNote ? `ยังมียอดคงค้างที่ยังไม่ได้เพิ่มหนี้อีก ${formatCurrency(balanceLeft)} บาท` : `ยังมียอดคงค้างที่ยังไม่ได้ตัดอีก ${formatCurrency(balanceLeft)} บาท`}</span>
                       </span>
                     )}
                   </div>
@@ -3461,10 +3545,13 @@ export default function APM150Page() {
                 <Button
                   size="sm"
                   onClick={handleProceedToStep2}
-                  className="h-8 bg-blue-600 hover:bg-blue-700 text-white font-medium text-xs gap-1.5 px-3.5 shadow-sm"
+                  className={cn(
+                    "h-8 text-white font-medium text-xs gap-1.5 px-3.5 shadow-sm",
+                    isDebitNote ? "bg-amber-600 hover:bg-amber-700" : "bg-blue-600 hover:bg-blue-700"
+                  )}
                 >
                   <Check className="h-3.5 w-3.5" />
-                  <span>ไปขั้นตอนตัดยอด (Enter)</span>
+                  <span>{isDebitNote ? "ไปขั้นตอนปรับเพิ่มหนี้ (Enter)" : "ไปขั้นตอนตัดยอด (Enter)"}</span>
                 </Button>
 
                 <Button
@@ -3488,10 +3575,15 @@ export default function APM150Page() {
                   variant="outline"
                   size="sm"
                   onClick={handleAutoAllocateWithAdvance}
-                  className="h-8 text-xs gap-1.5 text-blue-700 dark:text-blue-400 border-blue-200 hover:bg-blue-50 font-medium"
+                  className={cn(
+                    "h-8 text-xs gap-1.5 font-medium",
+                    isDebitNote
+                      ? "text-amber-700 dark:text-amber-400 border-amber-300 hover:bg-amber-50"
+                      : "text-blue-700 dark:text-blue-400 border-blue-200 hover:bg-blue-50"
+                  )}
                 >
-                  <Zap className="w-3.5 h-3.5 text-blue-600" />
-                  <span>ตัดยอดอัตโนมัติ (F1 Advance)</span>
+                  <Zap className={cn("w-3.5 h-3.5", isDebitNote ? "text-amber-600" : "text-blue-600")} />
+                  <span>{isDebitNote ? "เพิ่มหนี้อัตโนมัติ (F1 Advance)" : "ตัดยอดอัตโนมัติ (F1 Advance)"}</span>
                 </Button>
 
                 <Button
@@ -3502,7 +3594,7 @@ export default function APM150Page() {
                   className="h-8 text-xs gap-1.5 text-amber-700 dark:text-amber-400 border-amber-300 hover:bg-amber-50 font-medium"
                 >
                   <RotateCcw className="w-3.5 h-3.5 text-amber-600" />
-                  <span>ล้างยอดตัด (F4)</span>
+                  <span>{isDebitNote ? "ล้างยอดเพิ่มหนี้ (F4)" : "ล้างยอดตัด (F4)"}</span>
                 </Button>
 
                 <Button

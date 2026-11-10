@@ -5629,15 +5629,17 @@ def get_apm150_vendor_vouchers(
     prev_cuts: Dict[str, float] = {}
     if edit_doc_no and edit_doc_no > 0:
         sql_prev = text("""
-            SELECT TRIM("RDNRT1") AS voucher_no, SUM(COALESCE("AMTRT1", 0.0)) AS cut_amt
+            SELECT TRIM("RDNRT1") AS voucher_no, "ATPRT1", SUM(COALESCE("AMTRT1", 0.0)) AS cut_amt
             FROM iszdta."BIKRT1"
             WHERE "DNORT1" = :doc_no AND TRIM("CMPRT1") = :cmp
-            GROUP BY TRIM("RDNRT1")
+            GROUP BY TRIM("RDNRT1"), "ATPRT1"
         """)
         rows_prev = db.execute(sql_prev, {"doc_no": edit_doc_no, "cmp": c_code[:2]}).fetchall()
         for r in rows_prev:
             if r[0]:
-                prev_cuts[r[0].strip()] = float(r[1])
+                atp_val = (r[1] or "C").strip().upper()[:1]
+                signed_amt = float(r[2]) if atp_val == "C" else -float(r[2])
+                prev_cuts[r[0].strip()] = signed_amt
 
     conditions = ['TRIM(ym1."VNOYM1") = :v_code', 'TRIM(ym1."CMPYM1") = :c_code']
     params: Dict[str, Any] = {"v_code": v_code, "c_code": c_code}
@@ -5721,7 +5723,7 @@ def get_apm150_vendor_vouchers(
             "due_date_formatted": format_as400_date_2digit(r["due_date"]),
             "amount": float(r["orig_amount"]),
             "balance": restored_bal,
-            "previous_cut_amount": cut_amt,
+            "previous_cut_amount": abs(cut_amt),
         })
 
     return {"success": True, "vouchers": results, "count": len(results)}
