@@ -147,8 +147,8 @@ function formatSignedAmount(val: number | undefined | null, blankIfZero = false)
 }
 
 export default function GLQ110InquiryPage() {
-  // ─── Active Inquiry Mode (F1..F5) & Navigation History (F12) ─────────────────
-  const [mode, setMode] = useState<GLQMode>('F1');
+  // ─── Active Inquiry Mode (F2..F5) & Navigation History (F12) ─────────────────
+  const [mode, setMode] = useState<GLQMode>('F2');
   const [navHistory, setNavHistory] = useState<NavSnapshot[]>([]);
 
   // ─── Top Header & Driver Criteria States ─────────────────────────────────────
@@ -557,8 +557,8 @@ export default function GLQ110InquiryPage() {
 
       if (e.key === 'F1') {
         e.preventDefault();
-        setPage(0);
-        setMode('F1');
+        setAccountModalSearch(searchInput);
+        setShowAccountLookupModal(true);
       } else if (e.key === 'F2') {
         e.preventDefault();
         setPage(0);
@@ -867,9 +867,9 @@ export default function GLQ110InquiryPage() {
           </div>
         </div>
 
-        {/* ─── 2. 5 Function Key Buttons (Single-Line Compact Strip) ─────────── */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2 mt-2.5 pt-2 border-t border-slate-100 dark:border-slate-800">
-          {(['F1', 'F2', 'F3', 'F4', 'F5'] as GLQMode[]).map((fKey) => {
+        {/* ─── 2. 4 Function Key Buttons (Single-Line Compact Strip) ─────────── */}
+        <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-2 mt-2.5 pt-2 border-t border-slate-100 dark:border-slate-800">
+          {(['F2', 'F3', 'F4', 'F5'] as GLQMode[]).map((fKey) => {
             const cfg = MODE_CONFIG[fKey];
             const isActive = mode === fKey;
             return (
@@ -1118,7 +1118,12 @@ export default function GLQ110InquiryPage() {
                   value={searchInput}
                   onChange={(e) => {
                     setSearchInput(e.target.value);
-                    setPage(0);
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      setAccountModalSearch(searchInput);
+                      setShowAccountLookupModal(true);
+                    }
                   }}
                   className="w-full h-9 pl-8 pr-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-white"
                 />
@@ -1126,8 +1131,8 @@ export default function GLQ110InquiryPage() {
               <button
                 type="button"
                 onClick={() => {
-                  setPage(0);
-                  fetchData();
+                  setAccountModalSearch(searchInput);
+                  setShowAccountLookupModal(true);
                 }}
                 className="h-9 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer shrink-0 shadow-xs"
               >
@@ -1138,9 +1143,11 @@ export default function GLQ110InquiryPage() {
                 type="button"
                 onClick={() => {
                   setSearchInput('');
+                  setAccountCode('072101');
                   setDocNo('');
                   setDocDate('');
                   setPage(0);
+                  fetchData();
                 }}
                 className="h-9 px-2.5 rounded-lg border border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-medium cursor-pointer shrink-0"
               >
@@ -1935,15 +1942,15 @@ export default function GLQ110InquiryPage() {
         </div>
       </div>
 
-      {/* ─── Modal 1: Account Code Lookup (F4 on Acct.Code) ──────────────────── */}
+      {/* ─── Modal 1: Account Code Lookup (Search button & F1/F4) ──────────── */}
       {showAccountLookupModal && (
         <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl w-full max-w-3xl overflow-hidden flex flex-col max-h-[85vh]">
-            <div className="px-4 py-3 bg-emerald-700 text-white flex items-center justify-between">
+            <div className="px-4 py-3 bg-amber-600 text-white flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <BookOpen className="w-4 h-4" />
+                <FileText className="w-4 h-4" />
                 <h3 className="text-sm font-bold">
-                  ค้นหารหัสบัญชีแยกประเภท (Account Code Lookup)
+                  ค้นหาคำอธิบายรายการ / ชื่อบัญชี / รหัส (Chart of Accounts Lookup)
                 </h3>
               </div>
               <button
@@ -1964,7 +1971,8 @@ export default function GLQ110InquiryPage() {
                   maxLength={40}
                   value={accountModalSearch}
                   onChange={(e) => setAccountModalSearch(e.target.value)}
-                  className="w-full h-9 pl-9 pr-3 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-white"
+                  placeholder="พิมพ์รหัสบัญชี หรือคำอธิบายชื่อบัญชีเพื่อค้นหา..."
+                  className="w-full h-9 pl-9 pr-3 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-amber-500"
                 />
               </div>
             </div>
@@ -1973,11 +1981,11 @@ export default function GLQ110InquiryPage() {
               <table className="w-full text-xs border-collapse">
                 <thead className="bg-slate-100 dark:bg-slate-800 sticky top-0">
                   <tr>
-                    <th className="py-2 px-3 text-left font-bold">รหัสบัญชี</th>
-                    <th className="py-2 px-3 text-left font-bold">ชื่อบัญชีภาษาไทย</th>
-                    <th className="py-2 px-3 text-left font-bold">ชื่อบัญชีภาษาอังกฤษ</th>
-                    <th className="py-2 px-3 text-center font-bold">AC / ST</th>
-                    <th className="py-2 px-3 text-center font-bold">เลือก</th>
+                    <th className="py-2.5 px-3 text-left font-bold text-slate-700 dark:text-slate-200">รหัสบัญชี</th>
+                    <th className="py-2.5 px-3 text-left font-bold text-slate-700 dark:text-slate-200">ชื่อบัญชีภาษาไทย</th>
+                    <th className="py-2.5 px-3 text-left font-bold text-slate-700 dark:text-slate-200">ชื่อบัญชีภาษาอังกฤษ</th>
+                    <th className="py-2.5 px-3 text-center font-bold text-slate-700 dark:text-slate-200">AC / ST</th>
+                    <th className="py-2.5 px-3 text-center font-bold text-slate-700 dark:text-slate-200">เลือก</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -1986,30 +1994,39 @@ export default function GLQ110InquiryPage() {
                       key={`${acc.full_account_code}-${i}`}
                       onClick={() => {
                         setAccountCode(acc.compact_account_code || acc.full_account_code);
+                        setSearchInput(acc.thai_name || acc.full_account_code);
+                        setMode('F3');
                         setPage(0);
                         setShowAccountLookupModal(false);
                       }}
-                      className="hover:bg-emerald-50 dark:hover:bg-slate-800 cursor-pointer"
+                      className="hover:bg-amber-50 dark:hover:bg-slate-800/60 cursor-pointer transition-colors"
                     >
-                      <td className="py-2 px-3 font-mono font-bold text-emerald-700 dark:text-emerald-400">
+                      <td className="py-2 px-3 font-mono font-bold text-amber-700 dark:text-amber-400">
                         {acc.full_account_code}
                       </td>
                       <td className="py-2 px-3 font-medium text-slate-900 dark:text-white">
-                        {acc.thai_name}
+                        {acc.thai_name || '-'}
                       </td>
-                      <td className="py-2 px-3 font-mono text-slate-500">
-                        {acc.eng_name}
+                      <td className="py-2 px-3 font-mono text-slate-500 dark:text-slate-400">
+                        {acc.eng_name || '-'}
                       </td>
-                      <td className="py-2 px-3 text-center font-mono">
+                      <td className="py-2 px-3 text-center font-mono text-slate-600 dark:text-slate-300">
                         {acc.ac_code || 'R'} / {acc.st_code || 'B'}
                       </td>
                       <td className="py-2 px-3 text-center">
-                        <span className="px-2 py-0.5 rounded bg-emerald-600 text-white text-[11px] font-semibold">
+                        <span className="px-2.5 py-1 rounded bg-amber-600 hover:bg-amber-700 text-white text-[11px] font-semibold transition-colors shadow-xs">
                           เลือก
                         </span>
                       </td>
                     </tr>
                   ))}
+                  {filteredAccountsModal.length === 0 && (
+                    <tr>
+                      <td colSpan={5} className="py-8 text-center text-slate-400">
+                        ไม่พบข้อมูลผังบัญชีที่ตรงกับคำค้นหา
+                      </td>
+                    </tr>
+                  )}
                 </tbody>
               </table>
             </div>
