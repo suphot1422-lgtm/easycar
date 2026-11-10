@@ -476,17 +476,19 @@ def get_apm110_next_po_number(
     company_code: str = Query("99"),
     branch_code: str = Query("00"),
     doc_code: str = Query("502"),
-    trans_month: str = Query("09/26"),
+    trans_month: Optional[str] = Query(None),
     db: Session = Depends(get_db),
 ):
     """
-    Generate next PO Number from BIKNB1 (GENVOU logic)
+    Generate next PO Number from BIKNB1 (GENVOU logic) with collision prevention
     """
-    month_val = 9
-    year_val = 26
-    if isinstance(trans_month, str):
-        if "/" in trans_month:
-            parts = trans_month.split("/")
+    now = datetime.now()
+    month_val = now.month
+    year_val = now.year % 100
+    if isinstance(trans_month, str) and trans_month.strip():
+        tm = trans_month.strip()
+        if "/" in tm:
+            parts = tm.split("/")
             if len(parts) >= 3:
                 try:
                     month_val = int(parts[1])
@@ -499,16 +501,16 @@ def get_apm110_next_po_number(
                     year_val = int(parts[1])
                 except Exception:
                     pass
-        elif len(trans_month) == 6:
+        elif len(tm) == 6:
             try:
-                year_val = int(trans_month[0:2])
-                month_val = int(trans_month[2:4])
+                year_val = int(tm[0:2])
+                month_val = int(tm[2:4])
             except Exception:
                 pass
-        elif len(trans_month) == 4:
+        elif len(tm) == 4:
             try:
-                month_val = int(trans_month[0:2])
-                year_val = int(trans_month[2:4])
+                month_val = int(tm[0:2])
+                year_val = int(tm[2:4])
             except Exception:
                 pass
 
@@ -546,7 +548,27 @@ def get_apm110_next_po_number(
         if val:
             next_num = int(val)
 
-    return {"po_number": next_num}
+    # Collision check: ensure next_num is not already present in BIKOM3 or BIKOT3
+    for _ in range(1000):
+        exists_chk = db.execute(text("""
+            SELECT 1 FROM iszdta."BIKOT3"
+            WHERE TRIM("CMPOT3") = :cmp AND TRIM("BRNOT3") = :brn AND "YAROT3" = :yar AND TRIM("DCDOT3") = :dcd AND "ORDOT3" = :ord
+            UNION
+            SELECT 1 FROM iszdta."BIKOM3"
+            WHERE TRIM("CMPOM3") = :cmp AND TRIM("BRNOM3") = :brn AND "YAROM3" = :yar AND TRIM("DCDOM3") = :dcd AND "ORDOM3" = :ord
+            LIMIT 1
+        """), {
+            "cmp": company_code.strip(),
+            "brn": branch_code.strip(),
+            "yar": year_val,
+            "dcd": doc_code.strip(),
+            "ord": next_num
+        }).scalar()
+        if not exists_chk:
+            break
+        next_num += 1
+
+    return {"po_number": next_num, "next_po_number": next_num}
 
 
 @router.get("/apm110/vendors")
@@ -1300,9 +1322,10 @@ def create_apm110_order(req: APM110OrderCreate, db: Session = Depends(get_db)):
     if req.is_edit and (not po_num or po_num <= 0):
         raise HTTPException(status_code=400, detail="กรุณาระบุเลขที่ใบสั่งซื้อสำหรับการแก้ไข")
 
-    month_val = 9
-    year_val = 26
-    if "/" in req.trans_month:
+    now = datetime.now()
+    month_val = now.month
+    year_val = now.year % 100
+    if req.trans_month and "/" in req.trans_month:
         parts = req.trans_month.split("/")
         try:
             month_val = int(parts[0])
@@ -1310,9 +1333,10 @@ def create_apm110_order(req: APM110OrderCreate, db: Session = Depends(get_db)):
         except Exception:
             pass
 
+    col_name = f"N{str(month_val).zfill(2)}NB1"
+
     if not req.is_edit and (not po_num or po_num <= 0):
         # Generate next from BIKNB1
-        col_name = f"N{str(month_val).zfill(2)}NB1"
         sql_nb1 = text(f"""
             SELECT "{col_name}" AS current_num
             FROM iszdta."BIKNB1"
@@ -1338,6 +1362,27 @@ def create_apm110_order(req: APM110OrderCreate, db: Session = Depends(get_db)):
                 WHERE TRIM("DCDOT3") = :dcd
             """)
             po_num = int(db.execute(sql_max, {"dcd": req.doc_code.strip()}).scalar() or 90001)
+
+    # If creating a new order, ensure po_num does not collide with existing BIKOM3 or BIKOT3
+    if not req.is_edit and po_num and po_num > 0:
+        for _ in range(1000):
+            exists_chk = db.execute(text("""
+                SELECT 1 FROM iszdta."BIKOT3"
+                WHERE TRIM("CMPOT3") = :cmp AND TRIM("BRNOT3") = :brn AND "YAROT3" = :yar AND TRIM("DCDOT3") = :dcd AND "ORDOT3" = :ord
+                UNION
+                SELECT 1 FROM iszdta."BIKOM3"
+                WHERE TRIM("CMPOM3") = :cmp AND TRIM("BRNOM3") = :brn AND "YAROM3" = :yar AND TRIM("DCDOM3") = :dcd AND "ORDOM3" = :ord
+                LIMIT 1
+            """), {
+                "cmp": (req.company_code or "").strip(),
+                "brn": (req.branch_code or "").strip(),
+                "yar": year_val,
+                "dcd": (req.doc_code or "").strip(),
+                "ord": po_num
+            }).scalar()
+            if not exists_chk:
+                break
+            po_num += 1
 
     order_date_num = parse_dmy_to_yymmdd(req.order_date)
     invoice_date_num = parse_dmy_to_yymmdd(req.invoice_date)
@@ -9970,37 +10015,68 @@ def _lookup_apm136_gl_accounts(
 ) -> Dict[str, Any]:
     """
     Look up exact G/L accounts for APM136 from GSKPM3 (SCHACT), BIKCDE ('AV'), GSKVM2, and GSKAC1.
+    ACCPM3 (7 chars): AGP(1) ASG(1) ATP(2) ARN(3)
     """
-    pm3_row = db.execute(text("""
-        SELECT TRIM(COALESCE("AGPPM3", '9')) AS agp,
-               TRIM(COALESCE("ASGPM3", '3')) AS asg,
-               TRIM(COALESCE("ATPPM3", '12')) AS atp,
-               TRIM(COALESCE("ARNPM3", '50')) AS arn
-        FROM iszdta."GSKPM3"
-        WHERE TRIM("CMPPM3") = :cmp
-          AND TRIM("BRNPM3") = :brn
-          AND TRIM("TYPPM3") = '5'
-          AND :prd BETWEEN TRIM("FTNPM3") AND TRIM("TTNPM3")
-        LIMIT 1
-    """), {"cmp": cmp_val, "brn": brn_val, "prd": prd_val or "CP105001"}).mappings().first()
+    exp_agp, exp_asg, exp_atp, exp_arn = "9", "3", "12", "50"
+    exp_name = "ของแถมรถใหม่-จากร้านนอก"
 
-    if not pm3_row:
-        exp_agp, exp_asg, exp_atp, exp_arn = "9", "3", "12", "50"
-    else:
-        exp_agp = (pm3_row["agp"] or "9")[:1]
-        exp_asg = (pm3_row["asg"] or "3")[:1]
-        exp_atp = (pm3_row["atp"] or "12")[:2]
-        exp_arn = (pm3_row["arn"] or "50")[:2]
+    clean_cmp = (cmp_val or "99").strip()
+    clean_vno = (vno_val or "").strip()
+    clean_prd = (prd_val or "").strip()
 
-    exp_ac1 = db.execute(text("""
-        SELECT TRIM(COALESCE("TNMAC1", '')) AS tnm
-        FROM iszdta."GSKAC1"
-        WHERE TRIM("CMPAC1") = :cmp AND TRIM("AGPAC1") = :agp AND TRIM("ASGAC1") = :asg
-          AND TRIM("ATPAC1") = :atp AND TRIM("ARNAC1") = :arn
-        LIMIT 1
-    """), {"cmp": cmp_val, "agp": exp_agp, "asg": exp_asg, "atp": exp_atp, "arn": exp_arn}).mappings().first()
-    exp_name = (exp_ac1["tnm"] if exp_ac1 and exp_ac1["tnm"] else "ของแถมรถใหม่-จากร้านนอก")[:40]
+    try:
+        # 1. Look up expense account from GSKPM3 (AS/400 SCHACT subroutine)
+        pm3_row = db.execute(text("""
+            SELECT TRIM("ACCPM3") AS acc
+            FROM iszdta."GSKPM3"
+            WHERE TRIM("CMPPM3") = :cmp
+              AND :vno BETWEEN TRIM("FVNPM3") AND TRIM("TVNPM3")
+              AND :prd BETWEEN TRIM("FTNPM3") AND TRIM("TTNPM3")
+            ORDER BY "LVLPM3" ASC
+            LIMIT 1
+        """), {"cmp": clean_cmp, "vno": clean_vno, "prd": clean_prd}).mappings().first()
 
+        if not pm3_row or not pm3_row.get("acc"):
+            # Fallback without vendor filter
+            pm3_row = db.execute(text("""
+                SELECT TRIM("ACCPM3") AS acc
+                FROM iszdta."GSKPM3"
+                WHERE TRIM("CMPPM3") = :cmp
+                  AND :prd BETWEEN TRIM("FTNPM3") AND TRIM("TTNPM3")
+                ORDER BY "LVLPM3" ASC
+                LIMIT 1
+            """), {"cmp": clean_cmp, "prd": clean_prd}).mappings().first()
+
+        if pm3_row and pm3_row.get("acc"):
+            acc = str(pm3_row["acc"]).strip()
+            if len(acc) >= 6:
+                exp_agp = acc[0:1]
+                exp_asg = acc[1:2]
+                exp_atp = acc[2:4]
+                exp_arn = acc[4:7]
+            elif len(acc) >= 4:
+                exp_agp = acc[0:1]
+                exp_asg = acc[1:2]
+                exp_atp = acc[2:4]
+                exp_arn = acc[4:] or "50"
+    except Exception as e:
+        logger.warning(f"Error querying GSKPM3: {e}")
+
+    try:
+        exp_ac1 = db.execute(text("""
+            SELECT TRIM(COALESCE("TNMAC1", '')) AS tnm
+            FROM iszdta."GSKAC1"
+            WHERE TRIM("CMPAC1") = :cmp AND TRIM("AGPAC1") = :agp AND TRIM("ASGAC1") = :asg
+              AND TRIM("ATPAC1") = :atp AND TRIM("ARNAC1") LIKE :arn_prefix
+            ORDER BY "ARNAC1" ASC
+            LIMIT 1
+        """), {"cmp": clean_cmp, "agp": exp_agp, "asg": exp_asg, "atp": exp_atp, "arn_prefix": f"{exp_arn.strip()}%"}).mappings().first()
+        if exp_ac1 and exp_ac1.get("tnm"):
+            exp_name = str(exp_ac1["tnm"]).strip()[:40]
+    except Exception as e:
+        logger.warning(f"Error querying GSKAC1 for expense: {e}")
+
+    # 2. VAT account
     if str(vte_val or "2").strip() in ("2", "0"):
         vat_agp, vat_asg, vat_atp, vat_arn = "0", "9", "30", "00"
         vat_name = "ภาษีมูลค่าเพิ่ม-ซื้อที่ยังไม่ครบกำหนด"
@@ -10008,34 +10084,47 @@ def _lookup_apm136_gl_accounts(
         vat_agp, vat_asg, vat_atp, vat_arn = "5", "4", "10", "00"
         vat_name = "ภาษีซื้อ"
 
-    vm2_row = db.execute(text("""
-        SELECT TRIM(COALESCE("AGPVM2", '5')) AS agp,
-               TRIM(COALESCE("ASGVM2", '3')) AS asg,
-               TRIM(COALESCE("ATPVM2", '56')) AS atp,
-               TRIM(COALESCE("ARNVM2", '00')) AS arn
-        FROM iszdta."GSKVM2"
-        WHERE TRIM("CMPVM2") = :cmp
-          AND TRIM("BRNVM2") = :brn
-          AND :vno BETWEEN TRIM("VN1VM2") AND TRIM("VN2VM2")
-        LIMIT 1
-    """), {"cmp": cmp_val, "brn": brn_val, "vno": vno_val}).mappings().first()
+    # 3. A/P account from GSKVM2
+    ap_agp, ap_asg, ap_atp, ap_arn = "5", "3", "56", "00"
+    ap_name = "เจ้าหนี้อื่น ๆ-ค่าใช้จ่ายในการขาย"
+    try:
+        vm2_row = db.execute(text("""
+            SELECT TRIM("ACCVM2") AS acc
+            FROM iszdta."GSKVM2"
+            WHERE TRIM("CMPVM2") = :cmp
+              AND :vno BETWEEN TRIM("FVDVM2") AND TRIM("TVDVM2")
+            ORDER BY "LVLVM2" ASC
+            LIMIT 1
+        """), {"cmp": clean_cmp, "vno": clean_vno}).mappings().first()
 
-    if vm2_row:
-        ap_agp = (vm2_row["agp"] or "5")[:1]
-        ap_asg = (vm2_row["asg"] or "3")[:1]
-        ap_atp = (vm2_row["atp"] or "56")[:2]
-        ap_arn = (vm2_row["arn"] or "00")[:2]
-    else:
-        ap_agp, ap_asg, ap_atp, ap_arn = "5", "3", "56", "00"
+        if vm2_row and vm2_row.get("acc"):
+            acc = str(vm2_row["acc"]).strip()
+            if len(acc) >= 6:
+                ap_agp = acc[0:1]
+                ap_asg = acc[1:2]
+                ap_atp = acc[2:4]
+                ap_arn = acc[4:7]
+            elif len(acc) >= 4:
+                ap_agp = acc[0:1]
+                ap_asg = acc[1:2]
+                ap_atp = acc[2:4]
+                ap_arn = acc[4:] or "00"
+    except Exception as e:
+        logger.warning(f"Error querying GSKVM2: {e}")
 
-    ap_ac1 = db.execute(text("""
-        SELECT TRIM(COALESCE("TNMAC1", '')) AS tnm
-        FROM iszdta."GSKAC1"
-        WHERE TRIM("CMPAC1") = :cmp AND TRIM("AGPAC1") = :agp AND TRIM("ASGAC1") = :asg
-          AND TRIM("ATPAC1") = :atp AND TRIM("ARNAC1") = :arn
-        LIMIT 1
-    """), {"cmp": cmp_val, "agp": ap_agp, "asg": ap_asg, "atp": ap_atp, "arn": ap_arn}).mappings().first()
-    ap_name = (ap_ac1["tnm"] if ap_ac1 and ap_ac1["tnm"] else "เจ้าหนี้อื่น ๆ-ค่าใช้จ่ายในการขาย")[:40]
+    try:
+        ap_ac1 = db.execute(text("""
+            SELECT TRIM(COALESCE("TNMAC1", '')) AS tnm
+            FROM iszdta."GSKAC1"
+            WHERE TRIM("CMPAC1") = :cmp AND TRIM("AGPAC1") = :agp AND TRIM("ASGAC1") = :asg
+              AND TRIM("ATPAC1") = :atp AND TRIM("ARNAC1") LIKE :arn_prefix
+            ORDER BY "ARNAC1" ASC
+            LIMIT 1
+        """), {"cmp": clean_cmp, "agp": ap_agp, "asg": ap_asg, "atp": ap_atp, "arn_prefix": f"{ap_arn.strip()}%"}).mappings().first()
+        if ap_ac1 and ap_ac1.get("tnm"):
+            ap_name = str(ap_ac1["tnm"]).strip()[:40]
+    except Exception as e:
+        logger.warning(f"Error querying GSKAC1 for AP: {e}")
 
     return {
         "exp": {"agp": exp_agp, "asg": exp_asg, "atp": exp_atp, "arn": exp_arn, "code": f"{exp_agp}-{exp_asg}-{exp_atp}-{exp_arn}", "name": exp_name},

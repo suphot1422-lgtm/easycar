@@ -722,10 +722,12 @@ export default function APM110Page() {
 
     // Load auto-running PO number สำหรับ doc_code ที่เลือก
     try {
-      const res = await fetch(`${API_BASE}/api/purchasing/apm110/next-po-number?doc_code=${currentDocCode}&company_code=99&branch_code=00`)
+      const monthParam = encodeURIComponent(monthStr || getCurrentTxnMonth())
+      const res = await fetch(`${API_BASE}/api/purchasing/apm110/next-po-number?doc_code=${currentDocCode}&company_code=${companyCode || '99'}&branch_code=${branchCode || '00'}&trans_month=${monthParam}`)
       if (res.ok) {
         const data = await res.json()
-        setOrderNo(String(data.next_po_number || ""))
+        const nextNum = data.next_po_number ?? data.po_number
+        setOrderNo(nextNum ? String(nextNum) : "")
       } else {
         setOrderNo("")
       }
@@ -1624,10 +1626,12 @@ export default function APM110Page() {
                     if (!isEditMode) {
                       const newDoc = newType === "Y" ? "501" : "502"
                       try {
-                        const res = await fetch(`${API_BASE}/api/purchasing/apm110/next-po-number?doc_code=${newDoc}&company_code=${companyCode}&branch_code=${branchCode}`)
+                        const monthParam = encodeURIComponent(txnMonth || getCurrentTxnMonth())
+                        const res = await fetch(`${API_BASE}/api/purchasing/apm110/next-po-number?doc_code=${newDoc}&company_code=${companyCode}&branch_code=${branchCode}&trans_month=${monthParam}`)
                         if (res.ok) {
                           const data = await res.json()
-                          setOrderNo(formatDocNo(data.next_po_number || ""))
+                          const nextNum = data.next_po_number ?? data.po_number
+                          setOrderNo(formatDocNo(nextNum ? String(nextNum) : ""))
                         }
                       } catch {}
                     }
