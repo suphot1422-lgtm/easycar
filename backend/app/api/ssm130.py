@@ -98,6 +98,7 @@ class ProductRow(BaseModel):
     brand_name: Optional[str] = ""
     series_name: Optional[str] = ""
     cust_name: Optional[str] = ""
+    has_transactions: Optional[bool] = False
     
     model_config = {"from_attributes": True}
 
@@ -236,6 +237,25 @@ class ProductListResponse(BaseModel):
 
 
 # ─────────────────────────────────────────────────
+# Helper to check transactions
+# ─────────────────────────────────────────────────
+def check_product_has_transactions(db: Session, item_no: str) -> bool:
+    clean_itn = (item_no or "").strip()
+    if not clean_itn:
+        return False
+    # Check BIKOM4 (PO lines)
+    if db.execute(text('SELECT 1 FROM iszdta."BIKOM4" WHERE UPPER(TRIM("PRDOM4")) = UPPER(:itn) LIMIT 1'), {"itn": clean_itn}).scalar():
+        return True
+    # Check BIKMP3 (Receipt lines)
+    if db.execute(text('SELECT 1 FROM iszdta."BIKMP3" WHERE UPPER(TRIM("PRDMP3")) = UPPER(:itn) LIMIT 1'), {"itn": clean_itn}).scalar():
+        return True
+    # Check BIKIM1 (Stock balance)
+    if db.execute(text('SELECT 1 FROM iszdta."BIKIM1" WHERE UPPER(TRIM("ITNIM1")) = UPPER(:itn) AND (COALESCE("QT1IM1", 0) != 0 OR COALESCE("QT2IM1", 0) != 0) LIMIT 1'), {"itn": clean_itn}).scalar():
+        return True
+    return False
+
+
+# ─────────────────────────────────────────────────
 # Helper to enrich lookups
 # ─────────────────────────────────────────────────
 def enrich_products(items: list[IszdtaProduct], db: Session) -> list[dict]:
@@ -278,6 +298,20 @@ def enrich_products(items: list[IszdtaProduct], db: Session) -> list[dict]:
         """), {"c_codes": cust_codes}).all()
         cust_map = {r[0]: r[1] for r in c_rows}
 
+    # Batch check transactions
+    item_nos = [p.item_no.strip() for p in items if p.item_no]
+    tx_item_set = set()
+    if item_nos:
+        po_rows = db.execute(text('SELECT DISTINCT UPPER(TRIM("PRDOM4")) FROM iszdta."BIKOM4" WHERE UPPER(TRIM("PRDOM4")) = ANY(:itns)'), {"itns": item_nos}).all()
+        for r in po_rows:
+            tx_item_set.add(r[0])
+        rc_rows = db.execute(text('SELECT DISTINCT UPPER(TRIM("PRDMP3")) FROM iszdta."BIKMP3" WHERE UPPER(TRIM("PRDMP3")) = ANY(:itns)'), {"itns": item_nos}).all()
+        for r in rc_rows:
+            tx_item_set.add(r[0])
+        im_rows = db.execute(text('SELECT DISTINCT UPPER(TRIM("ITNIM1")) FROM iszdta."BIKIM1" WHERE UPPER(TRIM("ITNIM1")) = ANY(:itns) AND (COALESCE("QT1IM1", 0) != 0 OR COALESCE("QT2IM1", 0) != 0)'), {"itns": item_nos}).all()
+        for r in im_rows:
+            tx_item_set.add(r[0])
+
     results = []
     for p in items:
         d = {c.name: getattr(p, c.name) for c in p.__table__.columns}
@@ -317,6 +351,7 @@ def enrich_products(items: list[IszdtaProduct], db: Session) -> list[dict]:
         ins_code_str = str(int(p.insurance_code or 0))
         d["cust_name"] = cust_map.get(ins_code_str, "")
         d["image_url"] = getattr(p, "image_url", "") or ""
+        d["has_transactions"] = p.item_no.strip().upper() in tx_item_set
         results.append(d)
     return results
 
@@ -544,6 +579,12 @@ def create_product(data: ProductCreate, db: Session = Depends(get_db)):
     company_cleaned = data.company.strip()
     item_no_cleaned = data.item_no.strip()
     
+    if data.conv_qty1 <= 0:
+        raise HTTPException(
+            status_code=400,
+            detail="อัตราแปลงหน่วย (Convt Qty.) ต้องเป็นจำนวนเต็มบวกตั้งแต่ 1 ขึ้นไปเสมอ"
+        )
+    
     existing = db.get(IszdtaProduct, (company_cleaned, item_no_cleaned))
     if existing:
         raise HTTPException(
@@ -572,6 +613,22 @@ def update_product(company: str, item_no: str, data: ProductUpdate, db: Session 
             status_code=404,
             detail=f"ไม่พบสินค้ารหัส {item_no} เพื่อทำการแก้ไข"
         )
+
+    if data.conv_qty1 is not None:
+        if data.conv_qty1 <= 0:
+            raise HTTPException(
+                status_code=400,
+                detail="อัตราแปลงหน่วย (Convt Qty.) ต้องเป็นจำนวนเต็มบวกตั้งแต่ 1 ขึ้นไปเสมอ"
+            )
+        current_cvt = float(obj.conv_qty1 or 1.0)
+        new_cvt = float(data.conv_qty1)
+        if current_cvt != new_cvt:
+            has_tx = check_product_has_transactions(db, obj.item_no)
+            if has_tx:
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"ไม่สามารถเปลี่ยนอัตราแปลงหน่วยของสินค้า '{item_no}' ได้ เนื่องจากมีรายการสต็อกหรือเอกสารในระบบแล้ว เพื่อป้องกันสต็อกและบัญชีย้อนหลังผิดพลาด กรุณาสร้างรหัสสินค้าใหม่"
+                )
         
     for k, v in data.model_dump(exclude_unset=True).items():
         safe_setattr(obj, k, v)
