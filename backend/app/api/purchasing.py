@@ -2588,14 +2588,17 @@ def _check_duplicate_vendor_invoice(
 
     # 1. Check BIKYM1 (Primary A/P Open Invoice Master — KYM1 CHAIN RYM1)
     sql_ym1 = text("""
-        SELECT TRIM("DNOYM1") AS dno, COALESCE("INVYM1", 0) AS inv_no, "POYM1" AS po_no, "IDTYM1" AS doc_date
+        SELECT TRIM("DNOYM1") AS dno, 
+               TRIM(COALESCE(CAST("INVYM1" AS TEXT), '')) AS inv_no, 
+               "POYM1" AS po_no, 
+               "IDTYM1" AS doc_date
         FROM iszdta."BIKYM1"
         WHERE TRIM("CMPYM1") = :cmp
           AND TRIM("VNOYM1") = :vno
           AND "YARYM1" = :yar
           AND UPPER(TRIM("DNOYM1")) = UPPER(:dno)
           AND COALESCE(TRIM("STSYM1"), 'A') != 'I'
-          AND (:excl_no = 0 OR COALESCE("INVYM1", 0) != :excl_no)
+          AND (:excl_no = 0 OR TRIM(COALESCE(CAST("INVYM1" AS TEXT), '')) NOT IN (:excl_str, :excl_pad))
         LIMIT 1
     """)
     ym_row = db.execute(sql_ym1, {
@@ -2604,10 +2607,12 @@ def _check_duplicate_vendor_invoice(
         "yar": year_num,
         "dno": dno_val,
         "excl_no": excl_no,
+        "excl_str": excl_str,
+        "excl_pad": excl_pad,
     }).mappings().first()
 
     if ym_row:
-        ref_rv = str(int(ym_row["inv_no"])) if ym_row["inv_no"] and ym_row["inv_no"] > 0 else ""
+        ref_rv = str(ym_row["inv_no"]).strip() if ym_row["inv_no"] else ""
         ref_info = f" (ใบรับสินค้า #{ref_rv.zfill(6)})" if ref_rv and ref_rv != "0" else ""
         return {
             "is_duplicate": True,
