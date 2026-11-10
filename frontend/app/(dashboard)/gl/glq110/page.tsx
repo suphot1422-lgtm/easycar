@@ -165,6 +165,12 @@ export default function GLQ110InquiryPage() {
   const [docDate, setDocDate] = useState('09/11/26');
   const [searchInput, setSearchInput] = useState('');
 
+  // Editing state for docCode & prefixCode inputs
+  const [isEditingDocCode, setIsEditingDocCode] = useState(false);
+  const [docCodeInput, setDocCodeInput] = useState('');
+  const [isEditingPrefixCode, setIsEditingPrefixCode] = useState(false);
+  const [prefixCodeInput, setPrefixCodeInput] = useState('');
+
   // ─── Metadata Lookups ────────────────────────────────────────────────────────
   const [companies, setCompanies] = useState<CompanyOption[]>([
     { code: '99', thai_name: 'บริษัท ระยองอีซูซุเซลส์ จำกัด' },
@@ -172,8 +178,12 @@ export default function GLQ110InquiryPage() {
   const [branches, setBranches] = useState<BranchOption[]>([
     { code: '00', thai_name: 'สำนักงานใหญ่' },
   ]);
-  const [prefixes, setPrefixes] = useState<PrefixOption[]>([]);
-  const [docCodes, setDocCodes] = useState<DocCodeOption[]>([]);
+  const [prefixes, setPrefixes] = useState<PrefixOption[]>([
+    { raw_code: '0000', formatted_code: '00-00', thai_name: 'ส่วนกลาง', eng_name: 'COMMON' },
+  ]);
+  const [docCodes, setDocCodes] = useState<DocCodeOption[]>([
+    { doc_code: '405', thai_name: 'เอกสารซื้อรถยนต์', eng_name: 'Car Purchase Voucher', tx_count: 0, voucher_count: 0 },
+  ]);
   const [accountLookupCache, setAccountLookupCache] = useState<any[]>([]);
 
   // ─── Data & Pagination States ────────────────────────────────────────────────
@@ -294,6 +304,20 @@ export default function GLQ110InquiryPage() {
     if (!clean) return null;
     return docCodes.find((d) => d.doc_code.toUpperCase() === clean) || null;
   }, [docCodes, docCode]);
+
+  const docCodeDisplayText = useMemo(() => {
+    if (resolvedDocCodeInfo) {
+      return `${resolvedDocCodeInfo.doc_code} - ${resolvedDocCodeInfo.thai_name}`;
+    }
+    return docCode ? docCode : '';
+  }, [resolvedDocCodeInfo, docCode]);
+
+  const prefixCodeDisplayText = useMemo(() => {
+    if (resolvedPrefixInfo) {
+      return `${resolvedPrefixInfo.raw_code || resolvedPrefixInfo.formatted_code} - ${resolvedPrefixInfo.thai_name}`;
+    }
+    return prefixCode ? prefixCode : '';
+  }, [resolvedPrefixInfo, prefixCode]);
 
   // ─── Fetch Data for Active Mode (F1..F5) ─────────────────────────────────────
   const fetchData = useCallback(async () => {
@@ -491,6 +515,8 @@ export default function GLQ110InquiryPage() {
       setAccountCode(last.accountCode);
       setPrefixCode(last.prefixCode);
       setDocCode(last.docCode);
+      setIsEditingDocCode(false);
+      setIsEditingPrefixCode(false);
       setDocNo(last.docNo);
       setDocDate(last.docDate);
       setSearchInput(last.searchInput);
@@ -1144,8 +1170,12 @@ export default function GLQ110InquiryPage() {
                 onClick={() => {
                   setSearchInput('');
                   setAccountCode('072101');
+                  setDocCode('405');
+                  setPrefixCode('0000');
                   setDocNo('');
                   setDocDate('');
+                  setIsEditingDocCode(false);
+                  setIsEditingPrefixCode(false);
                   setPage(0);
                   fetchData();
                 }}
@@ -1157,20 +1187,37 @@ export default function GLQ110InquiryPage() {
           </div>
 
           {/* 2. รหัสเอกสาร */}
-          <div className="w-[155px] shrink-0">
+          <div className="w-[245px] shrink-0">
             <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
               รหัสเอกสาร
             </label>
             <div className="flex items-center gap-1.5">
               <input
                 type="text"
-                maxLength={3}
-                value={docCode}
-                onChange={(e) => {
-                  setDocCode(e.target.value.toUpperCase());
-                  setPage(0);
+                value={isEditingDocCode ? docCodeInput : docCodeDisplayText}
+                onFocus={(e) => {
+                  setIsEditingDocCode(true);
+                  setDocCodeInput(docCode);
+                  e.target.select();
                 }}
-                className="w-16 h-9 px-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-mono font-bold text-amber-700 dark:text-amber-400 uppercase text-center"
+                onBlur={() => {
+                  setIsEditingDocCode(false);
+                  const clean = docCodeInput.trim().split(/[-\s]/)[0].toUpperCase().slice(0, 3);
+                  if (clean && clean !== docCode) {
+                    setDocCode(clean);
+                    setPage(0);
+                  }
+                }}
+                onChange={(e) => {
+                  setDocCodeInput(e.target.value.toUpperCase());
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    (e.target as HTMLInputElement).blur();
+                  }
+                }}
+                title={docCodeDisplayText}
+                className="flex-1 min-w-0 h-9 px-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold text-amber-700 dark:text-amber-400 truncate"
               />
               <button
                 type="button"
@@ -1188,20 +1235,37 @@ export default function GLQ110InquiryPage() {
           </div>
 
           {/* 3. รหัสส่วนงาน/แผนก */}
-          <div className="w-[170px] shrink-0">
+          <div className="w-[215px] shrink-0">
             <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
               รหัสส่วนงาน/แผนก
             </label>
             <div className="flex items-center gap-1.5">
               <input
                 type="text"
-                maxLength={6}
-                value={prefixCode}
-                onChange={(e) => {
-                  setPrefixCode(e.target.value);
-                  setPage(0);
+                value={isEditingPrefixCode ? prefixCodeInput : prefixCodeDisplayText}
+                onFocus={(e) => {
+                  setIsEditingPrefixCode(true);
+                  setPrefixCodeInput(prefixCode);
+                  e.target.select();
                 }}
-                className="w-20 h-9 px-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-mono font-bold text-indigo-700 dark:text-indigo-400 text-center"
+                onBlur={() => {
+                  setIsEditingPrefixCode(false);
+                  const clean = prefixCodeInput.trim().split(/[-\s]/)[0].slice(0, 6);
+                  if (clean && clean !== prefixCode) {
+                    setPrefixCode(clean);
+                    setPage(0);
+                  }
+                }}
+                onChange={(e) => {
+                  setPrefixCodeInput(e.target.value);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    (e.target as HTMLInputElement).blur();
+                  }
+                }}
+                title={prefixCodeDisplayText}
+                className="flex-1 min-w-0 h-9 px-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold text-indigo-700 dark:text-indigo-400 truncate"
               />
               <button
                 type="button"
@@ -2083,6 +2147,7 @@ export default function GLQ110InquiryPage() {
                       key={`${p.raw_code}-${i}`}
                       onClick={() => {
                         setPrefixCode(p.raw_code);
+                        setIsEditingPrefixCode(false);
                         setPage(0);
                         setShowPrefixLookupModal(false);
                       }}
@@ -2158,6 +2223,7 @@ export default function GLQ110InquiryPage() {
                       key={`${d.doc_code}-${i}`}
                       onClick={() => {
                         setDocCode(d.doc_code);
+                        setIsEditingDocCode(false);
                         setPage(0);
                         setShowDocCodeLookupModal(false);
                       }}
