@@ -270,7 +270,7 @@ def get_ap_outstanding(
     Computes real-time outstanding balance by subtracting actual payments from BIKYM2.
     """
     code = vdno.strip().upper()
-    conditions = ['TRIM(ym."VNOYM1") = :code']
+    conditions = ['TRIM(ym."VNOYM1") = :code', "COALESCE(TRIM(ym.\"STSYM1\"), 'A') != 'I'"]
     params: Dict[str, Any] = {"code": code}
 
     if account_type and account_type.strip():
@@ -422,7 +422,7 @@ def get_ap_statement(
     code = vdno.strip().upper()
 
     # 1. Fetch Invoices from BIKYM1
-    conditions_ym1 = ['TRIM(ym1."VNOYM1") = :code']
+    conditions_ym1 = ['TRIM(ym1."VNOYM1") = :code', "COALESCE(TRIM(ym1.\"STSYM1\"), 'A') != 'I'"]
     params_ym1: Dict[str, Any] = {"code": code}
 
     conditions_ym2 = ['TRIM(ym2."VNOYM2") = :code', 'COALESCE(ym2."STSYM2", \'A\') != \'I\'']
@@ -1480,7 +1480,7 @@ def get_ap_summary(vdno: str, db: Session = Depends(get_db)):
                 0.0 AS ytd_payment,
                 COALESCE(SUM("BALYM1"), 0) AS total_balance
             FROM iszdta."BIKYM1"
-            WHERE TRIM("VNOYM1") = :code
+            WHERE TRIM("VNOYM1") = :code AND COALESCE(TRIM("STSYM1"), 'A') != 'I'
         """)
         row = db.execute(sql, {"code": code}).mappings().fetchone()
         for k, v in (dict(row) if row else {}).items():
@@ -1510,7 +1510,7 @@ def get_ap_aging(
     v_sql = text('SELECT TRIM("TNMVM1") AS name FROM iszdta."BIKVM1" WHERE TRIM("VNOVM1") = :code')
     v_name = db.execute(v_sql, {"code": code}).scalar() or ""
 
-    conditions = ['TRIM("VNOYM1") = :code', '"BALYM1" != 0']
+    conditions = ['TRIM("VNOYM1") = :code', '"BALYM1" != 0', "COALESCE(TRIM(\"STSYM1\"), 'A') != 'I'"]
     params: Dict[str, Any] = {"code": code}
 
     if isinstance(account_type, str) and account_type.strip() and account_type != "ALL":
@@ -1825,7 +1825,7 @@ def get_apr310c_report(
     offset: int = Query(0, ge=0),
     db: Session = Depends(get_db),
 ):
-    conditions = ["1=1"]
+    conditions = ["1=1", "COALESCE(TRIM(y.\"STSYM1\"), 'A') != 'I'"]
     params: Dict[str, Any] = {"limit": limit, "offset": offset}
 
     if company_code and company_code != "ALL":
@@ -2160,7 +2160,7 @@ def get_apr370c_report(
     offset: int = Query(0, ge=0),
     db: Session = Depends(get_db),
 ):
-    conditions = ["1=1"]
+    conditions = ["1=1", "COALESCE(TRIM(r.\"STSRT1\"), 'A') != 'I'"]
     params: Dict[str, Any] = {"limit": limit, "offset": offset}
 
     if company_code and company_code != "ALL":
@@ -2357,7 +2357,7 @@ def get_apr350c_report(
     offset: int = Query(0, ge=0),
     db: Session = Depends(get_db),
 ):
-    conditions = ["1=1"]
+    conditions = ["1=1", "COALESCE(TRIM(y.\"STSYM1\"), 'A') != 'I'"]
     params: Dict[str, Any] = {"limit": limit, "offset": offset}
 
     if company_code and company_code != "ALL":

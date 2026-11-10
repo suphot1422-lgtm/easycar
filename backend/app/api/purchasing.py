@@ -4665,18 +4665,49 @@ def cancel_apm130_receipt(
         WHERE TRIM("CMPIT1") = :cmp AND "DNOIT1" = :dno AND TRIM("DCDIT1") = :dcd
     """), {"cmp": company_code.strip()[:2], "dno": receipt_no, "dcd": dcd_val})
 
-    # Set BIKYM1 status = 'I'
-    db.execute(text("""
-        UPDATE iszdta."BIKYM1"
-        SET "STSYM1" = 'I'
-        WHERE TRIM("CMPYM1") = :cmp AND TRIM("VNOYM1") = :vno AND TRIM("DNOYM1") = :rno
-    """), {"cmp": company_code.strip(), "vno": vno_val, "rno": rno_val})
+    # Reverse vendor monthly summary in BIKYM3 (AS/400 APM130 RTNYM3 line 1614: MINYM3 SUB WVAT MINYM3)
+    pt1_totals = db.execute(text("""
+        SELECT COALESCE(SUM("AT1PT1" + "AT2PT1"), 0) AS subtotal,
+               COALESCE(MAX("VPCPT1"), 7) AS vat_pct,
+               MAX(TRIM("DEPPT1")) AS dept
+        FROM iszdta."BIKPT1"
+        WHERE TRIM("CMPPT1") = :cmp AND "DNOPT1" = :dno AND TRIM("DCDPT1") = :dcd
+    """), {"cmp": company_code.strip()[:2], "dno": receipt_no, "dcd": dcd_val}).mappings().first()
 
-    # Set BIKPV1 status = 'I' (AS/400 RTNPV1)
+    if pt1_totals and float(pt1_totals["subtotal"]) > 0:
+        subtotal = float(pt1_totals["subtotal"])
+        vat_pct = float(pt1_totals["vat_pct"] or 7)
+        total_inv = round(subtotal * (1 + vat_pct / 100.0), 2)
+        dept_code = (pt1_totals["dept"] or "01").strip()
+        dept_cmp = f"{dept_code[:2]}{company_code.strip()[:2]}"
+        db.execute(text("""
+            UPDATE iszdta."BIKYM3"
+            SET "MINYM3" = GREATEST(0, COALESCE("MINYM3", 0) - :total_amt)
+            WHERE TRIM("VNOYM3") = :vno
+              AND (
+                  TRIM("ACCYM3") = :dept_cmp
+                  OR (TRIM("CNOYM3") = :cmp AND TRIM("DEPYM3") = :dept)
+              )
+        """), {
+            "total_amt": total_inv,
+            "vno": vno_val,
+            "dept_cmp": dept_cmp,
+            "cmp": company_code.strip()[:2],
+            "dept": dept_code[:2],
+        })
+
+    # Delete / Clear BIKYM1 (AS/400 RTNYM1 line 1578: DELETE RYM1)
     db.execute(text("""
-        UPDATE iszdta."BIKPV1"
-        SET "STSPV1" = 'I'
-        WHERE TRIM("CMPPV1") = :cmp AND ("RDNPV1" = :dno OR (TRIM("VNOPV1") = :vno AND TRIM("RNOPV1") = :rno))
+        DELETE FROM iszdta."BIKYM1"
+        WHERE TRIM("CMPYM1") = :cmp AND TRIM("VNOYM1") = :vno
+          AND (TRIM("DNOYM1") = :rno OR TRIM("DNOYM1") = :dno_str)
+    """), {"cmp": company_code.strip()[:2], "vno": vno_val, "rno": rno_val, "dno_str": str(receipt_no)})
+
+    # Delete / Clear BIKPV1 (AS/400 RTNPV1 line 2047: DELETE RPV1)
+    db.execute(text("""
+        DELETE FROM iszdta."BIKPV1"
+        WHERE TRIM("CMPPV1") = :cmp
+          AND ("RDNPV1" = :dno OR (TRIM("VNOPV1") = :vno AND TRIM("RNOPV1") = :rno))
     """), {"cmp": company_code.strip()[:2], "dno": receipt_no, "vno": vno_val, "rno": rno_val})
 
     # Set GSKGT1 & GSKGMM status = 'I'
@@ -5742,7 +5773,7 @@ def get_apm150_vendor_vouchers(
                 signed_amt = float(r[2]) if atp_val == "C" else -float(r[2])
                 prev_cuts[r[0].strip()] = signed_amt
 
-    conditions = ['TRIM(ym1."VNOYM1") = :v_code', 'TRIM(ym1."CMPYM1") = :c_code']
+    conditions = ['TRIM(ym1."VNOYM1") = :v_code', 'TRIM(ym1."CMPYM1") = :c_code', "COALESCE(TRIM(ym1.\"STSYM1\"), 'A') != 'I'"]
     params: Dict[str, Any] = {"v_code": v_code, "c_code": c_code}
 
     if branch_code and branch_code != "ALL":
@@ -8977,17 +9008,47 @@ def cancel_apm140_receipt(
         WHERE TRIM("CMPIT1") = :cmp AND TRIM("DCDIT1") = :dcd AND "DNOIT1" = :dno
     """), {"cmp": cmp_val, "dcd": dcd_val, "dno": receipt_no})
 
-    # 3. Cancel BIKYM1 & BIKPV1
+    # 3. Reverse vendor monthly summary in BIKYM3 (AS/400 APM140 line 9079: MINYM3 SUB WVAT MINYM3)
+    pt1_totals = db.execute(text("""
+        SELECT COALESCE(SUM("AT1PT1" + "AT2PT1"), 0) AS subtotal,
+               COALESCE(MAX("VPCPT1"), 7) AS vat_pct,
+               MAX(TRIM("DEPPT1")) AS dept
+        FROM iszdta."BIKPT1"
+        WHERE TRIM("CMPPT1") = :cmp AND "DNOPT1" = :dno AND TRIM("DCDPT1") = :dcd
+    """), {"cmp": cmp_val, "dno": receipt_no, "dcd": dcd_val}).mappings().first()
+
+    if pt1_totals and float(pt1_totals["subtotal"]) > 0:
+        subtotal = float(pt1_totals["subtotal"])
+        vat_pct = float(pt1_totals["vat_pct"] or 7)
+        total_inv = round(subtotal * (1 + vat_pct / 100.0), 2)
+        dept_code = (pt1_totals["dept"] or "01").strip()
+        dept_cmp = f"{dept_code[:2]}{cmp_val[:2]}"
+        db.execute(text("""
+            UPDATE iszdta."BIKYM3"
+            SET "MINYM3" = GREATEST(0, COALESCE("MINYM3", 0) - :total_amt)
+            WHERE TRIM("VNOYM3") = :vno
+              AND (
+                  TRIM("ACCYM3") = :dept_cmp
+                  OR (TRIM("CNOYM3") = :cmp AND TRIM("DEPYM3") = :dept)
+              )
+        """), {
+            "total_amt": total_inv,
+            "vno": vno_val,
+            "dept_cmp": dept_cmp,
+            "cmp": cmp_val[:2],
+            "dept": dept_code[:2],
+        })
+
+    # Delete / Clear BIKYM1 (AS/400 line 9039: DELETE RYM1)
     db.execute(text("""
-        UPDATE iszdta."BIKYM1"
-        SET "STSYM1" = 'I', "BALYM1" = 0.0, "AVBYM1" = 0.0
+        DELETE FROM iszdta."BIKYM1"
         WHERE TRIM("CMPYM1") = :cmp AND TRIM("VNOYM1") = :vno
           AND ((:rno != '' AND TRIM("DNOYM1") = :rno) OR TRIM(COALESCE("INVYM1", '')) IN (:dno_str, :dno_pad))
     """), {"cmp": cmp_val, "vno": vno_val, "rno": rno_val, "dno_str": dno_str, "dno_pad": dno_pad})
 
+    # Delete / Clear BIKPV1 (AS/400 line 9065: DELETE RPV1)
     db.execute(text("""
-        UPDATE iszdta."BIKPV1"
-        SET "STSPV1" = 'I'
+        DELETE FROM iszdta."BIKPV1"
         WHERE TRIM("CMPPV1") = :cmp AND ("RDNPV1" = :dno OR (:rno != '' AND TRIM("VNOPV1") = :vno AND TRIM("RNOPV1") = :rno))
     """), {"cmp": cmp_val, "dno": receipt_no, "vno": vno_val, "rno": rno_val})
 

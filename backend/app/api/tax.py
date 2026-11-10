@@ -117,13 +117,13 @@ def get_tax_kpis(
     db: Session = Depends(get_db),
 ):
     cmp_code = (company_code or "99").strip()
-    cmp_filter_pv1 = 'WHERE TRIM("CMPPV1") = :cmp'
+    cmp_filter_pv1 = 'WHERE TRIM("CMPPV1") = :cmp AND COALESCE(TRIM("STSPV1"), \'A\') != \'I\''
     cmp_filter_pv2 = 'WHERE TRIM("CMPPV2") = :cmp'
     cmp_filter_rt9 = 'WHERE TRIM("CMPRT9") = :cmp'
     params = {"cmp": cmp_code}
 
     if cmp_code.upper() == "ALL":
-        cmp_filter_pv1 = ""
+        cmp_filter_pv1 = 'WHERE COALESCE(TRIM("STSPV1"), \'A\') != \'I\''
         cmp_filter_pv2 = ""
         cmp_filter_rt9 = ""
         params = {}
@@ -292,7 +292,7 @@ def get_input_tax(
 ):
     try:
         cmp_code = (company_code or "99").strip()
-        where_clauses = ['TRIM(p1."CMPPV1") = :cmp']
+        where_clauses = ['TRIM(p1."CMPPV1") = :cmp', 'COALESCE(TRIM(p1."STSPV1"), \'A\') != \'I\'']
         params: Dict[str, Any] = {"cmp": cmp_code, "limit": limit, "offset": offset}
 
         if vendor_from and isinstance(vendor_from, str) and vendor_from.strip():
@@ -636,7 +636,7 @@ def get_pp30_summary(
 ):
     try:
         cmp_code = (company_code or "99").strip()
-        where_in = 'TRIM("CMPPV1") = :cmp'
+        where_in = 'TRIM("CMPPV1") = :cmp AND COALESCE(TRIM("STSPV1"), \'A\') != \'I\''
         where_out = 'TRIM(t9."CMPRT9") = :cmp'
         params: Dict[str, Any] = {"cmp": cmp_code}
 
@@ -713,7 +713,7 @@ def get_daily_vat_audit(
 ):
     try:
         cmp_code = (company_code or "99").strip()
-        where_in = ['TRIM(p1."CMPPV1") = :cmp']
+        where_in = ['TRIM(p1."CMPPV1") = :cmp', 'COALESCE(TRIM(p1."STSPV1"), \'A\') != \'I\'']
         where_out = ['TRIM(t9."CMPRT9") = :cmp']
         params: Dict[str, Any] = {"cmp": cmp_code}
 
