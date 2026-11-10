@@ -1149,12 +1149,12 @@ export default function GLQ110InquiryPage() {
             </div>
           </div>
 
-          {/* 2. รหัสเอกสาร (Doc.Code — F2) */}
-          <div className="w-[125px] shrink-0">
+          {/* 2. รหัสเอกสาร */}
+          <div className="w-[155px] shrink-0">
             <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
-              รหัสเอกสาร (Doc.Code)
+              รหัสเอกสาร
             </label>
-            <div className="flex items-center gap-1">
+            <div className="flex items-center gap-1.5">
               <input
                 type="text"
                 maxLength={3}
@@ -1171,20 +1171,21 @@ export default function GLQ110InquiryPage() {
                   setDocCodeModalSearch('');
                   setShowDocCodeLookupModal(true);
                 }}
-                className="h-9 px-2 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold flex items-center justify-center cursor-pointer shrink-0"
+                className="h-9 px-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold flex items-center gap-1 cursor-pointer shrink-0 shadow-xs"
                 title="ค้นหารหัสเอกสาร (F4)"
               >
-                F4
+                <Search className="w-3.5 h-3.5" />
+                ค้นหา
               </button>
             </div>
           </div>
 
-          {/* 3. รหัสส่วนงาน/แผนก (Prefix Code — F4) */}
-          <div className="w-[140px] shrink-0">
+          {/* 3. รหัสส่วนงาน/แผนก */}
+          <div className="w-[170px] shrink-0">
             <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
-              รหัสส่วนงาน/แผนก (Prefix)
+              รหัสส่วนงาน/แผนก
             </label>
-            <div className="flex items-center gap-1">
+            <div className="flex items-center gap-1.5">
               <input
                 type="text"
                 maxLength={6}
@@ -1201,18 +1202,19 @@ export default function GLQ110InquiryPage() {
                   setPrefixModalSearch('');
                   setShowPrefixLookupModal(true);
                 }}
-                className="h-9 px-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold flex items-center justify-center cursor-pointer shrink-0"
+                className="h-9 px-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold flex items-center gap-1 cursor-pointer shrink-0 shadow-xs"
                 title="ค้นหารหัสส่วนงาน/แผนก (F4)"
               >
-                F4
+                <Search className="w-3.5 h-3.5" />
+                ค้นหา
               </button>
             </div>
           </div>
 
-          {/* 4. เลขที่ใบสำคัญ (Doc No.) */}
+          {/* 4. เลขที่ใบสำคัญ */}
           <div className="w-[110px] shrink-0">
             <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
-              เลขที่ใบสำคัญ (Doc No.)
+              เลขที่ใบสำคัญ
             </label>
             <input
               type="text"
@@ -1226,10 +1228,10 @@ export default function GLQ110InquiryPage() {
             />
           </div>
 
-          {/* 5. วันที่เอกสาร (Date) */}
+          {/* 5. วันที่เอกสาร */}
           <div className="w-[140px] shrink-0">
             <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
-              วันที่เอกสาร (Date)
+              วันที่เอกสาร
             </label>
             <AS400DatePicker
               value={docDate}
