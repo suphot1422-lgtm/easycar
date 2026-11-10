@@ -613,10 +613,22 @@ def get_ap_statement(
             rem_bal = inv_amt
             for idx_p, pay in enumerate(matched_pays):
                 p_amt = float(pay["payment_amount"])
-                rem_bal = max(0.0, rem_bal - p_amt)
-                running_balance -= p_amt
+                is_debit = (
+                    str(pay.get("debit_credit") or "").strip().upper() == "D"
+                    or str(pay.get("raw_doc_code") or "").strip().startswith("23")
+                )
+
+                if is_debit:
+                    # AS/400 APQ110 line 2627: ATPYM2 == 'D' -> ADD AMTYM2 to WDR (Increases balance)
+                    rem_bal = rem_bal + p_amt
+                    running_balance += p_amt
+                else:
+                    # Payments and Credit Notes subtract from balance
+                    rem_bal = max(0.0, rem_bal - p_amt)
+                    running_balance -= p_amt
+
                 is_last_pay = (idx_p == len(matched_pays) - 1)
-                final_bal = 0.0 if (inv_bal == 0.0 or is_last_pay and rem_bal == 0.0) else rem_bal
+                final_bal = 0.0 if (inv_bal == 0.0 and not is_debit or (is_last_pay and rem_bal == 0.0 and not is_debit)) else rem_bal
                 p_doc = str(pay.get("doc_no") or "").strip()
                 if p_doc.isdigit() and len(p_doc) < 6:
                     p_doc = p_doc.zfill(6)
@@ -626,7 +638,7 @@ def get_ap_statement(
                     "account_type": "",
                     "dept_code": pay.get("dept_code") or inv.get("dept_code") or "",
                     "dept_name": pay.get("dept_name") or inv.get("dept_name") or "",
-                    "doc_code": pay.get("doc_code") or "PAY",
+                    "doc_code": pay.get("doc_code") or ("DN" if is_debit else "PAY"),
                     "doc_no": p_doc,
                     "doc_date": pay.get("doc_date"),
                     "doc_date_formatted": format_as400_date(pay.get("doc_date")),
@@ -635,9 +647,10 @@ def get_ap_statement(
                     "bank_code": pay.get("bank_code"),
                     "cheque_no": pay.get("cheque_no"),
                     "cheque_due_date_formatted": format_as400_date(pay.get("cheque_due_date")),
-                    "dr_cr_amount": -p_amt,
+                    "dr_cr_amount": p_amt if is_debit else -p_amt,
                     "doc_amount": None,
                     "paid_amount": p_amt,
+                    "is_debit_note": is_debit,
                     "balance_amount": round(final_bal, 2),
                     "running_balance": round(running_balance, 2),
                 }
@@ -651,7 +664,15 @@ def get_ap_statement(
 
     for pay in remaining_pays:
         p_amt = float(pay["payment_amount"])
-        running_balance -= p_amt
+        is_debit = (
+            str(pay.get("debit_credit") or "").strip().upper() == "D"
+            or str(pay.get("raw_doc_code") or "").strip().startswith("23")
+        )
+        if is_debit:
+            running_balance += p_amt
+        else:
+            running_balance -= p_amt
+
         p_doc = str(pay.get("doc_no") or "").strip()
         if p_doc.isdigit() and len(p_doc) < 6:
             p_doc = p_doc.zfill(6)
@@ -661,7 +682,7 @@ def get_ap_statement(
             "account_type": "",
             "dept_code": pay.get("dept_code") or "",
             "dept_name": pay.get("dept_name") or "",
-            "doc_code": pay.get("doc_code") or "PAY",
+            "doc_code": pay.get("doc_code") or ("DN" if is_debit else "PAY"),
             "doc_no": p_doc,
             "doc_date": pay.get("doc_date"),
             "doc_date_formatted": format_as400_date(pay.get("doc_date")),
@@ -670,9 +691,10 @@ def get_ap_statement(
             "bank_code": pay.get("bank_code"),
             "cheque_no": pay.get("cheque_no"),
             "cheque_due_date_formatted": format_as400_date(pay.get("cheque_due_date")),
-            "dr_cr_amount": -p_amt,
+            "dr_cr_amount": p_amt if is_debit else -p_amt,
             "doc_amount": None,
             "paid_amount": p_amt,
+            "is_debit_note": is_debit,
             "balance_amount": 0.0,
             "running_balance": round(running_balance, 2),
         }

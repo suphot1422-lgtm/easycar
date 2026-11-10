@@ -2574,44 +2574,46 @@ def _check_duplicate_vendor_invoice(
     cmp_val = (company_code or "99").strip()[:2]
     vno_val = (vendor_code or "").strip()[:5]
     dno_val = (invoice_no or "").strip()[:15]
+    year_num = int(year_val) if isinstance(year_val, (int, float, str)) and str(year_val).strip().isdigit() else (datetime.now().year % 100)
 
     if not vno_val or not dno_val:
         return {"is_duplicate": False, "message": ""}
 
-    excl_no = int(exclude_receipt_no) if exclude_receipt_no and int(exclude_receipt_no) > 0 else 0
+    try:
+        excl_no = int(exclude_receipt_no) if isinstance(exclude_receipt_no, (int, float, str)) and str(exclude_receipt_no).strip().isdigit() and int(exclude_receipt_no) > 0 else 0
+    except (ValueError, TypeError):
+        excl_no = 0
     excl_str = str(excl_no) if excl_no > 0 else ""
     excl_pad = str(excl_no).zfill(6) if excl_no > 0 else ""
 
     # 1. Check BIKYM1 (Primary A/P Open Invoice Master — KYM1 CHAIN RYM1)
     sql_ym1 = text("""
-        SELECT TRIM("DNOYM1") AS dno, TRIM(COALESCE("INVYM1", '')) AS inv_no, "POYM1" AS po_no, "IDTYM1" AS doc_date
+        SELECT TRIM("DNOYM1") AS dno, COALESCE("INVYM1", 0) AS inv_no, "POYM1" AS po_no, "IDTYM1" AS doc_date
         FROM iszdta."BIKYM1"
         WHERE TRIM("CMPYM1") = :cmp
           AND TRIM("VNOYM1") = :vno
           AND "YARYM1" = :yar
           AND UPPER(TRIM("DNOYM1")) = UPPER(:dno)
           AND COALESCE(TRIM("STSYM1"), 'A') != 'I'
-          AND (:excl_no = 0 OR TRIM(COALESCE("INVYM1", '')) NOT IN (:excl_str, :excl_pad))
+          AND (:excl_no = 0 OR COALESCE("INVYM1", 0) != :excl_no)
         LIMIT 1
     """)
     ym_row = db.execute(sql_ym1, {
         "cmp": cmp_val,
         "vno": vno_val,
-        "yar": year_val,
+        "yar": year_num,
         "dno": dno_val,
         "excl_no": excl_no,
-        "excl_str": excl_str,
-        "excl_pad": excl_pad,
     }).mappings().first()
 
     if ym_row:
-        ref_rv = ym_row["inv_no"] or ""
+        ref_rv = str(int(ym_row["inv_no"])) if ym_row["inv_no"] and ym_row["inv_no"] > 0 else ""
         ref_info = f" (ใบรับสินค้า #{ref_rv.zfill(6)})" if ref_rv and ref_rv != "0" else ""
         return {
             "is_duplicate": True,
             "source": "BIKYM1",
             "existing_receipt_no": ref_rv,
-            "message": f"เลขที่ใบส่งของ/ใบกำกับ ของผู้จำหน่ายรหัส {vno_val} ในปี {year_val} ซ้ำกับข้อมูลในระบบ{ref_info} ไม่สามารถบันทึกซ้ำได้",
+            "message": f"เลขที่ใบส่งของ/ใบกำกับ ของผู้จำหน่ายรหัส {vno_val} ในปี {year_num} ซ้ำกับข้อมูลในระบบ{ref_info} ไม่สามารถบันทึกซ้ำได้",
         }
 
     # 2. Check BIKOM4 (PO Goods Receipt File)
@@ -2629,7 +2631,7 @@ def _check_duplicate_vendor_invoice(
     om4_row = db.execute(sql_om4, {
         "cmp": cmp_val,
         "vno": vno_val,
-        "yar": year_val,
+        "yar": year_num,
         "dno": dno_val,
         "excl_no": excl_no,
     }).mappings().first()
@@ -2640,7 +2642,7 @@ def _check_duplicate_vendor_invoice(
             "is_duplicate": True,
             "source": "BIKOM4",
             "existing_receipt_no": ref_rv,
-            "message": f"เลขที่ใบส่งของ/ใบกำกับ ของผู้จำหน่ายรหัส {vno_val} ในปี {year_val} ซ้ำกับข้อมูลในระบบ (ใบรับสินค้า #{ref_rv}) ไม่สามารถบันทึกซ้ำได้",
+            "message": f"เลขที่ใบส่งของ/ใบกำกับ ของผู้จำหน่ายรหัส {vno_val} ในปี {year_num} ซ้ำกับข้อมูลในระบบ (ใบรับสินค้า #{ref_rv}) ไม่สามารถบันทึกซ้ำได้",
         }
 
     # 3. Check BIKPT1 (Purchase Transaction File — Non-PO & PO Receipts)
@@ -2658,7 +2660,7 @@ def _check_duplicate_vendor_invoice(
     pt1_row = db.execute(sql_pt1, {
         "cmp": cmp_val,
         "vno": vno_val,
-        "yar": year_val,
+        "yar": year_num,
         "dno": dno_val,
         "excl_no": excl_no,
     }).mappings().first()
@@ -2669,37 +2671,41 @@ def _check_duplicate_vendor_invoice(
             "is_duplicate": True,
             "source": "BIKPT1",
             "existing_receipt_no": ref_rv,
-            "message": f"เลขที่ใบส่งของ/ใบกำกับ ของผู้จำหน่ายรหัส {vno_val} ในปี {year_val} ซ้ำกับข้อมูลในระบบ (ใบรับสินค้า #{ref_rv}) ไม่สามารถบันทึกซ้ำได้",
+            "message": f"เลขที่ใบส่งของ/ใบกำกับ ของผู้จำหน่ายรหัส {vno_val} ในปี {year_num} ซ้ำกับข้อมูลในระบบ (ใบรับสินค้า #{ref_rv}) ไม่สามารถบันทึกซ้ำได้",
         }
 
     # 4. Check BIKPV1 (Purchase VAT File — KPV1 CHAIN RPV156)
     sql_pv1 = text("""
-        SELECT COALESCE("RDNPV1", 0) AS rv_no
+        SELECT COALESCE("RDNPV1", 0) AS rv_no, "RCDPV1" AS rcd, "YARPV1" AS yar
         FROM iszdta."BIKPV1"
         WHERE TRIM("CMPPV1") = :cmp
           AND TRIM("VNOPV1") = :vno
-          AND "YARPV1" = :yar
           AND UPPER(TRIM("RNOPV1")) = UPPER(:dno)
           AND COALESCE(TRIM("STSPV1"), 'A') != 'I'
           AND (:excl_no = 0 OR COALESCE("RDNPV1", 0) != :excl_no)
+        ORDER BY CASE WHEN "YARPV1" = :yar THEN 0 ELSE 1 END, "YARPV1" DESC
         LIMIT 1
     """)
     pv1_row = db.execute(sql_pv1, {
         "cmp": cmp_val,
         "vno": vno_val,
-        "yar": year_val,
+        "yar": year_num,
         "dno": dno_val,
         "excl_no": excl_no,
     }).mappings().first()
 
     if pv1_row:
-        ref_rv = str(pv1_row["rv_no"]).zfill(6) if pv1_row["rv_no"] else ""
-        ref_info = f" (ใบรับสินค้า #{ref_rv})" if ref_rv else ""
+        ref_rv = str(int(pv1_row["rv_no"])).zfill(6) if pv1_row["rv_no"] and pv1_row["rv_no"] > 0 else ""
+        ref_rcd = (pv1_row["rcd"] or "").strip()
+        ref_yar = int(pv1_row["yar"]) if pv1_row["yar"] is not None else year_num
+        ref_info = f" (เอกสาร #{ref_rv} เล่ม {ref_rcd})" if ref_rv else ""
         return {
             "is_duplicate": True,
             "source": "BIKPV1",
             "existing_receipt_no": ref_rv,
-            "message": f"เลขที่ใบส่งของ/ใบกำกับ ของผู้จำหน่ายรหัส {vno_val} ในปี {year_val} ซ้ำกับข้อมูลภาษีซื้อในระบบ{ref_info} ไม่สามารถบันทึกซ้ำได้",
+            "existing_doc_code": ref_rcd,
+            "fiscal_year": ref_yar,
+            "message": f"เลขที่ใบกำกับภาษี {dno_val} ของผู้จำหน่ายรหัส {vno_val} ในปี {ref_yar} ซ้ำกับข้อมูลภาษีซื้อในระบบ (BIKPV1){ref_info} ไม่สามารถบันทึกซ้ำได้",
         }
 
     return {"is_duplicate": False, "message": ""}
@@ -5902,6 +5908,9 @@ class APM150ValidateItemsRequest(BaseModel):
     action_type: str = "3"
     product_type: Optional[str] = "CAR"
     edit_doc_no: Optional[int] = None
+    vendor_code: Optional[str] = None
+    tax_inv_no: Optional[str] = None
+    tax_inv_date: Optional[str] = None
     items: List[APM150WorkflowItem] = []
 
 
@@ -6216,14 +6225,79 @@ def _validate_apm150_items_and_stock(
     return {"valid": True}
 
 
+@router.get("/apm150/check-tax-inv")
+def check_apm150_tax_inv_duplicate(
+    company_code: str = Query("99"),
+    vendor_code: str = Query(...),
+    tax_inv_no: str = Query(...),
+    tax_inv_date: Optional[str] = Query(None, description="DD/MM/YY"),
+    fiscal_year: Optional[int] = Query(None, description="2-digit year e.g. 26"),
+    current_doc_no: Optional[int] = Query(None),
+    db: Session = Depends(get_db),
+):
+    """
+    APM150 Duplicate Tax Invoice Check (AS/400 APM150 line 1285: KPV156 CHAIN RPV156):
+    Validates if tax invoice number already exists in iszdta."BIKPV1" / BIKYM1.
+    """
+    year_val = fiscal_year if isinstance(fiscal_year, int) else None
+    if not year_val and tax_inv_date and isinstance(tax_inv_date, str):
+        clean_d = tax_inv_date.strip().replace("/", "").replace("-", "")
+        if len(clean_d) >= 6 and clean_d[4:6].isdigit():
+            year_val = int(clean_d[4:6])
+        elif len(clean_d) >= 2 and clean_d[-2:].isdigit():
+            year_val = int(clean_d[-2:])
+    if not year_val:
+        year_val = datetime.now().year % 100
+
+    cur_doc = current_doc_no if isinstance(current_doc_no, int) else None
+    return _check_duplicate_vendor_invoice(
+        db=db,
+        company_code=company_code if isinstance(company_code, str) else "99",
+        vendor_code=vendor_code if isinstance(vendor_code, str) else "",
+        invoice_no=tax_inv_no if isinstance(tax_inv_no, str) else "",
+        year_val=year_val,
+        exclude_receipt_no=cur_doc,
+    )
+
+
 @router.post("/apm150/validate-items")
 def validate_apm150_items_endpoint(
     req: APM150ValidateItemsRequest,
     db: Session = Depends(get_db),
 ):
     """
-    Validate APM150 items & stock before advancing from Step 1 to Step 2.
+    Validate APM150 items & stock and duplicate tax invoice before advancing from Step 1 to Step 2.
     """
+    # 1. Tax Invoice Duplication Check (AS/400 APM150 line 1285: KPV156 CHAIN RPV156)
+    if req.tax_inv_no and req.tax_inv_no.strip() and req.vendor_code and req.vendor_code.strip():
+        year_val = None
+        if req.tax_inv_date:
+            clean_d = req.tax_inv_date.strip().replace("/", "").replace("-", "")
+            if len(clean_d) >= 6 and clean_d[4:6].isdigit():
+                year_val = int(clean_d[4:6])
+            elif len(clean_d) >= 2 and clean_d[-2:].isdigit():
+                year_val = int(clean_d[-2:])
+        if not year_val:
+            year_val = datetime.now().year % 100
+
+        dup_chk = _check_duplicate_vendor_invoice(
+            db=db,
+            company_code=req.company_code,
+            vendor_code=req.vendor_code,
+            invoice_no=req.tax_inv_no,
+            year_val=year_val,
+            exclude_receipt_no=req.edit_doc_no,
+        )
+        if dup_chk.get("is_duplicate"):
+            raise HTTPException(
+                status_code=400,
+                detail={
+                    "valid": False,
+                    "field": "tax_inv_no",
+                    "message": dup_chk.get("message") or "เลขที่ใบกำกับภาษีซ้ำกับข้อมูลในระบบ (BIKPV1) ไม่สามารถบันทึกซ้ำได้",
+                }
+            )
+
     res = _validate_apm150_items_and_stock(
         db=db,
         company_code=req.company_code,
@@ -6251,6 +6325,23 @@ def save_apm150_workflow(
     if not proc_date_num:
         raise HTTPException(status_code=400, detail="รูปแบบวันที่ทำรายการไม่ถูกต้อง (DD/MM/YY)")
     tax_inv_date_num = parse_date_to_yymmdd(req.tax_inv_date) if req.tax_inv_date else proc_date_num
+
+    # 1. Tax Invoice Duplication Check (AS/400 APM150 line 1285: KPV156 CHAIN RPV156)
+    if req.tax_inv_no and req.tax_inv_no.strip() and req.vendor_code and req.vendor_code.strip():
+        inv_year = (tax_inv_date_num // 10000) if tax_inv_date_num else (datetime.now().year % 100)
+        dup_chk = _check_duplicate_vendor_invoice(
+            db=db,
+            company_code=req.company_code,
+            vendor_code=req.vendor_code,
+            invoice_no=req.tax_inv_no,
+            year_val=inv_year,
+            exclude_receipt_no=req.doc_no if (req.doc_no and req.doc_no > 0) else None,
+        )
+        if dup_chk.get("is_duplicate"):
+            raise HTTPException(
+                status_code=400,
+                detail=dup_chk.get("message") or "เลขที่ใบกำกับภาษีซ้ำกับข้อมูลในระบบ (BIKPV1) ไม่สามารถบันทึกซ้ำได้",
+            )
 
     # Validate items & stock for Credit Note (253 / 254) before modifying database
     val_res = _validate_apm150_items_and_stock(

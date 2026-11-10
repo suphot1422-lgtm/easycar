@@ -214,6 +214,8 @@ export default function APM150Page() {
 
   // Tax Invoice / Adjust Amount
   const [formTaxInvNo, setFormTaxInvNo] = useState("")
+  const [duplicateTaxInvError, setDuplicateTaxInvError] = useState<string | null>(null)
+  const [checkingTaxInvDuplicate, setCheckingTaxInvDuplicate] = useState(false)
   const [formTaxInvDate, setFormTaxInvDate] = useState("")
   const [formTaxInvAmt, setFormTaxInvAmt] = useState<number>(0)
   const [formVatFlag, setFormVatFlag] = useState<"I" | "E" | "N">("I")
@@ -452,7 +454,7 @@ export default function APM150Page() {
 
   const [submitting, setSubmitting] = useState(false)
   const [feedbackMsg, setFeedbackMsg] = useState<{ type: "success" | "error"; text: string } | null>(null)
-  const [errorField, setErrorField] = useState<"vendor" | "warehouse" | null>(null)
+  const [errorField, setErrorField] = useState<"vendor" | "warehouse" | "tax_inv_no" | null>(null)
   const [errorRow, setErrorRow] = useState<{ index: number; field: string } | null>(null)
   const [warehouseOptions, setWarehouseOptions] = useState<{ code: string; name: string }[]>([
     { code: "GD1", name: "บจก.ยานสยามขนส่ง" },
@@ -619,10 +621,55 @@ export default function APM150Page() {
     setFeedbackMsg(null)
     setErrorField(null)
     setErrorRow(null)
+    setDuplicateTaxInvError(null)
 
     setWizardStep(1)
     setViewMode("wizard")
   }
+
+  // Duplicate Tax Invoice Check (AS/400 APM150 line 1285: KPV156 CHAIN RPV156)
+  const checkDuplicateTaxInv = useCallback(async (
+    vno: string,
+    taxInv: string,
+    companyCode: string,
+    taxDate: string,
+    editMode?: boolean,
+    currentDocNo?: number | null,
+  ): Promise<string | null> => {
+    if (!vno?.trim() || !taxInv?.trim()) {
+      setDuplicateTaxInvError(null)
+      return null
+    }
+    setCheckingTaxInvDuplicate(true)
+    try {
+      const params = new URLSearchParams({
+        company_code: companyCode || "99",
+        vendor_code: vno.trim(),
+        tax_inv_no: taxInv.trim(),
+        tax_inv_date: taxDate || "",
+      })
+      if (editMode && currentDocNo && Number(currentDocNo) > 0) {
+        params.set("current_doc_no", String(Number(currentDocNo)))
+      }
+      const res = await fetch(`${API_BASE}/api/purchasing/apm150/check-tax-inv?${params.toString()}`)
+      if (res.ok) {
+        const data = await res.json()
+        if (data.is_duplicate) {
+          const msg = data.message || `เลขที่ใบกำกับภาษี ${taxInv} ของผู้จำหน่ายรหัส ${vno} ซ้ำกับข้อมูลภาษีซื้อในระบบ (BIKPV1) ไม่สามารถบันทึกซ้ำได้`
+          setDuplicateTaxInvError(msg)
+          setFeedbackMsg({ type: "error", text: msg })
+          setErrorField("tax_inv_no")
+          return msg
+        }
+      }
+      setDuplicateTaxInvError(null)
+      return null
+    } catch {
+      return null
+    } finally {
+      setCheckingTaxInvDuplicate(false)
+    }
+  }, [])
 
   // Search Vendors (F2)
   const handleOpenVendorModal = async () => {
@@ -647,6 +694,9 @@ export default function APM150Page() {
       setErrorField(null)
       setFeedbackMsg(null)
     }
+    if (formTaxInvNo.trim()) {
+      checkDuplicateTaxInv(v.vendor_code, formTaxInvNo, formCompany, formTaxInvDate, isEditMode, formDocNo)
+    }
     setIsVendorModalOpen(false)
   }
 
@@ -666,6 +716,23 @@ export default function APM150Page() {
       return
     }
 
+    // Check duplicate tax invoice in BIKPV1 before advancing (AS/400 APM150 line 1285: KPV156 CHAIN RPV156)
+    if (formTaxInvNo.trim()) {
+      const dupMsg = await checkDuplicateTaxInv(
+        formVendorCode,
+        formTaxInvNo,
+        formCompany,
+        formTaxInvDate || formProcessDate,
+        isEditMode,
+        formDocNo
+      )
+      if (dupMsg) {
+        setErrorField("tax_inv_no")
+        setFeedbackMsg({ type: "error", text: dupMsg })
+        return
+      }
+    }
+
     // Validate Product Existence & Warehouse Stock On-Hand (Credit Note 253 / 254 only)
     try {
       const valRes = await fetch(`${API_BASE}/api/purchasing/apm150/validate-items`, {
@@ -678,6 +745,9 @@ export default function APM150Page() {
           action_type: formActionType,
           product_type: formProductType,
           edit_doc_no: isEditMode ? formDocNo : null,
+          vendor_code: formVendorCode,
+          tax_inv_no: formTaxInvNo,
+          tax_inv_date: formTaxInvDate || formProcessDate,
           items: items.map((it) => ({
             seq_no: it.seq_no,
             product_code: it.product_code,
@@ -706,6 +776,10 @@ export default function APM150Page() {
         if (typeof detail === "object" && detail !== null) {
           if (detail.field === "warehouse") {
             setErrorField("warehouse")
+          }
+          if (detail.field === "tax_inv_no") {
+            setErrorField("tax_inv_no")
+            setDuplicateTaxInvError(msg)
           }
           if (typeof detail.row_index === "number") {
             setErrorRow({
@@ -1291,6 +1365,30 @@ export default function APM150Page() {
     setSubmitting(true)
     setFeedbackMsg(null)
 
+    if (duplicateTaxInvError) {
+      setSubmitting(false)
+      setFeedbackMsg({ type: "error", text: duplicateTaxInvError })
+      setErrorField("tax_inv_no")
+      return
+    }
+
+    if (formTaxInvNo.trim() && formVendorCode.trim()) {
+      const dupMsg = await checkDuplicateTaxInv(
+        formVendorCode,
+        formTaxInvNo,
+        formCompany,
+        formTaxInvDate || formProcessDate,
+        isEditMode,
+        formDocNo
+      )
+      if (dupMsg) {
+        setSubmitting(false)
+        setFeedbackMsg({ type: "error", text: dupMsg })
+        setErrorField("tax_inv_no")
+        return
+      }
+    }
+
     try {
       const activeAllocations = vouchers.filter(v => v.allocated_amt > 0)
 
@@ -1366,12 +1464,20 @@ export default function APM150Page() {
           if (detail.field === "warehouse") {
             setErrorField("warehouse")
           }
+          if (detail.field === "tax_inv_no") {
+            setErrorField("tax_inv_no")
+            setDuplicateTaxInvError(msg)
+          }
           if (typeof detail.row_index === "number") {
             setErrorRow({
               index: detail.row_index,
               field: detail.row_field || "product_code",
             })
           }
+          setWizardStep(1)
+        } else if (typeof msg === "string" && msg.includes("ใบกำกับภาษี")) {
+          setErrorField("tax_inv_no")
+          setDuplicateTaxInvError(msg)
           setWizardStep(1)
         }
       }
@@ -1542,6 +1648,7 @@ export default function APM150Page() {
           setIsCorrectModalOpen(false)
           setErrorField(null)
           setErrorRow(null)
+          setDuplicateTaxInvError(null)
           setFeedbackMsg({ type: "success", text: `โหลดข้อมูลเอกสาร #${docNoToLoad} เพื่อแก้ไขเรียบร้อยแล้ว (F5 Correct Document)` })
           return
         }
@@ -2518,13 +2625,41 @@ export default function APM150Page() {
                   {/* Row 3: Tax Invoice Details */}
                   <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3 pt-2 border-t">
                     <div>
-                      <label className="text-slate-600 dark:text-slate-400 font-medium block mb-0.5 text-[11px]">
-                        เลขที่ใบกำกับภาษี:
-                      </label>
+                      <div className="flex items-center justify-between">
+                        <label className="text-slate-600 dark:text-slate-400 font-medium block mb-0.5 text-[11px]">
+                          เลขที่ใบกำกับภาษี:
+                        </label>
+                        {duplicateTaxInvError && (
+                          <span className="text-[10px] font-bold text-rose-600 dark:text-rose-400 flex items-center gap-0.5 animate-pulse">
+                            <AlertCircle className="w-3 h-3" /> ซ้ำในระบบ (BIKPV1)!
+                          </span>
+                        )}
+                      </div>
                       <Input
                         value={formTaxInvNo}
-                        onChange={(e) => setFormTaxInvNo(e.target.value)}
-                        className="h-7 text-xs font-mono uppercase"
+                        onChange={(e) => {
+                          setFormTaxInvNo(e.target.value)
+                          if (duplicateTaxInvError) setDuplicateTaxInvError(null)
+                          if (errorField === "tax_inv_no") setErrorField(null)
+                          if (feedbackMsg && feedbackMsg.text.includes("ใบกำกับภาษี")) setFeedbackMsg(null)
+                        }}
+                        onBlur={() => {
+                          if (formTaxInvNo.trim() && formVendorCode.trim()) {
+                            checkDuplicateTaxInv(
+                              formVendorCode,
+                              formTaxInvNo,
+                              formCompany,
+                              formTaxInvDate || formProcessDate,
+                              isEditMode,
+                              formDocNo
+                            )
+                          }
+                        }}
+                        className={cn(
+                          "h-7 text-xs font-mono uppercase",
+                          (duplicateTaxInvError || errorField === "tax_inv_no" || (feedbackMsg?.type === "error" && feedbackMsg.text.includes("ใบกำกับภาษี"))) &&
+                            "!bg-rose-50 dark:!bg-rose-950/50 !border-rose-400 dark:!border-rose-700 ring-1 ring-rose-300 dark:ring-rose-800 text-rose-700 dark:text-rose-300 font-semibold"
+                        )}
                         maxLength={15}
                       />
                     </div>

@@ -203,6 +203,7 @@ interface StatementItem {
   dr_cr_amount: number
   doc_amount?: number | null
   paid_amount?: number | null
+  is_debit_note?: boolean
   balance_amount?: number | null
   running_balance: number
 }
@@ -2909,8 +2910,19 @@ export default function APQ110CPage() {
                             <TableCell className="text-right font-semibold text-slate-800 dark:text-slate-100">
                               {it.doc_amount != null ? formatCurrency(it.doc_amount) : ""}
                             </TableCell>
-                            <TableCell className={cn("text-right font-semibold", it.paid_amount != null ? "text-blue-700 dark:text-blue-400" : "")}>
-                              {it.paid_amount != null ? formatCurrency(it.paid_amount) : ""}
+                            <TableCell className={cn(
+                              "text-right font-semibold",
+                              it.is_debit_note
+                                ? "text-amber-600 dark:text-amber-400 font-bold"
+                                : it.paid_amount != null
+                                ? "text-blue-700 dark:text-blue-400"
+                                : ""
+                            )}>
+                              {it.paid_amount != null ? (
+                                it.is_debit_note
+                                  ? `+${formatCurrency(it.paid_amount)}`
+                                  : formatCurrency(it.paid_amount)
+                              ) : ""}
                             </TableCell>
                             <TableCell className={cn("text-right font-semibold", it.balance_amount === 0 ? "text-emerald-600 dark:text-emerald-400 font-bold" : "text-slate-800 dark:text-slate-100")}>
                               {it.balance_amount != null ? formatCurrency(it.balance_amount) : ""}
