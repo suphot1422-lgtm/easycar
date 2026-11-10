@@ -8,7 +8,7 @@ import {
   Printer, AlertTriangle, Eye, Plus, Download,
   RotateCcw, FileText, Trash2, Calendar, Car, Package,
   CheckCircle2, Layers, FileCheck, ArrowRight,
-  Pencil, ShoppingCart, PackageCheck, Zap, AlertCircle
+  Pencil, ShoppingCart, PackageCheck, Zap, AlertCircle, Edit3
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -51,6 +51,10 @@ interface DebitCreditNoteItem {
   ref_doc_date_formatted?: string
   narrative: string
   item_count?: number
+  is_tax_filed?: boolean
+  can_edit?: boolean
+  is_editable?: boolean
+  lock_reason?: string
 }
 
 interface WorkflowItem {
@@ -153,7 +157,7 @@ export default function APM150Page() {
   const [filterCompany, setFilterCompany] = useState<string>("99")
   const [filterBranch, setFilterBranch] = useState<string>("00")
   const [filterDepartment, setFilterDepartment] = useState<string>("ALL")
-  const [filterStatus, setFilterStatus] = useState<string>("ALL")
+  const [filterStatus, setFilterStatus] = useState<"ALL" | "EDITABLE" | "LOCKED">("ALL")
   const [filterDateFrom, setFilterDateFrom] = useState<string>(() => {
     const today = new Date()
     const m = String(today.getMonth() + 1).padStart(2, "0")
@@ -511,7 +515,10 @@ export default function APM150Page() {
       if (filterCompany !== "ALL") params.append("company_code", filterCompany)
       if (filterBranch !== "ALL") params.append("branch_code", filterBranch)
       if (filterDepartment !== "ALL") params.append("department", filterDepartment)
-      if (filterStatus !== "ALL") params.append("status", filterStatus)
+      if (filterStatus !== "ALL") {
+        params.append("status", filterStatus)
+        params.append("rv_status", filterStatus)
+      }
       if (filterDateFrom) params.append("date_from", filterDateFrom)
       if (filterDateTo) params.append("date_to", filterDateTo)
       if (filterSearch) params.append("search", filterSearch)
@@ -1583,6 +1590,14 @@ export default function APM150Page() {
         const json = await res.json()
         if (json.success && json.note) {
           const n = json.note
+          if (n.is_tax_filed || !n.can_edit) {
+            setFeedbackMsg({
+              type: "error",
+              text: n.lock_reason || "เอกสารนี้ถูกยื่นภาษีซื้อให้สรรพากรแล้ว (BIKPV1) ไม่สามารถแก้ไขได้"
+            })
+            handleOpenPrintPreview(n.doc_no, n.doc_code)
+            return
+          }
           const actionCode = (n.doc_code && n.doc_code.length >= 3) ? n.doc_code.substring(2, 3) : "3"
           setIsEditMode(true)
           setFormDocType(n.note_type === "C" ? "25" : "23")
@@ -1678,11 +1693,13 @@ export default function APM150Page() {
         fetchNotes()
       } else {
         const errJson = await res.json().catch(() => ({}))
-        alert(errJson.detail || "ไม่สามารถยกเลิกเอกสารได้")
+        setFeedbackMsg({ type: "error", text: errJson.detail || "ไม่สามารถยกเลิกเอกสารได้" })
+        setIsListCancelModalOpen(false)
       }
     } catch (err) {
       console.error("Error cancelling note:", err)
-      alert("เกิดข้อผิดพลาดในการเชื่อมต่อเซิร์ฟเวอร์")
+      setFeedbackMsg({ type: "error", text: "เกิดข้อผิดพลาดในการเชื่อมต่อเซิร์ฟเวอร์" })
+      setIsListCancelModalOpen(false)
     } finally {
       setSubmitting(false)
     }
@@ -1909,15 +1926,20 @@ export default function APM150Page() {
                   />
                 </div>
                 <div className="flex items-center gap-1.5 ml-2">
-                  <span className="font-medium text-muted-foreground shrink-0">สถานะ</span>
+                  <span className="font-semibold text-slate-700 dark:text-slate-300 text-xs shrink-0">
+                    สถานะ:
+                  </span>
                   <select
                     value={filterStatus}
-                    onChange={(e) => { setFilterStatus(e.target.value); setPage(1) }}
-                    className="bg-background border border-border rounded px-2 py-1 text-xs text-foreground"
+                    onChange={(e) => {
+                      setFilterStatus(e.target.value as "ALL" | "EDITABLE" | "LOCKED")
+                      setPage(1)
+                    }}
+                    className="h-7 text-xs bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded px-2 text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-blue-500 font-semibold cursor-pointer shadow-xs"
                   >
                     <option value="ALL">ทั้งหมด</option>
-                    <option value="A">ปกติ (Active)</option>
-                    <option value="I">ยกเลิก (Inactive)</option>
+                    <option value="EDITABLE">แก้ไข/ยกเลิก</option>
+                    <option value="LOCKED">พิมพ์ซ้ำ</option>
                   </select>
                 </div>
               </div>
@@ -1977,6 +1999,8 @@ export default function APM150Page() {
                 ) : (
                   paginatedNotes.map((item, idx) => {
                     const isSelected = selectedDocNo === item.doc_no && selectedNoteItem?.seq_no === item.seq_no && selectedNoteItem?.doc_code === item.doc_code
+                    const isCancelled = item.status === "I"
+                    const canEdit = Boolean(item.can_edit ?? (!isCancelled && !item.is_tax_filed))
                     return (
                       <TableRow
                         key={`rt1-${item.doc_code}-${item.doc_no}-${item.seq_no}`}
@@ -1984,13 +2008,23 @@ export default function APM150Page() {
                           setSelectedDocNo(item.doc_no)
                           setSelectedNoteItem(item)
                         }}
-                        onDoubleClick={() => handleCorrectDocument(item.doc_no)}
-                        title="ดับเบิลคลิกเพื่อแก้ไขเอกสาร (F5 Correct Document)"
+                        onDoubleClick={() => {
+                          if (canEdit) {
+                            handleCorrectDocument(item.doc_no)
+                          } else {
+                            handleOpenPrintPreview(item.doc_no, item.doc_code)
+                          }
+                        }}
+                        title={
+                          canEdit
+                            ? "ดับเบิลคลิกเพื่อแก้ไขเอกสาร (F5 Correct Document)"
+                            : (item.lock_reason || "ดับเบิลคลิกเพื่อดูข้อมูล / พิมพ์ซ้ำ (F8)")
+                        }
                         className={`h-8 cursor-pointer transition-colors border-b border-border/50 ${
                           isSelected
                             ? "bg-blue-50/80 dark:bg-blue-950/40 border-l-4 border-l-blue-600"
                             : "hover:bg-muted/40"
-                        }`}
+                        } ${isCancelled ? "opacity-75" : ""}`}
                       >
                         <TableCell className="text-center text-muted-foreground font-mono py-1">
                           {isSelected ? <span className="text-blue-600 font-bold">▶</span> : (page - 1) * pageSize + idx + 1}
@@ -2074,13 +2108,39 @@ export default function APM150Page() {
                         </TableCell>
                         <TableCell className="text-center py-1" onClick={(e) => e.stopPropagation()}>
                           <div className="flex items-center justify-center gap-1.5">
+                            {canEdit ? (
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="outline"
+                                title="แก้ไขเอกสาร (F5)"
+                                onClick={() => handleCorrectDocument(item.doc_no)}
+                                className="h-6 px-2 text-[11px] text-blue-600 border-blue-200 hover:bg-blue-50 flex items-center gap-1 font-medium"
+                              >
+                                <Edit3 className="w-3 h-3" />
+                                <span>แก้ไข</span>
+                              </Button>
+                            ) : (
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="outline"
+                                title={isCancelled ? "เอกสารยกเลิกแล้ว" : (item.lock_reason || "พิมพ์ซ้ำ (ยื่นภาษีให้สรรพากรแล้ว ไม่สามารถแก้ไขได้)")}
+                                onClick={() => handleOpenPrintPreview(item.doc_no, item.doc_code)}
+                                className="h-6 px-2 text-[11px] text-slate-600 border-slate-200 hover:bg-slate-100 flex items-center gap-1 font-medium"
+                              >
+                                <Eye className="w-3 h-3" />
+                                <span>ดูข้อมูล</span>
+                              </Button>
+                            )}
+
                             <Button
                               type="button"
                               size="sm"
                               variant="outline"
                               title="พิมพ์ซ้ำ (Reprint / F8)"
                               onClick={() => handleOpenPrintPreview(item.doc_no, item.doc_code)}
-                              className="h-6 px-2 text-[11px] text-blue-600 border-blue-200 hover:bg-blue-50 flex items-center gap-1 font-medium"
+                              className="h-6 px-2 text-[11px] text-purple-600 border-purple-200 hover:bg-purple-50 flex items-center gap-1 font-medium"
                             >
                               <Printer className="w-3 h-3" />
                               <span>พิมพ์ซ้ำ</span>
@@ -2090,15 +2150,20 @@ export default function APM150Page() {
                               type="button"
                               size="sm"
                               variant="outline"
-                              title="ขอยกเลิก (F4)"
-                              disabled={item.status === "I"}
+                              title={
+                                !canEdit
+                                  ? (isCancelled ? "เอกสารยกเลิกแล้ว" : (item.lock_reason || "ยื่นภาษีให้สรรพากรแล้ว ไม่สามารถยกเลิกได้"))
+                                  : "ขอยกเลิก (F4)"
+                              }
+                              disabled={!canEdit}
                               onClick={() => {
+                                if (!canEdit) return
                                 setCancelNoteTarget(item)
                                 setIsListCancelModalOpen(true)
                               }}
                               className={`h-6 px-2 text-[11px] flex items-center gap-1 font-medium ${
-                                item.status === "I"
-                                  ? "text-slate-400 border-slate-200 cursor-not-allowed bg-slate-50"
+                                !canEdit
+                                  ? "text-slate-400 border-slate-200 cursor-not-allowed bg-slate-50 opacity-60"
                                   : "text-rose-600 border-rose-200 hover:bg-rose-50"
                               }`}
                             >
@@ -2168,7 +2233,12 @@ export default function APM150Page() {
                   onClick={() => {
                     const target = selectedNoteItem || (selectedDocNo ? notes.find(n => n.doc_no === selectedDocNo) : notes[0])
                     if (target) {
-                      handleCorrectDocument(target.doc_no)
+                      const isTargetEditable = Boolean(target.can_edit ?? (target.status === "A" && !target.is_tax_filed))
+                      if (isTargetEditable) {
+                        handleCorrectDocument(target.doc_no)
+                      } else {
+                        handleOpenPrintPreview(target.doc_no, target.doc_code)
+                      }
                     } else {
                       setIsCorrectModalOpen(true)
                     }
@@ -2195,7 +2265,15 @@ export default function APM150Page() {
                 <Button
                   variant="outline"
                   size="sm"
-                  disabled={!selectedNoteItem && !selectedDocNo}
+                  disabled={
+                    !selectedNoteItem ||
+                    !(selectedNoteItem.can_edit ?? (selectedNoteItem.status === "A" && !selectedNoteItem.is_tax_filed))
+                  }
+                  title={
+                    selectedNoteItem && !(selectedNoteItem.can_edit ?? (selectedNoteItem.status === "A" && !selectedNoteItem.is_tax_filed))
+                      ? (selectedNoteItem.status === "I" ? "เอกสารยกเลิกแล้ว" : (selectedNoteItem.lock_reason || "ยื่นภาษีให้สรรพากรแล้ว ไม่สามารถยกเลิกได้"))
+                      : "ขอยกเลิกเอกสาร (F4)"
+                  }
                   onClick={() => {
                     const target = selectedNoteItem || (selectedDocNo ? notes.find(n => n.doc_no === selectedDocNo) : notes[0])
                     if (target) {
@@ -2203,7 +2281,7 @@ export default function APM150Page() {
                       setIsListCancelModalOpen(true)
                     }
                   }}
-                  className="h-7 text-[11px] px-2.5 text-rose-700 dark:text-rose-400 border-rose-200 hover:bg-rose-50 font-medium shrink-0"
+                  className="h-7 text-[11px] px-2.5 text-rose-700 dark:text-rose-400 border-rose-200 hover:bg-rose-50 font-medium shrink-0 disabled:opacity-50"
                 >
                   <XCircle className="mr-1 h-3.5 w-3.5" /> ยกเลิกเอกสาร (F4)
                 </Button>

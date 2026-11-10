@@ -4791,7 +4791,8 @@ def list_apm150_notes(
     company_code: Optional[str] = Query("99"),
     branch_code: Optional[str] = Query(None),
     department: Optional[str] = Query(None),
-    status: Optional[str] = Query(None, description="A or I"),
+    status: Optional[str] = Query(None, description="ALL, EDITABLE, LOCKED, A, I"),
+    rv_status: Optional[str] = Query(None, description="ALL, EDITABLE, LOCKED (AS/400 CHKVAL / BIKPV1)"),
     date_from: Optional[str] = Query(None),
     date_to: Optional[str] = Query(None),
     limit: int = Query(100, ge=1, le=1000),
@@ -4799,8 +4800,11 @@ def list_apm150_notes(
     db: Session = Depends(get_db),
 ):
     """
-    List Debit / Credit Notes (AS/400 APM150 - BIKRT1 + BIKVM1)
-    Triple-Check Verified: Real data from iszdta."BIKRT1" (392 records)
+    List Debit / Credit Notes (AS/400 APM150 - BIKRT1 + BIKVM1 + BIKPV1)
+    Supports Status Filtering matching APM130:
+    - ALL: all notes
+    - EDITABLE: active notes where VAT has NOT been filed to Revenue Dept (BIKPV1: VUP != 'Y' and VPR = 0 and VDN = 0)
+    - LOCKED: cancelled notes or notes where VAT has already been filed to Revenue Dept (reprint only)
     """
     conditions = ["1=1"]
     params: Dict[str, Any] = {"limit": limit, "offset": offset}
@@ -4832,12 +4836,6 @@ def list_apm150_notes(
         conditions.append('TRIM(rt1."DEPRT1") = :department')
         params["department"] = department.strip()
 
-    if status and status != "ALL":
-        if status == "A":
-            conditions.append('COALESCE(TRIM(rt1."STSRT1"), \'\') != \'I\'')
-        elif status == "I":
-            conditions.append('TRIM(rt1."STSRT1") = \'I\'')
-
     # Date Filtering (IDTRT1 is YYMMDD)
     if date_from:
         d_from = parse_date_to_yymmdd(date_from)
@@ -4865,14 +4863,69 @@ def list_apm150_notes(
 
     where_clause = " AND ".join(conditions)
 
-    # 1. Total Count & Sum of AMTRT1 (Count distinct documents)
+    # Outer Filter for Document Status (EDITABLE / LOCKED matching APM130 CHKVAL)
+    outer_conditions = ["1=1"]
+    effective_status = (rv_status or status or "ALL").strip().upper()
+    if effective_status == "EDITABLE":
+        outer_conditions.append("status = 'A' AND is_tax_filed = FALSE")
+    elif effective_status == "LOCKED":
+        outer_conditions.append("(status = 'I' OR is_tax_filed = TRUE)")
+    elif effective_status == "A":
+        outer_conditions.append("status = 'A'")
+    elif effective_status == "I":
+        outer_conditions.append("status = 'I'")
+
+    outer_where = " AND ".join(outer_conditions)
+
+    cte_sql = f"""
+        WITH raw_docs AS (
+            SELECT 
+                CASE WHEN BOOL_OR(TRIM(rt1."STSRT1") = 'I') THEN 'I' ELSE 'A' END AS status,
+                MAX(rt1."YARRT1") AS fiscal_year,
+                TRIM(rt1."CMPRT1") AS company_code,
+                TRIM(rt1."BRNRT1") AS branch_code,
+                MAX(TRIM(rt1."DCDRT1")) AS doc_code,
+                rt1."DNORT1" AS doc_no,
+                COUNT(*) AS item_count,
+                MAX(rt1."IDTRT1") AS process_date,
+                MAX(TRIM(rt1."VNORT1")) AS vendor_code,
+                COALESCE(MAX(TRIM(v."TNMVM1")), 'ผู้จำหน่าย ' || MAX(TRIM(rt1."VNORT1"))) AS vendor_name,
+                MAX(TRIM(rt1."DEPRT1")) AS department_code,
+                MAX(TRIM(rt1."ATPRT1")) AS note_type,
+                SUM(COALESCE(rt1."AMTRT1", 0.0)) AS amount,
+                MAX(TRIM(rt1."RDNRT1")) AS ref_doc_no,
+                MAX(rt1."RDTRT1") AS ref_doc_date,
+                MAX(TRIM(rt1."RRCRT1")) AS tax_inv_no,
+                MAX(TRIM(rt1."NARRT1")) AS narrative,
+                MAX(COALESCE(rt1."VPCRT1", 7.0)) AS vat_rate,
+                COALESCE(BOOL_OR(COALESCE(TRIM(pv.pv_vup), 'N') = 'Y' OR COALESCE(pv.pv_vpr, 0) != 0 OR COALESCE(pv.pv_vdn, 0) != 0), FALSE) AS is_tax_filed
+            FROM iszdta."BIKRT1" rt1
+            LEFT JOIN iszdta."BIKVM1" v ON TRIM(rt1."VNORT1") = TRIM(v."VNOVM1")
+            LEFT JOIN LATERAL (
+                SELECT 
+                    pv1."VUPPV1" AS pv_vup,
+                    pv1."VPRPV1" AS pv_vpr,
+                    pv1."VDNPV1" AS pv_vdn
+                FROM iszdta."BIKPV1" pv1
+                WHERE pv1."RDNPV1" = rt1."DNORT1"
+                  AND TRIM(pv1."CMPPV1") = TRIM(rt1."CMPRT1")
+                  AND COALESCE(TRIM(pv1."STSPV1"), 'A') != 'I'
+                ORDER BY pv1."RDTPV1" DESC
+                LIMIT 1
+            ) pv ON TRUE
+            WHERE {where_clause}
+            GROUP BY TRIM(rt1."CMPRT1"), TRIM(rt1."BRNRT1"), rt1."DNORT1"
+        )
+    """
+
+    # 1. Total Count & Sum of AMTRT1
     sql_totals = text(f"""
+        {cte_sql}
         SELECT 
-            COUNT(DISTINCT rt1."DNORT1") AS total_count,
-            COALESCE(SUM(rt1."AMTRT1"), 0) AS total_amount_sum
-        FROM iszdta."BIKRT1" rt1
-        LEFT JOIN iszdta."BIKVM1" v ON TRIM(rt1."VNORT1") = TRIM(v."VNOVM1")
-        WHERE {where_clause}
+            COUNT(*) AS total_count,
+            COALESCE(SUM(amount), 0) AS total_amount_sum
+        FROM raw_docs
+        WHERE {outer_where}
     """)
     totals = db.execute(sql_totals, params).mappings().first()
     total_count = totals["total_count"] if totals else 0
@@ -4880,30 +4933,11 @@ def list_apm150_notes(
 
     # 2. Main Query: GROUP BY document (1 Document = 1 Row Header Summary)
     sql_main = text(f"""
-        SELECT 
-            CASE WHEN BOOL_OR(TRIM(rt1."STSRT1") = 'I') THEN 'I' ELSE 'A' END AS status,
-            MAX(rt1."YARRT1") AS fiscal_year,
-            TRIM(rt1."CMPRT1") AS company_code,
-            TRIM(rt1."BRNRT1") AS branch_code,
-            MAX(TRIM(rt1."DCDRT1")) AS doc_code,
-            rt1."DNORT1" AS doc_no,
-            COUNT(*) AS item_count,
-            MAX(rt1."IDTRT1") AS process_date,
-            MAX(TRIM(rt1."VNORT1")) AS vendor_code,
-            COALESCE(MAX(TRIM(v."TNMVM1")), 'ผู้จำหน่าย ' || MAX(TRIM(rt1."VNORT1"))) AS vendor_name,
-            MAX(TRIM(rt1."DEPRT1")) AS department_code,
-            MAX(TRIM(rt1."ATPRT1")) AS note_type,
-            SUM(COALESCE(rt1."AMTRT1", 0.0)) AS amount,
-            MAX(TRIM(rt1."RDNRT1")) AS ref_doc_no,
-            MAX(rt1."RDTRT1") AS ref_doc_date,
-            MAX(TRIM(rt1."RRCRT1")) AS tax_inv_no,
-            MAX(TRIM(rt1."NARRT1")) AS narrative,
-            MAX(COALESCE(rt1."VPCRT1", 7.0)) AS vat_rate
-        FROM iszdta."BIKRT1" rt1
-        LEFT JOIN iszdta."BIKVM1" v ON TRIM(rt1."VNORT1") = TRIM(v."VNOVM1")
-        WHERE {where_clause}
-        GROUP BY TRIM(rt1."CMPRT1"), TRIM(rt1."BRNRT1"), rt1."DNORT1"
-        ORDER BY MAX(rt1."IDTRT1") DESC, rt1."DNORT1" DESC
+        {cte_sql}
+        SELECT *
+        FROM raw_docs
+        WHERE {outer_where}
+        ORDER BY process_date DESC, doc_no DESC
         LIMIT :limit OFFSET :offset
     """)
 
@@ -4934,6 +4968,11 @@ def list_apm150_notes(
         n_type = "C" if d_code.startswith("25") else ("D" if d_code.startswith("23") else (r["note_type"] or "C"))
         n_label = doc_labels.get(d_code, "ใบลดหนี้ (Credit Note)" if n_type == "C" else "ใบเพิ่มหนี้ (Debit Note)")
 
+        is_tax_filed = bool(r["is_tax_filed"])
+        is_cancelled = (r["status"] == "I")
+        can_edit = (not is_cancelled and not is_tax_filed)
+        lock_reason = "ยื่นภาษีให้สรรพากรแล้ว ไม่สามารถแก้ไขได้ (BIKPV1)" if is_tax_filed else ("เอกสารยกเลิกแล้ว" if is_cancelled else "")
+
         notes.append({
             "status": r["status"],
             "fiscal_year": r["fiscal_year"],
@@ -4959,6 +4998,10 @@ def list_apm150_notes(
             "ref_doc_date": r["ref_doc_date"],
             "ref_doc_date_formatted": format_as400_date_2digit(r["ref_doc_date"]),
             "narrative": r["narrative"] or "-",
+            "is_tax_filed": is_tax_filed,
+            "can_edit": can_edit,
+            "is_editable": can_edit,
+            "lock_reason": lock_reason,
         })
 
     return {
@@ -5174,11 +5217,36 @@ def get_apm150_note_detail(
         g["credit"] = float(g.get("credit") or 0.0)
         gl_entries.append(g)
 
+    # Check if VAT has been filed to Revenue Dept (BIKPV1)
+    sql_pv = text("""
+        SELECT 
+            COALESCE(TRIM("VUPPV1"), 'N') AS vup,
+            COALESCE("VPRPV1", 0) AS vpr,
+            COALESCE("VDNPV1", 0) AS vdn
+        FROM iszdta."BIKPV1"
+        WHERE "RDNPV1" = :doc_no
+          AND TRIM("CMPPV1") = :cmp
+          AND COALESCE(TRIM("STSPV1"), 'A') != 'I'
+        ORDER BY "RDTPV1" DESC
+        LIMIT 1
+    """)
+    pv_row = db.execute(sql_pv, {"doc_no": doc_no, "cmp": (first["company_code"] or "99").strip()[:2]}).mappings().first()
+    is_tax_filed = False
+    if pv_row and (pv_row["vup"] == "Y" or float(pv_row["vpr"] or 0) != 0 or float(pv_row["vdn"] or 0) != 0):
+        is_tax_filed = True
+
+    is_editable = (status_val == "A" and not is_tax_filed)
+    lock_reason = "ยื่นภาษีให้สรรพากรแล้ว ไม่สามารถแก้ไขได้ (BIKPV1)" if is_tax_filed else ("เอกสารยกเลิกแล้ว" if status_val == "I" else "")
+
     return {
         "success": True,
         "note": {
             "status": status_val,
             "status_text": "ปกติ" if status_val == "A" else "ยกเลิก",
+            "is_tax_filed": is_tax_filed,
+            "is_editable": is_editable,
+            "can_edit": is_editable,
+            "lock_reason": lock_reason,
             "company_code": first["company_code"],
             "branch_code": first["branch_code"],
             "doc_code": first["doc_code"],
@@ -5524,6 +5592,28 @@ def cancel_apm150_note(
     cnt = db.execute(sql_check, params).scalar() or 0
     if cnt == 0:
         raise HTTPException(status_code=404, detail=f"ไม่พบเอกสาร #{doc_no}")
+
+    cmp_clean = (company_code or "99").strip()[:2] if company_code and company_code != "ALL" else "99"
+
+    # Enforce VAT filing lock: cannot cancel if VAT has already been filed to Revenue Dept (BIKPV1: VUPPV1 = 'Y')
+    sql_pv_chk = text("""
+        SELECT 
+            COALESCE(TRIM("VUPPV1"), 'N') AS vup,
+            COALESCE("VPRPV1", 0) AS vpr,
+            COALESCE("VDNPV1", 0) AS vdn
+        FROM iszdta."BIKPV1"
+        WHERE "RDNPV1" = :doc_no
+          AND TRIM("CMPPV1") = :cmp
+          AND COALESCE(TRIM("STSPV1"), 'A') != 'I'
+        ORDER BY "RDTPV1" DESC
+        LIMIT 1
+    """)
+    pv_chk = db.execute(sql_pv_chk, {"doc_no": doc_no, "cmp": cmp_clean}).mappings().first()
+    if pv_chk and (pv_chk["vup"] == "Y" or float(pv_chk["vpr"] or 0) != 0 or float(pv_chk["vdn"] or 0) != 0):
+        raise HTTPException(
+            status_code=400,
+            detail=f"ไม่สามารถยกเลิกเอกสาร #{doc_no} ได้ เนื่องจากภาษีซื้อถูกยื่นให้สรรพากรแล้ว (BIKPV1)"
+        )
 
     # Revert previous BIKYM1 balance adjustments from existing active BIKRT1 settlements (AS/400 RTNYM1 / RTNYM2 / RTNYM3)
     sql_prev_rt1 = text("""
@@ -6346,6 +6436,30 @@ def save_apm150_workflow(
             raise HTTPException(
                 status_code=400,
                 detail=dup_chk.get("message") or "เลขที่ใบกำกับภาษีซ้ำกับข้อมูลในระบบ (BIKPV1) ไม่สามารถบันทึกซ้ำได้",
+            )
+
+    # Enforce VAT filing lock: cannot edit if VAT has already been filed to Revenue Dept (BIKPV1: VUPPV1 = 'Y')
+    if req.doc_no and req.doc_no > 0:
+        sql_pv_chk = text("""
+            SELECT 
+                COALESCE(TRIM("VUPPV1"), 'N') AS vup,
+                COALESCE("VPRPV1", 0) AS vpr,
+                COALESCE("VDNPV1", 0) AS vdn
+            FROM iszdta."BIKPV1"
+            WHERE "RDNPV1" = :doc_no
+              AND TRIM("CMPPV1") = :cmp
+              AND COALESCE(TRIM("STSPV1"), 'A') != 'I'
+            ORDER BY "RDTPV1" DESC
+            LIMIT 1
+        """)
+        pv_chk = db.execute(sql_pv_chk, {
+            "doc_no": req.doc_no,
+            "cmp": req.company_code.strip()[:2]
+        }).mappings().first()
+        if pv_chk and (pv_chk["vup"] == "Y" or float(pv_chk["vpr"] or 0) != 0 or float(pv_chk["vdn"] or 0) != 0):
+            raise HTTPException(
+                status_code=400,
+                detail=f"ไม่สามารถแก้ไขเอกสาร #{req.doc_no} ได้ เนื่องจากภาษีซื้อถูกยื่นให้สรรพากรแล้ว (BIKPV1)"
             )
 
     # Validate items & stock for Credit Note (253 / 254) before modifying database

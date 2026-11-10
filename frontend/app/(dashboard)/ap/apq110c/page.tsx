@@ -203,9 +203,9 @@ interface StatementItem {
   dr_cr_amount: number
   doc_amount?: number | null
   paid_amount?: number | null
-  is_debit_note?: boolean
   balance_amount?: number | null
   running_balance: number
+  is_debit_note?: boolean
 }
 
 interface SummaryData {
@@ -1609,8 +1609,8 @@ export default function APQ110CPage() {
                 activeTab === "F3"
                   ? "กลับหน้ารายการ P.O. ค้างรับ (F2)"
                   : activeTab === "F7" && Boolean(previousF6StateRef.current)
-                  ? "กลับหน้ารายการหนี้คงค้าง (F6)"
-                  : "จบการทำงาน / ออกสู่เมนูหลัก (F12)"
+                    ? "กลับหน้ารายการหนี้คงค้าง (F6)"
+                    : "จบการทำงาน / ออกสู่เมนูหลัก (F12)"
               }
             >
               {activeTab === "F3" || (activeTab === "F7" && Boolean(previousF6StateRef.current)) ? (
@@ -1622,8 +1622,8 @@ export default function APQ110CPage() {
                 {activeTab === "F3"
                   ? "กลับหน้า F2"
                   : activeTab === "F7" && Boolean(previousF6StateRef.current)
-                  ? "กลับหน้า F6"
-                  : "ออก (F12)"}
+                    ? "กลับหน้า F6"
+                    : "ออก (F12)"}
               </span>
             </Button>
           </div>
@@ -2173,8 +2173,8 @@ export default function APQ110CPage() {
                             currentGroup += 1
                           }
                           const isOddGroup = currentGroup % 2 === 1
-                          const groupBgClass = isOddGroup 
-                            ? "bg-rose-50/70 dark:bg-rose-950/30" 
+                          const groupBgClass = isOddGroup
+                            ? "bg-rose-50/70 dark:bg-rose-950/30"
                             : "bg-white dark:bg-slate-900"
 
                           let badgeColor = "bg-blue-50 text-blue-700 border-blue-300 dark:bg-blue-950/40 dark:text-blue-400"
@@ -2197,9 +2197,8 @@ export default function APQ110CPage() {
                               key={idx}
                               onDoubleClick={() => handleSelectPOToF3(it)}
                               title="ดับเบิลคลิกเพื่อดูสเตทเมนท์ (F3)"
-                              className={`h-8 divide-x divide-slate-200 dark:divide-slate-800 font-mono transition-colors hover:bg-rose-100/60 dark:hover:bg-rose-900/30 cursor-pointer select-none ${groupBgClass} ${
-                                isFirstInPO && idx > 0 ? "border-t-2 border-slate-300 dark:border-slate-600 shadow-xs" : ""
-                              }`}
+                              className={`h-8 divide-x divide-slate-200 dark:divide-slate-800 font-mono transition-colors hover:bg-rose-100/60 dark:hover:bg-rose-900/30 cursor-pointer select-none ${groupBgClass} ${isFirstInPO && idx > 0 ? "border-t-2 border-slate-300 dark:border-slate-600 shadow-xs" : ""
+                                }`}
                             >
                               <TableCell className="text-center text-slate-500 font-sans">{globalIdx}</TableCell>
                               <TableCell className="text-center">
@@ -2229,13 +2228,13 @@ export default function APQ110CPage() {
                               <TableCell className="text-right">{it.po_qty1 > 0 ? it.po_qty1 : ""}</TableCell>
                               <TableCell className="text-right">{it.po_qty2 > 0 ? it.po_qty2 : ""}</TableCell>
                               <TableCell className="text-right font-bold text-blue-700 dark:text-blue-400">
-                                {it.balance_qty1 !== null && it.balance_qty1 !== undefined 
-                                  ? (it.balance_qty1 > 0 ? it.balance_qty1 : (it.po_qty1 > 0 ? 0 : "")) 
+                                {it.balance_qty1 !== null && it.balance_qty1 !== undefined
+                                  ? (it.balance_qty1 > 0 ? it.balance_qty1 : (it.po_qty1 > 0 ? 0 : ""))
                                   : ""}
                               </TableCell>
                               <TableCell className="text-right">
-                                {it.balance_qty2 !== null && it.balance_qty2 !== undefined 
-                                  ? (it.balance_qty2 > 0 ? it.balance_qty2 : (it.po_qty2 > 0 ? 0 : "")) 
+                                {it.balance_qty2 !== null && it.balance_qty2 !== undefined
+                                  ? (it.balance_qty2 > 0 ? it.balance_qty2 : (it.po_qty2 > 0 ? 0 : ""))
                                   : ""}
                               </TableCell>
                               <TableCell className="text-right font-semibold">{formatCurrency(it.unit_cost1)}</TableCell>
@@ -2351,17 +2350,17 @@ export default function APQ110CPage() {
                         const pDisplay = it.product_display || (it.product_name && it.product_name !== it.product_code ? `${it.product_code} - ${it.product_name}` : it.product_code)
 
                         return (
-                          <TableRow 
-                            key={idx} 
+                          <TableRow
+                            key={idx}
                             className={cn(
                               "h-8 divide-x divide-slate-200 dark:divide-slate-800 font-mono transition-colors",
-                              isRec 
-                                ? "bg-emerald-50/70 hover:bg-emerald-100/70 dark:bg-emerald-950/30 dark:hover:bg-emerald-950/50 text-emerald-950 dark:text-emerald-200" 
+                              isRec
+                                ? "bg-emerald-50/70 hover:bg-emerald-100/70 dark:bg-emerald-950/30 dark:hover:bg-emerald-950/50 text-emerald-950 dark:text-emerald-200"
                                 : "hover:bg-slate-50 dark:hover:bg-slate-800/50 bg-white dark:bg-slate-900"
                             )}
                           >
                             <TableCell className="text-center text-slate-400 text-[11px] font-sans">{globalIdx}</TableCell>
-                            
+
                             {/* 1. ประเภทเอกสาร */}
                             <TableCell className="text-center">
                               {isRec ? (
@@ -2915,8 +2914,8 @@ export default function APQ110CPage() {
                               it.is_debit_note
                                 ? "text-amber-600 dark:text-amber-400 font-bold"
                                 : it.paid_amount != null
-                                ? "text-blue-700 dark:text-blue-400"
-                                : ""
+                                  ? "text-blue-700 dark:text-blue-400"
+                                  : ""
                             )}>
                               {it.paid_amount != null ? (
                                 it.is_debit_note
