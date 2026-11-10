@@ -1187,7 +1187,7 @@ export default function GLQ110InquiryPage() {
           </div>
 
           {/* 2. รหัสเอกสาร */}
-          <div className="w-[245px] shrink-0">
+          <div className="w-[280px] shrink-0">
             <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
               รหัสเอกสาร
             </label>
@@ -1235,7 +1235,7 @@ export default function GLQ110InquiryPage() {
           </div>
 
           {/* 3. รหัสส่วนงาน/แผนก */}
-          <div className="w-[215px] shrink-0">
+          <div className="w-[240px] shrink-0">
             <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
               รหัสส่วนงาน/แผนก
             </label>

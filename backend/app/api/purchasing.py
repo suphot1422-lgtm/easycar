@@ -9555,7 +9555,7 @@ def list_apm136_orders(
             LEFT JOIN iszdta."BIKOT3" ot3 ON ot3."ORDOT3" = m3."ORDOM3" AND ot3."SEQOT3" = m3."SEQOM3" AND TRIM(ot3."VNOOT3") = TRIM(m3."VNOOM3")
             LEFT JOIN iszdta."BIKVM1" v ON TRIM(m3."VNOOM3") = TRIM(v."VNOVM1")
             LEFT JOIN iszdta."BIKPM1" p ON TRIM(COALESCE(ot3."PRDOT3", m3."PRDOM3", '')) = TRIM(p."ITNPM1")
-            LEFT JOIN iszdta."BIKOM4" m4 ON m4."RDCOM4" = m3."DCDOM3" AND m4."RDNOM4" = m3."ORDOM3" AND m4."RSEOM4" = m3."SEQOM3" AND TRIM(m4."CMPOM4") = TRIM(m3."CMPOM3") AND TRIM(m4."BRNOM4") = TRIM(m3."BRNOM3") AND m4."DCDOM4" = '614' AND COALESCE(TRIM(m4."STSOM4"), 'A') != 'I'
+            LEFT JOIN iszdta."BIKOM4" m4 ON m4."RDCOM4" = m3."DCDOM3" AND m4."RDNOM4" = m3."ORDOM3" AND m4."RSEOM4" = m3."SEQOM3" AND TRIM(m4."CMPOM4") = TRIM(m3."CMPOM3") AND TRIM(m4."BRNOM4") = TRIM(m3."BRNOM3") AND m4."DCDOM4" = '614' AND COALESCE(TRIM(m4."STSOM4"), 'A') NOT IN ('I', 'C')
             WHERE {where_clause}
         ),
         grouped AS (
@@ -9926,7 +9926,7 @@ def get_apm136_subfile_orders(
                                        AND TRIM(m4."CMPOM4") = TRIM(m3."CMPOM3")
                                        AND TRIM(m4."BRNOM4") = TRIM(m3."BRNOM3")
                                        AND m4."DCDOM4" = '614'
-                                       AND COALESCE(TRIM(m4."STSOM4"), 'A') != 'I'
+                                       AND COALESCE(TRIM(m4."STSOM4"), 'A') NOT IN ('I', 'C')
         WHERE {where_sql}
         ORDER BY m3."ODTOM3" DESC, m3."ORDOM3" DESC, m3."SEQOM3" ASC
     """)
@@ -10679,6 +10679,14 @@ def issue_apm136_rv(
         })
 
     before_vat = round(total_cost, 2)
+    # AS/400 APM136 MSG 0247: Check over-allocation against invoice amount
+    if req.invoice_amount and float(req.invoice_amount) > 0:
+        inv_amt = float(req.invoice_amount)
+        if before_vat > inv_amt + 0.05:
+            raise HTTPException(
+                status_code=400,
+                detail=f"ยอดเงินรวมที่เลือกตัดรับ ({before_vat:,.2f} บาท) เกินกว่ายอดตามใบกำกับภาษี ({inv_amt:,.2f} บาท) กรุณาตรวจสอบรายการที่เลือก",
+            )
     vat_val = round(float(req.vat_amount) if (req.vat_amount and req.vat_amount > 0) else round(before_vat * 0.07, 2), 2)
     if vat_flag_str == "N":
         vat_val = 0.0
@@ -11152,6 +11160,14 @@ def update_apm136_receipt(
         })
 
     before_vat = round(total_cost, 2)
+    # AS/400 APM136 MSG 0247: Check over-allocation against invoice amount
+    if req.invoice_amount and float(req.invoice_amount) > 0:
+        inv_amt = float(req.invoice_amount)
+        if before_vat > inv_amt + 0.05:
+            raise HTTPException(
+                status_code=400,
+                detail=f"ยอดเงินรวมที่เลือกตัดรับ ({before_vat:,.2f} บาท) เกินกว่ายอดตามใบกำกับภาษี ({inv_amt:,.2f} บาท) กรุณาตรวจสอบรายการที่เลือก",
+            )
     vat_val = round(float(req.vat_amount) if (req.vat_amount is not None and req.vat_amount >= 0) else round(before_vat * 0.07, 2), 2)
     if vat_flag_str == "N":
         vat_val = 0.0
@@ -11228,7 +11244,7 @@ def cancel_apm136_receipt(
     if not lines:
         raise HTTPException(status_code=404, detail=f"ไม่พบใบรับสินค้า #{receipt_no}")
 
-    if any(line["sts"] == "I" for line in lines):
+    if any(line["sts"] in ("I", "C") for line in lines):
         raise HTTPException(status_code=400, detail=f"ใบรับสินค้า #{receipt_no} ถูกยกเลิกไปแล้ว")
 
     vno_val = lines[0]["vno"]

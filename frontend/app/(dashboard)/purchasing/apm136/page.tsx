@@ -228,6 +228,7 @@ export default function APM136Page() {
   const [itemSearchText, setItemSearchText] = useState<string>("")
   const [submitting, setSubmitting] = useState<boolean>(false)
   const [formError, setFormError] = useState<string | null>(null)
+  const [duplicateInvoiceError, setDuplicateInvoiceError] = useState<string | null>(null)
 
   // ── Available Pending Orders Pool & Dialog (โหมดแก้ไข: คืนค่าเมื่อลบ & เพิ่มใหม่) ──
   const [availablePendingOrders, setAvailablePendingOrders] = useState<SubfileOrderItem[]>([])
@@ -324,6 +325,43 @@ export default function APM136Page() {
       setFormDueDate(addDaysToAS400Date(formTaxInvoiceDate, formCreditTerm))
     }
   }, [formTaxInvoiceDate, formCreditTerm, isEditMode])
+
+  // Real-time duplicate invoice check per AS/400 MSG 0039 / 0040
+  useEffect(() => {
+    const invNo = formTaxInvoiceNo.trim()
+    const vno = formVendorCode.trim()
+    if (!invNo || !vno) {
+      setDuplicateInvoiceError(null)
+      return
+    }
+
+    const timer = setTimeout(async () => {
+      try {
+        const params = new URLSearchParams({
+          company_code: formCompany || "99",
+          vendor_code: vno,
+          invoice_no: invNo,
+          receipt_date: formReceiptDate || "",
+        })
+        if (isEditMode && formReceiptNo > 0) {
+          params.set("exclude_receipt_no", String(formReceiptNo))
+        }
+        const res = await fetch(`${API_BASE}/api/purchasing/check-duplicate-invoice?${params.toString()}`)
+        if (res.ok) {
+          const data = await res.json()
+          if (data.is_duplicate) {
+            setDuplicateInvoiceError(data.message || `เลขที่ใบส่งของ/ใบกำกับ ของผู้จำหน่ายรหัส ${vno} ซ้ำกับข้อมูลในระบบ ไม่สามารถบันทึกซ้ำได้`)
+          } else {
+            setDuplicateInvoiceError(null)
+          }
+        }
+      } catch (err) {
+        console.error("Duplicate check error:", err)
+      }
+    }, 400)
+
+    return () => clearTimeout(timer)
+  }, [formTaxInvoiceNo, formVendorCode, formCompany, formReceiptDate, isEditMode, formReceiptNo])
 
   // ── Fetch Next Receipt No for Create Mode ──
   const fetchNextReceiptNo = useCallback(async (overrideCompany?: string, overrideBranch?: string, overridePeriod?: string) => {
@@ -834,6 +872,14 @@ export default function APM136Page() {
       setFormError("กรุณาระบุเลขที่ใบส่งของ / ใบกำกับภาษีของผู้จำหน่าย")
       return
     }
+    if (duplicateInvoiceError) {
+      setFormError(duplicateInvoiceError)
+      return
+    }
+    if (formInvoiceAmount > 0 && costAmountSum > formInvoiceAmount + 0.05) {
+      setFormError(`ยอดเงินรวมที่เลือกตัดรับ (${formatCurrency(costAmountSum)} บาท) เกินกว่ายอดตามใบกำกับภาษี (${formatCurrency(formInvoiceAmount)} บาท) กรุณาตรวจสอบรายการที่เลือก`)
+      return
+    }
 
     if (isEditMode) {
       const selectedInvs = subfileOrders.filter(o => selectedRRNs[getOrderKey(o)])
@@ -934,7 +980,7 @@ export default function APM136Page() {
         due_date: formDueDate,
         credit_term: formCreditTerm,
         vat_type: formVatType,
-        invoice_amount: costAmountSum,
+        invoice_amount: formInvoiceAmount > 0 ? formInvoiceAmount : costAmountSum,
         vat_amount: formVatAmount,
         remark: formNotes,
         period_gl: periodGL,
@@ -1276,7 +1322,7 @@ export default function APM136Page() {
               <div className="h-4 w-px bg-slate-300 dark:bg-slate-700" />
               <div className="flex items-center gap-2 flex-wrap">
                 <span className="font-bold text-slate-800 dark:text-slate-200 text-sm">
-                  {isEditMode ? `ดู/แก้ไขใบรับสินค้า #${formatDocNo(formReceiptNo)}` : "บันทึกรับสินค้าค่าพ่นกันสนิม/ล้างรถ (ตัดรับใบสั่งซื้อบริการ)"}
+                  {isEditMode ? `ดู/แก้ไขใบรับสินค้า #${formatDocNo(formReceiptNo)}` : "บันทึกรับสินค้าค่าบริการ/ทั่วไป (APM136 — Issue R.V. Other / Rustproofing & Car Wash)"}
                 </span>
                 <Badge variant="outline" className="text-[11px] font-mono text-rose-600 bg-rose-500/10 border-rose-500/30">
                   APM136
@@ -1531,6 +1577,9 @@ export default function APM136Page() {
                       if (formError && (formError.includes("ใบส่งของ") || formError.includes("ใบกำกับ"))) {
                         setFormError(null)
                       }
+                      if (duplicateInvoiceError) {
+                        setDuplicateInvoiceError(null)
+                      }
                     }}
                     onKeyDown={(e) => {
                       if (e.key === "Enter") {
@@ -1540,7 +1589,7 @@ export default function APM136Page() {
                     }}
                     className={cn(
                       "h-7 font-mono text-xs font-bold bg-white dark:bg-slate-800",
-                      formError && (formError.includes("ใบส่งของ") || formError.includes("ใบกำกับ")) &&
+                      (duplicateInvoiceError || (formError && (formError.includes("ใบส่งของ") || formError.includes("ใบกำกับ")))) &&
                         "!bg-rose-50 dark:!bg-rose-950/50 !border-rose-400 dark:!border-rose-700 ring-1 ring-rose-300 dark:ring-rose-800 text-rose-700 dark:text-rose-300"
                     )}
                   />
@@ -1675,10 +1724,19 @@ export default function APM136Page() {
                 </div>
               </div>
 
-              {formError && (
-                <div className="mt-1.5 rounded border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/50 px-3 py-1.5 text-xs text-rose-700 dark:text-rose-300 font-semibold flex items-center gap-2">
-                  <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
-                  <span>{formError}</span>
+              {(formError || duplicateInvoiceError) && (
+                <div className="mt-1.5 rounded border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/50 px-3 py-1.5 text-xs text-rose-700 dark:text-rose-300 font-semibold flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+                    <span>{formError || duplicateInvoiceError}</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => { setFormError(null); setDuplicateInvoiceError(null); }}
+                    className="text-rose-500 hover:text-rose-700 text-xs font-bold cursor-pointer"
+                  >
+                    ✕
+                  </button>
                 </div>
               )}
             </div>
@@ -1991,19 +2049,29 @@ export default function APM136Page() {
                           </span>
                         </div>
 
-                        {/* 2. Diff Amount */}
+                        {/* 2. Diff Amount (AS/400 DBAL$ Balance Left) */}
                         <div className={cn(
-                          "flex flex-col gap-0.5 p-2 rounded border text-right min-w-[115px]",
-                          Math.abs(diffAmount) < 0.01
-                            ? "bg-emerald-50/60 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-800"
-                            : "bg-amber-50/70 dark:bg-amber-950/40 border-amber-300 dark:border-amber-800"
+                          "flex flex-col gap-0.5 p-2 rounded border text-right min-w-[125px]",
+                          diffAmount < -0.01
+                            ? "bg-rose-50 dark:bg-rose-950/40 border-rose-300 dark:border-rose-800 ring-1 ring-rose-300 dark:ring-rose-800"
+                            : diffAmount > 0.01
+                            ? "bg-amber-50/70 dark:bg-amber-950/40 border-amber-300 dark:border-amber-800"
+                            : "bg-emerald-50/60 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-800"
                         )}>
-                          <span className="text-[10px] text-slate-500 font-medium">ผลต่างค้างตัด</span>
+                          <span className="text-[10px] text-slate-500 font-medium">
+                            {diffAmount < -0.01
+                              ? "ยอดตัดเกินใบกำกับ (DBAL)"
+                              : diffAmount > 0.01
+                              ? "ผลต่างค้างตัด (DBAL)"
+                              : "ตัดยอดครบพอดี (DBAL)"}
+                          </span>
                           <span className={cn(
                             "font-mono font-bold text-xs",
-                            Math.abs(diffAmount) < 0.01
-                              ? "text-emerald-700 dark:text-emerald-400"
-                              : "text-amber-700 dark:text-amber-400"
+                            diffAmount < -0.01
+                              ? "text-rose-700 dark:text-rose-400 font-black"
+                              : diffAmount > 0.01
+                              ? "text-amber-700 dark:text-amber-400 font-bold"
+                              : "text-emerald-700 dark:text-emerald-400 font-bold"
                           )}>
                             {formatCurrency(diffAmount)}
                           </span>
@@ -2200,7 +2268,7 @@ export default function APM136Page() {
               <div>
                 <div className="flex items-center gap-2">
                   <h1 className="text-sm md:text-base font-bold text-foreground">
-                    ใบรับสินค้าค่าพ่นกันสนิม/ล้างรถ (APM136 — Rustproofing & Car Wash Receipt)
+                    ใบรับสินค้าค่าบริการ/ทั่วไป (APM136 — Issue R.V. Other / Rustproofing & Car Wash)
                   </h1>
                   <Badge variant="outline" className="text-[11px] font-mono text-rose-600 bg-rose-500/10 border-rose-500/30">
                     APM136
