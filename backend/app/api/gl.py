@@ -241,6 +241,7 @@ def list_accounts(
     start_account: Optional[str] = Query(None, description="Start from Account Code (ACCCD# in GLQ110 F1)"),
     account_type: Optional[str] = Query(None, description="A, L, Q, R, E"),
     company_code: Optional[str] = Query(None),
+    only_6_digits: bool = Query(False, description="Filter only 6-digit accounts (X-X-XX-XX)"),
     limit: int = Query(100, ge=1, le=5000),
     offset: int = Query(0, ge=0),
     db: Session = Depends(get_db),
@@ -258,6 +259,11 @@ def list_accounts(
     if account_type:
         conditions.append('TRIM("ACTAC1") = :act')
         params["act"] = account_type.strip().upper()
+
+    if only_6_digits:
+        conditions.append("""
+            LENGTH(TRIM(COALESCE("AGPAC1",'')) || TRIM(COALESCE("ASGAC1",'')) || TRIM(COALESCE("ATPAC1",'')) || TRIM(COALESCE("ARNAC1",''))) = 6
+        """)
 
     if start_account and start_account.strip():
         grp, subgrp, typ, run = parse_account_parts(start_account.strip())
@@ -1554,7 +1560,7 @@ def get_glq110_f2_by_doc(
         it["description"] = it["account_name"]
         it["doc_date_formatted"] = format_as400_date(it.get("doc_date"))
         it["is_first_in_voucher"] = (doc_key != prev_doc_key)
-        it["display_doc_no"] = str(dno) if it["is_first_in_voucher"] else ""
+        it["display_doc_no"] = f"{dno:06d}" if it["is_first_in_voucher"] and dno > 0 else ""
         it["display_doc_date"] = it["doc_date_formatted"] if it["is_first_in_voucher"] else ""
         prev_doc_key = doc_key
 
@@ -1799,6 +1805,7 @@ def get_glq110_f3_by_account(
         tot_tx_cr += cr
         running_bal += (dr - cr)
 
+        dno_val = int(it.get("doc_no") or 0)
         items.append({
             "row_type": "TRANSACTION",
             "status": it.get("status") or "A",
@@ -1806,8 +1813,8 @@ def get_glq110_f3_by_account(
             "doc_date_formatted": d_str,
             "display_date": show_date,
             "doc_code": it.get("doc_code") or "",
-            "doc_no": int(it.get("doc_no") or 0),
-            "display_doc_no": str(int(it.get("doc_no") or 0)) if it.get("doc_no") else "",
+            "doc_no": dno_val,
+            "display_doc_no": f"{dno_val:06d}" if dno_val > 0 else "",
             "prefix_code": format_prefix_code(it.get("raw_prefix_code")),
             "narration": it.get("narration") or "",
             "debit_credit": dcr,

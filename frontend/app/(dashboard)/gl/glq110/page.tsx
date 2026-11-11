@@ -31,7 +31,7 @@ import { AS400DatePicker } from '@/components/ui/as400-date-picker';
 type GLQMode = 'F1' | 'F2' | 'F3' | 'F4' | 'F5';
 
 interface NavSnapshot {
-  mode: GLQMode;
+  mode: GLQMode | null;
   companyCode: string;
   branchCode: string;
   year: string;
@@ -146,9 +146,23 @@ function formatSignedAmount(val: number | undefined | null, blankIfZero = false)
   return num < 0 ? `${absStr}-` : absStr;
 }
 
+function formatDocNo6(val: any): string {
+  if (val === null || val === undefined || val === '') return '';
+  const s = String(val).trim();
+  if (!s) return '';
+  const num = Number(s);
+  if (!isNaN(num) && num > 0) {
+    return String(num).padStart(6, '0');
+  }
+  if (/^\d+$/.test(s)) {
+    return s.padStart(6, '0');
+  }
+  return s;
+}
+
 export default function GLQ110InquiryPage() {
   // ─── Active Inquiry Mode (F2..F5) & Navigation History (F12) ─────────────────
-  const [mode, setMode] = useState<GLQMode>('F2');
+  const [mode, setMode] = useState<GLQMode | null>(null);
   const [navHistory, setNavHistory] = useState<NavSnapshot[]>([]);
 
   // ─── Top Header & Driver Criteria States ─────────────────────────────────────
@@ -189,7 +203,7 @@ export default function GLQ110InquiryPage() {
   // ─── Data & Pagination States ────────────────────────────────────────────────
   const [items, setItems] = useState<any[]>([]);
   const [total, setTotal] = useState(0);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [page, setPage] = useState(0);
   const limit = 100;
@@ -321,6 +335,12 @@ export default function GLQ110InquiryPage() {
 
   // ─── Fetch Data for Active Mode (F1..F5) ─────────────────────────────────────
   const fetchData = useCallback(async () => {
+    if (!mode) {
+      setItems([]);
+      setTotal(0);
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     setFormError(null);
     try {
@@ -464,12 +484,19 @@ export default function GLQ110InquiryPage() {
   ]);
 
   useEffect(() => {
-    fetchData();
-  }, [fetchData]);
+    if (mode) {
+      fetchData();
+    } else {
+      setItems([]);
+      setTotal(0);
+      setLoading(false);
+    }
+  }, [fetchData, mode]);
 
   // ─── Navigation & Cross-Mode Drill-Down Handlers ─────────────────────────────
   const pushCurrentSnapshot = useCallback(
     (label: string) => {
+      if (!mode) return;
       setNavHistory((prev) => [
         ...prev,
         {
@@ -527,7 +554,7 @@ export default function GLQ110InquiryPage() {
 
   const handleDrillToF3Account = (targetAccCode: string, targetPrefix?: string) => {
     if (!targetAccCode || targetAccCode === '-') return;
-    pushCurrentSnapshot(`${MODE_CONFIG[mode].shortTitle}`);
+    if (mode) pushCurrentSnapshot(`${MODE_CONFIG[mode].shortTitle}`);
     setAccountCode(targetAccCode);
     if (targetPrefix !== undefined) {
       setPrefixCode(targetPrefix.replace(/-/g, ''));
@@ -539,7 +566,7 @@ export default function GLQ110InquiryPage() {
 
   const handleDrillToF4Prefix = (targetPrefix: string) => {
     if (!targetPrefix) return;
-    pushCurrentSnapshot(`${MODE_CONFIG[mode].shortTitle}`);
+    if (mode) pushCurrentSnapshot(`${MODE_CONFIG[mode].shortTitle}`);
     setPrefixCode(targetPrefix.replace(/-/g, ''));
     setSearchInput('');
     setPage(0);
@@ -548,7 +575,7 @@ export default function GLQ110InquiryPage() {
 
   const handleDrillToF2Doc = (targetDocCode: string, targetDocNo?: number | string) => {
     if (!targetDocCode) return;
-    pushCurrentSnapshot(`${MODE_CONFIG[mode].shortTitle}`);
+    if (mode) pushCurrentSnapshot(`${MODE_CONFIG[mode].shortTitle}`);
     setDocCode(targetDocCode);
     if (targetDocNo) {
       setDocNo(String(targetDocNo));
@@ -758,6 +785,8 @@ export default function GLQ110InquiryPage() {
         .join('');
     }
 
+    if (!mode || items.length === 0) return;
+
     const html = `
       <html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel">
       <head><meta charset="UTF-8"></head>
@@ -780,12 +809,54 @@ export default function GLQ110InquiryPage() {
     URL.revokeObjectURL(url);
   };
 
+  // ─── Group rows for alternating background by voucher set (ชุดเอกสาร) ─────────
+  const f2RowsWithGroup = useMemo(() => {
+    let groupIdx = 0;
+    return items.map((row, idx) => {
+      if (idx > 0) {
+        const prev = items[idx - 1];
+        const isNewVoucher = Boolean(
+          row.is_first_in_voucher ||
+          (row.doc_no && prev?.doc_no && row.doc_no !== prev.doc_no) ||
+          (row.display_doc_no && prev?.display_doc_no && row.display_doc_no !== prev.display_doc_no)
+        );
+        if (isNewVoucher) {
+          groupIdx++;
+        }
+      }
+      return { ...row, voucherGroupIndex: groupIdx };
+    });
+  }, [items]);
+
+  const f3RowsWithGroup = useMemo(() => {
+    let groupIdx = 0;
+    return items.map((row, idx) => {
+      if (idx > 0 && row.row_type === 'TRANSACTION') {
+        const prev = items[idx - 1];
+        const isNewGroup = Boolean(
+          (row.doc_no && prev?.doc_no && (row.doc_no !== prev.doc_no || row.doc_code !== prev.doc_code)) ||
+          (row.display_date && row.display_date !== prev?.display_date)
+        );
+        if (isNewGroup) {
+          groupIdx++;
+        }
+      }
+      return { ...row, voucherGroupIndex: groupIdx };
+    });
+  }, [items]);
+
   // ─── Filtered Lookup Lists for Modals ────────────────────────────────────────
   const filteredAccountsModal = useMemo(() => {
+    // เอามาเฉพาะรหัสบัญชีที่มี 6 หลักเท่านั้น (เช่น 0-1-00-00, compact_len = 6)
+    const baseList = accountLookupCache.filter((a) => {
+      const code = (a.compact_account_code || a.full_account_code || '').replace(/-/g, '').trim();
+      return code.length === 6;
+    });
+
     const q = accountModalSearch.trim().toLowerCase();
-    if (!q) return accountLookupCache.slice(0, 200);
+    if (!q) return baseList.slice(0, 300);
     const qCompact = q.replace(/-/g, '');
-    return accountLookupCache
+    return baseList
       .filter(
         (a) =>
           (a.full_account_code || '').toLowerCase().includes(q) ||
@@ -793,7 +864,7 @@ export default function GLQ110InquiryPage() {
           (a.thai_name || '').toLowerCase().includes(q) ||
           (a.eng_name || '').toLowerCase().includes(q)
       )
-      .slice(0, 200);
+      .slice(0, 300);
   }, [accountLookupCache, accountModalSearch]);
 
   const filteredPrefixesModal = useMemo(() => {
@@ -936,7 +1007,7 @@ export default function GLQ110InquiryPage() {
       </div>
 
       {/* ─── 3. Executive Analytics Dashboard (Collapsible) ──────────────────── */}
-      {showChart && (
+      {showChart && mode && (
         <div className="bg-white dark:bg-slate-900 rounded-xl border border-indigo-200 dark:border-indigo-900/60 shadow-sm p-4 space-y-3">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
@@ -1367,15 +1438,31 @@ export default function GLQ110InquiryPage() {
                 {summaryMeta.prefixName || resolvedPrefixInfo?.thai_name || 'ส่วนกลาง'}
               </span>
             )}
+            {!mode && (
+              <span className="px-2 py-0.5 rounded bg-slate-800 text-slate-400 font-medium">
+                ยังไม่ได้เลือกฟังก์ชันการสอบถาม (กรุณากด F2 - F5)
+              </span>
+            )}
           </div>
 
           <div className="text-xs font-bold text-emerald-400 tracking-wide shrink-0">
-            {MODE_CONFIG[mode].engTitle}
+            {mode ? MODE_CONFIG[mode].engTitle : 'Inquiry Subfile (F2 - F5)'}
           </div>
         </div>
 
         {/* Table Content */}
         <div className="overflow-x-auto">
+          {!mode && (
+            <div className="py-24 text-center flex flex-col items-center justify-center text-slate-400 dark:text-slate-500">
+              <Layers className="w-12 h-12 mb-3 text-slate-300 dark:text-slate-600 stroke-[1.5]" />
+              <div className="text-sm font-bold text-slate-700 dark:text-slate-300">
+                กรุณากดเลือกฟังก์ชันการสอบถาม (F2, F3, F4 หรือ F5) เพื่อแสดงข้อมูล
+              </div>
+              <div className="text-xs text-slate-400 dark:text-slate-500 mt-1 max-w-md">
+                ตารางจะเริ่มแสดงข้อมูลเมื่อกดปุ่มเลือกสมุดรายวันแยกตามรหัสเอกสาร (F2), บัญชีแยกประเภท (F3), หรือ งบทดลอง (F4 / F5)
+              </div>
+            </div>
+          )}
           {/* ─── MODE F1: Account Code Description (Photo 2) ─────────────────── */}
           {mode === 'F1' && (
             <table className="w-full text-xs border-collapse">
@@ -1516,44 +1603,50 @@ export default function GLQ110InquiryPage() {
                     </td>
                   </tr>
                 ) : (
-                  items.map((row, idx) => (
-                    <tr
-                      key={`${row.doc_no}-${row.seq_no}-${idx}`}
-                      className={`hover:bg-emerald-50/40 dark:hover:bg-slate-800/60 transition-colors ${
-                        row.is_first_in_voucher && idx > 0
-                          ? 'border-t-2 border-slate-200 dark:border-slate-700'
-                          : ''
-                      }`}
-                    >
-                      <td className="py-2 px-3 text-center text-slate-400 font-mono">
-                        {page * limit + idx + 1}
-                      </td>
-                      <td className="py-2 px-3 text-center">
-                        {row.status === 'I' ? (
-                          <span className="bg-rose-50 text-rose-700 border-rose-300 dark:bg-rose-950/40 dark:text-rose-400 font-medium px-2 py-0.5 rounded-full border text-[11px]">
-                            ยกเลิก
-                          </span>
-                        ) : (
-                          <span className="bg-emerald-50 text-emerald-700 border-emerald-300 dark:bg-emerald-950/40 dark:text-emerald-400 font-medium px-2 py-0.5 rounded-full border text-[11px]">
-                            ปกติ
-                          </span>
-                        )}
-                      </td>
-                      <td className="py-2 px-3 font-mono font-bold text-amber-700 dark:text-amber-400">
-                        {row.display_doc_no ? (
-                          <button
-                            type="button"
-                            onClick={() => openVoucherModal(row.doc_code || docCode, row.doc_no)}
-                            className="hover:underline flex items-center gap-1 cursor-pointer"
-                            title="คลิกเพื่อเปิดดูใบสำคัญคู่บัญชีทั้งใบ"
-                          >
-                            {row.display_doc_no}
-                            <Eye className="w-3 h-3 opacity-70" />
-                          </button>
-                        ) : (
-                          ''
-                        )}
-                      </td>
+                  f2RowsWithGroup.map((row, idx) => {
+                    const isEvenGroup = row.voucherGroupIndex % 2 === 0;
+                    return (
+                      <tr
+                        key={`${row.doc_no}-${row.seq_no}-${idx}`}
+                        className={`transition-colors ${
+                          isEvenGroup
+                            ? 'bg-white dark:bg-slate-900'
+                            : 'bg-slate-100/70 dark:bg-slate-800/50'
+                        } hover:bg-amber-50/60 dark:hover:bg-slate-800/80 ${
+                          row.is_first_in_voucher && idx > 0
+                            ? 'border-t-2 border-slate-300 dark:border-slate-700'
+                            : 'border-t border-slate-100/80 dark:border-slate-800/60'
+                        }`}
+                      >
+                        <td className="py-2 px-3 text-center text-slate-400 font-mono">
+                          {page * limit + idx + 1}
+                        </td>
+                        <td className="py-2 px-3 text-center">
+                          {row.status === 'I' ? (
+                            <span className="bg-rose-50 text-rose-700 border-rose-300 dark:bg-rose-950/40 dark:text-rose-400 font-medium px-2 py-0.5 rounded-full border text-[11px]">
+                              ยกเลิก
+                            </span>
+                          ) : (
+                            <span className="bg-emerald-50 text-emerald-700 border-emerald-300 dark:bg-emerald-950/40 dark:text-emerald-400 font-medium px-2 py-0.5 rounded-full border text-[11px]">
+                              ปกติ
+                            </span>
+                          )}
+                        </td>
+                        <td className="py-2 px-3 font-mono font-bold text-amber-700 dark:text-amber-400">
+                          {row.display_doc_no ? (
+                            <button
+                              type="button"
+                              onClick={() => openVoucherModal(row.doc_code || docCode, row.doc_no)}
+                              className="hover:underline flex items-center gap-1 cursor-pointer"
+                              title="คลิกเพื่อเปิดดูใบสำคัญคู่บัญชีทั้งใบ"
+                            >
+                              {formatDocNo6(row.display_doc_no || row.doc_no)}
+                              <Eye className="w-3 h-3 opacity-70" />
+                            </button>
+                          ) : (
+                            ''
+                          )}
+                        </td>
                       <td className="py-2 px-3 text-center font-mono text-slate-700 dark:text-slate-300">
                         {row.display_doc_date}
                       </td>
@@ -1594,8 +1687,9 @@ export default function GLQ110InquiryPage() {
                         {row.credit > 0 ? formatSignedAmount(row.credit) : ''}
                       </td>
                     </tr>
-                  ))
-                )}
+                  );
+                })
+              )}
               </tbody>
               {items.length > 0 && (
                 <tfoot>
@@ -1645,19 +1739,22 @@ export default function GLQ110InquiryPage() {
                     </td>
                   </tr>
                 ) : (
-                  items.map((row, idx) => {
+                  f3RowsWithGroup.map((row, idx) => {
                     const isBF = row.row_type === 'BALANCE_FORWARD';
                     const isBL = row.row_type === 'BALANCE_LEFT';
+                    const isEvenGroup = row.voucherGroupIndex % 2 === 0;
                     return (
                       <tr
                         key={`${row.row_type}-${idx}`}
-                        className={
+                        className={`transition-colors ${
                           isBF
                             ? 'bg-amber-50/80 dark:bg-amber-950/30 font-bold border-b-2 border-amber-200 dark:border-amber-800'
                             : isBL
                             ? 'bg-emerald-50/90 dark:bg-emerald-950/40 font-bold border-t-2 border-emerald-300 dark:border-emerald-700'
-                            : 'hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors'
-                        }
+                            : isEvenGroup
+                            ? 'bg-white dark:bg-slate-900'
+                            : 'bg-slate-100/70 dark:bg-slate-800/50'
+                        } hover:bg-amber-50/60 dark:hover:bg-slate-800/80`}
                       >
                         <td className="py-2 px-3 text-center text-slate-400 font-mono">
                           {idx + 1}
@@ -1698,7 +1795,7 @@ export default function GLQ110InquiryPage() {
                               className="hover:underline text-indigo-700 dark:text-indigo-400 flex items-center gap-1 cursor-pointer"
                               title="คลิกเพื่อดูรายละเอียดใบสำคัญคู่บัญชี"
                             >
-                              {row.display_doc_no}
+                              {formatDocNo6(row.display_doc_no || row.doc_no)}
                               <Eye className="w-3 h-3 opacity-70" />
                             </button>
                           ) : (
@@ -1963,47 +2060,49 @@ export default function GLQ110InquiryPage() {
         </div>
 
         {/* Bottom Pagination & Function Key Legend Bar */}
-        <div className="px-4 py-3 bg-slate-50 dark:bg-slate-800/60 border-t border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
-          <div className="text-xs text-slate-600 dark:text-slate-400">
-            แสดงรายการที่{' '}
-            <strong className="text-slate-900 dark:text-white">
-              {total === 0 ? 0 : page * limit + 1}
-            </strong>{' '}
-            –{' '}
-            <strong className="text-slate-900 dark:text-white">
-              {Math.min(total, (page + 1) * limit)}
-            </strong>{' '}
-            จากทั้งหมด{' '}
-            <strong className="text-emerald-700 dark:text-emerald-400">
-              {total.toLocaleString()}
-            </strong>{' '}
-            รายการ
-          </div>
+        {mode && (
+          <div className="px-4 py-3 bg-slate-50 dark:bg-slate-800/60 border-t border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+            <div className="text-xs text-slate-600 dark:text-slate-400">
+              แสดงรายการที่{' '}
+              <strong className="text-slate-900 dark:text-white">
+                {total === 0 ? 0 : page * limit + 1}
+              </strong>{' '}
+              –{' '}
+              <strong className="text-slate-900 dark:text-white">
+                {Math.min(total, (page + 1) * limit)}
+              </strong>{' '}
+              จากทั้งหมด{' '}
+              <strong className="text-emerald-700 dark:text-emerald-400">
+                {total.toLocaleString()}
+              </strong>{' '}
+              รายการ
+            </div>
 
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              disabled={page === 0}
-              onClick={() => setPage((p) => Math.max(0, p - 1))}
-              className="px-2.5 py-1 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-medium disabled:opacity-40 cursor-pointer flex items-center gap-1"
-            >
-              <ChevronLeft className="w-3.5 h-3.5" />
-              หน้าก่อนหน้า (PgUp)
-            </button>
-            <span className="text-xs font-semibold text-slate-700 dark:text-slate-300 px-2">
-              หน้า {page + 1} / {totalPages}
-            </span>
-            <button
-              type="button"
-              disabled={page + 1 >= totalPages}
-              onClick={() => setPage((p) => p + 1)}
-              className="px-2.5 py-1 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-medium disabled:opacity-40 cursor-pointer flex items-center gap-1"
-            >
-              หน้าถัดไป (PgDn)
-              <ChevronRight className="w-3.5 h-3.5" />
-            </button>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                disabled={page === 0}
+                onClick={() => setPage((p) => Math.max(0, p - 1))}
+                className="px-2.5 py-1 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-medium disabled:opacity-40 cursor-pointer flex items-center gap-1"
+              >
+                <ChevronLeft className="w-3.5 h-3.5" />
+                หน้าก่อนหน้า (PgUp)
+              </button>
+              <span className="text-xs font-semibold text-slate-700 dark:text-slate-300 px-2">
+                หน้า {page + 1} / {totalPages}
+              </span>
+              <button
+                type="button"
+                disabled={page + 1 >= totalPages}
+                onClick={() => setPage((p) => p + 1)}
+                className="px-2.5 py-1 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-medium disabled:opacity-40 cursor-pointer flex items-center gap-1"
+              >
+                หน้าถัดไป (PgDn)
+                <ChevronRight className="w-3.5 h-3.5" />
+              </button>
+            </div>
           </div>
-        </div>
+        )}
       </div>
 
       {/* ─── Modal 1: Account Code Lookup (Search button & F1/F4) ──────────── */}
@@ -2266,7 +2365,7 @@ export default function GLQ110InquiryPage() {
               <div className="flex items-center gap-2">
                 <FileText className="w-4 h-4 text-emerald-400" />
                 <h3 className="text-sm font-bold">
-                  รายละเอียดใบสำคัญคู่บัญชี — รหัสเอกสาร {selectedVoucher.doc_code} เลขที่ #{selectedVoucher.doc_no}
+                  รายละเอียดใบสำคัญคู่บัญชี — รหัสเอกสาร {selectedVoucher.doc_code} เลขที่ #{formatDocNo6(selectedVoucher.doc_no)}
                 </h3>
               </div>
               <div className="flex items-center gap-2">
