@@ -1632,7 +1632,7 @@ export default function GLQ110InquiryPage() {
                             </span>
                           )}
                         </td>
-                        <td className="py-2 px-3 font-mono font-bold text-amber-700 dark:text-amber-400">
+                        <td className="py-2 px-3 font-mono font-bold text-amber-700 dark:text-amber-400 whitespace-nowrap">
                           {row.display_doc_no ? (
                             <button
                               type="button"
@@ -2108,7 +2108,7 @@ export default function GLQ110InquiryPage() {
       {/* ─── Modal 1: Account Code Lookup (Search button & F1/F4) ──────────── */}
       {showAccountLookupModal && (
         <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl w-full max-w-3xl overflow-hidden flex flex-col max-h-[85vh]">
+          <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl w-full max-w-5xl overflow-hidden flex flex-col max-h-[85vh]">
             <div className="px-4 py-3 bg-amber-600 text-white flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <FileText className="w-4 h-4" />
@@ -2144,11 +2144,11 @@ export default function GLQ110InquiryPage() {
               <table className="w-full text-xs border-collapse">
                 <thead className="bg-slate-100 dark:bg-slate-800 sticky top-0">
                   <tr>
-                    <th className="py-2.5 px-3 text-left font-bold text-slate-700 dark:text-slate-200">รหัสบัญชี</th>
+                    <th className="py-2.5 px-4 text-left font-bold text-slate-700 dark:text-slate-200 whitespace-nowrap min-w-[135px]">รหัสบัญชี</th>
                     <th className="py-2.5 px-3 text-left font-bold text-slate-700 dark:text-slate-200">ชื่อบัญชีภาษาไทย</th>
                     <th className="py-2.5 px-3 text-left font-bold text-slate-700 dark:text-slate-200">ชื่อบัญชีภาษาอังกฤษ</th>
-                    <th className="py-2.5 px-3 text-center font-bold text-slate-700 dark:text-slate-200">AC / ST</th>
-                    <th className="py-2.5 px-3 text-center font-bold text-slate-700 dark:text-slate-200">เลือก</th>
+                    <th className="py-2.5 px-3 text-center font-bold text-slate-700 dark:text-slate-200 whitespace-nowrap w-[90px]">AC / ST</th>
+                    <th className="py-2.5 px-4 text-center font-bold text-slate-700 dark:text-slate-200 whitespace-nowrap w-[80px]">เลือก</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -2164,7 +2164,7 @@ export default function GLQ110InquiryPage() {
                       }}
                       className="hover:bg-amber-50 dark:hover:bg-slate-800/60 cursor-pointer transition-colors"
                     >
-                      <td className="py-2 px-3 font-mono font-bold text-amber-700 dark:text-amber-400">
+                      <td className="py-2 px-4 font-mono font-bold text-amber-700 dark:text-amber-400 whitespace-nowrap min-w-[135px]">
                         {acc.full_account_code}
                       </td>
                       <td className="py-2 px-3 font-medium text-slate-900 dark:text-white">
@@ -2173,10 +2173,10 @@ export default function GLQ110InquiryPage() {
                       <td className="py-2 px-3 font-mono text-slate-500 dark:text-slate-400">
                         {acc.eng_name || '-'}
                       </td>
-                      <td className="py-2 px-3 text-center font-mono text-slate-600 dark:text-slate-300">
+                      <td className="py-2 px-3 text-center font-mono text-slate-600 dark:text-slate-300 whitespace-nowrap">
                         {acc.ac_code || 'R'} / {acc.st_code || 'B'}
                       </td>
-                      <td className="py-2 px-3 text-center">
+                      <td className="py-2 px-4 text-center whitespace-nowrap">
                         <span className="px-2.5 py-1 rounded bg-amber-600 hover:bg-amber-700 text-white text-[11px] font-semibold transition-colors shadow-xs">
                           เลือก
                         </span>
@@ -2252,7 +2252,7 @@ export default function GLQ110InquiryPage() {
                       }}
                       className="hover:bg-indigo-50 dark:hover:bg-slate-800 cursor-pointer"
                     >
-                      <td className="py-2 px-3 font-mono font-bold text-indigo-700 dark:text-indigo-400">
+                      <td className="py-2 px-3 font-mono font-bold text-indigo-700 dark:text-indigo-400 whitespace-nowrap">
                         {p.formatted_code}
                       </td>
                       <td className="py-2 px-3 font-medium text-slate-900 dark:text-white">
@@ -2328,7 +2328,7 @@ export default function GLQ110InquiryPage() {
                       }}
                       className="hover:bg-amber-50 dark:hover:bg-slate-800 cursor-pointer"
                     >
-                      <td className="py-2 px-3 font-mono font-bold text-amber-700 dark:text-amber-400">
+                      <td className="py-2 px-3 font-mono font-bold text-amber-700 dark:text-amber-400 whitespace-nowrap">
                         {d.doc_code}
                       </td>
                       <td className="py-2 px-3 font-medium text-slate-900 dark:text-white">

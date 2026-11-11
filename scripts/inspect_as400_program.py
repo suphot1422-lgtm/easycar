@@ -307,11 +307,70 @@ def summarize_sr_ops(lines):
     return ",".join(summary_parts)
 
 
-def print_sr_blocks(blocks, prog: str):
+def chunk_sr_blocks(blocks, max_lines: int = 220):
+    """Split subroutine blocks (or large individual subroutines) into <= max_lines chunks to prevent <truncated>."""
+    chunks = []
+    curr_items = []
+    curr_lines = 0
+
+    for blk in blocks:
+        blk_len = len(blk["lines"])
+        if blk_len > max_lines:
+            if curr_items:
+                chunks.append(curr_items)
+                curr_items = []
+                curr_lines = 0
+            total_parts = (blk_len + max_lines - 1) // max_lines
+            for p_idx in range(total_parts):
+                sub_lines = blk["lines"][p_idx * max_lines : (p_idx + 1) * max_lines]
+                chunks.append([{
+                    "index": blk["index"],
+                    "name": f"{blk['name']} [Part {p_idx + 1}/{total_parts}]",
+                    "start_line": sub_lines[0][0],
+                    "end_line": sub_lines[-1][0],
+                    "group": blk["group"],
+                    "lines": sub_lines,
+                }])
+        else:
+            if curr_items and curr_lines + blk_len > max_lines:
+                chunks.append(curr_items)
+                curr_items = []
+                curr_lines = 0
+            curr_items.append(blk)
+            curr_lines += blk_len
+
+    if curr_items:
+        chunks.append(curr_items)
+    return chunks
+
+
+def print_sr_blocks(blocks, prog: str, chunk_num: int = 0, max_lines: int = 220):
     if not blocks:
         print("No matching subroutines found.")
         return
-    for blk in blocks:
+    chunks = chunk_sr_blocks(blocks, max_lines=max_lines)
+    total_chunks = len(chunks)
+
+    if total_chunks > 1 and chunk_num == 0:
+        # Default to Chunk 1 when output would exceed max_lines so <truncated> NEVER happens!
+        chunk_num = 1
+        print(
+            f"⚡ AUTO-SLICED INTO {total_chunks} CHUNKS (<= {max_lines} active lines each) TO PREVENT <truncated>!"
+        )
+        print(f"   Showing Chunk 1/{total_chunks}. Read remaining chunks with: --chunk 2 .. --chunk {total_chunks}")
+        print()
+
+    if chunk_num > 0:
+        if chunk_num < 1 or chunk_num > total_chunks:
+            print(f"Invalid --chunk {chunk_num}. Valid chunks: 1..{total_chunks}")
+            return
+        selected = chunks[chunk_num - 1]
+        if total_chunks > 1:
+            print(f"📦 CHUNK {chunk_num}/{total_chunks}:")
+    else:
+        selected = blocks
+
+    for blk in selected:
         print("=" * 80)
         print(
             f"📌 [{prog}] SR #{blk['index']:02d}: {blk['name']} "
@@ -322,27 +381,56 @@ def print_sr_blocks(blocks, prog: str):
             print(f"{line_no:5d}: {code}")
         print()
 
+    if total_chunks > 1 and 0 < chunk_num < total_chunks:
+        print(f"👉 NEXT CHUNK: add --chunk {chunk_num + 1} (of {total_chunks})")
 
-def print_toc_section(prog: str, files: dict, rpg_info: dict):
+
+def print_toc_section(prog: str, files: dict, rpg_info: dict, max_lines: int = 220):
     print("=" * 80)
     print(f"🔍 AS/400 5-PART BLUEPRINT TOC FOR: {prog} (RPG: {rpg_info['total_lines']} lines)")
     print("=" * 80)
 
     if files["cl"]:
         cl_lines = parse_cl(files["cl"])
-        print(f"📜 PART 1A. CL ACTIVE COMMANDS ({len(cl_lines)} lines):")
+        print(f"📜 PART 1. CL PROGRAM COMMANDS — PARM / OVRDBF / CALL ({len(cl_lines)} lines):")
         for lno, ltxt in cl_lines:
             print(f"  {lno:4d}: {ltxt}")
         print()
+    else:
+        print("📜 PART 1. CL PROGRAM: (No *C.src found)\n")
+
+    if files["dspf"]:
+        formats, fkeys = parse_dspf(files["dspf"])
+        print(f"🖥️  PART 2. DSPF SCREENS & SUBFILES OVERVIEW ({len(formats)} Record Formats):")
+        print(f"  ⌨️  Active F-Keys: {', '.join(fkeys) if fkeys else 'None'}")
+        sfl_names = []
+        for fmt in formats:
+            in_flds = [f["name"] for f in fmt["fields"] if f["usage"] in ("B", "I")]
+            out_flds = [f["name"] for f in fmt["fields"] if f["usage"] == "O"]
+            fname = fmt["name"]
+            if fmt["is_sfl"] or fname.startswith(("SFL", "CTL", "CLR", "HLP", "MSG")):
+                sfl_names.append(fname)
+                continue
+            if not in_flds and not out_flds:
+                continue
+            in_preview = ", ".join(in_flds[:8]) + ("..." if len(in_flds) > 8 else "")
+            print(
+                f"  • {fname:<10} [SCR] : {len(in_flds):2d} Input ({in_preview or '-'}) | {len(out_flds):2d} Output"
+            )
+        if sfl_names:
+            print(f"  • Subfiles/Lookups ({len(sfl_names)}): {', '.join(sfl_names)}")
+        print(f"  (Run `python3 scripts/inspect_as400_program.py {prog} --dspf` for 100% field coordinates & RPG maps)\n")
+    else:
+        print("🖥️  PART 2. DSPF SCREENS: (No *S.src found)\n")
 
     if files["rpg"]:
-        print("📂 PART 2A. DATABASE TABLES (F-SPEC):")
+        print("📂 PART 3. DATABASE TABLES (F-SPEC):")
         for tbl, mode, lno, _ in rpg_info["tables"]:
             role = "UPDATE/WRITE (U)" if "U" in mode or "O" in mode else "READ-ONLY (I)"
             print(f"  L{lno:<4d} {tbl:<10} : {role}")
         print()
 
-        print(f"🔑 PART 2B. ALL KLIST & KFLD ({len(rpg_info['klists'])} KLISTs):")
+        print(f"🔑 PART 4. ALL KLIST & KFLD ({len(rpg_info['klists'])} KLISTs):")
         for kl in rpg_info["klists"]:
             kfld_str = " + ".join(kl["kflds"]) if kl["kflds"] else "(no KFLD)"
             print(f"  L{kl['line']:<4d} {kl['name']:<8} => {kfld_str}")
@@ -354,10 +442,17 @@ def print_toc_section(prog: str, files: dict, rpg_info: dict):
         print()
 
         total_sr = len(rpg_info["sr_blocks"])
-        print(f"📑 PART 3. SUBROUTINE TOC (1..{total_sr} of {total_sr} Subroutines):")
+        print(f"📑 PART 5. SUBROUTINE TOC (1..{total_sr} of {total_sr} Subroutines):")
         for grp_id in range(1, 6):
             grp_blocks = [b for b in rpg_info["sr_blocks"] if b["group"] == grp_id]
-            print(f"\n  [{GROUP_NAMES[grp_id]}] ({len(grp_blocks)} SRs)")
+            grp_chunks = chunk_sr_blocks(grp_blocks, max_lines=max_lines)
+            grp_lines = sum(len(b["lines"]) for b in grp_blocks)
+            chunk_hint = (
+                f" -> {len(grp_chunks)} chunks (--chunk 1..{len(grp_chunks)})"
+                if len(grp_chunks) > 1
+                else " -> 1 chunk"
+            )
+            print(f"\n  [{GROUP_NAMES[grp_id]}] ({len(grp_blocks)} SRs, {grp_lines} active lines{chunk_hint})")
             for b in grp_blocks:
                 ops_info = summarize_sr_ops(b["lines"])
                 ops_suffix = f" | {ops_info}" if ops_info else ""
@@ -366,11 +461,11 @@ def print_toc_section(prog: str, files: dict, rpg_info: dict):
                 )
         print()
         print("💡 COMMANDS TO READ 100% WITHOUT <truncated>:")
-        print(f"  • DSPF Screens & Fields : python3 scripts/inspect_as400_program.py {prog} --dspf")
-        print(f"  • Read by Group (1..5)  : python3 scripts/inspect_as400_program.py {prog} --group 1")
-        print(f"  • Read by Index Range   : python3 scripts/inspect_as400_program.py {prog} --range 1-8")
+        print(f"  • DSPF Full Field Map   : python3 scripts/inspect_as400_program.py {prog} --dspf")
+        print(f"  • Read by Group (1..5)  : python3 scripts/inspect_as400_program.py {prog} --group 1 [--chunk 1]")
         print(f"  • Read Specific SRs     : python3 scripts/inspect_as400_program.py {prog} --sr MAIN,CHK01")
-        print(f"  • Read RPG Line Range   : python3 scripts/inspect_as400_program.py {prog} --lines 1-500")
+        print(f"  • Read by Index Range   : python3 scripts/inspect_as400_program.py {prog} --range 1-8")
+        print(f"  • Read RPG Line Range   : python3 scripts/inspect_as400_program.py {prog} --lines 1-450")
         print()
 
 
@@ -441,6 +536,18 @@ def main():
         type=str,
         help="Print active non-comment RPG lines in line range, e.g. 3008-3800",
     )
+    parser.add_argument(
+        "--chunk",
+        type=int,
+        default=0,
+        help="1-based chunk number when --group / --sr / --range exceeds max-lines (prevents <truncated>)",
+    )
+    parser.add_argument(
+        "--max-lines",
+        type=int,
+        default=220,
+        help="Maximum active lines per chunk (default: 220)",
+    )
 
     args = parser.parse_args()
     prog = args.program.upper()
@@ -478,17 +585,17 @@ def main():
     if args.sr:
         wanted = [s.strip().upper() for s in args.sr.split(",") if s.strip()]
         blocks = [b for b in rpg_info["sr_blocks"] if b["name"].upper() in wanted]
-        print_sr_blocks(blocks, prog)
+        print_sr_blocks(blocks, prog, chunk_num=args.chunk, max_lines=args.max_lines)
         return
 
     if args.group:
         if args.group.lower() == "all":
-            print_sr_blocks(rpg_info["sr_blocks"], prog)
+            print_sr_blocks(rpg_info["sr_blocks"], prog, chunk_num=args.chunk, max_lines=args.max_lines)
             return
         grp_id = int(args.group)
         print(f"🔍 {GROUP_NAMES.get(grp_id, f'Group {grp_id}')}")
         blocks = [b for b in rpg_info["sr_blocks"] if b["group"] == grp_id]
-        print_sr_blocks(blocks, prog)
+        print_sr_blocks(blocks, prog, chunk_num=args.chunk, max_lines=args.max_lines)
         return
 
     if args.range:
@@ -502,7 +609,7 @@ def main():
             for b in rpg_info["sr_blocks"]
             if start_idx <= b["index"] <= end_idx
         ]
-        print_sr_blocks(blocks, prog)
+        print_sr_blocks(blocks, prog, chunk_num=args.chunk, max_lines=args.max_lines)
         return
 
     if args.dspf:
@@ -510,12 +617,11 @@ def main():
         return
 
     if args.toc:
-        print_toc_section(prog, files, rpg_info)
+        print_toc_section(prog, files, rpg_info, max_lines=args.max_lines)
         return
 
-    # Default mode: Print both TOC and DSPF
-    print_toc_section(prog, files, rpg_info)
-    print_dspf_section(prog, files, rpg_info)
+    # Default mode: Print 5-Part TOC (use --dspf for full field coordinates)
+    print_toc_section(prog, files, rpg_info, max_lines=args.max_lines)
 
 
 if __name__ == "__main__":

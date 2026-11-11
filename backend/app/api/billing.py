@@ -160,10 +160,331 @@ def get_next_billing_doc_no(
     return {
         "next_doc_no": next_num,
         "next_doc_no_formatted": str(next_num),
+        "next_doc_no_6digit": str(next_num).zfill(6),
         "month": month_val,
         "year": year_val,
         "column": col_name,
         "doc_code": doc_code,
+    }
+
+
+def _parse_strict_date_yymmdd(d_str: Optional[str], field_label: str) -> int:
+    """Validate real calendar date (DD/MM/YY, DD/MM/YYYY, YYYY-MM-DD) and return YYMMDD int."""
+    if not d_str or not str(d_str).strip():
+        raise HTTPException(status_code=400, detail=f"กรุณาระบุ{field_label}ให้ถูกต้อง (วว/ดด/ปป)")
+    s = str(d_str).strip().replace("-", "/").replace(".", "/")
+    parts = s.split("/")
+    if len(parts) != 3 or not all(p.isdigit() for p in parts):
+        raise HTTPException(status_code=400, detail=f"รูปแบบ{field_label}ไม่ถูกต้อง กรุณาระบุเป็น วว/ดด/ปป")
+    if len(parts[0]) == 4:
+        yyyy, mm, dd = int(parts[0]), int(parts[1]), int(parts[2])
+    else:
+        dd, mm = int(parts[0]), int(parts[1])
+        yr_raw = int(parts[2])
+        if len(parts[2]) == 2:
+            yyyy = 2000 + yr_raw
+        elif yr_raw >= 2400:
+            yyyy = yr_raw - 543
+        else:
+            yyyy = yr_raw
+    try:
+        dt_obj = datetime.date(yyyy, mm, dd)
+    except ValueError:
+        raise HTTPException(status_code=400, detail=f"{field_label}ไม่มีอยู่จริงในปฏิทิน กรุณาตรวจสอบอีกครั้ง")
+    yy_str = str(dt_obj.year)[-2:]
+    return int(f"{yy_str}{dt_obj.month:02d}{dt_obj.day:02d}")
+
+
+def _validate_txn_month_matches_date(txn_month: Optional[str], odt_yymmdd: int) -> None:
+    """AS/400 ARM110 CHK03 (lines 908-913): Order date MM/YY must match SCRN01 transaction month."""
+    if not txn_month or not str(txn_month).strip():
+        return
+    raw = str(txn_month).strip().replace("-", "/")
+    parts = raw.split("/")
+    if len(parts) != 2 or not parts[0].isdigit() or not parts[1].isdigit():
+        raise HTTPException(status_code=400, detail="รูปแบบประจำเดือนไม่ถูกต้อง กรุณาระบุเป็น ดด/ปป")
+    mm = int(parts[0])
+    yy = int(parts[1][-2:])
+    if mm < 1 or mm > 12:
+        raise HTTPException(status_code=400, detail="ประจำเดือนต้องอยู่ระหว่าง 01 ถึง 12")
+    odt_s = str(odt_yymmdd).zfill(6)
+    odt_yy = int(odt_s[0:2])
+    odt_mm = int(odt_s[2:4])
+    if mm != odt_mm or yy != odt_yy:
+        raise HTTPException(
+            status_code=400,
+            detail=f"วันที่ใบสั่งขายต้องอยู่ในงวดประจำเดือน {mm:02d}/{yy:02d} ที่ระบุไว้",
+        )
+
+
+def _get_arm110_customer_geo(db: Session, raw_cno: str) -> Dict[str, str]:
+    """Fetch customer profile & territory codes from iszdta.\"BIKCM1\" (or BIKSV1 fallback)."""
+    cno = (raw_cno or "").replace("-", "").strip()[:7]
+    if not cno:
+        raise HTTPException(status_code=400, detail="กรุณาระบุรหัสลูกค้า")
+    row = db.execute(
+        text("""
+            SELECT
+                TRIM("CNOCM1") AS cno,
+                TRIM(COALESCE("TNMCM1", '')) AS tnm,
+                TRIM(COALESCE("REGCM1", '')) AS reg,
+                TRIM(COALESCE("ARECM1", '')) AS are,
+                TRIM(COALESCE("SUBCM1", '')) AS sub,
+                TRIM(COALESCE("AMPCM1", '')) AS amp,
+                TRIM(COALESCE("CTPCM1", '')) AS ctp,
+                TRIM(COALESCE("CPSCM1", '')) AS cps,
+                TRIM(COALESCE("DTLCM1", '')) AS dtl
+            FROM iszdta."BIKCM1"
+            WHERE TRIM("CNOCM1") = :cno
+            LIMIT 1
+        """),
+        {"cno": cno},
+    ).mappings().first()
+    if row:
+        amp_val = (row["amp"] or "")[:2]
+        return {
+            "cno": (row["cno"] or cno)[:7],
+            "tnm": row["tnm"] or cno,
+            "reg": (row["reg"] or "")[:1],
+            "are": (row["are"] or "")[:1],
+            "sub": (row["sub"] or "")[:1],
+            "amp": amp_val,
+            "sap": amp_val[:1],
+            "ctp": (row["ctp"] or "")[:2],
+            "cps": (row["cps"] or "")[:4],
+            "dtl": (row["dtl"] or "")[:4],
+        }
+    sv_row = db.execute(
+        text("""
+            SELECT TRIM("CNOSV1") AS cno, TRIM(COALESCE("TNMSV1", '')) AS tnm
+            FROM iszdta."BIKSV1"
+            WHERE TRIM("CNOSV1") = :cno AND "TNMSV1" IS NOT NULL AND TRIM("TNMSV1") != ''
+            LIMIT 1
+        """),
+        {"cno": cno},
+    ).mappings().first()
+    if sv_row:
+        return {
+            "cno": (sv_row["cno"] or cno)[:7],
+            "tnm": sv_row["tnm"] or cno,
+            "reg": "",
+            "are": "",
+            "sub": "",
+            "amp": "",
+            "sap": "",
+            "ctp": "",
+            "cps": "",
+            "dtl": "",
+        }
+    raise HTTPException(status_code=400, detail=f"ไม่พบรหัสลูกค้า {raw_cno.strip()} ในระบบ")
+
+
+def _ensure_and_sync_bikam3(
+    db: Session,
+    cno: str,
+    cmp: str,
+    dep: str,
+    geo: Dict[str, str],
+    dtl: str,
+    crt: int,
+    delta_sales_baht: float,
+) -> None:
+    """
+    AS/400 ARM110 ADDAM3 (lines 4904-4954) + UPDSF1 YSLAM3 accumulator (lines 2338-2352).
+    Ensures (CNOAM3, ACCAM3=CMP+DEP) exists in iszdta."BIKAM3" and adjusts YSLAM3 by delta_sales_baht.
+    """
+    cno_clean = (cno or "").strip()[:7]
+    acc_code = f"{(cmp or '99').strip()[:2]}{(dep or '62').strip()[:2]}"[:4]
+    if not cno_clean or not acc_code:
+        return
+
+    existing = db.execute(
+        text("""
+            SELECT "YSLAM3"
+            FROM iszdta."BIKAM3"
+            WHERE TRIM("CNOAM3") = :cno AND TRIM("ACCAM3") = :acc
+            LIMIT 1
+        """),
+        {"cno": cno_clean, "acc": acc_code},
+    ).mappings().first()
+
+    safe_crt = max(0, min(999, int(crt or 0)))
+    delta_val = round(float(delta_sales_baht or 0.0), 2)
+
+    if existing:
+        db.execute(
+            text("""
+                UPDATE iszdta."BIKAM3"
+                SET "STSAM3" = 'A',
+                    "YSLAM3" = ROUND(CAST(COALESCE("YSLAM3", 0) + :delta AS NUMERIC), 2)
+                WHERE TRIM("CNOAM3") = :cno AND TRIM("ACCAM3") = :acc
+            """),
+            {"delta": delta_val, "cno": cno_clean, "acc": acc_code},
+        )
+    else:
+        base_am3 = db.execute(
+            text("""
+                SELECT "CRTAM3", "CRLAM3"
+                FROM iszdta."BIKAM3"
+                WHERE TRIM("CNOAM3") = :cno AND TRIM("ACCAM3") = '0000'
+                LIMIT 1
+            """),
+            {"cno": cno_clean},
+        ).mappings().first()
+        base_crt = int(base_am3["CRTAM3"] or safe_crt) if base_am3 else safe_crt
+        base_crt = max(0, min(999, base_crt))
+        base_crl = int(base_am3["CRLAM3"] or 0) if base_am3 else 0
+        base_crl = max(0, min(999999999, base_crl))
+        db.execute(
+            text("""
+                INSERT INTO iszdta."BIKAM3" (
+                    "STSAM3", "CNOAM3", "ACCAM3",
+                    "REGAM3", "AREAM3", "SUBAM3", "AMPAM3", "CTPAM3", "DTLAM3",
+                    "CRTAM3", "CRLAM3",
+                    "BFIAM3", "MINAM3", "MRCAM3", "MCHAM3", "MDNAM3", "MCNAM3",
+                    "MAJAM3", "MDSAM3", "MITAM3", "PDCAM3", "UNCAM3", "CQRAM3",
+                    "ADNAM3", "ACNAM3", "ARCAM3", "YSLAM3", "YRCAM3"
+                ) VALUES (
+                    'A', :cno, :acc,
+                    :reg, :are, :sub, :amp, :ctp, :dtl,
+                    :crt, :crl,
+                    0, 0, 0, 0, 0, 0,
+                    0, 0, 0, 0, 0, 0,
+                    0, 0, 0, :ysl, 0
+                )
+            """),
+            {
+                "cno": cno_clean,
+                "acc": acc_code,
+                "reg": (geo.get("reg") or "")[:1],
+                "are": (geo.get("are") or "")[:1],
+                "sub": (geo.get("sub") or "")[:1],
+                "amp": (geo.get("amp") or "")[:2],
+                "ctp": (geo.get("ctp") or "")[:2],
+                "dtl": (dtl or geo.get("dtl") or "")[:4],
+                "crt": base_crt,
+                "crl": base_crl,
+                "ysl": max(0.0, delta_val),
+            },
+        )
+
+
+def _normalize_arm110_item(
+    db: Session,
+    it: "CreateOrderItemRequest",
+    lst_pct: float,
+    default_whs: str,
+    line_no: int,
+) -> Dict[str, Any]:
+    """
+    AS/400 ARM110 CHK05 (lines 1844-1998):
+    - Validates product code in BIKPM1 (plus promo KB-500) and optional color code in BIKCDE ('IC'/'CL')
+    - Normalizes (QO1, QO2) using CVTPM1 (WCVT) when QO2 >= WCVT
+    - Cross-calculates UP1 / UP2 when WCVT > 1 and only one price is entered
+    - Computes integer production allowance QP1 / QP2
+    """
+    prd = (it.product_code or "").strip()[:20]
+    if not prd:
+        raise HTTPException(status_code=400, detail=f"บรรทัดที่ {line_no}: กรุณาระบุรหัสสินค้า")
+
+    if prd == "KB-500":
+        wcvt = 0
+        ut2 = ""
+        pm_whs = "MKS"
+    else:
+        pm_row = db.execute(
+            text("""
+                SELECT
+                    TRIM("ITNPM1") AS itn,
+                    COALESCE("CVTPM1", 0) AS cvt,
+                    TRIM(COALESCE("UT2PM1", '')) AS ut2,
+                    TRIM(COALESCE("WHSPM1", '')) AS whs
+                FROM iszdta."BIKPM1"
+                WHERE TRIM("ITNPM1") = :prd
+                LIMIT 1
+            """),
+            {"prd": prd},
+        ).mappings().first()
+        if not pm_row:
+            raise HTTPException(status_code=400, detail=f"บรรทัดที่ {line_no}: ไม่พบรหัสสินค้า {prd} ในระบบ")
+        wcvt = int(pm_row["cvt"] or 0)
+        ut2 = pm_row["ut2"] or ""
+        pm_whs = pm_row["whs"] or ""
+
+    col_val = (it.color_code or "").strip()[:4]
+    if col_val:
+        col_ok = db.execute(
+            text("""
+                SELECT COUNT(*)
+                FROM iszdta."BIKCDE"
+                WHERE TRIM("CIDCDE") IN ('IC', 'CL') AND TRIM("CNOCDE") = :col
+            """),
+            {"col": col_val},
+        ).scalar() or 0
+        if col_ok == 0:
+            raise HTTPException(status_code=400, detail=f"บรรทัดที่ {line_no}: ไม่พบรหัสสี {col_val} ในระบบ")
+
+    sts_val = (it.status or "A").strip().upper()[:1]
+    if sts_val not in ("A", "I"):
+        sts_val = "A"
+
+    qo1 = int(round(float(it.order_qty or 0)))
+    qo2 = int(round(float(it.qty2 or 0)))
+    if qo1 < 0 or qo2 < 0:
+        raise HTTPException(status_code=400, detail=f"บรรทัดที่ {line_no}: จำนวนสั่งซื้อต้องไม่ติดลบ")
+
+    if qo2 > 0 and wcvt <= 1 and not ut2:
+        raise HTTPException(
+            status_code=400,
+            detail=f"บรรทัดที่ {line_no}: สินค้า {prd} ไม่มีหน่วยนับที่ 2 ไม่สามารถระบุจำนวนหน่วยที่ 2 ได้",
+        )
+
+    if wcvt > 1 and qo2 >= wcvt:
+        qo1 += qo2 // wcvt
+        qo2 = qo2 % wcvt
+
+    if sts_val == "A" and qo1 == 0 and qo2 == 0:
+        raise HTTPException(status_code=400, detail=f"บรรทัดที่ {line_no}: กรุณาระบุจำนวนสั่งซื้อมากกว่า 0")
+
+    up1 = round(float(it.unit_price or 0.0), 2)
+    up2 = round(float(it.price2 or 0.0), 3)
+    if up1 < 0 or up2 < 0:
+        raise HTTPException(status_code=400, detail=f"บรรทัดที่ {line_no}: ราคาต่อหน่วยต้องไม่ติดลบ")
+
+    if wcvt > 1:
+        if up1 > 0 and up2 == 0:
+            up2 = round(up1 / wcvt, 3)
+        elif up2 > 0 and up1 == 0:
+            up1 = round(up2 * wcvt, 2)
+
+    pdc = round(float(it.discount_pct or 0.0), 1)
+    if pdc < 0 or pdc >= 100:
+        raise HTTPException(status_code=400, detail=f"บรรทัดที่ {line_no}: ส่วนลด (%) ต้องอยู่ระหว่าง 0.0 ถึง 99.9")
+
+    qp1 = int(round((qo1 * lst_pct) / 100.0))
+    qp2 = int(round((qo2 * lst_pct) / 100.0))
+    if wcvt > 1 and qp2 >= wcvt:
+        qp1 += qp2 // wcvt
+        qp2 = qp2 % wcvt
+
+    line_curr_amt = round((qo1 * up1 + qo2 * up2) * (1.0 - pdc / 100.0), 2)
+    whs_val = (it.warehouse or default_whs or pm_whs or "W00").strip()[:3]
+
+    return {
+        "seq_no": it.seq_no,
+        "sts": sts_val,
+        "prd": prd,
+        "col": col_val or None,
+        "qo1": qo1,
+        "qo2": qo2,
+        "qp1": qp1,
+        "qp2": qp2,
+        "up1": up1,
+        "up2": up2,
+        "pdc": pdc,
+        "nat": line_curr_amt,
+        "whs": whs_val,
+        "nte": (it.note or "").strip()[:25] or None,
     }
 
 
@@ -190,6 +511,7 @@ class BatchProcessRequest(BaseModel):
 
 
 class CreateOrderItemRequest(BaseModel):
+    seq_no: Optional[int] = None
     product_code: str
     warehouse: str = "MKS"
     order_qty: float = 1.0
@@ -203,6 +525,7 @@ class CreateOrderItemRequest(BaseModel):
 
 
 class CreateSalesOrderRequest(BaseModel):
+    txn_month: Optional[str] = None  # AS/400 SCRN01 PERD#1 (MM/YY)
     order_date: Optional[str] = None
     etd_date: Optional[str] = None
     eta_date: Optional[str] = None
@@ -225,7 +548,7 @@ class CreateSalesOrderRequest(BaseModel):
     list_price_flag: Optional[str] = "N"
     currency_code: Optional[str] = "BHT"
     exchange_rate: Optional[float] = 1.0
-    vat_included: Optional[str] = "E"  # E = Exclude 7%, I = Include 7%, N = No VAT
+    vat_included: Optional[str] = "E"
     reference_note: Optional[str] = None
     remark1: Optional[str] = None
     remark2: Optional[str] = None
@@ -235,6 +558,7 @@ class CreateSalesOrderRequest(BaseModel):
 
 
 class UpdateSalesOrderRequest(BaseModel):
+    txn_month: Optional[str] = None  # AS/400 SCRN01 PERD#1 (MM/YY)
     order_date: Optional[str] = None
     etd_date: Optional[str] = None
     eta_date: Optional[str] = None
@@ -405,7 +729,7 @@ class CreateCreditNoteRequest(BaseModel):
 def list_sales_orders(
     search: Optional[str] = Query(None, description="Search by Order No, Customer, Product"),
     status: Optional[str] = Query(None, description="ALL, A, I, C, PENDING, APPROVED, CANCELLED, BACKORDER"),
-    so_status: Optional[str] = Query(None, description="ALL, EDITABLE, OUTSTANDING, APPROVED, DELIVERED, CANCELLED"),
+    so_status: Optional[str] = Query(None, description="ALL, EDITABLE, OUTSTANDING, APPROVED, PARTIAL, DELIVERED, CANCELLED"),
     action_mode: Optional[str] = Query(None, description="ALL, APPROVE, REPRINT, CANCEL"),
     company_code: Optional[str] = Query(None, description="Company code filter e.g. 99"),
     branch_code: Optional[str] = Query(None, description="Branch code filter e.g. 00"),
@@ -419,9 +743,9 @@ def list_sales_orders(
 ):
     """
     List Customer Sales Orders with aggregated item lines (ARM110C / ARM120C / BIL120C / BIL130C).
-    Follows AS/400 BIKOM1 + BIKOT1 balance tracking (QO1OM1, BO1OM1, APPOM1, STSOM1).
+    Follows AS/400 6-part composite key (YAR, CMP, BRN, DCD='101', ORD, SEQ) on BIKOM1 + BIKOT1.
     """
-    conditions = ["1=1"]
+    conditions = ["TRIM(COALESCE(o.\"DCDOM1\", '101')) = '101'"]
     params: Dict[str, Any] = {"limit": limit, "offset": offset}
 
     if company_code and company_code.strip() and company_code.strip() != "ALL":
@@ -433,16 +757,22 @@ def list_sales_orders(
         params["brn_code"] = branch_code.strip()
 
     if search and search.strip():
-        s = f"%{search.strip()}%"
+        raw_s = search.strip()
+        clean_s = raw_s.replace("-", "")
+        stripped_zero_s = raw_s.lstrip("0") or raw_s
+        params["s"] = f"%{raw_s}%"
+        params["s_clean"] = f"%{clean_s}%"
+        params["s_num"] = f"%{stripped_zero_s}%"
         conditions.append("""
-            (CAST(o."ORDOM1" AS TEXT) ILIKE :s 
-             OR o."CNOOM1" ILIKE :s 
+            (LPAD(CAST(o."ORDOM1" AS TEXT), 6, '0') ILIKE :s
+             OR CAST(o."ORDOM1" AS TEXT) ILIKE :s_num
+             OR TRIM(o."CNOOM1") ILIKE :s
+             OR REPLACE(TRIM(o."CNOOM1"), '-', '') ILIKE :s_clean
              OR c."TNMCM1" ILIKE :s
              OR s.tnm ILIKE :s
              OR o."PRDOM1" ILIKE :s
              OR ot."PRDOT1" ILIKE :s)
         """)
-        params["s"] = s
 
     if status and status.upper() != "ALL":
         st = status.upper().strip()
@@ -477,31 +807,31 @@ def list_sales_orders(
 
     where_clause = " AND ".join(conditions)
 
-    # Post-aggregation filters for so_status / action_mode / outstanding_only
     doc_filters = ["1=1"]
     if outstanding_only or (status and status.upper() == "BACKORDER"):
-        doc_filters.append("g.total_balance_qty > 0 AND g.status = 'A'")
+        doc_filters.append("(g.total_balance_qty > 0 OR g.total_balance_qty2 > 0) AND g.status = 'A'")
 
     if so_status and so_status.upper() != "ALL":
         sos = so_status.upper().strip()
-        if sos in ("EDITABLE", "OUTSTANDING"):
-            # AS/400 ARM110 Rule: QO1OM1 == BO1OM1 (not shipped yet) and status == 'A'
-            doc_filters.append("g.status = 'A' AND g.total_balance_qty >= g.total_order_qty AND g.total_order_qty > 0")
+        if sos == "EDITABLE":
+            doc_filters.append("g.status = 'A' AND g.has_editable_line = TRUE")
+        elif sos == "OUTSTANDING":
+            doc_filters.append("g.status = 'A' AND (g.total_balance_qty > 0 OR g.total_balance_qty2 > 0)")
         elif sos == "APPROVED":
-            doc_filters.append("g.status = 'A' AND g.app_flag = 'Y' AND g.total_balance_qty > 0")
+            doc_filters.append("g.status = 'A' AND g.app_flag = 'Y' AND (g.total_balance_qty > 0 OR g.total_balance_qty2 > 0)")
+        elif sos == "PARTIAL":
+            doc_filters.append("g.status = 'A' AND g.has_shipped_line = TRUE AND (g.total_balance_qty > 0 OR g.total_balance_qty2 > 0)")
         elif sos in ("DELIVERED", "RECEIVED"):
-            doc_filters.append("g.total_balance_qty < g.total_order_qty")
+            doc_filters.append("g.status = 'A' AND g.has_shipped_line = TRUE AND g.total_balance_qty = 0 AND g.total_balance_qty2 = 0")
         elif sos == "CANCELLED":
             doc_filters.append("g.status = 'I'")
 
     if action_mode and action_mode.upper() != "ALL":
         am = action_mode.upper().strip()
         if am == "APPROVE":
-            # AS/400 ARM120 F1 Rule: APPOM1 != 'Y' and STSOM1 == 'A'
             doc_filters.append("g.status = 'A' AND g.app_flag != 'Y'")
         elif am == "CANCEL":
-            # AS/400 ARM120 F4 Rule: STSOM1 == 'A' and BO1OM1 == QO1OM1 (no delivery yet)
-            doc_filters.append("g.status = 'A' AND g.total_balance_qty >= g.total_order_qty AND g.total_order_qty > 0")
+            doc_filters.append("g.status = 'A' AND g.has_shipped_line = FALSE")
         elif am == "REPRINT":
             doc_filters.append("g.status = 'A'")
 
@@ -509,29 +839,68 @@ def list_sales_orders(
 
     cte = f"""
         WITH grouped_orders AS (
-            SELECT 
-                CASE WHEN BOOL_OR(TRIM(o."STSOM1") IN ('I', 'C')) THEN 'I' ELSE 'A' END AS status,
+            SELECT
+                CASE WHEN BOOL_AND(TRIM(COALESCE(o."STSOM1", 'A')) IN ('I', 'C')) THEN 'I' ELSE 'A' END AS status,
+                o."YAROM1" AS fiscal_year,
+                TRIM(COALESCE(o."CMPOM1", '99')) AS company_code,
+                TRIM(COALESCE(o."BRNOM1", '00')) AS branch_code,
+                TRIM(COALESCE(o."DCDOM1", '101')) AS doc_code,
                 o."ORDOM1" AS order_no,
                 MAX(o."ODTOM1") AS order_date,
-                MAX(o."ETDOM1") AS etd_date,
-                MAX(TRIM(o."CMPOM1")) AS company_code,
-                MAX(TRIM(o."BRNOM1")) AS branch_code,
-                MAX(TRIM(o."DEPOM1")) AS department_code,
+                MAX(COALESCE(NULLIF(o."ETDOM1", 0), o."ODTOM1")) AS etd_date,
+                MAX(TRIM(COALESCE(o."DEPOM1", ''))) AS department_code,
+                COALESCE(MAX(TRIM(dp."TNMCDE")), '') AS department_name,
+                MAX(TRIM(COALESCE(o."DTLOM1", ''))) AS salesman_code,
+                COALESCE(MAX(TRIM(dt."TNMCDE")), '') AS salesman_name,
                 MAX(TRIM(o."CNOOM1")) AS customer_code,
                 COALESCE(NULLIF(MAX(TRIM(c."TNMCM1")), ''), MAX(s.tnm), MAX(TRIM(o."CNOOM1"))) AS customer_name,
                 MAX(COALESCE(NULLIF(TRIM(o."PRDOM1"), ''), TRIM(ot."PRDOT1"))) AS product_code,
                 MAX(COALESCE(NULLIF(TRIM(p."TN1PM1"), ''), NULLIF(TRIM(o."PRDOM1"), ''), TRIM(ot."PRDOT1"))) AS product_name,
-                COALESCE(SUM(COALESCE(o."QO1OM1", ot."QO1OT1", 0)), 0) AS total_order_qty,
-                COALESCE(SUM(COALESCE(o."BO1OM1", ot."BO1OT1", 0)), 0) AS total_balance_qty,
+                COALESCE(SUM(CASE WHEN TRIM(COALESCE(o."STSOM1", 'A')) NOT IN ('I', 'C') THEN COALESCE(o."QO1OM1", ot."QO1OT1", 0) ELSE 0 END), 0) AS total_order_qty,
+                COALESCE(SUM(CASE WHEN TRIM(COALESCE(o."STSOM1", 'A')) NOT IN ('I', 'C') THEN COALESCE(o."QO2OM1", ot."QO2OT1", 0) ELSE 0 END), 0) AS total_order_qty2,
+                COALESCE(SUM(CASE WHEN TRIM(COALESCE(o."STSOM1", 'A')) NOT IN ('I', 'C') THEN COALESCE(o."BO1OM1", ot."BO1OT1", 0) ELSE 0 END), 0) AS total_balance_qty,
+                COALESCE(SUM(CASE WHEN TRIM(COALESCE(o."STSOM1", 'A')) NOT IN ('I', 'C') THEN COALESCE(o."BO2OM1", ot."BO2OT1", 0) ELSE 0 END), 0) AS total_balance_qty2,
+                BOOL_OR(
+                    TRIM(COALESCE(o."STSOM1", 'A')) NOT IN ('I', 'C')
+                    AND COALESCE(o."QO1OM1", ot."QO1OT1", 0) = COALESCE(o."BO1OM1", ot."BO1OT1", 0)
+                    AND COALESCE(o."QO2OM1", ot."QO2OT1", 0) = COALESCE(o."BO2OM1", ot."BO2OT1", 0)
+                ) AS has_editable_line,
+                BOOL_OR(
+                    TRIM(COALESCE(o."STSOM1", 'A')) NOT IN ('I', 'C')
+                    AND (
+                        COALESCE(o."QO1OM1", ot."QO1OT1", 0) != COALESCE(o."BO1OM1", ot."BO1OT1", 0)
+                        OR COALESCE(o."QO2OM1", ot."QO2OT1", 0) != COALESCE(o."BO2OM1", ot."BO2OT1", 0)
+                    )
+                ) AS has_shipped_line,
                 COALESCE(
                     SUM(
-                        COALESCE(o."QO1OM1", ot."QO1OT1", 0)
-                        * COALESCE(NULLIF(o."UP1OM1", 0), ot."UP1OT1", 0)
-                        * (1.0 - COALESCE(o."PDCOM1", ot."PDCOT1", 0) / 100.0)
+                        CASE
+                            WHEN TRIM(COALESCE(o."STSOM1", 'A')) NOT IN ('I', 'C')
+                            THEN (
+                                (
+                                    COALESCE(o."QO1OM1", ot."QO1OT1", 0) * COALESCE(NULLIF(o."UP1OM1", 0), ot."UP1OT1", 0)
+                                    + COALESCE(o."QO2OM1", ot."QO2OT1", 0) * COALESCE(NULLIF(o."UP2OM1", 0), ot."UP2OT1", 0)
+                                )
+                                * (1.0 - COALESCE(o."PDCOM1", ot."PDCOT1", 0) / 100.0)
+                                * COALESCE(NULLIF(o."CYROM1", 0), NULLIF(ot."CYROT1", 0), 1.0)
+                            )
+                            ELSE 0
+                        END
                     ),
-                    MAX(o."NATOM1"),
                     0
-                ) AS line_subtotal,
+                ) AS line_subtotal_active,
+                COALESCE(
+                    SUM(
+                        (
+                            COALESCE(o."QO1OM1", ot."QO1OT1", 0) * COALESCE(NULLIF(o."UP1OM1", 0), ot."UP1OT1", 0)
+                            + COALESCE(o."QO2OM1", ot."QO2OT1", 0) * COALESCE(NULLIF(o."UP2OM1", 0), ot."UP2OT1", 0)
+                        )
+                        * (1.0 - COALESCE(o."PDCOM1", ot."PDCOT1", 0) / 100.0)
+                        * COALESCE(NULLIF(o."CYROM1", 0), NULLIF(ot."CYROT1", 0), 1.0)
+                    ),
+                    0
+                ) AS line_subtotal_all,
+                COALESCE(NULLIF(MAX(TRIM(o."PSHOM1")), ''), NULLIF(MAX(TRIM(ot."PSHOT1")), ''), 'Y') AS vat_flag,
                 COALESCE(MAX(TRIM(o."APPOM1")), 'N') AS app_flag,
                 MAX(TRIM(o."REJOM1")) AS reject_reason,
                 COALESCE(MAX(TRIM(o."PRTOM1")), 'N') AS print_flag,
@@ -540,9 +909,15 @@ def list_sales_orders(
                 COALESCE(NULLIF(MAX(TRIM(o."SPROM1")), ''), 'L') AS delivery_method,
                 COUNT(*) AS item_count,
                 COALESCE(NULLIF(MAX(TRIM(o."RE1OM1")), ''), MAX(TRIM(ot."RE1OT1")), '') AS reference_note,
-                COALESCE(NULLIF(MAX(TRIM(o."WHSOM1")), ''), MAX(TRIM(ot."WHSOT1")), 'MKS') AS warehouse
+                COALESCE(NULLIF(MAX(TRIM(o."WHSOM1")), ''), MAX(TRIM(ot."WHSOT1")), 'W00') AS warehouse
             FROM iszdta."BIKOM1" o
-            LEFT JOIN iszdta."BIKOT1" ot ON o."ORDOM1" = ot."ORDOT1" AND o."SEQOM1" = ot."SEQOT1"
+            LEFT JOIN iszdta."BIKOT1" ot
+              ON o."YAROM1" = ot."YAROT1"
+             AND TRIM(o."CMPOM1") = TRIM(ot."CMPOT1")
+             AND TRIM(o."BRNOM1") = TRIM(ot."BRNOT1")
+             AND TRIM(o."DCDOM1") = TRIM(ot."DCDOT1")
+             AND o."ORDOM1" = ot."ORDOT1"
+             AND o."SEQOM1" = ot."SEQOT1"
             LEFT JOIN iszdta."BIKCM1" c ON TRIM(o."CNOOM1") = TRIM(c."CNOCM1")
             LEFT JOIN (
                 SELECT DISTINCT ON (TRIM("CNOSV1")) TRIM("CNOSV1") AS cno, TRIM("TNMSV1") AS tnm
@@ -550,14 +925,27 @@ def list_sales_orders(
                 WHERE "TNMSV1" IS NOT NULL AND TRIM("TNMSV1") != ''
             ) s ON TRIM(o."CNOOM1") = s.cno
             LEFT JOIN iszdta."BIKPM1" p ON COALESCE(NULLIF(TRIM(o."PRDOM1"), ''), TRIM(ot."PRDOT1")) = TRIM(p."ITNPM1")
+            LEFT JOIN iszdta."BIKCDE" dp ON TRIM(dp."CIDCDE") = 'DP' AND TRIM(dp."CNOCDE") = TRIM(o."DEPOM1") AND TRIM(COALESCE(dp."FMTCDE", '1')) = '1'
+            LEFT JOIN iszdta."BIKCDE" dt ON TRIM(dt."CIDCDE") = 'DT' AND TRIM(dt."CNOCDE") = TRIM(o."DTLOM1") AND TRIM(COALESCE(dt."FMTCDE", '1')) = '1'
             WHERE {where_clause}
-            GROUP BY o."ORDOM1"
+            GROUP BY o."YAROM1", TRIM(COALESCE(o."CMPOM1", '99')), TRIM(COALESCE(o."BRNOM1", '00')), TRIM(COALESCE(o."DCDOM1", '101')), o."ORDOM1"
         )
     """
 
     sql_count = text(f"""
         {cte}
-        SELECT COUNT(*), COALESCE(SUM(g.line_subtotal * 1.07), 0)
+        SELECT
+            COUNT(*),
+            COALESCE(
+                SUM(
+                    CASE
+                        WHEN g.status = 'I' THEN 0
+                        WHEN g.vat_flag = 'N' THEN ROUND(CAST(g.line_subtotal_active AS NUMERIC), 2)
+                        ELSE ROUND(CAST(g.line_subtotal_active * 1.07 AS NUMERIC), 2)
+                    END
+                ),
+                0
+            )
         FROM grouped_orders g
         WHERE {doc_where}
     """)
@@ -579,37 +967,51 @@ def list_sales_orders(
 
     for r in rows:
         item = dict(r)
-        order_qty = int(item["total_order_qty"] or 0)
-        balance_qty = int(item["total_balance_qty"] or 0)
-        shipped_qty = max(0, order_qty - balance_qty)
-        subtotal = round(float(item["line_subtotal"] or 0.0), 2)
-        vat_amt = round(subtotal * 0.07, 2)
-        after_vat = round(subtotal + vat_amt, 2)
         st = item["status"] or "A"
         is_app = (item.get("app_flag") or "") == "Y"
         is_canc = st in ("I", "C")
+        order_qty = int(item["total_order_qty"] or 0)
+        order_qty2 = int(item.get("total_order_qty2") or 0)
+        balance_qty = int(item["total_balance_qty"] or 0)
+        balance_qty2 = int(item.get("total_balance_qty2") or 0)
+        shipped_qty = max(0, order_qty - balance_qty)
+        shipped_qty2 = max(0, order_qty2 - balance_qty2)
+        has_editable_line = bool(item.get("has_editable_line"))
+        has_shipped_line = bool(item.get("has_shipped_line"))
 
+        raw_sub = item["line_subtotal_all"] if is_canc else item["line_subtotal_active"]
+        subtotal = round(float(raw_sub or 0.0), 2)
+        vat_flag = (item.get("vat_flag") or "Y").strip().upper()
+        vat_amt = round(subtotal * 0.07, 2) if vat_flag != "N" else 0.0
+        after_vat = round(subtotal + vat_amt, 2)
+
+        item["order_no_formatted"] = str(int(item["order_no"] or 0)).zfill(6)
         item["order_date_formatted"] = format_as400_date(item["order_date"])
         item["etd_date_formatted"] = format_as400_date(item.get("etd_date") or item["order_date"])
         item["total_order_qty"] = order_qty
+        item["total_order_qty2"] = order_qty2
         item["total_balance_qty"] = balance_qty
+        item["total_balance_qty2"] = balance_qty2
         item["shipped_qty"] = shipped_qty
+        item["shipped_qty2"] = shipped_qty2
         item["before_vat"] = subtotal
         item["vat_amount"] = vat_amt
         item["total_amount"] = after_vat
         item["item_count"] = int(item["item_count"] or 1)
         item["is_approved"] = is_app
         item["is_cancelled"] = is_canc
+
         # AS/400 ARM110 & ARM120 exact permission flags:
-        item["can_edit"] = (not is_canc) and (shipped_qty == 0)
-        item["can_approve"] = (not is_canc) and (not is_app) and (shipped_qty == 0)
-        item["can_cancel"] = (not is_canc) and (shipped_qty == 0)
+        item["can_edit"] = (not is_canc) and (has_editable_line or not has_shipped_line)
+        item["can_approve"] = (not is_canc) and (not is_app) and (not has_shipped_line)
+        item["can_cancel"] = (not is_canc) and (not has_shipped_line)
         item["can_reprint"] = not is_canc
+
         if is_canc:
-            item["so_status_label"] = "ยกเลิกแล้ว"
-        elif shipped_qty >= order_qty and order_qty > 0:
+            item["so_status_label"] = "ยกเลิก"
+        elif has_shipped_line and balance_qty == 0 and balance_qty2 == 0:
             item["so_status_label"] = "ส่งของแล้ว"
-        elif shipped_qty > 0:
+        elif has_shipped_line:
             item["so_status_label"] = "ส่งบางส่วน"
         elif is_app:
             item["so_status_label"] = "อนุมัติรอส่ง"
@@ -744,17 +1146,38 @@ def list_pending_delivery_orders(
 
 # ─── 2. ARM110C / ARM120C: Single Sales Order Details with Items & Deliveries ─
 @router.get("/orders/{order_no}")
-def get_sales_order_details(order_no: int, db: Session = Depends(get_db)):
+def get_sales_order_details(
+    order_no: int,
+    company_code: Optional[str] = Query(None),
+    branch_code: Optional[str] = Query(None),
+    fiscal_year: Optional[int] = Query(None),
+    db: Session = Depends(get_db),
+):
     """
-    Get detailed customer sales order with line items and delivery history (ARM110C / ARM120C)
+    Get detailed customer sales order with line items and delivery history (ARM110C / ARM120C).
+    Follows 6-key composite match on (YAROM1, CMPOM1, BRNOM1, DCDOM1='101', ORDOM1, SEQOM1).
     """
-    sql_header = text("""
-        SELECT 
+    hdr_conds = ["o.\"ORDOM1\" = :ord", "TRIM(COALESCE(o.\"DCDOM1\", '101')) = '101'"]
+    hdr_params: Dict[str, Any] = {"ord": order_no}
+    if company_code and company_code.strip() and company_code.strip() != "ALL":
+        hdr_conds.append('TRIM(o."CMPOM1") = :cmp')
+        hdr_params["cmp"] = company_code.strip()
+    if branch_code and branch_code.strip() and branch_code.strip() != "ALL":
+        hdr_conds.append('TRIM(o."BRNOM1") = :brn')
+        hdr_params["brn"] = branch_code.strip()
+    if fiscal_year is not None:
+        hdr_conds.append('o."YAROM1" = :yar')
+        hdr_params["yar"] = int(fiscal_year)
+
+    hdr_where = " AND ".join(hdr_conds)
+
+    sql_header = text(f"""
+        SELECT
             o.*,
             COALESCE(NULLIF(TRIM(o."CNOOM1"), ''), TRIM(ot."CNOOT1")) AS eff_cno,
             COALESCE(NULLIF(TRIM(o."DEPOM1"), ''), NULLIF(TRIM(ot."DEPOT1"), ''), '62') AS eff_dep,
             COALESCE(NULLIF(TRIM(o."PTYOM1"), ''), NULLIF(TRIM(ot."PTYOT1"), ''), 'C') AS eff_pty,
-            COALESCE(NULLIF(o."CRTOM1", 0), NULLIF(ot."CRTOT1", 0), 30) AS eff_crt,
+            COALESCE(o."CRTOM1", ot."CRTOT1", 30) AS eff_crt,
             COALESCE(NULLIF(TRIM(o."DTLOM1"), ''), NULLIF(TRIM(ot."DTLOT1"), ''), '1001') AS eff_dtl,
             COALESCE(NULLIF(TRIM(o."SEROM1"), ''), NULLIF(TRIM(ot."SEROT1"), ''), '') AS eff_ser,
             COALESCE(NULLIF(TRIM(o."STYOM1"), ''), NULLIF(TRIM(ot."STYOT1"), ''), TRIM(sty."SNOSTY"), '') AS eff_sty,
@@ -775,7 +1198,13 @@ def get_sales_order_details(order_no: int, db: Session = Depends(get_db)):
             TRIM(COALESCE(c."TA1CM1", '')) AS customer_address1,
             TRIM(COALESCE(c."TA2CM1", '')) AS customer_address2
         FROM iszdta."BIKOM1" o
-        LEFT JOIN iszdta."BIKOT1" ot ON o."ORDOM1" = ot."ORDOT1" AND o."SEQOM1" = ot."SEQOT1"
+        LEFT JOIN iszdta."BIKOT1" ot
+          ON o."YAROM1" = ot."YAROT1"
+         AND TRIM(o."CMPOM1") = TRIM(ot."CMPOT1")
+         AND TRIM(o."BRNOM1") = TRIM(ot."BRNOT1")
+         AND TRIM(o."DCDOM1") = TRIM(ot."DCDOT1")
+         AND o."ORDOM1" = ot."ORDOT1"
+         AND o."SEQOM1" = ot."SEQOT1"
         LEFT JOIN iszdta."BIKCM1" c ON COALESCE(NULLIF(TRIM(o."CNOOM1"), ''), TRIM(ot."CNOOT1")) = TRIM(c."CNOCM1")
         LEFT JOIN (
             SELECT DISTINCT ON (TRIM("CNOSV1")) TRIM("CNOSV1") AS cno, TRIM("TNMSV1") AS tnm
@@ -783,20 +1212,27 @@ def get_sales_order_details(order_no: int, db: Session = Depends(get_db)):
             WHERE "TNMSV1" IS NOT NULL AND TRIM("TNMSV1") != ''
         ) s ON COALESCE(NULLIF(TRIM(o."CNOOM1"), ''), TRIM(ot."CNOOT1")) = s.cno
         LEFT JOIN iszdta."BIKSTY" sty ON COALESCE(NULLIF(TRIM(o."SEROM1"), ''), TRIM(ot."SEROT1")) = TRIM(sty."SERSTY")
-        WHERE o."ORDOM1" = :ord
-        ORDER BY o."SEQOM1" ASC
+        WHERE {hdr_where}
+        ORDER BY o."YAROM1" DESC, o."SEQOM1" ASC
         LIMIT 1
     """)
-    header_row = db.execute(sql_header, {"ord": order_no}).mappings().first()
+    header_row = db.execute(sql_header, hdr_params).mappings().first()
     if not header_row:
-        raise HTTPException(status_code=404, detail=f"Sales Order {order_no} not found")
+        raise HTTPException(status_code=404, detail=f"ไม่พบใบคำสั่งซื้อลูกค้าเลขที่ {str(order_no).zfill(6)}")
 
     header = dict(header_row)
-    # Sync coalesced fields back to canonical keys
+    yar_val = int(header.get("YAROM1") or 26)
+    cmp_val = (header.get("CMPOM1") or "99").strip()
+    brn_val = (header.get("BRNOM1") or "00").strip()
+    dep_val = (header.get("eff_dep") or "62").strip()
+
+    header["CMPOM1"] = cmp_val
+    header["BRNOM1"] = brn_val
+    header["YAROM1"] = yar_val
     header["CNOOM1"] = header.get("eff_cno") or header.get("CNOOM1") or ""
-    header["DEPOM1"] = header.get("eff_dep") or "62"
+    header["DEPOM1"] = dep_val
     header["PTYOM1"] = header.get("eff_pty") or "C"
-    header["CRTOM1"] = int(header.get("eff_crt") or 30)
+    header["CRTOM1"] = int(header.get("eff_crt") if header.get("eff_crt") is not None else 30)
     header["DTLOM1"] = header.get("eff_dtl") or "1001"
     header["SEROM1"] = header.get("eff_ser") or ""
     header["STYOM1"] = header.get("eff_sty") or ""
@@ -804,7 +1240,9 @@ def get_sales_order_details(order_no: int, db: Session = Depends(get_db)):
     header["STOOM1"] = header.get("eff_sto") or "01"
     header["SPROM1"] = header.get("eff_spr") or "L"
     header["WHSOM1"] = header.get("eff_whs") or "W00"
-    header["PSHOM1"] = header.get("eff_psh") or "Y"
+    header["PSHOM1"] = (header.get("eff_psh") or "Y").strip().upper()
+    if header["PSHOM1"] not in ("Y", "N"):
+        header["PSHOM1"] = "Y"
     header["CYTOM1"] = header.get("eff_cyt") or "BHT"
     header["CYROM1"] = float(header.get("eff_cyr") or 1.0)
     header["LSTOM1"] = float(header.get("eff_lst") or 0.0)
@@ -812,24 +1250,30 @@ def get_sales_order_details(order_no: int, db: Session = Depends(get_db)):
     header["RE2OM1"] = header.get("eff_re2") or ""
     header["RE3OM1"] = header.get("eff_re3") or ""
 
+    odt_num = int(header.get("ODTOM1") or 0)
+    odt_s = str(odt_num).zfill(6) if odt_num > 0 else ""
+    header["txn_month"] = f"{odt_s[2:4]}/{odt_s[0:2]}" if len(odt_s) >= 6 else f"11/{yar_val:02d}"
+    header["order_no_formatted"] = str(order_no).zfill(6)
+    header["account_type_code"] = f"{cmp_val}{dep_val}"
     header["order_date_formatted"] = format_as400_date(header.get("ODTOM1"))
     header["etd_date_formatted"] = format_as400_date(header.get("eff_etd") or header.get("ETDOM1") or header.get("ODTOM1"))
     header["eta_date_formatted"] = format_as400_date(header.get("eff_eta") or header.get("ETAOM1") or header.get("ODTOM1"))
-    is_app = (header.get("APPOM1") or "").strip() == "Y"
-    is_canc = (header.get("STSOM1") or "").strip() in ("I", "C")
-    header["is_approved"] = is_app
-    header["is_cancelled"] = is_canc
-    header["status"] = "I" if is_canc else "A"
 
-    # Line items from BIKOM1 joined with BIKOT1 so BO1OM1 is authoritative
+    # Line items from BIKOM1 joined with BIKOT1, BIKPM1, and Color BIKCDE on exact 6-key composite match
     sql_items = text("""
-        SELECT 
+        SELECT
             COALESCE(o."SEQOM1", ot."SEQOT1", 1) AS seq_no,
             COALESCE(NULLIF(TRIM(o."PRDOM1"), ''), TRIM(ot."PRDOT1")) AS product_code,
             COALESCE(NULLIF(TRIM(p."TN1PM1"), ''), NULLIF(TRIM(p."EN1PM1"), ''), NULLIF(TRIM(o."PRDOM1"), ''), TRIM(ot."PRDOT1")) AS product_name,
+            TRIM(COALESCE(p."UT1PM1", 'ชิ้น')) AS unit1,
+            TRIM(COALESCE(p."UT2PM1", '')) AS unit2,
+            COALESCE(p."CVTPM1", 0) AS cvt_qty,
             COALESCE(NULLIF(TRIM(o."COLOM1"), ''), TRIM(ot."COLOT1"), '') AS color_code,
+            TRIM(COALESCE(ic."TNMCDE", '')) AS color_name,
             COALESCE(o."QO1OM1", ot."QO1OT1", 0) AS order_qty,
             COALESCE(o."QO2OM1", ot."QO2OT1", 0) AS qty2,
+            COALESCE(o."QP1OM1", ot."QP1OT1", 0) AS prod_qty1,
+            COALESCE(o."QP2OM1", ot."QP2OT1", 0) AS prod_qty2,
             COALESCE(o."BO1OM1", ot."BO1OT1", 0) AS balance_qty,
             COALESCE(o."BO2OM1", ot."BO2OT1", 0) AS balance_qty2,
             COALESCE(NULLIF(o."UP1OM1", 0), ot."UP1OT1", 0) AS unit_price,
@@ -847,37 +1291,91 @@ def get_sales_order_details(order_no: int, db: Session = Depends(get_db)):
             COALESCE(NULLIF(TRIM(o."RE2OM1"), ''), TRIM(ot."RE2OT1"), '') AS ref_note2,
             CASE WHEN TRIM(o."STSOM1") IN ('I', 'C') THEN 'I' ELSE 'A' END AS status
         FROM iszdta."BIKOM1" o
-        LEFT JOIN iszdta."BIKOT1" ot ON o."ORDOM1" = ot."ORDOT1" AND o."SEQOM1" = ot."SEQOT1"
+        LEFT JOIN iszdta."BIKOT1" ot
+          ON o."YAROM1" = ot."YAROT1"
+         AND TRIM(o."CMPOM1") = TRIM(ot."CMPOT1")
+         AND TRIM(o."BRNOM1") = TRIM(ot."BRNOT1")
+         AND TRIM(o."DCDOM1") = TRIM(ot."DCDOT1")
+         AND o."ORDOM1" = ot."ORDOT1"
+         AND o."SEQOM1" = ot."SEQOT1"
         LEFT JOIN iszdta."BIKPM1" p ON COALESCE(NULLIF(TRIM(o."PRDOM1"), ''), TRIM(ot."PRDOT1")) = TRIM(p."ITNPM1")
-        WHERE o."ORDOM1" = :ord
+        LEFT JOIN iszdta."BIKCDE" ic
+          ON TRIM(ic."CIDCDE") = 'IC'
+         AND TRIM(ic."CNOCDE") = COALESCE(NULLIF(TRIM(o."COLOM1"), ''), TRIM(ot."COLOT1"))
+         AND TRIM(COALESCE(ic."FMTCDE", '1')) = '1'
+        WHERE o."YAROM1" = :yar
+          AND TRIM(o."CMPOM1") = :cmp
+          AND TRIM(o."BRNOM1") = :brn
+          AND TRIM(COALESCE(o."DCDOM1", '101')) = '101'
+          AND o."ORDOM1" = :ord
         ORDER BY COALESCE(o."SEQOM1", ot."SEQOT1", 1) ASC
     """)
-    item_rows = db.execute(sql_items, {"ord": order_no}).mappings().fetchall()
+    item_rows = db.execute(
+        sql_items,
+        {"yar": yar_val, "cmp": cmp_val, "brn": brn_val, "ord": order_no},
+    ).mappings().fetchall()
+
     items = []
-    total_val = 0.0
+    all_lines_cancelled = len(item_rows) > 0 and all((ir["status"] or "A") == "I" for ir in item_rows)
+    is_app = (header.get("APPOM1") or "").strip() == "Y"
+    is_canc = all_lines_cancelled or (header.get("STSOM1") or "").strip() in ("I", "C") and all_lines_cancelled
+    header["is_approved"] = is_app
+    header["is_cancelled"] = is_canc
+    header["status"] = "I" if is_canc else "A"
+
+    total_curr_val = 0.0
     total_order_qty = 0
+    total_order_qty2 = 0
+    total_prod_qty1 = 0
+    total_prod_qty2 = 0
     total_balance_qty = 0
+    total_balance_qty2 = 0
+    has_editable_line = False
+    has_shipped_line = False
+
     for ir in item_rows:
         it = dict(ir)
-        it["order_qty"] = float(it["order_qty"] or 0)
-        it["qty2"] = float(it.get("qty2") or 0)
-        it["balance_qty"] = float(it["balance_qty"] or 0)
-        it["balance_qty2"] = float(it.get("balance_qty2") or 0)
-        it["shipped_qty"] = max(0.0, it["order_qty"] - it["balance_qty"])
+        st_line = it["status"] or "A"
+        it["order_qty"] = int(round(float(it["order_qty"] or 0)))
+        it["qty2"] = int(round(float(it.get("qty2") or 0)))
+        it["prod_qty1"] = int(round(float(it.get("prod_qty1") or 0)))
+        it["prod_qty2"] = int(round(float(it.get("prod_qty2") or 0)))
+        it["balance_qty"] = int(round(float(it["balance_qty"] or 0)))
+        it["balance_qty2"] = int(round(float(it.get("balance_qty2") or 0)))
+        it["cvt_qty"] = int(it.get("cvt_qty") or 0)
+        it["shipped_qty"] = max(0, it["order_qty"] - it["balance_qty"])
+        it["shipped_qty2"] = max(0, it["qty2"] - it["balance_qty2"])
         it["unit_price"] = float(it["unit_price"] or 0.0)
         it["price2"] = float(it.get("price2") or 0.0)
         it["discount_pct"] = float(it["discount_pct"] or 0.0)
         it["total_amount"] = round(float(it["total_amount"] or 0.0), 2)
-        total_val += it["total_amount"]
-        total_order_qty += it["order_qty"]
-        total_balance_qty += it["balance_qty"]
+
+        line_shipped = st_line == "A" and (
+            it["order_qty"] != it["balance_qty"] or it["qty2"] != it["balance_qty2"]
+        )
+        it["is_locked"] = bool(is_canc or line_shipped)
+
+        if st_line == "A" or is_canc:
+            total_curr_val += it["total_amount"]
+        if st_line == "A":
+            total_order_qty += it["order_qty"]
+            total_order_qty2 += it["qty2"]
+            total_prod_qty1 += it["prod_qty1"]
+            total_prod_qty2 += it["prod_qty2"]
+            total_balance_qty += it["balance_qty"]
+            total_balance_qty2 += it["balance_qty2"]
+            if line_shipped:
+                has_shipped_line = True
+            else:
+                has_editable_line = True
+
         items.append(it)
 
     shipped_qty = max(0, total_order_qty - total_balance_qty)
 
     # Deliveries from BIKOM2
     sql_deliveries = text("""
-        SELECT 
+        SELECT
             m2."DNOOM2" AS delivery_no,
             m2."IDTOM2" AS delivery_date,
             TRIM(m2."PRDOM2") AS product_code,
@@ -902,9 +1400,9 @@ def get_sales_order_details(order_no: int, db: Session = Depends(get_db)):
         if shipped_qty == 0 and d["shipped_qty"] > 0:
             shipped_qty += d["shipped_qty"]
 
-    can_edit = (not is_canc) and (shipped_qty == 0)
-    can_approve = (not is_canc) and (not is_app) and (shipped_qty == 0)
-    can_cancel = (not is_canc) and (shipped_qty == 0)
+    can_edit = (not is_canc) and (has_editable_line or not has_shipped_line)
+    can_approve = (not is_canc) and (not is_app) and (not has_shipped_line)
+    can_cancel = (not is_canc) and (not has_shipped_line)
     can_reprint = not is_canc
 
     header["can_edit"] = can_edit
@@ -912,21 +1410,33 @@ def get_sales_order_details(order_no: int, db: Session = Depends(get_db)):
     header["can_cancel"] = can_cancel
     header["can_reprint"] = can_reprint
     header["total_order_qty"] = total_order_qty
+    header["total_order_qty2"] = total_order_qty2
+    header["total_prod_qty1"] = total_prod_qty1
+    header["total_prod_qty2"] = total_prod_qty2
     header["total_balance_qty"] = total_balance_qty
+    header["total_balance_qty2"] = total_balance_qty2
     header["shipped_qty"] = shipped_qty
 
-    subtotal = round(total_val if total_val > 0 else float(header.get("NATOM1") or 0), 2)
+    exg_rate = float(header.get("CYROM1") or 1.0)
+    baht_subtotal = round((total_curr_val * exg_rate) if total_curr_val > 0 else float(header.get("SATOM1") or header.get("NATOM1") or 0), 2)
     vat_flag = (header.get("PSHOM1") or "Y").strip().upper()
-    vat_amount = round(subtotal * 0.07, 2) if vat_flag != "N" else 0.0
-    net_amount = round(subtotal + vat_amount, 2)
+    vat_pct = 7.0 if vat_flag != "N" else 0.0
+    vat_amount = round(baht_subtotal * 0.07, 2) if vat_flag != "N" else 0.0
+    net_amount = round(baht_subtotal + vat_amount, 2)
 
     return {
         "header": header,
         "items": items,
         "deliveries": deliveries,
-        "before_vat": subtotal,
+        "currency_subtotal": round(total_curr_val, 2),
+        "before_vat": baht_subtotal,
+        "vat_pct": vat_pct,
         "vat_amount": vat_amount,
         "total_amount": net_amount,
+        "total_order_qty": total_order_qty,
+        "total_order_qty2": total_order_qty2,
+        "total_prod_qty1": total_prod_qty1,
+        "total_prod_qty2": total_prod_qty2,
         "can_edit": can_edit,
         "can_approve": can_approve,
         "can_cancel": can_cancel,
@@ -952,7 +1462,7 @@ def _upsert_biksty_frame(
         return
     sno = (model_code or "").strip()[:20]
     tat = (job_desc or "").strip()[:40]
-    cno = (customer_code or "").replace("-", "").strip()[:10]
+    cno = (customer_code or "").replace("-", "").strip()[:7]
     acc = f"{(company_code or '99').strip()[:2]}{(department_code or '62').strip()[:2]}"[:4]
 
     cust_name = db.execute(
@@ -1000,57 +1510,95 @@ def _upsert_biksty_frame(
 @router.post("/orders")
 def create_sales_order(req: CreateSalesOrderRequest, db: Session = Depends(get_db)):
     """
-    Create Customer Sales Order with both BIKOM1 and BIKOT1 (AS/400 ARM110 UPDSF1)
+    Create Customer Sales Order with both BIKOM1 and BIKOT1 (AS/400 ARM110 UPDSF1),
+    auto-provision/accumulate BIKAM3 (ADDAM3 + YSLAM3), sync BIKSTY,
     and allocate Order No strictly from iszdta."BIKNB1" (DCDNB1 = '101').
     """
     if not req.customer_code or not req.customer_code.strip():
         raise HTTPException(status_code=400, detail="กรุณาระบุรหัสลูกค้า")
     if not req.items or len(req.items) == 0:
         raise HTTPException(status_code=400, detail="กรุณาระบุรายการสินค้าอย่างน้อย 1 รายการ")
+    if len(req.items) > 50:
+        raise HTTPException(status_code=400, detail="รายการสินค้าต่อ 1 ใบคำสั่งซื้อระบุได้สูงสุดไม่เกิน 50 รายการ")
 
-    odt = parse_date_to_as400_yymmdd(req.order_date)
-    etd = parse_date_to_as400_yymmdd(req.etd_date) if req.etd_date else odt
-    eta = parse_date_to_as400_yymmdd(req.eta_date) if req.eta_date else etd
+    odt = _parse_strict_date_yymmdd(req.order_date, "วันที่ใบสั่งขาย") if req.order_date else parse_date_to_as400_yymmdd(None)
+    _validate_txn_month_matches_date(req.txn_month, odt)
+    etd = _parse_strict_date_yymmdd(req.etd_date, "วันกำหนดส่งสินค้า") if req.etd_date else odt
+    eta = _parse_strict_date_yymmdd(req.eta_date, "วันกำหนดส่งถึง") if req.eta_date else etd
+
     cmp = (req.company_code or "99").strip()[:2]
     brn = (req.branch_code or "00").strip()[:2]
     dep = (req.department_code or "62").strip()[:2]
-    cno = req.customer_code.replace("-", "").strip()[:10]
+    geo = _get_arm110_customer_geo(db, req.customer_code)
+    cno = geo["cno"]
 
-    # Strictly allocate next ORDOM1 from BIKNB1 (DCDNB1 = '101')
-    next_ord, _, year_val, col_name = _get_next_nb1_number(db, cmp, brn, "101", req.order_date)
-    # Ensure no collision if manual test rows exist
-    while (db.execute(text('SELECT COUNT(*) FROM iszdta."BIKOM1" WHERE "ORDOM1" = :ord'), {"ord": next_ord}).scalar() or 0) > 0:
-        next_ord += 1
+    pty = (req.payment_type or "C").strip().upper()[:1]
+    if pty not in ("S", "C"):
+        raise HTTPException(status_code=400, detail="เงื่อนไขการชำระเงินต้องเป็น เงินสด หรือ เงินเชื่อ เท่านั้น")
+    crt_raw = int(req.credit_days if req.credit_days is not None else (0 if pty == "S" else 30))
+    if pty == "S":
+        crt_val = 0
+    else:
+        if crt_raw <= 0 or crt_raw > 365:
+            raise HTTPException(status_code=400, detail="กรณีขายเชื่อ กรุณาระบุจำนวนวันเครดิตระหว่าง 1 ถึง 365 วัน")
+        crt_val = crt_raw
 
-    # Calculate total amount
-    total_amount = Decimal("0.00")
-    for it in req.items:
-        gross_val = (
-            Decimal(str(it.order_qty or 0)) * Decimal(str(it.unit_price or 0))
-            + Decimal(str(it.qty2 or 0)) * Decimal(str(it.price2 or 0))
-        )
-        line_val = gross_val * (Decimal("1") - Decimal(str(it.discount_pct or 0)) / Decimal("100"))
-        total_amount += line_val
-
-    re1 = (req.remark1 or req.reference_note or "")[:30] or None
-    re2 = (req.remark2 or "")[:30] or None
-    re3 = (req.remark3 or "")[:30] or None
-    pty = (req.payment_type or "C").strip()[:1]
-    spr = (req.delivery_method or "L").strip()[:1]
+    spr = (req.delivery_method or "L").strip().upper()[:1]
+    if spr not in ("L", "S", "A"):
+        spr = "L"
     sto = (req.route_code or "01").strip()[:4] or None
-    shp = (req.route_code or "01").strip()[:3] or None
+    dtl = (req.salesman_code or geo.get("dtl") or "1001").strip()[:4] or None
     ser = (req.frame_no or "").strip()[:20] or None
     sty = (req.model_code or "").strip()[:20] or None
     psh = (req.vat_flag or req.partial_shipment or "Y").strip().upper()[:1]
-    lst = float(req.product_lost_pct if req.product_lost_pct is not None else 0.0)
-    cyt = (req.currency_code or "BHT").strip()[:3]
-    cyr = float(req.exchange_rate or 1.0)
+    if psh not in ("Y", "N"):
+        psh = "Y"
+    lst = round(float(req.product_lost_pct if req.product_lost_pct is not None else 0.0), 2)
+    if lst < 0 or lst >= 100:
+        raise HTTPException(status_code=400, detail="อัตราเผื่อสูญเสีย (%) ต้องอยู่ระหว่าง 0.00 ถึง 99.99")
+    cyt = (req.currency_code or "BHT").strip().upper()[:3]
+    cyr = round(float(req.exchange_rate or 1.0), 4)
+    if cyr <= 0:
+        cyr = 1.0
+    default_whs = (req.warehouse or "W00").strip()[:3]
     usr = (req.user_id or "OPUSER").strip()[:10]
+    re1 = (req.remark1 or req.reference_note or "").strip()[:30] or None
+    re2 = (req.remark2 or "").strip()[:30] or None
+    re3 = (req.remark3 or "").strip()[:30] or None
+
+    normalized_items = [
+        _normalize_arm110_item(db, it, lst, default_whs, idx)
+        for idx, it in enumerate(req.items, start=1)
+    ]
+    if not any(ni["sts"] == "A" for ni in normalized_items):
+        raise HTTPException(status_code=400, detail="ต้องมีรายการสินค้าสถานะปกติอย่างน้อย 1 รายการ")
+
+    # Strictly allocate next ORDOM1 from BIKNB1 (DCDNB1 = '101')
+    next_ord, _, year_val, col_name = _get_next_nb1_number(db, cmp, brn, "101", req.order_date)
+    while (
+        db.execute(
+            text("""
+                SELECT COUNT(*)
+                FROM iszdta."BIKOM1"
+                WHERE "YAROM1" = :yar
+                  AND TRIM("CMPOM1") = :cmp
+                  AND TRIM("BRNOM1") = :brn
+                  AND TRIM(COALESCE("DCDOM1", '101')) = '101'
+                  AND "ORDOM1" = :ord
+            """),
+            {"yar": year_val, "cmp": cmp, "brn": brn, "ord": next_ord},
+        ).scalar()
+        or 0
+    ) > 0:
+        next_ord += 1
 
     sql_insert_om1 = text("""
         INSERT INTO iszdta."BIKOM1" (
             "STSOM1", "CMPOM1", "BRNOM1", "YAROM1", "DCDOM1", "ORDOM1", "SEQOM1",
-            "ODTOM1", "ETAOM1", "ETDOM1", "DEPOM1", "CNOOM1", "PTYOM1", "CRTOM1", "DTLOM1",
+            "ODTOM1", "ETAOM1", "ETDOM1", "DEPOM1", "CNOOM1",
+            "REGOM1", "AREOM1", "SUBOM1", "AMPOM1", "CTPOM1", "CPSOM1",
+            "SRGOM1", "SAROM1", "SSBOM1", "SAPOM1", "EPDOM1",
+            "PTYOM1", "CRTOM1", "DTLOM1",
             "SEROM1", "STYOM1", "SPROM1", "SHPOM1", "STOOM1",
             "CYTOM1", "CYROM1", "WHSOM1", "PSHOM1", "LSTOM1",
             "RE1OM1", "RE2OM1", "RE3OM1", "PRCOM1", "PRDOM1", "COLOM1",
@@ -1059,8 +1607,11 @@ def create_sales_order(req: CreateSalesOrderRequest, db: Session = Depends(get_d
             "NATOM1", "SATOM1", "NTEOM1", "APPOM1", "PRTOM1", "USROM1"
         ) VALUES (
             :sts, :cmp, :brn, :yar, '101', :ord, :seq,
-            :odt, :eta, :etd, :dep, :cno, :pty, :crt, :dtl,
-            :ser, :sty, :spr, :shp, :sto,
+            :odt, :eta, :etd, :dep, :cno,
+            :reg, :are, :sub, :amp, :ctp, :cps,
+            :reg, :are, :sub, :sap, 0,
+            :pty, :crt, :dtl,
+            :ser, :sty, :spr, '', :sto,
             :cyt, :cyr, :whs, :psh, :lst,
             :re1, :re2, :re3, '', :prd, :col,
             :qo1, :qo2, :qp1, :qp2, :bo1, :bo2, :bp1, :bp2,
@@ -1072,7 +1623,10 @@ def create_sales_order(req: CreateSalesOrderRequest, db: Session = Depends(get_d
     sql_insert_ot1 = text("""
         INSERT INTO iszdta."BIKOT1" (
             "STSOT1", "YAROT1", "CMPOT1", "BRNOT1", "DCDOT1", "ORDOT1", "SEQOT1",
-            "ODTOT1", "ETAOT1", "ETDOT1", "DEPOT1", "CNOOT1", "PTYOT1", "CRTOT1", "DTLOT1",
+            "ODTOT1", "ETAOT1", "ETDOT1", "DEPOT1", "CNOOT1",
+            "REGOT1", "AREOT1", "SUBOT1", "AMPOT1", "CTPOT1", "CPSOT1",
+            "SRGOT1", "SAROT1", "SSBOT1", "SAPOT1", "EPDOT1",
+            "PTYOT1", "CRTOT1", "DTLOT1",
             "SEROT1", "STYOT1", "SPROT1", "SHPOT1", "STOOT1",
             "CYTOT1", "CYROT1", "WHSOT1", "PSHOT1", "LSTOT1",
             "RE1OT1", "RE2OT1", "RE3OT1", "PRCOT1", "PRDOT1", "COLOT1",
@@ -1081,8 +1635,11 @@ def create_sales_order(req: CreateSalesOrderRequest, db: Session = Depends(get_d
             "NTEOT1", "APPOT1", "PRTOT1", "USROT1"
         ) VALUES (
             :sts, :yar, :cmp, :brn, '101', :ord, :seq,
-            :odt, :eta, :etd, :dep, :cno, :pty, :crt, :dtl,
-            :ser, :sty, :spr, :shp, :sto,
+            :odt, :eta, :etd, :dep, :cno,
+            :reg, :are, :sub, :amp, :ctp, :cps,
+            :reg, :are, :sub, :sap, 0,
+            :pty, :crt, :dtl,
+            :ser, :sty, :spr, '', :sto,
             :cyt, :cyr, :whs, :psh, :lst,
             :re1, :re2, :re3, '', :prd, :col,
             :qo1, :qo2, :qp1, :qp2, :bo1, :bo2, :bp1, :bp2,
@@ -1091,23 +1648,13 @@ def create_sales_order(req: CreateSalesOrderRequest, db: Session = Depends(get_d
         )
     """)
 
-    for idx, it in enumerate(req.items, start=1):
-        qo1 = float(it.order_qty or 0)
-        qo2 = float(it.qty2 or 0)
-        up1 = float(it.unit_price or 0.0)
-        up2 = float(it.price2 or 0.0)
-        pdc = float(it.discount_pct or 0.0)
-        qp1 = round((qo1 * lst) / 100.0, 2)
-        qp2 = round((qo2 * lst) / 100.0, 2)
-        line_amt = (qo1 * up1 + qo2 * up2) * (1.0 - pdc / 100.0)
-        whs_val = (it.warehouse or req.warehouse or "W00").strip()[:3]
-        col_val = (it.color_code or "").strip()[:4] or None
-        nte_val = (it.note or "")[:25] or None
-        sts_val = (it.status or "A").strip().upper()[:1]
-        if sts_val not in ("A", "I"):
-            sts_val = "A"
+    active_baht_subtotal = 0.0
+    for idx, ni in enumerate(normalized_items, start=1):
+        sat_val = round(ni["nat"] * cyr, 2)
+        if ni["sts"] == "A":
+            active_baht_subtotal += sat_val
         row_params = {
-            "sts": sts_val,
+            "sts": ni["sts"],
             "cmp": cmp,
             "brn": brn,
             "yar": year_val,
@@ -1118,42 +1665,51 @@ def create_sales_order(req: CreateSalesOrderRequest, db: Session = Depends(get_d
             "etd": etd,
             "dep": dep,
             "cno": cno,
+            "reg": geo["reg"],
+            "are": geo["are"],
+            "sub": geo["sub"],
+            "amp": geo["amp"],
+            "ctp": geo["ctp"],
+            "cps": geo["cps"],
+            "sap": geo["sap"],
             "pty": pty,
-            "crt": int(req.credit_days if req.credit_days is not None else 30),
-            "dtl": (req.salesman_code or "1001").strip()[:5] or None,
+            "crt": crt_val,
+            "dtl": dtl,
             "ser": ser,
             "sty": sty,
             "spr": spr,
-            "shp": shp,
             "sto": sto,
             "cyt": cyt,
             "cyr": cyr,
-            "whs": whs_val,
+            "whs": ni["whs"],
             "psh": psh,
             "lst": lst,
             "re1": re1,
             "re2": re2,
             "re3": re3,
-            "prd": it.product_code.strip()[:20],
-            "col": col_val,
-            "qo1": qo1,
-            "qo2": qo2,
-            "qp1": qp1,
-            "qp2": qp2,
-            "bo1": qo1,
-            "bo2": qo2,
-            "bp1": qp1,
-            "bp2": qp2,
-            "pdc": pdc,
-            "up1": up1,
-            "up2": up2,
-            "nat": round(line_amt, 2),
-            "sat": round(line_amt, 2),
-            "nte": nte_val,
+            "prd": ni["prd"],
+            "col": ni["col"],
+            "qo1": ni["qo1"],
+            "qo2": ni["qo2"],
+            "qp1": ni["qp1"],
+            "qp2": ni["qp2"],
+            "bo1": ni["qo1"] if ni["sts"] == "A" else 0,
+            "bo2": ni["qo2"] if ni["sts"] == "A" else 0,
+            "bp1": ni["qp1"] if ni["sts"] == "A" else 0,
+            "bp2": ni["qp2"] if ni["sts"] == "A" else 0,
+            "pdc": ni["pdc"],
+            "up1": ni["up1"],
+            "up2": ni["up2"],
+            "nat": ni["nat"],
+            "sat": sat_val,
+            "nte": ni["nte"],
             "usr": usr,
         }
         db.execute(sql_insert_om1, row_params)
         db.execute(sql_insert_ot1, row_params)
+
+    # Sync Customer Dept Account & Accumulate Sales Amount in BIKAM3 (ADDAM3 + YSLAM3)
+    _ensure_and_sync_bikam3(db, cno, cmp, dep, geo, dtl or "", crt_val, active_baht_subtotal)
 
     # Sync Frame No. / Model / Job Description to BIKSTY (AS/400 lines 2310-2335)
     if ser:
@@ -1163,11 +1719,18 @@ def create_sales_order(req: CreateSalesOrderRequest, db: Session = Depends(get_d
     _update_nb1_number(db, cmp, brn, "101", year_val, col_name, next_ord)
     db.commit()
 
+    ord_fmt = str(next_ord).zfill(6)
+    vat_amt = round(active_baht_subtotal * 0.07, 2) if psh != "N" else 0.0
+    net_total = round(active_baht_subtotal + vat_amt, 2)
+
     return {
         "success": True,
-        "message": f"บันทึกใบคำสั่งซื้อลูกค้าเลขที่ {next_ord} สำเร็จเรียบร้อย",
+        "message": f"บันทึกใบคำสั่งซื้อลูกค้าเลขที่ {ord_fmt} สำเร็จเรียบร้อย",
         "order_no": next_ord,
-        "total_amount": float(total_amount),
+        "order_no_formatted": ord_fmt,
+        "before_vat": round(active_baht_subtotal, 2),
+        "vat_amount": vat_amt,
+        "total_amount": net_total,
     }
 
 
@@ -1175,87 +1738,217 @@ def create_sales_order(req: CreateSalesOrderRequest, db: Session = Depends(get_d
 @router.put("/orders/{order_no}")
 def update_sales_order(order_no: int, req: UpdateSalesOrderRequest, db: Session = Depends(get_db)):
     """
-    Update existing Customer Sales Order (BIKOM1 and BIKOT1) following AS/400 ARM110 Change Routine.
-    Strictly blocks editing if any item has been delivered (BO1OM1 < QO1OM1) or cancelled (STSOM1 in ('I','C')).
+    Update existing Customer Sales Order (BIKOM1 and BIKOT1) following AS/400 ARM110 Change Routine:
+    - Blocks editing cancelled orders (STSOM1 in ('I','C'))
+    - Preserves shipped/locked lines (QO1 != BO1 or QO2 != BO2) untouched while allowing edits to unshipped lines & adding new lines
+    - Adjusts BIKAM3.YSLAM3 by the net Baht sales delta
     """
-    sql_check = text("""
-        SELECT 
-            MAX("YAROM1") AS yar,
-            MAX(TRIM("CMPOM1")) AS cmp,
-            MAX(TRIM("BRNOM1")) AS brn,
-            MAX(TRIM("STSOM1")) AS sts,
-            MAX(TRIM("APPOM1")) AS app,
-            SUM(COALESCE("QO1OM1", 0)) AS sum_qo1,
-            SUM(COALESCE("BO1OM1", 0)) AS sum_bo1
-        FROM iszdta."BIKOM1"
-        WHERE "ORDOM1" = :ord
-        GROUP BY "ORDOM1"
-    """)
-    existing = db.execute(sql_check, {"ord": order_no}).mappings().first()
-    if not existing:
-        raise HTTPException(status_code=404, detail=f"ไม่พบใบคำสั่งซื้อลูกค้าเลขที่ {order_no}")
+    hdr_conds = ['"ORDOM1" = :ord', "TRIM(COALESCE(\"DCDOM1\", '101')) = '101'"]
+    hdr_params: Dict[str, Any] = {"ord": order_no}
+    if req.company_code and req.company_code.strip() and req.company_code.strip() != "ALL":
+        hdr_conds.append('TRIM("CMPOM1") = :cmp')
+        hdr_params["cmp"] = req.company_code.strip()[:2]
+    if req.branch_code and req.branch_code.strip() and req.branch_code.strip() != "ALL":
+        hdr_conds.append('TRIM("BRNOM1") = :brn')
+        hdr_params["brn"] = req.branch_code.strip()[:2]
 
-    if (existing["sts"] or "") in ("I", "C"):
+    existing_rows = db.execute(
+        text(f"""
+            SELECT *
+            FROM iszdta."BIKOM1"
+            WHERE {" AND ".join(hdr_conds)}
+            ORDER BY "YAROM1" DESC, "SEQOM1" ASC
+        """),
+        hdr_params,
+    ).mappings().fetchall()
+
+    if not existing_rows:
+        raise HTTPException(status_code=404, detail=f"ไม่พบใบคำสั่งซื้อลูกค้าเลขที่ {str(order_no).zfill(6)}")
+
+    first_row = existing_rows[0]
+    year_num = int(first_row["YAROM1"] or 26)
+    cmp = (first_row["CMPOM1"] or "99").strip()[:2]
+    brn = (first_row["BRNOM1"] or "00").strip()[:2]
+    old_cno = (first_row["CNOOM1"] or "").strip()[:7]
+    old_dep = (first_row["DEPOM1"] or "62").strip()[:2]
+    app_flag = (first_row["APPOM1"] or "N").strip()[:1] or "N"
+
+    # Restrict existing_rows to this exact 5-key header
+    existing_rows = [
+        r for r in existing_rows
+        if int(r["YAROM1"] or 0) == year_num
+        and (r["CMPOM1"] or "").strip() == cmp
+        and (r["BRNOM1"] or "").strip() == brn
+    ]
+
+    ord_fmt = str(order_no).zfill(6)
+    all_cancelled = all((r["STSOM1"] or "A").strip() in ("I", "C") for r in existing_rows)
+    if all_cancelled:
         raise HTTPException(
             status_code=400,
-            detail=f"ใบคำสั่งซื้อเลขที่ {order_no} ถูกยกเลิกแล้ว ไม่สามารถแก้ไขได้",
+            detail=f"ใบคำสั่งซื้อเลขที่ {ord_fmt} ถูกยกเลิกแล้ว ไม่สามารถแก้ไขได้",
         )
 
-    sum_qo1 = float(existing["sum_qo1"] or 0)
-    sum_bo1 = float(existing["sum_bo1"] or 0)
-    if sum_qo1 > 0 and sum_bo1 < sum_qo1:
-        raise HTTPException(
-            status_code=400,
-            detail=f"ใบคำสั่งซื้อเลขที่ {order_no} มีการตัดส่งของ/ออกใบกำกับภาษีไปแล้ว ไม่สามารถแก้ไขได้",
-        )
+    locked_map: Dict[int, Dict[str, Any]] = {}
+    old_baht_subtotal = 0.0
+    for r in existing_rows:
+        seq_i = int(r["SEQOM1"] or 1)
+        st_i = (r["STSOM1"] or "A").strip()
+        qo1_i = int(round(float(r["QO1OM1"] or 0)))
+        qo2_i = int(round(float(r["QO2OM1"] or 0)))
+        bo1_i = int(round(float(r["BO1OM1"] or 0)))
+        bo2_i = int(round(float(r["BO2OM1"] or 0)))
+        up1_i = float(r["UP1OM1"] or 0.0)
+        up2_i = float(r["UP2OM1"] or 0.0)
+        pdc_i = float(r["PDCOM1"] or 0.0)
+        cyr_i = float(r["CYROM1"] or 1.0) or 1.0
+        if st_i not in ("I", "C"):
+            old_baht_subtotal += round((qo1_i * up1_i + qo2_i * up2_i) * (1.0 - pdc_i / 100.0) * cyr_i, 2)
+            if qo1_i != bo1_i or qo2_i != bo2_i:
+                locked_map[seq_i] = dict(r)
+
+    if len(locked_map) == len(existing_rows) and len(req.items) <= len(locked_map):
+        # Check if caller is only submitting locked lines without adding new lines
+        has_new_unlocked = any((it.seq_no is None or int(it.seq_no) not in locked_map) for it in req.items)
+        if not has_new_unlocked:
+            raise HTTPException(
+                status_code=400,
+                detail=f"ใบคำสั่งซื้อเลขที่ {ord_fmt} ส่งของครบทุกรายการแล้ว ไม่สามารถแก้ไขรายการเดิมได้",
+            )
 
     if not req.items or len(req.items) == 0:
         raise HTTPException(status_code=400, detail="กรุณาระบุรายการสินค้าอย่างน้อย 1 รายการ")
+    if len(req.items) > 50:
+        raise HTTPException(status_code=400, detail="รายการสินค้าต่อ 1 ใบคำสั่งซื้อระบุได้สูงสุดไม่เกิน 50 รายการ")
 
-    odt = parse_date_to_as400_yymmdd(req.order_date)
-    etd = parse_date_to_as400_yymmdd(req.etd_date) if req.etd_date else odt
-    eta = parse_date_to_as400_yymmdd(req.eta_date) if req.eta_date else etd
-    year_num = int(existing["yar"] or int(str(odt)[:2]))
-    cmp = (existing["cmp"] or req.company_code or "99").strip()[:2]
-    brn = (existing["brn"] or req.branch_code or "00").strip()[:2]
-    dep = (req.department_code or "62").strip()[:2]
-    cno = (req.customer_code or "").replace("-", "").strip()[:10]
-    app_flag = (existing["app"] or "N").strip()[:1]
-    if not cno:
-        raise HTTPException(status_code=400, detail="กรุณาระบุรหัสลูกค้า")
+    odt = _parse_strict_date_yymmdd(req.order_date, "วันที่ใบสั่งขาย") if req.order_date else int(first_row["ODTOM1"] or parse_date_to_as400_yymmdd(None))
+    _validate_txn_month_matches_date(req.txn_month, odt)
+    etd = _parse_strict_date_yymmdd(req.etd_date, "วันกำหนดส่งสินค้า") if req.etd_date else odt
+    eta = _parse_strict_date_yymmdd(req.eta_date, "วันกำหนดส่งถึง") if req.eta_date else etd
 
-    total_amount = Decimal("0.00")
-    for it in req.items:
-        gross_val = (
-            Decimal(str(it.order_qty or 0)) * Decimal(str(it.unit_price or 0))
-            + Decimal(str(it.qty2 or 0)) * Decimal(str(it.price2 or 0))
-        )
-        line_val = gross_val * (Decimal("1") - Decimal(str(it.discount_pct or 0)) / Decimal("100"))
-        total_amount += line_val
+    dep = (req.department_code or old_dep or "62").strip()[:2]
+    geo = _get_arm110_customer_geo(db, req.customer_code or old_cno)
+    cno = geo["cno"]
 
-    re1 = (req.remark1 or req.reference_note or "")[:30] or None
-    re2 = (req.remark2 or "")[:30] or None
-    re3 = (req.remark3 or "")[:30] or None
-    pty = (req.payment_type or "C").strip()[:1]
-    spr = (req.delivery_method or "L").strip()[:1]
+    pty = (req.payment_type or "C").strip().upper()[:1]
+    if pty not in ("S", "C"):
+        raise HTTPException(status_code=400, detail="เงื่อนไขการชำระเงินต้องเป็น เงินสด หรือ เงินเชื่อ เท่านั้น")
+    crt_raw = int(req.credit_days if req.credit_days is not None else (0 if pty == "S" else 30))
+    if pty == "S":
+        crt_val = 0
+    else:
+        if crt_raw <= 0 or crt_raw > 365:
+            raise HTTPException(status_code=400, detail="กรณีขายเชื่อ กรุณาระบุจำนวนวันเครดิตระหว่าง 1 ถึง 365 วัน")
+        crt_val = crt_raw
+
+    spr = (req.delivery_method or "L").strip().upper()[:1]
+    if spr not in ("L", "S", "A"):
+        spr = "L"
     sto = (req.route_code or "01").strip()[:4] or None
-    shp = (req.route_code or "01").strip()[:3] or None
+    dtl = (req.salesman_code or geo.get("dtl") or "1001").strip()[:4] or None
     ser = (req.frame_no or "").strip()[:20] or None
     sty = (req.model_code or "").strip()[:20] or None
     psh = (req.vat_flag or req.partial_shipment or "Y").strip().upper()[:1]
-    lst = float(req.product_lost_pct if req.product_lost_pct is not None else 0.0)
-    cyt = (req.currency_code or "BHT").strip()[:3]
-    cyr = float(req.exchange_rate or 1.0)
+    if psh not in ("Y", "N"):
+        psh = "Y"
+    lst = round(float(req.product_lost_pct if req.product_lost_pct is not None else 0.0), 2)
+    if lst < 0 or lst >= 100:
+        raise HTTPException(status_code=400, detail="อัตราเผื่อสูญเสีย (%) ต้องอยู่ระหว่าง 0.00 ถึง 99.99")
+    cyt = (req.currency_code or "BHT").strip().upper()[:3]
+    cyr = round(float(req.exchange_rate or 1.0), 4)
+    if cyr <= 0:
+        cyr = 1.0
+    default_whs = (req.warehouse or "W00").strip()[:3]
     usr = (req.user_id or "OPUSER").strip()[:10]
+    re1 = (req.remark1 or req.reference_note or "").strip()[:30] or None
+    re2 = (req.remark2 or "").strip()[:30] or None
+    re3 = (req.remark3 or "").strip()[:30] or None
 
-    # Replace lines in both BIKOM1 and BIKOT1 to keep them 100% synchronized
-    db.execute(text('DELETE FROM iszdta."BIKOM1" WHERE "ORDOM1" = :ord'), {"ord": order_no})
-    db.execute(text('DELETE FROM iszdta."BIKOT1" WHERE "ORDOT1" = :ord'), {"ord": order_no})
+    # Filter out locked seqs from incoming editable list (locked rows remain untouched in DB)
+    unlocked_inputs = [
+        it for it in req.items
+        if it.seq_no is None or int(it.seq_no) not in locked_map
+    ]
+    normalized_unlocked = [
+        _normalize_arm110_item(db, it, lst, default_whs, idx)
+        for idx, it in enumerate(unlocked_inputs, start=1)
+    ]
+
+    if not locked_map and not any(ni["sts"] == "A" for ni in normalized_unlocked):
+        raise HTTPException(status_code=400, detail="ต้องมีรายการสินค้าสถานะปกติอย่างน้อย 1 รายการ")
+
+    # Delete ONLY unlocked lines from BIKOM1 and BIKOT1 on exact 5-key header; keep locked lines untouched!
+    if locked_map:
+        locked_seqs = sorted(locked_map.keys())
+        seq_list_sql = ", ".join(str(int(s)) for s in locked_seqs)
+        db.execute(
+            text(f"""
+                DELETE FROM iszdta."BIKOM1"
+                WHERE "YAROM1" = :yar AND TRIM("CMPOM1") = :cmp AND TRIM("BRNOM1") = :brn
+                  AND TRIM(COALESCE("DCDOM1", '101')) = '101' AND "ORDOM1" = :ord
+                  AND "SEQOM1" NOT IN ({seq_list_sql})
+            """),
+            {"yar": year_num, "cmp": cmp, "brn": brn, "ord": order_no},
+        )
+        db.execute(
+            text(f"""
+                DELETE FROM iszdta."BIKOT1"
+                WHERE "YAROT1" = :yar AND TRIM("CMPOT1") = :cmp AND TRIM("BRNOT1") = :brn
+                  AND TRIM(COALESCE("DCDOT1", '101')) = '101' AND "ORDOT1" = :ord
+                  AND "SEQOT1" NOT IN ({seq_list_sql})
+            """),
+            {"yar": year_num, "cmp": cmp, "brn": brn, "ord": order_no},
+        )
+        # Sync header remarks/dates onto locked rows without touching their quantities/prices/balances (AS/400 UPDHDR)
+        db.execute(
+            text(f"""
+                UPDATE iszdta."BIKOM1"
+                SET "ETDOM1" = :etd, "ETAOM1" = :eta, "RE1OM1" = :re1, "RE2OM1" = :re2, "RE3OM1" = :re3,
+                    "SEROM1" = :ser, "STYOM1" = :sty, "USROM1" = :usr
+                WHERE "YAROM1" = :yar AND TRIM("CMPOM1") = :cmp AND TRIM("BRNOM1") = :brn
+                  AND TRIM(COALESCE("DCDOM1", '101')) = '101' AND "ORDOM1" = :ord
+                  AND "SEQOM1" IN ({seq_list_sql})
+            """),
+            {"etd": etd, "eta": eta, "re1": re1, "re2": re2, "re3": re3, "ser": ser, "sty": sty, "usr": usr,
+             "yar": year_num, "cmp": cmp, "brn": brn, "ord": order_no},
+        )
+        db.execute(
+            text(f"""
+                UPDATE iszdta."BIKOT1"
+                SET "ETDOT1" = :etd, "ETAOT1" = :eta, "RE1OT1" = :re1, "RE2OT1" = :re2, "RE3OT1" = :re3,
+                    "SEROT1" = :ser, "STYOT1" = :sty, "USROT1" = :usr
+                WHERE "YAROT1" = :yar AND TRIM("CMPOT1") = :cmp AND TRIM("BRNOT1") = :brn
+                  AND TRIM(COALESCE("DCDOT1", '101')) = '101' AND "ORDOT1" = :ord
+                  AND "SEQOT1" IN ({seq_list_sql})
+            """),
+            {"etd": etd, "eta": eta, "re1": re1, "re2": re2, "re3": re3, "ser": ser, "sty": sty, "usr": usr,
+             "yar": year_num, "cmp": cmp, "brn": brn, "ord": order_no},
+        )
+    else:
+        db.execute(
+            text("""
+                DELETE FROM iszdta."BIKOM1"
+                WHERE "YAROM1" = :yar AND TRIM("CMPOM1") = :cmp AND TRIM("BRNOM1") = :brn
+                  AND TRIM(COALESCE("DCDOM1", '101')) = '101' AND "ORDOM1" = :ord
+            """),
+            {"yar": year_num, "cmp": cmp, "brn": brn, "ord": order_no},
+        )
+        db.execute(
+            text("""
+                DELETE FROM iszdta."BIKOT1"
+                WHERE "YAROT1" = :yar AND TRIM("CMPOT1") = :cmp AND TRIM("BRNOT1") = :brn
+                  AND TRIM(COALESCE("DCDOT1", '101')) = '101' AND "ORDOT1" = :ord
+            """),
+            {"yar": year_num, "cmp": cmp, "brn": brn, "ord": order_no},
+        )
 
     sql_insert_om1 = text("""
         INSERT INTO iszdta."BIKOM1" (
             "STSOM1", "CMPOM1", "BRNOM1", "YAROM1", "DCDOM1", "ORDOM1", "SEQOM1",
-            "ODTOM1", "ETAOM1", "ETDOM1", "DEPOM1", "CNOOM1", "PTYOM1", "CRTOM1", "DTLOM1",
+            "ODTOM1", "ETAOM1", "ETDOM1", "DEPOM1", "CNOOM1",
+            "REGOM1", "AREOM1", "SUBOM1", "AMPOM1", "CTPOM1", "CPSOM1",
+            "SRGOM1", "SAROM1", "SSBOM1", "SAPOM1", "EPDOM1",
+            "PTYOM1", "CRTOM1", "DTLOM1",
             "SEROM1", "STYOM1", "SPROM1", "SHPOM1", "STOOM1",
             "CYTOM1", "CYROM1", "WHSOM1", "PSHOM1", "LSTOM1",
             "RE1OM1", "RE2OM1", "RE3OM1", "PRCOM1", "PRDOM1", "COLOM1",
@@ -1264,8 +1957,11 @@ def update_sales_order(order_no: int, req: UpdateSalesOrderRequest, db: Session 
             "NATOM1", "SATOM1", "NTEOM1", "APPOM1", "PRTOM1", "USROM1"
         ) VALUES (
             :sts, :cmp, :brn, :yar, '101', :ord, :seq,
-            :odt, :eta, :etd, :dep, :cno, :pty, :crt, :dtl,
-            :ser, :sty, :spr, :shp, :sto,
+            :odt, :eta, :etd, :dep, :cno,
+            :reg, :are, :sub, :amp, :ctp, :cps,
+            :reg, :are, :sub, :sap, 0,
+            :pty, :crt, :dtl,
+            :ser, :sty, :spr, '', :sto,
             :cyt, :cyr, :whs, :psh, :lst,
             :re1, :re2, :re3, '', :prd, :col,
             :qo1, :qo2, :qp1, :qp2, :bo1, :bo2, :bp1, :bp2,
@@ -1277,7 +1973,10 @@ def update_sales_order(order_no: int, req: UpdateSalesOrderRequest, db: Session 
     sql_insert_ot1 = text("""
         INSERT INTO iszdta."BIKOT1" (
             "STSOT1", "YAROT1", "CMPOT1", "BRNOT1", "DCDOT1", "ORDOT1", "SEQOT1",
-            "ODTOT1", "ETAOT1", "ETDOT1", "DEPOT1", "CNOOT1", "PTYOT1", "CRTOT1", "DTLOT1",
+            "ODTOT1", "ETAOT1", "ETDOT1", "DEPOT1", "CNOOT1",
+            "REGOT1", "AREOT1", "SUBOT1", "AMPOT1", "CTPOT1", "CPSOT1",
+            "SRGOT1", "SAROT1", "SSBOT1", "SAPOT1", "EPDOT1",
+            "PTYOT1", "CRTOT1", "DTLOT1",
             "SEROT1", "STYOT1", "SPROT1", "SHPOT1", "STOOT1",
             "CYTOT1", "CYROT1", "WHSOT1", "PSHOT1", "LSTOT1",
             "RE1OT1", "RE2OT1", "RE3OT1", "PRCOT1", "PRDOT1", "COLOT1",
@@ -1286,8 +1985,11 @@ def update_sales_order(order_no: int, req: UpdateSalesOrderRequest, db: Session 
             "NTEOT1", "APPOT1", "PRTOT1", "USROT1"
         ) VALUES (
             :sts, :yar, :cmp, :brn, '101', :ord, :seq,
-            :odt, :eta, :etd, :dep, :cno, :pty, :crt, :dtl,
-            :ser, :sty, :spr, :shp, :sto,
+            :odt, :eta, :etd, :dep, :cno,
+            :reg, :are, :sub, :amp, :ctp, :cps,
+            :reg, :are, :sub, :sap, 0,
+            :pty, :crt, :dtl,
+            :ser, :sty, :spr, '', :sto,
             :cyt, :cyr, :whs, :psh, :lst,
             :re1, :re2, :re3, '', :prd, :col,
             :qo1, :qo2, :qp1, :qp2, :bo1, :bo2, :bp1, :bp2,
@@ -1296,70 +1998,89 @@ def update_sales_order(order_no: int, req: UpdateSalesOrderRequest, db: Session 
         )
     """)
 
-    for idx, it in enumerate(req.items, start=1):
-        qo1 = float(it.order_qty or 0)
-        qo2 = float(it.qty2 or 0)
-        up1 = float(it.unit_price or 0.0)
-        up2 = float(it.price2 or 0.0)
-        pdc = float(it.discount_pct or 0.0)
-        qp1 = round((qo1 * lst) / 100.0, 2)
-        qp2 = round((qo2 * lst) / 100.0, 2)
-        line_amt = (qo1 * up1 + qo2 * up2) * (1.0 - pdc / 100.0)
-        whs_val = (it.warehouse or req.warehouse or "W00").strip()[:3]
-        col_val = (it.color_code or "").strip()[:4] or None
-        nte_val = (it.note or "")[:25] or None
-        sts_val = (it.status or "A").strip().upper()[:1]
-        if sts_val not in ("A", "I"):
-            sts_val = "A"
+    new_baht_subtotal = 0.0
+    for lr in locked_map.values():
+        qo1_l = int(round(float(lr["QO1OM1"] or 0)))
+        qo2_l = int(round(float(lr["QO2OM1"] or 0)))
+        up1_l = float(lr["UP1OM1"] or 0.0)
+        up2_l = float(lr["UP2OM1"] or 0.0)
+        pdc_l = float(lr["PDCOM1"] or 0.0)
+        cyr_l = float(lr["CYROM1"] or 1.0) or 1.0
+        new_baht_subtotal += round((qo1_l * up1_l + qo2_l * up2_l) * (1.0 - pdc_l / 100.0) * cyr_l, 2)
+
+    used_seqs = set(locked_map.keys())
+    next_seq = 1
+    for ni in normalized_unlocked:
+        while next_seq in used_seqs:
+            next_seq += 1
+        used_seqs.add(next_seq)
+        sat_val = round(ni["nat"] * cyr, 2)
+        if ni["sts"] == "A":
+            new_baht_subtotal += sat_val
         row_params = {
-            "sts": sts_val,
+            "sts": ni["sts"],
             "cmp": cmp,
             "brn": brn,
             "yar": year_num,
             "ord": order_no,
-            "seq": idx,
+            "seq": next_seq,
             "odt": odt,
             "eta": eta,
             "etd": etd,
             "dep": dep,
             "cno": cno,
+            "reg": geo["reg"],
+            "are": geo["are"],
+            "sub": geo["sub"],
+            "amp": geo["amp"],
+            "ctp": geo["ctp"],
+            "cps": geo["cps"],
+            "sap": geo["sap"],
             "pty": pty,
-            "crt": int(req.credit_days if req.credit_days is not None else 30),
-            "dtl": (req.salesman_code or "1001").strip()[:5] or None,
+            "crt": crt_val,
+            "dtl": dtl,
             "ser": ser,
             "sty": sty,
             "spr": spr,
-            "shp": shp,
             "sto": sto,
             "cyt": cyt,
             "cyr": cyr,
-            "whs": whs_val,
+            "whs": ni["whs"],
             "psh": psh,
             "lst": lst,
             "re1": re1,
             "re2": re2,
             "re3": re3,
-            "prd": it.product_code.strip()[:20],
-            "col": col_val,
-            "qo1": qo1,
-            "qo2": qo2,
-            "qp1": qp1,
-            "qp2": qp2,
-            "bo1": qo1,
-            "bo2": qo2,
-            "bp1": qp1,
-            "bp2": qp2,
-            "pdc": pdc,
-            "up1": up1,
-            "up2": up2,
-            "nat": round(line_amt, 2),
-            "sat": round(line_amt, 2),
-            "nte": nte_val,
+            "prd": ni["prd"],
+            "col": ni["col"],
+            "qo1": ni["qo1"],
+            "qo2": ni["qo2"],
+            "qp1": ni["qp1"],
+            "qp2": ni["qp2"],
+            "bo1": ni["qo1"] if ni["sts"] == "A" else 0,
+            "bo2": ni["qo2"] if ni["sts"] == "A" else 0,
+            "bp1": ni["qp1"] if ni["sts"] == "A" else 0,
+            "bp2": ni["qp2"] if ni["sts"] == "A" else 0,
+            "pdc": ni["pdc"],
+            "up1": ni["up1"],
+            "up2": ni["up2"],
+            "nat": ni["nat"],
+            "sat": sat_val,
+            "nte": ni["nte"],
             "app": app_flag,
             "usr": usr,
         }
         db.execute(sql_insert_om1, row_params)
         db.execute(sql_insert_ot1, row_params)
+        next_seq += 1
+
+    # Sync BIKAM3 YSLAM3 delta (handle customer/dept change cleanly)
+    if old_cno and (old_cno != cno or old_dep != dep):
+        old_geo = _get_arm110_customer_geo(db, old_cno)
+        _ensure_and_sync_bikam3(db, old_cno, cmp, old_dep, old_geo, dtl or "", crt_val, -old_baht_subtotal)
+        _ensure_and_sync_bikam3(db, cno, cmp, dep, geo, dtl or "", crt_val, new_baht_subtotal)
+    else:
+        _ensure_and_sync_bikam3(db, cno, cmp, dep, geo, dtl or "", crt_val, new_baht_subtotal - old_baht_subtotal)
 
     # Sync Frame No. / Model / Job Description to BIKSTY (AS/400 lines 2919-2935)
     if ser:
@@ -1367,11 +2088,17 @@ def update_sales_order(order_no: int, req: UpdateSalesOrderRequest, db: Session 
 
     db.commit()
 
+    vat_amt = round(new_baht_subtotal * 0.07, 2) if psh != "N" else 0.0
+    net_total = round(new_baht_subtotal + vat_amt, 2)
+
     return {
         "success": True,
-        "message": f"บันทึกการแก้ไขใบคำสั่งซื้อลูกค้าเลขที่ {order_no} สำเร็จเรียบร้อย",
+        "message": f"บันทึกการแก้ไขใบคำสั่งซื้อลูกค้าเลขที่ {ord_fmt} สำเร็จเรียบร้อย",
         "order_no": order_no,
-        "total_amount": float(total_amount),
+        "order_no_formatted": ord_fmt,
+        "before_vat": round(new_baht_subtotal, 2),
+        "vat_amount": vat_amt,
+        "total_amount": net_total,
     }
 
 
@@ -1385,13 +2112,15 @@ def lookup_customers(
     db: Session = Depends(get_db),
 ):
     """
-    Lookup customers from BIKCM1 union with distinct BIKSV1 (F4 Prompt SFLCNO)
-    Returns address1 (TA1CM1), address2 (TA2CM1), salesman_code (DTLCM1),
-    delivery_method (SPRCM1), route_code (SHPCM1), currency_code (CURCM1),
-    and credit_days (from BIKAM3 CRTAM3 or default 30).
+    Lookup customers from BIKCM1 union with distinct BIKSV1 (F4 Prompt SFLCNO).
+    Resolves department-specific credit days from BIKAM3 (CMP+DEP -> '0000' -> fallback 30) per AS/400 HDR03.
     """
+    cmp_clean = (company_code or "99").strip()[:2]
+    dep_clean = (department_code or "62").strip()[:2]
+    acc_target = f"{cmp_clean}{dep_clean}"[:4]
+
     cond = ""
-    params: Dict[str, Any] = {"limit": limit}
+    params: Dict[str, Any] = {"limit": limit, "acc_target": acc_target}
     if search and search.strip():
         raw_q = search.strip()
         clean_q = raw_q.replace("-", "")
@@ -1400,7 +2129,7 @@ def lookup_customers(
         cond = "WHERE (customer_code ILIKE :s OR customer_code ILIKE :s_clean OR customer_name ILIKE :s)"
 
     sql = text(f"""
-        SELECT 
+        SELECT
             customer_code,
             customer_name,
             address1,
@@ -1412,7 +2141,7 @@ def lookup_customers(
             delivery_method,
             credit_days
         FROM (
-            SELECT 
+            SELECT
                 TRIM(c."CNOCM1") AS customer_code,
                 TRIM(c."TNMCM1") AS customer_name,
                 TRIM(COALESCE(c."TA1CM1", '')) AS address1,
@@ -1424,6 +2153,22 @@ def lookup_customers(
                 COALESCE(NULLIF(TRIM(c."SPRCM1"), ''), 'L') AS delivery_method,
                 COALESCE(
                     (
+                        SELECT CAST(am3."CRTAM3" AS INTEGER)
+                        FROM iszdta."BIKAM3" am3
+                        WHERE TRIM(am3."CNOAM3") = TRIM(c."CNOCM1")
+                          AND TRIM(am3."ACCAM3") = :acc_target
+                          AND am3."CRTAM3" > 0
+                        LIMIT 1
+                    ),
+                    (
+                        SELECT CAST(am3."CRTAM3" AS INTEGER)
+                        FROM iszdta."BIKAM3" am3
+                        WHERE TRIM(am3."CNOAM3") = TRIM(c."CNOCM1")
+                          AND TRIM(am3."ACCAM3") = '0000'
+                          AND am3."CRTAM3" > 0
+                        LIMIT 1
+                    ),
+                    (
                         SELECT MAX(CAST(am3."CRTAM3" AS INTEGER))
                         FROM iszdta."BIKAM3" am3
                         WHERE TRIM(am3."CNOAM3") = TRIM(c."CNOCM1")
@@ -1433,9 +2178,9 @@ def lookup_customers(
                 ) AS credit_days
             FROM iszdta."BIKCM1" c
             WHERE c."CNOCM1" IS NOT NULL AND TRIM(c."CNOCM1") != ''
-            
+
             UNION
-            
+
             SELECT DISTINCT ON (TRIM("CNOSV1"))
                 TRIM("CNOSV1") AS customer_code,
                 TRIM("TNMSV1") AS customer_name,
@@ -1448,7 +2193,7 @@ def lookup_customers(
                 'L' AS delivery_method,
                 30 AS credit_days
             FROM iszdta."BIKSV1"
-            WHERE "CNOSV1" IS NOT NULL AND TRIM("CNOSV1") != '' 
+            WHERE "CNOSV1" IS NOT NULL AND TRIM("CNOSV1") != ''
               AND "TNMSV1" IS NOT NULL AND TRIM("TNMSV1") != ''
               AND TRIM("CNOSV1") NOT IN (SELECT TRIM("CNOCM1") FROM iszdta."BIKCM1" WHERE "CNOCM1" IS NOT NULL)
         ) combined
@@ -1465,6 +2210,11 @@ def lookup_customers(
             d["customer_code_formatted"] = f"{cno[0]}-{cno[1:]}"
         else:
             d["customer_code_formatted"] = cno
+        crt = int(d.get("credit_days") if d.get("credit_days") is not None else 30)
+        if crt > 365:
+            crt = 30
+        d["credit_days"] = crt
+        d["payment_type"] = "S" if crt == 0 else "C"
         result.append(d)
     return result
 
@@ -1472,7 +2222,9 @@ def lookup_customers(
 @router.get("/lookups/arm110-options")
 def lookup_arm110_options(db: Session = Depends(get_db)):
     """
-    Master lookup options for ARM110C (AS/400 SCRN03, SCRN05, OT1SFL):
+    Master lookup options for ARM110C (AS/400 SCRN01, SCRN03, SCRN05, OT1SFL):
+    - companies (CIDCDE = 'CM')
+    - branches (CIDCDE = 'BN', 4-char CMP+BRN e.g. '9900')
     - departments (CIDCDE = 'DP')
     - account_types (CIDCDE = 'AT')
     - salesmen (CIDCDE = 'DT')
@@ -1480,22 +2232,28 @@ def lookup_arm110_options(db: Session = Depends(get_db)):
     - warehouses (CIDCDE = 'WH')
     - currencies (CIDCDE = 'CU')
     - colors (CIDCDE IN ('IC', 'CL'))
+    - vat_rate (CIDCDE = 'VA' code '1')
     """
     sql_cde = text("""
-        SELECT 
+        SELECT
             TRIM("CIDCDE") AS cid,
             TRIM("CNOCDE") AS code,
             TRIM("TNMCDE") AS name,
             COALESCE("VA1CDE", 0) AS val1,
             COALESCE("VA2CDE", 0) AS val2
         FROM iszdta."BIKCDE"
-        WHERE TRIM("CIDCDE") IN ('DP', 'AT', 'DT', 'AC', 'WH', 'CU', 'IC', 'CL')
+        WHERE TRIM("CIDCDE") IN ('CM', 'BN', 'DP', 'AT', 'DT', 'AC', 'WH', 'CU', 'IC', 'CL', 'VA')
+          AND TRIM(COALESCE("FMTCDE", '1')) = '1'
           AND "CNOCDE" IS NOT NULL
           AND TRIM("CNOCDE") != ''
+          AND "TNMCDE" IS NOT NULL
+          AND TRIM("TNMCDE") != ''
         ORDER BY TRIM("CIDCDE"), TRIM("CNOCDE")
     """)
     rows = db.execute(sql_cde).mappings().fetchall()
-    grouped: Dict[str, List[Dict[str, Any]]] = {
+    grouped: Dict[str, Any] = {
+        "companies": [],
+        "branches": [],
         "departments": [],
         "account_types": [],
         "salesmen": [],
@@ -1503,16 +2261,33 @@ def lookup_arm110_options(db: Session = Depends(get_db)):
         "warehouses": [],
         "currencies": [],
         "colors": [],
+        "vat_rate": 7.0,
     }
     for r in rows:
         cid = r["cid"]
+        code = r["code"]
+        name = r["name"] or code
+        val1 = float(r["val1"] or 0)
+        val2 = float(r["val2"] or 0)
         item = {
-            "code": r["code"],
-            "name": r["name"] or r["code"],
-            "val1": float(r["val1"] or 0),
-            "val2": float(r["val2"] or 0),
+            "code": code,
+            "name": name,
+            "val1": val1,
+            "val2": val2,
         }
-        if cid == "DP":
+        if cid == "CM":
+            grouped["companies"].append(item)
+        elif cid == "BN":
+            cmp_part = code[0:2] if len(code) >= 4 else "99"
+            brn_part = code[2:4] if len(code) >= 4 else code
+            grouped["branches"].append({
+                "code": brn_part,
+                "full_code": code,
+                "company_code": cmp_part,
+                "branch_code": brn_part,
+                "name": name,
+            })
+        elif cid == "DP":
             grouped["departments"].append(item)
         elif cid == "AT":
             grouped["account_types"].append(item)
@@ -1523,9 +2298,14 @@ def lookup_arm110_options(db: Session = Depends(get_db)):
         elif cid == "WH":
             grouped["warehouses"].append(item)
         elif cid == "CU":
-            grouped["currencies"].append(item)
+            grouped["currencies"].append({
+                **item,
+                "rate": val2 if val2 > 0 else 1.0,
+            })
         elif cid in ("IC", "CL"):
             grouped["colors"].append(item)
+        elif cid == "VA" and code == "1" and val2 > 0:
+            grouped["vat_rate"] = val2
 
     return grouped
 
@@ -1546,7 +2326,7 @@ def lookup_frames(
         cond = 'WHERE ("SERSTY" ILIKE :s OR "SNOSTY" ILIKE :s OR "TATSTY" ILIKE :s OR "TCUSTY" ILIKE :s)'
 
     sql = text(f"""
-        SELECT 
+        SELECT
             TRIM("SERSTY") AS frame_no,
             TRIM(COALESCE("SNOSTY", '')) AS model_code,
             TRIM(COALESCE(NULLIF(TRIM("TATSTY"), ''), "EATSTY", '')) AS job_description,
@@ -1568,33 +2348,57 @@ def lookup_products(
     db: Session = Depends(get_db),
 ):
     """
-    Lookup products from BIKPM1 (including promo/rebate items like KB-500) (F4 Prompt SFLPRD)
+    Lookup products from BIKPM1 (including promo/rebate items like KB-500) (F4 Prompt SFLPRD).
+    Returns unit (#1), unit2 (#2), cvt_qty (CVTPM1), unit_price (UP1PM1), price2 (UP2PM1), discount_pct (PDCPM1).
     """
     cond = ""
     params: Dict[str, Any] = {"limit": limit}
     if search and search.strip():
         params["s"] = f"%{search.strip()}%"
-        cond = "WHERE (product_code ILIKE :s OR product_name ILIKE :s)"
+        cond = "WHERE (product_code ILIKE :s OR product_name ILIKE :s OR name_en ILIKE :s)"
 
     sql = text(f"""
-        SELECT product_code, product_name, unit, unit_price, warehouse
+        SELECT
+            product_code,
+            product_name,
+            name_th2,
+            name_en,
+            unit,
+            unit2,
+            cvt_qty,
+            unit_price,
+            price2,
+            discount_pct,
+            warehouse
         FROM (
-            SELECT 
+            SELECT
                 TRIM("ITNPM1") AS product_code,
-                TRIM(COALESCE("TN1PM1", "ITNPM1")) AS product_name,
-                TRIM(COALESCE("UT1PM1", 'คัน')) AS unit,
+                TRIM(COALESCE(NULLIF(TRIM("TN1PM1"), ''), NULLIF(TRIM("EN1PM1"), ''), "ITNPM1")) AS product_name,
+                TRIM(COALESCE("TN2PM1", '')) AS name_th2,
+                TRIM(COALESCE("EN1PM1", '')) AS name_en,
+                TRIM(COALESCE(NULLIF(TRIM("UT1PM1"), ''), 'ชิ้น')) AS unit,
+                TRIM(COALESCE("UT2PM1", '')) AS unit2,
+                COALESCE("CVTPM1", 0) AS cvt_qty,
                 COALESCE("UP1PM1", 0.0) AS unit_price,
-                TRIM(COALESCE("WHSPM1", 'W00')) AS warehouse
+                COALESCE("UP2PM1", 0.0) AS price2,
+                COALESCE("PDCPM1", 0.0) AS discount_pct,
+                TRIM(COALESCE(NULLIF(TRIM("WHSPM1"), ''), 'W00')) AS warehouse
             FROM iszdta."BIKPM1"
             WHERE "ITNPM1" IS NOT NULL AND TRIM("ITNPM1") != ''
 
             UNION ALL
 
-            SELECT 
+            SELECT
                 'KB-500' AS product_code,
-                'KICKBACK-TIS / ส่วนลดการค้าส่งเสริมการขาย' AS product_name,
+                'ส่วนลดการค้าส่งเสริมการขาย' AS product_name,
+                '' AS name_th2,
+                'KICKBACK-TIS' AS name_en,
                 'รายการ' AS unit,
+                '' AS unit2,
+                0 AS cvt_qty,
                 0.0 AS unit_price,
+                0.0 AS price2,
+                0.0 AS discount_pct,
                 'MKS' AS warehouse
         ) p
         {cond}
@@ -1602,7 +2406,15 @@ def lookup_products(
         LIMIT :limit
     """)
     rows = db.execute(sql, params).mappings().fetchall()
-    return [dict(r) for r in rows]
+    out = []
+    for r in rows:
+        d = dict(r)
+        d["cvt_qty"] = int(d.get("cvt_qty") or 0)
+        d["unit_price"] = float(d.get("unit_price") or 0.0)
+        d["price2"] = float(d.get("price2") or 0.0)
+        d["discount_pct"] = float(d.get("discount_pct") or 0.0)
+        out.append(d)
+    return out
 
 
 @router.get("/lookups/departments")
@@ -1613,7 +2425,10 @@ def lookup_departments(db: Session = Depends(get_db)):
     sql = text("""
         SELECT TRIM("CNOCDE") AS code, TRIM("TNMCDE") AS name
         FROM iszdta."BIKCDE"
-        WHERE "CIDCDE" = 'DP' AND "CNOCDE" IS NOT NULL AND TRIM("CNOCDE") != ''
+        WHERE TRIM("CIDCDE") = 'DP'
+          AND TRIM(COALESCE("FMTCDE", '1')) = '1'
+          AND "CNOCDE" IS NOT NULL AND TRIM("CNOCDE") != ''
+          AND "TNMCDE" IS NOT NULL AND TRIM("TNMCDE") != ''
         ORDER BY "CNOCDE" ASC
     """)
     rows = db.execute(sql).mappings().fetchall()

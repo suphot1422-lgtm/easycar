@@ -1676,3 +1676,13 @@ export default function StandardProgramPage() {
 
 
 
+---
+
+### 59. มาตรฐานการแก้ไขไฟล์ขนาดใหญ่และป้องกัน Stream Timeout / Context Bloat (Surgical Micro-Edit & Anti-Timeout Protocol)
+เพื่อป้องกันอาการค้าง `http2: timeout awaiting response headers`, `Stream interrupted`, และ `Model unavailable` เมื่อทำงานกับไฟล์ขนาดใหญ่ (เช่น `page.tsx` หรือ `billing.py` ที่ยาว 1,500–4,000+ บรรทัด):
+
+1. **กฎเหล็ก Surgical Micro-Edits (ห้ามสั่ง `edit_file` ก้อนใหญ่เกิน 60–80 บรรทัดต่อครั้ง)**:
+   - 🚫 **ห้ามส่ง `Target` + `Replacement` ยาวหลายร้อยบรรทัดใน `edit_file` คำสั่งเดียวเด็ดขาด** เพราะการสร้าง JSON Payload ขนาดใหญ่ต่อเนื่องจะทำให้เกิด Stream Timeout กลางคัน
+   - ✅ **ให้ซอยเป็นคำสั่ง `edit_file` จุดเล็กๆ (จุดละ 5–40 บรรทัด)** และเรียกขนานกัน (Parallel Tool Calls) ในเทิร์นเดียว เพื่อให้แต่ละคำสั่งเสร็จใน 1–3 วินาทีแบบชัวร์ 100%
+2. **การแยก Context เมื่อสแกนต้นฉบับ AS/400 ขนาดใหญ่**:
+   - หากต้องอ่านโค้ด RPG/DSPF หลายพันบรรทัดพร้อมกันหลายไฟล์ ให้มอบหมาย `research` Subagent ไปรัน `scripts/inspect_as400_program.py` ครบ 5 ส่วนแล้วส่งกลับมาเฉพาะตารางสรุป Blueprint เพื่อรักษา Context ของห้องสนทนาหลักไม่ให้บวมสะสมจนเกิด Timeout
