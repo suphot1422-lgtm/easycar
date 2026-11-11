@@ -12,6 +12,15 @@ from pydantic import BaseModel
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 from app.database import get_db
+from app.api.arm130_service import (
+    list_arm130_pending_orders,
+    _write_arm130_records,
+    _check_arm130_editable,
+    _reverse_arm130_effects,
+    _validate_gl_period,
+    _parse_strict_dmy_to_ymd,
+    enrich_arm130_detail,
+)
 
 router = APIRouter()
 
@@ -615,15 +624,21 @@ class CreateInvoiceItemRequest(BaseModel):
     net_weight: Optional[float] = 0.0
     gross_weight: Optional[float] = 0.0
     note: Optional[str] = None
+    line_remark1: Optional[str] = None
+    line_remark2: Optional[str] = None
 
 
 class CreateInvoiceRequest(BaseModel):
-    doc_type: str = "175"  # 111 = ขายสด, 112 = ขายเชื่อ/อ้าง SO, 115 = ใบส่งสินค้า, 175 = ใบกำกับภาษี/ส่งของ
+    doc_type: str = "175"  # 111 = ขายสด, 112 = ใบส่งสินค้าอ้างใบสั่งขาย, 115 = ใบส่งสินค้า, 175 = ใบกำกับภาษี/ส่งของ
     doc_no: Optional[str] = None
     company_code: str = "99"
     branch_code: str = "00"
+    gl_period: Optional[str] = None
     customer_code: str
     ref_customer_code: Optional[str] = None
+    ship_to_customer: Optional[str] = None
+    ship_from: Optional[str] = None
+    ship_to: Optional[str] = None
     invoice_date: Optional[str] = None
     ship_date: Optional[str] = None
     payment_type: Optional[str] = "C"  # S = สด, C = เชื่อ
@@ -647,12 +662,25 @@ class CreateInvoiceRequest(BaseModel):
     remark1: Optional[str] = None
     remark2: Optional[str] = None
     remark3: Optional[str] = None
+    ref_inv_no: Optional[str] = None
+    ref_inv_date: Optional[str] = None
+    ref_inv_amount: Optional[float] = 0.0
+    installment_no: Optional[int] = 0
+    installment_total: Optional[str] = None
+    condition_text: Optional[str] = None
+    shipping_marks: Optional[List[str]] = None
     user_id: str = "OPUSER"
 
 
 class UpdateInvoiceRequest(BaseModel):
+    company_code: Optional[str] = "99"
+    branch_code: Optional[str] = "00"
+    gl_period: Optional[str] = None
     customer_code: Optional[str] = None
     ref_customer_code: Optional[str] = None
+    ship_to_customer: Optional[str] = None
+    ship_from: Optional[str] = None
+    ship_to: Optional[str] = None
     invoice_date: Optional[str] = None
     ship_date: Optional[str] = None
     payment_type: Optional[str] = None
@@ -673,6 +701,17 @@ class UpdateInvoiceRequest(BaseModel):
     remark1: Optional[str] = None
     remark2: Optional[str] = None
     remark3: Optional[str] = None
+    currency_code: Optional[str] = "BHT"
+    exchange_rate: Optional[float] = 1.0
+    order_no: Optional[int] = None
+    ref_inv_no: Optional[str] = None
+    ref_inv_date: Optional[str] = None
+    ref_inv_amount: Optional[float] = 0.0
+    installment_no: Optional[int] = 0
+    installment_total: Optional[str] = None
+    condition_text: Optional[str] = None
+    shipping_marks: Optional[List[str]] = None
+    user_id: Optional[str] = "OPUSER"
     items: Optional[List[CreateInvoiceItemRequest]] = None
 
 
@@ -1048,106 +1087,14 @@ def list_pending_delivery_orders(
     List Customer Sales Orders with outstanding balances available for delivery billing (ARM130C - OM1SFL).
     Follows AS/400 ARM130 SF1DSP (lines 2012-2016): APPOM1 == 'Y', STSOM1 == 'A', BO1OM1 > 0.
     """
-    conditions = [
-        "COALESCE(o.\"BO1OM1\", 0) > 0",
-        "(o.\"STSOM1\" IS NULL OR TRIM(o.\"STSOM1\") NOT IN ('I', 'C'))",
-    ]
-    if not include_unapproved:
-        conditions.append("TRIM(o.\"APPOM1\") = 'Y'")
-
-    params: Dict[str, Any] = {"limit": limit}
-
-    if company_code and company_code.strip() and company_code.strip() != "ALL":
-        conditions.append('TRIM(o."CMPOM1") = :cmp')
-        params["cmp"] = company_code.strip()
-
-    if customer_code and customer_code.strip():
-        conditions.append('TRIM(o."CNOOM1") = :cno')
-        params["cno"] = customer_code.strip()
-
-    where_clause = " AND ".join(conditions)
-
-    sql = text(f"""
-        SELECT 
-            o."ORDOM1" AS order_no,
-            o."ODTOM1" AS order_date,
-            o."ETDOM1" AS etd_date,
-            TRIM(o."CMPOM1") AS company_code,
-            TRIM(o."BRNOM1") AS branch_code,
-            TRIM(o."CNOOM1") AS customer_code,
-            COALESCE(NULLIF(TRIM(c."TNMCM1"), ''), s.tnm, TRIM(o."CNOOM1")) AS customer_name,
-            TRIM(o."APPOM1") AS is_approved,
-            COALESCE(o."CRTOM1", 30) AS credit_days,
-            COALESCE(NULLIF(TRIM(o."PTYOM1"), ''), 'C') AS payment_type,
-            COALESCE(NULLIF(TRIM(o."DEPOM1"), ''), '62') AS department_code,
-            COALESCE(NULLIF(TRIM(o."SPROM1"), ''), 'L') AS delivery_method,
-            COALESCE(o."SEQOM1", ot."SEQOT1", 1) AS seq_no,
-            COALESCE(NULLIF(TRIM(o."PRDOM1"), ''), TRIM(ot."PRDOT1")) AS product_code,
-            COALESCE(NULLIF(TRIM(p."TN1PM1"), ''), NULLIF(TRIM(p."EN1PM1"), ''), NULLIF(TRIM(o."PRDOM1"), ''), TRIM(ot."PRDOT1")) AS product_name,
-            COALESCE(NULLIF(TRIM(o."COLOM1"), ''), TRIM(ot."COLOT1"), '') AS color_code,
-            COALESCE(o."QO1OM1", ot."QO1OT1", 0) AS order_qty,
-            COALESCE(o."BO1OM1", 0) AS balance_qty,
-            COALESCE(NULLIF(o."UP1OM1", 0), ot."UP1OT1", 0) AS unit_price,
-            COALESCE(o."PDCOM1", ot."PDCOT1", 0) AS discount_pct,
-            COALESCE(NULLIF(TRIM(o."WHSOM1"), ''), NULLIF(TRIM(ot."WHSOT1"), ''), 'MKS') AS warehouse,
-            COALESCE(NULLIF(TRIM(o."RE1OM1"), ''), TRIM(ot."RE1OT1"), '') AS note
-        FROM iszdta."BIKOM1" o
-        LEFT JOIN iszdta."BIKOT1" ot ON o."ORDOM1" = ot."ORDOT1" AND o."SEQOM1" = ot."SEQOT1"
-        LEFT JOIN iszdta."BIKCM1" c ON TRIM(o."CNOOM1") = TRIM(c."CNOCM1")
-        LEFT JOIN (
-            SELECT DISTINCT ON (TRIM("CNOSV1")) TRIM("CNOSV1") AS cno, TRIM("TNMSV1") AS tnm
-            FROM iszdta."BIKSV1"
-            WHERE "TNMSV1" IS NOT NULL AND TRIM("TNMSV1") != ''
-        ) s ON TRIM(o."CNOOM1") = s.cno
-        LEFT JOIN iszdta."BIKPM1" p ON COALESCE(NULLIF(TRIM(o."PRDOM1"), ''), TRIM(ot."PRDOT1")) = TRIM(p."ITNPM1")
-        WHERE {where_clause}
-        ORDER BY o."ODTOM1" DESC, o."ORDOM1" DESC, o."SEQOM1" ASC
-        LIMIT :limit
-    """)
-
-    rows = db.execute(sql, params).mappings().fetchall()
-    orders_map: Dict[int, Any] = {}
-
-    for r in rows:
-        ord_no = int(r["order_no"])
-        if ord_no not in orders_map:
-            orders_map[ord_no] = {
-                "order_no": ord_no,
-                "order_date": r["order_date"],
-                "order_date_formatted": format_as400_date(r["order_date"]),
-                "etd_date_formatted": format_as400_date(r.get("etd_date") or r["order_date"]),
-                "company_code": r["company_code"] or "99",
-                "branch_code": r["branch_code"] or "00",
-                "customer_code": r["customer_code"],
-                "customer_name": r["customer_name"],
-                "credit_days": int(r["credit_days"] or 30),
-                "payment_type": r["payment_type"] or "C",
-                "department_code": r["department_code"] or "62",
-                "delivery_method": r["delivery_method"] or "L",
-                "warehouse": r["warehouse"] or "MKS",
-                "note": r["note"] or "",
-                "is_approved": r["is_approved"] == "Y",
-                "items": [],
-            }
-        bal = float(r["balance_qty"] or 0)
-        upr = float(r["unit_price"] or 0)
-        disc = float(r["discount_pct"] or 0)
-        orders_map[ord_no]["items"].append({
-            "order_no": ord_no,
-            "seq_no": int(r["seq_no"] or 1),
-            "product_code": r["product_code"] or "",
-            "product_name": r["product_name"] or "",
-            "color_code": r["color_code"] or "",
-            "order_qty": float(r["order_qty"] or 0),
-            "balance_qty": bal,
-            "unit_price": upr,
-            "discount_pct": disc,
-            "warehouse": r["warehouse"] or "MKS",
-            "note": r["note"] or "",
-            "amount": round(bal * upr * (1.0 - disc / 100.0), 2),
-        })
-
-    return list(orders_map.values())
+    return list_arm130_pending_orders(
+        db=db,
+        customer_code=customer_code,
+        company_code=company_code,
+        branch_code=branch_code,
+        include_unapproved=include_unapproved,
+        limit=limit,
+    )
 
 
 # ─── 2. ARM110C / ARM120C: Single Sales Order Details with Items & Deliveries ─
@@ -2848,7 +2795,11 @@ def list_deliveries_and_invoices(
             MAX(TRIM(m2."CNOOM2")) AS customer_code,
             MAX(COALESCE(m2."RNOOM2", 0)) AS ref_order_no,
             MAX(TRIM(m2."FWHOM2")) AS warehouse,
-            SUM(COALESCE(m2."SQ1OM2", 0) * COALESCE(m2."UP1OM2", 0)) AS before_vat,
+            SUM(
+                (COALESCE(m2."SQ1OM2", 0) * COALESCE(m2."UP1OM2", 0) + COALESCE(m2."SQ2OM2", 0) * COALESCE(m2."UP2OM2", 0))
+                * (1.0 - COALESCE(m2."PDCOM2", 0) / 100.0)
+                * COALESCE(NULLIF(m2."CYROM2", 0), 1.0)
+            ) AS before_vat,
             MAX(COALESCE(TRIM(m2."VATOM2"), 'Y')) AS vat_flag
         FROM iszdta."BIKOM2" m2
         WHERE m2."DNOOM2" IS NOT NULL AND COALESCE(m2."RNOOM2", 0) > 0
@@ -2904,12 +2855,25 @@ def list_deliveries_and_invoices(
             om2.customer_code,
             om2.ref_order_no,
             COALESCE(om2.warehouse, 'MKS') AS warehouse,
-            CASE WHEN om2.vat_flag = 'Y' THEN ROUND(om2.before_vat * 1.07, 2) ELSE ROUND(om2.before_vat, 2) END AS total_amount,
-            CASE WHEN om2.vat_flag = 'Y' THEN ROUND(om2.before_vat * 1.07, 2) ELSE ROUND(om2.before_vat, 2) END AS balance_amount,
+            COALESCE(
+                sv_om2.tot_sv1,
+                CASE WHEN om2.vat_flag = 'Y' THEN ROUND(om2.before_vat * 1.07, 2) ELSE ROUND(om2.before_vat, 2) END
+            ) AS total_amount,
+            COALESCE(
+                sv_om2.tot_sv1,
+                CASE WHEN om2.vat_flag = 'Y' THEN ROUND(om2.before_vat * 1.07, 2) ELSE ROUND(om2.before_vat, 2) END
+            ) AS balance_amount,
             'THB' AS currency_code,
             30 AS credit_days,
             '' AS remarks
         FROM om2_docs om2
+        LEFT JOIN LATERAL (
+            SELECT ROUND(COALESCE("AT1SV1", 0) + COALESCE("VAMSV1", 0), 2) AS tot_sv1
+            FROM iszdta."BIKSV1" svx
+            WHERE TRIM(svx."RNOSV1") = '406/' || LPAD(om2.doc_no, 6, '0')
+              AND COALESCE(TRIM(svx."STSSV1"), 'A') != 'I'
+            LIMIT 1
+        ) sv_om2 ON true
         WHERE NOT EXISTS (
             SELECT 1 FROM iszdta."BIKAM1" a2
             WHERE (TRIM(a2."DNOAM1") = om2.doc_no OR LPAD(TRIM(a2."DNOAM1"), 6, '0') = LPAD(om2.doc_no, 6, '0'))
@@ -2931,8 +2895,21 @@ def list_deliveries_and_invoices(
                 AND ABS(r.total_amount - r.balance_amount) < 0.01
                 AND NOT EXISTS (
                     SELECT 1 FROM iszdta."BIKAM2" m2
-                    WHERE TRIM(m2."RDNAM2") = r.doc_no
+                    WHERE (TRIM(m2."RDNAM2") = r.doc_no OR LPAD(TRIM(m2."RDNAM2"), 6, '0') = LPAD(r.doc_no, 6, '0'))
                       AND COALESCE(TRIM(m2."STSAM2"), 'A') != 'I'
+                )
+                AND NOT EXISTS (
+                    SELECT 1 FROM iszdta."BIKSV1" svl
+                    WHERE TRIM(svl."RNOSV1") = '406/' || LPAD(r.doc_no, 6, '0')
+                      AND COALESCE(TRIM(svl."STSSV1"), 'A') != 'I'
+                      AND TRIM(COALESCE(svl."VUPSV1", 'N')) = 'Y'
+                )
+                AND NOT EXISTS (
+                    SELECT 1 FROM iszdta."GSKGT1" glx
+                    WHERE TRIM(glx."DCDGT1") = '406'
+                      AND CAST(glx."DNOGT1" AS TEXT) = REGEXP_REPLACE(r.doc_no, '^0+', '')
+                      AND COALESCE(TRIM(glx."STSGT1"), 'A') != 'I'
+                      AND TRIM(COALESCE(glx."LNKGT1", 'N')) = 'Y'
                 )
             ) AS can_edit
         FROM raw_unified r
@@ -3009,7 +2986,7 @@ def list_deliveries_and_invoices(
         if code == "111":
             item["doc_name"] = "ใบกำกับภาษีขายสด"
         elif code == "112":
-            item["doc_name"] = "ใบส่งของ/ใบกำกับ (อ้าง SO)"
+            item["doc_name"] = "ใบส่งสินค้า"
         elif code == "115":
             item["doc_name"] = "ใบส่งสินค้า"
         elif code == "175":
@@ -3153,7 +3130,7 @@ def get_invoice_details(doc_no: str, db: Session = Depends(get_db)):
         header_row = db.execute(sql_header_m2, {"dno": doc_no.strip()}).mappings().first()
 
     if not header_row:
-        raise HTTPException(status_code=404, detail=f"Invoice / Delivery Note {doc_no} not found")
+        raise HTTPException(status_code=404, detail=f"ไม่พบเอกสารเลขที่ {doc_no}")
 
     header = dict(header_row)
     header["doc_date_formatted"] = format_as400_date(header.get("IDTAM1"))
@@ -3182,7 +3159,7 @@ def get_invoice_details(doc_no: str, db: Session = Depends(get_db)):
     if doc_code == "111":
         header["doc_name"] = "ใบกำกับภาษีขายสด"
     elif doc_code == "112":
-        header["doc_name"] = "ใบส่งของ/ใบกำกับ (อ้างใบสั่งขาย)"
+        header["doc_name"] = "ใบส่งสินค้า"
     elif doc_code == "115":
         header["doc_name"] = "ใบส่งสินค้า"
     elif doc_code == "175":
@@ -3328,7 +3305,7 @@ def get_invoice_details(doc_no: str, db: Session = Depends(get_db)):
     vat_amt = round(subtotal * 0.07, 2) if is_tax_doc else 0.0
     net_total = round(subtotal + vat_amt, 2) if is_tax_doc else subtotal
 
-    return {
+    base_resp = {
         "header": header,
         "items": items,
         "packing": packing_rows,
@@ -3338,6 +3315,9 @@ def get_invoice_details(doc_no: str, db: Session = Depends(get_db)):
         "can_edit": can_edit,
         "can_cancel": can_edit,
     }
+    if doc_code == "112":
+        return enrich_arm130_detail(db, doc_no, base_resp)
+    return base_resp
 
 
 # ─── 5.3 ARM130C & ARM140C: Create New Sales Invoice / Delivery Note ──────────
@@ -3360,6 +3340,38 @@ def create_sales_invoice(req: CreateInvoiceRequest, db: Session = Depends(get_db
         raise HTTPException(status_code=400, detail="กรุณาระบุรหัสลูกค้า")
     if not req.items or len(req.items) == 0:
         raise HTTPException(status_code=400, detail="กรุณาระบุรายการสินค้าอย่างน้อย 1 รายการ")
+
+    if doc_type == "112":
+        idt_ymd = _parse_strict_dmy_to_ymd(req.invoice_date, "วันที่ใบส่งสินค้า")
+        gl_mm, gl_yy = _validate_gl_period(req.gl_period, idt_ymd)
+        customer_geo = _get_arm110_customer_geo(db, req.customer_code)
+        next_nb_num, _, year_val, col_name = _get_next_nb1_number(db, cmp, brn, "112", req.invoice_date, lock_row=True)
+        while (
+            db.execute(
+                text("""
+                    SELECT COUNT(*) FROM (
+                        SELECT 1 FROM iszdta."BIKOM2" WHERE TRIM("DCDOM2") = '112' AND "DNOOM2" = :num
+                        UNION ALL
+                        SELECT 1 FROM iszdta."BIKAM1" WHERE TRIM("DCDAM1") = '112' AND (TRIM("DNOAM1") = :dno OR TRIM("DNOAM1") = :dno_pad)
+                    ) q
+                """),
+                {"num": next_nb_num, "dno": str(next_nb_num), "dno_pad": str(next_nb_num).zfill(6)},
+            ).scalar()
+            or 0
+        ) > 0:
+            next_nb_num += 1
+        res = _write_arm130_records(db, req, next_nb_num, idt_ymd, gl_mm, gl_yy, customer_geo)
+        _update_nb1_number(db, cmp, brn, "112", year_val, col_name, next_nb_num)
+        db.commit()
+        return {
+            "success": True,
+            "message": f"บันทึกใบส่งสินค้าเลขที่ {res['doc_no']} สำเร็จเรียบร้อย",
+            "doc_no": res["doc_no"],
+            "doc_type": "112",
+            "subtotal": res["subtotal"],
+            "vat_amount": res["vat_amount"],
+            "total_amount": res["total_amount"],
+        }
 
     # Allocate document number strictly from BIKNB1
     next_nb_num, _, year_val, col_name = _get_next_nb1_number(db, cmp, brn, doc_type, req.invoice_date)
@@ -3611,6 +3623,13 @@ def update_sales_invoice(doc_no: str, req: UpdateInvoiceRequest, db: Session = D
     Update General Sales Tax Invoice or Delivery Note (ARM130C / ARM140C).
     Strictly blocks editing if document has been paid/settled (BALAM1 != AMTAM1) or cancelled.
     """
+    clean_digits = "".join(filter(str.isdigit, doc_no)) or "0"
+    dno_num_112 = int(clean_digits) if clean_digits.isdigit() else 0
+    om2_112 = db.execute(
+        text('SELECT "CNOOM2", "IDTOM2", "CMPOM2", "BRNOM2", "DEPOM2" FROM iszdta."BIKOM2" WHERE TRIM("DCDOM2") = \'112\' AND "DNOOM2" = :dno LIMIT 1'),
+        {"dno": dno_num_112},
+    ).mappings().first() if dno_num_112 > 0 else None
+
     sql_check = text("""
         SELECT * FROM iszdta."BIKAM1"
         WHERE TRIM("DNOAM1") = :dno OR LPAD(TRIM("DNOAM1"), 6, '0') = LPAD(:dno, 6, '0')
@@ -3618,6 +3637,30 @@ def update_sales_invoice(doc_no: str, req: UpdateInvoiceRequest, db: Session = D
         LIMIT 1
     """)
     existing = db.execute(sql_check, {"dno": doc_no.strip()}).mappings().first()
+
+    if om2_112 or (existing and (existing.get("DCDAM1") or "").strip() == "112"):
+        ok, lock_msg = _check_arm130_editable(db, dno_num_112, doc_no.strip())
+        if not ok:
+            raise HTTPException(status_code=400, detail=lock_msg)
+        if not req.items or len(req.items) == 0:
+            raise HTTPException(status_code=400, detail="กรุณาระบุรายการสินค้าอย่างน้อย 1 รายการ")
+        cno_eff = (req.customer_code or (om2_112["CNOOM2"] if om2_112 else existing["CNOAM1"]) or "").strip()
+        idt_ymd = _parse_strict_dmy_to_ymd(req.invoice_date, "วันที่ใบส่งสินค้า") if req.invoice_date else int((om2_112["IDTOM2"] if om2_112 else existing["IDTAM1"]) or 260101)
+        gl_mm, gl_yy = _validate_gl_period(req.gl_period, idt_ymd)
+        customer_geo = _get_arm110_customer_geo(db, cno_eff)
+        req.customer_code = cno_eff
+        _reverse_arm130_effects(db, dno_num_112, delete_rows=True)
+        res = _write_arm130_records(db, req, dno_num_112, idt_ymd, gl_mm, gl_yy, customer_geo)
+        db.commit()
+        return {
+            "success": True,
+            "message": f"บันทึกการแก้ไขใบส่งสินค้าเลขที่ {res['doc_no']} สำเร็จเรียบร้อย",
+            "doc_no": res["doc_no"],
+            "subtotal": res["subtotal"],
+            "vat_amount": res["vat_amount"],
+            "total_amount": res["total_amount"],
+        }
+
     if not existing:
         raise HTTPException(status_code=404, detail=f"ไม่พบเอกสารเลขที่ {doc_no}")
 
@@ -3815,14 +3858,35 @@ def cancel_sales_invoice(doc_no: str, req: OrderCancelRequest, db: Session = Dep
     clean_dno = "".join(filter(str.isdigit, doc_no)) or "0"
     dno_numeric = int(clean_dno) if clean_dno.isdigit() else 0
 
+    om2_chk = db.execute(
+        text('SELECT "STSOM2" FROM iszdta."BIKOM2" WHERE TRIM("DCDOM2") = \'112\' AND "DNOOM2" = :dno LIMIT 1'),
+        {"dno": dno_numeric},
+    ).mappings().first() if dno_numeric > 0 else None
+
     sql_am1 = text("""
-        SELECT "DNOAM1", "STSAM1", "AMTAM1", "BALAM1", "ORDAM1"
+        SELECT "DCDAM1", "DNOAM1", "STSAM1", "AMTAM1", "BALAM1", "ORDAM1"
         FROM iszdta."BIKAM1"
         WHERE TRIM("DNOAM1") = :dno OR LPAD(TRIM("DNOAM1"), 6, '0') = LPAD(:dno, 6, '0')
         ORDER BY CASE WHEN TRIM("DNOAM1") = :dno THEN 0 ELSE 1 END
         LIMIT 1
     """)
     am1_row = db.execute(sql_am1, {"dno": doc_no.strip()}).mappings().first()
+
+    if om2_chk or (am1_row and (am1_row["DCDAM1"] or "").strip() == "112"):
+        if om2_chk and (om2_chk["STSOM2"] or "A").strip() in ("I", "C"):
+            raise HTTPException(status_code=400, detail=f"เอกสารเลขที่ {str(dno_numeric).zfill(6)} ถูกยกเลิกไปแล้ว")
+        ok, lock_msg = _check_arm130_editable(db, dno_numeric, doc_no.strip())
+        if not ok:
+            raise HTTPException(status_code=400, detail=lock_msg)
+        restored_orders = _reverse_arm130_effects(db, dno_numeric, delete_rows=False)
+        db.commit()
+        so_txt = f" (คืนยอดค้างส่งใบสั่งขาย {', '.join(str(x) for x in restored_orders)})" if restored_orders else ""
+        return {
+            "success": True,
+            "message": f"ยกเลิกใบส่งสินค้าเลขที่ {str(dno_numeric).zfill(6)} เรียบร้อยแล้ว{so_txt}",
+            "doc_no": str(dno_numeric).zfill(6),
+            "restored_orders": restored_orders,
+        }
 
     if am1_row:
         if (am1_row["STSAM1"] or "A").strip() in ("I", "C"):
@@ -3887,6 +3951,25 @@ def cancel_sales_invoice(doc_no: str, req: OrderCancelRequest, db: Session = Dep
         "doc_no": doc_no,
         "restored_orders": restored_orders,
     }
+
+
+@router.post("/invoices/{doc_no}/mark-printed")
+def mark_invoice_printed(doc_no: str, db: Session = Depends(get_db)):
+    """AS/400 ARR130 (L305 MOVE 'Y' PRTST3): Mark Delivery Note / Tax Invoice as printed."""
+    clean_dno = "".join(filter(str.isdigit, doc_no)) or "0"
+    dno_numeric = int(clean_dno) if clean_dno.isdigit() else 0
+    dno_pad = str(dno_numeric).zfill(6)
+    if dno_numeric > 0:
+        db.execute(
+            text('UPDATE iszdta."BIKST3" SET "PRTST3" = \'Y\' WHERE TRIM("DCDST3") = \'112\' AND "DNOST3" = :dno'),
+            {"dno": dno_numeric},
+        )
+        db.execute(
+            text('UPDATE iszdta."BIKSV1" SET "PRTSV1" = \'Y\' WHERE TRIM("RNOSV1") = :rno'),
+            {"rno": f"406/{dno_pad}"},
+        )
+        db.commit()
+    return {"success": True, "doc_no": dno_pad, "is_printed": True}
 
 
 # ─── 5.4.2 ARM150C: Customer Open Tax Invoices for SCRDA2 Allocation ─────────
