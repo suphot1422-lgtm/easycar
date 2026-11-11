@@ -497,11 +497,17 @@ class OrderApprovalRequest(BaseModel):
     note2: Optional[str] = None  # AS400 NT2#4 (max 30)
     note3: Optional[str] = None  # AS400 NT3#4 (max 30)
     notes: Optional[str] = None
+    company_code: Optional[str] = None
+    branch_code: Optional[str] = None
+    fiscal_year: Optional[int] = None
 
 
 class OrderCancelRequest(BaseModel):
     cancelled_by: str = "Admin"
     reason: Optional[str] = None
+    company_code: Optional[str] = None
+    branch_code: Optional[str] = None
+    fiscal_year: Optional[int] = None
 
 
 class BatchProcessRequest(BaseModel):
@@ -2444,7 +2450,10 @@ def get_approval_options(db: Session = Depends(get_db)):
     sql_app = text("""
         SELECT TRIM("CNOCDE") AS code, TRIM("TNMCDE") AS name
         FROM iszdta."BIKCDE"
-        WHERE "CIDCDE" = 'AP' AND "CNOCDE" IS NOT NULL AND TRIM("CNOCDE") != ''
+        WHERE TRIM("CIDCDE") = 'AP'
+          AND TRIM(COALESCE("FMTCDE", '')) = '1'
+          AND "CNOCDE" IS NOT NULL AND TRIM("CNOCDE") != ''
+          AND "TNMCDE" IS NOT NULL AND TRIM("TNMCDE") != ''
         ORDER BY "CNOCDE"
     """)
     approvers = [dict(r) for r in db.execute(sql_app).mappings().fetchall()]
@@ -2452,7 +2461,10 @@ def get_approval_options(db: Session = Depends(get_db)):
     sql_rej = text("""
         SELECT TRIM("CNOCDE") AS code, TRIM("TNMCDE") AS name
         FROM iszdta."BIKCDE"
-        WHERE "CIDCDE" = 'RS' AND "CNOCDE" IS NOT NULL AND TRIM("CNOCDE") != ''
+        WHERE TRIM("CIDCDE") = 'RS'
+          AND TRIM(COALESCE("FMTCDE", '')) = '1'
+          AND "CNOCDE" IS NOT NULL AND TRIM("CNOCDE") != ''
+          AND "TNMCDE" IS NOT NULL AND TRIM("TNMCDE") != ''
         ORDER BY "CNOCDE"
     """)
     reject_reasons = [dict(r) for r in db.execute(sql_rej).mappings().fetchall()]
@@ -2470,27 +2482,68 @@ def approve_sales_order(order_no: int, req: OrderApprovalRequest, db: Session = 
     Approve / Reject Customer Sales Order (ARM120C - SCRN04)
     Follows AS/400 ARM120 line 326: Can only approve if STSOM1 == 'A' and APPOM1 != 'Y'.
     """
-    sql_check = text("""
-        SELECT MAX(TRIM("STSOM1")) AS sts, MAX(TRIM("APPOM1")) AS app
+    where_clauses = ['"ORDOM1" = :ord', 'TRIM(COALESCE("DCDOM1", \'101\')) = \'101\'']
+    q_params: Dict[str, Any] = {"ord": order_no}
+    if req.company_code and req.company_code.strip():
+        where_clauses.append('TRIM("CMPOM1") = :cmp')
+        q_params["cmp"] = req.company_code.strip()[:2]
+    if req.branch_code and req.branch_code.strip():
+        where_clauses.append('TRIM("BRNOM1") = :brn')
+        q_params["brn"] = req.branch_code.strip()[:2]
+    if req.fiscal_year is not None:
+        where_clauses.append('"YAROM1" = :yar')
+        q_params["yar"] = int(req.fiscal_year)
+
+    sql_rows = text(f"""
+        SELECT "YAROM1", TRIM("CMPOM1") AS cmp, TRIM("BRNOM1") AS brn,
+               TRIM(COALESCE("STSOM1", 'A')) AS sts, TRIM(COALESCE("APPOM1", 'N')) AS app
         FROM iszdta."BIKOM1"
-        WHERE "ORDOM1" = :ord
-        GROUP BY "ORDOM1"
+        WHERE {" AND ".join(where_clauses)}
+        ORDER BY "YAROM1" DESC, "SEQOM1" ASC
     """)
-    existing = db.execute(sql_check, {"ord": order_no}).mappings().first()
-    if not existing:
-        raise HTTPException(status_code=404, detail=f"ไม่พบใบคำสั่งซื้อเลขที่ {order_no}")
+    rows = db.execute(sql_rows, q_params).mappings().fetchall()
+    if not rows:
+        raise HTTPException(status_code=404, detail=f"ไม่พบใบคำสั่งซื้อลูกค้าเลขที่ {str(order_no).zfill(6)}")
 
-    if (existing["sts"] or "") in ("I", "C"):
-        raise HTTPException(status_code=400, detail=f"ใบคำสั่งซื้อเลขที่ {order_no} ถูกยกเลิกแล้ว ไม่สามารถอนุมัติได้")
+    yar_val = int(rows[0]["YAROM1"] or 26)
+    cmp_val = rows[0]["cmp"] or "99"
+    brn_val = rows[0]["brn"] or "00"
+    target_rows = [r for r in rows if int(r["YAROM1"] or 26) == yar_val and r["cmp"] == cmp_val and r["brn"] == brn_val]
 
-    is_approved = req.approve_code and req.approve_code.upper() == "Y"
+    if all(r["sts"] in ("I", "C") for r in target_rows):
+        raise HTTPException(status_code=400, detail=f"ใบคำสั่งซื้อลูกค้าเลขที่ {str(order_no).zfill(6)} ถูกยกเลิกแล้ว ไม่สามารถอนุมัติได้")
+
+    if any(r["sts"] == "A" and r["app"] == "Y" for r in target_rows):
+        raise HTTPException(status_code=400, detail=f"ใบคำสั่งซื้อลูกค้าเลขที่ {str(order_no).zfill(6)} ได้รับการอนุมัติไปแล้ว")
+
+    raw_app = (req.approve_code or "").strip().upper()
+    if raw_app not in ("Y", "N"):
+        raise HTTPException(status_code=400, detail="กรุณาระบุผลการอนุมัติ (อนุมัติ หรือ ไม่อนุมัติ)")
+    is_approved = raw_app == "Y"
     app_val = "Y" if is_approved else "N"
-    rej_val = (req.reject_reason[:2] if req.reject_reason else None) if not is_approved else None
-    n1 = req.note1[:30] if req.note1 else (req.notes[:30] if req.notes else None)
-    n2 = req.note2[:30] if req.note2 else None
-    n3 = req.note3[:30] if req.note3 else None
-    usr = (req.approved_by or "Admin")[:10]
+    raw_rej = (req.reject_reason or "").strip()
+    if is_approved and raw_rej:
+        raise HTTPException(status_code=400, detail="กรณีอนุมัติคำสั่งซื้อ ไม่ต้องระบุรหัสเหตุผลไม่อนุมัติ")
+    if not is_approved and not raw_rej:
+        raise HTTPException(status_code=400, detail="กรุณาเลือกเหตุผลไม่อนุมัติ")
+    rej_val = raw_rej[:2] if not is_approved else None
+    n1 = req.note1.strip()[:30] if req.note1 and req.note1.strip() else (req.notes.strip()[:30] if req.notes and req.notes.strip() else None)
+    n2 = req.note2.strip()[:30] if req.note2 and req.note2.strip() else None
+    n3 = req.note3.strip()[:30] if req.note3 and req.note3.strip() else None
+    usr = (req.approved_by or "Admin").strip()[:10]
 
+    upd_params = {
+        "yar": yar_val,
+        "cmp": cmp_val,
+        "brn": brn_val,
+        "ord": order_no,
+        "app_val": app_val,
+        "reject_reason": rej_val,
+        "note1": n1,
+        "note2": n2,
+        "note3": n3,
+        "user": usr,
+    }
     db.execute(text("""
         UPDATE iszdta."BIKOM1"
         SET "APPOM1" = :app_val,
@@ -2499,16 +2552,9 @@ def approve_sales_order(order_no: int, req: OrderApprovalRequest, db: Session = 
             "NT2OM1" = :note2,
             "NT3OM1" = :note3,
             "USROM1" = :user
-        WHERE "ORDOM1" = :ord
-    """), {
-        "ord": order_no,
-        "app_val": app_val,
-        "reject_reason": rej_val,
-        "note1": n1,
-        "note2": n2,
-        "note3": n3,
-        "user": usr,
-    })
+        WHERE "YAROM1" = :yar AND TRIM("CMPOM1") = :cmp AND TRIM("BRNOM1") = :brn
+          AND TRIM(COALESCE("DCDOM1", '101')) = '101' AND "ORDOM1" = :ord
+    """), upd_params)
 
     db.execute(text("""
         UPDATE iszdta."BIKOT1"
@@ -2518,16 +2564,9 @@ def approve_sales_order(order_no: int, req: OrderApprovalRequest, db: Session = 
             "NT2OT1" = :note2,
             "NT3OT1" = :note3,
             "USROT1" = :user
-        WHERE "ORDOT1" = :ord
-    """), {
-        "ord": order_no,
-        "app_val": app_val,
-        "reject_reason": rej_val,
-        "note1": n1,
-        "note2": n2,
-        "note3": n3,
-        "user": usr,
-    })
+        WHERE "YAROT1" = :yar AND TRIM("CMPOT1") = :cmp AND TRIM("BRNOT1") = :brn
+          AND TRIM(COALESCE("DCDOT1", '101')) = '101' AND "ORDOT1" = :ord
+    """), upd_params)
     db.commit()
 
     return {
@@ -2540,21 +2579,43 @@ def approve_sales_order(order_no: int, req: OrderApprovalRequest, db: Session = 
 
 # ─── 3.2 ARM120C: Reprint Customer Sales Order (OM1FLG - F2) ─────────────────
 @router.post("/orders/{order_no}/reprint")
-def reprint_sales_order(order_no: int, db: Session = Depends(get_db)):
+def reprint_sales_order(
+    order_no: int,
+    company_code: Optional[str] = Query(None),
+    branch_code: Optional[str] = Query(None),
+    fiscal_year: Optional[int] = Query(None),
+    db: Session = Depends(get_db),
+):
     """
     Set PRTOM1 = 'N' to flag Customer Sales Order for Reprint (AS/400 ARM120 OM1FLG line 1194).
     """
-    cnt = db.execute(text('SELECT COUNT(*) FROM iszdta."BIKOM1" WHERE "ORDOM1" = :ord'), {"ord": order_no}).scalar() or 0
-    if cnt == 0:
-        raise HTTPException(status_code=404, detail=f"ไม่พบใบคำสั่งซื้อเลขที่ {order_no}")
+    where_clauses = ['"ORDOM1" = :ord', 'TRIM(COALESCE("DCDOM1", \'101\')) = \'101\'']
+    q_params: Dict[str, Any] = {"ord": order_no}
+    if company_code and company_code.strip():
+        where_clauses.append('TRIM("CMPOM1") = :cmp')
+        q_params["cmp"] = company_code.strip()[:2]
+    if branch_code and branch_code.strip():
+        where_clauses.append('TRIM("BRNOM1") = :brn')
+        q_params["brn"] = branch_code.strip()[:2]
+    if fiscal_year is not None:
+        where_clauses.append('"YAROM1" = :yar')
+        q_params["yar"] = int(fiscal_year)
 
-    db.execute(text('UPDATE iszdta."BIKOM1" SET "PRTOM1" = \'N\' WHERE "ORDOM1" = :ord'), {"ord": order_no})
-    db.execute(text('UPDATE iszdta."BIKOT1" SET "PRTOT1" = \'N\' WHERE "ORDOT1" = :ord'), {"ord": order_no})
+    rows = db.execute(
+        text(f'SELECT "YAROM1", TRIM("CMPOM1") AS cmp, TRIM("BRNOM1") AS brn FROM iszdta."BIKOM1" WHERE {" AND ".join(where_clauses)} ORDER BY "YAROM1" DESC LIMIT 1'),
+        q_params,
+    ).mappings().first()
+    if not rows:
+        raise HTTPException(status_code=404, detail=f"ไม่พบใบคำสั่งซื้อลูกค้าเลขที่ {str(order_no).zfill(6)}")
+
+    upd_key = {"yar": int(rows["YAROM1"] or 26), "cmp": rows["cmp"] or "99", "brn": rows["brn"] or "00", "ord": order_no}
+    db.execute(text('UPDATE iszdta."BIKOM1" SET "PRTOM1" = \'N\' WHERE "YAROM1" = :yar AND TRIM("CMPOM1") = :cmp AND TRIM("BRNOM1") = :brn AND TRIM(COALESCE("DCDOM1", \'101\')) = \'101\' AND "ORDOM1" = :ord AND TRIM(COALESCE("STSOM1", \'A\')) = \'A\''), upd_key)
+    db.execute(text('UPDATE iszdta."BIKOT1" SET "PRTOT1" = \'N\' WHERE "YAROT1" = :yar AND TRIM("CMPOT1") = :cmp AND TRIM("BRNOT1") = :brn AND TRIM(COALESCE("DCDOT1", \'101\')) = \'101\' AND "ORDOT1" = :ord AND TRIM(COALESCE("STSOT1", \'A\')) = \'A\''), upd_key)
     db.commit()
 
     return {
         "success": True,
-        "message": f"ตั้งสถานะพิมพ์ซ้ำ (PRTOM1='N') สำหรับใบคำสั่งซื้อเลขที่ {order_no} เรียบร้อยแล้ว",
+        "message": f"ตั้งสถานะพิมพ์ซ้ำสำหรับใบคำสั่งซื้อลูกค้าเลขที่ {str(order_no).zfill(6)} เรียบร้อยแล้ว",
         "order_no": order_no,
     }
 
@@ -2566,60 +2627,87 @@ def cancel_sales_order(order_no: int, req: OrderCancelRequest, db: Session = Dep
     Cancel Customer Sales Order (ARM120C - FLGOM1 line 1240).
     Strictly verifies that no delivery has occurred (BO1OM1 == QO1OM1 and no active BIKOM2).
     """
-    sql_check = text("""
-        SELECT 
-            MAX(TRIM("STSOM1")) AS sts,
-            SUM(COALESCE("QO1OM1", 0)) AS sum_qo1,
-            SUM(COALESCE("BO1OM1", 0)) AS sum_bo1
+    where_clauses = ['"ORDOM1" = :ord', 'TRIM(COALESCE("DCDOM1", \'101\')) = \'101\'']
+    q_params: Dict[str, Any] = {"ord": order_no}
+    if req.company_code and req.company_code.strip():
+        where_clauses.append('TRIM("CMPOM1") = :cmp')
+        q_params["cmp"] = req.company_code.strip()[:2]
+    if req.branch_code and req.branch_code.strip():
+        where_clauses.append('TRIM("BRNOM1") = :brn')
+        q_params["brn"] = req.branch_code.strip()[:2]
+    if req.fiscal_year is not None:
+        where_clauses.append('"YAROM1" = :yar')
+        q_params["yar"] = int(req.fiscal_year)
+
+    rows = db.execute(text(f"""
+        SELECT
+            "YAROM1", TRIM("CMPOM1") AS cmp, TRIM("BRNOM1") AS brn,
+            TRIM(COALESCE("STSOM1", 'A')) AS sts,
+            COALESCE("QO1OM1", 0) AS qo1, COALESCE("BO1OM1", 0) AS bo1,
+            COALESCE("QO2OM1", 0) AS qo2, COALESCE("BO2OM1", 0) AS bo2
         FROM iszdta."BIKOM1"
-        WHERE "ORDOM1" = :ord
-        GROUP BY "ORDOM1"
-    """)
-    existing = db.execute(sql_check, {"ord": order_no}).mappings().first()
-    if not existing:
-        raise HTTPException(status_code=404, detail=f"ไม่พบใบคำสั่งซื้อเลขที่ {order_no}")
+        WHERE {" AND ".join(where_clauses)}
+        ORDER BY "YAROM1" DESC, "SEQOM1" ASC
+    """), q_params).mappings().fetchall()
+    if not rows:
+        raise HTTPException(status_code=404, detail=f"ไม่พบใบคำสั่งซื้อลูกค้าเลขที่ {str(order_no).zfill(6)}")
 
-    if (existing["sts"] or "") in ("I", "C"):
-        raise HTTPException(status_code=400, detail=f"ใบคำสั่งซื้อเลขที่ {order_no} ถูกยกเลิกไปแล้ว")
+    yar_val = int(rows[0]["YAROM1"] or 26)
+    cmp_val = rows[0]["cmp"] or "99"
+    brn_val = rows[0]["brn"] or "00"
+    target_rows = [r for r in rows if int(r["YAROM1"] or 26) == yar_val and r["cmp"] == cmp_val and r["brn"] == brn_val]
 
-    sum_qo1 = float(existing["sum_qo1"] or 0)
-    sum_bo1 = float(existing["sum_bo1"] or 0)
-    if sum_qo1 > 0 and sum_bo1 < sum_qo1:
+    if all(r["sts"] in ("I", "C") for r in target_rows):
+        raise HTTPException(status_code=400, detail=f"ใบคำสั่งซื้อลูกค้าเลขที่ {str(order_no).zfill(6)} ถูกยกเลิกไปแล้ว")
+
+    has_shipped = any(
+        r["sts"] == "A" and (float(r["qo1"] or 0) != float(r["bo1"] or 0) or float(r["qo2"] or 0) != float(r["bo2"] or 0))
+        for r in target_rows
+    )
+    deliv_cnt = db.execute(
+        text('SELECT COUNT(*) FROM iszdta."BIKOM2" WHERE "RNOOM2" = :ord AND ("STSOM2" IS NULL OR TRIM("STSOM2") != \'I\')'),
+        {"ord": order_no},
+    ).scalar() or 0
+    if has_shipped or deliv_cnt > 0:
         raise HTTPException(
             status_code=400,
-            detail=f"ไม่สามารถยกเลิกใบคำสั่งซื้อเลขที่ {order_no} ได้ เนื่องจากมีการส่งของ/ออกใบกำกับภาษีไปแล้ว",
+            detail=f"ไม่สามารถยกเลิกใบคำสั่งซื้อลูกค้าเลขที่ {str(order_no).zfill(6)} ได้ เนื่องจากมีการส่งของหรือออกใบกำกับภาษีไปแล้ว",
         )
+
+    cancel_note = req.reason.strip()[:30] if req.reason and req.reason.strip() else None
+    upd_params = {
+        "yar": yar_val,
+        "cmp": cmp_val,
+        "brn": brn_val,
+        "ord": order_no,
+        "cancel_note": cancel_note,
+        "user": (req.cancelled_by or "Admin").strip()[:10],
+    }
 
     db.execute(text("""
         UPDATE iszdta."BIKOM1"
         SET "STSOM1" = 'I',
-            "APPOM1" = 'N',
-            "REJOM1" = :reason,
+            "NT1OM1" = COALESCE(:cancel_note, "NT1OM1"),
             "USROM1" = :user
-        WHERE "ORDOM1" = :ord
-    """), {
-        "ord": order_no,
-        "reason": req.reason[:2] if req.reason else None,
-        "user": (req.cancelled_by or "Admin")[:10],
-    })
+        WHERE "YAROM1" = :yar AND TRIM("CMPOM1") = :cmp AND TRIM("BRNOM1") = :brn
+          AND TRIM(COALESCE("DCDOM1", '101')) = '101' AND "ORDOM1" = :ord
+          AND TRIM(COALESCE("STSOM1", 'A')) = 'A'
+    """), upd_params)
 
     db.execute(text("""
         UPDATE iszdta."BIKOT1"
         SET "STSOT1" = 'I',
-            "APPOT1" = 'N',
-            "REJOT1" = :reason,
+            "NT1OT1" = COALESCE(:cancel_note, "NT1OT1"),
             "USROT1" = :user
-        WHERE "ORDOT1" = :ord
-    """), {
-        "ord": order_no,
-        "reason": req.reason[:2] if req.reason else None,
-        "user": (req.cancelled_by or "Admin")[:10],
-    })
+        WHERE "YAROT1" = :yar AND TRIM("CMPOT1") = :cmp AND TRIM("BRNOT1") = :brn
+          AND TRIM(COALESCE("DCDOT1", '101')) = '101' AND "ORDOT1" = :ord
+          AND TRIM(COALESCE("STSOT1", 'A')) = 'A'
+    """), upd_params)
     db.commit()
 
     return {
         "success": True,
-        "message": f"ยกเลิกใบคำสั่งซื้อเลขที่ {order_no} เรียบร้อยแล้ว",
+        "message": f"ยกเลิกใบคำสั่งซื้อลูกค้าเลขที่ {str(order_no).zfill(6)} เรียบร้อยแล้ว",
         "order_no": order_no,
         "status": "CANCELLED",
     }
