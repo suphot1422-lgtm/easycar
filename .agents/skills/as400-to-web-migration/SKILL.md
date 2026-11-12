@@ -223,13 +223,17 @@ graph TD
 
 ---
 
-## ⚡ 8. มาตรฐานการแก้ไขไฟล์ขนาดใหญ่และป้องกัน Stream Timeout / Context Bloat (Surgical Micro-Edit & Anti-Timeout Protocol)
+## ⚡ 8. มาตรฐานการแยกไฟล์ย่อยและป้องกัน Stream Timeout / Context Bloat 100% (Modular File-Split, Micro-Edit & Live Deploy Protocol)
 
-สำหรับไฟล์ขนาดใหญ่ในโปรเจ็ค (เช่น `page.tsx` ยาว 1,500–4,000+ บรรทัด หรือ Router `billing.py` / `ap.py` ยาวหลายพันบรรทัด) ห้ามส่งคำสั่งแก้ไขก้อนใหญ่รวดเดียวจนเกิด `http2: timeout awaiting response headers` หรือ Stream Interrupted เด็ดขาด ให้ปฏิบัติตามกฎเหล็กนี้เสมอ:
+ห้ามส่งคำสั่งเขียนหรือแก้ไขโค้ดก้อนใหญ่รวดเดียวจนเกิด `Stream Interrupted` หรือ `http2: timeout` เด็ดขาด ให้ปฏิบัติตามกฎเหล็กนี้เสมอทุกโปรแกรม:
 
-1. **ห้ามส่ง `edit_file` ก้อนใหญ่เกิน 60–80 บรรทัดต่อครั้ง**:
-   - เมื่อต้องแก้ไขหลายจุดในไฟล์ใหญ่ ให้ใช้วิธี **Surgical Micro-Edits** (ซอย `edit_file` เป็นจุดย่อยๆ จุดละ 5–40 บรรทัด สามารถส่งขนานกันหลายคำสั่งในรอบเดียวได้) เพื่อให้ Payload เล็กและทำงานเสร็จภายใน 1–3 วินาที
-2. **กรณีต้องเขียนทับทั้งไฟล์หรือปรับโครงสร้างใหญ่หลายร้อยบรรทัด**:
-   - ห้ามยัดโค้ดหลายพันบรรทัดลงใน `edit_file` ก้อนเดียว ให้แบ่งเขียนทีละส่วนย่อย หรือใช้สคริปต์ Python เฉพาะกิจในโฟลเดอร์ `scratch/` อัปเดตส่วนที่ต้องการแล้วรัน `npx tsc --noEmit` / `py_compile` ตรวจทันที
-3. **ป้องกัน Context Bloat เมื่อสแกนโค้ด AS/400 ยาวๆ**:
-   - ใช้ `invoke_subagent` (`research`) แยกไปอ่านและสรุปพิมพ์เขียว 5 ส่วน (`inspect_as400_program.py`) ใน Context แยกต่างหาก แล้วส่งกลับมาเฉพาะรายงานสรุป เพื่อให้ห้องสนทนาหลักเบาและตอบสนองรวดเร็วเสมอ
+1. **แยกไฟล์โมดูลย่อยเสมอ (ห้ามปั้นไฟล์เดี่ยวยาวหลายพันบรรทัด)**:
+   - **ฝั่ง Backend**: สร้างไฟล์ `<program_lower>_service.py` (เช่น `arm140_service.py`) เก็บ Logic อ่าน/ตรวจสอบ/บันทึก/แก้ไข/ยกเลิก แล้วเชื่อมเข้า Router หลักด้วย **Surgical Micro-Edits** (`edit_file` **ห้ามเกิน 35–40 บรรทัดต่อคำสั่งเด็ดขาด**)
+   - **ฝั่ง Frontend**: แยกไฟล์ในโฟลเดอร์หน้านั้นเป็น `types.ts`, `<Prog>HeaderCard.tsx`, `<Prog>DetailTabs.tsx`, `<Prog>Modals.tsx`, `<Prog>PrintModal.tsx`, และ `page.tsx`
+2. **จำกัดขนาด `write_file` ไม่เกิน 180 บรรทัดต่อคำสั่งเด็ดขาด**:
+   - หากไฟล์ยาวเกิน 180 บรรทัด ต้องเขียนส่วนแรกด้วย `Overwrite: true` (<= 180 บรรทัด) แล้วเขียนต่อท้ายด้วย `Append: true` ครั้งละไม่เกิน 180 บรรทัดเสมอ
+3. **อ่านครบทั้งโปรแกรมหลัก + โปรแกรมพิมพ์เอกสารคู่กัน (`ARR*` / `APR*` / `ICR*`)**:
+   - ใช้ `python3 scripts/inspect_as400_program.py <CODE> --toc`, `--dspf`, `--group 1..5 [--chunk N]` จนครบ 100% ทุก Subroutine (หรือแตก `research` Subagent ไปอ่านสรุปกลับมา) และอ่านไฟล์พิมพ์เอกสารคู่กันเสมอ
+4. **ทดสอบ Local + Deploy Coolify จริงก่อนจบงาน**:
+   - รัน `python3 -m py_compile`, ทดสอบด้วย `/Users/saewin/anaconda3/bin/python` (`FastAPI TestClient` พร้อมลบข้อมูลทดสอบและคืนค่า `BIKNB1`), และรัน `cd frontend && npx tsc --noEmit` (0 Error)
+   - Push ขึ้น `main` แล้วสั่ง Deploy บน Coolify (`72.61.148.36`, App UUID `hc8o8080s0ww084k4wgws00w`) ใช้ `schedule` รอจน `finished` แล้วตรวจ `docker ps` และ `curl` ยืนยันบน `https://opensoft.aimar.cloud` จริงเสมอ
