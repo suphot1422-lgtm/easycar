@@ -1,0 +1,723 @@
+"use client"
+
+import React from "react"
+import { Calculator, Plus, RefreshCw, RotateCcw, Search, Trash2 } from "lucide-react"
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { Badge } from "@/components/ui/badge"
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table"
+import { AS400AmountInput } from "@/components/ui/as400-amount-input"
+import { cn, formatCurrency, thaiBahtText } from "@/lib/utils"
+import {
+  Arm150GlEntry,
+  Arm150LineItem,
+  Arm150LookupKind,
+  Arm150SettlementLine,
+  Arm150TabKey,
+  Arm150VatEntry,
+  LOCKED_INPUT_CLS,
+} from "./types"
+
+interface Arm150DetailTabsProps {
+  activeTab: Arm150TabKey
+  setActiveTab: (tab: Arm150TabKey) => void
+  isReadOnly: boolean
+  docGroup: string
+  docAction: string
+  vatFlag: string
+  vatRate: number
+  vatCalcType: string
+  originalInvoiceTotal: number
+
+  items: Arm150LineItem[]
+  onAddLine: () => void
+  onRemoveLine: (idx: number) => void
+  onUpdateLine: (idx: number, patch: Partial<Arm150LineItem>) => void
+  onOpenLineLookup: (idx: number, kind: Arm150LookupKind) => void
+
+  settlements: Arm150SettlementLine[]
+  loadingSettlements: boolean
+  onReloadSettlements: () => void
+  onAutoAllocateSettlements: () => void
+  onClearSettlements: () => void
+  onUpdateSettlementAmount: (idx: number, val: number) => void
+  onUpdateSettlementNarration: (idx: number, val: string) => void
+
+  beforeVat: number
+  vatAmount: number
+  totalAmount: number
+  allocatedAmount: number
+  unallocatedAmount: number
+
+  vatEntry: Arm150VatEntry | null
+  glEntries: Arm150GlEntry[]
+}
+
+export function Arm150DetailTabs(props: Arm150DetailTabsProps) {
+  const {
+    activeTab,
+    setActiveTab,
+    isReadOnly,
+    docGroup,
+    docAction,
+    vatFlag,
+    vatRate,
+    vatCalcType,
+    originalInvoiceTotal,
+    items,
+    onAddLine,
+    onRemoveLine,
+    onUpdateLine,
+    onOpenLineLookup,
+    settlements,
+    loadingSettlements,
+    onReloadSettlements,
+    onAutoAllocateSettlements,
+    onClearSettlements,
+    onUpdateSettlementAmount,
+    onUpdateSettlementNarration,
+    beforeVat,
+    vatAmount,
+    totalAmount,
+    allocatedAmount,
+    unallocatedAmount,
+    vatEntry,
+    glEntries,
+  } = props
+
+  const isCn = docGroup === "15"
+  const correctValue =
+    originalInvoiceTotal > 0
+      ? isCn
+        ? Math.max(0, originalInvoiceTotal - beforeVat)
+        : originalInvoiceTotal + beforeVat
+      : 0
+
+  return (
+    <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm overflow-hidden">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-900/70 px-3.5 py-2">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => setActiveTab("ITEMS")}
+            className={cn(
+              "rounded-lg px-3 py-1.5 text-xs font-bold transition-colors",
+              activeTab === "ITEMS"
+                ? "bg-rose-600 text-white shadow-sm"
+                : "bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:bg-slate-100"
+            )}
+          >
+            2. รายการสินค้าและปรับปรุง ({items.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab("SETTLEMENTS")}
+            className={cn(
+              "rounded-lg px-3 py-1.5 text-xs font-bold transition-colors",
+              activeTab === "SETTLEMENTS"
+                ? "bg-rose-600 text-white shadow-sm"
+                : "bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:bg-slate-100"
+            )}
+          >
+            3. ตัดยอดใบกำกับลูกหนี้คงค้าง ({settlements.filter((s) => s.allocated_amount > 0).length}/{settlements.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab("ACCOUNTING")}
+            className={cn(
+              "rounded-lg px-3 py-1.5 text-xs font-bold transition-colors",
+              activeTab === "ACCOUNTING"
+                ? "bg-rose-600 text-white shadow-sm"
+                : "bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:bg-slate-100"
+            )}
+          >
+            4. ทะเบียนภาษีขายและการลงบัญชี
+          </button>
+        </div>
+
+        <div className="flex items-center gap-3 text-xs">
+          <span className="text-slate-500">
+            การเคลื่อนไหวสต็อก:{" "}
+            <strong className="text-slate-800 dark:text-slate-100">
+              {docAction === "1"
+                ? "ไม่ปรับยอดคงคลัง (ปรับเฉพาะราคา)"
+                : isCn
+                  ? "รับคืนเข้าคลังสินค้า"
+                  : "ตัดจ่ายออกจากคลังสินค้า"}
+            </strong>
+          </span>
+        </div>
+      </div>
+
+      {activeTab === "ITEMS" && (
+        <div className="p-3 space-y-3">
+          {!isReadOnly && (
+            <div className="flex items-center justify-between">
+              <div className="text-xs text-slate-600 dark:text-slate-400">
+                ระบุรหัสสินค้า จำนวน ราคา หรือจำนวนเงินตามรายการปรับปรุง (คลิกปุ่มรหัสหรือชื่อเพื่อค้นหาสินค้าและสี)
+              </div>
+              <Button
+                type="button"
+                size="sm"
+                onClick={onAddLine}
+                className="h-8 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold"
+              >
+                <Plus className="w-3.5 h-3.5 mr-1" />
+                เพิ่มรายการสินค้า
+              </Button>
+            </div>
+          )}
+
+          <div className="overflow-x-auto rounded-lg border border-slate-200 dark:border-slate-800">
+            <Table>
+              <TableHeader className="bg-slate-50 dark:bg-slate-800/80">
+                <TableRow>
+                  <TableHead className="w-10 text-center text-xs font-bold">#</TableHead>
+                  <TableHead className="w-20 text-center text-xs font-bold">สถานะ</TableHead>
+                  <TableHead className="min-w-[175px] text-xs font-bold">รหัสสินค้า</TableHead>
+                  <TableHead className="min-w-[190px] text-xs font-bold">รายละเอียดรายการ</TableHead>
+                  <TableHead className="min-w-[125px] text-xs font-bold">รหัสสี</TableHead>
+                  <TableHead className="w-24 text-right text-xs font-bold">จำนวนใหญ่</TableHead>
+                  <TableHead className="w-20 text-right text-xs font-bold">จำนวนย่อย</TableHead>
+                  <TableHead className="w-28 text-right text-xs font-bold">ราคา/หน่วยใหญ่</TableHead>
+                  <TableHead className="w-20 text-right text-xs font-bold">ส่วนลด %</TableHead>
+                  <TableHead className="w-32 text-right text-xs font-bold">จำนวนเงิน</TableHead>
+                  <TableHead className="w-28 text-xs font-bold">ใบกำกับเดิม</TableHead>
+                  <TableHead className="w-24 text-xs font-bold">วันที่เดิม</TableHead>
+                  {!isReadOnly && <TableHead className="w-12 text-center text-xs font-bold">ลบ</TableHead>}
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {items.map((ln, idx) => (
+                  <TableRow key={idx} className={cn(ln.status === "I" && "opacity-60 bg-rose-50/30")}>
+                    <TableCell className="text-center text-xs font-mono font-bold">{idx + 1}</TableCell>
+                    <TableCell className="text-center">
+                      {isReadOnly ? (
+                        <Badge
+                          variant="outline"
+                          className={cn(
+                            "text-[10px] font-bold",
+                            ln.status === "I"
+                              ? "border-red-300 bg-red-50 text-red-700"
+                              : "border-emerald-300 bg-emerald-50 text-emerald-700"
+                          )}
+                        >
+                          {ln.status === "I" ? "ยกเลิก" : "ปกติ"}
+                        </Badge>
+                      ) : (
+                        <select
+                          value={ln.status}
+                          onChange={(e) => onUpdateLine(idx, { status: e.target.value as "A" | "I" })}
+                          className="h-7 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-1.5 text-[11px] font-semibold"
+                        >
+                          <option value="A">ปกติ</option>
+                          <option value="I">ยกเลิก</option>
+                        </select>
+                      )}
+                    </TableCell>
+                    <TableCell>
+                      <div className="flex items-center gap-1">
+                        <Input
+                          value={ln.product_code}
+                          disabled={isReadOnly}
+                          onChange={(e) => onUpdateLine(idx, { product_code: e.target.value })}
+                          className={cn("h-7 text-xs font-mono", isReadOnly && LOCKED_INPUT_CLS)}
+                        />
+                        {!isReadOnly && (
+                          <>
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              title="ค้นหาตามรหัสสินค้า"
+                              onClick={() => onOpenLineLookup(idx, "PRODUCT_CODE")}
+                              className="h-7 px-1.5 shrink-0 text-[10px]"
+                            >
+                              รหัส
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              title="ค้นหาตามชื่อสินค้า"
+                              onClick={() => onOpenLineLookup(idx, "PRODUCT_NAME")}
+                              className="h-7 px-1.5 shrink-0 text-[10px]"
+                            >
+                              ชื่อ
+                            </Button>
+                          </>
+                        )}
+                      </div>
+                    </TableCell>
+                    <TableCell>
+                      <Input
+                        value={ln.description}
+                        maxLength={40}
+                        disabled={isReadOnly}
+                        onChange={(e) => onUpdateLine(idx, { description: e.target.value })}
+                        className={cn("h-7 text-xs", isReadOnly && LOCKED_INPUT_CLS)}
+                      />
+                    </TableCell>
+                    <TableCell>
+                      <div className="flex items-center gap-1">
+                        <Input
+                          value={ln.color_code}
+                          maxLength={4}
+                          disabled={isReadOnly}
+                          onChange={(e) => onUpdateLine(idx, { color_code: e.target.value })}
+                          className={cn("h-7 text-xs font-mono w-16", isReadOnly && LOCKED_INPUT_CLS)}
+                        />
+                        {!isReadOnly && (
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() => onOpenLineLookup(idx, "COLOR_CODE")}
+                            className="h-7 px-1.5 shrink-0"
+                          >
+                            <Search className="w-3 h-3" />
+                          </Button>
+                        )}
+                      </div>
+                    </TableCell>
+                    <TableCell>
+                      <div className="flex items-center gap-1">
+                        <Input
+                          type="number"
+                          step="1"
+                          value={ln.qty_major}
+                          disabled={isReadOnly}
+                          onFocus={(e) => e.target.select()}
+                          onChange={(e) => onUpdateLine(idx, { qty_major: parseFloat(e.target.value) || 0 })}
+                          className={cn("h-7 text-xs text-right font-mono", isReadOnly && LOCKED_INPUT_CLS)}
+                        />
+                        {ln.unit_major && <span className="text-[10px] text-slate-500 shrink-0">{ln.unit_major}</span>}
+                      </div>
+                    </TableCell>
+                    <TableCell>
+                      <Input
+                        type="number"
+                        step="1"
+                        value={ln.qty_minor}
+                        disabled={isReadOnly}
+                        onFocus={(e) => e.target.select()}
+                        onChange={(e) => onUpdateLine(idx, { qty_minor: parseFloat(e.target.value) || 0 })}
+                        className={cn("h-7 text-xs text-right font-mono", isReadOnly && LOCKED_INPUT_CLS)}
+                      />
+                    </TableCell>
+                    <TableCell>
+                      <AS400AmountInput
+                        value={ln.unit_price_major}
+                        disabled={isReadOnly}
+                        onChange={(val) => onUpdateLine(idx, { unit_price_major: val })}
+                        className={cn("h-7 text-xs", isReadOnly && LOCKED_INPUT_CLS)}
+                      />
+                    </TableCell>
+                    <TableCell>
+                      <Input
+                        type="number"
+                        step="0.1"
+                        value={ln.discount_pct}
+                        disabled={isReadOnly}
+                        onFocus={(e) => e.target.select()}
+                        onChange={(e) => onUpdateLine(idx, { discount_pct: parseFloat(e.target.value) || 0 })}
+                        className={cn("h-7 text-xs text-right font-mono", isReadOnly && LOCKED_INPUT_CLS)}
+                      />
+                    </TableCell>
+                    <TableCell>
+                      <AS400AmountInput
+                        value={ln.amount}
+                        disabled={isReadOnly}
+                        onChange={(val) => onUpdateLine(idx, { amount: val })}
+                        className={cn("h-7 text-xs font-bold", isReadOnly && LOCKED_INPUT_CLS)}
+                      />
+                    </TableCell>
+                    <TableCell>
+                      <Input
+                        value={ln.ref_invoice_no}
+                        maxLength={30}
+                        disabled={isReadOnly}
+                        onChange={(e) => onUpdateLine(idx, { ref_invoice_no: e.target.value })}
+                        className={cn("h-7 text-xs font-mono", isReadOnly && LOCKED_INPUT_CLS)}
+                      />
+                    </TableCell>
+                    <TableCell>
+                      <Input
+                        value={ln.ref_invoice_date}
+                        maxLength={10}
+                        disabled={isReadOnly}
+                        onChange={(e) => onUpdateLine(idx, { ref_invoice_date: e.target.value })}
+                        className={cn("h-7 text-xs font-mono text-center", isReadOnly && LOCKED_INPUT_CLS)}
+                      />
+                    </TableCell>
+                    {!isReadOnly && (
+                      <TableCell className="text-center">
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          disabled={items.length <= 1}
+                          onClick={() => onRemoveLine(idx)}
+                          className="h-7 w-7 p-0 text-rose-600 hover:bg-rose-50"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </Button>
+                      </TableCell>
+                    )}
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
+
+          {/* กล่องสรุปยอดมูลค่าตามใบกำกับเดิม มูลค่าที่ถูกต้อง ผลต่าง และภาษีมูลค่าเพิ่ม */}
+          <div className="grid grid-cols-1 md:grid-cols-12 gap-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/40 p-3">
+            <div className="md:col-span-6 flex flex-col justify-between">
+              <div className="text-xs text-slate-500">จำนวนเงินรวมทั้งสิ้น (ตัวอักษร)</div>
+              <div className="mt-1 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 px-3 py-2 text-xs font-bold text-slate-800 dark:text-slate-100">
+                {totalAmount > 0 ? `(${thaiBahtText(totalAmount)})` : "(ศูนย์บาทถ้วน)"}
+              </div>
+              <div className="mt-2 flex items-center justify-between text-xs text-slate-600 dark:text-slate-400">
+                <span>
+                  วิธีคำนวณภาษี: {vatFlag === "Y" ? (vatCalcType === "I" ? `รวมใน (${vatRate}%)` : `แยกนอก (${vatRate}%)`) : "ไม่คิดภาษี"}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab("SETTLEMENTS")}
+                  className="font-bold text-rose-600 hover:underline"
+                >
+                  ไปขั้นตอนตัดยอดใบกำกับลูกหนี้ →
+                </button>
+              </div>
+            </div>
+
+            <div className="md:col-span-6 space-y-1.5 text-xs">
+              <div className="flex justify-between">
+                <span className="text-slate-600 dark:text-slate-400">มูลค่าสินค้าตามใบกำกับภาษีเดิม</span>
+                <span className="font-mono font-semibold">{formatCurrency(originalInvoiceTotal)} บาท</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-slate-600 dark:text-slate-400">มูลค่าสินค้าที่ถูกต้อง</span>
+                <span className="font-mono font-semibold">{formatCurrency(correctValue)} บาท</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-slate-600 dark:text-slate-400">
+                  ผลต่างมูลค่าสินค้าก่อนภาษี ({isCn ? "ลดหนี้" : "เพิ่มหนี้"})
+                </span>
+                <span className="font-mono font-bold text-slate-900 dark:text-slate-100">
+                  {formatCurrency(beforeVat)} บาท
+                </span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-slate-600 dark:text-slate-400">ภาษีมูลค่าเพิ่ม ({vatFlag === "Y" ? `${vatRate}%` : "0%"})</span>
+                <span className="font-mono font-semibold">{formatCurrency(vatAmount)} บาท</span>
+              </div>
+              <div className="flex justify-between border-t border-slate-300 dark:border-slate-700 pt-1.5 text-sm font-extrabold text-rose-700 dark:text-rose-400">
+                <span>รวมจำนวนเงินสุทธิทั้งสิ้น</span>
+                <span className="font-mono">{formatCurrency(totalAmount)} บาท</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {activeTab === "SETTLEMENTS" && (
+        <div className="p-3 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="text-xs text-slate-600 dark:text-slate-400">
+              ระบุยอด{isCn ? "ตัดลดหนี้" : "ปรับเพิ่มหนี้"}ในแต่ละใบกำกับภาษีคงค้างของลูกหนี้ (หากมีส่วนที่ยังไม่จัดสรร ระบบจะตั้งพักเป็นยอดคงเหลือของเอกสารให้อัตโนมัติ)
+            </div>
+            {!isReadOnly && (
+              <div className="flex items-center gap-1.5">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={loadingSettlements}
+                  onClick={onReloadSettlements}
+                  className="h-8 text-xs font-semibold"
+                >
+                  <RefreshCw className={cn("w-3.5 h-3.5 mr-1", loadingSettlements && "animate-spin")} />
+                  ดึงใบกำกับคงค้างล่าสุด
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={onAutoAllocateSettlements}
+                  className="h-8 text-xs font-semibold border-emerald-300 text-emerald-700 hover:bg-emerald-50"
+                >
+                  <Calculator className="w-3.5 h-3.5 mr-1" />
+                  จัดสรรยอดอัตโนมัติ
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={onClearSettlements}
+                  className="h-8 text-xs font-semibold"
+                >
+                  <RotateCcw className="w-3.5 h-3.5 mr-1" />
+                  ล้างการจัดสรร
+                </Button>
+              </div>
+            )}
+          </div>
+
+          <div className="overflow-x-auto rounded-lg border border-slate-200 dark:border-slate-800">
+            <Table>
+              <TableHeader className="bg-slate-50 dark:bg-slate-800/80">
+                <TableRow>
+                  <TableHead className="w-10 text-center text-xs font-bold">#</TableHead>
+                  <TableHead className="w-20 text-center text-xs font-bold">สถานะ</TableHead>
+                  <TableHead className="w-24 text-center text-xs font-bold">ประเภท</TableHead>
+                  <TableHead className="min-w-[130px] text-xs font-bold">เลขที่ใบกำกับตั้งหนี้</TableHead>
+                  <TableHead className="w-24 text-center text-xs font-bold">วันที่ใบกำกับ</TableHead>
+                  <TableHead className="w-24 text-center text-xs font-bold">วันครบกำหนด</TableHead>
+                  <TableHead className="w-16 text-center text-xs font-bold">แผนก</TableHead>
+                  <TableHead className="w-32 text-right text-xs font-bold">ยอดตามใบกำกับ</TableHead>
+                  <TableHead className="w-32 text-right text-xs font-bold">หนี้คงเหลือเดิม</TableHead>
+                  <TableHead className="w-36 text-right text-xs font-bold">
+                    {isCn ? "ยอดตัดลดหนี้" : "ยอดปรับเพิ่มหนี้"}
+                  </TableHead>
+                  <TableHead className="w-32 text-right text-xs font-bold">คงเหลือหลังปรับ</TableHead>
+                  <TableHead className="min-w-[160px] text-xs font-bold">หมายเหตุ</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {settlements.length === 0 ? (
+                  <TableRow>
+                    <TableCell colSpan={12} className="py-8 text-center text-xs text-slate-500">
+                      ไม่พบใบกำกับภาษีตั้งหนี้คงค้างของลูกหนี้รายนี้ (ยอดสุทธิจะถูกบันทึกตั้งพักไว้กับเอกสารใบนี้โดยอัตโนมัติ)
+                    </TableCell>
+                  </TableRow>
+                ) : (
+                  settlements.map((st, idx) => {
+                    const afterBal = isCn
+                      ? Math.max(0, st.open_balance - (st.allocated_amount || 0))
+                      : st.open_balance + (st.allocated_amount || 0)
+                    return (
+                      <TableRow key={`${st.invoice_doc_code}-${st.invoice_no}-${idx}`}>
+                        <TableCell className="text-center text-xs font-mono font-bold">{idx + 1}</TableCell>
+                        <TableCell className="text-center">
+                          <Badge
+                            variant="outline"
+                            className={cn(
+                              "text-[10px] font-bold",
+                              st.status === "I"
+                                ? "border-red-300 bg-red-50 text-red-700"
+                                : "border-emerald-300 bg-emerald-50 text-emerald-700"
+                            )}
+                          >
+                            {st.status === "I" ? "ยกเลิก" : "ปกติ"}
+                          </Badge>
+                        </TableCell>
+                        <TableCell className="text-center text-xs font-mono">{st.invoice_doc_code}</TableCell>
+                        <TableCell className="text-xs font-mono font-bold">{st.invoice_no}</TableCell>
+                        <TableCell className="text-center text-xs font-mono">{st.invoice_date}</TableCell>
+                        <TableCell className="text-center text-xs font-mono">{st.due_date}</TableCell>
+                        <TableCell className="text-center text-xs font-mono">{st.department_code}</TableCell>
+                        <TableCell className="text-right text-xs font-mono">{formatCurrency(st.invoice_amount)}</TableCell>
+                        <TableCell className="text-right text-xs font-mono font-semibold">
+                          {formatCurrency(st.open_balance)}
+                        </TableCell>
+                        <TableCell>
+                          <AS400AmountInput
+                            value={st.allocated_amount}
+                            disabled={isReadOnly}
+                            onChange={(val) => onUpdateSettlementAmount(idx, val)}
+                            className={cn("h-7 text-xs font-bold", isReadOnly && LOCKED_INPUT_CLS)}
+                          />
+                        </TableCell>
+                        <TableCell className="text-right text-xs font-mono font-bold text-slate-800 dark:text-slate-100">
+                          {formatCurrency(afterBal)}
+                        </TableCell>
+                        <TableCell>
+                          <Input
+                            value={st.narration}
+                            maxLength={60}
+                            disabled={isReadOnly}
+                            onChange={(e) => onUpdateSettlementNarration(idx, e.target.value)}
+                            className={cn("h-7 text-xs", isReadOnly && LOCKED_INPUT_CLS)}
+                          />
+                        </TableCell>
+                      </TableRow>
+                    )
+                  })
+                )}
+              </TableBody>
+            </Table>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/40 p-3 text-xs">
+            <div className="flex justify-between items-center">
+              <span className="text-slate-600 dark:text-slate-400">ยอดสุทธิของเอกสารใบนี้</span>
+              <span className="font-mono text-sm font-bold">{formatCurrency(totalAmount)} บาท</span>
+            </div>
+            <div className="flex justify-between items-center">
+              <span className="text-slate-600 dark:text-slate-400">รวมยอดจัดสรรตัดใบกำกับแล้ว</span>
+              <span className="font-mono text-sm font-bold text-emerald-700 dark:text-emerald-400">
+                {formatCurrency(allocatedAmount)} บาท
+              </span>
+            </div>
+            <div className="flex justify-between items-center">
+              <span className="text-slate-600 dark:text-slate-400">ยอดคงเหลือตั้งพัก / รับล่วงหน้า</span>
+              <span className="font-mono text-sm font-bold text-amber-700 dark:text-amber-400">
+                {formatCurrency(unallocatedAmount)} บาท
+              </span>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {activeTab === "ACCOUNTING" && (
+        <div className="p-3 space-y-3">
+          <div className="rounded-lg border border-slate-200 dark:border-slate-800 p-3 space-y-2">
+            <h3 className="text-xs font-bold text-slate-800 dark:text-slate-100">
+              ข้อมูลทะเบียนภาษีขาย
+            </h3>
+            <div className="grid grid-cols-2 md:grid-cols-5 gap-3 text-xs">
+              <div>
+                <div className="text-slate-500">เลขที่อ้างอิงภาษี</div>
+                <div className="font-mono font-bold mt-0.5">{vatEntry?.rno || "สร้างอัตโนมัติเมื่อบันทึก"}</div>
+              </div>
+              <div>
+                <div className="text-slate-500">สถานะรายการภาษี</div>
+                <div className="font-bold mt-0.5">{vatEntry?.sts === "I" ? "ยกเลิก" : "ปกติ"}</div>
+              </div>
+              <div>
+                <div className="text-slate-500">ฐานภาษีสุทธิ</div>
+                <div className="font-mono font-bold mt-0.5">
+                  {formatCurrency(vatEntry ? vatEntry.base_amt : isCn ? -beforeVat : beforeVat)} บาท
+                </div>
+              </div>
+              <div>
+                <div className="text-slate-500">ภาษีมูลค่าเพิ่ม ({vatFlag === "Y" ? `${vatRate}%` : "0%"})</div>
+                <div className="font-mono font-bold mt-0.5">
+                  {formatCurrency(vatEntry ? vatEntry.vat_amt : isCn ? -vatAmount : vatAmount)} บาท
+                </div>
+              </div>
+              <div>
+                <div className="text-slate-500">ผลกระทบยอดภาษีขาย</div>
+                <div className={cn("font-bold mt-0.5", isCn ? "text-rose-700" : "text-indigo-700")}>
+                  {isCn ? "หักลดยอดภาษีขายประจำงวด" : "บวกเพิ่มยอดภาษีขายประจำงวด"}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div className="overflow-x-auto rounded-lg border border-slate-200 dark:border-slate-800">
+            <Table>
+              <TableHeader className="bg-slate-50 dark:bg-slate-800/80">
+                <TableRow>
+                  <TableHead className="w-12 text-center text-xs font-bold">#</TableHead>
+                  <TableHead className="w-20 text-center text-xs font-bold">สถานะ</TableHead>
+                  <TableHead className="w-36 text-xs font-bold">รหัสบัญชี</TableHead>
+                  <TableHead className="min-w-[220px] text-xs font-bold">ชื่อบัญชี / คำอธิบายรายการ</TableHead>
+                  <TableHead className="w-36 text-right text-xs font-bold">เดบิต</TableHead>
+                  <TableHead className="w-36 text-right text-xs font-bold">เครดิต</TableHead>
+                  <TableHead className="w-28 text-center text-xs font-bold">การโอนบัญชี</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {glEntries.length > 0 ? (
+                  glEntries.map((g, idx) => (
+                    <TableRow key={idx}>
+                      <TableCell className="text-center text-xs font-mono font-bold">{g.seq || idx + 1}</TableCell>
+                      <TableCell className="text-center">
+                        <Badge
+                          variant="outline"
+                          className={cn(
+                            "text-[10px] font-bold",
+                            g.sts === "I"
+                              ? "border-red-300 bg-red-50 text-red-700"
+                              : "border-emerald-300 bg-emerald-50 text-emerald-700"
+                          )}
+                        >
+                          {g.sts === "I" ? "ยกเลิก" : "ปกติ"}
+                        </Badge>
+                      </TableCell>
+                      <TableCell className="text-xs font-mono font-bold">{g.acc_code}</TableCell>
+                      <TableCell className="text-xs">{g.acc_name || g.narration}</TableCell>
+                      <TableCell className="text-right text-xs font-mono font-semibold">
+                        {g.dcr === "D" ? formatCurrency(g.amt) : "0.00"}
+                      </TableCell>
+                      <TableCell className="text-right text-xs font-mono font-semibold">
+                        {g.dcr === "C" ? formatCurrency(g.amt) : "0.00"}
+                      </TableCell>
+                      <TableCell className="text-center text-xs">
+                        {g.linked === "Y" ? "โอนแล้ว" : "รอประมวลผล"}
+                      </TableCell>
+                    </TableRow>
+                  ))
+                ) : (
+                  <>
+                    <TableRow>
+                      <TableCell className="text-center text-xs font-mono font-bold">1</TableCell>
+                      <TableCell className="text-center text-xs">ประมาณการ</TableCell>
+                      <TableCell className="text-xs font-mono">ตามผังบัญชี</TableCell>
+                      <TableCell className="text-xs font-semibold">
+                        {isCn ? "รับคืนสินค้าและส่วนลดจ่าย / รายได้จากการขาย" : "ลูกหนี้การค้า"}
+                      </TableCell>
+                      <TableCell className="text-right text-xs font-mono font-semibold">
+                        {formatCurrency(isCn ? beforeVat : totalAmount)}
+                      </TableCell>
+                      <TableCell className="text-right text-xs font-mono">0.00</TableCell>
+                      <TableCell className="text-center text-xs">เมื่อบันทึก</TableCell>
+                    </TableRow>
+                    {vatAmount > 0 && isCn && (
+                      <TableRow>
+                        <TableCell className="text-center text-xs font-mono font-bold">2</TableCell>
+                        <TableCell className="text-center text-xs">ประมาณการ</TableCell>
+                        <TableCell className="text-xs font-mono">ตามผังบัญชี</TableCell>
+                        <TableCell className="text-xs font-semibold">ภาษีขาย</TableCell>
+                        <TableCell className="text-right text-xs font-mono font-semibold">
+                          {formatCurrency(vatAmount)}
+                        </TableCell>
+                        <TableCell className="text-right text-xs font-mono">0.00</TableCell>
+                        <TableCell className="text-center text-xs">เมื่อบันทึก</TableCell>
+                      </TableRow>
+                    )}
+                    <TableRow>
+                      <TableCell className="text-center text-xs font-mono font-bold">{vatAmount > 0 && isCn ? 3 : 2}</TableCell>
+                      <TableCell className="text-center text-xs">ประมาณการ</TableCell>
+                      <TableCell className="text-xs font-mono">ตามผังบัญชี</TableCell>
+                      <TableCell className="text-xs font-semibold">
+                        {isCn ? "ลูกหนี้การค้า / เงินรับล่วงหน้าลูกหนี้" : "รายได้จากการขายสินค้า"}
+                      </TableCell>
+                      <TableCell className="text-right text-xs font-mono">0.00</TableCell>
+                      <TableCell className="text-right text-xs font-mono font-semibold">
+                        {formatCurrency(isCn ? totalAmount : beforeVat)}
+                      </TableCell>
+                      <TableCell className="text-center text-xs">เมื่อบันทึก</TableCell>
+                    </TableRow>
+                    {vatAmount > 0 && !isCn && (
+                      <TableRow>
+                        <TableCell className="text-center text-xs font-mono font-bold">3</TableCell>
+                        <TableCell className="text-center text-xs">ประมาณการ</TableCell>
+                        <TableCell className="text-xs font-mono">ตามผังบัญชี</TableCell>
+                        <TableCell className="text-xs font-semibold">ภาษีขาย</TableCell>
+                        <TableCell className="text-right text-xs font-mono">0.00</TableCell>
+                        <TableCell className="text-right text-xs font-mono font-semibold">
+                          {formatCurrency(vatAmount)}
+                        </TableCell>
+                        <TableCell className="text-center text-xs">เมื่อบันทึก</TableCell>
+                      </TableRow>
+                    )}
+                  </>
+                )}
+              </TableBody>
+            </Table>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}

@@ -35,6 +35,23 @@ from app.api.arm140_service import (
     cancel_arm140_invoice,
     reprint_arm140_invoice,
 )
+from app.api.arm150_service import (
+    Arm150SaveRequest,
+    Arm150CancelRequest,
+    get_arm150_options,
+    preview_arm150_next_doc_no,
+    lookup_arm150_parties,
+    lookup_arm150_products,
+    lookup_arm150_chassis,
+    lookup_arm150_open_invoices,
+    get_arm150_reference_invoice_items,
+    list_arm150_documents,
+    get_arm150_document_detail,
+    create_arm150_document,
+    update_arm150_document,
+    cancel_arm150_document,
+    reprint_arm150_document,
+)
 
 router = APIRouter()
 
@@ -5424,3 +5441,117 @@ def api_arm140_cancel_invoice(
 @router.post("/arm140/invoices/{doc_no}/reprint")
 def api_arm140_reprint_invoice(doc_no: str, db: Session = Depends(get_db)):
     return reprint_arm140_invoice(db, doc_no)
+
+
+# ─── ARM150 / ARM151: Credit Note & Debit Note Endpoints ──────────────────────
+@router.get("/arm150/options")
+def api_arm150_options(company_code: str = Query("99"), branch_code: str = Query("00"), db: Session = Depends(get_db)):
+    return get_arm150_options(db, company_code, branch_code)
+
+
+@router.get("/arm150/next-doc-no")
+def api_arm150_next_doc_no(
+    company_code: str = Query("99"), branch_code: str = Query("00"), doc_date: str = Query(...), db: Session = Depends(get_db)
+):
+    return preview_arm150_next_doc_no(db, company_code, branch_code, doc_date)
+
+
+@router.get("/arm150/lookups/parties")
+def api_arm150_parties(
+    company_code: str = Query("99"), customer_type: str = Query("2"),
+    q: Optional[str] = Query(None), limit: int = Query(100), db: Session = Depends(get_db),
+):
+    return {"records": lookup_arm150_parties(db, company_code, customer_type, q, limit)}
+
+
+@router.get("/arm150/lookups/products")
+def api_arm150_products(
+    company_code: str = Query("99"), warehouse_code: str = Query(""),
+    q: Optional[str] = Query(None), search_by: str = Query("all"), limit: int = Query(100), db: Session = Depends(get_db),
+):
+    return {"records": lookup_arm150_products(db, company_code, warehouse_code, q, search_by, limit)}
+
+
+@router.get("/arm150/lookups/chassis")
+def api_arm150_chassis(
+    company_code: str = Query("99"), branch_code: str = Query("00"),
+    q: Optional[str] = Query(None), search_by: str = Query("all"), limit: int = Query(80), db: Session = Depends(get_db),
+):
+    return {"records": lookup_arm150_chassis(db, company_code, branch_code, q, search_by, limit)}
+
+
+@router.get("/arm150/lookups/open-invoices")
+def api_arm150_open_invoices(
+    company_code: str = Query("99"), branch_code: str = Query("00"),
+    customer_code: Optional[str] = Query(None), chassis_no: Optional[str] = Query(None),
+    editing_doc_no: Optional[str] = Query(None), editing_doc_code: Optional[str] = Query(None),
+    q: Optional[str] = Query(None), include_settled: bool = Query(False), limit: int = Query(100),
+    db: Session = Depends(get_db),
+):
+    return {
+        "records": lookup_arm150_open_invoices(
+            db, company_code, branch_code, customer_code, chassis_no,
+            editing_doc_no, editing_doc_code, q, include_settled, limit,
+        )
+    }
+
+
+@router.get("/arm150/lookups/invoice-items")
+def api_arm150_invoice_items(
+    company_code: str = Query("99"), branch_code: str = Query("00"),
+    invoice_doc_code: str = Query("112"), invoice_no: str = Query(...), db: Session = Depends(get_db),
+):
+    return get_arm150_reference_invoice_items(db, company_code, branch_code, invoice_doc_code, invoice_no)
+
+
+@router.get("/arm150/documents")
+def api_arm150_list_documents(
+    company_code: Optional[str] = Query("99"), branch_code: Optional[str] = Query("00"),
+    department_code: Optional[str] = Query(None), doc_code: Optional[str] = Query(None),
+    doc_group: Optional[str] = Query(None), date_from: Optional[str] = Query(None),
+    date_to: Optional[str] = Query(None), status_filter: Optional[str] = Query(None),
+    q: Optional[str] = Query(None), limit: int = Query(500), db: Session = Depends(get_db),
+):
+    return list_arm150_documents(
+        db, company_code, branch_code, department_code, doc_code, doc_group, date_from, date_to, status_filter, q, limit
+    )
+
+
+@router.get("/arm150/documents/{doc_no}")
+def api_arm150_get_document(
+    doc_no: str, company_code: str = Query("99"), branch_code: str = Query("00"),
+    doc_code: Optional[str] = Query(None), year: Optional[int] = Query(None), db: Session = Depends(get_db),
+):
+    return get_arm150_document_detail(db, doc_no, company_code, branch_code, doc_code, year)
+
+
+@router.post("/arm150/documents")
+def api_arm150_create_document(req: Arm150SaveRequest, db: Session = Depends(get_db)):
+    return create_arm150_document(db, req)
+
+
+@router.put("/arm150/documents/{doc_no}")
+def api_arm150_update_document(doc_no: str, req: Arm150SaveRequest, db: Session = Depends(get_db)):
+    return update_arm150_document(db, doc_no, req)
+
+
+@router.post("/arm150/documents/{doc_no}/cancel")
+def api_arm150_cancel_document(
+    doc_no: str, req: Optional[Arm150CancelRequest] = None,
+    company_code: str = Query("99"), branch_code: str = Query("00"),
+    doc_code: Optional[str] = Query(None), year: Optional[int] = Query(None), db: Session = Depends(get_db),
+):
+    return cancel_arm150_document(db, doc_no, req, company_code, branch_code, doc_code, year)
+
+
+@router.post("/arm150/documents/{doc_no}/reprint")
+def api_arm150_reprint_document(
+    doc_no: str, company_code: str = Query("99"), branch_code: str = Query("00"),
+    doc_code: Optional[str] = Query(None), year: Optional[int] = Query(None),
+    mark_printed: bool = Query(True), db: Session = Depends(get_db),
+):
+    return reprint_arm150_document(db, doc_no, company_code, branch_code, doc_code, year, mark_printed)
+
+
+
+
