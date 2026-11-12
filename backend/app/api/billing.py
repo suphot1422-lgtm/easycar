@@ -21,6 +21,20 @@ from app.api.arm130_service import (
     _parse_strict_dmy_to_ymd,
     enrich_arm130_detail,
 )
+from app.api.arm140_service import (
+    Arm140SaveRequest,
+    Arm140CancelRequest,
+    list_arm140_employees,
+    list_arm140_fixed_assets,
+    list_arm140_vehicle_requests,
+    lookup_arm140_product_stock,
+    list_arm140_invoices,
+    get_arm140_invoice_detail,
+    create_arm140_invoice,
+    update_arm140_invoice,
+    cancel_arm140_invoice,
+    reprint_arm140_invoice,
+)
 
 router = APIRouter()
 
@@ -3316,7 +3330,13 @@ def get_invoice_details(doc_no: str, db: Session = Depends(get_db)):
         "can_cancel": can_edit,
     }
     if doc_code == "112":
-        return enrich_arm130_detail(db, doc_no, base_resp)
+        has_om2 = db.execute(
+            text('SELECT 1 FROM iszdta."BIKOM2" WHERE TRIM("DCDOM2") = \'112\' AND CAST("DNOOM2" AS TEXT) = :d LIMIT 1'),
+            {"d": clean_dno},
+        ).scalar()
+        if has_om2:
+            return enrich_arm130_detail(db, doc_no, base_resp)
+        return get_arm140_invoice_detail(db, doc_no, "112")
     return base_resp
 
 
@@ -3638,7 +3658,7 @@ def update_sales_invoice(doc_no: str, req: UpdateInvoiceRequest, db: Session = D
     """)
     existing = db.execute(sql_check, {"dno": doc_no.strip()}).mappings().first()
 
-    if om2_112 or (existing and (existing.get("DCDAM1") or "").strip() == "112"):
+    if om2_112:
         ok, lock_msg = _check_arm130_editable(db, dno_num_112, doc_no.strip())
         if not ok:
             raise HTTPException(status_code=400, detail=lock_msg)
@@ -3872,8 +3892,16 @@ def cancel_sales_invoice(doc_no: str, req: OrderCancelRequest, db: Session = Dep
     """)
     am1_row = db.execute(sql_am1, {"dno": doc_no.strip()}).mappings().first()
 
-    if om2_chk or (am1_row and (am1_row["DCDAM1"] or "").strip() == "112"):
-        if om2_chk and (om2_chk["STSOM2"] or "A").strip() in ("I", "C"):
+    if not om2_chk and am1_row and (am1_row["DCDAM1"] or "").strip() in ("112", "111"):
+        st3_non_so = db.execute(
+            text('SELECT 1 FROM iszdta."BIKST3" WHERE TRIM("DCDST3") = :dcd AND "DNOST3" = :dno AND COALESCE("RNOST3", 0) = 0 LIMIT 1'),
+            {"dcd": (am1_row["DCDAM1"] or "").strip(), "dno": dno_numeric},
+        ).scalar()
+        if st3_non_so:
+            return cancel_arm140_invoice(db, doc_no, (am1_row["DCDAM1"] or "").strip())
+
+    if om2_chk:
+        if (om2_chk["STSOM2"] or "A").strip() in ("I", "C"):
             raise HTTPException(status_code=400, detail=f"เอกสารเลขที่ {str(dno_numeric).zfill(6)} ถูกยกเลิกไปแล้ว")
         ok, lock_msg = _check_arm130_editable(db, dno_numeric, doc_no.strip())
         if not ok:
@@ -5317,3 +5345,82 @@ def reset_arp110c_batch(req: BatchProcessRequest, db: Session = Depends(get_db))
         "batch_status": "RESET_DONE"
     }
 
+
+
+# ─── ARM140C / ARR140: Direct Non-SO Delivery & Tax Invoice Endpoints ────────
+@router.get("/arm140/lookups/employees")
+def api_arm140_employees(
+    company_code: str = Query("99"), q: Optional[str] = Query(None), limit: int = Query(100), db: Session = Depends(get_db)
+):
+    return {"records": list_arm140_employees(db, company_code, q, limit)}
+
+
+@router.get("/arm140/lookups/fixed-assets")
+def api_arm140_fixed_assets(
+    company_code: str = Query("99"), branch_code: str = Query("00"),
+    q: Optional[str] = Query(None), limit: int = Query(100), db: Session = Depends(get_db),
+):
+    return {"records": list_arm140_fixed_assets(db, company_code, branch_code, q, limit)}
+
+
+@router.get("/arm140/lookups/vehicle-requests")
+def api_arm140_vehicle_requests(
+    company_code: str = Query("99"), branch_code: str = Query("00"),
+    q: Optional[str] = Query(None), limit: int = Query(80), db: Session = Depends(get_db),
+):
+    return {"records": list_arm140_vehicle_requests(db, company_code, branch_code, q, limit)}
+
+
+@router.get("/arm140/lookups/product-stock")
+def api_arm140_product_stock(
+    company_code: str = Query("99"), warehouse: str = Query("SLS"),
+    q: Optional[str] = Query(None), limit: int = Query(100), db: Session = Depends(get_db),
+):
+    return {"records": lookup_arm140_product_stock(db, company_code, warehouse, q, limit)}
+
+
+@router.get("/arm140/invoices")
+def api_arm140_list_invoices(
+    company_code: Optional[str] = Query("99"),
+    branch_code: Optional[str] = Query("00"),
+    department_code: Optional[str] = Query(None),
+    doc_type: Optional[str] = Query(None),
+    date_from: Optional[str] = Query(None),
+    date_to: Optional[str] = Query(None),
+    payment_status: Optional[str] = Query(None),
+    include_cancelled: bool = Query(True),
+    q: Optional[str] = Query(None),
+    limit: int = Query(500),
+    db: Session = Depends(get_db),
+):
+    return list_arm140_invoices(
+        db, company_code, branch_code, department_code, doc_type,
+        date_from, date_to, payment_status, include_cancelled, q, limit,
+    )
+
+
+@router.get("/arm140/invoices/{doc_no}")
+def api_arm140_get_invoice(doc_no: str, doc_type: Optional[str] = Query(None), db: Session = Depends(get_db)):
+    return get_arm140_invoice_detail(db, doc_no, doc_type)
+
+
+@router.post("/arm140/invoices")
+def api_arm140_create_invoice(req: Arm140SaveRequest, db: Session = Depends(get_db)):
+    return create_arm140_invoice(db, req)
+
+
+@router.put("/arm140/invoices/{doc_no}")
+def api_arm140_update_invoice(doc_no: str, req: Arm140SaveRequest, db: Session = Depends(get_db)):
+    return update_arm140_invoice(db, doc_no, req)
+
+
+@router.post("/arm140/invoices/{doc_no}/cancel")
+def api_arm140_cancel_invoice(
+    doc_no: str, req: Optional[Arm140CancelRequest] = None, doc_type: Optional[str] = Query(None), db: Session = Depends(get_db)
+):
+    return cancel_arm140_invoice(db, doc_no, doc_type)
+
+
+@router.post("/arm140/invoices/{doc_no}/reprint")
+def api_arm140_reprint_invoice(doc_no: str, db: Session = Depends(get_db)):
+    return reprint_arm140_invoice(db, doc_no)
