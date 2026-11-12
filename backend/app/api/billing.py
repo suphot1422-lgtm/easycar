@@ -52,6 +52,14 @@ from app.api.arm150_service import (
     cancel_arm150_document,
     reprint_arm150_document,
 )
+from app.api.arm110_service import (
+    create_arm110_order,
+    update_arm110_order,
+    mark_arm110_order_printed,
+    reverse_arm110_bikam3_on_cancel,
+    upsert_bikscp,
+)
+
 
 router = APIRouter()
 
@@ -591,6 +599,7 @@ class CreateSalesOrderRequest(BaseModel):
     partial_shipment: Optional[str] = "Y"
     vat_flag: Optional[str] = "Y"  # AS/400 VAT#5 -> PSHOM1 / PSHOT1 ('Y' or 'N')
     product_lost_pct: Optional[float] = 0.0  # AS/400 LST#5 -> LSTOM1 / LSTOT1
+    design_sample_no: Optional[int] = 0  # AS/400 RSP#03 -> RSPOT1
     list_price_flag: Optional[str] = "N"
     currency_code: Optional[str] = "BHT"
     exchange_rate: Optional[float] = 1.0
@@ -624,6 +633,7 @@ class UpdateSalesOrderRequest(BaseModel):
     partial_shipment: Optional[str] = "Y"
     vat_flag: Optional[str] = "Y"
     product_lost_pct: Optional[float] = 0.0
+    design_sample_no: Optional[int] = None
     list_price_flag: Optional[str] = "N"
     currency_code: Optional[str] = "BHT"
     exchange_rate: Optional[float] = 1.0
@@ -954,10 +964,14 @@ def list_sales_orders(
                             WHEN TRIM(COALESCE(o."STSOM1", 'A')) NOT IN ('I', 'C')
                             THEN (
                                 (
-                                    COALESCE(o."QO1OM1", ot."QO1OT1", 0) * COALESCE(NULLIF(o."UP1OM1", 0), ot."UP1OT1", 0)
-                                    + COALESCE(o."QO2OM1", ot."QO2OT1", 0) * COALESCE(NULLIF(o."UP2OM1", 0), ot."UP2OT1", 0)
+                                    (
+                                        COALESCE(o."QO1OM1", ot."QO1OT1", 0) * COALESCE(NULLIF(o."UP1OM1", 0), ot."UP1OT1", 0)
+                                        + COALESCE(o."QO2OM1", ot."QO2OT1", 0) * COALESCE(NULLIF(o."UP2OM1", 0), ot."UP2OT1", 0)
+                                    )
+                                    * (1.0 - COALESCE(o."PDCOM1", ot."PDCOT1", 0) / 100.0)
+                                    + COALESCE(o."QP1OM1", ot."QP1OT1", 0) * COALESCE(NULLIF(o."UP1OM1", 0), ot."UP1OT1", 0)
+                                    + COALESCE(o."QP2OM1", ot."QP2OT1", 0) * COALESCE(NULLIF(o."UP2OM1", 0), ot."UP2OT1", 0)
                                 )
-                                * (1.0 - COALESCE(o."PDCOM1", ot."PDCOT1", 0) / 100.0)
                                 * COALESCE(NULLIF(o."CYROM1", 0), NULLIF(ot."CYROT1", 0), 1.0)
                             )
                             ELSE 0
@@ -968,10 +982,14 @@ def list_sales_orders(
                 COALESCE(
                     SUM(
                         (
-                            COALESCE(o."QO1OM1", ot."QO1OT1", 0) * COALESCE(NULLIF(o."UP1OM1", 0), ot."UP1OT1", 0)
-                            + COALESCE(o."QO2OM1", ot."QO2OT1", 0) * COALESCE(NULLIF(o."UP2OM1", 0), ot."UP2OT1", 0)
+                            (
+                                COALESCE(o."QO1OM1", ot."QO1OT1", 0) * COALESCE(NULLIF(o."UP1OM1", 0), ot."UP1OT1", 0)
+                                + COALESCE(o."QO2OM1", ot."QO2OT1", 0) * COALESCE(NULLIF(o."UP2OM1", 0), ot."UP2OT1", 0)
+                            )
+                            * (1.0 - COALESCE(o."PDCOM1", ot."PDCOT1", 0) / 100.0)
+                            + COALESCE(o."QP1OM1", ot."QP1OT1", 0) * COALESCE(NULLIF(o."UP1OM1", 0), ot."UP1OT1", 0)
+                            + COALESCE(o."QP2OM1", ot."QP2OT1", 0) * COALESCE(NULLIF(o."UP2OM1", 0), ot."UP2OT1", 0)
                         )
-                        * (1.0 - COALESCE(o."PDCOM1", ot."PDCOT1", 0) / 100.0)
                         * COALESCE(NULLIF(o."CYROM1", 0), NULLIF(ot."CYROT1", 0), 1.0)
                     ),
                     0
@@ -1177,7 +1195,9 @@ def get_sales_order_details(
             COALESCE(NULLIF(TRIM(o."RE2OM1"), ''), NULLIF(TRIM(ot."RE2OT1"), ''), '') AS eff_re2,
             COALESCE(NULLIF(TRIM(o."RE3OM1"), ''), NULLIF(TRIM(ot."RE3OT1"), ''), '') AS eff_re3,
             COALESCE(NULLIF(o."ETDOM1", 0), NULLIF(ot."ETDOT1", 0), o."ODTOM1") AS eff_etd,
-            COALESCE(NULLIF(o."ETAOM1", 0), NULLIF(ot."ETAOT1", 0), o."ODTOM1") AS eff_eta,
+            COALESCE(NULLIF(o."ETAOM1", 0), NULLIF(ot."ETAOT1", 0), 0) AS eff_eta,
+            COALESCE(ot."RSPOT1", 0) AS eff_rsp,
+            TRIM(COALESCE(ot."RDCOT1", '')) AS eff_rdc,
             COALESCE(NULLIF(TRIM(c."TNMCM1"), ''), s.tnm, COALESCE(NULLIF(TRIM(o."CNOOM1"), ''), TRIM(ot."CNOOT1"))) AS customer_name,
             TRIM(COALESCE(c."TA1CM1", '')) AS customer_address1,
             TRIM(COALESCE(c."TA2CM1", '')) AS customer_address2
@@ -1239,9 +1259,14 @@ def get_sales_order_details(
     header["txn_month"] = f"{odt_s[2:4]}/{odt_s[0:2]}" if len(odt_s) >= 6 else f"11/{yar_val:02d}"
     header["order_no_formatted"] = str(order_no).zfill(6)
     header["account_type_code"] = f"{cmp_val}{dep_val}"
+    header["RSPOT1"] = int(header.get("eff_rsp") or 0)
+    header["design_sample_no"] = int(header.get("eff_rsp") or 0)
+    header["RDCOT1"] = header.get("eff_rdc") or ""
+    header["is_printed"] = (header.get("PRTOM1") or "").strip().upper() == "Y"
     header["order_date_formatted"] = format_as400_date(header.get("ODTOM1"))
     header["etd_date_formatted"] = format_as400_date(header.get("eff_etd") or header.get("ETDOM1") or header.get("ODTOM1"))
-    header["eta_date_formatted"] = format_as400_date(header.get("eff_eta") or header.get("ETAOM1") or header.get("ODTOM1"))
+    eta_raw = int(header.get("eff_eta") or 0)
+    header["eta_date_formatted"] = format_as400_date(eta_raw) if eta_raw > 0 else ""
 
     # Line items from BIKOM1 joined with BIKOT1, BIKPM1, and Color BIKCDE on exact 6-key composite match
     sql_items = text("""
@@ -1339,8 +1364,9 @@ def get_sales_order_details(
         )
         it["is_locked"] = bool(is_canc or line_shipped)
 
+        it["prod_extra_amount"] = round((it["prod_qty1"] * it["unit_price"]) + (it["prod_qty2"] * it["price2"]), 2)
         if st_line == "A" or is_canc:
-            total_curr_val += it["total_amount"]
+            total_curr_val += it["total_amount"] + it["prod_extra_amount"]
         if st_line == "A":
             total_order_qty += it["order_qty"]
             total_order_qty2 += it["qty2"]
@@ -1446,14 +1472,16 @@ def _upsert_biksty_frame(
         return
     sno = (model_code or "").strip()[:20]
     tat = (job_desc or "").strip()[:40]
+    eat = tat[:30]
     cno = (customer_code or "").replace("-", "").strip()[:7]
     acc = f"{(company_code or '99').strip()[:2]}{(department_code or '62').strip()[:2]}"[:4]
 
-    cust_name = db.execute(
-        text('SELECT TRIM("TNMCM1") FROM iszdta."BIKCM1" WHERE TRIM("CNOCM1") = :cno LIMIT 1'),
+    cm_row = db.execute(
+        text('SELECT TRIM(COALESCE("TNMCM1", \'\')) AS tnm, TRIM(COALESCE("ENMCM1", \'\')) AS enm FROM iszdta."BIKCM1" WHERE TRIM("CNOCM1") = :cno LIMIT 1'),
         {"cno": cno},
-    ).scalar() or ""
-    cust_name = cust_name[:40]
+    ).mappings().first()
+    tcu = ((cm_row["tnm"] if cm_row else "") or "")[:40]
+    ecu = ((cm_row["enm"] if cm_row else "") or tcu)[:30]
 
     exists = db.execute(
         text('SELECT COUNT(*) FROM iszdta."BIKSTY" WHERE TRIM("SERSTY") = :ser'),
@@ -1466,14 +1494,14 @@ def _upsert_biksty_frame(
                 SET "STSSTY" = 'A',
                     "SNOSTY" = COALESCE(NULLIF(:sno, ''), "SNOSTY"),
                     "TATSTY" = COALESCE(NULLIF(:tat, ''), "TATSTY"),
-                    "EATSTY" = COALESCE(NULLIF(:tat, ''), "EATSTY"),
+                    "EATSTY" = COALESCE(NULLIF(:eat, ''), "EATSTY"),
                     "CNOSTY" = :cno,
                     "ACCSTY" = :acc,
-                    "TCUSTY" = COALESCE(NULLIF(:cnm, ''), "TCUSTY"),
-                    "ECUSTY" = COALESCE(NULLIF(:cnm, ''), "ECUSTY")
+                    "TCUSTY" = COALESCE(NULLIF(:tcu, ''), "TCUSTY"),
+                    "ECUSTY" = COALESCE(NULLIF(:ecu, ''), "ECUSTY")
                 WHERE TRIM("SERSTY") = :ser
             """),
-            {"ser": ser, "sno": sno, "tat": tat, "cno": cno, "acc": acc, "cnm": cust_name},
+            {"ser": ser, "sno": sno, "tat": tat, "eat": eat, "cno": cno, "acc": acc, "tcu": tcu, "ecu": ecu},
         )
     else:
         db.execute(
@@ -1482,17 +1510,30 @@ def _upsert_biksty_frame(
                     "STSSTY", "SERSTY", "SNOSTY", "TATSTY", "EATSTY",
                     "CNOSTY", "ACCSTY", "TCUSTY", "ECUSTY"
                 ) VALUES (
-                    'A', :ser, :sno, :tat, :tat,
-                    :cno, :acc, :cnm, :cnm
+                    'A', :ser, :sno, :tat, :eat,
+                    :cno, :acc, :tcu, :ecu
                 )
             """),
-            {"ser": ser, "sno": sno, "tat": tat, "cno": cno, "acc": acc, "cnm": cust_name},
+            {"ser": ser, "sno": sno, "tat": tat, "eat": eat, "cno": cno, "acc": acc, "tcu": tcu, "ecu": ecu},
         )
 
 
 # ─── 2.1 ARM110C: Create Customer Sales Order ────────────────────────────────
 @router.post("/orders")
 def create_sales_order(req: CreateSalesOrderRequest, db: Session = Depends(get_db)):
+    return create_arm110_order(
+        req=req,
+        db=db,
+        parse_strict_date_fn=_parse_strict_date_yymmdd,
+        parse_default_date_fn=parse_date_to_as400_yymmdd,
+        validate_txn_month_fn=_validate_txn_month_matches_date,
+        get_next_nb1_fn=_get_next_nb1_number,
+        update_nb1_fn=_update_nb1_number,
+        upsert_biksty_fn=_upsert_biksty_frame,
+    )
+
+
+def _legacy_create_sales_order_unused(req: CreateSalesOrderRequest, db: Session):
     """
     Create Customer Sales Order with both BIKOM1 and BIKOT1 (AS/400 ARM110 UPDSF1),
     auto-provision/accumulate BIKAM3 (ADDAM3 + YSLAM3), sync BIKSTY,
@@ -1721,6 +1762,17 @@ def create_sales_order(req: CreateSalesOrderRequest, db: Session = Depends(get_d
 # ─── 2.1.1 ARM110C: Update Customer Sales Order ─────────────────────────────
 @router.put("/orders/{order_no}")
 def update_sales_order(order_no: int, req: UpdateSalesOrderRequest, db: Session = Depends(get_db)):
+    return update_arm110_order(
+        order_no=order_no,
+        req=req,
+        db=db,
+        parse_strict_date_fn=_parse_strict_date_yymmdd,
+        validate_txn_month_fn=_validate_txn_month_matches_date,
+        upsert_biksty_fn=_upsert_biksty_frame,
+    )
+
+
+def _legacy_update_sales_order_unused(order_no: int, req: UpdateSalesOrderRequest, db: Session):
     """
     Update existing Customer Sales Order (BIKOM1 and BIKOT1) following AS/400 ARM110 Change Routine:
     - Blocks editing cancelled orders (STSOM1 in ('I','C'))
@@ -2555,6 +2607,25 @@ def approve_sales_order(order_no: int, req: OrderApprovalRequest, db: Session = 
     }
 
 
+@router.post("/orders/{order_no}/mark-printed")
+def mark_sales_order_printed(
+    order_no: int,
+    company_code: Optional[str] = Query(None),
+    branch_code: Optional[str] = Query(None),
+    fiscal_year: Optional[int] = Query(None),
+    user_id: Optional[str] = Query("OPUSER"),
+    db: Session = Depends(get_db),
+):
+    return mark_arm110_order_printed(
+        order_no=order_no,
+        db=db,
+        company_code=company_code,
+        branch_code=branch_code,
+        fiscal_year=fiscal_year,
+        user_id=user_id,
+    )
+
+
 # ─── 3.2 ARM120C: Reprint Customer Sales Order (OM1FLG - F2) ─────────────────
 @router.post("/orders/{order_no}/reprint")
 def reprint_sales_order(
@@ -2589,6 +2660,7 @@ def reprint_sales_order(
     upd_key = {"yar": int(rows["YAROM1"] or 26), "cmp": rows["cmp"] or "99", "brn": rows["brn"] or "00", "ord": order_no}
     db.execute(text('UPDATE iszdta."BIKOM1" SET "PRTOM1" = \'N\' WHERE "YAROM1" = :yar AND TRIM("CMPOM1") = :cmp AND TRIM("BRNOM1") = :brn AND TRIM(COALESCE("DCDOM1", \'101\')) = \'101\' AND "ORDOM1" = :ord AND TRIM(COALESCE("STSOM1", \'A\')) = \'A\''), upd_key)
     db.execute(text('UPDATE iszdta."BIKOT1" SET "PRTOT1" = \'N\' WHERE "YAROT1" = :yar AND TRIM("CMPOT1") = :cmp AND TRIM("BRNOT1") = :brn AND TRIM(COALESCE("DCDOT1", \'101\')) = \'101\' AND "ORDOT1" = :ord AND TRIM(COALESCE("STSOT1", \'A\')) = \'A\''), upd_key)
+    upsert_bikscp(db, upd_key["cmp"], upd_key["brn"], order_no, "OPUSER", sts_scp="N")
     db.commit()
 
     return {
@@ -2661,6 +2733,8 @@ def cancel_sales_order(order_no: int, req: OrderCancelRequest, db: Session = Dep
         "cancel_note": cancel_note,
         "user": (req.cancelled_by or "Admin").strip()[:10],
     }
+
+    reverse_arm110_bikam3_on_cancel(db, yar_val, cmp_val, brn_val, order_no)
 
     db.execute(text("""
         UPDATE iszdta."BIKOM1"
