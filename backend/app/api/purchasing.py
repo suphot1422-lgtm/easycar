@@ -10485,10 +10485,11 @@ def _sync_apm136_all_tables(
             WHERE TRIM("VNOYM3") = :vno
         """), {"vno": vno_val, "amt": round(net_val, 2)})
     else:
+        acc_val = f"{cmp_val[:2]}{dep_val[:2]}"[:4]
         db.execute(text("""
-            INSERT INTO iszdta."BIKYM3" ("STSYM3", "CMPYM3", "VNOYM3", "MINYM3")
-            VALUES ('A', :cmp, :vno, :amt)
-        """), {"cmp": cmp_val, "vno": vno_val, "amt": round(net_val, 2)})
+            INSERT INTO iszdta."BIKYM3" ("STSYM3", "VNOYM3", "CNOYM3", "ACCYM3", "DEPYM3", "MINYM3")
+            VALUES ('A', :vno, :vno, :acc, :dep, :amt)
+        """), {"vno": vno_val, "acc": acc_val, "dep": dep_val[:2], "amt": round(net_val, 2)})
 
     # Upsert GSKGT1 & GSKGMM (UPDGT1..UPDGT4 in Book '404')
     db.execute(text("""
