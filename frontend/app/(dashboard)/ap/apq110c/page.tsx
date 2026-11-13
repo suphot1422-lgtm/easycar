@@ -1348,6 +1348,23 @@ export default function APQ110CPage() {
     return statementList.slice(start, start + PAGE_SIZE)
   }, [statementList, f7Page])
 
+  const statementTotals = useMemo(() => {
+    let totalDocAmount = 0
+    let totalPaidAmount = 0
+    for (const it of statementList) {
+      if (it.doc_amount != null) totalDocAmount += Number(it.doc_amount) || 0
+      if (it.paid_amount != null) {
+        const amt = Number(it.paid_amount) || 0
+        totalPaidAmount += it.is_debit_note ? -amt : amt
+      }
+    }
+    return {
+      totalDocAmount,
+      totalPaidAmount,
+      totalBalanceAmount: totalDocAmount - totalPaidAmount,
+    }
+  }, [statementList])
+
   // Pagination for F10 (Rule 12: PAGE_SIZE = 10)
   const totalF10Pages = Math.max(1, Math.ceil(poChassisAmountList.length / PAGE_SIZE))
   const paginatedPOChassisAmount = useMemo(() => {
@@ -2949,6 +2966,27 @@ export default function APQ110CPage() {
                       })
                     )}
                   </TableBody>
+                  <TableFooter className="sticky bottom-0 bg-slate-100 dark:bg-slate-800 border-t-2 border-slate-300 dark:border-slate-700 font-mono font-bold text-xs">
+                    <TableRow className="divide-x divide-slate-200 dark:divide-slate-700">
+                      <TableCell colSpan={10} className="text-right pr-4 font-sans text-slate-700 dark:text-slate-300">
+                        ยอดรวมทั้งหมด:
+                      </TableCell>
+                      <TableCell className="text-right font-bold text-slate-800 dark:text-slate-100">
+                        {formatCurrency(statementTotals.totalDocAmount)}
+                      </TableCell>
+                      <TableCell className="text-right font-bold text-blue-700 dark:text-blue-400">
+                        {formatCurrency(statementTotals.totalPaidAmount)}
+                      </TableCell>
+                      <TableCell className={cn(
+                        "text-right font-bold",
+                        statementTotals.totalBalanceAmount > 0
+                          ? "text-red-600 dark:text-red-400"
+                          : "text-emerald-600 dark:text-emerald-400"
+                      )}>
+                        {formatCurrency(statementTotals.totalBalanceAmount)}
+                      </TableCell>
+                    </TableRow>
+                  </TableFooter>
                 </Table>
               </div>
 
