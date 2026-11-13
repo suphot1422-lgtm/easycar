@@ -91,8 +91,19 @@ export default function APM190CPage() {
   const [deptFilter, setDeptFilter] = useState("ALL")
   const [bankFilter, setBankFilter] = useState("ALL")
   const [batchStatusFilter, setBatchStatusFilter] = useState("ALL") // 'ALL', 'READY', 'BATCHED'
-  const [dateFrom, setDateFrom] = useState("")
-  const [dateTo, setDateTo] = useState("")
+  const [dateFrom, setDateFrom] = useState<string>(() => {
+    const today = new Date()
+    const m = String(today.getMonth() + 1).padStart(2, "0")
+    const y = String(today.getFullYear()).slice(-2)
+    return `01/${m}/${y}`
+  })
+  const [dateTo, setDateTo] = useState<string>(() => {
+    const today = new Date()
+    const d = String(today.getDate()).padStart(2, "0")
+    const m = String(today.getMonth() + 1).padStart(2, "0")
+    const y = String(today.getFullYear()).slice(-2)
+    return `${d}/${m}/${y}`
+  })
 
   // ── Selection & Cursor States (Rule 21) ──
   const [selectedKeys, setSelectedKeys] = useState<string[]>([])

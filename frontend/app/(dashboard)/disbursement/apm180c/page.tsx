@@ -88,8 +88,19 @@ export default function APM180CPage() {
   const [branchFilter, setBranchFilter] = useState<string>("ALL")
   const [docTypeFilter, setDocTypeFilter] = useState<string>("ALL")
   const [statusFilter, setStatusFilter] = useState<string>("N") // default: Pending Send (รอส่ง สนญ.)
-  const [dateFrom, setDateFrom] = useState<string>("")
-  const [dateTo, setDateTo] = useState<string>("")
+  const [dateFrom, setDateFrom] = useState<string>(() => {
+    const today = new Date()
+    const m = String(today.getMonth() + 1).padStart(2, "0")
+    const y = String(today.getFullYear()).slice(-2)
+    return `01/${m}/${y}`
+  })
+  const [dateTo, setDateTo] = useState<string>(() => {
+    const today = new Date()
+    const d = String(today.getDate()).padStart(2, "0")
+    const m = String(today.getMonth() + 1).padStart(2, "0")
+    const y = String(today.getFullYear()).slice(-2)
+    return `${d}/${m}/${y}`
+  })
   const [selectedKeys, setSelectedKeys] = useState<string[]>([])
   const [focusedKey, setFocusedKey] = useState<string | null>(null)
   const [page, setPage] = useState(1)

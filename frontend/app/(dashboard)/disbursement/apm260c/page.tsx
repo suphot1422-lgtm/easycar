@@ -270,8 +270,19 @@ export default function APM260CPage() {
   const [vendorFilter, setVendorFilter] = useState<string>("")
   const [statusFilter, setStatusFilter] = useState<string>("ALL")
   const [deptFilter, setDeptFilter] = useState<string>("ALL")
-  const [dateFrom, setDateFrom] = useState<string>("")
-  const [dateTo, setDateTo] = useState<string>("")
+  const [dateFrom, setDateFrom] = useState<string>(() => {
+    const today = new Date()
+    const m = String(today.getMonth() + 1).padStart(2, "0")
+    const y = String(today.getFullYear()).slice(-2)
+    return `01/${m}/${y}`
+  })
+  const [dateTo, setDateTo] = useState<string>(() => {
+    const today = new Date()
+    const d = String(today.getDate()).padStart(2, "0")
+    const m = String(today.getMonth() + 1).padStart(2, "0")
+    const y = String(today.getFullYear()).slice(-2)
+    return `${d}/${m}/${y}`
+  })
   const [page, setPage] = useState(1)
 
   // ── Lookups Data ──

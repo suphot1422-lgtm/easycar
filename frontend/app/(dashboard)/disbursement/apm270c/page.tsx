@@ -250,8 +250,19 @@ export default function APM270CPage() {
   const [deptFilter, setDeptFilter] = useState("ALL")
   const [branchFilter, setBranchFilter] = useState("ALL")
   const [vendorFilter, setVendorFilter] = useState("")
-  const [dateFrom, setDateFrom] = useState("")
-  const [dateTo, setDateTo] = useState("")
+  const [dateFrom, setDateFrom] = useState<string>(() => {
+    const today = new Date()
+    const m = String(today.getMonth() + 1).padStart(2, "0")
+    const y = String(today.getFullYear()).slice(-2)
+    return `01/${m}/${y}`
+  })
+  const [dateTo, setDateTo] = useState<string>(() => {
+    const today = new Date()
+    const d = String(today.getDate()).padStart(2, "0")
+    const m = String(today.getMonth() + 1).padStart(2, "0")
+    const y = String(today.getFullYear()).slice(-2)
+    return `${d}/${m}/${y}`
+  })
   const [focusedKey, setFocusedKey] = useState<string | null>(null)
 
   const focusedPayment = useMemo(() => {

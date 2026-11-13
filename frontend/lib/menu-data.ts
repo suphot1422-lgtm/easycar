@@ -289,8 +289,8 @@ export const MENU_SYSTEMS: SystemSection[] = [
           },
           {
             "id": "purchasing-cat-1-item-9",
-            "label": "เลือกใบสั่งซื้อพ่นกันสนิม/ล้างรถ",
-            "fullLabel": "เลือกใบสั่งซื้อพ่นกันสนิม/ล้างรถ (APM136)",
+            "label": "พ่นกันสนิม/ล้างรถ",
+            "fullLabel": "พ่นกันสนิม/ล้างรถ (APM136)",
             "code": "APM136",
             "href": "/purchasing/apm136"
           },
@@ -421,8 +421,8 @@ export const MENU_SYSTEMS: SystemSection[] = [
         "items": [
           {
             "id": "payment_disbursement-cat-1-item-1",
-            "label": "จัดทำใบอนุมัติการจ่ายเงิน",
-            "fullLabel": "จัดทำใบอนุมัติการจ่ายเงิน (APM260C)",
+            "label": "ใบอนุมัติการจ่ายเงิน",
+            "fullLabel": "ใบอนุมัติการจ่ายเงิน (APM260C)",
             "code": "APM260C",
             "href": "/disbursement/apm260c"
           },
@@ -436,8 +436,8 @@ export const MENU_SYSTEMS: SystemSection[] = [
           },
           {
             "id": "payment_disbursement-cat-1-item-3",
-            "label": "จัดทำเอกสารใบอนุม้ตืจ่าย ที่ผ่านแล้ว",
-            "fullLabel": "จัดทำเอกสารใบอนุม้ตืจ่าย ที่ผ่านแล้ว (APM190C)",
+            "label": "เอกสารใบอนุมัติจ่าย ที่ผ่านแล้ว",
+            "fullLabel": "เอกสารใบอนุมัติจ่าย ที่ผ่านแล้ว (APM190C)",
             "code": "APM190C",
             "href": "/disbursement/apm190c",
             "hidden": true
@@ -452,30 +452,30 @@ export const MENU_SYSTEMS: SystemSection[] = [
           },
           {
             "id": "payment_disbursement-cat-1-item-5",
-            "label": "จัดทำใบจ่ายเงินอ้างถึงใบอนุมัติ",
-            "fullLabel": "จัดทำใบจ่ายเงินอ้างถึงใบอนุมัติ (APM270C)",
+            "label": "ใบจ่ายเงินอ้างใบอนุมัติ",
+            "fullLabel": "ใบจ่ายเงินอ้างใบอนุมัติ (APM270C)",
             "code": "APM270C",
             "href": "/disbursement/apm270c"
           },
           {
             "id": "payment_disbursement-cat-1-item-6",
-            "label": "จัดทำใบจ่ายเงินสด",
-            "fullLabel": "จัดทำใบจ่ายเงินสด (APM210C)",
+            "label": "ใบจ่ายเงินสด",
+            "fullLabel": "ใบจ่ายเงินสด (APM210C)",
             "code": "APM210C",
             "href": "/disbursement/apm210c"
           },
           {
             "id": "payment_disbursement-cat-1-item-7",
-            "label": "จัดทำการโอนเงินระหว่างธนาคาร",
-            "fullLabel": "จัดทำการโอนเงินระหว่างธนาคาร (APM280C)",
+            "label": "โอนเงินระหว่างธนาคาร",
+            "fullLabel": "โอนเงินระหว่างธนาคาร (APM280C)",
             "code": "APM280C",
             "href": "/disbursement/apm280c",
             "hidden": true
           },
           {
             "id": "payment_disbursement-cat-1-item-8",
-            "label": "ตัดเช็คที่ถึงกำหนดขึ้นเงินกับธนาคาร",
-            "fullLabel": "ตัดเช็คที่ถึงกำหนดขึ้นเงินกับธนาคาร (APP210C)",
+            "label": "ตัดเช็คที่ถึงกำหนด",
+            "fullLabel": "ตัดเช็คที่ถึงกำหนด (APP210C)",
             "code": "APP210C",
             "href": "/disbursement/app210c"
           },

@@ -99,8 +99,19 @@ export default function APM195CPage() {
   const [searchQuery, setSearchQuery] = useState("")
   const [bankFilter, setBankFilter] = useState("ALL")
   const [statusFilter, setStatusFilter] = useState<"all" | "pending" | "transferred">("pending")
-  const [dateFrom, setDateFrom] = useState("")
-  const [dateTo, setDateTo] = useState("")
+  const [dateFrom, setDateFrom] = useState<string>(() => {
+    const today = new Date()
+    const m = String(today.getMonth() + 1).padStart(2, "0")
+    const y = String(today.getFullYear()).slice(-2)
+    return `01/${m}/${y}`
+  })
+  const [dateTo, setDateTo] = useState<string>(() => {
+    const today = new Date()
+    const d = String(today.getDate()).padStart(2, "0")
+    const m = String(today.getMonth() + 1).padStart(2, "0")
+    const y = String(today.getFullYear()).slice(-2)
+    return `${d}/${m}/${y}`
+  })
 
   // ── Selection & Cursor States (Rule 21 Subfile Traversal) ──
   const [selectedKeys, setSelectedKeys] = useState<string[]>([])
