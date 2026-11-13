@@ -3715,6 +3715,7 @@ def create_apm270c_payment(req: APM270PaymentCreateRequest, db: Session = Depend
             db.execute(text('DELETE FROM iszdta."BIKRT1" WHERE "DNORT1" = :p_no'), {"p_no": p_no})
             db.execute(text('DELETE FROM iszdta."BIKYM2" WHERE "DNOYM2" = :p_no'), {"p_no": p_no})
             db.execute(text('DELETE FROM iszdta."GSKGT1" WHERE "DCDGT1" = \'402\' AND "DNOGT1" = :p_no'), {"p_no": p_no})
+            db.execute(text('DELETE FROM iszdta."GSKGMM" WHERE "DCDGMM" = \'402\' AND "DNOGMM" = :p_no'), {"p_no": p_no})
             # Revert BIKRT3 links previously tied to this payment number so any removed vouchers return to pool
             db.execute(text("""
                 UPDATE iszdta."BIKRT3"
@@ -3819,9 +3820,10 @@ def create_apm270c_payment(req: APM270PaymentCreateRequest, db: Session = Depend
                 "bank": bank_clean[:3],
             })
 
-        # 3. Insert into GSKGT1 (Payment Voucher GL lines with DCDGT1 = '402')
-        # Rule 47: APM270C writes ONLY to GSKGT1 ('402'). Never touch GSKGT2 ('400', reserved for APM260).
+        # 3. Insert into GSKGT1 & GSKGMM (Payment Voucher GL lines with DCD = '402')
+        prd_num = (pay_dt_num // 100) % 100 if pay_dt_num and ((pay_dt_num // 100) % 100) in range(1, 13) else datetime.now().month
         db.execute(text('DELETE FROM iszdta."GSKGT1" WHERE "DCDGT1" = \'402\' AND "DNOGT1" = :p_no'), {"p_no": p_no})
+        db.execute(text('DELETE FROM iszdta."GSKGMM" WHERE "DCDGMM" = \'402\' AND "DNOGMM" = :p_no'), {"p_no": p_no})
         if req.gl_entries:
             for idx, gl in enumerate(req.gl_entries, 1):
                 parts = [p.strip() for p in (gl.account_code or "").split("-")]
@@ -3830,21 +3832,11 @@ def create_apm270c_payment(req: APM270PaymentCreateRequest, db: Session = Depend
                 atp = parts[2] if len(parts) > 2 else "00"
                 arn = parts[3] if len(parts) > 3 else "00"
 
-                ins_gt1 = text("""
-                    INSERT INTO iszdta."GSKGT1" (
-                        "STSGT1", "YARGT1", "CMPGT1", "BRNGT1", "PRDGT1", "DCDGT1", "DNOGT1",
-                        "SEQGT1", "DDTGT1", "NARGT1", "RVCGT1", "RCDGT1", "RNOGT1", "PFXGT1",
-                        "AGPGT1", "ASGGT1", "ATPGT1", "ARNGT1", "DCRGT1", "AMTGT1", "CHQGT1", "BNOGT1"
-                    ) VALUES (
-                        'A', :year, :cmp, :brn, 1, '402', :p_no,
-                        :seq, :dt, :nar, :vno, '176', :ref_vno, :pfx,
-                        :agp, :asg, :atp, :arn, :dcr, :amt, :chq_no, :p_no
-                    )
-                """)
-                db.execute(ins_gt1, {
+                gl_params = {
                     "year": req.fiscal_year,
                     "cmp": (req.company_code or "99").strip()[:2],
                     "brn": (req.branch_code or "00").strip()[:2],
+                    "prd": prd_num,
                     "p_no": p_no,
                     "seq": idx,
                     "dt": pay_dt_num,
@@ -3859,7 +3851,29 @@ def create_apm270c_payment(req: APM270PaymentCreateRequest, db: Session = Depend
                     "dcr": (gl.debit_credit.upper() if gl.debit_credit else "D")[:1],
                     "amt": gl.amount,
                     "chq_no": chq_clean[:12],
-                })
+                }
+                db.execute(text("""
+                    INSERT INTO iszdta."GSKGT1" (
+                        "STSGT1", "YARGT1", "CMPGT1", "BRNGT1", "PRDGT1", "DCDGT1", "DNOGT1",
+                        "SEQGT1", "DDTGT1", "NARGT1", "RVCGT1", "RCDGT1", "RNOGT1", "PFXGT1",
+                        "AGPGT1", "ASGGT1", "ATPGT1", "ARNGT1", "DCRGT1", "AMTGT1", "CHQGT1", "BNOGT1"
+                    ) VALUES (
+                        'A', :year, :cmp, :brn, :prd, '402', :p_no,
+                        :seq, :dt, :nar, :vno, '176', :ref_vno, :pfx,
+                        :agp, :asg, :atp, :arn, :dcr, :amt, :chq_no, :p_no
+                    )
+                """), gl_params)
+                db.execute(text("""
+                    INSERT INTO iszdta."GSKGMM" (
+                        "STSGMM", "YARGMM", "CMPGMM", "BRNGMM", "PRDGMM", "DCDGMM", "DNOGMM",
+                        "SEQGMM", "DDTGMM", "NARGMM", "RVCGMM", "RCDGMM", "RNOGMM", "PFXGMM",
+                        "AGPGMM", "ASGGMM", "ATPGMM", "ARNGMM", "DCRGMM", "AMTGMM", "CHQGMM", "BNOGMM"
+                    ) VALUES (
+                        'A', :year, :cmp, :brn, :prd, '402', :p_no,
+                        :seq, :dt, :nar, :vno, '176', :ref_vno, :pfx,
+                        :agp, :asg, :atp, :arn, :dcr, :amt, :chq_no, :p_no
+                    )
+                """), gl_params)
 
         # 4. Update BIKRT3 (Confirm payment and register payment document number in RGDRT3)
         # In AS/400 (APM260.src lines 9963-9965): RGCRT3 = WDCTP ('402'), RGDRT3 = PVCNO# (p_no, numeric 6), RGSRT3 = 1, TCFRT3 = 'Y'
@@ -3985,6 +3999,7 @@ def cancel_apm270c_payment(
             raise HTTPException(status_code=404, detail=f"ไม่พบใบจ่ายเงินเลขที่ {payment_no}")
 
         db.execute(text("UPDATE iszdta.\"GSKGT1\" SET \"STSGT1\" = 'I' WHERE \"DCDGT1\" = '402' AND \"DNOGT1\" = :p_no"), {"p_no": payment_no})
+        db.execute(text("UPDATE iszdta.\"GSKGMM\" SET \"STSGMM\" = 'I' WHERE \"DCDGMM\" = '402' AND \"DNOGMM\" = :p_no"), {"p_no": payment_no})
         db.execute(text("UPDATE iszdta.\"BIKYM2\" SET \"STSYM2\" = 'I' WHERE \"DNOYM2\" = :p_no"), {"p_no": payment_no})
         # Revert BIKYM1 balance for invoices tied to this payment voucher
         tied_invs = db.execute(text("""

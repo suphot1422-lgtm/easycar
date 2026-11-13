@@ -66,6 +66,31 @@ def normalize_prefix_code(raw_pfx: Optional[str]) -> str:
     return str(raw_pfx).replace("-", "").strip()
 
 
+def parse_gl_date_to_yymmdd(date_str: Optional[str]) -> Optional[int]:
+    """Parse DD/MM/YY, DD/MM/YYYY, YYYY-MM-DD, or YYMMDD into AS/400 numeric YYMMDD."""
+    if not date_str or not str(date_str).strip():
+        return None
+    s = str(date_str).strip().replace("-", "/")
+    parts = s.split("/")
+    if len(parts) == 3:
+        try:
+            if len(parts[0]) == 4:
+                yy = int(parts[0]) % 100
+                mm, dd = int(parts[1]), int(parts[2])
+            else:
+                dd, mm = int(parts[0]), int(parts[1])
+                yy = int(parts[2]) % 100
+            return yy * 10000 + mm * 100 + dd
+        except Exception:
+            return None
+    digits = "".join(ch for ch in s if ch.isdigit())
+    if len(digits) == 6:
+        return int(digits)
+    if len(digits) == 8:
+        return int(digits[2:])
+    return None
+
+
 def parse_account_parts(code_str: Optional[str]) -> tuple[str, str, str, str]:
     """
     Parse either hyphenated ('0-7-21-01', '0-1-00-00') or compact ('072101', '010000') AS/400 account code
@@ -1423,6 +1448,7 @@ def get_glq110_f2_by_doc(
     doc_code: Optional[str] = Query("405", description="DOCCD# e.g. 405, C00, 401"),
     doc_no: Optional[str] = Query(None, description="DOCNO# e.g. 10001 or 110001"),
     doc_date: Optional[str] = Query(None, description="DOCDT# e.g. 05/01/26 or 2/11/26"),
+    prefix_code: Optional[str] = Query(None, description="Prefix code e.g. 0000 or 0001"),
     search: Optional[str] = Query(None),
     limit: int = Query(500, ge=1, le=2000),
     offset: int = Query(0, ge=0),
@@ -1448,8 +1474,13 @@ def get_glq110_f2_by_doc(
         """), {"dcd": dcd}).mappings().fetchone()
         doc_name = dc_row["thai_name"] if dc_row and dc_row["thai_name"] else f"เอกสารรหัส {dcd}"
 
-    base_conditions = ['TRIM(g."CMPGMM") = :cmp', 'g."YARGMM" = :yr']
-    params: Dict[str, Any] = {"cmp": cmp, "yr": yr2, "limit": limit, "offset": offset}
+    base_conditions = [
+        'TRIM(g."CMPGMM") = :cmp',
+        'g."YARGMM" = :yr',
+        'g."PRDGMM" = :prd',
+        "COALESCE(NULLIF(TRIM(g.\"STSGMM\"), ''), 'A') != 'I'",
+    ]
+    params: Dict[str, Any] = {"cmp": cmp, "yr": yr2, "prd": period, "limit": limit, "offset": offset}
 
     if branch_code and branch_code.strip() and branch_code.strip() != "ALL":
         base_conditions.append('TRIM(g."BRNGMM") = :brn')
@@ -1480,27 +1511,23 @@ def get_glq110_f2_by_doc(
         """)
         params["s"] = s
 
-    # Check if exact period has rows; if not in test snapshot, fallback to all periods in year
-    period_conds = base_conditions + ['g."PRDGMM" = :prd']
-    period_params = {**params, "prd": period}
-    count_in_period = db.execute(
-        text(f'SELECT COUNT(*) FROM iszdta."GSKGMM" g LEFT JOIN iszdta."GSKAC1" a ON TRIM(g."CMPGMM") = TRIM(a."CMPAC1") AND TRIM(g."AGPGMM") = TRIM(a."AGPAC1") AND TRIM(g."ASGGMM") = TRIM(a."ASGAC1") AND TRIM(g."ATPGMM") = TRIM(a."ATPAC1") AND TRIM(g."ARNGMM") = TRIM(a."ARNAC1") WHERE {" AND ".join(period_conds)}'),
-        period_params,
-    ).scalar() or 0
+    parsed_ddt = parse_gl_date_to_yymmdd(doc_date)
+    if parsed_ddt:
+        base_conditions.append('g."DDTGMM" = :ddt')
+        params["ddt"] = parsed_ddt
 
+    clean_pfx = normalize_prefix_code(prefix_code)
+    if clean_pfx and clean_pfx not in ("0000", "ALL"):
+        base_conditions.append('TRIM(COALESCE(g."PFXGMM", \'\')) = :pfx')
+        params["pfx"] = clean_pfx
+
+    final_conditions = base_conditions
+    final_params = params
     period_fallback_used = False
-    if count_in_period > 0:
-        final_conditions = period_conds
-        final_params = period_params
-        total = count_in_period
-    else:
-        final_conditions = base_conditions
-        final_params = params
-        period_fallback_used = True
-        total = db.execute(
-            text(f'SELECT COUNT(*) FROM iszdta."GSKGMM" g LEFT JOIN iszdta."GSKAC1" a ON TRIM(g."CMPGMM") = TRIM(a."CMPAC1") AND TRIM(g."AGPGMM") = TRIM(a."AGPAC1") AND TRIM(g."ASGGMM") = TRIM(a."ASGAC1") AND TRIM(g."ATPGMM") = TRIM(a."ATPAC1") AND TRIM(g."ARNGMM") = TRIM(a."ARNAC1") WHERE {" AND ".join(final_conditions)}'),
-            final_params,
-        ).scalar() or 0
+    total = db.execute(
+        text(f'SELECT COUNT(*) FROM iszdta."GSKGMM" g LEFT JOIN iszdta."GSKAC1" a ON TRIM(g."CMPGMM") = TRIM(a."CMPAC1") AND TRIM(g."AGPGMM") = TRIM(a."AGPAC1") AND TRIM(g."ASGGMM") = TRIM(a."ASGAC1") AND TRIM(g."ATPGMM") = TRIM(a."ATPAC1") AND TRIM(g."ARNGMM") = TRIM(a."ARNAC1") WHERE {" AND ".join(final_conditions)}'),
+        final_params,
+    ).scalar() or 0
 
     where_clause = " AND ".join(final_conditions)
 
@@ -1721,21 +1748,11 @@ def get_glq110_f3_by_account(
         tx_conds.append('(CAST(g."DNOGMM" AS TEXT) ILIKE :s OR TRIM(COALESCE(g."NARGMM", \'\')) ILIKE :s OR TRIM(g."DCDGMM") ILIKE :s)')
         tx_params["s"] = s
 
-    # Check if exact period has rows; if not, fallback to all periods in year
-    prd_conds = tx_conds + ['g."PRDGMM" = :prd']
-    prd_params = {**tx_params, "prd": period}
-    cnt_prd = db.execute(text(f'SELECT COUNT(*) FROM iszdta."GSKGMM" g WHERE {" AND ".join(prd_conds)}'), prd_params).scalar() or 0
-
+    # Strict period filter: never fallback to other periods when selected period has 0 rows
+    final_conds = tx_conds + ['g."PRDGMM" = :prd', "COALESCE(NULLIF(TRIM(g.\"STSGMM\"), ''), 'A') != 'I'"]
+    final_params = {**tx_params, "prd": period}
     period_fallback_used = False
-    if cnt_prd > 0:
-        final_conds = prd_conds
-        final_params = prd_params
-        total_tx = cnt_prd
-    else:
-        final_conds = tx_conds
-        final_params = tx_params
-        period_fallback_used = True
-        total_tx = db.execute(text(f'SELECT COUNT(*) FROM iszdta."GSKGMM" g WHERE {" AND ".join(final_conds)}'), final_params).scalar() or 0
+    total_tx = db.execute(text(f'SELECT COUNT(*) FROM iszdta."GSKGMM" g WHERE {" AND ".join(final_conds)}'), final_params).scalar() or 0
 
     sql_tx = text(f"""
         SELECT 

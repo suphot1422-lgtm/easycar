@@ -176,7 +176,7 @@ export default function GLQ110InquiryPage() {
   const [prefixCode, setPrefixCode] = useState('0000');
   const [docCode, setDocCode] = useState('405');
   const [docNo, setDocNo] = useState('');
-  const [docDate, setDocDate] = useState('09/11/26');
+  const [docDate, setDocDate] = useState('');
   const [searchInput, setSearchInput] = useState('');
 
   // Editing state for docCode & prefixCode inputs
@@ -374,6 +374,10 @@ export default function GLQ110InquiryPage() {
           limit: String(limit),
           offset: String(offset),
         });
+        if (prefixCode.trim() && prefixCode.trim() !== '0000') {
+          params.set('prefix_code', prefixCode.trim());
+        }
+        if (docDate.trim()) params.set('doc_date', docDate.trim());
         if (docNo.trim()) params.set('doc_no', docNo.trim());
         if (searchInput.trim()) params.set('search', searchInput.trim());
         const res = await fetch(`/api/gl/glq110/f2-by-doc?${params.toString()}`);
@@ -402,6 +406,10 @@ export default function GLQ110InquiryPage() {
         if (prefixCode.trim() && prefixCode.trim() !== '0000') {
           params.set('prefix_code', prefixCode.trim());
         }
+        if (prefixCode.trim() && prefixCode.trim() !== '0000') {
+          params.set('prefix_code', prefixCode.trim());
+        }
+        if (docDate.trim()) params.set('doc_date', docDate.trim());
         if (docNo.trim()) params.set('doc_no', docNo.trim());
         if (searchInput.trim()) params.set('search', searchInput.trim());
         const res = await fetch(`/api/gl/glq110/f3-by-account?${params.toString()}`);
@@ -480,6 +488,7 @@ export default function GLQ110InquiryPage() {
     prefixCode,
     docCode,
     docNo,
+    docDate,
     searchInput,
     page,
     pageSize,
