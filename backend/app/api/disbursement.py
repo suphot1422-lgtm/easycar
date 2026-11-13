@@ -4341,6 +4341,12 @@ def create_apm210c_cash_payment(req: APM210CashPaymentRequest, db: Session = Dep
             commit_increment=True
         )
 
+    prd_num = (pay_dt_num // 100) % 100 if pay_dt_num and ((pay_dt_num // 100) % 100) in range(1, 13) else datetime.now().month
+    cmp_clean = (req.company_code or "99").strip()[:2]
+    brn_clean = (req.branch_code or "00").strip()[:2]
+    dep_clean = (req.department or "00").strip()[:2]
+    nar_clean = (req.narrative or f"จ่ายเงินสดให้แก่ {req.payee_name}").strip()[:60]
+
     # Insert into BIKRT1 with RGCRT1 = '401' (Cash Voucher)
     ins_rt1 = text("""
         INSERT INTO iszdta."BIKRT1" (
@@ -4351,19 +4357,19 @@ def create_apm210c_cash_payment(req: APM210CashPaymentRequest, db: Session = Dep
         ) VALUES (
             'A', :year, :cmp, :brn, '401', '', 1,
             :pay_dt, 'CASH', :dep, '1', :pay_dt, '401', :p_no,
-            1, :amt, 'CASH', '401', :p_no, 1, 'N',
+            1, :amt, '000', '401', :p_no, 1, 'N',
             :narrative
         )
     """)
     db.execute(ins_rt1, {
         "year": req.fiscal_year,
-        "cmp": req.company_code,
-        "brn": req.branch_code,
+        "cmp": cmp_clean,
+        "brn": brn_clean,
         "pay_dt": pay_dt_num,
-        "dep": req.department,
+        "dep": dep_clean,
         "p_no": p_no,
         "amt": net_amt,
-        "narrative": req.narrative or f"จ่ายเงินสดให้แก่ {req.payee_name}",
+        "narrative": nar_clean,
     })
 
     # Insert GL Entries
@@ -4376,38 +4382,39 @@ def create_apm210c_cash_payment(req: APM210CashPaymentRequest, db: Session = Dep
                     "SEQGT2", "DDTGT2", "NARGT2", "RVCGT2", "RCDGT2", "RNOGT2", "PFXGT2",
                     "AGPGT2", "ASGGT2", "ATPGT2", "ARNGT2", "DCRGT2", "AMTGT2"
                 ) VALUES (
-                    'A', :year, :cmp, :brn, 1, '401', :p_no,
+                    'A', :year, :cmp, :brn, :prd, '401', :p_no,
                     :seq, :dt, :nar, 'CASH', '401', '', :pfx,
                     :agp, :asg, :atp, :arn, :dcr, :amt
                 )
             """)
             db.execute(ins_gt2, {
                 "year": req.fiscal_year,
-                "cmp": req.company_code,
-                "brn": req.branch_code,
+                "cmp": cmp_clean,
+                "brn": brn_clean,
+                "prd": prd_num,
                 "p_no": p_no,
                 "seq": idx,
                 "dt": pay_dt_num,
-                "nar": gl.narrative or req.narrative,
-                "pfx": gl.prefix_code or "0000",
-                "agp": parts[0] if len(parts) > 0 else "0",
-                "asg": parts[1] if len(parts) > 1 else "0",
-                "atp": parts[2] if len(parts) > 2 else "00",
-                "arn": parts[3] if len(parts) > 3 else "00",
-                "dcr": gl.debit_credit.upper() if gl.debit_credit else "D",
+                "nar": (gl.narrative or nar_clean)[:60],
+                "pfx": (gl.prefix_code or "0000").strip()[:6],
+                "agp": (parts[0] if len(parts) > 0 else "0")[:1],
+                "asg": (parts[1] if len(parts) > 1 else "0")[:1],
+                "atp": (parts[2] if len(parts) > 2 else "00")[:2],
+                "arn": (parts[3] if len(parts) > 3 else "00")[:3],
+                "dcr": (gl.debit_credit.upper() if gl.debit_credit else "D")[:1],
                 "amt": gl.amount,
             })
     else:
         # Default Cash Journal: Dr Expense, Cr Cash on Hand (0-1-01-00)
         db.execute(text("""
             INSERT INTO iszdta."GSKGT2" ("STSGT2", "YARGT2", "CMPGT2", "BRNGT2", "PRDGT2", "DCDGT2", "DNOGT2", "SEQGT2", "DDTGT2", "NARGT2", "RVCGT2", "RCDGT2", "RNOGT2", "PFXGT2", "AGPGT2", "ASGGT2", "ATPGT2", "ARNGT2", "DCRGT2", "AMTGT2")
-            VALUES ('A', :year, :cmp, :brn, 1, '401', :p_no, 1, :dt, :nar, 'CASH', '401', '', '0000', '5', '3', '01', '00', 'D', :amt)
-        """), {"year": req.fiscal_year, "cmp": req.company_code, "brn": req.branch_code, "p_no": p_no, "dt": pay_dt_num, "nar": req.narrative, "amt": net_amt})
+            VALUES ('A', :year, :cmp, :brn, :prd, '401', :p_no, 1, :dt, :nar, 'CASH', '401', '', '0000', '5', '3', '01', '00', 'D', :amt)
+        """), {"year": req.fiscal_year, "cmp": cmp_clean, "brn": brn_clean, "prd": prd_num, "p_no": p_no, "dt": pay_dt_num, "nar": nar_clean, "amt": net_amt})
 
         db.execute(text("""
             INSERT INTO iszdta."GSKGT2" ("STSGT2", "YARGT2", "CMPGT2", "BRNGT2", "PRDGT2", "DCDGT2", "DNOGT2", "SEQGT2", "DDTGT2", "NARGT2", "RVCGT2", "RCDGT2", "RNOGT2", "PFXGT2", "AGPGT2", "ASGGT2", "ATPGT2", "ARNGT2", "DCRGT2", "AMTGT2")
-            VALUES ('A', :year, :cmp, :brn, 1, '401', :p_no, 2, :dt, :nar, 'CASH', '401', '', '0000', '0', '1', '01', '00', 'C', :amt)
-        """), {"year": req.fiscal_year, "cmp": req.company_code, "brn": req.branch_code, "p_no": p_no, "dt": pay_dt_num, "nar": req.narrative, "amt": net_amt})
+            VALUES ('A', :year, :cmp, :brn, :prd, '401', :p_no, 2, :dt, :nar, 'CASH', '401', '', '0000', '0', '1', '01', '00', 'C', :amt)
+        """), {"year": req.fiscal_year, "cmp": cmp_clean, "brn": brn_clean, "prd": prd_num, "p_no": p_no, "dt": pay_dt_num, "nar": nar_clean, "amt": net_amt})
 
     db.commit()
     return {"status": "success", "payment_no": p_no, "message": f"จัดทำใบสำคัญจ่ายเงินสดเลขที่ {p_no} สำเร็จ"}
