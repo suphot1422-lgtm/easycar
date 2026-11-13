@@ -9540,7 +9540,9 @@ def list_apm136_orders(
     if receipt_status == "PENDING":
         conditions.append('m4."DNOOM4" IS NULL AND (m3."RECOM3" IS NULL OR TRIM(m3."RECOM3") != \'R\')')
     elif receipt_status == "RECEIVED":
-        conditions.append('(m4."DNOOM4" IS NOT NULL OR TRIM(m3."RECOM3") = \'R\')')
+        conditions.append('m4."DNOOM4" IS NOT NULL AND COALESCE(TRIM(m4."STSOM4"), \'A\') NOT IN (\'I\', \'C\')')
+    elif receipt_status == "CANCELLED":
+        conditions.append('m4."DNOOM4" IS NOT NULL AND COALESCE(TRIM(m4."STSOM4"), \'\') IN (\'I\', \'C\')')
 
     if date_from:
         d_from_num = parse_dmy_to_yymmdd(date_from)
@@ -9574,7 +9576,7 @@ def list_apm136_orders(
     cte_query = f"""
         WITH base AS (
             SELECT 
-                COALESCE(m3."STSOM3", 'A') as status,
+                COALESCE(m4."STSOM4", m3."STSOM3", 'A') as status,
                 TRIM(COALESCE(m4."CMPOM4", m3."CMPOM3")) as company_code,
                 TRIM(COALESCE(m4."BRNOM4", m3."BRNOM3")) as branch_code,
                 TRIM(COALESCE(m4."DEPOM4", m3."DEPOM3")) as department_code,
@@ -9600,12 +9602,12 @@ def list_apm136_orders(
             LEFT JOIN iszdta."BIKOT3" ot3 ON ot3."ORDOT3" = m3."ORDOM3" AND ot3."SEQOT3" = m3."SEQOM3" AND TRIM(ot3."VNOOT3") = TRIM(m3."VNOOM3")
             LEFT JOIN iszdta."BIKVM1" v ON TRIM(m3."VNOOM3") = TRIM(v."VNOVM1")
             LEFT JOIN iszdta."BIKPM1" p ON TRIM(COALESCE(ot3."PRDOT3", m3."PRDOM3", '')) = TRIM(p."ITNPM1")
-            LEFT JOIN iszdta."BIKOM4" m4 ON m4."RDCOM4" = m3."DCDOM3" AND m4."RDNOM4" = m3."ORDOM3" AND m4."RSEOM4" = m3."SEQOM3" AND TRIM(m4."CMPOM4") = TRIM(m3."CMPOM3") AND TRIM(m4."BRNOM4") = TRIM(m3."BRNOM3") AND m4."DCDOM4" = '614' AND COALESCE(TRIM(m4."STSOM4"), 'A') NOT IN ('I', 'C')
+            LEFT JOIN iszdta."BIKOM4" m4 ON m4."RDCOM4" = m3."DCDOM3" AND m4."RDNOM4" = m3."ORDOM3" AND m4."RSEOM4" = m3."SEQOM3" AND TRIM(m4."CMPOM4") = TRIM(m3."CMPOM3") AND TRIM(m4."BRNOM4") = TRIM(m3."BRNOM3") AND m4."DCDOM4" = '614'
             WHERE {where_clause}
         ),
         grouped AS (
             SELECT 
-                CASE WHEN BOOL_AND(status = 'I') THEN 'I' ELSE 'A' END as status,
+                CASE WHEN 'I' = ANY(ARRAY_AGG(status)) THEN 'I' ELSE 'A' END as status,
                 company_code,
                 branch_code,
                 department_code,
