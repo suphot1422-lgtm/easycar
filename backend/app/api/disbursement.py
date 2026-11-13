@@ -3866,7 +3866,7 @@ def create_apm270c_payment(req: APM270PaymentCreateRequest, db: Session = Depend
             """)
             db.execute(upd_rt3, {
                 "p_no": p_no,
-                "chq_no": chq_clean,
+                "chq_no": chq_clean[:8],
                 "bank_code": bank_clean,
                 "v_no": target_vno
             })
@@ -3886,7 +3886,7 @@ def create_apm270c_payment(req: APM270PaymentCreateRequest, db: Session = Depend
                             WHERE "DNORT3" = :res_no AND TRIM("RDNRT3") = :inv_no
                         """), {
                             "p_no": p_no,
-                            "chq_no": chq_clean,
+                            "chq_no": chq_clean[:8],
                             "bank_code": bank_clean,
                             "res_no": inv.reserved_no,
                             "inv_no": inv.invoice_no.strip()
@@ -3903,7 +3903,7 @@ def create_apm270c_payment(req: APM270PaymentCreateRequest, db: Session = Depend
                             WHERE TRIM("RDNRT3") = :inv_no AND "DCDRT3" IN ('171', '170')
                         """), {
                             "p_no": p_no,
-                            "chq_no": chq_clean,
+                            "chq_no": chq_clean[:8],
                             "bank_code": bank_clean,
                             "inv_no": inv.invoice_no.strip()
                         })
