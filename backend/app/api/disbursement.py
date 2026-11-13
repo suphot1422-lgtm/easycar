@@ -3078,8 +3078,8 @@ def get_apm270c_payments(
                 TRIM(r."BAKRT1") AS bank_code,
                 COALESCE(MAX(TRIM(bk."TNMCDE")), TRIM(r."BAKRT1"), 'SCB') AS bank_name,
                 COALESCE(
-                    NULLIF(MAX(TRIM(ym2."RDNYM2")), ''),
-                    NULLIF(MAX(TRIM(r."NOTRT1")), '')
+                    NULLIF(MAX(TRIM(r."NOTRT1")), ''),
+                    NULLIF(MAX(TRIM(ym2."NTEYM2")), '')
                 ) AS cheque_no,
                 MAX(ym2."RDTYM2") AS cheque_date_num,
                 COALESCE(
@@ -3107,7 +3107,7 @@ def get_apm270c_payments(
             LEFT JOIN (
                 SELECT DISTINCT ON ("DNOYM2")
                     "DNOYM2",
-                    TRIM("RDNYM2") AS "RDNYM2",
+                    TRIM("NTEYM2") AS "NTEYM2",
                     "RDTYM2"
                 FROM iszdta."BIKYM2"
                 ORDER BY "DNOYM2", "SEQYM2" ASC
@@ -3254,8 +3254,8 @@ def get_apm270c_payment_detail(
             TRIM(r."BAKRT1") AS bank_code,
             COALESCE(MAX(TRIM(bk."TNMCDE")), TRIM(r."BAKRT1"), 'SCB') AS bank_name,
             COALESCE(
-                NULLIF(MAX(TRIM(ym2."RDNYM2")), ''),
-                NULLIF(MAX(TRIM(r."NOTRT1")), '')
+                NULLIF(MAX(TRIM(r."NOTRT1")), ''),
+                NULLIF(MAX(TRIM(ym2."NTEYM2")), '')
             ) AS cheque_no,
             MAX(ym2."RDTYM2") AS cheque_date_num,
             MAX(TRIM(r."NARRT1")) AS narrative,
@@ -3279,7 +3279,7 @@ def get_apm270c_payment_detail(
         LEFT JOIN (
             SELECT DISTINCT ON ("DNOYM2")
                 "DNOYM2",
-                TRIM("RDNYM2") AS "RDNYM2",
+                TRIM("NTEYM2") AS "NTEYM2",
                 "RDTYM2"
             FROM iszdta."BIKYM2"
             ORDER BY "DNOYM2", "SEQYM2" ASC
@@ -3336,7 +3336,7 @@ def get_apm270c_payment_detail(
             logger.warning(f"Auto-heal RSDRT1 failed: {e}")
 
     chq_sql = text("""
-        SELECT TRIM("RDNYM2") AS cheque_no, "RDTYM2" AS cheque_date_num, "AMTYM2" AS amount, "PRTYM2" AS status
+        SELECT TRIM("NTEYM2") AS cheque_no, "RDTYM2" AS cheque_date_num, "AMTYM2" AS amount, "PRTYM2" AS status
         FROM iszdta."BIKYM2"
         WHERE "DNOYM2" = :p_no
         ORDER BY "SEQYM2" ASC
@@ -3344,7 +3344,7 @@ def get_apm270c_payment_detail(
     """)
     chq = db.execute(chq_sql, {"p_no": payment_no}).mappings().fetchone()
 
-    raw_chq_val = (chq["cheque_no"] if chq and chq["cheque_no"] else "") or str(h.get("cheque_no") or "").strip()
+    raw_chq_val = str(h.get("cheque_no") or "").strip() or (chq["cheque_no"] if chq and chq["cheque_no"] else "")
     if raw_chq_val == "0":
         raw_chq_val = ""
 
