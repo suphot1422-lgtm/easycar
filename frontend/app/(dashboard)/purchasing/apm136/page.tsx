@@ -1924,21 +1924,26 @@ export default function APM136Page() {
                           displayedSubfileOrders.map((line, idx) => {
                             const rowKey = getOrderKey(line)
                             const isChecked = !!selectedRRNs[rowKey]
+                            const isRowLocked = (isEditMode && !isEditable) || docStatus === "I"
                             const itemVat = formVatType === "N" ? 0 : Math.round(line.unit_cost * 0.07 * 100) / 100
                             const itemTotal = Math.round((line.unit_cost + itemVat) * 100) / 100
 
                             return (
                               <TableRow
                                 key={`sfl-${rowKey}`}
-                                onClick={() => toggleSelectOrder(line)}
-                                className={`cursor-pointer transition-colors divide-x divide-slate-100 dark:divide-slate-800/60 ${
-                                  isChecked
-                                    ? "bg-blue-50/80 dark:bg-blue-950/40 border-l-4 border-l-blue-600"
-                                    : "hover:bg-slate-50/70"
+                                onClick={() => {
+                                  if (!isRowLocked) toggleSelectOrder(line)
+                                }}
+                                className={`transition-colors divide-x divide-slate-100 dark:divide-slate-800/60 ${
+                                  isRowLocked
+                                    ? "bg-rose-50/50 dark:bg-rose-950/20 text-red-700 dark:text-red-400 font-bold cursor-not-allowed"
+                                    : isChecked
+                                    ? "bg-blue-50/80 dark:bg-blue-950/40 border-l-4 border-l-blue-600 cursor-pointer"
+                                    : "hover:bg-slate-50/70 cursor-pointer"
                                 }`}
                               >
                                 {/* 1. ลำดับ */}
-                                <TableCell className="text-center font-mono text-slate-500 py-1 px-1">
+                                <TableCell className={cn("text-center font-mono py-1 px-1", isRowLocked ? "text-red-700 dark:text-red-400 font-bold" : "text-slate-500")}>
                                   {idx + 1}
                                 </TableCell>
 
@@ -1946,59 +1951,59 @@ export default function APM136Page() {
                                 <TableCell className="text-center py-1 px-1">
                                   <input
                                     type="checkbox"
-                                    disabled={isEditMode && !isEditable}
+                                    disabled={isRowLocked}
                                     checked={isChecked}
-                                    onChange={() => toggleSelectOrder(line)}
+                                    onChange={() => !isRowLocked && toggleSelectOrder(line)}
                                     onClick={(e) => e.stopPropagation()}
-                                    className="w-4 h-4 rounded text-blue-600 focus:ring-blue-500 cursor-pointer"
+                                    className={cn("w-4 h-4 rounded text-blue-600 focus:ring-blue-500", isRowLocked ? "opacity-50 cursor-not-allowed accent-red-600" : "cursor-pointer")}
                                   />
                                 </TableCell>
 
                                 {/* 3. เลขที่ PO */}
-                                <TableCell className="text-center font-mono font-bold text-blue-700 dark:text-blue-400 py-1">
+                                <TableCell className={cn("text-center font-mono font-bold py-1", isRowLocked ? "text-red-700 dark:text-red-400 font-bold" : "text-blue-700 dark:text-blue-400")}>
                                   {formatDocNo(line.po_no_display || line.po_no)}
                                   {line.seq_no && line.seq_no > 1 ? (
-                                    <span className="ml-1 text-[10px] text-slate-500 font-normal">#{line.seq_no}</span>
+                                    <span className={cn("ml-1 text-[10px] font-normal", isRowLocked ? "text-red-600 dark:text-red-300" : "text-slate-500")}>#{line.seq_no}</span>
                                   ) : null}
                                 </TableCell>
 
                                 {/* 4. วันที่สั่งซื้อ */}
-                                <TableCell className="text-center font-mono py-1">
+                                <TableCell className={cn("text-center font-mono py-1", isRowLocked ? "text-red-700 dark:text-red-400 font-bold" : "")}>
                                   {line.po_date_formatted}
                                 </TableCell>
 
                                 {/* 5. รหัสสินค้า */}
-                                <TableCell className="text-center font-mono py-1 font-semibold">
+                                <TableCell className={cn("text-center font-mono py-1 font-semibold", isRowLocked ? "text-red-700 dark:text-red-400 font-bold" : "")}>
                                   {line.product_code}
                                 </TableCell>
 
                                 {/* 6. คัสซี / เลขตัวถัง */}
-                                <TableCell className="text-center font-mono py-1 font-medium text-slate-800 dark:text-slate-200">
+                                <TableCell className={cn("text-center font-mono py-1 font-medium", isRowLocked ? "text-red-700 dark:text-red-400 font-bold" : "text-slate-800 dark:text-slate-200")}>
                                   {line.chassis_no || "-"}
                                 </TableCell>
 
                                 {/* 7. เลขเครื่องยนต์ */}
-                                <TableCell className="text-center font-mono py-1 text-slate-600 dark:text-slate-400">
+                                <TableCell className={cn("text-center font-mono py-1", isRowLocked ? "text-red-700 dark:text-red-400 font-bold" : "text-slate-600 dark:text-slate-400")}>
                                   {line.engine_no || "-"}
                                 </TableCell>
 
                                 {/* 8. ราคา (Cost) */}
-                                <TableCell className="text-right font-mono font-bold py-1 text-slate-900 dark:text-slate-100">
+                                <TableCell className={cn("text-right font-mono font-bold py-1", isRowLocked ? "text-red-700 dark:text-red-400" : "text-slate-900 dark:text-slate-100")}>
                                   {formatCurrency(line.unit_cost)}
                                 </TableCell>
 
                                 {/* 9. ภาษี VAT (7%) */}
-                                <TableCell className="text-right font-mono py-1 text-muted-foreground">
+                                <TableCell className={cn("text-right font-mono py-1", isRowLocked ? "text-red-700 dark:text-red-400 font-bold" : "text-muted-foreground")}>
                                   {formatCurrency(itemVat)}
                                 </TableCell>
 
                                 {/* 10. ราคารวม VAT */}
-                                <TableCell className="text-right font-mono font-bold py-1 text-emerald-600 dark:text-emerald-400">
+                                <TableCell className={cn("text-right font-mono font-bold py-1", isRowLocked ? "text-red-700 dark:text-red-400" : "text-emerald-600 dark:text-emerald-400")}>
                                   {formatCurrency(itemTotal)}
                                 </TableCell>
 
                                 {/* 11. คลัง */}
-                                <TableCell className="text-center font-mono py-1 text-muted-foreground">
+                                <TableCell className={cn("text-center font-mono py-1", isRowLocked ? "text-red-700 dark:text-red-400 font-bold" : "text-muted-foreground")}>
                                   {line.whs || "W00"}
                                 </TableCell>
 
