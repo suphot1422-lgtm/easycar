@@ -9531,11 +9531,11 @@ def list_apm136_orders(
         params["vno"] = vendor_code.strip()
 
     if expense_type == "1":
-        conditions.append('(TRIM(m3."VNOOM3") = \'74194\' OR TRIM(COALESCE(ot3."PRDOT3", m3."PRDOM3", \'\')) IN (\'CP105001\', \'CP105004\'))')
+        conditions.append('TRIM(COALESCE(ot3."PRDOT3", m3."PRDOM3", \'\')) IN (\'CP105001\', \'CP105004\')')
     elif expense_type == "2":
-        conditions.append('(TRIM(m3."VNOOM3") = \'74284\' OR TRIM(COALESCE(ot3."PRDOT3", m3."PRDOM3", \'\')) IN (\'CP120015\', \'CP109829\'))')
+        conditions.append('TRIM(COALESCE(ot3."PRDOT3", m3."PRDOM3", \'\')) IN (\'CP120015\', \'CP109829\')')
     elif expense_type == "OTHER":
-        conditions.append('(TRIM(m3."VNOOM3") NOT IN (\'74194\', \'74284\') AND TRIM(COALESCE(ot3."PRDOT3", m3."PRDOM3", \'\')) NOT IN (\'CP105001\', \'CP105004\', \'CP120015\', \'CP109829\'))')
+        conditions.append('TRIM(COALESCE(ot3."PRDOT3", m3."PRDOM3", \'\')) NOT IN (\'CP105001\', \'CP105004\', \'CP120015\', \'CP109829\')')
 
     if receipt_status == "PENDING":
         conditions.append('m4."DNOOM4" IS NULL AND (m3."RECOM3" IS NULL OR TRIM(m3."RECOM3") != \'R\')')
@@ -9935,10 +9935,24 @@ def get_apm136_subfile_orders(
         "vno": eff_vendor,
     }
 
-    if eff_vendor == "74194":
-        where_clauses.append("(TRIM(m3.\"VNOOM3\") = :vno OR TRIM(COALESCE(ot3.\"PRDOT3\", m3.\"PRDOM3\", '')) IN ('CP105001', 'CP105004'))")
-    elif eff_vendor == "74284":
-        where_clauses.append("(TRIM(m3.\"VNOOM3\") = :vno OR TRIM(COALESCE(ot3.\"PRDOT3\", m3.\"PRDOM3\", '')) IN ('CP120015', 'CP109829'))")
+    # AS/400 APM136 RPG lines 713-729 & 959-963:
+    # PROD# / PROD#1 filtering strictly per Service Type & Branch:
+    # Service Type 1 (พ่นกันสนิม):
+    #   - Branch '00' -> 'CP105001' only
+    #   - Branch '01' -> 'CP105004' only
+    #   - Other branches -> 'CP105001' or 'CP105004'
+    # Service Type 2 (ล้างรถ):
+    #   - 'CP120015' and 'CP109829'
+    clean_brn = branch_code.strip()
+    if service_type == "1":
+        if clean_brn == "00":
+            where_clauses.append("TRIM(COALESCE(ot3.\"PRDOT3\", m3.\"PRDOM3\", '')) = 'CP105001'")
+        elif clean_brn == "01":
+            where_clauses.append("TRIM(COALESCE(ot3.\"PRDOT3\", m3.\"PRDOM3\", '')) = 'CP105004'")
+        else:
+            where_clauses.append("TRIM(COALESCE(ot3.\"PRDOT3\", m3.\"PRDOM3\", '')) IN ('CP105001', 'CP105004')")
+    elif service_type == "2":
+        where_clauses.append("TRIM(COALESCE(ot3.\"PRDOT3\", m3.\"PRDOM3\", '')) IN ('CP120015', 'CP109829')")
     else:
         where_clauses.append("TRIM(m3.\"VNOOM3\") = :vno")
 

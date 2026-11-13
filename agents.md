@@ -54,9 +54,15 @@
   - ห้ามเขียน `SELECT MAX(column) + 1` จากตารางเอกสารธุรกรรม (เช่น `BIKRT3`, `BIKIT2`, `BIKOT3`, `BIKOM3`, `BIKRT1`, `BIKRT4`) มาเป็นเลขที่เอกสารใหม่เด็ดขาด
   - **ความเสียหาย**: การทำ `SELECT MAX + 1` จะดึงเลขเอกสารสูงสุดของตาราง (ซึ่งอาจเป็นของเดือนมกราคม เช่น `10236`) แล้วนำมารันต่อเป็น `10237` สำหรับเอกสารที่บันทึกในเดือนตุลาคม ทำให้เอกสารผิดงวดเดือนและผิดโครงสร้าง AS/400 อย่างร้ายแรง
   - **ข้อกำหนดภาคบังคับ**: ทุกการออกเลขที่เอกสารธุรกรรมต้องผ่านตารางคุมเลข `iszdta."BIKNB1"` และแยกคอลัมน์รายเดือน (`N01NB1` - `N12NB1`) ตามเดือนของวันที่เอกสารเสมอ (ดูรายละเอียดในข้อ 28)
-- ⚡ **กฎเหล็กป้องกัน Stream Timeout เมื่อแก้ไฟล์ขนาดใหญ่ (Surgical Micro-Edit & Subagent Scan Protocol)**:
-  - สำหรับไฟล์ยาว (`1,000–4,000+` บรรทัด เช่น `page.tsx`, `billing.py`) **ห้ามสั่ง `edit_file` ก้อนใหญ่เกิน 60–80 บรรทัดต่อคำสั่งเด็ดขาด** ให้ซอยเป็นจุดย่อยๆ (**Surgical Micro-Edits** จุดละ 5–40 บรรทัด เรียกขนานกัน) เพื่อให้เสร็จใน 1–3 วินาที ไม่ติด Stream Timeout
-  - เมื่อต้องอ่านโค้ด AS/400 ยาวหลายพันบรรทัด ให้ใช้ `inspect_as400_program.py` ผ่า 5 ส่วน (`--toc`, `--dspf`, `--group 1..5 [--chunk N]`) หรือแตก `research` Subagent ไปอ่านสรุปกลับมา เพื่อไม่ให้ห้องแชทหลักบวม (ดูข้อ 59 และ `SKILL.md` หัวข้อ 8)
+- ⚡ **กฎเหล็กป้องกัน Stream Timeout 100% + ขั้นตอนบังคับครบวงจรเมื่อสั่งทำโปรแกรมใดๆ (Mandatory Zero-Timeout, Print Program, Test & Live Deploy Protocol)**:
+  1. **อ่าน Skill + ต้นฉบับครบ 100% ห้ามติด `<truncated>`**: อ่าน `.agents/skills/as400-to-web-migration/SKILL.md` ก่อนเสมอ แล้วรัน `python3 scripts/inspect_as400_program.py <CODE> --toc`, `--dspf`, และ `--group 1` ถึง `--group 5` (ใส่ `--chunk N` อ่านจนครบทุก Subroutine 100% หรือแตก `research` Subagent ไปสรุปพิมพ์เขียวกลับมา) **รวมถึงอ่านไฟล์โปรแกรมพิมพ์เอกสารคู่กันเสมอ** (เช่น `ARR140*`, `APR*`, `ICR*`) และตรวจชนิดข้อมูลจริงใน PostgreSQL `iszdta`
+  2. **แยกไฟล์ย่อย + จำกัดขนาดการเขียนต่อคำสั่ง (Zero Stream Timeout)**:
+     - **Backend**: แยก Business Logic ของแต่ละโปรแกรมไว้ในไฟล์โมดูลย่อย (เช่น `backend/app/api/<code_lower>_service.py`) แล้วเชื่อมเข้า Router หลักด้วย **Surgical Micro-Edits** (`edit_file` ห้ามเกิน **35–40 บรรทัด** ต่อคำสั่งเด็ดขาด)
+     - **Frontend**: ห้ามปั้น `page.tsx` ไฟล์เดียวยาวพันบรรทัด ให้แยกคอมโพเนนต์ย่อยในโฟลเดอร์หน้านั้นเสมอ (`types.ts`, `*HeaderCard.tsx`, `*DetailTabs.tsx`, `*Modals.tsx`, `*PrintModal.tsx`, `page.tsx`) และเวลาใช้ `write_file` **ห้ามเขียนเกิน 180 บรรทัดต่อคำสั่งเด็ดขาด** (หากยาวกว่า 180 บรรทัด ให้แบ่งเขียนต่อท้ายด้วย `Append: true` ทีละส่วน)
+  3. **มาตรฐาน UI ภาษาไทยล้วน & วันที่เริ่มต้น**: ห้ามมีรหัสโปรแกรม รหัสคอลัมน์ คำว่า `AS/400` หรือภาษาอังกฤษปนในหัวหน้าจอ ป้ายกำกับ และตัวเลือก Dropdown เด็ดขาด, ห้ามวางปุ่มบนหัวหน้าจอด้านบน, ห้ามใช้ `alert()` / `window.confirm()`, ตัวกรองวันที่หน้าตารางเริ่มต้นเป็นวันที่ 1 ของเดือนปัจจุบันถึงวันนี้ (`01/MM/YY` ถึง `DD/MM/YY`)
+  4. **ทดสอบ Local + Deploy Coolify + ยืนยันเว็บจริงก่อนจบงานทุกครั้ง**:
+     - รัน `python3 -m py_compile`, ทดสอบวงจร API จริงด้วย `/Users/saewin/anaconda3/bin/python` (`FastAPI TestClient` แล้วลบข้อมูลทดสอบ + คืนค่า `BIKNB1` ให้สะอาด 100%), และรัน `cd frontend && npx tsc --noEmit` ให้ได้ 0 Error
+     - `git push origin main` แล้วสั่ง Deploy บน Coolify (`root@72.61.148.36`, App UUID `hc8o8080s0ww084k4wgws00w` ผ่าน `queue_application_deployment`) ใช้เครื่องมือ `schedule` รอจนสถานะ `finished` (ห้ามใช้ `sleep`) เช็ค `docker ps` และยิง `curl` ตรวจ HTML/API บน `https://opensoft.aimar.cloud` ว่าขึ้นโค้ดใหม่จริงก่อนรายงานผล
 
 ### 3. ไม่มี Firebird / PC เดิมในโปรเจ็คนี้อีกต่อไป
 - ไฟล์ `ERP_DB.FDB`, `LOGDB.FDB` ถูกลบออกไปแล้ว — **ห้าม reference ทุกกรณี**
