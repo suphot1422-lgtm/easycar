@@ -1348,6 +1348,17 @@ def create_apm260c_voucher(req: APM260VoucherSaveRequest, db: Session = Depends(
 @router.put("/apm260c/{voucher_no}")
 def update_apm260c_voucher(voucher_no: int, req: APM260VoucherSaveRequest, db: Session = Depends(get_db)):
     """Update existing Payment Approval Voucher"""
+    hdr_row = db.execute(text("""
+        SELECT TRIM("STSRT3") AS sts, TRIM("TCFRT3") AS tcf
+        FROM iszdta."BIKRT3"
+        WHERE "DNORT3" = :v_no AND TRIM("TCFRT3") = 'Y'
+        LIMIT 1
+    """), {"v_no": voucher_no}).mappings().fetchone()
+    if hdr_row:
+        raise HTTPException(
+            status_code=400,
+            detail=f"ใบอนุมัติการจ่ายเงินเลขที่ {voucher_no} ถูกตัดจ่ายเงินแล้ว ไม่สามารถแก้ไขได้"
+        )
     h = req.header or {}
     p = req.payee or {}
     app_date_str = h.get("voucher_date_formatted") or h.get("approval_date") or req.approval_date
