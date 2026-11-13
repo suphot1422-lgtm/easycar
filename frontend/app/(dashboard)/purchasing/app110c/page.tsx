@@ -43,8 +43,22 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
-import { AS400DatePicker } from "@/components/ui/as400-date-picker"
 import { as400SortCompare } from "@/lib/utils"
+
+const THAI_MONTHS = [
+  { value: "01", label: "01 - มกราคม" },
+  { value: "02", label: "02 - กุมภาพันธ์" },
+  { value: "03", label: "03 - มีนาคม" },
+  { value: "04", label: "04 - เมษายน" },
+  { value: "05", label: "05 - พฤษภาคม" },
+  { value: "06", label: "06 - มิถุนายน" },
+  { value: "07", label: "07 - กรกฎาคม" },
+  { value: "08", label: "08 - สิงหาคม" },
+  { value: "09", label: "09 - กันยายน" },
+  { value: "10", label: "10 - ตุลาคม" },
+  { value: "11", label: "11 - พฤศจิกายน" },
+  { value: "12", label: "12 - ธันวาคม" },
+]
 
 // ─────────────────────────────────────────────────────────────
 // Interfaces (ตรงตาม schema BIKPT1 & BIKMP3 ใน PostgreSQL iszdta)
@@ -93,7 +107,9 @@ export default function APP110CPage() {
   const [companyCode, setCompanyCode] = useState("99")
   const [branchCode, setBranchCode] = useState("00")
   const [fiscalYear, setFiscalYear] = useState("26")
-  const [cutoffDate, setCutoffDate] = useState("")
+  const [selectedMonth, setSelectedMonth] = useState(() =>
+    String(new Date().getMonth() + 1).padStart(2, "0")
+  )
 
   // ── Active Tab: "pending" | "processed" ──
   const [activeTab, setActiveTab] = useState<"pending" | "processed">("pending")
@@ -259,17 +275,9 @@ export default function APP110CPage() {
       setProcessStep("กำลังประมวลผลโอนรายการรับสินค้าเข้าสู่แฟ้มข้อมูลวิเคราะห์จัดซื้อ...")
       setProcessProgress(50)
 
-      let numericCutoff: number | null = null
-      if (cutoffDate.trim()) {
-        const digits = cutoffDate.replace(/[^0-9]/g, "")
-        if (digits.length === 6) {
-          // DDMMYY -> YYMMDD
-          const dd = digits.substring(0, 2)
-          const mm = digits.substring(2, 4)
-          const yy = digits.substring(4, 6)
-          numericCutoff = parseInt(`${yy}${mm}${dd}`, 10)
-        }
-      }
+      const yarNum = fiscalYear ? parseInt(fiscalYear, 10) : 26
+      const monthNum = selectedMonth !== "ALL" ? parseInt(selectedMonth, 10) : null
+      const numericCutoff = monthNum ? yarNum * 10000 + monthNum * 100 + 99 : null
 
       const isPartialSelection =
         pendingItems.length > 0 && selectedKeys.size > 0 && selectedKeys.size < pendingItems.length
@@ -277,7 +285,8 @@ export default function APP110CPage() {
       const payload = {
         company_code: companyCode.trim(),
         branch_code: branchCode.trim(),
-        fiscal_year: fiscalYear ? parseInt(fiscalYear, 10) : 26,
+        fiscal_year: yarNum,
+        month: monthNum,
         cutoff_date: numericCutoff,
         selected_keys: isPartialSelection ? Array.from(selectedKeys) : [],
       }
@@ -322,10 +331,17 @@ export default function APP110CPage() {
   const handleResetStatus = async () => {
     try {
       setProcessing(true)
+      const yarNum = fiscalYear ? parseInt(fiscalYear, 10) : 26
+      const monthNum = selectedMonth !== "ALL" ? parseInt(selectedMonth, 10) : null
       const res = await fetch(`${API_BASE}/api/purchasing/app110c/reset`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({}),
+        body: JSON.stringify({
+          company_code: companyCode.trim(),
+          branch_code: branchCode.trim(),
+          fiscal_year: yarNum,
+          month: monthNum,
+        }),
       })
       const data = await res.json()
       setProcessing(false)
@@ -538,16 +554,21 @@ export default function APP110CPage() {
               />
             </div>
 
-            {/* วันที่ตัดรอบ */}
+            {/* เดือนประมวลผล */}
             <div className="flex items-center gap-1.5">
-              <span className="text-slate-500 font-medium">วันที่ตัดรอบ:</span>
-              <div className="w-32">
-                <AS400DatePicker
-                  value={cutoffDate}
-                  onChange={(val) => setCutoffDate(val)}
-                  className="h-7.5 text-xs"
-                />
-              </div>
+              <span className="text-slate-500 font-medium">เดือน:</span>
+              <select
+                value={selectedMonth}
+                onChange={(e) => setSelectedMonth(e.target.value)}
+                className="h-7.5 text-xs bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-md px-2 font-medium text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-blue-500"
+              >
+                <option value="ALL">ทั้งหมด (ทั้งปี)</option>
+                {THAI_MONTHS.map((m) => (
+                  <option key={m.value} value={m.value}>
+                    {m.label}
+                  </option>
+                ))}
+              </select>
             </div>
           </div>
 
@@ -1120,15 +1141,19 @@ export default function APP110CPage() {
           <DialogHeader>
             <DialogTitle className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
               <RotateCcw className="w-4 h-4 text-amber-600" />
-              รีเซ็ตสถานะการโอนข้อมูลทั้งหมด (ประจำปี 26)
+              {selectedMonth === "ALL"
+                ? `อัปเดตสถานะรอประมวลผลทั้งปี (ปี ${fiscalYear || "26"})`
+                : `อัปเดตสถานะรอประมวลผลตามเดือน (${THAI_MONTHS.find((m) => m.value === selectedMonth)?.label || selectedMonth} ปี ${fiscalYear || "26"})`}
             </DialogTitle>
             <DialogDescription className="text-xs text-slate-500">
-              ย้อนสถานะรายการรับสินค้าตั้งแต่ต้นปี 26 กลับเป็นรอประมวลผล เพื่อคำนวณระบบวิเคราะห์จัดซื้อใหม่
+              ย้อนสถานะรายการรับสินค้าในช่วงเดือนที่เลือกจากแฟ้มวิเคราะห์จัดซื้อ กลับเป็น &quot;รอประมวลผล&quot; เพื่อเตรียมประมวลผลใหม่
             </DialogDescription>
           </DialogHeader>
 
           <div className="py-2 text-xs text-slate-600 dark:text-slate-300">
-            ต้องการย้อนสถานะรายการรับสินค้า (ตั้งแต่ต้นปี 26) กลับเป็น <strong>&quot;รอประมวลผล&quot;</strong> ใช่หรือไม่?
+            {selectedMonth === "ALL"
+              ? `ต้องการย้ายรายการรับสินค้าทั้งหมดในปี ${fiscalYear || "26"} กลับมาที่แท็บ "รายการรับสินค้าที่รอประมวลผล" ใช่หรือไม่?`
+              : `ต้องการย้ายรายการรับสินค้าในเดือน ${THAI_MONTHS.find((m) => m.value === selectedMonth)?.label || selectedMonth} ปี ${fiscalYear || "26"} กลับมาที่แท็บ "รายการรับสินค้าที่รอประมวลผล" ใช่หรือไม่?`}
           </div>
 
           <DialogFooter className="gap-2 sm:gap-0">
@@ -1160,6 +1185,17 @@ export default function APP110CPage() {
         {/* Left Actions */}
         <div className="flex items-center gap-2">
           <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setResetModalOpen(true)}
+            disabled={processing}
+            className="border-amber-300 dark:border-amber-700 bg-amber-50/70 hover:bg-amber-100 text-amber-800 dark:text-amber-300 text-xs font-semibold h-8"
+          >
+            <RotateCcw className="w-3.5 h-3.5 mr-1.5 text-amber-600" />
+            อัปเดตตามเดือน / รอประมวลผล (F9)
+          </Button>
+
+          <Button
             size="sm"
             onClick={() => setConfirmModalOpen(true)}
             disabled={processing}
@@ -1167,17 +1203,6 @@ export default function APP110CPage() {
           >
             <Play className="w-3.5 h-3.5 mr-1.5 fill-current" />
             เริ่มประมวลผลข้อมูล (Enter / F10)
-          </Button>
-
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => setResetModalOpen(true)}
-            disabled={processing}
-            className="border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 text-xs h-8"
-          >
-            <RotateCcw className="w-3.5 h-3.5 mr-1.5 text-amber-600" />
-            รีเซ็ตสถานะข้อมูล (F9)
           </Button>
 
           <Button

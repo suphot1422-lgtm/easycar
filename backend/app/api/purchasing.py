@@ -11831,11 +11831,16 @@ class APP110CProcessRequest(BaseModel):
     company_code: Optional[str] = ""
     branch_code: Optional[str] = ""
     fiscal_year: Optional[int] = None
+    month: Optional[int] = None  # 1-12 or None for all
     cutoff_date: Optional[int] = None  # YYMMDD
     selected_keys: Optional[List[str]] = None  # "DCD|DNO|SEQ"
 
 
 class APP110CResetRequest(BaseModel):
+    company_code: Optional[str] = ""
+    branch_code: Optional[str] = ""
+    fiscal_year: Optional[int] = None
+    month: Optional[int] = None  # 1-12 or None for all
     selected_keys: Optional[List[str]] = None
     reset_all: Optional[bool] = False
 
@@ -12530,6 +12535,14 @@ def process_app110c_batch(req: APP110CProcessRequest, db: Session = Depends(get_
         base_conds.append('pt."YARPT1" = :yar')
         params["yar"] = req.fiscal_year
 
+    if req.month and 1 <= req.month <= 12:
+        yar_val = req.fiscal_year or 26
+        start_dod = yar_val * 10000 + req.month * 100
+        end_dod = yar_val * 10000 + req.month * 100 + 99
+        base_conds.append('pt."DODPT1" >= :start_dod AND pt."DODPT1" <= :end_dod')
+        params["start_dod"] = start_dod
+        params["end_dod"] = end_dod
+
     if req.cutoff_date and req.cutoff_date > 0:
         base_conds.append('pt."DODPT1" <= :cutoff')
         params["cutoff"] = req.cutoff_date
@@ -12764,25 +12777,60 @@ def reset_app110c_status(req: APP110CResetRequest, db: Session = Depends(get_db)
                 """), {"dcd": dcd, "dno": dno, "seq": seq})
                 reset_count += res.rowcount
     else:
+        yar = req.fiscal_year or 26
+        if req.month and 1 <= req.month <= 12:
+            start_dod = yar * 10000 + req.month * 100
+            end_dod = yar * 10000 + req.month * 100 + 99
+            target_months = list(range(req.month, 13))
+        else:
+            start_dod = 260100
+            end_dod = 999999
+            target_months = list(range(2, 13))
+
+        pt_conds = [
+            '"DODPT1" >= :start_dod AND "DODPT1" <= :end_dod',
+            "COALESCE(TRIM(\"STSPT1\"), '') NOT IN ('I', 'C')"
+        ]
+        mp3_conds = ['"DODMP3" >= :start_dod AND "DODMP3" <= :end_dod']
+        params: Dict[str, Any] = {"start_dod": start_dod, "end_dod": end_dod}
+
+        if req.company_code and req.company_code.strip():
+            pt_conds.append('TRIM("CMPPT1") = :cmp')
+            mp3_conds.append('TRIM("CMPMP3") = :cmp')
+            params["cmp"] = req.company_code.strip()
+        if req.branch_code and req.branch_code.strip():
+            pt_conds.append('TRIM("BRNPT1") = :brn')
+            mp3_conds.append('TRIM("BRNMP3") = :brn')
+            params["brn"] = req.branch_code.strip()
+
         db.execute(text("""
             UPDATE iszdta."BIKPT1"
             SET "CNVPT1" = ''
             WHERE COALESCE(TRIM("STSPT1"), '') IN ('I', 'C')
               AND COALESCE(TRIM("CNVPT1"), '') != ''
         """))
-        res = db.execute(text("""
+        res = db.execute(text(f"""
             UPDATE iszdta."BIKPT1"
             SET "CNVPT1" = ''
-            WHERE "DODPT1" >= 260100 AND "DODPT1" <= 999999
-              AND COALESCE(TRIM("STSPT1"), '') NOT IN ('I', 'C')
-        """))
+            WHERE {' AND '.join(pt_conds)}
+        """), params)
         reset_count = res.rowcount
-        db.execute(text("""
+        db.execute(text(f"""
             DELETE FROM iszdta."BIKMP3"
-            WHERE "DODMP3" >= 260100 AND "DODMP3" <= 999999
-        """))
+            WHERE {' AND '.join(mp3_conds)}
+        """), params)
 
-    _rebuild_app110c_summaries_and_rankings(db, yar=26, target_months=list(range(2, 13)))
+        _rebuild_app110c_summaries_and_rankings(db, yar=yar, target_months=target_months)
+        db.commit()
+
+        scope_label = f"เดือน {req.month:02d}/{yar}" if (req.month and 1 <= req.month <= 12) else "ทั้งหมด"
+        return {
+            "success": True,
+            "reset_count": reset_count,
+            "message": f"อัปเดตสถานะรอประมวลผล ({scope_label}) เรียบร้อยแล้ว {reset_count} รายการ"
+        }
+
+    _rebuild_app110c_summaries_and_rankings(db, yar=req.fiscal_year or 26, target_months=list(range(2, 13)))
     db.commit()
 
     return {
