@@ -226,7 +226,7 @@ export default function APP110CPage() {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "F10" || (e.key === "Enter" && e.ctrlKey)) {
         e.preventDefault()
-        if (pendingItems.length > 0 && !processing) {
+        if (!processing) {
           setConfirmModalOpen(true)
         }
       } else if (e.key === "F5") {
@@ -271,12 +271,15 @@ export default function APP110CPage() {
         }
       }
 
+      const isPartialSelection =
+        pendingItems.length > 0 && selectedKeys.size > 0 && selectedKeys.size < pendingItems.length
+
       const payload = {
         company_code: companyCode.trim(),
         branch_code: branchCode.trim(),
         fiscal_year: fiscalYear ? parseInt(fiscalYear, 10) : 26,
         cutoff_date: numericCutoff,
-        selected_keys: Array.from(selectedKeys),
+        selected_keys: isPartialSelection ? Array.from(selectedKeys) : [],
       }
 
       const res = await fetch(`${API_BASE}/api/purchasing/app110c/process`, {
@@ -1042,13 +1045,20 @@ export default function APP110CPage() {
               <div className="flex justify-between border-t border-slate-200 dark:border-slate-700 pt-2">
                 <span className="text-slate-500">จำนวนที่จะประมวลผล:</span>
                 <span className="font-mono font-bold text-slate-900 dark:text-white">
-                  {selectedCount} รายการ
+                  {pendingItems.length > 0 && selectedCount < pendingItems.length
+                    ? selectedCount
+                    : status.total_receipts}{" "}
+                  รายการ
                 </span>
               </div>
               <div className="flex justify-between">
                 <span className="text-slate-500">ยอดเงินรวมทั้งสิ้น:</span>
                 <span className="font-mono font-bold text-red-700 dark:text-red-400">
-                  ฿{selectedAmount.toLocaleString("en-US", { minimumFractionDigits: 2 })}
+                  ฿
+                  {(pendingItems.length > 0 && selectedCount < pendingItems.length
+                    ? selectedAmount
+                    : status.pending_amount + status.processed_amount
+                  ).toLocaleString("en-US", { minimumFractionDigits: 2 })}
                 </span>
               </div>
             </div>
@@ -1083,7 +1093,7 @@ export default function APP110CPage() {
             <Button
               size="sm"
               onClick={handleExecuteBatch}
-              disabled={processing || selectedCount === 0}
+              disabled={processing || (pendingItems.length > 0 && selectedCount === 0)}
               className="bg-blue-600 hover:bg-blue-700 text-white font-medium h-8 text-xs"
             >
               {processing ? (
@@ -1110,15 +1120,15 @@ export default function APP110CPage() {
           <DialogHeader>
             <DialogTitle className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
               <RotateCcw className="w-4 h-4 text-amber-600" />
-              รีเซ็ตสถานะการโอนข้อมูล (เดือน 10 และ 11)
+              รีเซ็ตสถานะการโอนข้อมูลทั้งหมด (ประจำปี 26)
             </DialogTitle>
             <DialogDescription className="text-xs text-slate-500">
-              ย้อนสถานะรายการรับสินค้าเฉพาะงวดเดือน 10 และ 11 กลับเป็นรอประมวลผล เพื่อคำนวณระบบวิเคราะห์จัดซื้อใหม่
+              ย้อนสถานะรายการรับสินค้าตั้งแต่ต้นปี 26 กลับเป็นรอประมวลผล เพื่อคำนวณระบบวิเคราะห์จัดซื้อใหม่
             </DialogDescription>
           </DialogHeader>
 
           <div className="py-2 text-xs text-slate-600 dark:text-slate-300">
-            ต้องการย้อนสถานะรายการรับสินค้า (งวดเดือน 10 และ 11) กลับเป็น <strong>&quot;รอประมวลผล&quot;</strong> ใช่หรือไม่?
+            ต้องการย้อนสถานะรายการรับสินค้า (ตั้งแต่ต้นปี 26) กลับเป็น <strong>&quot;รอประมวลผล&quot;</strong> ใช่หรือไม่?
           </div>
 
           <DialogFooter className="gap-2 sm:gap-0">
@@ -1152,7 +1162,7 @@ export default function APP110CPage() {
           <Button
             size="sm"
             onClick={() => setConfirmModalOpen(true)}
-            disabled={pendingItems.length === 0 || processing}
+            disabled={processing}
             className="bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold shadow-xs h-8"
           >
             <Play className="w-3.5 h-3.5 mr-1.5 fill-current" />

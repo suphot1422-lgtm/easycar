@@ -12184,7 +12184,7 @@ def _rebuild_app110c_summaries_and_rankings(
                 COALESCE(v."AMPVM1", mp."AMPMP3", '') AS amp,
                 COALESCE(NULLIF(mp."QR1MP3", 0), mp."QT1MP3", 0) AS qty1,
                 COALESCE(NULLIF(mp."QR2MP3", 0), mp."QT2MP3", 0) AS qty2,
-                COALESCE(NULLIF(mp."AC1MP3", 0), mp."AT1MP3", 0) AS cost_amt
+                COALESCE(mp."AT1MP3", 0) + COALESCE(mp."AT2MP3", 0) AS cost_amt
             FROM iszdta."BIKMP3" mp
             LEFT JOIN iszdta."BIKVM1" v ON TRIM(mp."VNOMP3") = TRIM(v."VNOVM1")
             WHERE mp."YARMP3" = :yar
@@ -12206,6 +12206,12 @@ def _rebuild_app110c_summaries_and_rankings(
             qty2 = float(r["qty2"] or 0)
             cost_amt = float(r["cost_amt"] or 0)
             is_return = dcd.startswith("25")
+            q1_v = 0.0 if is_return else qty1
+            q2_v = 0.0 if is_return else qty2
+            c1_v = 0.0 if is_return else cost_amt
+            r1_v = qty1 if is_return else 0.0
+            r2_v = qty2 if is_return else 0.0
+            t1_v = cost_amt if is_return else 0.0
 
             # --- BIKMP1 (by CMP, BRN, VNO, ITN, SER, YAR) ---
             upd_mp1 = db.execute(text(f"""
@@ -12213,12 +12219,15 @@ def _rebuild_app110c_summaries_and_rankings(
                 SET "{q1_col}MP1" = COALESCE("{q1_col}MP1", 0) + :q1,
                     "{q2_col}MP1" = COALESCE("{q2_col}MP1", 0) + :q2,
                     "{c_col}MP1"  = COALESCE("{c_col}MP1", 0) + :c1,
+                    "{r1_col}MP1" = COALESCE("{r1_col}MP1", 0) + :r1,
+                    "{r2_col}MP1" = COALESCE("{r2_col}MP1", 0) + :r2,
+                    "{t_col}MP1"  = COALESCE("{t_col}MP1", 0) + :t1,
                     "CRMMP1"      = GREATEST(COALESCE("CRMMP1", 0), :m)
                 WHERE TRIM("CMPMP1") = :cmp AND TRIM("BRNMP1") = :brn
                   AND TRIM("VNOMP1") = :vno AND TRIM("ITNMP1") = :itn
                   AND TRIM(COALESCE("SERMP1", '')) = :ser AND "YARMP1" = :yar
             """), {
-                "q1": qty1, "q2": qty2, "c1": cost_amt, "m": m,
+                "q1": q1_v, "q2": q2_v, "c1": c1_v, "r1": r1_v, "r2": r2_v, "t1": t1_v, "m": m,
                 "cmp": cmp, "brn": brn, "vno": vno, "itn": itn, "ser": ser, "yar": yar
             })
             if upd_mp1.rowcount == 0:
@@ -12227,7 +12236,7 @@ def _rebuild_app110c_summaries_and_rankings(
                     for i in range(1, 13)
                 ])
                 vals_zero = ", ".join([
-                    f":q1, :q2, :c1, 0, 0, 0" if i == m else "0, 0, 0, 0, 0, 0"
+                    f":q1, :q2, :c1, :r1, :r2, :t1" if i == m else "0, 0, 0, 0, 0, 0"
                     for i in range(1, 13)
                 ])
                 db.execute(text(f"""
@@ -12243,7 +12252,7 @@ def _rebuild_app110c_summaries_and_rankings(
                 """), {
                     "cmp": cmp, "brn": brn, "vno": vno, "itn": itn, "ser": ser,
                     "reg": r["reg"], "are": r["are"], "sub": r["sub"], "amp": r["amp"],
-                    "yar": yar, "m": m, "q1": qty1, "q2": qty2, "c1": cost_amt
+                    "yar": yar, "m": m, "q1": q1_v, "q2": q2_v, "c1": c1_v, "r1": r1_v, "r2": r2_v, "t1": t1_v
                 })
 
             # --- BIKMP4 (by CMP, BRN, FWH, ITN, SER, YAR) ---
@@ -12252,12 +12261,15 @@ def _rebuild_app110c_summaries_and_rankings(
                 SET "{q1_col}MP4" = COALESCE("{q1_col}MP4", 0) + :q1,
                     "{q2_col}MP4" = COALESCE("{q2_col}MP4", 0) + :q2,
                     "{c_col}MP4"  = COALESCE("{c_col}MP4", 0) + :c1,
+                    "{r1_col}MP4" = COALESCE("{r1_col}MP4", 0) + :r1,
+                    "{r2_col}MP4" = COALESCE("{r2_col}MP4", 0) + :r2,
+                    "{t_col}MP4"  = COALESCE("{t_col}MP4", 0) + :t1,
                     "CRMMP4"      = GREATEST(COALESCE("CRMMP4", 0), :m)
                 WHERE TRIM("CMPMP4") = :cmp AND TRIM("BRNMP4") = :brn
                   AND TRIM("FWHMP4") = :fwh AND TRIM("ITNMP4") = :itn
                   AND TRIM(COALESCE("SERMP4", '')) = :ser AND "YARMP4" = :yar
             """), {
-                "q1": qty1, "q2": qty2, "c1": cost_amt, "m": m,
+                "q1": q1_v, "q2": q2_v, "c1": c1_v, "r1": r1_v, "r2": r2_v, "t1": t1_v, "m": m,
                 "cmp": cmp, "brn": brn, "fwh": fwh, "itn": itn, "ser": ser, "yar": yar
             })
             if upd_mp4.rowcount == 0:
@@ -12266,7 +12278,7 @@ def _rebuild_app110c_summaries_and_rankings(
                     for i in range(1, 13)
                 ])
                 vals_zero4 = ", ".join([
-                    f":q1, :q2, :c1, 0, 0, 0" if i == m else "0, 0, 0, 0, 0, 0"
+                    f":q1, :q2, :c1, :r1, :r2, :t1" if i == m else "0, 0, 0, 0, 0, 0"
                     for i in range(1, 13)
                 ])
                 db.execute(text(f"""
@@ -12282,7 +12294,7 @@ def _rebuild_app110c_summaries_and_rankings(
                 """), {
                     "cmp": cmp, "brn": brn, "fwh": fwh, "itn": itn, "ser": ser,
                     "reg": r["reg"], "are": r["are"], "sub": r["sub"], "amp": r["amp"],
-                    "yar": yar, "m": m, "q1": qty1, "q2": qty2, "c1": cost_amt
+                    "yar": yar, "m": m, "q1": q1_v, "q2": q2_v, "c1": c1_v, "r1": r1_v, "r2": r2_v, "t1": t1_v
                 })
 
             # --- BIKMP2 (by CMP, BRN, VNO, ITN, SER, PDT) ---
@@ -12340,14 +12352,14 @@ def _rebuild_app110c_summaries_and_rankings(
                 WHERE "YARPW{pw_idx}" = :yar AND "CYMPW{pw_idx}" = :m
             """), {"yar": yar, "m": m})
 
-        # Cumulative range within target_months up to month m (e.g. Month 10 -> [10], Month 11 -> [10, 11])
-        ytd_months = [x for x in sorted_months if x <= m]
-        tq1_expr = " + ".join([f'COALESCE("Q{x:02d}MP1", 0)' for x in ytd_months])
-        tq2_expr = " + ".join([f'COALESCE("Q{x+12:02d}MP1", 0)' for x in ytd_months])
-        tct_expr = " + ".join([f'COALESCE("C{x:02d}MP1", 0)' for x in ytd_months])
-        mq1_expr = f'COALESCE("Q{m:02d}MP1", 0)'
-        mq2_expr = f'COALESCE("Q{m+12:02d}MP1", 0)'
-        mct_expr = f'COALESCE("C{m:02d}MP1", 0)'
+        # Cumulative YTD range from Month 1 up to month m (APP111-APP118)
+        ytd_months = list(range(1, m + 1))
+        tq1_expr = " + ".join([f'(COALESCE("Q{x:02d}MP1", 0) - COALESCE("R{x:02d}MP1", 0))' for x in ytd_months])
+        tq2_expr = " + ".join([f'(COALESCE("Q{x+12:02d}MP1", 0) - COALESCE("R{x+12:02d}MP1", 0))' for x in ytd_months])
+        tct_expr = " + ".join([f'(COALESCE("C{x:02d}MP1", 0) - COALESCE("T{x:02d}MP1", 0))' for x in ytd_months])
+        mq1_expr = f'(COALESCE("Q{m:02d}MP1", 0) - COALESCE("R{m:02d}MP1", 0))'
+        mq2_expr = f'(COALESCE("Q{m+12:02d}MP1", 0) - COALESCE("R{m+12:02d}MP1", 0))'
+        mct_expr = f'(COALESCE("C{m:02d}MP1", 0) - COALESCE("T{m:02d}MP1", 0))'
 
         # APP111 + APP114: BIKPW1 (Vendor Ranking)
         db.execute(text(f"""
@@ -12480,29 +12492,56 @@ def process_app110c_batch(req: APP110CProcessRequest, db: Session = Depends(get_
     2. Accumulates monthly totals in BIKMP1, BIKMP4, BIKMP2.
     3. Recomputes monthly & YTD summaries and rankings in BIKPW1, BIKPW2, BIKPW3, BIKPW4.
     """
-    # 1. Build selection filter (active records only)
-    conditions = [
-        "(pt.\"CNVPT1\" IS NULL OR TRIM(pt.\"CNVPT1\") = '' OR pt.\"CNVPT1\" != 'P')",
+    # 0. Clean up any cancelled BIKPT1 records (STSPT1 IN ('I', 'C')) from BIKMP3
+    db.execute(text("""
+        UPDATE iszdta."BIKPT1"
+        SET "CNVPT1" = ''
+        WHERE COALESCE(TRIM("STSPT1"), '') IN ('I', 'C')
+          AND COALESCE(TRIM("CNVPT1"), '') != ''
+    """))
+    db.execute(text("""
+        DELETE FROM iszdta."BIKMP3" mp
+        USING iszdta."BIKPT1" pt
+        WHERE mp."YARMP3" = pt."YARPT1"
+          AND TRIM(mp."CMPMP3") = TRIM(pt."CMPPT1")
+          AND TRIM(mp."BRNMP3") = TRIM(pt."BRNPT1")
+          AND TRIM(mp."DCDMP3") = TRIM(pt."DCDPT1")
+          AND mp."DNOMP3" = pt."DNOPT1"
+          AND mp."SEQMP3" = pt."SEQPT1"
+          AND COALESCE(TRIM(pt."STSPT1"), '') IN ('I', 'C')
+    """))
+
+    # 1. Build base filter (APP110C OPNQRYF: DODPT1 *GE 260100 *AND DODPT1 *LE 999999)
+    base_conds = [
+        'pt."DODPT1" >= 260100 AND pt."DODPT1" <= 999999',
         "COALESCE(TRIM(pt.\"STSPT1\"), '') NOT IN ('I', 'C')"
     ]
     params: Dict[str, Any] = {}
 
     if req.company_code and req.company_code.strip():
-        conditions.append('TRIM(pt."CMPPT1") = :cmp')
+        base_conds.append('TRIM(pt."CMPPT1") = :cmp')
         params["cmp"] = req.company_code.strip()
 
     if req.branch_code and req.branch_code.strip():
-        conditions.append('TRIM(pt."BRNPT1") = :brn')
+        base_conds.append('TRIM(pt."BRNPT1") = :brn')
         params["brn"] = req.branch_code.strip()
 
     if req.fiscal_year:
-        conditions.append('pt."YARPT1" = :yar')
+        base_conds.append('pt."YARPT1" = :yar')
         params["yar"] = req.fiscal_year
 
     if req.cutoff_date and req.cutoff_date > 0:
-        conditions.append('pt."DODPT1" <= :cutoff')
+        base_conds.append('pt."DODPT1" <= :cutoff')
         params["cutoff"] = req.cutoff_date
 
+    # Step 1 of APP110C: CALL PGM(APP11A) resets CNVPT1 = ' ' for DODPT1 260100..999999 when running full batch
+    if not req.selected_keys or len(req.selected_keys) == 0:
+        base_where = " AND ".join(base_conds)
+        db.execute(text(f'UPDATE iszdta."BIKPT1" pt SET "CNVPT1" = \'\' WHERE {base_where}'), params)
+
+    conditions = base_conds + [
+        "(pt.\"CNVPT1\" IS NULL OR TRIM(pt.\"CNVPT1\") = '' OR pt.\"CNVPT1\" != 'P')"
+    ]
     where_clause = " AND ".join(conditions)
 
     # 2. Select pending items to process
@@ -12555,7 +12594,7 @@ def process_app110c_batch(req: APP110CProcessRequest, db: Session = Depends(get_
             :sbn, :prd, :col, :pur, :stk, :qtp, :qt1, :qt2,
             :qr1, :qr2, :cyt, :cyr, :uc1, :uc2, :ac1, :ac2,
             :at1, :at2, :mov, :fwh, :twh, :nte, :vat, :vte,
-            :vpc, :vam, :vdn, :prt, 'P',  :cqt, :lot, :abb
+            :vpc, :vam, :vdn, :prt, '',   :cqt, :lot, :abb
         )
     """)
 
@@ -12623,7 +12662,7 @@ def process_app110c_batch(req: APP110CProcessRequest, db: Session = Depends(get_
             "rno": row["RNOPT1"] or "",
             "rsq": int(row["RSQPT1"] or 0),
             "rdv": int(row["RDVPT1"] or 0),
-            "rat": int(row["RATPT1"] or 0),
+            "rat": float(row["RATPT1"] or 0),
             "ser": row["SERPT1"] or "",
             "vno": row["VNOPT1"] or "",
             "reg": row["REGPT1"] or "",
@@ -12688,7 +12727,8 @@ def process_app110c_batch(req: APP110CProcessRequest, db: Session = Depends(get_
         processed_count += 1
 
     # 3. Rebuild monthly accumulations (BIKMP1, BIKMP4, BIKMP2) and rankings (BIKPW1-BIKPW4)
-    _rebuild_app110c_summaries_and_rankings(db, yar=target_yar, target_months=sorted(affected_months))
+    rebuild_months = [m for m in sorted(affected_months) if m >= 2] or [10, 11]
+    _rebuild_app110c_summaries_and_rankings(db, yar=target_yar, target_months=rebuild_months)
 
     db.commit()
 
@@ -12703,9 +12743,8 @@ def process_app110c_batch(req: APP110CProcessRequest, db: Session = Depends(get_
 @router.post("/app110c/reset")
 def reset_app110c_status(req: APP110CResetRequest, db: Session = Depends(get_db)):
     """
-    Reset Month 10 & Month 11 (Year 26) receipt transfer status (CNVPT1 = '')
-    and clean up Month 10 & 11 Purchase Analysis tables (BIKMP3, BIKMP1, BIKMP2, BIKMP4, BIKPW1-BIKPW4)
-    for re-processing.
+    Execute APP11A step of APP110C (OPNQRYF QRYSLT('DODPT1 *GE 260100 *AND DODPT1 *LE 999999')):
+    Reset receipt transfer status (CNVPT1 = '') and clean up BIKMP3 & monthly summaries for re-processing.
     """
     if req.selected_keys and len(req.selected_keys) > 0:
         reset_count = 0
@@ -12725,38 +12764,31 @@ def reset_app110c_status(req: APP110CResetRequest, db: Session = Depends(get_db)
                 """), {"dcd": dcd, "dno": dno, "seq": seq})
                 reset_count += res.rowcount
     else:
-        # Ensure Month 01..09 rows stay marked 'P' so only Month 10 & 11 are pending
         db.execute(text("""
             UPDATE iszdta."BIKPT1"
-            SET "CNVPT1" = 'P'
-            WHERE "YARPT1" = 26
-              AND SUBSTRING(LPAD(CAST("DODPT1" AS TEXT), 6, '0'), 3, 2) NOT IN ('10', '11')
-              AND COALESCE(TRIM("CNVPT1"), '') != 'P'
+            SET "CNVPT1" = ''
+            WHERE COALESCE(TRIM("STSPT1"), '') IN ('I', 'C')
+              AND COALESCE(TRIM("CNVPT1"), '') != ''
         """))
-        # Reset active Month 10 & Month 11 (Year 26) items to pending
         res = db.execute(text("""
             UPDATE iszdta."BIKPT1"
             SET "CNVPT1" = ''
-            WHERE "YARPT1" = 26
-              AND SUBSTRING(LPAD(CAST("DODPT1" AS TEXT), 6, '0'), 3, 2) IN ('10', '11')
+            WHERE "DODPT1" >= 260100 AND "DODPT1" <= 999999
               AND COALESCE(TRIM("STSPT1"), '') NOT IN ('I', 'C')
         """))
         reset_count = res.rowcount
-        # Remove Month 10 & Month 11 records from BIKMP3
         db.execute(text("""
             DELETE FROM iszdta."BIKMP3"
-            WHERE "YARMP3" = 26
-              AND SUBSTRING(LPAD(CAST("DODMP3" AS TEXT), 6, '0'), 3, 2) IN ('10', '11')
+            WHERE "DODMP3" >= 260100 AND "DODMP3" <= 999999
         """))
 
-    # Recompute/clear Month 10 & Month 11 summaries and rankings
-    _rebuild_app110c_summaries_and_rankings(db, yar=26, target_months=[10, 11])
+    _rebuild_app110c_summaries_and_rankings(db, yar=26, target_months=list(range(2, 13)))
     db.commit()
 
     return {
         "success": True,
         "reset_count": reset_count,
-        "message": f"ย้อนสถานะรายการรับสินค้า (เดือน 10 และ 11) กลับเป็น 'รอประมวลผล' เรียบร้อยแล้ว {reset_count} รายการ"
+        "message": f"ย้อนสถานะรายการรับสินค้ากลับเป็น 'รอประมวลผล' เรียบร้อยแล้ว {reset_count} รายการ"
     }
 
 
