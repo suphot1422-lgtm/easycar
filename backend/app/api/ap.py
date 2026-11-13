@@ -553,7 +553,7 @@ def get_ap_statement(
             ym2."ATPYM2" AS debit_credit,
             ym2."SEQYM2" AS seq_no,
             COALESCE(rt3.approval_no, rt1.approval_no, 0) AS approval_no,
-            rt3.approval_date AS approval_date
+            COALESCE(NULLIF(rt3.approval_date, 0), NULLIF(rt3_hdr.approval_date, 0)) AS approval_date
         FROM iszdta."BIKYM2" ym2
         LEFT JOIN iszdta."BIKCDE" cde 
             ON cde."CIDCDE" = 'DC' AND TRIM(cde."CNOCDE") = TRIM(ym2."DCDYM2")
@@ -565,7 +565,7 @@ def get_ap_statement(
             WHERE rt3."RGDRT3" = ym2."DNOYM2"
               AND TRIM(rt3."RDNRT3") = TRIM(ym2."RDNYM2")
               AND COALESCE(TRIM(rt3."STSRT3"), 'A') != 'I'
-            ORDER BY rt3."IDTRT3" DESC
+            ORDER BY rt3."IDTRT3" DESC NULLS LAST
             LIMIT 1
         ) rt3 ON TRUE
         LEFT JOIN LATERAL (
@@ -576,6 +576,15 @@ def get_ap_statement(
               AND COALESCE(rt1."RSDRT1", 0) > 0
             LIMIT 1
         ) rt1 ON TRUE
+        LEFT JOIN LATERAL (
+            SELECT hdr."IDTRT3" AS approval_date
+            FROM iszdta."BIKRT3" hdr
+            WHERE hdr."DNORT3" = COALESCE(rt3.approval_no, rt1.approval_no)
+              AND hdr."DCDRT3" IN ('176', '177')
+              AND COALESCE(TRIM(hdr."STSRT3"), 'A') != 'I'
+            ORDER BY hdr."IDTRT3" DESC NULLS LAST
+            LIMIT 1
+        ) rt3_hdr ON TRUE
         WHERE {where_ym2}
         ORDER BY ym2."IDTYM2" ASC, ym2."DNOYM2" ASC, ym2."SEQYM2" ASC
     """)
