@@ -22,9 +22,11 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 from app.database import get_db
 from app.services.document_number import get_next_biknb1_doc_no, parse_date_to_year_month
+from app.api import apm210_service
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
+router.include_router(apm210_service.apm210_router)
 
 
 def _split_narrative_payee(raw_name: str) -> tuple[str, str]:
@@ -4067,8 +4069,8 @@ def cancel_apm270c_payment(
 # 6. APM210C: จัดทำใบจ่ายเงินสด
 # ==============================================================================
 
-@router.get("/apm210c/cash-payments")
-def get_apm210c_cash_payments(
+# Legacy APM210C route replaced by apm210_service.apm210_router
+def _legacy_get_apm210c_cash_payments(
     page: int = Query(1, ge=1),
     page_size: int = Query(20, ge=1, le=1000),
     search: Optional[str] = None,
@@ -4234,8 +4236,8 @@ def get_apm210c_cash_payments(
     }
 
 
-@router.get("/apm210c/cash-payments/{payment_no}")
-def get_apm210c_cash_payment_detail(payment_no: int, db: Session = Depends(get_db)):
+# Legacy APM210C route replaced by apm210_service.apm210_router
+def _legacy_get_apm210c_cash_payment_detail(payment_no: int, db: Session = Depends(get_db)):
     """Fetch cash payment detail with GL entries from BIKPV1/GSKGT2 or BIKRT1"""
     # 1. Try BIKPV1 first
     pv_sql = text("""
@@ -4324,8 +4326,8 @@ def get_apm210c_cash_payment_detail(payment_no: int, db: Session = Depends(get_d
     return get_apm270c_payment_detail(payment_no=payment_no, db=db)
 
 
-@router.post("/apm210c/cash-payments")
-def create_apm210c_cash_payment(req: APM210CashPaymentRequest, db: Session = Depends(get_db)):
+# Legacy APM210C route replaced by apm210_service.apm210_router
+def _legacy_create_apm210c_cash_payment(req: APM210CashPaymentRequest, db: Session = Depends(get_db)):
     """Create a new Cash Payment Voucher in BIKRT1 and GSKGT2"""
     pay_dt_num = _parse_dmy_to_yymmdd(req.payment_date) or 260101
     net_amt = req.amount - req.wht_amount + req.vat_amount
@@ -4420,8 +4422,8 @@ def create_apm210c_cash_payment(req: APM210CashPaymentRequest, db: Session = Dep
     return {"status": "success", "payment_no": p_no, "message": f"จัดทำใบสำคัญจ่ายเงินสดเลขที่ {p_no} สำเร็จ"}
 
 
-@router.delete("/apm210c/cash-payments/{payment_no}")
-def cancel_apm210c_cash_payment(payment_no: int, db: Session = Depends(get_db)):
+# Legacy APM210C route replaced by apm210_service.apm210_router
+def _legacy_cancel_apm210c_cash_payment(payment_no: int, db: Session = Depends(get_db)):
     """Cancel cash payment voucher"""
     return cancel_apm270c_payment(payment_no=payment_no, db=db)
 
