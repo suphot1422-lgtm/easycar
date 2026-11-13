@@ -173,6 +173,8 @@ interface OutstandingItem {
   doc_code_abbr?: string
   doc_no: string
   doc_date_formatted: string
+  approval_no?: string
+  approval_date_formatted?: string
   po_no: number
   payment_type: string | null
   bank_code: string | null
@@ -195,6 +197,8 @@ interface StatementItem {
   doc_code: string
   doc_no: string
   doc_date_formatted: string
+  approval_no?: string
+  approval_date_formatted?: string
   po_no: number
   payment_type: string | null
   bank_code: string | null
@@ -1452,12 +1456,14 @@ export default function APQ110CPage() {
         reportCode: "APQ110_F7",
         reportTitle: `สเตทเมนต์บัญชีเจ้าหนี้ ${criteriaVendorCode} ${criteriaVendorName}`,
         params: { "รหัสเจ้าหนี้": criteriaVendorCode, "เลขที่เอกสาร": filterSearch || "ทั้งหมด" },
-        headers: ["ลำดับ", "ประเภท", "เลขที่เอกสาร", "วันที่เอกสาร", "แผนก", "ธนาคาร", "เลขที่เช็ค", "วันที่เช็ค", "ยอดเงิน", "รับ/จ่าย", "ยอดคงเหลือ"],
+        headers: ["ลำดับ", "ประเภท", "เลขที่เอกสาร", "วันที่เอกสาร", "อนุมัติจ่าย", "วันที่", "แผนก", "ธนาคาร", "เลขที่เช็ค", "วันที่เช็ค", "ยอดเงิน", "รับ/จ่าย", "ยอดคงเหลือ"],
         rows: statementList.map((it, idx) => [
           idx + 1,
           it.doc_code,
           it.doc_no,
           it.doc_date_formatted,
+          it.doc_code === "PAY" ? (it.approval_no || "-") : "",
+          it.doc_code === "PAY" ? (it.approval_date_formatted || "-") : "",
           it.dept_name ? `${it.dept_code} ${it.dept_name}` : (it.dept_code || "-"),
           it.bank_code || "-",
           it.cheque_no || "-",
@@ -2853,6 +2859,8 @@ export default function APQ110CPage() {
                       <TableHead className="py-1 px-2 w-16 text-center">ประเภท</TableHead>
                       <TableHead className="py-1 px-2.5 min-w-[140px] text-center">เลขที่เอกสาร</TableHead>
                       <TableHead className="py-1 px-2.5 w-24 text-center">วันที่เอกสาร</TableHead>
+                      <TableHead className="py-1 px-2.5 w-24 text-center">อนุมัติจ่าย</TableHead>
+                      <TableHead className="py-1 px-2.5 w-24 text-center">วันที่</TableHead>
                       <TableHead className="py-1 px-2.5 w-28 text-center">แผนก</TableHead>
                       <TableHead className="py-1 px-2 w-16 text-center">ธนาคาร</TableHead>
                       <TableHead className="py-1 px-2.5 w-24 text-center">เลขที่เช็ค</TableHead>
@@ -2865,14 +2873,14 @@ export default function APQ110CPage() {
                   <TableBody className="text-xs divide-y divide-slate-200 dark:divide-slate-800">
                     {loadingF7 ? (
                       <TableRow>
-                        <TableCell colSpan={11} className="h-32 text-center text-slate-400">
+                        <TableCell colSpan={13} className="h-32 text-center text-slate-400">
                           <RefreshCw className="w-5 h-5 animate-spin mx-auto mb-2 text-emerald-600" />
                           กำลังโหลดสเตทเมนต์บัญชีเจ้าหนี้...
                         </TableCell>
                       </TableRow>
                     ) : paginatedStatement.length === 0 ? (
                       <TableRow>
-                        <TableCell colSpan={11} className="h-32 text-center text-slate-400">
+                        <TableCell colSpan={13} className="h-32 text-center text-slate-400">
                           {statementList.length === 0
                             ? `ไม่พบประวัติความเคลื่อนไหวบัญชีสำหรับเจ้าหนี้ ${criteriaVendorCode}`
                             : "ไม่พบข้อมูลในหน้านี้"}
@@ -2898,6 +2906,12 @@ export default function APQ110CPage() {
                               {formatDocNo(it.doc_no)}
                             </TableCell>
                             <TableCell className="text-center text-slate-600 dark:text-slate-400">{it.doc_date_formatted}</TableCell>
+                            <TableCell className="text-center font-mono font-semibold text-blue-700 dark:text-blue-400">
+                              {isPay ? (it.approval_no || "-") : ""}
+                            </TableCell>
+                            <TableCell className="text-center text-slate-600 dark:text-slate-400">
+                              {isPay ? (it.approval_date_formatted || "-") : ""}
+                            </TableCell>
                             <TableCell className="text-center font-medium text-slate-700 dark:text-slate-300">
                               {it.dept_name ? `${it.dept_code} ${it.dept_name}` : (it.dept_code || "-")}
                             </TableCell>

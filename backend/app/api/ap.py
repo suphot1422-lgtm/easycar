@@ -551,12 +551,31 @@ def get_ap_statement(
             TRIM(COALESCE(ym2."RDCYM2", '')) AS ref_doc_code,
             TRIM(COALESCE(ym2."DCDYM2", '')) AS raw_doc_code,
             ym2."ATPYM2" AS debit_credit,
-            ym2."SEQYM2" AS seq_no
+            ym2."SEQYM2" AS seq_no,
+            COALESCE(rt3.approval_no, rt1.approval_no, 0) AS approval_no,
+            rt3.approval_date AS approval_date
         FROM iszdta."BIKYM2" ym2
         LEFT JOIN iszdta."BIKCDE" cde 
             ON cde."CIDCDE" = 'DC' AND TRIM(cde."CNOCDE") = TRIM(ym2."DCDYM2")
         LEFT JOIN iszdta."BIKCDE" dp
             ON dp."CIDCDE" = 'DP' AND TRIM(dp."CNOCDE") = TRIM(ym2."DEPYM2")
+        LEFT JOIN LATERAL (
+            SELECT rt3."DNORT3" AS approval_no, rt3."IDTRT3" AS approval_date
+            FROM iszdta."BIKRT3" rt3
+            WHERE rt3."RGDRT3" = ym2."DNOYM2"
+              AND TRIM(rt3."RDNRT3") = TRIM(ym2."RDNYM2")
+              AND COALESCE(TRIM(rt3."STSRT3"), 'A') != 'I'
+            ORDER BY rt3."IDTRT3" DESC
+            LIMIT 1
+        ) rt3 ON TRUE
+        LEFT JOIN LATERAL (
+            SELECT rt1."RSDRT1" AS approval_no
+            FROM iszdta."BIKRT1" rt1
+            WHERE rt1."DNORT1" = ym2."DNOYM2"
+              AND COALESCE(TRIM(rt1."STSRT1"), 'A') != 'I'
+              AND COALESCE(rt1."RSDRT1", 0) > 0
+            LIMIT 1
+        ) rt1 ON TRUE
         WHERE {where_ym2}
         ORDER BY ym2."IDTYM2" ASC, ym2."DNOYM2" ASC, ym2."SEQYM2" ASC
     """)
@@ -593,6 +612,8 @@ def get_ap_statement(
             "doc_no": inv_no,
             "doc_date": inv.get("doc_date"),
             "doc_date_formatted": format_as400_date(inv.get("doc_date")),
+            "approval_no": "",
+            "approval_date_formatted": "",
             "po_no": inv.get("po_no") or 0,
             "payment_type": inv.get("payment_type"),
             "bank_code": "",
@@ -632,6 +653,9 @@ def get_ap_statement(
                 p_doc = str(pay.get("doc_no") or "").strip()
                 if p_doc.isdigit() and len(p_doc) < 6:
                     p_doc = p_doc.zfill(6)
+                app_no_raw = int(pay.get("approval_no") or 0)
+                app_no_str = str(app_no_raw).zfill(6) if app_no_raw > 0 else ""
+                app_dt_str = format_as400_date(pay.get("approval_date")) if pay.get("approval_date") else ""
                 pay_formatted = {
                     "status": pay.get("status") or "A",
                     "vendor_code": pay.get("vendor_code") or code,
@@ -642,6 +666,8 @@ def get_ap_statement(
                     "doc_no": p_doc,
                     "doc_date": pay.get("doc_date"),
                     "doc_date_formatted": format_as400_date(pay.get("doc_date")),
+                    "approval_no": app_no_str,
+                    "approval_date_formatted": app_dt_str,
                     "po_no": 0,
                     "payment_type": pay.get("payment_type"),
                     "bank_code": pay.get("bank_code"),
@@ -676,6 +702,9 @@ def get_ap_statement(
         p_doc = str(pay.get("doc_no") or "").strip()
         if p_doc.isdigit() and len(p_doc) < 6:
             p_doc = p_doc.zfill(6)
+        app_no_raw = int(pay.get("approval_no") or 0)
+        app_no_str = str(app_no_raw).zfill(6) if app_no_raw > 0 else ""
+        app_dt_str = format_as400_date(pay.get("approval_date")) if pay.get("approval_date") else ""
         pay_formatted = {
             "status": pay.get("status") or "A",
             "vendor_code": pay.get("vendor_code") or code,
@@ -686,6 +715,8 @@ def get_ap_statement(
             "doc_no": p_doc,
             "doc_date": pay.get("doc_date"),
             "doc_date_formatted": format_as400_date(pay.get("doc_date")),
+            "approval_no": app_no_str,
+            "approval_date_formatted": app_dt_str,
             "po_no": 0,
             "payment_type": pay.get("payment_type"),
             "bank_code": pay.get("bank_code"),
