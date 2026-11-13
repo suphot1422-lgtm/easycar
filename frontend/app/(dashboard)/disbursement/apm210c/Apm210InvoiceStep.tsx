@@ -1,7 +1,7 @@
 "use client"
 
 import React from "react"
-import { ArrowLeft, ArrowRight, Plus, Trash2, AlertCircle } from "lucide-react"
+import { Plus, Trash2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Apm210Lookups, PendingInvoiceItem, SelectedInvoiceLine, formatMoney } from "./types"
@@ -13,13 +13,10 @@ interface InvoiceStepProps {
   selectedInvoices: SelectedInvoiceLine[]
   lookups: Apm210Lookups
   loadingPending: boolean
-  formError: string | null
   onTogglePending: (inv: PendingInvoiceItem) => void
   onUpdateSelected: (idx: number, patch: Partial<SelectedInvoiceLine>) => void
   onAddAdvance: () => void
   onRemoveSelected: (idx: number) => void
-  onBack: () => void
-  onNext: () => void
 }
 
 export function Apm210InvoiceStep({
@@ -29,13 +26,10 @@ export function Apm210InvoiceStep({
   selectedInvoices,
   lookups,
   loadingPending,
-  formError,
   onTogglePending,
   onUpdateSelected,
   onAddAdvance,
   onRemoveSelected,
-  onBack,
-  onNext,
 }: InvoiceStepProps) {
   const totalSelectedPay = selectedInvoices.reduce((s, x) => s + Number(x.pay_amount || 0), 0)
   const remainingToAllocate = Number(paymentAmount || 0) - totalSelectedPay
@@ -233,23 +227,8 @@ export function Apm210InvoiceStep({
             </table>
           </div>
         </div>
-
-        {formError && (
-          <div className="rounded border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/50 px-3 py-1.5 text-xs text-rose-700 dark:text-rose-300 font-semibold flex items-center gap-2">
-            <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
-            <span>{formError}</span>
-          </div>
-        )}
-
-        <div className="flex justify-between pt-2 border-t border-slate-100 dark:border-slate-800">
-          <Button type="button" variant="outline" size="sm" onClick={onBack} className="h-7 text-xs">
-            <ArrowLeft className="h-3.5 w-3.5 mr-1" /> ย้อนกลับ: หัวเอกสาร
-          </Button>
-          <Button type="button" size="sm" onClick={onNext} className="h-7 text-xs bg-blue-600 hover:bg-blue-700 text-white">
-            ถัดไป: บันทึกบัญชีแยกประเภท <ArrowRight className="h-3.5 w-3.5 ml-1" />
-          </Button>
-        </div>
       </div>
     </div>
   )
 }
+

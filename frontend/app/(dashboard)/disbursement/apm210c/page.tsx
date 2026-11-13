@@ -2,9 +2,13 @@
 
 import React, { useState, useEffect, useCallback } from "react"
 import { useRouter } from "next/navigation"
-import { Plus, LogOut, Edit3, Printer, Trash2, Search, RefreshCw, AlertCircle, CheckCircle2 } from "lucide-react"
+import {
+  Plus, LogOut, Edit3, Printer, Trash2, Search, RefreshCw,
+  AlertCircle, CheckCircle2, ArrowLeft, RotateCcw, FileSpreadsheet, BookOpen,
+} from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { thaiBahtText } from "@/lib/utils"
 import {
   Apm210Lookups, CashPaymentListItem, FormHeaderState, GlEntryLine, LookupOption,
   PendingInvoiceItem, SelectedInvoiceLine, formatDocNo, formatMoney,
@@ -27,7 +31,7 @@ const emptyLookups: Apm210Lookups = {
 export default function Apm210CashPaymentPage() {
   const router = useRouter()
   const [mode, setMode] = useState<"list" | "form">("list")
-  const [step, setStep] = useState<1 | 2 | 3>(1)
+  const [activeTab, setActiveTab] = useState<"invoices" | "gl">("invoices")
 
   // List State
   const [items, setItems] = useState<CashPaymentListItem[]>([])
@@ -126,7 +130,7 @@ export default function Apm210CashPaymentPage() {
     setPendingInvoices([])
     setSelectedInvoices([])
     setGlEntries([])
-    setStep(1)
+    setActiveTab("invoices")
     setMode("form")
   }
 
@@ -173,7 +177,7 @@ export default function Apm210CashPaymentPage() {
         setGlEntries(gls)
         setFormError(null)
         setErrorField(null)
-        setStep(1)
+        setActiveTab("invoices")
         setMode("form")
       }
     } catch (e: unknown) {
@@ -181,7 +185,44 @@ export default function Apm210CashPaymentPage() {
     }
   }
 
-  const handleStep1Next = async () => {
+  const fetchPendingInvoices = useCallback(async (vCode: string, cmp: string, brn: string) => {
+    if (!vCode.trim()) { setPendingInvoices([]); return }
+    setLoadingPending(true)
+    try {
+      const res = await fetch(`${API_BASE}/api/v1/disbursement/apm260c/vendors/${vCode.trim()}/pending-invoices?company=${cmp}&branch=${brn}&include_reserved=true`)
+      if (res.ok) { const d = await res.json(); setPendingInvoices(d.items || []) }
+    } catch { /* ignore */ } finally { setLoadingPending(false) }
+  }, [])
+
+  useEffect(() => {
+    if (mode === "form" && formHeader.vendor_code.trim()) {
+      fetchPendingInvoices(formHeader.vendor_code, formHeader.company_code, formHeader.branch_code)
+    }
+  }, [mode, formHeader.vendor_code, formHeader.company_code, formHeader.branch_code, fetchPendingInvoices])
+
+  const previewGlEntries = async () => {
+    const invTot = selectedInvoices.reduce((s, x) => s + Number(x.pay_amount || 0), 0) || Number(formHeader.amount || 0)
+    try {
+      const qs = new URLSearchParams({
+        company_code: formHeader.company_code, branch_code: formHeader.branch_code,
+        department: formHeader.department, vendor_code: formHeader.vendor_code,
+        bank_code: formHeader.bank_code, cheque_no: formHeader.cheque_no,
+        invoice_total: String(invTot), payment_amount: String(formHeader.amount),
+        narrative: formHeader.narrative,
+      })
+      const res = await fetch(`${API_BASE}/api/v1/disbursement/apm210c/preview-gl?${qs.toString()}`)
+      if (res.ok) { const d = await res.json(); setGlEntries(d.gl_entries || []); return d.gl_entries || [] }
+    } catch { /* ignore */ }
+    return glEntries
+  }
+
+  const switchToGlTab = async () => {
+    setFormError(null)
+    if (glEntries.length === 0) await previewGlEntries()
+    setActiveTab("gl")
+  }
+
+  const handleSubmit = async () => {
     setFormError(null); setErrorField(null)
     if (!formHeader.vendor_code.trim()) {
       setErrorField("vendor_code"); setFormError("กรุณาระบุรหัสผู้จำหน่าย / ผู้รับเงิน"); return
@@ -192,41 +233,24 @@ export default function Apm210CashPaymentPage() {
     if (Number(formHeader.amount || 0) <= 0) {
       setErrorField("amount"); setFormError("กรุณาระบุจำนวนเงินจ่ายมากกว่า 0"); return
     }
-    setLoadingPending(true)
-    try {
-      const res = await fetch(`${API_BASE}/api/v1/disbursement/apm260c/vendors/${formHeader.vendor_code.trim()}/pending-invoices?company=${formHeader.company_code}&branch=${formHeader.branch_code}&include_reserved=true`)
-      if (res.ok) { const d = await res.json(); setPendingInvoices(d.items || []) }
-    } catch { /* ignore */ } finally { setLoadingPending(false) }
-    setStep(2)
-  }
-
-  const handleStep2Next = async () => {
-    setFormError(null)
-    if (glEntries.length === 0) {
-      const invTot = selectedInvoices.reduce((s, x) => s + Number(x.pay_amount || 0), 0) || Number(formHeader.amount || 0)
-      try {
-        const qs = new URLSearchParams({
-          company_code: formHeader.company_code, branch_code: formHeader.branch_code,
-          department: formHeader.department, vendor_code: formHeader.vendor_code,
-          bank_code: formHeader.bank_code, cheque_no: formHeader.cheque_no,
-          invoice_total: String(invTot), payment_amount: String(formHeader.amount),
-          narrative: formHeader.narrative,
-        })
-        const res = await fetch(`${API_BASE}/api/v1/disbursement/apm210c/preview-gl?${qs.toString()}`)
-        if (res.ok) { const d = await res.json(); setGlEntries(d.gl_entries || []) }
-      } catch { /* ignore */ }
+    let finalGl = glEntries
+    if (finalGl.length === 0) {
+      finalGl = await previewGlEntries()
     }
-    setStep(3)
-  }
-
-  const handleSubmit = async () => {
-    setFormError(null); setSubmitting(true)
+    const totDr = finalGl.reduce((s: number, g: GlEntryLine) => s + Number(g.debit_amount || 0), 0)
+    const totCr = finalGl.reduce((s: number, g: GlEntryLine) => s + Number(g.credit_amount || 0), 0)
+    if (finalGl.length === 0 || Math.abs(totDr - totCr) >= 0.01) {
+      setActiveTab("gl")
+      setFormError("ยอดเดบิตและเครดิตไม่สมดุล หรือยังไม่มีรายการบัญชีแยกประเภท กรุณาตรวจสอบ")
+      return
+    }
+    setSubmitting(true)
     try {
       const payload = {
         ...formHeader,
         payment_no: formHeader.is_edit ? formHeader.payment_no : 0,
         invoices: selectedInvoices,
-        gl_entries: glEntries,
+        gl_entries: finalGl,
       }
       const res = await fetch(`${API_BASE}/api/v1/disbursement/apm210c/cash-payments`, {
         method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload),
@@ -261,16 +285,24 @@ export default function Apm210CashPaymentPage() {
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "F1" && mode === "list") { e.preventDefault(); openNewForm() }
+      else if (e.key === "F1" && mode === "form" && !lookupModal.open) { e.preventDefault(); handleSubmit() }
+      else if (e.key === "F5" && mode === "form" && !lookupModal.open) { e.preventDefault(); openNewForm() }
       else if (e.key === "F3") { e.preventDefault(); router.push("/disbursement") }
       else if ((e.key === "F12" || e.key === "Escape") && mode === "form" && !lookupModal.open) {
         e.preventDefault()
-        if (step > 1) setStep((s) => (s === 3 ? 2 : 1))
-        else setMode("list")
+        setMode("list")
       }
     }
     window.addEventListener("keydown", onKeyDown)
     return () => window.removeEventListener("keydown", onKeyDown)
   })
+
+  const invCostTotal = selectedInvoices.reduce((s, x) => s + Number(x.pay_amount || 0), 0)
+  const invDiscTotal = selectedInvoices.reduce((s, x) => s + Number(x.discount_amount || 0), 0)
+  const invWhtTotal = selectedInvoices.reduce((s, x) => s + Number(x.wht1_amount || 0) + Number(x.wht2_amount || 0), 0)
+  const netPaySummary = Number(formHeader.amount || 0) > 0
+    ? Number(formHeader.amount || 0)
+    : Math.max(0, invCostTotal - invDiscTotal - invWhtTotal)
 
   return (
     <div className="p-4 space-y-3 max-w-[1440px] mx-auto">
@@ -416,55 +448,152 @@ export default function Apm210CashPaymentPage() {
           </div>
         </div>
       ) : (
-        <div className="space-y-3">
-          {/* 3-Step Indicator */}
-          <div className="flex items-center gap-2 text-xs font-semibold">
-            {[{ n: 1, label: "1. หัวเอกสาร" }, { n: 2, label: "2. ตัดยอดหนี้เจ้าหนี้" }, { n: 3, label: "3. บัญชีแยกประเภทและภาษี" }].map((s) => (
-              <div key={s.n} className={`rounded-lg px-3 py-1.5 border ${step === s.n ? "border-blue-600 bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300" : "border-slate-200 dark:border-slate-800 text-slate-500"}`}>
-                {s.label}
-              </div>
-            ))}
+        <div className="space-y-3 pb-14">
+          {/* Top Workspace Action Bar (APM270C Style) */}
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-3 py-2 shadow-xs">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <Button type="button" variant="outline" size="sm" onClick={() => setMode("list")} className="h-7 text-xs">
+                <ArrowLeft className="h-3.5 w-3.5 mr-1" /> ย้อนกลับหน้ารายการ (F12)
+              </Button>
+              <span className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                จัดทำใบจ่ายเงินสด
+              </span>
+              <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${formHeader.is_edit ? "bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300" : "bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300"}`}>
+                {formHeader.is_edit ? `โหมดแก้ไขใบจ่ายเงิน #${formatDocNo(formHeader.payment_no)}` : "โหมดสร้างใบจ่ายเงินใหม่"}
+              </span>
+            </div>
+            <div className="flex items-center gap-2">
+              {!formHeader.is_edit && (
+                <Button type="button" variant="outline" size="sm" onClick={openNewForm} className="h-7 text-xs">
+                  <RotateCcw className="h-3.5 w-3.5 mr-1" /> F5 คืนค่าใบจ่ายเงิน
+                </Button>
+              )}
+            </div>
           </div>
 
-          {step === 1 && (
-            <Apm210HeaderCard
-              header={formHeader} lookups={lookups} errorField={errorField} formError={formError}
-              onChange={(patch) => setFormHeader((h) => ({ ...h, ...patch }))}
-              onOpenLookup={(t) => {
-                if (t === "branch") setLookupModal({ open: true, title: "ค้นหารหัสสาขา", items: lookups.branches.filter((b) => !b.company_code || b.company_code === formHeader.company_code), target: "branch" })
-                if (t === "vendor") setLookupModal({ open: true, title: "ค้นหารหัสผู้จำหน่าย / ผู้รับเงิน", items: lookups.vendors, target: "vendor" })
-                if (t === "bank") setLookupModal({ open: true, title: "ค้นหารหัสธนาคาร / เงินสด", items: lookups.banks, target: "bank" })
-              }}
-              onNextStep={handleStep1Next} onCancelForm={() => setMode("list")}
-            />
-          )}
+          {/* Top Header Card */}
+          <Apm210HeaderCard
+            header={formHeader} lookups={lookups} errorField={errorField} formError={formError}
+            onChange={(patch) => {
+              setFormHeader((h) => ({ ...h, ...patch }))
+              if (errorField) setErrorField(null)
+            }}
+            onOpenLookup={(t) => {
+              if (t === "branch") setLookupModal({ open: true, title: "ค้นหารหัสสาขา", items: lookups.branches.filter((b) => !b.company_code || b.company_code === formHeader.company_code), target: "branch" })
+              if (t === "vendor") setLookupModal({ open: true, title: "ค้นหารหัสผู้จำหน่าย / ผู้รับเงิน", items: lookups.vendors, target: "vendor" })
+              if (t === "bank") setLookupModal({ open: true, title: "ค้นหารหัสธนาคาร / เงินสด", items: lookups.banks, target: "bank" })
+            }}
+          />
 
-          {step === 2 && (
-            <Apm210InvoiceStep
-              paymentAmount={formHeader.amount} department={formHeader.department}
-              pendingInvoices={pendingInvoices} selectedInvoices={selectedInvoices}
-              lookups={lookups} loadingPending={loadingPending} formError={formError}
-              onTogglePending={(inv) => {
-                const exists = selectedInvoices.findIndex((s) => !s.is_advance && s.invoice_no === inv.doc_no && s.doc_code === inv.doc_code && s.seq_no === inv.seq_no)
-                if (exists >= 0) setSelectedInvoices(selectedInvoices.filter((_, i) => i !== exists))
-                else setSelectedInvoices([...selectedInvoices, { doc_year: inv.doc_year, doc_code: inv.doc_code, invoice_no: inv.doc_no, seq_no: inv.seq_no, department: inv.department || formHeader.department, invoice_date: inv.doc_date, due_date: inv.due_date, invoice_balance: inv.balance_amount, pay_amount: inv.balance_amount, discount_amount: 0, wht1_amount: 0, wht2_amount: 0, currency_code: inv.currency_code, currency_rate: inv.currency_rate, is_advance: false }])
-              }}
-              onUpdateSelected={(idx, patch) => setSelectedInvoices((prev) => prev.map((x, i) => (i === idx ? { ...x, ...patch } : x)))}
-              onAddAdvance={() => setSelectedInvoices((prev) => [...prev, { doc_year: 26, doc_code: "", invoice_no: "", seq_no: 0, department: formHeader.department, invoice_balance: 0, pay_amount: formHeader.amount, discount_amount: 0, wht1_amount: 0, wht2_amount: 0, currency_code: "BHT", currency_rate: 1, is_advance: true }])}
-              onRemoveSelected={(idx) => setSelectedInvoices((prev) => prev.filter((_, i) => i !== idx))}
-              onBack={() => setStep(1)} onNext={handleStep2Next}
-            />
-          )}
+          {/* Middle Tabbed Master-Detail Workspace */}
+          <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs overflow-hidden">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 px-3 py-2">
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setActiveTab("invoices")}
+                  className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${activeTab === "invoices" ? "bg-white dark:bg-slate-900 text-blue-700 dark:text-blue-400 shadow-xs border border-slate-200 dark:border-slate-700" : "text-slate-600 dark:text-slate-400 hover:bg-white/60"}`}
+                >
+                  <FileSpreadsheet className="h-3.5 w-3.5" />
+                  <span>รายการตัดยอดหนี้เจ้าหนี้</span>
+                  <span className="rounded-full bg-blue-100 dark:bg-blue-950 px-1.5 py-0.2 text-[10px] font-mono text-blue-700 dark:text-blue-300">
+                    {selectedInvoices.length}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={switchToGlTab}
+                  className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${activeTab === "gl" ? "bg-white dark:bg-slate-900 text-blue-700 dark:text-blue-400 shadow-xs border border-slate-200 dark:border-slate-700" : "text-slate-600 dark:text-slate-400 hover:bg-white/60"}`}
+                >
+                  <BookOpen className="h-3.5 w-3.5" />
+                  <span>การลงบัญชีแยกประเภทและภาษี</span>
+                  <span className="rounded-full bg-slate-200 dark:bg-slate-700 px-1.5 py-0.2 text-[10px] font-mono text-slate-700 dark:text-slate-300">
+                    {glEntries.length}
+                  </span>
+                </button>
+              </div>
+              <div className="flex items-center gap-2">
+                {activeTab === "invoices" ? (
+                  <Button
+                    type="button" size="sm"
+                    onClick={() => setSelectedInvoices((prev) => [...prev, { doc_year: 26, doc_code: "", invoice_no: "", seq_no: 0, department: formHeader.department, invoice_balance: 0, pay_amount: formHeader.amount, discount_amount: 0, wht1_amount: 0, wht2_amount: 0, currency_code: "BHT", currency_rate: 1, is_advance: true }])}
+                    className="h-7 text-xs bg-emerald-600 hover:bg-emerald-700 text-white"
+                  >
+                    <Plus className="h-3.5 w-3.5 mr-1" /> เพิ่มใหม่
+                  </Button>
+                ) : (
+                  <Button type="button" variant="outline" size="sm" onClick={previewGlEntries} className="h-7 text-xs">
+                    <RefreshCw className="h-3.5 w-3.5 mr-1" /> สร้างบัญชีอัตโนมัติ
+                  </Button>
+                )}
+                <div className="rounded-lg border border-rose-200 bg-rose-50 dark:border-rose-900 dark:bg-rose-950/40 px-3 py-1 text-xs font-bold text-rose-700 dark:text-rose-300">
+                  ยอดรวมจ่ายสุทธิ: <span className="font-mono">{formatMoney(netPaySummary)}</span> บาท
+                </div>
+              </div>
+            </div>
 
-          {step === 3 && (
-            <Apm210GlStep
-              glEntries={glEntries} lookups={lookups} defaultPrefix={`${formHeader.branch_code}${formHeader.department}`}
-              defaultNarrative={formHeader.narrative} defaultVendor={formHeader.vendor_code} defaultDate={formHeader.payment_date}
-              submitting={submitting} formError={formError} onChangeEntries={setGlEntries}
-              onOpenAccountLookup={(rowIdx) => setLookupModal({ open: true, title: "ค้นหารหัสบัญชีแยกประเภท", items: lookups.accounts, target: "account", rowIdx })}
-              onBack={() => setStep(2)} onSubmit={handleSubmit}
-            />
-          )}
+            <div className="p-2">
+              {activeTab === "invoices" ? (
+                <Apm210InvoiceStep
+                  paymentAmount={formHeader.amount} department={formHeader.department}
+                  pendingInvoices={pendingInvoices} selectedInvoices={selectedInvoices}
+                  lookups={lookups} loadingPending={loadingPending}
+                  onTogglePending={(inv) => {
+                    const exists = selectedInvoices.findIndex((s) => !s.is_advance && s.invoice_no === inv.doc_no && s.doc_code === inv.doc_code && s.seq_no === inv.seq_no)
+                    if (exists >= 0) setSelectedInvoices(selectedInvoices.filter((_, i) => i !== exists))
+                    else setSelectedInvoices([...selectedInvoices, { doc_year: inv.doc_year, doc_code: inv.doc_code, invoice_no: inv.doc_no, seq_no: inv.seq_no, department: inv.department || formHeader.department, invoice_date: inv.doc_date, due_date: inv.due_date, invoice_balance: inv.balance_amount, pay_amount: inv.balance_amount, discount_amount: 0, wht1_amount: 0, wht2_amount: 0, currency_code: inv.currency_code, currency_rate: inv.currency_rate, is_advance: false }])
+                  }}
+                  onUpdateSelected={(idx, patch) => setSelectedInvoices((prev) => prev.map((x, i) => (i === idx ? { ...x, ...patch } : x)))}
+                  onAddAdvance={() => setSelectedInvoices((prev) => [...prev, { doc_year: 26, doc_code: "", invoice_no: "", seq_no: 0, department: formHeader.department, invoice_balance: 0, pay_amount: formHeader.amount, discount_amount: 0, wht1_amount: 0, wht2_amount: 0, currency_code: "BHT", currency_rate: 1, is_advance: true }])}
+                  onRemoveSelected={(idx) => setSelectedInvoices((prev) => prev.filter((_, i) => i !== idx))}
+                />
+              ) : (
+                <Apm210GlStep
+                  glEntries={glEntries} lookups={lookups} defaultPrefix={`${formHeader.branch_code}${formHeader.department}`}
+                  defaultNarrative={formHeader.narrative} defaultVendor={formHeader.vendor_code} defaultDate={formHeader.payment_date}
+                  onChangeEntries={setGlEntries}
+                  onOpenAccountLookup={(rowIdx) => setLookupModal({ open: true, title: "ค้นหารหัสบัญชีแยกประเภท", items: lookups.accounts, target: "account", rowIdx })}
+                />
+              )}
+            </div>
+          </div>
+
+          {/* Summary Strip */}
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-4 py-2 text-xs shadow-xs">
+            <div>
+              <span className="text-slate-500 mr-1.5">จำนวนเงินตัวอักษร:</span>
+              <strong className="text-blue-700 dark:text-blue-400">{thaiBahtText(netPaySummary)}</strong>
+            </div>
+            <div className="flex flex-wrap items-center gap-4">
+              <span>ยอดตัดจ่าย <strong className="font-mono">{formatMoney(invCostTotal)}</strong></span>
+              <span>ส่วนลด <strong className="font-mono">{formatMoney(invDiscTotal)}</strong></span>
+              <span>หัก ณ ที่จ่าย <strong className="font-mono">{formatMoney(invWhtTotal)}</strong></span>
+              <span className="text-sm font-bold">
+                ยอดจ่ายสุทธิ <strong className="font-mono text-blue-700 dark:text-blue-400">{formatMoney(netPaySummary)} บาท</strong>
+              </span>
+            </div>
+          </div>
+
+          {/* Sticky Bottom Footer Bar */}
+          <div className="fixed bottom-0 left-0 right-0 z-40 border-t border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 backdrop-blur-xs px-6 py-2 shadow-md flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-3 text-xs text-slate-500">
+              <Button type="button" variant="outline" size="sm" onClick={() => setMode("list")} className="h-7 text-xs">
+                <ArrowLeft className="h-3.5 w-3.5 mr-1" /> กลับหน้าเดิม
+              </Button>
+              <span className="font-mono hidden sm:inline">ผู้บันทึก: Admin | วันที่: {formHeader.payment_date}</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <Button type="button" variant="outline" size="sm" onClick={openNewForm} disabled={submitting} className="h-7 text-xs">
+                <RotateCcw className="h-3.5 w-3.5 mr-1" /> F5 คืนค่าใบจ่ายเงิน
+              </Button>
+              <Button type="button" size="sm" onClick={handleSubmit} disabled={submitting} className="h-7 text-xs bg-blue-600 hover:bg-blue-700 text-white font-semibold">
+                <CheckCircle2 className="h-3.5 w-3.5 mr-1" /> {submitting ? "กำลังบันทึก..." : "F1 ลงบัญชี / บันทึก (Enter)"}
+              </Button>
+              <Button type="button" variant="outline" size="sm" onClick={() => router.push("/disbursement")} className="h-7 text-xs">
+                <LogOut className="h-3.5 w-3.5 mr-1" /> ออก (F3)
+              </Button>
+            </div>
+          </div>
         </div>
       )}
 

@@ -1,7 +1,7 @@
 "use client"
 
 import React, { useState } from "react"
-import { ArrowLeft, CheckCircle2, Plus, Search, Trash2, AlertCircle, FileText, X } from "lucide-react"
+import { Plus, Search, Trash2, FileText, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Apm210Lookups, GlEntryLine, VatLinkData, formatMoney } from "./types"
@@ -13,12 +13,8 @@ interface GlStepProps {
   defaultNarrative: string
   defaultVendor: string
   defaultDate: string
-  submitting: boolean
-  formError: string | null
   onChangeEntries: (entries: GlEntryLine[]) => void
   onOpenAccountLookup: (rowIdx: number) => void
-  onBack: () => void
-  onSubmit: () => void
 }
 
 export function Apm210GlStep({
@@ -28,12 +24,8 @@ export function Apm210GlStep({
   defaultNarrative,
   defaultVendor,
   defaultDate,
-  submitting,
-  formError,
   onChangeEntries,
   onOpenAccountLookup,
-  onBack,
-  onSubmit,
 }: GlStepProps) {
   const [vatRowIdx, setVatRowIdx] = useState<number | null>(null)
   const [vatDraft, setVatDraft] = useState<VatLinkData | null>(null)
@@ -222,28 +214,6 @@ export function Apm210GlStep({
             </tfoot>
           </table>
         </div>
-
-        {formError && (
-          <div className="rounded border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/50 px-3 py-1.5 text-xs text-rose-700 dark:text-rose-300 font-semibold flex items-center gap-2">
-            <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
-            <span>{formError}</span>
-          </div>
-        )}
-
-        <div className="flex justify-between pt-2 border-t border-slate-100 dark:border-slate-800">
-          <Button type="button" variant="outline" size="sm" onClick={onBack} disabled={submitting} className="h-7 text-xs">
-            <ArrowLeft className="h-3.5 w-3.5 mr-1" /> ย้อนกลับ: ตัดยอดหนี้
-          </Button>
-          <Button
-            type="button"
-            size="sm"
-            onClick={onSubmit}
-            disabled={submitting || Math.abs(diff) >= 0.01}
-            className="h-7 text-xs bg-emerald-600 hover:bg-emerald-700 text-white"
-          >
-            <CheckCircle2 className="h-3.5 w-3.5 mr-1" /> {submitting ? "กำลังบันทึก..." : "ยืนยันบันทึกใบจ่ายเงินสด"}
-          </Button>
-        </div>
       </div>
 
       {/* VAT Tax Invoice Link Sub-Modal (SCRN11 / SCRN19) */}
@@ -313,3 +283,4 @@ export function Apm210GlStep({
     </div>
   )
 }
+

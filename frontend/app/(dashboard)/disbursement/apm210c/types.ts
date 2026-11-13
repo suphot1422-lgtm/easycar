@@ -165,3 +165,4 @@ export const getDefaultPeriod = () => {
   const y = String(t.getFullYear()).slice(-2)
   return `${m}${y}`
 }
+

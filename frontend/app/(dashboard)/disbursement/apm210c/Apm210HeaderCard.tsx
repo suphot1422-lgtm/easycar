@@ -13,8 +13,6 @@ interface HeaderCardProps {
   formError: string | null
   onChange: (patch: Partial<FormHeaderState>) => void
   onOpenLookup: (target: "branch" | "vendor" | "bank") => void
-  onNextStep: () => void
-  onCancelForm: () => void
 }
 
 export function Apm210HeaderCard({
@@ -24,8 +22,6 @@ export function Apm210HeaderCard({
   formError,
   onChange,
   onOpenLookup,
-  onNextStep,
-  onCancelForm,
 }: HeaderCardProps) {
   const errCls = "!bg-rose-50 dark:!bg-rose-950/50 !border-rose-400 dark:!border-rose-700 ring-1 ring-rose-300 dark:ring-rose-800 text-rose-700 dark:text-rose-300"
   const lockedCls = "bg-slate-100 dark:bg-slate-800/70 text-red-700 dark:text-red-400 font-semibold"
@@ -340,16 +336,8 @@ export function Apm210HeaderCard({
             <span>{formError}</span>
           </div>
         )}
-
-        <div className="flex justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
-          <Button type="button" variant="outline" size="sm" onClick={onCancelForm} className="h-7 text-xs">
-            ยกเลิก / กลับหน้ารายการ
-          </Button>
-          <Button type="button" size="sm" onClick={onNextStep} className="h-7 text-xs bg-blue-600 hover:bg-blue-700 text-white">
-            ถัดไป: เลือกบิลตัดยอดหนี้
-          </Button>
-        </div>
       </div>
     </div>
   )
 }
+
