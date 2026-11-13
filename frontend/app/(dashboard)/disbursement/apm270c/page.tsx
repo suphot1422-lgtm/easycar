@@ -291,6 +291,8 @@ export default function APM270CPage() {
   const [formPaymentAmount, setFormPaymentAmount] = useState<number>(0)
   const [formNarrative, setFormNarrative] = useState("")
   const [formStatus, setFormStatus] = useState("A")
+  const [formError, setFormError] = useState("")
+  const [errorField, setErrorField] = useState<"" | "payment_no" | "vendor_code" | "cheque_no">("")
 
   // ── Subfile Items & GL Entries ──
   const [subfileInvoices, setSubfileInvoices] = useState<InvoiceLine[]>([])
@@ -1308,20 +1310,30 @@ export default function APM270CPage() {
 
   // ── F1 Write ลงบัญชี / Save Payment (Enter) ──
   const handleSavePayment = async () => {
+    setFormError("")
+    setErrorField("")
     if (!formPaymentNo) {
-      alert("กรุณาระบุเลขที่ใบสำคัญจ่าย")
+      setFormError("กรุณาระบุเลขที่ใบจ่ายเงิน")
+      setErrorField("payment_no")
       return
     }
     if (!formVendorCode.trim()) {
-      alert("กรุณาระบุรหัสเจ้าหนี้ / ผู้รับเงิน")
+      setFormError("กรุณาระบุผู้จำหน่าย / เจ้าหนี้")
+      setErrorField("vendor_code")
       return
     }
     if (totals.net <= 0) {
-      alert("ยอดเงินจ่ายสุทธิต้องมากกว่า 0.00 บาท")
+      setFormError("ยอดจ่ายสุทธิต้องมากกว่า 0.00 บาท")
       return
     }
     if (formPaymentType === "3" && !formChequeNo.trim()) {
-      alert("กรุณาระบุเลขที่เช็ค (Cheque No.) สำหรับการจ่ายเงินด้วยเช็ค เพื่อให้ระบบตัดเช็ค (APP210C) ทำงานต่อได้")
+      setFormError("กรุณาระบุเลขที่เช็ค สำหรับการจ่ายเงินด้วยเช็ค")
+      setErrorField("cheque_no")
+      return
+    }
+    if (formChequeNo.trim().length > 8) {
+      setFormError("เลขที่เช็คต้องไม่เกิน 8 ตัวอักษร")
+      setErrorField("cheque_no")
       return
     }
 
@@ -1329,7 +1341,7 @@ export default function APM270CPage() {
     const totalDebit = glLines.filter(g => g.debit_credit === "D").reduce((s, g) => s + g.amount, 0)
     const totalCredit = glLines.filter(g => g.debit_credit === "C").reduce((s, g) => s + g.amount, 0)
     if (Math.abs(totalDebit - totalCredit) > 0.01) {
-      alert(`การลงบัญชี GL ไม่สมดุล!\nเดบิต: ${formatCurrency(totalDebit)}\nเครดิต: ${formatCurrency(totalCredit)}\nผลต่าง: ${formatCurrency(Math.abs(totalDebit - totalCredit))}`)
+      setFormError(`การลงบัญชีไม่สมดุล (เดบิต ${formatCurrency(totalDebit)} / เครดิต ${formatCurrency(totalCredit)} / ผลต่าง ${formatCurrency(Math.abs(totalDebit - totalCredit))})`)
       return
     }
 
@@ -2401,6 +2413,13 @@ export default function APM270CPage() {
                     onChange={(e) => {
                       const nextChq = e.target.value
                       setFormChequeNo(nextChq)
+                      if (nextChq.trim().length > 8) {
+                        setFormError("เลขที่เช็คต้องไม่เกิน 8 ตัวอักษร")
+                        setErrorField("cheque_no")
+                      } else if (errorField === "cheque_no") {
+                        setFormError("")
+                        setErrorField("")
+                      }
                       setGlLines(prev => prev.map(g => {
                         if (g.debit_credit === "C" && !((g.account_code || "").includes("2-1-31") || (g.narrative || "").includes("ภาษี"))) {
                           return { ...g, cheque_no: nextChq }
@@ -2408,7 +2427,10 @@ export default function APM270CPage() {
                         return g
                       }))
                     }}
-                    className="h-7 text-xs font-mono font-bold text-slate-800 dark:text-slate-200"
+                    className={cn(
+                      "h-7 text-xs font-mono font-bold text-slate-800 dark:text-slate-200",
+                      errorField === "cheque_no" && "!bg-rose-50 dark:!bg-rose-950/50 !border-rose-400 dark:!border-rose-700 ring-1 ring-rose-300 dark:ring-rose-800 text-rose-700 dark:text-rose-300"
+                    )}
                   />
                 </div>
 
@@ -2423,6 +2445,12 @@ export default function APM270CPage() {
                   />
                 </div>
               </div>
+              {formError && (
+                <div className="mt-2 rounded border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/50 px-3 py-1.5 text-xs text-rose-700 dark:text-rose-300 font-semibold flex items-center gap-2">
+                  <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+                  <span>{formError}</span>
+                </div>
+              )}
             </div>
           </div>
 
