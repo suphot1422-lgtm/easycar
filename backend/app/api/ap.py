@@ -1554,7 +1554,7 @@ def get_ap_aging(
     params: Dict[str, Any] = {"code": code}
 
     if isinstance(account_type, str) and account_type.strip() and account_type != "ALL":
-        conditions.append('TRIM("ABBYM1") = :acct OR TRIM("CMPYM1" || "DEPYM1") = :acct')
+        conditions.append('(TRIM("ABBYM1") = :acct OR (TRIM(COALESCE("CMPYM1", \'\')) || TRIM(COALESCE("DEPYM1", \'\'))) = :acct)')
         params["acct"] = account_type.strip()
 
     if isinstance(branch, str) and branch.strip() and branch != "ALL":
@@ -1565,17 +1565,37 @@ def get_ap_aging(
 
     sql = text(f"""
         SELECT 
-            "DCDYM1" AS doc_code,
+            TRIM("DCDYM1") AS doc_code,
             "DDTYM1" AS due_date,
             "IDTYM1" AS doc_date,
             "CQDYM1" AS chq_due_date,
             COALESCE("BALYM1", 0) AS balance_amount,
-            "CQSYM1" AS cheque_status
+            TRIM(COALESCE("CQSYM1", '')) AS cheque_status
         FROM iszdta."BIKYM1"
         WHERE {where_clause}
     """)
 
     rows = db.execute(sql, params).mappings().fetchall()
+
+    # Also fetch cheques from BIKYM2 matching F11 (Cheques by Due Date)
+    cond_ym2 = [
+        'TRIM("VNOYM2") = :code',
+        '"NTEYM2" IS NOT NULL AND TRIM("NTEYM2") != \'\'',
+        "COALESCE(TRIM(\"STSYM2\"), 'A') != 'I'",
+    ]
+    if isinstance(account_type, str) and account_type.strip() and account_type != "ALL":
+        cond_ym2.append('(TRIM(COALESCE("CMPYM2", \'\')) || TRIM(COALESCE("DEPYM2", \'\'))) = :acct')
+    if isinstance(branch, str) and branch.strip() and branch != "ALL":
+        cond_ym2.append('TRIM("BRNYM2") = :branch')
+
+    sql_chq_ym2 = text(f"""
+        SELECT
+            COALESCE(NULLIF("CQDYM2", 0), "IDTYM2", "RDTYM2", "DDTYM2") AS chq_due_date,
+            COALESCE("AMTYM2", 0) AS cheque_amount
+        FROM iszdta."BIKYM2"
+        WHERE {" AND ".join(cond_ym2)}
+    """)
+    chq_rows_ym2 = db.execute(sql_chq_ym2, params).mappings().fetchall()
 
     # Determine reference date
     period_days = period if isinstance(period, int) and period > 0 else 30
@@ -1616,29 +1636,34 @@ def get_ap_aging(
         except Exception:
             return None
 
-    for r in rows:
-        amt = float(r["balance_amount"])
-        is_cheque = (r["doc_code"] == "175") or bool(r["cheque_status"])
-        due_num = r["chq_due_date"] if is_cheque and r["chq_due_date"] else (r["due_date"] or r["doc_date"])
-        target_date = num_to_date(due_num) or ref_dt
-
-        diff = (target_date - ref_dt).days
-
+    def add_to_bucket(is_cheque_item: bool, amt_val: float, target_dt: datetime.date):
+        diff = (target_dt - ref_dt).days
         if diff >= 0:
-            # Not yet due (diff days remaining until due date)
             idx = 0 if diff == 0 else min(3, max(0, (diff - 1) // period_days))
-            if is_cheque:
-                chq_nyd[idx] += amt
+            if is_cheque_item:
+                chq_nyd[idx] += amt_val
             else:
-                rcv_nyd[idx] += amt
+                rcv_nyd[idx] += amt_val
         else:
-            # Overdue (over_days past due date)
             over_days = abs(diff)
             idx = min(3, max(0, (over_days - 1) // period_days))
-            if is_cheque:
-                chq_ovd[idx] += amt
+            if is_cheque_item:
+                chq_ovd[idx] += amt_val
             else:
-                rcv_ovd[idx] += amt
+                rcv_ovd[idx] += amt_val
+
+    for r in rows:
+        amt = float(r["balance_amount"])
+        chq_sts = str(r["cheque_status"] or "").strip().upper()
+        is_cheque = (str(r["doc_code"] or "").strip() == "175") or (chq_sts in ("P", "U", "R"))
+        due_num = r["chq_due_date"] if is_cheque and r["chq_due_date"] else (r["due_date"] or r["doc_date"])
+        target_date = num_to_date(due_num) or ref_dt
+        add_to_bucket(is_cheque, amt, target_date)
+
+    for cr in chq_rows_ym2:
+        amt = float(cr["cheque_amount"])
+        target_date = num_to_date(cr["chq_due_date"]) or ref_dt
+        add_to_bucket(True, amt, target_date)
 
     return {
         "vendor_code": code,
