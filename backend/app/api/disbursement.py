@@ -3319,7 +3319,7 @@ def get_apm270c_payment_detail(
         if m_row:
             ref_app_no = int(m_row)
 
-    if ref_app_no:
+    if ref_app_no and str(h.get("status") or "A").strip().upper() != "I":
         try:
             db.execute(text("""
                 UPDATE iszdta."BIKRT1"
@@ -4015,11 +4015,35 @@ def cancel_apm270c_payment(
                     WHERE TRIM("VNOYM1") = :vno AND TRIM("DNOYM1") = :inv_no
                 """), {"amt": float(ti["amt"]), "vno": ti["vno"], "inv_no": ti["inv_no"]})
 
+        # Find all approval voucher numbers linked to this payment (via BIKRT1.RSDRT1 or BIKRT3.RGDRT3)
+        linked_app_rows = db.execute(text(f"""
+            SELECT DISTINCT "RSDRT1" AS app_no FROM iszdta."BIKRT1"
+            WHERE {where_clause} AND COALESCE("RSDRT1", 0) > 0
+            UNION
+            SELECT DISTINCT "DNORT3" AS app_no FROM iszdta."BIKRT3"
+            WHERE "RGDRT3" = :p_no AND COALESCE("DNORT3", 0) > 0
+        """), params).fetchall()
+        linked_app_nos = [int(r[0]) for r in linked_app_rows if r[0]]
+
         db.execute(text("""
             UPDATE iszdta."BIKRT3"
             SET "TCFRT3" = 'N', "RGDRT3" = 0, "RGCRT3" = NULL, "RGSRT3" = 0, "NOTRT3" = '', "BAKRT3" = ''
             WHERE "RGDRT3" = :p_no
         """), {"p_no": payment_no})
+        if linked_app_nos:
+            for app_no in linked_app_nos:
+                other_active = db.execute(text("""
+                    SELECT 1 FROM iszdta."BIKRT1"
+                    WHERE "RSDRT1" = :app_no AND "DNORT1" != :p_no
+                      AND COALESCE(TRIM("STSRT1"), 'A') != 'I'
+                    LIMIT 1
+                """), {"app_no": app_no, "p_no": payment_no}).scalar()
+                if not other_active:
+                    db.execute(text("""
+                        UPDATE iszdta."BIKRT3"
+                        SET "TCFRT3" = 'N', "RGDRT3" = 0, "RGCRT3" = NULL, "RGSRT3" = 0, "NOTRT3" = '', "BAKRT3" = ''
+                        WHERE "DNORT3" = :app_no
+                    """), {"app_no": app_no})
         db.commit()
         return {"status": "success", "message": f"ยกเลิกใบจ่ายเงินเลขที่ {payment_no} เรียบร้อยแล้ว"}
     except HTTPException:
