@@ -339,7 +339,7 @@ export default function APM210CPage() {
     }
     setLoadingSubfile(true)
     try {
-      const res = await fetch(`${API_BASE}/api/v1/disbursement/apm260c/vendors/${targetVendor}/pending-invoices?company=${formHeader.company_code}&branch=${formHeader.branch_code}`)
+      const res = await fetch(`${API_BASE}/api/v1/disbursement/apm260c/vendors/${targetVendor}/pending-invoices?company=${formHeader.company_code}&branch=${formHeader.branch_code}&include_reserved=true`)
       if (res.ok) {
         const d = await res.json()
         const defCode = (d.default_income_type || "").trim()

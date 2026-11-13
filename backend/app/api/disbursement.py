@@ -447,6 +447,7 @@ def get_vendor_pending_invoices(
     company: Optional[str] = "99",
     branch: Optional[str] = None,
     exclude_voucher_no: Optional[int] = None,
+    include_reserved: bool = Query(False, description="True for APM210C (cash payment): show all BIKYM1 with BALYM1 > 0"),
     db: Session = Depends(get_db)
 ):
     """Fetch pending / outstanding tax invoices for a vendor from iszdta."BIKYM1" (AS/400 SCRDA01)"""
@@ -512,9 +513,12 @@ def get_vendor_pending_invoices(
         # If BALYM1 <= 0, the invoice has already been paid/settled.
         if bal <= 0:
             continue
-        effective_balance = round(min(bal, amt - approved_amt), 2)
-        if exclude_voucher_no is None and avb <= 0 and approved_amt <= 0:
-            continue
+        if include_reserved:
+            effective_balance = round(bal, 2)
+        else:
+            effective_balance = round(min(bal, amt - approved_amt), 2)
+            if exclude_voucher_no is None and avb <= 0 and approved_amt <= 0:
+                continue
 
         # Invoices with zero or negative remaining balance MUST NOT be shown
         if effective_balance <= 0:
