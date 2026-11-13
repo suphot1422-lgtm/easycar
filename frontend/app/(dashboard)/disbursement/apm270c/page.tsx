@@ -2656,34 +2656,19 @@ export default function APM270CPage() {
                                   {formatCurrency(remainingBalance)}
                                 </TableCell>
 
-                                {/* 10. ยอดตัดจ่าย (Editable) */}
-                                <TableCell className="text-right py-1 px-1">
-                                  <EditCodeAmountInput
-                                    value={inv.amount_to_pay}
-                                    disabled={!inv.selected}
-                                    onChange={(val) => handleUpdateRowAmount(inv.seq_no, val, inv.discount, inv.prepaid)}
-                                    className="h-6 font-mono font-bold text-right text-xs text-blue-700 dark:text-blue-400 w-24 ml-auto"
-                                  />
+                                {/* 10. ยอดตัดจ่าย (Read-only: แก้ไขได้เฉพาะในโปรแกรมใบอนุมัติการจ่ายเงิน) */}
+                                <TableCell className="text-right font-mono font-bold py-1 text-blue-700 dark:text-blue-400">
+                                  {formatCurrency(inv.amount_to_pay || 0)}
                                 </TableCell>
 
-                                {/* 11. ส่วนลด (Editable) */}
-                                <TableCell className="text-right py-1 px-1">
-                                  <EditCodeAmountInput
-                                    value={inv.discount || 0}
-                                    disabled={!inv.selected}
-                                    onChange={(val) => handleUpdateRowAmount(inv.seq_no, inv.amount_to_pay, val, inv.prepaid)}
-                                    className="h-6 font-mono text-right text-xs w-20 ml-auto"
-                                  />
+                                {/* 11. ส่วนลด (Read-only: แก้ไขได้เฉพาะในโปรแกรมใบอนุมัติการจ่ายเงิน) */}
+                                <TableCell className="text-right font-mono py-1 text-slate-700 dark:text-slate-300">
+                                  {formatCurrency(inv.discount || 0)}
                                 </TableCell>
 
-                                {/* 12. มัดจำ (Editable) */}
-                                <TableCell className="text-right py-1 px-1">
-                                  <EditCodeAmountInput
-                                    value={inv.prepaid || 0}
-                                    disabled={!inv.selected}
-                                    onChange={(val) => handleUpdateRowAmount(inv.seq_no, inv.amount_to_pay, inv.discount, val)}
-                                    className="h-6 font-mono text-right text-xs w-20 ml-auto"
-                                  />
+                                {/* 12. มัดจำ (Read-only: แก้ไขได้เฉพาะในโปรแกรมใบอนุมัติการจ่ายเงิน) */}
+                                <TableCell className="text-right font-mono py-1 text-slate-700 dark:text-slate-300">
+                                  {formatCurrency(inv.prepaid || 0)}
                                 </TableCell>
 
                                 {/* 13. ภาษีหัก ณ ที่จ่าย */}
