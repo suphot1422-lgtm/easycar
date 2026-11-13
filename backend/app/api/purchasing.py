@@ -9545,13 +9545,13 @@ def list_apm136_orders(
     if date_from:
         d_from_num = parse_dmy_to_yymmdd(date_from)
         if d_from_num > 0:
-            conditions.append('m3."ODTOM3" >= :d_from')
+            conditions.append('COALESCE(m4."DODOM4", m3."ODTOM3") >= :d_from')
             params["d_from"] = d_from_num
 
     if date_to:
         d_to_num = parse_dmy_to_yymmdd(date_to)
         if d_to_num > 0:
-            conditions.append('m3."ODTOM3" <= :d_to')
+            conditions.append('COALESCE(m4."DODOM4", m3."ODTOM3") <= :d_to')
             params["d_to"] = d_to_num
 
     if search:
