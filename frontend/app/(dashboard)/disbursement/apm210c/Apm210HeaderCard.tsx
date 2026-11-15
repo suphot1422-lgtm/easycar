@@ -5,8 +5,9 @@ import { Search, AlertCircle } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { AS400DatePicker } from "@/components/ui/as400-date-picker"
+import { AS400AmountInput } from "@/components/ui/as400-amount-input"
 import { cn } from "@/lib/utils"
-import { Apm210Lookups, formatDocNo6, formatMoney } from "./types"
+import { Apm210Lookups, formatDocNo6 } from "./types"
 
 export interface Apm210HeaderFormState {
   pv_type: string
@@ -22,6 +23,9 @@ export interface Apm210HeaderFormState {
   address1: string
   address2: string
   credit_days: number
+  wht_flag: string
+  wht_income_type: string
+  wht_rate: number
   payment_type: string
   amount: number
   bank_code: string
@@ -40,8 +44,9 @@ interface Props {
   errorField: string
   onChange: (patch: Partial<Apm210HeaderFormState>) => void
   onDateChange: (newDate: string) => void
-  onVendorBlur: () => void
-  onOpenLookup: (target: "vendor" | "bank") => void
+  onVendorCommit: (codeOverride?: string) => void
+  onWhtToggle: (flag: string) => void
+  onOpenLookup: (target: "vendor") => void
 }
 
 const LOCKED_INPUT_CLS =
@@ -49,6 +54,14 @@ const LOCKED_INPUT_CLS =
 
 const ERR_CLS =
   "!bg-rose-50 dark:!bg-rose-950/50 !border-rose-400 dark:!border-rose-700 ring-1 ring-rose-300 dark:ring-rose-800 text-rose-700 dark:text-rose-300"
+
+export function formatPeriodDisplay(prd: string): string {
+  const s = (prd || "").trim()
+  if (s.length === 4 && /^\d{4}$/.test(s)) {
+    return `${s.slice(0, 2)}/${s.slice(2, 4)}`
+  }
+  return s
+}
 
 export function Apm210HeaderCard({
   form,
@@ -59,13 +72,10 @@ export function Apm210HeaderCard({
   errorField,
   onChange,
   onDateChange,
-  onVendorBlur,
+  onVendorCommit,
+  onWhtToggle,
   onOpenLookup,
 }: Props) {
-  const [amountInput, setAmountInput] = React.useState<string>("")
-  const [editingAmt, setEditingAmt] = React.useState(false)
-  const isCash = form.payment_type === "1"
-
   const displayedNo = form.payment_no
     ? formatDocNo6(form.payment_no)
     : nextVoucherNo
@@ -73,11 +83,17 @@ export function Apm210HeaderCard({
       : ""
 
   const addressText = [form.address1, form.address2].filter(Boolean).join(" ")
+  const bkCode = (form.bank_code || "000").trim() || "000"
+  const bkObj = lookups.banks.find((b) => b.code === bkCode)
+  const lockedBankLabel =
+    bkCode === "000"
+      ? "000 — เงินสดในมือ"
+      : `${bkCode} — ${bkObj?.name || "เงินสดในมือ"}`
 
   return (
     <div className="px-3 sm:px-4 pt-2.5 pb-1 shrink-0">
       <div className="bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 p-3 shadow-xs space-y-2">
-        {/* แถวที่ 1: ประเภทใบจ่าย, บริษัท, สาขา, เลขที่ใบจ่ายเงินสด, วันที่, งวด, ใบเสร็จ, แผนก */}
+        {/* แถวที่ 1: ประเภทใบจ่าย(2), บริษัท(2), สาขา(2), เลขที่ใบจ่าย(1), วันที่(2), งวดบัญชี(1), แผนก(2) = 12 คอลัมน์ */}
         <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-12 gap-2">
           <div className="md:col-span-2">
             <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-0.5 block">
@@ -139,17 +155,14 @@ export function Apm210HeaderCard({
             </select>
           </div>
 
-          <div className="md:col-span-2">
-            <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-0.5 block flex items-center justify-between">
-              <span>เลขที่ใบจ่ายเงินสด</span>
-              <span className="text-[10px] text-blue-600 font-normal">
-                {isEditMode ? "เอกสารเดิม" : "รันอัตโนมัติ"}
-              </span>
+          <div className="md:col-span-1">
+            <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-0.5 block truncate">
+              เลขที่ใบจ่าย
             </label>
             <Input
               value={displayedNo}
               disabled
-              className={cn("h-7 text-xs font-mono text-center", LOCKED_INPUT_CLS)}
+              className={cn("h-7 text-xs font-mono text-center px-1", LOCKED_INPUT_CLS)}
             />
           </div>
 
@@ -161,6 +174,7 @@ export function Apm210HeaderCard({
               value={form.payment_date}
               disabled={isEditMode}
               onChange={(val) => onDateChange(val)}
+              className={isEditMode ? LOCKED_INPUT_CLS : ""}
             />
           </div>
 
@@ -169,20 +183,20 @@ export function Apm210HeaderCard({
               งวดบัญชี
             </label>
             <Input
-              value={form.period}
+              value={formatPeriodDisplay(form.period)}
               disabled
-              className={cn("h-7 text-xs font-mono text-center", LOCKED_INPUT_CLS)}
+              className={cn("h-7 text-xs font-mono text-center px-1", LOCKED_INPUT_CLS)}
             />
           </div>
 
-          <div className="md:col-span-1">
+          <div className="md:col-span-2">
             <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-0.5 block">
               แผนก
             </label>
             <select
               value={form.department}
               onChange={(e) => onChange({ department: e.target.value })}
-              className="h-7 w-full text-xs border border-slate-300 dark:border-slate-700 rounded-md bg-white dark:bg-slate-900 px-1.5 py-0.5 font-medium"
+              className="h-7 w-full text-xs border border-slate-300 dark:border-slate-700 rounded-md bg-white dark:bg-slate-900 px-2 py-0.5 font-medium"
             >
               {lookups.departments.map((d) => (
                 <option key={d.code} value={d.code}>
@@ -193,9 +207,9 @@ export function Apm210HeaderCard({
           </div>
         </div>
 
-        {/* แถวที่ 2: ผู้จำหน่าย / ผู้รับเงิน, ชื่อ, ที่อยู่, เลขที่ใบเสร็จรับเงินอ้างอิง */}
+        {/* แถวที่ 2: ผู้จำหน่าย/ผู้รับเงิน(4), ที่อยู่(4), ภาษีหัก ณ ที่จ่าย(2), เลขที่ใบเสร็จอ้างอิง(2) = 12 คอลัมน์ */}
         <div className="grid grid-cols-1 md:grid-cols-12 gap-2">
-          <div className="md:col-span-5">
+          <div className="md:col-span-4">
             <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-0.5 block">
               ผู้จำหน่าย / ผู้รับเงิน *
             </label>
@@ -216,18 +230,18 @@ export function Apm210HeaderCard({
                     credit_days: v?.credit_days || 0,
                   })
                 }}
-                onBlur={onVendorBlur}
+                onBlur={() => onVendorCommit()}
                 onKeyDown={(e) => {
                   if (e.key === "Enter") {
                     e.preventDefault()
-                    onVendorBlur()
+                    onVendorCommit(e.currentTarget.value.toUpperCase())
                   } else if (e.key === "F2" || e.key === "F4") {
                     e.preventDefault()
                     if (!isEditMode) onOpenLookup("vendor")
                   }
                 }}
                 className={cn(
-                  "h-7 w-24 text-xs font-mono font-bold",
+                  "h-7 w-20 text-xs font-mono font-bold",
                   isEditMode && LOCKED_INPUT_CLS,
                   errorField === "vendor_code" && ERR_CLS
                 )}
@@ -238,7 +252,7 @@ export function Apm210HeaderCard({
                 size="sm"
                 disabled={isEditMode}
                 onClick={() => onOpenLookup("vendor")}
-                className="h-7 px-2.5 text-xs text-blue-600 border-blue-200 hover:bg-blue-50 dark:hover:bg-blue-950/40 gap-1 font-medium shrink-0"
+                className="h-7 px-2 text-xs text-blue-600 border-blue-200 hover:bg-blue-50 dark:hover:bg-blue-950/40 gap-1 font-medium shrink-0"
               >
                 <Search className="h-3 w-3" />
                 <span>ค้นหา</span>
@@ -262,7 +276,21 @@ export function Apm210HeaderCard({
             />
           </div>
 
-          <div className="md:col-span-3">
+          <div className="md:col-span-2">
+            <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-0.5 block">
+              ภาษีหัก ณ ที่จ่าย
+            </label>
+            <select
+              value={form.wht_flag || "N"}
+              onChange={(e) => onWhtToggle(e.target.value)}
+              className="h-7 w-full text-xs border border-slate-300 dark:border-slate-700 rounded-md bg-white dark:bg-slate-900 px-2 py-0.5 font-medium"
+            >
+              <option value="N">ไม่หักภาษี ณ ที่จ่าย</option>
+              <option value="Y">หักภาษี ณ ที่จ่าย</option>
+            </select>
+          </div>
+
+          <div className="md:col-span-2">
             <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-0.5 block">
               เลขที่ใบเสร็จรับเงิน / อ้างอิง
             </label>
@@ -276,58 +304,28 @@ export function Apm210HeaderCard({
           </div>
         </div>
 
-        {/* แถวที่ 3: ประเภทการจ่าย, จำนวนเงินจ่าย, รหัสธนาคาร/เงินสด, ชนิดการโอน/นำฝาก, เลขที่เช็ค, วันที่เช็ค */}
+        {/* แถวที่ 3: ล็อกถาวรตามต้นฉบับใบจ่ายเงินสด (ประเภทการจ่าย 1-เงินสดในมือ, ธนาคารตัดจ่าย 000-เงินสดในมือ) */}
         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-12 gap-2">
           <div className="md:col-span-2">
             <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-0.5 block">
-              ประเภทการจ่าย *
+              ประเภทการจ่าย
             </label>
-            <select
-              value={form.payment_type}
-              onChange={(e) => {
-                const pt = e.target.value
-                onChange({
-                  payment_type: pt,
-                  bank_code: pt === "1" ? "000" : form.bank_code === "000" ? lookups.banks.find((b) => b.code !== "000")?.code || "" : form.bank_code,
-                  payin_type: pt === "1" ? "" : form.payin_type || "L",
-                  cheque_no: pt === "1" ? "" : form.cheque_no,
-                  cheque_date: pt === "1" ? "" : form.cheque_date || form.payment_date,
-                })
-              }}
-              className="h-7 w-full text-xs border border-slate-300 dark:border-slate-700 rounded-md bg-white dark:bg-slate-900 px-2 py-0.5 font-medium"
-            >
-              <option value="1">1 — เงินสด</option>
-              <option value="2">2 — ดร๊าฟ</option>
-              <option value="3">3 — เช็ค</option>
-              <option value="4">4 — อื่นๆ / โอนเงิน</option>
-            </select>
+            <Input
+              value="1 — เงินสดในมือ"
+              disabled
+              className={cn("h-7 text-xs", LOCKED_INPUT_CLS)}
+            />
           </div>
 
           <div className="md:col-span-2">
             <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-0.5 block">
               จำนวนเงินจ่าย *
             </label>
-            <Input
-              type="text"
-              value={editingAmt ? amountInput : formatMoney(form.amount)}
-              onFocus={(e) => {
-                setEditingAmt(true)
-                setAmountInput(form.amount ? String(form.amount) : "0")
-                requestAnimationFrame(() => e.currentTarget.select())
-              }}
-              onChange={(e) => {
-                const raw = e.target.value.replace(/[^0-9.]/g, "")
-                setAmountInput(raw)
-                const num = parseFloat(raw)
-                if (!Number.isNaN(num)) onChange({ amount: num })
-              }}
-              onBlur={() => {
-                setEditingAmt(false)
-                const num = parseFloat(amountInput.replace(/,/g, "")) || 0
-                onChange({ amount: Math.round(num * 100) / 100 })
-              }}
+            <AS400AmountInput
+              value={form.amount}
+              onChange={(num) => onChange({ amount: Math.round(num * 100) / 100 })}
               className={cn(
-                "h-7 text-xs text-right font-mono font-bold text-blue-700 dark:text-blue-300",
+                "h-7 text-xs font-bold text-blue-700 dark:text-blue-300 dark:bg-slate-900 dark:border-slate-700",
                 errorField === "amount" && ERR_CLS
               )}
             />
@@ -335,82 +333,45 @@ export function Apm210HeaderCard({
 
           <div className="md:col-span-3">
             <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-0.5 block">
-              รหัสธนาคาร / เงินสด *
+              ธนาคารตัดจ่าย *
             </label>
-            <div className="flex items-center gap-1">
-              <select
-                value={form.bank_code}
-                onChange={(e) => onChange({ bank_code: e.target.value })}
-                className={cn(
-                  "h-7 flex-1 text-xs border border-slate-300 dark:border-slate-700 rounded-md bg-white dark:bg-slate-900 px-2 py-0.5 font-medium",
-                  errorField === "bank_code" && ERR_CLS
-                )}
-              >
-                {lookups.banks.map((b) => (
-                  <option key={b.code} value={b.code}>
-                    {b.code} — {b.name}
-                  </option>
-                ))}
-              </select>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => onOpenLookup("bank")}
-                className="h-7 px-2 text-blue-600 border-blue-200 hover:bg-blue-50 shrink-0"
-              >
-                <Search className="h-3 w-3" />
-              </Button>
-            </div>
+            <Input
+              value={lockedBankLabel}
+              disabled
+              className={cn("h-7 text-xs", LOCKED_INPUT_CLS)}
+            />
           </div>
 
           <div className="md:col-span-2">
             <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-0.5 block">
               ชนิดการนำฝาก
             </label>
-            <select
-              value={form.payin_type}
-              disabled={isCash}
-              onChange={(e) => onChange({ payin_type: e.target.value })}
-              className={cn(
-                "h-7 w-full text-xs border border-slate-300 dark:border-slate-700 rounded-md px-2 py-0.5 font-medium",
-                isCash ? LOCKED_INPUT_CLS : "bg-white dark:bg-slate-900",
-                errorField === "payin_type" && ERR_CLS
-              )}
-            >
-              <option value="">ไม่ระบุ</option>
-              <option value="L">L — โอนในเขต / ขีดคร่อม</option>
-              <option value="U">U — โอนข้ามเขต / ไม่ขีดคร่อม</option>
-            </select>
+            <Input
+              value="ไม่ระบุ"
+              disabled
+              className={cn("h-7 text-xs", LOCKED_INPUT_CLS)}
+            />
           </div>
 
-          <div className="md:col-span-1.5 col-span-1">
+          <div className="md:col-span-1">
             <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-0.5 block">
               เลขที่เช็ค
             </label>
             <Input
-              value={form.cheque_no}
-              disabled={isCash}
-              maxLength={15}
-              onFocus={(e) => e.currentTarget.select()}
-              onChange={(e) => onChange({ cheque_no: e.target.value })}
-              className={cn(
-                "h-7 text-xs font-mono",
-                isCash ? LOCKED_INPUT_CLS : "",
-                errorField === "cheque_no" && ERR_CLS
-              )}
+              value={form.cheque_no || "-"}
+              disabled
+              className={cn("h-7 text-xs font-mono text-center px-1", LOCKED_INPUT_CLS)}
             />
           </div>
 
-          <div className="md:col-span-1.5 col-span-1">
+          <div className="md:col-span-2">
             <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-0.5 block">
               วันที่เช็ค
             </label>
-            <AS400DatePicker
-              value={form.cheque_date}
-              disabled={isCash}
-              onChange={(val) => onChange({ cheque_date: val })}
-              className={cn(isCash ? LOCKED_INPUT_CLS : "", errorField === "cheque_date" ? ERR_CLS : "")}
+            <Input
+              value={form.cheque_date || "-"}
+              disabled
+              className={cn("h-7 text-xs font-mono text-center px-1", LOCKED_INPUT_CLS)}
             />
           </div>
         </div>

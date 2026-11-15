@@ -5,6 +5,7 @@ import { Plus, Search, Trash2, FileText, CheckCircle2, AlertTriangle } from "luc
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
+import { AS400AmountInput } from "@/components/ui/as400-amount-input"
 import {
   Table,
   TableBody,
@@ -41,30 +42,11 @@ function GlAmountCell({
   value: number
   onCommit: (v: number) => void
 }) {
-  const [editing, setEditing] = useState(false)
-  const [draft, setDraft] = useState("")
-
   return (
-    <Input
-      type="text"
-      value={editing ? draft : value > 0 ? formatMoney(value) : ""}
-      onFocus={(e) => {
-        setEditing(true)
-        setDraft(value > 0 ? String(value) : "0")
-        requestAnimationFrame(() => e.currentTarget.select())
-      }}
-      onChange={(e) => {
-        const raw = e.target.value.replace(/[^0-9.]/g, "")
-        setDraft(raw)
-        const n = parseFloat(raw)
-        if (!Number.isNaN(n)) onCommit(n)
-      }}
-      onBlur={() => {
-        setEditing(false)
-        const n = parseFloat(draft.replace(/,/g, "")) || 0
-        onCommit(Math.round(n * 100) / 100)
-      }}
-      className="h-7 text-xs text-right font-mono font-bold px-2 w-full bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+    <AS400AmountInput
+      value={value}
+      onChange={(v) => onCommit(Math.round(v * 100) / 100)}
+      className="h-7 text-xs font-bold px-2 w-full bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
     />
   )
 }

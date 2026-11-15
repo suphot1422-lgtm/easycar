@@ -124,18 +124,6 @@ export function Apm210ListView({
             </div>
           </div>
         </div>
-
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          onClick={onRefresh}
-          disabled={loading}
-          className="h-7 text-xs gap-1.5"
-        >
-          <RefreshCw className={cn("h-3.5 w-3.5", loading && "animate-spin")} />
-          รีเฟรช (F12)
-        </Button>
       </div>
 
       {/* แถบตัวกรอง 2 แถว */}
@@ -176,11 +164,11 @@ export function Apm210ListView({
           <div className="flex items-center gap-1.5">
             <span className="text-muted-foreground shrink-0">สถานะ:</span>
             <select
-              value={statusFilter}
+              value={statusFilter.toUpperCase() === "ALL" ? "ALL" : statusFilter}
               onChange={(e) => onFilterChange({ statusFilter: e.target.value, page: 1 })}
               className="h-7 text-xs border border-border rounded px-2 bg-background font-medium"
             >
-              <option value="all">ทั้งหมด</option>
+              <option value="ALL">ทั้งหมด</option>
               <option value="A">ปกติ</option>
               <option value="I">ยกเลิก</option>
             </select>
@@ -378,8 +366,8 @@ export function Apm210ListView({
       {/* แถบแบ่งหน้า */}
       <div className="shrink-0 px-4 py-1.5 bg-card border-t border-border flex items-center justify-between text-[11px]">
         <span className="text-muted-foreground">
-          ทั้งหมด <strong className="font-mono text-foreground">{totalCount}</strong> รายการ · ยอดจ่ายสุทธิรวมทั้งสิ้น{" "}
-          <strong className="font-mono text-foreground">{formatMoney(totalAmountSum)}</strong> บาท
+          ทั้งหมด <strong className="font-mono text-foreground">{totalCount}</strong> รายการ (แสดงหน้าละ {pageSize} แถว) · ยอดจ่ายสุทธิรวมทั้งสิ้น{" "}
+          <strong className="font-mono text-foreground">{formatMoney(totalAmountSum)}</strong> บาท · ดับเบิลคลิกแถวเพื่อดูหรือแก้ไขข้อมูล
         </span>
         <div className="flex items-center gap-2">
           <span className="font-mono text-muted-foreground">
@@ -446,7 +434,7 @@ export function Apm210ListView({
             onClick={() => focusedItem && onRequestCancel(focusedItem)}
             className="h-7 text-xs gap-1 text-rose-600 border-rose-200 hover:bg-rose-50"
           >
-            <Ban className="h-3.5 w-3.5 text-rose-500" /> ยกเลิกเอกสาร (F4)
+            <Ban className="h-3.5 w-3.5 text-rose-500" /> ยกเลิกเอกสาร (F21)
           </Button>
           <Button
             type="button"
@@ -466,19 +454,16 @@ export function Apm210ListView({
           >
             <RefreshCw className="h-3.5 w-3.5" /> รีเฟรช (F12)
           </Button>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={onExit}
-            className="h-7 text-xs gap-1"
-          >
-            <LogOut className="h-3.5 w-3.5" /> ออก (F3)
-          </Button>
         </div>
-        <span className="text-[11px] text-muted-foreground hidden md:inline ml-3">
-          (ดับเบิลคลิกแถวในตารางเพื่อดูหรือแก้ไขข้อมูล)
-        </span>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={onExit}
+          className="h-7 text-xs gap-1 text-rose-600 border-rose-200 hover:bg-rose-50"
+        >
+          <LogOut className="h-3.5 w-3.5" /> ออก (F3)
+        </Button>
       </div>
     </div>
   )

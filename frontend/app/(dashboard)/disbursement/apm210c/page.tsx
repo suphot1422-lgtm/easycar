@@ -29,7 +29,7 @@ import {
   thaiBahtText,
 } from "./types"
 import { Apm210ListView } from "./Apm210ListView"
-import { Apm210HeaderCard, Apm210HeaderFormState } from "./Apm210HeaderCard"
+import { Apm210HeaderCard, Apm210HeaderFormState, formatPeriodDisplay } from "./Apm210HeaderCard"
 import { Apm210InvoiceStep } from "./Apm210InvoiceStep"
 import { Apm210GlStep } from "./Apm210GlStep"
 import { Apm210LookupModal, Apm210CancelConfirmModal } from "./Apm210Modals"
@@ -77,6 +77,9 @@ function makeEmptyForm(): Apm210HeaderFormState {
     address1: "",
     address2: "",
     credit_days: 0,
+    wht_flag: "N",
+    wht_income_type: "",
+    wht_rate: 0,
     payment_type: "1",
     amount: 0,
     bank_code: "000",
@@ -100,6 +103,7 @@ export default function Apm210Page() {
     accounts: [],
     currencies: [{ code: "BHT", name: "บาท", rate: 1 }],
     vat_types: [],
+    income_types: [],
   })
 
   // List filters
@@ -108,10 +112,10 @@ export default function Apm210Page() {
   const [totalAmountSum, setTotalAmountSum] = useState(0)
   const [loadingList, setLoadingList] = useState(false)
   const [page, setPage] = useState(1)
-  const pageSize = 20
+  const pageSize = 15
   const [companyFilter, setCompanyFilter] = useState("ALL")
   const [branchFilter, setBranchFilter] = useState("ALL")
-  const [statusFilter, setStatusFilter] = useState("all")
+  const [statusFilter, setStatusFilter] = useState("ALL")
   const [dateFrom, setDateFrom] = useState(getMonthStartDmy)
   const [dateTo, setDateTo] = useState(getTodayDmy)
   const [vendorFilter, setVendorFilter] = useState("")
@@ -341,7 +345,10 @@ export default function Apm210Page() {
       address1: h.vendor_addr1 || "",
       address2: h.vendor_addr2 || "",
       credit_days: Number(h.credit_days || 0),
-      payment_type: h.payment_type || "1",
+      wht_flag: (data.invoices || []).some((d) => ["158", "159", "172", "173"].includes(String(d.line_doc_code || "").trim()) && Number(d.pay_amount || 0) > 0) ? "Y" : "N",
+      wht_income_type: "",
+      wht_rate: 0,
+      payment_type: "1",
       amount: Number(h.amount || 0),
       bank_code: h.bank_code || "000",
       payin_type: h.payin_type || "",
@@ -587,13 +594,19 @@ export default function Apm210Page() {
       const clean = vno.trim()
       if (!clean) return
       const v = lookups.vendors.find((x) => x.code.trim() === clean)
+      const incType = v?.income_type && v.income_type !== "99" ? v.income_type : ""
+      const whtRate = Number(v?.wht_rate || 0)
+      const hasWht = Boolean(incType || whtRate > 0)
       setForm((prev) => ({
         ...prev,
         vendor_code: clean,
         payee_name: v ? v.name : prev.payee_name,
         address1: v ? v.addr1 || "" : prev.address1,
-        address2: v ? v.addr2 || "" : prev.address2,
+        address2: v ? [v.addr2, v.addr3].filter(Boolean).join(" ") : prev.address2,
         credit_days: v ? Number(v.credit_days || 0) : prev.credit_days,
+        wht_flag: hasWht ? "Y" : "N",
+        wht_income_type: hasWht ? incType : "",
+        wht_rate: hasWht ? whtRate : 0,
         narrative: prev.narrative || (v ? `จ่ายชำระหนี้ ${v.name}` : ""),
       }))
       fetchPendingInvoices(clean, form.company_code, form.branch_code, isEditMode ? form.payment_no : null)
@@ -601,39 +614,43 @@ export default function Apm210Page() {
     [lookups.vendors, form.company_code, form.branch_code, form.payment_no, isEditMode, fetchPendingInvoices]
   )
 
-  const handleHeaderLookup = useCallback(
-    (kind: "branch" | "department" | "vendor" | "bank") => {
-      if (kind === "branch") {
-        setLookupModal({
-          open: true,
-          title: "เลือกสาขา",
-          items: lookups.branches,
-          onPick: (it) => handleHeaderChange({ branch_code: it.code }),
-        })
-      } else if (kind === "department") {
-        setLookupModal({
-          open: true,
-          title: "เลือกแผนก",
-          items: lookups.departments,
-          onPick: (it) => handleHeaderChange({ department: it.code }),
-        })
-      } else if (kind === "bank") {
-        setLookupModal({
-          open: true,
-          title: "เลือกรหัสธนาคาร / บัญชีเงินสด",
-          items: lookups.banks,
-          onPick: (it) => handleHeaderChange({ bank_code: it.code }),
-        })
+  const handleWhtToggle = useCallback(
+    (flag: string) => {
+      setForm((prev) => ({ ...prev, wht_flag: flag }))
+      if (flag === "N") {
+        setInvoices((prev) =>
+          prev.map((row) => ({ ...row, income_type: "", wht_rate: 0, wht1: 0, wht2: 0 }))
+        )
       } else {
-        setLookupModal({
-          open: true,
-          title: "เลือกผู้จำหน่าย / ผู้รับเงิน",
-          items: lookups.vendors,
-          onPick: (it) => applyVendorSelection(it.code),
-        })
+        setInvoices((prev) =>
+          prev.map((row) => {
+            if (!row.selected || row.amount_paid <= 0) return row
+            const rate = Number(row.wht_rate || form.wht_rate || 0)
+            if (rate <= 0) return row
+            const base = (row.vat_flag || "Y") === "Y" ? (row.amount_paid * 100) / 107 : row.amount_paid
+            return {
+              ...row,
+              income_type: row.income_type || form.wht_income_type,
+              wht_rate: rate,
+              wht1: Math.round(base * (rate / 100) * 100) / 100,
+            }
+          })
+        )
       }
     },
-    [lookups, handleHeaderChange, applyVendorSelection]
+    [form.wht_income_type, form.wht_rate]
+  )
+
+  const handleHeaderLookup = useCallback(
+    (_kind: "vendor") => {
+      setLookupModal({
+        open: true,
+        title: "เลือกผู้จำหน่าย / ผู้รับเงิน",
+        items: lookups.vendors,
+        onPick: (it) => applyVendorSelection(it.code),
+      })
+    },
+    [lookups.vendors, applyVendorSelection]
   )
 
   const handleSwitchTab = useCallback(
@@ -679,22 +696,45 @@ export default function Apm210Page() {
         e.preventDefault()
         if (viewMode === "form") setViewMode("list")
         else router.push("/disbursement")
-      } else if (e.key === "F5" && viewMode === "form") {
+      } else if (e.key === "F5") {
         e.preventDefault()
-        handleOpenCreate()
-      } else if (e.key === "F12" && viewMode === "form") {
+        if (viewMode === "form") handleOpenCreate()
+        else if (focusedItem) handleOpenEdit(focusedItem)
+      } else if (e.key === "F8") {
         e.preventDefault()
-        setViewMode("list")
+        if (viewMode === "list" && focusedItem) handleOpenPrint(focusedItem)
+        else if (viewMode === "form" && isEditMode) {
+          handleOpenPrint({
+            company_code: form.company_code, branch_code: form.branch_code, fiscal_year: Number(form.payment_date.slice(-2) || 26),
+            doc_code: "402", payment_no: form.payment_no, pv_type: form.pv_type, payment_date: form.payment_date,
+            ref_invoice_no: form.cash_receipt_no, department: form.department, vendor_code: form.vendor_code, payee_name: form.payee_name,
+            payment_type: form.payment_type, bank_code: form.bank_code, total_amount: form.amount, net_amount: form.amount,
+            cheque_no: form.cheque_no, narrative: form.narrative, status: "A",
+          })
+        }
+      } else if (e.key === "F12") {
+        e.preventDefault()
+        if (viewMode === "form") setViewMode("list")
+        else fetchList()
+      } else if ((e.key === "F21" || (e.shiftKey && e.key === "F9")) && viewMode === "list" && focusedItem && focusedItem.status !== "I") {
+        e.preventDefault()
+        setCancelTarget(focusedItem)
       }
     }
     window.addEventListener("keydown", onKeyDown)
     return () => window.removeEventListener("keydown", onKeyDown)
-  }, [viewMode, lookupModal.open, printOpen, cancelTarget, handleOpenCreate, handleSave, router])
+  }, [viewMode, isEditMode, form, lookupModal.open, printOpen, cancelTarget, focusedItem, handleOpenCreate, handleOpenEdit, handleOpenPrint, handleSave, fetchList, router])
 
   const selectAllInvoices = () => {
     setIsAdvancePayment(false)
     setInvoices((prev) =>
-      prev.map((row) => ({ ...row, selected: true, amount_paid: row.amount_paid > 0 ? row.amount_paid : row.balance }))
+      prev.map((row) => {
+        const payAmt = row.amount_paid > 0 ? row.amount_paid : row.balance
+        const rate = row.wht_rate ?? form.wht_rate ?? 0
+        const base = (row.vat_flag || "Y") === "Y" ? (payAmt * 100) / 107 : payAmt
+        const wht1 = form.wht_flag === "Y" && rate > 0 ? Math.round(base * (rate / 100) * 100) / 100 : row.wht1
+        return { ...row, selected: true, amount_paid: payAmt, income_type: row.income_type || form.wht_income_type, wht_rate: rate, wht1 }
+      })
     )
   }
 
@@ -800,7 +840,8 @@ export default function Apm210Page() {
               errorField={errorField}
               onChange={handleHeaderChange}
               onDateChange={handleHeaderDateChange}
-              onVendorBlur={() => applyVendorSelection(form.vendor_code)}
+              onVendorCommit={(codeOverride) => applyVendorSelection(codeOverride ?? form.vendor_code)}
+              onWhtToggle={handleWhtToggle}
               onOpenLookup={handleHeaderLookup}
             />
 
@@ -889,6 +930,10 @@ export default function Apm210Page() {
                   vendorCode={form.vendor_code}
                   vendorName={form.payee_name}
                   voucherAmount={form.amount}
+                  whtFlag={form.wht_flag}
+                  defaultIncomeType={form.wht_income_type}
+                  defaultWhtRate={form.wht_rate}
+                  incomeTypes={lookups.income_types || []}
                   isAdvancePayment={isAdvancePayment}
                   onToggleAdvance={() => setIsAdvancePayment(!isAdvancePayment)}
                   onChangeInvoices={setInvoices}
@@ -925,50 +970,41 @@ export default function Apm210Page() {
           </div>
 
           <div className="sticky bottom-0 z-20 px-4 py-2 bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
-            <div className="text-xs text-slate-500">
-              งวดบัญชี: <strong className="text-slate-800 dark:text-slate-200">{form.period}</strong> |{" "}
-              ผลต่างหัวเอกสารกับรายการ: <strong className={Math.abs(totals.diff) > 0.01 ? "text-rose-600" : "text-emerald-600"}>{formatMoney(totals.diff)}</strong>
-            </div>
-            <div className="flex items-center gap-2">
-              <Button type="button" variant="outline" size="sm" onClick={() => setViewMode("list")} className="h-8 text-xs gap-1">
-                <ArrowLeft className="w-3.5 h-3.5" /> กลับหน้ารายการ (F12)
+            <div className="flex flex-wrap items-center gap-2">
+              <Button type="button" size="sm" disabled={submitting} onClick={handleSave} className="h-8 text-xs gap-1 bg-blue-600 hover:bg-blue-700 text-white">
+                <Check className="w-3.5 h-3.5" /> {submitting ? "กำลังบันทึก..." : isEditMode ? "บันทึกการแก้ไข (F1)" : "บันทึกใบจ่ายเงินสด (F1)"}
               </Button>
               <Button type="button" variant="outline" size="sm" onClick={handleOpenCreate} className="h-8 text-xs gap-1">
-                <RotateCcw className="w-3.5 h-3.5" /> F5 คืนค่าใหม่
+                <RotateCcw className="w-3.5 h-3.5" /> คืนค่าใหม่ (F5)
               </Button>
               {isEditMode && (
                 <Button
                   type="button"
                   variant="outline"
                   size="sm"
-                  onClick={() => handleOpenPrint({
-                    company_code: form.company_code,
-                    branch_code: form.branch_code,
-                    fiscal_year: Number(form.payment_date.slice(-2) || 26),
-                    doc_code: "402",
-                    payment_no: form.payment_no,
-                    pv_type: form.pv_type,
-                    payment_date: form.payment_date,
-                    ref_invoice_no: form.cash_receipt_no,
-                    department: form.department,
-                    vendor_code: form.vendor_code,
-                    payee_name: form.payee_name,
-                    payment_type: form.payment_type,
-                    bank_code: form.bank_code,
-                    total_amount: form.amount,
-                    net_amount: form.amount,
-                    cheque_no: form.cheque_no,
-                    narrative: form.narrative,
-                    status: "A",
-                  })}
+                  onClick={() =>
+                    handleOpenPrint({
+                      company_code: form.company_code, branch_code: form.branch_code, fiscal_year: Number(form.payment_date.slice(-2) || 26),
+                      doc_code: "402", payment_no: form.payment_no, pv_type: form.pv_type, payment_date: form.payment_date,
+                      ref_invoice_no: form.cash_receipt_no, department: form.department, vendor_code: form.vendor_code, payee_name: form.payee_name,
+                      payment_type: form.payment_type, bank_code: form.bank_code, total_amount: form.amount, net_amount: form.amount,
+                      cheque_no: form.cheque_no, narrative: form.narrative, status: "A",
+                    })
+                  }
                   className="h-8 text-xs gap-1"
                 >
-                  <Printer className="w-3.5 h-3.5" /> พิมพ์ใบจ่ายเงิน
+                  <Printer className="w-3.5 h-3.5" /> พิมพ์ใบจ่ายเงิน (F8)
                 </Button>
               )}
-              <Button type="button" size="sm" disabled={submitting} onClick={handleSave} className="h-8 text-xs gap-1 bg-blue-600 hover:bg-blue-700 text-white">
-                <Check className="w-3.5 h-3.5" /> {submitting ? "กำลังบันทึก..." : isEditMode ? "F1 บันทึกการแก้ไข" : "F1 บันทึกใบจ่ายเงินสด"}
+              <Button type="button" variant="outline" size="sm" onClick={() => setViewMode("list")} className="h-8 text-xs gap-1">
+                <ArrowLeft className="w-3.5 h-3.5" /> กลับหน้ารายการ (F12)
               </Button>
+            </div>
+            <div className="flex items-center gap-3">
+              <div className="text-xs text-slate-500">
+                งวดบัญชี: <strong className="text-red-700 dark:text-red-400">{formatPeriodDisplay(form.period)}</strong> |{" "}
+                ผลต่างหัวเอกสารกับรายการ: <strong className={Math.abs(totals.diff) > 0.01 ? "text-rose-600" : "text-emerald-600"}>{formatMoney(totals.diff)}</strong>
+              </div>
               <Button type="button" variant="outline" size="sm" onClick={() => setViewMode("list")} className="h-8 text-xs gap-1">
                 <LogOut className="w-3.5 h-3.5" /> ออก (F3)
               </Button>

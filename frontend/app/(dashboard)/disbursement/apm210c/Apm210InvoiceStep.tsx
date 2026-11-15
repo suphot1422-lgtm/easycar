@@ -3,7 +3,7 @@
 import React from "react"
 import { RefreshCw, ShoppingCart, Banknote } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
+import { AS400AmountInput } from "@/components/ui/as400-amount-input"
 import {
   Table,
   TableBody,
@@ -13,7 +13,7 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import { cn } from "@/lib/utils"
-import { InvoiceAllocation, formatMoney } from "./types"
+import { InvoiceAllocation, LookupOption, formatMoney } from "./types"
 
 interface Props {
   invoices: InvoiceAllocation[]
@@ -21,56 +21,23 @@ interface Props {
   vendorCode: string
   vendorName: string
   voucherAmount: number
+  whtFlag: string
+  defaultIncomeType: string
+  defaultWhtRate: number
+  incomeTypes: LookupOption[]
   isAdvancePayment: boolean
   onToggleAdvance: (val: boolean) => void
   onChangeInvoices: (items: InvoiceAllocation[]) => void
   onRefresh: () => void
 }
 
-function NumericCellInput({
-  value,
-  disabled,
-  className,
-  onCommit,
-}: {
-  value: number
-  disabled?: boolean
-  className?: string
-  onCommit: (num: number) => void
-}) {
-  const [editing, setEditing] = React.useState(false)
-  const [draft, setDraft] = React.useState("")
+const DISABLED_AMT_CLS =
+  "disabled:text-red-700 dark:disabled:text-red-400 disabled:bg-slate-50 dark:disabled:bg-slate-800/70 disabled:opacity-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
 
-  return (
-    <Input
-      type="text"
-      disabled={disabled}
-      value={editing ? draft : formatMoney(value)}
-      onFocus={(e) => {
-        setEditing(true)
-        setDraft(value ? String(value) : "0")
-        requestAnimationFrame(() => e.currentTarget.select())
-      }}
-      onChange={(e) => {
-        const raw = e.target.value.replace(/[^0-9.-]/g, "")
-        setDraft(raw)
-        const n = parseFloat(raw)
-        if (!Number.isNaN(n)) onCommit(n)
-      }}
-      onBlur={() => {
-        setEditing(false)
-        const n = parseFloat(draft.replace(/,/g, "")) || 0
-        onCommit(Math.round(n * 100) / 100)
-      }}
-      className={cn(
-        "h-6 text-xs text-right font-mono px-1.5 w-full",
-        disabled
-          ? "text-red-700 dark:text-red-400 bg-slate-50 dark:bg-slate-800/70 [&:disabled]:opacity-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
-          : "bg-white dark:bg-slate-800 font-semibold",
-        className
-      )}
-    />
-  )
+function calcWhtAmount(grossPaid: number, vatFlag: string | undefined, rate: number): number {
+  if (grossPaid <= 0 || rate <= 0) return 0
+  const base = (vatFlag || "Y") === "Y" ? (grossPaid * 100) / 107 : grossPaid
+  return Math.round(base * (rate / 100) * 100) / 100
 }
 
 export function Apm210InvoiceStep({
@@ -79,6 +46,10 @@ export function Apm210InvoiceStep({
   vendorCode,
   vendorName,
   voucherAmount,
+  whtFlag,
+  defaultIncomeType,
+  defaultWhtRate,
+  incomeTypes,
   isAdvancePayment,
   onToggleAdvance,
   onChangeInvoices,
@@ -96,6 +67,13 @@ export function Apm210InvoiceStep({
       const remainTarget = voucherAmount > 0 ? Math.max(0, voucherAmount - otherNet) : Math.abs(row.balance)
       const defaultGross = row.balance > 0 ? Math.min(row.balance, remainTarget || row.balance) : row.balance
       if (!row.amount_paid) row.amount_paid = Math.round(defaultGross * 100) / 100
+      if (whtFlag === "Y" && (row.wht_rate || defaultWhtRate) > 0 && !row.wht1) {
+        const useCode = row.income_type || defaultIncomeType
+        const useRate = row.wht_rate || defaultWhtRate
+        row.income_type = useCode
+        row.wht_rate = useRate
+        row.wht1 = calcWhtAmount(row.amount_paid, row.vat_flag, useRate)
+      }
       onToggleAdvance(false)
     }
     next[idx] = row
@@ -104,7 +82,31 @@ export function Apm210InvoiceStep({
 
   const updateField = (idx: number, field: "amount_paid" | "discount" | "wht1" | "wht2", val: number) => {
     const next = [...invoices]
-    const row = { ...next[idx], [field]: val, selected: true }
+    const row = { ...next[idx], [field]: Math.round(val * 100) / 100, selected: true }
+    if (field === "amount_paid" && whtFlag === "Y" && (row.wht_rate || 0) > 0) {
+      row.wht1 = calcWhtAmount(row.amount_paid, row.vat_flag, row.wht_rate || 0)
+    }
+    next[idx] = row
+    onToggleAdvance(false)
+    onChangeInvoices(next)
+  }
+
+  const updateIncomeType = (idx: number, code: string) => {
+    const next = [...invoices]
+    const row = { ...next[idx], selected: true }
+    if (!code) {
+      row.income_type = ""
+      row.wht_rate = 0
+      row.wht1 = 0
+    } else {
+      const it = incomeTypes.find((x) => x.code === code)
+      const rate = Number(it?.rate || 0)
+      row.income_type = code
+      row.wht_rate = rate
+      const gross = row.amount_paid || row.balance || 0
+      if (!row.amount_paid && gross > 0) row.amount_paid = Math.round(gross * 100) / 100
+      row.wht1 = calcWhtAmount(row.amount_paid, row.vat_flag, rate)
+    }
     next[idx] = row
     onToggleAdvance(false)
     onChangeInvoices(next)
@@ -133,28 +135,28 @@ export function Apm210InvoiceStep({
         </div>
       )}
 
-      <div className="flex-1 min-h-0 overflow-auto bg-card shadow-inner">
-        <Table>
+      <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden bg-card shadow-inner">
+        <Table className="w-full table-fixed">
           <TableHeader className="sticky top-0 z-10 bg-slate-100 dark:bg-slate-800 border-b border-slate-300 dark:border-slate-700 shadow-xs">
             <TableRow className="text-[11px] text-slate-700 dark:text-slate-300 font-semibold divide-x divide-slate-200 dark:divide-slate-700 bg-slate-100 dark:bg-slate-800">
-              <TableHead className="w-10 text-center px-1 py-1.5">เลือก</TableHead>
-              <TableHead className="w-12 text-center px-1 py-1.5">ประเภท</TableHead>
-              <TableHead className="w-12 text-center px-1 py-1.5">แผนก</TableHead>
-              <TableHead className="w-10 text-center px-1 py-1.5">ปี</TableHead>
-              <TableHead className="min-w-[120px] text-left px-2 py-1.5 font-bold text-slate-800 dark:text-slate-200">
+              <TableHead className="w-9 text-center px-1 py-1.5">เลือก</TableHead>
+              <TableHead className="w-11 text-center px-1 py-1.5">แผนก</TableHead>
+              <TableHead className="w-9 text-center px-1 py-1.5">ปี</TableHead>
+              <TableHead className="w-28 text-left px-1.5 py-1.5 font-bold text-slate-800 dark:text-slate-200">
                 เลขที่ใบกำกับภาษี
               </TableHead>
-              <TableHead className="w-20 text-center px-1 py-1.5">วันที่</TableHead>
-              <TableHead className="w-20 text-center px-1 py-1.5">ครบกำหนด</TableHead>
-              <TableHead className="w-24 text-right px-2 py-1.5">ยอดตามบิล</TableHead>
-              <TableHead className="w-24 text-right px-2 py-1.5">ยอดค้างชำระ</TableHead>
-              <TableHead className="w-28 text-right px-1.5 py-1.5 font-bold text-blue-700 dark:text-blue-300">
+              <TableHead className="w-16 text-center px-1 py-1.5">ใบสั่งซื้อ</TableHead>
+              <TableHead className="w-16 text-center px-1 py-1.5">ครบกำหนด</TableHead>
+              <TableHead className="w-24 text-right px-1.5 py-1.5">ยอดตามบิล</TableHead>
+              <TableHead className="w-24 text-right px-1.5 py-1.5">ยอดค้างชำระ</TableHead>
+              <TableHead className="w-24 text-right px-1 py-1.5 font-bold text-blue-700 dark:text-blue-300">
                 ยอดตัดจ่าย
               </TableHead>
-              <TableHead className="w-24 text-right px-1.5 py-1.5">ส่วนลด</TableHead>
-              <TableHead className="w-24 text-right px-1.5 py-1.5">หัก ณ ที่จ่าย ๑</TableHead>
-              <TableHead className="w-24 text-right px-1.5 py-1.5">หัก ณ ที่จ่าย ๒</TableHead>
-              <TableHead className="w-28 text-right px-2 py-1.5 font-bold text-blue-700 dark:text-blue-300">
+              <TableHead className="w-20 text-right px-1 py-1.5">ส่วนลด</TableHead>
+              <TableHead className="w-44 text-center px-1 py-1.5">ประเภทเงินได้</TableHead>
+              <TableHead className="w-20 text-right px-1 py-1.5">หัก ณ ที่จ่าย 1</TableHead>
+              <TableHead className="w-20 text-right px-1 py-1.5">หัก ณ ที่จ่าย 2</TableHead>
+              <TableHead className="w-24 text-right px-1.5 py-1.5 font-bold text-blue-700 dark:text-blue-300">
                 ยอดจ่ายสุทธิ
               </TableHead>
             </TableRow>
@@ -197,6 +199,7 @@ export function Apm210InvoiceStep({
                   ? Math.round(((inv.amount_paid || 0) - (inv.discount || 0) - (inv.wht1 || 0) - (inv.wht2 || 0)) * 100) / 100
                   : 0
                 const remainAfter = Math.round(((inv.balance || 0) - (inv.selected ? inv.amount_paid || 0 : 0)) * 100) / 100
+                const whtDisabled = !inv.selected || whtFlag !== "Y"
 
                 return (
                   <TableRow
@@ -208,65 +211,89 @@ export function Apm210InvoiceStep({
                         : "hover:bg-slate-50/70 opacity-75"
                     )}
                   >
-                    <TableCell className="text-center py-1">
+                    <TableCell className="text-center py-1 px-1">
                       <input
                         type="checkbox"
                         checked={inv.selected}
                         onChange={() => toggleRow(idx)}
-                        className="w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer align-middle"
+                        className="w-3.5 h-3.5 rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer align-middle"
                       />
                     </TableCell>
-                    <TableCell className="text-center py-1 text-slate-600">{inv.doc_code || "602"}</TableCell>
-                    <TableCell className="text-center py-1 text-slate-600">{inv.dept_code || "00"}</TableCell>
-                    <TableCell className="text-center py-1 text-slate-600">{inv.fiscal_year}</TableCell>
-                    <TableCell className="text-left px-2 py-1 font-bold text-slate-800 dark:text-slate-200">
+                    <TableCell className="text-center py-1 px-1 text-slate-600">{inv.dept_code || "00"}</TableCell>
+                    <TableCell className="text-center py-1 px-1 text-slate-600">{inv.fiscal_year}</TableCell>
+                    <TableCell className="text-left px-1.5 py-1 font-bold text-slate-800 dark:text-slate-200 truncate">
                       {inv.invoice_no}
                     </TableCell>
-                    <TableCell className="text-center py-1 text-slate-600">{inv.tax_date}</TableCell>
-                    <TableCell className="text-center py-1 text-slate-600">{inv.due_date || inv.tax_date}</TableCell>
-                    <TableCell className="text-right px-2 py-1 text-slate-700 dark:text-slate-300">
+                    <TableCell className="text-center py-1 px-1 text-slate-600 truncate">
+                      {inv.po_no && inv.po_no > 0 ? inv.po_no : "-"}
+                    </TableCell>
+                    <TableCell className="text-center py-1 px-1 text-slate-600">
+                      {inv.due_date || inv.tax_date}
+                    </TableCell>
+                    <TableCell className="text-right px-1.5 py-1 text-slate-700 dark:text-slate-300">
                       {formatMoney(inv.amount)}
                     </TableCell>
                     <TableCell
                       className={cn(
-                        "text-right px-2 py-1",
+                        "text-right px-1.5 py-1",
                         remainAfter === 0 ? "text-emerald-700 dark:text-emerald-400 font-bold" : "text-slate-700 dark:text-slate-300"
                       )}
                     >
                       {formatMoney(remainAfter)}
                     </TableCell>
                     <TableCell className="px-1 py-1">
-                      <NumericCellInput
+                      <AS400AmountInput
                         value={inv.amount_paid || 0}
                         disabled={!inv.selected}
-                        className="text-blue-700 dark:text-blue-300"
-                        onCommit={(v) => updateField(idx, "amount_paid", v)}
+                        onChange={(v) => updateField(idx, "amount_paid", v)}
+                        className={cn("h-6 text-[11px] px-1.5 font-semibold text-blue-700 dark:text-blue-300", DISABLED_AMT_CLS)}
                       />
                     </TableCell>
                     <TableCell className="px-1 py-1">
-                      <NumericCellInput
+                      <AS400AmountInput
                         value={inv.discount || 0}
                         disabled={!inv.selected}
-                        onCommit={(v) => updateField(idx, "discount", v)}
+                        onChange={(v) => updateField(idx, "discount", v)}
+                        className={cn("h-6 text-[11px] px-1.5 font-semibold", DISABLED_AMT_CLS)}
                       />
                     </TableCell>
+                    <TableCell className="px-1 py-1 font-sans">
+                      <select
+                        value={inv.income_type || ""}
+                        disabled={whtDisabled}
+                        onChange={(e) => updateIncomeType(idx, e.target.value)}
+                        className={cn(
+                          "h-6 w-full text-[11px] border border-slate-300 dark:border-slate-700 rounded px-1",
+                          whtDisabled
+                            ? "text-red-700 dark:text-red-400 bg-slate-50 dark:bg-slate-800/70 font-bold opacity-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                            : "bg-white dark:bg-slate-800"
+                        )}
+                      >
+                        <option value="">-- ไม่ระบุ --</option>
+                        {incomeTypes.map((it) => (
+                          <option key={it.code} value={it.code}>
+                            {it.code} — {it.name} ({it.rate || 0}%)
+                          </option>
+                        ))}
+                      </select>
+                    </TableCell>
                     <TableCell className="px-1 py-1">
-                      <NumericCellInput
+                      <AS400AmountInput
                         value={inv.wht1 || 0}
-                        disabled={!inv.selected}
-                        className="text-amber-700"
-                        onCommit={(v) => updateField(idx, "wht1", v)}
+                        disabled={whtDisabled}
+                        onChange={(v) => updateField(idx, "wht1", v)}
+                        className={cn("h-6 text-[11px] px-1.5 font-semibold text-amber-700", DISABLED_AMT_CLS)}
                       />
                     </TableCell>
                     <TableCell className="px-1 py-1">
-                      <NumericCellInput
+                      <AS400AmountInput
                         value={inv.wht2 || 0}
-                        disabled={!inv.selected}
-                        className="text-amber-700"
-                        onCommit={(v) => updateField(idx, "wht2", v)}
+                        disabled={whtDisabled}
+                        onChange={(v) => updateField(idx, "wht2", v)}
+                        className={cn("h-6 text-[11px] px-1.5 font-semibold text-amber-700", DISABLED_AMT_CLS)}
                       />
                     </TableCell>
-                    <TableCell className="text-right px-2 py-1 font-bold text-blue-700 dark:text-blue-300">
+                    <TableCell className="text-right px-1.5 py-1 font-bold text-blue-700 dark:text-blue-300">
                       {formatMoney(netLine)}
                     </TableCell>
                   </TableRow>

@@ -5,6 +5,8 @@ export interface LookupOption {
   addr2?: string
   addr3?: string
   credit_days?: number
+  income_type?: string
+  wht_rate?: number
   rate?: number
   account_no?: string
   chassis?: string
@@ -19,6 +21,7 @@ export interface Apm210Lookups {
   accounts: LookupOption[]
   currencies: LookupOption[]
   vat_types: LookupOption[]
+  income_types?: LookupOption[]
   cutoff_date?: string
   cutoff_yymmdd?: number
 }
@@ -69,6 +72,8 @@ export interface InvoiceAllocation extends PendingInvoiceItem {
   selected: boolean
   amount_paid: number
   discount: number
+  income_type?: string
+  wht_rate?: number
   wht1: number
   wht2: number
   seq_no: number

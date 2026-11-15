@@ -352,13 +352,13 @@ def _lookup_bank_account(db: Session, cmp_code: str, bank_code: str) -> Dict[str
         {"bk": bk},
     ).mappings().fetchone()
     raw_acc = ""
-    if row and row["va1"] and int(row["va1"]) > 0:
+    if bk != "000" and row and row["va1"] and int(row["va1"]) > 0:
         raw_acc = f"{int(row['va1']):06d}"
     else:
-        raw_acc = "010100"
+        raw_acc = "010000"
     agp, asg, atp, arn = raw_acc[0:1], raw_acc[1:2], raw_acc[2:4], raw_acc[4:6]
     acc_fmt = _format_account_code(agp, asg, atp, arn)
-    acc_name = _lookup_account_name(db, cmp_code, agp, asg, atp, arn) or "เงินสดในมือ"
+    acc_name = _lookup_account_name(db, cmp_code, agp, asg, atp, arn) or "เงินสดในมือ-เงินสดในมือ"
     return {"account_code": acc_fmt, "account_name": acc_name}
 
 
@@ -545,18 +545,18 @@ def get_apm210_cash_payments(
     conditions = ["1=1"]
     params: Dict[str, Any] = {}
 
-    if company and company != "ALL":
+    if company and company.strip().upper() != "ALL":
         conditions.append("c.company_code = :company")
         params["company"] = company.strip()
-    if branch and branch != "ALL":
+    if branch and branch.strip().upper() != "ALL":
         conditions.append("c.branch_code = :branch")
         params["branch"] = branch.strip()
-    if dept and dept != "ALL":
+    if dept and dept.strip().upper() != "ALL":
         conditions.append("c.department = :dept")
         params["dept"] = dept.strip()
-    if status and status != "ALL":
+    if status and status.strip().upper() != "ALL":
         conditions.append("c.status = :status")
-        params["status"] = status.strip()
+        params["status"] = status.strip().upper()
     if vendor and vendor.strip():
         conditions.append("(c.vendor_code ILIKE :vendor OR c.payee_name ILIKE :vendor)")
         params["vendor"] = f"%{vendor.strip()}%"
@@ -1559,11 +1559,6 @@ from fastapi import APIRouter, Depends, Query
 from app.database import get_db
 
 apm210_router = APIRouter()
-
-
-@apm210_router.get("/apm210c/lookups")
-def api_apm210_lookups(company: str = Query("99"), db: Session = Depends(get_db)):
-    return get_apm210_lookups(db, company=company)
 
 
 @apm210_router.get("/apm210c/next-voucher-no")

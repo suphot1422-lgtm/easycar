@@ -5,6 +5,7 @@ import { Search, Check, AlertCircle } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { AS400DatePicker } from "@/components/ui/as400-date-picker"
+import { AS400AmountInput } from "@/components/ui/as400-amount-input"
 import {
   Dialog,
   DialogContent,
@@ -166,8 +167,8 @@ export function Apm210VatModal({
                 onChange={(e) => patchDraft({ action_type: e.target.value })}
                 className="h-7 w-full text-xs border border-slate-300 dark:border-slate-700 rounded-md bg-white dark:bg-slate-900 px-2"
               >
-                <option value="A">A — เพิ่ม / ใช้งาน</option>
-                <option value="I">I — ยกเลิก</option>
+                <option value="A">เพิ่ม / ใช้งาน</option>
+                <option value="I">ยกเลิก</option>
               </select>
             </div>
             <div>
@@ -370,39 +371,31 @@ export function Apm210VatModal({
               <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-0.5 block">
                 อัตราแลกเปลี่ยน
               </label>
-              <Input
-                type="number"
-                step="0.0001"
-                value={draft.currency_rate}
-                onFocus={(e) => e.currentTarget.select()}
-                onChange={(e) => patchDraft({ currency_rate: parseFloat(e.target.value) || 0 })}
-                className="h-7 text-xs text-right font-mono"
+              <AS400AmountInput
+                decimals={4}
+                value={Number(draft.currency_rate ?? 1)}
+                onChange={(v) => patchDraft({ currency_rate: v || 0 })}
+                className="h-7 text-xs"
               />
             </div>
             <div>
               <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-0.5 block">
                 จำนวนเงินต่างประเทศ
               </label>
-              <Input
-                type="number"
-                step="0.01"
-                value={draft.currency_amount}
-                onFocus={(e) => e.currentTarget.select()}
-                onChange={(e) => patchDraft({ currency_amount: parseFloat(e.target.value) || 0 })}
-                className="h-7 text-xs text-right font-mono"
+              <AS400AmountInput
+                value={Number(draft.currency_amount ?? 0)}
+                onChange={(v) => patchDraft({ currency_amount: Math.round(v * 100) / 100 })}
+                className="h-7 text-xs"
               />
             </div>
             <div>
               <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-0.5 block">
                 มูลค่าฐานภาษี (บาท)
               </label>
-              <Input
-                type="number"
-                step="0.01"
-                value={draft.amount_bht}
-                onFocus={(e) => e.currentTarget.select()}
-                onChange={(e) => patchDraft({ amount_bht: parseFloat(e.target.value) || 0 })}
-                className="h-7 text-xs text-right font-mono font-bold text-blue-700"
+              <AS400AmountInput
+                value={Number(draft.amount_bht ?? 0)}
+                onChange={(v) => patchDraft({ amount_bht: Math.round(v * 100) / 100 })}
+                className="h-7 text-xs font-bold text-blue-700"
               />
             </div>
           </div>
@@ -418,8 +411,8 @@ export function Apm210VatModal({
                 onChange={(e) => patchDraft({ vat_flag: e.target.value })}
                 className="h-7 w-full text-xs border border-slate-300 dark:border-slate-700 rounded-md bg-white dark:bg-slate-900 px-2"
               >
-                <option value="Y">Y — คิดภาษีมูลค่าเพิ่ม</option>
-                <option value="N">N — ไม่คิดภาษี / ยกเว้น</option>
+                <option value="Y">คิดภาษีมูลค่าเพิ่ม</option>
+                <option value="N">ไม่คิดภาษี / ยกเว้น</option>
               </select>
             </div>
             <div className="sm:col-span-5">
@@ -451,16 +444,15 @@ export function Apm210VatModal({
               <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-0.5 block">
                 จำนวนเงินภาษีมูลค่าเพิ่ม (บาท)
               </label>
-              <Input
-                type="number"
-                step="0.01"
+              <AS400AmountInput
                 disabled={draft.vat_flag !== "Y"}
-                value={draft.vat_amount}
-                onFocus={(e) => e.currentTarget.select()}
-                onChange={(e) => patchDraft({ vat_amount: parseFloat(e.target.value) || 0 })}
+                value={Number(draft.vat_amount ?? 0)}
+                onChange={(v) => patchDraft({ vat_amount: Math.round(v * 100) / 100 })}
                 className={cn(
-                  "h-7 text-xs text-right font-mono font-bold",
-                  draft.vat_flag !== "Y" ? LOCKED_CLS : "text-emerald-700"
+                  "h-7 text-xs font-bold",
+                  draft.vat_flag !== "Y"
+                    ? "disabled:text-red-700 dark:disabled:text-red-400 disabled:bg-slate-50 dark:disabled:bg-slate-800/80 disabled:opacity-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                    : "text-emerald-700"
                 )}
               />
             </div>

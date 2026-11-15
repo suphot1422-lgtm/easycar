@@ -97,10 +97,17 @@ def get_apm210_all_lookups(db: Session, company: str = "99") -> Dict[str, Any]:
     departments = [{"code": "00", "name": "ส่วนกลาง"}] + [
         d for d in _cde("DP") if d["code"] != "00"
     ]
-    banks = _cde("BK")
+    banks = [{"code": "000", "name": "เงินสดในมือ", "va1": 10000.0, "va2": 0.0}] + [
+        b for b in _cde("BK") if b["code"] != "000"
+    ]
     currencies = [{"code": c["code"], "name": c["name"], "rate": c["va2"] or 1.0} for c in _cde("CU")]
     if not any(c["code"] == "BHT" for c in currencies):
         currencies.insert(0, {"code": "BHT", "name": "บาท", "rate": 1.0})
+    income_types = [
+        {"code": p["code"], "name": p["name"], "rate": float(p["va2"] or 0)}
+        for p in _cde("PT")
+        if p["code"] and p["code"] != "99"
+    ]
 
     vat_va_map = {v["code"]: v["va2"] for v in _cde("VA")}
     vat_types = [
@@ -113,21 +120,31 @@ def get_apm210_all_lookups(db: Session, company: str = "99") -> Dict[str, Any]:
         for a in _cde("AV")
     ]
 
-    # Fetch ALL active vendors (remove old 1000-row limit) + credit days from BIKYM3
+    # Fetch ALL active vendors + WHT config from BIKVM3 + credit days from BIKYM3
     vnd_rows = db.execute(text("""
         SELECT TRIM(v."VNOVM1") AS code,
                COALESCE(NULLIF(TRIM(v."TNMVM1"), ''), TRIM(v."ENMVM1"), '') AS name,
                COALESCE(TRIM(v."TA1VM1"), '') AS addr1,
                COALESCE(TRIM(v."TA2VM1"), '') AS addr2,
                COALESCE(TRIM(v."TA3VM1"), '') AS addr3,
-               COALESCE(MAX(y."CRTYM3"), 0) AS credit_days
+               COALESCE((
+                   SELECT y."CRTYM3" FROM iszdta."BIKYM3" y
+                   WHERE TRIM(y."VNOYM3") = TRIM(v."VNOVM1")
+                     AND RIGHT(TRIM(COALESCE(y."ACCYM3", '')), 2) = :cmp
+                   ORDER BY y."CRTYM3" DESC LIMIT 1
+               ), 0) AS credit_days,
+               COALESCE(TRIM(m3."TPIVM3"), '') AS income_type,
+               CASE
+                   WHEN COALESCE(m3."VPCVM3", 0) > 0 THEN m3."VPCVM3"
+                   ELSE COALESCE(pt."VA2CDE", 0)
+               END AS wht_rate
         FROM iszdta."BIKVM1" v
-        LEFT JOIN iszdta."BIKYM3" y
-          ON TRIM(y."VNOYM3") = TRIM(v."VNOVM1")
-         AND LEFT(TRIM(COALESCE(y."ACCYM3", '')), 2) = :cmp
+        LEFT JOIN iszdta."BIKVM3" m3 ON TRIM(m3."VNOVM3") = TRIM(v."VNOVM1")
+        LEFT JOIN iszdta."BIKCDE" pt
+          ON TRIM(pt."CIDCDE") = 'PT' AND TRIM(pt."CNOCDE") = TRIM(m3."TPIVM3")
+         AND TRIM(COALESCE(m3."TPIVM3", '')) NOT IN ('', '99')
         WHERE COALESCE(NULLIF(TRIM(v."STSVM1"), ''), 'A') = 'A'
           AND v."VNOVM1" IS NOT NULL AND TRIM(v."VNOVM1") != ''
-        GROUP BY TRIM(v."VNOVM1"), v."TNMVM1", v."ENMVM1", v."TA1VM1", v."TA2VM1", v."TA3VM1"
         ORDER BY TRIM(v."VNOVM1")
     """), {"cmp": cmp_c}).mappings().fetchall()
     vendors = [
@@ -138,6 +155,8 @@ def get_apm210_all_lookups(db: Session, company: str = "99") -> Dict[str, Any]:
             "addr2": r["addr2"],
             "addr3": r["addr3"],
             "credit_days": int(r["credit_days"] or 0),
+            "income_type": r["income_type"] or "",
+            "wht_rate": float(r["wht_rate"] or 0.0),
         }
         for r in vnd_rows
     ]
@@ -167,6 +186,7 @@ def get_apm210_all_lookups(db: Session, company: str = "99") -> Dict[str, Any]:
         "accounts": accounts,
         "currencies": currencies,
         "vat_types": vat_types,
+        "income_types": income_types,
         "cutoff_date": _fmt_yymmdd_to_dmy(cutoff_yymmdd) if cutoff_yymmdd else "",
         "cutoff_yymmdd": cutoff_yymmdd,
     }
@@ -331,9 +351,10 @@ def enrich_apm210_detail_with_pv1_and_credit(db: Session, detail: Dict[str, Any]
 
     # Credit days from BIKYM3
     ym3 = db.execute(text("""
-        SELECT COALESCE(MAX("CRTYM3"), 0) AS crt FROM iszdta."BIKYM3"
-        WHERE TRIM("VNOYM3") = :vno AND TRIM("ACCYM3") = :acc
-    """), {"vno": vno_c, "acc": f"{cmp_c}{brn_c}"}).mappings().fetchone()
+        SELECT COALESCE("CRTYM3", 0) AS crt FROM iszdta."BIKYM3"
+        WHERE TRIM("VNOYM3") = :vno AND RIGHT(TRIM(COALESCE("ACCYM3", '')), 2) = :cmp
+        ORDER BY "CRTYM3" DESC LIMIT 1
+    """), {"vno": vno_c, "cmp": cmp_c}).mappings().fetchone()
     crt_days = int((ym3["crt"] if ym3 else 0) or hdr.get("credit_days") or 0)
 
     # Compute due date & po_no on header / invoices
@@ -395,8 +416,8 @@ def enrich_apm210_detail_with_pv1_and_credit(db: Session, detail: Dict[str, Any]
                 "serial_no": str(p["SERPV1"] or "").strip(),
                 "account_code": acc,
                 "currency_code": str(p["CYTPV1"] or "BHT").strip(),
-                "exchange_rate": float(p["CYRPV1"] or 1.0),
-                "foreign_amount": abs(float(p["AC1PV1"] or 0)) + abs(float(p["AC2PV1"] or 0)),
+                "currency_rate": float(p["CYRPV1"] or 1.0),
+                "currency_amount": abs(float(p["AC1PV1"] or 0)) + abs(float(p["AC2PV1"] or 0)),
                 "amount_bht": abs(float(p["AT1PV1"] or 0)) + abs(float(p["AT2PV1"] or 0)),
                 "vat_flag": str(p["VATPV1"] or "Y").strip() or "Y",
                 "vat_type": str(p["VTEPV1"] or "1").strip() or "1",
