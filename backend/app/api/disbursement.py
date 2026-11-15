@@ -22,12 +22,13 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 from app.database import get_db
 from app.services.document_number import get_next_biknb1_doc_no, parse_date_to_year_month
-from app.api import apm210_service, apm210_helpers
+from app.api import apm210_service, apm210_helpers, app210_service
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
 router.include_router(apm210_helpers.apm210_helper_router)
 router.include_router(apm210_service.apm210_router)
+router.include_router(app210_service.app210_router)
 
 
 def _split_narrative_payee(raw_name: str) -> tuple[str, str]:
@@ -4780,8 +4781,27 @@ def get_app210c_vendors(
     return {"items": items, "total": len(items)}
 
 
-@router.get("/app210c/cheques")
+# Legacy APP210C route delegated to app210_service.app210_router
 def get_app210c_cheques(
+    page: int = Query(1, ge=1),
+    page_size: int = Query(20, ge=1, le=1000),
+    limit: Optional[int] = None,
+    search: Optional[str] = None,
+    vendor_code: Optional[str] = None,
+    bank_code: Optional[str] = None,
+    clear_status: Optional[str] = None,
+    date_from: Optional[str] = None,
+    date_to: Optional[str] = None,
+    db: Session = Depends(get_db)
+):
+    return app210_service.list_app210_cheques(
+        db=db, page=page, page_size=page_size, limit=limit, search=search,
+        vendor_code=vendor_code, bank_code=bank_code, clear_status=clear_status,
+        date_from=date_from, date_to=date_to,
+    )
+
+
+def _legacy_get_app210c_cheques_old(
     page: int = Query(1, ge=1),
     page_size: int = Query(20, ge=1, le=1000),
     limit: Optional[int] = None,
@@ -4922,8 +4942,8 @@ def get_app210c_cheques(
     }
 
 
-@router.post("/app210c/clear")
-def process_app210c_clear(req: APP210ClearChequesRequest, db: Session = Depends(get_db)):
+# Legacy APP210C clear route replaced by app210_service.app210_router
+def _legacy_process_app210c_clear(req: APP210ClearChequesRequest, db: Session = Depends(get_db)):
     """Mark cheques as cleared in bank reconciliation with clear date"""
     if not req.cheque_nos:
         raise HTTPException(status_code=400, detail="กรุณาเลือกเช็คอย่างน้อย 1 รายการ")
