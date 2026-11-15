@@ -43,6 +43,7 @@ export function App210HeaderCard({
   onOpenBranchLookup,
 }: HeaderCardProps) {
   const isCleared = form.clear_status === "Y"
+  const isChequeLoaded = Boolean(form.payment_voucher_no || form.vendor_code || isCleared)
   const compObj = lookups.companies.find((c) => c.code === form.company_code)
   const compLabel = compObj ? `${compObj.code} — ${compObj.name}` : `${form.company_code} — บ.ระยองอีซูซุเซลส์ จก.`
   const brnObj = lookups.branches.find((b) => b.code === form.branch_code)
@@ -80,7 +81,7 @@ export function App210HeaderCard({
           <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1 block">รหัสสาขา</label>
           <div className="flex items-center gap-1">
             <Input value={brnLabel} disabled className={cn("h-7 text-xs flex-1", LOCKED_INPUT_CLS)} />
-            {!isCleared && (
+            {!isChequeLoaded && (
               <Button
                 type="button"
                 variant="outline"
@@ -127,25 +128,33 @@ export function App210HeaderCard({
             เลขที่เช็ค <span className="text-rose-600 font-bold">*</span>
           </label>
           <div className="flex items-center gap-1">
-            <Input
-              value={form.cheque_no}
-              maxLength={12}
-              onFocus={(e) => e.currentTarget.select()}
-              onChange={(e) => onChange({ cheque_no: e.target.value })}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") {
-                  e.preventDefault()
-                  if (form.cheque_no.trim()) onChequeLookupSubmit(form.cheque_no.trim())
-                } else if (e.key === "F4") {
-                  e.preventDefault()
-                  onOpenChequePicker()
-                }
-              }}
-              className={cn(
-                "h-7 text-xs font-mono font-bold flex-1",
-                errorField === "cheque_no" && ERR_INPUT_CLS
-              )}
-            />
+            {isCleared ? (
+              <Input
+                value={form.cheque_no}
+                disabled
+                className={cn("h-7 text-xs font-mono flex-1", LOCKED_INPUT_CLS)}
+              />
+            ) : (
+              <Input
+                value={form.cheque_no}
+                maxLength={9}
+                onFocus={(e) => e.currentTarget.select()}
+                onChange={(e) => onChange({ cheque_no: e.target.value })}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault()
+                    if (form.cheque_no.trim()) onChequeLookupSubmit(form.cheque_no.trim())
+                  } else if (e.key === "F4") {
+                    e.preventDefault()
+                    onOpenChequePicker()
+                  }
+                }}
+                className={cn(
+                  "h-7 text-xs font-mono font-bold flex-1",
+                  errorField === "cheque_no" && ERR_INPUT_CLS
+                )}
+              />
+            )}
             <Button
               type="button"
               variant="outline"

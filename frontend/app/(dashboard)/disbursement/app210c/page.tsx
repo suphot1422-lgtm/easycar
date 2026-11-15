@@ -215,7 +215,8 @@ export default function App210Page() {
       paymentVoucherNo?: number | null,
       companyCode = "99",
       branchCode = "00",
-      clearDateOverride?: string
+      clearDateOverride?: string,
+      fiscalYear?: number
     ) => {
       setFormError("")
       setErrorField("")
@@ -229,6 +230,9 @@ export default function App210Page() {
       if (paymentVoucherNo && paymentVoucherNo > 0) {
         qs.set("payment_voucher_no", String(paymentVoucherNo))
       }
+      if (fiscalYear && fiscalYear > 0) {
+        qs.set("fiscal_year", String(fiscalYear))
+      }
       const res = await fetch(`${API_BASE}/cheques/detail?${qs.toString()}`)
       const data = await res.json()
       if (!res.ok) {
@@ -241,7 +245,7 @@ export default function App210Page() {
       setInvoices(data.invoices || [])
       setGlEntries(data.gl_entries || [])
       setChangeForm({
-        cheque_status: hdr.cheque_status || "E",
+        cheque_status: hdr.cheque_status === "P" ? "E" : (hdr.cheque_status || "E"),
         new_cheque_date: hdr.cheque_date || getTodayDmy(),
         new_payin_type: hdr.payin_type || "L",
         new_bank_code: hdr.bank_code || "",
@@ -256,7 +260,7 @@ export default function App210Page() {
     try {
       const qs = new URLSearchParams({
         page: "1",
-        page_size: "200",
+        page_size: "300",
         company: form.company_code || filters.company || "99",
       })
       const res = await fetch(`${API_BASE}/cheques?${qs.toString()}`)
@@ -285,7 +289,8 @@ export default function App210Page() {
           target.payment_voucher_no,
           target.company_code,
           target.branch_code,
-          filters.clearDate
+          filters.clearDate,
+          target.fiscal_year
         )
       } else {
         setForm(createEmptyForm(filters.clearDate, lookups.next_gl_voucher_no, lookups.period))
@@ -309,6 +314,7 @@ export default function App210Page() {
               {
                 cheque_no: form.cheque_no,
                 payment_voucher_no: form.payment_voucher_no,
+                fiscal_year: form.fiscal_year,
                 company_code: form.company_code,
                 branch_code: form.branch_code,
                 bank_code: bankOverride || form.bank_code,
@@ -483,6 +489,7 @@ export default function App210Page() {
             items: chosen.map((c) => ({
               cheque_no: c.cheque_no,
               payment_voucher_no: c.payment_voucher_no,
+              fiscal_year: c.fiscal_year,
               company_code: c.company_code,
               branch_code: c.branch_code,
               bank_code: c.bank_code,
@@ -512,6 +519,7 @@ export default function App210Page() {
               {
                 cheque_no: form.cheque_no,
                 payment_voucher_no: form.payment_voucher_no,
+                fiscal_year: form.fiscal_year,
                 company_code: form.company_code,
                 branch_code: form.branch_code,
                 bank_code: form.bank_code,
@@ -533,7 +541,7 @@ export default function App210Page() {
           setFormError(data.detail || "ไม่สามารถบันทึกตัดเช็คขึ้นเงินได้")
         } else {
           setSuccessMsg(data.message || "บันทึกตัดเช็คขึ้นเงินเรียบร้อยแล้ว")
-          await loadChequeDetail(form.cheque_no, form.payment_voucher_no, form.company_code, form.branch_code, form.clear_date)
+          await loadChequeDetail(form.cheque_no, form.payment_voucher_no, form.company_code, form.branch_code, form.clear_date, form.fiscal_year)
           await fetchList()
           await fetchLookups(form.company_code, form.branch_code, form.clear_date)
         }
@@ -542,6 +550,7 @@ export default function App210Page() {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
+            fiscal_year: form.fiscal_year,
             company_code: form.company_code,
             branch_code: form.branch_code,
             payment_voucher_no: form.payment_voucher_no,
@@ -564,7 +573,8 @@ export default function App210Page() {
             form.payment_voucher_no,
             form.company_code,
             form.branch_code,
-            form.clear_date
+            form.clear_date,
+            form.fiscal_year
           )
           await fetchList()
         }
@@ -577,6 +587,7 @@ export default function App210Page() {
               {
                 cheque_no: form.cheque_no,
                 payment_voucher_no: form.payment_voucher_no,
+                fiscal_year: form.fiscal_year,
                 company_code: form.company_code,
                 branch_code: form.branch_code,
               },
@@ -592,7 +603,7 @@ export default function App210Page() {
           setFormError(data.detail || "ไม่สามารถยกเลิกสถานะขึ้นเงินได้")
         } else {
           setSuccessMsg(data.message || "ยกเลิกสถานะขึ้นเงินเรียบร้อยแล้ว")
-          await loadChequeDetail(form.cheque_no, form.payment_voucher_no, form.company_code, form.branch_code, filters.clearDate)
+          await loadChequeDetail(form.cheque_no, form.payment_voucher_no, form.company_code, form.branch_code, filters.clearDate, form.fiscal_year)
           await fetchList()
         }
       }
@@ -891,7 +902,7 @@ export default function App210Page() {
                   ...prev,
                   {
                     seq_no: prev.length + 1,
-                    prefix_code: `${form.branch_code}${form.department || "00"}`,
+                    prefix_code: prev[0]?.prefix_code || `${form.branch_code}${form.department || "00"}`,
                     account_code: "",
                     account_name: "",
                     cheque_no: form.cheque_no,
@@ -1026,7 +1037,7 @@ export default function App210Page() {
         items={pickerCheques}
         onClose={() => setChequePickerOpen(false)}
         onPick={(it) => {
-          loadChequeDetail(it.cheque_no, it.payment_voucher_no, it.company_code, it.branch_code, form.clear_date)
+          loadChequeDetail(it.cheque_no, it.payment_voucher_no, it.company_code, it.branch_code, form.clear_date, it.fiscal_year)
         }}
       />
 

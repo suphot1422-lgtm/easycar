@@ -119,19 +119,29 @@ interface ChequePickerModalProps {
 
 export function App210ChequePickerModal({ open, items, onClose, onPick }: ChequePickerModalProps) {
   const [query, setQuery] = useState("")
+  const [statusFilter, setStatusFilter] = useState<"ALL" | "N" | "Y">("ALL")
+
+  const counts = useMemo(() => {
+    const uncleared = items.filter((it) => it.clear_status !== "Y").length
+    const cleared = items.length - uncleared
+    return { all: items.length, uncleared, cleared }
+  }, [items])
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase()
-    if (!q) return items
-    return items.filter(
-      (it) =>
+    return items.filter((it) => {
+      if (statusFilter === "N" && it.clear_status === "Y") return false
+      if (statusFilter === "Y" && it.clear_status !== "Y") return false
+      if (!q) return true
+      return (
         it.cheque_no.toLowerCase().includes(q) ||
         it.vendor_code.toLowerCase().includes(q) ||
         it.vendor_name.toLowerCase().includes(q) ||
         it.bank_code.toLowerCase().includes(q) ||
         String(it.payment_voucher_no || "").includes(q)
-    )
-  }, [items, query])
+      )
+    })
+  }, [items, query, statusFilter])
 
   return (
     <Dialog open={open} onOpenChange={(v) => !v && onClose()}>
@@ -143,15 +153,37 @@ export function App210ChequePickerModal({ open, items, onClose, onPick }: Cheque
           <span className="text-xs text-slate-500 font-medium">พบ {filtered.length} ฉบับ</span>
         </div>
 
-        <div className="p-3 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 flex items-center gap-2">
-          <Search className="w-4 h-4 text-slate-400 shrink-0" />
-          <span className="text-xs font-medium text-slate-600 dark:text-slate-400 shrink-0">คำค้นหาเช็ค / ผู้ขาย / ใบจ่าย:</span>
-          <Input
-            value={query}
-            onFocus={(e) => e.currentTarget.select()}
-            onChange={(e) => setQuery(e.target.value)}
-            className="h-8 text-xs flex-1"
-          />
+        <div className="p-3 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 flex flex-wrap items-center gap-2">
+          <div className="flex items-center gap-2 flex-1 min-w-[220px]">
+            <Search className="w-4 h-4 text-slate-400 shrink-0" />
+            <span className="text-xs font-medium text-slate-600 dark:text-slate-400 shrink-0">คำค้นหาเช็ค / ผู้ขาย / ใบจ่าย:</span>
+            <Input
+              value={query}
+              onFocus={(e) => e.currentTarget.select()}
+              onChange={(e) => setQuery(e.target.value)}
+              className="h-8 text-xs flex-1"
+            />
+          </div>
+          <div className="flex items-center rounded-md border border-slate-300 dark:border-slate-700 overflow-hidden shrink-0">
+            {[
+              { id: "ALL" as const, label: `ทั้งหมด (${counts.all})` },
+              { id: "N" as const, label: `ยังไม่ขึ้นเงิน (${counts.uncleared})` },
+              { id: "Y" as const, label: `ขึ้นเงินแล้ว (${counts.cleared})` },
+            ].map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => setStatusFilter(opt.id)}
+                className={`h-8 px-2.5 text-[11px] font-medium cursor-pointer transition-colors ${
+                  statusFilter === opt.id
+                    ? "bg-blue-600 text-white"
+                    : "bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 hover:bg-slate-50"
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
         </div>
 
         <div className="max-h-80 overflow-auto bg-white dark:bg-slate-950">

@@ -421,7 +421,6 @@ export function App210DetailTabs({
                     >
                       <option value="E">แลกเปลี่ยนเช็ค</option>
                       <option value="O">เช็คในมือ</option>
-                      <option value="P">นำเข้าบัญชี</option>
                       <option value="H">ระงับเช็ค</option>
                     </select>
                   </div>
@@ -458,7 +457,7 @@ export function App210DetailTabs({
                     </label>
                     <Input
                       value={changeForm.new_cheque_no}
-                      maxLength={8}
+                      maxLength={9}
                       onFocus={(e) => e.currentTarget.select()}
                       onChange={(e) => onChangeFormUpdate({ new_cheque_no: e.target.value })}
                       className={cn(

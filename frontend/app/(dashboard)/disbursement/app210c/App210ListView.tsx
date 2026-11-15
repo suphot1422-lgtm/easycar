@@ -295,15 +295,24 @@ export function App210ListView({
                     onClick={() =>
                       onFilterChange({ dateFrom: getFirstOfMonthDmy(), dateTo: getTodayDmy(), page: 1 })
                     }
-                    className="text-[10px] text-blue-600 hover:underline font-medium cursor-pointer"
+                    className={cn(
+                      "text-[10px] px-2 py-0.5 rounded-full border font-semibold cursor-pointer transition-colors",
+                      !filters.dateFrom && !filters.dateTo
+                        ? "bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-300 dark:border-slate-700 hover:bg-slate-50"
+                        : "bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300 border-blue-300 dark:border-blue-700"
+                    )}
                   >
                     เดือนปัจจุบัน
                   </button>
-                  <span className="text-slate-300">|</span>
                   <button
                     type="button"
                     onClick={() => onFilterChange({ dateFrom: "", dateTo: "", page: 1 })}
-                    className="text-[10px] text-slate-500 hover:underline font-medium cursor-pointer"
+                    className={cn(
+                      "text-[10px] px-2 py-0.5 rounded-full border font-semibold cursor-pointer transition-colors",
+                      !filters.dateFrom && !filters.dateTo
+                        ? "bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300 border-blue-300 dark:border-blue-700"
+                        : "bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-300 dark:border-slate-700 hover:bg-slate-50"
+                    )}
                   >
                     ทุกช่วงเวลา
                   </button>

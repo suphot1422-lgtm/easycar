@@ -145,6 +145,15 @@ def split_account_code(acc_code: str) -> Tuple[str, str, str, str]:
     return digits[0:1], digits[1:2], digits[2:4], digits[4:6]
 
 
+NON_CLEARING_BANK_CODES = ("000", "002", "5", "8", "PTC", "INC", "TRN")
+
+
+def split_cheque_no_9(chq_no: str) -> Tuple[str, str]:
+    """Split up to 9-char AS/400 cheque number into (NTEYMx[8], SUBYMx[1])."""
+    s = (chq_no or "").strip()[:9]
+    return s[:8], (s[8:9] if len(s) >= 9 else "")
+
+
 def va_numeric_to_account_code(va_val: Any, is_va2: bool = False) -> str:
     """
     Convert BIKCDE VA1CDE (e.g. 28000 -> '0-2-80-00') or VA2CDE (e.g. 2.1110 -> '0-2-11-10').
@@ -172,23 +181,46 @@ def lookup_account_name(db: Session, company_code: str, account_code: str) -> st
         text("""
             SELECT TRIM("TNMAC1") AS tnm
             FROM iszdta."GSKAC1"
-            WHERE (TRIM("CMPAC1") = :cmp OR TRIM("CMPAC1") = '99')
-              AND TRIM("AGPAC1") = :agp
-              AND TRIM("ASGAC1") = :asg
-              AND TRIM("ATPAC1") = :atp
-              AND TRIM("ARNAC1") = :arn
-            ORDER BY CASE WHEN TRIM("CMPAC1") = :cmp THEN 0 ELSE 1 END
+            WHERE TRIM(COALESCE("AGPAC1", '')) = :agp
+              AND TRIM(COALESCE("ASGAC1", '')) = :asg
+              AND LPAD(TRIM(COALESCE("ATPAC1", '')), 2, '0') = :atp
+              AND LPAD(TRIM(COALESCE("ARNAC1", '')), 2, '0') = :arn
+            ORDER BY CASE
+                WHEN TRIM("CMPAC1") = :cmp THEN 0
+                WHEN TRIM("CMPAC1") = '99' THEN 1
+                ELSE 2
+            END
             LIMIT 1
         """),
         {"cmp": (company_code or "99").strip()[:2], "agp": agp, "asg": asg, "atp": atp, "arn": arn},
     ).mappings().fetchone()
     if row and row["tnm"]:
         return str(row["tnm"])
-    if account_code == "0-2-80-00":
+    if account_code.startswith("0-2-8"):
         return "เช็คระหว่างทาง"
     if account_code == "0-2-50-00":
         return "เงินฝากธนาคาร-เช็คในมือ"
     return "บัญชีเงินฝากธนาคาร"
+
+
+def _account_exists_in_company(db: Session, company_code: str, account_code: str) -> bool:
+    """Return True if account_code exists in GSKAC1 for the exact company_code."""
+    agp, asg, atp, arn = split_account_code(account_code)
+    row = db.execute(
+        text("""
+            SELECT 1
+            FROM iszdta."GSKAC1"
+            WHERE TRIM("CMPAC1") = :cmp
+              AND COALESCE(TRIM("STSAC1"), 'A') != 'I'
+              AND TRIM(COALESCE("AGPAC1", '')) = :agp
+              AND TRIM(COALESCE("ASGAC1", '')) = :asg
+              AND LPAD(TRIM(COALESCE("ATPAC1", '')), 2, '0') = :atp
+              AND LPAD(TRIM(COALESCE("ARNAC1", '')), 2, '0') = :arn
+            LIMIT 1
+        """),
+        {"cmp": company_code.strip()[:2], "agp": agp, "asg": asg, "atp": atp, "arn": arn},
+    ).fetchone()
+    return row is not None
 
 
 def resolve_gengt1_accounts(
@@ -198,16 +230,20 @@ def resolve_gengt1_accounts(
     bank_code: str,
     payment_voucher_no: Optional[int],
     cheque_no: str,
+    fiscal_year: Optional[int] = None,
+    department: str = "00",
 ) -> Dict[str, str]:
     """
     Exact GENGT1 account resolution (APP210.src lines 942-1045):
-      - Debit (Seq 1): Pending Cheque Account (ACCGT9 from original 402/403 Credit GL or BIKCDE VA1CDE / 0-2-80-00)
+      - Debit (Seq 1): Pending Cheque Account (0-2-8x-xx from 402/403 Credit GL or VA1CDE, else 0-2-80-00)
       - Credit (Seq 2): Bank Current Account (ACCGT2 from BIKCDE CIDCDE='BK' VA2CDE / VA1CDE)
     """
     cmp_c = (company_code or "99").strip()[:2]
     brn_c = (branch_code or "00").strip()[:2]
+    dep_c = (department or "00").strip()[:2].zfill(2)
     bk_c = (bank_code or "").strip()[:3]
     chq_c = (cheque_no or "").strip()[:12]
+    yar_val = int(fiscal_year or 0)
 
     bk_row = db.execute(
         text("""
@@ -226,38 +262,42 @@ def resolve_gengt1_accounts(
     credit_acc = va2_acc or va1_acc or "0-2-11-10"
 
     orig_credit_acc = ""
-    orig_pfx = f"{brn_c}00"
+    orig_pfx = f"{brn_c}{dep_c}"
     if payment_voucher_no and payment_voucher_no > 0:
-        gt_row = db.execute(
-            text("""
-                SELECT TRIM("AGPGT1") AS agp, TRIM("ASGGT1") AS asg,
-                       TRIM("ATPGT1") AS atp, TRIM("ARNGT1") AS arn,
-                       TRIM(COALESCE("PFXGT1", '')) AS pfx
-                FROM iszdta."GSKGT1"
-                WHERE TRIM("CMPGT1") = :cmp
-                  AND "DNOGT1" = :pno
-                  AND TRIM("DCDGT1") IN ('402', '403')
-                  AND TRIM("DCRGT1") = 'C'
-                  AND COALESCE(TRIM("STSGT1"), 'A') != 'I'
-                ORDER BY CASE WHEN TRIM("CHQGT1") = :chq THEN 0 ELSE 1 END, "SEQGT1" DESC
-                LIMIT 1
-            """),
-            {"cmp": cmp_c, "pno": int(payment_voucher_no), "chq": chq_c},
-        ).mappings().fetchone()
+        gt_row = None
+        for tbl, sfx in (("GSKGT1", "GT1"), ("GSKGMM", "GMM")):
+            gt_row = db.execute(
+                text(f"""
+                    SELECT TRIM("AGP{sfx}") AS agp, TRIM("ASG{sfx}") AS asg,
+                           TRIM(COALESCE("ATP{sfx}", '')) AS atp, TRIM(COALESCE("ARN{sfx}", '')) AS arn,
+                           TRIM(COALESCE("PFX{sfx}", '')) AS pfx
+                    FROM iszdta."{tbl}"
+                    WHERE TRIM("CMP{sfx}") = :cmp AND TRIM("BRN{sfx}") = :brn
+                      AND (:yar = 0 OR CAST(COALESCE("YAR{sfx}", 0) AS INTEGER) = :yar)
+                      AND "DNO{sfx}" = :pno AND TRIM("DCD{sfx}") IN ('402', '403')
+                      AND TRIM("DCR{sfx}") = 'C' AND COALESCE(TRIM("STS{sfx}"), 'A') != 'I'
+                      AND TRIM(COALESCE("AGP{sfx}", '')) = '0' AND TRIM(COALESCE("ASG{sfx}", '')) = '2'
+                    ORDER BY CASE WHEN TRIM(COALESCE("CHQ{sfx}", '')) = :chq THEN 0
+                                  WHEN TRIM(COALESCE("ATP{sfx}", '')) LIKE '8%' THEN 1 ELSE 2 END, "SEQ{sfx}" ASC
+                    LIMIT 1
+                """),
+                {"cmp": cmp_c, "brn": brn_c, "yar": yar_val, "pno": int(payment_voucher_no), "chq": chq_c},
+            ).mappings().fetchone()
+            if gt_row and gt_row["agp"]:
+                break
         if gt_row and gt_row["agp"]:
             orig_credit_acc = f"{gt_row['agp']}-{gt_row['asg']}-{gt_row['atp'].zfill(2)}-{gt_row['arn'].zfill(2)}"
             if gt_row["pfx"]:
                 orig_pfx = gt_row["pfx"]
 
-    if orig_credit_acc and orig_credit_acc != credit_acc:
+    debit_acc = "0-2-80-00"
+    if orig_credit_acc.startswith("0-2-8") and orig_credit_acc != credit_acc and _account_exists_in_company(db, cmp_c, orig_credit_acc):
         debit_acc = orig_credit_acc
-    elif va1_acc and va1_acc != credit_acc:
+    elif va1_acc != credit_acc and va1_acc.startswith("0-2-8") and _account_exists_in_company(db, cmp_c, va1_acc):
         debit_acc = va1_acc
-    else:
-        debit_acc = "0-2-80-00"
 
     return {
-        "prefix_code": orig_pfx[:6] or f"{brn_c}00",
+        "prefix_code": orig_pfx[:6] or f"{brn_c}{dep_c}",
         "debit_account_code": debit_acc,
         "debit_account_name": lookup_account_name(db, cmp_c, debit_acc),
         "credit_account_code": credit_acc,
@@ -268,7 +308,8 @@ def resolve_gengt1_accounts(
 
 UNIFIED_CHEQUES_CTE = """
 WITH rt1_hdr AS (
-    SELECT DISTINCT ON (TRIM("CMPRT1"), TRIM("BRNRT1"), "DNORT1")
+    SELECT DISTINCT ON (CAST(COALESCE("YARRT1", 26) AS INTEGER), TRIM("CMPRT1"), TRIM("BRNRT1"), CAST("DNORT1" AS INTEGER))
+        CAST(COALESCE("YARRT1", 26) AS INTEGER) AS yar,
         TRIM("CMPRT1") AS cmp,
         TRIM("BRNRT1") AS brn,
         CAST("DNORT1" AS INTEGER) AS dno,
@@ -283,12 +324,13 @@ WITH rt1_hdr AS (
     FROM iszdta."BIKRT1"
     WHERE TRIM("DCDRT1") IN ('176', '177', '171', '170', '402')
       AND COALESCE(TRIM("STSRT1"), 'A') != 'I'
-    ORDER BY TRIM("CMPRT1"), TRIM("BRNRT1"), "DNORT1",
+    ORDER BY CAST(COALESCE("YARRT1", 26) AS INTEGER), TRIM("CMPRT1"), TRIM("BRNRT1"), CAST("DNORT1" AS INTEGER),
              CASE WHEN TRIM("DCDRT1") IN ('176', '177') THEN 0 ELSE 1 END,
              "SEQRT1" ASC
 ),
 rt1_clr AS (
-    SELECT DISTINCT ON (TRIM("CMPRT1"), TRIM("BRNRT1"), "DNORT1", TRIM(COALESCE("NOTRT1", '')))
+    SELECT DISTINCT ON (CAST(COALESCE("YARRT1", 26) AS INTEGER), TRIM("CMPRT1"), TRIM("BRNRT1"), CAST("DNORT1" AS INTEGER), TRIM(COALESCE("NOTRT1", '')))
+        CAST(COALESCE("YARRT1", 26) AS INTEGER) AS yar,
         TRIM("CMPRT1") AS cmp,
         TRIM("BRNRT1") AS brn,
         CAST("DNORT1" AS INTEGER) AS dno,
@@ -299,20 +341,24 @@ rt1_clr AS (
     FROM iszdta."BIKRT1"
     WHERE TRIM("DCDRT1") = '175'
       AND COALESCE(TRIM("STSRT1"), 'A') != 'I'
-    ORDER BY TRIM("CMPRT1"), TRIM("BRNRT1"), "DNORT1", TRIM(COALESCE("NOTRT1", '')), "IDTRT1" DESC
+    ORDER BY CAST(COALESCE("YARRT1", 26) AS INTEGER), TRIM("CMPRT1"), TRIM("BRNRT1"), CAST("DNORT1" AS INTEGER), TRIM(COALESCE("NOTRT1", '')), "IDTRT1" DESC
 ),
 gt1_clr AS (
-    SELECT DISTINCT ON (TRIM("CMPGT1"), TRIM("BRNGT1"), TRIM(COALESCE("RNOGT1", '')), TRIM(COALESCE("CHQGT1", '')))
-        TRIM("CMPGT1") AS cmp,
-        TRIM("BRNGT1") AS brn,
-        TRIM(COALESCE("RNOGT1", '')) AS rno,
-        TRIM(COALESCE("CHQGT1", '')) AS chq,
-        CAST("DNOGT1" AS INTEGER) AS gl_vno,
-        CAST(COALESCE("DDTGT1", 0) AS INTEGER) AS clr_dt
-    FROM iszdta."GSKGT1"
-    WHERE TRIM("DCDGT1") = '990'
-      AND COALESCE(TRIM("STSGT1"), 'A') != 'I'
-    ORDER BY TRIM("CMPGT1"), TRIM("BRNGT1"), TRIM(COALESCE("RNOGT1", '')), TRIM(COALESCE("CHQGT1", '')), "DNOGT1" DESC
+    SELECT DISTINCT ON (cmp, brn, rno, chq) cmp, brn, rno, chq, gl_vno, clr_dt
+    FROM (
+        SELECT TRIM("CMPGT1") AS cmp, TRIM("BRNGT1") AS brn, TRIM(COALESCE("RNOGT1", '')) AS rno,
+               TRIM(COALESCE("CHQGT1", '')) AS chq, CAST("DNOGT1" AS INTEGER) AS gl_vno,
+               CAST(COALESCE("DDTGT1", 0) AS INTEGER) AS clr_dt
+        FROM iszdta."GSKGT1"
+        WHERE TRIM("DCDGT1") = '990' AND COALESCE(TRIM("STSGT1"), 'A') != 'I'
+        UNION ALL
+        SELECT TRIM("CMPGMM") AS cmp, TRIM("BRNGMM") AS brn, TRIM(COALESCE("RNOGMM", '')) AS rno,
+               TRIM(COALESCE("CHQGMM", '')) AS chq, CAST("DNOGMM" AS INTEGER) AS gl_vno,
+               CAST(COALESCE("DDTGMM", 0) AS INTEGER) AS clr_dt
+        FROM iszdta."GSKGMM"
+        WHERE TRIM("DCDGMM") = '990' AND COALESCE(TRIM("STSGMM"), 'A') != 'I'
+    ) all_gl
+    ORDER BY cmp, brn, rno, chq, gl_vno DESC
 ),
 ym1_cheques AS (
     SELECT
@@ -324,7 +370,11 @@ ym1_cheques AS (
         COALESCE(NULLIF(TRIM(y1."DEPYM1"), ''), '00') AS department,
         CAST(COALESCE(NULLIF(REGEXP_REPLACE(TRIM(COALESCE(y1."DNOYM1", '')), '[^0-9]', '', 'g'), ''), '0') AS INTEGER) AS payment_voucher_no,
         CAST(COALESCE(y1."IDTYM1", 0) AS INTEGER) AS payment_date_num,
-        TRIM(COALESCE(y1."NTEYM1", '')) AS cheque_no,
+        CASE
+            WHEN LENGTH(RTRIM(COALESCE(y1."NTEYM1", ''), ' ')) = 8 AND NULLIF(TRIM(COALESCE(y1."SUBYM1", '')), '') IS NOT NULL
+            THEN RTRIM(y1."NTEYM1", ' ') || TRIM(y1."SUBYM1")
+            ELSE TRIM(COALESCE(y1."NTEYM1", ''))
+        END AS cheque_no,
         CAST(COALESCE(NULLIF(y1."CQDYM1", 0), y1."IDTYM1", 0) AS INTEGER) AS cheque_date_num,
         CASE
             WHEN TRIM(COALESCE(y1."CQSYM1", '')) = 'P'
@@ -354,7 +404,11 @@ ym2_base AS (
         COALESCE(NULLIF(TRIM(y."DEPYM2"), ''), COALESCE(rh.dep, '00')) AS department,
         CAST(COALESCE(y."DNOYM2", 0) AS INTEGER) AS payment_voucher_no,
         CAST(COALESCE(NULLIF(y."IDTYM2", 0), COALESCE(rh.idt, 0)) AS INTEGER) AS payment_date_num,
-        COALESCE(NULLIF(TRIM(y."NTEYM2"), ''), NULLIF(rh.not_no, ''), TRIM(COALESCE(y."RDNYM2", ''))) AS cheque_no,
+        COALESCE(NULLIF(CASE
+            WHEN LENGTH(RTRIM(COALESCE(y."NTEYM2", ''), ' ')) = 8 AND NULLIF(TRIM(COALESCE(y."SUBYM2", '')), '') IS NOT NULL
+            THEN RTRIM(y."NTEYM2", ' ') || TRIM(y."SUBYM2")
+            ELSE TRIM(COALESCE(y."NTEYM2", ''))
+        END, ''), NULLIF(rh.not_no, '')) AS cheque_no,
         CAST(COALESCE(y."RDTYM2", 0) AS INTEGER) AS rdt_num,
         CAST(COALESCE(y."CQDYM2", 0) AS INTEGER) AS cqd_num,
         COALESCE(rh.ddt, 0) AS rh_ddt,
@@ -367,33 +421,32 @@ ym2_base AS (
         CAST(COALESCE(y."SEQYM2", 1) AS INTEGER) AS seq_no
     FROM iszdta."BIKYM2" y
     LEFT JOIN rt1_hdr rh
-      ON rh.cmp = COALESCE(NULLIF(TRIM(y."CMPYM2"), ''), '99')
+      ON rh.yar = CAST(COALESCE(y."YARYM2", 26) AS INTEGER)
+     AND rh.cmp = COALESCE(NULLIF(TRIM(y."CMPYM2"), ''), '99')
      AND rh.brn = COALESCE(NULLIF(TRIM(y."BRNYM2"), ''), '00')
      AND rh.dno = CAST(COALESCE(y."DNOYM2", 0) AS INTEGER)
     WHERE COALESCE(TRIM(y."STSYM2"), 'A') != 'I'
-      AND COALESCE(NULLIF(TRIM(y."BNKYM2"), ''), NULLIF(rh.bak, ''), '') NOT IN ('', '000')
-      AND (
-          NULLIF(TRIM(y."NTEYM2"), '') IS NOT NULL
-          OR NULLIF(rh.not_no, '') IS NOT NULL
-          OR COALESCE(TRIM(y."NTPYM2"), '') IN ('2', '3', '4')
-      )
+      AND TRIM(COALESCE(y."DCDYM2", '171')) IN ('171', '170', '402', '175')
+      AND COALESCE(NULLIF(TRIM(y."BNKYM2"), ''), NULLIF(rh.bak, ''), '') NOT IN ('', '000', 'PTC')
+      AND COALESCE(NULLIF(TRIM(y."NTPYM2"), ''), NULLIF(rh.nty, ''), '3') NOT IN ('1', '4')
+      AND COALESCE(NULLIF(TRIM(y."NTEYM2"), ''), NULLIF(rh.not_no, '')) IS NOT NULL
 ),
 ym2_first AS (
-    SELECT DISTINCT ON (company_code, branch_code, payment_voucher_no, cheque_no)
+    SELECT DISTINCT ON (fiscal_year, company_code, branch_code, payment_voucher_no, cheque_no)
         company_code, branch_code, payment_voucher_no, cheque_no,
         status, fiscal_year, department, payment_date_num, rdt_num, cqd_num, rh_ddt,
         payin_type, bank_code, note_type, vendor_code
     FROM ym2_base
-    ORDER BY company_code, branch_code, payment_voucher_no, cheque_no, seq_no ASC
+    ORDER BY fiscal_year, company_code, branch_code, payment_voucher_no, cheque_no, seq_no ASC
 ),
 ym2_agg AS (
     SELECT
-        company_code, branch_code, payment_voucher_no, cheque_no,
+        fiscal_year, company_code, branch_code, payment_voucher_no, cheque_no,
         CAST(SUM(signed_amt) AS NUMERIC(15, 2)) AS total_amt,
         BOOL_OR(prt_flag = 'Y') AS is_prt_cleared,
         COUNT(*) AS inv_cnt
     FROM ym2_base
-    GROUP BY company_code, branch_code, payment_voucher_no, cheque_no
+    GROUP BY fiscal_year, company_code, branch_code, payment_voucher_no, cheque_no
 ),
 ym2_cheques AS (
     SELECT
@@ -423,16 +476,18 @@ ym2_cheques AS (
         CAST(a.inv_cnt AS INTEGER) AS invoice_count
     FROM ym2_first f
     JOIN ym2_agg a
-      ON a.company_code = f.company_code
+      ON a.fiscal_year = f.fiscal_year
+     AND a.company_code = f.company_code
      AND a.branch_code = f.branch_code
      AND a.payment_voucher_no = f.payment_voucher_no
      AND a.cheque_no = f.cheque_no
     WHERE NOT EXISTS (
         SELECT 1 FROM ym1_cheques y1
-        WHERE y1.company_code = f.company_code
+        WHERE y1.fiscal_year = f.fiscal_year
+          AND y1.company_code = f.company_code
           AND y1.branch_code = f.branch_code
           AND y1.payment_voucher_no = f.payment_voucher_no
-          AND y1.cheque_no = f.cheque_no
+          AND LEFT(y1.cheque_no, 8) = LEFT(f.cheque_no, 8)
     )
 ),
 all_cheques_raw AS (
@@ -472,8 +527,8 @@ unified_cheques AS (
     FROM all_cheques_raw c
     LEFT JOIN iszdta."BIKVM1" v ON TRIM(v."VNOVM1") = c.vendor_code
     LEFT JOIN iszdta."BIKCDE" bk ON TRIM(bk."CIDCDE") = 'BK' AND TRIM(bk."CNOCDE") = c.bank_code
-    LEFT JOIN rt1_hdr rh ON rh.cmp = c.company_code AND rh.brn = c.branch_code AND rh.dno = c.payment_voucher_no
-    LEFT JOIN rt1_clr rc ON rc.cmp = c.company_code AND rc.brn = c.branch_code AND rc.dno = c.payment_voucher_no AND (rc.not_no = LEFT(c.cheque_no, 8) OR rc.not_no = '')
+    LEFT JOIN rt1_hdr rh ON rh.yar = c.fiscal_year AND rh.cmp = c.company_code AND rh.brn = c.branch_code AND rh.dno = c.payment_voucher_no
+    LEFT JOIN rt1_clr rc ON rc.yar = c.fiscal_year AND rc.cmp = c.company_code AND rc.brn = c.branch_code AND rc.dno = c.payment_voucher_no AND (rc.not_no = LEFT(c.cheque_no, 8) OR rc.not_no = '')
     LEFT JOIN gt1_clr gc ON gc.cmp = c.company_code AND gc.brn = c.branch_code AND gc.rno = CAST(c.payment_voucher_no AS TEXT) AND (gc.chq = c.cheque_no OR gc.chq = LEFT(c.cheque_no, 8))
 )
 """
@@ -531,6 +586,7 @@ def get_app210_lookups(
             FROM iszdta."BIKCDE"
             WHERE TRIM("CIDCDE") = 'BK'
               AND NULLIF(TRIM("CNOCDE"), '') IS NOT NULL
+              AND TRIM("CNOCDE") NOT IN ('000', '002', '5', '8', 'PTC', 'INC', 'TRN')
               AND COALESCE(TRIM("STSCDE"), 'A') != 'I'
             ORDER BY TRIM("CNOCDE")
         """)
@@ -539,12 +595,15 @@ def get_app210_lookups(
     for r in bank_rows:
         va1_acc = va_numeric_to_account_code(r["va1"], is_va2=False)
         va2_acc = va_numeric_to_account_code(r["va2"], is_va2=True)
+        bk_acc = va2_acc or va1_acc
+        if not bk_acc.startswith("0-2-") or bk_acc in ("0-2-50-00", "0-2-80-00"):
+            continue
         banks.append({
             "code": str(r["code"]),
             "name": str(r["name"] or r["code"]),
             "pending_flag": str(r["abb"] or "") == "PND",
             "pending_account_code": va1_acc or "0-2-80-00",
-            "bank_account_code": va2_acc or va1_acc or "0-2-11-10",
+            "bank_account_code": bk_acc,
         })
 
     vnd_rows = db.execute(
@@ -575,8 +634,9 @@ def get_app210_lookups(
               AND COALESCE(TRIM("STSAC1"), 'A') != 'I'
               AND NULLIF(TRIM("AGPAC1"), '') IS NOT NULL
               AND NULLIF(TRIM("ATPAC1"), '') IS NOT NULL
+              AND NULLIF(TRIM(COALESCE("ARNAC1", '')), '') IS NOT NULL
             ORDER BY 1
-            LIMIT 500
+            LIMIT 2500
         """),
         {"cmp": cmp_c},
     ).mappings().fetchall()

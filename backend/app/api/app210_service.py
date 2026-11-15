@@ -16,6 +16,7 @@ from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.api.app210_helpers import (
+    NON_CLEARING_BANK_CODES,
     UNIFIED_CHEQUES_CTE,
     allocate_biknb1_990,
     extract_year_month,
@@ -25,6 +26,7 @@ from app.api.app210_helpers import (
     parse_dmy_to_yymmdd,
     resolve_gengt1_accounts,
     split_account_code,
+    split_cheque_no_9,
 )
 
 CHEQUE_STATUS_LABELS: Dict[str, str] = {
@@ -60,6 +62,7 @@ class App210GlLine(BaseModel):
 class App210ChequeTarget(BaseModel):
     cheque_no: str
     payment_voucher_no: Optional[int] = None
+    fiscal_year: Optional[int] = None
     company_code: Optional[str] = None
     branch_code: Optional[str] = None
     bank_code: Optional[str] = None
@@ -88,6 +91,7 @@ class App210PreviewGlRequest(BaseModel):
 
 
 class App210ChangeChequeRequest(BaseModel):
+    fiscal_year: Optional[int] = None
     company_code: str = "99"
     branch_code: str = "00"
     payment_voucher_no: Optional[int] = None
@@ -128,35 +132,35 @@ def list_app210_cheques(
     conds = ["1=1"]
     params: Dict[str, Any] = {}
 
-    if company and company != "ALL":
+    if company and company.strip().upper() != "ALL":
         conds.append("u.company_code = :cmp")
         params["cmp"] = company.strip()[:2]
-    if branch and branch != "ALL":
+    if branch and branch.strip().upper() != "ALL":
         conds.append("u.branch_code = :brn")
         params["brn"] = branch.strip()[:2]
-    if vendor_code and vendor_code != "ALL" and vendor_code.strip():
+    if vendor_code and vendor_code.strip().upper() != "ALL" and vendor_code.strip():
         conds.append("u.vendor_code = :vno")
         params["vno"] = vendor_code.strip()
-    if bank_code and bank_code != "ALL" and bank_code.strip():
+    if bank_code and bank_code.strip().upper() != "ALL" and bank_code.strip():
         conds.append("u.bank_code = :bnk")
         params["bnk"] = bank_code.strip()
-    if payin_type and payin_type != "ALL" and payin_type.strip():
+    if payin_type and payin_type.strip().upper() != "ALL" and payin_type.strip():
         conds.append("u.payin_type = :pin")
         params["pin"] = payin_type.strip().upper()[:1]
-    if note_type and note_type != "ALL" and note_type.strip():
+    if note_type and note_type.strip().upper() != "ALL" and note_type.strip():
         nt = note_type.strip()[:1]
         if nt == "3":
             conds.append("u.note_type IN ('2', '3')")
         else:
             conds.append("u.note_type = :ntp")
             params["ntp"] = nt
-    if clear_status and clear_status != "ALL":
+    if clear_status and clear_status.strip().upper() != "ALL":
         cs = clear_status.strip().upper()
         if cs in ("Y", "CLEARED"):
             conds.append("u.clear_status = 'Y'")
         elif cs in ("N", "UNCLEARED"):
             conds.append("u.clear_status = 'N'")
-    if cheque_status and cheque_status != "ALL" and cheque_status.strip():
+    if cheque_status and cheque_status.strip().upper() != "ALL" and cheque_status.strip():
         conds.append("u.cheque_status = :cqs")
         params["cqs"] = cheque_status.strip().upper()[:1]
     if date_from and date_from.strip():
@@ -222,7 +226,7 @@ def list_app210_cheques(
         pay_dt_str = format_yymmdd_to_dmy(r["payment_date_num"])
         clr_dt_str = format_yymmdd_to_dmy(r["clear_date_num"]) if c_status == "Y" else ""
         items.append({
-            "row_key": f"{r['company_code']}-{r['branch_code']}-{p_vno}-{r['cheque_no']}",
+            "row_key": f"{r['fiscal_year']}-{r['company_code']}-{r['branch_code']}-{p_vno}-{r['cheque_no']}",
             "status": str(r["status"] or "A"),
             "fiscal_year": int(r["fiscal_year"] or 26),
             "company_code": str(r["company_code"] or "99"),
@@ -280,18 +284,23 @@ def _find_cheque_row(
     payment_voucher_no: Optional[int] = None,
     company_code: Optional[str] = None,
     branch_code: Optional[str] = None,
+    fiscal_year: Optional[int] = None,
 ) -> Optional[Dict[str, Any]]:
-    conds = ["u.cheque_no = :chq"]
-    params: Dict[str, Any] = {"chq": (cheque_no or "").strip()}
+    chq_clean = (cheque_no or "").strip()
+    conds = ["(u.cheque_no = :chq OR (:chq_len = 8 AND LEFT(u.cheque_no, 8) = :chq))"]
+    params: Dict[str, Any] = {"chq": chq_clean, "chq_len": len(chq_clean)}
     if payment_voucher_no and int(payment_voucher_no) > 0:
         conds.append("u.payment_voucher_no = :pno")
         params["pno"] = int(payment_voucher_no)
-    if company_code and company_code != "ALL":
+    if company_code and company_code.strip().upper() != "ALL":
         conds.append("u.company_code = :cmp")
         params["cmp"] = company_code.strip()[:2]
-    if branch_code and branch_code != "ALL":
+    if branch_code and branch_code.strip().upper() != "ALL":
         conds.append("u.branch_code = :brn")
         params["brn"] = branch_code.strip()[:2]
+    if fiscal_year and int(fiscal_year) > 0:
+        conds.append("u.fiscal_year = :yar")
+        params["yar"] = int(fiscal_year)
 
     row = db.execute(
         text(f"""
@@ -299,7 +308,8 @@ def _find_cheque_row(
             SELECT u.*
             FROM unified_cheques u
             WHERE {" AND ".join(conds)}
-            ORDER BY u.clear_status ASC, u.payment_voucher_no DESC
+            ORDER BY CASE WHEN u.cheque_no = :chq THEN 0 ELSE 1 END,
+                     u.clear_status ASC, u.fiscal_year DESC, u.payment_voucher_no DESC
             LIMIT 1
         """),
         params,
@@ -320,6 +330,8 @@ def _build_cheque_gl_pair(
         bank_code=str(chq_row["bank_code"]),
         payment_voucher_no=int(chq_row["payment_voucher_no"] or 0),
         cheque_no=str(chq_row["cheque_no"]),
+        fiscal_year=int(chq_row.get("fiscal_year") or 0),
+        department=str(chq_row.get("department") or "00"),
     )
     amt = round(float(chq_row["amount"] or 0.0), 2)
     chq_no = str(chq_row["cheque_no"] or "")
@@ -357,15 +369,18 @@ def get_app210_cheque_detail(
     company: str = "99",
     branch: str = "00",
     clear_date: Optional[str] = None,
+    fiscal_year: Optional[int] = None,
 ) -> Dict[str, Any]:
     """Load cheque header, settled vendor invoices, and saved or previewed '990' G/L lines."""
-    chq_row = _find_cheque_row(db, cheque_no, payment_voucher_no, company, branch)
+    chq_row = _find_cheque_row(db, cheque_no, payment_voucher_no, company, branch, fiscal_year=fiscal_year)
     if not chq_row:
         raise HTTPException(status_code=404, detail=f"ไม่พบข้อมูลเช็คเลขที่ {cheque_no}")
 
     cmp_c = str(chq_row["company_code"] or "99")
     brn_c = str(chq_row["branch_code"] or "00")
+    chq_yar = int(chq_row.get("fiscal_year") or 26)
     p_vno = int(chq_row["payment_voucher_no"] or 0)
+    nte_8, _ = split_cheque_no_9(str(chq_row["cheque_no"] or ""))
     c_status = str(chq_row["clear_status"] or "N")
     cqs = str(chq_row["cheque_status"] or ("P" if c_status == "Y" else "E"))
     gl_vno = int(chq_row["gl_voucher_no"] or 0)
@@ -393,13 +408,17 @@ def get_app210_cheque_detail(
                     TRIM(COALESCE(y."ATPYM2", 'C')) AS atp,
                     COALESCE(y."AMTYM2", 0) AS amount
                 FROM iszdta."BIKYM2" y
-                WHERE COALESCE(NULLIF(TRIM(y."CMPYM2"), ''), '99') = :cmp
+                WHERE CAST(COALESCE(y."YARYM2", 26) AS INTEGER) = :yar
+                  AND COALESCE(NULLIF(TRIM(y."CMPYM2"), ''), '99') = :cmp
                   AND COALESCE(NULLIF(TRIM(y."BRNYM2"), ''), '00') = :brn
                   AND CAST(COALESCE(y."DNOYM2", 0) AS INTEGER) = :pno
+                  AND TRIM(COALESCE(y."DCDYM2", '171')) IN ('171', '170', '402', '175')
+                  AND TRIM(COALESCE(y."NTPYM2", '3')) NOT IN ('1', '4')
+                  AND TRIM(COALESCE(y."NTEYM2", '')) = :nte
                   AND COALESCE(TRIM(y."STSYM2"), 'A') != 'I'
                 ORDER BY y."SEQYM2" ASC
             """),
-            {"cmp": cmp_c, "brn": brn_c, "pno": p_vno},
+            {"yar": chq_yar, "cmp": cmp_c, "brn": brn_c, "pno": p_vno, "nte": nte_8},
         ).mappings().fetchall()
         for r in inv_rows:
             signed_amt = -float(r["amount"] or 0) if str(r["atp"]) == "D" else float(r["amount"] or 0)
@@ -426,26 +445,30 @@ def get_app210_cheque_detail(
 
     gl_entries: List[Dict[str, Any]] = []
     if c_status == "Y" and gl_vno > 0:
-        gt_rows = db.execute(
-            text("""
-                SELECT
-                    CAST("SEQGT1" AS INTEGER) AS seq_no,
-                    TRIM(COALESCE("PFXGT1", '0000')) AS prefix_code,
-                    TRIM("AGPGT1") || '-' || TRIM("ASGGT1") || '-' || LPAD(TRIM("ATPGT1"), 2, '0') || '-' || LPAD(TRIM("ARNGT1"), 2, '0') AS account_code,
-                    TRIM(COALESCE("DCRGT1", 'D')) AS dcr,
-                    COALESCE("AMTGT1", 0) AS amount,
-                    TRIM(COALESCE("CHQGT1", '')) AS cheque_no,
-                    TRIM(COALESCE("NARGT1", '')) AS narrative
-                FROM iszdta."GSKGT1"
-                WHERE TRIM("CMPGT1") = :cmp
-                  AND TRIM("BRNGT1") = :brn
-                  AND TRIM("DCDGT1") = '990'
-                  AND "DNOGT1" = :gl_vno
-                  AND COALESCE(TRIM("STSGT1"), 'A') != 'I'
-                ORDER BY "SEQGT1" ASC
-            """),
-            {"cmp": cmp_c, "brn": brn_c, "gl_vno": gl_vno},
-        ).mappings().fetchall()
+        clr_yar = (int(chq_row["clear_date_num"] or 0) // 10000) % 100
+        gt_rows: Any = []
+        for tbl, sfx in (("GSKGT1", "GT1"), ("GSKGMM", "GMM")):
+            gt_rows = db.execute(
+                text(f"""
+                    SELECT
+                        CAST("SEQ{sfx}" AS INTEGER) AS seq_no,
+                        TRIM(COALESCE("PFX{sfx}", '0000')) AS prefix_code,
+                        TRIM("AGP{sfx}") || '-' || TRIM("ASG{sfx}") || '-' || LPAD(TRIM("ATP{sfx}"), 2, '0') || '-' || LPAD(TRIM(COALESCE("ARN{sfx}", '')), 2, '0') AS account_code,
+                        TRIM(COALESCE("DCR{sfx}", 'D')) AS dcr,
+                        COALESCE("AMT{sfx}", 0) AS amount,
+                        TRIM(COALESCE("CHQ{sfx}", '')) AS cheque_no,
+                        TRIM(COALESCE("NAR{sfx}", '')) AS narrative
+                    FROM iszdta."{tbl}"
+                    WHERE TRIM("CMP{sfx}") = :cmp AND TRIM("BRN{sfx}") = :brn
+                      AND (:yar = 0 OR CAST(COALESCE("YAR{sfx}", 0) AS INTEGER) = :yar)
+                      AND TRIM("DCD{sfx}") = '990' AND "DNO{sfx}" = :gl_vno
+                      AND COALESCE(TRIM("STS{sfx}"), 'A') != 'I'
+                    ORDER BY "SEQ{sfx}" ASC
+                """),
+                {"cmp": cmp_c, "brn": brn_c, "yar": clr_yar, "gl_vno": gl_vno},
+            ).mappings().fetchall()
+            if gt_rows:
+                break
         for g in gt_rows:
             acode = str(g["account_code"] or "")
             amt = float(g["amount"] or 0.0)
@@ -512,6 +535,7 @@ def preview_app210_gl(db: Session, req: App210PreviewGlRequest) -> Dict[str, Any
             payment_voucher_no=item.payment_voucher_no,
             company_code=item.company_code or req.company_code,
             branch_code=item.branch_code or req.branch_code,
+            fiscal_year=item.fiscal_year,
         )
         if row:
             if item.bank_code:
@@ -548,12 +572,12 @@ def _write_gl_990(
         )
 
     db.execute(
-        text('DELETE FROM iszdta."GSKGT1" WHERE TRIM("CMPGT1") = :cmp AND TRIM("BRNGT1") = :brn AND TRIM("DCDGT1") = \'990\' AND "DNOGT1" = :dno'),
-        {"cmp": cmp_c, "brn": brn_c, "dno": gl_vno},
+        text('DELETE FROM iszdta."GSKGT1" WHERE "YARGT1" = :yar AND TRIM("CMPGT1") = :cmp AND TRIM("BRNGT1") = :brn AND TRIM("DCDGT1") = \'990\' AND "DNOGT1" = :dno'),
+        {"yar": yy, "cmp": cmp_c, "brn": brn_c, "dno": gl_vno},
     )
     db.execute(
-        text('DELETE FROM iszdta."GSKGMM" WHERE TRIM("CMPGMM") = :cmp AND TRIM("BRNGMM") = :brn AND TRIM("DCDGMM") = \'990\' AND "DNOGMM" = :dno'),
-        {"cmp": cmp_c, "brn": brn_c, "dno": gl_vno},
+        text('DELETE FROM iszdta."GSKGMM" WHERE "YARGMM" = :yar AND TRIM("CMPGMM") = :cmp AND TRIM("BRNGMM") = :brn AND TRIM("DCDGMM") = \'990\' AND "DNOGMM" = :dno'),
+        {"yar": yy, "cmp": cmp_c, "brn": brn_c, "dno": gl_vno},
     )
 
     rno_str = str(p_vno) if p_vno > 0 else ""
@@ -627,9 +651,13 @@ def _clear_single_cheque(
     bk = (bank_override or str(chq_row["bank_code"] or "")).strip()[:3]
     ntp = str(chq_row["note_type"] or "3")[:1]
     yy, _ = extract_year_month(clr_dt_num)
+    chq_yar = int(chq_row.get("fiscal_year") or yy)
+    nte_part, sub_part = split_cheque_no_9(chq_no)
 
     if pin not in ("L", "U"):
         raise HTTPException(status_code=400, detail="ชนิดการนำฝากไม่ถูกต้อง กรุณาเลือก ในเขต หรือ ข้ามเขต")
+    if bk in NON_CLEARING_BANK_CODES or not bk:
+        raise HTTPException(status_code=400, detail="กรุณาเลือกบัญชีธนาคารตัดจ่ายที่ถูกต้อง")
     bk_exists = db.execute(
         text('SELECT 1 FROM iszdta."BIKCDE" WHERE TRIM("CIDCDE") = \'BK\' AND TRIM("CNOCDE") = :bk LIMIT 1'),
         {"bk": bk},
@@ -643,20 +671,22 @@ def _clear_single_cheque(
         text("""
             UPDATE iszdta."BIKYM1"
             SET "PRTYM1" = 'N', "PRCYM1" = 'P', "CQPYM1" = 'P', "CQSYM1" = 'P',
-                "CDTYM1" = :clr_dt, "FLGYM1" = 'N', "PINYM1" = :pin, "BNKYM1" = :bk
-            WHERE TRIM("DCDYM1") = '175'
+                "CDTYM1" = :clr_dt, "FLGYM1" = 'N', "PINYM1" = :pin, "BNKYM1" = :bk,
+                "SUBYM1" = :sub, "BALYM1" = 0
+            WHERE "YARYM1" = :yar
+              AND TRIM("DCDYM1") = '175'
               AND COALESCE(NULLIF(TRIM("CMPYM1"), ''), '99') = :cmp
               AND COALESCE(NULLIF(TRIM("BRNYM1"), ''), '00') = :brn
               AND TRIM("NTEYM1") = :nte
               AND (:pno = 0 OR TRIM("DNOYM1") = :dno_str)
               AND COALESCE(TRIM("CQSYM1"), '') != 'P'
         """),
-        {"clr_dt": clr_dt_num, "pin": pin, "bk": bk, "cmp": cmp_c, "brn": brn_c, "nte": chq_no[:8], "pno": p_vno, "dno_str": str(p_vno)},
+        {"clr_dt": clr_dt_num, "pin": pin, "bk": bk, "sub": sub_part, "yar": chq_yar, "cmp": cmp_c, "brn": brn_c, "nte": nte_part, "pno": p_vno, "dno_str": str(p_vno)},
     )
     if upd_ym1.rowcount == 0:
         exists_ym1 = db.execute(
-            text('SELECT 1 FROM iszdta."BIKYM1" WHERE TRIM("DCDYM1") = \'175\' AND TRIM("NTEYM1") = :nte AND TRIM("DNOYM1") = :dno_str LIMIT 1'),
-            {"nte": chq_no[:8], "dno_str": str(p_vno)},
+            text('SELECT 1 FROM iszdta."BIKYM1" WHERE "YARYM1" = :yar AND COALESCE(NULLIF(TRIM("CMPYM1"), \'\'), \'99\') = :cmp AND COALESCE(NULLIF(TRIM("BRNYM1"), \'\'), \'00\') = :brn AND TRIM("DCDYM1") = \'175\' AND TRIM("NTEYM1") = :nte AND TRIM("DNOYM1") = :dno_str LIMIT 1'),
+            {"yar": chq_yar, "cmp": cmp_c, "brn": brn_c, "nte": nte_part, "dno_str": str(p_vno)},
         ).fetchone()
         if not exists_ym1 and p_vno > 0:
             db.execute(
@@ -665,18 +695,18 @@ def _clear_single_cheque(
                         "STSYM1", "YARYM1", "VNOYM1", "CMPYM1", "BRNYM1", "IDTYM1", "DCDYM1", "DNOYM1", "SEQYM1",
                         "DEPYM1", "PRTYM1", "PRCYM1", "CQPYM1", "CQSYM1", "ATPYM1", "CYTYM1", "CYRYM1",
                         "ACYYM1", "BCYYM1", "AVCYM1", "AMTYM1", "BALYM1", "AVBYM1",
-                        "CQDYM1", "CDTYM1", "PINYM1", "BNKYM1", "NTEYM1", "NTPYM1", "FLGYM1"
+                        "CQDYM1", "CDTYM1", "PINYM1", "BNKYM1", "NTEYM1", "SUBYM1", "NTPYM1", "FLGYM1"
                     ) VALUES (
                         'A', :yar, :vno, :cmp, :brn, :idt, '175', :dno_str, 1,
                         :dep, 'N', 'P', 'P', 'P', 'C', 'BHT', 1.0,
                         :amt, 0, 0, :amt, 0, 0,
-                        :cqd, :clr_dt, :pin, :bk, :nte, :ntp, 'N'
+                        :cqd, :clr_dt, :pin, :bk, :nte, :sub, :ntp, 'N'
                     )
                 """),
                 {
-                    "yar": yy, "vno": vno_c, "cmp": cmp_c, "brn": brn_c, "idt": pay_dt_num,
+                    "yar": chq_yar, "vno": vno_c, "cmp": cmp_c, "brn": brn_c, "idt": pay_dt_num,
                     "dno_str": str(p_vno), "dep": dep_c, "amt": amt, "cqd": chq_dt_num or pay_dt_num,
-                    "clr_dt": clr_dt_num, "pin": pin, "bk": bk, "nte": chq_no[:8], "ntp": ntp,
+                    "clr_dt": clr_dt_num, "pin": pin, "bk": bk, "nte": nte_part, "sub": sub_part, "ntp": ntp,
                 },
             )
 
@@ -684,16 +714,17 @@ def _clear_single_cheque(
         text("""
             UPDATE iszdta."BIKYM2"
             SET "PRTYM2" = 'Y', "CQDYM2" = :clr_dt, "PINYM2" = :pin, "BNKYM2" = :bk
-            WHERE COALESCE(NULLIF(TRIM("CMPYM2"), ''), '99') = :cmp
+            WHERE CAST(COALESCE("YARYM2", 26) AS INTEGER) = :yar
+              AND COALESCE(NULLIF(TRIM("CMPYM2"), ''), '99') = :cmp
               AND COALESCE(NULLIF(TRIM("BRNYM2"), ''), '00') = :brn
+              AND TRIM(COALESCE("DCDYM2", '171')) IN ('171', '170', '402', '175')
               AND COALESCE(TRIM("PRTYM2"), 'N') != 'Y'
               AND (
-                  (:pno > 0 AND CAST(COALESCE("DNOYM2", 0) AS INTEGER) = :pno)
-                  OR TRIM(COALESCE("NTEYM2", '')) = :nte
-                  OR TRIM(COALESCE("RDNYM2", '')) = :chq_full
+                  (:pno > 0 AND CAST(COALESCE("DNOYM2", 0) AS INTEGER) = :pno AND TRIM(COALESCE("NTEYM2", '')) = :nte)
+                  OR (:pno = 0 AND TRIM(COALESCE("NTEYM2", '')) = :nte)
               )
         """),
-        {"clr_dt": clr_dt_num, "pin": pin, "bk": bk, "cmp": cmp_c, "brn": brn_c, "pno": p_vno, "nte": chq_no[:8], "chq_full": chq_no[:15]},
+        {"clr_dt": clr_dt_num, "pin": pin, "bk": bk, "yar": chq_yar, "cmp": cmp_c, "brn": brn_c, "pno": p_vno, "nte": nte_part},
     )
 
     acc1 = f"{cmp_c}{dep_c}".strip()
@@ -709,14 +740,33 @@ def _clear_single_cheque(
     )
 
     vnd_row = db.execute(
-        text('SELECT TRIM("REGVM1") reg, TRIM("AREVM1") are, TRIM("SUBVM1") sub, TRIM("AMPVM1") amp, TRIM("CPSVM1") cps FROM iszdta."BIKVM1" WHERE TRIM("VNOVM1") = :vno LIMIT 1'),
+        text('SELECT TRIM("REGVM1") reg, TRIM("AREVM1") are, TRIM("SUBVM1") sub, TRIM("AMPVM1") amp, TRIM(COALESCE("VTPVM1", \'\')) vtp, TRIM("CPSVM1") cps FROM iszdta."BIKVM1" WHERE TRIM("VNOVM1") = :vno LIMIT 1'),
         {"vno": vno_c},
     ).mappings().fetchone()
 
+    ym2_ref = None
+    if p_vno > 0:
+        ym2_ref = db.execute(
+            text("""
+                SELECT TRIM(COALESCE("RDCYM2", '')) rdc, TRIM(COALESCE("RDNYM2", '')) rdn,
+                       CAST(COALESCE("RSQYM2", 1) AS INTEGER) rsq, CAST(COALESCE("RDTYM2", 0) AS INTEGER) rdt
+                FROM iszdta."BIKYM2"
+                WHERE CAST(COALESCE("YARYM2", 26) AS INTEGER) = :yar
+                  AND COALESCE(NULLIF(TRIM("CMPYM2"), ''), '99') = :cmp
+                  AND COALESCE(NULLIF(TRIM("BRNYM2"), ''), '00') = :brn
+                  AND CAST(COALESCE("DNOYM2", 0) AS INTEGER) = :pno
+                  AND TRIM(COALESCE("DCDYM2", '171')) IN ('171', '170', '402')
+                  AND TRIM(COALESCE("NTEYM2", '')) = :nte
+                  AND COALESCE(TRIM("STSYM2"), 'A') != 'I'
+                ORDER BY "SEQYM2" ASC LIMIT 1
+            """),
+            {"yar": chq_yar, "cmp": cmp_c, "brn": brn_c, "pno": p_vno, "nte": nte_part},
+        ).mappings().fetchone()
+
     dno_rt1 = p_vno if p_vno > 0 else gl_vno
     db.execute(
-        text('DELETE FROM iszdta."BIKRT1" WHERE TRIM("CMPRT1") = :cmp AND TRIM("BRNRT1") = :brn AND TRIM("DCDRT1") = \'175\' AND "DNORT1" = :dno AND TRIM(COALESCE("NOTRT1", \'\')) = :nte'),
-        {"cmp": cmp_c, "brn": brn_c, "dno": dno_rt1, "nte": chq_no[:8]},
+        text('DELETE FROM iszdta."BIKRT1" WHERE "YARRT1" = :yar AND TRIM("CMPRT1") = :cmp AND TRIM("BRNRT1") = :brn AND TRIM("DCDRT1") = \'175\' AND "DNORT1" = :dno AND TRIM(COALESCE("NOTRT1", \'\')) = :nte'),
+        {"yar": chq_yar, "cmp": cmp_c, "brn": brn_c, "dno": dno_rt1, "nte": nte_part},
     )
     nar_clean = (narrative_override or str(chq_row.get("narrative") or "") or f"ตัดเช็คขึ้นเงิน #{chq_no} {chq_row.get('vendor_name', '')}").strip()[:60]
     db.execute(
@@ -729,7 +779,7 @@ def _clear_single_cheque(
                 "DDTRT1", "PINRT1", "BAKRT1", "NOTRT1", "NTYRT1",
                 "TGLRT1", "RGCRT1", "RGDRT1", "RGSRT1", "TCFRT1", "NARRT1"
             ) VALUES (
-                'A', :yar, :cmp, :brn, '402', :rdn, 1, :rdt,
+                'A', :yar, :cmp, :brn, :rdc, :rdn, :rsq, :rdt,
                 :vno, :dep, :ptp, :clr_dt, '175', :dno, 1,
                 'BHT', 1.0, 'C', :amt, :amt,
                 :reg, :are, :sub, :amp, :vtp, :cps,
@@ -738,16 +788,20 @@ def _clear_single_cheque(
             )
         """),
         {
-            "yar": yy, "cmp": cmp_c, "brn": brn_c, "rdn": str(p_vno)[:15] if p_vno > 0 else chq_no[:15],
-            "rdt": pay_dt_num, "vno": vno_c, "dep": dep_c, "ptp": "P" if pin == "L" else "U",
+            "yar": chq_yar, "cmp": cmp_c, "brn": brn_c,
+            "rdc": (str(ym2_ref["rdc"] or "") if ym2_ref and ym2_ref["rdc"] else ("402" if p_vno > 0 else ""))[:3],
+            "rdn": (str(ym2_ref["rdn"] or "") if ym2_ref and ym2_ref["rdn"] else (str(p_vno)[:15] if p_vno > 0 else chq_no[:15]))[:15],
+            "rsq": int(ym2_ref["rsq"] or 1) if ym2_ref else 1,
+            "rdt": int(ym2_ref["rdt"] or pay_dt_num) if ym2_ref else pay_dt_num,
+            "vno": vno_c, "dep": dep_c, "ptp": "P" if pin == "L" else "U",
             "clr_dt": clr_dt_num, "dno": dno_rt1, "amt": amt,
             "reg": (str(vnd_row["reg"] or "") if vnd_row else "")[:1],
             "are": (str(vnd_row["are"] or "") if vnd_row else "")[:1],
             "sub": (str(vnd_row["sub"] or "") if vnd_row else "")[:1],
             "amp": (str(vnd_row["amp"] or "") if vnd_row else "")[:2],
-            "vtp": str(yy)[:2],
+            "vtp": (str(vnd_row["vtp"] or "") if vnd_row else "")[:2],
             "cps": (str(vnd_row["cps"] or "") if vnd_row else "")[:3],
-            "chq_dt": chq_dt_num or pay_dt_num, "pin": pin, "bk": bk, "nte": chq_no[:8], "ntp": ntp,
+            "chq_dt": chq_dt_num or pay_dt_num, "pin": pin, "bk": bk, "nte": nte_part, "ntp": ntp,
             "gl_vno": gl_vno, "nar": nar_clean,
         },
     )
@@ -767,34 +821,39 @@ def _unclear_single_cheque(db: Session, chq_row: Dict[str, Any]) -> None:
     p_vno = int(chq_row["payment_voucher_no"] or 0)
     gl_vno = int(chq_row["gl_voucher_no"] or 0)
     chq_no = str(chq_row["cheque_no"] or "").strip()
+    nte_part, _ = split_cheque_no_9(chq_no)
+    chq_yar = int(chq_row.get("fiscal_year") or 0)
+    clr_yar = (int(chq_row.get("clear_date_num") or 0) // 10000) % 100
     chq_dt_num = int(chq_row["cheque_date_num"] or 0)
     amt = round(float(chq_row["amount"] or 0.0), 2)
 
     db.execute(
         text("""
             UPDATE iszdta."BIKYM1"
-            SET "PRCYM1" = 'U', "CQSYM1" = 'E', "CDTYM1" = 0
-            WHERE TRIM("DCDYM1") = '175'
+            SET "PRCYM1" = 'U', "CQSYM1" = 'E', "CDTYM1" = 0, "BALYM1" = "AMTYM1"
+            WHERE (:yar = 0 OR CAST(COALESCE("YARYM1", 0) AS INTEGER) = :yar)
+              AND TRIM("DCDYM1") = '175'
               AND COALESCE(NULLIF(TRIM("CMPYM1"), ''), '99') = :cmp
               AND COALESCE(NULLIF(TRIM("BRNYM1"), ''), '00') = :brn
               AND TRIM("NTEYM1") = :nte
               AND (:pno = 0 OR TRIM("DNOYM1") = :dno_str)
         """),
-        {"cmp": cmp_c, "brn": brn_c, "nte": chq_no[:8], "pno": p_vno, "dno_str": str(p_vno)},
+        {"yar": chq_yar, "cmp": cmp_c, "brn": brn_c, "nte": nte_part, "pno": p_vno, "dno_str": str(p_vno)},
     )
     db.execute(
         text("""
             UPDATE iszdta."BIKYM2"
             SET "PRTYM2" = 'N', "CQDYM2" = :chq_dt
-            WHERE COALESCE(NULLIF(TRIM("CMPYM2"), ''), '99') = :cmp
+            WHERE (:yar = 0 OR CAST(COALESCE("YARYM2", 0) AS INTEGER) = :yar)
+              AND COALESCE(NULLIF(TRIM("CMPYM2"), ''), '99') = :cmp
               AND COALESCE(NULLIF(TRIM("BRNYM2"), ''), '00') = :brn
+              AND TRIM(COALESCE("DCDYM2", '171')) IN ('171', '170', '402', '175')
               AND (
-                  (:pno > 0 AND CAST(COALESCE("DNOYM2", 0) AS INTEGER) = :pno)
-                  OR TRIM(COALESCE("NTEYM2", '')) = :nte
-                  OR TRIM(COALESCE("RDNYM2", '')) = :chq_full
+                  (:pno > 0 AND CAST(COALESCE("DNOYM2", 0) AS INTEGER) = :pno AND TRIM(COALESCE("NTEYM2", '')) = :nte)
+                  OR (:pno = 0 AND TRIM(COALESCE("NTEYM2", '')) = :nte)
               )
         """),
-        {"chq_dt": chq_dt_num, "cmp": cmp_c, "brn": brn_c, "pno": p_vno, "nte": chq_no[:8], "chq_full": chq_no[:15]},
+        {"yar": chq_yar, "chq_dt": chq_dt_num, "cmp": cmp_c, "brn": brn_c, "pno": p_vno, "nte": nte_part},
     )
     acc1 = f"{cmp_c}{dep_c}".strip()
     acc2 = f"{dep_c}{cmp_c}".strip()
@@ -811,20 +870,21 @@ def _unclear_single_cheque(db: Session, chq_row: Dict[str, Any]) -> None:
         text("""
             UPDATE iszdta."BIKRT1"
             SET "STSRT1" = 'I'
-            WHERE TRIM("CMPRT1") = :cmp AND TRIM("BRNRT1") = :brn
+            WHERE (:yar = 0 OR CAST(COALESCE("YARRT1", 0) AS INTEGER) = :yar)
+              AND TRIM("CMPRT1") = :cmp AND TRIM("BRNRT1") = :brn
               AND TRIM("DCDRT1") = '175'
-              AND (TRIM(COALESCE("NOTRT1", '')) = :nte OR (:pno > 0 AND "DNORT1" = :pno))
+              AND TRIM(COALESCE("NOTRT1", '')) = :nte AND (:pno = 0 OR "DNORT1" = :pno)
         """),
-        {"cmp": cmp_c, "brn": brn_c, "nte": chq_no[:8], "pno": p_vno},
+        {"yar": chq_yar, "cmp": cmp_c, "brn": brn_c, "nte": nte_part, "pno": p_vno},
     )
     if gl_vno > 0:
         db.execute(
-            text('UPDATE iszdta."GSKGT1" SET "STSGT1" = \'I\' WHERE TRIM("CMPGT1") = :cmp AND TRIM("BRNGT1") = :brn AND TRIM("DCDGT1") = \'990\' AND "DNOGT1" = :dno'),
-            {"cmp": cmp_c, "brn": brn_c, "dno": gl_vno},
+            text('UPDATE iszdta."GSKGT1" SET "STSGT1" = \'I\' WHERE (:yar = 0 OR CAST(COALESCE("YARGT1", 0) AS INTEGER) = :yar) AND TRIM("CMPGT1") = :cmp AND TRIM("BRNGT1") = :brn AND TRIM("DCDGT1") = \'990\' AND "DNOGT1" = :dno'),
+            {"yar": clr_yar, "cmp": cmp_c, "brn": brn_c, "dno": gl_vno},
         )
         db.execute(
-            text('UPDATE iszdta."GSKGMM" SET "STSGMM" = \'I\' WHERE TRIM("CMPGMM") = :cmp AND TRIM("BRNGMM") = :brn AND TRIM("DCDGMM") = \'990\' AND "DNOGMM" = :dno'),
-            {"cmp": cmp_c, "brn": brn_c, "dno": gl_vno},
+            text('UPDATE iszdta."GSKGMM" SET "STSGMM" = \'I\' WHERE (:yar = 0 OR CAST(COALESCE("YARGMM", 0) AS INTEGER) = :yar) AND TRIM("CMPGMM") = :cmp AND TRIM("BRNGMM") = :brn AND TRIM("DCDGMM") = \'990\' AND "DNOGMM" = :dno'),
+            {"yar": clr_yar, "cmp": cmp_c, "brn": brn_c, "dno": gl_vno},
         )
 
 
@@ -868,6 +928,7 @@ def clear_app210_cheques(db: Session, req: App210ClearRequest) -> Dict[str, Any]
                 payment_voucher_no=t.payment_voucher_no,
                 company_code=t.company_code or req.company_code,
                 branch_code=t.branch_code or req.branch_code,
+                fiscal_year=t.fiscal_year,
             )
             if not chq_row:
                 raise HTTPException(status_code=404, detail=f"ไม่พบข้อมูลเช็คเลขที่ {t.cheque_no} ในระบบ")
@@ -916,12 +977,12 @@ def change_app210_cheque(db: Session, req: App210ChangeChequeRequest) -> Dict[st
     new_chq = (req.new_cheque_no or "").strip()
     if not old_chq or not new_chq:
         raise HTTPException(status_code=400, detail="กรุณาระบุเลขที่เช็คเดิมและเลขที่เช็คใหม่")
-    if len(new_chq) > 8:
-        raise HTTPException(status_code=400, detail="เลขที่เช็คใหม่ต้องไม่เกิน 8 ตัวอักษร")
+    if len(new_chq) > 9:
+        raise HTTPException(status_code=400, detail="เลขที่เช็คใหม่ต้องไม่เกิน 9 ตัวอักษร")
 
     cqs = (req.cheque_status or "E").strip().upper()[:1]
-    if cqs not in ("E", "O", "P", "H"):
-        raise HTTPException(status_code=400, detail="สถานะเช็คไม่ถูกต้อง")
+    if cqs not in ("E", "O", "H"):
+        raise HTTPException(status_code=400, detail="สถานะเช็คไม่ถูกต้อง (หากต้องการนำเช็คเข้าบัญชี กรุณาใช้ปุ่มยืนยันตัดเช็คขึ้นเงิน)")
 
     new_pin = (req.new_payin_type or "L").strip().upper()[:1]
     if new_pin not in ("L", "U"):
@@ -932,6 +993,8 @@ def change_app210_cheque(db: Session, req: App210ChangeChequeRequest) -> Dict[st
         raise HTTPException(status_code=400, detail="กรุณาระบุวันที่เช็คใหม่ให้ถูกต้อง (วว/ดด/ปป)")
 
     new_bk = (req.new_bank_code or "").strip()[:3]
+    if not new_bk or new_bk in NON_CLEARING_BANK_CODES:
+        raise HTTPException(status_code=400, detail="กรุณาเลือกบัญชีธนาคารตัดจ่ายที่ถูกต้อง")
     bk_ok = db.execute(
         text('SELECT 1 FROM iszdta."BIKCDE" WHERE TRIM("CIDCDE") = \'BK\' AND TRIM("CNOCDE") = :bk LIMIT 1'),
         {"bk": new_bk},
@@ -939,7 +1002,7 @@ def change_app210_cheque(db: Session, req: App210ChangeChequeRequest) -> Dict[st
     if not bk_ok:
         raise HTTPException(status_code=400, detail=f"ไม่พบรหัสธนาคาร {new_bk} ในระบบ")
 
-    chq_row = _find_cheque_row(db, old_chq, req.payment_voucher_no, req.company_code, req.branch_code)
+    chq_row = _find_cheque_row(db, old_chq, req.payment_voucher_no, req.company_code, req.branch_code, fiscal_year=req.fiscal_year)
     if not chq_row:
         raise HTTPException(status_code=404, detail=f"ไม่พบเช็คเลขที่ {old_chq} ในระบบ")
     if str(chq_row["clear_status"] or "N") == "Y":
@@ -947,52 +1010,78 @@ def change_app210_cheque(db: Session, req: App210ChangeChequeRequest) -> Dict[st
 
     cmp_c = str(chq_row["company_code"] or "99")[:2]
     brn_c = str(chq_row["branch_code"] or "00")[:2]
+    dep_c = str(chq_row.get("department") or "00")[:2]
+    vno_c = str(chq_row.get("vendor_code") or "")[:5]
+    chq_yar = int(chq_row.get("fiscal_year") or 26)
     p_vno = int(chq_row["payment_voucher_no"] or 0)
+    pay_dt_num = int(chq_row.get("payment_date_num") or new_dt_num)
+    amt = round(float(chq_row.get("amount") or 0.0), 2)
+    ntp = str(chq_row.get("note_type") or "3")[:1]
+    old_nte, _ = split_cheque_no_9(old_chq)
+    new_nte, new_sub = split_cheque_no_9(new_chq)
 
     try:
-        db.execute(
+        upd_ym1 = db.execute(
             text("""
                 UPDATE iszdta."BIKYM1"
-                SET "CQSYM1" = :cqs, "CQDYM1" = :dt, "PINYM1" = :pin, "BNKYM1" = :bk, "NTEYM1" = :new_nte
-                WHERE TRIM("DCDYM1") = '175'
-                  AND COALESCE(NULLIF(TRIM("CMPYM1"), ''), '99') = :cmp
-                  AND COALESCE(NULLIF(TRIM("BRNYM1"), ''), '00') = :brn
-                  AND TRIM("NTEYM1") = :old_nte
-                  AND (:pno = 0 OR TRIM("DNOYM1") = :dno_str)
+                SET "CQSYM1" = :cqs, "CQDYM1" = :dt, "PINYM1" = :pin, "BNKYM1" = :bk, "NTEYM1" = :new_nte, "SUBYM1" = :new_sub
+                WHERE CAST(COALESCE("YARYM1", 26) AS INTEGER) = :yar AND TRIM("DCDYM1") = '175'
+                  AND COALESCE(NULLIF(TRIM("CMPYM1"), ''), '99') = :cmp AND COALESCE(NULLIF(TRIM("BRNYM1"), ''), '00') = :brn
+                  AND TRIM("NTEYM1") = :old_nte AND (:pno = 0 OR TRIM("DNOYM1") = :dno_str)
             """),
-            {"cqs": cqs, "dt": new_dt_num, "pin": new_pin, "bk": new_bk, "new_nte": new_chq[:8], "cmp": cmp_c, "brn": brn_c, "old_nte": old_chq[:8], "pno": p_vno, "dno_str": str(p_vno)},
+            {"yar": chq_yar, "cqs": cqs, "dt": new_dt_num, "pin": new_pin, "bk": new_bk, "new_nte": new_nte, "new_sub": new_sub, "cmp": cmp_c, "brn": brn_c, "old_nte": old_nte, "pno": p_vno, "dno_str": str(p_vno)},
         )
+        if upd_ym1.rowcount == 0 and p_vno > 0:
+            db.execute(
+                text("""
+                    INSERT INTO iszdta."BIKYM1" (
+                        "STSYM1", "YARYM1", "VNOYM1", "CMPYM1", "BRNYM1", "IDTYM1", "DCDYM1", "DNOYM1", "SEQYM1",
+                        "DEPYM1", "PRTYM1", "PRCYM1", "CQPYM1", "CQSYM1", "ATPYM1", "CYTYM1", "CYRYM1",
+                        "ACYYM1", "BCYYM1", "AVCYM1", "AMTYM1", "BALYM1", "AVBYM1",
+                        "CQDYM1", "CDTYM1", "PINYM1", "BNKYM1", "NTEYM1", "SUBYM1", "NTPYM1", "FLGYM1"
+                    ) VALUES (
+                        'A', :yar, :vno, :cmp, :brn, :idt, '175', :dno_str, 1,
+                        :dep, 'N', 'U', 'U', :cqs, 'C', 'BHT', 1.0,
+                        :amt, 0, 0, :amt, :amt, 0,
+                        :dt, 0, :pin, :bk, :new_nte, :new_sub, :ntp, 'N'
+                    )
+                """),
+                {"yar": chq_yar, "vno": vno_c, "cmp": cmp_c, "brn": brn_c, "idt": pay_dt_num, "dno_str": str(p_vno), "dep": dep_c, "cqs": cqs, "amt": amt, "dt": new_dt_num, "pin": new_pin, "bk": new_bk, "new_nte": new_nte, "new_sub": new_sub, "ntp": ntp},
+            )
         db.execute(
             text("""
                 UPDATE iszdta."BIKYM2"
-                SET "CQDYM2" = :dt, "PINYM2" = :pin, "BNKYM2" = :bk, "NTEYM2" = :new_nte
-                WHERE COALESCE(NULLIF(TRIM("CMPYM2"), ''), '99') = :cmp
+                SET "CQDYM2" = :dt, "PINYM2" = :pin, "BNKYM2" = :bk, "NTEYM2" = :new_nte, "SUBYM2" = :new_sub
+                WHERE CAST(COALESCE("YARYM2", 26) AS INTEGER) = :yar
+                  AND COALESCE(NULLIF(TRIM("CMPYM2"), ''), '99') = :cmp
                   AND COALESCE(NULLIF(TRIM("BRNYM2"), ''), '00') = :brn
+                  AND TRIM(COALESCE("DCDYM2", '171')) IN ('171', '170', '402', '175')
                   AND COALESCE(TRIM("PRTYM2"), 'N') != 'Y'
                   AND (
-                      (:pno > 0 AND CAST(COALESCE("DNOYM2", 0) AS INTEGER) = :pno)
-                      OR TRIM(COALESCE("NTEYM2", '')) = :old_nte
+                      (:pno > 0 AND CAST(COALESCE("DNOYM2", 0) AS INTEGER) = :pno AND TRIM(COALESCE("NTEYM2", '')) = :old_nte)
+                      OR (:pno = 0 AND TRIM(COALESCE("NTEYM2", '')) = :old_nte)
                   )
             """),
-            {"dt": new_dt_num, "pin": new_pin, "bk": new_bk, "new_nte": new_chq[:8], "cmp": cmp_c, "brn": brn_c, "pno": p_vno, "old_nte": old_chq[:8]},
+            {"yar": chq_yar, "dt": new_dt_num, "pin": new_pin, "bk": new_bk, "new_nte": new_nte, "new_sub": new_sub, "cmp": cmp_c, "brn": brn_c, "pno": p_vno, "old_nte": old_nte},
         )
         if p_vno > 0:
             db.execute(
                 text("""
                     UPDATE iszdta."BIKRT1"
                     SET "DDTRT1" = :dt, "PINRT1" = :pin, "BAKRT1" = :bk, "NOTRT1" = :new_nte
-                    WHERE TRIM("CMPRT1") = :cmp AND TRIM("BRNRT1") = :brn
+                    WHERE CAST(COALESCE("YARRT1", 26) AS INTEGER) = :yar
+                      AND TRIM("CMPRT1") = :cmp AND TRIM("BRNRT1") = :brn
                       AND "DNORT1" = :pno AND TRIM(COALESCE("NOTRT1", '')) = :old_nte
                 """),
-                {"dt": new_dt_num, "pin": new_pin, "bk": new_bk, "new_nte": new_chq[:8], "cmp": cmp_c, "brn": brn_c, "pno": p_vno, "old_nte": old_chq[:8]},
+                {"yar": chq_yar, "dt": new_dt_num, "pin": new_pin, "bk": new_bk, "new_nte": new_nte, "cmp": cmp_c, "brn": brn_c, "pno": p_vno, "old_nte": old_nte},
             )
             db.execute(
-                text('UPDATE iszdta."GSKGT1" SET "CHQGT1" = :new_chq WHERE TRIM("CMPGT1") = :cmp AND TRIM("BRNGT1") = :brn AND "DNOGT1" = :pno AND TRIM("CHQGT1") = :old_chq'),
-                {"new_chq": new_chq[:12], "cmp": cmp_c, "brn": brn_c, "pno": p_vno, "old_chq": old_chq[:12]},
+                text('UPDATE iszdta."GSKGT1" SET "CHQGT1" = :new_chq WHERE CAST(COALESCE("YARGT1", 26) AS INTEGER) = :yar AND TRIM("CMPGT1") = :cmp AND TRIM("BRNGT1") = :brn AND "DNOGT1" = :pno AND TRIM("CHQGT1") = :old_chq'),
+                {"yar": chq_yar, "new_chq": new_chq[:12], "cmp": cmp_c, "brn": brn_c, "pno": p_vno, "old_chq": old_chq[:12]},
             )
             db.execute(
-                text('UPDATE iszdta."GSKGMM" SET "CHQGMM" = :new_chq WHERE TRIM("CMPGMM") = :cmp AND TRIM("BRNGMM") = :brn AND "DNOGMM" = :pno AND TRIM("CHQGMM") = :old_chq'),
-                {"new_chq": new_chq[:12], "cmp": cmp_c, "brn": brn_c, "pno": p_vno, "old_chq": old_chq[:12]},
+                text('UPDATE iszdta."GSKGMM" SET "CHQGMM" = :new_chq WHERE CAST(COALESCE("YARGMM", 26) AS INTEGER) = :yar AND TRIM("CMPGMM") = :cmp AND TRIM("BRNGMM") = :brn AND "DNOGMM" = :pno AND TRIM("CHQGMM") = :old_chq'),
+                {"yar": chq_yar, "new_chq": new_chq[:12], "cmp": cmp_c, "brn": brn_c, "pno": p_vno, "old_chq": old_chq[:12]},
             )
         db.commit()
         return {
@@ -1082,6 +1171,7 @@ def api_app210_cheque_detail(
     company: str = Query("99"),
     branch: str = Query("00"),
     clear_date: Optional[str] = Query(None),
+    fiscal_year: Optional[int] = Query(None),
     db: Session = Depends(get_db),
 ):
     return get_app210_cheque_detail(
@@ -1091,6 +1181,7 @@ def api_app210_cheque_detail(
         company=company,
         branch=branch,
         clear_date=clear_date,
+        fiscal_year=fiscal_year,
     )
 
 
