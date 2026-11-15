@@ -10,6 +10,8 @@ import { cn } from "@/lib/utils"
 import { Apm210Lookups, formatDocNo6 } from "./types"
 
 export interface Apm210HeaderFormState {
+  status?: string
+  fiscal_year?: number
   pv_type: string
   company_code: string
   branch_code: string
@@ -99,18 +101,12 @@ export function Apm210HeaderCard({
             <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-0.5 block">
               ประเภทใบจ่าย *
             </label>
-            <select
-              value={form.pv_type}
-              disabled={isEditMode}
-              onChange={(e) => onChange({ pv_type: e.target.value })}
-              className={cn(
-                "h-7 w-full text-xs border border-slate-300 dark:border-slate-700 rounded-md px-2 py-0.5 font-medium",
-                isEditMode ? LOCKED_INPUT_CLS : "bg-white dark:bg-slate-900"
-              )}
-            >
-              <option value="S">ค่าสินค้า</option>
-              <option value="C">ค่าใช้จ่าย</option>
-            </select>
+            <Input
+              readOnly
+              disabled
+              value={form.pv_type === "C" ? "จ่ายชำระหนี้" : "จ่ายเงินสด"}
+              className={cn("h-7 text-xs border border-slate-300 dark:border-slate-700 font-semibold", LOCKED_INPUT_CLS)}
+            />
           </div>
 
           <div className="md:col-span-2">

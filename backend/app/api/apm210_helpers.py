@@ -198,6 +198,7 @@ def get_apm210_pending_invoices_db(
     company: str = "99",
     branch: str = "ALL",
     exclude_payment_no: Optional[int] = None,
+    exclude_fiscal_year: Optional[int] = None,
 ) -> List[Dict[str, Any]]:
     """AS/400 DSPPAY on RYM13 (BIKYM1): STSYM1='A', DCDYM1!='175', SEQYM1=0, BALYM1!=0."""
     vno_c = (vendor_code or "").strip()
@@ -229,9 +230,21 @@ def get_apm210_pending_invoices_db(
             COALESCE(y."AMTYM1", 0) AS amount,
             COALESCE(y."BALYM1", 0) AS balance,
             COALESCE(y."AVBYM1", 0) AS avail_balance,
-            COALESCE(TRIM(y."VTPYM1"), 'Y') AS vat_flag,
+            CASE WHEN TRIM(COALESCE(pv."VATPV1", '')) = 'N' THEN 'N' ELSE 'Y' END AS vat_flag,
+            CASE WHEN TRIM(COALESCE(pv."VATPV1", '')) = 'N' THEN 0.0
+                 WHEN COALESCE(pv."VPCPV1", 0) > 0 THEN pv."VPCPV1"
+                 ELSE 7.0 END AS vat_rate,
             COALESCE(TRIM(y."BNKYM1"), '') AS bank_code
         FROM iszdta."BIKYM1" y
+        LEFT JOIN LATERAL (
+            SELECT p."VATPV1", p."VPCPV1"
+            FROM iszdta."BIKPV1" p
+            WHERE TRIM(p."CMPPV1") = TRIM(y."CMPYM1")
+              AND TRIM(p."VNOPV1") = TRIM(y."VNOYM1")
+              AND TRIM(p."RNOPV1") = TRIM(y."DNOYM1")
+            ORDER BY p."YARPV1" DESC
+            LIMIT 1
+        ) pv ON TRUE
         WHERE COALESCE(NULLIF(TRIM(y."STSYM1"), ''), 'A') = 'A'
           AND TRIM(y."CMPYM1") = :cmp
           AND TRIM(y."VNOYM1") = :vno
@@ -267,29 +280,52 @@ def get_apm210_pending_invoices_db(
             "amount": float(r["amount"] or 0),
             "balance": float(r["balance"] or 0),
             "vat_flag": r["vat_flag"] or "Y",
-            "vat_rate": 7.0 if (r["vat_flag"] or "Y") == "Y" else 0.0,
+            "vat_rate": float(r["vat_rate"]) if r["vat_flag"] != "N" else 0.0,
             "bank_code": r["bank_code"] or "",
         })
 
     if exclude_payment_no:
-        settled = db.execute(text("""
-            SELECT TRIM(r."RDCRT1") AS dcd, TRIM(r."RDNRT1") AS dno, r."AMTRT1" AS paid,
-                   COALESCE(y."YARYM1", 26) AS yar, TRIM(y."DEPYM1") AS dep,
-                   COALESCE(y."POYM1", 0) AS po_no, COALESCE(y."IDTYM1", r."RDTRT1") AS idt,
-                   COALESCE(y."DDTYM1", 0) AS ddt, COALESCE(y."CRTYM1", 0) AS crt,
-                   COALESCE(NULLIF(TRIM(y."CYTYM1"), ''), 'BHT') AS cur,
-                   COALESCE(NULLIF(y."CYRYM1", 0), 1) AS rate,
-                   COALESCE(y."AMTYM1", r."AMTRT1") AS amt, COALESCE(y."BALYM1", 0) AS bal
+        settled_params: Dict[str, Any] = {"cmp": cmp_c, "pno": exclude_payment_no, "vno": vno_c}
+        rt1_brn = ""
+        if brn_c and brn_c != "ALL":
+            rt1_brn = 'AND TRIM(r."BRNRT1") = :brn'
+            settled_params["brn"] = brn_c
+        rt1_yar = ""
+        if exclude_fiscal_year:
+            rt1_yar = 'AND r."YARRT1" = :pyar'
+            settled_params["pyar"] = int(exclude_fiscal_year)
+        settled = db.execute(text(f"""
+            SELECT TRIM(r."RDCRT1") AS dcd, TRIM(r."RDNRT1") AS dno,
+                   SUM(CASE WHEN TRIM(r."DCDRT1") IN ('132', '136') THEN -r."AMTRT1" ELSE r."AMTRT1" END) AS paid,
+                   MAX(COALESCE(y."YARYM1", 26)) AS yar, MAX(TRIM(y."DEPYM1")) AS dep,
+                   MAX(COALESCE(y."POYM1", 0)) AS po_no, MAX(COALESCE(y."IDTYM1", r."RDTRT1")) AS idt,
+                   MAX(COALESCE(y."DDTYM1", 0)) AS ddt, MAX(COALESCE(y."CRTYM1", 0)) AS crt,
+                   MAX(COALESCE(NULLIF(TRIM(y."CYTYM1"), ''), 'BHT')) AS cur,
+                   MAX(COALESCE(NULLIF(y."CYRYM1", 0), 1)) AS rate,
+                   MAX(COALESCE(y."AMTYM1", r."AMTRT1")) AS amt, MAX(COALESCE(y."BALYM1", 0)) AS bal,
+                   MAX(CASE WHEN TRIM(COALESCE(pv."VATPV1", '')) = 'N' THEN 'N' ELSE 'Y' END) AS vat_flag,
+                   MAX(CASE WHEN TRIM(COALESCE(pv."VATPV1", '')) = 'N' THEN 0.0 WHEN COALESCE(pv."VPCPV1", 0) > 0 THEN pv."VPCPV1" ELSE 7.0 END) AS vat_rate
             FROM iszdta."BIKRT1" r
             LEFT JOIN iszdta."BIKYM1" y
               ON TRIM(y."CMPYM1") = TRIM(r."CMPRT1") AND TRIM(y."BRNYM1") = TRIM(r."BRNRT1")
              AND TRIM(y."VNOYM1") = TRIM(r."VNORT1") AND TRIM(y."DCDYM1") = TRIM(r."RDCRT1")
              AND TRIM(y."DNOYM1") = TRIM(r."RDNRT1") AND COALESCE(y."SEQYM1", 0) = COALESCE(r."RSQRT1", 0)
+            LEFT JOIN LATERAL (
+                SELECT p."VATPV1", p."VPCPV1"
+                FROM iszdta."BIKPV1" p
+                WHERE TRIM(p."CMPPV1") = TRIM(r."CMPRT1") AND TRIM(p."VNOPV1") = TRIM(r."VNORT1")
+                  AND TRIM(p."RNOPV1") = TRIM(r."RDNRT1")
+                ORDER BY p."YARPV1" DESC LIMIT 1
+            ) pv ON TRUE
             WHERE TRIM(r."CMPRT1") = :cmp AND r."DNORT1" = :pno
-              AND TRIM(r."VNORT1") = :vno AND TRIM(r."DCDRT1") IN ('170', '171')
+              AND TRIM(r."VNORT1") = :vno
+              AND TRIM(r."DCDRT1") IN ('170', '171', '172', '173', '158', '159', '132', '136')
               AND TRIM(COALESCE(r."RDNRT1", '')) != ''
               AND COALESCE(NULLIF(TRIM(r."STSRT1"), ''), 'A') = 'A'
-        """), {"cmp": cmp_c, "pno": exclude_payment_no, "vno": vno_c}).mappings().fetchall()
+              {rt1_brn}
+              {rt1_yar}
+            GROUP BY TRIM(r."RDCRT1"), TRIM(r."RDNRT1")
+        """), settled_params).mappings().fetchall()
         for s in settled:
             k = (s["dcd"], s["dno"], int(s["yar"]))
             restored_bal = round(float(s["bal"] or 0) + float(s["paid"] or 0), 2)
@@ -316,8 +352,8 @@ def get_apm210_pending_invoices_db(
                     "exchange_rate": float(s["rate"] or 1.0),
                     "amount": float(s["amt"] or 0),
                     "balance": restored_bal,
-                    "vat_flag": "Y",
-                    "vat_rate": 7.0,
+                    "vat_flag": s["vat_flag"] or "Y",
+                    "vat_rate": float(s["vat_rate"]) if s["vat_flag"] != "N" else 0.0,
                     "bank_code": "",
                 })
     return items
@@ -444,10 +480,16 @@ def api_apm210_pending_invoices(
     company: str = Query("99"),
     branch: str = Query("ALL"),
     exclude_payment_no: Optional[int] = Query(None),
+    exclude_fiscal_year: Optional[int] = Query(None),
     db: Session = Depends(get_db),
 ):
     items = get_apm210_pending_invoices_db(
-        db, vendor_code=vendor_code, company=company, branch=branch, exclude_payment_no=exclude_payment_no
+        db,
+        vendor_code=vendor_code,
+        company=company,
+        branch=branch,
+        exclude_payment_no=exclude_payment_no,
+        exclude_fiscal_year=exclude_fiscal_year,
     )
     return {"items": items, "total": len(items)}
 

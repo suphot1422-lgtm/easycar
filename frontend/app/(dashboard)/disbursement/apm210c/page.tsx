@@ -64,6 +64,8 @@ function dmyToPeriod(dmy: string): string {
 function makeEmptyForm(): Apm210HeaderFormState {
   const today = getTodayDmy()
   return {
+    status: "A",
+    fiscal_year: Number(today.slice(-2) || 26),
     pv_type: "S",
     company_code: "99",
     branch_code: "00",
@@ -263,9 +265,15 @@ export default function Apm210Page() {
   )
 
   const buildAutoGl = useCallback(
-    async (f: Apm210HeaderFormState, netTotal: number, whtTotal: number, grossTotal?: number) => {
+    async (
+      f: Apm210HeaderFormState,
+      netTotal: number,
+      whtTotal: number,
+      grossTotal?: number,
+      discountTotal: number = 0
+    ) => {
       const payAmt = netTotal > 0 ? netTotal : f.amount
-      const invAmt = grossTotal && grossTotal > 0 ? grossTotal : payAmt + whtTotal
+      const invAmt = grossTotal && grossTotal > 0 ? grossTotal : payAmt + whtTotal + discountTotal
       const qs = new URLSearchParams({
         company_code: f.company_code,
         branch_code: f.branch_code,
@@ -274,6 +282,8 @@ export default function Apm210Page() {
         bank_code: f.bank_code,
         invoice_total: String(invAmt),
         payment_amount: String(payAmt),
+        wht_amount: String(whtTotal || 0),
+        discount_amount: String(discountTotal || 0),
         cheque_no: f.cheque_no || "",
         narrative: f.narrative || f.payee_name || "",
       })
@@ -332,6 +342,8 @@ export default function Apm210Page() {
     setErrorField("")
     setFormTab("invoices")
     setForm({
+      status: h.status || "A",
+      fiscal_year: h.fiscal_year,
       pv_type: h.pv_type,
       company_code: h.company_code,
       branch_code: h.branch_code,
@@ -359,9 +371,9 @@ export default function Apm210Page() {
     setNextVoucherNo(h.payment_no)
     setGlEntries(data.gl_entries || [])
 
-    // Map settled invoices (170/171 + 132/136 discount + 158/159 wht1 + 172/173 wht2)
+    // Map settled invoices (170/171 + 172/173/132/136 discount + 158/159 wht1 & wht2)
     const invRes = await fetch(
-      `${API_BASE}/pending-invoices?vendor_code=${encodeURIComponent(h.vendor_code)}&company=${encodeURIComponent(h.company_code)}&branch=${encodeURIComponent(h.branch_code)}&exclude_payment_no=${h.payment_no}`
+      `${API_BASE}/pending-invoices?vendor_code=${encodeURIComponent(h.vendor_code)}&company=${encodeURIComponent(h.company_code)}&branch=${encodeURIComponent(h.branch_code)}&exclude_payment_no=${h.payment_no}&exclude_fiscal_year=${h.fiscal_year}`
     )
     const pendingList: InvoiceAllocation[] = invRes.ok
       ? ((await invRes.json()).items || []).map((p: Record<string, unknown>) => ({
@@ -379,6 +391,8 @@ export default function Apm210Page() {
           exchange_rate: Number(p.exchange_rate || 1),
           amount: Number(p.amount || 0),
           balance: Number(p.balance || 0),
+          vat_flag: String(p.vat_flag || "Y"),
+          vat_rate: Number(p.vat_rate ?? (String(p.vat_flag || "Y") === "N" ? 0 : 7)),
           selected: false,
           amount_paid: 0,
           discount: 0,
@@ -388,16 +402,18 @@ export default function Apm210Page() {
         }))
       : []
 
-    const lineByInv = new Map<string, { paid: number; dsc: number; wht1: number; wht2: number }>()
+    const lineByInv = new Map<string, { netPaid: number; dsc: number; wht1: number; wht2: number }>()
     for (const d of data.invoices || []) {
       if (!d.invoice_no) continue
       const k = d.invoice_no.trim()
-      const cur = lineByInv.get(k) || { paid: 0, dsc: 0, wht1: 0, wht2: 0 }
+      const cur = lineByInv.get(k) || { netPaid: 0, dsc: 0, wht1: 0, wht2: 0 }
       const ldc = String(d.line_doc_code || "").trim()
-      if (ldc === "170" || ldc === "171") cur.paid += Number(d.pay_amount || 0)
-      else if (ldc === "132" || ldc === "136") cur.dsc += Number(d.pay_amount || 0)
-      else if (ldc === "158" || ldc === "159") cur.wht1 += Number(d.pay_amount || 0)
-      else if (ldc === "172" || ldc === "173") cur.wht2 += Number(d.pay_amount || 0)
+      if (ldc === "170" || ldc === "171") cur.netPaid += Number(d.pay_amount || 0)
+      else if (ldc === "172" || ldc === "173" || ldc === "132" || ldc === "136") cur.dsc += Number(d.pay_amount || 0)
+      else if (ldc === "158" || ldc === "159") {
+        if (Number(d.rgs_seq || 1) === 2) cur.wht2 += Number(d.pay_amount || 0)
+        else cur.wht1 += Number(d.pay_amount || 0)
+      }
       lineByInv.set(k, cur)
     }
 
@@ -407,7 +423,7 @@ export default function Apm210Page() {
       return {
         ...row,
         selected: true,
-        amount_paid: m.paid,
+        amount_paid: Math.round((m.netPaid + m.dsc + m.wht1 + m.wht2) * 100) / 100,
         discount: m.dsc,
         wht1: m.wht1,
         wht2: m.wht2,
@@ -458,7 +474,13 @@ export default function Apm210Page() {
     }
   }, [cancelTarget, viewMode, fetchList])
 
+  const isCanceledDoc = isEditMode && form.status === "I"
+
   const handleSave = useCallback(async () => {
+    if (isCanceledDoc) {
+      setFormError("เอกสารที่ถูกยกเลิกแล้วไม่สามารถบันทึกแก้ไขได้")
+      return
+    }
     setFormError("")
     setErrorField("")
     const effectiveAmt = Number(form.amount || 0) > 0 ? Number(form.amount) : totals.net
@@ -627,7 +649,8 @@ export default function Apm210Page() {
             if (!row.selected || row.amount_paid <= 0) return row
             const rate = Number(row.wht_rate || form.wht_rate || 0)
             if (rate <= 0) return row
-            const base = (row.vat_flag || "Y") === "Y" ? (row.amount_paid * 100) / 107 : row.amount_paid
+            const vRate = (row.vat_flag || "Y") === "Y" ? Number(row.vat_rate || 7) : 0
+            const base = vRate > 0 ? (row.amount_paid * 100) / (100 + vRate) : row.amount_paid
             return {
               ...row,
               income_type: row.income_type || form.wht_income_type,
@@ -657,10 +680,10 @@ export default function Apm210Page() {
     (tab: "invoices" | "gl") => {
       setFormTab(tab)
       if (tab === "gl" && glEntries.length === 0 && (totals.targetAmt > 0 || form.vendor_code.trim())) {
-        buildAutoGl(form, totals.targetAmt, totals.wht, totals.gross)
+        buildAutoGl(form, totals.targetAmt, totals.wht, totals.gross, totals.discount)
       }
     },
-    [glEntries.length, totals.targetAmt, totals.wht, totals.gross, form, buildAutoGl]
+    [glEntries.length, totals.targetAmt, totals.wht, totals.gross, totals.discount, form, buildAutoGl]
   )
 
   const handleExportCsv = useCallback(() => {
@@ -691,7 +714,7 @@ export default function Apm210Page() {
       if (e.key === "F1") {
         e.preventDefault()
         if (viewMode === "list") handleOpenCreate()
-        else handleSave()
+        else if (!isCanceledDoc) handleSave()
       } else if (e.key === "F3") {
         e.preventDefault()
         if (viewMode === "form") setViewMode("list")
@@ -705,11 +728,24 @@ export default function Apm210Page() {
         if (viewMode === "list" && focusedItem) handleOpenPrint(focusedItem)
         else if (viewMode === "form" && isEditMode) {
           handleOpenPrint({
-            company_code: form.company_code, branch_code: form.branch_code, fiscal_year: Number(form.payment_date.slice(-2) || 26),
-            doc_code: "402", payment_no: form.payment_no, pv_type: form.pv_type, payment_date: form.payment_date,
-            ref_invoice_no: form.cash_receipt_no, department: form.department, vendor_code: form.vendor_code, payee_name: form.payee_name,
-            payment_type: form.payment_type, bank_code: form.bank_code, total_amount: form.amount, net_amount: form.amount,
-            cheque_no: form.cheque_no, narrative: form.narrative, status: "A",
+            company_code: form.company_code,
+            branch_code: form.branch_code,
+            fiscal_year: form.fiscal_year || Number(form.payment_date.slice(-2) || 26),
+            doc_code: form.pv_type === "C" ? "402" : "403",
+            payment_no: form.payment_no,
+            pv_type: form.pv_type,
+            payment_date: form.payment_date,
+            ref_invoice_no: form.cash_receipt_no,
+            department: form.department,
+            vendor_code: form.vendor_code,
+            payee_name: form.payee_name,
+            payment_type: form.payment_type,
+            bank_code: form.bank_code,
+            total_amount: form.amount,
+            net_amount: form.amount,
+            cheque_no: form.cheque_no,
+            narrative: form.narrative,
+            status: form.status || "A",
           })
         }
       } else if (e.key === "F12") {
@@ -723,7 +759,7 @@ export default function Apm210Page() {
     }
     window.addEventListener("keydown", onKeyDown)
     return () => window.removeEventListener("keydown", onKeyDown)
-  }, [viewMode, isEditMode, form, lookupModal.open, printOpen, cancelTarget, focusedItem, handleOpenCreate, handleOpenEdit, handleOpenPrint, handleSave, fetchList, router])
+  }, [viewMode, isEditMode, isCanceledDoc, form, lookupModal.open, printOpen, cancelTarget, focusedItem, handleOpenCreate, handleOpenEdit, handleOpenPrint, handleSave, fetchList, router])
 
   const selectAllInvoices = () => {
     setIsAdvancePayment(false)
@@ -731,7 +767,8 @@ export default function Apm210Page() {
       prev.map((row) => {
         const payAmt = row.amount_paid > 0 ? row.amount_paid : row.balance
         const rate = row.wht_rate ?? form.wht_rate ?? 0
-        const base = (row.vat_flag || "Y") === "Y" ? (payAmt * 100) / 107 : payAmt
+        const vRate = (row.vat_flag || "Y") === "Y" ? Number(row.vat_rate || 7) : 0
+        const base = vRate > 0 ? (payAmt * 100) / (100 + vRate) : payAmt
         const wht1 = form.wht_flag === "Y" && rate > 0 ? Math.round(base * (rate / 100) * 100) / 100 : row.wht1
         return { ...row, selected: true, amount_paid: payAmt, income_type: row.income_type || form.wht_income_type, wht_rate: rate, wht1 }
       })
@@ -820,12 +857,18 @@ export default function Apm210Page() {
               <Badge
                 variant="outline"
                 className={
-                  isEditMode
-                    ? "bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/40 dark:text-amber-300"
-                    : "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300"
+                  isCanceledDoc
+                    ? "bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/40 dark:text-rose-300"
+                    : isEditMode
+                      ? "bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/40 dark:text-amber-300"
+                      : "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300"
                 }
               >
-                {isEditMode ? `แก้ไขใบจ่ายเงินสด #${form.payment_no}` : "โหมดสร้างใบจ่ายเงินสดใหม่"}
+                {isCanceledDoc
+                  ? `เอกสารยกเลิกแล้ว #${form.payment_no}`
+                  : isEditMode
+                    ? `แก้ไขใบจ่ายเงินสด #${form.payment_no}`
+                    : "โหมดสร้างใบจ่ายเงินสดใหม่"}
               </Badge>
             </div>
           </div>
@@ -907,7 +950,7 @@ export default function Apm210Page() {
                         type="button"
                         variant="outline"
                         size="sm"
-                        onClick={() => buildAutoGl(form, totals.targetAmt, totals.wht, totals.gross)}
+                        onClick={() => buildAutoGl(form, totals.targetAmt, totals.wht, totals.gross, totals.discount)}
                         className="h-7 text-xs gap-1"
                       >
                         <Sparkles className="w-3.5 h-3.5 text-amber-600" /> สร้างบัญชีอัตโนมัติ
@@ -971,9 +1014,11 @@ export default function Apm210Page() {
 
           <div className="sticky bottom-0 z-20 px-4 py-2 bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-2">
-              <Button type="button" size="sm" disabled={submitting} onClick={handleSave} className="h-8 text-xs gap-1 bg-blue-600 hover:bg-blue-700 text-white">
-                <Check className="w-3.5 h-3.5" /> {submitting ? "กำลังบันทึก..." : isEditMode ? "บันทึกการแก้ไข (F1)" : "บันทึกใบจ่ายเงินสด (F1)"}
-              </Button>
+              {!isCanceledDoc && (
+                <Button type="button" size="sm" disabled={submitting} onClick={handleSave} className="h-8 text-xs gap-1 bg-blue-600 hover:bg-blue-700 text-white">
+                  <Check className="w-3.5 h-3.5" /> {submitting ? "กำลังบันทึก..." : isEditMode ? "บันทึกการแก้ไข (F1)" : "บันทึกใบจ่ายเงินสด (F1)"}
+                </Button>
+              )}
               <Button type="button" variant="outline" size="sm" onClick={handleOpenCreate} className="h-8 text-xs gap-1">
                 <RotateCcw className="w-3.5 h-3.5" /> คืนค่าใหม่ (F5)
               </Button>
@@ -984,11 +1029,24 @@ export default function Apm210Page() {
                   size="sm"
                   onClick={() =>
                     handleOpenPrint({
-                      company_code: form.company_code, branch_code: form.branch_code, fiscal_year: Number(form.payment_date.slice(-2) || 26),
-                      doc_code: "402", payment_no: form.payment_no, pv_type: form.pv_type, payment_date: form.payment_date,
-                      ref_invoice_no: form.cash_receipt_no, department: form.department, vendor_code: form.vendor_code, payee_name: form.payee_name,
-                      payment_type: form.payment_type, bank_code: form.bank_code, total_amount: form.amount, net_amount: form.amount,
-                      cheque_no: form.cheque_no, narrative: form.narrative, status: "A",
+                      company_code: form.company_code,
+                      branch_code: form.branch_code,
+                      fiscal_year: form.fiscal_year || Number(form.payment_date.slice(-2) || 26),
+                      doc_code: form.pv_type === "C" ? "402" : "403",
+                      payment_no: form.payment_no,
+                      pv_type: form.pv_type,
+                      payment_date: form.payment_date,
+                      ref_invoice_no: form.cash_receipt_no,
+                      department: form.department,
+                      vendor_code: form.vendor_code,
+                      payee_name: form.payee_name,
+                      payment_type: form.payment_type,
+                      bank_code: form.bank_code,
+                      total_amount: form.amount,
+                      net_amount: form.amount,
+                      cheque_no: form.cheque_no,
+                      narrative: form.narrative,
+                      status: form.status || "A",
                     })
                   }
                   className="h-8 text-xs gap-1"

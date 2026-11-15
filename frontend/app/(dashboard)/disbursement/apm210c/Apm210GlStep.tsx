@@ -183,13 +183,18 @@ export function Apm210GlStep({
                           updateRow(idx, {
                             account_code: code,
                             account_name: acc?.name || g.account_name,
+                            narrative: g.narrative || acc?.name || "",
                           })
                         }}
                         onKeyDown={(e) => {
                           if (e.key === "F2" || e.key === "F4") {
                             e.preventDefault()
                             onRequestLookup("ค้นหารหัสผังบัญชี", lookups.accounts, (item) =>
-                              updateRow(idx, { account_code: item.code, account_name: item.name })
+                              updateRow(idx, {
+                                account_code: item.code,
+                                account_name: item.name,
+                                narrative: g.narrative || item.name,
+                              })
                             )
                           }
                         }}
@@ -199,7 +204,11 @@ export function Apm210GlStep({
                         type="button"
                         onClick={() =>
                           onRequestLookup("ค้นหารหัสผังบัญชี", lookups.accounts, (item) =>
-                            updateRow(idx, { account_code: item.code, account_name: item.name })
+                            updateRow(idx, {
+                              account_code: item.code,
+                              account_name: item.name,
+                              narrative: g.narrative || item.name,
+                            })
                           )
                         }
                         className="absolute right-1 text-blue-600 hover:text-blue-800 p-0.5 rounded cursor-pointer"
@@ -210,7 +219,7 @@ export function Apm210GlStep({
                   </TableCell>
                   <TableCell className="text-left px-1.5 py-1 font-sans">
                     <Input
-                      value={g.narrative || g.account_name}
+                      value={g.narrative ?? ""}
                       onFocus={(e) => e.currentTarget.select()}
                       onChange={(e) => updateRow(idx, { narrative: e.target.value })}
                       className="h-7 text-xs w-full bg-white dark:bg-slate-800 font-sans"

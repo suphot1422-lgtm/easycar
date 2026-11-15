@@ -17,8 +17,41 @@ export function Apm210PrintModal({ open, detail, onClose }: PrintModalProps) {
   const totalDr = detail.gl_entries.reduce((s, g) => s + Number(g.debit_amount || 0), 0)
   const totalCr = detail.gl_entries.reduce((s, g) => s + Number(g.credit_amount || 0), 0)
 
-  const settledInvoices = detail.invoices.filter((i) =>
-    ["170", "171"].includes(String(i.line_doc_code || "").trim())
+  const settledMap = new Map<
+    string,
+    {
+      invoice_no: string
+      invoice_date: string
+      po_no?: number
+      due_date: string
+      invoice_amount: number
+      net_paid: number
+      discount: number
+      wht: number
+    }
+  >()
+  for (const inv of detail.invoices) {
+    const ldc = String(inv.line_doc_code || "").trim()
+    const key = (inv.invoice_no || "").trim() || "__ADVANCE__"
+    if (!settledMap.has(key)) {
+      settledMap.set(key, {
+        invoice_no: inv.invoice_no || "",
+        invoice_date: inv.invoice_date || "",
+        po_no: inv.po_no,
+        due_date: inv.due_date || "",
+        invoice_amount: Number(inv.invoice_amount || 0),
+        net_paid: 0,
+        discount: 0,
+        wht: 0,
+      })
+    }
+    const cur = settledMap.get(key)!
+    if (["170", "171"].includes(ldc)) cur.net_paid += Number(inv.pay_amount || 0)
+    else if (["172", "173", "132", "136"].includes(ldc)) cur.discount += Number(inv.pay_amount || 0)
+    else if (["158", "159"].includes(ldc)) cur.wht += Number(inv.pay_amount || 0)
+  }
+  const settledInvoices = Array.from(settledMap.values()).filter(
+    (x) => x.invoice_no !== "" || x.net_paid > 0
   )
   const netPaid = Number(h.amount || 0)
 
@@ -55,7 +88,7 @@ export function Apm210PrintModal({ open, detail, onClose }: PrintModalProps) {
               </div>
             )}
             <div className="text-sm font-bold underline pt-1">
-              ใบสำคัญจ่ายเงินสด ({h.pv_type === "C" ? "ค่าใช้จ่าย" : "ค่าสินค้า"})
+              ใบสำคัญจ่ายเงินสด
             </div>
           </div>
 
@@ -129,8 +162,15 @@ export function Apm210PrintModal({ open, detail, onClose }: PrintModalProps) {
                 ) : (
                   settledInvoices.map((inv, i) => (
                     <tr key={i}>
-                      <td className="border border-slate-400 px-2 py-1 font-mono font-semibold">
-                        {inv.invoice_no || "จ่ายล่วงหน้า"}
+                      <td className="border border-slate-400 px-2 py-1">
+                        <div className="font-mono font-semibold">{inv.invoice_no || "จ่ายล่วงหน้า"}</div>
+                        {(inv.discount > 0 || inv.wht > 0) && (
+                          <div className="text-[10px] text-slate-600">
+                            {inv.discount > 0 ? `ส่วนลด ${formatMoney(inv.discount)}` : ""}
+                            {inv.discount > 0 && inv.wht > 0 ? " | " : ""}
+                            {inv.wht > 0 ? `หัก ณ ที่จ่าย ${formatMoney(inv.wht)}` : ""}
+                          </div>
+                        )}
                       </td>
                       <td className="border border-slate-400 px-2 py-1 text-center font-mono">
                         {inv.invoice_date || "-"}
@@ -145,7 +185,7 @@ export function Apm210PrintModal({ open, detail, onClose }: PrintModalProps) {
                         {formatMoney(inv.invoice_amount)}
                       </td>
                       <td className="border border-slate-400 px-2 py-1 text-right font-mono font-bold">
-                        {formatMoney(inv.pay_amount)}
+                        {formatMoney(inv.net_paid)}
                       </td>
                     </tr>
                   ))

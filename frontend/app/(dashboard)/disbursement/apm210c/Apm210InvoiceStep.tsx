@@ -34,9 +34,15 @@ interface Props {
 const DISABLED_AMT_CLS =
   "disabled:text-red-700 dark:disabled:text-red-400 disabled:bg-slate-50 dark:disabled:bg-slate-800/70 disabled:opacity-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
 
-function calcWhtAmount(grossPaid: number, vatFlag: string | undefined, rate: number): number {
+function calcWhtAmount(
+  grossPaid: number,
+  vatFlag: string | undefined,
+  vatRate: number | undefined,
+  rate: number
+): number {
   if (grossPaid <= 0 || rate <= 0) return 0
-  const base = (vatFlag || "Y") === "Y" ? (grossPaid * 100) / 107 : grossPaid
+  const vRate = (vatFlag || "Y") === "Y" ? Number(vatRate || 7) : 0
+  const base = vRate > 0 ? (grossPaid * 100) / (100 + vRate) : grossPaid
   return Math.round(base * (rate / 100) * 100) / 100
 }
 
@@ -72,7 +78,7 @@ export function Apm210InvoiceStep({
         const useRate = row.wht_rate || defaultWhtRate
         row.income_type = useCode
         row.wht_rate = useRate
-        row.wht1 = calcWhtAmount(row.amount_paid, row.vat_flag, useRate)
+        row.wht1 = calcWhtAmount(row.amount_paid, row.vat_flag, row.vat_rate, useRate)
       }
       onToggleAdvance(false)
     }
@@ -84,7 +90,7 @@ export function Apm210InvoiceStep({
     const next = [...invoices]
     const row = { ...next[idx], [field]: Math.round(val * 100) / 100, selected: true }
     if (field === "amount_paid" && whtFlag === "Y" && (row.wht_rate || 0) > 0) {
-      row.wht1 = calcWhtAmount(row.amount_paid, row.vat_flag, row.wht_rate || 0)
+      row.wht1 = calcWhtAmount(row.amount_paid, row.vat_flag, row.vat_rate, row.wht_rate || 0)
     }
     next[idx] = row
     onToggleAdvance(false)
@@ -105,7 +111,7 @@ export function Apm210InvoiceStep({
       row.wht_rate = rate
       const gross = row.amount_paid || row.balance || 0
       if (!row.amount_paid && gross > 0) row.amount_paid = Math.round(gross * 100) / 100
-      row.wht1 = calcWhtAmount(row.amount_paid, row.vat_flag, rate)
+      row.wht1 = calcWhtAmount(row.amount_paid, row.vat_flag, row.vat_rate, rate)
     }
     next[idx] = row
     onToggleAdvance(false)

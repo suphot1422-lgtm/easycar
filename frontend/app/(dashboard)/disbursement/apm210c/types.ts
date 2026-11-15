@@ -148,6 +148,7 @@ export interface Apm210DetailResponse {
   invoices: Array<{
     doc_code: string
     line_doc_code: string
+    rgs_seq?: number
     invoice_no: string
     po_no?: number
     seq_no: number

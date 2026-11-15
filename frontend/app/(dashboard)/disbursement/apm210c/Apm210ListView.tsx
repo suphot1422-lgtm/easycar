@@ -301,7 +301,7 @@ export function Apm210ListView({
                       </Badge>
                     </TableCell>
                     <TableCell className="text-center py-1.5 text-[11px]">
-                      {item.pv_type === "C" ? "ค่าใช้จ่าย" : "ค่าสินค้า"}
+                      {item.pv_type === "C" ? "จ่ายชำระหนี้" : "จ่ายเงินสด"}
                     </TableCell>
                     <TableCell className="text-center font-mono font-bold text-blue-700 dark:text-blue-400 py-1.5">
                       {formatDocNo6(item.payment_no)}
