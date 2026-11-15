@@ -4,334 +4,436 @@ import React from "react"
 import { Search, AlertCircle } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { Apm210Lookups, FormHeaderState, formatDocNo } from "./types"
+import { AS400DatePicker } from "@/components/ui/as400-date-picker"
+import { cn } from "@/lib/utils"
+import { Apm210Lookups, formatDocNo6, formatMoney } from "./types"
 
-interface HeaderCardProps {
-  header: FormHeaderState
-  lookups: Apm210Lookups
-  errorField: string | null
-  formError: string | null
-  onChange: (patch: Partial<FormHeaderState>) => void
-  onOpenLookup: (target: "branch" | "vendor" | "bank") => void
+export interface Apm210HeaderFormState {
+  pv_type: string
+  company_code: string
+  branch_code: string
+  payment_no: number
+  period: string
+  cash_receipt_no: string
+  payment_date: string
+  department: string
+  vendor_code: string
+  payee_name: string
+  address1: string
+  address2: string
+  credit_days: number
+  payment_type: string
+  amount: number
+  bank_code: string
+  payin_type: string
+  cheque_no: string
+  cheque_date: string
+  narrative: string
 }
 
+interface Props {
+  form: Apm210HeaderFormState
+  lookups: Apm210Lookups
+  isEditMode: boolean
+  nextVoucherNo: number
+  formError: string
+  errorField: string
+  onChange: (patch: Partial<Apm210HeaderFormState>) => void
+  onDateChange: (newDate: string) => void
+  onVendorBlur: () => void
+  onOpenLookup: (target: "vendor" | "bank") => void
+}
+
+const LOCKED_INPUT_CLS =
+  "text-red-700 dark:text-red-400 bg-slate-50 dark:bg-slate-800/80 font-bold opacity-100 [&:disabled]:opacity-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+
+const ERR_CLS =
+  "!bg-rose-50 dark:!bg-rose-950/50 !border-rose-400 dark:!border-rose-700 ring-1 ring-rose-300 dark:ring-rose-800 text-rose-700 dark:text-rose-300"
+
 export function Apm210HeaderCard({
-  header,
+  form,
   lookups,
-  errorField,
+  isEditMode,
+  nextVoucherNo,
   formError,
+  errorField,
   onChange,
+  onDateChange,
+  onVendorBlur,
   onOpenLookup,
-}: HeaderCardProps) {
-  const errCls = "!bg-rose-50 dark:!bg-rose-950/50 !border-rose-400 dark:!border-rose-700 ring-1 ring-rose-300 dark:ring-rose-800 text-rose-700 dark:text-rose-300"
-  const lockedCls = "bg-slate-100 dark:bg-slate-800/70 text-red-700 dark:text-red-400 font-semibold"
-  const branchOptions = lookups.branches.filter((b) => !b.company_code || b.company_code === header.company_code)
-  const isCheque = header.payment_type === "2" || header.payment_type === "3"
+}: Props) {
+  const [amountInput, setAmountInput] = React.useState<string>("")
+  const [editingAmt, setEditingAmt] = React.useState(false)
+  const isCash = form.payment_type === "1"
+
+  const displayedNo = form.payment_no
+    ? formatDocNo6(form.payment_no)
+    : nextVoucherNo
+      ? formatDocNo6(nextVoucherNo)
+      : ""
+
+  const addressText = [form.address1, form.address2].filter(Boolean).join(" ")
 
   return (
-    <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm overflow-hidden">
-      <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-800/50 px-4 py-2">
-        <span className="text-xs font-bold text-slate-800 dark:text-slate-100">
-          1. ข้อมูลหัวเอกสารใบจ่ายเงินสด
-        </span>
-        <span className="text-[11px] font-mono font-semibold text-blue-700 dark:text-blue-400">
-          {header.is_edit ? `แก้ไขเลขที่ ${formatDocNo(header.payment_no)}` : `เลขที่ถัดไป: ${formatDocNo(header.payment_no)}`}
-        </span>
-      </div>
-
-      <div className="p-3 space-y-2.5 text-xs">
-        {/* Row 1: SCRN00 fields (ประเภท, บริษัท, สาขา, งวดบัญชี) */}
-        <div className="grid grid-cols-12 gap-2 items-end">
-          <div className="col-span-6 md:col-span-3">
-            <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-0.5">
-              ประเภทใบกำกับ
+    <div className="px-3 sm:px-4 pt-2.5 pb-1 shrink-0">
+      <div className="bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 p-3 shadow-xs space-y-2">
+        {/* แถวที่ 1: ประเภทใบจ่าย, บริษัท, สาขา, เลขที่ใบจ่ายเงินสด, วันที่, งวด, ใบเสร็จ, แผนก */}
+        <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-12 gap-2">
+          <div className="md:col-span-2">
+            <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-0.5 block">
+              ประเภทใบจ่าย *
             </label>
             <select
-              value={header.pv_type}
-              disabled={header.is_edit}
+              value={form.pv_type}
+              disabled={isEditMode}
               onChange={(e) => onChange({ pv_type: e.target.value })}
-              className={`h-7 w-full rounded-md border border-slate-300 dark:border-slate-700 px-2 text-xs ${header.is_edit ? lockedCls : "bg-white dark:bg-slate-950"}`}
+              className={cn(
+                "h-7 w-full text-xs border border-slate-300 dark:border-slate-700 rounded-md px-2 py-0.5 font-medium",
+                isEditMode ? LOCKED_INPUT_CLS : "bg-white dark:bg-slate-900"
+              )}
             >
-              <option value="S">จ่ายสด / ค่าใช้จ่าย</option>
-              <option value="C">จ่ายเจ้าหนี้การค้า</option>
+              <option value="S">ค่าสินค้า</option>
+              <option value="C">ค่าใช้จ่าย</option>
             </select>
           </div>
 
-          <div className="col-span-6 md:col-span-3">
-            <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-0.5">
+          <div className="md:col-span-2">
+            <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-0.5 block">
               บริษัท *
             </label>
             <select
-              value={header.company_code}
-              disabled={header.is_edit}
-              onChange={(e) => {
-                const cmp = lookups.companies.find((c) => c.code === e.target.value)
-                onChange({ company_code: e.target.value, company_name: cmp?.name || "" })
-              }}
-              className={`h-7 w-full rounded-md border border-slate-300 dark:border-slate-700 px-2 text-xs ${header.is_edit ? lockedCls : "bg-white dark:bg-slate-950"}`}
+              value={form.company_code}
+              disabled={isEditMode}
+              onChange={(e) => onChange({ company_code: e.target.value })}
+              className={cn(
+                "h-7 w-full text-xs border border-slate-300 dark:border-slate-700 rounded-md px-2 py-0.5 font-medium",
+                isEditMode ? LOCKED_INPUT_CLS : "bg-white dark:bg-slate-900"
+              )}
             >
               {lookups.companies.map((c) => (
                 <option key={c.code} value={c.code}>
-                  {c.code} - {c.name}
+                  {c.code} — {c.name}
                 </option>
               ))}
             </select>
           </div>
 
-          <div className="col-span-6 md:col-span-4">
-            <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-0.5">
+          <div className="md:col-span-2">
+            <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-0.5 block">
               สาขา *
             </label>
-            <div className="flex gap-1">
-              <select
-                value={header.branch_code}
-                disabled={header.is_edit}
-                onChange={(e) => {
-                  const br = branchOptions.find((b) => b.code === e.target.value)
-                  onChange({ branch_code: e.target.value, branch_name: br?.name || "" })
-                }}
-                className={`h-7 flex-1 rounded-md border border-slate-300 dark:border-slate-700 px-2 text-xs ${header.is_edit ? lockedCls : "bg-white dark:bg-slate-950"}`}
-              >
-                {branchOptions.map((b) => (
-                  <option key={`${b.company_code}-${b.code}`} value={b.code}>
-                    {b.code} - {b.name}
-                  </option>
-                ))}
-              </select>
-              {!header.is_edit && (
-                <Button type="button" variant="outline" size="sm" onClick={() => onOpenLookup("branch")} className="h-7 px-2 text-[11px]">
-                  <Search className="h-3 w-3" />
-                </Button>
+            <select
+              value={form.branch_code}
+              disabled={isEditMode}
+              onChange={(e) => onChange({ branch_code: e.target.value })}
+              className={cn(
+                "h-7 w-full text-xs border border-slate-300 dark:border-slate-700 rounded-md px-2 py-0.5 font-medium",
+                isEditMode ? LOCKED_INPUT_CLS : "bg-white dark:bg-slate-900"
               )}
-            </div>
+            >
+              {lookups.branches.map((b) => (
+                <option key={b.code} value={b.code}>
+                  {b.code} — {b.name}
+                </option>
+              ))}
+            </select>
           </div>
 
-          <div className="col-span-6 md:col-span-2">
-            <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-0.5">
-              งวดบัญชี (ดดปป) *
+          <div className="md:col-span-2">
+            <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-0.5 block flex items-center justify-between">
+              <span>เลขที่ใบจ่ายเงินสด</span>
+              <span className="text-[10px] text-blue-600 font-normal">
+                {isEditMode ? "เอกสารเดิม" : "รันอัตโนมัติ"}
+              </span>
             </label>
             <Input
-              value={header.period}
-              readOnly={header.is_edit}
-              onChange={(e) => onChange({ period: e.target.value })}
-              className={`h-7 text-xs font-mono text-center ${header.is_edit ? lockedCls : ""} ${errorField === "period" ? errCls : ""}`}
-            />
-          </div>
-        </div>
-
-        {/* Row 2: Voucher No, Cash Receipt No, Date, Department */}
-        <div className="grid grid-cols-12 gap-2 items-end">
-          <div className="col-span-6 md:col-span-3">
-            <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-0.5">
-              เลขที่ใบจ่ายเงินสด
-            </label>
-            <Input
-              value={header.payment_no > 0 ? String(header.payment_no).padStart(6, "0") : "000000"}
-              readOnly
-              className={`h-7 text-xs font-mono ${lockedCls}`}
+              value={displayedNo}
+              disabled
+              className={cn("h-7 text-xs font-mono text-center", LOCKED_INPUT_CLS)}
             />
           </div>
 
-          <div className="col-span-6 md:col-span-3">
-            <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-0.5">
-              เลขที่ใบเสร็จรับเงิน
-            </label>
-            <Input
-              value={header.cash_receipt_no}
-              onChange={(e) => onChange({ cash_receipt_no: e.target.value })}
-              maxLength={15}
-              className="h-7 text-xs font-mono"
-            />
-          </div>
-
-          <div className="col-span-6 md:col-span-3">
-            <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-0.5">
+          <div className="md:col-span-2">
+            <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-0.5 block">
               วันที่ใบจ่ายเงินสด *
             </label>
-            <Input
-              value={header.payment_date}
-              onChange={(e) => onChange({ payment_date: e.target.value })}
-              className={`h-7 text-xs font-mono text-center ${errorField === "payment_date" ? errCls : ""}`}
+            <AS400DatePicker
+              value={form.payment_date}
+              disabled={isEditMode}
+              onChange={(val) => onDateChange(val)}
             />
           </div>
 
-          <div className="col-span-6 md:col-span-3">
-            <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-0.5">
-              แผนก *
+          <div className="md:col-span-1">
+            <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-0.5 block">
+              งวดบัญชี
+            </label>
+            <Input
+              value={form.period}
+              disabled
+              className={cn("h-7 text-xs font-mono text-center", LOCKED_INPUT_CLS)}
+            />
+          </div>
+
+          <div className="md:col-span-1">
+            <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-0.5 block">
+              แผนก
             </label>
             <select
-              value={header.department}
+              value={form.department}
               onChange={(e) => onChange({ department: e.target.value })}
-              className="h-7 w-full rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-2 text-xs"
+              className="h-7 w-full text-xs border border-slate-300 dark:border-slate-700 rounded-md bg-white dark:bg-slate-900 px-1.5 py-0.5 font-medium"
             >
               {lookups.departments.map((d) => (
                 <option key={d.code} value={d.code}>
-                  {d.code} - {d.name}
+                  {d.code} — {d.name}
                 </option>
               ))}
             </select>
           </div>
         </div>
 
-        {/* Row 3: Vendor Code + Name + Address */}
-        <div className="grid grid-cols-12 gap-2 items-end">
-          <div className="col-span-4 md:col-span-3">
-            <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-0.5">
-              รหัสผู้จำหน่าย / ผู้รับเงิน *
+        {/* แถวที่ 2: ผู้จำหน่าย / ผู้รับเงิน, ชื่อ, ที่อยู่, เลขที่ใบเสร็จรับเงินอ้างอิง */}
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-2">
+          <div className="md:col-span-5">
+            <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-0.5 block">
+              ผู้จำหน่าย / ผู้รับเงิน *
             </label>
-            <div className="flex gap-1">
+            <div className="flex items-center gap-1.5">
               <Input
-                value={header.vendor_code}
+                value={form.vendor_code}
+                disabled={isEditMode}
+                maxLength={5}
+                onFocus={(e) => e.currentTarget.select()}
                 onChange={(e) => {
-                  const v = lookups.vendors.find((x) => x.code === e.target.value.trim())
+                  const val = e.target.value.toUpperCase()
+                  const v = lookups.vendors.find((x) => x.code.toUpperCase() === val.trim())
                   onChange({
-                    vendor_code: e.target.value,
+                    vendor_code: val,
                     payee_name: v?.name || "",
-                    vendor_addr1: v?.addr1 || "",
-                    vendor_addr2: v?.addr2 || "",
+                    address1: v?.addr1 || "",
+                    address2: [v?.addr2, v?.addr3].filter(Boolean).join(" "),
+                    credit_days: v?.credit_days || 0,
                   })
                 }}
-                className={`h-7 text-xs font-mono ${errorField === "vendor_code" ? errCls : ""}`}
+                onBlur={onVendorBlur}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault()
+                    onVendorBlur()
+                  } else if (e.key === "F2" || e.key === "F4") {
+                    e.preventDefault()
+                    if (!isEditMode) onOpenLookup("vendor")
+                  }
+                }}
+                className={cn(
+                  "h-7 w-24 text-xs font-mono font-bold",
+                  isEditMode && LOCKED_INPUT_CLS,
+                  errorField === "vendor_code" && ERR_CLS
+                )}
               />
-              <Button type="button" variant="outline" size="sm" onClick={() => onOpenLookup("vendor")} className="h-7 px-2 text-[11px]">
-                <Search className="h-3 w-3 mr-1" /> ค้นหา
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={isEditMode}
+                onClick={() => onOpenLookup("vendor")}
+                className="h-7 px-2.5 text-xs text-blue-600 border-blue-200 hover:bg-blue-50 dark:hover:bg-blue-950/40 gap-1 font-medium shrink-0"
+              >
+                <Search className="h-3 w-3" />
+                <span>ค้นหา</span>
               </Button>
+              <Input
+                value={form.payee_name}
+                disabled
+                className={cn("h-7 flex-1 text-xs", LOCKED_INPUT_CLS)}
+              />
             </div>
           </div>
 
-          <div className="col-span-8 md:col-span-5">
-            <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-0.5">
-              ชื่อผู้จำหน่าย / ผู้รับเงิน
-            </label>
-            <Input value={header.payee_name} readOnly className={`h-7 text-xs ${lockedCls}`} />
-          </div>
-
-          <div className="col-span-12 md:col-span-4">
-            <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-0.5">
+          <div className="md:col-span-4">
+            <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-0.5 block">
               ที่อยู่ผู้รับเงิน
             </label>
             <Input
-              value={[header.vendor_addr1, header.vendor_addr2].filter(Boolean).join(" ")}
-              readOnly
-              className={`h-7 text-xs ${lockedCls}`}
+              value={addressText}
+              disabled
+              className={cn("h-7 text-xs", LOCKED_INPUT_CLS)}
+            />
+          </div>
+
+          <div className="md:col-span-3">
+            <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-0.5 block">
+              เลขที่ใบเสร็จรับเงิน / อ้างอิง
+            </label>
+            <Input
+              value={form.cash_receipt_no}
+              maxLength={15}
+              onFocus={(e) => e.currentTarget.select()}
+              onChange={(e) => onChange({ cash_receipt_no: e.target.value })}
+              className="h-7 text-xs font-mono"
             />
           </div>
         </div>
 
-        {/* Row 4: Payment Type, Amount, Bank, Payin Type, Cheque No, Cheque Date */}
-        <div className="grid grid-cols-12 gap-2 items-end">
-          <div className="col-span-6 md:col-span-2">
-            <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-0.5">
+        {/* แถวที่ 3: ประเภทการจ่าย, จำนวนเงินจ่าย, รหัสธนาคาร/เงินสด, ชนิดการโอน/นำฝาก, เลขที่เช็ค, วันที่เช็ค */}
+        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-12 gap-2">
+          <div className="md:col-span-2">
+            <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-0.5 block">
               ประเภทการจ่าย *
             </label>
             <select
-              value={header.payment_type}
-              onChange={(e) => onChange({ payment_type: e.target.value })}
-              className="h-7 w-full rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-2 text-xs"
+              value={form.payment_type}
+              onChange={(e) => {
+                const pt = e.target.value
+                onChange({
+                  payment_type: pt,
+                  bank_code: pt === "1" ? "000" : form.bank_code === "000" ? lookups.banks.find((b) => b.code !== "000")?.code || "" : form.bank_code,
+                  payin_type: pt === "1" ? "" : form.payin_type || "L",
+                  cheque_no: pt === "1" ? "" : form.cheque_no,
+                  cheque_date: pt === "1" ? "" : form.cheque_date || form.payment_date,
+                })
+              }}
+              className="h-7 w-full text-xs border border-slate-300 dark:border-slate-700 rounded-md bg-white dark:bg-slate-900 px-2 py-0.5 font-medium"
             >
-              <option value="1">1 - เงินสด</option>
-              <option value="2">2 - เช็ค</option>
-              <option value="3">3 - เช็คลงวันที่ล่วงหน้า</option>
-              <option value="4">4 - โอนเงิน</option>
+              <option value="1">1 — เงินสด</option>
+              <option value="2">2 — ดร๊าฟ</option>
+              <option value="3">3 — เช็ค</option>
+              <option value="4">4 — อื่นๆ / โอนเงิน</option>
             </select>
           </div>
 
-          <div className="col-span-6 md:col-span-2">
-            <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-0.5">
+          <div className="md:col-span-2">
+            <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-0.5 block">
               จำนวนเงินจ่าย *
             </label>
             <Input
-              type="number"
-              step="0.01"
-              value={header.amount || ""}
-              onFocus={(e) => e.currentTarget.select()}
-              onChange={(e) => onChange({ amount: Number(e.target.value || 0) })}
-              className={`h-7 text-xs font-mono text-right font-bold ${errorField === "amount" ? errCls : ""}`}
+              type="text"
+              value={editingAmt ? amountInput : formatMoney(form.amount)}
+              onFocus={(e) => {
+                setEditingAmt(true)
+                setAmountInput(form.amount ? String(form.amount) : "0")
+                requestAnimationFrame(() => e.currentTarget.select())
+              }}
+              onChange={(e) => {
+                const raw = e.target.value.replace(/[^0-9.]/g, "")
+                setAmountInput(raw)
+                const num = parseFloat(raw)
+                if (!Number.isNaN(num)) onChange({ amount: num })
+              }}
+              onBlur={() => {
+                setEditingAmt(false)
+                const num = parseFloat(amountInput.replace(/,/g, "")) || 0
+                onChange({ amount: Math.round(num * 100) / 100 })
+              }}
+              className={cn(
+                "h-7 text-xs text-right font-mono font-bold text-blue-700 dark:text-blue-300",
+                errorField === "amount" && ERR_CLS
+              )}
             />
           </div>
 
-          <div className="col-span-6 md:col-span-3">
-            <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-0.5">
-              รหัสธนาคาร / เงินสด
+          <div className="md:col-span-3">
+            <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-0.5 block">
+              รหัสธนาคาร / เงินสด *
             </label>
-            <div className="flex gap-1">
+            <div className="flex items-center gap-1">
               <select
-                value={header.bank_code}
-                onChange={(e) => {
-                  const bk = lookups.banks.find((b) => b.code === e.target.value)
-                  onChange({ bank_code: e.target.value, bank_name: bk?.name || "" })
-                }}
-                className="h-7 flex-1 rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-2 text-xs"
+                value={form.bank_code}
+                onChange={(e) => onChange({ bank_code: e.target.value })}
+                className={cn(
+                  "h-7 flex-1 text-xs border border-slate-300 dark:border-slate-700 rounded-md bg-white dark:bg-slate-900 px-2 py-0.5 font-medium",
+                  errorField === "bank_code" && ERR_CLS
+                )}
               >
                 {lookups.banks.map((b) => (
                   <option key={b.code} value={b.code}>
-                    {b.code} - {b.name}
+                    {b.code} — {b.name}
                   </option>
                 ))}
               </select>
-              <Button type="button" variant="outline" size="sm" onClick={() => onOpenLookup("bank")} className="h-7 px-2 text-[11px]">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => onOpenLookup("bank")}
+                className="h-7 px-2 text-blue-600 border-blue-200 hover:bg-blue-50 shrink-0"
+              >
                 <Search className="h-3 w-3" />
               </Button>
             </div>
           </div>
 
-          <div className="col-span-6 md:col-span-1">
-            <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-0.5">
-              ชนิดเช็ค
+          <div className="md:col-span-2">
+            <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-0.5 block">
+              ชนิดการนำฝาก
             </label>
             <select
-              value={header.payin_type}
-              disabled={!isCheque}
+              value={form.payin_type}
+              disabled={isCash}
               onChange={(e) => onChange({ payin_type: e.target.value })}
-              className={`h-7 w-full rounded-md border border-slate-300 dark:border-slate-700 px-1 text-xs ${!isCheque ? lockedCls : "bg-white dark:bg-slate-950"}`}
+              className={cn(
+                "h-7 w-full text-xs border border-slate-300 dark:border-slate-700 rounded-md px-2 py-0.5 font-medium",
+                isCash ? LOCKED_INPUT_CLS : "bg-white dark:bg-slate-900",
+                errorField === "payin_type" && ERR_CLS
+              )}
             >
-              <option value="">-</option>
-              <option value="L">L - ขีดคร่อม</option>
-              <option value="U">U - ไม่ขีดคร่อม</option>
+              <option value="">ไม่ระบุ</option>
+              <option value="L">L — โอนในเขต / ขีดคร่อม</option>
+              <option value="U">U — โอนข้ามเขต / ไม่ขีดคร่อม</option>
             </select>
           </div>
 
-          <div className="col-span-6 md:col-span-2">
-            <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-0.5">
+          <div className="md:col-span-1.5 col-span-1">
+            <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-0.5 block">
               เลขที่เช็ค
             </label>
             <Input
-              value={header.cheque_no}
-              readOnly={!isCheque}
+              value={form.cheque_no}
+              disabled={isCash}
+              maxLength={15}
+              onFocus={(e) => e.currentTarget.select()}
               onChange={(e) => onChange({ cheque_no: e.target.value })}
-              className={`h-7 text-xs font-mono ${!isCheque ? lockedCls : ""}`}
+              className={cn(
+                "h-7 text-xs font-mono",
+                isCash ? LOCKED_INPUT_CLS : "",
+                errorField === "cheque_no" && ERR_CLS
+              )}
             />
           </div>
 
-          <div className="col-span-6 md:col-span-2">
-            <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-0.5">
+          <div className="md:col-span-1.5 col-span-1">
+            <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-0.5 block">
               วันที่เช็ค
             </label>
-            <Input
-              value={header.cheque_date}
-              readOnly={!isCheque}
-              onChange={(e) => onChange({ cheque_date: e.target.value })}
-              className={`h-7 text-xs font-mono text-center ${!isCheque ? lockedCls : ""}`}
+            <AS400DatePicker
+              value={form.cheque_date}
+              disabled={isCash}
+              onChange={(val) => onChange({ cheque_date: val })}
+              className={cn(isCash ? LOCKED_INPUT_CLS : "", errorField === "cheque_date" ? ERR_CLS : "")}
             />
           </div>
         </div>
 
-        {/* Row 5: Narrative */}
-        <div>
-          <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-0.5">
-            คำอธิบายรายการบัญชีแยกประเภท
-          </label>
-          <Input
-            value={header.narrative}
-            maxLength={60}
-            onChange={(e) => onChange({ narrative: e.target.value })}
-            className="h-7 text-xs"
-          />
+        {/* แถวที่ 4: คำอธิบายรายการบัญชี */}
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-2">
+          <div className="md:col-span-12">
+            <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-0.5 block">
+              คำอธิบายรายการบัญชี
+            </label>
+            <Input
+              value={form.narrative}
+              maxLength={60}
+              onFocus={(e) => e.currentTarget.select()}
+              onChange={(e) => onChange({ narrative: e.target.value })}
+              className="h-7 text-xs"
+            />
+          </div>
         </div>
 
-        {/* Inline Soft-Red Alert Banner */}
+        {/* แถบแจ้งเตือนข้อผิดพลาดภายในหน้าจอ */}
         {formError && (
-          <div className="mt-1.5 rounded border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/50 px-3 py-1.5 text-xs text-rose-700 dark:text-rose-300 font-semibold flex items-center gap-2">
+          <div className="rounded border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/50 px-3 py-1.5 text-xs text-rose-700 dark:text-rose-300 font-semibold flex items-center gap-2">
             <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
             <span>{formError}</span>
           </div>
@@ -340,4 +442,3 @@ export function Apm210HeaderCard({
     </div>
   )
 }
-

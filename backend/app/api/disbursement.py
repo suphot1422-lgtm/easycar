@@ -22,10 +22,11 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 from app.database import get_db
 from app.services.document_number import get_next_biknb1_doc_no, parse_date_to_year_month
-from app.api import apm210_service
+from app.api import apm210_service, apm210_helpers
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
+router.include_router(apm210_helpers.apm210_helper_router)
 router.include_router(apm210_service.apm210_router)
 
 

@@ -1,10 +1,21 @@
 "use client"
 
 import React, { useState } from "react"
-import { Plus, Search, Trash2, FileText, X } from "lucide-react"
+import { Plus, Search, Trash2, FileText, CheckCircle2, AlertTriangle } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { Apm210Lookups, GlEntryLine, VatLinkData, formatMoney } from "./types"
+import { Badge } from "@/components/ui/badge"
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table"
+import { cn } from "@/lib/utils"
+import { Apm210Lookups, GlEntryLine, LookupOption, VatLinkData, formatMoney } from "./types"
+import { Apm210VatModal } from "./Apm210VatModal"
 
 interface GlStepProps {
   glEntries: GlEntryLine[]
@@ -13,8 +24,49 @@ interface GlStepProps {
   defaultNarrative: string
   defaultVendor: string
   defaultDate: string
+  glSearchText: string
   onChangeEntries: (entries: GlEntryLine[]) => void
-  onOpenAccountLookup: (rowIdx: number) => void
+  onRequestLookup: (
+    title: string,
+    items: LookupOption[],
+    onPick: (item: LookupOption) => void,
+    asyncSearchUrl?: string
+  ) => void
+}
+
+function GlAmountCell({
+  value,
+  onCommit,
+}: {
+  value: number
+  onCommit: (v: number) => void
+}) {
+  const [editing, setEditing] = useState(false)
+  const [draft, setDraft] = useState("")
+
+  return (
+    <Input
+      type="text"
+      value={editing ? draft : value > 0 ? formatMoney(value) : ""}
+      onFocus={(e) => {
+        setEditing(true)
+        setDraft(value > 0 ? String(value) : "0")
+        requestAnimationFrame(() => e.currentTarget.select())
+      }}
+      onChange={(e) => {
+        const raw = e.target.value.replace(/[^0-9.]/g, "")
+        setDraft(raw)
+        const n = parseFloat(raw)
+        if (!Number.isNaN(n)) onCommit(n)
+      }}
+      onBlur={() => {
+        setEditing(false)
+        const n = parseFloat(draft.replace(/,/g, "")) || 0
+        onCommit(Math.round(n * 100) / 100)
+      }}
+      className="h-7 text-xs text-right font-mono font-bold px-2 w-full bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+    />
+  )
 }
 
 export function Apm210GlStep({
@@ -24,8 +76,9 @@ export function Apm210GlStep({
   defaultNarrative,
   defaultVendor,
   defaultDate,
+  glSearchText,
   onChangeEntries,
-  onOpenAccountLookup,
+  onRequestLookup,
 }: GlStepProps) {
   const [vatRowIdx, setVatRowIdx] = useState<number | null>(null)
   const [vatDraft, setVatDraft] = useState<VatLinkData | null>(null)
@@ -33,6 +86,7 @@ export function Apm210GlStep({
   const totalDr = glEntries.reduce((s, g) => s + Number(g.debit_amount || 0), 0)
   const totalCr = glEntries.reduce((s, g) => s + Number(g.credit_amount || 0), 0)
   const diff = Math.round((totalDr - totalCr) * 100) / 100
+  const isBalanced = Math.abs(diff) < 0.01
 
   const updateRow = (idx: number, patch: Partial<GlEntryLine>) => {
     const next = [...glEntries]
@@ -40,247 +94,273 @@ export function Apm210GlStep({
     onChangeEntries(next)
   }
 
-  const addRow = () => {
-    onChangeEntries([
-      ...glEntries,
-      {
-        seq_no: glEntries.length + 1,
-        prefix_code: defaultPrefix,
-        account_code: "",
-        account_name: "",
-        cheque_no: "",
-        debit_amount: 0,
-        credit_amount: 0,
-        status: "A",
-        narrative: defaultNarrative,
-        link_flag: "N",
-      },
-    ])
-  }
-
   const removeRow = (idx: number) => {
-    onChangeEntries(glEntries.filter((_, i) => i !== idx).map((g, i) => ({ ...g, seq_no: i + 1 })))
+    onChangeEntries(
+      glEntries.filter((_, i) => i !== idx).map((g, i) => ({ ...g, seq_no: i + 1 }))
+    )
   }
 
-  const openVatModal = (idx: number) => {
+  const openVatModal = (idx: number, flagOverride?: string) => {
     const row = glEntries[idx]
+    const flag = flagOverride || row.link_flag || "1"
     const amt = row.debit_amount > 0 ? row.debit_amount : row.credit_amount
+    const brn = (row.prefix_code || defaultPrefix).slice(0, 2) || "00"
+    const dep = (row.prefix_code || defaultPrefix).slice(2, 4) || "00"
+    const vatTypeCode = flag === "2" ? "7" : "1"
+    const vt = lookups.vat_types.find((v) => v.code === vatTypeCode)
+    const pct = vt?.rate ?? 7
     setVatRowIdx(idx)
     setVatDraft(
       row.vat_link || {
         action_type: "A",
         record_type: "1",
-        branch_code: defaultPrefix.slice(0, 2) || "00",
-        department: defaultPrefix.slice(2, 4) || "00",
+        branch_code: brn,
+        department: dep,
         tax_invoice_no: "",
         tax_invoice_date: defaultDate,
         vendor_code: defaultVendor,
         account_code: row.account_code,
         serial_no: "",
         currency_code: "BHT",
-        currency_rate: 1,
+        currency_rate: 1.0,
         currency_amount: amt,
         amount_bht: amt,
         vat_flag: "Y",
-        vat_amount: Math.round(amt * (lookups.vat_rate || 7)) / 100,
-        vat_type: "1",
+        vat_type: vatTypeCode,
+        vat_percent: pct,
+        vat_amount: Math.round(amt * (pct / 100) * 100) / 100,
       }
     )
   }
 
-  const saveVatModal = () => {
-    if (vatRowIdx === null || !vatDraft) return
-    updateRow(vatRowIdx, { link_flag: "1", vat_link: vatDraft })
-    setVatRowIdx(null)
-    setVatDraft(null)
-  }
+  const q = glSearchText.trim().toLowerCase()
+  const displayed = q
+    ? glEntries
+        .map((g, idx) => ({ g, idx }))
+        .filter(
+          ({ g }) =>
+            (g.account_code || "").toLowerCase().includes(q) ||
+            (g.account_name || "").toLowerCase().includes(q) ||
+            (g.narrative || "").toLowerCase().includes(q)
+        )
+    : glEntries.map((g, idx) => ({ g, idx }))
 
   return (
-    <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm overflow-hidden">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-800/50 px-4 py-2">
-        <span className="text-xs font-bold text-slate-800 dark:text-slate-100">
-          3. รายการลงบัญชีแยกประเภท และเชื่อมโยงใบกำกับภาษีซื้อ
-        </span>
-        <Button type="button" variant="outline" size="sm" onClick={addRow} className="h-7 text-xs">
-          <Plus className="h-3.5 w-3.5 mr-1" /> เพิ่มบรรทัดบัญชี
-        </Button>
-      </div>
+    <div className="flex-1 min-h-0 flex flex-col">
+      <div className="flex-1 min-h-0 overflow-auto bg-card shadow-inner">
+        <Table>
+          <TableHeader className="sticky top-0 z-10 bg-slate-100 dark:bg-slate-800 border-b border-slate-300 dark:border-slate-700 shadow-xs">
+            <TableRow className="text-[11px] text-slate-700 dark:text-slate-300 font-semibold divide-x divide-slate-200 dark:divide-slate-700 bg-slate-100 dark:bg-slate-800">
+              <TableHead className="w-10 text-center px-1 py-1.5">ลำดับ</TableHead>
+              <TableHead className="w-24 text-center px-1.5 py-1.5">สาขา/แผนก</TableHead>
+              <TableHead className="w-40 text-center px-1.5 py-1.5">รหัสผังบัญชี</TableHead>
+              <TableHead className="min-w-[200px] text-left px-2 py-1.5">ชื่อบัญชี / คำอธิบายรายการ</TableHead>
+              <TableHead className="w-24 text-center px-1.5 py-1.5">เลขที่เช็ค</TableHead>
+              <TableHead className="w-28 text-right px-2 py-1.5 font-bold">เดบิต (บาท)</TableHead>
+              <TableHead className="w-28 text-right px-2 py-1.5 font-bold">เครดิต (บาท)</TableHead>
+              <TableHead className="w-36 text-center px-1.5 py-1.5">เชื่อมโยงภาษี</TableHead>
+              <TableHead className="w-16 text-center px-1 py-1.5">สถานะ</TableHead>
+              <TableHead className="w-10 text-center px-1 py-1.5">ลบ</TableHead>
+            </TableRow>
+          </TableHeader>
 
-      <div className="p-3 space-y-3 text-xs">
-        <div className="overflow-x-auto rounded-lg border border-slate-200 dark:border-slate-800">
-          <table className="w-full text-[11px]">
-            <thead className="bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
-              <tr>
-                <th className="px-2 py-1.5 text-center w-10">ลำดับ</th>
-                <th className="px-2 py-1.5 text-left w-20">สาขา/แผนก</th>
-                <th className="px-2 py-1.5 text-left w-36">รหัสบัญชี *</th>
-                <th className="px-2 py-1.5 text-left">ชื่อบัญชี / คำอธิบาย</th>
-                <th className="px-2 py-1.5 text-left w-24">เลขที่เช็ค</th>
-                <th className="px-2 py-1.5 text-right w-28">เดบิต</th>
-                <th className="px-2 py-1.5 text-right w-28">เครดิต</th>
-                <th className="px-2 py-1.5 text-center w-20">ภาษีซื้อ</th>
-                <th className="px-2 py-1.5 text-center w-10">ลบ</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-              {glEntries.map((g, idx) => (
-                <tr key={`gl-${idx}`}>
-                  <td className="px-2 py-1 text-center font-mono">{idx + 1}</td>
-                  <td className="px-2 py-1">
+          <TableBody className="text-xs divide-y divide-slate-100 dark:divide-slate-800 font-mono">
+            {displayed.length === 0 ? (
+              <TableRow>
+                <TableCell colSpan={10} className="text-center py-10 text-slate-400 font-sans">
+                  {glEntries.length === 0 ? "ยังไม่มีรายการลงบัญชี" : "ไม่พบรายการตามคำค้นหา"}
+                </TableCell>
+              </TableRow>
+            ) : (
+              displayed.map(({ g, idx }) => (
+                <TableRow
+                  key={idx}
+                  className="divide-x divide-slate-100 dark:divide-slate-800/60 hover:bg-slate-50/70"
+                >
+                  <TableCell className="text-center py-1 px-1 text-slate-500 text-[11px]">
+                    {idx + 1}
+                  </TableCell>
+                  <TableCell className="text-center px-1 py-1">
                     <Input
                       value={g.prefix_code}
                       maxLength={6}
+                      onFocus={(e) => e.currentTarget.select()}
                       onChange={(e) => updateRow(idx, { prefix_code: e.target.value })}
-                      className="h-6 text-[11px] font-mono"
+                      className="h-7 text-xs font-mono font-semibold text-center px-1 w-full bg-white dark:bg-slate-800"
                     />
-                  </td>
-                  <td className="px-2 py-1">
-                    <div className="flex gap-1">
+                  </TableCell>
+                  <TableCell className="text-center px-1 py-1">
+                    <div className="relative flex items-center">
                       <Input
                         value={g.account_code}
+                        maxLength={12}
+                        onFocus={(e) => e.currentTarget.select()}
                         onChange={(e) => {
-                          const found = lookups.accounts.find((a) => a.code === e.target.value.trim())
-                          updateRow(idx, { account_code: e.target.value, account_name: found?.name || g.account_name })
+                          const code = e.target.value
+                          const acc = lookups.accounts.find((a) => a.code === code.trim())
+                          updateRow(idx, {
+                            account_code: code,
+                            account_name: acc?.name || g.account_name,
+                          })
                         }}
-                        className="h-6 text-[11px] font-mono"
+                        onKeyDown={(e) => {
+                          if (e.key === "F2" || e.key === "F4") {
+                            e.preventDefault()
+                            onRequestLookup("ค้นหารหัสผังบัญชี", lookups.accounts, (item) =>
+                              updateRow(idx, { account_code: item.code, account_name: item.name })
+                            )
+                          }
+                        }}
+                        className="h-7 text-xs font-mono font-bold text-center pr-7 w-full bg-white dark:bg-slate-800 text-blue-700 dark:text-blue-400"
                       />
-                      <Button type="button" variant="outline" size="sm" onClick={() => onOpenAccountLookup(idx)} className="h-6 px-1.5">
-                        <Search className="h-3 w-3" />
-                      </Button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onRequestLookup("ค้นหารหัสผังบัญชี", lookups.accounts, (item) =>
+                            updateRow(idx, { account_code: item.code, account_name: item.name })
+                          )
+                        }
+                        className="absolute right-1 text-blue-600 hover:text-blue-800 p-0.5 rounded cursor-pointer"
+                      >
+                        <Search className="w-3.5 h-3.5" />
+                      </button>
                     </div>
-                  </td>
-                  <td className="px-2 py-1">
+                  </TableCell>
+                  <TableCell className="text-left px-1.5 py-1 font-sans">
                     <Input
-                      value={g.account_name}
-                      readOnly
-                      className="h-6 text-[11px] bg-slate-50 dark:bg-slate-800/60 text-red-700 dark:text-red-400"
+                      value={g.narrative || g.account_name}
+                      onFocus={(e) => e.currentTarget.select()}
+                      onChange={(e) => updateRow(idx, { narrative: e.target.value })}
+                      className="h-7 text-xs w-full bg-white dark:bg-slate-800 font-sans"
                     />
-                  </td>
-                  <td className="px-2 py-1">
+                  </TableCell>
+                  <TableCell className="text-center px-1 py-1">
                     <Input
-                      value={g.cheque_no}
+                      value={g.cheque_no || ""}
+                      onFocus={(e) => e.currentTarget.select()}
                       onChange={(e) => updateRow(idx, { cheque_no: e.target.value })}
-                      className="h-6 text-[11px] font-mono"
+                      className="h-7 text-xs font-mono text-center w-full bg-white dark:bg-slate-800"
                     />
-                  </td>
-                  <td className="px-2 py-1">
-                    <Input
-                      type="number"
-                      step="0.01"
-                      value={g.debit_amount || ""}
-                      onFocus={(e) => e.currentTarget.select()}
-                      onChange={(e) => updateRow(idx, { debit_amount: Number(e.target.value || 0), credit_amount: 0 })}
-                      className="h-6 text-[11px] font-mono text-right"
+                  </TableCell>
+                  <TableCell className="px-1 py-1">
+                    <GlAmountCell
+                      value={Number(g.debit_amount || 0)}
+                      onCommit={(v) =>
+                        updateRow(idx, { debit_amount: v, credit_amount: v > 0 ? 0 : g.credit_amount })
+                      }
                     />
-                  </td>
-                  <td className="px-2 py-1">
-                    <Input
-                      type="number"
-                      step="0.01"
-                      value={g.credit_amount || ""}
-                      onFocus={(e) => e.currentTarget.select()}
-                      onChange={(e) => updateRow(idx, { credit_amount: Number(e.target.value || 0), debit_amount: 0 })}
-                      className="h-6 text-[11px] font-mono text-right"
+                  </TableCell>
+                  <TableCell className="px-1 py-1">
+                    <GlAmountCell
+                      value={Number(g.credit_amount || 0)}
+                      onCommit={(v) =>
+                        updateRow(idx, { credit_amount: v, debit_amount: v > 0 ? 0 : g.debit_amount })
+                      }
                     />
-                  </td>
-                  <td className="px-2 py-1 text-center">
+                  </TableCell>
+                  <TableCell className="px-1 py-1 font-sans">
+                    <div className="flex items-center gap-1">
+                      <select
+                        value={g.link_flag || "N"}
+                        onChange={(e) => {
+                          const fl = e.target.value
+                          updateRow(idx, {
+                            link_flag: fl,
+                            vat_link: fl === "N" ? null : g.vat_link,
+                          })
+                          if (fl !== "N") openVatModal(idx, fl)
+                        }}
+                        className="h-7 text-[11px] border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-800 px-1 flex-1"
+                      >
+                        <option value="N">ไม่เชื่อมโยง</option>
+                        <option value="1">ภาษีซื้อ</option>
+                        <option value="2">ภาษีขาย</option>
+                      </select>
+                      {(g.link_flag === "1" || g.link_flag === "2") && (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          onClick={() => openVatModal(idx)}
+                          className={cn(
+                            "h-7 px-1.5 text-[11px] shrink-0",
+                            g.vat_link?.tax_invoice_no
+                              ? "border-emerald-300 text-emerald-700 bg-emerald-50"
+                              : "border-amber-300 text-amber-700 bg-amber-50"
+                          )}
+                        >
+                          <FileText className="w-3 h-3" />
+                        </Button>
+                      )}
+                    </div>
+                  </TableCell>
+                  <TableCell className="text-center px-1 py-1 font-sans">
+                    <Badge
+                      variant="outline"
+                      className="bg-emerald-50 text-emerald-700 border-emerald-300 dark:bg-emerald-950/40 dark:text-emerald-400 text-[10px]"
+                    >
+                      ปกติ
+                    </Badge>
+                  </TableCell>
+                  <TableCell className="text-center px-0.5 py-1">
                     <Button
                       type="button"
+                      variant="ghost"
                       size="sm"
-                      variant={g.link_flag === "1" ? "default" : "outline"}
-                      onClick={() => openVatModal(idx)}
-                      className="h-6 px-2 text-[10px]"
+                      onClick={() => removeRow(idx)}
+                      className="h-6 w-6 p-0 text-slate-400 hover:text-rose-600 hover:bg-rose-50"
                     >
-                      <FileText className="h-3 w-3 mr-0.5" /> {g.link_flag === "1" ? "เชื่อมแล้ว" : "เชื่อม"}
+                      <Trash2 className="w-3.5 h-3.5 text-rose-500" />
                     </Button>
-                  </td>
-                  <td className="px-2 py-1 text-center">
-                    <button type="button" onClick={() => removeRow(idx)} className="text-rose-500 hover:text-rose-700 p-0.5">
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-            <tfoot className="bg-slate-50 dark:bg-slate-800/50 font-bold text-xs">
-              <tr>
-                <td colSpan={5} className="px-3 py-2 text-right">รวมเดบิต / เครดิต (ผลต่างต้องเป็น 0.00):</td>
-                <td className="px-2 py-2 text-right font-mono text-blue-700 dark:text-blue-400">{formatMoney(totalDr)}</td>
-                <td className="px-2 py-2 text-right font-mono text-emerald-700 dark:text-emerald-400">{formatMoney(totalCr)}</td>
-                <td colSpan={2} className={`px-2 py-2 text-center font-mono ${Math.abs(diff) < 0.01 ? "text-emerald-600" : "text-rose-600"}`}>
-                  {Math.abs(diff) < 0.01 ? "สมดุล" : formatMoney(diff)}
-                </td>
-              </tr>
-            </tfoot>
-          </table>
+                  </TableCell>
+                </TableRow>
+              ))
+            )}
+          </TableBody>
+        </Table>
+      </div>
+
+      {/* แถบสรุปด้านล่างตารางลงบัญชี */}
+      <div className="shrink-0 p-2 px-4 bg-slate-50 dark:bg-slate-800/60 border-t border-slate-200 dark:border-slate-700 flex flex-wrap justify-between items-center gap-2 text-xs">
+        <div className="flex items-center gap-2">
+          {isBalanced ? (
+            <span className="inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-400 font-semibold text-[11px]">
+              <CheckCircle2 className="w-3.5 h-3.5" /> ยอดเดบิตและเครดิตสมดุล
+            </span>
+          ) : (
+            <span className="inline-flex items-center gap-1 text-rose-600 dark:text-rose-400 font-semibold text-[11px]">
+              <AlertTriangle className="w-3.5 h-3.5" /> ยอดเดบิตและเครดิตไม่สมดุล (ผลต่าง {formatMoney(diff)} บาท)
+            </span>
+          )}
+        </div>
+        <div className="flex items-center gap-4 font-mono font-bold text-xs">
+          <span>
+            รวมเดบิต: <strong className="text-blue-700 dark:text-blue-400">{formatMoney(totalDr)}</strong>
+          </span>
+          <span>
+            รวมเครดิต: <strong className="text-blue-700 dark:text-blue-400">{formatMoney(totalCr)}</strong>
+          </span>
         </div>
       </div>
 
-      {/* VAT Tax Invoice Link Sub-Modal (SCRN11 / SCRN19) */}
-      {vatRowIdx !== null && vatDraft && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div className="w-full max-w-lg rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-2xl overflow-hidden">
-            <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/60 px-4 py-2.5">
-              <span className="text-xs font-bold">รายละเอียดใบกำกับภาษีซื้อ</span>
-              <button type="button" onClick={() => setVatRowIdx(null)} className="text-slate-400 hover:text-slate-700">
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-            <div className="p-4 grid grid-cols-2 gap-2.5 text-xs">
-              <div>
-                <label className="block text-[11px] font-semibold mb-0.5">เลขที่ใบกำกับภาษี *</label>
-                <Input
-                  value={vatDraft.tax_invoice_no}
-                  onChange={(e) => setVatDraft({ ...vatDraft, tax_invoice_no: e.target.value })}
-                  className="h-7 text-xs font-mono"
-                />
-              </div>
-              <div>
-                <label className="block text-[11px] font-semibold mb-0.5">วันที่ใบกำกับภาษี *</label>
-                <Input
-                  value={vatDraft.tax_invoice_date}
-                  onChange={(e) => setVatDraft({ ...vatDraft, tax_invoice_date: e.target.value })}
-                  className="h-7 text-xs font-mono text-center"
-                />
-              </div>
-              <div>
-                <label className="block text-[11px] font-semibold mb-0.5">มูลค่าสินค้า/บริการ (บาท)</label>
-                <Input
-                  type="number"
-                  step="0.01"
-                  value={vatDraft.amount_bht || ""}
-                  onFocus={(e) => e.currentTarget.select()}
-                  onChange={(e) => {
-                    const b = Number(e.target.value || 0)
-                    setVatDraft({ ...vatDraft, amount_bht: b, currency_amount: b, vat_amount: Math.round(b * 7) / 100 })
-                  }}
-                  className="h-7 text-xs font-mono text-right"
-                />
-              </div>
-              <div>
-                <label className="block text-[11px] font-semibold mb-0.5">ภาษีมูลค่าเพิ่ม (บาท)</label>
-                <Input
-                  type="number"
-                  step="0.01"
-                  value={vatDraft.vat_amount || ""}
-                  onFocus={(e) => e.currentTarget.select()}
-                  onChange={(e) => setVatDraft({ ...vatDraft, vat_amount: Number(e.target.value || 0) })}
-                  className="h-7 text-xs font-mono text-right"
-                />
-              </div>
-            </div>
-            <div className="flex justify-end gap-2 border-t border-slate-200 dark:border-slate-800 px-4 py-2.5">
-              <Button type="button" variant="outline" size="sm" onClick={() => setVatRowIdx(null)} className="h-7 text-xs">
-                ปิด
-              </Button>
-              <Button type="button" size="sm" onClick={saveVatModal} className="h-7 text-xs bg-blue-600 text-white">
-                บันทึกเชื่อมใบกำกับภาษี
-              </Button>
-            </div>
-          </div>
-        </div>
-      )}
+      <Apm210VatModal
+        open={vatRowIdx !== null && vatDraft !== null}
+        linkFlag={vatRowIdx !== null ? glEntries[vatRowIdx]?.link_flag || "1" : "1"}
+        initialDraft={vatDraft}
+        lookups={lookups}
+        onClose={() => {
+          setVatRowIdx(null)
+          setVatDraft(null)
+        }}
+        onSave={(saved) => {
+          if (vatRowIdx !== null) {
+            updateRow(vatRowIdx, { vat_link: saved })
+          }
+          setVatRowIdx(null)
+          setVatDraft(null)
+        }}
+        onRequestLookup={onRequestLookup}
+      />
     </div>
   )
 }
-

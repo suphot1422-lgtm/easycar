@@ -52,6 +52,8 @@ class APM210VatLinkItem(BaseModel):
     vat_flag: str = "Y"
     vat_amount: float = 0.0
     vat_type: str = "1"
+    vat_percent: float = 7.0
+    doc_type_code: Optional[str] = None
 
 
 class APM210GlLine(BaseModel):
@@ -73,7 +75,7 @@ class APM210CashPaymentPayload(BaseModel):
     company_code: str = "99"
     branch_code: str = "00"
     period: str = ""  # MMYY
-    payment_no: int = 0
+    payment_no: Optional[int] = 0
     cash_receipt_no: str = ""
     payment_date: str = ""  # DD/MM/YY
     vendor_code: str = ""
@@ -604,7 +606,7 @@ def get_apm210_cash_payments(
                 CASE WHEN TRIM(r."DCDRT1") = '176' THEN 'C' ELSE 'S' END AS pv_type
             FROM iszdta."BIKRT1" r
             LEFT JOIN iszdta."BIKVM1" v ON TRIM(r."VNORT1") = TRIM(v."VNOVM1")
-            WHERE (TRIM(r."DCDRT1") = '177' OR (TRIM(r."DCDRT1") = '176' AND (TRIM(r."RGCRT1") = '403' OR TRIM(r."BAKRT1") = '000' OR TRIM(r."NTYRT1") = '1')))
+            WHERE (TRIM(r."DCDRT1") = '177' OR (TRIM(r."DCDRT1") = '176' AND (TRIM(r."RGCRT1") IN ('402', '403') OR TRIM(r."BAKRT1") = '000' OR TRIM(r."NTYRT1") = '1')))
               AND r."SEQRT1" = 1
         )
     """
@@ -1233,18 +1235,28 @@ def _write_gl_and_pv1(
 
         if lnk in ("1", "2") and g.vat_link and g.vat_link.tax_invoice_no.strip():
             vl = g.vat_link
-            rcd_ref = "602"
+            rcd_map_p = {"1": "602", "2": "231", "3": "251", "4": "601", "5": "601"}
+            rcd_map_s = {"1": "112", "2": "131", "3": "151", "4": "111", "5": "111"}
+            raw_rt = (vl.record_type or "1").strip()
+            rcd_pv = (vl.doc_type_code or "").strip() or (
+                (rcd_map_p.get(raw_rt, raw_rt) if len(raw_rt) <= 1 else raw_rt)
+                if lnk == "1"
+                else (rcd_map_s.get(raw_rt, raw_rt) if len(raw_rt) <= 1 else raw_rt)
+            )
+            rcd_ref = rcd_pv
             rno_ref = vl.tax_invoice_no.strip()[:15]
             rdt_ref = _parse_dmy_to_yymmdd(vl.tax_invoice_date) or ctx["pay_dt"]
             tax_yar = (rdt_ref // 10000) % 100
             vat_amt = float(vl.vat_amount or 0)
             bht_amt = float(vl.amount_bht or 0)
             cur_amt = float(vl.currency_amount or bht_amt)
-            sign = -1.0 if vl.record_type in ("151", "251") else 1.0
+            sign = -1.0 if rcd_pv in ("151", "251") else 1.0
             v_agp, v_asg, v_atp, v_arn = _split_account_code(vl.account_code or g.account_code)
             pv_vno = (vl.vendor_code or ctx["vno"])[:5]
             pv_brn = (vl.branch_code or ctx["brn"])[:2]
             pv_dep = (vl.department or ctx["dep"])[:2]
+            pv_sts = (vl.action_type or "A").strip()[:1] or "A"
+            vpc_val = float(vl.vat_percent if vl.vat_percent is not None else (7.0 if (vl.vat_flag or "Y") == "Y" else 0.0))
 
             db.execute(text("""
                 INSERT INTO iszdta."BIKPV1" (
@@ -1254,23 +1266,24 @@ def _write_gl_and_pv1(
                     "SHPPV1", "CYTPV1", "CYRPV1", "AC1PV1", "AT1PV1", "VATPV1", "VTEPV1", "VPCPV1", "VAMPV1",
                     "VUPPV1", "PRTPV1"
                 ) VALUES (
-                    'A', :yar, :cmp, :brn, :dep, '602', :rno, 1,
+                    :sts, :yar, :cmp, :brn, :dep, :rcd_pv, :rno, 1,
                     :rdv, :ser, :vno, :agp, :asg, :atp, :arn,
                     :tnm, 'T', :rdv, 'C', :rdc, :rdn, :rse, :rdt,
-                    :vno, :cyt, :cyr, :ac1, :at1, :vat_f, :vte, 7, :vam,
+                    :cmp, :cyt, :cyr, :ac1, :at1, :vat_f, :vte, :vpc, :vam,
                     'N', 'N'
                 )
             """), {
-                "yar": tax_yar, "cmp": ctx["cmp"], "brn": pv_brn, "dep": pv_dep,
-                "rno": rno_ref, "rdv": rdt_ref, "ser": (vl.serial_no or "")[:20],
-                "vno": pv_vno, "agp": v_agp, "asg": v_asg, "atp": v_atp, "arn": v_arn,
-                "tnm": (g.account_name or "")[:40], "rdc": ctx["gl_dcd"], "rdn": p_no,
+                "sts": pv_sts, "yar": tax_yar, "cmp": ctx["cmp"][:2], "brn": pv_brn, "dep": pv_dep,
+                "rcd_pv": rcd_pv[:3], "rno": rno_ref[:15], "rdv": rdt_ref, "ser": (vl.serial_no or "")[:20],
+                "vno": pv_vno, "agp": v_agp[:1], "asg": v_asg[:1], "atp": v_atp[:2], "arn": v_arn[:3],
+                "tnm": (g.account_name or "")[:40], "rdc": ctx["gl_dcd"][:3], "rdn": p_no,
                 "rse": seq, "rdt": ctx["pay_dt"], "cyt": (vl.currency_code or "BHT")[:3],
                 "cyr": float(vl.currency_rate or 1.0), "ac1": sign * cur_amt, "at1": sign * bht_amt,
-                "vat_f": (vl.vat_flag or "Y")[:1], "vte": (vl.vat_type or "1")[:1], "vam": sign * vat_amt,
+                "vat_f": (vl.vat_flag or "Y")[:1], "vte": (vl.vat_type or "1")[:1],
+                "vpc": vpc_val, "vam": sign * vat_amt,
             })
 
-            if lnk == "1":
+            if lnk == "1" and pv_sts == "A" and raw_rt not in ("1", "2", "3", "602", "231", "251"):
                 tot_inv = bht_amt + vat_amt
                 crt = int(ctx["vnd"]["crt"] or 0)
                 due_dt = _add_days_yymmdd(rdt_ref, crt)
@@ -1614,10 +1627,12 @@ def api_apm210_cash_payment_detail(
     fiscal_year: Optional[int] = None,
     db: Session = Depends(get_db),
 ):
-    return get_apm210_cash_payment_detail(
+    from app.api.apm210_helpers import enrich_apm210_detail_with_pv1_and_credit
+    detail = get_apm210_cash_payment_detail(
         db, payment_no=payment_no, company_code=company_code,
         branch_code=branch_code, fiscal_year=fiscal_year,
     )
+    return enrich_apm210_detail_with_pv1_and_credit(db, detail)
 
 
 @apm210_router.post("/apm210c/cash-payments")
