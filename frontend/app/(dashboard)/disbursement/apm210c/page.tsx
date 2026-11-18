@@ -306,7 +306,12 @@ export default function Apm210Page() {
     const net = isAdvancePayment
       ? Number(form.amount || 0)
       : Math.round((gross - discount - wht) * 100) / 100
-    const targetAmt = Number(form.amount || 0) > 0 ? Number(form.amount || 0) : net
+    const targetAmt =
+      !isAdvancePayment && chosen.length > 0
+        ? net
+        : Number(form.amount || 0) > 0
+          ? Number(form.amount || 0)
+          : net
     const diff = Math.round((targetAmt - net) * 100) / 100
     const glDr = Math.round(glEntries.reduce((s, g) => s + Number(g.debit_amount || 0), 0) * 100) / 100
     const glCr = Math.round(glEntries.reduce((s, g) => s + Number(g.credit_amount || 0), 0) * 100) / 100
@@ -483,7 +488,13 @@ export default function Apm210Page() {
     }
     setFormError("")
     setErrorField("")
-    const effectiveAmt = Number(form.amount || 0) > 0 ? Number(form.amount) : totals.net
+    const chosen = invoices.filter((i) => i.selected)
+    const effectiveAmt =
+      !isAdvancePayment && chosen.length > 0
+        ? totals.net
+        : Number(form.amount || 0) > 0
+          ? Number(form.amount)
+          : totals.net
 
     if (!form.vendor_code.trim()) {
       setFormError("กรุณาระบุรหัสผู้จำหน่าย / ผู้รับเงิน")
@@ -514,7 +525,6 @@ export default function Apm210Page() {
       setErrorField("payin_type")
       return
     }
-    const chosen = invoices.filter((i) => i.selected)
     if (!isAdvancePayment && chosen.length > 0 && Math.abs(effectiveAmt - totals.net) > 0.01) {
       setFormError(`ยอดจ่ายตามใบสำคัญ (${formatMoney(effectiveAmt)}) ไม่เท่ากับยอดรวมตัดจ่ายสุทธิ (${formatMoney(totals.net)})`)
       setErrorField("amount")

@@ -5,7 +5,6 @@ import { Search, AlertCircle } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { AS400DatePicker } from "@/components/ui/as400-date-picker"
-import { AS400AmountInput } from "@/components/ui/as400-amount-input"
 import { cn } from "@/lib/utils"
 import { Apm210Lookups, formatDocNo6 } from "./types"
 
@@ -84,7 +83,6 @@ export function Apm210HeaderCard({
       ? formatDocNo6(nextVoucherNo)
       : ""
 
-  const addressText = [form.address1, form.address2].filter(Boolean).join(" ")
   const bkCode = (form.bank_code || "000").trim() || "000"
   const bkObj = lookups.banks.find((b) => b.code === bkCode)
   const lockedBankLabel =
@@ -203,7 +201,7 @@ export function Apm210HeaderCard({
           </div>
         </div>
 
-        {/* แถวที่ 2: ผู้จำหน่าย/ผู้รับเงิน(4), ที่อยู่(4), ภาษีหัก ณ ที่จ่าย(2), เลขที่ใบเสร็จอ้างอิง(2) = 12 คอลัมน์ */}
+        {/* แถวที่ 2: ผู้จำหน่าย/ผู้รับเงิน(4), ภาษีหัก ณ ที่จ่าย(2), เลขที่ใบเสร็จอ้างอิง(2), ประเภทการจ่าย(2), ธนาคารตัดจ่าย(2) = 12 คอลัมน์ */}
         <div className="grid grid-cols-1 md:grid-cols-12 gap-2">
           <div className="md:col-span-4">
             <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-0.5 block">
@@ -261,17 +259,6 @@ export function Apm210HeaderCard({
             </div>
           </div>
 
-          <div className="md:col-span-4">
-            <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-0.5 block">
-              ที่อยู่ผู้รับเงิน
-            </label>
-            <Input
-              value={addressText}
-              disabled
-              className={cn("h-7 text-xs", LOCKED_INPUT_CLS)}
-            />
-          </div>
-
           <div className="md:col-span-2">
             <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-0.5 block">
               ภาษีหัก ณ ที่จ่าย
@@ -298,10 +285,7 @@ export function Apm210HeaderCard({
               className="h-7 text-xs font-mono"
             />
           </div>
-        </div>
 
-        {/* แถวที่ 3: ล็อกถาวรตามต้นฉบับใบจ่ายเงินสด (ประเภทการจ่าย 1-เงินสดในมือ, ธนาคารตัดจ่าย 000-เงินสดในมือ) */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-12 gap-2">
           <div className="md:col-span-2">
             <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-0.5 block">
               ประเภทการจ่าย
@@ -315,20 +299,6 @@ export function Apm210HeaderCard({
 
           <div className="md:col-span-2">
             <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-0.5 block">
-              จำนวนเงินจ่าย *
-            </label>
-            <AS400AmountInput
-              value={form.amount}
-              onChange={(num) => onChange({ amount: Math.round(num * 100) / 100 })}
-              className={cn(
-                "h-7 text-xs font-bold text-blue-700 dark:text-blue-300 dark:bg-slate-900 dark:border-slate-700",
-                errorField === "amount" && ERR_CLS
-              )}
-            />
-          </div>
-
-          <div className="md:col-span-3">
-            <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-0.5 block">
               ธนาคารตัดจ่าย *
             </label>
             <Input
@@ -337,42 +307,9 @@ export function Apm210HeaderCard({
               className={cn("h-7 text-xs", LOCKED_INPUT_CLS)}
             />
           </div>
-
-          <div className="md:col-span-2">
-            <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-0.5 block">
-              ชนิดการนำฝาก
-            </label>
-            <Input
-              value="ไม่ระบุ"
-              disabled
-              className={cn("h-7 text-xs", LOCKED_INPUT_CLS)}
-            />
-          </div>
-
-          <div className="md:col-span-1">
-            <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-0.5 block">
-              เลขที่เช็ค
-            </label>
-            <Input
-              value={form.cheque_no || "-"}
-              disabled
-              className={cn("h-7 text-xs font-mono text-center px-1", LOCKED_INPUT_CLS)}
-            />
-          </div>
-
-          <div className="md:col-span-2">
-            <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-0.5 block">
-              วันที่เช็ค
-            </label>
-            <Input
-              value={form.cheque_date || "-"}
-              disabled
-              className={cn("h-7 text-xs font-mono text-center px-1", LOCKED_INPUT_CLS)}
-            />
-          </div>
         </div>
 
-        {/* แถวที่ 4: คำอธิบายรายการบัญชี */}
+        {/* แถวที่ 3: คำอธิบายรายการบัญชี */}
         <div className="grid grid-cols-1 md:grid-cols-12 gap-2">
           <div className="md:col-span-12">
             <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-0.5 block">
