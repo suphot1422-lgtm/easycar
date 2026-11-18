@@ -1,6 +1,6 @@
 "use client"
 
-import React, { createContext, useContext, useState, useEffect, useCallback, useMemo } from "react"
+import React, { createContext, useContext, useState, useEffect, useCallback, useMemo, useRef } from "react"
 import { useRouter, usePathname } from "next/navigation"
 import { AlertTriangle, ShieldAlert } from "lucide-react"
 import { Button } from "@/components/ui/button"
@@ -138,6 +138,30 @@ export function NavigationGuardProvider({ children }: { children: React.ReactNod
 
     window.addEventListener("beforeunload", handleBeforeUnload)
     return () => window.removeEventListener("beforeunload", handleBeforeUnload)
+  }, [isProgramRoute, isBypassing])
+
+  // ป้องกันการกดปุ่ม Back (ย้อนกลับ) ของเบราว์เซอร์ทุกรูปแบบ
+  const lockedUrlRef = useRef<string>("")
+  useEffect(() => {
+    if (typeof window === "undefined") return
+    const currentUrl = window.location.pathname + window.location.search + window.location.hash
+    lockedUrlRef.current = currentUrl
+    window.history.pushState({ __opensoftGuard: true, url: currentUrl }, "", currentUrl)
+  }, [pathname])
+
+  useEffect(() => {
+    if (typeof window === "undefined") return
+    const handlePopState = (e: PopStateEvent) => {
+      e.stopImmediatePropagation()
+      const targetUrl = lockedUrlRef.current || window.location.pathname + window.location.search + window.location.hash
+      window.history.pushState({ __opensoftGuard: true, url: targetUrl }, "", targetUrl)
+      if (isProgramRoute && !isBypassing) {
+        setIsModalOpen(true)
+      }
+    }
+
+    window.addEventListener("popstate", handlePopState, true)
+    return () => window.removeEventListener("popstate", handlePopState, true)
   }, [isProgramRoute, isBypassing])
 
   // ดักจับปุ่ม F3 บนคีย์บอร์ดระดับ Global: เมื่อกด F3 ให้ออกจากโปรแกรมกลับสู่ Hub ทันที
