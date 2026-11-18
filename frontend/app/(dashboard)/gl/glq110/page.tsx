@@ -168,8 +168,8 @@ export default function GLQ110InquiryPage() {
   // ─── Top Header & Driver Criteria States ─────────────────────────────────────
   const [companyCode, setCompanyCode] = useState('99');
   const [branchCode, setBranchCode] = useState('00');
-  const [year, setYear] = useState('2026');
-  const [period, setPeriod] = useState<number>(10);
+  const [year, setYear] = useState(() => String(new Date().getFullYear()));
+  const [period, setPeriod] = useState<number>(() => new Date().getMonth() + 1);
 
   // Driver prompts (SCRN04 / SCRN05)
   const [accountCode, setAccountCode] = useState('072101');
@@ -205,6 +205,7 @@ export default function GLQ110InquiryPage() {
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
+  const [searchInputError, setSearchInputError] = useState(false);
   const [page, setPage] = useState(0);
   const [pageSize, setPageSize] = useState(10);
   const limit = pageSize;
@@ -1223,19 +1224,39 @@ export default function GLQ110InquiryPage() {
                   value={searchInput}
                   onChange={(e) => {
                     setSearchInput(e.target.value);
+                    if (searchInputError) setSearchInputError(false);
+                    if (formError) setFormError(null);
                   }}
                   onKeyDown={(e) => {
                     if (e.key === 'Enter') {
+                      if (!searchInput.trim()) {
+                        setSearchInputError(true);
+                        setFormError('กรุณากรอกรหัสบัญชี (Account Code) ชื่อบัญชี หรือคำอธิบายรายการที่ต้องการค้นหา');
+                        return;
+                      }
+                      setSearchInputError(false);
+                      setFormError(null);
                       setAccountModalSearch(searchInput);
                       setShowAccountLookupModal(true);
                     }
                   }}
-                  className="w-full h-7 pl-8 pr-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-white"
+                  className={`w-full h-7 pl-8 pr-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-white ${
+                    searchInputError
+                      ? '!bg-rose-50 dark:!bg-rose-950/50 !border-rose-400 dark:!border-rose-700 ring-1 ring-rose-300 dark:ring-rose-800 text-rose-700 dark:text-rose-300'
+                      : ''
+                  }`}
                 />
               </div>
               <button
                 type="button"
                 onClick={() => {
+                  if (!searchInput.trim()) {
+                    setSearchInputError(true);
+                    setFormError('กรุณากรอกรหัสบัญชี (Account Code) ชื่อบัญชี หรือคำอธิบายรายการที่ต้องการค้นหา');
+                    return;
+                  }
+                  setSearchInputError(false);
+                  setFormError(null);
                   setAccountModalSearch(searchInput);
                   setShowAccountLookupModal(true);
                 }}
@@ -1248,6 +1269,8 @@ export default function GLQ110InquiryPage() {
                 type="button"
                 onClick={() => {
                   setSearchInput('');
+                  setSearchInputError(false);
+                  setFormError(null);
                   setAccountCode('072101');
                   setDocCode('405');
                   setPrefixCode('0000');
@@ -1266,7 +1289,7 @@ export default function GLQ110InquiryPage() {
           </div>
 
           {/* 2. รหัสเอกสาร */}
-          <div className="w-[280px] shrink-0">
+          <div className="w-[310px] shrink-0">
             <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
               รหัสเอกสาร
             </label>
@@ -1310,11 +1333,23 @@ export default function GLQ110InquiryPage() {
                 <Search className="w-3.5 h-3.5" />
                 ค้นหา
               </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setDocCode('');
+                  setDocCodeInput('');
+                  setIsEditingDocCode(false);
+                  setPage(0);
+                }}
+                className="h-7 px-2 rounded border border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-medium cursor-pointer shrink-0"
+              >
+                ล้าง
+              </button>
             </div>
           </div>
 
           {/* 3. รหัสส่วนงาน/แผนก */}
-          <div className="w-[240px] shrink-0">
+          <div className="w-[270px] shrink-0">
             <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
               รหัสส่วนงาน/แผนก
             </label>
@@ -1358,6 +1393,18 @@ export default function GLQ110InquiryPage() {
                 <Search className="w-3.5 h-3.5" />
                 ค้นหา
               </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setPrefixCode('');
+                  setPrefixCodeInput('');
+                  setIsEditingPrefixCode(false);
+                  setPage(0);
+                }}
+                className="h-7 px-2 rounded border border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-medium cursor-pointer shrink-0"
+              >
+                ล้าง
+              </button>
             </div>
           </div>
 
@@ -1400,7 +1447,10 @@ export default function GLQ110InquiryPage() {
             </div>
             <button
               type="button"
-              onClick={() => setFormError(null)}
+              onClick={() => {
+                setFormError(null);
+                setSearchInputError(false);
+              }}
               className="text-rose-600 hover:text-rose-800 cursor-pointer"
             >
               <X className="w-3.5 h-3.5" />
