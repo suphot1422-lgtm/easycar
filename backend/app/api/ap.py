@@ -257,6 +257,9 @@ def get_vendor_fix_info(vdno: str, db: Session = Depends(get_db)):
 def get_ap_outstanding(
     vdno: str,
     account_type: Optional[str] = Query(None),
+    company: Optional[str] = Query(None),
+    branch: Optional[str] = Query(None),
+    dept: Optional[str] = Query(None),
     status: Optional[str] = Query("OUTSTANDING", description="Filter status: OUTSTANDING (ยอดคงค้าง > 0), ALL (ทั้งหมด), RECEIVED/PAID (ชำระแล้ว)"),
     doc_no: Optional[str] = Query(None, description="Document No. filter"),
     date_from: Optional[str] = Query(None),
@@ -272,6 +275,16 @@ def get_ap_outstanding(
     code = vdno.strip().upper()
     conditions = ['TRIM(ym."VNOYM1") = :code', "COALESCE(TRIM(ym.\"STSYM1\"), 'A') != 'I'"]
     params: Dict[str, Any] = {"code": code}
+
+    if isinstance(company, str) and company.strip() and company.strip() != "ALL":
+        conditions.append('TRIM(ym."CMPYM1") = :company')
+        params["company"] = company.strip()
+    if isinstance(branch, str) and branch.strip() and branch.strip() != "ALL":
+        conditions.append('TRIM(ym."BRNYM1") = :branch')
+        params["branch"] = branch.strip()
+    if isinstance(dept, str) and dept.strip() and dept.strip() != "ALL":
+        conditions.append('TRIM(ym."DEPYM1") = :dept')
+        params["dept"] = dept.strip()
 
     if account_type and account_type.strip():
         if len(account_type.strip()) == 4:
@@ -333,7 +346,7 @@ def get_ap_outstanding(
             END AS receipt_no,
             CASE 
                 WHEN TRIM(ym."DCDYM1") = '175' THEN ym."CQDYM1"
-                WHEN pt."DDTPT1" IS NOT NULL AND pt."DDTPT1" > 0 THEN pt."DDTPT1"
+                WHEN pt."DNOPT1" IS NOT NULL THEN COALESCE(NULLIF(pt."RDTPT1", 0), NULLIF(pt."RDVPT1", 0), ym."IDTYM1")
                 ELSE ym."DDTYM1"
             END AS receipt_date,
             TRIM(ym."CQPYM1") AS payment_type,
@@ -345,10 +358,16 @@ def get_ap_outstanding(
             COALESCE(ym2.total_paid, 0) AS paid_amount,
             GREATEST(0, CASE WHEN ym."BALYM1" = 0 THEN 0 ELSE (COALESCE(ym."AMTYM1", 0) - COALESCE(ym2.total_paid, 0)) END) AS balance_amount
         FROM iszdta."BIKYM1" ym
-        LEFT JOIN iszdta."BIKCDE" cde 
-            ON TRIM(cde."CIDCDE") = 'DC' AND TRIM(cde."CNOCDE") = TRIM(ym."DCDYM1")
-        LEFT JOIN iszdta."BIKCDE" dp
-            ON TRIM(dp."CIDCDE") = 'DP' AND TRIM(dp."CNOCDE") = TRIM(ym."DEPYM1")
+        LEFT JOIN LATERAL (
+            SELECT c."ABBCDE" FROM iszdta."BIKCDE" c
+            WHERE TRIM(c."CIDCDE") = 'DC' AND TRIM(c."CNOCDE") = TRIM(ym."DCDYM1")
+            LIMIT 1
+        ) cde ON TRUE
+        LEFT JOIN LATERAL (
+            SELECT d."TNMCDE" FROM iszdta."BIKCDE" d
+            WHERE TRIM(d."CIDCDE") = 'DP' AND TRIM(d."CNOCDE") = TRIM(ym."DEPYM1")
+            LIMIT 1
+        ) dp ON TRUE
         LEFT JOIN (
             SELECT 
                 TRIM(ym2."RDNYM2") AS ref_doc_no,
@@ -359,13 +378,14 @@ def get_ap_outstanding(
             GROUP BY TRIM(ym2."RDNYM2"), TRIM(ym2."VNOYM2")
         ) ym2 ON ym2.ref_doc_no = TRIM(ym."DNOYM1") AND ym2.vendor_code = TRIM(ym."VNOYM1")
         LEFT JOIN LATERAL (
-            SELECT pt."DNOPT1", pt."DDTPT1"
+            SELECT pt."DNOPT1", pt."DDTPT1", pt."RDTPT1", pt."RDVPT1"
             FROM iszdta."BIKPT1" pt
             WHERE TRIM(pt."CMPPT1") = TRIM(ym."CMPYM1")
               AND TRIM(pt."BRNPT1") = TRIM(ym."BRNYM1")
               AND TRIM(pt."VNOPT1") = TRIM(ym."VNOYM1")
               AND TRIM(pt."RNOPT1") = TRIM(ym."DNOYM1")
-            ORDER BY pt."DNOPT1" ASC
+              AND COALESCE(TRIM(pt."STSPT1"), 'A') != 'I'
+            ORDER BY pt."DNOPT1" ASC, pt."SEQPT1" ASC
             LIMIT 1
         ) pt ON TRUE
         WHERE {where_clause}
@@ -413,6 +433,9 @@ def get_ap_statement(
     from_date: Optional[int] = Query(None, description="Start date (YYMMDD numeric)"),
     to_date: Optional[int] = Query(None, description="End date (YYMMDD numeric)"),
     account_type: Optional[str] = Query(None, description="Account Type (CMP+DEP e.g. 9901)"),
+    company: Optional[str] = Query(None),
+    branch: Optional[str] = Query(None),
+    dept: Optional[str] = Query(None),
     db: Session = Depends(get_db),
 ):
     """
@@ -427,6 +450,22 @@ def get_ap_statement(
 
     conditions_ym2 = ['TRIM(ym2."VNOYM2") = :code', 'COALESCE(ym2."STSYM2", \'A\') != \'I\'']
     params_ym2: Dict[str, Any] = {"code": code}
+
+    if isinstance(company, str) and company.strip() and company.strip() != "ALL":
+        conditions_ym1.append('TRIM(ym1."CMPYM1") = :company')
+        conditions_ym2.append('TRIM(ym2."CMPYM2") = :company')
+        params_ym1["company"] = company.strip()
+        params_ym2["company"] = company.strip()
+    if isinstance(branch, str) and branch.strip() and branch.strip() != "ALL":
+        conditions_ym1.append('TRIM(ym1."BRNYM1") = :branch')
+        conditions_ym2.append('TRIM(ym2."BRNYM2") = :branch')
+        params_ym1["branch"] = branch.strip()
+        params_ym2["branch"] = branch.strip()
+    if isinstance(dept, str) and dept.strip() and dept.strip() != "ALL":
+        conditions_ym1.append('TRIM(ym1."DEPYM1") = :dept')
+        conditions_ym2.append('TRIM(ym2."DEPYM2") = :dept')
+        params_ym1["dept"] = dept.strip()
+        params_ym2["dept"] = dept.strip()
 
     d_from = from_date
     if not d_from and date_from:
@@ -507,15 +546,28 @@ def get_ap_statement(
             ym1."BRNYM1" AS branch,
             ym1."DEPYM1" AS dept
         FROM iszdta."BIKYM1" ym1
-        LEFT JOIN iszdta."BIKCDE" cde 
-            ON cde."CIDCDE" = 'DC' AND TRIM(cde."CNOCDE") = TRIM(ym1."DCDYM1")
-        LEFT JOIN iszdta."BIKCDE" dp
-            ON dp."CIDCDE" = 'DP' AND TRIM(dp."CNOCDE") = TRIM(ym1."DEPYM1")
-        LEFT JOIN iszdta."BIKPT1" pt
-            ON pt."CMPPT1" = ym1."CMPYM1"
-            AND pt."BRNPT1" = ym1."BRNYM1"
-            AND TRIM(pt."RNOPT1") = TRIM(ym1."DNOYM1")
-            AND TRIM(pt."RCDPT1") = '602'
+        LEFT JOIN LATERAL (
+            SELECT c."ABBCDE" FROM iszdta."BIKCDE" c
+            WHERE TRIM(c."CIDCDE") = 'DC' AND TRIM(c."CNOCDE") = TRIM(ym1."DCDYM1")
+            LIMIT 1
+        ) cde ON TRUE
+        LEFT JOIN LATERAL (
+            SELECT d."TNMCDE" FROM iszdta."BIKCDE" d
+            WHERE TRIM(d."CIDCDE") = 'DP' AND TRIM(d."CNOCDE") = TRIM(ym1."DEPYM1")
+            LIMIT 1
+        ) dp ON TRUE
+        LEFT JOIN LATERAL (
+            SELECT pt."DNOPT1"
+            FROM iszdta."BIKPT1" pt
+            WHERE TRIM(pt."CMPPT1") = TRIM(ym1."CMPYM1")
+              AND TRIM(pt."BRNPT1") = TRIM(ym1."BRNYM1")
+              AND TRIM(pt."VNOPT1") = TRIM(ym1."VNOYM1")
+              AND TRIM(pt."RNOPT1") = TRIM(ym1."DNOYM1")
+              AND TRIM(pt."RCDPT1") = '602'
+              AND COALESCE(TRIM(pt."STSPT1"), 'A') != 'I'
+            ORDER BY pt."DNOPT1" ASC, pt."SEQPT1" ASC
+            LIMIT 1
+        ) pt ON TRUE
         WHERE {where_ym1}
         ORDER BY ym1."IDTYM1" ASC, ym1."DNOYM1" ASC
     """)
@@ -555,10 +607,16 @@ def get_ap_statement(
             COALESCE(rt3.approval_no, rt1.approval_no, 0) AS approval_no,
             COALESCE(NULLIF(rt3.approval_date, 0), NULLIF(rt3_hdr.approval_date, 0)) AS approval_date
         FROM iszdta."BIKYM2" ym2
-        LEFT JOIN iszdta."BIKCDE" cde 
-            ON cde."CIDCDE" = 'DC' AND TRIM(cde."CNOCDE") = TRIM(ym2."DCDYM2")
-        LEFT JOIN iszdta."BIKCDE" dp
-            ON dp."CIDCDE" = 'DP' AND TRIM(dp."CNOCDE") = TRIM(ym2."DEPYM2")
+        LEFT JOIN LATERAL (
+            SELECT c."ABBCDE" FROM iszdta."BIKCDE" c
+            WHERE TRIM(c."CIDCDE") = 'DC' AND TRIM(c."CNOCDE") = TRIM(ym2."DCDYM2")
+            LIMIT 1
+        ) cde ON TRUE
+        LEFT JOIN LATERAL (
+            SELECT d."TNMCDE" FROM iszdta."BIKCDE" d
+            WHERE TRIM(d."CIDCDE") = 'DP' AND TRIM(d."CNOCDE") = TRIM(ym2."DEPYM2")
+            LIMIT 1
+        ) dp ON TRUE
         LEFT JOIN LATERAL (
             SELECT rt3."DNORT3" AS approval_no, rt3."IDTRT3" AS approval_date
             FROM iszdta."BIKRT3" rt3

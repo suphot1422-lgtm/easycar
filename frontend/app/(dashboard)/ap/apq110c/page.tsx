@@ -725,6 +725,9 @@ export default function APQ110CPage() {
       const params = new URLSearchParams()
       const docToFilter = typeof overrideDocNo === "string" ? overrideDocNo.trim() : (filterSearch.trim() || criteriaPoNo.trim())
       if (docToFilter) params.append("doc_no", docToFilter)
+      if (filterCompany.trim() && filterCompany.trim() !== "ALL") params.append("company", filterCompany.trim())
+      if (filterBranch.trim() && filterBranch.trim() !== "ALL") params.append("branch", filterBranch.trim())
+      if (filterDept.trim() && filterDept.trim() !== "ALL") params.append("dept", filterDept.trim())
       if (criteriaAccountType.trim()) params.append("account_type", criteriaAccountType.trim())
       if (filterReceiptStatus) params.append("status", filterReceiptStatus)
       if (filterDateFrom.trim()) params.append("date_from", filterDateFrom.trim())
@@ -751,7 +754,7 @@ export default function APQ110CPage() {
     } finally {
       setLoadingF6(false)
     }
-  }, [criteriaVendorCode, criteriaAccountType, filterReceiptStatus, filterDateFrom, filterDateTo, filterSearch, criteriaPoNo])
+  }, [criteriaVendorCode, filterCompany, filterBranch, filterDept, criteriaAccountType, filterReceiptStatus, filterDateFrom, filterDateTo, filterSearch, criteriaPoNo])
 
   // Fetch F7: Statement Ledger
   const fetchF7Statement = useCallback(async (overrideDocNo?: string) => {
@@ -762,6 +765,9 @@ export default function APQ110CPage() {
       const params = new URLSearchParams()
       const docToFilter = typeof overrideDocNo === "string" ? overrideDocNo.trim() : (filterSearch.trim() || criteriaPoNo.trim())
       if (docToFilter) params.append("doc_no", docToFilter)
+      if (filterCompany.trim() && filterCompany.trim() !== "ALL") params.append("company", filterCompany.trim())
+      if (filterBranch.trim() && filterBranch.trim() !== "ALL") params.append("branch", filterBranch.trim())
+      if (filterDept.trim() && filterDept.trim() !== "ALL") params.append("dept", filterDept.trim())
       if (criteriaAccountType.trim()) params.append("account_type", criteriaAccountType.trim())
       if (filterDateFrom.trim()) params.append("date_from", filterDateFrom.trim())
       if (filterDateTo.trim()) params.append("date_to", filterDateTo.trim())
@@ -777,7 +783,7 @@ export default function APQ110CPage() {
     } finally {
       setLoadingF7(false)
     }
-  }, [criteriaVendorCode, criteriaAccountType, filterDateFrom, filterDateTo, filterSearch, criteriaPoNo])
+  }, [criteriaVendorCode, filterCompany, filterBranch, filterDept, criteriaAccountType, filterDateFrom, filterDateTo, filterSearch, criteriaPoNo])
 
   // Drilldown from F6 (Invoice click) to F7 (Statement)
   const handleDrilldownToStatement = (docNo: string) => {
@@ -1571,15 +1577,9 @@ export default function APQ110CPage() {
         {/* ── 1. Top Header Card ── */}
         <div className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded shadow-sm px-3 py-1.5 flex flex-wrap items-center justify-between gap-2 shrink-0">
           <div className="flex items-center gap-2">
-            <span className="font-mono text-xs font-bold px-2 py-0.5 bg-blue-100 dark:bg-blue-950/80 text-blue-700 dark:text-blue-300 rounded border border-blue-300 dark:border-blue-800 shadow-sm">
-              APQ110C
-            </span>
             <h1 className="text-sm font-bold text-slate-900 dark:text-slate-50 tracking-tight">
-              สอบถามข้อมูลระบบเจ้าหนี้ (Inquiry A/P Information By Vendor)
+              สอบถามข้อมูลระบบเจ้าหนี้การค้า
             </h1>
-            <Badge variant="outline" className="text-[10px] px-1.5 py-0 bg-emerald-50 text-emerald-700 border-emerald-300 dark:bg-emerald-950/40 dark:text-emerald-400 font-semibold">
-              12 F-KEYS AS/400
-            </Badge>
           </div>
 
           <div className="flex items-center gap-1.5">
@@ -1712,7 +1712,7 @@ export default function APQ110CPage() {
                 onChange={(e) => setFilterCompany(e.target.value)}
                 className="flex-1 min-w-0 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded px-2 py-1 text-xs text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-blue-500 h-7 truncate"
               >
-                <option value="ALL">ทุกบริษัท (ALL)</option>
+                <option value="ALL">ทุกบริษัท</option>
                 {companies.map((c) => (
                   <option key={c.code} value={c.code}>{c.code} {c.name}</option>
                 ))}
@@ -1730,7 +1730,7 @@ export default function APQ110CPage() {
                 }}
                 className="flex-1 min-w-0 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded px-2 py-1 text-xs text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-blue-500 h-7 truncate"
               >
-                <option value="ALL">ทุกสาขา (ALL)</option>
+                <option value="ALL">ทุกสาขา</option>
                 {formBranches.map((b) => {
                   const code = b.code || b.branch_code
                   return (
@@ -1743,39 +1743,41 @@ export default function APQ110CPage() {
             </div>
 
             {/* แผนก */}
-            <div className="lg:col-span-2 flex items-center gap-2 min-w-0">
+            <div className={cn("flex items-center gap-2 min-w-0", (activeTab === null || ["F2", "F3", "F4", "F10"].includes(activeTab)) ? "lg:col-span-2" : "lg:col-span-3")}>
               <span className="w-12 font-medium text-slate-600 dark:text-slate-300 text-right shrink-0 text-xs">แผนก</span>
               <select
                 value={filterDept}
                 onChange={(e) => setFilterDept(e.target.value)}
                 className="flex-1 min-w-0 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded px-2 py-1 text-xs text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-blue-500 h-7 truncate"
               >
-                <option value="ALL">ทุกแผนก (ALL)</option>
+                <option value="ALL">ทุกแผนก</option>
                 {departments.map((d) => (
                   <option key={d.code} value={d.code}>{d.code} {d.name}</option>
                 ))}
               </select>
             </div>
 
-            {/* ประเภทเอกสาร — จัดหน้าใหม่ให้กว้างพอดี ไม่ทับตัวอื่น (ตามภาพที่ 2) */}
-            <div className="lg:col-span-4 flex items-center gap-2 min-w-0">
-              <span className="w-20 font-medium text-slate-600 dark:text-slate-300 text-right shrink-0 text-xs">ประเภทเอกสาร</span>
-              <select
-                value={filterDocCode}
-                onChange={(e) => {
-                  setFilterDocCode(e.target.value)
-                  setF2Page(1)
-                }}
-                className="flex-1 min-w-0 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded px-2 py-1 text-xs text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-blue-500 h-7 truncate"
-              >
-                <option value="ALL">ทั้งหมด (501 - 504)</option>
-                {docTypes.map((dt) => (
-                  <option key={dt.code} value={dt.code}>
-                    {dt.code} {dt.name}
-                  </option>
-                ))}
-              </select>
-            </div>
+            {/* ประเภทเอกสารใบสั่งซื้อ — แสดงเฉพาะแท็บที่เกี่ยวกับใบสั่งซื้อ (F2, F3, F4, F10) */}
+            {(activeTab === null || ["F2", "F3", "F4", "F10"].includes(activeTab)) && (
+              <div className="lg:col-span-4 flex items-center gap-2 min-w-0">
+                <span className="w-20 font-medium text-slate-600 dark:text-slate-300 text-right shrink-0 text-xs">ประเภทใบสั่งซื้อ</span>
+                <select
+                  value={filterDocCode}
+                  onChange={(e) => {
+                    setFilterDocCode(e.target.value)
+                    setF2Page(1)
+                  }}
+                  className="flex-1 min-w-0 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded px-2 py-1 text-xs text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-blue-500 h-7 truncate"
+                >
+                  <option value="ALL">ทั้งหมด</option>
+                  {docTypes.map((dt) => (
+                    <option key={dt.code} value={dt.code}>
+                      {dt.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
           </div>
 
           {/* Row 2: ช่วงระหว่างวันที่, วันที่/งวด (Date / Period วัน) และ เลขที่เอกสาร (ตามคำสั่งผู้ใช้และภาพที่ 1 & 2) */}
@@ -1951,13 +1953,13 @@ export default function APQ110CPage() {
             <div className="flex-1 min-w-[240px] max-w-[380px] flex flex-col gap-1">
               <div className="flex items-center justify-between">
                 <label className="font-semibold text-slate-700 dark:text-slate-300 text-xs flex items-center gap-1">
-                  <span>เลขคัสซี / ตัวถัง (Frame No.)</span>
+                  <span>เลขคัสซี / ตัวถัง</span>
                 </label>
                 <button
                   type="button"
                   onClick={handleOpenChassisLookup}
                   className="text-[11px] text-indigo-600 dark:text-indigo-400 hover:text-indigo-800 font-semibold hover:underline flex items-center gap-1"
-                  title="คลิกเพื่อค้นหาคัสซีจาก BIKSTY (F4)"
+                  title="คลิกเพื่อค้นหาเลขคัสซี (F4)"
                 >
                   <Search className="w-3 h-3" />
                   <span>ค้นหาคัสซี (F4)</span>
@@ -1994,25 +1996,26 @@ export default function APQ110CPage() {
               </div>
             </div>
 
-            {/* ส่วนที่ 3: สกรีนสถานะการรับของ / สถานะหนี้ (Context-Aware: F2 = P.O. Status, F6 = A/P Status) */}
-            <div className="w-44 shrink-0 flex flex-col gap-1">
-              <label className="font-semibold text-slate-700 dark:text-slate-300 text-xs flex items-center justify-between">
-                <span>{activeTab === "F6" ? "สถานะหนี้" : "สถานะการรับของ"}</span>
-                <span className="text-[10px] text-slate-400 font-normal">{activeTab === "F6" ? "A/P Status" : "P.O. Status"}</span>
-              </label>
-              <select
-                value={filterReceiptStatus}
-                onChange={(e) => {
-                  const val = e.target.value as "ALL" | "OUTSTANDING" | "RECEIVED"
-                  setFilterReceiptStatus(val)
-                }}
-                className="h-7 text-xs bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded px-2.5 text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-blue-500 font-semibold cursor-pointer shadow-sm"
-              >
-                <option value="ALL">ทั้งหมด (All)</option>
-                <option value="OUTSTANDING">{activeTab === "F6" ? "ค้างชำระ (Outstanding)" : "ค้างรับ (Outstanding)"}</option>
-                <option value="RECEIVED">{activeTab === "F6" ? "ชำระแล้ว (Paid)" : "รับแล้ว (Received)"}</option>
-              </select>
-            </div>
+            {/* ส่วนที่ 3: สถานะหนี้ (F6) หรือ สถานะการรับของ (F2/F3/F4/F10) — ซ่อนเมื่ออยู่แท็บ F7, F8, F9, F11 */}
+            {(activeTab === null || ["F2", "F3", "F4", "F6", "F10"].includes(activeTab)) && (
+              <div className="w-44 shrink-0 flex flex-col gap-1">
+                <label className="font-semibold text-slate-700 dark:text-slate-300 text-xs flex items-center justify-between">
+                  <span>{activeTab === "F6" ? "สถานะหนี้" : "สถานะการรับของ"}</span>
+                </label>
+                <select
+                  value={filterReceiptStatus}
+                  onChange={(e) => {
+                    const val = e.target.value as "ALL" | "OUTSTANDING" | "RECEIVED"
+                    setFilterReceiptStatus(val)
+                  }}
+                  className="h-7 text-xs bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded px-2.5 text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-blue-500 font-semibold cursor-pointer shadow-sm"
+                >
+                  <option value="ALL">ทั้งหมด</option>
+                  <option value="OUTSTANDING">{activeTab === "F6" ? "ค้างชำระ" : "ค้างรับ"}</option>
+                  <option value="RECEIVED">{activeTab === "F6" ? "ชำระแล้ว" : "รับแล้ว"}</option>
+                </select>
+              </div>
+            )}
           </div>
         </div>
 
