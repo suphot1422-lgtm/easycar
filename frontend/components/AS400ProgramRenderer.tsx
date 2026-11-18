@@ -273,7 +273,7 @@ export function AS400ProgramRenderer({
       } else if (e.key === "F12" || e.key === "Escape") {
         e.preventDefault()
         if (dialogOpen) setDialogOpen(false)
-        else router.back()
+        else router.push(`/${systemFolder}`)
       }
     }
     window.addEventListener("keydown", handleKeyDown)

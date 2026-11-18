@@ -336,7 +336,7 @@ function CodesPageContent() {
           <div className="flex-1" />
 
           {/* F3=ปิดโปรแกรม */}
-          <Button variant="outline" size="sm" className="h-7 text-xs" onClick={() => router.back()}>
+          <Button variant="outline" size="sm" className="h-7 text-xs" onClick={() => router.push("/setup1")}>
             ออก (F3)
           </Button>
         </div>

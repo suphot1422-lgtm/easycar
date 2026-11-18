@@ -248,7 +248,7 @@ export default function Setup1Page() {
       {/* AS400-style instruction bar — F-keys as clickable buttons */}
       <div className="bg-muted/30 border border-border/50 rounded-md px-4 py-2 flex items-center gap-2 flex-wrap">
         <span className="text-[10px] font-mono text-muted-foreground mr-2">กรุณาเลือกหัวข้อที่ต้องการ</span>
-        <Button variant="outline" size="sm" className="h-6 text-[10px] px-2" onClick={() => router.back()}>
+        <Button variant="outline" size="sm" className="h-6 text-[10px] px-2" onClick={() => router.push("/dashboard")}>
           ออก (F3)
         </Button>
         <Button variant="outline" size="sm" className="h-6 text-[10px] px-2" onClick={() => router.push("/dashboard")}>

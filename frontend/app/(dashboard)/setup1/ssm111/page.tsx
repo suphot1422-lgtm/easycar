@@ -903,7 +903,7 @@ export default function SSM111Page() {
 
           <div className="flex-1" />
 
-          <Button variant="outline" size="sm" className="h-7 text-xs" onClick={() => router.back()}>
+          <Button variant="outline" size="sm" className="h-7 text-xs" onClick={() => router.push("/setup1")}>
             <ArrowLeft className="h-3 w-3 mr-1" />ออก (F3)
           </Button>
         </div>

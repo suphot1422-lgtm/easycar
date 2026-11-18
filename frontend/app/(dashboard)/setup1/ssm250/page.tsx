@@ -290,7 +290,7 @@ export default function SSM250Page() {
             <Trash2 className="h-3 w-3 mr-1" />ลบ
           </Button>
           <div className="flex-1" />
-          <Button variant="outline" size="sm" className="h-7 text-xs" onClick={() => router.back()}>
+          <Button variant="outline" size="sm" className="h-7 text-xs" onClick={() => router.push("/setup1")}>
             ออก (F3)
           </Button>
         </div>

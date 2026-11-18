@@ -277,7 +277,7 @@ export default function SSM260Page() {
 
       {/* Keyboard Shortcuts Footer */}
       <div className="border-t bg-muted/5 p-3 flex items-center gap-2 shrink-0">
-        <Button variant="outline" size="sm" className="h-7 text-xs" onClick={() => router.back()}>
+        <Button variant="outline" size="sm" className="h-7 text-xs" onClick={() => router.push("/setup1")}>
           ออก (F3)
         </Button>
         <Button variant="outline" size="sm" className="h-7 text-xs" onClick={fetchData}>

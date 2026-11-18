@@ -391,7 +391,7 @@ export default function ICM110Page() {
         handleOpenNewWizard()
       } else if (e.key === "F3") {
         e.preventDefault()
-        router.back()
+        router.push("/inventory")
       } else if (e.key === "F5" || e.key === "Enter") {
         e.preventDefault()
         if (selectedRow) handleOpenEditWizard(selectedRow)
@@ -1350,7 +1350,7 @@ export default function ICM110Page() {
               variant="outline"
               size="sm"
               className="h-7 text-xs"
-              onClick={() => router.back()}
+              onClick={() => router.push("/inventory")}
             >
               <LogOut className="mr-1.5 h-3.5 w-3.5" />
               <span>ออก (F3)</span>
