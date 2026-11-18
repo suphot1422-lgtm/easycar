@@ -4,6 +4,31 @@ export interface LookupOption {
   extra?: string
 }
 
+export interface CurrencyOption {
+  code: string
+  name: string
+  rate: number
+}
+
+export interface ChassisLookupItem {
+  frame_no: string
+  model_code: string
+  job_description: string
+  customer_code: string
+  customer_name: string
+}
+
+export interface Arm140VehicleInfo {
+  request_no: number
+  brand: string
+  model_code: string
+  model_name: string
+  chassis_no: string
+  color_name: string
+  customer_name: string
+  contract_no: string
+}
+
 export interface CustomerMasterItem {
   customer_code: string
   customer_name: string
@@ -125,6 +150,8 @@ export interface Arm140InvoiceRecord {
   credit_days: number
   vehicle_request_no: number
   printed: boolean
+  can_edit?: boolean
+  can_cancel?: boolean
   line_count: number
   remark: string
 }
@@ -208,8 +235,6 @@ export function deliveryMethodThai(code: string): string {
       return "ขนส่งทางเรือ"
     case "A":
       return "ขนส่งทางอากาศ"
-    case "P":
-      return "ส่งทางไปรษณีย์ / พัสดุ"
     default:
       return "ขนส่งทางบก"
   }

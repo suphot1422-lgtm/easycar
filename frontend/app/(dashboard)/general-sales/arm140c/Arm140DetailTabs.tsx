@@ -35,6 +35,8 @@ interface Arm140DetailTabsProps {
   onUpdateItem: <K extends keyof Arm140LineItem>(index: number, key: K, val: Arm140LineItem[K]) => void
   onRemoveItem: (index: number) => void
   onProductBlur: (index: number) => void
+  onColorBlur: (index: number) => void
+  onWarehouseBlur: (index: number) => void
   onOpenLineProductLookup: (index: number) => void
   onOpenLineAssetLookup: (index: number) => void
   onOpenLineColorLookup: (index: number) => void
@@ -305,6 +307,16 @@ export function Arm140DetailTabs(p: Arm140DetailTabsProps) {
                           บาร์โค้ด: {it.asset_barcode} | ทุน: {formatCurrency(it.asset_cost)} | เสื่อมสะสม: {formatCurrency(it.asset_accum_depr)}
                         </div>
                       )}
+                      {!it.is_asset && it.product_code.trim() && (
+                        <div className="text-[10px] text-muted-foreground mt-0.5 flex items-center gap-2">
+                          <span>หน่วย: {it.unit1_name || "ชิ้น"}{it.conv_factor > 1 && it.unit2_name ? ` / ${it.unit2_name} (1:${it.conv_factor})` : ""}</span>
+                          {it.stock_control === "Y" && (
+                            <span className="font-mono text-emerald-700 dark:text-emerald-400">
+                              คงเหลือ: {it.stock_qty1.toLocaleString("en-US")} {it.unit1_name || "ชิ้น"}
+                            </span>
+                          )}
+                        </div>
+                      )}
                     </TableCell>
                     <TableCell>
                       <div className="flex items-center gap-1">
@@ -312,6 +324,7 @@ export function Arm140DetailTabs(p: Arm140DetailTabsProps) {
                           disabled={p.isReadOnly || it.is_asset}
                           value={it.color_code}
                           onChange={(e) => p.onUpdateItem(idx, "color_code", e.target.value.toUpperCase())}
+                          onBlur={() => p.onColorBlur(idx)}
                           className={cn("h-7 text-xs font-mono px-1.5", (p.isReadOnly || it.is_asset) && LOCKED_INPUT_CLS)}
                         />
                         {!p.isReadOnly && !it.is_asset && (
@@ -327,6 +340,7 @@ export function Arm140DetailTabs(p: Arm140DetailTabsProps) {
                           disabled={p.isReadOnly || it.is_asset}
                           value={it.warehouse}
                           onChange={(e) => p.onUpdateItem(idx, "warehouse", e.target.value.toUpperCase())}
+                          onBlur={() => p.onWarehouseBlur(idx)}
                           className={cn("h-7 text-xs font-mono text-center px-1", (p.isReadOnly || it.is_asset) && LOCKED_INPUT_CLS)}
                         />
                         {!p.isReadOnly && !it.is_asset && (
@@ -344,6 +358,18 @@ export function Arm140DetailTabs(p: Arm140DetailTabsProps) {
                         onChange={(v) => p.onUpdateItem(idx, "shipped_qty", v)}
                         className={cn("h-7 text-xs", (p.isReadOnly || it.is_asset) && LOCKED_INPUT_CLS)}
                       />
+                      {it.conv_factor > 1 && !it.is_asset && (
+                        <div className="mt-1 flex items-center gap-1">
+                          <span className="text-[10px] text-muted-foreground shrink-0">{it.unit2_name || "หน่วย2"}</span>
+                          <AS400AmountInput
+                            decimals={2}
+                            disabled={p.isReadOnly}
+                            value={it.shipped_qty2}
+                            onChange={(v) => p.onUpdateItem(idx, "shipped_qty2", v)}
+                            className={cn("h-6 text-[11px]", p.isReadOnly && LOCKED_INPUT_CLS)}
+                          />
+                        </div>
+                      )}
                     </TableCell>
                     <TableCell>
                       <AS400AmountInput
@@ -353,6 +379,18 @@ export function Arm140DetailTabs(p: Arm140DetailTabsProps) {
                         onChange={(v) => p.onUpdateItem(idx, "unit_price", v)}
                         className={cn("h-7 text-xs", p.isReadOnly && LOCKED_INPUT_CLS)}
                       />
+                      {it.conv_factor > 1 && !it.is_asset && (
+                        <div className="mt-1 flex items-center gap-1">
+                          <span className="text-[10px] text-muted-foreground shrink-0">/{it.unit2_name || "หน่วย2"}</span>
+                          <AS400AmountInput
+                            decimals={2}
+                            disabled={p.isReadOnly}
+                            value={it.unit_price2}
+                            onChange={(v) => p.onUpdateItem(idx, "unit_price2", v)}
+                            className={cn("h-6 text-[11px]", p.isReadOnly && LOCKED_INPUT_CLS)}
+                          />
+                        </div>
+                      )}
                     </TableCell>
                     <TableCell>
                       <AS400AmountInput
@@ -400,8 +438,10 @@ export function Arm140DetailTabs(p: Arm140DetailTabsProps) {
                 <TableHead className="w-28 text-right font-bold">กล่องตั้งแต่</TableHead>
                 <TableHead className="w-28 text-right font-bold">ถึงกล่องที่</TableHead>
                 <TableHead className="w-24 text-right font-bold">จำนวนหีบห่อ</TableHead>
-                <TableHead className="w-28 text-right font-bold">น้ำหนักสุทธิ (กก.)</TableHead>
-                <TableHead className="w-28 text-right font-bold">น้ำหนักรวม (กก.)</TableHead>
+                <TableHead className="w-24 text-right font-bold">น้ำหนักสุทธิ (กก.)</TableHead>
+                <TableHead className="w-24 text-right font-bold">น้ำหนักรวม (กก.)</TableHead>
+                <TableHead className="w-24 text-right font-bold">บรรจุหน่วย 1</TableHead>
+                <TableHead className="w-24 text-right font-bold">บรรจุหน่วย 2</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -458,6 +498,24 @@ export function Arm140DetailTabs(p: Arm140DetailTabsProps) {
                       disabled={p.isReadOnly}
                       value={it.gross_weight}
                       onChange={(v) => p.onUpdateItem(idx, "gross_weight", Math.max(0, v))}
+                      className={cn("h-7 text-xs", p.isReadOnly && LOCKED_INPUT_CLS)}
+                    />
+                  </TableCell>
+                  <TableCell>
+                    <AS400AmountInput
+                      decimals={2}
+                      disabled={p.isReadOnly}
+                      value={it.pack_qty1}
+                      onChange={(v) => p.onUpdateItem(idx, "pack_qty1", Math.max(0, v))}
+                      className={cn("h-7 text-xs", p.isReadOnly && LOCKED_INPUT_CLS)}
+                    />
+                  </TableCell>
+                  <TableCell>
+                    <AS400AmountInput
+                      decimals={2}
+                      disabled={p.isReadOnly}
+                      value={it.pack_qty2}
+                      onChange={(v) => p.onUpdateItem(idx, "pack_qty2", Math.max(0, v))}
                       className={cn("h-7 text-xs", p.isReadOnly && LOCKED_INPUT_CLS)}
                     />
                   </TableCell>

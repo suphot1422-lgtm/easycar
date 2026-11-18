@@ -3,7 +3,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react"
 import { useRouter } from "next/navigation"
 import {
-  AlertCircle,
   ArrowLeft,
   Check,
   ChevronLeft,
@@ -13,12 +12,10 @@ import {
   Plus,
   Printer,
   RefreshCw,
-  Search,
   Truck,
   XCircle,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
 import {
   Table,
@@ -28,12 +25,15 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
-import { AS400DatePicker } from "@/components/ui/as400-date-picker"
 import { AS400AmountInput } from "@/components/ui/as400-amount-input"
 import { cn, formatCurrency, formatDocNo, thaiBahtText } from "@/lib/utils"
+import { useNavigationGuard } from "@/lib/navigation-guard"
 import {
   Arm140InvoiceRecord,
   Arm140LineItem,
+  Arm140VehicleInfo,
+  ChassisLookupItem,
+  CurrencyOption,
   CustomerMasterItem,
   EmployeeLookupItem,
   FixedAssetLookupItem,
@@ -49,6 +49,7 @@ import {
   getCurrentMonthStartDmy,
   getTodayDmy,
 } from "./types"
+import { Arm140FilterBar } from "./Arm140FilterBar"
 import { Arm140CancelDialog, Arm140LookupKind, Arm140LookupModal } from "./Arm140Modals"
 import { Arm140HeaderCard } from "./Arm140HeaderCard"
 import { Arm140DetailTabs, Arm140TabKey } from "./Arm140DetailTabs"
@@ -62,6 +63,7 @@ interface RawBranchOption extends LookupOption {
 
 export default function Arm140DirectDeliveryPage() {
   const router = useRouter()
+  const { clearGuard } = useNavigationGuard()
 
   const [screen, setScreen] = useState<"LIST" | "FORM">("LIST")
   const [formMode, setFormMode] = useState<"CREATE" | "EDIT" | "VIEW">("CREATE")
@@ -75,6 +77,8 @@ export default function Arm140DirectDeliveryPage() {
   const [routes, setRoutes] = useState<LookupOption[]>([])
   const [warehouses, setWarehouses] = useState<LookupOption[]>([{ code: "SLS", name: "คลังฝ่ายขาย" }])
   const [colors, setColors] = useState<LookupOption[]>([])
+  const [currencies, setCurrencies] = useState<CurrencyOption[]>([{ code: "BHT", name: "เงินบาท", rate: 1.0 }])
+  const [frames, setFrames] = useState<ChassisLookupItem[]>([])
   const [customers, setCustomers] = useState<CustomerMasterItem[]>([])
   const [employees, setEmployees] = useState<EmployeeLookupItem[]>([])
   const [products, setProducts] = useState<ProductStockLookupItem[]>([])
@@ -85,9 +89,11 @@ export default function Arm140DirectDeliveryPage() {
   const [filterDocType, setFilterDocType] = useState("ALL")
   const [filterCompany, setFilterCompany] = useState("99")
   const [filterBranch, setFilterBranch] = useState("00")
+  const [filterGlPeriod, setFilterGlPeriod] = useState("")
   const [filterDepartment, setFilterDepartment] = useState("ALL")
   const [dateFrom, setDateFrom] = useState<string>(() => getCurrentMonthStartDmy())
   const [dateTo, setDateTo] = useState<string>(() => getTodayDmy())
+  const [statusFilter, setStatusFilter] = useState<"ALL" | "A" | "I">("ALL")
   const [paymentFilter, setPaymentFilter] = useState("ALL")
   const [searchQuery, setSearchQuery] = useState("")
 
@@ -95,11 +101,14 @@ export default function Arm140DirectDeliveryPage() {
   const [totalAmountSum, setTotalAmountSum] = useState(0)
   const [loadingList, setLoadingList] = useState(false)
   const [listError, setListError] = useState("")
+  const [listErrorFields, setListErrorFields] = useState<Record<string, boolean>>({})
   const [listSuccess, setListSuccess] = useState("")
   const [page, setPage] = useState(1)
   const [selectedRowIdx, setSelectedRowIdx] = useState(0)
 
   // สถานะฟอร์มหน้าจอที่ 2
+  const [quickJumpDocNo, setQuickJumpDocNo] = useState("")
+  const [vehicleInfo, setVehicleInfo] = useState<Arm140VehicleInfo | null>(null)
   const [companyCode, setCompanyCode] = useState("99")
   const [branchCode, setBranchCode] = useState("00")
   const [docType, setDocType] = useState<"112" | "111">("112")
@@ -202,9 +211,10 @@ export default function Arm140DirectDeliveryPage() {
   useEffect(() => {
     const loadMaster = async () => {
       try {
-        const [optRes, custRes] = await Promise.all([
+        const [optRes, custRes, frmRes] = await Promise.all([
           fetch(`/api/v1/general-sales/lookups/arm110-options`),
           fetch(`/api/v1/general-sales/lookups/customers?limit=500`),
+          fetch(`/api/v1/general-sales/lookups/frames?limit=200`),
         ])
         if (optRes.ok) {
           const d = await optRes.json()
@@ -215,10 +225,15 @@ export default function Arm140DirectDeliveryPage() {
           if (Array.isArray(d.routes)) setRoutes(d.routes)
           if (Array.isArray(d.warehouses) && d.warehouses.length > 0) setWarehouses(d.warehouses)
           if (Array.isArray(d.colors)) setColors(d.colors)
+          if (Array.isArray(d.currencies) && d.currencies.length > 0) setCurrencies(d.currencies)
         }
         if (custRes.ok) {
           const cd = await custRes.json()
           setCustomers(Array.isArray(cd) ? cd : cd.items || [])
+        }
+        if (frmRes.ok) {
+          const fd = await frmRes.json()
+          setFrames(Array.isArray(fd) ? fd : [])
         }
       } catch {
         // ใช้ค่าเริ่มต้นกรณีเครือข่ายขัดข้องชั่วคราว
@@ -250,17 +265,57 @@ export default function Arm140DirectDeliveryPage() {
     }
   }, [screen, companyCode, branchCode, warehouse, loadAuxLookups])
 
+  useEffect(() => {
+    if (screen !== "FORM" || formMode !== "CREATE") return
+    let active = true
+    const previewNextNo = async () => {
+      try {
+        const qs = new URLSearchParams({
+          company_code: companyCode || "99",
+          branch_code: branchCode || "00",
+          doc_type: docType || "112",
+        })
+        if (invoiceDate.trim()) qs.set("invoice_date", invoiceDate.trim())
+        const res = await fetch(`/api/v1/general-sales/arm140/next-doc-no?${qs.toString()}`)
+        if (res.ok && active) {
+          const d = await res.json()
+          if (d.next_doc_no) setDocNoDisplay(d.next_doc_no)
+        }
+      } catch {
+        // แสดงค่าเริ่มต้นเมื่อตรวจสอบเลขถัดไปไม่ได้
+      }
+    }
+    previewNextNo()
+    return () => {
+      active = false
+    }
+  }, [screen, formMode, companyCode, branchCode, docType, invoiceDate])
+
+  const handleExitProgram = useCallback(() => {
+    clearGuard()
+    router.push("/general-sales")
+  }, [clearGuard, router])
+
   const fetchInvoices = useCallback(
     async (resetPage = true) => {
-      setLoadingList(true)
       setListError("")
+      setListErrorFields({})
+      const gp = filterGlPeriod.trim()
+      if (gp && !/^\d{2}\/\d{2}$/.test(gp)) {
+        setListErrorFields({ glPeriod: true })
+        setListError("รูปแบบงวดบัญชีไม่ถูกต้อง กรุณาระบุเป็น ดด/ปป เช่น 11/26")
+        return
+      }
+      setLoadingList(true)
       try {
         const qs = new URLSearchParams({
           company_code: filterCompany,
           branch_code: filterBranch,
           include_cancelled: "true",
+          status: statusFilter,
           limit: "500",
         })
+        if (gp) qs.set("gl_period", gp)
         if (filterDepartment !== "ALL") qs.set("department_code", filterDepartment)
         if (filterDocType !== "ALL") qs.set("doc_type", filterDocType)
         if (paymentFilter !== "ALL") qs.set("payment_status", paymentFilter)
@@ -291,8 +346,28 @@ export default function Arm140DirectDeliveryPage() {
         setLoadingList(false)
       }
     },
-    [filterCompany, filterBranch, filterDepartment, filterDocType, paymentFilter, dateFrom, dateTo, searchQuery]
+    [filterCompany, filterBranch, filterGlPeriod, filterDepartment, filterDocType, statusFilter, paymentFilter, dateFrom, dateTo, searchQuery]
   )
+
+  const handleShowAllDates = useCallback(() => {
+    setDateFrom("")
+    setDateTo("")
+  }, [])
+
+  const handleResetDefaults = useCallback(() => {
+    setFilterCompany("99")
+    setFilterBranch("00")
+    setFilterGlPeriod("")
+    setFilterDepartment("ALL")
+    setFilterDocType("ALL")
+    setDateFrom(getCurrentMonthStartDmy())
+    setDateTo(getTodayDmy())
+    setStatusFilter("ALL")
+    setPaymentFilter("ALL")
+    setSearchQuery("")
+    setListError("")
+    setListErrorFields({})
+  }, [])
 
   useEffect(() => {
     fetchInvoices(true)
@@ -333,11 +408,15 @@ export default function Arm140DirectDeliveryPage() {
 
   const handleOpenCreate = useCallback(() => {
     const today = getTodayDmy()
-    const defWhs = warehouses[0]?.code || "SLS"
+    const targetBrn = filterBranch === "ALL" ? "00" : filterBranch
+    const candWhs = `W${targetBrn}`
+    const defWhs = warehouses.some((w) => w.code === candWhs) ? candWhs : warehouses[0]?.code || "SLS"
     setFormMode("CREATE")
     setActiveTab("ITEMS")
     setCompanyCode(filterCompany === "ALL" ? "99" : filterCompany)
-    setBranchCode(filterBranch === "ALL" ? "00" : filterBranch)
+    setBranchCode(targetBrn)
+    setQuickJumpDocNo("")
+    setVehicleInfo(null)
     setDocType("112")
     setGlPeriod(deriveGlPeriodFromDmy(today))
     setDocNoDisplay("ออกเลขเมื่อบันทึก")
@@ -393,8 +472,13 @@ export default function Arm140DirectDeliveryPage() {
     async (rec: Arm140InvoiceRecord, modeTarget: "VIEW" | "EDIT", autoPrint = false) => {
       setListError("")
       try {
+        const qs = new URLSearchParams({
+          doc_type: String(rec.doc_type || "112"),
+          company_code: rec.company_code || "99",
+          branch_code: rec.branch_code || "00",
+        })
         const res = await fetch(
-          `/api/v1/general-sales/arm140/invoices/${encodeURIComponent(rec.doc_no)}?doc_type=${encodeURIComponent(rec.doc_type)}`
+          `/api/v1/general-sales/arm140/invoices/${encodeURIComponent(rec.doc_no)}?${qs.toString()}`
         )
         if (!res.ok) {
           const err = await res.json().catch(() => ({}))
@@ -466,12 +550,12 @@ export default function Arm140DirectDeliveryPage() {
             is_asset: Boolean(ln.is_asset),
             asset_serial: Number(ln.asset_serial) || 0,
             asset_barcode: String(ln.asset_barcode || ""),
-            asset_cost: 0,
-            asset_accum_depr: 0,
+            asset_cost: Number(ln.asset_cost) || 0,
+            asset_accum_depr: Number(ln.asset_accum_depr) || 0,
             unit1_name: String(ln.unit1_name || "ชิ้น"),
             unit2_name: String(ln.unit2_name || ""),
             conv_factor: Number(ln.conv_factor) || 0,
-            stock_control: "N",
+            stock_control: String(ln.stock_control || "N"),
             stock_qty1: 0,
             warehouse: String(ln.warehouse || h.warehouse || "SLS"),
             shipped_qty: Number(ln.shipped_qty) || 1,
@@ -490,16 +574,54 @@ export default function Arm140DirectDeliveryPage() {
         )
         setGlEntries(d.gl_entries || [])
         setTaxRecord(d.tax_record || null)
+        setVehicleInfo(d.vehicle_info || null)
+        setQuickJumpDocNo(h.doc_no || "")
         setFormError(modeTarget === "EDIT" && !h.can_edit ? h.lock_reason || "เอกสารนี้ไม่สามารถแก้ไขได้" : "")
         setErrorFields({})
         setScreen("FORM")
         if (autoPrint) setPrintOpen(true)
       } catch (e: unknown) {
-        setListError(e instanceof Error ? e.message : "ไม่สามารถเปิดเอกสารได้")
+        const msg = e instanceof Error ? e.message : "ไม่สามารถเปิดเอกสารได้"
+        setListError(msg)
+        setFormError(msg)
       }
     },
     []
   )
+
+  const handleQuickJump = useCallback(async () => {
+    const dno = quickJumpDocNo.trim()
+    if (!dno) return
+    await handleOpenDetail(
+      {
+        doc_no: dno,
+        doc_no_numeric: 0,
+        doc_type: docType,
+        company_code: companyCode,
+        branch_code: branchCode,
+        department_code: departmentCode,
+        invoice_date: 0,
+        invoice_date_formatted: "",
+        ship_date_formatted: "",
+        due_date_formatted: "",
+        customer_code: "",
+        customer_name: "",
+        ref_customer_code: "",
+        status: "A",
+        payment_status: "UNPAID",
+        subtotal: 0,
+        vat_amount: 0,
+        total_amount: 0,
+        balance_amount: 0,
+        credit_days: 0,
+        vehicle_request_no: 0,
+        printed: false,
+        line_count: 0,
+        remark: "",
+      },
+      "VIEW"
+    )
+  }, [quickJumpDocNo, docType, companyCode, branchCode, departmentCode, handleOpenDetail])
 
   const handleBuyerBlur = useCallback(() => {
     const code = customerCode.trim()
@@ -522,6 +644,9 @@ export default function Arm140DirectDeliveryPage() {
           setRefCustomerTaxId(emp.tax_id)
           setRefCustomerBranchLabel("บุคคลธรรมดา")
         }
+      } else {
+        setErrorFields((prev) => ({ ...prev, customerCode: true }))
+        setFormError(`ไม่พบรหัสผู้ซื้อ ${code} ในทะเบียนพนักงาน`)
       }
     } else {
       const c = customers.find((x) => x.customer_code === code)
@@ -537,6 +662,9 @@ export default function Arm140DirectDeliveryPage() {
           setRefCustomerAddress1(c.address1 || "")
           setRefCustomerAddress2(c.address2 || "")
         }
+      } else {
+        setErrorFields((prev) => ({ ...prev, customerCode: true }))
+        setFormError(`ไม่พบรหัสลูกค้า ${code} ในทะเบียนลูกค้า`)
       }
     }
   }, [customerCode, customerType, employees, customers, paymentType, refCustomerCode])
@@ -556,6 +684,9 @@ export default function Arm140DirectDeliveryPage() {
         setRefCustomerAddress2(emp.address2)
         setRefCustomerTaxId(emp.tax_id)
         setRefCustomerBranchLabel("บุคคลธรรมดา")
+      } else {
+        setErrorFields((prev) => ({ ...prev, refCustomerCode: true }))
+        setFormError(`ไม่พบรหัสผู้รับใบกำกับ ${code} ในทะเบียนพนักงาน`)
       }
     } else {
       const c = customers.find((x) => x.customer_code === code)
@@ -563,9 +694,88 @@ export default function Arm140DirectDeliveryPage() {
         setRefCustomerName(c.customer_name)
         setRefCustomerAddress1(c.address1 || "")
         setRefCustomerAddress2(c.address2 || "")
+      } else {
+        setErrorFields((prev) => ({ ...prev, refCustomerCode: true }))
+        setFormError(`ไม่พบรหัสผู้รับใบกำกับ ${code} ในทะเบียนลูกค้า`)
       }
     }
   }, [refCustomerCode, refCustomerType, employees, customers, customerName])
+
+  const handleDepartmentBlur = useCallback(() => {
+    const c = departmentCode.trim()
+    if (!c) {
+      setErrorFields((prev) => ({ ...prev, departmentCode: true }))
+      setFormError("กรุณาระบุรหัสแผนก")
+      return
+    }
+    if (departments.length > 0 && !departments.some((d) => d.code === c)) {
+      setErrorFields((prev) => ({ ...prev, departmentCode: true }))
+      setFormError(`ไม่พบรหัสแผนก ${c} ในระบบ`)
+    }
+  }, [departmentCode, departments])
+
+  const handleSalesmanBlur = useCallback(() => {
+    const c = salesmanCode.trim()
+    if (c && salesmen.length > 0 && !salesmen.some((s) => s.code === c)) {
+      setErrorFields((prev) => ({ ...prev, salesmanCode: true }))
+      setFormError(`ไม่พบรหัสพนักงานขาย ${c} ในระบบ`)
+    }
+  }, [salesmanCode, salesmen])
+
+  const handleWarehouseBlur = useCallback(() => {
+    const c = warehouse.trim()
+    if (c && warehouses.length > 0 && !warehouses.some((w) => w.code === c)) {
+      setErrorFields((prev) => ({ ...prev, warehouse: true }))
+      setFormError(`ไม่พบรหัสคลังสินค้า ${c} ในระบบ`)
+    }
+  }, [warehouse, warehouses])
+
+  const handleRouteBlur = useCallback(() => {
+    const c = routeCode.trim()
+    if (c && routes.length > 0 && !routes.some((r) => r.code === c)) {
+      setErrorFields((prev) => ({ ...prev, routeCode: true }))
+      setFormError(`ไม่พบรหัสเส้นทาง ${c} ในระบบ`)
+    }
+  }, [routeCode, routes])
+
+  const handleVehicleRequestBlur = useCallback(() => {
+    if (!vehicleRequestNo) return
+    const v = vehicleRequests.find((r) => r.request_no === vehicleRequestNo)
+    if (v) {
+      if (v.chassis_no && !chassisNo) setChassisNo(v.chassis_no)
+      if (v.contract_no && !remark3) setRemark3(`งวด-${v.contract_no}`.slice(0, 30))
+    }
+  }, [vehicleRequestNo, vehicleRequests, chassisNo, remark3])
+
+  const handleChassisBlur = useCallback(() => {
+    const c = chassisNo.trim().toUpperCase()
+    if (c && frames.length > 0 && !frames.some((f) => f.frame_no.toUpperCase() === c)) {
+      setErrorFields((prev) => ({ ...prev, chassisNo: true }))
+      setFormError(`ไม่พบเลขตัวถังรถยนต์ ${c} ในทะเบียนตัวถัง`)
+    }
+  }, [chassisNo, frames])
+
+  const handleLineColorBlur = useCallback(
+    (idx: number) => {
+      const c = items[idx]?.color_code?.trim().toUpperCase()
+      if (c && colors.length > 0 && !colors.some((x) => x.code.toUpperCase() === c)) {
+        setErrorFields((prev) => ({ ...prev, items: true }))
+        setFormError(`ไม่พบรหัสสี ${c} ในระบบ`)
+      }
+    },
+    [items, colors]
+  )
+
+  const handleLineWarehouseBlur = useCallback(
+    (idx: number) => {
+      const w = items[idx]?.warehouse?.trim().toUpperCase()
+      if (w && warehouses.length > 0 && !warehouses.some((x) => x.code.toUpperCase() === w)) {
+        setErrorFields((prev) => ({ ...prev, items: true }))
+        setFormError(`ไม่พบรหัสคลังสินค้า ${w} ในระบบ`)
+      }
+    },
+    [items, warehouses]
+  )
 
   const handleProductBlur = useCallback(
     (idx: number) => {
@@ -712,10 +922,15 @@ export default function Arm140DirectDeliveryPage() {
       const data = await res.json().catch(() => ({}))
       if (!res.ok) {
         const msg = String(data.detail || "ไม่สามารถบันทึกเอกสารได้")
-        if (msg.includes("งวด")) setErrorFields({ glPeriod: true, invoiceDate: true })
+        if (msg.includes("งวด") || msg.includes("วันที่")) setErrorFields({ glPeriod: true, invoiceDate: true })
         else if (msg.includes("ผู้ซื้อ")) setErrorFields({ customerCode: true })
         else if (msg.includes("แผนก")) setErrorFields({ departmentCode: true })
-        else if (msg.includes("รายการ")) setErrorFields({ items: true })
+        else if (msg.includes("พนักงานขาย")) setErrorFields({ salesmanCode: true })
+        else if (msg.includes("คลัง")) setErrorFields({ warehouse: true })
+        else if (msg.includes("เส้นทาง")) setErrorFields({ routeCode: true })
+        else if (msg.includes("ตัวถัง")) setErrorFields({ chassisNo: true })
+        else if (msg.includes("คำขอซื้อรถ")) setErrorFields({ vehicleRequestNo: true })
+        else if (msg.includes("รายการ") || msg.includes("ราคา") || msg.includes("สี") || msg.includes("คงเหลือ")) setErrorFields({ items: true })
         setFormError(msg)
         return
       }
@@ -741,8 +956,13 @@ export default function Arm140DirectDeliveryPage() {
     setCancelling(true)
     setCancelError("")
     try {
+      const qs = new URLSearchParams({
+        doc_type: String(cancelTarget.doc_type || "112"),
+        company_code: cancelTarget.company_code || "99",
+        branch_code: cancelTarget.branch_code || "00",
+      })
       const res = await fetch(
-        `/api/v1/general-sales/arm140/invoices/${encodeURIComponent(cancelTarget.doc_no)}/cancel?doc_type=${encodeURIComponent(cancelTarget.doc_type)}`,
+        `/api/v1/general-sales/arm140/invoices/${encodeURIComponent(cancelTarget.doc_no)}/cancel?${qs.toString()}`,
         { method: "POST" }
       )
       const data = await res.json().catch(() => ({}))
@@ -769,6 +989,17 @@ export default function Arm140DirectDeliveryPage() {
         if (e.key === "F1") {
           e.preventDefault()
           handleOpenCreate()
+        } else if (e.key === "F2") {
+          e.preventDefault()
+          const sel = pagedInvoices[selectedRowIdx]
+          if (sel) handleOpenDetail(sel, "VIEW", true)
+        } else if (e.key === "F4") {
+          e.preventDefault()
+          const sel = pagedInvoices[selectedRowIdx]
+          if (sel && sel.status !== "I" && sel.can_cancel !== false) {
+            setCancelError("")
+            setCancelTarget(sel)
+          }
         } else if (e.key === "F5") {
           e.preventDefault()
           const sel = pagedInvoices[selectedRowIdx]
@@ -776,7 +1007,7 @@ export default function Arm140DirectDeliveryPage() {
           else fetchInvoices(false)
         } else if (e.key === "F3") {
           e.preventDefault()
-          router.push("/")
+          handleExitProgram()
         }
       } else {
         if (e.key === "F9" && !e.shiftKey && !isReadOnly && !saving) {
@@ -796,7 +1027,7 @@ export default function Arm140DirectDeliveryPage() {
     return () => window.removeEventListener("keydown", onKeyDown)
   }, [
     lookupKind, cancelTarget, printOpen, screen, pagedInvoices, selectedRowIdx,
-    handleOpenCreate, handleOpenDetail, fetchInvoices, router, isReadOnly,
+    handleOpenCreate, handleOpenDetail, fetchInvoices, handleExitProgram, isReadOnly,
     saving, handleSaveDocument, formMode, canCancelCurrent, currentRecordForCancel,
   ])
 
@@ -826,124 +1057,48 @@ export default function Arm140DirectDeliveryPage() {
               </div>
             </div>
 
-            {/* แถบตัวกรองข้อมูลภาษาไทยล้วน */}
-            <div className="rounded-md border bg-card p-3 shadow-xs space-y-2 text-xs">
-              <div className="grid grid-cols-1 md:grid-cols-12 gap-2 items-end">
-                <div className="md:col-span-3 flex flex-col gap-0.5">
-                  <label className="font-medium text-muted-foreground">ประเภทเอกสาร</label>
-                  <select
-                    value={filterDocType}
-                    onChange={(e) => setFilterDocType(e.target.value)}
-                    className="h-7 rounded border border-input bg-background px-2 text-xs"
-                  >
-                    <option value="ALL">ทั้งหมด</option>
-                    <option value="112">ใบส่งสินค้า / ใบกำกับภาษี</option>
-                    <option value="111">ใบส่งสินค้าขายเงินสด</option>
-                  </select>
-                </div>
+            <Arm140FilterBar
+              companies={companies}
+              branches={branchesForList}
+              departments={departments}
+              filterCompany={filterCompany}
+              onFilterCompanyChange={setFilterCompany}
+              filterBranch={filterBranch}
+              onFilterBranchChange={setFilterBranch}
+              filterGlPeriod={filterGlPeriod}
+              onFilterGlPeriodChange={setFilterGlPeriod}
+              filterDepartment={filterDepartment}
+              onFilterDepartmentChange={setFilterDepartment}
+              filterDocType={filterDocType}
+              onFilterDocTypeChange={setFilterDocType}
+              dateFrom={dateFrom}
+              onDateFromChange={setDateFrom}
+              dateTo={dateTo}
+              onDateToChange={setDateTo}
+              statusFilter={statusFilter}
+              onStatusFilterChange={setStatusFilter}
+              paymentFilter={paymentFilter}
+              onPaymentFilterChange={setPaymentFilter}
+              searchQuery={searchQuery}
+              onSearchQueryChange={setSearchQuery}
+              onSearch={() => fetchInvoices(true)}
+              onShowAllDates={handleShowAllDates}
+              onResetDefaults={handleResetDefaults}
+              onOpenLookup={(k) => {
+                setLineTargetIdx(null)
+                setLookupKind(k)
+              }}
+              listError={listError}
+              listSuccess={listSuccess}
+              onDismissSuccess={() => setListSuccess("")}
+              listErrorFields={listErrorFields}
+            />
 
-                <div className="md:col-span-3 flex flex-col gap-0.5">
-                  <label className="font-medium text-muted-foreground">บริษัท</label>
-                  <select
-                    value={filterCompany}
-                    onChange={(e) => setFilterCompany(e.target.value)}
-                    className="h-7 rounded border border-input bg-background px-2 text-xs"
-                  >
-                    {companies.map((c) => (
-                      <option key={c.code} value={c.code}>
-                        {c.code} — {c.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
 
-                <div className="md:col-span-3 flex flex-col gap-0.5">
-                  <label className="font-medium text-muted-foreground">สาขา</label>
-                  <select
-                    value={filterBranch}
-                    onChange={(e) => setFilterBranch(e.target.value)}
-                    className="h-7 rounded border border-input bg-background px-2 text-xs"
-                  >
-                    {branchesForList.map((b) => (
-                      <option key={b.code} value={b.code}>
-                        {b.code} — {b.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
 
-                <div className="md:col-span-3 flex flex-col gap-0.5">
-                  <label className="font-medium text-muted-foreground">แผนก</label>
-                  <select
-                    value={filterDepartment}
-                    onChange={(e) => setFilterDepartment(e.target.value)}
-                    className="h-7 rounded border border-input bg-background px-2 text-xs"
-                  >
-                    <option value="ALL">ทุกแผนก</option>
-                    {departments.map((d) => (
-                      <option key={d.code} value={d.code}>
-                        {d.code} — {d.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-12 gap-2 items-end">
-                <div className="md:col-span-2 flex flex-col gap-0.5">
-                  <label className="font-medium text-muted-foreground">ตั้งแต่วันที่</label>
-                  <AS400DatePicker value={dateFrom} onChange={setDateFrom} className="h-7 text-xs" />
-                </div>
 
-                <div className="md:col-span-2 flex flex-col gap-0.5">
-                  <label className="font-medium text-muted-foreground">ถึงวันที่</label>
-                  <AS400DatePicker value={dateTo} onChange={setDateTo} className="h-7 text-xs" />
-                </div>
 
-                <div className="md:col-span-3 flex flex-col gap-0.5">
-                  <label className="font-medium text-muted-foreground">สถานะรับชำระ</label>
-                  <select
-                    value={paymentFilter}
-                    onChange={(e) => setPaymentFilter(e.target.value)}
-                    className="h-7 rounded border border-input bg-background px-2 text-xs"
-                  >
-                    <option value="ALL">ทั้งหมด</option>
-                    <option value="UNPAID">ค้างชำระ</option>
-                    <option value="PARTIAL">รับชำระบางส่วน</option>
-                    <option value="PAID">รับชำระครบแล้ว</option>
-                    <option value="CANCELLED">ยกเลิกเอกสารแล้ว</option>
-                  </select>
-                </div>
-
-                <div className="md:col-span-5 flex flex-col gap-0.5">
-                  <label className="font-medium text-muted-foreground">ค้นหาในตาราง</label>
-                  <div className="relative">
-                    <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
-                    <Input
-                      value={searchQuery}
-                      onChange={(e) => setSearchQuery(e.target.value)}
-                      placeholder="เลขที่ใบกำกับ, รหัสผู้ซื้อ, ชื่อผู้ซื้อ หรือหมายเหตุ..."
-                      className="h-7 pl-8 text-xs"
-                    />
-                  </div>
-                </div>
-              </div>
-
-              {listError && (
-                <div className="rounded border border-rose-300 bg-rose-50 px-3 py-1.5 text-xs text-rose-700 font-semibold flex items-center gap-2">
-                  <AlertCircle className="w-4 h-4 shrink-0" />
-                  <span>{listError}</span>
-                </div>
-              )}
-              {listSuccess && (
-                <div className="rounded border border-emerald-300 bg-emerald-50 px-3 py-1.5 text-xs text-emerald-800 font-semibold flex items-center justify-between">
-                  <span>{listSuccess}</span>
-                  <button type="button" onClick={() => setListSuccess("")} className="text-[11px] underline">
-                    ปิดข้อความ
-                  </button>
-                </div>
-              )}
-            </div>
 
             {/* ตารางรายการใบส่งสินค้า / ใบกำกับภาษีไม่อ้างใบสั่งซื้อ */}
             <div className="rounded-md border bg-card shadow-xs overflow-hidden">
@@ -962,7 +1117,7 @@ export default function Arm140DirectDeliveryPage() {
                       <TableHead className="w-24 text-right font-bold">ภาษีมูลค่าเพิ่ม</TableHead>
                       <TableHead className="w-28 text-right font-bold">ยอดรวมสุทธิ</TableHead>
                       <TableHead className="min-w-[140px] font-bold">หมายเหตุ</TableHead>
-                      <TableHead className="w-28 text-center font-bold">การจัดการ</TableHead>
+                      <TableHead className="w-32 text-center font-bold">การจัดการ</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -1040,7 +1195,7 @@ export default function Arm140DirectDeliveryPage() {
                                 >
                                   <Eye className="w-3.5 h-3.5" />
                                 </Button>
-                                {!isCancelled && (
+                                {!isCancelled && rec.can_edit !== false && (
                                   <Button
                                     type="button"
                                     variant="ghost"
@@ -1062,6 +1217,21 @@ export default function Arm140DirectDeliveryPage() {
                                 >
                                   <Printer className="w-3.5 h-3.5" />
                                 </Button>
+                                {!isCancelled && rec.can_cancel !== false && (
+                                  <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="sm"
+                                    title="ยกเลิกเอกสาร"
+                                    onClick={() => {
+                                      setCancelError("")
+                                      setCancelTarget(rec)
+                                    }}
+                                    className="h-7 w-7 p-0 text-rose-600 hover:bg-rose-100"
+                                  >
+                                    <XCircle className="w-3.5 h-3.5" />
+                                  </Button>
+                                )}
                               </div>
                             </TableCell>
                           </TableRow>
@@ -1115,7 +1285,7 @@ export default function Arm140DirectDeliveryPage() {
 
           {/* แถบปุ่มคำสั่งด้านล่างแถวเดียวของหน้าจอที่ 1 */}
           <div className="px-4 py-2 border-t border-border bg-card flex items-center justify-between gap-2 overflow-x-auto whitespace-nowrap shrink-0">
-            <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 shrink-0">
               <Button
                 type="button"
                 size="sm"
@@ -1129,7 +1299,34 @@ export default function Arm140DirectDeliveryPage() {
                 type="button"
                 variant="outline"
                 size="sm"
-                disabled={!selectedInvoice || selectedInvoice.status === "I"}
+                disabled={!selectedInvoice}
+                onClick={() => selectedInvoice && handleOpenDetail(selectedInvoice, "VIEW", true)}
+                className="h-8 px-3 text-xs font-semibold gap-1.5"
+              >
+                <Printer className="w-3.5 h-3.5 text-emerald-600" />
+                พิมพ์เอกสาร (F2)
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={!selectedInvoice || selectedInvoice.status === "I" || selectedInvoice.can_cancel === false}
+                onClick={() => {
+                  if (selectedInvoice) {
+                    setCancelError("")
+                    setCancelTarget(selectedInvoice)
+                  }
+                }}
+                className="h-8 px-3 text-xs border-rose-300 text-rose-700 hover:bg-rose-50 font-semibold gap-1.5"
+              >
+                <XCircle className="w-3.5 h-3.5" />
+                ยกเลิกเอกสาร (F4)
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={!selectedInvoice || selectedInvoice.status === "I" || selectedInvoice.can_edit === false}
                 onClick={() => selectedInvoice && handleOpenDetail(selectedInvoice, "EDIT")}
                 className="h-8 px-3 text-xs font-semibold gap-1.5"
               >
@@ -1144,8 +1341,8 @@ export default function Arm140DirectDeliveryPage() {
                 onClick={() => selectedInvoice && handleOpenDetail(selectedInvoice, "VIEW")}
                 className="h-8 px-3 text-xs font-semibold gap-1.5"
               >
-                <Eye className="w-3.5 h-3.5 text-emerald-600" />
-                ดูรายละเอียด / สั่งพิมพ์
+                <Eye className="w-3.5 h-3.5 text-slate-600" />
+                ดูรายละเอียด
               </Button>
               <Button
                 type="button"
@@ -1163,8 +1360,8 @@ export default function Arm140DirectDeliveryPage() {
               type="button"
               variant="outline"
               size="sm"
-              onClick={() => router.push("/")}
-              className="h-8 px-3 text-xs gap-1.5"
+              onClick={handleExitProgram}
+              className="h-8 px-3 text-xs gap-1.5 shrink-0"
             >
               <ArrowLeft className="w-3.5 h-3.5" />
               ออก (F3)
@@ -1210,6 +1407,7 @@ export default function Arm140DirectDeliveryPage() {
               warehouses={warehouses}
               routes={routes}
               salesmen={salesmen}
+              currencies={currencies}
               companyCode={companyCode}
               onCompanyChange={setCompanyCode}
               branchCode={branchCode}
@@ -1262,6 +1460,7 @@ export default function Arm140DirectDeliveryPage() {
                 clearFieldError("departmentCode")
                 setDepartmentCode(v)
               }}
+              onDepartmentBlur={handleDepartmentBlur}
               paymentType={paymentType}
               onPaymentTypeChange={(v) => {
                 setPaymentType(v)
@@ -1271,17 +1470,31 @@ export default function Arm140DirectDeliveryPage() {
               creditDays={creditDays}
               onCreditDaysChange={setCreditDays}
               salesmanCode={salesmanCode}
-              onSalesmanChange={setSalesmanCode}
+              onSalesmanChange={(v) => {
+                clearFieldError("salesmanCode")
+                setSalesmanCode(v)
+              }}
+              onSalesmanBlur={handleSalesmanBlur}
               warehouse={warehouse}
-              onWarehouseChange={setWarehouse}
+              onWarehouseChange={(v) => {
+                clearFieldError("warehouse")
+                setWarehouse(v)
+              }}
+              onWarehouseBlur={handleWarehouseBlur}
               deliveryMethod={deliveryMethod}
               onDeliveryMethodChange={setDeliveryMethod}
               routeCode={routeCode}
-              onRouteCodeChange={setRouteCode}
+              onRouteCodeChange={(v) => {
+                clearFieldError("routeCode")
+                setRouteCode(v)
+              }}
+              onRouteBlur={handleRouteBlur}
               currencyCode={currencyCode}
               onCurrencyCodeChange={(v) => {
                 setCurrencyCode(v)
+                const found = currencies.find((cu) => cu.code === v)
                 if (v === "BHT") setExchangeRate(1.0)
+                else if (found && found.rate > 0) setExchangeRate(found.rate)
               }}
               exchangeRate={exchangeRate}
               onExchangeRateChange={setExchangeRate}
@@ -1293,9 +1506,20 @@ export default function Arm140DirectDeliveryPage() {
               vatType={vatType}
               onVatTypeChange={setVatType}
               vehicleRequestNo={vehicleRequestNo}
-              onVehicleRequestNoChange={setVehicleRequestNo}
+              onVehicleRequestNoChange={(v) => {
+                clearFieldError("vehicleRequestNo")
+                setVehicleRequestNo(v)
+              }}
+              onVehicleRequestBlur={handleVehicleRequestBlur}
               chassisNo={chassisNo}
-              onChassisNoChange={setChassisNo}
+              onChassisNoChange={(v) => {
+                clearFieldError("chassisNo")
+                setChassisNo(v)
+              }}
+              onChassisBlur={handleChassisBlur}
+              quickJumpDocNo={quickJumpDocNo}
+              onQuickJumpDocNoChange={setQuickJumpDocNo}
+              onQuickJumpSubmit={handleQuickJump}
               remark1={remark1}
               onRemark1Change={setRemark1}
               remark2={remark2}
@@ -1335,6 +1559,8 @@ export default function Arm140DirectDeliveryPage() {
                 setVatOverride(null)
               }}
               onProductBlur={handleProductBlur}
+              onColorBlur={handleLineColorBlur}
+              onWarehouseBlur={handleLineWarehouseBlur}
               onOpenLineProductLookup={(idx) => {
                 setLineTargetIdx(idx)
                 setLookupKind("PRODUCT")
@@ -1479,11 +1705,14 @@ export default function Arm140DirectDeliveryPage() {
         }}
         customers={customers}
         employees={employees}
+        companies={companies}
+        branches={screen === "LIST" ? branchesForList : branchesForForm}
         departments={departments}
         salesmen={salesmen}
         warehouses={warehouses}
         routes={routes}
         colors={colors}
+        frames={frames}
         products={products}
         fixedAssets={fixedAssets}
         vehicleRequests={vehicleRequests}
@@ -1540,18 +1769,31 @@ export default function Arm140DirectDeliveryPage() {
             }
           }
         }}
+        onSelectChassis={(f) => {
+          clearFieldError("chassisNo")
+          setChassisNo(f.frame_no)
+        }}
         onSelectCode={(k, code) => {
-          if (k === "DEPARTMENT") {
+          if (k === "COMPANY") {
+            setFilterCompany(code)
+          } else if (k === "BRANCH") {
+            setFilterBranch(code)
+          } else if (k === "FILTER_DEPARTMENT") {
+            setFilterDepartment(code)
+          } else if (k === "DEPARTMENT") {
             clearFieldError("departmentCode")
             setDepartmentCode(code)
           } else if (k === "SALESMAN") {
+            clearFieldError("salesmanCode")
             setSalesmanCode(code)
           } else if (k === "ROUTE") {
+            clearFieldError("routeCode")
             setRouteCode(code)
           } else if (k === "WAREHOUSE") {
             if (lineTargetIdx !== null) {
               setItems((prev) => prev.map((it, i) => (i === lineTargetIdx ? { ...it, warehouse: code } : it)))
             } else {
+              clearFieldError("warehouse")
               setWarehouse(code)
             }
           } else if (k === "COLOR" && lineTargetIdx !== null) {
@@ -1642,6 +1884,7 @@ export default function Arm140DirectDeliveryPage() {
         onOpenChange={setPrintOpen}
         docNo={editingDocNo || docNoDisplay}
         docType={docType}
+        companyCode={companyCode}
         companyName={companies.find((c) => c.code === companyCode)?.name || ""}
         branchCode={branchCode}
         branchName={branchesForForm.find((b) => b.code === branchCode)?.name || ""}
@@ -1672,6 +1915,7 @@ export default function Arm140DirectDeliveryPage() {
         vatAmount={computedVat}
         netTotal={netTotal}
         isPrinted={isPrinted}
+        vehicleInfo={vehicleInfo}
         onMarkedPrinted={() => setIsPrinted(true)}
       />
     </div>

@@ -6,13 +6,14 @@ import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { formatCurrency, formatDocNo, thaiBahtText } from "@/lib/utils"
 import { printElement } from "@/lib/print-utils"
-import { Arm140LineItem, deliveryMethodThai } from "./types"
+import { Arm140LineItem, Arm140VehicleInfo, deliveryMethodThai } from "./types"
 
 interface Arm140PrintModalProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   docNo: string
   docType: "112" | "111" | string
+  companyCode: string
   companyName: string
   branchCode: string
   branchName: string
@@ -43,6 +44,7 @@ interface Arm140PrintModalProps {
   vatAmount: number
   netTotal: number
   isPrinted: boolean
+  vehicleInfo?: Arm140VehicleInfo | null
   onMarkedPrinted: () => void
 }
 
@@ -119,10 +121,18 @@ export function Arm140PrintModal(p: Arm140PrintModalProps) {
     return out
   }, [p.items, p.exchangeRate, p.remark1, p.remark2, p.remark3, p.shippingMarks])
 
+  const printedDocNo =
+    p.docNo && p.docNo !== "ออกเลขเมื่อบันทึก" ? `${p.docType || "112"}-N-${formatDocNo(p.docNo)}` : p.docNo
+
   const handlePrint = async () => {
     if (p.docNo && p.docNo !== "ออกเลขเมื่อบันทึก") {
       try {
-        await fetch(`/api/v1/general-sales/arm140/invoices/${encodeURIComponent(p.docNo)}/reprint`, {
+        const qs = new URLSearchParams({
+          doc_type: String(p.docType || "112"),
+          company_code: p.companyCode || "99",
+          branch_code: p.branchCode || "00",
+        })
+        await fetch(`/api/v1/general-sales/arm140/invoices/${encodeURIComponent(p.docNo)}/reprint?${qs.toString()}`, {
           method: "POST",
         })
         p.onMarkedPrinted()
@@ -130,7 +140,7 @@ export function Arm140PrintModal(p: Arm140PrintModalProps) {
         // ดำเนินการพิมพ์ต่อได้แม้อัปเดตสถานะพิมพ์ไม่สำเร็จ
       }
     }
-    printElement("arm140-print-area", `${docHeading} เลขที่ ${formatDocNo(p.docNo)}`)
+    printElement("arm140-print-area", `${docHeading} เลขที่ ${printedDocNo}`)
   }
 
   return (
@@ -166,7 +176,7 @@ export function Arm140PrintModal(p: Arm140PrintModalProps) {
               </div>
               <div className="text-right space-y-0.5">
                 <div className="text-sm font-bold border border-black px-3 py-1 inline-block">{docHeading}</div>
-                <div className="pt-1 font-mono font-bold">เลขที่เอกสาร: {formatDocNo(p.docNo)}</div>
+                <div className="pt-1 font-mono font-bold">เลขที่เอกสาร: {printedDocNo}</div>
                 <div>วันที่: <span className="font-mono font-semibold">{p.invoiceDate}</span></div>
               </div>
             </div>
@@ -196,6 +206,14 @@ export function Arm140PrintModal(p: Arm140PrintModalProps) {
                 )}
               </div>
             </div>
+
+            {p.vehicleInfo && (
+              <div className="grid grid-cols-3 gap-2 border border-black px-2.5 py-1.5 text-[11px] bg-slate-50">
+                <div><span className="font-bold">ยี่ห้อ / แบบรถ:</span> {[p.vehicleInfo.brand, p.vehicleInfo.model_name || p.vehicleInfo.model_code].filter(Boolean).join(" ") || "-"}</div>
+                <div><span className="font-bold">สี / เลขตัวถัง:</span> {[p.vehicleInfo.color_name, p.vehicleInfo.chassis_no].filter(Boolean).join(" · ") || "-"}</div>
+                <div><span className="font-bold">ผู้จองซื้อ:</span> {p.vehicleInfo.customer_name || "-"}</div>
+              </div>
+            )}
 
             {/* ตารางรายการสินค้า / ทรัพย์สิน */}
             <table className="w-full border-collapse border border-black text-xs">

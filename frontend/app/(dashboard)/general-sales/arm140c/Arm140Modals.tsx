@@ -16,6 +16,7 @@ import {
 import { formatCurrency } from "@/lib/utils"
 import {
   Arm140InvoiceRecord,
+  ChassisLookupItem,
   CustomerMasterItem,
   EmployeeLookupItem,
   FixedAssetLookupItem,
@@ -25,6 +26,9 @@ import {
 } from "./types"
 
 export type Arm140LookupKind =
+  | "COMPANY"
+  | "BRANCH"
+  | "FILTER_DEPARTMENT"
   | "CUSTOMER"
   | "EMPLOYEE"
   | "BILL_TO_CUSTOMER"
@@ -33,6 +37,7 @@ export type Arm140LookupKind =
   | "SALESMAN"
   | "WAREHOUSE"
   | "ROUTE"
+  | "CHASSIS"
   | "COLOR"
   | "PRODUCT"
   | "FIXED_ASSET"
@@ -44,11 +49,14 @@ interface Arm140LookupModalProps {
   onClose: () => void
   customers: CustomerMasterItem[]
   employees: EmployeeLookupItem[]
+  companies: LookupOption[]
+  branches: LookupOption[]
   departments: LookupOption[]
   salesmen: LookupOption[]
   warehouses: LookupOption[]
   routes: LookupOption[]
   colors: LookupOption[]
+  frames: ChassisLookupItem[]
   products: ProductStockLookupItem[]
   fixedAssets: FixedAssetLookupItem[]
   vehicleRequests: VehicleRequestLookupItem[]
@@ -56,12 +64,16 @@ interface Arm140LookupModalProps {
   onSelectCustomer: (c: CustomerMasterItem, isBillTo: boolean) => void
   onSelectEmployee: (e: EmployeeLookupItem, isBillTo: boolean) => void
   onSelectCode: (kind: Exclude<Arm140LookupKind, null>, code: string, name: string) => void
+  onSelectChassis: (f: ChassisLookupItem) => void
   onSelectProduct: (p: ProductStockLookupItem) => void
   onSelectFixedAsset: (a: FixedAssetLookupItem) => void
   onSelectVehicleRequest: (v: VehicleRequestLookupItem) => void
 }
 
 const TITLE_MAP: Record<Exclude<Arm140LookupKind, null>, string> = {
+  COMPANY: "ค้นหาบริษัท",
+  BRANCH: "ค้นหาสาขา",
+  FILTER_DEPARTMENT: "ค้นหาแผนก",
   CUSTOMER: "ค้นหาลูกค้าทั่วไป",
   EMPLOYEE: "ค้นหาพนักงานซื้อสินค้า",
   BILL_TO_CUSTOMER: "ค้นหาผู้ซื้อสำหรับออกใบกำกับภาษีในนาม (ลูกค้า)",
@@ -70,6 +82,7 @@ const TITLE_MAP: Record<Exclude<Arm140LookupKind, null>, string> = {
   SALESMAN: "ค้นหาพนักงานขาย",
   WAREHOUSE: "ค้นหาคลังสินค้า",
   ROUTE: "ค้นหาเส้นทางจัดส่ง",
+  CHASSIS: "ค้นหาเลขตัวถังรถยนต์",
   COLOR: "ค้นหารหัสสี",
   PRODUCT: "ค้นหารหัสสินค้าและยอดคงเหลือในคลัง",
   FIXED_ASSET: "ค้นหาทะเบียนทรัพย์สินถาวรที่พร้อมจำหน่าย",
@@ -96,6 +109,9 @@ export function Arm140LookupModal(p: Arm140LookupModalProps) {
 
   const filteredCodes = useMemo(() => {
     const map: Partial<Record<Exclude<Arm140LookupKind, null>, LookupOption[]>> = {
+      COMPANY: p.companies,
+      BRANCH: p.branches,
+      FILTER_DEPARTMENT: p.departments,
       DEPARTMENT: p.departments,
       SALESMAN: p.salesmen,
       WAREHOUSE: p.warehouses,
@@ -104,7 +120,14 @@ export function Arm140LookupModal(p: Arm140LookupModalProps) {
     }
     const src = p.kind ? map[p.kind] || [] : []
     return src.filter((x) => !q || `${x.code} ${x.name}`.toLowerCase().includes(q)).slice(0, 120)
-  }, [p.kind, p.departments, p.salesmen, p.warehouses, p.routes, p.colors, q])
+  }, [p.kind, p.companies, p.branches, p.departments, p.salesmen, p.warehouses, p.routes, p.colors, q])
+
+  const filteredFrames = useMemo(() => {
+    if (p.kind !== "CHASSIS") return []
+    return p.frames
+      .filter((f) => !q || `${f.frame_no} ${f.model_code} ${f.job_description} ${f.customer_name}`.toLowerCase().includes(q))
+      .slice(0, 120)
+  }, [p.kind, p.frames, q])
 
   const filteredProducts = useMemo(() => {
     if (p.kind !== "PRODUCT") return []
@@ -223,7 +246,14 @@ export function Arm140LookupModal(p: Arm140LookupModalProps) {
             </Table>
           )}
 
-          {(p.kind === "DEPARTMENT" || p.kind === "SALESMAN" || p.kind === "WAREHOUSE" || p.kind === "ROUTE" || p.kind === "COLOR") && (
+          {(p.kind === "COMPANY" ||
+            p.kind === "BRANCH" ||
+            p.kind === "FILTER_DEPARTMENT" ||
+            p.kind === "DEPARTMENT" ||
+            p.kind === "SALESMAN" ||
+            p.kind === "WAREHOUSE" ||
+            p.kind === "ROUTE" ||
+            p.kind === "COLOR") && (
             <Table className="text-xs">
               <TableHeader>
                 <TableRow className="bg-slate-100 dark:bg-slate-800">
@@ -321,6 +351,37 @@ export function Arm140LookupModal(p: Arm140LookupModalProps) {
                     <TableCell className="text-right font-mono font-bold text-emerald-700 dark:text-emerald-400">
                       {formatCurrency(a.net_book_value)}
                     </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          )}
+
+          {p.kind === "CHASSIS" && (
+            <Table className="text-xs">
+              <TableHeader>
+                <TableRow className="bg-slate-100 dark:bg-slate-800">
+                  <TableHead className="w-40 font-bold">เลขตัวถัง</TableHead>
+                  <TableHead className="w-28 font-bold">รหัสแบบรถ</TableHead>
+                  <TableHead className="font-bold">รุ่น / รายละเอียดงาน</TableHead>
+                  <TableHead className="font-bold">ลูกค้า</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {filteredFrames.map((f) => (
+                  <TableRow
+                    key={f.frame_no}
+                    onClick={() => {
+                      p.onSelectChassis(f)
+                      setSearch("")
+                      p.onClose()
+                    }}
+                    className="cursor-pointer hover:bg-blue-50 dark:hover:bg-blue-950/30"
+                  >
+                    <TableCell className="font-mono font-bold text-blue-700 dark:text-blue-400">{f.frame_no}</TableCell>
+                    <TableCell className="font-mono">{f.model_code || "-"}</TableCell>
+                    <TableCell>{f.job_description || "-"}</TableCell>
+                    <TableCell className="text-muted-foreground">{f.customer_name || f.customer_code || "-"}</TableCell>
                   </TableRow>
                 ))}
               </TableBody>

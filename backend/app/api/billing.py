@@ -30,6 +30,7 @@ from app.api.arm140_service import (
     list_arm140_fixed_assets,
     list_arm140_vehicle_requests,
     lookup_arm140_product_stock,
+    preview_arm140_next_doc_no,
     list_arm140_invoices,
     get_arm140_invoice_detail,
     create_arm140_invoice,
@@ -5448,6 +5449,17 @@ def api_arm140_product_stock(
     return {"records": lookup_arm140_product_stock(db, company_code, warehouse, q, limit)}
 
 
+@router.get("/arm140/next-doc-no")
+def api_arm140_next_doc_no(
+    company_code: str = Query("99"),
+    branch_code: str = Query("00"),
+    doc_type: str = Query("112"),
+    invoice_date: Optional[str] = Query(None),
+    db: Session = Depends(get_db),
+):
+    return preview_arm140_next_doc_no(db, company_code, branch_code, doc_type, invoice_date)
+
+
 @router.get("/arm140/invoices")
 def api_arm140_list_invoices(
     company_code: Optional[str] = Query("99"),
@@ -5458,19 +5470,38 @@ def api_arm140_list_invoices(
     date_to: Optional[str] = Query(None),
     payment_status: Optional[str] = Query(None),
     include_cancelled: bool = Query(True),
+    status: Optional[str] = Query("ALL"),
+    gl_period: Optional[str] = Query(None),
     q: Optional[str] = Query(None),
     limit: int = Query(500),
     db: Session = Depends(get_db),
 ):
     return list_arm140_invoices(
-        db, company_code, branch_code, department_code, doc_type,
-        date_from, date_to, payment_status, include_cancelled, q, limit,
+        db=db,
+        company_code=company_code,
+        branch_code=branch_code,
+        department_code=department_code,
+        doc_type=doc_type,
+        date_from=date_from,
+        date_to=date_to,
+        payment_status=payment_status,
+        status=status,
+        gl_period=gl_period,
+        include_cancelled=include_cancelled,
+        q=q,
+        limit=limit,
     )
 
 
 @router.get("/arm140/invoices/{doc_no}")
-def api_arm140_get_invoice(doc_no: str, doc_type: Optional[str] = Query(None), db: Session = Depends(get_db)):
-    return get_arm140_invoice_detail(db, doc_no, doc_type)
+def api_arm140_get_invoice(
+    doc_no: str,
+    doc_type: Optional[str] = Query(None),
+    company_code: Optional[str] = Query(None),
+    branch_code: Optional[str] = Query(None),
+    db: Session = Depends(get_db),
+):
+    return get_arm140_invoice_detail(db, doc_no, doc_type, company_code, branch_code)
 
 
 @router.post("/arm140/invoices")
@@ -5485,14 +5516,25 @@ def api_arm140_update_invoice(doc_no: str, req: Arm140SaveRequest, db: Session =
 
 @router.post("/arm140/invoices/{doc_no}/cancel")
 def api_arm140_cancel_invoice(
-    doc_no: str, req: Optional[Arm140CancelRequest] = None, doc_type: Optional[str] = Query(None), db: Session = Depends(get_db)
+    doc_no: str,
+    req: Optional[Arm140CancelRequest] = None,
+    doc_type: Optional[str] = Query(None),
+    company_code: Optional[str] = Query(None),
+    branch_code: Optional[str] = Query(None),
+    db: Session = Depends(get_db),
 ):
-    return cancel_arm140_invoice(db, doc_no, doc_type)
+    return cancel_arm140_invoice(db, doc_no, doc_type, company_code, branch_code)
 
 
 @router.post("/arm140/invoices/{doc_no}/reprint")
-def api_arm140_reprint_invoice(doc_no: str, db: Session = Depends(get_db)):
-    return reprint_arm140_invoice(db, doc_no)
+def api_arm140_reprint_invoice(
+    doc_no: str,
+    doc_type: Optional[str] = Query(None),
+    company_code: Optional[str] = Query(None),
+    branch_code: Optional[str] = Query(None),
+    db: Session = Depends(get_db),
+):
+    return reprint_arm140_invoice(db, doc_no, doc_type=doc_type, company_code=company_code, branch_code=branch_code)
 
 
 # ─── ARM150 / ARM151: Credit Note & Debit Note Endpoints ──────────────────────
