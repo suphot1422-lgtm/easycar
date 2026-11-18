@@ -167,7 +167,9 @@ export default function APP110CPage() {
       if (branchCode.trim()) queryParams.set("branch_code", branchCode.trim())
       if (fiscalYear.trim()) queryParams.set("fiscal_year", String(parseInt(fiscalYear, 10) || 26))
       if (selectedMonth !== "ALL") queryParams.set("month", String(parseInt(selectedMonth, 10)))
-      const res = await fetch(`${API_BASE}/api/purchasing/app110c/status?${queryParams.toString()}`)
+      const res = await fetch(`${API_BASE}/api/purchasing/app110c/status?${queryParams.toString()}`, {
+        cache: "no-store",
+      })
       if (res.ok) {
         const data = await res.json()
         setStatus(data)
@@ -180,9 +182,9 @@ export default function APP110CPage() {
   // ─────────────────────────────────────────────────────────────
   // Fetch Pending Receipts
   // ─────────────────────────────────────────────────────────────
-  const fetchPending = useCallback(async () => {
+  const fetchPending = useCallback(async (silent = false) => {
     try {
-      setLoading(true)
+      if (!silent) setLoading(true)
       const queryParams = new URLSearchParams()
       if (companyCode.trim()) queryParams.set("company_code", companyCode.trim())
       if (branchCode.trim()) queryParams.set("branch_code", branchCode.trim())
@@ -190,31 +192,47 @@ export default function APP110CPage() {
       if (selectedMonth !== "ALL") queryParams.set("month", String(parseInt(selectedMonth, 10)))
       if (pendingSearch.trim()) queryParams.set("search", pendingSearch.trim())
 
-      const res = await fetch(`${API_BASE}/api/purchasing/app110c/pending?${queryParams.toString()}`)
+      const res = await fetch(`${API_BASE}/api/purchasing/app110c/pending?${queryParams.toString()}`, {
+        cache: "no-store",
+      })
       if (res.ok) {
         const data = await res.json()
         const items: ReceiptItem[] = data.items || []
-        setPendingItems(items)
-        // Default select all pending items
-        const allK = new Set<string>(items.map((x: ReceiptItem) => x.key))
-        setSelectedKeys(allK)
+        const keySet = new Set<string>(items.map((x: ReceiptItem) => x.key))
+        setPendingItems((prev) => {
+          if (!silent || prev.length === 0) {
+            setSelectedKeys(keySet)
+          } else {
+            const prevSet = new Set(prev.map((x) => x.key))
+            setSelectedKeys((curr) => {
+              const next = new Set<string>()
+              items.forEach((x) => {
+                if (curr.has(x.key) || !prevSet.has(x.key)) {
+                  next.add(x.key)
+                }
+              })
+              return next
+            })
+          }
+          return items
+        })
       }
     } catch (err) {
       console.error("Failed to fetch pending items:", err)
     } finally {
-      setLoading(false)
+      if (!silent) setLoading(false)
     }
   }, [companyCode, branchCode, fiscalYear, selectedMonth, pendingSearch])
 
   // ─────────────────────────────────────────────────────────────
   // Fetch Processed Master History (BIKMP3)
   // ─────────────────────────────────────────────────────────────
-  const fetchProcessed = useCallback(async () => {
+  const fetchProcessed = useCallback(async (silent = false) => {
     try {
-      setLoading(true)
+      if (!silent) setLoading(true)
       const queryParams = new URLSearchParams()
-      queryParams.set("limit", "100")
-      queryParams.set("offset", String((processedPage - 1) * 100))
+      queryParams.set("limit", "5000")
+      queryParams.set("offset", "0")
       if (companyCode.trim()) queryParams.set("company_code", companyCode.trim())
       if (branchCode.trim()) queryParams.set("branch_code", branchCode.trim())
       if (fiscalYear.trim()) queryParams.set("fiscal_year", String(parseInt(fiscalYear, 10) || 26))
@@ -222,27 +240,57 @@ export default function APP110CPage() {
       if (processedSearch.trim()) queryParams.set("search", processedSearch.trim())
       if (docFilter !== "ALL") queryParams.set("doc_code", docFilter)
 
-      const res = await fetch(`${API_BASE}/api/purchasing/app110c/processed?${queryParams.toString()}`)
+      const res = await fetch(`${API_BASE}/api/purchasing/app110c/processed?${queryParams.toString()}`, {
+        cache: "no-store",
+      })
       if (res.ok) {
         const data = await res.json()
-        setProcessedItems(data.items || [])
+        const items: ReceiptItem[] = data.items || []
+        const keySet = new Set<string>(items.map((x) => x.key))
+        setProcessedItems(items)
         setProcessedTotal(data.total || 0)
         setProcessedTotalAmount(data.total_amount || 0)
-        setSelectedProcessedKeys(new Set())
+        if (!silent) {
+          setSelectedProcessedKeys(new Set())
+        } else {
+          setSelectedProcessedKeys((curr) => new Set([...curr].filter((k) => keySet.has(k))))
+        }
       }
     } catch (err) {
       console.error("Failed to fetch processed items:", err)
     } finally {
-      setLoading(false)
+      if (!silent) setLoading(false)
     }
-  }, [companyCode, branchCode, fiscalYear, selectedMonth, processedSearch, docFilter, processedPage])
+  }, [companyCode, branchCode, fiscalYear, selectedMonth, processedSearch, docFilter])
 
-  // Initial Load
+  // Initial Load & Reset Pagination when filters change
   useEffect(() => {
+    setPendingPage(1)
+    setProcessedPage(1)
     fetchStatus()
     fetchPending()
     fetchProcessed()
   }, [fetchStatus, fetchPending, fetchProcessed])
+
+  // Auto-sync across machines/tabs (on focus, visibilitychange, and 10s interval)
+  useEffect(() => {
+    const syncSilent = () => {
+      if (processing || document.visibilityState !== "visible") return
+      fetchStatus()
+      fetchPending(true)
+      fetchProcessed(true)
+    }
+
+    const intervalId = setInterval(syncSilent, 10000)
+    window.addEventListener("focus", syncSilent)
+    document.addEventListener("visibilitychange", syncSilent)
+
+    return () => {
+      clearInterval(intervalId)
+      window.removeEventListener("focus", syncSilent)
+      document.removeEventListener("visibilitychange", syncSilent)
+    }
+  }, [fetchStatus, fetchPending, fetchProcessed, processing])
 
   // ─────────────────────────────────────────────────────────────
   // Keyboard Shortcuts (F10=Process, F5=Refresh, F9=Reset, F3=Exit)
