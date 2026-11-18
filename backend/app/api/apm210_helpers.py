@@ -230,6 +230,15 @@ def get_apm210_pending_invoices_db(
             COALESCE(y."AMTYM1", 0) AS amount,
             COALESCE(y."BALYM1", 0) AS balance,
             COALESCE(y."AVBYM1", 0) AS avail_balance,
+            COALESCE((
+                SELECT SUM(r."AMTRT3")
+                FROM iszdta."BIKRT3" r
+                WHERE r."DCDRT3" = '171'
+                  AND COALESCE(TRIM(r."STSRT3"), 'A') = 'A'
+                  AND TRIM(r."CMPRT3") = TRIM(y."CMPYM1")
+                  AND TRIM(r."VNORT3") = TRIM(y."VNOYM1")
+                  AND TRIM(r."RDNRT3") = TRIM(y."DNOYM1")
+            ), 0) AS approved_amt,
             CASE WHEN TRIM(COALESCE(pv."VATPV1", '')) = 'N' THEN 'N' ELSE 'Y' END AS vat_flag,
             CASE WHEN TRIM(COALESCE(pv."VATPV1", '')) = 'N' THEN 0.0
                  WHEN COALESCE(pv."VPCPV1", 0) > 0 THEN pv."VPCPV1"
@@ -259,6 +268,17 @@ def get_apm210_pending_invoices_db(
     items: List[Dict[str, Any]] = []
     seen = set()
     for r in rows:
+        amt = float(r["amount"] or 0)
+        bal = float(r["balance"] or 0)
+        avb = float(r["avail_balance"] or 0)
+        approved_amt = float(r["approved_amt"] or 0)
+        if bal > 0:
+            effective_balance = round(min(bal, avb, amt - approved_amt), 2)
+            if avb <= 0 or effective_balance <= 0:
+                continue
+        else:
+            effective_balance = round(bal, 2)
+
         key = (r["doc_code"], r["invoice_no"], int(r["fiscal_year"]))
         seen.add(key)
         idt = int(r["idt_raw"] or 0)
@@ -277,8 +297,8 @@ def get_apm210_pending_invoices_db(
             "credit_days": int(r["credit_days"] or 0),
             "currency": r["currency"] or "BHT",
             "exchange_rate": float(r["exchange_rate"] or 1.0),
-            "amount": float(r["amount"] or 0),
-            "balance": float(r["balance"] or 0),
+            "amount": amt,
+            "balance": effective_balance,
             "vat_flag": r["vat_flag"] or "Y",
             "vat_rate": float(r["vat_rate"]) if r["vat_flag"] != "N" else 0.0,
             "bank_code": r["bank_code"] or "",

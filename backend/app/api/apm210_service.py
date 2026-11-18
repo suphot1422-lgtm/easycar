@@ -1483,7 +1483,7 @@ def create_or_update_apm210_cash_payment(db: Session, req: APM210CashPaymentPayl
 
         if not is_adv:
             ym1 = db.execute(text("""
-                SELECT "IDTYM1", "BALYM1", "CYRYM1", "CYTYM1"
+                SELECT "IDTYM1", "AMTYM1", "BALYM1", "AVBYM1", "CYRYM1", "CYTYM1"
                 FROM iszdta."BIKYM1"
                 WHERE "YARYM1" = :yar AND TRIM("CMPYM1") = :cmp AND TRIM("BRNYM1") = :brn
                   AND TRIM("VNOYM1") = :vno AND TRIM("DCDYM1") = :dcd
@@ -1494,6 +1494,25 @@ def create_or_update_apm210_cash_payment(db: Session, req: APM210CashPaymentPayl
                 "dcd": (inv.doc_code or "602").strip(), "dno": inv.invoice_no.strip(), "seq": inv.seq_no,
             }).mappings().fetchone()
             if ym1:
+                bal_now = float(ym1["BALYM1"] or 0)
+                avb_now = float(ym1["AVBYM1"] or 0)
+                amt_now = float(ym1["AMTYM1"] or 0)
+                approved_amt = float(db.execute(text("""
+                    SELECT COALESCE(SUM("AMTRT3"), 0)
+                    FROM iszdta."BIKRT3"
+                    WHERE "DCDRT3" = '171'
+                      AND COALESCE(TRIM("STSRT3"), 'A') = 'A'
+                      AND TRIM("CMPRT3") = :cmp
+                      AND TRIM("VNORT3") = :vno
+                      AND TRIM("RDNRT3") = :dno
+                """), {"cmp": ctx["cmp"], "vno": ctx["vno"], "dno": inv.invoice_no.strip()}).scalar() or 0)
+                if bal_now > 0:
+                    avail_cash = max(0.0, round(min(bal_now, avb_now, amt_now - approved_amt), 2))
+                    if pay_amt > avail_cash + 0.01:
+                        raise HTTPException(
+                            status_code=400,
+                            detail=f"ใบกำกับ {inv.invoice_no}: ถูกอนุมัติจ่ายหรือตัดจ่ายแล้ว (ยอดคงเหลือที่จ่ายสดได้ {avail_cash:,.2f} บาท)",
+                        )
                 inv_dt_num = int(ym1["IDTYM1"] or ctx["pay_dt"])
                 rate = float(ym1["CYRYM1"] or rate or 1.0)
                 acy = round(pay_amt * rate, 2)
