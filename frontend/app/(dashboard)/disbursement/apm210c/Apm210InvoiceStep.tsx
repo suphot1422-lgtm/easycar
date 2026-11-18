@@ -25,6 +25,7 @@ interface Props {
   defaultIncomeType: string
   defaultWhtRate: number
   incomeTypes: LookupOption[]
+  isCanceledDoc?: boolean
   onChangeInvoices: (items: InvoiceAllocation[]) => void
   onRefresh: () => void
 }
@@ -54,6 +55,7 @@ export function Apm210InvoiceStep({
   defaultIncomeType,
   defaultWhtRate,
   incomeTypes,
+  isCanceledDoc = false,
   onChangeInvoices,
   onRefresh,
 }: Props) {
@@ -177,44 +179,58 @@ export function Apm210InvoiceStep({
                   ? Math.round(((inv.amount_paid || 0) - (inv.discount || 0) - (inv.wht1 || 0) - (inv.wht2 || 0)) * 100) / 100
                   : 0
                 const remainAfter = Math.round(((inv.balance || 0) - (inv.selected ? inv.amount_paid || 0 : 0)) * 100) / 100
-                const whtDisabled = !inv.selected || whtFlag !== "Y"
+                const whtDisabled = isCanceledDoc || !inv.selected || whtFlag !== "Y"
+                const roCellCls = isCanceledDoc ? "text-rose-700 dark:text-rose-400 font-semibold" : ""
+                const roInputCls = isCanceledDoc
+                  ? "!bg-transparent !border-transparent !shadow-none !text-rose-700 dark:!text-rose-400 font-semibold disabled:opacity-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                  : DISABLED_AMT_CLS
 
                 return (
                   <TableRow
                     key={`${inv.doc_code || "602"}-${inv.fiscal_year}-${inv.invoice_no}-${idx}`}
                     className={cn(
                       "transition-colors divide-x divide-slate-100 dark:divide-slate-800/60",
-                      inv.selected
-                        ? "bg-blue-50/60 dark:bg-blue-950/30"
-                        : "hover:bg-slate-50/70 opacity-75"
+                      isCanceledDoc
+                        ? "bg-rose-50/70 dark:bg-rose-950/30 text-rose-700 dark:text-rose-400"
+                        : inv.selected
+                          ? "bg-blue-50/60 dark:bg-blue-950/30"
+                          : "hover:bg-slate-50/70 opacity-75"
                     )}
                   >
                     <TableCell className="text-center py-1 px-1">
                       <input
                         type="checkbox"
                         checked={inv.selected}
-                        onChange={() => toggleRow(idx)}
-                        className="w-3.5 h-3.5 rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer align-middle"
+                        disabled={isCanceledDoc}
+                        onChange={() => !isCanceledDoc && toggleRow(idx)}
+                        className={cn(
+                          "w-3.5 h-3.5 rounded border-slate-300 align-middle",
+                          isCanceledDoc ? "accent-rose-600 cursor-not-allowed opacity-75" : "text-blue-600 focus:ring-blue-500 cursor-pointer"
+                        )}
                       />
                     </TableCell>
-                    <TableCell className="text-center py-1 px-1 text-slate-600">{inv.dept_code || "00"}</TableCell>
-                    <TableCell className="text-center py-1 px-1 text-slate-600">{inv.fiscal_year}</TableCell>
-                    <TableCell className="text-left px-1.5 py-1 font-bold text-slate-800 dark:text-slate-200 truncate">
+                    <TableCell className={cn("text-center py-1 px-1 text-slate-600", roCellCls)}>{inv.dept_code || "00"}</TableCell>
+                    <TableCell className={cn("text-center py-1 px-1 text-slate-600", roCellCls)}>{inv.fiscal_year}</TableCell>
+                    <TableCell className={cn("text-left px-1.5 py-1 font-bold text-slate-800 dark:text-slate-200 truncate", roCellCls)}>
                       {inv.invoice_no}
                     </TableCell>
-                    <TableCell className="text-center py-1 px-1 text-slate-600 truncate">
+                    <TableCell className={cn("text-center py-1 px-1 text-slate-600 truncate", roCellCls)}>
                       {inv.po_no && inv.po_no > 0 ? inv.po_no : "-"}
                     </TableCell>
-                    <TableCell className="text-center py-1 px-1 text-slate-600">
+                    <TableCell className={cn("text-center py-1 px-1 text-slate-600", roCellCls)}>
                       {inv.due_date || inv.tax_date}
                     </TableCell>
-                    <TableCell className="text-right px-1.5 py-1 text-slate-700 dark:text-slate-300">
+                    <TableCell className={cn("text-right px-1.5 py-1 text-slate-700 dark:text-slate-300", roCellCls)}>
                       {formatMoney(inv.amount)}
                     </TableCell>
                     <TableCell
                       className={cn(
                         "text-right px-1.5 py-1",
-                        remainAfter === 0 ? "text-emerald-700 dark:text-emerald-400 font-bold" : "text-slate-700 dark:text-slate-300"
+                        isCanceledDoc
+                          ? roCellCls
+                          : remainAfter === 0
+                            ? "text-emerald-700 dark:text-emerald-400 font-bold"
+                            : "text-slate-700 dark:text-slate-300"
                       )}
                     >
                       {formatMoney(remainAfter)}
@@ -222,17 +238,17 @@ export function Apm210InvoiceStep({
                     <TableCell className="px-1 py-1">
                       <AS400AmountInput
                         value={inv.amount_paid || 0}
-                        disabled={!inv.selected}
+                        disabled={isCanceledDoc || !inv.selected}
                         onChange={(v) => updateField(idx, "amount_paid", v)}
-                        className={cn("h-6 text-[11px] px-1.5 font-semibold text-blue-700 dark:text-blue-300", DISABLED_AMT_CLS)}
+                        className={cn("h-6 text-[11px] px-1.5 font-semibold text-blue-700 dark:text-blue-300", roInputCls)}
                       />
                     </TableCell>
                     <TableCell className="px-1 py-1">
                       <AS400AmountInput
                         value={inv.discount || 0}
-                        disabled={!inv.selected}
+                        disabled={isCanceledDoc || !inv.selected}
                         onChange={(v) => updateField(idx, "discount", v)}
-                        className={cn("h-6 text-[11px] px-1.5 font-semibold", DISABLED_AMT_CLS)}
+                        className={cn("h-6 text-[11px] px-1.5 font-semibold", roInputCls)}
                       />
                     </TableCell>
                     <TableCell className="px-1 py-1 font-sans">
@@ -241,10 +257,12 @@ export function Apm210InvoiceStep({
                         disabled={whtDisabled}
                         onChange={(e) => updateIncomeType(idx, e.target.value)}
                         className={cn(
-                          "h-6 w-full text-[11px] border border-slate-300 dark:border-slate-700 rounded px-1",
-                          whtDisabled
-                            ? "text-red-700 dark:text-red-400 bg-slate-50 dark:bg-slate-800/70 font-bold opacity-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
-                            : "bg-white dark:bg-slate-800"
+                          "h-6 w-full text-[11px] border rounded px-1",
+                          isCanceledDoc
+                            ? "bg-transparent border-transparent text-rose-700 dark:text-rose-400 font-semibold opacity-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                            : whtDisabled
+                              ? "border-slate-300 dark:border-slate-700 text-red-700 dark:text-red-400 bg-slate-50 dark:bg-slate-800/70 font-bold opacity-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                              : "border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800"
                         )}
                       >
                         <option value="">-- ไม่ระบุ --</option>
@@ -260,7 +278,7 @@ export function Apm210InvoiceStep({
                         value={inv.wht1 || 0}
                         disabled={whtDisabled}
                         onChange={(v) => updateField(idx, "wht1", v)}
-                        className={cn("h-6 text-[11px] px-1.5 font-semibold text-amber-700", DISABLED_AMT_CLS)}
+                        className={cn("h-6 text-[11px] px-1.5 font-semibold text-amber-700", roInputCls)}
                       />
                     </TableCell>
                     <TableCell className="px-1 py-1">
@@ -268,10 +286,10 @@ export function Apm210InvoiceStep({
                         value={inv.wht2 || 0}
                         disabled={whtDisabled}
                         onChange={(v) => updateField(idx, "wht2", v)}
-                        className={cn("h-6 text-[11px] px-1.5 font-semibold text-amber-700", DISABLED_AMT_CLS)}
+                        className={cn("h-6 text-[11px] px-1.5 font-semibold text-amber-700", roInputCls)}
                       />
                     </TableCell>
-                    <TableCell className="text-right px-1.5 py-1 font-bold text-blue-700 dark:text-blue-300">
+                    <TableCell className={cn("text-right px-1.5 py-1 font-bold text-blue-700 dark:text-blue-300", roCellCls)}>
                       {formatMoney(netLine)}
                     </TableCell>
                   </TableRow>

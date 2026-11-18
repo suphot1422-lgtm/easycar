@@ -26,6 +26,7 @@ interface GlStepProps {
   defaultVendor: string
   defaultDate: string
   glSearchText: string
+  isCanceledDoc?: boolean
   onChangeEntries: (entries: GlEntryLine[]) => void
   onRequestLookup: (
     title: string,
@@ -37,16 +38,24 @@ interface GlStepProps {
 
 function GlAmountCell({
   value,
+  disabled = false,
   onCommit,
 }: {
   value: number
+  disabled?: boolean
   onCommit: (v: number) => void
 }) {
   return (
     <AS400AmountInput
       value={value}
+      disabled={disabled}
       onChange={(v) => onCommit(Math.round(v * 100) / 100)}
-      className="h-7 text-xs font-bold px-2 w-full bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+      className={cn(
+        "h-7 text-xs font-bold px-2 w-full",
+        disabled
+          ? "!bg-transparent !border-transparent !shadow-none !text-rose-700 dark:!text-rose-400 disabled:opacity-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+          : "bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+      )}
     />
   )
 }
@@ -59,6 +68,7 @@ export function Apm210GlStep({
   defaultVendor,
   defaultDate,
   glSearchText,
+  isCanceledDoc = false,
   onChangeEntries,
   onRequestLookup,
 }: GlStepProps) {
@@ -157,24 +167,36 @@ export function Apm210GlStep({
               displayed.map(({ g, idx }) => (
                 <TableRow
                   key={idx}
-                  className="divide-x divide-slate-100 dark:divide-slate-800/60 hover:bg-slate-50/70"
+                  className={cn(
+                    "divide-x divide-slate-100 dark:divide-slate-800/60",
+                    isCanceledDoc
+                      ? "bg-rose-50/70 dark:bg-rose-950/30 text-rose-700 dark:text-rose-400 font-semibold"
+                      : "hover:bg-slate-50/70"
+                  )}
                 >
-                  <TableCell className="text-center py-1 px-1 text-slate-500 text-[11px]">
+                  <TableCell className={cn("text-center py-1 px-1 text-[11px]", isCanceledDoc ? "text-rose-700 dark:text-rose-400" : "text-slate-500")}>
                     {idx + 1}
                   </TableCell>
                   <TableCell className="text-center px-1 py-1">
                     <Input
                       value={g.prefix_code}
+                      disabled={isCanceledDoc}
                       maxLength={6}
                       onFocus={(e) => e.currentTarget.select()}
                       onChange={(e) => updateRow(idx, { prefix_code: e.target.value })}
-                      className="h-7 text-xs font-mono font-semibold text-center px-1 w-full bg-white dark:bg-slate-800"
+                      className={cn(
+                        "h-7 text-xs font-mono font-semibold text-center px-1 w-full",
+                        isCanceledDoc
+                          ? "!bg-transparent !border-transparent !shadow-none !text-rose-700 dark:!text-rose-400 disabled:opacity-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                          : "bg-white dark:bg-slate-800"
+                      )}
                     />
                   </TableCell>
                   <TableCell className="text-center px-1 py-1">
                     <div className="relative flex items-center">
                       <Input
                         value={g.account_code}
+                        disabled={isCanceledDoc}
                         maxLength={12}
                         onFocus={(e) => e.currentTarget.select()}
                         onChange={(e) => {
@@ -187,7 +209,7 @@ export function Apm210GlStep({
                           })
                         }}
                         onKeyDown={(e) => {
-                          if (e.key === "F2" || e.key === "F4") {
+                          if (!isCanceledDoc && (e.key === "F2" || e.key === "F4")) {
                             e.preventDefault()
                             onRequestLookup("ค้นหารหัสผังบัญชี", lookups.accounts, (item) =>
                               updateRow(idx, {
@@ -198,44 +220,64 @@ export function Apm210GlStep({
                             )
                           }
                         }}
-                        className="h-7 text-xs font-mono font-bold text-center pr-7 w-full bg-white dark:bg-slate-800 text-blue-700 dark:text-blue-400"
+                        className={cn(
+                          "h-7 text-xs font-mono font-bold text-center w-full",
+                          isCanceledDoc
+                            ? "px-1 !bg-transparent !border-transparent !shadow-none !text-rose-700 dark:!text-rose-400 disabled:opacity-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                            : "pr-7 bg-white dark:bg-slate-800 text-blue-700 dark:text-blue-400"
+                        )}
                       />
-                      <button
-                        type="button"
-                        onClick={() =>
-                          onRequestLookup("ค้นหารหัสผังบัญชี", lookups.accounts, (item) =>
-                            updateRow(idx, {
-                              account_code: item.code,
-                              account_name: item.name,
-                              narrative: g.narrative || item.name,
-                            })
-                          )
-                        }
-                        className="absolute right-1 text-blue-600 hover:text-blue-800 p-0.5 rounded cursor-pointer"
-                      >
-                        <Search className="w-3.5 h-3.5" />
-                      </button>
+                      {!isCanceledDoc && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            onRequestLookup("ค้นหารหัสผังบัญชี", lookups.accounts, (item) =>
+                              updateRow(idx, {
+                                account_code: item.code,
+                                account_name: item.name,
+                                narrative: g.narrative || item.name,
+                              })
+                            )
+                          }
+                          className="absolute right-1 text-blue-600 hover:text-blue-800 p-0.5 rounded cursor-pointer"
+                        >
+                          <Search className="w-3.5 h-3.5" />
+                        </button>
+                      )}
                     </div>
                   </TableCell>
                   <TableCell className="text-left px-1.5 py-1 font-sans">
                     <Input
                       value={g.narrative ?? ""}
+                      disabled={isCanceledDoc}
                       onFocus={(e) => e.currentTarget.select()}
                       onChange={(e) => updateRow(idx, { narrative: e.target.value })}
-                      className="h-7 text-xs w-full bg-white dark:bg-slate-800 font-sans"
+                      className={cn(
+                        "h-7 text-xs w-full font-sans",
+                        isCanceledDoc
+                          ? "!bg-transparent !border-transparent !shadow-none !text-rose-700 dark:!text-rose-400 disabled:opacity-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                          : "bg-white dark:bg-slate-800"
+                      )}
                     />
                   </TableCell>
                   <TableCell className="text-center px-1 py-1">
                     <Input
                       value={g.cheque_no || ""}
+                      disabled={isCanceledDoc}
                       onFocus={(e) => e.currentTarget.select()}
                       onChange={(e) => updateRow(idx, { cheque_no: e.target.value })}
-                      className="h-7 text-xs font-mono text-center w-full bg-white dark:bg-slate-800"
+                      className={cn(
+                        "h-7 text-xs font-mono text-center w-full",
+                        isCanceledDoc
+                          ? "!bg-transparent !border-transparent !shadow-none !text-rose-700 dark:!text-rose-400 disabled:opacity-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                          : "bg-white dark:bg-slate-800"
+                      )}
                     />
                   </TableCell>
                   <TableCell className="px-1 py-1">
                     <GlAmountCell
                       value={Number(g.debit_amount || 0)}
+                      disabled={isCanceledDoc}
                       onCommit={(v) =>
                         updateRow(idx, { debit_amount: v, credit_amount: v > 0 ? 0 : g.credit_amount })
                       }
@@ -244,6 +286,7 @@ export function Apm210GlStep({
                   <TableCell className="px-1 py-1">
                     <GlAmountCell
                       value={Number(g.credit_amount || 0)}
+                      disabled={isCanceledDoc}
                       onCommit={(v) =>
                         updateRow(idx, { credit_amount: v, debit_amount: v > 0 ? 0 : g.debit_amount })
                       }
@@ -253,6 +296,7 @@ export function Apm210GlStep({
                     <div className="flex items-center gap-1">
                       <select
                         value={g.link_flag || "N"}
+                        disabled={isCanceledDoc}
                         onChange={(e) => {
                           const fl = e.target.value
                           updateRow(idx, {
@@ -261,13 +305,18 @@ export function Apm210GlStep({
                           })
                           if (fl !== "N") openVatModal(idx, fl)
                         }}
-                        className="h-7 text-[11px] border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-800 px-1 flex-1"
+                        className={cn(
+                          "h-7 text-[11px] border rounded px-1 flex-1",
+                          isCanceledDoc
+                            ? "bg-transparent border-transparent text-rose-700 dark:text-rose-400 font-semibold opacity-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                            : "border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800"
+                        )}
                       >
                         <option value="N">ไม่เชื่อมโยง</option>
                         <option value="1">ภาษีซื้อ</option>
                         <option value="2">ภาษีขาย</option>
                       </select>
-                      {(g.link_flag === "1" || g.link_flag === "2") && (
+                      {!isCanceledDoc && (g.link_flag === "1" || g.link_flag === "2") && (
                         <Button
                           type="button"
                           size="sm"
@@ -286,23 +335,34 @@ export function Apm210GlStep({
                     </div>
                   </TableCell>
                   <TableCell className="text-center px-1 py-1 font-sans">
-                    <Badge
-                      variant="outline"
-                      className="bg-emerald-50 text-emerald-700 border-emerald-300 dark:bg-emerald-950/40 dark:text-emerald-400 text-[10px]"
-                    >
-                      ปกติ
-                    </Badge>
+                    {isCanceledDoc ? (
+                      <Badge
+                        variant="outline"
+                        className="bg-rose-50 text-rose-700 border-rose-300 dark:bg-rose-950/40 dark:text-rose-400 text-[10px]"
+                      >
+                        ยกเลิก
+                      </Badge>
+                    ) : (
+                      <Badge
+                        variant="outline"
+                        className="bg-emerald-50 text-emerald-700 border-emerald-300 dark:bg-emerald-950/40 dark:text-emerald-400 text-[10px]"
+                      >
+                        ปกติ
+                      </Badge>
+                    )}
                   </TableCell>
                   <TableCell className="text-center px-0.5 py-1">
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => removeRow(idx)}
-                      className="h-6 w-6 p-0 text-slate-400 hover:text-rose-600 hover:bg-rose-50"
-                    >
-                      <Trash2 className="w-3.5 h-3.5 text-rose-500" />
-                    </Button>
+                    {!isCanceledDoc && (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => removeRow(idx)}
+                        className="h-6 w-6 p-0 text-slate-400 hover:text-rose-600 hover:bg-rose-50"
+                      >
+                        <Trash2 className="w-3.5 h-3.5 text-rose-500" />
+                      </Button>
+                    )}
                   </TableCell>
                 </TableRow>
               ))

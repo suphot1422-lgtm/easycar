@@ -430,7 +430,12 @@ export default function Apm210Page() {
         wht2: m.wht2,
       }
     })
-    setInvoices(merged)
+    if ((h.status || "A") === "I") {
+      const matchedOnly = merged.filter((r) => r.selected)
+      setInvoices(matchedOnly)
+    } else {
+      setInvoices(merged)
+    }
     setViewMode("form")
   }, [])
 
@@ -906,6 +911,7 @@ export default function Apm210Page() {
               form={form}
               lookups={lookups}
               isEditMode={isEditMode}
+              isCanceledDoc={isCanceledDoc}
               nextVoucherNo={nextVoucherNo}
               formError={formError}
               errorField={errorField}
@@ -949,14 +955,16 @@ export default function Apm210Page() {
 
                 <div className="flex items-center gap-1.5 pb-1.5">
                   {formTab === "invoices" ? (
-                    <>
-                      <Button type="button" variant="outline" size="sm" onClick={selectAllInvoices} className="h-7 text-xs">
-                        เลือกทั้งหมด
-                      </Button>
-                      <Button type="button" variant="outline" size="sm" onClick={clearAllInvoices} className="h-7 text-xs gap-1">
-                        <Ban className="w-3 h-3" /> ยกเลิกเลือก
-                      </Button>
-                    </>
+                    !isCanceledDoc && (
+                      <>
+                        <Button type="button" variant="outline" size="sm" onClick={selectAllInvoices} className="h-7 text-xs">
+                          เลือกทั้งหมด
+                        </Button>
+                        <Button type="button" variant="outline" size="sm" onClick={clearAllInvoices} className="h-7 text-xs gap-1">
+                          <Ban className="w-3 h-3" /> ยกเลิกเลือก
+                        </Button>
+                      </>
+                    )
                   ) : (
                     <>
                       <Input
@@ -965,18 +973,22 @@ export default function Apm210Page() {
                         aria-label="กรองบัญชี"
                         className="h-7 w-40 text-xs bg-white dark:bg-slate-950"
                       />
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        onClick={() => buildAutoGl(form, totals.targetAmt, totals.wht, totals.gross, totals.discount)}
-                        className="h-7 text-xs gap-1"
-                      >
-                        <Sparkles className="w-3.5 h-3.5 text-amber-600" /> สร้างบัญชีอัตโนมัติ
-                      </Button>
-                      <Button type="button" size="sm" onClick={addBlankGlLine} className="h-7 text-xs gap-1 bg-emerald-600 hover:bg-emerald-700 text-white">
-                        <Plus className="w-3.5 h-3.5" /> เพิ่มแถวบัญชี
-                      </Button>
+                      {!isCanceledDoc && (
+                        <>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() => buildAutoGl(form, totals.targetAmt, totals.wht, totals.gross, totals.discount)}
+                            className="h-7 text-xs gap-1"
+                          >
+                            <Sparkles className="w-3.5 h-3.5 text-amber-600" /> สร้างบัญชีอัตโนมัติ
+                          </Button>
+                          <Button type="button" size="sm" onClick={addBlankGlLine} className="h-7 text-xs gap-1 bg-emerald-600 hover:bg-emerald-700 text-white">
+                            <Plus className="w-3.5 h-3.5" /> เพิ่มแถวบัญชี
+                          </Button>
+                        </>
+                      )}
                     </>
                   )}
                   <div className="px-2.5 py-1 rounded bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-xs font-bold text-rose-700 dark:text-rose-300 tabular-nums">
@@ -996,6 +1008,7 @@ export default function Apm210Page() {
                   defaultIncomeType={form.wht_income_type}
                   defaultWhtRate={form.wht_rate}
                   incomeTypes={lookups.income_types || []}
+                  isCanceledDoc={isCanceledDoc}
                   onChangeInvoices={setInvoices}
                   onRefresh={() => fetchPendingInvoices(form.vendor_code, form.company_code, form.branch_code, isEditMode ? form.payment_no : null)}
                 />
@@ -1008,6 +1021,7 @@ export default function Apm210Page() {
                   defaultVendor={form.vendor_code}
                   defaultDate={form.payment_date}
                   glSearchText={glSearchText}
+                  isCanceledDoc={isCanceledDoc}
                   onChangeEntries={setGlEntries}
                   onRequestLookup={(title, items, onPick, asyncSearchUrl) =>
                     setLookupModal({ open: true, title, items, asyncSearchUrl, onPick })
@@ -1032,13 +1046,15 @@ export default function Apm210Page() {
           <div className="sticky bottom-0 z-20 px-4 py-2 bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-2">
               {!isCanceledDoc && (
-                <Button type="button" size="sm" disabled={submitting} onClick={handleSave} className="h-8 text-xs gap-1 bg-blue-600 hover:bg-blue-700 text-white">
-                  <Check className="w-3.5 h-3.5" /> {submitting ? "กำลังบันทึก..." : isEditMode ? "บันทึกการแก้ไข (F1)" : "บันทึกใบจ่ายเงินสด (F1)"}
-                </Button>
+                <>
+                  <Button type="button" size="sm" disabled={submitting} onClick={handleSave} className="h-8 text-xs gap-1 bg-blue-600 hover:bg-blue-700 text-white">
+                    <Check className="w-3.5 h-3.5" /> {submitting ? "กำลังบันทึก..." : isEditMode ? "บันทึกการแก้ไข (F1)" : "บันทึกใบจ่ายเงินสด (F1)"}
+                  </Button>
+                  <Button type="button" variant="outline" size="sm" onClick={handleOpenCreate} className="h-8 text-xs gap-1">
+                    <RotateCcw className="w-3.5 h-3.5" /> คืนค่าใหม่ (F5)
+                  </Button>
+                </>
               )}
-              <Button type="button" variant="outline" size="sm" onClick={handleOpenCreate} className="h-8 text-xs gap-1">
-                <RotateCcw className="w-3.5 h-3.5" /> คืนค่าใหม่ (F5)
-              </Button>
               {isEditMode && (
                 <Button
                   type="button"

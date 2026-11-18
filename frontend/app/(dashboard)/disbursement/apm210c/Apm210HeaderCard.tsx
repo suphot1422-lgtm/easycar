@@ -40,6 +40,7 @@ interface Props {
   form: Apm210HeaderFormState
   lookups: Apm210Lookups
   isEditMode: boolean
+  isCanceledDoc?: boolean
   nextVoucherNo: number
   formError: string
   errorField: string
@@ -68,6 +69,7 @@ export function Apm210HeaderCard({
   form,
   lookups,
   isEditMode,
+  isCanceledDoc = false,
   nextVoucherNo,
   formError,
   errorField,
@@ -189,8 +191,12 @@ export function Apm210HeaderCard({
             </label>
             <select
               value={form.department}
+              disabled={isCanceledDoc}
               onChange={(e) => onChange({ department: e.target.value })}
-              className="h-7 w-full text-xs border border-slate-300 dark:border-slate-700 rounded-md bg-white dark:bg-slate-900 px-2 py-0.5 font-medium"
+              className={cn(
+                "h-7 w-full text-xs border border-slate-300 dark:border-slate-700 rounded-md px-2 py-0.5 font-medium",
+                isCanceledDoc ? LOCKED_INPUT_CLS : "bg-white dark:bg-slate-900"
+              )}
             >
               {lookups.departments.map((d) => (
                 <option key={d.code} value={d.code}>
@@ -265,8 +271,12 @@ export function Apm210HeaderCard({
             </label>
             <select
               value={form.wht_flag || "N"}
+              disabled={isCanceledDoc}
               onChange={(e) => onWhtToggle(e.target.value)}
-              className="h-7 w-full text-xs border border-slate-300 dark:border-slate-700 rounded-md bg-white dark:bg-slate-900 px-2 py-0.5 font-medium"
+              className={cn(
+                "h-7 w-full text-xs border border-slate-300 dark:border-slate-700 rounded-md px-2 py-0.5 font-medium",
+                isCanceledDoc ? LOCKED_INPUT_CLS : "bg-white dark:bg-slate-900"
+              )}
             >
               <option value="N">ไม่หักภาษี ณ ที่จ่าย</option>
               <option value="Y">หักภาษี ณ ที่จ่าย</option>
@@ -279,10 +289,11 @@ export function Apm210HeaderCard({
             </label>
             <Input
               value={form.cash_receipt_no}
+              disabled={isCanceledDoc}
               maxLength={15}
               onFocus={(e) => e.currentTarget.select()}
               onChange={(e) => onChange({ cash_receipt_no: e.target.value })}
-              className="h-7 text-xs font-mono"
+              className={cn("h-7 text-xs font-mono", isCanceledDoc && LOCKED_INPUT_CLS)}
             />
           </div>
 
@@ -317,10 +328,11 @@ export function Apm210HeaderCard({
             </label>
             <Input
               value={form.narrative}
+              disabled={isCanceledDoc}
               maxLength={60}
               onFocus={(e) => e.currentTarget.select()}
               onChange={(e) => onChange({ narrative: e.target.value })}
-              className="h-7 text-xs"
+              className={cn("h-7 text-xs", isCanceledDoc && LOCKED_INPUT_CLS)}
             />
           </div>
         </div>
