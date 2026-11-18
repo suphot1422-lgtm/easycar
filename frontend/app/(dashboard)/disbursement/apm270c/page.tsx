@@ -2177,35 +2177,11 @@ export default function APM270CPage() {
                   variant="outline"
                   size="sm"
                   disabled={!focusedPayment}
-                  onClick={() => focusedPayment && handleOpenDetail(focusedPayment)}
-                  className="h-7 text-xs gap-1 text-slate-700 dark:text-slate-300"
-                >
-                  <Eye className="h-3.5 w-3.5 text-blue-500" />
-                  แก้ไข/ดูรายละเอียด (F5)
-                </Button>
-
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  disabled={!focusedPayment}
                   onClick={() => focusedPayment && handleOpenPrintPreview(focusedPayment)}
                   className="h-7 text-xs gap-1 text-slate-700 dark:text-slate-300"
                 >
                   <Printer className="h-3.5 w-3.5 text-indigo-500" />
                   พิมพ์เอกสาร (F8)
-                </Button>
-
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  disabled={!focusedPayment || focusedPayment.status === "I"}
-                  onClick={handleDeletePayment}
-                  className="h-7 text-xs gap-1 text-rose-600 border-rose-200 hover:bg-rose-50 dark:hover:bg-rose-950/40"
-                >
-                  <Ban className="h-3.5 w-3.5 text-rose-500" />
-                  ยกเลิกเอกสาร (F4)
                 </Button>
 
                 <Button
