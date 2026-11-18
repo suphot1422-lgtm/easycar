@@ -294,32 +294,71 @@ export function Sidebar() {
                 {/* Categories & Items Accordion Body */}
                 {isSysOpen && hasSub && (
                   <div className="pl-3 pr-1 py-1.5 space-y-1.5 mt-1 border-l-2 border-slate-200 ml-3 bg-slate-50/50 rounded-r-md">
-                    {sys.categories.filter((cat) => cat.items && cat.items.length > 0).map((cat) => {
-                      const isCatOpen = isSearching || (expandedSystemId === sys.id && expandedCategoryId === cat.id)
-
-                      return (
-                        <div key={cat.id} className="space-y-0.5">
-                          {/* Category Title Header */}
-                          <button
-                            onClick={() => toggleCategory(cat.id)}
-                            className="w-full flex items-center justify-between px-2 py-1.5 text-xs font-bold text-slate-800 hover:text-slate-950 rounded hover:bg-slate-200/60 transition-colors text-left"
-                          >
-                            <span className="flex items-center gap-1.5 truncate">
-                              <Folder className="h-3.5 w-3.5 text-slate-600 shrink-0" />
-                              <span className="truncate">{cat.name}</span>
-                            </span>
-                            <ChevronDown
+                    {sys.categories
+                      .map((cat) => ({
+                        cat,
+                        visibleItems: cat.items ? cat.items.filter((item) => !item.hidden) : [],
+                      }))
+                      .filter(({ visibleItems }) => visibleItems.length > 0)
+                      .map(({ cat, visibleItems }) => {
+                        const singleItem = visibleItems.length === 1 && !isSearching ? visibleItems[0] : null
+                        if (singleItem) {
+                          const active = isItemActive(singleItem.href)
+                          return (
+                            <Link
+                              key={cat.id}
+                              href={singleItem.href}
+                              title={singleItem.fullLabel}
+                              onClick={(e) => {
+                                if (!requestNavigation(singleItem.href)) {
+                                  e.preventDefault()
+                                }
+                              }}
                               className={cn(
-                                "h-3 w-3 text-slate-600 transition-transform duration-150 shrink-0 ml-1",
-                                !isCatOpen && "-rotate-90"
+                                "w-full flex items-center justify-between px-2 py-1.5 text-xs font-bold rounded transition-all text-left",
+                                active
+                                  ? "bg-rose-600 text-white shadow-sm shadow-rose-600/30"
+                                  : "text-slate-800 hover:text-rose-600 hover:bg-white hover:shadow-xs"
                               )}
-                            />
-                          </button>
+                            >
+                              <span className="flex items-center gap-1.5 truncate">
+                                <Folder
+                                  className={cn(
+                                    "h-3.5 w-3.5 shrink-0",
+                                    active ? "text-white" : "text-slate-600"
+                                  )}
+                                />
+                                <span className="truncate">{cat.name}</span>
+                              </span>
+                            </Link>
+                          )
+                        }
 
-                          {/* Category Items */}
-                          {isCatOpen && (
-                            <div className="pl-2 space-y-1 border-l-2 border-slate-300 ml-1.5 my-1">
-                              {cat.items.filter((item) => !item.hidden).map((item) => {
+                        const isCatOpen = isSearching || (expandedSystemId === sys.id && expandedCategoryId === cat.id)
+
+                        return (
+                          <div key={cat.id} className="space-y-0.5">
+                            {/* Category Title Header */}
+                            <button
+                              onClick={() => toggleCategory(cat.id)}
+                              className="w-full flex items-center justify-between px-2 py-1.5 text-xs font-bold text-slate-800 hover:text-slate-950 rounded hover:bg-slate-200/60 transition-colors text-left"
+                            >
+                              <span className="flex items-center gap-1.5 truncate">
+                                <Folder className="h-3.5 w-3.5 text-slate-600 shrink-0" />
+                                <span className="truncate">{cat.name}</span>
+                              </span>
+                              <ChevronDown
+                                className={cn(
+                                  "h-3 w-3 text-slate-600 transition-transform duration-150 shrink-0 ml-1",
+                                  !isCatOpen && "-rotate-90"
+                                )}
+                              />
+                            </button>
+
+                            {/* Category Items */}
+                            {isCatOpen && (
+                              <div className="pl-2 space-y-1 border-l-2 border-slate-300 ml-1.5 my-1">
+                                {visibleItems.map((item) => {
                                 const active = isItemActive(item.href)
                                 const isReportCategory = cat.name.includes("รายงาน")
                                 const displayLabel = (isReportCategory && item.label.startsWith("รายงาน") && item.label.length > 6)
