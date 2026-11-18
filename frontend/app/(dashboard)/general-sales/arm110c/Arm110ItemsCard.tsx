@@ -17,6 +17,7 @@ import { cn, formatCurrency, thaiBahtText } from "@/lib/utils"
 import {
   OrderLineItem,
   OrderDeliveryRow,
+  VatFlag,
   formatPriceInput,
 } from "./types"
 
@@ -38,7 +39,8 @@ interface Arm110ItemsCardProps {
   itemSearchText: string
   setItemSearchText: (v: string) => void
   formExchangeRate: number
-  formVatFlag: "Y" | "N"
+  formVatFlag: VatFlag
+  vatRate: number
   calculatedTotals: CalculatedTotals
   deliveries: OrderDeliveryRow[]
   errorFields: Set<string>
@@ -47,6 +49,8 @@ interface Arm110ItemsCardProps {
   onUpdateItemLine: (id: string, field: keyof OrderLineItem, value: any, rawStr?: string) => void
   onNormalizeLine: (id: string) => void
   onProductCodeBlur: (id: string, code: string) => void
+  onColorCodeBlur: (id: string, code: string) => void
+  onLineWarehouseBlur: (id: string, code: string) => void
   onOpenProductLookup: (id: string) => void
   onOpenColorLookup: (id: string) => void
   onOpenLineWarehouseLookup: (id: string) => void
@@ -64,6 +68,7 @@ export function Arm110ItemsCard(props: Arm110ItemsCardProps) {
     setItemSearchText,
     formExchangeRate,
     formVatFlag,
+    vatRate,
     calculatedTotals,
     deliveries,
     errorFields,
@@ -72,6 +77,8 @@ export function Arm110ItemsCard(props: Arm110ItemsCardProps) {
     onUpdateItemLine,
     onNormalizeLine,
     onProductCodeBlur,
+    onColorCodeBlur,
+    onLineWarehouseBlur,
     onOpenProductLookup,
     onOpenColorLookup,
     onOpenLineWarehouseLookup,
@@ -141,6 +148,8 @@ export function Arm110ItemsCard(props: Arm110ItemsCardProps) {
                 const isRowLocked = Boolean(isReadOnly || item.is_locked)
                 const hasUnit2 = Number(item.cvt_qty) > 1 && Boolean(item.unit2)
                 const prdErr = errorFields.has(`line_prd_${item.id}`)
+                const colErr = errorFields.has(`line_col_${item.id}`)
+                const whsErr = errorFields.has(`line_whs_${item.id}`)
                 const qtyErr = errorFields.has(`line_qty_${item.id}`)
                 const priceErr = errorFields.has(`line_price_${item.id}`)
                 const rate = Number(formExchangeRate) > 0 ? Number(formExchangeRate) : 1.0
@@ -222,6 +231,7 @@ export function Arm110ItemsCard(props: Arm110ItemsCardProps) {
                         {!isRowLocked && (
                           <button
                             type="button"
+                            onMouseDown={(e) => e.preventDefault()}
                             onClick={() => onOpenProductLookup(item.id)}
                             className="absolute right-1.5 text-slate-400 hover:text-blue-600"
                             title="ค้นหาสินค้า (F2)"
@@ -257,6 +267,7 @@ export function Arm110ItemsCard(props: Arm110ItemsCardProps) {
                           onChange={(e) =>
                             onUpdateItemLine(item.id, "color_code", e.target.value.toUpperCase())
                           }
+                          onBlur={(e) => onColorCodeBlur(item.id, e.target.value)}
                           onKeyDown={(e) => {
                             if (e.key === "F2" || e.key === "F4") {
                               e.preventDefault()
@@ -266,12 +277,14 @@ export function Arm110ItemsCard(props: Arm110ItemsCardProps) {
                           className={cn(
                             "h-7 text-xs font-mono text-center uppercase pr-5 bg-white dark:bg-slate-800 disabled:opacity-100",
                             isRowLocked &&
-                              "text-red-700 dark:text-red-400 font-bold [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                              "text-red-700 dark:text-red-400 font-bold [&:disabled]:[-webkit-text-fill-color:currentColor]",
+                            colErr && ERR_CLS
                           )}
                         />
                         {!isRowLocked && (
                           <button
                             type="button"
+                            onMouseDown={(e) => e.preventDefault()}
                             onClick={() => onOpenColorLookup(item.id)}
                             className="absolute right-1 text-slate-400 hover:text-blue-600"
                             title="ค้นหารหัสสี (F2)"
@@ -283,25 +296,40 @@ export function Arm110ItemsCard(props: Arm110ItemsCardProps) {
                     </TableCell>
 
                     <TableCell className="px-1 py-1">
-                      <Input
-                        maxLength={3}
-                        disabled={isRowLocked}
-                        value={item.warehouse}
-                        onChange={(e) =>
-                          onUpdateItemLine(item.id, "warehouse", e.target.value.toUpperCase())
-                        }
-                        onKeyDown={(e) => {
-                          if (e.key === "F2" || e.key === "F4") {
-                            e.preventDefault()
-                            onOpenLineWarehouseLookup(item.id)
+                      <div className="relative flex items-center">
+                        <Input
+                          maxLength={3}
+                          disabled={isRowLocked}
+                          value={item.warehouse}
+                          onChange={(e) =>
+                            onUpdateItemLine(item.id, "warehouse", e.target.value.toUpperCase())
                           }
-                        }}
-                        className={cn(
-                          "h-7 text-xs font-mono text-center uppercase bg-white dark:bg-slate-800 disabled:opacity-100",
-                          isRowLocked &&
-                            "text-red-700 dark:text-red-400 font-bold [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                          onBlur={(e) => onLineWarehouseBlur(item.id, e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === "F2" || e.key === "F4") {
+                              e.preventDefault()
+                              onOpenLineWarehouseLookup(item.id)
+                            }
+                          }}
+                          className={cn(
+                            "h-7 text-xs font-mono text-center uppercase pr-5 bg-white dark:bg-slate-800 disabled:opacity-100",
+                            isRowLocked &&
+                              "text-red-700 dark:text-red-400 font-bold [&:disabled]:[-webkit-text-fill-color:currentColor]",
+                            whsErr && ERR_CLS
+                          )}
+                        />
+                        {!isRowLocked && (
+                          <button
+                            type="button"
+                            onMouseDown={(e) => e.preventDefault()}
+                            onClick={() => onOpenLineWarehouseLookup(item.id)}
+                            className="absolute right-1 text-slate-400 hover:text-blue-600"
+                            title="ค้นหาคลังสินค้าย่อย (F2)"
+                          >
+                            <Search className="w-3 h-3" />
+                          </button>
                         )}
-                      />
+                      </div>
                     </TableCell>
                     <TableCell className="px-1 py-1">
                       <Input
@@ -354,7 +382,11 @@ export function Arm110ItemsCard(props: Arm110ItemsCardProps) {
                     <TableCell className="px-1 py-1">
                       <Input
                         disabled
-                        value={item.balance_qty}
+                        value={
+                          hasUnit2 && Number(item.balance_qty2) > 0
+                            ? `${item.balance_qty}/${item.balance_qty2}`
+                            : `${item.balance_qty}`
+                        }
                         className="h-7 text-xs font-mono font-bold text-right text-red-700 dark:text-red-400 bg-slate-50 dark:bg-slate-800 disabled:opacity-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
                       />
                     </TableCell>
@@ -518,7 +550,7 @@ export function Arm110ItemsCard(props: Arm110ItemsCardProps) {
               </div>
               <div className="flex flex-col gap-0.5 px-2.5 py-1 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-right">
                 <span className="text-[10px] text-slate-500">
-                  ภาษีมูลค่าเพิ่ม ({formVatFlag === "N" ? "0%" : "7%"})
+                  ภาษีมูลค่าเพิ่ม ({formVatFlag === "N" ? "0%" : formVatFlag === "I" ? `รวม ${vatRate}%` : `แยก ${vatRate}%`})
                 </span>
                 <span className="font-mono font-bold text-xs text-slate-900 dark:text-slate-100">
                   {formatCurrency(calculatedTotals.vat)}

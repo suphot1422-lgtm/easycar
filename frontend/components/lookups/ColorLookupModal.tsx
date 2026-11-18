@@ -19,7 +19,10 @@ import {
   TableRow,
 } from "@/components/ui/table"
 
-const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000"
+const API_BASE =
+  typeof window !== "undefined"
+    ? ""
+    : process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000"
 
 export interface ColorOption {
   code: string

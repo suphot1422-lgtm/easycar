@@ -58,6 +58,8 @@ from app.api.arm110_service import (
     mark_arm110_order_printed,
     reverse_arm110_bikam3_on_cancel,
     upsert_bikscp,
+    get_arm110_vat_rate,
+    compute_arm110_vat_breakdown,
 )
 
 
@@ -143,10 +145,16 @@ def _get_next_nb1_number(
     }).scalar()
 
     base_num = month_val * 10000
-    if curr_num is not None and int(curr_num) > 0:
+    if curr_num is not None and int(curr_num) >= base_num:
         next_num = int(curr_num) + 1
     else:
         next_num = base_num + 1
+
+    if lock_row and (doc_code or "").strip() == "101" and (next_num >= 999999 or next_num > base_num + 9999):
+        raise HTTPException(
+            status_code=400,
+            detail=f"เลขที่ใบคำสั่งซื้อลูกค้าประจำเดือน {month_val:02d}/{year_val:02d} เต็มช่วงเลขที่เอกสารแล้ว",
+        )
 
     return next_num, month_val, year_val, col_name
 
@@ -1026,6 +1034,9 @@ def list_sales_orders(
         )
     """
 
+    vat_rate = get_arm110_vat_rate(db)
+    params["vat_mult"] = 1.0 + (vat_rate / 100.0)
+
     sql_count = text(f"""
         {cte}
         SELECT
@@ -1034,8 +1045,8 @@ def list_sales_orders(
                 SUM(
                     CASE
                         WHEN g.status = 'I' THEN 0
-                        WHEN g.vat_flag = 'N' THEN ROUND(CAST(g.line_subtotal_active AS NUMERIC), 2)
-                        ELSE ROUND(CAST(g.line_subtotal_active * 1.07 AS NUMERIC), 2)
+                        WHEN g.vat_flag IN ('N', 'I') THEN ROUND(CAST(g.line_subtotal_active AS NUMERIC), 2)
+                        ELSE ROUND(CAST(g.line_subtotal_active * :vat_mult AS NUMERIC), 2)
                     END
                 ),
                 0
@@ -1075,10 +1086,13 @@ def list_sales_orders(
 
         raw_sub = item["line_subtotal_all"] if is_canc else item["line_subtotal_active"]
         subtotal = round(float(raw_sub or 0.0), 2)
-        vat_flag = (item.get("vat_flag") or "Y").strip().upper()
-        vat_amt = round(subtotal * 0.07, 2) if vat_flag != "N" else 0.0
-        after_vat = round(subtotal + vat_amt, 2)
+        vat_flag = (item.get("vat_flag") or "Y").strip().upper()[:1]
+        if vat_flag not in ("Y", "I", "N"):
+            vat_flag = "Y"
+        before_vat, vat_amt, after_vat = compute_arm110_vat_breakdown(subtotal, vat_flag, vat_rate)
 
+        item["status_text"] = "ยกเลิก" if is_canc else "ปกติ"
+        item["vat_flag"] = vat_flag
         item["order_no_formatted"] = str(int(item["order_no"] or 0)).zfill(6)
         item["order_date_formatted"] = format_as400_date(item["order_date"])
         item["etd_date_formatted"] = format_as400_date(item.get("etd_date") or item["order_date"])
@@ -1088,7 +1102,7 @@ def list_sales_orders(
         item["total_balance_qty2"] = balance_qty2
         item["shipped_qty"] = shipped_qty
         item["shipped_qty2"] = shipped_qty2
-        item["before_vat"] = subtotal
+        item["before_vat"] = before_vat
         item["vat_amount"] = vat_amt
         item["total_amount"] = after_vat
         item["item_count"] = int(item["item_count"] or 1)
@@ -1245,7 +1259,7 @@ def get_sales_order_details(
     header["SPROM1"] = header.get("eff_spr") or "L"
     header["WHSOM1"] = header.get("eff_whs") or "W00"
     header["PSHOM1"] = (header.get("eff_psh") or "Y").strip().upper()
-    if header["PSHOM1"] not in ("Y", "N"):
+    if header["PSHOM1"] not in ("Y", "I", "N"):
         header["PSHOM1"] = "Y"
     header["CYTOM1"] = header.get("eff_cyt") or "BHT"
     header["CYROM1"] = float(header.get("eff_cyr") or 1.0)
@@ -1268,12 +1282,51 @@ def get_sales_order_details(
     eta_raw = int(header.get("eff_eta") or 0)
     header["eta_date_formatted"] = format_as400_date(eta_raw) if eta_raw > 0 else ""
 
+    cde_rows = db.execute(
+        text("""
+            SELECT TRIM("CIDCDE") AS cid, TRIM("CNOCDE") AS cno, TRIM(COALESCE("TNMCDE", '')) AS tnm
+            FROM iszdta."BIKCDE"
+            WHERE TRIM(COALESCE("FMTCDE", '1')) = '1'
+              AND (
+                (TRIM("CIDCDE") = 'CM' AND TRIM("CNOCDE") = :cmp)
+                OR (TRIM("CIDCDE") = 'BN' AND TRIM("CNOCDE") = :bn)
+                OR (TRIM("CIDCDE") = 'DP' AND TRIM("CNOCDE") = :dep)
+                OR (TRIM("CIDCDE") = 'AT' AND TRIM("CNOCDE") = :at)
+                OR (TRIM("CIDCDE") = 'DT' AND TRIM("CNOCDE") = :dtl)
+                OR (TRIM("CIDCDE") = 'AC' AND TRIM("CNOCDE") = :sto)
+                OR (TRIM("CIDCDE") = 'WH' AND TRIM("CNOCDE") = :whs)
+                OR (TRIM("CIDCDE") = 'CU' AND TRIM("CNOCDE") = :cyt)
+              )
+        """),
+        {
+            "cmp": cmp_val,
+            "bn": f"{cmp_val}{brn_val}",
+            "dep": dep_val,
+            "at": f"{cmp_val}{dep_val}",
+            "dtl": header["DTLOM1"],
+            "sto": header["STOOM1"],
+            "whs": header["WHSOM1"],
+            "cyt": header["CYTOM1"],
+        },
+    ).mappings().fetchall()
+    cde_map = {(r["cid"], r["cno"]): r["tnm"] for r in cde_rows}
+    header["company_name"] = cde_map.get(("CM", cmp_val), "")
+    header["branch_name"] = cde_map.get(("BN", f"{cmp_val}{brn_val}"), "")
+    header["department_name"] = cde_map.get(("DP", dep_val), "")
+    header["account_type_name"] = cde_map.get(("AT", f"{cmp_val}{dep_val}"), "")
+    header["salesman_name"] = cde_map.get(("DT", header["DTLOM1"]), "")
+    header["route_name"] = cde_map.get(("AC", header["STOOM1"]), "")
+    header["warehouse_name"] = cde_map.get(("WH", header["WHSOM1"]), "")
+    header["currency_name"] = cde_map.get(("CU", header["CYTOM1"]), "บาท")
+
     # Line items from BIKOM1 joined with BIKOT1, BIKPM1, and Color BIKCDE on exact 6-key composite match
     sql_items = text("""
         SELECT
             COALESCE(o."SEQOM1", ot."SEQOT1", 1) AS seq_no,
             COALESCE(NULLIF(TRIM(o."PRDOM1"), ''), TRIM(ot."PRDOT1")) AS product_code,
             COALESCE(NULLIF(TRIM(p."TN1PM1"), ''), NULLIF(TRIM(p."EN1PM1"), ''), NULLIF(TRIM(o."PRDOM1"), ''), TRIM(ot."PRDOT1")) AS product_name,
+            TRIM(COALESCE(p."TN2PM1", '')) AS name_th2,
+            TRIM(COALESCE(p."EN1PM1", '')) AS name_en,
             TRIM(COALESCE(p."UT1PM1", 'ชิ้น')) AS unit1,
             TRIM(COALESCE(p."UT2PM1", '')) AS unit2,
             COALESCE(p."CVTPM1", 0) AS cvt_qty,
@@ -1333,6 +1386,7 @@ def get_sales_order_details(
     header["status"] = "I" if is_canc else "A"
 
     total_curr_val = 0.0
+    total_curr_discount = 0.0
     total_order_qty = 0
     total_order_qty2 = 0
     total_prod_qty1 = 0
@@ -1365,8 +1419,11 @@ def get_sales_order_details(
         it["is_locked"] = bool(is_canc or line_shipped)
 
         it["prod_extra_amount"] = round((it["prod_qty1"] * it["unit_price"]) + (it["prod_qty2"] * it["price2"]), 2)
+        gross_line = (it["order_qty"] * it["unit_price"]) + (it["qty2"] * it["price2"])
+        it["discount_amount"] = round(gross_line * (it["discount_pct"] / 100.0), 2)
         if st_line == "A" or is_canc:
             total_curr_val += it["total_amount"] + it["prod_extra_amount"]
+            total_curr_discount += it["discount_amount"]
         if st_line == "A":
             total_order_qty += it["order_qty"]
             total_order_qty2 += it["qty2"]
@@ -1429,17 +1486,22 @@ def get_sales_order_details(
 
     exg_rate = float(header.get("CYROM1") or 1.0)
     baht_subtotal = round((total_curr_val * exg_rate) if total_curr_val > 0 else float(header.get("SATOM1") or header.get("NATOM1") or 0), 2)
-    vat_flag = (header.get("PSHOM1") or "Y").strip().upper()
-    vat_pct = 7.0 if vat_flag != "N" else 0.0
-    vat_amount = round(baht_subtotal * 0.07, 2) if vat_flag != "N" else 0.0
-    net_amount = round(baht_subtotal + vat_amount, 2)
+    vat_flag = (header.get("PSHOM1") or "Y").strip().upper()[:1]
+    if vat_flag not in ("Y", "I", "N"):
+        vat_flag = "Y"
+    vat_rate = get_arm110_vat_rate(db)
+    vat_pct = 0.0 if vat_flag == "N" else vat_rate
+    before_vat, vat_amount, net_amount = compute_arm110_vat_breakdown(baht_subtotal, vat_flag, vat_rate)
+    discount_total = round(total_curr_discount * exg_rate, 2)
+    header["status_text"] = "ยกเลิก" if is_canc else "ปกติ"
 
     return {
         "header": header,
         "items": items,
         "deliveries": deliveries,
         "currency_subtotal": round(total_curr_val, 2),
-        "before_vat": baht_subtotal,
+        "discount_total": discount_total,
+        "before_vat": before_vat,
         "vat_pct": vat_pct,
         "vat_amount": vat_amount,
         "total_amount": net_amount,
@@ -2214,6 +2276,7 @@ def lookup_customers(
                 ) AS credit_days
             FROM iszdta."BIKCM1" c
             WHERE c."CNOCM1" IS NOT NULL AND TRIM(c."CNOCM1") != ''
+              AND TRIM(COALESCE(c."STSCM1", 'A')) != 'I'
 
             UNION
 
@@ -2256,7 +2319,10 @@ def lookup_customers(
 
 
 @router.get("/lookups/arm110-options")
-def lookup_arm110_options(db: Session = Depends(get_db)):
+def lookup_arm110_options(
+    company_code: Optional[str] = Query(None),
+    db: Session = Depends(get_db),
+):
     """
     Master lookup options for ARM110C (AS/400 SCRN01, SCRN03, SCRN05, OT1SFL):
     - companies (CIDCDE = 'CM')
@@ -2267,9 +2333,10 @@ def lookup_arm110_options(db: Session = Depends(get_db)):
     - routes (CIDCDE = 'AC')
     - warehouses (CIDCDE = 'WH')
     - currencies (CIDCDE = 'CU')
-    - colors (CIDCDE IN ('IC', 'CL'))
+    - colors (CIDCDE = 'IC')
     - vat_rate (CIDCDE = 'VA' code '1')
     """
+    cmp_filter = (company_code or "").strip().upper()[:2]
     sql_cde = text("""
         SELECT
             TRIM("CIDCDE") AS cid,
@@ -2278,8 +2345,9 @@ def lookup_arm110_options(db: Session = Depends(get_db)):
             COALESCE("VA1CDE", 0) AS val1,
             COALESCE("VA2CDE", 0) AS val2
         FROM iszdta."BIKCDE"
-        WHERE TRIM("CIDCDE") IN ('CM', 'BN', 'DP', 'AT', 'DT', 'AC', 'WH', 'CU', 'IC', 'CL', 'VA')
+        WHERE TRIM("CIDCDE") IN ('CM', 'BN', 'DP', 'AT', 'DT', 'AC', 'WH', 'CU', 'IC', 'VA')
           AND TRIM(COALESCE("FMTCDE", '1')) = '1'
+          AND TRIM(COALESCE("STSCDE", 'A')) != 'I'
           AND "CNOCDE" IS NOT NULL
           AND TRIM("CNOCDE") != ''
           AND "TNMCDE" IS NOT NULL
@@ -2316,17 +2384,22 @@ def lookup_arm110_options(db: Session = Depends(get_db)):
         elif cid == "BN":
             cmp_part = code[0:2] if len(code) >= 4 else "99"
             brn_part = code[2:4] if len(code) >= 4 else code
-            grouped["branches"].append({
-                "code": brn_part,
-                "full_code": code,
-                "company_code": cmp_part,
-                "branch_code": brn_part,
-                "name": name,
-            })
+            if not cmp_filter or cmp_filter == "AL" or cmp_part == cmp_filter:
+                grouped["branches"].append({
+                    "code": brn_part,
+                    "full_code": code,
+                    "company_code": cmp_part,
+                    "branch_code": brn_part,
+                    "name": name,
+                })
         elif cid == "DP":
             grouped["departments"].append(item)
         elif cid == "AT":
-            grouped["account_types"].append(item)
+            if not cmp_filter or cmp_filter == "AL" or code.startswith(cmp_filter):
+                grouped["account_types"].append({
+                    **item,
+                    "company_code": code[0:2] if len(code) >= 4 else "99",
+                })
         elif cid == "DT":
             grouped["salesmen"].append(item)
         elif cid == "AC":
@@ -2338,7 +2411,7 @@ def lookup_arm110_options(db: Session = Depends(get_db)):
                 **item,
                 "rate": val2 if val2 > 0 else 1.0,
             })
-        elif cid in ("IC", "CL"):
+        elif cid == "IC":
             grouped["colors"].append(item)
         elif cid == "VA" and code == "1" and val2 > 0:
             grouped["vat_rate"] = val2
@@ -2421,6 +2494,7 @@ def lookup_products(
                 TRIM(COALESCE(NULLIF(TRIM("WHSPM1"), ''), 'W00')) AS warehouse
             FROM iszdta."BIKPM1"
             WHERE "ITNPM1" IS NOT NULL AND TRIM("ITNPM1") != ''
+              AND TRIM(COALESCE("STSPM1", 'A')) != 'I'
 
             UNION ALL
 

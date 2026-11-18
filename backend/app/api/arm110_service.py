@@ -16,6 +16,41 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 
+def get_arm110_vat_rate(db: Session) -> float:
+    """Read VAT rate from BIKCDE (CIDCDE = 'VA', CNOCDE = '1'), default 7.0%."""
+    val = db.execute(
+        text("""
+            SELECT COALESCE("VA2CDE", 7.0)
+            FROM iszdta."BIKCDE"
+            WHERE TRIM("CIDCDE") = 'VA'
+              AND TRIM("CNOCDE") = '1'
+              AND TRIM(COALESCE("FMTCDE", '1')) = '1'
+            LIMIT 1
+        """)
+    ).scalar()
+    rate = float(val or 7.0)
+    return rate if rate > 0 else 7.0
+
+
+def compute_arm110_vat_breakdown(
+    baht_subtotal: float,
+    vat_flag: str,
+    vat_rate: float = 7.0,
+) -> tuple[float, float, float]:
+    """Compute (before_vat, vat_amount, total_amount) for Y (Exclude), I (Include), N (Exempt)."""
+    sub = round(float(baht_subtotal or 0.0), 2)
+    flag = (vat_flag or "Y").strip().upper()[:1]
+    rate = float(vat_rate if vat_rate and vat_rate > 0 else 7.0)
+    if flag == "N":
+        return sub, 0.0, sub
+    if flag == "I":
+        before_vat = round((sub * 100.0) / (100.0 + rate), 2)
+        vat_amt = round(sub - before_vat, 2)
+        return before_vat, vat_amt, sub
+    vat_amt = round(sub * (rate / 100.0), 2)
+    return sub, vat_amt, round(sub + vat_amt, 2)
+
+
 def get_arm110_customer_geo(db: Session, raw_cno: str) -> Dict[str, Any]:
     """
     Validate customer and load region/area/sub-area/amphur/type/salesman/route
@@ -342,25 +377,28 @@ def normalize_arm110_item(
     if not prd:
         raise HTTPException(status_code=400, detail=f"กรุณาระบุรหัสสินค้าในรายการที่ {idx}")
 
-    pm1 = db.execute(
-        text("""
-            SELECT
-                TRIM(COALESCE("STSPM1", 'A')) AS sts,
-                COALESCE("CVTPM1", 0) AS cvt,
-                COALESCE("UP1PM1", 0) AS up1,
-                COALESCE("UP2PM1", 0) AS up2,
-                TRIM(COALESCE("UT2PM1", '')) AS ut2
-            FROM iszdta."BIKPM1"
-            WHERE TRIM("ITNPM1") = :prd
-            LIMIT 1
-        """),
-        {"prd": prd},
-    ).mappings().first()
+    if prd == "KB-500":
+        pm1 = {"sts": "A", "cvt": 0, "up1": 0.0, "up2": 0.0, "ut2": ""}
+    else:
+        pm1 = db.execute(
+            text("""
+                SELECT
+                    TRIM(COALESCE("STSPM1", 'A')) AS sts,
+                    COALESCE("CVTPM1", 0) AS cvt,
+                    COALESCE("UP1PM1", 0) AS up1,
+                    COALESCE("UP2PM1", 0) AS up2,
+                    TRIM(COALESCE("UT2PM1", '')) AS ut2
+                FROM iszdta."BIKPM1"
+                WHERE TRIM("ITNPM1") = :prd
+                LIMIT 1
+            """),
+            {"prd": prd},
+        ).mappings().first()
 
-    if not pm1:
-        raise HTTPException(status_code=400, detail=f"ไม่พบรหัสสินค้า '{prd}' ในรายการที่ {idx}")
-    if (pm1["sts"] or "A") == "I":
-        raise HTTPException(status_code=400, detail=f"รหัสสินค้า '{prd}' ในรายการที่ {idx} ถูกยกเลิกการใช้งานแล้ว")
+        if not pm1:
+            raise HTTPException(status_code=400, detail=f"ไม่พบรหัสสินค้า '{prd}' ในรายการที่ {idx}")
+        if (pm1["sts"] or "A") == "I":
+            raise HTTPException(status_code=400, detail=f"รหัสสินค้า '{prd}' ในรายการที่ {idx} ถูกยกเลิกการใช้งานแล้ว")
 
     cvt = int(pm1["cvt"] or 0)
     has_unit2 = cvt > 1 and bool((pm1["ut2"] or "").strip())
@@ -382,6 +420,17 @@ def normalize_arm110_item(
     up1 = round(max(0.0, float(item.unit_price or 0.0)), 2)
     up2 = round(max(0.0, float(getattr(item, "price2", None) or 0.0)), 3) if has_unit2 else 0.0
 
+    # AS/400 CHK05 lines 1939-1961: auto-derive dual-unit prices & zero out unused unit price
+    if has_unit2 and cvt > 1:
+        if qo1 > 0 and up1 <= 0.0 and up2 > 0.0:
+            up1 = round(up2 * cvt, 2)
+        if qo2 > 0 and up2 <= 0.0 and up1 > 0.0:
+            up2 = round(up1 / cvt, 3)
+    if qo1 == 0:
+        up1 = 0.0
+    if qo2 == 0:
+        up2 = 0.0
+
     if sts == "A" and up1 <= 0.0 and up2 <= 0.0:
         raise HTTPException(status_code=400, detail=f"กรุณาระบุราคาขายต่อหน่วยมากกว่า 0 ในรายการที่ {idx} ({prd})")
 
@@ -389,7 +438,7 @@ def normalize_arm110_item(
     col = (getattr(item, "color_code", None) or "").strip().upper()[:4]
     if col:
         col_ok = db.execute(
-            text('SELECT COUNT(*) FROM iszdta."BIKCDE" WHERE TRIM("CIDCDE") IN (\'IC\', \'CL\') AND TRIM("CNOCDE") = :c AND TRIM(COALESCE("STSCDE", \'A\')) != \'I\''),
+            text('SELECT COUNT(*) FROM iszdta."BIKCDE" WHERE TRIM("CIDCDE") = \'IC\' AND TRIM("CNOCDE") = :c AND TRIM(COALESCE("STSCDE", \'A\')) != \'I\''),
             {"c": col},
         ).scalar() or 0
         if col_ok == 0:
@@ -581,11 +630,21 @@ SQL_UPDHDR_OT1 = text("""
 
 def _validate_arm110_header_codes(
     db: Session,
+    cmp: str,
+    brn: str,
     dep: str,
     dtl: str,
     sto: str,
+    whs: str,
     cyt: str,
 ) -> None:
+    if brn:
+        bn_key = f"{(cmp or '99').strip()[:2]}{brn.strip()[:2]}"
+        bn_cnt = db.execute(text('SELECT COUNT(*) FROM iszdta."BIKCDE" WHERE TRIM("CIDCDE") = \'BN\' AND TRIM("CNOCDE") LIKE :p AND TRIM(COALESCE("STSCDE", \'A\')) != \'I\''), {"p": f"{(cmp or '99').strip()[:2]}%"}).scalar() or 0
+        if bn_cnt > 0:
+            ok = db.execute(text('SELECT COUNT(*) FROM iszdta."BIKCDE" WHERE TRIM("CIDCDE") = \'BN\' AND TRIM("CNOCDE") = :v AND TRIM(COALESCE("STSCDE", \'A\')) != \'I\''), {"v": bn_key}).scalar() or 0
+            if ok == 0:
+                raise HTTPException(status_code=400, detail=f"ไม่พบรหัสสาขา '{brn}' ของบริษัท '{cmp}' ในระบบ")
     if dep:
         cnt = db.execute(text('SELECT COUNT(*) FROM iszdta."BIKCDE" WHERE TRIM("CIDCDE") = \'DP\' AND TRIM(COALESCE("STSCDE", \'A\')) != \'I\'')).scalar() or 0
         if cnt > 0:
@@ -604,6 +663,12 @@ def _validate_arm110_header_codes(
             ok = db.execute(text('SELECT COUNT(*) FROM iszdta."BIKCDE" WHERE TRIM("CIDCDE") = \'AC\' AND TRIM("CNOCDE") = :v AND TRIM(COALESCE("STSCDE", \'A\')) != \'I\''), {"v": sto}).scalar() or 0
             if ok == 0:
                 raise HTTPException(status_code=400, detail=f"ไม่พบรหัสเส้นทางขนส่ง '{sto}' ในระบบ")
+    if whs:
+        cnt = db.execute(text('SELECT COUNT(*) FROM iszdta."BIKCDE" WHERE TRIM("CIDCDE") = \'WH\' AND TRIM(COALESCE("STSCDE", \'A\')) != \'I\'')).scalar() or 0
+        if cnt > 0:
+            ok = db.execute(text('SELECT COUNT(*) FROM iszdta."BIKCDE" WHERE TRIM("CIDCDE") = \'WH\' AND TRIM("CNOCDE") = :v AND TRIM(COALESCE("STSCDE", \'A\')) != \'I\''), {"v": whs}).scalar() or 0
+            if ok == 0:
+                raise HTTPException(status_code=400, detail=f"ไม่พบรหัสคลังสินค้า '{whs}' ในระบบ")
     if cyt and cyt != "BHT":
         cnt = db.execute(text('SELECT COUNT(*) FROM iszdta."BIKCDE" WHERE TRIM("CIDCDE") = \'CU\' AND TRIM(COALESCE("STSCDE", \'A\')) != \'I\'')).scalar() or 0
         if cnt > 0:
@@ -653,7 +718,7 @@ def create_arm110_order(
         spr = "L"
 
     psh = (req.vat_flag or "Y").strip().upper()[:1]
-    if psh not in ("Y", "N"):
+    if psh not in ("Y", "I", "N"):
         psh = "Y"
 
     cyt = (req.currency_code or geo.get("cur") or "BHT").strip().upper()[:3]
@@ -664,9 +729,8 @@ def create_arm110_order(
 
     dtl_in = (req.salesman_code or "").strip().upper()[:4] or str(geo.get("dtl") or "").strip()[:4]
     sto_in = (req.route_code or "").strip().upper()[:4] or str(geo.get("sto") or "").strip()[:4]
-    _validate_arm110_header_codes(db, dep, dtl_in, sto_in, cyt)
-
     whs_hdr = (req.warehouse or "MKS").strip().upper()[:3]
+    _validate_arm110_header_codes(db, cmp, brn, dep, dtl_in, sto_in, whs_hdr, cyt)
     ser = (req.frame_no or "").strip()[:20]
     sty = (req.model_code or "").strip()[:20]
     re1 = ((req.remark1 if req.remark1 is not None else req.reference_note) or "").strip()[:30]
@@ -722,10 +786,10 @@ def create_arm110_order(
 
     upsert_bikscp(db, cmp, brn, next_ord_no, usr, sts_scp="N")
     update_nb1_fn(db, cmp, brn, "101", yar_val, col_name, next_ord_no)
+    vat_rate = get_arm110_vat_rate(db)
     db.commit()
 
-    vat_amt = round(baht_subtotal * 0.07, 2) if psh != "N" else 0.0
-    net_total = round(baht_subtotal + vat_amt, 2)
+    before_vat, vat_amt, net_total = compute_arm110_vat_breakdown(baht_subtotal, psh, vat_rate)
     ord_fmt = str(next_ord_no).zfill(6)
 
     return {
@@ -734,7 +798,7 @@ def create_arm110_order(
         "order_no": next_ord_no,
         "order_no_formatted": ord_fmt,
         "fiscal_year": yar_val,
-        "before_vat": round(baht_subtotal, 2),
+        "before_vat": before_vat,
         "vat_amount": vat_amt,
         "total_amount": net_total,
     }
@@ -896,7 +960,7 @@ def update_arm110_order(
         spr = "L"
 
     psh = (req.vat_flag or "Y").strip().upper()[:1]
-    if psh not in ("Y", "N"):
+    if psh not in ("Y", "I", "N"):
         psh = "Y"
 
     cyt = (req.currency_code or geo.get("cur") or "BHT").strip().upper()[:3]
@@ -909,9 +973,8 @@ def update_arm110_order(
 
     dtl_in = (req.salesman_code or "").strip().upper()[:4] or str(geo.get("dtl") or "").strip()[:4]
     sto_in = (req.route_code or "").strip().upper()[:4] or str(geo.get("sto") or "").strip()[:4]
-    _validate_arm110_header_codes(db, dep, dtl_in, sto_in, cyt)
-
     whs_hdr = (req.warehouse or "MKS").strip().upper()[:3]
+    _validate_arm110_header_codes(db, cmp, brn, dep, dtl_in, sto_in, whs_hdr, cyt)
     ser = (req.frame_no or "").strip()[:20]
     sty = (req.model_code or "").strip()[:20]
     re1 = ((req.remark1 if req.remark1 is not None else req.reference_note) or "").strip()[:30]
@@ -1015,17 +1078,17 @@ def update_arm110_order(
         upsert_biksty_fn(db, ser, sty, req.job_description, cno, cmp, dep)
 
     upsert_bikscp(db, cmp, brn, order_no, usr, sts_scp=prt_flag)
+    vat_rate = get_arm110_vat_rate(db)
     db.commit()
 
-    vat_amt = round(new_baht_subtotal * 0.07, 2) if psh != "N" else 0.0
-    net_total = round(new_baht_subtotal + vat_amt, 2)
+    before_vat, vat_amt, net_total = compute_arm110_vat_breakdown(new_baht_subtotal, psh, vat_rate)
 
     return {
         "success": True,
         "message": f"บันทึกการแก้ไขใบคำสั่งซื้อลูกค้าเลขที่ {ord_fmt} สำเร็จเรียบร้อย",
         "order_no": order_no,
         "order_no_formatted": ord_fmt,
-        "before_vat": round(new_baht_subtotal, 2),
+        "before_vat": before_vat,
         "vat_amount": vat_amt,
         "total_amount": net_total,
     }
@@ -1084,13 +1147,15 @@ def reverse_arm110_bikam3_on_cancel(
     order_no: int,
 ) -> None:
     """
-    Reverse YSLAM3 in iszdta."BIKAM3" when active Sales Order lines are cancelled.
+    Reverse YSLAM3 in iszdta."BIKAM3", release customer binding in BIKSTY (if unused by other active orders),
+    and clear print queue in BIKSCP when active Sales Order lines are cancelled.
     """
     rows = db.execute(
         text("""
             SELECT
                 TRIM(COALESCE("CNOOM1", '')) AS cno,
                 TRIM(COALESCE("DEPOM1", '62')) AS dep,
+                TRIM(COALESCE("SEROM1", '')) AS ser,
                 COALESCE("CYROM1", 1.0) AS cyr,
                 COALESCE("QO1OM1", 0) AS qo1,
                 COALESCE("QO2OM1", 0) AS qo2,
@@ -1107,6 +1172,7 @@ def reverse_arm110_bikam3_on_cancel(
         return
     cno = (rows[0]["cno"] or "").strip()[:7]
     dep = (rows[0]["dep"] or "62").strip()[:2]
+    ser = (rows[0]["ser"] or "").strip()[:20]
     acc = f"{(cmp_val or '99').strip()[:2]}{dep}"[:4]
     rev_amt = sum(
         round(((float(r["qo1"] or 0) * float(r["up1"] or 0)) + (float(r["qo2"] or 0) * float(r["up2"] or 0))) * (float(r["cyr"] or 1.0) or 1.0), 2)
@@ -1116,8 +1182,38 @@ def reverse_arm110_bikam3_on_cancel(
         db.execute(
             text("""
                 UPDATE iszdta."BIKAM3"
-                SET "YSLAM3" = COALESCE("YSLAM3", 0) - :rev
+                SET "YSLAM3" = GREATEST(0, COALESCE("YSLAM3", 0) - :rev)
                 WHERE TRIM("CNOAM3") = :cno AND TRIM("ACCAM3") = :acc
             """),
             {"rev": round(rev_amt, 2), "cno": cno, "acc": acc},
         )
+    if ser:
+        other_active = db.execute(
+            text("""
+                SELECT COUNT(*) FROM iszdta."BIKOM1"
+                WHERE TRIM(COALESCE("SEROM1", '')) = :ser
+                  AND TRIM(COALESCE("STSOM1", 'A')) = 'A'
+                  AND TRIM(COALESCE("DCDOM1", '101')) = '101'
+                  AND NOT ("YAROM1" = :yar AND TRIM("CMPOM1") = :cmp AND TRIM("BRNOM1") = :brn AND "ORDOM1" = :ord)
+            """),
+            {"ser": ser, "yar": yar_val, "cmp": cmp_val, "brn": brn_val, "ord": order_no},
+        ).scalar() or 0
+        if other_active == 0:
+            db.execute(
+                text("""
+                    UPDATE iszdta."BIKSTY"
+                    SET "CNOSTY" = '', "TCUSTY" = '', "ECUSTY" = ''
+                    WHERE TRIM("SERSTY") = :ser AND TRIM(COALESCE("CNOSTY", '')) = :cno
+                """),
+                {"ser": ser, "cno": cno},
+            )
+    db.execute(
+        text("""
+            DELETE FROM iszdta."BIKSCP"
+            WHERE TRIM(COALESCE("CMPSCP", '')) = :cmp
+              AND TRIM(COALESCE("BRNSCP", '')) = :brn
+              AND TRIM(COALESCE("DCDSCP", '101')) = '101'
+              AND "ORDSCP" = :ord
+        """),
+        {"cmp": cmp_val, "brn": brn_val, "ord": order_no},
+    )

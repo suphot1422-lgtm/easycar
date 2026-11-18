@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils"
 import {
   CodeOptionItem,
   CodeLookupType,
+  VatFlag,
   formatOrderNo6,
   getMonthYearFromDate,
 } from "./types"
@@ -70,8 +71,8 @@ interface Arm110HeaderCardProps {
   formWarehouse: string
   setFormWarehouse: (v: string) => void
   warehouseNameDisplay: string
-  formVatFlag: "Y" | "N"
-  setFormVatFlag: (v: "Y" | "N") => void
+  formVatFlag: VatFlag
+  setFormVatFlag: (v: VatFlag) => void
   formCurrencyCode: string
   setFormCurrencyCode: (v: string) => void
   formExchangeRate: number
@@ -86,6 +87,10 @@ interface Arm110HeaderCardProps {
   formRemark3: string
   setFormRemark3: (v: string) => void
   onOpenCodeLookup: (t: Exclude<CodeLookupType, null>) => void
+  onCodeFieldBlur: (
+    t: "BRANCH" | "SALESMAN" | "ROUTE" | "WAREHOUSE" | "CURRENCY",
+    code: string
+  ) => void
   formError: string | null
   errorFields: Set<string>
   clearFieldError: (k: string) => void
@@ -171,6 +176,7 @@ export function Arm110HeaderCard(props: Arm110HeaderCardProps) {
     formRemark3,
     setFormRemark3,
     onOpenCodeLookup,
+    onCodeFieldBlur,
     formError,
     errorFields,
     clearFieldError,
@@ -237,6 +243,7 @@ export function Arm110HeaderCard(props: Arm110HeaderCardProps) {
               {!isEditMode && !isReadOnly && (
                 <button
                   type="button"
+                  onMouseDown={(e) => e.preventDefault()}
                   onClick={() => onOpenCodeLookup("BRANCH")}
                   className="text-[11px] text-blue-600 dark:text-blue-400 hover:underline font-semibold"
                 >
@@ -249,7 +256,13 @@ export function Arm110HeaderCard(props: Arm110HeaderCardProps) {
                 maxLength={2}
                 disabled={isEditMode || isReadOnly}
                 value={formBranchCode}
-                onChange={(e) => setFormBranchCode(e.target.value.toUpperCase())}
+                onChange={(e) => {
+                  clearFieldError("branch_code")
+                  setFormBranchCode(e.target.value.toUpperCase())
+                }}
+                onBlur={() => {
+                  if (!isEditMode && !isReadOnly) onCodeFieldBlur("BRANCH", formBranchCode)
+                }}
                 onKeyDown={(e) => {
                   if ((e.key === "F2" || e.key === "F4") && !isEditMode && !isReadOnly) {
                     e.preventDefault()
@@ -258,7 +271,8 @@ export function Arm110HeaderCard(props: Arm110HeaderCardProps) {
                 }}
                 className={cn(
                   "h-7 w-12 text-xs font-mono font-bold text-center uppercase bg-white dark:bg-slate-800 disabled:opacity-100",
-                  (isEditMode || isReadOnly) && LOCKED_CLS
+                  (isEditMode || isReadOnly) && LOCKED_CLS,
+                  errorFields.has("branch_code") && ERR_CLS
                 )}
               />
               <Input
@@ -293,6 +307,7 @@ export function Arm110HeaderCard(props: Arm110HeaderCardProps) {
               {!isReadOnly && (
                 <button
                   type="button"
+                  onMouseDown={(e) => e.preventDefault()}
                   onClick={() => onOpenCodeLookup("DEPARTMENT")}
                   className="text-[11px] text-blue-600 dark:text-blue-400 hover:underline font-semibold"
                 >
@@ -303,10 +318,20 @@ export function Arm110HeaderCard(props: Arm110HeaderCardProps) {
             <select
               value={formDepartmentCode}
               disabled={isReadOnly}
-              onChange={(e) => onDepartmentChange(e.target.value)}
+              onChange={(e) => {
+                clearFieldError("department_code")
+                onDepartmentChange(e.target.value)
+              }}
+              onKeyDown={(e) => {
+                if ((e.key === "F2" || e.key === "F4") && !isReadOnly) {
+                  e.preventDefault()
+                  onOpenCodeLookup("DEPARTMENT")
+                }
+              }}
               className={cn(
                 "h-7 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded px-2 text-xs text-slate-900 dark:text-slate-100 disabled:opacity-100",
-                isReadOnly && "bg-slate-50 cursor-not-allowed text-red-700 dark:text-red-400 font-bold"
+                isReadOnly && "bg-slate-50 cursor-not-allowed text-red-700 dark:text-red-400 font-bold",
+                errorFields.has("department_code") && ERR_CLS
               )}
             >
               {departments.map((d) => (
@@ -318,12 +343,38 @@ export function Arm110HeaderCard(props: Arm110HeaderCardProps) {
           </div>
 
           <div className="md:col-span-1 flex flex-col gap-0.5">
-            <label className="font-medium text-slate-600 dark:text-slate-400">ประเภทการขาย</label>
+            <div className="flex items-center justify-between gap-1">
+              <label className="font-medium text-slate-600 dark:text-slate-400 truncate">ประเภทการขาย</label>
+              {!isReadOnly && (
+                <button
+                  type="button"
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => onOpenCodeLookup("ACCOUNT_TYPE")}
+                  className="text-[11px] text-blue-600 dark:text-blue-400 hover:underline font-semibold shrink-0"
+                >
+                  ค้นหา
+                </button>
+              )}
+            </div>
             <Input
-              disabled
+              readOnly
+              disabled={isReadOnly}
               value={accountTypeDisplay}
               title={accountTypeDisplay}
-              className={cn("h-7 text-xs disabled:opacity-100", LOCKED_CLS)}
+              onKeyDown={(e) => {
+                if ((e.key === "F2" || e.key === "F4") && !isReadOnly) {
+                  e.preventDefault()
+                  onOpenCodeLookup("ACCOUNT_TYPE")
+                }
+              }}
+              className={cn(
+                "h-7 text-xs disabled:opacity-100",
+                !isReadOnly && "cursor-pointer",
+                LOCKED_CLS
+              )}
+              onClick={() => {
+                if (!isReadOnly) onOpenCodeLookup("ACCOUNT_TYPE")
+              }}
             />
           </div>
 
@@ -393,6 +444,7 @@ export function Arm110HeaderCard(props: Arm110HeaderCardProps) {
               {!isReadOnly && (
                 <button
                   type="button"
+                  onMouseDown={(e) => e.preventDefault()}
                   onClick={onOpenCustomerLookup}
                   className="text-[11px] text-blue-600 dark:text-blue-400 hover:underline font-semibold"
                 >
@@ -500,6 +552,7 @@ export function Arm110HeaderCard(props: Arm110HeaderCardProps) {
               {!isReadOnly && (
                 <button
                   type="button"
+                  onMouseDown={(e) => e.preventDefault()}
                   onClick={() => onOpenCodeLookup("SALESMAN")}
                   className="text-[11px] text-blue-600 dark:text-blue-400 hover:underline font-semibold"
                 >
@@ -515,6 +568,9 @@ export function Arm110HeaderCard(props: Arm110HeaderCardProps) {
                 onChange={(e) => {
                   clearFieldError("salesman_code")
                   setFormSalesmanCode(e.target.value.toUpperCase())
+                }}
+                onBlur={() => {
+                  if (!isReadOnly) onCodeFieldBlur("SALESMAN", formSalesmanCode)
                 }}
                 onKeyDown={(e) => {
                   if ((e.key === "F2" || e.key === "F4") && !isReadOnly) {
@@ -545,6 +601,7 @@ export function Arm110HeaderCard(props: Arm110HeaderCardProps) {
               {!isReadOnly && (
                 <button
                   type="button"
+                  onMouseDown={(e) => e.preventDefault()}
                   onClick={onOpenFrameLookup}
                   className="text-[11px] text-blue-600 dark:text-blue-400 hover:underline font-semibold"
                 >
@@ -557,7 +614,10 @@ export function Arm110HeaderCard(props: Arm110HeaderCardProps) {
                 maxLength={20}
                 disabled={isReadOnly}
                 value={formFrameNo}
-                onChange={(e) => setFormFrameNo(e.target.value.toUpperCase())}
+                onChange={(e) => {
+                  clearFieldError("frame_no")
+                  setFormFrameNo(e.target.value.toUpperCase())
+                }}
                 onBlur={onFrameNoBlur}
                 onKeyDown={(e) => {
                   if ((e.key === "F2" || e.key === "F4") && !isReadOnly) {
@@ -567,7 +627,8 @@ export function Arm110HeaderCard(props: Arm110HeaderCardProps) {
                 }}
                 className={cn(
                   "h-7 flex-1 text-xs font-mono uppercase bg-white dark:bg-slate-800 disabled:opacity-100",
-                  isReadOnly && LOCKED_CLS
+                  isReadOnly && LOCKED_CLS,
+                  errorFields.has("frame_no") && ERR_CLS
                 )}
               />
               <Input
@@ -620,6 +681,7 @@ export function Arm110HeaderCard(props: Arm110HeaderCardProps) {
               {!isReadOnly && (
                 <button
                   type="button"
+                  onMouseDown={(e) => e.preventDefault()}
                   onClick={() => onOpenCodeLookup("ROUTE")}
                   className="text-[11px] text-blue-600 dark:text-blue-400 hover:underline font-semibold"
                 >
@@ -635,6 +697,9 @@ export function Arm110HeaderCard(props: Arm110HeaderCardProps) {
                 onChange={(e) => {
                   clearFieldError("route_code")
                   setFormRouteCode(e.target.value.toUpperCase())
+                }}
+                onBlur={() => {
+                  if (!isReadOnly) onCodeFieldBlur("ROUTE", formRouteCode)
                 }}
                 onKeyDown={(e) => {
                   if ((e.key === "F2" || e.key === "F4") && !isReadOnly) {
@@ -699,6 +764,7 @@ export function Arm110HeaderCard(props: Arm110HeaderCardProps) {
               {!isReadOnly && (
                 <button
                   type="button"
+                  onMouseDown={(e) => e.preventDefault()}
                   onClick={() => onOpenCodeLookup("WAREHOUSE")}
                   className="text-[11px] text-blue-600 dark:text-blue-400 hover:underline font-semibold"
                 >
@@ -714,6 +780,9 @@ export function Arm110HeaderCard(props: Arm110HeaderCardProps) {
                 onChange={(e) => {
                   clearFieldError("warehouse")
                   setFormWarehouse(e.target.value.toUpperCase())
+                }}
+                onBlur={() => {
+                  if (!isReadOnly) onCodeFieldBlur("WAREHOUSE", formWarehouse)
                 }}
                 onKeyDown={(e) => {
                   if ((e.key === "F2" || e.key === "F4") && !isReadOnly) {
@@ -740,14 +809,15 @@ export function Arm110HeaderCard(props: Arm110HeaderCardProps) {
             <select
               value={formVatFlag}
               disabled={isReadOnly}
-              onChange={(e) => setFormVatFlag(e.target.value as "Y" | "N")}
+              onChange={(e) => setFormVatFlag(e.target.value as VatFlag)}
               className={cn(
                 "h-7 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded px-2 text-xs font-medium disabled:opacity-100",
                 isReadOnly && "bg-slate-50 text-red-700 dark:text-red-400 font-bold"
               )}
             >
-              <option value="Y">คิดภาษีมูลค่าเพิ่ม 7%</option>
-              <option value="N">ไม่คิดภาษี</option>
+              <option value="Y">แยกภาษีมูลค่าเพิ่ม 7%</option>
+              <option value="I">รวมภาษีมูลค่าเพิ่ม 7%</option>
+              <option value="N">ไม่คิดภาษีมูลค่าเพิ่ม</option>
             </select>
           </div>
 
@@ -757,6 +827,7 @@ export function Arm110HeaderCard(props: Arm110HeaderCardProps) {
               {!isReadOnly && (
                 <button
                   type="button"
+                  onMouseDown={(e) => e.preventDefault()}
                   onClick={() => onOpenCodeLookup("CURRENCY")}
                   className="text-[11px] text-blue-600 dark:text-blue-400 hover:underline font-semibold"
                 >
@@ -769,7 +840,13 @@ export function Arm110HeaderCard(props: Arm110HeaderCardProps) {
                 maxLength={3}
                 disabled={isReadOnly}
                 value={formCurrencyCode}
-                onChange={(e) => setFormCurrencyCode(e.target.value.toUpperCase())}
+                onChange={(e) => {
+                  clearFieldError("currency_code")
+                  setFormCurrencyCode(e.target.value.toUpperCase())
+                }}
+                onBlur={() => {
+                  if (!isReadOnly) onCodeFieldBlur("CURRENCY", formCurrencyCode)
+                }}
                 onKeyDown={(e) => {
                   if ((e.key === "F2" || e.key === "F4") && !isReadOnly) {
                     e.preventDefault()
@@ -778,7 +855,8 @@ export function Arm110HeaderCard(props: Arm110HeaderCardProps) {
                 }}
                 className={cn(
                   "h-7 w-12 text-xs font-mono font-bold uppercase bg-white dark:bg-slate-800 disabled:opacity-100",
-                  isReadOnly && LOCKED_CLS
+                  isReadOnly && LOCKED_CLS,
+                  errorFields.has("currency_code") && ERR_CLS
                 )}
               />
               <Input
@@ -787,10 +865,17 @@ export function Arm110HeaderCard(props: Arm110HeaderCardProps) {
                 disabled={isReadOnly}
                 value={formExchangeRate}
                 onFocus={(e) => e.target.select()}
-                onChange={(e) => setFormExchangeRate(parseFloat(e.target.value) || 1.0)}
+                onChange={(e) => {
+                  clearFieldError("exchange_rate")
+                  setFormExchangeRate(parseFloat(e.target.value) || 0)
+                }}
+                onBlur={() => {
+                  if (!formExchangeRate || formExchangeRate <= 0) setFormExchangeRate(1.0)
+                }}
                 className={cn(
                   "h-7 w-16 text-xs font-mono text-right bg-white dark:bg-slate-800 disabled:opacity-100",
-                  isReadOnly && LOCKED_CLS
+                  isReadOnly && LOCKED_CLS,
+                  errorFields.has("exchange_rate") && ERR_CLS
                 )}
               />
               <Input

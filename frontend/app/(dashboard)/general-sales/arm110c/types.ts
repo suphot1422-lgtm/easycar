@@ -2,8 +2,11 @@ import { parseAS400Date } from "@/components/ui/as400-date-picker"
 
 export const PAGE_SIZE = 10
 
+export type VatFlag = "Y" | "I" | "N"
+
 export interface SalesOrder {
   status: string | null
+  status_text?: string
   fiscal_year?: number
   order_no: number
   order_date: number
@@ -45,6 +48,7 @@ export interface SalesOrder {
   warehouse: string | null
   credit_days?: number
   payment_type?: string
+  vat_flag?: string
 }
 
 export interface OrderLineItem {
@@ -121,6 +125,7 @@ export interface CodeOptionItem {
   name: string
   val1?: number
   val2?: number
+  company_code?: string
 }
 
 export interface FrameLookupItem {
@@ -134,6 +139,7 @@ export interface FrameLookupItem {
 export type CodeLookupType =
   | "BRANCH"
   | "DEPARTMENT"
+  | "ACCOUNT_TYPE"
   | "SALESMAN"
   | "ROUTE"
   | "WAREHOUSE"
@@ -286,14 +292,16 @@ export function normalizeLineUnitsAndPrices(line: OrderLineItem, lostPct: number
   let up1 = Math.max(0, Number(line.unit_price) || 0)
   let up2 = Math.max(0, Number(line.price2) || 0)
   if (cvt > 1) {
-    if (up1 > 0 && up2 === 0) {
-      up2 = Math.round((up1 / cvt) * 1000) / 1000
-    } else if (up2 > 0 && up1 === 0) {
+    if (q1 > 0 && up1 === 0 && up2 > 0) {
       up1 = Math.round(up2 * cvt * 100) / 100
+    } else if (q2 > 0 && up2 === 0 && up1 > 0) {
+      up2 = Math.round((up1 / cvt) * 1000) / 1000
     }
   } else {
     up2 = 0
   }
+  if (q1 === 0) up1 = 0
+  if (q2 === 0) up2 = 0
 
   // Exact allowance formula: QP = INT((QO * LST) / 100) -> 0 when LST = 0
   const lst = Math.max(0, Math.min(99.99, Number(lostPct) || 0))
@@ -306,12 +314,14 @@ export function normalizeLineUnitsAndPrices(line: OrderLineItem, lostPct: number
     qty2: q2,
     prod_qty1: qp1,
     prod_qty2: qp2,
-    balance_qty: line.is_existing ? line.balance_qty : q1,
-    balance_qty2: line.is_existing ? line.balance_qty2 : q2,
+    balance_qty: q1,
+    balance_qty2: q2,
     unit_price: up1,
     unit_price_str: formatPriceInput(up1),
     price2: up2,
-    price2_str: formatPriceInput(up2),
+    price2_str: up2 > 0 && Math.round(up2 * 1000) % 10 !== 0
+      ? up2.toLocaleString("en-US", { minimumFractionDigits: 3, maximumFractionDigits: 3 })
+      : formatPriceInput(up2),
   }
 }
 

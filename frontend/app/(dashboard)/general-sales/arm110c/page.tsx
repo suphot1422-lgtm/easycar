@@ -15,7 +15,11 @@ import {
   ShoppingCart,
   Eye,
   AlertCircle,
+  XCircle,
 } from "lucide-react"
+import { useNavigationGuard } from "@/lib/navigation-guard"
+import { ChassisLookupModal, lookupExactChassis } from "@/components/lookups/ChassisLookupModal"
+import { ColorLookupModal } from "@/components/lookups/ColorLookupModal"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
@@ -36,9 +40,9 @@ import {
   OrderDeliveryRow,
   CustomerLookupItem,
   ProductLookupItem,
-  FrameLookupItem,
   CodeOptionItem,
   CodeLookupType,
+  VatFlag,
   DEFAULT_COMPANIES,
   DEFAULT_BRANCHES,
   DEFAULT_DEPARTMENTS,
@@ -61,11 +65,17 @@ import {
 } from "./types"
 import { Arm110HeaderCard } from "./Arm110HeaderCard"
 import { Arm110ItemsCard } from "./Arm110ItemsCard"
-import { Arm110Modals } from "./Arm110Modals"
+import { Arm110Modals, Arm110CancelModal, Arm110CancelTarget } from "./Arm110Modals"
 import { Arm110PrintModal } from "./Arm110PrintModal"
 
 export default function Arm110CustomerSalesOrderPage() {
   const router = useRouter()
+  const { clearGuard } = useNavigationGuard()
+
+  const handleExitProgram = useCallback(() => {
+    clearGuard()
+    router.push("/general-sales")
+  }, [clearGuard, router])
 
   // View State
   const [viewMode, setViewMode] = useState<"list" | "form">("list")
@@ -96,10 +106,12 @@ export default function Arm110CustomerSalesOrderPage() {
   const [warehouses, setWarehouses] = useState<CodeOptionItem[]>(DEFAULT_WAREHOUSES)
   const [currencies, setCurrencies] = useState<CodeOptionItem[]>(DEFAULT_CURRENCIES)
   const [colors, setColors] = useState<CodeOptionItem[]>([])
+  const [vatRate, setVatRate] = useState<number>(7)
 
   // Form Mode State
   const [isEditMode, setIsEditMode] = useState(false)
   const [isReadOnly, setIsReadOnly] = useState(false)
+  const [canCancelOrder, setCanCancelOrder] = useState(false)
   const [isOrderCancelled, setIsOrderCancelled] = useState(false)
   const [isPrintedOrder, setIsPrintedOrder] = useState(false)
   const [editingOrderNo, setEditingOrderNo] = useState<number | null>(null)
@@ -128,7 +140,7 @@ export default function Arm110CustomerSalesOrderPage() {
   const [formDeliveryMethod, setFormDeliveryMethod] = useState("L")
   const [formRouteCode, setFormRouteCode] = useState("01")
   const [formWarehouse, setFormWarehouse] = useState("MKS")
-  const [formVatFlag, setFormVatFlag] = useState<"Y" | "N">("Y")
+  const [formVatFlag, setFormVatFlag] = useState<VatFlag>("Y")
   const [formCurrencyCode, setFormCurrencyCode] = useState("BHT")
   const [formExchangeRate, setFormExchangeRate] = useState<number>(1.0)
   const [formProductLostPct, setFormProductLostPct] = useState<number>(0)
@@ -155,10 +167,12 @@ export default function Arm110CustomerSalesOrderPage() {
   const [customerList, setCustomerList] = useState<CustomerLookupItem[]>([])
   const [loadingCustomers, setLoadingCustomers] = useState(false)
 
-  const [frameLookupOpen, setFrameLookupOpen] = useState(false)
-  const [frameSearch, setFrameSearch] = useState("")
-  const [frameList, setFrameList] = useState<FrameLookupItem[]>([])
-  const [loadingFrames, setLoadingFrames] = useState(false)
+  const [chassisModalOpen, setChassisModalOpen] = useState(false)
+  const [colorModalOpen, setColorModalOpen] = useState(false)
+  const [cancelTarget, setCancelTarget] = useState<Arm110CancelTarget | null>(null)
+  const [cancelReason, setCancelReason] = useState("")
+  const [cancelling, setCancelling] = useState(false)
+  const [cancelError, setCancelError] = useState<string | null>(null)
 
   const [productLookupOpen, setProductLookupOpen] = useState(false)
   const [activeProductLineId, setActiveProductLineId] = useState<string | null>(null)
@@ -195,6 +209,7 @@ export default function Arm110CustomerSalesOrderPage() {
         if (data.warehouses?.length > 0) setWarehouses(data.warehouses)
         if (data.currencies?.length > 0) setCurrencies(data.currencies)
         if (data.colors?.length > 0) setColors(data.colors)
+        if (data.vat_rate && Number(data.vat_rate) > 0) setVatRate(Number(data.vat_rate))
       })
       .catch(() => {})
   }, [formCompanyCode])
@@ -290,6 +305,7 @@ export default function Arm110CustomerSalesOrderPage() {
 
     setIsEditMode(false)
     setIsReadOnly(false)
+    setCanCancelOrder(false)
     setIsOrderCancelled(false)
     setIsPrintedOrder(false)
     setEditingOrderNo(null)
@@ -353,6 +369,7 @@ export default function Arm110CustomerSalesOrderPage() {
 
         setIsEditMode(true)
         setIsReadOnly(!editable)
+        setCanCancelOrder(Boolean(data.can_cancel ?? h.can_cancel) && !canc)
         setIsOrderCancelled(canc)
         setIsPrintedOrder(Boolean(h.is_printed || (h.PRTOM1 || "").trim() === "Y"))
         setEditingOrderNo(Number(h.ORDOM1 || orderNo))
@@ -380,7 +397,8 @@ export default function Arm110CustomerSalesOrderPage() {
         setFormDeliveryMethod((h.SPROM1 || "L").trim())
         setFormRouteCode((h.STOOM1 || "01").trim())
         setFormWarehouse((h.WHSOM1 || "MKS").trim())
-        setFormVatFlag((h.PSHOM1 || "Y").trim() === "N" ? "N" : "Y")
+        const rawVf = (h.PSHOM1 || "Y").trim().toUpperCase()
+        setFormVatFlag(rawVf === "N" ? "N" : rawVf === "I" ? "I" : "Y")
         setFormCurrencyCode((h.CYTOM1 || "BHT").trim())
         setFormExchangeRate(Number(h.CYROM1 || 1.0))
         setFormProductLostPct(Number(h.LSTOM1 || 0))
@@ -541,34 +559,73 @@ export default function Arm110CustomerSalesOrderPage() {
     } catch {}
   }, [formCustomerCode, formCompanyCode, formDepartmentCode, applySelectedCustomer])
 
-  const handleOpenFrameLookup = useCallback(async () => {
-    setFrameLookupOpen(true)
-    setFrameSearch("")
-    setLoadingFrames(true)
-    try {
-      const res = await fetch("/api/v1/general-sales/lookups/frames?limit=200")
-      if (res.ok) setFrameList(await res.json())
-    } catch {
-    } finally {
-      setLoadingFrames(false)
-    }
+  const handlePatchItemLine = useCallback(
+    (id: string, patch: Partial<OrderLineItem>, shouldNormalize = false) => {
+      if (patch.product_code !== undefined) clearFieldError(`line_prd_${id}`)
+      if (patch.color_code !== undefined) clearFieldError(`line_col_${id}`)
+      if (patch.warehouse !== undefined) clearFieldError(`line_whs_${id}`)
+      if (patch.order_qty !== undefined || patch.qty2 !== undefined) clearFieldError(`line_qty_${id}`)
+      if (patch.unit_price !== undefined || patch.price2 !== undefined) clearFieldError(`line_price_${id}`)
+
+      setFormItems((prev) =>
+        prev.map((it) => {
+          if (it.id !== id || it.is_locked) return it
+          const merged: OrderLineItem = { ...it, ...patch }
+          if (patch.order_qty !== undefined && patch.balance_qty === undefined) {
+            merged.balance_qty = Number(patch.order_qty) || 0
+          }
+          if (patch.qty2 !== undefined && patch.balance_qty2 === undefined) {
+            merged.balance_qty2 = Number(patch.qty2) || 0
+          }
+          return shouldNormalize ? normalizeLineUnitsAndPrices(merged, formProductLostPct) : merged
+        })
+      )
+    },
+    [clearFieldError, formProductLostPct]
+  )
+
+  const handleOpenFrameLookup = useCallback(() => {
+    setChassisModalOpen(true)
   }, [])
+
+  const applyChassisToOrder = useCallback(
+    (v: {
+      chassis_no: string
+      engine_no?: string
+      product_code?: string
+      model_name?: string
+      product_name?: string
+      color_code?: string
+    }) => {
+      clearFieldError("frame_no")
+      setFormFrameNo(v.chassis_no || "")
+      const mdl = (v.engine_no || v.product_code || "").trim()
+      if (mdl) setFormModelCode(mdl)
+      const desc = (v.model_name || v.product_name || "").trim()
+      if (desc) setFormJobDescription(desc)
+      if (v.color_code) {
+        const colCode = v.color_code.trim().toUpperCase()
+        const cObj = colors.find((c) => c.code === colCode)
+        setFormItems((prev) => {
+          const target = prev.find((it) => !it.is_locked && !it.color_code.trim()) || prev.find((it) => !it.is_locked)
+          if (!target) return prev
+          return prev.map((it) =>
+            it.id === target.id ? { ...it, color_code: colCode, color_name: cObj?.name || it.color_name } : it
+          )
+        })
+      }
+    },
+    [clearFieldError, colors]
+  )
 
   const handleFrameNoBlur = useCallback(async () => {
     const ser = formFrameNo.trim()
     if (!ser) return
-    try {
-      const res = await fetch(`/api/v1/general-sales/lookups/frames?search=${encodeURIComponent(ser)}&limit=5`)
-      if (res.ok) {
-        const list: FrameLookupItem[] = await res.json()
-        const exact = list.find((f) => f.frame_no.trim().toUpperCase() === ser.toUpperCase())
-        if (exact) {
-          if (exact.model_code) setFormModelCode(exact.model_code)
-          if (exact.job_description) setFormJobDescription(exact.job_description)
-        }
-      }
-    } catch {}
-  }, [formFrameNo])
+    const exact = await lookupExactChassis(ser)
+    if (exact) {
+      applyChassisToOrder(exact)
+    }
+  }, [formFrameNo, applyChassisToOrder])
 
   const handleOpenProductLookup = useCallback(async (lineId: string) => {
     setActiveProductLineId(lineId)
@@ -639,21 +696,91 @@ export default function Arm110CustomerSalesOrderPage() {
 
   const handleUpdateItemLine = useCallback(
     (id: string, field: keyof OrderLineItem, value: any, rawStr?: string) => {
-      if (field === "product_code") clearFieldError(`line_prd_${id}`)
-      if (field === "order_qty" || field === "qty2") clearFieldError(`line_qty_${id}`)
-      if (field === "unit_price" || field === "price2") clearFieldError(`line_price_${id}`)
-
-      setFormItems((prev) =>
-        prev.map((it) => {
-          if (it.id !== id || it.is_locked) return it
-          const updated: OrderLineItem = { ...it, [field]: value }
-          if (field === "unit_price" && rawStr !== undefined) updated.unit_price_str = rawStr
-          if (field === "price2" && rawStr !== undefined) updated.price2_str = rawStr
-          return updated
-        })
-      )
+      const patch: Partial<OrderLineItem> = { [field]: value }
+      if (field === "unit_price" && rawStr !== undefined) patch.unit_price_str = rawStr
+      if (field === "price2" && rawStr !== undefined) patch.price2_str = rawStr
+      handlePatchItemLine(id, patch, false)
     },
-    [clearFieldError]
+    [handlePatchItemLine]
+  )
+
+  const handleCodeFieldBlur = useCallback(
+    (fieldType: "BRANCH" | "SALESMAN" | "ROUTE" | "WAREHOUSE" | "CURRENCY", rawCode: string) => {
+      const code = rawCode.trim().toUpperCase()
+      if (!code) return
+      if (fieldType === "BRANCH") {
+        if (branches.length > 0 && !branches.some((b) => b.code === code)) {
+          setErrorFields((prev) => new Set(prev).add("branch_code"))
+          setFormError(`ไม่พบรหัสสาขา '${code}' ในระบบ กรุณากด F2 เพื่อค้นหา`)
+        } else {
+          clearFieldError("branch_code")
+          if (!isEditMode) fetchNextDocNo(formCompanyCode, code, formDate)
+        }
+      } else if (fieldType === "SALESMAN") {
+        if (salesmen.length > 0 && !salesmen.some((s) => s.code === code)) {
+          setErrorFields((prev) => new Set(prev).add("salesman_code"))
+          setFormError(`ไม่พบรหัสพนักงานขาย '${code}' ในระบบ กรุณากด F2 เพื่อค้นหา`)
+        } else {
+          clearFieldError("salesman_code")
+        }
+      } else if (fieldType === "ROUTE") {
+        if (routes.length > 0 && !routes.some((r) => r.code === code)) {
+          setErrorFields((prev) => new Set(prev).add("route_code"))
+          setFormError(`ไม่พบรหัสเส้นทางขนส่ง '${code}' ในระบบ กรุณากด F2 เพื่อค้นหา`)
+        } else {
+          clearFieldError("route_code")
+        }
+      } else if (fieldType === "WAREHOUSE") {
+        if (warehouses.length > 0 && !warehouses.some((w) => w.code === code)) {
+          setErrorFields((prev) => new Set(prev).add("warehouse"))
+          setFormError(`ไม่พบรหัสคลังสินค้า '${code}' ในระบบ กรุณากด F2 เพื่อค้นหา`)
+        } else {
+          clearFieldError("warehouse")
+        }
+      } else if (fieldType === "CURRENCY") {
+        const found = currencies.find((c) => c.code === code)
+        if (currencies.length > 0 && !found && code !== "BHT") {
+          setErrorFields((prev) => new Set(prev).add("currency_code"))
+          setFormError(`ไม่พบรหัสสกุลเงิน '${code}' ในระบบ กรุณากด F2 เพื่อค้นหา`)
+        } else {
+          clearFieldError("currency_code")
+          if (found?.val2 && found.val2 > 0) setFormExchangeRate(found.val2)
+        }
+      }
+    },
+    [branches, salesmen, routes, warehouses, currencies, clearFieldError, isEditMode, fetchNextDocNo, formCompanyCode, formDate]
+  )
+
+  const handleColorCodeBlur = useCallback(
+    (lineId: string, rawCode: string) => {
+      const code = rawCode.trim().toUpperCase()
+      if (!code) {
+        handlePatchItemLine(lineId, { color_code: "", color_name: "" })
+        return
+      }
+      const found = colors.find((c) => c.code === code)
+      if (colors.length > 0 && !found) {
+        setErrorFields((prev) => new Set(prev).add(`line_col_${lineId}`))
+        setFormError(`ไม่พบรหัสสี '${code}' ในระบบ กรุณากด F2 เพื่อค้นหา`)
+      } else {
+        handlePatchItemLine(lineId, { color_code: code, color_name: found?.name || "" })
+      }
+    },
+    [colors, handlePatchItemLine]
+  )
+
+  const handleLineWarehouseBlur = useCallback(
+    (lineId: string, rawCode: string) => {
+      const code = rawCode.trim().toUpperCase()
+      if (!code) return
+      if (warehouses.length > 0 && !warehouses.some((w) => w.code === code)) {
+        setErrorFields((prev) => new Set(prev).add(`line_whs_${lineId}`))
+        setFormError(`ไม่พบรหัสคลังสินค้า '${code}' ในระบบ กรุณากด F2 เพื่อค้นหา`)
+      } else {
+        clearFieldError(`line_whs_${lineId}`)
+      }
+    },
+    [warehouses, clearFieldError]
   )
 
   const handleNormalizeLine = useCallback(
@@ -728,10 +855,23 @@ export default function Arm110CustomerSalesOrderPage() {
       beforeVat += (gross * (1 - disc / 100)) * rate + extraProd
     }
 
-    beforeVat = Math.round(beforeVat * 100) / 100
+    const rawSubtotal = Math.round(beforeVat * 100) / 100
     discountTotal = Math.round(discountTotal * 100) / 100
-    const vat = formVatFlag === "N" ? 0 : Math.round(beforeVat * 0.07 * 100) / 100
-    const grandTotal = Math.round((beforeVat + vat) * 100) / 100
+    const vatPctNum = Number(vatRate) > 0 ? Number(vatRate) : 7.0
+    let calcBeforeVat = rawSubtotal
+    let vat = 0
+    let grandTotal = rawSubtotal
+    if (formVatFlag === "N") {
+      vat = 0
+      grandTotal = rawSubtotal
+    } else if (formVatFlag === "I") {
+      grandTotal = rawSubtotal
+      calcBeforeVat = Math.round(((grandTotal * 100) / (100 + vatPctNum)) * 100) / 100
+      vat = Math.round((grandTotal - calcBeforeVat) * 100) / 100
+    } else {
+      vat = Math.round(rawSubtotal * (vatPctNum / 100) * 100) / 100
+      grandTotal = Math.round((rawSubtotal + vat) * 100) / 100
+    }
 
     return {
       totalOrderQty1,
@@ -739,11 +879,11 @@ export default function Arm110CustomerSalesOrderPage() {
       totalProdQty1,
       totalProdQty2,
       discountTotal,
-      beforeVat,
+      beforeVat: calcBeforeVat,
       vat,
       grandTotal,
     }
-  }, [formItems, formExchangeRate, formVatFlag])
+  }, [formItems, formExchangeRate, formVatFlag, vatRate])
 
   const handleSaveSalesOrder = useCallback(async () => {
     if (isReadOnly || submittingOrder) return
@@ -916,10 +1056,54 @@ export default function Arm110CustomerSalesOrderPage() {
     fetchOrders,
   ])
 
-  // Keyboard Shortcuts (F1, F3, F5, F12)
+  const handleOpenCancelDialog = useCallback((t: Arm110CancelTarget) => {
+    setCancelTarget(t)
+    setCancelReason("")
+    setCancelError(null)
+  }, [])
+
+  const handleConfirmCancelOrder = useCallback(async () => {
+    if (!cancelTarget || cancelling) return
+    setCancelling(true)
+    setCancelError(null)
+    try {
+      const res = await fetch(`/api/v1/general-sales/orders/${cancelTarget.orderNo}/cancel`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          company_code: cancelTarget.companyCode,
+          branch_code: cancelTarget.branchCode,
+          fiscal_year: cancelTarget.fiscalYear,
+          reason: cancelReason.trim(),
+          cancelled_by: formEntryUser || "Admin",
+        }),
+      })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) {
+        throw new Error(data.detail || "ไม่สามารถยกเลิกใบคำสั่งซื้อลูกค้าได้")
+      }
+      setCancelTarget(null)
+      await fetchOrders()
+      if (viewMode === "form") setViewMode("list")
+    } catch (err: any) {
+      setCancelError(err.message || "เกิดข้อผิดพลาดในการยกเลิกใบคำสั่งซื้อลูกค้า")
+    } finally {
+      setCancelling(false)
+    }
+  }, [cancelTarget, cancelling, cancelReason, formEntryUser, fetchOrders, viewMode])
+
+  // Keyboard Shortcuts (F1, F3, F5, F8, F12)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (customerLookupOpen || frameLookupOpen || productLookupOpen || codeLookupType !== null || printModalOpen) {
+      if (
+        customerLookupOpen ||
+        chassisModalOpen ||
+        colorModalOpen ||
+        productLookupOpen ||
+        codeLookupType !== null ||
+        printModalOpen ||
+        cancelTarget !== null
+      ) {
         return
       }
       if (e.key === "F1") {
@@ -927,10 +1111,15 @@ export default function Arm110CustomerSalesOrderPage() {
         if (viewMode === "list") handleOpenNewOrder()
       } else if (e.key === "F3") {
         e.preventDefault()
-        router.push("/general-sales")
+        handleExitProgram()
       } else if (e.key === "F5") {
         e.preventDefault()
         if (viewMode === "list") fetchOrders()
+      } else if (e.key === "F8") {
+        if (viewMode === "form" && editingOrderNo) {
+          e.preventDefault()
+          handleOpenPrintPreview(editingOrderNo, formCompanyCode, formBranchCode, editingFiscalYear || undefined)
+        }
       } else if (e.key === "F12") {
         e.preventDefault()
         if (viewMode === "form") setViewMode("list")
@@ -941,13 +1130,20 @@ export default function Arm110CustomerSalesOrderPage() {
   }, [
     viewMode,
     customerLookupOpen,
-    frameLookupOpen,
+    chassisModalOpen,
+    colorModalOpen,
     productLookupOpen,
     codeLookupType,
     printModalOpen,
+    cancelTarget,
     handleOpenNewOrder,
+    handleExitProgram,
     fetchOrders,
-    router,
+    editingOrderNo,
+    formCompanyCode,
+    formBranchCode,
+    editingFiscalYear,
+    handleOpenPrintPreview,
   ])
 
   const filteredCustomers = useMemo(() => {
@@ -961,18 +1157,6 @@ export default function Arm110CustomerSalesOrderPage() {
     )
   }, [customerList, customerSearch])
 
-  const filteredFrames = useMemo(() => {
-    const q = frameSearch.trim().toLowerCase()
-    if (!q) return frameList
-    return frameList.filter(
-      (f) =>
-        f.frame_no.toLowerCase().includes(q) ||
-        (f.model_code || "").toLowerCase().includes(q) ||
-        (f.job_description || "").toLowerCase().includes(q) ||
-        (f.customer_name || "").toLowerCase().includes(q)
-    )
-  }, [frameList, frameSearch])
-
   const filteredProducts = useMemo(() => {
     const q = productSearch.trim().toLowerCase()
     if (!q) return productList
@@ -985,6 +1169,7 @@ export default function Arm110CustomerSalesOrderPage() {
     let base: CodeOptionItem[] = []
     if (codeLookupType === "BRANCH") base = branches
     else if (codeLookupType === "DEPARTMENT") base = departments
+    else if (codeLookupType === "ACCOUNT_TYPE") base = accountTypes
     else if (codeLookupType === "SALESMAN") base = salesmen
     else if (codeLookupType === "ROUTE") base = routes
     else if (codeLookupType === "WAREHOUSE") base = warehouses
@@ -998,6 +1183,7 @@ export default function Arm110CustomerSalesOrderPage() {
     codeLookupSearch,
     branches,
     departments,
+    accountTypes,
     salesmen,
     routes,
     warehouses,
@@ -1327,6 +1513,33 @@ export default function Arm110CustomerSalesOrderPage() {
                               >
                                 <Printer className="w-3.5 h-3.5" />
                               </Button>
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                disabled={!ord.can_cancel}
+                                onClick={(e) => {
+                                  e.stopPropagation()
+                                  if (ord.can_cancel) {
+                                    handleOpenCancelDialog({
+                                      orderNo: ord.order_no,
+                                      companyCode: ord.company_code,
+                                      branchCode: ord.branch_code,
+                                      fiscalYear: ord.fiscal_year,
+                                      customerName: ord.customer_name || ord.customer_code,
+                                      totalAmount: afterVat,
+                                    })
+                                  }
+                                }}
+                                className={cn(
+                                  "h-6 w-6 p-0",
+                                  ord.can_cancel
+                                    ? "text-rose-600 hover:text-rose-700 hover:bg-rose-50"
+                                    : "text-slate-300 cursor-not-allowed"
+                                )}
+                                title={ord.can_cancel ? "ยกเลิกใบคำสั่งซื้อลูกค้า" : "ไม่สามารถยกเลิกได้"}
+                              >
+                                <XCircle className="w-3.5 h-3.5" />
+                              </Button>
                             </div>
                           </TableCell>
                         </TableRow>
@@ -1396,7 +1609,7 @@ export default function Arm110CustomerSalesOrderPage() {
                   <Button
                     variant="outline"
                     size="sm"
-                    onClick={() => router.push("/general-sales")}
+                    onClick={handleExitProgram}
                     className="h-7 text-xs bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-300"
                   >
                     <ArrowLeft className="mr-1 h-3 w-3" /> ออก (F3)
@@ -1518,6 +1731,7 @@ export default function Arm110CustomerSalesOrderPage() {
               setCodeLookupSearch("")
               setCodeLookupType(t)
             }}
+            onCodeFieldBlur={handleCodeFieldBlur}
             formError={formError}
             errorFields={errorFields}
             clearFieldError={clearFieldError}
@@ -1531,6 +1745,7 @@ export default function Arm110CustomerSalesOrderPage() {
             setItemSearchText={setItemSearchText}
             formExchangeRate={formExchangeRate}
             formVatFlag={formVatFlag}
+            vatRate={vatRate}
             calculatedTotals={calculatedTotals}
             deliveries={formDeliveries}
             errorFields={errorFields}
@@ -1539,12 +1754,12 @@ export default function Arm110CustomerSalesOrderPage() {
             onUpdateItemLine={handleUpdateItemLine}
             onNormalizeLine={handleNormalizeLine}
             onProductCodeBlur={handleProductCodeBlur}
+            onColorCodeBlur={handleColorCodeBlur}
+            onLineWarehouseBlur={handleLineWarehouseBlur}
             onOpenProductLookup={handleOpenProductLookup}
             onOpenColorLookup={(lineId) => {
               setActiveColorLineId(lineId)
-              setActiveWhsLineId(null)
-              setCodeLookupSearch("")
-              setCodeLookupType("COLOR")
+              setColorModalOpen(true)
             }}
             onOpenLineWarehouseLookup={(lineId) => {
               setActiveWhsLineId(lineId)
@@ -1555,23 +1770,23 @@ export default function Arm110CustomerSalesOrderPage() {
           />
 
           {/* Form Bottom Action Bar */}
-          <div className="shrink-0 border-t bg-card px-4 py-2 flex flex-wrap items-center justify-between gap-3 text-xs">
+          <div className="shrink-0 border-t bg-card px-4 py-2 flex items-center justify-between gap-2 text-xs overflow-x-auto whitespace-nowrap">
             <Button
               type="button"
               variant="outline"
               size="sm"
               onClick={() => setViewMode("list")}
-              className="h-7 text-xs gap-1.5 border-slate-300"
+              className="h-7 text-xs gap-1.5 border-slate-300 shrink-0"
             >
               <ArrowLeft className="w-3.5 h-3.5" /> กลับหน้ารายการ (F12)
             </Button>
 
-            <div className="text-[11px] text-muted-foreground font-mono hidden sm:block">
+            <div className="text-[11px] text-muted-foreground font-mono hidden sm:block truncate">
               ผู้บันทึก : {formEntryUser} ({formDate}) | สถานะ :{" "}
               {isOrderCancelled ? "ยกเลิก" : isReadOnly ? "ส่งของแล้ว" : "ปกติ"}
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 shrink-0">
               {editingOrderNo && (
                 <Button
                   type="button"
@@ -1587,37 +1802,46 @@ export default function Arm110CustomerSalesOrderPage() {
                   }
                   className="h-7 text-xs gap-1 border-blue-300 text-blue-700 hover:bg-blue-50"
                 >
-                  <Printer className="w-3.5 h-3.5" /> พิมพ์ใบสั่งขาย
+                  <Printer className="w-3.5 h-3.5" /> พิมพ์ใบสั่งขาย (F8)
+                </Button>
+              )}
+              {isEditMode && editingOrderNo && canCancelOrder && !isReadOnly && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() =>
+                    handleOpenCancelDialog({
+                      orderNo: editingOrderNo,
+                      companyCode: formCompanyCode,
+                      branchCode: formBranchCode,
+                      fiscalYear: editingFiscalYear || undefined,
+                      customerName: formCustomerName || formCustomerCode,
+                      totalAmount: calculatedTotals.grandTotal,
+                    })
+                  }
+                  className="h-7 text-xs gap-1 border-rose-300 text-rose-700 hover:bg-rose-50"
+                >
+                  <XCircle className="w-3.5 h-3.5" /> ยกเลิกใบสั่งขาย
                 </Button>
               )}
               {!isReadOnly && (
-                <>
-                  <Button
-                    type="button"
-                    size="sm"
-                    disabled={submittingOrder}
-                    onClick={handleSaveSalesOrder}
-                    className="h-7 text-xs px-3 bg-blue-600 hover:bg-blue-700 text-white gap-1 font-medium"
-                  >
-                    <Check className="w-3.5 h-3.5" />
-                    {submittingOrder ? "กำลังบันทึก..." : "บันทึกใบสั่งขาย"}
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() => setViewMode("list")}
-                    className="h-7 text-xs border-slate-300"
-                  >
-                    ย้อนกลับ
-                  </Button>
-                </>
+                <Button
+                  type="button"
+                  size="sm"
+                  disabled={submittingOrder}
+                  onClick={handleSaveSalesOrder}
+                  className="h-7 text-xs px-3 bg-blue-600 hover:bg-blue-700 text-white gap-1 font-medium"
+                >
+                  <Check className="w-3.5 h-3.5" />
+                  {submittingOrder ? "กำลังบันทึก..." : "บันทึกใบสั่งขาย"}
+                </Button>
               )}
               <Button
                 type="button"
                 variant="outline"
                 size="sm"
-                onClick={() => router.push("/general-sales")}
+                onClick={handleExitProgram}
                 className="h-7 text-xs bg-slate-100 hover:bg-slate-200 border-slate-300"
               >
                 ออก (F3)
@@ -1646,18 +1870,6 @@ export default function Arm110CustomerSalesOrderPage() {
           applySelectedCustomer(c)
           setCustomerLookupOpen(false)
         }}
-        frameLookupOpen={frameLookupOpen}
-        setFrameLookupOpen={setFrameLookupOpen}
-        frameSearch={frameSearch}
-        setFrameSearch={setFrameSearch}
-        loadingFrames={loadingFrames}
-        filteredFrames={filteredFrames}
-        onSelectFrame={(f) => {
-          setFormFrameNo(f.frame_no)
-          if (f.model_code) setFormModelCode(f.model_code)
-          if (f.job_description) setFormJobDescription(f.job_description)
-          setFrameLookupOpen(false)
-        }}
         codeLookupType={codeLookupType}
         setCodeLookupType={setCodeLookupType}
         codeLookupSearch={codeLookupSearch}
@@ -1667,8 +1879,12 @@ export default function Arm110CustomerSalesOrderPage() {
           if (codeLookupType === "BRANCH") {
             setFormBranchCode(item.code)
             clearFieldError("branch_code")
+            if (!isEditMode) fetchNextDocNo(formCompanyCode, item.code, formDate)
           } else if (codeLookupType === "DEPARTMENT") {
             handleDepartmentChange(item.code)
+          } else if (codeLookupType === "ACCOUNT_TYPE") {
+            const depPart = item.code.length >= 4 ? item.code.slice(2, 4) : item.code
+            handleDepartmentChange(depPart)
           } else if (codeLookupType === "SALESMAN") {
             setFormSalesmanCode(item.code)
             clearFieldError("salesman_code")
@@ -1677,7 +1893,7 @@ export default function Arm110CustomerSalesOrderPage() {
             clearFieldError("route_code")
           } else if (codeLookupType === "WAREHOUSE") {
             if (activeWhsLineId) {
-              handleUpdateItemLine(activeWhsLineId, "warehouse", item.code)
+              handlePatchItemLine(activeWhsLineId, { warehouse: item.code })
               setActiveWhsLineId(null)
             } else {
               setFormWarehouse(item.code)
@@ -1687,9 +1903,6 @@ export default function Arm110CustomerSalesOrderPage() {
             setFormCurrencyCode(item.code)
             clearFieldError("currency_code")
             if (item.val2 && item.val2 > 0) setFormExchangeRate(item.val2)
-          } else if (codeLookupType === "COLOR" && activeColorLineId) {
-            handleUpdateItemLine(activeColorLineId, "color_code", item.code)
-            setActiveColorLineId(null)
           }
           setCodeLookupType(null)
         }}
@@ -1704,6 +1917,42 @@ export default function Arm110CustomerSalesOrderPage() {
           setProductLookupOpen(false)
           setActiveProductLineId(null)
         }}
+      />
+
+      <ChassisLookupModal
+        open={chassisModalOpen}
+        onOpenChange={setChassisModalOpen}
+        initialSearch={formFrameNo}
+        onSelect={(v) => {
+          applyChassisToOrder(v)
+          setChassisModalOpen(false)
+        }}
+      />
+
+      <ColorLookupModal
+        open={colorModalOpen}
+        onOpenChange={(o) => {
+          setColorModalOpen(o)
+          if (!o) setActiveColorLineId(null)
+        }}
+        colors={colors}
+        onSelect={(c) => {
+          if (activeColorLineId) {
+            handlePatchItemLine(activeColorLineId, { color_code: c.code, color_name: c.name })
+          }
+          setColorModalOpen(false)
+          setActiveColorLineId(null)
+        }}
+      />
+
+      <Arm110CancelModal
+        target={cancelTarget}
+        reason={cancelReason}
+        setReason={setCancelReason}
+        cancelling={cancelling}
+        errorMsg={cancelError}
+        onClose={() => setCancelTarget(null)}
+        onConfirm={handleConfirmCancelOrder}
       />
     </div>
   )
