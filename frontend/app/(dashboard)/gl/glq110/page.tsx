@@ -1223,7 +1223,7 @@ export default function GLQ110InquiryPage() {
                 <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
                 <input
                   type="text"
-                  maxLength={50}
+                  maxLength={100}
                   value={searchInput}
                   onChange={(e) => {
                     setSearchInput(e.target.value);
@@ -2188,7 +2188,11 @@ export default function GLQ110InquiryPage() {
                       key={`${acc.full_account_code}-${i}`}
                       onClick={() => {
                         setAccountCode(acc.compact_account_code || acc.full_account_code);
-                        setSearchInput(acc.thai_name || acc.full_account_code);
+                        setSearchInput(
+                          acc.thai_name
+                            ? `${acc.full_account_code} - ${acc.thai_name}`
+                            : acc.full_account_code
+                        );
                         setMode('F3');
                         setPage(0);
                         setShowAccountLookupModal(false);
