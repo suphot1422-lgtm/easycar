@@ -19,6 +19,8 @@ import {
 import { AS400DatePicker, parseAS400Date } from "@/components/ui/as400-date-picker"
 import { cn, formatCurrency, formatDocNo, thaiBahtText } from "@/lib/utils"
 import { printElement } from "@/lib/print-utils"
+import { ColorLookupModal, ColorOption } from "@/components/lookups/ColorLookupModal"
+import { ChassisLookupModal, lookupExactChassis } from "@/components/lookups/ChassisLookupModal"
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || ""
 
@@ -182,6 +184,7 @@ export default function APM110Page() {
   const [departments, setDepartments] = useState<LookupOption[]>([])
   const [warehouses, setWarehouses] = useState<LookupOption[]>([])
   const [docTypes, setDocTypes] = useState<LookupOption[]>([])
+  const [colors, setColors] = useState<ColorOption[]>([])
 
   // ── Screen 2: Form & Order Detail State ──
   const [isEditMode, setIsEditMode] = useState(false)
@@ -234,6 +237,9 @@ export default function APM110Page() {
   const [productList, setProductList] = useState<ProductItem[]>([])
   const [loadingProducts, setLoadingProducts] = useState(false)
   const [activeLineIndex, setActiveLineIndex] = useState<number | null>(null)
+  const [colorModalOpen, setColorModalOpen] = useState(false)
+  const [chassisModalOpen, setChassisModalOpen] = useState(false)
+  const [chassisModalSearch, setChassisModalSearch] = useState("")
 
   const [printModalOpen, setPrintModalOpen] = useState(false)
   const [printPOData, setPrintPOData] = useState<any>(null)
@@ -307,6 +313,7 @@ export default function APM110Page() {
         setDepartments(data.departments || [])
         setWarehouses(data.warehouses || [])
         setDocTypes(data.doc_types || [])
+        setColors(data.colors || [])
       }
     } catch (e) {
       console.error("Failed to load lookups", e)
@@ -2008,8 +2015,8 @@ export default function APM110Page() {
                       <TableHead className="w-8 text-center px-0.5 py-1.5 text-[11px] bg-slate-100 dark:bg-slate-800">ลำดับ</TableHead>
                       <TableHead className="w-20 text-center px-1 py-1.5 text-[11px] bg-slate-100 dark:bg-slate-800">รหัสสินค้า</TableHead>
                       <TableHead className="w-28 text-left px-1.5 py-1.5 text-[11px] bg-slate-100 dark:bg-slate-800">ชื่อสินค้า</TableHead>
-                      <TableHead className="w-12 text-center px-0.5 py-1.5 text-[11px] bg-slate-100 dark:bg-slate-800">รหัสสี</TableHead>
-                      <TableHead className="w-40 text-center px-1 py-1.5 text-[11px] bg-slate-100 dark:bg-slate-800">คัสซี / เลขตัวถัง</TableHead>
+                      <TableHead className="w-16 text-center px-0.5 py-1.5 text-[11px] bg-slate-100 dark:bg-slate-800">รหัสสี</TableHead>
+                      <TableHead className="w-44 text-center px-1 py-1.5 text-[11px] bg-slate-100 dark:bg-slate-800">คัสซี / เลขตัวถัง</TableHead>
                       <TableHead className="w-24 text-center px-1 py-1.5 text-[11px] bg-slate-100 dark:bg-slate-800">เลขเครื่อง</TableHead>
                       <TableHead className="w-14 text-right px-0.5 py-1.5 text-[11px] bg-slate-100 dark:bg-slate-800">จำนวน (#1)</TableHead>
                       <TableHead className="w-12 text-right px-0.5 py-1.5 text-[11px] bg-slate-100 dark:bg-slate-800">จำนวน (#2)</TableHead>
@@ -2121,30 +2128,105 @@ export default function APM110Page() {
 
                             {/* 4. รหัสสี (COL#) */}
                             <TableCell className="text-center px-0.5 py-1">
-                              <Input
-                                value={item.color_code || ""}
-                                maxLength={4}
-                                disabled={isRowLocked}
-                                onChange={(e) => handleUpdateItemField(targetIndex, "color_code", e.target.value)}
-                                className={cn(
-                                  "h-7 text-xs font-mono text-center px-0.5 w-full bg-white dark:bg-slate-800",
-                                  isRowLocked && "bg-red-50/40 dark:bg-red-950/20 border-red-200 dark:border-red-900/50 cursor-not-allowed text-red-700 dark:text-red-400 font-bold [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                              <div className="relative flex items-center">
+                                <Input
+                                  value={item.color_code || ""}
+                                  maxLength={4}
+                                  disabled={isRowLocked}
+                                  onChange={(e) => handleUpdateItemField(targetIndex, "color_code", e.target.value.toUpperCase())}
+                                  onKeyDown={(e) => {
+                                    if (isRowLocked) return
+                                    if (e.key === "F4") {
+                                      e.preventDefault()
+                                      setActiveLineIndex(targetIndex)
+                                      setColorModalOpen(true)
+                                    }
+                                  }}
+                                  className={cn(
+                                    "h-7 text-xs font-mono text-center px-1 pr-5 w-full bg-white dark:bg-slate-800",
+                                    isRowLocked && "bg-red-50/40 dark:bg-red-950/20 border-red-200 dark:border-red-900/50 cursor-not-allowed pr-1 text-red-700 dark:text-red-400 font-bold [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                                  )}
+                                />
+                                {!isRowLocked && (
+                                  <button
+                                    type="button"
+                                    tabIndex={-1}
+                                    onClick={() => {
+                                      setActiveLineIndex(targetIndex)
+                                      setColorModalOpen(true)
+                                    }}
+                                    title="ค้นหารหัสสี (F4)"
+                                    className="absolute right-0.5 text-slate-400 hover:text-blue-600 p-0.5"
+                                  >
+                                    <Search className="w-3 h-3" />
+                                  </button>
                                 )}
-                              />
+                              </div>
                             </TableCell>
 
                             {/* 5. คัสซี / เลขตัวถัง (ข้อมูลคงเดิม: item.engine_no ซึ่งเก็บ MP1... จาก AS/400 SEROM3) */}
                             <TableCell className="text-center px-1 py-1">
-                              <Input
-                                value={item.engine_no || ""}
-                                maxLength={20}
-                                disabled={isRowLocked}
-                                onChange={(e) => handleUpdateItemField(targetIndex, "engine_no", e.target.value)}
-                                className={cn(
-                                  "h-7 text-xs font-mono text-center px-1 w-full bg-white dark:bg-slate-800",
-                                  isRowLocked && "bg-red-50/40 dark:bg-red-950/20 border-red-200 dark:border-red-900/50 cursor-not-allowed text-red-700 dark:text-red-400 font-bold [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                              <div className="relative flex items-center">
+                                <Input
+                                  value={item.engine_no || ""}
+                                  maxLength={20}
+                                  disabled={isRowLocked}
+                                  onChange={(e) => handleUpdateItemField(targetIndex, "engine_no", e.target.value.toUpperCase())}
+                                  onBlur={async (e) => {
+                                    if (isRowLocked) return
+                                    const match = await lookupExactChassis(e.target.value)
+                                    if (match) {
+                                      handleUpdateItemField(targetIndex, "engine_no", match.chassis_no)
+                                      if (match.engine_no) {
+                                        handleUpdateItemField(targetIndex, "chassis_no", match.engine_no)
+                                      }
+                                      if (match.color_code && !(item.color_code || "").trim()) {
+                                        handleUpdateItemField(targetIndex, "color_code", match.color_code)
+                                      }
+                                    }
+                                  }}
+                                  onKeyDown={async (e) => {
+                                    if (isRowLocked) return
+                                    if (e.key === "F4") {
+                                      e.preventDefault()
+                                      setActiveLineIndex(targetIndex)
+                                      setChassisModalSearch(item.engine_no || "")
+                                      setChassisModalOpen(true)
+                                    } else if (e.key === "Enter") {
+                                      e.preventDefault()
+                                      const match = await lookupExactChassis((e.target as HTMLInputElement).value)
+                                      if (match) {
+                                        handleUpdateItemField(targetIndex, "engine_no", match.chassis_no)
+                                        if (match.engine_no) {
+                                          handleUpdateItemField(targetIndex, "chassis_no", match.engine_no)
+                                        }
+                                        if (match.color_code && !(item.color_code || "").trim()) {
+                                          handleUpdateItemField(targetIndex, "color_code", match.color_code)
+                                        }
+                                      }
+                                    }
+                                  }}
+                                  className={cn(
+                                    "h-7 text-xs font-mono text-center px-1 pr-6 w-full bg-white dark:bg-slate-800",
+                                    isRowLocked && "bg-red-50/40 dark:bg-red-950/20 border-red-200 dark:border-red-900/50 cursor-not-allowed pr-1 text-red-700 dark:text-red-400 font-bold [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                                  )}
+                                />
+                                {!isRowLocked && (
+                                  <button
+                                    type="button"
+                                    tabIndex={-1}
+                                    onClick={() => {
+                                      setActiveLineIndex(targetIndex)
+                                      setChassisModalSearch(item.engine_no || "")
+                                      setChassisModalOpen(true)
+                                    }}
+                                    title="ค้นหาคัสซี / เลขตัวถัง (F4)"
+                                    className="absolute right-1 text-slate-400 hover:text-blue-600 p-0.5"
+                                  >
+                                    <Search className="w-3.5 h-3.5" />
+                                  </button>
                                 )}
-                              />
+                              </div>
                             </TableCell>
 
                             {/* 6. เลขเครื่อง (ข้อมูลคงเดิม: item.chassis_no ซึ่งเก็บ FKK... จาก AS/400 STYOM3) */}
@@ -2537,6 +2619,34 @@ export default function APM110Page() {
         </DialogContent>
       </Dialog>
 
+
+      <ColorLookupModal
+        open={colorModalOpen}
+        onOpenChange={setColorModalOpen}
+        colors={colors}
+        onSelect={(c) => {
+          if (activeLineIndex !== null) {
+            handleUpdateItemField(activeLineIndex, "color_code", c.code)
+          }
+        }}
+      />
+
+      <ChassisLookupModal
+        open={chassisModalOpen}
+        onOpenChange={setChassisModalOpen}
+        initialSearch={chassisModalSearch}
+        onSelect={(v) => {
+          if (activeLineIndex !== null) {
+            handleUpdateItemField(activeLineIndex, "engine_no", v.chassis_no)
+            if (v.engine_no) {
+              handleUpdateItemField(activeLineIndex, "chassis_no", v.engine_no)
+            }
+            if (v.color_code && !(lineItems[activeLineIndex]?.color_code || "").trim()) {
+              handleUpdateItemField(activeLineIndex, "color_code", v.color_code)
+            }
+          }
+        }}
+      />
 
       {/* ========================================================================= */}
       {/* MODAL: ค้นหาและเลือกสินค้า (Product Search Modal BIKPM1)                  */}
