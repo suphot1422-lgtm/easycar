@@ -406,12 +406,8 @@ export default function GLQ110InquiryPage() {
         if (prefixCode.trim() && prefixCode.trim() !== '0000') {
           params.set('prefix_code', prefixCode.trim());
         }
-        if (prefixCode.trim() && prefixCode.trim() !== '0000') {
-          params.set('prefix_code', prefixCode.trim());
-        }
         if (docDate.trim()) params.set('doc_date', docDate.trim());
         if (docNo.trim()) params.set('doc_no', docNo.trim());
-        if (searchInput.trim()) params.set('search', searchInput.trim());
         const res = await fetch(`/api/gl/glq110/f3-by-account?${params.toString()}`);
         if (!res.ok) throw new Error('ไม่สามารถดึงข้อมูลบัญชีแยกประเภทตามรหัสบัญชีได้');
         const json = await res.json();
