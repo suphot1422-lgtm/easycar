@@ -61,6 +61,14 @@ from app.api.arm110_service import (
     get_arm110_vat_rate,
     compute_arm110_vat_breakdown,
 )
+from app.api.arm120_service import (
+    check_arm120_branch_permission,
+    get_arm120_approval_options,
+    enrich_arm120_order_detail,
+    approve_arm120_order,
+    reprint_arm120_order,
+    cancel_arm120_order,
+)
 
 
 router = APIRouter()
@@ -556,6 +564,7 @@ class OrderApprovalRequest(BaseModel):
     company_code: Optional[str] = None
     branch_code: Optional[str] = None
     fiscal_year: Optional[int] = None
+    user_id: Optional[str] = None
 
 
 class OrderCancelRequest(BaseModel):
@@ -564,6 +573,7 @@ class OrderCancelRequest(BaseModel):
     company_code: Optional[str] = None
     branch_code: Optional[str] = None
     fiscal_year: Optional[int] = None
+    user_id: Optional[str] = None
 
 
 class BatchProcessRequest(BaseModel):
@@ -824,12 +834,17 @@ def list_sales_orders(
     search: Optional[str] = Query(None, description="Search by Order No, Customer, Product"),
     status: Optional[str] = Query(None, description="ALL, A, I, C, PENDING, APPROVED, CANCELLED, BACKORDER"),
     so_status: Optional[str] = Query(None, description="ALL, EDITABLE, OUTSTANDING, APPROVED, PARTIAL, DELIVERED, CANCELLED"),
-    action_mode: Optional[str] = Query(None, description="ALL, APPROVE, REPRINT, CANCEL"),
+    approval_status: Optional[str] = Query(None, description="ALL, PENDING, APPROVED, REJECTED, PARTIAL, DELIVERED, CANCELLED"),
+    action_mode: Optional[str] = Query(None, description="ALL, APPROVE, REPRINT, CANCEL, INQUIRY"),
     company_code: Optional[str] = Query(None, description="Company code filter e.g. 99"),
     branch_code: Optional[str] = Query(None, description="Branch code filter e.g. 00"),
+    fiscal_year: Optional[int] = Query(None, description="Fiscal year 2-digit e.g. 26"),
+    txn_month: Optional[str] = Query(None, description="Period MM/YY e.g. 11/26"),
     date_from: Optional[str] = Query(None, description="Start date DD/MM/YY or YYYY-MM-DD"),
     date_to: Optional[str] = Query(None, description="End date DD/MM/YY or YYYY-MM-DD"),
     department_code: Optional[str] = Query(None, description="Department code filter"),
+    department: Optional[str] = Query(None, description="Alias for department_code"),
+    user_id: Optional[str] = Query(None, description="Optional user ID for BIKSBN branch check"),
     outstanding_only: bool = Query(False, description="Filter only orders with balance qty > 0"),
     limit: int = Query(100, ge=1, le=500),
     offset: int = Query(0, ge=0),
@@ -839,6 +854,9 @@ def list_sales_orders(
     List Customer Sales Orders with aggregated item lines (ARM110C / ARM120C / BIL120C / BIL130C).
     Follows AS/400 6-part composite key (YAR, CMP, BRN, DCD='101', ORD, SEQ) on BIKOM1 + BIKOT1.
     """
+    if user_id and user_id.strip() and branch_code and branch_code.strip() and branch_code.strip() != "ALL":
+        check_arm120_branch_permission(db, company_code or "99", branch_code, user_id)
+
     conditions = ["TRIM(COALESCE(o.\"DCDOM1\", '101')) = '101'"]
     params: Dict[str, Any] = {"limit": limit, "offset": offset}
 
@@ -895,9 +913,24 @@ def list_sales_orders(
         except Exception:
             pass
 
-    if department_code and department_code.strip() and department_code.strip() != "ALL":
+    eff_dep = department_code if (department_code and department_code.strip()) else department
+    if eff_dep and eff_dep.strip() and eff_dep.strip() != "ALL":
         conditions.append('TRIM(o."DEPOM1") = :dep_code')
-        params["dep_code"] = department_code.strip()
+        params["dep_code"] = eff_dep.strip()
+
+    if fiscal_year is not None:
+        conditions.append('o."YAROM1" = :fiscal_year')
+        params["fiscal_year"] = int(fiscal_year)
+
+    if txn_month and txn_month.strip():
+        tm_parts = txn_month.strip().replace("-", "/").split("/")
+        if len(tm_parts) == 2 and tm_parts[0].isdigit() and tm_parts[1].isdigit():
+            tm_mm = int(tm_parts[0])
+            tm_yy = int(tm_parts[1][-2:])
+            if 1 <= tm_mm <= 12:
+                conditions.append('o."YAROM1" = :tm_yy AND ((CAST(o."ODTOM1" AS INTEGER) / 100) % 100) = :tm_mm')
+                params["tm_yy"] = tm_yy
+                params["tm_mm"] = tm_mm
 
     where_clause = " AND ".join(conditions)
 
@@ -920,10 +953,25 @@ def list_sales_orders(
         elif sos == "CANCELLED":
             doc_filters.append("g.status = 'I'")
 
+    if approval_status and approval_status.upper() != "ALL":
+        aps = approval_status.upper().strip()
+        if aps == "PENDING":
+            doc_filters.append("g.status = 'A' AND g.app_flag != 'Y' AND COALESCE(g.reject_reason, '') = '' AND g.has_shipped_line = FALSE")
+        elif aps == "REJECTED":
+            doc_filters.append("g.status = 'A' AND g.app_flag != 'Y' AND COALESCE(g.reject_reason, '') != ''")
+        elif aps == "APPROVED":
+            doc_filters.append("g.status = 'A' AND g.app_flag = 'Y' AND (g.total_balance_qty > 0 OR g.total_balance_qty2 > 0)")
+        elif aps == "PARTIAL":
+            doc_filters.append("g.status = 'A' AND g.has_shipped_line = TRUE AND (g.total_balance_qty > 0 OR g.total_balance_qty2 > 0)")
+        elif aps in ("DELIVERED", "RECEIVED"):
+            doc_filters.append("g.status = 'A' AND g.has_shipped_line = TRUE AND g.total_balance_qty = 0 AND g.total_balance_qty2 = 0")
+        elif aps == "CANCELLED":
+            doc_filters.append("g.status = 'I'")
+
     if action_mode and action_mode.upper() != "ALL":
         am = action_mode.upper().strip()
         if am == "APPROVE":
-            doc_filters.append("g.status = 'A' AND g.app_flag != 'Y'")
+            doc_filters.append("g.status = 'A' AND g.app_flag != 'Y' AND g.has_shipped_line = FALSE")
         elif am == "CANCEL":
             doc_filters.append("g.status = 'A' AND g.has_shipped_line = FALSE")
         elif am == "REPRINT":
@@ -959,11 +1007,23 @@ def list_sales_orders(
                     AND COALESCE(o."QO1OM1", ot."QO1OT1", 0) = COALESCE(o."BO1OM1", ot."BO1OT1", 0)
                     AND COALESCE(o."QO2OM1", ot."QO2OT1", 0) = COALESCE(o."BO2OM1", ot."BO2OT1", 0)
                 ) AS has_editable_line,
-                BOOL_OR(
-                    TRIM(COALESCE(o."STSOM1", 'A')) NOT IN ('I', 'C')
-                    AND (
-                        COALESCE(o."QO1OM1", ot."QO1OT1", 0) != COALESCE(o."BO1OM1", ot."BO1OT1", 0)
-                        OR COALESCE(o."QO2OM1", ot."QO2OT1", 0) != COALESCE(o."BO2OM1", ot."BO2OT1", 0)
+                (
+                    BOOL_OR(
+                        TRIM(COALESCE(o."STSOM1", 'A')) NOT IN ('I', 'C')
+                        AND (
+                            COALESCE(o."QO1OM1", ot."QO1OT1", 0) != COALESCE(o."BO1OM1", ot."BO1OT1", 0)
+                            OR COALESCE(o."QO2OM1", ot."QO2OT1", 0) != COALESCE(o."BO2OM1", ot."BO2OT1", 0)
+                        )
+                    )
+                    OR BOOL_OR(
+                        EXISTS (
+                            SELECT 1 FROM iszdta."BIKOM2" m2
+                            WHERE m2."RNOOM2" = o."ORDOM1"
+                              AND TRIM(COALESCE(m2."RCDOM2", '101')) = '101'
+                              AND (TRIM(COALESCE(m2."CMPOM2", '')) = TRIM(COALESCE(o."CMPOM1", '99')) OR TRIM(COALESCE(m2."CMPOM2", '')) = '')
+                              AND (TRIM(COALESCE(m2."BRNOM2", '')) = TRIM(COALESCE(o."BRNOM1", '00')) OR TRIM(COALESCE(m2."BRNOM2", '')) = '')
+                              AND (m2."STSOM2" IS NULL OR TRIM(m2."STSOM2") NOT IN ('I', 'C'))
+                        )
                     )
                 ) AS has_shipped_line,
                 COALESCE(
@@ -1106,7 +1166,10 @@ def list_sales_orders(
         item["vat_amount"] = vat_amt
         item["total_amount"] = after_vat
         item["item_count"] = int(item["item_count"] or 1)
+        rej_code = (item.get("reject_reason") or "").strip()
+        is_rejected = (not is_canc) and (not is_app) and bool(rej_code)
         item["is_approved"] = is_app
+        item["is_rejected"] = is_rejected
         item["is_cancelled"] = is_canc
 
         # AS/400 ARM110 & ARM120 exact permission flags:
@@ -1123,6 +1186,8 @@ def list_sales_orders(
             item["so_status_label"] = "ส่งบางส่วน"
         elif is_app:
             item["so_status_label"] = "อนุมัติรอส่ง"
+        elif is_rejected:
+            item["so_status_label"] = "ไม่อนุมัติ"
         else:
             item["so_status_label"] = "รออนุมัติ"
         items.append(item)
@@ -1452,10 +1517,14 @@ def get_sales_order_details(
             TRIM(m2."FWHOM2") AS warehouse,
             COALESCE(m2."STSOM2", 'A') AS status
         FROM iszdta."BIKOM2" m2
-        WHERE m2."RNOOM2" = :ord AND (m2."STSOM2" IS NULL OR TRIM(m2."STSOM2") != 'I')
+        WHERE m2."RNOOM2" = :ord
+          AND TRIM(COALESCE(m2."RCDOM2", '101')) = '101'
+          AND (TRIM(COALESCE(m2."CMPOM2", '')) = :cmp OR TRIM(COALESCE(m2."CMPOM2", '')) = '')
+          AND (TRIM(COALESCE(m2."BRNOM2", '')) = :brn OR TRIM(COALESCE(m2."BRNOM2", '')) = '')
+          AND (m2."STSOM2" IS NULL OR TRIM(m2."STSOM2") NOT IN ('I', 'C'))
         ORDER BY m2."IDTOM2" DESC, m2."DNOOM2" DESC
     """)
-    deliv_rows = db.execute(sql_deliveries, {"ord": order_no}).mappings().fetchall()
+    deliv_rows = db.execute(sql_deliveries, {"ord": order_no, "cmp": cmp_val, "brn": brn_val}).mappings().fetchall()
     deliveries = []
     for dr in deliv_rows:
         d = dict(dr)
@@ -1495,7 +1564,7 @@ def get_sales_order_details(
     discount_total = round(total_curr_discount * exg_rate, 2)
     header["status_text"] = "ยกเลิก" if is_canc else "ปกติ"
 
-    return {
+    return enrich_arm120_order_detail(db, {
         "header": header,
         "items": items,
         "deliveries": deliveries,
@@ -1513,7 +1582,7 @@ def get_sales_order_details(
         "can_approve": can_approve,
         "can_cancel": can_cancel,
         "can_reprint": can_reprint,
-    }
+    })
 
 
 def _upsert_biksty_frame(
@@ -2545,140 +2614,36 @@ def lookup_departments(db: Session = Depends(get_db)):
     return [dict(r) for r in rows]
 
 
-# ─── 3. ARM120C: Approval Options & Approver / Reject Reason Codes ───────────
+# ─── 3. ARM120C: Approval Options & Branch Permission (BIKCDE / BIKSBN) ──────
+@router.get("/check-branch-access")
+def check_branch_access(
+    company_code: str = Query("99"),
+    branch_code: Optional[str] = Query("00"),
+    user_id: Optional[str] = Query(None),
+    db: Session = Depends(get_db),
+):
+    """Validate company ('CM'), branch ('BN'), and user branch permission in BIKSBN (ARM120 RTN001)."""
+    return check_arm120_branch_permission(db, company_code, branch_code, user_id)
+
+
 @router.get("/approval-options")
-def get_approval_options(db: Session = Depends(get_db)):
+def get_approval_options(
+    company_code: Optional[str] = Query("99"),
+    user_id: Optional[str] = Query(None),
+    db: Session = Depends(get_db),
+):
     """
-    Get approver users (BIKCDE 'AP') and reject reasons (BIKCDE 'RS') for ARM120C
+    Get active approver users (BIKCDE 'AP'), active reject reasons (BIKCDE 'RS'),
+    fiscal years from BIKOM1, and user branch permissions from BIKSBN for ARM120C.
     """
-    sql_app = text("""
-        SELECT TRIM("CNOCDE") AS code, TRIM("TNMCDE") AS name
-        FROM iszdta."BIKCDE"
-        WHERE TRIM("CIDCDE") = 'AP'
-          AND TRIM(COALESCE("FMTCDE", '')) = '1'
-          AND "CNOCDE" IS NOT NULL AND TRIM("CNOCDE") != ''
-          AND "TNMCDE" IS NOT NULL AND TRIM("TNMCDE") != ''
-        ORDER BY "CNOCDE"
-    """)
-    approvers = [dict(r) for r in db.execute(sql_app).mappings().fetchall()]
-
-    sql_rej = text("""
-        SELECT TRIM("CNOCDE") AS code, TRIM("TNMCDE") AS name
-        FROM iszdta."BIKCDE"
-        WHERE TRIM("CIDCDE") = 'RS'
-          AND TRIM(COALESCE("FMTCDE", '')) = '1'
-          AND "CNOCDE" IS NOT NULL AND TRIM("CNOCDE") != ''
-          AND "TNMCDE" IS NOT NULL AND TRIM("TNMCDE") != ''
-        ORDER BY "CNOCDE"
-    """)
-    reject_reasons = [dict(r) for r in db.execute(sql_rej).mappings().fetchall()]
-
-    return {
-        "approvers": approvers,
-        "reject_reasons": reject_reasons
-    }
+    return get_arm120_approval_options(db, company_code=company_code, user_id=user_id)
 
 
 # ─── 3.1 ARM120C: Approve / Reject Customer Sales Order (SCRN04 - F1) ────────
 @router.post("/orders/{order_no}/approve")
 def approve_sales_order(order_no: int, req: OrderApprovalRequest, db: Session = Depends(get_db)):
-    """
-    Approve / Reject Customer Sales Order (ARM120C - SCRN04)
-    Follows AS/400 ARM120 line 326: Can only approve if STSOM1 == 'A' and APPOM1 != 'Y'.
-    """
-    where_clauses = ['"ORDOM1" = :ord', 'TRIM(COALESCE("DCDOM1", \'101\')) = \'101\'']
-    q_params: Dict[str, Any] = {"ord": order_no}
-    if req.company_code and req.company_code.strip():
-        where_clauses.append('TRIM("CMPOM1") = :cmp')
-        q_params["cmp"] = req.company_code.strip()[:2]
-    if req.branch_code and req.branch_code.strip():
-        where_clauses.append('TRIM("BRNOM1") = :brn')
-        q_params["brn"] = req.branch_code.strip()[:2]
-    if req.fiscal_year is not None:
-        where_clauses.append('"YAROM1" = :yar')
-        q_params["yar"] = int(req.fiscal_year)
-
-    sql_rows = text(f"""
-        SELECT "YAROM1", TRIM("CMPOM1") AS cmp, TRIM("BRNOM1") AS brn,
-               TRIM(COALESCE("STSOM1", 'A')) AS sts, TRIM(COALESCE("APPOM1", 'N')) AS app
-        FROM iszdta."BIKOM1"
-        WHERE {" AND ".join(where_clauses)}
-        ORDER BY "YAROM1" DESC, "SEQOM1" ASC
-    """)
-    rows = db.execute(sql_rows, q_params).mappings().fetchall()
-    if not rows:
-        raise HTTPException(status_code=404, detail=f"ไม่พบใบคำสั่งซื้อลูกค้าเลขที่ {str(order_no).zfill(6)}")
-
-    yar_val = int(rows[0]["YAROM1"] or 26)
-    cmp_val = rows[0]["cmp"] or "99"
-    brn_val = rows[0]["brn"] or "00"
-    target_rows = [r for r in rows if int(r["YAROM1"] or 26) == yar_val and r["cmp"] == cmp_val and r["brn"] == brn_val]
-
-    if all(r["sts"] in ("I", "C") for r in target_rows):
-        raise HTTPException(status_code=400, detail=f"ใบคำสั่งซื้อลูกค้าเลขที่ {str(order_no).zfill(6)} ถูกยกเลิกแล้ว ไม่สามารถอนุมัติได้")
-
-    if any(r["sts"] == "A" and r["app"] == "Y" for r in target_rows):
-        raise HTTPException(status_code=400, detail=f"ใบคำสั่งซื้อลูกค้าเลขที่ {str(order_no).zfill(6)} ได้รับการอนุมัติไปแล้ว")
-
-    raw_app = (req.approve_code or "").strip().upper()
-    if raw_app not in ("Y", "N"):
-        raise HTTPException(status_code=400, detail="กรุณาระบุผลการอนุมัติ (อนุมัติ หรือ ไม่อนุมัติ)")
-    is_approved = raw_app == "Y"
-    app_val = "Y" if is_approved else "N"
-    raw_rej = (req.reject_reason or "").strip()
-    if is_approved and raw_rej:
-        raise HTTPException(status_code=400, detail="กรณีอนุมัติคำสั่งซื้อ ไม่ต้องระบุรหัสเหตุผลไม่อนุมัติ")
-    if not is_approved and not raw_rej:
-        raise HTTPException(status_code=400, detail="กรุณาเลือกเหตุผลไม่อนุมัติ")
-    rej_val = raw_rej[:2] if not is_approved else None
-    n1 = req.note1.strip()[:30] if req.note1 and req.note1.strip() else (req.notes.strip()[:30] if req.notes and req.notes.strip() else None)
-    n2 = req.note2.strip()[:30] if req.note2 and req.note2.strip() else None
-    n3 = req.note3.strip()[:30] if req.note3 and req.note3.strip() else None
-    usr = (req.approved_by or "Admin").strip()[:10]
-
-    upd_params = {
-        "yar": yar_val,
-        "cmp": cmp_val,
-        "brn": brn_val,
-        "ord": order_no,
-        "app_val": app_val,
-        "reject_reason": rej_val,
-        "note1": n1,
-        "note2": n2,
-        "note3": n3,
-        "user": usr,
-    }
-    db.execute(text("""
-        UPDATE iszdta."BIKOM1"
-        SET "APPOM1" = :app_val,
-            "REJOM1" = :reject_reason,
-            "NT1OM1" = :note1,
-            "NT2OM1" = :note2,
-            "NT3OM1" = :note3,
-            "USROM1" = :user
-        WHERE "YAROM1" = :yar AND TRIM("CMPOM1") = :cmp AND TRIM("BRNOM1") = :brn
-          AND TRIM(COALESCE("DCDOM1", '101')) = '101' AND "ORDOM1" = :ord
-    """), upd_params)
-
-    db.execute(text("""
-        UPDATE iszdta."BIKOT1"
-        SET "APPOT1" = :app_val,
-            "REJOT1" = :reject_reason,
-            "NT1OT1" = :note1,
-            "NT2OT1" = :note2,
-            "NT3OT1" = :note3,
-            "USROT1" = :user
-        WHERE "YAROT1" = :yar AND TRIM("CMPOT1") = :cmp AND TRIM("BRNOT1") = :brn
-          AND TRIM(COALESCE("DCDOT1", '101')) = '101' AND "ORDOT1" = :ord
-    """), upd_params)
-    db.commit()
-
-    return {
-        "success": True,
-        "message": f"บันทึกการ{'อนุมัติ' if is_approved else 'ไม่อนุมัติ'}ใบคำสั่งซื้อเลขที่ {order_no} เรียบร้อยแล้ว",
-        "order_no": order_no,
-        "status": "APPROVED" if is_approved else "REJECTED",
-    }
+    """Approve / Reject Customer Sales Order (ARM120C - SCRN04 / CHK04 / UPDSF1)."""
+    return approve_arm120_order(order_no, req, db)
 
 
 @router.post("/orders/{order_no}/mark-printed")
@@ -2707,136 +2672,18 @@ def reprint_sales_order(
     company_code: Optional[str] = Query(None),
     branch_code: Optional[str] = Query(None),
     fiscal_year: Optional[int] = Query(None),
+    user_id: Optional[str] = Query("OPUSER"),
     db: Session = Depends(get_db),
 ):
-    """
-    Set PRTOM1 = 'N' to flag Customer Sales Order for Reprint (AS/400 ARM120 OM1FLG line 1194).
-    """
-    where_clauses = ['"ORDOM1" = :ord', 'TRIM(COALESCE("DCDOM1", \'101\')) = \'101\'']
-    q_params: Dict[str, Any] = {"ord": order_no}
-    if company_code and company_code.strip():
-        where_clauses.append('TRIM("CMPOM1") = :cmp')
-        q_params["cmp"] = company_code.strip()[:2]
-    if branch_code and branch_code.strip():
-        where_clauses.append('TRIM("BRNOM1") = :brn')
-        q_params["brn"] = branch_code.strip()[:2]
-    if fiscal_year is not None:
-        where_clauses.append('"YAROM1" = :yar')
-        q_params["yar"] = int(fiscal_year)
-
-    rows = db.execute(
-        text(f'SELECT "YAROM1", TRIM("CMPOM1") AS cmp, TRIM("BRNOM1") AS brn FROM iszdta."BIKOM1" WHERE {" AND ".join(where_clauses)} ORDER BY "YAROM1" DESC LIMIT 1'),
-        q_params,
-    ).mappings().first()
-    if not rows:
-        raise HTTPException(status_code=404, detail=f"ไม่พบใบคำสั่งซื้อลูกค้าเลขที่ {str(order_no).zfill(6)}")
-
-    upd_key = {"yar": int(rows["YAROM1"] or 26), "cmp": rows["cmp"] or "99", "brn": rows["brn"] or "00", "ord": order_no}
-    db.execute(text('UPDATE iszdta."BIKOM1" SET "PRTOM1" = \'N\' WHERE "YAROM1" = :yar AND TRIM("CMPOM1") = :cmp AND TRIM("BRNOM1") = :brn AND TRIM(COALESCE("DCDOM1", \'101\')) = \'101\' AND "ORDOM1" = :ord AND TRIM(COALESCE("STSOM1", \'A\')) = \'A\''), upd_key)
-    db.execute(text('UPDATE iszdta."BIKOT1" SET "PRTOT1" = \'N\' WHERE "YAROT1" = :yar AND TRIM("CMPOT1") = :cmp AND TRIM("BRNOT1") = :brn AND TRIM(COALESCE("DCDOT1", \'101\')) = \'101\' AND "ORDOT1" = :ord AND TRIM(COALESCE("STSOT1", \'A\')) = \'A\''), upd_key)
-    upsert_bikscp(db, upd_key["cmp"], upd_key["brn"], order_no, "OPUSER", sts_scp="N")
-    db.commit()
-
-    return {
-        "success": True,
-        "message": f"ตั้งสถานะพิมพ์ซ้ำสำหรับใบคำสั่งซื้อลูกค้าเลขที่ {str(order_no).zfill(6)} เรียบร้อยแล้ว",
-        "order_no": order_no,
-    }
+    """Set PRTOM1 = 'N' & PRTOT1 = 'N' to flag Customer Sales Order for Reprint (AS/400 ARM120 OM1FLG)."""
+    return reprint_arm120_order(order_no, db, company_code, branch_code, fiscal_year, user_id)
 
 
 # ─── 4. ARM120C: Cancel Customer Sales Order (FLGOM1 - F4) ───────────────────
 @router.post("/orders/{order_no}/cancel")
 def cancel_sales_order(order_no: int, req: OrderCancelRequest, db: Session = Depends(get_db)):
-    """
-    Cancel Customer Sales Order (ARM120C - FLGOM1 line 1240).
-    Strictly verifies that no delivery has occurred (BO1OM1 == QO1OM1 and no active BIKOM2).
-    """
-    where_clauses = ['"ORDOM1" = :ord', 'TRIM(COALESCE("DCDOM1", \'101\')) = \'101\'']
-    q_params: Dict[str, Any] = {"ord": order_no}
-    if req.company_code and req.company_code.strip():
-        where_clauses.append('TRIM("CMPOM1") = :cmp')
-        q_params["cmp"] = req.company_code.strip()[:2]
-    if req.branch_code and req.branch_code.strip():
-        where_clauses.append('TRIM("BRNOM1") = :brn')
-        q_params["brn"] = req.branch_code.strip()[:2]
-    if req.fiscal_year is not None:
-        where_clauses.append('"YAROM1" = :yar')
-        q_params["yar"] = int(req.fiscal_year)
-
-    rows = db.execute(text(f"""
-        SELECT
-            "YAROM1", TRIM("CMPOM1") AS cmp, TRIM("BRNOM1") AS brn,
-            TRIM(COALESCE("STSOM1", 'A')) AS sts,
-            COALESCE("QO1OM1", 0) AS qo1, COALESCE("BO1OM1", 0) AS bo1,
-            COALESCE("QO2OM1", 0) AS qo2, COALESCE("BO2OM1", 0) AS bo2
-        FROM iszdta."BIKOM1"
-        WHERE {" AND ".join(where_clauses)}
-        ORDER BY "YAROM1" DESC, "SEQOM1" ASC
-    """), q_params).mappings().fetchall()
-    if not rows:
-        raise HTTPException(status_code=404, detail=f"ไม่พบใบคำสั่งซื้อลูกค้าเลขที่ {str(order_no).zfill(6)}")
-
-    yar_val = int(rows[0]["YAROM1"] or 26)
-    cmp_val = rows[0]["cmp"] or "99"
-    brn_val = rows[0]["brn"] or "00"
-    target_rows = [r for r in rows if int(r["YAROM1"] or 26) == yar_val and r["cmp"] == cmp_val and r["brn"] == brn_val]
-
-    if all(r["sts"] in ("I", "C") for r in target_rows):
-        raise HTTPException(status_code=400, detail=f"ใบคำสั่งซื้อลูกค้าเลขที่ {str(order_no).zfill(6)} ถูกยกเลิกไปแล้ว")
-
-    has_shipped = any(
-        r["sts"] == "A" and (float(r["qo1"] or 0) != float(r["bo1"] or 0) or float(r["qo2"] or 0) != float(r["bo2"] or 0))
-        for r in target_rows
-    )
-    deliv_cnt = db.execute(
-        text('SELECT COUNT(*) FROM iszdta."BIKOM2" WHERE "RNOOM2" = :ord AND ("STSOM2" IS NULL OR TRIM("STSOM2") != \'I\')'),
-        {"ord": order_no},
-    ).scalar() or 0
-    if has_shipped or deliv_cnt > 0:
-        raise HTTPException(
-            status_code=400,
-            detail=f"ไม่สามารถยกเลิกใบคำสั่งซื้อลูกค้าเลขที่ {str(order_no).zfill(6)} ได้ เนื่องจากมีการส่งของหรือออกใบกำกับภาษีไปแล้ว",
-        )
-
-    cancel_note = req.reason.strip()[:30] if req.reason and req.reason.strip() else None
-    upd_params = {
-        "yar": yar_val,
-        "cmp": cmp_val,
-        "brn": brn_val,
-        "ord": order_no,
-        "cancel_note": cancel_note,
-        "user": (req.cancelled_by or "Admin").strip()[:10],
-    }
-
-    reverse_arm110_bikam3_on_cancel(db, yar_val, cmp_val, brn_val, order_no)
-
-    db.execute(text("""
-        UPDATE iszdta."BIKOM1"
-        SET "STSOM1" = 'I',
-            "NT1OM1" = COALESCE(:cancel_note, "NT1OM1"),
-            "USROM1" = :user
-        WHERE "YAROM1" = :yar AND TRIM("CMPOM1") = :cmp AND TRIM("BRNOM1") = :brn
-          AND TRIM(COALESCE("DCDOM1", '101')) = '101' AND "ORDOM1" = :ord
-          AND TRIM(COALESCE("STSOM1", 'A')) = 'A'
-    """), upd_params)
-
-    db.execute(text("""
-        UPDATE iszdta."BIKOT1"
-        SET "STSOT1" = 'I',
-            "NT1OT1" = COALESCE(:cancel_note, "NT1OT1"),
-            "USROT1" = :user
-        WHERE "YAROT1" = :yar AND TRIM("CMPOT1") = :cmp AND TRIM("BRNOT1") = :brn
-          AND TRIM(COALESCE("DCDOT1", '101')) = '101' AND "ORDOT1" = :ord
-          AND TRIM(COALESCE("STSOT1", 'A')) = 'A'
-    """), upd_params)
-    db.commit()
-
-    return {
-        "success": True,
-        "message": f"ยกเลิกใบคำสั่งซื้อลูกค้าเลขที่ {str(order_no).zfill(6)} เรียบร้อยแล้ว",
-        "order_no": order_no,
-        "status": "CANCELLED",
-    }
+    """Cancel Customer Sales Order (ARM120C - FLGOM1 + BIKAM3/BIKSTY/BIKSCP reversal)."""
+    return cancel_arm120_order(order_no, req, db)
 
 
 
