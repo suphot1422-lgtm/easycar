@@ -757,9 +757,33 @@ export default function Apm210Page() {
         e.preventDefault()
         if (viewMode === "form") setViewMode("list")
         else fetchList()
-      } else if ((e.key === "F21" || (e.shiftKey && e.key === "F9")) && viewMode === "list" && focusedItem && focusedItem.status !== "I") {
-        e.preventDefault()
-        setCancelTarget(focusedItem)
+      } else if (e.key === "F21" || (e.shiftKey && e.key === "F9")) {
+        if (viewMode === "list" && focusedItem && focusedItem.status !== "I") {
+          e.preventDefault()
+          setCancelTarget(focusedItem)
+        } else if (viewMode === "form" && isEditMode && !isCanceledDoc) {
+          e.preventDefault()
+          setCancelTarget({
+            company_code: form.company_code,
+            branch_code: form.branch_code,
+            fiscal_year: form.fiscal_year || Number(form.payment_date.slice(-2) || 26),
+            doc_code: form.pv_type === "C" ? "402" : "403",
+            payment_no: form.payment_no,
+            pv_type: form.pv_type,
+            payment_date: form.payment_date,
+            ref_invoice_no: form.cash_receipt_no,
+            department: form.department,
+            vendor_code: form.vendor_code,
+            payee_name: form.payee_name,
+            payment_type: form.payment_type,
+            bank_code: form.bank_code,
+            total_amount: form.amount,
+            net_amount: form.amount,
+            cheque_no: form.cheque_no,
+            narrative: form.narrative,
+            status: form.status || "A",
+          })
+        }
       }
     }
     window.addEventListener("keydown", onKeyDown)
@@ -1045,6 +1069,38 @@ export default function Apm210Page() {
                   className="h-8 text-xs gap-1"
                 >
                   <Printer className="w-3.5 h-3.5" /> พิมพ์ใบจ่ายเงิน (F8)
+                </Button>
+              )}
+              {isEditMode && !isCanceledDoc && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() =>
+                    setCancelTarget({
+                      company_code: form.company_code,
+                      branch_code: form.branch_code,
+                      fiscal_year: form.fiscal_year || Number(form.payment_date.slice(-2) || 26),
+                      doc_code: form.pv_type === "C" ? "402" : "403",
+                      payment_no: form.payment_no,
+                      pv_type: form.pv_type,
+                      payment_date: form.payment_date,
+                      ref_invoice_no: form.cash_receipt_no,
+                      department: form.department,
+                      vendor_code: form.vendor_code,
+                      payee_name: form.payee_name,
+                      payment_type: form.payment_type,
+                      bank_code: form.bank_code,
+                      total_amount: form.amount,
+                      net_amount: form.amount,
+                      cheque_no: form.cheque_no,
+                      narrative: form.narrative,
+                      status: form.status || "A",
+                    })
+                  }
+                  className="h-8 text-xs gap-1 text-rose-600 border-rose-200 hover:bg-rose-50 dark:hover:bg-rose-950/40"
+                >
+                  <Ban className="w-3.5 h-3.5 text-rose-500" /> ยกเลิกเอกสาร (F21)
                 </Button>
               )}
               <Button type="button" variant="outline" size="sm" onClick={() => setViewMode("list")} className="h-8 text-xs gap-1">

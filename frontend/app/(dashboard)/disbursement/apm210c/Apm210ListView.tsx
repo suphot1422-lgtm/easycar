@@ -411,30 +411,10 @@ export function Apm210ListView({
             variant="outline"
             size="sm"
             disabled={!focusedItem}
-            onClick={() => focusedItem && onOpenEdit(focusedItem)}
-            className="h-7 text-xs gap-1"
-          >
-            <Eye className="h-3.5 w-3.5 text-blue-500" /> แก้ไข/ดูรายละเอียด (F5)
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            disabled={!focusedItem}
             onClick={() => focusedItem && onOpenPrint(focusedItem)}
             className="h-7 text-xs gap-1"
           >
             <Printer className="h-3.5 w-3.5 text-indigo-500" /> พิมพ์เอกสาร (F8)
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            disabled={!focusedItem || focusedItem.status === "I"}
-            onClick={() => focusedItem && onRequestCancel(focusedItem)}
-            className="h-7 text-xs gap-1 text-rose-600 border-rose-200 hover:bg-rose-50"
-          >
-            <Ban className="h-3.5 w-3.5 text-rose-500" /> ยกเลิกเอกสาร (F21)
           </Button>
           <Button
             type="button"
