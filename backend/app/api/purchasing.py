@@ -11845,10 +11845,33 @@ class APP110CResetRequest(BaseModel):
     reset_all: Optional[bool] = False
 
 
+def _apply_app110c_period_filter(
+    conds: List[str],
+    params: Dict[str, Any],
+    yar_col: str,
+    dod_col: str,
+    fiscal_year: Optional[int],
+    month: Optional[int],
+) -> None:
+    """Filter BIKPT1/BIKMP3 by 2-digit fiscal year and optional month (1-12) using YYMMDD date column."""
+    if fiscal_year is None and month is None:
+        return
+    yar = (fiscal_year % 100) if fiscal_year and fiscal_year > 100 else (fiscal_year or 26)
+    if month and 1 <= month <= 12:
+        params["dt_from"] = yar * 10000 + month * 100 + 1
+        params["dt_to"] = yar * 10000 + month * 100 + 31
+        conds.append(f'{dod_col} BETWEEN :dt_from AND :dt_to')
+    elif fiscal_year is not None:
+        params["yar_filter"] = yar
+        conds.append(f'{yar_col} = :yar_filter')
+
+
 @router.get("/app110c/status")
 def get_app110c_status(
     company_code: Optional[str] = Query(None),
     branch_code: Optional[str] = Query(None),
+    fiscal_year: Optional[int] = Query(None),
+    month: Optional[int] = Query(None),
     db: Session = Depends(get_db),
 ):
     """
@@ -11868,6 +11891,9 @@ def get_app110c_status(
         pt_conds.append('TRIM("BRNPT1") = :brn')
         mp3_conds.append('TRIM("BRNMP3") = :brn')
         params["brn"] = branch_code.strip()
+
+    _apply_app110c_period_filter(pt_conds, params, '"YARPT1"', '"DODPT1"', fiscal_year, month)
+    _apply_app110c_period_filter(mp3_conds, params, '"YARMP3"', '"DODMP3"', fiscal_year, month)
 
     pt_where = " AND ".join(pt_conds)
     mp3_where = " AND ".join(mp3_conds)
@@ -11918,6 +11944,8 @@ def list_app110c_pending(
     search: Optional[str] = Query(None),
     company_code: Optional[str] = Query(None),
     branch_code: Optional[str] = Query(None),
+    fiscal_year: Optional[int] = Query(None),
+    month: Optional[int] = Query(None),
     db: Session = Depends(get_db),
 ):
     """
@@ -11936,6 +11964,8 @@ def list_app110c_pending(
     if branch_code and branch_code.strip():
         conditions.append('TRIM(pt."BRNPT1") = :brn')
         params["brn"] = branch_code.strip()
+
+    _apply_app110c_period_filter(conditions, params, 'pt."YARPT1"', 'pt."DODPT1"', fiscal_year, month)
 
     if search and search.strip():
         s = f"%{search.strip()}%"
@@ -11957,11 +11987,6 @@ def list_app110c_pending(
             pt."YARPT1" AS fiscal_year,
             TRIM(pt."CMPPT1") AS company_code,
             TRIM(pt."BRNPT1") AS branch_code,
-            TRIM(pt."DCDPT1") AS doc_code,
-            pt."DNOPT1" AS doc_no,
-            pt."SEQPT1" AS seq_no,
-            pt."DODPT1" AS doc_date,
-            TRIM(pt."VNOPT1") AS vendor_code,
             COALESCE(TRIM(v."TNMVM1"), TRIM(pt."VNOPT1")) AS vendor_name,
             TRIM(pt."PRDPT1") AS item_code,
             COALESCE(TRIM(p."TN1PM1"), TRIM(pt."PRDPT1")) AS item_name,
@@ -12018,6 +12043,8 @@ def list_app110c_processed(
     company_code: Optional[str] = Query(None),
     branch_code: Optional[str] = Query(None),
     doc_code: Optional[str] = Query(None),
+    fiscal_year: Optional[int] = Query(None),
+    month: Optional[int] = Query(None),
     limit: int = Query(50, ge=1, le=500),
     offset: int = Query(0, ge=0),
     db: Session = Depends(get_db),
@@ -12039,6 +12066,8 @@ def list_app110c_processed(
     if doc_code and doc_code.strip():
         conditions.append('TRIM(mp."DCDMP3") = :dcd')
         params["dcd"] = doc_code.strip()
+
+    _apply_app110c_period_filter(conditions, params, 'mp."YARMP3"', 'mp."DODMP3"', fiscal_year, month)
 
     if search and search.strip():
         s = f"%{search.strip()}%"

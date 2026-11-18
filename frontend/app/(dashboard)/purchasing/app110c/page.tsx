@@ -163,6 +163,8 @@ export default function APP110CPage() {
       const queryParams = new URLSearchParams()
       if (companyCode.trim()) queryParams.set("company_code", companyCode.trim())
       if (branchCode.trim()) queryParams.set("branch_code", branchCode.trim())
+      if (fiscalYear.trim()) queryParams.set("fiscal_year", String(parseInt(fiscalYear, 10) || 26))
+      if (selectedMonth !== "ALL") queryParams.set("month", String(parseInt(selectedMonth, 10)))
       const res = await fetch(`${API_BASE}/api/purchasing/app110c/status?${queryParams.toString()}`)
       if (res.ok) {
         const data = await res.json()
@@ -171,7 +173,7 @@ export default function APP110CPage() {
     } catch (err) {
       console.error("Failed to fetch APP110C status:", err)
     }
-  }, [companyCode, branchCode])
+  }, [companyCode, branchCode, fiscalYear, selectedMonth])
 
   // ─────────────────────────────────────────────────────────────
   // Fetch Pending Receipts
@@ -182,6 +184,8 @@ export default function APP110CPage() {
       const queryParams = new URLSearchParams()
       if (companyCode.trim()) queryParams.set("company_code", companyCode.trim())
       if (branchCode.trim()) queryParams.set("branch_code", branchCode.trim())
+      if (fiscalYear.trim()) queryParams.set("fiscal_year", String(parseInt(fiscalYear, 10) || 26))
+      if (selectedMonth !== "ALL") queryParams.set("month", String(parseInt(selectedMonth, 10)))
       if (pendingSearch.trim()) queryParams.set("search", pendingSearch.trim())
 
       const res = await fetch(`${API_BASE}/api/purchasing/app110c/pending?${queryParams.toString()}`)
@@ -198,7 +202,7 @@ export default function APP110CPage() {
     } finally {
       setLoading(false)
     }
-  }, [companyCode, branchCode, pendingSearch])
+  }, [companyCode, branchCode, fiscalYear, selectedMonth, pendingSearch])
 
   // ─────────────────────────────────────────────────────────────
   // Fetch Processed Master History (BIKMP3)
@@ -211,6 +215,8 @@ export default function APP110CPage() {
       queryParams.set("offset", String((processedPage - 1) * 100))
       if (companyCode.trim()) queryParams.set("company_code", companyCode.trim())
       if (branchCode.trim()) queryParams.set("branch_code", branchCode.trim())
+      if (fiscalYear.trim()) queryParams.set("fiscal_year", String(parseInt(fiscalYear, 10) || 26))
+      if (selectedMonth !== "ALL") queryParams.set("month", String(parseInt(selectedMonth, 10)))
       if (processedSearch.trim()) queryParams.set("search", processedSearch.trim())
       if (docFilter !== "ALL") queryParams.set("doc_code", docFilter)
 
@@ -226,7 +232,7 @@ export default function APP110CPage() {
     } finally {
       setLoading(false)
     }
-  }, [companyCode, branchCode, processedSearch, docFilter, processedPage])
+  }, [companyCode, branchCode, fiscalYear, selectedMonth, processedSearch, docFilter, processedPage])
 
   // Initial Load
   useEffect(() => {
