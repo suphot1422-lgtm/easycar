@@ -130,7 +130,6 @@ export default function Apm210Page() {
   const [nextVoucherNo, setNextVoucherNo] = useState(0)
   const [invoices, setInvoices] = useState<InvoiceAllocation[]>([])
   const [loadingInvoices, setLoadingInvoices] = useState(false)
-  const [isAdvancePayment, setIsAdvancePayment] = useState(false)
   const [glEntries, setGlEntries] = useState<GlEntryLine[]>([])
   const [glSearchText, setGlSearchText] = useState("")
   const [submitting, setSubmitting] = useState(false)
@@ -303,11 +302,9 @@ export default function Apm210Page() {
     const wht1 = Math.round(chosen.reduce((s, i) => s + Number(i.wht1 || 0), 0) * 100) / 100
     const wht2 = Math.round(chosen.reduce((s, i) => s + Number(i.wht2 || 0), 0) * 100) / 100
     const wht = Math.round((wht1 + wht2) * 100) / 100
-    const net = isAdvancePayment
-      ? Number(form.amount || 0)
-      : Math.round((gross - discount - wht) * 100) / 100
+    const net = Math.round((gross - discount - wht) * 100) / 100
     const targetAmt =
-      !isAdvancePayment && chosen.length > 0
+      chosen.length > 0
         ? net
         : Number(form.amount || 0) > 0
           ? Number(form.amount || 0)
@@ -316,7 +313,7 @@ export default function Apm210Page() {
     const glDr = Math.round(glEntries.reduce((s, g) => s + Number(g.debit_amount || 0), 0) * 100) / 100
     const glCr = Math.round(glEntries.reduce((s, g) => s + Number(g.credit_amount || 0), 0) * 100) / 100
     return { chosenCount: chosen.length, gross, discount, wht, net, targetAmt, diff, glDr, glCr }
-  }, [invoices, form.amount, isAdvancePayment, glEntries])
+  }, [invoices, form.amount, glEntries])
 
   const handleOpenCreate = useCallback(() => {
     const empty = makeEmptyForm()
@@ -324,7 +321,6 @@ export default function Apm210Page() {
     setForm(empty)
     setInvoices([])
     setGlEntries([])
-    setIsAdvancePayment(false)
     setFormError("")
     setErrorField("")
     setFormTab("invoices")
@@ -435,7 +431,6 @@ export default function Apm210Page() {
       }
     })
     setInvoices(merged)
-    setIsAdvancePayment(lineByInv.size === 0)
     setViewMode("form")
   }, [])
 
@@ -490,7 +485,7 @@ export default function Apm210Page() {
     setErrorField("")
     const chosen = invoices.filter((i) => i.selected)
     const effectiveAmt =
-      !isAdvancePayment && chosen.length > 0
+      chosen.length > 0
         ? totals.net
         : Number(form.amount || 0) > 0
           ? Number(form.amount)
@@ -525,7 +520,7 @@ export default function Apm210Page() {
       setErrorField("payin_type")
       return
     }
-    if (!isAdvancePayment && chosen.length > 0 && Math.abs(effectiveAmt - totals.net) > 0.01) {
+    if (chosen.length > 0 && Math.abs(effectiveAmt - totals.net) > 0.01) {
       setFormError(`ยอดจ่ายตามใบสำคัญ (${formatMoney(effectiveAmt)}) ไม่เท่ากับยอดรวมตัดจ่ายสุทธิ (${formatMoney(totals.net)})`)
       setErrorField("amount")
       return
@@ -588,7 +583,7 @@ export default function Apm210Page() {
     } finally {
       setSubmitting(false)
     }
-  }, [form, totals, invoices, isAdvancePayment, glEntries, isEditMode, fetchList])
+  }, [form, totals, invoices, glEntries, isEditMode, fetchList])
 
   const handleHeaderChange = useCallback(
     (patch: Partial<Apm210HeaderFormState>) => {
@@ -772,7 +767,6 @@ export default function Apm210Page() {
   }, [viewMode, isEditMode, isCanceledDoc, form, lookupModal.open, printOpen, cancelTarget, focusedItem, handleOpenCreate, handleOpenEdit, handleOpenPrint, handleSave, fetchList, router])
 
   const selectAllInvoices = () => {
-    setIsAdvancePayment(false)
     setInvoices((prev) =>
       prev.map((row) => {
         const payAmt = row.amount_paid > 0 ? row.amount_paid : row.balance
@@ -938,15 +932,6 @@ export default function Apm210Page() {
                       <Button type="button" variant="outline" size="sm" onClick={clearAllInvoices} className="h-7 text-xs gap-1">
                         <Ban className="w-3 h-3" /> ยกเลิกเลือก
                       </Button>
-                      <Button
-                        type="button"
-                        variant={isAdvancePayment ? "default" : "outline"}
-                        size="sm"
-                        onClick={() => setIsAdvancePayment(!isAdvancePayment)}
-                        className="h-7 text-xs gap-1"
-                      >
-                        <Banknote className="w-3.5 h-3.5" /> {isAdvancePayment ? "โหมดจ่ายล่วงหน้า" : "จ่ายล่วงหน้า / ไม่ระบุใบกำกับ"}
-                      </Button>
                     </>
                   ) : (
                     <>
@@ -987,8 +972,6 @@ export default function Apm210Page() {
                   defaultIncomeType={form.wht_income_type}
                   defaultWhtRate={form.wht_rate}
                   incomeTypes={lookups.income_types || []}
-                  isAdvancePayment={isAdvancePayment}
-                  onToggleAdvance={() => setIsAdvancePayment(!isAdvancePayment)}
                   onChangeInvoices={setInvoices}
                   onRefresh={() => fetchPendingInvoices(form.vendor_code, form.company_code, form.branch_code, isEditMode ? form.payment_no : null)}
                 />

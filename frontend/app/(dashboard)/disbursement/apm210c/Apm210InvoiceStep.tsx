@@ -1,7 +1,7 @@
 "use client"
 
 import React from "react"
-import { RefreshCw, ShoppingCart, Banknote } from "lucide-react"
+import { RefreshCw, ShoppingCart } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { AS400AmountInput } from "@/components/ui/as400-amount-input"
 import {
@@ -25,8 +25,6 @@ interface Props {
   defaultIncomeType: string
   defaultWhtRate: number
   incomeTypes: LookupOption[]
-  isAdvancePayment: boolean
-  onToggleAdvance: (val: boolean) => void
   onChangeInvoices: (items: InvoiceAllocation[]) => void
   onRefresh: () => void
 }
@@ -56,8 +54,6 @@ export function Apm210InvoiceStep({
   defaultIncomeType,
   defaultWhtRate,
   incomeTypes,
-  isAdvancePayment,
-  onToggleAdvance,
   onChangeInvoices,
   onRefresh,
 }: Props) {
@@ -80,7 +76,6 @@ export function Apm210InvoiceStep({
         row.wht_rate = useRate
         row.wht1 = calcWhtAmount(row.amount_paid, row.vat_flag, row.vat_rate, useRate)
       }
-      onToggleAdvance(false)
     }
     next[idx] = row
     onChangeInvoices(next)
@@ -93,7 +88,6 @@ export function Apm210InvoiceStep({
       row.wht1 = calcWhtAmount(row.amount_paid, row.vat_flag, row.vat_rate, row.wht_rate || 0)
     }
     next[idx] = row
-    onToggleAdvance(false)
     onChangeInvoices(next)
   }
 
@@ -114,33 +108,11 @@ export function Apm210InvoiceStep({
       row.wht1 = calcWhtAmount(row.amount_paid, row.vat_flag, row.vat_rate, rate)
     }
     next[idx] = row
-    onToggleAdvance(false)
     onChangeInvoices(next)
   }
 
   return (
     <div className="flex-1 min-h-0 flex flex-col">
-      {isAdvancePayment && (
-        <div className="shrink-0 px-4 py-2 bg-amber-50 dark:bg-amber-950/30 border-b border-amber-200 dark:border-amber-800 flex items-center justify-between text-xs">
-          <div className="flex items-center gap-2 text-amber-800 dark:text-amber-300 font-semibold">
-            <Banknote className="w-4 h-4 text-amber-600 shrink-0" />
-            <span>
-              โหมดจ่ายล่วงหน้า / ไม่ระบุใบกำกับภาษี: ระบบจะบันทึกรายการจ่ายล่วงหน้ายอด{" "}
-              <strong className="font-mono underline">{formatMoney(voucherAmount)}</strong> บาท เข้าบัญชีเจ้าหนี้
-            </span>
-          </div>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => onToggleAdvance(false)}
-            className="h-6 text-[11px] px-2 border-amber-300 text-amber-800 hover:bg-amber-100"
-          >
-            เปลี่ยนเป็นเลือกตัดใบกำกับ
-          </Button>
-        </div>
-      )}
-
       <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden bg-card shadow-inner">
         <Table className="w-full table-fixed">
           <TableHeader className="sticky top-0 z-10 bg-slate-100 dark:bg-slate-800 border-b border-slate-300 dark:border-slate-700 shadow-xs">
@@ -183,7 +155,7 @@ export function Apm210InvoiceStep({
                     <ShoppingCart className="w-7 h-7 text-slate-300 dark:text-slate-600" />
                     <span className="font-medium text-slate-500">
                       {vendorCode.trim()
-                        ? `ไม่พบรายการหนี้ค้างจ่ายสำหรับผู้จำหน่าย ${vendorCode} ${vendorName ? `(${vendorName})` : ""} — สามารถกดปุ่มจ่ายล่วงหน้าได้`
+                        ? `ไม่พบรายการหนี้ค้างจ่ายสำหรับผู้จำหน่าย ${vendorCode} ${vendorName ? `(${vendorName})` : ""}`
                         : "ยังไม่มีรายการ — กรุณาระบุรหัสผู้จำหน่าย / ผู้รับเงิน เพื่อดึงรายการหนี้ค้างจ่าย"}
                     </span>
                     {vendorCode.trim() && (
