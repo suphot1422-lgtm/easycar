@@ -495,8 +495,8 @@ export const MENU_SYSTEMS: SystemSection[] = [
         "items": [
           {
             "id": "payment_disbursement-cat-2-item-1",
-            "label": "ตรวจสอบใบขออนุมัติจ่ายประจำวัน",
-            "fullLabel": "รายงาน ตรวจสอบใบขออนุมัติจ่ายประจำวัน (APR220C)",
+            "label": "ใบขออนุมัติจ่าย",
+            "fullLabel": "รายงาน ใบขออนุมัติจ่าย (APR220C)",
             "code": "APR220C",
             "href": "/disbursement/apr220c"
           },
@@ -505,14 +505,22 @@ export const MENU_SYSTEMS: SystemSection[] = [
             "label": "ตรวจสอบเอกสารอ้างอิงประจำวัน",
             "fullLabel": "รายงาน ตรวจสอบเอกสารอ้างอิงประจำวัน (APR200C)",
             "code": "APR200C",
-            "href": "/disbursement/apr200c"
+            "href": "/disbursement/apr200c",
+            "hidden": true
           },
           {
             "id": "payment_disbursement-cat-2-item-3",
-            "label": "ตรวจสอบการจ่ายเงินประจำว่ัน",
-            "fullLabel": "รายงาน ตรวจสอบการจ่ายเงินประจำว่ัน (APR210C)",
+            "label": "ใบจ่ายเงิน",
+            "fullLabel": "รายงาน ใบจ่ายเงิน (APR210C)",
             "code": "APR210C",
             "href": "/disbursement/apr210c"
+          },
+          {
+            "id": "payment_disbursement-cat-2-item-4",
+            "label": "ใบตัดเช็คถึงกำหนด",
+            "fullLabel": "รายงาน ใบตัดเช็คถึงกำหนด (APR230C)",
+            "code": "APR230C",
+            "href": "/disbursement/apr230c"
           }
         ]
       }
