@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { AS400DatePicker } from "@/components/ui/as400-date-picker"
 import { cn } from "@/lib/utils"
-import { ERROR_INPUT_CLS, LOCKED_INPUT_CLS, LookupOption } from "./types"
+import { CurrencyOption, ERROR_INPUT_CLS, LOCKED_INPUT_CLS, LookupOption } from "./types"
 import { CodeLookupKind } from "./Arm130Modals"
 
 interface Arm130HeaderCardProps {
@@ -16,12 +16,18 @@ interface Arm130HeaderCardProps {
   branches: LookupOption[]
   departments: LookupOption[]
   routes: LookupOption[]
+  currencies: CurrencyOption[]
+  accountTypeName?: string
+  quickJumpDocNo?: string
+  onQuickJumpDocNoChange?: (v: string) => void
+  onQuickJumpSubmit?: () => void
   companyCode: string
   onCompanyChange: (v: string) => void
   branchCode: string
   onBranchChange: (v: string) => void
   glPeriod: string
   onGlPeriodChange: (v: string) => void
+  onGlPeriodBlur?: () => void
   docNoDisplay: string
   invoiceDate: string
   onInvoiceDateChange: (v: string) => void
@@ -36,14 +42,18 @@ interface Arm130HeaderCardProps {
   customerAddress2: string
   departmentCode: string
   onDepartmentChange: (v: string) => void
+  onDepartmentBlur?: () => void
   deliveryMethod: string
   onDeliveryMethodChange: (v: string) => void
   shipFrom: string
   onShipFromChange: (v: string) => void
+  onShipFromBlur?: () => void
   shipTo: string
   onShipToChange: (v: string) => void
+  onShipToBlur?: () => void
   shipToCustomer: string
   onShipToCustomerChange: (v: string) => void
+  onShipToCustomerBlur?: () => void
   shipToCustomerName: string
   creditDays: number
   onCreditDaysChange: (v: number) => void
@@ -90,7 +100,7 @@ export function Arm130HeaderCard(p: Arm130HeaderCardProps) {
         <div className="font-bold text-slate-800 dark:text-slate-100">
           ข้อมูลหัวเอกสารใบส่งสินค้า / ใบกำกับภาษีอ้างใบคำสั่งซื้อ
         </div>
-        {!p.isReadOnly && (
+        {!p.isReadOnly ? (
           <Button
             type="button"
             size="sm"
@@ -100,20 +110,53 @@ export function Arm130HeaderCard(p: Arm130HeaderCardProps) {
             <PackageCheck className="w-3.5 h-3.5" />
             ดึงใบคำสั่งซื้อค้างส่ง (F4)
           </Button>
+        ) : (
+          p.onQuickJumpSubmit && (
+            <div className="flex items-center gap-1.5">
+              <span className="font-medium text-muted-foreground">เรียกดูใบส่งสินค้าเลขที่</span>
+              <Input
+                maxLength={6}
+                value={p.quickJumpDocNo ?? ""}
+                onChange={(e) => p.onQuickJumpDocNoChange?.(e.target.value)}
+                onKeyDown={(e) => e.key === "Enter" && p.onQuickJumpSubmit?.()}
+                className={cn(
+                  "h-7 w-24 text-center font-mono font-bold text-xs",
+                  p.errorFields.jumpDocNo && ERROR_INPUT_CLS
+                )}
+              />
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={p.onQuickJumpSubmit}
+                className="h-7 px-2.5 text-xs font-semibold"
+              >
+                เรียกดู
+              </Button>
+            </div>
+          )
         )}
       </div>
 
       {/* แถวที่ 1: บริษัท, สาขา, งวดบัญชี, เลขที่ใบส่งสินค้า, วันที่ใบส่งสินค้า, วันที่จัดส่ง */}
       <div className="grid grid-cols-1 md:grid-cols-12 gap-2 items-end">
         <div className="md:col-span-3 flex flex-col gap-0.5">
-          <label className="font-medium text-muted-foreground">บริษัท</label>
+          <div className="flex items-center justify-between">
+            <label className="font-medium text-muted-foreground">บริษัท</label>
+            {p.mode === "CREATE" && (
+              <button type="button" onClick={() => p.onOpenLookup("COMPANY")} className="text-[11px] text-blue-600 dark:text-blue-400 hover:underline font-semibold">
+                ค้นหา (F2)
+              </button>
+            )}
+          </div>
           <select
             disabled={p.mode !== "CREATE"}
             value={p.companyCode}
             onChange={(e) => p.onCompanyChange(e.target.value)}
             className={cn(
               "h-7 rounded border border-input bg-background px-2 text-xs",
-              p.mode !== "CREATE" && LOCKED_INPUT_CLS
+              p.mode !== "CREATE" && LOCKED_INPUT_CLS,
+              p.errorFields.companyCode && ERROR_INPUT_CLS
             )}
           >
             {p.companies.map((c) => (
@@ -125,14 +168,22 @@ export function Arm130HeaderCard(p: Arm130HeaderCardProps) {
         </div>
 
         <div className="md:col-span-2 flex flex-col gap-0.5">
-          <label className="font-medium text-muted-foreground">สาขา</label>
+          <div className="flex items-center justify-between">
+            <label className="font-medium text-muted-foreground">สาขา</label>
+            {p.mode === "CREATE" && (
+              <button type="button" onClick={() => p.onOpenLookup("BRANCH")} className="text-[11px] text-blue-600 dark:text-blue-400 hover:underline font-semibold">
+                ค้นหา (F2)
+              </button>
+            )}
+          </div>
           <select
             disabled={p.mode !== "CREATE"}
             value={p.branchCode}
             onChange={(e) => p.onBranchChange(e.target.value)}
             className={cn(
               "h-7 rounded border border-input bg-background px-2 text-xs",
-              p.mode !== "CREATE" && LOCKED_INPUT_CLS
+              p.mode !== "CREATE" && LOCKED_INPUT_CLS,
+              p.errorFields.branchCode && ERROR_INPUT_CLS
             )}
           >
             {p.branches.map((b) => (
@@ -150,6 +201,7 @@ export function Arm130HeaderCard(p: Arm130HeaderCardProps) {
             disabled={p.isReadOnly}
             value={p.glPeriod}
             onChange={(e) => p.onGlPeriodChange(e.target.value)}
+            onBlur={p.onGlPeriodBlur}
             className={cn(
               "h-7 text-center text-xs font-mono font-bold",
               p.isReadOnly && LOCKED_INPUT_CLS,
@@ -259,6 +311,7 @@ export function Arm130HeaderCard(p: Arm130HeaderCardProps) {
               disabled={p.isReadOnly}
               value={p.departmentCode}
               onChange={(e) => p.onDepartmentChange(e.target.value)}
+              onBlur={p.onDepartmentBlur}
               onKeyDown={(e) => {
                 if ((e.key === "F2" || e.key === "F4") && !p.isReadOnly) {
                   e.preventDefault()
@@ -279,7 +332,8 @@ export function Arm130HeaderCard(p: Arm130HeaderCardProps) {
           <label className="font-medium text-muted-foreground">รหัสบัญชี</label>
           <Input
             disabled
-            value={`${p.companyCode}-${p.departmentCode}`}
+            title={p.accountTypeName || ""}
+            value={p.accountTypeName ? `${p.companyCode}-${p.departmentCode}` : `${p.companyCode}-${p.departmentCode}`}
             className={cn("h-7 text-center text-xs font-mono", LOCKED_INPUT_CLS)}
           />
         </div>
@@ -314,13 +368,18 @@ export function Arm130HeaderCard(p: Arm130HeaderCardProps) {
               disabled={p.isReadOnly}
               value={p.shipToCustomer}
               onChange={(e) => p.onShipToCustomerChange(e.target.value)}
+              onBlur={p.onShipToCustomerBlur}
               onKeyDown={(e) => {
                 if ((e.key === "F2" || e.key === "F4") && !p.isReadOnly) {
                   e.preventDefault()
                   p.onOpenLookup("SHIP_TO_CUSTOMER")
                 }
               }}
-              className={cn("h-7 w-24 text-xs font-mono font-bold", p.isReadOnly && LOCKED_INPUT_CLS)}
+              className={cn(
+                "h-7 w-24 text-xs font-mono font-bold",
+                p.isReadOnly && LOCKED_INPUT_CLS,
+                p.errorFields.shipToCustomer && ERROR_INPUT_CLS
+              )}
             />
             <Input
               disabled
@@ -346,6 +405,8 @@ export function Arm130HeaderCard(p: Arm130HeaderCardProps) {
             <option value="L">ทางบก</option>
             <option value="S">ทางเรือ</option>
             <option value="A">ทางอากาศ</option>
+            <option value="P">ทางโทรศัพท์</option>
+            <option value="T">ทางโทรสาร</option>
           </select>
         </div>
 
@@ -368,13 +429,18 @@ export function Arm130HeaderCard(p: Arm130HeaderCardProps) {
               disabled={p.isReadOnly}
               value={p.shipFrom}
               onChange={(e) => p.onShipFromChange(e.target.value.toUpperCase())}
+              onBlur={p.onShipFromBlur}
               onKeyDown={(e) => {
                 if ((e.key === "F2" || e.key === "F4") && !p.isReadOnly) {
                   e.preventDefault()
                   p.onOpenLookup("SHIP_FROM")
                 }
               }}
-              className={cn("h-7 w-14 text-center text-xs font-mono font-bold", p.isReadOnly && LOCKED_INPUT_CLS)}
+              className={cn(
+                "h-7 w-14 text-center text-xs font-mono font-bold",
+                p.isReadOnly && LOCKED_INPUT_CLS,
+                p.errorFields.shipFrom && ERROR_INPUT_CLS
+              )}
             />
             <Input disabled value={shipFromName} className={cn("h-7 flex-1 text-xs", LOCKED_INPUT_CLS)} />
           </div>
@@ -399,13 +465,18 @@ export function Arm130HeaderCard(p: Arm130HeaderCardProps) {
               disabled={p.isReadOnly}
               value={p.shipTo}
               onChange={(e) => p.onShipToChange(e.target.value.toUpperCase())}
+              onBlur={p.onShipToBlur}
               onKeyDown={(e) => {
                 if ((e.key === "F2" || e.key === "F4") && !p.isReadOnly) {
                   e.preventDefault()
                   p.onOpenLookup("SHIP_TO_ROUTE")
                 }
               }}
-              className={cn("h-7 w-14 text-center text-xs font-mono font-bold", p.isReadOnly && LOCKED_INPUT_CLS)}
+              className={cn(
+                "h-7 w-14 text-center text-xs font-mono font-bold",
+                p.isReadOnly && LOCKED_INPUT_CLS,
+                p.errorFields.shipTo && ERROR_INPUT_CLS
+              )}
             />
             <Input disabled value={shipToName} className={cn("h-7 flex-1 text-xs", LOCKED_INPUT_CLS)} />
           </div>
@@ -436,9 +507,11 @@ export function Arm130HeaderCard(p: Arm130HeaderCardProps) {
               p.isReadOnly && LOCKED_INPUT_CLS
             )}
           >
-            <option value="BHT">บาทไทย</option>
-            <option value="USD">ดอลลาร์สหรัฐ</option>
-            <option value="JPY">เยนญี่ปุ่น</option>
+            {(p.currencies.length > 0 ? p.currencies : [{ code: "BHT", name: "บาท", rate: 1 }]).map((cu) => (
+              <option key={cu.code} value={cu.code}>
+                {cu.code} — {cu.name}
+              </option>
+            ))}
           </select>
         </div>
 

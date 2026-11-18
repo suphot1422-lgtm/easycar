@@ -117,13 +117,17 @@ def _resolve_ar_account(db: Session, cmp: str, cno: str) -> Tuple[str, str, str,
     return agp, asg, atp, arn, _resolve_account_name(db, cmp, agp, asg, atp, arn)
 
 
-def _resolve_revenue_account(db: Session, cmp: str, cno: str, prd: str) -> Tuple[str, str, str, str, str]:
-    """AS/400 ARM130 SCHACT (L5926-5963): Lookup Sales Revenue Account in GSKPM5."""
+def _resolve_revenue_account(
+    db: Session, cmp: str, cno: str, prd: str, vat_type: str = "1"
+) -> Tuple[str, str, str, str, str]:
+    """AS/400 ARM130 SCHACT (L6133-6173): Lookup Sales Revenue Account in GSKPM5 (ACCPM5/ACNPM5)."""
+    acc_col = 'COALESCE(NULLIF(TRIM("ACNPM5"), \'\'), "ACCPM5")' if str(vat_type).strip() == "2" else '"ACCPM5"'
     row = db.execute(
-        text("""
-            SELECT "ACCPM5"
+        text(f"""
+            SELECT {acc_col}
             FROM iszdta."GSKPM5"
             WHERE TRIM("CMPPM5") = :cmp
+              AND COALESCE(TRIM("STSPM5"), 'A') != 'I'
               AND TRIM("FVNPM5") <= :cno AND :cno <= TRIM("TVNPM5")
               AND TRIM("FTNPM5") <= :prd AND :prd <= TRIM("TTNPM5")
             ORDER BY "LVLPM5" ASC
@@ -133,10 +137,11 @@ def _resolve_revenue_account(db: Session, cmp: str, cno: str, prd: str) -> Tuple
     ).scalar()
     if not row:
         row = db.execute(
-            text("""
-                SELECT "ACCPM5"
+            text(f"""
+                SELECT {acc_col}
                 FROM iszdta."GSKPM5"
                 WHERE TRIM("CMPPM5") = :cmp
+                  AND COALESCE(TRIM("STSPM5"), 'A') != 'I'
                 ORDER BY "LVLPM5" ASC
                 LIMIT 1
             """),
@@ -455,11 +460,11 @@ def _check_arm130_editable(db: Session, doc_no_numeric: int, doc_no_str: str) ->
     sv1_locked = db.execute(
         text("""
             SELECT COUNT(*) FROM iszdta."BIKSV1"
-            WHERE TRIM("RNOSV1") = :rno
+            WHERE TRIM("RNOSV1") IN (:rno, :dno_pad)
               AND COALESCE(TRIM("STSSV1"), 'A') != 'I'
               AND TRIM(COALESCE("VUPSV1", 'N')) = 'Y'
         """),
-        {"rno": f"406/{dno_pad}"},
+        {"rno": f"406/{dno_pad}", "dno_pad": dno_pad},
     ).scalar() or 0
     if sv1_locked > 0:
         return False, f"เอกสารเลขที่ {dno_pad} ยื่นภาษีขายประจำงวดไปแล้ว ไม่สามารถแก้ไขหรือยกเลิกได้"
@@ -723,36 +728,34 @@ def _write_arm130_records(
                 )
 
         if im1_row:
-            im_q1 = float(im1_row["QT1IM1"] or 0)
+            im_q1 = int(round(float(im1_row["QT1IM1"] or 0)))
+            im_q2 = int(round(float(im1_row["QT2IM1"] or 0)))
             im_c1 = float(im1_row["CT1IM1"] or 0)
-            if im_q1 > 0 and im_c1 > 0 and uc1_val == 0:
-                uc1_val = round(im_c1 / im_q1, 2)
-            cost_deduct1 = round(sq1 * uc1_val, 2)
-            cost_deduct2 = round(sq2 * uc2_val, 2)
+            im_c2 = float(im1_row["CT2IM1"] or 0)
+            im_base = im_q1 * eff_cvt + im_q2 if wcvt > 1 else im_q1
+            req_base = sq1 * eff_cvt + sq2 if wcvt > 1 else sq1
+            rem_base = max(0, im_base - req_base)
+            new_im_q1, new_im_q2 = (rem_base // wcvt, rem_base % wcvt) if wcvt > 1 else (max(0, im_q1 - sq1), max(0, im_q2 - sq2))
+            if im_base > 0 and (im_c1 + im_c2) > 0 and uc1_val == 0:
+                uc2_calc = round((im_c1 + im_c2) / im_base, 3)
+                uc2_val = uc2_calc if wcvt > 1 else 0.0
+                uc1_val = round(uc2_calc * eff_cvt, 2)
+            cost_deduct1 = round(im_c1 if rem_base == 0 and new_im_q2 == 0 else sq1 * uc1_val, 2)
+            cost_deduct2 = round(im_c2 if rem_base == 0 and new_im_q2 == 0 else sq2 * uc2_val, 2)
             db.execute(
                 text("""
                     UPDATE iszdta."BIKIM1"
-                    SET "QT1IM1" = COALESCE("QT1IM1", 0) - :sq1,
-                        "QT2IM1" = COALESCE("QT2IM1", 0) - :sq2,
-                        "CT1IM1" = GREATEST(0, COALESCE("CT1IM1", 0) - :ct1),
-                        "CT2IM1" = GREATEST(0, COALESCE("CT2IM1", 0) - :ct2)
+                    SET "QT1IM1" = :nq1, "QT2IM1" = :nq2,
+                        "CT1IM1" = CASE WHEN :zero_all = 1 THEN 0 ELSE GREATEST(0, COALESCE("CT1IM1", 0) - :ct1) END,
+                        "CT2IM1" = CASE WHEN :zero_all = 1 THEN 0 ELSE GREATEST(0, COALESCE("CT2IM1", 0) - :ct2) END
                     WHERE TRIM("CMPIM1") = :cmp AND TRIM("ITNIM1") = :prd
                       AND TRIM(COALESCE("COLIM1", '')) = :col
-                      AND TRIM(COALESCE("SERIM1", '')) = :ser_match
-                      AND TRIM("WHSIM1") = :whs
+                      AND TRIM(COALESCE("SERIM1", '')) = :ser_match AND TRIM("WHSIM1") = :whs
                 """),
-                {
-                    "sq1": sq1,
-                    "sq2": sq2,
-                    "ct1": cost_deduct1,
-                    "ct2": cost_deduct2,
-                    "cmp": cmp,
-                    "prd": prd,
-                    "col": (im1_row["COLIM1"] or "").strip(),
-                    "ser_match": (im1_row["SERIM1"] or "").strip(),
-                    "whs": whs,
-                },
+                {"nq1": new_im_q1, "nq2": new_im_q2, "zero_all": 1 if (rem_base == 0 and new_im_q2 == 0) else 0, "ct1": cost_deduct1, "ct2": cost_deduct2, "cmp": cmp, "prd": prd, "col": (im1_row["COLIM1"] or "").strip(), "ser_match": (im1_row["SERIM1"] or "").strip(), "whs": whs},
             )
+        else:
+            cost_deduct1, cost_deduct2 = round(sq1 * uc1_val, 2), round(sq2 * uc2_val, 2)
 
         up1 = round(float(it.unit_price if it.unit_price is not None else (om1_row["UP1OM1"] or 0.0)), 2)
         up2 = round(float(it.unit_price2 if it.unit_price2 is not None else (om1_row["UP2OM1"] or 0.0)), 3)
@@ -800,12 +803,12 @@ def _write_arm130_records(
             text("""
                 UPDATE iszdta."BIKOT1"
                 SET "BO1OT1" = :bo1, "BO2OT1" = :bo2, "PRCOT1" = :prc, "WHSOT1" = :whs
-                WHERE "ORDOT1" = :ord AND "SEQOT1" = :seq
+                WHERE "YAROT1" = :yar AND TRIM("CMPOT1") = :cmp AND "ORDOT1" = :ord AND "SEQOT1" = :seq
             """),
-            {"bo1": new_bo1, "bo2": new_bo2, "prc": new_prc, "whs": whs, "ord": ord_ref, "seq": seq_ref},
+            {"bo1": new_bo1, "bo2": new_bo2, "prc": new_prc, "whs": whs, "yar": int(om1_row["YAROM1"] or gl_yy), "cmp": cmp, "ord": ord_ref, "seq": seq_ref},
         )
 
-        rev_agp, rev_asg, rev_atp, rev_arn, rev_name = _resolve_revenue_account(db, cmp, cno, prd)
+        rev_agp, rev_asg, rev_atp, rev_arn, rev_name = _resolve_revenue_account(db, cmp, cno, prd, vat_type)
         processed_lines.append({
             "seq": idx,
             "ord_ref": ord_ref,
@@ -823,6 +826,8 @@ def _write_arm130_records(
             "up2": up2,
             "uc1": uc1_val,
             "uc2": uc2_val,
+            "ct1": cost_deduct1,
+            "ct2": cost_deduct2,
             "pdc": pdc,
             "line_fc": line_fc,
             "line_thb": line_thb,
@@ -910,9 +915,9 @@ def _write_arm130_records(
             },
         )
 
-        s03 = (req.remark1 or "").strip()[:30]
-        s04_hdr = (req.remark2 or "").strip()[:30]
-        s05_hdr = (req.remark3 or "").strip()[:30]
+        s03 = (shipping_marks[0] or req.remark1 or "").strip()[:30]
+        s04_hdr = (shipping_marks[1] or req.remark2 or "").strip()[:30]
+        s05_hdr = (shipping_marks[2] or req.remark3 or "").strip()[:30]
         db.execute(
             text("""
                 INSERT INTO iszdta."BIKST3" (
@@ -960,12 +965,12 @@ def _write_arm130_records(
                 "s01": ln["rem1"] or None, "s02": ln["rem2"] or None, "s03": s03 or None,
                 "s04": s04_hdr or None,
                 "s05": s05_hdr or None,
-                "s06": (shipping_marks[5] or "").strip()[:30] or None,
-                "s07": (shipping_marks[6] or "").strip()[:30] or None,
-                "s08": (shipping_marks[7] or "").strip()[:30] or None,
-                "s09": (shipping_marks[8] or "").strip()[:30] or None,
-                "s10": (shipping_marks[9] or "").strip()[:30] or None,
-                "s11": (shipping_marks[10] or "").strip()[:30] or None,
+                "s06": (shipping_marks[3] or "").strip()[:30] or None,
+                "s07": (shipping_marks[4] or "").strip()[:30] or None,
+                "s08": (shipping_marks[5] or "").strip()[:30] or None,
+                "s09": (shipping_marks[6] or "").strip()[:30] or None,
+                "s10": (shipping_marks[7] or "").strip()[:30] or None,
+                "s11": (shipping_marks[8] or "").strip()[:30] or None,
                 "prd": ln["prd"], "col": ln["col"], "ser": ln["ser"],
                 "sq1": ln["sq1"], "sq2": ln["sq2"], "bq1": bq1_st3, "bq2": bq2_st3,
                 "up1": ln["up1"], "up2": ln["up2"], "uc1": ln["uc1"], "uc2": ln["uc2"],
@@ -1004,27 +1009,31 @@ def _write_arm130_records(
             )
 
         # Inventory Movement Ledger BIKIM2 & BIKIT1 (UPDSF1 L2487-2639)
+        line_fc_exact = round((ln["sq1"] * ln["up1"] + ln["sq2"] * ln["up2"]) * (1.0 - ln["pdc"] / 100.0), 2)
         db.execute(
             text("""
                 INSERT INTO iszdta."BIKIM2" (
                     "STSIM2", "CMPIM2", "BRNIM2", "ITNIM2", "COLIM2", "SERIM2",
                     "IDTIM2", "MOVIM2", "DCDIM2", "DNOIM2", "SEQIM2", "DEPIM2",
-                    "FWHIM2", "QT1IM2", "QT2IM2", "CT1IM2", "CT2IM2",
-                    "AT1IM2", "UC1IM2", "UC2IM2", "UP1IM2", "UP2IM2", "ORDIM2", "CNOIM2"
+                    "FWHIM2", "TWHIM2", "QT1IM2", "QT2IM2", "CT1IM2", "CT2IM2",
+                    "AT1IM2", "AT2IM2", "UC1IM2", "UC2IM2", "UP1IM2", "UP2IM2",
+                    "RORIM2", "ORDIM2", "CNOIM2", "CSPIM2", "CCTIM2"
                 ) VALUES (
                     'A', :cmp, :brn, :prd, :col, :ser,
                     :idt, '21', '112', :dno, :seq, :dep,
-                    :whs, :sq1, :sq2, :ct1, :ct2,
-                    :at1, :uc1, :uc2, :up1, :up2, :ord, :cno
+                    :whs, :whs, :sq1, :sq2, :ct1, :ct2,
+                    :at1, :at2, :uc1, :uc2, :up1, :up2,
+                    :ror, :ord, :cno, :csp, :cct
                 )
             """),
             {
                 "cmp": cmp, "brn": brn, "prd": ln["prd"], "col": ln["col"], "ser": ln["ser"],
                 "idt": idt_ymd, "dno": doc_no_numeric, "seq": ln["seq"], "dep": dep,
                 "whs": ln["whs"], "sq1": ln["sq1"], "sq2": ln["sq2"],
-                "ct1": round(ln["sq1"] * ln["uc1"], 2), "ct2": round(ln["sq2"] * ln["uc2"], 2),
-                "at1": ln["line_thb"], "uc1": ln["uc1"], "uc2": ln["uc2"],
-                "up1": ln["up1"], "up2": ln["up2"], "ord": ln["ord_ref"], "cno": cno,
+                "ct1": ln["ct1"], "ct2": ln["ct2"],
+                "at1": round(ln["sq1"] * ln["up1"] * cyr, 2), "at2": round(ln["sq2"] * ln["up2"] * cyr, 2),
+                "uc1": ln["uc1"], "uc2": ln["uc2"], "up1": ln["up1"], "up2": ln["up2"],
+                "ror": str(ln["ord_ref"])[:6], "ord": str(ln["ord_ref"])[:14], "cno": cno, "csp": shp_cno, "cct": crt_days,
             },
         )
         db.execute(
@@ -1032,17 +1041,17 @@ def _write_arm130_records(
                 INSERT INTO iszdta."BIKIT1" (
                     "STSIT1", "CMPIT1", "BRNIT1", "DCDIT1", "DNOIT1", "SEQIT1",
                     "RCDIT1", "RNOIT1", "RSQIT1", "IDTIT1", "DEPIT1",
-                    "ITNIT1", "COLIT1", "SERIT1", "MOVIT1", "FWHIT1", "STKIT1",
-                    "QT1IT1", "QT2IT1", "CYTIT1", "CYRIT1",
-                    "CT1IT1", "CT2IT1", "AT1IT1", "UC1IT1", "UC2IT1",
-                    "UP1IT1", "UP2IT1", "ORDIT1", "CNOIT1", "VATIT1", "VAMIT1", "VPCIT1"
+                    "ITNIT1", "COLIT1", "SERIT1", "MOVIT1", "FWHIT1", "TWHIT1", "STKIT1",
+                    "QT1IT1", "QT2IT1", "CYTIT1", "CYRIT1", "CC1IT1", "CC2IT1",
+                    "CT1IT1", "CT2IT1", "AT1IT1", "AT2IT1", "UC1IT1", "UC2IT1",
+                    "UP1IT1", "UP2IT1", "RORIT1", "ORDIT1", "CNOIT1", "CSPIT1", "CCRIT1", "VATIT1", "VAMIT1", "VPCIT1"
                 ) VALUES (
                     'A', :cmp, :brn, '112', :dno, :seq,
                     :rcd, :rno, :rsq, :idt, :dep,
-                    :prd, :col, :ser, '21', :whs, :stk,
-                    :sq1, :sq2, :cyt, :cyr,
-                    :ct1, :ct2, :at1, :uc1, :uc2,
-                    :up1, :up2, :rno, :cno, :vat, :vam, :vpc
+                    :prd, :col, :ser, '21', :whs, :whs, :stk,
+                    :sq1, :sq2, :cyt, :cyr, :cc1, :cc2,
+                    :ct1, :ct2, :at1, :at2, :uc1, :uc2,
+                    :up1, :up2, :ror, :ord_s, :cno, :csp, :ccr, :vat, :vam, :vpc
                 )
             """),
             {
@@ -1050,39 +1059,12 @@ def _write_arm130_records(
                 "rcd": ln["so_dcd"], "rno": ln["ord_ref"], "rsq": ln["seq_ref"], "idt": idt_ymd, "dep": dep,
                 "prd": ln["prd"], "col": ln["col"], "ser": ln["ser"], "whs": ln["whs"], "stk": ln["stk"],
                 "sq1": ln["sq1"], "sq2": ln["sq2"], "cyt": cyt, "cyr": cyr,
-                "ct1": round(ln["sq1"] * ln["uc1"], 2), "ct2": round(ln["sq2"] * ln["uc2"], 2),
-                "at1": ln["line_thb"], "uc1": ln["uc1"], "uc2": ln["uc2"],
-                "up1": ln["up1"], "up2": ln["up2"], "cno": cno,
+                "cc1": min(9999999.99, round(ln["sq1"] * ln["up1"], 2)), "cc2": min(9999999.99, round(ln["sq2"] * ln["up2"], 2)),
+                "ct1": ln["ct1"], "ct2": ln["ct2"],
+                "at1": line_fc_exact if cyr == 1 else round(ln["sq1"] * ln["up1"] * cyr, 2), "at2": round(ln["sq2"] * ln["up2"] * cyr, 2),
+                "uc1": ln["uc1"], "uc2": ln["uc2"], "up1": ln["up1"], "up2": ln["up2"],
+                "ror": str(ln["ord_ref"])[:6], "ord_s": str(ln["ord_ref"])[:14], "cno": cno, "csp": shp_cno, "ccr": crt_days,
                 "vat": vat_flag, "vam": min(9999999.99, ln_vat), "vpc": vpc_int,
-            },
-        )
-
-    if any((m or "").strip() for m in shipping_marks):
-        db.execute(
-            text("""
-                INSERT INTO iszdta."BIKST3" (
-                    "STSST3", "YARST3", "CMPST3", "BRNST3", "DCDST3", "DNOST3", "SEQST3",
-                    "IDTST3", "DEPST3", "CNOST3", "INVST3", "SPRST3", "SDTST3",
-                    "SFRST3", "STOST3", "SHPST3", "CRTST3", "CYTST3", "CYRST3",
-                    "VATST3", "VTEST3", "VPCST3", "PRTST3", "FWHST3",
-                    "S01ST3", "S02ST3", "S03ST3", "S04ST3", "S05ST3", "S06ST3",
-                    "S07ST3", "S08ST3", "S09ST3", "S10ST3", "S11ST3"
-                ) VALUES (
-                    'A', :yar, :cmp, :brn, '112', :dno, 0,
-                    :idt, :dep, :cno, :inv, :spr, :sdt,
-                    :sfr, :sto, :shp, :crt, :cyt, :cyr,
-                    :vat, :vte, :vpc, 'N', :whs,
-                    :m01, :m02, :m03, :m04, :m05, :m06,
-                    :m07, :m08, :m09, :m10, :m11
-                )
-            """),
-            {
-                "yar": gl_yy, "cmp": cmp, "brn": brn, "dno": doc_no_numeric,
-                "idt": idt_ymd, "dep": dep, "cno": cno, "inv": ref_inv_no or dno_pad,
-                "spr": spr_code, "sdt": sdt_ymd, "sfr": sfr_code[:7] or None, "sto": sto_code[:7] or None,
-                "shp": shp_cno, "crt": crt_days, "cyt": cyt, "cyr": cyr,
-                "vat": vat_flag, "vte": vat_type, "vpc": vpc_int, "whs": processed_lines[0]["whs"],
-                **{f"m{i+1:02d}": (shipping_marks[i] or "").strip()[:30] or None for i in range(11)},
             },
         )
 
@@ -1313,8 +1295,8 @@ def _reverse_arm130_effects(db: Session, doc_no_numeric: int, delete_rows: bool 
                     {"b1": rest_b1, "b2": rest_b2, "prc": prc_new, "yar": om1_cur["YAROM1"], "cmp": cmp_val, "rno": rno, "rsq": rsq},
                 )
                 db.execute(
-                    text('UPDATE iszdta."BIKOT1" SET "BO1OT1" = :b1, "BO2OT1" = :b2, "PRCOT1" = :prc WHERE "ORDOT1" = :rno AND "SEQOT1" = :rsq'),
-                    {"b1": rest_b1, "b2": rest_b2, "prc": prc_new, "rno": rno, "rsq": rsq},
+                    text('UPDATE iszdta."BIKOT1" SET "BO1OT1" = :b1, "BO2OT1" = :b2, "PRCOT1" = :prc WHERE "YAROT1" = :yar AND TRIM("CMPOT1") = :cmp AND "ORDOT1" = :rno AND "SEQOT1" = :rsq'),
+                    {"b1": rest_b1, "b2": rest_b2, "prc": prc_new, "yar": om1_cur["YAROM1"], "cmp": cmp_val, "rno": rno, "rsq": rsq},
                 )
                 if rno not in restored_orders:
                     restored_orders.append(rno)
@@ -1332,27 +1314,26 @@ def _reverse_arm130_effects(db: Session, doc_no_numeric: int, delete_rows: bool 
     for im2 in im2_rows:
         if (im2["STSIM2"] or "A").strip() in ("I", "C"):
             continue
+        im_cmp = (im2["CMPIM2"] or "99").strip()
+        im_prd = (im2["ITNIM2"] or "").strip()
+        im_col = (im2["COLIM2"] or "").strip()
+        im_ser = (im2["SERIM2"] or "").strip()
+        im_whs = (im2["FWHIM2"] or "MKS").strip()
+        wcvt = int(db.execute(text('SELECT COALESCE("CVTPM1", 0) FROM iszdta."BIKPM1" WHERE TRIM("ITNPM1") = :p LIMIT 1'), {"p": im_prd}).scalar() or 0)
+        im1_t = db.execute(
+            text('SELECT "SERIM1", "QT1IM1", "QT2IM1" FROM iszdta."BIKIM1" WHERE TRIM("CMPIM1") = :cmp AND TRIM("ITNIM1") = :prd AND TRIM(COALESCE("COLIM1", \'\')) = :col AND TRIM(COALESCE("SERIM1", \'\')) IN (:ser, \'\') AND TRIM("WHSIM1") = :whs ORDER BY CASE WHEN TRIM(COALESCE("SERIM1", \'\')) = :ser THEN 0 ELSE 1 END LIMIT 1 FOR UPDATE'),
+            {"cmp": im_cmp, "prd": im_prd, "col": im_col, "ser": im_ser, "whs": im_whs},
+        ).mappings().first()
+        if not im1_t:
+            continue
+        rq1 = int(round(float(im1_t["QT1IM1"] or 0))) + int(round(float(im2["QT1IM2"] or 0)))
+        rq2 = int(round(float(im1_t["QT2IM1"] or 0))) + int(round(float(im2["QT2IM2"] or 0)))
+        if wcvt > 1:
+            tot_b = rq1 * wcvt + rq2
+            rq1, rq2 = tot_b // wcvt, tot_b % wcvt
         db.execute(
-            text("""
-                UPDATE iszdta."BIKIM1"
-                SET "QT1IM1" = COALESCE("QT1IM1", 0) + :q1,
-                    "QT2IM1" = COALESCE("QT2IM1", 0) + :q2,
-                    "CT1IM1" = COALESCE("CT1IM1", 0) + :c1,
-                    "CT2IM1" = COALESCE("CT2IM1", 0) + :c2
-                WHERE TRIM("CMPIM1") = :cmp AND TRIM("ITNIM1") = :prd
-                  AND TRIM(COALESCE("COLIM1", '')) = :col
-                  AND TRIM("WHSIM1") = :whs
-            """),
-            {
-                "q1": float(im2["QT1IM2"] or 0),
-                "q2": float(im2["QT2IM2"] or 0),
-                "c1": float(im2["CT1IM2"] or 0),
-                "c2": float(im2["CT2IM2"] or 0),
-                "cmp": (im2["CMPIM2"] or "99").strip(),
-                "prd": (im2["ITNIM2"] or "").strip(),
-                "col": (im2["COLIM2"] or "").strip(),
-                "whs": (im2["FWHIM2"] or "MKS").strip(),
-            },
+            text('UPDATE iszdta."BIKIM1" SET "QT1IM1" = :q1, "QT2IM1" = :q2, "CT1IM1" = COALESCE("CT1IM1", 0) + :c1, "CT2IM1" = COALESCE("CT2IM1", 0) + :c2 WHERE TRIM("CMPIM1") = :cmp AND TRIM("ITNIM1") = :prd AND TRIM(COALESCE("COLIM1", \'\')) = :col AND TRIM(COALESCE("SERIM1", \'\')) = :ser_m AND TRIM("WHSIM1") = :whs'),
+            {"q1": rq1, "q2": rq2, "c1": float(im2["CT1IM2"] or 0), "c2": float(im2["CT2IM2"] or 0), "cmp": im_cmp, "prd": im_prd, "col": im_col, "ser_m": (im1_t["SERIM1"] or "").strip(), "whs": im_whs},
         )
 
     if cno_val and tot_thb_rev > 0:
@@ -1369,7 +1350,10 @@ def _reverse_arm130_effects(db: Session, doc_no_numeric: int, delete_rows: bool 
             text('DELETE FROM iszdta."BIKAM1" WHERE TRIM("DCDAM1") = \'112\' AND (TRIM("DNOAM1") = :dno_s OR LPAD(TRIM("DNOAM1"), 6, \'0\') = :dno_pad)'),
             {"dno_s": str(doc_no_numeric), "dno_pad": dno_pad},
         )
-        db.execute(text('DELETE FROM iszdta."BIKSV1" WHERE TRIM("RNOSV1") = :rno'), {"rno": sv1_rno})
+        db.execute(
+            text('DELETE FROM iszdta."BIKSV1" WHERE TRIM("RNOSV1") IN (:rno, :dno_pad)'),
+            {"rno": sv1_rno, "dno_pad": dno_pad},
+        )
         db.execute(text('DELETE FROM iszdta."GSKGT1" WHERE TRIM("DCDGT1") = \'406\' AND "DNOGT1" = :dno'), {"dno": doc_no_numeric})
         db.execute(text('DELETE FROM iszdta."GSKGMM" WHERE TRIM("DCDGMM") = \'406\' AND "DNOGMM" = :dno'), {"dno": doc_no_numeric})
     else:
@@ -1382,7 +1366,10 @@ def _reverse_arm130_effects(db: Session, doc_no_numeric: int, delete_rows: bool 
             text('UPDATE iszdta."BIKAM1" SET "STSAM1" = \'I\', "BALAM1" = 0 WHERE TRIM("DCDAM1") = \'112\' AND (TRIM("DNOAM1") = :dno_s OR LPAD(TRIM("DNOAM1"), 6, \'0\') = :dno_pad)'),
             {"dno_s": str(doc_no_numeric), "dno_pad": dno_pad},
         )
-        db.execute(text('UPDATE iszdta."BIKSV1" SET "STSSV1" = \'I\' WHERE TRIM("RNOSV1") = :rno'), {"rno": sv1_rno})
+        db.execute(
+            text('UPDATE iszdta."BIKSV1" SET "STSSV1" = \'I\' WHERE TRIM("RNOSV1") IN (:rno, :dno_pad)'),
+            {"rno": sv1_rno, "dno_pad": dno_pad},
+        )
         db.execute(text('UPDATE iszdta."GSKGT1" SET "STSGT1" = \'I\' WHERE TRIM("DCDGT1") = \'406\' AND "DNOGT1" = :dno'), {"dno": doc_no_numeric})
         db.execute(text('UPDATE iszdta."GSKGMM" SET "STSGMM" = \'I\' WHERE TRIM("DCDGMM") = \'406\' AND "DNOGMM" = :dno'), {"dno": doc_no_numeric})
 
@@ -1410,8 +1397,8 @@ def enrich_arm130_detail(db: Session, doc_no_str: str, base_resp: Dict[str, Any]
         {"dno": dno_num},
     ).mappings().first() or st3_marks_row
     sv1_row = db.execute(
-        text('SELECT * FROM iszdta."BIKSV1" WHERE TRIM("RNOSV1") = :rno LIMIT 1'),
-        {"rno": f"406/{dno_pad}"},
+        text('SELECT * FROM iszdta."BIKSV1" WHERE TRIM("RNOSV1") IN (:rno, :dno_pad) LIMIT 1'),
+        {"rno": f"406/{dno_pad}", "dno_pad": dno_pad},
     ).mappings().first()
 
     if not om2_hdr and not st3_hdr:
@@ -1426,7 +1413,7 @@ def enrich_arm130_detail(db: Session, doc_no_str: str, base_resp: Dict[str, Any]
     idt_s = str(idt).zfill(6) if idt > 0 else "260101"
     gl_period = f"{idt_s[2:4]}/{idt_s[0:2]}"
 
-    # Customer English name & Tax ID / Branch (ARR130 L176-243)
+    # Customer English name & Tax ID / Branch + Account Type & Currency (ARR130 L121-243)
     cm1 = db.execute(
         text('SELECT TRIM(COALESCE("ENMCM1", \'\')) AS enm, TRIM(COALESCE("TA1CM1", \'\')) AS a1, TRIM(COALESCE("TA2CM1", \'\')) AS a2 FROM iszdta."BIKCM1" WHERE TRIM("CNOCM1") = :cno LIMIT 1'),
         {"cno": cno},
@@ -1435,17 +1422,22 @@ def enrich_arm130_detail(db: Session, doc_no_str: str, base_resp: Dict[str, Any]
         text('SELECT "BFIAM3", "AMPAM3", "DTLAM3", "CRLAM3" FROM iszdta."BIKAM3" WHERE TRIM("CNOAM3") = :cno AND TRIM("ACCAM3") = \'0000\' LIMIT 1'),
         {"cno": cno},
     ).mappings().first()
-    tax_id = ""
-    cust_branch_label = "สำนักงานใหญ่"
-    if am3_0000:
-        dtl_p = str(am3_0000["DTLAM3"] or "").strip()
-        crl_p = str(int(am3_0000["CRLAM3"] or 0)) if am3_0000["CRLAM3"] else ""
-        cand = f"{dtl_p}{crl_p}".strip()
-        if cand and cand != "00000000" and cand != "0":
+    tax_id, cust_branch_label, ind_name, reg_addr = "", "สำนักงานใหญ่", "", ""
+    if cno.startswith("1"):
+        mas = db.execute(text('SELECT TRIM(COALESCE("FNMMAS", \'\')) AS f, TRIM(COALESCE("LNMMAS", \'\')) AS l, TRIM(COALESCE("DA1MAS", \'\')) AS da1, TRIM(COALESCE("DA2MAS", \'\')) AS da2, TRIM(COALESCE("DZPMAS", \'\')) AS dzp, TRIM(COALESCE("DTLMAS", \'\')) AS dtl, TRIM(COALESCE("RA1MAS", \'\')) AS ra1, TRIM(COALESCE("RA2MAS", \'\')) AS ra2, TRIM(COALESCE("RZPMAS", \'\')) AS rzp, TRIM(COALESCE("RTLMAS", \'\')) AS rtl FROM iszdta."BIKMAS" WHERE TRIM("EPNMAS") = :cno OR TRIM(COALESCE("ETYMAS", \'\')) || TRIM("EPNMAS") = :cno LIMIT 1'), {"cno": cno}).mappings().first()
+        eci = db.execute(text('SELECT TRIM(COALESCE("CDNECI", \'\')) FROM iszdta."BIKECI" WHERE (TRIM("EPNECI") = :cno OR TRIM(COALESCE("ETYECI", \'\')) || TRIM("EPNECI") = :cno) AND TRIM("CDCECI") = \'001\' LIMIT 1'), {"cno": cno}).scalar()
+        tax_id = eci or ""
+        if mas:
+            ind_name = f"{mas['f']} {mas['l']}".strip()
+            reg_addr = " ".join(x for x in [mas["ra1"], mas["ra2"], mas["rzp"], f"โทร. {mas['rtl']}" if mas["rtl"] else ""] if x)
+    if not tax_id and am3_0000:
+        cand = f"{str(am3_0000['DTLAM3'] or '').strip()}{str(int(am3_0000['CRLAM3'] or 0)) if am3_0000['CRLAM3'] else ''}".strip()
+        if cand and cand not in ("00000000", "0"):
             tax_id = cand
         bfi = int(am3_0000["BFIAM3"] or 0)
         if bfi > 0:
             cust_branch_label = f"สาขาที่ {bfi:05d}"
+    at_name = db.execute(text('SELECT TRIM("TNMCDE") FROM iszdta."BIKCDE" WHERE TRIM("CIDCDE") = \'AT\' AND TRIM("CNOCDE") = :at LIMIT 1'), {"at": f"{cmp}{dep}"}).scalar() or ""
 
     shp_cno = (
         (st3_hdr["SHPST3"] if st3_hdr else None)
@@ -1465,25 +1457,25 @@ def enrich_arm130_detail(db: Session, doc_no_str: str, base_resp: Dict[str, Any]
     vte_val = ((st3_hdr["VTEST3"] if st3_hdr else None) or (om2_hdr["VTPOM2"] if om2_hdr else None) or hdr.get("ITPAM1") or ("2" if sv1_row and (sv1_row["RCDSV1"] or "").strip() == "702" else "1")).strip() or "1"
     vat_flag = ((st3_hdr["VATST3"] if st3_hdr else None) or (om2_hdr["VATOM2"] if om2_hdr else None) or (sv1_row["VATSV1"] if sv1_row else "Y") or "Y").strip() or "Y"
 
-    marks_src = st3_marks_row if st3_marks_row else st3_hdr
-    shipping_marks = []
-    for k in range(1, 12):
-        col_k = f"S{k:02d}ST3"
-        shipping_marks.append(((marks_src[col_k] if marks_src and col_k in marks_src else "") or "").strip())
-    rem1_hdr = ((st3_hdr["S03ST3"] if st3_hdr and "S03ST3" in st3_hdr else "") or "").strip()
-    rem2_hdr = ((st3_hdr["S04ST3"] if st3_hdr and "S04ST3" in st3_hdr else "") or "").strip()
-    rem3_hdr = ((st3_hdr["S05ST3"] if st3_hdr and "S05ST3" in st3_hdr else "") or "").strip()
+    marks_src = st3_hdr or st3_marks_row
+    shipping_marks = [
+        ((marks_src[f"S{k:02d}ST3"] if marks_src and f"S{k:02d}ST3" in marks_src else "") or "").strip()
+        for k in range(3, 12)
+    ]
+    rem1_hdr, rem2_hdr, rem3_hdr = shipping_marks[0], shipping_marks[1], shipping_marks[2]
+    cyt_code = ((st3_hdr["CYTST3"] if st3_hdr else None) or (om2_hdr["CYTOM2"] if om2_hdr else None) or hdr.get("CYTAM1") or "BHT").strip()
+    cyt_name = db.execute(text('SELECT TRIM("TNMCDE") FROM iszdta."BIKCDE" WHERE TRIM("CIDCDE") = \'CU\' AND TRIM("CNOCDE") = :c LIMIT 1'), {"c": cyt_code}).scalar() or cyt_code
 
     hdr.update({
-        "DCDAM1": "112",
-        "doc_name": "ใบส่งสินค้า",
-        "gl_period": gl_period,
+        "DCDAM1": "112", "doc_name": "ใบส่งสินค้า", "gl_period": gl_period,
+        "customer_name": hdr.get("customer_name") or ind_name or cno,
         "customer_eng_name": cm1["enm"] if cm1 else "",
         "customer_address1": hdr.get("customer_address1") or (cm1["a1"] if cm1 else ""),
         "customer_address2": hdr.get("customer_address2") or (cm1["a2"] if cm1 else ""),
-        "customer_tax_id": tax_id,
-        "customer_branch_label": cust_branch_label,
-        "account_type_code": f"{cmp}-{dep}",
+        "customer_reg_address": reg_addr,
+        "customer_tax_id": tax_id, "customer_branch_label": cust_branch_label,
+        "account_type_code": f"{cmp}-{dep}", "account_type_name": at_name,
+        "currency_name": cyt_name,
         "ref_inv_no": ((st3_hdr["INVST3"] if st3_hdr else None) or (om2_hdr["INVOM2"] if om2_hdr else None) or dno_pad).strip(),
         "ref_inv_date_formatted": _fmt_date(rfd_val),
         "ref_inv_amount": float(st3_hdr["RFAST3"] or 0.0) if st3_hdr else 0.0,
@@ -1521,6 +1513,7 @@ def enrich_arm130_detail(db: Session, doc_no_str: str, base_resp: Dict[str, Any]
                 COALESCE(TRIM(p."UT1PM1"), 'ชิ้น') AS unit1_name,
                 COALESCE(TRIM(p."UT2PM1"), '') AS unit2_name,
                 COALESCE(p."CVTPM1", 0) AS conv_factor,
+                COALESCE(TRIM(p."STKPM1"), 'N') AS stock_control,
                 COALESCE(TRIM(m2."COLOM2"), '') AS color_code,
                 COALESCE(TRIM(m2."SEROM2"), '') AS serial_no,
                 COALESCE(m2."SQ1OM2", 0) AS shipped_qty,
@@ -1531,14 +1524,24 @@ def enrich_arm130_detail(db: Session, doc_no_str: str, base_resp: Dict[str, Any]
                 TRIM(COALESCE(m2."FWHOM2", 'MKS')) AS warehouse,
                 COALESCE(TRIM(s3."S01ST3"), '') AS line_remark1,
                 COALESCE(TRIM(s3."S02ST3"), '') AS line_remark2,
+                COALESCE(o1."QO1OM1", 0) AS order_qty,
+                COALESCE(o1."QO2OM1", 0) AS order_qty2,
                 COALESCE(o1."BO1OM1", 0) AS current_bo1,
-                COALESCE(o1."BO2OM1", 0) AS current_bo2
+                COALESCE(o1."BO2OM1", 0) AS current_bo2,
+                COALESCE(im1.qt1, 0) AS stock_qty1,
+                COALESCE(im1.qt2, 0) AS stock_qty2
             FROM iszdta."BIKOM2" m2
             LEFT JOIN iszdta."BIKPM1" p ON TRIM(m2."PRDOM2") = TRIM(p."ITNPM1")
             LEFT JOIN iszdta."BIKST3" s3
                 ON s3."DNOST3" = m2."DNOOM2" AND s3."SEQST3" = m2."SEQOM2" AND TRIM(s3."DCDST3") = '112'
             LEFT JOIN iszdta."BIKOM1" o1
                 ON o1."ORDOM1" = m2."RNOOM2" AND o1."SEQOM1" = m2."RSQOM2" AND TRIM(o1."CMPOM1") = TRIM(m2."CMPOM2")
+            LEFT JOIN LATERAL (
+                SELECT COALESCE(SUM("QT1IM1"), 0) AS qt1, COALESCE(SUM("QT2IM1"), 0) AS qt2
+                FROM iszdta."BIKIM1" i
+                WHERE TRIM(i."CMPIM1") = TRIM(m2."CMPOM2") AND TRIM(i."ITNIM1") = TRIM(m2."PRDOM2")
+                  AND TRIM(i."WHSIM1") = TRIM(COALESCE(m2."FWHOM2", 'MKS'))
+            ) im1 ON true
             WHERE TRIM(m2."DCDOM2") = '112' AND m2."DNOOM2" = :dno
             ORDER BY m2."SEQOM2" ASC
         """),
@@ -1554,30 +1557,28 @@ def enrich_arm130_detail(db: Session, doc_no_str: str, base_resp: Dict[str, Any]
             up1 = float(r["unit_price"] or 0)
             up2 = float(r["unit_price2"] or 0)
             pdc = float(r["discount_pct"] or 0)
+            cvt = int(r["conv_factor"] or 0)
+            bo1, bo2 = float(r["current_bo1"] or 0), float(r["current_bo2"] or 0)
+            if cvt > 1:
+                m_base = (int(round(sq1)) + int(round(bo1))) * cvt + int(round(sq2)) + int(round(bo2))
+                max_e1, max_e2 = m_base // cvt, m_base % cvt
+            else:
+                max_e1, max_e2 = sq1 + bo1, sq2 + bo2
             amt_thb = round((sq1 * up1 + sq2 * up2) * (1.0 - pdc / 100.0) * cyr_h, 2)
             enriched_items.append({
-                "seq_no": int(r["seq_no"] or 1),
-                "ref_order_no": int(r["ref_order_no"] or 0),
-                "ref_order_seq": int(r["ref_order_seq"] or 1),
-                "ref_order_date_formatted": _fmt_date(r["ref_order_date"]),
-                "product_code": r["product_code"] or "",
-                "product_name": r["product_name"] or "",
-                "unit1_name": r["unit1_name"] or "ชิ้น",
-                "unit2_name": r["unit2_name"] or "",
-                "conv_factor": int(r["conv_factor"] or 0),
-                "color_code": r["color_code"] or "",
-                "serial_no": r["serial_no"] or "",
-                "shipped_qty": sq1,
-                "shipped_qty2": sq2,
-                "unit_price": up1,
-                "unit_price2": up2,
-                "discount_pct": pdc,
-                "total_amount": amt_thb,
-                "warehouse": r["warehouse"] or "MKS",
-                "line_remark1": r["line_remark1"] or "",
-                "line_remark2": r["line_remark2"] or "",
-                "current_bo1": float(r["current_bo1"] or 0),
-                "current_bo2": float(r["current_bo2"] or 0),
+                "seq_no": int(r["seq_no"] or 1), "ref_order_no": int(r["ref_order_no"] or 0),
+                "ref_order_seq": int(r["ref_order_seq"] or 1), "ref_order_date_formatted": _fmt_date(r["ref_order_date"]),
+                "product_code": r["product_code"] or "", "product_name": r["product_name"] or "",
+                "unit1_name": r["unit1_name"] or "ชิ้น", "unit2_name": r["unit2_name"] or "",
+                "conv_factor": cvt, "stock_control": r["stock_control"] or "N",
+                "stock_qty1": float(r["stock_qty1"] or 0), "stock_qty2": float(r["stock_qty2"] or 0),
+                "color_code": r["color_code"] or "", "serial_no": r["serial_no"] or "",
+                "order_qty": float(r["order_qty"] or 0), "order_qty2": float(r["order_qty2"] or 0),
+                "shipped_qty": sq1, "shipped_qty2": sq2, "unit_price": up1, "unit_price2": up2,
+                "discount_pct": pdc, "total_amount": amt_thb, "warehouse": r["warehouse"] or "MKS",
+                "line_remark1": r["line_remark1"] or "", "line_remark2": r["line_remark2"] or "",
+                "current_bo1": bo1, "current_bo2": bo2,
+                "max_editable_qty1": max_e1, "max_editable_qty2": max_e2,
             })
         base_resp["items"] = enriched_items
 
@@ -1611,8 +1612,10 @@ def enrich_arm130_detail(db: Session, doc_no_str: str, base_resp: Dict[str, Any]
                 COALESCE(TRIM(ac."TNMAC1"), '') AS account_name,
                 TRIM(g."PFXGT1") AS prefix_code,
                 TRIM(g."DCRGT1") AS dcr,
+                TRIM(g."DCRGT1") AS dr_cr,
                 COALESCE(g."AMTGT1", 0) AS amount,
                 TRIM(COALESCE(g."NARGT1", '')) AS narration,
+                TRIM(COALESCE(g."LNKGT1", 'N')) AS is_posted,
                 TRIM(COALESCE(g."STSGT1", 'A')) AS status
             FROM iszdta."GSKGT1" g
             LEFT JOIN iszdta."GSKAC1" ac
@@ -1644,3 +1647,39 @@ def enrich_arm130_detail(db: Session, doc_no_str: str, base_resp: Dict[str, Any]
         else None
     )
     return base_resp
+
+
+def _process_arm130_spool(
+    db: Session, user_id: str, cmp: str, brn: str, doc_no_numeric: int, is_reprint: bool = False
+) -> str:
+    """AS/400 ARM130 ST3PRT + WRUSPP + PRTSPP (ARR130) + RGNSPP spool print flow."""
+    dno_pad = str(doc_no_numeric).zfill(6)
+    usr = (user_id or "OPUSER").strip()[:10]
+    cmp_c = (cmp or "99").strip()[:2]
+    brn_c = (brn or "00").strip()[:2]
+    now_dt = datetime.datetime.now()
+    if is_reprint:
+        db.execute(text('UPDATE iszdta."BIKST3" SET "PRTST3" = \'N\' WHERE TRIM("DCDST3") = \'112\' AND "DNOST3" = :dno AND COALESCE(TRIM("STSST3"), \'A\') = \'A\''), {"dno": doc_no_numeric})
+    db.execute(text('DELETE FROM iszdta."BIKSPP" WHERE TRIM("USRSPP") = :usr AND TRIM("CMPSPP") = :cmp AND TRIM("BRNSPP") = :brn AND "ORDSPP" = :dno'), {"usr": usr, "cmp": cmp_c, "brn": brn_c, "dno": doc_no_numeric})
+    db.execute(
+        text('INSERT INTO iszdta."BIKSPP" ("CMPSPP", "BRNSPP", "DCDSPP", "ORDSPP", "DTESPP", "TIMSPP", "USRSPP", "STSSPP") VALUES (:cmp, :brn, \'112\', :dno, :dte, :tim, :usr, :sts)'),
+        {"cmp": cmp_c, "brn": brn_c, "dno": doc_no_numeric, "dte": int(now_dt.strftime("%y%m%d")), "tim": int(now_dt.strftime("%H%M%S")), "usr": usr, "sts": "Y" if is_reprint else "N"},
+    )
+    db.execute(text('UPDATE iszdta."BIKST3" SET "PRTST3" = \'Y\' WHERE TRIM("DCDST3") = \'112\' AND "DNOST3" = :dno AND COALESCE(TRIM("STSST3"), \'A\') = \'A\''), {"dno": doc_no_numeric})
+    db.execute(text('UPDATE iszdta."BIKSV1" SET "PRTSV1" = \'Y\' WHERE TRIM("RNOSV1") IN (:rno, :dno_pad)'), {"rno": f"406/{dno_pad}", "dno_pad": dno_pad})
+    db.execute(text('DELETE FROM iszdta."BIKSPP" WHERE TRIM("USRSPP") = :usr AND TRIM("CMPSPP") = :cmp AND TRIM("BRNSPP") = :brn AND "ORDSPP" = :dno'), {"usr": usr, "cmp": cmp_c, "brn": brn_c, "dno": doc_no_numeric})
+    return dno_pad
+
+
+def reprint_arm130_invoice(
+    db: Session, doc_no: str, company_code: Optional[str] = None, branch_code: Optional[str] = None, user_id: str = "OPUSER"
+) -> Dict[str, Any]:
+    """AS/400 ARM130 RTN009 (SCRN14 -> ST3PRT -> WRUSPP -> PRTSPP -> RGNSPP): Reprint 112 invoice."""
+    clean_dno = "".join(filter(str.isdigit, doc_no)) or "0"
+    dno_numeric = int(clean_dno) if clean_dno.isdigit() else 0
+    row = db.execute(text('SELECT "CMPOM2", "BRNOM2", "STSOM2" FROM iszdta."BIKOM2" WHERE TRIM("DCDOM2") = \'112\' AND "DNOOM2" = :dno ORDER BY "SEQOM2" ASC LIMIT 1'), {"dno": dno_numeric}).mappings().first() if dno_numeric > 0 else None
+    if not row or (row["STSOM2"] or "A").strip() in ("I", "C"):
+        raise HTTPException(status_code=404, detail=f"ไม่พบข้อมูลใบส่งสินค้าเลขที่ {doc_no} ที่ใช้งานอยู่สำหรับพิมพ์ซ้ำ")
+    dno_pad = _process_arm130_spool(db, user_id, company_code or row["CMPOM2"] or "99", branch_code or row["BRNOM2"] or "00", dno_numeric, is_reprint=True)
+    db.commit()
+    return {"success": True, "message": f"พิมพ์ใบส่งสินค้าซ้ำเลขที่ {dno_pad} เรียบร้อยแล้ว", "doc_no": dno_pad, "is_printed": True}

@@ -20,6 +20,8 @@ from app.api.arm130_service import (
     _validate_gl_period,
     _parse_strict_dmy_to_ymd,
     enrich_arm130_detail,
+    _process_arm130_spool,
+    reprint_arm130_invoice,
 )
 from app.api.arm140_service import (
     Arm140SaveRequest,
@@ -158,10 +160,10 @@ def _get_next_nb1_number(
     else:
         next_num = base_num + 1
 
-    if lock_row and (doc_code or "").strip() == "101" and (next_num >= 999999 or next_num > base_num + 9999):
+    if lock_row and (doc_code or "").strip() in ("101", "112") and (next_num >= 999999 or next_num > base_num + 9999):
         raise HTTPException(
             status_code=400,
-            detail=f"เลขที่ใบคำสั่งซื้อลูกค้าประจำเดือน {month_val:02d}/{year_val:02d} เต็มช่วงเลขที่เอกสารแล้ว",
+            detail=f"เลขที่เอกสารประจำเดือน {month_val:02d}/{year_val:02d} เต็มช่วงเลขที่เอกสารแล้ว",
         )
 
     return next_num, month_val, year_val, col_name
@@ -2299,6 +2301,7 @@ def lookup_customers(
         SELECT
             customer_code,
             customer_name,
+            eng_name,
             address1,
             address2,
             address,
@@ -2311,6 +2314,7 @@ def lookup_customers(
             SELECT
                 TRIM(c."CNOCM1") AS customer_code,
                 TRIM(c."TNMCM1") AS customer_name,
+                TRIM(COALESCE(c."ENMCM1", '')) AS eng_name,
                 TRIM(COALESCE(c."TA1CM1", '')) AS address1,
                 TRIM(COALESCE(c."TA2CM1", '')) AS address2,
                 TRIM(CONCAT_WS(' ', NULLIF(TRIM(c."TA1CM1"), ''), NULLIF(TRIM(c."TA2CM1"), ''))) AS address,
@@ -2352,6 +2356,7 @@ def lookup_customers(
             SELECT DISTINCT ON (TRIM("CNOSV1"))
                 TRIM("CNOSV1") AS customer_code,
                 TRIM("TNMSV1") AS customer_name,
+                '' AS eng_name,
                 '' AS address1,
                 '' AS address2,
                 '' AS address,
@@ -2694,12 +2699,16 @@ def list_deliveries_and_invoices(
     doc_type: Optional[str] = Query(None, description="ALL, 111, 112, 115, 125, 175, RETURN"),
     source_mode: Optional[str] = Query(None, description="ALL, SO (ARM130C), DIRECT (ARM140C)"),
     inv_status: Optional[str] = Query(None, description="ALL, EDITABLE, PAID, CANCELLED"),
+    ar_status: Optional[str] = Query(None, description="Alias for inv_status: ALL, OPEN, SETTLED"),
+    gl_period: Optional[str] = Query(None, description="GL period MM/YY"),
+    fiscal_year: Optional[int] = Query(None, description="2-digit fiscal year"),
     status: Optional[str] = Query(None, description="ALL, A, I"),
     date_from: Optional[str] = Query(None, description="Start date DD/MM/YY or YYYY-MM-DD"),
     date_to: Optional[str] = Query(None, description="End date DD/MM/YY or YYYY-MM-DD"),
     company_code: Optional[str] = Query(None, description="Company code e.g. 99"),
     branch_code: Optional[str] = Query(None, description="Branch code e.g. 00"),
     department_code: Optional[str] = Query(None, description="Department code e.g. 62"),
+    user_id: Optional[str] = Query(None, description="Optional user ID for BIKSBN branch check"),
     exclude_credit_notes: bool = Query(False, description="Exclude Credit Notes / negative amounts"),
     exclude_service_parts: bool = Query(True, description="Exclude Parts & Service invoices (PATIN, SVTAX, ARADT, and doc code 125)"),
     sort_by: Optional[str] = Query("DATE", description="DATE, DUE_DATE, CUSTOMER"),
@@ -2711,6 +2720,8 @@ def list_deliveries_and_invoices(
     List General Sales Tax Invoices & Delivery Notes (ARM130C / ARM140C / ARM150C / BIL140C).
     Unifies BIKAM1 + BIKOM2 (SO-referenced deliveries) and computes exact AS/400 CHKORD editability/cancellability.
     """
+    if user_id and user_id.strip() and branch_code and branch_code.strip() and branch_code.strip() != "ALL":
+        check_arm120_branch_permission(db, company_code or "99", branch_code, user_id)
     params: Dict[str, Any] = {"limit": limit, "offset": offset}
     outer_conditions = ["1=1"]
 
@@ -2741,6 +2752,17 @@ def list_deliveries_and_invoices(
     if department_code and department_code.strip() and department_code.strip() != "ALL":
         outer_conditions.append("(u.department_code = :dep OR u.department_code = '')")
         params["dep"] = department_code.strip()
+
+    if fiscal_year is not None:
+        outer_conditions.append("(CAST(u.doc_date AS INTEGER) / 10000) = :fy")
+        params["fy"] = int(fiscal_year)
+
+    if gl_period and gl_period.strip():
+        gp = gl_period.strip().replace("-", "/").split("/")
+        if len(gp) == 2 and gp[0].isdigit() and gp[1].isdigit() and 1 <= int(gp[0]) <= 12:
+            outer_conditions.append("(CAST(u.doc_date AS INTEGER) / 10000) = :gp_yy AND ((CAST(u.doc_date AS INTEGER) / 100) % 100) = :gp_mm")
+            params["gp_yy"] = int(gp[1][-2:])
+            params["gp_mm"] = int(gp[0])
 
     if status and status.upper() != "ALL":
         st_val = status.upper().strip()
@@ -2782,12 +2804,15 @@ def list_deliveries_and_invoices(
             outer_conditions.append("u.doc_code = :dtype")
             params["dtype"] = doc_type.strip()
 
-    if inv_status and inv_status.upper() != "ALL":
-        ivs = inv_status.upper().strip()
+    eff_inv_status = inv_status if (inv_status and inv_status.upper() != "ALL") else ar_status
+    if eff_inv_status and eff_inv_status.upper() != "ALL":
+        ivs = eff_inv_status.upper().strip()
         if ivs in ("EDITABLE", "OPEN", "UNPAID"):
-            outer_conditions.append("u.can_edit = TRUE")
+            outer_conditions.append("u.status = 'A' AND u.can_edit = TRUE")
         elif ivs in ("PAID", "SETTLED", "LOCKED"):
-            outer_conditions.append("u.can_edit = FALSE")
+            outer_conditions.append("u.status = 'A' AND u.can_edit = FALSE")
+        elif ivs == "CANCELLED":
+            outer_conditions.append("u.status IN ('I', 'C')")
 
     if search and search.strip():
         s = f"%{search.strip()}%"
@@ -2811,12 +2836,12 @@ def list_deliveries_and_invoices(
     WITH om2_docs AS (
         SELECT 
             CASE WHEN BOOL_OR(TRIM(m2."STSOM2") IN ('I', 'C')) THEN 'I' ELSE 'A' END AS status,
-            COALESCE(NULLIF(MAX(TRIM(m2."DCDOM2")), ''), '112') AS doc_code,
+            COALESCE(NULLIF(TRIM(m2."DCDOM2"), ''), '112') AS doc_code,
             CAST(m2."DNOOM2" AS TEXT) AS doc_no,
             MAX(m2."IDTOM2") AS doc_date,
             MAX(m2."IDTOM2") AS due_date,
-            MAX(TRIM(m2."CMPOM2")) AS company_code,
-            MAX(TRIM(m2."BRNOM2")) AS branch_code,
+            TRIM(COALESCE(m2."CMPOM2", '99')) AS company_code,
+            TRIM(COALESCE(m2."BRNOM2", '00')) AS branch_code,
             MAX(TRIM(m2."DEPOM2")) AS department_code,
             MAX(TRIM(m2."CNOOM2")) AS customer_code,
             MAX(COALESCE(m2."RNOOM2", 0)) AS ref_order_no,
@@ -2829,7 +2854,7 @@ def list_deliveries_and_invoices(
             MAX(COALESCE(TRIM(m2."VATOM2"), 'Y')) AS vat_flag
         FROM iszdta."BIKOM2" m2
         WHERE m2."DNOOM2" IS NOT NULL AND COALESCE(m2."RNOOM2", 0) > 0
-        GROUP BY m2."DNOOM2"
+        GROUP BY m2."YAROM2", TRIM(COALESCE(m2."CMPOM2", '99')), TRIM(COALESCE(m2."BRNOM2", '00')), COALESCE(NULLIF(TRIM(m2."DCDOM2"), ''), '112'), m2."DNOOM2"
     ),
     raw_unified AS (
         -- 1. All documents from BIKAM1
@@ -2853,7 +2878,10 @@ def list_deliveries_and_invoices(
             COALESCE(a."BALAM1", 0) AS balance_amount,
             COALESCE(TRIM(a."CYTAM1"), 'THB') AS currency_code,
             COALESCE(a."CRTAM1", 30) AS credit_days,
-            TRIM(COALESCE(a."SERAM1", '')) AS remarks
+            TRIM(COALESCE(a."SERAM1", '')) AS remarks,
+            sv1_b.sv_base AS sv_base,
+            sv1_b.sv_vat AS sv_vat,
+            COALESCE(sv1_b.sv_flag, om2.vat_flag, 'Y') AS vat_flag
         FROM iszdta."BIKAM1" a
         LEFT JOIN om2_docs om2
             ON (om2.doc_no = TRIM(a."DNOAM1") OR LPAD(om2.doc_no, 6, '0') = LPAD(TRIM(a."DNOAM1"), 6, '0'))
@@ -2864,6 +2892,14 @@ def list_deliveries_and_invoices(
             WHERE (CAST(s3."DNOST3" AS TEXT) = TRIM(a."DNOAM1") OR LPAD(CAST(s3."DNOST3" AS TEXT), 6, '0') = LPAD(TRIM(a."DNOAM1"), 6, '0'))
             LIMIT 1
         ) st3 ON true
+        LEFT JOIN LATERAL (
+            SELECT "AT1SV1" AS sv_base, "VAMSV1" AS sv_vat, TRIM(COALESCE("VATSV1", 'Y')) AS sv_flag
+            FROM iszdta."BIKSV1" svx
+            WHERE TRIM(svx."RNOSV1") IN ('406/' || LPAD(TRIM(a."DNOAM1"), 6, '0'), LPAD(TRIM(a."DNOAM1"), 6, '0'))
+              AND TRIM("CMPSV1") = COALESCE(TRIM(a."CMPAM1"), '99')
+            ORDER BY CASE WHEN COALESCE(TRIM(svx."STSSV1"), 'A') != 'I' THEN 0 ELSE 1 END
+            LIMIT 1
+        ) sv1_b ON true
         WHERE a."DNOAM1" IS NOT NULL AND TRIM(a."DNOAM1") != ''
 
         UNION ALL
@@ -2891,12 +2927,16 @@ def list_deliveries_and_invoices(
             ) AS balance_amount,
             'THB' AS currency_code,
             30 AS credit_days,
-            '' AS remarks
+            '' AS remarks,
+            COALESCE(sv_om2.sv_base, om2.before_vat) AS sv_base,
+            COALESCE(sv_om2.sv_vat, CASE WHEN om2.vat_flag = 'Y' THEN ROUND(om2.before_vat * 0.07, 2) ELSE 0 END) AS sv_vat,
+            om2.vat_flag AS vat_flag
         FROM om2_docs om2
         LEFT JOIN LATERAL (
-            SELECT ROUND(COALESCE("AT1SV1", 0) + COALESCE("VAMSV1", 0), 2) AS tot_sv1
+            SELECT "AT1SV1" AS sv_base, "VAMSV1" AS sv_vat,
+                   ROUND(COALESCE("AT1SV1", 0) + COALESCE("VAMSV1", 0), 2) AS tot_sv1
             FROM iszdta."BIKSV1" svx
-            WHERE TRIM(svx."RNOSV1") = '406/' || LPAD(om2.doc_no, 6, '0')
+            WHERE TRIM(svx."RNOSV1") IN ('406/' || LPAD(om2.doc_no, 6, '0'), LPAD(om2.doc_no, 6, '0'))
               AND COALESCE(TRIM(svx."STSSV1"), 'A') != 'I'
             LIMIT 1
         ) sv_om2 ON true
@@ -2986,12 +3026,18 @@ def list_deliveries_and_invoices(
         item["balance_amount"] = bal
         item["paid_amount"] = round(max(0.0, abs(tot) - abs(bal)), 2)
         code = item.get("doc_code") or "175"
-        if code in ("112", "125", "175"):
-            before_vat = round(tot / 1.07, 2)
-            vat_amt = round(tot - before_vat, 2)
-        else:
+        sv_b = item.get("sv_base")
+        sv_v = item.get("sv_vat")
+        v_flg = (item.get("vat_flag") or "Y").strip()
+        if sv_b is not None and sv_v is not None and abs(tot - (float(sv_b) + float(sv_v))) <= 0.05:
+            before_vat = round(float(sv_b), 2)
+            vat_amt = round(float(sv_v), 2)
+        elif v_flg == "N" or code not in ("112", "125", "175"):
             before_vat = tot
             vat_amt = 0.0
+        else:
+            before_vat = round(tot / 1.07, 2)
+            vat_amt = round(tot - before_vat, 2)
         item["before_vat"] = before_vat
         item["vat_amount"] = vat_amt
         item["order_no"] = item.get("ref_order_no")
@@ -3993,21 +4039,32 @@ def cancel_sales_invoice(doc_no: str, req: OrderCancelRequest, db: Session = Dep
     }
 
 
+@router.post("/invoices/{doc_no}/reprint")
+def reprint_invoice_endpoint(
+    doc_no: str,
+    company_code: Optional[str] = Query(None),
+    branch_code: Optional[str] = Query(None),
+    user_id: Optional[str] = Query("OPUSER"),
+    db: Session = Depends(get_db),
+):
+    """AS/400 ARM130 RTN009 (SCRN14 -> ST3PRT -> WRUSPP -> PRTSPP -> RGNSPP): Reprint 112."""
+    return reprint_arm130_invoice(db, doc_no, company_code, branch_code, user_id or "OPUSER")
+
+
 @router.post("/invoices/{doc_no}/mark-printed")
-def mark_invoice_printed(doc_no: str, db: Session = Depends(get_db)):
-    """AS/400 ARR130 (L305 MOVE 'Y' PRTST3): Mark Delivery Note / Tax Invoice as printed."""
+def mark_invoice_printed(
+    doc_no: str,
+    company_code: Optional[str] = Query("99"),
+    branch_code: Optional[str] = Query("00"),
+    user_id: Optional[str] = Query("OPUSER"),
+    db: Session = Depends(get_db),
+):
+    """AS/400 ARR130 (L305 MOVE 'Y' PRTST3) + BIKSPP: Mark Delivery Note / Tax Invoice as printed."""
     clean_dno = "".join(filter(str.isdigit, doc_no)) or "0"
     dno_numeric = int(clean_dno) if clean_dno.isdigit() else 0
     dno_pad = str(dno_numeric).zfill(6)
     if dno_numeric > 0:
-        db.execute(
-            text('UPDATE iszdta."BIKST3" SET "PRTST3" = \'Y\' WHERE TRIM("DCDST3") = \'112\' AND "DNOST3" = :dno'),
-            {"dno": dno_numeric},
-        )
-        db.execute(
-            text('UPDATE iszdta."BIKSV1" SET "PRTSV1" = \'Y\' WHERE TRIM("RNOSV1") = :rno'),
-            {"rno": f"406/{dno_pad}"},
-        )
+        dno_pad = _process_arm130_spool(db, user_id or "OPUSER", company_code or "99", branch_code or "00", dno_numeric, is_reprint=False)
         db.commit()
     return {"success": True, "doc_no": dno_pad, "is_printed": True}
 

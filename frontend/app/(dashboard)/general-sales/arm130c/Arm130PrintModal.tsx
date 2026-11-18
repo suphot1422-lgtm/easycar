@@ -12,6 +12,8 @@ interface Arm130PrintModalProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   docNo: string
+  companyCode?: string
+  branchCode?: string
   companyName: string
   branchName: string
   invoiceDate: string
@@ -22,6 +24,7 @@ interface Arm130PrintModalProps {
   customerEngName: string
   customerAddress1: string
   customerAddress2: string
+  customerRegAddress?: string
   customerTaxId: string
   customerBranchLabel: string
   shipToCode: string
@@ -53,6 +56,8 @@ export function Arm130PrintModal({
   open,
   onOpenChange,
   docNo,
+  companyCode = "99",
+  branchCode = "00",
   companyName,
   branchName,
   invoiceDate,
@@ -63,6 +68,7 @@ export function Arm130PrintModal({
   customerEngName,
   customerAddress1,
   customerAddress2,
+  customerRegAddress = "",
   customerTaxId,
   customerBranchLabel,
   shipToCode,
@@ -94,7 +100,7 @@ export function Arm130PrintModal({
     ? "ต้นฉบับใบกำกับภาษี / ใบส่งสินค้า"
     : "ต้นฉบับใบส่งสินค้า / ใบแจ้งหนี้"
 
-  const nonEmptyMarks = shippingMarks.map((m) => m.trim()).filter(Boolean)
+  const nonEmptyMarks = shippingMarks.slice(0, 9).map((m) => m.trim()).filter(Boolean)
   const totalCartons = items.reduce((acc, it) => {
     if (it.carton_from > 0 && it.carton_to >= it.carton_from) {
       return acc + (it.carton_to - it.carton_from + 1)
@@ -107,7 +113,9 @@ export function Arm130PrintModal({
   const handlePrint = async () => {
     if (docNo && docNo !== "ออกเลขเมื่อบันทึก") {
       try {
-        await fetch(`/api/v1/general-sales/invoices/${encodeURIComponent(docNo)}/mark-printed`, {
+        const qs = new URLSearchParams({ company_code: companyCode, branch_code: branchCode })
+        const endpoint = isPrinted ? "reprint" : "mark-printed"
+        await fetch(`/api/v1/general-sales/invoices/${encodeURIComponent(docNo)}/${endpoint}?${qs.toString()}`, {
           method: "POST",
         })
         onMarkedPrinted()
@@ -115,8 +123,57 @@ export function Arm130PrintModal({
         // ดำเนินการพิมพ์ต่อได้แม้อัปเดตสถานะพิมพ์ไม่สำเร็จ
       }
     }
-    printElement("arm130-print-area", `${docHeading} เลขที่ ${formatDocNo(docNo)}`)
+    printElement("arm130-print-area", `${docHeading} เลขที่ 112-N-${formatDocNo(docNo)}`)
   }
+
+  const normalItems = items.filter((it) => it.product_code.trim() !== "KB-500")
+  const kb500Total = items
+    .filter((it) => it.product_code.trim() === "KB-500")
+    .reduce(
+      (sum, it) =>
+        sum +
+        (it.shipped_qty * it.unit_price + (it.shipped_qty2 || 0) * (it.unit_price2 || 0)) *
+          (1 - (it.discount_pct || 0) / 100),
+      0
+    )
+  const displayItems =
+    kb500Total > 0
+      ? [
+          ...normalItems,
+          {
+            id: "kb-500-sum",
+            order_no: items.find((i) => i.product_code.trim() === "KB-500")?.order_no || 0,
+            seq_no: 0,
+            product_code: "KB-500",
+            product_name: "ส่วนลดการค้าส่งเสริมการขาย",
+            color_code: "",
+            serial_no: "",
+            unit1_name: "รายการ",
+            unit2_name: "",
+            conv_factor: 0,
+            stock_flag: "N",
+            stock_qty1: 0,
+            stock_qty2: 0,
+            warehouse: "MKS",
+            order_qty: 1,
+            order_qty2: 0,
+            max_qty: 1,
+            max_qty2: 0,
+            shipped_qty: 1,
+            shipped_qty2: 0,
+            unit_price: kb500Total,
+            unit_price2: 0,
+            discount_pct: 0,
+            carton_from: 0,
+            carton_to: 0,
+            package_qty: 0,
+            net_weight: 0,
+            gross_weight: 0,
+            line_remark1: "ส่วนลดการค้าส่งเสริมการขาย (รวมยอดตามใบส่งสินค้า)",
+            line_remark2: "",
+          },
+        ]
+      : normalItems
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -164,14 +221,14 @@ export function Arm130PrintModal({
             <div className="flex items-start justify-between border-b-2 border-slate-800 pb-3 mb-3">
               <div>
                 <div className="text-base font-bold text-slate-900">{companyName || "บริษัท ระยองอีซูซุเซลส์ จำกัด"}</div>
-                <div className="text-xs text-slate-700">สาขา: {branchName || "สำนักงานใหญ่"} · แผนก: {departmentCode} {departmentName}</div>
+                <div className="text-xs text-slate-700">ออกโดย {branchName || "สำนักงานใหญ่"} · แผนก {departmentCode} {departmentName}</div>
               </div>
               <div className="text-right">
                 <div className="text-sm font-bold px-3 py-1 border-2 border-slate-800 inline-block">
                   {docHeading}
                 </div>
-                <div className="mt-1 text-[11px] text-slate-600">
-                  {isTaxInvoice ? "เอกสารออกเป็นชุด" : "สำหรับส่งมอบสินค้าอ้างใบคำสั่งซื้อ"}
+                <div className="mt-1 text-[11px] font-mono text-slate-700">
+                  เลขที่ 112-N-{formatDocNo(docNo)} · {isTaxInvoice ? "เอกสารออกเป็นชุด" : "ส่งมอบสินค้าอ้างใบคำสั่งซื้อ"}
                 </div>
               </div>
             </div>
@@ -187,8 +244,13 @@ export function Arm130PrintModal({
                   <div className="text-slate-700">{customerEngName}</div>
                 )}
                 <div>
-                  <span className="font-bold">ที่อยู่:</span> {[customerAddress1, customerAddress2].filter(Boolean).join(" ") || "-"}
+                  <span className="font-bold">ที่อยู่ส่งเอกสาร:</span> {[customerAddress1, customerAddress2].filter(Boolean).join(" ") || "-"}
                 </div>
+                {customerRegAddress && (
+                  <div>
+                    <span className="font-bold">ที่อยู่ตามทะเบียน:</span> {customerRegAddress}
+                  </div>
+                )}
                 <div className="flex flex-wrap gap-4">
                   <span>
                     <span className="font-bold">เลขประจำตัวผู้เสียภาษี:</span>{" "}
@@ -253,7 +315,7 @@ export function Arm130PrintModal({
                 </tr>
               </thead>
               <tbody>
-                {items.map((it, i) => {
+                {displayItems.map((it, i) => {
                   const lineNet =
                     (it.shipped_qty * it.unit_price + (it.shipped_qty2 || 0) * (it.unit_price2 || 0)) *
                     (1 - (it.discount_pct || 0) / 100)
@@ -261,7 +323,7 @@ export function Arm130PrintModal({
                     <tr key={it.id} className="border-b border-slate-300 align-top">
                       <td className="border-r border-slate-300 py-1.5 px-2 text-center font-mono">{i + 1}</td>
                       <td className="border-r border-slate-300 py-1.5 px-2 text-center font-mono">
-                        {it.order_no ? `${formatDocNo(it.order_no)}/${it.seq_no}` : "-"}
+                        {it.order_no ? (it.seq_no > 0 ? `${formatDocNo(it.order_no)}/${it.seq_no}` : formatDocNo(it.order_no)) : "-"}
                       </td>
                       <td className="border-r border-slate-300 py-1.5 px-2">
                         <div className="font-semibold">

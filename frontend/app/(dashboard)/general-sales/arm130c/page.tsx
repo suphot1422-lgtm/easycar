@@ -3,7 +3,6 @@
 import React, { useState, useEffect, useMemo, useCallback } from "react"
 import { useRouter } from "next/navigation"
 import {
-  Search,
   RefreshCw,
   Printer,
   ArrowLeft,
@@ -15,8 +14,8 @@ import {
   Edit3,
   XCircle,
   Check,
-  AlertCircle,
 } from "lucide-react"
+import { useNavigationGuard } from "@/lib/navigation-guard"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
@@ -28,9 +27,10 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
-import { AS400DatePicker } from "@/components/ui/as400-date-picker"
+import { ChassisLookupModal, ChassisLookupItem } from "@/components/lookups/ChassisLookupModal"
 import { cn, formatCurrency, formatDocNo, thaiBahtText } from "@/lib/utils"
 import {
+  CurrencyOption,
   CustomerMasterItem,
   DeliveryLineItem,
   GlJournalLine,
@@ -38,12 +38,16 @@ import {
   LOCKED_INPUT_CLS,
   LookupOption,
   PendingSalesOrder,
+  PendingSalesOrderItem,
   TaxRegisterInfo,
   deriveGlPeriodFromDmy,
   dmyToIsoFilter,
+  formatCustomerHyphen,
   getCurrentMonthStartDmy,
   getTodayDmy,
+  isCompleteOrEmptyDate,
 } from "./types"
+import { Arm130FilterBar } from "./Arm130FilterBar"
 import {
   Arm130CancelDialog,
   Arm130CodeLookupModal,
@@ -56,8 +60,50 @@ import { Arm130PrintModal } from "./Arm130PrintModal"
 
 const PAGE_SIZE = 10
 
+function mapPendingItemToLine(it: PendingSalesOrderItem): DeliveryLineItem {
+  return {
+    id: `${it.order_no}-${it.seq_no}`,
+    order_no: it.order_no,
+    seq_no: it.seq_no,
+    ref_order_date: it.order_date_formatted || "",
+    product_code: it.product_code,
+    product_name: it.product_name,
+    color_code: it.color_code || "",
+    serial_no: it.serial_no || "",
+    unit1_name: it.unit1_name || "ชิ้น",
+    unit2_name: it.unit2_name || "",
+    conv_factor: Number(it.conv_factor) || 0,
+    stock_flag: it.stock_control || it.stock_flag || "N",
+    stock_qty1: Number(it.stock_qty1) || 0,
+    stock_qty2: Number(it.stock_qty2) || 0,
+    warehouse: it.warehouse || "MKS",
+    order_qty: Number(it.order_qty) || 0,
+    order_qty2: Number(it.order_qty2) || 0,
+    max_qty: Number(it.balance_qty) || 0,
+    max_qty2: Number(it.balance_qty2) || 0,
+    shipped_qty: Number(it.balance_qty) || 0,
+    shipped_qty2: Number(it.balance_qty2) || 0,
+    unit_price: Number(it.unit_price) || 0,
+    unit_price2: Number(it.unit_price2) || 0,
+    discount_pct: Number(it.discount_pct) || 0,
+    carton_from: 0,
+    carton_to: 0,
+    package_qty: 0,
+    net_weight: 0,
+    gross_weight: 0,
+    line_remark1: it.line_remark1 || it.note || "",
+    line_remark2: it.line_remark2 || it.note2 || "",
+  }
+}
+
 export default function Arm130SoDeliveryPage() {
   const router = useRouter()
+  const { clearGuard } = useNavigationGuard()
+
+  const handleExitProgram = useCallback(() => {
+    clearGuard()
+    router.push("/general-sales")
+  }, [clearGuard, router])
 
   // สลับโหมดหน้าจอรายการหลักและหน้าจอบันทึกรายละเอียด
   const [screen, setScreen] = useState<"LIST" | "FORM">("LIST")
@@ -68,21 +114,29 @@ export default function Arm130SoDeliveryPage() {
   const [companies, setCompanies] = useState<LookupOption[]>([
     { code: "99", name: "บ.ระยองอีซูซุเซลส์ จก." },
   ])
-  const [branches, setBranches] = useState<LookupOption[]>([
+  const [filterBranches, setFilterBranches] = useState<LookupOption[]>([
+    { code: "00", name: "สำนักงานใหญ่" },
+  ])
+  const [formBranches, setFormBranches] = useState<LookupOption[]>([
     { code: "00", name: "สำนักงานใหญ่" },
   ])
   const [departments, setDepartments] = useState<LookupOption[]>([
     { code: "62", name: "ฝ่ายขายและการตลาด" },
   ])
+  const [accountTypes, setAccountTypes] = useState<LookupOption[]>([])
   const [routes, setRoutes] = useState<LookupOption[]>([])
   const [warehouses, setWarehouses] = useState<LookupOption[]>([
     { code: "MKS", name: "คลังสินค้าหลัก" },
+  ])
+  const [currencies, setCurrencies] = useState<CurrencyOption[]>([
+    { code: "BHT", name: "บาท", rate: 1 },
   ])
   const [customers, setCustomers] = useState<CustomerMasterItem[]>([])
 
   // ตัวกรองหน้าจอที่ 1 (ตารางรายการใบส่งสินค้า)
   const [filterCompany, setFilterCompany] = useState("99")
   const [filterBranch, setFilterBranch] = useState("00")
+  const [filterGlPeriod, setFilterGlPeriod] = useState("")
   const [filterDepartment, setFilterDepartment] = useState("ALL")
   const [filterDocCode, setFilterDocCode] = useState("112")
   const [dateFrom, setDateFrom] = useState<string>(() => getCurrentMonthStartDmy())
@@ -94,8 +148,9 @@ export default function Arm130SoDeliveryPage() {
   const [invoices, setInvoices] = useState<InvoiceRecord[]>([])
   const [totalAmountSum, setTotalAmountSum] = useState(0)
   const [loadingList, setLoadingList] = useState(false)
-  const [listError, setListError] = useState("")
-  const [listSuccess, setListSuccess] = useState("")
+  const [listError, setListError] = useState<string | null>(null)
+  const [listSuccess, setListSuccess] = useState<string | null>(null)
+  const [listErrorFields, setListErrorFields] = useState<Record<string, boolean>>({})
   const [page, setPage] = useState(1)
   const [selectedRowIdx, setSelectedRowIdx] = useState<number>(0)
 
@@ -104,6 +159,7 @@ export default function Arm130SoDeliveryPage() {
   const [branchCode, setBranchCode] = useState("00")
   const [glPeriod, setGlPeriod] = useState(() => deriveGlPeriodFromDmy(getTodayDmy()))
   const [docNoDisplay, setDocNoDisplay] = useState("ออกเลขเมื่อบันทึก")
+  const [quickJumpDocNo, setQuickJumpDocNo] = useState("")
   const [editingDocNo, setEditingDocNo] = useState("")
   const [canEditCurrent, setCanEditCurrent] = useState(false)
   const [canCancelCurrent, setCanCancelCurrent] = useState(false)
@@ -117,12 +173,14 @@ export default function Arm130SoDeliveryPage() {
   const [customerEngName, setCustomerEngName] = useState("")
   const [customerAddress1, setCustomerAddress1] = useState("")
   const [customerAddress2, setCustomerAddress2] = useState("")
+  const [customerRegAddress, setCustomerRegAddress] = useState("")
   const [customerTaxId, setCustomerTaxId] = useState("")
   const [customerBranchLabel, setCustomerBranchLabel] = useState("สำนักงานใหญ่")
 
   const [shipToCustomer, setShipToCustomer] = useState("")
   const [shipToCustomerName, setShipToCustomerName] = useState("")
   const [departmentCode, setDepartmentCode] = useState("62")
+  const [accountTypeNameState, setAccountTypeNameState] = useState("")
   const [deliveryMethod, setDeliveryMethod] = useState("L")
   const [shipFrom, setShipFrom] = useState("")
   const [shipTo, setShipTo] = useState("")
@@ -156,7 +214,9 @@ export default function Arm130SoDeliveryPage() {
 
   // หน้าต่างค้นหาและหน้าต่างยืนยัน
   const [lookupKind, setLookupKind] = useState<CodeLookupKind>(null)
+  const [lookupContext, setLookupContext] = useState<"LIST" | "FORM">("FORM")
   const [lineWhsLookupIndex, setLineWhsLookupIndex] = useState<number | null>(null)
+  const [lineSerialLookupIndex, setLineSerialLookupIndex] = useState<number | null>(null)
   const [pendingSoOpen, setPendingSoOpen] = useState(false)
   const [pendingOrders, setPendingOrders] = useState<PendingSalesOrder[]>([])
   const [loadingPendingSo, setLoadingPendingSo] = useState(false)
@@ -177,9 +237,9 @@ export default function Arm130SoDeliveryPage() {
     setFormError("")
   }, [])
 
-  // โหลดข้อมูลรหัสพื้นฐานและทะเบียนลูกค้า
+  // โหลดรหัสตั้งต้น + ทะเบียนลูกค้า
   useEffect(() => {
-    const loadMasterLookups = async () => {
+    const loadMaster = async () => {
       try {
         const [optRes, custRes] = await Promise.all([
           fetch(`/api/v1/general-sales/lookups/arm110-options?company_code=99`),
@@ -188,27 +248,87 @@ export default function Arm130SoDeliveryPage() {
         if (optRes.ok) {
           const data = await optRes.json()
           if (Array.isArray(data.companies) && data.companies.length > 0) setCompanies(data.companies)
-          if (Array.isArray(data.branches) && data.branches.length > 0) setBranches(data.branches)
+          if (Array.isArray(data.branches) && data.branches.length > 0) {
+            setFilterBranches(data.branches)
+            setFormBranches(data.branches)
+          }
           if (Array.isArray(data.departments) && data.departments.length > 0) setDepartments(data.departments)
+          if (Array.isArray(data.account_types)) setAccountTypes(data.account_types)
           if (Array.isArray(data.routes)) setRoutes(data.routes)
           if (Array.isArray(data.warehouses) && data.warehouses.length > 0) setWarehouses(data.warehouses)
+          if (Array.isArray(data.currencies) && data.currencies.length > 0) setCurrencies(data.currencies)
         }
         if (custRes.ok) {
           const cData = await custRes.json()
-          const arr = Array.isArray(cData) ? cData : cData.items || []
-          setCustomers(arr)
+          setCustomers(Array.isArray(cData) ? cData : cData.items || [])
         }
       } catch {
-        // ใช้ค่าพื้นฐานกรณีเครือข่ายขัดข้องชั่วคราว
+        // คงค่าเริ่มต้นกรณีเครือข่ายขัดข้องชั่วคราว
       }
     }
-    loadMasterLookups()
+    loadMaster()
   }, [])
 
-  // ดึงรายการใบส่งสินค้าอ้างใบคำสั่งซื้อ (รหัสเอกสาร 112)
+  // โหลดสาขาตามบริษัทที่เลือกในหน้าตัวกรอง + ตรวจสิทธิ์สาขา (BIKSBN)
+  useEffect(() => {
+    const cmp = filterCompany === "ALL" ? "99" : filterCompany
+    fetch(`/api/v1/general-sales/lookups/arm110-options?company_code=${encodeURIComponent(cmp)}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (d && Array.isArray(d.branches)) setFilterBranches(d.branches)
+      })
+      .catch(() => {})
+
+    if (filterCompany !== "ALL" && filterBranch !== "ALL") {
+      fetch(`/api/v1/general-sales/check-branch-access?company_code=${encodeURIComponent(filterCompany)}&branch_code=${encodeURIComponent(filterBranch)}&user_id=OPUSER`)
+        .then(async (res) => {
+          if (!res.ok) {
+            const err = await res.json().catch(() => ({}))
+            setListErrorFields((p) => ({ ...p, branch: true }))
+            setListError(err.detail || "ไม่พบสิทธิ์การใช้งานสาขานี้")
+          } else {
+            setListErrorFields((p) => ({ ...p, branch: false }))
+          }
+        })
+        .catch(() => {})
+    }
+  }, [filterCompany, filterBranch])
+
+  // โหลดสาขาตามบริษัทที่เลือกในฟอร์ม + ตรวจสิทธิ์สาขา (BIKSBN)
+  useEffect(() => {
+    fetch(`/api/v1/general-sales/lookups/arm110-options?company_code=${encodeURIComponent(companyCode)}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (d && Array.isArray(d.branches)) setFormBranches(d.branches)
+      })
+      .catch(() => {})
+
+    if (screen === "FORM") {
+      fetch(`/api/v1/general-sales/check-branch-access?company_code=${encodeURIComponent(companyCode)}&branch_code=${encodeURIComponent(branchCode)}&user_id=OPUSER`)
+        .then(async (res) => {
+          if (!res.ok) {
+            const err = await res.json().catch(() => ({}))
+            setErrorFields((p) => ({ ...p, branchCode: true }))
+            setFormError(err.detail || "ไม่พบสิทธิ์การใช้งานสาขานี้")
+          } else {
+            setErrorFields((p) => ({ ...p, branchCode: false }))
+          }
+        })
+        .catch(() => {})
+    }
+  }, [companyCode, branchCode, screen])
+
   const fetchInvoices = useCallback(async () => {
+    if (!isCompleteOrEmptyDate(dateFrom) || !isCompleteOrEmptyDate(dateTo)) return
+    const gpTrim = filterGlPeriod.trim()
+    if (gpTrim && !/^(0[1-9]|1[0-2])\/\d{2}$/.test(gpTrim)) {
+      setListErrorFields({ glPeriod: true })
+      setListError("รูปแบบงวดบัญชีต้องเป็น ดด/ปป เช่น 11/26")
+      return
+    }
     setLoadingList(true)
-    setListError("")
+    setListError(null)
+    setListErrorFields((p) => ({ ...p, glPeriod: false }))
     try {
       const qs = new URLSearchParams({
         doc_type: filterDocCode || "112",
@@ -219,10 +339,13 @@ export default function Arm130SoDeliveryPage() {
       if (filterCompany && filterCompany !== "ALL") qs.set("company_code", filterCompany)
       if (filterBranch && filterBranch !== "ALL") qs.set("branch_code", filterBranch)
       if (filterDepartment && filterDepartment !== "ALL") qs.set("department_code", filterDepartment)
+      if (gpTrim) qs.set("gl_period", gpTrim)
       if (statusFilter !== "ALL") qs.set("status", statusFilter)
-      if (arStatusFilter !== "ALL") qs.set("ar_status", arStatusFilter)
+      if (arStatusFilter !== "ALL") {
+        qs.set("ar_status", arStatusFilter)
+        qs.set("inv_status", arStatusFilter)
+      }
       if (searchQuery.trim()) qs.set("search", searchQuery.trim())
-
       const isoFrom = dmyToIsoFilter(dateFrom)
       const isoTo = dmyToIsoFilter(dateTo)
       if (isoFrom) qs.set("date_from", isoFrom)
@@ -248,6 +371,7 @@ export default function Arm130SoDeliveryPage() {
     filterCompany,
     filterBranch,
     filterDepartment,
+    filterGlPeriod,
     statusFilter,
     arStatusFilter,
     searchQuery,
@@ -259,27 +383,23 @@ export default function Arm130SoDeliveryPage() {
     fetchInvoices()
   }, [fetchInvoices])
 
-  // ดึงเลขที่เอกสารตัวอย่างถัดไปจากตารางคุมเลขตามเดือนของวันที่เอกสาร
-  const refreshPreviewDocNo = useCallback(
-    async (cmp: string, brn: string, dmy: string) => {
-      try {
-        const qs = new URLSearchParams({
-          company_code: cmp || "99",
-          branch_code: brn || "00",
-          doc_code: "112",
-          doc_date: dmy || getTodayDmy(),
-        })
-        const res = await fetch(`/api/v1/general-sales/next-doc-no?${qs.toString()}`)
-        if (res.ok) {
-          const d = await res.json()
-          if (d.next_doc_no_6digit) setDocNoDisplay(d.next_doc_no_6digit)
-        }
-      } catch {
-        setDocNoDisplay("ออกเลขเมื่อบันทึก")
+  const refreshPreviewDocNo = useCallback(async (cmp: string, brn: string, dmy: string) => {
+    try {
+      const qs = new URLSearchParams({
+        company_code: cmp || "99",
+        branch_code: brn || "00",
+        doc_code: "112",
+        doc_date: dmy || getTodayDmy(),
+      })
+      const res = await fetch(`/api/v1/general-sales/next-doc-no?${qs.toString()}`)
+      if (res.ok) {
+        const d = await res.json()
+        if (d.next_doc_no_6digit) setDocNoDisplay(d.next_doc_no_6digit)
       }
-    },
-    []
-  )
+    } catch {
+      setDocNoDisplay("ออกเลขเมื่อบันทึก")
+    }
+  }, [])
 
   const openPendingSoModal = useCallback(async () => {
     setPendingSoOpen(true)
@@ -301,11 +421,36 @@ export default function Arm130SoDeliveryPage() {
     }
   }, [companyCode, branchCode, customerCode])
 
+  const handleGlPeriodBlur = useCallback(() => {
+    const gp = glPeriod.trim()
+    if (!gp || !/^(0[1-9]|1[0-2])\/\d{2}$/.test(gp)) {
+      setErrorFields((p) => ({ ...p, glPeriod: true }))
+      setFormError("งวดบัญชีต้องอยู่ในรูปแบบ ดด/ปป (เช่น 11/26)")
+      return
+    }
+    const exp = deriveGlPeriodFromDmy(invoiceDate)
+    if (gp !== exp) {
+      setErrorFields((p) => ({ ...p, glPeriod: true, invoiceDate: true }))
+      setFormError(`งวดบัญชี (${gp}) ต้องตรงกับเดือนและปีของวันที่ใบส่งสินค้า (${invoiceDate})`)
+    }
+  }, [glPeriod, invoiceDate])
+
   const applyCustomerProfile = useCallback(
-    (code: string) => {
-      const clean = code.trim()
-      const found = customers.find((c) => c.customer_code === clean)
+    async (code: string) => {
+      const clean = code.replace(/-/g, "").trim()
+      if (!clean) return
+      let found = customers.find((c) => c.customer_code.replace(/-/g, "") === clean)
+      if (!found) {
+        try {
+          const r = await fetch(`/api/v1/general-sales/lookups/customers?search=${encodeURIComponent(clean)}&limit=10`)
+          if (r.ok) {
+            const list: CustomerMasterItem[] = await r.json()
+            found = list.find((c) => c.customer_code.replace(/-/g, "") === clean)
+          }
+        } catch {}
+      }
       if (found) {
+        clearFieldError("customerCode")
         setCustomerCode(found.customer_code)
         setCustomerName(found.customer_name || "")
         setCustomerEngName(found.eng_name || "")
@@ -316,68 +461,173 @@ export default function Arm130SoDeliveryPage() {
           setShipToCustomer(found.customer_code)
           setShipToCustomerName(found.customer_name || "")
         }
+      } else {
+        setCustomerName("")
+        setCustomerEngName("")
+        setCustomerAddress1("")
+        setCustomerAddress2("")
+        setErrorFields((p) => ({ ...p, customerCode: true }))
+        setFormError(`ไม่พบรหัสลูกค้า ${code.trim()} ในระบบทะเบียนลูกหนี้`)
       }
     },
-    [customers, shipToCustomer]
+    [clearFieldError, customers, shipToCustomer]
+  )
+
+  const handleDepartmentBlur = useCallback(() => {
+    const dep = departmentCode.trim()
+    if (!dep || (departments.length > 0 && !departments.some((d) => d.code === dep))) {
+      setErrorFields((p) => ({ ...p, departmentCode: true }))
+      setFormError(`ไม่พบรหัสแผนก ${dep || "-"} ในระบบ`)
+    }
+  }, [departmentCode, departments])
+
+  const handleShipToCustomerBlur = useCallback(() => {
+    const clean = shipToCustomer.replace(/-/g, "").trim()
+    if (!clean) {
+      setShipToCustomerName("")
+      return
+    }
+    const found = customers.find((c) => c.customer_code.replace(/-/g, "") === clean)
+    if (found) {
+      clearFieldError("shipToCustomer")
+      setShipToCustomer(found.customer_code)
+      setShipToCustomerName(found.customer_name || "")
+    } else {
+      setShipToCustomerName("")
+      setErrorFields((p) => ({ ...p, shipToCustomer: true }))
+      setFormError(`ไม่พบรหัสลูกค้าสถานที่ส่งมอบ ${shipToCustomer.trim()} ในระบบ`)
+    }
+  }, [clearFieldError, customers, shipToCustomer])
+
+  const handleRouteBlur = useCallback(
+    (field: "shipFrom" | "shipTo", code: string) => {
+      const c = code.trim().toUpperCase()
+      if (!c) return
+      if (routes.length > 0 && !routes.some((r) => r.code === c)) {
+        setErrorFields((p) => ({ ...p, [field]: true }))
+        setFormError(
+          field === "shipFrom"
+            ? `ไม่พบรหัสต้นทางจัดส่ง ${c} ในระบบ`
+            : `ไม่พบรหัสปลายทางจัดส่ง ${c} ในระบบ`
+        )
+      }
+    },
+    [routes]
+  )
+
+  const handleNormalizeQtyBlur = useCallback((idx: number) => {
+    setItems((prev) =>
+      prev.map((it, i) => {
+        if (i !== idx || it.conv_factor <= 1) return it
+        const q2 = Math.max(0, Math.round(Number(it.shipped_qty2) || 0))
+        const q1 = Math.max(0, Math.round(Number(it.shipped_qty) || 0))
+        if (q2 < it.conv_factor) return it
+        return {
+          ...it,
+          shipped_qty: q1 + Math.floor(q2 / it.conv_factor),
+          shipped_qty2: q2 % it.conv_factor,
+        }
+      })
+    )
+  }, [])
+
+  const handleWarehouseBlur = useCallback(
+    async (idx: number, whs: string) => {
+      const cleanWhs = (whs || "").trim().toUpperCase()
+      if (!cleanWhs || (warehouses.length > 0 && !warehouses.some((w) => w.code === cleanWhs))) {
+        setFormError(`รายการที่ ${idx + 1}: ไม่พบรหัสคลังสินค้า ${cleanWhs || "-"} ในระบบ`)
+        return
+      }
+      const line = items[idx]
+      if (!line) return
+      setItems((prev) => prev.map((it, i) => (i === idx ? { ...it, warehouse: cleanWhs } : it)))
+      try {
+        const qs = new URLSearchParams({
+          company_code: companyCode || "99",
+          warehouse: cleanWhs,
+          q: line.product_code,
+          limit: "20",
+        })
+        const res = await fetch(`/api/v1/general-sales/arm140/lookups/product-stock?${qs.toString()}`)
+        if (res.ok) {
+          const data = await res.json()
+          const recs: Array<{ itn: string; stk: string; qt1: number; qt2: number }> = data.records || []
+          const match = recs.find((r) => r.itn === line.product_code)
+          setItems((prev) =>
+            prev.map((it, i) =>
+              i === idx
+                ? {
+                    ...it,
+                    warehouse: cleanWhs,
+                    stock_flag: match ? match.stk || it.stock_flag : it.stock_flag,
+                    stock_qty1: match ? Number(match.qt1) || 0 : 0,
+                    stock_qty2: match ? Number(match.qt2) || 0 : 0,
+                  }
+                : it
+            )
+          )
+        }
+      } catch {
+        // คงค่าเดิมเมื่อเครือข่ายขัดข้อง
+      }
+    },
+    [companyCode, items, warehouses]
+  )
+
+  const applySoHeader = useCallback(
+    (so: PendingSalesOrder) => {
+      setCustomerCode(so.customer_code)
+      setCustomerName(so.customer_name)
+      const prof = customers.find((c) => c.customer_code === so.customer_code)
+      setCustomerEngName(so.customer_eng_name || prof?.eng_name || "")
+      setCustomerAddress1(so.address1 || prof?.address1 || "")
+      setCustomerAddress2(so.address2 || prof?.address2 || "")
+      setShipToCustomer(so.ship_to_customer || so.customer_code)
+      setShipToCustomerName(so.customer_name)
+      setDepartmentCode(so.department_code || "62")
+      setDeliveryMethod(so.delivery_method || "L")
+      if (so.etd_date_formatted) setShipDate(so.etd_date_formatted)
+      if (so.ship_to_code || so.route_code) setShipTo(so.ship_to_code || so.route_code || "")
+      setCreditDays(Number(so.credit_days) || 30)
+      setCurrencyCode(so.currency_code || "BHT")
+      setExchangeRate(Number(so.exchange_rate) || 1.0)
+      setVatStatus(so.vat_flag === "N" ? "N" : "Y")
+      if ((so.remark1 || so.note) && !remark1) setRemark1(so.remark1 || so.note || "")
+      if ((so.remark2 || so.note2) && !remark2) setRemark2(so.remark2 || so.note2 || "")
+      if ((so.remark3 || so.note3) && !remark3) setRemark3(so.remark3 || so.note3 || "")
+    },
+    [customers, remark1, remark2, remark3]
   )
 
   const handleSelectPendingOrder = useCallback(
     (so: PendingSalesOrder) => {
       clearFieldError("customerCode")
       clearFieldError("items")
-      setCustomerCode(so.customer_code)
-      setCustomerName(so.customer_name)
-      const prof = customers.find((c) => c.customer_code === so.customer_code)
-      setCustomerEngName(prof?.eng_name || "")
-      setCustomerAddress1(prof?.address1 || "")
-      setCustomerAddress2(prof?.address2 || "")
-      setShipToCustomer(so.customer_code)
-      setShipToCustomerName(so.customer_name)
-      setDepartmentCode(so.department_code || "62")
-      setDeliveryMethod(so.delivery_method || "L")
-      if (so.route_code) setShipTo(so.route_code)
-      setCreditDays(Number(so.credit_days) || 30)
-      setCurrencyCode(so.currency_code || "BHT")
-      setExchangeRate(Number(so.exchange_rate) || 1.0)
-      setVatStatus(so.vat_flag === "N" ? "N" : "Y")
-      if (so.note && !remark1) setRemark1(so.note)
-      if (so.note2 && !remark2) setRemark2(so.note2)
-      if (so.note3 && !remark3) setRemark3(so.note3)
-
-      const mapped: DeliveryLineItem[] = so.items.map((it) => ({
-        id: `${it.order_no}-${it.seq_no}`,
-        order_no: it.order_no,
-        seq_no: it.seq_no,
-        product_code: it.product_code,
-        product_name: it.product_name,
-        color_code: it.color_code || "",
-        serial_no: it.serial_no || "",
-        unit1_name: it.unit1_name || "ชิ้น",
-        unit2_name: it.unit2_name || "",
-        conv_factor: Number(it.conv_factor) || 0,
-        stock_flag: it.stock_flag || "N",
-        stock_qty1: Number(it.stock_qty1) || 0,
-        warehouse: it.warehouse || "MKS",
-        order_qty: Number(it.order_qty) || 0,
-        max_qty: Number(it.balance_qty) || 0,
-        max_qty2: Number(it.balance_qty2) || 0,
-        shipped_qty: Number(it.balance_qty) || 0,
-        shipped_qty2: Number(it.balance_qty2) || 0,
-        unit_price: Number(it.unit_price) || 0,
-        unit_price2: Number(it.unit_price2) || 0,
-        discount_pct: Number(it.discount_pct) || 0,
-        carton_from: 0,
-        carton_to: 0,
-        package_qty: 0,
-        net_weight: 0,
-        gross_weight: 0,
-        line_remark1: it.note || "",
-        line_remark2: it.note2 || "",
-      }))
-      setItems(mapped)
+      applySoHeader(so)
+      setItems(so.items.map(mapPendingItemToLine))
       setVatOverride(null)
     },
-    [clearFieldError, customers, remark1, remark2, remark3]
+    [applySoHeader, clearFieldError]
+  )
+
+  const handleSelectPendingOrderItem = useCallback(
+    (so: PendingSalesOrder, it: PendingSalesOrderItem) => {
+      if (items.length > 0 && customerCode.trim() && customerCode.trim() !== so.customer_code.trim()) {
+        setErrorFields((p) => ({ ...p, items: true }))
+        setFormError("ไม่สามารถรวมใบคำสั่งซื้อของคนละรหัสลูกค้าในใบส่งสินค้าใบเดียวกันได้")
+        return
+      }
+      clearFieldError("customerCode")
+      clearFieldError("items")
+      if (!customerCode.trim() || items.length === 0) applySoHeader(so)
+      const newLine = mapPendingItemToLine(it)
+      setItems((prev) => {
+        if (prev.some((x) => x.order_no === newLine.order_no && x.seq_no === newLine.seq_no)) return prev
+        return [...prev, newLine]
+      })
+      setVatOverride(null)
+    },
+    [applySoHeader, clearFieldError, customerCode, items.length]
   )
 
   const handleStartCreate = useCallback(() => {
@@ -394,6 +644,7 @@ export default function Arm130SoDeliveryPage() {
     setShipDate(today)
     setGlPeriod(deriveGlPeriodFromDmy(today))
     setEditingDocNo("")
+    setQuickJumpDocNo("")
     setCanEditCurrent(false)
     setCanCancelCurrent(false)
     setCurrentRecordForCancel(null)
@@ -403,11 +654,13 @@ export default function Arm130SoDeliveryPage() {
     setCustomerEngName("")
     setCustomerAddress1("")
     setCustomerAddress2("")
+    setCustomerRegAddress("")
     setCustomerTaxId("")
     setCustomerBranchLabel("สำนักงานใหญ่")
     setShipToCustomer("")
     setShipToCustomerName("")
     setDepartmentCode(filterDepartment !== "ALL" ? filterDepartment : "62")
+    setAccountTypeNameState("")
     setDeliveryMethod("L")
     setShipFrom("")
     setShipTo("")
@@ -433,23 +686,32 @@ export default function Arm130SoDeliveryPage() {
     refreshPreviewDocNo(cmp, brn, today)
     setScreen("FORM")
   }, [filterCompany, filterBranch, filterDepartment, refreshPreviewDocNo])
+
   const handleOpenDocument = useCallback(
-    async (docNo: string, mode: "VIEW" | "EDIT", autoPrint = false) => {
-      setListError("")
-      setFormError("")
+    async (docNo: string, mode: "VIEW" | "EDIT", autoPrint = false, fromDetailJump = false) => {
+      const cleanDoc = (docNo || "").trim()
+      if (!cleanDoc) return
+      if (!fromDetailJump) {
+        setListError(null)
+        setFormError("")
+      } else {
+        setFormError("")
+      }
       setErrorFields({})
       try {
-        const res = await fetch(`/api/v1/general-sales/invoices/${encodeURIComponent(docNo)}`)
+        const res = await fetch(`/api/v1/general-sales/invoices/${encodeURIComponent(cleanDoc)}`)
         if (!res.ok) {
           const err = await res.json().catch(() => ({}))
-          throw new Error(err.detail || `ไม่พบข้อมูลใบส่งสินค้าเลขที่ ${docNo}`)
+          throw new Error(err.detail || `ไม่พบข้อมูลใบส่งสินค้าเลขที่ ${cleanDoc}`)
         }
         const d = await res.json()
         const h = d.header || {}
         const packList: Array<Record<string, unknown>> = Array.isArray(d.packing) ? d.packing : []
 
-        setEditingDocNo(String(h.DNOAM1 || docNo))
-        setDocNoDisplay(formatDocNo(h.DNOAM1 || docNo))
+        const formattedDoc = formatDocNo(h.DNOAM1 || cleanDoc)
+        setEditingDocNo(String(h.DNOAM1 || cleanDoc))
+        setDocNoDisplay(formattedDoc)
+        setQuickJumpDocNo(formattedDoc)
         setCompanyCode(String(h.CMPAM1 || "99"))
         setBranchCode(String(h.BRNAM1 || "00"))
         const invDt = String(h.doc_date_formatted || getTodayDmy())
@@ -462,12 +724,14 @@ export default function Arm130SoDeliveryPage() {
         setCustomerEngName(String(h.customer_eng_name || ""))
         setCustomerAddress1(String(h.customer_address1 || ""))
         setCustomerAddress2(String(h.customer_address2 || ""))
+        setCustomerRegAddress(String(h.customer_reg_address || ""))
         setCustomerTaxId(String(h.customer_tax_id || ""))
         setCustomerBranchLabel(String(h.customer_branch_label || "สำนักงานใหญ่"))
 
         setShipToCustomer(String(h.ship_to_customer || h.CNOAM1 || ""))
         setShipToCustomerName(String(h.ship_to_customer_name || h.customer_name || ""))
         setDepartmentCode(String(h.DEPAM1 || "62"))
+        setAccountTypeNameState(String(h.account_type_name || ""))
         setDeliveryMethod(String(h.delivery_method || "L"))
         setShipFrom(String(h.ship_from || ""))
         setShipTo(String(h.ship_to || ""))
@@ -502,6 +766,7 @@ export default function Arm130SoDeliveryPage() {
               id: `${it.ref_order_no || 0}-${seqVal}-${idx}`,
               order_no: Number(it.ref_order_no || h.ORDAM1 || 0),
               seq_no: Number(it.ref_order_seq || seqVal),
+              ref_order_date: String(it.ref_order_date_formatted || ""),
               product_code: String(it.product_code || ""),
               product_name: String(it.product_name || ""),
               color_code: String(it.color_code || ""),
@@ -509,10 +774,12 @@ export default function Arm130SoDeliveryPage() {
               unit1_name: String(it.unit1_name || "ชิ้น"),
               unit2_name: String(it.unit2_name || ""),
               conv_factor: Number(it.conv_factor || 0),
-              stock_flag: "N",
-              stock_qty1: 0,
+              stock_flag: String(it.stock_control || "N"),
+              stock_qty1: Number(it.stock_qty1 || 0),
+              stock_qty2: Number(it.stock_qty2 || 0),
               warehouse: String(it.warehouse || "MKS"),
-              order_qty: Number(it.shipped_qty || 0),
+              order_qty: Number(it.order_qty ?? it.shipped_qty ?? 0),
+              order_qty2: Number(it.order_qty2 ?? it.shipped_qty2 ?? 0),
               max_qty: Number(it.max_editable_qty1 ?? it.shipped_qty ?? 0),
               max_qty2: Number(it.max_editable_qty2 ?? it.shipped_qty2 ?? 0),
               shipped_qty: Number(it.shipped_qty || 0),
@@ -542,7 +809,7 @@ export default function Arm130SoDeliveryPage() {
           status: String(h.status || "A"),
           doc_code: "112",
           doc_name: "ใบส่งสินค้า",
-          doc_no: String(h.DNOAM1 || docNo),
+          doc_no: String(h.DNOAM1 || cleanDoc),
           doc_date: Number(h.IDTAM1 || 0),
           doc_date_formatted: invDt,
           due_date: Number(h.DDTAM1 || 0),
@@ -568,11 +835,27 @@ export default function Arm130SoDeliveryPage() {
         setScreen("FORM")
         if (autoPrint) setPrintOpen(true)
       } catch (e: unknown) {
-        setListError(e instanceof Error ? e.message : "ไม่สามารถเปิดเอกสารได้")
+        const msg = e instanceof Error ? e.message : "ไม่สามารถเปิดเอกสารได้"
+        if (fromDetailJump) {
+          setErrorFields({ jumpDocNo: true })
+          setFormError(msg)
+        } else {
+          setListError(msg)
+        }
       }
     },
     []
   )
+
+  const handleQuickJumpSubmit = useCallback(() => {
+    const q = quickJumpDocNo.trim()
+    if (!q) {
+      setErrorFields({ jumpDocNo: true })
+      setFormError("กรุณาระบุเลขที่ใบส่งสินค้าที่ต้องการเรียกดู")
+      return
+    }
+    handleOpenDocument(q, "VIEW", false, true)
+  }, [handleOpenDocument, quickJumpDocNo])
 
   const subtotal = useMemo(() => {
     const sum = items.reduce((acc, it) => {
@@ -595,6 +878,7 @@ export default function Arm130SoDeliveryPage() {
     () => Math.round((subtotal + computedVat) * 100) / 100,
     [subtotal, computedVat]
   )
+
   const handleSaveDocument = useCallback(async () => {
     const errs: Record<string, boolean> = {}
     if (!invoiceDate.trim()) errs.invoiceDate = true
@@ -605,13 +889,9 @@ export default function Arm130SoDeliveryPage() {
 
     if (Object.keys(errs).length > 0) {
       setErrorFields(errs)
-      if (errs.customerCode) {
-        setFormError("กรุณาระบุรหัสลูกค้าก่อนบันทึกเอกสาร")
-      } else if (errs.items) {
-        setFormError("กรุณาเลือกรายการสินค้าจากใบคำสั่งซื้อค้างส่งอย่างน้อย 1 รายการ")
-      } else {
-        setFormError("กรุณากรอกข้อมูลที่มีเครื่องหมาย * ให้ครบถ้วน")
-      }
+      if (errs.customerCode) setFormError("กรุณาระบุรหัสลูกค้าก่อนบันทึกเอกสาร")
+      else if (errs.items) setFormError("กรุณาเลือกรายการสินค้าจากใบคำสั่งซื้อค้างส่งอย่างน้อย 1 รายการ")
+      else setFormError("กรุณากรอกข้อมูลที่มีเครื่องหมาย * ให้ครบถ้วน")
       return
     }
 
@@ -624,18 +904,37 @@ export default function Arm130SoDeliveryPage() {
 
     for (let i = 0; i < items.length; i++) {
       const ln = items[i]
+      const cvt = ln.conv_factor > 1 ? ln.conv_factor : 1
+      const shipBase = ln.conv_factor > 1 ? (ln.shipped_qty || 0) * cvt + (ln.shipped_qty2 || 0) : ln.shipped_qty || 0
+      const maxBase = ln.conv_factor > 1 ? (ln.max_qty || 0) * cvt + (ln.max_qty2 || 0) : ln.max_qty || 0
+      const stkBase = ln.conv_factor > 1 ? (ln.stock_qty1 || 0) * cvt + (ln.stock_qty2 || 0) : ln.stock_qty1 || 0
+
       if ((ln.shipped_qty || 0) <= 0 && (ln.shipped_qty2 || 0) <= 0) {
         setErrorFields({ items: true })
         setActiveTab("ITEMS")
         setFormError(`รายการที่ ${i + 1} (${ln.product_code}): จำนวนจัดส่งต้องมากกว่า 0`)
         return
       }
-      if (ln.max_qty > 0 && ln.shipped_qty > ln.max_qty) {
+      if (maxBase > 0 && shipBase > maxBase) {
         setErrorFields({ items: true })
         setActiveTab("ITEMS")
         setFormError(
-          `รายการที่ ${i + 1} (${ln.product_code}): จำนวนส่ง (${ln.shipped_qty}) เกินยอดค้างส่งในใบคำสั่งซื้อ (${ln.max_qty})`
+          `รายการที่ ${i + 1} (${ln.product_code}): จำนวนส่ง (${ln.shipped_qty}) เกินยอดค้างส่งในใบสั่งขาย (${ln.max_qty})`
         )
+        return
+      }
+      if (ln.stock_flag === "Y" && formMode === "CREATE" && shipBase > stkBase) {
+        setErrorFields({ items: true })
+        setActiveTab("ITEMS")
+        setFormError(
+          `รายการที่ ${i + 1} (${ln.product_code}): ยอดคงเหลือในคลัง ${ln.warehouse} (${ln.stock_qty1}) มีไม่เพียงพอจ่าย`
+        )
+        return
+      }
+      if (!ln.warehouse.trim()) {
+        setErrorFields({ items: true })
+        setActiveTab("ITEMS")
+        setFormError(`รายการที่ ${i + 1} (${ln.product_code}): กรุณาระบุคลังจ่ายสินค้า`)
         return
       }
       if ((ln.carton_from > 0 || ln.carton_to > 0) && ln.carton_to < ln.carton_from) {
@@ -717,9 +1016,7 @@ export default function Arm130SoDeliveryPage() {
         body: JSON.stringify(payload),
       })
       const data = await res.json().catch(() => ({}))
-      if (!res.ok) {
-        throw new Error(data.detail || "ไม่สามารถบันทึกข้อมูลใบส่งสินค้าได้")
-      }
+      if (!res.ok) throw new Error(data.detail || "ไม่สามารถบันทึกข้อมูลใบส่งสินค้าได้")
 
       setListSuccess(data.message || `บันทึกใบส่งสินค้าเลขที่ ${data.doc_no} สำเร็จเรียบร้อย`)
       await fetchInvoices()
@@ -782,9 +1079,7 @@ export default function Arm130SoDeliveryPage() {
           }
         )
         const data = await res.json().catch(() => ({}))
-        if (!res.ok) {
-          throw new Error(data.detail || "ไม่สามารถยกเลิกเอกสารได้")
-        }
+        if (!res.ok) throw new Error(data.detail || "ไม่สามารถยกเลิกเอกสารได้")
         setCancelTarget(null)
         setListSuccess(data.message || `ยกเลิกใบส่งสินค้าเลขที่ ${cancelTarget.doc_no} เรียบร้อยแล้ว`)
         setScreen("LIST")
@@ -797,33 +1092,84 @@ export default function Arm130SoDeliveryPage() {
     },
     [cancelTarget, fetchInvoices]
   )
-  // คีย์ลัดมาตรฐานครบถ้วน
+
+  const totalPages = Math.max(1, Math.ceil(invoices.length / PAGE_SIZE))
+  const paginatedInvoices = useMemo(
+    () => invoices.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE),
+    [invoices, page]
+  )
+  const selectedInvoiceRow = paginatedInvoices[selectedRowIdx] || paginatedInvoices[0] || null
+
+  const handleShowAllDates = () => {
+    setDateFrom("")
+    setDateTo("")
+    setFilterGlPeriod("")
+  }
+
+  const handleResetDefaults = () => {
+    setFilterCompany("99")
+    setFilterBranch("00")
+    setFilterGlPeriod("")
+    setFilterDepartment("ALL")
+    setDateFrom(getCurrentMonthStartDmy())
+    setDateTo(getTodayDmy())
+    setStatusFilter("ALL")
+    setArStatusFilter("ALL")
+    setSearchQuery("")
+    setListError(null)
+    setListSuccess(null)
+    setListErrorFields({})
+  }
+
+  // คีย์ลัดมาตรฐาน AS/400 (F1, F2, F3, F4, F5, F12) + ตัวช่วยเสริม
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (lookupKind || pendingSoOpen || Boolean(cancelTarget) || printOpen) return
+      if (lookupKind || pendingSoOpen || lineSerialLookupIndex !== null || Boolean(cancelTarget) || printOpen) {
+        return
+      }
       if (e.key === "F3") {
         e.preventDefault()
-        if (screen === "FORM") setScreen("LIST")
-        else router.push("/")
-      } else if (e.key === "F5" && screen === "LIST") {
-        e.preventDefault()
-        fetchInvoices()
-      } else if (e.key === "F6" && screen === "LIST") {
-        e.preventDefault()
-        handleStartCreate()
-      } else if (e.key === "F4" && screen === "FORM" && !isReadOnly) {
-        e.preventDefault()
-        openPendingSoModal()
-      } else if (e.key === "F9" && screen === "FORM" && !isReadOnly && !saving) {
-        e.preventDefault()
-        handleSaveDocument()
-      } else if (e.key === "F12" && screen === "FORM") {
-        e.preventDefault()
-        setScreen("LIST")
-      } else if (e.key === "F21" && screen === "FORM" && canCancelCurrent && currentRecordForCancel) {
-        e.preventDefault()
-        setCancelError("")
-        setCancelTarget(currentRecordForCancel)
+        handleExitProgram()
+      } else if (screen === "LIST") {
+        if (e.key === "F1" || e.key === "F6") {
+          e.preventDefault()
+          handleStartCreate()
+        } else if (e.key === "F2" && selectedInvoiceRow) {
+          e.preventDefault()
+          handleOpenDocument(selectedInvoiceRow.doc_no, "VIEW", true)
+        } else if (e.key === "F4" && selectedInvoiceRow && selectedInvoiceRow.can_cancel) {
+          e.preventDefault()
+          setCancelError("")
+          setCancelTarget(selectedInvoiceRow)
+        } else if (e.key === "F5") {
+          e.preventDefault()
+          if (selectedInvoiceRow) {
+            handleOpenDocument(selectedInvoiceRow.doc_no, selectedInvoiceRow.can_edit ? "EDIT" : "VIEW")
+          } else {
+            fetchInvoices()
+          }
+        }
+      } else if (screen === "FORM") {
+        if ((e.key === "F1" || e.key === "F9") && !isReadOnly && !saving) {
+          e.preventDefault()
+          handleSaveDocument()
+        } else if (e.key === "F2" && formMode !== "CREATE") {
+          e.preventDefault()
+          setPrintOpen(true)
+        } else if (e.key === "F4" && !isReadOnly) {
+          e.preventDefault()
+          openPendingSoModal()
+        } else if ((e.key === "F4" || e.key === "F21") && formMode !== "CREATE" && canCancelCurrent && currentRecordForCancel) {
+          e.preventDefault()
+          setCancelError("")
+          setCancelTarget(currentRecordForCancel)
+        } else if (e.key === "F5" && isReadOnly && canEditCurrent) {
+          e.preventDefault()
+          setFormMode("EDIT")
+        } else if (e.key === "F12") {
+          e.preventDefault()
+          setScreen("LIST")
+        }
       }
     }
     window.addEventListener("keydown", onKeyDown)
@@ -831,43 +1177,36 @@ export default function Arm130SoDeliveryPage() {
   }, [
     lookupKind,
     pendingSoOpen,
+    lineSerialLookupIndex,
     cancelTarget,
     printOpen,
     screen,
+    formMode,
     isReadOnly,
     saving,
+    canEditCurrent,
     canCancelCurrent,
     currentRecordForCancel,
-    router,
+    selectedInvoiceRow,
+    handleExitProgram,
     fetchInvoices,
     handleStartCreate,
+    handleOpenDocument,
     openPendingSoModal,
     handleSaveDocument,
   ])
 
-  const totalPages = Math.max(1, Math.ceil(invoices.length / PAGE_SIZE))
-  const paginatedInvoices = useMemo(
-    () => invoices.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE),
-    [invoices, page]
-  )
-
-  const handleResetFilters = () => {
-    setFilterCompany("99")
-    setFilterBranch("00")
-    setFilterDepartment("ALL")
-    setDateFrom("")
-    setDateTo("")
-    setStatusFilter("ALL")
-    setArStatusFilter("ALL")
-    setSearchQuery("")
-    setListSuccess("")
-  }
+  const resolvedAccountTypeName =
+    accountTypeNameState ||
+    accountTypes.find((a) => a.code === `${companyCode}${departmentCode}`)?.name ||
+    departments.find((d) => d.code === departmentCode)?.name ||
+    `${companyCode}-${departmentCode}`
 
   return (
     <div className="flex flex-col h-[calc(100vh-3.5rem)] bg-background text-foreground overflow-hidden">
       {screen === "LIST" ? (
         <>
-          {/* ส่วนหัวหน้าจอแบบสะอาด ไม่มีปุ่มคำสั่งปะปน */}
+          {/* ส่วนหัวหน้าจอแบบสะอาด ไม่มีปุ่มคำสั่งด้านบน */}
           <div className="px-4 py-2.5 border-b border-border bg-card flex items-center justify-between shrink-0">
             <div className="flex items-center gap-2.5">
               <div className="w-8 h-8 rounded-md bg-blue-600/10 text-blue-600 dark:text-blue-400 flex items-center justify-center">
@@ -885,162 +1224,44 @@ export default function Arm130SoDeliveryPage() {
             </div>
           </div>
 
-          {/* แถบตัวกรอง 2 แถว */}
-          <div className="bg-card border-b border-border p-2.5 text-xs shrink-0 space-y-2">
-            <div className="grid grid-cols-1 md:grid-cols-4 gap-2.5">
-              <div className="flex items-center gap-2">
-                <span className="w-16 text-right font-medium text-muted-foreground shrink-0">บริษัท</span>
-                <select
-                  value={filterCompany}
-                  onChange={(e) => setFilterCompany(e.target.value)}
-                  className="flex-1 h-7 rounded border border-border bg-background px-2 text-xs"
-                >
-                  {companies.map((c) => (
-                    <option key={c.code} value={c.code}>
-                      {c.code} — {c.name}
-                    </option>
-                  ))}
-                  <option value="ALL">ทุกบริษัท</option>
-                </select>
-              </div>
+          <Arm130FilterBar
+            companies={companies}
+            branches={filterBranches}
+            departments={departments}
+            filterCompany={filterCompany}
+            onFilterCompanyChange={setFilterCompany}
+            filterBranch={filterBranch}
+            onFilterBranchChange={setFilterBranch}
+            filterGlPeriod={filterGlPeriod}
+            onFilterGlPeriodChange={setFilterGlPeriod}
+            filterDepartment={filterDepartment}
+            onFilterDepartmentChange={setFilterDepartment}
+            filterDocCode={filterDocCode}
+            onFilterDocCodeChange={setFilterDocCode}
+            dateFrom={dateFrom}
+            onDateFromChange={setDateFrom}
+            dateTo={dateTo}
+            onDateToChange={setDateTo}
+            statusFilter={statusFilter}
+            onStatusFilterChange={setStatusFilter}
+            arStatusFilter={arStatusFilter}
+            onArStatusFilterChange={setArStatusFilter}
+            searchQuery={searchQuery}
+            onSearchQueryChange={setSearchQuery}
+            onSearch={fetchInvoices}
+            onShowAllDates={handleShowAllDates}
+            onResetDefaults={handleResetDefaults}
+            onOpenLookup={(k) => {
+              setLookupContext("LIST")
+              setLineWhsLookupIndex(null)
+              setLookupKind(k)
+            }}
+            listError={listError}
+            listSuccess={listSuccess}
+            onDismissSuccess={() => setListSuccess(null)}
+            listErrorFields={listErrorFields}
+          />
 
-              <div className="flex items-center gap-2">
-                <span className="w-14 text-right font-medium text-muted-foreground shrink-0">สาขา</span>
-                <select
-                  value={filterBranch}
-                  onChange={(e) => setFilterBranch(e.target.value)}
-                  className="flex-1 h-7 rounded border border-border bg-background px-2 text-xs"
-                >
-                  {branches.map((b) => (
-                    <option key={b.code} value={b.code}>
-                      {b.code} — {b.name}
-                    </option>
-                  ))}
-                  <option value="ALL">ทุกสาขา</option>
-                </select>
-              </div>
-
-              <div className="flex items-center gap-2">
-                <span className="w-14 text-right font-medium text-muted-foreground shrink-0">แผนก</span>
-                <select
-                  value={filterDepartment}
-                  onChange={(e) => setFilterDepartment(e.target.value)}
-                  className="flex-1 h-7 rounded border border-border bg-background px-2 text-xs"
-                >
-                  <option value="ALL">ทุกแผนก</option>
-                  {departments.map((d) => (
-                    <option key={d.code} value={d.code}>
-                      {d.code} — {d.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="flex items-center gap-2">
-                <span className="w-24 text-right font-medium text-muted-foreground shrink-0">ประเภทเอกสาร</span>
-                <select
-                  value={filterDocCode}
-                  onChange={(e) => setFilterDocCode(e.target.value)}
-                  className="flex-1 h-7 rounded border border-border bg-background px-2 text-xs font-semibold"
-                >
-                  <option value="112">112 — ใบส่งสินค้า</option>
-                </select>
-              </div>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-2 pt-2 border-t border-border">
-              <div className="flex items-center gap-1.5 shrink-0">
-                <span className="font-medium text-muted-foreground">ช่วงวันที่</span>
-                <div className="w-28">
-                  <AS400DatePicker value={dateFrom} onChange={setDateFrom} className="h-7 text-xs" />
-                </div>
-                <span className="text-muted-foreground">ถึง</span>
-                <div className="w-28">
-                  <AS400DatePicker value={dateTo} onChange={setDateTo} className="h-7 text-xs" />
-                </div>
-              </div>
-
-              <div className="flex items-center gap-1.5 shrink-0">
-                <span className="font-medium text-muted-foreground">สถานะ</span>
-                <select
-                  value={statusFilter}
-                  onChange={(e) => setStatusFilter(e.target.value as "ALL" | "A" | "I")}
-                  className="h-7 rounded border border-border bg-background px-2 text-xs font-semibold"
-                >
-                  <option value="ALL">ทั้งหมด</option>
-                  <option value="A">ปกติ</option>
-                  <option value="I">ยกเลิก</option>
-                </select>
-              </div>
-
-              <div className="flex items-center gap-1.5 shrink-0">
-                <span className="font-medium text-muted-foreground">การตัดยอด</span>
-                <select
-                  value={arStatusFilter}
-                  onChange={(e) => setArStatusFilter(e.target.value as "ALL" | "OPEN" | "SETTLED")}
-                  className="h-7 rounded border border-border bg-background px-2 text-xs"
-                >
-                  <option value="ALL">ทั้งหมด</option>
-                  <option value="OPEN">แก้ไขหรือยกเลิกได้</option>
-                  <option value="SETTLED">รับชำระหรือตัดยอดแล้ว</option>
-                </select>
-              </div>
-
-              <div className="flex items-center gap-1.5 flex-1 min-w-[220px]">
-                <span className="font-medium text-muted-foreground shrink-0">ค้นหา</span>
-                <div className="relative flex-1">
-                  <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
-                  <Input
-                    maxLength={30}
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                    onKeyDown={(e) => e.key === "Enter" && fetchInvoices()}
-                    className="h-7 pl-8 text-xs"
-                  />
-                </div>
-                <Button
-                  type="button"
-                  size="sm"
-                  onClick={fetchInvoices}
-                  className="h-7 px-3 text-xs bg-blue-600 hover:bg-blue-700 text-white font-semibold"
-                >
-                  ค้นหา
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={handleResetFilters}
-                  className="h-7 px-2.5 text-xs"
-                >
-                  แสดงทุกช่วงวันที่
-                </Button>
-              </div>
-            </div>
-
-            {listError && (
-              <div className="rounded border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/50 px-3 py-1.5 text-xs text-rose-700 dark:text-rose-300 font-semibold flex items-center gap-2">
-                <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
-                <span>{listError}</span>
-              </div>
-            )}
-
-            {listSuccess && !listError && (
-              <div className="rounded border border-emerald-300 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/40 px-3 py-1.5 text-xs text-emerald-800 dark:text-emerald-300 font-semibold flex items-center justify-between">
-                <span className="flex items-center gap-2">
-                  <Check className="w-4 h-4 text-emerald-600 shrink-0" />
-                  {listSuccess}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setListSuccess("")}
-                  className="text-[11px] underline"
-                >
-                  ซ่อนข้อความ
-                </button>
-              </div>
-            )}
-          </div>
           {/* ตารางรายการใบส่งสินค้า (คอลัมน์สถานะอยู่คอลัมน์ที่ 2 เสมอ) */}
           <div className="flex-1 overflow-auto min-h-0">
             <Table className="text-xs border-collapse">
@@ -1120,7 +1341,7 @@ export default function Arm130SoDeliveryPage() {
                           <span className="text-muted-foreground">{deptLabel}</span>
                         </TableCell>
                         <TableCell className="truncate max-w-[260px]">
-                          <span className="font-mono font-semibold mr-1.5">{inv.customer_code}</span>
+                          <span className="font-mono font-semibold mr-1.5">{formatCustomerHyphen(inv.customer_code)}</span>
                           <span>{inv.customer_name}</span>
                         </TableCell>
                         <TableCell className="text-center">
@@ -1134,54 +1355,23 @@ export default function Arm130SoDeliveryPage() {
                                 : "text-amber-700 dark:text-amber-400"
                             )}
                           >
-                            {isCancelled
-                              ? "ยกเลิกแล้ว"
-                              : inv.can_edit
-                              ? "แก้ไขหรือยกเลิกได้"
-                              : "รับชำระหรือตัดยอดแล้ว"}
+                            {isCancelled ? "ยกเลิกแล้ว" : inv.can_edit ? "แก้ไขหรือยกเลิกได้" : "รับชำระหรือตัดยอดแล้ว"}
                           </span>
                         </TableCell>
-                        <TableCell className="text-right font-mono">
-                          {formatCurrency(inv.before_vat ?? 0)}
-                        </TableCell>
-                        <TableCell className="text-right font-mono text-muted-foreground">
-                          {formatCurrency(inv.vat_amount ?? 0)}
-                        </TableCell>
-                        <TableCell className="text-right font-mono font-bold">
-                          {formatCurrency(inv.total_amount)}
-                        </TableCell>
+                        <TableCell className="text-right font-mono">{formatCurrency(inv.before_vat ?? 0)}</TableCell>
+                        <TableCell className="text-right font-mono text-muted-foreground">{formatCurrency(inv.vat_amount ?? 0)}</TableCell>
+                        <TableCell className="text-right font-mono font-bold">{formatCurrency(inv.total_amount)}</TableCell>
                         <TableCell className="text-center">
                           <div className="flex items-center justify-center gap-1" onClick={(e) => e.stopPropagation()}>
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="sm"
-                              title="ดูรายละเอียด"
-                              onClick={() => handleOpenDocument(inv.doc_no, "VIEW")}
-                              className="h-6 w-6 p-0"
-                            >
+                            <Button type="button" variant="ghost" size="sm" title="ดูรายละเอียด" onClick={() => handleOpenDocument(inv.doc_no, "VIEW")} className="h-6 w-6 p-0">
                               <Eye className="w-3.5 h-3.5 text-slate-600" />
                             </Button>
                             {inv.can_edit && (
-                              <Button
-                                type="button"
-                                variant="ghost"
-                                size="sm"
-                                title="แก้ไขเอกสาร"
-                                onClick={() => handleOpenDocument(inv.doc_no, "EDIT")}
-                                className="h-6 w-6 p-0"
-                              >
+                              <Button type="button" variant="ghost" size="sm" title="แก้ไขเอกสาร" onClick={() => handleOpenDocument(inv.doc_no, "EDIT")} className="h-6 w-6 p-0">
                                 <Edit3 className="w-3.5 h-3.5 text-blue-600" />
                               </Button>
                             )}
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="sm"
-                              title="พิมพ์เอกสาร"
-                              onClick={() => handleOpenDocument(inv.doc_no, "VIEW", true)}
-                              className="h-6 w-6 p-0"
-                            >
+                            <Button type="button" variant="ghost" size="sm" title="พิมพ์เอกสาร" onClick={() => handleOpenDocument(inv.doc_no, "VIEW", true)} className="h-6 w-6 p-0">
                               <Printer className="w-3.5 h-3.5 text-emerald-600" />
                             </Button>
                             {inv.can_cancel && (
@@ -1209,68 +1399,57 @@ export default function Arm130SoDeliveryPage() {
             </Table>
           </div>
 
-          {/* แถบเปลี่ยนหน้าตาราง */}
           <div className="px-3 py-1.5 border-t border-border bg-slate-50/70 dark:bg-slate-900/60 flex items-center justify-between text-xs shrink-0">
             <div className="text-muted-foreground">
               แสดงหน้า <strong className="font-mono text-foreground">{page}</strong> จาก{" "}
               <strong className="font-mono text-foreground">{totalPages}</strong> (ทั้งหมด {invoices.length} รายการ)
             </div>
             <div className="flex items-center gap-1">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={page <= 1}
-                onClick={() => setPage((p) => Math.max(1, p - 1))}
-                className="h-7 px-2 text-xs"
-              >
-                <ChevronLeft className="w-3.5 h-3.5" />
-                ก่อนหน้า
+              <Button type="button" variant="outline" size="sm" disabled={page <= 1} onClick={() => setPage((p) => Math.max(1, p - 1))} className="h-7 px-2 text-xs">
+                <ChevronLeft className="w-3.5 h-3.5" /> ก่อนหน้า
               </Button>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={page >= totalPages}
-                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                className="h-7 px-2 text-xs"
-              >
-                ถัดไป
-                <ChevronRight className="w-3.5 h-3.5" />
+              <Button type="button" variant="outline" size="sm" disabled={page >= totalPages} onClick={() => setPage((p) => Math.min(totalPages, p + 1))} className="h-7 px-2 text-xs">
+                ถัดไป <ChevronRight className="w-3.5 h-3.5" />
               </Button>
             </div>
           </div>
 
           {/* แถบปุ่มคำสั่งด้านล่างแถวเดียวมาตรฐาน */}
-          <div className="px-4 py-2 border-t border-border bg-card flex items-center justify-between gap-2 shrink-0">
-            <div className="flex items-center gap-2">
-              <Button
-                type="button"
-                size="sm"
-                onClick={handleStartCreate}
-                className="h-8 px-3.5 text-xs bg-emerald-600 hover:bg-emerald-700 text-white font-semibold gap-1.5"
-              >
+          <div className="px-3 py-1.5 border-t border-border bg-card flex items-center justify-between gap-2 overflow-x-auto whitespace-nowrap shrink-0">
+            <div className="flex items-center gap-1.5 shrink-0">
+              <Button type="button" size="sm" onClick={handleStartCreate} className="h-7 px-3 text-xs bg-emerald-600 hover:bg-emerald-700 text-white font-semibold gap-1.5 shrink-0">
                 <Plus className="w-3.5 h-3.5" />
-                ออกใบส่งสินค้าอ้างใบสั่งขาย (F6)
+                ออกใบส่งสินค้าอ้างใบสั่งขาย (F1)
+              </Button>
+              <Button type="button" variant="outline" size="sm" disabled={!selectedInvoiceRow} onClick={() => selectedInvoiceRow && handleOpenDocument(selectedInvoiceRow.doc_no, "VIEW", true)} className="h-7 px-2.5 text-xs gap-1.5 shrink-0">
+                <Printer className="w-3.5 h-3.5 text-emerald-600" />
+                พิมพ์ซ้ำ (F2)
               </Button>
               <Button
                 type="button"
                 variant="outline"
                 size="sm"
-                onClick={fetchInvoices}
-                className="h-8 px-3 text-xs gap-1.5"
+                disabled={!selectedInvoiceRow || !selectedInvoiceRow.can_cancel}
+                onClick={() => {
+                  if (!selectedInvoiceRow) return
+                  setCancelError("")
+                  setCancelTarget(selectedInvoiceRow)
+                }}
+                className="h-7 px-2.5 text-xs gap-1.5 border-rose-300 text-rose-700 hover:bg-rose-50 shrink-0"
               >
+                <XCircle className="w-3.5 h-3.5" />
+                ยกเลิก (F4)
+              </Button>
+              <Button type="button" variant="outline" size="sm" disabled={!selectedInvoiceRow} onClick={() => selectedInvoiceRow && handleOpenDocument(selectedInvoiceRow.doc_no, selectedInvoiceRow.can_edit ? "EDIT" : "VIEW")} className="h-7 px-2.5 text-xs gap-1.5 shrink-0">
+                <Eye className="w-3.5 h-3.5" />
+                สอบถาม/แก้ไข (F5)
+              </Button>
+              <Button type="button" variant="outline" size="sm" onClick={fetchInvoices} className="h-7 px-2.5 text-xs gap-1.5 shrink-0">
                 <RefreshCw className={cn("w-3.5 h-3.5", loadingList && "animate-spin")} />
-                รีเฟรชข้อมูล (F5)
+                รีเฟรช
               </Button>
             </div>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => router.push("/")}
-              className="h-8 px-3 text-xs gap-1.5"
-            >
+            <Button type="button" variant="outline" size="sm" onClick={handleExitProgram} className="h-7 px-3 text-xs gap-1.5 shrink-0">
               <ArrowLeft className="w-3.5 h-3.5" />
               ออก (F3)
             </Button>
@@ -1278,7 +1457,7 @@ export default function Arm130SoDeliveryPage() {
         </>
       ) : (
         <>
-          {/* ส่วนหัวหน้าจอบันทึก/แสดงรายละเอียดใบส่งสินค้า */}
+          {/* ส่วนหัวหน้าจอบันทึก/แสดงรายละเอียดใบส่งสินค้า (ไม่มีปุ่มบนส่วนหัว) */}
           <div className="px-4 py-2.5 border-b border-border bg-card flex items-center justify-between shrink-0">
             <div className="flex items-center gap-2.5">
               <div className="w-8 h-8 rounded-md bg-blue-600/10 text-blue-600 dark:text-blue-400 flex items-center justify-center">
@@ -1308,21 +1487,28 @@ export default function Arm130SoDeliveryPage() {
                   )}
                 </h1>
                 <div className="text-[11px] text-muted-foreground">
-                  รหัสเอกสาร 112 — ใบส่งสินค้าอ้างใบคำสั่งซื้อลูกค้า
+                  รหัสเอกสาร 112 — ใบส่งสินค้าอ้างใบคำสั่งซื้อลูกค้า ({resolvedAccountTypeName})
                 </div>
               </div>
             </div>
           </div>
 
-          {/* พื้นที่ฟอร์มหลัก 2 ส่วน + แถบสรุปยอดสุทธิ */}
           <div className="flex-1 overflow-auto p-3 space-y-3 min-h-0">
             <Arm130HeaderCard
               mode={formMode}
               isReadOnly={isReadOnly}
               companies={companies}
-              branches={branches}
+              branches={formBranches}
               departments={departments}
               routes={routes}
+              currencies={currencies}
+              accountTypeName={resolvedAccountTypeName}
+              quickJumpDocNo={quickJumpDocNo}
+              onQuickJumpDocNoChange={(v) => {
+                clearFieldError("jumpDocNo")
+                setQuickJumpDocNo(v)
+              }}
+              onQuickJumpSubmit={handleQuickJumpSubmit}
               companyCode={companyCode}
               onCompanyChange={(v) => {
                 setCompanyCode(v)
@@ -1338,6 +1524,7 @@ export default function Arm130SoDeliveryPage() {
                 clearFieldError("glPeriod")
                 setGlPeriod(v)
               }}
+              onGlPeriodBlur={handleGlPeriodBlur}
               docNoDisplay={docNoDisplay}
               invoiceDate={invoiceDate}
               onInvoiceDateChange={(v) => {
@@ -1364,25 +1551,35 @@ export default function Arm130SoDeliveryPage() {
                 clearFieldError("departmentCode")
                 setDepartmentCode(v)
               }}
+              onDepartmentBlur={handleDepartmentBlur}
               deliveryMethod={deliveryMethod}
               onDeliveryMethodChange={setDeliveryMethod}
               shipFrom={shipFrom}
-              onShipFromChange={setShipFrom}
+              onShipFromChange={(v) => {
+                clearFieldError("shipFrom")
+                setShipFrom(v)
+              }}
+              onShipFromBlur={() => handleRouteBlur("shipFrom", shipFrom)}
               shipTo={shipTo}
-              onShipToChange={setShipTo}
+              onShipToChange={(v) => {
+                clearFieldError("shipTo")
+                setShipTo(v)
+              }}
+              onShipToBlur={() => handleRouteBlur("shipTo", shipTo)}
               shipToCustomer={shipToCustomer}
               onShipToCustomerChange={(v) => {
+                clearFieldError("shipToCustomer")
                 setShipToCustomer(v)
-                const found = customers.find((c) => c.customer_code === v.trim())
-                if (found) setShipToCustomerName(found.customer_name || "")
               }}
+              onShipToCustomerBlur={handleShipToCustomerBlur}
               shipToCustomerName={shipToCustomerName}
               creditDays={creditDays}
               onCreditDaysChange={setCreditDays}
               currencyCode={currencyCode}
               onCurrencyCodeChange={(v) => {
                 setCurrencyCode(v)
-                if (v === "BHT") setExchangeRate(1.0)
+                const cu = currencies.find((c) => c.code === v)
+                setExchangeRate(cu && cu.rate > 0 ? cu.rate : 1.0)
               }}
               exchangeRate={exchangeRate}
               onExchangeRateChange={setExchangeRate}
@@ -1412,6 +1609,7 @@ export default function Arm130SoDeliveryPage() {
               remark3={remark3}
               onRemark3Change={setRemark3}
               onOpenLookup={(k) => {
+                setLookupContext("FORM")
                 setLineWhsLookupIndex(null)
                 setLookupKind(k)
               }}
@@ -1425,21 +1623,32 @@ export default function Arm130SoDeliveryPage() {
               onTabChange={setActiveTab}
               isReadOnly={isReadOnly}
               items={items}
+              warehouses={warehouses}
               onUpdateItem={(idx, key, val) => {
                 clearFieldError("items")
                 setItems((prev) => prev.map((it, i) => (i === idx ? { ...it, [key]: val } : it)))
-                if (key === "shipped_qty" || key === "shipped_qty2" || key === "unit_price" || key === "discount_pct") {
+                if (
+                  key === "shipped_qty" ||
+                  key === "shipped_qty2" ||
+                  key === "unit_price" ||
+                  key === "unit_price2" ||
+                  key === "discount_pct"
+                ) {
                   setVatOverride(null)
                 }
               }}
+              onNormalizeQtyBlur={handleNormalizeQtyBlur}
+              onWarehouseBlur={handleWarehouseBlur}
               onRemoveItem={(idx) => {
                 setItems((prev) => prev.filter((_, i) => i !== idx))
                 setVatOverride(null)
               }}
               onOpenLineWarehouseLookup={(idx) => {
+                setLookupContext("FORM")
                 setLineWhsLookupIndex(idx)
                 setLookupKind("WAREHOUSE")
               }}
+              onOpenLineSerialLookup={(idx) => setLineSerialLookupIndex(idx)}
               shippingMarks={shippingMarks}
               onUpdateShippingMark={(idx, val) =>
                 setShippingMarks((prev) => prev.map((m, i) => (i === idx ? val : m)))
@@ -1463,9 +1672,7 @@ export default function Arm130SoDeliveryPage() {
               <div className="flex flex-wrap items-center gap-4">
                 <div>
                   <span className="text-muted-foreground mr-1.5">มูลค่าก่อนภาษี:</span>
-                  <span className="font-mono font-bold text-red-700 dark:text-red-400">
-                    {formatCurrency(subtotal)}
-                  </span>
+                  <span className="font-mono font-bold text-red-700 dark:text-red-400">{formatCurrency(subtotal)}</span>
                 </div>
                 <div className="flex items-center gap-1.5">
                   <span className="text-muted-foreground">ภาษีมูลค่าเพิ่ม:</span>
@@ -1494,46 +1701,26 @@ export default function Arm130SoDeliveryPage() {
           </div>
 
           {/* แถบปุ่มคำสั่งด้านล่างแถวเดียวของหน้าจอที่ 2 */}
-          <div className="px-4 py-2 border-t border-border bg-card flex items-center justify-between gap-2 shrink-0">
-            <div className="flex flex-wrap items-center gap-2">
+          <div className="px-3 py-1.5 border-t border-border bg-card flex items-center justify-between gap-2 overflow-x-auto whitespace-nowrap shrink-0">
+            <div className="flex items-center gap-1.5 shrink-0">
               {!isReadOnly && (
-                <Button
-                  type="button"
-                  size="sm"
-                  disabled={saving}
-                  onClick={handleSaveDocument}
-                  className="h-8 px-4 text-xs bg-blue-600 hover:bg-blue-700 text-white font-semibold gap-1.5"
-                >
+                <Button type="button" size="sm" disabled={saving} onClick={handleSaveDocument} className="h-7 px-3.5 text-xs bg-blue-600 hover:bg-blue-700 text-white font-semibold gap-1.5 shrink-0">
                   <Check className="w-3.5 h-3.5" />
-                  {saving ? "กำลังบันทึก..." : "บันทึกเอกสาร (F9)"}
+                  {saving ? "กำลังบันทึก..." : "บันทึกเอกสาร (F1)"}
                 </Button>
               )}
-
               {isReadOnly && canEditCurrent && (
-                <Button
-                  type="button"
-                  size="sm"
-                  onClick={() => setFormMode("EDIT")}
-                  className="h-8 px-3.5 text-xs bg-blue-600 hover:bg-blue-700 text-white font-semibold gap-1.5"
-                >
+                <Button type="button" size="sm" onClick={() => setFormMode("EDIT")} className="h-7 px-3 text-xs bg-blue-600 hover:bg-blue-700 text-white font-semibold gap-1.5 shrink-0">
                   <Edit3 className="w-3.5 h-3.5" />
-                  แก้ไขเอกสาร
+                  แก้ไขเอกสาร (F5)
                 </Button>
               )}
-
               {formMode !== "CREATE" && (
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setPrintOpen(true)}
-                  className="h-8 px-3 text-xs gap-1.5 font-semibold"
-                >
+                <Button type="button" variant="outline" size="sm" onClick={() => setPrintOpen(true)} className="h-7 px-3 text-xs gap-1.5 font-semibold shrink-0">
                   <Printer className="w-3.5 h-3.5 text-emerald-600" />
-                  พิมพ์ใบส่งสินค้า / ใบกำกับภาษี
+                  พิมพ์ใบส่งสินค้า / ใบกำกับภาษี (F2)
                 </Button>
               )}
-
               {formMode !== "CREATE" && canCancelCurrent && currentRecordForCancel && (
                 <Button
                   type="button"
@@ -1543,24 +1730,21 @@ export default function Arm130SoDeliveryPage() {
                     setCancelError("")
                     setCancelTarget(currentRecordForCancel)
                   }}
-                  className="h-8 px-3 text-xs border-rose-300 text-rose-700 hover:bg-rose-50 gap-1.5 font-semibold"
+                  className="h-7 px-3 text-xs border-rose-300 text-rose-700 hover:bg-rose-50 gap-1.5 font-semibold shrink-0"
                 >
                   <XCircle className="w-3.5 h-3.5" />
-                  ยกเลิกเอกสาร (F21)
+                  ยกเลิกเอกสาร (F4)
                 </Button>
               )}
             </div>
 
-            <div className="flex items-center gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => setScreen("LIST")}
-                className="h-8 px-3 text-xs gap-1.5"
-              >
+            <div className="flex items-center gap-1.5 shrink-0">
+              <Button type="button" variant="outline" size="sm" onClick={() => setScreen("LIST")} className="h-7 px-3 text-xs gap-1.5 shrink-0">
                 <ArrowLeft className="w-3.5 h-3.5" />
                 กลับหน้ารายการ (F12)
+              </Button>
+              <Button type="button" variant="outline" size="sm" onClick={handleExitProgram} className="h-7 px-3 text-xs gap-1.5 shrink-0">
+                ออก (F3)
               </Button>
             </div>
           </div>
@@ -1574,6 +1758,8 @@ export default function Arm130SoDeliveryPage() {
           setLookupKind(null)
           setLineWhsLookupIndex(null)
         }}
+        companies={companies}
+        branches={lookupContext === "LIST" ? filterBranches : formBranches}
         customers={customers}
         departments={departments}
         routes={routes}
@@ -1592,21 +1778,40 @@ export default function Arm130SoDeliveryPage() {
           }
         }}
         onSelectShipToCustomer={(c) => {
+          clearFieldError("shipToCustomer")
           setShipToCustomer(c.customer_code)
           setShipToCustomerName(c.customer_name || "")
         }}
         onSelectCode={(k, code) => {
-          if (k === "DEPARTMENT") {
-            clearFieldError("departmentCode")
-            setDepartmentCode(code)
+          if (k === "COMPANY") {
+            if (lookupContext === "LIST") {
+              setFilterCompany(code)
+            } else {
+              setCompanyCode(code)
+              if (formMode === "CREATE") refreshPreviewDocNo(code, branchCode, invoiceDate)
+            }
+          } else if (k === "BRANCH") {
+            if (lookupContext === "LIST") {
+              setFilterBranch(code)
+            } else {
+              setBranchCode(code)
+              if (formMode === "CREATE") refreshPreviewDocNo(companyCode, code, invoiceDate)
+            }
+          } else if (k === "DEPARTMENT") {
+            if (lookupContext === "LIST") {
+              setFilterDepartment(code)
+            } else {
+              clearFieldError("departmentCode")
+              setDepartmentCode(code)
+            }
           } else if (k === "SHIP_FROM") {
+            clearFieldError("shipFrom")
             setShipFrom(code)
           } else if (k === "SHIP_TO_ROUTE") {
+            clearFieldError("shipTo")
             setShipTo(code)
           } else if (k === "WAREHOUSE" && lineWhsLookupIndex !== null) {
-            setItems((prev) =>
-              prev.map((it, idx) => (idx === lineWhsLookupIndex ? { ...it, warehouse: code } : it))
-            )
+            handleWarehouseBlur(lineWhsLookupIndex, code)
           }
         }}
       />
@@ -1618,6 +1823,26 @@ export default function Arm130SoDeliveryPage() {
         loading={loadingPendingSo}
         orders={pendingOrders}
         onSelectOrder={handleSelectPendingOrder}
+        onSelectOrderItem={handleSelectPendingOrderItem}
+      />
+
+      {/* หน้าต่างค้นหาหมายเลขตัวถัง / ซีเรียล */}
+      <ChassisLookupModal
+        open={lineSerialLookupIndex !== null}
+        onOpenChange={(open) => {
+          if (!open) setLineSerialLookupIndex(null)
+        }}
+        initialSearch={lineSerialLookupIndex !== null ? items[lineSerialLookupIndex]?.serial_no || "" : ""}
+        onSelect={(v: ChassisLookupItem) => {
+          if (lineSerialLookupIndex !== null) {
+            setItems((prev) =>
+              prev.map((it, idx) =>
+                idx === lineSerialLookupIndex ? { ...it, serial_no: v.chassis_no } : it
+              )
+            )
+          }
+          setLineSerialLookupIndex(null)
+        }}
       />
 
       {/* หน้าต่างยืนยันการยกเลิกใบส่งสินค้า */}
@@ -1634,8 +1859,10 @@ export default function Arm130SoDeliveryPage() {
         open={printOpen}
         onOpenChange={setPrintOpen}
         docNo={editingDocNo || docNoDisplay}
+        companyCode={companyCode}
+        branchCode={branchCode}
         companyName={companies.find((c) => c.code === companyCode)?.name || ""}
-        branchName={branches.find((b) => b.code === branchCode)?.name || ""}
+        branchName={formBranches.find((b) => b.code === branchCode)?.name || ""}
         invoiceDate={invoiceDate}
         shipDate={shipDate}
         creditDays={creditDays}
@@ -1644,6 +1871,7 @@ export default function Arm130SoDeliveryPage() {
         customerEngName={customerEngName}
         customerAddress1={customerAddress1}
         customerAddress2={customerAddress2}
+        customerRegAddress={customerRegAddress}
         customerTaxId={customerTaxId}
         customerBranchLabel={customerBranchLabel}
         shipToCode={shipToCustomer}

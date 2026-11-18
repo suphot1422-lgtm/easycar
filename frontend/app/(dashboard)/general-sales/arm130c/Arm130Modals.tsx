@@ -20,10 +20,14 @@ import {
   InvoiceRecord,
   LookupOption,
   PendingSalesOrder,
+  PendingSalesOrderItem,
+  formatCustomerHyphen,
 } from "./types"
 
 export type CodeLookupKind =
   | null
+  | "COMPANY"
+  | "BRANCH"
   | "CUSTOMER"
   | "SHIP_TO_CUSTOMER"
   | "DEPARTMENT"
@@ -34,18 +38,25 @@ export type CodeLookupKind =
 interface CodeLookupModalProps {
   kind: CodeLookupKind
   onClose: () => void
+  companies: LookupOption[]
+  branches: LookupOption[]
   customers: CustomerMasterItem[]
   departments: LookupOption[]
   routes: LookupOption[]
   warehouses: LookupOption[]
   onSelectCustomer: (c: CustomerMasterItem) => void
   onSelectShipToCustomer: (c: CustomerMasterItem) => void
-  onSelectCode: (kind: Exclude<CodeLookupKind, null | "CUSTOMER" | "SHIP_TO_CUSTOMER">, code: string) => void
+  onSelectCode: (
+    kind: Exclude<CodeLookupKind, null | "CUSTOMER" | "SHIP_TO_CUSTOMER">,
+    code: string
+  ) => void
 }
 
 export function Arm130CodeLookupModal({
   kind,
   onClose,
+  companies,
+  branches,
   customers,
   departments,
   routes,
@@ -57,6 +68,8 @@ export function Arm130CodeLookupModal({
   const [search, setSearch] = useState("")
 
   const titleMap: Record<Exclude<CodeLookupKind, null>, string> = {
+    COMPANY: "ค้นหารหัสบริษัท",
+    BRANCH: "ค้นหารหัสสาขา",
     CUSTOMER: "ค้นหารหัสลูกค้า",
     SHIP_TO_CUSTOMER: "ค้นหารหัสลูกค้าสถานที่ส่งมอบ",
     DEPARTMENT: "ค้นหารหัสแผนก",
@@ -84,7 +97,11 @@ export function Arm130CodeLookupModal({
   const filteredOptions = useMemo(() => {
     if (!kind || isCustomerKind) return []
     const src =
-      kind === "DEPARTMENT"
+      kind === "COMPANY"
+        ? companies
+        : kind === "BRANCH"
+        ? branches
+        : kind === "DEPARTMENT"
         ? departments
         : kind === "WAREHOUSE"
         ? warehouses
@@ -94,7 +111,7 @@ export function Arm130CodeLookupModal({
     return src.filter(
       (o) => o.code.toLowerCase().includes(q) || (o.name || "").toLowerCase().includes(q)
     )
-  }, [kind, isCustomerKind, departments, warehouses, routes, search])
+  }, [kind, isCustomerKind, companies, branches, departments, warehouses, routes, search])
 
   if (!kind) return null
 
@@ -157,7 +174,7 @@ export function Arm130CodeLookupModal({
                         className="cursor-pointer hover:bg-blue-50/60 dark:hover:bg-slate-800"
                       >
                         <TableCell className="font-mono font-bold text-blue-700 dark:text-blue-400">
-                          {c.customer_code}
+                          {formatCustomerHyphen(c.customer_code)}
                         </TableCell>
                         <TableCell>
                           <div className="font-medium">{c.customer_name}</div>
@@ -238,6 +255,7 @@ interface PendingSoModalProps {
   loading: boolean
   orders: PendingSalesOrder[]
   onSelectOrder: (so: PendingSalesOrder) => void
+  onSelectOrderItem: (so: PendingSalesOrder, item: PendingSalesOrderItem) => void
 }
 
 export function Arm130PendingSoModal({
@@ -246,6 +264,7 @@ export function Arm130PendingSoModal({
   loading,
   orders,
   onSelectOrder,
+  onSelectOrderItem,
 }: PendingSoModalProps) {
   const [search, setSearch] = useState("")
 
@@ -267,7 +286,7 @@ export function Arm130PendingSoModal({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent showClose={false} className="sm:max-w-4xl p-0 overflow-hidden">
+      <DialogContent showClose={false} className="sm:max-w-5xl p-0 overflow-hidden">
         <DialogHeader className="px-4 py-2.5 border-b bg-slate-50 dark:bg-slate-900">
           <div className="flex items-center justify-between">
             <DialogTitle className="text-sm font-bold flex items-center gap-2 text-slate-800 dark:text-slate-100">
@@ -303,17 +322,17 @@ export function Arm130PendingSoModal({
             </div>
           </div>
 
-          <div className="max-h-[380px] overflow-auto border rounded">
+          <div className="max-h-[400px] overflow-auto border rounded">
             <Table className="text-xs">
               <TableHeader className="sticky top-0 bg-slate-100 dark:bg-slate-800">
                 <TableRow className="h-8">
-                  <TableHead className="w-24 text-center font-semibold">เลขที่ใบสั่งขาย</TableHead>
+                  <TableHead className="w-24 text-center font-semibold">ใบสั่งขาย</TableHead>
                   <TableHead className="w-20 text-center font-semibold">วันที่สั่ง</TableHead>
-                  <TableHead className="font-semibold">รหัสลูกค้า / ชื่อลูกค้า</TableHead>
-                  <TableHead className="font-semibold">รายการสินค้าค้างส่ง</TableHead>
-                  <TableHead className="w-24 text-right font-semibold">ค้างส่งรวม</TableHead>
+                  <TableHead className="font-semibold">ลูกค้า</TableHead>
+                  <TableHead className="font-semibold">รายการสินค้าค้างส่ง (เลือกทีละรายการได้)</TableHead>
+                  <TableHead className="w-20 text-right font-semibold">ค้างส่งรวม</TableHead>
                   <TableHead className="w-28 text-right font-semibold">มูลค่าค้างส่ง</TableHead>
-                  <TableHead className="w-24 text-center font-semibold">ดึงรายการ</TableHead>
+                  <TableHead className="w-24 text-center font-semibold">ดึงทั้งใบ</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -340,25 +359,43 @@ export function Arm130PendingSoModal({
                           onSelectOrder(so)
                           onOpenChange(false)
                         }}
-                        className="cursor-pointer hover:bg-emerald-50/50 dark:hover:bg-slate-800"
+                        className="cursor-pointer hover:bg-emerald-50/40 dark:hover:bg-slate-800 align-top"
                       >
                         <TableCell className="text-center font-mono font-bold text-blue-700 dark:text-blue-400">
                           {formatDocNo(so.order_no)}
                         </TableCell>
                         <TableCell className="text-center font-mono">{so.order_date_formatted}</TableCell>
                         <TableCell>
-                          <span className="font-mono font-semibold mr-1.5">{so.customer_code}</span>
-                          <span>{so.customer_name}</span>
+                          <div className="font-mono font-semibold">{formatCustomerHyphen(so.customer_code)}</div>
+                          <div className="text-slate-700 dark:text-slate-300">{so.customer_name}</div>
                         </TableCell>
-                        <TableCell>
-                          {so.items.map((it) => (
-                            <div key={`${it.order_no}-${it.seq_no}`} className="text-[11px]">
-                              <span className="font-mono font-semibold">{it.product_code}</span>{" "}
-                              {it.product_name} (คลัง {it.warehouse} · ค้างส่ง {it.balance_qty}{" "}
-                              {it.unit1_name || "ชิ้น"}
-                              {it.stock_flag === "Y" ? ` · สต็อก ${it.stock_qty1 ?? 0}` : ""})
-                            </div>
-                          ))}
+                        <TableCell className="space-y-1">
+                          {so.items.map((it) => {
+                            const hasStk = (it.stock_control || it.stock_flag) === "Y"
+                            return (
+                              <div key={`${it.order_no}-${it.seq_no}`} className="flex items-center justify-between gap-2 text-[11px] bg-slate-50/70 dark:bg-slate-900/40 px-2 py-1 rounded">
+                                <div>
+                                  <span className="font-mono font-semibold">{it.product_code}</span>{" "}
+                                  {it.product_name} (คลัง {it.warehouse} · ค้างส่ง {it.balance_qty} {it.unit1_name || "ชิ้น"}
+                                  {it.balance_qty2 ? ` / ${it.balance_qty2} ${it.unit2_name || ""}` : ""}
+                                  {hasStk ? ` · คงคลัง ${it.stock_qty1 ?? 0}` : ""})
+                                </div>
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant="outline"
+                                  onClick={(e) => {
+                                    e.stopPropagation()
+                                    onSelectOrderItem(so, it)
+                                    onOpenChange(false)
+                                  }}
+                                  className="h-5 px-2 text-[10px] border-emerald-400 text-emerald-700 hover:bg-emerald-50 shrink-0"
+                                >
+                                  เลือก
+                                </Button>
+                              </div>
+                            )
+                          })}
                         </TableCell>
                         <TableCell className="text-right font-mono font-bold text-emerald-700 dark:text-emerald-400">
                           {totalBo.toLocaleString()}
@@ -377,7 +414,7 @@ export function Arm130PendingSoModal({
                             className="h-6 px-2.5 text-[11px] bg-emerald-600 hover:bg-emerald-700 text-white gap-1"
                           >
                             <Check className="w-3 h-3" />
-                            ตัดส่ง
+                            ตัดส่งทั้งใบ
                           </Button>
                         </TableCell>
                       </TableRow>
@@ -433,7 +470,7 @@ export function Arm130CancelDialog({
             <div className="flex justify-between">
               <span className="text-muted-foreground">ลูกค้า:</span>
               <span className="font-semibold">
-                {target.customer_code} — {target.customer_name}
+                {formatCustomerHyphen(target.customer_code)} — {target.customer_name}
               </span>
             </div>
             <div className="flex justify-between">

@@ -29,9 +29,13 @@ interface Arm130DetailTabsProps {
   onTabChange: (t: Arm130TabKey) => void
   isReadOnly: boolean
   items: DeliveryLineItem[]
+  warehouses?: { code: string; name: string }[]
   onUpdateItem: <K extends keyof DeliveryLineItem>(index: number, key: K, val: DeliveryLineItem[K]) => void
+  onNormalizeQtyBlur?: (index: number) => void
+  onWarehouseBlur?: (index: number, whs: string) => void
   onRemoveItem: (index: number) => void
   onOpenLineWarehouseLookup: (index: number) => void
+  onOpenLineSerialLookup?: (index: number) => void
   shippingMarks: string[]
   onUpdateShippingMark: (idx: number, val: string) => void
   glEntries: GlJournalLine[]
@@ -50,9 +54,13 @@ export function Arm130DetailTabs({
   onTabChange,
   isReadOnly,
   items,
+  warehouses = [],
   onUpdateItem,
+  onNormalizeQtyBlur,
+  onWarehouseBlur,
   onRemoveItem,
   onOpenLineWarehouseLookup,
+  onOpenLineSerialLookup,
   shippingMarks,
   onUpdateShippingMark,
   glEntries,
@@ -65,7 +73,7 @@ export function Arm130DetailTabs({
   exchangeRate,
   hasItemsError,
 }: Arm130DetailTabsProps) {
-  const filledMarksCount = shippingMarks.filter((m) => m.trim().length > 0).length
+  const filledMarksCount = shippingMarks.slice(0, 9).filter((m) => m.trim().length > 0).length
   const packedCount = items.filter(
     (i) => i.carton_from > 0 || i.carton_to > 0 || i.net_weight > 0 || i.gross_weight > 0
   ).length
@@ -158,7 +166,7 @@ export function Arm130DetailTabs({
             )}
           >
             <FileText className="w-3.5 h-3.5" />
-            3. เครื่องหมายหีบห่อ 11 บรรทัด ({filledMarksCount}/11)
+            3. เครื่องหมายหีบห่อ 9 บรรทัด ({filledMarksCount}/9)
           </button>
 
           <button
@@ -211,7 +219,13 @@ export function Arm130DetailTabs({
               ) : (
                 items.map((it, idx) => {
                   const hasDualUnit = (it.conv_factor || 0) > 1 || Boolean(it.unit2_name)
-                  const remAfter1 = Math.max(0, (it.max_qty || 0) - (it.shipped_qty || 0))
+                  const cvt = it.conv_factor > 1 ? it.conv_factor : 1
+                  const maxBase = it.conv_factor > 1 ? it.max_qty * cvt + (it.max_qty2 || 0) : it.max_qty
+                  const shipBase = it.conv_factor > 1 ? (it.shipped_qty || 0) * cvt + (it.shipped_qty2 || 0) : (it.shipped_qty || 0)
+                  const stkBase = it.conv_factor > 1 ? (it.stock_qty1 || 0) * cvt + (it.stock_qty2 || 0) : (it.stock_qty1 || 0)
+                  const remBase = Math.max(0, maxBase - shipBase)
+                  const remAfter1 = it.conv_factor > 1 ? Math.floor(remBase / cvt) : remBase
+                  const remAfter2 = it.conv_factor > 1 ? remBase % cvt : Math.max(0, (it.max_qty2 || 0) - (it.shipped_qty2 || 0))
                   const lineNet =
                     Math.round(
                       ((it.shipped_qty || 0) * (it.unit_price || 0) +
@@ -220,7 +234,11 @@ export function Arm130DetailTabs({
                         (exchangeRate || 1) *
                         100
                     ) / 100
-                  const overBackorder = !isReadOnly && it.max_qty > 0 && it.shipped_qty > it.max_qty
+                  const zeroQty = !isReadOnly && (it.shipped_qty || 0) <= 0 && (it.shipped_qty2 || 0) <= 0
+                  const overBackorder = !isReadOnly && maxBase > 0 && shipBase > maxBase
+                  const overStock = !isReadOnly && it.stock_flag === "Y" && shipBase > stkBase
+                  const invalidWarehouse = !isReadOnly && (!it.warehouse.trim() || (warehouses.length > 0 && !warehouses.some((w) => w.code === it.warehouse.trim())))
+                  const qtyInvalid = zeroQty || overBackorder || overStock
 
                   return (
                     <TableRow key={it.id} className="align-top">
@@ -240,8 +258,23 @@ export function Arm130DetailTabs({
                             disabled={isReadOnly}
                             value={it.serial_no}
                             onChange={(e) => onUpdateItem(idx, "serial_no", e.target.value)}
+                            onKeyDown={(e) => {
+                              if ((e.key === "F2" || e.key === "F4") && !isReadOnly && onOpenLineSerialLookup) {
+                                e.preventDefault()
+                                onOpenLineSerialLookup(idx)
+                              }
+                            }}
                             className={cn("h-6 text-[11px] font-mono", isReadOnly && LOCKED_INPUT_CLS)}
                           />
+                          {!isReadOnly && onOpenLineSerialLookup && (
+                            <button
+                              type="button"
+                              onClick={() => onOpenLineSerialLookup(idx)}
+                              className="text-[10px] text-blue-600 dark:text-blue-400 hover:underline font-semibold shrink-0"
+                            >
+                              F2
+                            </button>
+                          )}
                         </div>
                       </TableCell>
                       <TableCell className="py-1.5">
@@ -250,6 +283,7 @@ export function Arm130DetailTabs({
                           disabled={isReadOnly}
                           value={it.warehouse}
                           onChange={(e) => onUpdateItem(idx, "warehouse", e.target.value.toUpperCase())}
+                          onBlur={(e) => onWarehouseBlur?.(idx, e.target.value.trim().toUpperCase())}
                           onKeyDown={(e) => {
                             if ((e.key === "F2" || e.key === "F4") && !isReadOnly) {
                               e.preventDefault()
@@ -258,15 +292,22 @@ export function Arm130DetailTabs({
                           }}
                           className={cn(
                             "h-7 text-center text-xs font-mono font-bold uppercase",
-                            isReadOnly && LOCKED_INPUT_CLS
+                            isReadOnly && LOCKED_INPUT_CLS,
+                            invalidWarehouse && ERROR_INPUT_CLS
                           )}
                         />
                       </TableCell>
                       <TableCell className="text-right font-mono pt-2 text-red-700 dark:text-red-400 font-bold">
                         {it.max_qty.toLocaleString()} {it.unit1_name || "ชิ้น"}
+                        {hasDualUnit && (it.max_qty2 || 0) > 0 && (
+                          <div className="text-[10px]">
+                            + {it.max_qty2.toLocaleString()} {it.unit2_name || ""}
+                          </div>
+                        )}
                         {it.stock_flag === "Y" && (
-                          <div className="text-[10px] text-slate-500 font-normal">
-                            สต็อก: {it.stock_qty1.toLocaleString()}
+                          <div className={cn("text-[10px] font-normal", overStock ? "text-rose-600 font-bold" : "text-slate-500")}>
+                            คงคลัง: {it.stock_qty1.toLocaleString()}
+                            {hasDualUnit && (it.stock_qty2 || 0) > 0 ? ` / ${it.stock_qty2.toLocaleString()}` : ""}
                           </div>
                         )}
                       </TableCell>
@@ -279,10 +320,11 @@ export function Arm130DetailTabs({
                           value={it.shipped_qty}
                           onFocus={(e) => e.target.select()}
                           onChange={(e) => onUpdateItem(idx, "shipped_qty", Number(e.target.value) || 0)}
+                          onBlur={() => onNormalizeQtyBlur?.(idx)}
                           className={cn(
                             "h-7 text-right text-xs font-mono font-bold",
                             isReadOnly && LOCKED_INPUT_CLS,
-                            overBackorder && ERROR_INPUT_CLS
+                            qtyInvalid && ERROR_INPUT_CLS
                           )}
                         />
                       </TableCell>
@@ -295,16 +337,19 @@ export function Arm130DetailTabs({
                           value={it.shipped_qty2}
                           onFocus={(e) => e.target.select()}
                           onChange={(e) => onUpdateItem(idx, "shipped_qty2", Number(e.target.value) || 0)}
+                          onBlur={() => onNormalizeQtyBlur?.(idx)}
                           className={cn(
                             "h-7 text-right text-xs font-mono",
-                            (isReadOnly || !hasDualUnit) && LOCKED_INPUT_CLS
+                            (isReadOnly || !hasDualUnit) && LOCKED_INPUT_CLS,
+                            qtyInvalid && hasDualUnit && ERROR_INPUT_CLS
                           )}
                         />
                       </TableCell>
                       <TableCell className="text-right font-mono font-bold text-red-700 dark:text-red-400 pt-2">
                         {remAfter1.toLocaleString()}
+                        {hasDualUnit && remAfter2 > 0 ? ` / ${remAfter2.toLocaleString()}` : ""}
                       </TableCell>
-                      <TableCell className="py-1.5">
+                      <TableCell className="py-1.5 space-y-1">
                         <Input
                           type="number"
                           min={0}
@@ -318,6 +363,21 @@ export function Arm130DetailTabs({
                             isReadOnly && LOCKED_INPUT_CLS
                           )}
                         />
+                        {hasDualUnit && (
+                          <Input
+                            type="number"
+                            min={0}
+                            step="0.001"
+                            disabled={isReadOnly}
+                            value={it.unit_price2}
+                            onFocus={(e) => e.target.select()}
+                            onChange={(e) => onUpdateItem(idx, "unit_price2", Number(e.target.value) || 0)}
+                            className={cn(
+                              "h-6 text-right text-[11px] font-mono",
+                              isReadOnly && LOCKED_INPUT_CLS
+                            )}
+                          />
+                        )}
                       </TableCell>
                       <TableCell className="py-1.5">
                         <Input
@@ -402,6 +462,8 @@ export function Arm130DetailTabs({
                 </TableRow>
               ) : (
                 items.map((it, idx) => {
+                  const invalidCarton =
+                    !isReadOnly && (it.carton_from > 0 || it.carton_to > 0) && it.carton_to < it.carton_from
                   const cartonCount =
                     it.carton_from > 0 && it.carton_to >= it.carton_from
                       ? it.carton_to - it.carton_from + 1
@@ -427,7 +489,7 @@ export function Arm130DetailTabs({
                           value={it.carton_from}
                           onFocus={(e) => e.target.select()}
                           onChange={(e) => onUpdateItem(idx, "carton_from", parseInt(e.target.value, 10) || 0)}
-                          className={cn("h-7 text-right text-xs font-mono", isReadOnly && LOCKED_INPUT_CLS)}
+                          className={cn("h-7 text-right text-xs font-mono", isReadOnly && LOCKED_INPUT_CLS, invalidCarton && ERROR_INPUT_CLS)}
                         />
                       </TableCell>
                       <TableCell>
@@ -439,7 +501,7 @@ export function Arm130DetailTabs({
                           value={it.carton_to}
                           onFocus={(e) => e.target.select()}
                           onChange={(e) => onUpdateItem(idx, "carton_to", parseInt(e.target.value, 10) || 0)}
-                          className={cn("h-7 text-right text-xs font-mono", isReadOnly && LOCKED_INPUT_CLS)}
+                          className={cn("h-7 text-right text-xs font-mono", isReadOnly && LOCKED_INPUT_CLS, invalidCarton && ERROR_INPUT_CLS)}
                         />
                       </TableCell>
                       <TableCell className="text-right font-mono font-bold text-red-700 dark:text-red-400">
@@ -492,10 +554,10 @@ export function Arm130DetailTabs({
         </div>
       )}
 
-      {/* แท็บที่ 3: รายละเอียดเพิ่มเติม / เครื่องหมายหีบห่อ 11 บรรทัด */}
+      {/* แท็บที่ 3: รายละเอียดเพิ่มเติม / เครื่องหมายหีบห่อ 9 บรรทัด */}
       {activeTab === "MARKS" && (
         <div className="p-3 grid grid-cols-1 md:grid-cols-2 gap-2.5 text-xs">
-          {shippingMarks.map((val, idx) => (
+          {shippingMarks.slice(0, 9).map((val, idx) => (
             <div key={idx} className="flex items-center gap-2">
               <span className="w-28 text-right font-medium text-muted-foreground shrink-0">
                 บรรทัดที่ {idx + 1}
