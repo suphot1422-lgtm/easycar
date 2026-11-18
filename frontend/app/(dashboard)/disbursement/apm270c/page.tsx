@@ -16,6 +16,7 @@ import {
   Trash2,
   RotateCcw,
   Ban,
+  XCircle,
   ArrowLeft,
   Check,
   CreditCard,
@@ -49,6 +50,7 @@ import { AS400DatePicker } from "@/components/ui/as400-date-picker"
 import { exportReportToExcel } from "@/lib/report-exporter"
 import { SearchLookupDialog, LookupItem } from "../components/SearchLookupDialog"
 import { VoucherPrintDialog, VoucherPrintData } from "../components/VoucherPrintDialog"
+import { CancelPaymentDialog, ResetFormDialog } from "./Apm270Modals"
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || "https://opensoft.aimar.cloud"
 const PAGE_SIZE = 10
@@ -106,6 +108,7 @@ interface PaymentItem {
 
 interface InvoiceLine {
   selected: boolean
+  status?: string
   seq_no: number
   dept_code: string
   fiscal_year: number
@@ -245,7 +248,7 @@ export default function APM270CPage() {
   const [loadingSubfile, setLoadingSubfile] = useState(false)
   const [page, setPage] = useState(1)
   const [searchQuery, setSearchQuery] = useState("")
-  const [statusFilter, setStatusFilter] = useState("all")
+  const [statusFilter, setStatusFilter] = useState("ALL")
   const [bankFilter, setBankFilter] = useState("ALL")
   const [deptFilter, setDeptFilter] = useState("ALL")
   const [branchFilter, setBranchFilter] = useState("ALL")
@@ -267,7 +270,7 @@ export default function APM270CPage() {
 
   const focusedPayment = useMemo(() => {
     if (!focusedKey) return null
-    return payments.find(p => `${p.company_code}-${p.branch_code}-${p.payment_no}` === focusedKey) || null
+    return payments.find(p => getPaymentRowKey(p) === focusedKey) || null
   }, [payments, focusedKey])
 
   // ── Form Header State ──
@@ -291,7 +294,13 @@ export default function APM270CPage() {
   const [formPaymentAmount, setFormPaymentAmount] = useState<number>(0)
   const [formNarrative, setFormNarrative] = useState("")
   const [formStatus, setFormStatus] = useState("A")
+  const isCancelled = isEditMode && formStatus === "I"
   const [formError, setFormError] = useState("")
+  const [listNotice, setListNotice] = useState("")
+  const [dialogError, setDialogError] = useState("")
+  const [cancelDialogOpen, setCancelDialogOpen] = useState(false)
+  const [cancelling, setCancelling] = useState(false)
+  const [resetDialogOpen, setResetDialogOpen] = useState(false)
   const [errorField, setErrorField] = useState<"" | "payment_no" | "vendor_code" | "cheque_no">("")
 
   // ── Subfile Items & GL Entries ──
@@ -608,7 +617,7 @@ export default function APM270CPage() {
 
   // Sync formPaymentAmount with totals.net and keep GL in balance per approval voucher
   useEffect(() => {
-    if (viewMode === "form") {
+    if (viewMode === "form" && formStatus !== "I") {
       setFormPaymentAmount(totals.net)
       const activeInvs = subfileInvoices.filter(i => i.selected && (i.amount_to_pay || 0) > 0)
       if (activeInvs.length > 0) {
@@ -620,9 +629,11 @@ export default function APM270CPage() {
           prev,
           voucherGlTemplatesRef.current
         ))
+      } else {
+        setGlLines([])
       }
     }
-  }, [subfileInvoices, totals.net, formBankCode, formChequeNo, banks, viewMode, buildMultiVoucherGL])
+  }, [subfileInvoices, totals.net, formBankCode, formChequeNo, banks, viewMode, formStatus, buildMultiVoucherGL])
 
   // ── Fetch Payments List ──
   const fetchPayments = useCallback(async () => {
@@ -737,12 +748,13 @@ export default function APM270CPage() {
           // ในโหมดแก้ไข หรือมี targetVoucherNo ให้ติ๊กถูกทั้งหมดและใส่ยอดเงินเต็มจำนวน
           const shouldSelectAll = isEditMode || Boolean(formPaymentNo) || Boolean(targetVoucherNo)
           const mapped = data.invoices.map((inv: any, idx: number) => {
-            const bal = Number(inv.balance_amount || inv.invoice_amount || 0)
+            const grossAmt = Number(inv.invoice_amount || inv.balance_amount || 0)
             const w = Number(inv.wht_amount || 0)
-            const pay = shouldSelectAll ? bal : 0
-            const net = shouldSelectAll ? Math.max(0, bal - w) : 0
+            const pay = shouldSelectAll ? grossAmt : 0
+            const net = shouldSelectAll ? Math.max(0, grossAmt - w) : 0
             return {
               selected: shouldSelectAll,
+              status: "A",
               seq_no: idx + 1,
               dept_code: inv.dept_code || "01",
               fiscal_year: inv.fiscal_year || 26,
@@ -750,8 +762,8 @@ export default function APM270CPage() {
               reserved_date: inv.reserved_date || getTodayAS400Date(),
               invoice_no: inv.invoice_no,
               invoice_date: inv.invoice_date || getTodayAS400Date(),
-              invoice_amount: Number(inv.invoice_amount || 0),
-              balance_amount: bal,
+              invoice_amount: grossAmt,
+              balance_amount: grossAmt,
               amount_to_pay: pay,
               discount: 0,
               prepaid: 0,
@@ -840,40 +852,37 @@ export default function APM270CPage() {
     }))
   }
 
-  // ── Delete Row (คืนค่ากลับไปยัง pool เพื่อให้กดเพิ่มใหม่ได้ตามภาพที่ 2 & 3) ──
+  // ── Delete Row (คืนค่ากลับไปยัง pool เพื่อให้กดเพิ่มใหม่ได้) ──
   const handleDeleteRow = (targetInv: InvoiceLine) => {
-    if (!targetInv) return
+    if (!targetInv || isCancelled) return
+    const grossAmt = Number(targetInv.invoice_amount || targetInv.balance_amount || 0)
+    const whtAmt = Number(targetInv.wht_amount || 0)
 
-    const appNo = formatDocNo6(targetInv.reserved_no)
-    const invText = targetInv.invoice_no ? ` (ใบกำกับ: ${targetInv.invoice_no})` : ""
+    setSubfileInvoices(prev => {
+      const remaining = prev.filter(inv =>
+        !(inv.seq_no === targetInv.seq_no && inv.reserved_no === targetInv.reserved_no && inv.invoice_no === targetInv.invoice_no)
+      )
+      return remaining.map((item, idx) => ({ ...item, seq_no: idx + 1 }))
+    })
 
-    if (confirm(`คุณต้องการลบรายการใบอนุมัติเลขที่ ${appNo}${invText} ออกจากใบจ่ายเงินใช่หรือไม่?\n(รายการจะถูกคืนค่ากลับไปยังรายการที่สามารถกด "+ เพิ่มใหม่" เรียกกลับมาได้)`)) {
-      // 1. นำออกจาก subfileInvoices
-      setSubfileInvoices(prev => {
-        const remaining = prev.filter(inv =>
-          !(inv.seq_no === targetInv.seq_no && inv.reserved_no === targetInv.reserved_no && inv.invoice_no === targetInv.invoice_no)
-        )
-        return remaining.map((item, idx) => ({ ...item, seq_no: idx + 1 }))
-      })
-
-      // 2. คืนค่ากลับไปที่ pool availablePendingVouchers
-      setAvailablePendingVouchers(prev => {
-        const itemKey = `${targetInv.reserved_no}_${targetInv.invoice_no}`
-        const filtered = prev.filter(p => `${p.reserved_no}_${p.invoice_no}` !== itemKey)
-        const updated = [
-          ...filtered,
-          {
-            ...targetInv,
-            selected: false,
-            amount_to_pay: targetInv.balance_amount || targetInv.invoice_amount || 0,
-            discount: 0,
-            prepaid: 0,
-            net_amount: Math.max(0, (targetInv.balance_amount || targetInv.invoice_amount || 0) - (targetInv.wht_amount || 0))
-          }
-        ]
-        return updated.sort((a, b) => a.reserved_no - b.reserved_no || a.seq_no - b.seq_no)
-      })
-    }
+    setAvailablePendingVouchers(prev => {
+      const itemKey = `${targetInv.reserved_no}_${targetInv.invoice_no}`
+      const filtered = prev.filter(p => `${p.reserved_no}_${p.invoice_no}` !== itemKey)
+      const updated = [
+        ...filtered,
+        {
+          ...targetInv,
+          selected: false,
+          invoice_amount: grossAmt,
+          balance_amount: grossAmt,
+          amount_to_pay: grossAmt,
+          discount: 0,
+          prepaid: 0,
+          net_amount: Math.max(0, grossAmt - whtAmt)
+        }
+      ]
+      return updated.sort((a, b) => a.reserved_no - b.reserved_no || a.seq_no - b.seq_no)
+    })
   }
 
   // ── Filtered Available Vouchers for Add Dialog (ไม่รวมรายการที่อยู่ในตารางแล้ว) ──
@@ -907,10 +916,11 @@ export default function APM270CPage() {
             const currentKeys = new Set(subfileInvoices.map(s => `${s.reserved_no}_${s.invoice_no}`))
             const unlinked = data.invoices.filter((i: any) => !currentKeys.has(`${i.reserved_no}_${i.invoice_no}`))
             const mapped: InvoiceLine[] = unlinked.map((i: any, idx: number) => {
-              const bal = Number(i.balance_amount ?? i.invoice_amount ?? 0)
+              const grossAmt = Number(i.invoice_amount ?? i.balance_amount ?? 0)
               const w = Number(i.wht_amount || 0)
               return {
                 selected: false,
+                status: "A",
                 seq_no: i.seq_no || idx + 1,
                 dept_code: i.dept_code || "01",
                 fiscal_year: i.fiscal_year || 26,
@@ -918,13 +928,13 @@ export default function APM270CPage() {
                 reserved_date: i.reserved_date || getTodayAS400Date(),
                 invoice_no: i.invoice_no || `INV-${i.reserved_no}`,
                 invoice_date: i.invoice_date || getTodayAS400Date(),
-                invoice_amount: Number(i.invoice_amount || 0),
-                balance_amount: bal,
-                amount_to_pay: bal,
+                invoice_amount: grossAmt,
+                balance_amount: grossAmt,
+                amount_to_pay: grossAmt,
                 discount: 0,
                 prepaid: 0,
                 wht_amount: w,
-                net_amount: Math.max(0, bal - w)
+                net_amount: Math.max(0, grossAmt - w)
               }
             })
 
@@ -968,8 +978,9 @@ export default function APM270CPage() {
   }
 
   const handleConfirmAddVouchers = () => {
+    setDialogError("")
     if (dialogSelectedVoucherKeys.size === 0) {
-      alert("กรุณาเลือกรายการใบอนุมัติจ่ายอย่างน้อย 1 รายการเพื่อเพิ่มในใบจ่ายเงิน")
+      setDialogError("กรุณาเลือกรายการใบอนุมัติจ่ายอย่างน้อย 1 รายการเพื่อเพิ่มในใบจ่ายเงิน")
       return
     }
 
@@ -977,16 +988,19 @@ export default function APM270CPage() {
     availablePendingVouchers.forEach(v => {
       const key = `${v.reserved_no}_${v.invoice_no}`
       if (dialogSelectedVoucherKeys.has(key)) {
-        const bal = v.balance_amount || v.invoice_amount || 0
-        const w = v.wht_amount || 0
+        const grossAmt = Number(v.invoice_amount || v.balance_amount || 0)
+        const w = Number(v.wht_amount || 0)
         newlyAdded.push({
           ...v,
           selected: true,
-          amount_to_pay: bal,
+          status: "A",
+          invoice_amount: grossAmt,
+          balance_amount: grossAmt,
+          amount_to_pay: grossAmt,
           discount: 0,
           prepaid: 0,
           wht_amount: w,
-          net_amount: Math.max(0, bal - w)
+          net_amount: Math.max(0, grossAmt - w)
         })
       }
     })
@@ -1047,11 +1061,12 @@ export default function APM270CPage() {
         let targetInvoices: InvoiceLine[] = []
         if (Array.isArray(data.invoices) && data.invoices.length > 0) {
           targetInvoices = data.invoices.map((inv: any, idx: number) => {
-            const bal = Number(inv.balance_amount || inv.invoice_amount || 0)
+            const grossAmt = Number(inv.invoice_amount || inv.balance_amount || 0)
             const w = Number(inv.wht_amount || 0)
-            const net = Math.max(0, bal - w)
+            const net = Math.max(0, grossAmt - w)
             return {
               selected: true,
+              status: "A",
               seq_no: idx + 1,
               dept_code: inv.dept_code || "01",
               fiscal_year: inv.fiscal_year || 26,
@@ -1059,9 +1074,9 @@ export default function APM270CPage() {
               reserved_date: inv.reserved_date || getTodayAS400Date(),
               invoice_no: inv.invoice_no,
               invoice_date: inv.invoice_date || getTodayAS400Date(),
-              invoice_amount: Number(inv.invoice_amount || 0),
-              balance_amount: bal,
-              amount_to_pay: bal,
+              invoice_amount: grossAmt,
+              balance_amount: grossAmt,
+              amount_to_pay: grossAmt,
               discount: 0,
               prepaid: 0,
               wht_amount: w,
@@ -1120,11 +1135,11 @@ export default function APM270CPage() {
           voucherGlTemplatesRef.current
         ))
       } else {
-        alert(`ไม่พบข้อมูลใบอนุมัติการจ่ายเงินเลขที่ ${vNo}`)
+        setFormError(`ไม่พบข้อมูลใบอนุมัติการจ่ายเงินเลขที่ ${vNo}`)
       }
     } catch (err) {
       console.error("Error loading approved voucher:", err)
-      alert("เกิดข้อผิดพลาดในการดึงข้อมูลใบอนุมัติการจ่ายเงิน")
+      setFormError("เกิดข้อผิดพลาดในการดึงข้อมูลใบอนุมัติการจ่ายเงิน")
     }
   }, [formChequeNo, formBankCode, banks, buildMultiVoucherGL])
 
@@ -1183,10 +1198,14 @@ export default function APM270CPage() {
     setFormStatus(p.status || "A")
 
     setLoadingSubfile(true)
+    setFormError("")
+    setErrorField("")
     try {
       const res = await fetch(`${API_BASE}/api/v1/disbursement/apm270c/payments/${p.payment_no}?branch_code=${p.branch_code}&company_code=${p.company_code}`)
       if (res.ok) {
         const json = await res.json()
+        const resolvedStatus = (json.header?.status || p.status || "A").toUpperCase()
+        setFormStatus(resolvedStatus)
         const resolvedRefApp = json.header?.ref_approval_no || p.ref_approval_no || ""
         if (resolvedRefApp) {
           setFormRefApprovalNo(String(resolvedRefApp))
@@ -1205,23 +1224,28 @@ export default function APM270CPage() {
 
         let mappedInvoices: InvoiceLine[] = []
         if (json.invoices && json.invoices.length > 0) {
-          mappedInvoices = json.invoices.map((inv: any, idx: number) => ({
-            selected: true,
-            seq_no: inv.seq_no || idx + 1,
-            dept_code: inv.department || inv.dept_code || "01",
-            fiscal_year: 26,
-            reserved_no: inv.reserved_no || Number(resolvedRefApp) || p.payment_no,
-            reserved_date: inv.reserved_date || inv.invoice_date || p.payment_date,
-            invoice_no: inv.invoice_no || (json.header?.ref_invoice_no) || `INV-${p.payment_no}`,
-            invoice_date: inv.invoice_date || p.payment_date,
-            invoice_amount: Number(inv.invoice_amount ?? inv.amount ?? p.net_amount),
-            balance_amount: Number(inv.balance_amount ?? inv.amount ?? p.net_amount),
-            amount_to_pay: Number(inv.amount_to_pay ?? inv.invoice_amount ?? inv.amount ?? p.net_amount),
-            discount: 0,
-            prepaid: 0,
-            wht_amount: Number(inv.wht_amount || 0),
-            net_amount: Number(inv.net_amount ?? ((inv.invoice_amount || p.net_amount) - (inv.wht_amount || 0)))
-          }))
+          mappedInvoices = json.invoices.map((inv: any, idx: number) => {
+            const grossAmt = Number(inv.invoice_amount ?? inv.amount_to_pay ?? inv.amount ?? p.net_amount)
+            const wAmt = Number(inv.wht_amount || 0)
+            return {
+              selected: true,
+              status: resolvedStatus === "I" ? "I" : (inv.status || "A"),
+              seq_no: inv.seq_no || idx + 1,
+              dept_code: inv.department || inv.dept_code || "01",
+              fiscal_year: inv.fiscal_year || 26,
+              reserved_no: inv.reserved_no || Number(resolvedRefApp) || p.payment_no,
+              reserved_date: inv.reserved_date || inv.invoice_date || p.payment_date,
+              invoice_no: inv.invoice_no || (json.header?.ref_invoice_no) || `INV-${p.payment_no}`,
+              invoice_date: inv.invoice_date || p.payment_date,
+              invoice_amount: grossAmt,
+              balance_amount: grossAmt,
+              amount_to_pay: Number(inv.amount_to_pay ?? grossAmt),
+              discount: 0,
+              prepaid: 0,
+              wht_amount: wAmt,
+              net_amount: Number(inv.net_amount ?? Math.max(0, grossAmt - wAmt))
+            }
+          })
           setSubfileInvoices(mappedInvoices)
         } else {
           const resolvedAppNo = Number(resolvedRefApp) || p.payment_no
@@ -1259,7 +1283,7 @@ export default function APM270CPage() {
             debit_credit: (g.debit_credit || "D").toUpperCase(),
             amount: Number(g.amount || (g.debit_credit === "D" ? g.debit : g.credit) || 0),
             narrative: g.narrative || g.account_name || "",
-            status: g.status || "A"
+            status: resolvedStatus === "I" ? "I" : (g.status || "A")
           })))
         } else {
           setGlLines(buildMultiVoucherGL(mappedInvoices, p.bank_code || formBankCode, headerChq))
@@ -1282,34 +1306,36 @@ export default function APM270CPage() {
   }
 
   // ── F5 Restore / Reset Form Action ──
-  const handleF5Reset = () => {
+  const executeF5Reset = () => {
     if (isEditMode && formPaymentNo) {
-      if (confirm(`ต้องการคืนค่าข้อมูลเดิมของใบจ่ายเงินเลขที่ ${formPaymentNo} ใช่หรือไม่? (F5 คืนค่า)`)) {
-        const found = payments.find(p => p.payment_no === formPaymentNo)
-        if (found) {
-          handleOpenDetail(found)
-        } else {
-          handleOpenDetail({
-            payment_no: formPaymentNo,
-            company_code: formCompany,
-            branch_code: formBranch,
-            payment_date: formPaymentDate,
-            amount: 0,
-            net_amount: 0,
-            status: "A"
-          } as any)
-        }
-        setAvailablePendingVouchers([])
+      const found = payments.find(p => p.payment_no === formPaymentNo)
+      if (found) {
+        handleOpenDetail(found)
+      } else {
+        handleOpenDetail({
+          payment_no: formPaymentNo,
+          company_code: formCompany,
+          branch_code: formBranch,
+          payment_date: formPaymentDate,
+          amount: 0,
+          net_amount: 0,
+          status: formStatus
+        } as any)
       }
+      setAvailablePendingVouchers([])
     } else {
-      if (confirm("ต้องการคืนค่าเริ่มต้นของแบบฟอร์มใบจ่ายเงินใช่หรือไม่? (F5 คืนค่า)")) {
-        handleOpenCreate()
-      }
+      handleOpenCreate()
     }
+  }
+
+  const handleF5Reset = () => {
+    if (isCancelled) return
+    setResetDialogOpen(true)
   }
 
   // ── F1 Write ลงบัญชี / Save Payment (Enter) ──
   const handleSavePayment = async () => {
+    if (isCancelled) return
     setFormError("")
     setErrorField("")
     if (!formPaymentNo) {
@@ -1403,11 +1429,11 @@ export default function APM270CPage() {
       })
 
       if (res.ok) {
-        alert(`F1: Write ลงบัญชีแยกประเภทและบันทึกใบจ่ายเงินสำเร็จ!\nเลขที่ใบจ่ายเงิน: ${formatDocNo6(formPaymentNo)}\nยอดจ่ายสุทธิ: ${formatCurrency(totals.net)} บาท`)
-        
-        // Open print preview
+        const resData = await res.json().catch(() => ({}))
+        const savedNo = resData.payment_no || formPaymentNo
+        setListNotice(`บันทึกใบจ่ายเงินเลขที่ #${formatDocNo6(savedNo)} เรียบร้อยแล้ว (ยอดจ่ายสุทธิ ${formatCurrency(totals.net)} บาท)`)
         handleOpenPrintPreview({
-          payment_no: formPaymentNo,
+          payment_no: savedNo,
           payment_date: formPaymentDate,
           payment_date_formatted: formPaymentDate,
           company_code: formCompany,
@@ -1430,22 +1456,21 @@ export default function APM270CPage() {
           net_amount: totals.net,
           narrative: formNarrative
         })
-
         handleReturnToList()
       } else {
         const errorText = await res.text().catch(() => "")
-        let errorDetail = `HTTP ${res.status} (${res.statusText})`
+        let errorDetail = `ไม่สามารถบันทึกข้อมูลได้ (${res.status})`
         try {
           const errJson = JSON.parse(errorText)
           errorDetail = errJson.detail || errJson.message || errorDetail
         } catch {
           if (errorText) errorDetail = errorText
         }
-        alert(`เกิดข้อผิดพลาดในการบันทึก (${res.status}): ${errorDetail}`)
+        setFormError(errorDetail)
       }
     } catch (err: any) {
       console.error("Error saving payment:", err)
-      alert(`เกิดข้อผิดพลาดในการเชื่อมต่อเซิร์ฟเวอร์: ${err?.message || err}`)
+      setFormError(`เกิดข้อผิดพลาดในการเชื่อมต่อเซิร์ฟเวอร์: ${err?.message || err}`)
     } finally {
       setSubmitting(false)
     }
@@ -1493,20 +1518,67 @@ export default function APM270CPage() {
     setPrintOpen(true)
   }
 
-  // ── Cancel / Delete Payment (F4) ──
-  const handleDeletePayment = async () => {
-    if (!focusedPayment) return
-    if (!confirm(`คุณต้องการยกเลิกใบจ่ายเงินเลขที่ ${formatDocNo6(focusedPayment.payment_no)} ใช่หรือไม่?`)) return
+  // ── Cancel / Delete Payment (F4 — รองรับทั้งหน้ารายการและในหน้าฟอร์มแก้ไข) ──
+  const handleDeletePayment = () => {
+    if (viewMode === "form") {
+      if (!isEditMode || !formPaymentNo || isCancelled) return
+      setCancelDialogOpen(true)
+    } else {
+      if (!focusedPayment || focusedPayment.status === "I") return
+      setCancelDialogOpen(true)
+    }
+  }
 
+  const handleConfirmCancelPayment = async () => {
+    const targetNo = viewMode === "form" ? formPaymentNo : focusedPayment?.payment_no
+    const targetBranch = viewMode === "form" ? formBranch : (focusedPayment?.branch_code || "00")
+    const targetCompany = viewMode === "form" ? formCompany : (focusedPayment?.company_code || "99")
+    if (!targetNo) return
+
+    setCancelling(true)
+    setFormError("")
     try {
-      const res = await fetch(`${API_BASE}/api/v1/disbursement/apm270c/payments/${focusedPayment.payment_no}?branch_code=${focusedPayment.branch_code}&company_code=${focusedPayment.company_code}`, {
-        method: "DELETE"
-      })
-      if (!res.ok) throw new Error("ไม่สามารถยกเลิกเอกสารได้")
-      alert(`ยกเลิกใบจ่ายเงินเลขที่ ${formatDocNo6(focusedPayment.payment_no)} สำเร็จ`)
-      fetchPayments()
+      const res = await fetch(
+        `${API_BASE}/api/v1/disbursement/apm270c/payments/${targetNo}?branch_code=${targetBranch}&company_code=${targetCompany}`,
+        { method: "DELETE" }
+      )
+      if (!res.ok) {
+        const errJson = await res.json().catch(() => ({}))
+        throw new Error(errJson.detail || "ไม่สามารถยกเลิกใบจ่ายเงินได้")
+      }
+      setCancelDialogOpen(false)
+      setListNotice(`ยกเลิกใบจ่ายเงินเลขที่ #${formatDocNo6(targetNo)} และคืนค่าใบอนุมัติเรียบร้อยแล้ว`)
+      await fetchPayments()
+      if (viewMode === "form") {
+        await handleOpenDetail({
+          payment_no: targetNo,
+          company_code: targetCompany,
+          branch_code: targetBranch,
+          payment_date: formPaymentDate,
+          payment_date_formatted: formPaymentDate,
+          ref_voucher_no: formRefApprovalNo,
+          vendor_code: formVendorCode,
+          vendor_name: formVendorName,
+          payee_name: formVendorName,
+          bank_code: formBankCode,
+          bank_name: formBankName,
+          cheque_no: formChequeNo,
+          cheque_date: formChequeDate,
+          total_amount: totals.gross,
+          total_tax: totals.wht,
+          net_amount: totals.net,
+          status: "I"
+        })
+      }
     } catch (e: any) {
-      alert(e.message || "เกิดข้อผิดพลาดในการยกเลิกเอกสาร")
+      setCancelDialogOpen(false)
+      if (viewMode === "form") {
+        setFormError(e.message || "เกิดข้อผิดพลาดในการยกเลิกเอกสาร")
+      } else {
+        setListNotice(e.message || "เกิดข้อผิดพลาดในการยกเลิกเอกสาร")
+      }
+    } finally {
+      setCancelling(false)
     }
   }
 
@@ -1552,14 +1624,28 @@ export default function APM270CPage() {
         const pDate = toDateComparable(p.payment_date_formatted || p.payment_date)
         if (pDate > dTo) return false
       }
-      if (statusFilter !== "ALL") {
-        if (statusFilter === "A" && p.status !== "A") return false
-        if (statusFilter === "I" && p.status === "A") return false
+      if (searchQuery.trim()) {
+        const sq = searchQuery.trim().toLowerCase()
+        const matchAny =
+          String(p.payment_no).includes(sq) ||
+          formatDocNo6(p.payment_no).includes(sq) ||
+          String(p.ref_approval_no || "").toLowerCase().includes(sq) ||
+          (p.vendor_code || "").toLowerCase().includes(sq) ||
+          (p.payee_name || p.vendor_name || "").toLowerCase().includes(sq) ||
+          (p.bank_code || "").toLowerCase().includes(sq) ||
+          (p.bank_name || "").toLowerCase().includes(sq) ||
+          (p.cheque_no || "").toLowerCase().includes(sq)
+        if (!matchAny) return false
+      }
+      const stMode = statusFilter.toUpperCase()
+      if (stMode !== "ALL") {
+        if (stMode === "A" && p.status === "I") return false
+        if (stMode === "I" && p.status !== "I") return false
       }
       if (branchFilter !== "ALL" && p.branch_code !== branchFilter) return false
       return true
     })
-  }, [payments, vendorFilter, dateFrom, dateTo, statusFilter, branchFilter])
+  }, [payments, vendorFilter, searchQuery, dateFrom, dateTo, statusFilter, branchFilter])
 
   const totalPages = Math.max(1, Math.ceil(filteredPayments.length / PAGE_SIZE))
   const paginatedPayments = useMemo(() => {
@@ -1568,7 +1654,9 @@ export default function APM270CPage() {
   }, [filteredPayments, page])
 
   const totalSumNet = useMemo(() => {
-    return filteredPayments.reduce((acc, cur) => acc + (cur.net_amount || cur.total_amount || 0), 0)
+    return filteredPayments
+      .filter(cur => cur.status !== "I")
+      .reduce((acc, cur) => acc + (cur.net_amount || cur.total_amount || 0), 0)
   }, [filteredPayments])
 
   // ── Export to Excel ──
@@ -1611,7 +1699,7 @@ export default function APM270CPage() {
         e.preventDefault()
         if (viewMode === "list") {
           handleOpenCreate()
-        } else {
+        } else if (!isCancelled) {
           handleSavePayment()
         }
       } else if (e.key === "F3") {
@@ -1621,9 +1709,11 @@ export default function APM270CPage() {
         } else {
           router.push("/disbursement")
         }
-      } else if (e.key === "F4" && viewMode === "list") {
-        e.preventDefault()
-        handleDeletePayment()
+      } else if (e.key === "F4") {
+        if (viewMode === "list" || (viewMode === "form" && isEditMode && !isCancelled)) {
+          e.preventDefault()
+          handleDeletePayment()
+        }
       } else if (e.key === "F5") {
         e.preventDefault()
         if (viewMode === "form") {
@@ -2178,38 +2268,102 @@ export default function APM270CPage() {
                 className="h-7 text-xs gap-1 text-slate-700 dark:text-slate-300"
               >
                 <ArrowLeft className="h-3.5 w-3.5" />
-                ย้อนกลับหน้ารายการ (F12)
+                กลับหน้าเดิม
               </Button>
               <div className="flex items-center gap-2">
                 <span className="font-bold text-sm text-foreground">
-                  จัดทำใบจ่ายเงินอ้างอิงใบอนุมัติ (Online Process Payment Reserved Pay By Vendor)
+                  {!isEditMode
+                    ? "จัดทำใบจ่ายเงินอ้างอิงใบอนุมัติ"
+                    : isCancelled
+                    ? `รายละเอียดใบจ่ายเงิน #${formatDocNo6(formPaymentNo)}`
+                    : `แก้ไขข้อมูลใบจ่ายเงิน #${formatDocNo6(formPaymentNo)}`}
                 </span>
-                <Badge variant="outline" className="font-mono text-[10px] text-blue-600 bg-blue-500/10 border-blue-500/30">
-                  APM270C
-                </Badge>
-                {isEditMode ? (
-                  <Badge className="bg-amber-100 text-amber-800 border-amber-300 dark:bg-amber-950 dark:text-amber-300 text-[10px]">
-                    โหมดแก้ไขใบจ่ายเงิน
+                {isCancelled ? (
+                  <Badge variant="destructive" className="text-[10px] px-2 py-0.5 bg-rose-50 text-rose-700 border-rose-300 font-medium rounded-full border">
+                    ยกเลิก
                   </Badge>
                 ) : (
-                  <Badge className="bg-emerald-100 text-emerald-800 border-emerald-300 dark:bg-emerald-950 dark:text-emerald-300 text-[10px]">
-                    โหมดสร้างใบจ่ายเงินใหม่
+                  <Badge variant="outline" className="text-[10px] px-2 py-0.5 bg-emerald-50 text-emerald-700 border-emerald-300 font-medium rounded-full border">
+                    ปกติ
                   </Badge>
                 )}
               </div>
             </div>
 
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={handleF5Reset}
-              className="h-7 text-xs gap-1 text-slate-600 hover:text-blue-600 border-slate-300"
-              title="ล้างค่าและคืนค่าเริ่มต้น"
-            >
-              <RotateCcw className="h-3 w-3" />
-              F5 คืนค่าใบจ่ายเงิน
-            </Button>
+            <div className="flex items-center gap-2">
+              {isEditMode && formPaymentNo && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => handleOpenPrintPreview({
+                    payment_no: formPaymentNo,
+                    payment_date: formPaymentDate,
+                    payment_date_formatted: formPaymentDate,
+                    company_code: formCompany,
+                    branch_code: formBranch,
+                    ref_approval_no: formRefApprovalNo,
+                    ref_voucher_no: formRefApprovalNo,
+                    vendor_code: formVendorCode,
+                    vendor_name: formVendorName,
+                    payee_name: formVendorName,
+                    tax_id: formTaxId,
+                    address1: formAddress1,
+                    address2: formAddress2,
+                    bank_code: formBankCode,
+                    bank_name: formBankName,
+                    cheque_no: formChequeNo,
+                    cheque_date: formChequeDate,
+                    payment_type: formPaymentType,
+                    total_amount: totals.gross,
+                    total_tax: totals.wht,
+                    net_amount: totals.net,
+                    narrative: formNarrative
+                  })}
+                  className="text-xs h-7 px-3 flex items-center gap-1.5 border-blue-400 text-blue-700 hover:bg-blue-50 font-medium"
+                >
+                  <Printer className="w-3.5 h-3.5" />
+                  <span>พิมพ์เอกสาร</span>
+                </Button>
+              )}
+
+              {isEditMode && formPaymentNo && !isCancelled && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={handleDeletePayment}
+                  className="text-xs h-7 px-3 flex items-center gap-1.5 font-medium text-rose-600 border-rose-300 hover:bg-rose-50"
+                >
+                  <XCircle className="w-3.5 h-3.5" />
+                  <span>ขอยกเลิก (F4)</span>
+                </Button>
+              )}
+
+              {!isCancelled && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={handleF5Reset}
+                  className="h-7 text-xs gap-1 text-slate-600 hover:text-blue-600 border-slate-300"
+                  title="ล้างค่าและคืนค่าเริ่มต้น"
+                >
+                  <RotateCcw className="h-3 w-3" />
+                  F5 คืนค่า
+                </Button>
+              )}
+
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={handleReturnToList}
+                className="text-xs h-7 px-3 border-slate-300 text-slate-600 hover:bg-slate-100 dark:hover:bg-slate-800"
+              >
+                ออก (F3)
+              </Button>
+            </div>
           </div>
 
           {/* Form Header Box (Card with light background matching APM260 Image 2) */}
@@ -2272,6 +2426,7 @@ export default function APM270CPage() {
                   </label>
                   <AS400DatePicker
                     value={formPaymentDate}
+                    disabled={isCancelled}
                     onChange={setFormPaymentDate}
                   />
                 </div>
@@ -2286,6 +2441,7 @@ export default function APM270CPage() {
                   <div className="flex items-center gap-1.5">
                     <Input
                       value={formVendorCode}
+                      disabled={isCancelled}
                       onChange={(e) => {
                         const val = e.target.value
                         setFormVendorCode(val)
@@ -2295,11 +2451,12 @@ export default function APM270CPage() {
                         }
                       }}
                       onBlur={() => {
-                        if (formVendorCode.trim()) {
+                        if (!isCancelled && formVendorCode.trim()) {
                           fetchVendorApprovedVouchers(formVendorCode.trim())
                         }
                       }}
                       onKeyDown={(e) => {
+                        if (isCancelled) return
                         if (e.key === "Enter") {
                           e.preventDefault()
                           if (formVendorCode.trim()) {
@@ -2312,20 +2469,22 @@ export default function APM270CPage() {
                       }}
                       className={cn(
                         "h-7 w-28 text-xs font-mono font-bold",
-                        isEditMode ? "text-red-700 dark:text-red-400" : "text-slate-900 dark:text-slate-100"
+                        isEditMode ? "text-red-700 dark:text-red-400 [&:disabled]:[-webkit-text-fill-color:currentColor]" : "text-slate-900 dark:text-slate-100"
                       )}
                     />
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={openVendorLookup}
-                      className="h-7 px-2.5 text-xs text-blue-600 border-blue-200 hover:bg-blue-50 dark:hover:bg-blue-950/40 gap-1 font-medium shrink-0"
-                      title="ค้นหาผู้ขาย (F2/F4)"
-                    >
-                      <Search className="h-3 w-3" />
-                      <span>ค้นหาผู้ขาย (F2)</span>
-                    </Button>
+                    {!isCancelled && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={openVendorLookup}
+                        className="h-7 px-2.5 text-xs text-blue-600 border-blue-200 hover:bg-blue-50 dark:hover:bg-blue-950/40 gap-1 font-medium shrink-0"
+                        title="ค้นหาผู้ขาย (F2/F4)"
+                      >
+                        <Search className="h-3 w-3" />
+                        <span>ค้นหาผู้ขาย (F2)</span>
+                      </Button>
+                    )}
                     <Input
                       value={formVendorName}
                       disabled
@@ -2337,26 +2496,28 @@ export default function APM270CPage() {
 
                 <div className="md:col-span-2">
                   <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1 block">
-                    ประเภทการจ่าย (Payment Type)
+                    ประเภทการจ่าย
                   </label>
                   <select
                     value={formPaymentType}
+                    disabled={isCancelled}
                     onChange={(e) => setFormPaymentType(e.target.value)}
-                    className="h-7 w-full text-xs border border-slate-300 dark:border-slate-700 rounded-md bg-white dark:bg-slate-900 px-2 py-1 font-medium"
+                    className="h-7 w-full text-xs border border-slate-300 dark:border-slate-700 rounded-md bg-white dark:bg-slate-900 px-2 py-1 font-medium disabled:bg-slate-50"
                   >
-                    <option value="1">1 — เงินสด (Cash)</option>
-                    <option value="2">2 — ดร๊าฟ (Draft)</option>
-                    <option value="3">3 — เช็ค (Cheque)</option>
-                    <option value="4">4 — อื่นๆ (Other)</option>
+                    <option value="1">1 — เงินสด</option>
+                    <option value="2">2 — ดร๊าฟ</option>
+                    <option value="3">3 — เช็ค</option>
+                    <option value="4">4 — อื่นๆ</option>
                   </select>
                 </div>
 
                 <div className="md:col-span-5">
                   <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1 block">
-                    คำอธิบายการลงบัญชี (G/L Narrative)
+                    คำอธิบายการลงบัญชี
                   </label>
                   <Input
                     value={formNarrative}
+                    disabled={isCancelled}
                     onChange={(e) => setFormNarrative(e.target.value)}
                     placeholder="(ถ้าเป็นช่องว่าง จะดึงใบจ่ายเงินมาแสดงแทน)"
                     className="h-7 text-xs"
@@ -2368,15 +2529,16 @@ export default function APM270CPage() {
               <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-2.5 pt-0.5">
                 <div>
                   <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1 block">
-                    ประเภทการโอน (Payin Type)
+                    ประเภทการโอน
                   </label>
                   <select
                     value={formPayinType}
+                    disabled={isCancelled}
                     onChange={(e) => setFormPayinType(e.target.value)}
-                    className="h-7 w-full text-xs border border-slate-300 dark:border-slate-700 rounded-md bg-white dark:bg-slate-900 px-2 py-1 font-medium"
+                    className="h-7 w-full text-xs border border-slate-300 dark:border-slate-700 rounded-md bg-white dark:bg-slate-900 px-2 py-1 font-medium disabled:bg-slate-50"
                   >
-                    <option value="L">L — โอนในเขต (Local)</option>
-                    <option value="U">U — โอนข้ามเขต (Upcountry)</option>
+                    <option value="L">L — โอนในเขต</option>
+                    <option value="U">U — โอนข้ามเขต</option>
                   </select>
                 </div>
 
@@ -2386,6 +2548,7 @@ export default function APM270CPage() {
                   </label>
                   <select
                     value={formBankCode}
+                    disabled={isCancelled}
                     onChange={(e) => {
                       const nextBank = e.target.value
                       setFormBankCode(nextBank)
@@ -2393,7 +2556,7 @@ export default function APM270CPage() {
                       if (bk) setFormBankName(bk.name)
                       updateAutoGL(totals.net, nextBank, formChequeNo, formVendorName, totals.wht)
                     }}
-                    className="h-7 w-full text-xs border border-slate-300 dark:border-slate-700 rounded-md bg-white dark:bg-slate-900 px-2 py-1 font-medium"
+                    className="h-7 w-full text-xs border border-slate-300 dark:border-slate-700 rounded-md bg-white dark:bg-slate-900 px-2 py-1 font-medium disabled:bg-slate-50"
                   >
                     {banks.map(b => (
                       <option key={b.code} value={b.code}>{b.code} — {b.name}</option>
@@ -2403,11 +2566,11 @@ export default function APM270CPage() {
 
                 <div>
                   <label className="text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1 block">
-                    เลขที่เช็ค (Cheque No.) {formPaymentType === "3" && <span className="text-red-500 font-bold ml-0.5">*</span>}
+                    เลขที่เช็ค {formPaymentType === "3" && <span className="text-red-500 font-bold ml-0.5">*</span>}
                   </label>
                   <Input
                     value={formChequeNo}
-                    disabled={formPaymentType === "1"}
+                    disabled={isCancelled || formPaymentType === "1"}
                     maxLength={15}
                     onFocus={(e) => e.target.select()}
                     onChange={(e) => {
@@ -2441,7 +2604,7 @@ export default function APM270CPage() {
                   <AS400DatePicker
                     value={formChequeDate}
                     onChange={setFormChequeDate}
-                    disabled={formPaymentType === "1"}
+                    disabled={isCancelled || formPaymentType === "1"}
                   />
                 </div>
               </div>
@@ -2501,9 +2664,9 @@ export default function APM270CPage() {
                   </button>
                 </div>
 
-                {/* Subfile Toolbar & Quick totals badge (Matching APM260 Image 2 & 3) */}
+                {/* Subfile Toolbar & Quick totals badge */}
                 <div className="flex items-center gap-2 pb-1.5">
-                  {formTab === "invoices" && (
+                  {formTab === "invoices" && !isCancelled && (
                     <div className="flex items-center gap-1.5 mr-2">
                       <Button
                         type="button"
@@ -2558,9 +2721,11 @@ export default function APM270CPage() {
                     <Table>
                       <TableHeader className="sticky top-0 z-10 bg-slate-100 dark:bg-slate-800 border-b border-slate-300 dark:border-slate-700 shadow-xs">
                         <TableRow className="text-[11px] text-slate-700 dark:text-slate-300 font-semibold uppercase tracking-wider divide-x divide-slate-200 dark:divide-slate-700 bg-slate-100 dark:bg-slate-800">
-                          <TableHead className="w-12 text-center px-1 py-1.5 text-[11px] font-bold text-slate-700 dark:text-slate-300 bg-slate-100 dark:bg-slate-800">
-                            เลือก
-                          </TableHead>
+                          {!isCancelled && (
+                            <TableHead className="w-12 text-center px-1 py-1.5 text-[11px] font-bold text-slate-700 dark:text-slate-300 bg-slate-100 dark:bg-slate-800">
+                              เลือก
+                            </TableHead>
+                          )}
                           <TableHead className="w-12 text-center px-1 py-1.5 text-[11px] bg-slate-100 dark:bg-slate-800">แผนก</TableHead>
                           <TableHead className="w-10 text-center px-1 py-1.5 text-[11px] bg-slate-100 dark:bg-slate-800">ปี</TableHead>
                           <TableHead className="w-24 text-center px-1.5 py-1.5 text-[11px] font-bold text-blue-800 dark:text-blue-300 bg-slate-100 dark:bg-slate-800">เลขที่อนุมัติ</TableHead>
@@ -2574,7 +2739,8 @@ export default function APM270CPage() {
                           <TableHead className="w-20 text-right px-2 py-1.5 text-[11px] bg-slate-100 dark:bg-slate-800">มัดจำ</TableHead>
                           <TableHead className="w-24 text-right px-2 py-1.5 text-[11px] bg-slate-100 dark:bg-slate-800">หัก ณ ที่จ่าย</TableHead>
                           <TableHead className="w-24 text-right px-2 py-1.5 text-[11px] font-bold text-blue-700 bg-slate-100 dark:bg-slate-800">ยอดจ่ายสุทธิ</TableHead>
-                          {isEditMode && (
+                          <TableHead className="w-16 text-center px-1 py-1.5 text-[11px] bg-slate-100 dark:bg-slate-800">สถานะ</TableHead>
+                          {isEditMode && !isCancelled && (
                             <TableHead className="w-12 text-center px-1 py-1.5 text-[11px] bg-slate-100 dark:bg-slate-800 text-rose-600">ลบ</TableHead>
                           )}
                         </TableRow>
@@ -2614,9 +2780,9 @@ export default function APM270CPage() {
                         ) : (
                           subfileInvoices.map((inv, idx) => {
                             const isSelected = inv.selected
+                            const isRowCancelled = isCancelled || inv.status === "I"
                             const gross = (inv.amount_to_pay || 0) - (inv.discount || 0) - (inv.prepaid || 0)
                             const net = Math.max(0, gross - (inv.wht_amount || 0))
-
                             const remainingBalance = Math.max(0, (inv.balance_amount || inv.invoice_amount || 0) - (isSelected ? (inv.amount_to_pay || 0) : 0))
 
                             return (
@@ -2624,93 +2790,112 @@ export default function APM270CPage() {
                                 key={`apm270-line-${inv.reserved_no}-${inv.invoice_no}-${idx}`}
                                 className={cn(
                                   "transition-colors divide-x divide-slate-100 dark:divide-slate-800/60",
-                                  isSelected
+                                  isRowCancelled
+                                    ? "bg-red-50/40 dark:bg-red-950/20 text-red-700 dark:text-red-400"
+                                    : isSelected
                                     ? "bg-blue-50/60 dark:bg-blue-950/30"
                                     : "hover:bg-slate-50/70 opacity-60"
                                 )}
                               >
                                 {/* 1. Checkbox (เลือก) */}
-                                <TableCell className="text-center py-1">
-                                  <input
-                                    type="checkbox"
-                                    checked={inv.selected}
-                                    onChange={() => toggleSelectByReservedNo(inv.reserved_no, inv)}
-                                    className="w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer align-middle"
-                                  />
-                                </TableCell>
+                                {!isCancelled && (
+                                  <TableCell className="text-center py-1">
+                                    <input
+                                      type="checkbox"
+                                      checked={inv.selected}
+                                      onChange={() => toggleSelectByReservedNo(inv.reserved_no, inv)}
+                                      className="w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer align-middle"
+                                    />
+                                  </TableCell>
+                                )}
 
                                 {/* 2. แผนก */}
-                                <TableCell className="text-center font-mono py-1">
+                                <TableCell className={cn("text-center font-mono py-1", isRowCancelled && "text-red-700 dark:text-red-400 font-bold")}>
                                   {inv.dept_code || "01"}
                                 </TableCell>
 
                                 {/* 3. ปี */}
-                                <TableCell className="text-center font-mono py-1">
+                                <TableCell className={cn("text-center font-mono py-1", isRowCancelled && "text-red-700 dark:text-red-400")}>
                                   {inv.fiscal_year || 26}
                                 </TableCell>
 
                                 {/* 4. เลขที่อนุมัติ */}
-                                <TableCell className="text-center font-mono font-bold text-blue-700 dark:text-blue-400 py-1">
+                                <TableCell className={cn("text-center font-mono font-bold py-1", isRowCancelled ? "text-red-700 dark:text-red-400" : "text-blue-700 dark:text-blue-400")}>
                                   {formatDocNo6(inv.reserved_no)}
                                 </TableCell>
 
                                 {/* 5. วันที่อนุมัติ */}
-                                <TableCell className="text-center font-mono text-slate-600 dark:text-slate-300 py-1">
+                                <TableCell className={cn("text-center font-mono py-1", isRowCancelled ? "text-red-700 dark:text-red-400" : "text-slate-600 dark:text-slate-300")}>
                                   {inv.reserved_date}
                                 </TableCell>
 
                                 {/* 6. เลขที่ใบกำกับ */}
-                                <TableCell className="font-mono font-bold text-slate-800 dark:text-slate-200 py-1">
+                                <TableCell className={cn("font-mono font-bold py-1", isRowCancelled ? "text-red-700 dark:text-red-400" : "text-slate-800 dark:text-slate-200")}>
                                   {inv.invoice_no}
                                 </TableCell>
 
                                 {/* 7. วันที่ใบกำกับ */}
-                                <TableCell className="text-center font-mono text-slate-600 dark:text-slate-300 py-1">
+                                <TableCell className={cn("text-center font-mono py-1", isRowCancelled ? "text-red-700 dark:text-red-400" : "text-slate-600 dark:text-slate-300")}>
                                   {inv.invoice_date}
                                 </TableCell>
 
                                 {/* 8. จำนวนเงิน */}
-                                <TableCell className="text-right font-mono py-1 text-slate-700 dark:text-slate-300">
+                                <TableCell className={cn("text-right font-mono py-1", isRowCancelled ? "text-red-700 dark:text-red-400 font-bold" : "text-slate-700 dark:text-slate-300")}>
                                   {formatCurrency(inv.invoice_amount)}
                                 </TableCell>
 
-                                {/* 9. ยอดหนี้คงเหลือ (คำนวณแบบ Real-time: ก่อนตัด - ตัดจ่าย) */}
+                                {/* 9. ยอดหนี้คงเหลือ */}
                                 <TableCell className={cn(
                                   "text-right font-mono py-1",
-                                  remainingBalance === 0
+                                  isRowCancelled
+                                    ? "text-red-700 dark:text-red-400 font-bold"
+                                    : remainingBalance === 0
                                     ? "text-emerald-700 dark:text-emerald-400 font-bold"
                                     : "text-slate-700 dark:text-slate-300"
                                 )}>
                                   {formatCurrency(remainingBalance)}
                                 </TableCell>
 
-                                {/* 10. ยอดตัดจ่าย (Read-only: แก้ไขได้เฉพาะในโปรแกรมใบอนุมัติการจ่ายเงิน) */}
-                                <TableCell className="text-right font-mono font-bold py-1 text-blue-700 dark:text-blue-400">
+                                {/* 10. ยอดตัดจ่าย */}
+                                <TableCell className={cn("text-right font-mono font-bold py-1", isRowCancelled ? "text-red-700 dark:text-red-400" : "text-blue-700 dark:text-blue-400")}>
                                   {formatCurrency(inv.amount_to_pay || 0)}
                                 </TableCell>
 
-                                {/* 11. ส่วนลด (Read-only: แก้ไขได้เฉพาะในโปรแกรมใบอนุมัติการจ่ายเงิน) */}
-                                <TableCell className="text-right font-mono py-1 text-slate-700 dark:text-slate-300">
+                                {/* 11. ส่วนลด */}
+                                <TableCell className={cn("text-right font-mono py-1", isRowCancelled ? "text-red-700 dark:text-red-400" : "text-slate-700 dark:text-slate-300")}>
                                   {formatCurrency(inv.discount || 0)}
                                 </TableCell>
 
-                                {/* 12. มัดจำ (Read-only: แก้ไขได้เฉพาะในโปรแกรมใบอนุมัติการจ่ายเงิน) */}
-                                <TableCell className="text-right font-mono py-1 text-slate-700 dark:text-slate-300">
+                                {/* 12. มัดจำ */}
+                                <TableCell className={cn("text-right font-mono py-1", isRowCancelled ? "text-red-700 dark:text-red-400" : "text-slate-700 dark:text-slate-300")}>
                                   {formatCurrency(inv.prepaid || 0)}
                                 </TableCell>
 
                                 {/* 13. ภาษีหัก ณ ที่จ่าย */}
-                                <TableCell className="text-right font-mono py-1 text-amber-700 font-semibold">
+                                <TableCell className={cn("text-right font-mono py-1 font-semibold", isRowCancelled ? "text-red-700 dark:text-red-400" : "text-amber-700")}>
                                   {inv.selected && (inv.wht_amount || 0) > 0 ? formatCurrency(inv.wht_amount) : "0.00"}
                                 </TableCell>
 
                                 {/* 14. ยอดจ่ายสุทธิ */}
-                                <TableCell className="text-right font-mono font-bold py-1 text-blue-700 dark:text-blue-400">
+                                <TableCell className={cn("text-right font-mono font-bold py-1", isRowCancelled ? "text-red-700 dark:text-red-400" : "text-blue-700 dark:text-blue-400")}>
                                   {formatCurrency(inv.selected ? net : 0)}
                                 </TableCell>
 
-                                {/* 15. ลบ (ในโหมดแก้ไข) */}
-                                {isEditMode && (
+                                {/* 15. สถานะ */}
+                                <TableCell className="text-center py-1">
+                                  {isRowCancelled ? (
+                                    <Badge variant="outline" className="bg-rose-50 text-rose-700 border-rose-300 dark:bg-rose-950/40 dark:text-rose-400 font-medium px-2 py-0.5 rounded-full border text-[10px]">
+                                      ยกเลิก
+                                    </Badge>
+                                  ) : (
+                                    <Badge variant="outline" className="bg-emerald-50 text-emerald-700 border-emerald-300 dark:bg-emerald-950/40 dark:text-emerald-400 font-medium px-2 py-0.5 rounded-full border text-[10px]">
+                                      ปกติ
+                                    </Badge>
+                                  )}
+                                </TableCell>
+
+                                {/* 16. ลบ (เฉพาะโหมดแก้ไขที่ยังไม่ยกเลิก) */}
+                                {isEditMode && !isCancelled && (
                                   <TableCell className="text-center py-1">
                                     <Button
                                       type="button"
@@ -2767,16 +2952,18 @@ export default function APM270CPage() {
                         />
                       </div>
 
-                      <Button
-                        size="sm"
-                        type="button"
-                        onClick={handleAddGlLine}
-                        className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs h-7 px-3 flex items-center gap-1 font-medium shadow-xs cursor-pointer"
-                        title="เพิ่มรายการบัญชี"
-                      >
-                        <Plus className="w-3.5 h-3.5" />
-                        <span>เพิ่มรายการบัญชี</span>
-                      </Button>
+                      {!isCancelled && (
+                        <Button
+                          size="sm"
+                          type="button"
+                          onClick={handleAddGlLine}
+                          className="bg-emerald-600 hover:bg-emerald-700 text-white text-xs h-7 px-3 flex items-center gap-1 font-medium shadow-xs cursor-pointer"
+                          title="เพิ่มรายการบัญชี"
+                        >
+                          <Plus className="w-3.5 h-3.5" />
+                          <span>เพิ่มรายการบัญชี</span>
+                        </Button>
+                      )}
                     </div>
                   </div>
 
@@ -2793,83 +2980,93 @@ export default function APM270CPage() {
                           <TableHead className="w-32 text-right px-2 py-1.5 text-[11px] font-bold text-slate-800 dark:text-slate-100 bg-slate-100 dark:bg-slate-800">เดบิต (บาท)</TableHead>
                           <TableHead className="w-32 text-right px-2 py-1.5 text-[11px] font-bold text-slate-800 dark:text-slate-100 bg-slate-100 dark:bg-slate-800">เครดิต (บาท)</TableHead>
                           <TableHead className="w-20 text-center px-1 py-1.5 text-[11px] bg-slate-100 dark:bg-slate-800">สถานะ</TableHead>
-                          <TableHead className="w-10 text-center px-0.5 py-1.5 text-[11px] bg-slate-100 dark:bg-slate-800">ลบ</TableHead>
+                          {!isCancelled && (
+                            <TableHead className="w-10 text-center px-0.5 py-1.5 text-[11px] bg-slate-100 dark:bg-slate-800">ลบ</TableHead>
+                          )}
                         </TableRow>
                       </TableHeader>
                       <TableBody className="text-xs divide-y divide-slate-100 dark:divide-slate-800 font-mono">
                         {displayedGlLines.length === 0 ? (
                           <TableRow>
-                            <TableCell colSpan={9} className="text-center py-8 text-slate-400 font-sans">
+                            <TableCell colSpan={isCancelled ? 8 : 9} className="text-center py-8 text-slate-400 font-sans">
                               {glLines.length === 0 ? "ยังไม่มีรายการลงบัญชี" : "ไม่พบรายการตามคำค้นหา"}
                             </TableCell>
                           </TableRow>
                         ) : (
                           displayedGlLines.map((g, idx) => {
                             const isDebit = g.debit_credit === "D"
+                            const isGlCancelled = isCancelled || g.status === "I"
                             return (
-                              <TableRow key={idx} className="divide-x divide-slate-100 dark:divide-slate-800/60 hover:bg-slate-50/70">
-                                <TableCell className="text-center font-mono py-1 px-1 text-slate-500 text-[11px]">{idx + 1}</TableCell>
+                              <TableRow key={idx} className={cn("divide-x divide-slate-100 dark:divide-slate-800/60", isGlCancelled ? "bg-red-50/40 dark:bg-red-950/20 text-red-700 dark:text-red-400" : "hover:bg-slate-50/70")}>
+                                <TableCell className={cn("text-center font-mono py-1 px-1 text-[11px]", isGlCancelled ? "text-red-700 dark:text-red-400 font-bold" : "text-slate-500")}>{idx + 1}</TableCell>
                                 <TableCell className="text-center px-1 py-1">
                                   <Input
                                     value={g.prefix_code}
+                                    disabled={isCancelled}
                                     maxLength={5}
                                     onChange={(e) => {
                                       const val = e.target.value
                                       setGlLines(prev => prev.map((item, i) => i === idx ? { ...item, prefix_code: val } : item))
                                     }}
-                                    className="h-7 text-xs font-mono font-semibold text-center px-1 w-full bg-white dark:bg-slate-800"
+                                    className={cn("h-7 text-xs font-mono font-semibold text-center px-1 w-full bg-white dark:bg-slate-800", isGlCancelled && "bg-red-50/40 border-red-200 text-red-700 [&:disabled]:[-webkit-text-fill-color:currentColor]")}
                                   />
                                 </TableCell>
                                 <TableCell className="text-center px-1 py-1">
                                   <div className="relative flex items-center">
                                     <Input
                                       value={g.account_code}
+                                      disabled={isCancelled}
                                       maxLength={12}
                                       onChange={(e) => {
                                         const val = e.target.value
                                         setGlLines(prev => prev.map((item, i) => i === idx ? { ...item, account_code: val } : item))
                                       }}
-                                      className="h-7 text-xs font-mono font-bold text-center pr-7 w-full bg-white dark:bg-slate-800 text-blue-700 dark:text-blue-400"
+                                      className={cn("h-7 text-xs font-mono font-bold text-center w-full bg-white dark:bg-slate-800", !isCancelled && "pr-7", isGlCancelled ? "bg-red-50/40 border-red-200 text-red-700 [&:disabled]:[-webkit-text-fill-color:currentColor]" : "text-blue-700 dark:text-blue-400")}
                                     />
-                                    <button
-                                      type="button"
-                                      onClick={() => {
-                                        setTargetGLIndex(idx)
-                                        setLookupItems(accounts.map(a => ({ code: a.code, name: a.name })))
-                                        setLookupTitle("ค้นหาผังบัญชี (GSKAC1)")
-                                        setLookupTargetField("gl_account")
-                                        setLookupOpen(true)
-                                      }}
-                                      className="absolute right-1 text-blue-600 hover:text-blue-800 p-0.5 rounded cursor-pointer"
-                                      title="F2/F4 ค้นหารหัสผังบัญชี"
-                                    >
-                                      <Search className="w-3.5 h-3.5" />
-                                    </button>
+                                    {!isCancelled && (
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          setTargetGLIndex(idx)
+                                          setLookupItems(accounts.map(a => ({ code: a.code, name: a.name })))
+                                          setLookupTitle("ค้นหาผังบัญชี")
+                                          setLookupTargetField("gl_account")
+                                          setLookupOpen(true)
+                                        }}
+                                        className="absolute right-1 text-blue-600 hover:text-blue-800 p-0.5 rounded cursor-pointer"
+                                        title="ค้นหารหัสผังบัญชี"
+                                      >
+                                        <Search className="w-3.5 h-3.5" />
+                                      </button>
+                                    )}
                                   </div>
                                 </TableCell>
                                 <TableCell className="text-left px-2 py-1 font-sans">
                                   <Input
                                     value={g.narrative || g.account_name}
+                                    disabled={isCancelled}
                                     onChange={(e) => {
                                       const val = e.target.value
                                       setGlLines(prev => prev.map((item, i) => i === idx ? { ...item, narrative: val, account_name: val } : item))
                                     }}
-                                    className="h-7 text-xs w-full bg-white dark:bg-slate-800 font-sans"
+                                    className={cn("h-7 text-xs w-full bg-white dark:bg-slate-800 font-sans", isGlCancelled && "bg-red-50/40 border-red-200 text-red-700 [&:disabled]:[-webkit-text-fill-color:currentColor]")}
                                   />
                                 </TableCell>
                                 <TableCell className="text-center px-1 py-1">
                                   <Input
                                     value={g.cheque_no || ""}
+                                    disabled={isCancelled}
                                     onChange={(e) => {
                                       const val = e.target.value
                                       setGlLines(prev => prev.map((item, i) => i === idx ? { ...item, cheque_no: val } : item))
                                     }}
-                                    className="h-7 text-xs font-mono text-center w-full bg-white dark:bg-slate-800"
+                                    className={cn("h-7 text-xs font-mono text-center w-full bg-white dark:bg-slate-800", isGlCancelled && "bg-red-50/40 border-red-200 text-red-700 [&:disabled]:[-webkit-text-fill-color:currentColor]")}
                                   />
                                 </TableCell>
                                 <TableCell className="text-right px-1 py-1 font-mono font-bold text-slate-900 dark:text-slate-100">
                                   <Input
                                     type="text"
+                                    disabled={isCancelled}
                                     value={isDebit ? formatCurrency(g.amount) : ""}
                                     onChange={(e) => {
                                       const raw = e.target.value.replace(/,/g, "")
@@ -2877,12 +3074,13 @@ export default function APM270CPage() {
                                       setGlLines(prev => prev.map((item, i) => i === idx ? { ...item, amount: num, debit_credit: "D" } : item))
                                     }}
                                     onFocus={(e) => e.target.select()}
-                                    className="h-7 text-xs text-right font-mono font-bold px-2 w-full bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+                                    className={cn("h-7 text-xs text-right font-mono font-bold px-2 w-full bg-white dark:bg-slate-800", isGlCancelled ? "bg-red-50/40 border-red-200 text-red-700 [&:disabled]:[-webkit-text-fill-color:currentColor]" : "text-slate-900 dark:text-slate-100")}
                                   />
                                 </TableCell>
                                 <TableCell className="text-right px-1 py-1 font-mono font-bold text-slate-900 dark:text-slate-100">
                                   <Input
                                     type="text"
+                                    disabled={isCancelled}
                                     value={!isDebit ? formatCurrency(g.amount) : ""}
                                     onChange={(e) => {
                                       const raw = e.target.value.replace(/,/g, "")
@@ -2890,26 +3088,34 @@ export default function APM270CPage() {
                                       setGlLines(prev => prev.map((item, i) => i === idx ? { ...item, amount: num, debit_credit: "C" } : item))
                                     }}
                                     onFocus={(e) => e.target.select()}
-                                    className="h-7 text-xs text-right font-mono font-bold px-2 w-full bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100"
+                                    className={cn("h-7 text-xs text-right font-mono font-bold px-2 w-full bg-white dark:bg-slate-800", isGlCancelled ? "bg-red-50/40 border-red-200 text-red-700 [&:disabled]:[-webkit-text-fill-color:currentColor]" : "text-slate-900 dark:text-slate-100")}
                                   />
                                 </TableCell>
                                 <TableCell className="text-center px-1 py-1 font-sans">
-                                  <Badge variant="outline" className="bg-emerald-50 text-emerald-700 border-emerald-300 dark:bg-emerald-950/40 dark:text-emerald-400 font-medium px-2 py-0.5 rounded-full border text-[11px]">
-                                    ปกติ
-                                  </Badge>
+                                  {isGlCancelled ? (
+                                    <Badge variant="outline" className="bg-rose-50 text-rose-700 border-rose-300 dark:bg-rose-950/40 dark:text-rose-400 font-medium px-2 py-0.5 rounded-full border text-[11px]">
+                                      ยกเลิก
+                                    </Badge>
+                                  ) : (
+                                    <Badge variant="outline" className="bg-emerald-50 text-emerald-700 border-emerald-300 dark:bg-emerald-950/40 dark:text-emerald-400 font-medium px-2 py-0.5 rounded-full border text-[11px]">
+                                      ปกติ
+                                    </Badge>
+                                  )}
                                 </TableCell>
-                                <TableCell className="text-center px-0.5 py-1">
-                                  <Button
-                                    type="button"
-                                    variant="ghost"
-                                    size="sm"
-                                    onClick={() => setGlLines(prev => prev.filter((_, i) => i !== idx))}
-                                    className="h-6 w-6 p-0 text-slate-400 hover:text-rose-600 hover:bg-rose-50"
-                                    title="ลบรายการนี้"
-                                  >
-                                    <Trash2 className="w-3.5 h-3.5 text-rose-500" />
-                                  </Button>
-                                </TableCell>
+                                {!isCancelled && (
+                                  <TableCell className="text-center px-0.5 py-1">
+                                    <Button
+                                      type="button"
+                                      variant="ghost"
+                                      size="sm"
+                                      onClick={() => setGlLines(prev => prev.filter((_, i) => i !== idx))}
+                                      className="h-6 w-6 p-0 text-slate-400 hover:text-rose-600 hover:bg-rose-50"
+                                      title="ลบรายการนี้"
+                                    >
+                                      <Trash2 className="w-3.5 h-3.5 text-rose-500" />
+                                    </Button>
+                                  </TableCell>
+                                )}
                               </TableRow>
                             )
                           })
@@ -2987,19 +3193,21 @@ export default function APM270CPage() {
             </Button>
 
             <div className="text-[11px] font-mono text-slate-500">
-              Entry User : Admin : {formPaymentDate} | Edit User : - - - - : -
+              ผู้บันทึก : Admin : {formPaymentDate} | สถานะ : {isCancelled ? "ยกเลิก" : "ปกติ"}
             </div>
 
             <div className="flex items-center gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={handleF5Reset}
-                className="text-xs gap-1 text-slate-600"
-              >
-                <RotateCcw className="w-3.5 h-3.5" /> F5 คืนค่าใบจ่ายเงิน
-              </Button>
+              {!isCancelled && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={handleF5Reset}
+                  className="text-xs gap-1 text-slate-600"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" /> F5 คืนค่า
+                </Button>
+              )}
 
               {isEditMode && (
                 <Button
@@ -3032,34 +3240,38 @@ export default function APM270CPage() {
                   })}
                   className="text-xs gap-1 text-indigo-600 border-indigo-200 hover:bg-indigo-50"
                 >
-                  <Printer className="w-3.5 h-3.5" /> พิมพ์ใบสำคัญ (F8)
+                  <Printer className="w-3.5 h-3.5" /> พิมพ์เอกสาร (F8)
                 </Button>
               )}
 
-              <Button
-                type="button"
-                onClick={handleSavePayment}
-                disabled={submitting || totals.net <= 0 || !formVendorCode}
-                className="text-xs gap-1.5 bg-blue-600 hover:bg-blue-700 text-white font-medium px-4"
-              >
-                <Check className="w-3.5 h-3.5" /> F1 Write ลงบัญชี / บันทึก (Enter)
-              </Button>
+              {!isCancelled && (
+                <Button
+                  type="button"
+                  onClick={handleSavePayment}
+                  disabled={submitting || totals.net <= 0 || !formVendorCode}
+                  className="text-xs gap-1.5 bg-blue-600 hover:bg-blue-700 text-white font-medium px-4"
+                >
+                  <Check className="w-3.5 h-3.5" /> F1 บันทึก (Enter)
+                </Button>
+              )}
+
+              {isEditMode && formPaymentNo && !isCancelled && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={handleDeletePayment}
+                  className="text-xs gap-1 text-rose-600 border-rose-300 hover:bg-rose-50"
+                >
+                  <XCircle className="w-3.5 h-3.5" /> ขอยกเลิก (F4)
+                </Button>
+              )}
 
               <Button
                 type="button"
                 variant="outline"
                 size="sm"
                 onClick={handleReturnToList}
-                className="text-xs"
-              >
-                ยกเลิก
-              </Button>
-
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={() => router.push("/disbursement")}
                 className="text-xs gap-1 text-slate-600 hover:text-slate-900"
               >
                 <LogOut className="w-3.5 h-3.5" /> ออก (F3)
@@ -3255,6 +3467,25 @@ export default function APM270CPage() {
         open={printOpen}
         onOpenChange={setPrintOpen}
         data={printData}
+      />
+
+      <CancelPaymentDialog
+        open={cancelDialogOpen}
+        onOpenChange={setCancelDialogOpen}
+        paymentNo={viewMode === "form" ? formPaymentNo : (focusedPayment?.payment_no || "")}
+        vendorCode={viewMode === "form" ? formVendorCode : (focusedPayment?.vendor_code || "")}
+        vendorName={viewMode === "form" ? formVendorName : (focusedPayment?.payee_name || focusedPayment?.vendor_name || "")}
+        netAmount={viewMode === "form" ? totals.net : (focusedPayment?.net_amount || 0)}
+        loading={cancelling}
+        onConfirm={handleConfirmCancelPayment}
+      />
+
+      <ResetFormDialog
+        open={resetDialogOpen}
+        onOpenChange={setResetDialogOpen}
+        isEditMode={isEditMode}
+        paymentNo={formPaymentNo}
+        onConfirm={executeF5Reset}
       />
     </div>
   )

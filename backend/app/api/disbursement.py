@@ -22,7 +22,7 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 from app.database import get_db
 from app.services.document_number import get_next_biknb1_doc_no, parse_date_to_year_month
-from app.api import apm210_service, apm210_helpers, app210_service
+from app.api import apm210_service, apm210_helpers, app210_service, apm270_service
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -2576,6 +2576,7 @@ def get_apm270c_approved_voucher_detail(
     """
     Fetch full detail of an approval voucher (from APM260) including vendor info and subfile invoice lines
     """
+    return apm270_service.apm270_approved_voucher_detail(voucher_no=voucher_no, db=db)
     # 1. Header from BIKRT1 or BIKRT3
     h_sql = text("""
         SELECT 
@@ -2758,6 +2759,9 @@ def get_apm270c_vendor_approved_vouchers(
     Reads BIKRT3 for VNORT3 = vendor_code, DCDRT3 IN ('171', '251', '253'), TCFRT3 != 'Y', STSRT3 != 'I'.
     If no 171 detail lines, fallbacks to 176/177 headers.
     """
+    return apm270_service.apm270_vendor_approved_vouchers(
+        vendor_code=vendor_code, company=company, branch=branch, voucher_no=voucher_no, db=db
+    )
     clean_vno = vendor_code.strip()
 
     # 1. Fetch vendor master data
@@ -3027,6 +3031,10 @@ def get_apm270c_payments(
     db: Session = Depends(get_db)
 ):
     """List official payment vouchers from BIKRT1 grouped by voucher (DNORT1) with gross, net, wht, and approval ref"""
+    return apm270_service.apm270_list_payments(
+        page=page, page_size=page_size, company=company, branch=branch,
+        bank=bank, status=status, date_from=date_from, date_to=date_to, search=search, db=db
+    )
     conditions = ["1=1"]
     params: Dict[str, Any] = {}
 
@@ -3229,6 +3237,9 @@ def get_apm270c_payment_detail(
     db: Session = Depends(get_db)
 ):
     """Fetch complete detail of a Payment Voucher including Invoices and GL Entries with composite key support"""
+    return apm270_service.apm270_payment_detail(
+        payment_no=payment_no, doc_code=doc_code, branch_code=branch_code, company_code=company_code, db=db
+    )
     conditions = ["r.\"DNORT1\" = :p_no"]
     params: Dict[str, Any] = {"p_no": payment_no}
 
@@ -3645,6 +3656,7 @@ def get_apm270c_payment_detail(
 @router.post("/apm270c/payments")
 def create_apm270c_payment(req: APM270PaymentCreateRequest, db: Session = Depends(get_db)):
     """Create a new Payment Voucher in BIKRT1, BIKYM2, GSKGT2, and update BIKRT3 (matching AS/400 APM260/APM270 logic)"""
+    return apm270_service.apm270_save_payment(req=req, db=db)
     try:
         pay_dt_num = _parse_dmy_to_yymmdd(req.payment_date) or 260101
         chq_dt_num = _parse_dmy_to_yymmdd(req.cheque_date) if req.cheque_date else pay_dt_num
@@ -3981,6 +3993,9 @@ def cancel_apm270c_payment(
     db: Session = Depends(get_db)
 ):
     """Cancel payment voucher in BIKRT1, BIKYM2, and GSKGT2 with multi-branch composite key safety and revert BIKRT3"""
+    return apm270_service.apm270_cancel_payment(
+        payment_no=payment_no, doc_code=doc_code, branch_code=branch_code, company_code=company_code, db=db
+    )
     try:
         conditions = ["\"DNORT1\" = :p_no"]
         params: Dict[str, Any] = {"p_no": payment_no}
