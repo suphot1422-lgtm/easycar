@@ -133,8 +133,9 @@ export default function APP110CPage() {
   const [processedTotal, setProcessedTotal] = useState(0)
   const [processedTotalAmount, setProcessedTotalAmount] = useState(0)
 
-  // ── Selection State for Pending Items ──
+  // ── Selection State for Pending & Processed Items ──
   const [selectedKeys, setSelectedKeys] = useState<Set<string>>(new Set())
+  const [selectedProcessedKeys, setSelectedProcessedKeys] = useState<Set<string>>(new Set())
 
   // ── UI States ──
   const [loading, setLoading] = useState(false)
@@ -149,6 +150,7 @@ export default function APP110CPage() {
   // ── Batch Process Dialog & Execution ──
   const [confirmModalOpen, setConfirmModalOpen] = useState(false)
   const [resetModalOpen, setResetModalOpen] = useState(false)
+  const [revertModalOpen, setRevertModalOpen] = useState(false)
   const [processing, setProcessing] = useState(false)
   const [processStep, setProcessStep] = useState("")
   const [processProgress, setProcessProgress] = useState(0)
@@ -226,6 +228,7 @@ export default function APP110CPage() {
         setProcessedItems(data.items || [])
         setProcessedTotal(data.total || 0)
         setProcessedTotalAmount(data.total_amount || 0)
+        setSelectedProcessedKeys(new Set())
       }
     } catch (err) {
       console.error("Failed to fetch processed items:", err)
@@ -373,6 +376,50 @@ export default function APP110CPage() {
   }
 
   // ─────────────────────────────────────────────────────────────
+  // Revert Selected Processed Items Back to Pending
+  // ─────────────────────────────────────────────────────────────
+  const handleRevertSelectedToPending = async () => {
+    if (selectedProcessedKeys.size === 0) return
+    try {
+      setProcessing(true)
+      const yarNum = fiscalYear ? parseInt(fiscalYear, 10) : 26
+      const monthNum = selectedMonth !== "ALL" ? parseInt(selectedMonth, 10) : null
+      const res = await fetch(`${API_BASE}/api/purchasing/app110c/reset`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          company_code: companyCode.trim(),
+          branch_code: branchCode.trim(),
+          fiscal_year: yarNum,
+          month: monthNum,
+          selected_keys: Array.from(selectedProcessedKeys),
+        }),
+      })
+      const data = await res.json()
+      setProcessing(false)
+      setRevertModalOpen(false)
+
+      if (data.success) {
+        setSelectedProcessedKeys(new Set())
+        setResultSuccess(true)
+        setResultMessage(data.message || "คืนค่ากลับไปรอประมวลผลสำเร็จ")
+        fetchStatus()
+        fetchPending()
+        fetchProcessed()
+        setActiveTab("pending")
+      } else {
+        setResultSuccess(false)
+        setResultMessage(data.detail || "เกิดข้อผิดพลาดในการคืนค่าสถานะ")
+      }
+    } catch (err: any) {
+      setProcessing(false)
+      setRevertModalOpen(false)
+      setResultSuccess(false)
+      setResultMessage(`เกิดข้อผิดพลาด: ${err.message}`)
+    }
+  }
+
+  // ─────────────────────────────────────────────────────────────
   // Filter & Sort: Pending Items (Rule 6 EBCDIC)
   // ─────────────────────────────────────────────────────────────
   const filteredPending = useMemo(() => {
@@ -439,6 +486,31 @@ export default function APP110CPage() {
       .reduce((sum, x) => sum + x.total_amount, 0)
   }, [filteredPending, selectedKeys])
 
+  const toggleSelectAllProcessed = () => {
+    if (selectedProcessedKeys.size === filteredProcessed.length) {
+      setSelectedProcessedKeys(new Set())
+    } else {
+      setSelectedProcessedKeys(new Set(filteredProcessed.map((x) => x.key)))
+    }
+  }
+
+  const toggleSelectProcessedItem = (key: string) => {
+    const next = new Set(selectedProcessedKeys)
+    if (next.has(key)) {
+      next.delete(key)
+    } else {
+      next.add(key)
+    }
+    setSelectedProcessedKeys(next)
+  }
+
+  const selectedProcessedCount = selectedProcessedKeys.size
+  const selectedProcessedAmount = useMemo(() => {
+    return filteredProcessed
+      .filter((x) => selectedProcessedKeys.has(x.key))
+      .reduce((sum, x) => sum + x.total_amount, 0)
+  }, [filteredProcessed, selectedProcessedKeys])
+
   return (
     <div className="flex flex-col flex-1 min-h-0 bg-slate-50 dark:bg-slate-950 font-sans text-slate-800 dark:text-slate-100 pb-20">
       {/* ─────────────────────────────────────────────────────────────
@@ -470,15 +542,6 @@ export default function APP110CPage() {
             >
               <RefreshCw className={`w-3 h-3 mr-1.5 ${loading ? "animate-spin" : ""}`} />
               รีเฟรช (F5)
-            </Button>
-            <Button
-              size="sm"
-              onClick={() => setConfirmModalOpen(true)}
-              disabled={pendingItems.length === 0 || processing}
-              className="h-7 px-3 text-xs bg-blue-600 hover:bg-blue-700 text-white font-semibold shadow-xs"
-            >
-              <Play className="w-3 h-3 mr-1.5 fill-current" />
-              เริ่มประมวลผล (F10)
             </Button>
           </div>
         </div>
@@ -892,11 +955,35 @@ export default function APP110CPage() {
           <div className="p-3 flex-1 flex flex-col min-h-0 gap-2.5">
             {/* Sub-toolbar */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-slate-50 dark:bg-slate-800/40 px-3 py-1.5 rounded-md border border-slate-200/70 dark:border-slate-800 text-xs">
-              <div className="text-xs text-slate-600 dark:text-slate-300">
-                รายการสะสมในแฟ้มวิเคราะห์: <strong className="font-mono text-emerald-600">{processedTotal}</strong> รายการ | มูลค่าสะสม:{" "}
-                <strong className="font-mono text-emerald-700 dark:text-emerald-400">
-                  ฿{processedTotalAmount.toLocaleString("en-US", { minimumFractionDigits: 2 })}
-                </strong>
+              <div className="flex items-center gap-3 flex-wrap">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={toggleSelectAllProcessed}
+                  className="h-7 text-xs border-slate-300 dark:border-slate-700 px-2.5"
+                >
+                  {selectedProcessedKeys.size === filteredProcessed.length && filteredProcessed.length > 0 ? (
+                    <CheckSquare className="w-3.5 h-3.5 mr-1 text-rose-600" />
+                  ) : (
+                    <Square className="w-3.5 h-3.5 mr-1" />
+                  )}
+                  เลือกทั้งหมด
+                </Button>
+                <span className="text-slate-600 dark:text-slate-300">
+                  รายการสะสมในแฟ้มวิเคราะห์: <strong className="font-mono text-emerald-600">{processedTotal}</strong> รายการ | มูลค่าสะสม:{" "}
+                  <strong className="font-mono text-emerald-700 dark:text-emerald-400">
+                    ฿{processedTotalAmount.toLocaleString("en-US", { minimumFractionDigits: 2 })}
+                  </strong>
+                </span>
+                {selectedProcessedCount > 0 && (
+                  <span className="text-slate-600 dark:text-slate-400 font-medium">
+                    (เลือกคืนค่า <strong className="text-rose-600 font-mono">{selectedProcessedCount}</strong> รายการ:{" "}
+                    <strong className="text-rose-700 dark:text-rose-400 font-mono">
+                      ฿{selectedProcessedAmount.toLocaleString("en-US", { minimumFractionDigits: 2 })}
+                    </strong>
+                    )
+                  </span>
+                )}
               </div>
 
               <div className="relative w-full sm:w-56">
@@ -918,6 +1005,14 @@ export default function APP110CPage() {
               <Table>
                 <TableHeader className="sticky top-0 bg-slate-100 dark:bg-slate-800 z-10 shadow-2xs">
                   <TableRow className="border-b border-slate-200 dark:border-slate-700 h-8">
+                    <TableHead className="w-10 text-center py-1.5 px-3">
+                      <input
+                        type="checkbox"
+                        checked={selectedProcessedKeys.size === filteredProcessed.length && filteredProcessed.length > 0}
+                        onChange={toggleSelectAllProcessed}
+                        className="rounded border-slate-300 cursor-pointer"
+                      />
+                    </TableHead>
                     <TableHead className="text-xs font-bold text-slate-700 dark:text-slate-200 w-16 text-center py-1.5">
                       ประเภท
                     </TableHead>
@@ -950,16 +1045,30 @@ export default function APP110CPage() {
                 <TableBody>
                   {paginatedProcessed.length === 0 ? (
                     <TableRow>
-                      <TableCell colSpan={9} className="text-center py-12 text-xs text-slate-400">
+                      <TableCell colSpan={10} className="text-center py-12 text-xs text-slate-400">
                         {loading ? "กำลังโหลดข้อมูล..." : "ไม่มีข้อมูลในแฟ้มวิเคราะห์จัดซื้อ"}
                       </TableCell>
                     </TableRow>
                   ) : (
-                    paginatedProcessed.map((item) => (
+                    paginatedProcessed.map((item) => {
+                      const isChecked = selectedProcessedKeys.has(item.key)
+                      return (
                       <TableRow
                         key={item.key}
-                        className="border-b border-slate-100 dark:border-slate-800 hover:bg-slate-50/70 dark:hover:bg-slate-800/50 transition-colors h-9"
+                        className={`border-b border-slate-100 dark:border-slate-800 transition-colors h-9 ${
+                          isChecked
+                            ? "bg-rose-50/40 dark:bg-rose-950/20"
+                            : "hover:bg-slate-50/70 dark:hover:bg-slate-800/50"
+                        }`}
                       >
+                        <TableCell className="text-center py-1.5 px-3">
+                          <input
+                            type="checkbox"
+                            checked={isChecked}
+                            onChange={() => toggleSelectProcessedItem(item.key)}
+                            className="rounded border-slate-300 cursor-pointer"
+                          />
+                        </TableCell>
                         <TableCell className="text-center font-mono text-xs font-bold text-slate-700 dark:text-slate-300 py-1.5">
                           <Badge variant="outline" className="text-[11px] px-1.5 py-0 border-slate-300 font-mono">
                             {item.doc_code}
@@ -998,7 +1107,8 @@ export default function APP110CPage() {
                           </Badge>
                         </TableCell>
                       </TableRow>
-                    ))
+                      )
+                    })
                   )}
                 </TableBody>
               </Table>
@@ -1185,6 +1295,56 @@ export default function APP110CPage() {
       </Dialog>
 
       {/* ─────────────────────────────────────────────────────────────
+          6B. Revert Selected Processed Items Dialog
+          ───────────────────────────────────────────────────────────── */}
+      <Dialog open={revertModalOpen} onOpenChange={setRevertModalOpen}>
+        <DialogContent className="max-w-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+          <DialogHeader>
+            <DialogTitle className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
+              <RotateCcw className="w-4 h-4 text-rose-600" />
+              ยืนยันคืนค่ากลับไปรอประมวลผล
+            </DialogTitle>
+            <DialogDescription className="text-xs text-slate-500">
+              ย้อนสถานะรายการที่เลือกจากแฟ้มวิเคราะห์จัดซื้อ กลับเป็น &quot;รอประมวลผล&quot; เพื่อเตรียมประมวลผลใหม่
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="py-2 text-xs text-slate-600 dark:text-slate-300 space-y-1.5">
+            <p>
+              จำนวนรายการที่เลือกคืนค่า:{" "}
+              <strong className="font-mono text-rose-600">{selectedProcessedCount} รายการ</strong>
+            </p>
+            <p>
+              ยอดเงินรวม:{" "}
+              <strong className="font-mono text-rose-700 dark:text-rose-400">
+                ฿{selectedProcessedAmount.toLocaleString("en-US", { minimumFractionDigits: 2 })}
+              </strong>
+            </p>
+          </div>
+
+          <DialogFooter className="gap-2 sm:gap-0">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setRevertModalOpen(false)}
+              disabled={processing}
+              className="h-8 text-xs"
+            >
+              ยกเลิก
+            </Button>
+            <Button
+              size="sm"
+              onClick={handleRevertSelectedToPending}
+              disabled={processing || selectedProcessedCount === 0}
+              className="bg-rose-600 hover:bg-rose-700 text-white font-medium h-8 text-xs"
+            >
+              {processing ? "กำลังดำเนินการ..." : "ยืนยันคืนค่ากลับไปรอประมวลผล"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* ─────────────────────────────────────────────────────────────
           7. Bottom Sticky Footer Bar (Rule 10)
           ───────────────────────────────────────────────────────────── */}
       <div className="fixed bottom-0 left-0 right-0 z-40 bg-white/95 dark:bg-slate-900/95 backdrop-blur-xs border-t border-slate-200 dark:border-slate-800 py-2.5 px-6 shadow-md flex items-center justify-between">
@@ -1199,6 +1359,30 @@ export default function APP110CPage() {
           >
             <RotateCcw className="w-3.5 h-3.5 mr-1.5 text-amber-600" />
             อัปเดตตามเดือน / รอประมวลผล (F9)
+          </Button>
+
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              if (activeTab !== "processed") {
+                setActiveTab("processed")
+                setResultSuccess(false)
+                setResultMessage("กรุณาเลือกรายการในแท็บ 'แฟ้มข้อมูลวิเคราะห์จัดซื้อ (ประวัติโอนแล้ว)' ที่ต้องการคืนค่ากลับไปรอประมวลผล")
+                return
+              }
+              if (selectedProcessedKeys.size === 0) {
+                setResultSuccess(false)
+                setResultMessage("กรุณาเลือกรายการที่ต้องการคืนค่ากลับไปรอประมวลผลอย่างน้อย 1 รายการ")
+                return
+              }
+              setRevertModalOpen(true)
+            }}
+            disabled={processing || processedTotal === 0}
+            className="border-rose-300 dark:border-rose-700 bg-rose-50/70 hover:bg-rose-100 text-rose-700 dark:text-rose-300 text-xs font-semibold h-8"
+          >
+            <RotateCcw className="w-3.5 h-3.5 mr-1.5 text-rose-600" />
+            คืนค่ากลับไปรอประมวลผล{selectedProcessedCount > 0 ? ` (${selectedProcessedCount})` : ""}
           </Button>
 
           <Button
