@@ -648,7 +648,34 @@ def get_ap_statement(
     """)
 
     rows_ym1 = [dict(r) for r in db.execute(sql_ym1, params_ym1).mappings().fetchall()]
-    rows_ym2 = [dict(r) for r in db.execute(sql_ym2, params_ym2).mappings().fetchall()]
+    raw_ym2 = [dict(r) for r in db.execute(sql_ym2, params_ym2).mappings().fetchall()]
+
+    # Consolidate split BIKYM2 lines (e.g. net payment + WHT + discount) of the same voucher & invoice into 1 row
+    merged_ym2: Dict[tuple, Dict[str, Any]] = {}
+    for pay in raw_ym2:
+        m_key = (
+            str(pay.get("doc_no") or "").strip(),
+            str(pay.get("doc_code") or "").strip(),
+            str(pay.get("ref_doc_no") or "").strip(),
+            pay.get("doc_date"),
+            str(pay.get("debit_credit") or "").strip().upper(),
+            str(pay.get("dept_code") or "").strip(),
+        )
+        if m_key in merged_ym2:
+            existing = merged_ym2[m_key]
+            existing["payment_amount"] = round(
+                float(existing.get("payment_amount") or 0) + float(pay.get("payment_amount") or 0), 2
+            )
+            if not existing.get("approval_no") and pay.get("approval_no"):
+                existing["approval_no"] = pay.get("approval_no")
+                existing["approval_date"] = pay.get("approval_date")
+            if not existing.get("bank_code") and pay.get("bank_code"):
+                existing["bank_code"] = pay.get("bank_code")
+            if not existing.get("cheque_no") and pay.get("cheque_no"):
+                existing["cheque_no"] = pay.get("cheque_no")
+        else:
+            merged_ym2[m_key] = pay
+    rows_ym2 = list(merged_ym2.values())
 
     payments_by_ref: Dict[str, List[Dict[str, Any]]] = defaultdict(list)
     unmatched_payments: List[Dict[str, Any]] = []
