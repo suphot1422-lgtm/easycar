@@ -875,27 +875,29 @@ export default function APM110Page() {
   }
 
   const handleUpdateItemField = (index: number, field: keyof POLineItem, value: any, displayStr?: string) => {
-    if (lineItems[index]?.is_locked) return
-    const updated = [...lineItems]
-    const item = { ...updated[index], [field]: value }
-    // Keep QR1/QR2 in sync with QO1/QO2 on editable (unlocked) lines per AS/400 APM110
-    if (field === "qty1") {
-      item.qr1 = Number(value || 0)
-    } else if (field === "qty2") {
-      item.qr2 = Number(value || 0)
-    }
-    if (field === "unit_cost1" && displayStr !== undefined) {
-      item.unit_cost1_str = displayStr
-    } else if (field === "unit_cost2" && displayStr !== undefined) {
-      item.unit_cost2_str = displayStr
-    }
-    const q1 = Number(item.qty1 || 0)
-    const q2 = Number(item.qty2 || 0)
-    const u1 = Number(item.unit_cost1 || 0)
-    const u2 = Number(item.unit_cost2 || 0)
-    item.amount = Math.round(((q1 * u1) + (q2 * u2)) * 100) / 100
-    updated[index] = item
-    setLineItems(updated)
+    setLineItems((prev) => {
+      if (prev[index]?.is_locked) return prev
+      const updated = [...prev]
+      const item = { ...updated[index], [field]: value }
+      // Keep QR1/QR2 in sync with QO1/QO2 on editable (unlocked) lines per AS/400 APM110
+      if (field === "qty1") {
+        item.qr1 = Number(value || 0)
+      } else if (field === "qty2") {
+        item.qr2 = Number(value || 0)
+      }
+      if (field === "unit_cost1" && displayStr !== undefined) {
+        item.unit_cost1_str = displayStr
+      } else if (field === "unit_cost2" && displayStr !== undefined) {
+        item.unit_cost2_str = displayStr
+      }
+      const q1 = Number(item.qty1 || 0)
+      const q2 = Number(item.qty2 || 0)
+      const u1 = Number(item.unit_cost1 || 0)
+      const u2 = Number(item.unit_cost2 || 0)
+      item.amount = Math.round(((q1 * u1) + (q2 * u2)) * 100) / 100
+      updated[index] = item
+      return updated
+    })
   }
 
   const handleUpdateItemQty = (index: number, newQty: number) => {
