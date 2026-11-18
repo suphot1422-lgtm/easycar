@@ -92,6 +92,10 @@ interface Arm150HeaderCardProps {
   setReason3: (v: string) => void
 
   onOpenLookup: (kind: Arm150LookupKind) => void
+  onCustomerCodeBlur?: () => void
+  onReferCustomerCodeBlur?: () => void
+  onSalesmanCodeBlur?: () => void
+  onChassisNoBlur?: () => void
 }
 
 export function Arm150HeaderCard(props: Arm150HeaderCardProps) {
@@ -128,6 +132,7 @@ export function Arm150HeaderCard(props: Arm150HeaderCardProps) {
     setCustomerType,
     customerCode,
     onCustomerCodeChange,
+    onCustomerCodeBlur,
     customerName,
     customerAddr1,
     customerTaxId,
@@ -135,9 +140,11 @@ export function Arm150HeaderCard(props: Arm150HeaderCardProps) {
     creditDays,
     referCustomerCode,
     onReferCustomerCodeChange,
+    onReferCustomerCodeBlur,
     referCustomerName,
     salesmanCode,
     onSalesmanCodeChange,
+    onSalesmanCodeBlur,
     salesmanName,
     departmentCode,
     setDepartmentCode,
@@ -145,6 +152,7 @@ export function Arm150HeaderCard(props: Arm150HeaderCardProps) {
     setWarehouseCode,
     chassisNo,
     onChassisNoChange,
+    onChassisNoBlur,
     engineNo,
     modelName,
     vatFlag,
@@ -349,7 +357,7 @@ export function Arm150HeaderCard(props: Arm150HeaderCardProps) {
           </select>
         </div>
 
-        <div className="md:col-span-3">
+        <div className="md:col-span-2">
           <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">
             กิจกรรมรายการ *
           </label>
@@ -380,7 +388,7 @@ export function Arm150HeaderCard(props: Arm150HeaderCardProps) {
           </select>
         </div>
 
-        <div className="md:col-span-3">
+        <div className="md:col-span-4">
           <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">
             รหัสลูกหนี้ *
           </label>
@@ -392,8 +400,9 @@ export function Arm150HeaderCard(props: Arm150HeaderCardProps) {
                 clearFieldError("customer_code")
                 onCustomerCodeChange(e.target.value)
               }}
+              onBlur={() => onCustomerCodeBlur?.()}
               className={cn(
-                "h-8 text-xs font-mono w-28 shrink-0",
+                "h-8 text-xs font-mono w-24 shrink-0",
                 isReadOnly && LOCKED_INPUT_CLS,
                 errorFields.has("customer_code") && ERROR_INPUT_CLS
               )}
@@ -409,7 +418,7 @@ export function Arm150HeaderCard(props: Arm150HeaderCardProps) {
                 <Search className="w-3.5 h-3.5" />
               </Button>
             )}
-            <Input value={customerName} disabled className={cn("h-8 text-xs", LOCKED_INPUT_CLS)} />
+            <Input value={customerName} disabled className={cn("h-8 text-xs flex-1 min-w-0", LOCKED_INPUT_CLS)} />
           </div>
           {(customerAddr1 || customerTaxId) && (
             <div className="mt-0.5 text-[11px] text-slate-500 truncate">
@@ -430,6 +439,7 @@ export function Arm150HeaderCard(props: Arm150HeaderCardProps) {
                 clearFieldError("refer_customer_code")
                 onReferCustomerCodeChange(e.target.value)
               }}
+              onBlur={() => onReferCustomerCodeBlur?.()}
               className={cn(
                 "h-8 text-xs font-mono",
                 isReadOnly && LOCKED_INPUT_CLS,
@@ -468,6 +478,7 @@ export function Arm150HeaderCard(props: Arm150HeaderCardProps) {
                 clearFieldError("salesman_code")
                 onSalesmanCodeChange(e.target.value)
               }}
+              onBlur={() => onSalesmanCodeBlur?.()}
               className={cn(
                 "h-8 text-xs font-mono w-24 shrink-0",
                 isReadOnly && LOCKED_INPUT_CLS,
@@ -575,6 +586,7 @@ export function Arm150HeaderCard(props: Arm150HeaderCardProps) {
                 clearFieldError("chassis_no")
                 onChassisNoChange(e.target.value)
               }}
+              onBlur={() => onChassisNoBlur?.()}
               className={cn(
                 "h-8 text-xs font-mono",
                 isReadOnly && LOCKED_INPUT_CLS,

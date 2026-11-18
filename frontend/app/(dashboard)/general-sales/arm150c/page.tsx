@@ -3,7 +3,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react"
 import { useRouter } from "next/navigation"
 import {
-  AlertCircle,
   ArrowLeft,
   Check,
   ChevronLeft,
@@ -14,11 +13,9 @@ import {
   Plus,
   Printer,
   RefreshCw,
-  Search,
   XCircle,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
 import {
   Table,
@@ -28,7 +25,6 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
-import { AS400DatePicker } from "@/components/ui/as400-date-picker"
 import { cn, formatCurrency } from "@/lib/utils"
 import {
   Arm150DocumentDetail,
@@ -49,6 +45,7 @@ import {
   getCurrentMonthStartDmy,
   getTodayDmy,
 } from "./types"
+import { Arm150FilterBar } from "./Arm150FilterBar"
 import { Arm150HeaderCard } from "./Arm150HeaderCard"
 import { Arm150DetailTabs } from "./Arm150DetailTabs"
 import { Arm150CancelDialog, Arm150LookupModal } from "./Arm150Modals"
@@ -82,11 +79,13 @@ export default function Arm150CreditDebitNotePage() {
   // ตัวกรองหน้ารายการหลัก
   const [filterCompany, setFilterCompany] = useState("99")
   const [filterBranch, setFilterBranch] = useState("00")
+  const [filterGlPeriod, setFilterGlPeriod] = useState("")
   const [filterDepartment, setFilterDepartment] = useState("ALL")
   const [filterDocType, setFilterDocType] = useState("ALL")
   const [dateFrom, setDateFrom] = useState<string>(() => getCurrentMonthStartDmy())
   const [dateTo, setDateTo] = useState<string>(() => getTodayDmy())
-  const [filterStatus, setFilterStatus] = useState("ALL")
+  const [filterStatus, setFilterStatus] = useState<"ALL" | "A" | "I">("ALL")
+  const [lockFilter, setLockFilter] = useState("ALL")
   const [searchQuery, setSearchQuery] = useState("")
 
   const [documents, setDocuments] = useState<Arm150DocumentSummary[]>([])
@@ -105,6 +104,7 @@ export default function Arm150CreditDebitNotePage() {
   const [dueDate, setDueDate] = useState(() => getTodayDmy())
   const [docNo, setDocNo] = useState("")
   const [docYear, setDocYear] = useState<number>(26)
+  const [originalDocCode, setOriginalDocCode] = useState("")
   const [docGroup, setDocGroup] = useState("15")
   const [docAction, setDocAction] = useState("1")
   const [docStatus, setDocStatus] = useState<"A" | "I" | string>("A")
@@ -162,12 +162,16 @@ export default function Arm150CreditDebitNotePage() {
     totalAmount: number
   } | null>(null)
   const [cancelling, setCancelling] = useState(false)
+  const [cancelError, setCancelError] = useState("")
   const [printDoc, setPrintDoc] = useState<Arm150DocumentDetail | null>(null)
 
   const isReadOnly = formMode === "VIEW" || !canEditDoc
 
   const branchesForFilter = useMemo(() => {
-    const list = allBranches.filter((b) => !b.company_code || b.company_code === filterCompany)
+    const list =
+      filterCompany === "ALL"
+        ? allBranches
+        : allBranches.filter((b) => !b.company_code || b.company_code === filterCompany)
     return list.length > 0 ? list : [{ code: "00", name: "สำนักงานใหญ่" }]
   }, [allBranches, filterCompany])
 
@@ -239,7 +243,7 @@ export default function Arm150CreditDebitNotePage() {
       setListError("")
       try {
         const qs = new URLSearchParams({
-          company_code: filterCompany,
+          company_code: filterCompany === "ALL" ? "" : filterCompany,
           branch_code: filterBranch,
         })
         if (filterDepartment && filterDepartment !== "ALL") qs.set("department_code", filterDepartment)
@@ -248,6 +252,8 @@ export default function Arm150CreditDebitNotePage() {
         } else if (filterDocType && filterDocType !== "ALL") {
           qs.set("doc_code", filterDocType)
         }
+        if (filterGlPeriod.trim()) qs.set("gl_period", filterGlPeriod.trim())
+        if (lockFilter && lockFilter !== "ALL") qs.set("lock_filter", lockFilter)
         if (dateFrom.trim()) qs.set("date_from", dateFrom.trim())
         if (dateTo.trim()) qs.set("date_to", dateTo.trim())
         if (filterStatus && filterStatus !== "ALL") qs.set("status_filter", filterStatus)
@@ -268,8 +274,38 @@ export default function Arm150CreditDebitNotePage() {
         setLoadingList(false)
       }
     },
-    [filterCompany, filterBranch, filterDepartment, filterDocType, dateFrom, dateTo, filterStatus, searchQuery]
+    [
+      filterCompany,
+      filterBranch,
+      filterGlPeriod,
+      filterDepartment,
+      filterDocType,
+      dateFrom,
+      dateTo,
+      filterStatus,
+      lockFilter,
+      searchQuery,
+    ]
   )
+
+  const handleShowAllDates = () => {
+    setDateFrom("")
+    setDateTo("")
+    setFilterGlPeriod("")
+  }
+
+  const handleResetDefaults = () => {
+    setFilterCompany("99")
+    setFilterBranch("00")
+    setFilterGlPeriod("")
+    setFilterDepartment("ALL")
+    setFilterDocType("ALL")
+    setDateFrom(getCurrentMonthStartDmy())
+    setDateTo(getTodayDmy())
+    setFilterStatus("ALL")
+    setLockFilter("ALL")
+    setSearchQuery("")
+  }
 
   useEffect(() => {
     fetchDocuments(true)
@@ -358,14 +394,21 @@ export default function Arm150CreditDebitNotePage() {
 
   const handleStartCreate = useCallback(() => {
     const today = getTodayDmy()
+    const initCmp = filterCompany !== "ALL" ? filterCompany : companies[0]?.code || "99"
+    const initBrn = filterBranch !== "ALL" ? filterBranch : "00"
     const initDep = filterDepartment !== "ALL" ? filterDepartment : departments[0]?.code || "00"
-    const initWhs = warehouses[0]?.code || "CEN"
+    const initWhs =
+      warehouses.find((w) => w.code === "CEN")?.code ||
+      warehouses.find((w) => w.code === "W00")?.code ||
+      warehouses[0]?.code ||
+      "CEN"
     setFormMode("CREATE")
     setActiveTab("ITEMS")
     setFormError("")
     setErrorFields(new Set())
-    setCompanyCode(filterCompany)
-    setBranchCode(filterBranch)
+    setCompanyCode(initCmp)
+    setBranchCode(initBrn)
+    setOriginalDocCode("")
     setAccfa("N")
     setDocDate(today)
     setDueDate(today)
@@ -400,13 +443,13 @@ export default function Arm150CreditDebitNotePage() {
     setReason1("")
     setReason2("")
     setReason3("")
-    setItems([createEmptyLineItem(1, filterBranch, initDep)])
+    setItems([createEmptyLineItem(1, initBrn, initDep)])
     setSettlements([])
     setVatEntry(null)
     setGlEntries([])
     setScreen("FORM")
-    refreshNextDocNo(filterCompany, filterBranch, today)
-  }, [filterCompany, filterBranch, filterDepartment, departments, warehouses, defaultVatRate, refreshNextDocNo])
+    refreshNextDocNo(initCmp, initBrn, today)
+  }, [filterCompany, filterBranch, filterDepartment, companies, departments, warehouses, defaultVatRate, refreshNextDocNo])
 
   const handleOpenDocument = useCallback(
     async (summary: Arm150DocumentSummary, targetMode: "VIEW" | "EDIT" = "VIEW") => {
@@ -433,6 +476,7 @@ export default function Arm150CreditDebitNotePage() {
         setDueDate(d.due_date || d.doc_date)
         setDocNo(d.doc_no)
         setDocYear(d.year)
+        setOriginalDocCode(d.doc_code)
         setDocGroup(d.doc_group)
         setDocAction(d.doc_action)
         setDocStatus(d.status)
@@ -548,6 +592,59 @@ export default function Arm150CreditDebitNotePage() {
     setModelName(hit ? hit.model_name : "")
   }
 
+  const handleCustomerCodeBlur = async () => {
+    const code = customerCode.trim()
+    if (!code || customerName.trim()) return
+    try {
+      const res = await fetch(`${API_PREFIX}/lookups/parties?company_code=${companyCode}&customer_type=${customerType}&q=${encodeURIComponent(code)}&limit=20`)
+      if (!res.ok) return
+      const rows: PartyLookupItem[] = (await res.json()).records || []
+      const hit = rows.find((p) => p.code.trim().toUpperCase() === code.toUpperCase())
+      if (hit) applyPartySelection(hit, false)
+    } catch {
+      // skip
+    }
+  }
+
+  const handleReferCustomerCodeBlur = async () => {
+    const code = referCustomerCode.trim()
+    if (!code || referCustomerName.trim()) return
+    try {
+      const res = await fetch(`${API_PREFIX}/lookups/parties?company_code=${companyCode}&customer_type=2&q=${encodeURIComponent(code)}&limit=20`)
+      if (!res.ok) return
+      const rows: PartyLookupItem[] = (await res.json()).records || []
+      const hit = rows.find((p) => p.code.trim().toUpperCase() === code.toUpperCase())
+      if (hit) applyPartySelection(hit, true)
+    } catch {
+      // skip
+    }
+  }
+
+  const handleSalesmanCodeBlur = () => {
+    const code = salesmanCode.trim()
+    if (!code || salesmanName.trim()) return
+    const pad6 = code.padStart(6, "0")
+    const hit = salesmen.find((s) => s.code === pad6 || s.code === code)
+    if (hit) {
+      setSalesmanCode(hit.code)
+      setSalesmanName(hit.name)
+    }
+  }
+
+  const handleChassisNoBlur = async () => {
+    const ser = chassisNo.trim()
+    if (!ser || engineNo.trim()) return
+    try {
+      const res = await fetch(`${API_PREFIX}/lookups/chassis?company_code=${companyCode}&branch_code=${branchCode}&search_by=code&q=${encodeURIComponent(ser)}&limit=10`)
+      if (!res.ok) return
+      const rows: ChassisLookupItem[] = (await res.json()).records || []
+      const hit = rows.find((c) => c.chassis_no.trim().toUpperCase() === ser.toUpperCase())
+      if (hit) handleSelectChassis(hit)
+    } catch {
+      // skip
+    }
+  }
+
   const handleUpdateLine = (idx: number, patch: Partial<Arm150LineItem>) => {
     setItems((prev) =>
       prev.map((ln, i) => {
@@ -575,6 +672,11 @@ export default function Arm150CreditDebitNotePage() {
           "discount_pct" in patch
         ) {
           const cvt = Math.max(1, next.pack_size || 1)
+          if ("unit_price_major" in patch && !("unit_price_minor" in patch) && cvt > 0) {
+            next.unit_price_minor = Math.round(((next.unit_price_major || 0) / cvt) * 1000) / 1000
+          } else if ("unit_price_minor" in patch && !("unit_price_major" in patch) && cvt > 0) {
+            next.unit_price_major = Math.round(((next.unit_price_minor || 0) * cvt) * 100) / 100
+          }
           const up2 = next.unit_price_minor > 0 ? next.unit_price_minor : cvt > 1 ? next.unit_price_major / cvt : 0
           const gross = (next.qty_major || 0) * (next.unit_price_major || 0) + (next.qty_minor || 0) * up2
           const discMul = 1 - Math.max(0, Math.min(99.9, next.discount_pct || 0)) / 100
@@ -599,7 +701,13 @@ export default function Arm150CreditDebitNotePage() {
   }
 
   const handleSelectOption = (kind: Arm150LookupKind, opt: LookupOption) => {
-    if (kind === "SALESMAN") {
+    if (kind === "COMPANY") {
+      setFilterCompany(opt.code)
+    } else if (kind === "BRANCH") {
+      setFilterBranch(opt.code)
+    } else if (kind === "FILTER_DEPARTMENT") {
+      setFilterDepartment(opt.code)
+    } else if (kind === "SALESMAN") {
       setSalesmanCode(opt.code)
       setSalesmanName(opt.name)
     } else if (kind === "DEPARTMENT") {
@@ -662,6 +770,21 @@ export default function Arm150CreditDebitNotePage() {
       const res = await fetch(`${API_PREFIX}/lookups/invoice-items?${qs.toString()}`)
       if (res.ok) {
         const d = await res.json()
+        if (d.header) {
+          if (d.header.department_code) setDepartmentCode(d.header.department_code)
+          if (d.header.salesman_code) {
+            setSalesmanCode(d.header.salesman_code)
+            const smHit = salesmen.find((s) => s.code === d.header.salesman_code)
+            if (smHit) setSalesmanName(smHit.name)
+          }
+          if (d.header.warehouse_code && warehouses.some((w) => w.code === d.header.warehouse_code)) {
+            setWarehouseCode(d.header.warehouse_code)
+          }
+          if (d.header.chassis_no) setChassisNo(d.header.chassis_no)
+          if (d.header.vat_flag) setVatFlag(d.header.vat_flag)
+          if (typeof d.header.vat_rate === "number") setVatRate(d.header.vat_rate)
+          if (d.header.vat_calc_type) setVatCalcType(d.header.vat_calc_type)
+        }
         if (Array.isArray(d.items) && d.items.length > 0) {
           setItems(d.items)
           if (d.original_before_vat > 0) setOriginalInvoiceTotal(d.original_before_vat)
@@ -706,6 +829,71 @@ export default function Arm150CreditDebitNotePage() {
   const handleUpdateSettlementNarration = (idx: number, val: string) => {
     setSettlements((prev) => prev.map((st, i) => (i === idx ? { ...st, narration: val } : st)))
   }
+
+  useEffect(() => {
+    if (screen !== "FORM" || isReadOnly) return
+    if (!customerCode.trim() || totalAmount <= 0) {
+      setGlEntries([])
+      return
+    }
+    const timer = setTimeout(async () => {
+      try {
+        const res = await fetch(`${API_PREFIX}/preview-accounting`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            accfa,
+            company_code: companyCode,
+            branch_code: branchCode,
+            gl_period: glPeriod,
+            doc_date: docDate,
+            doc_group: docGroup,
+            doc_action: docAction,
+            customer_type: customerType,
+            customer_code: customerCode.trim(),
+            department_code: departmentCode,
+            warehouse_code: warehouseCode,
+            chassis_no: chassisNo.trim(),
+            vat_flag: vatFlag,
+            vat_rate: vatFlag === "Y" ? vatRate : 0,
+            vat_calc_type: vatCalcType,
+            reason_1: reason1,
+            items,
+            settlements: settlements.filter((s) => (s.allocated_amount || 0) > 0),
+          }),
+        })
+        if (res.ok) {
+          const d = await res.json()
+          setGlEntries(Array.isArray(d.gl_entries) ? d.gl_entries : [])
+        }
+      } catch {
+        // ignore transient preview failures
+      }
+    }, 250)
+    return () => clearTimeout(timer)
+  }, [
+    screen,
+    isReadOnly,
+    accfa,
+    companyCode,
+    branchCode,
+    glPeriod,
+    docDate,
+    docGroup,
+    docAction,
+    customerType,
+    customerCode,
+    departmentCode,
+    warehouseCode,
+    chassisNo,
+    vatFlag,
+    vatRate,
+    vatCalcType,
+    reason1,
+    items,
+    settlements,
+    totalAmount,
+  ])
 
   const handleSave = async () => {
     setFormError("")
@@ -761,6 +949,7 @@ export default function Arm150CreditDebitNotePage() {
         original_invoice_total: originalInvoiceTotal,
         items,
         settlements: settlements.filter((s) => (s.allocated_amount || 0) > 0),
+        ...(formMode === "EDIT" ? { old_doc_code: originalDocCode || undefined, year: docYear } : {}),
       }
       const url = formMode === "EDIT" ? `${API_PREFIX}/documents/${docNo}` : `${API_PREFIX}/documents`
       const method = formMode === "EDIT" ? "PUT" : "POST"
@@ -799,6 +988,7 @@ export default function Arm150CreditDebitNotePage() {
 
   const handleConfirmCancel = async (reason: string) => {
     if (!cancelTarget) return
+    setCancelError("")
     setCancelling(true)
     try {
       const res = await fetch(`${API_PREFIX}/documents/${cancelTarget.docNo}/cancel`, {
@@ -814,20 +1004,18 @@ export default function Arm150CreditDebitNotePage() {
       })
       const data = await res.json()
       if (!res.ok) {
-        const msg = data?.detail || "ไม่สามารถยกเลิกเอกสารได้"
-        if (screen === "FORM") setFormError(msg)
-        else setListError(msg)
-        setCancelTarget(null)
+        setCancelError(data?.detail || "ไม่สามารถยกเลิกเอกสารได้")
         return
       }
       setSuccessBanner(data.message || "ยกเลิกเอกสารเรียบร้อยแล้ว")
+      setCancelError("")
       setCancelTarget(null)
       if (screen === "FORM" && data.document) {
         await handleOpenDocument(data.document, "VIEW")
       }
       fetchDocuments(false)
     } catch {
-      setFormError("เกิดข้อผิดพลาดขณะยกเลิกเอกสาร")
+      setCancelError("เกิดข้อผิดพลาดขณะยกเลิกเอกสาร")
     } finally {
       setCancelling(false)
     }
@@ -985,124 +1173,38 @@ export default function Arm150CreditDebitNotePage() {
           </div>
 
           {/* การ์ดตัวกรองรายการ */}
-          <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm p-3.5 space-y-2.5">
-            <div className="grid grid-cols-1 md:grid-cols-12 gap-2.5 items-center">
-              <div className="md:col-span-3 flex items-center gap-2">
-                <span className="text-xs font-semibold text-slate-600 dark:text-slate-300 shrink-0">บริษัท</span>
-                <select
-                  value={filterCompany}
-                  onChange={(e) => setFilterCompany(e.target.value)}
-                  className={cn(selectCls, "w-full")}
-                >
-                  {companies.map((c) => (
-                    <option key={c.code} value={c.code}>
-                      {c.code} — {c.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="md:col-span-3 flex items-center gap-2">
-                <span className="text-xs font-semibold text-slate-600 dark:text-slate-300 shrink-0">สาขา</span>
-                <select
-                  value={filterBranch}
-                  onChange={(e) => setFilterBranch(e.target.value)}
-                  className={cn(selectCls, "w-full")}
-                >
-                  {branchesForFilter.map((b) => (
-                    <option key={b.code} value={b.code}>
-                      {b.code} — {b.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="md:col-span-3 flex items-center gap-2">
-                <span className="text-xs font-semibold text-slate-600 dark:text-slate-300 shrink-0">แผนก</span>
-                <select
-                  value={filterDepartment}
-                  onChange={(e) => setFilterDepartment(e.target.value)}
-                  className={cn(selectCls, "w-full")}
-                >
-                  <option value="ALL">ทุกแผนก</option>
-                  {departments.map((d) => (
-                    <option key={d.code} value={d.code}>
-                      {d.code} — {d.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="md:col-span-3 flex items-center gap-2">
-                <span className="text-xs font-semibold text-slate-600 dark:text-slate-300 shrink-0">ประเภท</span>
-                <select
-                  value={filterDocType}
-                  onChange={(e) => setFilterDocType(e.target.value)}
-                  className={cn(selectCls, "w-full")}
-                >
-                  <option value="ALL">ทุกประเภทเอกสาร</option>
-                  <option value="15">เฉพาะใบลดหนี้ทั้งหมด</option>
-                  <option value="13">เฉพาะใบเพิ่มหนี้ทั้งหมด</option>
-                  <option value="151">ใบลดหนี้ - ปรับปรุงราคาสินค้า</option>
-                  <option value="153">ใบลดหนี้ - รับคืนสินค้าเข้าคลัง</option>
-                  <option value="154">ใบลดหนี้ - ยกเลิกใบกำกับภาษี/ใบส่งของ</option>
-                  <option value="131">ใบเพิ่มหนี้ - ปรับปรุงราคาสินค้า</option>
-                  <option value="133">ใบเพิ่มหนี้ - ปรับเพิ่มรายการสินค้า</option>
-                  <option value="134">ใบเพิ่มหนี้ - อ้างอิงยกเลิกใบส่งของ</option>
-                </select>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-12 gap-2.5 items-center">
-              <div className="md:col-span-5 flex items-center gap-2">
-                <span className="text-xs font-semibold text-slate-600 dark:text-slate-300 shrink-0">ช่วงระหว่างวันที่</span>
-                <AS400DatePicker value={dateFrom} onChange={setDateFrom} className="h-8 text-xs" />
-                <span className="text-xs text-slate-500 shrink-0">ถึง</span>
-                <AS400DatePicker value={dateTo} onChange={setDateTo} className="h-8 text-xs" />
-              </div>
-
-              <div className="md:col-span-2 flex items-center gap-2">
-                <span className="text-xs font-semibold text-slate-600 dark:text-slate-300 shrink-0">สถานะ</span>
-                <select
-                  value={filterStatus}
-                  onChange={(e) => setFilterStatus(e.target.value)}
-                  className={cn(selectCls, "w-full")}
-                >
-                  <option value="ALL">ทั้งหมด</option>
-                  <option value="A">ปกติ</option>
-                  <option value="I">ยกเลิก</option>
-                </select>
-              </div>
-
-              <div className="md:col-span-5 flex items-center gap-2">
-                <span className="text-xs font-semibold text-slate-600 dark:text-slate-300 shrink-0">คำค้น</span>
-                <div className="relative flex-1">
-                  <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-2" />
-                  <Input
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                    onKeyDown={(e) => e.key === "Enter" && fetchDocuments(true)}
-                    className="h-8 pl-8 text-xs"
-                  />
-                </div>
-                <Button
-                  type="button"
-                  size="sm"
-                  onClick={() => fetchDocuments(true)}
-                  className="h-8 px-4 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shrink-0"
-                >
-                  ค้นหา
-                </Button>
-              </div>
-            </div>
-
-            {listError && (
-              <div className="rounded border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/50 px-3 py-1.5 text-xs text-rose-700 dark:text-rose-300 font-semibold flex items-center gap-2">
-                <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
-                <span>{listError}</span>
-              </div>
-            )}
-          </div>
+          <Arm150FilterBar
+            companies={companies}
+            branches={branchesForFilter}
+            departments={departments}
+            filterCompany={filterCompany}
+            onFilterCompanyChange={setFilterCompany}
+            filterBranch={filterBranch}
+            onFilterBranchChange={setFilterBranch}
+            filterGlPeriod={filterGlPeriod}
+            onFilterGlPeriodChange={setFilterGlPeriod}
+            filterDepartment={filterDepartment}
+            onFilterDepartmentChange={setFilterDepartment}
+            filterDocType={filterDocType}
+            onFilterDocTypeChange={setFilterDocType}
+            dateFrom={dateFrom}
+            onDateFromChange={setDateFrom}
+            dateTo={dateTo}
+            onDateToChange={setDateTo}
+            statusFilter={filterStatus}
+            onStatusFilterChange={setFilterStatus}
+            lockFilter={lockFilter}
+            onLockFilterChange={setLockFilter}
+            searchQuery={searchQuery}
+            onSearchQueryChange={setSearchQuery}
+            onSearch={() => fetchDocuments(true)}
+            onShowAllDates={handleShowAllDates}
+            onResetDefaults={handleResetDefaults}
+            onOpenLookup={(k) => setLookupKind(k)}
+            listError={listError}
+            listSuccess=""
+            onDismissSuccess={() => setSuccessBanner("")}
+          />
 
           {/* ตารางรายการใบลดหนี้และใบเพิ่มหนี้ (คอลัมน์สถานะอยู่ลำดับที่ 2 ถัดจาก #) */}
           <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm overflow-hidden">
@@ -1384,6 +1486,10 @@ export default function Arm150CreditDebitNotePage() {
             reason3={reason3}
             setReason3={setReason3}
             onOpenLookup={(k) => setLookupKind(k)}
+            onCustomerCodeBlur={handleCustomerCodeBlur}
+            onReferCustomerCodeBlur={handleReferCustomerCodeBlur}
+            onSalesmanCodeBlur={handleSalesmanCodeBlur}
+            onChassisNoBlur={handleChassisNoBlur}
           />
 
           <Arm150DetailTabs
@@ -1615,6 +1721,15 @@ export default function Arm150CreditDebitNotePage() {
         open={lookupKind !== null}
         kind={lookupKind}
         onClose={() => setLookupKind(null)}
+        apiPrefix={API_PREFIX}
+        companyCode={screen === "LIST" ? (filterCompany === "ALL" ? "99" : filterCompany) : companyCode}
+        branchCode={screen === "LIST" ? (filterBranch === "ALL" ? "00" : filterBranch) : branchCode}
+        warehouseCode={warehouseCode}
+        customerType={customerType}
+        customerCode={customerCode}
+        chassisNo={chassisNo}
+        companies={companies}
+        branches={allBranches}
         parties={parties}
         referParties={referParties}
         salesmen={salesmen}
@@ -1635,12 +1750,16 @@ export default function Arm150CreditDebitNotePage() {
 
       <Arm150CancelDialog
         open={cancelTarget !== null}
-        onClose={() => setCancelTarget(null)}
+        onClose={() => {
+          setCancelError("")
+          setCancelTarget(null)
+        }}
         docNo={cancelTarget?.docNo || ""}
         docTypeDesc={cancelTarget?.docTypeDesc || ""}
         customerName={cancelTarget?.customerName || ""}
         totalAmount={cancelTarget?.totalAmount || 0}
         cancelling={cancelling}
+        cancelError={cancelError}
         onConfirm={handleConfirmCancel}
       />
 

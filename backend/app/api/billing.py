@@ -46,6 +46,7 @@ from app.api.arm150_service import (
     lookup_arm150_parties,
     lookup_arm150_products,
     lookup_arm150_chassis,
+    lookup_arm150_colors,
     lookup_arm150_open_invoices,
     get_arm150_reference_invoice_items,
     list_arm150_documents,
@@ -54,6 +55,7 @@ from app.api.arm150_service import (
     update_arm150_document,
     cancel_arm150_document,
     reprint_arm150_document,
+    preview_arm150_accounting,
 )
 from app.api.arm110_service import (
     create_arm110_order,
@@ -5574,6 +5576,18 @@ def api_arm150_chassis(
     return {"records": lookup_arm150_chassis(db, company_code, branch_code, q, search_by, limit)}
 
 
+@router.get("/arm150/lookups/colors")
+def api_arm150_colors(
+    q: Optional[str] = Query(None), search_by: str = Query("all"), limit: int = Query(100), db: Session = Depends(get_db),
+):
+    return {"records": lookup_arm150_colors(db, q, search_by, limit)}
+
+
+@router.post("/arm150/preview-accounting")
+def api_arm150_preview_accounting(req: Arm150SaveRequest, db: Session = Depends(get_db)):
+    return preview_arm150_accounting(db, req)
+
+
 @router.get("/arm150/lookups/open-invoices")
 def api_arm150_open_invoices(
     company_code: str = Query("99"), branch_code: str = Query("00"),
@@ -5604,10 +5618,12 @@ def api_arm150_list_documents(
     department_code: Optional[str] = Query(None), doc_code: Optional[str] = Query(None),
     doc_group: Optional[str] = Query(None), date_from: Optional[str] = Query(None),
     date_to: Optional[str] = Query(None), status_filter: Optional[str] = Query(None),
+    gl_period: Optional[str] = Query(None), lock_filter: Optional[str] = Query(None),
     q: Optional[str] = Query(None), limit: int = Query(500), db: Session = Depends(get_db),
 ):
     return list_arm150_documents(
-        db, company_code, branch_code, department_code, doc_code, doc_group, date_from, date_to, status_filter, q, limit
+        db, company_code, branch_code, department_code, doc_code, doc_group,
+        date_from, date_to, status_filter, gl_period, lock_filter, q, limit,
     )
 
 

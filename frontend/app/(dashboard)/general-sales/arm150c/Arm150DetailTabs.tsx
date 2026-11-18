@@ -22,6 +22,7 @@ import {
   Arm150SettlementLine,
   Arm150TabKey,
   Arm150VatEntry,
+  ERROR_INPUT_CLS,
   LOCKED_INPUT_CLS,
 } from "./types"
 
@@ -185,8 +186,9 @@ export function Arm150DetailTabs(props: Arm150DetailTabsProps) {
                   <TableHead className="min-w-[190px] text-xs font-bold">รายละเอียดรายการ</TableHead>
                   <TableHead className="min-w-[125px] text-xs font-bold">รหัสสี</TableHead>
                   <TableHead className="w-24 text-right text-xs font-bold">จำนวนใหญ่</TableHead>
-                  <TableHead className="w-20 text-right text-xs font-bold">จำนวนย่อย</TableHead>
+                  <TableHead className="w-24 text-right text-xs font-bold">จำนวนย่อย</TableHead>
                   <TableHead className="w-28 text-right text-xs font-bold">ราคา/หน่วยใหญ่</TableHead>
+                  <TableHead className="w-28 text-right text-xs font-bold">ราคา/หน่วยย่อย</TableHead>
                   <TableHead className="w-20 text-right text-xs font-bold">ส่วนลด %</TableHead>
                   <TableHead className="w-32 text-right text-xs font-bold">จำนวนเงิน</TableHead>
                   <TableHead className="w-28 text-xs font-bold">ใบกำกับเดิม</TableHead>
@@ -302,21 +304,32 @@ export function Arm150DetailTabs(props: Arm150DetailTabsProps) {
                       </div>
                     </TableCell>
                     <TableCell>
-                      <Input
-                        type="number"
-                        step="1"
-                        value={ln.qty_minor}
-                        disabled={isReadOnly}
-                        onFocus={(e) => e.target.select()}
-                        onChange={(e) => onUpdateLine(idx, { qty_minor: parseFloat(e.target.value) || 0 })}
-                        className={cn("h-7 text-xs text-right font-mono", isReadOnly && LOCKED_INPUT_CLS)}
-                      />
+                      <div className="flex items-center gap-1">
+                        <Input
+                          type="number"
+                          step="1"
+                          value={ln.qty_minor}
+                          disabled={isReadOnly}
+                          onFocus={(e) => e.target.select()}
+                          onChange={(e) => onUpdateLine(idx, { qty_minor: parseFloat(e.target.value) || 0 })}
+                          className={cn("h-7 text-xs text-right font-mono", isReadOnly && LOCKED_INPUT_CLS)}
+                        />
+                        {ln.unit_minor && <span className="text-[10px] text-slate-500 shrink-0">{ln.unit_minor}</span>}
+                      </div>
                     </TableCell>
                     <TableCell>
                       <AS400AmountInput
                         value={ln.unit_price_major}
                         disabled={isReadOnly}
                         onChange={(val) => onUpdateLine(idx, { unit_price_major: val })}
+                        className={cn("h-7 text-xs", isReadOnly && LOCKED_INPUT_CLS)}
+                      />
+                    </TableCell>
+                    <TableCell>
+                      <AS400AmountInput
+                        value={ln.unit_price_minor}
+                        disabled={isReadOnly}
+                        onChange={(val) => onUpdateLine(idx, { unit_price_minor: val })}
                         className={cn("h-7 text-xs", isReadOnly && LOCKED_INPUT_CLS)}
                       />
                     </TableCell>
@@ -500,9 +513,16 @@ export function Arm150DetailTabs(props: Arm150DetailTabsProps) {
                   </TableRow>
                 ) : (
                   settlements.map((st, idx) => {
-                    const afterBal = isCn
-                      ? Math.max(0, st.open_balance - (st.allocated_amount || 0))
-                      : st.open_balance + (st.allocated_amount || 0)
+                    const afterBal =
+                      isReadOnly && typeof st.after_balance === "number"
+                        ? st.after_balance
+                        : isCn
+                        ? Math.max(0, st.open_balance - (st.allocated_amount || 0))
+                        : st.open_balance + (st.allocated_amount || 0)
+                    const isOverAlloc =
+                      !isReadOnly &&
+                      ((isCn && (st.allocated_amount || 0) - st.open_balance > 0.009) ||
+                        ((st.allocated_amount || 0) > 0 && allocatedAmount - totalAmount > 0.009))
                     return (
                       <TableRow key={`${st.invoice_doc_code}-${st.invoice_no}-${idx}`}>
                         <TableCell className="text-center text-xs font-mono font-bold">{idx + 1}</TableCell>
@@ -533,7 +553,11 @@ export function Arm150DetailTabs(props: Arm150DetailTabsProps) {
                             value={st.allocated_amount}
                             disabled={isReadOnly}
                             onChange={(val) => onUpdateSettlementAmount(idx, val)}
-                            className={cn("h-7 text-xs font-bold", isReadOnly && LOCKED_INPUT_CLS)}
+                            className={cn(
+                              "h-7 text-xs font-bold",
+                              isReadOnly && LOCKED_INPUT_CLS,
+                              isOverAlloc && ERROR_INPUT_CLS
+                            )}
                           />
                         </TableCell>
                         <TableCell className="text-right text-xs font-mono font-bold text-slate-800 dark:text-slate-100">
@@ -619,6 +643,7 @@ export function Arm150DetailTabs(props: Arm150DetailTabsProps) {
                 <TableRow>
                   <TableHead className="w-12 text-center text-xs font-bold">#</TableHead>
                   <TableHead className="w-20 text-center text-xs font-bold">สถานะ</TableHead>
+                  <TableHead className="w-20 text-center text-xs font-bold">สาขา/แผนก</TableHead>
                   <TableHead className="w-36 text-xs font-bold">รหัสบัญชี</TableHead>
                   <TableHead className="min-w-[220px] text-xs font-bold">ชื่อบัญชี / คำอธิบายรายการ</TableHead>
                   <TableHead className="w-36 text-right text-xs font-bold">เดบิต</TableHead>
@@ -628,41 +653,61 @@ export function Arm150DetailTabs(props: Arm150DetailTabsProps) {
               </TableHeader>
               <TableBody>
                 {glEntries.length > 0 ? (
-                  glEntries.map((g, idx) => (
-                    <TableRow key={idx}>
-                      <TableCell className="text-center text-xs font-mono font-bold">{g.seq || idx + 1}</TableCell>
-                      <TableCell className="text-center">
-                        <Badge
-                          variant="outline"
-                          className={cn(
-                            "text-[10px] font-bold",
-                            g.sts === "I"
-                              ? "border-red-300 bg-red-50 text-red-700"
-                              : "border-emerald-300 bg-emerald-50 text-emerald-700"
-                          )}
-                        >
-                          {g.sts === "I" ? "ยกเลิก" : "ปกติ"}
-                        </Badge>
+                  <>
+                    {glEntries.map((g, idx) => (
+                      <TableRow key={idx}>
+                        <TableCell className="text-center text-xs font-mono font-bold">{g.seq || idx + 1}</TableCell>
+                        <TableCell className="text-center">
+                          <Badge
+                            variant="outline"
+                            className={cn(
+                              "text-[10px] font-bold",
+                              g.sts === "I"
+                                ? "border-red-300 bg-red-50 text-red-700"
+                                : "border-emerald-300 bg-emerald-50 text-emerald-700"
+                            )}
+                          >
+                            {g.sts === "I" ? "ยกเลิก" : "ปกติ"}
+                          </Badge>
+                        </TableCell>
+                        <TableCell className="text-center text-xs font-mono">{g.pfx || "-"}</TableCell>
+                        <TableCell className="text-xs font-mono font-bold">{g.acc_code}</TableCell>
+                        <TableCell className="text-xs">{g.acc_name || g.narration}</TableCell>
+                        <TableCell className="text-right text-xs font-mono font-semibold">
+                          {g.dcr === "D" ? formatCurrency(g.amt) : "0.00"}
+                        </TableCell>
+                        <TableCell className="text-right text-xs font-mono font-semibold">
+                          {g.dcr === "C" ? formatCurrency(g.amt) : "0.00"}
+                        </TableCell>
+                        <TableCell className="text-center text-xs">
+                          {g.linked === "Y" ? "โอนแล้ว" : "รอประมวลผล"}
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                    <TableRow className="bg-slate-50/90 dark:bg-slate-900/70 font-bold border-t-2">
+                      <TableCell colSpan={5} className="text-right text-xs">
+                        รวมยอดเดบิต / เครดิต
                       </TableCell>
-                      <TableCell className="text-xs font-mono font-bold">{g.acc_code}</TableCell>
-                      <TableCell className="text-xs">{g.acc_name || g.narration}</TableCell>
-                      <TableCell className="text-right text-xs font-mono font-semibold">
-                        {g.dcr === "D" ? formatCurrency(g.amt) : "0.00"}
+                      <TableCell className="text-right text-xs font-mono text-indigo-700 dark:text-indigo-400">
+                        {formatCurrency(
+                          glEntries.reduce((acc, g) => acc + (g.dcr === "D" ? g.amt : 0), 0)
+                        )}
                       </TableCell>
-                      <TableCell className="text-right text-xs font-mono font-semibold">
-                        {g.dcr === "C" ? formatCurrency(g.amt) : "0.00"}
+                      <TableCell className="text-right text-xs font-mono text-emerald-700 dark:text-emerald-400">
+                        {formatCurrency(
+                          glEntries.reduce((acc, g) => acc + (g.dcr === "C" ? g.amt : 0), 0)
+                        )}
                       </TableCell>
-                      <TableCell className="text-center text-xs">
-                        {g.linked === "Y" ? "โอนแล้ว" : "รอประมวลผล"}
-                      </TableCell>
+                      <TableCell />
                     </TableRow>
-                  ))
+                  </>
                 ) : (
                   <>
                     <TableRow>
                       <TableCell className="text-center text-xs font-mono font-bold">1</TableCell>
                       <TableCell className="text-center text-xs">ประมาณการ</TableCell>
-                      <TableCell className="text-xs font-mono">ตามผังบัญชี</TableCell>
+                      <TableCell className="text-center text-xs font-mono">-</TableCell>
+                      <TableCell className="text-xs font-mono">รอระบุข้อมูล</TableCell>
                       <TableCell className="text-xs font-semibold">
                         {isCn ? "รับคืนสินค้าและส่วนลดจ่าย / รายได้จากการขาย" : "ลูกหนี้การค้า"}
                       </TableCell>
@@ -676,7 +721,8 @@ export function Arm150DetailTabs(props: Arm150DetailTabsProps) {
                       <TableRow>
                         <TableCell className="text-center text-xs font-mono font-bold">2</TableCell>
                         <TableCell className="text-center text-xs">ประมาณการ</TableCell>
-                        <TableCell className="text-xs font-mono">ตามผังบัญชี</TableCell>
+                        <TableCell className="text-center text-xs font-mono">-</TableCell>
+                        <TableCell className="text-xs font-mono">รอระบุข้อมูล</TableCell>
                         <TableCell className="text-xs font-semibold">ภาษีขาย</TableCell>
                         <TableCell className="text-right text-xs font-mono font-semibold">
                           {formatCurrency(vatAmount)}
@@ -688,7 +734,8 @@ export function Arm150DetailTabs(props: Arm150DetailTabsProps) {
                     <TableRow>
                       <TableCell className="text-center text-xs font-mono font-bold">{vatAmount > 0 && isCn ? 3 : 2}</TableCell>
                       <TableCell className="text-center text-xs">ประมาณการ</TableCell>
-                      <TableCell className="text-xs font-mono">ตามผังบัญชี</TableCell>
+                      <TableCell className="text-center text-xs font-mono">-</TableCell>
+                      <TableCell className="text-xs font-mono">รอระบุข้อมูล</TableCell>
                       <TableCell className="text-xs font-semibold">
                         {isCn ? "ลูกหนี้การค้า / เงินรับล่วงหน้าลูกหนี้" : "รายได้จากการขายสินค้า"}
                       </TableCell>
@@ -702,7 +749,8 @@ export function Arm150DetailTabs(props: Arm150DetailTabsProps) {
                       <TableRow>
                         <TableCell className="text-center text-xs font-mono font-bold">3</TableCell>
                         <TableCell className="text-center text-xs">ประมาณการ</TableCell>
-                        <TableCell className="text-xs font-mono">ตามผังบัญชี</TableCell>
+                        <TableCell className="text-center text-xs font-mono">-</TableCell>
+                        <TableCell className="text-xs font-mono">รอระบุข้อมูล</TableCell>
                         <TableCell className="text-xs font-semibold">ภาษีขาย</TableCell>
                         <TableCell className="text-right text-xs font-mono">0.00</TableCell>
                         <TableCell className="text-right text-xs font-mono font-semibold">

@@ -1,7 +1,7 @@
 "use client"
 
-import React, { useMemo, useState } from "react"
-import { AlertTriangle, Check, Search } from "lucide-react"
+import React, { useEffect, useMemo, useState } from "react"
+import { AlertCircle, AlertTriangle, Check, Search } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import {
@@ -35,6 +35,15 @@ interface Arm150LookupModalProps {
   open: boolean
   kind: Arm150LookupKind | null
   onClose: () => void
+  apiPrefix?: string
+  companyCode?: string
+  branchCode?: string
+  warehouseCode?: string
+  customerType?: string
+  customerCode?: string
+  chassisNo?: string
+  companies?: LookupOption[]
+  branches?: LookupOption[]
   parties: PartyLookupItem[]
   referParties: PartyLookupItem[]
   salesmen: LookupOption[]
@@ -54,6 +63,9 @@ interface Arm150LookupModalProps {
 }
 
 const LOOKUP_TITLES: Record<Arm150LookupKind, string> = {
+  COMPANY: "ค้นหารหัสบริษัท",
+  BRANCH: "ค้นหารหัสสาขา",
+  FILTER_DEPARTMENT: "ค้นหารหัสแผนก",
   CUSTOMER: "ค้นหารหัสลูกหนี้ / พนักงาน",
   REFER_CUSTOMER: "ค้นหารหัสลูกค้าอ้างอิงออกใบกำกับภาษี",
   SALESMAN: "ค้นหารหัสพนักงานขาย",
@@ -74,6 +86,15 @@ export function Arm150LookupModal(props: Arm150LookupModalProps) {
     open,
     kind,
     onClose,
+    apiPrefix = "/api/v1/billing/arm150",
+    companyCode = "99",
+    branchCode = "00",
+    warehouseCode = "",
+    customerType = "2",
+    customerCode = "",
+    chassisNo = "",
+    companies = [],
+    branches = [],
     parties,
     referParties,
     salesmen,
@@ -93,20 +114,92 @@ export function Arm150LookupModal(props: Arm150LookupModalProps) {
   } = props
 
   const [kw, setKw] = useState("")
+  const [searching, setSearching] = useState(false)
+  const [liveParties, setLiveParties] = useState<PartyLookupItem[] | null>(null)
+  const [liveProducts, setLiveProducts] = useState<ProductLookupItem[] | null>(null)
+  const [liveChassis, setLiveChassis] = useState<ChassisLookupItem[] | null>(null)
+  const [liveColors, setLiveColors] = useState<LookupOption[] | null>(null)
+  const [liveInvoices, setLiveInvoices] = useState<OpenInvoiceLookupItem[] | null>(null)
+  const [liveDocs, setLiveDocs] = useState<Arm150DocumentSummary[] | null>(null)
   const q = kw.trim().toLowerCase()
 
+  useEffect(() => {
+    if (!open) {
+      setKw("")
+      setLiveParties(null)
+      setLiveProducts(null)
+      setLiveChassis(null)
+      setLiveColors(null)
+      setLiveInvoices(null)
+      setLiveDocs(null)
+    }
+  }, [open, kind])
+
+  useEffect(() => {
+    if (!open || !kind) return
+    const qStr = kw.trim()
+    const timer = setTimeout(async () => {
+      const serverKinds = [
+        "CUSTOMER",
+        "REFER_CUSTOMER",
+        "PRODUCT_CODE",
+        "PRODUCT_NAME",
+        "CHASSIS_CODE",
+        "CHASSIS_NAME",
+        "COLOR_CODE",
+        "COLOR_NAME",
+        "REF_INVOICE",
+        "RETRIEVE_DOC",
+      ]
+      if (!serverKinds.includes(kind)) return
+      setSearching(true)
+      try {
+        if (kind === "CUSTOMER" || kind === "REFER_CUSTOMER") {
+          const ctype = kind === "REFER_CUSTOMER" ? "2" : customerType
+          const res = await fetch(`${apiPrefix}/lookups/parties?company_code=${encodeURIComponent(companyCode)}&customer_type=${encodeURIComponent(ctype)}&q=${encodeURIComponent(qStr)}&limit=120`)
+          if (res.ok) setLiveParties((await res.json()).records || [])
+        } else if (kind === "PRODUCT_CODE" || kind === "PRODUCT_NAME") {
+          const sb = kind === "PRODUCT_NAME" ? "name" : "code"
+          const res = await fetch(`${apiPrefix}/lookups/products?company_code=${encodeURIComponent(companyCode)}&warehouse_code=${encodeURIComponent(warehouseCode)}&search_by=${sb}&q=${encodeURIComponent(qStr)}&limit=120`)
+          if (res.ok) setLiveProducts((await res.json()).records || [])
+        } else if (kind === "CHASSIS_CODE" || kind === "CHASSIS_NAME") {
+          const sb = kind === "CHASSIS_NAME" ? "name" : "code"
+          const res = await fetch(`${apiPrefix}/lookups/chassis?company_code=${encodeURIComponent(companyCode)}&branch_code=${encodeURIComponent(branchCode)}&search_by=${sb}&q=${encodeURIComponent(qStr)}&limit=100`)
+          if (res.ok) setLiveChassis((await res.json()).records || [])
+        } else if (kind === "COLOR_CODE" || kind === "COLOR_NAME") {
+          const sb = kind === "COLOR_NAME" ? "name" : "code"
+          const res = await fetch(`${apiPrefix}/lookups/colors?search_by=${sb}&q=${encodeURIComponent(qStr)}&limit=120`)
+          if (res.ok) setLiveColors((await res.json()).records || [])
+        } else if (kind === "REF_INVOICE") {
+          const res = await fetch(`${apiPrefix}/lookups/open-invoices?company_code=${encodeURIComponent(companyCode)}&branch_code=${encodeURIComponent(branchCode)}&customer_code=${encodeURIComponent(customerCode)}&chassis_no=${encodeURIComponent(chassisNo)}&include_settled=true&q=${encodeURIComponent(qStr)}&limit=120`)
+          if (res.ok) setLiveInvoices((await res.json()).records || [])
+        } else if (kind === "RETRIEVE_DOC") {
+          const res = await fetch(`${apiPrefix}/documents?company_code=${encodeURIComponent(companyCode)}&branch_code=ALL&q=${encodeURIComponent(qStr)}&limit=100`)
+          if (res.ok) setLiveDocs((await res.json()).records || [])
+        }
+      } catch {
+        // fallback to preloaded list
+      } finally {
+        setSearching(false)
+      }
+    }, 250)
+    return () => clearTimeout(timer)
+  }, [open, kind, kw, apiPrefix, companyCode, branchCode, warehouseCode, customerType, customerCode, chassisNo])
+
+  const productSrc = liveProducts ?? products
   const filteredProducts = useMemo(() => {
-    const list = products.filter(
+    const list = productSrc.filter(
       (p) => !q || p.product_code.toLowerCase().includes(q) || p.name.toLowerCase().includes(q)
     )
     if (kind === "PRODUCT_NAME") {
       return [...list].sort((a, b) => a.name.localeCompare(b.name, "th"))
     }
     return [...list].sort((a, b) => ebcdicCodeCompare(a.product_code, b.product_code))
-  }, [products, q, kind])
+  }, [productSrc, q, kind])
 
+  const chassisSrc = liveChassis ?? chassisList
   const filteredChassis = useMemo(() => {
-    const list = chassisList.filter(
+    const list = chassisSrc.filter(
       (c) =>
         !q ||
         c.chassis_no.toLowerCase().includes(q) ||
@@ -117,19 +210,25 @@ export function Arm150LookupModal(props: Arm150LookupModalProps) {
       return [...list].sort((a, b) => a.model_name.localeCompare(b.model_name, "th"))
     }
     return [...list].sort((a, b) => ebcdicCodeCompare(a.chassis_no, b.chassis_no))
-  }, [chassisList, q, kind])
+  }, [chassisSrc, q, kind])
 
   if (!kind) return null
 
-  const activeParties = kind === "REFER_CUSTOMER" ? referParties : parties
+  const activeParties = liveParties ?? (kind === "REFER_CUSTOMER" ? referParties : parties)
+  const activeInvoices = liveInvoices ?? refInvoices
+  const activeDocs = liveDocs ?? documents
   const optionSource =
-    kind === "SALESMAN"
-      ? salesmen
-      : kind === "DEPARTMENT"
-        ? departments
-        : kind === "WAREHOUSE"
-          ? warehouses
-          : colors
+    kind === "COMPANY"
+      ? companies
+      : kind === "BRANCH"
+        ? branches
+        : kind === "SALESMAN"
+          ? salesmen
+          : kind === "DEPARTMENT" || kind === "FILTER_DEPARTMENT"
+            ? departments
+            : kind === "WAREHOUSE"
+              ? warehouses
+              : liveColors ?? colors
 
   return (
     <Dialog open={open} onOpenChange={(v) => !v && onClose()}>
@@ -153,6 +252,7 @@ export function Arm150LookupModal(props: Arm150LookupModalProps) {
           <Button type="button" variant="outline" size="sm" onClick={() => setKw("")} className="h-8 text-xs">
             ล้างคำค้น
           </Button>
+          {searching && <span className="text-[11px] text-slate-500 shrink-0">กำลังค้นหา...</span>}
         </div>
 
         <div className="max-h-[380px] overflow-y-auto rounded border border-slate-200 dark:border-slate-800">
@@ -201,7 +301,10 @@ export function Arm150LookupModal(props: Arm150LookupModalProps) {
             </Table>
           )}
 
-          {(kind === "SALESMAN" ||
+          {(kind === "COMPANY" ||
+            kind === "BRANCH" ||
+            kind === "FILTER_DEPARTMENT" ||
+            kind === "SALESMAN" ||
             kind === "DEPARTMENT" ||
             kind === "WAREHOUSE" ||
             kind === "COLOR_CODE" ||
@@ -357,7 +460,7 @@ export function Arm150LookupModal(props: Arm150LookupModalProps) {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {refInvoices
+                {activeInvoices
                   .filter(
                     (iv) =>
                       !q ||
@@ -418,7 +521,7 @@ export function Arm150LookupModal(props: Arm150LookupModalProps) {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {documents
+                {activeDocs
                   .filter(
                     (d) =>
                       !q ||
@@ -484,11 +587,12 @@ interface Arm150CancelDialogProps {
   customerName: string
   totalAmount: number
   cancelling: boolean
+  cancelError?: string
   onConfirm: (reason: string) => void
 }
 
 export function Arm150CancelDialog(props: Arm150CancelDialogProps) {
-  const { open, onClose, docNo, docTypeDesc, customerName, totalAmount, cancelling, onConfirm } = props
+  const { open, onClose, docNo, docTypeDesc, customerName, totalAmount, cancelling, cancelError, onConfirm } = props
   const [reason, setReason] = useState("ยกเลิกเอกสารและคืนยอดสต็อก/ลูกหนี้")
 
   return (
@@ -502,6 +606,12 @@ export function Arm150CancelDialog(props: Arm150CancelDialogProps) {
         </DialogHeader>
 
         <div className="space-y-3 text-xs text-slate-700 dark:text-slate-300">
+          {cancelError && (
+            <div className="rounded border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/50 px-3 py-1.5 text-xs text-rose-700 dark:text-rose-300 font-semibold flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+              <span>{cancelError}</span>
+            </div>
+          )}
           <div className="rounded-lg border border-rose-200 dark:border-rose-900 bg-rose-50/70 dark:bg-rose-950/40 p-3 space-y-1">
             <div>ประเภทเอกสาร: <strong>{docTypeDesc}</strong></div>
             <div>เลขที่เอกสาร: <strong className="font-mono">{docNo}</strong></div>

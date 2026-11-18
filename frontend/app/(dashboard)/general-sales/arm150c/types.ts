@@ -46,6 +46,10 @@ export interface ChassisLookupItem {
   color_code: string
   invoice_no: string
   net_amount: number
+  salesman_code?: string
+  department_code?: string
+  branch_code?: string
+  has_settled_invoice?: boolean
 }
 
 export interface OpenInvoiceLookupItem {
@@ -123,6 +127,7 @@ export interface Arm150GlEntry {
   sts: string
   dcr: "D" | "C" | string
   amt: number
+  pfx?: string
   acc_code: string
   acc_name: string
   narration: string
@@ -201,6 +206,9 @@ export interface Arm150DocumentDetail extends Arm150DocumentSummary {
 export type Arm150TabKey = "ITEMS" | "SETTLEMENTS" | "ACCOUNTING"
 
 export type Arm150LookupKind =
+  | "COMPANY"
+  | "BRANCH"
+  | "FILTER_DEPARTMENT"
   | "CUSTOMER"
   | "REFER_CUSTOMER"
   | "SALESMAN"

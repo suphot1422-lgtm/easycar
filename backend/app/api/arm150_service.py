@@ -66,12 +66,15 @@ class Arm150SaveRequest(BaseModel):
     doc_group: str = "15"
     doc_action: str = "1"
     doc_code: Optional[str] = None
+    old_doc_code: Optional[str] = None
+    year: Optional[int] = None
+    user_id: Optional[str] = None
     customer_type: str = "2"
     customer_code: str
     refer_customer_code: str = ""
     salesman_code: str = ""
     department_code: str = "00"
-    warehouse_code: str = "001"
+    warehouse_code: str = "CEN"
     chassis_no: str = ""
     vat_flag: str = "Y"
     vat_rate: float = 7.0
@@ -257,10 +260,40 @@ def _resolve_revenue_or_return_account(db: Session, cmp: str, cno: str, prd: str
         ).mappings().first()
     chosen = None
     if row:
-        chosen = (row["ACNPM5"] if is_return and (row["ACNPM5"] or "").strip() else row["ACCPM5"])
+        # AS/400 ARM150 SCHACT: UPDGT1 (15 CN) ใช้ WACC3=ACCPM5; UPDGT2 (13 DN) ใช้ WACC4=ACNPM5 (fallback ACCPM5)
+        chosen = row["ACCPM5"] if is_return else ((row["ACNPM5"] or "").strip() or row["ACCPM5"])
     agp, asg, atp, arn = _split_acc7(chosen, "810100 ")
     fallback = "รับคืนและส่วนลดจ่าย" if is_return else "รายได้จากการขายสินค้า"
     return agp, asg, atp, arn, (_resolve_account_name(db, cmp, agp, asg, atp, arn) or fallback)
+
+
+def _check_user_branch_permission(
+    db: Session, company_code: str, branch_code: str, user_id: Optional[str] = None
+) -> None:
+    """AS/400 ARM150 R000 (MSG# 0017, 0270, 0283): ตรวจรหัสบริษัท สาขา และสิทธิ์สาขาใน BIKSBN"""
+    cmp = (company_code or "").strip()[:2]
+    brn = (branch_code or "").strip()[:2]
+    if not cmp or not db.execute(
+        text('SELECT 1 FROM iszdta."BIKCDE" WHERE TRIM(COALESCE("FMTCDE",\'1\'))=\'1\' AND TRIM("CIDCDE")=\'CM\' AND TRIM("CNOCDE")=:c AND COALESCE(TRIM("STSCDE"),\'A\')!=\'I\' LIMIT 1'),
+        {"c": cmp},
+    ).scalar():
+        raise HTTPException(status_code=400, detail=f"ไม่พบรหัสบริษัท {cmp} ในระบบ")
+    if not brn or not db.execute(
+        text('SELECT 1 FROM iszdta."BIKCDE" WHERE TRIM(COALESCE("FMTCDE",\'1\'))=\'1\' AND TRIM("CIDCDE")=\'BN\' AND TRIM("CNOCDE")=:bn AND COALESCE(TRIM("STSCDE"),\'A\')!=\'I\' LIMIT 1'),
+        {"bn": f"{cmp}{brn}"},
+    ).scalar():
+        raise HTTPException(status_code=400, detail=f"ไม่พบรหัสสาขา {brn} ของบริษัท {cmp} ในระบบ")
+    if user_id and user_id.strip():
+        rows = db.execute(
+            text('SELECT TRIM(COALESCE("USRSBN", \'\')) AS usr, TRIM(COALESCE("BRNSBN", \'\')) AS brn FROM iszdta."BIKSBN" WHERE TRIM(COALESCE("USRSBN", \'\')) != \'\'')
+        ).mappings().all()
+        if rows:
+            u = user_id.strip().upper()
+            if not any(r["usr"].upper() == u for r in rows):
+                raise HTTPException(status_code=400, detail=f"ผู้ใช้งาน {user_id.strip()} ไม่มีสิทธิ์เข้าถึงสาขา {brn}")
+            allowed = [r["brn"] for r in rows if r["usr"].upper() == u and r["brn"]]
+            if allowed and brn not in allowed:
+                raise HTTPException(status_code=400, detail=f"ผู้ใช้งาน {user_id.strip()} ไม่มีสิทธิ์ใช้งานสาขา {brn}")
 
 
 def _resolve_vat_account(db: Session, cmp: str) -> Tuple[str, str, str, str, str]:
@@ -799,7 +832,15 @@ def lookup_arm150_chassis(
                    TRIM(COALESCE(om."PRDOM5", '')) AS product_code,
                    TRIM(COALESCE(om."COLOM5", '')) AS color_code,
                    TRIM(COALESCE(om."DNOOM5", '')) AS invoice_no,
-                   COALESCE(om."NETOM5", 0) AS net_amount
+                   COALESCE(om."NETOM5", 0) AS net_amount,
+                   COALESCE(om."SMNOM5", 0) AS salesman_code,
+                   TRIM(COALESCE(om."DEPOM5", '')) AS department_code,
+                   TRIM(COALESCE(om."BRNOM5", '')) AS branch_code,
+                   EXISTS (
+                     SELECT 1 FROM iszdta."BIKAM1" a
+                     WHERE TRIM(a."CMPAM1") = :cmp AND TRIM(a."SERAM1") = TRIM(s."SERSTY")
+                       AND TRIM(a."DCDAM1") = '115' AND COALESCE(a."AMTAM1", 0) != COALESCE(a."BALAM1", 0)
+                   ) AS has_settled_invoice
             FROM iszdta."BIKSTY" s
             LEFT JOIN iszdta."BIKOM5" om
               ON TRIM(om."SEROM5") = TRIM(s."SERSTY") AND TRIM(om."CMPOM5") = :cmp
@@ -817,7 +858,44 @@ def lookup_arm150_chassis(
         """),
         {"cmp": cmp, "has_q": 1 if (q or "").strip() else 0, "sb": sb, "kw": kw, "lim": max(1, min(200, limit))},
     ).mappings().all()
-    return [{**dict(r), "net_amount": float(r["net_amount"] or 0)} for r in rows]
+    return [
+        {
+            **dict(r),
+            "net_amount": float(r["net_amount"] or 0),
+            "salesman_code": str(int(r["salesman_code"])).zfill(6) if int(r["salesman_code"] or 0) > 0 else "",
+            "has_settled_invoice": bool(r["has_settled_invoice"]),
+        }
+        for r in rows
+    ]
+
+
+def lookup_arm150_colors(
+    db: Session,
+    q: Optional[str] = None,
+    search_by: str = "all",
+    limit: int = 120,
+) -> List[Dict[str, Any]]:
+    """AS/400 ARM150 SCHCOL / SCHCNM: ค้นหาสีสินค้าจาก BIKCDE (CID='IC')."""
+    kw = f"%{(q or '').strip()}%"
+    sb = (search_by or "all").strip().lower()
+    rows = db.execute(
+        text("""
+            SELECT TRIM("CNOCDE") AS code, TRIM("TNMCDE") AS name
+            FROM iszdta."BIKCDE"
+            WHERE TRIM("CIDCDE") = 'IC' AND TRIM("CNOCDE") <> ''
+              AND COALESCE(TRIM("STSCDE"), 'A') != 'I'
+              AND (
+                :has_q = 0
+                OR (:sb = 'code' AND "CNOCDE" ILIKE :kw)
+                OR (:sb = 'name' AND "TNMCDE" ILIKE :kw)
+                OR (:sb NOT IN ('code', 'name') AND ("CNOCDE" ILIKE :kw OR "TNMCDE" ILIKE :kw))
+              )
+            ORDER BY CASE WHEN :sb = 'name' THEN "TNMCDE" ELSE "CNOCDE" END
+            LIMIT :lim
+        """),
+        {"has_q": 1 if (q or "").strip() else 0, "sb": sb, "kw": kw, "lim": max(1, min(300, limit))},
+    ).mappings().all()
+    return [dict(r) for r in rows]
 
 
 def lookup_arm150_open_invoices(
@@ -1086,16 +1164,25 @@ def list_arm150_documents(
     date_from: Optional[str] = None,
     date_to: Optional[str] = None,
     status_filter: Optional[str] = None,
+    gl_period: Optional[str] = None,
+    lock_filter: Optional[str] = None,
     q: Optional[str] = None,
     limit: int = 500,
 ) -> Dict[str, Any]:
     cmp = (company_code or "99").strip()[:2]
-    brn = (branch_code or "").strip()[:2]
+    brn = "" if (branch_code or "").strip().upper() == "ALL" else (branch_code or "").strip()[:2]
     dep = (department_code or "").strip()[:2]
     dcd = (doc_code or "").strip()[:3]
     grp = (doc_group or "").strip()[:2]
     ymd_from = _parse_dmy_to_ymd(date_from, "วันที่เริ่มต้น", required=False)[0] if date_from else 0
     ymd_to = _parse_dmy_to_ymd(date_to, "วันที่สิ้นสุด", required=False)[0] if date_to else 0
+    per_mm, per_yy = 0, 0
+    if gl_period and str(gl_period).strip():
+        raw_p = str(gl_period).strip().replace("-", "/")
+        if "/" in raw_p and len(raw_p.split("/")) == 2 and all(x.isdigit() for x in raw_p.split("/")):
+            per_mm, per_yy = int(raw_p.split("/")[0]), int(raw_p.split("/")[1][-2:])
+        elif raw_p.isdigit() and len(raw_p) == 4:
+            per_mm, per_yy = int(raw_p[0:2]), int(raw_p[2:4])
     kw = f"%{(q or '').strip()}%"
 
     rows = db.execute(
@@ -1198,6 +1285,14 @@ def list_arm150_documents(
         can_edit, lock_reason = _check_arm150_lock_state(
             db, r["cmp"], r["brn"], int(r["yar"] or 0), r["dcd"], int(r["dno"]), int(r["idt_ymd"] or 0), sts
         )
+        if per_mm > 0 and per_yy > 0:
+            s_y = str(int(r["idt_ymd"] or 0)).zfill(6)
+            if int(s_y[0:2]) != per_yy or int(s_y[2:4]) != per_mm:
+                continue
+        if lock_filter == "EDITABLE" and not can_edit:
+            continue
+        if lock_filter == "LOCKED" and can_edit:
+            continue
         is_cn = r["dcd"].startswith("15")
         if sts == "A":
             if is_cn:
@@ -1435,6 +1530,7 @@ def _enrich_arm150_detail_relations(
             FROM iszdta."BIKRT2" r
             LEFT JOIN iszdta."BIKAM1" a
               ON TRIM(a."CMPAM1") = TRIM(r."CMPRT2")
+             AND TRIM(a."BRNAM1") = TRIM(r."BRNRT2")
              AND TRIM(a."CNOAM1") = TRIM(r."CNORT2")
              AND TRIM(a."DCDAM1") = TRIM(r."RDCRT2")
              AND TRIM(a."DNOAM1") = TRIM(r."RDNRT2")
@@ -1491,6 +1587,7 @@ def _enrich_arm150_detail_relations(
         text("""
             SELECT g."SEQGT1" AS seq, TRIM(COALESCE(g."STSGT1", 'A')) AS sts,
                    TRIM(COALESCE(g."DCRGT1", 'D')) AS dcr, COALESCE(g."AMTGT1", 0) AS amt,
+                   TRIM(COALESCE(g."PFXGT1", '')) AS pfx,
                    g."AGPGT1" || g."ASGGT1" || g."ATPGT1" || TRIM(g."ARNGT1") AS acc_code,
                    TRIM(COALESCE(ac."TNMAC1", g."NARGT1", '')) AS acc_name,
                    TRIM(COALESCE(g."NARGT1", '')) AS narration,
@@ -1628,8 +1725,8 @@ def _apply_stock_movement(
         return lot_no
     is_cn = dcd.startswith("15")
     sign = 1 if is_cn else -1
-    mov_code = "14" if is_cn else "24"
-    abb = "RET" if dcd == "153" else "ADJ"
+    mov_code = {"131": "32", "133": "24", "151": "31", "153": "14", "154": "14"}.get(dcd, "14" if is_cn else "24")
+    abb = ""
 
     im1 = db.execute(
         text("""
@@ -1679,21 +1776,28 @@ def _apply_stock_movement(
         nq1, nq2 = _normalize_2unit_qty(0, new_minor, eff_cvt) if eff_cvt > 1 else (int(im1["QT1IM1"] or 0) + sign * q1, int(im1["QT2IM1"] or 0) + sign * q2)
         aq_minor = int(im1["AQ1IM1"] or 0) * eff_cvt + int(im1["AQ2IM1"] or 0) + sign * req_minor
         naq1, naq2 = _normalize_2unit_qty(0, max(0, aq_minor), eff_cvt) if eff_cvt > 1 else (max(0, int(im1["AQ1IM1"] or 0) + sign * q1), max(0, int(im1["AQ2IM1"] or 0) + sign * q2))
+        old_ct_sum = float(im1["CT1IM1"] or 0) + float(im1["CT2IM1"] or 0)
+        new_ct_sum = max(0.0, _r2(old_ct_sum + sign * (ct1 + ct2)))
+        if new_minor > 0 and eff_cvt > 1:
+            unit_minor_cost = new_ct_sum / new_minor
+            nct2 = _r2(nq2 * unit_minor_cost)
+            nct1 = _r2(max(0.0, new_ct_sum - nct2))
+        else:
+            nct1 = max(0.0, _r2(float(im1["CT1IM1"] or 0) + sign * ct1))
+            nct2 = max(0.0, _r2(float(im1["CT2IM1"] or 0) + sign * ct2))
         db.execute(
             text("""
                 UPDATE iszdta."BIKIM1"
                 SET "STSIM1" = 'A',
                     "QT1IM1" = :nq1, "QT2IM1" = :nq2,
-                    "CT1IM1" = GREATEST(0, ROUND(CAST(COALESCE("CT1IM1", 0) + :dct1 AS NUMERIC), 2)),
-                    "CT2IM1" = GREATEST(0, ROUND(CAST(COALESCE("CT2IM1", 0) + :dct2 AS NUMERIC), 2)),
+                    "CT1IM1" = :nct1, "CT2IM1" = :nct2,
                     "AQ1IM1" = :naq1, "AQ2IM1" = :naq2,
-                    "AC1IM1" = GREATEST(0, ROUND(CAST(COALESCE("AC1IM1", 0) + :dct1 AS NUMERIC), 2)),
-                    "AC2IM1" = GREATEST(0, ROUND(CAST(COALESCE("AC2IM1", 0) + :dct2 AS NUMERIC), 2)),
+                    "AC1IM1" = :nct1, "AC2IM1" = :nct2,
                     "CDTIM1" = :idt
                 WHERE TRIM("CMPIM1") = :cmp AND TRIM("WHSIM1") = :whs
                   AND TRIM("ITNIM1") = :prd AND TRIM("COLIM1") = :col AND TRIM("SERIM1") = :ser
             """),
-            {"nq1": nq1, "nq2": nq2, "dct1": _r2(sign * ct1), "dct2": _r2(sign * ct2), "naq1": naq1, "naq2": naq2, "idt": idt_ymd, "cmp": cmp, "whs": whs, "prd": prd, "col": col, "ser": ser},
+            {"nq1": nq1, "nq2": nq2, "nct1": nct1, "nct2": nct2, "naq1": naq1, "naq2": naq2, "idt": idt_ymd, "cmp": cmp, "whs": whs, "prd": prd, "col": col, "ser": ser},
         )
 
     db.execute(
@@ -1820,13 +1924,28 @@ def _write_arm150_records(
         sty_ok = db.execute(text('SELECT 1 FROM iszdta."BIKSTY" WHERE TRIM("SERSTY")=:s LIMIT 1'), {"s": ser}).scalar()
         if not sty_ok:
             raise HTTPException(status_code=400, detail=f"ไม่พบเลขตัวถัง {ser} ในทะเบียนรถ")
+        settled_115 = db.execute(
+            text("""
+                SELECT TRIM("DNOAM1") FROM iszdta."BIKAM1"
+                WHERE TRIM("CMPAM1") = :cmp AND TRIM("SERAM1") = :ser
+                  AND TRIM("DCDAM1") = '115' AND COALESCE(TRIM("STSAM1"), 'A') != 'I'
+                  AND ABS(COALESCE("AMTAM1", 0) - COALESCE("BALAM1", 0)) > 0.009
+                LIMIT 1
+            """),
+            {"cmp": cmp, "ser": ser},
+        ).scalar()
+        if settled_115:
+            raise HTTPException(
+                status_code=400,
+                detail=f"เลขตัวถัง {ser} มีใบกำกับขายรถเลขที่ {settled_115} ที่รับชำระเงินแล้ว ไม่สามารถออกเอกสารอ้างอิงได้",
+            )
 
     if not req.items:
         raise HTTPException(status_code=400, detail="กรุณาระบุรายการสินค้าอย่างน้อย 1 รายการ")
 
     is_cn = dcd.startswith("15")
-    mov_code = "14" if is_cn else "24"
-    abb_code = "RET" if dcd == "153" else "ADJ"
+    mov_code = {"131": "32", "133": "24", "151": "31", "153": "14", "154": "14"}.get(dcd, "14" if is_cn else "24")
+    abb_code = ""
     accfa = (req.accfa or "N").strip().upper()
     if accfa not in ("Y", "N", "3"):
         accfa = "N"
@@ -1872,7 +1991,9 @@ def _write_arm150_records(
         q1, q2 = _normalize_2unit_qty(q1_in, q2_in, cvt) if cvt > 1 else (q1_in, q2_in)
         up1 = _r2(item.unit_price_major or 0)
         up2 = _r3(item.unit_price_minor or 0)
-        if up2 == 0 and up1 > 0 and cvt > 1:
+        if up1 == 0 and up2 > 0 and cvt > 1:
+            up1 = _r2(up2 * cvt)
+        elif up2 == 0 and up1 > 0 and cvt > 1:
             up2 = _r3(up1 / cvt)
         pdc = max(0.0, min(99.9, float(item.discount_pct or 0)))
         disc_mul = 1.0 - (pdc / 100.0)
@@ -1892,6 +2013,14 @@ def _write_arm150_records(
                 first_active_prd = prd
         uc1 = _r2(pm["uc1"] or 0)
         uc2 = _r3(pm["uc2"] or 0)
+        if ser:
+            pt1 = db.execute(
+                text('SELECT COALESCE("AT1PT1", 0) AS at1, COALESCE("AT2PT1", 0) AS at2 FROM iszdta."BIKPT1" WHERE TRIM("CMPPT1")=:cmp AND TRIM("SERPT1")=:ser LIMIT 1'),
+                {"cmp": cmp, "ser": ser},
+            ).mappings().first()
+            if pt1 and (float(pt1["at1"] or 0) > 0 or float(pt1["at2"] or 0) > 0):
+                uc1 = _r2(pt1["at1"] or uc1)
+                uc2 = _r3(pt1["at2"] or uc2)
         ct1 = _r2(q1 * uc1)
         ct2 = _r2(q2 * uc2)
         desc40 = ((item.description or "").strip() or pm["nm"] or prd)[:40].ljust(40)
@@ -1914,7 +2043,27 @@ def _write_arm150_records(
         raise HTTPException(status_code=400, detail="ต้องมีรายการสินค้าสถานะปกติที่มียอดเงินมากกว่า 0.00 อย่างน้อย 1 รายการ")
 
     before_vat, vat_amt, total_amt = _compute_vat_and_totals(active_raw_sum, vat_flag, vat_rate, vte)
-    rev_agp, rev_asg, rev_atp, rev_arn, rev_nm = _resolve_revenue_or_return_account(db, cmp, cno, first_active_prd, is_cn)
+    rev_group_map: Dict[Tuple[str, str, str, str, str], float] = {}
+    first_rev_acc: Optional[Tuple[str, str, str, str, str]] = None
+    for ln in prepared_lines:
+        l_bv, l_vat, _ = _compute_vat_and_totals(ln["at1"] + ln["at2"], vat_flag, vat_rate, vte)
+        ln["line_vat"] = l_vat
+        acc = _resolve_revenue_or_return_account(db, cmp, cno, ln["prd"], is_cn)
+        ln["rev_acc"] = acc[:4]
+        if ln["sts"] == "A":
+            if first_rev_acc is None:
+                first_rev_acc = acc
+            rev_group_map[acc] = _r2(rev_group_map.get(acc, 0.0) + l_bv)
+    if first_rev_acc is None:
+        first_rev_acc = _resolve_revenue_or_return_account(db, cmp, cno, first_active_prd, is_cn)
+        rev_group_map[first_rev_acc] = before_vat
+    rev_groups = [(k[0], k[1], k[2], k[3], k[4], amt) for k, amt in rev_group_map.items()]
+    if rev_groups:
+        diff_bv = _r2(before_vat - sum(g[5] for g in rev_groups))
+        if abs(diff_bv) > 0:
+            last = rev_groups[-1]
+            rev_groups[-1] = (last[0], last[1], last[2], last[3], last[4], _r2(last[5] + diff_bv))
+    rev_agp, rev_asg, rev_atp, rev_arn, rev_nm = first_rev_acc
 
     for ln in prepared_lines:
         eff_lot = ln["lot_no"]
@@ -1959,10 +2108,10 @@ def _write_arm150_records(
                 "reg": (cust_prof["geo"].get("reg") or "")[:1], "are": (cust_prof["geo"].get("are") or "")[:1],
                 "sub": (cust_prof["geo"].get("sub") or "")[:1], "amp": (cust_prof["geo"].get("amp") or "")[:2],
                 "ctp": (cust_prof["geo"].get("ctp") or "")[:2], "dtl": (cust_prof["geo"].get("dtl") or "")[:4],
-                "agp": rev_agp, "asg": rev_asg, "atp": rev_atp, "arn": rev_arn,
+                "agp": ln["rev_acc"][0], "asg": ln["rev_acc"][1], "atp": ln["rev_acc"][2], "arn": ln["rev_acc"][3],
                 "sal": sal_epn, "shp": shp, "crt": max(0, min(999, int(cust_prof["credit_days"] or 0))),
                 "rfn": ln["ref_inv"][:15], "rfd": ln["ref_ymd"], "rfa": min(9999999.99, _r2(ln["ref_amt"] or req.original_invoice_total or 0)),
-                "vat": vat_flag, "vte": vte, "vpc": int(round(vat_rate)), "vam": min(9999999.99, vat_amt),
+                "vat": vat_flag, "vte": vte, "vpc": int(round(vat_rate)), "vam": min(9999999.99, ln["line_vat"]),
                 "s01": ln["ref_inv"][:30], "s02": ln["ref_dte"][:30],
                 "s03": r1[:30], "s04": r1[30:60], "s05": r2[:30], "s06": r2[30:60], "s07": r3[:30], "s08": r3[30:60],
                 "s09": ln["s09"], "s10": ln["s10"],
@@ -2003,7 +2152,7 @@ def _write_arm150_records(
                 "q1": ln["q1"], "q2": ln["q2"], "ct1": ln["ct1"], "ct2": ln["ct2"], "at1": ln["at1"], "at2": ln["at2"],
                 "uc1": ln["uc1"], "uc2": ln["uc2"], "up1": ln["up1"], "up2": ln["up2"],
                 "cno": cno, "shp": shp, "crt": max(0, min(999, int(cust_prof["credit_days"] or 0))),
-                "vat": vat_flag, "vam": min(9999999.99, vat_amt), "vpc": int(round(vat_rate)),
+                "vat": vat_flag, "vam": min(9999999.99, ln["line_vat"]), "vpc": int(round(vat_rate)),
                 "abb": abb_code, "fur": accfa[:1], "lot": eff_lot,
             },
         )
@@ -2011,7 +2160,7 @@ def _write_arm150_records(
     return _write_arm150_ar_vat_gl(
         db, req, cmp, brn, dep, yar, mm, dcd, dno, idt_ymd, doc_dt,
         cno, cust_prof, first_active_prd, ser, vat_flag, vat_rate, vte,
-        before_vat, vat_amt, total_amt, (rev_agp, rev_asg, rev_atp, rev_arn, rev_nm),
+        before_vat, vat_amt, total_amt, (rev_agp, rev_asg, rev_atp, rev_arn, rev_nm), rev_groups,
     )
 
 
@@ -2038,6 +2187,7 @@ def _write_arm150_ar_vat_gl(
     vat_amt: float,
     total_amt: float,
     rev_acc: Tuple[str, str, str, str, str],
+    rev_groups: List[Tuple[str, str, str, str, str, float]],
 ) -> Dict[str, Any]:
     is_cn = dcd.startswith("15")
     atp_flag = "C" if is_cn else "D"
@@ -2203,7 +2353,7 @@ def _write_arm150_ar_vat_gl(
     _write_arm150_sv1_and_gl(
         db, cmp, brn, dep, yar, mm, dcd, dno, idt_ymd, ddt_ymd,
         cno, cust_prof, first_prd, ser, vat_flag, vat_rate,
-        before_vat, vat_amt, total_amt, alloc_sum, unalloc, rev_acc, req.reason_1,
+        before_vat, vat_amt, total_amt, alloc_sum, unalloc, rev_acc, rev_groups, req.reason_1,
     )
     return {"doc_no": str(dno), "doc_code": dcd, "year": yar, "total_amount": total_amt}
 
@@ -2231,6 +2381,7 @@ def _write_arm150_sv1_and_gl(
     alloc_sum: float,
     unalloc: float,
     rev_acc: Tuple[str, str, str, str, str],
+    rev_groups: List[Tuple[str, str, str, str, str, float]],
     reason_1: str,
 ) -> None:
     is_cn = dcd.startswith("15")
@@ -2294,9 +2445,12 @@ def _write_arm150_sv1_and_gl(
     tim_hms = int(now.strftime("%H%M%S"))
     nar_base = ((reason_1 or "").strip() or f"{ARM150_DOC_CODES.get(dcd, dcd)} - {cust_prof['name'] or cno}")[:60]
 
+    pfx = f"{brn}{dep}"[:4]
     gl_lines: List[Tuple[str, str, str, str, str, float, str]] = []
     if is_cn:
-        gl_lines.append((rev_agp, rev_asg, rev_atp, rev_arn, "D", before_vat, f"{rev_nm} ({nar_base})"[:60]))
+        for g_agp, g_asg, g_atp, g_arn, g_nm, g_amt in (rev_groups or [(rev_agp, rev_asg, rev_atp, rev_arn, rev_nm, before_vat)]):
+            if g_amt > 0:
+                gl_lines.append((g_agp, g_asg, g_atp, g_arn, "D", g_amt, f"{g_nm} ({nar_base})"[:60]))
         if vat_amt > 0:
             gl_lines.append((vat_agp, vat_asg, vat_atp, vat_arn, "D", vat_amt, f"{vat_nm} ({nar_base})"[:60]))
         if alloc_sum > 0 and unalloc > 0 and (ar_agp, ar_asg, ar_atp, ar_arn) != (adv_agp, adv_asg, adv_atp, adv_arn):
@@ -2308,7 +2462,9 @@ def _write_arm150_sv1_and_gl(
             gl_lines.append((adv_agp, adv_asg, adv_atp, adv_arn, "C", total_amt, f"{adv_nm} ({nar_base})"[:60]))
     else:
         gl_lines.append((ar_agp, ar_asg, ar_atp, ar_arn, "D", total_amt, f"{ar_nm} ({nar_base})"[:60]))
-        gl_lines.append((rev_agp, rev_asg, rev_atp, rev_arn, "C", before_vat, f"{rev_nm} ({nar_base})"[:60]))
+        for g_agp, g_asg, g_atp, g_arn, g_nm, g_amt in (rev_groups or [(rev_agp, rev_asg, rev_atp, rev_arn, rev_nm, before_vat)]):
+            if g_amt > 0:
+                gl_lines.append((g_agp, g_asg, g_atp, g_arn, "C", g_amt, f"{g_nm} ({nar_base})"[:60]))
         if vat_amt > 0:
             gl_lines.append((vat_agp, vat_asg, vat_atp, vat_arn, "C", vat_amt, f"{vat_nm} ({nar_base})"[:60]))
 
@@ -2319,7 +2475,7 @@ def _write_arm150_sv1_and_gl(
             "nar": nar[:60], "rvc": cno, "rcd": dcd, "rno": f"{dno:06d}",
             "agp": agp, "asg": asg, "atp": atp, "arn": arn,
             "dcr": dcr, "amt": _r2(amt), "vat": vat_flag,
-            "udt": udt_ymd, "tim": tim_hms,
+            "pfx": pfx, "udt": udt_ymd, "tim": tim_hms,
         }
         db.execute(
             text("""
@@ -2328,14 +2484,14 @@ def _write_arm150_sv1_and_gl(
                     "DCDGT1", "DNOGT1", "SEQGT1", "BATGT1", "DDTGT1",
                     "NARGT1", "RVCGT1", "RCDGT1", "RNOGT1", "RSQGT1", "RDTGT1",
                     "AGPGT1", "ASGGT1", "ATPGT1", "ARNGT1",
-                    "DCRGT1", "AMTGT1", "VATGT1", "LNKGT1",
+                    "DCRGT1", "AMTGT1", "VATGT1", "LNKGT1", "PFXGT1",
                     "USRGT1", "UDTGT1", "TIMGT1"
                 ) VALUES (
                     'A', :yar, :cmp, :brn, :prd,
                     '417', :dno, :seq, :bat, :ddt,
                     :nar, :rvc, :rcd, :rno, 1, :ddt,
                     :agp, :asg, :atp, :arn,
-                    :dcr, :amt, :vat, 'N',
+                    :dcr, :amt, :vat, 'N', :pfx,
                     'WEBUSER', :udt, :tim
                 )
             """),
@@ -2348,14 +2504,14 @@ def _write_arm150_sv1_and_gl(
                     "DCDGMM", "DNOGMM", "SEQGMM", "BATGMM", "DDTGMM",
                     "NARGMM", "RVCGMM", "RCDGMM", "RNOGMM", "RSQGMM", "RDTGMM",
                     "AGPGMM", "ASGGMM", "ATPGMM", "ARNGMM",
-                    "DCRGMM", "AMTGMM", "VATGMM", "LNKGMM",
+                    "DCRGMM", "AMTGMM", "VATGMM", "LNKGMM", "PFXGMM",
                     "USRGMM", "UDTGMM", "TIMGMM"
                 ) VALUES (
                     'A', :yar, :cmp, :brn, :prd,
                     '417', :dno, :seq, :bat, :ddt,
                     :nar, :rvc, :rcd, :rno, 1, :ddt,
                     :agp, :asg, :atp, :arn,
-                    :dcr, :amt, :vat, 'N',
+                    :dcr, :amt, :vat, 'N', :pfx,
                     'WEBUSER', :udt, :tim
                 )
             """),
@@ -2535,6 +2691,7 @@ def _resolve_dcd_from_req(req: Arm150SaveRequest) -> str:
 def create_arm150_document(db: Session, req: Arm150SaveRequest) -> Dict[str, Any]:
     cmp = (req.company_code or "99").strip()[:2]
     brn = (req.branch_code or "00").strip()[:2]
+    _check_user_branch_permission(db, cmp, brn, req.user_id)
     dcd = _resolve_dcd_from_req(req)
     idt_ymd, doc_dt = _parse_dmy_to_ymd(req.doc_date, "วันที่เอกสาร", required=True)
     assert doc_dt is not None
@@ -2557,7 +2714,8 @@ def update_arm150_document(db: Session, doc_no: str, req: Arm150SaveRequest) -> 
     dno = int(digits)
     cmp = (req.company_code or "99").strip()[:2]
     brn = (req.branch_code or "00").strip()[:2]
-    existing = get_arm150_document_detail(db, str(dno), cmp, brn)
+    _check_user_branch_permission(db, cmp, brn, req.user_id)
+    existing = get_arm150_document_detail(db, str(dno), cmp, brn, req.old_doc_code, req.year)
     if not existing["can_edit"]:
         raise HTTPException(status_code=400, detail=existing["lock_reason"] or "เอกสารใบนี้ไม่สามารถแก้ไขได้")
 
@@ -2638,3 +2796,132 @@ def reprint_arm150_document(
     )
     db.commit()
     return get_arm150_document_detail(db, str(dno), existing["company_code"], existing["branch_code"], existing["doc_code"], int(existing["year"]))
+
+
+def preview_arm150_accounting(db: Session, req: Arm150SaveRequest) -> Dict[str, Any]:
+    """คำนวณตัวอย่างการลงบัญชีและภาษีขาย (READ-ONLY) สำหรับแสดงในแท็บที่ 4 ก่อนบันทึก"""
+    cmp = (req.company_code or "99").strip()[:2] or "99"
+    brn = (req.branch_code or "00").strip()[:2] or "00"
+    dep = (req.department_code or "00").strip()[:2] or "00"
+    cno = (req.customer_code or "").strip()[:10]
+    dcd = _resolve_dcd_from_req(req)
+    is_cn = dcd.startswith("15")
+
+    vat_flag = (req.vat_flag or "Y").strip().upper()[:1]
+    if vat_flag not in ("Y", "N"):
+        vat_flag = "Y"
+    vte = (req.vat_calc_type or "E").strip().upper()[:1]
+    if vte not in ("I", "E"):
+        vte = "E"
+    vat_rate = _r2(req.vat_rate if req.vat_rate is not None else 7.0) if vat_flag == "Y" else 0.0
+
+    raw_sum = 0.0
+    line_accs: List[Tuple[Tuple[str, str, str, str, str], float]] = []
+    first_acc: Optional[Tuple[str, str, str, str, str]] = None
+
+    for item in (req.items or []):
+        if (item.status or "A").strip().upper() == "I":
+            continue
+        prd = (item.product_code or "").strip()[:20]
+        pm = {"cvt": 1}
+        if prd:
+            pm_row = db.execute(
+                text('SELECT COALESCE("CVTPM1", 1) AS cvt FROM iszdta."BIKPM1" WHERE TRIM("ITNPM1") = :prd'),
+                {"prd": prd},
+            ).mappings().first()
+            if pm_row:
+                pm["cvt"] = max(1, int(pm_row["cvt"] or 1))
+        cvt = pm["cvt"]
+        q1 = int(item.qty_major or 0)
+        q2 = int(item.qty_minor or 0)
+        up1 = _r2(item.unit_price_major or 0)
+        up2 = _r3(item.unit_price_minor or 0)
+        if up1 == 0 and up2 > 0 and cvt > 0:
+            up1 = _r2(up2 * cvt)
+        elif up2 == 0 and up1 > 0 and cvt > 0:
+            up2 = _r3(up1 / cvt)
+        pdc = max(0.0, min(99.9, float(item.discount_pct or 0)))
+        disc_mul = 1.0 - (pdc / 100.0)
+        calc_at1 = _r2(q1 * up1 * disc_mul)
+        calc_at2 = _r2(q2 * up2 * disc_mul)
+        if item.amount is not None and float(item.amount) > 0 and (q1 == 0 and q2 == 0 or abs((calc_at1 + calc_at2) - float(item.amount)) > 0.02):
+            at1 = _r2(item.amount)
+            at2 = 0.0
+        else:
+            at1, at2 = calc_at1, calc_at2
+        line_raw = _r2(at1 + at2)
+        if line_raw <= 0:
+            continue
+        raw_sum = _r2(raw_sum + line_raw)
+        acc = _resolve_revenue_or_return_account(db, cmp, cno or "000000", prd, is_cn)
+        if first_acc is None:
+            first_acc = acc
+        l_bv, _, _ = _compute_vat_and_totals(line_raw, vat_flag, vat_rate, vte)
+        line_accs.append((acc, l_bv))
+
+    before_vat, vat_amt, total_amt = _compute_vat_and_totals(raw_sum, vat_flag, vat_rate, vte)
+    if total_amt <= 0 or not cno:
+        return {"before_vat": before_vat, "vat_amount": vat_amt, "total_amount": total_amt, "gl_entries": []}
+
+    rev_group_map: Dict[Tuple[str, str, str, str, str], float] = {}
+    for acc, l_bv in line_accs:
+        rev_group_map[acc] = _r2(rev_group_map.get(acc, 0.0) + l_bv)
+    rev_groups = [(k[0], k[1], k[2], k[3], k[4], amt) for k, amt in rev_group_map.items()]
+    if rev_groups:
+        diff_bv = _r2(before_vat - sum(g[5] for g in rev_groups))
+        if abs(diff_bv) > 0:
+            last = rev_groups[-1]
+            rev_groups[-1] = (last[0], last[1], last[2], last[3], last[4], _r2(last[5] + diff_bv))
+
+    ar_accs = _resolve_ar_accounts(db, cmp, cno)
+    ar_agp, ar_asg, ar_atp, ar_arn, ar_nm = ar_accs["ar"]
+    adv_agp, adv_asg, adv_atp, adv_arn, adv_nm = ar_accs["adv"]
+    vat_agp, vat_asg, vat_atp, vat_arn, vat_nm = _resolve_vat_account(db, cmp)
+
+    alloc_sum = _r2(sum(_r2(st.allocated_amount or 0) for st in (req.settlements or []) if _r2(st.allocated_amount or 0) > 0))
+    alloc_sum = min(alloc_sum, total_amt)
+    unalloc = _r2(max(0.0, total_amt - alloc_sum))
+    nar_base = ((req.reason_1 or "").strip() or ARM150_DOC_CODES.get(dcd, dcd))[:60]
+    pfx = f"{brn}{dep}"[:4]
+
+    raw_gl: List[Tuple[str, str, str, str, str, float, str]] = []
+    if is_cn:
+        for g_agp, g_asg, g_atp, g_arn, g_nm, g_amt in rev_groups:
+            if g_amt > 0:
+                raw_gl.append((g_agp, g_asg, g_atp, g_arn, "D", g_amt, g_nm))
+        if vat_amt > 0:
+            raw_gl.append((vat_agp, vat_asg, vat_atp, vat_arn, "D", vat_amt, vat_nm))
+        if alloc_sum > 0 and unalloc > 0 and (ar_agp, ar_asg, ar_atp, ar_arn) != (adv_agp, adv_asg, adv_atp, adv_arn):
+            raw_gl.append((ar_agp, ar_asg, ar_atp, ar_arn, "C", alloc_sum, ar_nm))
+            raw_gl.append((adv_agp, adv_asg, adv_atp, adv_arn, "C", unalloc, adv_nm))
+        elif alloc_sum > 0:
+            raw_gl.append((ar_agp, ar_asg, ar_atp, ar_arn, "C", total_amt, ar_nm))
+        else:
+            raw_gl.append((adv_agp, adv_asg, adv_atp, adv_arn, "C", total_amt, adv_nm))
+    else:
+        raw_gl.append((ar_agp, ar_asg, ar_atp, ar_arn, "D", total_amt, ar_nm))
+        for g_agp, g_asg, g_atp, g_arn, g_nm, g_amt in rev_groups:
+            if g_amt > 0:
+                raw_gl.append((g_agp, g_asg, g_atp, g_arn, "C", g_amt, g_nm))
+        if vat_amt > 0:
+            raw_gl.append((vat_agp, vat_asg, vat_atp, vat_arn, "C", vat_amt, vat_nm))
+
+    entries = []
+    for seq_idx, (agp, asg, atp, arn, dcr, amt, acc_nm) in enumerate(raw_gl, start=1):
+        entries.append({
+            "seq": seq_idx,
+            "sts": "A",
+            "dcr": dcr,
+            "amt": _r2(amt),
+            "pfx": pfx,
+            "acc_code": f"{agp}{asg}{atp}{arn.strip()}",
+            "acc_name": acc_nm,
+            "narration": f"{acc_nm} ({nar_base})"[:60],
+            "linked": "N",
+        })
+    return {
+        "before_vat": before_vat,
+        "vat_amount": vat_amt,
+        "total_amount": total_amt,
+        "gl_entries": entries,
+    }

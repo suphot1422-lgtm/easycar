@@ -15,10 +15,30 @@ interface Arm150PrintModalProps {
   onMarkPrinted: () => void
 }
 
+const BRANCH_ADDRESS_MAP: Record<string, { label: string; addr: string }> = {
+  "00": {
+    label: "สำนักงานใหญ่",
+    addr: "54/3 ม.3 ต.ทับมา อ.เมือง จ.ระยอง 21000",
+  },
+  "01": {
+    label: "สาขาที่ออกใบกำกับภาษี 00001",
+    addr: "988 ม.6 ต.มาบยางพร อ.ปลวกแดง จ.ระยอง 21140",
+  },
+  "02": {
+    label: "สาขาที่ออกใบกำกับภาษี 00002",
+    addr: "54/7 ม.3 ต.ทับมา อ.เมือง จ.ระยอง 21000",
+  },
+}
+
 export function Arm150PrintModal({ open, onClose, doc, onMarkPrinted }: Arm150PrintModalProps) {
-  const [formKind, setFormKind] = useState<"TAX_NOTE" | "GL_VOUCHER">("TAX_NOTE")
+  const [formKind, setFormKind] = useState<"TAX_NOTE" | "GL_VOUCHER" | "TAX_AUDIT">("TAX_NOTE")
 
   if (!doc) return null
+
+  const brMeta = BRANCH_ADDRESS_MAP[doc.branch_code] || {
+    label: doc.branch_code === "00" ? "สำนักงานใหญ่" : `สาขาที่ ${doc.branch_code.padStart(5, "0")}`,
+    addr: "",
+  }
 
   const isCn = doc.doc_group === "15"
   const titleTh = isCn ? "ใบลดหนี้ / ใบกำกับภาษี" : "ใบเพิ่มหนี้ / ใบกำกับภาษี"
@@ -75,6 +95,18 @@ export function Arm150PrintModal({ open, onClose, doc, onMarkPrinted }: Arm150Pr
               >
                 ใบสำคัญลงบัญชีและตัดยอดลูกหนี้
               </button>
+              <button
+                type="button"
+                onClick={() => setFormKind("TAX_AUDIT")}
+                className={cn(
+                  "rounded px-2.5 py-1 text-xs font-bold",
+                  formKind === "TAX_AUDIT"
+                    ? "bg-rose-600 text-white"
+                    : "bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300"
+                )}
+              >
+                รายงานตรวจสอบภาษีขายและการลงบัญชี
+              </button>
               <Button
                 type="button"
                 size="sm"
@@ -98,8 +130,9 @@ export function Arm150PrintModal({ open, onClose, doc, onMarkPrinted }: Arm150Pr
                 <div>
                   <div className="text-base font-extrabold">{doc.company_name || "บริษัท ระยองอีซูซุเซลส์ จำกัด"}</div>
                   <div className="text-xs">
-                    สาขา {doc.branch_code} — {doc.branch_name || "สำนักงานใหญ่"} • เลขประจำตัวผู้เสียภาษี 0215546000153
+                    {brMeta.label} ({doc.branch_code} — {doc.branch_name || "สำนักงานใหญ่"}) • เลขประจำตัวผู้เสียภาษี 0215546000153
                   </div>
+                  {brMeta.addr && <div className="text-xs text-slate-700">ที่อยู่: {brMeta.addr}</div>}
                   <div className="text-xs text-slate-600">
                     แผนก: {doc.department_code} {doc.department_name} • คลังสินค้า: {doc.warehouse_code} {doc.warehouse_name}
                   </div>
@@ -238,7 +271,7 @@ export function Arm150PrintModal({ open, onClose, doc, onMarkPrinted }: Arm150Pr
                 <div className="border-t border-slate-400 pt-2">ผู้อนุมัติ</div>
               </div>
             </>
-          ) : (
+          ) : formKind === "GL_VOUCHER" ? (
             <>
               <div className="flex justify-between items-center border-b-2 border-slate-900 pb-2">
                 <div>
@@ -308,6 +341,57 @@ export function Arm150PrintModal({ open, onClose, doc, onMarkPrinted }: Arm150Pr
                       </tr>
                     ))
                   )}
+                </tbody>
+              </table>
+            </>
+          ) : (
+            <>
+              <div className="flex justify-between items-center border-b-2 border-slate-900 pb-2">
+                <div>
+                  <div className="text-base font-extrabold">{doc.company_name || "บริษัท ระยองอีซูซุเซลส์ จำกัด"}</div>
+                  <div className="text-xs font-bold">รายงานตรวจสอบภาษีขายและการลงบัญชี ({brMeta.label})</div>
+                </div>
+                <div className="text-right font-mono text-xs">
+                  <div>รหัสเอกสาร: {doc.doc_code} • เลขที่: {doc.doc_no.padStart(6, "0")}</div>
+                  <div>งวดบัญชี: {doc.gl_period} • วันที่เอกสาร: {doc.doc_date}</div>
+                </div>
+              </div>
+              <div className="grid grid-cols-4 gap-2 border border-slate-400 p-2 rounded text-xs bg-slate-50">
+                <div><span className="font-bold">เลขที่อ้างอิงภาษี:</span> <span className="font-mono">{doc.vat_entry?.rno || `417/${doc.doc_no.padStart(6, "0")}`}</span></div>
+                <div><span className="font-bold">ใบกำกับอ้างอิงเดิม:</span> <span className="font-mono">{doc.ref_invoice_no || "-"}</span></div>
+                <div><span className="font-bold">ฐานภาษีขาย:</span> <span className="font-mono">{formatCurrency(doc.vat_entry ? doc.vat_entry.base_amt : isCn ? -doc.before_vat : doc.before_vat)}</span></div>
+                <div><span className="font-bold">ภาษีมูลค่าเพิ่ม ({doc.vat_flag === "Y" ? `${doc.vat_rate}%` : "0%"}):</span> <span className="font-mono">{formatCurrency(doc.vat_entry ? doc.vat_entry.vat_amt : isCn ? -doc.vat_amount : doc.vat_amount)}</span></div>
+              </div>
+              <table className="w-full border-collapse border border-slate-400 text-xs">
+                <thead className="bg-slate-100">
+                  <tr>
+                    <th className="border border-slate-400 px-2 py-1 w-10 text-center">ลำดับ</th>
+                    <th className="border border-slate-400 px-2 py-1 w-20 text-center">สาขา/แผนก</th>
+                    <th className="border border-slate-400 px-2 py-1 w-28 text-left">รหัสบัญชี</th>
+                    <th className="border border-slate-400 px-2 py-1 text-left">ชื่อบัญชีและคำอธิบายรายการ</th>
+                    <th className="border border-slate-400 px-2 py-1 w-28 text-right">เดบิต</th>
+                    <th className="border border-slate-400 px-2 py-1 w-28 text-right">เครดิต</th>
+                    <th className="border border-slate-400 px-2 py-1 w-20 text-center">สถานะ</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {doc.gl_entries.map((g, i) => (
+                    <tr key={i}>
+                      <td className="border border-slate-300 px-2 py-1 text-center font-mono">{g.seq}</td>
+                      <td className="border border-slate-300 px-2 py-1 text-center font-mono">{g.pfx || `${doc.branch_code}${doc.department_code}`}</td>
+                      <td className="border border-slate-300 px-2 py-1 font-mono font-bold">{g.acc_code}</td>
+                      <td className="border border-slate-300 px-2 py-1">{g.acc_name || g.narration}</td>
+                      <td className="border border-slate-300 px-2 py-1 text-right font-mono">{g.dcr === "D" ? formatCurrency(g.amt) : "0.00"}</td>
+                      <td className="border border-slate-300 px-2 py-1 text-right font-mono">{g.dcr === "C" ? formatCurrency(g.amt) : "0.00"}</td>
+                      <td className="border border-slate-300 px-2 py-1 text-center">{g.sts === "I" ? "ยกเลิก" : "ปกติ"}</td>
+                    </tr>
+                  ))}
+                  <tr className="bg-slate-100 font-bold">
+                    <td colSpan={4} className="border border-slate-400 px-2 py-1 text-right">รวมยอดตามเลขที่เอกสาร</td>
+                    <td className="border border-slate-400 px-2 py-1 text-right font-mono">{formatCurrency(doc.gl_entries.reduce((s, g) => s + (g.dcr === "D" ? g.amt : 0), 0))}</td>
+                    <td className="border border-slate-400 px-2 py-1 text-right font-mono">{formatCurrency(doc.gl_entries.reduce((s, g) => s + (g.dcr === "C" ? g.amt : 0), 0))}</td>
+                    <td className="border border-slate-400 px-2 py-1 text-center">สมดุล</td>
+                  </tr>
                 </tbody>
               </table>
             </>
