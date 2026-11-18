@@ -1158,10 +1158,10 @@ export default function APP110CPage() {
           <DialogHeader>
             <DialogTitle className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
               <Play className="w-4 h-4 text-blue-600 fill-current" />
-              ยืนยันการประมวลผลโอนข้อมูล (APP110C)
+              ยืนยันการประมวลผลโอนข้อมูล (APP110)
             </DialogTitle>
             <DialogDescription className="text-xs text-slate-500">
-              โอนรายการรับสินค้าเข้าสู่ระบบวิเคราะห์จัดซื้อ พร้อมคำนวณสรุปยอดรายเดือนและจัดอันดับสถิติ
+              เรียกโปรแกรม APP110 โอนรายการรับสินค้าที่รอประมวลผลเข้าสู่ระบบวิเคราะห์จัดซื้อ พร้อมคำนวณสรุปยอดและจัดอันดับสถิติ
             </DialogDescription>
           </DialogHeader>
 
@@ -1170,7 +1170,7 @@ export default function APP110CPage() {
               <div className="flex justify-between">
                 <span className="text-slate-500">ข้อมูลต้นทาง:</span>
                 <span className="font-bold text-slate-800 dark:text-slate-200">
-                  รายการรับสินค้าและตรวจรับ
+                  รายการรับสินค้าที่รอประมวลผล
                 </span>
               </div>
               <div className="flex justify-between">
@@ -1182,20 +1182,13 @@ export default function APP110CPage() {
               <div className="flex justify-between border-t border-slate-200 dark:border-slate-700 pt-2">
                 <span className="text-slate-500">จำนวนที่จะประมวลผล:</span>
                 <span className="font-mono font-bold text-slate-900 dark:text-white">
-                  {pendingItems.length > 0 && selectedCount < pendingItems.length
-                    ? selectedCount
-                    : status.total_receipts}{" "}
-                  รายการ
+                  {selectedCount} รายการ
                 </span>
               </div>
               <div className="flex justify-between">
                 <span className="text-slate-500">ยอดเงินรวมทั้งสิ้น:</span>
                 <span className="font-mono font-bold text-red-700 dark:text-red-400">
-                  ฿
-                  {(pendingItems.length > 0 && selectedCount < pendingItems.length
-                    ? selectedAmount
-                    : status.pending_amount + status.processed_amount
-                  ).toLocaleString("en-US", { minimumFractionDigits: 2 })}
+                  ฿{selectedAmount.toLocaleString("en-US", { minimumFractionDigits: 2 })}
                 </span>
               </div>
             </div>

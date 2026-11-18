@@ -1,24 +1,43 @@
      H DFTNAME(APP110)
      FBIKPT156  UP   E           K DISK
      FBIKPM151  IF   E           K DISK
-     F*IKMP101UF  E           K        DISK                      A
-     F*IKMP401UF  E           K        DISK                      A
-     F*IKMP2  UF  E           K        DISK                      A
+     FBIKMP101  UF A E           K DISK
+     FBIKMP401  UF A E           K DISK
+     FBIKMP2    UF A E           K DISK
      FBIKMP3    UF A E           K DISK
+     FBIKMP156  UF   E           K DISK
+     F                                     RENAME(RMP1:RMP11)
+     FBIKMP453  UF   E           K DISK
+     F                                     RENAME(RMP4:RMP41)
+     FBIKPW1    UF A E           K DISK
+     FBIKPW152  UF   E           K DISK
+     F                                     RENAME(RPW1:RPW11)
+     FBIKPW153  UF   E           K DISK
+     F                                     RENAME(RPW1:RPW12)
+     FBIKPW2    UF A E           K DISK
+     FBIKPW252  UF   E           K DISK
+     F                                     RENAME(RPW2:RPW21)
+     FBIKPW253  UF   E           K DISK
+     F                                     RENAME(RPW2:RPW22)
+     FBIKPW3    UF A E           K DISK
+     FBIKPW352  UF   E           K DISK
+     F                                     RENAME(RPW3:RPW31)
+     FBIKPW353  UF   E           K DISK
+     F                                     RENAME(RPW3:RPW32)
+     FBIKPW4    UF A E           K DISK
+     FBIKPW452  UF   E           K DISK
+     F                                     RENAME(RPW4:RPW41)
+     FBIKPW453  UF   E           K DISK
+     F                                     RENAME(RPW4:RPW42)
      D**
-     D*                   QO1        12  7 0
-     D*                   QO2        12  4 0
-     D*                   COS        12 11 2
-     D*                   RO1        12  7 0
-     D*                   RO2        12  4 0
-     D*                   RCS        12 11 2
      D**
-     D*                   QO3        12  7 0
-     D*                   QO4        12  4 0
-     D*                   CO1        12 11 2
-     D*                   RO3        12  7 0
-     D*                   RO4        12  4 0
-     D*                   RC1        12 11 2
+     D Q11             S              7  0 DIM(12)
+     D Q12             S              4  0 DIM(12)
+     D C1S             S             11  2 DIM(12)
+     D R11             S              7  0 DIM(12)
+     D R12             S              4  0 DIM(12)
+     D R1S             S             11  2 DIM(12)
+     D**
      D*
      D                 DS
      D  ACCPT1                 1      4
@@ -33,202 +52,213 @@
      D  DCDPT1                28     30
      D  DCD1                  28     29
      D  DCD2                  30     30
-     I*
-     I*           DS
-     I*                                       1  84 QO1
-     I*                                       1   70Q01MP1
-     I*                                       8  140Q02MP1
-     I*                                      15  210Q03MP1
-     I*                                      22  280Q04MP1
-     I*                                      29  350Q05MP1
-     I*                                      36  420Q06MP1
-     I*                                      43  490Q07MP1
-     I*                                      50  560Q08MP1
-     I*                                      57  630Q09MP1
-     I*                                      64  700Q10MP1
-     I*                                      71  770Q11MP1
-     I*                                      78  840Q12MP1
-     I*           DS
-     I*                                       1  48 QO2
-     I*                                       1   40Q13MP1
-     I*                                       5   80Q14MP1
-     I*                                       9  120Q15MP1
-     I*                                      13  160Q16MP1
-     I*                                      17  200Q17MP1
-     I*                                      21  240Q18MP1
-     I*                                      25  280Q19MP1
-     I*                                      29  320Q20MP1
-     I*                                      33  360Q21MP1
-     I*                                      37  400Q22MP1
-     I*                                      41  440Q23MP1
-     I*                                      45  480Q24MP1
-     I*           DS
-     I*                                       1 132 COS
-     I*                                       1  112C01MP1
-     I*                                      12  222C02MP1
-     I*                                      23  332C03MP1
-     I*                                      34  442C04MP1
-     I*                                      45  552C05MP1
-     I*                                      56  662C06MP1
-     I*                                      67  772C07MP1
-     I*                                      78  882C08MP1
-     I*                                      89  992C09MP1
-     I*                                     100 1102C10MP1
-     I*                                     111 1212C11MP1
-     I*                                     122 1322C12MP1
-     I*           DS
-     I*                                       1  84 RO1
-     I*                                       1   70R01MP1
-     I*                                       8  140R02MP1
-     I*                                      15  210R03MP1
-     I*                                      22  280R04MP1
-     I*                                      29  350R05MP1
-     I*                                      36  420R06MP1
-     I*                                      43  490R07MP1
-     I*                                      50  560R08MP1
-     I*                                      57  630R09MP1
-     I*                                      64  700R10MP1
-     I*                                      71  770R11MP1
-     I*                                      78  840R12MP1
-     I*           DS
-     I*                                       1  48 RO2
-     I*                                       1   40R13MP1
-     I*                                       5   80R14MP1
-     I*                                       9  120R15MP1
-     I*                                      13  160R16MP1
-     I*                                      17  200R17MP1
-     I*                                      21  240R18MP1
-     I*                                      25  280R19MP1
-     I*                                      29  320R20MP1
-     I*                                      33  360R21MP1
-     I*                                      37  400R22MP1
-     I*                                      41  440R23MP1
-     I*                                      45  480R24MP1
-     I*           DS
-     I*                                       1 132 RCS
-     I*                                       1  112T01MP1
-     I*                                      12  222T02MP1
-     I*                                      23  332T03MP1
-     I*                                      34  442T04MP1
-     I*                                      45  552T05MP1
-     I*                                      56  662T06MP1
-     I*                                      67  772T07MP1
-     I*                                      78  882T08MP1
-     I*                                      89  992T09MP1
-     I*                                     100 1102T10MP1
-     I*                                     111 1212T11MP1
-     I*                                     122 1322T12MP1
+     D*
+     D                 DS
+     D  QO1                    1     84  0
+     D                                     DIM(12)
+     D  Q01MP1                 1      7  0
+     D  Q02MP1                 8     14  0
+     D  Q03MP1                15     21  0
+     D  Q04MP1                22     28  0
+     D  Q05MP1                29     35  0
+     D  Q06MP1                36     42  0
+     D  Q07MP1                43     49  0
+     D  Q08MP1                50     56  0
+     D  Q09MP1                57     63  0
+     D  Q10MP1                64     70  0
+     D  Q11MP1                71     77  0
+     D  Q12MP1                78     84  0
+     D                 DS
+     D  QO2                    1     48  0
+     D                                     DIM(12)
+     D  Q13MP1                 1      4  0
+     D  Q14MP1                 5      8  0
+     D  Q15MP1                 9     12  0
+     D  Q16MP1                13     16  0
+     D  Q17MP1                17     20  0
+     D  Q18MP1                21     24  0
+     D  Q19MP1                25     28  0
+     D  Q20MP1                29     32  0
+     D  Q21MP1                33     36  0
+     D  Q22MP1                37     40  0
+     D  Q23MP1                41     44  0
+     D  Q24MP1                45     48  0
+     D                 DS
+     D  COS                    1    132  2
+     D                                     DIM(12)
+     D  C01MP1                 1     11  2
+     D  C02MP1                12     22  2
+     D  C03MP1                23     33  2
+     D  C04MP1                34     44  2
+     D  C05MP1                45     55  2
+     D  C06MP1                56     66  2
+     D  C07MP1                67     77  2
+     D  C08MP1                78     88  2
+     D  C09MP1                89     99  2
+     D  C10MP1               100    110  2
+     D  C11MP1               111    121  2
+     D  C12MP1               122    132  2
+     D                 DS
+     D  RO1                    1     84  0
+     D                                     DIM(12)
+     D  R01MP1                 1      7  0
+     D  R02MP1                 8     14  0
+     D  R03MP1                15     21  0
+     D  R04MP1                22     28  0
+     D  R05MP1                29     35  0
+     D  R06MP1                36     42  0
+     D  R07MP1                43     49  0
+     D  R08MP1                50     56  0
+     D  R09MP1                57     63  0
+     D  R10MP1                64     70  0
+     D  R11MP1                71     77  0
+     D  R12MP1                78     84  0
+     D                 DS
+     D  RO2                    1     48  0
+     D                                     DIM(12)
+     D  R13MP1                 1      4  0
+     D  R14MP1                 5      8  0
+     D  R15MP1                 9     12  0
+     D  R16MP1                13     16  0
+     D  R17MP1                17     20  0
+     D  R18MP1                21     24  0
+     D  R19MP1                25     28  0
+     D  R20MP1                29     32  0
+     D  R21MP1                33     36  0
+     D  R22MP1                37     40  0
+     D  R23MP1                41     44  0
+     D  R24MP1                45     48  0
+     D                 DS
+     D  RCS                    1    132  2
+     D                                     DIM(12)
+     D  T01MP1                 1     11  2
+     D  T02MP1                12     22  2
+     D  T03MP1                23     33  2
+     D  T04MP1                34     44  2
+     D  T05MP1                45     55  2
+     D  T06MP1                56     66  2
+     D  T07MP1                67     77  2
+     D  T08MP1                78     88  2
+     D  T09MP1                89     99  2
+     D  T10MP1               100    110  2
+     D  T11MP1               111    121  2
+     D  T12MP1               122    132  2
+     D************
+     D                 DS
+     D  QO3                    1     84  0
+     D                                     DIM(12)
+     D  Q01MP4                 1      7  0
+     D  Q02MP4                 8     14  0
+     D  Q03MP4                15     21  0
+     D  Q04MP4                22     28  0
+     D  Q05MP4                29     35  0
+     D  Q06MP4                36     42  0
+     D  Q07MP4                43     49  0
+     D  Q08MP4                50     56  0
+     D  Q09MP4                57     63  0
+     D  Q10MP4                64     70  0
+     D  Q11MP4                71     77  0
+     D  Q12MP4                78     84  0
+     D                 DS
+     D  QO4                    1     48  0
+     D                                     DIM(12)
+     D  Q13MP4                 1      4  0
+     D  Q14MP4                 5      8  0
+     D  Q15MP4                 9     12  0
+     D  Q16MP4                13     16  0
+     D  Q17MP4                17     20  0
+     D  Q18MP4                21     24  0
+     D  Q19MP4                25     28  0
+     D  Q20MP4                29     32  0
+     D  Q21MP4                33     36  0
+     D  Q22MP4                37     40  0
+     D  Q23MP4                41     44  0
+     D  Q24MP4                45     48  0
+     D                 DS
+     D  CO1                    1    132  2
+     D                                     DIM(12)
+     D  C01MP4                 1     11  2
+     D  C02MP4                12     22  2
+     D  C03MP4                23     33  2
+     D  C04MP4                34     44  2
+     D  C05MP4                45     55  2
+     D  C06MP4                56     66  2
+     D  C07MP4                67     77  2
+     D  C08MP4                78     88  2
+     D  C09MP4                89     99  2
+     D  C10MP4               100    110  2
+     D  C11MP4               111    121  2
+     D  C12MP4               122    132  2
+     D                 DS
+     D  RO3                    1     84  0
+     D                                     DIM(12)
+     D  R01MP4                 1      7  0
+     D  R02MP4                 8     14  0
+     D  R03MP4                15     21  0
+     D  R04MP4                22     28  0
+     D  R05MP4                29     35  0
+     D  R06MP4                36     42  0
+     D  R07MP4                43     49  0
+     D  R08MP4                50     56  0
+     D  R09MP4                57     63  0
+     D  R10MP4                64     70  0
+     D  R11MP4                71     77  0
+     D  R12MP4                78     84  0
+     D                 DS
+     D  RO4                    1     48  0
+     D                                     DIM(12)
+     D  R13MP4                 1      4  0
+     D  R14MP4                 5      8  0
+     D  R15MP4                 9     12  0
+     D  R16MP4                13     16  0
+     D  R17MP4                17     20  0
+     D  R18MP4                21     24  0
+     D  R19MP4                25     28  0
+     D  R20MP4                29     32  0
+     D  R21MP4                33     36  0
+     D  R22MP4                37     40  0
+     D  R23MP4                41     44  0
+     D  R24MP4                45     48  0
+     D                 DS
+     D  RC1                    1    132  2
+     D                                     DIM(12)
+     D  T01MP4                 1     11  2
+     D  T02MP4                12     22  2
+     D  T03MP4                23     33  2
+     D  T04MP4                34     44  2
+     D  T05MP4                45     55  2
+     D  T06MP4                56     66  2
+     D  T07MP4                67     77  2
+     D  T08MP4                78     88  2
+     D  T09MP4                89     99  2
+     D  T10MP4               100    110  2
+     D  T11MP4               111    121  2
+     D  T12MP4               122    132  2
      C************
-     I*           DS
-     I*                                       1  84 QO3
-     I*                                       1   70Q01MP4
-     I*                                       8  140Q02MP4
-     I*                                      15  210Q03MP4
-     I*                                      22  280Q04MP4
-     I*                                      29  350Q05MP4
-     I*                                      36  420Q06MP4
-     I*                                      43  490Q07MP4
-     I*                                      50  560Q08MP4
-     I*                                      57  630Q09MP4
-     I*                                      64  700Q10MP4
-     I*                                      71  770Q11MP4
-     I*                                      78  840Q12MP4
-     I*           DS
-     I*                                       1  48 QO4
-     I*                                       1   40Q13MP4
-     I*                                       5   80Q14MP4
-     I*                                       9  120Q15MP4
-     I*                                      13  160Q16MP4
-     I*                                      17  200Q17MP4
-     I*                                      21  240Q18MP4
-     I*                                      25  280Q19MP4
-     I*                                      29  320Q20MP4
-     I*                                      33  360Q21MP4
-     I*                                      37  400Q22MP4
-     I*                                      41  440Q23MP4
-     I*                                      45  480Q24MP4
-     I*           DS
-     I*                                       1 132 CO1
-     I*                                       1  112C01MP4
-     I*                                      12  222C02MP4
-     I*                                      23  332C03MP4
-     I*                                      34  442C04MP4
-     I*                                      45  552C05MP4
-     I*                                      56  662C06MP4
-     I*                                      67  772C07MP4
-     I*                                      78  882C08MP4
-     I*                                      89  992C09MP4
-     I*                                     100 1102C10MP4
-     I*                                     111 1212C11MP4
-     I*                                     122 1322C12MP4
-     I*           DS
-     I*                                       1  84 RO3
-     I*                                       1   70R01MP4
-     I*                                       8  140R02MP4
-     I*                                      15  210R03MP4
-     I*                                      22  280R04MP4
-     I*                                      29  350R05MP4
-     I*                                      36  420R06MP4
-     I*                                      43  490R07MP4
-     I*                                      50  560R08MP4
-     I*                                      57  630R09MP4
-     I*                                      64  700R10MP4
-     I*                                      71  770R11MP4
-     I*                                      78  840R12MP4
-     I*           DS
-     I*                                       1  48 RO4
-     I*                                       1   40R13MP4
-     I*                                       5   80R14MP4
-     I*                                       9  120R15MP4
-     I*                                      13  160R16MP4
-     I*                                      17  200R17MP4
-     I*                                      21  240R18MP4
-     I*                                      25  280R19MP4
-     I*                                      29  320R20MP4
-     I*                                      33  360R21MP4
-     I*                                      37  400R22MP4
-     I*                                      41  440R23MP4
-     I*                                      45  480R24MP4
-     I*           DS
-     I*                                       1 132 RC1
-     I*                                       1  112T01MP4
-     I*                                      12  222T02MP4
-     I*                                      23  332T03MP4
-     I*                                      34  442T04MP4
-     I*                                      45  552T05MP4
-     I*                                      56  662T06MP4
-     I*                                      67  772T07MP4
-     I*                                      78  882T08MP4
-     I*                                      89  992T09MP4
-     I*                                     100 1102T10MP4
-     I*                                     111 1212T11MP4
-     I*                                     122 1322T12MP4
+     C*  KLIST   *
      C************
-     C* MAIN PRG *        MAIN PROGRAM
-     C************
-     C*          KMP1      KLIST
-     C*                    KFLD           CMPPT1
-     C*                    KFLD           BRNPT1
-     C*                    KFLD           VNOPT1
-     C*                    KFLD           PRDPT1
-     C*                    KFLD           SERPT1
-     C*                    KFLD           YARPT1
+     C     KMP1          KLIST
+     C                   KFLD                    CMPPT1
+     C                   KFLD                    BRNPT1
+     C                   KFLD                    VNOPT1
+     C                   KFLD                    PRDPT1
+     C                   KFLD                    SERPT1
+     C                   KFLD                    YARPT1
      C*
-     C*          KMP4      KLIST
-     C*                    KFLD           CMPPT1
-     C*                    KFLD           BRNPT1
-     C*                    KFLD           FWHPT1
-     C*                    KFLD           PRDPT1
-     C*                    KFLD           SERPT1
-     C*                    KFLD           YARPT1
+     C     KMP11         KLIST
+     C                   KFLD                    KYAR@             2 0
+     C                   KFLD                    KCMP@             2
+     C                   KFLD                    KBRN@             2
+     C                   KFLD                    KITN@            20
      C*
-     C*          KMP2      KLIST
-     C*                    KFLD           CMPPT1
-     C*                    KFLD           BRNPT1
-     C*                    KFLD           VNOPT1
-     C*                    KFLD           PRDPT1
-     C*                    KFLD           SERPT1
-     C*                    KFLD           DODPT1
+     C     KMP2          KLIST
+     C                   KFLD                    CMPPT1
+     C                   KFLD                    BRNPT1
+     C                   KFLD                    VNOPT1
+     C*                    KFLD           ITCPT1
+     C                   KFLD                    PRDPT1
+     C                   KFLD                    SERPT1
+     C                   KFLD                    DODPT1
      C*
      C     KMP3          KLIST
      C                   KFLD                    YARPT1
@@ -238,173 +268,293 @@
      C                   KFLD                    DNOPT1
      C                   KFLD                    SEQPT1
      C*
+     C     KMP4          KLIST
+     C                   KFLD                    CMPPT1
+     C                   KFLD                    BRNPT1
+     C                   KFLD                    FWHPT1
+     C                   KFLD                    PRDPT1
+     C                   KFLD                    SERPT1
+     C                   KFLD                    YARPT1
+     C*
+     C     KPW1          KLIST
+     C                   KFLD                    KCMP#             2
+     C                   KFLD                    KBRN#             2
+     C                   KFLD                    KVNO#             5
+     C                   KFLD                    KYTD#             2 0
+     C                   KFLD                    KMON#             2 0
+     C*
+     C     KPW11         KLIST
+     C                   KFLD                    KCMP@             2
+     C                   KFLD                    KBRN@             2
+     C                   KFLD                    KYAR@             2 0
+     C                   KFLD                    KMON@             2 0
+     C                   KFLD                    KVNO@             5
+     C                   KFLD                    KRNK@             4 0
+     C*
+     C     KPW12         KLIST
+     C                   KFLD                    KCMP@             2
+     C                   KFLD                    KBRN@             2
+     C                   KFLD                    KYAR@             2 0
+     C                   KFLD                    KMON@             2 0
+     C                   KFLD                    KCST@            11 2
+     C*
+     C     KPW2          KLIST
+     C                   KFLD                    KCMP#             2
+     C                   KFLD                    KBRN#             2
+     C                   KFLD                    KITN#            20
+     C                   KFLD                    KYTD#             2 0
+     C                   KFLD                    KMON#             2 0
+     C*
+     C     KPW21         KLIST
+     C                   KFLD                    KCMP@             2
+     C                   KFLD                    KBRN@             2
+     C                   KFLD                    KYAR@             2 0
+     C                   KFLD                    KMON@             2 0
+     C                   KFLD                    KITN@            20
+     C                   KFLD                    KRNK@             4 0
+     C     KPW22         KLIST
+     C                   KFLD                    KCMP@             2
+     C                   KFLD                    KBRN@             2
+     C                   KFLD                    KYAR@             2 0
+     C                   KFLD                    KMON@             2 0
+     C                   KFLD                    KCST@            11 2
+     C*
+     C     KPW3          KLIST
+     C                   KFLD                    KCMP#             2
+     C                   KFLD                    KBRN#             2
+     C                   KFLD                    KVNO#             5
+     C                   KFLD                    KITN#            20
+     C                   KFLD                    KYTD#             2 0
+     C                   KFLD                    KMON#             2 0
+     C*
+     C     KPW31         KLIST
+     C                   KFLD                    KCMP@             2
+     C                   KFLD                    KBRN@             2
+     C                   KFLD                    KYAR@             2 0
+     C                   KFLD                    KMON@             2 0
+     C                   KFLD                    KITN@            20
+     C                   KFLD                    KVNO@             5
+     C                   KFLD                    KRNK@             4 0
+     C     KPW32         KLIST
+     C                   KFLD                    KCMP@             2
+     C                   KFLD                    KBRN@             2
+     C                   KFLD                    KYAR@             2 0
+     C                   KFLD                    KMON@             2 0
+     C                   KFLD                    KVNO@             5
+     C                   KFLD                    KCST@            11 2
+     C*
+     C     KPW4          KLIST
+     C                   KFLD                    KCMP#             2
+     C                   KFLD                    KBRN#             2
+     C                   KFLD                    KSER#            20
+     C                   KFLD                    KYTD#             2 0
+     C                   KFLD                    KMON#             2 0
+     C*
+     C     KPW41         KLIST
+     C                   KFLD                    KCMP@             2
+     C                   KFLD                    KBRN@             2
+     C                   KFLD                    KYAR@             2 0
+     C                   KFLD                    KMON@             2 0
+     C                   KFLD                    KSER@            20
+     C                   KFLD                    KRNK@             4 0
+     C     KPW42         KLIST
+     C                   KFLD                    KCMP@             2
+     C                   KFLD                    KBRN@             2
+     C                   KFLD                    KYAR@             2 0
+     C                   KFLD                    KMON@             2 0
+     C                   KFLD                    KCST@            11 2
+     C*
      C     KPM151        KLIST
-     C*                    KFLD           KITC    1
      C                   KFLD                    KITN             20
-     C***
-     C*                    Z-ADD0         QO1
-     C*                    Z-ADD0         QO2
-     C*                    Z-ADD0         COS
-     C*                    Z-ADD0         RO1
-     C*                    Z-ADD0         RO2
-     C*                    Z-ADD0         RCS
-     C***
-     C*                    Z-ADD0         QO3
-     C*                    Z-ADD0         QO4
-     C*                    Z-ADD0         CO1
-     C*                    Z-ADD0         RO3
-     C*                    Z-ADD0         RO4
-     C*                    Z-ADD0         RC1
-     C***
-     C*                    Z-ADD0         QT1MP2
-     C*                    Z-ADD0         QT2MP2
-     C*                    Z-ADD0         CSTMP2
-     C*                    Z-ADD0         RT1MP2
-     C*                    Z-ADD0         RT2MP2
-     C*                    Z-ADD0         RCTMP2
-     C***
+     C*
+     C     SNDPAS        PLIST
+     C                   PARM                    SNDCMP            2
+     C                   PARM                    SNDBRN            2
+     C                   PARM                    SNDYAR            2 0
+     C                   PARM                    SNDMON            2 0
+     C************
+     C* MAIN PRG *        MAIN PROGRAM
+     C************
+     C     *IN99         IFEQ      '0'
+     C                   Z-ADD     YARPT1        WYAR              2 0
+     C                   MOVEL     CMPPT1        WCMP              2
+     C                   MOVEL     BRNPT1        WBRN              2
+     C                   Z-ADD     MM            WMM               2 0
+     C                   EXSR      RTNMP1
+     C                   EXSR      RTNMP4
+     C                   EXSR      DELPW1
+     C                   EXSR      DELPW2
+     C                   EXSR      DELPW3
+     C                   EXSR      DELPW4
+     C                   SETON                                        99
+     C                   END
+     C*
      C                   MOVE      *BLANKS       KITN
-     C*                    MOVE ITCPT1    KITC
      C                   MOVEL     PRDPT1        KITN
-     C*                    MOVE *BLANKS   KK      8
-     C*                    MOVE KK        KITN
      C                   Z-ADD     0             CVTPM1
      C                   SETOFF                                       51
      C     KPM151        CHAIN     RPM1                               51
      C***
      C     DCD1          COMP      '25'                                   60
      C***
-     C*                    SETOF                     51
-     C*          KMP1      CHAINRMP1                 51
-     C*                    MOVE STSPT1    STSMP1
-     C*                    MOVE CMPPT1    CMPMP1
-     C*                    MOVE BRNPT1    BRNMP1
-     C*                    MOVE VNOPT1    VNOMP1
-     C*                    MOVE PRDPT1    ITNMP1
-     C*                    MOVE SERPT1    SERMP1
-     C*                    MOVE YARPT1    YARMP1
-     C*  51                MOVE MM        CRMMP1
-     C* N51      MM        IFGE CRMMP1
-     C*                    MOVE MM        CRMMP1
-     C*                    END
+     C                   SETOFF                                       51
+     C     KMP1          CHAIN     RMP1                               51
+     C                   MOVE      STSPT1        STSMP1
+     C                   MOVE      CMPPT1        CMPMP1
+     C                   MOVE      BRNPT1        BRNMP1
+     C                   MOVE      VNOPT1        VNOMP1
+     C                   MOVE      PRDPT1        ITNMP1
+     C                   MOVE      SERPT1        SERMP1
+     C                   MOVE      YARPT1        YARMP1
+     C     *IN51         IFEQ      '1'
+     C                   MOVE      MM            CRMMP1
+     C                   Z-ADD     0             QO1
+     C                   Z-ADD     0             QO2
+     C                   Z-ADD     0             COS
+     C                   Z-ADD     0             RO1
+     C                   Z-ADD     0             RO2
+     C                   Z-ADD     0             RCS
+     C                   ELSE
+     C     MM            IFGE      CRMMP1
+     C                   MOVE      MM            CRMMP1
+     C                   END
+     C                   END
      C**
-     C*          *IN60     IFEQ '0'
+     C     *IN60         IFEQ      '0'
      C***
-     C*          AT1PT1    ADD  AT2PT1    COST    92
+     C     AT1PT1        ADD       AT2PT1        COST              9 2
      C*
-     C*          QO1,MM    ADD  QR1PT1    QO1,MM
-     C*          QO2,MM    ADD  QR2PT1    QO2,MM
-     C*          COS,MM    ADD  COST      COS,MM
+     C     QO1(MM)       ADD       QR1PT1        QO1(MM)
+     C     QO2(MM)       ADD       QR2PT1        QO2(MM)
+     C     COS(MM)       ADD       COST          COS(MM)
      C*
-     C*          QO2,MM    IFGT CVTPM1
-     C*                    ADD  1         QO1,MM
-     C*                    SUB  CVTPM1    QO2,MM
-     C*                    END
+     C     QO2(MM)       IFGT      CVTPM1
+     C                   ADD       1             QO1(MM)
+     C                   SUB       CVTPM1        QO2(MM)
+     C                   END
      C*
-     C*                    END
+     C                   END
      C**
-     C*          *IN60     IFEQ '1'
+     C     *IN60         IFEQ      '1'
      C***
-     C*          AT1PT1    ADD  AT2PT1    COST    92
+     C     AT1PT1        ADD       AT2PT1        COST              9 2
      C*
-     C*          RO1,MM    ADD  QR1PT1    RO1,MM
-     C*          RO2,MM    ADD  QR2PT1    RO2,MM
-     C*          RCS,MM    ADD  COST      RCS,MM
+     C     RO1(MM)       ADD       QR1PT1        RO1(MM)
+     C     RO2(MM)       ADD       QR2PT1        RO2(MM)
+     C     RCS(MM)       ADD       COST          RCS(MM)
      C*
-     C*          RO2,MM    IFGT CVTPM1
-     C*                    ADD  1         RO1,MM
-     C*                    SUB  CVTPM1    RO2,MM
-     C*                    END
+     C     RO2(MM)       IFGT      CVTPM1
+     C                   ADD       1             RO1(MM)
+     C                   SUB       CVTPM1        RO2(MM)
+     C                   END
      C*
-     C*                    END
+     C                   END
      C**
-     C* N51                UPDATRMP1                       * OLD DATA
-     C*  51                WRITERMP1                       * NEW DATA
+     C  N51              UPDATE    RMP1
+     C   51              WRITE     RMP1
      C***
-     C*                    SETOF                     51
-     C*          KMP4      CHAINRMP4                 51
-     C*                    MOVE STSPT1    STSMP4
-     C*                    MOVE CMPPT1    CMPMP4
-     C*                    MOVE BRNPT1    BRNMP4
-     C*                    MOVE FWHPT1    FWHMP4
+     C                   SETOFF                                       51
+     C     KMP4          CHAIN     RMP4                               51
+     C                   MOVE      STSPT1        STSMP4
+     C                   MOVE      CMPPT1        CMPMP4
+     C                   MOVE      BRNPT1        BRNMP4
+     C                   MOVE      FWHPT1        FWHMP4
      C*                    MOVE ITCPT1    ITCMP4
-     C*                    MOVE PRDPT1    ITNMP4
-     C*                    MOVE SERPT1    SERMP4
-     C*                    MOVE YARPT1    YARMP4
-     C*  51                MOVE MM        CRMMP4
-     C* N51      MM        IFGE CRMMP4
-     C*                    MOVE MM        CRMMP4
-     C*                    END
+     C                   MOVE      PRDPT1        ITNMP4
+     C                   MOVE      SERPT1        SERMP4
+     C                   MOVE      YARPT1        YARMP4
+     C     *IN51         IFEQ      '1'
+     C                   MOVE      MM            CRMMP4
+     C                   Z-ADD     0             QO3
+     C                   Z-ADD     0             QO4
+     C                   Z-ADD     0             CO1
+     C                   Z-ADD     0             RO3
+     C                   Z-ADD     0             RO4
+     C                   Z-ADD     0             RC1
+     C                   ELSE
+     C     MM            IFGE      CRMMP4
+     C                   MOVE      MM            CRMMP4
+     C                   END
+     C                   END
      C**
-     C*          *IN60     IFEQ '0'
+     C     *IN60         IFEQ      '0'
      C***
-     C*          AT1PT1    ADD  AT2PT1    COST    92
+     C     AT1PT1        ADD       AT2PT1        COST              9 2
      C*
-     C*          QO3,MM    ADD  QR1PT1    QO3,MM
-     C*          QO4,MM    ADD  QR2PT1    QO4,MM
-     C*          CO1,MM    ADD  COST      CO1,MM
+     C     QO3(MM)       ADD       QR1PT1        QO3(MM)
+     C     QO4(MM)       ADD       QR2PT1        QO4(MM)
+     C     CO1(MM)       ADD       COST          CO1(MM)
      C*
-     C*          QO4,MM    IFGT CVTPM1
-     C*                    ADD  1         QO3,MM
-     C*                    SUB  CVTPM1    QO4,MM
-     C*                    END
+     C     QO4(MM)       IFGT      CVTPM1
+     C                   ADD       1             QO3(MM)
+     C                   SUB       CVTPM1        QO4(MM)
+     C                   END
      C*
-     C*                    END
+     C                   END
      C**
-     C*          *IN60     IFEQ '1'
+     C     *IN60         IFEQ      '1'
      C***
-     C*          AT1PT1    ADD  AT2PT1    COST    92
+     C     AT1PT1        ADD       AT2PT1        COST              9 2
      C*
-     C*          RO3,MM    ADD  QR1PT1    RO3,MM
-     C*          RO4,MM    ADD  QR2PT1    RO4,MM
-     C*          RC1,MM    ADD  COST      RC1,MM
+     C     RO3(MM)       ADD       QR1PT1        RO3(MM)
+     C     RO4(MM)       ADD       QR2PT1        RO4(MM)
+     C     RC1(MM)       ADD       COST          RC1(MM)
      C*
-     C*          RO4,MM    IFGT CVTPM1
-     C*                    ADD  1         RO3,MM
-     C*                    SUB  CVTPM1    RO4,MM
-     C*                    END
+     C     RO4(MM)       IFGT      CVTPM1
+     C                   ADD       1             RO3(MM)
+     C                   SUB       CVTPM1        RO4(MM)
+     C                   END
      C*
-     C*                    END
+     C                   END
      C**
-     C* N51                UPDATRMP4                       * OLD DATA
-     C*  51                WRITERMP4                       * NEW DATA
+     C  N51              UPDATE    RMP4
+     C   51              WRITE     RMP4
      C***
-     C*                    SETOF                     51
-     C*          KMP2      CHAINRMP2                 51
-     C*                    MOVE STSPT1    STSMP2
-     C*                    MOVE CMPPT1    CMPMP2
-     C*                    MOVE BRNPT1    BRNMP2
-     C*                    MOVE VNOPT1    VNOMP2
-     C*                    MOVE PRDPT1    ITNMP2
-     C*                    MOVE SERPT1    SERMP2
-     C*                    MOVE DODPT1    PDTMP2
+     C                   SETOFF                                       51
+     C     KMP2          CHAIN     RMP2                               51
+     C                   MOVE      STSPT1        STSMP2
+     C                   MOVE      CMPPT1        CMPMP2
+     C                   MOVE      BRNPT1        BRNMP2
+     C                   MOVE      VNOPT1        VNOMP2
+     C*                    MOVE ITCPT1    ITCMP2
+     C                   MOVE      PRDPT1        ITNMP2
+     C                   MOVE      SERPT1        SERMP2
+     C                   MOVE      DODPT1        PDTMP2
+     C     *IN51         IFEQ      '1'
+     C                   Z-ADD     0             QT1MP2
+     C                   Z-ADD     0             QT2MP2
+     C                   Z-ADD     0             CSTMP2
+     C                   Z-ADD     0             RT1MP2
+     C                   Z-ADD     0             RT2MP2
+     C                   Z-ADD     0             RCTMP2
+     C                   END
      C**
-     C*          *IN60     IFEQ '0'
-     C*          QT1MP2    ADD  QR1PT1    QT1MP2
-     C*          QT2MP2    ADD  QR2PT1    QT2MP2
-     C*          CSTMP2    ADD  AT1PT1    CSTMP2
-     C*          CSTMP2    ADD  AT2PT1    CSTMP2
+     C     *IN60         IFEQ      '0'
+     C     QT1MP2        ADD       QR1PT1        QT1MP2
+     C     QT2MP2        ADD       QR2PT1        QT2MP2
+     C     CSTMP2        ADD       AT1PT1        CSTMP2
+     C     CSTMP2        ADD       AT2PT1        CSTMP2
      C*
-     C*          QT2MP2    IFGT CVTPM1
-     C*                    ADD  1         QT1MP2
-     C*                    SUB  CVTPM1    QT2MP2
-     C*                    END
+     C     QT2MP2        IFGT      CVTPM1
+     C                   ADD       1             QT1MP2
+     C                   SUB       CVTPM1        QT2MP2
+     C                   END
      C*
-     C*                    ELSE
+     C                   ELSE
      C*
-     C*          RT1MP2    ADD  QR1PT1    RT1MP2
-     C*          RT2MP2    ADD  QR2PT1    RT2MP2
-     C*          RCTMP2    ADD  AT1PT1    RCTMP2
-     C*          RCTMP2    ADD  AT2PT1    RCTMP2
+     C     RT1MP2        ADD       QR1PT1        RT1MP2
+     C     RT2MP2        ADD       QR2PT1        RT2MP2
+     C     RCTMP2        ADD       AT1PT1        RCTMP2
+     C     RCTMP2        ADD       AT2PT1        RCTMP2
      C*
-     C*          RT2MP2    IFGT CVTPM1
-     C*                    ADD  1         RT1MP2
-     C*                    SUB  CVTPM1    RT2MP2
-     C*                    END
-     C*                    END
+     C     RT2MP2        IFGT      CVTPM1
+     C                   ADD       1             RT1MP2
+     C                   SUB       CVTPM1        RT2MP2
+     C                   END
+     C                   END
      C**
-     C* N51                UPDATRMP2                       * OLD DATA
-     C*  51                WRITERMP2                       * NEW DATA
+     C  N51              UPDATE    RMP2
+     C   51              WRITE     RMP2
      C***
      C                   SETOFF                                       51
      C     KMP3          CHAIN     RMP3                               51
@@ -486,3 +636,1183 @@
      C*
      C                   MOVE      'P'           CNVPT1
      C                   UPDATE    RPT1
+     C*
+     CLR                 EXSR      ADDPW1
+     CLR                 EXSR      ADDPW2
+     CLR                 EXSR      ADDPW3
+     CLR                 EXSR      ADDPW4
+     C*
+     CLR                 EXSR      RNKPW1
+     CLR                 EXSR      RNKPW2
+     CLR                 EXSR      RNKPW3
+     CLR                 EXSR      RNKPW4
+     C**********
+     C* RTNMP1 * Display Purchase Order
+     C**********
+     C     RTNMP1        BEGSR
+     C                   Z-ADD     YARPT1        KYAR@
+     C                   MOVEL     CMPPT1        KCMP@
+     C                   MOVEL     BRNPT1        KBRN@
+     C                   MOVEL     *BLANKS       KITN@
+     C                   SETOFF                                       7170
+     C     KMP11         SETLL     RMP11                              71
+     C     *IN71         IFEQ      '1'
+     C                   UNLOCK    BIKMP156
+     C                   GOTO      EHDMP1
+     C                   ENDIF
+     C     RHDMP1        TAG
+     C                   READ      RMP11                                  70
+     C     *IN70         IFEQ      '1'
+     C                   UNLOCK    BIKMP156
+     C                   GOTO      EHDMP1
+     C                   ENDIF
+     C     YARMP1        IFNE      KYAR@
+     C                   UNLOCK    BIKMP156
+     C                   GOTO      EHDMP1
+     C                   ENDIF
+     C     CMPMP1        IFNE      KCMP@
+     C                   UNLOCK    BIKMP156
+     C                   GOTO      EHDMP1
+     C                   ENDIF
+     C     BRNMP1        IFNE      KBRN@
+     C                   UNLOCK    BIKMP156
+     C                   GOTO      EHDMP1
+     C                   ENDIF
+     C                   Z-ADD     *ZEROS        QO1(MM)
+     C                   Z-ADD     *ZEROS        QO2(MM)
+     C                   Z-ADD     *ZEROS        COS(MM)
+     C                   Z-ADD     *ZEROS        RO1(MM)
+     C                   Z-ADD     *ZEROS        RO2(MM)
+     C                   Z-ADD     *ZEROS        RCS(MM)
+     C                   UPDATE    RMP11
+     C                   GOTO      RHDMP1
+     C     EHDMP1        TAG
+     C                   ENDSR
+     C**********
+     C* RTNMP4 * Display Purchase Order
+     C**********
+     C     RTNMP4        BEGSR
+     C                   Z-ADD     YARPT1        KYAR@
+     C                   MOVEL     CMPPT1        KCMP@
+     C                   MOVEL     BRNPT1        KBRN@
+     C                   MOVEL     *BLANKS       KITN@
+     C                   SETOFF                                       7170
+     C     KMP11         SETLL     RMP41                              71
+     C     *IN71         IFEQ      '1'
+     C                   UNLOCK    BIKMP453
+     C                   GOTO      EHDMP4
+     C                   ENDIF
+     C     RHDMP4        TAG
+     C                   READ      RMP41                                  70
+     C     *IN70         IFEQ      '1'
+     C                   UNLOCK    BIKMP453
+     C                   GOTO      EHDMP4
+     C                   ENDIF
+     C     YARMP4        IFNE      KYAR@
+     C                   UNLOCK    BIKMP453
+     C                   GOTO      EHDMP4
+     C                   ENDIF
+     C     CMPMP4        IFNE      KCMP@
+     C                   UNLOCK    BIKMP453
+     C                   GOTO      EHDMP4
+     C                   ENDIF
+     C     BRNMP4        IFNE      KBRN@
+     C                   UNLOCK    BIKMP453
+     C                   GOTO      EHDMP4
+     C                   ENDIF
+     C                   Z-ADD     *ZEROS        QO3(MM)
+     C                   Z-ADD     *ZEROS        QO4(MM)
+     C                   Z-ADD     *ZEROS        CO1(MM)
+     C                   Z-ADD     *ZEROS        RO3(MM)
+     C                   Z-ADD     *ZEROS        RO4(MM)
+     C                   Z-ADD     *ZEROS        RC1(MM)
+     C                   UPDATE    RMP41
+     C                   GOTO      RHDMP4
+     C     EHDMP4        TAG
+     C                   ENDSR
+     C**********
+     C* DELPW1 * Display Purchase Order
+     C**********
+     C     DELPW1        BEGSR
+     C                   MOVEL     CMPPT1        KCMP@
+     C                   MOVEL     BRNPT1        KBRN@
+     C                   Z-ADD     YARPT1        KYAR@
+     C                   Z-ADD     MM            KMON@
+     C                   MOVEL     *BLANKS       KVNO@
+     C                   Z-ADD     *ZEROS        KRNK@
+     C                   SETOFF                                       7170
+     C     KPW11         SETLL     RPW11                              71
+     C     *IN71         IFEQ      '1'
+     C                   UNLOCK    BIKPW152
+     C                   GOTO      EHDPW1
+     C                   ENDIF
+     C     RHDPW1        TAG
+     C                   READ      RPW11                                  70
+     C     *IN70         IFEQ      '1'
+     C                   UNLOCK    BIKPW152
+     C                   GOTO      EHDPW1
+     C                   ENDIF
+     C     CMPPW1        IFNE      KCMP@
+     C                   UNLOCK    BIKPW152
+     C                   GOTO      EHDPW1
+     C                   ENDIF
+     C     BRNPW1        IFNE      KBRN@
+     C                   UNLOCK    BIKPW152
+     C                   GOTO      EHDPW1
+     C                   ENDIF
+     C     YARPW1        IFNE      KYAR@
+     C                   UNLOCK    BIKPW152
+     C                   GOTO      EHDPW1
+     C                   ENDIF
+     C     CYMPW1        IFNE      KMON@
+     C                   UNLOCK    BIKPW152
+     C                   GOTO      EHDPW1
+     C                   ENDIF
+     C                   DELETE    RPW11
+     C                   GOTO      RHDPW1
+     C     EHDPW1        TAG
+     C                   ENDSR
+     C**********
+     C* DELPW2 * Display Purchase Order
+     C**********
+     C     DELPW2        BEGSR
+     C                   MOVEL     CMPPT1        KCMP@
+     C                   MOVEL     BRNPT1        KBRN@
+     C                   Z-ADD     YARPT1        KYAR@
+     C                   Z-ADD     MM            KMON@
+     C                   MOVEL     *BLANKS       KITN@
+     C                   Z-ADD     *ZEROS        KRNK@
+     C                   SETOFF                                       7170
+     C     KPW21         SETLL     RPW21                              71
+     C     *IN71         IFEQ      '1'
+     C                   UNLOCK    BIKPW252
+     C                   GOTO      EHDPW2
+     C                   ENDIF
+     C     RHDPW2        TAG
+     C                   READ      RPW21                                  70
+     C     *IN70         IFEQ      '1'
+     C                   UNLOCK    BIKPW252
+     C                   GOTO      EHDPW2
+     C                   ENDIF
+     C     CMPPW2        IFNE      KCMP@
+     C                   UNLOCK    BIKPW252
+     C                   GOTO      EHDPW2
+     C                   ENDIF
+     C     BRNPW2        IFNE      KBRN@
+     C                   UNLOCK    BIKPW252
+     C                   GOTO      EHDPW2
+     C                   ENDIF
+     C     YARPW2        IFNE      KYAR@
+     C                   UNLOCK    BIKPW252
+     C                   GOTO      EHDPW2
+     C                   ENDIF
+     C     CYMPW2        IFNE      KMON@
+     C                   UNLOCK    BIKPW252
+     C                   GOTO      EHDPW2
+     C                   ENDIF
+     C                   DELETE    RPW21
+     C                   GOTO      RHDPW2
+     C     EHDPW2        TAG
+     C                   ENDSR
+     C**********
+     C* DELPW3 * Display Purchase Order
+     C**********
+     C     DELPW3        BEGSR
+     C                   MOVEL     CMPPT1        KCMP@
+     C                   MOVEL     BRNPT1        KBRN@
+     C                   Z-ADD     YARPT1        KYAR@
+     C                   Z-ADD     MM            KMON@
+     C                   MOVEL     *BLANKS       KITN@
+     C                   MOVEL     *BLANKS       KVNO@
+     C                   Z-ADD     *ZEROS        KRNK@
+     C                   SETOFF                                       7170
+     C     KPW31         SETLL     RPW31                              71
+     C     *IN71         IFEQ      '1'
+     C                   UNLOCK    BIKPW352
+     C                   GOTO      EHDPW3
+     C                   ENDIF
+     C     RHDPW3        TAG
+     C                   READ      RPW31                                  70
+     C     *IN70         IFEQ      '1'
+     C                   UNLOCK    BIKPW352
+     C                   GOTO      EHDPW3
+     C                   ENDIF
+     C     CMPPW3        IFNE      KCMP@
+     C                   UNLOCK    BIKPW352
+     C                   GOTO      EHDPW3
+     C                   ENDIF
+     C     BRNPW3        IFNE      KBRN@
+     C                   UNLOCK    BIKPW352
+     C                   GOTO      EHDPW3
+     C                   ENDIF
+     C     YARPW3        IFNE      KYAR@
+     C                   UNLOCK    BIKPW352
+     C                   GOTO      EHDPW3
+     C                   ENDIF
+     C     CYMPW3        IFNE      KMON@
+     C                   UNLOCK    BIKPW352
+     C                   GOTO      EHDPW3
+     C                   ENDIF
+     C                   DELETE    RPW31
+     C                   GOTO      RHDPW3
+     C     EHDPW3        TAG
+     C                   ENDSR
+     C**********
+     C* DELPW4 * Display Purchase Order
+     C**********
+     C     DELPW4        BEGSR
+     C                   MOVEL     CMPPT1        KCMP@
+     C                   MOVEL     BRNPT1        KBRN@
+     C                   Z-ADD     YARPT1        KYAR@
+     C                   Z-ADD     MM            KMON@
+     C                   MOVEL     *BLANKS       KSER@
+     C                   Z-ADD     *ZEROS        KRNK@
+     C                   SETOFF                                       7170
+     C     KPW41         SETLL     RPW41                              71
+     C     *IN71         IFEQ      '1'
+     C                   UNLOCK    BIKPW452
+     C                   GOTO      EHDPW4
+     C                   ENDIF
+     C     RHDPW4        TAG
+     C                   READ      RPW41                                  70
+     C     *IN70         IFEQ      '1'
+     C                   UNLOCK    BIKPW452
+     C                   GOTO      EHDPW4
+     C                   ENDIF
+     C     CMPPW4        IFNE      KCMP@
+     C                   UNLOCK    BIKPW452
+     C                   GOTO      EHDPW4
+     C                   ENDIF
+     C     BRNPW4        IFNE      KBRN@
+     C                   UNLOCK    BIKPW452
+     C                   GOTO      EHDPW4
+     C                   ENDIF
+     C     YARPW4        IFNE      KYAR@
+     C                   UNLOCK    BIKPW452
+     C                   GOTO      EHDPW4
+     C                   ENDIF
+     C     CYMPW4        IFNE      KMON@
+     C                   UNLOCK    BIKPW452
+     C                   GOTO      EHDPW4
+     C                   ENDIF
+     C                   DELETE    RPW41
+     C                   GOTO      RHDPW4
+     C     EHDPW4        TAG
+     C                   ENDSR
+     C**********
+     C* ADDPW1 * Display Purchase Order
+     C**********
+     C     ADDPW1        BEGSR
+     C                   Z-ADD     WYAR          KYAR@
+     C                   MOVEL     WCMP          KCMP@
+     C                   MOVEL     WBRN          KBRN@
+     C                   MOVEL     *BLANKS       KITN@
+     C                   SETOFF                                       7170
+     C     KMP11         SETLL     RMP11                              71
+     C     *IN71         IFEQ      '1'
+     C                   UNLOCK    BIKMP156
+     C                   GOTO      EDXMP1
+     C                   ENDIF
+     C     RDXMP1        TAG
+     C                   READ      RMP11                                  70
+     C                   UNLOCK    BIKMP156
+     C     *IN70         IFEQ      '1'
+     C                   GOTO      EDXMP1
+     C                   ENDIF
+     C     YARMP1        IFNE      KYAR@
+     C                   GOTO      EDXMP1
+     C                   ENDIF
+     C     CMPMP1        IFNE      KCMP@
+     C                   GOTO      EDXMP1
+     C                   ENDIF
+     C     BRNMP1        IFNE      KBRN@
+     C                   GOTO      EDXMP1
+     C                   ENDIF
+     C*
+     C                   MOVEL     CMPMP1        KCMP#
+     C                   MOVEL     BRNMP1        KBRN#
+     C                   MOVEL     VNOMP1        KVNO#
+     C                   Z-ADD     YARMP1        KYTD#
+     C                   Z-ADD     WMM           KMON#
+     C                   SETOFF                                       51
+     C     KPW1          CHAIN     RPW1                               51
+     C                   MOVEL     CMPMP1        CMPPW1
+     C                   MOVEL     BRNMP1        BRNPW1
+     C                   MOVEL     VNOMP1        VNOPW1
+     C                   Z-ADD     YARMP1        YARPW1
+     C                   Z-ADD     WMM           CYMPW1
+     C                   MOVE      'A'           STSPW1
+     C                   Z-ADD     *ZEROS        RK1PW1
+     C   51              Z-ADD     QO1(WMM)      QT1PW1
+     C   51              Z-ADD     QO2(WMM)      QT2PW1
+     C   51              Z-ADD     COS(WMM)      CSTPW1
+     C  N51              ADD       QO1(WMM)      QT1PW1
+     C  N51              ADD       QO2(WMM)      QT2PW1
+     C  N51              ADD       COS(WMM)      CSTPW1
+     C*
+     C                   MOVE      *BLANKS       KITN
+     C                   MOVEL     ITNMP1        KITN
+     C                   Z-ADD     0             CVTPM1
+     C                   SETOFF                                       59
+     C     KPM151        CHAIN     RPM1                               59
+     C*
+     C                   Z-ADD     *ZEROS        WTQ1              7 0
+     C                   Z-ADD     *ZEROS        WTQ2              4 0
+     C                   Z-ADD     *ZEROS        WTCT             11 2
+     C                   Z-ADD     1             I                 2 0
+     C     I             DOWLE     WMM
+     C                   ADD       QO1(I)        WTQ1
+     C                   ADD       QO2(I)        WTQ2
+     C                   ADD       COS(I)        WTCT
+     C     WTQ2          IFGT      CVTPM1
+     C                   ADD       1             WTQ1
+     C                   SUB       CVTPM1        WTQ2
+     C                   END
+     C     I             ADD       1             I
+     C                   END
+     C   51              Z-ADD     WTQ1          TQ1PW1
+     C   51              Z-ADD     WTQ2          TQ2PW1
+     C   51              Z-ADD     WTCT          TCTPW1
+     C  N51              ADD       WTQ1          TQ1PW1
+     C  N51              ADD       WTQ2          TQ2PW1
+     C  N51              ADD       WTCT          TCTPW1
+     C                   Z-ADD     *ZEROS        RK2PW1
+     C                   Z-ADD     *ZEROS        LQ1PW1
+     C                   Z-ADD     *ZEROS        LQ2PW1
+     C                   Z-ADD     *ZEROS        LT1PW1
+     C                   Z-ADD     *ZEROS        LT2PW1
+     C                   Z-ADD     *ZEROS        LCTPW1
+     C                   Z-ADD     *ZEROS        LTCPW1
+     C*
+     C  N51              UPDATE    RPW1
+     C   51              WRITE     RPW1
+     C*
+     C                   GOTO      RDXMP1
+     C     EDXMP1        TAG
+     C                   ENDSR
+     C**********
+     C* ADDPW2 * Display Purchase Order
+     C**********
+     C     ADDPW2        BEGSR
+     C                   Z-ADD     WYAR          KYAR@
+     C                   MOVEL     WCMP          KCMP@
+     C                   MOVEL     WBRN          KBRN@
+     C                   MOVEL     *BLANKS       KITN@
+     C                   SETOFF                                       7170
+     C     KMP11         SETLL     RMP11                              71
+     C     *IN71         IFEQ      '1'
+     C                   UNLOCK    BIKMP156
+     C                   GOTO      ED#MP1
+     C                   ENDIF
+     C     RD#MP1        TAG
+     C                   READ      RMP11                                  70
+     C                   UNLOCK    BIKMP156
+     C     *IN70         IFEQ      '1'
+     C                   GOTO      ED#MP1
+     C                   ENDIF
+     C     YARMP1        IFNE      KYAR@
+     C                   GOTO      ED#MP1
+     C                   ENDIF
+     C     CMPMP1        IFNE      KCMP@
+     C                   GOTO      ED#MP1
+     C                   ENDIF
+     C     BRNMP1        IFNE      KBRN@
+     C                   GOTO      ED#MP1
+     C                   ENDIF
+     C*
+     C                   MOVEL     CMPMP1        KCMP#
+     C                   MOVEL     BRNMP1        KBRN#
+     C                   MOVEL     ITNMP1        KITN#
+     C                   Z-ADD     YARMP1        KYTD#
+     C                   Z-ADD     WMM           KMON#
+     C                   SETOFF                                       51
+     C     KPW2          CHAIN     RPW2                               51
+     C                   MOVEL     CMPMP1        CMPPW2
+     C                   MOVEL     BRNMP1        BRNPW2
+     C                   MOVEL     ITNMP1        ITNPW2
+     C                   Z-ADD     YARMP1        YARPW2
+     C                   Z-ADD     WMM           CYMPW2
+     C                   MOVE      'A'           STSPW2
+     C                   Z-ADD     *ZEROS        RK1PW2
+     C   51              Z-ADD     QO1(WMM)      QT1PW2
+     C   51              Z-ADD     QO2(WMM)      QT2PW2
+     C   51              Z-ADD     COS(WMM)      CSTPW2
+     C  N51              ADD       QO1(WMM)      QT1PW2
+     C  N51              ADD       QO2(WMM)      QT2PW2
+     C  N51              ADD       COS(WMM)      CSTPW2
+     C*
+     C                   MOVE      *BLANKS       KITN
+     C                   MOVEL     ITNMP1        KITN
+     C                   Z-ADD     0             CVTPM1
+     C                   SETOFF                                       59
+     C     KPM151        CHAIN     RPM1                               59
+     C*
+     C                   Z-ADD     *ZEROS        WTQ1              7 0
+     C                   Z-ADD     *ZEROS        WTQ2              4 0
+     C                   Z-ADD     *ZEROS        WTCT             11 2
+     C                   Z-ADD     1             I                 2 0
+     C     I             DOWLE     WMM
+     C                   ADD       QO1(I)        WTQ1
+     C                   ADD       QO2(I)        WTQ2
+     C                   ADD       COS(I)        WTCT
+     C     WTQ2          IFGT      CVTPM1
+     C                   ADD       1             WTQ1
+     C                   SUB       CVTPM1        WTQ2
+     C                   END
+     C     I             ADD       1             I
+     C                   END
+     C   51              Z-ADD     WTQ1          TQ1PW2
+     C   51              Z-ADD     WTQ2          TQ2PW2
+     C   51              Z-ADD     WTCT          TCTPW2
+     C  N51              ADD       WTQ1          TQ1PW2
+     C  N51              ADD       WTQ2          TQ2PW2
+     C  N51              ADD       WTCT          TCTPW2
+     C                   Z-ADD     *ZEROS        RK2PW2
+     C                   Z-ADD     *ZEROS        LQ1PW2
+     C                   Z-ADD     *ZEROS        LQ2PW2
+     C                   Z-ADD     *ZEROS        LT1PW2
+     C                   Z-ADD     *ZEROS        LT2PW2
+     C                   Z-ADD     *ZEROS        LCTPW2
+     C                   Z-ADD     *ZEROS        LTCPW2
+     C*
+     C  N51              UPDATE    RPW2
+     C   51              WRITE     RPW2
+     C*
+     C                   GOTO      RD#MP1
+     C     ED#MP1        TAG
+     C                   ENDSR
+     C**********
+     C* ADDPW3 * Display Purchase Order
+     C**********
+     C     ADDPW3        BEGSR
+     C                   Z-ADD     WYAR          KYAR@
+     C                   MOVEL     WCMP          KCMP@
+     C                   MOVEL     WBRN          KBRN@
+     C                   MOVEL     *BLANKS       KITN@
+     C                   SETOFF                                       7170
+     C     KMP11         SETLL     RMP11                              71
+     C     *IN71         IFEQ      '1'
+     C                   UNLOCK    BIKMP156
+     C                   GOTO      ED@MP1
+     C                   ENDIF
+     C     RD@MP1        TAG
+     C                   READ      RMP11                                  70
+     C                   UNLOCK    BIKMP156
+     C     *IN70         IFEQ      '1'
+     C                   GOTO      ED@MP1
+     C                   ENDIF
+     C     YARMP1        IFNE      KYAR@
+     C                   GOTO      ED@MP1
+     C                   ENDIF
+     C     CMPMP1        IFNE      KCMP@
+     C                   GOTO      ED@MP1
+     C                   ENDIF
+     C     BRNMP1        IFNE      KBRN@
+     C                   GOTO      ED@MP1
+     C                   ENDIF
+     C*
+     C                   MOVEL     CMPMP1        KCMP#
+     C                   MOVEL     BRNMP1        KBRN#
+     C                   MOVEL     VNOMP1        KVNO#
+     C                   MOVEL     ITNMP1        KITN#
+     C                   Z-ADD     YARMP1        KYTD#
+     C                   Z-ADD     WMM           KMON#
+     C                   SETOFF                                       51
+     C     KPW3          CHAIN     RPW3                               51
+     C                   MOVEL     CMPMP1        CMPPW3
+     C                   MOVEL     BRNMP1        BRNPW3
+     C                   MOVEL     VNOMP1        VNOPW3
+     C                   MOVEL     ITNMP1        ITNPW3
+     C                   Z-ADD     YARMP1        YARPW3
+     C                   Z-ADD     WMM           CYMPW3
+     C                   MOVE      'A'           STSPW3
+     C                   Z-ADD     *ZEROS        RK1PW3
+     C   51              Z-ADD     QO1(WMM)      QT1PW3
+     C   51              Z-ADD     QO2(WMM)      QT2PW3
+     C   51              Z-ADD     COS(WMM)      CSTPW3
+     C  N51              ADD       QO1(WMM)      QT1PW3
+     C  N51              ADD       QO2(WMM)      QT2PW3
+     C  N51              ADD       COS(WMM)      CSTPW3
+     C*
+     C                   MOVE      *BLANKS       KITN
+     C                   MOVEL     ITNMP1        KITN
+     C                   Z-ADD     0             CVTPM1
+     C                   SETOFF                                       59
+     C     KPM151        CHAIN     RPM1                               59
+     C*
+     C                   Z-ADD     *ZEROS        WTQ1              7 0
+     C                   Z-ADD     *ZEROS        WTQ2              4 0
+     C                   Z-ADD     *ZEROS        WTCT             11 2
+     C                   Z-ADD     1             I                 2 0
+     C     I             DOWLE     WMM
+     C                   ADD       QO1(I)        WTQ1
+     C                   ADD       QO2(I)        WTQ2
+     C                   ADD       COS(I)        WTCT
+     C     WTQ2          IFGT      CVTPM1
+     C                   ADD       1             WTQ1
+     C                   SUB       CVTPM1        WTQ2
+     C                   END
+     C     I             ADD       1             I
+     C                   END
+     C   51              Z-ADD     WTQ1          TQ1PW3
+     C   51              Z-ADD     WTQ2          TQ2PW3
+     C   51              Z-ADD     WTCT          TCTPW3
+     C  N51              ADD       WTQ1          TQ1PW3
+     C  N51              ADD       WTQ2          TQ2PW3
+     C  N51              ADD       WTCT          TCTPW3
+     C                   Z-ADD     *ZEROS        RK2PW3
+     C                   Z-ADD     *ZEROS        LQ1PW3
+     C                   Z-ADD     *ZEROS        LQ2PW3
+     C                   Z-ADD     *ZEROS        LT1PW3
+     C                   Z-ADD     *ZEROS        LT2PW3
+     C                   Z-ADD     *ZEROS        LCTPW3
+     C                   Z-ADD     *ZEROS        LTCPW3
+     C*
+     C  N51              UPDATE    RPW3
+     C   51              WRITE     RPW3
+     C*
+     C                   GOTO      RD@MP1
+     C     ED@MP1        TAG
+     C                   ENDSR
+     C**********
+     C* ADDPW4 * Display Purchase Order
+     C**********
+     C     ADDPW4        BEGSR
+     C                   Z-ADD     WYAR          KYAR@
+     C                   MOVEL     WCMP          KCMP@
+     C                   MOVEL     WBRN          KBRN@
+     C                   MOVEL     *BLANKS       KITN@
+     C                   SETOFF                                       7170
+     C     KMP11         SETLL     RMP11                              71
+     C     *IN71         IFEQ      '1'
+     C                   UNLOCK    BIKMP156
+     C                   GOTO      ED$MP1
+     C                   ENDIF
+     C     RD$MP1        TAG
+     C                   READ      RMP11                                  70
+     C                   UNLOCK    BIKMP156
+     C     *IN70         IFEQ      '1'
+     C                   GOTO      ED$MP1
+     C                   ENDIF
+     C     YARMP1        IFNE      KYAR@
+     C                   GOTO      ED$MP1
+     C                   ENDIF
+     C     CMPMP1        IFNE      KCMP@
+     C                   GOTO      ED$MP1
+     C                   ENDIF
+     C     BRNMP1        IFNE      KBRN@
+     C                   GOTO      ED$MP1
+     C                   ENDIF
+     C     SERMP1        IFEQ      *BLANKS
+     C                   GOTO      RD$MP1
+     C                   ENDIF
+     C*
+     C                   MOVEL     CMPMP1        KCMP#
+     C                   MOVEL     BRNMP1        KBRN#
+     C                   MOVEL     SERMP1        KSER#
+     C                   Z-ADD     YARMP1        KYTD#
+     C                   Z-ADD     WMM           KMON#
+     C                   SETOFF                                       51
+     C     KPW4          CHAIN     RPW4                               51
+     C                   MOVEL     CMPMP1        CMPPW4
+     C                   MOVEL     BRNMP1        BRNPW4
+     C                   MOVEL     SERMP1        SERPW4
+     C                   Z-ADD     YARMP1        YARPW4
+     C                   Z-ADD     WMM           CYMPW4
+     C                   MOVE      'A'           STSPW4
+     C                   Z-ADD     *ZEROS        RK1PW4
+     C   51              Z-ADD     QO1(WMM)      QT1PW4
+     C   51              Z-ADD     QO2(WMM)      QT2PW4
+     C   51              Z-ADD     COS(WMM)      CSTPW4
+     C  N51              ADD       QO1(WMM)      QT1PW4
+     C  N51              ADD       QO2(WMM)      QT2PW4
+     C  N51              ADD       COS(WMM)      CSTPW4
+     C*
+     C                   MOVE      *BLANKS       KITN
+     C                   MOVEL     ITNMP1        KITN
+     C                   Z-ADD     0             CVTPM1
+     C                   SETOFF                                       59
+     C     KPM151        CHAIN     RPM1                               59
+     C*
+     C                   Z-ADD     *ZEROS        WTQ1              7 0
+     C                   Z-ADD     *ZEROS        WTQ2              4 0
+     C                   Z-ADD     *ZEROS        WTCT             11 2
+     C                   Z-ADD     1             I                 2 0
+     C     I             DOWLE     WMM
+     C                   ADD       QO1(I)        WTQ1
+     C                   ADD       QO2(I)        WTQ2
+     C                   ADD       COS(I)        WTCT
+     C     WTQ2          IFGT      CVTPM1
+     C                   ADD       1             WTQ1
+     C                   SUB       CVTPM1        WTQ2
+     C                   END
+     C     I             ADD       1             I
+     C                   END
+     C   51              Z-ADD     WTQ1          TQ1PW4
+     C   51              Z-ADD     WTQ2          TQ2PW4
+     C   51              Z-ADD     WTCT          TCTPW4
+     C  N51              ADD       WTQ1          TQ1PW4
+     C  N51              ADD       WTQ2          TQ2PW4
+     C  N51              ADD       WTCT          TCTPW4
+     C                   Z-ADD     *ZEROS        RK2PW4
+     C                   Z-ADD     *ZEROS        LQ1PW4
+     C                   Z-ADD     *ZEROS        LQ2PW4
+     C                   Z-ADD     *ZEROS        LT1PW4
+     C                   Z-ADD     *ZEROS        LT2PW4
+     C                   Z-ADD     *ZEROS        LCTPW4
+     C                   Z-ADD     *ZEROS        LTCPW4
+     C*
+     C  N51              UPDATE    RPW4
+     C   51              WRITE     RPW4
+     C*
+     C                   GOTO      RD$MP1
+     C     ED$MP1        TAG
+     C                   ENDSR
+     C**********
+     C* RNKPW1 * Display Purchase Order
+     C**********
+     C     RNKPW1        BEGSR
+     C                   Z-ADD     *ZEROS        WRKRK1            4 0
+     C                   MOVEL     WCMP          KCMP@
+     C                   MOVEL     WBRN          KBRN@
+     C                   Z-ADD     WYAR          KYAR@
+     C                   Z-ADD     WMM           KMON@
+     C                   Z-ADD     *ZEROS        KCST@
+     C                   SETOFF                                       5170
+     C     KPW12         SETLL     RPW12                              51
+     C     *IN51         IFEQ      '1'
+     C                   UNLOCK    BIKPW153
+     C                   GOTO      ED#PW1
+     C                   ENDIF
+     C     RD#PW1        TAG
+     C                   READ      RPW12                                  70
+     C     *IN70         IFEQ      '1'
+     C                   UNLOCK    BIKPW153
+     C                   GOTO      ED#PW1
+     C                   ENDIF
+     C     CMPPW1        IFNE      KCMP@
+     C                   UNLOCK    BIKPW153
+     C                   GOTO      ED#PW1
+     C                   ENDIF
+     C     BRNPW1        IFNE      KBRN@
+     C                   UNLOCK    BIKPW153
+     C                   GOTO      ED#PW1
+     C                   ENDIF
+     C     YARPW1        IFNE      KYAR@
+     C                   UNLOCK    BIKPW153
+     C                   GOTO      ED#PW1
+     C                   ENDIF
+     C     CYMPW1        IFNE      KMON@
+     C                   UNLOCK    BIKPW153
+     C                   GOTO      ED#PW1
+     C                   ENDIF
+     C*
+     C                   EXSR      BEFPW1
+     C*
+     C                   ADD       1             WRKRK1
+     C*
+     C                   MOVEL     CMPPW1        KCMP#
+     C                   MOVEL     BRNPW1        KBRN#
+     C                   MOVEL     VNOPW1        KVNO#
+     C     YARPW1        SUB       1             KYTD#
+     C                   Z-ADD     CYMPW1        KMON#
+     C                   SETOFF                                       52
+     C     KPW1          CHAIN     RPW1                               52
+     C                   UNLOCK    BIKPW1
+     C     *IN52         IFEQ      '0'
+     C                   Z-ADD     RK1PW1        RK2WRK            4 0
+     C                   Z-ADD     QT1PW1        LQ1WRK            7 0
+     C                   Z-ADD     QT2PW1        LQ2WRK            4 0
+     C                   Z-ADD     TQ1PW1        LT1WRK            7 0
+     C                   Z-ADD     TQ2PW1        LT2WRK            4 0
+     C                   Z-ADD     CSTPW1        LCTWRK            9 2
+     C                   Z-ADD     TCTPW1        LTCWRK           11 2
+     C                   ELSE
+     C                   Z-ADD     *ZEROS        RK2WRK
+     C                   Z-ADD     *ZEROS        LQ1WRK
+     C                   Z-ADD     *ZEROS        LQ2WRK
+     C                   Z-ADD     *ZEROS        LT1WRK
+     C                   Z-ADD     *ZEROS        LT2WRK
+     C                   Z-ADD     *ZEROS        LCTWRK
+     C                   Z-ADD     *ZEROS        LTCWRK
+     C                   END
+     C*
+     C                   EXSR      AFFPW1
+     C*
+     C                   Z-ADD     WRKRK1        RK1PW1
+     C                   Z-ADD     RK2WRK        RK2PW1
+     C                   Z-ADD     LQ1WRK        LQ1PW1
+     C                   Z-ADD     LQ2WRK        LQ2PW1
+     C                   Z-ADD     LT1WRK        LT1PW1
+     C                   Z-ADD     LT2WRK        LT2PW1
+     C                   Z-ADD     LCTWRK        LCTPW1
+     C                   Z-ADD     LTCWRK        LTCPW1
+     C*
+     C                   UPDATE    RPW12
+     C*
+     C                   GOTO      RD#PW1
+     C     ED#PW1        TAG
+     C                   ENDSR
+     C**********
+     C* BEFPW1 * Display Purchase Order
+     C**********
+     C     BEFPW1        BEGSR
+     C                   MOVEL     STSPW1        PW1STS            1
+     C                   MOVEL     CMPPW1        PW1CMP            2
+     C                   MOVEL     BRNPW1        PW1BRN            2
+     C                   MOVEL     VNOPW1        PW1VNO            5
+     C                   Z-ADD     YARPW1        PW1YAR            2 0
+     C                   Z-ADD     CYMPW1        PW1CYM            2 0
+     C                   Z-ADD     RK1PW1        PW1RK1            4 0
+     C                   Z-ADD     QT1PW1        PW1QT1            7 0
+     C                   Z-ADD     QT2PW1        PW1QT2            4 0
+     C                   Z-ADD     TQ1PW1        PW1TQ1            7 0
+     C                   Z-ADD     TQ2PW1        PW1TQ2            4 0
+     C                   Z-ADD     CSTPW1        PW1CST           11 2
+     C                   Z-ADD     TCTPW1        PW1TCT           11 2
+     C                   Z-ADD     RK2PW1        PW1RK2            4 0
+     C                   Z-ADD     LQ1PW1        PW1LQ1            7 0
+     C                   Z-ADD     LQ2PW1        PW1LQ2            4 0
+     C                   Z-ADD     LT1PW1        PW1LT1            7 0
+     C                   Z-ADD     LT2PW1        PW1LT2            4 0
+     C                   Z-ADD     LCTPW1        PW1LCT            9 2
+     C                   Z-ADD     LTCPW1        PW1LTC           11 2
+     C                   ENDSR
+     C**********
+     C* AFFPW1 * Display Purchase Order
+     C**********
+     C     AFFPW1        BEGSR
+     C                   MOVEL     PW1STS        STSPW1
+     C                   MOVEL     PW1CMP        CMPPW1
+     C                   MOVEL     PW1BRN        BRNPW1
+     C                   MOVEL     PW1VNO        VNOPW1
+     C                   Z-ADD     PW1YAR        YARPW1
+     C                   Z-ADD     PW1CYM        CYMPW1
+     C                   Z-ADD     PW1RK1        RK1PW1
+     C                   Z-ADD     PW1QT1        QT1PW1
+     C                   Z-ADD     PW1QT2        QT2PW1
+     C                   Z-ADD     PW1TQ1        TQ1PW1
+     C                   Z-ADD     PW1TQ2        TQ2PW1
+     C                   Z-ADD     PW1CST        CSTPW1
+     C                   Z-ADD     PW1TCT        TCTPW1
+     C                   Z-ADD     PW1RK2        RK2PW1
+     C                   Z-ADD     PW1LQ1        LQ1PW1
+     C                   Z-ADD     PW1LQ2        LQ2PW1
+     C                   Z-ADD     PW1LT1        LT1PW1
+     C                   Z-ADD     PW1LT2        LT2PW1
+     C                   Z-ADD     PW1LCT        LCTPW1
+     C                   Z-ADD     PW1LTC        LTCPW1
+     C                   ENDSR
+     C**********
+     C* RNKPW2 * Display Purchase Order
+     C**********
+     C     RNKPW2        BEGSR
+     C                   Z-ADD     *ZEROS        WRKRK1            4 0
+     C                   MOVEL     WCMP          KCMP@
+     C                   MOVEL     WBRN          KBRN@
+     C                   Z-ADD     WYAR          KYAR@
+     C                   Z-ADD     WMM           KMON@
+     C                   Z-ADD     *ZEROS        KCST@
+     C                   SETOFF                                       5170
+     C     KPW22         SETLL     RPW22                              51
+     C     *IN51         IFEQ      '1'
+     C                   UNLOCK    BIKPW253
+     C                   GOTO      ED#PW2
+     C                   ENDIF
+     C     RD#PW2        TAG
+     C                   READ      RPW22                                  70
+     C     *IN70         IFEQ      '1'
+     C                   UNLOCK    BIKPW253
+     C                   GOTO      ED#PW2
+     C                   ENDIF
+     C     CMPPW2        IFNE      KCMP@
+     C                   UNLOCK    BIKPW253
+     C                   GOTO      ED#PW2
+     C                   ENDIF
+     C     BRNPW2        IFNE      KBRN@
+     C                   UNLOCK    BIKPW253
+     C                   GOTO      ED#PW2
+     C                   ENDIF
+     C     YARPW2        IFNE      KYAR@
+     C                   UNLOCK    BIKPW253
+     C                   GOTO      ED#PW2
+     C                   ENDIF
+     C     CYMPW2        IFNE      KMON@
+     C                   UNLOCK    BIKPW253
+     C                   GOTO      ED#PW2
+     C                   ENDIF
+     C*
+     C                   EXSR      BEFPW2
+     C*
+     C                   ADD       1             WRKRK1
+     C*
+     C                   MOVEL     CMPPW2        KCMP#
+     C                   MOVEL     BRNPW2        KBRN#
+     C                   MOVEL     ITNPW2        KITN#
+     C     YARPW2        SUB       1             KYTD#
+     C                   Z-ADD     CYMPW2        KMON#
+     C                   SETOFF                                       52
+     C     KPW2          CHAIN     RPW2                               52
+     C                   UNLOCK    BIKPW2
+     C     *IN52         IFEQ      '0'
+     C                   Z-ADD     RK1PW2        RK2WRK            4 0
+     C                   Z-ADD     QT1PW2        LQ1WRK            7 0
+     C                   Z-ADD     QT2PW2        LQ2WRK            4 0
+     C                   Z-ADD     TQ1PW2        LT1WRK            7 0
+     C                   Z-ADD     TQ2PW2        LT2WRK            4 0
+     C                   Z-ADD     CSTPW2        LCTWRK            9 2
+     C                   Z-ADD     TCTPW2        LTCWRK           11 2
+     C                   ELSE
+     C                   Z-ADD     *ZEROS        RK2WRK
+     C                   Z-ADD     *ZEROS        LQ1WRK
+     C                   Z-ADD     *ZEROS        LQ2WRK
+     C                   Z-ADD     *ZEROS        LT1WRK
+     C                   Z-ADD     *ZEROS        LT2WRK
+     C                   Z-ADD     *ZEROS        LCTWRK
+     C                   Z-ADD     *ZEROS        LTCWRK
+     C                   END
+     C*
+     C                   EXSR      AFFPW2
+     C*
+     C                   Z-ADD     WRKRK1        RK1PW2
+     C                   Z-ADD     RK2WRK        RK2PW2
+     C                   Z-ADD     LQ1WRK        LQ1PW2
+     C                   Z-ADD     LQ2WRK        LQ2PW2
+     C                   Z-ADD     LT1WRK        LT1PW2
+     C                   Z-ADD     LT2WRK        LT2PW2
+     C                   Z-ADD     LCTWRK        LCTPW2
+     C                   Z-ADD     LTCWRK        LTCPW2
+     C*
+     C                   UPDATE    RPW22
+     C*
+     C                   GOTO      RD#PW2
+     C     ED#PW2        TAG
+     C                   ENDSR
+     C**********
+     C* BEFPW2 * Display Purchase Order
+     C**********
+     C     BEFPW2        BEGSR
+     C                   MOVEL     STSPW2        PW2STS            1
+     C                   MOVEL     CMPPW2        PW2CMP            2
+     C                   MOVEL     BRNPW2        PW2BRN            2
+     C                   MOVEL     ITNPW2        PW2ITN           20
+     C                   Z-ADD     YARPW2        PW2YAR            2 0
+     C                   Z-ADD     CYMPW2        PW2CYM            2 0
+     C                   Z-ADD     RK1PW2        PW2RK1            4 0
+     C                   Z-ADD     QT1PW2        PW2QT1            7 0
+     C                   Z-ADD     QT2PW2        PW2QT2            4 0
+     C                   Z-ADD     TQ1PW2        PW2TQ1            7 0
+     C                   Z-ADD     TQ2PW2        PW2TQ2            4 0
+     C                   Z-ADD     CSTPW2        PW2CST           11 2
+     C                   Z-ADD     TCTPW2        PW2TCT           11 2
+     C                   Z-ADD     RK2PW2        PW2RK2            4 0
+     C                   Z-ADD     LQ1PW2        PW2LQ1            7 0
+     C                   Z-ADD     LQ2PW2        PW2LQ2            4 0
+     C                   Z-ADD     LT1PW2        PW2LT1            7 0
+     C                   Z-ADD     LT2PW2        PW2LT2            4 0
+     C                   Z-ADD     LCTPW2        PW2LCT            9 2
+     C                   Z-ADD     LTCPW2        PW2LTC           11 2
+     C                   ENDSR
+     C**********
+     C* AFFPW2 * Display Purchase Order
+     C**********
+     C     AFFPW2        BEGSR
+     C                   MOVEL     PW2STS        STSPW2
+     C                   MOVEL     PW2CMP        CMPPW2
+     C                   MOVEL     PW2BRN        BRNPW2
+     C                   MOVEL     PW2ITN        ITNPW2
+     C                   Z-ADD     PW2YAR        YARPW2
+     C                   Z-ADD     PW2CYM        CYMPW2
+     C                   Z-ADD     PW2RK1        RK1PW2
+     C                   Z-ADD     PW2QT1        QT1PW2
+     C                   Z-ADD     PW2QT2        QT2PW2
+     C                   Z-ADD     PW2TQ1        TQ1PW2
+     C                   Z-ADD     PW2TQ2        TQ2PW2
+     C                   Z-ADD     PW2CST        CSTPW2
+     C                   Z-ADD     PW2TCT        TCTPW2
+     C                   Z-ADD     PW2RK2        RK2PW2
+     C                   Z-ADD     PW2LQ1        LQ1PW2
+     C                   Z-ADD     PW2LQ2        LQ2PW2
+     C                   Z-ADD     PW2LT1        LT1PW2
+     C                   Z-ADD     PW2LT2        LT2PW2
+     C                   Z-ADD     PW2LCT        LCTPW2
+     C                   Z-ADD     PW2LTC        LTCPW2
+     C                   ENDSR
+     C**********
+     C* RNKPW3 * Display Purchase Order
+     C**********
+     C     RNKPW3        BEGSR
+     C                   MOVEL     WCMP          KCMP@
+     C                   MOVEL     WBRN          KBRN@
+     C                   Z-ADD     WYAR          KYAR@
+     C                   Z-ADD     WMM           KMON@
+     C                   MOVEL     *BLANKS       KVNO@
+     C                   Z-ADD     *ZEROS        KCST@
+     C                   SETOFF                                       5170
+     C     KPW32         SETLL     RPW32                              51
+     C     *IN51         IFEQ      '1'
+     C                   UNLOCK    BIKPW353
+     C                   GOTO      ED#PW3
+     C                   ENDIF
+     C     RD#PW3        TAG
+     C                   READ      RPW32                                  70
+     C     *IN70         IFEQ      '1'
+     C                   UNLOCK    BIKPW353
+     C                   GOTO      ED#PW3
+     C                   ENDIF
+     C     CMPPW3        IFNE      KCMP@
+     C                   UNLOCK    BIKPW353
+     C                   GOTO      ED#PW3
+     C                   ENDIF
+     C     BRNPW3        IFNE      KBRN@
+     C                   UNLOCK    BIKPW353
+     C                   GOTO      ED#PW3
+     C                   ENDIF
+     C     YARPW3        IFNE      KYAR@
+     C                   UNLOCK    BIKPW353
+     C                   GOTO      ED#PW3
+     C                   ENDIF
+     C     CYMPW3        IFNE      KMON@
+     C                   UNLOCK    BIKPW353
+     C                   GOTO      ED#PW3
+     C                   ENDIF
+     C*
+     C                   EXSR      BEFPW3
+     C*
+     C     VNOPW3        IFNE      VNORAK
+     C                   MOVEL     VNOPW3        VNORAK            5
+     C                   Z-ADD     *ZEROS        WRKRK1            4 0
+     C                   END
+     C*
+     C                   ADD       1             WRKRK1
+     C*
+     C                   MOVEL     CMPPW3        KCMP#
+     C                   MOVEL     BRNPW3        KBRN#
+     C                   MOVEL     VNOPW3        KVNO#
+     C                   MOVEL     ITNPW3        KITN#
+     C     YARPW3        SUB       1             KYTD#
+     C                   Z-ADD     CYMPW3        KMON#
+     C                   SETOFF                                       52
+     C     KPW3          CHAIN     RPW3                               52
+     C                   UNLOCK    BIKPW3
+     C     *IN52         IFEQ      '0'
+     C                   Z-ADD     RK1PW3        RK2WRK            4 0
+     C                   Z-ADD     QT1PW3        LQ1WRK            7 0
+     C                   Z-ADD     QT2PW3        LQ2WRK            4 0
+     C                   Z-ADD     TQ1PW3        LT1WRK            7 0
+     C                   Z-ADD     TQ2PW3        LT2WRK            4 0
+     C                   Z-ADD     CSTPW3        LCTWRK            9 2
+     C                   Z-ADD     TCTPW3        LTCWRK           11 2
+     C                   ELSE
+     C                   Z-ADD     *ZEROS        RK2WRK
+     C                   Z-ADD     *ZEROS        LQ1WRK
+     C                   Z-ADD     *ZEROS        LQ2WRK
+     C                   Z-ADD     *ZEROS        LT1WRK
+     C                   Z-ADD     *ZEROS        LT2WRK
+     C                   Z-ADD     *ZEROS        LCTWRK
+     C                   Z-ADD     *ZEROS        LTCWRK
+     C                   END
+     C*
+     C                   EXSR      AFFPW3
+     C*
+     C                   Z-ADD     WRKRK1        RK1PW3
+     C                   Z-ADD     RK2WRK        RK2PW3
+     C                   Z-ADD     LQ1WRK        LQ1PW3
+     C                   Z-ADD     LQ2WRK        LQ2PW3
+     C                   Z-ADD     LT1WRK        LT1PW3
+     C                   Z-ADD     LT2WRK        LT2PW3
+     C                   Z-ADD     LCTWRK        LCTPW3
+     C                   Z-ADD     LTCWRK        LTCPW3
+     C*
+     C                   UPDATE    RPW32
+     C*
+     C                   GOTO      RD#PW3
+     C     ED#PW3        TAG
+     C                   ENDSR
+     C**********
+     C* BEFPW3 * Display Purchase Order
+     C**********
+     C     BEFPW3        BEGSR
+     C                   MOVEL     STSPW3        PW3STS            1
+     C                   MOVEL     CMPPW3        PW3CMP            2
+     C                   MOVEL     BRNPW3        PW3BRN            2
+     C                   MOVEL     VNOPW3        PW3VNO            5
+     C                   MOVEL     ITNPW3        PW3ITN           20
+     C                   Z-ADD     YARPW3        PW3YAR            2 0
+     C                   Z-ADD     CYMPW3        PW3CYM            2 0
+     C                   Z-ADD     RK1PW3        PW3RK1            4 0
+     C                   Z-ADD     QT1PW3        PW3QT1            7 0
+     C                   Z-ADD     QT2PW3        PW3QT2            4 0
+     C                   Z-ADD     TQ1PW3        PW3TQ1            7 0
+     C                   Z-ADD     TQ2PW3        PW3TQ2            4 0
+     C                   Z-ADD     CSTPW3        PW3CST           11 2
+     C                   Z-ADD     TCTPW3        PW3TCT           11 2
+     C                   Z-ADD     RK2PW3        PW3RK2            4 0
+     C                   Z-ADD     LQ1PW3        PW3LQ1            7 0
+     C                   Z-ADD     LQ2PW3        PW3LQ2            4 0
+     C                   Z-ADD     LT1PW3        PW3LT1            7 0
+     C                   Z-ADD     LT2PW3        PW3LT2            4 0
+     C                   Z-ADD     LCTPW3        PW3LCT            9 2
+     C                   Z-ADD     LTCPW3        PW3LTC           11 2
+     C                   ENDSR
+     C**********
+     C* AFFPW3 * Display Purchase Order
+     C**********
+     C     AFFPW3        BEGSR
+     C                   MOVEL     PW3STS        STSPW3
+     C                   MOVEL     PW3CMP        CMPPW3
+     C                   MOVEL     PW3BRN        BRNPW3
+     C                   MOVEL     PW3VNO        VNOPW3
+     C                   MOVEL     PW3ITN        ITNPW3
+     C                   Z-ADD     PW3YAR        YARPW3
+     C                   Z-ADD     PW3CYM        CYMPW3
+     C                   Z-ADD     PW3RK1        RK1PW3
+     C                   Z-ADD     PW3QT1        QT1PW3
+     C                   Z-ADD     PW3QT2        QT2PW3
+     C                   Z-ADD     PW3TQ1        TQ1PW3
+     C                   Z-ADD     PW3TQ2        TQ2PW3
+     C                   Z-ADD     PW3CST        CSTPW3
+     C                   Z-ADD     PW3TCT        TCTPW3
+     C                   Z-ADD     PW3RK2        RK2PW3
+     C                   Z-ADD     PW3LQ1        LQ1PW3
+     C                   Z-ADD     PW3LQ2        LQ2PW3
+     C                   Z-ADD     PW3LT1        LT1PW3
+     C                   Z-ADD     PW3LT2        LT2PW3
+     C                   Z-ADD     PW3LCT        LCTPW3
+     C                   Z-ADD     PW3LTC        LTCPW3
+     C                   ENDSR
+     C**********
+     C* RNKPW4 * Display Purchase Order
+     C**********
+     C     RNKPW4        BEGSR
+     C                   Z-ADD     *ZEROS        WRKRK1            4 0
+     C                   MOVEL     WCMP          KCMP@
+     C                   MOVEL     WBRN          KBRN@
+     C                   Z-ADD     WYAR          KYAR@
+     C                   Z-ADD     WMM           KMON@
+     C                   Z-ADD     *ZEROS        KCST@
+     C                   SETOFF                                       5170
+     C     KPW42         SETLL     RPW42                              51
+     C     *IN51         IFEQ      '1'
+     C                   UNLOCK    BIKPW453
+     C                   GOTO      ED#PW4
+     C                   ENDIF
+     C     RD#PW4        TAG
+     C                   READ      RPW42                                  70
+     C     *IN70         IFEQ      '1'
+     C                   UNLOCK    BIKPW453
+     C                   GOTO      ED#PW4
+     C                   ENDIF
+     C     CMPPW4        IFNE      KCMP@
+     C                   UNLOCK    BIKPW453
+     C                   GOTO      ED#PW4
+     C                   ENDIF
+     C     BRNPW4        IFNE      KBRN@
+     C                   UNLOCK    BIKPW453
+     C                   GOTO      ED#PW4
+     C                   ENDIF
+     C     YARPW4        IFNE      KYAR@
+     C                   UNLOCK    BIKPW453
+     C                   GOTO      ED#PW4
+     C                   ENDIF
+     C     CYMPW4        IFNE      KMON@
+     C                   UNLOCK    BIKPW453
+     C                   GOTO      ED#PW4
+     C                   ENDIF
+     C*
+     C                   EXSR      BEFPW4
+     C*
+     C                   ADD       1             WRKRK1
+     C*
+     C                   MOVEL     CMPPW4        KCMP#
+     C                   MOVEL     BRNPW4        KBRN#
+     C                   MOVEL     SERPW4        KSER#
+     C     YARPW4        SUB       1             KYTD#
+     C                   Z-ADD     CYMPW4        KMON#
+     C                   SETOFF                                       52
+     C     KPW4          CHAIN     RPW4                               52
+     C                   UNLOCK    BIKPW4
+     C     *IN52         IFEQ      '0'
+     C                   Z-ADD     RK1PW4        RK2WRK            4 0
+     C                   Z-ADD     QT1PW4        LQ1WRK            7 0
+     C                   Z-ADD     QT2PW4        LQ2WRK            4 0
+     C                   Z-ADD     TQ1PW4        LT1WRK            7 0
+     C                   Z-ADD     TQ2PW4        LT2WRK            4 0
+     C                   Z-ADD     CSTPW4        LCTWRK            9 2
+     C                   Z-ADD     TCTPW4        LTCWRK           11 2
+     C                   ELSE
+     C                   Z-ADD     *ZEROS        RK2WRK
+     C                   Z-ADD     *ZEROS        LQ1WRK
+     C                   Z-ADD     *ZEROS        LQ2WRK
+     C                   Z-ADD     *ZEROS        LT1WRK
+     C                   Z-ADD     *ZEROS        LT2WRK
+     C                   Z-ADD     *ZEROS        LCTWRK
+     C                   Z-ADD     *ZEROS        LTCWRK
+     C                   END
+     C*
+     C                   EXSR      AFFPW4
+     C*
+     C                   Z-ADD     WRKRK1        RK1PW4
+     C                   Z-ADD     RK2WRK        RK2PW4
+     C                   Z-ADD     LQ1WRK        LQ1PW4
+     C                   Z-ADD     LQ2WRK        LQ2PW4
+     C                   Z-ADD     LT1WRK        LT1PW4
+     C                   Z-ADD     LT2WRK        LT2PW4
+     C                   Z-ADD     LCTWRK        LCTPW4
+     C                   Z-ADD     LTCWRK        LTCPW4
+     C*
+     C                   UPDATE    RPW42
+     C*
+     C                   GOTO      RD#PW4
+     C     ED#PW4        TAG
+     C                   ENDSR
+     C**********
+     C* BEFPW4 * Display Purchase Order
+     C**********
+     C     BEFPW4        BEGSR
+     C                   MOVEL     STSPW4        PW4STS            1
+     C                   MOVEL     CMPPW4        PW4CMP            2
+     C                   MOVEL     BRNPW4        PW4BRN            2
+     C                   MOVEL     SERPW4        PW4SER           20
+     C                   Z-ADD     YARPW4        PW4YAR            2 0
+     C                   Z-ADD     CYMPW4        PW4CYM            2 0
+     C                   Z-ADD     RK1PW4        PW4RK1            4 0
+     C                   Z-ADD     QT1PW4        PW4QT1            7 0
+     C                   Z-ADD     QT2PW4        PW4QT2            4 0
+     C                   Z-ADD     TQ1PW4        PW4TQ1            7 0
+     C                   Z-ADD     TQ2PW4        PW4TQ2            4 0
+     C                   Z-ADD     CSTPW4        PW4CST           11 2
+     C                   Z-ADD     TCTPW4        PW4TCT           11 2
+     C                   Z-ADD     RK2PW4        PW4RK2            4 0
+     C                   Z-ADD     LQ1PW4        PW4LQ1            7 0
+     C                   Z-ADD     LQ2PW4        PW4LQ2            4 0
+     C                   Z-ADD     LT1PW4        PW4LT1            7 0
+     C                   Z-ADD     LT2PW4        PW4LT2            4 0
+     C                   Z-ADD     LCTPW4        PW4LCT            9 2
+     C                   Z-ADD     LTCPW4        PW4LTC           11 2
+     C                   ENDSR
+     C**********
+     C* AFFPW4 * Display Purchase Order
+     C**********
+     C     AFFPW4        BEGSR
+     C                   MOVEL     PW4STS        STSPW4
+     C                   MOVEL     PW4CMP        CMPPW4
+     C                   MOVEL     PW4BRN        BRNPW4
+     C                   MOVEL     PW4SER        SERPW4
+     C                   Z-ADD     PW4YAR        YARPW4
+     C                   Z-ADD     PW4CYM        CYMPW4
+     C                   Z-ADD     PW4RK1        RK1PW4
+     C                   Z-ADD     PW4QT1        QT1PW4
+     C                   Z-ADD     PW4QT2        QT2PW4
+     C                   Z-ADD     PW4TQ1        TQ1PW4
+     C                   Z-ADD     PW4TQ2        TQ2PW4
+     C                   Z-ADD     PW4CST        CSTPW4
+     C                   Z-ADD     PW4TCT        TCTPW4
+     C                   Z-ADD     PW4RK2        RK2PW4
+     C                   Z-ADD     PW4LQ1        LQ1PW4
+     C                   Z-ADD     PW4LQ2        LQ2PW4
+     C                   Z-ADD     PW4LT1        LT1PW4
+     C                   Z-ADD     PW4LT2        LT2PW4
+     C                   Z-ADD     PW4LCT        LCTPW4
+     C                   Z-ADD     PW4LTC        LTCPW4
+     C                   ENDSR

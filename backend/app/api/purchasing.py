@@ -12223,9 +12223,11 @@ def _rebuild_app110c_summaries_and_rankings(
                 COALESCE(v."AMPVM1", mp."AMPMP3", '') AS amp,
                 COALESCE(NULLIF(mp."QR1MP3", 0), mp."QT1MP3", 0) AS qty1,
                 COALESCE(NULLIF(mp."QR2MP3", 0), mp."QT2MP3", 0) AS qty2,
-                COALESCE(mp."AT1MP3", 0) + COALESCE(mp."AT2MP3", 0) AS cost_amt
+                COALESCE(mp."AT1MP3", 0) + COALESCE(mp."AT2MP3", 0) AS cost_amt,
+                COALESCE(pm."CVTPM1", 0) AS cvtpm1
             FROM iszdta."BIKMP3" mp
             LEFT JOIN iszdta."BIKVM1" v ON TRIM(mp."VNOMP3") = TRIM(v."VNOVM1")
+            LEFT JOIN iszdta."BIKPM1" pm ON TRIM(mp."PRDMP3") = TRIM(pm."ITNPM1")
             WHERE mp."YARMP3" = :yar
               AND SUBSTRING(LPAD(CAST(mp."DODMP3" AS TEXT), 6, '0'), 3, 2) = :mm_str
               AND COALESCE(TRIM(mp."STSMP3"), '') NOT IN ('I', 'C')
@@ -12243,6 +12245,10 @@ def _rebuild_app110c_summaries_and_rankings(
             dcd = r["dcd"] or ""
             qty1 = float(r["qty1"] or 0)
             qty2 = float(r["qty2"] or 0)
+            cvtpm1 = float(r["cvtpm1"] or 0)
+            if cvtpm1 > 0 and qty2 > cvtpm1:
+                qty1 += int(qty2 // cvtpm1)
+                qty2 = qty2 % cvtpm1
             cost_amt = float(r["cost_amt"] or 0)
             is_return = dcd.startswith("25")
             q1_v = 0.0 if is_return else qty1
@@ -12376,13 +12382,13 @@ def _rebuild_app110c_summaries_and_rankings(
                 })
 
     # Clean up any BIKMP1 / BIKMP4 rows where all 12 months are 0
-    zero_check_mp1 = " AND ".join([f'COALESCE("C{i:02d}MP1", 0) = 0 AND COALESCE("Q{i:02d}MP1", 0) = 0 AND COALESCE("T{i:02d}MP1", 0) = 0' for i in range(1, 13)])
+    zero_check_mp1 = " AND ".join([f'COALESCE("C{i:02d}MP1", 0) = 0 AND COALESCE("Q{i:02d}MP1", 0) = 0 AND COALESCE("R{i:02d}MP1", 0) = 0 AND COALESCE("T{i:02d}MP1", 0) = 0' for i in range(1, 13)])
     db.execute(text(f'DELETE FROM iszdta."BIKMP1" WHERE "YARMP1" = :yar AND {zero_check_mp1}'), {"yar": yar})
 
-    zero_check_mp4 = " AND ".join([f'COALESCE("C{i:02d}MP4", 0) = 0 AND COALESCE("Q{i:02d}MP4", 0) = 0 AND COALESCE("T{i:02d}MP4", 0) = 0' for i in range(1, 13)])
+    zero_check_mp4 = " AND ".join([f'COALESCE("C{i:02d}MP4", 0) = 0 AND COALESCE("Q{i:02d}MP4", 0) = 0 AND COALESCE("R{i:02d}MP4", 0) = 0 AND COALESCE("T{i:02d}MP4", 0) = 0' for i in range(1, 13)])
     db.execute(text(f'DELETE FROM iszdta."BIKMP4" WHERE "YARMP4" = :yar AND {zero_check_mp4}'), {"yar": yar})
 
-    # 4. Recompute BIKPW1 - BIKPW4 for target_months (APP111-APP118)
+    # 4. Recompute BIKPW1 - BIKPW4 for target_months (APP110 ADDPW1-ADDPW4 & RNKPW1-RNKPW4)
     sorted_months = sorted(set(m for m in target_months if 1 <= m <= 12))
     for m in sorted_months:
         for pw_idx in range(1, 5):
@@ -12391,16 +12397,28 @@ def _rebuild_app110c_summaries_and_rankings(
                 WHERE "YARPW{pw_idx}" = :yar AND "CYMPW{pw_idx}" = :m
             """), {"yar": yar, "m": m})
 
-        # Cumulative YTD range from Month 1 up to month m (APP111-APP118)
-        ytd_months = list(range(1, m + 1))
-        tq1_expr = " + ".join([f'(COALESCE("Q{x:02d}MP1", 0) - COALESCE("R{x:02d}MP1", 0))' for x in ytd_months])
-        tq2_expr = " + ".join([f'(COALESCE("Q{x+12:02d}MP1", 0) - COALESCE("R{x+12:02d}MP1", 0))' for x in ytd_months])
-        tct_expr = " + ".join([f'(COALESCE("C{x:02d}MP1", 0) - COALESCE("T{x:02d}MP1", 0))' for x in ytd_months])
-        mq1_expr = f'(COALESCE("Q{m:02d}MP1", 0) - COALESCE("R{m:02d}MP1", 0))'
-        mq2_expr = f'(COALESCE("Q{m+12:02d}MP1", 0) - COALESCE("R{m+12:02d}MP1", 0))'
-        mct_expr = f'(COALESCE("C{m:02d}MP1", 0) - COALESCE("T{m:02d}MP1", 0))'
+        has_activity = db.execute(text(f"""
+            SELECT 1 FROM iszdta."BIKMP1"
+            WHERE "YARMP1" = :yar
+              AND (COALESCE("Q{m:02d}MP1", 0) != 0 OR COALESCE("Q{m+12:02d}MP1", 0) != 0
+                   OR COALESCE("C{m:02d}MP1", 0) != 0 OR COALESCE("R{m:02d}MP1", 0) != 0
+                   OR COALESCE("T{m:02d}MP1", 0) != 0)
+            LIMIT 1
+        """), {"yar": yar}).scalar()
+        if not has_activity:
+            continue
 
-        # APP111 + APP114: BIKPW1 (Vendor Ranking)
+        # Cumulative YTD range from Month 1 up to month m using QO1/QO2/COS (APP110 ADDPW1-4)
+        ytd_months = list(range(1, m + 1))
+        tq1_expr = " + ".join([f'COALESCE("Q{x:02d}MP1", 0)' for x in ytd_months])
+        tq2_expr = " + ".join([f'COALESCE("Q{x+12:02d}MP1", 0)' for x in ytd_months])
+        tct_expr = " + ".join([f'COALESCE("C{x:02d}MP1", 0)' for x in ytd_months])
+        mq1_expr = f'COALESCE("Q{m:02d}MP1", 0)'
+        mq2_expr = f'COALESCE("Q{m+12:02d}MP1", 0)'
+        mct_expr = f'COALESCE("C{m:02d}MP1", 0)'
+        prev_yar = yar - 1
+
+        # APP110 ADDPW1 + RNKPW1: BIKPW1 (Vendor Ranking)
         db.execute(text(f"""
             INSERT INTO iszdta."BIKPW1" (
                 "STSPW1", "CMPPW1", "BRNPW1", "VNOPW1", "YARPW1", "CYMPW1",
@@ -12408,10 +12426,11 @@ def _rebuild_app110c_summaries_and_rankings(
                 "RK2PW1", "LQ1PW1", "LQ2PW1", "LT1PW1", "LT2PW1", "LCTPW1", "LTCPW1"
             )
             SELECT
-                'A', cmp, brn, vno, :yar, :m,
-                ROW_NUMBER() OVER (PARTITION BY cmp, brn ORDER BY cst DESC, tct DESC, vno ASC),
-                qt1, qt2, tq1, tq2, cst, tct,
-                0, 0, 0, 0, 0, 0, 0
+                'A', sub.cmp, sub.brn, sub.vno, :yar, :m,
+                ROW_NUMBER() OVER (PARTITION BY sub.cmp, sub.brn ORDER BY sub.cst DESC, sub.tct DESC, sub.vno ASC),
+                sub.qt1, sub.qt2, sub.tq1, sub.tq2, sub.cst, sub.tct,
+                COALESCE(prev."RK1PW1", 0), COALESCE(prev."QT1PW1", 0), COALESCE(prev."QT2PW1", 0),
+                COALESCE(prev."TQ1PW1", 0), COALESCE(prev."TQ2PW1", 0), COALESCE(prev."CSTPW1", 0), COALESCE(prev."TCTPW1", 0)
             FROM (
                 SELECT
                     TRIM("CMPMP1") AS cmp,
@@ -12428,9 +12447,12 @@ def _rebuild_app110c_summaries_and_rankings(
                 GROUP BY TRIM("CMPMP1"), TRIM("BRNMP1"), TRIM("VNOMP1")
                 HAVING SUM({tct_expr}) != 0 OR SUM({mct_expr}) != 0 OR SUM({tq1_expr}) != 0
             ) sub
-        """), {"yar": yar, "m": m})
+            LEFT JOIN iszdta."BIKPW1" prev
+              ON TRIM(prev."CMPPW1") = sub.cmp AND TRIM(prev."BRNPW1") = sub.brn
+             AND TRIM(prev."VNOPW1") = sub.vno AND prev."YARPW1" = :prev_yar AND prev."CYMPW1" = :m
+        """), {"yar": yar, "prev_yar": prev_yar, "m": m})
 
-        # APP112 + APP115: BIKPW2 (Product Ranking)
+        # APP110 ADDPW2 + RNKPW2: BIKPW2 (Product Ranking)
         db.execute(text(f"""
             INSERT INTO iszdta."BIKPW2" (
                 "STSPW2", "CMPPW2", "BRNPW2", "ITNPW2", "YARPW2", "CYMPW2",
@@ -12438,10 +12460,11 @@ def _rebuild_app110c_summaries_and_rankings(
                 "RK2PW2", "LQ1PW2", "LQ2PW2", "LT1PW2", "LT2PW2", "LCTPW2", "LTCPW2"
             )
             SELECT
-                'A', cmp, brn, itn, :yar, :m,
-                ROW_NUMBER() OVER (PARTITION BY cmp, brn ORDER BY cst DESC, tct DESC, itn ASC),
-                qt1, qt2, tq1, tq2, cst, tct,
-                0, 0, 0, 0, 0, 0, 0
+                'A', sub.cmp, sub.brn, sub.itn, :yar, :m,
+                ROW_NUMBER() OVER (PARTITION BY sub.cmp, sub.brn ORDER BY sub.cst DESC, sub.tct DESC, sub.itn ASC),
+                sub.qt1, sub.qt2, sub.tq1, sub.tq2, sub.cst, sub.tct,
+                COALESCE(prev."RK1PW2", 0), COALESCE(prev."QT1PW2", 0), COALESCE(prev."QT2PW2", 0),
+                COALESCE(prev."TQ1PW2", 0), COALESCE(prev."TQ2PW2", 0), COALESCE(prev."CSTPW2", 0), COALESCE(prev."TCTPW2", 0)
             FROM (
                 SELECT
                     TRIM("CMPMP1") AS cmp,
@@ -12458,9 +12481,12 @@ def _rebuild_app110c_summaries_and_rankings(
                 GROUP BY TRIM("CMPMP1"), TRIM("BRNMP1"), TRIM("ITNMP1")
                 HAVING SUM({tct_expr}) != 0 OR SUM({mct_expr}) != 0 OR SUM({tq1_expr}) != 0
             ) sub
-        """), {"yar": yar, "m": m})
+            LEFT JOIN iszdta."BIKPW2" prev
+              ON TRIM(prev."CMPPW2") = sub.cmp AND TRIM(prev."BRNPW2") = sub.brn
+             AND TRIM(prev."ITNPW2") = sub.itn AND prev."YARPW2" = :prev_yar AND prev."CYMPW2" = :m
+        """), {"yar": yar, "prev_yar": prev_yar, "m": m})
 
-        # APP113 + APP116: BIKPW3 (Vendor + Product Ranking)
+        # APP110 ADDPW3 + RNKPW3: BIKPW3 (Vendor + Product Ranking)
         db.execute(text(f"""
             INSERT INTO iszdta."BIKPW3" (
                 "STSPW3", "CMPPW3", "BRNPW3", "VNOPW3", "ITNPW3", "YARPW3", "CYMPW3",
@@ -12468,10 +12494,11 @@ def _rebuild_app110c_summaries_and_rankings(
                 "RK2PW3", "LQ1PW3", "LQ2PW3", "LT1PW3", "LT2PW3", "LCTPW3", "LTCPW3"
             )
             SELECT
-                'A', cmp, brn, vno, itn, :yar, :m,
-                ROW_NUMBER() OVER (PARTITION BY cmp, brn, vno ORDER BY cst DESC, tct DESC, itn ASC),
-                qt1, qt2, tq1, tq2, cst, tct,
-                0, 0, 0, 0, 0, 0, 0
+                'A', sub.cmp, sub.brn, sub.vno, sub.itn, :yar, :m,
+                ROW_NUMBER() OVER (PARTITION BY sub.cmp, sub.brn, sub.vno ORDER BY sub.cst DESC, sub.tct DESC, sub.itn ASC),
+                sub.qt1, sub.qt2, sub.tq1, sub.tq2, sub.cst, sub.tct,
+                COALESCE(prev."RK1PW3", 0), COALESCE(prev."QT1PW3", 0), COALESCE(prev."QT2PW3", 0),
+                COALESCE(prev."TQ1PW3", 0), COALESCE(prev."TQ2PW3", 0), COALESCE(prev."CSTPW3", 0), COALESCE(prev."TCTPW3", 0)
             FROM (
                 SELECT
                     TRIM("CMPMP1") AS cmp,
@@ -12489,9 +12516,13 @@ def _rebuild_app110c_summaries_and_rankings(
                 GROUP BY TRIM("CMPMP1"), TRIM("BRNMP1"), TRIM("VNOMP1"), TRIM("ITNMP1")
                 HAVING SUM({tct_expr}) != 0 OR SUM({mct_expr}) != 0 OR SUM({tq1_expr}) != 0
             ) sub
-        """), {"yar": yar, "m": m})
+            LEFT JOIN iszdta."BIKPW3" prev
+              ON TRIM(prev."CMPPW3") = sub.cmp AND TRIM(prev."BRNPW3") = sub.brn
+             AND TRIM(prev."VNOPW3") = sub.vno AND TRIM(prev."ITNPW3") = sub.itn
+             AND prev."YARPW3" = :prev_yar AND prev."CYMPW3" = :m
+        """), {"yar": yar, "prev_yar": prev_yar, "m": m})
 
-        # APP117 + APP118: BIKPW4 (Chassis / Serial Ranking)
+        # APP110 ADDPW4 + RNKPW4: BIKPW4 (Chassis / Serial Ranking; skip blank SERMP1)
         db.execute(text(f"""
             INSERT INTO iszdta."BIKPW4" (
                 "STSPW4", "CMPPW4", "BRNPW4", "SERPW4", "YARPW4", "CYMPW4",
@@ -12499,15 +12530,16 @@ def _rebuild_app110c_summaries_and_rankings(
                 "RK2PW4", "LQ1PW4", "LQ2PW4", "LT1PW4", "LT2PW4", "LCTPW4", "LTCPW4"
             )
             SELECT
-                'A', cmp, brn, ser, :yar, :m,
-                ROW_NUMBER() OVER (PARTITION BY cmp, brn ORDER BY cst DESC, tct DESC, ser ASC),
-                qt1, qt2, tq1, tq2, cst, tct,
-                0, 0, 0, 0, 0, 0, 0
+                'A', sub.cmp, sub.brn, sub.ser, :yar, :m,
+                ROW_NUMBER() OVER (PARTITION BY sub.cmp, sub.brn ORDER BY sub.cst DESC, sub.tct DESC, sub.ser ASC),
+                sub.qt1, sub.qt2, sub.tq1, sub.tq2, sub.cst, sub.tct,
+                COALESCE(prev."RK1PW4", 0), COALESCE(prev."QT1PW4", 0), COALESCE(prev."QT2PW4", 0),
+                COALESCE(prev."TQ1PW4", 0), COALESCE(prev."TQ2PW4", 0), COALESCE(prev."CSTPW4", 0), COALESCE(prev."TCTPW4", 0)
             FROM (
                 SELECT
                     TRIM("CMPMP1") AS cmp,
                     TRIM("BRNMP1") AS brn,
-                    COALESCE(TRIM("SERMP1"), '') AS ser,
+                    TRIM("SERMP1") AS ser,
                     SUM({mq1_expr}) AS qt1,
                     SUM({mq2_expr}) AS qt2,
                     SUM({tq1_expr}) AS tq1,
@@ -12516,10 +12548,14 @@ def _rebuild_app110c_summaries_and_rankings(
                     SUM({tct_expr}) AS tct
                 FROM iszdta."BIKMP1"
                 WHERE "YARMP1" = :yar
-                GROUP BY TRIM("CMPMP1"), TRIM("BRNMP1"), COALESCE(TRIM("SERMP1"), '')
+                  AND TRIM(COALESCE("SERMP1", '')) != ''
+                GROUP BY TRIM("CMPMP1"), TRIM("BRNMP1"), TRIM("SERMP1")
                 HAVING SUM({tct_expr}) != 0 OR SUM({mct_expr}) != 0 OR SUM({tq1_expr}) != 0
             ) sub
-        """), {"yar": yar, "m": m})
+            LEFT JOIN iszdta."BIKPW4" prev
+              ON TRIM(prev."CMPPW4") = sub.cmp AND TRIM(prev."BRNPW4") = sub.brn
+             AND TRIM(prev."SERPW4") = sub.ser AND prev."YARPW4" = :prev_yar AND prev."CYMPW4" = :m
+        """), {"yar": yar, "prev_yar": prev_yar, "m": m})
 
 
 @router.post("/app110c/process")
@@ -12581,11 +12617,7 @@ def process_app110c_batch(req: APP110CProcessRequest, db: Session = Depends(get_
         base_conds.append('pt."DODPT1" <= :cutoff')
         params["cutoff"] = req.cutoff_date
 
-    # Step 1 of APP110C: CALL PGM(APP11A) resets CNVPT1 = ' ' for DODPT1 260100..999999 when running full batch
-    if not req.selected_keys or len(req.selected_keys) == 0:
-        base_where = " AND ".join(base_conds)
-        db.execute(text(f'UPDATE iszdta."BIKPT1" pt SET "CNVPT1" = \'\' WHERE {base_where}'), params)
-
+    # APP110C calls APP110 only (APP11A is commented out) — process pending active BIKPT1 records
     conditions = base_conds + [
         "(pt.\"CNVPT1\" IS NULL OR TRIM(pt.\"CNVPT1\") = '' OR pt.\"CNVPT1\" != 'P')"
     ]
@@ -12618,7 +12650,9 @@ def process_app110c_batch(req: APP110CProcessRequest, db: Session = Depends(get_
 
     processed_count = 0
     total_amount = 0.0
-    affected_months = set([10, 11])
+    affected_months: set[int] = set()
+    if req.month and 1 <= req.month <= 12:
+        affected_months.add(req.month)
     target_yar = int(req.fiscal_year or 26)
 
     sql_insert_mp3 = text("""
@@ -12774,8 +12808,9 @@ def process_app110c_batch(req: APP110CProcessRequest, db: Session = Depends(get_
         processed_count += 1
 
     # 3. Rebuild monthly accumulations (BIKMP1, BIKMP4, BIKMP2) and rankings (BIKPW1-BIKPW4)
-    rebuild_months = [m for m in sorted(affected_months) if m >= 2] or [10, 11]
-    _rebuild_app110c_summaries_and_rankings(db, yar=target_yar, target_months=rebuild_months)
+    rebuild_months = [m for m in sorted(affected_months) if 1 <= m <= 12]
+    if rebuild_months:
+        _rebuild_app110c_summaries_and_rankings(db, yar=target_yar, target_months=rebuild_months)
 
     db.commit()
 

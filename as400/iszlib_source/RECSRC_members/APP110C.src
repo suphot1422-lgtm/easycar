@@ -9,15 +9,15 @@
                       GOTO      FINAL
                       ENDDO
         /* */
-            CHGVAR    VAR(&STS) VALUE('0')
-            OVRDBF    FILE(BIKPT1) SHARE(*YES)
-            OPNQRYF   FILE((BIKPT1)) OPTION(*ALL) QRYSLT('DODPT1 +
-                          *GE ' || '260100' || ' *AND DODPT1 *LE ' || +
-                          '999999') KEYFLD(*FILE)
-            CALL      PGM(APP11A)
-            MONMSG    MSGID(CPF0000)
-                      CLOF    OPNID(BIKPT1)
-                      DLTOVR  FILE(BIKPT1)
+        /*  CHGVAR    VAR(&STS) VALUE('0')                              */
+        /*  OVRDBF    FILE(BIKPT1) SHARE(*YES)                          */
+        /*  OPNQRYF   FILE((BIKPT1)) OPTION(*ALL) QRYSLT('DODPT1 +      */
+        /*                *GE ' || '260100' || ' *AND DODPT1 *LE ' || + */
+        /*                '999999') KEYFLD(*FILE)                       */
+        /*  CALL      PGM(APP11A)                                       */
+        /*  MONMSG    MSGID(CPF0000)                                    */
+        /*            CLOF    OPNID(BIKPT1)                             */
+        /*            DLTOVR  FILE(BIKPT1)                              */
         /* */
             CHGVAR    VAR(&STS) VALUE('0')
             CALL      PGM(APP110)
