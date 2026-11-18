@@ -1388,20 +1388,9 @@ export default function APP110CPage() {
       {/* ─────────────────────────────────────────────────────────────
           7. Bottom Sticky Footer Bar (Rule 10)
           ───────────────────────────────────────────────────────────── */}
-      <div className="fixed bottom-0 left-0 right-0 z-40 bg-white/95 dark:bg-slate-900/95 backdrop-blur-xs border-t border-slate-200 dark:border-slate-800 py-2.5 px-6 shadow-md flex items-center justify-between">
+      <div className="fixed bottom-0 left-0 lg:left-64 right-0 z-40 bg-white/95 dark:bg-slate-900/95 backdrop-blur-xs border-t border-slate-200 dark:border-slate-800 py-2.5 px-6 shadow-md flex items-center justify-between">
         {/* Left Actions */}
         <div className="flex items-center gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => setResetModalOpen(true)}
-            disabled={processing}
-            className="border-amber-300 dark:border-amber-700 bg-amber-50/70 hover:bg-amber-100 text-amber-800 dark:text-amber-300 text-xs font-semibold h-8"
-          >
-            <RotateCcw className="w-3.5 h-3.5 mr-1.5 text-amber-600" />
-            อัปเดตตามเดือน / รอประมวลผล (F9)
-          </Button>
-
           <Button
             variant="outline"
             size="sm"
