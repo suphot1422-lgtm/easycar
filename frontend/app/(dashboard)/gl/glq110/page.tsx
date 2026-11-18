@@ -904,7 +904,8 @@ export default function GLQ110InquiryPage() {
   const totalPages = Math.max(1, Math.ceil(total / limit));
 
   return (
-    <div className="space-y-2.5 pb-8">
+    <div className="h-full flex flex-col overflow-hidden min-h-0 gap-2.5">
+      <div className="shrink-0 space-y-2.5">
       {/* ─── 1. Top Header Bar & Function Keys (Compact Single-Line Layout) ───── */}
       <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm px-3.5 py-2.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1411,11 +1412,12 @@ export default function GLQ110InquiryPage() {
           </div>
         )}
       </div>
+      </div>
 
       {/* ─── 5. Main Inquiry Subfile Card (Photos 1-5 Exact Screen Structures) ── */}
-      <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+      <div className="flex-1 min-h-0 flex flex-col bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
         {/* Context Subheader Bar matching Photos 1-5 */}
-        <div className="px-4 py-3 bg-slate-900 text-white flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-b border-slate-800">
+        <div className="shrink-0 px-4 py-3 bg-slate-900 text-white flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-b border-slate-800">
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
             <span className="text-emerald-400 font-bold font-mono">
               Year: {year}
@@ -1462,7 +1464,7 @@ export default function GLQ110InquiryPage() {
         </div>
 
         {/* Table Content */}
-        <div className="overflow-x-auto">
+        <div className="flex-1 min-h-0 overflow-auto">
           {!mode && (
             <div className="py-24 text-center flex flex-col items-center justify-center text-slate-400 dark:text-slate-500">
               <Layers className="w-12 h-12 mb-3 text-slate-300 dark:text-slate-600 stroke-[1.5]" />
@@ -1477,8 +1479,8 @@ export default function GLQ110InquiryPage() {
           {/* ─── MODE F1: Account Code Description (Photo 2) ─────────────────── */}
           {mode === 'F1' && (
             <table className="w-full text-xs border-collapse">
-              <thead>
-                <tr className="bg-slate-100 dark:bg-slate-800/80 text-slate-700 dark:text-slate-200 border-b border-slate-200 dark:border-slate-700">
+              <thead className="sticky top-0 z-10 bg-slate-100 dark:bg-slate-800">
+                <tr className="bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-b border-slate-200 dark:border-slate-700">
                   <th className="py-2.5 px-3 text-center w-12 font-bold">#</th>
                   <th className="py-2.5 px-3 text-center w-20 font-bold">สถานะ</th>
                   <th className="py-2.5 px-3 text-left font-bold">รหัสบัญชี (Account Code)</th>
@@ -1587,8 +1589,8 @@ export default function GLQ110InquiryPage() {
           {/* ─── MODE F2: G/L By Document Code (Photo 5) ─────────────────────── */}
           {mode === 'F2' && (
             <table className="w-full text-xs border-collapse">
-              <thead>
-                <tr className="bg-slate-100 dark:bg-slate-800/80 text-slate-700 dark:text-slate-200 border-b border-slate-200 dark:border-slate-700">
+              <thead className="sticky top-0 z-10 bg-slate-100 dark:bg-slate-800">
+                <tr className="bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-b border-slate-200 dark:border-slate-700">
                   <th className="py-2.5 px-3 text-center w-12 font-bold">#</th>
                   <th className="py-2.5 px-3 text-center w-20 font-bold">สถานะ</th>
                   <th className="py-2.5 px-3 text-left w-24 font-bold">เลขที่เอกสาร (No.)</th>
@@ -1703,7 +1705,7 @@ export default function GLQ110InquiryPage() {
               )}
               </tbody>
               {items.length > 0 && (
-                <tfoot>
+                <tfoot className="sticky bottom-0 z-10 bg-slate-100 dark:bg-slate-800">
                   <tr className="bg-slate-100 dark:bg-slate-800 font-bold border-t-2 border-slate-300 dark:border-slate-700">
                     <td colSpan={7} className="py-2.5 px-3 text-right text-slate-700 dark:text-slate-200">
                       รวมทั้งสิ้น ({summaryMeta.distinctVouchers || 0} ใบสำคัญ):
@@ -1723,8 +1725,8 @@ export default function GLQ110InquiryPage() {
           {/* ─── MODE F3: G/L By Account Code (Photo 4) ──────────────────────── */}
           {mode === 'F3' && (
             <table className="w-full text-xs border-collapse">
-              <thead>
-                <tr className="bg-slate-100 dark:bg-slate-800/80 text-slate-700 dark:text-slate-200 border-b border-slate-200 dark:border-slate-700">
+              <thead className="sticky top-0 z-10 bg-slate-100 dark:bg-slate-800">
+                <tr className="bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-b border-slate-200 dark:border-slate-700">
                   <th className="py-2.5 px-3 text-center w-12 font-bold">#</th>
                   <th className="py-2.5 px-3 text-center w-20 font-bold">สถานะ</th>
                   <th className="py-2.5 px-3 text-center w-24 font-bold">วันที่ (Date)</th>
@@ -1856,8 +1858,8 @@ export default function GLQ110InquiryPage() {
           {/* ─── MODE F4: Trial Balance By Prefix (Photo 3) ──────────────────── */}
           {mode === 'F4' && (
             <table className="w-full text-xs border-collapse">
-              <thead>
-                <tr className="bg-slate-100 dark:bg-slate-800/80 text-slate-700 dark:text-slate-200 border-b border-slate-200 dark:border-slate-700">
+              <thead className="sticky top-0 z-10 bg-slate-100 dark:bg-slate-800">
+                <tr className="bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-b border-slate-200 dark:border-slate-700">
                   <th className="py-2.5 px-3 text-center w-12 font-bold">#</th>
                   <th className="py-2.5 px-3 text-center w-20 font-bold">สถานะ</th>
                   <th className="py-2.5 px-3 text-right w-40 font-bold">Current Month Amount</th>
@@ -1958,8 +1960,8 @@ export default function GLQ110InquiryPage() {
           {/* ─── MODE F5: Trial Balance By Company (Photo 1) ─────────────────── */}
           {mode === 'F5' && (
             <table className="w-full text-xs border-collapse">
-              <thead>
-                <tr className="bg-slate-100 dark:bg-slate-800/80 text-slate-700 dark:text-slate-200 border-b border-slate-200 dark:border-slate-700">
+              <thead className="sticky top-0 z-10 bg-slate-100 dark:bg-slate-800">
+                <tr className="bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-b border-slate-200 dark:border-slate-700">
                   <th className="py-2.5 px-3 text-center w-12 font-bold">#</th>
                   <th className="py-2.5 px-3 text-center w-20 font-bold">สถานะ</th>
                   <th className="py-2.5 px-3 text-right w-40 font-bold">Current Month Amount</th>
@@ -2072,7 +2074,7 @@ export default function GLQ110InquiryPage() {
 
         {/* Bottom Pagination & Function Key Legend Bar */}
         {mode && (
-          <div className="px-4 py-2.5 bg-slate-50 dark:bg-slate-800/60 border-t border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+          <div className="shrink-0 px-4 py-2.5 bg-slate-50 dark:bg-slate-800/60 border-t border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
             <div className="flex flex-wrap items-center gap-3 text-xs text-slate-600 dark:text-slate-400">
               <div>
                 แสดงรายการที่{' '}

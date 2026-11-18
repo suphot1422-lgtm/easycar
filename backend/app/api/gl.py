@@ -1524,12 +1524,27 @@ def get_glq110_f2_by_doc(
     final_conditions = base_conditions
     final_params = params
     period_fallback_used = False
-    total = db.execute(
-        text(f'SELECT COUNT(*) FROM iszdta."GSKGMM" g LEFT JOIN iszdta."GSKAC1" a ON TRIM(g."CMPGMM") = TRIM(a."CMPAC1") AND TRIM(g."AGPGMM") = TRIM(a."AGPAC1") AND TRIM(g."ASGGMM") = TRIM(a."ASGAC1") AND TRIM(g."ATPGMM") = TRIM(a."ATPAC1") AND TRIM(g."ARNGMM") = TRIM(a."ARNAC1") WHERE {" AND ".join(final_conditions)}'),
-        final_params,
-    ).scalar() or 0
-
     where_clause = " AND ".join(final_conditions)
+    summary_sql = text(f"""
+        SELECT
+            COUNT(*) AS total,
+            COUNT(DISTINCT COALESCE(TRIM(g."DCDGMM"), '') || '-' || CAST(COALESCE(g."DNOGMM", 0) AS TEXT)) AS distinct_vouchers,
+            COALESCE(SUM(CASE WHEN TRIM(g."DCRGMM") = 'D' THEN COALESCE(g."AMTGMM", 0) ELSE 0 END), 0) AS total_debit,
+            COALESCE(SUM(CASE WHEN TRIM(g."DCRGMM") = 'C' THEN COALESCE(g."AMTGMM", 0) ELSE 0 END), 0) AS total_credit
+        FROM iszdta."GSKGMM" g
+        LEFT JOIN iszdta."GSKAC1" a
+            ON TRIM(g."CMPGMM") = TRIM(a."CMPAC1")
+            AND TRIM(g."AGPGMM") = TRIM(a."AGPAC1")
+            AND TRIM(g."ASGGMM") = TRIM(a."ASGAC1")
+            AND TRIM(g."ATPGMM") = TRIM(a."ATPAC1")
+            AND TRIM(g."ARNGMM") = TRIM(a."ARNAC1")
+        WHERE {where_clause}
+    """)
+    summary_row = db.execute(summary_sql, final_params).mappings().first() or {}
+    total = int(summary_row.get("total") or 0)
+    grand_distinct_vouchers = int(summary_row.get("distinct_vouchers") or 0)
+    grand_total_debit = float(summary_row.get("total_debit") or 0.0)
+    grand_total_credit = float(summary_row.get("total_credit") or 0.0)
 
     sql = text(f"""
         SELECT 
@@ -1608,9 +1623,9 @@ def get_glq110_f2_by_doc(
         "period": period,
         "period_fallback_used": period_fallback_used,
         "total": total,
-        "distinct_vouchers": len(distinct_vouchers),
-        "total_debit": round(tot_dr, 2),
-        "total_credit": round(tot_cr, 2),
+        "distinct_vouchers": grand_distinct_vouchers,
+        "total_debit": round(grand_total_debit, 2),
+        "total_credit": round(grand_total_credit, 2),
         "items": items,
         "limit": limit,
         "offset": offset,
