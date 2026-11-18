@@ -231,7 +231,7 @@ export default function APP110CPage() {
     try {
       if (!silent) setLoading(true)
       const queryParams = new URLSearchParams()
-      queryParams.set("limit", "5000")
+      queryParams.set("limit", "500")
       queryParams.set("offset", "0")
       if (companyCode.trim()) queryParams.set("company_code", companyCode.trim())
       if (branchCode.trim()) queryParams.set("branch_code", branchCode.trim())
