@@ -1733,6 +1733,7 @@ export default function Arm110CustomerSalesOrderPage() {
             branches={branches}
             departments={departments}
             warehouses={warehouses}
+            currencies={currencies}
             formCompanyCode={formCompanyCode}
             setFormCompanyCode={setFormCompanyCode}
             formBranchCode={formBranchCode}

@@ -144,7 +144,7 @@ export function Arm110ItemsCard(props: Arm110ItemsCardProps) {
                 <TableHead className="min-w-[160px] font-semibold">ชื่อสินค้า</TableHead>
                 <TableHead className="w-20 text-center font-semibold">รหัสสี</TableHead>
                 <TableHead className="w-40 font-semibold">คัสซี / เลขตัวถัง</TableHead>
-                <TableHead className="w-24 font-semibold">รุ่นรถ</TableHead>
+                <TableHead className="w-24 font-semibold">เลขเครื่อง</TableHead>
                 <TableHead className="w-16 text-right font-semibold">จำนวน (#1)</TableHead>
                 <TableHead className="w-16 text-right font-semibold">จำนวน (#2)</TableHead>
                 <TableHead className="w-24 text-right font-semibold">ราคา/หน่วย (#1)</TableHead>

@@ -125,6 +125,7 @@ export interface CodeOptionItem {
   name: string
   val1?: number
   val2?: number
+  rate?: number
   company_code?: string
 }
 

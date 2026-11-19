@@ -24,6 +24,7 @@ interface Arm110HeaderCardProps {
   branches?: CodeOptionItem[]
   departments: CodeOptionItem[]
   warehouses?: CodeOptionItem[]
+  currencies?: CodeOptionItem[]
   formCompanyCode: string
   setFormCompanyCode: (v: string) => void
   formBranchCode: string
@@ -127,6 +128,7 @@ export function Arm110HeaderCard(props: Arm110HeaderCardProps) {
     branches = [],
     departments,
     warehouses = [],
+    currencies = [],
     formCompanyCode,
     setFormCompanyCode,
     formBranchCode,
@@ -213,10 +215,15 @@ export function Arm110HeaderCard(props: Arm110HeaderCardProps) {
     branches.length > 0
       ? branches
       : [{ code: formBranchCode || "00", name: branchNameDisplay || "สำนักงานใหญ่" }]
+  const [isEditingRate, setIsEditingRate] = React.useState(false)
   const warehouseOptions =
     warehouses.length > 0
       ? warehouses
       : [{ code: formWarehouse || "CEN", name: warehouseNameDisplay || "ส่วนกลาง" }]
+  const currencyOptions: CodeOptionItem[] =
+    currencies.length > 0
+      ? currencies
+      : [{ code: formCurrencyCode || "BHT", name: currencyNameDisplay || "บาท", val2: formExchangeRate || 1, rate: formExchangeRate || 1 }]
 
   return (
     <div className="px-3 sm:px-4 pt-2 pb-1 shrink-0">
@@ -470,9 +477,9 @@ export function Arm110HeaderCard(props: Arm110HeaderCardProps) {
           </div>
         </div>
 
-        {/* Row 3 (Inline): พนักงานขาย [ค้นหา][ล้าง] · คลังสินค้า (ช่องเดียว) · ภาษี · กำหนดส่ง · สกุลเงิน (ช่องเดียว BHT - 1) */}
+        {/* Row 3 (Inline): พนักงานขาย [ค้นหา][ล้าง] · คลังสินค้า · ภาษี · กำหนดส่ง · สกุลเงิน · อัตราแลกเปลี่ยน */}
         <div className="grid grid-cols-1 md:grid-cols-12 gap-2 items-center">
-          <div className="md:col-span-4 flex items-center gap-1.5 min-w-0">
+          <div className="md:col-span-3 flex items-center gap-1.5 min-w-0">
             <span className={LBL}>พนักงานขาย</span>
             <Input
               maxLength={isEditingSalesman ? 4 : 60}
@@ -580,20 +587,52 @@ export function Arm110HeaderCard(props: Arm110HeaderCardProps) {
             </div>
           </div>
 
-          <div className="md:col-span-2 flex items-center gap-1.5 min-w-0">
+          <div className="md:col-span-3 flex items-center gap-1.5 min-w-0">
             <span className={LBL}>สกุลเงิน</span>
-            <Input
-              readOnly
+            <select
+              value={formCurrencyCode || "BHT"}
               disabled={isReadOnly}
-              value={`${formCurrencyCode || "BHT"} - ${formExchangeRate || 1}`}
-              title={currencyNameDisplay || "บาท"}
-              onClick={() => {
-                if (!isReadOnly) onOpenCodeLookup("CURRENCY")
+              onChange={(e) => {
+                const nextCode = e.target.value
+                clearFieldError("currency_code")
+                setFormCurrencyCode(nextCode)
+                const found = currencyOptions.find((c) => c.code === nextCode)
+                const nextRate = found ? Number(found.rate ?? found.val2 ?? 1) || 1 : 1
+                setFormExchangeRate(nextRate)
+                onCodeFieldBlur("CURRENCY", nextCode)
+              }}
+              className={cn(SEL, "min-w-[92px]", isReadOnly && LOCKED_CLS, errorFields.has("currency_code") && ERR_CLS)}
+            >
+              {currencyOptions.map((c) => (
+                <option key={c.code} value={c.code}>
+                  {c.code} - {c.name}
+                </option>
+              ))}
+            </select>
+            <span className={LBL}>อัตราแลกเปลี่ยน</span>
+            <Input
+              type={isEditingRate ? "number" : "text"}
+              step="0.01"
+              min="0.0001"
+              disabled={isReadOnly}
+              value={isEditingRate ? formExchangeRate : (Number(formExchangeRate) || 1).toFixed(2)}
+              onFocus={(e) => {
+                setIsEditingRate(true)
+                requestAnimationFrame(() => e.target.select())
+              }}
+              onBlur={() => {
+                setIsEditingRate(false)
+                if (!(Number(formExchangeRate) > 0)) setFormExchangeRate(1)
+              }}
+              onChange={(e) => {
+                clearFieldError("exchange_rate")
+                const val = parseFloat(e.target.value)
+                setFormExchangeRate(Number.isFinite(val) ? val : 0)
               }}
               className={cn(
-                "h-7 flex-1 min-w-0 text-xs font-mono font-semibold text-center disabled:opacity-100",
-                !isReadOnly && "cursor-pointer hover:border-emerald-500",
-                LOCKED_CLS
+                "h-7 w-16 shrink-0 px-1.5 text-xs font-mono font-semibold text-right bg-white dark:bg-slate-800 disabled:opacity-100",
+                isReadOnly && LOCKED_CLS,
+                errorFields.has("exchange_rate") && ERR_CLS
               )}
             />
           </div>
