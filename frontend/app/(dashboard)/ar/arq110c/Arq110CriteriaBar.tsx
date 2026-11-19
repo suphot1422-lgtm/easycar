@@ -294,8 +294,8 @@ export function Arq110CriteriaBar({
               onChange={(e) => onChange({ coStatus: e.target.value })}
               className={selectCls}
             >
-              <option value="OUTSTANDING">ค้างส่งเท่านั้น</option>
               <option value="ALL">ทั้งหมด</option>
+              <option value="OUTSTANDING">ค้างส่งเท่านั้น</option>
               <option value="COMPLETED">ส่งครบแล้ว</option>
               <option value="CANCELLED">ยกเลิก</option>
             </select>
@@ -305,7 +305,7 @@ export function Arq110CriteriaBar({
               onChange={(e) => onChange({ chequeStatus: e.target.value })}
               className={selectCls}
             >
-              <option value="ALL">ทุกสถานะเช็ค</option>
+              <option value="ALL">ทั้งหมด</option>
               <option value="O">เช็คในมือ</option>
               <option value="E">เช็คเข้าบัญชี</option>
               <option value="P">เช็คล่วงหน้า</option>
@@ -318,8 +318,8 @@ export function Arq110CriteriaBar({
               onChange={(e) => onChange({ arStatus: e.target.value })}
               className={selectCls}
             >
-              <option value="OUTSTANDING">มียอดค้างชำระ</option>
               <option value="ALL">ทั้งหมด</option>
+              <option value="OUTSTANDING">มียอดค้างชำระ</option>
               <option value="PAID">ชำระครบแล้ว</option>
               <option value="CANCELLED">ยกเลิก</option>
             </select>

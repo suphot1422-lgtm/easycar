@@ -51,8 +51,8 @@ function makeDefaultFilters(): Arq110Filters {
     customerName: "",
     frameNo: "",
     customerType: "ALL",
-    coStatus: "OUTSTANDING",
-    arStatus: "OUTSTANDING",
+    coStatus: "ALL",
+    arStatus: "ALL",
     chequeStatus: "ALL",
     keyword: "",
   }
@@ -344,9 +344,26 @@ export default function Arq110Page() {
 
   const lastLiveQueryRef = useRef("")
 
-  // Instant Live Filter (1st character, 180ms debounce) on criteria text inputs
+  // Instant Live Filter (1st character / dropdown change, 180ms debounce)
   useEffect(() => {
-    const key = `${activeTab || ""}|${filters.customerCode}|${filters.frameNo}|${filters.docNo}|${filters.keyword}`
+    const key = [
+      activeTab || "",
+      filters.companyCode,
+      filters.branchCode,
+      filters.deptCode,
+      filters.docCode,
+      filters.dateFrom,
+      filters.dateTo,
+      filters.asOfDate,
+      filters.periodDays,
+      filters.customerCode,
+      filters.frameNo,
+      filters.docNo,
+      filters.keyword,
+      filters.coStatus,
+      filters.arStatus,
+      filters.chequeStatus,
+    ].join("|")
     if (!activeTab) {
       lastLiveQueryRef.current = key
       return
@@ -357,7 +374,25 @@ export default function Arq110Page() {
       fetchTabData(activeTab, filtersRef.current, 1)
     }, 180)
     return () => clearTimeout(timer)
-  }, [activeTab, filters.customerCode, filters.frameNo, filters.docNo, filters.keyword, fetchTabData])
+  }, [
+    activeTab,
+    filters.companyCode,
+    filters.branchCode,
+    filters.deptCode,
+    filters.docCode,
+    filters.dateFrom,
+    filters.dateTo,
+    filters.asOfDate,
+    filters.periodDays,
+    filters.customerCode,
+    filters.frameNo,
+    filters.docNo,
+    filters.keyword,
+    filters.coStatus,
+    filters.arStatus,
+    filters.chequeStatus,
+    fetchTabData,
+  ])
 
   // Keyboard shortcuts F1–F12
   useEffect(() => {
