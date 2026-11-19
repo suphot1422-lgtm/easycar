@@ -122,7 +122,7 @@ def get_arm120_approval_options(
         WHERE TRIM("CIDCDE") = 'RS'
           AND TRIM(COALESCE("FMTCDE", '1')) = '1'
           AND TRIM(COALESCE("STSCDE", 'A')) = 'A'
-          AND "CNOCDE" IS NOT NULL AND TRIM("CNOCDE") != ''
+          AND "CNOCDE" IS NOT NULL AND LENGTH(TRIM("CNOCDE")) = 2
           AND "TNMCDE" IS NOT NULL AND TRIM("TNMCDE") != ''
         ORDER BY TRIM("CNOCDE") ASC
     """)
@@ -432,6 +432,7 @@ def approve_arm120_order(order_no: int, req: Any, db: Session) -> Dict[str, Any]
                 WHERE TRIM("CIDCDE") = 'RS'
                   AND TRIM(COALESCE("FMTCDE", '1')) = '1'
                   AND TRIM(COALESCE("STSCDE", 'A')) = 'A'
+                  AND LENGTH(TRIM("CNOCDE")) = 2
                   AND TRIM("CNOCDE") = :code
                 LIMIT 1
             """),
