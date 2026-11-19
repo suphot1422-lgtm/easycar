@@ -67,6 +67,8 @@ export interface Arq110Metadata {
 export interface Arq110CustomerRow {
   customer_code: string
   customer_code_fmt: string
+  customer_group?: string
+  customer_group_label?: string
   customer_name: string
   eng_name: string
   address: string

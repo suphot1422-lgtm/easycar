@@ -1544,10 +1544,12 @@ def arq110_customers(
     branch_code: str = Query("ALL"),
     search: str = Query(""),
     customer_type: str = Query("ALL"),
+    customer_group: str = Query("ALL"),
     db: Session = Depends(get_db),
 ):
     return query_arq110_customers(
-        db=db, search=search, customer_type=customer_type, company_code=company_code, branch_code=branch_code
+        db=db, search=search, customer_type=customer_type, company_code=company_code,
+        branch_code=branch_code, customer_group=customer_group,
     )
 
 

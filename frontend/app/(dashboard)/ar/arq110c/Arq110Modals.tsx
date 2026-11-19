@@ -22,6 +22,7 @@ interface CustomerModalProps {
 
 export function Arq110CustomerModal({ open, companyCode, branchCode, onClose, onSelect }: CustomerModalProps) {
   const [q, setQ] = useState("")
+  const [group, setGroup] = useState<"ALL" | "1" | "2">("ALL")
   const [rows, setRows] = useState<Arq110CustomerRow[]>([])
   const [loading, setLoading] = useState(false)
 
@@ -34,6 +35,7 @@ export function Arq110CustomerModal({ open, companyCode, branchCode, onClose, on
         const sp = new URLSearchParams({
           company_code: companyCode,
           branch_code: branchCode,
+          customer_group: group,
           search: q,
         })
         const res = await fetch(`${getArApiBase()}/ar/arq110/customers?${sp}`)
@@ -49,7 +51,7 @@ export function Arq110CustomerModal({ open, companyCode, branchCode, onClose, on
       active = false
       clearTimeout(timer)
     }
-  }, [open, q, companyCode, branchCode])
+  }, [open, q, group, companyCode, branchCode])
 
   if (!open) return null
   return (
@@ -61,16 +63,41 @@ export function Arq110CustomerModal({ open, companyCode, branchCode, onClose, on
             <X className="w-4 h-4" />
           </button>
         </div>
-        <div className="p-3 border-b border-slate-200 dark:border-slate-800 flex items-center gap-2">
-          <Search className="w-4 h-4 text-slate-400 shrink-0" />
-          <input
-            type="text"
-            autoFocus
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            className="h-8 flex-1 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 text-xs focus:outline-none focus:ring-1 focus:ring-emerald-500"
-          />
-          <span className="text-xs text-slate-500 shrink-0">{rows.length} รายการ</span>
+        <div className="p-3 border-b border-slate-200 dark:border-slate-800 space-y-2">
+          <div className="flex items-center gap-1.5 flex-wrap">
+            <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 mr-1">ประเภทลูกค้า:</span>
+            {(
+              [
+                { id: "ALL", label: "ทั้งหมด" },
+                { id: "1", label: "1 — บุคคลธรรมดา" },
+                { id: "2", label: "2 — บริษัท / นิติบุคคล" },
+              ] as const
+            ).map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => setGroup(opt.id)}
+                className={`h-7 px-2.5 rounded text-xs font-semibold border transition-colors ${
+                  group === opt.id
+                    ? "bg-emerald-600 border-emerald-600 text-white shadow-xs"
+                    : "bg-slate-50 dark:bg-slate-800 border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100"
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+          <div className="flex items-center gap-2">
+            <Search className="w-4 h-4 text-slate-400 shrink-0" />
+            <input
+              type="text"
+              autoFocus
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              className="h-8 flex-1 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 text-xs focus:outline-none focus:ring-1 focus:ring-emerald-500"
+            />
+            <span className="text-xs text-slate-500 shrink-0">{rows.length} รายการ</span>
+          </div>
         </div>
         <div className="flex-1 overflow-auto">
           <table className="w-full border-collapse text-xs">
@@ -100,7 +127,19 @@ export function Arq110CustomerModal({ open, companyCode, branchCode, onClose, on
                   >
                     <td className="px-3 py-1.5 font-mono font-semibold text-blue-700">{r.customer_code_fmt}</td>
                     <td className="px-3 py-1.5 text-slate-900 dark:text-slate-100">{r.customer_name}</td>
-                    <td className="px-3 py-1.5 text-slate-600">{r.customer_type_name}</td>
+                    <td className="px-3 py-1.5">
+                      <span
+                        className={`inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold ${
+                          r.customer_group === "2"
+                            ? "bg-indigo-50 text-indigo-700 border border-indigo-200"
+                            : r.customer_group === "1"
+                            ? "bg-sky-50 text-sky-700 border border-sky-200"
+                            : "bg-slate-100 text-slate-600"
+                        }`}
+                      >
+                        {r.customer_group_label || r.customer_type_name || "-"}
+                      </span>
+                    </td>
                     <td className="px-3 py-1.5 text-right font-mono">{fmtMoney(r.open_balance)}</td>
                     <td className="px-3 py-1.5 text-center">
                       <button

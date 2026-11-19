@@ -36,7 +36,7 @@ def _fmt_dmy(num_date: Any) -> str:
 
 def _fmt_cust_code(raw: str) -> str:
     s = (raw or "").strip()
-    if len(s) == 7 and s[0].isdigit() and s[1:].isdigit():
+    if len(s) >= 2 and s[0] in ("1", "2") and "-" not in s[:2]:
         return f"{s[0]}-{s[1:]}"
     return s
 
@@ -316,8 +316,9 @@ def query_arq110_customers(
     company_code: Optional[str] = None,
     branch_code: Optional[str] = None,
     limit: int = 500,
+    customer_group: Optional[str] = "ALL",
 ) -> Dict[str, Any]:
-    """F1 — ค้นหารายชื่อลูกหนี้ (SCRDA01) รวมลูกหนี้จาก BIKCM1, BIKAM1, BIKAM3, BIKOM1 พร้อมชื่อจริง"""
+    """F1 — ค้นหารายชื่อลูกหนี้ (SCRDA01) รวมลูกหนี้จาก BIKCM1, BIKCMX, BIKAM1, BIKAM3, BIKOM1 แยกประเภท 1=บุคคล, 2=บริษัท"""
     name_map = _build_customer_name_map(db)
     ct_map = _get_cde_map(db, "CT")
     dl_map = _get_cde_map(db, "DL")
@@ -325,6 +326,8 @@ def query_arq110_customers(
     codes_sql = """
         SELECT DISTINCT cno FROM (
             SELECT TRIM("CNOCM1") AS cno FROM iszdta."BIKCM1" WHERE TRIM(COALESCE("CNOCM1", '')) != ''
+            UNION
+            SELECT TRIM("CNOCMX") AS cno FROM iszdta."BIKCMX" WHERE TRIM(COALESCE("CNOCMX", '')) != ''
             UNION
             SELECT TRIM("CNOAM1") AS cno FROM iszdta."BIKAM1" WHERE TRIM(COALESCE("CNOAM1", '')) != ''
             UNION
@@ -360,9 +363,14 @@ def query_arq110_customers(
     q = (search or "").strip().lower()
     q_nodash = q.replace("-", "")
     ct_f = (customer_type or "").strip()
+    cg_f = (customer_group or "ALL").strip().upper()
 
     items: List[Dict[str, Any]] = []
     for cno in all_codes:
+        grp = "1" if cno.startswith("1") else ("2" if cno.startswith("2") else "")
+        if cg_f in ("1", "2") and grp != cg_f:
+            continue
+        grp_label = "บุคคลธรรมดา" if grp == "1" else ("บริษัท / นิติบุคคล" if grp == "2" else "-")
         meta = name_map.get(cno) or {
             "customer_code": cno, "customer_name": f"รหัสลูกหนี้ {cno}", "eng_name": "",
             "address1": "", "address2": "", "customer_type": "", "detailer_code": "",
@@ -379,13 +387,15 @@ def query_arq110_customers(
         items.append({
             "customer_code": cno,
             "customer_code_fmt": _fmt_cust_code(cno),
+            "customer_group": grp,
+            "customer_group_label": grp_label,
             "customer_name": meta["customer_name"],
             "eng_name": meta["eng_name"],
             "address": f"{meta['address1']} {meta['address2']}".strip(),
             "address1": meta["address1"],
             "address2": meta["address2"],
             "customer_type": meta["customer_type"],
-            "customer_type_name": ct_map.get(meta["customer_type"], meta["customer_type"] or "-"),
+            "customer_type_name": ct_map.get(meta["customer_type"], grp_label),
             "detailer_code": meta["detailer_code"],
             "detailer_name": dl_map.get(meta["detailer_code"], meta["detailer_code"] or "-"),
             "contact_person": meta["contact_person"],
