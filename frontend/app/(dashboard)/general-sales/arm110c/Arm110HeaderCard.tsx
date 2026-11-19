@@ -357,9 +357,9 @@ export function Arm110HeaderCard(props: Arm110HeaderCardProps) {
           </div>
         </div>
 
-        {/* Row 2 (Inline): ลูกค้า * [ค้นหา][ล้าง] · ที่อยู่ · การชำระเงิน · เครดิต (วัน) */}
+        {/* Row 2 (Inline): ลูกค้า * [ค้นหา][ล้าง] · การชำระเงิน · เครดิต (วัน) */}
         <div className="grid grid-cols-1 md:grid-cols-12 gap-2 items-center">
-          <div className="md:col-span-5 flex items-center gap-1.5 min-w-0">
+          <div className="md:col-span-8 flex items-center gap-1.5 min-w-0">
             <span className={LBL}>
               ลูกค้า <span className="text-rose-500">*</span>
             </span>
@@ -409,16 +409,6 @@ export function Arm110HeaderCard(props: Arm110HeaderCardProps) {
             )}
           </div>
 
-          <div className="md:col-span-4 flex items-center gap-1.5 min-w-0">
-            <span className={LBL}>ที่อยู่</span>
-            <Input
-              disabled
-              value={`${formCustomerAddress1 || ""} ${formCustomerAddress2 || ""}`.trim() || "-"}
-              title={`${formCustomerAddress1 || ""} ${formCustomerAddress2 || ""}`.trim()}
-              className={cn("h-7 flex-1 min-w-0 text-xs disabled:opacity-100", LOCKED_CLS)}
-            />
-          </div>
-
           <div className="md:col-span-2 flex items-center gap-1.5 min-w-0">
             <span className={LBL}>ชำระเงิน</span>
             <select
@@ -438,7 +428,7 @@ export function Arm110HeaderCard(props: Arm110HeaderCardProps) {
             </select>
           </div>
 
-          <div className="md:col-span-1 flex items-center gap-1 min-w-0">
+          <div className="md:col-span-2 flex items-center gap-1.5 min-w-0">
             <span className={LBL}>เครดิต</span>
             <Input
               type="number"
