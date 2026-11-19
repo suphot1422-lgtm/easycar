@@ -585,7 +585,7 @@ export default function Arq110Page() {
           if (activeTab) {
             fetchTabData(activeTab, filtersRef.current, 1)
           } else {
-            navigateTo("F1", filtersRef.current, false)
+            navigateTo("F2", filtersRef.current, false)
           }
         }}
         onOpenCustomerModal={() => setCustomerModalOpen(true)}
@@ -605,33 +605,8 @@ export default function Arq110Page() {
         errorField={errorField}
       />
 
-      {/* Main Panel: Dark Context Strip + Content */}
+      {/* Main Panel */}
       <div className="flex-1 min-h-0 bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 flex flex-col overflow-hidden shadow-xs">
-        <div className="px-3.5 py-1.5 bg-slate-900 text-white flex items-center justify-between gap-2 text-[11px] shrink-0">
-          <div className="flex items-center gap-3 flex-wrap min-w-0">
-            <span>
-              <span className="text-emerald-300 font-semibold">บริษัท:</span> {companyLabel}
-            </span>
-            <span>
-              <span className="text-slate-400 font-semibold">สาขา:</span> {branchLabel}
-            </span>
-            {filters.customerCode && (
-              <span className="truncate max-w-[300px]">
-                <span className="text-amber-300 font-semibold">ลูกหนี้:</span> {filters.customerCode}{" "}
-                {filters.customerName}
-              </span>
-            )}
-            <span className="text-slate-300">
-              {filters.dateFrom || filters.dateTo
-                ? `ช่วงวันที่: ${filters.dateFrom || "-"} – ${filters.dateTo || "-"}`
-                : "ทุกช่วงวันที่"}
-            </span>
-          </div>
-          <div className="shrink-0 font-semibold text-emerald-300">
-            {activeDef ? `${activeDef.key} : ${activeDef.label}` : "ยังไม่ได้เลือกฟังก์ชันการสอบถาม (กรุณากด F2 – F11)"}
-          </div>
-        </div>
-
         {loading ? (
           <div className="flex-1 flex flex-col items-center justify-center gap-2 text-slate-500">
             <Loader2 className="w-6 h-6 animate-spin text-emerald-600" />

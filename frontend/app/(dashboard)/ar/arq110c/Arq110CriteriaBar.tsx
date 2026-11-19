@@ -253,7 +253,7 @@ export function Arq110CriteriaBar({
         </div>
 
         <div className="col-span-3 flex items-center gap-1.5 min-w-0">
-          <span className={labelCls}>อายุหนี้</span>
+          <span className={labelCls}>วันถึงกำหนด</span>
           <div className="relative flex-1 min-w-0">
             <input
               type="text"
