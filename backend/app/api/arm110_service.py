@@ -657,12 +657,6 @@ def _validate_arm110_header_codes(
             ok = db.execute(text('SELECT COUNT(*) FROM iszdta."BIKCDE" WHERE TRIM("CIDCDE") = \'DT\' AND TRIM("CNOCDE") = :v AND TRIM(COALESCE("STSCDE", \'A\')) != \'I\''), {"v": dtl}).scalar() or 0
             if ok == 0:
                 raise HTTPException(status_code=400, detail=f"ไม่พบรหัสพนักงานขาย '{dtl}' ในระบบ")
-    if sto:
-        cnt = db.execute(text('SELECT COUNT(*) FROM iszdta."BIKCDE" WHERE TRIM("CIDCDE") = \'AC\' AND TRIM(COALESCE("STSCDE", \'A\')) != \'I\'')).scalar() or 0
-        if cnt > 0:
-            ok = db.execute(text('SELECT COUNT(*) FROM iszdta."BIKCDE" WHERE TRIM("CIDCDE") = \'AC\' AND TRIM("CNOCDE") = :v AND TRIM(COALESCE("STSCDE", \'A\')) != \'I\''), {"v": sto}).scalar() or 0
-            if ok == 0:
-                raise HTTPException(status_code=400, detail=f"ไม่พบรหัสเส้นทางขนส่ง '{sto}' ในระบบ")
     if whs:
         cnt = db.execute(text('SELECT COUNT(*) FROM iszdta."BIKCDE" WHERE TRIM("CIDCDE") = \'WH\' AND TRIM(COALESCE("STSCDE", \'A\')) != \'I\'')).scalar() or 0
         if cnt > 0:

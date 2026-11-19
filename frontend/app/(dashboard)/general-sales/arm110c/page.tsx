@@ -748,12 +748,7 @@ export default function Arm110CustomerSalesOrderPage() {
           clearFieldError("salesman_code")
         }
       } else if (fieldType === "ROUTE") {
-        if (routes.length > 0 && !routes.some((r) => r.code === code)) {
-          setErrorFields((prev) => new Set(prev).add("route_code"))
-          setFormError(`ไม่พบรหัสเส้นทางขนส่ง '${code}' ในระบบ กรุณากด F2 เพื่อค้นหา`)
-        } else {
-          clearFieldError("route_code")
-        }
+        clearFieldError("route_code")
       } else if (fieldType === "WAREHOUSE") {
         if (warehouses.length > 0 && !warehouses.some((w) => w.code === code)) {
           setErrorFields((prev) => new Set(prev).add("warehouse"))
@@ -929,12 +924,6 @@ export default function Arm110CustomerSalesOrderPage() {
       errs.add("etd_date")
       setErrorFields(errs)
       setFormError("กรุณาระบุกำหนดส่งสินค้าให้ถูกต้อง")
-      return
-    }
-    if (formEtaDate.trim() && !/^\d{2}\/\d{2}\/\d{2}$/.test(formEtaDate.trim())) {
-      errs.add("eta_date")
-      setErrorFields(errs)
-      setFormError("กรุณาระบุวันที่ส่งถึงให้ถูกต้อง")
       return
     }
     if (formPaymentType === "C" && Number(formCreditDays) <= 0) {
