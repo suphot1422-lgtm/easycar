@@ -227,8 +227,8 @@ export function Arm110HeaderCard(props: Arm110HeaderCardProps) {
 
   return (
     <div className="px-3 sm:px-4 pt-2 pb-1 shrink-0">
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg shadow-xs p-2.5 space-y-1.5 text-xs">
-        <div className="flex items-center justify-between pb-1 border-b border-slate-200 dark:border-slate-800">
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg shadow-xs px-3.5 py-2.5 space-y-2 text-xs">
+        <div className="flex items-center justify-between pb-1.5 border-b border-slate-200 dark:border-slate-800">
           <div className="font-bold text-slate-800 dark:text-slate-200 flex items-center gap-2">
             <Building2 className="w-4 h-4 text-blue-600" />
             <span>1. ข้อมูลหัวเอกสารและเงื่อนไขการสั่งขาย</span>
@@ -260,8 +260,8 @@ export function Arm110HeaderCard(props: Arm110HeaderCardProps) {
         </div>
 
         {/* Row 1 (Inline): บริษัท · สาขา (ช่องเดียว) · แผนก · งวด · เลขที่ใบสั่งขาย · วันที่ */}
-        <div className="grid grid-cols-1 md:grid-cols-12 gap-2 items-center">
-          <div className="md:col-span-3 flex items-center gap-1.5 min-w-0">
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-x-4 gap-y-2 items-center">
+          <div className="md:col-span-3 flex items-center gap-2 min-w-0">
             <span className={LBL}>บริษัท</span>
             <select
               value={formCompanyCode}
@@ -277,7 +277,7 @@ export function Arm110HeaderCard(props: Arm110HeaderCardProps) {
             </select>
           </div>
 
-          <div className="md:col-span-2 flex items-center gap-1.5 min-w-0">
+          <div className="md:col-span-2 flex items-center gap-2 min-w-0">
             <span className={LBL}>สาขา</span>
             <select
               value={formBranchCode}
@@ -301,7 +301,7 @@ export function Arm110HeaderCard(props: Arm110HeaderCardProps) {
             </select>
           </div>
 
-          <div className="md:col-span-2 flex items-center gap-1.5 min-w-0">
+          <div className="md:col-span-2 flex items-center gap-2 min-w-0">
             <span className={LBL}>แผนก</span>
             <select
               value={formDepartmentCode}
@@ -342,7 +342,7 @@ export function Arm110HeaderCard(props: Arm110HeaderCardProps) {
             />
           </div>
 
-          <div className="md:col-span-2 flex items-center gap-1.5 min-w-0">
+          <div className="md:col-span-2 flex items-center gap-2 min-w-0">
             <span className={LBL}>เลขที่</span>
             <Input
               disabled
@@ -351,7 +351,7 @@ export function Arm110HeaderCard(props: Arm110HeaderCardProps) {
             />
           </div>
 
-          <div className="md:col-span-2 flex items-center gap-1.5 min-w-0">
+          <div className="md:col-span-2 flex items-center gap-2 min-w-0">
             <span className={LBL}>วันที่</span>
             <div className="flex-1 min-w-0">
               <AS400DatePicker
@@ -378,8 +378,8 @@ export function Arm110HeaderCard(props: Arm110HeaderCardProps) {
         </div>
 
         {/* Row 2 (Inline): ลูกค้า * [ค้นหา][ล้าง] · การชำระเงิน · เครดิต (วัน) */}
-        <div className="grid grid-cols-1 md:grid-cols-12 gap-2 items-center">
-          <div className="md:col-span-8 flex items-center gap-1.5 min-w-0">
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-x-4 gap-y-2 items-center">
+          <div className="md:col-span-8 flex items-center gap-2 min-w-0">
             <span className={LBL}>
               ลูกค้า <span className="text-rose-500">*</span>
             </span>
@@ -436,7 +436,7 @@ export function Arm110HeaderCard(props: Arm110HeaderCardProps) {
             )}
           </div>
 
-          <div className="md:col-span-2 flex items-center gap-1.5 min-w-0">
+          <div className="md:col-span-2 flex items-center gap-2 min-w-0">
             <span className={LBL}>ชำระเงิน</span>
             <select
               value={formPaymentType}
@@ -455,7 +455,7 @@ export function Arm110HeaderCard(props: Arm110HeaderCardProps) {
             </select>
           </div>
 
-          <div className="md:col-span-2 flex items-center gap-1.5 min-w-0">
+          <div className="md:col-span-2 flex items-center gap-2 min-w-0">
             <span className={LBL}>เครดิต</span>
             <Input
               type="number"
@@ -478,8 +478,8 @@ export function Arm110HeaderCard(props: Arm110HeaderCardProps) {
         </div>
 
         {/* Row 3 (Inline): พนักงานขาย [ค้นหา][ล้าง] · คลังสินค้า · ภาษี · กำหนดส่ง · สกุลเงิน · อัตราแลกเปลี่ยน */}
-        <div className="grid grid-cols-1 md:grid-cols-12 gap-2 items-center">
-          <div className="md:col-span-3 flex items-center gap-1.5 min-w-0">
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-x-4 gap-y-2 items-center">
+          <div className="md:col-span-3 flex items-center gap-2 min-w-0">
             <span className={LBL}>พนักงานขาย</span>
             <Input
               maxLength={isEditingSalesman ? 4 : 60}
@@ -533,7 +533,7 @@ export function Arm110HeaderCard(props: Arm110HeaderCardProps) {
             )}
           </div>
 
-          <div className="md:col-span-2 flex items-center gap-1.5 min-w-0">
+          <div className="md:col-span-2 flex items-center gap-2 min-w-0">
             <span className={LBL}>คลังสินค้า</span>
             <select
               value={formWarehouse}
@@ -553,7 +553,7 @@ export function Arm110HeaderCard(props: Arm110HeaderCardProps) {
             </select>
           </div>
 
-          <div className="md:col-span-2 flex items-center gap-1.5 min-w-0">
+          <div className="md:col-span-2 flex items-center gap-2 min-w-0">
             <span className={LBL}>ภาษี</span>
             <select
               value={formVatFlag}
@@ -567,7 +567,7 @@ export function Arm110HeaderCard(props: Arm110HeaderCardProps) {
             </select>
           </div>
 
-          <div className="md:col-span-2 flex items-center gap-1.5 min-w-0">
+          <div className="md:col-span-2 flex items-center gap-2 min-w-0">
             <span className={LBL}>กำหนดส่ง</span>
             <div className="flex-1 min-w-0">
               <AS400DatePicker
@@ -587,7 +587,7 @@ export function Arm110HeaderCard(props: Arm110HeaderCardProps) {
             </div>
           </div>
 
-          <div className="md:col-span-3 flex items-center gap-1.5 min-w-0">
+          <div className="md:col-span-3 flex items-center gap-2 min-w-0">
             <span className={LBL}>สกุลเงิน</span>
             <select
               value={formCurrencyCode || "BHT"}
@@ -609,7 +609,7 @@ export function Arm110HeaderCard(props: Arm110HeaderCardProps) {
                 </option>
               ))}
             </select>
-            <span className={LBL}>อัตราแลกเปลี่ยน</span>
+            <span className={cn(LBL, "ml-2")}>อัตราแลกเปลี่ยน</span>
             <Input
               type={isEditingRate ? "number" : "text"}
               step="0.01"
@@ -639,8 +639,8 @@ export function Arm110HeaderCard(props: Arm110HeaderCardProps) {
         </div>
 
         {/* Row 4 (Inline): หมายเหตุ 1-3 */}
-        <div className="grid grid-cols-1 md:grid-cols-12 gap-2 items-center">
-          <div className="md:col-span-4 flex items-center gap-1.5 min-w-0">
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-x-4 gap-y-2 items-center">
+          <div className="md:col-span-4 flex items-center gap-2 min-w-0">
             <span className={LBL}>หมายเหตุ 1</span>
             <Input
               maxLength={30}
@@ -650,7 +650,7 @@ export function Arm110HeaderCard(props: Arm110HeaderCardProps) {
               className={cn("h-7 flex-1 min-w-0 text-xs bg-white dark:bg-slate-800 disabled:opacity-100", isReadOnly && LOCKED_CLS)}
             />
           </div>
-          <div className="md:col-span-4 flex items-center gap-1.5 min-w-0">
+          <div className="md:col-span-4 flex items-center gap-2 min-w-0">
             <span className={LBL}>หมายเหตุ 2</span>
             <Input
               maxLength={30}
@@ -660,7 +660,7 @@ export function Arm110HeaderCard(props: Arm110HeaderCardProps) {
               className={cn("h-7 flex-1 min-w-0 text-xs bg-white dark:bg-slate-800 disabled:opacity-100", isReadOnly && LOCKED_CLS)}
             />
           </div>
-          <div className="md:col-span-4 flex items-center gap-1.5 min-w-0">
+          <div className="md:col-span-4 flex items-center gap-2 min-w-0">
             <span className={LBL}>หมายเหตุ 3</span>
             <Input
               maxLength={30}
