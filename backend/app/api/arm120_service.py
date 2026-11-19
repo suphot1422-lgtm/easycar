@@ -225,6 +225,7 @@ def enrich_arm120_order_detail(
         stk_flag = "N" if prd == "KB-500" else stk_map.get(prd, "N")
         it["stock_control"] = stk_flag
 
+        ser_line = (it.get("chassis_no") or "").strip()[:20] or ser_hdr
         im_row = None
         if prd and prd != "KB-500":
             im_row = db.execute(
@@ -240,7 +241,7 @@ def enrich_arm120_order_detail(
                       AND (:col = '' OR TRIM(COALESCE("COLIM1", '')) = :col OR TRIM(COALESCE("COLIM1", '')) = '')
                       AND (:ser = '' OR TRIM(COALESCE("SERIM1", '')) = :ser OR TRIM(COALESCE("SERIM1", '')) = '')
                 """),
-                {"cmp": cmp_val, "prd": prd, "whs": whs, "col": col, "ser": ser_hdr},
+                {"cmp": cmp_val, "prd": prd, "whs": whs, "col": col, "ser": ser_line},
             ).mappings().first()
 
         found_im = bool(im_row and int(im_row["cnt"] or 0) > 0)
