@@ -97,15 +97,36 @@ export function ChassisLookupModal({
   useEffect(() => {
     if (!open) return
     setSearch(initialSearch)
-    fetchChassis(initialSearch)
-  }, [open, initialSearch, fetchChassis])
+  }, [open, initialSearch])
+
+  useEffect(() => {
+    if (!open) return
+    const timer = setTimeout(() => {
+      fetchChassis(search)
+    }, 150)
+    return () => clearTimeout(timer)
+  }, [open, search, fetchChassis])
+
+  const filteredItems = React.useMemo(() => {
+    const q = search.trim().toLowerCase()
+    if (!q) return items
+    return items.filter(
+      (v) =>
+        (v.chassis_no || "").toLowerCase().includes(q) ||
+        (v.engine_no || "").toLowerCase().includes(q) ||
+        (v.color_code || "").toLowerCase().includes(q) ||
+        (v.product_code || "").toLowerCase().includes(q) ||
+        (v.product_name || "").toLowerCase().includes(q) ||
+        (v.model_name || "").toLowerCase().includes(q)
+    )
+  }, [items, search])
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-3xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 text-slate-900 dark:text-slate-100">
         <DialogHeader>
           <DialogTitle className="text-base font-bold flex items-center gap-2">
-            <Car className="w-5 h-5 text-blue-600" />
+            <Car className="w-5 h-5 text-emerald-600" />
             <span>ค้นหาคัสซี / เลขตัวถัง (ดึงเลขเครื่องอัตโนมัติ)</span>
           </DialogTitle>
         </DialogHeader>
@@ -118,20 +139,18 @@ export function ChassisLookupModal({
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 onKeyDown={(e) => {
-                  if (e.key === "Enter") fetchChassis(search)
+                  if (e.key === "Enter" && filteredItems.length === 1) {
+                    onSelect(filteredItems[0])
+                    onOpenChange(false)
+                  }
                 }}
-                placeholder="ค้นหาเลขคัสซี, เลขเครื่อง, รุ่นรถ หรือ รหัสสินค้า..."
-                className="pl-8 text-xs h-8 bg-white dark:bg-slate-800"
+                className="pl-8 text-xs h-8 bg-white dark:bg-slate-800 border-emerald-500 focus-visible:ring-emerald-500"
                 autoFocus
               />
             </div>
-            <Button
-              size="sm"
-              onClick={() => fetchChassis(search)}
-              className="h-8 text-xs bg-blue-600 text-white px-3"
-            >
-              ค้นหา
-            </Button>
+            <span className="text-xs font-medium text-slate-500 dark:text-slate-400 shrink-0 tabular-nums">
+              {filteredItems.length} รายการ
+            </span>
           </div>
 
           <div className="border border-slate-200 dark:border-slate-800 rounded max-h-80 overflow-y-auto">
@@ -146,27 +165,27 @@ export function ChassisLookupModal({
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {loading ? (
+                {loading && filteredItems.length === 0 ? (
                   <TableRow>
                     <TableCell colSpan={5} className="text-center py-6 text-slate-500">
                       กำลังค้นหาคัสซี / เลขตัวถัง...
                     </TableCell>
                   </TableRow>
-                ) : items.length === 0 ? (
+                ) : filteredItems.length === 0 ? (
                   <TableRow>
                     <TableCell colSpan={5} className="text-center py-6 text-slate-500">
                       ไม่พบข้อมูลคัสซี / เลขตัวถัง
                     </TableCell>
                   </TableRow>
                 ) : (
-                  items.map((v, idx) => (
+                  filteredItems.map((v, idx) => (
                     <TableRow
                       key={`${v.chassis_no}-${idx}`}
                       onClick={() => {
                         onSelect(v)
                         onOpenChange(false)
                       }}
-                      className="cursor-pointer hover:bg-blue-50/70 dark:hover:bg-blue-950/30"
+                      className="cursor-pointer hover:bg-emerald-50/70 dark:hover:bg-emerald-950/30"
                     >
                       <TableCell className="font-mono font-bold text-blue-700 dark:text-blue-400">
                         {v.chassis_no}
@@ -184,8 +203,7 @@ export function ChassisLookupModal({
                       <TableCell className="text-center">
                         <Button
                           size="sm"
-                          variant="ghost"
-                          className="h-6 px-2 text-xs text-blue-600 hover:text-blue-800"
+                          className="h-6 px-2.5 text-[11px] bg-emerald-600 hover:bg-emerald-700 text-white"
                         >
                           เลือก
                         </Button>
