@@ -758,6 +758,51 @@ export default function ICQ110CPage() {
     fetchInquiryData(targetTab, { warehouseCode: w.code })
   }
 
+  // Live Search (1st character, 150ms debounce) for Product & Chassis Modals
+  useEffect(() => {
+    if (!isProductModalOpen) return
+    let active = true
+    const timer = setTimeout(async () => {
+      setLoadingProductLookup(true)
+      try {
+        const url = new URL("/api/v1/inv/icq110", window.location.origin)
+        url.searchParams.set("inquiry_type", "f1_name")
+        url.searchParams.set("limit", "200")
+        if (productLookupQuery.trim()) url.searchParams.set("search", productLookupQuery.trim())
+        const res = await fetch(url.toString())
+        const data = await res.json()
+        if (active) setProductLookupList(data.items || [])
+      } catch {
+        if (active) setProductLookupList([])
+      } finally {
+        if (active) setLoadingProductLookup(false)
+      }
+    }, 150)
+    return () => { active = false; clearTimeout(timer) }
+  }, [isProductModalOpen, productLookupQuery])
+
+  useEffect(() => {
+    if (!isChassisModalOpen) return
+    let active = true
+    const timer = setTimeout(async () => {
+      setLoadingChassisLookup(true)
+      try {
+        const url = new URL("/api/v1/inv/icq110", window.location.origin)
+        url.searchParams.set("inquiry_type", "f3_engine")
+        url.searchParams.set("limit", "200")
+        if (chassisLookupQuery.trim()) url.searchParams.set("search", chassisLookupQuery.trim())
+        const res = await fetch(url.toString())
+        const data = await res.json()
+        if (active) setChassisLookupList(data.items || [])
+      } catch {
+        if (active) setChassisLookupList([])
+      } finally {
+        if (active) setLoadingChassisLookup(false)
+      }
+    }, 150)
+    return () => { active = false; clearTimeout(timer) }
+  }, [isChassisModalOpen, chassisLookupQuery])
+
   const handleOpenProductModal = async (initialQ = "") => {
     setProductLookupQuery(initialQ)
     setIsProductModalOpen(true)
@@ -2646,30 +2691,18 @@ export default function ICQ110CPage() {
           <DialogHeader>
             <DialogTitle className="text-base font-bold flex items-center gap-2">
               <Package className="w-5 h-5 text-emerald-600" />
-              <span>F2 — ค้นหาข้อมูลรหัสและชื่อสินค้า</span>
+              <span>ค้นหารหัสและชื่อสินค้า</span>
             </DialogTitle>
           </DialogHeader>
           <div className="flex flex-col gap-3 text-xs my-2">
-            <div className="flex items-center gap-2">
-              <div className="relative flex-1">
-                <Search className="w-4 h-4 absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
-                <Input
-                  autoFocus
-                  value={productLookupQuery}
-                  onChange={(e) => setProductLookupQuery(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") handleOpenProductModal(productLookupQuery)
-                  }}
-                  className="pl-8 text-xs h-8 bg-white"
-                />
-              </div>
-              <Button
-                size="sm"
-                onClick={() => handleOpenProductModal(productLookupQuery)}
-                className="h-8 text-xs bg-emerald-700 hover:bg-emerald-800 text-white px-3"
-              >
-                ค้นหา
-              </Button>
+            <div className="relative w-full">
+              <Search className="w-4 h-4 absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
+              <Input
+                autoFocus
+                value={productLookupQuery}
+                onChange={(e) => setProductLookupQuery(e.target.value)}
+                className="pl-8 text-xs h-8 bg-white"
+              />
             </div>
 
             <div className="border border-slate-200 rounded max-h-72 overflow-y-auto">
@@ -2737,30 +2770,18 @@ export default function ICQ110CPage() {
           <DialogHeader>
             <DialogTitle className="text-base font-bold flex items-center gap-2">
               <Car className="w-5 h-5 text-indigo-600" />
-              <span>F3 — ค้นหาข้อมูลเลขคัสซีและเครื่องยนต์</span>
+              <span>ค้นหาเลขคัสซีและเครื่องยนต์</span>
             </DialogTitle>
           </DialogHeader>
           <div className="flex flex-col gap-3 text-xs my-2">
-            <div className="flex items-center gap-2">
-              <div className="relative flex-1">
-                <Search className="w-4 h-4 absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
-                <Input
-                  autoFocus
-                  value={chassisLookupQuery}
-                  onChange={(e) => setChassisLookupQuery(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") handleOpenChassisModal(chassisLookupQuery)
-                  }}
-                  className="pl-8 text-xs h-8 bg-white"
-                />
-              </div>
-              <Button
-                size="sm"
-                onClick={() => handleOpenChassisModal(chassisLookupQuery)}
-                className="h-8 text-xs bg-indigo-700 hover:bg-indigo-800 text-white px-3"
-              >
-                ค้นหา
-              </Button>
+            <div className="relative w-full">
+              <Search className="w-4 h-4 absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
+              <Input
+                autoFocus
+                value={chassisLookupQuery}
+                onChange={(e) => setChassisLookupQuery(e.target.value)}
+                className="pl-8 text-xs h-8 bg-white"
+              />
             </div>
 
             <div className="border border-slate-200 rounded max-h-72 overflow-y-auto">

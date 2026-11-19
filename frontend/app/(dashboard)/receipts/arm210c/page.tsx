@@ -669,6 +669,13 @@ export default function ARM210CPage() {
     router,
   ])
 
+  // Live Search (1st character, 150ms debounce) for Customer Lookup Modal
+  useEffect(() => {
+    if (!openCustLookup) return
+    const timer = setTimeout(() => { handleSearchCustomerLookup() }, 150)
+    return () => clearTimeout(timer)
+  }, [openCustLookup, custLookupSearch])
+
   // Customer Lookup Search Handler
   const handleSearchCustomerLookup = async () => {
     setLoadingCustLookup(true)
@@ -1802,27 +1809,20 @@ export default function ARM210CPage() {
         <DialogContent className="max-w-xl max-h-[85vh] flex flex-col p-0">
           <DialogHeader className="px-4 py-3 border-b bg-slate-50 dark:bg-slate-900">
             <DialogTitle className="text-xs font-semibold flex items-center gap-2">
-              <span className="font-mono bg-blue-100 text-blue-800 px-1.5 py-0.5 rounded text-[10px]">SFLCNO</span>
-              ค้นหาข้อมูลลูกค้า (Customer Prompt - F4)
+              ค้นหาข้อมูลลูกค้า
             </DialogTitle>
           </DialogHeader>
 
-          <div className="p-3 border-b bg-white dark:bg-slate-900 flex gap-2">
-            <div className="relative flex-1">
+          <div className="p-3 border-b bg-white dark:bg-slate-900">
+            <div className="relative w-full">
               <Search className="w-3 h-3 absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
               <Input
+                autoFocus
                 value={custLookupSearch}
                 onChange={(e) => setCustLookupSearch(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") handleSearchCustomerLookup()
-                }}
-                placeholder="พิมพ์รหัส หรือชื่อลูกค้าเพื่อค้นหา..."
                 className="h-7 pl-7 text-xs font-mono"
               />
             </div>
-            <Button size="sm" onClick={handleSearchCustomerLookup} className="h-7 text-xs px-3">
-              ค้นหา
-            </Button>
           </div>
 
           <div className="flex-1 overflow-y-auto max-h-72 p-1">

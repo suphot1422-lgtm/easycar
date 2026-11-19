@@ -935,6 +935,13 @@ export default function APM150Page() {
     }
   }
 
+  // Live Search (1st character, 150ms debounce) for Item Modal
+  useEffect(() => {
+    if (!itemModalOpen) return
+    const timer = setTimeout(() => { handleSearchItems() }, 150)
+    return () => clearTimeout(timer)
+  }, [itemModalOpen, itemSearch])
+
   const handleSearchItems = async () => {
     setLoadingItems(true)
     try {
@@ -4000,25 +4007,14 @@ export default function APM150Page() {
           </DialogHeader>
 
           <div className="flex flex-col gap-3 text-xs my-2">
-            <div className="flex items-center gap-2">
-              <div className="relative flex-1">
-                <Search className="w-4 h-4 absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
-                <Input
-                  autoFocus
-                  value={itemSearch}
-                  onChange={(e) => setItemSearch(e.target.value)}
-                  onKeyDown={(e) => { if (e.key === "Enter") handleSearchItems() }}
-                  placeholder={formProductType === "CAR" ? "พิมพ์รหัสรถยนต์ หรือ ชื่อรุ่น แล้วกดค้นหา..." : "พิมพ์รหัสสินค้า หรือ ชื่อสินค้า แล้วกดค้นหา..."}
-                  className="pl-8 text-xs h-8 bg-white dark:bg-slate-800"
-                />
-              </div>
-              <Button
-                size="sm"
-                onClick={handleSearchItems}
-                className="h-8 text-xs bg-emerald-600 hover:bg-emerald-700 text-white px-3"
-              >
-                ค้นหา
-              </Button>
+            <div className="relative w-full">
+              <Search className="w-4 h-4 absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
+              <Input
+                autoFocus
+                value={itemSearch}
+                onChange={(e) => setItemSearch(e.target.value)}
+                className="pl-8 text-xs h-8 bg-white dark:bg-slate-800"
+              />
             </div>
 
             <div className="border border-slate-200 dark:border-slate-800 rounded max-h-72 overflow-y-auto">

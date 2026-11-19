@@ -1212,6 +1212,31 @@ export default function APQ110CPage() {
     }
   }
 
+  // Live Search (1st character, 150ms debounce) for Chassis Modal
+  useEffect(() => {
+    if (!isChassisLookupOpen) return
+    let active = true
+    const timer = setTimeout(async () => {
+      setLoadingChassisLookup(true)
+      try {
+        const q = chassisLookupQuery.trim()
+        const url = q
+          ? `${API_BASE}/api/v1/ap/lookup/chassis?search=${encodeURIComponent(q)}&limit=100`
+          : `${API_BASE}/api/v1/ap/lookup/chassis?limit=100`
+        const res = await fetch(url)
+        if (res.ok && active) {
+          const data = await res.json()
+          setChassisLookupList(data || [])
+        }
+      } catch {
+        // ignore
+      } finally {
+        if (active) setLoadingChassisLookup(false)
+      }
+    }, 150)
+    return () => { active = false; clearTimeout(timer) }
+  }, [isChassisLookupOpen, chassisLookupQuery])
+
   const handleSelectChassis = (item: ChassisItem) => {
     setCriteriaFrame(item.chassis_no)
     setIsChassisLookupOpen(false)
@@ -3507,31 +3532,19 @@ export default function APQ110CPage() {
           <DialogHeader>
             <DialogTitle className="text-base font-bold flex items-center gap-2">
               <Building2 className="w-5 h-5 text-blue-600" />
-              <span>ค้นหาข้อมูลผู้แทนจำหน่าย / เจ้าหนี้ (BIKVM1)</span>
+              <span>ค้นหาผู้จำหน่าย / เจ้าหนี้</span>
             </DialogTitle>
           </DialogHeader>
 
           <div className="flex flex-col gap-3 text-xs my-2">
-            <div className="flex items-center gap-2">
-              <div className="relative flex-1">
-                <Search className="w-4 h-4 absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
-                <Input
-                  autoFocus
-                  value={lookupQuery}
-                  onChange={(e) => setLookupQuery(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") handleSearchLookupVendors()
-                  }}
-                  className="pl-8 text-xs h-8 bg-white dark:bg-slate-800"
-                />
-              </div>
-              <Button
-                size="sm"
-                onClick={handleSearchLookupVendors}
-                className="h-8 text-xs bg-blue-600 text-white px-3"
-              >
-                ค้นหา
-              </Button>
+            <div className="relative w-full">
+              <Search className="w-4 h-4 absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
+              <Input
+                autoFocus
+                value={lookupQuery}
+                onChange={(e) => setLookupQuery(e.target.value)}
+                className="pl-8 text-xs h-8 bg-white dark:bg-slate-800"
+              />
             </div>
 
             <div className="border border-slate-200 dark:border-slate-800 rounded max-h-72 overflow-y-auto">
@@ -3610,31 +3623,19 @@ export default function APQ110CPage() {
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 text-base">
               <Car className="w-5 h-5 text-indigo-600" />
-              <span>ค้นหาข้อมูลเลขคัสซี / ตัวถัง (BIKSTY)</span>
+              <span>ค้นหาเลขคัสซี / ตัวถัง</span>
             </DialogTitle>
           </DialogHeader>
 
           <div className="flex flex-col gap-3 text-xs my-2">
-            <div className="flex items-center gap-2">
-              <div className="relative flex-1">
-                <Search className="w-4 h-4 absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
-                <Input
-                  autoFocus
-                  value={chassisLookupQuery}
-                  onChange={(e) => setChassisLookupQuery(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") handleSearchChassisLookup()
-                  }}
-                  className="pl-8 text-xs h-8 bg-white dark:bg-slate-800"
-                />
-              </div>
-              <Button
-                size="sm"
-                onClick={handleSearchChassisLookup}
-                className="h-8 text-xs bg-indigo-700 hover:bg-indigo-800 text-white px-3"
-              >
-                ค้นหา
-              </Button>
+            <div className="relative w-full">
+              <Search className="w-4 h-4 absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
+              <Input
+                autoFocus
+                value={chassisLookupQuery}
+                onChange={(e) => setChassisLookupQuery(e.target.value)}
+                className="pl-8 text-xs h-8 bg-white dark:bg-slate-800"
+              />
             </div>
 
             <div className="border border-slate-200 dark:border-slate-800 rounded max-h-72 overflow-y-auto">

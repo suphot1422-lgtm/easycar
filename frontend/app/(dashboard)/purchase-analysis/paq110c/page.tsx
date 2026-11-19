@@ -524,17 +524,12 @@ export default function PAQ110CPage() {
     const effectiveTarget: FKeyType =
       explicitTargetFKey ||
       (activeTab === "F7" ? "F4" : activeTab === "F5" || activeTab === "F6" ? "F3" : "F6")
-    const yy = criteriaMonthYear && criteriaMonthYear.includes("/") ? criteriaMonthYear.split("/")[1] : "26"
-    const drillDateFrom =
-      (effectiveTarget === "F3" || effectiveTarget === "F4") && activeTab && activeTab !== "F3" && activeTab !== "F4"
-        ? `01/01/${yy}`
-        : filterDateFrom
-    setFilterDateFrom(drillDateFrom)
+    // คงช่วงวันที่เดิมที่ผู้ใช้อยู่ (ห้ามแอบขยายช่วงวันที่เป็นต้นปี)
     isBackNavigatingRef.current = true
     setActiveTab(effectiveTarget)
     fetchInquiryData(
       effectiveTarget,
-      { productCode: cleanCode, vendorCode: keepVendorCode, frameNo: keepFrameNo, dateFrom: drillDateFrom },
+      { productCode: cleanCode, vendorCode: keepVendorCode, frameNo: keepFrameNo, dateFrom: filterDateFrom },
       1
     )
   }
@@ -545,19 +540,14 @@ export default function PAQ110CPage() {
     pushCurrentSnapshot()
     const keepVendorCode = criteriaVendorCode.trim().toUpperCase()
     const keepProductCode = criteriaProductCode.trim().toUpperCase()
-    const yy = criteriaMonthYear && criteriaMonthYear.includes("/") ? criteriaMonthYear.split("/")[1] : "26"
-    const drillDateFrom =
-      (targetFKey === "F3" || targetFKey === "F4") && activeTab && activeTab !== "F3" && activeTab !== "F4"
-        ? `01/01/${yy}`
-        : filterDateFrom
-    setFilterDateFrom(drillDateFrom)
+    // คงช่วงวันที่เดิมที่ผู้ใช้อยู่ (ห้ามแอบขยายช่วงวันที่เป็นต้นปี)
     setCriteriaFrame(cleanFrame)
     lastSearchedFrameRef.current = cleanFrame
     isBackNavigatingRef.current = true
     setActiveTab(targetFKey)
     fetchInquiryData(
       targetFKey,
-      { frameNo: cleanFrame, vendorCode: keepVendorCode, productCode: keepProductCode, dateFrom: drillDateFrom },
+      { frameNo: cleanFrame, vendorCode: keepVendorCode, productCode: keepProductCode, dateFrom: filterDateFrom },
       1
     )
   }
@@ -814,9 +804,8 @@ export default function PAQ110CPage() {
         const data = await res.json()
         const exact = (data.items || []).find(
           (v: VendorLookupItem) => v.vendor_code.toUpperCase() === cleanCode
-        ) || data.items?.[0]
+        )
         if (exact) {
-          setCriteriaVendorCode(exact.vendor_code)
           setCriteriaVendorName(exact.vendor_name || "")
         } else {
           setCriteriaVendorName("")
@@ -875,9 +864,8 @@ export default function PAQ110CPage() {
         const data = await res.json()
         const exact = (data.items || []).find(
           (p: ProductLookupItem) => p.item_code.toUpperCase() === cleanCode
-        ) || data.items?.[0]
+        )
         if (exact) {
-          setCriteriaProductCode(exact.item_code)
           setCriteriaProductName(exact.item_name || "")
         } else {
           setCriteriaProductName("")
@@ -920,14 +908,75 @@ export default function PAQ110CPage() {
     fetchInquiryData(targetTab, { frameNo: c.frame_no })
   }
 
-  // ── Auto-search on typing complete (450ms debounce) for Vendor, Product, Chassis, and DocNo ──
+  // ── Live Search (1st character, 150ms debounce) for Vendor / Product / Chassis Modals ──
+  useEffect(() => {
+    if (!isVendorModalOpen) return
+    let active = true
+    const timer = setTimeout(async () => {
+      setLoadingVendorLookup(true)
+      try {
+        const res = await fetch(`${API_BASE}/api/v1/rec/paq110?tab=F1&search=${encodeURIComponent(vendorLookupQuery)}&limit=200`)
+        if (res.ok && active) {
+          const data = await res.json()
+          setVendorLookupList(data.items || [])
+        }
+      } catch {
+        // ignore
+      } finally {
+        if (active) setLoadingVendorLookup(false)
+      }
+    }, 150)
+    return () => { active = false; clearTimeout(timer) }
+  }, [isVendorModalOpen, vendorLookupQuery])
+
+  useEffect(() => {
+    if (!isProductModalOpen) return
+    let active = true
+    const timer = setTimeout(async () => {
+      setLoadingProductLookup(true)
+      try {
+        const res = await fetch(`${API_BASE}/api/v1/rec/paq110?tab=F2&search=${encodeURIComponent(productLookupQuery)}&limit=200`)
+        if (res.ok && active) {
+          const data = await res.json()
+          setProductLookupList(data.items || [])
+        }
+      } catch {
+        // ignore
+      } finally {
+        if (active) setLoadingProductLookup(false)
+      }
+    }, 150)
+    return () => { active = false; clearTimeout(timer) }
+  }, [isProductModalOpen, productLookupQuery])
+
+  useEffect(() => {
+    if (!isChassisModalOpen) return
+    let active = true
+    const timer = setTimeout(async () => {
+      setLoadingChassisLookup(true)
+      try {
+        const res = await fetch(`${API_BASE}/api/v1/rec/paq110?tab=CHASSIS_LOOKUP&search=${encodeURIComponent(chassisLookupQuery)}&limit=200`)
+        if (res.ok && active) {
+          const data = await res.json()
+          setChassisLookupList(data.items || [])
+        }
+      } catch {
+        // ignore
+      } finally {
+        if (active) setLoadingChassisLookup(false)
+      }
+    }, 150)
+    return () => { active = false; clearTimeout(timer) }
+  }, [isChassisModalOpen, chassisLookupQuery])
+
+  // ── Auto-search on 1st character (180ms debounce) for Vendor, Product, Chassis, and DocNo ──
   useEffect(() => {
     const clean = criteriaProductCode.trim().toUpperCase()
     if (clean === lastSearchedProductRef.current) return
     const timer = setTimeout(() => {
       lastSearchedProductRef.current = clean
       handleLookupProductByCode(clean, true)
-    }, 450)
+    }, 180)
     return () => clearTimeout(timer)
   }, [criteriaProductCode, activeTab])
 
@@ -937,7 +986,7 @@ export default function PAQ110CPage() {
     const timer = setTimeout(() => {
       lastSearchedVendorRef.current = clean
       handleLookupVendorByCode(clean, true)
-    }, 450)
+    }, 180)
     return () => clearTimeout(timer)
   }, [criteriaVendorCode, activeTab])
 
@@ -951,7 +1000,7 @@ export default function PAQ110CPage() {
       if (activeTab || clean) {
         fetchInquiryData(targetTab, { frameNo: clean })
       }
-    }, 450)
+    }, 180)
     return () => clearTimeout(timer)
   }, [criteriaFrame, activeTab])
 
@@ -2414,23 +2463,20 @@ export default function PAQ110CPage() {
                         <TableHead className="py-1 px-1 w-12 text-center">สี</TableHead>
                         <TableHead className="py-1 px-1.5 w-16 text-right">จำนวนรับ #1</TableHead>
                         <TableHead className="py-1 px-1.5 w-16 text-right">จำนวนรับ #2</TableHead>
-                        <TableHead className="py-1 px-2 w-[110px] text-right">มูลค่าต้นทุน</TableHead>
-                        <TableHead className="py-1 px-2 w-[120px] text-right bg-emerald-50/70 dark:bg-emerald-950/30 text-emerald-900 dark:text-emerald-300">
-                          ยอดสะสม
-                        </TableHead>
+                        <TableHead className="py-1 px-2 w-[120px] text-right">มูลค่าต้นทุน</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody className="text-xs divide-y divide-slate-200 dark:divide-slate-800">
                       {loading ? (
                         <TableRow>
-                          <TableCell colSpan={12} className="h-36 text-center text-slate-400">
+                          <TableCell colSpan={11} className="h-36 text-center text-slate-400">
                             <RefreshCw className="w-5 h-5 animate-spin mx-auto mb-2 text-blue-600" />
-                            กำลังดึงข้อมูลใบรับสินค้าจาก AS/400 (BIKMP3)...
+                            กำลังดึงข้อมูลใบรับสินค้า...
                           </TableCell>
                         </TableRow>
                       ) : paginatedItems.length === 0 ? (
                         <TableRow>
-                          <TableCell colSpan={12} className="h-32 text-center text-slate-400">
+                          <TableCell colSpan={11} className="h-32 text-center text-slate-400">
                             ไม่พบข้อมูลรายการรับสินค้าตามเงื่อนไขที่ระบุ
                           </TableCell>
                         </TableRow>
@@ -2611,23 +2657,6 @@ export default function PAQ110CPage() {
                               <TableCell className="text-right font-bold text-slate-900 dark:text-slate-50">
                                 {formatCurrency(it.cost_amount)}
                               </TableCell>
-                              <TableCell
-                                className={cn(
-                                  "text-right font-bold",
-                                  isLastInGroup
-                                    ? "text-emerald-700 dark:text-emerald-400 bg-emerald-50/70 dark:bg-emerald-950/30"
-                                    : "text-slate-400"
-                                )}
-                                title={
-                                  isLastInGroup
-                                    ? activeTab === "F4"
-                                      ? `ยอดรวมคัสซี ${it.frame_no} (${it.daily_count || 1} รายการ)`
-                                      : `ยอดรวมสินค้า ${it.item_code} (${it.daily_count || 1} รายการ)`
-                                    : undefined
-                                }
-                              >
-                                {isLastInGroup ? formatCurrency(it.daily_cost_amount) : ""}
-                              </TableCell>
                             </TableRow>
                           )
                         })
@@ -2646,9 +2675,6 @@ export default function PAQ110CPage() {
                             {Number(summaryMeta.total_qty2 || 0) > 0 ? Number(summaryMeta.total_qty2).toLocaleString() : ""}
                           </TableCell>
                           <TableCell className="sticky bottom-0 z-20 bg-slate-100 dark:bg-slate-800 border-t-2 border-slate-300 dark:border-slate-700 text-right text-rose-700 dark:text-rose-400">
-                            {formatCurrency(summaryMeta.total_cost_amount || 0)}
-                          </TableCell>
-                          <TableCell className="sticky bottom-0 z-20 bg-emerald-50 dark:bg-emerald-950/70 border-t-2 border-slate-300 dark:border-slate-700 text-right text-emerald-700 dark:text-emerald-400">
                             {formatCurrency(summaryMeta.total_cost_amount || 0)}
                           </TableCell>
                         </TableRow>
@@ -3347,30 +3373,18 @@ export default function PAQ110CPage() {
           <DialogHeader>
             <DialogTitle className="text-base font-bold flex items-center gap-2">
               <Building2 className="w-5 h-5 text-blue-600" />
-              <span>F1 — ค้นหาข้อมูลผู้แทนจำหน่าย / เจ้าหนี้ (BIKVM1)</span>
+              <span>ค้นหาผู้จำหน่าย / เจ้าหนี้</span>
             </DialogTitle>
           </DialogHeader>
           <div className="flex flex-col gap-3 text-xs my-2">
-            <div className="flex items-center gap-2">
-              <div className="relative flex-1">
-                <Search className="w-4 h-4 absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
-                <Input
-                  autoFocus
-                  value={vendorLookupQuery}
-                  onChange={(e) => setVendorLookupQuery(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") handleOpenVendorModal(vendorLookupQuery)
-                  }}
-                  className="pl-8 text-xs h-8 bg-white"
-                />
-              </div>
-              <Button
-                size="sm"
-                onClick={() => handleOpenVendorModal(vendorLookupQuery)}
-                className="h-8 text-xs bg-blue-600 text-white px-3"
-              >
-                ค้นหา
-              </Button>
+            <div className="relative w-full">
+              <Search className="w-4 h-4 absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
+              <Input
+                autoFocus
+                value={vendorLookupQuery}
+                onChange={(e) => setVendorLookupQuery(e.target.value)}
+                className="pl-8 text-xs h-8 bg-white"
+              />
             </div>
 
             <div className="border border-slate-200 rounded max-h-72 overflow-y-auto">
@@ -3440,30 +3454,18 @@ export default function PAQ110CPage() {
           <DialogHeader>
             <DialogTitle className="text-base font-bold flex items-center gap-2">
               <Package className="w-5 h-5 text-emerald-600" />
-              <span>F2 — ค้นหาข้อมูลรหัสและชื่อสินค้า (BIKPM1)</span>
+              <span>ค้นหารหัสและชื่อสินค้า</span>
             </DialogTitle>
           </DialogHeader>
           <div className="flex flex-col gap-3 text-xs my-2">
-            <div className="flex items-center gap-2">
-              <div className="relative flex-1">
-                <Search className="w-4 h-4 absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
-                <Input
-                  autoFocus
-                  value={productLookupQuery}
-                  onChange={(e) => setProductLookupQuery(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") handleOpenProductModal(productLookupQuery)
-                  }}
-                  className="pl-8 text-xs h-8 bg-white"
-                />
-              </div>
-              <Button
-                size="sm"
-                onClick={() => handleOpenProductModal(productLookupQuery)}
-                className="h-8 text-xs bg-emerald-700 hover:bg-emerald-800 text-white px-3"
-              >
-                ค้นหา
-              </Button>
+            <div className="relative w-full">
+              <Search className="w-4 h-4 absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
+              <Input
+                autoFocus
+                value={productLookupQuery}
+                onChange={(e) => setProductLookupQuery(e.target.value)}
+                className="pl-8 text-xs h-8 bg-white"
+              />
             </div>
 
             <div className="border border-slate-200 rounded max-h-72 overflow-y-auto">
@@ -3531,30 +3533,18 @@ export default function PAQ110CPage() {
           <DialogHeader>
             <DialogTitle className="text-base font-bold flex items-center gap-2">
               <Car className="w-5 h-5 text-indigo-600" />
-              <span>ค้นหาข้อมูลเลขคัสซี / ตัวถัง (BIKSTY / BIKMP3)</span>
+              <span>ค้นหาเลขคัสซี / ตัวถัง</span>
             </DialogTitle>
           </DialogHeader>
           <div className="flex flex-col gap-3 text-xs my-2">
-            <div className="flex items-center gap-2">
-              <div className="relative flex-1">
-                <Search className="w-4 h-4 absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
-                <Input
-                  autoFocus
-                  value={chassisLookupQuery}
-                  onChange={(e) => setChassisLookupQuery(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") handleOpenChassisModal(chassisLookupQuery)
-                  }}
-                  className="pl-8 text-xs h-8 bg-white"
-                />
-              </div>
-              <Button
-                size="sm"
-                onClick={() => handleOpenChassisModal(chassisLookupQuery)}
-                className="h-8 text-xs bg-indigo-700 hover:bg-indigo-800 text-white px-3"
-              >
-                ค้นหา
-              </Button>
+            <div className="relative w-full">
+              <Search className="w-4 h-4 absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
+              <Input
+                autoFocus
+                value={chassisLookupQuery}
+                onChange={(e) => setChassisLookupQuery(e.target.value)}
+                className="pl-8 text-xs h-8 bg-white"
+              />
             </div>
 
             <div className="border border-slate-200 rounded max-h-72 overflow-y-auto">

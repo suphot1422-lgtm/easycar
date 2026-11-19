@@ -111,16 +111,6 @@ export function CustomerLookupModal({
               autoFocus
             />
           </div>
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={fetchCustomers}
-            disabled={loading}
-            className="h-8 text-xs px-2.5 border-slate-300"
-          >
-            <RefreshCw className={cn("h-3 w-3 mr-1", loading && "animate-spin")} />
-            ค้นหา
-          </Button>
         </div>
 
         {/* Table */}
@@ -292,16 +282,6 @@ export function ChassisLookupModal({
               autoFocus
             />
           </div>
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={fetchChassis}
-            disabled={loading}
-            className="h-8 text-xs px-2.5 border-slate-300"
-          >
-            <RefreshCw className={cn("h-3 w-3 mr-1", loading && "animate-spin")} />
-            ค้นหา
-          </Button>
         </div>
 
         <div className="max-h-[320px] overflow-y-auto">
@@ -450,16 +430,6 @@ export function PlateLookupModal({
               autoFocus
             />
           </div>
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={fetchPlates}
-            disabled={loading}
-            className="h-8 text-xs px-2.5 border-slate-300"
-          >
-            <RefreshCw className={cn("h-3 w-3 mr-1", loading && "animate-spin")} />
-            ค้นหา
-          </Button>
         </div>
 
         <div className="max-h-[320px] overflow-y-auto">

@@ -431,8 +431,8 @@ def query_arq110_co_outstanding(
         conds.append('TRIM(o."DEPOM1") = :dep')
         params["dep"] = department_code.strip()[:2]
     if customer_code and customer_code.strip():
-        conds.append('TRIM(o."CNOOM1") = :cno')
-        params["cno"] = customer_code.strip().replace("-", "")[:10]
+        conds.append('UPPER(TRIM(o."CNOOM1")) LIKE :cno')
+        params["cno"] = f"%{customer_code.strip().upper().replace('-', '')[:10]}%"
     if year and int(year) > 0:
         conds.append('o."YAROM1" = :yar')
         params["yar"] = int(year) % 100
@@ -569,8 +569,8 @@ def query_arq110_co_statement(
         conds.append('TRIM(o."DEPOM1") = :dep')
         params["dep"] = department_code.strip()[:2]
     if customer_code and customer_code.strip():
-        conds.append('TRIM(o."CNOOM1") = :cno')
-        params["cno"] = customer_code.strip().replace("-", "")[:10]
+        conds.append('UPPER(TRIM(o."CNOOM1")) LIKE :cno')
+        params["cno"] = f"%{customer_code.strip().upper().replace('-', '')[:10]}%"
     if year and int(year) > 0:
         conds.append('o."YAROM1" = :yar')
         params["yar"] = int(year) % 100
@@ -815,8 +815,8 @@ def query_arq110_outstanding(
         conds.append('TRIM("DEPAM1") = :dep')
         params["dep"] = department_code.strip()[:2]
     if customer_code and customer_code.strip():
-        conds.append('TRIM("CNOAM1") = :cno')
-        params["cno"] = customer_code.strip().replace("-", "")[:10]
+        conds.append('UPPER(TRIM("CNOAM1")) LIKE :cno')
+        params["cno"] = f"%{customer_code.strip().upper().replace('-', '')[:10]}%"
     if doc_code and doc_code.upper() != "ALL":
         conds.append('TRIM("DCDAM1") = :dcd')
         params["dcd"] = doc_code.strip()[:3]
@@ -937,8 +937,8 @@ def query_arq110_statement(
         conds.append('TRIM("DEPAM1") = :dep')
         params["dep"] = department_code.strip()[:2]
     if customer_code and customer_code.strip():
-        conds.append('TRIM("CNOAM1") = :cno')
-        params["cno"] = customer_code.strip().replace("-", "")[:10]
+        conds.append('UPPER(TRIM("CNOAM1")) LIKE :cno')
+        params["cno"] = f"%{customer_code.strip().upper().replace('-', '')[:10]}%"
     if doc_code and doc_code.upper() != "ALL":
         conds.append('TRIM("DCDAM1") = :dcd')
         params["dcd"] = doc_code.strip()[:3]
@@ -1231,8 +1231,8 @@ def query_arq110_aging(
         conds.append('TRIM(COALESCE("DEPAM1", \'\')) = :dep')
         params["dep"] = dept_code.strip()
     if code:
-        conds.append('TRIM("CNOAM1") = :cno')
-        params["cno"] = code
+        conds.append('UPPER(TRIM("CNOAM1")) LIKE :cno')
+        params["cno"] = f"%{code}%"
 
     rows = db.execute(
         text(f"""
@@ -1336,8 +1336,8 @@ def query_arq110_cheques(
         conds.append('TRIM(COALESCE("DEPAM1", \'\')) = :dep')
         params["dep"] = dept_code.strip()
     if customer_code and customer_code.strip():
-        conds.append('TRIM("CNOAM1") = :cno')
-        params["cno"] = customer_code.strip().upper().replace("-", "")
+        conds.append('UPPER(TRIM("CNOAM1")) LIKE :cno')
+        params["cno"] = f"%{customer_code.strip().upper().replace('-', '')}%"
     if doc_no and doc_no.strip():
         conds.append('(TRIM("DNOAM1") LIKE :dno OR TRIM(COALESCE("NTEAM1", \'\')) LIKE :dno)')
         params["dno"] = f"%{doc_no.strip()}%"
@@ -1476,9 +1476,9 @@ def query_arq110_documents(
         o1_conds.append('TRIM("BRNOM1") = :brn')
         params["brn"] = branch_code.strip()[:2]
     if cno_f:
-        m1_conds.append('TRIM("CNOAM1") = :cno')
-        o1_conds.append('TRIM("CNOOM1") = :cno')
-        params["cno"] = cno_f
+        m1_conds.append('UPPER(TRIM("CNOAM1")) LIKE :cno')
+        o1_conds.append('UPPER(TRIM("CNOOM1")) LIKE :cno')
+        params["cno"] = f"%{cno_f}%"
     if q:
         m1_conds.append('(UPPER(TRIM("DNOAM1")) LIKE :q OR UPPER(TRIM(COALESCE("NTEAM1", \'\'))) LIKE :q OR UPPER(TRIM("CNOAM1")) LIKE :q)')
         o1_conds.append('(CAST("ORDOM1" AS TEXT) LIKE :q OR UPPER(TRIM(COALESCE("SEROM1", \'\'))) LIKE :q OR UPPER(TRIM("CNOOM1")) LIKE :q)')

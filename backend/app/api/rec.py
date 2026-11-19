@@ -1059,7 +1059,7 @@ def get_paq110_inquiry(
             p["vno"] = f"%{vendor_code.strip()}%"
 
         if use_product and product_code and product_code.strip():
-            conds.append('(TRIM(m."PRDMP3") ILIKE :prd OR TRIM(COALESCE(p."ITCPM1", \'\') || m."PRDMP3") ILIKE :prd)')
+            conds.append('TRIM(m."PRDMP3") ILIKE :prd')
             p["prd"] = f"%{product_code.strip()}%"
 
         if require_frame:

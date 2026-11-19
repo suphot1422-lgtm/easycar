@@ -342,13 +342,31 @@ export default function Arq110Page() {
     [navigateTo]
   )
 
+  const lastLiveQueryRef = useRef("")
+
+  // Instant Live Filter (1st character, 180ms debounce) on criteria text inputs
+  useEffect(() => {
+    const key = `${activeTab || ""}|${filters.customerCode}|${filters.frameNo}|${filters.docNo}|${filters.keyword}`
+    if (!activeTab) {
+      lastLiveQueryRef.current = key
+      return
+    }
+    if (key === lastLiveQueryRef.current) return
+    const timer = setTimeout(() => {
+      lastLiveQueryRef.current = key
+      fetchTabData(activeTab, filtersRef.current, 1)
+    }, 180)
+    return () => clearTimeout(timer)
+  }, [activeTab, filters.customerCode, filters.frameNo, filters.docNo, filters.keyword, fetchTabData])
+
   // Keyboard shortcuts F1–F12
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (customerModalOpen || frameModalOpen || printModalOpen) {
+      if (customerModalOpen || frameModalOpen || docModalOpen || printModalOpen) {
         if (e.key === "Escape") {
           setCustomerModalOpen(false)
           setFrameModalOpen(false)
+          setDocModalOpen(false)
           setPrintModalOpen(false)
         }
         return

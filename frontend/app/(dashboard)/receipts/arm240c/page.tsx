@@ -458,6 +458,13 @@ export default function ARM240CPage() {
     setOpenWizard(true)
   }
 
+  // Live Search (1st character, 150ms debounce) for Customer Lookup Modal
+  useEffect(() => {
+    if (!openCustomerLookup) return
+    const timer = setTimeout(() => { handleOpenCustomerLookup() }, 150)
+    return () => clearTimeout(timer)
+  }, [openCustomerLookup, customerLookupSearch])
+
   // ── Customer Lookup Logic ────────────────────────────────────────────────
   const handleOpenCustomerLookup = async () => {
     setOpenCustomerLookup(true)
@@ -1966,26 +1973,19 @@ export default function ARM240CPage() {
           <DialogHeader className="bg-slate-100 dark:bg-slate-800 px-6 py-3 border-b">
             <DialogTitle className="text-sm font-bold flex items-center gap-2">
               <Search className="h-4 w-4 text-blue-600" />
-              <span>ค้นหาลูกค้า (F4 Customer Lookup - SFLCNO)</span>
+              <span>ค้นหาข้อมูลลูกค้า</span>
             </DialogTitle>
           </DialogHeader>
 
           <div className="p-4 space-y-3">
-            <div className="flex items-center gap-2">
-              <div className="relative flex-1">
-                <Search className="absolute left-2.5 top-2 h-4 w-4 text-slate-400" />
-                <Input
-                  placeholder="พิมพ์รหัสหรือชื่อลูกค้า..."
-                  value={customerLookupSearch}
-                  onChange={(e) => setCustomerLookupSearch(e.target.value)}
-                  className="h-8 pl-8 text-xs"
-                  onKeyDown={(e) => e.key === "Enter" && handleOpenCustomerLookup()}
-                  onFocus={(e) => e.target.select()}
-                />
-              </div>
-              <Button size="sm" onClick={handleOpenCustomerLookup} className="h-8 text-xs">
-                ค้นหา
-              </Button>
+            <div className="relative w-full">
+              <Search className="absolute left-2.5 top-2 h-4 w-4 text-slate-400" />
+              <Input
+                autoFocus
+                value={customerLookupSearch}
+                onChange={(e) => setCustomerLookupSearch(e.target.value)}
+                className="h-8 pl-8 text-xs"
+              />
             </div>
 
             <div className="border rounded-md overflow-hidden max-h-[50vh] overflow-y-auto">

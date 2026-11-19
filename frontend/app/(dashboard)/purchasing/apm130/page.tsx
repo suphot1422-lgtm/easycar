@@ -536,6 +536,13 @@ export default function APM130Page() {
     }
   }
 
+  // Live Search (1st character, 150ms debounce) for Vendor Modal
+  useEffect(() => {
+    if (!vendorModalOpen) return
+    const timer = setTimeout(() => { handleSearchVendors() }, 150)
+    return () => clearTimeout(timer)
+  }, [vendorModalOpen, vendorSearch])
+
   const handleSearchVendors = async () => {
     setLoadingVendors(true)
     try {
@@ -3119,28 +3126,19 @@ export default function APM130Page() {
           <DialogHeader>
             <DialogTitle className="text-base font-bold flex items-center gap-2">
               <Building2 className="w-5 h-5 text-blue-600" />
-              <span>ค้นหาข้อมูลผู้แทนจำหน่าย / เจ้าหนี้ (BIKVM1)</span>
+              <span>ค้นหาผู้จำหน่าย / เจ้าหนี้</span>
             </DialogTitle>
           </DialogHeader>
 
           <div className="flex flex-col gap-3 text-xs my-2">
-            <div className="flex items-center gap-2">
-              <div className="relative flex-1">
-                <Search className="w-4 h-4 absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
-                <Input
-                  value={vendorSearch}
-                  onChange={(e) => setVendorSearch(e.target.value)}
-                  onKeyDown={(e) => { if (e.key === "Enter") handleSearchVendors() }}
-                  className="pl-8 text-xs h-8 bg-white dark:bg-slate-800"
-                />
-              </div>
-              <Button
-                size="sm"
-                onClick={handleSearchVendors}
-                className="h-8 text-xs bg-blue-600 text-white px-3"
-              >
-                ค้นหา
-              </Button>
+            <div className="relative w-full">
+              <Search className="w-4 h-4 absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
+              <Input
+                autoFocus
+                value={vendorSearch}
+                onChange={(e) => setVendorSearch(e.target.value)}
+                className="pl-8 text-xs h-8 bg-white dark:bg-slate-800"
+              />
             </div>
 
             <div className="border border-slate-200 dark:border-slate-800 rounded max-h-72 overflow-y-auto">
