@@ -1730,7 +1730,9 @@ export default function Arm110CustomerSalesOrderPage() {
             nextOrderNoPreview={nextOrderNoPreview}
             isPrintedOrder={isPrintedOrder}
             companies={companies}
+            branches={branches}
             departments={departments}
+            warehouses={warehouses}
             formCompanyCode={formCompanyCode}
             setFormCompanyCode={setFormCompanyCode}
             formBranchCode={formBranchCode}
@@ -1753,6 +1755,12 @@ export default function Arm110CustomerSalesOrderPage() {
             formCustomerAddress2={formCustomerAddress2}
             onCustomerCodeBlur={handleCustomerCodeBlur}
             onOpenCustomerLookup={handleOpenCustomerLookup}
+            onClearCustomer={() => {
+              setFormCustomerCode("")
+              setFormCustomerName("")
+              setFormCustomerAddress1("")
+              setFormCustomerAddress2("")
+            }}
             formPaymentType={formPaymentType}
             setFormPaymentType={setFormPaymentType}
             formCreditDays={formCreditDays}
