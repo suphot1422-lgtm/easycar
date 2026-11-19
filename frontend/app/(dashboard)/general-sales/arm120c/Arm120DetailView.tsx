@@ -418,175 +418,6 @@ export function Arm120DetailView({
           </div>
         </div>
       </div>
-      <div className="px-3 sm:px-4 pb-1 shrink-0">
-        <div className="bg-emerald-50/40 dark:bg-emerald-950/20 border border-emerald-200 dark:border-emerald-800 rounded-lg p-2.5 space-y-2 text-xs">
-          <div className="grid grid-cols-1 md:grid-cols-6 gap-2 items-end">
-            <div className="flex flex-col gap-0.5">
-              <label className="font-semibold text-emerald-900 dark:text-emerald-300 flex items-center gap-1">
-                <UserCheck className="w-3.5 h-3.5" /> ผลการอนุมัติ
-              </label>
-              <select
-                value={approveCode}
-                disabled={!isApproveEditable}
-                onChange={(e) => {
-                  const v = e.target.value as "Y" | "N"
-                  setApproveCode(v)
-                  if (v === "Y") {
-                    setRejectReason("")
-                    clearDetailFieldError("reject_reason")
-                  } else if (!rejectReason && rejectReasonOptions[0]?.code) {
-                    setRejectReason(rejectReasonOptions[0].code)
-                  }
-                  clearDetailFieldError("approve_code")
-                }}
-                className={cn(
-                  "h-7 bg-white dark:bg-slate-900 border border-emerald-300 rounded px-2 text-xs font-bold",
-                  isApproveEditable
-                    ? "text-emerald-800 dark:text-emerald-300"
-                    : "bg-slate-50 dark:bg-slate-800/80 text-slate-900 dark:text-slate-100 disabled:opacity-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
-                )}
-              >
-                <option value="Y">อนุมัติคำสั่งซื้อ</option>
-                <option value="N">ไม่อนุมัติคำสั่งซื้อ</option>
-              </select>
-            </div>
-
-            <div className="flex flex-col gap-0.5">
-              <label className="font-medium text-slate-600">ผู้อนุมัติ</label>
-              <select
-                value={approverUser}
-                disabled={!isApproveEditable}
-                onChange={(e) => setApproverUser(e.target.value)}
-                className={cn(
-                  "h-7 bg-white dark:bg-slate-900 border border-slate-300 rounded px-2 text-xs",
-                  !isApproveEditable &&
-                    "font-medium bg-slate-50 dark:bg-slate-800/80 text-slate-900 dark:text-slate-100 disabled:opacity-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
-                )}
-              >
-                {approverOptions.map((ap) => (
-                  <option key={ap.code} value={ap.code}>
-                    {ap.code} — {ap.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className="md:col-span-3 flex flex-col gap-0.5">
-              <label className="font-medium text-slate-600">
-                รหัสเหตุผลไม่อนุมัติ {approveCode === "N" ? "*" : ""}
-              </label>
-              <div className="flex items-center gap-1.5">
-                <Input
-                  maxLength={2}
-                  disabled={!isApproveEditable || approveCode === "Y"}
-                  value={approveCode === "Y" ? "" : rejectReason}
-                  onChange={(e) => {
-                    setRejectReason(e.target.value.toUpperCase())
-                    clearDetailFieldError("reject_reason")
-                  }}
-                  onBlur={onRejectReasonBlur}
-                  onKeyDown={(e) => {
-                    if ((e.key === "F2" || e.key === "F4") && isApproveEditable && approveCode === "N") {
-                      e.preventDefault()
-                      e.stopPropagation()
-                      onOpenRejectLookup()
-                    }
-                  }}
-                  className={cn(
-                    "w-16 h-7 text-xs font-mono text-center bg-white dark:bg-slate-900 shrink-0",
-                    (!isApproveEditable || approveCode === "Y") &&
-                      "disabled:opacity-80 font-medium bg-slate-50 dark:bg-slate-800/80 text-slate-900 dark:text-slate-100 [&:disabled]:[-webkit-text-fill-color:currentColor]",
-                    detailErrorFields.has("reject_reason") && INPUT_ERROR_CLASS
-                  )}
-                />
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  disabled={!isApproveEditable || approveCode === "Y"}
-                  onClick={onOpenRejectLookup}
-                  title="ค้นหารหัสเหตุผลไม่อนุมัติ (F2/F4)"
-                  className="h-7 w-7 p-0 shrink-0"
-                >
-                  <Search className="w-3.5 h-3.5" />
-                </Button>
-                <Input
-                  disabled
-                  value={approveCode === "Y" ? "" : activeRejectName || "-"}
-                  className={cn(
-                    "h-7 flex-1 text-xs bg-slate-50 font-semibold text-slate-700 disabled:opacity-100 [&:disabled]:[-webkit-text-fill-color:currentColor]",
-                    detailErrorFields.has("reject_reason") && INPUT_ERROR_CLASS
-                  )}
-                />
-              </div>
-            </div>
-
-            <div className="flex flex-col gap-0.5">
-              <label className="font-medium text-slate-600">สถานะการพิจารณา</label>
-              <Input
-                disabled
-                value={
-                  hdr.is_cancelled
-                    ? "ยกเลิกแล้ว"
-                    : hdr.is_approved
-                    ? "อนุมัติแล้ว"
-                    : hdr.is_rejected
-                    ? "ไม่อนุมัติ"
-                    : selectedOrder?.can_approve
-                    ? "รออนุมัติ"
-                    : "ไม่สามารถอนุมัติได้"
-                }
-                className="h-7 text-xs font-semibold text-slate-900 dark:text-slate-100 bg-slate-50 dark:bg-slate-800/80 text-center disabled:opacity-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
-              />
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
-            <div className="flex flex-col gap-0.5">
-              <label className="font-medium text-slate-600">หมายเหตุอนุมัติ 1</label>
-              <Input
-                maxLength={30}
-                disabled={!isApproveEditable}
-                value={note1}
-                onChange={(e) => setNote1(e.target.value)}
-                className={cn(
-                  "h-7 text-xs bg-white dark:bg-slate-900",
-                  !isApproveEditable &&
-                    "font-medium text-slate-900 dark:text-slate-100 bg-slate-50 dark:bg-slate-800/80 disabled:opacity-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
-                )}
-              />
-            </div>
-            <div className="flex flex-col gap-0.5">
-              <label className="font-medium text-slate-600">หมายเหตุอนุมัติ 2</label>
-              <Input
-                maxLength={30}
-                disabled={!isApproveEditable}
-                value={note2}
-                onChange={(e) => setNote2(e.target.value)}
-                className={cn(
-                  "h-7 text-xs bg-white dark:bg-slate-900",
-                  !isApproveEditable &&
-                    "font-medium text-slate-900 dark:text-slate-100 bg-slate-50 dark:bg-slate-800/80 disabled:opacity-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
-                )}
-              />
-            </div>
-            <div className="flex flex-col gap-0.5">
-              <label className="font-medium text-slate-600">หมายเหตุอนุมัติ 3</label>
-              <Input
-                maxLength={30}
-                disabled={!isApproveEditable}
-                value={note3}
-                onChange={(e) => setNote3(e.target.value)}
-                className={cn(
-                  "h-7 text-xs bg-white dark:bg-slate-900",
-                  !isApproveEditable &&
-                    "font-medium text-slate-900 dark:text-slate-100 bg-slate-50 dark:bg-slate-800/80 disabled:opacity-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
-                )}
-              />
-            </div>
-          </div>
-        </div>
-      </div>
       <div className="flex-1 min-h-0 flex flex-col px-3 sm:px-4 pb-1.5">
         <div className="flex-1 min-h-0 flex flex-col bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg shadow-xs overflow-hidden">
           <div className="px-4 py-1.5 bg-slate-50 dark:bg-slate-800 border-b flex flex-wrap items-center justify-between gap-2 text-xs shrink-0">
@@ -772,6 +603,175 @@ export function Arm120DetailView({
                   </span>
                 </div>
               </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div className="px-3 sm:px-4 pb-1 shrink-0">
+        <div className="bg-emerald-50/40 dark:bg-emerald-950/20 border border-emerald-200 dark:border-emerald-800 rounded-lg p-2.5 space-y-2 text-xs">
+          <div className="grid grid-cols-1 md:grid-cols-6 gap-2 items-end">
+            <div className="flex flex-col gap-0.5">
+              <label className="font-semibold text-emerald-900 dark:text-emerald-300 flex items-center gap-1">
+                <UserCheck className="w-3.5 h-3.5" /> ผลการอนุมัติ
+              </label>
+              <select
+                value={approveCode}
+                disabled={!isApproveEditable}
+                onChange={(e) => {
+                  const v = e.target.value as "Y" | "N"
+                  setApproveCode(v)
+                  if (v === "Y") {
+                    setRejectReason("")
+                    clearDetailFieldError("reject_reason")
+                  } else if (!rejectReason && rejectReasonOptions[0]?.code) {
+                    setRejectReason(rejectReasonOptions[0].code)
+                  }
+                  clearDetailFieldError("approve_code")
+                }}
+                className={cn(
+                  "h-7 bg-white dark:bg-slate-900 border border-emerald-300 rounded px-2 text-xs font-bold",
+                  isApproveEditable
+                    ? "text-emerald-800 dark:text-emerald-300"
+                    : "bg-slate-50 dark:bg-slate-800/80 text-slate-900 dark:text-slate-100 disabled:opacity-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                )}
+              >
+                <option value="Y">อนุมัติคำสั่งซื้อ</option>
+                <option value="N">ไม่อนุมัติคำสั่งซื้อ</option>
+              </select>
+            </div>
+
+            <div className="flex flex-col gap-0.5">
+              <label className="font-medium text-slate-600">ผู้อนุมัติ</label>
+              <select
+                value={approverUser}
+                disabled={!isApproveEditable}
+                onChange={(e) => setApproverUser(e.target.value)}
+                className={cn(
+                  "h-7 bg-white dark:bg-slate-900 border border-slate-300 rounded px-2 text-xs",
+                  !isApproveEditable &&
+                    "font-medium bg-slate-50 dark:bg-slate-800/80 text-slate-900 dark:text-slate-100 disabled:opacity-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                )}
+              >
+                {approverOptions.map((ap) => (
+                  <option key={ap.code} value={ap.code}>
+                    {ap.code} — {ap.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="md:col-span-3 flex flex-col gap-0.5">
+              <label className="font-medium text-slate-600">
+                รหัสเหตุผลไม่อนุมัติ {approveCode === "N" ? "*" : ""}
+              </label>
+              <div className="flex items-center gap-1.5">
+                <Input
+                  maxLength={2}
+                  disabled={!isApproveEditable || approveCode === "Y"}
+                  value={approveCode === "Y" ? "" : rejectReason}
+                  onChange={(e) => {
+                    setRejectReason(e.target.value.toUpperCase())
+                    clearDetailFieldError("reject_reason")
+                  }}
+                  onBlur={onRejectReasonBlur}
+                  onKeyDown={(e) => {
+                    if ((e.key === "F2" || e.key === "F4") && isApproveEditable && approveCode === "N") {
+                      e.preventDefault()
+                      e.stopPropagation()
+                      onOpenRejectLookup()
+                    }
+                  }}
+                  className={cn(
+                    "w-16 h-7 text-xs font-mono text-center bg-white dark:bg-slate-900 shrink-0",
+                    (!isApproveEditable || approveCode === "Y") &&
+                      "disabled:opacity-80 font-medium bg-slate-50 dark:bg-slate-800/80 text-slate-900 dark:text-slate-100 [&:disabled]:[-webkit-text-fill-color:currentColor]",
+                    detailErrorFields.has("reject_reason") && INPUT_ERROR_CLASS
+                  )}
+                />
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={!isApproveEditable || approveCode === "Y"}
+                  onClick={onOpenRejectLookup}
+                  title="ค้นหารหัสเหตุผลไม่อนุมัติ (F2/F4)"
+                  className="h-7 w-7 p-0 shrink-0"
+                >
+                  <Search className="w-3.5 h-3.5" />
+                </Button>
+                <Input
+                  disabled
+                  value={approveCode === "Y" ? "" : activeRejectName || "-"}
+                  className={cn(
+                    "h-7 flex-1 text-xs bg-slate-50 font-semibold text-slate-700 disabled:opacity-100 [&:disabled]:[-webkit-text-fill-color:currentColor]",
+                    detailErrorFields.has("reject_reason") && INPUT_ERROR_CLASS
+                  )}
+                />
+              </div>
+            </div>
+
+            <div className="flex flex-col gap-0.5">
+              <label className="font-medium text-slate-600">สถานะการพิจารณา</label>
+              <Input
+                disabled
+                value={
+                  hdr.is_cancelled
+                    ? "ยกเลิกแล้ว"
+                    : hdr.is_approved
+                    ? "อนุมัติแล้ว"
+                    : hdr.is_rejected
+                    ? "ไม่อนุมัติ"
+                    : selectedOrder?.can_approve
+                    ? "รออนุมัติ"
+                    : "ไม่สามารถอนุมัติได้"
+                }
+                className="h-7 text-xs font-semibold text-slate-900 dark:text-slate-100 bg-slate-50 dark:bg-slate-800/80 text-center disabled:opacity-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
+            <div className="flex flex-col gap-0.5">
+              <label className="font-medium text-slate-600">หมายเหตุอนุมัติ 1</label>
+              <Input
+                maxLength={30}
+                disabled={!isApproveEditable}
+                value={note1}
+                onChange={(e) => setNote1(e.target.value)}
+                className={cn(
+                  "h-7 text-xs bg-white dark:bg-slate-900",
+                  !isApproveEditable &&
+                    "font-medium text-slate-900 dark:text-slate-100 bg-slate-50 dark:bg-slate-800/80 disabled:opacity-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                )}
+              />
+            </div>
+            <div className="flex flex-col gap-0.5">
+              <label className="font-medium text-slate-600">หมายเหตุอนุมัติ 2</label>
+              <Input
+                maxLength={30}
+                disabled={!isApproveEditable}
+                value={note2}
+                onChange={(e) => setNote2(e.target.value)}
+                className={cn(
+                  "h-7 text-xs bg-white dark:bg-slate-900",
+                  !isApproveEditable &&
+                    "font-medium text-slate-900 dark:text-slate-100 bg-slate-50 dark:bg-slate-800/80 disabled:opacity-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                )}
+              />
+            </div>
+            <div className="flex flex-col gap-0.5">
+              <label className="font-medium text-slate-600">หมายเหตุอนุมัติ 3</label>
+              <Input
+                maxLength={30}
+                disabled={!isApproveEditable}
+                value={note3}
+                onChange={(e) => setNote3(e.target.value)}
+                className={cn(
+                  "h-7 text-xs bg-white dark:bg-slate-900",
+                  !isApproveEditable &&
+                    "font-medium text-slate-900 dark:text-slate-100 bg-slate-50 dark:bg-slate-800/80 disabled:opacity-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                )}
+              />
             </div>
           </div>
         </div>
