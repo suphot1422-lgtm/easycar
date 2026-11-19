@@ -371,8 +371,13 @@ export default function Arq110Page() {
         }
         return
       }
+      if (e.key === "F1") {
+        e.preventDefault()
+        setCustomerModalOpen(true)
+        return
+      }
       const fMap: Record<string, Arq110Tab> = {
-        F1: "F1", F2: "F2", F3: "F3", F4: "F4", F5: "F5",
+        F2: "F2", F3: "F3", F4: "F4",
         F6: "F6", F7: "F7", F8: "F8", F9: "F9", F11: "F11",
       }
       if (fMap[e.key]) {
@@ -499,8 +504,8 @@ export default function Arq110Page() {
           </div>
         </div>
 
-        {/* F1–F11 Pill Ribbon */}
-        <div className="grid grid-cols-2 sm:grid-cols-5 gap-1.5">
+        {/* F2–F11 Single-Row Compact Pill Ribbon */}
+        <div className="grid grid-cols-4 lg:grid-cols-8 gap-1.5">
           {FKEY_DEFS.map((def) => {
             const isActive = activeTab === def.key
             return (
@@ -509,14 +514,14 @@ export default function Arq110Page() {
                 type="button"
                 onClick={() => navigateTo(def.key, undefined, activeTab !== null && activeTab !== def.key)}
                 title={def.desc}
-                className={`h-8 px-2.5 rounded-md border text-left flex items-center gap-2 transition-all ${
+                className={`h-7 px-2 rounded-md border text-left flex items-center gap-1.5 transition-all ${
                   isActive
                     ? "bg-emerald-50 dark:bg-emerald-950/50 border-emerald-500 text-emerald-900 dark:text-emerald-200 ring-1 ring-emerald-400/50 shadow-xs"
                     : "bg-slate-50/70 dark:bg-slate-800/60 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
                 }`}
               >
                 <span
-                  className={`px-1.5 py-0.5 rounded text-[10px] font-bold shrink-0 ${
+                  className={`px-1 py-0.5 rounded text-[10px] font-bold shrink-0 leading-none ${
                     isActive
                       ? "bg-emerald-600 text-white"
                       : "bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200"
@@ -588,7 +593,7 @@ export default function Arq110Page() {
             </span>
           </div>
           <div className="shrink-0 font-semibold text-emerald-300">
-            {activeDef ? `${activeDef.key} : ${activeDef.label}` : "ยังไม่ได้เลือกฟังก์ชันการสอบถาม (กรุณากด F1 – F11)"}
+            {activeDef ? `${activeDef.key} : ${activeDef.label}` : "ยังไม่ได้เลือกฟังก์ชันการสอบถาม (กรุณากด F2 – F11)"}
           </div>
         </div>
 
@@ -601,11 +606,11 @@ export default function Arq110Page() {
           <div className="flex-1 flex flex-col items-center justify-center text-center px-4 text-slate-500">
             <Layers className="w-10 h-10 text-slate-300 dark:text-slate-600 mb-2" />
             <div className="text-sm font-bold text-slate-700 dark:text-slate-200">
-              กรุณากดเลือกฟังก์ชันการสอบถาม (F1 – F11) เพื่อแสดงข้อมูล
+              กรุณากดเลือกฟังก์ชันการสอบถาม (F2 – F11) เพื่อแสดงข้อมูล
             </div>
             <p className="text-xs text-slate-400 mt-1 max-w-md">
-              สามารถระบุเงื่อนไขด้านบนแล้วเลือกฟังก์ชันที่ต้องการ เช่น รายชื่อลูกหนี้ (F1), ใบสั่งขายค้างส่ง (F2),
-              หนี้คงค้างรายเอกสาร (F6), สเตทเมนท์ลูกหนี้ (F7), วิเคราะห์อายุหนี้ (F9) หรือเช็ครับครบกำหนด (F11)
+              สามารถระบุเงื่อนไขด้านบนแล้วเลือกฟังก์ชันที่ต้องการ เช่น ใบสั่งขายค้างส่ง (F2), หนี้คงค้างรายเอกสาร (F6),
+              สเตทเมนท์ลูกหนี้ (F7), สรุปยอดลูกหนี้ (F8), วิเคราะห์อายุหนี้ (F9) หรือเช็คครบกำหนด (F11)
             </p>
           </div>
         ) : activeTab === "F5" || activeTab === "F8" || activeTab === "F9" ? (
