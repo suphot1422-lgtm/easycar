@@ -122,10 +122,12 @@ interface NavSnapshot {
   filterDateTo: string
   items: any[]
   summaryMeta: Record<string, any>
+  selectedRowKey?: string
 }
 
 export default function PAQ110CPage() {
   const router = useRouter()
+  const [highlightedRowKey, setHighlightedRowKey] = useState<string | null>(null)
 
   // ── 1. Active F-Key Tab & Multi-Level Drill-down History Stack ──
   const [activeTab, setActiveTab] = useState<FKeyType | null>(null)
@@ -422,6 +424,7 @@ export default function PAQ110CPage() {
     lastSearchedProductRef.current = ""
     lastSearchedFrameRef.current = ""
     setNavHistory([])
+    setHighlightedRowKey(null)
     setActiveTab(null)
     setItems([])
     setSummaryMeta({})
@@ -429,7 +432,7 @@ export default function PAQ110CPage() {
   }
 
   // ── 7. Multi-Level Navigation Snapshot & Drill-down Helpers ──
-  const pushCurrentSnapshot = () => {
+  const pushCurrentSnapshot = (selectedRowKey?: string) => {
     if (!activeTab) return
     const snapshot: NavSnapshot = {
       tab: activeTab,
@@ -449,14 +452,16 @@ export default function PAQ110CPage() {
       filterDateTo,
       items,
       summaryMeta,
+      selectedRowKey,
     }
     setNavHistory((prev) => [...prev, snapshot])
+    setHighlightedRowKey(null)
   }
 
   const handleDrillDownVendor = (vendorCode: string, vendorName?: string, targetFKey: FKeyType = "F5") => {
     if (!vendorCode) return
     const cleanCode = vendorCode.trim().toUpperCase()
-    pushCurrentSnapshot()
+    pushCurrentSnapshot(`V:${cleanCode}`)
     setCriteriaVendorCode(cleanCode)
     setCriteriaProductCode("")
     setCriteriaProductName("")
@@ -484,7 +489,7 @@ export default function PAQ110CPage() {
   ) => {
     if (!itemCode) return
     const cleanCode = itemCode.trim().toUpperCase()
-    pushCurrentSnapshot()
+    pushCurrentSnapshot(`P:${(rowVendorCode || "").trim().toUpperCase()}|${cleanCode}|${(rowFrameNo || "").trim().toUpperCase()}`)
 
     // Preserve existing Vendor filter (or use row vendor when drilling down from F5 Receipt By Vendor)
     const keepVendorCode =
@@ -538,7 +543,7 @@ export default function PAQ110CPage() {
   const handleDrillDownChassis = (frameNo: string, targetFKey: FKeyType = "F4") => {
     if (!frameNo) return
     const cleanFrame = frameNo.trim().toUpperCase()
-    pushCurrentSnapshot()
+    pushCurrentSnapshot(`F:${cleanFrame}`)
     const keepVendorCode = criteriaVendorCode.trim().toUpperCase()
     const keepProductCode = criteriaProductCode.trim().toUpperCase()
     // คงช่วงวันที่เดิมที่ผู้ใช้อยู่ (ห้ามแอบขยายช่วงวันที่เป็นต้นปี)
@@ -687,6 +692,7 @@ export default function PAQ110CPage() {
       }
       setPage(snapshot.page)
       setActiveTab(snapshot.tab)
+      setHighlightedRowKey(snapshot.selectedRowKey || null)
 
       fetchInquiryData(
         snapshot.tab,
@@ -2712,6 +2718,11 @@ export default function PAQ110CPage() {
                         paginatedItems.map((it, idx) => {
                           const globalIdx = (page - 1) * effectivePageSize + idx + 1
                           const isOdd = idx % 2 === 1
+                          const rowPKey = `P:${(it.vendor_code || "").trim().toUpperCase()}|${(it.item_code || "").trim().toUpperCase()}|${(it.frame_no || "").trim().toUpperCase()}`
+                          const rowFKey = `F:${(it.frame_no || "").trim().toUpperCase()}`
+                          const isHighlighted =
+                            highlightedRowKey !== null &&
+                            (highlightedRowKey === rowPKey || (it.frame_no && highlightedRowKey === rowFKey))
                           return (
                             <TableRow
                               key={`${it.vendor_code || ""}-${it.frame_no || ""}-${it.item_code}-${it.color_code}-${idx}`}
@@ -2727,7 +2738,11 @@ export default function PAQ110CPage() {
                               title={(activeTab === "F5" || activeTab === "F6") ? "ดับเบิลคลิกเพื่อดูรายละเอียดใบรับสินค้านี้ (F3)" : "ดับเบิลคลิกเพื่อดูรายละเอียดใบรับตามคัสซี/วันที่ (F4)"}
                               className={cn(
                                 "h-8 divide-x divide-slate-200 dark:divide-slate-800 font-mono transition-colors hover:bg-rose-100/60 cursor-pointer",
-                                isOdd ? "bg-rose-50/50 dark:bg-rose-950/20" : "bg-white dark:bg-slate-900"
+                                isHighlighted
+                                  ? "!bg-amber-100 dark:!bg-amber-900/40 ring-2 ring-inset ring-amber-400/80"
+                                  : isOdd
+                                    ? "bg-rose-50/50 dark:bg-rose-950/20"
+                                    : "bg-white dark:bg-slate-900"
                               )}
                             >
                               <TableCell className="text-center text-slate-500 font-sans">{globalIdx}</TableCell>
@@ -2990,6 +3005,13 @@ export default function PAQ110CPage() {
                         paginatedItems.map((it, idx) => {
                           const rank = it.cur_rank || (page - 1) * effectivePageSize + idx + 1
                           const isTop3 = rank <= 3
+                          const rankKey =
+                            activeTab === "F10"
+                              ? `V:${(it.vendor_code || "").trim().toUpperCase()}`
+                              : activeTab === "F11"
+                                ? `P:|${(it.item_code || "").trim().toUpperCase()}|`
+                                : `F:${(it.frame_no || "").trim().toUpperCase()}`
+                          const isHighlighted = highlightedRowKey !== null && highlightedRowKey === rankKey
                           return (
                             <TableRow
                               key={idx}
@@ -3004,7 +3026,11 @@ export default function PAQ110CPage() {
                               }}
                               className={cn(
                                 "h-8 divide-x divide-slate-200 font-mono transition-colors hover:bg-rose-100/60 cursor-pointer",
-                                idx % 2 === 1 ? "bg-rose-50/50" : "bg-white"
+                                isHighlighted
+                                  ? "!bg-amber-100 dark:!bg-amber-900/40 ring-2 ring-inset ring-amber-400/80"
+                                  : idx % 2 === 1
+                                    ? "bg-rose-50/50"
+                                    : "bg-white"
                               )}
                             >
                               <TableCell className="text-center font-bold">
