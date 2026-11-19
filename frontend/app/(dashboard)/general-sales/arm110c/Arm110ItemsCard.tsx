@@ -38,6 +38,13 @@ interface Arm110ItemsCardProps {
   displayedFormItems: OrderLineItem[]
   itemSearchText: string
   setItemSearchText: (v: string) => void
+  formFrameNo?: string
+  setFormFrameNo?: (v: string) => void
+  onFrameNoBlur?: () => void
+  onOpenFrameLookup?: () => void
+  formModelCode?: string
+  setFormModelCode?: (v: string) => void
+  clearFieldError?: (k: string) => void
   formExchangeRate: number
   formVatFlag: VatFlag
   vatRate: number
@@ -66,6 +73,13 @@ export function Arm110ItemsCard(props: Arm110ItemsCardProps) {
     displayedFormItems,
     itemSearchText,
     setItemSearchText,
+    formFrameNo = "",
+    setFormFrameNo,
+    onFrameNoBlur,
+    onOpenFrameLookup,
+    formModelCode = "",
+    setFormModelCode,
+    clearFieldError,
     formExchangeRate,
     formVatFlag,
     vatRate,
@@ -126,20 +140,19 @@ export function Arm110ItemsCard(props: Arm110ItemsCardProps) {
             <TableHeader className="sticky top-0 z-10 bg-slate-100 dark:bg-slate-800 border-b">
               <TableRow className="h-8 hover:bg-transparent">
                 <TableHead className="w-10 text-center font-semibold">ลำดับ</TableHead>
-                <TableHead className="w-18 text-center font-semibold">สถานะ</TableHead>
-                <TableHead className="w-32 font-semibold">รหัสสินค้า</TableHead>
-                <TableHead className="min-w-[180px] font-semibold">ชื่อสินค้า / หน่วยนับ</TableHead>
+                <TableHead className="w-28 font-semibold">รหัสสินค้า</TableHead>
+                <TableHead className="min-w-[160px] font-semibold">ชื่อสินค้า</TableHead>
                 <TableHead className="w-20 text-center font-semibold">รหัสสี</TableHead>
-                <TableHead className="w-16 text-center font-semibold">คลัง</TableHead>
+                <TableHead className="w-40 font-semibold">คัสซี / เลขตัวถัง</TableHead>
+                <TableHead className="w-24 font-semibold">รุ่นรถ</TableHead>
                 <TableHead className="w-16 text-right font-semibold">จำนวน (#1)</TableHead>
                 <TableHead className="w-16 text-right font-semibold">จำนวน (#2)</TableHead>
-                <TableHead className="w-16 text-right font-semibold">เผื่อผลิต</TableHead>
-                <TableHead className="w-16 text-right font-semibold">ค้างส่ง</TableHead>
                 <TableHead className="w-24 text-right font-semibold">ราคา/หน่วย (#1)</TableHead>
-                <TableHead className="w-24 text-right font-semibold">ราคา/หน่วย (#2)</TableHead>
+                <TableHead className="w-24 text-right font-semibold">ราคา (#2)</TableHead>
                 <TableHead className="w-16 text-right font-semibold">ส่วนลด (%)</TableHead>
-                <TableHead className="w-28 text-right font-semibold">จำนวนเงิน</TableHead>
-                <TableHead className="w-32 font-semibold">หมายเหตุรายการ</TableHead>
+                <TableHead className="w-28 text-right font-semibold">จำนวนเงิน (บาท)</TableHead>
+                <TableHead className="w-32 font-semibold">คำอธิบายรายการ</TableHead>
+                <TableHead className="w-20 text-center font-semibold">สถานะ</TableHead>
                 {!isReadOnly && <TableHead className="w-10 text-center font-semibold">ลบ</TableHead>}
               </TableRow>
             </TableHeader>
@@ -175,34 +188,6 @@ export function Arm110ItemsCard(props: Arm110ItemsCardProps) {
                   >
                     <TableCell className="text-center font-mono text-muted-foreground">
                       {item.seq_no}
-                    </TableCell>
-
-                    <TableCell className="px-1 py-1 text-center">
-                      {isRowLocked ? (
-                        item.status === "I" || item.status === "C" ? (
-                          <span className="bg-rose-50 text-rose-700 border-rose-300 dark:bg-rose-950/40 dark:text-rose-400 font-medium px-2 py-0.5 rounded-full border text-[11px]">
-                            ยกเลิก
-                          </span>
-                        ) : (
-                          <span className="bg-emerald-50 text-emerald-700 border-emerald-300 dark:bg-emerald-950/40 dark:text-emerald-400 font-medium px-2 py-0.5 rounded-full border text-[11px]">
-                            ปกติ
-                          </span>
-                        )
-                      ) : (
-                        <select
-                          value={item.status || "A"}
-                          onChange={(e) => onUpdateItemLine(item.id, "status", e.target.value)}
-                          className={cn(
-                            "h-7 text-[11px] font-semibold rounded-full border px-1.5 w-full",
-                            item.status === "I"
-                              ? "bg-rose-50 text-rose-700 border-rose-300 dark:bg-rose-950/40 dark:text-rose-400"
-                              : "bg-emerald-50 text-emerald-700 border-emerald-300 dark:bg-emerald-950/40 dark:text-emerald-400"
-                          )}
-                        >
-                          <option value="A">ปกติ</option>
-                          <option value="I">ยกเลิก</option>
-                        </select>
-                      )}
                     </TableCell>
 
                     <TableCell className="px-1 py-1">
@@ -298,38 +283,53 @@ export function Arm110ItemsCard(props: Arm110ItemsCardProps) {
                     <TableCell className="px-1 py-1">
                       <div className="relative flex items-center">
                         <Input
-                          maxLength={3}
+                          maxLength={20}
                           disabled={isRowLocked}
-                          value={item.warehouse}
-                          onChange={(e) =>
-                            onUpdateItemLine(item.id, "warehouse", e.target.value.toUpperCase())
-                          }
-                          onBlur={(e) => onLineWarehouseBlur(item.id, e.target.value)}
+                          value={formFrameNo}
+                          onChange={(e) => {
+                            clearFieldError?.("frame_no")
+                            setFormFrameNo?.(e.target.value.toUpperCase())
+                          }}
+                          onBlur={() => onFrameNoBlur?.()}
                           onKeyDown={(e) => {
-                            if (e.key === "F2" || e.key === "F4") {
+                            if ((e.key === "F2" || e.key === "F4") && !isRowLocked) {
                               e.preventDefault()
-                              onOpenLineWarehouseLookup(item.id)
+                              onOpenFrameLookup?.()
                             }
                           }}
                           className={cn(
-                            "h-7 text-xs font-mono text-center uppercase pr-5 bg-white dark:bg-slate-800 disabled:opacity-100",
+                            "h-7 text-xs font-mono uppercase pr-6 bg-white dark:bg-slate-800 disabled:opacity-100",
                             isRowLocked &&
                               "text-red-700 dark:text-red-400 font-bold [&:disabled]:[-webkit-text-fill-color:currentColor]",
-                            whsErr && ERR_CLS
+                            errorFields.has("frame_no") && ERR_CLS
                           )}
                         />
                         {!isRowLocked && (
                           <button
                             type="button"
                             onMouseDown={(e) => e.preventDefault()}
-                            onClick={() => onOpenLineWarehouseLookup(item.id)}
-                            className="absolute right-1 text-slate-400 hover:text-blue-600"
-                            title="ค้นหาคลังสินค้าย่อย (F2)"
+                            onClick={() => onOpenFrameLookup?.()}
+                            className="absolute right-1.5 text-slate-400 hover:text-blue-600"
+                            title="ค้นหาคัสซี / เลขตัวถัง (F2)"
                           >
-                            <Search className="w-3 h-3" />
+                            <Search className="w-3.5 h-3.5" />
                           </button>
                         )}
                       </div>
+                    </TableCell>
+
+                    <TableCell className="px-1 py-1">
+                      <Input
+                        maxLength={20}
+                        disabled={isRowLocked}
+                        value={formModelCode}
+                        onChange={(e) => setFormModelCode?.(e.target.value.toUpperCase())}
+                        className={cn(
+                          "h-7 text-xs font-mono uppercase bg-white dark:bg-slate-800 disabled:opacity-100",
+                          isRowLocked &&
+                            "text-red-700 dark:text-red-400 font-bold [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                        )}
+                      />
                     </TableCell>
                     <TableCell className="px-1 py-1">
                       <Input
@@ -368,26 +368,6 @@ export function Arm110ItemsCard(props: Arm110ItemsCardProps) {
                           (isRowLocked || !hasUnit2) &&
                             "text-red-700 dark:text-red-400 font-bold bg-slate-50 [&:disabled]:[-webkit-text-fill-color:currentColor]"
                         )}
-                      />
-                    </TableCell>
-
-                    <TableCell className="px-1 py-1">
-                      <Input
-                        disabled
-                        value={prodLabel}
-                        className="h-7 text-xs font-mono font-bold text-right text-red-700 dark:text-red-400 bg-slate-50 dark:bg-slate-800 disabled:opacity-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
-                      />
-                    </TableCell>
-
-                    <TableCell className="px-1 py-1">
-                      <Input
-                        disabled
-                        value={
-                          hasUnit2 && Number(item.balance_qty2) > 0
-                            ? `${item.balance_qty}/${item.balance_qty2}`
-                            : `${item.balance_qty}`
-                        }
-                        className="h-7 text-xs font-mono font-bold text-right text-red-700 dark:text-red-400 bg-slate-50 dark:bg-slate-800 disabled:opacity-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
                       />
                     </TableCell>
 
@@ -475,6 +455,34 @@ export function Arm110ItemsCard(props: Arm110ItemsCardProps) {
                       />
                     </TableCell>
 
+                    <TableCell className="px-1 py-1 text-center">
+                      {isRowLocked ? (
+                        item.status === "I" || item.status === "C" ? (
+                          <span className="bg-rose-50 text-rose-700 border-rose-300 dark:bg-rose-950/40 dark:text-rose-400 font-medium px-2 py-0.5 rounded-full border text-[11px]">
+                            ยกเลิก
+                          </span>
+                        ) : (
+                          <span className="bg-emerald-50 text-emerald-700 border-emerald-300 dark:bg-emerald-950/40 dark:text-emerald-400 font-medium px-2 py-0.5 rounded-full border text-[11px]">
+                            ปกติ
+                          </span>
+                        )
+                      ) : (
+                        <select
+                          value={item.status || "A"}
+                          onChange={(e) => onUpdateItemLine(item.id, "status", e.target.value)}
+                          className={cn(
+                            "h-7 text-[11px] font-semibold rounded-full border px-1.5 w-full",
+                            item.status === "I"
+                              ? "bg-rose-50 text-rose-700 border-rose-300 dark:bg-rose-950/40 dark:text-rose-400"
+                              : "bg-emerald-50 text-emerald-700 border-emerald-300 dark:bg-emerald-950/40 dark:text-emerald-400"
+                          )}
+                        >
+                          <option value="A">ปกติ</option>
+                          <option value="I">ยกเลิก</option>
+                        </select>
+                      )}
+                    </TableCell>
+
                     {!isReadOnly && (
                       <TableCell className="text-center px-1 py-1">
                         <Button
@@ -523,17 +531,11 @@ export function Arm110ItemsCard(props: Arm110ItemsCardProps) {
               </div>
             </div>
 
-            <div className="grid grid-cols-2 sm:grid-cols-6 gap-2 w-full xl:w-auto text-xs">
+            <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 w-full xl:w-auto text-xs">
               <div className="flex flex-col gap-0.5 px-2.5 py-1 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-right">
                 <span className="text-[10px] text-slate-500">รวมจำนวนสั่ง (#1 / #2)</span>
                 <span className="font-mono font-bold text-xs text-slate-900 dark:text-slate-100">
                   {calculatedTotals.totalOrderQty1} / {calculatedTotals.totalOrderQty2}
-                </span>
-              </div>
-              <div className="flex flex-col gap-0.5 px-2.5 py-1 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-right">
-                <span className="text-[10px] text-slate-500">รวมเผื่อผลิต (#1 / #2)</span>
-                <span className="font-mono font-bold text-xs text-slate-900 dark:text-slate-100">
-                  {calculatedTotals.totalProdQty1} / {calculatedTotals.totalProdQty2}
                 </span>
               </div>
               <div className="flex flex-col gap-0.5 px-2.5 py-1 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-right">

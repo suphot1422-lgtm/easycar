@@ -1821,6 +1821,13 @@ export default function Arm110CustomerSalesOrderPage() {
             displayedFormItems={displayedFormItems}
             itemSearchText={itemSearchText}
             setItemSearchText={setItemSearchText}
+            formFrameNo={formFrameNo}
+            setFormFrameNo={setFormFrameNo}
+            onFrameNoBlur={handleFrameNoBlur}
+            onOpenFrameLookup={handleOpenFrameLookup}
+            formModelCode={formModelCode}
+            setFormModelCode={setFormModelCode}
+            clearFieldError={clearFieldError}
             formExchangeRate={formExchangeRate}
             formVatFlag={formVatFlag}
             vatRate={vatRate}

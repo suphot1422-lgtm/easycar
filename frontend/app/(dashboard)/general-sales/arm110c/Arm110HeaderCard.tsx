@@ -460,9 +460,9 @@ export function Arm110HeaderCard(props: Arm110HeaderCardProps) {
           </div>
         </div>
 
-        {/* Row 3 (Inline): พนักงานขาย [ค้นหา][ล้าง] · เลขตัวถัง/รุ่นรถ [ค้นหา][ล้าง] · รายละเอียดงาน */}
+        {/* Row 3 (Inline): พนักงานขาย [ค้นหา][ล้าง] · รายละเอียดงาน */}
         <div className="grid grid-cols-1 md:grid-cols-12 gap-2 items-center">
-          <div className="md:col-span-4 flex items-center gap-1.5 min-w-0">
+          <div className="md:col-span-5 flex items-center gap-1.5 min-w-0">
             <span className={LBL}>พนักงานขาย</span>
             <Input
               maxLength={4}
@@ -512,60 +512,7 @@ export function Arm110HeaderCard(props: Arm110HeaderCardProps) {
             )}
           </div>
 
-          <div className="md:col-span-5 flex items-center gap-1.5 min-w-0">
-            <span className={LBL}>เลขตัวถัง</span>
-            <Input
-              maxLength={20}
-              disabled={isReadOnly}
-              value={formFrameNo}
-              onChange={(e) => {
-                clearFieldError("frame_no")
-                setFormFrameNo(e.target.value.toUpperCase())
-              }}
-              onBlur={onFrameNoBlur}
-              onKeyDown={(e) => {
-                if ((e.key === "F2" || e.key === "F4") && !isReadOnly) {
-                  e.preventDefault()
-                  onOpenFrameLookup()
-                }
-              }}
-              className={cn(
-                "h-7 flex-1 min-w-0 text-xs font-mono uppercase bg-white dark:bg-slate-800 disabled:opacity-100",
-                isReadOnly && LOCKED_CLS,
-                errorFields.has("frame_no") && ERR_CLS
-              )}
-            />
-            <Input
-              maxLength={20}
-              disabled={isReadOnly}
-              value={formModelCode}
-              onChange={(e) => setFormModelCode(e.target.value.toUpperCase())}
-              className={cn(
-                "h-7 w-24 shrink-0 text-xs font-mono uppercase bg-white dark:bg-slate-800 disabled:opacity-100",
-                isReadOnly && LOCKED_CLS
-              )}
-            />
-            {!isReadOnly && (
-              <>
-                <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={onOpenFrameLookup} className={BTN_FIND}>
-                  <Search className="w-3 h-3" />
-                  ค้นหา
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setFormFrameNo("")
-                    setFormModelCode("")
-                  }}
-                  className={BTN_CLR}
-                >
-                  ล้าง
-                </button>
-              </>
-            )}
-          </div>
-
-          <div className="md:col-span-3 flex items-center gap-1.5 min-w-0">
+          <div className="md:col-span-7 flex items-center gap-1.5 min-w-0">
             <span className={LBL}>รายละเอียดงาน</span>
             <Input
               maxLength={40}
