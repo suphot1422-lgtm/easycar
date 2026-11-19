@@ -94,6 +94,8 @@ export interface OrderDeliveryRow {
 export interface CustomerLookupItem {
   customer_code: string
   customer_code_formatted?: string
+  customer_group?: string
+  customer_group_label?: string
   customer_name: string
   address1?: string
   address2?: string

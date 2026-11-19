@@ -1,7 +1,7 @@
 "use client"
 
-import React from "react"
-import { AlertCircle, XCircle } from "lucide-react"
+import React, { useState, useEffect, useMemo } from "react"
+import { AlertCircle, Search, X, XCircle } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import {
@@ -77,72 +77,152 @@ export function Arm110Modals(props: Arm110ModalsProps) {
     onSelectProduct,
   } = props
 
+  const [customerGroup, setCustomerGroup] = useState<"ALL" | "1" | "2">("ALL")
+
+  useEffect(() => {
+    if (customerLookupOpen) setCustomerGroup("ALL")
+  }, [customerLookupOpen])
+
+  const groupFilteredCustomers = useMemo(() => {
+    if (customerGroup === "ALL") return filteredCustomers
+    return filteredCustomers.filter((c) => {
+      const grp = c.customer_group || (c.customer_code.startsWith("1") ? "1" : c.customer_code.startsWith("2") ? "2" : "")
+      return grp === customerGroup
+    })
+  }, [filteredCustomers, customerGroup])
+
   return (
     <>
       <Dialog open={customerLookupOpen} onOpenChange={setCustomerLookupOpen}>
         <DialogContent
           showClose={false}
-          className="max-w-3xl max-h-[82vh] flex flex-col p-4 bg-background border shadow-2xl rounded-lg"
+          className="max-w-3xl max-h-[82vh] flex flex-col p-0 overflow-hidden bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-2xl rounded-xl"
         >
-          <DialogHeader className="pb-2 border-b shrink-0">
-            <DialogTitle className="text-sm font-semibold">ค้นหาและเลือกลูกค้า (F2)</DialogTitle>
-          </DialogHeader>
-          <div className="space-y-3 py-2 text-xs flex-1 overflow-hidden flex flex-col">
-            <Input
-              value={customerSearch}
-              onChange={(e) => setCustomerSearch(e.target.value)}
-              className="h-7 text-xs bg-background"
-              autoFocus
-            />
-            <div className="border border-border rounded overflow-hidden flex-1 overflow-y-auto">
+          <div className="px-4 py-2.5 bg-slate-900 text-white flex items-center justify-between shrink-0">
+            <DialogTitle className="text-sm font-bold text-white">ค้นหาและเลือกรหัสลูกค้า</DialogTitle>
+            <button
+              type="button"
+              onClick={() => setCustomerLookupOpen(false)}
+              className="text-slate-300 hover:text-white p-1 rounded cursor-pointer"
+              aria-label="ปิดหน้าต่าง"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+
+          <div className="p-3 space-y-2 text-xs flex-1 overflow-hidden flex flex-col">
+            <div className="flex items-center gap-1.5 flex-wrap">
+              <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 mr-1">ประเภทลูกค้า:</span>
+              {([
+                { key: "ALL", label: "ทั้งหมด" },
+                { key: "1", label: "1 — บุคคลธรรมดา" },
+                { key: "2", label: "2 — บริษัท / นิติบุคคล" },
+              ] as const).map((tab) => (
+                <button
+                  key={tab.key}
+                  type="button"
+                  onClick={() => setCustomerGroup(tab.key)}
+                  className={`h-7 px-2.5 rounded text-xs font-semibold transition-colors cursor-pointer ${
+                    customerGroup === tab.key
+                      ? "bg-emerald-600 text-white shadow-xs"
+                      : "bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700"
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+
+            <div className="flex items-center gap-2">
+              <div className="relative flex-1">
+                <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+                <Input
+                  value={customerSearch}
+                  onChange={(e) => setCustomerSearch(e.target.value)}
+                  className="h-8 pl-8 text-xs bg-white dark:bg-slate-900 border-emerald-500 focus-visible:ring-emerald-500"
+                  autoFocus
+                />
+              </div>
+              <span className="text-xs font-medium text-slate-500 dark:text-slate-400 shrink-0 tabular-nums">
+                {groupFilteredCustomers.length} รายการ
+              </span>
+            </div>
+
+            <div className="border border-slate-200 dark:border-slate-700 rounded overflow-hidden flex-1 overflow-y-auto">
               <Table>
-                <TableHeader className="bg-muted/70 sticky top-0">
-                  <TableRow className="h-7 border-b">
-                    <TableHead className="h-7 py-1 px-2 text-[11px] w-28 font-mono">รหัสลูกค้า</TableHead>
-                    <TableHead className="h-7 py-1 px-2 text-[11px]">ชื่อลูกค้า</TableHead>
-                    <TableHead className="h-7 py-1 px-2 text-[11px]">ที่อยู่</TableHead>
-                    <TableHead className="h-7 py-1 px-2 text-[11px] w-16 text-right">เครดิต</TableHead>
+                <TableHeader className="bg-slate-100 dark:bg-slate-800 sticky top-0 z-10">
+                  <TableRow className="h-8 border-b">
+                    <TableHead className="h-8 py-1 px-2.5 text-[11px] w-28 font-semibold">รหัสลูกค้า</TableHead>
+                    <TableHead className="h-8 py-1 px-2.5 text-[11px] font-semibold">ชื่อลูกค้า</TableHead>
+                    <TableHead className="h-8 py-1 px-2.5 text-[11px] w-36 font-semibold">ประเภท</TableHead>
+                    <TableHead className="h-8 py-1 px-2.5 text-[11px] w-20 text-right font-semibold">เครดิต</TableHead>
+                    <TableHead className="h-8 py-1 px-2.5 text-[11px] w-16 text-center font-semibold">เลือก</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {loadingCustomers ? (
                     <TableRow>
-                      <TableCell colSpan={4} className="text-center py-8 text-xs text-muted-foreground">
+                      <TableCell colSpan={5} className="text-center py-8 text-xs text-muted-foreground">
                         กำลังค้นหาลูกค้า...
                       </TableCell>
                     </TableRow>
-                  ) : filteredCustomers.length === 0 ? (
+                  ) : groupFilteredCustomers.length === 0 ? (
                     <TableRow>
-                      <TableCell colSpan={4} className="text-center py-8 text-xs text-muted-foreground">
+                      <TableCell colSpan={5} className="text-center py-8 text-xs text-muted-foreground">
                         ไม่พบรายชื่อลูกค้าที่ค้นหา
                       </TableCell>
                     </TableRow>
                   ) : (
-                    filteredCustomers.map((c) => (
-                      <TableRow
-                        key={c.customer_code}
-                        className="h-8 border-b hover:bg-muted/50 cursor-pointer"
-                        onClick={() => onSelectCustomer(c)}
-                      >
-                        <TableCell className="h-8 py-1 px-2 font-mono font-bold text-blue-700">
-                          {c.customer_code_formatted || formatCustomerCodeWithHyphen(c.customer_code)}
-                        </TableCell>
-                        <TableCell className="h-8 py-1 px-2 font-medium">{c.customer_name}</TableCell>
-                        <TableCell className="h-8 py-1 px-2 text-muted-foreground truncate max-w-[240px]">
-                          {c.address || "-"}
-                        </TableCell>
-                        <TableCell className="h-8 py-1 px-2 text-right font-mono">{c.credit_days} วัน</TableCell>
-                      </TableRow>
-                    ))
+                    groupFilteredCustomers.map((c) => {
+                      const grp = c.customer_group || (c.customer_code.startsWith("1") ? "1" : c.customer_code.startsWith("2") ? "2" : "")
+                      const grpLabel = c.customer_group_label || (grp === "1" ? "บุคคลธรรมดา" : grp === "2" ? "บริษัท / นิติบุคคล" : "-")
+                      return (
+                        <TableRow
+                          key={c.customer_code}
+                          className="h-8 border-b hover:bg-slate-50 dark:hover:bg-slate-800/60 cursor-pointer"
+                          onClick={() => onSelectCustomer(c)}
+                        >
+                          <TableCell className="h-8 py-1 px-2.5 font-mono font-bold text-blue-700 dark:text-blue-400">
+                            {c.customer_code_formatted || formatCustomerCodeWithHyphen(c.customer_code)}
+                          </TableCell>
+                          <TableCell className="h-8 py-1 px-2.5 font-medium text-slate-900 dark:text-slate-100">
+                            {c.customer_name}
+                          </TableCell>
+                          <TableCell className="h-8 py-1 px-2.5">
+                            <span
+                              className={`inline-flex items-center px-2 py-0.5 rounded text-[10px] font-semibold ${
+                                grp === "2"
+                                  ? "bg-amber-50 text-amber-800 border border-amber-200 dark:bg-amber-950/40 dark:text-amber-300"
+                                  : grp === "1"
+                                    ? "bg-sky-50 text-sky-800 border border-sky-200 dark:bg-sky-950/40 dark:text-sky-300"
+                                    : "text-slate-500"
+                              }`}
+                            >
+                              {grpLabel}
+                            </span>
+                          </TableCell>
+                          <TableCell className="h-8 py-1 px-2.5 text-right font-mono text-slate-700 dark:text-slate-300">
+                            {c.credit_days} วัน
+                          </TableCell>
+                          <TableCell className="h-8 py-1 px-2.5 text-center">
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation()
+                                onSelectCustomer(c)
+                              }}
+                              className="h-6 px-2.5 rounded bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-semibold cursor-pointer"
+                            >
+                              เลือก
+                            </button>
+                          </TableCell>
+                        </TableRow>
+                      )
+                    })
                   )}
                 </TableBody>
               </Table>
             </div>
-          </div>
-          <div className="flex justify-end pt-2 border-t">
-            <Button variant="outline" size="sm" className="h-7 text-xs" onClick={() => setCustomerLookupOpen(false)}>
-              ปิดหน้าต่าง (F12)
-            </Button>
           </div>
         </DialogContent>
       </Dialog>

@@ -526,7 +526,7 @@ export default function Arm110CustomerSalesOrderPage() {
     setLoadingCustomers(true)
     try {
       const res = await fetch(
-        `/api/v1/general-sales/lookups/customers?company_code=${encodeURIComponent(formCompanyCode)}&department_code=${encodeURIComponent(formDepartmentCode)}&limit=200`
+        `/api/v1/general-sales/lookups/customers?company_code=${encodeURIComponent(formCompanyCode)}&department_code=${encodeURIComponent(formDepartmentCode)}&limit=500`
       )
       if (res.ok) setCustomerList(await res.json())
     } catch {

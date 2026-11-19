@@ -2280,118 +2280,104 @@ def lookup_customers(
     search: Optional[str] = Query(None, description="Search customer by code or name"),
     company_code: Optional[str] = Query("99"),
     department_code: Optional[str] = Query(None),
-    limit: int = Query(50, ge=1, le=200),
+    customer_group: Optional[str] = Query("ALL", description="ALL, 1 (บุคคลธรรมดา), 2 (บริษัท/นิติบุคคล)"),
+    limit: int = Query(100, ge=1, le=500),
     db: Session = Depends(get_db),
 ):
     """
-    Lookup customers from BIKCM1 union with distinct BIKSV1 (F4 Prompt SFLCNO).
+    Lookup customers from BIKCM1 + BIKCMX + BIKSTY + BIKAM1/3/SV1 (both 1=บุคคลธรรมดา & 2=บริษัท/นิติบุคคล).
     Resolves department-specific credit days from BIKAM3 (CMP+DEP -> '0000' -> fallback 30) per AS/400 HDR03.
     """
+    from app.api.arq110_service import _build_customer_name_map
+
     cmp_clean = (company_code or "99").strip()[:2]
     dep_clean = (department_code or "62").strip()[:2]
     acc_target = f"{cmp_clean}{dep_clean}"[:4]
+    cg_f = (customer_group or "ALL").strip().upper()
 
-    cond = ""
-    params: Dict[str, Any] = {"limit": limit, "acc_target": acc_target}
-    if search and search.strip():
-        raw_q = search.strip()
-        clean_q = raw_q.replace("-", "")
-        params["s"] = f"%{raw_q}%"
-        params["s_clean"] = f"%{clean_q}%"
-        cond = "WHERE (customer_code ILIKE :s OR customer_code ILIKE :s_clean OR customer_name ILIKE :s)"
+    name_map = _build_customer_name_map(db)
 
-    sql = text(f"""
-        SELECT
-            customer_code,
-            customer_name,
-            eng_name,
-            address1,
-            address2,
-            address,
-            salesman_code,
-            currency_code,
-            route_code,
-            delivery_method,
-            credit_days
-        FROM (
+    # Extra metadata from BIKCM1 (salesman, currency, route, delivery_method)
+    cm1_extra: Dict[str, Dict[str, Any]] = {}
+    for r in db.execute(
+        text("""
             SELECT
-                TRIM(c."CNOCM1") AS customer_code,
-                TRIM(c."TNMCM1") AS customer_name,
-                TRIM(COALESCE(c."ENMCM1", '')) AS eng_name,
-                TRIM(COALESCE(c."TA1CM1", '')) AS address1,
-                TRIM(COALESCE(c."TA2CM1", '')) AS address2,
-                TRIM(CONCAT_WS(' ', NULLIF(TRIM(c."TA1CM1"), ''), NULLIF(TRIM(c."TA2CM1"), ''))) AS address,
-                COALESCE(NULLIF(TRIM(c."DTLCM1"), ''), '1001') AS salesman_code,
-                COALESCE(NULLIF(TRIM(c."CURCM1"), ''), 'BHT') AS currency_code,
-                COALESCE(NULLIF(TRIM(c."SHPCM1"), ''), '01') AS route_code,
-                COALESCE(NULLIF(TRIM(c."SPRCM1"), ''), 'L') AS delivery_method,
+                TRIM("CNOCM1") AS cno,
+                COALESCE(NULLIF(TRIM("DTLCM1"), ''), '1001') AS salesman_code,
+                COALESCE(NULLIF(TRIM("CURCM1"), ''), 'BHT') AS currency_code,
+                COALESCE(NULLIF(TRIM("SHPCM1"), ''), '01') AS route_code,
+                COALESCE(NULLIF(TRIM("SPRCM1"), ''), 'L') AS delivery_method
+            FROM iszdta."BIKCM1"
+            WHERE "CNOCM1" IS NOT NULL AND TRIM("CNOCM1") != ''
+              AND TRIM(COALESCE("STSCM1", 'A')) != 'I'
+        """)
+    ).mappings().all():
+        cm1_extra[r["cno"]] = dict(r)
+
+    # Credit days map from BIKAM3 (priority: acc_target > '0000' > max > 30)
+    credit_map: Dict[str, int] = {}
+    for r in db.execute(
+        text("""
+            SELECT
+                TRIM("CNOAM3") AS cno,
                 COALESCE(
-                    (
-                        SELECT CAST(am3."CRTAM3" AS INTEGER)
-                        FROM iszdta."BIKAM3" am3
-                        WHERE TRIM(am3."CNOAM3") = TRIM(c."CNOCM1")
-                          AND TRIM(am3."ACCAM3") = :acc_target
-                          AND am3."CRTAM3" > 0
-                        LIMIT 1
-                    ),
-                    (
-                        SELECT CAST(am3."CRTAM3" AS INTEGER)
-                        FROM iszdta."BIKAM3" am3
-                        WHERE TRIM(am3."CNOAM3") = TRIM(c."CNOCM1")
-                          AND TRIM(am3."ACCAM3") = '0000'
-                          AND am3."CRTAM3" > 0
-                        LIMIT 1
-                    ),
-                    (
-                        SELECT MAX(CAST(am3."CRTAM3" AS INTEGER))
-                        FROM iszdta."BIKAM3" am3
-                        WHERE TRIM(am3."CNOAM3") = TRIM(c."CNOCM1")
-                          AND am3."CRTAM3" > 0
-                    ),
+                    MAX(CASE WHEN TRIM("ACCAM3") = :acc_target AND "CRTAM3" > 0 THEN CAST("CRTAM3" AS INTEGER) END),
+                    MAX(CASE WHEN TRIM("ACCAM3") = '0000' AND "CRTAM3" > 0 THEN CAST("CRTAM3" AS INTEGER) END),
+                    MAX(CASE WHEN "CRTAM3" > 0 THEN CAST("CRTAM3" AS INTEGER) END),
                     30
                 ) AS credit_days
-            FROM iszdta."BIKCM1" c
-            WHERE c."CNOCM1" IS NOT NULL AND TRIM(c."CNOCM1") != ''
-              AND TRIM(COALESCE(c."STSCM1", 'A')) != 'I'
+            FROM iszdta."BIKAM3"
+            WHERE "CNOAM3" IS NOT NULL AND TRIM("CNOAM3") != ''
+            GROUP BY TRIM("CNOAM3")
+        """),
+        {"acc_target": acc_target},
+    ).mappings().all():
+        crt = int(r["credit_days"] if r["credit_days"] is not None else 30)
+        credit_map[r["cno"]] = 30 if crt > 365 else crt
 
-            UNION
+    q = (search or "").strip().lower()
+    q_nodash = q.replace("-", "")
 
-            SELECT DISTINCT ON (TRIM("CNOSV1"))
-                TRIM("CNOSV1") AS customer_code,
-                TRIM("TNMSV1") AS customer_name,
-                '' AS eng_name,
-                '' AS address1,
-                '' AS address2,
-                '' AS address,
-                '1001' AS salesman_code,
-                'BHT' AS currency_code,
-                '01' AS route_code,
-                'L' AS delivery_method,
-                30 AS credit_days
-            FROM iszdta."BIKSV1"
-            WHERE "CNOSV1" IS NOT NULL AND TRIM("CNOSV1") != ''
-              AND "TNMSV1" IS NOT NULL AND TRIM("TNMSV1") != ''
-              AND TRIM("CNOSV1") NOT IN (SELECT TRIM("CNOCM1") FROM iszdta."BIKCM1" WHERE "CNOCM1" IS NOT NULL)
-        ) combined
-        {cond}
-        ORDER BY customer_code ASC
-        LIMIT :limit
-    """)
-    rows = db.execute(sql, params).mappings().fetchall()
     result = []
-    for r in rows:
-        d = dict(r)
-        cno = d["customer_code"] or ""
-        if len(cno) >= 2 and "-" not in cno:
-            d["customer_code_formatted"] = f"{cno[0]}-{cno[1:]}"
-        else:
-            d["customer_code_formatted"] = cno
-        crt = int(d.get("credit_days") if d.get("credit_days") is not None else 30)
-        if crt > 365:
-            crt = 30
-        d["credit_days"] = crt
-        d["payment_type"] = "S" if crt == 0 else "C"
-        result.append(d)
+    for cno in sorted(name_map.keys()):
+        meta = name_map[cno]
+        if (meta.get("status") or "A").upper() == "I":
+            continue
+        grp = "1" if cno.startswith("1") else ("2" if cno.startswith("2") else "")
+        if cg_f in ("1", "2") and grp != cg_f:
+            continue
+        cno_fmt = f"{cno[0]}-{cno[1:]}" if (len(cno) >= 2 and "-" not in cno) else cno
+        cname = meta.get("customer_name") or cno
+        eng_name = meta.get("eng_name") or ""
+        addr1 = meta.get("address1") or ""
+        addr2 = meta.get("address2") or ""
+        addr = f"{addr1} {addr2}".strip()
+        if q:
+            hay = f"{cno} {cno_fmt} {cname} {eng_name} {addr}".lower()
+            if q not in hay and q_nodash not in hay:
+                continue
+        ex = cm1_extra.get(cno, {})
+        crt = credit_map.get(cno, 30)
+        grp_label = "บุคคลธรรมดา" if grp == "1" else ("บริษัท / นิติบุคคล" if grp == "2" else "-")
+        result.append({
+            "customer_code": cno,
+            "customer_code_formatted": cno_fmt,
+            "customer_group": grp,
+            "customer_group_label": grp_label,
+            "customer_name": cname,
+            "eng_name": eng_name,
+            "address1": addr1,
+            "address2": addr2,
+            "address": addr,
+            "salesman_code": ex.get("salesman_code", "1001"),
+            "currency_code": ex.get("currency_code", "BHT"),
+            "route_code": ex.get("route_code", "01"),
+            "delivery_method": ex.get("delivery_method", "L"),
+            "credit_days": crt,
+            "payment_type": "S" if crt == 0 else "C",
+        })
+        if len(result) >= limit:
+            break
     return result
 
 
