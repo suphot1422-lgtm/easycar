@@ -9,6 +9,19 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 from app.database import get_db
+from app.api.arq110_service import (
+    get_arq110_metadata,
+    query_arq110_customers,
+    query_arq110_co_outstanding,
+    query_arq110_co_statement,
+    query_arq110_fix_info,
+    query_arq110_outstanding,
+    query_arq110_statement,
+    query_arq110_summary,
+    query_arq110_aging,
+    query_arq110_cheques,
+    query_arq110_styles,
+)
 
 router = APIRouter()
 
@@ -1516,3 +1529,155 @@ def lookup_ar_cheques(
         "offset": offset,
     }
 
+
+
+# ─── ARQ110C Modernized Full AS/400 Inquiry Endpoints (F1–F11) ─────────────────
+@router.get("/arq110/metadata")
+def arq110_metadata(company_code: str = Query("99"), db: Session = Depends(get_db)):
+    return get_arq110_metadata(db, company_code)
+
+
+@router.get("/arq110/customers")
+def arq110_customers(
+    company_code: str = Query("99"),
+    branch_code: str = Query("ALL"),
+    search: str = Query(""),
+    customer_type: str = Query("ALL"),
+    db: Session = Depends(get_db),
+):
+    return query_arq110_customers(
+        db=db, search=search, customer_type=customer_type, company_code=company_code, branch_code=branch_code
+    )
+
+
+@router.get("/arq110/co-outstanding")
+def arq110_co_outstanding(
+    company_code: str = Query("99"),
+    branch_code: str = Query("ALL"),
+    dept_code: str = Query("ALL"),
+    customer_code: str = Query(""),
+    doc_no: str = Query(""),
+    frame_no: str = Query(""),
+    date_from: Optional[str] = Query(None),
+    date_to: Optional[str] = Query(None),
+    status_filter: str = Query("OUTSTANDING"),
+    db: Session = Depends(get_db),
+):
+    return query_arq110_co_outstanding(
+        db=db, company_code=company_code, branch_code=branch_code, department_code=dept_code,
+        customer_code=customer_code, order_no=doc_no, frame_no=frame_no,
+        date_from=date_from, date_to=date_to, status_filter=status_filter,
+    )
+
+
+@router.get("/arq110/co-statement")
+def arq110_co_statement(
+    company_code: str = Query("99"),
+    branch_code: str = Query("ALL"),
+    dept_code: str = Query("ALL"),
+    customer_code: str = Query(""),
+    doc_no: str = Query(""),
+    frame_no: str = Query(""),
+    date_from: Optional[str] = Query(None),
+    date_to: Optional[str] = Query(None),
+    by_style: bool = Query(False),
+    db: Session = Depends(get_db),
+):
+    return query_arq110_co_statement(
+        db=db, company_code=company_code, branch_code=branch_code, department_code=dept_code,
+        customer_code=customer_code, order_no=doc_no, frame_no=frame_no,
+        date_from=date_from, date_to=date_to, by_style=by_style,
+    )
+
+
+@router.get("/arq110/fix-info")
+def arq110_fix_info(
+    customer_code: str = Query(""),
+    direction: Optional[str] = Query(None),
+    db: Session = Depends(get_db),
+):
+    return query_arq110_fix_info(db=db, customer_code=customer_code, direction=direction)
+
+
+@router.get("/arq110/outstanding")
+def arq110_outstanding(
+    company_code: str = Query("99"),
+    branch_code: str = Query("ALL"),
+    dept_code: str = Query("ALL"),
+    customer_code: str = Query(""),
+    doc_code: str = Query("ALL"),
+    doc_no: str = Query(""),
+    frame_no: str = Query(""),
+    date_from: Optional[str] = Query(None),
+    date_to: Optional[str] = Query(None),
+    balance_filter: str = Query("OPEN"),
+    db: Session = Depends(get_db),
+):
+    return query_arq110_outstanding(
+        db=db, company_code=company_code, branch_code=branch_code, department_code=dept_code,
+        customer_code=customer_code, doc_code=doc_code, doc_no=doc_no, frame_no=frame_no,
+        date_from=date_from, date_to=date_to, status_filter=balance_filter,
+    )
+
+
+@router.get("/arq110/statement")
+def arq110_statement(
+    company_code: str = Query("99"),
+    branch_code: str = Query("ALL"),
+    dept_code: str = Query("ALL"),
+    customer_code: str = Query(""),
+    doc_code: str = Query("ALL"),
+    doc_no: str = Query(""),
+    date_from: Optional[str] = Query(None),
+    date_to: Optional[str] = Query(None),
+    db: Session = Depends(get_db),
+):
+    return query_arq110_statement(
+        db, company_code, branch_code, dept_code, customer_code, doc_code, doc_no, date_from, date_to
+    )
+
+
+@router.get("/arq110/summary")
+def arq110_summary(
+    customer_code: str = Query(""),
+    direction: Optional[str] = Query(None),
+    company_code: str = Query("99"),
+    branch_code: str = Query("ALL"),
+    db: Session = Depends(get_db),
+):
+    return query_arq110_summary(db, customer_code, direction, company_code, branch_code)
+
+
+@router.get("/arq110/aging")
+def arq110_aging(
+    company_code: str = Query("99"),
+    branch_code: str = Query("ALL"),
+    dept_code: str = Query("ALL"),
+    customer_code: str = Query(""),
+    as_of_date: Optional[str] = Query(None),
+    period_days: int = Query(30),
+    db: Session = Depends(get_db),
+):
+    return query_arq110_aging(db, company_code, branch_code, dept_code, customer_code, as_of_date, period_days)
+
+
+@router.get("/arq110/cheques")
+def arq110_cheques(
+    company_code: str = Query("99"),
+    branch_code: str = Query("ALL"),
+    dept_code: str = Query("ALL"),
+    customer_code: str = Query(""),
+    doc_no: str = Query(""),
+    date_from: Optional[str] = Query(None),
+    date_to: Optional[str] = Query(None),
+    cheque_status: str = Query("ALL"),
+    db: Session = Depends(get_db),
+):
+    return query_arq110_cheques(
+        db, company_code, branch_code, dept_code, customer_code, doc_no, date_from, date_to, cheque_status
+    )
+
+
+@router.get("/arq110/styles")
+def arq110_styles(search: str = Query(""), db: Session = Depends(get_db)):
+    return query_arq110_styles(db, search)

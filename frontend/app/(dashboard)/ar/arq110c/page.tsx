@@ -1,1838 +1,653 @@
 "use client"
 
-import React, { useState, useEffect, useCallback, useMemo } from "react"
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useRouter } from "next/navigation"
 import {
-  Search,
-  RefreshCw,
-  ChevronLeft,
-  ChevronRight,
+  ArrowLeft,
+  BookOpen,
+  Download,
+  Layers,
+  Loader2,
   Printer,
-  FileSpreadsheet,
-  Building2,
-  Receipt,
-  Clock,
-  DollarSign,
-  TrendingUp,
-  CreditCard,
-  UserCheck,
-  Calendar,
-  FileText,
+  RefreshCw,
 } from "lucide-react"
-import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
-import { Badge } from "@/components/ui/badge"
+import { Arq110CriteriaBar } from "./Arq110CriteriaBar"
+import { Arq110DetailViews } from "./Arq110DetailViews"
+import { Arq110CustomerModal, Arq110FrameModal, Arq110PrintModal } from "./Arq110Modals"
+import { Arq110Tables } from "./Arq110Tables"
+import { buildArq110ExportData, downloadCsv } from "./exportHelpers"
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table"
-import { formatCurrency, cn, as400SortCompare } from "@/lib/utils"
-import { exportReportToExcel } from "@/lib/report-exporter"
-import {
-  CustomerLookupModal,
-  ArVoucherModal,
-  CustomerLookupItem,
-} from "../components/ArLookupModals"
+  Arq110AgingData,
+  Arq110ChequeRow,
+  Arq110CoOutstandingRow,
+  Arq110CoStatementRow,
+  Arq110CustomerRow,
+  Arq110Filters,
+  Arq110FixInfoData,
+  Arq110Metadata,
+  Arq110OutstandingRow,
+  Arq110StatementRow,
+  Arq110SummaryData,
+  Arq110Tab,
+  FKEY_DEFS,
+  getArApiBase,
+  getCurrentMonthStartDmy,
+  getTodayDmy,
+  NavSnapshot,
+} from "./types"
 
-const PAGE_SIZE = 10
-
-type TabType =
-  | "customers"
-  | "fix_info"
-  | "outstanding"
-  | "statement"
-  | "summary"
-  | "aging"
-  | "cheques"
-
-interface CustomerItem {
-  status: string
-  customer_code: string
-  eng_name: string
-  thai_name: string
-  address1: string
-  address2: string
-  region_code: string
-  area_code: string
-  sub_area_code: string
-  amphur_code: string
-  customer_type: string
-  detailer_code: string
-  contact_person: string
-  currency_code: string
-  order_type: string
-  start_date: number
-  start_date_formatted: string
-  full_address: string
-}
-
-interface FixInfoData {
-  status: string
-  customer_code: string
-  eng_name: string
-  thai_name: string
-  address1: string
-  address2: string
-  full_address: string
-  region_code: string
-  area_code: string
-  sub_area_code: string
-  amphur_code: string
-  customer_type: string
-  detailer_code: string
-  contact_person: string
-  currency_code: string
-  order_type: string
-  start_date: number
-  start_date_formatted: string
-  region_name: string
-  area_name: string
-  customer_type_name: string
-  order_type_desc: string
-}
-
-interface OutstandingItem {
-  status: string
-  customer_code: string
-  account_type: string
-  doc_code: string
-  doc_no: string
-  doc_date: number
-  order_no: number
-  payment_type: string | null
-  bank_code: string | null
-  cheque_no: string | null
-  cheque_due_date: number
-  doc_due_date: number
-  doc_amount: number
-  balance_amount: number
-  doc_date_formatted: string
-  cheque_due_date_formatted: string
-  doc_due_date_formatted: string
-}
-
-interface StatementItem {
-  status: string
-  customer_code: string
-  account_type: string
-  doc_code: string
-  doc_no: string
-  doc_date: number
-  order_no: number
-  payment_type: string | null
-  bank_code: string | null
-  cheque_no: string | null
-  cheque_due_date: number
-  doc_due_date: number
-  dr_cr_amount: number
-  balance_amount: number
-  running_balance: number
-  doc_date_formatted: string
-  cheque_due_date_formatted: string
-  doc_due_date_formatted: string
-}
-
-interface SummaryData {
-  customer_code: string
-  customer_name: string
-  balance_forward: number
-  mtd_sales_invoice: number
-  mtd_receipt: number
-  mtd_debit_note: number
-  mtd_credit_note: number
-  mtd_adjustment: number
-  post_date_cheque_bal: number
-  unclear_cheque_bal: number
-  cheque_return_bal: number
-  advance_debit_note: number
-  advance_credit_note: number
-  advance_payment_bal: number
-  ytd_sales_order: number
-  ytd_receipt: number
-  total_balance: number
-}
-
-interface AgingData {
-  customer_code: string
-  customer_name: string
-  sales_invoice: {
-    not_yet_due: number[]
-    over_due: number[]
-    total_not_yet_due: number
-    total_over_due: number
+function makeDefaultFilters(): Arq110Filters {
+  return {
+    companyCode: "99",
+    branchCode: "ALL",
+    deptCode: "ALL",
+    docCode: "ALL",
+    dateFrom: getCurrentMonthStartDmy(),
+    dateTo: getTodayDmy(),
+    asOfDate: getTodayDmy(),
+    periodDays: 30,
+    docNo: "",
+    customerCode: "",
+    customerName: "",
+    frameNo: "",
+    customerType: "ALL",
+    coStatus: "OUTSTANDING",
+    arStatus: "OUTSTANDING",
+    chequeStatus: "ALL",
+    keyword: "",
   }
-  cheque: {
-    not_yet_due: number[]
-    over_due: number[]
-    total_not_yet_due: number
-    total_over_due: number
-  }
-  grand_total: number
 }
 
-interface ChequeDueItem {
-  due_date: number
-  due_date_formatted: string
-  process_code: string
-  status_code: string
-  payment_type: string
-  bank_code: string
-  cheque_no: string
-  doc_code: string
-  doc_no: string
-  doc_date: number
-  doc_date_formatted: string
-  account_type: string
-  customer_code: string
-  cheque_amount: number
-}
-
-export default function ARQ110CPage() {
+export default function Arq110Page() {
   const router = useRouter()
-
-  // Navigation & Active States
-  const [activeTab, setActiveTab] = useState<TabType>("customers")
-  const [selectedCustomer, setSelectedCustomer] = useState<CustomerItem | null>(null)
-
-  // Filters & Search
-  const [filterSearch, setFilterSearch] = useState("")
-  const [filterCustomerType, setFilterCustomerType] = useState("ALL")
+  const [metadata, setMetadata] = useState<Arq110Metadata>({
+    companies: [{ code: "99", name: "บ.ระยองอีซูซุเซลส์ จก." }],
+    branches: [],
+    departments: [],
+    customer_types: [],
+    doc_codes: [],
+    frames: [],
+  })
+  const [filters, setFilters] = useState<Arq110Filters>(makeDefaultFilters)
+  const [activeTab, setActiveTab] = useState<Arq110Tab | null>(null)
+  const [navHistory, setNavHistory] = useState<NavSnapshot[]>([])
   const [page, setPage] = useState(1)
+  const [loading, setLoading] = useState(false)
+  const [formError, setFormError] = useState<string | null>(null)
+  const [errorField, setErrorField] = useState<string | null>(null)
 
-  // Data Stores
-  const [customers, setCustomers] = useState<CustomerItem[]>([])
-  const [loadingCustomers, setLoadingCustomers] = useState(false)
+  const [customers, setCustomers] = useState<Arq110CustomerRow[]>([])
+  const [coOutstanding, setCoOutstanding] = useState<Arq110CoOutstandingRow[]>([])
+  const [coStatement, setCoStatement] = useState<Arq110CoStatementRow[]>([])
+  const [fixInfo, setFixInfo] = useState<Arq110FixInfoData | null>(null)
+  const [outstanding, setOutstanding] = useState<Arq110OutstandingRow[]>([])
+  const [statement, setStatement] = useState<Arq110StatementRow[]>([])
+  const [summary, setSummary] = useState<Arq110SummaryData | null>(null)
+  const [aging, setAging] = useState<Arq110AgingData | null>(null)
+  const [cheques, setCheques] = useState<Arq110ChequeRow[]>([])
+  const [summaryMeta, setSummaryMeta] = useState<Record<string, number>>({})
 
-  const [fixInfo, setFixInfo] = useState<FixInfoData | null>(null)
-  const [loadingFixInfo, setLoadingFixInfo] = useState(false)
+  const [customerModalOpen, setCustomerModalOpen] = useState(false)
+  const [frameModalOpen, setFrameModalOpen] = useState(false)
+  const [printModalOpen, setPrintModalOpen] = useState(false)
 
-  const [outstandingItems, setOutstandingItems] = useState<OutstandingItem[]>([])
-  const [loadingOutstanding, setLoadingOutstanding] = useState(false)
-  const [filterAccountType, setFilterAccountType] = useState("")
+  const filtersRef = useRef(filters)
+  filtersRef.current = filters
+  const activeTabRef = useRef(activeTab)
+  activeTabRef.current = activeTab
+  const pageRef = useRef(page)
+  pageRef.current = page
 
-  const [statementItems, setStatementItems] = useState<StatementItem[]>([])
-  const [loadingStatement, setLoadingStatement] = useState(false)
+  useEffect(() => {
+    let mounted = true
+    fetch(`${getArApiBase()}/ar/arq110/metadata?company_code=99`)
+      .then((r) => r.json())
+      .then((d) => {
+        if (mounted && d?.companies) setMetadata(d)
+      })
+      .catch(() => {})
+    return () => {
+      mounted = false
+    }
+  }, [])
 
-  const [summaryData, setSummaryData] = useState<SummaryData | null>(null)
-  const [loadingSummary, setLoadingSummary] = useState(false)
+  const fetchTabData = useCallback(
+    async (tab: Arq110Tab, f: Arq110Filters, targetPage = 1, extra?: { direction?: "prev" | "next" }) => {
+      setLoading(true)
+      setFormError(null)
+      setErrorField(null)
+      try {
+        const base = getArApiBase()
+        const sp = new URLSearchParams()
+        let url = ""
 
-  const [agingData, setAgingData] = useState<AgingData | null>(null)
-  const [loadingAging, setLoadingAging] = useState(false)
+        if (tab === "F1") {
+          sp.set("company_code", f.companyCode)
+          sp.set("branch_code", f.branchCode)
+          sp.set("customer_type", f.customerType)
+          if (f.keyword.trim() || f.customerCode.trim()) sp.set("search", f.keyword.trim() || f.customerCode.trim())
+          url = `${base}/ar/arq110/customers?${sp}`
+        } else if (tab === "F2") {
+          sp.set("company_code", f.companyCode)
+          sp.set("branch_code", f.branchCode)
+          sp.set("dept_code", f.deptCode)
+          sp.set("status_filter", f.coStatus)
+          if (f.customerCode.trim()) sp.set("customer_code", f.customerCode.trim())
+          if (f.docNo.trim()) sp.set("doc_no", f.docNo.trim())
+          if (f.frameNo.trim()) sp.set("frame_no", f.frameNo.trim())
+          if (f.dateFrom.trim()) sp.set("date_from", f.dateFrom.trim())
+          if (f.dateTo.trim()) sp.set("date_to", f.dateTo.trim())
+          url = `${base}/ar/arq110/co-outstanding?${sp}`
+        } else if (tab === "F3" || tab === "F4") {
+          sp.set("company_code", f.companyCode)
+          sp.set("branch_code", f.branchCode)
+          sp.set("dept_code", f.deptCode)
+          if (tab === "F4") sp.set("by_style", "true")
+          if (f.customerCode.trim()) sp.set("customer_code", f.customerCode.trim())
+          if (f.docNo.trim()) sp.set("doc_no", f.docNo.trim())
+          if (f.frameNo.trim()) sp.set("frame_no", f.frameNo.trim())
+          if (f.dateFrom.trim()) sp.set("date_from", f.dateFrom.trim())
+          if (f.dateTo.trim()) sp.set("date_to", f.dateTo.trim())
+          url = `${base}/ar/arq110/co-statement?${sp}`
+        } else if (tab === "F5") {
+          if (f.customerCode.trim()) sp.set("customer_code", f.customerCode.trim())
+          if (extra?.direction) sp.set("direction", extra.direction)
+          url = `${base}/ar/arq110/fix-info?${sp}`
+        } else if (tab === "F6") {
+          sp.set("company_code", f.companyCode)
+          sp.set("branch_code", f.branchCode)
+          sp.set("dept_code", f.deptCode)
+          sp.set("doc_code", f.docCode)
+          sp.set("balance_filter", f.arStatus)
+          if (f.customerCode.trim()) sp.set("customer_code", f.customerCode.trim())
+          if (f.docNo.trim()) sp.set("doc_no", f.docNo.trim())
+          if (f.frameNo.trim()) sp.set("frame_no", f.frameNo.trim())
+          if (f.dateFrom.trim()) sp.set("date_from", f.dateFrom.trim())
+          if (f.dateTo.trim()) sp.set("date_to", f.dateTo.trim())
+          url = `${base}/ar/arq110/outstanding?${sp}`
+        } else if (tab === "F7") {
+          sp.set("company_code", f.companyCode)
+          sp.set("branch_code", f.branchCode)
+          sp.set("dept_code", f.deptCode)
+          sp.set("doc_code", f.docCode)
+          if (f.customerCode.trim()) sp.set("customer_code", f.customerCode.trim())
+          if (f.docNo.trim()) sp.set("doc_no", f.docNo.trim())
+          if (f.dateFrom.trim()) sp.set("date_from", f.dateFrom.trim())
+          if (f.dateTo.trim()) sp.set("date_to", f.dateTo.trim())
+          url = `${base}/ar/arq110/statement?${sp}`
+        } else if (tab === "F8") {
+          sp.set("company_code", f.companyCode)
+          sp.set("branch_code", f.branchCode)
+          if (f.customerCode.trim()) sp.set("customer_code", f.customerCode.trim())
+          if (extra?.direction) sp.set("direction", extra.direction)
+          url = `${base}/ar/arq110/summary?${sp}`
+        } else if (tab === "F9") {
+          sp.set("company_code", f.companyCode)
+          sp.set("branch_code", f.branchCode)
+          sp.set("dept_code", f.deptCode)
+          sp.set("period_days", String(f.periodDays || 30))
+          if (f.asOfDate.trim()) sp.set("as_of_date", f.asOfDate.trim())
+          if (f.customerCode.trim()) sp.set("customer_code", f.customerCode.trim())
+          url = `${base}/ar/arq110/aging?${sp}`
+        } else {
+          sp.set("company_code", f.companyCode)
+          sp.set("branch_code", f.branchCode)
+          sp.set("dept_code", f.deptCode)
+          sp.set("cheque_status", f.chequeStatus)
+          if (f.customerCode.trim()) sp.set("customer_code", f.customerCode.trim())
+          if (f.docNo.trim()) sp.set("doc_no", f.docNo.trim())
+          if (f.dateFrom.trim()) sp.set("date_from", f.dateFrom.trim())
+          if (f.dateTo.trim()) sp.set("date_to", f.dateTo.trim())
+          url = `${base}/ar/arq110/cheques?${sp}`
+        }
 
-  const [chequesDue, setChequesDue] = useState<ChequeDueItem[]>([])
-  const [loadingCheques, setLoadingCheques] = useState(false)
-  const [chequesTotal, setChequesTotal] = useState(0)
+        const res = await fetch(url)
+        if (!res.ok) throw new Error(`ไม่สามารถดึงข้อมูลได้ (${res.status})`)
+        const data = await res.json()
 
-  // Lookup & Voucher Modals
-  const [customerLookupOpen, setCustomerLookupOpen] = useState(false)
-  const [voucherModalOpen, setVoucherModalOpen] = useState(false)
-  const [voucherType, setVoucherType] = useState<"INVOICE" | "CHEQUE" | "STATEMENT">("INVOICE")
-  const [selectedVoucher, setSelectedVoucher] = useState<any>(null)
-
-  // 1. Fetch Customer List (F1)
-  const fetchCustomers = useCallback(async () => {
-    setLoadingCustomers(true)
-    try {
-      const q = new URLSearchParams()
-      if (filterSearch.trim()) q.set("search", filterSearch.trim())
-      if (filterCustomerType && filterCustomerType !== "ALL") q.set("customer_type", filterCustomerType)
-      q.set("limit", "500")
-
-      const res = await fetch(`/api/v1/ar/customers?${q.toString()}`)
-      if (!res.ok) throw new Error("HTTP " + res.status)
-      const data = await res.json()
-      const list = data.items || []
-      setCustomers(list)
-
-      // Auto-select first customer if none selected
-      if (!selectedCustomer && list.length > 0) {
-        setSelectedCustomer(list[0])
+        if (tab === "F1") {
+          setCustomers(data.items || [])
+          setSummaryMeta({ total_open_balance: data.total_open_balance || 0 })
+        } else if (tab === "F2") {
+          setCoOutstanding(data.items || [])
+          setSummaryMeta(data.summary || {})
+        } else if (tab === "F3" || tab === "F4") {
+          setCoStatement(data.items || [])
+          setSummaryMeta(data.summary || {})
+        } else if (tab === "F5") {
+          setFixInfo(data)
+          if (data?.customer?.customer_code) {
+            setFilters((prev) => ({
+              ...prev,
+              customerCode: data.customer.customer_code,
+              customerName: data.customer.customer_name || "",
+            }))
+          }
+        } else if (tab === "F6") {
+          setOutstanding(data.items || [])
+          setSummaryMeta(data.summary || {})
+        } else if (tab === "F7") {
+          setStatement(data.items || [])
+          setSummaryMeta(data.summary || {})
+        } else if (tab === "F8") {
+          setSummary(data)
+          if (data?.customer_code) {
+            setFilters((prev) => ({
+              ...prev,
+              customerCode: data.customer_code,
+              customerName: data.customer_name || "",
+            }))
+          }
+        } else if (tab === "F9") {
+          setAging(data)
+        } else {
+          setCheques(data.items || [])
+          setSummaryMeta(data.summary || {})
+        }
+        setPage(targetPage)
+      } catch (err) {
+        setFormError(err instanceof Error ? err.message : "เกิดข้อผิดพลาดในการเชื่อมต่อข้อมูล")
+      } finally {
+        setLoading(false)
       }
-    } catch (err) {
-      console.error("Error fetching customers:", err)
-      setCustomers([])
-    } finally {
-      setLoadingCustomers(false)
-    }
-  }, [filterSearch, filterCustomerType, selectedCustomer])
+    },
+    []
+  )
 
+  const navigateTo = useCallback(
+    (targetTab: Arq110Tab, nextFilters?: Arq110Filters, pushHistory = true) => {
+      const curTab = activeTabRef.current
+      const curFilters = filtersRef.current
+      const curPage = pageRef.current
+      if (pushHistory && curTab !== null) {
+        const curLabel = FKEY_DEFS.find((d) => d.key === curTab)?.shortLabel || curTab
+        setNavHistory((prev) => [...prev.slice(-19), { tab: curTab, filters: { ...curFilters }, page: curPage, label: curLabel }])
+      }
+      const f = nextFilters || curFilters
+      if (nextFilters) setFilters(nextFilters)
+      setActiveTab(targetTab)
+      fetchTabData(targetTab, f, 1)
+    },
+    [fetchTabData]
+  )
+
+  const handleBackOrExit = useCallback(() => {
+    if (navHistory.length > 0) {
+      const prev = navHistory[navHistory.length - 1]
+      setNavHistory((h) => h.slice(0, -1))
+      setFilters(prev.filters)
+      setActiveTab(prev.tab)
+      if (prev.tab) {
+        fetchTabData(prev.tab, prev.filters, prev.page)
+      }
+    } else {
+      router.push("/ar")
+    }
+  }, [navHistory, fetchTabData, router])
+
+  const handleRefresh = useCallback(() => {
+    const t = activeTabRef.current
+    if (!t) {
+      setFormError("กรุณาเลือกฟังก์ชันการสอบถาม (F1 – F11) ก่อนค้นหาหรือรีเฟรชข้อมูล")
+      return
+    }
+    fetchTabData(t, filtersRef.current, 1)
+  }, [fetchTabData])
+
+  const handleDrillCustomer = useCallback(
+    (code: string, name: string, target: Arq110Tab) => {
+      const next: Arq110Filters = {
+        ...filtersRef.current,
+        customerCode: code,
+        customerName: name,
+        docNo: "",
+        dateFrom: target === "F6" || target === "F7" ? "" : filtersRef.current.dateFrom,
+        dateTo: target === "F6" || target === "F7" ? "" : filtersRef.current.dateTo,
+      }
+      navigateTo(target, next, true)
+    },
+    [navigateTo]
+  )
+
+  const handleDrillOrder = useCallback(
+    (orderNo: string, customerCode: string, customerName: string, frameNo?: string) => {
+      const next: Arq110Filters = {
+        ...filtersRef.current,
+        customerCode,
+        customerName,
+        docNo: orderNo,
+        frameNo: frameNo || "",
+        dateFrom: "",
+        dateTo: "",
+      }
+      navigateTo("F3", next, true)
+    },
+    [navigateTo]
+  )
+
+  const handleDrillDocument = useCallback(
+    (docNo: string, docCode: string, customerCode: string, customerName: string) => {
+      const next: Arq110Filters = {
+        ...filtersRef.current,
+        customerCode,
+        customerName,
+        docCode,
+        docNo,
+        dateFrom: "",
+        dateTo: "",
+      }
+      navigateTo("F7", next, true)
+    },
+    [navigateTo]
+  )
+
+  // Keyboard shortcuts F1–F12
   useEffect(() => {
-    fetchCustomers()
-  }, [fetchCustomers])
-
-  // 2. Fetch Fix Info (F5)
-  const fetchFixInfo = useCallback(async (cno: string) => {
-    setLoadingFixInfo(true)
-    try {
-      const res = await fetch(`/api/v1/ar/customers/${encodeURIComponent(cno)}/fix-info`)
-      if (!res.ok) throw new Error("HTTP " + res.status)
-      const data = await res.json()
-      setFixInfo(data)
-    } catch (err) {
-      console.error("Error fetching fix info:", err)
-      setFixInfo(null)
-    } finally {
-      setLoadingFixInfo(false)
-    }
-  }, [])
-
-  // 3. Fetch Outstanding (F6)
-  const fetchOutstanding = useCallback(async (cno: string, acct?: string) => {
-    setLoadingOutstanding(true)
-    try {
-      const q = new URLSearchParams()
-      if (acct) q.set("account_type", acct)
-      const res = await fetch(`/api/v1/ar/customers/${encodeURIComponent(cno)}/outstanding?${q.toString()}`)
-      if (!res.ok) throw new Error("HTTP " + res.status)
-      const data = await res.json()
-      setOutstandingItems(data.items || [])
-    } catch (err) {
-      console.error("Error fetching outstanding:", err)
-      setOutstandingItems([])
-    } finally {
-      setLoadingOutstanding(false)
-    }
-  }, [])
-
-  // 4. Fetch Statement (F7)
-  const fetchStatement = useCallback(async (cno: string) => {
-    setLoadingStatement(true)
-    try {
-      const res = await fetch(`/api/v1/ar/customers/${encodeURIComponent(cno)}/statement`)
-      if (!res.ok) throw new Error("HTTP " + res.status)
-      const data = await res.json()
-      setStatementItems(data.items || [])
-    } catch (err) {
-      console.error("Error fetching statement:", err)
-      setStatementItems([])
-    } finally {
-      setLoadingStatement(false)
-    }
-  }, [])
-
-  // 5. Fetch Summary (F8)
-  const fetchSummary = useCallback(async (cno: string) => {
-    setLoadingSummary(true)
-    try {
-      const res = await fetch(`/api/v1/ar/customers/${encodeURIComponent(cno)}/summary`)
-      if (!res.ok) throw new Error("HTTP " + res.status)
-      const data = await res.json()
-      setSummaryData(data)
-    } catch (err) {
-      console.error("Error fetching summary:", err)
-      setSummaryData(null)
-    } finally {
-      setLoadingSummary(false)
-    }
-  }, [])
-
-  // 6. Fetch Aging (F9)
-  const fetchAging = useCallback(async (cno: string) => {
-    setLoadingAging(true)
-    try {
-      const res = await fetch(`/api/v1/ar/customers/${encodeURIComponent(cno)}/aging`)
-      if (!res.ok) throw new Error("HTTP " + res.status)
-      const data = await res.json()
-      setAgingData(data)
-    } catch (err) {
-      console.error("Error fetching aging:", err)
-      setAgingData(null)
-    } finally {
-      setLoadingAging(false)
-    }
-  }, [])
-
-  // 7. Fetch Cheques Due (F11)
-  const fetchChequesDue = useCallback(async () => {
-    setLoadingCheques(true)
-    try {
-      const res = await fetch("/api/v1/ar/cheques-by-due?limit=200")
-      if (!res.ok) throw new Error("HTTP " + res.status)
-      const data = await res.json()
-      setChequesDue(data.items || [])
-      setChequesTotal(data.total_amount || 0)
-    } catch (err) {
-      console.error("Error fetching cheques by due date:", err)
-      setChequesDue([])
-      setChequesTotal(0)
-    } finally {
-      setLoadingCheques(false)
-    }
-  }, [])
-
-  // Load active tab data when customer or activeTab changes
-  useEffect(() => {
-    if (!selectedCustomer) return
-    const cno = selectedCustomer.customer_code
-
-    if (activeTab === "fix_info") {
-      fetchFixInfo(cno)
-    } else if (activeTab === "outstanding") {
-      fetchOutstanding(cno, filterAccountType)
-    } else if (activeTab === "statement") {
-      fetchStatement(cno)
-    } else if (activeTab === "summary") {
-      fetchSummary(cno)
-    } else if (activeTab === "aging") {
-      fetchAging(cno)
-    } else if (activeTab === "cheques") {
-      fetchChequesDue()
-    }
-  }, [
-    activeTab,
-    selectedCustomer,
-    filterAccountType,
-    fetchFixInfo,
-    fetchOutstanding,
-    fetchStatement,
-    fetchSummary,
-    fetchAging,
-    fetchChequesDue,
-  ])
-
-  // Select Customer Helper
-  const handleSelectCustomer = (cust: CustomerItem, nextTab?: TabType) => {
-    setSelectedCustomer(cust)
-    if (nextTab) {
-      setActiveTab(nextTab)
-    }
-  }
-
-  // AS/400 Keyboard shortcuts
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "F1") {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (customerModalOpen || frameModalOpen || printModalOpen) {
+        if (e.key === "Escape") {
+          setCustomerModalOpen(false)
+          setFrameModalOpen(false)
+          setPrintModalOpen(false)
+        }
+        return
+      }
+      const fMap: Record<string, Arq110Tab> = {
+        F1: "F1", F2: "F2", F3: "F3", F4: "F4", F5: "F5",
+        F6: "F6", F7: "F7", F8: "F8", F9: "F9", F11: "F11",
+      }
+      if (fMap[e.key]) {
         e.preventDefault()
-        setCustomerLookupOpen(true)
-      } else if (e.key === "F3") {
+        navigateTo(fMap[e.key], undefined, activeTabRef.current !== null && activeTabRef.current !== fMap[e.key])
+      } else if (e.key === "F10") {
         e.preventDefault()
-        router.push("/ar")
-      } else if (e.key === "F5") {
-        e.preventDefault()
-        setActiveTab("fix_info")
-      } else if (e.key === "F6") {
-        e.preventDefault()
-        setActiveTab("outstanding")
-      } else if (e.key === "F7") {
-        e.preventDefault()
-        setActiveTab("statement")
-      } else if (e.key === "F8") {
-        e.preventDefault()
-        setActiveTab("summary")
-      } else if (e.key === "F9") {
-        e.preventDefault()
-        setActiveTab("aging")
-      } else if (e.key === "F11") {
-        e.preventDefault()
-        setActiveTab("cheques")
+        handleRefresh()
       } else if (e.key === "F12") {
         e.preventDefault()
-        fetchCustomers()
+        handleBackOrExit()
       }
     }
-    window.addEventListener("keydown", handleKeyDown)
-    return () => window.removeEventListener("keydown", handleKeyDown)
-  }, [fetchCustomers, router])
+    window.addEventListener("keydown", onKeyDown)
+    return () => window.removeEventListener("keydown", onKeyDown)
+  }, [customerModalOpen, frameModalOpen, printModalOpen, navigateTo, handleRefresh, handleBackOrExit])
 
-  // EBCDIC Sorted Customers
-  const sortedCustomers = useMemo(() => {
-    return [...customers].sort((a, b) =>
-      as400SortCompare(a.customer_code, b.customer_code)
-    )
-  }, [customers])
+  const companyLabel = useMemo(() => {
+    if (filters.companyCode === "ALL") return "ทุกบริษัท"
+    const found = metadata.companies.find((c) => c.code === filters.companyCode)
+    return found ? `${found.code} ${found.name}` : filters.companyCode
+  }, [metadata.companies, filters.companyCode])
 
-  // Customer List Pagination
-  const totalPages = Math.max(1, Math.ceil(sortedCustomers.length / PAGE_SIZE))
-  const paginatedCustomers = useMemo(() => {
-    const start = (page - 1) * PAGE_SIZE
-    return sortedCustomers.slice(start, start + PAGE_SIZE)
-  }, [sortedCustomers, page])
+  const branchLabel = useMemo(() => {
+    if (filters.branchCode === "ALL") return "ทุกสาขา"
+    const found = metadata.branches.find((b) => b.code === filters.branchCode)
+    return found ? `${found.code} ${found.name}` : filters.branchCode
+  }, [metadata.branches, filters.branchCode])
 
-  // Outstanding Totals
-  const outstandingTotal = useMemo(() => {
-    return outstandingItems.reduce((acc, it) => acc + it.balance_amount, 0)
-  }, [outstandingItems])
+  const activeDef = FKEY_DEFS.find((d) => d.key === activeTab) || null
+  const prevSnap = navHistory.length > 0 ? navHistory[navHistory.length - 1] : null
 
-  const outstandingDocTotal = useMemo(() => {
-    return outstandingItems.reduce((acc, it) => acc + it.doc_amount, 0)
-  }, [outstandingItems])
+  const exportData = useMemo(
+    () =>
+      buildArq110ExportData({
+        activeTab,
+        customers,
+        coOutstanding,
+        coStatement,
+        fixInfo,
+        outstanding,
+        statement,
+        summary,
+        aging,
+        cheques,
+        summaryMeta,
+      }),
+    [activeTab, customers, coOutstanding, coStatement, fixInfo, outstanding, statement, summary, aging, cheques, summaryMeta]
+  )
 
-  // Export Excel
+  const contextSummaryLine = `บริษัท: ${companyLabel} · สาขา: ${branchLabel}${
+    filters.customerCode ? ` · ลูกหนี้: ${filters.customerCode} ${filters.customerName}` : ""
+  }${filters.dateFrom || filters.dateTo ? ` · ช่วงวันที่: ${filters.dateFrom || "-"} ถึง ${filters.dateTo || "-"}` : " · ทุกช่วงวันที่"}`
+
   const handleExportExcel = () => {
-    if (activeTab === "customers") {
-      exportReportToExcel({
-        reportCode: "ARQ110C_CUST",
-        reportTitle: "รายชื่อลูกหนี้การค้า (Customer Inquiry)",
-        params: { "จำนวนที่พบ": `${customers.length} ราย` },
-        headers: ["ลำดับ", "สถานะ", "รหัสลูกหนี้", "ชื่อภาษาไทย", "ชื่อภาษาอังกฤษ", "ประเภท", "เขต", "ผู้ติดต่อ", "ที่อยู่"],
-        rows: sortedCustomers.map((c, idx) => [
-          idx + 1,
-          c.status === "A" ? "Active" : "Inactive",
-          c.customer_code,
-          c.thai_name,
-          c.eng_name || "-",
-          c.customer_type || "01",
-          c.region_code || "-",
-          c.contact_person || "-",
-          c.full_address || "-",
-        ]),
-        summary: { "รวมทั้งสิ้น": `${customers.length} ราย` },
-      })
-    } else if (activeTab === "outstanding") {
-      exportReportToExcel({
-        reportCode: "ARQ110C_OUT",
-        reportTitle: `ยอดหนี้คงค้างลูกหนี้ ${selectedCustomer?.customer_code} ${selectedCustomer?.thai_name}`,
-        params: { "รหัสลูกหนี้": selectedCustomer?.customer_code || "-" },
-        headers: ["ลำดับ", "สถานะ", "รหัสเอกสาร", "เลขที่เอกสาร", "วันที่เอกสาร", "วันครบกำหนด", "เลขที่เช็ค", "วันครบกำหนดเช็ค", "ยอดเงิน", "หนี้คงค้าง"],
-        rows: outstandingItems.map((it, idx) => [
-          idx + 1,
-          it.status || "A",
-          it.doc_code,
-          it.doc_no,
-          it.doc_date_formatted,
-          it.doc_due_date_formatted,
-          it.cheque_no || "-",
-          it.cheque_due_date_formatted || "-",
-          it.doc_amount,
-          it.balance_amount,
-        ]),
-        summary: { "ยอดคงค้างรวม": formatCurrency(outstandingTotal) },
-      })
-    } else if (activeTab === "cheques") {
-      exportReportToExcel({
-        reportCode: "ARQ110C_CHQ",
-        reportTitle: "เช็ครับตามวันครบกำหนด (Cheques by Due Date)",
-        params: { "จำนวนเช็ค": `${chequesDue.length} ฉบับ` },
-        headers: ["ลำดับ", "วันครบกำหนด", "เลขที่เช็ค", "ธนาคาร", "ยอดเงินเช็ค", "เลขที่เอกสาร", "วันที่เอกสาร", "สถานะ", "ลูกหนี้"],
-        rows: chequesDue.map((it, idx) => [
-          idx + 1,
-          it.due_date_formatted,
-          it.cheque_no,
-          it.bank_code,
-          it.cheque_amount,
-          it.doc_no,
-          it.doc_date_formatted,
-          it.status_code || "Active",
-          it.customer_code,
-        ]),
-        summary: { "ยอดเงินเช็ครวม": formatCurrency(chequesTotal) },
-      })
+    if (!activeTab) {
+      setFormError("กรุณาเลือกฟังก์ชันการสอบถามก่อนส่งออกข้อมูล")
+      return
     }
+    downloadCsv(`สอบถามข้อมูลลูกหนี้_${activeDef?.shortLabel || activeTab}.csv`, exportData)
+  }
+
+  const handleOpenPrint = () => {
+    if (!activeTab) {
+      setFormError("กรุณาเลือกฟังก์ชันการสอบถามก่อนพิมพ์เอกสาร")
+      return
+    }
+    setPrintModalOpen(true)
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 p-4 md:p-6 text-slate-800 dark:text-slate-100 flex flex-col justify-between">
-      <div className="space-y-3 max-w-[1700px] mx-auto w-full">
-
-        {/* ── 1. Header Card (APM120 Gold Standard) ── */}
-        <div className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded shadow-sm px-4 py-3 flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="font-mono text-xs font-bold px-1.5 py-0.5 bg-blue-100 dark:bg-blue-950/80 text-blue-700 dark:text-blue-300 rounded border border-blue-200 dark:border-blue-800">
-                  ARQ110C
-                </span>
-                <h1 className="text-base font-bold text-slate-800 dark:text-slate-100">
-                  สอบถามข้อมูลระบบลูกหนี้ (Inquiry A/R Information By Customer)
-                </h1>
-                <Badge variant="outline" className="text-[10px] px-1.5 py-0.5 bg-slate-100 text-slate-600 border-slate-300">
-                  INQUIRY MODE
-                </Badge>
-                <span className="text-[10px] text-slate-400 font-mono">ISZLIB/ARSRC/ARQ110</span>
-              </div>
-              <p className="text-[11px] text-slate-500 mt-0.5">
-                สอบถามข้อมูลหลัก หนี้คงค้าง สเตทเมนท์ สรุปยอดบัญชี และอายุหนี้ (iszdta.BIKAM1 / BIKAM2 / BIKRT2 / BIKCM1)
-              </p>
-            </div>
-          </div>
-
+    <div className="h-full flex flex-col gap-2 p-2.5 overflow-hidden bg-slate-50/70 dark:bg-slate-950">
+      {/* Top Card: Title + Utility Buttons + F1–F11 Ribbon (modeled on GLQ110 reference) */}
+      <div className="bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 px-3 py-2 shrink-0 shadow-xs space-y-2">
+        <div className="flex items-center justify-between gap-2 flex-wrap">
           <div className="flex items-center gap-2">
-            <Badge
-              variant="outline"
-              className="text-[11px] font-mono px-2 py-0.5 bg-slate-100 text-slate-800 border-slate-300 hidden md:inline-flex"
-            >
-              99 — บ.ระยองอีซูซุเซลส์ จก. (00 — สนญ.)
-            </Badge>
-            <Button
+            <div className="w-7 h-7 rounded-lg bg-emerald-600 text-white flex items-center justify-center shrink-0 shadow-xs">
+              <BookOpen className="w-4 h-4" />
+            </div>
+            <div>
+              <h1 className="text-sm font-bold text-slate-900 dark:text-slate-100 leading-tight">
+                สอบถามข้อมูลระบบลูกหนี้การค้า
+              </h1>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-1.5 flex-wrap">
+            <button
               type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => setCustomerLookupOpen(true)}
-              className="border-slate-300 dark:border-slate-700 text-xs h-8 flex items-center gap-1.5 bg-blue-50/50 hover:bg-blue-100/50 text-blue-700"
+              onClick={handleRefresh}
+              className="h-7 px-2.5 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 text-slate-700 dark:text-slate-200 text-xs font-medium inline-flex items-center gap-1.5 transition-colors"
             >
-              <UserCheck className="w-3.5 h-3.5 text-blue-600" />
-              <span>ค้นหาลูกหนี้ (F1)</span>
-            </Button>
-            <Button
+              <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
+              รีเฟรชข้อมูล (F10)
+            </button>
+            <button
               type="button"
-              variant="outline"
-              size="sm"
               onClick={handleExportExcel}
-              className="border-slate-300 dark:border-slate-700 text-xs h-8 flex items-center gap-1.5"
+              className="h-7 px-2.5 rounded bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold inline-flex items-center gap-1.5 transition-colors shadow-xs"
             >
-              <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-600" />
-              <span>Excel</span>
-            </Button>
-            <Button
+              <Download className="w-3.5 h-3.5" />
+              ส่งออก Excel
+            </button>
+            <button
               type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => window.print()}
-              className="border-slate-300 dark:border-slate-700 text-xs h-8 flex items-center gap-1.5"
+              onClick={handleOpenPrint}
+              className="h-7 px-2.5 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 text-slate-700 dark:text-slate-200 text-xs font-medium inline-flex items-center gap-1.5 transition-colors"
             >
-              <Printer className="w-3.5 h-3.5 text-slate-600" />
-              <span>พิมพ์</span>
-            </Button>
-            <Button
+              <Printer className="w-3.5 h-3.5" />
+              พิมพ์
+            </button>
+            <button
               type="button"
-              variant="outline"
-              size="sm"
-              onClick={fetchCustomers}
-              disabled={loadingCustomers}
-              className="border-slate-300 dark:border-slate-700 text-xs h-8 flex items-center gap-1.5"
+              onClick={handleBackOrExit}
+              className={`h-7 px-2.5 rounded text-xs font-semibold inline-flex items-center gap-1.5 transition-colors ${
+                prevSnap
+                  ? "bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300"
+                  : "border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 text-slate-700 dark:text-slate-200"
+              }`}
             >
-              <RefreshCw className={cn("w-3.5 h-3.5", loadingCustomers && "animate-spin")} />
-              <span>รีเฟรช (F12)</span>
-            </Button>
+              <ArrowLeft className="w-3.5 h-3.5" />
+              {prevSnap ? `ย้อนกลับ ${prevSnap.label} (F12)` : "ออก (F12)"}
+            </button>
           </div>
         </div>
 
-        {/* ── 2. Filter Bar & Search ── */}
-        <div className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded shadow-sm px-4 py-2.5 text-xs">
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-3 items-end">
-            <div className="md:col-span-2 flex flex-col gap-1">
-              <label className="font-semibold text-slate-700 dark:text-slate-300">ค้นหารหัส / ชื่อลูกหนี้ / ที่อยู่:</label>
-              <div className="relative">
-                <Input
-                  value={filterSearch}
-                  onChange={(e) => {
-                    setFilterSearch(e.target.value)
-                    setPage(1)
-                  }}
-                  className="h-8 text-xs pl-7 bg-white dark:bg-slate-800 border-slate-300"
-                />
-                <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2 top-2.5" />
-              </div>
-            </div>
-
-            <div className="flex flex-col gap-1">
-              <label className="font-semibold text-slate-700 dark:text-slate-300">ประเภทลูกหนี้ (Customer Type):</label>
-              <select
-                value={filterCustomerType}
-                onChange={(e) => {
-                  setFilterCustomerType(e.target.value)
-                  setPage(1)
-                }}
-                className="h-8 text-xs border border-slate-300 rounded px-2 bg-white dark:bg-slate-800"
-              >
-                <option value="ALL">-- ทุกประเภท --</option>
-                <option value="01">01 บุคคลทั่วไป / ธุรกิจทั่วไป</option>
-                <option value="02">02 ตัวแทนจำหน่ายหลัก</option>
-                <option value="03">03 ศูนย์บริการและอะไหล่</option>
-              </select>
-            </div>
-
-            <div>
-              <Button
+        {/* F1–F11 Pill Ribbon */}
+        <div className="grid grid-cols-2 sm:grid-cols-5 gap-1.5">
+          {FKEY_DEFS.map((def) => {
+            const isActive = activeTab === def.key
+            return (
+              <button
+                key={def.key}
                 type="button"
-                size="sm"
-                onClick={fetchCustomers}
-                className="w-full bg-blue-600 hover:bg-blue-700 text-white text-xs h-8 font-medium"
+                onClick={() => navigateTo(def.key, undefined, activeTab !== null && activeTab !== def.key)}
+                title={def.desc}
+                className={`h-8 px-2.5 rounded-md border text-left flex items-center gap-2 transition-all ${
+                  isActive
+                    ? "bg-emerald-50 dark:bg-emerald-950/50 border-emerald-500 text-emerald-900 dark:text-emerald-200 ring-1 ring-emerald-400/50 shadow-xs"
+                    : "bg-slate-50/70 dark:bg-slate-800/60 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+                }`}
               >
-                ค้นหา (F1)
-              </Button>
-            </div>
-          </div>
+                <span
+                  className={`px-1.5 py-0.5 rounded text-[10px] font-bold shrink-0 ${
+                    isActive
+                      ? "bg-emerald-600 text-white"
+                      : "bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200"
+                  }`}
+                >
+                  {def.key}
+                </span>
+                <span className="text-[11px] font-semibold truncate">{def.shortLabel}</span>
+              </button>
+            )
+          })}
         </div>
-
-        {/* ── 2.5 Active Customer Banner ── */}
-        {selectedCustomer && (
-          <div className="bg-blue-50/80 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-900/60 rounded px-4 py-2 flex flex-wrap items-center justify-between text-xs gap-3">
-            <div className="flex items-center gap-3">
-              <span className="font-mono text-xs font-bold text-red-700 dark:text-red-400 bg-red-50 dark:bg-red-950/80 px-2 py-0.5 rounded border border-red-200 dark:border-red-800">
-                {selectedCustomer.customer_code}
-              </span>
-              <span className="font-bold text-sm text-slate-800 dark:text-slate-100">
-                {selectedCustomer.thai_name}
-              </span>
-              {selectedCustomer.eng_name && (
-                <span className="text-slate-500 font-normal">
-                  ({selectedCustomer.eng_name})
-                </span>
-              )}
-              <Badge
-                variant="outline"
-                className={cn(
-                  "text-[10px] px-1.5 py-0.2",
-                  selectedCustomer.status === "A"
-                    ? "bg-emerald-50 text-emerald-700 border-emerald-300"
-                    : "bg-red-50 text-red-700 border-red-300"
-                )}
-              >
-                {selectedCustomer.status === "A" ? "Active" : "Inactive"}
-              </Badge>
-            </div>
-
-            <div className="flex items-center gap-4 text-slate-600 dark:text-slate-400 text-[11px]">
-              <div>
-                <span className="font-semibold text-slate-500">ที่อยู่: </span>
-                <span>{selectedCustomer.full_address || "-"}</span>
-              </div>
-              <div>
-                <span className="font-semibold text-slate-500">ผู้ติดต่อ: </span>
-                <span>{selectedCustomer.contact_person || "-"}</span>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* ── 3. Inquiry Tabs (AS/400 Function Keys) ── */}
-        <div className="flex items-center gap-1 border-b border-slate-300 dark:border-slate-800 px-1 overflow-x-auto">
-          <button
-            type="button"
-            onClick={() => setActiveTab("customers")}
-            className={cn(
-              "px-3.5 py-2 text-xs font-semibold rounded-t border-t border-x transition-colors flex items-center gap-1.5 whitespace-nowrap",
-              activeTab === "customers"
-                ? "bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700 text-blue-700 dark:text-blue-400 border-b-white dark:border-b-slate-900 -mb-px z-10"
-                : "bg-slate-100 dark:bg-slate-800/60 border-transparent text-slate-600 dark:text-slate-400 hover:bg-slate-200/60"
-            )}
-          >
-            <Building2 className="w-3.5 h-3.5" />
-            <span>[F1] รายชื่อลูกหนี้</span>
-            <span className="text-[10px] font-mono px-1 py-0.2 bg-slate-200 dark:bg-slate-700 rounded ml-1">
-              {customers.length}
-            </span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveTab("fix_info")}
-            className={cn(
-              "px-3.5 py-2 text-xs font-semibold rounded-t border-t border-x transition-colors flex items-center gap-1.5 whitespace-nowrap",
-              activeTab === "fix_info"
-                ? "bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700 text-blue-700 dark:text-blue-400 border-b-white dark:border-b-slate-900 -mb-px z-10"
-                : "bg-slate-100 dark:bg-slate-800/60 border-transparent text-slate-600 dark:text-slate-400 hover:bg-slate-200/60"
-            )}
-          >
-            <UserCheck className="w-3.5 h-3.5" />
-            <span>[F5] ข้อมูลทั่วไป</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveTab("outstanding")}
-            className={cn(
-              "px-3.5 py-2 text-xs font-semibold rounded-t border-t border-x transition-colors flex items-center gap-1.5 whitespace-nowrap",
-              activeTab === "outstanding"
-                ? "bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700 text-blue-700 dark:text-blue-400 border-b-white dark:border-b-slate-900 -mb-px z-10"
-                : "bg-slate-100 dark:bg-slate-800/60 border-transparent text-slate-600 dark:text-slate-400 hover:bg-slate-200/60"
-            )}
-          >
-            <Clock className="w-3.5 h-3.5" />
-            <span>[F6] หนี้คงค้าง</span>
-            {selectedCustomer && (
-              <span className="text-[10px] font-mono px-1.5 py-0.2 bg-blue-100 dark:bg-blue-950 text-blue-700 dark:text-blue-300 rounded ml-1">
-                {selectedCustomer.customer_code}
-              </span>
-            )}
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveTab("statement")}
-            className={cn(
-              "px-3.5 py-2 text-xs font-semibold rounded-t border-t border-x transition-colors flex items-center gap-1.5 whitespace-nowrap",
-              activeTab === "statement"
-                ? "bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700 text-blue-700 dark:text-blue-400 border-b-white dark:border-b-slate-900 -mb-px z-10"
-                : "bg-slate-100 dark:bg-slate-800/60 border-transparent text-slate-600 dark:text-slate-400 hover:bg-slate-200/60"
-            )}
-          >
-            <Receipt className="w-3.5 h-3.5" />
-            <span>[F7] สเตทเมนท์</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveTab("summary")}
-            className={cn(
-              "px-3.5 py-2 text-xs font-semibold rounded-t border-t border-x transition-colors flex items-center gap-1.5 whitespace-nowrap",
-              activeTab === "summary"
-                ? "bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700 text-blue-700 dark:text-blue-400 border-b-white dark:border-b-slate-900 -mb-px z-10"
-                : "bg-slate-100 dark:bg-slate-800/60 border-transparent text-slate-600 dark:text-slate-400 hover:bg-slate-200/60"
-            )}
-          >
-            <TrendingUp className="w-3.5 h-3.5" />
-            <span>[F8] สรุปยอดลูกหนี้</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveTab("aging")}
-            className={cn(
-              "px-3.5 py-2 text-xs font-semibold rounded-t border-t border-x transition-colors flex items-center gap-1.5 whitespace-nowrap",
-              activeTab === "aging"
-                ? "bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700 text-blue-700 dark:text-blue-400 border-b-white dark:border-b-slate-900 -mb-px z-10"
-                : "bg-slate-100 dark:bg-slate-800/60 border-transparent text-slate-600 dark:text-slate-400 hover:bg-slate-200/60"
-            )}
-          >
-            <Calendar className="w-3.5 h-3.5" />
-            <span>[F9] วิเคราะห์อายุหนี้</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveTab("cheques")}
-            className={cn(
-              "px-3.5 py-2 text-xs font-semibold rounded-t border-t border-x transition-colors flex items-center gap-1.5 whitespace-nowrap",
-              activeTab === "cheques"
-                ? "bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700 text-blue-700 dark:text-blue-400 border-b-white dark:border-b-slate-900 -mb-px z-10"
-                : "bg-slate-100 dark:bg-slate-800/60 border-transparent text-slate-600 dark:text-slate-400 hover:bg-slate-200/60"
-            )}
-          >
-            <CreditCard className="w-3.5 h-3.5" />
-            <span>[F11] เช็ครับตามวันครบกำหนด</span>
-          </button>
-        </div>
-
-        {/* ── 4. Main Tab Content ── */}
-        <div className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded shadow-sm overflow-hidden">
-
-          {/* ──────── TAB 1: CUSTOMERS (F1 - SCRDA01) ──────── */}
-          {activeTab === "customers" && (
-            <div>
-              <div className="overflow-x-auto">
-                <Table>
-                  <TableHeader className="bg-slate-100 dark:bg-slate-800/80">
-                    <TableRow className="h-8">
-                      <TableHead className="w-12 text-center text-xs font-bold text-slate-700 dark:text-slate-300">
-                        ลำดับ
-                      </TableHead>
-                      <TableHead className="w-20 text-center text-xs font-bold text-slate-700 dark:text-slate-300">
-                        สถานะ
-                      </TableHead>
-                      <TableHead className="w-28 text-center text-xs font-bold text-slate-700 dark:text-slate-300">
-                        รหัสลูกหนี้
-                      </TableHead>
-                      <TableHead className="text-xs font-bold text-slate-700 dark:text-slate-300">
-                        ชื่อลูกหนี้ (ภาษาไทย)
-                      </TableHead>
-                      <TableHead className="text-xs font-bold text-slate-700 dark:text-slate-300">
-                        ชื่อภาษาอังกฤษ
-                      </TableHead>
-                      <TableHead className="w-24 text-center text-xs font-bold text-slate-700 dark:text-slate-300">
-                        ประเภท
-                      </TableHead>
-                      <TableHead className="w-20 text-center text-xs font-bold text-slate-700 dark:text-slate-300">
-                        เขต
-                      </TableHead>
-                      <TableHead className="w-32 text-xs font-bold text-slate-700 dark:text-slate-300">
-                        ผู้ติดต่อ
-                      </TableHead>
-                      <TableHead className="text-xs font-bold text-slate-700 dark:text-slate-300">
-                        ที่อยู่
-                      </TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {loadingCustomers ? (
-                      <TableRow>
-                        <TableCell colSpan={9} className="text-center py-12 text-xs text-slate-400">
-                          <RefreshCw className="w-5 h-5 animate-spin mx-auto mb-2 text-blue-600" />
-                          กำลังโหลดข้อมูลลูกหนี้...
-                        </TableCell>
-                      </TableRow>
-                    ) : paginatedCustomers.length === 0 ? (
-                      <TableRow>
-                        <TableCell colSpan={9} className="text-center py-12 text-xs text-slate-400">
-                          ไม่พบข้อมูลลูกหนี้ตามเงื่อนไขที่ระบุ
-                        </TableCell>
-                      </TableRow>
-                    ) : (
-                      paginatedCustomers.map((cust, idx) => {
-                        const isSelected = selectedCustomer?.customer_code === cust.customer_code
-                        return (
-                          <TableRow
-                            key={cust.customer_code}
-                            onClick={() => handleSelectCustomer(cust)}
-                            onDoubleClick={() => handleSelectCustomer(cust, "outstanding")}
-                            title="ดับเบิลคลิกเพื่อดูยอดหนี้คงค้าง (F6)"
-                            className={cn(
-                              "h-8 py-1 cursor-pointer transition-colors border-b border-slate-200 dark:border-slate-800 text-xs select-none",
-                              isSelected
-                                ? "bg-blue-50/90 dark:bg-blue-950/60 font-medium"
-                                : "hover:bg-slate-50 dark:hover:bg-slate-800/50"
-                            )}
-                          >
-                            <TableCell className="text-center text-slate-400 py-1">
-                              {(page - 1) * PAGE_SIZE + idx + 1}
-                            </TableCell>
-                            <TableCell className="text-center py-1">
-                              <Badge
-                                variant="outline"
-                                className={cn(
-                                  "text-[10px] px-1.5 py-0.2",
-                                  cust.status === "A"
-                                    ? "bg-emerald-50 text-emerald-700 border-emerald-300"
-                                    : "bg-red-50 text-red-700 border-red-300"
-                                )}
-                              >
-                                {cust.status === "A" ? "Active" : "Inactive"}
-                              </Badge>
-                            </TableCell>
-                            <TableCell className="text-center font-mono font-bold text-red-700 dark:text-red-400 py-1">
-                              {cust.customer_code}
-                            </TableCell>
-                            <TableCell className="font-medium text-slate-800 dark:text-slate-100 py-1">
-                              {cust.thai_name}
-                            </TableCell>
-                            <TableCell className="text-slate-600 dark:text-slate-400 py-1">
-                              {cust.eng_name || "-"}
-                            </TableCell>
-                            <TableCell className="text-center py-1">
-                              <span className="font-mono">{cust.customer_type || "01"}</span>
-                            </TableCell>
-                            <TableCell className="text-center py-1">
-                              {cust.region_code || "-"}
-                            </TableCell>
-                            <TableCell className="text-slate-600 dark:text-slate-400 py-1">
-                              {cust.contact_person || "-"}
-                            </TableCell>
-                            <TableCell className="text-slate-600 dark:text-slate-400 max-w-[280px] truncate py-1">
-                              {cust.full_address || "-"}
-                            </TableCell>
-                          </TableRow>
-                        )
-                      })
-                    )}
-                  </TableBody>
-                </Table>
-              </div>
-
-              {/* Pagination Controls */}
-              <div className="flex items-center justify-between px-4 py-2 bg-slate-50 dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 text-xs">
-                <span className="text-slate-500">
-                  แสดง {sortedCustomers.length > 0 ? (page - 1) * PAGE_SIZE + 1 : 0} ถึง{" "}
-                  {Math.min(page * PAGE_SIZE, sortedCustomers.length)} จากทั้งหมด{" "}
-                  <strong className="text-slate-800 dark:text-slate-200 font-mono">
-                    {sortedCustomers.length}
-                  </strong>{" "}
-                  ราย
-                </span>
-
-                <div className="flex items-center gap-1.5">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    disabled={page <= 1}
-                    onClick={() => setPage((p) => Math.max(1, p - 1))}
-                    className="h-7 w-7 p-0"
-                  >
-                    <ChevronLeft className="w-3.5 h-3.5" />
-                  </Button>
-                  <span className="font-mono text-slate-700 dark:text-slate-300 px-2">
-                    {page} / {totalPages}
-                  </span>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    disabled={page >= totalPages}
-                    onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                    className="h-7 w-7 p-0"
-                  >
-                    <ChevronRight className="w-3.5 h-3.5" />
-                  </Button>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* ──────── TAB 2: FIX INFORMATION (F5 - SCRN02) ──────── */}
-          {activeTab === "fix_info" && (
-            <div className="p-6">
-              {loadingFixInfo ? (
-                <div className="text-center py-12 text-xs text-slate-400">
-                  <RefreshCw className="w-5 h-5 animate-spin mx-auto mb-2 text-blue-600" />
-                  กำลังโหลดข้อมูลทั่วไปของลูกหนี้...
-                </div>
-              ) : fixInfo ? (
-                <div className="max-w-4xl mx-auto space-y-6">
-                  {/* AS/400 Header */}
-                  <div className="border-b border-slate-200 dark:border-slate-800 pb-3 flex items-center justify-between">
-                    <div>
-                      <h2 className="text-sm font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2">
-                        <span>A/R Fix Information Details</span>
-                        <span className="font-mono text-xs text-slate-400">(SCRN02)</span>
-                      </h2>
-                      <p className="text-[11px] text-slate-500">
-                        ข้อมูลหลักและโครงสร้างของลูกหนี้ตามทะเบียน AS/400 BIKCM1
-                      </p>
-                    </div>
-                    <Badge
-                      variant="outline"
-                      className={cn(
-                        "text-xs px-2 py-0.5",
-                        fixInfo.status === "A"
-                          ? "bg-emerald-50 text-emerald-700 border-emerald-300"
-                          : "bg-red-50 text-red-700 border-red-300"
-                      )}
-                    >
-                      Record Activity: {fixInfo.status === "A" ? "A (Active)" : "I (Inactive)"}
-                    </Badge>
-                  </div>
-
-                  {/* Profile Fields Grid */}
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
-                    <div className="bg-slate-50 dark:bg-slate-800/40 p-4 rounded border border-slate-200 dark:border-slate-800 space-y-3">
-                      <div className="flex justify-between items-center border-b border-slate-200 dark:border-slate-700 pb-2">
-                        <span className="font-semibold text-slate-600 dark:text-slate-400">Custom Code (รหัสลูกหนี้):</span>
-                        <span className="font-mono font-bold text-red-700 dark:text-red-400 text-sm">
-                          {fixInfo.customer_code}
-                        </span>
-                      </div>
-                      <div className="flex justify-between items-center border-b border-slate-200 dark:border-slate-700 pb-2">
-                        <span className="font-semibold text-slate-600 dark:text-slate-400">Customer Thai Name (ชื่อไทย):</span>
-                        <span className="font-bold text-slate-800 dark:text-slate-100">
-                          {fixInfo.thai_name}
-                        </span>
-                      </div>
-                      <div className="flex justify-between items-center border-b border-slate-200 dark:border-slate-700 pb-2">
-                        <span className="font-semibold text-slate-600 dark:text-slate-400">English Name (ชื่ออังกฤษ):</span>
-                        <span className="text-slate-700 dark:text-slate-300">
-                          {fixInfo.eng_name || "-"}
-                        </span>
-                      </div>
-                      <div className="flex justify-between items-center border-b border-slate-200 dark:border-slate-700 pb-2">
-                        <span className="font-semibold text-slate-600 dark:text-slate-400">Address (ที่อยู่บรรทัด 1):</span>
-                        <span className="text-slate-700 dark:text-slate-300">
-                          {fixInfo.address1 || "-"}
-                        </span>
-                      </div>
-                      <div className="flex justify-between items-center">
-                        <span className="font-semibold text-slate-600 dark:text-slate-400">Address (ที่อยู่บรรทัด 2):</span>
-                        <span className="text-slate-700 dark:text-slate-300">
-                          {fixInfo.address2 || "-"}
-                        </span>
-                      </div>
-                    </div>
-
-                    <div className="bg-slate-50 dark:bg-slate-800/40 p-4 rounded border border-slate-200 dark:border-slate-800 space-y-3">
-                      <div className="flex justify-between items-center border-b border-slate-200 dark:border-slate-700 pb-2">
-                        <span className="font-semibold text-slate-600 dark:text-slate-400">Region Code (ภาค):</span>
-                        <span className="font-mono">
-                          {fixInfo.region_code || "-"} {fixInfo.region_name && `(${fixInfo.region_name})`}
-                        </span>
-                      </div>
-                      <div className="flex justify-between items-center border-b border-slate-200 dark:border-slate-700 pb-2">
-                        <span className="font-semibold text-slate-600 dark:text-slate-400">Area Code (เขต):</span>
-                        <span className="font-mono">
-                          {fixInfo.area_code || "-"} {fixInfo.area_name && `(${fixInfo.area_name})`}
-                        </span>
-                      </div>
-                      <div className="flex justify-between items-center border-b border-slate-200 dark:border-slate-700 pb-2">
-                        <span className="font-semibold text-slate-600 dark:text-slate-400">Customer Type (ประเภทลูกหนี้):</span>
-                        <span>
-                          {fixInfo.customer_type || "01"} {fixInfo.customer_type_name && `(${fixInfo.customer_type_name})`}
-                        </span>
-                      </div>
-                      <div className="flex justify-between items-center border-b border-slate-200 dark:border-slate-700 pb-2">
-                        <span className="font-semibold text-slate-600 dark:text-slate-400">Order Type (การสั่งซื้อ):</span>
-                        <span>
-                          {fixInfo.order_type} ({fixInfo.order_type_desc})
-                        </span>
-                      </div>
-                      <div className="flex justify-between items-center">
-                        <span className="font-semibold text-slate-600 dark:text-slate-400">Start Date (วันที่เริ่มต้น):</span>
-                        <span className="font-mono">{fixInfo.start_date_formatted || "-"}</span>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Navigation Actions */}
-                  <div className="flex items-center justify-end gap-2 pt-2">
-                    <Button
-                      type="button"
-                      size="sm"
-                      onClick={() => setActiveTab("outstanding")}
-                      className="bg-blue-600 hover:bg-blue-700 text-white text-xs h-8"
-                    >
-                      ไปยังหนี้คงค้าง (F6)
-                    </Button>
-                    <Button
-                      type="button"
-                      size="sm"
-                      onClick={() => setActiveTab("statement")}
-                      variant="outline"
-                      className="text-xs h-8"
-                    >
-                      สเตทเมนท์ (F7)
-                    </Button>
-                    <Button
-                      type="button"
-                      size="sm"
-                      onClick={() => setActiveTab("summary")}
-                      variant="outline"
-                      className="text-xs h-8"
-                    >
-                      สรุปยอดลูกหนี้ (F8)
-                    </Button>
-                  </div>
-                </div>
-              ) : (
-                <div className="text-center py-12 text-xs text-slate-400">
-                  กรุณาเลือกลูกหนี้จากแท็บ [F1] รายชื่อลูกหนี้
-                </div>
-              )}
-            </div>
-          )}
-
-          {/* ──────── TAB 3: OUTSTANDING (F6 - SCRDA04) ──────── */}
-          {activeTab === "outstanding" && (
-            <div>
-              {/* Account Type Sub-Filter */}
-              <div className="px-4 py-2 bg-slate-50 dark:bg-slate-800/50 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between text-xs">
-                <div className="flex items-center gap-2">
-                  <span className="font-semibold text-slate-600 dark:text-slate-400">ประเภทบัญชี (Account Type):</span>
-                  <select
-                    value={filterAccountType}
-                    onChange={(e) => {
-                      setFilterAccountType(e.target.value)
-                      if (selectedCustomer) {
-                        fetchOutstanding(selectedCustomer.customer_code, e.target.value)
-                      }
-                    }}
-                    className="h-7 text-xs border border-slate-300 rounded px-2 bg-white dark:bg-slate-800"
-                  >
-                    <option value="">-- ทั้งหมด --</option>
-                    <option value="AR">AR - ลูกหนี้การค้า</option>
-                    <option value="OTH">OTH - อื่นๆ</option>
-                  </select>
-                </div>
-
-                <div className="text-xs text-slate-500">
-                  พบเอกสารคงค้าง <strong className="text-slate-800 dark:text-slate-200">{outstandingItems.length}</strong> รายการ
-                </div>
-              </div>
-
-              <div className="overflow-x-auto">
-                <Table>
-                  <TableHeader className="bg-slate-100 dark:bg-slate-800/80">
-                    <TableRow className="h-8">
-                      <TableHead className="w-12 text-center text-xs font-bold text-slate-700 dark:text-slate-300">
-                        ลำดับ
-                      </TableHead>
-                      <TableHead className="w-20 text-center text-xs font-bold text-slate-700 dark:text-slate-300">
-                        รหัสเอกสาร
-                      </TableHead>
-                      <TableHead className="w-36 text-center text-xs font-bold text-slate-700 dark:text-slate-300">
-                        เลขที่เอกสาร
-                      </TableHead>
-                      <TableHead className="w-28 text-center text-xs font-bold text-slate-700 dark:text-slate-300">
-                        วันที่เอกสาร
-                      </TableHead>
-                      <TableHead className="w-28 text-center text-xs font-bold text-slate-700 dark:text-slate-300">
-                        วันครบกำหนด
-                      </TableHead>
-                      <TableHead className="w-24 text-center text-xs font-bold text-slate-700 dark:text-slate-300">
-                        ชำระโดย
-                      </TableHead>
-                      <TableHead className="w-28 text-center text-xs font-bold text-slate-700 dark:text-slate-300">
-                        เลขที่เช็ค
-                      </TableHead>
-                      <TableHead className="w-28 text-center text-xs font-bold text-slate-700 dark:text-slate-300">
-                        วันครบเช็ค
-                      </TableHead>
-                      <TableHead className="w-32 text-right text-xs font-bold text-slate-700 dark:text-slate-300">
-                        ยอดเงินเอกสาร
-                      </TableHead>
-                      <TableHead className="w-32 text-right text-xs font-bold text-slate-700 dark:text-slate-300">
-                        หนี้คงค้าง
-                      </TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {loadingOutstanding ? (
-                      <TableRow>
-                        <TableCell colSpan={10} className="text-center py-12 text-xs text-slate-400">
-                          <RefreshCw className="w-5 h-5 animate-spin mx-auto mb-2 text-blue-600" />
-                          กำลังโหลดหนี้คงค้าง...
-                        </TableCell>
-                      </TableRow>
-                    ) : outstandingItems.length === 0 ? (
-                      <TableRow>
-                        <TableCell colSpan={10} className="text-center py-12 text-xs text-slate-400">
-                          ไม่มีหนี้คงค้างสำหรับลูกหนี้รายนี้
-                        </TableCell>
-                      </TableRow>
-                    ) : (
-                      outstandingItems.map((it, idx) => (
-                        <TableRow
-                          key={`${it.doc_no}-${idx}`}
-                          onDoubleClick={() => {
-                            setSelectedVoucher({
-                              ...it,
-                              customer_name: selectedCustomer?.thai_name || selectedCustomer?.eng_name,
-                            })
-                            setVoucherType("INVOICE")
-                            setVoucherModalOpen(true)
-                          }}
-                          title="ดับเบิลคลิกเพื่อดูรายละเอียดและพิมพ์เอกสารใบแจ้งหนี้"
-                          className="h-8 py-1 hover:bg-slate-50 dark:hover:bg-slate-800/50 border-b border-slate-200 dark:border-slate-800 text-xs cursor-pointer select-none"
-                        >
-                          <TableCell className="text-center text-slate-400 py-1">
-                            {idx + 1}
-                          </TableCell>
-                          <TableCell className="text-center font-mono py-1">
-                            {it.doc_code}
-                          </TableCell>
-                          <TableCell className="text-center font-mono font-medium py-1">
-                            {it.doc_no}
-                          </TableCell>
-                          <TableCell className="text-center font-mono py-1">
-                            {it.doc_date_formatted}
-                          </TableCell>
-                          <TableCell className="text-center font-mono py-1">
-                            {it.doc_due_date_formatted}
-                          </TableCell>
-                          <TableCell className="text-center py-1">
-                            {it.payment_type || "-"}
-                          </TableCell>
-                          <TableCell className="text-center font-mono py-1">
-                            {it.cheque_no || "-"}
-                          </TableCell>
-                          <TableCell className="text-center font-mono py-1">
-                            {it.cheque_due_date_formatted || "-"}
-                          </TableCell>
-                          <TableCell className="text-right font-mono py-1">
-                            {formatCurrency(it.doc_amount)}
-                          </TableCell>
-                          <TableCell className="text-right font-mono font-bold text-red-600 dark:text-red-400 py-1">
-                            {formatCurrency(it.balance_amount)}
-                          </TableCell>
-                        </TableRow>
-                      ))
-                    )}
-                  </TableBody>
-                </Table>
-              </div>
-
-              {/* Single-Line Sticky Footer */}
-              <div className="bg-slate-100 dark:bg-slate-800/90 border-t border-slate-300 dark:border-slate-700 px-4 py-2.5 flex items-center justify-between text-xs">
-                <span className="font-semibold text-slate-700 dark:text-slate-300">
-                  รวมหนี้คงค้างทั้งสิ้น: {outstandingItems.length} รายการ
-                </span>
-                <div className="flex items-center gap-6">
-                  <div>
-                    <span className="text-slate-500 mr-2">ยอดเงินเอกสารรวม:</span>
-                    <strong className="font-mono text-slate-800 dark:text-slate-100">
-                      {formatCurrency(outstandingDocTotal)}
-                    </strong>
-                  </div>
-                  <div>
-                    <span className="text-slate-500 mr-2">ยอดหนี้คงค้างรวม:</span>
-                    <strong className="font-mono text-red-600 dark:text-red-400 text-sm">
-                      {formatCurrency(outstandingTotal)}
-                    </strong>
-                  </div>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* ──────── TAB 4: STATEMENT (F7 - SCRDA05) ──────── */}
-          {activeTab === "statement" && (
-            <div>
-              <div className="overflow-x-auto">
-                <Table>
-                  <TableHeader className="bg-slate-100 dark:bg-slate-800/80">
-                    <TableRow className="h-8">
-                      <TableHead className="w-12 text-center text-xs font-bold text-slate-700 dark:text-slate-300">
-                        ลำดับ
-                      </TableHead>
-                      <TableHead className="w-28 text-center text-xs font-bold text-slate-700 dark:text-slate-300">
-                        วันที่เอกสาร
-                      </TableHead>
-                      <TableHead className="w-20 text-center text-xs font-bold text-slate-700 dark:text-slate-300">
-                        รหัสเอกสาร
-                      </TableHead>
-                      <TableHead className="w-36 text-center text-xs font-bold text-slate-700 dark:text-slate-300">
-                        เลขที่เอกสาร
-                      </TableHead>
-                      <TableHead className="w-24 text-center text-xs font-bold text-slate-700 dark:text-slate-300">
-                        เลขที่ใบสั่ง
-                      </TableHead>
-                      <TableHead className="w-24 text-center text-xs font-bold text-slate-700 dark:text-slate-300">
-                        ประเภทบัญชี
-                      </TableHead>
-                      <TableHead className="w-32 text-right text-xs font-bold text-slate-700 dark:text-slate-300">
-                        เดบิต / เครดิต
-                      </TableHead>
-                      <TableHead className="w-36 text-right text-xs font-bold text-slate-700 dark:text-slate-300">
-                        ยอดคงเหลือสะสม
-                      </TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {loadingStatement ? (
-                      <TableRow>
-                        <TableCell colSpan={8} className="text-center py-12 text-xs text-slate-400">
-                          <RefreshCw className="w-5 h-5 animate-spin mx-auto mb-2 text-blue-600" />
-                          กำลังโหลดสเตทเมนท์...
-                        </TableCell>
-                      </TableRow>
-                    ) : statementItems.length === 0 ? (
-                      <TableRow>
-                        <TableCell colSpan={8} className="text-center py-12 text-xs text-slate-400">
-                          ไม่มีข้อมูลสเตทเมนท์สำหรับลูกหนี้รายนี้
-                        </TableCell>
-                      </TableRow>
-                    ) : (
-                      statementItems.map((it, idx) => (
-                        <TableRow
-                          key={`${it.doc_no}-${idx}`}
-                          onDoubleClick={() => {
-                            setSelectedVoucher({
-                              ...it,
-                              customer_code: selectedCustomer?.customer_code,
-                              customer_name: selectedCustomer?.thai_name || selectedCustomer?.eng_name,
-                            })
-                            setVoucherType("STATEMENT")
-                            setVoucherModalOpen(true)
-                          }}
-                          title="ดับเบิลคลิกเพื่อดูรายละเอียดและพิมพ์เอกสารสเตทเมนท์"
-                          className="h-8 py-1 hover:bg-slate-50 dark:hover:bg-slate-800/50 border-b border-slate-200 dark:border-slate-800 text-xs cursor-pointer select-none"
-                        >
-                          <TableCell className="text-center text-slate-400 py-1">
-                            {idx + 1}
-                          </TableCell>
-                          <TableCell className="text-center font-mono py-1">
-                            {it.doc_date_formatted}
-                          </TableCell>
-                          <TableCell className="text-center font-mono py-1">
-                            {it.doc_code}
-                          </TableCell>
-                          <TableCell className="text-center font-mono font-medium py-1">
-                            {it.doc_no}
-                          </TableCell>
-                          <TableCell className="text-center font-mono py-1">
-                            {it.order_no || "-"}
-                          </TableCell>
-                          <TableCell className="text-center font-mono py-1">
-                            {it.account_type || "-"}
-                          </TableCell>
-                          <TableCell className="text-right font-mono py-1">
-                            {formatCurrency(it.dr_cr_amount)}
-                          </TableCell>
-                          <TableCell className="text-right font-mono font-bold text-blue-600 dark:text-blue-400 py-1">
-                            {formatCurrency(it.running_balance)}
-                          </TableCell>
-                        </TableRow>
-                      ))
-                    )}
-                  </TableBody>
-                </Table>
-              </div>
-
-              {/* Single-Line Sticky Footer */}
-              <div className="bg-slate-100 dark:bg-slate-800/90 border-t border-slate-300 dark:border-slate-700 px-4 py-2.5 flex items-center justify-between text-xs">
-                <span className="font-semibold text-slate-700 dark:text-slate-300">
-                  ความเคลื่อนไหวทั้งหมด: {statementItems.length} รายการ
-                </span>
-                <div>
-                  <span className="text-slate-500 mr-2">ยอดคงเหลือปลายงวด:</span>
-                  <strong className="font-mono text-blue-600 dark:text-blue-400 text-sm">
-                    {formatCurrency(
-                      statementItems.length > 0
-                        ? statementItems[statementItems.length - 1].running_balance
-                        : 0
-                    )}
-                  </strong>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* ──────── TAB 5: SUMMARY (F8 - SCRN03) ──────── */}
-          {activeTab === "summary" && (
-            <div className="p-6">
-              {loadingSummary ? (
-                <div className="text-center py-12 text-xs text-slate-400">
-                  <RefreshCw className="w-5 h-5 animate-spin mx-auto mb-2 text-blue-600" />
-                  กำลังคำนวณสรุปยอดลูกหนี้...
-                </div>
-              ) : summaryData ? (
-                <div className="max-w-4xl mx-auto space-y-6">
-                  {/* Header */}
-                  <div className="border-b border-slate-200 dark:border-slate-800 pb-3 flex items-center justify-between">
-                    <div>
-                      <h2 className="text-sm font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2">
-                        <span>A/R Summary Financial Card</span>
-                        <span className="font-mono text-xs text-slate-400">(SCRN03)</span>
-                      </h2>
-                      <p className="text-[11px] text-slate-500">
-                        สรุปยอดขาย การชำระเงิน และยอดคงเหลือตามงวดบัญชี
-                      </p>
-                    </div>
-                    <div className="text-right">
-                      <span className="text-slate-500 text-xs">ยอดหนี้คงค้างสุทธิ:</span>
-                      <div className="font-mono font-bold text-lg text-emerald-600 dark:text-emerald-400">
-                        {formatCurrency(summaryData.total_balance)}
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Summary Breakdown Grid */}
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
-                    {/* Left: Sales & Receipts */}
-                    <div className="bg-slate-50 dark:bg-slate-800/40 p-4 rounded border border-slate-200 dark:border-slate-800 space-y-3">
-                      <h3 className="font-bold text-slate-700 dark:text-slate-300 pb-1 border-b border-slate-200 dark:border-slate-700">
-                        ยอดขายและการรับชำระประจำงวด (M.T.D.)
-                      </h3>
-                      <div className="flex justify-between items-center py-1 border-b border-slate-100 dark:border-slate-700/50">
-                        <span className="text-slate-600 dark:text-slate-400">Balance Forward (ยอดยกมา):</span>
-                        <span className="font-mono">{formatCurrency(summaryData.balance_forward)}</span>
-                      </div>
-                      <div className="flex justify-between items-center py-1 border-b border-slate-100 dark:border-slate-700/50">
-                        <span className="text-slate-600 dark:text-slate-400">M.T.D. Sales (ยอดขายเดือนนี้):</span>
-                        <span className="font-mono font-semibold">{formatCurrency(summaryData.mtd_sales_invoice)}</span>
-                      </div>
-                      <div className="flex justify-between items-center py-1 border-b border-slate-100 dark:border-slate-700/50">
-                        <span className="text-slate-600 dark:text-slate-400">M.T.D. Receipt (ยอดรับชำระ):</span>
-                        <span className="font-mono text-emerald-600 dark:text-emerald-400 font-semibold">
-                          {formatCurrency(summaryData.mtd_receipt)}
-                        </span>
-                      </div>
-                      <div className="flex justify-between items-center py-1 border-b border-slate-100 dark:border-slate-700/50">
-                        <span className="text-slate-600 dark:text-slate-400">M.T.D. Debit Note (เพิ่มหนี้):</span>
-                        <span className="font-mono">{formatCurrency(summaryData.mtd_debit_note)}</span>
-                      </div>
-                      <div className="flex justify-between items-center py-1 border-b border-slate-100 dark:border-slate-700/50">
-                        <span className="text-slate-600 dark:text-slate-400">M.T.D. Credit Note (ลดหนี้):</span>
-                        <span className="font-mono">{formatCurrency(summaryData.mtd_credit_note)}</span>
-                      </div>
-                      <div className="flex justify-between items-center py-1">
-                        <span className="text-slate-600 dark:text-slate-400">M.T.D. Adjustment (ปรับปรุงยอด):</span>
-                        <span className="font-mono">{formatCurrency(summaryData.mtd_adjustment)}</span>
-                      </div>
-                    </div>
-
-                    {/* Right: Cheques & Balances */}
-                    <div className="bg-slate-50 dark:bg-slate-800/40 p-4 rounded border border-slate-200 dark:border-slate-800 space-y-3">
-                      <h3 className="font-bold text-slate-700 dark:text-slate-300 pb-1 border-b border-slate-200 dark:border-slate-700">
-                        ยอดเช็คและยอดล่วงหน้า (Cheque Balances)
-                      </h3>
-                      <div className="flex justify-between items-center py-1 border-b border-slate-100 dark:border-slate-700/50">
-                        <span className="text-slate-600 dark:text-slate-400">Post Date Cheque (เช็ครอเรียกเก็บ):</span>
-                        <span className="font-mono">{formatCurrency(summaryData.post_date_cheque_bal)}</span>
-                      </div>
-                      <div className="flex justify-between items-center py-1 border-b border-slate-100 dark:border-slate-700/50">
-                        <span className="text-slate-600 dark:text-slate-400">Unclear Cheque (เช็คยังไม่ผ่าน):</span>
-                        <span className="font-mono">{formatCurrency(summaryData.unclear_cheque_bal)}</span>
-                      </div>
-                      <div className="flex justify-between items-center py-1 border-b border-slate-100 dark:border-slate-700/50">
-                        <span className="text-slate-600 dark:text-slate-400">Cheque Return (เช็คคืน):</span>
-                        <span className="font-mono text-red-600 font-semibold">{formatCurrency(summaryData.cheque_return_bal)}</span>
-                      </div>
-                      <div className="flex justify-between items-center py-1 border-b border-slate-100 dark:border-slate-700/50">
-                        <span className="text-slate-600 dark:text-slate-400">Advance Payment (เงินรับล่วงหน้า):</span>
-                        <span className="font-mono">{formatCurrency(summaryData.advance_payment_bal)}</span>
-                      </div>
-                      <div className="flex justify-between items-center py-1 border-b border-slate-100 dark:border-slate-700/50">
-                        <span className="text-slate-600 dark:text-slate-400">Y.T.D. Sales (ยอดขายสะสมทั้งปี):</span>
-                        <span className="font-mono">{formatCurrency(summaryData.ytd_sales_order)}</span>
-                      </div>
-                      <div className="flex justify-between items-center py-1">
-                        <span className="text-slate-600 dark:text-slate-400">Y.T.D. Receipt (ยอดรับชำระสะสมทั้งปี):</span>
-                        <span className="font-mono">{formatCurrency(summaryData.ytd_receipt)}</span>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              ) : (
-                <div className="text-center py-12 text-xs text-slate-400">
-                  กรุณาเลือกลูกหนี้จากแท็บ [F1] รายชื่อลูกหนี้
-                </div>
-              )}
-            </div>
-          )}
-
-          {/* ──────── TAB 6: AGING (F9 - SCRN04) ──────── */}
-          {activeTab === "aging" && (
-            <div className="p-6">
-              {loadingAging ? (
-                <div className="text-center py-12 text-xs text-slate-400">
-                  <RefreshCw className="w-5 h-5 animate-spin mx-auto mb-2 text-blue-600" />
-                  กำลังคำนวณการวิเคราะห์อายุหนี้...
-                </div>
-              ) : agingData ? (
-                <div className="max-w-4xl mx-auto space-y-6">
-                  {/* Header */}
-                  <div className="border-b border-slate-200 dark:border-slate-800 pb-3 flex items-center justify-between">
-                    <div>
-                      <h2 className="text-sm font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2">
-                        <span>A/R Aging Buckets Analysis</span>
-                        <span className="font-mono text-xs text-slate-400">(SCRN04)</span>
-                      </h2>
-                      <p className="text-[11px] text-slate-500">
-                        วิเคราะห์อายุหนี้คงค้างแบ่งตามช่วงเวลา (ยังไม่ถึงกำหนด / เกินกำหนดชำระ)
-                      </p>
-                    </div>
-                    <div className="text-right">
-                      <span className="text-slate-500 text-xs">ยอดหนี้รวมทั้งสิ้น:</span>
-                      <div className="font-mono font-bold text-lg text-red-600 dark:text-red-400">
-                        {formatCurrency(agingData.grand_total)}
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Matrix Table */}
-                  <div className="border border-slate-300 dark:border-slate-700 rounded overflow-hidden">
-                    <Table>
-                      <TableHeader className="bg-slate-100 dark:bg-slate-800">
-                        <TableRow className="h-8">
-                          <TableHead className="w-48 text-xs font-bold text-slate-700 dark:text-slate-300">
-                            ประเภทเอกสาร
-                          </TableHead>
-                          <TableHead className="text-center text-xs font-bold text-slate-700 dark:text-slate-300">
-                            ยังไม่ถึงกำหนด
-                          </TableHead>
-                          <TableHead className="text-center text-xs font-bold text-slate-700 dark:text-slate-300">
-                            เกิน 1 - 30 วัน
-                          </TableHead>
-                          <TableHead className="text-center text-xs font-bold text-slate-700 dark:text-slate-300">
-                            เกิน 31 - 60 วัน
-                          </TableHead>
-                          <TableHead className="text-center text-xs font-bold text-slate-700 dark:text-slate-300">
-                            เกิน 61 - 90 วัน
-                          </TableHead>
-                          <TableHead className="text-center text-xs font-bold text-slate-700 dark:text-slate-300">
-                            เกิน 90 วันขึ้นไป
-                          </TableHead>
-                          <TableHead className="text-right text-xs font-bold text-slate-700 dark:text-slate-300">
-                            รวมตามประเภท
-                          </TableHead>
-                        </TableRow>
-                      </TableHeader>
-                      <TableBody>
-                        {/* Sales Invoices Row */}
-                        <TableRow className="h-9 hover:bg-slate-50 text-xs">
-                          <TableCell className="font-semibold text-slate-800 dark:text-slate-200">
-                            Sales Invoice (ใบกำกับภาษี)
-                          </TableCell>
-                          <TableCell className="text-center font-mono text-emerald-600">
-                            {formatCurrency(agingData.sales_invoice.total_not_yet_due)}
-                          </TableCell>
-                          <TableCell className="text-center font-mono">
-                            {formatCurrency(agingData.sales_invoice.over_due[0] || 0)}
-                          </TableCell>
-                          <TableCell className="text-center font-mono">
-                            {formatCurrency(agingData.sales_invoice.over_due[1] || 0)}
-                          </TableCell>
-                          <TableCell className="text-center font-mono">
-                            {formatCurrency(agingData.sales_invoice.over_due[2] || 0)}
-                          </TableCell>
-                          <TableCell className="text-center font-mono text-red-600 font-bold">
-                            {formatCurrency(agingData.sales_invoice.over_due[3] || 0)}
-                          </TableCell>
-                          <TableCell className="text-right font-mono font-bold">
-                            {formatCurrency(
-                              agingData.sales_invoice.total_not_yet_due +
-                                agingData.sales_invoice.total_over_due
-                            )}
-                          </TableCell>
-                        </TableRow>
-
-                        {/* Cheque Row */}
-                        <TableRow className="h-9 hover:bg-slate-50 text-xs">
-                          <TableCell className="font-semibold text-slate-800 dark:text-slate-200">
-                            Post Date Cheque (เช็ครอเคลียร์)
-                          </TableCell>
-                          <TableCell className="text-center font-mono text-emerald-600">
-                            {formatCurrency(agingData.cheque.total_not_yet_due)}
-                          </TableCell>
-                          <TableCell className="text-center font-mono">
-                            {formatCurrency(agingData.cheque.over_due[0] || 0)}
-                          </TableCell>
-                          <TableCell className="text-center font-mono">
-                            {formatCurrency(agingData.cheque.over_due[1] || 0)}
-                          </TableCell>
-                          <TableCell className="text-center font-mono">
-                            {formatCurrency(agingData.cheque.over_due[2] || 0)}
-                          </TableCell>
-                          <TableCell className="text-center font-mono text-red-600 font-bold">
-                            {formatCurrency(agingData.cheque.over_due[3] || 0)}
-                          </TableCell>
-                          <TableCell className="text-right font-mono font-bold">
-                            {formatCurrency(
-                              agingData.cheque.total_not_yet_due +
-                                agingData.cheque.total_over_due
-                            )}
-                          </TableCell>
-                        </TableRow>
-
-                        {/* Total Row */}
-                        <TableRow className="h-10 bg-slate-100 dark:bg-slate-800/90 font-bold text-xs border-t-2 border-slate-300">
-                          <TableCell className="text-slate-800 dark:text-slate-100">
-                            รวมทุกประเภทเอกสาร
-                          </TableCell>
-                          <TableCell className="text-center font-mono text-emerald-700 dark:text-emerald-400">
-                            {formatCurrency(
-                              agingData.sales_invoice.total_not_yet_due +
-                                agingData.cheque.total_not_yet_due
-                            )}
-                          </TableCell>
-                          <TableCell className="text-center font-mono">
-                            {formatCurrency(
-                              (agingData.sales_invoice.over_due[0] || 0) +
-                                (agingData.cheque.over_due[0] || 0)
-                            )}
-                          </TableCell>
-                          <TableCell className="text-center font-mono">
-                            {formatCurrency(
-                              (agingData.sales_invoice.over_due[1] || 0) +
-                                (agingData.cheque.over_due[1] || 0)
-                            )}
-                          </TableCell>
-                          <TableCell className="text-center font-mono">
-                            {formatCurrency(
-                              (agingData.sales_invoice.over_due[2] || 0) +
-                                (agingData.cheque.over_due[2] || 0)
-                            )}
-                          </TableCell>
-                          <TableCell className="text-center font-mono text-red-700 dark:text-red-400">
-                            {formatCurrency(
-                              (agingData.sales_invoice.over_due[3] || 0) +
-                                (agingData.cheque.over_due[3] || 0)
-                            )}
-                          </TableCell>
-                          <TableCell className="text-right font-mono text-sm text-red-700 dark:text-red-400">
-                            {formatCurrency(agingData.grand_total)}
-                          </TableCell>
-                        </TableRow>
-                      </TableBody>
-                    </Table>
-                  </div>
-                </div>
-              ) : (
-                <div className="text-center py-12 text-xs text-slate-400">
-                  กรุณาเลือกลูกหนี้จากแท็บ [F1] รายชื่อลูกหนี้
-                </div>
-              )}
-            </div>
-          )}
-
-          {/* ──────── TAB 7: CHEQUES DUE (F11 - SCRDA06) ──────── */}
-          {activeTab === "cheques" && (
-            <div>
-              <div className="overflow-x-auto">
-                <Table>
-                  <TableHeader className="bg-slate-100 dark:bg-slate-800/80">
-                    <TableRow className="h-8">
-                      <TableHead className="w-12 text-center text-xs font-bold text-slate-700 dark:text-slate-300">
-                        ลำดับ
-                      </TableHead>
-                      <TableHead className="w-28 text-center text-xs font-bold text-slate-700 dark:text-slate-300">
-                        วันครบกำหนด
-                      </TableHead>
-                      <TableHead className="w-32 text-center text-xs font-bold text-slate-700 dark:text-slate-300">
-                        เลขที่เช็ค
-                      </TableHead>
-                      <TableHead className="w-20 text-center text-xs font-bold text-slate-700 dark:text-slate-300">
-                        ธนาคาร
-                      </TableHead>
-                      <TableHead className="w-32 text-right text-xs font-bold text-slate-700 dark:text-slate-300">
-                        ยอดเงินเช็ค
-                      </TableHead>
-                      <TableHead className="w-36 text-center text-xs font-bold text-slate-700 dark:text-slate-300">
-                        เลขที่เอกสาร
-                      </TableHead>
-                      <TableHead className="w-28 text-center text-xs font-bold text-slate-700 dark:text-slate-300">
-                        วันที่เอกสาร
-                      </TableHead>
-                      <TableHead className="w-24 text-center text-xs font-bold text-slate-700 dark:text-slate-300">
-                        สถานะ
-                      </TableHead>
-                      <TableHead className="w-28 text-center text-xs font-bold text-slate-700 dark:text-slate-300">
-                        รหัสลูกหนี้
-                      </TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {loadingCheques ? (
-                      <TableRow>
-                        <TableCell colSpan={9} className="text-center py-12 text-xs text-slate-400">
-                          <RefreshCw className="w-5 h-5 animate-spin mx-auto mb-2 text-blue-600" />
-                          กำลังโหลดทะเบียนเช็คตามวันครบกำหนด...
-                        </TableCell>
-                      </TableRow>
-                    ) : chequesDue.length === 0 ? (
-                      <TableRow>
-                        <TableCell colSpan={9} className="text-center py-12 text-xs text-slate-400">
-                          ไม่พบข้อมูลเช็คในระบบ
-                        </TableCell>
-                      </TableRow>
-                    ) : (
-                      chequesDue.map((it, idx) => (
-                        <TableRow
-                          key={`${it.cheque_no}-${idx}`}
-                          onDoubleClick={() => {
-                            setSelectedVoucher(it)
-                            setVoucherType("CHEQUE")
-                            setVoucherModalOpen(true)
-                          }}
-                          title="ดับเบิลคลิกเพื่อดูรายละเอียดและพิมพ์เช็ค"
-                          className="h-8 py-1 hover:bg-slate-50 dark:hover:bg-slate-800/50 border-b border-slate-200 dark:border-slate-800 text-xs cursor-pointer select-none"
-                        >
-                          <TableCell className="text-center text-slate-400 py-1">
-                            {idx + 1}
-                          </TableCell>
-                          <TableCell className="text-center font-mono font-medium py-1">
-                            {it.due_date_formatted}
-                          </TableCell>
-                          <TableCell className="text-center font-mono font-bold text-blue-600 dark:text-blue-400 py-1">
-                            {it.cheque_no}
-                          </TableCell>
-                          <TableCell className="text-center font-mono py-1">
-                            {it.bank_code}
-                          </TableCell>
-                          <TableCell className="text-right font-mono font-bold py-1">
-                            {formatCurrency(it.cheque_amount)}
-                          </TableCell>
-                          <TableCell className="text-center font-mono py-1">
-                            {it.doc_no}
-                          </TableCell>
-                          <TableCell className="text-center font-mono py-1">
-                            {it.doc_date_formatted}
-                          </TableCell>
-                          <TableCell className="text-center py-1">
-                            <Badge
-                              variant="outline"
-                              className="text-[10px] px-1.5 py-0.2 bg-blue-50 text-blue-700 border-blue-200"
-                            >
-                              {it.status_code || "Normal"}
-                            </Badge>
-                          </TableCell>
-                          <TableCell className="text-center font-mono text-red-700 dark:text-red-400 py-1">
-                            {it.customer_code}
-                          </TableCell>
-                        </TableRow>
-                      ))
-                    )}
-                  </TableBody>
-                </Table>
-              </div>
-
-              {/* Single-Line Sticky Footer */}
-              <div className="bg-slate-100 dark:bg-slate-800/90 border-t border-slate-300 dark:border-slate-700 px-4 py-2.5 flex items-center justify-between text-xs">
-                <span className="font-semibold text-slate-700 dark:text-slate-300">
-                  รวมเช็คตามวันครบกำหนด: {chequesDue.length} ฉบับ
-                </span>
-                <div>
-                  <span className="text-slate-500 mr-2">ยอดเงินเช็ครวม:</span>
-                  <strong className="font-mono text-emerald-600 dark:text-emerald-400 text-sm">
-                    {formatCurrency(chequesTotal)}
-                  </strong>
-                </div>
-              </div>
-            </div>
-          )}
-
-        </div>
-
-        {/* ── 5. AS/400 Function Keys Bar ── */}
-        <div className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded px-4 py-2 flex flex-wrap items-center justify-between text-xs text-slate-500">
-          <div className="flex items-center gap-3">
-            <span className="font-mono bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 rounded text-[11px] font-semibold text-slate-700 dark:text-slate-300">
-              F1=ค้นหาลูกหนี้
-            </span>
-            <span className="font-mono bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 rounded text-[11px] font-semibold text-slate-700 dark:text-slate-300">
-              F5=ข้อมูลทั่วไป
-            </span>
-            <span className="font-mono bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 rounded text-[11px] font-semibold text-slate-700 dark:text-slate-300">
-              F6=หนี้คงค้าง
-            </span>
-            <span className="font-mono bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 rounded text-[11px] font-semibold text-slate-700 dark:text-slate-300">
-              F7=สเตทเมนท์
-            </span>
-            <span className="font-mono bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 rounded text-[11px] font-semibold text-slate-700 dark:text-slate-300">
-              F8=สรุปยอดลูกหนี้
-            </span>
-            <span className="font-mono bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 rounded text-[11px] font-semibold text-slate-700 dark:text-slate-300">
-              F9=อายุหนี้
-            </span>
-            <span className="font-mono bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 rounded text-[11px] font-semibold text-slate-700 dark:text-slate-300">
-              F11=เช็ครับตามครบกำหนด
-            </span>
-            <span className="font-mono bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 rounded text-[11px] font-semibold text-slate-700 dark:text-slate-300">
-              F12=รีเฟรช
-            </span>
-          </div>
-          <div className="flex items-center gap-3">
-            <span className="font-mono text-[11px] text-slate-400">
-              IBM AS/400 (iSeries) ISZLIB/ARSRC/ARQ110 Modernized
-            </span>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => router.push("/ar")}
-              className="h-7 text-xs text-slate-600 dark:text-slate-300 border-slate-300 hover:bg-slate-100"
-            >
-              ออก (F3)
-            </Button>
-          </div>
-        </div>
-
-        {/* ── 6. Modals (Customer Lookup & Voucher Detail) ── */}
-        <CustomerLookupModal
-          open={customerLookupOpen}
-          onOpenChange={setCustomerLookupOpen}
-          onSelect={(cust: CustomerLookupItem) => {
-            const found = customers.find((c) => c.customer_code === cust.customer_code)
-            if (found) {
-              handleSelectCustomer(found)
-            } else {
-              const item: CustomerItem = {
-                status: cust.status || "A",
-                customer_code: cust.customer_code,
-                thai_name: cust.customer_name,
-                eng_name: cust.customer_eng_name || "",
-                address1: "",
-                address2: "",
-                region_code: "",
-                area_code: "",
-                sub_area_code: "",
-                amphur_code: "",
-                customer_type: cust.customer_type || "01",
-                detailer_code: "",
-                contact_person: "",
-                currency_code: "THB",
-                order_type: "01",
-                start_date: 0,
-                start_date_formatted: "-",
-                full_address: "-",
-              }
-              handleSelectCustomer(item)
-            }
-            setActiveTab("fix_info")
-          }}
-        />
-
-        <ArVoucherModal
-          open={voucherModalOpen}
-          onOpenChange={setVoucherModalOpen}
-          voucherType={voucherType}
-          data={selectedVoucher}
-          programCode="ARQ110C"
-        />
-
       </div>
+
+      {/* Criteria Bar */}
+      <Arq110CriteriaBar
+        activeTab={activeTab}
+        metadata={metadata}
+        filters={filters}
+        onChange={(patch) => {
+          setFormError(null)
+          setErrorField(null)
+          setFilters((prev) => ({ ...prev, ...patch }))
+        }}
+        onSearch={() => {
+          if (activeTab) {
+            fetchTabData(activeTab, filtersRef.current, 1)
+          } else {
+            navigateTo("F1", filtersRef.current, false)
+          }
+        }}
+        onOpenCustomerModal={() => setCustomerModalOpen(true)}
+        onOpenFrameModal={() => setFrameModalOpen(true)}
+        onShowAllDates={() => {
+          const next = { ...filtersRef.current, dateFrom: "", dateTo: "" }
+          setFilters(next)
+          if (activeTab) fetchTabData(activeTab, next, 1)
+        }}
+        onResetCurrentMonth={() => {
+          const next = { ...filtersRef.current, dateFrom: getCurrentMonthStartDmy(), dateTo: getTodayDmy() }
+          setFilters(next)
+          if (activeTab) fetchTabData(activeTab, next, 1)
+        }}
+        formError={formError}
+        errorField={errorField}
+      />
+
+      {/* Main Panel: Dark Context Strip + Content */}
+      <div className="flex-1 min-h-0 bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 flex flex-col overflow-hidden shadow-xs">
+        <div className="px-3.5 py-1.5 bg-slate-900 text-white flex items-center justify-between gap-2 text-[11px] shrink-0">
+          <div className="flex items-center gap-3 flex-wrap min-w-0">
+            <span>
+              <span className="text-emerald-300 font-semibold">บริษัท:</span> {companyLabel}
+            </span>
+            <span>
+              <span className="text-slate-400 font-semibold">สาขา:</span> {branchLabel}
+            </span>
+            {filters.customerCode && (
+              <span className="truncate max-w-[300px]">
+                <span className="text-amber-300 font-semibold">ลูกหนี้:</span> {filters.customerCode}{" "}
+                {filters.customerName}
+              </span>
+            )}
+            <span className="text-slate-300">
+              {filters.dateFrom || filters.dateTo
+                ? `ช่วงวันที่: ${filters.dateFrom || "-"} – ${filters.dateTo || "-"}`
+                : "ทุกช่วงวันที่"}
+            </span>
+          </div>
+          <div className="shrink-0 font-semibold text-emerald-300">
+            {activeDef ? `${activeDef.key} : ${activeDef.label}` : "ยังไม่ได้เลือกฟังก์ชันการสอบถาม (กรุณากด F1 – F11)"}
+          </div>
+        </div>
+
+        {loading ? (
+          <div className="flex-1 flex flex-col items-center justify-center gap-2 text-slate-500">
+            <Loader2 className="w-6 h-6 animate-spin text-emerald-600" />
+            <span className="text-xs font-medium">กำลังโหลดข้อมูล...</span>
+          </div>
+        ) : activeTab === null ? (
+          <div className="flex-1 flex flex-col items-center justify-center text-center px-4 text-slate-500">
+            <Layers className="w-10 h-10 text-slate-300 dark:text-slate-600 mb-2" />
+            <div className="text-sm font-bold text-slate-700 dark:text-slate-200">
+              กรุณากดเลือกฟังก์ชันการสอบถาม (F1 – F11) เพื่อแสดงข้อมูล
+            </div>
+            <p className="text-xs text-slate-400 mt-1 max-w-md">
+              สามารถระบุเงื่อนไขด้านบนแล้วเลือกฟังก์ชันที่ต้องการ เช่น รายชื่อลูกหนี้ (F1), ใบสั่งขายค้างส่ง (F2),
+              หนี้คงค้างรายเอกสาร (F6), สเตทเมนท์ลูกหนี้ (F7), วิเคราะห์อายุหนี้ (F9) หรือเช็ครับครบกำหนด (F11)
+            </p>
+          </div>
+        ) : activeTab === "F5" || activeTab === "F8" || activeTab === "F9" ? (
+          <Arq110DetailViews
+            activeTab={activeTab}
+            fixInfo={fixInfo}
+            summary={summary}
+            aging={aging}
+            onNavigateFix={(dir) => fetchTabData("F5", filtersRef.current, 1, { direction: dir })}
+            onNavigateSummary={(dir) => fetchTabData("F8", filtersRef.current, 1, { direction: dir })}
+            onDrillCustomer={handleDrillCustomer}
+          />
+        ) : (
+          <Arq110Tables
+            activeTab={activeTab}
+            page={page}
+            onPageChange={setPage}
+            customers={customers}
+            coOutstanding={coOutstanding}
+            coStatement={coStatement}
+            outstanding={outstanding}
+            statement={statement}
+            cheques={cheques}
+            summaryMeta={summaryMeta}
+            onDrillCustomer={handleDrillCustomer}
+            onDrillOrder={handleDrillOrder}
+            onDrillDocument={handleDrillDocument}
+          />
+        )}
+      </div>
+
+      {/* Modals */}
+      <Arq110CustomerModal
+        open={customerModalOpen}
+        companyCode={filters.companyCode}
+        branchCode={filters.branchCode}
+        onClose={() => setCustomerModalOpen(false)}
+        onSelect={(code, name) => {
+          const next = { ...filtersRef.current, customerCode: code, customerName: name }
+          setFilters(next)
+          if (activeTab) fetchTabData(activeTab, next, 1)
+        }}
+      />
+      <Arq110FrameModal
+        open={frameModalOpen}
+        onClose={() => setFrameModalOpen(false)}
+        onSelect={(frameNo) => {
+          const next = { ...filtersRef.current, frameNo }
+          setFilters(next)
+          if (activeTab) fetchTabData(activeTab, next, 1)
+        }}
+      />
+      <Arq110PrintModal
+        open={printModalOpen}
+        activeTab={activeTab}
+        companyLabel={companyLabel}
+        contextLine={contextSummaryLine}
+        headers={exportData.headers}
+        rows={exportData.rows}
+        footerText={exportData.footerText}
+        onClose={() => setPrintModalOpen(false)}
+      />
     </div>
   )
 }
