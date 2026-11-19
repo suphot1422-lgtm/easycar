@@ -57,8 +57,8 @@ export function Arm110PrintModal({
     vatFlag === "N"
       ? "ไม่คิดภาษีมูลค่าเพิ่ม"
       : vatFlag === "I"
-      ? `รวมภาษี ${vatPct}%`
-      : `แยกภาษี ${vatPct}%`
+        ? `รวมภาษี ${vatPct}%`
+        : `แยกภาษี ${vatPct}%`
 
   const companyHeader = hdr.company_name
     ? `${hdr.company_name}${hdr.branch_name ? ` (${hdr.branch_name})` : ""}`
@@ -208,36 +208,21 @@ export function Arm110PrintModal({
                 <table className="w-full text-xs text-left border-collapse">
                   <thead className="bg-slate-100 border-b border-slate-400">
                     <tr className="h-7 text-[11px] text-slate-800">
-                      <th className="py-1 px-1.5 text-center w-10 border-r border-slate-300">ลำดับ</th>
-                      <th className="py-1 px-1.5 font-mono w-28 border-r border-slate-300">รหัสสินค้า</th>
-                      <th className="py-1 px-2 border-r border-slate-300">รายการสินค้า / รายละเอียด</th>
-                      <th className="py-1 px-1.5 text-right w-24 border-r border-slate-300">จำนวน</th>
-                      <th className="py-1 px-1.5 text-right w-24 border-r border-slate-300">
+                      <th className="py-1 px-1 text-center w-9 border-r border-slate-300">ลำดับ</th>
+                      <th className="py-1 px-1.5 font-mono w-20 border-r border-slate-300">รหัสสินค้า</th>
+                      <th className="py-1 px-1.5 border-r border-slate-300">ชื่อสินค้า</th>
+                      <th className="py-1 px-1.5 text-center w-24 border-r border-slate-300">รหัสสี</th>
+                      <th className="py-1 px-1.5 font-mono w-32 border-r border-slate-300">คัสซี / เลขตัวถัง</th>
+                      <th className="py-1 px-1.5 text-right w-16 border-r border-slate-300">จำนวน</th>
+                      <th className="py-1 px-1.5 text-right w-20 border-r border-slate-300">
                         ราคา/หน่วย ({hdr.CYTOM1 || "BHT"})
                       </th>
-                      <th className="py-1 px-1.5 text-right w-24 border-r border-slate-300">
+                      <th className="py-1 px-1.5 text-right w-24">
                         จำนวนเงิน ({hdr.CYTOM1 || "BHT"})
                       </th>
-                      <th className="py-1 px-1.5 text-center w-20">หมายเหตุ</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-200">
-                    {(hdr.SEROM1 || hdr.STYOM1) && (
-                      <tr className="bg-slate-50/70 text-[11px]">
-                        <td className="py-1 px-1.5 border-r border-slate-300" />
-                        <td className="py-1 px-1.5 text-slate-600 font-semibold border-r border-slate-300">
-                          เลขตัวถัง/รุ่นรถ
-                        </td>
-                        <td className="py-1 px-2 font-mono font-semibold border-r border-slate-300">
-                          {hdr.SEROM1} {hdr.STYOM1 ? `· ${hdr.STYOM1}` : ""}
-                          {hdr.job_description ? ` (${hdr.job_description})` : ""}
-                        </td>
-                        <td className="border-r border-slate-300" />
-                        <td className="border-r border-slate-300" />
-                        <td className="border-r border-slate-300" />
-                        <td />
-                      </tr>
-                    )}
                     {printableItems.map((it: any, i: number) => {
                       const shippedMark = it.is_locked && !hdr.is_cancelled ? "*" : ""
                       const q1 = Number(it.order_qty || 0)
@@ -248,21 +233,20 @@ export function Arm110PrintModal({
                       const mainPrice = onlyUnit2 ? Number(it.price2 || 0) : Number(it.unit_price || 0)
                       const showSecondRow = q1 > 0 && q2 > 0
                       const lineTotal = Number(it.total_amount || 0) + Number(it.prod_extra_amount || 0)
+                      const itemChassis = (it.chassis_no || "").trim()
+                      const itemEngine = (it.engine_no || "").trim()
                       return (
                         <React.Fragment key={i}>
-                          <tr className="h-7 align-top">
-                            <td className="py-1 px-1.5 text-center font-mono border-r border-slate-300">
+                          <tr className="h-7 align-top text-[11px]">
+                            <td className="py-1 px-1 text-center font-mono border-r border-slate-300">
                               {i + 1}
                             </td>
                             <td className="py-1 px-1.5 font-mono font-medium border-r border-slate-300">
                               {it.product_code}
                             </td>
-                            <td className="py-1 px-2 border-r border-slate-300">
+                            <td className="py-1 px-1.5 border-r border-slate-300">
                               <div>
                                 {it.product_name}
-                                {it.color_code
-                                  ? ` (สี ${it.color_code}${it.color_name ? ` ${it.color_name}` : ""})`
-                                  : ""}
                                 {Number(it.discount_pct || 0) > 0 ? ` · ส่วนลด ${it.discount_pct}%` : ""}
                               </div>
                               {it.name_th2 && (
@@ -270,6 +254,24 @@ export function Arm110PrintModal({
                               )}
                               {it.ref_note1 && (
                                 <div className="text-[10px] text-slate-500">หมายเหตุ: {it.ref_note1}</div>
+                              )}
+                            </td>
+                            <td className="py-1 px-1.5 text-center border-r border-slate-300">
+                              {it.color_code ? (
+                                <div>
+                                  <span className="font-mono font-semibold">{it.color_code}</span>
+                                  {it.color_name && (
+                                    <div className="text-[10px] text-slate-600 leading-tight">{it.color_name}</div>
+                                  )}
+                                </div>
+                              ) : (
+                                "-"
+                              )}
+                            </td>
+                            <td className="py-1 px-1.5 font-mono border-r border-slate-300">
+                              <div>{itemChassis || "-"}</div>
+                              {itemEngine && (
+                                <div className="text-[10px] text-slate-600">เครื่อง: {itemEngine}</div>
                               )}
                             </td>
                             <td className="py-1 px-1.5 text-right font-mono border-r border-slate-300">
@@ -290,11 +292,8 @@ export function Arm110PrintModal({
                                 </div>
                               )}
                             </td>
-                            <td className="py-1 px-1.5 text-right font-mono font-semibold border-r border-slate-300">
+                            <td className="py-1 px-1.5 text-right font-mono font-semibold">
                               {formatCurrency(lineTotal)}
-                            </td>
-                            <td className="py-1 px-1.5 text-center font-mono text-[10px] text-slate-700">
-                              ({brn}-{dep}){shippedMark}
                             </td>
                           </tr>
                         </React.Fragment>
