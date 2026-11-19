@@ -20,7 +20,6 @@ export interface FKeyDef {
 export const FKEY_DEFS: FKeyDef[] = [
   { key: "F2", label: "ใบสั่งขายค้างส่ง", shortLabel: "ใบสั่งขายค้างส่ง", desc: "ตรวจสอบใบสั่งขายที่ยังมีรายการค้างส่ง" },
   { key: "F3", label: "เคลื่อนไหวใบสั่งขาย", shortLabel: "เคลื่อนไหวใบสั่งขาย", desc: "ประวัติใบสั่งขายและการส่งมอบ/ออกใบกำกับ" },
-  { key: "F4", label: "ใบสั่งขายตามเลขตัวถัง", shortLabel: "ตามเลขตัวถัง", desc: "ตรวจสอบใบสั่งขายแยกตามเลขตัวถังหรือแบบรถ" },
   { key: "F6", label: "หนี้คงค้างรายเอกสาร", shortLabel: "หนี้คงค้าง", desc: "รายการเอกสารตั้งหนี้และยอดค้างชำระรายใบ" },
   { key: "F7", label: "สเตทเมนท์ลูกหนี้", shortLabel: "สเตทเมนท์", desc: "ความเคลื่อนไหวตั้งหนี้และการตัดชำระแต่ละเอกสาร" },
   { key: "F8", label: "สรุปยอดบัญชีลูกหนี้", shortLabel: "สรุปยอดลูกหนี้", desc: "ยอดยกมา เคลื่อนไหวประจำเดือน เช็ค และสะสมรายปี" },
@@ -89,6 +88,7 @@ export interface Arq110CoOutstandingRow {
   company_code: string
   branch_code: string
   department_code: string
+  department_name?: string
   acct_type: string
   order_no: string
   seq: number
@@ -112,6 +112,8 @@ export interface Arq110CoOutstandingRow {
 
 export interface Arq110CoStatementRow {
   row_type: "ORDER" | "DELIVERY"
+  department_code?: string
+  department_name?: string
   acct_type: string
   doc_code: string
   doc_code_label: string
@@ -171,6 +173,7 @@ export interface Arq110OutstandingRow {
   company_code: string
   branch_code: string
   department_code: string
+  department_name?: string
   acct_type: string
   customer_code: string
   customer_code_fmt: string

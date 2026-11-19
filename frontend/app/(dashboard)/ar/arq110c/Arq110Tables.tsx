@@ -236,10 +236,10 @@ export function Arq110Tables(props: Arq110TableProps) {
               <tr>
                 <th className={`${thCls} w-10 text-center`}>#</th>
                 <th className={`${thCls} w-16 text-center`}>สถานะ</th>
-                <th className={thCls}>บัญชี</th>
                 <th className={thCls}>เลขที่ใบสั่งขาย</th>
                 <th className={thCls}>วันที่</th>
                 <th className={thCls}>ลูกหนี้</th>
+                <th className={thCls}>แผนก</th>
                 <th className={thCls}>เลขตัวถัง</th>
                 <th className={thCls}>สินค้า</th>
                 <th className={`${thCls} text-right`}>สั่งซื้อ (#1/#2)</th>
@@ -257,6 +257,15 @@ export function Arq110Tables(props: Arq110TableProps) {
               ) : (
                 rows.map((r, i) => {
                   const txt = r.is_locked ? ROW_LOCKED_CLS : "text-slate-900 dark:text-slate-100"
+                  const deptDisplay = r.department_code
+                    ? r.department_name
+                      ? `${r.department_code} - ${r.department_name}`
+                      : r.department_code
+                    : "-"
+                  const prodDisplay =
+                    r.product_code && r.product_name && r.product_code !== r.product_name
+                      ? `${r.product_code} - ${r.product_name}`
+                      : r.product_name || r.product_code || "-"
                   return (
                     <tr
                       key={`${r.year}-${r.order_no}-${r.seq}`}
@@ -265,7 +274,6 @@ export function Arq110Tables(props: Arq110TableProps) {
                     >
                       <td className={`${tdCls} text-center text-slate-500`}>{(page - 1) * PAGE_SIZE + i + 1}</td>
                       <td className={`${tdCls} text-center`}><StatusBadge status={r.status} /></td>
-                      <td className={`${tdCls} font-mono text-slate-600`}>{r.acct_type}</td>
                       <td className={`${tdCls} font-mono ${r.is_locked ? ROW_LOCKED_CLS : "font-semibold text-blue-700"}`}>
                         {r.order_no}
                       </td>
@@ -274,10 +282,12 @@ export function Arq110Tables(props: Arq110TableProps) {
                         <span className="font-mono text-slate-500 mr-1">{r.customer_code_fmt}</span>
                         {r.customer_name}
                       </td>
+                      <td className={`${tdCls} ${txt} max-w-[170px] truncate`} title={deptDisplay}>
+                        {deptDisplay}
+                      </td>
                       <td className={`${tdCls} font-mono ${txt}`}>{r.frame_no || "-"}</td>
-                      <td className={`${tdCls} ${txt} max-w-[180px] truncate`} title={`${r.product_code} ${r.product_name}`}>
-                        <span className="font-mono mr-1">{r.product_code}</span>
-                        {r.product_name}
+                      <td className={`${tdCls} ${txt} max-w-[200px] truncate`} title={prodDisplay}>
+                        {prodDisplay}
                       </td>
                       <td className={`${tdCls} text-right font-mono ${txt}`}>
                         {fmtInt(r.qty_1)} / {fmtInt(r.qty_2)}
@@ -321,11 +331,11 @@ export function Arq110Tables(props: Arq110TableProps) {
               <tr>
                 <th className={`${thCls} w-10 text-center`}>#</th>
                 <th className={`${thCls} w-16 text-center`}>สถานะ</th>
-                <th className={thCls}>บัญชี</th>
                 <th className={thCls}>ประเภท</th>
                 <th className={thCls}>เลขที่เอกสาร</th>
                 <th className={thCls}>วันที่</th>
                 <th className={thCls}>ลูกหนี้</th>
+                <th className={thCls}>แผนก</th>
                 <th className={thCls}>เลขตัวถัง / แบบรถ</th>
                 <th className={thCls}>สินค้า</th>
                 <th className={`${thCls} text-right`}>จำนวน (#1/#2)</th>
@@ -345,6 +355,15 @@ export function Arq110Tables(props: Arq110TableProps) {
                 rows.map((r, i) => {
                   const isDeliv = r.row_type === "DELIVERY"
                   const txt = r.is_locked ? ROW_LOCKED_CLS : "text-slate-900 dark:text-slate-100"
+                  const deptDisplay = r.department_code
+                    ? r.department_name
+                      ? `${r.department_code} - ${r.department_name}`
+                      : r.department_code
+                    : "-"
+                  const prodDisplay =
+                    r.product_code && r.product_name && r.product_code !== r.product_name
+                      ? `${r.product_code} - ${r.product_name}`
+                      : r.product_name || r.product_code || "-"
                   return (
                     <tr
                       key={`${r.row_type}-${r.order_no}-${r.doc_no}-${i}`}
@@ -354,7 +373,6 @@ export function Arq110Tables(props: Arq110TableProps) {
                       <td className={`${tdCls} text-center`}>
                         <StatusBadge status={r.status} label={isDeliv ? "ส่งแล้ว" : r.status === "I" ? "ยกเลิก" : "ปกติ"} />
                       </td>
-                      <td className={`${tdCls} font-mono text-slate-600`}>{r.acct_type}</td>
                       <td className={`${tdCls} ${txt}`}>
                         {isDeliv ? `↳ ${r.doc_code_label}` : r.doc_code_label}
                       </td>
@@ -364,12 +382,14 @@ export function Arq110Tables(props: Arq110TableProps) {
                         <span className="font-mono text-slate-500 mr-1">{r.customer_code_fmt}</span>
                         {r.customer_name}
                       </td>
+                      <td className={`${tdCls} ${txt} max-w-[170px] truncate`} title={deptDisplay}>
+                        {deptDisplay}
+                      </td>
                       <td className={`${tdCls} font-mono ${txt}`}>
                         {r.frame_no ? `${r.frame_no}${r.style_desc ? ` (${r.style_desc})` : ""}` : "-"}
                       </td>
-                      <td className={`${tdCls} ${txt} max-w-[170px] truncate`}>
-                        <span className="font-mono mr-1">{r.product_code}</span>
-                        {r.product_name}
+                      <td className={`${tdCls} ${txt} max-w-[200px] truncate`} title={prodDisplay}>
+                        {prodDisplay}
                       </td>
                       <td className={`${tdCls} text-right font-mono ${txt}`}>
                         {fmtInt(r.qty_1)} / {fmtInt(r.qty_2)}

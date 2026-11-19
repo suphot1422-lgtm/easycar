@@ -495,6 +495,7 @@ def query_arq110_co_outstanding(
         params,
     ).mappings().all()
 
+    dp_map = _get_cde_map(db, "DP")
     items: List[Dict[str, Any]] = []
     tot_qo1 = tot_qo2 = tot_bo1 = tot_bo2 = 0
     tot_amt = 0.0
@@ -520,6 +521,7 @@ def query_arq110_co_outstanding(
             "company_code": r["cmp"],
             "branch_code": r["brn"],
             "department_code": r["dep"],
+            "department_name": dp_map.get(r["dep"], ""),
             "acct_type": f"{r['cmp']}{r['dep']}",
             "order_no": str(int(r["ord_no"] or 0)).zfill(6),
             "seq": int(r["seq"] or 1),
@@ -635,6 +637,7 @@ def query_arq110_co_statement(
         if st_row:
             style_header = dict(st_row)
 
+    dp_map = _get_cde_map(db, "DP")
     items: List[Dict[str, Any]] = []
     tot_qo1 = tot_ship1 = tot_bal1 = 0
     for r in order_rows:
@@ -662,6 +665,8 @@ def query_arq110_co_statement(
         is_ord_locked = r["sts"] == "I" or len(delivs) > 0
         items.append({
             "row_type": "ORDER",
+            "department_code": r["dep"],
+            "department_name": dp_map.get(r["dep"], ""),
             "acct_type": f"{r['cmp']}{r['dep']}",
             "doc_code": "101",
             "doc_code_label": "ใบสั่งขาย",
@@ -691,6 +696,8 @@ def query_arq110_co_statement(
             dcd_lbl = "ใบกำกับ" if d["dcd"] in ("111", "112", "113") else d["dcd"]
             items.append({
                 "row_type": "DELIVERY",
+                "department_code": r["dep"],
+                "department_name": dp_map.get(r["dep"], ""),
                 "acct_type": f"{r['cmp']}{r['dep']}",
                 "doc_code": d["dcd"],
                 "doc_code_label": dcd_lbl,
@@ -872,6 +879,7 @@ def query_arq110_outstanding(
         params,
     ).mappings().all()
 
+    dp_map = _get_cde_map(db, "DP")
     items: List[Dict[str, Any]] = []
     tot_amt = tot_bal = 0.0
     for r in rows:
@@ -893,6 +901,7 @@ def query_arq110_outstanding(
             "company_code": r["cmp"],
             "branch_code": r["brn"],
             "department_code": r["dep"],
+            "department_name": dp_map.get(r["dep"], ""),
             "acct_type": f"{r['cmp']}{r['dep']}",
             "customer_code": cno,
             "customer_code_fmt": _fmt_cust_code(cno),
@@ -1391,6 +1400,7 @@ def query_arq110_cheques(
         "": "ปกติ",
     }
 
+    dp_map = _get_cde_map(db, "DP")
     items: List[Dict[str, Any]] = []
     tot_amt = tot_bal = 0.0
     for r in rows:
