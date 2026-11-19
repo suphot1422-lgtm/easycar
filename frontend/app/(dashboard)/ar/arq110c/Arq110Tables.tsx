@@ -527,7 +527,6 @@ export function Arq110Tables(props: Arq110TableProps) {
             <thead className="sticky top-0 z-10">
               <tr>
                 <th className={`${thCls} w-10 text-center`}>#</th>
-                <th className={`${thCls} w-16 text-center`}>สถานะ</th>
                 <th className={thCls}>บัญชี</th>
                 <th className={thCls}>ประเภท</th>
                 <th className={thCls}>เลขที่เอกสาร</th>
@@ -542,7 +541,7 @@ export function Arq110Tables(props: Arq110TableProps) {
             <tbody>
               {rows.length === 0 ? (
                 <tr>
-                  <td colSpan={11} className="py-12 text-center text-xs text-slate-400">
+                  <td colSpan={10} className="py-12 text-center text-xs text-slate-400">
                     ไม่พบความเคลื่อนไหวสเตทเมนท์ลูกหนี้ตามเงื่อนไขที่ระบุ
                   </td>
                 </tr>
@@ -556,9 +555,6 @@ export function Arq110Tables(props: Arq110TableProps) {
                       className={`${isSettle ? "bg-rose-50/30 dark:bg-rose-950/15" : "hover:bg-blue-50/50"} transition-colors`}
                     >
                       <td className={`${tdCls} text-center text-slate-500`}>{(page - 1) * PAGE_SIZE + i + 1}</td>
-                      <td className={`${tdCls} text-center`}>
-                        <StatusBadge status={r.status} label={isSettle ? "ตัดชำระ" : r.status === "I" ? "ยกเลิก" : "ตั้งหนี้"} />
-                      </td>
                       <td className={`${tdCls} font-mono text-slate-600`}>{r.acct_type || "-"}</td>
                       <td className={`${tdCls} ${txt}`}>
                         {isSettle ? `↳ ${r.doc_code_abb || r.doc_code}` : r.doc_code_abb || r.doc_code}
@@ -610,7 +606,6 @@ export function Arq110Tables(props: Arq110TableProps) {
           <thead className="sticky top-0 z-10">
             <tr>
               <th className={`${thCls} w-10 text-center`}>#</th>
-              <th className={`${thCls} w-20 text-center`}>สถานะเช็ค</th>
               <th className={thCls}>ครบกำหนดเช็ค</th>
               <th className={thCls}>ธนาคาร</th>
               <th className={thCls}>เลขที่เช็ค</th>
@@ -625,7 +620,7 @@ export function Arq110Tables(props: Arq110TableProps) {
           <tbody>
             {rows.length === 0 ? (
               <tr>
-                <td colSpan={11} className="py-12 text-center text-xs text-slate-400">
+                <td colSpan={10} className="py-12 text-center text-xs text-slate-400">
                   ไม่พบรายการเช็ครับตามเงื่อนไขที่ระบุ (กดปุ่ม &ldquo;ทุกช่วงวันที่&rdquo; เพื่อดูเช็คทุกงวด)
                 </td>
               </tr>
@@ -635,13 +630,10 @@ export function Arq110Tables(props: Arq110TableProps) {
                 return (
                   <tr
                     key={`${r.cheque_no}-${r.doc_no}-${i}`}
-                    onDoubleClick={() => onDrillCustomer(r.customer_code, r.customer_name, "F6")}
+                    onDoubleClick={() => onDrillCustomer(r.customer_code, r.customer_name, "F7")}
                     className="hover:bg-blue-50/60 dark:hover:bg-slate-800/60 cursor-pointer transition-colors"
                   >
                     <td className={`${tdCls} text-center text-slate-500`}>{(page - 1) * PAGE_SIZE + i + 1}</td>
-                    <td className={`${tdCls} text-center`}>
-                      <StatusBadge status={r.cheque_status === "R" || r.status === "I" ? "I" : "A"} label={r.cheque_status_label} />
-                    </td>
                     <td className={`${tdCls} font-mono font-semibold ${txt}`}>{r.cheque_due_date || "-"}</td>
                     <td className={`${tdCls} ${txt}`}>
                       {r.bank_code ? `${r.bank_code}${r.bank_name ? ` — ${r.bank_name}` : ""}` : "-"}

@@ -526,21 +526,17 @@ export default function Arq110Page() {
             </button>
             <button
               type="button"
-              onClick={handleBackOrExit}
-              className={`h-7 px-2.5 rounded text-xs font-semibold inline-flex items-center gap-1.5 transition-colors ${
-                prevSnap
-                  ? "bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300"
-                  : "border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 text-slate-700 dark:text-slate-200"
-              }`}
+              onClick={() => router.push("/ar")}
+              className="h-7 px-2.5 rounded text-xs font-semibold inline-flex items-center gap-1.5 transition-colors border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 text-slate-700 dark:text-slate-200"
             >
               <ArrowLeft className="w-3.5 h-3.5" />
-              {prevSnap ? `ย้อนกลับ ${prevSnap.label} (F12)` : "ออก (F12)"}
+              ออก (F12)
             </button>
           </div>
         </div>
 
-        {/* F2–F11 Single-Row Compact Pill Ribbon */}
-        <div className="grid grid-cols-4 lg:grid-cols-7 gap-1.5">
+        {/* F7–F11 Single-Row Compact Pill Ribbon */}
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-1.5">
           {FKEY_DEFS.map((def) => {
             const isActive = activeTab === def.key
             return (
