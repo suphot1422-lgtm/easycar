@@ -278,7 +278,7 @@ export function Arm120DetailView({
               <Input
                 disabled
                 value={`${cmp} / ${hdr.BRNOM1 || "00"}${hdr.branch_name ? ` (${hdr.branch_name})` : ""}`}
-                className="h-7 text-xs font-mono bg-slate-50 font-bold text-red-700 disabled:opacity-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                className="h-7 text-xs font-mono bg-slate-50 dark:bg-slate-800/80 font-medium text-slate-900 dark:text-slate-100 disabled:opacity-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
               />
             </div>
             <div className="flex flex-col gap-0.5">
@@ -286,7 +286,7 @@ export function Arm120DetailView({
               <Input
                 disabled
                 value={`${cmp}-${dep} · ${atName}`}
-                className="h-7 text-xs bg-slate-50 font-bold text-red-700 disabled:opacity-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                className="h-7 text-xs bg-slate-50 dark:bg-slate-800/80 font-medium text-slate-900 dark:text-slate-100 disabled:opacity-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
               />
             </div>
             <div className="flex flex-col gap-0.5">
@@ -294,7 +294,7 @@ export function Arm120DetailView({
               <Input
                 disabled
                 value={formatOrderNo6(hdr.ORDOM1)}
-                className="h-7 text-xs font-mono font-bold text-red-700 bg-slate-50 disabled:opacity-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                className="h-7 text-xs font-mono font-bold text-slate-900 dark:text-slate-100 bg-slate-50 dark:bg-slate-800/80 disabled:opacity-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
               />
             </div>
             <div className="flex flex-col gap-0.5">
@@ -302,7 +302,7 @@ export function Arm120DetailView({
               <Input
                 disabled
                 value={hdr.order_date_formatted || "-"}
-                className="h-7 text-xs font-mono font-bold bg-slate-50 text-red-700 disabled:opacity-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                className="h-7 text-xs font-mono font-medium bg-slate-50 dark:bg-slate-800/80 text-slate-900 dark:text-slate-100 disabled:opacity-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
               />
             </div>
             <div className="flex flex-col gap-0.5">
@@ -310,7 +310,7 @@ export function Arm120DetailView({
               <Input
                 disabled
                 value={formatPaymentTypeLabel(hdr.PTYOM1, hdr.CRTOM1)}
-                className="h-7 text-xs font-bold bg-slate-50 text-red-700 disabled:opacity-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                className="h-7 text-xs font-medium bg-slate-50 dark:bg-slate-800/80 text-slate-900 dark:text-slate-100 disabled:opacity-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
               />
             </div>
             <div className="flex flex-col gap-0.5">
@@ -318,7 +318,7 @@ export function Arm120DetailView({
               <Input
                 disabled
                 value={salesmanName ? `${salesmanCode} — ${salesmanName}` : salesmanCode || "-"}
-                className="h-7 text-xs font-bold bg-slate-50 text-red-700 disabled:opacity-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                className="h-7 text-xs font-medium bg-slate-50 dark:bg-slate-800/80 text-slate-900 dark:text-slate-100 disabled:opacity-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
               />
             </div>
           </div>
@@ -330,13 +330,13 @@ export function Arm120DetailView({
                 <Input
                   disabled
                   value={formatCustomerCodeWithHyphen(hdr.CNOOM1)}
-                  className="h-7 w-24 text-xs font-mono font-bold text-red-700 bg-slate-50 disabled:opacity-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                  className="h-7 w-24 text-xs font-mono font-medium text-slate-900 dark:text-slate-100 bg-slate-50 dark:bg-slate-800/80 disabled:opacity-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
                 />
                 <Input
                   disabled
                   value={hdr.customer_name || "-"}
                   title={`${hdr.customer_address1 || ""} ${hdr.customer_address2 || ""}`.trim()}
-                  className="h-7 flex-1 text-xs font-bold text-red-700 bg-slate-50 disabled:opacity-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                  className="h-7 flex-1 text-xs font-medium text-slate-900 dark:text-slate-100 bg-slate-50 dark:bg-slate-800/80 disabled:opacity-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
                 />
               </div>
             </div>
@@ -353,7 +353,7 @@ export function Arm120DetailView({
                     .filter(Boolean)
                     .join(" · ") || "-"
                 }
-                className="h-7 text-xs font-bold bg-slate-50 text-red-700 disabled:opacity-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                className="h-7 text-xs font-medium bg-slate-50 dark:bg-slate-800/80 text-slate-900 dark:text-slate-100 disabled:opacity-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
               />
             </div>
             <div className="flex flex-col gap-0.5">
@@ -361,7 +361,7 @@ export function Arm120DetailView({
               <Input
                 disabled
                 value={`${formatShipMethodLabel(hdr.SPROM1)} / ${routeName ? `${routeCode}-${routeName}` : routeCode || "-"}`}
-                className="h-7 text-xs font-bold bg-slate-50 text-red-700 disabled:opacity-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                className="h-7 text-xs font-medium bg-slate-50 dark:bg-slate-800/80 text-slate-900 dark:text-slate-100 disabled:opacity-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
               />
             </div>
             <div className="flex flex-col gap-0.5">
@@ -369,7 +369,7 @@ export function Arm120DetailView({
               <Input
                 disabled
                 value={`${hdr.etd_date_formatted || "-"} / ${hdr.eta_date_formatted || "-"}`}
-                className="h-7 text-xs font-mono font-bold bg-slate-50 text-red-700 disabled:opacity-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                className="h-7 text-xs font-mono font-medium bg-slate-50 dark:bg-slate-800/80 text-slate-900 dark:text-slate-100 disabled:opacity-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
               />
             </div>
             <div className="flex flex-col gap-0.5">
@@ -377,7 +377,7 @@ export function Arm120DetailView({
               <Input
                 disabled
                 value={`${whsCode}${whsName ? ` ${whsName}` : ""} · ${hdr.currency_name || "บาท"} (${Number(hdr.CYROM1 || 1).toFixed(2)}) · สูญเสีย ${Number(hdr.LSTOM1 || 0).toFixed(2)}%`}
-                className="h-7 text-xs font-bold bg-slate-50 text-red-700 disabled:opacity-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                className="h-7 text-xs font-medium bg-slate-50 dark:bg-slate-800/80 text-slate-900 dark:text-slate-100 disabled:opacity-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
               />
             </div>
           </div>
@@ -388,7 +388,7 @@ export function Arm120DetailView({
               <Input
                 disabled
                 value={`${formatVatModeLabel(vatFlag, vatPct)}${Number(hdr.RSPOT1 || 0) > 0 ? ` · แบบ #${formatOrderNo6(hdr.RSPOT1)}` : ""}`}
-                className="h-7 text-xs font-bold bg-slate-50 text-red-700 disabled:opacity-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                className="h-7 text-xs font-medium bg-slate-50 dark:bg-slate-800/80 text-slate-900 dark:text-slate-100 disabled:opacity-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
               />
             </div>
             <div className="flex flex-col gap-0.5">
@@ -396,7 +396,7 @@ export function Arm120DetailView({
               <Input
                 disabled
                 value={String(hdr.RE1OM1 || "").trim() || "-"}
-                className="h-7 text-xs font-bold bg-slate-50 text-red-700 disabled:opacity-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                className="h-7 text-xs font-medium bg-slate-50 dark:bg-slate-800/80 text-slate-900 dark:text-slate-100 disabled:opacity-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
               />
             </div>
             <div className="flex flex-col gap-0.5">
@@ -404,7 +404,7 @@ export function Arm120DetailView({
               <Input
                 disabled
                 value={String(hdr.RE2OM1 || "").trim() || "-"}
-                className="h-7 text-xs font-bold bg-slate-50 text-red-700 disabled:opacity-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                className="h-7 text-xs font-medium bg-slate-50 dark:bg-slate-800/80 text-slate-900 dark:text-slate-100 disabled:opacity-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
               />
             </div>
             <div className="flex flex-col gap-0.5">
@@ -412,7 +412,7 @@ export function Arm120DetailView({
               <Input
                 disabled
                 value={String(hdr.RE3OM1 || "").trim() || "-"}
-                className="h-7 text-xs font-bold bg-slate-50 text-red-700 disabled:opacity-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                className="h-7 text-xs font-medium bg-slate-50 dark:bg-slate-800/80 text-slate-900 dark:text-slate-100 disabled:opacity-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
               />
             </div>
           </div>
@@ -443,7 +443,7 @@ export function Arm120DetailView({
                   "h-7 bg-white dark:bg-slate-900 border border-emerald-300 rounded px-2 text-xs font-bold",
                   isApproveEditable
                     ? "text-emerald-800 dark:text-emerald-300"
-                    : "text-red-700 disabled:opacity-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                    : "bg-slate-50 dark:bg-slate-800/80 text-slate-900 dark:text-slate-100 disabled:opacity-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
                 )}
               >
                 <option value="Y">อนุมัติคำสั่งซื้อ</option>
@@ -460,7 +460,7 @@ export function Arm120DetailView({
                 className={cn(
                   "h-7 bg-white dark:bg-slate-900 border border-slate-300 rounded px-2 text-xs",
                   !isApproveEditable &&
-                    "font-bold text-red-700 disabled:opacity-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                    "font-medium bg-slate-50 dark:bg-slate-800/80 text-slate-900 dark:text-slate-100 disabled:opacity-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
                 )}
               >
                 {approverOptions.map((ap) => (
@@ -495,7 +495,7 @@ export function Arm120DetailView({
                   className={cn(
                     "w-16 h-7 text-xs font-mono text-center bg-white dark:bg-slate-900 shrink-0",
                     (!isApproveEditable || approveCode === "Y") &&
-                      "disabled:opacity-60 font-bold text-red-700 [&:disabled]:[-webkit-text-fill-color:currentColor]",
+                      "disabled:opacity-80 font-medium bg-slate-50 dark:bg-slate-800/80 text-slate-900 dark:text-slate-100 [&:disabled]:[-webkit-text-fill-color:currentColor]",
                     detailErrorFields.has("reject_reason") && INPUT_ERROR_CLASS
                   )}
                 />
@@ -536,7 +536,7 @@ export function Arm120DetailView({
                     ? "รออนุมัติ"
                     : "ไม่สามารถอนุมัติได้"
                 }
-                className="h-7 text-xs font-bold text-red-700 bg-slate-50 text-center disabled:opacity-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                className="h-7 text-xs font-semibold text-slate-900 dark:text-slate-100 bg-slate-50 dark:bg-slate-800/80 text-center disabled:opacity-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
               />
             </div>
           </div>
@@ -552,7 +552,7 @@ export function Arm120DetailView({
                 className={cn(
                   "h-7 text-xs bg-white dark:bg-slate-900",
                   !isApproveEditable &&
-                    "font-bold text-red-700 bg-slate-50 disabled:opacity-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                    "font-medium text-slate-900 dark:text-slate-100 bg-slate-50 dark:bg-slate-800/80 disabled:opacity-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
                 )}
               />
             </div>
@@ -566,7 +566,7 @@ export function Arm120DetailView({
                 className={cn(
                   "h-7 text-xs bg-white dark:bg-slate-900",
                   !isApproveEditable &&
-                    "font-bold text-red-700 bg-slate-50 disabled:opacity-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                    "font-medium text-slate-900 dark:text-slate-100 bg-slate-50 dark:bg-slate-800/80 disabled:opacity-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
                 )}
               />
             </div>
@@ -580,7 +580,7 @@ export function Arm120DetailView({
                 className={cn(
                   "h-7 text-xs bg-white dark:bg-slate-900",
                   !isApproveEditable &&
-                    "font-bold text-red-700 bg-slate-50 disabled:opacity-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                    "font-medium text-slate-900 dark:text-slate-100 bg-slate-50 dark:bg-slate-800/80 disabled:opacity-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
                 )}
               />
             </div>

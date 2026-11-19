@@ -176,6 +176,9 @@ export interface TaxRegisterInfo {
   is_posted: boolean
 }
 
+export const HEADER_LOCKED_CLS =
+  "bg-slate-50 dark:bg-slate-800/80 text-slate-900 dark:text-slate-100 font-medium border-slate-200 dark:border-slate-700 cursor-not-allowed disabled:opacity-100 [&:disabled]:opacity-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+
 export const LOCKED_INPUT_CLS =
   "text-red-700 dark:text-red-400 font-bold bg-slate-50 dark:bg-slate-800/80 disabled:opacity-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
 

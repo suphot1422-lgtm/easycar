@@ -223,6 +223,9 @@ export type Arm150LookupKind =
   | "REF_INVOICE"
   | "RETRIEVE_DOC"
 
+export const HEADER_LOCKED_CLS =
+  "bg-slate-50 dark:bg-slate-800/80 text-slate-900 dark:text-slate-100 font-medium border-slate-200 dark:border-slate-700 cursor-not-allowed opacity-100 disabled:opacity-100 [&:disabled]:opacity-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+
 export const LOCKED_INPUT_CLS =
   "bg-slate-100/90 dark:bg-slate-800/80 text-red-700 dark:text-red-400 font-bold border-slate-300 dark:border-slate-700 cursor-not-allowed opacity-100 [&:disabled]:opacity-100 [&:disabled]:text-red-700 dark:[&:disabled]:text-red-400 [&:disabled]:[-webkit-text-fill-color:currentColor]"
 

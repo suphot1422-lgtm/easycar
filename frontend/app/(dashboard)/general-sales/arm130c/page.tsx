@@ -1306,7 +1306,7 @@ export default function Arm130SoDeliveryPage() {
                       <TableRow
                         key={`${inv.doc_code}-${inv.doc_no}-${idx}`}
                         onClick={() => setSelectedRowIdx(idx)}
-                        onDoubleClick={() => handleOpenDocument(inv.doc_no, "VIEW")}
+                        onDoubleClick={() => handleOpenDocument(inv.doc_no, inv.can_edit ? "EDIT" : "VIEW")}
                         className={cn(
                           "h-9 cursor-pointer transition-colors",
                           selectedRowIdx === idx
@@ -1363,14 +1363,28 @@ export default function Arm130SoDeliveryPage() {
                         <TableCell className="text-right font-mono font-bold">{formatCurrency(inv.total_amount)}</TableCell>
                         <TableCell className="text-center">
                           <div className="flex items-center justify-center gap-1" onClick={(e) => e.stopPropagation()}>
-                            <Button type="button" variant="ghost" size="sm" title="ดูรายละเอียด" onClick={() => handleOpenDocument(inv.doc_no, "VIEW")} className="h-6 w-6 p-0">
-                              <Eye className="w-3.5 h-3.5 text-slate-600" />
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              onClick={() => handleOpenDocument(inv.doc_no, inv.can_edit ? "EDIT" : "VIEW")}
+                              className={cn(
+                                "h-6 px-2 text-[11px] gap-1",
+                                inv.can_edit
+                                  ? "border-blue-300 text-blue-700 hover:bg-blue-50"
+                                  : "border-slate-300 text-slate-600 hover:bg-slate-50"
+                              )}
+                            >
+                              {inv.can_edit ? (
+                                <>
+                                  <Edit3 className="w-3 h-3" /> แก้ไข
+                                </>
+                              ) : (
+                                <>
+                                  <Eye className="w-3 h-3" /> ดูข้อมูล
+                                </>
+                              )}
                             </Button>
-                            {inv.can_edit && (
-                              <Button type="button" variant="ghost" size="sm" title="แก้ไขเอกสาร" onClick={() => handleOpenDocument(inv.doc_no, "EDIT")} className="h-6 w-6 p-0">
-                                <Edit3 className="w-3.5 h-3.5 text-blue-600" />
-                              </Button>
-                            )}
                             <Button type="button" variant="ghost" size="sm" title="พิมพ์เอกสาร" onClick={() => handleOpenDocument(inv.doc_no, "VIEW", true)} className="h-6 w-6 p-0">
                               <Printer className="w-3.5 h-3.5 text-emerald-600" />
                             </Button>
@@ -1416,43 +1430,19 @@ export default function Arm130SoDeliveryPage() {
 
           {/* แถบปุ่มคำสั่งด้านล่างแถวเดียวมาตรฐาน */}
           <div className="px-3 py-1.5 border-t border-border bg-card flex items-center justify-between gap-2 overflow-x-auto whitespace-nowrap shrink-0">
+            <span className="text-[11px] text-muted-foreground">
+              ดับเบิลคลิกแถวในตารางเพื่อดูหรือแก้ไขใบส่งสินค้าอ้างใบสั่งขาย
+            </span>
             <div className="flex items-center gap-1.5 shrink-0">
               <Button type="button" size="sm" onClick={handleStartCreate} className="h-7 px-3 text-xs bg-emerald-600 hover:bg-emerald-700 text-white font-semibold gap-1.5 shrink-0">
                 <Plus className="w-3.5 h-3.5" />
                 ออกใบส่งสินค้าอ้างใบสั่งขาย (F1)
               </Button>
-              <Button type="button" variant="outline" size="sm" disabled={!selectedInvoiceRow} onClick={() => selectedInvoiceRow && handleOpenDocument(selectedInvoiceRow.doc_no, "VIEW", true)} className="h-7 px-2.5 text-xs gap-1.5 shrink-0">
-                <Printer className="w-3.5 h-3.5 text-emerald-600" />
-                พิมพ์ซ้ำ (F2)
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={!selectedInvoiceRow || !selectedInvoiceRow.can_cancel}
-                onClick={() => {
-                  if (!selectedInvoiceRow) return
-                  setCancelError("")
-                  setCancelTarget(selectedInvoiceRow)
-                }}
-                className="h-7 px-2.5 text-xs gap-1.5 border-rose-300 text-rose-700 hover:bg-rose-50 shrink-0"
-              >
-                <XCircle className="w-3.5 h-3.5" />
-                ยกเลิก (F4)
-              </Button>
-              <Button type="button" variant="outline" size="sm" disabled={!selectedInvoiceRow} onClick={() => selectedInvoiceRow && handleOpenDocument(selectedInvoiceRow.doc_no, selectedInvoiceRow.can_edit ? "EDIT" : "VIEW")} className="h-7 px-2.5 text-xs gap-1.5 shrink-0">
-                <Eye className="w-3.5 h-3.5" />
-                สอบถาม/แก้ไข (F5)
-              </Button>
-              <Button type="button" variant="outline" size="sm" onClick={fetchInvoices} className="h-7 px-2.5 text-xs gap-1.5 shrink-0">
-                <RefreshCw className={cn("w-3.5 h-3.5", loadingList && "animate-spin")} />
-                รีเฟรช
+              <Button type="button" variant="outline" size="sm" onClick={handleExitProgram} className="h-7 px-3 text-xs gap-1.5 shrink-0">
+                <ArrowLeft className="w-3.5 h-3.5" />
+                ออก (F3)
               </Button>
             </div>
-            <Button type="button" variant="outline" size="sm" onClick={handleExitProgram} className="h-7 px-3 text-xs gap-1.5 shrink-0">
-              <ArrowLeft className="w-3.5 h-3.5" />
-              ออก (F3)
-            </Button>
           </div>
         </>
       ) : (

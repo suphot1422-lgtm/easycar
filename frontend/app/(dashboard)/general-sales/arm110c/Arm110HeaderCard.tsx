@@ -100,7 +100,10 @@ const ERR_CLS =
   "!bg-rose-50 dark:!bg-rose-950/50 !border-rose-400 dark:!border-rose-700 ring-1 ring-rose-300 dark:ring-rose-800 text-rose-700 dark:text-rose-300"
 
 const LOCKED_CLS =
-  "text-red-700 dark:text-red-400 font-bold bg-slate-50 dark:bg-slate-800 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+  "bg-slate-50 dark:bg-slate-800/80 text-slate-900 dark:text-slate-100 font-medium border-slate-200 dark:border-slate-700 cursor-not-allowed disabled:opacity-100 [&:disabled]:opacity-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+
+const DATE_LOCKED_CLS =
+  "[&_input]:bg-slate-50 dark:[&_input]:bg-slate-800/80 [&_input]:text-slate-900 dark:[&_input]:text-slate-100 [&_input]:font-medium [&_input]:opacity-100 [&_input]:[-webkit-text-fill-color:currentColor]"
 
 export function Arm110HeaderCard(props: Arm110HeaderCardProps) {
   const {
@@ -226,12 +229,12 @@ export function Arm110HeaderCard(props: Arm110HeaderCardProps) {
               onChange={(e) => setFormCompanyCode(e.target.value)}
               className={cn(
                 "h-7 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded px-2 text-xs disabled:opacity-100",
-                (isEditMode || isReadOnly) && "bg-slate-50 cursor-not-allowed text-red-700 dark:text-red-400 font-bold"
+                (isEditMode || isReadOnly) && LOCKED_CLS
               )}
             >
               {companies.map((c) => (
                 <option key={c.code} value={c.code}>
-                  {c.name}
+                  {c.code} — {c.name}
                 </option>
               ))}
             </select>
@@ -330,13 +333,13 @@ export function Arm110HeaderCard(props: Arm110HeaderCardProps) {
               }}
               className={cn(
                 "h-7 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded px-2 text-xs text-slate-900 dark:text-slate-100 disabled:opacity-100",
-                isReadOnly && "bg-slate-50 cursor-not-allowed text-red-700 dark:text-red-400 font-bold",
+                isReadOnly && LOCKED_CLS,
                 errorFields.has("department_code") && ERR_CLS
               )}
             >
               {departments.map((d) => (
                 <option key={d.code} value={d.code}>
-                  {d.name}
+                  {d.code} — {d.name}
                 </option>
               ))}
             </select>
@@ -427,6 +430,7 @@ export function Arm110HeaderCard(props: Arm110HeaderCardProps) {
               }}
               className={cn(
                 "text-xs",
+                isReadOnly && DATE_LOCKED_CLS,
                 errorFields.has("order_date") &&
                   "[&_input]:!bg-rose-50 dark:[&_input]:!bg-rose-950/50 [&_input]:!border-rose-400 [&_input]:ring-1 [&_input]:ring-rose-300 [&_input]:text-rose-700"
               )}
@@ -517,7 +521,7 @@ export function Arm110HeaderCard(props: Arm110HeaderCardProps) {
               }}
               className={cn(
                 "h-7 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded px-2 text-xs disabled:opacity-100",
-                isReadOnly && "bg-slate-50 text-red-700 dark:text-red-400 font-bold"
+                isReadOnly && LOCKED_CLS
               )}
             >
               <option value="S">เงินสด</option>
@@ -666,7 +670,7 @@ export function Arm110HeaderCard(props: Arm110HeaderCardProps) {
               onChange={(e) => setFormDeliveryMethod(e.target.value)}
               className={cn(
                 "h-7 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded px-1.5 text-xs disabled:opacity-100",
-                isReadOnly && "bg-slate-50 text-red-700 dark:text-red-400 font-bold"
+                isReadOnly && LOCKED_CLS
               )}
             >
               <option value="L">ทางบก</option>
@@ -732,6 +736,7 @@ export function Arm110HeaderCard(props: Arm110HeaderCardProps) {
               }}
               className={cn(
                 "text-xs",
+                isReadOnly && DATE_LOCKED_CLS,
                 errorFields.has("etd_date") &&
                   "[&_input]:!bg-rose-50 dark:[&_input]:!bg-rose-950/50 [&_input]:!border-rose-400 [&_input]:ring-1 [&_input]:ring-rose-300 [&_input]:text-rose-700"
               )}
@@ -749,6 +754,7 @@ export function Arm110HeaderCard(props: Arm110HeaderCardProps) {
               }}
               className={cn(
                 "text-xs",
+                isReadOnly && DATE_LOCKED_CLS,
                 errorFields.has("eta_date") &&
                   "[&_input]:!bg-rose-50 dark:[&_input]:!bg-rose-950/50 [&_input]:!border-rose-400 [&_input]:ring-1 [&_input]:ring-rose-300 [&_input]:text-rose-700"
               )}
@@ -812,7 +818,7 @@ export function Arm110HeaderCard(props: Arm110HeaderCardProps) {
               onChange={(e) => setFormVatFlag(e.target.value as VatFlag)}
               className={cn(
                 "h-7 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded px-2 text-xs font-medium disabled:opacity-100",
-                isReadOnly && "bg-slate-50 text-red-700 dark:text-red-400 font-bold"
+                isReadOnly && LOCKED_CLS
               )}
             >
               <option value="Y">แยกภาษีมูลค่าเพิ่ม 7%</option>

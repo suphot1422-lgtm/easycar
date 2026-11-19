@@ -128,7 +128,7 @@ export function Arm110ItemsCard(props: Arm110ItemsCardProps) {
                 <TableHead className="w-10 text-center font-semibold">ลำดับ</TableHead>
                 <TableHead className="w-18 text-center font-semibold">สถานะ</TableHead>
                 <TableHead className="w-32 font-semibold">รหัสสินค้า</TableHead>
-                <TableHead className="font-semibold">ชื่อสินค้า / หน่วยนับ</TableHead>
+                <TableHead className="min-w-[180px] font-semibold">ชื่อสินค้า / หน่วยนับ</TableHead>
                 <TableHead className="w-20 text-center font-semibold">รหัสสี</TableHead>
                 <TableHead className="w-16 text-center font-semibold">คลัง</TableHead>
                 <TableHead className="w-16 text-right font-semibold">จำนวน (#1)</TableHead>

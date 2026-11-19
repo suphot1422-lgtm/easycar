@@ -1142,7 +1142,9 @@ export default function Arm140DirectDeliveryPage() {
                           <TableRow
                             key={`${rec.doc_type}-${rec.doc_no}`}
                             onClick={() => setSelectedRowIdx(idx)}
-                            onDoubleClick={() => handleOpenDetail(rec, "VIEW")}
+                            onDoubleClick={() =>
+                              handleOpenDetail(rec, !isCancelled && rec.can_edit !== false ? "EDIT" : "VIEW")
+                            }
                             className={cn(
                               "cursor-pointer transition-colors",
                               isSelected ? "bg-blue-50/90 dark:bg-blue-950/40" : "hover:bg-slate-50 dark:hover:bg-slate-900/40",
@@ -1187,26 +1189,28 @@ export default function Arm140DirectDeliveryPage() {
                               <div className="flex items-center justify-center gap-1">
                                 <Button
                                   type="button"
-                                  variant="ghost"
+                                  variant="outline"
                                   size="sm"
-                                  title="ดูรายละเอียด"
-                                  onClick={() => handleOpenDetail(rec, "VIEW")}
-                                  className="h-7 w-7 p-0 text-slate-700 hover:bg-slate-200"
+                                  onClick={() =>
+                                    handleOpenDetail(rec, !isCancelled && rec.can_edit !== false ? "EDIT" : "VIEW")
+                                  }
+                                  className={cn(
+                                    "h-6 px-2 text-[11px] gap-1",
+                                    !isCancelled && rec.can_edit !== false
+                                      ? "border-blue-300 text-blue-700 hover:bg-blue-50"
+                                      : "border-slate-300 text-slate-600 hover:bg-slate-50"
+                                  )}
                                 >
-                                  <Eye className="w-3.5 h-3.5" />
+                                  {!isCancelled && rec.can_edit !== false ? (
+                                    <>
+                                      <Edit3 className="w-3 h-3" /> แก้ไข
+                                    </>
+                                  ) : (
+                                    <>
+                                      <Eye className="w-3 h-3" /> ดูข้อมูล
+                                    </>
+                                  )}
                                 </Button>
-                                {!isCancelled && rec.can_edit !== false && (
-                                  <Button
-                                    type="button"
-                                    variant="ghost"
-                                    size="sm"
-                                    title="แก้ไขเอกสาร"
-                                    onClick={() => handleOpenDetail(rec, "EDIT")}
-                                    className="h-7 w-7 p-0 text-blue-600 hover:bg-blue-100"
-                                  >
-                                    <Edit3 className="w-3.5 h-3.5" />
-                                  </Button>
-                                )}
                                 <Button
                                   type="button"
                                   variant="ghost"
@@ -1285,12 +1289,15 @@ export default function Arm140DirectDeliveryPage() {
 
           {/* แถบปุ่มคำสั่งด้านล่างแถวเดียวของหน้าจอที่ 1 */}
           <div className="px-4 py-2 border-t border-border bg-card flex items-center justify-between gap-2 overflow-x-auto whitespace-nowrap shrink-0">
-              <div className="flex items-center gap-2 shrink-0">
+            <span className="text-[11px] text-muted-foreground">
+              ดับเบิลคลิกแถวในตารางเพื่อดูหรือแก้ไขใบส่งสินค้า / ใบกำกับภาษี
+            </span>
+            <div className="flex items-center gap-2 shrink-0">
               <Button
                 type="button"
                 size="sm"
                 onClick={handleOpenCreate}
-                className="h-8 px-3.5 text-xs bg-blue-600 hover:bg-blue-700 text-white font-semibold gap-1.5"
+                className="h-7 px-3.5 text-xs bg-emerald-600 hover:bg-emerald-700 text-white font-semibold gap-1.5"
               >
                 <Plus className="w-3.5 h-3.5" />
                 เพิ่มรายการ (F1)
@@ -1299,73 +1306,13 @@ export default function Arm140DirectDeliveryPage() {
                 type="button"
                 variant="outline"
                 size="sm"
-                disabled={!selectedInvoice}
-                onClick={() => selectedInvoice && handleOpenDetail(selectedInvoice, "VIEW", true)}
-                className="h-8 px-3 text-xs font-semibold gap-1.5"
+                onClick={handleExitProgram}
+                className="h-7 px-3 text-xs gap-1.5 shrink-0"
               >
-                <Printer className="w-3.5 h-3.5 text-emerald-600" />
-                พิมพ์เอกสาร (F2)
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={!selectedInvoice || selectedInvoice.status === "I" || selectedInvoice.can_cancel === false}
-                onClick={() => {
-                  if (selectedInvoice) {
-                    setCancelError("")
-                    setCancelTarget(selectedInvoice)
-                  }
-                }}
-                className="h-8 px-3 text-xs border-rose-300 text-rose-700 hover:bg-rose-50 font-semibold gap-1.5"
-              >
-                <XCircle className="w-3.5 h-3.5" />
-                ยกเลิกเอกสาร (F4)
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={!selectedInvoice || selectedInvoice.status === "I" || selectedInvoice.can_edit === false}
-                onClick={() => selectedInvoice && handleOpenDetail(selectedInvoice, "EDIT")}
-                className="h-8 px-3 text-xs font-semibold gap-1.5"
-              >
-                <Edit3 className="w-3.5 h-3.5 text-blue-600" />
-                แก้ไขเอกสาร (F5)
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={!selectedInvoice}
-                onClick={() => selectedInvoice && handleOpenDetail(selectedInvoice, "VIEW")}
-                className="h-8 px-3 text-xs font-semibold gap-1.5"
-              >
-                <Eye className="w-3.5 h-3.5 text-slate-600" />
-                ดูรายละเอียด
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => fetchInvoices(false)}
-                className="h-8 px-3 text-xs gap-1.5"
-              >
-                <RefreshCw className={cn("w-3.5 h-3.5", loadingList && "animate-spin")} />
-                รีเฟรชข้อมูล
+                <ArrowLeft className="w-3.5 h-3.5" />
+                ออก (F3)
               </Button>
             </div>
-
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={handleExitProgram}
-              className="h-8 px-3 text-xs gap-1.5 shrink-0"
-            >
-              <ArrowLeft className="w-3.5 h-3.5" />
-              ออก (F3)
-            </Button>
           </div>
         </>
       ) : (

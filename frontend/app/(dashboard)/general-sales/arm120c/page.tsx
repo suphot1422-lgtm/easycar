@@ -1079,15 +1079,6 @@ export default function ARM120CPage() {
                 >
                   <Eye className="w-3.5 h-3.5" /> สอบถาม (F5)
                 </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={fetchOrders}
-                  className="h-7 text-xs px-2.5 gap-1 border-slate-300 shrink-0"
-                >
-                  <RefreshCw className="w-3.5 h-3.5" /> รีเฟรช
-                </Button>
               </div>
 
               <span className="text-[11px] text-muted-foreground hidden xl:inline shrink-0">

@@ -1237,7 +1237,7 @@ export default function Arm110CustomerSalesOrderPage() {
                 >
                   {companies.map((c) => (
                     <option key={c.code} value={c.code}>
-                      {c.name}
+                      {c.code} — {c.name}
                     </option>
                   ))}
                 </select>
@@ -1252,7 +1252,7 @@ export default function Arm110CustomerSalesOrderPage() {
                 >
                   {branches.map((b) => (
                     <option key={b.code} value={b.code}>
-                      {b.name}
+                      {b.code} — {b.name}
                     </option>
                   ))}
                   <option value="ALL">ทุกสาขา</option>
@@ -1269,7 +1269,7 @@ export default function Arm110CustomerSalesOrderPage() {
                   <option value="ALL">ทุกแผนก</option>
                   {departments.map((d) => (
                     <option key={d.code} value={d.code}>
-                      {d.name}
+                      {d.code} — {d.name}
                     </option>
                   ))}
                 </select>
@@ -1337,6 +1337,35 @@ export default function Arm110CustomerSalesOrderPage() {
                   className="h-7 px-3 text-xs bg-blue-600 hover:bg-blue-700 text-white font-medium"
                 >
                   ค้นหา
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    setDateFrom("")
+                    setDateTo("")
+                  }}
+                  className="h-7 px-2.5 text-xs shrink-0"
+                >
+                  แสดงทุกช่วงวันที่
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    setFilterCompany("99")
+                    setFilterBranch("00")
+                    setDepartmentFilter("ALL")
+                    setSoStatusFilter("ALL")
+                    setDateFrom(getFirstDayOfMonthFormatted())
+                    setDateTo(getTodayFormatted())
+                    setSearchQuery("")
+                  }}
+                  className="h-7 px-2.5 text-xs shrink-0"
+                >
+                  ล้างตัวกรอง
                 </Button>
               </div>
             </div>
@@ -1591,14 +1620,6 @@ export default function Arm110CustomerSalesOrderPage() {
                   ดับเบิลคลิกแถวในตารางเพื่อดูหรือแก้ไขข้อมูลใบคำสั่งซื้อลูกค้า
                 </span>
                 <div className="flex items-center gap-2">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={fetchOrders}
-                    className="h-7 text-xs gap-1 border-slate-300"
-                  >
-                    <RefreshCw className="h-3 w-3" /> รีเฟรช (F5)
-                  </Button>
                   <Button
                     size="sm"
                     onClick={handleOpenNewOrder}

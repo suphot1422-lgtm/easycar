@@ -1290,32 +1290,29 @@ export default function Arm150CreditDebitNotePage() {
                             <div className="flex items-center justify-center gap-1">
                               <Button
                                 type="button"
-                                variant="ghost"
+                                variant="outline"
                                 size="sm"
-                                title="ดูรายละเอียด"
                                 onClick={(e) => {
                                   e.stopPropagation()
-                                  handleOpenDocument(doc, "VIEW")
+                                  handleOpenDocument(doc, doc.can_edit ? "EDIT" : "VIEW")
                                 }}
-                                className="h-7 w-7 p-0 text-slate-600 hover:bg-slate-100"
+                                className={cn(
+                                  "h-6 px-2 text-[11px] gap-1",
+                                  doc.can_edit
+                                    ? "border-blue-300 text-blue-700 hover:bg-blue-50"
+                                    : "border-slate-300 text-slate-600 hover:bg-slate-50"
+                                )}
                               >
-                                <Eye className="w-3.5 h-3.5" />
+                                {doc.can_edit ? (
+                                  <>
+                                    <Edit3 className="w-3 h-3" /> แก้ไข
+                                  </>
+                                ) : (
+                                  <>
+                                    <Eye className="w-3 h-3" /> ดูข้อมูล
+                                  </>
+                                )}
                               </Button>
-                              {doc.can_edit && (
-                                <Button
-                                  type="button"
-                                  variant="ghost"
-                                  size="sm"
-                                  title="แก้ไขเอกสาร"
-                                  onClick={(e) => {
-                                    e.stopPropagation()
-                                    handleOpenDocument(doc, "EDIT")
-                                  }}
-                                  className="h-7 w-7 p-0 text-blue-600 hover:bg-blue-50"
-                                >
-                                  <Edit3 className="w-3.5 h-3.5" />
-                                </Button>
-                              )}
                               <Button
                                 type="button"
                                 variant="ghost"
@@ -1558,19 +1555,9 @@ export default function Arm150CreditDebitNotePage() {
               <>
                 <Button
                   type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => fetchDocuments(false)}
-                  className="h-8 text-xs font-bold"
-                >
-                  <RefreshCw className="w-3.5 h-3.5 mr-1" />
-                  รีเฟรช (F5)
-                </Button>
-                <Button
-                  type="button"
                   size="sm"
                   onClick={handleStartCreate}
-                  className="h-8 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold"
+                  className="h-7 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold"
                 >
                   <Plus className="w-3.5 h-3.5 mr-1" />
                   ออกใบลดหนี้/เพิ่มหนี้ (F6)
@@ -1579,8 +1566,8 @@ export default function Arm150CreditDebitNotePage() {
                   type="button"
                   variant="outline"
                   size="sm"
-                  onClick={() => router.push("/")}
-                  className="h-8 text-xs font-bold"
+                  onClick={() => router.push("/general-sales")}
+                  className="h-7 text-xs font-bold"
                 >
                   ออก (F3)
                 </Button>

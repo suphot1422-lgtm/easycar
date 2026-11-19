@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input"
 import { AS400DatePicker } from "@/components/ui/as400-date-picker"
 import { AS400AmountInput } from "@/components/ui/as400-amount-input"
 import { cn } from "@/lib/utils"
-import { CurrencyOption, ERROR_INPUT_CLS, LOCKED_INPUT_CLS, LookupOption } from "./types"
+import { CurrencyOption, ERROR_INPUT_CLS, HEADER_LOCKED_CLS, LookupOption } from "./types"
 import { Arm140LookupKind } from "./Arm140Modals"
 
 interface Arm140HeaderCardProps {
@@ -130,7 +130,7 @@ export function Arm140HeaderCard(p: Arm140HeaderCardProps) {
             disabled={p.mode !== "CREATE"}
             value={p.companyCode}
             onChange={(e) => p.onCompanyChange(e.target.value)}
-            className={cn("h-7 rounded border border-input bg-background px-2 text-xs", p.mode !== "CREATE" && LOCKED_INPUT_CLS)}
+            className={cn("h-7 rounded border border-input bg-background px-2 text-xs", p.mode !== "CREATE" && HEADER_LOCKED_CLS)}
           >
             {p.companies.map((c) => (
               <option key={c.code} value={c.code}>
@@ -146,7 +146,7 @@ export function Arm140HeaderCard(p: Arm140HeaderCardProps) {
             disabled={p.mode !== "CREATE"}
             value={p.branchCode}
             onChange={(e) => p.onBranchChange(e.target.value)}
-            className={cn("h-7 rounded border border-input bg-background px-2 text-xs", p.mode !== "CREATE" && LOCKED_INPUT_CLS)}
+            className={cn("h-7 rounded border border-input bg-background px-2 text-xs", p.mode !== "CREATE" && HEADER_LOCKED_CLS)}
           >
             {p.branches.map((b) => (
               <option key={b.code} value={b.code}>
@@ -162,7 +162,7 @@ export function Arm140HeaderCard(p: Arm140HeaderCardProps) {
             disabled={p.mode !== "CREATE"}
             value={p.docType}
             onChange={(e) => p.onDocTypeChange(e.target.value as "112" | "111")}
-            className={cn("h-7 rounded border border-input bg-background px-2 text-xs", p.mode !== "CREATE" && LOCKED_INPUT_CLS)}
+            className={cn("h-7 rounded border border-input bg-background px-2 text-xs", p.mode !== "CREATE" && HEADER_LOCKED_CLS)}
           >
             <option value="112">ใบส่งสินค้า / ใบกำกับภาษี</option>
             <option value="111">ใบส่งสินค้าขายเงินสด</option>
@@ -175,14 +175,13 @@ export function Arm140HeaderCard(p: Arm140HeaderCardProps) {
             disabled={p.isReadOnly}
             value={p.glPeriod}
             onChange={(e) => p.onGlPeriodChange(e.target.value)}
-            placeholder="ดด/ปป"
-            className={cn("h-7 text-xs font-mono text-center px-1.5", p.isReadOnly && LOCKED_INPUT_CLS, p.errorFields.glPeriod && ERROR_INPUT_CLS)}
+            className={cn("h-7 text-xs font-mono text-center px-1.5", p.isReadOnly && HEADER_LOCKED_CLS, p.errorFields.glPeriod && ERROR_INPUT_CLS)}
           />
         </div>
 
         <div className="md:col-span-1 flex flex-col gap-0.5">
           <label className="font-medium text-muted-foreground">เลขที่ใบกำกับ</label>
-          <Input disabled value={p.docNoDisplay} className={cn("h-7 text-xs font-mono text-center px-1.5", LOCKED_INPUT_CLS)} />
+          <Input disabled value={p.docNoDisplay} className={cn("h-7 text-xs font-mono text-center px-1.5", HEADER_LOCKED_CLS)} />
         </div>
 
         <div className="md:col-span-2 flex flex-col gap-0.5">
@@ -191,7 +190,7 @@ export function Arm140HeaderCard(p: Arm140HeaderCardProps) {
             disabled={p.isReadOnly}
             value={p.invoiceDate}
             onChange={p.onInvoiceDateChange}
-            className={cn("h-7 text-xs", p.isReadOnly && LOCKED_INPUT_CLS, p.errorFields.invoiceDate && ERROR_INPUT_CLS)}
+            className={cn("h-7 text-xs", p.isReadOnly && HEADER_LOCKED_CLS, p.errorFields.invoiceDate && ERROR_INPUT_CLS)}
           />
         </div>
 
@@ -201,7 +200,7 @@ export function Arm140HeaderCard(p: Arm140HeaderCardProps) {
             disabled={p.isReadOnly}
             value={p.shipDate}
             onChange={p.onShipDateChange}
-            className={cn("h-7 text-xs", p.isReadOnly && LOCKED_INPUT_CLS, p.errorFields.shipDate && ERROR_INPUT_CLS)}
+            className={cn("h-7 text-xs", p.isReadOnly && HEADER_LOCKED_CLS, p.errorFields.shipDate && ERROR_INPUT_CLS)}
           />
         </div>
       </div>
@@ -214,7 +213,7 @@ export function Arm140HeaderCard(p: Arm140HeaderCardProps) {
             disabled={p.isReadOnly}
             value={p.customerType}
             onChange={(e) => p.onCustomerTypeChange(e.target.value as "2" | "1")}
-            className={cn("h-7 rounded border border-input bg-background px-2 text-xs", p.isReadOnly && LOCKED_INPUT_CLS)}
+            className={cn("h-7 rounded border border-input bg-background px-2 text-xs", p.isReadOnly && HEADER_LOCKED_CLS)}
           >
             <option value="2">ลูกค้าทั่วไป</option>
             <option value="1">พนักงาน</option>
@@ -229,8 +228,7 @@ export function Arm140HeaderCard(p: Arm140HeaderCardProps) {
               value={p.customerCode}
               onChange={(e) => p.onCustomerCodeChange(e.target.value.toUpperCase())}
               onBlur={p.onCustomerBlur}
-              placeholder="ระบุรหัส..."
-              className={cn("h-7 text-xs font-mono", p.isReadOnly && LOCKED_INPUT_CLS, p.errorFields.customerCode && ERROR_INPUT_CLS)}
+              className={cn("h-7 text-xs font-mono", p.isReadOnly && HEADER_LOCKED_CLS, p.errorFields.customerCode && ERROR_INPUT_CLS)}
             />
             {!p.isReadOnly && (
               <Button
@@ -248,7 +246,7 @@ export function Arm140HeaderCard(p: Arm140HeaderCardProps) {
 
         <div className="md:col-span-5 flex flex-col gap-0.5">
           <label className="font-medium text-muted-foreground">ชื่อผู้ซื้อ / ลูกหนี้</label>
-          <Input disabled value={p.customerName || "-"} className={cn("h-7 text-xs", LOCKED_INPUT_CLS)} />
+          <Input disabled value={p.customerName || "-"} className={cn("h-7 text-xs", HEADER_LOCKED_CLS)} />
         </div>
 
         <div className="md:col-span-3 flex flex-col gap-0.5">
@@ -259,14 +257,14 @@ export function Arm140HeaderCard(p: Arm140HeaderCardProps) {
               value={p.departmentCode}
               onChange={(e) => p.onDepartmentChange(e.target.value.toUpperCase())}
               onBlur={p.onDepartmentBlur}
-              className={cn("h-7 w-14 text-xs font-mono text-center shrink-0", p.isReadOnly && LOCKED_INPUT_CLS, p.errorFields.departmentCode && ERROR_INPUT_CLS)}
+              className={cn("h-7 w-14 text-xs font-mono text-center shrink-0", p.isReadOnly && HEADER_LOCKED_CLS, p.errorFields.departmentCode && ERROR_INPUT_CLS)}
             />
             {!p.isReadOnly && (
               <Button type="button" variant="outline" size="sm" onClick={() => p.onOpenLookup("DEPARTMENT")} className="h-7 px-2 shrink-0">
                 <Search className="w-3.5 h-3.5" />
               </Button>
             )}
-            <Input disabled value={deptName || "-"} className={cn("h-7 text-xs flex-1", LOCKED_INPUT_CLS)} />
+            <Input disabled value={deptName || "-"} className={cn("h-7 text-xs flex-1", HEADER_LOCKED_CLS)} />
           </div>
         </div>
       </div>
@@ -278,7 +276,7 @@ export function Arm140HeaderCard(p: Arm140HeaderCardProps) {
           <Input
             disabled
             value={[p.customerAddress1, p.customerAddress2].filter(Boolean).join(" ") || "-"}
-            className={cn("h-7 text-xs", LOCKED_INPUT_CLS)}
+            className={cn("h-7 text-xs", HEADER_LOCKED_CLS)}
           />
         </div>
 
@@ -288,7 +286,7 @@ export function Arm140HeaderCard(p: Arm140HeaderCardProps) {
             disabled={p.isReadOnly}
             value={p.refCustomerType}
             onChange={(e) => p.onRefCustomerTypeChange(e.target.value as "2" | "1")}
-            className={cn("h-7 rounded border border-input bg-background px-2 text-xs", p.isReadOnly && LOCKED_INPUT_CLS)}
+            className={cn("h-7 rounded border border-input bg-background px-2 text-xs", p.isReadOnly && HEADER_LOCKED_CLS)}
           >
             <option value="2">ลูกค้าทั่วไป</option>
             <option value="1">พนักงาน</option>
@@ -304,7 +302,7 @@ export function Arm140HeaderCard(p: Arm140HeaderCardProps) {
               onChange={(e) => p.onRefCustomerCodeChange(e.target.value.toUpperCase())}
               onBlur={p.onRefCustomerBlur}
               placeholder={p.customerCode || "เหมือนผู้ซื้อ"}
-              className={cn("h-7 text-xs font-mono", p.isReadOnly && LOCKED_INPUT_CLS, p.errorFields.refCustomerCode && ERROR_INPUT_CLS)}
+              className={cn("h-7 text-xs font-mono", p.isReadOnly && HEADER_LOCKED_CLS, p.errorFields.refCustomerCode && ERROR_INPUT_CLS)}
             />
             {!p.isReadOnly && (
               <Button
@@ -322,7 +320,7 @@ export function Arm140HeaderCard(p: Arm140HeaderCardProps) {
 
         <div className="md:col-span-3 flex flex-col gap-0.5">
           <label className="font-medium text-muted-foreground">ชื่อผู้รับในใบกำกับภาษี</label>
-          <Input disabled value={p.refCustomerName || p.customerName || "-"} className={cn("h-7 text-xs", LOCKED_INPUT_CLS)} />
+          <Input disabled value={p.refCustomerName || p.customerName || "-"} className={cn("h-7 text-xs", HEADER_LOCKED_CLS)} />
         </div>
       </div>
 
@@ -334,7 +332,7 @@ export function Arm140HeaderCard(p: Arm140HeaderCardProps) {
             disabled={p.isReadOnly}
             value={p.paymentType}
             onChange={(e) => p.onPaymentTypeChange(e.target.value as "S" | "C")}
-            className={cn("h-7 rounded border border-input bg-background px-2 text-xs", p.isReadOnly && LOCKED_INPUT_CLS)}
+            className={cn("h-7 rounded border border-input bg-background px-2 text-xs", p.isReadOnly && HEADER_LOCKED_CLS)}
           >
             <option value="S">ขายเงินสด</option>
             <option value="C">ขายเชื่อ</option>
@@ -351,7 +349,7 @@ export function Arm140HeaderCard(p: Arm140HeaderCardProps) {
             value={p.paymentType === "S" ? 0 : p.creditDays}
             onFocus={(e) => e.target.select()}
             onChange={(e) => p.onCreditDaysChange(Math.max(0, Number(e.target.value) || 0))}
-            className={cn("h-7 text-xs font-mono text-right px-1.5", (p.isReadOnly || p.paymentType === "S") && LOCKED_INPUT_CLS)}
+            className={cn("h-7 text-xs font-mono text-right px-1.5", (p.isReadOnly || p.paymentType === "S") && HEADER_LOCKED_CLS)}
           />
         </div>
 
@@ -364,14 +362,14 @@ export function Arm140HeaderCard(p: Arm140HeaderCardProps) {
               onChange={(e) => p.onSalesmanChange(e.target.value.toUpperCase())}
               onBlur={p.onSalesmanBlur}
               placeholder="รหัส"
-              className={cn("h-7 w-16 text-xs font-mono shrink-0", p.isReadOnly && LOCKED_INPUT_CLS, p.errorFields.salesmanCode && ERROR_INPUT_CLS)}
+              className={cn("h-7 w-16 text-xs font-mono shrink-0", p.isReadOnly && HEADER_LOCKED_CLS, p.errorFields.salesmanCode && ERROR_INPUT_CLS)}
             />
             {!p.isReadOnly && (
               <Button type="button" variant="outline" size="sm" onClick={() => p.onOpenLookup("SALESMAN")} className="h-7 px-2 shrink-0">
                 <Search className="w-3.5 h-3.5" />
               </Button>
             )}
-            <Input disabled value={smnName || "-"} className={cn("h-7 text-xs flex-1", LOCKED_INPUT_CLS)} />
+            <Input disabled value={smnName || "-"} className={cn("h-7 text-xs flex-1", HEADER_LOCKED_CLS)} />
           </div>
         </div>
 
@@ -383,14 +381,14 @@ export function Arm140HeaderCard(p: Arm140HeaderCardProps) {
               value={p.warehouse}
               onChange={(e) => p.onWarehouseChange(e.target.value.toUpperCase())}
               onBlur={p.onWarehouseBlur}
-              className={cn("h-7 w-14 text-xs font-mono text-center shrink-0", p.isReadOnly && LOCKED_INPUT_CLS, p.errorFields.warehouse && ERROR_INPUT_CLS)}
+              className={cn("h-7 w-14 text-xs font-mono text-center shrink-0", p.isReadOnly && HEADER_LOCKED_CLS, p.errorFields.warehouse && ERROR_INPUT_CLS)}
             />
             {!p.isReadOnly && (
               <Button type="button" variant="outline" size="sm" onClick={() => p.onOpenLookup("WAREHOUSE")} className="h-7 px-2 shrink-0">
                 <Search className="w-3.5 h-3.5" />
               </Button>
             )}
-            <Input disabled value={whsName || "-"} className={cn("h-7 text-xs flex-1", LOCKED_INPUT_CLS)} />
+            <Input disabled value={whsName || "-"} className={cn("h-7 text-xs flex-1", HEADER_LOCKED_CLS)} />
           </div>
         </div>
 
@@ -400,7 +398,7 @@ export function Arm140HeaderCard(p: Arm140HeaderCardProps) {
             disabled={p.isReadOnly}
             value={p.deliveryMethod}
             onChange={(e) => p.onDeliveryMethodChange(e.target.value)}
-            className={cn("h-7 rounded border border-input bg-background px-2 text-xs", p.isReadOnly && LOCKED_INPUT_CLS)}
+            className={cn("h-7 rounded border border-input bg-background px-2 text-xs", p.isReadOnly && HEADER_LOCKED_CLS)}
           >
             <option value="L">ขนส่งทางบก</option>
             <option value="S">ขนส่งทางเรือ</option>
@@ -417,14 +415,14 @@ export function Arm140HeaderCard(p: Arm140HeaderCardProps) {
               onChange={(e) => p.onRouteCodeChange(e.target.value.toUpperCase())}
               onBlur={p.onRouteBlur}
               placeholder="รหัส"
-              className={cn("h-7 w-14 text-xs font-mono px-1.5 shrink-0", p.isReadOnly && LOCKED_INPUT_CLS, p.errorFields.routeCode && ERROR_INPUT_CLS)}
+              className={cn("h-7 w-14 text-xs font-mono px-1.5 shrink-0", p.isReadOnly && HEADER_LOCKED_CLS, p.errorFields.routeCode && ERROR_INPUT_CLS)}
             />
             {!p.isReadOnly && (
               <Button type="button" variant="outline" size="sm" onClick={() => p.onOpenLookup("ROUTE")} className="h-7 px-2 shrink-0">
                 <Search className="w-3.5 h-3.5" />
               </Button>
             )}
-            <Input disabled value={routeName || "-"} className={cn("h-7 text-xs flex-1", LOCKED_INPUT_CLS)} />
+            <Input disabled value={routeName || "-"} className={cn("h-7 text-xs flex-1", HEADER_LOCKED_CLS)} />
           </div>
         </div>
       </div>
@@ -437,7 +435,7 @@ export function Arm140HeaderCard(p: Arm140HeaderCardProps) {
             disabled={p.isReadOnly}
             value={p.currencyCode}
             onChange={(e) => p.onCurrencyCodeChange(e.target.value)}
-            className={cn("h-7 rounded border border-input bg-background px-2 text-xs font-mono", p.isReadOnly && LOCKED_INPUT_CLS)}
+            className={cn("h-7 rounded border border-input bg-background px-2 text-xs font-mono", p.isReadOnly && HEADER_LOCKED_CLS)}
           >
             {p.currencies.length > 0 ? (
               p.currencies.map((cu) => (
@@ -458,7 +456,7 @@ export function Arm140HeaderCard(p: Arm140HeaderCardProps) {
             disabled={p.isReadOnly || p.currencyCode === "BHT"}
             value={p.exchangeRate}
             onChange={p.onExchangeRateChange}
-            className={cn("h-7 text-xs", (p.isReadOnly || p.currencyCode === "BHT") && LOCKED_INPUT_CLS)}
+            className={cn("h-7 text-xs", (p.isReadOnly || p.currencyCode === "BHT") && HEADER_LOCKED_CLS)}
           />
         </div>
 
@@ -468,7 +466,7 @@ export function Arm140HeaderCard(p: Arm140HeaderCardProps) {
             disabled={p.isReadOnly}
             value={p.vatStatus}
             onChange={(e) => p.onVatStatusChange(e.target.value as "Y" | "N")}
-            className={cn("h-7 rounded border border-input bg-background px-2 text-xs", p.isReadOnly && LOCKED_INPUT_CLS)}
+            className={cn("h-7 rounded border border-input bg-background px-2 text-xs", p.isReadOnly && HEADER_LOCKED_CLS)}
           >
             <option value="Y">คิดภาษีมูลค่าเพิ่ม 7%</option>
             <option value="N">ไม่คิดภาษีมูลค่าเพิ่ม</option>
@@ -482,7 +480,7 @@ export function Arm140HeaderCard(p: Arm140HeaderCardProps) {
               disabled={p.isReadOnly}
               value={p.vatType}
               onChange={(e) => p.onVatTypeChange(e.target.value as "1" | "2")}
-              className={cn("h-7 rounded border border-input bg-background px-2 text-xs", p.isReadOnly && LOCKED_INPUT_CLS)}
+              className={cn("h-7 rounded border border-input bg-background px-2 text-xs", p.isReadOnly && HEADER_LOCKED_CLS)}
             >
               <option value="1">ยื่นภาษีตามใบกำกับ</option>
               <option value="2">ภาษีขายยังไม่ถึงกำหนด</option>
@@ -501,7 +499,7 @@ export function Arm140HeaderCard(p: Arm140HeaderCardProps) {
               placeholder="ไม่อ้างอิง"
               onChange={(e) => p.onVehicleRequestNoChange(Math.max(0, Number(e.target.value) || 0))}
               onBlur={p.onVehicleRequestBlur}
-              className={cn("h-7 text-xs font-mono", p.isReadOnly && LOCKED_INPUT_CLS, p.errorFields.vehicleRequestNo && ERROR_INPUT_CLS)}
+              className={cn("h-7 text-xs font-mono", p.isReadOnly && HEADER_LOCKED_CLS, p.errorFields.vehicleRequestNo && ERROR_INPUT_CLS)}
             />
             {!p.isReadOnly && (
               <Button type="button" variant="outline" size="sm" onClick={() => p.onOpenLookup("VEHICLE_REQUEST")} className="h-7 px-2 shrink-0">
@@ -520,7 +518,7 @@ export function Arm140HeaderCard(p: Arm140HeaderCardProps) {
               onChange={(e) => p.onChassisNoChange(e.target.value.toUpperCase())}
               onBlur={p.onChassisBlur}
               placeholder="ระบุเลขตัวถัง (ถ้ามี)"
-              className={cn("h-7 text-xs font-mono", p.isReadOnly && LOCKED_INPUT_CLS, p.errorFields.chassisNo && ERROR_INPUT_CLS)}
+              className={cn("h-7 text-xs font-mono", p.isReadOnly && HEADER_LOCKED_CLS, p.errorFields.chassisNo && ERROR_INPUT_CLS)}
             />
             {!p.isReadOnly && (
               <Button type="button" variant="outline" size="sm" onClick={() => p.onOpenLookup("CHASSIS")} className="h-7 px-2 shrink-0">
@@ -540,8 +538,7 @@ export function Arm140HeaderCard(p: Arm140HeaderCardProps) {
             maxLength={30}
             value={p.remark1}
             onChange={(e) => p.onRemark1Change(e.target.value)}
-            placeholder="รายละเอียดเพิ่มเติมบรรทัดที่ 1"
-            className={cn("h-7 text-xs", p.isReadOnly && LOCKED_INPUT_CLS)}
+            className={cn("h-7 text-xs", p.isReadOnly && HEADER_LOCKED_CLS)}
           />
         </div>
         <div className="md:col-span-4 flex flex-col gap-0.5">
@@ -551,8 +548,7 @@ export function Arm140HeaderCard(p: Arm140HeaderCardProps) {
             maxLength={30}
             value={p.remark2}
             onChange={(e) => p.onRemark2Change(e.target.value)}
-            placeholder="รายละเอียดเพิ่มเติมบรรทัดที่ 2"
-            className={cn("h-7 text-xs", p.isReadOnly && LOCKED_INPUT_CLS)}
+            className={cn("h-7 text-xs", p.isReadOnly && HEADER_LOCKED_CLS)}
           />
         </div>
         <div className="md:col-span-4 flex flex-col gap-0.5">
@@ -562,8 +558,7 @@ export function Arm140HeaderCard(p: Arm140HeaderCardProps) {
             maxLength={30}
             value={p.remark3}
             onChange={(e) => p.onRemark3Change(e.target.value)}
-            placeholder="รายละเอียดเพิ่มเติมบรรทัดที่ 3"
-            className={cn("h-7 text-xs", p.isReadOnly && LOCKED_INPUT_CLS)}
+            className={cn("h-7 text-xs", p.isReadOnly && HEADER_LOCKED_CLS)}
           />
         </div>
       </div>
