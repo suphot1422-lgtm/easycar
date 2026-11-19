@@ -591,6 +591,38 @@ export function Arm120DetailView({
             </div>
           )}
 
+          <div className="shrink-0 bg-slate-50 dark:bg-slate-800/60 border-t px-4 py-2">
+            <div className="flex flex-col md:flex-row items-center justify-between gap-3">
+              <div className="flex items-center gap-2">
+                <span className="font-semibold text-slate-600 text-xs">จำนวนเงินตัวอักษร:</span>
+                <span className="font-bold text-blue-700 dark:text-blue-300 text-xs sm:text-sm">
+                  ( {thaiBahtText(grandTotal)} )
+                </span>
+              </div>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 w-full md:w-auto text-xs">
+                <div className="flex flex-col gap-0.5 px-2.5 py-1 rounded bg-white dark:bg-slate-900 border text-right">
+                  <span className="text-[10px] text-slate-500">มูลค่าสินค้าก่อนภาษี</span>
+                  <span className="font-mono font-bold text-xs">{formatCurrency(beforeVat)}</span>
+                </div>
+                <div className="flex flex-col gap-0.5 px-2.5 py-1 rounded bg-white dark:bg-slate-900 border text-right">
+                  <span className="text-[10px] text-slate-500">ส่วนลดรวม</span>
+                  <span className="font-mono font-bold text-xs">{formatCurrency(discountTotal)}</span>
+                </div>
+                <div className="flex flex-col gap-0.5 px-2.5 py-1 rounded bg-white dark:bg-slate-900 border text-right">
+                  <span className="text-[10px] text-slate-500">
+                    ภาษีมูลค่าเพิ่ม ({formatVatModeLabel(vatFlag, vatPct)})
+                  </span>
+                  <span className="font-mono font-bold text-xs">{formatCurrency(vatAmount)}</span>
+                </div>
+                <div className="flex flex-col gap-0.5 px-2.5 py-1 rounded bg-blue-50 dark:bg-blue-950/50 border border-blue-200 text-right">
+                  <span className="text-[10px] font-bold text-blue-800">รวมเงินทั้งสิ้น</span>
+                  <span className="font-mono font-black text-sm text-blue-700">
+                    {formatCurrency(grandTotal)}
+                  </span>
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
       <div className="px-3 sm:px-4 pb-1.5 shrink-0">
