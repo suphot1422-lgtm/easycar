@@ -44,6 +44,10 @@
      D  CMPPT1                 1      2
      D  DEPPT1                 3      4
      D*
+     D*                                       6  20 PRDPT1
+     D*                                       6   6 ITCPT1
+     D*                                       7  20 ITNPT1
+     D*
      D  DODPT1                21     26  0
      D  YY                    21     22  0
      D  MM                    23     24  0
@@ -235,7 +239,7 @@
      D  T11MP4               111    121  2
      D  T12MP4               122    132  2
      C************
-     C*  KLIST   *
+     C*  KLIST   *        MAIN PROGRAM
      C************
      C     KMP1          KLIST
      C                   KFLD                    CMPPT1
@@ -244,7 +248,6 @@
      C                   KFLD                    PRDPT1
      C                   KFLD                    SERPT1
      C                   KFLD                    YARPT1
-     C*
      C     KMP11         KLIST
      C                   KFLD                    KYAR@             2 0
      C                   KFLD                    KCMP@             2
@@ -255,7 +258,6 @@
      C                   KFLD                    CMPPT1
      C                   KFLD                    BRNPT1
      C                   KFLD                    VNOPT1
-     C*                    KFLD           ITCPT1
      C                   KFLD                    PRDPT1
      C                   KFLD                    SERPT1
      C                   KFLD                    DODPT1
@@ -282,7 +284,6 @@
      C                   KFLD                    KVNO#             5
      C                   KFLD                    KYTD#             2 0
      C                   KFLD                    KMON#             2 0
-     C*
      C     KPW11         KLIST
      C                   KFLD                    KCMP@             2
      C                   KFLD                    KBRN@             2
@@ -304,7 +305,6 @@
      C                   KFLD                    KITN#            20
      C                   KFLD                    KYTD#             2 0
      C                   KFLD                    KMON#             2 0
-     C*
      C     KPW21         KLIST
      C                   KFLD                    KCMP@             2
      C                   KFLD                    KBRN@             2
@@ -312,6 +312,7 @@
      C                   KFLD                    KMON@             2 0
      C                   KFLD                    KITN@            20
      C                   KFLD                    KRNK@             4 0
+     C*
      C     KPW22         KLIST
      C                   KFLD                    KCMP@             2
      C                   KFLD                    KBRN@             2
@@ -326,7 +327,6 @@
      C                   KFLD                    KITN#            20
      C                   KFLD                    KYTD#             2 0
      C                   KFLD                    KMON#             2 0
-     C*
      C     KPW31         KLIST
      C                   KFLD                    KCMP@             2
      C                   KFLD                    KBRN@             2
@@ -335,6 +335,7 @@
      C                   KFLD                    KITN@            20
      C                   KFLD                    KVNO@             5
      C                   KFLD                    KRNK@             4 0
+     C*
      C     KPW32         KLIST
      C                   KFLD                    KCMP@             2
      C                   KFLD                    KBRN@             2
@@ -349,7 +350,6 @@
      C                   KFLD                    KSER#            20
      C                   KFLD                    KYTD#             2 0
      C                   KFLD                    KMON#             2 0
-     C*
      C     KPW41         KLIST
      C                   KFLD                    KCMP@             2
      C                   KFLD                    KBRN@             2
@@ -357,6 +357,7 @@
      C                   KFLD                    KMON@             2 0
      C                   KFLD                    KSER@            20
      C                   KFLD                    KRNK@             4 0
+     C*
      C     KPW42         KLIST
      C                   KFLD                    KCMP@             2
      C                   KFLD                    KBRN@             2
@@ -365,16 +366,12 @@
      C                   KFLD                    KCST@            11 2
      C*
      C     KPM151        KLIST
+     C*                    KFLD           KITC    1
      C                   KFLD                    KITN             20
-     C*
-     C     SNDPAS        PLIST
-     C                   PARM                    SNDCMP            2
-     C                   PARM                    SNDBRN            2
-     C                   PARM                    SNDYAR            2 0
-     C                   PARM                    SNDMON            2 0
      C************
-     C* MAIN PRG *        MAIN PROGRAM
+     C*  KLIST   *        MAIN PROGRAM
      C************
+     C***
      C     *IN99         IFEQ      '0'
      C                   Z-ADD     YARPT1        WYAR              2 0
      C                   MOVEL     CMPPT1        WCMP              2
@@ -403,6 +400,7 @@
      C                   MOVE      CMPPT1        CMPMP1
      C                   MOVE      BRNPT1        BRNMP1
      C                   MOVE      VNOPT1        VNOMP1
+     C*                    MOVE ITCPT1    ITCMP1
      C                   MOVE      PRDPT1        ITNMP1
      C                   MOVE      SERPT1        SERMP1
      C                   MOVE      YARPT1        YARMP1
@@ -647,7 +645,7 @@
      CLR                 EXSR      RNKPW3
      CLR                 EXSR      RNKPW4
      C**********
-     C* RTNMP1 * Display Purchase Order
+     C* RTNMP1 * DISPLAY PURCHASE ORDER
      C**********
      C     RTNMP1        BEGSR
      C                   Z-ADD     YARPT1        KYAR@
@@ -689,7 +687,7 @@
      C     EHDMP1        TAG
      C                   ENDSR
      C**********
-     C* RTNMP4 * Display Purchase Order
+     C* RTNMP4 * DISPLAY PURCHASE ORDER
      C**********
      C     RTNMP4        BEGSR
      C                   Z-ADD     YARPT1        KYAR@
@@ -731,7 +729,7 @@
      C     EHDMP4        TAG
      C                   ENDSR
      C**********
-     C* DELPW1 * Display Purchase Order
+     C* DELPW1 * DISPLAY PURCHASE ORDER
      C**********
      C     DELPW1        BEGSR
      C                   MOVEL     CMPPT1        KCMP@
@@ -773,7 +771,7 @@
      C     EHDPW1        TAG
      C                   ENDSR
      C**********
-     C* DELPW2 * Display Purchase Order
+     C* DELPW2 * DISPLAY PURCHASE ORDER
      C**********
      C     DELPW2        BEGSR
      C                   MOVEL     CMPPT1        KCMP@
@@ -815,7 +813,7 @@
      C     EHDPW2        TAG
      C                   ENDSR
      C**********
-     C* DELPW3 * Display Purchase Order
+     C* DELPW3 * DISPLAY PURCHASE ORDER
      C**********
      C     DELPW3        BEGSR
      C                   MOVEL     CMPPT1        KCMP@
@@ -858,7 +856,7 @@
      C     EHDPW3        TAG
      C                   ENDSR
      C**********
-     C* DELPW4 * Display Purchase Order
+     C* DELPW4 * DISPLAY PURCHASE ORDER
      C**********
      C     DELPW4        BEGSR
      C                   MOVEL     CMPPT1        KCMP@
@@ -900,7 +898,7 @@
      C     EHDPW4        TAG
      C                   ENDSR
      C**********
-     C* ADDPW1 * Display Purchase Order
+     C* ADDPW1 * DISPLAY PURCHASE ORDER
      C**********
      C     ADDPW1        BEGSR
      C                   Z-ADD     WYAR          KYAR@
@@ -943,12 +941,15 @@
      C                   Z-ADD     WMM           CYMPW1
      C                   MOVE      'A'           STSPW1
      C                   Z-ADD     *ZEROS        RK1PW1
-     C   51              Z-ADD     QO1(WMM)      QT1PW1
-     C   51              Z-ADD     QO2(WMM)      QT2PW1
-     C   51              Z-ADD     COS(WMM)      CSTPW1
+     C   51QO1(WMM)      SUB       RO1(WMM)      QT1PW1
+     C   51QO2(WMM)      SUB       RO2(WMM)      QT2PW1
+     C   51COS(WMM)      SUB       RCS(WMM)      CSTPW1
      C  N51              ADD       QO1(WMM)      QT1PW1
+     C  N51              SUB       RO1(WMM)      QT1PW1
      C  N51              ADD       QO2(WMM)      QT2PW1
+     C  N51              SUB       RO2(WMM)      QT2PW1
      C  N51              ADD       COS(WMM)      CSTPW1
+     C  N51              SUB       RCS(WMM)      CSTPW1
      C*
      C                   MOVE      *BLANKS       KITN
      C                   MOVEL     ITNMP1        KITN
@@ -962,8 +963,11 @@
      C                   Z-ADD     1             I                 2 0
      C     I             DOWLE     WMM
      C                   ADD       QO1(I)        WTQ1
+     C                   SUB       RO1(I)        WTQ1
      C                   ADD       QO2(I)        WTQ2
+     C                   SUB       RO2(I)        WTQ2
      C                   ADD       COS(I)        WTCT
+     C                   SUB       RCS(I)        WTCT
      C     WTQ2          IFGT      CVTPM1
      C                   ADD       1             WTQ1
      C                   SUB       CVTPM1        WTQ2
@@ -991,7 +995,7 @@
      C     EDXMP1        TAG
      C                   ENDSR
      C**********
-     C* ADDPW2 * Display Purchase Order
+     C* ADDPW2 * DISPLAY PURCHASE ORDER
      C**********
      C     ADDPW2        BEGSR
      C                   Z-ADD     WYAR          KYAR@
@@ -1034,12 +1038,15 @@
      C                   Z-ADD     WMM           CYMPW2
      C                   MOVE      'A'           STSPW2
      C                   Z-ADD     *ZEROS        RK1PW2
-     C   51              Z-ADD     QO1(WMM)      QT1PW2
-     C   51              Z-ADD     QO2(WMM)      QT2PW2
-     C   51              Z-ADD     COS(WMM)      CSTPW2
+     C   51QO1(WMM)      SUB       RO1(WMM)      QT1PW2
+     C   51QO2(WMM)      SUB       RO2(WMM)      QT2PW2
+     C   51COS(WMM)      SUB       RCS(WMM)      CSTPW2
      C  N51              ADD       QO1(WMM)      QT1PW2
+     C  N51              SUB       RO1(WMM)      QT1PW2
      C  N51              ADD       QO2(WMM)      QT2PW2
+     C  N51              SUB       RO2(WMM)      QT2PW2
      C  N51              ADD       COS(WMM)      CSTPW2
+     C  N51              SUB       RCS(WMM)      CSTPW2
      C*
      C                   MOVE      *BLANKS       KITN
      C                   MOVEL     ITNMP1        KITN
@@ -1053,8 +1060,11 @@
      C                   Z-ADD     1             I                 2 0
      C     I             DOWLE     WMM
      C                   ADD       QO1(I)        WTQ1
+     C                   SUB       RO1(I)        WTQ1
      C                   ADD       QO2(I)        WTQ2
+     C                   SUB       RO2(I)        WTQ2
      C                   ADD       COS(I)        WTCT
+     C                   SUB       RCS(I)        WTCT
      C     WTQ2          IFGT      CVTPM1
      C                   ADD       1             WTQ1
      C                   SUB       CVTPM1        WTQ2
@@ -1082,7 +1092,7 @@
      C     ED#MP1        TAG
      C                   ENDSR
      C**********
-     C* ADDPW3 * Display Purchase Order
+     C* ADDPW3 * DISPLAY PURCHASE ORDER
      C**********
      C     ADDPW3        BEGSR
      C                   Z-ADD     WYAR          KYAR@
@@ -1127,12 +1137,15 @@
      C                   Z-ADD     WMM           CYMPW3
      C                   MOVE      'A'           STSPW3
      C                   Z-ADD     *ZEROS        RK1PW3
-     C   51              Z-ADD     QO1(WMM)      QT1PW3
-     C   51              Z-ADD     QO2(WMM)      QT2PW3
-     C   51              Z-ADD     COS(WMM)      CSTPW3
+     C   51QO1(WMM)      SUB       RO1(WMM)      QT1PW3
+     C   51QO2(WMM)      SUB       RO2(WMM)      QT2PW3
+     C   51COS(WMM)      SUB       RCS(WMM)      CSTPW3
      C  N51              ADD       QO1(WMM)      QT1PW3
+     C  N51              SUB       RO1(WMM)      QT1PW3
      C  N51              ADD       QO2(WMM)      QT2PW3
+     C  N51              SUB       RO2(WMM)      QT2PW3
      C  N51              ADD       COS(WMM)      CSTPW3
+     C  N51              SUB       RCS(WMM)      CSTPW3
      C*
      C                   MOVE      *BLANKS       KITN
      C                   MOVEL     ITNMP1        KITN
@@ -1146,8 +1159,11 @@
      C                   Z-ADD     1             I                 2 0
      C     I             DOWLE     WMM
      C                   ADD       QO1(I)        WTQ1
+     C                   SUB       RO1(I)        WTQ1
      C                   ADD       QO2(I)        WTQ2
+     C                   SUB       RO2(I)        WTQ2
      C                   ADD       COS(I)        WTCT
+     C                   SUB       RCS(I)        WTCT
      C     WTQ2          IFGT      CVTPM1
      C                   ADD       1             WTQ1
      C                   SUB       CVTPM1        WTQ2
@@ -1175,7 +1191,7 @@
      C     ED@MP1        TAG
      C                   ENDSR
      C**********
-     C* ADDPW4 * Display Purchase Order
+     C* ADDPW4 * DISPLAY PURCHASE ORDER
      C**********
      C     ADDPW4        BEGSR
      C                   Z-ADD     WYAR          KYAR@
@@ -1221,12 +1237,15 @@
      C                   Z-ADD     WMM           CYMPW4
      C                   MOVE      'A'           STSPW4
      C                   Z-ADD     *ZEROS        RK1PW4
-     C   51              Z-ADD     QO1(WMM)      QT1PW4
-     C   51              Z-ADD     QO2(WMM)      QT2PW4
-     C   51              Z-ADD     COS(WMM)      CSTPW4
+     C   51QO1(WMM)      SUB       RO1(WMM)      QT1PW4
+     C   51QO2(WMM)      SUB       RO2(WMM)      QT2PW4
+     C   51COS(WMM)      SUB       RCS(WMM)      CSTPW4
      C  N51              ADD       QO1(WMM)      QT1PW4
+     C  N51              SUB       RO1(WMM)      QT1PW4
      C  N51              ADD       QO2(WMM)      QT2PW4
+     C  N51              SUB       RO2(WMM)      QT2PW4
      C  N51              ADD       COS(WMM)      CSTPW4
+     C  N51              SUB       RCS(WMM)      CSTPW4
      C*
      C                   MOVE      *BLANKS       KITN
      C                   MOVEL     ITNMP1        KITN
@@ -1240,8 +1259,11 @@
      C                   Z-ADD     1             I                 2 0
      C     I             DOWLE     WMM
      C                   ADD       QO1(I)        WTQ1
+     C                   SUB       RO1(I)        WTQ1
      C                   ADD       QO2(I)        WTQ2
+     C                   SUB       RO2(I)        WTQ2
      C                   ADD       COS(I)        WTCT
+     C                   SUB       RCS(I)        WTCT
      C     WTQ2          IFGT      CVTPM1
      C                   ADD       1             WTQ1
      C                   SUB       CVTPM1        WTQ2
@@ -1269,7 +1291,7 @@
      C     ED$MP1        TAG
      C                   ENDSR
      C**********
-     C* RNKPW1 * Display Purchase Order
+     C* RNKPW1 * DISPLAY PURCHASE ORDER
      C**********
      C     RNKPW1        BEGSR
      C                   Z-ADD     *ZEROS        WRKRK1            4 0
@@ -1354,7 +1376,7 @@
      C     ED#PW1        TAG
      C                   ENDSR
      C**********
-     C* BEFPW1 * Display Purchase Order
+     C* BEFPW1 * DISPLAY PURCHASE ORDER
      C**********
      C     BEFPW1        BEGSR
      C                   MOVEL     STSPW1        PW1STS            1
@@ -1379,7 +1401,7 @@
      C                   Z-ADD     LTCPW1        PW1LTC           11 2
      C                   ENDSR
      C**********
-     C* AFFPW1 * Display Purchase Order
+     C* AFFPW1 * DISPLAY PURCHASE ORDER
      C**********
      C     AFFPW1        BEGSR
      C                   MOVEL     PW1STS        STSPW1
@@ -1404,7 +1426,7 @@
      C                   Z-ADD     PW1LTC        LTCPW1
      C                   ENDSR
      C**********
-     C* RNKPW2 * Display Purchase Order
+     C* RNKPW2 * DISPLAY PURCHASE ORDER
      C**********
      C     RNKPW2        BEGSR
      C                   Z-ADD     *ZEROS        WRKRK1            4 0
@@ -1489,7 +1511,7 @@
      C     ED#PW2        TAG
      C                   ENDSR
      C**********
-     C* BEFPW2 * Display Purchase Order
+     C* BEFPW2 * DISPLAY PURCHASE ORDER
      C**********
      C     BEFPW2        BEGSR
      C                   MOVEL     STSPW2        PW2STS            1
@@ -1514,7 +1536,7 @@
      C                   Z-ADD     LTCPW2        PW2LTC           11 2
      C                   ENDSR
      C**********
-     C* AFFPW2 * Display Purchase Order
+     C* AFFPW2 * DISPLAY PURCHASE ORDER
      C**********
      C     AFFPW2        BEGSR
      C                   MOVEL     PW2STS        STSPW2
@@ -1539,7 +1561,7 @@
      C                   Z-ADD     PW2LTC        LTCPW2
      C                   ENDSR
      C**********
-     C* RNKPW3 * Display Purchase Order
+     C* RNKPW3 * DISPLAY PURCHASE ORDER
      C**********
      C     RNKPW3        BEGSR
      C                   MOVEL     WCMP          KCMP@
@@ -1630,7 +1652,7 @@
      C     ED#PW3        TAG
      C                   ENDSR
      C**********
-     C* BEFPW3 * Display Purchase Order
+     C* BEFPW3 * DISPLAY PURCHASE ORDER
      C**********
      C     BEFPW3        BEGSR
      C                   MOVEL     STSPW3        PW3STS            1
@@ -1656,7 +1678,7 @@
      C                   Z-ADD     LTCPW3        PW3LTC           11 2
      C                   ENDSR
      C**********
-     C* AFFPW3 * Display Purchase Order
+     C* AFFPW3 * DISPLAY PURCHASE ORDER
      C**********
      C     AFFPW3        BEGSR
      C                   MOVEL     PW3STS        STSPW3
@@ -1682,7 +1704,7 @@
      C                   Z-ADD     PW3LTC        LTCPW3
      C                   ENDSR
      C**********
-     C* RNKPW4 * Display Purchase Order
+     C* RNKPW4 * DISPLAY PURCHASE ORDER
      C**********
      C     RNKPW4        BEGSR
      C                   Z-ADD     *ZEROS        WRKRK1            4 0
@@ -1767,7 +1789,7 @@
      C     ED#PW4        TAG
      C                   ENDSR
      C**********
-     C* BEFPW4 * Display Purchase Order
+     C* BEFPW4 * DISPLAY PURCHASE ORDER
      C**********
      C     BEFPW4        BEGSR
      C                   MOVEL     STSPW4        PW4STS            1
@@ -1792,7 +1814,7 @@
      C                   Z-ADD     LTCPW4        PW4LTC           11 2
      C                   ENDSR
      C**********
-     C* AFFPW4 * Display Purchase Order
+     C* AFFPW4 * DISPLAY PURCHASE ORDER
      C**********
      C     AFFPW4        BEGSR
      C                   MOVEL     PW4STS        STSPW4

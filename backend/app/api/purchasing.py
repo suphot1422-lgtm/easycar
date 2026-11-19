@@ -12410,14 +12410,14 @@ def _rebuild_app110c_summaries_and_rankings(
         if not has_activity:
             continue
 
-        # Cumulative YTD range from Month 1 up to month m using QO1/QO2/COS (APP110 ADDPW1-4)
+        # Cumulative YTD range from Month 1 up to month m using (QO1-RO1), (QO2-RO2), (COS-RCS) (APP110 ADDPW1-4)
         ytd_months = list(range(1, m + 1))
-        tq1_expr = " + ".join([f'COALESCE("Q{x:02d}MP1", 0)' for x in ytd_months])
-        tq2_expr = " + ".join([f'COALESCE("Q{x+12:02d}MP1", 0)' for x in ytd_months])
-        tct_expr = " + ".join([f'COALESCE("C{x:02d}MP1", 0)' for x in ytd_months])
-        mq1_expr = f'COALESCE("Q{m:02d}MP1", 0)'
-        mq2_expr = f'COALESCE("Q{m+12:02d}MP1", 0)'
-        mct_expr = f'COALESCE("C{m:02d}MP1", 0)'
+        tq1_expr = " + ".join([f'(COALESCE("Q{x:02d}MP1", 0) - COALESCE("R{x:02d}MP1", 0))' for x in ytd_months])
+        tq2_expr = " + ".join([f'(COALESCE("Q{x+12:02d}MP1", 0) - COALESCE("R{x+12:02d}MP1", 0))' for x in ytd_months])
+        tct_expr = " + ".join([f'(COALESCE("C{x:02d}MP1", 0) - COALESCE("T{x:02d}MP1", 0))' for x in ytd_months])
+        mq1_expr = f'(COALESCE("Q{m:02d}MP1", 0) - COALESCE("R{m:02d}MP1", 0))'
+        mq2_expr = f'(COALESCE("Q{m+12:02d}MP1", 0) - COALESCE("R{m+12:02d}MP1", 0))'
+        mct_expr = f'(COALESCE("C{m:02d}MP1", 0) - COALESCE("T{m:02d}MP1", 0))'
         prev_yar = yar - 1
 
         # APP110 ADDPW1 + RNKPW1: BIKPW1 (Vendor Ranking)
@@ -12619,7 +12619,11 @@ def process_app110c_batch(req: APP110CProcessRequest, db: Session = Depends(get_
         base_conds.append('pt."DODPT1" <= :cutoff')
         params["cutoff"] = req.cutoff_date
 
-    # APP110C calls APP110 only (APP11A is commented out) — process pending active BIKPT1 records
+    # Step 1 of APP110C: CALL PGM(APP11A) resets CNVPT1 = '' for DODPT1 260100..999999 when running full batch
+    if not req.selected_keys or len(req.selected_keys) == 0:
+        base_where = " AND ".join(base_conds)
+        db.execute(text(f'UPDATE iszdta."BIKPT1" pt SET "CNVPT1" = \'\' WHERE {base_where}'), params)
+
     conditions = base_conds + [
         "(pt.\"CNVPT1\" IS NULL OR TRIM(pt.\"CNVPT1\") = '' OR pt.\"CNVPT1\" != 'P')"
     ]
@@ -12810,7 +12814,8 @@ def process_app110c_batch(req: APP110CProcessRequest, db: Session = Depends(get_
         processed_count += 1
 
     # 3. Rebuild monthly accumulations (BIKMP1, BIKMP4, BIKMP2) and rankings (BIKPW1-BIKPW4)
-    rebuild_months = [m for m in sorted(affected_months) if 1 <= m <= 12]
+    # Keep Month 01 historical summary (migrated from AS/400 ISZDTA1) intact; rebuild Months 2..12 from BIKMP3
+    rebuild_months = [m for m in sorted(affected_months) if 2 <= m <= 12]
     if rebuild_months:
         _rebuild_app110c_summaries_and_rankings(db, yar=target_yar, target_months=rebuild_months)
 
