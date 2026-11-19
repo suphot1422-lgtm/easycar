@@ -170,6 +170,7 @@ export default function Arm110CustomerSalesOrderPage() {
   const [loadingCustomers, setLoadingCustomers] = useState(false)
 
   const [chassisModalOpen, setChassisModalOpen] = useState(false)
+  const [activeChassisLineId, setActiveChassisLineId] = useState<string | null>(null)
   const [colorModalOpen, setColorModalOpen] = useState(false)
   const [cancelTarget, setCancelTarget] = useState<Arm110CancelTarget | null>(null)
   const [cancelReason, setCancelReason] = useState("")
@@ -586,48 +587,69 @@ export default function Arm110CustomerSalesOrderPage() {
     [clearFieldError, formProductLostPct]
   )
 
-  const handleOpenFrameLookup = useCallback(() => {
+  const handleOpenFrameLookup = useCallback((lineId?: string) => {
+    setActiveChassisLineId(lineId || null)
     setChassisModalOpen(true)
   }, [])
 
   const applyChassisToOrder = useCallback(
-    (v: {
-      chassis_no: string
-      engine_no?: string
-      product_code?: string
-      model_name?: string
-      product_name?: string
-      color_code?: string
-    }) => {
+    (
+      v: {
+        chassis_no: string
+        engine_no?: string
+        product_code?: string
+        model_name?: string
+        product_name?: string
+        color_code?: string
+      },
+      targetLineId?: string | null
+    ) => {
       clearFieldError("frame_no")
-      setFormFrameNo(v.chassis_no || "")
-      const mdl = (v.engine_no || v.product_code || "").trim()
-      if (mdl) setFormModelCode(mdl)
+      const chassisVal = (v.chassis_no || "").trim().toUpperCase()
+      const engineVal = (v.engine_no || v.product_code || "").trim().toUpperCase()
+      const colCode = (v.color_code || "").trim().toUpperCase()
+      const cObj = colCode ? colors.find((c) => c.code === colCode) : undefined
       const desc = (v.model_name || v.product_name || "").trim()
-      if (desc) setFormJobDescription(desc)
-      if (v.color_code) {
-        const colCode = v.color_code.trim().toUpperCase()
-        const cObj = colors.find((c) => c.code === colCode)
-        setFormItems((prev) => {
-          const target = prev.find((it) => !it.is_locked && !it.color_code.trim()) || prev.find((it) => !it.is_locked)
-          if (!target) return prev
-          return prev.map((it) =>
-            it.id === target.id ? { ...it, color_code: colCode, color_name: cObj?.name || it.color_name } : it
-          )
-        })
-      }
+
+      setFormItems((prev) => {
+        const target =
+          (targetLineId ? prev.find((it) => it.id === targetLineId && !it.is_locked) : undefined) ||
+          prev.find((it) => !it.is_locked && !(it.chassis_no || "").trim()) ||
+          prev.find((it) => !it.is_locked)
+        if (!target) return prev
+        if (target.seq_no === 1 || !formFrameNo.trim()) {
+          setFormFrameNo(chassisVal)
+          if (engineVal) setFormModelCode(engineVal)
+          if (desc) setFormJobDescription(desc)
+        }
+        return prev.map((it) =>
+          it.id === target.id
+            ? {
+                ...it,
+                chassis_no: chassisVal,
+                engine_no: engineVal || it.engine_no || "",
+                ...(colCode && !it.color_code.trim()
+                  ? { color_code: colCode, color_name: cObj?.name || it.color_name }
+                  : {}),
+              }
+            : it
+        )
+      })
     },
-    [clearFieldError, colors]
+    [clearFieldError, colors, formFrameNo]
   )
 
-  const handleFrameNoBlur = useCallback(async () => {
-    const ser = formFrameNo.trim()
-    if (!ser) return
-    const exact = await lookupExactChassis(ser)
-    if (exact) {
-      applyChassisToOrder(exact)
-    }
-  }, [formFrameNo, applyChassisToOrder])
+  const handleFrameNoBlur = useCallback(
+    async (lineId?: string, rawCode?: string) => {
+      const ser = (rawCode !== undefined ? rawCode : formFrameNo).trim()
+      if (!ser) return
+      const exact = await lookupExactChassis(ser)
+      if (exact) {
+        applyChassisToOrder(exact, lineId || null)
+      }
+    },
+    [formFrameNo, applyChassisToOrder]
+  )
 
   const handleOpenProductLookup = useCallback(async (lineId: string) => {
     setActiveProductLineId(lineId)
@@ -2007,11 +2029,19 @@ export default function Arm110CustomerSalesOrderPage() {
 
       <ChassisLookupModal
         open={chassisModalOpen}
-        onOpenChange={setChassisModalOpen}
-        initialSearch={formFrameNo}
+        onOpenChange={(o) => {
+          setChassisModalOpen(o)
+          if (!o) setActiveChassisLineId(null)
+        }}
+        initialSearch={
+          activeChassisLineId
+            ? formItems.find((it) => it.id === activeChassisLineId)?.chassis_no || ""
+            : ""
+        }
         onSelect={(v) => {
-          applyChassisToOrder(v)
+          applyChassisToOrder(v, activeChassisLineId)
           setChassisModalOpen(false)
+          setActiveChassisLineId(null)
         }}
       />
 

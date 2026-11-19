@@ -40,8 +40,8 @@ interface Arm110ItemsCardProps {
   setItemSearchText: (v: string) => void
   formFrameNo?: string
   setFormFrameNo?: (v: string) => void
-  onFrameNoBlur?: () => void
-  onOpenFrameLookup?: () => void
+  onFrameNoBlur?: (lineId?: string, rawCode?: string) => void
+  onOpenFrameLookup?: (lineId?: string) => void
   formModelCode?: string
   setFormModelCode?: (v: string) => void
   clearFieldError?: (k: string) => void
@@ -285,16 +285,18 @@ export function Arm110ItemsCard(props: Arm110ItemsCardProps) {
                         <Input
                           maxLength={20}
                           disabled={isRowLocked}
-                          value={formFrameNo}
+                          value={item.chassis_no || ""}
                           onChange={(e) => {
+                            const val = e.target.value.toUpperCase()
                             clearFieldError?.("frame_no")
-                            setFormFrameNo?.(e.target.value.toUpperCase())
+                            onUpdateItemLine(item.id, "chassis_no", val)
+                            if (item.seq_no === 1) setFormFrameNo?.(val)
                           }}
-                          onBlur={() => onFrameNoBlur?.()}
+                          onBlur={() => onFrameNoBlur?.(item.id, item.chassis_no || "")}
                           onKeyDown={(e) => {
                             if ((e.key === "F2" || e.key === "F4") && !isRowLocked) {
                               e.preventDefault()
-                              onOpenFrameLookup?.()
+                              onOpenFrameLookup?.(item.id)
                             }
                           }}
                           className={cn(
@@ -308,7 +310,7 @@ export function Arm110ItemsCard(props: Arm110ItemsCardProps) {
                           <button
                             type="button"
                             onMouseDown={(e) => e.preventDefault()}
-                            onClick={() => onOpenFrameLookup?.()}
+                            onClick={() => onOpenFrameLookup?.(item.id)}
                             className="absolute right-1.5 text-slate-400 hover:text-blue-600"
                             title="ค้นหาคัสซี / เลขตัวถัง (F2)"
                           >
@@ -322,8 +324,12 @@ export function Arm110ItemsCard(props: Arm110ItemsCardProps) {
                       <Input
                         maxLength={20}
                         disabled={isRowLocked}
-                        value={formModelCode}
-                        onChange={(e) => setFormModelCode?.(e.target.value.toUpperCase())}
+                        value={item.engine_no || ""}
+                        onChange={(e) => {
+                          const val = e.target.value.toUpperCase()
+                          onUpdateItemLine(item.id, "engine_no", val)
+                          if (item.seq_no === 1) setFormModelCode?.(val)
+                        }}
                         className={cn(
                           "h-7 text-xs font-mono uppercase bg-white dark:bg-slate-800 disabled:opacity-100",
                           isRowLocked &&

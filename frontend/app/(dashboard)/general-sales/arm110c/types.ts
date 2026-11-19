@@ -62,6 +62,8 @@ export interface OrderLineItem {
   cvt_qty: number
   color_code: string
   color_name: string
+  chassis_no?: string
+  engine_no?: string
   warehouse: string
   order_qty: number
   qty2: number
@@ -340,6 +342,8 @@ export function makeEmptyLine(seq: number, defaultWhs = "MKS"): OrderLineItem {
     cvt_qty: 0,
     color_code: "",
     color_name: "",
+    chassis_no: "",
+    engine_no: "",
     warehouse: defaultWhs,
     order_qty: 1,
     qty2: 0,
