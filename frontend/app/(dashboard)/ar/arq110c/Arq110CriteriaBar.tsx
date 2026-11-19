@@ -51,8 +51,9 @@ export function Arq110CriteriaBar({
   }
 
   const labelCls = "block text-[10px] font-semibold text-slate-600 dark:text-slate-400 mb-0.5 leading-tight"
-  const inputCls =
-    "h-7 w-full rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-emerald-500"
+  const inputBaseCls =
+    "h-7 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-emerald-500"
+  const inputCls = `${inputBaseCls} w-full`
   const btnSearchCls =
     "h-7 px-2.5 rounded bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-semibold inline-flex items-center gap-1 shrink-0 transition-colors"
   const btnClearCls =
@@ -139,7 +140,7 @@ export function Arq110CriteriaBar({
               value={filters.customerCode}
               onChange={(e) => onChange({ customerCode: e.target.value, customerName: "" })}
               onKeyDown={handleEnter}
-              className={`${inputCls} w-28 font-mono shrink-0 ${errorField === "customerCode" ? ERROR_INPUT_CLS : ""}`}
+              className={`${inputBaseCls} w-24 font-mono shrink-0 ${errorField === "customerCode" ? ERROR_INPUT_CLS : ""}`}
             />
             <input
               type="text"
@@ -288,7 +289,7 @@ export function Arq110CriteriaBar({
               value={filters.periodDays}
               onChange={(e) => onChange({ periodDays: Math.max(1, parseInt(e.target.value || "30", 10) || 30) })}
               onKeyDown={handleEnter}
-              className={`${inputCls} w-16 text-right font-mono shrink-0`}
+              className={`${inputBaseCls} w-16 text-right font-mono shrink-0`}
             />
           </div>
         </div>
