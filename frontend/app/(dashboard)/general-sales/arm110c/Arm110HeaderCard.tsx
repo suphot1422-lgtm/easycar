@@ -460,9 +460,9 @@ export function Arm110HeaderCard(props: Arm110HeaderCardProps) {
           </div>
         </div>
 
-        {/* Row 3 (Inline): พนักงานขาย [ค้นหา][ล้าง] · รายละเอียดงาน */}
+        {/* Row 3 (Inline): พนักงานขาย [ค้นหา][ล้าง] · คลังสินค้า (ช่องเดียว) · ภาษี · กำหนดส่ง · สกุลเงิน (ช่องเดียว BHT - 1) */}
         <div className="grid grid-cols-1 md:grid-cols-12 gap-2 items-center">
-          <div className="md:col-span-5 flex items-center gap-1.5 min-w-0">
+          <div className="md:col-span-4 flex items-center gap-1.5 min-w-0">
             <span className={LBL}>พนักงานขาย</span>
             <Input
               maxLength={4}
@@ -512,22 +512,8 @@ export function Arm110HeaderCard(props: Arm110HeaderCardProps) {
             )}
           </div>
 
-          <div className="md:col-span-7 flex items-center gap-1.5 min-w-0">
-            <span className={LBL}>รายละเอียดงาน</span>
-            <Input
-              maxLength={40}
-              disabled={isReadOnly}
-              value={formJobDescription}
-              onChange={(e) => setFormJobDescription(e.target.value)}
-              className={cn("h-7 flex-1 min-w-0 text-xs bg-white dark:bg-slate-800 disabled:opacity-100", isReadOnly && LOCKED_CLS)}
-            />
-          </div>
-        </div>
-
-        {/* Row 4 (Inline): คลังสินค้า (ช่องเดียว) · ภาษี · ขนส่ง · เส้นทาง [ค้นหา][ล้าง] · กำหนดส่ง · วันส่งถึง */}
-        <div className="grid grid-cols-1 md:grid-cols-12 gap-2 items-center">
           <div className="md:col-span-2 flex items-center gap-1.5 min-w-0">
-            <span className={LBL}>คลัง</span>
+            <span className={LBL}>คลังสินค้า</span>
             <select
               value={formWarehouse}
               disabled={isReadOnly}
@@ -560,70 +546,6 @@ export function Arm110HeaderCard(props: Arm110HeaderCardProps) {
             </select>
           </div>
 
-          <div className="md:col-span-1 flex items-center gap-1 min-w-0">
-            <span className={LBL}>ขนส่ง</span>
-            <select
-              value={formDeliveryMethod}
-              disabled={isReadOnly}
-              onChange={(e) => setFormDeliveryMethod(e.target.value)}
-              className={cn(SEL, "px-1", isReadOnly && LOCKED_CLS)}
-            >
-              <option value="L">ทางบก</option>
-              <option value="S">ทางเรือ</option>
-              <option value="A">อากาศ</option>
-            </select>
-          </div>
-
-          <div className="md:col-span-3 flex items-center gap-1.5 min-w-0">
-            <span className={LBL}>เส้นทาง</span>
-            <Input
-              maxLength={4}
-              disabled={isReadOnly}
-              value={formRouteCode}
-              onChange={(e) => {
-                clearFieldError("route_code")
-                setFormRouteCode(e.target.value.toUpperCase())
-              }}
-              onBlur={() => {
-                if (!isReadOnly) onCodeFieldBlur("ROUTE", formRouteCode)
-              }}
-              onKeyDown={(e) => {
-                if ((e.key === "F2" || e.key === "F4") && !isReadOnly) {
-                  e.preventDefault()
-                  onOpenCodeLookup("ROUTE")
-                }
-              }}
-              className={cn(
-                "h-7 w-12 shrink-0 text-xs font-mono font-bold uppercase bg-white dark:bg-slate-800 disabled:opacity-100",
-                isReadOnly && LOCKED_CLS,
-                errorFields.has("route_code") && ERR_CLS
-              )}
-            />
-            <Input
-              disabled
-              value={routeNameDisplay}
-              className={cn("h-7 flex-1 min-w-0 text-xs disabled:opacity-100", LOCKED_CLS)}
-            />
-            {!isReadOnly && (
-              <>
-                <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => onOpenCodeLookup("ROUTE")} className={BTN_FIND}>
-                  <Search className="w-3 h-3" />
-                  ค้นหา
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setFormRouteCode("")
-                    onCodeFieldBlur("ROUTE", "")
-                  }}
-                  className={BTN_CLR}
-                >
-                  ล้าง
-                </button>
-              </>
-            )}
-          </div>
-
           <div className="md:col-span-2 flex items-center gap-1.5 min-w-0">
             <span className={LBL}>กำหนดส่ง</span>
             <div className="flex-1 min-w-0">
@@ -645,151 +567,55 @@ export function Arm110HeaderCard(props: Arm110HeaderCardProps) {
           </div>
 
           <div className="md:col-span-2 flex items-center gap-1.5 min-w-0">
-            <span className={LBL}>วันส่งถึง</span>
-            <div className="flex-1 min-w-0">
-              <AS400DatePicker
-                value={formEtaDate}
-                disabled={isReadOnly}
-                onChange={(v) => {
-                  clearFieldError("eta_date")
-                  setFormEtaDate(v)
-                }}
-                className={cn(
-                  "text-xs",
-                  isReadOnly && DATE_LOCKED_CLS,
-                  errorFields.has("eta_date") &&
-                    "[&_input]:!bg-rose-50 dark:[&_input]:!bg-rose-950/50 [&_input]:!border-rose-400 [&_input]:ring-1 [&_input]:ring-rose-300 [&_input]:text-rose-700"
-                )}
-              />
-            </div>
+            <span className={LBL}>สกุลเงิน</span>
+            <Input
+              readOnly
+              disabled={isReadOnly}
+              value={`${formCurrencyCode || "BHT"} - ${formExchangeRate || 1}`}
+              title={currencyNameDisplay || "บาท"}
+              onClick={() => {
+                if (!isReadOnly) onOpenCodeLookup("CURRENCY")
+              }}
+              className={cn(
+                "h-7 flex-1 min-w-0 text-xs font-mono font-semibold text-center disabled:opacity-100",
+                !isReadOnly && "cursor-pointer hover:border-emerald-500",
+                LOCKED_CLS
+              )}
+            />
           </div>
         </div>
 
-        {/* Row 5 (Inline): สกุลเงิน/อัตรา [ค้นหา][ล้าง] · % สูญเสีย · หมายเหตุ 1-3 */}
+        {/* Row 4 (Inline): หมายเหตุ 1-3 */}
         <div className="grid grid-cols-1 md:grid-cols-12 gap-2 items-center">
           <div className="md:col-span-4 flex items-center gap-1.5 min-w-0">
-            <span className={LBL}>สกุลเงิน</span>
+            <span className={LBL}>หมายเหตุ 1</span>
             <Input
-              maxLength={3}
+              maxLength={30}
               disabled={isReadOnly}
-              value={formCurrencyCode}
-              onChange={(e) => {
-                clearFieldError("currency_code")
-                setFormCurrencyCode(e.target.value.toUpperCase())
-              }}
-              onBlur={() => {
-                if (!isReadOnly) onCodeFieldBlur("CURRENCY", formCurrencyCode)
-              }}
-              onKeyDown={(e) => {
-                if ((e.key === "F2" || e.key === "F4") && !isReadOnly) {
-                  e.preventDefault()
-                  onOpenCodeLookup("CURRENCY")
-                }
-              }}
-              className={cn(
-                "h-7 w-12 shrink-0 text-xs font-mono font-bold uppercase bg-white dark:bg-slate-800 disabled:opacity-100",
-                isReadOnly && LOCKED_CLS,
-                errorFields.has("currency_code") && ERR_CLS
-              )}
-            />
-            <Input
-              type="number"
-              step="0.0001"
-              disabled={isReadOnly}
-              value={formExchangeRate}
-              onFocus={(e) => e.target.select()}
-              onChange={(e) => {
-                clearFieldError("exchange_rate")
-                setFormExchangeRate(parseFloat(e.target.value) || 0)
-              }}
-              onBlur={() => {
-                if (!formExchangeRate || formExchangeRate <= 0) setFormExchangeRate(1.0)
-              }}
-              className={cn(
-                "h-7 w-16 shrink-0 text-xs font-mono text-right bg-white dark:bg-slate-800 disabled:opacity-100",
-                isReadOnly && LOCKED_CLS,
-                errorFields.has("exchange_rate") && ERR_CLS
-              )}
-            />
-            <Input
-              disabled
-              value={currencyNameDisplay}
-              className={cn("h-7 flex-1 min-w-0 text-xs disabled:opacity-100", LOCKED_CLS)}
-            />
-            {!isReadOnly && (
-              <>
-                <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => onOpenCodeLookup("CURRENCY")} className={BTN_FIND}>
-                  <Search className="w-3 h-3" />
-                  ค้นหา
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setFormCurrencyCode("BHT")
-                    setFormExchangeRate(1.0)
-                    onCodeFieldBlur("CURRENCY", "BHT")
-                  }}
-                  className={BTN_CLR}
-                >
-                  ล้าง
-                </button>
-              </>
-            )}
-          </div>
-
-          <div className="md:col-span-2 flex items-center gap-1.5 min-w-0">
-            <span className={LBL}>% สูญเสีย</span>
-            <Input
-              type="number"
-              step="0.01"
-              min="0"
-              max="99.99"
-              disabled={isReadOnly}
-              value={formProductLostPct}
-              onFocus={(e) => e.target.select()}
-              onChange={(e) => {
-                clearFieldError("product_lost_pct")
-                setFormProductLostPct(parseFloat(e.target.value) || 0)
-              }}
-              className={cn(
-                "h-7 flex-1 min-w-0 text-xs font-mono text-right bg-white dark:bg-slate-800 disabled:opacity-100",
-                isReadOnly && LOCKED_CLS,
-                errorFields.has("product_lost_pct") && ERR_CLS
-              )}
+              value={formRemark1}
+              onChange={(e) => setFormRemark1(e.target.value)}
+              className={cn("h-7 flex-1 min-w-0 text-xs bg-white dark:bg-slate-800 disabled:opacity-100", isReadOnly && LOCKED_CLS)}
             />
           </div>
-
-          <div className="md:col-span-6 grid grid-cols-3 gap-1.5">
-            <div className="flex items-center gap-1 min-w-0">
-              <span className={LBL}>หมายเหตุ 1</span>
-              <Input
-                maxLength={30}
-                disabled={isReadOnly}
-                value={formRemark1}
-                onChange={(e) => setFormRemark1(e.target.value)}
-                className={cn("h-7 flex-1 min-w-0 text-xs bg-white dark:bg-slate-800 disabled:opacity-100", isReadOnly && LOCKED_CLS)}
-              />
-            </div>
-            <div className="flex items-center gap-1 min-w-0">
-              <span className={LBL}>2</span>
-              <Input
-                maxLength={30}
-                disabled={isReadOnly}
-                value={formRemark2}
-                onChange={(e) => setFormRemark2(e.target.value)}
-                className={cn("h-7 flex-1 min-w-0 text-xs bg-white dark:bg-slate-800 disabled:opacity-100", isReadOnly && LOCKED_CLS)}
-              />
-            </div>
-            <div className="flex items-center gap-1 min-w-0">
-              <span className={LBL}>3</span>
-              <Input
-                maxLength={30}
-                disabled={isReadOnly}
-                value={formRemark3}
-                onChange={(e) => setFormRemark3(e.target.value)}
-                className={cn("h-7 flex-1 min-w-0 text-xs bg-white dark:bg-slate-800 disabled:opacity-100", isReadOnly && LOCKED_CLS)}
-              />
-            </div>
+          <div className="md:col-span-4 flex items-center gap-1.5 min-w-0">
+            <span className={LBL}>หมายเหตุ 2</span>
+            <Input
+              maxLength={30}
+              disabled={isReadOnly}
+              value={formRemark2}
+              onChange={(e) => setFormRemark2(e.target.value)}
+              className={cn("h-7 flex-1 min-w-0 text-xs bg-white dark:bg-slate-800 disabled:opacity-100", isReadOnly && LOCKED_CLS)}
+            />
+          </div>
+          <div className="md:col-span-4 flex items-center gap-1.5 min-w-0">
+            <span className={LBL}>หมายเหตุ 3</span>
+            <Input
+              maxLength={30}
+              disabled={isReadOnly}
+              value={formRemark3}
+              onChange={(e) => setFormRemark3(e.target.value)}
+              className={cn("h-7 flex-1 min-w-0 text-xs bg-white dark:bg-slate-800 disabled:opacity-100", isReadOnly && LOCKED_CLS)}
+            />
           </div>
         </div>
 
