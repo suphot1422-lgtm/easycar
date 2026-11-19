@@ -1128,7 +1128,13 @@ export default function Arm110CustomerSalesOrderPage() {
         if (viewMode === "list") handleOpenNewOrder()
       } else if (e.key === "F3") {
         e.preventDefault()
-        handleExitProgram()
+        if (viewMode === "form") {
+          setViewMode("list")
+          setFormError(null)
+          setErrorFields(new Set())
+        } else {
+          handleExitProgram()
+        }
       } else if (e.key === "F5") {
         e.preventDefault()
         if (viewMode === "list") fetchOrders()
@@ -1942,7 +1948,11 @@ export default function Arm110CustomerSalesOrderPage() {
                 type="button"
                 variant="outline"
                 size="sm"
-                onClick={handleExitProgram}
+                onClick={() => {
+                  setViewMode("list")
+                  setFormError(null)
+                  setErrorFields(new Set())
+                }}
                 className="h-7 text-xs bg-slate-100 hover:bg-slate-200 border-slate-300"
               >
                 ออก (F3)
