@@ -234,8 +234,8 @@ export function Arm120DetailView({
       )}
 
       <div className="px-3 sm:px-4 pt-2 pb-1 shrink-0">
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg shadow-xs p-2.5 space-y-2 text-xs">
-          <div className="flex flex-wrap items-center justify-between gap-2 pb-1 border-b border-slate-200 dark:border-slate-800">
+        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg shadow-xs px-3.5 py-2.5 space-y-2 text-xs">
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-1.5 border-b border-slate-200 dark:border-slate-800">
             <div className="font-bold text-slate-800 dark:text-slate-200 flex items-center gap-2">
               <Building2 className="w-4 h-4 text-blue-600" />
               <span>1. ข้อมูลหัวเอกสารและเงื่อนไขการสั่งขาย</span>
@@ -272,147 +272,165 @@ export function Arm120DetailView({
             </div>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-6 gap-2">
-            <div className="flex flex-col gap-0.5">
-              <label className="font-medium text-slate-600">บริษัท / สาขา</label>
+          {/* Row 1 (Inline): บริษัท · สาขา · แผนก · งวด · เลขที่ · วันที่ */}
+          <div className="grid grid-cols-1 md:grid-cols-12 gap-x-4 gap-y-2 items-center">
+            <div className="md:col-span-3 flex items-center gap-2 min-w-0">
+              <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">บริษัท</span>
               <Input
                 disabled
-                value={`${cmp} / ${hdr.BRNOM1 || "00"}${hdr.branch_name ? ` (${hdr.branch_name})` : ""}`}
-                className="h-7 text-xs font-mono bg-slate-50 dark:bg-slate-800/80 font-medium text-slate-900 dark:text-slate-100 disabled:opacity-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                value={hdr.company_name ? `${cmp} — ${hdr.company_name}` : cmp}
+                className="h-7 flex-1 min-w-0 text-xs bg-slate-50 dark:bg-slate-800/80 font-medium text-slate-900 dark:text-slate-100 disabled:opacity-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
               />
             </div>
-            <div className="flex flex-col gap-0.5">
-              <label className="font-medium text-slate-600">ประเภทบัญชี</label>
+            <div className="md:col-span-2 flex items-center gap-2 min-w-0">
+              <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">สาขา</span>
               <Input
                 disabled
-                value={`${cmp}-${dep} · ${atName}`}
-                className="h-7 text-xs bg-slate-50 dark:bg-slate-800/80 font-medium text-slate-900 dark:text-slate-100 disabled:opacity-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                value={`${hdr.BRNOM1 || "00"}${hdr.branch_name ? ` — ${hdr.branch_name}` : ""}`}
+                className="h-7 flex-1 min-w-0 text-xs bg-slate-50 dark:bg-slate-800/80 font-medium text-slate-900 dark:text-slate-100 disabled:opacity-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
               />
             </div>
-            <div className="flex flex-col gap-0.5">
-              <label className="font-medium text-slate-600">เลขที่ใบสั่งขาย</label>
+            <div className="md:col-span-2 flex items-center gap-2 min-w-0">
+              <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">แผนก</span>
+              <Input
+                disabled
+                value={`${dep}${hdr.department_name ? ` — ${hdr.department_name}` : atName ? ` — ${atName}` : ""}`}
+                className="h-7 flex-1 min-w-0 text-xs bg-slate-50 dark:bg-slate-800/80 font-medium text-slate-900 dark:text-slate-100 disabled:opacity-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+              />
+            </div>
+            <div className="md:col-span-1 flex items-center gap-2 min-w-0">
+              <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">งวด</span>
+              <Input
+                disabled
+                value={hdr.txn_month || "-"}
+                className="h-7 flex-1 min-w-0 px-1.5 text-xs font-mono font-semibold text-center bg-slate-50 dark:bg-slate-800/80 text-slate-900 dark:text-slate-100 disabled:opacity-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+              />
+            </div>
+            <div className="md:col-span-2 flex items-center gap-2 min-w-0">
+              <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">เลขที่</span>
               <Input
                 disabled
                 value={formatOrderNo6(hdr.ORDOM1)}
-                className="h-7 text-xs font-mono font-bold text-slate-900 dark:text-slate-100 bg-slate-50 dark:bg-slate-800/80 disabled:opacity-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                className="h-7 flex-1 min-w-0 text-xs font-mono font-bold text-slate-900 dark:text-slate-100 bg-slate-50 dark:bg-slate-800/80 disabled:opacity-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
               />
             </div>
-            <div className="flex flex-col gap-0.5">
-              <label className="font-medium text-slate-600">วันที่สั่งซื้อ</label>
+            <div className="md:col-span-2 flex items-center gap-2 min-w-0">
+              <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">วันที่</span>
               <Input
                 disabled
                 value={hdr.order_date_formatted || "-"}
-                className="h-7 text-xs font-mono font-medium bg-slate-50 dark:bg-slate-800/80 text-slate-900 dark:text-slate-100 disabled:opacity-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
-              />
-            </div>
-            <div className="flex flex-col gap-0.5">
-              <label className="font-medium text-slate-600">การชำระเงิน / เครดิต</label>
-              <Input
-                disabled
-                value={formatPaymentTypeLabel(hdr.PTYOM1, hdr.CRTOM1)}
-                className="h-7 text-xs font-medium bg-slate-50 dark:bg-slate-800/80 text-slate-900 dark:text-slate-100 disabled:opacity-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
-              />
-            </div>
-            <div className="flex flex-col gap-0.5">
-              <label className="font-medium text-slate-600">พนักงานขาย</label>
-              <Input
-                disabled
-                value={salesmanName ? `${salesmanCode} — ${salesmanName}` : salesmanCode || "-"}
-                className="h-7 text-xs font-medium bg-slate-50 dark:bg-slate-800/80 text-slate-900 dark:text-slate-100 disabled:opacity-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                className="h-7 flex-1 min-w-0 text-xs font-mono font-medium bg-slate-50 dark:bg-slate-800/80 text-slate-900 dark:text-slate-100 disabled:opacity-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
               />
             </div>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-6 gap-2">
-            <div className="md:col-span-2 flex flex-col gap-0.5">
-              <label className="font-medium text-slate-600">ลูกค้า / ผู้ซื้อ</label>
-              <div className="flex gap-1.5">
-                <Input
-                  disabled
-                  value={formatCustomerCodeWithHyphen(hdr.CNOOM1)}
-                  className="h-7 w-24 text-xs font-mono font-medium text-slate-900 dark:text-slate-100 bg-slate-50 dark:bg-slate-800/80 disabled:opacity-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
-                />
-                <Input
-                  disabled
-                  value={hdr.customer_name || "-"}
-                  title={`${hdr.customer_address1 || ""} ${hdr.customer_address2 || ""}`.trim()}
-                  className="h-7 flex-1 text-xs font-medium text-slate-900 dark:text-slate-100 bg-slate-50 dark:bg-slate-800/80 disabled:opacity-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
-                />
-              </div>
-            </div>
-            <div className="flex flex-col gap-0.5">
-              <label className="font-medium text-slate-600">เลขตัวถัง / รุ่น</label>
+          {/* Row 2 (Inline): ลูกค้า · ชำระเงิน · เครดิต */}
+          <div className="grid grid-cols-1 md:grid-cols-12 gap-x-4 gap-y-2 items-center">
+            <div className="md:col-span-8 flex items-center gap-2 min-w-0">
+              <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">ลูกค้า</span>
               <Input
                 disabled
                 value={
-                  [
-                    String(hdr.SEROM1 || "").trim(),
-                    String(hdr.STYOM1 || "").trim(),
-                    String(hdr.job_description || "").trim(),
-                  ]
-                    .filter(Boolean)
-                    .join(" · ") || "-"
+                  hdr.customer_name
+                    ? `${formatCustomerCodeWithHyphen(hdr.CNOOM1)} - ${hdr.customer_name}`
+                    : formatCustomerCodeWithHyphen(hdr.CNOOM1) || "-"
                 }
-                className="h-7 text-xs font-medium bg-slate-50 dark:bg-slate-800/80 text-slate-900 dark:text-slate-100 disabled:opacity-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                title={`${hdr.customer_address1 || ""} ${hdr.customer_address2 || ""}`.trim()}
+                className="h-7 flex-1 min-w-0 text-xs font-medium text-slate-900 dark:text-slate-100 bg-slate-50 dark:bg-slate-800/80 disabled:opacity-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
               />
             </div>
-            <div className="flex flex-col gap-0.5">
-              <label className="font-medium text-slate-600">วิธีส่ง / เส้นทาง</label>
+            <div className="md:col-span-2 flex items-center gap-2 min-w-0">
+              <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">ชำระเงิน</span>
               <Input
                 disabled
-                value={`${formatShipMethodLabel(hdr.SPROM1)} / ${routeName ? `${routeCode}-${routeName}` : routeCode || "-"}`}
-                className="h-7 text-xs font-medium bg-slate-50 dark:bg-slate-800/80 text-slate-900 dark:text-slate-100 disabled:opacity-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                value={hdr.PTYOM1 === "S" ? "เงินสด" : "เงินเชื่อ"}
+                className="h-7 flex-1 min-w-0 text-xs font-medium bg-slate-50 dark:bg-slate-800/80 text-slate-900 dark:text-slate-100 disabled:opacity-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
               />
             </div>
-            <div className="flex flex-col gap-0.5">
-              <label className="font-medium text-slate-600">กำหนดส่ง / ถึงปลายทาง</label>
+            <div className="md:col-span-2 flex items-center gap-2 min-w-0">
+              <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">เครดิต</span>
               <Input
                 disabled
-                value={`${hdr.etd_date_formatted || "-"} / ${hdr.eta_date_formatted || "-"}`}
-                className="h-7 text-xs font-mono font-medium bg-slate-50 dark:bg-slate-800/80 text-slate-900 dark:text-slate-100 disabled:opacity-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
-              />
-            </div>
-            <div className="flex flex-col gap-0.5">
-              <label className="font-medium text-slate-600">คลัง / สกุลเงิน / สูญเสีย</label>
-              <Input
-                disabled
-                value={`${whsCode}${whsName ? ` ${whsName}` : ""} · ${hdr.currency_name || "บาท"} (${Number(hdr.CYROM1 || 1).toFixed(2)}) · สูญเสีย ${Number(hdr.LSTOM1 || 0).toFixed(2)}%`}
-                className="h-7 text-xs font-medium bg-slate-50 dark:bg-slate-800/80 text-slate-900 dark:text-slate-100 disabled:opacity-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                value={hdr.PTYOM1 === "S" ? "0" : String(hdr.CRTOM1 ?? 30)}
+                className="h-7 flex-1 min-w-0 px-1.5 text-xs font-mono text-right font-medium bg-slate-50 dark:bg-slate-800/80 text-slate-900 dark:text-slate-100 disabled:opacity-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
               />
             </div>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-2">
-            <div className="flex flex-col gap-0.5">
-              <label className="font-medium text-slate-600">ประเภทภาษี / เลขตัวอย่างแบบ</label>
+          {/* Row 3 (Inline): พนักงานขาย · คลังสินค้า · ภาษี · กำหนดส่ง · สกุลเงิน · อัตราแลกเปลี่ยน */}
+          <div className="grid grid-cols-1 md:grid-cols-12 gap-x-4 gap-y-2 items-center">
+            <div className="md:col-span-3 flex items-center gap-2 min-w-0">
+              <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">พนักงานขาย</span>
               <Input
                 disabled
-                value={`${formatVatModeLabel(vatFlag, vatPct)}${Number(hdr.RSPOT1 || 0) > 0 ? ` · แบบ #${formatOrderNo6(hdr.RSPOT1)}` : ""}`}
-                className="h-7 text-xs font-medium bg-slate-50 dark:bg-slate-800/80 text-slate-900 dark:text-slate-100 disabled:opacity-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                value={salesmanName ? `${salesmanCode} - ${salesmanName}` : salesmanCode || "-"}
+                className="h-7 flex-1 min-w-0 text-xs font-medium bg-slate-50 dark:bg-slate-800/80 text-slate-900 dark:text-slate-100 disabled:opacity-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
               />
             </div>
-            <div className="flex flex-col gap-0.5">
-              <label className="font-medium text-slate-600">หมายเหตุ 1</label>
+            <div className="md:col-span-2 flex items-center gap-2 min-w-0">
+              <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">คลังสินค้า</span>
               <Input
                 disabled
-                value={String(hdr.RE1OM1 || "").trim() || "-"}
-                className="h-7 text-xs font-medium bg-slate-50 dark:bg-slate-800/80 text-slate-900 dark:text-slate-100 disabled:opacity-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                value={`${whsCode}${whsName ? ` — ${whsName}` : ""}` || "-"}
+                className="h-7 flex-1 min-w-0 text-xs font-medium bg-slate-50 dark:bg-slate-800/80 text-slate-900 dark:text-slate-100 disabled:opacity-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
               />
             </div>
-            <div className="flex flex-col gap-0.5">
-              <label className="font-medium text-slate-600">หมายเหตุ 2</label>
+            <div className="md:col-span-2 flex items-center gap-2 min-w-0">
+              <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">ภาษี</span>
               <Input
                 disabled
-                value={String(hdr.RE2OM1 || "").trim() || "-"}
-                className="h-7 text-xs font-medium bg-slate-50 dark:bg-slate-800/80 text-slate-900 dark:text-slate-100 disabled:opacity-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                value={formatVatModeLabel(vatFlag, vatPct)}
+                className="h-7 flex-1 min-w-0 text-xs font-medium bg-slate-50 dark:bg-slate-800/80 text-slate-900 dark:text-slate-100 disabled:opacity-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
               />
             </div>
-            <div className="flex flex-col gap-0.5">
-              <label className="font-medium text-slate-600">หมายเหตุ 3</label>
+            <div className="md:col-span-2 flex items-center gap-2 min-w-0">
+              <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">กำหนดส่ง</span>
               <Input
                 disabled
-                value={String(hdr.RE3OM1 || "").trim() || "-"}
-                className="h-7 text-xs font-medium bg-slate-50 dark:bg-slate-800/80 text-slate-900 dark:text-slate-100 disabled:opacity-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                value={hdr.etd_date_formatted || "-"}
+                className="h-7 flex-1 min-w-0 text-xs font-mono font-medium bg-slate-50 dark:bg-slate-800/80 text-slate-900 dark:text-slate-100 disabled:opacity-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+              />
+            </div>
+            <div className="md:col-span-3 flex items-center gap-2 min-w-0">
+              <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">สกุลเงิน</span>
+              <Input
+                disabled
+                value={`${hdr.CYTOM1 || "BHT"} - ${hdr.currency_name || "บาท"}`}
+                className="h-7 flex-1 min-w-[85px] text-xs font-medium bg-slate-50 dark:bg-slate-800/80 text-slate-900 dark:text-slate-100 disabled:opacity-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+              />
+              <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap ml-2">อัตราแลกเปลี่ยน</span>
+              <Input
+                disabled
+                value={Number(hdr.CYROM1 || 1).toFixed(2)}
+                className="h-7 w-16 shrink-0 px-1.5 text-xs font-mono font-semibold text-right bg-slate-50 dark:bg-slate-800/80 text-slate-900 dark:text-slate-100 disabled:opacity-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+              />
+            </div>
+          </div>
+
+          {/* Row 4 (Inline): หมายเหตุ 1-3 */}
+          <div className="grid grid-cols-1 md:grid-cols-12 gap-x-4 gap-y-2 items-center">
+            <div className="md:col-span-4 flex items-center gap-2 min-w-0">
+              <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">หมายเหตุ 1</span>
+              <Input
+                disabled
+                value={String(hdr.RE1OM1 || "").trim()}
+                className="h-7 flex-1 min-w-0 text-xs font-medium bg-slate-50 dark:bg-slate-800/80 text-slate-900 dark:text-slate-100 disabled:opacity-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+              />
+            </div>
+            <div className="md:col-span-4 flex items-center gap-2 min-w-0">
+              <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">หมายเหตุ 2</span>
+              <Input
+                disabled
+                value={String(hdr.RE2OM1 || "").trim()}
+                className="h-7 flex-1 min-w-0 text-xs font-medium bg-slate-50 dark:bg-slate-800/80 text-slate-900 dark:text-slate-100 disabled:opacity-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+              />
+            </div>
+            <div className="md:col-span-4 flex items-center gap-2 min-w-0">
+              <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">หมายเหตุ 3</span>
+              <Input
+                disabled
+                value={String(hdr.RE3OM1 || "").trim()}
+                className="h-7 flex-1 min-w-0 text-xs font-medium bg-slate-50 dark:bg-slate-800/80 text-slate-900 dark:text-slate-100 disabled:opacity-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
               />
             </div>
           </div>
