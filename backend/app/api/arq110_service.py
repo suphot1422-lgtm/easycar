@@ -1449,3 +1449,91 @@ def query_arq110_styles(db: Session, search: str = "") -> Dict[str, Any]:
     ).mappings().all()
 
     return {"total": len(rows), "items": [dict(r) for r in rows]}
+
+
+def query_arq110_documents(
+    db: Session,
+    company_code: str = "99",
+    branch_code: str = "ALL",
+    customer_code: str = "",
+    search: str = "",
+) -> Dict[str, Any]:
+    """ค้นหาเลขที่เอกสารตั้งหนี้ / เช็ค (BIKAM1) และใบสั่งขาย (BIKOM1) สำหรับปุ่มค้นหาช่องเลขที่เอกสาร"""
+    name_map = _build_customer_name_map(db)
+    dc_map = _get_doc_code_map(db)
+    q = (search or "").strip().upper()
+    cno_f = (customer_code or "").strip().upper().replace("-", "")
+
+    m1_conds = ["1=1"]
+    o1_conds = ["1=1"]
+    params: Dict[str, Any] = {}
+    if company_code and company_code.upper() != "ALL":
+        m1_conds.append('TRIM("CMPAM1") = :cmp')
+        o1_conds.append('TRIM("CMPOM1") = :cmp')
+        params["cmp"] = company_code.strip()[:2]
+    if branch_code and branch_code.upper() != "ALL":
+        m1_conds.append('TRIM("BRNAM1") = :brn')
+        o1_conds.append('TRIM("BRNOM1") = :brn')
+        params["brn"] = branch_code.strip()[:2]
+    if cno_f:
+        m1_conds.append('TRIM("CNOAM1") = :cno')
+        o1_conds.append('TRIM("CNOOM1") = :cno')
+        params["cno"] = cno_f
+    if q:
+        m1_conds.append('(UPPER(TRIM("DNOAM1")) LIKE :q OR UPPER(TRIM(COALESCE("NTEAM1", \'\'))) LIKE :q OR UPPER(TRIM("CNOAM1")) LIKE :q)')
+        o1_conds.append('(CAST("ORDOM1" AS TEXT) LIKE :q OR UPPER(TRIM(COALESCE("SEROM1", \'\'))) LIKE :q OR UPPER(TRIM("CNOOM1")) LIKE :q)')
+        params["q"] = f"%{q}%"
+
+    am1_rows = db.execute(
+        text(f"""
+            SELECT TRIM("DCDAM1") AS dcd, TRIM("DNOAM1") AS dno, "IDTAM1" AS dt,
+                   TRIM("CNOAM1") AS cno, COALESCE("AMTAM1", 0) AS amt,
+                   COALESCE("BALAM1", 0) AS bal, TRIM(COALESCE("NTEAM1", '')) AS chq,
+                   TRIM(COALESCE("STSAM1", 'A')) AS sts
+            FROM iszdta."BIKAM1"
+            WHERE {' AND '.join(m1_conds)}
+            ORDER BY "IDTAM1" DESC, TRIM("DNOAM1") DESC
+            LIMIT 80
+        """),
+        params,
+    ).mappings().all()
+
+    om1_rows = db.execute(
+        text(f"""
+            SELECT '101' AS dcd, LPAD(CAST("ORDOM1" AS TEXT), 6, '0') AS dno, "ODTOM1" AS dt,
+                   TRIM("CNOOM1") AS cno, COALESCE("NATOM1", "SATOM1", 0) AS amt,
+                   0 AS bal, TRIM(COALESCE("SEROM1", '')) AS ser,
+                   TRIM(COALESCE("STSOM1", 'A')) AS sts
+            FROM iszdta."BIKOM1"
+            WHERE {' AND '.join(o1_conds)}
+            ORDER BY "ODTOM1" DESC, "ORDOM1" DESC
+            LIMIT 40
+        """),
+        params,
+    ).mappings().all()
+
+    items: List[Dict[str, Any]] = []
+    seen = set()
+    for r in list(am1_rows) + list(om1_rows):
+        key = (r["dcd"], r["dno"], r["cno"])
+        if key in seen:
+            continue
+        seen.add(key)
+        cno = r["cno"]
+        dc = dc_map.get(r["dcd"], {"abb": r["dcd"], "name": r["dcd"]})
+        items.append({
+            "doc_code": r["dcd"],
+            "doc_code_abb": dc["abb"],
+            "doc_code_name": "ใบสั่งขาย" if r["dcd"] == "101" else dc["name"],
+            "doc_no": r["dno"],
+            "doc_date": _fmt_dmy(r["dt"]),
+            "customer_code": cno,
+            "customer_code_fmt": _fmt_cust_code(cno),
+            "customer_name": (name_map.get(cno) or {}).get("customer_name") or cno,
+            "amount": _r2(r["amt"]),
+            "balance_amount": _r2(r["bal"]),
+            "ref_info": r.get("chq") or r.get("ser") or "",
+            "status": r["sts"],
+        })
+
+    return {"total": len(items), "items": items[:100]}

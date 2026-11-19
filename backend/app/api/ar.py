@@ -21,6 +21,7 @@ from app.api.arq110_service import (
     query_arq110_aging,
     query_arq110_cheques,
     query_arq110_styles,
+    query_arq110_documents,
 )
 
 router = APIRouter()
@@ -1681,3 +1682,14 @@ def arq110_cheques(
 @router.get("/arq110/styles")
 def arq110_styles(search: str = Query(""), db: Session = Depends(get_db)):
     return query_arq110_styles(db, search)
+
+
+@router.get("/arq110/documents")
+def arq110_documents(
+    company_code: str = Query("99"),
+    branch_code: str = Query("ALL"),
+    customer_code: str = Query(""),
+    search: str = Query(""),
+    db: Session = Depends(get_db),
+):
+    return query_arq110_documents(db, company_code, branch_code, customer_code, search)

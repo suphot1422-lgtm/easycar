@@ -20,6 +20,7 @@ interface Props {
   onSearch: () => void
   onOpenCustomerModal: () => void
   onOpenFrameModal: () => void
+  onOpenDocModal: () => void
   onShowAllDates: () => void
   onResetCurrentMonth: () => void
   formError: string | null
@@ -34,6 +35,7 @@ export function Arq110CriteriaBar({
   onSearch,
   onOpenCustomerModal,
   onOpenFrameModal,
+  onOpenDocModal,
   onShowAllDates,
   onResetCurrentMonth,
   formError,
@@ -195,8 +197,14 @@ export function Arq110CriteriaBar({
                 activeTab === "F1" ? onChange({ keyword: e.target.value }) : onChange({ docNo: e.target.value })
               }
               onKeyDown={handleEnter}
-              className={`${inputCls} flex-1 min-w-0`}
+              className={`${inputBaseCls} flex-1 min-w-0 font-mono`}
             />
+            {activeTab !== "F1" && (
+              <button type="button" onClick={onOpenDocModal} className={btnSearchCls}>
+                <Search className="w-3 h-3" />
+                ค้นหา
+              </button>
+            )}
             <button
               type="button"
               onClick={() => onChange(activeTab === "F1" ? { keyword: "" } : { docNo: "" })}
@@ -208,7 +216,7 @@ export function Arq110CriteriaBar({
         </div>
       </div>
 
-      {/* Row 3: Date Range / As-Of & Period Days (F9) / Contextual Status / Run Query */}
+      {/* Row 3: Date Range / As-Of Date / Period Days / Contextual Status / Run Query */}
       <div className="grid grid-cols-12 gap-2 items-end">
         <div className="col-span-5">
           <label className={labelCls}>ช่วงระหว่างวันที่เอกสาร</label>
@@ -262,36 +270,38 @@ export function Arq110CriteriaBar({
           </div>
         </div>
 
-        <div className="col-span-3">
-          <label className={labelCls}>วันที่ตั้งต้น / งวดอายุหนี้ (วัน)</label>
-          <div className="flex items-center gap-1">
-            <div className="relative flex-1 min-w-0">
-              <input
-                type="text"
-                value={filters.asOfDate}
-                onChange={(e) => onChange({ asOfDate: e.target.value })}
-                onKeyDown={handleEnter}
-                className={`${inputCls} pr-6 font-mono`}
-              />
-              <input
-                type="date"
-                value={toIsoFromDmy(filters.asOfDate)}
-                onChange={(e) => onChange({ asOfDate: toDmyFromIso(e.target.value) })}
-                className="absolute right-0 top-0 h-7 w-6 opacity-0 cursor-pointer"
-                tabIndex={-1}
-              />
-              <Calendar className="w-3.5 h-3.5 text-slate-400 pointer-events-none absolute right-1.5 top-1.5" />
-            </div>
+        <div className="col-span-2">
+          <label className={labelCls}>วันที่ตั้งต้น (อายุหนี้)</label>
+          <div className="relative w-full">
             <input
-              type="number"
-              min={1}
-              max={365}
-              value={filters.periodDays}
-              onChange={(e) => onChange({ periodDays: Math.max(1, parseInt(e.target.value || "30", 10) || 30) })}
+              type="text"
+              value={filters.asOfDate}
+              onChange={(e) => onChange({ asOfDate: e.target.value })}
               onKeyDown={handleEnter}
-              className={`${inputBaseCls} w-16 text-right font-mono shrink-0`}
+              className={`${inputCls} pr-6 font-mono`}
             />
+            <input
+              type="date"
+              value={toIsoFromDmy(filters.asOfDate)}
+              onChange={(e) => onChange({ asOfDate: toDmyFromIso(e.target.value) })}
+              className="absolute right-0 top-0 h-7 w-6 opacity-0 cursor-pointer"
+              tabIndex={-1}
+            />
+            <Calendar className="w-3.5 h-3.5 text-slate-400 pointer-events-none absolute right-1.5 top-1.5" />
           </div>
+        </div>
+
+        <div className="col-span-1">
+          <label className={labelCls}>งวด (วัน)</label>
+          <input
+            type="number"
+            min={1}
+            max={365}
+            value={filters.periodDays}
+            onChange={(e) => onChange({ periodDays: Math.max(1, parseInt(e.target.value || "30", 10) || 30) })}
+            onKeyDown={handleEnter}
+            className={`${inputCls} text-right font-mono`}
+          />
         </div>
 
         <div className="col-span-2">

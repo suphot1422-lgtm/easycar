@@ -13,7 +13,7 @@ import {
 } from "lucide-react"
 import { Arq110CriteriaBar } from "./Arq110CriteriaBar"
 import { Arq110DetailViews } from "./Arq110DetailViews"
-import { Arq110CustomerModal, Arq110FrameModal, Arq110PrintModal } from "./Arq110Modals"
+import { Arq110CustomerModal, Arq110DocumentModal, Arq110FrameModal, Arq110PrintModal } from "./Arq110Modals"
 import { Arq110Tables } from "./Arq110Tables"
 import { buildArq110ExportData, downloadCsv } from "./exportHelpers"
 import {
@@ -89,6 +89,7 @@ export default function Arq110Page() {
 
   const [customerModalOpen, setCustomerModalOpen] = useState(false)
   const [frameModalOpen, setFrameModalOpen] = useState(false)
+  const [docModalOpen, setDocModalOpen] = useState(false)
   const [printModalOpen, setPrintModalOpen] = useState(false)
 
   const filtersRef = useRef(filters)
@@ -531,6 +532,7 @@ export default function Arq110Page() {
         }}
         onOpenCustomerModal={() => setCustomerModalOpen(true)}
         onOpenFrameModal={() => setFrameModalOpen(true)}
+        onOpenDocModal={() => setDocModalOpen(true)}
         onShowAllDates={() => {
           const next = { ...filtersRef.current, dateFrom: "", dateTo: "" }
           setFilters(next)
@@ -634,6 +636,23 @@ export default function Arq110Page() {
         onClose={() => setFrameModalOpen(false)}
         onSelect={(frameNo) => {
           const next = { ...filtersRef.current, frameNo }
+          setFilters(next)
+          if (activeTab) fetchTabData(activeTab, next, 1)
+        }}
+      />
+      <Arq110DocumentModal
+        open={docModalOpen}
+        companyCode={filters.companyCode}
+        branchCode={filters.branchCode}
+        customerCode={filters.customerCode}
+        onClose={() => setDocModalOpen(false)}
+        onSelect={(docNo, customerCode, customerName) => {
+          const next = {
+            ...filtersRef.current,
+            docNo,
+            customerCode: filtersRef.current.customerCode || customerCode,
+            customerName: filtersRef.current.customerName || customerName,
+          }
           setFilters(next)
           if (activeTab) fetchTabData(activeTab, next, 1)
         }}

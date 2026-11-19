@@ -311,3 +311,148 @@ export function Arq110PrintModal({
     </div>
   )
 }
+
+
+export interface Arq110DocOption {
+  doc_code: string
+  doc_code_abb: string
+  doc_code_name: string
+  doc_no: string
+  doc_date: string
+  customer_code: string
+  customer_code_fmt: string
+  customer_name: string
+  amount: number
+  balance_amount: number
+  ref_info: string
+  status: string
+}
+
+interface DocumentModalProps {
+  open: boolean
+  companyCode: string
+  branchCode: string
+  customerCode: string
+  onClose: () => void
+  onSelect: (docNo: string, customerCode: string, customerName: string) => void
+}
+
+export function Arq110DocumentModal({
+  open,
+  companyCode,
+  branchCode,
+  customerCode,
+  onClose,
+  onSelect,
+}: DocumentModalProps) {
+  const [q, setQ] = useState("")
+  const [rows, setRows] = useState<Arq110DocOption[]>([])
+  const [loading, setLoading] = useState(false)
+
+  useEffect(() => {
+    if (!open) return
+    let active = true
+    const timer = setTimeout(async () => {
+      setLoading(true)
+      try {
+        const sp = new URLSearchParams({
+          company_code: companyCode,
+          branch_code: branchCode,
+          customer_code: customerCode,
+          search: q,
+        })
+        const res = await fetch(`${getArApiBase()}/ar/arq110/documents?${sp}`)
+        const data = await res.json()
+        if (active) setRows(data.items || [])
+      } catch {
+        if (active) setRows([])
+      } finally {
+        if (active) setLoading(false)
+      }
+    }, 150)
+    return () => {
+      active = false
+      clearTimeout(timer)
+    }
+  }, [open, q, companyCode, branchCode, customerCode])
+
+  if (!open) return null
+  return (
+    <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+      <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-700 w-full max-w-4xl max-h-[82vh] flex flex-col shadow-2xl overflow-hidden">
+        <div className="px-4 py-2.5 bg-slate-900 text-white flex items-center justify-between">
+          <span className="text-sm font-bold">ค้นหาเลขที่เอกสาร / ใบสั่งขาย / เช็ค</span>
+          <button type="button" onClick={onClose} className="text-slate-300 hover:text-white">
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+        <div className="p-3 border-b border-slate-200 dark:border-slate-800 flex items-center gap-2">
+          <Search className="w-4 h-4 text-slate-400 shrink-0" />
+          <input
+            type="text"
+            autoFocus
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            className="h-8 flex-1 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 text-xs focus:outline-none focus:ring-1 focus:ring-emerald-500"
+          />
+          <span className="text-xs text-slate-500 shrink-0">{rows.length} รายการ</span>
+        </div>
+        <div className="flex-1 overflow-auto">
+          <table className="w-full border-collapse text-xs">
+            <thead className="sticky top-0 bg-slate-100 dark:bg-slate-800">
+              <tr>
+                <th className="px-3 py-2 text-left font-bold">ประเภท</th>
+                <th className="px-3 py-2 text-left font-bold">เลขที่เอกสาร</th>
+                <th className="px-3 py-2 text-left font-bold">วันที่</th>
+                <th className="px-3 py-2 text-left font-bold">ลูกหนี้</th>
+                <th className="px-3 py-2 text-left font-bold">เช็ค / ตัวถัง</th>
+                <th className="px-3 py-2 text-right font-bold">จำนวนเงิน</th>
+                <th className="px-3 py-2 text-center font-bold">เลือก</th>
+              </tr>
+            </thead>
+            <tbody>
+              {loading ? (
+                <tr><td colSpan={7} className="py-8 text-center text-slate-400">กำลังโหลดข้อมูล...</td></tr>
+              ) : rows.length === 0 ? (
+                <tr><td colSpan={7} className="py-8 text-center text-slate-400">ไม่พบเอกสารตามเงื่อนไขที่ระบุ</td></tr>
+              ) : (
+                rows.map((r, idx) => (
+                  <tr
+                    key={`${r.doc_code}-${r.doc_no}-${r.customer_code}-${idx}`}
+                    onDoubleClick={() => {
+                      onSelect(r.doc_no, r.customer_code, r.customer_name)
+                      onClose()
+                    }}
+                    className="border-b border-slate-100 dark:border-slate-800 hover:bg-blue-50/70 dark:hover:bg-slate-800 cursor-pointer"
+                  >
+                    <td className="px-3 py-1.5 text-slate-700">{r.doc_code_name}</td>
+                    <td className="px-3 py-1.5 font-mono font-semibold text-blue-700">{r.doc_no}</td>
+                    <td className="px-3 py-1.5 font-mono">{r.doc_date}</td>
+                    <td className="px-3 py-1.5 max-w-[220px] truncate">
+                      <span className="font-mono text-slate-500 mr-1">{r.customer_code_fmt}</span>
+                      {r.customer_name}
+                    </td>
+                    <td className="px-3 py-1.5 font-mono text-slate-600">{r.ref_info || "-"}</td>
+                    <td className="px-3 py-1.5 text-right font-mono">{fmtMoney(r.amount)}</td>
+                    <td className="px-3 py-1.5 text-center">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onSelect(r.doc_no, r.customer_code, r.customer_name)
+                          onClose()
+                        }}
+                        className="px-2.5 py-0.5 rounded bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-semibold"
+                      >
+                        เลือก
+                      </button>
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  )
+}
