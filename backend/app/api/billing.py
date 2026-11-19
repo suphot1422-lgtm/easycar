@@ -595,6 +595,8 @@ class CreateOrderItemRequest(BaseModel):
     unit_price: float = 0.0
     discount_pct: float = 0.0
     color_code: Optional[str] = None
+    chassis_no: Optional[str] = None
+    engine_no: Optional[str] = None
     qty2: Optional[float] = 0.0
     price2: Optional[float] = 0.0
     note: Optional[str] = None
@@ -1402,6 +1404,8 @@ def get_sales_order_details(
             COALESCE(p."CVTPM1", 0) AS cvt_qty,
             COALESCE(NULLIF(TRIM(o."COLOM1"), ''), TRIM(ot."COLOT1"), '') AS color_code,
             TRIM(COALESCE(ic."TNMCDE", '')) AS color_name,
+            COALESCE(NULLIF(TRIM(o."SEROM1"), ''), TRIM(ot."SEROT1"), '') AS chassis_no,
+            COALESCE(NULLIF(TRIM(o."STYOM1"), ''), TRIM(ot."STYOT1"), '') AS engine_no,
             COALESCE(o."QO1OM1", ot."QO1OT1", 0) AS order_qty,
             COALESCE(o."QO2OM1", ot."QO2OT1", 0) AS qty2,
             COALESCE(o."QP1OM1", ot."QP1OT1", 0) AS prod_qty1,

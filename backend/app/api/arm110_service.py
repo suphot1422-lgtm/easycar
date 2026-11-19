@@ -476,6 +476,8 @@ def normalize_arm110_item(
         "sts": sts,
         "prd": prd,
         "col": col,
+        "ser": None if getattr(item, "chassis_no", None) is None else str(getattr(item, "chassis_no")).strip().upper()[:20],
+        "sty": None if getattr(item, "engine_no", None) is None else str(getattr(item, "engine_no")).strip().upper()[:20],
         "whs": whs,
         "qo1": qo1,
         "qo2": qo2,
@@ -760,7 +762,7 @@ def create_arm110_order(
             "odt": odt, "dep": dep, "cno": cno,
             "reg": geo["reg"], "are": geo["are"], "sub": geo["sub"], "amp": geo["amp"], "ctp": final_ctp,
             "rdc": rdc_val, "rsp": rsp_val,
-            "pty": pty, "crt": crt_val, "dtl": final_dtl, "ser": ser, "sty": sty,
+            "pty": pty, "crt": crt_val, "dtl": final_dtl, "ser": ni["ser"] if ni["ser"] is not None else ser, "sty": ni["sty"] if ni["sty"] is not None else sty,
             "sto": sto_in, "srg": geo["reg"], "sar": geo["are"], "ssb": geo["sub"], "sap": geo["sap"],
             "spr": spr, "cyt": cyt, "cyr": cyr, "whs": ni["whs"], "psh": psh,
             "re1": re1, "re2": re2, "re3": re3,
@@ -1043,6 +1045,8 @@ def update_arm110_order(
     for in_seq, ni in norm_editable:
         row_p = {
             **common_hdr,
+            "ser": ni["ser"] if ni["ser"] is not None else ser,
+            "sty": ni["sty"] if ni["sty"] is not None else sty,
             "sts": ni["sts"], "whs": ni["whs"], "prc": ni["prc"],
             "prd": ni["prd"], "col": ni["col"],
             "qo1": ni["qo1"], "qo2": ni["qo2"], "qp1": ni["qp1"], "qp2": ni["qp2"],
