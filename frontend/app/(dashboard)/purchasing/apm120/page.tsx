@@ -754,9 +754,9 @@ export default function APM120Page() {
                   onChange={(e) => { setFilterStatus(e.target.value); setPage(1); }}
                   className="flex-1 bg-background border border-border rounded px-2 py-1 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-blue-500 font-medium"
                 >
-                  <option value="ALL">-- ทุกสถานะ --</option>
-                  <option value="A">ปกติ (Active)</option>
-                  <option value="I">ยกเลิก (Inactive)</option>
+                  <option value="ALL">ทั้งหมด</option>
+                  <option value="A">ปกติ</option>
+                  <option value="I">ยกเลิก</option>
                 </select>
               </div>
 

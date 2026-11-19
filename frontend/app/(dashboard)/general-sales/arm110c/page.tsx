@@ -87,6 +87,8 @@ export default function Arm110CustomerSalesOrderPage() {
   const [filterDocCode, setFilterDocCode] = useState("101")
   const [dateFrom, setDateFrom] = useState(() => getFirstDayOfMonthFormatted())
   const [dateTo, setDateTo] = useState(() => getTodayFormatted())
+  const [docStatusFilter, setDocStatusFilter] = useState<"ALL" | "A" | "I">("ALL")
+  const [actionFilter, setActionFilter] = useState<"ALL" | "EDITABLE" | "LOCKED">("ALL")
   const [soStatusFilter, setSoStatusFilter] = useState("ALL")
   const [searchQuery, setSearchQuery] = useState("")
 
@@ -211,7 +213,7 @@ export default function Arm110CustomerSalesOrderPage() {
         if (data.colors?.length > 0) setColors(data.colors)
         if (data.vat_rate && Number(data.vat_rate) > 0) setVatRate(Number(data.vat_rate))
       })
-      .catch(() => {})
+      .catch(() => { })
   }, [formCompanyCode])
 
   const branchNameDisplay = useMemo(() => {
@@ -293,7 +295,7 @@ export default function Arm110CustomerSalesOrderPage() {
         const d = await res.json()
         if (d.next_doc_no) setNextOrderNoPreview(Number(d.next_doc_no))
       }
-    } catch {}
+    } catch { }
   }, [])
 
   const handleOpenNewOrder = useCallback(() => {
@@ -487,7 +489,7 @@ export default function Arm110CustomerSalesOrderPage() {
       })
       setIsPrintedOrder(true)
       fetchOrders()
-    } catch {}
+    } catch { }
   }, [selectedOrder, formEntryUser, fetchOrders])
 
   const handleDepartmentChange = useCallback((dep: string) => {
@@ -556,7 +558,7 @@ export default function Arm110CustomerSalesOrderPage() {
           setFormError(`ไม่พบรหัสลูกค้า '${formCustomerCode}' ในระบบ กรุณากด F2 เพื่อค้นหา`)
         }
       }
-    } catch {}
+    } catch { }
   }, [formCustomerCode, formCompanyCode, formDepartmentCode, applySelectedCustomer])
 
   const handlePatchItemLine = useCallback(
@@ -685,7 +687,7 @@ export default function Arm110CustomerSalesOrderPage() {
             setFormError(`ไม่พบรหัสสินค้า '${c}' ในระบบ กรุณากด F2 เพื่อค้นหา`)
           }
         }
-      } catch {}
+      } catch { }
     },
     [applyProductToLine]
   )
@@ -999,15 +1001,15 @@ export default function Arm110CustomerSalesOrderPage() {
       const res =
         isEditMode && editingOrderNo
           ? await fetch(`/api/v1/general-sales/orders/${editingOrderNo}`, {
-              method: "PUT",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify(payload),
-            })
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload),
+          })
           : await fetch("/api/v1/general-sales/orders", {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify(payload),
-            })
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload),
+          })
 
       const data = await res.json().catch(() => ({}))
       if (!res.ok) {
@@ -1192,9 +1194,22 @@ export default function Arm110CustomerSalesOrderPage() {
   ])
 
   const totalPages = Math.max(1, Math.ceil(orders.length / PAGE_SIZE))
+  const filteredOrders = useMemo(() => {
+    return orders.filter((o: any) => {
+      const sts = (o.status || "A").toUpperCase()
+      if (docStatusFilter !== "ALL" && sts !== docStatusFilter) return false
+      if (actionFilter !== "ALL") {
+        const isEditable = sts !== "I" && Boolean(o.can_edit ?? (o.is_editable !== false))
+        if (actionFilter === "EDITABLE" && !isEditable) return false
+        if (actionFilter === "LOCKED" && isEditable) return false
+      }
+      return true
+    })
+  }, [orders, docStatusFilter, actionFilter])
+
   const paginatedOrders = useMemo(
-    () => orders.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE),
-    [orders, page]
+    () => filteredOrders.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE),
+    [filteredOrders, page]
   )
   const totalNetAmount = useMemo(
     () =>
@@ -1298,22 +1313,56 @@ export default function Arm110CustomerSalesOrderPage() {
                 </div>
               </div>
 
-              <div className="flex items-center gap-2 shrink-0">
+              <div className="flex items-center gap-1.5 shrink-0">
                 <span className="font-semibold text-slate-700 dark:text-slate-300 text-xs shrink-0">
-                  สถานะใบสั่งขาย
+                  สถานะเอกสาร:
+                </span>
+                <select
+                  value={docStatusFilter}
+                  onChange={(e) => {
+                    setDocStatusFilter(e.target.value as "ALL" | "A" | "I")
+                    setPage(1)
+                  }}
+                  className="h-7 text-xs bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded px-2 text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-blue-500 font-semibold cursor-pointer shadow-xs"
+                >
+                  <option value="ALL">ทั้งหมด</option>
+                  <option value="A">ปกติ</option>
+                  <option value="I">ยกเลิก</option>
+                </select>
+              </div>
+
+              <div className="flex items-center gap-1.5 shrink-0">
+                <span className="font-semibold text-slate-700 dark:text-slate-300 text-xs shrink-0">
+                  การจัดการ:
+                </span>
+                <select
+                  value={actionFilter}
+                  onChange={(e) => {
+                    setActionFilter(e.target.value as "ALL" | "EDITABLE" | "LOCKED")
+                    setPage(1)
+                  }}
+                  className="h-7 text-xs bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded px-2 text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-blue-500 font-semibold cursor-pointer shadow-xs"
+                >
+                  <option value="ALL">ทั้งหมด</option>
+                  <option value="EDITABLE">แก้ไขได้</option>
+                  <option value="LOCKED">ดูข้อมูลอย่างเดียว</option>
+                </select>
+              </div>
+
+              <div className="flex items-center gap-1.5 shrink-0">
+                <span className="font-semibold text-slate-700 dark:text-slate-300 text-xs shrink-0">
+                  สถานะส่งของ:
                 </span>
                 <select
                   value={soStatusFilter}
                   onChange={(e) => setSoStatusFilter(e.target.value)}
-                  className="h-7 text-xs bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded px-2.5 text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-blue-500 font-semibold cursor-pointer shadow-xs"
+                  className="h-7 text-xs bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded px-2 text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-blue-500 font-semibold cursor-pointer shadow-xs"
                 >
                   <option value="ALL">ทั้งหมด</option>
-                  <option value="EDITABLE">แก้ไขได้</option>
                   <option value="OUTSTANDING">ค้างส่ง</option>
                   <option value="APPROVED">อนุมัติรอส่ง</option>
                   <option value="PARTIAL">ส่งบางส่วน</option>
                   <option value="DELIVERED">ส่งของแล้ว</option>
-                  <option value="CANCELLED">ยกเลิก</option>
                 </select>
               </div>
 
@@ -1487,12 +1536,12 @@ export default function Arm110CustomerSalesOrderPage() {
                                 ord.so_status_label === "ส่งของแล้ว"
                                   ? "bg-slate-100 text-slate-700 border-slate-300"
                                   : ord.so_status_label === "ส่งบางส่วน"
-                                  ? "bg-indigo-50 text-indigo-700 border-indigo-200"
-                                  : ord.so_status_label === "อนุมัติรอส่ง"
-                                  ? "bg-blue-50 text-blue-700 border-blue-200"
-                                  : ord.so_status_label === "ยกเลิก" || ord.so_status_label === "ยกเลิกแล้ว"
-                                  ? "bg-rose-50 text-rose-700 border-rose-200"
-                                  : "bg-amber-50 text-amber-800 border-amber-300"
+                                    ? "bg-indigo-50 text-indigo-700 border-indigo-200"
+                                    : ord.so_status_label === "อนุมัติรอส่ง"
+                                      ? "bg-blue-50 text-blue-700 border-blue-200"
+                                      : ord.so_status_label === "ยกเลิก" || ord.so_status_label === "ยกเลิกแล้ว"
+                                        ? "bg-rose-50 text-rose-700 border-rose-200"
+                                        : "bg-amber-50 text-amber-800 border-amber-300"
                               )}
                             >
                               {ord.so_status_label || (ord.is_approved ? "อนุมัติรอส่ง" : "รออนุมัติ")}
@@ -1653,8 +1702,8 @@ export default function Arm110CustomerSalesOrderPage() {
               {isReadOnly
                 ? `รายละเอียดใบคำสั่งซื้อลูกค้า เลขที่ ${formatOrderNo6(editingOrderNo || nextOrderNoPreview)}`
                 : isEditMode && editingOrderNo
-                ? `แก้ไขใบคำสั่งซื้อลูกค้า เลขที่ ${formatOrderNo6(editingOrderNo)}`
-                : "บันทึกใบคำสั่งซื้อลูกค้าใหม่"}
+                  ? `แก้ไขใบคำสั่งซื้อลูกค้า เลขที่ ${formatOrderNo6(editingOrderNo)}`
+                  : "บันทึกใบคำสั่งซื้อลูกค้าใหม่"}
             </span>
             {isOrderCancelled ? (
               <span className="bg-rose-50 text-rose-700 border-rose-300 dark:bg-rose-950/40 dark:text-rose-400 font-medium px-2 py-0.5 rounded-full border text-[11px]">

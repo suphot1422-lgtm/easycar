@@ -1,6 +1,6 @@
 "use client"
 
-import React from "react"
+import React, { useMemo, useState } from "react"
 import {
   Plus,
   Search,
@@ -99,6 +99,14 @@ export function Apm210ListView({
   onExportCsv,
   onExit,
 }: ListViewProps) {
+  const [actionFilter, setActionFilter] = useState<"ALL" | "EDITABLE" | "LOCKED">("ALL")
+  const displayedItems = useMemo(() => {
+    if (actionFilter === "ALL") return items
+    return items.filter((item) => {
+      const canEdit = item.status !== "I"
+      return actionFilter === "EDITABLE" ? canEdit : !canEdit
+    })
+  }, [items, actionFilter])
   const totalPages = Math.max(1, Math.ceil(totalCount / pageSize))
 
   return (
@@ -162,7 +170,7 @@ export function Apm210ListView({
           </div>
 
           <div className="flex items-center gap-1.5">
-            <span className="text-muted-foreground shrink-0">สถานะ:</span>
+            <span className="text-muted-foreground shrink-0">สถานะเอกสาร:</span>
             <select
               value={statusFilter.toUpperCase() === "ALL" ? "ALL" : statusFilter}
               onChange={(e) => onFilterChange({ statusFilter: e.target.value, page: 1 })}
@@ -171,6 +179,19 @@ export function Apm210ListView({
               <option value="ALL">ทั้งหมด</option>
               <option value="A">ปกติ</option>
               <option value="I">ยกเลิก</option>
+            </select>
+          </div>
+
+          <div className="flex items-center gap-1.5">
+            <span className="text-muted-foreground shrink-0">การจัดการ:</span>
+            <select
+              value={actionFilter}
+              onChange={(e) => setActionFilter(e.target.value as "ALL" | "EDITABLE" | "LOCKED")}
+              className="h-7 text-xs border border-border rounded px-2 bg-background font-medium"
+            >
+              <option value="ALL">ทั้งหมด</option>
+              <option value="EDITABLE">แก้ไข/ยกเลิก</option>
+              <option value="LOCKED">ดูข้อมูลอย่างเดียว</option>
             </select>
           </div>
 
@@ -259,14 +280,14 @@ export function Apm210ListView({
                   กำลังโหลดข้อมูลใบจ่ายเงินสด...
                 </TableCell>
               </TableRow>
-            ) : items.length === 0 ? (
+            ) : displayedItems.length === 0 ? (
               <TableRow>
                 <TableCell colSpan={11} className="text-center py-12 text-slate-400">
                   ไม่พบข้อมูลใบจ่ายเงินสดตามเงื่อนไขที่ระบุ
                 </TableCell>
               </TableRow>
             ) : (
-              items.map((item, idx) => {
+              displayedItems.map((item, idx) => {
                 const isFocused =
                   focusedItem?.payment_no === item.payment_no &&
                   focusedItem?.company_code === item.company_code &&

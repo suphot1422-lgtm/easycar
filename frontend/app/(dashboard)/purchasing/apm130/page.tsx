@@ -243,6 +243,7 @@ export default function APM130Page() {
     const y = String(today.getFullYear()).slice(-2)
     return `${d}/${m}/${y}`
   })
+  const [filterDocStatus, setFilterDocStatus] = useState<"ALL" | "A" | "I">("ALL")
   const [filterRvStatus, setFilterRvStatus] = useState<"ALL" | "EDITABLE" | "LOCKED">("ALL")
   const [filterSearch, setFilterSearch] = useState("")
 
@@ -487,11 +488,15 @@ export default function APM130Page() {
   }, [receiveLines, itemSearchText])
 
   // ── Pagination Calculation ──
-  const totalPages = Math.ceil(receipts.length / pageSize) || 1
+  const filteredReceipts = useMemo(() => {
+    if (filterDocStatus === "ALL") return receipts
+    return receipts.filter((r) => (r.status || "A") === filterDocStatus)
+  }, [receipts, filterDocStatus])
+  const totalPages = Math.ceil(filteredReceipts.length / pageSize) || 1
   const displayedReceipts = useMemo(() => {
     const start = (page - 1) * pageSize
-    return receipts.slice(start, start + pageSize)
-  }, [receipts, page, pageSize])
+    return filteredReceipts.slice(start, start + pageSize)
+  }, [filteredReceipts, page, pageSize])
 
   const fetchNextReceiptNumber = async (docCode = formDocCode, cmp = formCompany, brn = formBranch, rDate = formReceiptDate) => {
     if (isEditMode) return
@@ -1412,10 +1417,29 @@ export default function APM130Page() {
                 </div>
               </div>
 
-              {/* สถานะ (AS/400 CHKVAL) */}
+              {/* สถานะเอกสาร (A/I) */}
               <div className="flex items-center gap-1.5 shrink-0">
                 <span className="font-semibold text-slate-700 dark:text-slate-300 text-xs shrink-0">
-                  สถานะ:
+                  สถานะเอกสาร:
+                </span>
+                <select
+                  value={filterDocStatus}
+                  onChange={(e) => {
+                    setFilterDocStatus(e.target.value as "ALL" | "A" | "I")
+                    setPage(1)
+                  }}
+                  className="h-7 text-xs bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded px-2 text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-blue-500 font-semibold cursor-pointer shadow-xs"
+                >
+                  <option value="ALL">ทั้งหมด</option>
+                  <option value="A">ปกติ</option>
+                  <option value="I">ยกเลิก</option>
+                </select>
+              </div>
+
+              {/* การจัดการ (AS/400 CHKVAL) */}
+              <div className="flex items-center gap-1.5 shrink-0">
+                <span className="font-semibold text-slate-700 dark:text-slate-300 text-xs shrink-0">
+                  การจัดการ:
                 </span>
                 <select
                   value={filterRvStatus}
@@ -1427,7 +1451,7 @@ export default function APM130Page() {
                 >
                   <option value="ALL">ทั้งหมด</option>
                   <option value="EDITABLE">แก้ไข/ยกเลิก</option>
-                  <option value="LOCKED">พิมพ์ซ้ำ</option>
+                  <option value="LOCKED">ดูข้อมูล / พิมพ์ซ้ำ</option>
                 </select>
               </div>
 

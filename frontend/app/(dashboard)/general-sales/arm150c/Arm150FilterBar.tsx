@@ -169,7 +169,7 @@ export function Arm150FilterBar(p: Arm150FilterBarProps) {
         </div>
 
         <div className="flex items-center gap-1.5 shrink-0">
-          <span className="font-medium text-muted-foreground">สถานะ</span>
+          <span className="font-medium text-muted-foreground">สถานะเอกสาร:</span>
           <select
             value={p.statusFilter}
             onChange={(e) => p.onStatusFilterChange(e.target.value as "ALL" | "A" | "I")}
@@ -177,20 +177,20 @@ export function Arm150FilterBar(p: Arm150FilterBarProps) {
           >
             <option value="ALL">ทั้งหมด</option>
             <option value="A">ปกติ</option>
-            <option value="I">ยกเลิกแล้ว</option>
+            <option value="I">ยกเลิก</option>
           </select>
         </div>
 
         <div className="flex items-center gap-1.5 shrink-0">
-          <span className="font-medium text-muted-foreground">สถานะแก้ไข</span>
+          <span className="font-medium text-muted-foreground">การจัดการ:</span>
           <select
             value={p.lockFilter}
             onChange={(e) => p.onLockFilterChange(e.target.value)}
             className="h-7 rounded border border-input bg-background px-2 text-xs"
           >
             <option value="ALL">ทั้งหมด</option>
-            <option value="EDITABLE">แก้ไขได้</option>
-            <option value="LOCKED">ปิดงวด/ตัดชำระแล้ว (ล็อก)</option>
+            <option value="EDITABLE">แก้ไข/ยกเลิก</option>
+            <option value="LOCKED">ดูข้อมูล / พิมพ์ซ้ำ</option>
           </select>
         </div>
 

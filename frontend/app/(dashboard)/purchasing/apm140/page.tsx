@@ -173,6 +173,7 @@ export default function APM140Page() {
   const [filterDocCode, setFilterDocCode] = useState<string>("ALL")
   const [filterDateFrom, setFilterDateFrom] = useState<string>(defaultMonth.from)
   const [filterDateTo, setFilterDateTo] = useState<string>(defaultMonth.to)
+  const [filterDocStatus, setFilterDocStatus] = useState<"ALL" | "A" | "I">("ALL")
   const [filterRvStatus, setFilterRvStatus] = useState<"ALL" | "EDITABLE" | "LOCKED">("ALL")
   const [filterSearch, setFilterSearch] = useState<string>("")
 
@@ -429,6 +430,7 @@ export default function APM140Page() {
   // Client-side Filtered Receipts & Pagination (Rule 12)
   const filteredReceipts = useMemo(() => {
     return receipts.filter(r => {
+      if (filterDocStatus !== "ALL" && (r.status || "A") !== filterDocStatus) return false
       if (!filterSearch) return true
       const q = filterSearch.toLowerCase().trim()
       return (
@@ -443,7 +445,7 @@ export default function APM140Page() {
         (r.notes && r.notes.toLowerCase().includes(q))
       )
     })
-  }, [receipts, filterSearch])
+  }, [receipts, filterSearch, filterDocStatus])
 
   const totalPages = Math.ceil(filteredReceipts.length / pageSize) || 1
   const paginatedReceipts = useMemo(() => {
@@ -1462,10 +1464,27 @@ export default function APM140Page() {
                 </div>
               </div>
 
-              {/* 2. สถานะ (BIKYM1 CHKVAL) */}
+              {/* 2. สถานะเอกสาร (A/I) + การจัดการ (BIKYM1 CHKVAL) */}
               <div className="flex items-center gap-1.5">
                 <span className="font-semibold text-slate-700 dark:text-slate-300 text-xs shrink-0">
-                  สถานะ:
+                  สถานะเอกสาร:
+                </span>
+                <select
+                  value={filterDocStatus}
+                  onChange={(e) => {
+                    setFilterDocStatus(e.target.value as "ALL" | "A" | "I")
+                    setPage(1)
+                  }}
+                  className="h-7 bg-background border border-border rounded px-2 text-xs font-semibold text-foreground focus:outline-none focus:ring-1 focus:ring-blue-500"
+                >
+                  <option value="ALL">ทั้งหมด</option>
+                  <option value="A">ปกติ</option>
+                  <option value="I">ยกเลิก</option>
+                </select>
+              </div>
+              <div className="flex items-center gap-1.5">
+                <span className="font-semibold text-slate-700 dark:text-slate-300 text-xs shrink-0">
+                  การจัดการ:
                 </span>
                 <select
                   value={filterRvStatus}
@@ -1477,7 +1496,7 @@ export default function APM140Page() {
                 >
                   <option value="ALL">ทั้งหมด</option>
                   <option value="EDITABLE">แก้ไข/ยกเลิก</option>
-                  <option value="LOCKED">พิมพ์ซ้ำ</option>
+                  <option value="LOCKED">ดูข้อมูล / พิมพ์ซ้ำ</option>
                 </select>
               </div>
 

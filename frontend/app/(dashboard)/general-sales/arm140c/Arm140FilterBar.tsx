@@ -164,7 +164,7 @@ export function Arm140FilterBar(p: Arm140FilterBarProps) {
         </div>
 
         <div className="flex items-center gap-1.5 shrink-0">
-          <span className="font-medium text-muted-foreground">สถานะ</span>
+          <span className="font-medium text-muted-foreground">สถานะเอกสาร:</span>
           <select
             value={p.statusFilter}
             onChange={(e) => p.onStatusFilterChange(e.target.value as "ALL" | "A" | "I")}
@@ -172,22 +172,22 @@ export function Arm140FilterBar(p: Arm140FilterBarProps) {
           >
             <option value="ALL">ทั้งหมด</option>
             <option value="A">ปกติ</option>
-            <option value="I">ยกเลิกแล้ว</option>
+            <option value="I">ยกเลิก</option>
           </select>
         </div>
 
         <div className="flex items-center gap-1.5 shrink-0">
-          <span className="font-medium text-muted-foreground">สถานะรับชำระ</span>
+          <span className="font-medium text-muted-foreground">การจัดการ:</span>
           <select
             value={p.paymentFilter}
             onChange={(e) => p.onPaymentFilterChange(e.target.value)}
             className="h-7 rounded border border-input bg-background px-2 text-xs"
           >
             <option value="ALL">ทั้งหมด</option>
-            <option value="UNPAID">ค้างชำระ</option>
-            <option value="PARTIAL">รับชำระบางส่วน</option>
-            <option value="PAID">รับชำระครบแล้ว</option>
-            <option value="CANCELLED">ยกเลิกเอกสารแล้ว</option>
+            <option value="UNPAID">แก้ไข/ยกเลิก (ค้างชำระ)</option>
+            <option value="PARTIAL">ดูข้อมูล (รับชำระบางส่วน)</option>
+            <option value="PAID">ดูข้อมูล (รับชำระครบแล้ว)</option>
+            <option value="CANCELLED">ดูข้อมูล (ยกเลิกแล้ว)</option>
           </select>
         </div>
 

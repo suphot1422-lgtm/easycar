@@ -157,6 +157,7 @@ export default function APM150Page() {
   const [filterCompany, setFilterCompany] = useState<string>("99")
   const [filterBranch, setFilterBranch] = useState<string>("00")
   const [filterDepartment, setFilterDepartment] = useState<string>("ALL")
+  const [filterDocStatus, setFilterDocStatus] = useState<"ALL" | "A" | "I">("ALL")
   const [filterStatus, setFilterStatus] = useState<"ALL" | "EDITABLE" | "LOCKED">("ALL")
   const [filterDateFrom, setFilterDateFrom] = useState<string>(() => {
     const today = new Date()
@@ -552,12 +553,17 @@ export default function APM150Page() {
   }, [fetchNotes])
 
   // Pagination calculation
+  const filteredNotes = useMemo(() => {
+    if (filterDocStatus === "ALL") return notes
+    return notes.filter((n) => (n.status || "A") === filterDocStatus)
+  }, [notes, filterDocStatus])
+
   const paginatedNotes = useMemo(() => {
     const start = (page - 1) * pageSize
-    return notes.slice(start, start + pageSize)
-  }, [notes, page, pageSize])
+    return filteredNotes.slice(start, start + pageSize)
+  }, [filteredNotes, page, pageSize])
 
-  const totalPages = Math.max(1, Math.ceil(notes.length / pageSize))
+  const totalPages = Math.max(1, Math.ceil(filteredNotes.length / pageSize))
 
   // ─── STEP 1 HANDLERS ────────────────────────────────────────────────
   // Next Doc No Preview (AS/400 GENVOU logic: 611 car vs 614 non-car from BIKNB1)
@@ -1934,7 +1940,24 @@ export default function APM150Page() {
                 </div>
                 <div className="flex items-center gap-1.5 ml-2">
                   <span className="font-semibold text-slate-700 dark:text-slate-300 text-xs shrink-0">
-                    สถานะ:
+                    สถานะเอกสาร:
+                  </span>
+                  <select
+                    value={filterDocStatus}
+                    onChange={(e) => {
+                      setFilterDocStatus(e.target.value as "ALL" | "A" | "I")
+                      setPage(1)
+                    }}
+                    className="h-7 text-xs bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded px-2 text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-blue-500 font-semibold cursor-pointer shadow-xs"
+                  >
+                    <option value="ALL">ทั้งหมด</option>
+                    <option value="A">ปกติ</option>
+                    <option value="I">ยกเลิก</option>
+                  </select>
+                </div>
+                <div className="flex items-center gap-1.5 ml-1">
+                  <span className="font-semibold text-slate-700 dark:text-slate-300 text-xs shrink-0">
+                    การจัดการ:
                   </span>
                   <select
                     value={filterStatus}
@@ -1946,7 +1969,7 @@ export default function APM150Page() {
                   >
                     <option value="ALL">ทั้งหมด</option>
                     <option value="EDITABLE">แก้ไข/ยกเลิก</option>
-                    <option value="LOCKED">พิมพ์ซ้ำ</option>
+                    <option value="LOCKED">ดูข้อมูล / พิมพ์ซ้ำ</option>
                   </select>
                 </div>
               </div>

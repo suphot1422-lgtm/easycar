@@ -160,7 +160,7 @@ export function Arm130FilterBar(p: Arm130FilterBarProps) {
         </div>
 
         <div className="flex items-center gap-1.5 shrink-0">
-          <span className="font-medium text-muted-foreground">สถานะ</span>
+          <span className="font-medium text-muted-foreground">สถานะเอกสาร:</span>
           <select
             value={p.statusFilter}
             onChange={(e) => p.onStatusFilterChange(e.target.value as "ALL" | "A" | "I")}
@@ -173,15 +173,15 @@ export function Arm130FilterBar(p: Arm130FilterBarProps) {
         </div>
 
         <div className="flex items-center gap-1.5 shrink-0">
-          <span className="font-medium text-muted-foreground">การตัดยอด</span>
+          <span className="font-medium text-muted-foreground">การจัดการ:</span>
           <select
             value={p.arStatusFilter}
             onChange={(e) => p.onArStatusFilterChange(e.target.value as "ALL" | "OPEN" | "SETTLED")}
             className="h-7 rounded border border-border bg-background px-2 text-xs"
           >
             <option value="ALL">ทั้งหมด</option>
-            <option value="OPEN">แก้ไขหรือยกเลิกได้</option>
-            <option value="SETTLED">รับชำระหรือตัดยอดแล้ว</option>
+            <option value="OPEN">แก้ไข/ยกเลิก</option>
+            <option value="SETTLED">ดูข้อมูล / รับชำระแล้ว</option>
           </select>
         </div>
 
