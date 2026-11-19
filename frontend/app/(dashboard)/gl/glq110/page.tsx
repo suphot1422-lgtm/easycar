@@ -105,7 +105,7 @@ const MODE_CONFIG: Record<
   F4: {
     fKey: 'F4',
     shortTitle: 'F4 งบทดลองตามแผนก',
-    thaiTitle: 'งบทดลองแยกตามรหัสส่วนงาน/แผนก (Prefix)',
+    thaiTitle: 'งบทดลองแยกตามรหัสส่วนงาน/แผนก',
     engTitle: 'F4 - Trial Balance By Prefix',
     subtitle: 'แสดงยอดประจำงวด (Current Month Amount) และยอดสะสมต้นปีถึงงวดปัจจุบัน (Year To Date Amount) ตามรหัสส่วนงาน',
   },
@@ -904,16 +904,13 @@ export default function GLQ110InquiryPage() {
     <div className="h-full flex flex-col overflow-hidden min-h-0 gap-2.5">
       <div className="shrink-0 space-y-2.5">
       {/* ─── 1. Top Header Bar & Function Keys (Compact Single-Line Layout) ───── */}
-      <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm px-3.5 py-2.5">
+      <div className="bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 shadow-xs px-3 py-2 space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
             <div className="w-7 h-7 rounded-lg bg-emerald-600 text-white flex items-center justify-center shadow-xs shrink-0">
               <BookOpen className="w-4 h-4" />
             </div>
-            <span className="px-2 py-0.5 rounded bg-emerald-600 text-white text-xs font-bold tracking-wider shrink-0">
-              GLQ110
-            </span>
-            <h1 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white truncate">
+            <h1 className="text-sm font-bold text-slate-900 dark:text-slate-100 leading-tight truncate">
               สอบถามข้อมูลระบบบัญชีแยกประเภท
             </h1>
           </div>
@@ -922,10 +919,10 @@ export default function GLQ110InquiryPage() {
             <button
               type="button"
               onClick={() => setShowChart((v) => !v)}
-              className={`px-2.5 py-1 rounded-lg text-xs font-semibold border flex items-center gap-1 transition-all cursor-pointer whitespace-nowrap ${
+              className={`h-7 px-2.5 rounded text-xs font-semibold border inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap ${
                 showChart
                   ? 'bg-indigo-600 text-white border-indigo-600 shadow-xs'
-                  : 'bg-indigo-50/70 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 border-indigo-200 dark:border-indigo-800 hover:bg-indigo-100'
+                  : 'bg-white dark:bg-slate-800 text-indigo-700 dark:text-indigo-300 border-indigo-300 dark:border-indigo-700 hover:bg-indigo-50'
               }`}
             >
               <BarChart3 className="w-3.5 h-3.5" />
@@ -935,7 +932,7 @@ export default function GLQ110InquiryPage() {
             <button
               type="button"
               onClick={fetchData}
-              className="px-2.5 py-1 rounded-lg text-xs font-semibold bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 flex items-center gap-1 cursor-pointer whitespace-nowrap"
+              className="h-7 px-2.5 rounded text-xs font-medium bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-slate-700 hover:bg-slate-100 inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap transition-colors"
               title="รีเฟรชข้อมูล (F6)"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin text-emerald-600' : ''}`} />
@@ -945,7 +942,7 @@ export default function GLQ110InquiryPage() {
             <button
               type="button"
               onClick={handleExportExcel}
-              className="px-2.5 py-1 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white flex items-center gap-1 shadow-xs cursor-pointer whitespace-nowrap"
+              className="h-7 px-2.5 rounded text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white inline-flex items-center gap-1.5 shadow-xs cursor-pointer whitespace-nowrap transition-colors"
             >
               <Download className="w-3.5 h-3.5" />
               ส่งออก Excel
@@ -955,7 +952,7 @@ export default function GLQ110InquiryPage() {
               <button
                 type="button"
                 onClick={handlePopHistory}
-                className="px-2.5 py-1 rounded-lg text-xs font-semibold bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-700 hover:bg-amber-100 flex items-center gap-1 cursor-pointer whitespace-nowrap"
+                className="h-7 px-2.5 rounded text-xs font-semibold bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300 inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap transition-colors"
                 title="ย้อนกลับหน้าก่อนหน้า (F12)"
               >
                 <ArrowLeft className="w-3.5 h-3.5" />
@@ -964,7 +961,7 @@ export default function GLQ110InquiryPage() {
             ) : (
               <Link
                 href="/gl"
-                className="px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 flex items-center gap-1 whitespace-nowrap"
+                className="h-7 px-2.5 rounded text-xs font-semibold border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 text-slate-700 dark:text-slate-200 inline-flex items-center gap-1.5 whitespace-nowrap transition-colors"
               >
                 <ArrowLeft className="w-3.5 h-3.5" />
                 ออก (F12)
@@ -973,8 +970,8 @@ export default function GLQ110InquiryPage() {
           </div>
         </div>
 
-        {/* ─── 2. 4 Function Key Buttons (Single-Line Compact Strip) ─────────── */}
-        <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-2 mt-2.5 pt-2 border-t border-slate-100 dark:border-slate-800">
+        {/* ─── 2. 4 Function Key Buttons (Single-Line Compact Pill Strip) ─────────── */}
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-1.5">
           {(['F2', 'F3', 'F4', 'F5'] as GLQMode[]).map((fKey) => {
             const cfg = MODE_CONFIG[fKey];
             const isActive = mode === fKey;
@@ -986,29 +983,24 @@ export default function GLQ110InquiryPage() {
                   setPage(0);
                   setMode(fKey);
                 }}
-                className={`flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg border transition-all cursor-pointer ${
+                className={`h-7 px-2 rounded-md border text-left flex items-center gap-1.5 transition-all cursor-pointer ${
                   isActive
-                    ? 'bg-emerald-50/90 dark:bg-emerald-950/40 border-emerald-500 ring-1 ring-emerald-500/40 shadow-xs'
-                    : 'bg-slate-50/60 dark:bg-slate-800/40 border-slate-200 dark:border-slate-700 hover:bg-slate-100/80 dark:hover:bg-slate-800'
+                    ? 'bg-emerald-50 dark:bg-emerald-950/50 border-emerald-500 text-emerald-900 dark:text-emerald-200 ring-1 ring-emerald-400/50 shadow-xs'
+                    : 'bg-slate-50/70 dark:bg-slate-800/60 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
                 }`}
               >
-                <div className="flex items-center gap-2 min-w-0">
-                  <span
-                    className={`px-1.5 py-0.5 rounded text-[11px] font-bold shrink-0 ${
-                      isActive
-                        ? 'bg-emerald-600 text-white'
-                        : 'bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300'
-                    }`}
-                  >
-                    {fKey}
-                  </span>
-                  <span className="text-xs font-bold text-slate-900 dark:text-white truncate">
-                    {cfg.thaiTitle}
-                  </span>
-                </div>
-                {isActive && (
-                  <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" />
-                )}
+                <span
+                  className={`px-1 py-0.5 rounded text-[10px] font-bold shrink-0 leading-none ${
+                    isActive
+                      ? 'bg-emerald-600 text-white'
+                      : 'bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200'
+                  }`}
+                >
+                  {fKey}
+                </span>
+                <span className="text-[11px] font-semibold truncate">
+                  {cfg.thaiTitle}
+                </span>
               </button>
             );
           })}
@@ -1126,21 +1118,21 @@ export default function GLQ110InquiryPage() {
         </div>
       )}
 
-      {/* ─── 4. 3-Row Filter & Driver Criteria Panel (ICQ110C Style) ──────────── */}
-      <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm p-4 space-y-3">
-        {/* Row 1: Company, Branch, Year, Period */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-          <div>
-            <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
-              บริษัท (Company Code)
-            </label>
+      {/* ─── 4. Compact Inline Filter Criteria Panel (ARQ110 Standard) ────────── */}
+      <div className="bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 shadow-xs px-3 py-1.5 space-y-1.5">
+        {/* Row 1 (Inline): บริษัท · สาขา · ปีบัญชี · งวดบัญชี */}
+        <div className="grid grid-cols-12 gap-2 items-center">
+          <div className="col-span-3 flex items-center gap-1.5 min-w-0">
+            <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">
+              บริษัท
+            </span>
             <select
               value={companyCode}
               onChange={(e) => {
                 setCompanyCode(e.target.value);
                 setPage(0);
               }}
-              className="w-full h-7 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-medium text-slate-900 dark:text-white"
+              className="flex-1 min-w-0 h-7 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-emerald-500"
             >
               {companies.map((c) => (
                 <option key={c.code} value={c.code}>
@@ -1150,17 +1142,17 @@ export default function GLQ110InquiryPage() {
             </select>
           </div>
 
-          <div>
-            <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
-              สาขา (Branch Code)
-            </label>
+          <div className="col-span-3 flex items-center gap-1.5 min-w-0">
+            <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">
+              สาขา
+            </span>
             <select
               value={branchCode}
               onChange={(e) => {
                 setBranchCode(e.target.value);
                 setPage(0);
               }}
-              className="w-full h-7 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-medium text-slate-900 dark:text-white"
+              className="flex-1 min-w-0 h-7 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-emerald-500"
             >
               {branches.map((b) => (
                 <option key={b.code} value={b.code}>
@@ -1170,249 +1162,243 @@ export default function GLQ110InquiryPage() {
             </select>
           </div>
 
-          <div>
-            <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
-              ปีบัญชี (Year)
-            </label>
+          <div className="col-span-3 flex items-center gap-1.5 min-w-0">
+            <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">
+              ปีบัญชี
+            </span>
             <select
               value={year}
               onChange={(e) => {
                 setYear(e.target.value);
                 setPage(0);
               }}
-              className="w-full h-7 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-bold text-slate-900 dark:text-white"
+              className="flex-1 min-w-0 h-7 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-semibold text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-emerald-500"
             >
               <option value="2026">2026 (2569)</option>
               <option value="2025">2025 (2568)</option>
             </select>
           </div>
 
-          <div>
-            <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
-              งวดบัญชี (Period)
-            </label>
+          <div className="col-span-3 flex items-center gap-1.5 min-w-0">
+            <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">
+              งวดบัญชี
+            </span>
             <select
               value={period}
               onChange={(e) => {
                 setPeriod(Number(e.target.value));
                 setPage(0);
               }}
-              className="w-full h-7 px-2 rounded border border-emerald-400 dark:border-emerald-700 bg-emerald-50/40 dark:bg-emerald-950/30 text-xs font-bold text-emerald-800 dark:text-emerald-300"
+              className="flex-1 min-w-0 h-7 px-2 rounded border border-emerald-400 dark:border-emerald-700 bg-emerald-50/40 dark:bg-emerald-950/30 text-xs font-semibold text-emerald-800 dark:text-emerald-300 focus:outline-none focus:ring-1 focus:ring-emerald-500"
             >
               {Array.from({ length: 12 }, (_, idx) => idx + 1).map((m) => (
                 <option key={m} value={m}>
-                  งวดที่ {String(m).padStart(2, '0')} (Period {m})
+                  งวดที่ {String(m).padStart(2, '0')}
                 </option>
               ))}
             </select>
           </div>
         </div>
 
-        {/* Row 2: Reordered Filter Row (1. Free-text Search -> 2. Doc.Code -> 3. Prefix Code -> 4. Doc No. -> 5. Date) */}
-        <div className="flex flex-wrap items-end gap-3 pt-2.5 border-t border-slate-100 dark:border-slate-800">
-          {/* 1. ค้นหาคำอธิบายรายการ / ชื่อบัญชี / รหัส */}
-          <div className="flex-1 min-w-[240px]">
-            <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
-              ค้นหาคำอธิบายรายการ / ชื่อบัญชี / รหัส
-            </label>
-            <div className="flex items-center gap-2">
-              <div className="relative flex-1">
-                <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
-                <input
-                  type="text"
-                  maxLength={100}
-                  value={searchInput}
-                  onChange={(e) => {
-                    setSearchInput(e.target.value);
-                    if (searchInputError) setSearchInputError(false);
-                    if (formError) setFormError(null);
-                  }}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') {
-                      if (!searchInput.trim()) {
-                        setSearchInputError(true);
-                        setFormError('กรุณากรอกรหัสบัญชี (Account Code) ชื่อบัญชี หรือคำอธิบายรายการที่ต้องการค้นหา');
-                        return;
-                      }
-                      setSearchInputError(false);
-                      setFormError(null);
-                      setAccountModalSearch(searchInput);
-                      setShowAccountLookupModal(true);
+        {/* Row 2 (Inline): ค้นหา · รหัสเอกสาร · ส่วนงาน/แผนก · เลขที่ใบสำคัญ · วันที่ */}
+        <div className="flex flex-wrap items-center gap-2">
+          {/* 1. ค้นหาบัญชี/รายการ */}
+          <div className="flex-1 min-w-[240px] flex items-center gap-1.5">
+            <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">
+              บัญชี/รายการ
+            </span>
+            <div className="relative flex-1 min-w-0">
+              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                maxLength={100}
+                value={searchInput}
+                onChange={(e) => {
+                  setSearchInput(e.target.value);
+                  if (searchInputError) setSearchInputError(false);
+                  if (formError) setFormError(null);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    if (!searchInput.trim()) {
+                      setSearchInputError(true);
+                      setFormError('กรุณากรอกรหัสบัญชี ชื่อบัญชี หรือคำอธิบายรายการที่ต้องการค้นหา');
+                      return;
                     }
-                  }}
-                  className={`w-full h-7 pl-8 pr-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-900 dark:text-white ${
-                    searchInputError
-                      ? '!bg-rose-50 dark:!bg-rose-950/50 !border-rose-400 dark:!border-rose-700 ring-1 ring-rose-300 dark:ring-rose-800 text-rose-700 dark:text-rose-300'
-                      : ''
-                  }`}
-                />
-              </div>
-              <button
-                type="button"
-                onClick={() => {
-                  if (!searchInput.trim()) {
-                    setSearchInputError(true);
-                    setFormError('กรุณากรอกรหัสบัญชี (Account Code) ชื่อบัญชี หรือคำอธิบายรายการที่ต้องการค้นหา');
-                    return;
+                    setSearchInputError(false);
+                    setFormError(null);
+                    setAccountModalSearch(searchInput);
+                    setShowAccountLookupModal(true);
                   }
-                  setSearchInputError(false);
-                  setFormError(null);
-                  setAccountModalSearch(searchInput);
-                  setShowAccountLookupModal(true);
                 }}
-                className="h-7 px-2.5 rounded bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold flex items-center gap-1 cursor-pointer shrink-0 shadow-xs"
-              >
-                <Search className="w-3.5 h-3.5" />
-                ค้นหา
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setSearchInput('');
-                  setSearchInputError(false);
-                  setFormError(null);
-                  setAccountCode('072101');
-                  setDocCode('405');
-                  setPrefixCode('0000');
-                  setDocNo('');
-                  setDocDate('');
-                  setIsEditingDocCode(false);
-                  setIsEditingPrefixCode(false);
-                  setPage(0);
-                  fetchData();
-                }}
-                className="h-7 px-2 rounded border border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-medium cursor-pointer shrink-0"
-              >
-                ล้าง
-              </button>
+                className={`w-full h-7 pl-7 pr-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-emerald-500 ${
+                  searchInputError
+                    ? '!bg-rose-50 dark:!bg-rose-950/50 !border-rose-400 dark:!border-rose-700 ring-1 ring-rose-300 dark:ring-rose-800 text-rose-700 dark:text-rose-300'
+                    : ''
+                }`}
+              />
             </div>
+            <button
+              type="button"
+              onClick={() => {
+                if (!searchInput.trim()) {
+                  setSearchInputError(true);
+                  setFormError('กรุณากรอกรหัสบัญชี ชื่อบัญชี หรือคำอธิบายรายการที่ต้องการค้นหา');
+                  return;
+                }
+                setSearchInputError(false);
+                setFormError(null);
+                setAccountModalSearch(searchInput);
+                setShowAccountLookupModal(true);
+              }}
+              className="h-7 px-2 rounded bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer shrink-0 transition-colors"
+            >
+              <Search className="w-3 h-3" />
+              ค้นหา
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setSearchInput('');
+                setSearchInputError(false);
+                setFormError(null);
+                setAccountCode('072101');
+                setDocCode('405');
+                setPrefixCode('0000');
+                setDocNo('');
+                setDocDate('');
+                setIsEditingDocCode(false);
+                setIsEditingPrefixCode(false);
+                setPage(0);
+                fetchData();
+              }}
+              className="h-7 px-1.5 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-[11px] font-medium cursor-pointer shrink-0 transition-colors"
+            >
+              ล้าง
+            </button>
           </div>
 
           {/* 2. รหัสเอกสาร */}
-          <div className="w-[310px] shrink-0">
-            <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
+          <div className="w-[290px] shrink-0 flex items-center gap-1.5">
+            <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">
               รหัสเอกสาร
-            </label>
-            <div className="flex items-center gap-1.5">
-              <input
-                type="text"
-                value={isEditingDocCode ? docCodeInput : docCodeDisplayText}
-                onFocus={(e) => {
-                  setIsEditingDocCode(true);
-                  setDocCodeInput(docCode);
-                  e.target.select();
-                }}
-                onBlur={() => {
-                  setIsEditingDocCode(false);
-                  const clean = docCodeInput.trim().split(/[-\s]/)[0].toUpperCase().slice(0, 3);
-                  if (clean && clean !== docCode) {
-                    setDocCode(clean);
-                    setPage(0);
-                  }
-                }}
-                onChange={(e) => {
-                  setDocCodeInput(e.target.value.toUpperCase());
-                }}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') {
-                    (e.target as HTMLInputElement).blur();
-                  }
-                }}
-                title={docCodeDisplayText}
-                className="flex-1 min-w-0 h-7 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold text-amber-700 dark:text-amber-400 truncate"
-              />
-              <button
-                type="button"
-                onClick={() => {
-                  setDocCodeModalSearch('');
-                  setShowDocCodeLookupModal(true);
-                }}
-                className="h-7 px-2 rounded bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold flex items-center gap-1 cursor-pointer shrink-0 shadow-xs"
-                title="ค้นหารหัสเอกสาร (F4)"
-              >
-                <Search className="w-3.5 h-3.5" />
-                ค้นหา
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setDocCode('');
-                  setDocCodeInput('');
-                  setIsEditingDocCode(false);
+            </span>
+            <input
+              type="text"
+              value={isEditingDocCode ? docCodeInput : docCodeDisplayText}
+              onFocus={(e) => {
+                setIsEditingDocCode(true);
+                setDocCodeInput(docCode);
+                e.target.select();
+              }}
+              onBlur={() => {
+                setIsEditingDocCode(false);
+                const clean = docCodeInput.trim().split(/[-\s]/)[0].toUpperCase().slice(0, 3);
+                if (clean && clean !== docCode) {
+                  setDocCode(clean);
                   setPage(0);
-                }}
-                className="h-7 px-2 rounded border border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-medium cursor-pointer shrink-0"
-              >
-                ล้าง
-              </button>
-            </div>
+                }
+              }}
+              onChange={(e) => {
+                setDocCodeInput(e.target.value.toUpperCase());
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  (e.target as HTMLInputElement).blur();
+                }
+              }}
+              title={docCodeDisplayText}
+              className="flex-1 min-w-0 h-7 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-semibold text-amber-700 dark:text-amber-400 truncate focus:outline-none focus:ring-1 focus:ring-emerald-500"
+            />
+            <button
+              type="button"
+              onClick={() => {
+                setDocCodeModalSearch('');
+                setShowDocCodeLookupModal(true);
+              }}
+              className="h-7 px-2 rounded bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer shrink-0 transition-colors"
+              title="ค้นหารหัสเอกสาร (F4)"
+            >
+              <Search className="w-3 h-3" />
+              ค้นหา
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setDocCode('');
+                setDocCodeInput('');
+                setIsEditingDocCode(false);
+                setPage(0);
+              }}
+              className="h-7 px-1.5 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-[11px] font-medium cursor-pointer shrink-0 transition-colors"
+            >
+              ล้าง
+            </button>
           </div>
 
-          {/* 3. รหัสส่วนงาน/แผนก */}
-          <div className="w-[270px] shrink-0">
-            <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
-              รหัสส่วนงาน/แผนก
-            </label>
-            <div className="flex items-center gap-1.5">
-              <input
-                type="text"
-                value={isEditingPrefixCode ? prefixCodeInput : prefixCodeDisplayText}
-                onFocus={(e) => {
-                  setIsEditingPrefixCode(true);
-                  setPrefixCodeInput(prefixCode);
-                  e.target.select();
-                }}
-                onBlur={() => {
-                  setIsEditingPrefixCode(false);
-                  const clean = prefixCodeInput.trim().split(/[-\s]/)[0].slice(0, 6);
-                  if (clean && clean !== prefixCode) {
-                    setPrefixCode(clean);
-                    setPage(0);
-                  }
-                }}
-                onChange={(e) => {
-                  setPrefixCodeInput(e.target.value);
-                }}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') {
-                    (e.target as HTMLInputElement).blur();
-                  }
-                }}
-                title={prefixCodeDisplayText}
-                className="flex-1 min-w-0 h-7 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold text-indigo-700 dark:text-indigo-400 truncate"
-              />
-              <button
-                type="button"
-                onClick={() => {
-                  setPrefixModalSearch('');
-                  setShowPrefixLookupModal(true);
-                }}
-                className="h-7 px-2 rounded bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold flex items-center gap-1 cursor-pointer shrink-0 shadow-xs"
-                title="ค้นหารหัสส่วนงาน/แผนก (F4)"
-              >
-                <Search className="w-3.5 h-3.5" />
-                ค้นหา
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setPrefixCode('');
-                  setPrefixCodeInput('');
-                  setIsEditingPrefixCode(false);
+          {/* 3. ส่วนงาน/แผนก */}
+          <div className="w-[270px] shrink-0 flex items-center gap-1.5">
+            <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">
+              ส่วนงาน
+            </span>
+            <input
+              type="text"
+              value={isEditingPrefixCode ? prefixCodeInput : prefixCodeDisplayText}
+              onFocus={(e) => {
+                setIsEditingPrefixCode(true);
+                setPrefixCodeInput(prefixCode);
+                e.target.select();
+              }}
+              onBlur={() => {
+                setIsEditingPrefixCode(false);
+                const clean = prefixCodeInput.trim().split(/[-\s]/)[0].slice(0, 6);
+                if (clean && clean !== prefixCode) {
+                  setPrefixCode(clean);
                   setPage(0);
-                }}
-                className="h-7 px-2 rounded border border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-medium cursor-pointer shrink-0"
-              >
-                ล้าง
-              </button>
-            </div>
+                }
+              }}
+              onChange={(e) => {
+                setPrefixCodeInput(e.target.value);
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  (e.target as HTMLInputElement).blur();
+                }
+              }}
+              title={prefixCodeDisplayText}
+              className="flex-1 min-w-0 h-7 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-semibold text-indigo-700 dark:text-indigo-400 truncate focus:outline-none focus:ring-1 focus:ring-emerald-500"
+            />
+            <button
+              type="button"
+              onClick={() => {
+                setPrefixModalSearch('');
+                setShowPrefixLookupModal(true);
+              }}
+              className="h-7 px-2 rounded bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer shrink-0 transition-colors"
+              title="ค้นหารหัสส่วนงาน/แผนก (F4)"
+            >
+              <Search className="w-3 h-3" />
+              ค้นหา
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setPrefixCode('');
+                setPrefixCodeInput('');
+                setIsEditingPrefixCode(false);
+                setPage(0);
+              }}
+              className="h-7 px-1.5 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-[11px] font-medium cursor-pointer shrink-0 transition-colors"
+            >
+              ล้าง
+            </button>
           </div>
 
           {/* 4. เลขที่ใบสำคัญ */}
-          <div className="w-[110px] shrink-0">
-            <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
-              เลขที่ใบสำคัญ
-            </label>
+          <div className="w-[155px] shrink-0 flex items-center gap-1.5">
+            <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">
+              เลขที่
+            </span>
             <input
               type="text"
               maxLength={6}
@@ -1421,20 +1407,22 @@ export default function GLQ110InquiryPage() {
                 setDocNo(e.target.value);
                 setPage(0);
               }}
-              className="w-full h-7 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-mono text-slate-900 dark:text-white text-center"
+              className="flex-1 min-w-0 h-7 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-mono text-slate-900 dark:text-slate-100 text-center focus:outline-none focus:ring-1 focus:ring-emerald-500"
             />
           </div>
 
-          {/* 5. วันที่เอกสาร */}
-          <div className="w-[140px] shrink-0">
-            <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
-              วันที่เอกสาร
-            </label>
-            <AS400DatePicker
-              value={docDate}
-              onChange={(val: string) => setDocDate(val)}
-              className="w-full h-7 text-xs"
-            />
+          {/* 5. วันที่ */}
+          <div className="w-[165px] shrink-0 flex items-center gap-1.5">
+            <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">
+              วันที่
+            </span>
+            <div className="flex-1 min-w-0">
+              <AS400DatePicker
+                value={docDate}
+                onChange={(val: string) => setDocDate(val)}
+                className="w-full h-7 text-xs"
+              />
+            </div>
           </div>
         </div>
 
@@ -1460,55 +1448,8 @@ export default function GLQ110InquiryPage() {
       </div>
       </div>
 
-      {/* ─── 5. Main Inquiry Subfile Card (Photos 1-5 Exact Screen Structures) ── */}
-      <div className="flex-1 min-h-0 flex flex-col bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
-        {/* Context Subheader Bar matching Photos 1-5 */}
-        <div className="shrink-0 px-4 py-3 bg-slate-900 text-white flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-b border-slate-800">
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
-            <span className="text-emerald-400 font-bold font-mono">
-              Year: {year}
-            </span>
-            <span className="text-emerald-400 font-bold font-mono">
-              Period: {period}
-            </span>
-            <span>
-              <span className="text-slate-400">Company Code:</span>{' '}
-              <strong className="text-white">{companyCode}</strong> {resolvedCompanyName}
-            </span>
-            <span>
-              <span className="text-slate-400">Branch Code:</span>{' '}
-              <strong className="text-white">{branchCode}</strong> {resolvedBranchName}
-            </span>
-
-            {mode === 'F2' && (
-              <span className="px-2 py-0.5 rounded bg-amber-500/20 border border-amber-400/40 text-amber-300 font-semibold">
-                Document Code: {docCode} — {summaryMeta.docCodeName || resolvedDocCodeInfo?.thai_name || ''}
-              </span>
-            )}
-            {mode === 'F3' && (
-              <span className="px-2 py-0.5 rounded bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 font-semibold">
-                Account Code: {summaryMeta.formattedAccountCode || formatAccountInputDisplay(accountCode)}{' '}
-                {summaryMeta.accountThaiName || resolvedAccountInfo?.thai_name || ''}
-              </span>
-            )}
-            {mode === 'F4' && (
-              <span className="px-2 py-0.5 rounded bg-indigo-500/20 border border-indigo-400/40 text-indigo-300 font-semibold">
-                Prefix Code: {formatPrefixDisplay(prefixCode)}{' '}
-                {summaryMeta.prefixName || resolvedPrefixInfo?.thai_name || 'ส่วนกลาง'}
-              </span>
-            )}
-            {!mode && (
-              <span className="px-2 py-0.5 rounded bg-slate-800 text-slate-400 font-medium">
-                ยังไม่ได้เลือกฟังก์ชันการสอบถาม (กรุณากด F2 - F5)
-              </span>
-            )}
-          </div>
-
-          <div className="text-xs font-bold text-emerald-400 tracking-wide shrink-0">
-            {mode ? MODE_CONFIG[mode].engTitle : 'Inquiry Subfile (F2 - F5)'}
-          </div>
-        </div>
-
+      {/* ─── 5. Main Inquiry Subfile Card ── */}
+      <div className="flex-1 min-h-0 flex flex-col bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 shadow-xs overflow-hidden">
         {/* Table Content */}
         <div className="flex-1 min-h-0 overflow-auto">
           {!mode && (

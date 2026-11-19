@@ -196,6 +196,19 @@ export function Arm110HeaderCard(props: Arm110HeaderCardProps) {
     clearFieldError,
   } = props
 
+  const [isEditingCustomer, setIsEditingCustomer] = React.useState(false)
+  const customerSingleDisplay = formCustomerCode
+    ? formCustomerName && formCustomerName !== "-"
+      ? `${formCustomerCode} - ${formCustomerName}`
+      : formCustomerCode
+    : ""
+  const [isEditingSalesman, setIsEditingSalesman] = React.useState(false)
+  const salesmanSingleDisplay = formSalesmanCode
+    ? salesmanNameDisplay && salesmanNameDisplay !== "-"
+      ? `${formSalesmanCode} - ${salesmanNameDisplay}`
+      : formSalesmanCode
+    : ""
+
   const branchOptions =
     branches.length > 0
       ? branches
@@ -364,33 +377,36 @@ export function Arm110HeaderCard(props: Arm110HeaderCardProps) {
               ลูกค้า <span className="text-rose-500">*</span>
             </span>
             <Input
-              maxLength={8}
+              maxLength={isEditingCustomer ? 8 : 100}
               disabled={isReadOnly}
-              value={formCustomerCode}
+              value={isEditingCustomer ? formCustomerCode : customerSingleDisplay}
+              title={customerSingleDisplay}
+              onFocus={(e) => {
+                setIsEditingCustomer(true)
+                requestAnimationFrame(() => e.target.select())
+              }}
               onChange={(e) => {
                 clearFieldError("customer_code")
                 setFormCustomerCode(e.target.value.toUpperCase())
               }}
-              onBlur={onCustomerCodeBlur}
+              onBlur={() => {
+                setIsEditingCustomer(false)
+                onCustomerCodeBlur()
+              }}
               onKeyDown={(e) => {
                 if (e.key === "Enter") {
                   e.preventDefault()
-                  onCustomerCodeBlur()
+                  ;(e.target as HTMLInputElement).blur()
                 } else if (e.key === "F2" || e.key === "F4") {
                   e.preventDefault()
                   onOpenCustomerLookup()
                 }
               }}
               className={cn(
-                "h-7 w-24 shrink-0 text-xs font-mono font-bold uppercase bg-white dark:bg-slate-800 disabled:opacity-100",
+                "h-7 flex-1 min-w-0 text-xs font-medium bg-white dark:bg-slate-800 disabled:opacity-100",
                 isReadOnly && LOCKED_CLS,
                 errorFields.has("customer_code") && ERR_CLS
               )}
-            />
-            <Input
-              disabled
-              value={formCustomerName}
-              className={cn("h-7 flex-1 min-w-0 text-xs disabled:opacity-100", LOCKED_CLS)}
             />
             {!isReadOnly && (
               <>
@@ -400,7 +416,11 @@ export function Arm110HeaderCard(props: Arm110HeaderCardProps) {
                 </button>
                 <button
                   type="button"
-                  onClick={() => (onClearCustomer ? onClearCustomer() : setFormCustomerCode(""))}
+                  onClick={() => {
+                    setIsEditingCustomer(false)
+                    if (onClearCustomer) onClearCustomer()
+                    else setFormCustomerCode("")
+                  }}
                   className={BTN_CLR}
                 >
                   ล้าง
@@ -455,32 +475,35 @@ export function Arm110HeaderCard(props: Arm110HeaderCardProps) {
           <div className="md:col-span-4 flex items-center gap-1.5 min-w-0">
             <span className={LBL}>พนักงานขาย</span>
             <Input
-              maxLength={4}
+              maxLength={isEditingSalesman ? 4 : 60}
               disabled={isReadOnly}
-              value={formSalesmanCode}
+              value={isEditingSalesman ? formSalesmanCode : salesmanSingleDisplay}
+              title={salesmanSingleDisplay}
+              onFocus={(e) => {
+                setIsEditingSalesman(true)
+                requestAnimationFrame(() => e.target.select())
+              }}
               onChange={(e) => {
                 clearFieldError("salesman_code")
                 setFormSalesmanCode(e.target.value.toUpperCase())
               }}
               onBlur={() => {
+                setIsEditingSalesman(false)
                 if (!isReadOnly) onCodeFieldBlur("SALESMAN", formSalesmanCode)
               }}
               onKeyDown={(e) => {
-                if ((e.key === "F2" || e.key === "F4") && !isReadOnly) {
+                if (e.key === "Enter") {
+                  ;(e.target as HTMLInputElement).blur()
+                } else if ((e.key === "F2" || e.key === "F4") && !isReadOnly) {
                   e.preventDefault()
                   onOpenCodeLookup("SALESMAN")
                 }
               }}
               className={cn(
-                "h-7 w-14 shrink-0 text-xs font-mono font-bold uppercase bg-white dark:bg-slate-800 disabled:opacity-100",
+                "h-7 flex-1 min-w-0 text-xs font-medium bg-white dark:bg-slate-800 disabled:opacity-100",
                 isReadOnly && LOCKED_CLS,
                 errorFields.has("salesman_code") && ERR_CLS
               )}
-            />
-            <Input
-              disabled
-              value={salesmanNameDisplay}
-              className={cn("h-7 flex-1 min-w-0 text-xs disabled:opacity-100", LOCKED_CLS)}
             />
             {!isReadOnly && (
               <>
@@ -491,6 +514,7 @@ export function Arm110HeaderCard(props: Arm110HeaderCardProps) {
                 <button
                   type="button"
                   onClick={() => {
+                    setIsEditingSalesman(false)
                     setFormSalesmanCode("")
                     onCodeFieldBlur("SALESMAN", "")
                   }}

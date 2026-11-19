@@ -44,6 +44,7 @@ import {
   ArrowLeft,
   BarChart3,
   Receipt,
+  BookOpen,
 } from "lucide-react"
 import { formatCurrency, cn } from "@/lib/utils"
 import { exportReportToExcel } from "@/lib/report-exporter"
@@ -1202,72 +1203,60 @@ export default function ICQ110CPage() {
   return (
     <div className="h-full flex flex-col overflow-hidden text-slate-800 dark:text-slate-100 min-h-0">
       <div className="space-y-1.5 w-full flex-1 flex flex-col min-h-0 overflow-hidden">
-        {/* ── 1. Top Header Card (Exact PAQ110C Style) ── */}
-        <div className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded shadow-sm px-3 py-1.5 flex flex-wrap items-center justify-between gap-2 shrink-0">
-          <div className="flex items-center gap-2">
-            <span className="font-mono text-xs font-bold px-2 py-0.5 bg-blue-100 dark:bg-blue-950/80 text-blue-700 dark:text-blue-300 rounded border border-blue-300 dark:border-blue-800 shadow-sm">
-              ICQ110C
-            </span>
-            <h1 className="text-sm font-bold text-slate-900 dark:text-slate-50 tracking-tight">
-              สอบถามข้อมูลระบบสินค้าคงคลังตามผลิตภัณฑ์ (Inquiry Stock Information By Product)
-            </h1>
-            <Badge
-              variant="outline"
-              className="text-[10px] px-1.5 py-0 bg-emerald-50 text-emerald-700 border-emerald-300 dark:bg-emerald-950/40 dark:text-emerald-400 font-semibold"
-            >
-              4 ฟังก์ชันสอบถาม
-            </Badge>
+        {/* ── 1. Top Header & Compact Pill Ribbon (ARQ110 Standard) ── */}
+        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg shadow-xs px-3 py-2 space-y-2 shrink-0">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <div className="w-7 h-7 rounded-lg bg-emerald-600 text-white flex items-center justify-center shrink-0 shadow-xs">
+                <BookOpen className="w-4 h-4" />
+              </div>
+              <h1 className="text-sm font-bold text-slate-900 dark:text-slate-100 leading-tight">
+                สอบถามข้อมูลระบบสินค้าคงคลัง
+              </h1>
+            </div>
+
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={handleExecuteSearch}
+                className="h-7 px-2.5 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 text-slate-700 dark:text-slate-200 text-xs font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+              >
+                <RefreshCw className={cn("w-3.5 h-3.5", loading && "animate-spin")} />
+                <span>รีเฟรชข้อมูล</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleExportExcel}
+                className="h-7 px-2.5 rounded bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold inline-flex items-center gap-1.5 transition-colors shadow-xs cursor-pointer"
+              >
+                <FileSpreadsheet className="w-3.5 h-3.5" />
+                <span>ส่งออก Excel</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  if (previousTab) {
+                    handleBackToPreviousTab()
+                  } else {
+                    router.push("/")
+                  }
+                }}
+                className={cn(
+                  "h-7 px-2.5 rounded text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer",
+                  previousTab
+                    ? "bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300"
+                    : "border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 text-slate-700 dark:text-slate-200"
+                )}
+                title={previousTab ? `กลับหน้า ${previousTab}` : "ออกสู่เมนูหลัก (F12)"}
+              >
+                <ArrowLeft className="w-3.5 h-3.5" />
+                <span>{previousTab ? `ย้อนกลับ ${previousTab} (F12)` : "ออก (F12)"}</span>
+              </button>
+            </div>
           </div>
 
-          <div className="flex items-center gap-1.5">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={handleExecuteSearch}
-              className="border-slate-300 dark:border-slate-700 text-xs h-7 px-2.5 flex items-center gap-1 hover:bg-slate-100 dark:hover:bg-slate-800"
-            >
-              <RefreshCw className={cn("w-3 h-3", loading && "animate-spin")} />
-              <span>รีเฟรชข้อมูล</span>
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={handleExportExcel}
-              className="border-slate-300 dark:border-slate-700 text-xs h-7 px-2.5 flex items-center gap-1 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/30"
-            >
-              <FileSpreadsheet className="w-3 h-3" />
-              <span>ส่งออก Excel</span>
-            </Button>
-            <Button
-              type="button"
-              variant={previousTab ? "outline" : "destructive"}
-              size="sm"
-              onClick={() => {
-                if (previousTab) {
-                  handleBackToPreviousTab()
-                } else {
-                  router.push("/")
-                }
-              }}
-              className={cn(
-                "text-xs h-7 px-2.5 flex items-center gap-1 shadow-sm cursor-pointer",
-                previousTab
-                  ? "border-slate-300 dark:border-slate-700 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-200"
-                  : ""
-              )}
-              title={previousTab ? `กลับหน้า ${previousTab}` : "จบการทำงาน / ออกสู่เมนูหลัก (F12)"}
-            >
-              {previousTab ? <ArrowLeft className="w-3 h-3" /> : <LogOut className="w-3 h-3" />}
-              <span>{previousTab ? `กลับหน้า ${previousTab}` : "ออก (F12)"}</span>
-            </Button>
-          </div>
-        </div>
-
-        {/* ── 2. Top Ribbon: Interactive Function Keys Cards (4 Balanced Cards in 1 Uniform Row) ── */}
-        <div className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded shadow-sm p-1.5 shrink-0">
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+          {/* ── 2. Top Ribbon: Interactive Function Keys (ARQ110 Pill Style) ── */}
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
             {primaryFKeyTabs.map((t) => {
               const isActive = activeTab === t.key
               return (
@@ -1277,25 +1266,35 @@ export default function ICQ110CPage() {
                   onClick={() => handleSelectRibbonTab(t.key)}
                   title={`${t.key} — ${t.label} (${t.desc})`}
                   className={cn(
-                    "px-3 py-1.5 text-center rounded border transition-all flex items-center justify-center text-xs cursor-pointer select-none",
+                    "h-7 px-2 rounded-md border text-left flex items-center gap-1.5 transition-all cursor-pointer select-none",
                     isActive
-                      ? "bg-blue-600 text-white border-blue-700 shadow-sm ring-1 ring-blue-500 font-semibold"
-                      : "bg-slate-50 dark:bg-slate-800/60 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700/60"
+                      ? "bg-emerald-50 dark:bg-emerald-950/50 border-emerald-500 text-emerald-900 dark:text-emerald-200 ring-1 ring-emerald-400/50 shadow-xs"
+                      : "bg-slate-50/70 dark:bg-slate-800/60 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
                   )}
                 >
-                  <span className="text-xs truncate leading-tight font-semibold">{t.label}</span>
+                  <span
+                    className={cn(
+                      "px-1 py-0.5 rounded text-[10px] font-bold shrink-0 leading-none",
+                      isActive
+                        ? "bg-emerald-600 text-white"
+                        : "bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200"
+                    )}
+                  >
+                    {t.key}
+                  </span>
+                  <span className="text-[11px] font-semibold truncate">{t.label}</span>
                 </button>
               )
             })}
           </div>
         </div>
 
-        {/* ── 3. Filter Criteria Panel (Exact PAQ110C 3-Row Layout, Replacing Vendor with Warehouse) ── */}
-        <div className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded p-2.5 shadow-sm space-y-2 text-xs shrink-0">
-          {/* Row 1: บริษัท | สาขา | แผนก | ประเภทเอกสาร */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 items-center">
-            <div className="flex items-center gap-1.5">
-              <span className="font-medium text-slate-600 dark:text-slate-300 w-12 text-right shrink-0 text-xs">
+        {/* ── 3. Filter Criteria Panel (ARQ110 Compact Inline Standard) ── */}
+        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-1.5 shadow-xs space-y-1.5 text-xs shrink-0">
+          {/* Row 1 (Inline): บริษัท · สาขา · แผนก · ประเภท */}
+          <div className="grid grid-cols-12 gap-2 items-center">
+            <div className="col-span-3 flex items-center gap-1.5 min-w-0">
+              <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">
                 บริษัท
               </span>
               <Select
@@ -1305,21 +1304,21 @@ export default function ICQ110CPage() {
                   if (!activeTab) setActiveTab("F4")
                 }}
               >
-                <SelectTrigger className="w-full text-xs bg-white dark:bg-slate-900 border-slate-300 h-7">
+                <SelectTrigger className="flex-1 min-w-0 text-xs bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700 h-7">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
                   {companies.map((c) => (
                     <SelectItem key={c.code} value={c.code} className="text-xs">
-                      {c.code === "ALL" ? c.name : `${c.code} ${c.name}`}
+                      {c.code === "ALL" ? c.name : `${c.code} — ${c.name}`}
                     </SelectItem>
                   ))}
                 </SelectContent>
               </Select>
             </div>
 
-            <div className="flex items-center gap-1.5">
-              <span className="font-medium text-slate-600 dark:text-slate-300 w-12 text-right shrink-0 text-xs">
+            <div className="col-span-3 flex items-center gap-1.5 min-w-0">
+              <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">
                 สาขา
               </span>
               <Select
@@ -1329,7 +1328,7 @@ export default function ICQ110CPage() {
                   if (!activeTab) setActiveTab("F4")
                 }}
               >
-                <SelectTrigger className="w-full text-xs bg-white dark:bg-slate-900 border-slate-300 h-7">
+                <SelectTrigger className="flex-1 min-w-0 text-xs bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700 h-7">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -1342,8 +1341,8 @@ export default function ICQ110CPage() {
               </Select>
             </div>
 
-            <div className="flex items-center gap-1.5">
-              <span className="font-medium text-slate-600 dark:text-slate-300 w-12 text-right shrink-0 text-xs">
+            <div className="col-span-3 flex items-center gap-1.5 min-w-0">
+              <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">
                 แผนก
               </span>
               <Select
@@ -1353,12 +1352,12 @@ export default function ICQ110CPage() {
                   if (!activeTab) setActiveTab("F4")
                 }}
               >
-                <SelectTrigger className="w-full text-xs bg-white dark:bg-slate-900 border-slate-300 h-7">
+                <SelectTrigger className="flex-1 min-w-0 text-xs bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700 h-7">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="ALL" className="text-xs font-semibold">
-                    ทุกแผนก (ALL)
+                    ทุกแผนก
                   </SelectItem>
                   {departments.map((d) => (
                     <SelectItem key={d.code} value={d.code} className="text-xs">
@@ -1369,9 +1368,9 @@ export default function ICQ110CPage() {
               </Select>
             </div>
 
-            <div className="flex items-center gap-1.5">
-              <span className="font-medium text-slate-600 dark:text-slate-300 w-24 text-right shrink-0 text-xs">
-                ประเภทเอกสาร
+            <div className="col-span-3 flex items-center gap-1.5 min-w-0">
+              <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">
+                ประเภท
               </span>
               <Select
                 value={filterDocType}
@@ -1380,35 +1379,35 @@ export default function ICQ110CPage() {
                   if (!activeTab) setActiveTab("F4")
                 }}
               >
-                <SelectTrigger className="w-full text-xs bg-white dark:bg-slate-900 border-slate-300 h-7">
+                <SelectTrigger className="flex-1 min-w-0 text-xs bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700 h-7">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="ALL" className="text-xs font-semibold">
-                    ทั้งหมด (รับ / เบิกจ่าย / ขาย / โอนคลัง)
+                    ทุกประเภทเอกสาร
                   </SelectItem>
                   <SelectItem value="REC" className="text-xs">
-                    ใบรับสินค้าเข้าคลัง (Receive)
+                    ใบรับสินค้าเข้าคลัง
                   </SelectItem>
                   <SelectItem value="ISS" className="text-xs">
-                    ใบเบิก/จ่ายสินค้า (Issue)
+                    ใบเบิก/จ่ายสินค้า
                   </SelectItem>
                   <SelectItem value="INV" className="text-xs">
-                    ใบขายสินค้า/รถยนต์ (Invoice)
+                    ใบขายสินค้า/รถยนต์
                   </SelectItem>
                   <SelectItem value="TRN" className="text-xs">
-                    ใบโอนย้ายระหว่างคลัง (Transfer)
+                    ใบโอนย้ายระหว่างคลัง
                   </SelectItem>
                 </SelectContent>
               </Select>
             </div>
           </div>
 
-          {/* Row 2: ช่วงระหว่างวันที่ | งวดเดือน/ปี (MM/YY) | เลขที่เอกสาร / คำค้นหา | ค้นหา... | ล้าง */}
-          <div className="flex flex-wrap lg:flex-nowrap items-center gap-3 pt-2 border-t border-slate-200 dark:border-slate-800">
+          {/* Row 2 (Inline): ช่วงวันที่ · ทุกช่วงวันที่ · งวด · เลขที่เอกสาร */}
+          <div className="flex flex-wrap items-center gap-2">
             <div className="flex items-center gap-1.5 shrink-0">
-              <span className="font-medium text-slate-600 dark:text-slate-300 text-right shrink-0 text-xs">
-                ช่วงระหว่างวันที่
+              <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">
+                ช่วงวันที่
               </span>
               <div className="w-28 shrink-0">
                 <AS400DatePicker
@@ -1417,7 +1416,7 @@ export default function ICQ110CPage() {
                   className="w-full text-xs h-7"
                 />
               </div>
-              <span className="text-slate-500 font-medium shrink-0 text-xs">ถึง</span>
+              <span className="text-slate-400 shrink-0 text-[11px]">ถึง</span>
               <div className="w-28 shrink-0">
                 <AS400DatePicker
                   value={filterDateTo}
@@ -1425,14 +1424,30 @@ export default function ICQ110CPage() {
                   className="w-full text-xs h-7"
                 />
               </div>
+              <button
+                type="button"
+                onClick={() => {
+                  if (!filterDateFrom && !filterDateTo) {
+                    const now = new Date()
+                    const yy = String(now.getFullYear()).slice(-2)
+                    const mm = String(now.getMonth() + 1).padStart(2, "0")
+                    const dd = String(now.getDate()).padStart(2, "0")
+                    handleDateFromChange(`01/${mm}/${yy}`)
+                    handleDateToChange(`${dd}/${mm}/${yy}`)
+                  } else {
+                    handleDateFromChange("")
+                    handleDateToChange("")
+                  }
+                }}
+                className="h-7 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-[11px] font-medium shrink-0 cursor-pointer transition-colors"
+              >
+                {!filterDateFrom && !filterDateTo ? "เดือนนี้" : "ทุกช่วงวันที่"}
+              </button>
             </div>
 
-            <div className="flex items-center gap-1.5 shrink-0 pl-3 border-l border-slate-200 dark:border-slate-800">
-              <span
-                className="font-medium text-slate-600 dark:text-slate-300 text-right shrink-0 text-xs"
-                title="เลือกงวดเดือน/ปี (MM/YY) เพื่อปรับช่วงระหว่างวันที่อัตโนมัติ"
-              >
-                งวดเดือน/ปี (MM/YY):
+            <div className="flex items-center gap-1.5 shrink-0">
+              <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">
+                งวด
               </span>
               <div className="flex items-center gap-1 shrink-0">
                 <select
@@ -1441,8 +1456,7 @@ export default function ICQ110CPage() {
                     const yy = (criteriaMonthYear.split("/")[1] || curYY).padStart(2, "0")
                     handleMonthYearSelectChange(e.target.value, yy)
                   }}
-                  className="h-7 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-1.5 text-xs font-mono font-bold text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer"
-                  title="เลือกเดือน (01 - 12)"
+                  className="h-7 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-1.5 text-xs font-mono font-semibold text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-emerald-500 cursor-pointer"
                 >
                   {Array.from({ length: 12 }, (_, i) => String(i + 1).padStart(2, "0")).map((mm) => (
                     <option key={mm} value={mm}>
@@ -1457,8 +1471,7 @@ export default function ICQ110CPage() {
                     const mm = (criteriaMonthYear.split("/")[0] || curMM).padStart(2, "0")
                     handleMonthYearSelectChange(mm, e.target.value)
                   }}
-                  className="h-7 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-1.5 text-xs font-mono font-bold text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500 cursor-pointer"
-                  title="เลือกปี ค.ศ. (ย้อนหลัง 10 ปี)"
+                  className="h-7 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-1.5 text-xs font-mono font-semibold text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-emerald-500 cursor-pointer"
                 >
                   {Array.from({ length: 11 }, (_, i) => new Date().getFullYear() - i).map((fullYr) => {
                     const yy = String(fullYr).slice(-2)
@@ -1472,265 +1485,230 @@ export default function ICQ110CPage() {
               </div>
             </div>
 
-            <div className="flex items-center gap-2 flex-1 min-w-[220px]">
-              <span className="font-medium text-slate-600 dark:text-slate-300 text-right shrink-0 text-xs">
+            <div className="flex items-center gap-1.5 flex-1 min-w-[200px]">
+              <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">
                 เลขที่เอกสาร
               </span>
-              <div className="relative flex-1 min-w-[120px]">
-                <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
-                <Input
-                  value={filterDocNo}
-                  onChange={(e) => setFilterDocNo(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") handleExecuteSearch()
-                  }}
-                  className="pl-8 text-xs bg-white dark:bg-slate-900 border-slate-300 h-7 w-full"
-                  maxLength={30}
-                />
-              </div>
-              <Button
+              <Input
+                value={filterDocNo}
+                onChange={(e) => setFilterDocNo(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") handleExecuteSearch()
+                }}
+                className="text-xs bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700 h-7 flex-1 min-w-0"
+                maxLength={30}
+              />
+              <button
                 type="button"
-                size="sm"
-                onClick={handleExecuteSearch}
-                className="bg-blue-600 hover:bg-blue-700 text-white text-xs h-7 px-3 shrink-0 font-medium flex items-center gap-1 shadow-sm"
-              >
-                <Search className="w-3.5 h-3.5" />
-                <span>ค้นหา...</span>
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
                 onClick={handleClearCriteria}
-                className="text-xs h-7 px-2 border-slate-300 hover:bg-slate-100 shrink-0"
-                title="ล้างเงื่อนไข"
+                className="h-7 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-[11px] font-medium shrink-0 cursor-pointer transition-colors"
+                title="ล้างเงื่อนไขทั้งหมด"
               >
                 ล้าง
-              </Button>
+              </button>
             </div>
           </div>
 
-          {/* Row 3: 1. รหัสสินค้า (F2) | 2. คลังสินค้า (F5) | 3. เลขคัสซี / ตัวถัง (F3) */}
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 pt-2 border-t border-slate-200 dark:border-slate-800">
-            {/* ส่วนที่ 1: รหัสสินค้า (Item Code) */}
-            <div className="lg:col-span-5 flex flex-col gap-1">
-              <div className="flex items-center justify-between">
-                <label className="font-semibold text-slate-700 dark:text-slate-300 text-xs">
-                  รหัสสินค้า (Item Code)
-                </label>
-                <button
-                  type="button"
-                  onClick={() => handleOpenProductModal(criteriaProductCode)}
-                  className="text-[11px] text-emerald-700 dark:text-emerald-400 hover:text-emerald-900 font-semibold hover:underline flex items-center gap-1 cursor-pointer"
-                  title="คลิกเพื่อค้นหาสินค้า (F2)"
-                >
-                  <Search className="w-3 h-3" />
-                  <span>ค้นหาสินค้า (F2)</span>
-                </button>
-              </div>
-              <div className="flex items-center gap-1.5">
-                <Input
-                  value={criteriaProductCode}
-                  onChange={(e) => {
-                    const val = e.target.value.toUpperCase()
-                    setCriteriaProductCode(val)
-                    if (!val.trim()) {
-                      setCriteriaProductName("")
-                      if (lastSearchedProductRef.current !== "") {
-                        lastSearchedProductRef.current = ""
-                        fetchInquiryData(activeTab, { productCode: "" })
-                      }
-                    }
-                  }}
-                  onBlur={() => {
-                    const clean = criteriaProductCode.trim().toUpperCase()
-                    if (clean !== lastSearchedProductRef.current) {
-                      lastSearchedProductRef.current = clean
-                      handleLookupProductByCode(clean, true)
-                    }
-                  }}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") {
-                      e.preventDefault()
-                      const clean = criteriaProductCode.trim().toUpperCase()
-                      lastSearchedProductRef.current = clean
-                      handleLookupProductByCode(clean, true)
-                    }
-                  }}
-                  onFocus={(e) => e.target.select()}
-                  maxLength={20}
-                  className="text-xs h-7 w-28 shrink-0 font-mono font-bold bg-white dark:bg-slate-900 border-slate-300 text-emerald-700 dark:text-emerald-400"
-                />
-                <Input
-                  value={criteriaProductName}
-                  disabled
-                  className="text-xs h-7 flex-1 bg-slate-50 dark:bg-slate-800/80 border-slate-300 text-slate-900 dark:text-slate-100 font-medium [&:disabled]:[-webkit-text-fill-color:currentColor]"
-                />
-                {criteriaProductCode && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setCriteriaProductCode("")
-                      setCriteriaProductName("")
+          {/* Row 3 (Inline): สินค้า · คลัง · เลขตัวถัง [🔍 ค้นหา][ล้าง] */}
+          <div className="grid grid-cols-12 gap-2 items-center">
+            {/* ส่วนที่ 1: สินค้า */}
+            <div className="col-span-4 flex items-center gap-1.5 min-w-0">
+              <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">
+                สินค้า
+              </span>
+              <Input
+                value={criteriaProductCode}
+                onChange={(e) => {
+                  const val = e.target.value.toUpperCase()
+                  setCriteriaProductCode(val)
+                  if (!val.trim()) {
+                    setCriteriaProductName("")
+                    if (lastSearchedProductRef.current !== "") {
                       lastSearchedProductRef.current = ""
                       fetchInquiryData(activeTab, { productCode: "" })
-                    }}
-                    className="text-slate-400 hover:text-rose-600 p-1 shrink-0"
-                    title="ล้างรหัสสินค้า"
-                  >
-                    <X className="w-4 h-4" />
-                  </button>
-                )}
-              </div>
+                    }
+                  }
+                }}
+                onBlur={() => {
+                  const clean = criteriaProductCode.trim().toUpperCase()
+                  if (clean !== lastSearchedProductRef.current) {
+                    lastSearchedProductRef.current = clean
+                    handleLookupProductByCode(clean, true)
+                  }
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault()
+                    const clean = criteriaProductCode.trim().toUpperCase()
+                    lastSearchedProductRef.current = clean
+                    handleLookupProductByCode(clean, true)
+                  }
+                }}
+                onFocus={(e) => e.target.select()}
+                maxLength={20}
+                className="text-xs h-7 w-24 shrink-0 font-mono font-bold bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100"
+              />
+              <Input
+                value={criteriaProductName}
+                disabled
+                className="text-xs h-7 flex-1 min-w-0 bg-slate-50 dark:bg-slate-800/80 border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 font-medium [&:disabled]:[-webkit-text-fill-color:currentColor]"
+              />
+              <button
+                type="button"
+                onClick={() => handleOpenProductModal(criteriaProductCode)}
+                className="h-7 px-2 rounded bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-semibold inline-flex items-center gap-1 shrink-0 cursor-pointer transition-colors"
+                title="ค้นหาสินค้า (F2)"
+              >
+                <Search className="w-3 h-3" />
+                ค้นหา
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setCriteriaProductCode("")
+                  setCriteriaProductName("")
+                  lastSearchedProductRef.current = ""
+                  fetchInquiryData(activeTab, { productCode: "" })
+                }}
+                className="h-7 px-1.5 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-[11px] font-medium shrink-0 cursor-pointer transition-colors"
+              >
+                ล้าง
+              </button>
             </div>
 
-            {/* ส่วนที่ 2: คลังสินค้า (Warehouse) */}
-            <div className="lg:col-span-4 flex flex-col gap-1">
-              <div className="flex items-center justify-between">
-                <label className="font-semibold text-slate-700 dark:text-slate-300 text-xs">
-                  คลังสินค้า
-                </label>
-                <button
-                  type="button"
-                  onClick={() => handleOpenWarehouseModal()}
-                  className="text-[11px] text-blue-600 dark:text-blue-400 hover:text-blue-800 font-semibold hover:underline flex items-center gap-1 cursor-pointer"
-                  title="คลิกเพื่อค้นหาคลังสินค้า (F5)"
-                >
-                  <Search className="w-3 h-3" />
-                  <span>ค้นหาคลังสินค้า (F5)</span>
-                </button>
-              </div>
-              <div className="flex items-center gap-1.5">
-                <Input
-                  ref={warehouseInputRef}
-                  value={criteriaWarehouseCode}
-                  onChange={(e) => {
-                    const val = e.target.value.toUpperCase()
-                    setCriteriaWarehouseCode(val)
-                    if (val.trim()) {
-                      if (errorField === "warehouse") {
-                        setErrorField(null)
-                        setFormError("")
-                      }
-                    } else {
-                      setCriteriaWarehouseName("")
-                      if (lastSearchedWarehouseRef.current !== "") {
-                        lastSearchedWarehouseRef.current = ""
-                        fetchInquiryData(activeTab, { warehouseCode: "" })
-                      }
+            {/* ส่วนที่ 2: คลังสินค้า */}
+            <div className="col-span-4 flex items-center gap-1.5 min-w-0">
+              <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">
+                คลัง
+              </span>
+              <Input
+                ref={warehouseInputRef}
+                value={criteriaWarehouseCode}
+                onChange={(e) => {
+                  const val = e.target.value.toUpperCase()
+                  setCriteriaWarehouseCode(val)
+                  if (val.trim()) {
+                    if (errorField === "warehouse") {
+                      setErrorField(null)
+                      setFormError("")
                     }
-                  }}
-                  onBlur={() => {
-                    const clean = criteriaWarehouseCode.trim().toUpperCase()
-                    if (clean !== lastSearchedWarehouseRef.current) {
-                      lastSearchedWarehouseRef.current = clean
-                      handleLookupWarehouseByCode(clean, true)
-                    }
-                  }}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") {
-                      e.preventDefault()
-                      const clean = criteriaWarehouseCode.trim().toUpperCase()
-                      lastSearchedWarehouseRef.current = clean
-                      handleLookupWarehouseByCode(clean, true)
-                    }
-                  }}
-                  onFocus={(e) => e.target.select()}
-                  maxLength={5}
-                  className={cn(
-                    "text-xs h-7 w-24 shrink-0 font-mono font-bold bg-white dark:bg-slate-900 border-slate-300 text-blue-700 dark:text-blue-400",
-                    errorField === "warehouse" &&
-                    "!bg-rose-50 dark:!bg-rose-950/50 !border-rose-400 dark:!border-rose-700 ring-1 ring-rose-300 dark:ring-rose-800 text-rose-700 dark:text-rose-300"
-                  )}
-                />
-                <Input
-                  value={criteriaWarehouseName}
-                  disabled
-                  className="text-xs h-7 flex-1 bg-slate-50 dark:bg-slate-800/80 border-slate-300 text-slate-900 dark:text-slate-100 font-medium [&:disabled]:[-webkit-text-fill-color:currentColor]"
-                />
-                {criteriaWarehouseCode && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setCriteriaWarehouseCode("")
-                      setCriteriaWarehouseName("")
+                  } else {
+                    setCriteriaWarehouseName("")
+                    if (lastSearchedWarehouseRef.current !== "") {
                       lastSearchedWarehouseRef.current = ""
                       fetchInquiryData(activeTab, { warehouseCode: "" })
-                    }}
-                    className="text-slate-400 hover:text-rose-600 p-1 shrink-0"
-                    title="ล้างคลังสินค้า"
-                  >
-                    <X className="w-4 h-4" />
-                  </button>
+                    }
+                  }
+                }}
+                onBlur={() => {
+                  const clean = criteriaWarehouseCode.trim().toUpperCase()
+                  if (clean !== lastSearchedWarehouseRef.current) {
+                    lastSearchedWarehouseRef.current = clean
+                    handleLookupWarehouseByCode(clean, true)
+                  }
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault()
+                    const clean = criteriaWarehouseCode.trim().toUpperCase()
+                    lastSearchedWarehouseRef.current = clean
+                    handleLookupWarehouseByCode(clean, true)
+                  }
+                }}
+                onFocus={(e) => e.target.select()}
+                maxLength={5}
+                className={cn(
+                  "text-xs h-7 w-20 shrink-0 font-mono font-bold bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100",
+                  errorField === "warehouse" &&
+                  "!bg-rose-50 dark:!bg-rose-950/50 !border-rose-400 dark:!border-rose-700 ring-1 ring-rose-300 dark:ring-rose-800 text-rose-700 dark:text-rose-300"
                 )}
-              </div>
+              />
+              <Input
+                value={criteriaWarehouseName}
+                disabled
+                className="text-xs h-7 flex-1 min-w-0 bg-slate-50 dark:bg-slate-800/80 border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 font-medium [&:disabled]:[-webkit-text-fill-color:currentColor]"
+              />
+              <button
+                type="button"
+                onClick={() => handleOpenWarehouseModal()}
+                className="h-7 px-2 rounded bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-semibold inline-flex items-center gap-1 shrink-0 cursor-pointer transition-colors"
+                title="ค้นหาคลังสินค้า (F5)"
+              >
+                <Search className="w-3 h-3" />
+                ค้นหา
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setCriteriaWarehouseCode("")
+                  setCriteriaWarehouseName("")
+                  lastSearchedWarehouseRef.current = ""
+                  fetchInquiryData(activeTab, { warehouseCode: "" })
+                }}
+                className="h-7 px-1.5 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-[11px] font-medium shrink-0 cursor-pointer transition-colors"
+              >
+                ล้าง
+              </button>
             </div>
 
-            {/* ส่วนที่ 3: เลขคัสซี / ตัวถัง (Frame No.) */}
-            <div className="lg:col-span-3 flex flex-col gap-1">
-              <div className="flex items-center justify-between">
-                <label className="font-semibold text-slate-700 dark:text-slate-300 text-xs">
-                  เลขคัสซี / ตัวถัง (Frame No.)
-                </label>
-                <button
-                  type="button"
-                  onClick={() => handleOpenChassisModal(criteriaFrame)}
-                  className="text-[11px] text-indigo-600 dark:text-indigo-400 hover:text-indigo-800 font-semibold hover:underline flex items-center gap-1 cursor-pointer"
-                  title="คลิกเพื่อค้นหาคัสซี (F3)"
-                >
-                  <Search className="w-3 h-3" />
-                  <span>ค้นหาคัสซี (F3)</span>
-                </button>
-              </div>
-              <div className="relative w-full">
-                <Input
-                  value={criteriaFrame}
-                  onChange={(e) => {
-                    const val = e.target.value.toUpperCase()
-                    setCriteriaFrame(val)
-                    if (!val.trim() && lastSearchedFrameRef.current !== "") {
-                      lastSearchedFrameRef.current = ""
-                      fetchInquiryData(activeTab, { frameNo: "" })
-                    }
-                  }}
-                  onBlur={() => {
+            {/* ส่วนที่ 3: เลขตัวถัง */}
+            <div className="col-span-4 flex items-center gap-1.5 min-w-0">
+              <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">
+                เลขตัวถัง
+              </span>
+              <Input
+                value={criteriaFrame}
+                onChange={(e) => {
+                  const val = e.target.value.toUpperCase()
+                  setCriteriaFrame(val)
+                  if (!val.trim() && lastSearchedFrameRef.current !== "") {
+                    lastSearchedFrameRef.current = ""
+                    fetchInquiryData(activeTab, { frameNo: "" })
+                  }
+                }}
+                onBlur={() => {
+                  const clean = criteriaFrame.trim().toUpperCase()
+                  if (clean !== lastSearchedFrameRef.current) {
+                    lastSearchedFrameRef.current = clean
+                    const targetTab = activeTab || "F4"
+                    if (!activeTab && clean) setActiveTab("F4")
+                    fetchInquiryData(targetTab, { frameNo: clean })
+                  }
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault()
                     const clean = criteriaFrame.trim().toUpperCase()
-                    if (clean !== lastSearchedFrameRef.current) {
-                      lastSearchedFrameRef.current = clean
-                      const targetTab = activeTab || "F4"
-                      if (!activeTab && clean) setActiveTab("F4")
-                      fetchInquiryData(targetTab, { frameNo: clean })
-                    }
-                  }}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") {
-                      e.preventDefault()
-                      const clean = criteriaFrame.trim().toUpperCase()
-                      lastSearchedFrameRef.current = clean
-                      const targetTab = activeTab || "F4"
-                      if (!activeTab && clean) setActiveTab("F4")
-                      fetchInquiryData(targetTab, { frameNo: clean })
-                    }
-                  }}
-                  onFocus={(e) => e.target.select()}
-                  maxLength={20}
-                  className="h-7 text-xs font-mono font-bold uppercase bg-white dark:bg-slate-900 border-slate-300 text-indigo-700 dark:text-indigo-400 w-full pr-7"
-                />
-                {criteriaFrame && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setCriteriaFrame("")
-                      lastSearchedFrameRef.current = ""
-                      fetchInquiryData(activeTab, { frameNo: "" })
-                    }}
-                    className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-rose-600"
-                    title="ล้างเลขคัสซี"
-                  >
-                    <X className="w-3.5 h-3.5" />
-                  </button>
-                )}
-              </div>
+                    lastSearchedFrameRef.current = clean
+                    const targetTab = activeTab || "F4"
+                    if (!activeTab && clean) setActiveTab("F4")
+                    fetchInquiryData(targetTab, { frameNo: clean })
+                  }
+                }}
+                onFocus={(e) => e.target.select()}
+                maxLength={20}
+                className="h-7 text-xs font-mono font-bold uppercase bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 flex-1 min-w-0"
+              />
+              <button
+                type="button"
+                onClick={() => handleOpenChassisModal(criteriaFrame)}
+                className="h-7 px-2 rounded bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-semibold inline-flex items-center gap-1 shrink-0 cursor-pointer transition-colors"
+                title="ค้นหาเลขตัวถัง (F3)"
+              >
+                <Search className="w-3 h-3" />
+                ค้นหา
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setCriteriaFrame("")
+                  lastSearchedFrameRef.current = ""
+                  fetchInquiryData(activeTab, { frameNo: "" })
+                }}
+                className="h-7 px-1.5 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-[11px] font-medium shrink-0 cursor-pointer transition-colors"
+              >
+                ล้าง
+              </button>
             </div>
           </div>
 

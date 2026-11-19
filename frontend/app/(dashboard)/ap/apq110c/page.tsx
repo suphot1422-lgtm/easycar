@@ -8,7 +8,7 @@ import {
   FileSpreadsheet, Building2, Receipt, Clock,
   TrendingUp, UserCheck, ShieldCheck,
   Calendar, Layers, Car, CheckCircle2,
-  AlertCircle, LogOut, ArrowRight, ArrowLeft, X, ExternalLink
+  AlertCircle, LogOut, ArrowRight, ArrowLeft, X, ExternalLink, BookOpen
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -334,7 +334,7 @@ export default function APQ110CPage() {
     return `${d}/${m}/${y}`
   })
   const [filterSearch, setFilterSearch] = useState("")
-  const [filterReceiptStatus, setFilterReceiptStatus] = useState<"ALL" | "OUTSTANDING" | "RECEIVED">("OUTSTANDING")
+  const [filterReceiptStatus, setFilterReceiptStatus] = useState<"ALL" | "OUTSTANDING" | "RECEIVED">("ALL")
 
   const formBranches = useMemo(() => {
     let list = branches
@@ -1581,105 +1581,98 @@ export default function APQ110CPage() {
 
   // 12 F-Keys configuration items
   const fKeyTabs: { key: FKeyType; label: string; desc: string }[] = [
-    { key: "F1", label: "F1 รายชื่อเจ้าหนี้", desc: "Search Name" },
-    { key: "F2", label: "F2 P.O. ค้างรับ", desc: "PO.Outstand" },
-    { key: "F3", label: "F3 P.O. สเตทเมนต์", desc: "PO.Statement" },
-    { key: "F4", label: "F4 คงเหลือตามคัสซี", desc: "PO./Ser Bal." },
-    { key: "F5", label: "F5 ข้อมูลทั่วไป", desc: "A/P Fix Infor" },
-    { key: "F6", label: "F6 หนี้คงค้าง", desc: "A/P Outstand" },
-    { key: "F7", label: "F7 สเตทเมนต์", desc: "A/P Statement" },
-    { key: "F8", label: "F8 สรุปยอดบัญชี", desc: "A/P Summary" },
-    { key: "F9", label: "F9 วิเคราะห์อายุหนี้", desc: "Aged/Vendor" },
-    { key: "F10", label: "F10 ยอดเงินตามคัสซี", desc: "PO./Ser Amt" },
-    { key: "F11", label: "F11 เช็คตาม Due", desc: "Chq/Due Dat" },
-    { key: "F12", label: "F12 จบการทำงาน", desc: "End Of Job" },
+    { key: "F1", label: "F1 รายชื่อเจ้าหนี้", desc: "รายชื่อเจ้าหนี้" },
+    { key: "F2", label: "F2 ใบสั่งซื้อค้างรับ", desc: "ใบสั่งซื้อค้างรับ" },
+    { key: "F3", label: "F3 เคลื่อนไหวใบสั่งซื้อ", desc: "เคลื่อนไหวใบสั่งซื้อ" },
+    { key: "F4", label: "F4 คงเหลือตามเลขตัวถัง", desc: "คงเหลือตามเลขตัวถัง" },
+    { key: "F5", label: "F5 ข้อมูลทั่วไป", desc: "ข้อมูลทั่วไปเจ้าหนี้" },
+    { key: "F6", label: "F6 หนี้คงค้าง", desc: "หนี้คงค้าง" },
+    { key: "F7", label: "F7 สเตทเมนต์", desc: "สเตทเมนต์เจ้าหนี้" },
+    { key: "F8", label: "F8 สรุปยอดเจ้าหนี้", desc: "สรุปยอดเจ้าหนี้" },
+    { key: "F9", label: "F9 วิเคราะห์อายุหนี้", desc: "วิเคราะห์อายุหนี้" },
+    { key: "F10", label: "F10 ยอดเงินตามเลขตัวถัง", desc: "ยอดเงินตามเลขตัวถัง" },
+    { key: "F11", label: "F11 เช็คครบกำหนด", desc: "เช็คครบกำหนด" },
+    { key: "F12", label: "F12 จบการทำงาน", desc: "ออก" },
   ]
 
   return (
     <div className="h-full flex flex-col overflow-hidden text-slate-800 dark:text-slate-100 min-h-0">
       <div className="space-y-1.5 w-full flex-1 flex flex-col min-h-0 overflow-hidden">
 
-        {/* ── 1. Top Header Card ── */}
-        <div className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded shadow-sm px-3 py-1.5 flex flex-wrap items-center justify-between gap-2 shrink-0">
-          <div className="flex items-center gap-2">
-            <h1 className="text-sm font-bold text-slate-900 dark:text-slate-50 tracking-tight">
-              สอบถามข้อมูลระบบเจ้าหนี้การค้า
-            </h1>
+        {/* ── 1. Top Header & Compact Pill Ribbon (ARQ110 Standard) ── */}
+        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg shadow-xs px-3 py-2 space-y-2 shrink-0">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <div className="w-7 h-7 rounded-lg bg-emerald-600 text-white flex items-center justify-center shrink-0 shadow-xs">
+                <BookOpen className="w-4 h-4" />
+              </div>
+              <h1 className="text-sm font-bold text-slate-900 dark:text-slate-100 leading-tight">
+                สอบถามข้อมูลระบบเจ้าหนี้การค้า
+              </h1>
+            </div>
+
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => {
+                  if (activeTab === "F2") {
+                    fetchF2POOutstanding(f2Page)
+                  } else {
+                    handleExecuteSearch()
+                  }
+                }}
+                className="h-7 px-2.5 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 text-slate-700 dark:text-slate-200 text-xs font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+              >
+                <RefreshCw className={cn("w-3.5 h-3.5", (loadingF1 || loadingF2 || loadingF3 || loadingF4 || loadingF5 || loadingF6 || loadingF7 || loadingF8 || loadingF9 || loadingF10 || loadingF11) && "animate-spin")} />
+                <span>รีเฟรชข้อมูล</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleExportExcel}
+                className="h-7 px-2.5 rounded bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold inline-flex items-center gap-1.5 transition-colors shadow-xs cursor-pointer"
+              >
+                <FileSpreadsheet className="w-3.5 h-3.5" />
+                <span>ส่งออก Excel</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  if (activeTab === "F3") {
+                    handleBackToF2()
+                  } else if (activeTab === "F7" && previousF6StateRef.current) {
+                    handleBackToF6()
+                  } else {
+                    router.push("/ap")
+                  }
+                }}
+                className={cn(
+                  "h-7 px-2.5 rounded text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer",
+                  activeTab === "F3" || (activeTab === "F7" && Boolean(previousF6StateRef.current))
+                    ? "bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300"
+                    : "border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 text-slate-700 dark:text-slate-200"
+                )}
+                title={
+                  activeTab === "F3"
+                    ? "ย้อนกลับ ใบสั่งซื้อค้างรับ (F2)"
+                    : activeTab === "F7" && Boolean(previousF6StateRef.current)
+                      ? "ย้อนกลับ หนี้คงค้าง (F6)"
+                      : "ออกสู่เมนูหลัก (F12)"
+                }
+              >
+                <ArrowLeft className="w-3.5 h-3.5" />
+                <span>
+                  {activeTab === "F3"
+                    ? "ย้อนกลับ F2 (F12)"
+                    : activeTab === "F7" && Boolean(previousF6StateRef.current)
+                      ? "ย้อนกลับ F6 (F12)"
+                      : "ออก (F12)"}
+                </span>
+              </button>
+            </div>
           </div>
 
-          <div className="flex items-center gap-1.5">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => {
-                if (activeTab === "F2") {
-                  fetchF2POOutstanding(f2Page)
-                } else {
-                  handleExecuteSearch()
-                }
-              }}
-              className="border-slate-300 dark:border-slate-700 text-xs h-7 px-2.5 flex items-center gap-1 hover:bg-slate-100 dark:hover:bg-slate-800"
-            >
-              <RefreshCw className={cn("w-3 h-3", (loadingF1 || loadingF2 || loadingF3 || loadingF4 || loadingF5 || loadingF6 || loadingF7 || loadingF8 || loadingF9 || loadingF10 || loadingF11) && "animate-spin")} />
-              <span>รีเฟรชข้อมูล</span>
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={handleExportExcel}
-              className="border-slate-300 dark:border-slate-700 text-xs h-7 px-2.5 flex items-center gap-1 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/30"
-            >
-              <FileSpreadsheet className="w-3 h-3" />
-              <span>ส่งออก Excel</span>
-            </Button>
-            <Button
-              type="button"
-              variant={activeTab === "F3" || (activeTab === "F7" && Boolean(previousF6StateRef.current)) ? "outline" : "destructive"}
-              size="sm"
-              onClick={() => {
-                if (activeTab === "F3") {
-                  handleBackToF2()
-                } else if (activeTab === "F7" && previousF6StateRef.current) {
-                  handleBackToF6()
-                } else {
-                  router.push("/ap")
-                }
-              }}
-              className={cn(
-                "text-xs h-7 px-2.5 flex items-center gap-1 shadow-sm cursor-pointer",
-                activeTab === "F3" || (activeTab === "F7" && Boolean(previousF6StateRef.current))
-                  ? "border-slate-300 dark:border-slate-700 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-200"
-                  : ""
-              )}
-              title={
-                activeTab === "F3"
-                  ? "กลับหน้ารายการ P.O. ค้างรับ (F2)"
-                  : activeTab === "F7" && Boolean(previousF6StateRef.current)
-                    ? "กลับหน้ารายการหนี้คงค้าง (F6)"
-                    : "จบการทำงาน / ออกสู่เมนูหลัก (F12)"
-              }
-            >
-              {activeTab === "F3" || (activeTab === "F7" && Boolean(previousF6StateRef.current)) ? (
-                <ArrowLeft className="w-3 h-3" />
-              ) : (
-                <LogOut className="w-3 h-3" />
-              )}
-              <span>
-                {activeTab === "F3"
-                  ? "กลับหน้า F2"
-                  : activeTab === "F7" && Boolean(previousF6StateRef.current)
-                    ? "กลับหน้า F6"
-                    : "ออก (F12)"}
-              </span>
-            </Button>
-          </div>
-        </div>
-
-        {/* ── 2. Top Ribbon: 6 Function Keys Buttons (F2, F6, F7, F8, F9, F11) ── */}
-        <div className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded shadow-sm p-1.5 shrink-0">
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-1.5">
+          {/* ── 2. Top Ribbon: 6 Function Keys Compact Pill Row (F2, F6, F7, F8, F9, F11) ── */}
+          <div className="grid grid-cols-3 lg:grid-cols-6 gap-1.5">
             {fKeyTabs.filter(t => !["F1", "F3", "F4", "F5", "F10", "F12"].includes(t.key)).map(t => {
               const isActive = activeTab === t.key
               return (
@@ -1702,21 +1695,23 @@ export default function APQ110CPage() {
                     }
                   }}
                   className={cn(
-                    "px-2.5 py-1.5 text-left rounded border transition-all flex flex-col justify-between text-xs cursor-pointer select-none",
+                    "h-7 px-2 rounded-md border text-left flex items-center gap-1.5 transition-all cursor-pointer select-none",
                     isActive
-                      ? "bg-blue-600 text-white border-blue-700 shadow-sm ring-1 ring-blue-500 font-semibold"
-                      : "bg-slate-50 dark:bg-slate-800/60 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700/60"
+                      ? "bg-emerald-50 dark:bg-emerald-950/50 border-emerald-500 text-emerald-900 dark:text-emerald-200 ring-1 ring-emerald-400/50 shadow-xs"
+                      : "bg-slate-50/70 dark:bg-slate-800/60 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
                   )}
                 >
-                  <div className="flex items-center justify-between w-full">
-                    <span className={cn("font-bold text-[11px]", isActive ? "text-white" : "text-blue-600 dark:text-blue-400")}>
-                      {t.key}
-                    </span>
-                    {isActive && (
-                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                  <span
+                    className={cn(
+                      "px-1 py-0.5 rounded text-[10px] font-bold shrink-0 leading-none",
+                      isActive
+                        ? "bg-emerald-600 text-white"
+                        : "bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200"
                     )}
-                  </div>
-                  <span className="text-[11px] truncate mt-0.5 leading-tight font-medium">
+                  >
+                    {t.key}
+                  </span>
+                  <span className="text-[11px] font-semibold truncate">
                     {t.label.replace(/^F\d+\s+/, "")}
                   </span>
                 </button>
@@ -1725,35 +1720,33 @@ export default function APQ110CPage() {
           </div>
         </div>
 
-        {/* ── 3. Filter Criteria Panel (Modern 2-Row Filter Bar + F1 Chassis Search Row) ── */}
-        <div className="bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-800 rounded shadow-sm px-3 py-1.5 text-xs space-y-1.5 shrink-0">
-          {/* Row 1: บริษัท, สาขา, แผนก, ประเภทเอกสาร (จัดหน้าใหม่ ไม่ทับตัวอื่น ตามภาพที่ 2) */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-2.5">
-            {/* บริษัท */}
-            <div className="lg:col-span-3 flex items-center gap-2 min-w-0">
-              <span className="w-14 font-medium text-slate-600 dark:text-slate-300 text-right shrink-0 text-xs">บริษัท</span>
+        {/* ── 3. Filter Criteria Panel (ARQ110 Compact Inline Standard) ── */}
+        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg shadow-xs px-3 py-1.5 text-xs space-y-1.5 shrink-0">
+          {/* Row 1 (Inline): บริษัท · สาขา · แผนก · ประเภท */}
+          <div className="grid grid-cols-12 gap-2 items-center">
+            <div className="col-span-3 flex items-center gap-1.5 min-w-0">
+              <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">บริษัท</span>
               <select
                 value={filterCompany}
                 onChange={(e) => setFilterCompany(e.target.value)}
-                className="flex-1 min-w-0 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded px-2 py-1 text-xs text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-blue-500 h-7 truncate"
+                className="flex-1 min-w-0 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded px-2 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-emerald-500 h-7 truncate"
               >
                 <option value="ALL">ทุกบริษัท</option>
                 {companies.map((c) => (
-                  <option key={c.code} value={c.code}>{c.code} {c.name}</option>
+                  <option key={c.code} value={c.code}>{c.code} — {c.name}</option>
                 ))}
               </select>
             </div>
 
-            {/* สาขา */}
-            <div className="lg:col-span-3 flex items-center gap-2 min-w-0">
-              <span className="w-12 font-medium text-slate-600 dark:text-slate-300 text-right shrink-0 text-xs">สาขา</span>
+            <div className="col-span-3 flex items-center gap-1.5 min-w-0">
+              <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">สาขา</span>
               <select
                 value={filterBranch}
                 onChange={(e) => {
                   setFilterBranch(e.target.value)
                   if (e.target.value !== "ALL") setCriteriaBranch(e.target.value)
                 }}
-                className="flex-1 min-w-0 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded px-2 py-1 text-xs text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-blue-500 h-7 truncate"
+                className="flex-1 min-w-0 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded px-2 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-emerald-500 h-7 truncate"
               >
                 <option value="ALL">ทุกสาขา</option>
                 {formBranches.map((b) => {
@@ -1767,34 +1760,32 @@ export default function APQ110CPage() {
               </select>
             </div>
 
-            {/* แผนก */}
-            <div className={cn("flex items-center gap-2 min-w-0", (activeTab === null || ["F2", "F3", "F4", "F10"].includes(activeTab)) ? "lg:col-span-2" : "lg:col-span-3")}>
-              <span className="w-12 font-medium text-slate-600 dark:text-slate-300 text-right shrink-0 text-xs">แผนก</span>
+            <div className="col-span-3 flex items-center gap-1.5 min-w-0">
+              <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">แผนก</span>
               <select
                 value={filterDept}
                 onChange={(e) => setFilterDept(e.target.value)}
-                className="flex-1 min-w-0 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded px-2 py-1 text-xs text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-blue-500 h-7 truncate"
+                className="flex-1 min-w-0 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded px-2 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-emerald-500 h-7 truncate"
               >
                 <option value="ALL">ทุกแผนก</option>
                 {departments.map((d) => (
-                  <option key={d.code} value={d.code}>{d.code} {d.name}</option>
+                  <option key={d.code} value={d.code}>{d.code} — {d.name}</option>
                 ))}
               </select>
             </div>
 
-            {/* ประเภทเอกสารใบสั่งซื้อ — แสดงเฉพาะแท็บที่เกี่ยวกับใบสั่งซื้อ (F2, F3, F4, F10) */}
             {(activeTab === null || ["F2", "F3", "F4", "F10"].includes(activeTab)) && (
-              <div className="lg:col-span-4 flex items-center gap-2 min-w-0">
-                <span className="w-20 font-medium text-slate-600 dark:text-slate-300 text-right shrink-0 text-xs">ประเภทใบสั่งซื้อ</span>
+              <div className="col-span-3 flex items-center gap-1.5 min-w-0">
+                <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">ประเภท</span>
                 <select
                   value={filterDocCode}
                   onChange={(e) => {
                     setFilterDocCode(e.target.value)
                     setF2Page(1)
                   }}
-                  className="flex-1 min-w-0 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded px-2 py-1 text-xs text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-blue-500 h-7 truncate"
+                  className="flex-1 min-w-0 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded px-2 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-emerald-500 h-7 truncate"
                 >
-                  <option value="ALL">ทั้งหมด</option>
+                  <option value="ALL">ทุกประเภทเอกสาร</option>
                   {docTypes.map((dt) => (
                     <option key={dt.code} value={dt.code}>
                       {dt.name}
@@ -1805,235 +1796,206 @@ export default function APQ110CPage() {
             )}
           </div>
 
-          {/* Row 2: ช่วงระหว่างวันที่, วันที่/งวด (Date / Period วัน) และ เลขที่เอกสาร (ตามคำสั่งผู้ใช้และภาพที่ 1 & 2) */}
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-2 pt-2 border-t border-slate-200 dark:border-slate-800">
-            {/* ช่วงระหว่างวันที่ */}
-            <div className="flex items-center gap-1.5 shrink-0">
-              <span className="font-medium text-slate-600 dark:text-slate-300 text-right shrink-0 text-xs">
-                ช่วงระหว่างวันที่
-              </span>
-              <div className="w-28 shrink-0">
+          {/* Row 2 (Inline): เจ้าหนี้ · เลขตัวถัง · เลขที่เอกสาร (เหมือนภาพที่ 1 เป๊ะ) */}
+          <div className="grid grid-cols-12 gap-2 items-center">
+            <div className="col-span-5 flex items-center gap-1.5 min-w-0">
+              <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">เจ้าหนี้</span>
+              <Input
+                value={criteriaVendorCode}
+                onChange={(e) => {
+                  const val = e.target.value
+                  setCriteriaVendorCode(val)
+                  if (!val.trim()) {
+                    setCriteriaVendorName("")
+                  }
+                }}
+                onBlur={() => {
+                  if (criteriaVendorCode.trim()) {
+                    handleSelectVendorByCode(criteriaVendorCode.trim())
+                  }
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault()
+                    if (criteriaVendorCode.trim()) {
+                      handleSelectVendorByCode(criteriaVendorCode.trim())
+                    }
+                    handleExecuteSearch()
+                  }
+                }}
+                onFocus={(e) => e.target.select()}
+                maxLength={10}
+                className="text-xs h-7 w-24 shrink-0 font-mono font-bold bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100"
+              />
+              <Input
+                value={criteriaVendorName}
+                disabled
+                className="text-xs h-7 flex-1 min-w-0 bg-slate-50 dark:bg-slate-800/80 border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 font-medium [&:disabled]:[-webkit-text-fill-color:currentColor]"
+              />
+              <button
+                type="button"
+                onClick={handleOpenVendorLookup}
+                className="h-7 px-2 rounded bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-semibold inline-flex items-center gap-1 shrink-0 cursor-pointer transition-colors"
+                title="ค้นหาเจ้าหนี้ (F2)"
+              >
+                <Search className="w-3 h-3" />
+                ค้นหา
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setCriteriaVendorCode("")
+                  setCriteriaVendorName("")
+                  handleExecuteSearch()
+                }}
+                className="h-7 px-1.5 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-[11px] font-medium shrink-0 cursor-pointer transition-colors"
+              >
+                ล้าง
+              </button>
+            </div>
+
+            <div className="col-span-4 flex items-center gap-1.5 min-w-0">
+              <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">เลขตัวถัง</span>
+              <Input
+                value={criteriaFrame}
+                onChange={(e) => {
+                  setCriteriaFrame(e.target.value.toUpperCase())
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    handleExecuteSearch()
+                  }
+                }}
+                onFocus={(e) => e.target.select()}
+                maxLength={20}
+                className="h-7 text-xs font-mono font-bold uppercase bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 flex-1 min-w-0"
+              />
+              <button
+                type="button"
+                onClick={handleOpenChassisLookup}
+                className="h-7 px-2 rounded bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-semibold inline-flex items-center gap-1 shrink-0 cursor-pointer transition-colors"
+                title="ค้นหาเลขตัวถัง (F4)"
+              >
+                <Search className="w-3 h-3" />
+                ค้นหา
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setCriteriaFrame("")
+                  if (activeTab) handleExecuteSearch()
+                }}
+                className="h-7 px-1.5 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-[11px] font-medium shrink-0 cursor-pointer transition-colors"
+              >
+                ล้าง
+              </button>
+            </div>
+
+            <div className="col-span-3 flex items-center gap-1.5 min-w-0">
+              <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">เลขที่เอกสาร</span>
+              <Input
+                value={filterSearch}
+                onChange={(e) => {
+                  setFilterSearch(e.target.value)
+                  setCriteriaPoNo(e.target.value)
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") handleExecuteSearch()
+                }}
+                className="text-xs bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700 h-7 flex-1 min-w-0"
+              />
+              <button
+                type="button"
+                onClick={handleClearCriteria}
+                className="h-7 px-1.5 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-[11px] font-medium shrink-0 cursor-pointer transition-colors"
+                title="ล้างเงื่อนไขทั้งหมด"
+              >
+                ล้าง
+              </button>
+            </div>
+          </div>
+
+          {/* Row 3 (Inline): ช่วงวันที่ · ทุกช่วงวันที่ · วันถึงกำหนด · งวด (วัน) · สถานะ */}
+          <div className="grid grid-cols-12 gap-2 items-center">
+            <div className="col-span-5 flex items-center gap-1.5 min-w-0">
+              <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">ช่วงวันที่</span>
+              <div className="flex-1 min-w-0">
                 <AS400DatePicker
                   value={filterDateFrom}
                   onChange={setFilterDateFrom}
                   className="w-full text-xs h-7"
                 />
               </div>
-              <span className="text-slate-400 shrink-0 text-xs">ถึง</span>
-              <div className="w-28 shrink-0">
+              <span className="text-slate-400 shrink-0 text-[11px]">ถึง</span>
+              <div className="flex-1 min-w-0">
                 <AS400DatePicker
                   value={filterDateTo}
                   onChange={setFilterDateTo}
                   className="w-full text-xs h-7"
                 />
               </div>
+              <button
+                type="button"
+                onClick={() => {
+                  if (!filterDateFrom && !filterDateTo) {
+                    const now = new Date()
+                    const yy = String(now.getFullYear()).slice(-2)
+                    const mm = String(now.getMonth() + 1).padStart(2, "0")
+                    const dd = String(now.getDate()).padStart(2, "0")
+                    setFilterDateFrom(`01/${mm}/${yy}`)
+                    setFilterDateTo(`${dd}/${mm}/${yy}`)
+                  } else {
+                    setFilterDateFrom("")
+                    setFilterDateTo("")
+                  }
+                }}
+                className="h-7 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-[11px] font-medium shrink-0 cursor-pointer transition-colors"
+              >
+                {!filterDateFrom && !filterDateTo ? "เดือนนี้" : "ทุกช่วงวันที่"}
+              </button>
             </div>
 
-            {/* วันที่ / งวด (Date / Period วัน) — สำหรับ ณ วันที่ใส่ และนับไปอีก x วันตาม งวด(วัน) วิเคราะห์อายุเจ้าหนี้ */}
-            <div className="flex items-center gap-1.5 shrink-0 pl-3 border-l border-slate-200 dark:border-slate-800">
-              <span
-                className="font-medium text-slate-600 dark:text-slate-300 text-right shrink-0 text-xs"
-                title="ณ วันที่สำหรับวิเคราะห์อายุเจ้าหนี้ (As-of Date)"
-              >
-                วันที่:
+            <div className="col-span-3 flex items-center gap-1.5 min-w-0">
+              <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">
+                วันถึงกำหนด
               </span>
-              <div className="w-28 shrink-0">
+              <div className="flex-1 min-w-0">
                 <AS400DatePicker
                   value={criteriaDate}
                   onChange={setCriteriaDate}
-                  placeholder="DD/MM/YY"
                   className="w-full text-xs h-7"
                 />
               </div>
-              <span
-                className="font-medium text-slate-600 dark:text-slate-300 text-right shrink-0 text-xs ml-1"
-                title="งวดวันสำหรับวิเคราะห์อายุหนี้ (Period วัน)"
-              >
-                งวด (วัน):
+            </div>
+
+            <div className="col-span-2 flex items-center gap-1.5 min-w-0">
+              <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">
+                งวด (วัน)
               </span>
-              <div className="w-14 shrink-0">
-                <Input
-                  value={criteriaPeriod}
-                  onChange={(e) => setCriteriaPeriod(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") handleExecuteSearch()
-                  }}
-                  onFocus={(e) => e.target.select()}
-                  maxLength={3}
-                  className="h-7 text-xs font-mono font-bold text-center bg-white dark:bg-slate-900 border-slate-300"
-                />
-              </div>
+              <Input
+                value={criteriaPeriod}
+                onChange={(e) => setCriteriaPeriod(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") handleExecuteSearch()
+                }}
+                onFocus={(e) => e.target.select()}
+                maxLength={3}
+                className="h-7 w-14 text-xs font-mono font-semibold text-center bg-white dark:bg-slate-900 border-slate-300 dark:border-slate-700"
+              />
             </div>
 
-            {/* เลขที่เอกสาร (PoNo / DocNo) */}
-            <div className="flex items-center gap-2 flex-1 min-w-[220px]">
-              <span className="font-medium text-slate-600 dark:text-slate-300 text-right shrink-0 text-xs">
-                เลขที่เอกสาร
-              </span>
-              <div className="relative flex-1 min-w-[120px]">
-                <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
-                <Input
-                  value={filterSearch}
-                  onChange={(e) => {
-                    setFilterSearch(e.target.value)
-                    setCriteriaPoNo(e.target.value)
-                  }}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") handleExecuteSearch()
-                  }}
-                  className="pl-8 text-xs bg-white dark:bg-slate-900 border-slate-300 h-7 w-full"
-                />
-              </div>
-              <Button
-                type="button"
-                size="sm"
-                onClick={handleExecuteSearch}
-                className="bg-blue-600 hover:bg-blue-700 text-white text-xs h-7 px-3 shrink-0 font-medium flex items-center gap-1 shadow-sm"
-              >
-                <Search className="w-3.5 h-3.5" />
-                <span>ค้นหา...</span>
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={handleClearCriteria}
-                className="text-xs h-7 px-2 border-slate-300 hover:bg-slate-100 shrink-0"
-                title="ล้างเงื่อนไข"
-              >
-                ล้าง
-              </Button>
-            </div>
-          </div>
-
-          {/* Row 3: 1. ผู้จำหน่าย / เจ้าหนี้ (ตามแบบ APM110 / ภาพที่ 2) | 2. กรองคัสซี */}
-          <div className="flex flex-wrap items-end gap-4 pt-2 border-t border-slate-200 dark:border-slate-800">
-            {/* ส่วนที่ 1: ผู้จำหน่าย / เจ้าหนี้ (ค้นหาผู้ขาย F2 + ช่องคู่รหัส/ชื่อ + ปล่อยว่างได้) */}
-            <div className="flex-1 min-w-[320px] max-w-[580px] flex flex-col gap-1">
-              <div className="flex items-center justify-between">
-                <label className="font-semibold text-slate-700 dark:text-slate-300 text-xs flex items-center gap-1">
-                  <span>ผู้จำหน่าย / เจ้าหนี้</span>
-                </label>
-                <button
-                  type="button"
-                  onClick={handleOpenVendorLookup}
-                  className="text-[11px] text-blue-600 dark:text-blue-400 hover:text-blue-800 font-semibold hover:underline flex items-center gap-1"
-                  title="คลิกเพื่อค้นหาผู้จำหน่าย (F2)"
-                >
-                  <Search className="w-3 h-3" />
-                  <span>ค้นหาผู้ขาย (F2)</span>
-                </button>
-              </div>
-              <div className="flex items-center gap-1.5">
-                <Input
-                  value={criteriaVendorCode}
-                  onChange={(e) => {
-                    const val = e.target.value
-                    setCriteriaVendorCode(val)
-                    if (!val.trim()) {
-                      setCriteriaVendorName("")
-                    }
-                  }}
-                  onBlur={() => {
-                    if (criteriaVendorCode.trim()) {
-                      handleSelectVendorByCode(criteriaVendorCode.trim())
-                    }
-                  }}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") {
-                      e.preventDefault()
-                      if (criteriaVendorCode.trim()) {
-                        handleSelectVendorByCode(criteriaVendorCode.trim())
-                      }
-                      handleExecuteSearch()
-                    }
-                  }}
-                  onFocus={(e) => e.target.select()}
-                  maxLength={10}
-                  className="text-xs h-7 w-28 shrink-0 font-mono font-bold bg-white dark:bg-slate-900 border-slate-300 text-blue-700 dark:text-blue-400"
-                />
-                <Input
-                  value={criteriaVendorName}
-                  disabled
-                  className="text-xs h-7 flex-1 bg-slate-50 dark:bg-slate-800/80 border-slate-300 text-slate-900 dark:text-slate-100 font-medium [&:disabled]:[-webkit-text-fill-color:currentColor]"
-                />
-                {criteriaVendorCode && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setCriteriaVendorCode("")
-                      setCriteriaVendorName("")
-                      handleExecuteSearch()
-                    }}
-                    className="text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 p-1 shrink-0 transition-colors"
-                    title="ล้างผู้จำหน่าย / เจ้าหนี้"
-                  >
-                    <X className="w-4 h-4" />
-                  </button>
-                )}
-              </div>
-            </div>
-
-            {/* ส่วนที่ 2: กรองคัสซี */}
-            <div className="flex-1 min-w-[240px] max-w-[380px] flex flex-col gap-1">
-              <div className="flex items-center justify-between">
-                <label className="font-semibold text-slate-700 dark:text-slate-300 text-xs flex items-center gap-1">
-                  <span>เลขคัสซี / ตัวถัง</span>
-                </label>
-                <button
-                  type="button"
-                  onClick={handleOpenChassisLookup}
-                  className="text-[11px] text-indigo-600 dark:text-indigo-400 hover:text-indigo-800 font-semibold hover:underline flex items-center gap-1"
-                  title="คลิกเพื่อค้นหาเลขคัสซี (F4)"
-                >
-                  <Search className="w-3 h-3" />
-                  <span>ค้นหาคัสซี (F4)</span>
-                </button>
-              </div>
-              <div className="relative w-full">
-                <Input
-                  value={criteriaFrame}
-                  onChange={(e) => {
-                    setCriteriaFrame(e.target.value.toUpperCase())
-                  }}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter") {
-                      handleExecuteSearch()
-                    }
-                  }}
-                  onFocus={(e) => e.target.select()}
-                  maxLength={20}
-                  className="h-7 text-xs font-mono font-bold uppercase bg-white dark:bg-slate-900 border-slate-300 text-indigo-700 dark:text-indigo-400 w-full"
-                />
-                {criteriaFrame && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setCriteriaFrame("")
-                      if (activeTab) handleExecuteSearch()
-                    }}
-                    className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
-                    title="ล้างเลขคัสซี"
-                  >
-                    <X className="w-3.5 h-3.5" />
-                  </button>
-                )}
-              </div>
-            </div>
-
-            {/* ส่วนที่ 3: สถานะหนี้ (F6) หรือ สถานะการรับของ (F2/F3/F4/F10) — ซ่อนเมื่ออยู่แท็บ F7, F8, F9, F11 */}
             {(activeTab === null || ["F2", "F3", "F4", "F6", "F10"].includes(activeTab)) && (
-              <div className="w-44 shrink-0 flex flex-col gap-1">
-                <label className="font-semibold text-slate-700 dark:text-slate-300 text-xs flex items-center justify-between">
-                  <span>{activeTab === "F6" ? "สถานะหนี้" : "สถานะการรับของ"}</span>
-                </label>
+              <div className="col-span-2 flex items-center gap-1.5 min-w-0">
+                <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">
+                  สถานะ
+                </span>
                 <select
                   value={filterReceiptStatus}
                   onChange={(e) => {
                     const val = e.target.value as "ALL" | "OUTSTANDING" | "RECEIVED"
                     setFilterReceiptStatus(val)
                   }}
-                  className="h-7 text-xs bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded px-2.5 text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-blue-500 font-semibold cursor-pointer shadow-sm"
+                  className="flex-1 min-w-0 h-7 text-xs bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded px-2 text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-emerald-500 cursor-pointer"
                 >
                   <option value="ALL">ทั้งหมด</option>
                   <option value="OUTSTANDING">{activeTab === "F6" ? "ค้างชำระ" : "ค้างรับ"}</option>
