@@ -472,6 +472,7 @@ export function Arm120DetailView({
                   <TableHead className="w-28 font-semibold">รหัสสินค้า</TableHead>
                   <TableHead className="font-semibold">ชื่อสินค้า</TableHead>
                   <TableHead className="w-14 text-center font-semibold">สี</TableHead>
+                  <TableHead className="w-36 font-semibold">เลขคัสซี / ตัวถัง</TableHead>
                   <TableHead className="w-14 text-center font-semibold">คลัง</TableHead>
                   <TableHead className="w-28 text-right font-semibold">คงเหลือในคลัง</TableHead>
                   <TableHead className="w-24 text-right font-semibold">จำนวนสั่ง</TableHead>
@@ -531,6 +532,12 @@ export function Arm120DetailView({
                       </TableCell>
                       <TableCell className="text-center font-mono">
                         {it.color_code || "-"}
+                      </TableCell>
+                      <TableCell className="font-mono text-slate-900 dark:text-slate-100">
+                        <div>{(it.chassis_no || "").trim() || "-"}</div>
+                        {(it.engine_no || "").trim() && (
+                          <div className="text-[10px] text-slate-500">เครื่อง: {(it.engine_no || "").trim()}</div>
+                        )}
                       </TableCell>
                       <TableCell className="text-center font-mono">
                         {it.warehouse || whsCode}
