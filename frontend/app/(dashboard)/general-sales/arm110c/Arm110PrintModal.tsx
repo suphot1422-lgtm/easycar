@@ -245,13 +245,10 @@ export function Arm110PrintModal({
                               {it.product_code}
                             </td>
                             <td className="py-1 px-1.5 border-r border-slate-300">
-                              <div>
-                                {it.product_name}
+                              <div className="whitespace-nowrap">
+                                {[it.product_name, it.name_th2].filter(Boolean).join(" ")}
                                 {Number(it.discount_pct || 0) > 0 ? ` · ส่วนลด ${it.discount_pct}%` : ""}
                               </div>
-                              {it.name_th2 && (
-                                <div className="text-[10px] text-slate-600">{it.name_th2}</div>
-                              )}
                               {it.ref_note1 && (
                                 <div className="text-[10px] text-slate-500">หมายเหตุ: {it.ref_note1}</div>
                               )}
