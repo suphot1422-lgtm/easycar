@@ -925,9 +925,36 @@ export default function Arm140DirectDeliveryPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       })
-      const data = await res.json().catch(() => ({}))
+      const rawText = await res.text()
+      let data: Record<string, unknown> = {}
+      try {
+        data = rawText ? (JSON.parse(rawText) as Record<string, unknown>) : {}
+      } catch {
+        data = {}
+      }
       if (!res.ok) {
-        const msg = String(data.detail || "ไม่สามารถบันทึกเอกสารได้")
+        let detailMsg = ""
+        if (typeof data.detail === "string" && data.detail.trim()) {
+          detailMsg = data.detail.trim()
+        } else if (Array.isArray(data.detail)) {
+          detailMsg = data.detail
+            .map((d: unknown) => {
+              if (d && typeof d === "object") {
+                const obj = d as { loc?: unknown[]; msg?: string }
+                const field = Array.isArray(obj.loc) ? obj.loc.slice(1).join(".") : ""
+                return field ? `${field}: ${obj.msg || "ข้อมูลไม่ถูกต้อง"}` : String(obj.msg || "ข้อมูลไม่ถูกต้อง")
+              }
+              return String(d)
+            })
+            .join(" | ")
+        } else if (typeof data.message === "string" && data.message.trim()) {
+          detailMsg = data.message.trim()
+        }
+        const msg = detailMsg
+          ? detailMsg
+          : res.status === 502 || res.status === 503 || res.status === 504
+            ? `ไม่สามารถบันทึกเอกสารได้ (เซิร์ฟเวอร์กำลังอัปเดตหรือตอบสนองช้า รหัส ${res.status} กรุณากดบันทึกอีกครั้ง)`
+            : `ไม่สามารถบันทึกเอกสารได้ (รหัสผิดพลาด ${res.status}${rawText ? `: ${rawText.replace(/<[^>]+>/g, " ").trim().slice(0, 140)}` : ""})`
         if (msg.includes("งวด") || msg.includes("วันที่")) setErrorFields({ glPeriod: true, invoiceDate: true })
         else if (msg.includes("ผู้ซื้อ")) setErrorFields({ customerCode: true })
         else if (msg.includes("แผนก")) setErrorFields({ departmentCode: true })
@@ -941,7 +968,7 @@ export default function Arm140DirectDeliveryPage() {
         return
       }
 
-      setListSuccess(data.message || `บันทึกเอกสารเลขที่ ${data.doc_no} เรียบร้อยแล้ว`)
+      setListSuccess(String(data.message || `บันทึกเอกสารเลขที่ ${data.doc_no} เรียบร้อยแล้ว`))
       setScreen("LIST")
       await fetchInvoices(false)
     } catch (e: unknown) {

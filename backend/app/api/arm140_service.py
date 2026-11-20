@@ -1617,14 +1617,14 @@ def _write_arm140_records(
                         "RCDIT1", "RNOIT1", "RSQIT1", "IDTIT1", "DEPIT1",
                         "ITNIT1", "COLIT1", "SERIT1", "MOVIT1", "FWHIT1", "STKIT1",
                         "QT1IT1", "QT2IT1", "CYTIT1", "CYRIT1",
-                        "CT1IT1", "CT2IT1", "AT1IT1", "UC1IT1", "UC2IT1",
+                        "CT1IT1", "CT2IT1", "AT1IT1", "AT2IT1", "UC1IT1", "UC2IT1",
                         "UP1IT1", "UP2IT1", "ORDIT1", "CNOIT1", "VATIT1", "VAMIT1", "VPCIT1"
                     ) VALUES (
                         'A', :cmp, :brn, :dcd, :dno, :seq,
                         '', 0, 0, :idt, :dep,
                         :prd, :col, :ser, '21', :whs, 'Y',
                         :sq1, :sq2, :cyt, :cyr,
-                        :ct1, :ct2, :at1, :uc1, :uc2,
+                        :ct1, :ct2, :at1, :at2, :uc1, :uc2,
                         :up1, :up2, 0, :cno, :vat, :vam, :vpc
                     )
                 """),
@@ -1633,7 +1633,9 @@ def _write_arm140_records(
                     "idt": idt_ymd, "dep": dep, "prd": ln["prd"], "col": ln["col"], "ser": ln["ser"],
                     "whs": ln["whs"], "sq1": ln["sq1"], "sq2": ln["sq2"], "cyt": cyt, "cyr": cyr,
                     "ct1": _round2(ln["sq1"] * ln["uc1"]), "ct2": _round2(ln["sq2"] * ln["uc2"]),
-                    "at1": ln["line_thb"], "uc1": ln["uc1"], "uc2": ln["uc2"],
+                    "at1": ln["line_thb"],
+                    "at2": _round2(ln["sq2"] * ln["up2"] * (1.0 - ln["pdc"] / 100.0) * cyr),
+                    "uc1": ln["uc1"], "uc2": ln["uc2"],
                     "up1": ln["up1"], "up2": ln["up2"], "cno": cno,
                     "vat": vat_flag, "vam": min(9999999.99, ln_vat), "vpc": vpc_int,
                 },
@@ -1813,56 +1815,72 @@ def _write_arm140_records(
 
 def create_arm140_invoice(db: Session, req: Arm140SaveRequest, user_id: str = "OPUSER") -> Dict[str, Any]:
     """Create a new non-SO Delivery / Tax Invoice (ARM140)."""
-    cmp = (req.company_code or "99").strip()[:2]
-    brn = (req.branch_code or "00").strip()[:2]
-    dcd = (req.doc_type or "112").strip()[:3]
-    _check_user_branch_permission(db, cmp, brn, user_id)
-    idt_ymd, sale_dt = _parse_dmy_to_ymd_and_date(req.invoice_date, "วันที่ใบกำกับภาษี")
-    gl_mm, gl_yy = _validate_period_and_cutoff(db, req.gl_period, idt_ymd, dcd)
-    doc_no_num = _allocate_arm140_doc_no(db, cmp, brn, dcd, gl_yy, gl_mm)
-    res = _write_arm140_records(db, req, doc_no_num, idt_ymd, sale_dt, gl_mm, gl_yy, user_id)
-    db.commit()
-    return {"status": "success", "message": f"บันทึกเอกสารเลขที่ {res['doc_no']} เรียบร้อยแล้ว", **res}
+    try:
+        cmp = (req.company_code or "99").strip()[:2]
+        brn = (req.branch_code or "00").strip()[:2]
+        dcd = (req.doc_type or "112").strip()[:3]
+        _check_user_branch_permission(db, cmp, brn, user_id)
+        idt_ymd, sale_dt = _parse_dmy_to_ymd_and_date(req.invoice_date, "วันที่ใบกำกับภาษี")
+        gl_mm, gl_yy = _validate_period_and_cutoff(db, req.gl_period, idt_ymd, dcd)
+        doc_no_num = _allocate_arm140_doc_no(db, cmp, brn, dcd, gl_yy, gl_mm)
+        res = _write_arm140_records(db, req, doc_no_num, idt_ymd, sale_dt, gl_mm, gl_yy, user_id)
+        db.commit()
+        return {"status": "success", "message": f"บันทึกเอกสารเลขที่ {res['doc_no']} เรียบร้อยแล้ว", **res}
+    except HTTPException:
+        db.rollback()
+        raise
+    except Exception as exc:
+        db.rollback()
+        first_line = str(getattr(exc, "orig", exc)).splitlines()[0][:240]
+        raise HTTPException(status_code=500, detail=f"ไม่สามารถบันทึกเอกสารได้ เนื่องจากข้อผิดพลาดของฐานข้อมูล: {first_line}")
 
 
 def update_arm140_invoice(db: Session, doc_no_str: str, req: Arm140SaveRequest, user_id: str = "OPUSER") -> Dict[str, Any]:
     """Update an existing non-SO Delivery / Tax Invoice (ARM140)."""
-    digits = "".join(filter(str.isdigit, str(doc_no_str)))
-    if not digits:
-        raise HTTPException(status_code=400, detail="เลขที่เอกสารไม่ถูกต้อง")
-    dno_num = int(digits)
-    cmp_v = (req.company_code or "99").strip()[:2]
-    brn_v = (req.branch_code or "00").strip()[:2]
-    st3_cur = db.execute(
-        text("""
-            SELECT "DCDST3", "IDTST3", "STSST3", "RNOST3", "YARST3", TRIM("CMPST3") AS cmp, TRIM("BRNST3") AS brn
-            FROM iszdta."BIKST3"
-            WHERE TRIM("DCDST3") IN ('112', '111') AND "DNOST3" = :dno
-              AND (CAST(:cmp AS TEXT) IS NULL OR TRIM("CMPST3") = CAST(:cmp AS TEXT))
-              AND (CAST(:brn AS TEXT) IS NULL OR TRIM("BRNST3") = CAST(:brn AS TEXT))
-            ORDER BY "SEQST3" ASC LIMIT 1 FOR UPDATE
-        """),
-        {"dno": dno_num, "cmp": cmp_v or None, "brn": brn_v or None},
-    ).mappings().first()
-    if not st3_cur or int(st3_cur["RNOST3"] or 0) > 0:
-        raise HTTPException(status_code=404, detail=f"ไม่พบเอกสารไม่อ้างอิงใบสั่งซื้อเลขที่ {str(dno_num).zfill(6)}")
-    cur_dcd = (st3_cur["DCDST3"] or "112").strip()
-    cur_cmp, cur_brn, cur_yar = st3_cur["cmp"], st3_cur["brn"], int(st3_cur["YARST3"] or 0)
-    ok, reason = _check_arm140_editable(db, dno_num, cur_dcd, cur_cmp, cur_brn, cur_yar)
-    if not ok:
-        raise HTTPException(status_code=400, detail=reason)
+    try:
+        digits = "".join(filter(str.isdigit, str(doc_no_str)))
+        if not digits:
+            raise HTTPException(status_code=400, detail="เลขที่เอกสารไม่ถูกต้อง")
+        dno_num = int(digits)
+        cmp_v = (req.company_code or "99").strip()[:2]
+        brn_v = (req.branch_code or "00").strip()[:2]
+        st3_cur = db.execute(
+            text("""
+                SELECT "DCDST3", "IDTST3", "STSST3", "RNOST3", "YARST3", TRIM("CMPST3") AS cmp, TRIM("BRNST3") AS brn
+                FROM iszdta."BIKST3"
+                WHERE TRIM("DCDST3") IN ('112', '111') AND "DNOST3" = :dno
+                  AND (CAST(:cmp AS TEXT) IS NULL OR TRIM("CMPST3") = CAST(:cmp AS TEXT))
+                  AND (CAST(:brn AS TEXT) IS NULL OR TRIM("BRNST3") = CAST(:brn AS TEXT))
+                ORDER BY "SEQST3" ASC LIMIT 1 FOR UPDATE
+            """),
+            {"dno": dno_num, "cmp": cmp_v or None, "brn": brn_v or None},
+        ).mappings().first()
+        if not st3_cur or int(st3_cur["RNOST3"] or 0) > 0:
+            raise HTTPException(status_code=404, detail=f"ไม่พบเอกสารไม่อ้างอิงใบสั่งซื้อเลขที่ {str(dno_num).zfill(6)}")
+        cur_dcd = (st3_cur["DCDST3"] or "112").strip()
+        cur_cmp, cur_brn, cur_yar = st3_cur["cmp"], st3_cur["brn"], int(st3_cur["YARST3"] or 0)
+        ok, reason = _check_arm140_editable(db, dno_num, cur_dcd, cur_cmp, cur_brn, cur_yar)
+        if not ok:
+            raise HTTPException(status_code=400, detail=reason)
 
-    idt_ymd, sale_dt = _parse_dmy_to_ymd_and_date(req.invoice_date, "วันที่ใบกำกับภาษี")
-    gl_mm, gl_yy = _validate_period_and_cutoff(db, req.gl_period, idt_ymd, cur_dcd)
-    cur_s = str(int(st3_cur["IDTST3"] or idt_ymd)).zfill(6)
-    if int(cur_s[2:4]) != gl_mm or int(cur_s[0:2]) != gl_yy:
-        raise HTTPException(status_code=400, detail="ไม่สามารถเปลี่ยนวันที่ข้ามงวดเดือนของเลขที่เอกสารเดิมได้")
+        idt_ymd, sale_dt = _parse_dmy_to_ymd_and_date(req.invoice_date, "วันที่ใบกำกับภาษี")
+        gl_mm, gl_yy = _validate_period_and_cutoff(db, req.gl_period, idt_ymd, cur_dcd)
+        cur_s = str(int(st3_cur["IDTST3"] or idt_ymd)).zfill(6)
+        if int(cur_s[2:4]) != gl_mm or int(cur_s[0:2]) != gl_yy:
+            raise HTTPException(status_code=400, detail="ไม่สามารถเปลี่ยนวันที่ข้ามงวดเดือนของเลขที่เอกสารเดิมได้")
 
-    req.doc_type = cur_dcd
-    _reverse_arm140_effects(db, dno_num, cur_dcd, delete_rows=True, company_code=cur_cmp, branch_code=cur_brn, year_yy=cur_yar)
-    res = _write_arm140_records(db, req, dno_num, idt_ymd, sale_dt, gl_mm, gl_yy, user_id)
-    db.commit()
-    return {"status": "success", "message": f"แก้ไขเอกสารเลขที่ {res['doc_no']} เรียบร้อยแล้ว", **res}
+        req.doc_type = cur_dcd
+        _reverse_arm140_effects(db, dno_num, cur_dcd, delete_rows=True, company_code=cur_cmp, branch_code=cur_brn, year_yy=cur_yar)
+        res = _write_arm140_records(db, req, dno_num, idt_ymd, sale_dt, gl_mm, gl_yy, user_id)
+        db.commit()
+        return {"status": "success", "message": f"แก้ไขเอกสารเลขที่ {res['doc_no']} เรียบร้อยแล้ว", **res}
+    except HTTPException:
+        db.rollback()
+        raise
+    except Exception as exc:
+        db.rollback()
+        first_line = str(getattr(exc, "orig", exc)).splitlines()[0][:240]
+        raise HTTPException(status_code=500, detail=f"ไม่สามารถแก้ไขเอกสารได้ เนื่องจากข้อผิดพลาดของฐานข้อมูล: {first_line}")
 
 
 def cancel_arm140_invoice(
