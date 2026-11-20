@@ -115,41 +115,29 @@ export function Arm130HeaderCard(p: Arm130HeaderCardProps) {
         <div className="font-bold text-slate-800 dark:text-slate-100">
           1. ข้อมูลหัวเอกสารใบส่งสินค้า / ใบกำกับภาษีอ้างใบคำสั่งซื้อ
         </div>
-        {!p.isReadOnly ? (
-          <Button
-            type="button"
-            size="sm"
-            onClick={p.onOpenPendingSoModal}
-            className="h-7 px-3 text-xs bg-emerald-600 hover:bg-emerald-700 text-white font-semibold gap-1.5"
-          >
-            <PackageCheck className="w-3.5 h-3.5" />
-            ดึงใบคำสั่งซื้อค้างส่ง (F4)
-          </Button>
-        ) : (
-          p.onQuickJumpSubmit && (
-            <div className="flex items-center gap-1.5">
-              <span className={LBL}>เรียกดูใบส่งสินค้าเลขที่</span>
-              <Input
-                maxLength={6}
-                value={p.quickJumpDocNo ?? ""}
-                onChange={(e) => p.onQuickJumpDocNoChange?.(e.target.value)}
-                onKeyDown={(e) => e.key === "Enter" && p.onQuickJumpSubmit?.()}
-                className={cn(
-                  "h-7 w-24 text-center font-mono font-bold text-xs",
-                  p.errorFields.jumpDocNo && ERROR_INPUT_CLS
-                )}
-              />
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={p.onQuickJumpSubmit}
-                className="h-7 px-2.5 text-xs font-semibold"
-              >
-                เรียกดู
-              </Button>
-            </div>
-          )
+        {p.isReadOnly && p.onQuickJumpSubmit && (
+          <div className="flex items-center gap-1.5">
+            <span className={LBL}>เรียกดูใบส่งสินค้าเลขที่</span>
+            <Input
+              maxLength={6}
+              value={p.quickJumpDocNo ?? ""}
+              onChange={(e) => p.onQuickJumpDocNoChange?.(e.target.value)}
+              onKeyDown={(e) => e.key === "Enter" && p.onQuickJumpSubmit?.()}
+              className={cn(
+                "h-7 w-24 text-center font-mono font-bold text-xs",
+                p.errorFields.jumpDocNo && ERROR_INPUT_CLS
+              )}
+            />
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={p.onQuickJumpSubmit}
+              className="h-7 px-2.5 text-xs font-semibold"
+            >
+              เรียกดู
+            </Button>
+          </div>
         )}
       </div>
 

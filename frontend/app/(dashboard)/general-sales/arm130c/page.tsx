@@ -1665,6 +1665,7 @@ export default function Arm130SoDeliveryPage() {
                 setLookupKind("WAREHOUSE")
               }}
               onOpenLineSerialLookup={(idx) => setLineSerialLookupIndex(idx)}
+              onOpenPendingSoModal={openPendingSoModal}
               shippingMarks={shippingMarks}
               onUpdateShippingMark={(idx, val) =>
                 setShippingMarks((prev) => prev.map((m, i) => (i === idx ? val : m)))

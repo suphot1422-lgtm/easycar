@@ -1,7 +1,7 @@
 "use client"
 
 import React from "react"
-import { Trash2, Package, FileText, BookOpen, Layers, Search } from "lucide-react"
+import { Trash2, Package, PackageCheck, FileText, BookOpen, Layers, Search } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
@@ -36,6 +36,7 @@ interface Arm130DetailTabsProps {
   onRemoveItem: (index: number) => void
   onOpenLineWarehouseLookup: (index: number) => void
   onOpenLineSerialLookup?: (index: number) => void
+  onOpenPendingSoModal?: () => void
   shippingMarks: string[]
   onUpdateShippingMark: (idx: number, val: string) => void
   glEntries: GlJournalLine[]
@@ -61,6 +62,7 @@ export function Arm130DetailTabs({
   onRemoveItem,
   onOpenLineWarehouseLookup,
   onOpenLineSerialLookup,
+  onOpenPendingSoModal,
   shippingMarks,
   onUpdateShippingMark,
   glEntries,
@@ -155,6 +157,17 @@ export function Arm130DetailTabs({
             2. การลงบัญชีแยกประเภทและภาษีขาย ({previewGlLines.length})
           </button>
         </div>
+        {!isReadOnly && onOpenPendingSoModal && (
+          <Button
+            type="button"
+            size="sm"
+            onClick={onOpenPendingSoModal}
+            className="h-7 px-3 text-xs bg-emerald-600 hover:bg-emerald-700 text-white font-semibold gap-1.5"
+          >
+            <PackageCheck className="w-3.5 h-3.5" />
+            ดึงใบคำสั่งซื้อค้างส่ง (F4)
+          </Button>
+        )}
       </div>
 
       {/* แท็บที่ 1: รายการสินค้าตัดส่งจากใบสั่งขาย */}
