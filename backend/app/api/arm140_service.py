@@ -1413,6 +1413,72 @@ def _write_arm140_records(
                         status_code=400,
                         detail=f"รายการที่ {idx}: สต็อกสินค้า {prd} ในคลัง {whs} ไม่เพียงพอ (คงเหลือ {im_q1:g} ต้องการตัด {sq1:g})",
                     )
+                if ser_val:
+                    so_res = db.execute(
+                        text("""
+                            SELECT "ORDOM1", TRIM(COALESCE("CNOOM1", '')) AS cno, COALESCE("BO1OM1", 0) AS bo1
+                            FROM iszdta."BIKOM1"
+                            WHERE TRIM("CMPOM1") = :cmp
+                              AND TRIM(COALESCE("SEROM1", '')) = :ser
+                              AND COALESCE(TRIM("STSOM1"), 'A') NOT IN ('I', 'C')
+                              AND COALESCE(TRIM("PRCOM1"), 'U') != 'P'
+                              AND (COALESCE("BO1OM1", 0) > 0 OR COALESCE("BO2OM1", 0) > 0)
+                            ORDER BY "ORDOM1" DESC LIMIT 1
+                        """),
+                        {"cmp": cmp, "ser": ser_val},
+                    ).mappings().first()
+                    if so_res:
+                        ord_str = str(int(so_res["ORDOM1"])).zfill(6)
+                        cno_r = so_res["cno"]
+                        raise HTTPException(
+                            status_code=400,
+                            detail=f"รายการที่ {idx}: เลขตัวถัง {ser_val} ถูกจองค้างส่งอยู่ในใบสั่งขายเลขที่ {ord_str} (ลูกหนี้ {cno_r}) ไม่สามารถตัดสต็อกแบบไม่อ้างใบสั่งขายได้",
+                        )
+                    if csord_no == 0:
+                        ot5_res = db.execute(
+                            text("""
+                                SELECT "ORDOT5", TRIM(COALESCE("CNOOT5", '')) AS cno
+                                FROM iszdta."BIKOT5"
+                                WHERE TRIM("CMPOT5") = :cmp
+                                  AND TRIM("DCDOT5") = '102'
+                                  AND TRIM(COALESCE("SEROT5", '')) = :ser
+                                  AND COALESCE(TRIM("STSOT5"), 'A') NOT IN ('I', 'C')
+                                ORDER BY "ORDOT5" DESC LIMIT 1
+                            """),
+                            {"cmp": cmp, "ser": ser_val},
+                        ).mappings().first()
+                        if ot5_res:
+                            ord5_str = str(int(ot5_res["ORDOT5"])).zfill(6)
+                            raise HTTPException(
+                                status_code=400,
+                                detail=f"รายการที่ {idx}: เลขตัวถัง {ser_val} ถูกจองอยู่ในใบคำขอซื้อรถเลขที่ {ord5_str} ไม่สามารถตัดสต็อกแบบไม่อ้างอิงได้",
+                            )
+                else:
+                    res_row = db.execute(
+                        text("""
+                            SELECT COALESCE(SUM("BO1OM1"), 0) AS bo1, COALESCE(SUM("BO2OM1"), 0) AS bo2
+                            FROM iszdta."BIKOM1"
+                            WHERE TRIM("CMPOM1") = :cmp
+                              AND TRIM("PRDOM1") = :prd
+                              AND TRIM(COALESCE("COLOM1", '')) = :col
+                              AND TRIM(COALESCE("SEROM1", '')) = ''
+                              AND TRIM("WHSOM1") = :whs
+                              AND COALESCE(TRIM("STSOM1"), 'A') NOT IN ('I', 'C')
+                              AND COALESCE(TRIM("PRCOM1"), 'U') != 'P'
+                              AND (COALESCE("BO1OM1", 0) > 0 OR COALESCE("BO2OM1", 0) > 0)
+                        """),
+                        {"cmp": cmp, "prd": prd, "col": col_val, "whs": whs},
+                    ).mappings().first()
+                    res_q1 = float((res_row or {}).get("bo1") or 0.0)
+                    res_q2 = float((res_row or {}).get("bo2") or 0.0)
+                    res_base = res_q1 * eff_cvt + res_q2 if wcvt > 1 else res_q1
+                    avail_base = max(0.0, im_base - res_base)
+                    if req_base > avail_base:
+                        avail_q1 = float(int(avail_base) // wcvt) if wcvt > 1 else round(avail_base, 2)
+                        raise HTTPException(
+                            status_code=400,
+                            detail=f"รายการที่ {idx}: สต็อกสินค้า {prd} ในคลัง {whs} ไม่เพียงพอหลังหักยอดจองใบสั่งขาย (คงคลัง {im_q1:g}, จองค้างส่ง {res_q1:g}, พร้อมขาย {avail_q1:g}, ต้องการตัด {sq1:g})",
+                        )
                 if im_q1 > 0 and float(im1_row["CT1IM1"] or 0.0) > 0 and uc1_val == 0:
                     uc1_val = _round2(float(im1_row["CT1IM1"]) / im_q1)
                 rem_base = im_base - req_base
