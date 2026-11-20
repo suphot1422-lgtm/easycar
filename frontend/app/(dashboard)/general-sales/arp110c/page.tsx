@@ -24,22 +24,29 @@ import {
   Arp110Status,
   Arp110SummaryItem,
   LookupOption,
-  buildMonthOptions,
-  getCurrentMonthYy,
 } from "./types"
 import { Arp110Tables } from "./Arp110Tables"
 import { Arp110ConfirmModal } from "./Arp110ConfirmModal"
 
 const PAGE_SIZE = 10
+const MONTH_NUMS = ["01", "02", "03", "04", "05", "06", "07", "08", "09", "10", "11", "12"]
 
 export default function Arp110PostSalesAnalysisPage() {
   const router = useRouter()
   const { clearGuard } = useNavigationGuard()
 
-  const monthOptions = useMemo(() => buildMonthOptions(), [])
+  const curYear2 = String(new Date().getFullYear()).slice(-2)
+  const curMonth2 = String(new Date().getMonth() + 1).padStart(2, "0")
+  const yearOptions = useMemo(() => {
+    const y = Number(curYear2)
+    return [y, y - 1, y - 2, y - 3].map((v) => String(v).padStart(2, "0"))
+  }, [curYear2])
+
   const [companyCode, setCompanyCode] = useState("99")
   const [branchCode, setBranchCode] = useState("00")
-  const [month, setMonth] = useState(() => getCurrentMonthYy())
+  const [selectedYear, setSelectedYear] = useState(curYear2)
+  const [selectedMonth, setSelectedMonth] = useState(curMonth2)
+  const month = `${selectedMonth}/${selectedYear}`
   const [search, setSearch] = useState("")
   const [activeTab, setActiveTab] = useState<"SOURCE" | "SUMMARY">("SOURCE")
   const [page, setPage] = useState(1)
@@ -232,19 +239,35 @@ export default function Arp110PostSalesAnalysisPage() {
             </select>
           </div>
 
-          <div className="md:col-span-3 flex items-center gap-1.5 min-w-0">
-            <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0">เดือนประมวลผล</span>
-            <select
-              value={month}
-              onChange={(e) => setMonth(e.target.value)}
-              className="h-7 flex-1 min-w-0 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-2 text-xs font-medium"
-            >
-              {monthOptions.map((m) => (
-                <option key={m.value} value={m.value}>
-                  {m.label}
-                </option>
-              ))}
-            </select>
+          <div className="md:col-span-3 flex items-center gap-2 min-w-0">
+            <div className="flex items-center gap-1.5 flex-1 min-w-0">
+              <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0">ปี</span>
+              <select
+                value={selectedYear}
+                onChange={(e) => setSelectedYear(e.target.value)}
+                className="h-7 flex-1 min-w-0 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-2 text-xs font-mono font-semibold text-center"
+              >
+                {yearOptions.map((y) => (
+                  <option key={y} value={y}>
+                    {y}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="flex items-center gap-1.5 flex-1 min-w-0">
+              <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0">เดือน</span>
+              <select
+                value={selectedMonth}
+                onChange={(e) => setSelectedMonth(e.target.value)}
+                className="h-7 flex-1 min-w-0 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-2 text-xs font-mono font-semibold text-center"
+              >
+                {MONTH_NUMS.map((m) => (
+                  <option key={m} value={m}>
+                    {m}
+                  </option>
+                ))}
+              </select>
+            </div>
           </div>
 
           <div className="md:col-span-4 flex items-center gap-1.5 min-w-0">
