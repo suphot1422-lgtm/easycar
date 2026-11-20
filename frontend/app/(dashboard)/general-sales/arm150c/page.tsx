@@ -1063,7 +1063,7 @@ export default function Arm150CreditDebitNotePage() {
       if (e.key === "F3") {
         e.preventDefault()
         if (screen === "FORM") setScreen("LIST")
-        else router.push("/")
+        else router.push("/general-sales")
       } else if (e.key === "F5" && screen === "LIST") {
         e.preventDefault()
         fetchDocuments(false)

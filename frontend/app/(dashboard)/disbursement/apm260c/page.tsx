@@ -2378,7 +2378,7 @@ export default function APM260CPage() {
                 type="button"
                 variant="outline"
                 size="sm"
-                onClick={() => router.push("/disbursement")}
+                onClick={() => setViewMode("list")}
                 className="h-7 px-2.5 text-xs text-slate-700 dark:text-slate-300 border-slate-300"
               >
                 ออก (F3)
@@ -3437,7 +3437,7 @@ export default function APM260CPage() {
               <Button
                 variant="outline"
                 size="sm"
-                onClick={() => router.push("/disbursement")}
+                onClick={() => setViewMode("list")}
                 className="h-7 text-xs text-slate-700 dark:text-slate-200 border-slate-300 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 font-medium"
               >
                 <ArrowLeft className="mr-1 h-3 w-3" /> ออก (F3)
