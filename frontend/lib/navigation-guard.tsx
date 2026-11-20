@@ -140,21 +140,65 @@ export function NavigationGuardProvider({ children }: { children: React.ReactNod
     return () => window.removeEventListener("beforeunload", handleBeforeUnload)
   }, [isProgramRoute, isBypassing])
 
-  // แปลงทุก pushState ของแอปให้เป็น replaceState เพื่อให้ History Stack มีเพียงช่องเดียวตลอด
-  // ปุ่ม Back ของเบราว์เซอร์จะไม่สะสมหน้าโปรแกรมเก่าไว้ย้อนกลับไปเปิดอีก
+  // คง History ไว้เพียง 2 ชั้นคงที่: Slot 0 = /dashboard (ฐานปลอดภัย) และ Slot 1 = หน้าปัจจุบัน (อัปเดตด้วย replaceState ตลอด)
+  // ผลลัพธ์: ไม่มีหน้าโปรแกรมเก่าค้างใน History, กด Back ขณะเปิดโปรแกรมจะเด้งเตือน, และกด Back จะไม่หลุดไปหน้าว่างของเบราว์เซอร์
+  const origPushStateRef = useRef<typeof window.history.pushState | null>(null)
+  const lockedUrlRef = useRef<string>("")
+
   useEffect(() => {
     if (typeof window === "undefined") return
     const origPush = window.history.pushState.bind(window.history)
     const origReplace = window.history.replaceState.bind(window.history)
+    origPushStateRef.current = origPush
+
+    const initialUrl = window.location.pathname + window.location.search + window.location.hash
+    const initialState = window.history.state as Record<string, unknown> | null
+    lockedUrlRef.current = initialUrl
+
+    if (!initialState || !initialState.__opensoftSlot1) {
+      origReplace({ __opensoftBase: true }, "", "/dashboard")
+      origPush(
+        { ...(initialState && typeof initialState === "object" ? initialState : {}), __opensoftSlot1: true },
+        "",
+        initialUrl
+      )
+    }
 
     window.history.pushState = function (data: unknown, unused: string, url?: string | URL | null) {
-      return origReplace(data, unused, url)
+      const nextState =
+        data && typeof data === "object"
+          ? { ...(data as Record<string, unknown>), __opensoftSlot1: true }
+          : { __opensoftSlot1: true }
+      return origReplace(nextState, unused, url)
     }
 
     return () => {
       window.history.pushState = origPush
+      origPushStateRef.current = null
     }
   }, [])
+
+  useEffect(() => {
+    if (typeof window === "undefined") return
+    lockedUrlRef.current = window.location.pathname + window.location.search + window.location.hash
+  }, [pathname])
+
+  useEffect(() => {
+    if (typeof window === "undefined") return
+    const handlePopState = (e: PopStateEvent) => {
+      e.stopImmediatePropagation()
+      const targetUrl = lockedUrlRef.current || "/dashboard"
+      if (origPushStateRef.current) {
+        origPushStateRef.current({ __opensoftSlot1: true }, "", targetUrl)
+      }
+      if (isProgramRoute && !isBypassing) {
+        setIsModalOpen(true)
+      }
+    }
+
+    window.addEventListener("popstate", handlePopState, true)
+    return () => window.removeEventListener("popstate", handlePopState, true)
+  }, [isProgramRoute, isBypassing])
 
   // ดักจับปุ่ม F3 บนคีย์บอร์ดระดับ Global: เมื่อกด F3 ให้ออกจากโปรแกรมกลับสู่ Hub ทันที
   useEffect(() => {
