@@ -77,7 +77,7 @@ export function Sidebar() {
       if (!requestNavigation(sys.href)) {
         return
       }
-      router.push(sys.href)
+      router.replace(sys.href)
     }
     setExpandedSystemId(sys.id)
     setExpandedCategoryId(null)
@@ -199,6 +199,7 @@ export function Sidebar() {
       <div className="flex items-center gap-2.5 px-4 h-[54px] border-b border-slate-200 shrink-0 bg-white">
         <Link
           href="/"
+          replace
           onClick={(e) => {
             if (!requestNavigation("/")) {
               e.preventDefault()
@@ -316,6 +317,7 @@ export function Sidebar() {
                             <Link
                               key={cat.id}
                               href={singleItem.href}
+                              replace
                               title={singleItem.fullLabel}
                               onClick={(e) => {
                                 if (!requestNavigation(singleItem.href)) {
@@ -377,6 +379,7 @@ export function Sidebar() {
                                   <Link
                                     key={item.id}
                                     href={item.href}
+                                    replace
                                     title={item.fullLabel}
                                     onClick={(e) => {
                                       if (!requestNavigation(item.href)) {

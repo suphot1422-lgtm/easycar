@@ -140,22 +140,48 @@ export function NavigationGuardProvider({ children }: { children: React.ReactNod
     return () => window.removeEventListener("beforeunload", handleBeforeUnload)
   }, [isProgramRoute, isBypassing])
 
-  // ป้องกันการกดปุ่ม Back (ย้อนกลับ) ของเบราว์เซอร์ทุกรูปแบบ
+  // แปลง pushState ทั่วไปของแอปเป็น replaceState เพื่อไม่ให้สะสมประวัติหน้าโปรแกรมเก่าใน History ของเบราว์เซอร์
+  const origPushStateRef = useRef<typeof window.history.pushState | null>(null)
   const lockedUrlRef = useRef<string>("")
+
+  useEffect(() => {
+    if (typeof window === "undefined") return
+    const origPush = window.history.pushState.bind(window.history)
+    const origReplace = window.history.replaceState.bind(window.history)
+    origPushStateRef.current = origPush
+
+    window.history.pushState = function (data: unknown, unused: string, url?: string | URL | null) {
+      if (data && typeof data === "object" && "__opensoftGuard" in (data as Record<string, unknown>)) {
+        return origPush(data, unused, url)
+      }
+      return origReplace(data, unused, url)
+    }
+
+    return () => {
+      window.history.pushState = origPush
+      origPushStateRef.current = null
+    }
+  }, [])
+
+  // ป้องกันการกดปุ่ม Back (ย้อนกลับ) ของเบราว์เซอร์ขณะเปิดหน้าโปรแกรม
   useEffect(() => {
     if (typeof window === "undefined") return
     const currentUrl = window.location.pathname + window.location.search + window.location.hash
     lockedUrlRef.current = currentUrl
-    window.history.pushState({ __opensoftGuard: true, url: currentUrl }, "", currentUrl)
-  }, [pathname])
+    if (isProgramRoute && origPushStateRef.current) {
+      origPushStateRef.current({ __opensoftGuard: true, url: currentUrl }, "", currentUrl)
+    }
+  }, [pathname, isProgramRoute])
 
   useEffect(() => {
     if (typeof window === "undefined") return
     const handlePopState = (e: PopStateEvent) => {
-      e.stopImmediatePropagation()
-      const targetUrl = lockedUrlRef.current || window.location.pathname + window.location.search + window.location.hash
-      window.history.pushState({ __opensoftGuard: true, url: targetUrl }, "", targetUrl)
       if (isProgramRoute && !isBypassing) {
+        e.stopImmediatePropagation()
+        const targetUrl = lockedUrlRef.current || window.location.pathname + window.location.search + window.location.hash
+        if (origPushStateRef.current) {
+          origPushStateRef.current({ __opensoftGuard: true, url: targetUrl }, "", targetUrl)
+        }
         setIsModalOpen(true)
       }
     }
@@ -171,7 +197,7 @@ export function NavigationGuardProvider({ children }: { children: React.ReactNod
         e.preventDefault()
         clearGuard()
         const parentHub = segments.length > 1 ? `/${segments[0]}` : "/dashboard"
-        router.push(parentHub)
+        router.replace(parentHub)
       }
     }
 
