@@ -1532,6 +1532,14 @@ export default function Arm130SoDeliveryPage() {
                 setCustomerCode(v)
               }}
               onCustomerBlur={() => applyCustomerProfile(customerCode)}
+              onClearCustomer={() => {
+                clearFieldError("customerCode")
+                setCustomerCode("")
+                setCustomerName("")
+                setCustomerEngName("")
+                setCustomerAddress1("")
+                setCustomerAddress2("")
+              }}
               customerName={customerName}
               customerEngName={customerEngName}
               customerAddress1={customerAddress1}
