@@ -2385,7 +2385,7 @@ export default function APM270CPage() {
                     </span>
                   </label>
                   <Input
-                    value={isEditMode ? formatDocNo6(formPaymentNo) : (formPaymentNo ? formatDocNo6(formPaymentNo) : "(ระบบรันอัตโนมัติ)")}
+                    value={isEditMode && formPaymentNo ? formatDocNo6(formPaymentNo) : "(รันอัตโนมัติ)"}
                     disabled
                     className={cn(
                       "h-7 text-xs font-mono font-bold bg-slate-50 dark:bg-slate-800",

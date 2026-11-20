@@ -2436,7 +2436,7 @@ export default function APM260CPage() {
                   </div>
                   <Input
                     disabled
-                    value={formHeader.voucher_no ? formatDocNo6(formHeader.voucher_no) : "(ระบบรันอัตโนมัติ)"}
+                    value={isEditMode && formHeader.voucher_no ? formatDocNo6(formHeader.voucher_no) : "(รันอัตโนมัติ)"}
                     className={`h-7 text-xs font-mono font-bold ${
                       isEditMode
                         ? "text-red-700 dark:text-red-400 bg-red-50/40 border-red-300 dark:border-red-800 [&:disabled]:[-webkit-text-fill-color:currentColor]"

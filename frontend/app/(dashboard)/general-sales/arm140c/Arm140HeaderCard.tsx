@@ -220,7 +220,7 @@ export function Arm140HeaderCard(p: Arm140HeaderCardProps) {
           <span className={LBL}>เลขที่</span>
           <Input
             disabled
-            value={p.docNoDisplay}
+            value={p.mode === "CREATE" ? "(รันอัตโนมัติ)" : p.docNoDisplay}
             className={cn("h-7 flex-1 min-w-0 text-center text-xs font-mono", HEADER_LOCKED_CLS)}
           />
         </div>

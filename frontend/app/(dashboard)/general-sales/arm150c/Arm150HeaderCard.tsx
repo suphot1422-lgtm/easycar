@@ -322,7 +322,7 @@ export function Arm150HeaderCard(props: Arm150HeaderCardProps) {
           </label>
           <div className="flex items-center gap-1">
             <Input
-              value={docNo}
+              value={formMode === "CREATE" ? "(รันอัตโนมัติ)" : docNo}
               disabled
               className={cn("h-7 text-xs font-mono text-center", HEADER_LOCKED_CLS)}
             />

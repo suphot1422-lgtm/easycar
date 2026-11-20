@@ -1483,7 +1483,7 @@ export default function APM136Page() {
                   </div>
                   <Input
                     disabled
-                    value={formReceiptNo ? formatDocNo(formReceiptNo) : "(ระบบรันอัตโนมัติ)"}
+                    value={isEditMode && formReceiptNo ? formatDocNo(formReceiptNo) : "(รันอัตโนมัติ)"}
                     className="h-7 text-xs font-mono font-bold text-red-700 dark:text-red-400 bg-red-50/40 border-red-300 dark:border-red-800 [&:disabled]:[-webkit-text-fill-color:currentColor]"
                   />
                 </div>
