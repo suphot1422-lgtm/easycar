@@ -140,55 +140,21 @@ export function NavigationGuardProvider({ children }: { children: React.ReactNod
     return () => window.removeEventListener("beforeunload", handleBeforeUnload)
   }, [isProgramRoute, isBypassing])
 
-  // แปลง pushState ทั่วไปของแอปเป็น replaceState เพื่อไม่ให้สะสมประวัติหน้าโปรแกรมเก่าใน History ของเบราว์เซอร์
-  const origPushStateRef = useRef<typeof window.history.pushState | null>(null)
-  const lockedUrlRef = useRef<string>("")
-
+  // แปลงทุก pushState ของแอปให้เป็น replaceState เพื่อให้ History Stack มีเพียงช่องเดียวตลอด
+  // ปุ่ม Back ของเบราว์เซอร์จะไม่สะสมหน้าโปรแกรมเก่าไว้ย้อนกลับไปเปิดอีก
   useEffect(() => {
     if (typeof window === "undefined") return
     const origPush = window.history.pushState.bind(window.history)
     const origReplace = window.history.replaceState.bind(window.history)
-    origPushStateRef.current = origPush
 
     window.history.pushState = function (data: unknown, unused: string, url?: string | URL | null) {
-      if (data && typeof data === "object" && "__opensoftGuard" in (data as Record<string, unknown>)) {
-        return origPush(data, unused, url)
-      }
       return origReplace(data, unused, url)
     }
 
     return () => {
       window.history.pushState = origPush
-      origPushStateRef.current = null
     }
   }, [])
-
-  // ป้องกันการกดปุ่ม Back (ย้อนกลับ) ของเบราว์เซอร์ขณะเปิดหน้าโปรแกรม
-  useEffect(() => {
-    if (typeof window === "undefined") return
-    const currentUrl = window.location.pathname + window.location.search + window.location.hash
-    lockedUrlRef.current = currentUrl
-    if (isProgramRoute && origPushStateRef.current) {
-      origPushStateRef.current({ __opensoftGuard: true, url: currentUrl }, "", currentUrl)
-    }
-  }, [pathname, isProgramRoute])
-
-  useEffect(() => {
-    if (typeof window === "undefined") return
-    const handlePopState = (e: PopStateEvent) => {
-      if (isProgramRoute && !isBypassing) {
-        e.stopImmediatePropagation()
-        const targetUrl = lockedUrlRef.current || window.location.pathname + window.location.search + window.location.hash
-        if (origPushStateRef.current) {
-          origPushStateRef.current({ __opensoftGuard: true, url: targetUrl }, "", targetUrl)
-        }
-        setIsModalOpen(true)
-      }
-    }
-
-    window.addEventListener("popstate", handlePopState, true)
-    return () => window.removeEventListener("popstate", handlePopState, true)
-  }, [isProgramRoute, isBypassing])
 
   // ดักจับปุ่ม F3 บนคีย์บอร์ดระดับ Global: เมื่อกด F3 ให้ออกจากโปรแกรมกลับสู่ Hub ทันที
   useEffect(() => {
