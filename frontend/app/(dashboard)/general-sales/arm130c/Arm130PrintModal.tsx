@@ -323,7 +323,7 @@ export function Arm130PrintModal({
                     <tr key={it.id} className="border-b border-slate-300 align-top">
                       <td className="border-r border-slate-300 py-1.5 px-2 text-center font-mono">{i + 1}</td>
                       <td className="border-r border-slate-300 py-1.5 px-2 text-center font-mono">
-                        {it.order_no ? (it.seq_no > 0 ? `${formatDocNo(it.order_no)}/${it.seq_no}` : formatDocNo(it.order_no)) : "-"}
+                        {it.order_no ? formatDocNo(it.order_no) : "-"}
                       </td>
                       <td className="border-r border-slate-300 py-1.5 px-2">
                         <div className="font-semibold">

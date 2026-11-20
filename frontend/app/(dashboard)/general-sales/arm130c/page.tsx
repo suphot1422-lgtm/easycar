@@ -280,12 +280,12 @@ export default function Arm130SoDeliveryPage() {
       .catch(() => {})
 
     if (filterCompany !== "ALL" && filterBranch !== "ALL") {
-      fetch(`/api/v1/general-sales/check-branch-access?company_code=${encodeURIComponent(filterCompany)}&branch_code=${encodeURIComponent(filterBranch)}&user_id=OPUSER`)
+      fetch(`/api/v1/general-sales/check-branch-access?company_code=${encodeURIComponent(filterCompany)}&branch_code=${encodeURIComponent(filterBranch)}`)
         .then(async (res) => {
           if (!res.ok) {
             const err = await res.json().catch(() => ({}))
             setListErrorFields((p) => ({ ...p, branch: true }))
-            setListError(err.detail || "ไม่พบสิทธิ์การใช้งานสาขานี้")
+            setListError(err.detail || "ไม่พบรหัสสาขานี้ในระบบ")
           } else {
             setListErrorFields((p) => ({ ...p, branch: false }))
           }
@@ -294,7 +294,7 @@ export default function Arm130SoDeliveryPage() {
     }
   }, [filterCompany, filterBranch])
 
-  // โหลดสาขาตามบริษัทที่เลือกในฟอร์ม + ตรวจสิทธิ์สาขา (BIKSBN)
+  // โหลดสาขาตามบริษัทที่เลือกในฟอร์ม + ตรวจความถูกต้องสาขา
   useEffect(() => {
     fetch(`/api/v1/general-sales/lookups/arm110-options?company_code=${encodeURIComponent(companyCode)}`)
       .then((r) => (r.ok ? r.json() : null))
@@ -304,12 +304,12 @@ export default function Arm130SoDeliveryPage() {
       .catch(() => {})
 
     if (screen === "FORM") {
-      fetch(`/api/v1/general-sales/check-branch-access?company_code=${encodeURIComponent(companyCode)}&branch_code=${encodeURIComponent(branchCode)}&user_id=OPUSER`)
+      fetch(`/api/v1/general-sales/check-branch-access?company_code=${encodeURIComponent(companyCode)}&branch_code=${encodeURIComponent(branchCode)}`)
         .then(async (res) => {
           if (!res.ok) {
             const err = await res.json().catch(() => ({}))
             setErrorFields((p) => ({ ...p, branchCode: true }))
-            setFormError(err.detail || "ไม่พบสิทธิ์การใช้งานสาขานี้")
+            setFormError(err.detail || "ไม่พบรหัสสาขานี้ในระบบ")
           } else {
             setErrorFields((p) => ({ ...p, branchCode: false }))
           }

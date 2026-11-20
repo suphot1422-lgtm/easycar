@@ -216,7 +216,7 @@ export function Arm130DetailTabs({
                     <TableRow key={it.id} className="align-top">
                       <TableCell className="text-center font-mono pt-2">{idx + 1}</TableCell>
                       <TableCell className="text-center font-mono font-bold text-red-700 dark:text-red-400 pt-2">
-                        {it.order_no ? `${formatDocNo(it.order_no)}/${it.seq_no}` : "-"}
+                        {it.order_no ? formatDocNo(it.order_no) : "-"}
                       </TableCell>
                       <TableCell className="py-1.5">
                         <div className="font-semibold text-red-700 dark:text-red-400">
