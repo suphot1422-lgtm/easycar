@@ -1618,33 +1618,6 @@ export default function Arm110CustomerSalesOrderPage() {
                               >
                                 <Printer className="w-3.5 h-3.5" />
                               </Button>
-                              <Button
-                                size="sm"
-                                variant="ghost"
-                                disabled={!ord.can_cancel}
-                                onClick={(e) => {
-                                  e.stopPropagation()
-                                  if (ord.can_cancel) {
-                                    handleOpenCancelDialog({
-                                      orderNo: ord.order_no,
-                                      companyCode: ord.company_code,
-                                      branchCode: ord.branch_code,
-                                      fiscalYear: ord.fiscal_year,
-                                      customerName: ord.customer_name || ord.customer_code,
-                                      totalAmount: afterVat,
-                                    })
-                                  }
-                                }}
-                                className={cn(
-                                  "h-6 w-6 p-0",
-                                  ord.can_cancel
-                                    ? "text-rose-600 hover:text-rose-700 hover:bg-rose-50"
-                                    : "text-slate-300 cursor-not-allowed"
-                                )}
-                                title={ord.can_cancel ? "ยกเลิกใบคำสั่งซื้อลูกค้า" : "ไม่สามารถยกเลิกได้"}
-                              >
-                                <XCircle className="w-3.5 h-3.5" />
-                              </Button>
                             </div>
                           </TableCell>
                         </TableRow>
@@ -1918,7 +1891,7 @@ export default function Arm110CustomerSalesOrderPage() {
                   <Printer className="w-3.5 h-3.5" /> พิมพ์ใบสั่งขาย (F8)
                 </Button>
               )}
-              {isEditMode && editingOrderNo && canCancelOrder && !isReadOnly && (
+              {isEditMode && editingOrderNo && canCancelOrder && (
                 <Button
                   type="button"
                   variant="outline"

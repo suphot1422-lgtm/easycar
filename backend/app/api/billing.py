@@ -1180,7 +1180,7 @@ def list_sales_orders(
         item["is_cancelled"] = is_canc
 
         # AS/400 ARM110 & ARM120 exact permission flags:
-        item["can_edit"] = (not is_canc) and (has_editable_line or not has_shipped_line)
+        item["can_edit"] = (not is_canc) and (not is_app) and (has_editable_line or not has_shipped_line)
         item["can_approve"] = (not is_canc) and (not is_app) and (not has_shipped_line)
         item["can_cancel"] = (not is_canc) and (not has_shipped_line)
         item["can_reprint"] = not is_canc
@@ -1545,7 +1545,7 @@ def get_sales_order_details(
         if shipped_qty == 0 and d["shipped_qty"] > 0:
             shipped_qty += d["shipped_qty"]
 
-    can_edit = (not is_canc) and (has_editable_line or not has_shipped_line)
+    can_edit = (not is_canc) and (not is_app) and (has_editable_line or not has_shipped_line)
     can_approve = (not is_canc) and (not is_app) and (not has_shipped_line)
     can_cancel = (not is_canc) and (not has_shipped_line)
     can_reprint = not is_canc

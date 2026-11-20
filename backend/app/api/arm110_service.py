@@ -892,6 +892,9 @@ def update_arm110_order(
     if all((r["sts"] or "A") in ("I", "C") for r in target_rows):
         raise HTTPException(status_code=400, detail=f"ใบคำสั่งซื้อลูกค้าเลขที่ {ord_fmt} ถูกยกเลิกแล้ว ไม่สามารถแก้ไขได้")
 
+    if any((r["app"] or "N").strip() == "Y" for r in target_rows):
+        raise HTTPException(status_code=400, detail=f"ใบคำสั่งซื้อลูกค้าเลขที่ {ord_fmt} ผ่านการอนุมัติแล้ว ไม่สามารถแก้ไขได้")
+
     locked_map: Dict[int, Dict[str, Any]] = {}
     unlocked_seqs: List[int] = []
     old_ysl_total = 0.0
