@@ -9502,9 +9502,12 @@ class APM136ReceiveExpenseRequest(BaseModel):
 def list_apm136_orders(
     expense_type: str = Query("ALL", description="ALL, 1 (Rust Proofing), 2 (Car Wash), OTHER"),
     receipt_status: str = Query("ALL", description="ALL, PENDING, or RECEIVED"),
+    doc_status: str = Query("ALL", description="ALL, A (Active), or I (Cancelled)"),
+    rv_status: str = Query("ALL", description="ALL, EDITABLE, or LOCKED"),
     vendor_code: Optional[str] = Query(None),
     company_code: str = Query("99"),
     branch_code: Optional[str] = Query("00"),
+    department_code: Optional[str] = Query("ALL"),
     date_from: Optional[str] = Query(None),
     date_to: Optional[str] = Query(None),
     search: Optional[str] = Query(None),
@@ -9527,6 +9530,10 @@ def list_apm136_orders(
     if branch_code and branch_code != "ALL":
         conditions.append('TRIM(m3."BRNOM3") = :brn')
         params["brn"] = branch_code.strip()
+
+    if department_code and department_code != "ALL":
+        conditions.append('TRIM(COALESCE(m4."DEPOM4", m3."DEPOM3")) = :dep')
+        params["dep"] = department_code.strip()
 
     if vendor_code and vendor_code.strip():
         conditions.append('TRIM(m3."VNOOM3") = :vno')
@@ -9693,6 +9700,34 @@ def list_apm136_orders(
     """)
 
     rows = db.execute(sql_data, {**params, "limit": limit, "offset": offset}).mappings().fetchall()
+
+    # Batch-check A/P lock (BIKYM1) and Purchase Tax lock (BIKPV1) for issued receipts
+    receipt_nos = list({int(r["receipt_no"]) for r in rows if r.get("receipt_no")})
+    locked_pv1_set = set()
+    locked_ym1_pairs = set()
+    if receipt_nos:
+        pv1_locked = db.execute(text("""
+            SELECT DISTINCT "RDNPV1" AS rdn
+            FROM iszdta."BIKPV1"
+            WHERE "RDNPV1" = ANY(:rdns)
+              AND COALESCE(TRIM("STSPV1"), 'A') != 'I'
+              AND TRIM(COALESCE("VUPPV1", 'N')) = 'Y'
+        """), {"rdns": receipt_nos}).fetchall()
+        locked_pv1_set = {int(x[0]) for x in pv1_locked if x[0] is not None}
+
+        inv_nos = list({(r.get("invoice_no") or "").strip() for r in rows if r.get("receipt_no") and (r.get("invoice_no") or "").strip()})
+        if inv_nos:
+            ym1_locked = db.execute(text("""
+                SELECT DISTINCT TRIM("CMPYM1"), TRIM("VNOYM1"), TRIM("DNOYM1")
+                FROM iszdta."BIKYM1"
+                WHERE TRIM("DNOYM1") = ANY(:invs)
+                  AND COALESCE(TRIM("STSYM1"), 'A') != 'I'
+                  AND COALESCE("AMTYM1", 0) > 0
+                  AND (ABS(COALESCE("AMTYM1", 0) - COALESCE("BALYM1", 0)) > 0.01
+                       OR ABS(COALESCE("AMTYM1", 0) - COALESCE("AVBYM1", 0)) > 0.01)
+            """), {"invs": inv_nos}).fetchall()
+            locked_ym1_pairs = {(x[0], x[1], x[2]) for x in ym1_locked}
+
     items = []
     for r in rows:
         item = dict(r)
@@ -9703,7 +9738,41 @@ def list_apm136_orders(
         item["unit_cost"] = float(item.get("unit_cost") or 0)
         item["total_amount"] = float(item.get("unit_cost") or 0) * (1 if item.get("receipt_no") else float(item.get("ordered_qty") or 1))
         item["item_count"] = int(item.get("item_count") or 1)
-        
+
+        # Determine editability & lock status (matches reprint_apm136_receipt)
+        st = (item.get("status") or "A").strip()
+        rno_int = int(item["receipt_no"]) if item.get("receipt_no") else None
+        cmp_v = (item.get("company_code") or "").strip()
+        vno_v = (item.get("vendor_code") or "").strip()
+        inv_v = (item.get("invoice_no") or "").strip()
+
+        is_editable = (st == "A")
+        is_cancellable = (st == "A" and rno_int is not None)
+        lock_reason = ""
+        if st != "A":
+            lock_reason = "เอกสารถูกยกเลิกแล้ว"
+        elif rno_int is not None:
+            if (cmp_v, vno_v, inv_v) in locked_ym1_pairs:
+                is_editable = False
+                is_cancellable = False
+                lock_reason = "ตั้งเบิกอนุมัติจ่ายหรือตัดจ่ายชำระหนี้แล้ว"
+            elif rno_int in locked_pv1_set:
+                is_editable = False
+                is_cancellable = False
+                lock_reason = "ยื่นภาษีซื้อแล้ว"
+
+        item["is_editable"] = is_editable
+        item["is_cancellable"] = is_cancellable
+        item["lock_reason"] = lock_reason
+
+        # Apply doc_status & rv_status filters
+        if doc_status in ("A", "I") and st != doc_status:
+            continue
+        if rv_status == "EDITABLE" and not is_editable:
+            continue
+        if rv_status == "LOCKED" and is_editable:
+            continue
+
         # Expense category display
         vno = item.get("vendor_code") or ""
         prd = item.get("product_code") or ""
@@ -9716,16 +9785,23 @@ def list_apm136_orders(
 
         items.append(item)
 
+    filtered_total = len(items)
+    filtered_received_cnt = sum(1 for x in items if x["is_received"])
+    filtered_pending_cnt = filtered_total - filtered_received_cnt
+    filtered_total_amt = round(sum(x["unit_cost"] for x in items), 2)
+    filtered_received_amt = round(sum(x["unit_cost"] for x in items if x["is_received"]), 2)
+    filtered_pending_amt = round(sum(x["unit_cost"] for x in items if not x["is_received"]), 2)
+
     return {
         "success": True,
-        "total": summary.get("total_orders", 0),
+        "total": filtered_total,
         "summary": {
-            "total_orders": summary.get("total_orders", 0),
-            "pending_count": summary.get("pending_count", 0),
-            "received_count": summary.get("received_count", 0),
-            "total_amount": float(summary.get("total_amount", 0)),
-            "pending_amount": float(summary.get("pending_amount", 0)),
-            "received_amount": float(summary.get("received_amount", 0)),
+            "total_orders": filtered_total,
+            "pending_count": filtered_pending_cnt,
+            "received_count": filtered_received_cnt,
+            "total_amount": filtered_total_amt,
+            "pending_amount": filtered_pending_amt,
+            "received_amount": filtered_received_amt,
         },
         "orders": items,
         "limit": limit,

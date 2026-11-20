@@ -20,6 +20,7 @@ import {
   PackageCheck,
   Clock,
   Eye,
+  Edit3,
   Plus,
   Trash2,
   AlertCircle
@@ -109,6 +110,9 @@ interface APM136OrderRow {
   expense_category: string
   is_received: boolean
   item_count?: number
+  is_editable?: boolean
+  is_cancellable?: boolean
+  lock_reason?: string
 }
 
 interface SubfileOrderItem {
@@ -256,7 +260,8 @@ export default function APM136Page() {
   const [filterCompany, setFilterCompany] = useState<string>("99")
   const [filterBranch, setFilterBranch] = useState<string>("00")
   const [filterDepartment, setFilterDepartment] = useState<string>("ALL")
-  const [filterStatus, setFilterStatus] = useState<string>("ALL")
+  const [filterDocStatus, setFilterDocStatus] = useState<"ALL" | "A" | "I">("ALL")
+  const [filterRvStatus, setFilterRvStatus] = useState<"ALL" | "EDITABLE" | "LOCKED">("ALL")
   const [filterDateFrom, setFilterDateFrom] = useState<string>(() => {
     const today = new Date()
     const m = String(today.getMonth() + 1).padStart(2, "0")
@@ -448,9 +453,11 @@ export default function APM136Page() {
     try {
       const params = new URLSearchParams()
       params.append("expense_type", filterExpenseType)
-      params.append("receipt_status", filterStatus)
+      params.append("doc_status", filterDocStatus)
+      params.append("rv_status", filterRvStatus)
       params.append("company_code", filterCompany)
       params.append("branch_code", filterBranch)
+      if (filterDepartment && filterDepartment !== "ALL") params.append("department_code", filterDepartment)
       if (filterDateFrom) params.append("date_from", filterDateFrom)
       if (filterDateTo) params.append("date_to", filterDateTo)
       if (filterSearch) params.append("search", filterSearch)
@@ -471,7 +478,7 @@ export default function APM136Page() {
     } finally {
       setLoadingList(false)
     }
-  }, [filterExpenseType, filterStatus, filterCompany, filterBranch, filterDateFrom, filterDateTo, filterSearch])
+  }, [filterExpenseType, filterDocStatus, filterRvStatus, filterCompany, filterBranch, filterDepartment, filterDateFrom, filterDateTo, filterSearch])
 
   // Initial Load on Component Mount: Load List View first (ภาพที่ 1)
   useEffect(() => {
@@ -1225,7 +1232,8 @@ export default function APM136Page() {
         "ประเภทบริการ": filterExpenseType === "1" ? "ค่าพ่นกันสนิม" : filterExpenseType === "2" ? "ค่าล้างรถ" : "ทั้งหมด",
         "บริษัท": filterCompany === "99" ? "99 — บ.ระยองอีซูซุเซลส์ จก." : filterCompany,
         "สาขา": filterBranch === "00" ? "00 — สำนักงานใหญ่" : filterBranch,
-        "สถานะ": filterStatus === "PENDING" ? "รอออกใบรับ" : filterStatus === "RECEIVED" ? "ออกใบรับแล้ว" : "ทั้งหมด",
+        "สถานะเอกสาร": filterDocStatus === "A" ? "ปกติ" : filterDocStatus === "I" ? "ยกเลิก" : "ทั้งหมด",
+        "การจัดการ": filterRvStatus === "EDITABLE" ? "แก้ไข/ยกเลิก" : filterRvStatus === "LOCKED" ? "ดูข้อมูล / พิมพ์ซ้ำ" : "ทั้งหมด",
       },
       headers,
       rows,
@@ -2301,8 +2309,8 @@ export default function APM136Page() {
                   className="flex-1 bg-background border border-border rounded px-2 py-1 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-rose-500"
                 >
                   <option value="ALL">ทั้งหมด</option>
-                  <option value="1">1 — ค่าพ่นกันสนิม (Rustproofing)</option>
-                  <option value="2">2 — ค่าล้างรถ (Car Wash)</option>
+                  <option value="1">1 — ค่าพ่นกันสนิม</option>
+                  <option value="2">2 — ค่าล้างรถ</option>
                 </select>
               </div>
 
@@ -2349,47 +2357,72 @@ export default function APM136Page() {
               </div>
             </div>
 
-            {/* Row 2: ช่วงวันที่, สถานะ, และ ค้นหา */}
-            <div className="grid grid-cols-1 md:grid-cols-12 gap-2.5 pt-2 border-t border-border">
-              <div className="md:col-span-6 flex items-center gap-2">
-                <span className="w-20 font-medium text-muted-foreground text-right shrink-0">ช่วงวันที่รับ</span>
-                <div className="w-32">
+            {/* Row 2: ช่วงวันที่, สถานะเอกสาร, การจัดการ, และ ค้นหา */}
+            <div className="flex flex-wrap items-center gap-2.5 pt-2 border-t border-border">
+              <div className="flex items-center gap-1.5 shrink-0">
+                <span className="w-20 font-medium text-muted-foreground text-right shrink-0">ช่วงวันที่รับ:</span>
+                <div className="w-28">
                   <AS400DatePicker
                     value={filterDateFrom}
                     onChange={(v) => { setFilterDateFrom(v); setPage(1) }}
-                    placeholder="จาก วันที่"
+                    className="w-full text-xs h-7"
                   />
                 </div>
-                <span className="text-muted-foreground shrink-0">ถึง</span>
-                <div className="w-32">
+                <span className="text-muted-foreground shrink-0">ถึง:</span>
+                <div className="w-28">
                   <AS400DatePicker
                     value={filterDateTo}
                     onChange={(v) => { setFilterDateTo(v); setPage(1) }}
-                    placeholder="ถึง วันที่"
+                    className="w-full text-xs h-7"
                   />
-                </div>
-                <div className="flex items-center gap-1.5 ml-2">
-                  <span className="font-medium text-muted-foreground shrink-0">สถานะ</span>
-                  <select
-                    value={filterStatus}
-                    onChange={(e) => { setFilterStatus(e.target.value); setPage(1) }}
-                    className="bg-background border border-border rounded px-2 py-1 text-xs text-foreground"
-                  >
-                    <option value="ALL">ทั้งหมด</option>
-                    <option value="PENDING">รอออกใบรับ (Pending)</option>
-                    <option value="RECEIVED">ออกใบรับแล้ว (Received)</option>
-                  </select>
                 </div>
               </div>
 
-              <div className="md:col-span-6 flex items-center gap-2">
-                <span className="w-28 font-medium text-muted-foreground text-right shrink-0">ค้นหาในตาราง</span>
+              {/* สถานะเอกสาร (A/I) */}
+              <div className="flex items-center gap-1.5 shrink-0">
+                <span className="font-semibold text-slate-700 dark:text-slate-300 text-xs shrink-0">
+                  สถานะเอกสาร:
+                </span>
+                <select
+                  value={filterDocStatus}
+                  onChange={(e) => {
+                    setFilterDocStatus(e.target.value as "ALL" | "A" | "I")
+                    setPage(1)
+                  }}
+                  className="h-7 text-xs bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded px-2 text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-blue-500 font-semibold cursor-pointer shadow-xs"
+                >
+                  <option value="ALL">ทั้งหมด</option>
+                  <option value="A">ปกติ</option>
+                  <option value="I">ยกเลิก</option>
+                </select>
+              </div>
+
+              {/* การจัดการ */}
+              <div className="flex items-center gap-1.5 shrink-0">
+                <span className="font-semibold text-slate-700 dark:text-slate-300 text-xs shrink-0">
+                  การจัดการ:
+                </span>
+                <select
+                  value={filterRvStatus}
+                  onChange={(e) => {
+                    setFilterRvStatus(e.target.value as "ALL" | "EDITABLE" | "LOCKED")
+                    setPage(1)
+                  }}
+                  className="h-7 text-xs bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded px-2 text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-blue-500 font-semibold cursor-pointer shadow-xs"
+                >
+                  <option value="ALL">ทั้งหมด</option>
+                  <option value="EDITABLE">แก้ไข/ยกเลิก</option>
+                  <option value="LOCKED">ดูข้อมูล / พิมพ์ซ้ำ</option>
+                </select>
+              </div>
+
+              <div className="flex items-center gap-1.5 flex-1 min-w-[200px]">
+                <span className="font-medium text-muted-foreground text-right shrink-0">เลขที่/ผู้ขาย:</span>
                 <div className="relative flex-1">
                   <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
                   <Input
                     value={filterSearch}
                     onChange={(e) => { setFilterSearch(e.target.value); setPage(1) }}
-                    placeholder="เลขที่ PO, เลขที่ใบรับ, ผู้ขาย, สินค้า, แชสซี..."
                     className="pl-8 text-xs bg-background border-border h-7"
                   />
                 </div>
@@ -2412,21 +2445,22 @@ export default function APM136Page() {
                   <TableHead className="w-28 text-right font-bold font-mono">ก่อนภาษี</TableHead>
                   <TableHead className="w-28 text-right font-bold font-mono">หลังภาษี</TableHead>
                   <TableHead className="min-w-[140px] font-bold">หมายเหตุ</TableHead>
+                  <TableHead className="w-28 text-center font-bold">การจัดการ</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {loadingList ? (
                   <TableRow>
-                    <TableCell colSpan={10} className="text-center py-16 text-muted-foreground">
+                    <TableCell colSpan={11} className="text-center py-16 text-muted-foreground">
                       <div className="flex flex-col items-center justify-center gap-2">
                         <RefreshCw className="h-5 w-5 animate-spin text-rose-500" />
-                        <span>กำลังดึงข้อมูลใบสั่งซื้อ/ใบรับของ APM136...</span>
+                        <span>กำลังดึงข้อมูลใบรับสินค้า...</span>
                       </div>
                     </TableCell>
                   </TableRow>
                 ) : paginatedOrders.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={10} className="text-center py-12 text-muted-foreground">
+                    <TableCell colSpan={11} className="text-center py-12 text-muted-foreground">
                       ไม่พบข้อมูลใบรับสินค้าตามเงื่อนไขที่ระบุ
                     </TableCell>
                   </TableRow>
@@ -2544,6 +2578,37 @@ export default function APM136Page() {
                             </span>
                           ) : "-"}
                         </TableCell>
+
+                        {/* 11. การจัดการ */}
+                        <TableCell className="text-center" onClick={(e) => e.stopPropagation()}>
+                          <div className="flex items-center justify-center">
+                            {item.status === "A" && item.is_editable !== false ? (
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="outline"
+                                title="แก้ไข / ยกเลิก / พิมพ์ซ้ำ"
+                                onClick={() => handleOpenDetail(item)}
+                                className="h-6 px-2 text-[11px] text-blue-600 border-blue-200 hover:bg-blue-50 flex items-center gap-1 font-medium"
+                              >
+                                <Edit3 className="w-3 h-3" />
+                                <span>แก้ไข</span>
+                              </Button>
+                            ) : (
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="outline"
+                                title={item.lock_reason || "ดูข้อมูล / พิมพ์ซ้ำ"}
+                                onClick={() => handleOpenDetail(item)}
+                                className="h-6 px-2 text-[11px] text-slate-600 border-slate-200 hover:bg-slate-50 flex items-center gap-1 font-medium"
+                              >
+                                <Eye className="w-3 h-3" />
+                                <span>ดูข้อมูล</span>
+                              </Button>
+                            )}
+                          </div>
+                        </TableCell>
                       </TableRow>
                     )
                   })
@@ -2589,61 +2654,29 @@ export default function APM136Page() {
             {/* Function Keys Row */}
             <div className="flex items-center justify-between gap-2 px-3 py-2 overflow-x-auto whitespace-nowrap">
               <div className="flex items-center gap-1.5 shrink-0">
+                <span className="text-[11px] text-muted-foreground">
+                  (ดับเบิลคลิกแถวในตารางเพื่อดูหรือแก้ไขข้อมูล)
+                </span>
+              </div>
+
+              <div className="flex items-center gap-2 shrink-0">
                 <Button
                   size="sm"
                   onClick={handleOpenCreate}
-                  className="h-7 text-[11px] px-2.5 bg-blue-600 hover:bg-blue-700 text-white font-medium shadow-xs shrink-0"
+                  className="h-7 text-[11px] px-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-medium shadow-xs shrink-0"
                 >
-                  <Plus className="mr-1 h-3.5 w-3.5" /> ออกใบรับของใหม่ (F1)
+                  <Plus className="mr-1 h-3.5 w-3.5" /> เพิ่มใบรับสินค้า (F1)
                 </Button>
 
                 <Button
                   variant="outline"
                   size="sm"
-                  disabled={!selectedOrderItem}
-                  onClick={() => selectedOrderItem && handleOpenDetail(selectedOrderItem)}
-                  className="h-7 text-[11px] px-2.5 shrink-0"
+                  className="h-7 text-xs shrink-0 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-300"
+                  onClick={() => router.push("/purchasing")}
                 >
-                  <Eye className="mr-1 h-3 w-3 text-slate-500" /> แก้ไข/ดูรายละเอียด (F5)
-                </Button>
-
-                <Button
-                  variant="outline"
-                  size="sm"
-                  disabled={!selectedOrderItem?.receipt_no}
-                  onClick={() => selectedOrderItem && handleOpenDetail(selectedOrderItem)}
-                  className="h-7 text-[11px] px-2.5 text-indigo-700 dark:text-indigo-400 border-indigo-200 hover:bg-indigo-50 shrink-0"
-                >
-                  <Printer className="mr-1 h-3 w-3 text-indigo-500" /> พิมพ์เอกสาร (PDF)
-                </Button>
-
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={handleExportCsv}
-                  className="h-7 text-[11px] px-2.5 text-emerald-700 dark:text-emerald-400 border-emerald-200 hover:bg-emerald-50 shrink-0"
-                >
-                  <Download className="mr-1 h-3 w-3" /> ส่งออก Excel (.csv)
-                </Button>
-
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={fetchOrdersList}
-                  className="h-7 text-[11px] px-2.5 shrink-0"
-                >
-                  <RefreshCw className={`mr-1 h-3 w-3 ${loadingList ? "animate-spin" : ""}`} /> รีเฟรช (F12)
+                  <ArrowLeft className="mr-1 h-3 w-3" /> ออก (F3)
                 </Button>
               </div>
-
-              <Button
-                variant="outline"
-                size="sm"
-                className="h-7 text-xs shrink-0 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-300"
-                onClick={() => router.push("/purchasing")}
-              >
-                <ArrowLeft className="mr-1 h-3 w-3" /> ออก (F3)
-              </Button>
             </div>
           </div>
         </div>
