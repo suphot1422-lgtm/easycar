@@ -630,7 +630,7 @@ export function Arq110Tables(props: Arq110TableProps) {
                 return (
                   <tr
                     key={`${r.cheque_no}-${r.doc_no}-${i}`}
-                    onDoubleClick={() => onDrillCustomer(r.customer_code, r.customer_name, "F7")}
+                    onDoubleClick={() => onDrillCustomer(r.customer_code, r.customer_name, "F6")}
                     className="hover:bg-blue-50/60 dark:hover:bg-slate-800/60 cursor-pointer transition-colors"
                   >
                     <td className={`${tdCls} text-center text-slate-500`}>{(page - 1) * PAGE_SIZE + i + 1}</td>

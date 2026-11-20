@@ -535,8 +535,8 @@ export default function Arq110Page() {
           </div>
         </div>
 
-        {/* F7–F11 Single-Row Compact Pill Ribbon */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-1.5">
+        {/* F2–F11 Single-Row Compact Pill Ribbon */}
+        <div className="grid grid-cols-4 lg:grid-cols-7 gap-1.5">
           {FKEY_DEFS.map((def) => {
             const isActive = activeTab === def.key
             return (
