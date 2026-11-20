@@ -812,7 +812,7 @@ export default function ARM120CPage() {
                   <TableHead className="w-20 text-center font-semibold">สถานะ</TableHead>
                   <TableHead className="w-24 text-center font-semibold">เลขที่ใบสั่งขาย</TableHead>
                   <TableHead className="w-20 text-center font-semibold">วันที่</TableHead>
-                  <TableHead className="w-24 text-center font-semibold">แผนก</TableHead>
+                  <TableHead className="w-12 text-center font-semibold">แผนก</TableHead>
                   <TableHead className="w-24 text-center font-semibold">รหัสลูกค้า</TableHead>
                   <TableHead className="font-semibold">ชื่อลูกค้า</TableHead>
                   <TableHead className="w-28 font-semibold">พนักงานขาย</TableHead>
@@ -904,8 +904,11 @@ export default function ARM120CPage() {
                         <TableCell className="text-center font-mono">
                           {ord.order_date_formatted || "-"}
                         </TableCell>
-                        <TableCell className="text-center text-slate-700 dark:text-slate-300">
-                          {deptName}
+                        <TableCell
+                          className="text-center font-mono text-slate-700 dark:text-slate-300 whitespace-nowrap"
+                          title={deptName && deptName !== ord.department_code ? `${ord.department_code} — ${deptName}` : ord.department_code || ""}
+                        >
+                          {ord.department_code || "-"}
                         </TableCell>
                         <TableCell className="text-center font-mono text-slate-600">
                           {formatCustomerCodeWithHyphen(ord.customer_code)}
