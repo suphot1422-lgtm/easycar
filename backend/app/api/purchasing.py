@@ -923,7 +923,23 @@ def list_apm110_orders(
                     ) THEN false
                     WHEN COUNT(CASE WHEN COALESCE(ot3."STSOT3", 'A') = 'A' THEN 1 END) = 0 THEN false
                     ELSE true
-                END AS is_cancellable
+                END AS is_cancellable,
+                CASE
+                    WHEN COUNT(CASE WHEN COALESCE(ot3."STSOT3", 'A') = 'A' THEN 1 END) = 0
+                         AND COALESCE((SELECT COUNT(*) FROM iszdta."BIKOM3" om WHERE om."ORDOM3" = ot3."ORDOT3" AND TRIM(om."DCDOM3") = TRIM(ot3."DCDOT3") AND TRIM(om."CMPOM3") = TRIM(ot3."CMPOT3") AND TRIM(om."BRNOM3") = TRIM(ot3."BRNOT3") AND COALESCE(om."STSOM3", 'A') = 'A'), 0) = 0
+                    THEN false
+                    WHEN EXISTS (
+                        SELECT 1 FROM iszdta."BIKOM3" om
+                        WHERE om."ORDOM3" = ot3."ORDOT3"
+                          AND TRIM(om."DCDOM3") = TRIM(ot3."DCDOT3")
+                          AND TRIM(om."CMPOM3") = TRIM(ot3."CMPOT3")
+                          AND TRIM(om."BRNOM3") = TRIM(ot3."BRNOT3")
+                          AND COALESCE(om."STSOM3", 'A') = 'A'
+                          AND COALESCE(om."QO1OM3", 0) = COALESCE(om."QR1OM3", 0)
+                          AND COALESCE(om."QO2OM3", 0) = COALESCE(om."QR2OM3", 0)
+                    ) THEN true
+                    ELSE false
+                END AS is_editable
             FROM iszdta."BIKOT3" ot3
             GROUP BY ot3."CMPOT3", ot3."BRNOT3", ot3."DCDOT3", ot3."ORDOT3"
         )
@@ -1016,6 +1032,7 @@ def list_apm110_orders(
             oh.status,
             oh.po_status,
             oh.is_cancellable,
+            oh.is_editable,
             oh.fiscal_year,
             oh.company_code,
             oh.branch_code,
@@ -1051,6 +1068,7 @@ def list_apm110_orders(
         d["delivery_date_formatted"] = format_yymmdd_to_dmy(d.get("delivery_date"))
         gross_amount = float(d.get("total_amount") or 0.0)
         d["is_cancellable"] = bool(d.get("is_cancellable"))
+        d["is_editable"] = bool(d.get("is_editable"))
         d["total_qty"] = int(d.get("total_qty") or 0)
         d["item_count"] = int(d.get("item_count") or 0)
         d["credit_term"] = int(d.get("credit_term") or 0)
