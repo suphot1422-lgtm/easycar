@@ -1141,15 +1141,15 @@ export const MENU_SYSTEMS: SystemSection[] = [
           },
           {
             "id": "general_sales-cat-1-item-3",
-            "label": "ส่งของ/ใบกำกับ (อ้าง SO)",
-            "fullLabel": "เปิดใบส่งสินค้า/ใบกำกับภาษี อ้างถึงใบคำสั่งซื้อจากลูกค้า (ARM130C)",
+            "label": "ใบส่งสินค้าอ้างใบสั่งขาย",
+            "fullLabel": "ใบส่งสินค้าอ้างใบสั่งขาย",
             "code": "ARM130C",
             "href": "/general-sales/arm130c"
           },
           {
             "id": "general_sales-cat-1-item-4",
-            "label": "ส่งของ/ใบกำกับ (ไม่อ้าง SO)",
-            "fullLabel": "เปิดใบส่งสินค้า/ใบกำกับภาษี ไม่อ้างถึงใบคำสั่งซื้อจากลูกค้า (ARM140C)",
+            "label": "ใบส่งสินค้าไม่อ้างใบสั่งขาย",
+            "fullLabel": "ใบส่งสินค้าไม่อ้างใบสั่งขาย",
             "code": "ARM140C",
             "href": "/general-sales/arm140c"
           },
