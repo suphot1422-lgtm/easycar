@@ -273,19 +273,12 @@ export function Arm130DetailTabs({
                       <TableCell className="px-1 py-1.5">
                         <Input
                           maxLength={3}
-                          disabled={isReadOnly}
+                          disabled
                           value={it.warehouse}
-                          onChange={(e) => onUpdateItem(idx, "warehouse", e.target.value.toUpperCase())}
-                          onBlur={(e) => onWarehouseBlur?.(idx, e.target.value.trim().toUpperCase())}
-                          onKeyDown={(e) => {
-                            if ((e.key === "F2" || e.key === "F4") && !isReadOnly) {
-                              e.preventDefault()
-                              onOpenLineWarehouseLookup(idx)
-                            }
-                          }}
+                          title={it.warehouse}
                           className={cn(
                             "h-7 px-1 text-center text-xs font-mono font-bold uppercase",
-                            isReadOnly && LOCKED_INPUT_CLS,
+                            LOCKED_INPUT_CLS,
                             invalidWarehouse && ERROR_INPUT_CLS
                           )}
                         />

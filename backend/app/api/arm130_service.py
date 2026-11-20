@@ -673,7 +673,7 @@ def _write_arm130_records(
             new_bo1 = bo1_avail - sq1
             new_bo2 = max(0, bo2_avail - sq2)
 
-        whs = (it.warehouse or om1_row["WHSOM1"] or req.warehouse or "MKS").strip()[:3]
+        whs = ((om1_row["WHSOM1"] or "").strip() or (it.warehouse or "").strip() or (req.warehouse or "").strip() or "MKS")[:3]
         wh_ok = db.execute(
             text('SELECT COUNT(*) FROM iszdta."BIKCDE" WHERE TRIM("CIDCDE") = \'WH\' AND TRIM("CNOCDE") = :wh'),
             {"wh": whs},
