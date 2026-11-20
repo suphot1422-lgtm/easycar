@@ -2,7 +2,7 @@
 
 import { useState, useMemo, useEffect } from "react"
 import Link from "next/link"
-import { usePathname, useSearchParams } from "next/navigation"
+import { usePathname, useRouter, useSearchParams } from "next/navigation"
 import { useNavigationGuard } from "@/lib/navigation-guard"
 import {
   ChevronDown,
@@ -57,6 +57,7 @@ const SYSTEM_ICONS: Record<string, React.ReactNode> = {
 
 export function Sidebar() {
   const pathname = usePathname()
+  const router = useRouter()
   const searchParams = useSearchParams()
   const [searchQuery, setSearchQuery] = useState("")
   const { requestNavigation } = useNavigationGuard()
@@ -65,14 +66,21 @@ export function Sidebar() {
   const [expandedSystemId, setExpandedSystemId] = useState<string | null>(null)
   const [expandedCategoryId, setExpandedCategoryId] = useState<string | null>(null)
 
-  const toggleSystem = (sysId: string) => {
-    if (expandedSystemId === sysId) {
+  const handleSystemClick = (sys: SystemSection) => {
+    const isAlreadyOnHub = pathname === sys.href
+    if (expandedSystemId === sys.id && isAlreadyOnHub) {
       setExpandedSystemId(null)
       setExpandedCategoryId(null)
-    } else {
-      setExpandedSystemId(sysId)
-      setExpandedCategoryId(null)
+      return
     }
+    if (sys.href && pathname !== sys.href) {
+      if (!requestNavigation(sys.href)) {
+        return
+      }
+      router.push(sys.href)
+    }
+    setExpandedSystemId(sys.id)
+    setExpandedCategoryId(null)
   }
 
   const toggleCategory = (catId: string) => {
@@ -263,7 +271,7 @@ export function Sidebar() {
               <div key={sys.id} className="rounded-lg overflow-hidden mb-1">
                 {/* System Header Accordion Trigger */}
                 <button
-                  onClick={() => toggleSystem(sys.id)}
+                  onClick={() => handleSystemClick(sys)}
                   className={cn(
                     "w-full flex items-center justify-between px-2.5 py-2.5 rounded-lg text-left transition-all duration-150 group border",
                     isSysOpen
