@@ -369,8 +369,15 @@ export function Arm130PendingSoModal({
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase()
-    if (!q) return orders
-    return orders.filter(
+    const availableOrders = orders
+      .map((o) => ({
+        ...o,
+        items: o.items.filter((it) => !selectedItemKeys?.has(`${it.order_no}-${it.seq_no}`)),
+      }))
+      .filter((o) => o.items.length > 0)
+
+    if (!q) return availableOrders
+    return availableOrders.filter(
       (o) =>
         String(o.order_no).includes(q) ||
         o.customer_code.toLowerCase().includes(q) ||
@@ -378,10 +385,11 @@ export function Arm130PendingSoModal({
         o.items.some(
           (it) =>
             it.product_code.toLowerCase().includes(q) ||
-            (it.product_name || "").toLowerCase().includes(q)
+            (it.product_name || "").toLowerCase().includes(q) ||
+            (it.serial_no || "").toLowerCase().includes(q)
         )
     )
-  }, [orders, search])
+  }, [orders, search, selectedItemKeys])
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -451,23 +459,14 @@ export function Arm130PendingSoModal({
                   filtered.map((so) => {
                     const totalBo = so.items.reduce((s, i) => s + (Number(i.balance_qty) || 0), 0)
                     const totalAmt = so.items.reduce((s, i) => s + (Number(i.amount) || 0), 0)
-                    const allSelected =
-                      so.items.length > 0 &&
-                      so.items.every((i) => selectedItemKeys?.has(`${i.order_no}-${i.seq_no}`))
                     return (
                       <TableRow
                         key={so.order_no}
                         onDoubleClick={() => {
-                          if (allSelected) return
                           onSelectOrder(so)
                           onOpenChange(false)
                         }}
-                        className={cn(
-                          "align-top",
-                          allSelected
-                            ? "opacity-60"
-                            : "cursor-pointer hover:bg-emerald-50/40 dark:hover:bg-slate-800"
-                        )}
+                        className="cursor-pointer hover:bg-emerald-50/40 dark:hover:bg-slate-800 align-top"
                       >
                         <TableCell className="text-center font-mono font-bold text-blue-700 dark:text-blue-400">
                           {formatDocNo(so.order_no)}
@@ -480,16 +479,10 @@ export function Arm130PendingSoModal({
                         <TableCell className="space-y-1">
                           {so.items.map((it) => {
                             const hasStk = (it.stock_control || it.stock_flag) === "Y"
-                            const isSelected = Boolean(selectedItemKeys?.has(`${it.order_no}-${it.seq_no}`))
                             return (
                               <div
                                 key={`${it.order_no}-${it.seq_no}`}
-                                className={cn(
-                                  "flex items-center justify-between gap-2 text-[11px] px-2 py-1 rounded",
-                                  isSelected
-                                    ? "bg-slate-100/80 dark:bg-slate-800/60 text-muted-foreground"
-                                    : "bg-slate-50/70 dark:bg-slate-900/40"
-                                )}
+                                className="flex items-center justify-between gap-2 text-[11px] bg-slate-50/70 dark:bg-slate-900/40 px-2 py-1 rounded"
                               >
                                 <div>
                                   <span className="font-mono font-semibold">{it.product_code}</span>{" "}
@@ -507,21 +500,14 @@ export function Arm130PendingSoModal({
                                   type="button"
                                   size="sm"
                                   variant="outline"
-                                  disabled={isSelected}
                                   onClick={(e) => {
                                     e.stopPropagation()
-                                    if (isSelected) return
                                     onSelectOrderItem(so, it)
                                     onOpenChange(false)
                                   }}
-                                  className={cn(
-                                    "h-5 px-2 text-[10px] shrink-0",
-                                    isSelected
-                                      ? "border-slate-300 bg-slate-100 text-slate-400 cursor-not-allowed"
-                                      : "border-emerald-400 text-emerald-700 hover:bg-emerald-50"
-                                  )}
+                                  className="h-5 px-2 text-[10px] border-emerald-400 text-emerald-700 hover:bg-emerald-50 shrink-0"
                                 >
-                                  {isSelected ? "เลือกแล้ว" : "เลือก"}
+                                  เลือก
                                 </Button>
                               </div>
                             )
@@ -537,21 +523,14 @@ export function Arm130PendingSoModal({
                           <Button
                             type="button"
                             size="sm"
-                            disabled={allSelected}
                             onClick={() => {
-                              if (allSelected) return
                               onSelectOrder(so)
                               onOpenChange(false)
                             }}
-                            className={cn(
-                              "h-6 px-2.5 text-[11px] gap-1",
-                              allSelected
-                                ? "bg-slate-200 text-slate-500 cursor-not-allowed hover:bg-slate-200"
-                                : "bg-emerald-600 hover:bg-emerald-700 text-white"
-                            )}
+                            className="h-6 px-2.5 text-[11px] bg-emerald-600 hover:bg-emerald-700 text-white gap-1"
                           >
                             <Check className="w-3 h-3" />
-                            {allSelected ? "เลือกครบแล้ว" : "ตัดส่งทั้งใบ"}
+                            ตัดส่งทั้งใบ
                           </Button>
                         </TableCell>
                       </TableRow>
