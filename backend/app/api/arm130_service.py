@@ -1424,8 +1424,31 @@ def enrich_arm130_detail(db: Session, doc_no_str: str, base_resp: Dict[str, Any]
     ).mappings().first()
     tax_id, cust_branch_label, ind_name, reg_addr = "", "สำนักงานใหญ่", "", ""
     if cno.startswith("1"):
-        mas = db.execute(text('SELECT TRIM(COALESCE("FNMMAS", \'\')) AS f, TRIM(COALESCE("LNMMAS", \'\')) AS l, TRIM(COALESCE("DA1MAS", \'\')) AS da1, TRIM(COALESCE("DA2MAS", \'\')) AS da2, TRIM(COALESCE("DZPMAS", \'\')) AS dzp, TRIM(COALESCE("DTLMAS", \'\')) AS dtl, TRIM(COALESCE("RA1MAS", \'\')) AS ra1, TRIM(COALESCE("RA2MAS", \'\')) AS ra2, TRIM(COALESCE("RZPMAS", \'\')) AS rzp, TRIM(COALESCE("RTLMAS", \'\')) AS rtl FROM iszdta."BIKMAS" WHERE TRIM("EPNMAS") = :cno OR TRIM(COALESCE("ETYMAS", \'\')) || TRIM("EPNMAS") = :cno LIMIT 1'), {"cno": cno}).mappings().first()
-        eci = db.execute(text('SELECT TRIM(COALESCE("CDNECI", \'\')) FROM iszdta."BIKECI" WHERE (TRIM("EPNECI") = :cno OR TRIM(COALESCE("ETYECI", \'\')) || TRIM("EPNECI") = :cno) AND TRIM("CDCECI") = \'001\' LIMIT 1'), {"cno": cno}).scalar()
+        mas = db.execute(
+            text(
+                'SELECT TRIM(COALESCE("FNMMAS"::text, \'\')) AS f, TRIM(COALESCE("LNMMAS"::text, \'\')) AS l, '
+                'TRIM(COALESCE("DA1MAS"::text, \'\')) AS da1, TRIM(COALESCE("DA2MAS"::text, \'\')) AS da2, '
+                'TRIM(COALESCE("DZPMAS"::text, \'\')) AS dzp, TRIM(COALESCE("DTLMAS"::text, \'\')) AS dtl, '
+                'TRIM(COALESCE("RA1MAS"::text, \'\')) AS ra1, TRIM(COALESCE("RA2MAS"::text, \'\')) AS ra2, '
+                'TRIM(COALESCE("RZPMAS"::text, \'\')) AS rzp, TRIM(COALESCE("RTLMAS"::text, \'\')) AS rtl '
+                'FROM iszdta."BIKMAS" '
+                'WHERE TRIM(CAST("EPNMAS" AS TEXT)) = :cno '
+                '   OR (\'1\' || LPAD(TRIM(CAST("EPNMAS" AS TEXT)), 6, \'0\')) = :cno '
+                '   OR (TRIM(COALESCE("ETYMAS"::text, \'\')) || TRIM(CAST("EPNMAS" AS TEXT))) = :cno '
+                'LIMIT 1'
+            ),
+            {"cno": cno},
+        ).mappings().first()
+        eci = db.execute(
+            text(
+                'SELECT TRIM(COALESCE("CDNECI"::text, \'\')) FROM iszdta."BIKECI" '
+                'WHERE (TRIM(CAST("EPNECI" AS TEXT)) = :cno '
+                '   OR (\'1\' || LPAD(TRIM(CAST("EPNECI" AS TEXT)), 6, \'0\')) = :cno '
+                '   OR (TRIM(COALESCE("ETYECI"::text, \'\')) || TRIM(CAST("EPNECI" AS TEXT))) = :cno) '
+                'AND TRIM("CDCECI") = \'001\' LIMIT 1'
+            ),
+            {"cno": cno},
+        ).scalar()
         tax_id = eci or ""
         if mas:
             ind_name = f"{mas['f']} {mas['l']}".strip()
