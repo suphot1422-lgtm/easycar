@@ -744,10 +744,10 @@ def _write_arm130_records(
             req_base = sq1 * eff_cvt + sq2 if wcvt > 1 else sq1
             rem_base = max(0, im_base - req_base)
             new_im_q1, new_im_q2 = (rem_base // wcvt, rem_base % wcvt) if wcvt > 1 else (max(0, im_q1 - sq1), max(0, im_q2 - sq2))
-            if im_base > 0 and (im_c1 + im_c2) > 0 and uc1_val == 0:
+            if im_base > 0 and (im_c1 + im_c2) > 0:
                 uc2_calc = round((im_c1 + im_c2) / im_base, 3)
                 uc2_val = uc2_calc if wcvt > 1 else 0.0
-                uc1_val = round(uc2_calc * eff_cvt, 2)
+                uc1_val = round(uc2_calc * eff_cvt, 2) if wcvt > 1 else round(im_c1 / im_q1, 2)
             cost_deduct1 = round(im_c1 if rem_base == 0 and new_im_q2 == 0 else sq1 * uc1_val, 2)
             cost_deduct2 = round(im_c2 if rem_base == 0 and new_im_q2 == 0 else sq2 * uc2_val, 2)
             db.execute(

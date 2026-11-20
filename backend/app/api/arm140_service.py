@@ -1479,26 +1479,33 @@ def _write_arm140_records(
                             status_code=400,
                             detail=f"รายการที่ {idx}: สต็อกสินค้า {prd} ในคลัง {whs} ไม่เพียงพอหลังหักยอดจองใบสั่งขาย (คงคลัง {im_q1:g}, จองค้างส่ง {res_q1:g}, พร้อมขาย {avail_q1:g}, ต้องการตัด {sq1:g})",
                         )
-                if im_q1 > 0 and float(im1_row["CT1IM1"] or 0.0) > 0 and uc1_val == 0:
-                    uc1_val = _round2(float(im1_row["CT1IM1"]) / im_q1)
+                im_c1 = float(im1_row["CT1IM1"] or 0.0)
+                im_c2 = float(im1_row["CT2IM1"] or 0.0)
+                if im_base > 0 and (im_c1 + im_c2) > 0:
+                    uc2_calc = round((im_c1 + im_c2) / im_base, 3)
+                    uc2_val = uc2_calc if wcvt > 1 else 0.0
+                    uc1_val = _round2(uc2_calc * eff_cvt) if wcvt > 1 else _round2(im_c1 / im_q1)
                 rem_base = im_base - req_base
                 rq1 = float(int(rem_base) // wcvt) if wcvt > 1 else round(im_q1 - sq1, 2)
                 rq2 = float(int(rem_base) % wcvt) if wcvt > 1 else round(im_q2 - sq2, 2)
+                zero_all = 1 if (rem_base <= 0.0001 and rq2 <= 0.0001) else 0
+                ct1_deduct = _round2(im_c1) if zero_all else _round2(sq1 * uc1_val)
+                ct2_deduct = _round2(im_c2) if zero_all else _round2(sq2 * uc2_val)
                 db.execute(
                     text("""
                         UPDATE iszdta."BIKIM1"
                         SET "QT1IM1" = :rq1,
                             "QT2IM1" = :rq2,
-                            "CT1IM1" = GREATEST(0, COALESCE("CT1IM1", 0) - :ct1),
-                            "CT2IM1" = GREATEST(0, COALESCE("CT2IM1", 0) - :ct2)
+                            "CT1IM1" = CASE WHEN :zero_all = 1 THEN 0 ELSE GREATEST(0, COALESCE("CT1IM1", 0) - :ct1) END,
+                            "CT2IM1" = CASE WHEN :zero_all = 1 THEN 0 ELSE GREATEST(0, COALESCE("CT2IM1", 0) - :ct2) END
                         WHERE TRIM("CMPIM1") = :cmp AND TRIM("ITNIM1") = :prd
                           AND TRIM(COALESCE("COLIM1", '')) = :col
                           AND TRIM(COALESCE("SERIM1", '')) = :ser_m
                           AND TRIM("WHSIM1") = :whs
                     """),
                     {
-                        "rq1": rq1, "rq2": rq2,
-                        "ct1": _round2(sq1 * uc1_val), "ct2": _round2(sq2 * uc2_val),
+                        "rq1": rq1, "rq2": rq2, "zero_all": zero_all,
+                        "ct1": ct1_deduct, "ct2": ct2_deduct,
                         "cmp": cmp, "prd": prd,
                         "col": (im1_row["COLIM1"] or "").strip(),
                         "ser_m": (im1_row["SERIM1"] or "").strip(),
