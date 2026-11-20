@@ -490,7 +490,8 @@ def _ensure_bikam3_and_adjust(
                     SET "MCNAM3" = ROUND(CAST(COALESCE("MCNAM3", 0) + :mcn AS NUMERIC), 2),
                         "MDNAM3" = ROUND(CAST(COALESCE("MDNAM3", 0) + :mdn AS NUMERIC), 2),
                         "ACNAM3" = ROUND(CAST(COALESCE("ACNAM3", 0) + :acn AS NUMERIC), 2),
-                        "ADNAM3" = ROUND(CAST(COALESCE("ADNAM3", 0) + :adn AS NUMERIC), 2)
+                        "ADNAM3" = ROUND(CAST(COALESCE("ADNAM3", 0) + :adn AS NUMERIC), 2),
+                        "YSLAM3" = GREATEST(0, ROUND(CAST(COALESCE("YSLAM3", 0) + :mdn - :mcn AS NUMERIC), 2))
                     WHERE TRIM("CNOAM3") = :cno AND TRIM("ACCAM3") = :acc
                 """),
                 {

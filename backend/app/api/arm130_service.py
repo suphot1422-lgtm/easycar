@@ -176,8 +176,9 @@ def _sync_bikam3_minam3(
     geo: Dict[str, str],
     crt: int,
     delta_minam3: float,
+    is_cash: bool = False,
 ) -> None:
-    """AS/400 ARM130 ADDAM3 + CHKAM (L2956-2963) + CHKORD (L834-842): Sync MINAM3 in BIKAM3."""
+    """AS/400 ARM130 ADDAM3 + CHKAM (L2956-2963) + CHKORD (L834-842): Sync MINAM3/MCHAM3 + YSLAM3 in BIKAM3."""
     cno_clean = (cno or "").strip()[:7]
     acc_code = f"{(cmp or '99').strip()[:2]}{(dep or '62').strip()[:2]}"[:4]
     if not cno_clean or not acc_code:
@@ -188,12 +189,13 @@ def _sync_bikam3_minam3(
     ).scalar()
     safe_crt = max(0, min(999, int(crt or 0)))
     delta = round(float(delta_minam3 or 0.0), 2)
+    target_col = "MCHAM3" if is_cash else "MINAM3"
     if exists:
         db.execute(
-            text("""
+            text(f"""
                 UPDATE iszdta."BIKAM3"
                 SET "STSAM3" = 'A',
-                    "MINAM3" = ROUND(CAST(COALESCE("MINAM3", 0) + :delta AS NUMERIC), 2),
+                    "{target_col}" = ROUND(CAST(COALESCE("{target_col}", 0) + :delta AS NUMERIC), 2),
                     "YSLAM3" = GREATEST(0, ROUND(CAST(COALESCE("YSLAM3", 0) + :delta AS NUMERIC), 2))
                 WHERE TRIM("CNOAM3") = :cno AND TRIM("ACCAM3") = :acc
             """),
@@ -206,6 +208,7 @@ def _sync_bikam3_minam3(
         ).mappings().first()
         base_crt = max(0, min(999, int(base_am3["CRTAM3"] or safe_crt))) if base_am3 else safe_crt
         base_crl = max(0, min(999999999, int(base_am3["CRLAM3"] or 0))) if base_am3 else 0
+        pos_delta = max(0.0, delta)
         db.execute(
             text("""
                 INSERT INTO iszdta."BIKAM3" (
@@ -219,9 +222,9 @@ def _sync_bikam3_minam3(
                     'A', :cno, :acc,
                     :reg, :are, :sub, :amp, :ctp, :dtl,
                     :crt, :crl,
-                    0, :min_amt, 0, 0, 0, 0,
+                    0, :min_amt, 0, :mch_amt, 0, 0,
                     0, 0, 0, 0, 0, 0,
-                    0, 0, 0, :min_amt, 0
+                    0, 0, 0, :ysl_amt, 0
                 )
             """),
             {
@@ -235,7 +238,9 @@ def _sync_bikam3_minam3(
                 "dtl": (geo.get("dtl") or "")[:4],
                 "crt": base_crt,
                 "crl": base_crl,
-                "min_amt": max(0.0, delta),
+                "min_amt": 0.0 if is_cash else pos_delta,
+                "mch_amt": pos_delta if is_cash else 0.0,
+                "ysl_amt": pos_delta,
             },
         )
 
@@ -1102,7 +1107,7 @@ def _write_arm130_records(
     )
 
     # Sync BIKAM3 MINAM3
-    _sync_bikam3_minam3(db, cno, cmp, dep, customer_geo, crt_days, tot_thb)
+    _sync_bikam3_minam3(db, cno, cmp, dep, customer_geo, crt_days, tot_thb, is_cash=(crt_days == 0))
 
     # Write Sales Tax Register BIKSV1 (CHKAM L3246-3333)
     rcd_sv1 = "702" if vat_type == "2" else "112"

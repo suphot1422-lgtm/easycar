@@ -1197,11 +1197,12 @@ def query_arq110_summary(
     r = dict(row) if row else {}
     bfi = _r2(r.get("balance_forward"))
     minv = _r2(r.get("mtd_sales_invoice"))
+    mch = _r2(r.get("mtd_cash_sales"))
     mrc = _r2(r.get("mtd_receipt"))
     mdn = _r2(r.get("mtd_debit_note"))
     mcn = _r2(r.get("mtd_credit_note"))
     maj = _r2(r.get("mtd_adjustment"))
-    ending_bal = _r2(bfi + minv + mdn - mrc - mcn + maj)
+    ending_bal = _r2(bfi + minv + mch + mdn - mrc - mcn + maj)
 
     return {
         "customer_code": code,

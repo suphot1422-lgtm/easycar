@@ -359,9 +359,16 @@ def _resolve_buyer_profile(db: Session, cmp: str, ctype: str, cno_raw: str, stri
 
 
 def _sync_bikam3_minam3(
-    db: Session, cno: str, cmp: str, dep: str, geo: Dict[str, str], crt: int, delta_minam3: float
+    db: Session,
+    cno: str,
+    cmp: str,
+    dep: str,
+    geo: Dict[str, str],
+    crt: int,
+    delta_minam3: float,
+    is_cash: bool = False,
 ) -> None:
-    """AS/400 ARM140 ADDAM3 + CHKAM + CHKORD: Auto-create BIKAM3 (CNO, CMP+DEP) & adjust MINAM3."""
+    """AS/400 ARM140 ADDAM3 + CHKAM + CHKORD: Auto-create BIKAM3 (CNO, CMP+DEP) & adjust MINAM3/MCHAM3 + YSLAM3."""
     cno_clean = (cno or "").strip()[:7]
     acc_code = f"{(cmp or '99').strip()[:2]}{(dep or '62').strip()[:2]}"[:4]
     if not cno_clean or not acc_code:
@@ -372,12 +379,14 @@ def _sync_bikam3_minam3(
     ).scalar()
     safe_crt = max(0, min(999, int(crt or 0)))
     delta = _round2(delta_minam3)
+    target_col = "MCHAM3" if is_cash else "MINAM3"
     if exists:
         db.execute(
-            text("""
+            text(f"""
                 UPDATE iszdta."BIKAM3"
                 SET "STSAM3" = 'A',
-                    "MINAM3" = ROUND(CAST(COALESCE("MINAM3", 0) + :delta AS NUMERIC), 2)
+                    "{target_col}" = ROUND(CAST(COALESCE("{target_col}", 0) + :delta AS NUMERIC), 2),
+                    "YSLAM3" = GREATEST(0, ROUND(CAST(COALESCE("YSLAM3", 0) + :delta AS NUMERIC), 2))
                 WHERE TRIM("CNOAM3") = :cno AND TRIM("ACCAM3") = :acc
             """),
             {"delta": delta, "cno": cno_clean, "acc": acc_code},
@@ -389,6 +398,7 @@ def _sync_bikam3_minam3(
         ).mappings().first()
         base_crt = max(0, min(999, int(base_am3["CRTAM3"] or safe_crt))) if base_am3 else safe_crt
         base_crl = max(0, min(999999999, int(base_am3["CRLAM3"] or 0))) if base_am3 else 0
+        pos_delta = max(0.0, delta)
         db.execute(
             text("""
                 INSERT INTO iszdta."BIKAM3" (
@@ -402,9 +412,9 @@ def _sync_bikam3_minam3(
                     'A', :cno, :acc,
                     :reg, :are, :sub, :amp, :ctp, :dtl,
                     :crt, :crl,
-                    0, :min_amt, 0, 0, 0, 0,
+                    0, :min_amt, 0, :mch_amt, 0, 0,
                     0, 0, 0, 0, 0, 0,
-                    0, 0, 0, 0, 0
+                    0, 0, 0, :ysl_amt, 0
                 )
             """),
             {
@@ -412,7 +422,10 @@ def _sync_bikam3_minam3(
                 "reg": (geo.get("reg") or "")[:1], "are": (geo.get("are") or "")[:1],
                 "sub": (geo.get("sub") or "")[:1], "amp": (geo.get("amp") or "")[:2],
                 "ctp": (geo.get("ctp") or "")[:2], "dtl": (geo.get("dtl") or "")[:4],
-                "crt": base_crt, "crl": base_crl, "min_amt": max(0.0, delta),
+                "crt": base_crt, "crl": base_crl,
+                "min_amt": 0.0 if is_cash else pos_delta,
+                "mch_amt": pos_delta if is_cash else 0.0,
+                "ysl_amt": pos_delta,
             },
         )
 
@@ -1035,7 +1048,7 @@ def _reverse_arm140_effects(
 
     st3_rows = db.execute(
         text("""
-            SELECT "STSST3", "CMPST3", "BRNST3", "DEPST3", "CNOST3", "YARST3",
+            SELECT "STSST3", "CMPST3", "BRNST3", "DEPST3", "CNOST3", "YARST3", "CRTST3",
                    "SQ1ST3", "SQ2ST3", "UP1ST3", "UP2ST3", "PDCST3", "CYRST3", "SEQST3"
             FROM iszdta."BIKST3"
             WHERE TRIM("DCDST3") = :dcd AND "DNOST3" = :dno AND "SEQST3" > 0
@@ -1049,6 +1062,7 @@ def _reverse_arm140_effects(
     tot_thb_rev = 0.0
     cno_val, cmp_val, dep_val = "", cmp_v or "99", "62"
     brn_val, yar_val = brn_v, year_yy
+    crt_rev = 30
     for r in st3_rows:
         if (r["STSST3"] or "A").strip() in ("I", "C"):
             continue
@@ -1057,6 +1071,7 @@ def _reverse_arm140_effects(
         brn_val = brn_val or (r["BRNST3"] or "00").strip()
         dep_val = (r["DEPST3"] or "62").strip()
         yar_val = yar_val or int(r["YARST3"] or 0)
+        crt_rev = int(r["CRTST3"] or 0)
         sq1 = float(r["SQ1ST3"] or 0.0)
         sq2 = float(r["SQ2ST3"] or 0.0)
         up1 = float(r["UP1ST3"] or 0.0)
@@ -1145,7 +1160,7 @@ def _reverse_arm140_effects(
         )
 
     if cno_val and tot_thb_rev > 0:
-        _sync_bikam3_minam3(db, cno_val, cmp_val, dep_val, {}, 30, -tot_thb_rev)
+        _sync_bikam3_minam3(db, cno_val, cmp_val, dep_val, {}, crt_rev, -tot_thb_rev, is_cash=(crt_rev == 0))
 
     sv1_rno = f"406/{dno_pad}"
     sc_full = {
@@ -1653,7 +1668,7 @@ def _write_arm140_records(
             "shp": shp_cno, "crt": crt_days, "inv": doc_no_numeric, "itp": vat_type, "ser": first_ser,
         },
     )
-    _sync_bikam3_minam3(db, cno, cmp, dep, geo, crt_days, tot_thb)
+    _sync_bikam3_minam3(db, cno, cmp, dep, geo, crt_days, tot_thb, is_cash=(pty == "S" or crt_days == 0))
 
     # Sales Tax Register BIKSV1 (CHKAM: RCDSV1 = '112', RDCSV1 = '406', RSESV1 = 3 if VAT else 1)
     rcd_sv1 = "112"
