@@ -617,7 +617,8 @@ def query_arq110_co_statement(
                    TRIM(COALESCE(p."TN1PM1", p."EN1PM1", o."PRDOM1", '')) AS prd_name,
                    COALESCE(p."CVTPM1", 1) AS cvt,
                    COALESCE(o."QO1OM1", 0) AS qo1, COALESCE(o."QO2OM1", 0) AS qo2,
-                   COALESCE(o."BO1OM1", 0) AS bo1, COALESCE(o."BO2OM1", 0) AS bo2
+                   COALESCE(o."BO1OM1", 0) AS bo1, COALESCE(o."BO2OM1", 0) AS bo2,
+                   COALESCE(o."UP1OM1", 0) AS up1, COALESCE(o."NATOM1", o."SATOM1", 0) AS net_amt
             FROM iszdta."BIKOM1" o
             LEFT JOIN iszdta."BIKPM1" p ON TRIM(p."ITNPM1") = TRIM(o."PRDOM1")
             LEFT JOIN iszdta."BIKSTY" st ON TRIM(st."SERSTY") = TRIM(o."SEROM1")
@@ -640,9 +641,14 @@ def query_arq110_co_statement(
     dp_map = _get_cde_map(db, "DP")
     items: List[Dict[str, Any]] = []
     tot_qo1 = tot_ship1 = tot_bal1 = 0
+    tot_amt = 0.0
     for r in order_rows:
         cvt = max(1, int(r["cvt"] or 1))
         qo1, qo2 = int(r["qo1"] or 0), int(r["qo2"] or 0)
+        ord_up1 = float(r["up1"] or 0)
+        ord_amt = _r2(r["net_amt"] or (qo1 * ord_up1))
+        if r["sts"] != "I":
+            tot_amt = _r2(tot_amt + ord_amt)
         cno = r["cno"]
         ord_fmt = str(int(r["ord_no"] or 0)).zfill(6)
         tot_qo1 += qo1
@@ -651,6 +657,8 @@ def query_arq110_co_statement(
             text("""
                 SELECT TRIM("DCDOM2") AS dcd, "DNOOM2" AS dno, "IDTOM2" AS idt,
                        COALESCE("SQ1OM2", 0) AS sq1, COALESCE("SQ2OM2", 0) AS sq2,
+                       COALESCE("UP1OM2", 0) AS up1, COALESCE("UP2OM2", 0) AS up2,
+                       COALESCE("PDCOM2", 0) AS pdc,
                        TRIM(COALESCE("STSOM2", 'A')) AS sts
                 FROM iszdta."BIKOM2"
                 WHERE TRIM("CMPOM2") = :cmp AND TRIM("BRNOM2") = :brn
@@ -685,11 +693,17 @@ def query_arq110_co_statement(
             "qty_2": qo2,
             "bal_1": qo1,
             "bal_2": qo2,
+            "amount": ord_amt,
             "is_locked": is_ord_locked,
         })
 
         for d in delivs:
             sq1, sq2 = int(d["sq1"] or 0), int(d["sq2"] or 0)
+            d_up1 = float(d["up1"] or 0) or ord_up1
+            d_up2 = float(d["up2"] or 0)
+            d_pdc = float(d["pdc"] or 0)
+            d_gross = (sq1 * d_up1) + (sq2 * d_up2)
+            deliv_amt = _r2(d_gross * (1.0 - d_pdc / 100.0) if d_pdc > 0 else d_gross)
             tot_ship1 += sq1
             rem_minor = (rem1 * cvt + rem2) - (sq1 * cvt + sq2)
             rem1, rem2 = (divmod(rem_minor, cvt) if rem_minor >= 0 else (rem1 - sq1, rem2 - sq2))
@@ -716,6 +730,7 @@ def query_arq110_co_statement(
                 "qty_2": sq2,
                 "bal_1": rem1,
                 "bal_2": rem2,
+                "amount": deliv_amt,
                 "is_locked": True,
             })
         tot_bal1 += rem1
@@ -723,7 +738,12 @@ def query_arq110_co_statement(
     return {
         "total": len(items),
         "style_header": style_header,
-        "summary": {"total_order_qty": tot_qo1, "total_shipped_qty": tot_ship1, "total_balance_qty": tot_bal1},
+        "summary": {
+            "total_order_qty": tot_qo1,
+            "total_shipped_qty": tot_ship1,
+            "total_balance_qty": tot_bal1,
+            "total_amount": tot_amt,
+        },
         "items": items,
     }
 

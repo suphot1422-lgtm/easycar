@@ -132,6 +132,7 @@ export interface Arq110CoStatementRow {
   qty_2: number
   bal_1: number
   bal_2: number
+  amount?: number
   is_locked: boolean
 }
 

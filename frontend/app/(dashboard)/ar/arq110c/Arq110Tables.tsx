@@ -340,12 +340,13 @@ export function Arq110Tables(props: Arq110TableProps) {
                 <th className={thCls}>สินค้า</th>
                 <th className={`${thCls} text-right`}>จำนวน (#1/#2)</th>
                 <th className={`${thCls} text-right`}>คงเหลือ (#1/#2)</th>
+                <th className={`${thCls} text-right`}>มูลค่า</th>
               </tr>
             </thead>
             <tbody>
               {rows.length === 0 ? (
                 <tr>
-                  <td colSpan={11} className="py-12 text-center text-xs text-slate-400">
+                  <td colSpan={12} className="py-12 text-center text-xs text-slate-400">
                     {activeTab === "F4"
                       ? "ไม่พบรายการใบสั่งขายที่ผูกเลขตัวถัง/แบบรถตามเงื่อนไขที่ระบุ"
                       : "ไม่พบความเคลื่อนไหวใบสั่งขายตามเงื่อนไขที่ระบุ"}
@@ -397,6 +398,9 @@ export function Arq110Tables(props: Arq110TableProps) {
                       <td className={`${tdCls} text-right font-mono ${txt}`}>
                         {fmtInt(r.bal_1)} / {fmtInt(r.bal_2)}
                       </td>
+                      <td className={`${tdCls} text-right font-mono ${txt}`}>
+                        {fmtMoney(r.amount)}
+                      </td>
                     </tr>
                   )
                 })
@@ -411,9 +415,10 @@ export function Arq110Tables(props: Arq110TableProps) {
           leftSummary={
             <>
               <span>ทั้งหมด <b>{fmtInt(coStatement.length)}</b> แถว (แสดงหน้าละ {PAGE_SIZE} แถว)</span>
-              <span>สั่งซื้อรวม <b className="font-mono">{fmtInt(summaryMeta.total_order_1)}</b></span>
-              <span>ส่งมอบแล้ว <b className="font-mono">{fmtInt(summaryMeta.total_ship_1)}</b></span>
-              <span>คงเหลือ <b className="font-mono">{fmtInt(summaryMeta.total_balance_1)}</b></span>
+              <span>สั่งซื้อรวม <b className="font-mono">{fmtInt(summaryMeta.total_order_qty ?? summaryMeta.total_order_1)}</b></span>
+              <span>ส่งมอบแล้ว <b className="font-mono">{fmtInt(summaryMeta.total_shipped_qty ?? summaryMeta.total_ship_1)}</b></span>
+              <span>คงเหลือ <b className="font-mono">{fmtInt(summaryMeta.total_balance_qty ?? summaryMeta.total_balance_1)}</b></span>
+              <span>มูลค่ารวม <b className="font-mono">{fmtMoney(summaryMeta.total_amount)}</b> บาท</span>
             </>
           }
         />
