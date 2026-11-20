@@ -15,6 +15,8 @@ export interface CurrencyOption {
 export interface CustomerMasterItem {
   customer_code: string
   customer_code_formatted?: string
+  customer_group?: string
+  customer_group_label?: string
   customer_name: string
   eng_name?: string
   address1?: string
