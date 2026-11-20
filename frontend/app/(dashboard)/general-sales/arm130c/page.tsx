@@ -1129,7 +1129,11 @@ export default function Arm130SoDeliveryPage() {
       }
       if (e.key === "F3") {
         e.preventDefault()
-        handleExitProgram()
+        if (screen === "FORM") {
+          setScreen("LIST")
+        } else {
+          handleExitProgram()
+        }
       } else if (screen === "LIST") {
         if (e.key === "F1" || e.key === "F6") {
           e.preventDefault()
@@ -1741,7 +1745,7 @@ export default function Arm130SoDeliveryPage() {
                 <ArrowLeft className="w-3.5 h-3.5" />
                 กลับหน้ารายการ (F12)
               </Button>
-              <Button type="button" variant="outline" size="sm" onClick={handleExitProgram} className="h-7 px-3 text-xs gap-1.5 shrink-0">
+              <Button type="button" variant="outline" size="sm" onClick={() => setScreen("LIST")} className="h-7 px-3 text-xs gap-1.5 shrink-0">
                 ออก (F3)
               </Button>
             </div>
