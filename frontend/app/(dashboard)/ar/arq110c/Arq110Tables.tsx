@@ -239,7 +239,7 @@ export function Arq110Tables(props: Arq110TableProps) {
                 <th className={thCls}>เลขที่ใบสั่งขาย</th>
                 <th className={thCls}>วันที่</th>
                 <th className={thCls}>ลูกหนี้</th>
-                <th className={thCls}>แผนก</th>
+                <th className={`${thCls} w-12 text-center`}>แผนก</th>
                 <th className={thCls}>เลขตัวถัง</th>
                 <th className={thCls}>สินค้า</th>
                 <th className={`${thCls} text-right`}>สั่งซื้อ (#1/#2)</th>
@@ -282,8 +282,8 @@ export function Arq110Tables(props: Arq110TableProps) {
                         <span className="font-mono text-slate-500 mr-1">{r.customer_code_fmt}</span>
                         {r.customer_name}
                       </td>
-                      <td className={`${tdCls} ${txt} max-w-[170px] truncate`} title={deptDisplay}>
-                        {deptDisplay}
+                      <td className={`${tdCls} font-mono text-center ${txt}`} title={deptDisplay}>
+                        {r.department_code || "-"}
                       </td>
                       <td className={`${tdCls} font-mono ${txt}`}>{r.frame_no || "-"}</td>
                       <td className={`${tdCls} ${txt} max-w-[200px] truncate`} title={prodDisplay}>
@@ -335,7 +335,7 @@ export function Arq110Tables(props: Arq110TableProps) {
                 <th className={thCls}>เลขที่เอกสาร</th>
                 <th className={thCls}>วันที่</th>
                 <th className={thCls}>ลูกหนี้</th>
-                <th className={thCls}>แผนก</th>
+                <th className={`${thCls} w-12 text-center`}>แผนก</th>
                 <th className={thCls}>เลขตัวถัง / แบบรถ</th>
                 <th className={thCls}>สินค้า</th>
                 <th className={`${thCls} text-right`}>จำนวน (#1/#2)</th>
@@ -379,17 +379,17 @@ export function Arq110Tables(props: Arq110TableProps) {
                       </td>
                       <td className={`${tdCls} font-mono ${txt}`}>{r.doc_no}</td>
                       <td className={`${tdCls} font-mono ${txt}`}>{r.doc_date}</td>
-                      <td className={`${tdCls} ${txt} max-w-[180px] truncate`}>
+                      <td className={`${tdCls} ${txt} max-w-[160px] truncate`} title={`${r.customer_code_fmt} ${r.customer_name}`}>
                         <span className="font-mono text-slate-500 mr-1">{r.customer_code_fmt}</span>
                         {r.customer_name}
                       </td>
-                      <td className={`${tdCls} ${txt} max-w-[170px] truncate`} title={deptDisplay}>
-                        {deptDisplay}
+                      <td className={`${tdCls} font-mono text-center ${txt}`} title={deptDisplay}>
+                        {r.department_code || "-"}
                       </td>
-                      <td className={`${tdCls} font-mono ${txt}`}>
+                      <td className={`${tdCls} font-mono ${txt} max-w-[165px] truncate`} title={r.frame_no ? `${r.frame_no}${r.style_desc ? ` (${r.style_desc})` : ""}` : "-"}>
                         {r.frame_no ? `${r.frame_no}${r.style_desc ? ` (${r.style_desc})` : ""}` : "-"}
                       </td>
-                      <td className={`${tdCls} ${txt} max-w-[200px] truncate`} title={prodDisplay}>
+                      <td className={`${tdCls} ${txt} max-w-[165px] truncate`} title={prodDisplay}>
                         {prodDisplay}
                       </td>
                       <td className={`${tdCls} text-right font-mono ${txt}`}>
