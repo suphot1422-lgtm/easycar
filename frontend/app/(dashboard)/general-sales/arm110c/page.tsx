@@ -1455,18 +1455,18 @@ export default function Arm110CustomerSalesOrderPage() {
                 <TableHeader className="sticky top-0 z-10 bg-slate-100/95 dark:bg-slate-800/95 backdrop-blur-xs border-b">
                   <TableRow className="h-8 hover:bg-transparent">
                     <TableHead className="w-10 text-center font-semibold text-slate-700 dark:text-slate-300">#</TableHead>
-                    <TableHead className="w-20 text-center font-semibold text-slate-700 dark:text-slate-300">สถานะ</TableHead>
-                    <TableHead className="w-24 text-center font-semibold text-slate-700 dark:text-slate-300">เลขที่ใบสั่งขาย</TableHead>
+                    <TableHead className="w-16 text-center font-semibold text-slate-700 dark:text-slate-300">สถานะ</TableHead>
+                    <TableHead className="w-20 text-center font-semibold text-slate-700 dark:text-slate-300">เลขที่ใบสั่งขาย</TableHead>
                     <TableHead className="w-20 text-center font-semibold text-slate-700 dark:text-slate-300">วันที่</TableHead>
                     <TableHead className="w-20 text-center font-semibold text-slate-700 dark:text-slate-300">กำหนดส่ง</TableHead>
-                    <TableHead className="w-32 font-semibold text-slate-700 dark:text-slate-300">แผนก</TableHead>
+                    <TableHead className="w-12 text-center font-semibold text-slate-700 dark:text-slate-300">แผนก</TableHead>
                     <TableHead className="font-semibold text-slate-700 dark:text-slate-300">รหัสลูกค้า / ชื่อลูกค้า</TableHead>
-                    <TableHead className="w-28 font-semibold text-slate-700 dark:text-slate-300">พนักงานขาย</TableHead>
+                    <TableHead className="w-16 text-center font-semibold text-slate-700 dark:text-slate-300">พนักงานขาย</TableHead>
                     <TableHead className="w-16 text-center font-semibold text-slate-700 dark:text-slate-300">เครดิต</TableHead>
                     <TableHead className="w-24 text-center font-semibold text-slate-700 dark:text-slate-300">สถานะส่งของ</TableHead>
-                    <TableHead className="w-28 text-right font-semibold text-slate-700 dark:text-slate-300">ก่อนภาษี</TableHead>
-                    <TableHead className="w-28 text-right font-semibold text-slate-700 dark:text-slate-300">รวมสุทธิ</TableHead>
-                    <TableHead className="w-28 text-center font-semibold text-slate-700 dark:text-slate-300">การจัดการ</TableHead>
+                    <TableHead className="w-24 text-right font-semibold text-slate-700 dark:text-slate-300">ก่อนภาษี</TableHead>
+                    <TableHead className="w-24 text-right font-semibold text-slate-700 dark:text-slate-300">รวมสุทธิ</TableHead>
+                    <TableHead className="w-24 text-center font-semibold text-slate-700 dark:text-slate-300">การจัดการ</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -1530,22 +1530,28 @@ export default function Arm110CustomerSalesOrderPage() {
                           <TableCell className="text-center font-mono text-slate-500 whitespace-nowrap">
                             {ord.etd_date_formatted || ord.order_date_formatted || "-"}
                           </TableCell>
-                          <TableCell className="truncate max-w-[140px] text-slate-700 dark:text-slate-300">
-                            {ord.department_name || ord.department_code || "-"}
+                          <TableCell
+                            className="text-center font-mono text-slate-700 dark:text-slate-300 whitespace-nowrap"
+                            title={ord.department_name ? `${ord.department_code} — ${ord.department_name}` : ord.department_code || ""}
+                          >
+                            {ord.department_code || "-"}
                           </TableCell>
                           <TableCell className="py-1">
-                            <div className="font-semibold text-slate-900 dark:text-slate-100 truncate max-w-[280px]">
+                            <div className="font-semibold text-slate-900 dark:text-slate-100 truncate max-w-[240px]">
                               <span className="font-mono text-slate-600 dark:text-slate-400 mr-1.5">
                                 {formatCustomerCodeWithHyphen(ord.customer_code)}
                               </span>
                               {ord.customer_name}
                             </div>
-                            <div className="text-[11px] text-slate-500 font-mono truncate max-w-[280px]">
+                            <div className="text-[11px] text-slate-500 font-mono truncate max-w-[240px]">
                               {ord.product_code || "-"} (สั่ง {ord.total_order_qty} / ค้างส่ง {ord.total_balance_qty})
                             </div>
                           </TableCell>
-                          <TableCell className="truncate max-w-[120px] text-slate-700 dark:text-slate-300">
-                            {ord.salesman_name || ord.salesman_code || "-"}
+                          <TableCell
+                            className="text-center font-mono text-slate-700 dark:text-slate-300 whitespace-nowrap"
+                            title={ord.salesman_name ? `${ord.salesman_code} — ${ord.salesman_name}` : ord.salesman_code || ""}
+                          >
+                            {ord.salesman_code || "-"}
                           </TableCell>
                           <TableCell className="text-center font-mono text-slate-700 dark:text-slate-300 whitespace-nowrap">
                             {ord.payment_type === "S" ? "เงินสด" : `${ord.credit_days ?? 30} วัน`}
