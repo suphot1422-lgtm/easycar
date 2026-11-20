@@ -1163,19 +1163,6 @@ export const MENU_SYSTEMS: SystemSection[] = [
         ]
       },
       {
-        "id": "general_sales-cat-2",
-        "name": "ประมวลผล",
-        "items": [
-          {
-            "id": "general_sales-cat-2-item-1",
-            "label": "รายการขายสินค้าเข้าแฟ้มข้อมูลระบบวิเคราะห์ขาย",
-            "fullLabel": "รายการขายสินค้าเข้าแฟ้มข้อมูลระบบวิเคราะห์ขาย (ARP110C)",
-            "code": "ARP110C",
-            "href": "/general-sales/arp110c"
-          }
-        ]
-      },
-      {
         "id": "general_sales-cat-3",
         "name": "รายงานตรวจสอบประจำวัน",
         "items": [
@@ -1241,6 +1228,19 @@ export const MENU_SYSTEMS: SystemSection[] = [
             "fullLabel": "รายงานแสดงผลกำไรขาดทุนตามรหัสงาน (BLR260C)",
             "code": "BLR260C",
             "href": "/general-sales/blr260c"
+          }
+        ]
+      },
+      {
+        "id": "general_sales-cat-2",
+        "name": "ประมวลผล",
+        "items": [
+          {
+            "id": "general_sales-cat-2-item-1",
+            "label": "รายการขายสินค้าเข้าแฟ้มข้อมูลระบบวิเคราะห์ขาย",
+            "fullLabel": "รายการขายสินค้าเข้าแฟ้มข้อมูลระบบวิเคราะห์ขาย",
+            "code": "ARP110C",
+            "href": "/general-sales/arp110c"
           }
         ]
       }
