@@ -93,26 +93,46 @@ interface Arm140HeaderCardProps {
   errorFields: Record<string, boolean>
 }
 
+const LBL = "text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap"
+const SEL =
+  "h-7 flex-1 min-w-0 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded px-2 text-xs text-slate-900 dark:text-slate-100 disabled:opacity-100"
+const BTN_FIND =
+  "h-7 px-2 rounded bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-semibold inline-flex items-center gap-1 shrink-0 transition-colors"
+const BTN_CLR =
+  "h-7 px-1.5 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-[11px] font-medium shrink-0 transition-colors"
+
 export function Arm140HeaderCard(p: Arm140HeaderCardProps) {
-  const deptName = p.departments.find((d) => d.code === p.departmentCode)?.name || ""
-  const whsName = p.warehouses.find((w) => w.code === p.warehouse)?.name || ""
+  const [isEditingCustomer, setIsEditingCustomer] = React.useState(false)
+  const [isEditingSalesman, setIsEditingSalesman] = React.useState(false)
   const smnName = p.salesmen.find((s) => s.code === p.salesmanCode)?.name || ""
-  const routeName = p.routes.find((r) => r.code === p.routeCode)?.name || ""
+
+  const customerSingleDisplay = p.customerCode
+    ? p.customerName && p.customerName !== "-"
+      ? `${p.customerCode} - ${p.customerName}`
+      : p.customerCode
+    : ""
+  const salesmanSingleDisplay = p.salesmanCode
+    ? smnName && smnName !== "-"
+      ? `${p.salesmanCode} - ${smnName}`
+      : p.salesmanCode
+    : ""
+
+  const currencyOptions =
+    p.currencies.length > 0 ? p.currencies : [{ code: "BHT", name: "บาท", rate: 1 }]
 
   return (
-    <div className="rounded-md border bg-card p-3 shadow-xs space-y-2 text-xs">
+    <div className="rounded-md border bg-card px-3.5 py-2.5 shadow-xs space-y-2 text-xs">
       <div className="pb-1.5 border-b flex flex-wrap items-center justify-between gap-2">
         <span className="font-bold text-slate-800 dark:text-slate-100">
           1. ข้อมูลหัวเอกสารใบส่งสินค้า / ใบกำกับภาษีไม่อ้างอิงใบคำสั่งซื้อลูกค้า
         </span>
         {p.mode === "VIEW" && p.onQuickJumpSubmit && (
           <div className="flex items-center gap-1.5">
-            <span className="text-[11px] text-muted-foreground">เรียกดูเลขที่อื่น:</span>
+            <span className={LBL}>เรียกดูเลขที่อื่น:</span>
             <Input
               value={p.quickJumpDocNo || ""}
               onChange={(e) => p.onQuickJumpDocNoChange?.(e.target.value.toUpperCase())}
               onKeyDown={(e) => e.key === "Enter" && p.onQuickJumpSubmit?.()}
-              placeholder="กรอกเลขที่เอกสาร..."
               className="h-6 w-32 text-xs font-mono"
             />
             <Button type="button" size="sm" variant="outline" onClick={p.onQuickJumpSubmit} className="h-6 px-2 text-[11px]">
@@ -122,15 +142,15 @@ export function Arm140HeaderCard(p: Arm140HeaderCardProps) {
         )}
       </div>
 
-      {/* แถวที่ 1: บริษัท, สาขา, ประเภทเอกสาร, งวดบัญชี, เลขที่เอกสาร, วันที่เอกสาร, วันที่จัดส่ง */}
-      <div className="grid grid-cols-1 md:grid-cols-12 gap-2 items-end">
-        <div className="md:col-span-2 flex flex-col gap-0.5">
-          <label className="font-medium text-muted-foreground">บริษัท</label>
+      {/* แถวที่ 1 (Inline): บริษัท · สาขา · แผนก * · งวด · เลขที่ · วันที่ * */}
+      <div className="grid grid-cols-1 md:grid-cols-12 gap-x-4 gap-y-2 items-center">
+        <div className="md:col-span-3 flex items-center gap-2 min-w-0">
+          <span className={LBL}>บริษัท</span>
           <select
             disabled={p.mode !== "CREATE"}
             value={p.companyCode}
             onChange={(e) => p.onCompanyChange(e.target.value)}
-            className={cn("h-7 rounded border border-input bg-background px-2 text-xs", p.mode !== "CREATE" && HEADER_LOCKED_CLS)}
+            className={cn(SEL, p.mode !== "CREATE" && HEADER_LOCKED_CLS)}
           >
             {p.companies.map((c) => (
               <option key={c.code} value={c.code}>
@@ -140,13 +160,13 @@ export function Arm140HeaderCard(p: Arm140HeaderCardProps) {
           </select>
         </div>
 
-        <div className="md:col-span-2 flex flex-col gap-0.5">
-          <label className="font-medium text-muted-foreground">สาขา</label>
+        <div className="md:col-span-2 flex items-center gap-2 min-w-0">
+          <span className={LBL}>สาขา</span>
           <select
             disabled={p.mode !== "CREATE"}
             value={p.branchCode}
             onChange={(e) => p.onBranchChange(e.target.value)}
-            className={cn("h-7 rounded border border-input bg-background px-2 text-xs", p.mode !== "CREATE" && HEADER_LOCKED_CLS)}
+            className={cn(SEL, p.mode !== "CREATE" && HEADER_LOCKED_CLS)}
           >
             {p.branches.map((b) => (
               <option key={b.code} value={b.code}>
@@ -156,191 +176,252 @@ export function Arm140HeaderCard(p: Arm140HeaderCardProps) {
           </select>
         </div>
 
-        <div className="md:col-span-2 flex flex-col gap-0.5">
-          <label className="font-medium text-muted-foreground">ประเภทเอกสาร</label>
+        <div className="md:col-span-2 flex items-center gap-2 min-w-0">
+          <span className={LBL}>
+            แผนก <span className="text-rose-500">*</span>
+          </span>
+          <select
+            disabled={p.isReadOnly}
+            value={p.departmentCode}
+            onChange={(e) => {
+              p.onDepartmentChange(e.target.value)
+              p.onDepartmentBlur?.()
+            }}
+            className={cn(
+              SEL,
+              p.isReadOnly && HEADER_LOCKED_CLS,
+              p.errorFields.departmentCode && ERROR_INPUT_CLS
+            )}
+          >
+            {p.departments.map((d) => (
+              <option key={d.code} value={d.code}>
+                {d.code} — {d.name}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div className="md:col-span-1 flex items-center gap-1 min-w-0">
+          <span className={LBL}>งวด</span>
+          <Input
+            maxLength={5}
+            disabled={p.isReadOnly}
+            value={p.glPeriod}
+            onChange={(e) => p.onGlPeriodChange(e.target.value)}
+            className={cn(
+              "h-7 flex-1 min-w-0 px-1 text-center text-xs font-mono font-bold",
+              p.isReadOnly && HEADER_LOCKED_CLS,
+              p.errorFields.glPeriod && ERROR_INPUT_CLS
+            )}
+          />
+        </div>
+
+        <div className="md:col-span-2 flex items-center gap-2 min-w-0">
+          <span className={LBL}>เลขที่</span>
+          <Input
+            disabled
+            value={p.docNoDisplay}
+            className={cn("h-7 flex-1 min-w-0 text-center text-xs font-mono", HEADER_LOCKED_CLS)}
+          />
+        </div>
+
+        <div className="md:col-span-2 flex items-center gap-2 min-w-0">
+          <span className={LBL}>
+            วันที่ <span className="text-rose-500">*</span>
+          </span>
+          <div className="flex-1 min-w-0">
+            <AS400DatePicker
+              disabled={p.isReadOnly}
+              value={p.invoiceDate}
+              onChange={p.onInvoiceDateChange}
+              className="h-7 text-xs"
+              inputClassName={cn(
+                p.isReadOnly && HEADER_LOCKED_CLS,
+                p.errorFields.invoiceDate && ERROR_INPUT_CLS
+              )}
+            />
+          </div>
+        </div>
+      </div>
+
+      {/* แถวที่ 2 (Inline): ลูกค้า * [ค้นหา][ล้าง] · ประเภทเอกสาร · วันที่จัดส่ง · เงื่อนไขขาย */}
+      <div className="grid grid-cols-1 md:grid-cols-12 gap-x-4 gap-y-2 items-center">
+        <div className="md:col-span-6 flex items-center gap-2 min-w-0">
+          <span className={LBL}>
+            ลูกค้า <span className="text-rose-500">*</span>
+          </span>
+          <Input
+            maxLength={isEditingCustomer ? 8 : 100}
+            disabled={p.isReadOnly}
+            value={isEditingCustomer ? p.customerCode : customerSingleDisplay}
+            title={customerSingleDisplay}
+            onFocus={(e) => {
+              setIsEditingCustomer(true)
+              requestAnimationFrame(() => e.target.select())
+            }}
+            onChange={(e) => p.onCustomerCodeChange(e.target.value.toUpperCase())}
+            onBlur={() => {
+              setIsEditingCustomer(false)
+              p.onCustomerBlur()
+            }}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault()
+                ;(e.target as HTMLInputElement).blur()
+              } else if ((e.key === "F2" || e.key === "F4") && !p.isReadOnly) {
+                e.preventDefault()
+                p.onOpenLookup("CUSTOMER")
+              }
+            }}
+            className={cn(
+              "h-7 flex-1 min-w-0 text-xs font-medium bg-white dark:bg-slate-800 disabled:opacity-100",
+              p.isReadOnly && HEADER_LOCKED_CLS,
+              p.errorFields.customerCode && ERROR_INPUT_CLS
+            )}
+          />
+          {!p.isReadOnly && (
+            <>
+              <button
+                type="button"
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => p.onOpenLookup("CUSTOMER")}
+                className={BTN_FIND}
+              >
+                <Search className="w-3 h-3" />
+                ค้นหา
+              </button>
+              <button
+                type="button"
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => {
+                  p.onCustomerCodeChange("")
+                  p.onCustomerBlur()
+                }}
+                className={BTN_CLR}
+              >
+                ล้าง
+              </button>
+            </>
+          )}
+        </div>
+
+        <div className="md:col-span-2 flex items-center gap-2 min-w-0">
+          <span className={LBL}>ประเภท</span>
           <select
             disabled={p.mode !== "CREATE"}
             value={p.docType}
             onChange={(e) => p.onDocTypeChange(e.target.value as "112" | "111")}
-            className={cn("h-7 rounded border border-input bg-background px-2 text-xs", p.mode !== "CREATE" && HEADER_LOCKED_CLS)}
+            className={cn(SEL, p.mode !== "CREATE" && HEADER_LOCKED_CLS)}
           >
             <option value="112">ใบส่งสินค้า / ใบกำกับภาษี</option>
             <option value="111">ใบส่งสินค้าขายเงินสด</option>
           </select>
         </div>
 
-        <div className="md:col-span-1 flex flex-col gap-0.5">
-          <label className="font-medium text-muted-foreground">งวดบัญชี</label>
-          <Input
-            disabled={p.isReadOnly}
-            value={p.glPeriod}
-            onChange={(e) => p.onGlPeriodChange(e.target.value)}
-            className={cn("h-7 text-xs font-mono text-center px-1.5", p.isReadOnly && HEADER_LOCKED_CLS, p.errorFields.glPeriod && ERROR_INPUT_CLS)}
-          />
-        </div>
-
-        <div className="md:col-span-1 flex flex-col gap-0.5">
-          <label className="font-medium text-muted-foreground">เลขที่ใบกำกับ</label>
-          <Input disabled value={p.docNoDisplay} className={cn("h-7 text-xs font-mono text-center px-1.5", HEADER_LOCKED_CLS)} />
-        </div>
-
-        <div className="md:col-span-2 flex flex-col gap-0.5">
-          <label className="font-medium text-muted-foreground">วันที่ใบกำกับ *</label>
-          <AS400DatePicker
-            disabled={p.isReadOnly}
-            value={p.invoiceDate}
-            onChange={p.onInvoiceDateChange}
-            className={cn("h-7 text-xs", p.isReadOnly && HEADER_LOCKED_CLS, p.errorFields.invoiceDate && ERROR_INPUT_CLS)}
-          />
-        </div>
-
-        <div className="md:col-span-2 flex flex-col gap-0.5">
-          <label className="font-medium text-muted-foreground">วันที่จัดส่ง</label>
-          <AS400DatePicker
-            disabled={p.isReadOnly}
-            value={p.shipDate}
-            onChange={p.onShipDateChange}
-            className={cn("h-7 text-xs", p.isReadOnly && HEADER_LOCKED_CLS, p.errorFields.shipDate && ERROR_INPUT_CLS)}
-          />
-        </div>
-      </div>
-
-      {/* แถวที่ 2: ประเภทผู้ซื้อ, รหัสผู้ซื้อ, ชื่อผู้ซื้อ, แผนก */}
-      <div className="grid grid-cols-1 md:grid-cols-12 gap-2 items-end">
-        <div className="md:col-span-2 flex flex-col gap-0.5">
-          <label className="font-medium text-muted-foreground">ประเภทผู้ซื้อ</label>
-          <select
-            disabled={p.isReadOnly}
-            value={p.customerType}
-            onChange={(e) => p.onCustomerTypeChange(e.target.value as "2" | "1")}
-            className={cn("h-7 rounded border border-input bg-background px-2 text-xs", p.isReadOnly && HEADER_LOCKED_CLS)}
-          >
-            <option value="2">ลูกค้าทั่วไป</option>
-            <option value="1">พนักงาน</option>
-          </select>
-        </div>
-
-        <div className="md:col-span-2 flex flex-col gap-0.5">
-          <label className="font-medium text-muted-foreground">รหัสผู้ซื้อ *</label>
-          <div className="flex items-center gap-1">
-            <Input
+        <div className="md:col-span-2 flex items-center gap-2 min-w-0">
+          <span className={LBL}>วันที่จัดส่ง</span>
+          <div className="flex-1 min-w-0">
+            <AS400DatePicker
               disabled={p.isReadOnly}
-              value={p.customerCode}
-              onChange={(e) => p.onCustomerCodeChange(e.target.value.toUpperCase())}
-              onBlur={p.onCustomerBlur}
-              className={cn("h-7 text-xs font-mono", p.isReadOnly && HEADER_LOCKED_CLS, p.errorFields.customerCode && ERROR_INPUT_CLS)}
+              value={p.shipDate}
+              onChange={p.onShipDateChange}
+              className="h-7 text-xs"
+              inputClassName={cn(p.isReadOnly && HEADER_LOCKED_CLS, p.errorFields.shipDate && ERROR_INPUT_CLS)}
             />
-            {!p.isReadOnly && (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => p.onOpenLookup(p.customerType === "1" ? "EMPLOYEE" : "CUSTOMER")}
-                className="h-7 px-2 shrink-0"
-              >
-                <Search className="w-3.5 h-3.5" />
-              </Button>
-            )}
           </div>
         </div>
 
-        <div className="md:col-span-5 flex flex-col gap-0.5">
-          <label className="font-medium text-muted-foreground">ชื่อผู้ซื้อ / ลูกหนี้</label>
-          <Input disabled value={p.customerName || "-"} className={cn("h-7 text-xs", HEADER_LOCKED_CLS)} />
-        </div>
-
-        <div className="md:col-span-3 flex flex-col gap-0.5">
-          <label className="font-medium text-muted-foreground">แผนก *</label>
-          <div className="flex items-center gap-1">
-            <Input
-              disabled={p.isReadOnly}
-              value={p.departmentCode}
-              onChange={(e) => p.onDepartmentChange(e.target.value.toUpperCase())}
-              onBlur={p.onDepartmentBlur}
-              className={cn("h-7 w-14 text-xs font-mono text-center shrink-0", p.isReadOnly && HEADER_LOCKED_CLS, p.errorFields.departmentCode && ERROR_INPUT_CLS)}
-            />
-            {!p.isReadOnly && (
-              <Button type="button" variant="outline" size="sm" onClick={() => p.onOpenLookup("DEPARTMENT")} className="h-7 px-2 shrink-0">
-                <Search className="w-3.5 h-3.5" />
-              </Button>
-            )}
-            <Input disabled value={deptName || "-"} className={cn("h-7 text-xs flex-1", HEADER_LOCKED_CLS)} />
-          </div>
-        </div>
-      </div>
-
-      {/* แถวที่ 3: ที่อยู่ผู้ซื้อ และ ออกใบกำกับภาษีในนาม */}
-      <div className="grid grid-cols-1 md:grid-cols-12 gap-2 items-end">
-        <div className="md:col-span-5 flex flex-col gap-0.5">
-          <label className="font-medium text-muted-foreground">ที่อยู่ผู้ซื้อ</label>
-          <Input
-            disabled
-            value={[p.customerAddress1, p.customerAddress2].filter(Boolean).join(" ") || "-"}
-            className={cn("h-7 text-xs", HEADER_LOCKED_CLS)}
-          />
-        </div>
-
-        <div className="md:col-span-2 flex flex-col gap-0.5">
-          <label className="font-medium text-muted-foreground">ประเภทผู้รับใบกำกับ</label>
-          <select
-            disabled={p.isReadOnly}
-            value={p.refCustomerType}
-            onChange={(e) => p.onRefCustomerTypeChange(e.target.value as "2" | "1")}
-            className={cn("h-7 rounded border border-input bg-background px-2 text-xs", p.isReadOnly && HEADER_LOCKED_CLS)}
-          >
-            <option value="2">ลูกค้าทั่วไป</option>
-            <option value="1">พนักงาน</option>
-          </select>
-        </div>
-
-        <div className="md:col-span-2 flex flex-col gap-0.5">
-          <label className="font-medium text-muted-foreground">ออกใบกำกับในนาม</label>
-          <div className="flex items-center gap-1">
-            <Input
-              disabled={p.isReadOnly}
-              value={p.refCustomerCode}
-              onChange={(e) => p.onRefCustomerCodeChange(e.target.value.toUpperCase())}
-              onBlur={p.onRefCustomerBlur}
-              placeholder={p.customerCode || "เหมือนผู้ซื้อ"}
-              className={cn("h-7 text-xs font-mono", p.isReadOnly && HEADER_LOCKED_CLS, p.errorFields.refCustomerCode && ERROR_INPUT_CLS)}
-            />
-            {!p.isReadOnly && (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => p.onOpenLookup(p.refCustomerType === "1" ? "BILL_TO_EMPLOYEE" : "BILL_TO_CUSTOMER")}
-                className="h-7 px-2 shrink-0"
-              >
-                <Search className="w-3.5 h-3.5" />
-              </Button>
-            )}
-          </div>
-        </div>
-
-        <div className="md:col-span-3 flex flex-col gap-0.5">
-          <label className="font-medium text-muted-foreground">ชื่อผู้รับในใบกำกับภาษี</label>
-          <Input disabled value={p.refCustomerName || p.customerName || "-"} className={cn("h-7 text-xs", HEADER_LOCKED_CLS)} />
-        </div>
-      </div>
-
-      {/* แถวที่ 4: เงื่อนไขชำระเงิน, เครดิตวัน, พนักงานขาย, คลังสินค้า, วิธีจัดส่ง, เส้นทางจัดส่ง */}
-      <div className="grid grid-cols-1 md:grid-cols-12 gap-2 items-end">
-        <div className="md:col-span-2 flex flex-col gap-0.5">
-          <label className="font-medium text-muted-foreground">เงื่อนไขการขาย</label>
+        <div className="md:col-span-2 flex items-center gap-2 min-w-0">
+          <span className={LBL}>เงื่อนไขขาย</span>
           <select
             disabled={p.isReadOnly}
             value={p.paymentType}
             onChange={(e) => p.onPaymentTypeChange(e.target.value as "S" | "C")}
-            className={cn("h-7 rounded border border-input bg-background px-2 text-xs", p.isReadOnly && HEADER_LOCKED_CLS)}
+            className={cn(SEL, p.isReadOnly && HEADER_LOCKED_CLS)}
           >
             <option value="S">ขายเงินสด</option>
-            <option value="C">ขายเชื่อ</option>
+            <option value="C">ขายเงินเชื่อ</option>
+          </select>
+        </div>
+      </div>
+
+      {/* แถวที่ 3 (Inline): พนักงานขาย [ค้นหา][ล้าง] · คลังสินค้า · เครดิต (วัน) · การคิดภาษี · ประเภทภาษี */}
+      <div className="grid grid-cols-1 md:grid-cols-12 gap-x-4 gap-y-2 items-center">
+        <div className="md:col-span-4 flex items-center gap-2 min-w-0">
+          <span className={LBL}>พนักงานขาย</span>
+          <Input
+            maxLength={isEditingSalesman ? 10 : 80}
+            disabled={p.isReadOnly}
+            value={isEditingSalesman ? p.salesmanCode : salesmanSingleDisplay}
+            title={salesmanSingleDisplay}
+            onFocus={(e) => {
+              setIsEditingSalesman(true)
+              requestAnimationFrame(() => e.target.select())
+            }}
+            onChange={(e) => p.onSalesmanChange(e.target.value.toUpperCase())}
+            onBlur={() => {
+              setIsEditingSalesman(false)
+              p.onSalesmanBlur?.()
+            }}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault()
+                ;(e.target as HTMLInputElement).blur()
+              } else if ((e.key === "F2" || e.key === "F4") && !p.isReadOnly) {
+                e.preventDefault()
+                p.onOpenLookup("SALESMAN")
+              }
+            }}
+            className={cn(
+              "h-7 flex-1 min-w-0 text-xs font-medium bg-white dark:bg-slate-800 disabled:opacity-100",
+              p.isReadOnly && HEADER_LOCKED_CLS,
+              p.errorFields.salesmanCode && ERROR_INPUT_CLS
+            )}
+          />
+          {!p.isReadOnly && (
+            <>
+              <button
+                type="button"
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => p.onOpenLookup("SALESMAN")}
+                className={BTN_FIND}
+              >
+                <Search className="w-3 h-3" />
+                ค้นหา
+              </button>
+              <button
+                type="button"
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => p.onSalesmanChange("")}
+                className={BTN_CLR}
+              >
+                ล้าง
+              </button>
+            </>
+          )}
+        </div>
+
+        <div className="md:col-span-2 flex items-center gap-2 min-w-0">
+          <span className={LBL}>คลังสินค้า</span>
+          <select
+            disabled={p.isReadOnly}
+            value={p.warehouse}
+            onChange={(e) => {
+              p.onWarehouseChange(e.target.value)
+              p.onWarehouseBlur?.()
+            }}
+            className={cn(SEL, p.isReadOnly && HEADER_LOCKED_CLS, p.errorFields.warehouse && ERROR_INPUT_CLS)}
+          >
+            {p.warehouses.map((w) => (
+              <option key={w.code} value={w.code}>
+                {w.code} — {w.name}
+              </option>
+            ))}
           </select>
         </div>
 
-        <div className="md:col-span-1 flex flex-col gap-0.5">
-          <label className="font-medium text-muted-foreground">เครดิต (วัน)</label>
+        <div className="md:col-span-2 flex items-center gap-2 min-w-0">
+          <span className={LBL}>เครดิต (วัน)</span>
           <Input
             type="number"
             min={0}
@@ -349,124 +430,20 @@ export function Arm140HeaderCard(p: Arm140HeaderCardProps) {
             value={p.paymentType === "S" ? 0 : p.creditDays}
             onFocus={(e) => e.target.select()}
             onChange={(e) => p.onCreditDaysChange(Math.max(0, Number(e.target.value) || 0))}
-            className={cn("h-7 text-xs font-mono text-right px-1.5", (p.isReadOnly || p.paymentType === "S") && HEADER_LOCKED_CLS)}
+            className={cn(
+              "h-7 flex-1 min-w-0 text-right text-xs font-mono",
+              (p.isReadOnly || p.paymentType === "S") && HEADER_LOCKED_CLS
+            )}
           />
         </div>
 
-        <div className="md:col-span-3 flex flex-col gap-0.5">
-          <label className="font-medium text-muted-foreground">พนักงานขาย</label>
-          <div className="flex items-center gap-1">
-            <Input
-              disabled={p.isReadOnly}
-              value={p.salesmanCode}
-              onChange={(e) => p.onSalesmanChange(e.target.value.toUpperCase())}
-              onBlur={p.onSalesmanBlur}
-              placeholder="รหัส"
-              className={cn("h-7 w-16 text-xs font-mono shrink-0", p.isReadOnly && HEADER_LOCKED_CLS, p.errorFields.salesmanCode && ERROR_INPUT_CLS)}
-            />
-            {!p.isReadOnly && (
-              <Button type="button" variant="outline" size="sm" onClick={() => p.onOpenLookup("SALESMAN")} className="h-7 px-2 shrink-0">
-                <Search className="w-3.5 h-3.5" />
-              </Button>
-            )}
-            <Input disabled value={smnName || "-"} className={cn("h-7 text-xs flex-1", HEADER_LOCKED_CLS)} />
-          </div>
-        </div>
-
-        <div className="md:col-span-2 flex flex-col gap-0.5">
-          <label className="font-medium text-muted-foreground">คลังสินค้าหลัก</label>
-          <div className="flex items-center gap-1">
-            <Input
-              disabled={p.isReadOnly}
-              value={p.warehouse}
-              onChange={(e) => p.onWarehouseChange(e.target.value.toUpperCase())}
-              onBlur={p.onWarehouseBlur}
-              className={cn("h-7 w-14 text-xs font-mono text-center shrink-0", p.isReadOnly && HEADER_LOCKED_CLS, p.errorFields.warehouse && ERROR_INPUT_CLS)}
-            />
-            {!p.isReadOnly && (
-              <Button type="button" variant="outline" size="sm" onClick={() => p.onOpenLookup("WAREHOUSE")} className="h-7 px-2 shrink-0">
-                <Search className="w-3.5 h-3.5" />
-              </Button>
-            )}
-            <Input disabled value={whsName || "-"} className={cn("h-7 text-xs flex-1", HEADER_LOCKED_CLS)} />
-          </div>
-        </div>
-
-        <div className="md:col-span-2 flex flex-col gap-0.5">
-          <label className="font-medium text-muted-foreground">วิธีการจัดส่ง</label>
-          <select
-            disabled={p.isReadOnly}
-            value={p.deliveryMethod}
-            onChange={(e) => p.onDeliveryMethodChange(e.target.value)}
-            className={cn("h-7 rounded border border-input bg-background px-2 text-xs", p.isReadOnly && HEADER_LOCKED_CLS)}
-          >
-            <option value="L">ขนส่งทางบก</option>
-            <option value="S">ขนส่งทางเรือ</option>
-            <option value="A">ขนส่งทางอากาศ</option>
-          </select>
-        </div>
-
-        <div className="md:col-span-2 flex flex-col gap-0.5">
-          <label className="font-medium text-muted-foreground">เส้นทาง</label>
-          <div className="flex items-center gap-1">
-            <Input
-              disabled={p.isReadOnly}
-              value={p.routeCode}
-              onChange={(e) => p.onRouteCodeChange(e.target.value.toUpperCase())}
-              onBlur={p.onRouteBlur}
-              placeholder="รหัส"
-              className={cn("h-7 w-14 text-xs font-mono px-1.5 shrink-0", p.isReadOnly && HEADER_LOCKED_CLS, p.errorFields.routeCode && ERROR_INPUT_CLS)}
-            />
-            {!p.isReadOnly && (
-              <Button type="button" variant="outline" size="sm" onClick={() => p.onOpenLookup("ROUTE")} className="h-7 px-2 shrink-0">
-                <Search className="w-3.5 h-3.5" />
-              </Button>
-            )}
-            <Input disabled value={routeName || "-"} className={cn("h-7 text-xs flex-1", HEADER_LOCKED_CLS)} />
-          </div>
-        </div>
-      </div>
-
-      {/* แถวที่ 5: สกุลเงิน, อัตราแลกเปลี่ยน, ภาษีมูลค่าเพิ่ม, ประเภทยื่นภาษี, เลขที่ใบคำขอซื้อรถ, เลขตัวถัง */}
-      <div className="grid grid-cols-1 md:grid-cols-12 gap-2 items-end">
-        <div className="md:col-span-2 flex flex-col gap-0.5">
-          <label className="font-medium text-muted-foreground">สกุลเงิน</label>
-          <select
-            disabled={p.isReadOnly}
-            value={p.currencyCode}
-            onChange={(e) => p.onCurrencyCodeChange(e.target.value)}
-            className={cn("h-7 rounded border border-input bg-background px-2 text-xs font-mono", p.isReadOnly && HEADER_LOCKED_CLS)}
-          >
-            {p.currencies.length > 0 ? (
-              p.currencies.map((cu) => (
-                <option key={cu.code} value={cu.code}>
-                  {cu.code} — {cu.name}
-                </option>
-              ))
-            ) : (
-              <option value="BHT">BHT — เงินบาท</option>
-            )}
-          </select>
-        </div>
-
-        <div className="md:col-span-1 flex flex-col gap-0.5">
-          <label className="font-medium text-muted-foreground">อัตราแลกเปลี่ยน</label>
-          <AS400AmountInput
-            decimals={4}
-            disabled={p.isReadOnly || p.currencyCode === "BHT"}
-            value={p.exchangeRate}
-            onChange={p.onExchangeRateChange}
-            className={cn("h-7 text-xs", (p.isReadOnly || p.currencyCode === "BHT") && HEADER_LOCKED_CLS)}
-          />
-        </div>
-
-        <div className="md:col-span-2 flex flex-col gap-0.5">
-          <label className="font-medium text-muted-foreground">ภาษีมูลค่าเพิ่ม</label>
+        <div className={cn("flex items-center gap-2 min-w-0", p.vatStatus === "Y" ? "md:col-span-2" : "md:col-span-4")}>
+          <span className={LBL}>ภาษี</span>
           <select
             disabled={p.isReadOnly}
             value={p.vatStatus}
             onChange={(e) => p.onVatStatusChange(e.target.value as "Y" | "N")}
-            className={cn("h-7 rounded border border-input bg-background px-2 text-xs", p.isReadOnly && HEADER_LOCKED_CLS)}
+            className={cn(SEL, p.isReadOnly && HEADER_LOCKED_CLS)}
           >
             <option value="Y">คิดภาษีมูลค่าเพิ่ม 7%</option>
             <option value="N">ไม่คิดภาษีมูลค่าเพิ่ม</option>
@@ -474,91 +451,80 @@ export function Arm140HeaderCard(p: Arm140HeaderCardProps) {
         </div>
 
         {p.vatStatus === "Y" && (
-          <div className="md:col-span-2 flex flex-col gap-0.5">
-            <label className="font-medium text-muted-foreground">ประเภทยื่นภาษี</label>
+          <div className="md:col-span-2 flex items-center gap-2 min-w-0">
+            <span className={LBL}>ประเภทภาษี</span>
             <select
               disabled={p.isReadOnly}
               value={p.vatType}
               onChange={(e) => p.onVatTypeChange(e.target.value as "1" | "2")}
-              className={cn("h-7 rounded border border-input bg-background px-2 text-xs", p.isReadOnly && HEADER_LOCKED_CLS)}
+              className={cn(SEL, p.isReadOnly && HEADER_LOCKED_CLS)}
             >
               <option value="1">ยื่นภาษีตามใบกำกับ</option>
-              <option value="2">ภาษีขายยังไม่ถึงกำหนด</option>
+              <option value="2">ภาษียังไม่ถึงกำหนด</option>
             </select>
           </div>
         )}
-
-        <div className={cn("flex flex-col gap-0.5", p.vatStatus === "Y" ? "md:col-span-2" : "md:col-span-3")}>
-          <label className="font-medium text-muted-foreground">เลขที่ใบคำขอซื้อรถ</label>
-          <div className="flex items-center gap-1">
-            <Input
-              type="number"
-              min={0}
-              disabled={p.isReadOnly}
-              value={p.vehicleRequestNo || ""}
-              placeholder="ไม่อ้างอิง"
-              onChange={(e) => p.onVehicleRequestNoChange(Math.max(0, Number(e.target.value) || 0))}
-              onBlur={p.onVehicleRequestBlur}
-              className={cn("h-7 text-xs font-mono", p.isReadOnly && HEADER_LOCKED_CLS, p.errorFields.vehicleRequestNo && ERROR_INPUT_CLS)}
-            />
-            {!p.isReadOnly && (
-              <Button type="button" variant="outline" size="sm" onClick={() => p.onOpenLookup("VEHICLE_REQUEST")} className="h-7 px-2 shrink-0">
-                <Search className="w-3.5 h-3.5" />
-              </Button>
-            )}
-          </div>
-        </div>
-
-        <div className={cn("flex flex-col gap-0.5", p.vatStatus === "Y" ? "md:col-span-3" : "md:col-span-4")}>
-          <label className="font-medium text-muted-foreground">เลขตัวถังรถยนต์</label>
-          <div className="flex items-center gap-1">
-            <Input
-              disabled={p.isReadOnly}
-              value={p.chassisNo}
-              onChange={(e) => p.onChassisNoChange(e.target.value.toUpperCase())}
-              onBlur={p.onChassisBlur}
-              placeholder="ระบุเลขตัวถัง (ถ้ามี)"
-              className={cn("h-7 text-xs font-mono", p.isReadOnly && HEADER_LOCKED_CLS, p.errorFields.chassisNo && ERROR_INPUT_CLS)}
-            />
-            {!p.isReadOnly && (
-              <Button type="button" variant="outline" size="sm" onClick={() => p.onOpenLookup("CHASSIS")} className="h-7 px-2 shrink-0">
-                <Search className="w-3.5 h-3.5" />
-              </Button>
-            )}
-          </div>
-        </div>
       </div>
 
-      {/* แถวที่ 6: คำอธิบายรายการพิมพ์บนใบกำกับภาษี บรรทัดที่ 1 - 3 */}
-      <div className="grid grid-cols-1 md:grid-cols-12 gap-2 items-end">
-        <div className="md:col-span-4 flex flex-col gap-0.5">
-          <label className="font-medium text-muted-foreground">คำอธิบายพิมพ์บรรทัดที่ 1</label>
-          <Input
+      {/* แถวที่ 4 (Inline): สกุลเงิน + อัตราแลกเปลี่ยน · หมายเหตุ 1–3 */}
+      <div className="grid grid-cols-1 md:grid-cols-12 gap-x-4 gap-y-2 items-center">
+        <div className="md:col-span-3 flex items-center gap-2 min-w-0">
+          <span className={LBL}>สกุลเงิน</span>
+          <select
             disabled={p.isReadOnly}
+            value={p.currencyCode}
+            onChange={(e) => p.onCurrencyCodeChange(e.target.value)}
+            className={cn(SEL, p.isReadOnly && HEADER_LOCKED_CLS)}
+          >
+            {currencyOptions.map((c) => (
+              <option key={c.code} value={c.code}>
+                {c.code} - {c.name}
+              </option>
+            ))}
+          </select>
+          <span className={cn(LBL, "ml-2")}>อัตรา</span>
+          <AS400AmountInput
+            value={p.exchangeRate}
+            decimals={4}
+            disabled={p.isReadOnly || p.currencyCode === "BHT"}
+            onChange={p.onExchangeRateChange}
+            className={cn(
+              "h-7 w-20 text-xs font-mono text-right shrink-0",
+              (p.isReadOnly || p.currencyCode === "BHT") && HEADER_LOCKED_CLS
+            )}
+          />
+        </div>
+
+        <div className="md:col-span-3 flex items-center gap-2 min-w-0">
+          <span className={LBL}>หมายเหตุ 1</span>
+          <Input
             maxLength={30}
+            disabled={p.isReadOnly}
             value={p.remark1}
             onChange={(e) => p.onRemark1Change(e.target.value)}
-            className={cn("h-7 text-xs", p.isReadOnly && HEADER_LOCKED_CLS)}
+            className={cn("h-7 flex-1 min-w-0 text-xs", p.isReadOnly && HEADER_LOCKED_CLS)}
           />
         </div>
-        <div className="md:col-span-4 flex flex-col gap-0.5">
-          <label className="font-medium text-muted-foreground">คำอธิบายพิมพ์บรรทัดที่ 2</label>
+
+        <div className="md:col-span-3 flex items-center gap-2 min-w-0">
+          <span className={LBL}>หมายเหตุ 2</span>
           <Input
-            disabled={p.isReadOnly}
             maxLength={30}
+            disabled={p.isReadOnly}
             value={p.remark2}
             onChange={(e) => p.onRemark2Change(e.target.value)}
-            className={cn("h-7 text-xs", p.isReadOnly && HEADER_LOCKED_CLS)}
+            className={cn("h-7 flex-1 min-w-0 text-xs", p.isReadOnly && HEADER_LOCKED_CLS)}
           />
         </div>
-        <div className="md:col-span-4 flex flex-col gap-0.5">
-          <label className="font-medium text-muted-foreground">คำอธิบายพิมพ์บรรทัดที่ 3 (งวดสัญญา)</label>
+
+        <div className="md:col-span-3 flex items-center gap-2 min-w-0">
+          <span className={LBL}>หมายเหตุ 3</span>
           <Input
-            disabled={p.isReadOnly}
             maxLength={30}
+            disabled={p.isReadOnly}
             value={p.remark3}
             onChange={(e) => p.onRemark3Change(e.target.value)}
-            className={cn("h-7 text-xs", p.isReadOnly && HEADER_LOCKED_CLS)}
+            className={cn("h-7 flex-1 min-w-0 text-xs", p.isReadOnly && HEADER_LOCKED_CLS)}
           />
         </div>
       </div>

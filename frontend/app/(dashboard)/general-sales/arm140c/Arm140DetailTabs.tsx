@@ -165,31 +165,7 @@ export function Arm140DetailTabs(p: Arm140DetailTabsProps) {
             )}
           >
             <Package className="w-3.5 h-3.5" />
-            <span>2. รายการสินค้า / ทรัพย์สิน ({p.items.length}/9)</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => p.onTabChange("PACKING")}
-            className={cn(
-              "px-3 py-1.5 rounded text-xs font-semibold flex items-center gap-1.5 transition-colors",
-              p.activeTab === "PACKING" ? "bg-blue-600 text-white shadow-xs" : "text-slate-600 hover:bg-slate-200 dark:text-slate-300 dark:hover:bg-slate-800"
-            )}
-          >
-            <Layers className="w-3.5 h-3.5" />
-            <span>บรรจุหีบห่อและน้ำหนัก ({packedCount})</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => p.onTabChange("MARKS")}
-            className={cn(
-              "px-3 py-1.5 rounded text-xs font-semibold flex items-center gap-1.5 transition-colors",
-              p.activeTab === "MARKS" ? "bg-blue-600 text-white shadow-xs" : "text-slate-600 hover:bg-slate-200 dark:text-slate-300 dark:hover:bg-slate-800"
-            )}
-          >
-            <FileText className="w-3.5 h-3.5" />
-            <span>บันทึกเพิ่มเติม ({filledMarksCount})</span>
+            <span>1. รายการสินค้า / ทรัพย์สิน ({p.items.length}/9)</span>
           </button>
 
           <button
@@ -201,7 +177,7 @@ export function Arm140DetailTabs(p: Arm140DetailTabsProps) {
             )}
           >
             <BookOpen className="w-3.5 h-3.5" />
-            <span>การลงบัญชีแยกประเภทและภาษีขาย</span>
+            <span>2. การลงบัญชีแยกประเภทและภาษีขาย</span>
           </button>
         </div>
 
