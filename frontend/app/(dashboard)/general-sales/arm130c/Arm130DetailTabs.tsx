@@ -143,34 +143,6 @@ export function Arm130DetailTabs({
 
           <button
             type="button"
-            onClick={() => onTabChange("PACKING")}
-            className={cn(
-              "px-3 py-1 rounded text-xs font-semibold flex items-center gap-1.5 transition-colors",
-              activeTab === "PACKING"
-                ? "bg-blue-600 text-white shadow-xs"
-                : "text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-800"
-            )}
-          >
-            <Package className="w-3.5 h-3.5" />
-            2. บรรจุหีบห่อและน้ำหนัก ({packedCount})
-          </button>
-
-          <button
-            type="button"
-            onClick={() => onTabChange("MARKS")}
-            className={cn(
-              "px-3 py-1 rounded text-xs font-semibold flex items-center gap-1.5 transition-colors",
-              activeTab === "MARKS"
-                ? "bg-blue-600 text-white shadow-xs"
-                : "text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-800"
-            )}
-          >
-            <FileText className="w-3.5 h-3.5" />
-            3. เครื่องหมายหีบห่อ 9 บรรทัด ({filledMarksCount}/9)
-          </button>
-
-          <button
-            type="button"
             onClick={() => onTabChange("GL_TAX")}
             className={cn(
               "px-3 py-1 rounded text-xs font-semibold flex items-center gap-1.5 transition-colors",
@@ -180,7 +152,7 @@ export function Arm130DetailTabs({
             )}
           >
             <BookOpen className="w-3.5 h-3.5" />
-            4. การลงบัญชีแยกประเภทและภาษีขาย ({previewGlLines.length})
+            2. การลงบัญชีแยกประเภทและภาษีขาย ({previewGlLines.length})
           </button>
         </div>
       </div>
