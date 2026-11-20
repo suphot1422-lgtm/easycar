@@ -14,7 +14,7 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
-import { formatCurrency, formatDocNo } from "@/lib/utils"
+import { cn, formatCurrency, formatDocNo } from "@/lib/utils"
 import {
   CustomerMasterItem,
   InvoiceRecord,
@@ -351,6 +351,7 @@ interface PendingSoModalProps {
   onOpenChange: (v: boolean) => void
   loading: boolean
   orders: PendingSalesOrder[]
+  selectedItemKeys?: Set<string>
   onSelectOrder: (so: PendingSalesOrder) => void
   onSelectOrderItem: (so: PendingSalesOrder, item: PendingSalesOrderItem) => void
 }
@@ -360,6 +361,7 @@ export function Arm130PendingSoModal({
   onOpenChange,
   loading,
   orders,
+  selectedItemKeys,
   onSelectOrder,
   onSelectOrderItem,
 }: PendingSoModalProps) {
@@ -449,14 +451,23 @@ export function Arm130PendingSoModal({
                   filtered.map((so) => {
                     const totalBo = so.items.reduce((s, i) => s + (Number(i.balance_qty) || 0), 0)
                     const totalAmt = so.items.reduce((s, i) => s + (Number(i.amount) || 0), 0)
+                    const allSelected =
+                      so.items.length > 0 &&
+                      so.items.every((i) => selectedItemKeys?.has(`${i.order_no}-${i.seq_no}`))
                     return (
                       <TableRow
                         key={so.order_no}
                         onDoubleClick={() => {
+                          if (allSelected) return
                           onSelectOrder(so)
                           onOpenChange(false)
                         }}
-                        className="cursor-pointer hover:bg-emerald-50/40 dark:hover:bg-slate-800 align-top"
+                        className={cn(
+                          "align-top",
+                          allSelected
+                            ? "opacity-60"
+                            : "cursor-pointer hover:bg-emerald-50/40 dark:hover:bg-slate-800"
+                        )}
                       >
                         <TableCell className="text-center font-mono font-bold text-blue-700 dark:text-blue-400">
                           {formatDocNo(so.order_no)}
@@ -469,11 +480,26 @@ export function Arm130PendingSoModal({
                         <TableCell className="space-y-1">
                           {so.items.map((it) => {
                             const hasStk = (it.stock_control || it.stock_flag) === "Y"
+                            const isSelected = Boolean(selectedItemKeys?.has(`${it.order_no}-${it.seq_no}`))
                             return (
-                              <div key={`${it.order_no}-${it.seq_no}`} className="flex items-center justify-between gap-2 text-[11px] bg-slate-50/70 dark:bg-slate-900/40 px-2 py-1 rounded">
+                              <div
+                                key={`${it.order_no}-${it.seq_no}`}
+                                className={cn(
+                                  "flex items-center justify-between gap-2 text-[11px] px-2 py-1 rounded",
+                                  isSelected
+                                    ? "bg-slate-100/80 dark:bg-slate-800/60 text-muted-foreground"
+                                    : "bg-slate-50/70 dark:bg-slate-900/40"
+                                )}
+                              >
                                 <div>
                                   <span className="font-mono font-semibold">{it.product_code}</span>{" "}
-                                  {it.product_name} (คลัง {it.warehouse} · ค้างส่ง {it.balance_qty} {it.unit1_name || "ชิ้น"}
+                                  {it.product_name}
+                                  {it.serial_no ? (
+                                    <span className="ml-1 font-mono text-rose-700 dark:text-rose-400 font-semibold">
+                                      [{it.serial_no}]
+                                    </span>
+                                  ) : null}{" "}
+                                  (คลัง {it.warehouse} · ค้างส่ง {it.balance_qty} {it.unit1_name || "ชิ้น"}
                                   {it.balance_qty2 ? ` / ${it.balance_qty2} ${it.unit2_name || ""}` : ""}
                                   {hasStk ? ` · คงคลัง ${it.stock_qty1 ?? 0}` : ""})
                                 </div>
@@ -481,14 +507,21 @@ export function Arm130PendingSoModal({
                                   type="button"
                                   size="sm"
                                   variant="outline"
+                                  disabled={isSelected}
                                   onClick={(e) => {
                                     e.stopPropagation()
+                                    if (isSelected) return
                                     onSelectOrderItem(so, it)
                                     onOpenChange(false)
                                   }}
-                                  className="h-5 px-2 text-[10px] border-emerald-400 text-emerald-700 hover:bg-emerald-50 shrink-0"
+                                  className={cn(
+                                    "h-5 px-2 text-[10px] shrink-0",
+                                    isSelected
+                                      ? "border-slate-300 bg-slate-100 text-slate-400 cursor-not-allowed"
+                                      : "border-emerald-400 text-emerald-700 hover:bg-emerald-50"
+                                  )}
                                 >
-                                  เลือก
+                                  {isSelected ? "เลือกแล้ว" : "เลือก"}
                                 </Button>
                               </div>
                             )
@@ -504,14 +537,21 @@ export function Arm130PendingSoModal({
                           <Button
                             type="button"
                             size="sm"
+                            disabled={allSelected}
                             onClick={() => {
+                              if (allSelected) return
                               onSelectOrder(so)
                               onOpenChange(false)
                             }}
-                            className="h-6 px-2.5 text-[11px] bg-emerald-600 hover:bg-emerald-700 text-white gap-1"
+                            className={cn(
+                              "h-6 px-2.5 text-[11px] gap-1",
+                              allSelected
+                                ? "bg-slate-200 text-slate-500 cursor-not-allowed hover:bg-slate-200"
+                                : "bg-emerald-600 hover:bg-emerald-700 text-white"
+                            )}
                           >
                             <Check className="w-3 h-3" />
-                            ตัดส่งทั้งใบ
+                            {allSelected ? "เลือกครบแล้ว" : "ตัดส่งทั้งใบ"}
                           </Button>
                         </TableCell>
                       </TableRow>

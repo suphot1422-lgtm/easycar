@@ -605,11 +605,21 @@ export default function Arm130SoDeliveryPage() {
     (so: PendingSalesOrder) => {
       clearFieldError("customerCode")
       clearFieldError("items")
-      applySoHeader(so)
-      setItems(so.items.map(mapPendingItemToLine))
+      if (items.length > 0 && customerCode.trim() && customerCode.trim() === so.customer_code.trim()) {
+        setItems((prev) => {
+          const existing = new Set(prev.map((x) => `${x.order_no}-${x.seq_no}`))
+          const toAdd = so.items
+            .filter((it) => !existing.has(`${it.order_no}-${it.seq_no}`))
+            .map(mapPendingItemToLine)
+          return [...prev, ...toAdd]
+        })
+      } else {
+        applySoHeader(so)
+        setItems(so.items.map(mapPendingItemToLine))
+      }
       setVatOverride(null)
     },
-    [applySoHeader, clearFieldError]
+    [applySoHeader, clearFieldError, customerCode, items.length]
   )
 
   const handleSelectPendingOrderItem = useCallback(
@@ -1680,21 +1690,11 @@ export default function Arm130SoDeliveryPage() {
                   <span className="text-muted-foreground mr-1.5">มูลค่าก่อนภาษี:</span>
                   <span className="font-mono font-bold text-red-700 dark:text-red-400">{formatCurrency(subtotal)}</span>
                 </div>
-                <div className="flex items-center gap-1.5">
-                  <span className="text-muted-foreground">ภาษีมูลค่าเพิ่ม:</span>
-                  <Input
-                    type="number"
-                    min={0}
-                    step="0.01"
-                    disabled={isReadOnly || vatStatus !== "Y"}
-                    value={computedVat}
-                    onFocus={(e) => e.target.select()}
-                    onChange={(e) => setVatOverride(Number(e.target.value) || 0)}
-                    className={cn(
-                      "h-7 w-28 text-right text-xs font-mono font-bold",
-                      (isReadOnly || vatStatus !== "Y") && LOCKED_INPUT_CLS
-                    )}
-                  />
+                <div>
+                  <span className="text-muted-foreground mr-1.5">ภาษีมูลค่าเพิ่ม:</span>
+                  <span className="font-mono font-bold text-slate-800 dark:text-slate-100">
+                    {formatCurrency(computedVat)}
+                  </span>
                 </div>
                 <div className="pl-2 border-l border-border">
                   <span className="text-muted-foreground mr-1.5">ยอดรวมสุทธิ:</span>
@@ -1828,6 +1828,7 @@ export default function Arm130SoDeliveryPage() {
         onOpenChange={setPendingSoOpen}
         loading={loadingPendingSo}
         orders={pendingOrders}
+        selectedItemKeys={new Set(items.map((x) => `${x.order_no}-${x.seq_no}`))}
         onSelectOrder={handleSelectPendingOrder}
         onSelectOrderItem={handleSelectPendingOrderItem}
       />
