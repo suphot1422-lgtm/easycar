@@ -469,8 +469,9 @@ def normalize_arm110_item(
     sat_baht = round(effective_curr * rate, 2)
     ysl_gross_baht = round(order_gross * rate, 2) if sts == "A" else 0.0
 
-    pm_up1 = round(float(pm1["up1"] or 0.0), 2)
-    prc_flag = "P" if (pm_up1 > 0 and abs(up1 - pm_up1) < 0.005) else "U"
+    # PRCOM1 is the Posting/Delivery Status Flag ('U' = Unposted/Open, 'P' = Posted/Fully Delivered in ARM130).
+    # Newly created or edited open SO lines must always be 'U' (never 'P').
+    prc_flag = "U"
 
     return {
         "sts": sts,
