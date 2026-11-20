@@ -215,19 +215,19 @@ export function Arm140DetailTabs(p: Arm140DetailTabsProps) {
               <TableRow className="bg-slate-100/80 dark:bg-slate-800/80 h-8">
                 <TableHead className="w-[26px] px-0.5 text-center font-bold">#</TableHead>
                 <TableHead className="w-[46px] px-0.5 text-center font-bold">ประเภท</TableHead>
-                <TableHead className="w-[88px] px-1 font-bold">รหัสสินค้า *</TableHead>
+                <TableHead className="w-[90px] px-1 font-bold">รหัสสินค้า *</TableHead>
                 <TableHead className="px-1 font-bold">ชื่อรายการ / คำอธิบาย</TableHead>
-                <TableHead className="w-[52px] px-0.5 font-bold">รหัสสี</TableHead>
-                <TableHead className="w-[106px] px-1 font-bold">คัสซี / เลขตัวถัง</TableHead>
-                <TableHead className="w-[74px] px-1 font-bold">เลขเครื่อง</TableHead>
-                <TableHead className="w-[52px] px-0.5 text-center font-bold">คลัง</TableHead>
+                <TableHead className="w-[54px] px-0.5 font-bold">รหัสสี</TableHead>
+                <TableHead className="w-[116px] px-1 font-bold">คัสซี / เลขตัวถัง</TableHead>
+                <TableHead className="w-[82px] px-1 font-bold">เลขเครื่อง</TableHead>
+                <TableHead className="w-[54px] px-0.5 text-center font-bold">คลัง</TableHead>
                 <TableHead className="w-[56px] px-0.5 text-right font-bold leading-tight">จำนวนส่ง #1</TableHead>
                 <TableHead className="w-[56px] px-0.5 text-right font-bold leading-tight">จำนวนส่ง #2</TableHead>
-                <TableHead className="w-[68px] px-0.5 text-right font-bold leading-tight">ราคา/หน่วย #1</TableHead>
-                <TableHead className="w-[64px] px-0.5 text-right font-bold leading-tight">ราคา/หน่วย #2</TableHead>
-                <TableHead className="w-[44px] px-0.5 text-right font-bold">ส่วนลด%</TableHead>
-                <TableHead className="w-[74px] px-1 text-right font-bold">จำนวนเงิน</TableHead>
-                {!p.isReadOnly && <TableHead className="w-[26px] px-0.5 text-center font-bold">ลบ</TableHead>}
+                <TableHead className="w-[76px] px-0.5 text-right font-bold leading-tight">ราคา/หน่วย #1</TableHead>
+                <TableHead className="w-[68px] px-0.5 text-right font-bold leading-tight">ราคา/หน่วย #2</TableHead>
+                <TableHead className="w-[46px] px-0.5 text-right font-bold">ส่วนลด%</TableHead>
+                <TableHead className="w-[92px] px-1 text-right font-bold">จำนวนเงิน</TableHead>
+                {!p.isReadOnly && <TableHead className="w-[34px] px-0.5 text-center font-bold">ลบ</TableHead>}
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -431,14 +431,14 @@ export function Arm140DetailTabs(p: Arm140DetailTabsProps) {
                       {formatCurrency(lineAmt)}
                     </TableCell>
                     {!p.isReadOnly && (
-                      <TableCell className="text-center">
+                      <TableCell className="px-0.5 py-1.5 text-center">
                         <Button
                           type="button"
                           variant="ghost"
                           size="sm"
                           disabled={p.items.length <= 1}
                           onClick={() => p.onRemoveItem(idx)}
-                          className="h-7 w-7 p-0 text-rose-600 hover:text-rose-700 hover:bg-rose-50"
+                          className="h-6 w-6 p-0 text-rose-600 hover:text-rose-700 hover:bg-rose-50"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </Button>
