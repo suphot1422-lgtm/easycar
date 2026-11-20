@@ -265,7 +265,7 @@ def ensure_and_sync_bikam3(
                 "dtl": (resolved_dtl or "")[:4],
                 "crt": max(0, min(999, crt_init)),
                 "bfi": bfi_val,
-                "ysl": round(max(0.0, float(ysl_delta)), 2),
+                "ysl": 0.0,
             },
         )
     else:
@@ -275,23 +275,20 @@ def ensure_and_sync_bikam3(
             resolved_ctp = ex_ctp
         if ex_dtl and not resolved_dtl:
             resolved_dtl = ex_dtl
-        if abs(ysl_delta) > 0.0001:
-            db.execute(
-                text("""
-                    UPDATE iszdta."BIKAM3"
-                    SET "YSLAM3" = COALESCE("YSLAM3", 0) + :delta,
-                        "CTPAM3" = COALESCE(NULLIF(TRIM("CTPAM3"), ''), :ctp),
-                        "DTLAM3" = COALESCE(NULLIF(TRIM("DTLAM3"), ''), :dtl)
-                    WHERE TRIM("CNOAM3") = :cno AND TRIM("ACCAM3") = :acc
-                """),
-                {
-                    "delta": round(float(ysl_delta), 2),
-                    "ctp": (resolved_ctp or "")[:2],
-                    "dtl": (resolved_dtl or "")[:4],
-                    "cno": clean_cno,
-                    "acc": acc_code,
-                },
-            )
+        db.execute(
+            text("""
+                UPDATE iszdta."BIKAM3"
+                SET "CTPAM3" = COALESCE(NULLIF(TRIM("CTPAM3"), ''), :ctp),
+                    "DTLAM3" = COALESCE(NULLIF(TRIM("DTLAM3"), ''), :dtl)
+                WHERE TRIM("CNOAM3") = :cno AND TRIM("ACCAM3") = :acc
+            """),
+            {
+                "ctp": (resolved_ctp or "")[:2],
+                "dtl": (resolved_dtl or "")[:4],
+                "cno": clean_cno,
+                "acc": acc_code,
+            },
+        )
 
     return {"ctp": resolved_ctp, "dtl": resolved_dtl, "crt": resolved_crt}
 
@@ -1176,19 +1173,7 @@ def reverse_arm110_bikam3_on_cancel(
     dep = (rows[0]["dep"] or "62").strip()[:2]
     ser = (rows[0]["ser"] or "").strip()[:20]
     acc = f"{(cmp_val or '99').strip()[:2]}{dep}"[:4]
-    rev_amt = sum(
-        round(((float(r["qo1"] or 0) * float(r["up1"] or 0)) + (float(r["qo2"] or 0) * float(r["up2"] or 0))) * (float(r["cyr"] or 1.0) or 1.0), 2)
-        for r in rows
-    )
-    if cno and rev_amt > 0:
-        db.execute(
-            text("""
-                UPDATE iszdta."BIKAM3"
-                SET "YSLAM3" = GREATEST(0, COALESCE("YSLAM3", 0) - :rev)
-                WHERE TRIM("CNOAM3") = :cno AND TRIM("ACCAM3") = :acc
-            """),
-            {"rev": round(rev_amt, 2), "cno": cno, "acc": acc},
-        )
+    # YSLAM3 tracks actual delivered/invoiced YTD sales (updated in ARM130), not open SOs.
     if ser:
         other_active = db.execute(
             text("""

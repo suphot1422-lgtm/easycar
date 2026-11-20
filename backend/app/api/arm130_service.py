@@ -193,7 +193,8 @@ def _sync_bikam3_minam3(
             text("""
                 UPDATE iszdta."BIKAM3"
                 SET "STSAM3" = 'A',
-                    "MINAM3" = ROUND(CAST(COALESCE("MINAM3", 0) + :delta AS NUMERIC), 2)
+                    "MINAM3" = ROUND(CAST(COALESCE("MINAM3", 0) + :delta AS NUMERIC), 2),
+                    "YSLAM3" = GREATEST(0, ROUND(CAST(COALESCE("YSLAM3", 0) + :delta AS NUMERIC), 2))
                 WHERE TRIM("CNOAM3") = :cno AND TRIM("ACCAM3") = :acc
             """),
             {"delta": delta, "cno": cno_clean, "acc": acc_code},
@@ -220,7 +221,7 @@ def _sync_bikam3_minam3(
                     :crt, :crl,
                     0, :min_amt, 0, 0, 0, 0,
                     0, 0, 0, 0, 0, 0,
-                    0, 0, 0, 0, 0
+                    0, 0, 0, :min_amt, 0
                 )
             """),
             {
