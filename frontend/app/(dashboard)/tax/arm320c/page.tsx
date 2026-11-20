@@ -36,10 +36,17 @@ import { formatCurrency, cn, as400SortCompare } from "@/lib/utils"
 
 const PAGE_SIZE = 10
 
+function getCurrentMonthYy(): string {
+  const now = new Date()
+  const mm = String(now.getMonth() + 1).padStart(2, "0")
+  const yy = String(now.getFullYear()).slice(-2)
+  return `${mm}/${yy}`
+}
+
 export default function ARM320CPage() {
   const router = useRouter()
   const [companyCode, setCompanyCode] = useState("99")
-  const [month, setMonth] = useState("01/26")
+  const [month, setMonth] = useState(() => getCurrentMonthYy())
   const [period, setPeriod] = useState<number>(0)
   const [data, setData] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
@@ -159,10 +166,12 @@ export default function ARM320CPage() {
           invoice_numbers: Array.from(selectedInvoices),
           selected: true,
           period: period,
+          month: month,
         }),
       })
       if (res.ok) {
         setSuccessMessage(`บันทึกเลือกยื่นภาษีขาย ภ.พ.30 จำนวน ${selectedInvoices.size} รายการ สำเร็จ (งวดที่ ${period})`)
+        fetchData()
         setTimeout(() => setSuccessMessage(""), 4000)
       }
     } catch {
@@ -191,15 +200,9 @@ export default function ARM320CPage() {
             <ArrowLeft className="h-4 w-4" />
           </Button>
           <div className="flex items-center gap-2">
-            <span className="font-mono text-xs font-bold px-2 py-0.5 rounded bg-rose-900 text-rose-100 shadow-xs">
-              ARM320C
-            </span>
             <h1 className="text-sm font-bold text-slate-800 dark:text-slate-100">
-              เลือกใบกำกับภาษีขายที่ต้องการทำการยื่น (Select Sales Tax Invoice For V.A.T.)
+              เลือกใบกำกับภาษีขายที่ต้องการทำการยื่น
             </h1>
-            <Badge variant="outline" className="text-[10px] text-slate-400 border-slate-300">
-              ISZLIB/CUSSRC
-            </Badge>
           </div>
         </div>
 

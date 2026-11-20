@@ -91,6 +91,7 @@ class SelectTaxInvoicesRequest(BaseModel):
     invoice_numbers: List[str]
     selected: bool = True
     period: int = 0  # 0 = Normal, 1-9 = Additional
+    month: Optional[str] = None  # เดือนภาษี เช่น 11/26
 
 
 class UpdateOutputTaxRequest(BaseModel):
@@ -378,11 +379,12 @@ def get_input_tax(
         return {"success": False, "error": str(e), "total": 0, "items": []}
 
 
-# ─── 4. Output Tax Records (BIKRT9 / ARR420C / ARM320C / ARM310C) ────────────
-@router.get("/output-tax", summary="รายการภาษีขาย (Output VAT - BIKRT9)")
+# ─── 4. Output Tax Records (BIKSV1 / ARR420C / ARM320C / ARM310C) ────────────
+@router.get("/output-tax", summary="รายการภาษีขาย (Output VAT - BIKSV1)")
 def get_output_tax(
     company_code: Optional[str] = Query("99"),
-    month: Optional[str] = Query(None, description="เดือนภาษี เช่น 01/26"),
+    branch_code: Optional[str] = Query(None),
+    month: Optional[str] = Query(None, description="เดือนภาษี เช่น 11/26"),
     customer_from: Optional[str] = Query(None),
     customer_to: Optional[str] = Query(None),
     income_type: Optional[str] = Query(None, description="1=ขายรถยนต์, 2=ค่านายหน้า"),
@@ -394,75 +396,105 @@ def get_output_tax(
 ):
     try:
         cmp_code = (company_code or "99").strip()
-        where_clauses = ['TRIM(t9."CMPRT9") = :cmp']
+        where_clauses = [
+            'TRIM(sv."CMPSV1") = :cmp',
+            "TRIM(COALESCE(sv.\"STSSV1\", 'A')) != 'I'",
+        ]
         params: Dict[str, Any] = {"cmp": cmp_code, "limit": limit, "offset": offset}
 
+        if branch_code and isinstance(branch_code, str) and branch_code.strip() and branch_code.strip() != "ALL":
+            where_clauses.append('TRIM(sv."BRNSV1") = :brn')
+            params["brn"] = branch_code.strip()
+
         if customer_from and isinstance(customer_from, str) and customer_from.strip():
-            where_clauses.append('TRIM(t9."VNORT9") >= :cfrom')
+            where_clauses.append('TRIM(sv."CNOSV1") >= :cfrom')
             params["cfrom"] = customer_from.strip()
         if customer_to and isinstance(customer_to, str) and customer_to.strip():
-            where_clauses.append('TRIM(t9."VNORT9") <= :cto')
+            where_clauses.append('TRIM(sv."CNOSV1") <= :cto')
             params["cto"] = customer_to.strip()
+
+        if vat_pct in (1, 2, 3):
+            pct_map = {1: 0, 2: 7, 3: 10}
+            where_clauses.append('COALESCE(sv."VPCSV1", 7) = :vpct')
+            params["vpct"] = pct_map[vat_pct]
 
         if month and isinstance(month, str) and "/" in month:
             parts = month.strip().split("/")
-            if len(parts) == 2:
-                mm, yy = parts[0].zfill(2), parts[1]
+            if len(parts) == 2 and parts[0].strip().isdigit() and parts[1].strip().isdigit():
+                mm = parts[0].strip().zfill(2)
+                yy = parts[1].strip()
                 if len(yy) == 4:
                     yy = yy[2:4]
                 min_dt = int(f"{yy}{mm}01")
                 max_dt = int(f"{yy}{mm}31")
-                where_clauses.append('t9."IDTRT9" BETWEEN :min_dt AND :max_dt')
+                vpr_val = int(f"{yy}{mm}")
+                where_clauses.append('(sv."RDVSV1" BETWEEN :min_dt AND :max_dt OR sv."VPRSV1" = :vpr)')
                 params["min_dt"] = min_dt
                 params["max_dt"] = max_dt
+                params["vpr"] = vpr_val
 
         where_sql = " AND ".join(where_clauses)
 
         sql = f"""
-            SELECT 
-                t9."CMPRT9" as company_code,
-                t9."BRNRT9" as branch_code,
-                t9."DNORT9" as tax_invoice_no,
-                t9."IDTRT9" as tax_date_raw,
-                t9."VNORT9" as customer_code,
-                t9."TNMRT9" as customer_name,
-                t9."TAXRT9" as tax_id,
-                t9."AD1RT9" as address_1,
-                t9."AD2RT9" as address_2,
-                t9."STSRT9" as status,
-                COALESCE(t1."AMTRT1", 0) as base_amount
-            FROM iszdta."BIKRT9" t9
-            LEFT JOIN iszdta."BIKRT1" t1 ON TRIM(t9."CMPRT9") = TRIM(t1."CMPRT1") 
-                AND TRIM(t9."BRNRT9") = TRIM(t1."BRNRT1") AND t9."DNORT9" = t1."DNORT1"
+            SELECT
+                TRIM(sv."CMPSV1") AS company_code,
+                TRIM(COALESCE(sv."BRNSV1", '00')) AS branch_code,
+                TRIM(COALESCE(sv."DEPSV1", '')) AS department_code,
+                TRIM(COALESCE(sv."RCDSV1", '')) AS doc_code,
+                TRIM(COALESCE(sv."RNOSV1", '')) AS tax_invoice_no,
+                COALESCE(sv."RSQSV1", 1) AS seq_no,
+                sv."RDVSV1" AS tax_date_raw,
+                TRIM(COALESCE(sv."CNOSV1", '')) AS customer_code,
+                COALESCE(NULLIF(TRIM(sv."TNMSV1"), ''), TRIM(c."TNMCM1"), TRIM(sv."CNOSV1")) AS customer_name,
+                TRIM(COALESCE(c."TA1CM1", '')) AS address_1,
+                TRIM(COALESCE(c."TA2CM1", '')) AS address_2,
+                COALESCE(sv."AT1SV1", 0) AS base_amount,
+                COALESCE(sv."VAMSV1", 0) AS vat_amount,
+                COALESCE(sv."VPCSV1", 7) AS vat_pct,
+                TRIM(COALESCE(sv."STSSV1", 'A')) AS status,
+                TRIM(COALESCE(sv."VUPSV1", 'N')) AS vup_flag,
+                COALESCE(sv."VTMSV1", 0) AS filing_period,
+                COALESCE(sv."VPRSV1", 0) AS filing_month,
+                COALESCE(sv."VDNSV1", 0) AS vat_run_no
+            FROM iszdta."BIKSV1" sv
+            LEFT JOIN iszdta."BIKCM1" c ON TRIM(sv."CNOSV1") = TRIM(c."CNOCM1")
             WHERE {where_sql}
-            ORDER BY t9."IDTRT9" DESC, t9."DNORT9" ASC
+            ORDER BY sv."RDVSV1" DESC, TRIM(sv."RNOSV1") DESC
             LIMIT :limit OFFSET :offset
         """
         rows = db.execute(text(sql), params).mappings().all()
 
-        count_sql = f'SELECT COUNT(*) as total FROM iszdta."BIKRT9" t9 WHERE {where_sql}'
+        count_sql = f'SELECT COUNT(*) AS total FROM iszdta."BIKSV1" sv WHERE {where_sql}'
         count_res = db.execute(text(count_sql), {k: v for k, v in params.items() if k not in ["limit", "offset"]}).mappings().first()
 
         results = []
         for r in rows:
             base_amt = float(r["base_amount"] or 0.0)
-            vat = round(base_amt * 0.07, 2)
+            vat = float(r["vat_amount"] or 0.0)
+            pct = float(r["vat_pct"] if r["vat_pct"] is not None else 7.0)
+            is_filed = (r["vup_flag"] or "N").strip().upper() == "Y"
             results.append({
                 "company_code": (r["company_code"] or "").strip(),
                 "branch_code": (r["branch_code"] or "00").strip(),
+                "department_code": (r["department_code"] or "").strip(),
+                "doc_code": (r["doc_code"] or "").strip(),
                 "tax_invoice_no": str(r["tax_invoice_no"] or "").strip(),
+                "seq_no": int(r["seq_no"] or 1),
                 "tax_date": format_as400_date(r["tax_date_raw"]),
-                "tax_date_raw": r["tax_date_raw"],
+                "tax_date_raw": int(r["tax_date_raw"] or 0),
                 "customer_code": (r["customer_code"] or "").strip(),
                 "customer_name": (r["customer_name"] or "").strip(),
-                "tax_id": (r["tax_id"] or "").strip() or "-",
+                "tax_id": "-",
                 "address": f"{(r['address_1'] or '').strip()} {(r['address_2'] or '').strip()}".strip() or "-",
-                "base_amount": base_amt,
-                "vat_amount": vat,
+                "base_amount": round(base_amt, 2),
+                "vat_amount": round(vat, 2),
                 "total_amount": round(base_amt + vat, 2),
-                "vat_pct": 7.0,
-                "status": (r["status"] or "").strip() or "ปกติ",
-                "is_filed": False,
+                "vat_pct": pct,
+                "status": "ยกเลิก" if (r["status"] or "").strip() == "I" else "ปกติ",
+                "is_filed": is_filed,
+                "filing_period": int(r["filing_period"] or 0),
+                "filing_month": int(r["filing_month"] or 0),
+                "vat_run_no": int(r["vat_run_no"] or 0),
             })
 
         return {
@@ -853,13 +885,58 @@ def update_output_tax(
     }
 
 
-@router.post("/select-output-tax", summary="เลือกใบกำกับภาษีขายที่ต้องการยื่น ภ.พ.30 (ARM320C)")
+@router.post("/select-output-tax", summary="เลือกใบกำกับภาษีขายที่ต้องการยื่น ภ.พ.30 (ARM320C - BIKSV1)")
 def select_output_tax_for_filing(req: SelectTaxInvoicesRequest, db: Session = Depends(get_db)):
-    """Simulate AS/400 ARM320C selecting output tax invoices for PP.30"""
+    """AS/400 ARM320 UPDSV1: Update VUPSV1='Y'/'N', VTMSV1=period, VPRSV1=YYMM in BIKSV1."""
+    cmp_code = (req.company_code or "99").strip()
+    vpr_val = 0
+    min_dt = 0
+    max_dt = 0
+    if req.month and "/" in req.month:
+        parts = req.month.strip().split("/")
+        if len(parts) == 2 and parts[0].strip().isdigit() and parts[1].strip().isdigit():
+            mm = parts[0].strip().zfill(2)
+            yy = parts[1].strip()
+            if len(yy) == 4:
+                yy = yy[2:4]
+            vpr_val = int(f"{yy}{mm}")
+            min_dt = int(f"{yy}{mm}01")
+            max_dt = int(f"{yy}{mm}31")
+
+    clean_nos = [str(n).strip() for n in (req.invoice_numbers or []) if str(n).strip()]
+
+    # Reset unselected rows in the same month/company first if month is given
+    if min_dt > 0 and max_dt > 0:
+        db.execute(
+            text("""
+                UPDATE iszdta."BIKSV1"
+                SET "VUPSV1" = 'N', "VTMSV1" = 0, "VPRSV1" = 0
+                WHERE TRIM("CMPSV1") = :cmp
+                  AND TRIM(COALESCE("STSSV1", 'A')) != 'I'
+                  AND ("RDVSV1" BETWEEN :min_dt AND :max_dt OR "VPRSV1" = :vpr)
+            """),
+            {"cmp": cmp_code, "min_dt": min_dt, "max_dt": max_dt, "vpr": vpr_val},
+        )
+
+    updated = 0
+    for inv_no in clean_nos:
+        res = db.execute(
+            text("""
+                UPDATE iszdta."BIKSV1"
+                SET "VUPSV1" = 'Y', "VTMSV1" = :prd, "VPRSV1" = CASE WHEN :vpr > 0 THEN :vpr ELSE COALESCE("VPRSV1", 0) END
+                WHERE TRIM("CMPSV1") = :cmp
+                  AND TRIM("RNOSV1") = :rno
+                  AND TRIM(COALESCE("STSSV1", 'A')) != 'I'
+            """),
+            {"cmp": cmp_code, "rno": inv_no, "prd": int(req.period or 0), "vpr": vpr_val},
+        )
+        updated += res.rowcount or 0
+
+    db.commit()
     return {
         "success": True,
-        "message": f"อัปเดตสถานะเลือกยื่นภาษีขาย {len(req.invoice_numbers)} รายการ เรียบร้อยแล้ว (Period: {req.period})",
-        "selected_count": len(req.invoice_numbers),
+        "message": f"อัปเดตสถานะเลือกยื่นภาษีขาย {updated} รายการ เรียบร้อยแล้ว (งวดที่ {req.period})",
+        "selected_count": updated,
         "period": req.period,
     }
 
