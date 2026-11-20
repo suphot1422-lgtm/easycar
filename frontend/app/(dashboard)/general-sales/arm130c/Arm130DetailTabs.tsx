@@ -163,27 +163,28 @@ export function Arm130DetailTabs({
           <Table containerClassName="overflow-x-hidden" className="w-full table-fixed text-xs">
             <TableHeader className="bg-slate-50 dark:bg-slate-800/80">
               <TableRow className="h-8">
-                <TableHead className="w-[34px] px-1 text-center font-semibold">ลำดับ</TableHead>
-                <TableHead className="w-[62px] px-1 text-center font-semibold">ใบสั่งขาย</TableHead>
+                <TableHead className="w-[30px] px-1 text-center font-semibold">ลำดับ</TableHead>
+                <TableHead className="w-[58px] px-1 text-center font-semibold">ใบสั่งขาย</TableHead>
                 <TableHead className="px-1.5 font-semibold">รหัสสินค้า / ชื่อสินค้า</TableHead>
-                <TableHead className="w-[122px] px-1 font-semibold">คัสซี / เลขตัวถัง</TableHead>
-                <TableHead className="w-[54px] px-1 text-center font-semibold">คลังจ่าย</TableHead>
-                <TableHead className="w-[66px] px-1 text-right font-semibold leading-tight">ค้างส่งก่อนตัด #1</TableHead>
-                <TableHead className="w-[66px] px-1 text-right font-semibold leading-tight">ค้างส่งก่อนตัด #2</TableHead>
-                <TableHead className="w-[60px] px-1 text-right font-semibold leading-tight">จำนวนส่ง #1</TableHead>
-                <TableHead className="w-[60px] px-1 text-right font-semibold leading-tight">จำนวนส่ง #2</TableHead>
-                <TableHead className="w-[70px] px-1 text-right font-semibold leading-tight">ราคาต่อหน่วย</TableHead>
-                <TableHead className="w-[50px] px-1 text-right font-semibold">ส่วนลด%</TableHead>
-                <TableHead className="w-[76px] px-1.5 text-right font-semibold">จำนวนเงิน</TableHead>
-                <TableHead className="w-[104px] px-1 font-semibold">หมายเหตุรายการ</TableHead>
-                {!isReadOnly && <TableHead className="w-[30px] px-0.5 text-center font-semibold">ลบ</TableHead>}
+                <TableHead className="w-[114px] px-1 font-semibold">คัสซี / เลขตัวถัง</TableHead>
+                <TableHead className="w-[84px] px-1 font-semibold">เลขเครื่อง</TableHead>
+                <TableHead className="w-[50px] px-1 text-center font-semibold">คลังจ่าย</TableHead>
+                <TableHead className="w-[62px] px-1 text-right font-semibold leading-tight">ค้างส่งก่อนตัด #1</TableHead>
+                <TableHead className="w-[62px] px-1 text-right font-semibold leading-tight">ค้างส่งก่อนตัด #2</TableHead>
+                <TableHead className="w-[56px] px-1 text-right font-semibold leading-tight">จำนวนส่ง #1</TableHead>
+                <TableHead className="w-[56px] px-1 text-right font-semibold leading-tight">จำนวนส่ง #2</TableHead>
+                <TableHead className="w-[68px] px-1 text-right font-semibold leading-tight">ราคาต่อหน่วย</TableHead>
+                <TableHead className="w-[46px] px-1 text-right font-semibold">ส่วนลด%</TableHead>
+                <TableHead className="w-[74px] px-1.5 text-right font-semibold">จำนวนเงิน</TableHead>
+                <TableHead className="w-[94px] px-1 font-semibold">หมายเหตุรายการ</TableHead>
+                {!isReadOnly && <TableHead className="w-[28px] px-0.5 text-center font-semibold">ลบ</TableHead>}
               </TableRow>
             </TableHeader>
             <TableBody>
               {items.length === 0 ? (
                 <TableRow>
                   <TableCell
-                    colSpan={isReadOnly ? 13 : 14}
+                    colSpan={isReadOnly ? 14 : 15}
                     className="text-center py-10 text-muted-foreground"
                   >
                     ยังไม่มีรายการสินค้า กรุณากดปุ่ม &ldquo;ดึงใบคำสั่งซื้อค้างส่ง (F4)&rdquo; ด้านบนเพื่อเลือกรายการตัดส่ง
@@ -260,6 +261,14 @@ export function Arm130DetailTabs({
                             </button>
                           )}
                         </div>
+                      </TableCell>
+                      <TableCell className="px-1 py-1.5">
+                        <Input
+                          disabled
+                          value={it.engine_no || ""}
+                          title={it.engine_no || ""}
+                          className={cn("h-7 w-full px-1.5 text-[11px] font-mono", LOCKED_INPUT_CLS)}
+                        />
                       </TableCell>
                       <TableCell className="px-1 py-1.5">
                         <Input

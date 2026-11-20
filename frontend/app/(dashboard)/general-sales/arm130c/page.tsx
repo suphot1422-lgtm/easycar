@@ -70,6 +70,7 @@ function mapPendingItemToLine(it: PendingSalesOrderItem): DeliveryLineItem {
     product_name: it.product_name,
     color_code: it.color_code || "",
     serial_no: (it.serial_no || "").trim(),
+    engine_no: (it.engine_no || "").trim(),
     serial_locked: Boolean((it.serial_no || "").trim()),
     unit1_name: it.unit1_name || "ชิ้น",
     unit2_name: it.unit2_name || "",
@@ -772,6 +773,7 @@ export default function Arm130SoDeliveryPage() {
               product_name: String(it.product_name || ""),
               color_code: String(it.color_code || ""),
               serial_no: String(it.serial_no || "").trim(),
+              engine_no: String(it.engine_no || "").trim(),
               serial_locked: Boolean(String(it.serial_no || "").trim()),
               unit1_name: String(it.unit1_name || "ชิ้น"),
               unit2_name: String(it.unit2_name || ""),
@@ -1841,7 +1843,9 @@ export default function Arm130SoDeliveryPage() {
           if (lineSerialLookupIndex !== null) {
             setItems((prev) =>
               prev.map((it, idx) =>
-                idx === lineSerialLookupIndex ? { ...it, serial_no: v.chassis_no } : it
+                idx === lineSerialLookupIndex
+                  ? { ...it, serial_no: v.chassis_no, engine_no: v.engine_no || "" }
+                  : it
               )
             )
           }

@@ -309,6 +309,7 @@ def list_arm130_pending_orders(
             COALESCE(TRIM(p."STKPM1"), 'N') AS stock_control,
             COALESCE(NULLIF(TRIM(o."COLOM1"), ''), TRIM(ot."COLOT1"), '') AS color_code,
             COALESCE(NULLIF(TRIM(o."SEROM1"), ''), TRIM(ot."SEROT1"), '') AS serial_no,
+            COALESCE(NULLIF(TRIM(o."STYOM1"), ''), NULLIF(TRIM(ot."STYOT1"), ''), TRIM(sty."SNOSTY"), '') AS engine_no,
             COALESCE(TRIM(sty."TATSTY"), '') AS model_desc,
             COALESCE(o."QO1OM1", ot."QO1OT1", 0) AS order_qty,
             COALESCE(o."QO2OM1", ot."QO2OT1", 0) AS order_qty2,
@@ -408,6 +409,7 @@ def list_arm130_pending_orders(
             "stock_qty2": float(r["stock_qty2"] or 0),
             "color_code": r["color_code"] or "",
             "serial_no": r["serial_no"] or "",
+            "engine_no": r["engine_no"] or "",
             "model_desc": r["model_desc"] or "",
             "order_qty": float(r["order_qty"] or 0),
             "order_qty2": float(r["order_qty2"] or 0),
@@ -1539,6 +1541,7 @@ def enrich_arm130_detail(db: Session, doc_no_str: str, base_resp: Dict[str, Any]
                 COALESCE(TRIM(p."STKPM1"), 'N') AS stock_control,
                 COALESCE(TRIM(m2."COLOM2"), '') AS color_code,
                 COALESCE(TRIM(m2."SEROM2"), '') AS serial_no,
+                COALESCE(NULLIF(TRIM(o1."STYOM1"), ''), TRIM(sty."SNOSTY"), '') AS engine_no,
                 COALESCE(m2."SQ1OM2", 0) AS shipped_qty,
                 COALESCE(m2."SQ2OM2", 0) AS shipped_qty2,
                 COALESCE(m2."UP1OM2", 0) AS unit_price,
@@ -1559,6 +1562,8 @@ def enrich_arm130_detail(db: Session, doc_no_str: str, base_resp: Dict[str, Any]
                 ON s3."DNOST3" = m2."DNOOM2" AND s3."SEQST3" = m2."SEQOM2" AND TRIM(s3."DCDST3") = '112'
             LEFT JOIN iszdta."BIKOM1" o1
                 ON o1."ORDOM1" = m2."RNOOM2" AND o1."SEQOM1" = m2."RSQOM2" AND TRIM(o1."CMPOM1") = TRIM(m2."CMPOM2")
+            LEFT JOIN iszdta."BIKSTY" sty
+                ON TRIM(m2."SEROM2") != '' AND TRIM(m2."SEROM2") = TRIM(sty."SERSTY")
             LEFT JOIN LATERAL (
                 SELECT COALESCE(SUM("QT1IM1"), 0) AS qt1, COALESCE(SUM("QT2IM1"), 0) AS qt2
                 FROM iszdta."BIKIM1" i
@@ -1596,6 +1601,7 @@ def enrich_arm130_detail(db: Session, doc_no_str: str, base_resp: Dict[str, Any]
                 "conv_factor": cvt, "stock_control": r["stock_control"] or "N",
                 "stock_qty1": float(r["stock_qty1"] or 0), "stock_qty2": float(r["stock_qty2"] or 0),
                 "color_code": r["color_code"] or "", "serial_no": r["serial_no"] or "",
+                "engine_no": r["engine_no"] or "",
                 "order_qty": float(r["order_qty"] or 0), "order_qty2": float(r["order_qty2"] or 0),
                 "shipped_qty": sq1, "shipped_qty2": sq2, "unit_price": up1, "unit_price2": up2,
                 "discount_pct": pdc, "total_amount": amt_thb, "warehouse": r["warehouse"] or "MKS",

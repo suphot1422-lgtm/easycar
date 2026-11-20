@@ -38,6 +38,7 @@ export interface PendingSalesOrderItem {
   product_name: string
   color_code: string
   serial_no?: string
+  engine_no?: string
   model_desc?: string
   unit1_name?: string
   unit2_name?: string
@@ -106,6 +107,7 @@ export interface DeliveryLineItem {
   product_name: string
   color_code: string
   serial_no: string
+  engine_no?: string
   serial_locked?: boolean
   unit1_name: string
   unit2_name: string
