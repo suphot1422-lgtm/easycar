@@ -102,6 +102,7 @@ export interface Arm140LineItem {
   line_desc3: string
   color_code: string
   serial_no: string
+  engine_no?: string
   is_asset: boolean
   asset_serial: number
   asset_barcode: string
@@ -255,6 +256,7 @@ export function createEmptyArm140Line(seqNo: number, defaultWarehouse = "SLS"): 
     line_desc3: "",
     color_code: "",
     serial_no: "",
+    engine_no: "",
     is_asset: false,
     asset_serial: 0,
     asset_barcode: "",

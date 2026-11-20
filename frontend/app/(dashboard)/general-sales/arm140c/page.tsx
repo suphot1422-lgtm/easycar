@@ -54,6 +54,10 @@ import { Arm140CancelDialog, Arm140LookupKind, Arm140LookupModal } from "./Arm14
 import { Arm140HeaderCard } from "./Arm140HeaderCard"
 import { Arm140DetailTabs, Arm140TabKey } from "./Arm140DetailTabs"
 import { Arm140PrintModal } from "./Arm140PrintModal"
+import {
+  ChassisLookupModal,
+  ChassisLookupItem as GlobalChassisLookupItem,
+} from "@/components/lookups/ChassisLookupModal"
 
 const PAGE_SIZE = 10
 
@@ -66,6 +70,7 @@ export default function Arm140DirectDeliveryPage() {
   const { clearGuard } = useNavigationGuard()
 
   const [screen, setScreen] = useState<"LIST" | "FORM">("LIST")
+  const [lineSerialLookupIdx, setLineSerialLookupIdx] = useState<number | null>(null)
   const [formMode, setFormMode] = useState<"CREATE" | "EDIT" | "VIEW">("CREATE")
   const [activeTab, setActiveTab] = useState<Arm140TabKey>("ITEMS")
 
@@ -547,6 +552,7 @@ export default function Arm140DirectDeliveryPage() {
             line_desc3: String(ln.line_desc3 || ""),
             color_code: String(ln.color_code || ""),
             serial_no: String(ln.serial_no || ""),
+            engine_no: String(ln.engine_no || ""),
             is_asset: Boolean(ln.is_asset),
             asset_serial: Number(ln.asset_serial) || 0,
             asset_barcode: String(ln.asset_barcode || ""),
@@ -1497,7 +1503,13 @@ export default function Arm140DirectDeliveryPage() {
               onUpdateItem={(idx, key, val) => {
                 clearFieldError("items")
                 setItems((prev) => prev.map((it, i) => (i === idx ? { ...it, [key]: val } : it)))
-                if (key === "shipped_qty" || key === "shipped_qty2" || key === "unit_price" || key === "discount_pct") {
+                if (
+                  key === "shipped_qty" ||
+                  key === "shipped_qty2" ||
+                  key === "unit_price" ||
+                  key === "unit_price2" ||
+                  key === "discount_pct"
+                ) {
                   setVatOverride(null)
                 }
               }}
@@ -1524,6 +1536,7 @@ export default function Arm140DirectDeliveryPage() {
                 setLineTargetIdx(idx)
                 setLookupKind("WAREHOUSE")
               }}
+              onOpenLineSerialLookup={(idx) => setLineSerialLookupIdx(idx)}
               shippingMarks={shippingMarks}
               onUpdateShippingMark={(idx, val) =>
                 setShippingMarks((prev) => prev.map((m, i) => (i === idx ? val : m)))
@@ -1824,6 +1837,31 @@ export default function Arm140DirectDeliveryPage() {
         errorMsg={cancelError}
         onClose={() => setCancelTarget(null)}
         onConfirm={handleConfirmCancel}
+      />
+
+      <ChassisLookupModal
+        open={lineSerialLookupIdx !== null}
+        onOpenChange={(open) => {
+          if (!open) setLineSerialLookupIdx(null)
+        }}
+        initialSearch={lineSerialLookupIdx !== null ? items[lineSerialLookupIdx]?.serial_no || "" : ""}
+        onSelect={(v: GlobalChassisLookupItem) => {
+          if (lineSerialLookupIdx !== null) {
+            setItems((prev) =>
+              prev.map((it, idx) =>
+                idx === lineSerialLookupIdx
+                  ? {
+                      ...it,
+                      serial_no: v.chassis_no,
+                      engine_no: v.engine_no || "",
+                      color_code: it.color_code || v.color_code || "",
+                    }
+                  : it
+              )
+            )
+          }
+          setLineSerialLookupIdx(null)
+        }}
       />
 
       <Arm140PrintModal

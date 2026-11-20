@@ -2128,9 +2128,11 @@ def get_arm140_invoice_detail(
                    COALESCE(TRIM(p."UT2PM1"), '') AS ut2,
                    COALESCE(p."CVTPM1", 0) AS cvt,
                    COALESCE(TRIM(p."STKPM1"), 'N') AS pm_stk,
+                   COALESCE(TRIM(sty."SNOSTY"), '') AS engine_no,
                    st4."CNFST4", st4."CNTST4", st4."PKGST4", st4."NWGST4", st4."GWGST4", st4."PQ1ST4", st4."PQ2ST4"
             FROM iszdta."BIKST3" s
             LEFT JOIN iszdta."BIKPM1" p ON TRIM(p."ITNPM1") = TRIM(s."PRDST3")
+            LEFT JOIN iszdta."BIKSTY" sty ON TRIM(COALESCE(s."SERST3", '')) != '' AND TRIM(sty."SERSTY") = TRIM(s."SERST3")
             LEFT JOIN iszdta."BIKST4" st4
                 ON TRIM(st4."CMPST4") = TRIM(s."CMPST3") AND TRIM(st4."BRNST4") = TRIM(s."BRNST3")
                AND st4."YARST4" = s."YARST3" AND TRIM(st4."DCDST4") = TRIM(s."DCDST3")
@@ -2235,6 +2237,7 @@ def get_arm140_invoice_detail(
             "stock_control": r["pm_stk"] or "N",
             "color_code": (r["COLST3"] or "").strip(),
             "serial_no": (r["SERST3"] or "").strip(),
+            "engine_no": (r["engine_no"] or "").strip(),
             "is_asset": a604 is not None,
             "asset_serial": int(a604["SERAS2"] or 0) if a604 else 0,
             "asset_barcode": (a604["BARAS2"] or "").strip() if a604 else "",
