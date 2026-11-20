@@ -208,6 +208,7 @@ export function Arm130DetailTabs({
                   const overStock = !isReadOnly && it.stock_flag === "Y" && shipBase > stkBase
                   const invalidWarehouse = !isReadOnly && (!it.warehouse.trim() || (warehouses.length > 0 && !warehouses.some((w) => w.code === it.warehouse.trim())))
                   const qtyInvalid = zeroQty || overBackorder || overStock
+                  const isSerialLocked = isReadOnly || Boolean(it.serial_locked)
 
                   return (
                     <TableRow key={it.id} className="align-middle">
@@ -228,19 +229,23 @@ export function Arm130DetailTabs({
                           </span>
                           <Input
                             maxLength={20}
-                            disabled={isReadOnly}
-                            placeholder="ตัวถัง/ซีเรียล"
+                            disabled={isSerialLocked}
+                            placeholder={isSerialLocked ? "" : "ตัวถัง/ซีเรียล"}
                             value={it.serial_no}
                             onChange={(e) => onUpdateItem(idx, "serial_no", e.target.value)}
                             onKeyDown={(e) => {
-                              if ((e.key === "F2" || e.key === "F4") && !isReadOnly && onOpenLineSerialLookup) {
+                              if ((e.key === "F2" || e.key === "F4") && !isSerialLocked && onOpenLineSerialLookup) {
                                 e.preventDefault()
                                 onOpenLineSerialLookup(idx)
                               }
                             }}
-                            className={cn("h-6 w-[92px] shrink-0 px-1.5 text-[11px] font-mono", isReadOnly && LOCKED_INPUT_CLS)}
+                            className={cn(
+                              "h-6 shrink-0 px-1.5 text-[11px] font-mono",
+                              isSerialLocked ? "w-[114px]" : "w-[92px]",
+                              isSerialLocked && LOCKED_INPUT_CLS
+                            )}
                           />
-                          {!isReadOnly && onOpenLineSerialLookup && (
+                          {!isSerialLocked && onOpenLineSerialLookup && (
                             <button
                               type="button"
                               onClick={() => onOpenLineSerialLookup(idx)}

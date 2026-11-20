@@ -106,6 +106,7 @@ export interface DeliveryLineItem {
   product_name: string
   color_code: string
   serial_no: string
+  serial_locked?: boolean
   unit1_name: string
   unit2_name: string
   conv_factor: number
