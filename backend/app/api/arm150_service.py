@@ -1140,6 +1140,19 @@ def _check_arm150_lock_state(
     ).mappings().first()
     if am1 and abs(float(am1["amt"] or 0) - float(am1["bal"] or 0)) > 0.009:
         return False, "ยอดตั้งพักของเอกสารใบนี้ถูกนำไปตัดรับชำระแล้ว ไม่สามารถแก้ไขหรือยกเลิกได้"
+    st3_converted = db.execute(
+        text("""
+            SELECT 1 FROM iszdta."BIKST3"
+            WHERE TRIM("CMPST3") = :cmp AND TRIM("BRNST3") = :brn
+              AND "YARST3" = :yar AND TRIM("DCDST3") = :dcd AND "DNOST3" = :dno
+              AND COALESCE(TRIM("STSST3"), 'A') != 'I'
+              AND COALESCE(TRIM("CNVST3"), '') != ''
+            LIMIT 1
+        """),
+        {"cmp": cmp, "brn": brn, "yar": yar, "dcd": dcd, "dno": dno},
+    ).scalar()
+    if st3_converted:
+        return False, "เอกสารใบนี้โอนเข้าแฟ้มวิเคราะห์ขายแล้ว ไม่สามารถแก้ไขหรือยกเลิกได้ (กรุณาล้างผลการประมวลผลวิเคราะห์ขายก่อน)"
     return True, ""
 
 
@@ -1667,7 +1680,7 @@ def _enrich_arm150_detail_relations(
         "total_amount": total_amt,
         "allocated_amount": alloc_sum,
         "unallocated_amount": _r2(max(0.0, total_amt - alloc_sum)),
-        "printed": (first["CNVST3"] or "").strip() == "Y",
+        "printed": (first.get("PRTST3") or "").strip() == "Y",
         "can_edit": can_edit,
         "can_cancel": can_edit,
         "lock_reason": lock_reason,
@@ -2785,15 +2798,15 @@ def reprint_arm150_document(
 ) -> Dict[str, Any]:
     existing = get_arm150_document_detail(db, doc_no, company_code, branch_code, doc_code, year)
     dno = int(existing["doc_no"])
-    cnv_val = "Y" if mark_printed else " "
+    prt_val = "Y" if mark_printed else " "
     db.execute(
         text("""
             UPDATE iszdta."BIKST3"
-            SET "CNVST3" = :cnv
+            SET "PRTST3" = :prt
             WHERE TRIM("CMPST3") = :cmp AND TRIM("BRNST3") = :brn
               AND "YARST3" = :yar AND TRIM("DCDST3") = :dcd AND "DNOST3" = :dno
         """),
-        {"cnv": cnv_val, "cmp": existing["company_code"], "brn": existing["branch_code"], "yar": int(existing["year"]), "dcd": existing["doc_code"], "dno": dno},
+        {"prt": prt_val, "cmp": existing["company_code"], "brn": existing["branch_code"], "yar": int(existing["year"]), "dcd": existing["doc_code"], "dno": dno},
     )
     db.commit()
     return get_arm150_document_detail(db, str(dno), existing["company_code"], existing["branch_code"], existing["doc_code"], int(existing["year"]))

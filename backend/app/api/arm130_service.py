@@ -489,6 +489,18 @@ def _check_arm130_editable(db: Session, doc_no_numeric: int, doc_no_str: str) ->
     if gl_locked > 0:
         return False, f"เอกสารเลขที่ {dno_pad} โอนเข้าบัญชีแยกประเภทแล้ว ไม่สามารถแก้ไขหรือยกเลิกได้"
 
+    st3_converted = db.execute(
+        text("""
+            SELECT COUNT(*) FROM iszdta."BIKST3"
+            WHERE TRIM("DCDST3") = '112' AND "DNOST3" = :dno_num
+              AND COALESCE(TRIM("STSST3"), 'A') != 'I'
+              AND COALESCE(TRIM("CNVST3"), '') != ''
+        """),
+        {"dno_num": doc_no_numeric},
+    ).scalar() or 0
+    if st3_converted > 0:
+        return False, f"เอกสารเลขที่ {dno_pad} โอนเข้าแฟ้มวิเคราะห์ขายแล้ว ไม่สามารถแก้ไขหรือยกเลิกได้ (กรุณาล้างผลการประมวลผลวิเคราะห์ขายก่อน)"
+
     return True, ""
 
 

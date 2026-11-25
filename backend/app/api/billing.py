@@ -2978,6 +2978,13 @@ def list_deliveries_and_invoices(
                       AND COALESCE(TRIM(glx."STSGT1"), 'A') != 'I'
                       AND TRIM(COALESCE(glx."LNKGT1", 'N')) = 'Y'
                 )
+                AND NOT EXISTS (
+                    SELECT 1 FROM iszdta."BIKST3" stc
+                    WHERE TRIM(stc."DCDST3") = '112'
+                      AND CAST(stc."DNOST3" AS TEXT) = REGEXP_REPLACE(r.doc_no, '^0+', '')
+                      AND COALESCE(TRIM(stc."STSST3"), 'A') != 'I'
+                      AND COALESCE(TRIM(stc."CNVST3"), '') != ''
+                )
             ) AS can_edit
         FROM raw_unified r
         LEFT JOIN iszdta."BIKCM1" c ON r.customer_code = TRIM(c."CNOCM1")
