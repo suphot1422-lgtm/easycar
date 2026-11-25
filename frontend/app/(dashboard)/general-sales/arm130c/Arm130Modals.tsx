@@ -34,6 +34,7 @@ export type CodeLookupKind =
   | "SHIP_FROM"
   | "SHIP_TO_ROUTE"
   | "WAREHOUSE"
+  | "COLOR"
 
 interface CodeLookupModalProps {
   kind: CodeLookupKind
@@ -44,6 +45,7 @@ interface CodeLookupModalProps {
   departments: LookupOption[]
   routes: LookupOption[]
   warehouses: LookupOption[]
+  colors?: LookupOption[]
   onSelectCustomer: (c: CustomerMasterItem) => void
   onSelectShipToCustomer: (c: CustomerMasterItem) => void
   onSelectCode: (
@@ -61,6 +63,7 @@ export function Arm130CodeLookupModal({
   departments,
   routes,
   warehouses,
+  colors = [],
   onSelectCustomer,
   onSelectShipToCustomer,
   onSelectCode,
@@ -84,6 +87,7 @@ export function Arm130CodeLookupModal({
     SHIP_FROM: "ค้นหารหัสต้นทางจัดส่ง",
     SHIP_TO_ROUTE: "ค้นหารหัสปลายทางจัดส่ง",
     WAREHOUSE: "ค้นหารหัสคลังสินค้า",
+    COLOR: "ค้นหารหัสสีสินค้า",
   }
 
   const isCustomerKind = kind === "CUSTOMER" || kind === "SHIP_TO_CUSTOMER"
@@ -118,13 +122,15 @@ export function Arm130CodeLookupModal({
         ? departments
         : kind === "WAREHOUSE"
         ? warehouses
+        : kind === "COLOR"
+        ? colors
         : routes
     const q = search.trim().toLowerCase()
     if (!q) return src
     return src.filter(
       (o) => o.code.toLowerCase().includes(q) || (o.name || "").toLowerCase().includes(q)
     )
-  }, [kind, isCustomerKind, companies, branches, departments, warehouses, routes, search])
+  }, [kind, isCustomerKind, companies, branches, departments, warehouses, colors, routes, search])
 
   if (!kind) return null
 

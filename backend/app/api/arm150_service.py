@@ -828,7 +828,7 @@ def lookup_arm150_chassis(
             SELECT TRIM(s."SERSTY") AS chassis_no,
                    TRIM(COALESCE(s."SNOSTY", '')) AS engine_no,
                    TRIM(COALESCE(s."TATSTY", s."EATSTY", '')) AS model_name,
-                   TRIM(COALESCE(s."CNOSTY", om."CNOOM5", '')) AS customer_code,
+                   TRIM(COALESCE(NULLIF(TRIM(s."CNOSTY"), ''), om."CNOOM5", '')) AS customer_code,
                    TRIM(COALESCE(cm."TNMCM1", s."TCUSTY", '')) AS customer_name,
                    TRIM(COALESCE(om."PRDOM5", '')) AS product_code,
                    TRIM(COALESCE(om."COLOM5", '')) AS color_code,
@@ -843,31 +843,55 @@ def lookup_arm150_chassis(
                        AND TRIM(a."DCDAM1") = '115' AND COALESCE(a."AMTAM1", 0) != COALESCE(a."BALAM1", 0)
                    ) AS has_settled_invoice
             FROM iszdta."BIKSTY" s
-            LEFT JOIN iszdta."BIKOM5" om
-              ON TRIM(om."SEROM5") = TRIM(s."SERSTY") AND TRIM(om."CMPOM5") = :cmp
-             AND COALESCE(TRIM(om."STSOM5"), 'A') != 'I'
-            LEFT JOIN iszdta."BIKCM1" cm ON TRIM(cm."CNOCM1") = TRIM(COALESCE(s."CNOSTY", om."CNOOM5", ''))
-            WHERE COALESCE(TRIM(s."STSSTY"), 'A') != 'I'
+            LEFT JOIN LATERAL (
+                SELECT m."CNOOM5", m."PRDOM5", m."COLOM5", m."DNOOM5",
+                       m."NETOM5", m."SMNOM5", m."DEPOM5", m."BRNOM5"
+                FROM iszdta."BIKOM5" m
+                WHERE TRIM(m."SEROM5") = TRIM(s."SERSTY")
+                  AND TRIM(m."CMPOM5") = :cmp
+                  AND COALESCE(TRIM(m."STSOM5"), 'A') != 'I'
+                ORDER BY m."DNOOM5" DESC NULLS LAST
+                LIMIT 1
+            ) om ON TRUE
+            LEFT JOIN LATERAL (
+                SELECT c."TNMCM1"
+                FROM iszdta."BIKCM1" c
+                WHERE TRIM(c."CNOCM1") = TRIM(COALESCE(NULLIF(TRIM(s."CNOSTY"), ''), om."CNOOM5", ''))
+                LIMIT 1
+            ) cm ON TRUE
+            WHERE TRIM(COALESCE(s."SERSTY", '')) != ''
+              AND COALESCE(TRIM(s."STSSTY"), 'A') != 'I'
               AND (
                 :has_q = 0
-                OR (:sb = 'code' AND s."SERSTY" ILIKE :kw)
-                OR (:sb = 'name' AND (s."TATSTY" ILIKE :kw OR s."EATSTY" ILIKE :kw OR s."TCUSTY" ILIKE :kw))
-                OR (:sb NOT IN ('code', 'name') AND (s."SERSTY" ILIKE :kw OR s."SNOSTY" ILIKE :kw OR s."TATSTY" ILIKE :kw OR s."TCUSTY" ILIKE :kw))
+                OR s."SERSTY" ILIKE :kw
+                OR COALESCE(s."SNOSTY", '') ILIKE :kw
+                OR COALESCE(s."TATSTY", '') ILIKE :kw
+                OR COALESCE(s."EATSTY", '') ILIKE :kw
+                OR COALESCE(s."CNOSTY", '') ILIKE :kw
+                OR COALESCE(s."TCUSTY", '') ILIKE :kw
+                OR COALESCE(cm."TNMCM1", '') ILIKE :kw
               )
-            ORDER BY s."SERSTY"
+            ORDER BY CASE WHEN :sb = 'name' THEN TRIM(COALESCE(s."TATSTY", s."EATSTY", s."SERSTY")) ELSE TRIM(s."SERSTY") END
             LIMIT :lim
         """),
         {"cmp": cmp, "has_q": 1 if (q or "").strip() else 0, "sb": sb, "kw": kw, "lim": max(1, min(200, limit))},
     ).mappings().all()
-    return [
-        {
-            **dict(r),
-            "net_amount": float(r["net_amount"] or 0),
-            "salesman_code": str(int(r["salesman_code"])).zfill(6) if int(r["salesman_code"] or 0) > 0 else "",
-            "has_settled_invoice": bool(r["has_settled_invoice"]),
-        }
-        for r in rows
-    ]
+    seen: set = set()
+    out: List[Dict[str, Any]] = []
+    for r in rows:
+        ser_key = (r["chassis_no"] or "").strip()
+        if not ser_key or ser_key in seen:
+            continue
+        seen.add(ser_key)
+        out.append(
+            {
+                **dict(r),
+                "net_amount": float(r["net_amount"] or 0),
+                "salesman_code": str(int(r["salesman_code"])).zfill(6) if int(r["salesman_code"] or 0) > 0 else "",
+                "has_settled_invoice": bool(r["has_settled_invoice"]),
+            }
+        )
+    return out
 
 
 def lookup_arm150_colors(

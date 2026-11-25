@@ -130,6 +130,7 @@ export default function Arm130SoDeliveryPage() {
   const [warehouses, setWarehouses] = useState<LookupOption[]>([
     { code: "MKS", name: "คลังสินค้าหลัก" },
   ])
+  const [colors, setColors] = useState<LookupOption[]>([])
   const [currencies, setCurrencies] = useState<CurrencyOption[]>([
     { code: "BHT", name: "บาท", rate: 1 },
   ])
@@ -218,6 +219,7 @@ export default function Arm130SoDeliveryPage() {
   const [lookupKind, setLookupKind] = useState<CodeLookupKind>(null)
   const [lookupContext, setLookupContext] = useState<"LIST" | "FORM">("FORM")
   const [lineWhsLookupIndex, setLineWhsLookupIndex] = useState<number | null>(null)
+  const [lineColorLookupIndex, setLineColorLookupIndex] = useState<number | null>(null)
   const [lineSerialLookupIndex, setLineSerialLookupIndex] = useState<number | null>(null)
   const [pendingSoOpen, setPendingSoOpen] = useState(false)
   const [pendingOrders, setPendingOrders] = useState<PendingSalesOrder[]>([])
@@ -258,6 +260,7 @@ export default function Arm130SoDeliveryPage() {
           if (Array.isArray(data.account_types)) setAccountTypes(data.account_types)
           if (Array.isArray(data.routes)) setRoutes(data.routes)
           if (Array.isArray(data.warehouses) && data.warehouses.length > 0) setWarehouses(data.warehouses)
+          if (Array.isArray(data.colors)) setColors(data.colors)
           if (Array.isArray(data.currencies) && data.currencies.length > 0) setCurrencies(data.currencies)
         }
         if (custRes.ok) {
@@ -1674,6 +1677,11 @@ export default function Arm130SoDeliveryPage() {
                 setLineWhsLookupIndex(idx)
                 setLookupKind("WAREHOUSE")
               }}
+              onOpenLineColorLookup={(idx) => {
+                setLookupContext("FORM")
+                setLineColorLookupIndex(idx)
+                setLookupKind("COLOR")
+              }}
               onOpenLineSerialLookup={(idx) => setLineSerialLookupIndex(idx)}
               onOpenPendingSoModal={openPendingSoModal}
               shippingMarks={shippingMarks}
@@ -1774,6 +1782,7 @@ export default function Arm130SoDeliveryPage() {
         onClose={() => {
           setLookupKind(null)
           setLineWhsLookupIndex(null)
+          setLineColorLookupIndex(null)
         }}
         companies={companies}
         branches={lookupContext === "LIST" ? filterBranches : formBranches}
@@ -1781,6 +1790,7 @@ export default function Arm130SoDeliveryPage() {
         departments={departments}
         routes={routes}
         warehouses={warehouses}
+        colors={colors}
         onSelectCustomer={(c) => {
           clearFieldError("customerCode")
           setCustomerCode(c.customer_code)
@@ -1829,6 +1839,10 @@ export default function Arm130SoDeliveryPage() {
             setShipTo(code)
           } else if (k === "WAREHOUSE" && lineWhsLookupIndex !== null) {
             handleWarehouseBlur(lineWhsLookupIndex, code)
+          } else if (k === "COLOR" && lineColorLookupIndex !== null) {
+            setItems((prev) =>
+              prev.map((it, idx) => (idx === lineColorLookupIndex ? { ...it, color_code: code } : it))
+            )
           }
         }}
       />

@@ -35,6 +35,7 @@ interface Arm130DetailTabsProps {
   onWarehouseBlur?: (index: number, whs: string) => void
   onRemoveItem: (index: number) => void
   onOpenLineWarehouseLookup: (index: number) => void
+  onOpenLineColorLookup?: (index: number) => void
   onOpenLineSerialLookup?: (index: number) => void
   onOpenPendingSoModal?: () => void
   shippingMarks: string[]
@@ -61,6 +62,7 @@ export function Arm130DetailTabs({
   onWarehouseBlur,
   onRemoveItem,
   onOpenLineWarehouseLookup,
+  onOpenLineColorLookup,
   onOpenLineSerialLookup,
   onOpenPendingSoModal,
   shippingMarks,
@@ -178,17 +180,18 @@ export function Arm130DetailTabs({
               <TableRow className="h-8">
                 <TableHead className="w-[32px] px-1 text-center font-semibold">ลำดับ</TableHead>
                 <TableHead className="w-[56px] px-1 text-center font-semibold">ใบสั่งขาย</TableHead>
-                <TableHead className="w-[155px] px-1.5 font-semibold">รหัสสินค้า / ชื่อสินค้า</TableHead>
-                <TableHead className="w-[118px] px-1 font-semibold">คัสซี / เลขตัวถัง</TableHead>
-                <TableHead className="w-[72px] px-1 font-semibold">เลขเครื่อง</TableHead>
-                <TableHead className="w-[48px] px-1 text-center font-semibold">คลังจ่าย</TableHead>
-                <TableHead className="w-[58px] px-1 text-right font-semibold leading-tight">ค้างส่งก่อนตัด #1</TableHead>
-                <TableHead className="w-[58px] px-1 text-right font-semibold leading-tight">ค้างส่งก่อนตัด #2</TableHead>
-                <TableHead className="w-[52px] px-1 text-right font-semibold leading-tight">จำนวนส่ง #1</TableHead>
-                <TableHead className="w-[52px] px-1 text-right font-semibold leading-tight">จำนวนส่ง #2</TableHead>
-                <TableHead className="w-[108px] px-1 text-right font-semibold leading-tight">ราคาต่อหน่วย</TableHead>
-                <TableHead className="w-[46px] px-1 text-right font-semibold">ส่วนลด%</TableHead>
-                <TableHead className="w-[104px] px-1.5 text-right font-semibold">จำนวนเงิน</TableHead>
+                <TableHead className="w-[140px] px-1.5 font-semibold">รหัสสินค้า / ชื่อสินค้า</TableHead>
+                <TableHead className="w-[58px] px-1 font-semibold">รหัสสี</TableHead>
+                <TableHead className="w-[114px] px-1 font-semibold">คัสซี / เลขตัวถัง</TableHead>
+                <TableHead className="w-[68px] px-1 font-semibold">เลขเครื่อง</TableHead>
+                <TableHead className="w-[46px] px-1 text-center font-semibold">คลังจ่าย</TableHead>
+                <TableHead className="w-[56px] px-1 text-right font-semibold leading-tight">ค้างส่งก่อนตัด #1</TableHead>
+                <TableHead className="w-[54px] px-1 text-right font-semibold leading-tight">ค้างส่งก่อนตัด #2</TableHead>
+                <TableHead className="w-[50px] px-1 text-right font-semibold leading-tight">จำนวนส่ง #1</TableHead>
+                <TableHead className="w-[48px] px-1 text-right font-semibold leading-tight">จำนวนส่ง #2</TableHead>
+                <TableHead className="w-[96px] px-1 text-right font-semibold leading-tight">ราคาต่อหน่วย</TableHead>
+                <TableHead className="w-[44px] px-1 text-right font-semibold">ส่วนลด%</TableHead>
+                <TableHead className="w-[96px] px-1.5 text-right font-semibold">จำนวนเงิน</TableHead>
                 <TableHead className="px-1 font-semibold">หมายเหตุรายการ</TableHead>
                 {!isReadOnly && <TableHead className="w-[28px] px-0.5 text-center font-semibold">ลบ</TableHead>}
               </TableRow>
@@ -197,7 +200,7 @@ export function Arm130DetailTabs({
               {items.length === 0 ? (
                 <TableRow>
                   <TableCell
-                    colSpan={isReadOnly ? 14 : 15}
+                    colSpan={isReadOnly ? 15 : 16}
                     className="text-center py-10 text-muted-foreground"
                   >
                     ยังไม่มีรายการสินค้า กรุณากดปุ่ม &ldquo;ดึงใบคำสั่งซื้อค้างส่ง (F4)&rdquo; ด้านบนเพื่อเลือกรายการตัดส่ง
@@ -242,6 +245,37 @@ export function Arm130DetailTabs({
                           >
                             {it.product_name}
                           </span>
+                        </div>
+                      </TableCell>
+                      <TableCell className="px-1 py-1.5">
+                        <div className="relative flex items-center">
+                          <Input
+                            maxLength={4}
+                            disabled={isReadOnly}
+                            value={it.color_code || ""}
+                            onChange={(e) => onUpdateItem(idx, "color_code", e.target.value.toUpperCase())}
+                            onKeyDown={(e) => {
+                              if ((e.key === "F2" || e.key === "F4") && !isReadOnly && onOpenLineColorLookup) {
+                                e.preventDefault()
+                                onOpenLineColorLookup(idx)
+                              }
+                            }}
+                            className={cn(
+                              "h-7 w-full px-1 text-[11px] font-mono uppercase",
+                              !isReadOnly && onOpenLineColorLookup && "pr-5",
+                              isReadOnly && LOCKED_INPUT_CLS
+                            )}
+                          />
+                          {!isReadOnly && onOpenLineColorLookup && (
+                            <button
+                              type="button"
+                              onClick={() => onOpenLineColorLookup(idx)}
+                              title="ค้นหารหัสสีสินค้า (F2)"
+                              className="absolute right-1 text-slate-400 hover:text-blue-600 dark:hover:text-blue-400 transition-colors"
+                            >
+                              <Search className="w-3 h-3" />
+                            </button>
+                          )}
                         </div>
                       </TableCell>
                       <TableCell className="px-1 py-1.5">

@@ -140,6 +140,8 @@ export function Arm150LookupModal(props: Arm150LookupModalProps) {
   useEffect(() => {
     if (!open || !kind) return
     const qStr = kw.trim()
+    let cancelled = false
+    const controller = new AbortController()
     const timer = setTimeout(async () => {
       const serverKinds = [
         "CUSTOMER",
@@ -157,8 +159,8 @@ export function Arm150LookupModal(props: Arm150LookupModalProps) {
       setSearching(true)
       try {
         if (kind === "CUSTOMER" || kind === "REFER_CUSTOMER") {
-          const res = await fetch(`/api/v1/general-sales/lookups/customers?limit=500`)
-          if (res.ok) {
+          const res = await fetch(`/api/v1/general-sales/lookups/customers?limit=500`, { signal: controller.signal })
+          if (res.ok && !cancelled) {
             const raw = await res.json()
             const arr = Array.isArray(raw) ? raw : raw.records || raw.items || []
             const mapped: PartyLookupItem[] = arr.map((c: Record<string, unknown>) => ({
@@ -172,34 +174,38 @@ export function Arm150LookupModal(props: Arm150LookupModalProps) {
               credit_days: Number(c.credit_days ?? 30),
               department_code: String(c.department_code || ""),
             }))
-            setLiveParties(mapped)
+            if (!cancelled) setLiveParties(mapped)
           }
         } else if (kind === "PRODUCT_CODE" || kind === "PRODUCT_NAME") {
           const sb = kind === "PRODUCT_NAME" ? "name" : "code"
-          const res = await fetch(`${apiPrefix}/lookups/products?company_code=${encodeURIComponent(companyCode)}&warehouse_code=${encodeURIComponent(warehouseCode)}&search_by=${sb}&q=${encodeURIComponent(qStr)}&limit=120`)
-          if (res.ok) setLiveProducts((await res.json()).records || [])
+          const res = await fetch(`${apiPrefix}/lookups/products?company_code=${encodeURIComponent(companyCode)}&warehouse_code=${encodeURIComponent(warehouseCode)}&search_by=${sb}&q=${encodeURIComponent(qStr)}&limit=120`, { signal: controller.signal })
+          if (res.ok && !cancelled) setLiveProducts((await res.json()).records || [])
         } else if (kind === "CHASSIS_CODE" || kind === "CHASSIS_NAME") {
           const sb = kind === "CHASSIS_NAME" ? "name" : "code"
-          const res = await fetch(`${apiPrefix}/lookups/chassis?company_code=${encodeURIComponent(companyCode)}&branch_code=${encodeURIComponent(branchCode)}&search_by=${sb}&q=${encodeURIComponent(qStr)}&limit=100`)
-          if (res.ok) setLiveChassis((await res.json()).records || [])
+          const res = await fetch(`${apiPrefix}/lookups/chassis?company_code=${encodeURIComponent(companyCode)}&branch_code=${encodeURIComponent(branchCode)}&search_by=${sb}&q=${encodeURIComponent(qStr)}&limit=100`, { signal: controller.signal })
+          if (res.ok && !cancelled) setLiveChassis((await res.json()).records || [])
         } else if (kind === "COLOR_CODE" || kind === "COLOR_NAME") {
           const sb = kind === "COLOR_NAME" ? "name" : "code"
-          const res = await fetch(`${apiPrefix}/lookups/colors?search_by=${sb}&q=${encodeURIComponent(qStr)}&limit=120`)
-          if (res.ok) setLiveColors((await res.json()).records || [])
+          const res = await fetch(`${apiPrefix}/lookups/colors?search_by=${sb}&q=${encodeURIComponent(qStr)}&limit=120`, { signal: controller.signal })
+          if (res.ok && !cancelled) setLiveColors((await res.json()).records || [])
         } else if (kind === "REF_INVOICE") {
-          const res = await fetch(`${apiPrefix}/lookups/open-invoices?company_code=${encodeURIComponent(companyCode)}&branch_code=${encodeURIComponent(branchCode)}&customer_code=${encodeURIComponent(customerCode)}&chassis_no=${encodeURIComponent(chassisNo)}&include_settled=true&q=${encodeURIComponent(qStr)}&limit=120`)
-          if (res.ok) setLiveInvoices((await res.json()).records || [])
+          const res = await fetch(`${apiPrefix}/lookups/open-invoices?company_code=${encodeURIComponent(companyCode)}&branch_code=${encodeURIComponent(branchCode)}&customer_code=${encodeURIComponent(customerCode)}&chassis_no=${encodeURIComponent(chassisNo)}&include_settled=true&q=${encodeURIComponent(qStr)}&limit=120`, { signal: controller.signal })
+          if (res.ok && !cancelled) setLiveInvoices((await res.json()).records || [])
         } else if (kind === "RETRIEVE_DOC") {
-          const res = await fetch(`${apiPrefix}/documents?company_code=${encodeURIComponent(companyCode)}&branch_code=ALL&q=${encodeURIComponent(qStr)}&limit=100`)
-          if (res.ok) setLiveDocs((await res.json()).records || [])
+          const res = await fetch(`${apiPrefix}/documents?company_code=${encodeURIComponent(companyCode)}&branch_code=ALL&q=${encodeURIComponent(qStr)}&limit=100`, { signal: controller.signal })
+          if (res.ok && !cancelled) setLiveDocs((await res.json()).records || [])
         }
       } catch {
-        // fallback to preloaded list
+        // fallback to preloaded list or aborted request
       } finally {
-        setSearching(false)
+        if (!cancelled) setSearching(false)
       }
-    }, 250)
-    return () => clearTimeout(timer)
+    }, 200)
+    return () => {
+      cancelled = true
+      controller.abort()
+      clearTimeout(timer)
+    }
   }, [open, kind, kw, apiPrefix, companyCode, branchCode, warehouseCode, customerType, customerCode, chassisNo])
 
   const productSrc = liveProducts ?? products
@@ -215,17 +221,27 @@ export function Arm150LookupModal(props: Arm150LookupModalProps) {
 
   const chassisSrc = liveChassis ?? chassisList
   const filteredChassis = useMemo(() => {
-    const list = chassisSrc.filter(
+    const seen = new Set<string>()
+    const deduped: ChassisLookupItem[] = []
+    for (const c of chassisSrc) {
+      const key = (c.chassis_no || "").trim()
+      if (!key || seen.has(key)) continue
+      seen.add(key)
+      deduped.push(c)
+    }
+    const list = deduped.filter(
       (c) =>
         !q ||
-        c.chassis_no.toLowerCase().includes(q) ||
-        c.model_name.toLowerCase().includes(q) ||
-        c.customer_name.toLowerCase().includes(q)
+        (c.chassis_no || "").toLowerCase().includes(q) ||
+        (c.engine_no || "").toLowerCase().includes(q) ||
+        (c.model_name || "").toLowerCase().includes(q) ||
+        (c.customer_code || "").toLowerCase().includes(q) ||
+        (c.customer_name || "").toLowerCase().includes(q)
     )
     if (kind === "CHASSIS_NAME") {
-      return [...list].sort((a, b) => a.model_name.localeCompare(b.model_name, "th"))
+      return [...list].sort((a, b) => (a.model_name || "").localeCompare(b.model_name || "", "th"))
     }
-    return [...list].sort((a, b) => ebcdicCodeCompare(a.chassis_no, b.chassis_no))
+    return [...list].sort((a, b) => ebcdicCodeCompare(a.chassis_no || "", b.chassis_no || ""))
   }, [chassisSrc, q, kind])
 
   if (!kind) return null
@@ -513,36 +529,44 @@ export function Arm150LookupModal(props: Arm150LookupModalProps) {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {filteredChassis.slice(0, 100).map((c) => (
-                  <TableRow
-                    key={c.chassis_no}
-                    onDoubleClick={() => {
-                      onSelectChassis(c)
-                      onClose()
-                    }}
-                    className="cursor-pointer hover:bg-rose-50/50"
-                  >
-                    <TableCell className="text-xs font-mono font-bold">{c.chassis_no}</TableCell>
-                    <TableCell className="text-xs font-mono">{c.engine_no}</TableCell>
-                    <TableCell className="text-xs">
-                      <div className="font-semibold">{c.model_name}</div>
-                      {c.customer_name && <div className="text-[11px] text-slate-500">{c.customer_code} — {c.customer_name}</div>}
-                    </TableCell>
-                    <TableCell className="text-center">
-                      <Button
-                        type="button"
-                        size="sm"
-                        onClick={() => {
-                          onSelectChassis(c)
-                          onClose()
-                        }}
-                        className="h-6 px-2 text-[11px] bg-rose-600 hover:bg-rose-700 text-white"
-                      >
-                        เลือก
-                      </Button>
+                {filteredChassis.length === 0 ? (
+                  <TableRow>
+                    <TableCell colSpan={4} className="text-center py-8 text-xs text-muted-foreground">
+                      ไม่พบข้อมูลเลขตัวถังที่ค้นหา
                     </TableCell>
                   </TableRow>
-                ))}
+                ) : (
+                  filteredChassis.slice(0, 100).map((c, idx) => (
+                    <TableRow
+                      key={`${c.chassis_no}-${idx}`}
+                      onDoubleClick={() => {
+                        onSelectChassis(c)
+                        onClose()
+                      }}
+                      className="cursor-pointer hover:bg-rose-50/50"
+                    >
+                      <TableCell className="text-xs font-mono font-bold">{c.chassis_no}</TableCell>
+                      <TableCell className="text-xs font-mono">{c.engine_no}</TableCell>
+                      <TableCell className="text-xs">
+                        <div className="font-semibold">{c.model_name}</div>
+                        {c.customer_name && <div className="text-[11px] text-slate-500">{c.customer_code} — {c.customer_name}</div>}
+                      </TableCell>
+                      <TableCell className="text-center">
+                        <Button
+                          type="button"
+                          size="sm"
+                          onClick={() => {
+                            onSelectChassis(c)
+                            onClose()
+                          }}
+                          className="h-6 px-2 text-[11px] bg-rose-600 hover:bg-rose-700 text-white"
+                        >
+                          เลือก
+                        </Button>
+                      </TableCell>
+                    </TableRow>
+                  ))
+                )}
               </TableBody>
             </Table>
           )}
