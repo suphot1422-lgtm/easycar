@@ -468,14 +468,10 @@ export default function APM180CPage() {
                 <h1 className="text-base font-bold text-slate-900 dark:text-slate-100">
                   เลือกใบอนุมัติจ่ายเงิน ส่งสำนักงานใหญ่
                 </h1>
-                <span className="text-xs text-slate-500 font-mono">[APM180C]</span>
                 <span className="text-[10px] text-slate-400 bg-slate-100 dark:bg-slate-800 border px-1.5 py-0.5 rounded">
                   ดับเบิลคลิกเพื่อดูเอกสาร
                 </span>
               </div>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                Online Approved Pre-Pay Amount As Request Send Head Office — IBM AS/400
-              </p>
             </div>
           </div>
 

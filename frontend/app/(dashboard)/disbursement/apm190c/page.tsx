@@ -518,14 +518,10 @@ export default function APM190CPage() {
                 <h1 className="text-base font-bold text-slate-900 dark:text-slate-100 leading-tight">
                   จัดทำเอกสารใบอนุมัติจ่าย ที่ผ่านแล้ว
                 </h1>
-                <span className="text-xs text-slate-500 font-mono">[APM190C]</span>
                 <span className="text-xs bg-slate-100 dark:bg-slate-800 text-slate-500 px-2 py-0.5 rounded border border-slate-200 dark:border-slate-700">
                   ดับเบิลคลิกเพื่อดูรายละเอียด (F6)
                 </span>
               </div>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-                Process Select Pre-Payment For Approved Status & Payment Batch Printing — IBM AS/400
-              </p>
             </div>
           </div>
 

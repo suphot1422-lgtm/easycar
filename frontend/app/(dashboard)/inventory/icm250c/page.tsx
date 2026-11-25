@@ -1635,27 +1635,27 @@ export default function ICM250CPage() {
                   </div>
                 </div>
 
-                <div className="bg-slate-900 text-white rounded-lg p-3 flex items-center justify-between text-xs">
+                <div className="bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 rounded-lg px-3 py-2 flex items-center justify-between text-xs">
                   <div>
-                    <span>จำนวนรถยนต์ทั้งหมด:</span>
-                    <strong className="font-mono text-amber-400 text-sm ml-2">{wizardItems.length} คัน</strong>
+                    <span className="text-slate-600 dark:text-slate-400">จำนวนรถยนต์ทั้งหมด:</span>
+                    <strong className="font-mono text-blue-700 dark:text-blue-400 text-sm ml-2">{wizardItems.length} คัน</strong>
                   </div>
                   <div className="flex items-center gap-6">
                     <div>
-                      <span className="text-slate-400">ราคาทุนรวม:</span>
-                      <strong className="font-mono ml-1 text-slate-200">
+                      <span className="text-slate-500 dark:text-slate-400">ราคาทุนรวม:</span>
+                      <strong className="font-mono ml-1 text-slate-900 dark:text-slate-100">
                         {formatCurrency(wizardItems.reduce((acc, cur) => acc + cur.unit_cost, 0))}
                       </strong>
                     </div>
                     <div>
-                      <span className="text-slate-400">ค่าขนย้ายรวม:</span>
-                      <strong className="font-mono ml-1 text-amber-300">
+                      <span className="text-slate-500 dark:text-slate-400">ค่าขนย้ายรวม:</span>
+                      <strong className="font-mono ml-1 text-amber-700 dark:text-amber-400">
                         {formatCurrency(wizardItems.reduce((acc, cur) => acc + cur.freight_amount, 0))}
                       </strong>
                     </div>
                     <div>
-                      <span className="text-slate-400">มูลค่ารวมสุทธิ:</span>
-                      <strong className="font-mono ml-2 text-rose-400 text-base font-bold">
+                      <span className="text-slate-500 dark:text-slate-400">มูลค่ารวมสุทธิ:</span>
+                      <strong className="font-mono ml-2 text-blue-700 dark:text-blue-400 text-sm font-bold">
                         {formatCurrency(wizardItems.reduce((acc, cur) => acc + cur.unit_cost + cur.freight_amount, 0))} บาท
                       </strong>
                     </div>
