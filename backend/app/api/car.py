@@ -1785,72 +1785,36 @@ def get_car_chassis_lookups(
 @router.get("/lookups/customers")
 def get_customers_quick_lookups(
     search: Optional[str] = Query(None),
-    limit: int = Query(50, ge=1, le=200),
+    customer_group: Optional[str] = Query("ALL"),
+    limit: int = Query(100, ge=1, le=500),
     db: Session = Depends(get_db),
 ):
     """
-    Search Customers for Car Sales (CRM210S SFLCNO - BIKMAS + BIKCM1)
+    Search Customers for Car Sales (CRM210S SFLCNO):
+    - บุคคลธรรมดา: iszdta."BIKMAS" (7 หลัก 1xxxxxx)
+    - บริษัท / นิติบุคคล: iszdta."BIKCM1" (7 หลัก 2xxxxxx)
     """
-    conditions = ["1=1"]
-    params: Dict[str, Any] = {"limit": limit}
+    from app.api.customer_master import fetch_master_customers
 
-    if search:
-        s = f"%{search.strip()}%"
-        conditions.append("""
-            (sub.code ILIKE :s OR sub.name ILIKE :s OR sub.tel ILIKE :s OR sub.tax_id ILIKE :s)
-        """)
-        params["s"] = s
-
-    where_cond = " AND ".join(conditions)
-
-    sql = text(f"""
-        WITH all_cust AS (
-            SELECT 
-                m."EPNMAS"::text AS code,
-                CONCAT(
-                    CASE WHEN m."PREMAS" = '1' THEN 'นาย' 
-                         WHEN m."PREMAS" = '2' THEN 'นาง' 
-                         WHEN m."PREMAS" = '3' THEN 'น.ส.' 
-                         ELSE '' END,
-                    TRIM(COALESCE(m."FNMMAS", '')), ' ', TRIM(COALESCE(m."LNMMAS", ''))
-                ) AS name,
-                TRIM(COALESCE(m."AD1MAS", '')) AS address1,
-                TRIM(COALESCE(m."AD2MAS", '')) AS address2,
-                TRIM(COALESCE(m."PHNMAS", '')) AS tel,
-                TRIM(COALESCE(e."CDNECI", '')) AS tax_id,
-                COALESCE(TRIM(m."ETYMAS"), '1') AS customer_type
-            FROM iszdta."BIKMAS" m
-            LEFT JOIN iszdta."BIKECI" e ON e."EPNECI" = m."EPNMAS" AND (e."CDCECI" = '001' OR e."CDCECI" IS NULL)
-
-            UNION ALL
-
-            SELECT 
-                TRIM(c."CNOCM1") AS code,
-                TRIM(c."TNMCM1") AS name,
-                TRIM(COALESCE(c."TA1CM1", '')) AS address1,
-                TRIM(COALESCE(c."TA2CM1", '')) AS address2,
-                '' AS tel,
-                '' AS tax_id,
-                SUBSTRING(c."CNOCM1", 1, 1) AS customer_type
-            FROM iszdta."BIKCM1" c
-            WHERE c."CNOCM1" IS NOT NULL
-        )
-        SELECT * FROM all_cust sub
-        WHERE {where_cond}
-        ORDER BY sub.code ASC
-        LIMIT :limit
-    """)
-    rows = db.execute(sql, params).mappings().fetchall()
+    rows, _ = fetch_master_customers(
+        db,
+        search=search,
+        customer_group=customer_group,
+        limit=limit,
+        offset=0,
+        include_credit=False,
+    )
     return [
         {
-            "code": r["code"],
-            "name": r["name"].strip(),
+            "code": r["customer_code"],
+            "code_formatted": r["customer_code_formatted"],
+            "name": r["customer_name"],
             "address1": r["address1"],
             "address2": r["address2"],
             "tel": r["tel"],
             "tax_id": r["tax_id"],
-            "customer_type": r["customer_type"],
-            "customer_type_label": "บุคคลทั่วไป" if r["customer_type"] == "1" else "นิติบุคคล" if r["customer_type"] == "2" else "ทั่วไป",
+            "customer_type": r["customer_group"],
+            "customer_type_label": r["customer_group_label"],
         }
         for r in rows
     ]

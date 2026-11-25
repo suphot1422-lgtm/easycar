@@ -143,6 +143,39 @@ def _build_customer_name_map(db: Session) -> Dict[str, Dict[str, Any]]:
             "source": "BIKCM1",
         }
 
+    # บุคคลธรรมดาจาก BIKMAS (1 + 6-digit EPNMAS)
+    for r in db.execute(
+        text("""
+            SELECT
+                TRIM(COALESCE(NULLIF(TRIM(m."ETYMAS"), ''), '1')) || LPAD(CAST(CAST(m."EPNMAS" AS BIGINT) AS TEXT), 6, '0') AS cno,
+                TRIM(COALESCE(pe."TNMCDE", '')) AS prefix_th,
+                TRIM(COALESCE(m."FNMMAS", '')) AS fnm,
+                TRIM(COALESCE(m."LNMMAS", '')) AS lnm,
+                TRIM(COALESCE(NULLIF(TRIM(m."AD1MAS"), ''), m."RA1MAS", '')) AS ta1,
+                TRIM(COALESCE(NULLIF(TRIM(m."AD2MAS"), ''), m."RA2MAS", '')) AS ta2,
+                TRIM(COALESCE(NULLIF(TRIM(m."PHNMAS"), ''), m."RTLMAS", '')) AS tel,
+                COALESCE(NULLIF(TRIM(m."STSMAS"), ''), 'A') AS sts
+            FROM iszdta."BIKMAS" m
+            LEFT JOIN LATERAL (
+                SELECT p."TNMCDE" FROM iszdta."BIKCDE" p
+                WHERE TRIM(p."CIDCDE") = 'PE' AND TRIM(p."CNOCDE") = TRIM(m."PREMAS")
+                LIMIT 1
+            ) pe ON TRUE
+            WHERE m."EPNMAS" IS NOT NULL
+              AND COALESCE(NULLIF(TRIM(m."STSMAS"), ''), 'A') != 'I'
+        """)
+    ).mappings().all():
+        cno = r["cno"]
+        full_name = " ".join(p for p in (r["prefix_th"], r["fnm"], r["lnm"]) if p).strip() or cno
+        if cno not in info:
+            info[cno] = {
+                "customer_code": cno, "customer_name": full_name, "eng_name": "",
+                "address1": r["ta1"], "address2": r["ta2"], "customer_type": "01",
+                "detailer_code": "", "contact_person": r["tel"], "region": "",
+                "area": "", "sub_area": "", "amphur": "", "status": r["sts"] or "A",
+                "start_date": "", "source": "BIKMAS",
+            }
+
     for r in db.execute(
         text("""
             SELECT TRIM("CNOCMX") AS cno, TRIM(COALESCE("TNMCMX", '')) AS tnm,

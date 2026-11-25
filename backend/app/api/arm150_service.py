@@ -690,64 +690,36 @@ def get_arm150_options(db: Session, company_code: str = "99", branch_code: str =
 
 
 def lookup_arm150_parties(
-    db: Session, company_code: str = "99", customer_type: str = "2", q: Optional[str] = None, limit: int = 100
+    db: Session, company_code: str = "99", customer_type: str = "ALL", q: Optional[str] = None, limit: int = 300
 ) -> List[Dict[str, Any]]:
-    cmp = (company_code or "99").strip()[:2]
-    kw = f"%{(q or '').strip()}%"
-    if str(customer_type).strip() == "1":
-        rows = db.execute(
-            text("""
-                SELECT LPAD(CAST(m."EPNMAS" AS TEXT), 6, '0') AS emp6,
-                       '1' || LPAD(CAST(m."EPNMAS" AS TEXT), 6, '0') AS code,
-                       TRIM(COALESCE(p."TNMCDE", '') || COALESCE(m."FNMMAS", '') || ' ' || COALESCE(m."LNMMAS", '')) AS name,
-                       TRIM(COALESCE(m."RA1MAS", m."AD1MAS", '')) AS addr1,
-                       TRIM(COALESCE(m."RA2MAS", m."AD2MAS", '')) AS addr2,
-                       TRIM(COALESCE(m."DIVMAS", '')) AS department_code
-                FROM iszdta."BIKMAS" m
-                LEFT JOIN iszdta."BIKCDE" p ON TRIM(p."CIDCDE") = 'PE' AND TRIM(p."CNOCDE") = TRIM(m."PREMAS")
-                WHERE COALESCE(TRIM(m."STSMAS"), 'A') != 'I'
-                  AND (:has_q = 0 OR CAST(m."EPNMAS" AS TEXT) ILIKE :kw OR m."FNMMAS" ILIKE :kw OR m."LNMMAS" ILIKE :kw)
-                ORDER BY CASE WHEN TRIM(m."CMPMAS") = :cmp THEN 0 ELSE 1 END, m."EPNMAS"
-                LIMIT :lim
-            """),
-            {"has_q": 1 if (q or "").strip() else 0, "kw": kw, "cmp": cmp, "lim": max(1, min(300, limit))},
-        ).mappings().all()
-        return [{**dict(r), "customer_type": "1", "tax_id": "", "branch_label": "พนักงาน", "credit_days": 0} for r in rows]
+    from app.api.customer_master import fetch_master_customers
 
-    rows = db.execute(
-        text("""
-            SELECT TRIM(c."CNOCM1") AS code,
-                   TRIM(COALESCE(c."TNMCM1", '')) AS name,
-                   TRIM(COALESCE(c."TA1CM1", '')) AS addr1,
-                   TRIM(COALESCE(c."TA2CM1", '')) AS addr2,
-                   COALESCE(am3."CRTAM3", 30) AS credit_days,
-                   TRIM(COALESCE(am3."DTLAM3", '')) AS dtl,
-                   COALESCE(am3."CRLAM3", 0) AS crl,
-                   COALESCE(am3."BFIAM3", 0) AS bfi
-            FROM iszdta."BIKCM1" c
-            LEFT JOIN iszdta."BIKAM3" am3 ON TRIM(am3."CNOAM3") = TRIM(c."CNOCM1") AND TRIM(am3."ACCAM3") = '0000'
-            WHERE COALESCE(TRIM(c."STSCM1"), 'A') != 'I'
-              AND (:has_q = 0 OR c."CNOCM1" ILIKE :kw OR c."TNMCM1" ILIKE :kw OR c."ENMCM1" ILIKE :kw)
-            ORDER BY c."CNOCM1"
-            LIMIT :lim
-        """),
-        {"has_q": 1 if (q or "").strip() else 0, "kw": kw, "lim": max(1, min(300, limit))},
-    ).mappings().all()
-    out = []
-    for r in rows:
-        tax_id = f"{r['dtl']}{int(r['crl']):09d}" if r["dtl"] and int(r["crl"] or 0) > 0 else r["dtl"]
-        bfi_int = int(r["bfi"] or 0)
-        out.append({
-            "code": r["code"],
-            "customer_type": "2",
-            "name": r["name"] or r["code"],
-            "addr1": r["addr1"],
-            "addr2": r["addr2"],
-            "tax_id": tax_id,
-            "branch_label": f"สาขาที่ {bfi_int:05d}" if bfi_int > 0 else "สำนักงานใหญ่",
+    cg = str(customer_type or "ALL").strip().upper()
+    if cg not in ("1", "2", "ALL"):
+        cg = "ALL"
+    rows, _ = fetch_master_customers(
+        db,
+        search=q,
+        customer_group=cg,
+        company_code=company_code,
+        limit=max(1, min(500, limit)),
+        offset=0,
+        include_credit=True,
+    )
+    return [
+        {
+            "code": r["customer_code"],
+            "customer_type": r["customer_group"],
+            "name": r["customer_name"],
+            "addr1": r["address1"],
+            "addr2": r["address2"],
+            "tax_id": r["tax_id"],
+            "branch_label": r["customer_group_label"],
             "credit_days": int(r["credit_days"] or 0),
-        })
-    return out
+            "department_code": r["department_code"],
+        }
+        for r in rows
+    ]
 
 
 def lookup_arm150_products(

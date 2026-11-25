@@ -686,32 +686,34 @@ def get_apm110_vendor_info(
 @router.get("/apm110/customers")
 def search_apm110_customers(
     search: Optional[str] = Query(None),
-    limit: int = Query(50, ge=1, le=200),
+    customer_group: Optional[str] = Query("ALL"),
+    limit: int = Query(100, ge=1, le=500),
     db: Session = Depends(get_db),
 ):
     """
-    Search Customers for APM110 Customer Code field (BIKCM1)
+    Search Customers for APM110 Customer Code field (บุคคลธรรมดา = BIKMAS, นิติบุคคล = BIKCM1)
     """
-    where_cond = 'WHERE TRIM("CNOCM1") IS NOT NULL AND TRIM("CNOCM1") != \'\''
-    lim = int(limit) if str(type(limit)).find("Query") == -1 else 50
-    params: Dict[str, Any] = {"lim": lim}
+    from app.api.customer_master import fetch_master_customers
 
-    if isinstance(search, str) and search.strip():
-        s = f"%{search.strip()}%"
-        where_cond += ' AND (TRIM("CNOCM1") ILIKE :s OR TRIM("TNMCM1") ILIKE :s)'
-        params["s"] = s
-
-    sql = text(f"""
-        SELECT 
-            TRIM("CNOCM1") AS customer_code,
-            TRIM("TNMCM1") AS customer_name
-        FROM iszdta."BIKCM1"
-        {where_cond}
-        ORDER BY TRIM("CNOCM1") ASC
-        LIMIT :lim
-    """)
-    rows = db.execute(sql, params).mappings().fetchall()
-    return [dict(r) for r in rows]
+    lim = int(limit) if str(type(limit)).find("Query") == -1 else 100
+    rows, _ = fetch_master_customers(
+        db,
+        search=search if isinstance(search, str) else None,
+        customer_group=customer_group if isinstance(customer_group, str) else "ALL",
+        limit=lim,
+        offset=0,
+        include_credit=False,
+    )
+    return [
+        {
+            "customer_code": r["customer_code"],
+            "customer_code_formatted": r["customer_code_formatted"],
+            "customer_group": r["customer_group"],
+            "customer_group_label": r["customer_group_label"],
+            "customer_name": r["customer_name"],
+        }
+        for r in rows
+    ]
 
 
 @router.get("/apm110/products")

@@ -480,64 +480,32 @@ def get_billing_note_detail(
 @router.get("/customers/lookup")
 def lookup_customers_for_receipts(
     search: Optional[str] = Query(None, description="Search customer code or name"),
-    limit: int = Query(50, ge=1, le=200),
+    customer_group: Optional[str] = Query("ALL", description="ALL, 1 (บุคคลธรรมดา=BIKMAS), 2 (นิติบุคคล=BIKCM1)"),
+    limit: int = Query(100, ge=1, le=500),
     db: Session = Depends(get_db),
 ):
     """
-    Lookup customers from BIKCM1, BIKRT4, BIKSV1, and BIKAM1 for F4 Customer Prompt (SFLCNO)
+    Unified Customer Lookup for Receipts (ARM200C/210C/230C/240C):
+    - บุคคลธรรมดา: BIKMAS (1-xxxxxx)
+    - บริษัท / นิติบุคคล: BIKCM1 (2-xxxxxx)
     """
-    cond = ""
-    params: Dict[str, Any] = {"limit": limit}
-    if search and search.strip():
-        params["s"] = f"%{search.strip()}%"
-        cond = "WHERE (customer_code ILIKE :s OR customer_name ILIKE :s)"
+    from app.api.customer_master import fetch_master_customers
 
-    sql = text(f"""
-        SELECT customer_code, customer_name, address, credit_days
-        FROM (
-            SELECT 
-                TRIM("CNOCM1") AS customer_code,
-                TRIM("TNMCM1") AS customer_name,
-                TRIM(COALESCE("TA1CM1", '')) AS address,
-                30 AS credit_days
-            FROM iszdta."BIKCM1"
-            WHERE "CNOCM1" IS NOT NULL AND TRIM("CNOCM1") != ''
-            
-            UNION
-            
-            SELECT DISTINCT ON (TRIM("CNORT4"))
-                TRIM("CNORT4") AS customer_code,
-                TRIM("NARRT4") AS customer_name,
-                '' AS address,
-                30 AS credit_days
-            FROM iszdta."BIKRT4"
-            WHERE "CNORT4" IS NOT NULL AND TRIM("CNORT4") != '' 
-              AND "NARRT4" IS NOT NULL AND TRIM("NARRT4") != ''
-              AND TRIM("CNORT4") NOT IN (SELECT TRIM("CNOCM1") FROM iszdta."BIKCM1" WHERE "CNOCM1" IS NOT NULL)
-
-            UNION
-
-            SELECT DISTINCT ON (TRIM("CNOSV1"))
-                TRIM("CNOSV1") AS customer_code,
-                TRIM("TNMSV1") AS customer_name,
-                '' AS address,
-                30 AS credit_days
-            FROM iszdta."BIKSV1"
-            WHERE "CNOSV1" IS NOT NULL AND TRIM("CNOSV1") != '' 
-              AND "TNMSV1" IS NOT NULL AND TRIM("TNMSV1") != ''
-              AND TRIM("CNOSV1") NOT IN (SELECT TRIM("CNOCM1") FROM iszdta."BIKCM1" WHERE "CNOCM1" IS NOT NULL)
-        ) combined
-        {cond}
-        ORDER BY 
-            (CASE WHEN customer_code ~ '^[0-9]' THEN 2 ELSE 1 END),
-            customer_code ASC
-        LIMIT :limit
-    """)
-    rows = db.execute(sql, params).mappings().fetchall()
+    rows, total = fetch_master_customers(
+        db,
+        search=search,
+        customer_group=customer_group,
+        limit=limit,
+        offset=0,
+        include_credit=True,
+    )
     return {
         "items": [
             {
                 "customer_code": r["customer_code"],
+                "customer_code_formatted": r["customer_code_formatted"],
+                "customer_group": r["customer_group"],
+                "customer_group_label": r["customer_group_label"],
                 "customer_name": r["customer_name"],
                 "address": r["address"],
                 "credit_days": r["credit_days"],
@@ -545,6 +513,7 @@ def lookup_customers_for_receipts(
             for r in rows
         ],
         "count": len(rows),
+        "total": total,
     }
 
 

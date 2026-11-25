@@ -930,54 +930,37 @@ def sales_inquiry(
 @router.get("/lookup/customers")
 def lookup_sales_customers(
     search: Optional[str] = Query(None),
+    customer_group: Optional[str] = Query("ALL"),
     limit: int = Query(100, ge=1, le=500),
     db: Session = Depends(get_db),
 ):
-    """F4 Lookup for Customers with sales history in BIKSV1 / BIKCM1"""
-    conditions = ["s.\"AT1SV1\" > 0", "(s.\"CMPSV1\" = '99' OR s.\"CMPSV1\" IS NULL OR s.\"CMPSV1\" = '')"]
-    params: Dict[str, Any] = {"limit": limit}
+    """F4 Lookup for Customers (บุคคลธรรมดา = BIKMAS, นิติบุคคล = BIKCM1)"""
+    from app.api.customer_master import fetch_master_customers
 
-    if search:
-        s = f"%{search.strip()}%"
-        conditions.append("""
-            (TRIM(s."CNOSV1") ILIKE :s 
-             OR TRIM(c."TNMCM1") ILIKE :s 
-             OR TRIM(s."TNMSV1") ILIKE :s)
-        """)
-        params["s"] = s
-
-    where_clause = " AND ".join(conditions)
-
-    sql = text(f"""
-        SELECT 
-            TRIM(s."CNOSV1") AS customer_code,
-            COALESCE(TRIM(c."TNMCM1"), TRIM(s."TNMSV1"), 'ลูกค้าทั่วไป (' || TRIM(s."CNOSV1") || ')') AS customer_name,
-            COALESCE(TRIM(c."CTPCM1"), TRIM(s."CTPSV1"), '01') AS customer_type,
-            COALESCE(TRIM(c."CONCM1"), '-') AS contact_person,
-            COUNT(s."RNOSV1") AS total_deals,
-            COALESCE(SUM(s."AT1SV1"), 0) AS total_revenue
-        FROM iszdta."BIKSV1" s
-        LEFT JOIN iszdta."BIKCM1" c ON TRIM(s."CNOSV1") = TRIM(c."CNOCM1")
-        WHERE {where_clause}
-        GROUP BY s."CNOSV1", c."TNMCM1", s."TNMSV1", c."CTPCM1", s."CTPSV1", c."CONCM1"
-        ORDER BY total_revenue DESC, customer_code ASC
-        LIMIT :limit
-    """)
-    rows = db.execute(sql, params).mappings().fetchall()
-
+    rows, total = fetch_master_customers(
+        db,
+        search=search,
+        customer_group=customer_group,
+        limit=limit,
+        offset=0,
+        include_credit=False,
+    )
     return {
         "items": [
             {
                 "customer_code": r["customer_code"],
+                "customer_code_formatted": r["customer_code_formatted"],
+                "customer_group": r["customer_group"],
+                "customer_group_label": r["customer_group_label"],
                 "customer_name": r["customer_name"],
-                "customer_type": r["customer_type"],
-                "contact_person": r["contact_person"],
-                "total_deals": int(r["total_deals"]),
-                "total_revenue": float(r["total_revenue"]),
+                "customer_type": r["customer_group"],
+                "contact_person": r["tel"] or "-",
+                "total_deals": 0,
+                "total_revenue": 0.0,
             }
             for r in rows
         ],
-        "total": len(rows),
+        "total": total,
     }
 
 

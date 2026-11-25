@@ -330,6 +330,10 @@ def _get_arm110_customer_geo(db: Session, raw_cno: str) -> Dict[str, str]:
             "cps": (row["cps"] or "")[:4],
             "dtl": (row["dtl"] or "")[:4],
         }
+    from app.api.customer_master import resolve_master_customer
+    master = resolve_master_customer(db, raw_cno)
+    if master:
+        return master
     sv_row = db.execute(
         text("""
             SELECT TRIM("CNOSV1") AS cno, TRIM(COALESCE("TNMSV1", '')) AS tnm
@@ -2293,105 +2297,28 @@ def lookup_customers(
     search: Optional[str] = Query(None, description="Search customer by code or name"),
     company_code: Optional[str] = Query("99"),
     department_code: Optional[str] = Query(None),
-    customer_group: Optional[str] = Query("ALL", description="ALL, 1 (บุคคลธรรมดา), 2 (บริษัท/นิติบุคคล)"),
-    limit: int = Query(100, ge=1, le=500),
+    customer_group: Optional[str] = Query("ALL", description="ALL, 1 (บุคคลธรรมดา = BIKMAS), 2 (บริษัท/นิติบุคคล = BIKCM1)"),
+    limit: int = Query(500, ge=1, le=1000),
     db: Session = Depends(get_db),
 ):
     """
-    Lookup customers from BIKCM1 + BIKCMX + BIKSTY + BIKAM1/3/SV1 (both 1=บุคคลธรรมดา & 2=บริษัท/นิติบุคคล).
-    Resolves department-specific credit days from BIKAM3 (CMP+DEP -> '0000' -> fallback 30) per AS/400 HDR03.
+    Unified Customer Lookup (Single Source of Truth):
+    - กลุ่ม 1 (บุคคลธรรมดา): iszdta."BIKMAS"
+    - กลุ่ม 2 (บริษัท / นิติบุคคล): iszdta."BIKCM1"
     """
-    from app.api.arq110_service import _build_customer_name_map
+    from app.api.customer_master import fetch_master_customers
 
-    cmp_clean = (company_code or "99").strip()[:2]
-    dep_clean = (department_code or "62").strip()[:2]
-    acc_target = f"{cmp_clean}{dep_clean}"[:4]
-    cg_f = (customer_group or "ALL").strip().upper()
-
-    name_map = _build_customer_name_map(db)
-
-    # Extra metadata from BIKCM1 (salesman, currency, route, delivery_method)
-    cm1_extra: Dict[str, Dict[str, Any]] = {}
-    for r in db.execute(
-        text("""
-            SELECT
-                TRIM("CNOCM1") AS cno,
-                COALESCE(NULLIF(TRIM("DTLCM1"), ''), '1001') AS salesman_code,
-                COALESCE(NULLIF(TRIM("CURCM1"), ''), 'BHT') AS currency_code,
-                COALESCE(NULLIF(TRIM("SHPCM1"), ''), '01') AS route_code,
-                COALESCE(NULLIF(TRIM("SPRCM1"), ''), 'L') AS delivery_method
-            FROM iszdta."BIKCM1"
-            WHERE "CNOCM1" IS NOT NULL AND TRIM("CNOCM1") != ''
-              AND TRIM(COALESCE("STSCM1", 'A')) != 'I'
-        """)
-    ).mappings().all():
-        cm1_extra[r["cno"]] = dict(r)
-
-    # Credit days map from BIKAM3 (priority: acc_target > '0000' > max > 30)
-    credit_map: Dict[str, int] = {}
-    for r in db.execute(
-        text("""
-            SELECT
-                TRIM("CNOAM3") AS cno,
-                COALESCE(
-                    MAX(CASE WHEN TRIM("ACCAM3") = :acc_target AND "CRTAM3" > 0 THEN CAST("CRTAM3" AS INTEGER) END),
-                    MAX(CASE WHEN TRIM("ACCAM3") = '0000' AND "CRTAM3" > 0 THEN CAST("CRTAM3" AS INTEGER) END),
-                    MAX(CASE WHEN "CRTAM3" > 0 THEN CAST("CRTAM3" AS INTEGER) END),
-                    30
-                ) AS credit_days
-            FROM iszdta."BIKAM3"
-            WHERE "CNOAM3" IS NOT NULL AND TRIM("CNOAM3") != ''
-            GROUP BY TRIM("CNOAM3")
-        """),
-        {"acc_target": acc_target},
-    ).mappings().all():
-        crt = int(r["credit_days"] if r["credit_days"] is not None else 30)
-        credit_map[r["cno"]] = 30 if crt > 365 else crt
-
-    q = (search or "").strip().lower()
-    q_nodash = q.replace("-", "")
-
-    result = []
-    for cno in sorted(name_map.keys()):
-        meta = name_map[cno]
-        if (meta.get("status") or "A").upper() == "I":
-            continue
-        grp = "1" if cno.startswith("1") else ("2" if cno.startswith("2") else "")
-        if cg_f in ("1", "2") and grp != cg_f:
-            continue
-        cno_fmt = f"{cno[0]}-{cno[1:]}" if (len(cno) >= 2 and "-" not in cno) else cno
-        cname = meta.get("customer_name") or cno
-        eng_name = meta.get("eng_name") or ""
-        addr1 = meta.get("address1") or ""
-        addr2 = meta.get("address2") or ""
-        addr = f"{addr1} {addr2}".strip()
-        if q:
-            hay = f"{cno} {cno_fmt} {cname} {eng_name} {addr}".lower()
-            if q not in hay and q_nodash not in hay:
-                continue
-        ex = cm1_extra.get(cno, {})
-        crt = credit_map.get(cno, 30)
-        grp_label = "บุคคลธรรมดา" if grp == "1" else ("บริษัท / นิติบุคคล" if grp == "2" else "-")
-        result.append({
-            "customer_code": cno,
-            "customer_code_formatted": cno_fmt,
-            "customer_group": grp,
-            "customer_group_label": grp_label,
-            "customer_name": cname,
-            "eng_name": eng_name,
-            "address1": addr1,
-            "address2": addr2,
-            "address": addr,
-            "salesman_code": ex.get("salesman_code", "1001"),
-            "currency_code": ex.get("currency_code", "BHT"),
-            "route_code": ex.get("route_code", "01"),
-            "delivery_method": ex.get("delivery_method", "L"),
-            "credit_days": crt,
-            "payment_type": "S" if crt == 0 else "C",
-        })
-        if len(result) >= limit:
-            break
-    return result
+    rows, _ = fetch_master_customers(
+        db,
+        search=search,
+        customer_group=customer_group,
+        company_code=company_code,
+        department_code=department_code,
+        limit=limit,
+        offset=0,
+        include_credit=True,
+    )
+    return rows
 
 
 @router.get("/lookups/arm110-options")

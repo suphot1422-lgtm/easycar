@@ -1319,63 +1319,37 @@ def report_ar_summary_control(
 @router.get("/lookup/customers")
 def lookup_ar_customers(
     search: Optional[str] = Query(None, description="Search by code or Thai name"),
-    limit: int = Query(10, ge=1, le=100),
+    customer_group: Optional[str] = Query("ALL", description="ALL, 1 (บุคคลธรรมดา=BIKMAS), 2 (นิติบุคคล=BIKCM1)"),
+    limit: int = Query(50, ge=1, le=500),
     offset: int = Query(0, ge=0),
     db: Session = Depends(get_db),
 ):
     """
-    F4 Customer Lookup: Search customers from BIKCM1 + active debtors from BIKAM1
+    F4 Customer Lookup (Single Source of Truth):
+    - กลุ่ม 1 (บุคคลธรรมดา): BIKMAS
+    - กลุ่ม 2 (บริษัท / นิติบุคคล): BIKCM1
     """
-    conditions = ["1=1"]
-    params: Dict[str, Any] = {"limit": limit, "offset": offset}
+    from app.api.customer_master import fetch_master_customers
 
-    if search and isinstance(search, str):
-        s = f"%{search.strip()}%"
-        conditions.append('(TRIM(cust_codes.code) ILIKE :s OR c."TNMCM1" ILIKE :s OR c."ENMCM1" ILIKE :s)')
-        params["s"] = s
-
-    where_clause = " AND ".join(conditions)
-
-    sql_count = text(f"""
-        SELECT COUNT(*) FROM (
-            SELECT "CNOCM1" AS code FROM iszdta."BIKCM1"
-            UNION
-            SELECT "CNOAM1" AS code FROM iszdta."BIKAM1" WHERE "CNOAM1" IS NOT NULL AND TRIM("CNOAM1") != ''
-        ) cust_codes
-        LEFT JOIN iszdta."BIKCM1" c ON TRIM(cust_codes.code) = TRIM(c."CNOCM1")
-        WHERE {where_clause}
-    """)
-    total = db.execute(sql_count, params).scalar() or 0
-
-    sql = text(f"""
-        SELECT 
-            TRIM(cust_codes.code) AS customer_code,
-            COALESCE(TRIM(c."TNMCM1"), 'ลูกค้าทั่วไป (' || TRIM(cust_codes.code) || ')') AS customer_name,
-            COALESCE(TRIM(c."ENMCM1"), '') AS customer_eng_name,
-            COALESCE(TRIM(c."CTPCM1"), '01') AS customer_type,
-            COALESCE(TRIM(c."STSCM1"), 'A') AS status
-        FROM (
-            SELECT "CNOCM1" AS code FROM iszdta."BIKCM1"
-            UNION
-            SELECT "CNOAM1" AS code FROM iszdta."BIKAM1" WHERE "CNOAM1" IS NOT NULL AND TRIM("CNOAM1") != ''
-        ) cust_codes
-        LEFT JOIN iszdta."BIKCM1" c ON TRIM(cust_codes.code) = TRIM(c."CNOCM1")
-        WHERE {where_clause}
-        ORDER BY 
-            (CASE WHEN TRIM(cust_codes.code) ~ '^[0-9]' THEN 2 ELSE 1 END),
-            TRIM(cust_codes.code) ASC
-        LIMIT :limit OFFSET :offset
-    """)
-    rows = db.execute(sql, params).mappings().fetchall()
-
+    rows, total = fetch_master_customers(
+        db,
+        search=search,
+        customer_group=customer_group,
+        limit=limit,
+        offset=offset,
+        include_credit=False,
+    )
     return {
         "items": [
             {
                 "customer_code": r["customer_code"],
+                "customer_code_formatted": r["customer_code_formatted"],
+                "customer_group": r["customer_group"],
+                "customer_group_label": r["customer_group_label"],
                 "customer_name": r["customer_name"],
-                "customer_eng_name": r["customer_eng_name"],
-                "customer_type": r["customer_type"],
-                "status": "ปกติ" if r["status"] == "A" else "ยกเลิก",
+                "customer_eng_name": r["eng_name"],
+                "customer_type": r["customer_group"],
+                "status": "ปกติ",
             }
             for r in rows
         ],

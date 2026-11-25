@@ -126,46 +126,34 @@ class RedPlateChequeCancelClearRequest(BaseModel):
 @router.get("/lookup/customers")
 def lookup_customers(
     search: Optional[str] = Query(None),
-    limit: int = Query(50, ge=1, le=200),
+    customer_group: Optional[str] = Query("ALL"),
+    limit: int = Query(50, ge=1, le=500),
     offset: int = Query(0, ge=0),
     db: Session = Depends(get_db),
 ):
     """
-    Prompt F4 Lookup: ค้นหารหัสลูกค้าและชื่อลูกค้า (BIKCM1)
+    Prompt F4 Lookup: ค้นหารหัสลูกค้าและชื่อลูกค้า (บุคคลธรรมดา = BIKMAS, นิติบุคคล = BIKCM1)
     """
-    conditions = ["1=1"]
-    params: Dict[str, Any] = {"limit": limit, "offset": offset}
-    if search and isinstance(search, str) and search.strip():
-        s = f"%{search.strip()}%"
-        conditions.append('(TRIM(c."CNOCM1") ILIKE :s OR TRIM(c."TNMCM1") ILIKE :s OR TRIM(c."TA1CM1") ILIKE :s)')
-        params["s"] = s
-    where_clause = " AND ".join(conditions)
+    from app.api.customer_master import fetch_master_customers
 
-    sql = text(f"""
-        SELECT 
-            TRIM(c."CNOCM1") as customer_code,
-            TRIM(COALESCE(c."TNMCM1", '')) as customer_name,
-            TRIM(COALESCE(c."TA1CM1", '')) as address_line1,
-            TRIM(COALESCE(c."TA2CM1", '')) as address_line2,
-            TRIM(COALESCE(c."STSCM1", 'A')) as status
-        FROM iszdta."BIKCM1" c
-        WHERE {where_clause}
-        ORDER BY 
-            (CASE WHEN TRIM(c."CNOCM1") ~ '^[0-9]' THEN 2 ELSE 1 END),
-            TRIM(c."CNOCM1") ASC
-        LIMIT :limit OFFSET :offset
-    """)
-    rows = db.execute(sql, params).mappings().fetchall()
-
-    sql_count = text(f'SELECT COUNT(*) FROM iszdta."BIKCM1" c WHERE {where_clause}')
-    total = db.execute(sql_count, params).scalar() or 0
+    rows, total = fetch_master_customers(
+        db,
+        search=search,
+        customer_group=customer_group,
+        limit=limit,
+        offset=offset,
+        include_credit=False,
+    )
     return {
         "items": [
             {
                 "customer_code": r["customer_code"],
+                "customer_code_formatted": r["customer_code_formatted"],
+                "customer_group": r["customer_group"],
+                "customer_group_label": r["customer_group_label"],
                 "customer_name": r["customer_name"],
-                "address": f"{r['address_line1']} {r['address_line2']}".strip(),
-                "status": "ปกติ (Active)" if r["status"] == "A" else "ยกเลิก (Inactive)",
+                "address": r["address"],
+                "status": "ปกติ",
             }
             for r in rows
         ],

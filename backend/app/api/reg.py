@@ -138,44 +138,36 @@ def get_registration_kpis(
 @router.get("/lookups/customers")
 def lookup_registration_customers(
     q: Optional[str] = Query(None),
-    limit: int = Query(25, ge=1, le=100),
+    customer_group: Optional[str] = Query("ALL"),
+    limit: int = Query(50, ge=1, le=500),
     db: Session = Depends(get_db),
 ):
     """
-    F4 Lookup: ทะเบียนลูกค้า/ผู้ครอบครอง (BIKCM1)
+    F4 Lookup: ทะเบียนลูกค้า/ผู้ครอบครอง (บุคคลธรรมดา = BIKMAS, นิติบุคคล = BIKCM1)
     """
-    conditions = ["1=1"]
-    params: Dict[str, Any] = {"limit": limit}
-    if q and q.strip():
-        s = f"%{q.strip()}%"
-        conditions.append('("CNOCM1" ILIKE :s OR "TNMCM1" ILIKE :s OR "ENMCM1" ILIKE :s)')
-        params["s"] = s
+    from app.api.customer_master import fetch_master_customers
 
-    where_clause = " AND ".join(conditions)
-    sql = text(f"""
-        SELECT 
-            TRIM("CNOCM1") as customer_code,
-            TRIM("TNMCM1") as customer_name,
-            TRIM(COALESCE("ENMCM1", '')) as customer_eng_name,
-            TRIM(COALESCE("STSCM1", 'A')) as status
-        FROM iszdta."BIKCM1"
-        WHERE {where_clause}
-        ORDER BY (CASE WHEN TRIM("CNOCM1") ~ '^[0-9]' THEN 2 ELSE 1 END), "CNOCM1" ASC
-        LIMIT :limit
-    """)
-    rows = db.execute(sql, params).mappings().fetchall()
-    items = []
-    for r in rows:
-        code = r["customer_code"]
-        cust_type = "บุคคลธรรมดา" if code.startswith("1") else ("นิติบุคคล" if code.startswith("2") else "ทั่วไป")
-        items.append({
-            "customer_code": code,
+    rows, total = fetch_master_customers(
+        db,
+        search=q,
+        customer_group=customer_group,
+        limit=limit,
+        offset=0,
+        include_credit=False,
+    )
+    items = [
+        {
+            "customer_code": r["customer_code"],
+            "customer_code_formatted": r["customer_code_formatted"],
             "customer_name": r["customer_name"],
-            "customer_eng_name": r["customer_eng_name"],
-            "customer_type": cust_type,
-            "status": "ใช้งาน" if r["status"] == "A" else "ยกเลิก",
-        })
-    return {"items": items, "total": len(items)}
+            "customer_eng_name": r["eng_name"],
+            "customer_type": r["customer_group_label"],
+            "customer_group": r["customer_group"],
+            "status": "ใช้งาน",
+        }
+        for r in rows
+    ]
+    return {"items": items, "total": total}
 
 
 @router.get("/lookups/chassis")

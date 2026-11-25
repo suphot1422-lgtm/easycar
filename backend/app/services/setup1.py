@@ -434,40 +434,18 @@ def lookup_chassis(db: Session, search: str | None = None, limit: int = 50) -> l
 
 
 def lookup_customers(db: Session, search: str | None = None, limit: int = 30) -> list[dict]:
-    """Fast autocomplete search for customers from BIKCM1 (Customer No + Customer Name) with relevance priority."""
-    query_sql = '''
-        SELECT TRIM("CNOCM1") AS code, TRIM(COALESCE("TNMCM1", '')) AS name
-        FROM iszdta."BIKCM1"
-    '''
-    params: dict = {}
-    if search and search.strip():
-        s = search.strip()
-        query_sql += '''
-            WHERE "CNOCM1" ILIKE :s OR "TNMCM1" ILIKE :s
-            ORDER BY 
-                (CASE 
-                    WHEN UPPER(TRIM("CNOCM1")) = UPPER(:exact) THEN 1
-                    WHEN UPPER(TRIM("CNOCM1")) LIKE UPPER(:prefix) THEN 2
-                    WHEN UPPER(TRIM("CNOCM1")) LIKE UPPER(:s) THEN 3
-                    WHEN UPPER(TRIM(COALESCE("TNMCM1", ''))) LIKE UPPER(:prefix) THEN 4
-                    ELSE 5
-                END),
-                (CASE WHEN TRIM("CNOCM1") ~ '^[0-9]' THEN 2 ELSE 1 END),
-                (CASE WHEN TRIM("CNOCM1") ~ '^[0-9]+$' THEN LPAD(TRIM("CNOCM1"), 20, '0') ELSE TRIM("CNOCM1") END) ASC
-        '''
-        params["s"] = f"%{s}%"
-        params["exact"] = s
-        params["prefix"] = f"{s}%"
-    else:
-        query_sql += '''
-            ORDER BY (CASE WHEN TRIM("CNOCM1") ~ '^[0-9]' THEN 2 ELSE 1 END),
-                     (CASE WHEN TRIM("CNOCM1") ~ '^[0-9]+$' THEN LPAD(TRIM("CNOCM1"), 20, '0') ELSE TRIM("CNOCM1") END) ASC
-        '''
+    """Autocomplete search for customers from BIKMAS (บุคคลธรรมดา 1-xxxxxx) + BIKCM1 (นิติบุคคล 2-xxxxxx)."""
+    from app.api.customer_master import fetch_master_customers
 
-    query_sql += ' LIMIT :limit'
-    params["limit"] = limit
-    rows = db.execute(text(query_sql), params).fetchall()
-    return [{"code": r[0], "name": r[1]} for r in rows]
+    rows, _ = fetch_master_customers(
+        db,
+        search=search,
+        customer_group="ALL",
+        limit=limit,
+        offset=0,
+        include_credit=False,
+    )
+    return [{"code": r["customer_code"], "name": r["customer_name"]} for r in rows]
 
 
 def lookup_vendors(db: Session, search: str | None = None, limit: int = 30) -> list[dict]:

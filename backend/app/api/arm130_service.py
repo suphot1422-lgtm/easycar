@@ -568,14 +568,11 @@ def _write_arm130_records(
     # Ship Date (SDT#4) — CHK04 L1598-1608
     sdt_ymd = _parse_strict_dmy_to_ymd(req.ship_date or _fmt_date(idt_ymd), "วันที่จัดส่งสินค้า")
 
-    # Ship To Customer (SHP#4) — CHK04 L1560-1570
+    # Ship To Customer (SHP#4) — CHK04 L1560-1570 (ตรวจทั้ง BIKCM1 และ BIKMAS)
     shp_cno = (getattr(req, "ship_to_customer", None) or req.ref_customer_code or cno).replace("-", "").strip()[:7] or cno
     if shp_cno != cno:
-        shp_ok = db.execute(
-            text('SELECT COUNT(*) FROM iszdta."BIKCM1" WHERE TRIM("CNOCM1") = :cno'),
-            {"cno": shp_cno},
-        ).scalar() or 0
-        if shp_ok == 0:
+        from app.api.customer_master import resolve_master_customer
+        if not resolve_master_customer(db, shp_cno):
             raise HTTPException(status_code=400, detail=f"ไม่พบรหัสลูกค้าสถานที่จัดส่ง {shp_cno} ในระบบ")
 
     sfr_code = (getattr(req, "ship_from", None) or "").strip()[:7]
