@@ -1,7 +1,7 @@
 "use client"
 
 import React, { useEffect, useMemo, useState } from "react"
-import { AlertCircle, AlertTriangle, Check, Search } from "lucide-react"
+import { AlertCircle, AlertTriangle, Check, Search, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import {
@@ -66,8 +66,8 @@ const LOOKUP_TITLES: Record<Arm150LookupKind, string> = {
   COMPANY: "ค้นหารหัสบริษัท",
   BRANCH: "ค้นหารหัสสาขา",
   FILTER_DEPARTMENT: "ค้นหารหัสแผนก",
-  CUSTOMER: "ค้นหารหัสลูกหนี้ / พนักงาน",
-  REFER_CUSTOMER: "ค้นหารหัสลูกค้าอ้างอิงออกใบกำกับภาษี",
+  CUSTOMER: "ค้นหาและเลือกรหัสลูกค้า",
+  REFER_CUSTOMER: "ค้นหาและเลือกรหัสลูกค้าอ้างอิงออกใบกำกับภาษี",
   SALESMAN: "ค้นหารหัสพนักงานขาย",
   DEPARTMENT: "ค้นหารหัสแผนก",
   WAREHOUSE: "ค้นหารหัสคลังสินค้า",
@@ -114,6 +114,7 @@ export function Arm150LookupModal(props: Arm150LookupModalProps) {
   } = props
 
   const [kw, setKw] = useState("")
+  const [customerGroupFilter, setCustomerGroupFilter] = useState<"ALL" | "1" | "2">("ALL")
   const [searching, setSearching] = useState(false)
   const [liveParties, setLiveParties] = useState<PartyLookupItem[] | null>(null)
   const [liveProducts, setLiveProducts] = useState<ProductLookupItem[] | null>(null)
@@ -126,6 +127,7 @@ export function Arm150LookupModal(props: Arm150LookupModalProps) {
   useEffect(() => {
     if (!open) {
       setKw("")
+      setCustomerGroupFilter("ALL")
       setLiveParties(null)
       setLiveProducts(null)
       setLiveChassis(null)
@@ -155,9 +157,23 @@ export function Arm150LookupModal(props: Arm150LookupModalProps) {
       setSearching(true)
       try {
         if (kind === "CUSTOMER" || kind === "REFER_CUSTOMER") {
-          const ctype = kind === "REFER_CUSTOMER" ? "2" : customerType
-          const res = await fetch(`${apiPrefix}/lookups/parties?company_code=${encodeURIComponent(companyCode)}&customer_type=${encodeURIComponent(ctype)}&q=${encodeURIComponent(qStr)}&limit=120`)
-          if (res.ok) setLiveParties((await res.json()).records || [])
+          const res = await fetch(`/api/v1/general-sales/lookups/customers?limit=500`)
+          if (res.ok) {
+            const raw = await res.json()
+            const arr = Array.isArray(raw) ? raw : raw.records || raw.items || []
+            const mapped: PartyLookupItem[] = arr.map((c: Record<string, unknown>) => ({
+              code: String(c.customer_code || "").trim(),
+              customer_type: String(c.customer_group || (String(c.customer_code || "").startsWith("1") ? "1" : "2")),
+              name: String(c.customer_name || "").trim(),
+              addr1: String(c.address1 || "").trim(),
+              addr2: String(c.address2 || "").trim(),
+              tax_id: String(c.tax_id || "").trim(),
+              branch_label: String(c.customer_group_label || (String(c.customer_code || "").startsWith("1") ? "บุคคลธรรมดา" : "บริษัท / นิติบุคคล")),
+              credit_days: Number(c.credit_days ?? 30),
+              department_code: String(c.department_code || ""),
+            }))
+            setLiveParties(mapped)
+          }
         } else if (kind === "PRODUCT_CODE" || kind === "PRODUCT_NAME") {
           const sb = kind === "PRODUCT_NAME" ? "name" : "code"
           const res = await fetch(`${apiPrefix}/lookups/products?company_code=${encodeURIComponent(companyCode)}&warehouse_code=${encodeURIComponent(warehouseCode)}&search_by=${sb}&q=${encodeURIComponent(qStr)}&limit=120`)
@@ -214,7 +230,21 @@ export function Arm150LookupModal(props: Arm150LookupModalProps) {
 
   if (!kind) return null
 
+  const isCustomerKind = kind === "CUSTOMER" || kind === "REFER_CUSTOMER"
   const activeParties = liveParties ?? (kind === "REFER_CUSTOMER" ? referParties : parties)
+  const filteredCustomers = activeParties.filter((p) => {
+    const grp = p.code.startsWith("1") ? "1" : p.code.startsWith("2") ? "2" : p.customer_type || ""
+    if (customerGroupFilter !== "ALL" && grp !== customerGroupFilter) return false
+    if (!q) return true
+    const cleanQ = q.replace(/-/g, "")
+    return (
+      p.code.toLowerCase().includes(cleanQ) ||
+      p.name.toLowerCase().includes(q)
+    )
+  })
+  const formatCustHyphen = (code: string) =>
+    code.length >= 2 && !code.includes("-") ? `${code[0]}-${code.slice(1)}` : code
+
   const activeInvoices = liveInvoices ?? refInvoices
   const activeDocs = liveDocs ?? documents
   const optionSource =
@@ -232,74 +262,145 @@ export function Arm150LookupModal(props: Arm150LookupModalProps) {
 
   return (
     <Dialog open={open} onOpenChange={(v) => !v && onClose()}>
-      <DialogContent showClose={false} className="max-w-3xl p-4">
-        <DialogHeader>
-          <DialogTitle className="text-sm font-bold text-slate-900 dark:text-slate-100">
-            {LOOKUP_TITLES[kind]}
-          </DialogTitle>
-        </DialogHeader>
-
-        <div className="flex items-center gap-2">
-          <div className="relative flex-1">
-            <Search className="w-4 h-4 text-slate-400 absolute left-2.5 top-2" />
-            <Input
-              value={kw}
-              autoFocus
-              onChange={(e) => setKw(e.target.value)}
-              className="h-8 pl-8 text-xs"
-            />
+      <DialogContent showClose={false} className={isCustomerKind ? "sm:max-w-3xl p-0 overflow-hidden" : "max-w-3xl p-4"}>
+        {isCustomerKind ? (
+          <div className="flex items-center justify-between px-4 py-2.5 bg-slate-900 text-white">
+            <span className="text-sm font-bold">{LOOKUP_TITLES[kind]}</span>
+            <button type="button" onClick={onClose} className="p-1 rounded hover:bg-slate-800 text-slate-300 hover:text-white">
+              <X className="w-4 h-4" />
+            </button>
           </div>
-          <Button type="button" variant="outline" size="sm" onClick={() => setKw("")} className="h-8 text-xs">
-            ล้างคำค้น
-          </Button>
-          {searching && <span className="text-[11px] text-slate-500 shrink-0">กำลังค้นหา...</span>}
-        </div>
+        ) : (
+          <DialogHeader>
+            <DialogTitle className="text-sm font-bold text-slate-900 dark:text-slate-100">
+              {LOOKUP_TITLES[kind]}
+            </DialogTitle>
+          </DialogHeader>
+        )}
 
-        <div className="max-h-[380px] overflow-y-auto rounded border border-slate-200 dark:border-slate-800">
-          {(kind === "CUSTOMER" || kind === "REFER_CUSTOMER") && (
-            <Table>
-              <TableHeader className="bg-slate-50 dark:bg-slate-800/80 sticky top-0">
-                <TableRow>
-                  <TableHead className="w-28 text-xs font-bold">รหัส</TableHead>
-                  <TableHead className="text-xs font-bold">ชื่อลูกหนี้ / พนักงาน</TableHead>
-                  <TableHead className="w-36 text-xs font-bold">สาขา / ประเภท</TableHead>
-                  <TableHead className="w-20 text-center text-xs font-bold">เลือก</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {activeParties
-                  .filter((p) => !q || p.code.toLowerCase().includes(q) || p.name.toLowerCase().includes(q))
-                  .slice(0, 120)
-                  .map((p) => (
-                    <TableRow
-                      key={p.code}
-                      onDoubleClick={() => {
-                        onSelectParty(p, kind === "REFER_CUSTOMER")
-                        onClose()
-                      }}
-                      className="cursor-pointer hover:bg-rose-50/50"
-                    >
-                      <TableCell className="text-xs font-mono font-bold">{p.code}</TableCell>
-                      <TableCell className="text-xs">{p.name}</TableCell>
-                      <TableCell className="text-xs text-slate-500">{p.branch_label}</TableCell>
-                      <TableCell className="text-center">
-                        <Button
-                          type="button"
-                          size="sm"
+        <div className={isCustomerKind ? "p-3.5 space-y-2.5" : "space-y-2.5"}>
+          {isCustomerKind && (
+            <div className="flex flex-wrap items-center gap-1.5 text-xs">
+              <span className="text-slate-500 font-medium mr-1">ประเภทลูกค้า:</span>
+              {([
+                { k: "ALL", label: "ทั้งหมด" },
+                { k: "1", label: "1 — บุคคลธรรมดา" },
+                { k: "2", label: "2 — บริษัท / นิติบุคคล" },
+              ] as const).map((g) => (
+                <button
+                  key={g.k}
+                  type="button"
+                  onClick={() => setCustomerGroupFilter(g.k)}
+                  className={`px-2.5 py-1 rounded text-xs font-semibold border transition-colors ${
+                    customerGroupFilter === g.k
+                      ? "bg-emerald-600 text-white border-emerald-600"
+                      : "bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-300 dark:border-slate-700 hover:bg-slate-50"
+                  }`}
+                >
+                  {g.label}
+                </button>
+              ))}
+            </div>
+          )}
+
+          <div className="flex items-center gap-2">
+            <div className="relative flex-1">
+              <Search className="w-4 h-4 text-slate-400 absolute left-2.5 top-2" />
+              <Input
+                value={kw}
+                autoFocus
+                onChange={(e) => setKw(e.target.value)}
+                className="h-8 pl-8 text-xs border-emerald-400 focus-visible:ring-emerald-500"
+              />
+            </div>
+            {isCustomerKind ? (
+              <span className="text-xs font-medium text-slate-500 shrink-0">
+                {searching ? "กำลังโหลด..." : `${filteredCustomers.length} รายการ`}
+              </span>
+            ) : (
+              <>
+                <Button type="button" variant="outline" size="sm" onClick={() => setKw("")} className="h-8 text-xs">
+                  ล้างคำค้น
+                </Button>
+                {searching && <span className="text-[11px] text-slate-500 shrink-0">กำลังค้นหา...</span>}
+              </>
+            )}
+          </div>
+
+          <div className="max-h-[380px] overflow-y-auto rounded border border-slate-200 dark:border-slate-800">
+            {isCustomerKind && (
+              <Table>
+                <TableHeader className="bg-slate-50 dark:bg-slate-800/80 sticky top-0">
+                  <TableRow className="h-8">
+                    <TableHead className="h-8 py-1 px-2.5 text-[11px] w-28 font-semibold">รหัสลูกค้า</TableHead>
+                    <TableHead className="h-8 py-1 px-2.5 text-[11px] font-semibold">ชื่อลูกค้า</TableHead>
+                    <TableHead className="h-8 py-1 px-2.5 text-[11px] w-36 font-semibold">ประเภท</TableHead>
+                    <TableHead className="h-8 py-1 px-2.5 text-[11px] w-20 text-right font-semibold">เครดิต</TableHead>
+                    <TableHead className="h-8 py-1 px-2.5 text-[11px] w-16 text-center font-semibold">เลือก</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {filteredCustomers.length === 0 ? (
+                    <TableRow>
+                      <TableCell colSpan={5} className="text-center py-8 text-xs text-muted-foreground">
+                        ไม่พบรายชื่อลูกค้าที่ค้นหา
+                      </TableCell>
+                    </TableRow>
+                  ) : (
+                    filteredCustomers.slice(0, 200).map((p) => {
+                      const grp = p.code.startsWith("1") ? "1" : p.code.startsWith("2") ? "2" : ""
+                      const grpLabel = grp === "1" ? "บุคคลธรรมดา" : grp === "2" ? "บริษัท / นิติบุคคล" : p.branch_label || "-"
+                      return (
+                        <TableRow
+                          key={p.code}
                           onClick={() => {
                             onSelectParty(p, kind === "REFER_CUSTOMER")
                             onClose()
                           }}
-                          className="h-6 px-2 text-[11px] bg-rose-600 hover:bg-rose-700 text-white"
+                          className="h-8 border-b hover:bg-slate-50 dark:hover:bg-slate-800/60 cursor-pointer"
                         >
-                          <Check className="w-3 h-3 mr-0.5" /> เลือก
-                        </Button>
-                      </TableCell>
-                    </TableRow>
-                  ))}
-              </TableBody>
-            </Table>
-          )}
+                          <TableCell className="h-8 py-1 px-2.5 text-xs font-mono font-bold text-blue-700 dark:text-blue-400">
+                            {formatCustHyphen(p.code)}
+                          </TableCell>
+                          <TableCell className="h-8 py-1 px-2.5 text-xs font-medium text-slate-900 dark:text-slate-100">
+                            {p.name}
+                          </TableCell>
+                          <TableCell className="h-8 py-1 px-2.5">
+                            <span
+                              className={`inline-flex items-center px-2 py-0.5 rounded text-[10px] font-semibold ${
+                                grp === "2"
+                                  ? "bg-amber-50 text-amber-800 border border-amber-200"
+                                  : grp === "1"
+                                    ? "bg-sky-50 text-sky-800 border border-sky-200"
+                                    : "text-slate-500"
+                              }`}
+                            >
+                              {grpLabel}
+                            </span>
+                          </TableCell>
+                          <TableCell className="h-8 py-1 px-2.5 text-right text-xs font-mono text-slate-700">
+                            {p.credit_days ?? 0} วัน
+                          </TableCell>
+                          <TableCell className="h-8 py-1 px-2.5 text-center">
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation()
+                                onSelectParty(p, kind === "REFER_CUSTOMER")
+                                onClose()
+                              }}
+                              className="h-6 px-2.5 rounded bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-semibold cursor-pointer"
+                            >
+                              เลือก
+                            </button>
+                          </TableCell>
+                        </TableRow>
+                      )
+                    })
+                  )}
+                </TableBody>
+              </Table>
+            )}
 
           {(kind === "COMPANY" ||
             kind === "BRANCH" ||
@@ -309,47 +410,47 @@ export function Arm150LookupModal(props: Arm150LookupModalProps) {
             kind === "WAREHOUSE" ||
             kind === "COLOR_CODE" ||
             kind === "COLOR_NAME") && (
-            <Table>
-              <TableHeader className="bg-slate-50 dark:bg-slate-800/80 sticky top-0">
-                <TableRow>
-                  <TableHead className="w-28 text-xs font-bold">รหัส</TableHead>
-                  <TableHead className="text-xs font-bold">คำอธิบาย</TableHead>
-                  <TableHead className="w-20 text-center text-xs font-bold">เลือก</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {optionSource
-                  .filter((o) => !q || o.code.toLowerCase().includes(q) || o.name.toLowerCase().includes(q))
-                  .slice(0, 150)
-                  .map((o) => (
-                    <TableRow
-                      key={o.code}
-                      onDoubleClick={() => {
-                        onSelectOption(kind, o)
-                        onClose()
-                      }}
-                      className="cursor-pointer hover:bg-rose-50/50"
-                    >
-                      <TableCell className="text-xs font-mono font-bold">{o.code}</TableCell>
-                      <TableCell className="text-xs">{o.name}</TableCell>
-                      <TableCell className="text-center">
-                        <Button
-                          type="button"
-                          size="sm"
-                          onClick={() => {
-                            onSelectOption(kind, o)
-                            onClose()
-                          }}
-                          className="h-6 px-2 text-[11px] bg-rose-600 hover:bg-rose-700 text-white"
-                        >
-                          เลือก
-                        </Button>
-                      </TableCell>
-                    </TableRow>
-                  ))}
-              </TableBody>
-            </Table>
-          )}
+              <Table>
+                <TableHeader className="bg-slate-50 dark:bg-slate-800/80 sticky top-0">
+                  <TableRow>
+                    <TableHead className="w-28 text-xs font-bold">รหัส</TableHead>
+                    <TableHead className="text-xs font-bold">คำอธิบาย</TableHead>
+                    <TableHead className="w-20 text-center text-xs font-bold">เลือก</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {optionSource
+                    .filter((o) => !q || o.code.toLowerCase().includes(q) || o.name.toLowerCase().includes(q))
+                    .slice(0, 150)
+                    .map((o) => (
+                      <TableRow
+                        key={o.code}
+                        onDoubleClick={() => {
+                          onSelectOption(kind, o)
+                          onClose()
+                        }}
+                        className="cursor-pointer hover:bg-rose-50/50"
+                      >
+                        <TableCell className="text-xs font-mono font-bold">{o.code}</TableCell>
+                        <TableCell className="text-xs">{o.name}</TableCell>
+                        <TableCell className="text-center">
+                          <Button
+                            type="button"
+                            size="sm"
+                            onClick={() => {
+                              onSelectOption(kind, o)
+                              onClose()
+                            }}
+                            className="h-6 px-2 text-[11px] bg-rose-600 hover:bg-rose-700 text-white"
+                          >
+                            เลือก
+                          </Button>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                </TableBody>
+              </Table>
+            )}
 
           {(kind === "PRODUCT_CODE" || kind === "PRODUCT_NAME") && (
             <Table>
@@ -568,10 +669,14 @@ export function Arm150LookupModal(props: Arm150LookupModalProps) {
             </Table>
           )}
         </div>
+        </div>
 
-        <DialogFooter>
+        <DialogFooter className={isCustomerKind ? "px-4 py-2.5 border-t border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/60 flex items-center justify-between sm:justify-between" : undefined}>
+          {isCustomerKind && (
+            <span className="text-[11px] text-slate-500">คลิกที่แถวรายการเพื่อเลือกข้อมูลเข้าสู่แบบฟอร์ม</span>
+          )}
           <Button type="button" variant="outline" size="sm" onClick={onClose} className="h-8 text-xs font-bold">
-            ปิดหน้าต่าง
+            {isCustomerKind ? "ปิดหน้าต่าง (F12)" : "ปิดหน้าต่าง"}
           </Button>
         </DialogFooter>
       </DialogContent>

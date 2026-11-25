@@ -424,51 +424,28 @@ export function Arm150DetailTabs(props: Arm150DetailTabsProps) {
             </Table>
           </div>
 
-          {/* กล่องสรุปยอดมูลค่าตามใบกำกับเดิม มูลค่าที่ถูกต้อง ผลต่าง และภาษีมูลค่าเพิ่ม */}
-          <div className="grid grid-cols-1 md:grid-cols-12 gap-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/40 p-3">
-            <div className="md:col-span-6 flex flex-col justify-between">
-              <div className="text-xs text-slate-500">จำนวนเงินรวมทั้งสิ้น (ตัวอักษร)</div>
-              <div className="mt-1 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 px-3 py-2 text-xs font-bold text-slate-800 dark:text-slate-100">
+          {/* แถบสรุปยอดแบบ Compact 1 บรรทัดเหมือน ARM140C */}
+          <div className="rounded-md border bg-card px-4 py-2 shadow-xs flex flex-wrap items-center justify-between gap-4 text-xs">
+            <div className="font-semibold text-slate-700 dark:text-slate-300">
+              จำนวนเงินตัวอักษร:{" "}
+              <span className="text-blue-700 dark:text-blue-400">
                 {totalAmount > 0 ? `(${thaiBahtText(totalAmount)})` : "(ศูนย์บาทถ้วน)"}
-              </div>
-              <div className="mt-2 flex items-center justify-between text-xs text-slate-600 dark:text-slate-400">
-                <span>
-                  วิธีคำนวณภาษี: {vatFlag === "Y" ? (vatCalcType === "I" ? `รวมใน (${vatRate}%)` : `แยกนอก (${vatRate}%)`) : "ไม่คิดภาษี"}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setActiveTab("SETTLEMENTS")}
-                  className="font-bold text-rose-600 hover:underline"
-                >
-                  ไปขั้นตอนตัดยอดใบกำกับลูกหนี้ →
-                </button>
-              </div>
+              </span>
             </div>
-
-            <div className="md:col-span-6 space-y-1.5 text-xs">
-              <div className="flex justify-between">
-                <span className="text-slate-600 dark:text-slate-400">มูลค่าสินค้าตามใบกำกับภาษีเดิม</span>
-                <span className="font-mono font-semibold">{formatCurrency(originalInvoiceTotal)} บาท</span>
+            <div className="flex flex-wrap items-center gap-4">
+              <div>
+                <span className="text-muted-foreground mr-1.5">มูลค่าก่อนภาษี:</span>
+                <span className="font-mono font-bold text-red-700 dark:text-red-400">{formatCurrency(beforeVat)}</span>
               </div>
-              <div className="flex justify-between">
-                <span className="text-slate-600 dark:text-slate-400">มูลค่าสินค้าที่ถูกต้อง</span>
-                <span className="font-mono font-semibold">{formatCurrency(correctValue)} บาท</span>
+              <div>
+                <span className="text-muted-foreground mr-1.5">ภาษีมูลค่าเพิ่ม:</span>
+                <span className="font-mono font-bold text-slate-800 dark:text-slate-100">{formatCurrency(vatAmount)}</span>
               </div>
-              <div className="flex justify-between">
-                <span className="text-slate-600 dark:text-slate-400">
-                  ผลต่างมูลค่าสินค้าก่อนภาษี ({isCn ? "ลดหนี้" : "เพิ่มหนี้"})
+              <div className="pl-2 border-l border-border">
+                <span className="text-muted-foreground mr-1.5">ยอดรวมสุทธิ:</span>
+                <span className="font-mono text-sm font-bold text-emerald-700 dark:text-emerald-400">
+                  {formatCurrency(totalAmount)} บาท
                 </span>
-                <span className="font-mono font-bold text-slate-900 dark:text-slate-100">
-                  {formatCurrency(beforeVat)} บาท
-                </span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-slate-600 dark:text-slate-400">ภาษีมูลค่าเพิ่ม ({vatFlag === "Y" ? `${vatRate}%` : "0%"})</span>
-                <span className="font-mono font-semibold">{formatCurrency(vatAmount)} บาท</span>
-              </div>
-              <div className="flex justify-between border-t border-slate-300 dark:border-slate-700 pt-1.5 text-sm font-extrabold text-rose-700 dark:text-rose-400">
-                <span>รวมจำนวนเงินสุทธิทั้งสิ้น</span>
-                <span className="font-mono">{formatCurrency(totalAmount)} บาท</span>
               </div>
             </div>
           </div>
