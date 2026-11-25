@@ -177,4 +177,9 @@ def seed_missing_tables(engine: Engine) -> None:
             seeded_count += 1
         except Exception as e:
             print(f"[auto_seed] Error seeding {table}: {e}")
+    try:
+        from app.api.salesman_master import sync_paymas_and_widen_columns
+        sync_paymas_and_widen_columns(engine)
+    except Exception as e:
+        print(f"[auto_seed] Error syncing PAYMAS / widening salesman columns: {e}")
     print(f"[auto_seed] Completed check for {len(all_table_names)} tables.")

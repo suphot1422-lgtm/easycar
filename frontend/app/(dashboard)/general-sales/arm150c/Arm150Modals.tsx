@@ -437,7 +437,7 @@ export function Arm150LookupModal(props: Arm150LookupModalProps) {
                 <TableBody>
                   {optionSource
                     .filter((o) => !q || o.code.toLowerCase().includes(q) || o.name.toLowerCase().includes(q))
-                    .slice(0, 150)
+                    .slice(0, 500)
                     .map((o) => (
                       <TableRow
                         key={o.code}

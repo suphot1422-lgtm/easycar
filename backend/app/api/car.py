@@ -1536,38 +1536,19 @@ def get_salesmen_lookups(
     db: Session = Depends(get_db),
 ):
     """
-    List Salesmen / Consultants from PAYMAS (CRM210S SFLSER)
+    List Salesmen / Consultants from PAYMAS (Single Source of Truth — CRM210S SFLSER)
     """
-    conditions = ['sm."MASEPN" IS NOT NULL']
-    params: Dict[str, Any] = {}
+    from app.api.salesman_master import fetch_master_salesmen
 
-    if search:
-        s = f"%{search.strip()}%"
-        conditions.append('(CAST(sm."MASEPN" AS TEXT) ILIKE :s OR sm."MASFNM" ILIKE :s OR sm."MASLNM" ILIKE :s)')
-        params["s"] = s
-
-    where_cond = " AND ".join(conditions)
-
-    sql = text(f"""
-        SELECT 
-            sm."MASEPN" AS code,
-            TRIM(sm."MASFNM") || ' ' || TRIM(sm."MASLNM") AS name,
-            TRIM(COALESCE(sm."MASDPT", '')) AS department,
-            TRIM(COALESCE(sm."MASCMP", '99')) AS company,
-            TRIM(COALESCE(sm."MASBRN", '00')) AS branch
-        FROM iszdta."PAYMAS" sm
-        WHERE {where_cond}
-        ORDER BY sm."MASFNM" ASC
-        LIMIT 100
-    """)
-    rows = db.execute(sql, params).mappings().fetchall()
+    rows = fetch_master_salesmen(db, search=search, company_code=company, limit=600)
     return [
         {
-            "code": int(r["code"]),
+            "code": r["epn"],
+            "code_formatted": r["code"],
             "name": r["name"],
-            "department": r["department"],
-            "company": r["company"],
-            "branch": r["branch"],
+            "department": r["department_code"],
+            "company": r["company_code"],
+            "branch": "00",
         }
         for r in rows
     ]

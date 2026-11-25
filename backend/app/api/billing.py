@@ -1013,7 +1013,7 @@ def list_sales_orders(
                 MAX(TRIM(COALESCE(o."DEPOM1", ''))) AS department_code,
                 COALESCE(MAX(TRIM(dp."TNMCDE")), '') AS department_name,
                 MAX(TRIM(COALESCE(o."DTLOM1", ''))) AS salesman_code,
-                COALESCE(MAX(TRIM(dt."TNMCDE")), '') AS salesman_name,
+                COALESCE(NULLIF(MAX(TRIM(COALESCE(pe."TNMCDE", '') || ' ' || TRIM(COALESCE(pm."MASFNM", '')) || ' ' || TRIM(COALESCE(pm."MASLNM", '')))), ''), MAX(TRIM(dt."TNMCDE")), '') AS salesman_name,
                 MAX(TRIM(o."CNOOM1")) AS customer_code,
                 COALESCE(NULLIF(MAX(TRIM(c."TNMCM1")), ''), MAX(s.tnm), MAX(TRIM(o."CNOOM1"))) AS customer_name,
                 MAX(COALESCE(NULLIF(TRIM(o."PRDOM1"), ''), TRIM(ot."PRDOT1"))) AS product_code,
@@ -1109,6 +1109,8 @@ def list_sales_orders(
             LEFT JOIN iszdta."BIKPM1" p ON COALESCE(NULLIF(TRIM(o."PRDOM1"), ''), TRIM(ot."PRDOT1")) = TRIM(p."ITNPM1")
             LEFT JOIN iszdta."BIKCDE" dp ON TRIM(dp."CIDCDE") = 'DP' AND TRIM(dp."CNOCDE") = TRIM(o."DEPOM1") AND TRIM(COALESCE(dp."FMTCDE", '1')) = '1'
             LEFT JOIN iszdta."BIKCDE" dt ON TRIM(dt."CIDCDE") = 'DT' AND TRIM(dt."CNOCDE") = TRIM(o."DTLOM1") AND TRIM(COALESCE(dt."FMTCDE", '1')) = '1'
+            LEFT JOIN iszdta."PAYMAS" pm ON TRIM(COALESCE(o."DTLOM1", '')) ~ '^[0-9]+$' AND CAST(TRIM(o."DTLOM1") AS BIGINT) = CAST(pm."MASEPN" AS BIGINT)
+            LEFT JOIN iszdta."BIKCDE" pe ON TRIM(pe."CIDCDE") = 'PE' AND TRIM(pe."CNOCDE") = TRIM(pm."MASPRE") AND TRIM(COALESCE(pe."FMTCDE", '1')) = '1'
             WHERE {where_clause}
             GROUP BY o."YAROM1", TRIM(COALESCE(o."CMPOM1", '99')), TRIM(COALESCE(o."BRNOM1", '00')), TRIM(COALESCE(o."DCDOM1", '101')), o."ORDOM1"
         )
@@ -1399,7 +1401,9 @@ def get_sales_order_details(
     header["branch_name"] = cde_map.get(("BN", f"{cmp_val}{brn_val}"), "")
     header["department_name"] = cde_map.get(("DP", dep_val), "")
     header["account_type_name"] = cde_map.get(("AT", f"{cmp_val}{dep_val}"), "")
-    header["salesman_name"] = cde_map.get(("DT", header["DTLOM1"]), "")
+    from app.api.salesman_master import resolve_master_salesman
+    _, _, sal_name = resolve_master_salesman(db, header["DTLOM1"], cmp_val, strict=False)
+    header["salesman_name"] = sal_name or cde_map.get(("DT", header["DTLOM1"]), "")
     header["route_name"] = cde_map.get(("AC", header["STOOM1"]), "")
     header["warehouse_name"] = cde_map.get(("WH", header["WHSOM1"]), "")
     header["currency_name"] = cde_map.get(("CU", header["CYTOM1"]), "บาท")
@@ -1725,7 +1729,7 @@ def _legacy_create_sales_order_unused(req: CreateSalesOrderRequest, db: Session)
     if spr not in ("L", "S", "A"):
         spr = "L"
     sto = (req.route_code or "01").strip()[:4] or None
-    dtl = (req.salesman_code or geo.get("dtl") or "1001").strip()[:4] or None
+    dtl = (req.salesman_code or geo.get("dtl") or "").strip()[:7] or None
     ser = (req.frame_no or "").strip()[:20] or None
     sty = (req.model_code or "").strip()[:20] or None
     psh = (req.vat_flag or req.partial_shipment or "Y").strip().upper()[:1]
@@ -2034,7 +2038,7 @@ def _legacy_update_sales_order_unused(order_no: int, req: UpdateSalesOrderReques
     if spr not in ("L", "S", "A"):
         spr = "L"
     sto = (req.route_code or "01").strip()[:4] or None
-    dtl = (req.salesman_code or geo.get("dtl") or "1001").strip()[:4] or None
+    dtl = (req.salesman_code or geo.get("dtl") or "").strip()[:7] or None
     ser = (req.frame_no or "").strip()[:20] or None
     sty = (req.model_code or "").strip()[:20] or None
     psh = (req.vat_flag or req.partial_shipment or "Y").strip().upper()[:1]
@@ -2418,6 +2422,9 @@ def lookup_arm110_options(
             grouped["colors"].append(item)
         elif cid == "VA" and code == "1" and val2 > 0:
             grouped["vat_rate"] = val2
+
+    from app.api.salesman_master import fetch_master_salesmen
+    grouped["salesmen"] = fetch_master_salesmen(db, company_code=cmp_filter or "99", limit=600)
 
     return grouped
 

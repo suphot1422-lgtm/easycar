@@ -400,32 +400,9 @@ def _resolve_party_profile(db: Session, cmp: str, ctype: str, cno_raw: str, stri
 
 
 def _resolve_salesman(db: Session, cmp: str, sal_raw: str, strict: bool = False) -> Tuple[int, str]:
-    s = "".join(filter(str.isdigit, str(sal_raw or "").strip()))
-    if not s or int(s) == 0:
-        return 0, ""
-    epn = int(s[-6:])
-    row = db.execute(
-        text("""
-            SELECT m."EPNMAS", TRIM(COALESCE(p."TNMCDE", '')) AS pre,
-                   TRIM(COALESCE(m."FNMMAS", '')) AS fnm, TRIM(COALESCE(m."LNMMAS", '')) AS lnm
-            FROM iszdta."BIKMAS" m
-            LEFT JOIN iszdta."BIKCDE" p ON TRIM(p."CIDCDE") = 'PE' AND TRIM(p."CNOCDE") = TRIM(m."PREMAS")
-            WHERE m."EPNMAS" = :epn AND COALESCE(TRIM(m."STSMAS"), 'A') != 'I'
-            ORDER BY CASE WHEN TRIM(m."CMPMAS") = :cmp THEN 0 ELSE 1 END LIMIT 1
-        """),
-        {"epn": epn, "cmp": cmp},
-    ).mappings().first()
-    if row:
-        return int(row["EPNMAS"]), f"{row['pre']}{row['fnm']} {row['lnm']}".strip()
-    pm = db.execute(
-        text('SELECT "MASEPN", TRIM(COALESCE("MASFNM", \'\')) AS fnm, TRIM(COALESCE("MASLNM", \'\')) AS lnm FROM iszdta."PAYMAS" WHERE "MASEPN" = :epn LIMIT 1'),
-        {"epn": epn},
-    ).mappings().first()
-    if pm:
-        return int(pm["MASEPN"]), f"{pm['fnm']} {pm['lnm']}".strip()
-    if strict:
-        raise HTTPException(status_code=400, detail=f"ไม่พบรหัสพนักงานขาย {sal_raw} ในทะเบียนพนักงาน")
-    return epn, ""
+    from app.api.salesman_master import resolve_master_salesman
+    epn, _, name = resolve_master_salesman(db, sal_raw, company_code=cmp, strict=strict)
+    return epn, name
 
 
 def _ensure_bikam3_and_adjust(
@@ -660,18 +637,8 @@ def get_arm150_options(db: Session, company_code: str = "99", branch_code: str =
             ORDER BY "CNOCDE"
         """)
     ).mappings().all()
-    salesmen = db.execute(
-        text("""
-            SELECT LPAD(CAST(m."EPNMAS" AS TEXT), 6, '0') AS code,
-                   TRIM(COALESCE(p."TNMCDE", '') || COALESCE(m."FNMMAS", '') || ' ' || COALESCE(m."LNMMAS", '')) AS name,
-                   TRIM(COALESCE(m."DIVMAS", '')) AS department_code
-            FROM iszdta."BIKMAS" m
-            LEFT JOIN iszdta."BIKCDE" p ON TRIM(p."CIDCDE") = 'PE' AND TRIM(p."CNOCDE") = TRIM(m."PREMAS")
-            WHERE COALESCE(TRIM(m."STSMAS"), 'A') != 'I'
-            ORDER BY CASE WHEN TRIM(m."CMPMAS") = :cmp THEN 0 ELSE 1 END, m."EPNMAS"
-        """),
-        {"cmp": cmp},
-    ).mappings().all()
+    from app.api.salesman_master import fetch_master_salesmen
+    salesmen = fetch_master_salesmen(db, company_code=cmp, limit=600)
     vat_rate = db.execute(
         text('SELECT "VA2CDE" FROM iszdta."BIKCDE" WHERE TRIM("CIDCDE") = \'VA\' AND TRIM("CNOCDE") = \'5\' LIMIT 1')
     ).scalar()
@@ -2117,7 +2084,7 @@ def _write_arm150_records(
                 "dep": dep, "cno": cno,
                 "reg": (cust_prof["geo"].get("reg") or "")[:1], "are": (cust_prof["geo"].get("are") or "")[:1],
                 "sub": (cust_prof["geo"].get("sub") or "")[:1], "amp": (cust_prof["geo"].get("amp") or "")[:2],
-                "ctp": (cust_prof["geo"].get("ctp") or "")[:2], "dtl": (cust_prof["geo"].get("dtl") or "")[:4],
+                "ctp": (cust_prof["geo"].get("ctp") or "")[:2], "dtl": (cust_prof["geo"].get("dtl") or "")[:7],
                 "agp": ln["rev_acc"][0], "asg": ln["rev_acc"][1], "atp": ln["rev_acc"][2], "arn": ln["rev_acc"][3],
                 "sal": sal_epn, "shp": shp, "crt": max(0, min(999, int(cust_prof["credit_days"] or 0))),
                 "rfn": ln["ref_inv"][:15], "rfd": ln["ref_ymd"], "rfa": min(9999999.99, _r2(ln["ref_amt"] or req.original_invoice_total or 0)),
@@ -2314,7 +2281,7 @@ def _write_arm150_ar_vat_gl(
                 "amt": amt,
                 "reg": (cust_prof["geo"].get("reg") or "")[:1], "are": (cust_prof["geo"].get("are") or "")[:1],
                 "sub": (cust_prof["geo"].get("sub") or "")[:1], "amp": (cust_prof["geo"].get("amp") or "")[:2],
-                "ctp": (cust_prof["geo"].get("ctp") or "")[:2], "dtl": (cust_prof["geo"].get("dtl") or "")[:4],
+                "ctp": (cust_prof["geo"].get("ctp") or "")[:2], "dtl": (cust_prof["geo"].get("dtl") or "")[:7],
                 "abb": abb_code, "ddt": rddt_ymd, "ser": ser,
             },
         )
@@ -2346,7 +2313,7 @@ def _write_arm150_ar_vat_gl(
                 "atp": atp_flag, "samt": signed_amt,
                 "reg": (cust_prof["geo"].get("reg") or "")[:1], "are": (cust_prof["geo"].get("are") or "")[:1],
                 "sub": (cust_prof["geo"].get("sub") or "")[:1], "amp": (cust_prof["geo"].get("amp") or "")[:2],
-                "ctp": (cust_prof["geo"].get("ctp") or "")[:2], "dtl": (cust_prof["geo"].get("dtl") or "")[:4],
+                "ctp": (cust_prof["geo"].get("ctp") or "")[:2], "dtl": (cust_prof["geo"].get("dtl") or "")[:7],
                 "crt": max(0, min(999, int(cust_prof["credit_days"] or 0))),
                 "ddt": ddt_ymd, "abb": abb_code, "ser": ser,
             },

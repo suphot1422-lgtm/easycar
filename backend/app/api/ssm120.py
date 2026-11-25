@@ -277,6 +277,11 @@ def get_lookups(db: Session = Depends(get_db)):
         elif cid == 'CP':
             contact_person_map[cno] = tnm
             
+    from app.api.salesman_master import fetch_master_salesmen
+    paymas_salesmen = fetch_master_salesmen(db, limit=600)
+    detailer_items = [CodeItem(code=s["code"], name=s["name"]) for s in paymas_salesmen] or [
+        CodeItem(code=k, name=v) for k, v in detailer_map.items()
+    ]
     return {
         "departments": [CodeItem(code=k, name=v) for k, v in dept_map.items()],
         "banks": [CodeItem(code=k, name=v) for k, v in bank_map.items()],
@@ -288,7 +293,7 @@ def get_lookups(db: Session = Depends(get_db)):
         "areas": [CodeItem(code=k, name=v) for k, v in area_map.items()],
         "sub_areas": [CodeItem(code=k, name=v) for k, v in sub_area_map.items()],
         "amphurs": [CodeItem(code=k, name=v) for k, v in amphur_map.items()],
-        "detailers": [CodeItem(code=k, name=v) for k, v in detailer_map.items()],
+        "detailers": detailer_items,
         "currencies": [CodeItem(code=k, name=v) for k, v in currency_map.items()],
         "contact_persons": [CodeItem(code=k, name=v) for k, v in contact_person_map.items()],
     }

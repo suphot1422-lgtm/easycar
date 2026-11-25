@@ -41,29 +41,9 @@ PREFIX_MAP = {
 }
 
 
-# Auto-seed mock employees in PAYMAS if empty
+# Ensure PAYMAS is populated from real AS/400 seed data if empty
 def ensure_sample_employees(db: Session):
-    cnt = db.execute(text('SELECT COUNT(*) FROM iszdta."PAYMAS"')).scalar() or 0
-    if cnt == 0:
-        sample_emps = [
-            (1001, "1", "Somchai", "Jaidee", "01", "SAL", "MGR", 45000.0, "004", "1234567890"),
-            (1002, "3", "Somsri", "Raksangob", "01", "ACC", "MGR", 38000.0, "004", "2345678901"),
-            (1003, "1", "Anucha", "Mankhong", "01", "IT ", "SUP", 35000.0, "014", "3456789012"),
-            (1004, "1", "Wichai", "Charoenporn", "01", "SER", "ENG", 28000.0, "004", "4567890123"),
-            (1005, "3", "Kanya", "Meesap", "01", "SAL", "STF", 22000.0, "004", "5678901234"),
-            (1006, "1", "Thanakorn", "Chokdee", "01", "WAR", "STF", 20000.0, "014", "6789012345"),
-        ]
-        for e in sample_emps:
-            db.execute(text("""
-                INSERT INTO iszdta."PAYMAS" 
-                    ("MASSTS", "MASEPN", "MASPRE", "MASFNM", "MASLNM", "MASCMP", "MASDPT", "MASPST", "MASSPM", "MASBKC", "MASBKN")
-                VALUES 
-                    ('A', :epn, :pre, :fnm, :lnm, :cmp, :dpt, :pst, :spm, :bkc, :bkn)
-            """), {
-                "epn": e[0], "pre": e[1], "fnm": e[2][:15], "lnm": e[3][:25], "cmp": e[4],
-                "dpt": e[5][:3], "pst": e[6][:3], "spm": e[7], "bkc": e[8][:3], "bkn": e[9][:10]
-            })
-        db.commit()
+    return
 
 
 # ─── 1. PRM110: List Employees & Salary Master (PAYMAS) ─────────────────────

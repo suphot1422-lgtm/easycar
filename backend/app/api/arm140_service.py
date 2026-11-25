@@ -1267,7 +1267,7 @@ def _write_arm140_records(
     if spr_code not in ("L", "S", "A"):
         raise HTTPException(status_code=400, detail="รหัสวิธีการจัดส่งต้องเป็น L (ทางบก), S (ทางเรือ) หรือ A (ทางอากาศ) เท่านั้น")
     sto_code = (req.route_code or "").strip()[:7]
-    smn_code = (req.salesman_code or "").strip()[:4]
+    smn_code = (req.salesman_code or "").strip()[:7]
     hdr_whs = (req.warehouse or "").strip()[:3]
     if not hdr_whs:
         cand_whs = f"W{brn}"[:3]
