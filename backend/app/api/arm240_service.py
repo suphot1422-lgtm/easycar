@@ -933,14 +933,16 @@ def _run_updval(
                     text("""
                         INSERT INTO iszdta."BIKRT2" (
                             "STSRT2", "YARRT2", "CMPRT2", "BRNRT2", "CNORT2", "DEPRT2", "IDTRT2",
-                            "DCDRT2", "DNORT2", "SEQRT2", "ATPRT2", "AMTRT2", "REGRT2", "ARERT2",
-                            "SUBRT2", "AMPRT2", "CTPRT2", "CPSRT2", "DDTRT2", "PINRT2", "BAKRT2",
-                            "NOTRT2", "NTYRT2", "RDCRT2", "RDNRT2", "RSQRT2"
+                            "DCDRT2", "DNORT2", "SEQRT2", "CYTRT2", "CYRRT2", "ATPRT2", "CATRT2", "AMTRT2",
+                            "REGRT2", "ARERT2", "SUBRT2", "AMPRT2", "CTPRT2", "CPSRT2",
+                            "DDTRT2", "PINRT2", "BAKRT2", "NOTRT2", "NTYRT2",
+                            "RDCRT2", "RDNRT2", "RSQRT2"
                         ) VALUES (
                             'A', :yar, :cmp, :brn, :cno, :dep, :idt,
-                            '135', :dn_int, :seq, 'D', :amt, :reg, :are,
-                            :sub, :amp, :ctp, :cps, :ddt, :pin, :bak,
-                            :not_no, '3', :rdcd, :rdno, :rseq
+                            '135', :dn_int, :seq, 'BHT', 1, 'D', :amt, :amt,
+                            :reg, :are, :sub, :amp, :ctp, :cps,
+                            :ddt, :pin, :bak, :not_no, '3',
+                            :rdcd, :rdno, :rseq
                         )
                     """),
                     rt2_params,
@@ -951,7 +953,8 @@ def _run_updval(
                     text("""
                         UPDATE iszdta."BIKRT2" SET
                             "STSRT2" = 'A', "YARRT2" = :yar, "BRNRT2" = :brn, "CNORT2" = :cno,
-                            "DEPRT2" = :dep, "IDTRT2" = :idt, "ATPRT2" = 'D', "AMTRT2" = :amt,
+                            "DEPRT2" = :dep, "IDTRT2" = :idt, "CYTRT2" = 'BHT', "CYRRT2" = 1,
+                            "ATPRT2" = 'D', "CATRT2" = :amt, "AMTRT2" = :amt,
                             "REGRT2" = :reg, "ARERT2" = :are, "SUBRT2" = :sub, "AMPRT2" = :amp,
                             "CTPRT2" = :ctp, "CPSRT2" = :cps, "DDTRT2" = :ddt, "PINRT2" = :pin,
                             "BAKRT2" = :bak, "NOTRT2" = :not_no, "NTYRT2" = '3',

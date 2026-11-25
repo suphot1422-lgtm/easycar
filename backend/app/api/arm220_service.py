@@ -1095,6 +1095,7 @@ def deposit_arm220_cheques(
                     text("""
                         UPDATE iszdta."BIKRT2"
                         SET "STSRT2" = 'A', "CNORT2" = :cno, "DEPRT2" = :dep, "PTPRT2" = 'U',
+                            "CYTRT2" = 'BHT', "CYRRT2" = 1, "ATPRT2" = 'C', "CATRT2" = :amt,
                             "AMTRT2" = :amt, "PINRT2" = :pin, "BAKRT2" = :bak, "NOTRT2" = :not_no,
                             "NTYRT2" = :nty, "IDTRT2" = :idt, "DDTRT2" = :ddt,
                             "REGRT2" = :reg, "ARERT2" = :are, "SUBRT2" = :sub,
@@ -1111,12 +1112,14 @@ def deposit_arm220_cheques(
                         INSERT INTO iszdta."BIKRT2" (
                             "STSRT2", "YARRT2", "CMPRT2", "BRNRT2", "CNORT2",
                             "DEPRT2", "PTPRT2", "DCDRT2", "DNORT2", "SEQRT2",
+                            "CYTRT2", "CYRRT2", "ATPRT2", "CATRT2",
                             "AMTRT2", "PINRT2", "BAKRT2", "NOTRT2", "NTYRT2",
                             "IDTRT2", "DDTRT2", "REGRT2", "ARERT2", "SUBRT2",
                             "AMPRT2", "CTPRT2", "CPSRT2"
                         ) VALUES (
                             'A', :yar, :cmp, :brn, :cno,
                             :dep, 'U', :dcd, :dno, :seq,
+                            'BHT', 1, 'C', :amt,
                             :amt, :pin, :bak, :not_no, :nty,
                             :idt, :ddt, :reg, :are, :sub,
                             :amp, :ctp, :cps
