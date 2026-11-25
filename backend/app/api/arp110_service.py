@@ -48,14 +48,30 @@ def _parse_month_yy(month: Optional[str]) -> Tuple[int, int, int, int, str]:
     return yy, mm, min_dt, max_dt, f"{mm:02d}/{yy:02d}"
 
 
-def _doc_type_label(dcd: str) -> str:
+def _doc_type_label(dcd: str, ref_order_no: Any = None, cde_name: Optional[str] = None) -> str:
     c = (dcd or "").strip()
+    if c == "112":
+        try:
+            has_so = int(ref_order_no or 0) > 0
+        except (ValueError, TypeError):
+            has_so = False
+        return "ขายผ่านใบสั่งขาย" if has_so else "ขายไม่ผ่านใบสั่งขาย"
+    if cde_name and cde_name.strip():
+        return cde_name.strip()
+    fallback = {
+        "111": "ใบส่งสินค้าขายเงินสด",
+        "115": "เอกสารอนุมัติขายรถยนต์",
+        "131": "เพิ่มหนี้-ปรับราคาขาย",
+        "133": "ปรับเพิ่ม-คืนสินค้าขาย",
+        "134": "เพิ่มหนี้อ้างอิงยกเลิกใบส่งของ",
+        "151": "ลดหนี้-ปรับราคาขาย",
+        "153": "ลดหนี้-ลูกหนี้ส่งคืนสินค้า",
+        "154": "ลดหนี้-ยกเลิกใบส่งของ",
+    }
+    if c in fallback:
+        return fallback[c]
     if c.startswith("15"):
         return "รับคืน/ลดหนี้"
-    if c == "112":
-        return "ขายผ่านใบสั่งขาย"
-    if c in ("115", "131"):
-        return "ขายไม่ผ่านใบสั่งขาย"
     return f"เอกสาร {c}" if c else "ขายสินค้า"
 
 
@@ -232,6 +248,8 @@ def _query_arp110_rows(
                 TRIM(t."CMPST3") AS company_code,
                 TRIM(COALESCE(t."BRNST3", '00')) AS branch_code,
                 TRIM(COALESCE(t."DCDST3", '')) AS doc_type,
+                COALESCE(t."RNOST3", 0) AS ref_order_no,
+                TRIM(COALESCE(dc."TNMCDE", '')) AS doc_type_cde_name,
                 t."DNOST3" AS doc_no,
                 COALESCE(t."SEQST3", 1) AS seq_no,
                 t."IDTST3" AS doc_date,
@@ -250,6 +268,11 @@ def _query_arp110_rows(
             FROM iszdta."BIKST3" t
             LEFT JOIN iszdta."BIKCM1" c ON TRIM(t."CNOST3") = TRIM(c."CNOCM1")
             LEFT JOIN iszdta."BIKPM1" p ON TRIM(t."PRDST3") = TRIM(p."ITNPM1")
+            LEFT JOIN LATERAL (
+                SELECT d."TNMCDE" FROM iszdta."BIKCDE" d
+                WHERE TRIM(d."CIDCDE") = 'DC' AND TRIM(d."CNOCDE") = TRIM(t."DCDST3")
+                LIMIT 1
+            ) dc ON TRUE
             WHERE {' AND '.join(conds)}
             ORDER BY t."IDTST3" DESC, t."DNOST3" DESC, t."SEQST3" ASC
             LIMIT 500
@@ -267,7 +290,7 @@ def _query_arp110_rows(
         items.append({
             "row_key": f"{dcd}|{doc_no_str}|{seq_no}",
             "doc_type": dcd,
-            "doc_type_label": _doc_type_label(dcd),
+            "doc_type_label": _doc_type_label(dcd, r.get("ref_order_no"), r.get("doc_type_cde_name")),
             "is_return": is_ret,
             "doc_no": doc_no_str,
             "seq_no": seq_no,

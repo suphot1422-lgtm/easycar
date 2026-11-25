@@ -10,6 +10,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Database,
+  Filter,
   Play,
   RefreshCw,
   RotateCcw,
@@ -48,6 +49,7 @@ export default function Arp110PostSalesAnalysisPage() {
   const [selectedMonth, setSelectedMonth] = useState(curMonth2)
   const month = `${selectedMonth}/${selectedYear}`
   const [search, setSearch] = useState("")
+  const [docTypeFilter, setDocTypeFilter] = useState("ALL")
   const [activeTab, setActiveTab] = useState<"SOURCE" | "SUMMARY">("SOURCE")
   const [page, setPage] = useState(1)
 
@@ -193,7 +195,31 @@ export default function Arp110PostSalesAnalysisPage() {
     return () => window.removeEventListener("keydown", onKeyDown)
   }, [confirmMode, busy, handleExit, loadAll, status])
 
-  const currentItems = activeTab === "SOURCE" ? sourceItems : summaryItems
+  const docTypeOptions = useMemo(() => {
+    const map = new Map<string, string>()
+    for (const it of [...sourceItems, ...summaryItems]) {
+      const k = `${it.doc_type}|${it.doc_type_label}`
+      if (!map.has(k)) map.set(k, `${it.doc_type} · ${it.doc_type_label}`)
+    }
+    return Array.from(map.entries()).map(([value, label]) => ({ value, label }))
+  }, [sourceItems, summaryItems])
+
+  const filteredSourceItems = useMemo(
+    () =>
+      docTypeFilter === "ALL"
+        ? sourceItems
+        : sourceItems.filter((it) => `${it.doc_type}|${it.doc_type_label}` === docTypeFilter),
+    [sourceItems, docTypeFilter]
+  )
+  const filteredSummaryItems = useMemo(
+    () =>
+      docTypeFilter === "ALL"
+        ? summaryItems
+        : summaryItems.filter((it) => `${it.doc_type}|${it.doc_type_label}` === docTypeFilter),
+    [summaryItems, docTypeFilter]
+  )
+
+  const currentItems = activeTab === "SOURCE" ? filteredSourceItems : filteredSummaryItems
   const currentSelected = activeTab === "SOURCE" ? selectedPendingKeys : selectedPostedKeys
   const setCurrentSelected = activeTab === "SOURCE" ? setSelectedPendingKeys : setSelectedPostedKeys
   const activeCount = currentItems.length
@@ -354,39 +380,62 @@ export default function Arp110PostSalesAnalysisPage() {
       {/* แท็บสลับดูรายการต้นทางและแฟ้มสรุปวิเคราะห์ขาย */}
       <div className="flex-1 min-h-0 flex flex-col px-4 py-2.5 overflow-hidden">
         <div className="flex-1 min-h-0 flex flex-col rounded-md border bg-card shadow-xs overflow-hidden">
-          <div className="flex items-center gap-1 px-3 py-1.5 bg-slate-100 dark:bg-slate-900 border-b shrink-0">
-            <button
-              type="button"
-              onClick={() => {
-                setActiveTab("SOURCE")
-                setPage(1)
-              }}
-              className={cn(
-                "px-3 py-1 rounded text-xs font-semibold flex items-center gap-1.5 transition-colors",
-                activeTab === "SOURCE"
-                  ? "bg-blue-600 text-white shadow-xs"
-                  : "text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-800"
-              )}
-            >
-              <Database className="w-3.5 h-3.5" />
-              รายการขายสินค้าที่รอประมวลผล ({sourceItems.length})
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setActiveTab("SUMMARY")
-                setPage(1)
-              }}
-              className={cn(
-                "px-3 py-1 rounded text-xs font-semibold flex items-center gap-1.5 transition-colors",
-                activeTab === "SUMMARY"
-                  ? "bg-blue-600 text-white shadow-xs"
-                  : "text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-800"
-              )}
-            >
-              <BarChart3 className="w-3.5 h-3.5" />
-              แฟ้มข้อมูลวิเคราะห์ขาย (ประวัติที่โอนแล้ว) ({summaryItems.length})
-            </button>
+          <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-1.5 bg-slate-100 dark:bg-slate-900 border-b shrink-0">
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveTab("SOURCE")
+                  setPage(1)
+                }}
+                className={cn(
+                  "px-3 py-1 rounded text-xs font-semibold flex items-center gap-1.5 transition-colors",
+                  activeTab === "SOURCE"
+                    ? "bg-blue-600 text-white shadow-xs"
+                    : "text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-800"
+                )}
+              >
+                <Database className="w-3.5 h-3.5" />
+                รายการขายสินค้าที่รอประมวลผล ({filteredSourceItems.length})
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveTab("SUMMARY")
+                  setPage(1)
+                }}
+                className={cn(
+                  "px-3 py-1 rounded text-xs font-semibold flex items-center gap-1.5 transition-colors",
+                  activeTab === "SUMMARY"
+                    ? "bg-blue-600 text-white shadow-xs"
+                    : "text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-800"
+                )}
+              >
+                <BarChart3 className="w-3.5 h-3.5" />
+                แฟ้มข้อมูลวิเคราะห์ขาย (ประวัติที่โอนแล้ว) ({filteredSummaryItems.length})
+              </button>
+            </div>
+            <div className="flex items-center gap-1.5">
+              <span className="text-[11px] text-slate-600 dark:text-slate-400 flex items-center gap-1">
+                <Filter className="w-3 h-3" />
+                ประเภทเอกสาร:
+              </span>
+              <select
+                value={docTypeFilter}
+                onChange={(e) => {
+                  setDocTypeFilter(e.target.value)
+                  setPage(1)
+                }}
+                className="h-6.5 text-xs rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-2 py-0 font-medium cursor-pointer"
+              >
+                <option value="ALL">ทั้งหมด</option>
+                {docTypeOptions.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+            </div>
           </div>
 
           {/* แถบเลือกทั้งหมด + สรุปจำนวนรายการ (เหมือน APP110C ภาพที่ 3–4) */}

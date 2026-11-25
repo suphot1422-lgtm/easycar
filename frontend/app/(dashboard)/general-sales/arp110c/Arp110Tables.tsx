@@ -52,7 +52,7 @@ export function Arp110Tables({
                 title="เลือกทั้งหมด"
               />
             </TableHead>
-            <TableHead className="w-28 text-center font-semibold px-1.5">ประเภท</TableHead>
+            <TableHead className="w-40 text-center font-semibold px-1.5">ประเภท</TableHead>
             <TableHead className="w-24 text-center font-semibold px-1.5">เลขที่เอกสาร</TableHead>
             <TableHead className="w-14 text-center font-semibold px-1">ลำดับ</TableHead>
             <TableHead className="w-24 text-center font-semibold px-1.5">วันที่</TableHead>
