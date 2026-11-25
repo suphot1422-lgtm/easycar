@@ -185,6 +185,8 @@ export function Arm150DetailTabs(props: Arm150DetailTabsProps) {
                   <TableHead className="min-w-[175px] text-xs font-bold">รหัสสินค้า</TableHead>
                   <TableHead className="min-w-[190px] text-xs font-bold">รายละเอียดรายการ</TableHead>
                   <TableHead className="min-w-[125px] text-xs font-bold">รหัสสี</TableHead>
+                  <TableHead className="min-w-[165px] text-xs font-bold">คัสซี / เลขตัวถัง</TableHead>
+                  <TableHead className="min-w-[125px] text-xs font-bold">เลขเครื่อง</TableHead>
                   <TableHead className="w-24 text-right text-xs font-bold">จำนวนใหญ่</TableHead>
                   <TableHead className="w-24 text-right text-xs font-bold">จำนวนย่อย</TableHead>
                   <TableHead className="w-28 text-right text-xs font-bold">ราคา/หน่วยใหญ่</TableHead>
@@ -288,6 +290,38 @@ export function Arm150DetailTabs(props: Arm150DetailTabsProps) {
                           </Button>
                         )}
                       </div>
+                    </TableCell>
+                    <TableCell>
+                      <div className="flex items-center gap-1">
+                        <Input
+                          value={ln.chassis_no || ""}
+                          maxLength={20}
+                          disabled={isReadOnly}
+                          onChange={(e) => onUpdateLine(idx, { chassis_no: e.target.value })}
+                          className={cn("h-7 text-xs font-mono min-w-[120px]", isReadOnly && LOCKED_INPUT_CLS)}
+                        />
+                        {!isReadOnly && (
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            title="ค้นหาเลขตัวถัง"
+                            onClick={() => onOpenLineLookup(idx, "CHASSIS_CODE")}
+                            className="h-7 px-1.5 shrink-0"
+                          >
+                            <Search className="w-3 h-3" />
+                          </Button>
+                        )}
+                      </div>
+                    </TableCell>
+                    <TableCell>
+                      <Input
+                        value={ln.engine_no || ""}
+                        maxLength={20}
+                        disabled={isReadOnly}
+                        onChange={(e) => onUpdateLine(idx, { engine_no: e.target.value })}
+                        className={cn("h-7 text-xs font-mono min-w-[100px]", isReadOnly && LOCKED_INPUT_CLS)}
+                      />
                     </TableCell>
                     <TableCell>
                       <div className="flex items-center gap-1">

@@ -222,7 +222,7 @@ export function Arm150HeaderCard(props: Arm150HeaderCardProps) {
         </div>
       </div>
 
-      {/* แถวที่ 1: บริษัท, สาขา, ประมวลผลเข้าบัญชี, งวดบัญชี, วันที่เอกสาร, เลขที่เอกสาร */}
+      {/* แถวที่ 1: บริษัท, สาขา, แผนก, งวดบัญชี, วันที่เอกสาร, เลขที่เอกสาร */}
       <div className="grid grid-cols-1 md:grid-cols-6 gap-2.5">
         <div>
           <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">บริษัท *</label>
@@ -264,17 +264,26 @@ export function Arm150HeaderCard(props: Arm150HeaderCardProps) {
 
         <div>
           <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">
-            ประมวลผลสินค้าเข้าบัญชี
+            แผนก *
           </label>
           <select
-            value={accfa}
+            value={departmentCode}
             disabled={isReadOnly}
-            onChange={(e) => setAccfa(e.target.value)}
-            className={cn(selectCls, isReadOnly && HEADER_LOCKED_CLS)}
+            onChange={(e) => {
+              clearFieldError("department_code")
+              setDepartmentCode(e.target.value)
+            }}
+            className={cn(
+              selectCls,
+              isReadOnly && HEADER_LOCKED_CLS,
+              errorFields.has("department_code") && ERROR_INPUT_CLS
+            )}
           >
-            <option value="N">สินค้าทั่วไป (ไม่โอนสินทรัพย์)</option>
-            <option value="Y">โอนเข้าทะเบียนสินทรัพย์ถาวร</option>
-            <option value="3">รายการปรับปรุงอื่นๆ</option>
+            {departments.map((d) => (
+              <option key={d.code} value={d.code}>
+                {d.code} — {d.name}
+              </option>
+            ))}
           </select>
         </div>
 
@@ -373,22 +382,7 @@ export function Arm150HeaderCard(props: Arm150HeaderCardProps) {
           </select>
         </div>
 
-        <div className="md:col-span-2">
-          <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">
-            ประเภทลูกหนี้ *
-          </label>
-          <select
-            value={customerType}
-            disabled={isReadOnly}
-            onChange={(e) => setCustomerType(e.target.value)}
-            className={cn(selectCls, isReadOnly && HEADER_LOCKED_CLS)}
-          >
-            <option value="2">ลูกค้าทั่วไป</option>
-            <option value="1">พนักงาน</option>
-          </select>
-        </div>
-
-        <div className="md:col-span-4">
+        <div className="md:col-span-5">
           <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">
             รหัสลูกหนี้ *
           </label>
@@ -427,7 +421,7 @@ export function Arm150HeaderCard(props: Arm150HeaderCardProps) {
           )}
         </div>
 
-        <div className="md:col-span-2">
+        <div className="md:col-span-3">
           <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">
             ลูกค้าอ้างอิงออกใบกำกับ
           </label>
@@ -464,9 +458,9 @@ export function Arm150HeaderCard(props: Arm150HeaderCardProps) {
         </div>
       </div>
 
-      {/* แถวที่ 3: พนักงานขาย, แผนก, คลังสินค้า, เลขตัวถังรถ และเลขเครื่อง */}
-      <div className="grid grid-cols-1 md:grid-cols-12 gap-2.5">
-        <div className="md:col-span-3">
+      {/* แถวที่ 3: พนักงานขาย, คลังสินค้า, ภาษี (ตามแบบ ARM140C), อ้างอิงใบกำกับเดิม */}
+      <div className="grid grid-cols-1 md:grid-cols-12 gap-2.5 items-end">
+        <div className="md:col-span-4">
           <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">
             พนักงานขาย
           </label>
@@ -500,206 +494,64 @@ export function Arm150HeaderCard(props: Arm150HeaderCardProps) {
           </div>
         </div>
 
-        <div className="md:col-span-2">
-          <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">แผนก *</label>
-          <div className="flex items-center gap-1">
-            <select
-              value={departmentCode}
-              disabled={isReadOnly}
-              onChange={(e) => {
-                clearFieldError("department_code")
-                setDepartmentCode(e.target.value)
-              }}
-              className={cn(
-                selectCls,
-                isReadOnly && HEADER_LOCKED_CLS,
-                errorFields.has("department_code") && ERROR_INPUT_CLS
-              )}
-            >
-              {departments.map((d) => (
-                <option key={d.code} value={d.code}>
-                  {d.code} — {d.name}
-                </option>
-              ))}
-            </select>
-            {!isReadOnly && (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => onOpenLookup("DEPARTMENT")}
-                className="h-7 px-2 shrink-0"
-              >
-                <Search className="w-3.5 h-3.5" />
-              </Button>
-            )}
-          </div>
-        </div>
-
-        <div className="md:col-span-2">
+        <div className="md:col-span-3">
           <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">
             คลังสินค้า *
           </label>
-          <div className="flex items-center gap-1">
-            <select
-              value={warehouseCode}
-              disabled={isReadOnly}
-              onChange={(e) => {
-                clearFieldError("warehouse_code")
-                setWarehouseCode(e.target.value)
-              }}
-              className={cn(
-                selectCls,
-                isReadOnly && HEADER_LOCKED_CLS,
-                errorFields.has("warehouse_code") && ERROR_INPUT_CLS
-              )}
-            >
-              {warehouses.map((w) => (
-                <option key={w.code} value={w.code}>
-                  {w.code} — {w.name}
-                </option>
-              ))}
-            </select>
-            {!isReadOnly && (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => onOpenLookup("WAREHOUSE")}
-                className="h-7 px-2 shrink-0"
-              >
-                <Search className="w-3.5 h-3.5" />
-              </Button>
+          <select
+            value={warehouseCode}
+            disabled={isReadOnly}
+            onChange={(e) => {
+              clearFieldError("warehouse_code")
+              setWarehouseCode(e.target.value)
+            }}
+            className={cn(
+              selectCls,
+              isReadOnly && HEADER_LOCKED_CLS,
+              errorFields.has("warehouse_code") && ERROR_INPUT_CLS
             )}
-          </div>
+          >
+            {warehouses.map((w) => (
+              <option key={w.code} value={w.code}>
+                {w.code} — {w.name}
+              </option>
+            ))}
+          </select>
         </div>
 
-        <div className="md:col-span-5">
-          <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">
-            เลขตัวถังรถ / เลขเครื่องยนต์
-          </label>
-          <div className="flex items-center gap-1">
-            <Input
-              value={chassisNo}
-              disabled={isReadOnly}
-              onChange={(e) => {
-                clearFieldError("chassis_no")
-                onChassisNoChange(e.target.value)
-              }}
-              onBlur={() => onChassisNoBlur?.()}
-              className={cn(
-                "h-7 text-xs font-mono",
-                isReadOnly && HEADER_LOCKED_CLS,
-                errorFields.has("chassis_no") && ERROR_INPUT_CLS
-              )}
-            />
-            {!isReadOnly && (
-              <>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  title="ค้นหาตามเลขตัวถัง"
-                  onClick={() => onOpenLookup("CHASSIS_CODE")}
-                  className="h-7 px-2 shrink-0 text-[11px]"
-                >
-                  รหัส
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  title="ค้นหาตามชื่อรุ่นรถ"
-                  onClick={() => onOpenLookup("CHASSIS_NAME")}
-                  className="h-7 px-2 shrink-0 text-[11px]"
-                >
-                  รุ่นรถ
-                </Button>
-              </>
-            )}
-            <Input
-              value={engineNo || modelName}
-              disabled
-              className={cn("h-7 text-xs w-40 shrink-0", HEADER_LOCKED_CLS)}
-            />
-          </div>
-        </div>
-      </div>
-
-      {/* แถวที่ 4: การคิดภาษี, อัตราภาษี, แยกนอก/รวมใน, มูลค่าตามใบกำกับเดิม และดึงใบกำกับอ้างอิง */}
-      <div className="grid grid-cols-1 md:grid-cols-12 gap-2.5">
         <div className="md:col-span-3">
           <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">
-            สถานะภาษีมูลค่าเพิ่ม
+            ภาษี
           </label>
           <select
             value={vatFlag}
             disabled={isReadOnly}
-            onChange={(e) => setVatFlag(e.target.value)}
+            onChange={(e) => {
+              const v = e.target.value
+              setVatFlag(v)
+              setVatRate(v === "Y" ? 7 : 0)
+              setVatCalcType("E")
+            }}
             className={cn(selectCls, isReadOnly && HEADER_LOCKED_CLS)}
           >
-            <option value="Y">คิดภาษีมูลค่าเพิ่ม</option>
+            <option value="Y">คิดภาษีมูลค่าเพิ่ม 7%</option>
             <option value="N">ไม่คิดภาษีมูลค่าเพิ่ม</option>
           </select>
         </div>
 
-        <div className="md:col-span-2">
-          <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">
-            อัตราภาษี (ร้อยละ)
-          </label>
-          <Input
-            type="number"
-            step="0.01"
-            value={vatFlag === "Y" ? vatRate : 0}
-            disabled={isReadOnly || vatFlag !== "Y"}
-            onFocus={(e) => e.target.select()}
-            onChange={(e) => setVatRate(parseFloat(e.target.value) || 0)}
-            className={cn(
-              "h-7 text-xs text-right font-mono",
-              (isReadOnly || vatFlag !== "Y") && HEADER_LOCKED_CLS
-            )}
-          />
-        </div>
-
-        <div className="md:col-span-3">
-          <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">
-            วิธีคำนวณภาษี
-          </label>
-          <select
-            value={vatCalcType}
-            disabled={isReadOnly || vatFlag !== "Y"}
-            onChange={(e) => setVatCalcType(e.target.value)}
-            className={cn(selectCls, (isReadOnly || vatFlag !== "Y") && HEADER_LOCKED_CLS)}
-          >
-            <option value="E">แยกนอก (บวกภาษีเพิ่มจากยอดสินค้า)</option>
-            <option value="I">รวมใน (ถอดภาษีออกจากยอดรวม)</option>
-          </select>
-        </div>
-
-        <div className="md:col-span-4">
-          <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">
-            มูลค่าสินค้าตามใบกำกับภาษีเดิม
-          </label>
-          <div className="flex items-center gap-1.5">
-            <AS400AmountInput
-              value={originalInvoiceTotal}
-              disabled={isReadOnly}
-              onChange={(val) => setOriginalInvoiceTotal(val)}
-              className={cn("h-7 text-xs", isReadOnly && HEADER_LOCKED_CLS)}
-            />
-            {!isReadOnly && (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => onOpenLookup("REF_INVOICE")}
-                className="h-7 px-2.5 shrink-0 text-xs font-semibold border-rose-300 text-rose-700 hover:bg-rose-50 dark:border-rose-800 dark:text-rose-300"
-              >
-                <Search className="w-3.5 h-3.5 mr-1" />
-                อ้างอิงใบกำกับเดิม
-              </Button>
-            )}
-          </div>
+        <div className="md:col-span-2 flex items-end justify-end">
+          {!isReadOnly && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => onOpenLookup("REF_INVOICE")}
+              className="h-7 w-full px-2.5 text-xs font-semibold border-rose-300 text-rose-700 hover:bg-rose-50 dark:border-rose-800 dark:text-rose-300"
+            >
+              <Search className="w-3.5 h-3.5 mr-1" />
+              อ้างอิงใบกำกับเดิม
+            </Button>
+          )}
         </div>
       </div>
 

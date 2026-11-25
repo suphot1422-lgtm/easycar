@@ -77,6 +77,8 @@ export interface Arm150LineItem {
   description: string
   color_code: string
   color_name?: string
+  chassis_no?: string
+  engine_no?: string
   unit_major: string
   unit_minor: string
   pack_size: number
@@ -267,6 +269,8 @@ export function createEmptyLineItem(seq: number, branchCode = "00", departmentCo
     description: "",
     color_code: "",
     color_name: "",
+    chassis_no: "",
+    engine_no: "",
     unit_major: "",
     unit_minor: "",
     pack_size: 1,

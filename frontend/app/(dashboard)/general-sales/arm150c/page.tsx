@@ -507,7 +507,15 @@ export default function Arm150CreditDebitNotePage() {
         setReason1(d.reason_1)
         setReason2(d.reason_2)
         setReason3(d.reason_3)
-        setItems(d.items.length > 0 ? d.items : [createEmptyLineItem(1, d.branch_code, d.department_code)])
+        const loadedItems: Arm150LineItem[] =
+          d.items.length > 0
+            ? d.items.map((it: Arm150LineItem, i: number) => ({
+                ...it,
+                chassis_no: it.chassis_no || (i === 0 ? d.chassis_no || "" : ""),
+                engine_no: it.engine_no || (i === 0 ? d.engine_no || "" : ""),
+              }))
+            : [createEmptyLineItem(1, d.branch_code, d.department_code)]
+        setItems(loadedItems)
         setSettlements(d.settlements || [])
         setVatEntry(d.vat_entry)
         setGlEntries(d.gl_entries || [])
@@ -736,6 +744,14 @@ export default function Arm150CreditDebitNotePage() {
     setChassisNo(c.chassis_no)
     setEngineNo(c.engine_no)
     setModelName(c.model_name)
+    if (lookupLineIdx >= 0 && lookupLineIdx < items.length) {
+      handleUpdateLine(lookupLineIdx, {
+        chassis_no: c.chassis_no,
+        engine_no: c.engine_no,
+        ...(c.product_code && !items[lookupLineIdx]?.product_code ? { product_code: c.product_code } : {}),
+        ...(c.color_code && !items[lookupLineIdx]?.color_code ? { color_code: c.color_code } : {}),
+      })
+    }
     if (c.customer_code && !customerCode.trim()) {
       const hit = parties.find((p) => p.code === c.customer_code)
       if (hit) applyPartySelection(hit, false)
@@ -786,7 +802,15 @@ export default function Arm150CreditDebitNotePage() {
           if (d.header.vat_calc_type) setVatCalcType(d.header.vat_calc_type)
         }
         if (Array.isArray(d.items) && d.items.length > 0) {
-          setItems(d.items)
+          const hdrChassis = d.header?.chassis_no || inv.chassis_no || ""
+          const hdrEngine = d.header?.engine_no || ""
+          setItems(
+            d.items.map((it: Arm150LineItem, i: number) => ({
+              ...it,
+              chassis_no: it.chassis_no || (i === 0 ? hdrChassis : ""),
+              engine_no: it.engine_no || (i === 0 ? hdrEngine : ""),
+            }))
+          )
           if (d.original_before_vat > 0) setOriginalInvoiceTotal(d.original_before_vat)
         } else {
           setItems((prev) =>
@@ -853,7 +877,7 @@ export default function Arm150CreditDebitNotePage() {
             customer_code: customerCode.trim(),
             department_code: departmentCode,
             warehouse_code: warehouseCode,
-            chassis_no: chassisNo.trim(),
+            chassis_no: (items.find((x) => (x.chassis_no || "").trim())?.chassis_no || chassisNo).trim(),
             vat_flag: vatFlag,
             vat_rate: vatFlag === "Y" ? vatRate : 0,
             vat_calc_type: vatCalcType,
@@ -939,7 +963,7 @@ export default function Arm150CreditDebitNotePage() {
         salesman_code: salesmanCode.trim(),
         department_code: departmentCode,
         warehouse_code: warehouseCode,
-        chassis_no: chassisNo.trim(),
+        chassis_no: (items.find((x) => (x.chassis_no || "").trim())?.chassis_no || chassisNo).trim(),
         vat_flag: vatFlag,
         vat_rate: vatFlag === "Y" ? vatRate : 0,
         vat_calc_type: vatCalcType,
