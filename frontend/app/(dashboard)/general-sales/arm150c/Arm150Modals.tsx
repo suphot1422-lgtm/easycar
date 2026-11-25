@@ -476,7 +476,7 @@ export function Arm150LookupModal(props: Arm150LookupModalProps) {
                   <TableHead className="text-xs font-bold">ชื่อสินค้า</TableHead>
                   <TableHead className="w-20 text-center text-xs font-bold">หน่วย</TableHead>
                   <TableHead className="w-24 text-right text-xs font-bold">คงเหลือ</TableHead>
-                  <TableHead className="w-28 text-right text-xs font-bold">ราคาขาย</TableHead>
+                  <TableHead className="w-28 text-right text-xs font-bold">ราคาก่อน VAT</TableHead>
                   <TableHead className="w-20 text-center text-xs font-bold">เลือก</TableHead>
                 </TableRow>
               </TableHeader>

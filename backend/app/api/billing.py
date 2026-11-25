@@ -2498,8 +2498,8 @@ def lookup_products(
                 TRIM(COALESCE(NULLIF(TRIM("UT1PM1"), ''), 'ชิ้น')) AS unit,
                 TRIM(COALESCE("UT2PM1", '')) AS unit2,
                 COALESCE("CVTPM1", 0) AS cvt_qty,
-                COALESCE("UP1PM1", 0.0) AS unit_price,
-                COALESCE("UP2PM1", 0.0) AS price2,
+                ROUND(COALESCE("UP1PM1", 0.0) / 1.07, 2) AS unit_price,
+                ROUND(COALESCE("UP2PM1", 0.0) / 1.07, 3) AS price2,
                 COALESCE("PDCPM1", 0.0) AS discount_pct,
                 TRIM(COALESCE(NULLIF(TRIM("WHSPM1"), ''), 'W00')) AS warehouse
             FROM iszdta."BIKPM1"

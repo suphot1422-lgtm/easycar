@@ -811,8 +811,8 @@ def lookup_arm140_product_stock(
                    COALESCE(TRIM(p."UT2PM1"), '') AS ut2,
                    COALESCE(p."CVTPM1", 0) AS cvt,
                    COALESCE(TRIM(p."STKPM1"), 'N') AS stk,
-                   COALESCE(p."UP1PM1", 0) AS sp1,
-                   COALESCE(p."UP2PM1", 0) AS sp2,
+                   ROUND(COALESCE(p."UP1PM1", 0) / 1.07, 2) AS sp1,
+                   ROUND(COALESCE(p."UP2PM1", 0) / 1.07, 3) AS sp2,
                    COALESCE(TRIM(p."WHSPM1"), '') AS def_whs,
                    COALESCE(im.qt1, 0) AS qt1,
                    COALESCE(im.qt2, 0) AS qt2

@@ -176,10 +176,10 @@ export function Arm150DetailTabs(props: Arm150DetailTabsProps) {
                   <TableHead className="w-24 text-center px-1 py-1.5 text-[11px]">เลขเครื่อง</TableHead>
                   <TableHead className="w-14 text-right px-0.5 py-1.5 text-[11px]">จำนวน (#1)</TableHead>
                   <TableHead className="w-12 text-right px-0.5 py-1.5 text-[11px]">จำนวน (#2)</TableHead>
-                  <TableHead className="w-24 text-right px-1 py-1.5 text-[11px]">ราคา/หน่วย (#1)</TableHead>
+                  <TableHead className="w-28 text-right px-1 py-1.5 text-[11px]">ราคา/หน่วย (#1)</TableHead>
                   <TableHead className="w-16 text-right px-0.5 py-1.5 text-[11px]">ราคา (#2)</TableHead>
                   <TableHead className="w-14 text-right px-0.5 py-1.5 text-[11px]">ส่วนลด (%)</TableHead>
-                  <TableHead className="w-24 text-right px-1.5 py-1.5 text-[11px]">จำนวนเงิน (บาท)</TableHead>
+                  <TableHead className="w-28 text-right px-1.5 py-1.5 text-[11px]">จำนวนเงิน (บาท)</TableHead>
                   <TableHead className="w-24 text-left px-1 py-1.5 text-[11px]">ใบกำกับเดิม</TableHead>
                   <TableHead className="w-20 text-center px-1 py-1.5 text-[11px]">สถานะ</TableHead>
                   {!isReadOnly && <TableHead className="w-8 text-center px-0.5 py-1.5 text-[11px]">ลบ</TableHead>}
