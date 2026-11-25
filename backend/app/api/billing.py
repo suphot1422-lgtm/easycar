@@ -593,6 +593,7 @@ class BatchProcessRequest(BaseModel):
     month: Optional[str] = None
     company_code: str = "99"
     branch_code: str = "00"
+    selected_keys: Optional[List[str]] = None
 
 
 class CreateOrderItemRequest(BaseModel):
@@ -5117,6 +5118,7 @@ def api_arp110c_execute(req: BatchProcessRequest, db: Session = Depends(get_db))
         company_code=req.company_code or "99",
         branch_code=req.branch_code or "00",
         month=req.month,
+        selected_keys=req.selected_keys,
     )
 
 
@@ -5127,6 +5129,7 @@ def api_arp110c_reset(req: BatchProcessRequest, db: Session = Depends(get_db)):
         company_code=req.company_code or "99",
         branch_code=req.branch_code or "00",
         month=req.month,
+        selected_keys=req.selected_keys,
     )
 
 

@@ -16,6 +16,7 @@ import { Arp110Status } from "./types"
 interface Arp110ConfirmModalProps {
   mode: "EXECUTE" | "RESET" | null
   status: Arp110Status | null
+  selectedCount: number
   busy: boolean
   onClose: () => void
   onConfirm: () => void
@@ -24,6 +25,7 @@ interface Arp110ConfirmModalProps {
 export function Arp110ConfirmModal({
   mode,
   status,
+  selectedCount,
   busy,
   onClose,
   onConfirm,
@@ -64,13 +66,15 @@ export function Arp110ConfirmModal({
             {isExecute ? (
               <>
                 <div className="flex justify-between">
-                  <span className="text-muted-foreground">จำนวนรายการรอโอน:</span>
+                  <span className="text-muted-foreground">รายการที่จะประมวลผล:</span>
                   <span className="font-mono font-bold text-amber-700">
-                    {status.pending_count.toLocaleString()} รายการ
+                    {selectedCount > 0
+                      ? `${selectedCount.toLocaleString()} รายการ (ที่เลือก)`
+                      : `${status.pending_count.toLocaleString()} รายการ (ทั้งหมดที่รอโอน)`}
                   </span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-muted-foreground">ยอดขายสุทธิรอโอน:</span>
+                  <span className="text-muted-foreground">ยอดขายสุทธิรอโอนทั้งเดือน:</span>
                   <span className="font-mono font-bold text-emerald-700">
                     {formatCurrency(status.pending_amount)} บาท
                   </span>
@@ -78,9 +82,11 @@ export function Arp110ConfirmModal({
               </>
             ) : (
               <div className="flex justify-between">
-                <span className="text-muted-foreground">รายการในแฟ้มวิเคราะห์เดือนนี้:</span>
+                <span className="text-muted-foreground">รายการที่จะคืนค่า:</span>
                 <span className="font-mono font-bold text-rose-700">
-                  {status.processed_detail_count.toLocaleString()} รายการ
+                  {selectedCount > 0
+                    ? `${selectedCount.toLocaleString()} รายการ (ที่เลือก)`
+                    : `${status.posted_source_count.toLocaleString()} รายการ (ทั้งหมดที่โอนแล้ว)`}
                 </span>
               </div>
             )}

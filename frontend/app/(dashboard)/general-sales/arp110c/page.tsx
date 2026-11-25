@@ -61,6 +61,8 @@ export default function Arp110PostSalesAnalysisPage() {
   const [status, setStatus] = useState<Arp110Status | null>(null)
   const [sourceItems, setSourceItems] = useState<Arp110SourceItem[]>([])
   const [summaryItems, setSummaryItems] = useState<Arp110SummaryItem[]>([])
+  const [selectedPendingKeys, setSelectedPendingKeys] = useState<Set<string>>(new Set())
+  const [selectedPostedKeys, setSelectedPostedKeys] = useState<Set<string>>(new Set())
   const [loading, setLoading] = useState(false)
   const [busy, setBusy] = useState(false)
   const [confirmMode, setConfirmMode] = useState<"EXECUTE" | "RESET" | null>(null)
@@ -111,6 +113,8 @@ export default function Arp110PostSalesAnalysisPage() {
       setStatus(stData)
       setSourceItems(Array.isArray(srcData.items) ? srcData.items : [])
       setSummaryItems(Array.isArray(sumData.items) ? sumData.items : [])
+      setSelectedPendingKeys(new Set())
+      setSelectedPostedKeys(new Set())
       setPage(1)
     } catch {
       setErrorMsg("เกิดข้อผิดพลาดในการเชื่อมต่อเซิร์ฟเวอร์")
@@ -133,6 +137,10 @@ export default function Arp110PostSalesAnalysisPage() {
         confirmMode === "EXECUTE"
           ? "/api/v1/general-sales/arp110c/execute"
           : "/api/v1/general-sales/arp110c/reset"
+      const chosenKeys =
+        confirmMode === "EXECUTE"
+          ? Array.from(selectedPendingKeys)
+          : Array.from(selectedPostedKeys)
       const res = await fetch(url, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -140,6 +148,7 @@ export default function Arp110PostSalesAnalysisPage() {
           company_code: companyCode,
           branch_code: branchCode,
           month,
+          ...(chosenKeys.length > 0 ? { selected_keys: chosenKeys } : {}),
         }),
       })
       const data = await res.json().catch(() => ({}))
@@ -157,7 +166,7 @@ export default function Arp110PostSalesAnalysisPage() {
       setBusy(false)
       setConfirmMode(null)
     }
-  }, [confirmMode, companyCode, branchCode, month, loadAll])
+  }, [confirmMode, companyCode, branchCode, month, selectedPendingKeys, selectedPostedKeys, loadAll])
 
   // คีย์ลัดมาตรฐาน (F3 ออก, F5 รีเฟรช, F9 ล้างผล, F10 ประมวลผล)
   useEffect(() => {
@@ -184,11 +193,40 @@ export default function Arp110PostSalesAnalysisPage() {
     return () => window.removeEventListener("keydown", onKeyDown)
   }, [confirmMode, busy, handleExit, loadAll, status])
 
-  const activeCount = activeTab === "SOURCE" ? sourceItems.length : summaryItems.length
+  const currentItems = activeTab === "SOURCE" ? sourceItems : summaryItems
+  const currentSelected = activeTab === "SOURCE" ? selectedPendingKeys : selectedPostedKeys
+  const setCurrentSelected = activeTab === "SOURCE" ? setSelectedPendingKeys : setSelectedPostedKeys
+  const activeCount = currentItems.length
   const totalPages = Math.max(1, Math.ceil(activeCount / PAGE_SIZE))
 
+  const handleToggleKey = useCallback(
+    (key: string) => {
+      setCurrentSelected((prev) => {
+        const next = new Set(prev)
+        if (next.has(key)) next.delete(key)
+        else next.add(key)
+        return next
+      })
+    },
+    [setCurrentSelected]
+  )
+
+  const handleToggleAll = useCallback(() => {
+    setCurrentSelected((prev) => {
+      if (currentItems.length > 0 && currentItems.every((it) => prev.has(it.row_key))) {
+        return new Set()
+      }
+      return new Set(currentItems.map((it) => it.row_key))
+    })
+  }, [currentItems, setCurrentSelected])
+
+  const tabTotalAmount = useMemo(
+    () => currentItems.reduce((sum, it) => sum + (it.total_amount || 0), 0),
+    [currentItems]
+  )
+
   return (
-    <div className="flex flex-col h-[calc(100vh-3.5rem)] bg-slate-50/70 dark:bg-slate-950 overflow-hidden">
+    <div className="flex flex-col h-[calc(100vh-3.75rem)] bg-slate-50/70 dark:bg-slate-950 overflow-hidden">
       {/* หัวหน้าจอ (ภาษาไทยล้วน ไม่มีปุ่มบนหัวหน้าจอ) */}
       <div className="px-4 py-2.5 bg-card border-b border-border shrink-0">
         <div className="flex items-center gap-2.5">
@@ -351,12 +389,52 @@ export default function Arp110PostSalesAnalysisPage() {
             </button>
           </div>
 
+          {/* แถบเลือกทั้งหมด + สรุปจำนวนรายการ (เหมือน APP110C ภาพที่ 3–4) */}
+          <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-1.5 border-b bg-white dark:bg-slate-900 text-xs shrink-0">
+            <div className="flex items-center gap-3">
+              <button
+                type="button"
+                disabled={currentItems.length === 0}
+                onClick={handleToggleAll}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 text-[11px] font-semibold disabled:opacity-50"
+              >
+                <input
+                  type="checkbox"
+                  readOnly
+                  checked={currentItems.length > 0 && currentItems.every((it) => currentSelected.has(it.row_key))}
+                  className="pointer-events-none accent-blue-600"
+                />
+                <span>เลือกทั้งหมด</span>
+              </button>
+              <span className="text-[11px] text-slate-600 dark:text-slate-400">
+                {activeTab === "SOURCE" ? (
+                  <>
+                    เลือก <strong className="font-mono text-blue-700">{currentSelected.size}</strong> จาก{" "}
+                    <strong className="font-mono">{currentItems.length}</strong> รายการ
+                  </>
+                ) : (
+                  <>
+                    รายการสะสมในแฟ้มวิเคราะห์: <strong className="font-mono text-slate-900 dark:text-slate-100">{currentItems.length}</strong> รายการ | มูลค่าสะสม:{" "}
+                    <strong className="font-mono text-emerald-700">฿{formatCurrency(tabTotalAmount)}</strong>
+                    {currentSelected.size > 0 && (
+                      <span className="ml-2 text-rose-700 font-semibold">
+                        (เลือกคืนค่า {currentSelected.size} รายการ)
+                      </span>
+                    )}
+                  </>
+                )}
+              </span>
+            </div>
+          </div>
+
           <div className="flex-1 min-h-0 overflow-auto">
             <Arp110Tables
               activeTab={activeTab}
               loading={loading}
-              sourceItems={sourceItems}
-              summaryItems={summaryItems}
+              items={currentItems}
+              selectedKeys={currentSelected}
+              onToggleKey={handleToggleKey}
+              onToggleAll={handleToggleAll}
               page={page}
               pageSize={PAGE_SIZE}
             />
@@ -456,6 +534,7 @@ export default function Arp110PostSalesAnalysisPage() {
       <Arp110ConfirmModal
         mode={confirmMode}
         status={status}
+        selectedCount={confirmMode === "EXECUTE" ? selectedPendingKeys.size : selectedPostedKeys.size}
         busy={busy}
         onClose={() => setConfirmMode(null)}
         onConfirm={handleConfirmAction}

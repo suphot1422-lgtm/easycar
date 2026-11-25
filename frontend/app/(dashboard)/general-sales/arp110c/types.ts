@@ -22,6 +22,7 @@ export interface Arp110Status {
 }
 
 export interface Arp110SourceItem {
+  row_key: string
   doc_type: string
   doc_type_label: string
   is_return: boolean
@@ -41,20 +42,7 @@ export interface Arp110SourceItem {
   is_posted: boolean
 }
 
-export interface Arp110SummaryItem {
-  customer_code: string
-  customer_name: string
-  product_code: string
-  product_name: string
-  chassis_no: string
-  sales_qty1: number
-  sales_qty2: number
-  sales_amount: number
-  return_qty1: number
-  return_qty2: number
-  return_amount: number
-  net_amount: number
-}
+export type Arp110SummaryItem = Arp110SourceItem
 
 export interface LookupOption {
   code: string

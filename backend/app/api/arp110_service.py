@@ -97,6 +97,12 @@ def get_arp110_status(
                 COALESCE(SUM(CASE WHEN COALESCE(TRIM("CNVST3"), '') != 'P' AND LEFT(TRIM(COALESCE("DCDST3", '')), 2) = '15'
                     THEN ((COALESCE("SQ1ST3", 0) * COALESCE("UP1ST3", 0)) + (COALESCE("SQ2ST3", 0) * COALESCE("UP2ST3", 0))) * COALESCE(NULLIF("CYRST3", 0), 1)
                     ELSE 0 END), 0) AS pending_return_amt,
+                COALESCE(SUM(CASE WHEN COALESCE(UPPER(TRIM("CNVST3")), '') = 'P' AND LEFT(TRIM(COALESCE("DCDST3", '')), 2) != '15'
+                    THEN ((COALESCE("SQ1ST3", 0) * COALESCE("UP1ST3", 0)) + (COALESCE("SQ2ST3", 0) * COALESCE("UP2ST3", 0))) * COALESCE(NULLIF("CYRST3", 0), 1)
+                    ELSE 0 END), 0) AS posted_sales_amt,
+                COALESCE(SUM(CASE WHEN COALESCE(UPPER(TRIM("CNVST3")), '') = 'P' AND LEFT(TRIM(COALESCE("DCDST3", '')), 2) = '15'
+                    THEN ((COALESCE("SQ1ST3", 0) * COALESCE("UP1ST3", 0)) + (COALESCE("SQ2ST3", 0) * COALESCE("UP2ST3", 0))) * COALESCE(NULLIF("CYRST3", 0), 1)
+                    ELSE 0 END), 0) AS posted_return_amt,
                 COALESCE(SUM(CASE WHEN LEFT(TRIM(COALESCE("DCDST3", '')), 2) != '15'
                     THEN ((COALESCE("SQ1ST3", 0) * COALESCE("UP1ST3", 0)) + (COALESCE("SQ2ST3", 0) * COALESCE("UP2ST3", 0))) * COALESCE(NULLIF("CYRST3", 0), 1)
                     ELSE 0 END), 0) AS total_sales_amt,
@@ -153,6 +159,8 @@ def get_arp110_status(
     p_cnt = int(st3_stats["pending_cnt"] or 0) if st3_stats else 0
     posted_cnt = int(st3_stats["posted_cnt"] or 0) if st3_stats else 0
     p_net = round(float(st3_stats["pending_sales_amt"] or 0) - float(st3_stats["pending_return_amt"] or 0), 2) if st3_stats else 0.0
+    posted_sales = round(float(st3_stats["posted_sales_amt"] or 0), 2) if st3_stats else 0.0
+    posted_returns = round(float(st3_stats["posted_return_amt"] or 0), 2) if st3_stats else 0.0
     sm1_sales = round(float(sm1_stats["sm1_sales"] or 0), 2) if sm1_stats else 0.0
     sm1_returns = round(float(sm1_stats["sm1_returns"] or 0), 2) if sm1_stats else 0.0
 
@@ -170,11 +178,11 @@ def get_arp110_status(
         "pending_amount": p_net,
         "total_sales_amount": round(float(st3_stats["total_sales_amt"] or 0), 2) if st3_stats else 0.0,
         "total_return_amount": round(float(st3_stats["total_return_amt"] or 0), 2) if st3_stats else 0.0,
-        "processed_count": int(sm1_stats["sm1_cnt"] or 0) if sm1_stats else 0,
-        "processed_detail_count": int(sm3_cnt),
-        "processed_sales_amount": sm1_sales,
-        "processed_return_amount": sm1_returns,
-        "processed_amount": round(sm1_sales - sm1_returns, 2),
+        "processed_count": posted_cnt,
+        "processed_detail_count": max(posted_cnt, int(sm3_cnt)),
+        "processed_sales_amount": posted_sales if posted_cnt > 0 else sm1_sales,
+        "processed_return_amount": posted_returns if posted_cnt > 0 else sm1_returns,
+        "processed_amount": round(posted_sales - posted_returns, 2) if posted_cnt > 0 else round(sm1_sales - sm1_returns, 2),
         "status_code": "READY" if p_cnt > 0 else ("UP_TO_DATE" if posted_cnt > 0 else "EMPTY"),
         "status_text": (
             f"มีรายการรอประมวลผล {p_cnt} รายการ"
@@ -184,12 +192,13 @@ def get_arp110_status(
     }
 
 
-def list_arp110_source(
+def _query_arp110_rows(
     db: Session,
     company_code: str = "99",
     branch_code: Optional[str] = "00",
     month: Optional[str] = None,
     search: Optional[str] = None,
+    posted_only: bool = False,
 ) -> Dict[str, Any]:
     cmp_code = (company_code or "99").strip()[:2]
     brn_code = (branch_code or "00").strip()[:2]
@@ -198,7 +207,7 @@ def list_arp110_source(
     conds = [
         'TRIM(t."CMPST3") = :cmp',
         "COALESCE(TRIM(t.\"STSST3\"), 'A') != 'I'",
-        "COALESCE(UPPER(TRIM(t.\"CNVST3\")), '') != 'P'",
+        "COALESCE(UPPER(TRIM(t.\"CNVST3\")), '') = 'P'" if posted_only else "COALESCE(UPPER(TRIM(t.\"CNVST3\")), '') != 'P'",
         't."IDTST3" BETWEEN :min_dt AND :max_dt',
     ]
     params: Dict[str, Any] = {"cmp": cmp_code, "min_dt": min_dt, "max_dt": max_dt}
@@ -252,13 +261,16 @@ def list_arp110_source(
     for r in rows:
         dcd = r["doc_type"] or ""
         is_ret = dcd.startswith("15")
+        doc_no_str = str(int(r["doc_no"] or 0)).zfill(6) if r["doc_no"] else "-"
+        seq_no = int(r["seq_no"] or 1)
         amt = round(((float(r["qty1"] or 0) * float(r["unit_price1"] or 0)) + (float(r["qty2"] or 0) * float(r["unit_price2"] or 0))) * float(r["exg_rate"] or 1), 2)
         items.append({
+            "row_key": f"{dcd}|{doc_no_str}|{seq_no}",
             "doc_type": dcd,
             "doc_type_label": _doc_type_label(dcd),
             "is_return": is_ret,
-            "doc_no": str(int(r["doc_no"] or 0)).zfill(6) if r["doc_no"] else "-",
-            "seq_no": int(r["seq_no"] or 1),
+            "doc_no": doc_no_str,
+            "seq_no": seq_no,
             "doc_date_formatted": _fmt_date(r["doc_date"]),
             "customer_code": r["customer_code"] or "",
             "customer_name": r["customer_name"] or "",
@@ -275,6 +287,16 @@ def list_arp110_source(
     return {"month": month_fmt, "items": items, "total": len(items)}
 
 
+def list_arp110_source(
+    db: Session,
+    company_code: str = "99",
+    branch_code: Optional[str] = "00",
+    month: Optional[str] = None,
+    search: Optional[str] = None,
+) -> Dict[str, Any]:
+    return _query_arp110_rows(db, company_code, branch_code, month, search, posted_only=False)
+
+
 def list_arp110_summary(
     db: Session,
     company_code: str = "99",
@@ -282,73 +304,7 @@ def list_arp110_summary(
     month: Optional[str] = None,
     search: Optional[str] = None,
 ) -> Dict[str, Any]:
-    cmp_code = (company_code or "99").strip()[:2]
-    brn_code = (branch_code or "00").strip()[:2]
-    yy, mm, _, _, month_fmt = _parse_month_yy(month)
-    m1 = f"{mm:02d}"
-    m2 = f"{mm + 12:02d}"
-
-    conds = [
-        'TRIM(m."CMPSM1") = :cmp',
-        'm."YARSM1" = :yar',
-        f'(COALESCE(m."S{m1}SM1", 0) != 0 OR COALESCE(m."T{m1}SM1", 0) != 0 OR COALESCE(m."Q{m1}SM1", 0) != 0 OR COALESCE(m."R{m1}SM1", 0) != 0)',
-    ]
-    params: Dict[str, Any] = {"cmp": cmp_code, "yar": yy}
-    if brn_code and brn_code != "ALL":
-        conds.append('TRIM(m."BRNSM1") = :brn')
-        params["brn"] = brn_code
-    if search and search.strip():
-        conds.append("""(
-            TRIM(COALESCE(m."CNOSM1", '')) ILIKE :q OR
-            TRIM(COALESCE(c."TNMCM1", '')) ILIKE :q OR
-            TRIM(COALESCE(m."ITNSM1", '')) ILIKE :q OR
-            TRIM(COALESCE(p."TN1PM1", '')) ILIKE :q OR
-            TRIM(COALESCE(m."SERSM1", '')) ILIKE :q
-        )""")
-        params["q"] = f"%{search.strip()}%"
-
-    rows = db.execute(
-        text(f"""
-            SELECT
-                TRIM(m."CNOSM1") AS customer_code,
-                COALESCE(NULLIF(TRIM(c."TNMCM1"), ''), TRIM(m."CNOSM1")) AS customer_name,
-                TRIM(m."ITNSM1") AS product_code,
-                COALESCE(NULLIF(TRIM(p."TN1PM1"), ''), NULLIF(TRIM(p."EN1PM1"), ''), TRIM(m."ITNSM1")) AS product_name,
-                TRIM(COALESCE(m."SERSM1", '')) AS chassis_no,
-                COALESCE(m."Q{m1}SM1", 0) AS sales_qty1,
-                COALESCE(m."Q{m2}SM1", 0) AS sales_qty2,
-                COALESCE(m."S{m1}SM1", 0) AS sales_amount,
-                COALESCE(m."R{m1}SM1", 0) AS return_qty1,
-                COALESCE(m."R{m2}SM1", 0) AS return_qty2,
-                COALESCE(m."T{m1}SM1", 0) AS return_amount
-            FROM iszdta."BIKSM1" m
-            LEFT JOIN iszdta."BIKCM1" c ON TRIM(m."CNOSM1") = TRIM(c."CNOCM1")
-            LEFT JOIN iszdta."BIKPM1" p ON TRIM(m."ITNSM1") = TRIM(p."ITNPM1")
-            WHERE {' AND '.join(conds)}
-            ORDER BY COALESCE(m."S{m1}SM1", 0) DESC, TRIM(m."CNOSM1") ASC
-            LIMIT 500
-        """),
-        params,
-    ).mappings().all()
-
-    items = [
-        {
-            "customer_code": r["customer_code"] or "",
-            "customer_name": r["customer_name"] or "",
-            "product_code": r["product_code"] or "",
-            "product_name": r["product_name"] or "",
-            "chassis_no": r["chassis_no"] or "",
-            "sales_qty1": float(r["sales_qty1"] or 0),
-            "sales_qty2": float(r["sales_qty2"] or 0),
-            "sales_amount": round(float(r["sales_amount"] or 0), 2),
-            "return_qty1": float(r["return_qty1"] or 0),
-            "return_qty2": float(r["return_qty2"] or 0),
-            "return_amount": round(float(r["return_amount"] or 0), 2),
-            "net_amount": round(float(r["sales_amount"] or 0) - float(r["return_amount"] or 0), 2),
-        }
-        for r in rows
-    ]
-    return {"month": month_fmt, "items": items, "total": len(items)}
+    return _query_arp110_rows(db, company_code, branch_code, month, search, posted_only=True)
 
 
 def _rebuild_arp110_rankings(
@@ -483,10 +439,11 @@ def execute_arp110_batch(
     company_code: str = "99",
     branch_code: Optional[str] = "00",
     month: Optional[str] = None,
+    selected_keys: Optional[List[str]] = None,
 ) -> Dict[str, Any]:
     """
     Exact AS/400 ARP110 (L126-371):
-    For each active BIKST3 row in selected month where CNVST3 != 'P':
+    For each active BIKST3 row in selected month where CNVST3 != 'P' (optionally filtered by selected_keys):
       1. Lookup BIKPM1.CVTPM1 for dual-unit carry-over
       2. Accumulate into BIKSM1 (KSM1: CMP, BRN, CNO, ITN, SER, YY) -> Q/S (sales) or R/T (returns when DCD starts with '15')
       3. Accumulate into BIKSM2 (KSM2: CMP, BRN, CNO, ITN, SER, IDTST3) -> QT/SAL or RT/RCT
@@ -512,12 +469,19 @@ def execute_arp110_batch(
             WHERE TRIM(t."CMPST3") = :cmp
               {brn_clause}
               AND COALESCE(TRIM(t."STSST3"), 'A') != 'I'
-              AND COALESCE(TRIM(t."CNVST3"), '') != 'P'
+              AND COALESCE(UPPER(TRIM(t."CNVST3")), '') != 'P'
               AND t."IDTST3" BETWEEN :min_dt AND :max_dt
             ORDER BY t."IDTST3" ASC, t."DNOST3" ASC, t."SEQST3" ASC
         """),
         params,
     ).mappings().all()
+
+    if selected_keys:
+        key_set = {k.strip() for k in selected_keys if k and k.strip()}
+        rows = [
+            r for r in rows
+            if f"{(r['DCDST3'] or '').strip()}|{str(int(r['DNOST3'] or 0)).zfill(6)}|{int(r['SEQST3'] or 1)}" in key_set
+        ]
 
     if not rows:
         return {
@@ -754,8 +718,9 @@ def reset_arp110_batch(
     company_code: str = "99",
     branch_code: Optional[str] = "00",
     month: Optional[str] = None,
+    selected_keys: Optional[List[str]] = None,
 ) -> Dict[str, Any]:
-    """AS/400 ARP11A + CLRPFM scoped safely to selected (company, branch, month)."""
+    """AS/400 ARP11A + CLRPFM scoped safely to selected (company, branch, month), supporting optional selective keys."""
     cmp_code = (company_code or "99").strip()[:2]
     brn_code = (branch_code or "00").strip()[:2]
     yy, mm, min_dt, max_dt, month_fmt = _parse_month_yy(month)
@@ -769,6 +734,37 @@ def reset_arp110_batch(
     params: Dict[str, Any] = {"cmp": cmp_code, "min_dt": min_dt, "max_dt": max_dt, "yar": yy}
     if brn_st3:
         params["brn"] = brn_code
+
+    keep_keys: List[str] = []
+    reset_count_target: Optional[int] = None
+    if selected_keys:
+        sel_set = {k.strip() for k in selected_keys if k and k.strip()}
+        posted_rows = db.execute(
+            text(f"""
+                SELECT TRIM(COALESCE("DCDST3", '')) AS dcd, "DNOST3" AS dno, COALESCE("SEQST3", 1) AS seq
+                FROM iszdta."BIKST3"
+                WHERE TRIM("CMPST3") = :cmp {brn_st3}
+                  AND COALESCE(TRIM("STSST3"), 'A') != 'I'
+                  AND COALESCE(UPPER(TRIM("CNVST3")), '') = 'P'
+                  AND "IDTST3" BETWEEN :min_dt AND :max_dt
+            """),
+            params,
+        ).mappings().all()
+        reset_matches = 0
+        for pr in posted_rows:
+            k = f"{pr['dcd']}|{str(int(pr['dno'] or 0)).zfill(6)}|{int(pr['seq'] or 1)}"
+            if k in sel_set:
+                reset_matches += 1
+            else:
+                keep_keys.append(k)
+        reset_count_target = reset_matches
+        if reset_matches == 0:
+            return {
+                "success": True,
+                "month": month_fmt,
+                "reset_records": 0,
+                "message": "ไม่พบรายการที่เลือกในแฟ้มวิเคราะห์ขาย",
+            }
 
     r_st3 = db.execute(
         text(f"""
@@ -822,9 +818,20 @@ def reset_arp110_batch(
         )
     db.commit()
 
+    # ถ้าระบุคืนค่าเฉพาะบางรายการ ให้ re-post รายการที่เหลืออยู่กลับเข้า BIKSM1/2/3/SW1-3 อัตโนมัติ
+    if keep_keys:
+        execute_arp110_batch(
+            db,
+            company_code=cmp_code,
+            branch_code=brn_code,
+            month=month_fmt,
+            selected_keys=keep_keys,
+        )
+
+    final_reset_cnt = int(reset_count_target) if reset_count_target is not None else int(r_st3)
     return {
         "success": True,
         "month": month_fmt,
-        "reset_records": int(r_st3),
-        "message": f"คืนค่ากลับไปรอประมวลผลเดือน {month_fmt} จำนวน {r_st3} รายการเรียบร้อยแล้ว",
+        "reset_records": final_reset_cnt,
+        "message": f"คืนค่ากลับไปรอประมวลผลเดือน {month_fmt} จำนวน {final_reset_cnt} รายการเรียบร้อยแล้ว",
     }
