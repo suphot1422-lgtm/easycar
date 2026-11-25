@@ -1288,8 +1288,8 @@ export const MENU_SYSTEMS: SystemSection[] = [
           },
           {
             "id": "receipts-cat-1-item-5",
-            "label": "ทำการเปลี่ยนหรือแลกเช็ด",
-            "fullLabel": "ทำการเปลี่ยนหรือแลกเช็ด (ARM240C)",
+            "label": "ทำการเปลี่ยนหรือแลกเช็ค",
+            "fullLabel": "ทำการเปลี่ยนหรือแลกเช็ค (ARM240C)",
             "code": "ARM240C",
             "href": "/receipts/arm240c"
           }
