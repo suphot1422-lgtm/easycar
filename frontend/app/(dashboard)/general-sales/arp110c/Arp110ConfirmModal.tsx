@@ -42,8 +42,8 @@ export function Arp110ConfirmModal({
               <AlertTriangle className="w-4 h-4 text-rose-600" />
             )}
             {isExecute
-              ? "ยืนยันการประมวลผลโอนรายการขายเข้าแฟ้มวิเคราะห์ขาย"
-              : "ยืนยันการล้างผลการประมวลผลประจำเดือน"}
+              ? "ยืนยันเริ่มประมวลผลข้อมูลเข้าแฟ้มวิเคราะห์ขาย"
+              : "ยืนยันการคืนค่ากลับไปรอประมวลผล"}
           </DialogTitle>
         </DialogHeader>
 
@@ -104,12 +104,12 @@ export function Arp110ConfirmModal({
             onClick={onConfirm}
             className={
               isExecute
-                ? "h-7 text-xs bg-emerald-600 hover:bg-emerald-700 text-white gap-1"
+                ? "h-7 text-xs bg-blue-600 hover:bg-blue-700 text-white gap-1"
                 : "h-7 text-xs bg-rose-600 hover:bg-rose-700 text-white gap-1"
             }
           >
             {isExecute ? <Play className="w-3.5 h-3.5" /> : <RotateCcw className="w-3.5 h-3.5" />}
-            {busy ? "กำลังดำเนินการ..." : isExecute ? "ยืนยันประมวลผล" : "ยืนยันล้างผล"}
+            {busy ? "กำลังดำเนินการ..." : isExecute ? "ยืนยันเริ่มประมวลผล" : "ยืนยันคืนค่ากลับไปรอประมวลผล"}
           </Button>
         </DialogFooter>
       </DialogContent>

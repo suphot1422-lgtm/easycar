@@ -63,7 +63,7 @@ export function Arp110Tables({
             ) : pagedSource.length === 0 ? (
               <TableRow>
                 <TableCell colSpan={12} className="text-center py-10 text-muted-foreground">
-                  ไม่พบรายการขายสินค้าในเดือนที่เลือก
+                  ไม่มีรายการขายสินค้าที่รอประมวลผล
                 </TableCell>
               </TableRow>
             ) : (
@@ -81,7 +81,7 @@ export function Arp110Tables({
                           : "bg-amber-50 text-amber-800 border-amber-300"
                       )}
                     >
-                      {it.is_posted ? "โอนแล้ว" : "รอโอน"}
+                      {it.is_posted ? "โอนแล้ว" : "รอประมวลผล"}
                     </span>
                   </TableCell>
                   <TableCell className="text-center whitespace-nowrap">

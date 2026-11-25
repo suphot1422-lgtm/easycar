@@ -148,6 +148,7 @@ export default function Arp110PostSalesAnalysisPage() {
       } else {
         setSuccessMsg(data.message || "ดำเนินการเรียบร้อยแล้ว")
         if (confirmMode === "EXECUTE") setActiveTab("SUMMARY")
+        if (confirmMode === "RESET") setActiveTab("SOURCE")
         await loadAll()
       }
     } catch {
@@ -330,7 +331,7 @@ export default function Arp110PostSalesAnalysisPage() {
               )}
             >
               <Database className="w-3.5 h-3.5" />
-              1. รายการขายประจำเดือน ({sourceItems.length})
+              รายการขายสินค้าที่รอประมวลผล ({sourceItems.length})
             </button>
             <button
               type="button"
@@ -346,7 +347,7 @@ export default function Arp110PostSalesAnalysisPage() {
               )}
             >
               <BarChart3 className="w-3.5 h-3.5" />
-              2. สรุปแฟ้มวิเคราะห์ขายประจำเดือน ({summaryItems.length})
+              แฟ้มข้อมูลวิเคราะห์ขาย (ประวัติที่โอนแล้ว) ({summaryItems.length})
             </button>
           </div>
 
@@ -403,19 +404,9 @@ export default function Arp110PostSalesAnalysisPage() {
         </div>
       </div>
 
-      {/* แถบปุ่มคำสั่งด้านล่างแถวเดียว */}
+      {/* แถบปุ่มคำสั่งด้านล่างแถวเดียว (เหมือน APP110C ภาพที่ 1) */}
       <div className="px-4 py-1.5 border-t border-border bg-card flex items-center justify-between gap-2 shrink-0">
         <div className="flex items-center gap-1.5">
-          <Button
-            type="button"
-            size="sm"
-            disabled={busy || (status?.pending_count ?? 0) === 0}
-            onClick={() => setConfirmMode("EXECUTE")}
-            className="h-7 px-3 text-xs bg-emerald-600 hover:bg-emerald-700 text-white font-semibold gap-1.5"
-          >
-            <Play className="w-3.5 h-3.5" />
-            ประมวลผลโอนข้อมูล (F10)
-          </Button>
           <Button
             type="button"
             variant="outline"
@@ -425,7 +416,17 @@ export default function Arp110PostSalesAnalysisPage() {
             className="h-7 px-3 text-xs border-rose-300 text-rose-700 hover:bg-rose-50 font-semibold gap-1.5"
           >
             <RotateCcw className="w-3.5 h-3.5" />
-            ล้างผลการประมวลผล (F9)
+            คืนค่ากลับไปรอประมวลผล (F9)
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            disabled={busy || (status?.pending_count ?? 0) === 0}
+            onClick={() => setConfirmMode("EXECUTE")}
+            className="h-7 px-3 text-xs bg-blue-600 hover:bg-blue-700 text-white font-semibold gap-1.5"
+          >
+            <Play className="w-3.5 h-3.5" />
+            เริ่มประมวลผลข้อมูล (Enter / F10)
           </Button>
           <Button
             type="button"

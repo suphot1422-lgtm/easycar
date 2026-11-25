@@ -53,9 +53,9 @@ def _doc_type_label(dcd: str) -> str:
     if c.startswith("15"):
         return "รับคืน/ลดหนี้"
     if c == "112":
-        return "ขายอ้างใบสั่งขาย"
+        return "ขายผ่านใบสั่งขาย"
     if c in ("115", "131"):
-        return "ขายไม่อ้างใบสั่งขาย"
+        return "ขายไม่ผ่านใบสั่งขาย"
     return f"เอกสาร {c}" if c else "ขายสินค้า"
 
 
@@ -198,6 +198,7 @@ def list_arp110_source(
     conds = [
         'TRIM(t."CMPST3") = :cmp',
         "COALESCE(TRIM(t.\"STSST3\"), 'A') != 'I'",
+        "COALESCE(UPPER(TRIM(t.\"CNVST3\")), '') != 'P'",
         't."IDTST3" BETWEEN :min_dt AND :max_dt',
     ]
     params: Dict[str, Any] = {"cmp": cmp_code, "min_dt": min_dt, "max_dt": max_dt}
@@ -825,5 +826,5 @@ def reset_arp110_batch(
         "success": True,
         "month": month_fmt,
         "reset_records": int(r_st3),
-        "message": f"ล้างผลการประมวลผลเดือน {month_fmt} และคืนสถานะรอโอนจำนวน {r_st3} รายการเรียบร้อยแล้ว",
+        "message": f"คืนค่ากลับไปรอประมวลผลเดือน {month_fmt} จำนวน {r_st3} รายการเรียบร้อยแล้ว",
     }
