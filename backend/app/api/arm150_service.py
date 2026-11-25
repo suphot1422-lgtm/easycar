@@ -457,7 +457,7 @@ def _ensure_bikam3_and_adjust(
                     "cno": cno_clean, "acc": acc_code,
                     "reg": (geo.get("reg") or "")[:1], "are": (geo.get("are") or "")[:1],
                     "sub": (geo.get("sub") or "")[:1], "amp": (geo.get("amp") or "")[:2],
-                    "ctp": (geo.get("ctp") or "")[:2], "dtl": (geo.get("dtl") or "")[:4],
+                    "ctp": (geo.get("ctp") or "")[:2], "dtl": (geo.get("dtl") or "")[:7],
                     "crt": base_crt, "crl": base_crl,
                 },
             )
@@ -1846,7 +1846,7 @@ def _apply_stock_movement(
             "uc1": _r2(uc1), "uc2": _r3(uc2), "up1": _r2(up1), "up2": _r3(up2),
             "cno": cno, "reg": (geo.get("reg") or "")[:1], "are": (geo.get("are") or "")[:1],
             "sub": (geo.get("sub") or "")[:1], "amp": (geo.get("amp") or "")[:2],
-            "ctp": (geo.get("ctp") or "")[:2], "dtl": (geo.get("dtl") or "")[:4],
+            "ctp": (geo.get("ctp") or "")[:2], "dtl": (geo.get("dtl") or "")[:7],
             "shp": shp, "crt": max(0, min(999, int(crt or 0))), "abb": abb,
         },
     )
@@ -2293,6 +2293,17 @@ def _write_arm150_ar_vat_gl(
                 "ddt": rddt_ymd, "nar": nar60,
             },
         )
+        next_rsq_am2 = int(
+            db.execute(
+                text("""
+                    SELECT COALESCE(MAX("RSQAM2"), 0) + 1
+                    FROM iszdta."BIKAM2"
+                    WHERE TRIM("CMPAM2") = :cmp AND TRIM("BRNAM2") = :brn
+                      AND "YARAM2" = :yar AND TRIM("RDCAM2") = :rdc AND TRIM("RDNAM2") = :rdn
+                """),
+                {"cmp": cmp, "brn": brn, "yar": yar, "rdc": inv_dcd, "rdn": inv_no},
+            ).scalar() or 1
+        )
         db.execute(
             text("""
                 INSERT INTO iszdta."BIKAM2" (
@@ -2305,7 +2316,7 @@ def _write_arm150_ar_vat_gl(
                     "ABBAM2", "DDTAM2", "SERAM2"
                 ) VALUES (
                     'A', :yar, :cno, :cmp,
-                    :rdt, :rdc, :rdn, 1,
+                    :rdt, :rdc, :rdn, :rsq,
                     :brn, :dep, 'Y', :idt,
                     :dcd, :dno, :seq, :atp,
                     :amt, :amt,
@@ -2315,7 +2326,7 @@ def _write_arm150_ar_vat_gl(
             """),
             {
                 "yar": yar, "cno": cno, "cmp": cmp,
-                "rdt": rdt_ymd, "rdc": inv_dcd, "rdn": inv_no,
+                "rdt": rdt_ymd, "rdc": inv_dcd, "rdn": inv_no, "rsq": next_rsq_am2,
                 "brn": brn, "dep": am1["dep"] or dep, "idt": idt_ymd,
                 "dcd": dcd, "dno": dno, "seq": rt2_seq, "atp": atp_flag,
                 "amt": amt,

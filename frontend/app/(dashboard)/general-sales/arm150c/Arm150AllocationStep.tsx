@@ -34,6 +34,7 @@ interface Arm150AllocationStepProps {
   unallocatedAmount: number
   settlements: Arm150SettlementLine[]
   loadingSettlements: boolean
+  formError?: string
   onBackToStep1: () => void
   onReloadSettlements: () => void
   onAutoAllocateSettlements: () => void
@@ -60,6 +61,7 @@ export function Arm150AllocationStep(props: Arm150AllocationStepProps) {
     unallocatedAmount,
     settlements,
     loadingSettlements,
+    formError,
     onBackToStep1,
     onReloadSettlements,
     onAutoAllocateSettlements,
@@ -168,10 +170,10 @@ export function Arm150AllocationStep(props: Arm150AllocationStepProps) {
         </div>
       </div>
 
-      {stepError && (
-        <div className="rounded border border-rose-300 bg-rose-50 px-3 py-1.5 text-xs text-rose-700 font-semibold flex items-center gap-2 shrink-0">
+      {(formError || stepError) && (
+        <div className="rounded border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/50 px-3 py-1.5 text-xs text-rose-700 dark:text-rose-300 font-semibold flex items-center gap-2 shrink-0">
           <AlertTriangle className="w-3.5 h-3.5 text-rose-600 shrink-0" />
-          <span>{stepError}</span>
+          <span>{formError || stepError}</span>
         </div>
       )}
       {/* ตารางรายการใบกำกับภาษีลูกหนี้ที่จะตัดยอด/เพิ่มหนี้ (Scroll เฉพาะตาราง) */}

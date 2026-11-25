@@ -1014,9 +1014,13 @@ export default function Arm150CreditDebitNotePage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       })
-      const data = await res.json()
+      const data = await res.json().catch(() => ({}))
       if (!res.ok) {
-        const msg: string = data?.detail || "ไม่สามารถบันทึกเอกสารได้ กรุณาตรวจสอบข้อมูลอีกครั้ง"
+        const msg: string =
+          data?.detail ||
+          (res.status >= 500
+            ? `เกิดข้อผิดพลาดจากเซิร์ฟเวอร์ขณะบันทึกเอกสาร (HTTP ${res.status}) กรุณาลองใหม่อีกครั้ง`
+            : "ไม่สามารถบันทึกเอกสารได้ กรุณาตรวจสอบข้อมูลอีกครั้ง")
         const nextErr = new Set<string>()
         if (msg.includes("งวดบัญชี")) nextErr.add("gl_period")
         if (msg.includes("วันที่เอกสาร") || msg.includes("ปิดการบันทึก")) nextErr.add("doc_date")
@@ -1644,6 +1648,7 @@ export default function Arm150CreditDebitNotePage() {
           unallocatedAmount={unallocatedAmount}
           settlements={settlements}
           loadingSettlements={loadingSettlements}
+          formError={formError}
           onBackToStep1={() => setWizardStep(1)}
           onReloadSettlements={() =>
             loadOpenInvoicesForCustomer(
