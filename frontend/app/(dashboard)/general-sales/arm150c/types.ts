@@ -26,6 +26,8 @@ export interface ProductLookupItem {
   pack_size: number
   unit_price_major: number
   unit_price_minor: number
+  unit_price_major_inc_vat?: number
+  unit_price_minor_inc_vat?: number
   unit_cost_major: number
   unit_cost_minor: number
   lot_flag: string

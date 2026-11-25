@@ -53,6 +53,8 @@ interface Arm150DetailTabsProps {
 
   beforeVat: number
   vatAmount: number
+  vatOverride?: number | null
+  onVatOverrideChange?: (val: number | null) => void
   totalAmount: number
   allocatedAmount: number
   unallocatedAmount: number
@@ -86,6 +88,8 @@ export function Arm150DetailTabs(props: Arm150DetailTabsProps) {
     onUpdateSettlementNarration,
     beforeVat,
     vatAmount,
+    vatOverride,
+    onVatOverrideChange,
     totalAmount,
     allocatedAmount,
     unallocatedAmount,
@@ -441,7 +445,26 @@ export function Arm150DetailTabs(props: Arm150DetailTabsProps) {
                 <span className="text-[10px] text-slate-500">
                   {vatFlag !== "N" ? `ภาษีมูลค่าเพิ่ม (${vatRate}%)` : "ภาษีมูลค่าเพิ่ม (0%)"}
                 </span>
-                <span className="font-mono font-bold text-slate-900 dark:text-slate-100">{formatCurrency(vatAmount)}</span>
+                {!isReadOnly && vatFlag === "Y" && onVatOverrideChange ? (
+                  <input
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    value={vatOverride !== null && vatOverride !== undefined ? vatOverride : vatAmount}
+                    onChange={(e) => {
+                      const v = e.target.value.trim()
+                      if (v === "") onVatOverrideChange(null)
+                      else {
+                        const n = Number(v)
+                        if (!Number.isNaN(n) && n >= 0) onVatOverrideChange(n)
+                      }
+                    }}
+                    title="ปรับยอดภาษีมูลค่าเพิ่มได้โดยตรงกรณีมีเศษปัดสตางค์"
+                    className="w-24 text-right font-mono font-bold text-xs text-slate-900 dark:text-slate-100 bg-transparent border-b border-dashed border-slate-300 focus:border-blue-500 focus:outline-none"
+                  />
+                ) : (
+                  <span className="font-mono font-bold text-slate-900 dark:text-slate-100">{formatCurrency(vatAmount)}</span>
+                )}
               </div>
               <div className="flex flex-col gap-0.5 px-2.5 py-1 rounded bg-blue-50 dark:bg-blue-950/50 border border-blue-200 dark:border-blue-800 text-right">
                 <span className="text-[10px] font-bold text-blue-800 dark:text-blue-300">รวมเงินทั้งสิ้น</span>

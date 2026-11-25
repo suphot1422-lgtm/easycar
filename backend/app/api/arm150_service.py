@@ -79,6 +79,7 @@ class Arm150SaveRequest(BaseModel):
     vat_flag: str = "Y"
     vat_rate: float = 7.0
     vat_calc_type: str = "E"
+    vat_override: Optional[float] = None
     reason_1: str = ""
     reason_2: str = ""
     reason_3: str = ""
@@ -711,6 +712,8 @@ def lookup_arm150_products(
                    COALESCE(p."CVTPM1", 1) AS pack_size,
                    ROUND(COALESCE(p."UP1PM1", 0) / 1.07, 2) AS unit_price_major,
                    ROUND(COALESCE(p."UP2PM1", 0) / 1.07, 3) AS unit_price_minor,
+                   COALESCE(p."UP1PM1", 0) AS unit_price_major_inc_vat,
+                   COALESCE(p."UP2PM1", 0) AS unit_price_minor_inc_vat,
                    ROUND(COALESCE(p."UC1PM1", 0) / 1.07, 2) AS unit_cost_major,
                    ROUND(COALESCE(p."UC2PM1", 0) / 1.07, 3) AS unit_cost_minor,
                    TRIM(COALESCE(p."LOTPM1", 'N')) AS lot_flag,
@@ -745,7 +748,7 @@ def lookup_arm150_products(
         d = dict(r)
         for k in ("pack_size", "on_hand_major", "on_hand_minor"):
             d[k] = int(d[k] or 0)
-        for k in ("unit_price_major", "unit_price_minor", "unit_cost_major", "unit_cost_minor"):
+        for k in ("unit_price_major", "unit_price_minor", "unit_price_major_inc_vat", "unit_price_minor_inc_vat", "unit_cost_major", "unit_cost_minor"):
             d[k] = float(d[k] or 0)
         out.append(d)
     return out
@@ -1006,6 +1009,7 @@ def get_arm150_reference_invoice_items(
     ).mappings().all()
     items = []
     before_vat_sum = 0.0
+    vam_sum = 0.0
     inv_date = ""
     hdr: Dict[str, Any] = {}
     for r in st3_rows:
@@ -1014,6 +1018,7 @@ def get_arm150_reference_invoice_items(
         disc_factor = 1.0 - (float(r["pdc"] or 0) / 100.0)
         line_amt = _r2(float(r["it_amt"]) if float(r["it_amt"] or 0) > 0 else gross * disc_factor)
         before_vat_sum = _r2(before_vat_sum + line_amt)
+        vam_sum = _r2(vam_sum + float(r["vat_amt"] or 0))
         if not hdr:
             hdr = {
                 "branch_code": r["brn"], "department_code": r["dep"], "customer_code": r["cno"],
@@ -1046,6 +1051,21 @@ def get_arm150_reference_invoice_items(
             "line_department": r["dep"],
             "lot_no": int(r["lot_no"] or 0),
         })
+    if hdr and hdr.get("vat_calc_type") != "I" and vam_sum > 0 and before_vat_sum > 0:
+        am1_amt = float(
+            db.execute(
+                text("""
+                    SELECT COALESCE("AMTAM1", 0) FROM iszdta."BIKAM1"
+                    WHERE TRIM("CMPAM1") = :cmp AND TRIM("DCDAM1") = :dcd
+                      AND (TRIM("DNOAM1") = :raw OR REGEXP_REPLACE(TRIM("DNOAM1"), '^0+', '') = :dno_s)
+                    LIMIT 1
+                """),
+                {"cmp": cmp, "dcd": dcd, "raw": raw_no, "dno_s": str(dno_int)},
+            ).scalar()
+            or 0
+        )
+        if am1_amt > 0 and abs(before_vat_sum - am1_amt) < 0.05:
+            hdr["vat_calc_type"] = "I"
     return {
         "invoice_doc_code": dcd,
         "invoice_no": raw_no,
@@ -1119,15 +1139,35 @@ def _check_arm150_lock_state(
     return True, ""
 
 
-def _compute_vat_and_totals(raw_lines_sum: float, vat_flag: str, vat_rate: float, vat_calc_type: str) -> Tuple[float, float, float]:
+def _compute_vat_and_totals(
+    raw_lines_sum: float,
+    vat_flag: str,
+    vat_rate: float,
+    vat_calc_type: str,
+    vat_override: Optional[float] = None,
+) -> Tuple[float, float, float]:
     wa03 = _r2(raw_lines_sum)
     if (vat_flag or "Y").strip().upper() != "Y" or vat_rate <= 0:
         return wa03, 0.0, wa03
+    if vat_override is not None and float(vat_override) >= 0:
+        va = _r2(vat_override)
+        if (vat_calc_type or "E").strip().upper() == "I":
+            return _r2(wa03 - va), va, wa03
+        return wa03, va, _r2(wa03 + va)
     if (vat_calc_type or "E").strip().upper() == "I":
         before_vat = _r2(wa03 / (1.0 + (vat_rate / 100.0)))
         vat_amt = _r2(wa03 - before_vat)
         return before_vat, vat_amt, wa03
-    vat_amt = _r2(wa03 * (vat_rate / 100.0))
+    d_base = Decimal(str(wa03))
+    d_rate = Decimal(str(vat_rate))
+    raw_vat = (d_base * d_rate) / Decimal("100")
+    vat_dec = raw_vat.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+    # กรณีเศษครึ่งสตางค์พอดี (เช่น 2,441,121.50 * 7% = 170,878.505) หากปัดลงทำให้ยอดสุทธิเป็นบาทถ้วนเป๊ะ (2,612,000.00) ให้ใช้ยอดนั้น
+    if (raw_vat * Decimal("100")) % Decimal("1") == Decimal("0.5"):
+        vat_down = (raw_vat - Decimal("0.005")).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+        if (d_base + vat_down) % Decimal("1") == Decimal("0"):
+            vat_dec = vat_down
+    vat_amt = float(vat_dec)
     return wa03, vat_amt, _r2(wa03 + vat_amt)
 
 
@@ -2019,7 +2059,7 @@ def _write_arm150_records(
     if active_raw_sum <= 0:
         raise HTTPException(status_code=400, detail="ต้องมีรายการสินค้าสถานะปกติที่มียอดเงินมากกว่า 0.00 อย่างน้อย 1 รายการ")
 
-    before_vat, vat_amt, total_amt = _compute_vat_and_totals(active_raw_sum, vat_flag, vat_rate, vte)
+    before_vat, vat_amt, total_amt = _compute_vat_and_totals(active_raw_sum, vat_flag, vat_rate, vte, req.vat_override)
     rev_group_map: Dict[Tuple[str, str, str, str, str], float] = {}
     first_rev_acc: Optional[Tuple[str, str, str, str, str]] = None
     for ln in prepared_lines:
@@ -2836,7 +2876,7 @@ def preview_arm150_accounting(db: Session, req: Arm150SaveRequest) -> Dict[str, 
         l_bv, _, _ = _compute_vat_and_totals(line_raw, vat_flag, vat_rate, vte)
         line_accs.append((acc, l_bv))
 
-    before_vat, vat_amt, total_amt = _compute_vat_and_totals(raw_sum, vat_flag, vat_rate, vte)
+    before_vat, vat_amt, total_amt = _compute_vat_and_totals(raw_sum, vat_flag, vat_rate, vte, req.vat_override)
     if total_amt <= 0 or not cno:
         return {"before_vat": before_vat, "vat_amount": vat_amt, "total_amount": total_amt, "gl_entries": []}
 
