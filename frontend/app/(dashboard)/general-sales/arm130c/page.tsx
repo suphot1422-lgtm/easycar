@@ -123,7 +123,7 @@ export default function Arm130SoDeliveryPage() {
     { code: "00", name: "สำนักงานใหญ่" },
   ])
   const [departments, setDepartments] = useState<LookupOption[]>([
-    { code: "62", name: "ฝ่ายขายและการตลาด" },
+    { code: "00", name: "ส่วนกลาง" },
   ])
   const [accountTypes, setAccountTypes] = useState<LookupOption[]>([])
   const [routes, setRoutes] = useState<LookupOption[]>([])
@@ -181,7 +181,7 @@ export default function Arm130SoDeliveryPage() {
 
   const [shipToCustomer, setShipToCustomer] = useState("")
   const [shipToCustomerName, setShipToCustomerName] = useState("")
-  const [departmentCode, setDepartmentCode] = useState("62")
+  const [departmentCode, setDepartmentCode] = useState("00")
   const [accountTypeNameState, setAccountTypeNameState] = useState("")
   const [deliveryMethod, setDeliveryMethod] = useState("L")
   const [shipFrom, setShipFrom] = useState("")
@@ -586,7 +586,7 @@ export default function Arm130SoDeliveryPage() {
       setCustomerAddress2(so.address2 || prof?.address2 || "")
       setShipToCustomer(so.ship_to_customer || so.customer_code)
       setShipToCustomerName(so.customer_name)
-      setDepartmentCode(so.department_code || "62")
+      setDepartmentCode(so.department_code || "00")
       setDeliveryMethod(so.delivery_method || "L")
       if (so.etd_date_formatted) setShipDate(so.etd_date_formatted)
       if (so.ship_to_code || so.route_code) setShipTo(so.ship_to_code || so.route_code || "")
@@ -672,7 +672,7 @@ export default function Arm130SoDeliveryPage() {
     setCustomerBranchLabel("สำนักงานใหญ่")
     setShipToCustomer("")
     setShipToCustomerName("")
-    setDepartmentCode(filterDepartment !== "ALL" ? filterDepartment : "62")
+    setDepartmentCode(filterDepartment !== "ALL" ? filterDepartment : "00")
     setAccountTypeNameState("")
     setDeliveryMethod("L")
     setShipFrom("")
@@ -743,7 +743,7 @@ export default function Arm130SoDeliveryPage() {
 
         setShipToCustomer(String(h.ship_to_customer || h.CNOAM1 || ""))
         setShipToCustomerName(String(h.ship_to_customer_name || h.customer_name || ""))
-        setDepartmentCode(String(h.DEPAM1 || "62"))
+        setDepartmentCode(String(h.DEPAM1 || "00"))
         setAccountTypeNameState(String(h.account_type_name || ""))
         setDeliveryMethod(String(h.delivery_method || "L"))
         setShipFrom(String(h.ship_from || ""))
@@ -832,7 +832,7 @@ export default function Arm130SoDeliveryPage() {
           due_date_formatted: String(h.due_date_formatted || invDt),
           company_code: String(h.CMPAM1 || "99"),
           branch_code: String(h.BRNAM1 || "00"),
-          department_code: String(h.DEPAM1 || "62"),
+          department_code: String(h.DEPAM1 || "00"),
           customer_code: String(h.CNOAM1 || ""),
           customer_name: String(h.customer_name || ""),
           order_no: mappedItems[0]?.order_no || 0,

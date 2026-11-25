@@ -124,7 +124,7 @@ export default function Arm110CustomerSalesOrderPage() {
   const [formCompanyCode, setFormCompanyCode] = useState("99")
   const [formBranchCode, setFormBranchCode] = useState("00")
   const [formTxnMonth, setFormTxnMonth] = useState(() => getMonthYearFromDate(getTodayFormatted()))
-  const [formDepartmentCode, setFormDepartmentCode] = useState("62")
+  const [formDepartmentCode, setFormDepartmentCode] = useState("00")
   const [formDesignSampleNo, setFormDesignSampleNo] = useState<number>(0)
   const [formDate, setFormDate] = useState(() => getTodayFormatted())
   const [formEtdDate, setFormEtdDate] = useState(() => getTodayFormatted())
@@ -303,7 +303,7 @@ export default function Arm110CustomerSalesOrderPage() {
     const today = getTodayFormatted()
     const cmp = filterCompany !== "ALL" ? filterCompany : "99"
     const brn = filterBranch !== "ALL" ? filterBranch : "00"
-    const dep = departmentFilter !== "ALL" ? departmentFilter : "62"
+    const dep = departmentFilter !== "ALL" ? departmentFilter : "00"
     const defWhs = dep === "02" ? "PTS" : dep === "03" || dep === "05" ? "SVC" : dep === "01" || dep === "04" || dep === "11" ? "SLS" : "MKS"
 
     setIsEditMode(false)
@@ -381,7 +381,7 @@ export default function Arm110CustomerSalesOrderPage() {
         setFormCompanyCode((h.CMPOM1 || "99").trim())
         setFormBranchCode((h.BRNOM1 || "00").trim())
         setFormTxnMonth(h.txn_month || getMonthYearFromDate(h.order_date_formatted || getTodayFormatted()))
-        setFormDepartmentCode((h.DEPOM1 || "62").trim())
+        setFormDepartmentCode((h.DEPOM1 || "00").trim())
         setFormDesignSampleNo(Number(h.RSPOT1 ?? h.design_sample_no ?? 0))
         setFormDate(h.order_date_formatted || getTodayFormatted())
         setFormEtdDate(h.etd_date_formatted || h.order_date_formatted || getTodayFormatted())

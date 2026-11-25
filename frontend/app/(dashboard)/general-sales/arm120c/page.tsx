@@ -843,7 +843,7 @@ export default function ARM120CPage() {
                     const isSelected = selectedRowIndex === idx
                     const isCancelled = ord.status === "I" || ord.status === "C" || ord.is_cancelled
                     const deptName =
-                      departments.find((d) => d.code === (ord.department_code || "62"))?.name ||
+                      departments.find((d) => d.code === (ord.department_code || "00"))?.name ||
                       ord.department_code ||
                       "-"
                     const beforeVat = Number(ord.before_vat ?? 0)

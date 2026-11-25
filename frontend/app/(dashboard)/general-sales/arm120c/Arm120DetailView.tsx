@@ -145,7 +145,7 @@ export function Arm120DetailView({
   const grandTotal = Number(selectedOrder?.total_amount ?? 0)
 
   const cmp = String(hdr.CMPOM1 || "99").trim()
-  const dep = String(hdr.DEPOM1 || "62").trim()
+  const dep = String(hdr.DEPOM1 || "00").trim()
   const atKey = `${cmp}${dep}`
   const atName =
     hdr.account_type_name ||

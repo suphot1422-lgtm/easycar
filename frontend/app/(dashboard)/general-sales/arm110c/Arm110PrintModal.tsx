@@ -50,7 +50,7 @@ export function Arm110PrintModal({
 
   const cmp = String(hdr.CMPOM1 || "99").trim()
   const brn = String(hdr.BRNOM1 || "00").trim()
-  const dep = String(hdr.DEPOM1 || "62").trim()
+  const dep = String(hdr.DEPOM1 || "00").trim()
   const vatFlag = String(hdr.PSHOM1 || "Y").trim().toUpperCase()
   const vatPct = selectedOrder?.vat_pct ?? (vatFlag === "N" ? 0 : 7)
   const vatModeText =
