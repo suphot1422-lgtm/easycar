@@ -1704,6 +1704,132 @@ def _normalize_2unit_qty(q1: int, q2: int, cvt: int) -> Tuple[int, int]:
     return q1, q2
 
 
+def _resolve_arm150_unit_cost(
+    db: Session,
+    cmp: str,
+    prd: str,
+    col: str,
+    ser: str,
+    ref_inv: str,
+    fallback_uc1: float,
+    fallback_uc2: float,
+    cvt: int,
+) -> Tuple[float, float]:
+    """Resolve pre-VAT inventory unit cost for ARM150 stock return/issue (153/154/133).
+    Priority:
+      1) BIKIM2 actual pre-VAT stock cost (matching ref_inv / sales issue MOV=21 / purchase receipt MOV=11)
+      2) BIKST3 original invoice unit cost (UC1ST3/UC2ST3)
+      3) BIKPT1 purchase cost — stripping VAT when VATPT1 = 'I' (VAT-inclusive)
+      4) BIKIM1 warehouse average cost or BIKPM1 fallback (stripping VAT for vehicle groups 1-7)
+    """
+    ref_digits = "".join(filter(str.isdigit, (ref_inv or "").split("/")[0]))
+    ref_dno = int(ref_digits) if ref_digits else -1
+
+    if ser:
+        im2 = db.execute(
+            text("""
+                SELECT COALESCE("QT1IM2", 0) AS qt1, COALESCE("QT2IM2", 0) AS qt2,
+                       COALESCE("CT1IM2", 0) AS ct1, COALESCE("CT2IM2", 0) AS ct2,
+                       COALESCE("UC1IM2", 0) AS uc1, COALESCE("UC2IM2", 0) AS uc2
+                FROM iszdta."BIKIM2"
+                WHERE TRIM("CMPIM2") = :cmp AND TRIM("SERIM2") = :ser
+                  AND COALESCE(TRIM("STSIM2"), 'A') != 'I'
+                  AND COALESCE("CT1IM2", 0) > 0
+                  AND TRIM(COALESCE("DCDIM2", '')) IN ('112', '115', '611', '614', '602')
+                ORDER BY
+                  CASE WHEN :ref_dno > 0 AND "DNOIM2" = :ref_dno THEN 0
+                       WHEN TRIM(COALESCE("MOVIM2", '')) = '21' OR TRIM(COALESCE("DCDIM2", '')) IN ('112', '115') THEN 1
+                       WHEN TRIM(COALESCE("MOVIM2", '')) = '11' OR TRIM(COALESCE("DCDIM2", '')) IN ('611', '614') THEN 2
+                       ELSE 3 END,
+                  "IDTIM2" DESC, "DNOIM2" DESC
+                LIMIT 1
+            """),
+            {"cmp": cmp, "ser": ser, "ref_dno": ref_dno},
+        ).mappings().first()
+        if im2:
+            qt1 = float(im2["qt1"] or 0)
+            qt2 = float(im2["qt2"] or 0)
+            ct1 = float(im2["ct1"] or 0)
+            ct2 = float(im2["ct2"] or 0)
+            if qt1 > 0 and ct1 > 0:
+                u1 = _r2(ct1 / qt1)
+                u2 = _r3(ct2 / qt2) if (qt2 > 0 and ct2 > 0) else (_r3(u1 / cvt) if cvt > 1 else fallback_uc2)
+                return u1, u2
+
+        st3 = db.execute(
+            text("""
+                SELECT COALESCE("UC1ST3", 0) AS uc1, COALESCE("UC2ST3", 0) AS uc2
+                FROM iszdta."BIKST3"
+                WHERE TRIM("CMPST3") = :cmp AND TRIM("SERST3") = :ser
+                  AND COALESCE(TRIM("STSST3"), 'A') != 'I'
+                  AND TRIM(COALESCE("DCDST3", '')) IN ('112', '115')
+                  AND COALESCE("UC1ST3", 0) > 0
+                ORDER BY CASE WHEN :ref_dno > 0 AND "DNOST3" = :ref_dno THEN 0 ELSE 1 END,
+                         "IDTST3" DESC, "DNOST3" DESC
+                LIMIT 1
+            """),
+            {"cmp": cmp, "ser": ser, "ref_dno": ref_dno},
+        ).mappings().first()
+        if st3 and float(st3["uc1"] or 0) > 0:
+            u1 = _r2(st3["uc1"])
+            u2 = _r3(st3["uc2"] or 0) if float(st3["uc2"] or 0) > 0 else (_r3(u1 / cvt) if cvt > 1 else fallback_uc2)
+            return u1, u2
+
+        pt1 = db.execute(
+            text("""
+                SELECT COALESCE("AT1PT1", 0) AS at1, COALESCE("AT2PT1", 0) AS at2,
+                       COALESCE("QR1PT1", 1) AS qr1, COALESCE("QR2PT1", 0) AS qr2,
+                       COALESCE("VAMPT1", 0) AS vam, COALESCE("VPCPT1", 7) AS vpc,
+                       TRIM(COALESCE("VATPT1", 'Y')) AS vat_flag
+                FROM iszdta."BIKPT1"
+                WHERE TRIM("CMPPT1") = :cmp AND TRIM("SERPT1") = :ser
+                  AND COALESCE(TRIM("STSPT1"), 'A') != 'I'
+                  AND (COALESCE("AT1PT1", 0) > 0 OR COALESCE("AT2PT1", 0) > 0)
+                ORDER BY CASE WHEN TRIM(COALESCE("DCDPT1", '')) IN ('611', '614') THEN 0 ELSE 1 END,
+                         "DODPT1" DESC, "DNOPT1" DESC
+                LIMIT 1
+            """),
+            {"cmp": cmp, "ser": ser},
+        ).mappings().first()
+        if pt1:
+            at1_v = float(pt1["at1"] or 0)
+            at2_v = float(pt1["at2"] or 0)
+            qr1_v = float(pt1["qr1"] or 0) or 1.0
+            qr2_v = float(pt1["qr2"] or 0)
+            vam_v = float(pt1["vam"] or 0)
+            vpc_v = float(pt1["vpc"] or 7.0)
+            v_flg = (pt1["vat_flag"] or "Y").strip().upper()
+            if v_flg == "I" and at1_v > 0:
+                net_at1 = (at1_v - vam_v) if (vam_v > 0 and at1_v > vam_v) else (at1_v / (1.0 + vpc_v / 100.0))
+                u1 = _r2(net_at1 / qr1_v)
+            elif at1_v > 0:
+                u1 = _r2(at1_v / qr1_v)
+            else:
+                u1 = fallback_uc1
+            u2 = _r3(at2_v / qr2_v) if (qr2_v > 0 and at2_v > 0) else (_r3(u1 / cvt) if cvt > 1 else fallback_uc2)
+            return u1, u2
+
+    # Non-serialized item fallback: prefer actual BIKIM1 average cost (pre-VAT)
+    im1_avg = db.execute(
+        text("""
+            SELECT COALESCE("QT1IM1", 0) AS qt1, COALESCE("CT1IM1", 0) AS ct1,
+                   COALESCE("AQ1IM1", 0) AS aq1, COALESCE("AC1IM1", 0) AS ac1
+            FROM iszdta."BIKIM1"
+            WHERE TRIM("CMPIM1") = :cmp AND TRIM("ITNIM1") = :prd
+              AND (:col = '' OR TRIM(COALESCE("COLIM1", '')) = :col)
+              AND COALESCE("CT1IM1", 0) > 0 AND COALESCE("QT1IM1", 0) > 0
+            ORDER BY "QT1IM1" DESC LIMIT 1
+        """),
+        {"cmp": cmp, "prd": prd, "col": col},
+    ).mappings().first()
+    if im1_avg and float(im1_avg["qt1"] or 0) > 0 and float(im1_avg["ct1"] or 0) > 0:
+        u1 = _r2(float(im1_avg["ct1"]) / float(im1_avg["qt1"]))
+        u2 = _r3(u1 / cvt) if cvt > 1 else fallback_uc2
+        return u1, u2
+
+    return fallback_uc1, fallback_uc2
+
+
 def _apply_stock_movement(
     db: Session,
     cmp: str,
@@ -2030,20 +2156,13 @@ def _write_arm150_records(
                 first_active_prd = prd
         uc1 = _r2(pm["uc1"] or 0)
         uc2 = _r3(pm["uc2"] or 0)
-        if ser:
-            pt1 = db.execute(
-                text('SELECT COALESCE("AT1PT1", 0) AS at1, COALESCE("AT2PT1", 0) AS at2 FROM iszdta."BIKPT1" WHERE TRIM("CMPPT1")=:cmp AND TRIM("SERPT1")=:ser LIMIT 1'),
-                {"cmp": cmp, "ser": ser},
-            ).mappings().first()
-            if pt1 and (float(pt1["at1"] or 0) > 0 or float(pt1["at2"] or 0) > 0):
-                uc1 = _r2(pt1["at1"] or uc1)
-                uc2 = _r3(pt1["at2"] or uc2)
-        ct1 = _r2(q1 * uc1)
-        ct2 = _r2(q2 * uc2)
-        desc40 = ((item.description or "").strip() or pm["nm"] or prd)[:40].ljust(40)
         ref_inv = (item.ref_invoice_no or "").strip()[:30]
         ref_dte = (item.ref_invoice_date or "").strip()[:30]
         ref_ymd = _parse_dmy_to_ymd(ref_dte, "วันที่ใบกำกับเดิม", required=False)[0] if ref_dte else 0
+        uc1, uc2 = _resolve_arm150_unit_cost(db, cmp, prd, col, ser, ref_inv, uc1, uc2, cvt)
+        ct1 = _r2(q1 * uc1)
+        ct2 = _r2(q2 * uc2)
+        desc40 = ((item.description or "").strip() or pm["nm"] or prd)[:40].ljust(40)
         prepared_lines.append({
             "seq": idx, "sts": l_sts, "prd": prd, "col": col, "cvt": cvt,
             "q1": q1, "q2": q2, "up1": up1, "up2": up2, "pdc": pdc,

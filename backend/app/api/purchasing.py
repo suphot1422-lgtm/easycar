@@ -775,7 +775,16 @@ def search_apm110_products(
                        AND COALESCE(it1."CT1IT1", 0) > 0
                      ORDER BY it1."IDTIT1" DESC, it1."DNOIT1" DESC
                      LIMIT 1),
-                    (SELECT ROUND(pt1."AT1PT1" / COALESCE(NULLIF(pt1."QR1PT1", 0), 1), 2)
+                    (SELECT ROUND(
+                        (CASE
+                            WHEN TRIM(COALESCE(pt1."VATPT1", 'Y')) = 'I'
+                            THEN CASE
+                                WHEN COALESCE(pt1."VAMPT1", 0) > 0 AND pt1."AT1PT1" > pt1."VAMPT1"
+                                THEN pt1."AT1PT1" - pt1."VAMPT1"
+                                ELSE pt1."AT1PT1" / 1.07
+                            END
+                            ELSE pt1."AT1PT1"
+                        END) / COALESCE(NULLIF(pt1."QR1PT1", 0), 1), 2)
                      FROM iszdta."BIKPT1" pt1
                      WHERE TRIM(pt1."PRDPT1") = TRIM(p."ITNPM1")
                        AND COALESCE(TRIM(pt1."STSPT1"), 'A') != 'I'
@@ -4744,6 +4753,7 @@ def cancel_apm130_receipt(
     pt1_totals = db.execute(text("""
         SELECT COALESCE(SUM("AT1PT1" + "AT2PT1"), 0) AS subtotal,
                COALESCE(MAX("VPCPT1"), 7) AS vat_pct,
+               MAX(TRIM(COALESCE("VATPT1", 'Y'))) AS vat_flag,
                MAX(TRIM("DEPPT1")) AS dept
         FROM iszdta."BIKPT1"
         WHERE TRIM("CMPPT1") = :cmp AND "DNOPT1" = :dno AND TRIM("DCDPT1") = :dcd
@@ -4752,7 +4762,8 @@ def cancel_apm130_receipt(
     if pt1_totals and float(pt1_totals["subtotal"]) > 0:
         subtotal = float(pt1_totals["subtotal"])
         vat_pct = float(pt1_totals["vat_pct"] or 7)
-        total_inv = round(subtotal * (1 + vat_pct / 100.0), 2)
+        vat_flg = (pt1_totals["vat_flag"] or "Y").strip().upper()
+        total_inv = round(subtotal, 2) if vat_flg in ("I", "N") else round(subtotal * (1 + vat_pct / 100.0), 2)
         dept_code = (pt1_totals["dept"] or "01").strip()
         dept_cmp = f"{dept_code[:2]}{company_code.strip()[:2]}"
         db.execute(text("""
@@ -9089,6 +9100,7 @@ def cancel_apm140_receipt(
     pt1_totals = db.execute(text("""
         SELECT COALESCE(SUM("AT1PT1" + "AT2PT1"), 0) AS subtotal,
                COALESCE(MAX("VPCPT1"), 7) AS vat_pct,
+               MAX(TRIM(COALESCE("VATPT1", 'Y'))) AS vat_flag,
                MAX(TRIM("DEPPT1")) AS dept
         FROM iszdta."BIKPT1"
         WHERE TRIM("CMPPT1") = :cmp AND "DNOPT1" = :dno AND TRIM("DCDPT1") = :dcd
@@ -9097,7 +9109,8 @@ def cancel_apm140_receipt(
     if pt1_totals and float(pt1_totals["subtotal"]) > 0:
         subtotal = float(pt1_totals["subtotal"])
         vat_pct = float(pt1_totals["vat_pct"] or 7)
-        total_inv = round(subtotal * (1 + vat_pct / 100.0), 2)
+        vat_flg = (pt1_totals["vat_flag"] or "Y").strip().upper()
+        total_inv = round(subtotal, 2) if vat_flg in ("I", "N") else round(subtotal * (1 + vat_pct / 100.0), 2)
         dept_code = (pt1_totals["dept"] or "01").strip()
         dept_cmp = f"{dept_code[:2]}{cmp_val[:2]}"
         db.execute(text("""
