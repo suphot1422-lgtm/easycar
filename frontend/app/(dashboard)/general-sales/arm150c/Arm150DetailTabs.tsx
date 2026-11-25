@@ -102,49 +102,43 @@ export function Arm150DetailTabs(props: Arm150DetailTabsProps) {
       : 0
 
   return (
-    <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm overflow-hidden">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-900/70 px-3.5 py-2">
+    <div className="flex-1 min-h-0 flex flex-col rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm overflow-hidden">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-900/70 px-3 py-1.5 shrink-0">
         <div className="flex flex-wrap items-center gap-1.5">
           <button
             type="button"
             onClick={() => setActiveTab("ITEMS")}
             className={cn(
-              "rounded-lg px-3 py-1.5 text-xs font-bold transition-colors",
+              "rounded px-2.5 py-1 text-xs font-bold transition-colors",
               activeTab === "ITEMS"
-                ? "bg-rose-600 text-white shadow-sm"
-                : "bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:bg-slate-100"
+                ? "bg-blue-600 text-white shadow-xs"
+                : "text-slate-600 dark:text-slate-300 hover:bg-slate-200/70"
             )}
           >
-            2. รายการสินค้าและปรับปรุง ({items.length})
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveTab("SETTLEMENTS")}
-            className={cn(
-              "rounded-lg px-3 py-1.5 text-xs font-bold transition-colors",
-              activeTab === "SETTLEMENTS"
-                ? "bg-rose-600 text-white shadow-sm"
-                : "bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:bg-slate-100"
-            )}
-          >
-            3. ตัดยอดใบกำกับลูกหนี้คงค้าง ({settlements.filter((s) => s.allocated_amount > 0).length}/{settlements.length})
+            2. รายการสินค้าและปรับปรุง{" "}
+            <span className="ml-1 px-1.5 py-0 rounded-full bg-white/20 text-[10px] font-mono">
+              {items.length} รายการ
+            </span>
           </button>
           <button
             type="button"
             onClick={() => setActiveTab("ACCOUNTING")}
             className={cn(
-              "rounded-lg px-3 py-1.5 text-xs font-bold transition-colors",
+              "rounded px-2.5 py-1 text-xs font-bold transition-colors",
               activeTab === "ACCOUNTING"
-                ? "bg-rose-600 text-white shadow-sm"
-                : "bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:bg-slate-100"
+                ? "bg-blue-600 text-white shadow-xs"
+                : "text-slate-600 dark:text-slate-300 hover:bg-slate-200/70"
             )}
           >
-            4. ทะเบียนภาษีขายและการลงบัญชี
+            การลงบัญชีแยกประเภทและภาษีขาย{" "}
+            <span className="ml-1 px-1.5 py-0 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200 text-[10px] font-mono">
+              {glEntries.length}
+            </span>
           </button>
         </div>
 
-        <div className="flex items-center gap-3 text-xs">
-          <span className="text-slate-500">
+        <div className="flex items-center gap-2.5 text-xs">
+          <span className="text-[11px] text-slate-500 hidden lg:inline">
             การเคลื่อนไหวสต็อก:{" "}
             <strong className="text-slate-800 dark:text-slate-100">
               {docAction === "1"
@@ -154,31 +148,25 @@ export function Arm150DetailTabs(props: Arm150DetailTabsProps) {
                   : "ตัดจ่ายออกจากคลังสินค้า"}
             </strong>
           </span>
+          {!isReadOnly && activeTab === "ITEMS" && (
+            <Button
+              type="button"
+              size="sm"
+              onClick={onAddLine}
+              className="h-7 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-2.5"
+            >
+              <Plus className="w-3.5 h-3.5 mr-1" />
+              เพิ่มรายการสินค้า
+            </Button>
+          )}
         </div>
       </div>
 
       {activeTab === "ITEMS" && (
-        <div className="p-3 space-y-3">
-          {!isReadOnly && (
-            <div className="flex items-center justify-between">
-              <div className="text-xs text-slate-600 dark:text-slate-400">
-                ระบุรหัสสินค้า จำนวน ราคา หรือจำนวนเงินตามรายการปรับปรุง (คลิกปุ่มรหัสหรือชื่อเพื่อค้นหาสินค้าและสี)
-              </div>
-              <Button
-                type="button"
-                size="sm"
-                onClick={onAddLine}
-                className="h-8 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold"
-              >
-                <Plus className="w-3.5 h-3.5 mr-1" />
-                เพิ่มรายการสินค้า
-              </Button>
-            </div>
-          )}
-
-          <div className="overflow-x-auto rounded-lg border border-slate-200 dark:border-slate-800">
+        <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
+          <div className="flex-1 min-h-0 overflow-auto">
             <Table>
-              <TableHeader className="bg-slate-50 dark:bg-slate-800/80">
+              <TableHeader className="bg-slate-100 dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 sticky top-0 z-10">
                 <TableRow>
                   <TableHead className="w-10 text-center text-xs font-bold">#</TableHead>
                   <TableHead className="w-20 text-center text-xs font-bold">สถานะ</TableHead>
@@ -424,28 +412,28 @@ export function Arm150DetailTabs(props: Arm150DetailTabsProps) {
             </Table>
           </div>
 
-          {/* แถบสรุปยอดแบบ Compact 1 บรรทัดเหมือน ARM140C */}
-          <div className="rounded-md border bg-card px-4 py-2 shadow-xs flex flex-wrap items-center justify-between gap-4 text-xs">
+          {/* แถบสรุปยอดท้ายตาราง (Pinned at bottom of Card 2 — เหมือน apm150 ภาพที่ 2) */}
+          <div className="bg-slate-50 dark:bg-slate-800/60 border-t border-slate-200 dark:border-slate-700 px-3 py-2 shrink-0 flex flex-wrap items-center justify-between gap-4 text-xs">
             <div className="font-semibold text-slate-700 dark:text-slate-300">
               จำนวนเงินตัวอักษร:{" "}
               <span className="text-blue-700 dark:text-blue-400">
-                {totalAmount > 0 ? `(${thaiBahtText(totalAmount)})` : "(ศูนย์บาทถ้วน)"}
+                {totalAmount > 0 ? `( ${thaiBahtText(totalAmount)} )` : "( ศูนย์บาทถ้วน )"}
               </span>
             </div>
-            <div className="flex flex-wrap items-center gap-4">
-              <div>
-                <span className="text-muted-foreground mr-1.5">มูลค่าก่อนภาษี:</span>
-                <span className="font-mono font-bold text-red-700 dark:text-red-400">{formatCurrency(beforeVat)}</span>
+            <div className="grid grid-cols-3 gap-2 text-xs">
+              <div className="flex flex-col gap-0.5 px-2.5 py-1 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-right">
+                <span className="text-[10px] text-slate-500">มูลค่าสินค้าก่อนภาษี</span>
+                <span className="font-mono font-bold text-slate-900 dark:text-slate-100">{formatCurrency(beforeVat)}</span>
               </div>
-              <div>
-                <span className="text-muted-foreground mr-1.5">ภาษีมูลค่าเพิ่ม:</span>
-                <span className="font-mono font-bold text-slate-800 dark:text-slate-100">{formatCurrency(vatAmount)}</span>
-              </div>
-              <div className="pl-2 border-l border-border">
-                <span className="text-muted-foreground mr-1.5">ยอดรวมสุทธิ:</span>
-                <span className="font-mono text-sm font-bold text-emerald-700 dark:text-emerald-400">
-                  {formatCurrency(totalAmount)} บาท
+              <div className="flex flex-col gap-0.5 px-2.5 py-1 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-right">
+                <span className="text-[10px] text-slate-500">
+                  {vatFlag !== "N" ? `ภาษีมูลค่าเพิ่ม (${vatRate}%)` : "ภาษีมูลค่าเพิ่ม (0%)"}
                 </span>
+                <span className="font-mono font-bold text-slate-900 dark:text-slate-100">{formatCurrency(vatAmount)}</span>
+              </div>
+              <div className="flex flex-col gap-0.5 px-2.5 py-1 rounded bg-blue-50 dark:bg-blue-950/50 border border-blue-200 dark:border-blue-800 text-right">
+                <span className="text-[10px] font-bold text-blue-800 dark:text-blue-300">รวมเงินทั้งสิ้น</span>
+                <span className="font-mono font-black text-sm text-blue-700 dark:text-blue-300">{formatCurrency(totalAmount)}</span>
               </div>
             </div>
           </div>
@@ -613,7 +601,7 @@ export function Arm150DetailTabs(props: Arm150DetailTabsProps) {
       )}
 
       {activeTab === "ACCOUNTING" && (
-        <div className="p-3 space-y-3">
+        <div className="flex-1 min-h-0 overflow-auto p-3 space-y-3">
           <div className="rounded-lg border border-slate-200 dark:border-slate-800 p-3 space-y-2">
             <h3 className="text-xs font-bold text-slate-800 dark:text-slate-100">
               ข้อมูลทะเบียนภาษีขาย

@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useMemo, useState } from "react"
 import { useRouter } from "next/navigation"
 import {
   ArrowLeft,
+  ArrowRight,
   Check,
   ChevronLeft,
   ChevronRight,
@@ -13,6 +14,7 @@ import {
   Plus,
   Printer,
   RefreshCw,
+  RotateCcw,
   XCircle,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
@@ -48,6 +50,7 @@ import {
 import { Arm150FilterBar } from "./Arm150FilterBar"
 import { Arm150HeaderCard } from "./Arm150HeaderCard"
 import { Arm150DetailTabs } from "./Arm150DetailTabs"
+import { Arm150AllocationStep } from "./Arm150AllocationStep"
 import { Arm150CancelDialog, Arm150LookupModal } from "./Arm150Modals"
 import { Arm150PrintModal } from "./Arm150PrintModal"
 
@@ -59,7 +62,12 @@ export default function Arm150CreditDebitNotePage() {
 
   const [screen, setScreen] = useState<"LIST" | "FORM">("LIST")
   const [formMode, setFormMode] = useState<"CREATE" | "EDIT" | "VIEW">("CREATE")
+  const [wizardStep, setWizardStep] = useState<1 | 2>(1)
   const [activeTab, setActiveTab] = useState<Arm150TabKey>("ITEMS")
+
+  useEffect(() => {
+    if (screen === "LIST") setWizardStep(1)
+  }, [screen])
 
   // ข้อมูลตัวเลือกหลักจากฐานข้อมูล
   const [companies, setCompanies] = useState<LookupOption[]>([{ code: "99", name: "บ.ระยองอีซูซุเซลส์ จก." }])
@@ -942,7 +950,7 @@ export default function Arm150CreditDebitNotePage() {
     }
 
     if (allocatedAmount - totalAmount > 0.009) {
-      setActiveTab("SETTLEMENTS")
+      setWizardStep(2)
       setFormError(`ยอดจัดสรรตัดใบกำกับรวม (${formatCurrency(allocatedAmount)}) เกินกว่ายอดสุทธิของเอกสาร (${formatCurrency(totalAmount)})`)
       return
     }
@@ -1157,7 +1165,14 @@ export default function Arm150CreditDebitNotePage() {
     "h-8 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2 text-xs font-medium text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-rose-500"
 
   return (
-    <div className="flex flex-col min-h-[calc(100vh-4rem)] pb-16 space-y-3">
+    <div
+      className={cn(
+        "flex flex-col",
+        screen === "FORM"
+          ? "h-[calc(100vh-4rem)] pb-12 overflow-hidden gap-2"
+          : "min-h-[calc(100vh-4rem)] pb-16 space-y-3"
+      )}
+    >
       {successBanner && (
         <div className="rounded-lg border border-emerald-300 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/40 px-3.5 py-2 text-xs font-bold text-emerald-800 dark:text-emerald-300 flex items-center justify-between">
           <div className="flex items-center gap-2">
@@ -1417,26 +1432,57 @@ export default function Arm150CreditDebitNotePage() {
             </div>
           </div>
         </>
-      ) : (
+      ) : wizardStep === 1 ? (
+        <div className="flex-1 min-h-0 flex flex-col gap-2 overflow-hidden">
+          <div className="bg-card border border-border rounded-lg px-3 py-1.5 shadow-xs flex flex-col md:flex-row items-center justify-between gap-2 shrink-0">
+            <div className="flex items-center gap-2">
+              <div className="p-1 bg-rose-600/10 text-rose-600 rounded">
+                <RotateCcw className="w-4 h-4" />
+              </div>
+              <span className="font-bold text-foreground text-xs md:text-sm">
+                {formMode === "CREATE"
+                  ? "ใบลดหนี้ / ใบเพิ่มหนี้ (ระบบขายสินค้าทั่วไป)"
+                  : formMode === "EDIT"
+                    ? `แก้ไขใบลดหนี้ / ใบเพิ่มหนี้ #${docNo}`
+                    : `รายละเอียดใบลดหนี้ / ใบเพิ่มหนี้ #${docNo}`}
+              </span>
+              <Badge className="bg-blue-600 hover:bg-blue-700 text-white font-mono text-[10px] h-5 px-1.5">
+                {docGroup}{docAction}
+              </Badge>
+              <span className="text-[11px] text-muted-foreground hidden sm:inline">
+                {docGroup === "15" ? "ใบลดหนี้" : "ใบเพิ่มหนี้"} ·{" "}
+                {docAction === "1" ? "ปรับราคา" : docAction === "3" ? "รับคืนสินค้า/รถ" : "ยกเลิกใบกำกับ"}
+              </span>
+            </div>
 
-        <>
-          <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm px-4 py-2.5 flex items-center justify-between">
-            <div className="flex items-center gap-2.5">
-              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-rose-100 dark:bg-rose-950/60 text-rose-600">
-                <FileText className="w-4 h-4" />
-              </div>
-              <div>
-                <h1 className="text-sm font-extrabold text-slate-900 dark:text-slate-100">
-                  {formMode === "CREATE"
-                    ? "ออกเอกสารใบลดหนี้ / ใบเพิ่มหนี้ใหม่"
-                    : formMode === "EDIT"
-                      ? `แก้ไขเอกสารเลขที่ ${docNo}`
-                      : `รายละเอียดเอกสารเลขที่ ${docNo}`}
-                </h1>
-                <p className="text-[11px] text-slate-500">
-                  คีย์ลัด: ค้นหารหัส (F2) • ค้นหาชื่อ/ใบกำกับ (F4) • พิมพ์/ดึงเอกสาร (F8) • บันทึก (F10) • ย้อนกลับ (F12)
-                </p>
-              </div>
+            <div className="flex items-center gap-1.5 text-xs">
+              <button
+                type="button"
+                onClick={() => setWizardStep(1)}
+                className="flex items-center gap-1 px-2.5 py-0.5 rounded-full font-medium text-[11px] bg-blue-600 text-white shadow-xs"
+              >
+                <span>1. ข้อมูลหัวเอกสารและรายการสินค้า</span>
+              </button>
+              <span className="text-muted-foreground text-[10px]">→</span>
+              <button
+                type="button"
+                onClick={() => {
+                  if (customerCode.trim() && settlements.length === 0) {
+                    loadOpenInvoicesForCustomer(
+                      companyCode,
+                      branchCode,
+                      customerCode,
+                      chassisNo,
+                      formMode === "EDIT" ? docNo : "",
+                      formMode === "EDIT" ? `${docGroup}${docAction}` : ""
+                    )
+                  }
+                  setWizardStep(2)
+                }}
+                className="flex items-center gap-1 px-2.5 py-0.5 rounded-full font-medium text-[11px] bg-muted text-muted-foreground hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors"
+              >
+                <span>{docGroup === "13" ? "2. ปรับเพิ่มหนี้ใบกำกับลูกหนี้" : "2. ตัดยอดใบกำกับลูกหนี้"}</span>
+              </button>
             </div>
           </div>
 
@@ -1552,7 +1598,41 @@ export default function Arm150CreditDebitNotePage() {
             vatEntry={vatEntry}
             glEntries={glEntries}
           />
-        </>
+        </div>
+      ) : (
+        <Arm150AllocationStep
+          isReadOnly={isReadOnly}
+          isEditMode={formMode === "EDIT"}
+          docNo={docNo}
+          docDate={docDate}
+          docGroup={docGroup}
+          docAction={docAction}
+          companyCode={companyCode}
+          branchCode={branchCode}
+          branchName={branchesForForm.find((b) => b.code === branchCode)?.name || "สำนักงานใหญ่"}
+          departmentCode={departmentCode}
+          customerCode={customerCode}
+          customerName={customerName}
+          totalAmount={totalAmount}
+          allocatedAmount={allocatedAmount}
+          unallocatedAmount={unallocatedAmount}
+          settlements={settlements}
+          loadingSettlements={loadingSettlements}
+          onBackToStep1={() => setWizardStep(1)}
+          onReloadSettlements={() =>
+            loadOpenInvoicesForCustomer(
+              companyCode,
+              branchCode,
+              customerCode,
+              chassisNo,
+              formMode === "EDIT" ? docNo : "",
+              formMode === "EDIT" ? `${docGroup}${docAction}` : ""
+            )
+          }
+          onAutoAllocateSettlements={handleAutoAllocateSettlements}
+          onClearSettlements={handleClearSettlements}
+          onUpdateSettlementAmount={handleUpdateSettlementAmount}
+        />
       )}
 
       {/* แถบปุ่มคำสั่งแถวเดียวติดขอบล่างสุด — ปุ่มออก (F3) อยู่ขวาสุดเสมอ */}
@@ -1617,6 +1697,41 @@ export default function Arm150CreditDebitNotePage() {
                   >
                     <Edit3 className="w-3.5 h-3.5 mr-1" />
                     แก้ไขเอกสาร
+                  </Button>
+                )}
+
+                {wizardStep === 1 ? (
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={() => {
+                      if (customerCode.trim() && settlements.length === 0) {
+                        loadOpenInvoicesForCustomer(
+                          companyCode,
+                          branchCode,
+                          customerCode,
+                          chassisNo,
+                          formMode === "EDIT" ? docNo : "",
+                          formMode === "EDIT" ? `${docGroup}${docAction}` : ""
+                        )
+                      }
+                      setWizardStep(2)
+                    }}
+                    className="h-8 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold"
+                  >
+                    <span>{docGroup === "13" ? "ถัดไป: ปรับเพิ่มหนี้ใบกำกับ" : "ถัดไป: ตัดยอดใบกำกับ"}</span>
+                    <ArrowRight className="w-3.5 h-3.5 ml-1" />
+                  </Button>
+                ) : (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setWizardStep(1)}
+                    className="h-8 text-xs font-bold border-blue-300 text-blue-700 hover:bg-blue-50"
+                  >
+                    <ArrowLeft className="w-3.5 h-3.5 mr-1" />
+                    กลับขั้นตอนที่ 1
                   </Button>
                 )}
 

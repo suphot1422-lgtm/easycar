@@ -1,7 +1,7 @@
 "use client"
 
 import React from "react"
-import { AlertCircle, FileSearch, Search } from "lucide-react"
+import { AlertCircle, Check, FileSearch, FileText, Search } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
@@ -153,23 +153,13 @@ export function Arm150HeaderCard(props: Arm150HeaderCardProps) {
   }
 
   return (
-    <div className="rounded-md border bg-card px-3.5 py-2.5 shadow-xs space-y-2 text-xs">
-      <div className="flex flex-wrap items-center justify-between gap-2 pb-1.5 border-b">
+    <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 px-3 py-2 shadow-xs space-y-1.5 text-xs shrink-0">
+      <div className="flex flex-wrap items-center justify-between gap-2 pb-1.5 border-b border-slate-200 dark:border-slate-800">
         <div className="flex items-center gap-2">
+          <FileText className="w-4 h-4 text-rose-600" />
           <div className="font-bold text-slate-800 dark:text-slate-100">
             1. ข้อมูลหัวเอกสารใบลดหนี้ / ใบเพิ่มหนี้
           </div>
-          <Badge
-            variant="outline"
-            className={cn(
-              "text-[10px] font-bold py-0",
-              docGroup === "15"
-                ? "border-rose-300 bg-rose-50 text-rose-700"
-                : "border-indigo-300 bg-indigo-50 text-indigo-700"
-            )}
-          >
-            {docGroup === "15" ? "ใบลดหนี้" : "ใบเพิ่มหนี้"}
-          </Badge>
           {formMode !== "CREATE" && (
             <Badge
               variant="outline"
@@ -189,15 +179,17 @@ export function Arm150HeaderCard(props: Arm150HeaderCardProps) {
             </Badge>
           )}
         </div>
-        <div className="text-[11px] text-slate-500 dark:text-slate-400">
-          กำหนดชำระ: <span className="font-mono font-bold text-slate-700 dark:text-slate-200">{dueDate || docDate}</span>
-          {creditDays > 0 ? ` (เครดิต ${creditDays} วัน)` : ""}
+        <div className="flex items-center gap-3 text-[11px] text-slate-500 dark:text-slate-400">
+          <span>
+            กำหนดชำระ: <span className="font-mono font-bold text-slate-700 dark:text-slate-200">{dueDate || docDate}</span>
+            {creditDays > 0 ? ` (เครดิต ${creditDays} วัน)` : ""}
+          </span>
         </div>
       </div>
 
       {/* แถวที่ 1 (Inline): บริษัท · สาขา · แผนก · งวด · เลขที่ · วันที่ */}
-      <div className="grid grid-cols-1 md:grid-cols-12 gap-x-4 gap-y-2 items-center">
-        <div className="md:col-span-3 flex items-center gap-2 min-w-0">
+      <div className="grid grid-cols-1 md:grid-cols-12 gap-x-3 gap-y-1.5 items-center">
+        <div className="md:col-span-3 flex items-center gap-1.5 min-w-0">
           <span className={LBL}>บริษัท <span className="text-rose-500">*</span></span>
           <select
             value={companyCode}
@@ -208,7 +200,7 @@ export function Arm150HeaderCard(props: Arm150HeaderCardProps) {
             {companies.map((c) => <option key={c.code} value={c.code}>{c.code} — {c.name}</option>)}
           </select>
         </div>
-        <div className="md:col-span-2 flex items-center gap-2 min-w-0">
+        <div className="md:col-span-2 flex items-center gap-1.5 min-w-0">
           <span className={LBL}>สาขา <span className="text-rose-500">*</span></span>
           <select
             value={branchCode}
@@ -219,7 +211,7 @@ export function Arm150HeaderCard(props: Arm150HeaderCardProps) {
             {branches.map((b) => <option key={b.code} value={b.code}>{b.code} — {b.name}</option>)}
           </select>
         </div>
-        <div className="md:col-span-2 flex items-center gap-2 min-w-0">
+        <div className="md:col-span-2 flex items-center gap-1.5 min-w-0">
           <span className={LBL}>แผนก <span className="text-rose-500">*</span></span>
           <select
             value={departmentCode}
@@ -240,14 +232,14 @@ export function Arm150HeaderCard(props: Arm150HeaderCardProps) {
             className={cn("h-7 flex-1 min-w-0 px-1 text-center text-xs font-mono font-bold", isReadOnly && HEADER_LOCKED_CLS, errorFields.has("gl_period") && ERROR_INPUT_CLS)}
           />
         </div>
-        <div className="md:col-span-2 flex items-center gap-1.5 min-w-0">
+        <div className="md:col-span-2 flex items-center gap-1 min-w-0">
           <span className={LBL}>เลขที่</span>
           <Input value={formMode === "CREATE" ? "(รันอัตโนมัติ)" : docNo} disabled className={cn("h-7 flex-1 min-w-0 text-center text-xs font-mono", HEADER_LOCKED_CLS)} />
           <Button type="button" variant="outline" size="sm" title="ดึงเอกสารเดิม" onClick={() => onOpenLookup("RETRIEVE_DOC")} className="h-7 px-1.5 shrink-0">
             <FileSearch className="w-3.5 h-3.5" />
           </Button>
         </div>
-        <div className="md:col-span-2 flex items-center gap-2 min-w-0">
+        <div className="md:col-span-2 flex items-center gap-1.5 min-w-0">
           <span className={LBL}>วันที่ <span className="text-rose-500">*</span></span>
           <div className="flex-1 min-w-0">
             <AS400DatePicker
@@ -261,24 +253,90 @@ export function Arm150HeaderCard(props: Arm150HeaderCardProps) {
         </div>
       </div>
 
-      {/* แถวที่ 2 (Inline): ประเภท · กิจกรรม · ลูกหนี้ * [ค้นหา][ล้าง] · อ้างอิงออกใบกำกับ */}
-      <div className="grid grid-cols-1 md:grid-cols-12 gap-x-4 gap-y-2 items-center">
-        <div className="md:col-span-2 flex items-center gap-2 min-w-0">
-          <span className={LBL}>ประเภท <span className="text-rose-500">*</span></span>
-          <select value={docGroup} disabled={isReadOnly} onChange={(e) => setDocGroup(e.target.value)} className={cn(SEL, isReadOnly && HEADER_LOCKED_CLS)}>
-            <option value="15">ใบลดหนี้</option>
-            <option value="13">ใบเพิ่มหนี้</option>
-          </select>
+      {/* แถวที่ 2 (Toggle Pills เหมือน apm150): ประเภทเอกสาร · ลักษณะการทำรายการ · อ้างอิงใบกำกับเดิม */}
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
+        <div className="flex items-center gap-1.5">
+          <span className={LBL}>ประเภทเอกสาร <span className="text-rose-500">*</span></span>
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              disabled={isReadOnly}
+              onClick={() => setDocGroup("15")}
+              className={cn(
+                "h-7 px-2.5 rounded text-xs font-semibold inline-flex items-center gap-1 border transition-all",
+                docGroup === "15"
+                  ? "bg-purple-600 text-white border-purple-600 shadow-xs"
+                  : "bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-300 dark:border-slate-700 hover:bg-slate-50",
+                isReadOnly && "opacity-75 cursor-not-allowed"
+              )}
+            >
+              <span>15 — ใบลดหนี้</span>
+              {docGroup === "15" && <Check className="w-3 h-3" />}
+            </button>
+            <button
+              type="button"
+              disabled={isReadOnly}
+              onClick={() => setDocGroup("13")}
+              className={cn(
+                "h-7 px-2.5 rounded text-xs font-semibold inline-flex items-center gap-1 border transition-all",
+                docGroup === "13"
+                  ? "bg-amber-600 text-white border-amber-600 shadow-xs"
+                  : "bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-300 dark:border-slate-700 hover:bg-slate-50",
+                isReadOnly && "opacity-75 cursor-not-allowed"
+              )}
+            >
+              <span>13 — ใบเพิ่มหนี้</span>
+              {docGroup === "13" && <Check className="w-3 h-3" />}
+            </button>
+          </div>
         </div>
-        <div className="md:col-span-3 flex items-center gap-2 min-w-0">
-          <span className={LBL}>กิจกรรม <span className="text-rose-500">*</span></span>
-          <select value={docAction} disabled={isReadOnly} onChange={(e) => setDocAction(e.target.value)} className={cn(SEL, isReadOnly && HEADER_LOCKED_CLS)}>
-            <option value="1">ปรับปรุงราคาสินค้า (ไม่กระทบสต็อก)</option>
-            <option value="3">รับคืน / ส่งคืนสินค้าเข้าคลัง</option>
-            <option value="4">ยกเลิกใบกำกับภาษี / ใบส่งของ</option>
-          </select>
+
+        <div className="flex items-center gap-1.5">
+          <span className={LBL}>ลักษณะการทำรายการ <span className="text-rose-500">*</span></span>
+          <div className="flex items-center gap-1">
+            {[
+              { code: "1", label: "1 — ปรับราคา" },
+              { code: "3", label: "3 — รับคืนสินค้า/รถ" },
+              { code: "4", label: "4 — ยกเลิกใบกำกับ" },
+            ].map((act) => (
+              <button
+                key={act.code}
+                type="button"
+                disabled={isReadOnly}
+                onClick={() => setDocAction(act.code)}
+                className={cn(
+                  "h-7 px-2.5 rounded text-xs font-semibold border transition-all",
+                  docAction === act.code
+                    ? "bg-blue-600 text-white border-blue-600 shadow-xs"
+                    : "bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-300 dark:border-slate-700 hover:bg-slate-50",
+                  isReadOnly && "opacity-75 cursor-not-allowed"
+                )}
+              >
+                {act.label}
+              </button>
+            ))}
+          </div>
         </div>
-        <div className="md:col-span-5 flex items-center gap-2 min-w-0">
+
+        <div className="ml-auto flex items-center gap-1.5">
+          {!isReadOnly && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => onOpenLookup("REF_INVOICE")}
+              className="h-7 px-2.5 text-xs font-bold border-rose-300 text-rose-700 hover:bg-rose-50"
+            >
+              <Search className="w-3.5 h-3.5 mr-1" />
+              อ้างอิงใบกำกับเดิม
+            </Button>
+          )}
+        </div>
+      </div>
+
+      {/* แถวที่ 3 (Inline): ลูกค้า * [ค้นหา][ล้าง] · ลูกค้าอ้างอิง · พนักงานขาย [ค้นหา][ล้าง] */}
+      <div className="grid grid-cols-1 md:grid-cols-12 gap-x-3 gap-y-1.5 items-center">
+        <div className="md:col-span-5 flex items-center gap-1.5 min-w-0">
           <span className={LBL}>ลูกค้า <span className="text-rose-500">*</span></span>
           <Input
             maxLength={isEditingCustomer ? 10 : 100}
@@ -299,7 +357,7 @@ export function Arm150HeaderCard(props: Arm150HeaderCardProps) {
             </>
           )}
         </div>
-        <div className="md:col-span-2 flex items-center gap-1.5 min-w-0">
+        <div className="md:col-span-2 flex items-center gap-1 min-w-0">
           <span className={LBL}>ลูกค้าอ้างอิง</span>
           <Input
             value={referCustomerCode}
@@ -314,11 +372,7 @@ export function Arm150HeaderCard(props: Arm150HeaderCardProps) {
             </button>
           )}
         </div>
-      </div>
-
-      {/* แถวที่ 3 (Inline): พนักงานขาย · คลังสินค้า · ภาษี · ปุ่มอ้างอิงใบกำกับเดิม */}
-      <div className="grid grid-cols-1 md:grid-cols-12 gap-x-4 gap-y-2 items-center">
-        <div className="md:col-span-4 flex items-center gap-2 min-w-0">
+        <div className="md:col-span-5 flex items-center gap-1.5 min-w-0">
           <span className={LBL}>พนักงานขาย</span>
           <Input
             maxLength={isEditingSalesman ? 10 : 80}
@@ -339,7 +393,11 @@ export function Arm150HeaderCard(props: Arm150HeaderCardProps) {
             </>
           )}
         </div>
-        <div className="md:col-span-3 flex items-center gap-2 min-w-0">
+      </div>
+
+      {/* แถวที่ 4 (Inline): คลังสินค้า · ภาษี · เหตุผล 1–3 */}
+      <div className="grid grid-cols-1 md:grid-cols-12 gap-x-3 gap-y-1.5 items-center">
+        <div className="md:col-span-3 flex items-center gap-1.5 min-w-0">
           <span className={LBL}>คลังสินค้า <span className="text-rose-500">*</span></span>
           <select
             value={warehouseCode}
@@ -350,7 +408,7 @@ export function Arm150HeaderCard(props: Arm150HeaderCardProps) {
             {warehouses.map((w) => <option key={w.code} value={w.code}>{w.code} — {w.name}</option>)}
           </select>
         </div>
-        <div className="md:col-span-3 flex items-center gap-2 min-w-0">
+        <div className="md:col-span-2 flex items-center gap-1.5 min-w-0">
           <span className={LBL}>ภาษี</span>
           <select value={vatModeValue} disabled={isReadOnly} onChange={(e) => handleVatModeChange(e.target.value)} className={cn(SEL, isReadOnly && HEADER_LOCKED_CLS)}>
             <option value="Y">แยก VAT 7%</option>
@@ -358,32 +416,15 @@ export function Arm150HeaderCard(props: Arm150HeaderCardProps) {
             <option value="N">ไม่คิด VAT</option>
           </select>
         </div>
-        <div className="md:col-span-2 flex items-center justify-end">
-          {!isReadOnly && (
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => onOpenLookup("REF_INVOICE")}
-              className="h-7 w-full px-2 text-[11px] font-semibold border-rose-300 text-rose-700 hover:bg-rose-50"
-            >
-              <Search className="w-3 h-3 mr-1" />อ้างอิงใบกำกับเดิม
-            </Button>
-          )}
-        </div>
-      </div>
-
-      {/* แถวที่ 4 (Inline): เหตุผล 1–3 */}
-      <div className="grid grid-cols-1 md:grid-cols-12 gap-x-4 gap-y-2 items-center">
-        <div className="md:col-span-4 flex items-center gap-2 min-w-0">
+        <div className="md:col-span-3 flex items-center gap-1.5 min-w-0">
           <span className={LBL}>เหตุผล 1</span>
           <Input value={reason1} maxLength={60} disabled={isReadOnly} onChange={(e) => setReason1(e.target.value)} className={cn("h-7 flex-1 min-w-0 text-xs", isReadOnly && HEADER_LOCKED_CLS)} />
         </div>
-        <div className="md:col-span-4 flex items-center gap-2 min-w-0">
+        <div className="md:col-span-2 flex items-center gap-1.5 min-w-0">
           <span className={LBL}>เหตุผล 2</span>
           <Input value={reason2} maxLength={60} disabled={isReadOnly} onChange={(e) => setReason2(e.target.value)} className={cn("h-7 flex-1 min-w-0 text-xs", isReadOnly && HEADER_LOCKED_CLS)} />
         </div>
-        <div className="md:col-span-4 flex items-center gap-2 min-w-0">
+        <div className="md:col-span-2 flex items-center gap-1.5 min-w-0">
           <span className={LBL}>เหตุผล 3</span>
           <Input value={reason3} maxLength={60} disabled={isReadOnly} onChange={(e) => setReason3(e.target.value)} className={cn("h-7 flex-1 min-w-0 text-xs", isReadOnly && HEADER_LOCKED_CLS)} />
         </div>
