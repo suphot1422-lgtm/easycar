@@ -2389,32 +2389,28 @@ export default function APM260CPage() {
           {/* ─────────────────────────────────────────────────────────────
               การ์ดที่ 1: ข้อมูลหัวเอกสารใบขออนุมัติการจ่ายเงิน (AS/400 SCRN01 - Fix ด้านบน ไม่เลื่อนตามภาพที่ 2)
           ───────────────────────────────────────────────────────────── */}
-          <div className="px-3 sm:px-4 pt-3 pb-1 shrink-0">
-            <div className="bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 p-3 sm:p-3.5 shadow-xs space-y-2.5">
-              {/* Row 1: บริษัท, สาขา, เลขที่ใบอนุมัติ, วันที่ใบอนุมัติ */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3">
-                {/* 1. รหัสบริษัท */}
-                <div>
-                  <label className="text-slate-600 dark:text-slate-400 font-medium block mb-1 text-xs">
-                    รหัสบริษัท (Company)
-                  </label>
+          <div className="px-3 sm:px-4 pt-2 pb-1 shrink-0">
+            <div className="bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 px-3 py-2 shadow-xs space-y-1.5 text-xs">
+              {/* Row 1: บริษัท | สาขา | เลขที่ใบอนุมัติ | วันที่ใบอนุมัติ */}
+              <div className="grid grid-cols-1 md:grid-cols-12 gap-x-3 gap-y-1.5 items-center">
+                <div className="md:col-span-4 flex items-center gap-1.5">
+                  <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">บริษัท</label>
                   <Input
                     value="99 — บ.ระยองอีซูซุเซลส์ จก."
                     disabled
-                    className="w-full h-7 px-2 text-xs font-bold text-red-700 dark:text-red-400 bg-slate-50 dark:bg-slate-800 border-slate-300 dark:border-slate-700 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                    className="flex-1 min-w-0 h-7 px-2 text-xs font-bold text-red-700 dark:text-red-400 bg-slate-50 dark:bg-slate-800 border-slate-300 dark:border-slate-700 [&:disabled]:[-webkit-text-fill-color:currentColor]"
                   />
                 </div>
 
-                {/* 2. รหัสสาขา */}
-                <div>
-                  <label className="text-slate-600 dark:text-slate-400 font-medium block mb-1 text-xs">
-                    รหัสสาขา <span className="text-rose-500">*</span>
+                <div className="md:col-span-3 flex items-center gap-1.5">
+                  <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">
+                    สาขา <span className="text-rose-500">*</span>
                   </label>
                   <select
                     disabled={isReadOnlyDoc}
                     value={formHeader.branch_code}
                     onChange={(e) => setFormHeader(p => ({ ...p, branch_code: e.target.value }))}
-                    className={`w-full h-7 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-rose-500 ${
+                    className={`flex-1 min-w-0 h-7 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-rose-500 ${
                       isCancelledDoc ? "text-red-700 dark:text-red-400 font-bold bg-slate-50 dark:bg-slate-800 [&:disabled]:[-webkit-text-fill-color:currentColor]" : "text-slate-800 dark:text-slate-200"
                     }`}
                   >
@@ -2424,20 +2420,12 @@ export default function APM260CPage() {
                   </select>
                 </div>
 
-                {/* 3. เลขที่ใบอนุมัติ */}
-                <div>
-                  <div className="flex items-center justify-between mb-1">
-                    <label className="text-slate-600 dark:text-slate-400 font-medium text-xs">
-                      เลขที่ใบอนุมัติ
-                    </label>
-                    <span className={`text-[10px] font-normal ${isEditMode ? "text-amber-600 dark:text-amber-400 font-semibold" : "text-blue-600 dark:text-blue-400"}`}>
-                      {isEditMode ? "(เอกสารเดิม)" : "(ระบบรันอัตโนมัติ)"}
-                    </span>
-                  </div>
+                <div className="md:col-span-2 flex items-center gap-1.5">
+                  <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">เลขที่</label>
                   <Input
                     disabled
-                    value={isEditMode && formHeader.voucher_no ? formatDocNo6(formHeader.voucher_no) : "(รันอัตโนมัติ)"}
-                    className={`h-7 text-xs font-mono font-bold ${
+                    value={isEditMode && formHeader.voucher_no ? formatDocNo6(formHeader.voucher_no) : "(อัตโนมัติ)"}
+                    className={`h-7 flex-1 min-w-0 text-xs font-mono font-bold ${
                       isEditMode
                         ? "text-red-700 dark:text-red-400 bg-red-50/40 border-red-300 dark:border-red-800 [&:disabled]:[-webkit-text-fill-color:currentColor]"
                         : "bg-slate-50 dark:bg-slate-800/60 text-blue-600 dark:text-blue-400 [&:disabled]:[-webkit-text-fill-color:currentColor]"
@@ -2445,127 +2433,105 @@ export default function APM260CPage() {
                   />
                 </div>
 
-                {/* 4. วันที่ใบอนุมัติ */}
-                <div>
-                  <label className="text-slate-600 dark:text-slate-400 font-medium block mb-1 text-xs">
-                    วันที่ใบอนุมัติ (DD/MM/YY)
-                  </label>
-                  <AS400DatePicker
-                    disabled={isReadOnlyDoc}
-                    value={formHeader.voucher_date}
-                    onChange={(v) => setFormHeader(p => ({ ...p, voucher_date: v }))}
-                    placeholder="DD/MM/YY"
-                  />
+                <div className="md:col-span-3 flex items-center gap-1.5">
+                  <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">วันที่ใบอนุมัติ</label>
+                  <div className="flex-1 min-w-0">
+                    <AS400DatePicker
+                      disabled={isReadOnlyDoc}
+                      value={formHeader.voucher_date}
+                      onChange={(v) => setFormHeader(p => ({ ...p, voucher_date: v }))}
+                      placeholder="DD/MM/YY"
+                    />
+                  </div>
                 </div>
               </div>
 
-              {/* Row 2: ผู้จำหน่าย/เจ้าหนี้, วันครบกำหนดชำระ, คำอธิบายการลงบัญชี (G/L Narrative) */}
-              <div className="grid grid-cols-1 md:grid-cols-12 gap-3 pt-2 border-t border-slate-100 dark:border-slate-800">
-                {/* ผู้จำหน่าย / เจ้าหนี้ (5 cols) */}
-                <div className="md:col-span-5">
-                  <div className="flex items-center justify-between mb-1">
-                    <label className="text-slate-600 dark:text-slate-400 font-medium text-xs flex items-center gap-1.5">
-                      <span>ผู้จำหน่าย / เจ้าหนี้ <span className="text-rose-500">*</span></span>
-                      {formHeader.vendor_branch_name && (
-                        <span className="text-[10px] text-slate-500 font-normal">
-                          ({formHeader.vendor_branch_name})
-                        </span>
-                      )}
-                    </label>
-                    {!isReadOnlyDoc && (
-                      <button
-                        type="button"
-                        onClick={() => openLookup("vendor")}
-                        className="text-[11px] text-blue-600 dark:text-blue-400 hover:text-blue-800 font-semibold hover:underline flex items-center gap-0.5 cursor-pointer"
-                      >
-                        <Search className="w-3 h-3" /> ค้นหาผู้ขาย (F2)
-                      </button>
-                    )}
-                  </div>
-                  <div className="flex gap-2">
-                    <Input
-                      disabled={isReadOnlyDoc}
-                      value={formHeader.payee_code}
-                      onChange={(e) => {
-                        setFormHeader(p => ({ ...p, payee_code: e.target.value }))
-                        if (errorField === "payee_code") {
-                          setErrorField(null)
-                          setFormError(null)
-                        }
-                      }}
-                      onBlur={(e) => handleVendorCodeBlur(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter") {
-                          e.preventDefault()
-                          handleVendorCodeBlur(formHeader.payee_code)
-                        }
-                      }}
-                      maxLength={5}
-                      className={`w-24 h-7 font-mono text-xs font-bold bg-white dark:bg-slate-800 ${
-                        isCancelledDoc ? "text-red-700 dark:text-red-400 [&:disabled]:[-webkit-text-fill-color:currentColor]" : ""
-                      } ${
-                        errorField === "payee_code"
-                          ? "!bg-rose-50 dark:!bg-rose-950/50 !border-rose-400 dark:!border-rose-700 ring-1 ring-rose-300 dark:ring-rose-800 text-rose-700 dark:text-rose-300"
-                          : ""
-                      }`}
-                    />
-                    <Input
-                      disabled
-                      value={formHeader.payee_name}
-                      className={`flex-1 h-7 bg-slate-50 dark:bg-slate-800 text-xs font-medium [&:disabled]:[-webkit-text-fill-color:currentColor] ${
-                        isCancelledDoc ? "text-red-700 dark:text-red-400 font-bold" : "text-slate-900 dark:text-slate-100"
-                      }`}
-                    />
-                  </div>
-                </div>
-
-                {/* วันครบกำหนดชำระ (2 cols) */}
-                <div className="md:col-span-2">
-                  <label className="block text-slate-600 dark:text-slate-400 mb-1 font-medium text-xs">
-                    วันครบกำหนดชำระ
+              {/* Row 2: ผู้จำหน่าย/เจ้าหนี้ | ครบกำหนด | คำอธิบายการลงบัญชี */}
+              <div className="grid grid-cols-1 md:grid-cols-12 gap-x-3 gap-y-1.5 items-center">
+                <div className="md:col-span-5 flex items-center gap-1.5">
+                  <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">
+                    ผู้จำหน่าย <span className="text-rose-500">*</span>
                   </label>
-                  <AS400DatePicker
+                  <Input
                     disabled={isReadOnlyDoc}
-                    value={formHeader.due_date}
-                    onChange={(v) => setFormHeader(p => ({ ...p, due_date: v }))}
-                    placeholder="DD/MM/YY"
+                    value={formHeader.payee_code}
+                    onChange={(e) => {
+                      setFormHeader(p => ({ ...p, payee_code: e.target.value }))
+                      if (errorField === "payee_code") {
+                        setErrorField(null)
+                        setFormError(null)
+                      }
+                    }}
+                    onBlur={(e) => handleVendorCodeBlur(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.preventDefault()
+                        handleVendorCodeBlur(formHeader.payee_code)
+                      }
+                    }}
+                    maxLength={5}
+                    className={`w-16 shrink-0 h-7 px-1.5 font-mono text-xs font-bold bg-white dark:bg-slate-800 ${
+                      isCancelledDoc ? "text-red-700 dark:text-red-400 [&:disabled]:[-webkit-text-fill-color:currentColor]" : ""
+                    } ${
+                      errorField === "payee_code"
+                        ? "!bg-rose-50 dark:!bg-rose-950/50 !border-rose-400 dark:!border-rose-700 ring-1 ring-rose-300 dark:ring-rose-800 text-rose-700 dark:text-rose-300"
+                        : ""
+                    }`}
                   />
+                  <Input
+                    disabled
+                    value={formHeader.payee_name}
+                    className={`flex-1 min-w-0 h-7 bg-slate-50 dark:bg-slate-800 text-xs font-medium [&:disabled]:[-webkit-text-fill-color:currentColor] ${
+                      isCancelledDoc ? "text-red-700 dark:text-red-400 font-bold" : "text-slate-900 dark:text-slate-100"
+                    }`}
+                  />
+                  {!isReadOnlyDoc && (
+                    <button
+                      type="button"
+                      onClick={() => openLookup("vendor")}
+                      className="h-7 px-2 rounded bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-semibold inline-flex items-center gap-1 shrink-0 transition-colors cursor-pointer"
+                    >
+                      <Search className="w-3 h-3" />
+                      <span>ค้นหา</span>
+                    </button>
+                  )}
                 </div>
 
-                {/* คำอธิบายการลงบัญชี (G/L Narrative) (5 cols) ต่อท้ายวันครบกำหนดชำระ */}
-                <div className="md:col-span-5">
-                  <div className="flex items-center justify-between mb-1">
-                    <label className="text-slate-600 dark:text-slate-400 font-medium text-xs">
-                      คำอธิบายการลงบัญชี (G/L Narrative)
-                    </label>
-                    <span className="text-[10px] text-slate-400 hidden xl:inline">
-                      (ถ้าเป็นช่องว่าง จะดึงใบอนุมัติจ่ายมาแสดงแทน)
-                    </span>
+                <div className="md:col-span-2 flex items-center gap-1.5">
+                  <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">ครบกำหนด</label>
+                  <div className="flex-1 min-w-0">
+                    <AS400DatePicker
+                      disabled={isReadOnlyDoc}
+                      value={formHeader.due_date}
+                      onChange={(v) => setFormHeader(p => ({ ...p, due_date: v }))}
+                      placeholder="DD/MM/YY"
+                    />
                   </div>
+                </div>
+
+                <div className="md:col-span-5 flex items-center gap-1.5">
+                  <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">คำอธิบายบัญชี</label>
                   <Input
                     disabled={isReadOnlyDoc}
                     maxLength={60}
                     value={formHeader.gl_description}
                     onChange={(e) => setFormHeader(p => ({ ...p, gl_description: e.target.value }))}
-                    className={`h-7 text-xs bg-white dark:bg-slate-800 ${
+                    className={`h-7 flex-1 min-w-0 text-xs bg-white dark:bg-slate-800 ${
                       isCancelledDoc ? "text-red-700 dark:text-red-400 font-bold [&:disabled]:[-webkit-text-fill-color:currentColor]" : ""
                     }`}
                   />
                 </div>
               </div>
 
-              {/* Row 3: Withholding Tax, Tax Model (Type), Payin Type, ธนาคารตัดจ่าย */}
-              <div className={`grid grid-cols-1 sm:grid-cols-2 ${formHeader.withholding_tax_flag === "Y" ? "md:grid-cols-4" : "md:grid-cols-3"} gap-3 pt-2 border-t border-slate-100 dark:border-slate-800`}>
-                {/* Withholding Tax (Y/N) */}
-                <div>
-                  <label className="text-slate-600 dark:text-slate-400 font-medium block mb-1 text-xs">
-                    ภาษีหัก ณ ที่จ่าย (Withholding Tax)
-                  </label>
+              {/* Row 3: หัก ณ ที่จ่าย | ประเภท ภ.ง.ด. | ประเภทโอน | ธนาคารตัดจ่าย */}
+              <div className="grid grid-cols-1 md:grid-cols-12 gap-x-3 gap-y-1.5 items-center">
+                <div className={formHeader.withholding_tax_flag === "Y" ? "md:col-span-3 flex items-center gap-1.5" : "md:col-span-4 flex items-center gap-1.5"}>
+                  <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">หัก ณ ที่จ่าย</label>
                   <select
                     disabled={isReadOnlyDoc}
                     value={formHeader.withholding_tax_flag}
                     onChange={(e) => handleWithholdingTaxFlagChange(e.target.value as "Y" | "N")}
-                    className={`w-full h-7 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-rose-500 ${
+                    className={`flex-1 min-w-0 h-7 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-rose-500 ${
                       isCancelledDoc ? "text-red-700 dark:text-red-400 font-bold bg-slate-50 dark:bg-slate-800 [&:disabled]:[-webkit-text-fill-color:currentColor]" : "text-slate-800 dark:text-slate-200"
                     }`}
                   >
@@ -2574,17 +2540,14 @@ export default function APM260CPage() {
                   </select>
                 </div>
 
-                {/* Tax Model (Type: A-ภงด.3 B-ภงด.53 C-ภงด.1 D-ภงด.2) - แสดงเฉพาะเมื่อเลือก Y */}
                 {formHeader.withholding_tax_flag === "Y" && (
-                  <div>
-                    <label className="text-slate-600 dark:text-slate-400 font-medium block mb-1 text-xs">
-                      ประเภทเงินได้ (Type ภ.ง.ด.)
-                    </label>
+                  <div className="md:col-span-3 flex items-center gap-1.5">
+                    <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">ประเภท ภ.ง.ด.</label>
                     <select
                       disabled={isReadOnlyDoc}
                       value={formHeader.tax_model}
                       onChange={(e) => handleTaxModelChange(e.target.value as any)}
-                      className={`w-full h-7 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-rose-500 ${
+                      className={`flex-1 min-w-0 h-7 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-rose-500 ${
                         isCancelledDoc ? "text-red-700 dark:text-red-400 font-bold bg-slate-50 dark:bg-slate-800 [&:disabled]:[-webkit-text-fill-color:currentColor]" : "text-slate-800 dark:text-slate-200"
                       }`}
                     >
@@ -2596,40 +2559,25 @@ export default function APM260CPage() {
                   </div>
                 )}
 
-                {/* Payin Type (L-Local, U-Upcountry) */}
-                <div>
-                  <label className="text-slate-600 dark:text-slate-400 font-medium block mb-1 text-xs">
-                    ประเภทการโอน (Payin Type)
-                  </label>
+                <div className={formHeader.withholding_tax_flag === "Y" ? "md:col-span-3 flex items-center gap-1.5" : "md:col-span-4 flex items-center gap-1.5"}>
+                  <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">ประเภทโอน</label>
                   <select
                     disabled={isReadOnlyDoc}
                     value={formHeader.payin_type}
                     onChange={(e) => setFormHeader(p => ({ ...p, payin_type: e.target.value as any }))}
-                    className={`w-full h-7 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-rose-500 ${
+                    className={`flex-1 min-w-0 h-7 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-rose-500 ${
                       isCancelledDoc ? "text-red-700 dark:text-red-400 font-bold bg-slate-50 dark:bg-slate-800 [&:disabled]:[-webkit-text-fill-color:currentColor]" : "text-slate-800 dark:text-slate-200"
                     }`}
                   >
-                    <option value="L">L — โอนในเขต (Local)</option>
-                    <option value="U">U — โอนข้ามเขต (Upcountry)</option>
+                    <option value="L">L — โอนในเขต</option>
+                    <option value="U">U — โอนข้ามเขต</option>
                   </select>
                 </div>
 
-                {/* ธนาคารตัดจ่าย (ต่อท้ายประเภทการโอน) */}
-                <div>
-                  <div className="flex justify-between items-center mb-1">
-                    <label className="text-slate-600 dark:text-slate-400 font-medium text-xs">
-                      ธนาคารตัดจ่าย <span className="text-rose-500">*</span>
-                    </label>
-                    {!isReadOnlyDoc && (
-                      <button
-                        type="button"
-                        onClick={() => openLookup("bank")}
-                        className="text-[10px] text-blue-600 hover:underline"
-                      >
-                        F4
-                      </button>
-                    )}
-                  </div>
+                <div className={formHeader.withholding_tax_flag === "Y" ? "md:col-span-3 flex items-center gap-1.5" : "md:col-span-4 flex items-center gap-1.5"}>
+                  <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">
+                    ธนาคาร <span className="text-rose-500">*</span>
+                  </label>
                   <select
                     disabled={isReadOnlyDoc}
                     value={formHeader.bank_code}
@@ -2637,7 +2585,7 @@ export default function APM260CPage() {
                       const b = lookups.banks.find(x => x.code === e.target.value)
                       setFormHeader(p => ({ ...p, bank_code: e.target.value, bank_name: b?.name || e.target.value }))
                     }}
-                    className={`w-full h-7 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-rose-500 ${
+                    className={`flex-1 min-w-0 h-7 px-2 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-rose-500 ${
                       isCancelledDoc ? "text-red-700 dark:text-red-400 font-bold bg-slate-50 dark:bg-slate-800 [&:disabled]:[-webkit-text-fill-color:currentColor]" : "text-slate-800 dark:text-slate-200"
                     }`}
                   >
@@ -2645,6 +2593,15 @@ export default function APM260CPage() {
                       <option key={b.code} value={b.code}>{b.full_label || `${b.code} — ${b.name}`}</option>
                     ))}
                   </select>
+                  {!isReadOnlyDoc && (
+                    <button
+                      type="button"
+                      onClick={() => openLookup("bank")}
+                      className="h-7 px-2 rounded bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-semibold shrink-0"
+                    >
+                      ค้นหา
+                    </button>
+                  )}
                 </div>
               </div>
 

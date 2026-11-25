@@ -1076,114 +1076,96 @@ export default function CRM220CPage() {
                 )}
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-2">
+              <div className="grid grid-cols-1 md:grid-cols-12 gap-x-3 gap-y-1.5 items-center">
                 {isEditing && (
-                  <div>
-                    <label className="text-[11px] font-semibold text-slate-700 block mb-0.5">
-                      เลขที่ใบรับเงิน
-                    </label>
+                  <div className="md:col-span-3 flex items-center gap-1.5">
+                    <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap">เลขที่</label>
                     <Input
                       value={String(modalForm.doc_no)}
                       disabled
-                      className="h-7 text-xs font-mono text-red-700 font-bold bg-slate-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                      className="h-7 flex-1 min-w-0 text-xs font-mono text-red-700 font-bold bg-slate-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
                     />
                   </div>
                 )}
 
-                <div>
-                  <label className="text-[11px] font-semibold text-slate-700 block mb-0.5">
-                    วันที่รับเงิน
-                  </label>
-                  <AS400DatePicker
-                    value={modalForm.deposit_date}
-                    disabled={isReadOnlyModal}
-                    onChange={(val) => setModalForm((p) => ({ ...p, deposit_date: val }))}
-                    className="w-full h-7 text-xs bg-white text-slate-900"
-                  />
+                <div className="md:col-span-3 flex items-center gap-1.5">
+                  <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap">วันที่รับเงิน</label>
+                  <div className="flex-1 min-w-0">
+                    <AS400DatePicker
+                      value={modalForm.deposit_date}
+                      disabled={isReadOnlyModal}
+                      onChange={(val) => setModalForm((p) => ({ ...p, deposit_date: val }))}
+                      className="w-full h-7 text-xs bg-white text-slate-900"
+                    />
+                  </div>
                 </div>
 
-                <div>
-                  <label className="text-[11px] font-semibold text-slate-700 block mb-0.5">
-                    รหัสลูกค้า
-                  </label>
+                <div className={cn(isEditing ? "md:col-span-6" : "md:col-span-9", "flex items-center gap-1.5")}>
+                  <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap">ลูกค้า</label>
                   <Input
                     value={modalForm.customer_code}
                     onChange={(e) => setModalForm((p) => ({ ...p, customer_code: e.target.value }))}
                     disabled={isEditing}
                     maxLength={7}
                     className={cn(
-                      "h-7 text-xs font-mono bg-white [&:disabled]:[-webkit-text-fill-color:currentColor]",
+                      "h-7 w-24 shrink-0 text-xs font-mono bg-white [&:disabled]:[-webkit-text-fill-color:currentColor]",
                       isReadOnlyModal
                         ? "text-slate-900 font-medium bg-slate-100"
                         : isEditing && "text-red-700 font-bold bg-slate-100"
                     )}
                   />
-                </div>
-
-                <div className={cn(isEditing ? "sm:col-span-1" : "sm:col-span-2")}>
-                  <label className="text-[11px] font-semibold text-slate-700 block mb-0.5">
-                    ชื่อลูกค้า
-                  </label>
                   <Input
                     value={modalForm.customer_name}
                     disabled={isReadOnlyModal}
                     onChange={(e) => setModalForm((p) => ({ ...p, customer_name: e.target.value }))}
-                    className="h-7 text-xs bg-white text-slate-900 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                    className="h-7 flex-1 min-w-0 text-xs bg-white text-slate-900 [&:disabled]:[-webkit-text-fill-color:currentColor]"
                   />
                 </div>
 
-                <div>
-                  <label className="text-[11px] font-semibold text-slate-700 block mb-0.5">
-                    ใบขอซื้ออ้างอิง
-                  </label>
+                <div className="md:col-span-3 flex items-center gap-1.5">
+                  <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap">ใบขอซื้อ</label>
                   <Input
                     value={modalForm.booking_order_no}
                     disabled={isReadOnlyModal}
                     onChange={(e) => setModalForm((p) => ({ ...p, booking_order_no: e.target.value }))}
-                    className="h-7 text-xs font-mono bg-white text-slate-900 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                    className="h-7 flex-1 min-w-0 text-xs font-mono bg-white text-slate-900 [&:disabled]:[-webkit-text-fill-color:currentColor]"
                   />
                 </div>
 
-                <div className="sm:col-span-2">
-                  <label className="text-[11px] font-semibold text-slate-700 block mb-0.5">
-                    เลขตัวถัง/คัสซี
-                  </label>
+                <div className="md:col-span-5 flex items-center gap-1.5">
+                  <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap">เลขตัวถัง</label>
                   <Input
                     value={modalForm.chassis_no}
                     disabled={isReadOnlyModal}
                     onChange={(e) => setModalForm((p) => ({ ...p, chassis_no: e.target.value }))}
-                    className="h-7 text-xs font-mono bg-white text-slate-900 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                    className="h-7 flex-1 min-w-0 text-xs font-mono bg-white text-slate-900 [&:disabled]:[-webkit-text-fill-color:currentColor]"
                   />
                 </div>
 
-                <div>
-                  <label className="text-[11px] font-semibold text-slate-700 block mb-0.5">
-                    รุ่นรถยนต์
-                  </label>
+                <div className="md:col-span-4 flex items-center gap-1.5">
+                  <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap">รุ่นรถ</label>
                   <Input
                     value={modalForm.model_name}
                     disabled={isReadOnlyModal}
                     onChange={(e) => setModalForm((p) => ({ ...p, model_name: e.target.value }))}
-                    className="h-7 text-xs bg-white text-slate-900 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                    className="h-7 flex-1 min-w-0 text-xs bg-white text-slate-900 [&:disabled]:[-webkit-text-fill-color:currentColor]"
                   />
                 </div>
               </div>
             </div>
 
-            {/* Section 2: Payment Method (SCRN04) */}
-            <div className="p-3 bg-blue-50/40 border border-blue-100 rounded-lg space-y-2">
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5 items-end">
-                <div>
-                  <label className="text-[11px] font-semibold text-slate-700 block mb-0.5">
-                    วิธีการชำระเงิน
-                  </label>
-                  <div className="flex items-center gap-3 h-7">
+            {/* Section 2: Payment Method (Inline Horizontal) */}
+            <div className="px-3 py-2 bg-blue-50/40 border border-blue-100 rounded-lg">
+              <div className="grid grid-cols-1 md:grid-cols-12 gap-x-3 gap-y-1.5 items-center">
+                <div className="md:col-span-4 flex items-center gap-2">
+                  <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap">การชำระ</label>
+                  <div className="flex items-center gap-2.5 h-7">
                     {[
                       { id: "C", label: "เงินสด" },
                       { id: "T", label: "โอนเงิน" },
                       { id: "Q", label: "เช็ค" },
                     ].map((pt) => (
-                      <label key={pt.id} className="flex items-center gap-1.5 cursor-pointer text-xs font-medium text-slate-800">
+                      <label key={pt.id} className="flex items-center gap-1 cursor-pointer text-xs font-medium text-slate-800 whitespace-nowrap">
                         <input
                           type="radio"
                           name="paymentType"
@@ -1198,15 +1180,13 @@ export default function CRM220CPage() {
                   </div>
                 </div>
 
-                <div>
-                  <label className="text-[11px] font-semibold text-slate-700 block mb-0.5">
-                    ธนาคาร
-                  </label>
+                <div className="md:col-span-4 flex items-center gap-1.5">
+                  <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap">ธนาคาร</label>
                   <select
                     value={modalForm.bank_code}
                     disabled={isReadOnlyModal}
                     onChange={(e) => setModalForm((p) => ({ ...p, bank_code: e.target.value }))}
-                    className="w-full h-7 text-xs border border-slate-200 rounded px-2 bg-white text-slate-900"
+                    className="flex-1 min-w-0 h-7 text-xs border border-slate-200 rounded px-2 bg-white text-slate-900"
                   >
                     <option value="">-- ไม่ระบุธนาคาร (เงินสด) --</option>
                     {banks.map((b) => (
@@ -1217,16 +1197,14 @@ export default function CRM220CPage() {
                   </select>
                 </div>
 
-                <div>
-                  <label className="text-[11px] font-semibold text-slate-700 block mb-0.5">
-                    เลขที่เช็ค / เลขที่อ้างอิงโอน
-                  </label>
+                <div className="md:col-span-4 flex items-center gap-1.5">
+                  <label className="text-[11px] font-semibold text-slate-600 shrink-0 whitespace-nowrap">เลขเช็ค/อ้างอิง</label>
                   <Input
                     value={modalForm.cheque_no}
                     disabled={isReadOnlyModal}
                     onChange={(e) => setModalForm((p) => ({ ...p, cheque_no: e.target.value }))}
                     maxLength={20}
-                    className="h-7 text-xs font-mono bg-white text-slate-900 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                    className="h-7 flex-1 min-w-0 text-xs font-mono bg-white text-slate-900 [&:disabled]:[-webkit-text-fill-color:currentColor]"
                   />
                 </div>
               </div>

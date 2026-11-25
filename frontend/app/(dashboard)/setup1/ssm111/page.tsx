@@ -408,7 +408,7 @@ function SSM111F10Dialog({
             สร้างรหัสเอกสารทั้งหมด (F10 - All Document Code)
           </DialogTitle>
           <p className="text-[11px] text-muted-foreground">
-            อ้างอิง AS/400 Routine WRTNB1 & BATNB1 จาก Library ISZLIB (SETSRC)
+            จัดการเลขที่เอกสารอัตโนมัติรายเดือนประจำงวดบัญชี
           </p>
         </DialogHeader>
 

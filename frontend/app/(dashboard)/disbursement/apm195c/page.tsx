@@ -612,7 +612,6 @@ export default function APM195CPage() {
               <h1 className="text-base font-bold text-slate-900 dark:text-slate-100">
                 เลือกใบอนุมัติจ่าย ที่โอนผ่านธนาคารแล้ว
               </h1>
-              <span className="text-xs text-slate-500 font-mono">[APM195C]</span>
             </div>
 
             <div className="hidden sm:flex items-center gap-1.5 pl-3 border-l border-slate-200 dark:border-slate-700 text-xs text-slate-500">

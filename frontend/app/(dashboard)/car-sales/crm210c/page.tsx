@@ -1566,45 +1566,39 @@ export default function CRM210CPage() {
             {/* ── STEP 1: ข้อมูลลูกค้าและผู้ขาย ── */}
             {wizardStep === 1 && (
               <div className="space-y-2.5">
-                <div className="grid grid-cols-1 md:grid-cols-4 gap-2.5 bg-slate-50 dark:bg-slate-800/40 p-2.5 rounded-lg border border-slate-200">
-                  <div>
-                    <label className="font-semibold text-slate-700 dark:text-slate-300 block mb-0.5 text-[11px]">
-                      เลขที่ใบขอซื้อ
-                    </label>
+                <div className="grid grid-cols-1 md:grid-cols-12 gap-x-3 gap-y-1.5 items-center bg-slate-50 dark:bg-slate-800/40 px-3 py-2 rounded-lg border border-slate-200">
+                  <div className="md:col-span-2 flex items-center gap-1.5">
+                    <label className="font-semibold text-slate-600 dark:text-slate-400 text-[11px] shrink-0 whitespace-nowrap">เลขที่</label>
                     <Input
                       disabled
                       value={formData.order_no > 0 ? formatDocNo(formData.order_no) : "รอรันอัตโนมัติ"}
-                      className="bg-slate-100 text-red-700 dark:text-red-400 font-bold font-mono border-slate-300 h-7 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                      className="flex-1 min-w-0 bg-slate-100 text-red-700 dark:text-red-400 font-bold font-mono border-slate-300 h-7 [&:disabled]:[-webkit-text-fill-color:currentColor]"
                     />
                   </div>
-                  <div>
-                    <label className="font-semibold text-slate-700 dark:text-slate-300 block mb-0.5 text-[11px]">
-                      วันที่จองรถยนต์
-                    </label>
-                    <AS400DatePicker
-                      value={formData.order_date}
-                      onChange={(v) => !isReadOnlyOrder && setFormData((prev) => ({ ...prev, order_date: v }))}
-                      disabled={isReadOnlyOrder}
-                    />
+                  <div className="md:col-span-3 flex items-center gap-1.5">
+                    <label className="font-semibold text-slate-600 dark:text-slate-400 text-[11px] shrink-0 whitespace-nowrap">วันที่จอง</label>
+                    <div className="flex-1 min-w-0">
+                      <AS400DatePicker
+                        value={formData.order_date}
+                        onChange={(v) => !isReadOnlyOrder && setFormData((prev) => ({ ...prev, order_date: v }))}
+                        disabled={isReadOnlyOrder}
+                      />
+                    </div>
                   </div>
-                  <div>
-                    <label className="font-semibold text-slate-700 dark:text-slate-300 block mb-0.5 text-[11px]">
-                      บริษัท
-                    </label>
+                  <div className="md:col-span-4 flex items-center gap-1.5">
+                    <label className="font-semibold text-slate-600 dark:text-slate-400 text-[11px] shrink-0 whitespace-nowrap">บริษัท</label>
                     <Input
                       disabled
                       value="99 — บ.ระยองอีซูซุเซลส์ จก."
-                      className="bg-slate-100 text-slate-900 font-semibold border-slate-300 h-7 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                      className="flex-1 min-w-0 bg-slate-100 text-slate-900 font-semibold border-slate-300 h-7 [&:disabled]:[-webkit-text-fill-color:currentColor]"
                     />
                   </div>
-                  <div>
-                    <label className="font-semibold text-slate-700 dark:text-slate-300 block mb-0.5 text-[11px]">
-                      สาขา
-                    </label>
+                  <div className="md:col-span-3 flex items-center gap-1.5">
+                    <label className="font-semibold text-slate-600 dark:text-slate-400 text-[11px] shrink-0 whitespace-nowrap">สาขา</label>
                     <Input
                       disabled
                       value="00 — สำนักงานใหญ่"
-                      className="bg-slate-100 text-slate-900 font-semibold border-slate-300 h-7 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                      className="flex-1 min-w-0 bg-slate-100 text-slate-900 font-semibold border-slate-300 h-7 [&:disabled]:[-webkit-text-fill-color:currentColor]"
                     />
                   </div>
                 </div>

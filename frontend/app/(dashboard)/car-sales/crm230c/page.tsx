@@ -1141,66 +1141,68 @@ export default function CRM230CPage() {
                             </span>
                           </div>
 
-                          <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5 text-xs">
-                            <div>
-                              <label className="font-medium text-slate-700 dark:text-slate-300 block mb-0.5 text-[11px]">
+                          <div className="grid grid-cols-1 md:grid-cols-3 gap-x-3 gap-y-1.5 items-center text-xs">
+                            <div className="flex items-center gap-1.5">
+                              <label className="font-semibold text-slate-600 dark:text-slate-400 text-[11px] shrink-0 whitespace-nowrap">
                                 วันที่อนุมัติ
                               </label>
-                              <AS400DatePicker
-                                value={approvalForm.approval_date}
-                                onChange={(val) => setApprovalForm((prev) => ({ ...prev, approval_date: val }))}
-                                className="h-7 text-xs bg-white dark:bg-slate-900"
-                              />
+                              <div className="flex-1 min-w-0">
+                                <AS400DatePicker
+                                  value={approvalForm.approval_date}
+                                  onChange={(val) => setApprovalForm((prev) => ({ ...prev, approval_date: val }))}
+                                  className="h-7 text-xs bg-white dark:bg-slate-900"
+                                />
+                              </div>
                             </div>
 
-                            <div>
-                              <label className="font-medium text-slate-700 dark:text-slate-300 block mb-0.5 text-[11px]">
-                                เลขที่เอกสารอนุมัติ
+                            <div className="flex items-center gap-1.5">
+                              <label className="font-semibold text-slate-600 dark:text-slate-400 text-[11px] shrink-0 whitespace-nowrap">
+                                เลขที่อนุมัติ
                               </label>
                               <Input
                                 value={approvalForm.approval_no}
                                 onChange={(e) => setApprovalForm((prev) => ({ ...prev, approval_no: e.target.value }))}
                                 maxLength={10}
-                                className="h-7 text-xs font-mono bg-white dark:bg-slate-900"
+                                className="h-7 flex-1 min-w-0 text-xs font-mono bg-white dark:bg-slate-900"
                               />
                             </div>
 
-                            <div>
-                              <label className="font-medium text-slate-700 dark:text-slate-300 block mb-0.5 text-[11px]">
+                            <div className="flex items-center gap-1.5">
+                              <label className="font-semibold text-slate-600 dark:text-slate-400 text-[11px] shrink-0 whitespace-nowrap">
                                 ผู้อนุมัติ
                               </label>
                               <Input
                                 value={approvalForm.approved_by}
                                 onChange={(e) => setApprovalForm((prev) => ({ ...prev, approved_by: e.target.value }))}
                                 maxLength={12}
-                                className="h-7 text-xs bg-white dark:bg-slate-900"
+                                className="h-7 flex-1 min-w-0 text-xs bg-white dark:bg-slate-900"
                               />
                             </div>
                           </div>
 
                           {/* Narration 1 & 2 */}
-                          <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 text-xs">
-                            <div>
-                              <label className="font-medium text-slate-700 dark:text-slate-300 block mb-0.5 text-[11px]">
-                                บันทึกหมายเหตุการอนุมัติ 1
+                          <div className="grid grid-cols-1 md:grid-cols-2 gap-x-3 gap-y-1.5 items-center text-xs">
+                            <div className="flex items-center gap-1.5">
+                              <label className="font-semibold text-slate-600 dark:text-slate-400 text-[11px] shrink-0 whitespace-nowrap">
+                                หมายเหตุ 1
                               </label>
                               <Input
                                 value={approvalForm.note1}
                                 onChange={(e) => setApprovalForm((prev) => ({ ...prev, note1: e.target.value }))}
                                 maxLength={30}
-                                className="h-7 text-xs bg-white dark:bg-slate-900 font-mono"
+                                className="h-7 flex-1 min-w-0 text-xs bg-white dark:bg-slate-900 font-mono"
                               />
                             </div>
 
-                            <div>
-                              <label className="font-medium text-slate-700 dark:text-slate-300 block mb-0.5 text-[11px]">
-                                บันทึกหมายเหตุการอนุมัติ 2
+                            <div className="flex items-center gap-1.5">
+                              <label className="font-semibold text-slate-600 dark:text-slate-400 text-[11px] shrink-0 whitespace-nowrap">
+                                หมายเหตุ 2
                               </label>
                               <Input
                                 value={approvalForm.note2}
                                 onChange={(e) => setApprovalForm((prev) => ({ ...prev, note2: e.target.value }))}
                                 maxLength={30}
-                                className="h-7 text-xs bg-white dark:bg-slate-900 font-mono"
+                                className="h-7 flex-1 min-w-0 text-xs bg-white dark:bg-slate-900 font-mono"
                               />
                             </div>
                           </div>

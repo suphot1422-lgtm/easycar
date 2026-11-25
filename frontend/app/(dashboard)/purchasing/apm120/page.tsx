@@ -879,15 +879,14 @@ export default function APM120Page() {
                         <TableCell className="text-center">
                           <Badge
                             variant="outline"
-                            className={`text-[10px] px-1.5 py-0 font-normal ${
-                              isCar
-                                ? "border-purple-400 bg-purple-50 text-purple-700 dark:bg-purple-950/50 dark:text-purple-300"
-                                : po.doc_code === "503"
+                            className={`text-[10px] px-1.5 py-0 font-normal ${isCar
+                              ? "border-purple-400 bg-purple-50 text-purple-700 dark:bg-purple-950/50 dark:text-purple-300"
+                              : po.doc_code === "503"
                                 ? "border-emerald-400 bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300"
                                 : po.doc_code === "504"
-                                ? "border-amber-400 bg-amber-50 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300"
-                                : "border-blue-400 bg-blue-50 text-blue-700 dark:bg-blue-950/50 dark:text-blue-300"
-                            }`}
+                                  ? "border-amber-400 bg-amber-50 text-amber-700 dark:bg-amber-950/50 dark:text-amber-300"
+                                  : "border-blue-400 bg-blue-50 text-blue-700 dark:bg-blue-950/50 dark:text-blue-300"
+                              }`}
                           >
                             {po.po_type_name || (isCar ? "ใบสั่งซื้อ (รถยนต์)" : "ใบสั่งซื้อ (ทั่วไป)")}
                           </Badge>
@@ -922,8 +921,8 @@ export default function APM120Page() {
                             po.amount_before_vat !== undefined
                               ? po.amount_before_vat
                               : (po.vat_flag === "I"
-                                  ? Math.round((po.total_amount - (po.total_amount * 7 / 107)) * 100) / 100
-                                  : po.total_amount)
+                                ? Math.round((po.total_amount - (po.total_amount * 7 / 107)) * 100) / 100
+                                : po.total_amount)
                           )}
                         </TableCell>
 
@@ -932,8 +931,8 @@ export default function APM120Page() {
                             po.amount_after_vat !== undefined
                               ? po.amount_after_vat
                               : (po.vat_flag === "N"
-                                  ? po.total_amount
-                                  : po.vat_flag === "I"
+                                ? po.total_amount
+                                : po.vat_flag === "I"
                                   ? po.total_amount
                                   : Math.round((po.total_amount * 1.07) * 100) / 100)
                           )}
@@ -1075,16 +1074,13 @@ export default function APM120Page() {
                 <span className="text-sm font-bold text-slate-900 dark:text-slate-100">
                   รายละเอียดใบสั่งซื้อ #{orderNo}
                 </span>
-                <span className="text-xs text-slate-500 font-mono">
-                  [APM120]
-                </span>
                 {orderStatus === "I" ? (
                   <Badge variant="destructive" className="text-[10px] px-2 py-0.5 bg-rose-100 text-rose-800 border-rose-300 hover:bg-rose-100 font-medium">
-                    ยกเลิก (Inactive)
+                    ยกเลิก
                   </Badge>
                 ) : (
                   <Badge variant="outline" className="text-[10px] px-2 py-0.5 bg-emerald-50 text-emerald-700 border-emerald-300 font-medium">
-                    ปกติ (Active)
+                    ปกติ
                   </Badge>
                 )}
               </div>
@@ -1134,8 +1130,8 @@ export default function APM120Page() {
             </div>
           </div>
 
-          {/* Section 1: ข้อมูลหัวเอกสารและเงื่อนไขการสั่งซื้อ (3-row grid matching Image 4) */}
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg shadow-sm p-3 space-y-2.5 text-xs">
+          {/* Section 1: ข้อมูลหัวเอกสารและเงื่อนไขการสั่งซื้อ (Inline Horizontal Standard matching ARM110C) */}
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg shadow-sm px-3 py-2 space-y-1.5 text-xs shrink-0">
             <div className="flex items-center justify-between pb-1.5 border-b border-slate-200 dark:border-slate-800">
               <div className="font-bold text-slate-800 dark:text-slate-200 flex items-center gap-2">
                 <Building2 className="w-4 h-4 text-blue-600" />
@@ -1143,7 +1139,7 @@ export default function APM120Page() {
               </div>
               <div className="flex items-center gap-2">
                 <Badge variant="outline" className="text-[11px] font-mono text-blue-600 border-blue-300 bg-blue-50/50">
-                  {docCode === "501" ? "501 — ใบสั่งซื้อรถยนต์ (Car)" : `${docCode} — ${docTypes.find(d => d.code === docCode)?.name || "ใบสั่งซื้อทั่วไป"}`}
+                  {docCode === "501" ? "501 — ใบสั่งซื้อรถยนต์" : `${docCode} — ${docTypes.find(d => d.code === docCode)?.name || "ใบสั่งซื้อทั่วไป"}`}
                 </Badge>
                 <Badge variant="outline" className="text-[11px] font-mono text-slate-600 border-slate-300">
                   งวดบัญชี {txnMonth || "-"}
@@ -1151,201 +1147,145 @@ export default function APM120Page() {
               </div>
             </div>
 
-            {/* Row 1: Document Parameters (Grid 6 columns) */}
-            <div className="grid grid-cols-1 md:grid-cols-6 gap-2.5">
-              {/* ประเภทใบสั่งซื้อ */}
-              <div className="flex flex-col gap-0.5">
-                <label className="font-medium text-slate-600 dark:text-slate-400">ประเภทใบสั่งซื้อ</label>
+            {/* Row 1 */}
+            <div className="grid grid-cols-1 md:grid-cols-12 gap-x-3 gap-y-1.5 items-center">
+              <div className="md:col-span-2 flex items-center gap-1.5">
+                <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">ประเภท</label>
                 <select
                   disabled
                   value={poType}
-                  className="h-7 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded px-2 text-xs font-semibold text-slate-900 dark:text-slate-100"
+                  className="h-7 flex-1 min-w-0 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded px-2 text-xs font-semibold text-slate-900 dark:text-slate-100"
                 >
-                  <option value="Y">501 — รถยนต์ (Car)</option>
-                  <option value="N">502 — ทั่วไป (General)</option>
+                  <option value="Y">501 — รถยนต์</option>
+                  <option value="N">502 — ทั่วไป</option>
                 </select>
               </div>
-
-              {/* บริษัท */}
-              <div className="flex flex-col gap-0.5">
-                <label className="font-medium text-slate-600 dark:text-slate-400">รหัสบริษัท</label>
+              <div className="md:col-span-3 flex items-center gap-1.5">
+                <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">บริษัท</label>
                 <Input
                   disabled
                   value={`${companyCode} — ${companies.find(c => c.code === companyCode)?.name || "บ.ระยองอีซูซุเซลส์ จก."}`}
-                  className="h-7 bg-slate-50 dark:bg-slate-800 border-slate-300 text-xs truncate [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                  className="h-7 flex-1 min-w-0 bg-slate-50 dark:bg-slate-800 border-slate-300 text-xs truncate [&:disabled]:[-webkit-text-fill-color:currentColor]"
                 />
               </div>
-
-              {/* สาขา */}
-              <div className="flex flex-col gap-0.5">
-                <label className="font-medium text-slate-600 dark:text-slate-400">รหัสสาขา</label>
+              <div className="md:col-span-2 flex items-center gap-1.5">
+                <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">สาขา</label>
                 <Input
                   disabled
                   value={`${branchCode} — ${branches.find(b => (b.code === branchCode || b.branch_code === branchCode))?.name || "สำนักงานใหญ่"}`}
-                  className="h-7 bg-slate-50 dark:bg-slate-800 border-slate-300 text-xs truncate [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                  className="h-7 flex-1 min-w-0 bg-slate-50 dark:bg-slate-800 border-slate-300 text-xs truncate [&:disabled]:[-webkit-text-fill-color:currentColor]"
                 />
               </div>
-
-              {/* แผนก */}
-              <div className="flex flex-col gap-0.5">
-                <label className="font-medium text-slate-600 dark:text-slate-400">แผนก</label>
+              <div className="md:col-span-2 flex items-center gap-1.5">
+                <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">แผนก</label>
                 <Input
                   disabled
                   value={`${deptCode} — ${departments.find(d => d.code === deptCode)?.name || "รถยนต์"}`}
-                  className="h-7 bg-slate-50 dark:bg-slate-800 border-slate-300 text-xs truncate [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                  className="h-7 flex-1 min-w-0 bg-slate-50 dark:bg-slate-800 border-slate-300 text-xs truncate [&:disabled]:[-webkit-text-fill-color:currentColor]"
                 />
               </div>
-
-              {/* เลขที่เอกสาร (Readonly Red font) */}
-              <div className="flex flex-col gap-0.5">
-                <label className="font-medium text-slate-600 dark:text-slate-400">เลขที่เอกสาร</label>
+              <div className="md:col-span-1 flex items-center gap-1">
+                <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">เลขที่</label>
                 <Input
                   disabled
                   value={orderNo}
-                  className="text-xs h-7 font-mono font-bold text-red-700 dark:text-red-400 bg-slate-50 dark:bg-slate-800 border-slate-300 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                  className="text-xs h-7 flex-1 min-w-0 px-1.5 font-mono font-bold text-red-700 dark:text-red-400 bg-slate-50 dark:bg-slate-800 border-slate-300 [&:disabled]:[-webkit-text-fill-color:currentColor]"
                 />
               </div>
-
-              {/* วันที่ (DD/MM/YY) */}
-              <div className="flex flex-col gap-0.5">
-                <label className="font-medium text-slate-600 dark:text-slate-400">วันที่ (DD/MM/YY)</label>
-                <AS400DatePicker
-                  value={poDate}
-                  onChange={setPoDate}
-                  className="text-xs"
-                />
+              <div className="md:col-span-2 flex items-center gap-1.5">
+                <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">วันที่</label>
+                <div className="flex-1 min-w-0">
+                  <AS400DatePicker value={poDate} onChange={setPoDate} className="text-xs" />
+                </div>
               </div>
             </div>
 
-            {/* Row 2: Vendor & Commercial Terms (Grid 6 columns) */}
-            <div className="grid grid-cols-1 md:grid-cols-6 gap-2.5 items-end">
-              {/* ผู้แทนจำหน่าย / เจ้าหนี้ (Col span 2) */}
-              <div className="md:col-span-2 flex flex-col gap-0.5">
-                <label className="font-medium text-slate-600 dark:text-slate-400">
-                  ผู้จำหน่าย / เจ้าหนี้ <span className="text-rose-500">*</span>
+            {/* Row 2 */}
+            <div className="grid grid-cols-1 md:grid-cols-12 gap-x-3 gap-y-1.5 items-center">
+              <div className="md:col-span-5 flex items-center gap-1.5">
+                <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">
+                  ผู้จำหน่าย/เจ้าหนี้ <span className="text-rose-500">*</span>
                 </label>
-                <div className="flex gap-1.5">
-                  <Input
-                    value={vendorCode}
-                    disabled
-                    className="text-xs h-7 w-28 font-mono font-bold bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
-                  />
-                  <Input
-                    value={vendorName}
-                    disabled
-                    className="text-xs h-7 flex-1 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 font-medium [&:disabled]:[-webkit-text-fill-color:currentColor]"
-                  />
+                <Input
+                  value={vendorCode}
+                  disabled
+                  className="text-xs h-7 w-20 shrink-0 font-mono font-bold bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                />
+                <Input
+                  value={vendorName}
+                  disabled
+                  className="text-xs h-7 flex-1 min-w-0 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 font-medium [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                />
+              </div>
+              <div className="md:col-span-2 flex items-center gap-1.5">
+                <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">ผู้ติดต่อ</label>
+                <Input value={contactPerson} disabled className="text-xs h-7 flex-1 min-w-0 bg-slate-50 dark:bg-slate-800 [&:disabled]:[-webkit-text-fill-color:currentColor]" />
+              </div>
+              <div className="md:col-span-1 flex items-center gap-1">
+                <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">เครดิต</label>
+                <Input type="number" value={creditTerm} disabled className="text-xs h-7 flex-1 min-w-0 px-1.5 font-mono text-right bg-slate-50 dark:bg-slate-800 [&:disabled]:[-webkit-text-fill-color:currentColor]" />
+              </div>
+              <div className="md:col-span-2 flex items-center gap-1.5">
+                <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">กำหนดส่ง</label>
+                <div className="flex-1 min-w-0">
+                  <AS400DatePicker value={deliveryDueDate} onChange={setDeliveryDueDate} className="text-xs" />
                 </div>
               </div>
-
-              {/* บุคคลติดต่อ */}
-              <div className="flex flex-col gap-0.5">
-                <label className="font-medium text-slate-600 dark:text-slate-400">บุคคลติดต่อ</label>
-                <Input
-                  value={contactPerson}
-                  disabled
-                  className="text-xs h-7 bg-slate-50 dark:bg-slate-800 [&:disabled]:[-webkit-text-fill-color:currentColor]"
-                />
-              </div>
-
-              {/* เงื่อนไขชำระเงิน (วัน) */}
-              <div className="flex flex-col gap-0.5">
-                <label className="font-medium text-slate-600 dark:text-slate-400">เงื่อนไขชำระ (วัน)</label>
-                <Input
-                  type="number"
-                  value={creditTerm}
-                  disabled
-                  className="text-xs h-7 font-mono bg-slate-50 dark:bg-slate-800 [&:disabled]:[-webkit-text-fill-color:currentColor]"
-                />
-              </div>
-
-              {/* วันครบกำหนดส่ง */}
-              <div className="flex flex-col gap-0.5">
-                <label className="font-medium text-slate-600 dark:text-slate-400">วันครบกำหนดส่ง</label>
-                <AS400DatePicker
-                  value={deliveryDueDate}
-                  onChange={setDeliveryDueDate}
-                  className="text-xs"
-                />
-              </div>
-
-              {/* การคิดภาษี (VAT) */}
-              <div className="flex flex-col gap-0.5">
-                <label className="font-medium text-slate-600 dark:text-slate-400">การคิดภาษี (VAT)</label>
+              <div className="md:col-span-2 flex items-center gap-1.5">
+                <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">ภาษี</label>
                 <select
                   disabled
                   value={vatType}
-                  className="h-7 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded px-2 text-xs font-medium text-slate-900 dark:text-slate-100"
+                  className="h-7 flex-1 min-w-0 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded px-2 text-xs font-medium text-slate-900 dark:text-slate-100"
                 >
-                  <option value="I">รวมภาษีมูลค่าเพิ่ม (Include)</option>
-                  <option value="E">แยกภาษีมูลค่าเพิ่ม (Exclude)</option>
-                  <option value="N">ไม่มีภาษี (No VAT)</option>
+                  <option value="I">รวม VAT 7%</option>
+                  <option value="E">แยก VAT 7%</option>
+                  <option value="N">ไม่คิด VAT</option>
                 </select>
               </div>
             </div>
 
-            {/* Row 3: Logistics & Notes (Grid 6 columns) */}
-            <div className="grid grid-cols-1 md:grid-cols-6 gap-2.5 items-end">
-              {/* คลังสินค้า */}
-              <div className="flex flex-col gap-0.5">
-                <label className="font-medium text-slate-600 dark:text-slate-400">คลังสินค้า</label>
+            {/* Row 3 */}
+            <div className="grid grid-cols-1 md:grid-cols-12 gap-x-3 gap-y-1.5 items-center">
+              <div className="md:col-span-3 flex items-center gap-1.5">
+                <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">คลังสินค้า</label>
                 <Input
                   disabled
                   value={`${warehouse} — ${warehouses.find(w => w.code === warehouse)?.name || "คลังสินค้าทั่วไป GD"}`}
-                  className="h-7 bg-slate-50 dark:bg-slate-800 border-slate-300 text-xs truncate [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                  className="h-7 flex-1 min-w-0 bg-slate-50 dark:bg-slate-800 border-slate-300 text-xs truncate [&:disabled]:[-webkit-text-fill-color:currentColor]"
                 />
               </div>
-
-              {/* ส่งไปยังสาขา */}
-              <div className="flex flex-col gap-0.5">
-                <label className="font-medium text-slate-600 dark:text-slate-400">ส่งไปยังสาขา</label>
+              <div className="md:col-span-2 flex items-center gap-1.5">
+                <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">ส่งไปสาขา</label>
                 <Input
                   disabled
                   value={`${shipToBranch} — ${branches.find(b => (b.code === shipToBranch || b.branch_code === shipToBranch))?.name || "สำนักงานใหญ่"}`}
-                  className="h-7 bg-slate-50 dark:bg-slate-800 border-slate-300 text-xs truncate [&:disabled]:[-webkit-text-fill-color:currentColor]"
+                  className="h-7 flex-1 min-w-0 bg-slate-50 dark:bg-slate-800 border-slate-300 text-xs truncate [&:disabled]:[-webkit-text-fill-color:currentColor]"
                 />
               </div>
-
-              {/* ประจำเดือน */}
-              <div className="flex flex-col gap-0.5">
-                <label className="font-medium text-slate-600 dark:text-slate-400">ประจำเดือน (MM/YY)</label>
-                <Input
-                  value={txnMonth}
-                  disabled
-                  className="text-xs h-7 font-mono bg-slate-50 dark:bg-slate-800 text-center [&:disabled]:[-webkit-text-fill-color:currentColor]"
-                />
+              <div className="md:col-span-1 flex items-center gap-1">
+                <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">งวด</label>
+                <Input value={txnMonth} disabled className="text-xs h-7 flex-1 min-w-0 px-1.5 font-mono bg-slate-50 dark:bg-slate-800 text-center [&:disabled]:[-webkit-text-fill-color:currentColor]" />
               </div>
-
-              {/* อ้างอิงใบขอซื้อ */}
-              <div className="flex flex-col gap-0.5">
-                <label className="font-medium text-slate-600 dark:text-slate-400">อ้างอิงใบขอซื้อ</label>
-                <Input
-                  value={reqNo}
-                  disabled
-                  className="text-xs h-7 font-mono bg-slate-50 dark:bg-slate-800 [&:disabled]:[-webkit-text-fill-color:currentColor]"
-                />
+              <div className="md:col-span-2 flex items-center gap-1.5">
+                <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">ใบขอซื้อ</label>
+                <Input value={reqNo} disabled className="text-xs h-7 flex-1 min-w-0 font-mono bg-slate-50 dark:bg-slate-800 [&:disabled]:[-webkit-text-fill-color:currentColor]" />
               </div>
-
-              {/* หมายเหตุ (Col span 2) */}
-              <div className="md:col-span-2 flex flex-col gap-0.5">
-                <label className="font-medium text-slate-600 dark:text-slate-400">หมายเหตุ (Note Description)</label>
-                <Input
-                  value={noteDesc}
-                  disabled
-                  className="text-xs h-7 bg-slate-50 dark:bg-slate-800 [&:disabled]:[-webkit-text-fill-color:currentColor]"
-                />
+              <div className="md:col-span-4 flex items-center gap-1.5">
+                <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400 shrink-0 whitespace-nowrap">หมายเหตุ</label>
+                <Input value={noteDesc} disabled className="text-xs h-7 flex-1 min-w-0 bg-slate-50 dark:bg-slate-800 [&:disabled]:[-webkit-text-fill-color:currentColor]" />
               </div>
             </div>
           </div>
 
-          {/* Section 2: รายการสินค้าในใบสั่งซื้อ (Items Table matching Image 4) */}
+          {/* Section 2: รายการสินค้าในใบสั่งซื้อ */}
           <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg shadow-sm overflow-hidden flex flex-col">
             {/* Header above Table */}
-            <div className="px-4 py-2.5 bg-slate-50 dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 flex flex-wrap items-center justify-between gap-3 text-xs">
+            <div className="px-4 py-2 bg-slate-50 dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 flex flex-wrap items-center justify-between gap-3 text-xs">
               <div className="flex items-center gap-2">
                 <ShoppingCart className="w-4 h-4 text-blue-600" />
                 <span className="font-bold text-slate-800 dark:text-slate-200">
-                  2. รายการสินค้าในใบสั่งซื้อ (Items in Purchase Order)
+                  2. รายการสินค้าในใบสั่งซื้อ
                 </span>
                 <Badge variant="outline" className="font-mono text-xs">
                   {lineItems.length} รายการ

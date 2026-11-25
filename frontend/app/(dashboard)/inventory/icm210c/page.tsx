@@ -681,7 +681,7 @@ export default function ICM210CPage() {
                 <TableRow>
                   <TableCell colSpan={13} className="h-36 text-center text-slate-400">
                     <RefreshCw className="h-5 w-5 animate-spin mx-auto mb-2 text-indigo-600" />
-                    กำลังดึงข้อมูลรับรถเข้าอู่จาก AS/400 (BIKIT2)...
+                    กำลังดึงข้อมูลรับรถเข้าอู่...
                   </TableCell>
                 </TableRow>
               ) : currentPageItems.length === 0 ? (
@@ -886,7 +886,7 @@ export default function ICM210CPage() {
                 </DialogTitle>
               </div>
               <p className="text-xs text-slate-500 mt-1">
-                สร้างเอกสารการโอนย้ายรถยนต์เข้าอู่ต่อเติมตามสถาปัตยกรรม AS/400 Multi-Step Wizard
+                สร้างเอกสารการโอนย้ายรถยนต์เข้าอู่ต่อเติม
               </p>
             </div>
 
