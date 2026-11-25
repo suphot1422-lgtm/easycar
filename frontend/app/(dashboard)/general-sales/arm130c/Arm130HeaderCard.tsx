@@ -99,6 +99,25 @@ const BTN_FIND =
 const BTN_CLR =
   "h-7 px-1.5 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-[11px] font-medium shrink-0 transition-colors"
 
+function computeDueDateDmy(dmy: string, creditDays: number): string {
+  const clean = (dmy || "").trim().replace(/-/g, "/")
+  const parts = clean.split("/")
+  if (parts.length !== 3) return ""
+  const dd = parseInt(parts[0], 10)
+  const mm = parseInt(parts[1], 10)
+  let yr = parseInt(parts[2], 10)
+  if (isNaN(dd) || isNaN(mm) || isNaN(yr)) return ""
+  if (yr < 100) yr += 2000
+  else if (yr >= 2400) yr -= 543
+  const dt = new Date(yr, mm - 1, dd)
+  if (isNaN(dt.getTime())) return ""
+  dt.setDate(dt.getDate() + (Number(creditDays) || 0))
+  const dStr = String(dt.getDate()).padStart(2, "0")
+  const mStr = String(dt.getMonth() + 1).padStart(2, "0")
+  const yStr = String(dt.getFullYear()).slice(-2)
+  return `${dStr}/${mStr}/${yStr}`
+}
+
 export function Arm130HeaderCard(p: Arm130HeaderCardProps) {
   const [isEditingCustomer, setIsEditingCustomer] = React.useState(false)
   const customerSingleDisplay = p.customerCode
@@ -253,9 +272,9 @@ export function Arm130HeaderCard(p: Arm130HeaderCardProps) {
         </div>
       </div>
 
-      {/* แถวที่ 2 (Inline): ลูกค้า * [ค้นหา][ล้าง] · วันที่จัดส่ง · เครดิต (วัน) */}
+      {/* แถวที่ 2 (Inline): ลูกค้า * [ค้นหา][ล้าง] · วันที่จัดส่ง · เครดิต (วัน) · วันถึงกำหนด */}
       <div className="grid grid-cols-1 md:grid-cols-12 gap-x-4 gap-y-2 items-center">
-        <div className="md:col-span-8 flex items-center gap-2 min-w-0">
+        <div className="md:col-span-6 flex items-center gap-2 min-w-0">
           <span className={LBL}>
             ลูกค้า <span className="text-rose-500">*</span>
           </span>
@@ -276,7 +295,7 @@ export function Arm130HeaderCard(p: Arm130HeaderCardProps) {
             onKeyDown={(e) => {
               if (e.key === "Enter") {
                 e.preventDefault()
-                ;(e.target as HTMLInputElement).blur()
+                  ; (e.target as HTMLInputElement).blur()
               } else if ((e.key === "F2" || e.key === "F4") && !p.isReadOnly) {
                 e.preventDefault()
                 p.onOpenLookup("CUSTOMER")
@@ -341,6 +360,16 @@ export function Arm130HeaderCard(p: Arm130HeaderCardProps) {
             onFocus={(e) => e.target.select()}
             onChange={(e) => p.onCreditDaysChange(parseInt(e.target.value, 10) || 0)}
             className={cn("h-7 flex-1 min-w-0 text-right text-xs font-mono", p.isReadOnly && HEADER_LOCKED_CLS)}
+          />
+        </div>
+
+        <div className="md:col-span-2 flex items-center gap-2 min-w-0">
+          <span className={LBL}>วันถึงกำหนด</span>
+          <Input
+            disabled
+            value={computeDueDateDmy(p.invoiceDate, p.creditDays)}
+            title="คำนวณอัตโนมัติจากวันที่เอกสาร + จำนวนวันเครดิต"
+            className={cn("h-7 flex-1 min-w-0 text-center text-xs font-mono", HEADER_LOCKED_CLS)}
           />
         </div>
       </div>
