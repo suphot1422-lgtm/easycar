@@ -176,20 +176,20 @@ export function Arm130DetailTabs({
           <Table containerClassName="overflow-x-hidden" className="w-full table-fixed text-xs">
             <TableHeader className="bg-slate-50 dark:bg-slate-800/80">
               <TableRow className="h-8">
-                <TableHead className="w-[30px] px-1 text-center font-semibold">ลำดับ</TableHead>
-                <TableHead className="w-[58px] px-1 text-center font-semibold">ใบสั่งขาย</TableHead>
-                <TableHead className="px-1.5 font-semibold">รหัสสินค้า / ชื่อสินค้า</TableHead>
-                <TableHead className="w-[114px] px-1 font-semibold">คัสซี / เลขตัวถัง</TableHead>
-                <TableHead className="w-[84px] px-1 font-semibold">เลขเครื่อง</TableHead>
-                <TableHead className="w-[50px] px-1 text-center font-semibold">คลังจ่าย</TableHead>
-                <TableHead className="w-[62px] px-1 text-right font-semibold leading-tight">ค้างส่งก่อนตัด #1</TableHead>
-                <TableHead className="w-[62px] px-1 text-right font-semibold leading-tight">ค้างส่งก่อนตัด #2</TableHead>
-                <TableHead className="w-[56px] px-1 text-right font-semibold leading-tight">จำนวนส่ง #1</TableHead>
-                <TableHead className="w-[56px] px-1 text-right font-semibold leading-tight">จำนวนส่ง #2</TableHead>
-                <TableHead className="w-[68px] px-1 text-right font-semibold leading-tight">ราคาต่อหน่วย</TableHead>
+                <TableHead className="w-[32px] px-1 text-center font-semibold">ลำดับ</TableHead>
+                <TableHead className="w-[56px] px-1 text-center font-semibold">ใบสั่งขาย</TableHead>
+                <TableHead className="w-[155px] px-1.5 font-semibold">รหัสสินค้า / ชื่อสินค้า</TableHead>
+                <TableHead className="w-[118px] px-1 font-semibold">คัสซี / เลขตัวถัง</TableHead>
+                <TableHead className="w-[72px] px-1 font-semibold">เลขเครื่อง</TableHead>
+                <TableHead className="w-[48px] px-1 text-center font-semibold">คลังจ่าย</TableHead>
+                <TableHead className="w-[58px] px-1 text-right font-semibold leading-tight">ค้างส่งก่อนตัด #1</TableHead>
+                <TableHead className="w-[58px] px-1 text-right font-semibold leading-tight">ค้างส่งก่อนตัด #2</TableHead>
+                <TableHead className="w-[52px] px-1 text-right font-semibold leading-tight">จำนวนส่ง #1</TableHead>
+                <TableHead className="w-[52px] px-1 text-right font-semibold leading-tight">จำนวนส่ง #2</TableHead>
+                <TableHead className="w-[108px] px-1 text-right font-semibold leading-tight">ราคาต่อหน่วย</TableHead>
                 <TableHead className="w-[46px] px-1 text-right font-semibold">ส่วนลด%</TableHead>
-                <TableHead className="w-[74px] px-1.5 text-right font-semibold">จำนวนเงิน</TableHead>
-                <TableHead className="w-[94px] px-1 font-semibold">หมายเหตุรายการ</TableHead>
+                <TableHead className="w-[104px] px-1.5 text-right font-semibold">จำนวนเงิน</TableHead>
+                <TableHead className="px-1 font-semibold">หมายเหตุรายการ</TableHead>
                 {!isReadOnly && <TableHead className="w-[28px] px-0.5 text-center font-semibold">ลบ</TableHead>}
               </TableRow>
             </TableHeader>
@@ -338,16 +338,12 @@ export function Arm130DetailTabs({
                       </TableCell>
                       <TableCell className="px-1 py-1.5">
                         <Input
-                          type="number"
-                          min={0}
-                          step="0.01"
-                          disabled={isReadOnly}
-                          value={it.unit_price}
-                          onFocus={(e) => e.target.select()}
-                          onChange={(e) => onUpdateItem(idx, "unit_price", Number(e.target.value) || 0)}
+                          disabled
+                          value={formatCurrency(it.unit_price)}
+                          title={formatCurrency(it.unit_price)}
                           className={cn(
                             "h-7 px-1.5 text-right text-xs font-mono",
-                            isReadOnly && LOCKED_INPUT_CLS
+                            LOCKED_INPUT_CLS
                           )}
                         />
                       </TableCell>
