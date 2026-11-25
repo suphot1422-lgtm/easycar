@@ -1714,12 +1714,19 @@ def enrich_arm130_detail(db: Session, doc_no_str: str, base_resp: Dict[str, Any]
             })
         base_resp["items"] = enriched_items
 
-    subtotal = round(sum(float(i["total_amount"] or 0) for i in base_resp["items"]), 2)
-    if vat_flag == "Y":
+    gross_lines = round(sum(float(i["total_amount"] or 0) for i in base_resp["items"]), 2)
+    if vat_flag == "I":
+        net_total = gross_lines
+        vat_amt = round(float(sv1_row["VAMSV1"]), 2) if sv1_row and sv1_row["VAMSV1"] is not None else round(net_total * 7.0 / 107.0, 2)
+        subtotal = round(net_total - vat_amt, 2)
+    elif vat_flag == "Y":
+        subtotal = gross_lines
         vat_amt = round(float(sv1_row["VAMSV1"]), 2) if sv1_row and sv1_row["VAMSV1"] is not None else round(subtotal * 0.07, 2)
+        net_total = round(subtotal + vat_amt, 2)
     else:
+        subtotal = gross_lines
         vat_amt = 0.0
-    net_total = round(subtotal + vat_amt, 2)
+        net_total = subtotal
     base_resp["subtotal"] = subtotal
     base_resp["vat_amount"] = vat_amt
     base_resp["net_total"] = net_total
