@@ -49,7 +49,7 @@ interface Arm140DetailTabsProps {
   subtotal: number
   vatAmount: number
   netTotal: number
-  vatStatus: "Y" | "N"
+  vatStatus: "Y" | "I" | "N"
   vatType: "1" | "2"
   exchangeRate: number
   hasItemsError: boolean
@@ -140,7 +140,7 @@ export function Arm140DetailTabs(p: Arm140DetailTabsProps) {
         narration: "รับรู้รายได้จากการขาย",
       })
     }
-    if (p.vatStatus === "Y" && p.vatAmount > 0) {
+    if (p.vatStatus !== "N" && p.vatAmount > 0) {
       out.push({
         seq_no: seq++,
         account_code: p.vatType === "2" ? "592000" : "542000",

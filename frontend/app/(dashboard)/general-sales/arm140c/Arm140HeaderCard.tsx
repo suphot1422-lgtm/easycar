@@ -69,8 +69,8 @@ interface Arm140HeaderCardProps {
   onCurrencyCodeChange: (v: string) => void
   exchangeRate: number
   onExchangeRateChange: (v: number) => void
-  vatStatus: "Y" | "N"
-  onVatStatusChange: (v: "Y" | "N") => void
+  vatStatus: "Y" | "I" | "N"
+  onVatStatusChange: (v: "Y" | "I" | "N") => void
   vatType: "1" | "2"
   onVatTypeChange: (v: "1" | "2") => void
   vehicleRequestNo: number
@@ -437,20 +437,21 @@ export function Arm140HeaderCard(p: Arm140HeaderCardProps) {
           />
         </div>
 
-        <div className={cn("flex items-center gap-2 min-w-0", p.vatStatus === "Y" ? "md:col-span-2" : "md:col-span-4")}>
+        <div className={cn("flex items-center gap-2 min-w-0", p.vatStatus !== "N" ? "md:col-span-2" : "md:col-span-4")}>
           <span className={LBL}>ภาษี</span>
           <select
             disabled={p.isReadOnly}
             value={p.vatStatus}
-            onChange={(e) => p.onVatStatusChange(e.target.value as "Y" | "N")}
+            onChange={(e) => p.onVatStatusChange(e.target.value as "Y" | "I" | "N")}
             className={cn(SEL, p.isReadOnly && HEADER_LOCKED_CLS)}
           >
-            <option value="Y">คิดภาษีมูลค่าเพิ่ม 7%</option>
-            <option value="N">ไม่คิดภาษีมูลค่าเพิ่ม</option>
+            <option value="Y">แยก VAT 7%</option>
+            <option value="I">รวม VAT 7%</option>
+            <option value="N">ไม่คิด VAT</option>
           </select>
         </div>
 
-        {p.vatStatus === "Y" && (
+        {p.vatStatus !== "N" && (
           <div className="md:col-span-2 flex items-center gap-2 min-w-0">
             <span className={LBL}>ประเภทภาษี</span>
             <select

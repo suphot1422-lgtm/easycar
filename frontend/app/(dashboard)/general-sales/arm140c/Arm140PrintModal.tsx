@@ -32,7 +32,7 @@ interface Arm140PrintModalProps {
   deliveryMethod: string
   chassisNo: string
   vehicleRequestNo: number
-  vatStatus: "Y" | "N"
+  vatStatus: "Y" | "I" | "N"
   vatType: "1" | "2"
   remark1: string
   remark2: string
@@ -49,7 +49,7 @@ interface Arm140PrintModalProps {
 }
 
 export function Arm140PrintModal(p: Arm140PrintModalProps) {
-  const isTaxInvoice = p.vatStatus === "Y" && p.vatType === "1"
+  const isTaxInvoice = p.vatStatus !== "N" && p.vatType === "1"
   const docHeading =
     p.docType === "111"
       ? "ต้นฉบับใบเสร็จรับเงิน / ใบส่งสินค้าขายเงินสด"

@@ -1305,13 +1305,18 @@ def _write_arm140_records(
         ).scalar()
         if not has_sty:
             raise HTTPException(status_code=400, detail=f"ไม่พบเลขตัวถังรถยนต์ {hdr_ser} ในทะเบียนตัวถัง")
-    vat_flag = "Y" if (req.vat_status or "Y").strip().upper() == "Y" else "N"
+    vat_mode = (req.vat_status or "Y").strip().upper()[:1]
+    if vat_mode not in ("Y", "I", "N"):
+        vat_mode = "Y"
+    has_vat = vat_mode in ("Y", "I")
+    vat_flag = vat_mode
+    vat_sv1 = "Y" if has_vat else "N"
     vat_type = "2" if (req.vat_type or "1").strip() == "2" else "1"
     va_rate_db = db.execute(
         text('SELECT "VA2CDE" FROM iszdta."BIKCDE" WHERE TRIM("CIDCDE") = \'VA\' AND TRIM("CNOCDE") IN (\'5\', \'1\') AND "VA2CDE" > 0 ORDER BY "CNOCDE" DESC LIMIT 1')
     ).scalar()
     vat_rate = float(va_rate_db) if va_rate_db and float(va_rate_db) > 0 else 7.0
-    vpc_int = int(round(vat_rate)) if vat_flag == "Y" else 0
+    vpc_int = int(round(vat_rate)) if has_vat else 0
 
     tot_fc = 0.0
     tot_thb = 0.0
@@ -1553,18 +1558,33 @@ def _write_arm140_records(
         })
 
     # Compute VAT & Net Total (CHKOM / SCRN08)
-    if vat_flag == "Y":
+    if vat_mode == "I":
+        net_thb = _round2(tot_thb)
+        net_fc = _round2(tot_fc)
         if req.vat_override is not None and float(req.vat_override) >= 0:
             vat_thb = _round2(float(req.vat_override))
             vat_fc = _round2(vat_thb / cyr) if cyr > 0 else vat_thb
         else:
-            vat_thb = _round2(tot_thb * (vat_rate / 100.0))
-            vat_fc = _round2(tot_fc * (vat_rate / 100.0))
+            vat_thb = _round2(net_thb * (vat_rate / (100.0 + vat_rate)))
+            vat_fc = _round2(net_fc * (vat_rate / (100.0 + vat_rate)))
+        base_thb = _round2(net_thb - vat_thb)
+        base_fc = _round2(net_fc - vat_fc)
+    elif vat_mode == "Y":
+        base_thb = _round2(tot_thb)
+        base_fc = _round2(tot_fc)
+        if req.vat_override is not None and float(req.vat_override) >= 0:
+            vat_thb = _round2(float(req.vat_override))
+            vat_fc = _round2(vat_thb / cyr) if cyr > 0 else vat_thb
+        else:
+            vat_thb = _round2(base_thb * (vat_rate / 100.0))
+            vat_fc = _round2(base_fc * (vat_rate / 100.0))
+        net_thb = _round2(base_thb + vat_thb)
+        net_fc = _round2(base_fc + vat_fc)
     else:
+        base_thb = _round2(tot_thb)
+        base_fc = _round2(tot_fc)
         vat_thb, vat_fc = 0.0, 0.0
-
-    net_thb = _round2(tot_thb + vat_thb)
-    net_fc = _round2(tot_fc + vat_fc)
+        net_thb, net_fc = base_thb, base_fc
     dno_pad = str(doc_no_numeric).zfill(6)
     sv1_rno = f"406/{dno_pad}"
 
@@ -1674,7 +1694,7 @@ def _write_arm140_records(
             )
 
         if ln["stk"] == "Y" and not ln["is_asset"]:
-            ln_vat = _round2(ln["line_thb"] * (vat_rate / 100.0)) if vat_flag == "Y" else 0.0
+            ln_vat = _round2(ln["line_thb"] * (vat_rate / (100.0 + vat_rate))) if vat_mode == "I" else (_round2(ln["line_thb"] * (vat_rate / 100.0)) if vat_mode == "Y" else 0.0)
             db.execute(
                 text("""
                     INSERT INTO iszdta."BIKIM2" (
@@ -1758,11 +1778,11 @@ def _write_arm140_records(
             "shp": shp_cno, "crt": crt_days, "inv": doc_no_numeric, "itp": vat_type, "ser": first_ser,
         },
     )
-    _sync_bikam3_minam3(db, cno, cmp, dep, geo, crt_days, tot_thb, is_cash=(pty == "S" or crt_days == 0))
+    _sync_bikam3_minam3(db, cno, cmp, dep, geo, crt_days, base_thb, is_cash=(pty == "S" or crt_days == 0))
 
     # Sales Tax Register BIKSV1 (CHKAM: RCDSV1 = '112', RDCSV1 = '406', RSESV1 = 3 if VAT else 1)
     rcd_sv1 = "112"
-    rse_sv1 = 3 if vat_flag == "Y" else 1
+    rse_sv1 = 3 if has_vat else 1
     rev0_agp, rev0_asg, rev0_atp, rev0_arn, rev0_nm = processed_lines[0]["rev_acc"]
     bt_geo = bill_to["geo"]
     db.execute(
@@ -1794,8 +1814,8 @@ def _write_arm140_records(
             "agp": rev0_agp, "asg": rev0_asg, "atp": rev0_atp, "arn": rev0_arn,
             "tnm": (rev0_nm or bill_to["name"] or shp_cno)[:40],
             "sdt": sdt_ymd, "crt": crt_days, "rdn": doc_no_numeric, "rse": rse_sv1, "ddt": due_ymd,
-            "prd": processed_lines[0]["prd"][:20], "cyt": cyt, "cyr": cyr, "ac1": tot_fc, "at1": tot_thb,
-            "vat": vat_flag, "vte": "5" if vat_flag == "Y" else None,
+            "prd": processed_lines[0]["prd"][:20], "cyt": cyt, "cyr": cyr, "ac1": base_fc, "at1": base_thb,
+            "vat": vat_sv1, "vte": "5" if has_vat else None,
             "vpc": vpc_int, "vam": min(9999999.99, vat_thb),
         },
     )
@@ -1817,6 +1837,11 @@ def _write_arm140_records(
     gl_entries.append((dr_agp, dr_asg, dr_atp, dr_arn, "D", net_thb, "N", "N"))
 
     rev_buckets: Dict[Tuple[str, str, str, str], float] = {}
+    non_asset_lines = [ln for ln in processed_lines if not (ln["is_asset"] and ln["asset_meta"])]
+    non_asset_gross = _round2(sum(ln["line_thb"] for ln in non_asset_lines))
+    non_asset_base = _round2(base_thb - sum(ln["line_thb"] for ln in processed_lines if ln["is_asset"] and ln["asset_meta"])) if vat_mode == "I" else non_asset_gross
+    alloc_rev = 0.0
+    non_asset_seen = 0
     for ln in processed_lines:
         if ln["is_asset"] and ln["asset_meta"]:
             am = ln["asset_meta"]
@@ -1837,14 +1862,23 @@ def _write_arm140_records(
                 c_agp, c_asg, c_atp, c_arn = _split_acc7("240000 ", "240000 ")
                 gl_entries.append((c_agp, c_asg, c_atp, c_arn, "C", cst_a, "N", "N"))
         else:
+            non_asset_seen += 1
             key4 = ln["rev_acc"][:4]
-            rev_buckets[key4] = _round2(rev_buckets.get(key4, 0.0) + ln["line_thb"])
+            if vat_mode == "I" and non_asset_gross > 0:
+                if non_asset_seen == len(non_asset_lines):
+                    ln_rev = _round2(max(0.0, non_asset_base - alloc_rev))
+                else:
+                    ln_rev = _round2(ln["line_thb"] * (non_asset_base / non_asset_gross))
+                    alloc_rev = _round2(alloc_rev + ln_rev)
+            else:
+                ln_rev = ln["line_thb"]
+            rev_buckets[key4] = _round2(rev_buckets.get(key4, 0.0) + ln_rev)
 
     for (ragp, rasg, ratp, rarn), ramt in rev_buckets.items():
         if ramt > 0:
             gl_entries.append((ragp, rasg, ratp, rarn, "C", ramt, "N", "N"))
 
-    if vat_flag == "Y" and vat_thb > 0:
+    if has_vat and vat_thb > 0:
         vagp, vasg, vatp, varn, _ = _resolve_vat_account(db, cmp, vat_type)
         gl_entries.append((vagp, vasg, vatp, varn, "C", vat_thb, "Y", "2"))
 
@@ -1895,7 +1929,7 @@ def _write_arm140_records(
         "doc_no": dno_pad,
         "doc_no_numeric": doc_no_numeric,
         "doc_type": dcd,
-        "subtotal": tot_thb,
+        "subtotal": base_thb,
         "vat_amount": vat_thb,
         "total_amount": net_thb,
     }
@@ -2172,9 +2206,20 @@ def list_arm140_invoices(
             {"cmp": r_cmp, "brn": r_brn, "yar": r_yar, "rno": f"406/{dno_pad}"},
         ).scalar()
 
-        sub = _round2(float(r["sub_thb"] or 0.0))
-        vat_amt = _round2(float(sv1_vam if sv1_vam is not None else (r["vam_hdr"] or 0.0))) if r["vat_flag"] == "Y" else 0.0
-        net = _round2(float(am1["AMTAM1"]) if am1 and am1["AMTAM1"] is not None else (sub + vat_amt))
+        raw_sub = _round2(float(r["sub_thb"] or 0.0))
+        vf_row = (r["vat_flag"] or "Y").strip().upper()
+        if vf_row == "I":
+            vat_amt = _round2(float(sv1_vam if sv1_vam is not None else (r["vam_hdr"] or _round2(raw_sub * 7.0 / 107.0))))
+            net = _round2(float(am1["AMTAM1"]) if am1 and am1["AMTAM1"] is not None else raw_sub)
+            sub = _round2(net - vat_amt)
+        elif vf_row == "Y":
+            sub = raw_sub
+            vat_amt = _round2(float(sv1_vam if sv1_vam is not None else (r["vam_hdr"] or 0.0)))
+            net = _round2(float(am1["AMTAM1"]) if am1 and am1["AMTAM1"] is not None else (sub + vat_amt))
+        else:
+            sub = raw_sub
+            vat_amt = 0.0
+            net = _round2(float(am1["AMTAM1"]) if am1 and am1["AMTAM1"] is not None else sub)
         bal = _round2(float(am1["BALAM1"]) if am1 and am1["BALAM1"] is not None else (0.0 if r["sts"] == "I" else net))
 
         buyer_prof = _resolve_buyer_profile(db, r["cmp"], "1" if r["cno"].startswith("1") and len(r["cno"]) == 7 else "2", r["cno"], strict=False)
@@ -2380,10 +2425,18 @@ def get_arm140_invoice_detail(
             "pack_qty2": float(r["PQ2ST4"] or 0.0),
         })
 
-    vat_flag = (h0["VATST3"] or "Y").strip()
+    vat_flag = (h0["VATST3"] or "Y").strip().upper()
     vat_type = (h0["VTEST3"] or "1").strip()
-    vat_amt = _round2(float(sv1["VAMSV1"]) if sv1 and sv1["VAMSV1"] is not None else float(h0["VAMST3"] or 0.0)) if vat_flag == "Y" else 0.0
-    net_total = _round2(subtotal + vat_amt)
+    if vat_flag == "I":
+        net_total = subtotal
+        vat_amt = _round2(float(sv1["VAMSV1"]) if sv1 and sv1["VAMSV1"] is not None else (float(h0["VAMST3"]) if h0["VAMST3"] else _round2(net_total * 7.0 / 107.0)))
+        subtotal = _round2(net_total - vat_amt)
+    elif vat_flag == "Y":
+        vat_amt = _round2(float(sv1["VAMSV1"]) if sv1 and sv1["VAMSV1"] is not None else float(h0["VAMST3"] or 0.0))
+        net_total = _round2(subtotal + vat_amt)
+    else:
+        vat_amt = 0.0
+        net_total = subtotal
 
     ok_edit, lock_reason = _check_arm140_editable(db, dno_num, dcd, cmp, brn, yar)
     if (h0["STSST3"] or "A").strip() in ("I", "C"):

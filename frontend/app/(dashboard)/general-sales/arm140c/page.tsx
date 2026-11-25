@@ -154,7 +154,7 @@ export default function Arm140DirectDeliveryPage() {
   const [routeCode, setRouteCode] = useState("")
   const [currencyCode, setCurrencyCode] = useState("BHT")
   const [exchangeRate, setExchangeRate] = useState(1.0)
-  const [vatStatus, setVatStatus] = useState<"Y" | "N">("Y")
+  const [vatStatus, setVatStatus] = useState<"Y" | "I" | "N">("Y")
   const [vatType, setVatType] = useState<"1" | "2">("1")
   const [vatOverride, setVatOverride] = useState<number | null>(null)
   const [vehicleRequestNo, setVehicleRequestNo] = useState(0)
@@ -385,7 +385,7 @@ export default function Arm140DirectDeliveryPage() {
     [invoices, safePage]
   )
 
-  const subtotal = useMemo(
+  const grossTotal = useMemo(
     () =>
       Math.round(
         items.reduce((sum, it) => {
@@ -404,12 +404,21 @@ export default function Arm140DirectDeliveryPage() {
   )
 
   const computedVat = useMemo(() => {
-    if (vatStatus !== "Y") return 0
+    if (vatStatus === "N") return 0
     if (vatOverride !== null && vatOverride >= 0) return Math.round(vatOverride * 100) / 100
-    return Math.round(subtotal * 0.07 * 100) / 100
-  }, [vatStatus, vatOverride, subtotal])
+    if (vatStatus === "I") return Math.round(((grossTotal * 7) / 107) * 100) / 100
+    return Math.round(grossTotal * 0.07 * 100) / 100
+  }, [vatStatus, vatOverride, grossTotal])
 
-  const netTotal = useMemo(() => Math.round((subtotal + computedVat) * 100) / 100, [subtotal, computedVat])
+  const subtotal = useMemo(
+    () => (vatStatus === "I" ? Math.round((grossTotal - computedVat) * 100) / 100 : grossTotal),
+    [grossTotal, computedVat, vatStatus]
+  )
+
+  const netTotal = useMemo(
+    () => (vatStatus === "I" ? grossTotal : Math.round((subtotal + computedVat) * 100) / 100),
+    [grossTotal, subtotal, computedVat, vatStatus]
+  )
 
   const handleOpenCreate = useCallback(() => {
     const today = getTodayDmy()
@@ -531,9 +540,11 @@ export default function Arm140DirectDeliveryPage() {
         setRouteCode(h.route_code || "")
         setCurrencyCode(h.currency_code || "BHT")
         setExchangeRate(Number(h.exchange_rate) || 1.0)
-        setVatStatus((h.vat_status as "Y" | "N") || "Y")
+        const rawVSts = String(h.vat_status || "Y").trim().toUpperCase()
+        const vSts: "Y" | "I" | "N" = rawVSts === "I" ? "I" : rawVSts === "N" ? "N" : "Y"
+        setVatStatus(vSts)
         setVatType((h.vat_type as "1" | "2") || "1")
-        setVatOverride(h.vat_status === "Y" ? Number(d.vat_amount) : null)
+        setVatOverride(vSts !== "N" ? Number(d.vat_amount) : null)
         setVehicleRequestNo(Number(h.vehicle_request_no) || 0)
         setChassisNo(h.chassis_no || "")
         setRemark1(h.remark1 || "")
@@ -1594,10 +1605,10 @@ export default function Arm140DirectDeliveryPage() {
                   <div className="w-28">
                     <AS400AmountInput
                       decimals={2}
-                      disabled={isReadOnly || vatStatus !== "Y"}
+                      disabled={isReadOnly || vatStatus === "N"}
                       value={computedVat}
                       onChange={(v) => setVatOverride(Math.max(0, v))}
-                      className={cn("h-7 text-xs", (isReadOnly || vatStatus !== "Y") && LOCKED_INPUT_CLS)}
+                      className={cn("h-7 text-xs", (isReadOnly || vatStatus === "N") && LOCKED_INPUT_CLS)}
                     />
                   </div>
                 </div>
