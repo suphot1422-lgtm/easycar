@@ -459,14 +459,26 @@ export function Arm130PendingSoModal({
                   filtered.map((so) => {
                     const totalBo = so.items.reduce((s, i) => s + (Number(i.balance_qty) || 0), 0)
                     const totalAmt = so.items.reduce((s, i) => s + (Number(i.amount) || 0), 0)
+                    const checkShortage = (it: PendingSalesOrderItem) => {
+                      if (typeof it.is_stock_shortage === "boolean") return it.is_stock_shortage
+                      const hasStk = (it.stock_control || it.stock_flag) === "Y"
+                      return hasStk && Number(it.stock_qty1 ?? 0) < Number(it.balance_qty || 0)
+                    }
+                    const hasAnyShortage = so.items.some(checkShortage)
                     return (
                       <TableRow
                         key={so.order_no}
                         onDoubleClick={() => {
+                          if (hasAnyShortage) return
                           onSelectOrder(so)
                           onOpenChange(false)
                         }}
-                        className="cursor-pointer hover:bg-emerald-50/40 dark:hover:bg-slate-800 align-top"
+                        className={cn(
+                          "align-top",
+                          hasAnyShortage
+                            ? "hover:bg-slate-50/60 dark:hover:bg-slate-800/40"
+                            : "cursor-pointer hover:bg-emerald-50/40 dark:hover:bg-slate-800"
+                        )}
                       >
                         <TableCell className="text-center font-mono font-bold text-blue-700 dark:text-blue-400">
                           {formatDocNo(so.order_no)}
@@ -479,13 +491,21 @@ export function Arm130PendingSoModal({
                         <TableCell className="space-y-1">
                           {so.items.map((it) => {
                             const hasStk = (it.stock_control || it.stock_flag) === "Y"
+                            const isShortage = checkShortage(it)
                             return (
                               <div
                                 key={`${it.order_no}-${it.seq_no}`}
-                                className="flex items-center justify-between gap-2 text-[11px] bg-slate-50/70 dark:bg-slate-900/40 px-2 py-1 rounded"
+                                className={cn(
+                                  "flex items-center justify-between gap-2 text-[11px] px-2 py-1 rounded",
+                                  isShortage
+                                    ? "bg-rose-50/90 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900"
+                                    : "bg-slate-50/70 dark:bg-slate-900/40"
+                                )}
                               >
-                                <div>
-                                  <span className="font-mono font-semibold">{it.product_code}</span>{" "}
+                                <div className={cn(isShortage && "text-slate-500 dark:text-slate-400")}>
+                                  <span className="font-mono font-semibold text-slate-900 dark:text-slate-100">
+                                    {it.product_code}
+                                  </span>{" "}
                                   {it.product_name}
                                   {it.serial_no ? (
                                     <span className="ml-1 font-mono text-rose-700 dark:text-rose-400 font-semibold">
@@ -494,18 +514,36 @@ export function Arm130PendingSoModal({
                                   ) : null}{" "}
                                   (คลัง {it.warehouse} · ค้างส่ง {it.balance_qty} {it.unit1_name || "ชิ้น"}
                                   {it.balance_qty2 ? ` / ${it.balance_qty2} ${it.unit2_name || ""}` : ""}
-                                  {hasStk ? ` · คงคลัง ${it.stock_qty1 ?? 0}` : ""})
+                                  {hasStk ? (
+                                    <span className={cn(isShortage ? "text-rose-600 font-bold" : "text-emerald-700 font-medium")}>
+                                      {" "}· คงคลัง {it.stock_qty1 ?? 0}
+                                    </span>
+                                  ) : ""}
+                                  )
+                                  {isShortage && (
+                                    <span className="ml-1.5 inline-flex items-center rounded bg-rose-100 dark:bg-rose-900/60 border border-rose-300 dark:border-rose-700 px-1.5 py-0.5 text-[10px] font-bold text-rose-700 dark:text-rose-300">
+                                      สต็อกไม่พอ
+                                    </span>
+                                  )}
                                 </div>
                                 <Button
                                   type="button"
                                   size="sm"
                                   variant="outline"
+                                  disabled={isShortage}
+                                  title={isShortage ? "สต็อกคงเหลือไม่เพียงพอ ไม่สามารถเลือกได้" : "เลือกรายการนี้"}
                                   onClick={(e) => {
                                     e.stopPropagation()
+                                    if (isShortage) return
                                     onSelectOrderItem(so, it)
                                     onOpenChange(false)
                                   }}
-                                  className="h-5 px-2 text-[10px] border-emerald-400 text-emerald-700 hover:bg-emerald-50 shrink-0"
+                                  className={cn(
+                                    "h-5 px-2 text-[10px] shrink-0",
+                                    isShortage
+                                      ? "border-slate-300 bg-slate-100 text-slate-400 cursor-not-allowed opacity-60"
+                                      : "border-emerald-400 text-emerald-700 hover:bg-emerald-50"
+                                  )}
                                 >
                                   เลือก
                                 </Button>
@@ -523,11 +561,19 @@ export function Arm130PendingSoModal({
                           <Button
                             type="button"
                             size="sm"
+                            disabled={hasAnyShortage}
+                            title={hasAnyShortage ? "มีรายการสต็อกไม่พอ กรุณาเลือกเฉพาะรายการที่มีสต็อก" : "ตัดส่งทุกรายการในใบสั่งขาย"}
                             onClick={() => {
+                              if (hasAnyShortage) return
                               onSelectOrder(so)
                               onOpenChange(false)
                             }}
-                            className="h-6 px-2.5 text-[11px] bg-emerald-600 hover:bg-emerald-700 text-white gap-1"
+                            className={cn(
+                              "h-6 px-2.5 text-[11px] gap-1",
+                              hasAnyShortage
+                                ? "bg-slate-200 text-slate-400 cursor-not-allowed opacity-70 hover:bg-slate-200"
+                                : "bg-emerald-600 hover:bg-emerald-700 text-white"
+                            )}
                           >
                             <Check className="w-3 h-3" />
                             ตัดส่งทั้งใบ

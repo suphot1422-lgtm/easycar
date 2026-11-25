@@ -329,7 +329,8 @@ def list_arm130_pending_orders(
             COALESCE(NULLIF(TRIM(o."RE2OM1"), ''), TRIM(ot."RE2OT1"), '') AS remark2,
             COALESCE(NULLIF(TRIM(o."RE3OM1"), ''), TRIM(ot."RE3OT1"), '') AS remark3,
             COALESCE(im1.qt1, 0) AS stock_qty1,
-            COALESCE(im1.qt2, 0) AS stock_qty2
+            COALESCE(im1.qt2, 0) AS stock_qty2,
+            COALESCE(im1.cnt, 0) AS stock_cnt
         FROM iszdta."BIKOM1" o
         LEFT JOIN iszdta."BIKOT1" ot
             ON o."YAROM1" = ot."YAROT1" AND TRIM(o."CMPOM1") = TRIM(ot."CMPOT1")
@@ -343,11 +344,17 @@ def list_arm130_pending_orders(
         LEFT JOIN iszdta."BIKPM1" p ON COALESCE(NULLIF(TRIM(o."PRDOM1"), ''), TRIM(ot."PRDOT1")) = TRIM(p."ITNPM1")
         LEFT JOIN iszdta."BIKSTY" sty ON TRIM(o."SEROM1") != '' AND TRIM(o."SEROM1") = TRIM(sty."SERSTY")
         LEFT JOIN LATERAL (
-            SELECT COALESCE(SUM("QT1IM1"), 0) AS qt1, COALESCE(SUM("QT2IM1"), 0) AS qt2
+            SELECT COALESCE(SUM("QT1IM1"), 0) AS qt1, COALESCE(SUM("QT2IM1"), 0) AS qt2, COUNT(*) AS cnt
             FROM iszdta."BIKIM1" i
-            WHERE TRIM(i."CMPIM1") = TRIM(o."CMPOM1")
-              AND TRIM(i."ITNIM1") = COALESCE(NULLIF(TRIM(o."PRDOM1"), ''), TRIM(ot."PRDOT1"))
-              AND TRIM(i."WHSIM1") = COALESCE(NULLIF(TRIM(o."WHSOM1"), ''), NULLIF(TRIM(ot."WHSOT1"), ''), NULLIF(TRIM(p."WHSPM1"), ''), 'MKS')
+            WHERE TRIM(COALESCE(i."CMPIM1", '')) = TRIM(COALESCE(o."CMPOM1", ''))
+              AND TRIM(COALESCE(i."ITNIM1", '')) = COALESCE(NULLIF(TRIM(o."PRDOM1"), ''), TRIM(ot."PRDOT1"))
+              AND TRIM(COALESCE(i."WHSIM1", '')) = COALESCE(NULLIF(TRIM(o."WHSOM1"), ''), NULLIF(TRIM(ot."WHSOT1"), ''), NULLIF(TRIM(p."WHSPM1"), ''), 'MKS')
+              AND (COALESCE(NULLIF(TRIM(o."COLOM1"), ''), TRIM(ot."COLOT1"), '') = ''
+                   OR TRIM(COALESCE(i."COLIM1", '')) = COALESCE(NULLIF(TRIM(o."COLOM1"), ''), TRIM(ot."COLOT1"), '')
+                   OR TRIM(COALESCE(i."COLIM1", '')) = '')
+              AND (COALESCE(NULLIF(TRIM(o."SEROM1"), ''), TRIM(ot."SEROT1"), '') = ''
+                   OR TRIM(COALESCE(i."SERIM1", '')) = COALESCE(NULLIF(TRIM(o."SEROM1"), ''), TRIM(ot."SEROT1"), '')
+                   OR TRIM(COALESCE(i."SERIM1", '')) = '')
         ) im1 ON true
         WHERE {where_sql}
         ORDER BY o."ODTOM1" DESC, o."ORDOM1" DESC, o."SEQOM1" ASC
@@ -398,6 +405,18 @@ def list_arm130_pending_orders(
         up2 = float(r["unit_price2"] or 0)
         disc = float(r["discount_pct"] or 0)
         line_amt = round((bal1 * up1 + bal2 * up2) * (1.0 - disc / 100.0), 2)
+        prd_c = (r["product_code"] or "").strip()
+        stk_ctrl = "N" if prd_c == "KB-500" else (r["stock_control"] or "N")
+        found_im = int(r["stock_cnt"] or 0) > 0
+        qt1_im = float(r["stock_qty1"] or 0) if found_im else 0.0
+        qt2_im = float(r["stock_qty2"] or 0) if found_im else 0.0
+        cvt_im = max(1, int(r["conv_factor"] or 0))
+        if stk_ctrl == "N" or (bal1 == 0 and bal2 == 0):
+            is_shortage = False
+        elif not found_im:
+            is_shortage = True
+        else:
+            is_shortage = ((bal1 * cvt_im) + bal2) > ((qt1_im * cvt_im) + qt2_im)
         orders_map[key]["items"].append({
             "fiscal_year": yar,
             "so_doc_code": r["so_doc_code"] or "101",
@@ -405,14 +424,15 @@ def list_arm130_pending_orders(
             "order_date": r["order_date"],
             "order_date_formatted": _fmt_date(r["order_date"]),
             "seq_no": int(r["seq_no"] or 1),
-            "product_code": r["product_code"] or "",
+            "product_code": prd_c,
             "product_name": r["product_name"] or "",
             "unit1_name": r["unit1_name"] or "ชิ้น",
             "unit2_name": r["unit2_name"] or "",
             "conv_factor": int(r["conv_factor"] or 0),
-            "stock_control": r["stock_control"] or "N",
-            "stock_qty1": float(r["stock_qty1"] or 0),
-            "stock_qty2": float(r["stock_qty2"] or 0),
+            "stock_control": stk_ctrl,
+            "stock_qty1": qt1_im,
+            "stock_qty2": qt2_im,
+            "is_stock_shortage": is_shortage,
             "color_code": r["color_code"] or "",
             "serial_no": r["serial_no"] or "",
             "engine_no": r["engine_no"] or "",

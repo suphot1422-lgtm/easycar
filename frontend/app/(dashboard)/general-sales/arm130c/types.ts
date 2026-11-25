@@ -47,6 +47,7 @@ export interface PendingSalesOrderItem {
   stock_flag?: string
   stock_qty1?: number
   stock_qty2?: number
+  is_stock_shortage?: boolean
   order_qty: number
   order_qty2?: number
   balance_qty: number
