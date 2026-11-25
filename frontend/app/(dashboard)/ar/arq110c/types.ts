@@ -98,6 +98,7 @@ export interface Arq110CoOutstandingRow {
   customer_code_fmt: string
   customer_name: string
   frame_no: string
+  style_desc?: string
   product_code: string
   product_name: string
   qty_1: number

@@ -479,6 +479,7 @@ def query_arq110_co_outstanding(
                    o."ODTOM1" AS odt, TRIM(COALESCE(o."STSOM1", 'A')) AS sts,
                    TRIM(COALESCE(o."CNOOM1", '')) AS cno,
                    TRIM(COALESCE(o."SEROM1", '')) AS ser,
+                   TRIM(COALESCE(st."SNOSTY", '')) AS style_desc,
                    TRIM(COALESCE(o."PRDOM1", '')) AS prd,
                    TRIM(COALESCE(p."TN1PM1", p."EN1PM1", o."PRDOM1", '')) AS prd_name,
                    COALESCE(p."CVTPM1", 1) AS cvt,
@@ -488,6 +489,7 @@ def query_arq110_co_outstanding(
                    TRIM(COALESCE(o."APPOM1", 'N')) AS app
             FROM iszdta."BIKOM1" o
             LEFT JOIN iszdta."BIKPM1" p ON TRIM(p."ITNPM1") = TRIM(o."PRDOM1")
+            LEFT JOIN iszdta."BIKSTY" st ON TRIM(st."SERSTY") = TRIM(o."SEROM1")
             WHERE {' AND '.join(conds)}
             ORDER BY o."YAROM1" DESC, o."ORDOM1" DESC, o."SEQOM1" ASC
             LIMIT 500
@@ -531,6 +533,7 @@ def query_arq110_co_outstanding(
             "customer_code_fmt": _fmt_cust_code(cno),
             "customer_name": (name_map.get(cno) or {}).get("customer_name") or cno,
             "frame_no": r["ser"],
+            "style_desc": r["style_desc"],
             "product_code": r["prd"],
             "product_name": r["prd_name"],
             "qty_1": qo1,

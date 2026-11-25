@@ -54,7 +54,7 @@ export function buildArq110ExportData(params: {
 
   if (activeTab === "F2") {
     return {
-      headers: ["ลำดับ", "สถานะ", "บัญชี", "เลขที่ใบสั่งขาย", "วันที่", "รหัสลูกหนี้", "ชื่อลูกหนี้", "เลขตัวถัง", "สินค้า", "สั่งซื้อ", "ค้างส่ง", "มูลค่า"],
+      headers: ["ลำดับ", "สถานะ", "บัญชี", "เลขที่ใบสั่งขาย", "วันที่", "รหัสลูกหนี้", "ชื่อลูกหนี้", "เลขตัวถัง/แบบรถ", "สินค้า", "สั่งซื้อ", "ค้างส่ง", "มูลค่า"],
       rows: params.coOutstanding.map((r, i) => [
         String(i + 1),
         r.status === "I" ? "ยกเลิก" : "ปกติ",
@@ -63,7 +63,7 @@ export function buildArq110ExportData(params: {
         r.order_date,
         r.customer_code_fmt,
         r.customer_name,
-        r.frame_no || "-",
+        r.frame_no ? `${r.frame_no}${r.style_desc ? ` (${r.style_desc})` : ""}` : "-",
         `${r.product_code} ${r.product_name}`.trim(),
         `${fmtInt(r.qty_1)}/${fmtInt(r.qty_2)}`,
         `${fmtInt(r.bal_1)}/${fmtInt(r.bal_2)}`,
@@ -84,7 +84,7 @@ export function buildArq110ExportData(params: {
         r.doc_no,
         r.doc_date,
         `${r.customer_code_fmt} ${r.customer_name}`,
-        r.frame_no || "-",
+        r.frame_no ? `${r.frame_no}${r.style_desc ? ` (${r.style_desc})` : ""}` : "-",
         `${r.product_code} ${r.product_name}`.trim(),
         `${fmtInt(r.qty_1)}/${fmtInt(r.qty_2)}`,
         `${fmtInt(r.bal_1)}/${fmtInt(r.bal_2)}`,
