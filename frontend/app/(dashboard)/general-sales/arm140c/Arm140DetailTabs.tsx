@@ -77,6 +77,7 @@ export function Arm140DetailTabs(p: Arm140DetailTabsProps) {
     ]
     let seq = 2
     let normalRev = 0
+    let assetRev = 0
     for (const ln of activeLines) {
       const lineThb =
         Math.round(
@@ -86,6 +87,7 @@ export function Arm140DetailTabs(p: Arm140DetailTabsProps) {
             100
         ) / 100
       if (ln.is_asset) {
+        assetRev = Math.round((assetRev + lineThb) * 100) / 100
         if (ln.asset_accum_depr > 0) {
           out.push({
             seq_no: seq++,
@@ -130,13 +132,17 @@ export function Arm140DetailTabs(p: Arm140DetailTabsProps) {
         normalRev = Math.round((normalRev + lineThb) * 100) / 100
       }
     }
-    if (normalRev > 0) {
+    const revCreditAmt =
+      p.vatStatus === "I"
+        ? Math.max(0, Math.round((p.subtotal - assetRev) * 100) / 100)
+        : normalRev
+    if (revCreditAmt > 0) {
       out.push({
         seq_no: seq++,
         account_code: "810100",
         account_name: "รายได้จากการขายสินค้า",
         dcr: "C",
-        amount: normalRev,
+        amount: revCreditAmt,
         narration: "รับรู้รายได้จากการขาย",
       })
     }
@@ -151,7 +157,7 @@ export function Arm140DetailTabs(p: Arm140DetailTabsProps) {
       })
     }
     return out
-  }, [p.glEntries, p.items, p.netTotal, p.vatStatus, p.vatType, p.vatAmount, p.exchangeRate])
+  }, [p.glEntries, p.items, p.subtotal, p.netTotal, p.vatStatus, p.vatType, p.vatAmount, p.exchangeRate])
 
   return (
     <div className={cn("rounded-md border bg-card shadow-xs overflow-hidden text-xs", p.hasItemsError && "border-rose-400 ring-1 ring-rose-300")}>
