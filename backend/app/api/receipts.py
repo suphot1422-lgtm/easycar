@@ -15,11 +15,13 @@ from app.database import get_db
 from app.api.arm200_service import router as arm200_router
 from app.api.arm210 import router as arm210_router
 from app.api.arm220_service import router as arm220_router
+from app.api.arm230_service import router as arm230_router
 
 router = APIRouter()
 router.include_router(arm200_router, prefix="/arm200c")
 router.include_router(arm210_router)
 router.include_router(arm220_router, prefix="/arm220c")
+router.include_router(arm230_router, prefix="/arm230c")
 
 
 def format_as400_date(num_date: Optional[Any]) -> str:
