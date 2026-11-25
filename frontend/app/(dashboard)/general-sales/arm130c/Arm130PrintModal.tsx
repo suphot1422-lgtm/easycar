@@ -228,7 +228,7 @@ export function Arm130PrintModal({
                   {docHeading}
                 </div>
                 <div className="mt-1 text-[11px] font-mono text-slate-700">
-                  เลขที่ 112-N-{formatDocNo(docNo)} · {isTaxInvoice ? "เอกสารออกเป็นชุด" : "ส่งมอบสินค้าอ้างใบคำสั่งซื้อ"}
+                  เลขที่ 112-N-{formatDocNo(docNo)} · {isTaxInvoice ? "เอกสารออกเป็นชุด" : "ส่งมอบสินค้าผ่านใบคำสั่งซื้อ"}
                 </div>
               </div>
             </div>

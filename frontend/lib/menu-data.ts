@@ -260,8 +260,8 @@ export const MENU_SYSTEMS: SystemSection[] = [
           },
           {
             "id": "purchasing-cat-1-item-5",
-            "label": "ใบรับสินค้าอ้างใบสั่งซื้อ",
-            "fullLabel": "ใบรับสินค้าอ้างใบสั่งซื้อ (APM130)",
+            "label": "ใบรับสินค้าผ่านใบสั่งซื้อ",
+            "fullLabel": "ใบรับสินค้าผ่านใบสั่งซื้อ (APM130)",
             "code": "APM130",
             "href": "/purchasing/apm130"
           },
@@ -452,8 +452,8 @@ export const MENU_SYSTEMS: SystemSection[] = [
           },
           {
             "id": "payment_disbursement-cat-1-item-5",
-            "label": "ใบจ่ายเงินอ้างใบอนุมัติ",
-            "fullLabel": "ใบจ่ายเงินอ้างใบอนุมัติ (APM270C)",
+            "label": "ใบจ่ายเงินผ่านใบอนุมัติ",
+            "fullLabel": "ใบจ่ายเงินผ่านใบอนุมัติ (APM270C)",
             "code": "APM270C",
             "href": "/disbursement/apm270c"
           },
@@ -1141,15 +1141,15 @@ export const MENU_SYSTEMS: SystemSection[] = [
           },
           {
             "id": "general_sales-cat-1-item-3",
-            "label": "ใบส่งสินค้าอ้างใบสั่งขาย",
-            "fullLabel": "ใบส่งสินค้าอ้างใบสั่งขาย",
+            "label": "ใบส่งสินค้าผ่านใบสั่งขาย",
+            "fullLabel": "ใบส่งสินค้าผ่านใบสั่งขาย",
             "code": "ARM130C",
             "href": "/general-sales/arm130c"
           },
           {
             "id": "general_sales-cat-1-item-4",
-            "label": "ใบส่งสินค้าไม่อ้างใบสั่งขาย",
-            "fullLabel": "ใบส่งสินค้าไม่อ้างใบสั่งขาย",
+            "label": "ใบส่งสินค้าไม่ผ่านใบสั่งขาย",
+            "fullLabel": "ใบส่งสินค้าไม่ผ่านใบสั่งขาย",
             "code": "ARM140C",
             "href": "/general-sales/arm140c"
           },

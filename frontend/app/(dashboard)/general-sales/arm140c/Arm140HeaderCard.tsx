@@ -124,7 +124,7 @@ export function Arm140HeaderCard(p: Arm140HeaderCardProps) {
     <div className="rounded-md border bg-card px-3.5 py-2.5 shadow-xs space-y-2 text-xs">
       <div className="pb-1.5 border-b flex flex-wrap items-center justify-between gap-2">
         <span className="font-bold text-slate-800 dark:text-slate-100">
-          1. ข้อมูลหัวเอกสารใบส่งสินค้า / ใบกำกับภาษีไม่อ้างอิงใบคำสั่งซื้อลูกค้า
+          1. ข้อมูลหัวเอกสารใบส่งสินค้า / ใบกำกับภาษีไม่ผ่านใบคำสั่งซื้อลูกค้า
         </span>
         {p.mode === "VIEW" && p.onQuickJumpSubmit && (
           <div className="flex items-center gap-1.5">

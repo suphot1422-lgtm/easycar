@@ -1078,7 +1078,7 @@ export default function Arm140DirectDeliveryPage() {
               </div>
               <div>
                 <h1 className="text-sm font-bold text-slate-900 dark:text-slate-100">
-                  เปิดใบส่งสินค้า / ใบกำกับภาษีไม่อ้างอิงใบคำสั่งซื้อลูกค้า
+                  เปิดใบส่งสินค้า / ใบกำกับภาษีไม่ผ่านใบคำสั่งซื้อลูกค้า
                 </h1>
                 <p className="text-xs text-muted-foreground">
                   ทั้งหมด <span className="font-semibold text-foreground">{invoices.length}</span> รายการ · ยอดเงินรวมสุทธิ{" "}
@@ -1361,7 +1361,7 @@ export default function Arm140DirectDeliveryPage() {
                 <div>
                   <div className="text-sm font-bold text-slate-900 dark:text-slate-100">
                     {formMode === "CREATE"
-                      ? "สร้างใบส่งสินค้า / ใบกำกับภาษีไม่อ้างอิงใบคำสั่งซื้อ"
+                      ? "สร้างใบส่งสินค้า / ใบกำกับภาษีไม่ผ่านใบคำสั่งซื้อ"
                       : formMode === "EDIT"
                       ? `แก้ไขใบส่งสินค้า / ใบกำกับภาษี เลขที่ ${formatDocNo(editingDocNo)}`
                       : `แสดงรายละเอียดใบส่งสินค้า / ใบกำกับภาษี เลขที่ ${formatDocNo(editingDocNo)}`}

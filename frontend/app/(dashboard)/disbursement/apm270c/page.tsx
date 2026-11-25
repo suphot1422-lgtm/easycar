@@ -1663,7 +1663,7 @@ export default function APM270CPage() {
   const handleExportExcel = () => {
     exportReportToExcel({
       reportCode: "APM270C",
-      reportTitle: "รายงานการจัดทำใบจ่ายเงินอ้างอิงใบอนุมัติ (Payment Voucher Process)",
+      reportTitle: "รายงานการจัดทำใบจ่ายเงินผ่านใบอนุมัติ (Payment Voucher Process)",
       params: {
         "สาขา": branchFilter === "ALL" ? "ทุกสาขา" : branchFilter,
         "ผู้รับเงิน/เจ้าหนี้": vendorFilter ? vendorFilter : "ทั้งหมด",
@@ -1783,7 +1783,7 @@ export default function APM270CPage() {
               <div>
                 <div className="flex items-center gap-2">
                   <span className="font-bold text-sm text-foreground tracking-tight">
-                    จัดทำใบจ่ายเงินอ้างอิงใบอนุมัติ (APM270C — Process Payment Reserved P/V)
+                    จัดทำใบจ่ายเงินผ่านใบอนุมัติ (APM270C — Process Payment Reserved P/V)
                   </span>
                   <Badge variant="outline" className="font-mono text-[10px] text-blue-600 bg-blue-500/10 border-blue-500/30">
                     APM270C
@@ -2249,7 +2249,7 @@ export default function APM270CPage() {
               <div className="flex items-center gap-2">
                 <span className="font-bold text-sm text-foreground">
                   {!isEditMode
-                    ? "จัดทำใบจ่ายเงินอ้างอิงใบอนุมัติ"
+                    ? "จัดทำใบจ่ายเงินผ่านใบอนุมัติ"
                     : isCancelled
                     ? `รายละเอียดใบจ่ายเงิน #${formatDocNo6(formPaymentNo)}`
                     : `แก้ไขข้อมูลใบจ่ายเงิน #${formatDocNo6(formPaymentNo)}`}

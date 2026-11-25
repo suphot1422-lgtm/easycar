@@ -1287,7 +1287,7 @@ export default function APM130Page() {
     <div className="flex flex-col h-full bg-background overflow-hidden text-slate-800 dark:text-slate-200">
 
       {/* ========================================================================= */}
-      {/* SCREEN 1: ผังงาน-ใบรับสินค้าอ้างใบสั่งซื้อ (APM130 List View - Gold Standard) */}
+      {/* SCREEN 1: ผังงาน-ใบรับสินค้าผ่านใบสั่งซื้อ (APM130 List View - Gold Standard) */}
       {/* ========================================================================= */}
       {viewMode === "list" && (
         <div className="flex flex-col h-full bg-background overflow-hidden text-xs">
@@ -1301,7 +1301,7 @@ export default function APM130Page() {
               <div>
                 <div className="flex items-center gap-2">
                   <span className="font-bold text-sm text-foreground tracking-tight">
-                    ผังงาน-ใบรับสินค้าอ้างใบสั่งซื้อ (APM130 — Process Delivery Note Workflow)
+                    ผังงาน-ใบรับสินค้าผ่านใบสั่งซื้อ (APM130 — Process Delivery Note Workflow)
                   </span>
                   <Badge variant="outline" className="font-mono text-[10px] text-red-600 bg-red-500/10 border-red-500/30">
                     APM130
@@ -1774,7 +1774,7 @@ export default function APM130Page() {
               <div className="flex items-center gap-2 flex-wrap">
                 <span className="text-sm font-bold text-slate-900 dark:text-slate-100">
                   {!isEditMode
-                    ? "บันทึกข้อมูลใบรับสินค้าอ้างใบสั่งซื้อใหม่"
+                    ? "บันทึกข้อมูลใบรับสินค้าผ่านใบสั่งซื้อใหม่"
                     : actionTargetMode === "edit" && !isReadOnly
                     ? `แก้ไขข้อมูลใบรับสินค้า #${formatDocNo(formReceiptNo)}`
                     : `รายละเอียดใบรับสินค้า #${formatDocNo(formReceiptNo)}`}
@@ -2980,7 +2980,7 @@ export default function APM130Page() {
           <DialogHeader className="p-4 border-b">
             <DialogTitle className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
               <Printer className="h-5 w-5 text-blue-600" />
-              <span>ตัวอย่างก่อนพิมพ์ — ใบรับสินค้าอ้างใบสั่งซื้อ (APM130P)</span>
+              <span>ตัวอย่างก่อนพิมพ์ — ใบรับสินค้าผ่านใบสั่งซื้อ (APM130P)</span>
             </DialogTitle>
           </DialogHeader>
 
@@ -2992,7 +2992,7 @@ export default function APM130Page() {
                   {companies.find(c => c.code === formCompany)?.name || "บริษัท ระยองอีซูซุเซลส์ จำกัด"}
                 </h2>
                 <p className="text-slate-600 font-semibold">
-                  ใบรับสินค้าอ้างใบสั่งซื้อ (GOODS RECEIPT VOUCHER — APM130P)
+                  ใบรับสินค้าผ่านใบสั่งซื้อ (GOODS RECEIPT VOUCHER — APM130P)
                 </p>
                 <div className="flex justify-between items-center text-[11px] text-slate-600 pt-2 font-mono">
                   <span>เลขที่ใบรับสินค้า: <strong>{formatDocNo(formReceiptNo || selectedReceiptItem?.receipt_no)}</strong></span>

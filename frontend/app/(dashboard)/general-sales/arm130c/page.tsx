@@ -1097,7 +1097,7 @@ export default function Arm130SoDeliveryPage() {
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
               cancelled_by: "OPUSER",
-              reason: reason || "ยกเลิกใบส่งสินค้าอ้างใบคำสั่งซื้อ",
+              reason: reason || "ยกเลิกใบส่งสินค้าผ่านใบคำสั่งซื้อ",
             }),
           }
         )
@@ -1241,7 +1241,7 @@ export default function Arm130SoDeliveryPage() {
               </div>
               <div>
                 <h1 className="text-sm font-bold tracking-tight text-slate-900 dark:text-slate-100">
-                  บันทึกและพิมพ์ใบส่งสินค้า/ใบกำกับภาษีอ้างใบคำสั่งซื้อ
+                  บันทึกและพิมพ์ใบส่งสินค้า/ใบกำกับภาษีผ่านใบคำสั่งซื้อ
                 </h1>
                 <div className="text-[11px] text-muted-foreground">
                   ทั้งหมด <strong className="font-mono text-foreground">{invoices.length}</strong> รายการ · ยอดรวมสุทธิ{" "}
@@ -1458,12 +1458,12 @@ export default function Arm130SoDeliveryPage() {
           {/* แถบปุ่มคำสั่งด้านล่างแถวเดียวมาตรฐาน */}
           <div className="px-3 py-1.5 border-t border-border bg-card flex items-center justify-between gap-2 overflow-x-auto whitespace-nowrap shrink-0">
             <span className="text-[11px] text-muted-foreground">
-              ดับเบิลคลิกแถวในตารางเพื่อดูหรือแก้ไขใบส่งสินค้าอ้างใบสั่งขาย
+              ดับเบิลคลิกแถวในตารางเพื่อดูหรือแก้ไขใบส่งสินค้าผ่านใบสั่งขาย
             </span>
             <div className="flex items-center gap-1.5 shrink-0">
               <Button type="button" size="sm" onClick={handleStartCreate} className="h-7 px-3 text-xs bg-emerald-600 hover:bg-emerald-700 text-white font-semibold gap-1.5 shrink-0">
                 <Plus className="w-3.5 h-3.5" />
-                ออกใบส่งสินค้าอ้างใบสั่งขาย (F1)
+                ออกใบส่งสินค้าผ่านใบสั่งขาย (F1)
               </Button>
               <Button type="button" variant="outline" size="sm" onClick={handleExitProgram} className="h-7 px-3 text-xs gap-1.5 shrink-0">
                 <ArrowLeft className="w-3.5 h-3.5" />
@@ -1484,7 +1484,7 @@ export default function Arm130SoDeliveryPage() {
                 <h1 className="text-sm font-bold tracking-tight text-slate-900 dark:text-slate-100 flex items-center gap-2">
                   <span>
                     {formMode === "CREATE"
-                      ? "ออกใบส่งสินค้า/ใบกำกับภาษีอ้างใบคำสั่งซื้อ"
+                      ? "ออกใบส่งสินค้า/ใบกำกับภาษีผ่านใบคำสั่งซื้อ"
                       : formMode === "EDIT"
                       ? `แก้ไขใบส่งสินค้าเลขที่ ${docNoDisplay}`
                       : `รายละเอียดใบส่งสินค้าเลขที่ ${docNoDisplay}`}
@@ -1504,7 +1504,7 @@ export default function Arm130SoDeliveryPage() {
                   )}
                 </h1>
                 <div className="text-[11px] text-muted-foreground">
-                  รหัสเอกสาร 112 — ใบส่งสินค้าอ้างใบคำสั่งซื้อลูกค้า ({resolvedAccountTypeName})
+                  รหัสเอกสาร 112 — ใบส่งสินค้าผ่านใบคำสั่งซื้อลูกค้า ({resolvedAccountTypeName})
                 </div>
               </div>
             </div>

@@ -133,7 +133,7 @@ export function Arm130HeaderCard(p: Arm130HeaderCardProps) {
     <div className="rounded-md border bg-card px-3.5 py-2.5 shadow-xs space-y-2 text-xs">
       <div className="flex flex-wrap items-center justify-between gap-2 pb-1.5 border-b">
         <div className="font-bold text-slate-800 dark:text-slate-100">
-          1. ข้อมูลหัวเอกสารใบส่งสินค้า / ใบกำกับภาษีอ้างใบคำสั่งซื้อ
+          1. ข้อมูลหัวเอกสารใบส่งสินค้า / ใบกำกับภาษีผ่านใบคำสั่งซื้อ
         </div>
         {p.isReadOnly && p.onQuickJumpSubmit && (
           <div className="flex items-center gap-1.5">
