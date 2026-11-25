@@ -38,7 +38,7 @@ interface Arm130PrintModalProps {
   conditionText: string
   installmentNo: number
   installmentTotal: string
-  vatStatus: "Y" | "N"
+  vatStatus: "Y" | "I" | "N"
   vatType: "1" | "2"
   remark1: string
   remark2: string
@@ -95,7 +95,7 @@ export function Arm130PrintModal({
   isPrinted,
   onMarkedPrinted,
 }: Arm130PrintModalProps) {
-  const isTaxInvoice = vatStatus === "Y" && vatType === "1"
+  const isTaxInvoice = vatStatus !== "N" && vatType === "1"
   const docHeading = isTaxInvoice
     ? "ต้นฉบับใบกำกับภาษี / ใบส่งสินค้า"
     : "ต้นฉบับใบส่งสินค้า / ใบแจ้งหนี้"
@@ -394,7 +394,7 @@ export function Arm130PrintModal({
                   <span className="font-mono font-semibold">{formatCurrency(subtotal)}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span>ภาษีมูลค่าเพิ่ม {vatStatus === "Y" ? "ร้อยละ 7" : "(ยกเว้น)"}:</span>
+                  <span>ภาษีมูลค่าเพิ่ม {vatStatus !== "N" ? "ร้อยละ 7" : "(ยกเว้น)"}:</span>
                   <span className="font-mono font-semibold">{formatCurrency(vatAmount)}</span>
                 </div>
                 <div className="flex justify-between border-t border-slate-600 pt-1 text-sm font-bold">

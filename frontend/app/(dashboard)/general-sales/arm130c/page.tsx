@@ -197,7 +197,7 @@ export default function Arm130SoDeliveryPage() {
   const [installmentTotal, setInstallmentTotal] = useState("")
   const [conditionText, setConditionText] = useState("")
 
-  const [vatStatus, setVatStatus] = useState<"Y" | "N">("Y")
+  const [vatStatus, setVatStatus] = useState<"Y" | "I" | "N">("Y")
   const [vatType, setVatType] = useState<"1" | "2">("1")
   const [vatOverride, setVatOverride] = useState<number | null>(null)
 
@@ -593,7 +593,8 @@ export default function Arm130SoDeliveryPage() {
       setCreditDays(Number(so.credit_days) || 30)
       setCurrencyCode(so.currency_code || "BHT")
       setExchangeRate(Number(so.exchange_rate) || 1.0)
-      setVatStatus(so.vat_flag === "N" ? "N" : "Y")
+      const soVat = String(so.vat_flag || "Y").trim().toUpperCase()
+      setVatStatus(soVat === "I" ? "I" : soVat === "N" ? "N" : "Y")
       if ((so.remark1 || so.note) && !remark1) setRemark1(so.remark1 || so.note || "")
       if ((so.remark2 || so.note2) && !remark2) setRemark2(so.remark2 || so.note2 || "")
       if ((so.remark3 || so.note3) && !remark3) setRemark3(so.remark3 || so.note3 || "")
@@ -758,10 +759,11 @@ export default function Arm130SoDeliveryPage() {
         setInstallmentTotal(String(h.installment_total || ""))
         setConditionText(String(h.condition_text || ""))
 
-        const vSts = String(h.vat_status || "Y") === "N" ? "N" : "Y"
+        const rawVSts = String(h.vat_status || "Y").trim().toUpperCase()
+        const vSts: "Y" | "I" | "N" = rawVSts === "I" ? "I" : rawVSts === "N" ? "N" : "Y"
         setVatStatus(vSts)
         setVatType(String(h.vat_type || "1") === "2" ? "2" : "1")
-        setVatOverride(vSts === "Y" && d.vat_amount !== undefined ? Number(d.vat_amount) : null)
+        setVatOverride(vSts !== "N" && d.vat_amount !== undefined ? Number(d.vat_amount) : null)
 
         setRemark1(String(h.remark1 || ""))
         setRemark2(String(h.remark2 || ""))
@@ -871,7 +873,7 @@ export default function Arm130SoDeliveryPage() {
     handleOpenDocument(q, "VIEW", false, true)
   }, [handleOpenDocument, quickJumpDocNo])
 
-  const subtotal = useMemo(() => {
+  const grossTotal = useMemo(() => {
     const sum = items.reduce((acc, it) => {
       const base =
         (Number(it.shipped_qty) || 0) * (Number(it.unit_price) || 0) +
@@ -883,14 +885,20 @@ export default function Arm130SoDeliveryPage() {
   }, [items, exchangeRate])
 
   const computedVat = useMemo(() => {
-    if (vatStatus !== "Y") return 0
+    if (vatStatus === "N") return 0
     if (vatOverride !== null && vatOverride >= 0) return Math.round(vatOverride * 100) / 100
-    return Math.round(subtotal * 0.07 * 100) / 100
-  }, [subtotal, vatStatus, vatOverride])
+    if (vatStatus === "I") return Math.round(((grossTotal * 7) / 107) * 100) / 100
+    return Math.round(grossTotal * 0.07 * 100) / 100
+  }, [grossTotal, vatStatus, vatOverride])
+
+  const subtotal = useMemo(
+    () => (vatStatus === "I" ? Math.round((grossTotal - computedVat) * 100) / 100 : grossTotal),
+    [grossTotal, computedVat, vatStatus]
+  )
 
   const netTotal = useMemo(
-    () => Math.round((subtotal + computedVat) * 100) / 100,
-    [subtotal, computedVat]
+    () => (vatStatus === "I" ? grossTotal : Math.round((subtotal + computedVat) * 100) / 100),
+    [grossTotal, subtotal, computedVat, vatStatus]
   )
 
   const handleSaveDocument = useCallback(async () => {
@@ -981,10 +989,11 @@ export default function Arm130SoDeliveryPage() {
         order_no: items[0]?.order_no || 0,
         currency_code: currencyCode,
         exchange_rate: Number(exchangeRate) || 1.0,
-        vat_status: vatStatus,
-        vat_type: vatStatus === "Y" ? vatType : "2",
-        vat_pct: vatStatus === "Y" ? 7.0 : 0.0,
-        vat_override: vatStatus === "Y" ? computedVat : 0.0,
+        vat_status: vatStatus === "N" ? "N" : "Y",
+        vat_included: vatStatus === "I" ? "I" : vatStatus === "N" ? "N" : "E",
+        vat_type: vatStatus !== "N" ? vatType : "2",
+        vat_pct: vatStatus !== "N" ? 7.0 : 0.0,
+        vat_override: vatStatus !== "N" ? computedVat : 0.0,
         ref_inv_no: refInvNo.trim(),
         ref_inv_date: refInvDate.trim(),
         ref_inv_amount: Number(refInvAmount) || 0,
@@ -1616,6 +1625,7 @@ export default function Arm130SoDeliveryPage() {
                 setVatStatus(v)
                 setVatOverride(null)
               }}
+              hasItems={items.length > 0}
               vatType={vatType}
               onVatTypeChange={setVatType}
               remark1={remark1}

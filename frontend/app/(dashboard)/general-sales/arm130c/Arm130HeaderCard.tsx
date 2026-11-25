@@ -74,8 +74,9 @@ interface Arm130HeaderCardProps {
   onInstallmentTotalChange: (v: string) => void
   conditionText: string
   onConditionTextChange: (v: string) => void
-  vatStatus: "Y" | "N"
-  onVatStatusChange: (v: "Y" | "N") => void
+  vatStatus: "Y" | "I" | "N"
+  onVatStatusChange: (v: "Y" | "I" | "N") => void
+  hasItems?: boolean
   vatType: "1" | "2"
   onVatTypeChange: (v: "1" | "2") => void
   remark1: string
@@ -379,20 +380,25 @@ export function Arm130HeaderCard(p: Arm130HeaderCardProps) {
           />
         </div>
 
-        <div className={cn("flex items-center gap-2 min-w-0", p.vatStatus === "Y" ? "md:col-span-3" : "md:col-span-4")}>
+        <div className={cn("flex items-center gap-2 min-w-0", p.vatStatus !== "N" ? "md:col-span-3" : "md:col-span-4")}>
           <span className={LBL}>การคิดภาษี</span>
           <select
-            disabled={p.isReadOnly}
-            value={p.vatStatus}
-            onChange={(e) => p.onVatStatusChange(e.target.value as "Y" | "N")}
-            className={cn(SEL, p.isReadOnly && HEADER_LOCKED_CLS)}
+            disabled
+            value={p.mode === "CREATE" && p.hasItems === false ? "" : p.vatStatus}
+            onChange={(e) => p.onVatStatusChange(e.target.value as "Y" | "I" | "N")}
+            title="กำหนดตามใบคำสั่งซื้อลูกค้าโดยอัตโนมัติ (ไม่สามารถแก้ไขได้)"
+            className={cn(SEL, HEADER_LOCKED_CLS)}
           >
-            <option value="Y">คิดภาษีมูลค่าเพิ่ม</option>
-            <option value="N">ไม่คิดภาษีมูลค่าเพิ่ม</option>
+            {p.mode === "CREATE" && p.hasItems === false && (
+              <option value="">ตามใบคำสั่งซื้อ</option>
+            )}
+            <option value="Y">แยก VAT 7%</option>
+            <option value="I">รวม VAT 7%</option>
+            <option value="N">ไม่คิด VAT</option>
           </select>
         </div>
 
-        {p.vatStatus === "Y" && (
+        {p.vatStatus !== "N" && (
           <div className="md:col-span-4 flex items-center gap-2 min-w-0">
             <span className={LBL}>ประเภทเอกสารภาษี</span>
             <select

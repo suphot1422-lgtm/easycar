@@ -305,7 +305,7 @@ def list_arm130_pending_orders(
             COALESCE(NULLIF(TRIM(o."SHPOM1"), ''), TRIM(o."CNOOM1")) AS ship_to_customer,
             COALESCE(NULLIF(TRIM(o."CYTOM1"), ''), 'BHT') AS currency_code,
             COALESCE(NULLIF(o."CYROM1", 0), 1.0) AS exchange_rate,
-            COALESCE(NULLIF(TRIM(o."PSHOM1"), ''), 'Y') AS vat_flag,
+            COALESCE(NULLIF(TRIM(o."PSHOM1"), ''), NULLIF(TRIM(ot."PSHOT1"), ''), 'Y') AS vat_flag,
             COALESCE(o."SEQOM1", ot."SEQOT1", 1) AS seq_no,
             COALESCE(NULLIF(TRIM(o."PRDOM1"), ''), TRIM(ot."PRDOT1")) AS product_code,
             COALESCE(NULLIF(TRIM(p."TN1PM1"), ''), NULLIF(TRIM(p."EN1PM1"), ''), NULLIF(TRIM(o."PRDOM1"), ''), TRIM(ot."PRDOT1")) AS product_name,
@@ -849,20 +849,66 @@ def _write_arm130_records(
             "gross_weight": float(it.gross_weight or 0.0),
         })
 
+    # Inherit authoritative VAT mode ('Y'=Exclude, 'I'=Include, 'N'=No VAT) from referenced Customer Order
+    so_vat_mode = None
+    if first_so_no > 0:
+        so_psh = db.execute(
+            text("""
+                SELECT COALESCE(NULLIF(TRIM(o."PSHOM1"), ''), NULLIF(TRIM(ot."PSHOT1"), ''), '')
+                FROM iszdta."BIKOM1" o
+                LEFT JOIN iszdta."BIKOT1" ot
+                    ON o."YAROM1" = ot."YAROT1" AND TRIM(o."CMPOM1") = TRIM(ot."CMPOT1")
+                   AND TRIM(o."BRNOM1") = TRIM(ot."BRNOT1") AND o."ORDOM1" = ot."ORDOT1" AND o."SEQOM1" = ot."SEQOT1"
+                WHERE o."ORDOM1" = :ord AND TRIM(o."CMPOM1") = :cmp AND TRIM(o."BRNOM1") = :brn
+                ORDER BY o."SEQOM1" ASC
+                LIMIT 1
+            """),
+            {"ord": first_so_no, "cmp": cmp, "brn": brn},
+        ).scalar()
+        if so_psh and str(so_psh).strip().upper() in ("Y", "I", "N"):
+            so_vat_mode = str(so_psh).strip().upper()
+    if not so_vat_mode:
+        req_inc = (req.vat_included or "E").strip().upper()
+        req_sts = (req.vat_status or "Y").strip().upper()
+        if req_sts == "N" or req_inc == "N":
+            so_vat_mode = "N"
+        elif req_sts == "I" or req_inc == "I":
+            so_vat_mode = "I"
+        else:
+            so_vat_mode = "Y"
+    vat_flag = "N" if so_vat_mode == "N" else "Y"
+    vpc_int = int(round(vat_rate)) if vat_flag == "Y" else 0
+
     # Compute VAT & Net Total (CHKOM L1925-1942)
-    if vat_flag == "Y":
+    if so_vat_mode == "I":
+        net_thb = round(tot_thb, 2)
+        net_fc = round(tot_fc, 2)
         if req.vat_override is not None and float(req.vat_override) >= 0:
             vat_thb = round(float(req.vat_override), 2)
             vat_fc = round(vat_thb / cyr, 2) if cyr > 0 else vat_thb
         else:
-            vat_thb = round(tot_thb * (vat_rate / 100.0), 2)
-            vat_fc = round(tot_fc * (vat_rate / 100.0), 2)
+            vat_thb = round(net_thb * (vat_rate / (100.0 + vat_rate)), 2)
+            vat_fc = round(net_fc * (vat_rate / (100.0 + vat_rate)), 2)
+        base_thb = round(net_thb - vat_thb, 2)
+        base_fc = round(net_fc - vat_fc, 2)
+    elif so_vat_mode == "Y":
+        base_thb = round(tot_thb, 2)
+        base_fc = round(tot_fc, 2)
+        if req.vat_override is not None and float(req.vat_override) >= 0:
+            vat_thb = round(float(req.vat_override), 2)
+            vat_fc = round(vat_thb / cyr, 2) if cyr > 0 else vat_thb
+        else:
+            vat_thb = round(base_thb * (vat_rate / 100.0), 2)
+            vat_fc = round(base_fc * (vat_rate / 100.0), 2)
+        net_thb = round(base_thb + vat_thb, 2)
+        net_fc = round(base_fc + vat_fc, 2)
     else:
+        base_thb = round(tot_thb, 2)
+        base_fc = round(tot_fc, 2)
         vat_thb = 0.0
         vat_fc = 0.0
-
-    net_thb = round(tot_thb + vat_thb, 2)
-    net_fc = round(tot_fc + vat_fc, 2)
+        net_thb = base_thb
+        net_fc = base_fc
     sv1_rno = f"406/{dno_pad}"
 
     # Insert BIKOM2, BIKST3, BIKST4, BIKIM2, BIKIT1 per line
@@ -1107,7 +1153,7 @@ def _write_arm130_records(
     )
 
     # Sync BIKAM3 MINAM3
-    _sync_bikam3_minam3(db, cno, cmp, dep, customer_geo, crt_days, tot_thb, is_cash=(crt_days == 0))
+    _sync_bikam3_minam3(db, cno, cmp, dep, customer_geo, crt_days, base_thb, is_cash=(crt_days == 0))
 
     # Write Sales Tax Register BIKSV1 (CHKAM L3246-3333)
     rcd_sv1 = "702" if vat_type == "2" else "112"
@@ -1142,7 +1188,7 @@ def _write_arm130_records(
             "tnm": (customer_geo.get("tnm") or cno)[:40],
             "sdt": sdt_ymd, "crt": crt_days, "rdc": first_so_dcd, "rdn": first_so_no,
             "rse": first_so_seq, "rdt": first_so_date, "ddt": due_ymd,
-            "prd": first_prd[:20], "ac1": tot_fc, "at1": tot_thb,
+            "prd": first_prd[:20], "ac1": base_fc, "at1": base_thb,
             "vat": vat_flag, "vte": "5" if vat_flag == "Y" else None,
             "vpc": vpc_int, "vam": min(9999999.99, vat_thb),
         },
@@ -1162,9 +1208,20 @@ def _write_arm130_records(
     ]
     # Group revenue credits by account code (UPDGT1 / UPDGT2)
     rev_buckets: Dict[Tuple[str, str, str, str], float] = {}
-    for ln in processed_lines:
-        acc_key = ln["rev_acc"][:4]
-        rev_buckets[acc_key] = round(rev_buckets.get(acc_key, 0.0) + ln["line_thb"], 2)
+    if so_vat_mode == "I" and tot_thb > 0:
+        allocated_rev = 0.0
+        for idx_r, ln in enumerate(processed_lines):
+            acc_key = ln["rev_acc"][:4]
+            if idx_r == len(processed_lines) - 1:
+                ln_rev = round(max(0.0, base_thb - allocated_rev), 2)
+            else:
+                ln_rev = round(ln["line_thb"] * (base_thb / tot_thb), 2)
+                allocated_rev = round(allocated_rev + ln_rev, 2)
+            rev_buckets[acc_key] = round(rev_buckets.get(acc_key, 0.0) + ln_rev, 2)
+    else:
+        for ln in processed_lines:
+            acc_key = ln["rev_acc"][:4]
+            rev_buckets[acc_key] = round(rev_buckets.get(acc_key, 0.0) + ln["line_thb"], 2)
     for (ragp, rasg, ratp, rarn), ramt in rev_buckets.items():
         if ramt > 0:
             gl_entries.append((ragp, rasg, ratp, rarn, "C", ramt, "N"))
@@ -1219,7 +1276,7 @@ def _write_arm130_records(
     return {
         "doc_no": dno_pad,
         "doc_no_numeric": doc_no_numeric,
-        "subtotal": tot_thb,
+        "subtotal": base_thb,
         "vat_amount": vat_thb,
         "total_amount": net_thb,
     }
@@ -1487,6 +1544,14 @@ def enrich_arm130_detail(db: Session, doc_no_str: str, base_resp: Dict[str, Any]
     rfd_val = int((st3_hdr["RFDST3"] if st3_hdr else 0) or idt)
     vte_val = ((st3_hdr["VTEST3"] if st3_hdr else None) or (om2_hdr["VTPOM2"] if om2_hdr else None) or hdr.get("ITPAM1") or ("2" if sv1_row and (sv1_row["RCDSV1"] or "").strip() == "702" else "1")).strip() or "1"
     vat_flag = ((st3_hdr["VATST3"] if st3_hdr else None) or (om2_hdr["VATOM2"] if om2_hdr else None) or (sv1_row["VATSV1"] if sv1_row else "Y") or "Y").strip() or "Y"
+    ref_ord_for_vat = int((om2_hdr["RNOOM2"] if om2_hdr else 0) or hdr.get("ORDAM1") or 0)
+    if vat_flag == "Y" and ref_ord_for_vat > 0:
+        so_psh_row = db.execute(
+            text('SELECT COALESCE(NULLIF(TRIM("PSHOM1"), \'\'), \'\') FROM iszdta."BIKOM1" WHERE "ORDOM1" = :ord AND TRIM("CMPOM1") = :cmp LIMIT 1'),
+            {"ord": ref_ord_for_vat, "cmp": cmp},
+        ).scalar()
+        if so_psh_row and str(so_psh_row).strip().upper() == "I":
+            vat_flag = "I"
 
     marks_src = st3_hdr or st3_marks_row
     shipping_marks = [

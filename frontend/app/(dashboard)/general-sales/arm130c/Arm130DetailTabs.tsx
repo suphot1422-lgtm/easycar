@@ -44,7 +44,7 @@ interface Arm130DetailTabsProps {
   subtotal: number
   vatAmount: number
   netTotal: number
-  vatStatus: "Y" | "N"
+  vatStatus: "Y" | "I" | "N"
   vatType: "1" | "2"
   exchangeRate: number
   hasItemsError: boolean
@@ -101,7 +101,7 @@ export function Arm130DetailTabs({
             amount: subtotal,
             narration: "รับรู้รายได้จากการขาย",
           },
-          ...(vatStatus === "Y" && vatAmount > 0
+          ...(vatStatus !== "N" && vatAmount > 0
             ? [
                 {
                   seq_no: 3,
