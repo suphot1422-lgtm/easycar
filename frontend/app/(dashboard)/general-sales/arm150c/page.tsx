@@ -1169,7 +1169,7 @@ export default function Arm150CreditDebitNotePage() {
       className={cn(
         "flex flex-col",
         screen === "FORM"
-          ? "h-[calc(100vh-4rem)] pb-12 overflow-hidden gap-2"
+          ? "h-[calc(100vh-3.75rem)] overflow-hidden gap-2"
           : "min-h-[calc(100vh-4rem)] pb-16 space-y-3"
       )}
     >
@@ -1636,7 +1636,14 @@ export default function Arm150CreditDebitNotePage() {
       )}
 
       {/* แถบปุ่มคำสั่งแถวเดียวติดขอบล่างสุด — ปุ่มออก (F3) อยู่ขวาสุดเสมอ */}
-      <div className="fixed bottom-0 left-0 right-0 z-30 border-t border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 backdrop-blur px-4 py-2 shadow-lg">
+      <div
+        className={cn(
+          "border-t border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 backdrop-blur px-4 py-1.5",
+          screen === "FORM"
+            ? "shrink-0 rounded-b-lg shadow-xs"
+            : "fixed bottom-0 left-0 right-0 z-30 shadow-lg"
+        )}
+      >
         <div className="mx-auto flex flex-wrap items-center justify-between gap-2">
           <div className="text-xs text-slate-600 dark:text-slate-400">
             {screen === "LIST" ? (

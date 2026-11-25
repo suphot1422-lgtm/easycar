@@ -165,39 +165,222 @@ export function Arm150DetailTabs(props: Arm150DetailTabsProps) {
       {activeTab === "ITEMS" && (
         <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
           <div className="flex-1 min-h-0 overflow-auto">
-            <Table>
-              <TableHeader className="bg-slate-100 dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 sticky top-0 z-10">
-                <TableRow>
-                  <TableHead className="w-10 text-center text-xs font-bold">#</TableHead>
-                  <TableHead className="w-20 text-center text-xs font-bold">สถานะ</TableHead>
-                  <TableHead className="min-w-[175px] text-xs font-bold">รหัสสินค้า</TableHead>
-                  <TableHead className="min-w-[190px] text-xs font-bold">รายละเอียดรายการ</TableHead>
-                  <TableHead className="min-w-[125px] text-xs font-bold">รหัสสี</TableHead>
-                  <TableHead className="min-w-[165px] text-xs font-bold">คัสซี / เลขตัวถัง</TableHead>
-                  <TableHead className="min-w-[125px] text-xs font-bold">เลขเครื่อง</TableHead>
-                  <TableHead className="w-24 text-right text-xs font-bold">จำนวนใหญ่</TableHead>
-                  <TableHead className="w-24 text-right text-xs font-bold">จำนวนย่อย</TableHead>
-                  <TableHead className="w-28 text-right text-xs font-bold">ราคา/หน่วยใหญ่</TableHead>
-                  <TableHead className="w-28 text-right text-xs font-bold">ราคา/หน่วยย่อย</TableHead>
-                  <TableHead className="w-20 text-right text-xs font-bold">ส่วนลด %</TableHead>
-                  <TableHead className="w-32 text-right text-xs font-bold">จำนวนเงิน</TableHead>
-                  <TableHead className="w-28 text-xs font-bold">ใบกำกับเดิม</TableHead>
-                  <TableHead className="w-24 text-xs font-bold">วันที่เดิม</TableHead>
-                  {!isReadOnly && <TableHead className="w-12 text-center text-xs font-bold">ลบ</TableHead>}
+            <Table className="w-full">
+              <TableHeader className="bg-slate-100 dark:bg-slate-800 border-b border-slate-300 dark:border-slate-700 sticky top-0 z-10">
+                <TableRow className="text-[11px] text-slate-700 dark:text-slate-300 font-semibold divide-x divide-slate-200 dark:divide-slate-700">
+                  <TableHead className="w-8 text-center px-0.5 py-1.5 text-[11px]">ลำดับ</TableHead>
+                  <TableHead className="w-24 text-center px-1 py-1.5 text-[11px]">รหัสสินค้า</TableHead>
+                  <TableHead className="min-w-[140px] text-left px-1.5 py-1.5 text-[11px]">ชื่อสินค้า / รายละเอียด</TableHead>
+                  <TableHead className="w-16 text-center px-1 py-1.5 text-[11px]">รหัสสี</TableHead>
+                  <TableHead className="w-36 text-center px-1 py-1.5 text-[11px]">คัสซี / เลขตัวถัง</TableHead>
+                  <TableHead className="w-24 text-center px-1 py-1.5 text-[11px]">เลขเครื่อง</TableHead>
+                  <TableHead className="w-14 text-right px-0.5 py-1.5 text-[11px]">จำนวน (#1)</TableHead>
+                  <TableHead className="w-12 text-right px-0.5 py-1.5 text-[11px]">จำนวน (#2)</TableHead>
+                  <TableHead className="w-24 text-right px-1 py-1.5 text-[11px]">ราคา/หน่วย (#1)</TableHead>
+                  <TableHead className="w-16 text-right px-0.5 py-1.5 text-[11px]">ราคา (#2)</TableHead>
+                  <TableHead className="w-14 text-right px-0.5 py-1.5 text-[11px]">ส่วนลด (%)</TableHead>
+                  <TableHead className="w-24 text-right px-1.5 py-1.5 text-[11px]">จำนวนเงิน (บาท)</TableHead>
+                  <TableHead className="w-24 text-left px-1 py-1.5 text-[11px]">ใบกำกับเดิม</TableHead>
+                  <TableHead className="w-20 text-center px-1 py-1.5 text-[11px]">สถานะ</TableHead>
+                  {!isReadOnly && <TableHead className="w-8 text-center px-0.5 py-1.5 text-[11px]">ลบ</TableHead>}
                 </TableRow>
               </TableHeader>
-              <TableBody>
+              <TableBody className="text-xs divide-y divide-slate-200 dark:divide-slate-800">
                 {items.map((ln, idx) => (
-                  <TableRow key={idx} className={cn(ln.status === "I" && "opacity-60 bg-rose-50/30")}>
-                    <TableCell className="text-center text-xs font-mono font-bold">{idx + 1}</TableCell>
-                    <TableCell className="text-center">
+                  <TableRow
+                    key={idx}
+                    className={cn(
+                      "divide-x divide-slate-100 dark:divide-slate-800/60 hover:bg-slate-50/50",
+                      ln.status === "I" && "opacity-60 bg-rose-50/30"
+                    )}
+                  >
+                    {/* 1. ลำดับ */}
+                    <TableCell className="text-center font-mono font-medium text-slate-600 dark:text-slate-400 px-0.5 py-1 text-[11px]">
+                      {idx + 1}
+                    </TableCell>
+
+                    {/* 2. รหัสสินค้า (ไอคอนค้นหาฝังมุมขวาเหมือน ARM110C) */}
+                    <TableCell className="text-center px-1 py-1">
+                      <div className="relative flex items-center">
+                        <Input
+                          value={ln.product_code}
+                          disabled={isReadOnly}
+                          onChange={(e) => onUpdateLine(idx, { product_code: e.target.value })}
+                          className={cn("h-7 text-xs font-mono font-bold px-1.5 pr-6 w-full bg-white dark:bg-slate-800", isReadOnly && LOCKED_INPUT_CLS)}
+                        />
+                        {!isReadOnly && (
+                          <button
+                            type="button"
+                            tabIndex={-1}
+                            title="ค้นหารหัสสินค้า (F4)"
+                            onClick={() => onOpenLineLookup(idx, "PRODUCT_CODE")}
+                            className="absolute right-1 text-slate-400 hover:text-blue-600 p-0.5"
+                          >
+                            <Search className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                      </div>
+                    </TableCell>
+
+                    {/* 3. ชื่อสินค้า / รายละเอียด */}
+                    <TableCell className="text-left px-1 py-1">
+                      <Input
+                        value={ln.description}
+                        maxLength={40}
+                        disabled={isReadOnly}
+                        onChange={(e) => onUpdateLine(idx, { description: e.target.value })}
+                        className={cn("h-7 text-xs px-1.5 w-full bg-white dark:bg-slate-800", isReadOnly && LOCKED_INPUT_CLS)}
+                      />
+                    </TableCell>
+
+                    {/* 4. รหัสสี (ไอคอนค้นหาฝังมุมขวา) */}
+                    <TableCell className="text-center px-0.5 py-1">
+                      <div className="relative flex items-center">
+                        <Input
+                          value={ln.color_code}
+                          maxLength={4}
+                          disabled={isReadOnly}
+                          onChange={(e) => onUpdateLine(idx, { color_code: e.target.value })}
+                          className={cn("h-7 text-xs font-mono text-center px-1 pr-5 w-full bg-white dark:bg-slate-800", isReadOnly && LOCKED_INPUT_CLS)}
+                        />
+                        {!isReadOnly && (
+                          <button
+                            type="button"
+                            tabIndex={-1}
+                            title="ค้นหารหัสสี"
+                            onClick={() => onOpenLineLookup(idx, "COLOR_CODE")}
+                            className="absolute right-1 text-slate-400 hover:text-blue-600 p-0.5"
+                          >
+                            <Search className="w-3 h-3" />
+                          </button>
+                        )}
+                      </div>
+                    </TableCell>
+
+                    {/* 5. คัสซี / เลขตัวถัง (ไอคอนค้นหาฝังมุมขวา) */}
+                    <TableCell className="text-center px-1 py-1">
+                      <div className="relative flex items-center">
+                        <Input
+                          value={ln.chassis_no || ""}
+                          maxLength={20}
+                          disabled={isReadOnly}
+                          onChange={(e) => onUpdateLine(idx, { chassis_no: e.target.value })}
+                          className={cn("h-7 text-xs font-mono px-1.5 pr-6 w-full bg-white dark:bg-slate-800", isReadOnly && LOCKED_INPUT_CLS)}
+                        />
+                        {!isReadOnly && (
+                          <button
+                            type="button"
+                            tabIndex={-1}
+                            title="ค้นหาเลขตัวถัง"
+                            onClick={() => onOpenLineLookup(idx, "CHASSIS_CODE")}
+                            className="absolute right-1 text-slate-400 hover:text-blue-600 p-0.5"
+                          >
+                            <Search className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                      </div>
+                    </TableCell>
+
+                    {/* 6. เลขเครื่อง */}
+                    <TableCell className="text-center px-1 py-1">
+                      <Input
+                        value={ln.engine_no || ""}
+                        maxLength={20}
+                        disabled={isReadOnly}
+                        onChange={(e) => onUpdateLine(idx, { engine_no: e.target.value })}
+                        className={cn("h-7 text-xs font-mono text-center px-1 w-full bg-white dark:bg-slate-800", isReadOnly && LOCKED_INPUT_CLS)}
+                      />
+                    </TableCell>
+
+                    {/* 7. จำนวน (#1) */}
+                    <TableCell className="text-right px-0.5 py-1">
+                      <Input
+                        type="number"
+                        step="1"
+                        value={ln.qty_major}
+                        disabled={isReadOnly}
+                        onFocus={(e) => e.target.select()}
+                        onChange={(e) => onUpdateLine(idx, { qty_major: parseFloat(e.target.value) || 0 })}
+                        className={cn("h-7 text-xs text-right font-mono px-1 w-full bg-white dark:bg-slate-800", isReadOnly && LOCKED_INPUT_CLS)}
+                      />
+                    </TableCell>
+
+                    {/* 8. จำนวน (#2) */}
+                    <TableCell className="text-right px-0.5 py-1">
+                      <Input
+                        type="number"
+                        step="1"
+                        value={ln.qty_minor}
+                        disabled={isReadOnly}
+                        onFocus={(e) => e.target.select()}
+                        onChange={(e) => onUpdateLine(idx, { qty_minor: parseFloat(e.target.value) || 0 })}
+                        className={cn("h-7 text-xs text-right font-mono px-1 w-full bg-white dark:bg-slate-800", isReadOnly && LOCKED_INPUT_CLS)}
+                      />
+                    </TableCell>
+
+                    {/* 9. ราคา/หน่วย (#1) */}
+                    <TableCell className="text-right px-1 py-1">
+                      <AS400AmountInput
+                        value={ln.unit_price_major}
+                        disabled={isReadOnly}
+                        onChange={(val) => onUpdateLine(idx, { unit_price_major: val })}
+                        className={cn("h-7 text-xs px-1 w-full", isReadOnly && LOCKED_INPUT_CLS)}
+                      />
+                    </TableCell>
+
+                    {/* 10. ราคา (#2) */}
+                    <TableCell className="text-right px-0.5 py-1">
+                      <AS400AmountInput
+                        value={ln.unit_price_minor}
+                        disabled={isReadOnly}
+                        onChange={(val) => onUpdateLine(idx, { unit_price_minor: val })}
+                        className={cn("h-7 text-xs px-1 w-full", isReadOnly && LOCKED_INPUT_CLS)}
+                      />
+                    </TableCell>
+
+                    {/* 11. ส่วนลด (%) */}
+                    <TableCell className="text-right px-0.5 py-1">
+                      <Input
+                        type="number"
+                        step="0.1"
+                        value={ln.discount_pct}
+                        disabled={isReadOnly}
+                        onFocus={(e) => e.target.select()}
+                        onChange={(e) => onUpdateLine(idx, { discount_pct: parseFloat(e.target.value) || 0 })}
+                        className={cn("h-7 text-xs text-right font-mono px-1 w-full bg-white dark:bg-slate-800", isReadOnly && LOCKED_INPUT_CLS)}
+                      />
+                    </TableCell>
+
+                    {/* 12. จำนวนเงิน (บาท) */}
+                    <TableCell className="text-right px-1 py-1">
+                      <AS400AmountInput
+                        value={ln.amount}
+                        disabled={isReadOnly}
+                        onChange={(val) => onUpdateLine(idx, { amount: val })}
+                        className={cn("h-7 text-xs font-bold px-1 w-full", isReadOnly && LOCKED_INPUT_CLS)}
+                      />
+                    </TableCell>
+
+                    {/* 13. ใบกำกับเดิม */}
+                    <TableCell className="text-left px-1 py-1">
+                      <Input
+                        value={ln.ref_invoice_no}
+                        maxLength={30}
+                        disabled={isReadOnly}
+                        onChange={(e) => onUpdateLine(idx, { ref_invoice_no: e.target.value })}
+                        className={cn("h-7 text-xs font-mono px-1.5 w-full bg-white dark:bg-slate-800", isReadOnly && LOCKED_INPUT_CLS)}
+                      />
+                    </TableCell>
+
+                    {/* 14. สถานะ (อยู่ด้านขวาสุดก่อนปุ่มลบ เหมือน ARM110C) */}
+                    <TableCell className="text-center px-1 py-1">
                       {isReadOnly ? (
                         <Badge
                           variant="outline"
                           className={cn(
                             "text-[10px] font-bold",
                             ln.status === "I"
-                              ? "border-red-300 bg-red-50 text-red-700"
+                              ? "border-rose-300 bg-rose-50 text-rose-700"
                               : "border-emerald-300 bg-emerald-50 text-emerald-700"
                           )}
                         >
@@ -207,200 +390,29 @@ export function Arm150DetailTabs(props: Arm150DetailTabsProps) {
                         <select
                           value={ln.status}
                           onChange={(e) => onUpdateLine(idx, { status: e.target.value as "A" | "I" })}
-                          className="h-7 rounded border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-1.5 text-[11px] font-semibold"
+                          className={cn(
+                            "h-7 text-xs font-semibold rounded border px-1.5 py-0 w-full cursor-pointer transition-colors",
+                            ln.status === "I"
+                              ? "bg-rose-50 text-rose-700 border-rose-300 dark:bg-rose-950/40 dark:text-rose-400 dark:border-rose-800"
+                              : "bg-emerald-50 text-emerald-700 border-emerald-300 dark:bg-emerald-950/40 dark:text-emerald-400 dark:border-emerald-800"
+                          )}
                         >
                           <option value="A">ปกติ</option>
                           <option value="I">ยกเลิก</option>
                         </select>
                       )}
                     </TableCell>
-                    <TableCell>
-                      <div className="flex items-center gap-1">
-                        <Input
-                          value={ln.product_code}
-                          disabled={isReadOnly}
-                          onChange={(e) => onUpdateLine(idx, { product_code: e.target.value })}
-                          className={cn("h-7 text-xs font-mono", isReadOnly && LOCKED_INPUT_CLS)}
-                        />
-                        {!isReadOnly && (
-                          <>
-                            <Button
-                              type="button"
-                              variant="outline"
-                              size="sm"
-                              title="ค้นหาตามรหัสสินค้า"
-                              onClick={() => onOpenLineLookup(idx, "PRODUCT_CODE")}
-                              className="h-7 px-1.5 shrink-0 text-[10px]"
-                            >
-                              รหัส
-                            </Button>
-                            <Button
-                              type="button"
-                              variant="outline"
-                              size="sm"
-                              title="ค้นหาตามชื่อสินค้า"
-                              onClick={() => onOpenLineLookup(idx, "PRODUCT_NAME")}
-                              className="h-7 px-1.5 shrink-0 text-[10px]"
-                            >
-                              ชื่อ
-                            </Button>
-                          </>
-                        )}
-                      </div>
-                    </TableCell>
-                    <TableCell>
-                      <Input
-                        value={ln.description}
-                        maxLength={40}
-                        disabled={isReadOnly}
-                        onChange={(e) => onUpdateLine(idx, { description: e.target.value })}
-                        className={cn("h-7 text-xs", isReadOnly && LOCKED_INPUT_CLS)}
-                      />
-                    </TableCell>
-                    <TableCell>
-                      <div className="flex items-center gap-1">
-                        <Input
-                          value={ln.color_code}
-                          maxLength={4}
-                          disabled={isReadOnly}
-                          onChange={(e) => onUpdateLine(idx, { color_code: e.target.value })}
-                          className={cn("h-7 text-xs font-mono w-16", isReadOnly && LOCKED_INPUT_CLS)}
-                        />
-                        {!isReadOnly && (
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            onClick={() => onOpenLineLookup(idx, "COLOR_CODE")}
-                            className="h-7 px-1.5 shrink-0"
-                          >
-                            <Search className="w-3 h-3" />
-                          </Button>
-                        )}
-                      </div>
-                    </TableCell>
-                    <TableCell>
-                      <div className="flex items-center gap-1">
-                        <Input
-                          value={ln.chassis_no || ""}
-                          maxLength={20}
-                          disabled={isReadOnly}
-                          onChange={(e) => onUpdateLine(idx, { chassis_no: e.target.value })}
-                          className={cn("h-7 text-xs font-mono min-w-[120px]", isReadOnly && LOCKED_INPUT_CLS)}
-                        />
-                        {!isReadOnly && (
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            title="ค้นหาเลขตัวถัง"
-                            onClick={() => onOpenLineLookup(idx, "CHASSIS_CODE")}
-                            className="h-7 px-1.5 shrink-0"
-                          >
-                            <Search className="w-3 h-3" />
-                          </Button>
-                        )}
-                      </div>
-                    </TableCell>
-                    <TableCell>
-                      <Input
-                        value={ln.engine_no || ""}
-                        maxLength={20}
-                        disabled={isReadOnly}
-                        onChange={(e) => onUpdateLine(idx, { engine_no: e.target.value })}
-                        className={cn("h-7 text-xs font-mono min-w-[100px]", isReadOnly && LOCKED_INPUT_CLS)}
-                      />
-                    </TableCell>
-                    <TableCell>
-                      <div className="flex items-center gap-1">
-                        <Input
-                          type="number"
-                          step="1"
-                          value={ln.qty_major}
-                          disabled={isReadOnly}
-                          onFocus={(e) => e.target.select()}
-                          onChange={(e) => onUpdateLine(idx, { qty_major: parseFloat(e.target.value) || 0 })}
-                          className={cn("h-7 text-xs text-right font-mono", isReadOnly && LOCKED_INPUT_CLS)}
-                        />
-                        {ln.unit_major && <span className="text-[10px] text-slate-500 shrink-0">{ln.unit_major}</span>}
-                      </div>
-                    </TableCell>
-                    <TableCell>
-                      <div className="flex items-center gap-1">
-                        <Input
-                          type="number"
-                          step="1"
-                          value={ln.qty_minor}
-                          disabled={isReadOnly}
-                          onFocus={(e) => e.target.select()}
-                          onChange={(e) => onUpdateLine(idx, { qty_minor: parseFloat(e.target.value) || 0 })}
-                          className={cn("h-7 text-xs text-right font-mono", isReadOnly && LOCKED_INPUT_CLS)}
-                        />
-                        {ln.unit_minor && <span className="text-[10px] text-slate-500 shrink-0">{ln.unit_minor}</span>}
-                      </div>
-                    </TableCell>
-                    <TableCell>
-                      <AS400AmountInput
-                        value={ln.unit_price_major}
-                        disabled={isReadOnly}
-                        onChange={(val) => onUpdateLine(idx, { unit_price_major: val })}
-                        className={cn("h-7 text-xs", isReadOnly && LOCKED_INPUT_CLS)}
-                      />
-                    </TableCell>
-                    <TableCell>
-                      <AS400AmountInput
-                        value={ln.unit_price_minor}
-                        disabled={isReadOnly}
-                        onChange={(val) => onUpdateLine(idx, { unit_price_minor: val })}
-                        className={cn("h-7 text-xs", isReadOnly && LOCKED_INPUT_CLS)}
-                      />
-                    </TableCell>
-                    <TableCell>
-                      <Input
-                        type="number"
-                        step="0.1"
-                        value={ln.discount_pct}
-                        disabled={isReadOnly}
-                        onFocus={(e) => e.target.select()}
-                        onChange={(e) => onUpdateLine(idx, { discount_pct: parseFloat(e.target.value) || 0 })}
-                        className={cn("h-7 text-xs text-right font-mono", isReadOnly && LOCKED_INPUT_CLS)}
-                      />
-                    </TableCell>
-                    <TableCell>
-                      <AS400AmountInput
-                        value={ln.amount}
-                        disabled={isReadOnly}
-                        onChange={(val) => onUpdateLine(idx, { amount: val })}
-                        className={cn("h-7 text-xs font-bold", isReadOnly && LOCKED_INPUT_CLS)}
-                      />
-                    </TableCell>
-                    <TableCell>
-                      <Input
-                        value={ln.ref_invoice_no}
-                        maxLength={30}
-                        disabled={isReadOnly}
-                        onChange={(e) => onUpdateLine(idx, { ref_invoice_no: e.target.value })}
-                        className={cn("h-7 text-xs font-mono", isReadOnly && LOCKED_INPUT_CLS)}
-                      />
-                    </TableCell>
-                    <TableCell>
-                      <Input
-                        value={ln.ref_invoice_date}
-                        maxLength={10}
-                        disabled={isReadOnly}
-                        onChange={(e) => onUpdateLine(idx, { ref_invoice_date: e.target.value })}
-                        className={cn("h-7 text-xs font-mono text-center", isReadOnly && LOCKED_INPUT_CLS)}
-                      />
-                    </TableCell>
+
+                    {/* 15. ลบ */}
                     {!isReadOnly && (
-                      <TableCell className="text-center">
+                      <TableCell className="text-center px-0.5 py-1">
                         <Button
                           type="button"
                           variant="ghost"
                           size="sm"
                           disabled={items.length <= 1}
                           onClick={() => onRemoveLine(idx)}
-                          className="h-7 w-7 p-0 text-rose-600 hover:bg-rose-50"
+                          className="h-6 w-6 p-0 mx-auto text-rose-600 hover:text-rose-700 hover:bg-rose-50 flex items-center justify-center"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </Button>
