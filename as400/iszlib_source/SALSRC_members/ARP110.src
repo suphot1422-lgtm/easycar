@@ -4,6 +4,23 @@
      FBIKSM101  UF A E           K DISK
      FBIKSM2    UF A E           K DISK
      FBIKSM3    UF A E           K DISK
+     FBIKSM165  UF   E           K DISK
+     F                                     RENAME(RSM1:RSM11)
+     FBIKSW1    UF A E           K DISK
+     FBIKSW152  UF   E           K DISK
+     F                                     RENAME(RSW1:RSW11)
+     FBIKSW153  UF   E           K DISK
+     F                                     RENAME(RSW1:RSW12)
+     FBIKSW2    UF A E           K DISK
+     FBIKSW252  UF   E           K DISK
+     F                                     RENAME(RSW2:RSW21)
+     FBIKSW253  UF   E           K DISK
+     F                                     RENAME(RSW2:RSW22)
+     FBIKSW3    UF A E           K DISK
+     FBIKSW352  UF   E           K DISK
+     F                                     RENAME(RSW3:RSW31)
+     F*IKSW353UF  E           K        DISK
+     F*           RSW3                              KRENAMERSW32
      D**
      D*
      D                 DS
@@ -12,8 +29,6 @@
      D  DEPST3                 3      4
      D*
      D  PRDST3                 6     25
-     D*                                       6   6 ITCST3
-     D*                                       7  20 ITNST3
      D*
      D                 DS
      D  IDTST3                 1      6  0
@@ -121,7 +136,7 @@
      D  T11SM1                91     99  2
      D  T12SM1               100    108  2
      C************
-     C* MAIN PRG *        MAIN PROGRAM
+     C*  KLIST   *        MAIN PROGRAM
      C************
      C     KSM1          KLIST
      C                   KFLD                    CMPST3
@@ -130,6 +145,12 @@
      C                   KFLD                    PRDST3
      C                   KFLD                    SERST3
      C                   KFLD                    YY
+     C*
+     C     KSM11         KLIST
+     C                   KFLD                    KYAR@             2 0
+     C                   KFLD                    KCMP@             2
+     C                   KFLD                    KBRN@             2
+     C                   KFLD                    KITN@            20
      C*
      C     KSM2          KLIST
      C                   KFLD                    CMPST3
@@ -147,30 +168,86 @@
      C                   KFLD                    DNOST3
      C                   KFLD                    SEQST3
      C*
+     C     KSW1          KLIST
+     C                   KFLD                    KCMP#             2
+     C                   KFLD                    KBRN#             2
+     C                   KFLD                    KCNO#             7
+     C                   KFLD                    KYTD#             2 0
+     C                   KFLD                    KMON#             2 0
+     C     KSW11         KLIST
+     C                   KFLD                    KCMP@             2
+     C                   KFLD                    KBRN@             2
+     C                   KFLD                    KYAR@             2 0
+     C                   KFLD                    KMON@             2 0
+     C                   KFLD                    KCNO@             7
+     C*
+     C     KSW12         KLIST
+     C                   KFLD                    KCMP@             2
+     C                   KFLD                    KBRN@             2
+     C                   KFLD                    KYAR@             2 0
+     C                   KFLD                    KMON@             2 0
+     C                   KFLD                    KSAL@             9 2
+     C*
+     C     KSW2          KLIST
+     C                   KFLD                    KCMP#             2
+     C                   KFLD                    KBRN#             2
+     C                   KFLD                    KDTL#             4
+     C                   KFLD                    KYTD#             2 0
+     C                   KFLD                    KMON#             2 0
+     C     KSW21         KLIST
+     C                   KFLD                    KCMP@             2
+     C                   KFLD                    KBRN@             2
+     C                   KFLD                    KYAR@             2 0
+     C                   KFLD                    KMON@             2 0
+     C                   KFLD                    KDTL@             4
+     C*
+     C     KSW22         KLIST
+     C                   KFLD                    KCMP@             2
+     C                   KFLD                    KBRN@             2
+     C                   KFLD                    KYAR@             2 0
+     C                   KFLD                    KMON@             2 0
+     C                   KFLD                    KSAL@             9 2
+     C*
+     C     KSW3          KLIST
+     C                   KFLD                    KCMP#             2
+     C                   KFLD                    KBRN#             2
+     C                   KFLD                    KSER#            20
+     C                   KFLD                    KYTD#             2 0
+     C                   KFLD                    KMON#             2 0
+     C     KSW31         KLIST
+     C                   KFLD                    KCMP@             2
+     C                   KFLD                    KBRN@             2
+     C                   KFLD                    KYAR@             2 0
+     C                   KFLD                    KMON@             2 0
+     C                   KFLD                    KSER@            20
+     C*
+     C*          KSW32     KLIST
+     C*                    KFLD           KCMP@   2
+     C*                    KFLD           KBRN@   2
+     C*                    KFLD           KYAR@   20
+     C*                    KFLD           KMON@   20
+     C*                    KFLD           KSAL@   92
+     C*
      C     KPM151        KLIST
      C*                    KFLD           KITC    1
      C                   KFLD                    KITN             20
-     C***
-     C                   Z-ADD     0             QO1
-     C                   Z-ADD     0             QO2
-     C                   Z-ADD     0             COS
-     C                   Z-ADD     0             RO1
-     C                   Z-ADD     0             RO2
-     C                   Z-ADD     0             RCS
-     C***
-     C                   Z-ADD     0             QT1SM2
-     C                   Z-ADD     0             QT2SM2
-     C                   Z-ADD     0             SALSM2
-     C                   Z-ADD     0             RT1SM2
-     C                   Z-ADD     0             RT2SM2
-     C                   Z-ADD     0             RCTSM2
+     C************
+     C* MAIN PRG *        MAIN PROGRAM
+     C************
+     C     *IN99         IFEQ      '0'
+     C                   Z-ADD     YARST3        WYAR              2 0
+     C                   MOVEL     CMPST3        WCMP              2
+     C                   MOVEL     BRNST3        WBRN              2
+     C                   Z-ADD     MM            WMM               2 0
+     C                   EXSR      RTNSM1
+     C                   EXSR      DELSW1
+     C                   EXSR      DELSW2
+     C                   EXSR      DELSW3
+     C                   SETON                                        99
+     C                   END
      C***
      C                   MOVE      *BLANKS       KITN
      C                   MOVEL     PRDST3        KITN
-     C*                    MOVE ITCST3    KITC
-     C*                    MOVELITNST3    KITN
-     C*                    MOVE *BLANKS   KK      8
-     C*                    MOVE KK        KITN
      C                   Z-ADD     0             CVTPM1
      C                   SETOFF                                       51
      C     KPM151        CHAIN     RPM1                               51
@@ -183,7 +260,6 @@
      C                   MOVE      CMPST3        CMPSM1
      C                   MOVE      BRNST3        BRNSM1
      C                   MOVE      CNOST3        CNOSM1
-     C*                    MOVE ITCST3    ITCSM1
      C                   MOVE      PRDST3        ITNSM1
      C                   MOVE      SERST3        SERSM1
      C                   MOVE      REGST3        REGSM1
@@ -191,9 +267,18 @@
      C                   MOVE      SUBST3        SUBSM1
      C                   MOVE      AMPST3        AMPSM1
      C                   MOVE      YY            YARSM1
-     C   51              MOVE      MM            CRMSM1
-     C  N51MM            IFGE      CRMSM1
+     C     *IN51         IFEQ      '1'
      C                   MOVE      MM            CRMSM1
+     C                   Z-ADD     0             QO1
+     C                   Z-ADD     0             QO2
+     C                   Z-ADD     0             COS
+     C                   Z-ADD     0             RO1
+     C                   Z-ADD     0             RO2
+     C                   Z-ADD     0             RCS
+     C                   ELSE
+     C     MM            IFGE      CRMSM1
+     C                   MOVE      MM            CRMSM1
+     C                   END
      C                   END
      C**
      C     *IN60         IFEQ      '0'
@@ -241,10 +326,17 @@
      C                   MOVE      CMPST3        CMPSM2
      C                   MOVE      BRNST3        BRNSM2
      C                   MOVE      CNOST3        CNOSM2
-     C*                    MOVE ITCST3    ITCSM2
      C                   MOVE      PRDST3        ITNSM2
      C                   MOVE      SERST3        SERSM2
      C                   MOVE      IDTST3        PDTSM2
+     C     *IN51         IFEQ      '1'
+     C                   Z-ADD     0             QT1SM2
+     C                   Z-ADD     0             QT2SM2
+     C                   Z-ADD     0             SALSM2
+     C                   Z-ADD     0             RT1SM2
+     C                   Z-ADD     0             RT2SM2
+     C                   Z-ADD     0             RCTSM2
+     C                   END
      C**
      C     *IN60         IFEQ      '0'
      C     QT1SM2        ADD       SQ1ST3        QT1SM2
@@ -369,3 +461,873 @@
      C*
      C                   MOVE      'P'           CNVST3
      C                   UPDATE    RST3
+     C*
+     CLR                 EXSR      ADDSW1
+     CLR                 EXSR      ADDSW2
+     CLR                 EXSR      ADDSW3
+     C*
+     CLR                 EXSR      RNKSW1
+     CLR                 EXSR      RNKSW2
+     C**                   EXSR RNKSW3
+     C**********
+     C* RTNSM1 * DISPLAY PURCHASE ORDER
+     C**********
+     C     RTNSM1        BEGSR
+     C                   Z-ADD     YARST3        KYAR@
+     C                   MOVEL     CMPST3        KCMP@
+     C                   MOVEL     BRNST3        KBRN@
+     C                   MOVEL     *BLANKS       KITN@
+     C                   SETOFF                                       7170
+     C     KSM11         SETLL     RSM11                              71
+     C     *IN71         IFEQ      '1'
+     C                   UNLOCK    BIKSM165
+     C                   GOTO      EHDSM1
+     C                   ENDIF
+     C     RHDSM1        TAG
+     C                   READ      RSM11                                  70
+     C     *IN70         IFEQ      '1'
+     C                   UNLOCK    BIKSM165
+     C                   GOTO      EHDSM1
+     C                   ENDIF
+     C     YARSM1        IFNE      KYAR@
+     C                   UNLOCK    BIKSM165
+     C                   GOTO      EHDSM1
+     C                   ENDIF
+     C     CMPSM1        IFNE      KCMP@
+     C                   UNLOCK    BIKSM165
+     C                   GOTO      EHDSM1
+     C                   ENDIF
+     C     BRNSM1        IFNE      KBRN@
+     C                   UNLOCK    BIKSM165
+     C                   GOTO      EHDSM1
+     C                   ENDIF
+     C                   Z-ADD     *ZEROS        QO1(MM)
+     C                   Z-ADD     *ZEROS        QO2(MM)
+     C                   Z-ADD     *ZEROS        COS(MM)
+     C                   Z-ADD     *ZEROS        RO1(MM)
+     C                   Z-ADD     *ZEROS        RO2(MM)
+     C                   Z-ADD     *ZEROS        RCS(MM)
+     C                   UPDATE    RSM11
+     C                   GOTO      RHDSM1
+     C     EHDSM1        TAG
+     C                   ENDSR
+     C**********
+     C* DELSW1 * DISPLAY PURCHASE ORDER
+     C**********
+     C     DELSW1        BEGSR
+     C                   MOVEL     CMPST3        KCMP@
+     C                   MOVEL     BRNST3        KBRN@
+     C                   Z-ADD     YARST3        KYAR@
+     C                   Z-ADD     MM            KMON@
+     C                   MOVEL     *BLANKS       KCNO@
+     C                   SETOFF                                       7170
+     C     KSW11         SETLL     RSW11                              71
+     C     *IN71         IFEQ      '1'
+     C                   UNLOCK    BIKSW152
+     C                   GOTO      EHDSW1
+     C                   ENDIF
+     C     RHDSW1        TAG
+     C                   READ      RSW11                                  70
+     C     *IN70         IFEQ      '1'
+     C                   UNLOCK    BIKSW152
+     C                   GOTO      EHDSW1
+     C                   ENDIF
+     C     CMPSW1        IFNE      KCMP@
+     C                   UNLOCK    BIKSW152
+     C                   GOTO      EHDSW1
+     C                   ENDIF
+     C     BRNSW1        IFNE      KBRN@
+     C                   UNLOCK    BIKSW152
+     C                   GOTO      EHDSW1
+     C                   ENDIF
+     C     YARSW1        IFNE      KYAR@
+     C                   UNLOCK    BIKSW152
+     C                   GOTO      EHDSW1
+     C                   ENDIF
+     C     CYMSW1        IFNE      KMON@
+     C                   UNLOCK    BIKSW152
+     C                   GOTO      EHDSW1
+     C                   ENDIF
+     C                   DELETE    RSW11
+     C                   GOTO      RHDSW1
+     C     EHDSW1        TAG
+     C                   ENDSR
+     C**********
+     C* DELSW2 * DISPLAY PURCHASE ORDER
+     C**********
+     C     DELSW2        BEGSR
+     C                   MOVEL     CMPST3        KCMP@
+     C                   MOVEL     BRNST3        KBRN@
+     C                   Z-ADD     YARST3        KYAR@
+     C                   Z-ADD     MM            KMON@
+     C                   MOVEL     *BLANKS       KDTL@
+     C                   SETOFF                                       7170
+     C     KSW21         SETLL     RSW21                              71
+     C     *IN71         IFEQ      '1'
+     C                   UNLOCK    BIKSW252
+     C                   GOTO      EHDSW2
+     C                   ENDIF
+     C     RHDSW2        TAG
+     C                   READ      RSW21                                  70
+     C     *IN70         IFEQ      '1'
+     C                   UNLOCK    BIKSW252
+     C                   GOTO      EHDSW2
+     C                   ENDIF
+     C     CMPSW2        IFNE      KCMP@
+     C                   UNLOCK    BIKSW252
+     C                   GOTO      EHDSW2
+     C                   ENDIF
+     C     BRNSW2        IFNE      KBRN@
+     C                   UNLOCK    BIKSW252
+     C                   GOTO      EHDSW2
+     C                   ENDIF
+     C     YARSW2        IFNE      KYAR@
+     C                   UNLOCK    BIKSW252
+     C                   GOTO      EHDSW2
+     C                   ENDIF
+     C     CYMSW2        IFNE      KMON@
+     C                   UNLOCK    BIKSW252
+     C                   GOTO      EHDSW2
+     C                   ENDIF
+     C                   DELETE    RSW21
+     C                   GOTO      RHDSW2
+     C     EHDSW2        TAG
+     C                   ENDSR
+     C**********
+     C* DELSW3 * DISPLAY PURCHASE ORDER
+     C**********
+     C     DELSW3        BEGSR
+     C                   MOVEL     CMPST3        KCMP@
+     C                   MOVEL     BRNST3        KBRN@
+     C                   Z-ADD     YARST3        KYAR@
+     C                   Z-ADD     MM            KMON@
+     C                   MOVEL     *BLANKS       KSER@
+     C                   SETOFF                                       7170
+     C     KSW31         SETLL     RSW31                              71
+     C     *IN71         IFEQ      '1'
+     C                   UNLOCK    BIKSW352
+     C                   GOTO      EHDSW3
+     C                   ENDIF
+     C     RHDSW3        TAG
+     C                   READ      RSW31                                  70
+     C     *IN70         IFEQ      '1'
+     C                   UNLOCK    BIKSW352
+     C                   GOTO      EHDSW3
+     C                   ENDIF
+     C     CMPSW3        IFNE      KCMP@
+     C                   UNLOCK    BIKSW352
+     C                   GOTO      EHDSW3
+     C                   ENDIF
+     C     BRNSW3        IFNE      KBRN@
+     C                   UNLOCK    BIKSW352
+     C                   GOTO      EHDSW3
+     C                   ENDIF
+     C     YARSW3        IFNE      KYAR@
+     C                   UNLOCK    BIKSW352
+     C                   GOTO      EHDSW3
+     C                   ENDIF
+     C     CYMSW3        IFNE      KMON@
+     C                   UNLOCK    BIKSW352
+     C                   GOTO      EHDSW3
+     C                   ENDIF
+     C                   DELETE    RSW31
+     C                   GOTO      RHDSW3
+     C     EHDSW3        TAG
+     C                   ENDSR
+     C**********
+     C* ADDSW1 * DISPLAY PURCHASE ORDER
+     C**********
+     C     ADDSW1        BEGSR
+     C                   Z-ADD     WYAR          KYAR@
+     C                   MOVEL     WCMP          KCMP@
+     C                   MOVEL     WBRN          KBRN@
+     C                   MOVEL     *BLANKS       KITN@
+     C                   SETOFF                                       7170
+     C     KSM11         SETLL     RSM11                              71
+     C     *IN71         IFEQ      '1'
+     C                   UNLOCK    BIKSM165
+     C                   GOTO      EDXSM1
+     C                   ENDIF
+     C     RDXSM1        TAG
+     C                   READ      RSM11                                  70
+     C                   UNLOCK    BIKSM165
+     C     *IN70         IFEQ      '1'
+     C                   GOTO      EDXSM1
+     C                   ENDIF
+     C     YARSM1        IFNE      KYAR@
+     C                   GOTO      EDXSM1
+     C                   ENDIF
+     C     CMPSM1        IFNE      KCMP@
+     C                   GOTO      EDXSM1
+     C                   ENDIF
+     C     BRNSM1        IFNE      KBRN@
+     C                   GOTO      EDXSM1
+     C                   ENDIF
+     C*
+     C                   MOVEL     CMPSM1        KCMP#
+     C                   MOVEL     BRNSM1        KBRN#
+     C                   MOVEL     CNOSM1        KCNO#
+     C                   Z-ADD     YARSM1        KYTD#
+     C                   Z-ADD     WMM           KMON#
+     C                   SETOFF                                       51
+     C     KSW1          CHAIN     RSW1                               51
+     C                   MOVEL     CMPSM1        CMPSW1
+     C                   MOVEL     BRNSM1        BRNSW1
+     C                   MOVEL     CNOSM1        CNOSM1
+     C                   Z-ADD     YARSM1        YARSW1
+     C                   Z-ADD     WMM           CYMSW1
+     C                   MOVE      'A'           STSSW1
+     C                   Z-ADD     *ZEROS        RK1SW1
+     C   51QO1(WMM)      SUB       RO1(WMM)      QT1SW1
+     C   51QO2(WMM)      SUB       RO2(WMM)      QT2SW1
+     C   51COS(WMM)      SUB       RCS(WMM)      SALSW1
+     C  N51              ADD       QO1(WMM)      QT1SW1
+     C  N51              SUB       RO1(WMM)      QT1SW1
+     C  N51              ADD       QO2(WMM)      QT2SW1
+     C  N51              SUB       RO2(WMM)      QT2SW1
+     C  N51              ADD       COS(WMM)      SALSW1
+     C  N51              SUB       RCS(WMM)      SALSW1
+     C*
+     C                   MOVE      *BLANKS       KITN
+     C                   MOVEL     ITNSM1        KITN
+     C                   Z-ADD     0             CVTPM1
+     C                   SETOFF                                       59
+     C     KPM151        CHAIN     RPM1                               59
+     C*
+     C                   Z-ADD     *ZEROS        WTQ1              7 0
+     C                   Z-ADD     *ZEROS        WTQ2              4 0
+     C                   Z-ADD     *ZEROS        WTCT             11 2
+     C                   Z-ADD     1             I                 2 0
+     C     I             DOWLE     WMM
+     C                   ADD       QO1(I)        WTQ1
+     C                   SUB       RO1(I)        WTQ1
+     C                   ADD       QO2(I)        WTQ2
+     C                   SUB       RO2(I)        WTQ2
+     C                   ADD       COS(I)        WTCT
+     C                   SUB       RCS(I)        WTCT
+     C     WTQ2          IFGT      CVTPM1
+     C                   ADD       1             WTQ1
+     C                   SUB       CVTPM1        WTQ2
+     C                   END
+     C     I             ADD       1             I
+     C                   END
+     C   51              Z-ADD     WTQ1          TQ1SW1
+     C   51              Z-ADD     WTQ2          TQ2SW1
+     C   51              Z-ADD     WTCT          TSLSW1
+     C  N51              ADD       WTQ1          TQ1SW1
+     C  N51              ADD       WTQ2          TQ2SW1
+     C  N51              ADD       WTCT          TSLSW1
+     C                   Z-ADD     *ZEROS        RK2SW1
+     C                   Z-ADD     *ZEROS        LQ1SW1
+     C                   Z-ADD     *ZEROS        LQ2SW1
+     C                   Z-ADD     *ZEROS        LT1SW1
+     C                   Z-ADD     *ZEROS        LT2SW1
+     C                   Z-ADD     *ZEROS        LSLSW1
+     C                   Z-ADD     *ZEROS        LTSSW1
+     C*
+     C  N51              UPDATE    RSW1
+     C   51              WRITE     RSW1
+     C*
+     C                   GOTO      RDXSM1
+     C     EDXSM1        TAG
+     C                   ENDSR
+     C**********
+     C* ADDSW2 * DISPLAY PURCHASE ORDER
+     C**********
+     C     ADDSW2        BEGSR
+     C                   Z-ADD     WYAR          KYAR@
+     C                   MOVEL     WCMP          KCMP@
+     C                   MOVEL     WBRN          KBRN@
+     C                   MOVEL     *BLANKS       KITN@
+     C                   SETOFF                                       7170
+     C     KSM11         SETLL     RSM11                              71
+     C     *IN71         IFEQ      '1'
+     C                   UNLOCK    BIKSM165
+     C                   GOTO      ED#SM1
+     C                   ENDIF
+     C     RD#SM1        TAG
+     C                   READ      RSM11                                  70
+     C                   UNLOCK    BIKSM165
+     C     *IN70         IFEQ      '1'
+     C                   GOTO      ED#SM1
+     C                   ENDIF
+     C     YARSM1        IFNE      KYAR@
+     C                   GOTO      ED#SM1
+     C                   ENDIF
+     C     CMPSM1        IFNE      KCMP@
+     C                   GOTO      ED#SM1
+     C                   ENDIF
+     C     BRNSM1        IFNE      KBRN@
+     C                   GOTO      ED#SM1
+     C                   ENDIF
+     C*
+     C                   MOVEL     CMPSM1        KCMP#
+     C                   MOVEL     BRNSM1        KBRN#
+     C                   MOVEL     ITNSM1        KDTL#
+     C                   Z-ADD     YARSM1        KYTD#
+     C                   Z-ADD     WMM           KMON#
+     C                   SETOFF                                       51
+     C     KSW2          CHAIN     RSW2                               51
+     C                   MOVEL     CMPSM1        CMPSW2
+     C                   MOVEL     BRNSM1        BRNSW2
+     C                   MOVEL     DTLSM1        DTLSW2
+     C                   Z-ADD     YARSM1        YARSW2
+     C                   Z-ADD     WMM           CYMSW2
+     C                   MOVE      'A'           STSSW2
+     C                   Z-ADD     *ZEROS        RK1SW2
+     C   51QO1(WMM)      SUB       RO1(WMM)      QT1SW2
+     C   51QO2(WMM)      SUB       RO2(WMM)      QT2SW2
+     C   51COS(WMM)      SUB       RCS(WMM)      SALSW2
+     C  N51              ADD       QO1(WMM)      QT1SW2
+     C  N51              SUB       RO1(WMM)      QT1SW2
+     C  N51              ADD       QO2(WMM)      QT2SW2
+     C  N51              SUB       RO2(WMM)      QT2SW2
+     C  N51              ADD       COS(WMM)      SALSW2
+     C  N51              SUB       RCS(WMM)      SALSW2
+     C*
+     C                   MOVE      *BLANKS       KITN
+     C                   MOVEL     ITNSM1        KITN
+     C                   Z-ADD     0             CVTPM1
+     C                   SETOFF                                       59
+     C     KPM151        CHAIN     RPM1                               59
+     C*
+     C                   Z-ADD     *ZEROS        WTQ1              7 0
+     C                   Z-ADD     *ZEROS        WTQ2              4 0
+     C                   Z-ADD     *ZEROS        WTCT             11 2
+     C                   Z-ADD     1             I                 2 0
+     C     I             DOWLE     WMM
+     C                   ADD       QO1(I)        WTQ1
+     C                   SUB       RO1(I)        WTQ1
+     C                   ADD       QO2(I)        WTQ2
+     C                   SUB       RO2(I)        WTQ2
+     C                   ADD       COS(I)        WTCT
+     C                   SUB       RCS(I)        WTCT
+     C     WTQ2          IFGT      CVTPM1
+     C                   ADD       1             WTQ1
+     C                   SUB       CVTPM1        WTQ2
+     C                   END
+     C     I             ADD       1             I
+     C                   END
+     C   51              Z-ADD     WTQ1          TQ1SW2
+     C   51              Z-ADD     WTQ2          TQ2SW2
+     C   51              Z-ADD     WTCT          TSLSW2
+     C  N51              ADD       WTQ1          TQ1SW2
+     C  N51              ADD       WTQ2          TQ2SW2
+     C  N51              ADD       WTCT          TSLSW2
+     C                   Z-ADD     *ZEROS        RK2SW2
+     C                   Z-ADD     *ZEROS        LQ1SW2
+     C                   Z-ADD     *ZEROS        LQ2SW2
+     C                   Z-ADD     *ZEROS        LT1SW2
+     C                   Z-ADD     *ZEROS        LT2SW2
+     C                   Z-ADD     *ZEROS        LSLSW2
+     C                   Z-ADD     *ZEROS        LTSSW2
+     C*
+     C  N51              UPDATE    RSW2
+     C   51              WRITE     RSW2
+     C*
+     C                   GOTO      RD#SM1
+     C     ED#SM1        TAG
+     C                   ENDSR
+     C**********
+     C* ADDSW3 * DISPLAY PURCHASE ORDER
+     C**********
+     C     ADDSW3        BEGSR
+     C                   Z-ADD     WYAR          KYAR@
+     C                   MOVEL     WCMP          KCMP@
+     C                   MOVEL     WBRN          KBRN@
+     C                   MOVEL     *BLANKS       KITN@
+     C                   SETOFF                                       7170
+     C     KSM11         SETLL     RSM11                              71
+     C     *IN71         IFEQ      '1'
+     C                   UNLOCK    BIKSM165
+     C                   GOTO      ED@SM1
+     C                   ENDIF
+     C     RD@SM1        TAG
+     C                   READ      RSM11                                  70
+     C                   UNLOCK    BIKSM165
+     C     *IN70         IFEQ      '1'
+     C                   GOTO      ED@SM1
+     C                   ENDIF
+     C     YARSM1        IFNE      KYAR@
+     C                   GOTO      ED@SM1
+     C                   ENDIF
+     C     CMPSM1        IFNE      KCMP@
+     C                   GOTO      ED@SM1
+     C                   ENDIF
+     C     BRNSM1        IFNE      KBRN@
+     C                   GOTO      ED@SM1
+     C                   ENDIF
+     C*
+     C                   MOVEL     CMPSM1        KCMP#
+     C                   MOVEL     BRNSM1        KBRN#
+     C                   MOVEL     SERSM1        KSER#
+     C                   Z-ADD     YARSM1        KYTD#
+     C                   Z-ADD     WMM           KMON#
+     C                   SETOFF                                       51
+     C     KSW3          CHAIN     RSW3                               51
+     C                   MOVEL     CMPSM1        CMPSW3
+     C                   MOVEL     BRNSM1        BRNSW3
+     C                   MOVEL     SERSM1        SERSW3
+     C                   Z-ADD     YARSM1        YARSW3
+     C                   Z-ADD     WMM           CYMSW3
+     C                   MOVE      'A'           STSSW3
+     C                   Z-ADD     *ZEROS        RK1SW3
+     C   51QO1(WMM)      SUB       RO1(WMM)      QT1SW3
+     C   51QO2(WMM)      SUB       RO2(WMM)      QT2SW3
+     C   51COS(WMM)      SUB       RCS(WMM)      SALSW3
+     C  N51              ADD       QO1(WMM)      QT1SW3
+     C  N51              SUB       RO1(WMM)      QT1SW3
+     C  N51              ADD       QO2(WMM)      QT2SW3
+     C  N51              SUB       RO2(WMM)      QT2SW3
+     C  N51              ADD       COS(WMM)      SALSW3
+     C  N51              SUB       RCS(WMM)      SALSW3
+     C*
+     C                   MOVE      *BLANKS       KITN
+     C                   MOVEL     ITNSM1        KITN
+     C                   Z-ADD     0             CVTPM1
+     C                   SETOFF                                       59
+     C     KPM151        CHAIN     RPM1                               59
+     C*
+     C                   Z-ADD     *ZEROS        WTQ1              7 0
+     C                   Z-ADD     *ZEROS        WTQ2              4 0
+     C                   Z-ADD     *ZEROS        WTCT             11 2
+     C                   Z-ADD     1             I                 2 0
+     C     I             DOWLE     WMM
+     C                   ADD       QO1(I)        WTQ1
+     C                   SUB       RO1(I)        WTQ1
+     C                   ADD       QO2(I)        WTQ2
+     C                   SUB       RO2(I)        WTQ2
+     C                   ADD       COS(I)        WTCT
+     C                   SUB       RCS(I)        WTCT
+     C     WTQ2          IFGT      CVTPM1
+     C                   ADD       1             WTQ1
+     C                   SUB       CVTPM1        WTQ2
+     C                   END
+     C     I             ADD       1             I
+     C                   END
+     C   51              Z-ADD     WTQ1          TQ1SW3
+     C   51              Z-ADD     WTQ2          TQ2SW3
+     C   51              Z-ADD     WTCT          TSLSW3
+     C  N51              ADD       WTQ1          TQ1SW3
+     C  N51              ADD       WTQ2          TQ2SW3
+     C  N51              ADD       WTCT          TSLSW3
+     C*                    Z-ADD*ZEROS    RK2SW3
+     C*                    Z-ADD*ZEROS    LQ1SW3
+     C*                    Z-ADD*ZEROS    LQ2SW3
+     C*                    Z-ADD*ZEROS    LT1SW3
+     C*                    Z-ADD*ZEROS    LT2SW3
+     C*                    Z-ADD*ZEROS    LCTSW3
+     C*                    Z-ADD*ZEROS    LTCSW3
+     C*
+     C  N51              UPDATE    RSW3
+     C   51              WRITE     RSW3
+     C*
+     C                   GOTO      RD@SM1
+     C     ED@SM1        TAG
+     C                   ENDSR
+     C**********
+     C* RNKSW1 * DISPLAY PURCHASE ORDER
+     C**********
+     C     RNKSW1        BEGSR
+     C                   Z-ADD     *ZEROS        WRKRK1            4 0
+     C                   MOVEL     WCMP          KCMP@
+     C                   MOVEL     WBRN          KBRN@
+     C                   Z-ADD     WYAR          KYAR@
+     C                   Z-ADD     WMM           KMON@
+     C                   Z-ADD     *ZEROS        KSAL@
+     C                   SETOFF                                       5170
+     C     KSW12         SETLL     RSW12                              51
+     C     *IN51         IFEQ      '1'
+     C                   UNLOCK    BIKSW153
+     C                   GOTO      ED#SW1
+     C                   ENDIF
+     C     RD#SW1        TAG
+     C                   READ      RSW12                                  70
+     C     *IN70         IFEQ      '1'
+     C                   UNLOCK    BIKSW153
+     C                   GOTO      ED#SW1
+     C                   ENDIF
+     C     CMPSW1        IFNE      KCMP@
+     C                   UNLOCK    BIKSW153
+     C                   GOTO      ED#SW1
+     C                   ENDIF
+     C     BRNSW1        IFNE      KBRN@
+     C                   UNLOCK    BIKSW153
+     C                   GOTO      ED#SW1
+     C                   ENDIF
+     C     YARSW1        IFNE      KYAR@
+     C                   UNLOCK    BIKSW153
+     C                   GOTO      ED#SW1
+     C                   ENDIF
+     C     CYMSW1        IFNE      KMON@
+     C                   UNLOCK    BIKSW153
+     C                   GOTO      ED#SW1
+     C                   ENDIF
+     C*
+     C                   EXSR      BEFSW1
+     C*
+     C                   ADD       1             WRKRK1
+     C*
+     C                   MOVEL     CMPSW1        KCMP#
+     C                   MOVEL     BRNSW1        KBRN#
+     C                   MOVEL     CNOSW1        KCNO#
+     C     YARSW1        SUB       1             KYTD#
+     C                   Z-ADD     CYMSW1        KMON#
+     C                   SETOFF                                       52
+     C     KSW1          CHAIN     RSW1                               52
+     C                   UNLOCK    BIKSW1
+     C     *IN52         IFEQ      '0'
+     C                   Z-ADD     RK1SW1        RK2WRK            4 0
+     C                   Z-ADD     QT1SW1        LQ1WRK            7 0
+     C                   Z-ADD     QT2SW1        LQ2WRK            4 0
+     C                   Z-ADD     TQ1SW1        LT1WRK            7 0
+     C                   Z-ADD     TQ2SW1        LT2WRK            4 0
+     C                   Z-ADD     SALSW1        LSLWRK            9 2
+     C                   Z-ADD     TSLSW1        LTSWRK           11 2
+     C                   ELSE
+     C                   Z-ADD     *ZEROS        RK2WRK
+     C                   Z-ADD     *ZEROS        LQ1WRK
+     C                   Z-ADD     *ZEROS        LQ2WRK
+     C                   Z-ADD     *ZEROS        LT1WRK
+     C                   Z-ADD     *ZEROS        LT2WRK
+     C                   Z-ADD     *ZEROS        LSLWRK
+     C                   Z-ADD     *ZEROS        LTSWRK
+     C                   END
+     C*
+     C                   EXSR      AFFSW1
+     C*
+     C                   Z-ADD     WRKRK1        RK1SW1
+     C                   Z-ADD     RK2WRK        RK2SW1
+     C                   Z-ADD     LQ1WRK        LQ1SW1
+     C                   Z-ADD     LQ2WRK        LQ2SW1
+     C                   Z-ADD     LT1WRK        LT1SW1
+     C                   Z-ADD     LT2WRK        LT2SW1
+     C                   Z-ADD     LSLWRK        LSLSW1
+     C                   Z-ADD     LTSWRK        LTSSW1
+     C*
+     C                   UPDATE    RSW12
+     C*
+     C                   GOTO      RD#SW1
+     C     ED#SW1        TAG
+     C                   ENDSR
+     C**********
+     C* BEFSW1 * DISPLAY PURCHASE ORDER
+     C**********
+     C     BEFSW1        BEGSR
+     C                   MOVEL     STSSW1        SW1STS            1
+     C                   MOVEL     CMPSW1        SW1CMP            2
+     C                   MOVEL     BRNSW1        SW1BRN            2
+     C                   MOVEL     CNOSW1        SW1CNO            7
+     C                   Z-ADD     YARSW1        SW1YAR            2 0
+     C                   Z-ADD     CYMSW1        SW1CYM            2 0
+     C                   Z-ADD     RK1SW1        SW1RK1            4 0
+     C                   Z-ADD     QT1SW1        SW1QT1            7 0
+     C                   Z-ADD     QT2SW1        SW1QT2            4 0
+     C                   Z-ADD     TQ1SW1        SW1TQ1            7 0
+     C                   Z-ADD     TQ2SW1        SW1TQ2            4 0
+     C                   Z-ADD     SALSW1        SW1SAL           11 2
+     C                   Z-ADD     TSLSW1        SW1TSL           11 2
+     C                   Z-ADD     RK2SW1        SW1RK2            4 0
+     C                   Z-ADD     LQ1SW1        SW1LQ1            7 0
+     C                   Z-ADD     LQ2SW1        SW1LQ2            4 0
+     C                   Z-ADD     LT1SW1        SW1LT1            7 0
+     C                   Z-ADD     LT2SW1        SW1LT2            4 0
+     C                   Z-ADD     LSLSW1        SW1LSL            9 2
+     C                   Z-ADD     LTSSW1        SW1LTS           11 2
+     C                   ENDSR
+     C**********
+     C* AFFSW1 * DISPLAY PURCHASE ORDER
+     C**********
+     C     AFFSW1        BEGSR
+     C                   MOVEL     SW1STS        STSSW1
+     C                   MOVEL     SW1CMP        CMPSW1
+     C                   MOVEL     SW1BRN        BRNSW1
+     C                   MOVEL     SW1CNO        CNOSW1
+     C                   Z-ADD     SW1YAR        YARSW1
+     C                   Z-ADD     SW1CYM        CYMSW1
+     C                   Z-ADD     SW1RK1        RK1SW1
+     C                   Z-ADD     SW1QT1        QT1SW1
+     C                   Z-ADD     SW1QT2        QT2SW1
+     C                   Z-ADD     SW1TQ1        TQ1SW1
+     C                   Z-ADD     SW1TQ2        TQ2SW1
+     C                   Z-ADD     SW1SAL        SALSW1
+     C                   Z-ADD     SW1TSL        TSLSW1
+     C                   Z-ADD     SW1RK2        RK2SW1
+     C                   Z-ADD     SW1LQ1        LQ1SW1
+     C                   Z-ADD     SW1LQ2        LQ2SW1
+     C                   Z-ADD     SW1LT1        LT1SW1
+     C                   Z-ADD     SW1LT2        LT2SW1
+     C                   Z-ADD     SW1LSL        LSLSW1
+     C                   Z-ADD     SW1LTS        LTSSW1
+     C                   ENDSR
+     C**********
+     C* RNKSW2 * DISPLAY PURCHASE ORDER
+     C**********
+     C     RNKSW2        BEGSR
+     C                   Z-ADD     *ZEROS        WRKRK1            4 0
+     C                   MOVEL     WCMP          KCMP@
+     C                   MOVEL     WBRN          KBRN@
+     C                   Z-ADD     WYAR          KYAR@
+     C                   Z-ADD     WMM           KMON@
+     C                   Z-ADD     *ZEROS        KSAL@
+     C                   SETOFF                                       5170
+     C     KSW22         SETLL     RSW22                              51
+     C     *IN51         IFEQ      '1'
+     C                   UNLOCK    BIKSW253
+     C                   GOTO      ED#SW2
+     C                   ENDIF
+     C     RD#SW2        TAG
+     C                   READ      RSW22                                  70
+     C     *IN70         IFEQ      '1'
+     C                   UNLOCK    BIKSW253
+     C                   GOTO      ED#SW2
+     C                   ENDIF
+     C     CMPSW2        IFNE      KCMP@
+     C                   UNLOCK    BIKSW253
+     C                   GOTO      ED#SW2
+     C                   ENDIF
+     C     BRNSW2        IFNE      KBRN@
+     C                   UNLOCK    BIKSW253
+     C                   GOTO      ED#SW2
+     C                   ENDIF
+     C     YARSW2        IFNE      KYAR@
+     C                   UNLOCK    BIKSW253
+     C                   GOTO      ED#SW2
+     C                   ENDIF
+     C     CYMSW2        IFNE      KMON@
+     C                   UNLOCK    BIKSW253
+     C                   GOTO      ED#SW2
+     C                   ENDIF
+     C*
+     C                   EXSR      BEFSW2
+     C*
+     C                   ADD       1             WRKRK1
+     C*
+     C                   MOVEL     CMPSW2        KCMP#
+     C                   MOVEL     BRNSW2        KBRN#
+     C                   MOVEL     DTLSW2        KDTL#
+     C     YARSW2        SUB       1             KYTD#
+     C                   Z-ADD     CYMSW2        KMON#
+     C                   SETOFF                                       52
+     C     KSW2          CHAIN     RSW2                               52
+     C                   UNLOCK    BIKSW2
+     C     *IN52         IFEQ      '0'
+     C                   Z-ADD     RK1SW2        RK2WRK            4 0
+     C                   Z-ADD     QT1SW2        LQ1WRK            7 0
+     C                   Z-ADD     QT2SW2        LQ2WRK            4 0
+     C                   Z-ADD     TQ1SW2        LT1WRK            7 0
+     C                   Z-ADD     TQ2SW2        LT2WRK            4 0
+     C                   Z-ADD     SALSW2        LSLWRK            9 2
+     C                   Z-ADD     TSLSW2        LTSWRK           11 2
+     C                   ELSE
+     C                   Z-ADD     *ZEROS        RK2WRK
+     C                   Z-ADD     *ZEROS        LQ1WRK
+     C                   Z-ADD     *ZEROS        LQ2WRK
+     C                   Z-ADD     *ZEROS        LT1WRK
+     C                   Z-ADD     *ZEROS        LT2WRK
+     C                   Z-ADD     *ZEROS        LSLWRK
+     C                   Z-ADD     *ZEROS        LTSWRK
+     C                   END
+     C*
+     C                   EXSR      AFFSW2
+     C*
+     C                   Z-ADD     WRKRK1        RK1SW2
+     C                   Z-ADD     RK2WRK        RK2SW2
+     C                   Z-ADD     LQ1WRK        LQ1SW2
+     C                   Z-ADD     LQ2WRK        LQ2SW2
+     C                   Z-ADD     LT1WRK        LT1SW2
+     C                   Z-ADD     LT2WRK        LT2SW2
+     C                   Z-ADD     LSLWRK        LSLSW2
+     C                   Z-ADD     LTSWRK        LTSSW2
+     C*
+     C                   UPDATE    RSW22
+     C*
+     C                   GOTO      RD#SW2
+     C     ED#SW2        TAG
+     C                   ENDSR
+     C**********
+     C* BEFSW2 * DISPLAY PURCHASE ORDER
+     C**********
+     C     BEFSW2        BEGSR
+     C                   MOVEL     STSSW2        SW2STS            1
+     C                   MOVEL     CMPSW2        SW2CMP            2
+     C                   MOVEL     BRNSW2        SW2BRN            2
+     C                   MOVEL     DTLSW2        SW2DTL            4
+     C                   Z-ADD     YARSW2        SW2YAR            2 0
+     C                   Z-ADD     CYMSW2        SW2CYM            2 0
+     C                   Z-ADD     RK1SW2        SW2RK1            4 0
+     C                   Z-ADD     QT1SW2        SW2QT1            7 0
+     C                   Z-ADD     QT2SW2        SW2QT2            4 0
+     C                   Z-ADD     TQ1SW2        SW2TQ1            7 0
+     C                   Z-ADD     TQ2SW2        SW2TQ2            4 0
+     C                   Z-ADD     SALSW2        SW2SAL           11 2
+     C                   Z-ADD     TSLSW2        SW2TSL           11 2
+     C                   Z-ADD     RK2SW2        SW2RK2            4 0
+     C                   Z-ADD     LQ1SW2        SW2LQ1            7 0
+     C                   Z-ADD     LQ2SW2        SW2LQ2            4 0
+     C                   Z-ADD     LT1SW2        SW2LT1            7 0
+     C                   Z-ADD     LT2SW2        SW2LT2            4 0
+     C                   Z-ADD     LSLSW2        SW2LSL            9 2
+     C                   Z-ADD     LTSSW2        SW2LTS           11 2
+     C                   ENDSR
+     C**********
+     C* AFFSW2 * DISPLAY PURCHASE ORDER
+     C**********
+     C     AFFSW2        BEGSR
+     C                   MOVEL     SW2STS        STSSW2
+     C                   MOVEL     SW2CMP        CMPSW2
+     C                   MOVEL     SW2BRN        BRNSW2
+     C                   MOVEL     SW2DTL        DTLSW2
+     C                   Z-ADD     SW2YAR        YARSW2
+     C                   Z-ADD     SW2CYM        CYMSW2
+     C                   Z-ADD     SW2RK1        RK1SW2
+     C                   Z-ADD     SW2QT1        QT1SW2
+     C                   Z-ADD     SW2QT2        QT2SW2
+     C                   Z-ADD     SW2TQ1        TQ1SW2
+     C                   Z-ADD     SW2TQ2        TQ2SW2
+     C                   Z-ADD     SW2SAL        SALSW2
+     C                   Z-ADD     SW2TSL        TSLSW2
+     C                   Z-ADD     SW2RK2        RK2SW2
+     C                   Z-ADD     SW2LQ1        LQ1SW2
+     C                   Z-ADD     SW2LQ2        LQ2SW2
+     C                   Z-ADD     SW2LT1        LT1SW2
+     C                   Z-ADD     SW2LT2        LT2SW2
+     C                   Z-ADD     SW2LSL        LSLSW2
+     C                   Z-ADD     SW2LTS        LTSSW2
+     C                   ENDSR
+     C**********
+     C* RNKSW3 * DISPLAY PURCHASE ORDER
+     C**********
+     C*          RNKSW3    BEGSR
+     C*                    MOVELWCMP      KCMP@
+     C*                    MOVELWBRN      KBRN@
+     C*                    Z-ADDWYAR      KYAR@
+     C*                    Z-ADDWMM       KMON@
+     C*                    Z-ADD*ZEROS    KSAL@
+     C*                    SETOF                     5170
+     C*          KSW32     SETLLRSW32                51
+     C*          *IN51     IFEQ '1'                        <--+
+     C*                    UNLCKBIKSW353                      |
+     C*                    GOTO ED#SW3                        |
+     C*                    ENDIF                           <--+
+     C*          RD#SW3    TAG
+     C*                    READ RSW32                    70
+     C*          *IN70     IFEQ '1'                        <--+
+     C*                    UNLCKBIKSW353                      |
+     C*                    GOTO ED#SW3                        |
+     C*                    ENDIF                           <--+
+     C*          CMPSW3    IFNE KCMP@                      <--+
+     C*                    UNLCKBIKSW353                      |
+     C*                    GOTO ED#SW3                        |
+     C*                    ENDIF                           <--+
+     C*          BRNSW3    IFNE KBRN@                      <--+
+     C*                    UNLCKBIKSW353                      |
+     C*                    GOTO ED#SW3                        |
+     C*                    ENDIF                           <--+
+     C*          YARSW3    IFNE KYAR@                      <--+
+     C*                    UNLCKBIKSW353                      |
+     C*                    GOTO ED#SW3                        |
+     C*                    ENDIF                           <--+
+     C*          CYMSW3    IFNE KMON@                      <--+
+     C*                    UNLCKBIKSW353                      |
+     C*                    GOTO ED#SW3                        |
+     C*                    ENDIF                           <--+
+     C*
+     C*                    EXSR BEFSW3
+     C*
+     C*                    ADD  1         WRKRK1
+     C*
+     C*                    MOVELCMPSW3    KCMP#
+     C*                    MOVELBRNSW3    KBRN#
+     C*                    MOVELSERSW3    KSER#
+     C*          YARSW3    SUB  1         KYTD#
+     C*                    Z-ADDCYMSW3    KMON#
+     C*                    SETOF                     52
+     C*          KSW3      CHAINRSW3                 52
+     C*                    UNLCKBIKSW3
+     C*          *IN52     IFEQ '0'                        <--+
+     C*                    Z-ADDRK1SW3    RK2WRK  40          |
+     C*                    Z-ADDQT1SW3    LQ1WRK  70          |
+     C*                    Z-ADDQT2SW3    LQ2WRK  40          |
+     C*                    Z-ADDTQ1SW3    LT1WRK  70          |
+     C*                    Z-ADDTQ2SW3    LT2WRK  40          |
+     C*                    Z-ADDCSTSW3    LSLWRK  92          |
+     C*                    Z-ADDTCTSW3    LTSWRK 112          |
+     C*                    ELSE                              *+
+     C*                    Z-ADD*ZEROS    RK2WRK              |
+     C*                    Z-ADD*ZEROS    LQ1WRK              |
+     C*                    Z-ADD*ZEROS    LQ2WRK              |
+     C*                    Z-ADD*ZEROS    LT1WRK              |
+     C*                    Z-ADD*ZEROS    LT2WRK              |
+     C*                    Z-ADD*ZEROS    LSLWRK              |
+     C*                    Z-ADD*ZEROS    LTSWRK              |
+     C*                    END                             <--+
+     C*
+     C*                    EXSR AFFSW3
+     C*
+     C*                    Z-ADDWRKRK1    RK1SW3
+     C*                    Z-ADDRK2WRK    RK2SW3
+     C*                    Z-ADDLQ1WRK    LQ1SW3
+     C*                    Z-ADDLQ2WRK    LQ2SW3
+     C*                    Z-ADDLT1WRK    LT1SW3
+     C*                    Z-ADDLT2WRK    LT2SW3
+     C*                    Z-ADDLSLWRK    LSLSW3
+     C*                    Z-ADDLTSWRK    LTSSW3
+     C*
+     C*                    UPDATRSW32
+     C*
+     C*                    GOTO RD#SW3                     * GOTO READ *
+     C*          ED#SW3    TAG
+     C*                    ENDSR
+     C**********
+     C* BEFSW3 * DISPLAY PURCHASE ORDER
+     C**********
+     C*          BEFSW3    BEGSR
+     C*                    MOVELSTSSW3    SW3STS  1
+     C*                    MOVELCMPSW3    SW3CMP  2
+     C*                    MOVELBRNSW3    SW3BRN  2
+     C*                    MOVELVNOSW3    SW3VNO  5
+     C*                    MOVELITNSW3    SW3ITN 20
+     C*                    Z-ADDYARSW3    SW3YAR  20
+     C*                    Z-ADDCYMSW3    SW3CYM  20
+     C*                    Z-ADDRK1SW3    SW3RK1  40
+     C*                    Z-ADDQT1SW3    SW3QT1  70
+     C*                    Z-ADDQT2SW3    SW3QT2  40
+     C*                    Z-ADDTQ1SW3    SW3TQ1  70
+     C*                    Z-ADDTQ2SW3    SW3TQ2  40
+     C*                    Z-ADDCSTSW3    SW3CST 112
+     C*                    Z-ADDTCTSW3    SW3TCT 112
+     C*                    Z-ADDRK2SW3    SW3RK2  40
+     C*                    Z-ADDLQ1SW3    SW3LQ1  70
+     C*                    Z-ADDLQ2SW3    SW3LQ2  40
+     C*                    Z-ADDLT1SW3    SW3LT1  70
+     C*                    Z-ADDLT2SW3    SW3LT2  40
+     C*                    Z-ADDLCTSW3    SW3LCT  92
+     C*                    Z-ADDLTCSW3    SW3LTC 112
+     C*                    ENDSR
+     C**********
+     C* AFFSW3 * DISPLAY PURCHASE ORDER
+     C**********
+     C*          AFFSW3    BEGSR
+     C*                    MOVELSW3STS    STSSW3
+     C*                    MOVELSW3CMP    CMPSW3
+     C*                    MOVELSW3BRN    BRNSW3
+     C*                    MOVELSW3VNO    VNOSW3
+     C*                    MOVELSW3ITN    ITNSW3
+     C*                    Z-ADDSW3YAR    YARSW3
+     C*                    Z-ADDSW3CYM    CYMSW3
+     C*                    Z-ADDSW3RK1    RK1SW3
+     C*                    Z-ADDSW3QT1    QT1SW3
+     C*                    Z-ADDSW3QT2    QT2SW3
+     C*                    Z-ADDSW3TQ1    TQ1SW3
+     C*                    Z-ADDSW3TQ2    TQ2SW3
+     C*                    Z-ADDSW3CST    CSTSW3
+     C*                    Z-ADDSW3TCT    TCTSW3
+     C*                    Z-ADDSW3RK2    RK2SW3
+     C*                    Z-ADDSW3LQ1    LQ1SW3
+     C*                    Z-ADDSW3LQ2    LQ2SW3
+     C*                    Z-ADDSW3LT1    LT1SW3
+     C*                    Z-ADDSW3LT2    LT2SW3
+     C*                    Z-ADDSW3LCT    LCTSW3
+     C*                    Z-ADDSW3LTC    LTCSW3
+     C*                    ENDSR

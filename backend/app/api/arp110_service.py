@@ -350,6 +350,133 @@ def list_arp110_summary(
     return {"month": month_fmt, "items": items, "total": len(items)}
 
 
+def _rebuild_arp110_rankings(
+    db: Session,
+    cmp_code: str,
+    brn_code: str,
+    yy: int,
+    mm: int,
+) -> None:
+    """
+    AS/400 ARP110 (L514-1197): DELSW1-3, ADDSW1-3, RNKSW1-2.
+    Recomputes BIKSW1 (Customer Ranking), BIKSW2 (Product/Detail Group Ranking),
+    and BIKSW3 (Chassis/Serial Summary) for (cmp, brn, yy, mm) from BIKSM1.
+    """
+    brn_filter_sm1 = 'AND TRIM("BRNSM1") = :brn' if brn_code and brn_code != "ALL" else ""
+    params: Dict[str, Any] = {"cmp": cmp_code, "yar": yy, "prev_yar": yy - 1, "m": mm}
+    if brn_filter_sm1:
+        params["brn"] = brn_code
+
+    for sw_idx in (1, 2, 3):
+        brn_sw = f'AND TRIM("BRNSW{sw_idx}") = :brn' if brn_filter_sm1 else ""
+        db.execute(
+            text(f"""
+                DELETE FROM iszdta."BIKSW{sw_idx}"
+                WHERE TRIM("CMPSW{sw_idx}") = :cmp {brn_sw}
+                  AND "YARSW{sw_idx}" = :yar AND "CYMSW{sw_idx}" = :m
+            """),
+            params,
+        )
+
+    ytd_months = list(range(1, mm + 1))
+    tq1_expr = " + ".join([f'(COALESCE("Q{x:02d}SM1", 0) - COALESCE("R{x:02d}SM1", 0))' for x in ytd_months])
+    tq2_expr = " + ".join([f'(COALESCE("Q{x+12:02d}SM1", 0) - COALESCE("R{x+12:02d}SM1", 0))' for x in ytd_months])
+    tsl_expr = " + ".join([f'(COALESCE("S{x:02d}SM1", 0) - COALESCE("T{x:02d}SM1", 0))' for x in ytd_months])
+    mq1_expr = f'(COALESCE("Q{mm:02d}SM1", 0) - COALESCE("R{mm:02d}SM1", 0))'
+    mq2_expr = f'(COALESCE("Q{mm+12:02d}SM1", 0) - COALESCE("R{mm+12:02d}SM1", 0))'
+    msl_expr = f'(COALESCE("S{mm:02d}SM1", 0) - COALESCE("T{mm:02d}SM1", 0))'
+
+    # ADDSW1 + RNKSW1 -> BIKSW1 (Customer Ranking)
+    db.execute(
+        text(f"""
+            INSERT INTO iszdta."BIKSW1" (
+                "STSSW1", "CMPSW1", "BRNSW1", "CNOSW1", "YARSW1", "CYMSW1",
+                "RK1SW1", "QT1SW1", "QT2SW1", "TQ1SW1", "TQ2SW1", "SALSW1", "TSLSW1",
+                "RK2SW1", "LQ1SW1", "LQ2SW1", "LT1SW1", "LT2SW1", "LSLSW1", "LTSSW1"
+            )
+            SELECT
+                'A', sub.cmp, sub.brn, sub.cno, :yar, :m,
+                ROW_NUMBER() OVER (PARTITION BY sub.cmp, sub.brn ORDER BY sub.sal DESC, sub.tsl DESC, sub.cno ASC),
+                sub.qt1, sub.qt2, sub.tq1, sub.tq2, sub.sal, sub.tsl,
+                COALESCE(prev."RK1SW1", 0), COALESCE(prev."QT1SW1", 0), COALESCE(prev."QT2SW1", 0),
+                COALESCE(prev."TQ1SW1", 0), COALESCE(prev."TQ2SW1", 0), COALESCE(prev."SALSW1", 0), COALESCE(prev."TSLSW1", 0)
+            FROM (
+                SELECT
+                    TRIM("CMPSM1") AS cmp, TRIM("BRNSM1") AS brn, TRIM("CNOSM1") AS cno,
+                    SUM({mq1_expr}) AS qt1, SUM({mq2_expr}) AS qt2,
+                    SUM({tq1_expr}) AS tq1, SUM({tq2_expr}) AS tq2,
+                    SUM({msl_expr}) AS sal, SUM({tsl_expr}) AS tsl
+                FROM iszdta."BIKSM1"
+                WHERE TRIM("CMPSM1") = :cmp {brn_filter_sm1} AND "YARSM1" = :yar
+                GROUP BY TRIM("CMPSM1"), TRIM("BRNSM1"), TRIM("CNOSM1")
+                HAVING SUM({tsl_expr}) != 0 OR SUM({msl_expr}) != 0 OR SUM({tq1_expr}) != 0
+            ) sub
+            LEFT JOIN iszdta."BIKSW1" prev
+              ON TRIM(prev."CMPSW1") = sub.cmp AND TRIM(prev."BRNSW1") = sub.brn
+             AND TRIM(prev."CNOSW1") = sub.cno AND prev."YARSW1" = :prev_yar AND prev."CYMSW1" = :m
+        """),
+        params,
+    )
+    # ADDSW2 + RNKSW2 -> BIKSW2 (Product/Detail Group Ranking)
+    db.execute(
+        text(f"""
+            INSERT INTO iszdta."BIKSW2" (
+                "STSSW2", "CMPSW2", "BRNSW2", "DTLSW2", "YARSW2", "CYMSW2",
+                "RK1SW2", "QT1SW2", "QT2SW2", "TQ1SW2", "TQ2SW2", "SALSW2", "TSLSW2",
+                "RK2SW2", "LQ1SW2", "LQ2SW2", "LT1SW2", "LT2SW2", "LSLSW2", "LTSSW2"
+            )
+            SELECT
+                'A', sub.cmp, sub.brn, sub.dtl, :yar, :m,
+                ROW_NUMBER() OVER (PARTITION BY sub.cmp, sub.brn ORDER BY sub.sal DESC, sub.tsl DESC, sub.dtl ASC),
+                sub.qt1, sub.qt2, sub.tq1, sub.tq2, sub.sal, sub.tsl,
+                COALESCE(prev."RK1SW2", 0), COALESCE(prev."QT1SW2", 0), COALESCE(prev."QT2SW2", 0),
+                COALESCE(prev."TQ1SW2", 0), COALESCE(prev."TQ2SW2", 0), COALESCE(prev."SALSW2", 0), COALESCE(prev."TSLSW2", 0)
+            FROM (
+                SELECT
+                    TRIM("CMPSM1") AS cmp, TRIM("BRNSM1") AS brn,
+                    LEFT(COALESCE(NULLIF(TRIM("DTLSM1"), ''), TRIM("ITNSM1")), 4) AS dtl,
+                    SUM({mq1_expr}) AS qt1, SUM({mq2_expr}) AS qt2,
+                    SUM({tq1_expr}) AS tq1, SUM({tq2_expr}) AS tq2,
+                    SUM({msl_expr}) AS sal, SUM({tsl_expr}) AS tsl
+                FROM iszdta."BIKSM1"
+                WHERE TRIM("CMPSM1") = :cmp {brn_filter_sm1} AND "YARSM1" = :yar
+                GROUP BY TRIM("CMPSM1"), TRIM("BRNSM1"), LEFT(COALESCE(NULLIF(TRIM("DTLSM1"), ''), TRIM("ITNSM1")), 4)
+                HAVING SUM({tsl_expr}) != 0 OR SUM({msl_expr}) != 0 OR SUM({tq1_expr}) != 0
+            ) sub
+            LEFT JOIN iszdta."BIKSW2" prev
+              ON TRIM(prev."CMPSW2") = sub.cmp AND TRIM(prev."BRNSW2") = sub.brn
+             AND TRIM(prev."DTLSW2") = sub.dtl AND prev."YARSW2" = :prev_yar AND prev."CYMSW2" = :m
+        """),
+        params,
+    )
+
+    # ADDSW3 -> BIKSW3 (Chassis / Serial Summary; RNKSW3 commented out in ARP110.src)
+    db.execute(
+        text(f"""
+            INSERT INTO iszdta."BIKSW3" (
+                "STSSW3", "CMPSW3", "BRNSW3", "SERSW3", "YARSW3", "CYMSW3",
+                "RK1SW3", "QT1SW3", "QT2SW3", "TQ1SW3", "TQ2SW3", "SALSW3", "TSLSW3"
+            )
+            SELECT
+                'A', sub.cmp, sub.brn, sub.ser, :yar, :m,
+                0, sub.qt1, sub.qt2, sub.tq1, sub.tq2, sub.sal, sub.tsl
+            FROM (
+                SELECT
+                    TRIM("CMPSM1") AS cmp, TRIM("BRNSM1") AS brn,
+                    TRIM(COALESCE("SERSM1", '')) AS ser,
+                    SUM({mq1_expr}) AS qt1, SUM({mq2_expr}) AS qt2,
+                    SUM({tq1_expr}) AS tq1, SUM({tq2_expr}) AS tq2,
+                    SUM({msl_expr}) AS sal, SUM({tsl_expr}) AS tsl
+                FROM iszdta."BIKSM1"
+                WHERE TRIM("CMPSM1") = :cmp {brn_filter_sm1} AND "YARSM1" = :yar
+                GROUP BY TRIM("CMPSM1"), TRIM("BRNSM1"), TRIM(COALESCE("SERSM1", ''))
+                HAVING SUM({tsl_expr}) != 0 OR SUM({msl_expr}) != 0 OR SUM({tq1_expr}) != 0
+            ) sub
+        """),
+        params,
+    )
+
+
 def execute_arp110_batch(
     db: Session,
     company_code: str = "99",
@@ -606,6 +733,9 @@ def execute_arp110_batch(
         )
         processed_cnt += 1
 
+    # 5. Rebuild BIKSW1, BIKSW2, BIKSW3 rankings/summaries (ARP110 DELSW1-3, ADDSW1-3, RNKSW1-2)
+    _rebuild_arp110_rankings(db, cmp_code, brn_code, yy, mm)
+
     db.commit()
     return {
         "success": True,
@@ -680,6 +810,15 @@ def reset_arp110_batch(
         text(f'DELETE FROM iszdta."BIKSM3" WHERE TRIM("CMPSM3") = :cmp {brn_sm3} AND "IDTSM3" BETWEEN :min_dt AND :max_dt'),
         params,
     )
+    sw_params: Dict[str, Any] = {"cmp": cmp_code, "yar": yy, "m": mm}
+    if brn_st3:
+        sw_params["brn"] = brn_code
+    for sw_idx in (1, 2, 3):
+        brn_sw = f'AND TRIM("BRNSW{sw_idx}") = :brn' if brn_st3 else ""
+        db.execute(
+            text(f'DELETE FROM iszdta."BIKSW{sw_idx}" WHERE TRIM("CMPSW{sw_idx}") = :cmp {brn_sw} AND "YARSW{sw_idx}" = :yar AND "CYMSW{sw_idx}" = :m'),
+            sw_params,
+        )
     db.commit()
 
     return {
