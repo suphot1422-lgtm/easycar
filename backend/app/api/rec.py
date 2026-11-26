@@ -928,6 +928,10 @@ def get_doc_type_label(doc_code: Optional[str]) -> str:
         return "รับของแถม"
     elif c == "614":
         return "รับสินค้าอื่นๆ"
+    elif c == "231":
+        return "เพิ่มหนี้ราคา"
+    elif c == "232":
+        return "เพิ่มหนี้เจ้าหนี้"
     elif c == "251":
         return "ลดหนี้ราคา"
     elif c == "252":
@@ -982,6 +986,8 @@ def get_paq110_lookups(db: Session = Depends(get_db)):
         {"code": "612", "name": "เอกสารการรับสินค้า (สั่งผลิต)"},
         {"code": "613", "name": "เอกสารใบรับของแถม"},
         {"code": "614", "name": "เอกสารใบรับสินค้าอื่นๆ"},
+        {"code": "231", "name": "เพิ่มหนี้-ปรับราคาซื้อ"},
+        {"code": "232", "name": "เพิ่มหนี้-เจ้าหนี้การค้า"},
         {"code": "251", "name": "ลดหนี้-ปรับราคาซื้อ"},
         {"code": "252", "name": "ลดหนี้-เจ้าหนี้การค้า"},
         {"code": "253", "name": "ลดหนี้-ส่งคืนสินค้าผู้ขาย"},
@@ -1352,47 +1358,48 @@ def get_paq110_inquiry(
         """)
         rows = db.execute(sql, p_f3).mappings().fetchall()
         items = []
-        total_qty1 = 0
-        total_qty2 = 0
-        total_cost_amount = 0.0
-        total_net_amount = 0.0
+        total_qty1 = total_qty2 = total_rec_qty1 = total_rec_qty2 = total_ret_qty1 = total_ret_qty2 = 0
+        total_cost_amount = total_net_amount = total_rec_cost = total_ret_cost = 0.0
 
         for r in rows:
             d = dict(r)
-            dcd = d["doc_code"]
-            sign = -1 if dcd in ("251", "253", "254") else 1
-            cvt = int(d["conv_qty"] or 1)
-            if cvt <= 0:
-                cvt = 1
-            rq1 = int(d["raw_qty1"] or 0)
-            rq2 = int(d["raw_qty2"] or 0)
-            tot_q = rq1 * cvt + rq2
-            q1 = (tot_q // cvt) * sign
-            q2 = (tot_q % cvt) * sign
-            cost_amt = float(d["raw_cost_amount"] or 0.0) * sign
-            net_amt = float(d["raw_total_amount"] or 0.0) * sign
+            dcd = (d["doc_code"] or "").strip()
+            is_return = dcd in ("251", "252", "253", "254")
+            sign = -1 if is_return else 1
+            cvt = max(1, int(d["conv_qty"] or 1))
+            tot_q = int(d["raw_qty1"] or 0) * cvt + int(d["raw_qty2"] or 0)
+            abs_q1, abs_q2 = tot_q // cvt, tot_q % cvt
+            abs_cost = round(float(d["raw_cost_amount"] or 0.0), 2)
+            abs_tot = round(float(d["raw_total_amount"] or 0.0), 2)
+            rec_q1, rec_q2, rec_c = (0, 0, 0.0) if is_return else (abs_q1, abs_q2, abs_cost)
+            ret_q1, ret_q2, ret_c = (abs_q1, abs_q2, abs_cost) if is_return else (0, 0, 0.0)
+            net_c = round(-abs_cost if is_return else abs_cost, 2)
 
             d["doc_date_formatted"] = format_as400_date(d.get("doc_date"))
             d["doc_no_formatted"] = str(d.get("doc_no") or "").zfill(6)
             d["doc_type_label"] = get_doc_type_label(dcd)
-            d["qty1"] = q1
-            d["qty2"] = q2
-            d["cost_amount"] = round(cost_amt, 2)
-            d["total_amount"] = round(net_amt, 2)
+            d["is_return"] = is_return
+            d["rec_qty1"], d["rec_qty2"], d["rec_cost"] = rec_q1, rec_q2, rec_c
+            d["ret_qty1"], d["ret_qty2"], d["ret_cost"] = ret_q1, ret_q2, ret_c
+            d["net_cost"] = net_c
+            d["qty1"], d["qty2"] = abs_q1 * sign, abs_q2 * sign
+            d["cost_amount"], d["total_amount"] = net_c, round(abs_tot * sign, 2)
 
-            total_qty1 += q1
-            total_qty2 += q2
-            total_cost_amount += cost_amt
-            total_net_amount += net_amt
+            total_rec_qty1 += rec_q1; total_rec_qty2 += rec_q2; total_rec_cost += rec_c
+            total_ret_qty1 += ret_q1; total_ret_qty2 += ret_q2; total_ret_cost += ret_c
+            total_qty1 += abs_q1 * sign; total_qty2 += abs_q2 * sign
+            total_cost_amount += net_c; total_net_amount += abs_tot * sign
             items.append(d)
 
         return {
-            "tab": "F3",
-            "total": len(items),
-            "total_qty1": total_qty1,
-            "total_qty2": total_qty2,
-            "total_cost_amount": round(total_cost_amount, 2),
-            "total_amount": round(total_net_amount, 2),
+            "tab": "F3", "total": len(items),
+            "total_qty1": total_qty1, "total_qty2": total_qty2,
+            "total_cost_amount": round(total_cost_amount, 2), "total_amount": round(total_net_amount, 2),
+            "total_rec_qty1": total_rec_qty1, "total_rec_qty2": total_rec_qty2,
+            "total_rec_cost": round(total_rec_cost, 2),
+            "total_ret_qty1": total_ret_qty1, "total_ret_qty2": total_ret_qty2,
+            "total_ret_cost": round(total_ret_cost, 2),
+            "total_net_cost": round(total_rec_cost - total_ret_cost, 2),
             "items": items,
         }
 
@@ -1434,36 +1441,43 @@ def get_paq110_inquiry(
         """)
         rows = db.execute(sql, p_f4).mappings().fetchall()
         items = []
-        total_qty1 = 0
-        total_qty2 = 0
-        total_cost_amount = 0.0
+        total_qty1 = total_qty2 = total_rec_qty1 = total_rec_qty2 = total_ret_qty1 = total_ret_qty2 = 0
+        total_cost_amount = total_rec_cost = total_ret_cost = 0.0
         for r in rows:
             d = dict(r)
-            dcd = d["doc_code"]
-            sign = -1 if dcd in ("251", "253", "254") else 1
-            q1 = int(d["raw_qty1"] or 0) * sign
-            q2 = int(d["raw_qty2"] or 0) * sign
-            cost_amt = float(d["raw_cost_amount"] or 0.0) * sign
+            dcd = (d["doc_code"] or "").strip()
+            is_return = dcd in ("251", "252", "253", "254")
+            sign = -1 if is_return else 1
+            abs_q1, abs_q2 = int(d["raw_qty1"] or 0), int(d["raw_qty2"] or 0)
+            abs_cost = round(float(d["raw_cost_amount"] or 0.0), 2)
+            rec_q1, rec_q2, rec_c = (0, 0, 0.0) if is_return else (abs_q1, abs_q2, abs_cost)
+            ret_q1, ret_q2, ret_c = (abs_q1, abs_q2, abs_cost) if is_return else (0, 0, 0.0)
+            net_c = round(-abs_cost if is_return else abs_cost, 2)
 
             d["doc_date_formatted"] = format_as400_date(d.get("doc_date"))
             d["doc_no_formatted"] = str(d.get("doc_no") or "").zfill(6)
             d["doc_type_label"] = get_doc_type_label(dcd)
-            d["qty1"] = q1
-            d["qty2"] = q2
-            d["cost_amount"] = round(cost_amt, 2)
+            d["is_return"] = is_return
+            d["rec_qty1"], d["rec_qty2"], d["rec_cost"] = rec_q1, rec_q2, rec_c
+            d["ret_qty1"], d["ret_qty2"], d["ret_cost"] = ret_q1, ret_q2, ret_c
+            d["net_cost"] = net_c
+            d["qty1"], d["qty2"], d["cost_amount"] = abs_q1 * sign, abs_q2 * sign, net_c
             d["receipt_amount"] = round(float(d["raw_total_amount"] or 0.0) * sign, 2)
 
-            total_qty1 += q1
-            total_qty2 += q2
-            total_cost_amount += cost_amt
+            total_rec_qty1 += rec_q1; total_rec_qty2 += rec_q2; total_rec_cost += rec_c
+            total_ret_qty1 += ret_q1; total_ret_qty2 += ret_q2; total_ret_cost += ret_c
+            total_qty1 += abs_q1 * sign; total_qty2 += abs_q2 * sign; total_cost_amount += net_c
             items.append(d)
 
         return {
-            "tab": "F4",
-            "total": len(items),
-            "total_qty1": total_qty1,
-            "total_qty2": total_qty2,
+            "tab": "F4", "total": len(items),
+            "total_qty1": total_qty1, "total_qty2": total_qty2,
             "total_cost_amount": round(total_cost_amount, 2),
+            "total_rec_qty1": total_rec_qty1, "total_rec_qty2": total_rec_qty2,
+            "total_rec_cost": round(total_rec_cost, 2),
+            "total_ret_qty1": total_ret_qty1, "total_ret_qty2": total_ret_qty2,
+            "total_ret_cost": round(total_ret_cost, 2),
+            "total_net_cost": round(total_rec_cost - total_ret_cost, 2),
             "items": items,
         }
 
