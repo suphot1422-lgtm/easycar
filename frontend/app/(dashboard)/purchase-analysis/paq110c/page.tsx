@@ -44,6 +44,7 @@ import { AS400DatePicker, parseAS400Date } from "@/components/ui/as400-date-pick
 import { formatCurrency, cn } from "@/lib/utils"
 import { exportReportToExcel } from "@/lib/report-exporter"
 import { Paq110SummaryTable } from "./Paq110SummaryTable"
+import { Paq110ReceiptColGroup, Paq110ReceiptHeader } from "./Paq110ReceiptHeader"
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || "https://opensoft.aimar.cloud"
 const PAGE_SIZE = 10
@@ -2454,38 +2455,8 @@ export default function PAQ110CPage() {
                 {/* ═════════════════ F3 & F4: Received By Date / By Engine & Date (SFL03 / SFL04) ═════════════════ */}
                 {(activeTab === "F3" || activeTab === "F4") && (
                   <Table containerClassName="overflow-visible" className="w-full table-fixed">
-                    <TableHeader className="sticky top-0 z-10 bg-slate-100 dark:bg-slate-800 border-b border-slate-300 dark:border-slate-700 shadow-sm">
-                      <TableRow className="h-9 text-[10.5px] leading-tight text-slate-700 dark:text-slate-300 font-semibold divide-x divide-slate-200 dark:divide-slate-700">
-                        <TableHead className="py-1 px-1 w-[26px] text-center">#</TableHead>
-                        {activeTab === "F4" ? (
-                          <>
-                            <TableHead className="py-1 px-1.5 w-[124px]">เลขคัสซี / ตัวถัง</TableHead>
-                            <TableHead className="py-1 px-1 w-[62px] text-center">วันที่รับ</TableHead>
-                            <TableHead className="py-1 px-1 w-[72px] text-center">ประเภทการรับ</TableHead>
-                            <TableHead className="py-1 px-1 w-[54px] text-center">เลขที่ใบรับ</TableHead>
-                            <TableHead className="py-1 px-1 w-[52px] text-center">รหัสเจ้าหนี้</TableHead>
-                            <TableHead className="py-1 px-1.5 w-auto">รหัสสินค้า - ชื่อสินค้า</TableHead>
-                          </>
-                        ) : (
-                          <>
-                            <TableHead className="py-1 px-1 w-[52px] text-center">รหัสเจ้าหนี้</TableHead>
-                            <TableHead className="py-1 px-1.5 w-auto">รหัสสินค้า - ชื่อสินค้า</TableHead>
-                            <TableHead className="py-1 px-1 w-[62px] text-center">วันที่รับ</TableHead>
-                            <TableHead className="py-1 px-1 w-[72px] text-center">ประเภทการรับ</TableHead>
-                            <TableHead className="py-1 px-1 w-[54px] text-center">เลขที่ใบรับ</TableHead>
-                            <TableHead className="py-1 px-1.5 w-[124px]">เลขคัสซี / ตัวถัง</TableHead>
-                          </>
-                        )}
-                        <TableHead className="py-1 px-1 w-[34px] text-center">สี</TableHead>
-                        <TableHead className="py-0.5 px-1 w-[48px] text-right bg-blue-50/50 dark:bg-blue-950/20">จำนวนรับ<br />#1</TableHead>
-                        <TableHead className="py-0.5 px-1 w-[44px] text-right bg-blue-50/50 dark:bg-blue-950/20">จำนวนรับ<br />#2</TableHead>
-                        <TableHead className="py-1 px-1 w-[100px] text-right bg-blue-50/50 dark:bg-blue-950/20">มูลค่าต้นทุน</TableHead>
-                        <TableHead className="py-0.5 px-1 w-[48px] text-right bg-rose-50/60 dark:bg-rose-950/25 text-rose-800 dark:text-rose-300">จำนวนคืน<br />#1</TableHead>
-                        <TableHead className="py-0.5 px-1 w-[44px] text-right bg-rose-50/60 dark:bg-rose-950/25 text-rose-800 dark:text-rose-300">จำนวนคืน<br />#2</TableHead>
-                        <TableHead className="py-1 px-1 w-[98px] text-right bg-rose-50/60 dark:bg-rose-950/25 text-rose-800 dark:text-rose-300">มูลค่าการคืน</TableHead>
-                        <TableHead className="py-1 px-1 w-[102px] text-right bg-emerald-50/60 dark:bg-emerald-950/25 text-emerald-900 dark:text-emerald-300">สุทธิ</TableHead>
-                      </TableRow>
-                    </TableHeader>
+                    <Paq110ReceiptColGroup activeTab={activeTab} />
+                    <Paq110ReceiptHeader activeTab={activeTab} />
                     <TableBody className="text-xs divide-y divide-slate-200 dark:divide-slate-800">
                       {loading ? (
                         <TableRow>
