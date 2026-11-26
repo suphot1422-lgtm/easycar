@@ -100,7 +100,7 @@ export function Paq110SummaryTable({
       </colgroup>
       <TableHeader className="sticky top-0 z-10 bg-slate-100 dark:bg-slate-800 border-b border-slate-300 shadow-sm">
         <TableRow className="text-slate-700 dark:text-slate-200 font-bold bg-slate-200/70 dark:bg-slate-800 border-b border-slate-300/80 dark:border-slate-700">
-          <TableHead rowSpan={4} className={cn(headCls, "text-left align-middle bg-slate-200/70 dark:bg-slate-800")}>เดือน</TableHead>
+          <TableHead rowSpan={4} className={cn(headCls, "align-middle bg-slate-200/70 dark:bg-slate-800")}>เดือน</TableHead>
           <TableHead colSpan={7} className={cn(headCls, "bg-blue-100/80 dark:bg-blue-950/60 text-blue-900 dark:text-blue-200 border-l-2 border-slate-300 dark:border-slate-600")}>
             ปีปัจจุบัน {summaryMeta.current_year || "2026"}
           </TableHead>

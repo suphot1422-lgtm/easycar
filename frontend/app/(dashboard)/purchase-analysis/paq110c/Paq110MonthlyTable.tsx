@@ -62,23 +62,23 @@ export function Paq110MonthlyTable({
         <TableRow className="bg-slate-200/70 dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-bold border-b border-slate-300/80 dark:border-slate-700">
           <TableHead rowSpan={3} className={cn(headCls, "w-10 align-middle")}>#</TableHead>
           {activeTab === "F5" && (
-            <TableHead rowSpan={3} className={cn(headCls, "text-left align-middle border-l border-slate-300 dark:border-slate-700 w-48")}>
+            <TableHead rowSpan={3} className={cn(headCls, "align-middle border-l border-slate-300 dark:border-slate-700 w-48")}>
               เจ้าหนี้การค้า
             </TableHead>
           )}
           {activeTab === "F7" && (
-            <TableHead rowSpan={3} className={cn(headCls, "text-left align-middle border-l border-slate-300 dark:border-slate-700 w-44")}>
+            <TableHead rowSpan={3} className={cn(headCls, "align-middle border-l border-slate-300 dark:border-slate-700 w-44")}>
               เลขคัสซี / ตัวถัง
             </TableHead>
           )}
-          <TableHead rowSpan={3} className={cn(headCls, "text-left align-middle border-l border-slate-300 dark:border-slate-700 w-24")}>
+          <TableHead rowSpan={3} className={cn(headCls, "align-middle border-l border-slate-300 dark:border-slate-700 w-24")}>
             รหัสสินค้า
           </TableHead>
-          <TableHead rowSpan={3} className={cn(headCls, "text-left align-middle border-l border-slate-300 dark:border-slate-700 min-w-[180px]")}>
+          <TableHead rowSpan={3} className={cn(headCls, "align-middle border-l border-slate-300 dark:border-slate-700 min-w-[180px]")}>
             รายละเอียดสินค้า
           </TableHead>
           {activeTab === "F6" && (
-            <TableHead rowSpan={3} className={cn(headCls, "text-left align-middle border-l border-slate-300 dark:border-slate-700 w-48")}>
+            <TableHead rowSpan={3} className={cn(headCls, "align-middle border-l border-slate-300 dark:border-slate-700 w-48")}>
               เจ้าหนี้การค้า
             </TableHead>
           )}
@@ -88,7 +88,7 @@ export function Paq110MonthlyTable({
           <TableHead colSpan={3} className={cn(headCls, "bg-rose-50/80 dark:bg-rose-950/30 text-rose-800 dark:text-rose-300 border-l-2 border-slate-300 dark:border-slate-600")}>
             คืนสินค้า
           </TableHead>
-          <TableHead rowSpan={3} className={cn(headCls, "text-right align-middle bg-emerald-50/80 dark:bg-emerald-950/30 text-emerald-900 dark:text-emerald-200 border-l-2 border-slate-300 dark:border-slate-600 w-32")}>
+          <TableHead rowSpan={3} className={cn(headCls, "align-middle bg-emerald-50/80 dark:bg-emerald-950/30 text-emerald-900 dark:text-emerald-200 border-l-2 border-slate-300 dark:border-slate-600 w-32")}>
             สุทธิ
           </TableHead>
         </TableRow>

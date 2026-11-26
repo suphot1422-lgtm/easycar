@@ -63,21 +63,21 @@ export function Paq110ReceiptHeader({ activeTab }: Paq110ReceiptHeaderProps) {
         </TableHead>
         {activeTab === "F4" ? (
           <>
-            <TableHead rowSpan={3} className={cn(metaCls, "text-left px-1.5")}>เลขคัสซี / ตัวถัง</TableHead>
+            <TableHead rowSpan={3} className={cn(metaCls, "px-1.5")}>เลขคัสซี / ตัวถัง</TableHead>
             <TableHead rowSpan={3} className={metaCls}>วันที่รับ</TableHead>
             <TableHead rowSpan={3} className={metaCls}>ประเภทการรับ</TableHead>
             <TableHead rowSpan={3} className={metaCls}>เลขที่ใบรับ</TableHead>
             <TableHead rowSpan={3} className={metaCls}>รหัสเจ้าหนี้</TableHead>
-            <TableHead rowSpan={3} className={cn(metaCls, "text-left px-1.5")}>รหัสสินค้า - ชื่อสินค้า</TableHead>
+            <TableHead rowSpan={3} className={cn(metaCls, "px-1.5")}>รหัสสินค้า - ชื่อสินค้า</TableHead>
           </>
         ) : (
           <>
             <TableHead rowSpan={3} className={metaCls}>รหัสเจ้าหนี้</TableHead>
-            <TableHead rowSpan={3} className={cn(metaCls, "text-left px-1.5")}>รหัสสินค้า - ชื่อสินค้า</TableHead>
+            <TableHead rowSpan={3} className={cn(metaCls, "px-1.5")}>รหัสสินค้า - ชื่อสินค้า</TableHead>
             <TableHead rowSpan={3} className={metaCls}>วันที่รับ</TableHead>
             <TableHead rowSpan={3} className={metaCls}>ประเภทการรับ</TableHead>
             <TableHead rowSpan={3} className={metaCls}>เลขที่ใบรับ</TableHead>
-            <TableHead rowSpan={3} className={cn(metaCls, "text-left px-1.5")}>เลขคัสซี / ตัวถัง</TableHead>
+            <TableHead rowSpan={3} className={cn(metaCls, "px-1.5")}>เลขคัสซี / ตัวถัง</TableHead>
           </>
         )}
         <TableHead rowSpan={3} className={metaCls}>สี</TableHead>

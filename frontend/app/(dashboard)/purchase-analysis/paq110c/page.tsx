@@ -2718,24 +2718,24 @@ export default function PAQ110CPage() {
                     <TableHeader className="sticky top-0 z-10 bg-slate-100 dark:bg-slate-800 border-b border-slate-300 shadow-sm">
                       <TableRow className="h-8 text-[11px] text-slate-700 font-semibold uppercase divide-x divide-slate-200">
                         <TableHead className="py-1 px-2 w-16 text-center">อันดับ</TableHead>
-                        <TableHead className="py-1 px-2.5 w-36">
+                        <TableHead className="py-1 px-2.5 w-36 text-center">
                           {activeTab === "F10" ? "รหัสเจ้าหนี้" : activeTab === "F11" ? "รหัสสินค้า" : "เลขคัสซี / ตัวถัง"}
                         </TableHead>
-                        <TableHead className="py-1 px-2.5 min-w-[220px]">
+                        <TableHead className="py-1 px-2.5 min-w-[220px] text-center">
                           {activeTab === "F10" ? "ชื่อเจ้าหนี้การค้า" : activeTab === "F11" ? "ชื่อสินค้า" : "รุ่นสินค้า / ผู้ขาย"}
                         </TableHead>
                         {activeTab === "F11" && <TableHead className="py-1 px-2 w-16 text-center">สี</TableHead>}
-                        <TableHead className="py-1 px-2 w-20 text-right">จำนวนรับ</TableHead>
-                        <TableHead className="py-1 px-2.5 w-36 text-right bg-blue-50/60">
+                        <TableHead className="py-1 px-2 w-20 text-center">จำนวนรับ</TableHead>
+                        <TableHead className="py-1 px-2.5 w-36 text-center bg-blue-50/60">
                           ยอดเดือนนี้ ({criteriaMonthYear})
                         </TableHead>
-                        <TableHead className="py-1 px-2.5 w-36 text-right bg-emerald-50/60">
+                        <TableHead className="py-1 px-2.5 w-36 text-center bg-emerald-50/60">
                           ยอดสะสม YTD (ปีนี้)
                         </TableHead>
                         {activeTab !== "F11" && (
                           <>
                             <TableHead className="py-1 px-2 w-16 text-center bg-amber-50/50">อันดับปีก่อน</TableHead>
-                            <TableHead className="py-1 px-2.5 w-32 text-right bg-amber-50/50">สะสม YTD (ปีก่อน)</TableHead>
+                            <TableHead className="py-1 px-2.5 w-32 text-center bg-amber-50/50">สะสม YTD (ปีก่อน)</TableHead>
                           </>
                         )}
                       </TableRow>
@@ -2901,16 +2901,16 @@ export default function PAQ110CPage() {
                     <TableHeader className="sticky top-0 z-10 bg-slate-100 border-b border-slate-300 shadow-sm">
                       <TableRow className="h-8 text-[11px] text-slate-700 font-semibold uppercase divide-x divide-slate-200">
                         <TableHead className="py-1 px-2 w-12 text-center">#</TableHead>
-                        <TableHead className="py-1 px-2.5 w-44">เลขคัสซี / ตัวถัง</TableHead>
+                        <TableHead className="py-1 px-2.5 w-44 text-center">เลขคัสซี / ตัวถัง</TableHead>
                         <TableHead className="py-1 px-2 w-20 text-center">งวดเดือน</TableHead>
-                        <TableHead className="py-1 px-2.5 w-28">รหัสสินค้า</TableHead>
-                        <TableHead className="py-1 px-2.5 min-w-[180px]">ชื่อสินค้า</TableHead>
+                        <TableHead className="py-1 px-2.5 w-28 text-center">รหัสสินค้า</TableHead>
+                        <TableHead className="py-1 px-2.5 min-w-[180px] text-center">ชื่อสินค้า</TableHead>
                         <TableHead className="py-1 px-2 w-14 text-center">หมวด</TableHead>
                         <TableHead className="py-1 px-2 w-24 text-center">สี (Color)</TableHead>
-                        <TableHead className="py-1 px-2.5 w-28">หมายเลขเครื่อง</TableHead>
-                        <TableHead className="py-1 px-2 w-20 text-right">จำนวน #1</TableHead>
-                        <TableHead className="py-1 px-2 w-20 text-right">จำนวน #2</TableHead>
-                        <TableHead className="py-1 px-2.5 w-36 text-right">มูลค่าสุทธิ (บาท)</TableHead>
+                        <TableHead className="py-1 px-2.5 w-28 text-center">หมายเลขเครื่อง</TableHead>
+                        <TableHead className="py-1 px-2 w-20 text-center">จำนวน #1</TableHead>
+                        <TableHead className="py-1 px-2 w-20 text-center">จำนวน #2</TableHead>
+                        <TableHead className="py-1 px-2.5 w-36 text-center">มูลค่าสุทธิ (บาท)</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody className="text-xs divide-y divide-slate-200">
