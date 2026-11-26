@@ -1054,11 +1054,7 @@ export default function PAQ110CPage() {
         handleSelectRibbonTab("F11")
       } else if (e.key === "F12") {
         e.preventDefault()
-        if (previousTab) {
-          handleBackToPreviousTab()
-        } else {
-          router.push("/purchase-analysis")
-        }
+        router.push("/purchase-analysis")
       }
     }
     window.addEventListener("keydown", handleKeyDown)
@@ -1856,23 +1852,12 @@ export default function PAQ110CPage() {
               </button>
               <button
                 type="button"
-                onClick={() => {
-                  if (previousTab) {
-                    handleBackToPreviousTab()
-                  } else {
-                    router.push("/purchase-analysis")
-                  }
-                }}
-                className={cn(
-                  "h-7 px-2.5 rounded text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer",
-                  previousTab
-                    ? "bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300"
-                    : "border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 text-slate-700 dark:text-slate-200"
-                )}
-                title={previousTab ? `กลับหน้า ${previousTab}` : "ออกสู่เมนูหลัก (F12)"}
+                onClick={() => router.push("/purchase-analysis")}
+                className="h-7 px-2.5 rounded text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 text-slate-700 dark:text-slate-200"
+                title="ออกสู่เมนูหลัก (F12)"
               >
                 <ArrowLeft className="w-3.5 h-3.5" />
-                <span>{previousTab ? `ย้อนกลับ ${previousTab} (F12)` : "ออก (F12)"}</span>
+                <span>ออก (F12)</span>
               </button>
             </div>
           </div>
