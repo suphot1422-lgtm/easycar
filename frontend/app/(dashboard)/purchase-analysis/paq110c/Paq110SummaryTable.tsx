@@ -16,7 +16,7 @@ interface Paq110SummaryTableProps {
   activeTab: "F8" | "F9"
   items: any[]
   summaryMeta: Record<string, any>
-  onDrillDownMonth: (monthNo: string, targetTab: "F10" | "F11") => void
+  onDrillDownMonth: (monthNo: string, targetTab: "F5" | "F6") => void
 }
 
 const fmtQty = (v: any) => Number(v || 0).toLocaleString()
@@ -27,7 +27,7 @@ export function Paq110SummaryTable({
   summaryMeta,
   onDrillDownMonth,
 }: Paq110SummaryTableProps) {
-  const targetRankTab = activeTab === "F8" ? "F10" : "F11"
+  const targetDrillTab: "F5" | "F6" = activeTab === "F8" ? "F5" : "F6"
   const cellCls = "px-1 py-1 text-[10px] xl:text-[11px] leading-tight tabular-nums whitespace-nowrap text-right"
   const headCls = "h-auto px-1 py-0.5 text-[10px] xl:text-[11px] leading-tight text-center font-semibold whitespace-nowrap"
 
@@ -119,12 +119,12 @@ export function Paq110SummaryTable({
             (mRow.last_recv_cost || 0) !== 0 || (mRow.last_ret_cost || 0) !== 0 || (mRow.last_net_cost || 0) !== 0
           const targetDesc =
             activeTab === "F8"
-              ? `คลิกเพื่อดูการจัดอันดับเจ้าหนี้งวดเดือน ${mRow.month_name} (F10)`
-              : `คลิกเพื่อดูการจัดอันดับสินค้างวดเดือน ${mRow.month_name} (F11)`
+              ? `คลิกเพื่อดูรายการรับตามเจ้าหนี้งวดเดือน ${mRow.month_name} (F5)`
+              : `คลิกเพื่อดูรายการรับตามรหัสสินค้างวดเดือน ${mRow.month_name} (F6)`
           return (
             <TableRow
               key={mRow.month_no || idx}
-              onClick={() => onDrillDownMonth(mRow.month_no, targetRankTab)}
+              onClick={() => onDrillDownMonth(mRow.month_no, targetDrillTab)}
               className={cn(
                 "h-7 divide-x divide-slate-200 dark:divide-slate-700 font-mono transition-colors cursor-pointer hover:bg-blue-50/80 dark:hover:bg-slate-800/80",
                 hasValue ? "bg-rose-50/50 dark:bg-rose-950/20 font-semibold" : "bg-white dark:bg-slate-900 text-slate-500"
@@ -136,7 +136,7 @@ export function Paq110SummaryTable({
                   type="button"
                   onClick={(e) => {
                     e.stopPropagation()
-                    onDrillDownMonth(mRow.month_no, targetRankTab)
+                    onDrillDownMonth(mRow.month_no, targetDrillTab)
                   }}
                   className="font-bold text-blue-700 dark:text-blue-400 hover:underline cursor-pointer text-left truncate block w-full"
                   title={targetDesc}

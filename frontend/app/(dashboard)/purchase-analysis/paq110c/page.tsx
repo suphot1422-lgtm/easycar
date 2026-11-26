@@ -641,7 +641,7 @@ export default function PAQ110CPage() {
     }
     const targetMY = `${mm}/${yy}`
     const { dateFrom: drillDateFrom, dateTo: drillDateTo } = computeDateRangeForMonthYear(mm, yy)
-    const targetTab: FKeyType = explicitTargetTab || (activeTab === "F9" ? "F11" : "F10")
+    const targetTab: FKeyType = explicitTargetTab || (activeTab === "F9" ? "F6" : "F5")
     pushCurrentSnapshot()
     setCriteriaMonthYear(targetMY)
     setFilterDateFrom(drillDateFrom)
