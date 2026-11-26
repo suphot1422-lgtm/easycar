@@ -117,6 +117,7 @@ def fetch_saq110_f13_product_cost(
 
     sm1_rows = db.execute(text(f"""
         SELECT
+            TRIM(COALESCE(m."SERSM1", '')) AS serial_no,
             TRIM(COALESCE(m."ITNSM1", '')) AS product_code,
             TRIM(COALESCE(NULLIF(TRIM(p."TN1PM1"), ''), p."EN1PM1", m."ITNSM1", '')) AS product_name,
             TRIM(COALESCE(p."UT1PM1", '')) AS unit1,
@@ -128,7 +129,8 @@ def fetch_saq110_f13_product_cost(
         FROM iszdta."BIKSM1" m
         LEFT JOIN iszdta."BIKPM1" p ON TRIM(m."ITNSM1") = TRIM(p."ITNPM1")
         WHERE {" AND ".join(conds)}
-        GROUP BY TRIM(COALESCE(m."ITNSM1", '')), TRIM(COALESCE(NULLIF(TRIM(p."TN1PM1"), ''), p."EN1PM1", m."ITNSM1", '')),
+        GROUP BY TRIM(COALESCE(m."SERSM1", '')), TRIM(COALESCE(m."ITNSM1", '')),
+                 TRIM(COALESCE(NULLIF(TRIM(p."TN1PM1"), ''), p."EN1PM1", m."ITNSM1", '')),
                  TRIM(COALESCE(p."UT1PM1", '')), COALESCE(p."UC1PM1", 0), COALESCE(p."UC2PM1", 0)
         HAVING COALESCE(SUM(m."{q1_col}"), 0) != 0 OR COALESCE(SUM(m."{q2_col}"), 0) != 0 OR COALESCE(SUM(m."{s_col}"), 0) != 0
     """), p).mappings().fetchall()
@@ -136,30 +138,27 @@ def fetch_saq110_f13_product_cost(
     mp1_conds = ['mp."YARMP1" = :yy']
     mp1_p: Dict[str, Any] = {"yy": yy}
     _apply_common_filters(mp1_conds, mp1_p, 'mp."CMPMP1"', 'mp."BRNMP1"', company_code, branch_code)
-    if frame_no and frame_no.strip():
-        mp1_conds.append('TRIM(COALESCE(mp."SERMP1", \'\')) ILIKE :ser')
-        mp1_p["ser"] = f"%{frame_no.strip()}%"
     annual_cost_expr = " + ".join(f'COALESCE(mp."C{i:02d}MP1", 0)' for i in range(1, 13))
     mp1_rows = db.execute(text(f"""
-        SELECT TRIM(COALESCE(mp."ITNMP1", '')) AS product_code,
+        SELECT TRIM(COALESCE(mp."SERMP1", '')) AS serial_no, TRIM(COALESCE(mp."ITNMP1", '')) AS product_code,
                COALESCE(SUM(mp."{c_col}"), 0) AS m_cost, COALESCE(SUM({annual_cost_expr}), 0) AS y_cost
         FROM iszdta."BIKMP1" mp
         WHERE {" AND ".join(mp1_conds)}
-        GROUP BY TRIM(COALESCE(mp."ITNMP1", ''))
+        GROUP BY TRIM(COALESCE(mp."SERMP1", '')), TRIM(COALESCE(mp."ITNMP1", ''))
     """), mp1_p).mappings().fetchall()
-    mp1_map = {r["product_code"]: (float(r["m_cost"] or 0), float(r["y_cost"] or 0)) for r in mp1_rows}
+    mp1_map = {(r["serial_no"], r["product_code"]): (float(r["m_cost"] or 0), float(r["y_cost"] or 0)) for r in mp1_rows}
 
     sm3_conds = ['"YARSM3" = :yy', "COALESCE(NULLIF(TRIM(\"STSSM3\"), ''), 'A') = 'A'"]
     sm3_p: Dict[str, Any] = {"yy": yy}
     _apply_common_filters(sm3_conds, sm3_p, '"CMPSM3"', '"BRNSM3"', company_code, branch_code)
     sm3_rows = db.execute(text(f"""
-        SELECT TRIM(COALESCE("PRDSM3", '')) AS product_code,
+        SELECT TRIM(COALESCE("SERSM3", '')) AS serial_no, TRIM(COALESCE("PRDSM3", '')) AS product_code,
                COALESCE(SUM(COALESCE("UC1SM3", 0) * COALESCE("SQ1SM3", 0) + COALESCE("UC2SM3", 0) * COALESCE("SQ2SM3", 0)), 0) AS uc_cost
         FROM iszdta."BIKSM3"
         WHERE {" AND ".join(sm3_conds)}
-        GROUP BY TRIM(COALESCE("PRDSM3", ''))
+        GROUP BY TRIM(COALESCE("SERSM3", '')), TRIM(COALESCE("PRDSM3", ''))
     """), sm3_p).mappings().fetchall()
-    sm3_map = {r["product_code"]: float(r["uc_cost"] or 0) for r in sm3_rows}
+    sm3_map = {(r["serial_no"], r["product_code"]): float(r["uc_cost"] or 0) for r in sm3_rows}
 
     im1_conds = ['TRIM(COALESCE("ITNIM1", \'\')) != \'\'']
     im1_p: Dict[str, Any] = {}
@@ -176,18 +175,16 @@ def fetch_saq110_f13_product_cost(
     im1_map = {r["product_code"]: float(r["avg_uc1"] or 0) for r in im1_rows}
 
     q_s = (search or "").strip().lower()
-    items: List[Dict[str, Any]] = []
-    t_q1 = t_q2 = 0
-    t_sal = t_cos = 0.0
+    grouped: Dict[str, Dict[str, Any]] = {}
     for r in sm1_rows:
-        prd = r["product_code"]
+        ser, prd = r["serial_no"], r["product_code"]
         pname = r["product_name"] or prd
         if q_s and q_s not in prd.lower() and q_s not in pname.lower():
             continue
         q1, q2 = int(r["qty1"] or 0), int(r["qty2"] or 0)
         sal = round(float(r["sales_amount"] or 0.0), 2)
-        m_c, y_c = mp1_map.get(prd, (0.0, 0.0))
-        sm3_c = sm3_map.get(prd, 0.0)
+        m_c, y_c = mp1_map.get((ser, prd), (0.0, 0.0))
+        sm3_c = sm3_map.get((ser, prd), 0.0)
         im1_uc = im1_map.get(prd, 0.0)
         pm1_uc1, pm1_uc2 = float(r["pm1_uc1"] or 0.0), float(r["pm1_uc2"] or 0.0)
         if m_c != 0:
@@ -200,14 +197,29 @@ def fetch_saq110_f13_product_cost(
             cos = round(im1_uc * q1, 2)
         else:
             cos = round(pm1_uc1 * q1 + pm1_uc2 * q2, 2)
-        unit_cost = round(cos / q1, 2) if q1 > 0 else round(im1_uc or pm1_uc1, 2)
+        if prd not in grouped:
+            grouped[prd] = {
+                "product_code": prd, "product_name": pname, "unit1": r["unit1"] or "",
+                "qty1": 0, "qty2": 0, "sales_amount": 0.0, "cost_amount": 0.0, "fallback_uc1": im1_uc or pm1_uc1,
+            }
+        g = grouped[prd]
+        g["qty1"] += q1; g["qty2"] += q2
+        g["sales_amount"] = round(g["sales_amount"] + sal, 2)
+        g["cost_amount"] = round(g["cost_amount"] + cos, 2)
+
+    items: List[Dict[str, Any]] = []
+    t_q1 = t_q2 = 0
+    t_sal = t_cos = 0.0
+    for g in grouped.values():
+        q1, q2, sal, cos = g["qty1"], g["qty2"], g["sales_amount"], g["cost_amount"]
+        unit_cost = round(cos / q1, 2) if q1 > 0 else round(g["fallback_uc1"], 2)
         avg_up = round(sal / q1, 2) if q1 > 0 else 0.0
         prl = round(sal - cos, 2)
         cpct = round((cos * 100.0 / sal), 2) if sal > 0 else 0.0
         mrg = round((prl * 100.0 / sal), 2) if sal > 0 else 0.0
         t_q1 += q1; t_q2 += q2; t_sal += sal; t_cos += cos
         items.append({
-            "product_code": prd, "product_name": pname, "unit1": r["unit1"] or "",
+            "product_code": g["product_code"], "product_name": g["product_name"], "unit1": g["unit1"],
             "qty1": q1, "qty2": q2, "unit_cost": unit_cost, "avg_unit_price": avg_up,
             "sales_amount": sal, "cost_amount": cos, "profit_loss": prl, "cost_pct": cpct, "margin_pct": mrg,
         })
