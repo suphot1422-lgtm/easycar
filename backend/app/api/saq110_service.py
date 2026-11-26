@@ -627,6 +627,11 @@ def fetch_saq110_inquiry(
             "items": items,
         }
 
+    # ── F11: สรุปยอดขายตามสินค้า 12 เดือน ──
+    if tab_upper == "F11":
+        from app.api.saq110_extra_service import fetch_saq110_f11_product_12m
+        return fetch_saq110_f11_product_12m(db, mm, yy, company_code, branch_code, customer_code, product_code, frame_no)
+
     # ── F8 (PRLSFL): กำไร/ขาดทุนตามเลขที่งาน ──
     if tab_upper == "F8":
         q1_col, q2_col, s_col = f'Q{mm:02d}SM1', f'Q{mm + 12:02d}SM1', f'S{mm:02d}SM1'
@@ -706,6 +711,11 @@ def fetch_saq110_inquiry(
             "tot_qty1": t_q1, "tot_qty2": t_q2, "tot_sales_amount": round(t_sal, 2),
             "tot_cost_amount": round(t_cos, 2), "tot_profit_loss": t_prl, "tot_margin_pct": t_mrg, "items": items,
         }
+
+    # ── F13: ต้นทุนสินค้า ──
+    if tab_upper == "F13":
+        from app.api.saq110_extra_service import fetch_saq110_f13_product_cost
+        return fetch_saq110_f13_product_cost(db, mm, yy, company_code, branch_code, customer_code, product_code, frame_no, search, limit, offset)
 
     # ── F9 (TRCSFL): จัดอันดับลูกค้า เปรียบเทียบ 2 ปี ──
     if tab_upper == "F9":

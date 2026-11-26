@@ -42,7 +42,7 @@ export function Saq110ChartModal({
   const tabLabel = ALL_FKEY_TABS.find((t) => t.key === activeTab)?.label || ""
 
   const chartData = useMemo(() => {
-    if (activeTab === "F7") {
+    if (activeTab === "F7" || activeTab === "F11") {
       const bars = items.map((m) => ({
         label: String(m.month_name || m.month_no).slice(0, 6),
         fullLabel: m.month_name || m.month_no,
@@ -52,7 +52,10 @@ export function Saq110ChartModal({
       const maxVal = Math.max(1, ...bars.map((b) => Math.max(b.val1, b.val2)))
       return {
         mode: "MONTHLY" as const,
-        title: "กราฟวิเคราะห์ยอดขายรายเดือน (12 เดือน)",
+        title:
+          activeTab === "F11"
+            ? "กราฟวิเคราะห์ยอดขายตามสินค้ารายเดือน (12 เดือน)"
+            : "กราฟวิเคราะห์ยอดขายรายเดือน (12 เดือน)",
         legend1: "ยอดขาย",
         legend2: chartMode === "primary" ? "ยอดขายสุทธิ" : "ยอดรับคืน",
         kpis: [
@@ -94,6 +97,36 @@ export function Saq110ChartModal({
           v1: Number(chartMode === "primary" ? r.sales_amount || 0 : r.cost_amount || 0),
           v2: Number(r.profit_loss || 0),
           pct: Number(r.margin_pct || 0),
+        })),
+        maxVal,
+      }
+    }
+
+    if (activeTab === "F13") {
+      const top = [...items].sort((a, b) => Number(b.cost_amount || 0) - Number(a.cost_amount || 0)).slice(0, 10)
+      const maxVal = Math.max(
+        1,
+        ...top.map((r) => Math.max(Math.abs(Number(r.sales_amount || 0)), Math.abs(Number(r.cost_amount || 0))))
+      )
+      return {
+        mode: "RANK" as const,
+        title: "กราฟวิเคราะห์ต้นทุนสินค้าเทียบยอดขาย (10 อันดับแรก)",
+        legend1: "ต้นทุนขายรวม",
+        legend2: chartMode === "primary" ? "ยอดขายรวม" : "กำไรขั้นต้น",
+        kpis: [
+          { label: "ยอดขายรวม", value: formatCurrency(summaryMeta.tot_sales_amount || 0), cls: "bg-blue-50 border-blue-200 text-blue-900" },
+          { label: "ต้นทุนขายรวม", value: formatCurrency(summaryMeta.tot_cost_amount || 0), cls: "bg-amber-50 border-amber-200 text-amber-900" },
+          { label: "กำไรขั้นต้นรวม", value: formatCurrency(summaryMeta.tot_profit_loss || 0), cls: "bg-emerald-50 border-emerald-200 text-emerald-900" },
+          { label: "% ต้นทุนเฉลี่ย", value: `${Number(summaryMeta.tot_cost_pct || 0).toFixed(2)}%`, cls: "bg-slate-50 border-slate-200 text-slate-900" },
+        ],
+        bars: [],
+        rankBars: top.map((r, i) => ({
+          rank: i + 1,
+          code: r.product_code,
+          name: r.product_name || r.product_code,
+          v1: Number(r.cost_amount || 0),
+          v2: Number(chartMode === "primary" ? r.sales_amount || 0 : r.profit_loss || 0),
+          pct: Number(r.cost_pct || 0),
         })),
         maxVal,
       }

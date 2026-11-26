@@ -1,4 +1,4 @@
-export type SaqFKeyType = "F3" | "F4" | "F5" | "F6" | "F7" | "F8" | "F9" | "F10"
+export type SaqFKeyType = "F3" | "F4" | "F5" | "F6" | "F7" | "F11" | "F8" | "F13" | "F9" | "F10"
 
 export interface LookupOption {
   code: string
@@ -76,7 +76,9 @@ export const PRIMARY_FKEY_TABS: TabConfig[] = [
 
 export const SECONDARY_FKEY_TABS: TabConfig[] = [
   { key: "F7", label: "สรุปยอดตามลูกค้า (12 เดือน)", title: "F7 — สรุปยอดขาย 12 เดือนตามลูกค้า" },
+  { key: "F11", label: "สรุปยอดขายตามสินค้า (12 เดือน)", title: "F11 — สรุปยอดขายตามสินค้า 12 เดือน" },
   { key: "F8", label: "กำไร/ขาดทุนตามเลขงาน", title: "F8 — วิเคราะห์กำไร/ขาดทุนตามเลขที่งาน" },
+  { key: "F13", label: "ต้นทุนสินค้า", title: "F13 — วิเคราะห์ต้นทุนสินค้า" },
   { key: "F9", label: "จัดอันดับลูกค้า", title: "F9 — จัดอันดับยอดขายลูกค้า (ปีนี้เทียบปีก่อน)" },
   { key: "F10", label: "จัดอันดับเลขงาน/รุ่น", title: "F10 — จัดอันดับยอดขายตามเลขที่งาน/รุ่น" },
 ]

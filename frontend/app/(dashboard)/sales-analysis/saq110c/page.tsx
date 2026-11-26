@@ -31,6 +31,7 @@ import {
 } from "./types"
 import { Saq110DetailTables } from "./Saq110DetailTables"
 import { Saq110SummaryTables } from "./Saq110SummaryTables"
+import { Saq110ProductCostTables } from "./Saq110ProductCostTables"
 import { Saq110Modals } from "./Saq110Modals"
 import { Saq110ChartModal } from "./Saq110ChartModal"
 
@@ -311,16 +312,28 @@ export default function SAQ110CPage() {
   )
 
   const handleDrillMonth = useCallback(
-    (monthNo: string) => {
+    (monthNo: string, targetTab: "F5" | "F6" = "F5") => {
       const snap = captureSnapshot()
       if (snap) setNavHistory((prev) => [...prev, snap])
       const yy = criteriaMonthYear.split("/")[1] || String(new Date().getFullYear()).slice(-2)
       const nextMY = `${String(monthNo).padStart(2, "0")}/${yy}`
       setCriteriaMonthYear(nextMY)
-      setActiveTab("F5")
-      fetchInquiryData("F5", { monthYear: nextMY }, 1)
+      setActiveTab(targetTab)
+      fetchInquiryData(targetTab, { monthYear: nextMY }, 1)
     },
     [captureSnapshot, criteriaMonthYear, fetchInquiryData]
+  )
+
+  const handleDrillProduct = useCallback(
+    (code: string, name?: string, target: "F6" | "F11" = "F11") => {
+      const snap = captureSnapshot()
+      if (snap) setNavHistory((prev) => [...prev, snap])
+      setCriteriaProductCode(code)
+      setCriteriaProductName(name || "")
+      setActiveTab(target)
+      fetchInquiryData(target, { productCode: code }, 1)
+    },
+    [captureSnapshot, fetchInquiryData]
   )
 
   const handleOpenCustModal = useCallback(async (qOverride?: string, groupOverride?: "ALL" | "1" | "2") => {
@@ -395,7 +408,7 @@ export default function SAQ110CPage() {
 
   const handleExportExcel = () => {
     if (!activeTab) {
-      setFormError("กรุณาเลือกฟังก์ชันสอบถาม (F3 – F10) ก่อนส่งออก Excel")
+      setFormError("กรุณาเลือกฟังก์ชันสอบถาม (F3 – F13) ก่อนส่งออก Excel")
       return
     }
     let headers: string[] = []
@@ -419,9 +432,15 @@ export default function SAQ110CPage() {
     } else if (activeTab === "F7") {
       headers = ["งวด", "เดือน", "ยอดขาย", "ยอดรับคืน", "ยอดขายสุทธิ", "% รับคืน"]
       rows = items.map((r) => [r.month_no, r.month_name, r.sales_amount, r.ret_amount, r.net_sales, r.ret_pct])
+    } else if (activeTab === "F11") {
+      headers = ["งวด", "เดือน", "ขาย #1", "ขาย #2", "ยอดขาย", "รับคืน #1", "รับคืน #2", "ยอดรับคืน", "ยอดขายสุทธิ", "% รับคืน"]
+      rows = items.map((r) => [r.month_no, r.month_name, r.sales_qty1, r.sales_qty2, r.sales_amount, r.ret_qty1, r.ret_qty2, r.ret_amount, r.net_sales, r.ret_pct])
     } else if (activeTab === "F8") {
       headers = ["#", "เลขที่งาน / คัสซี", "รหัสสินค้า", "ชื่อสินค้า", "ปริมาณ #1", "ปริมาณ #2", "ยอดขาย", "ต้นทุนขาย", "กำไร/ขาดทุน", "% กำไร"]
       rows = items.map((r, i) => [i + 1, r.serial_no, r.product_code, r.product_name, r.qty1, r.qty2, r.sales_amount, r.cost_amount, r.profit_loss, r.margin_pct])
+    } else if (activeTab === "F13") {
+      headers = ["#", "รหัสสินค้า", "ชื่อสินค้า", "ปริมาณ #1", "ปริมาณ #2", "ต้นทุน/หน่วย", "ราคาขายเฉลี่ย", "ต้นทุนขายรวม", "ยอดขายรวม", "กำไรขั้นต้น", "% ต้นทุน"]
+      rows = items.map((r, i) => [i + 1, r.product_code, r.product_name, r.qty1, r.qty2, r.unit_cost, r.avg_unit_price, r.cost_amount, r.sales_amount, r.profit_loss, r.cost_pct])
     } else if (activeTab === "F9") {
       headers = ["รหัสลูกค้า", "ชื่อลูกค้า", "อันดับปีนี้", "เดือนนี้ (ปีนี้)", "สะสม (ปีนี้)", "อันดับปีก่อน", "เดือนนี้ (ปีก่อน)", "สะสม (ปีก่อน)"]
       rows = items.map((r) => [r.customer_code, r.customer_name, r.cur_rank, r.cur_month_amt, r.cur_ytd_amt, r.last_rank, r.last_month_amt, r.last_ytd_amt])
@@ -448,7 +467,8 @@ export default function SAQ110CPage() {
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "F1") { e.preventDefault(); handleOpenCustModal() }
+      if (e.shiftKey && e.key === "F1") { e.preventDefault(); handleSelectRibbonTab("F13") }
+      else if (e.key === "F1") { e.preventDefault(); handleOpenCustModal() }
       else if (e.key === "F2") { e.preventDefault(); handleOpenProdModal() }
       else if (e.key === "F3") { e.preventDefault(); handleSelectRibbonTab("F3") }
       else if (e.key === "F4") { e.preventDefault(); handleSelectRibbonTab("F4") }
@@ -458,23 +478,26 @@ export default function SAQ110CPage() {
       else if (e.key === "F8") { e.preventDefault(); handleSelectRibbonTab("F8") }
       else if (e.key === "F9") { e.preventDefault(); handleSelectRibbonTab("F9") }
       else if (e.key === "F10") { e.preventDefault(); handleSelectRibbonTab("F10") }
+      else if (e.key === "F11") { e.preventDefault(); handleSelectRibbonTab("F11") }
       else if (e.key === "F12") { e.preventDefault(); handleBackToPreviousTab() }
     }
     window.addEventListener("keydown", onKeyDown)
     return () => window.removeEventListener("keydown", onKeyDown)
   }, [handleOpenCustModal, handleOpenProdModal, handleSelectRibbonTab, handleBackToPreviousTab])
 
-  const totalPages = activeTab === "F7" ? 1 : Math.max(1, Math.ceil(items.length / PAGE_SIZE))
+  const is12MonthTab = activeTab === "F7" || activeTab === "F11"
+  const totalPages = is12MonthTab ? 1 : Math.max(1, Math.ceil(items.length / PAGE_SIZE))
   const pagedItems = useMemo(() => {
-    if (activeTab === "F7") return items
+    if (is12MonthTab) return items
     const start = (page - 1) * PAGE_SIZE
     return items.slice(start, start + PAGE_SIZE)
-  }, [activeTab, items, page])
+  }, [is12MonthTab, items, page])
 
   const selectedCompanyName = companies.find((c) => c.code === filterCompany)?.name || ""
   const selectedBranchName = filteredBranches.find((b) => b.code === filterBranch)?.name || ""
   const activeTabCfg = ALL_FKEY_TABS.find((t) => t.key === activeTab)
-  const canShowChart = activeTab === "F7" || activeTab === "F8" || activeTab === "F9" || activeTab === "F10"
+  const canShowChart =
+    activeTab === "F7" || activeTab === "F11" || activeTab === "F8" || activeTab === "F13" || activeTab === "F9" || activeTab === "F10"
 
   return (
     <div className="h-[calc(100vh-80px)] flex flex-col gap-2 overflow-hidden">
@@ -524,7 +547,13 @@ export default function SAQ110CPage() {
 
         <div className="space-y-1.5">
           {[PRIMARY_FKEY_TABS, SECONDARY_FKEY_TABS].map((rowTabs, rIdx) => (
-            <div key={rIdx} className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+            <div
+              key={rIdx}
+              className={cn(
+                "grid gap-1.5",
+                rIdx === 0 ? "grid-cols-2 sm:grid-cols-4" : "grid-cols-2 sm:grid-cols-3 lg:grid-cols-6"
+              )}
+            >
               {rowTabs.map((t) => {
                 const isActive = activeTab === t.key
                 return (
@@ -866,7 +895,7 @@ export default function SAQ110CPage() {
           <div className="flex-1 flex flex-col items-center justify-center p-8 text-center text-slate-400 select-none">
             <Layers className="w-10 h-10 mb-2 text-slate-300" />
             <p className="text-sm font-medium text-slate-500">
-              กรุณาเลือกฟังก์ชันสอบถาม (F3 – F10) จากแถบด้านบน
+              กรุณาเลือกฟังก์ชันสอบถาม (F3 – F13) จากแถบด้านบน
             </p>
             <p className="text-xs text-slate-400 mt-1">
               หรือระบุเงื่อนไขลูกค้า / สินค้า / เลขที่งาน แล้วกดเลือกเมนูสอบถามที่ต้องการ
@@ -879,6 +908,7 @@ export default function SAQ110CPage() {
                 <span>บริษัท <strong className="text-slate-900 dark:text-white">{filterCompany} {selectedCompanyName}</strong></span>
                 <span>สาขา <strong className="text-slate-900 dark:text-white">{filterBranch} {selectedBranchName}</strong></span>
                 <span>ลูกค้า <strong className="text-slate-900 dark:text-white">{criteriaCustomerCode || "ทั้งหมด"} {criteriaCustomerName}</strong></span>
+                <span>สินค้า <strong className="text-slate-900 dark:text-white">{criteriaProductCode || "ทั้งหมด"} {criteriaProductName}</strong></span>
                 <span>งวด <strong className="font-mono text-blue-700 dark:text-blue-400">{criteriaMonthYear}</strong></span>
               </div>
               <div className="flex items-center gap-2">
@@ -921,13 +951,23 @@ export default function SAQ110CPage() {
                   onDrillSerial={(ser, target) => handleDrillSerial(ser, target)}
                 />
               )}
+              {(activeTab === "F11" || activeTab === "F13") && (
+                <Saq110ProductCostTables
+                  activeTab={activeTab}
+                  items={items}
+                  pagedItems={pagedItems}
+                  summaryMeta={summaryMeta}
+                  onDrillMonth={handleDrillMonth}
+                  onDrillProduct={(code, name) => handleDrillProduct(code, name, "F11")}
+                />
+              )}
             </div>
 
             <div className="px-3 py-1.5 border-t border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/40 flex items-center justify-between text-xs shrink-0">
               <span className="text-[11px] text-slate-500">
-                แสดง {items.length === 0 ? 0 : activeTab === "F7" ? 1 : (page - 1) * PAGE_SIZE + 1} ถึง{" "}
-                {activeTab === "F7" ? items.length : Math.min(page * PAGE_SIZE, items.length)} จากทั้งหมด{" "}
-                {items.length.toLocaleString()} รายการ (แสดงหน้าละ {activeTab === "F7" ? 12 : PAGE_SIZE} แถว)
+                แสดง {items.length === 0 ? 0 : is12MonthTab ? 1 : (page - 1) * PAGE_SIZE + 1} ถึง{" "}
+                {is12MonthTab ? items.length : Math.min(page * PAGE_SIZE, items.length)} จากทั้งหมด{" "}
+                {items.length.toLocaleString()} รายการ (แสดงหน้าละ {is12MonthTab ? 12 : PAGE_SIZE} แถว)
               </span>
               <div className="flex items-center gap-2">
                 <button
