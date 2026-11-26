@@ -116,7 +116,12 @@ export function Sidebar() {
 
   // Auto-expand current active system and category on mount or route change
   useEffect(() => {
-    if (!pathname || pathname === "/") return
+    if (!pathname) return
+    if (pathname === "/" || pathname === "/dashboard") {
+      setExpandedSystemId(null)
+      setExpandedCategoryId(null)
+      return
+    }
 
     // 1. Try to match exact or query-matching menu item
     for (const sys of MENU_SYSTEMS) {
@@ -131,18 +136,28 @@ export function Sidebar() {
       }
     }
 
-    // 2. Fallback: match by system route or sub-route prefix (keep current system & category expanded on hub root like /purchasing)
+    // 2. System hub root (e.g. /setup1, /purchasing): expand system, do NOT auto-open first category
     for (const sys of MENU_SYSTEMS) {
-      if (pathname === sys.href || pathname.startsWith(sys.href + "/")) {
+      if (pathname === sys.href) {
         setExpandedSystemId(sys.id)
-        if (sys.categories && sys.categories.length > 0) {
-          setExpandedCategoryId((prevCatId) => {
-            if (prevCatId && sys.categories.some((c) => c.id === prevCatId)) {
-              return prevCatId
-            }
-            return sys.categories[0].id
+        setExpandedCategoryId((prevCatId) =>
+          prevCatId && sys.categories.some((c) => c.id === prevCatId) ? prevCatId : null
+        )
+        return
+      }
+      if (pathname.startsWith(sys.href + "/")) {
+        setExpandedSystemId(sys.id)
+        const matchedCat = sys.categories.find((c) =>
+          c.items.some((it) => {
+            const base = it.href.split("?")[0]
+            return Boolean(base && base !== sys.href && pathname.startsWith(base + "/"))
           })
-        }
+        )
+        setExpandedCategoryId((prevCatId) => {
+          if (matchedCat) return matchedCat.id
+          if (prevCatId && sys.categories.some((c) => c.id === prevCatId)) return prevCatId
+          return sys.categories[0]?.id ?? null
+        })
         return
       }
     }
