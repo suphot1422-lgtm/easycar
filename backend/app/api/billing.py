@@ -1109,7 +1109,7 @@ def list_sales_orders(
             LEFT JOIN iszdta."BIKPM1" p ON COALESCE(NULLIF(TRIM(o."PRDOM1"), ''), TRIM(ot."PRDOT1")) = TRIM(p."ITNPM1")
             LEFT JOIN iszdta."BIKCDE" dp ON TRIM(dp."CIDCDE") = 'DP' AND TRIM(dp."CNOCDE") = TRIM(o."DEPOM1") AND TRIM(COALESCE(dp."FMTCDE", '1')) = '1'
             LEFT JOIN iszdta."BIKCDE" dt ON TRIM(dt."CIDCDE") = 'DT' AND TRIM(dt."CNOCDE") = TRIM(o."DTLOM1") AND TRIM(COALESCE(dt."FMTCDE", '1')) = '1'
-            LEFT JOIN iszdta."PAYMAS" pm ON TRIM(COALESCE(o."DTLOM1", '')) ~ '^[0-9]+$' AND CAST(TRIM(o."DTLOM1") AS BIGINT) = CAST(pm."MASEPN" AS BIGINT)
+            LEFT JOIN iszdta."PAYMAS" pm ON NULLIF(LTRIM(TRIM(COALESCE(o."DTLOM1", '')), '0'), '') = NULLIF(LTRIM(CAST(CAST(pm."MASEPN" AS BIGINT) AS TEXT), '0'), '')
             LEFT JOIN iszdta."BIKCDE" pe ON TRIM(pe."CIDCDE") = 'PE' AND TRIM(pe."CNOCDE") = TRIM(pm."MASPRE") AND TRIM(COALESCE(pe."FMTCDE", '1')) = '1'
             WHERE {where_clause}
             GROUP BY o."YAROM1", TRIM(COALESCE(o."CMPOM1", '99')), TRIM(COALESCE(o."BRNOM1", '00')), TRIM(COALESCE(o."DCDOM1", '101')), o."ORDOM1"
