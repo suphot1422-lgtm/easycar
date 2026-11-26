@@ -17,8 +17,11 @@ interface ProductCostTableProps {
   items: any[]
   pagedItems: any[]
   summaryMeta: Record<string, any>
+  page?: number
+  pageSize?: number
   onDrillMonth: (monthNo: string, targetTab: "F5" | "F6") => void
   onDrillProduct: (code: string, name?: string) => void
+  onDrillSerial?: (serial: string, target: "F4" | "F8") => void
 }
 
 const fmtQty = (v: any) => Number(v || 0).toLocaleString()
@@ -28,8 +31,11 @@ export function Saq110ProductCostTables({
   items,
   pagedItems,
   summaryMeta,
+  page = 1,
+  pageSize = 10,
   onDrillMonth,
   onDrillProduct,
+  onDrillSerial,
 }: ProductCostTableProps) {
   const headCls =
     "h-auto px-2 py-1 text-[10px] xl:text-[11px] leading-tight text-center font-semibold whitespace-nowrap"
@@ -107,67 +113,103 @@ export function Saq110ProductCostTables({
   return (
     <Table containerClassName="overflow-auto" className="w-full">
       <TableHeader className="sticky top-0 z-10 bg-slate-100 dark:bg-slate-800 border-b border-slate-300 shadow-sm">
-        <TableRow className="bg-slate-200/70 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-b border-slate-300/80">
-          <TableHead rowSpan={2} className={cn(headCls, "text-left align-middle w-32")}>รหัสสินค้า</TableHead>
-          <TableHead rowSpan={2} className={cn(headCls, "text-left align-middle border-l border-slate-300")}>ชื่อสินค้า</TableHead>
-          <TableHead colSpan={2} className={cn(headCls, "bg-blue-50/80 dark:bg-blue-950/30 border-l-2 border-slate-300")}>ปริมาณขาย</TableHead>
-          <TableHead rowSpan={2} className={cn(headCls, "text-right align-middle bg-amber-50/70 dark:bg-amber-950/30 border-l-2 border-slate-300")}>ต้นทุน/หน่วย</TableHead>
-          <TableHead rowSpan={2} className={cn(headCls, "text-right align-middle bg-blue-50/70 dark:bg-blue-950/30 border-l border-slate-300")}>ราคาขายเฉลี่ย</TableHead>
-          <TableHead rowSpan={2} className={cn(headCls, "text-right align-middle bg-amber-100/70 dark:bg-amber-950/40 text-amber-900 border-l-2 border-slate-300 font-bold")}>ต้นทุนขายรวม</TableHead>
-          <TableHead rowSpan={2} className={cn(headCls, "text-right align-middle bg-blue-50/80 border-l border-slate-300")}>ยอดขายรวม</TableHead>
-          <TableHead rowSpan={2} className={cn(headCls, "text-right align-middle bg-emerald-50/80 text-emerald-900 font-bold border-l-2 border-slate-300")}>กำไรขั้นต้น</TableHead>
-          <TableHead rowSpan={2} className={cn(headCls, "text-right align-middle w-24 border-l border-slate-300")}>% ต้นทุน</TableHead>
-        </TableRow>
-        <TableRow className="border-b border-slate-300/80">
-          <TableHead className={cn(headCls, "text-right bg-blue-50/70 border-l-2 border-slate-300 w-20")}>#1</TableHead>
-          <TableHead className={cn(headCls, "text-right bg-blue-50/70 border-l border-slate-200 w-20")}>#2</TableHead>
+        <TableRow className="bg-slate-200/70 dark:bg-slate-800 text-slate-700 dark:text-slate-200 divide-x divide-slate-200 dark:divide-slate-700">
+          <TableHead className={cn(headCls, "w-12")}>#</TableHead>
+          <TableHead className={cn(headCls, "w-44")}>เลขคัสซี / ตัวถัง</TableHead>
+          <TableHead className={cn(headCls, "w-20")}>งวดเดือน</TableHead>
+          <TableHead className={cn(headCls, "w-28")}>รหัสสินค้า</TableHead>
+          <TableHead className={cn(headCls, "min-w-[180px]")}>ชื่อสินค้า</TableHead>
+          <TableHead className={cn(headCls, "w-16")}>หมวด</TableHead>
+          <TableHead className={cn(headCls, "w-20")}>สี</TableHead>
+          <TableHead className={cn(headCls, "w-28")}>หมายเลขเครื่อง</TableHead>
+          <TableHead className={cn(headCls, "w-20")}>จำนวน #1</TableHead>
+          <TableHead className={cn(headCls, "w-20")}>จำนวน #2</TableHead>
+          <TableHead className={cn(headCls, "w-36")}>มูลค่าสุทธิ (บาท)</TableHead>
         </TableRow>
       </TableHeader>
       <TableBody className="divide-y divide-slate-200 dark:divide-slate-700">
         {pagedItems.length === 0 ? (
           <TableRow>
-            <TableCell colSpan={10} className="text-center py-8 text-xs text-slate-400">
+            <TableCell colSpan={11} className="text-center py-8 text-xs text-slate-400">
               ไม่พบข้อมูลต้นทุนสินค้าในงวดที่เลือก
             </TableCell>
           </TableRow>
         ) : (
           pagedItems.map((row, idx) => {
-            const prl = Number(row.profit_loss || 0)
+            const globalIdx = (page - 1) * pageSize + idx + 1
+            const q1 = Number(row.qty1 || 0)
+            const q2 = Number(row.qty2 || 0)
             return (
               <TableRow
-                key={`${row.product_code}-${idx}`}
-                onClick={() => row.product_code && onDrillProduct(row.product_code, row.product_name)}
-                className="h-7 divide-x divide-slate-200 dark:divide-slate-700 hover:bg-blue-50/70 cursor-pointer text-[11px]"
-                title={`คลิกเพื่อดูสรุปยอดขาย 12 เดือนของ ${row.product_code} (F11)`}
+                key={`${row.frame_no}-${row.month_year}-${row.item_code}-${idx}`}
+                className="h-7 divide-x divide-slate-200 dark:divide-slate-700 hover:bg-blue-50/70 dark:hover:bg-slate-800/70 text-[11px]"
               >
-                <TableCell className="px-2 py-1 font-mono font-bold text-blue-700 dark:text-blue-400 whitespace-nowrap">{row.product_code}</TableCell>
-                <TableCell className="px-2 py-1 truncate max-w-[260px]" title={row.product_name}>{row.product_name}</TableCell>
-                <TableCell className={cn(cellCls, "border-l-2 border-slate-300")}>{fmtQty(row.qty1)}</TableCell>
-                <TableCell className={cellCls}>{fmtQty(row.qty2)}</TableCell>
-                <TableCell className={cn(cellCls, "text-amber-800 dark:text-amber-300 border-l-2 border-slate-300")}>{formatCurrency(row.unit_cost || 0)}</TableCell>
-                <TableCell className={cellCls}>{formatCurrency(row.avg_unit_price || 0)}</TableCell>
-                <TableCell className={cn(cellCls, "font-bold text-amber-800 dark:text-amber-300 border-l-2 border-slate-300")}>{formatCurrency(row.cost_amount || 0)}</TableCell>
-                <TableCell className={cn(cellCls, "font-semibold text-blue-700 dark:text-blue-400")}>{formatCurrency(row.sales_amount || 0)}</TableCell>
-                <TableCell className={cn(cellCls, "font-bold border-l-2 border-slate-300", prl < 0 ? "text-rose-600" : "text-emerald-700 dark:text-emerald-400")}>{formatCurrency(prl)}</TableCell>
-                <TableCell className={cellCls}>{Number(row.cost_pct || 0).toFixed(2)}%</TableCell>
+                <TableCell className="px-2 py-1 text-center text-slate-500 font-mono">{globalIdx}</TableCell>
+                <TableCell className="px-2 py-1 font-mono font-semibold text-indigo-700 dark:text-indigo-400 whitespace-nowrap">
+                  {row.frame_no && row.frame_no !== "-" ? (
+                    <button
+                      type="button"
+                      onClick={() => onDrillSerial?.(row.frame_no, "F8")}
+                      className="underline hover:text-indigo-900 cursor-pointer"
+                    >
+                      {row.frame_no}
+                    </button>
+                  ) : (
+                    "-"
+                  )}
+                </TableCell>
+                <TableCell className="px-2 py-1 text-center font-mono text-slate-600 dark:text-slate-300">
+                  {row.month_year || "-"}
+                </TableCell>
+                <TableCell className="px-2 py-1 font-mono font-bold text-blue-700 dark:text-blue-400 whitespace-nowrap">
+                  <button
+                    type="button"
+                    onClick={() => row.item_code && onDrillProduct(row.item_code, row.item_name)}
+                    className="underline hover:text-blue-900 cursor-pointer"
+                  >
+                    {row.item_code || "-"}
+                  </button>
+                </TableCell>
+                <TableCell className="px-2 py-1 truncate max-w-[220px]" title={row.item_name}>
+                  {row.item_name || "-"}
+                </TableCell>
+                <TableCell className="px-2 py-1 text-center text-slate-600">{row.item_class || "-"}</TableCell>
+                <TableCell className="px-2 py-1 text-center text-slate-600">
+                  {row.color_name && row.color_name !== "-" ? row.color_name : row.color_code || "-"}
+                </TableCell>
+                <TableCell className="px-2 py-1 font-mono text-slate-700 dark:text-slate-300 whitespace-nowrap">
+                  {row.engine_no || "-"}
+                </TableCell>
+                <TableCell className={cn(cellCls, "font-semibold")}>{q1 !== 0 ? q1.toLocaleString() : ""}</TableCell>
+                <TableCell className={cellCls}>{q2 !== 0 ? q2.toLocaleString() : ""}</TableCell>
+                <TableCell className={cn(cellCls, "font-bold text-rose-700 dark:text-rose-400")}>
+                  {formatCurrency(row.cost_amount || 0)}
+                </TableCell>
               </TableRow>
             )
           })
         )}
       </TableBody>
-      <TableFooter className="sticky bottom-0 z-20 bg-slate-100 dark:bg-slate-800 border-t-2 border-slate-300 font-bold">
-        <TableRow className="divide-x divide-slate-200 dark:divide-slate-700">
-          <TableCell colSpan={2} className="px-2 py-1.5 text-right text-[11px]">รวมทั้งสิ้น ({items.length.toLocaleString()} รายการ)</TableCell>
-          <TableCell className={cn(cellCls, "border-l-2 border-slate-300")}>{fmtQty(summaryMeta.tot_qty1)}</TableCell>
-          <TableCell className={cellCls}>{fmtQty(summaryMeta.tot_qty2)}</TableCell>
-          <TableCell className="border-l-2 border-slate-300" />
-          <TableCell />
-          <TableCell className={cn(cellCls, "text-amber-800 dark:text-amber-300 border-l-2 border-slate-300")}>{formatCurrency(summaryMeta.tot_cost_amount || 0)}</TableCell>
-          <TableCell className={cn(cellCls, "text-blue-700 dark:text-blue-400")}>{formatCurrency(summaryMeta.tot_sales_amount || 0)}</TableCell>
-          <TableCell className={cn(cellCls, "border-l-2 border-slate-300", (summaryMeta.tot_profit_loss || 0) < 0 ? "text-rose-600" : "text-emerald-700")}>{formatCurrency(summaryMeta.tot_profit_loss || 0)}</TableCell>
-          <TableCell className={cellCls}>{Number(summaryMeta.tot_cost_pct || 0).toFixed(2)}%</TableCell>
-        </TableRow>
-      </TableFooter>
+      {items.length > 0 && (
+        <TableFooter className="sticky bottom-0 z-20 bg-slate-100 dark:bg-slate-800 border-t-2 border-slate-300 font-bold">
+          <TableRow className="divide-x divide-slate-200 dark:divide-slate-700">
+            <TableCell colSpan={8} className="px-2 py-1.5 text-right text-[11px]">
+              รวมทั้งสิ้น ({items.length.toLocaleString()} รายการ)
+            </TableCell>
+            <TableCell className={cn(cellCls, "text-blue-700 dark:text-blue-400")}>
+              {fmtQty(summaryMeta.total_qty1 ?? summaryMeta.tot_qty1)}
+            </TableCell>
+            <TableCell className={cellCls}>
+              {Number(summaryMeta.total_qty2 ?? summaryMeta.tot_qty2 ?? 0) !== 0
+                ? fmtQty(summaryMeta.total_qty2 ?? summaryMeta.tot_qty2)
+                : ""}
+            </TableCell>
+            <TableCell className={cn(cellCls, "text-rose-700 dark:text-rose-400")}>
+              {formatCurrency(summaryMeta.total_cost_amount ?? summaryMeta.tot_cost_amount ?? 0)}
+            </TableCell>
+          </TableRow>
+        </TableFooter>
+      )}
     </Table>
   )
 }

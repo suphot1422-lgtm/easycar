@@ -104,30 +104,33 @@ export function Saq110ChartModal({
 
     if (activeTab === "F13") {
       const top = [...items].sort((a, b) => Number(b.cost_amount || 0) - Number(a.cost_amount || 0)).slice(0, 10)
-      const maxVal = Math.max(
-        1,
-        ...top.map((r) => Math.max(Math.abs(Number(r.sales_amount || 0)), Math.abs(Number(r.cost_amount || 0))))
-      )
+      const totCost = Number(summaryMeta.total_cost_amount ?? summaryMeta.tot_cost_amount ?? 0)
+      const totQty = Number(summaryMeta.total_qty1 ?? summaryMeta.tot_qty1 ?? 0)
+      const maxVal = Math.max(1, ...top.map((r) => Math.abs(Number(chartMode === "primary" ? r.cost_amount || 0 : r.qty1 || 0))))
       return {
         mode: "RANK" as const,
-        title: "กราฟวิเคราะห์ต้นทุนสินค้าเทียบยอดขาย (10 อันดับแรก)",
-        legend1: "ต้นทุนขายรวม",
-        legend2: chartMode === "primary" ? "ยอดขายรวม" : "กำไรขั้นต้น",
+        title: "กราฟวิเคราะห์ต้นทุนสินค้าตามเลขคัสซี (10 อันดับแรก)",
+        legend1: chartMode === "primary" ? "มูลค่าต้นทุนสุทธิ" : "จำนวน (#1)",
+        legend2: "จำนวน (#1)",
         kpis: [
-          { label: "ยอดขายรวม", value: formatCurrency(summaryMeta.tot_sales_amount || 0), cls: "bg-blue-50 border-blue-200 text-blue-900" },
-          { label: "ต้นทุนขายรวม", value: formatCurrency(summaryMeta.tot_cost_amount || 0), cls: "bg-amber-50 border-amber-200 text-amber-900" },
-          { label: "กำไรขั้นต้นรวม", value: formatCurrency(summaryMeta.tot_profit_loss || 0), cls: "bg-emerald-50 border-emerald-200 text-emerald-900" },
-          { label: "% ต้นทุนเฉลี่ย", value: `${Number(summaryMeta.tot_cost_pct || 0).toFixed(2)}%`, cls: "bg-slate-50 border-slate-200 text-slate-900" },
+          { label: "จำนวนรายการ", value: `${items.length.toLocaleString()} รายการ`, cls: "bg-slate-50 border-slate-200 text-slate-900" },
+          { label: "จำนวนรวม (#1)", value: `${totQty.toLocaleString()} หน่วย`, cls: "bg-blue-50 border-blue-200 text-blue-900" },
+          { label: "ต้นทุนสุทธิรวม", value: formatCurrency(totCost), cls: "bg-rose-50 border-rose-200 text-rose-900" },
+          { label: "คัสซีสูงสุด", value: top[0]?.frame_no || "-", cls: "bg-amber-50 border-amber-200 text-amber-900" },
         ],
         bars: [],
-        rankBars: top.map((r, i) => ({
-          rank: i + 1,
-          code: r.product_code,
-          name: r.product_name || r.product_code,
-          v1: Number(r.cost_amount || 0),
-          v2: Number(chartMode === "primary" ? r.sales_amount || 0 : r.profit_loss || 0),
-          pct: Number(r.cost_pct || 0),
-        })),
+        rankBars: top.map((r, i) => {
+          const val = Number(chartMode === "primary" ? r.cost_amount || 0 : r.qty1 || 0)
+          const base = chartMode === "primary" ? totCost : totQty
+          return {
+            rank: i + 1,
+            code: r.frame_no || r.item_code || "-",
+            name: `${r.item_code || ""} ${r.item_name || ""}`.trim() || "-",
+            v1: val,
+            v2: Number(r.qty1 || 0),
+            pct: base > 0 ? (val * 100) / base : 0,
+          }
+        }),
         maxVal,
       }
     }

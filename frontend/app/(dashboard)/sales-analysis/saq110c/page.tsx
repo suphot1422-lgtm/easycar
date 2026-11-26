@@ -439,8 +439,12 @@ export default function SAQ110CPage() {
       headers = ["#", "เลขที่งาน / คัสซี", "รหัสสินค้า", "ชื่อสินค้า", "ปริมาณ #1", "ปริมาณ #2", "ยอดขาย", "ต้นทุนขาย", "กำไร/ขาดทุน", "% กำไร"]
       rows = items.map((r, i) => [i + 1, r.serial_no, r.product_code, r.product_name, r.qty1, r.qty2, r.sales_amount, r.cost_amount, r.profit_loss, r.margin_pct])
     } else if (activeTab === "F13") {
-      headers = ["#", "รหัสสินค้า", "ชื่อสินค้า", "ปริมาณ #1", "ปริมาณ #2", "ต้นทุน/หน่วย", "ราคาขายเฉลี่ย", "ต้นทุนขายรวม", "ยอดขายรวม", "กำไรขั้นต้น", "% ต้นทุน"]
-      rows = items.map((r, i) => [i + 1, r.product_code, r.product_name, r.qty1, r.qty2, r.unit_cost, r.avg_unit_price, r.cost_amount, r.sales_amount, r.profit_loss, r.cost_pct])
+      headers = ["#", "เลขคัสซี / ตัวถัง", "งวดเดือน", "รหัสสินค้า", "ชื่อสินค้า", "หมวด", "สี", "หมายเลขเครื่อง", "จำนวน #1", "จำนวน #2", "มูลค่าสุทธิ (บาท)"]
+      rows = items.map((r, i) => [
+        i + 1, r.frame_no || "-", r.month_year || "-", r.item_code || "-", r.item_name || "-",
+        r.item_class || "-", r.color_name || r.color_code || "-", r.engine_no || "-",
+        r.qty1 || 0, r.qty2 || 0, r.cost_amount || 0,
+      ])
     } else if (activeTab === "F9") {
       headers = ["รหัสลูกค้า", "ชื่อลูกค้า", "อันดับปีนี้", "เดือนนี้ (ปีนี้)", "สะสม (ปีนี้)", "อันดับปีก่อน", "เดือนนี้ (ปีก่อน)", "สะสม (ปีก่อน)"]
       rows = items.map((r) => [r.customer_code, r.customer_name, r.cur_rank, r.cur_month_amt, r.cur_ytd_amt, r.last_rank, r.last_month_amt, r.last_ytd_amt])
@@ -957,8 +961,11 @@ export default function SAQ110CPage() {
                   items={items}
                   pagedItems={pagedItems}
                   summaryMeta={summaryMeta}
+                  page={page}
+                  pageSize={PAGE_SIZE}
                   onDrillMonth={handleDrillMonth}
                   onDrillProduct={(code, name) => handleDrillProduct(code, name, "F11")}
+                  onDrillSerial={(ser, target) => handleDrillSerial(ser, target)}
                 />
               )}
             </div>
