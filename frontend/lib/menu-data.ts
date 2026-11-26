@@ -1679,6 +1679,19 @@ export const MENU_SYSTEMS: SystemSection[] = [
             ]
           }
         ]
+      },
+      {
+        "id": "sales_analysis-cat-2",
+        "name": "สอบถามข้อมูล",
+        "items": [
+          {
+            "id": "sales_analysis-cat-2-item-1",
+            "label": "สอบถามข้อมูลระบบวิเคราะห์ขาย",
+            "fullLabel": "สอบถามข้อมูลระบบวิเคราะห์ขาย (SAQ110C)",
+            "code": "SAQ110C",
+            "href": "/sales-analysis/saq110c"
+          }
+        ]
       }
     ]
   },

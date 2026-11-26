@@ -44,7 +44,7 @@ export default function System13SalesAnalysisPage() {
     )
   }
 
-  const allItems = system.categories.flatMap((c) => c.items)
+  const allItems = system.categories.find((c) => c.id === "sales_analysis-cat-1")?.items || []
 
   return (
     <div className="p-6 space-y-6 max-w-7xl mx-auto">
