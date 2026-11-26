@@ -29,22 +29,52 @@ export function Paq110SummaryTable({
 }: Paq110SummaryTableProps) {
   const targetRankTab = activeTab === "F8" ? "F10" : "F11"
   const cellCls = "px-1 py-1 text-[10px] xl:text-[11px] leading-tight tabular-nums whitespace-nowrap text-right"
-  const headCls = "h-auto px-0.5 py-1 text-[10px] leading-tight text-right font-semibold whitespace-nowrap"
+  const headCls = "h-auto px-1 py-0.5 text-[10px] xl:text-[11px] leading-tight text-center font-semibold whitespace-nowrap"
 
-  const renderYearSubHeaders = (isCurrent: boolean) => {
-    const recvBg = isCurrent ? "bg-blue-50/70 dark:bg-blue-950/30" : "bg-amber-50/50 dark:bg-amber-950/20"
-    const retBg = isCurrent ? "bg-rose-50/80 dark:bg-rose-950/30 text-rose-800 dark:text-rose-300" : "bg-orange-50/70 dark:bg-orange-950/30 text-rose-800 dark:text-rose-300"
-    const netBg = isCurrent ? "bg-emerald-50/80 dark:bg-emerald-950/30 text-emerald-900 dark:text-emerald-200 font-bold" : "bg-slate-200/70 dark:bg-slate-800 text-slate-900 dark:text-slate-100 font-bold"
-    const firstBorder = isCurrent ? "border-l-2 border-slate-300 dark:border-slate-600" : "border-l-2 border-slate-400 dark:border-slate-500"
+  const getYearGroupClasses = (isCurrent: boolean) => ({
+    recvBg: isCurrent ? "bg-blue-50/70 dark:bg-blue-950/30" : "bg-amber-50/50 dark:bg-amber-950/20",
+    retBg: isCurrent
+      ? "bg-rose-50/80 dark:bg-rose-950/30 text-rose-800 dark:text-rose-300"
+      : "bg-orange-50/70 dark:bg-orange-950/30 text-rose-800 dark:text-rose-300",
+    netBg: isCurrent
+      ? "bg-emerald-50/80 dark:bg-emerald-950/30 text-emerald-900 dark:text-emerald-200 font-bold"
+      : "bg-slate-200/70 dark:bg-slate-800 text-slate-900 dark:text-slate-100 font-bold",
+    firstBorder: isCurrent
+      ? "border-l-2 border-slate-300 dark:border-slate-600"
+      : "border-l-2 border-slate-400 dark:border-slate-500",
+  })
+
+  const renderRow2 = (isCurrent: boolean) => {
+    const { recvBg, retBg, netBg, firstBorder } = getYearGroupClasses(isCurrent)
     return (
       <>
-        <TableHead className={cn(headCls, recvBg, firstBorder)}>จำนวนรับ<br />#1</TableHead>
-        <TableHead className={cn(headCls, recvBg)}>จำนวนรับ<br />#2</TableHead>
-        <TableHead className={cn(headCls, recvBg)}>มูลค่า<br />ต้นทุน</TableHead>
-        <TableHead className={cn(headCls, retBg, "border-l border-slate-300 dark:border-slate-600")}>จำนวนคืน<br />#1</TableHead>
-        <TableHead className={cn(headCls, retBg)}>จำนวนคืน<br />#2</TableHead>
-        <TableHead className={cn(headCls, retBg)}>มูลค่า<br />ต้นทุน</TableHead>
-        <TableHead className={cn(headCls, netBg)}>สุทธิ</TableHead>
+        <TableHead colSpan={3} className={cn(headCls, recvBg, firstBorder)}>รับสินค้า</TableHead>
+        <TableHead colSpan={3} className={cn(headCls, retBg, "border-l border-slate-300 dark:border-slate-600")}>คืนสินค้า</TableHead>
+        <TableHead rowSpan={3} className={cn(headCls, netBg, "align-middle border-l border-slate-300 dark:border-slate-600")}>สุทธิ</TableHead>
+      </>
+    )
+  }
+
+  const renderRow3 = (isCurrent: boolean) => {
+    const { recvBg, retBg, firstBorder } = getYearGroupClasses(isCurrent)
+    return (
+      <>
+        <TableHead colSpan={2} className={cn(headCls, recvBg, firstBorder)}>ปริมาณ</TableHead>
+        <TableHead rowSpan={2} className={cn(headCls, recvBg, "align-middle border-l border-slate-200 dark:border-slate-700")}>มูลค่า</TableHead>
+        <TableHead colSpan={2} className={cn(headCls, retBg, "border-l border-slate-300 dark:border-slate-600")}>ปริมาณ</TableHead>
+        <TableHead rowSpan={2} className={cn(headCls, retBg, "align-middle border-l border-slate-200 dark:border-slate-700")}>มูลค่า</TableHead>
+      </>
+    )
+  }
+
+  const renderRow4 = (isCurrent: boolean) => {
+    const { recvBg, retBg, firstBorder } = getYearGroupClasses(isCurrent)
+    return (
+      <>
+        <TableHead className={cn(headCls, recvBg, firstBorder)}>#1</TableHead>
+        <TableHead className={cn(headCls, recvBg, "border-l border-slate-200 dark:border-slate-700")}>#2</TableHead>
+        <TableHead className={cn(headCls, retBg, "border-l border-slate-300 dark:border-slate-600")}>#1</TableHead>
+        <TableHead className={cn(headCls, retBg, "border-l border-slate-200 dark:border-slate-700")}>#2</TableHead>
       </>
     )
   }
@@ -53,45 +83,40 @@ export function Paq110SummaryTable({
     <Table containerClassName="overflow-hidden" className="w-full table-fixed">
       <colgroup>
         <col className="w-[7%]" />
-        <col className="w-[4.8%]" />
-        <col className="w-[4.8%]" />
-        <col className="w-[9.5%]" />
-        <col className="w-[4.8%]" />
-        <col className="w-[4.8%]" />
-        <col className="w-[8.3%]" />
-        <col className="w-[9.5%]" />
-        <col className="w-[4.8%]" />
-        <col className="w-[4.8%]" />
-        <col className="w-[9.5%]" />
-        <col className="w-[4.8%]" />
-        <col className="w-[4.8%]" />
-        <col className="w-[8.3%]" />
-        <col className="w-[9.5%]" />
+        <col className="w-[4.2%]" />
+        <col className="w-[3.3%]" />
+        <col className="w-[10.5%]" />
+        <col className="w-[4.2%]" />
+        <col className="w-[3.3%]" />
+        <col className="w-[10.5%]" />
+        <col className="w-[10.5%]" />
+        <col className="w-[4.2%]" />
+        <col className="w-[3.3%]" />
+        <col className="w-[10.5%]" />
+        <col className="w-[4.2%]" />
+        <col className="w-[3.3%]" />
+        <col className="w-[10.5%]" />
+        <col className="w-[10.5%]" />
       </colgroup>
       <TableHeader className="sticky top-0 z-10 bg-slate-100 dark:bg-slate-800 border-b border-slate-300 shadow-sm">
-        <TableRow className="h-7 text-[10px] xl:text-[11px] text-slate-700 dark:text-slate-200 font-bold divide-x divide-slate-200 dark:divide-slate-700 bg-slate-200/70 dark:bg-slate-800">
-          <TableHead rowSpan={2} className="h-auto px-1 py-1 text-left text-[10px]">เดือน</TableHead>
-          <TableHead colSpan={7} className="h-auto px-1 py-1 text-center text-[10px] bg-blue-100/80 dark:bg-blue-950/60 text-blue-900 dark:text-blue-200 border-l-2 border-slate-300 dark:border-slate-600">
+        <TableRow className="text-slate-700 dark:text-slate-200 font-bold bg-slate-200/70 dark:bg-slate-800 border-b border-slate-300/80 dark:border-slate-700">
+          <TableHead rowSpan={4} className={cn(headCls, "text-left align-middle bg-slate-200/70 dark:bg-slate-800")}>เดือน</TableHead>
+          <TableHead colSpan={7} className={cn(headCls, "bg-blue-100/80 dark:bg-blue-950/60 text-blue-900 dark:text-blue-200 border-l-2 border-slate-300 dark:border-slate-600")}>
             ปีปัจจุบัน {summaryMeta.current_year || "2026"}
           </TableHead>
-          <TableHead colSpan={7} className="h-auto px-1 py-1 text-center text-[10px] bg-amber-100/70 dark:bg-amber-950/60 text-amber-900 dark:text-amber-200 border-l-2 border-slate-400 dark:border-slate-500">
+          <TableHead colSpan={7} className={cn(headCls, "bg-amber-100/70 dark:bg-amber-950/60 text-amber-900 dark:text-amber-200 border-l-2 border-slate-400 dark:border-slate-500")}>
             ปีก่อนหน้า {summaryMeta.last_year || "2025"}
           </TableHead>
         </TableRow>
-        <TableRow className="divide-x divide-slate-200 dark:divide-slate-700">
-          {renderYearSubHeaders(true)}
-          {renderYearSubHeaders(false)}
-        </TableRow>
+        <TableRow className="border-b border-slate-300/80 dark:border-slate-700">{renderRow2(true)}{renderRow2(false)}</TableRow>
+        <TableRow className="border-b border-slate-300/80 dark:border-slate-700">{renderRow3(true)}{renderRow3(false)}</TableRow>
+        <TableRow className="border-b border-slate-300/80 dark:border-slate-700">{renderRow4(true)}{renderRow4(false)}</TableRow>
       </TableHeader>
       <TableBody className="divide-y divide-slate-200 dark:divide-slate-700">
         {items.map((mRow, idx) => {
           const hasValue =
-            (mRow.cur_recv_cost || 0) !== 0 ||
-            (mRow.cur_ret_cost || 0) !== 0 ||
-            (mRow.cur_net_cost || 0) !== 0 ||
-            (mRow.last_recv_cost || 0) !== 0 ||
-            (mRow.last_ret_cost || 0) !== 0 ||
-            (mRow.last_net_cost || 0) !== 0
+            (mRow.cur_recv_cost || 0) !== 0 || (mRow.cur_ret_cost || 0) !== 0 || (mRow.cur_net_cost || 0) !== 0 ||
+            (mRow.last_recv_cost || 0) !== 0 || (mRow.last_ret_cost || 0) !== 0 || (mRow.last_net_cost || 0) !== 0
           const targetDesc =
             activeTab === "F8"
               ? `คลิกเพื่อดูการจัดอันดับเจ้าหนี้งวดเดือน ${mRow.month_name} (F10)`
