@@ -1260,36 +1260,36 @@ export const MENU_SYSTEMS: SystemSection[] = [
         "items": [
           {
             "id": "receipts-cat-1-item-1",
-            "label": "ออกใบวางบิล อ้างถึงใบกำกับภาษี",
-            "fullLabel": "ออกใบวางบิล อ้างถึงใบกำกับภาษี (ARM200C)",
+            "label": "ใบวางบิล",
+            "fullLabel": "ใบวางบิล (ARM200C)",
             "code": "ARM200C",
             "href": "/receipts/arm200c"
           },
           {
             "id": "receipts-cat-1-item-2",
-            "label": "ออกใบเสร็จรับเงิน อ้างถึงใบกำกับภาษี",
-            "fullLabel": "ออกใบเสร็จรับเงิน อ้างถึงใบกำกับภาษี (ARM210C)",
+            "label": "ใบเสร็จรับเงิน",
+            "fullLabel": "ใบเสร็จรับเงิน (ARM210C)",
             "code": "ARM210C",
             "href": "/receipts/arm210c"
           },
           {
             "id": "receipts-cat-1-item-3",
-            "label": "นำฝากเช็คเข้าบัญชีเมือครบกำหนด",
-            "fullLabel": "นำฝากเช็คเข้าบัญชีเมือครบกำหนด (ARM220C)",
+            "label": "ฝากเช็คเข้าบัญชี",
+            "fullLabel": "ฝากเช็คเข้าบัญชี (ARM220C)",
             "code": "ARM220C",
             "href": "/receipts/arm220c"
           },
           {
             "id": "receipts-cat-1-item-4",
-            "label": "บันทึกรับเงิน โดยใบรับเงิน/เครดิตโน้ต ล่วงหน้า",
-            "fullLabel": "บันทึกรับเงิน โดยใบรับเงิน/เครดิตโน้ต ล่วงหน้า (ARM230C)",
+            "label": "ผ่านเครดิตโน๊ตล่วงหน้า",
+            "fullLabel": "ผ่านเครดิตโน๊ตล่วงหน้า (ARM230C)",
             "code": "ARM230C",
             "href": "/receipts/arm230c"
           },
           {
             "id": "receipts-cat-1-item-5",
-            "label": "ทำการเปลี่ยนหรือแลกเช็ค",
-            "fullLabel": "ทำการเปลี่ยนหรือแลกเช็ค (ARM240C)",
+            "label": "แลกเช็ค",
+            "fullLabel": "แลกเช็ค (ARM240C)",
             "code": "ARM240C",
             "href": "/receipts/arm240c"
           }

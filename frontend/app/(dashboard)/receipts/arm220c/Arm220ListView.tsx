@@ -155,7 +155,7 @@ export function Arm220ListView({
           </div>
           <div>
             <div className="font-bold text-sm text-foreground tracking-tight">
-              นำฝากเช็คเข้าบัญชีเมื่อครบกำหนด
+              ฝากเช็คเข้าบัญชี
             </div>
             <div className="text-[11px] text-muted-foreground">
               รอนำฝาก <strong className="font-mono text-amber-600 dark:text-amber-400">{counts.pending_count.toLocaleString()}</strong> ฉบับ ·{" "}

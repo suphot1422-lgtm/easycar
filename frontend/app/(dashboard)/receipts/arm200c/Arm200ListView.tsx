@@ -125,7 +125,7 @@ export function Arm200ListView({
           </div>
           <div>
             <div className="font-bold text-sm text-foreground tracking-tight">
-              ออกใบวางบิล อ้างอิงใบกำกับภาษี
+              ใบวางบิล
             </div>
             <div className="text-[11px] text-muted-foreground">
               ทั้งหมด <strong className="font-mono text-foreground">{totalCount.toLocaleString()}</strong> รายการ · ยอดวางบิลรวมทั้งสิ้น{" "}

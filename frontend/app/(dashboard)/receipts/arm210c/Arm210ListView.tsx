@@ -87,7 +87,7 @@ export function Arm210ListView(props: Arm210ListViewProps) {
           </div>
           <div>
             <div className="font-bold text-sm text-foreground tracking-tight">
-              ออกใบเสร็จรับเงิน อ้างอิงใบกำกับภาษี
+              ใบเสร็จรับเงิน
             </div>
             <div className="text-[11px] text-muted-foreground">
               ทั้งหมด <strong className="font-mono text-foreground">{items.length.toLocaleString()}</strong> รายการ • ยอดรับสุทธิรวมทั้งสิ้น{" "}

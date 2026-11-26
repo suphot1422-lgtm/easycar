@@ -90,7 +90,7 @@ export function Arm200FormView({
     "!bg-rose-50 dark:!bg-rose-950/50 !border-rose-400 dark:!border-rose-700 ring-1 ring-rose-300 dark:ring-rose-800 text-rose-700 dark:text-rose-300"
 
   const formTitle = isCreate
-    ? "ออกใบวางบิล อ้างอิงใบกำกับภาษี"
+    ? "ใบวางบิล"
     : isAppend
       ? `เพิ่มใบกำกับภาษีเข้าใบวางบิลเลขที่ ${header.display_no}`
       : isReadOnly

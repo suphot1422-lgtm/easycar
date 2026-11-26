@@ -156,7 +156,7 @@ export function Arm230FormView({
             <Coins className="w-4 h-4" />
           </div>
           <h2 className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white">
-            บันทึกรับเงิน โดยใบรับเงิน/เครดิตโน๊ต ล่วงหน้า — จับคู่ตัดยอดใบกำกับภาษี
+            ผ่านเครดิตโน๊ตล่วงหน้า — จับคู่ตัดยอดใบกำกับภาษี
           </h2>
         </div>
       </div>

@@ -142,7 +142,7 @@ export function Arm240ListView({
           </div>
           <div>
             <div className="font-bold text-sm text-foreground tracking-tight">
-              ทำการเปลี่ยนหรือแลกเช็ค
+              แลกเช็ค
             </div>
             <div className="text-[11px] text-muted-foreground">
               ทั้งหมด{" "}

@@ -119,7 +119,7 @@ export function Arm230ListView({
           </div>
           <div>
             <div className="font-bold text-sm text-foreground tracking-tight">
-              บันทึกรับเงิน โดยใบรับเงิน/เครดิตโน๊ต ล่วงหน้า
+              ผ่านเครดิตโน๊ตล่วงหน้า
             </div>
             <div className="text-[11px] text-muted-foreground">
               ทั้งหมด <strong className="font-mono text-foreground">{totalCount.toLocaleString()}</strong> รายการ · ยอดรับรวม{" "}

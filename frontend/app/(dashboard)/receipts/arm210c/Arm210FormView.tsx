@@ -91,7 +91,7 @@ export function Arm210FormView(props: Arm210FormViewProps) {
               ? isReadOnly
                 ? `ดูรายละเอียดใบเสร็จรับเงิน เลขที่ ${formatDocNo6(header.receipt_no)}`
                 : `แก้ไขใบเสร็จรับเงิน เลขที่ ${formatDocNo6(header.receipt_no)}`
-              : "ออกใบเสร็จรับเงิน อ้างอิงใบกำกับภาษี"}
+              : "ใบเสร็จรับเงิน"}
           </h2>
           {isEditMode && (
             isCancelled ? (
