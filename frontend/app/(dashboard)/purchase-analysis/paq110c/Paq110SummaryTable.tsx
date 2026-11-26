@@ -16,6 +16,7 @@ interface Paq110SummaryTableProps {
   activeTab: "F8" | "F9"
   items: any[]
   summaryMeta: Record<string, any>
+  highlightedRowKey?: string | null
   onDrillDownMonth: (monthNo: string, targetTab: "F5" | "F6") => void
 }
 
@@ -25,6 +26,7 @@ export function Paq110SummaryTable({
   activeTab,
   items,
   summaryMeta,
+  highlightedRowKey,
   onDrillDownMonth,
 }: Paq110SummaryTableProps) {
   const targetDrillTab: "F5" | "F6" = activeTab === "F8" ? "F5" : "F6"
@@ -121,13 +123,18 @@ export function Paq110SummaryTable({
             activeTab === "F8"
               ? `คลิกเพื่อดูรายการรับตามเจ้าหนี้งวดเดือน ${mRow.month_name} (F5)`
               : `คลิกเพื่อดูรายการรับตามรหัสสินค้างวดเดือน ${mRow.month_name} (F6)`
+          const isHighlighted = highlightedRowKey === `M:${String(mRow.month_no).padStart(2, "0")}`
           return (
             <TableRow
               key={mRow.month_no || idx}
               onClick={() => onDrillDownMonth(mRow.month_no, targetDrillTab)}
               className={cn(
                 "h-7 divide-x divide-slate-200 dark:divide-slate-700 font-mono transition-colors cursor-pointer hover:bg-blue-50/80 dark:hover:bg-slate-800/80",
-                hasValue ? "bg-rose-50/50 dark:bg-rose-950/20 font-semibold" : "bg-white dark:bg-slate-900 text-slate-500"
+                isHighlighted
+                  ? "!bg-amber-100 dark:!bg-amber-900/40 ring-2 ring-inset ring-amber-400/80 font-semibold"
+                  : hasValue
+                    ? "bg-rose-50/50 dark:bg-rose-950/20 font-semibold"
+                    : "bg-white dark:bg-slate-900 text-slate-500"
               )}
               title={targetDesc}
             >
