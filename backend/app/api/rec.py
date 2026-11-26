@@ -1753,6 +1753,14 @@ def get_paq110_inquiry(
     elif tab_upper == "F14":
         conds = ["1=1"]
         p_f14: Dict[str, Any] = {"limit": limit, "offset": offset}
+        yy_f14 = ""
+        if month_year and "/" in month_year:
+            yy_part = month_year.split("/")[-1].strip()
+            if yy_part.isdigit():
+                yy_f14 = yy_part[-2:].zfill(2)
+        if yy_f14:
+            conds.append('LEFT(LPAD(CAST(m."PDTMP2" AS TEXT), 6, \'0\'), 2) = :yy_f14')
+            p_f14["yy_f14"] = yy_f14
         if company_code and company_code.strip() and company_code.strip().upper() != "ALL":
             conds.append('TRIM(m."CMPMP2") = :cmp')
             p_f14["cmp"] = company_code.strip()
@@ -1822,6 +1830,7 @@ def get_paq110_inquiry(
 
         return {
             "tab": "F14",
+            "current_year": f"20{yy_f14}" if yy_f14 else "",
             "total": len(items),
             "total_qty1": total_qty1,
             "total_qty2": total_qty2,

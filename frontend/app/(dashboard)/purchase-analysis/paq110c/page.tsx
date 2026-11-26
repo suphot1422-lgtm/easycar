@@ -575,6 +575,35 @@ export default function PAQ110CPage() {
     )
   }
 
+  const handleDrillDownFromF14 = (row: any) => {
+    const cleanFrame = (row?.frame_no && row.frame_no !== "-" ? row.frame_no : criteriaFrame || "").trim().toUpperCase()
+    const cleanItem = (row?.item_code || "").trim().toUpperCase()
+    const cleanName = (row?.item_name || "").trim()
+    pushCurrentSnapshot(`F14:${cleanFrame}|${cleanItem}|${row?.month_year || ""}`)
+    setCriteriaFrame(cleanFrame)
+    setCriteriaProductCode(cleanItem)
+    setCriteriaProductName(cleanName && cleanName !== cleanItem ? cleanName : "")
+    setCriteriaVendorCode("")
+    setCriteriaVendorName("")
+    setFilterDateFrom("")
+    setFilterDateTo("")
+    setFormError("")
+    setFrameError(false)
+    lastSearchedFrameRef.current = cleanFrame
+    lastSearchedProductRef.current = cleanItem
+    lastSearchedVendorRef.current = ""
+    if (cleanItem && (!cleanName || cleanName === cleanItem)) {
+      handleLookupProductByCode(cleanItem, false)
+    }
+    isBackNavigatingRef.current = true
+    setActiveTab("F3")
+    fetchInquiryData(
+      "F3",
+      { frameNo: cleanFrame, productCode: cleanItem, vendorCode: "", dateFrom: "", dateTo: "" },
+      1
+    )
+  }
+
   const computeDateRangeForMonthYear = (mmStr: string, yyStr: string) => {
     const cleanMM = mmStr.padStart(2, "0")
     const cleanYY = yyStr.padStart(2, "0")
@@ -2449,10 +2478,12 @@ export default function PAQ110CPage() {
                   {activeTab !== "F3" && activeTab !== "F1" && activeTab !== "F2" && (
                     <div className="flex items-center gap-1 shrink-0">
                       <span className="text-slate-500 font-medium">
-                        {activeTab === "F8" || activeTab === "F9" ? "Year" : "Month"}
+                        {activeTab === "F8" || activeTab === "F9" || activeTab === "F14" ? "Year" : "Month"}
                       </span>
                       <span className="font-mono font-bold px-1.5 py-0 rounded bg-blue-50 dark:bg-blue-950/60 border border-blue-200 dark:border-blue-800 text-blue-700 dark:text-blue-300">
-                        {criteriaMonthYear || "01/26"}
+                        {activeTab === "F14"
+                          ? summaryMeta.current_year || `20${(criteriaMonthYear.split("/")[1] || "26").padStart(2, "0")}`
+                          : criteriaMonthYear || "01/26"}
                       </span>
                     </div>
                   )}
@@ -3008,12 +3039,8 @@ export default function PAQ110CPage() {
                           return (
                             <TableRow
                               key={idx}
-                              onDoubleClick={() => {
-                                if (it.frame_no) {
-                                  handleDrillDownChassis(it.frame_no, "F7")
-                                }
-                              }}
-                              title="ดับเบิลคลิกเพื่อดูยอดรับตามเลขคัสซีนี้ (F7)"
+                              onClick={() => handleDrillDownFromF14(it)}
+                              title="คลิกเพื่อดูรายละเอียดใบรับสินค้านี้ (F3) ทุกช่วงวันที่"
                               className={cn(
                                 "h-8 divide-x divide-slate-200 font-mono transition-colors hover:bg-rose-100/60 cursor-pointer",
                                 idx % 2 === 1 ? "bg-rose-50/50" : "bg-white"
@@ -3023,9 +3050,12 @@ export default function PAQ110CPage() {
                               <TableCell className="font-bold text-indigo-700">
                                 <button
                                   type="button"
-                                  onClick={() => handleDrillDownChassis(it.frame_no, "F7")}
+                                  onClick={(e) => {
+                                    e.stopPropagation()
+                                    handleDrillDownFromF14(it)
+                                  }}
                                   className="underline hover:text-indigo-900 cursor-pointer"
-                                  title={`คลิกดูยอดรับตามเลขคัสซีนี้ (F7): ${it.frame_no}`}
+                                  title={`คลิกดูรายละเอียดใบรับสินค้านี้ (F3): ${it.frame_no}`}
                                 >
                                   {it.frame_no}
                                 </button>
@@ -3034,7 +3064,10 @@ export default function PAQ110CPage() {
                               <TableCell className="font-bold text-blue-700">
                                 <button
                                   type="button"
-                                  onClick={() => handleDrillDownProduct(it.item_code, it.item_name, "F3")}
+                                  onClick={(e) => {
+                                    e.stopPropagation()
+                                    handleDrillDownFromF14(it)
+                                  }}
                                   className="underline hover:text-blue-900 cursor-pointer"
                                   title="คลิกดูรายละเอียดใบรับสินค้านี้ (F3)"
                                 >
@@ -3044,7 +3077,10 @@ export default function PAQ110CPage() {
                               <TableCell className="font-sans text-slate-800">
                                 <button
                                   type="button"
-                                  onClick={() => handleDrillDownProduct(it.item_code, it.item_name, "F3")}
+                                  onClick={(e) => {
+                                    e.stopPropagation()
+                                    handleDrillDownFromF14(it)
+                                  }}
                                   className="hover:underline text-left cursor-pointer"
                                   title="คลิกดูรายละเอียดใบรับสินค้านี้ (F3)"
                                 >
