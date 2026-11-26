@@ -1118,7 +1118,8 @@ export default function PAQ110CPage() {
       groupCountMap[gKey] = (groupCountMap[gKey] || 0) + 1
     }
     let groupIdx = 0
-    return items.map((it, idx) => {
+    const groupNetByIdx: Record<number, number> = {}
+    const tempRows = items.map((it, idx) => {
       const gKey = getGroupKey(it)
       const prevKey = idx > 0 ? getGroupKey(items[idx - 1]) : null
       const nextKey = idx < items.length - 1 ? getGroupKey(items[idx + 1]) : null
@@ -1127,6 +1128,11 @@ export default function PAQ110CPage() {
       if (idx > 0 && isFirstOfGroup) {
         groupIdx += 1
       }
+      const isRet = Boolean(it.is_return ?? ["251", "252", "253", "254"].includes(String(it.doc_code || "").trim()))
+      const recCost = Number(it.rec_cost ?? (!isRet ? Math.abs(Number(it.cost_amount || 0)) : 0))
+      const retCost = Number(it.ret_cost ?? (isRet ? Math.abs(Number(it.cost_amount || 0)) : 0))
+      const rowNet = Number(it.net_cost ?? (recCost - retCost))
+      groupNetByIdx[groupIdx] = (groupNetByIdx[groupIdx] || 0) + rowNet
       return {
         ...it,
         is_first_of_date: isFirstOfGroup,
@@ -1137,6 +1143,10 @@ export default function PAQ110CPage() {
         daily_count: groupCountMap[gKey] || 0,
       }
     })
+    return tempRows.map((row) => ({
+      ...row,
+      group_net_cost: Number((groupNetByIdx[row.date_group_index] || 0).toFixed(2)),
+    }))
   }, [items, activeTab])
 
   // ── Pagination Slice (Rule 12: PAGE_SIZE = 10, except F8/F9 which show all 12 months) ──
@@ -2489,7 +2499,7 @@ export default function PAQ110CPage() {
                           const retQ1 = Number(it.ret_qty1 ?? (isRet ? Math.abs(Number(it.qty1 || 0)) : 0))
                           const retQ2 = Number(it.ret_qty2 ?? (isRet ? Math.abs(Number(it.qty2 || 0)) : 0))
                           const retCost = Number(it.ret_cost ?? (isRet ? Math.abs(Number(it.cost_amount || 0)) : 0))
-                          const netCost = Number(it.net_cost ?? (recCost - retCost))
+                          const groupNetCost = Number(it.group_net_cost ?? it.daily_cost_amount ?? 0)
 
                           return (
                             <TableRow
@@ -2665,7 +2675,18 @@ export default function PAQ110CPage() {
                               <TableCell className="px-1 text-right font-bold text-rose-600 dark:text-rose-400 text-[11px]">
                                 {retCost ? formatCurrency(retCost) : ""}
                               </TableCell>
-                              <TableCell className="px-1 text-right text-[11px]" />
+                              <TableCell
+                                className={cn(
+                                  "px-1 text-right font-bold text-[11px]",
+                                  isLastInGroup
+                                    ? groupNetCost < 0
+                                      ? "text-rose-600 dark:text-rose-400"
+                                      : "text-emerald-800 dark:text-emerald-300"
+                                    : ""
+                                )}
+                              >
+                                {isLastInGroup ? formatCurrency(groupNetCost) : ""}
+                              </TableCell>
                             </TableRow>
                           )
                         })
