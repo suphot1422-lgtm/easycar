@@ -2665,9 +2665,7 @@ export default function PAQ110CPage() {
                               <TableCell className="px-1 text-right font-bold text-rose-600 dark:text-rose-400 text-[11px]">
                                 {retCost ? formatCurrency(retCost) : ""}
                               </TableCell>
-                              <TableCell className={cn("px-1 text-right font-bold text-[11px]", netCost < 0 ? "text-rose-600 dark:text-rose-400" : "text-emerald-800 dark:text-emerald-300")}>
-                                {formatCurrency(netCost)}
-                              </TableCell>
+                              <TableCell className="px-1 text-right text-[11px]" />
                             </TableRow>
                           )
                         })
