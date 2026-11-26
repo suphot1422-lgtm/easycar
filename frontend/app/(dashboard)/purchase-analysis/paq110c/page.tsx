@@ -391,19 +391,7 @@ export default function PAQ110CPage() {
   ])
 
   const handleExecuteSearch = () => {
-    if (!activeTab) {
-      const autoTab: FKeyType = criteriaVendorCode.trim()
-        ? "F5"
-        : criteriaProductCode.trim()
-          ? "F6"
-          : criteriaFrame.trim()
-            ? "F4"
-            : "F3"
-      isBackNavigatingRef.current = true
-      setActiveTab(autoTab)
-      fetchInquiryData(autoTab)
-      return
-    }
+    if (!activeTab) return
     fetchInquiryData(activeTab)
   }
 
@@ -599,7 +587,6 @@ export default function PAQ110CPage() {
         setFilterDateTo(`${String(lastDay).padStart(2, "0")}/${mm}/${yy}`)
       }
     }
-    if (!activeTab) setActiveTab("F3")
   }
 
   const handleDateToChange = (newVal: string) => {
@@ -618,7 +605,6 @@ export default function PAQ110CPage() {
         setCriteriaMonthYear(`${mm}/${yy}`)
       }
     }
-    if (!activeTab) setActiveTab("F3")
   }
 
   const handleMonthYearSelectChange = (newMM: string, newYY: string) => {
@@ -629,7 +615,6 @@ export default function PAQ110CPage() {
     setCriteriaMonthYear(nextMY)
     setFilterDateFrom(dateFrom)
     setFilterDateTo(dateTo)
-    if (!activeTab) setActiveTab("F3")
   }
 
   const handleDrillDownMonth = (monthNo: string | number, explicitTargetTab?: FKeyType) => {
@@ -796,9 +781,9 @@ export default function PAQ110CPage() {
     setCriteriaVendorName(v.vendor_name)
     lastSearchedVendorRef.current = v.vendor_code.trim().toUpperCase()
     setIsVendorModalOpen(false)
-    const targetTab = activeTab || "F3"
-    if (!activeTab) setActiveTab(targetTab)
-    fetchInquiryData(targetTab, { vendorCode: v.vendor_code })
+    if (activeTab) {
+      fetchInquiryData(activeTab, { vendorCode: v.vendor_code })
+    }
   }
 
   const handleLookupVendorByCode = async (code: string, executeSearch = true) => {
@@ -826,10 +811,8 @@ export default function PAQ110CPage() {
     } catch (e) {
       console.error("Vendor code lookup failed", e)
     }
-    if (executeSearch) {
-      const targetTab = activeTab || "F3"
-      if (!activeTab) setActiveTab(targetTab)
-      fetchInquiryData(targetTab, { vendorCode: cleanCode })
+    if (executeSearch && activeTab) {
+      fetchInquiryData(activeTab, { vendorCode: cleanCode })
     }
   }
 
@@ -856,9 +839,9 @@ export default function PAQ110CPage() {
     setCriteriaProductName(p.item_name)
     lastSearchedProductRef.current = p.item_code.trim().toUpperCase()
     setIsProductModalOpen(false)
-    const targetTab = activeTab || "F3"
-    if (!activeTab) setActiveTab(targetTab)
-    fetchInquiryData(targetTab, { productCode: p.item_code })
+    if (activeTab) {
+      fetchInquiryData(activeTab, { productCode: p.item_code })
+    }
   }
 
   const handleLookupProductByCode = async (code: string, executeSearch = true) => {
@@ -886,10 +869,8 @@ export default function PAQ110CPage() {
     } catch (e) {
       console.error("Product code lookup failed", e)
     }
-    if (executeSearch) {
-      const targetTab = activeTab || "F3"
-      if (!activeTab) setActiveTab(targetTab)
-      fetchInquiryData(targetTab, { productCode: cleanCode })
+    if (executeSearch && activeTab) {
+      fetchInquiryData(activeTab, { productCode: cleanCode })
     }
   }
 
@@ -915,9 +896,9 @@ export default function PAQ110CPage() {
     setCriteriaFrame(c.frame_no)
     lastSearchedFrameRef.current = c.frame_no.trim().toUpperCase()
     setIsChassisModalOpen(false)
-    const targetTab = activeTab || "F4"
-    if (!activeTab) setActiveTab(targetTab)
-    fetchInquiryData(targetTab, { frameNo: c.frame_no })
+    if (activeTab) {
+      fetchInquiryData(activeTab, { frameNo: c.frame_no })
+    }
   }
 
   // ── Live Search (1st character, 150ms debounce) for Vendor / Product / Chassis Modals ──
@@ -1007,10 +988,8 @@ export default function PAQ110CPage() {
     if (clean === lastSearchedFrameRef.current) return
     const timer = setTimeout(() => {
       lastSearchedFrameRef.current = clean
-      const targetTab = activeTab || "F4"
-      if (!activeTab && clean) setActiveTab("F4")
-      if (activeTab || clean) {
-        fetchInquiryData(targetTab, { frameNo: clean })
+      if (activeTab) {
+        fetchInquiryData(activeTab, { frameNo: clean })
       }
     }, 180)
     return () => clearTimeout(timer)
@@ -1021,11 +1000,8 @@ export default function PAQ110CPage() {
     if (clean === lastSearchedDocNoRef.current) return
     const timer = setTimeout(() => {
       lastSearchedDocNoRef.current = clean
-      const targetTab = activeTab || "F3"
-      if (!activeTab && clean) {
-        setActiveTab("F3")
-      } else if (activeTab) {
-        fetchInquiryData(targetTab, { docNo: clean }, 1)
+      if (activeTab) {
+        fetchInquiryData(activeTab, { docNo: clean }, 1)
       }
     }, 350)
     return () => clearTimeout(timer)
@@ -1979,7 +1955,6 @@ export default function PAQ110CPage() {
                 value={filterCompany}
                 onChange={(e) => {
                   setFilterCompany(e.target.value)
-                  if (!activeTab) setActiveTab("F3")
                 }}
                 className="flex-1 min-w-0 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded px-2 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-emerald-500 h-7 truncate"
               >
@@ -1998,7 +1973,6 @@ export default function PAQ110CPage() {
                 value={filterBranch}
                 onChange={(e) => {
                   setFilterBranch(e.target.value)
-                  if (!activeTab) setActiveTab("F3")
                 }}
                 className="flex-1 min-w-0 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded px-2 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-emerald-500 h-7 truncate"
               >
@@ -2017,7 +1991,6 @@ export default function PAQ110CPage() {
                 value={filterDept}
                 onChange={(e) => {
                   setFilterDept(e.target.value)
-                  if (!activeTab) setActiveTab("F3")
                 }}
                 className="flex-1 min-w-0 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded px-2 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-emerald-500 h-7 truncate"
               >
@@ -2036,7 +2009,6 @@ export default function PAQ110CPage() {
                 value={filterDocCode}
                 onChange={(e) => {
                   setFilterDocCode(e.target.value)
-                  if (!activeTab) setActiveTab("F3")
                 }}
                 className="flex-1 min-w-0 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded px-2 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-emerald-500 h-7 truncate"
               >
